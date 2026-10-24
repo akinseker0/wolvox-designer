@@ -1,0 +1,180 @@
+# Wolvox ekranlarını özelleştirme: buton ekleme, grid özelleştirme, olaylara kanca
+
+Bu dosya Wolvox 9 ERP'de (werp.exe) **resmi script sistemi** ile ekranlara buton eklemeyi,
+grid'leri özelleştirmeyi ve mevcut işlemlerin önüne/arkasına kod eklemeyi anlatır.
+
+Etiketler: **[DOĞRULANDI]** = exe/DB'den birebir okundu · **[ÇIKARIM]** = gözlemlerden türetildi,
+gerçek programda denenmedi · **[DENENMEDİ]** = örnek kod, Wolvox'ta çalıştırılıp doğrulanmalı.
+
+## 1. Mekanizma (nasıl çalışıyor)
+
+- Script motoru **RemObjects Pascal Script** (werp.exe içinde `uPSCompiler`, `uPSRuntime`, `uPSComponent`). Dil: Object Pascal alt kümesi. [DOĞRULANDI]
+- Akınsoft katmanı: `AsPascalScriptU` (motor sarmalayıcı + global fonksiyonlar), `AsScriptU` (paket/form script yöneticisi `TAsScript`),
+  `AsScriptGenelU` (`TAsComponent`, `TAsEvent`, `TAsDesign`), `AsPSClassRecorderU` (RTTI ile sınıf kaydı), `K_ScriptDesignerU` (editör/tasarımcı). [DOĞRULANDI]
+- Menü: **Tanımlar → Script Paket İşlemleri** (`TAnaF.ScriptTasarimi` → `ScriptTasarimiClick`). [DOĞRULANDI]
+- Script'ler **paket** içinde durur; paketler `SIRKET.FDB` → `SCRIPT` tablosunda (`PAKET_DATA` şifreli, `PRGKODU` = modül kodu, ERP için `WOO9`). [DOĞRULANDI]
+- Paket içi öğe türleri (tasarımcıdaki ağaç): `GENELSCRIPT` (global), `CLASSLIST` (bir **form sınıfına** bağlı script'ler),
+  `DESIGN` (sıfırdan tasarlanmış form, `TAsDesignerForm`), `TEXTSTORE` (metin deposu), `SYSTEM`. [DOĞRULANDI: string'ler]
+- Script türleri: "Form Scripti", "Özel Rapor Scripti", "e-Fatura Scripti". [DOĞRULANDI]
+- **Olay kancası modeli**: Bir form sınıfının her bileşen olayına (örn. `ToolButton3.OnClick`, `Fatura_Ds.BeforePost`) **Before** (orijinal
+  Delphi kodundan önce) ve **After** (sonra) script'i bağlanır (`TAsEvent.SetBeforeScript/SetAfterScript`, `TAsEvent.InScript`).
+  Formun kendi `oncreate` / `onshow` olayları da listede. [DOĞRULANDI: sınıf/metot adları] — Before içinden orijinali iptal etme yolu
+  `Abort` (API'de `procedure Abort;` var) [ÇIKARIM].
+- `This` = script'in bağlı olduğu form örneği; `Self`, `Application`, `Screen` de değişken olarak verilir. [DOĞRULANDI: string'ler]
+- Formdaki bileşenler RTTI ile otomatik tanınır (`SetAllClassListHash`, `RegisterClassList`, `DumpTypeDefinition`): bileşenin
+  **published** tüm özellik ve olaylarına script'ten erişilir. Mevcut forma ait bir bileşeni değişkene bağlamak için direktif:
+  `{$CompFinder,FormAdı or TFormSınıfı,BileşenAdı,TBileşenSınıfı}` ya da `ComponentToGlobalVariable(AComponent, 'Ad')`. [DOĞRULANDI: şablon string'i]
+- Derleme hatasında `notcompile.txt` yazılır (program dizini). Script loglama: `AddLogScr(Tip, Mesaj)`. [DOĞRULANDI: string'ler]
+
+> Bileşen adlarını öğrenmek için: `python scripts/wv.py form TK_FaturaF` (toolbar, buton, grid, dataset adları ve olayları).
+
+## 2. Ekrana buton ekleme
+
+### 2a. Toolbar'a buton — `ToolButtonAdd` [DOĞRULANDI: imza]
+```pascal
+function ToolButtonAdd(AToolBar: TObject; AOnClickMethodName: string; ACaption: String): TObject;
+```
+`AOnClickMethodName` = script içindeki prosedürün **adı** (string). Oluşan `TToolButton` döner.
+
+Örnek — Fatura girişi (`TK_FaturaF`) üst toolbar'ı `ToolBar1` (parent `ASFormHeader1`) [DOĞRULANDI: DFM]:
+```pascal
+// [DENENMEDİ] TK_FaturaF için form scripti, olay: oncreate (After)
+procedure BtnCariNotClick(Sender: TObject);
+begin
+  MesajBilgi('Cari: ' + This.FindComponent('Fatura_Ds').FieldByName('TICARI_UNVANI').AsString, nil);
+end;
+
+begin
+  ToolButtonAdd(This.FindComponent('ToolBar1'), 'BtnCariNotClick', 'Cari Not');
+end;
+```
+
+### 2b. Panel/forma serbest buton (TButton / TsBitBtnAS)
+`uPSC_stdctrls`, `uPSC_controls`, `uPSC_forms` script'e açık → `TButton.Create(Owner)` ile oluşturulur, `Parent`, `Left/Top`, `Caption` atanır;
+`OnClick` bağlamak için **`SetEventMethod(Btn, 'OnClick', 'ProsedurAdi')`** [DOĞRULANDI: imza].
+```pascal
+// [DENENMEDİ]
+procedure YeniButonClick(Sender: TObject);
+begin
+  MesajBilgi('Tıklandı', nil);
+end;
+
+var B: TButton;
+begin
+  B := TButton.Create(This);
+  B.Parent := TWinControl(This.FindComponent('Panel4'));   // TK_FaturaF: satır butonlarının paneli
+  B.Left := 600; B.Top := 2; B.Width := 90; B.Caption := 'Özel İşlem';
+  SetEventMethod(B, 'OnClick', 'YeniButonClick');
+end;
+```
+
+### 2c. Mevcut butonun davranışını değiştirmek
+Butonu yeniden yazmak yerine olayına **Before/After** script'i bağla (tasarımcıda bileşeni seç → olay → Before/After).
+Action'a bağlı butonlarda (çoğu `TsSpeedButton` `Action=...` kullanır) kancayı **Action'ın `OnExecute`** olayına koy.
+`ExecNotifyEvent(Nesne, 'OlayAdi')` mevcut bir olayı script'ten tetikler; `GetEvent` / `RestoreEvent` orijinal olayı alır/geri koyar. [DOĞRULANDI: imzalar]
+
+### 2d. Kısayol
+`TextToShortCut('Ctrl+Shift+K')` → `TAction.ShortCut`; ya da `TMenuItem` oluşturup forma ait popup'a eklemek. [ÇIKARIM]
+
+### 2e. Sıfırdan yeni ekran
+Paket içinde `DESIGN` öğesi = tasarımcıda çizilen form (`TAsDesignerForm`, DFM olarak saklanır). Açmak:
+`AsFormCreate('TasarımAdı')` (modal benzeri) / `AsFormCreateMDI('TasarımAdı')` (MDI pencere; "Script MDI form ayarı" gerekir). [DOĞRULANDI: imzalar + hata metinleri]
+Bir paneli form gibi göstermek: `PanelFormGoster(Panel, 'Başlık', OldWH, FormHeaderVisible)`.
+
+## 3. Grid özelleştirme
+
+Wolvox grid'i: **`TASRXDBGrid`** (Akınsoft'un RxDBGrid türevi; DevExpress değil). 678 formda 925 örnek. [DOĞRULANDI]
+
+### 3a. Grid'in script'e açık API'si [DOĞRULANDI: imzalar]
+```pascal
+function  GridColumnAdd(AGrid: TObject; AFieldName: String; ACaption: String; AWidth: Integer): TColumn;
+procedure GridColumnsCreate(AGrid: TObject; AFieldName: Array of String; ACaption: Array of String; AWidth: Array of Integer);
+function  GriddeAlanBulCol(Grid: TDBGrid; FieldName: String): TColumn;
+procedure GriddeAlanSaklaA(Grid: TAsRxDBGrid; Alan: Array Of String; Vsb: Boolean);   // sütun göster/gizle
+procedure GriddeAlanSil(Grid: TAsRxDBGrid; Alan: Array Of String);
+function  CreateField(ADataSet: TDataSet; AFielTypeName, AFieldName: String; ASize: Integer; ACalcField: Boolean): TField;
+procedure FieldHassAyarla1(ADataSet: TDataSet; AFields: array of String; DisplayFormat, EditFormat: String);
+```
+
+### 3b. Hücre renklendirme — `OnGetCellParams` [DOĞRULANDI: olay tipi script'e kayıtlı]
+```pascal
+TGetCellParamsEvent = procedure(Sender: TObject; Field: TField; AFont: TFont; var Background: TColor; Highlight: Boolean);
+```
+Wolvox'un kendi grid'lerinin 338'i bu olayı zaten kullanıyor → yeni handler bağlamak orijinal renklendirmeyi ezer;
+**After** kancası tercih edilmeli. [ÇIKARIM]
+```pascal
+// [DENENMEDİ] TK_FaturaF: satır grid'i DBGridHR, miktar 0 ise kırmızı
+procedure HrRenk(Sender: TObject; Field: TField; AFont: TFont; var Background: TColor; Highlight: Boolean);
+begin
+  if (not Highlight) and (Field.DataSet.FieldByName('MIKTARI').AsFloat = 0) then
+    Background := clRed;
+end;
+
+begin
+  SetEventMethod(This.FindComponent('DBGridHR'), 'OnGetCellParams', 'HrRenk');
+end;
+```
+
+### 3c. Hesaplanmış sütun ekleme [DENENMEDİ]
+Dataset açıkken alan eklenemez; formun `oncreate` Before'unda (dataset açılmadan) `CreateField(..., True)` + dataset'in `OnCalcFields`
+olayının **After** kancasında değer ata, sonra `GridColumnAdd`. Dataset'ler kapalı/açık durumu forma göre değişir: önce `wv.py form` ile
+dataset'in olaylarına bak (örn. `FaturaHr_Ds.OnCalcFields = FaturaHr_DsCalcFields` zaten var).
+
+### 3d. Grid'de en çok kullanılan olaylar (Wolvox'un kendi kullanımı) [DOĞRULANDI: 925 grid sayımı]
+`OnGetCellParams` 338 · `OnDblClick` 267 · `OnKeyPress` 250 · `OnCustomize` 157 · `OnEditButtonClick` 78 · `OnColExit` 31 · `OnKeyDown` 15 ·
+`OnDrawColumnCell` 9 · `OnColEnter` 8 · `OnTitleBtnClick` 5 · `OnCellClick` 4 · `OnTitleClick` 4 · `OnCanEditCell` 3.
+Özellikler: `Columns` (FieldName, Title.Caption, Width, Visible, ReadOnly, Color, Font, Alignment, ButtonStyle, PickList), `Options`
+(dgEditing, dgRowSelect, dgMultiSelect...), `ReadOnly`, `As_SummaryFooter*` (alt toplam satırı), `As_Sorter.*`, `TitleButtons`, `FixedCols`, `MultiSelect`.
+
+### 3e. Kullanıcı grid düzeni dosyaları (script'siz) [DOĞRULANDI]
+`<Wolvox9>\Erp\Settings\Ini\<KULLANICI>\Grid\<FormSınıfı>_<GridAdı>[_o].agr` — UTF-8 BOM'lu INI, her alan bir bölüm:
+```ini
+[CARIKODU]
+INDEX=0
+COLOR=clBlack
+VISIBLE=1
+WIDTH=80
+FONT_NAME=Tahoma
+FONT_COLOR=clWindowText
+FONT_SIZE=8
+FONT_BOLD=1
+FONT_ITALIC=0
+FONT_UNDERLINE=0
+FONT_STRIKEOUT=0
+```
+Aynı kullanıcı klasöründe: `Grid_SummaryFooter`, `FormDesign` (*.rfd, çalışma anı tasarımcısı, binary), `FormSetting`, `ShortCuts`, `Report`, `SqlReportForm`.
+Script'ten dizin: `GridDizini`, `FormAyarDizini`, `KisayolDizini`. Toplu dağıtım için `.agr` dosyalarını kullanıcı klasörlerine kopyalamak
+mümkün [ÇIKARIM]; `_o` sonekinin anlamı (orijinal/varsayılan) doğrulanmadı.
+
+## 4. Olay kancaları ile iş kuralı ekleme (kaydetmeden önce kontrol vb.)
+Fatura girişi dataset olayları [DOĞRULANDI: DFM `TK_FaturaF`]:
+`Fatura_Ds`: AfterOpen, BeforeInsert, AfterInsert, BeforeEdit, AfterEdit, **BeforePost**, AfterPost, BeforeCancel, BeforeDelete, AfterScroll, OnCalcFields ·
+`FaturaHr_Ds` (satırlar, `FATURAHR WHERE BLFTKODU=:PARAM1`): BeforeInsert, AfterInsert, BeforeEdit, **BeforePost**, AfterPost, BeforeDelete, AfterDelete, AfterScroll, OnCalcFields.
+```pascal
+// [DENENMEDİ] FaturaHr_Ds.BeforePost — Before kancası: 0 fiyatlı satırı engelle
+begin
+  if This.FindComponent('FaturaHr_Ds').FieldByName('KPB_FIYATI').AsFloat <= 0 then
+  begin
+    MesajBilgi('Fiyat sıfır olamaz', nil);
+    Abort;
+  end;
+end;
+```
+
+## 5. Veritabanına yazma (script içinden)
+Bağlantı nesnesi script'e değişken olarak verilir (adı doğrulanmadı — tasarımcının "Component List"inde görünür) [ÇIKARIM].
+`QueryCreate(Conn, SQL): TDataSet`, `SQLCalistir1(Conn, SQL, Varsayilan): Variant`, `ExecSQL(Conn, SQL)`,
+`NewKodu(Conn, 'FATURA_GEN', 1)` (yeni BLKODU), `TrsCommitA(...)`, `TrsRollbackA(...)`, `GetServerDate(Conn)`.
+Yeni kayıtta `BLKODU` daima `<TABLO>_GEN` generator'ından alınmalı; hareket tablolarında `ENTEGRASYON` kuralına uy (bkz. veritabani.md).
+
+## 6. Paket kurulumunda DB değişikliği
+Paket `USER_DB_SQL` (SIRKET.FDB) satırlarıyla kurulumda SQL çalıştırır: `BAG_KODU='SCRIPT_<BLKODU>'`, `FDB` (Firebird) ve `MSSQL` ayrı metin,
+`SATIR_UPDATE`. Böylece paket kendi tablo/alanını ekleyebilir. Paket parametreleri: `GetParamsValue('Ad', Varsayilan)`
+(tipler: Metin, Sayısal, Ondalıklı, Evet/Hayır, Tarih, Saat, Çoktan Seçmeli). Paket dosyası uzantısı `.asscr`. [DOĞRULANDI: string'ler]
+
+## 7. Açık sorular (gerçek Wolvox'ta doğrulanacak)
+1. Class script içinde Before/After prosedürlerinin tam adlandırması (`%s_%s_%s` şablonu: muhtemelen `Bileşen_Olay_Before`) ve gövde iskeleti.
+2. Before kancasında `Abort`'un orijinal olayı durdurup durdurmadığı.
+3. Bağlantı (Connection) değişkeninin adı.
+4. `This.FindComponent` yerine `{$CompFinder}` ile atanan değişkenlerin önerilen kullanımı.
+Doğrulama yolu: Wolvox'ta Tanımlar → Script Paket İşlemleri → mevcut bir paketin (örn. kullanıcının `irs`, `vadetoplam`) koduna bakmak.

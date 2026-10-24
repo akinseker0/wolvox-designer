@@ -1,0 +1,30 @@
+{
+  "name": "wolvox-designer",
+  "owner": {
+    "name": "akinseker0",
+    "url": "https://github.com/akinseker0"
+  },
+  "description": "Wolvox 9 ERP ic yapi + uzman skill'leri ve Wolvox Designer araci (tek private repo). Ozel/sirket ici kullanim; resmi AKINSOFT urunu degildir.",
+  "plugins": [
+    {
+      "name": "wolvox-ic-yapi",
+      "source": "./plugin",
+      "strict": false,
+      "displayName": "Wolvox Ic Yapi",
+      "description": "Wolvox 9 ERP ic yapisi: formlar, grid'ler, ekran ozellestirme, Pascal Script eklenti sistemi, veritabani semasi/iliskileri, ozellik haritasi ve decompile akisi.",
+      "author": { "name": "akinseker0", "url": "https://github.com/akinseker0" },
+      "repository": "https://github.com/akinseker0/wolvox-designer",
+      "keywords": ["akinsoft", "wolvox", "erp", "firebird", "mssql", "grid", "script", "decompile", "turkce"]
+    },
+    {
+      "name": "wolvox-uzmani",
+      "source": "./wolvox-uzmani/.claude",
+      "strict": false,
+      "displayName": "WOLVOX uzmani",
+      "description": "AKINSOFT ve WOLVOX ERP uzman agent'i ve bilgi tabani: Bilgi Bankasi ve egitim videosu ozetleri, menu yollari, Firebird/MSSQL, SDK, e-Donusum.",
+      "author": { "name": "akinseker0", "url": "https://github.com/akinseker0" },
+      "repository": "https://github.com/akinseker0/wolvox-designer",
+      "keywords": ["akinsoft", "wolvox", "erp", "firebird", "turkce"]
+    }
+  ]
+}

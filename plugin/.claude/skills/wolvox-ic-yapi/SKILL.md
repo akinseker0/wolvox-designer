@@ -1,0 +1,73 @@
+---
+name: wolvox-ic-yapi
+description: >
+  Akınsoft Wolvox 9 ERP'nin (werp.exe) İÇ YAPISI: formlar, grid'ler, ekran
+  özelleştirme, Pascal Script eklenti sistemi, veritabanı şeması ve ilişkileri.
+  Kullanıcı Wolvox arayüzünü değiştirmek (buton/grid/sütun ekleme, düzen), script
+  yazmak, .agr grid düzenlerini düzenlemek, tabloların/alanların/ilişkilerin yerini
+  bulmak, ya da Wolvox davranışını tersine mühendislikle anlamak istediğinde kullan.
+  werp.exe'nin DFM form kaynaklarından ve WOLVOX.FDB şemasından birebir çıkarıldı.
+---
+
+# Wolvox 9 İç Yapı
+
+werp.exe (AKINSOFT Wolvox 9 ERP, Delphi/VCL) ve Firebird 2.5 veritabanının
+tersine mühendislikle çıkarılmış iç yapısı. Amaç: kullanıcının Wolvox arayüzünü
+ve davranışını **güvenli ve güncellemeye dayanıklı** biçimde özelleştirmesine
+yardım etmek.
+
+## Önce bunu bil (altın kurallar)
+- **İş mantığı werp.exe'dedir**, veritabanında değil. Fatura toplamı, KDV, cari
+  bakiye, stok çıkışı exe'de hesaplanır (DB'de sadece 11 trigger var). Bu yüzden
+  "şu hesap nasıl yapılıyor" sorusu DB'den tam yanıtlanmaz.
+- **Özelleştirmenin güvenli yolları**, güçten zayıfa / riskten güvene:
+  1. Grid sütun düzeni → `.agr` dosyaları (düz INI, risksiz) — `references/ekran-ozellestirme.md` §3
+  2. Özel Alan sistemi (`OZELALANTANIM`, tabloya kolon ekler) — `references/veritabani.md` §8
+  3. Özel Rapor (`KULLANICI_OZELRAPOR`, SQL+grid olayları DB'de)
+  4. Pascal Script paketleri (buton, olay kancası, yeni ekran) — `ekran-ozellestirme.md`
+- **Asla önerme:** werp.exe'yi patch'lemek, `.rfd` binary form tasarımını dışarıdan
+  yazmak, lisans/koruma (`SCRIPT.KORUMA`, UDF `ENDECRYPT`) atlatmak. Güncellemede bozulur.
+- Veri değişikliği önce **yedek (gbak)** ve **test/demo şirket** üzerinde.
+
+## Sorgulama aracı (önce bunu çalıştır, tüm veriyi okuma)
+`scripts/wv.py` — 447 form, 935 grid, 9225 sütun, 422 tablo tek yerde:
+```
+python scripts/wv.py formlar <kelime>     # form ara (sınıf/başlık)
+python scripts/wv.py form <FORM_SINIFI>   # formun toolbar/buton/grid/action/dataset özeti
+python scripts/wv.py grid <FORM_SINIFI>   # grid'lerin sütunları + olayları
+python scripts/wv.py tablo <TABLO>        # alanlar, PK/index, ilişkiler, yazan unit'ler, sorgulayan formlar
+python scripts/wv.py ara <kelime>         # tablo/alan/form/buton/menü/API içinde ara
+python scripts/wv.py api [kelime]         # script API fonksiyon imzaları
+```
+Form sınıfı adı = ekran birimi; dosya adında da bu kullanılır (örn. `TK_FaturaF`).
+Kart/fiş ekranı `TK_*`, liste/rapor `TF_*`, arama penceresi `TA_*`, veri modülü `TD_*`.
+
+## Referanslar (gerektiğinde oku)
+- `references/ekran-ozellestirme.md` — buton ekleme, grid özelleştirme, olay kancaları,
+  Pascal Script API'si, `.agr` dosya formatı, runtime designer, Özel Alan.
+- `references/veritabani.md` — FDB dosyaları, BLKODU/generator/`BL*KODU` anahtar kuralları,
+  ana↔satır deseni, `ENTEGRASYON` belge-hareket bağı, trigger/UDF, numara sayaçları.
+- `data/` — makine-okur: `wolvox_sema.json` (tam şema+trigger+procedure kaynakları),
+  `sirket_sema.json`, `formlar.json` (tüm form bileşenleri), `script_api.json`,
+  `iliskiler.json` (gözlenen JOIN kenarları), `tablo_yazanlar.json` (tabloyu yazan unit'ler),
+  `katalog.json` (grid editör için form/grid/alan+başlık).
+
+## Script motoru özeti
+RemObjects Pascal Script. Menü: **Tanımlar → Script Paket İşlemleri**. Paketler
+`SIRKET.FDB.SCRIPT` tablosunda (`PRGKODU='WOO9'`). Bir form sınıfının her bileşen
+olayına **Before/After** script bağlanır. `This`=form, `Application`,`Screen` hazır.
+Buton: `ToolButtonAdd` / `SetEventMethod`. Grid: `GridColumnAdd`, `GriddeAlanSaklaA`,
+`OnGetCellParams` ile renklendirme. SQL: `QueryCreate`, `ExecSQL`, `NewKodu(Conn,'<TABLO>_GEN',1)`.
+
+## Araçlar / deliverable
+- **Wolvox Grid Düzenleyici** (ayrı program): tüm formların grid'lerini WYSIWYG
+  önizlemeyle düzenler (sütun sıra/genişlik/görünür/renk/dondurma), `.agr` dosyasına
+  Wolvox formatıyla yazar, kullanıcılara dağıtır, `.orig`+zaman damgalı yedekle geri alır.
+  (Kaynak: kullanıcının proje klasöründe WolvoxGridEditor; agr.py motoru 641/641 dosyada
+  bire-bir doğrulandı.)
+
+## Doğrulama notu
+Bulgular werp.exe'nin gömülü DFM form kaynaklarından, `.map` sembol dosyasından ve
+demo WOLVOX.FDB şemasından **birebir** okundu. Script motorunun içsel davranışına
+dair bazı noktalar `references/ekran-ozellestirme.md` §7'de "doğrulanacak" olarak işaretli;
+kesin konuşmadan önce gerçek Wolvox'ta kontrol ettir.

@@ -1,0 +1,276 @@
+{
+ "tables": {
+  "DOSYA": {
+   "columns": [
+    {
+     "name": "BLKODU",
+     "type": "BIGINT",
+     "not_null": true
+    },
+    {
+     "name": "BAGKODU",
+     "type": "VARCHAR(30)",
+     "not_null": false
+    },
+    {
+     "name": "DOSYAADI",
+     "type": "VARCHAR(75)",
+     "not_null": false
+    },
+    {
+     "name": "ACIKLAMA",
+     "type": "VARCHAR(100)",
+     "not_null": false
+    },
+    {
+     "name": "FILEDATA",
+     "type": "BLOB SUB_TYPE 0",
+     "not_null": false
+    },
+    {
+     "name": "OZELKODU",
+     "type": "VARCHAR(30)",
+     "not_null": false
+    },
+    {
+     "name": "WEBDE_GORUNSUN",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "OFFLINE_GUID",
+     "type": "VARCHAR(40)",
+     "not_null": false
+    }
+   ],
+   "pk": [
+    "BLKODU"
+   ],
+   "unique": [],
+   "fks": [],
+   "indexes": [
+    {
+     "name": "DOSYA_BAGKODU",
+     "cols": [
+      "BAGKODU"
+     ],
+     "unique": false,
+     "desc": false
+    }
+   ],
+   "rows": 0
+  },
+  "DOSYA_DETAY": {
+   "columns": [
+    {
+     "name": "BLKODU",
+     "type": "BIGINT",
+     "not_null": true
+    },
+    {
+     "name": "BLMASKODU",
+     "type": "BIGINT",
+     "not_null": false
+    },
+    {
+     "name": "DETAY_KODU",
+     "type": "VARCHAR(50)",
+     "not_null": true
+    }
+   ],
+   "pk": [
+    "BLKODU"
+   ],
+   "unique": [],
+   "fks": [],
+   "indexes": [],
+   "rows": 0
+  },
+  "GEN_IDT": {
+   "columns": [
+    {
+     "name": "BLKODU",
+     "type": "BIGINT",
+     "not_null": true
+    },
+    {
+     "name": "GEN_NAME",
+     "type": "VARCHAR(32)",
+     "not_null": false
+    },
+    {
+     "name": "GEN_VALUE",
+     "type": "BIGINT",
+     "not_null": false
+    },
+    {
+     "name": "GEN_DESCRIPTION",
+     "type": "VARCHAR(100)",
+     "not_null": false
+    }
+   ],
+   "pk": [
+    "BLKODU"
+   ],
+   "unique": [],
+   "fks": [],
+   "indexes": [],
+   "rows": 1
+  },
+  "OFFLINE_UPDATE_LOG": {
+   "columns": [
+    {
+     "name": "BLKODU",
+     "type": "BIGINT",
+     "not_null": true
+    },
+    {
+     "name": "BLMODULKODU",
+     "type": "BIGINT",
+     "not_null": false
+    },
+    {
+     "name": "MODUL",
+     "type": "VARCHAR(64)",
+     "not_null": false
+    },
+    {
+     "name": "TARIHI",
+     "type": "TIMESTAMP",
+     "not_null": false,
+     "domain": "ASTIMESTAMP"
+    },
+    {
+     "name": "DURUMU",
+     "type": "VARCHAR(1)",
+     "not_null": false
+    },
+    {
+     "name": "OFFLINE_GUID",
+     "type": "VARCHAR(40)",
+     "not_null": false
+    }
+   ],
+   "pk": [
+    "BLKODU"
+   ],
+   "unique": [],
+   "fks": [],
+   "indexes": [
+    {
+     "name": "OFLUPDLG_BLMODULKODU",
+     "cols": [
+      "BLMODULKODU"
+     ],
+     "unique": false,
+     "desc": false
+    },
+    {
+     "name": "OFLUPDLG_MODUL",
+     "cols": [
+      "MODUL"
+     ],
+     "unique": false,
+     "desc": false
+    },
+    {
+     "name": "OFLUPDLG_TARIHI",
+     "cols": [
+      "TARIHI"
+     ],
+     "unique": false,
+     "desc": false
+    }
+   ],
+   "rows": 0
+  },
+  "WEBENT_LOG_TABLE": {
+   "columns": [
+    {
+     "name": "BLKODU",
+     "type": "BIGINT",
+     "not_null": true
+    },
+    {
+     "name": "BLMODULKODU",
+     "type": "BIGINT",
+     "not_null": false
+    },
+    {
+     "name": "MODUL",
+     "type": "VARCHAR(64)",
+     "not_null": false
+    },
+    {
+     "name": "TARIHI",
+     "type": "TIMESTAMP",
+     "not_null": false,
+     "domain": "ASTIMESTAMP"
+    },
+    {
+     "name": "DURUMU",
+     "type": "VARCHAR(1)",
+     "not_null": false
+    }
+   ],
+   "pk": [
+    "BLKODU"
+   ],
+   "unique": [],
+   "fks": [],
+   "indexes": [
+    {
+     "name": "WEBENTLGTBL_BLMODULKODU",
+     "cols": [
+      "BLMODULKODU"
+     ],
+     "unique": false,
+     "desc": false
+    },
+    {
+     "name": "WEBENTLGTBL_MODUL",
+     "cols": [
+      "MODUL"
+     ],
+     "unique": false,
+     "desc": false
+    },
+    {
+     "name": "WEBENTLGTBL_TARIHI",
+     "cols": [
+      "TARIHI"
+     ],
+     "unique": false,
+     "desc": false
+    }
+   ],
+   "rows": 0
+  }
+ },
+ "views": {},
+ "procedures": {
+  "SP_GEN_ID": {
+   "in": [
+    "GEN_NAME VARCHAR(32)",
+    "INCREMENT INTEGER",
+    "DONGU INTEGER"
+   ],
+   "out": [
+    "GEN_VALUE BIGINT"
+   ],
+   "source": null
+  }
+ },
+ "triggers": {},
+ "generators": {
+  "GEN_IDT_GEN": 3,
+  "OFFLINE_UPDATE_LOG_GEN": 0,
+  "VERSION_ID_GEN": 9002
+ },
+ "udfs": {
+  "SLEEP": {
+   "module": "WolvoxUDF7.Dll",
+   "entry": "_SLEEP"
+  }
+ }
+}

@@ -1,0 +1,4864 @@
+{
+ "tables": {
+  "ALTPERSONEL": {
+   "columns": [
+    {
+     "name": "BLKODU",
+     "type": "BIGINT",
+     "not_null": true
+    },
+    {
+     "name": "BLPERSONELKODU",
+     "type": "BIGINT",
+     "not_null": false
+    },
+    {
+     "name": "BLALTPERSONELKODU",
+     "type": "BIGINT",
+     "not_null": false
+    }
+   ],
+   "pk": [
+    "BLKODU"
+   ],
+   "unique": [],
+   "fks": [],
+   "indexes": [],
+   "rows": 0
+  },
+  "ANDROIDPOS_AYAR": {
+   "columns": [
+    {
+     "name": "BLKODU",
+     "type": "BIGINT",
+     "not_null": true
+    },
+    {
+     "name": "BLSRKODU",
+     "type": "BIGINT",
+     "not_null": false
+    },
+    {
+     "name": "APP_TOKEN",
+     "type": "VARCHAR(100)",
+     "not_null": false
+    },
+    {
+     "name": "API_KEY",
+     "type": "VARCHAR(100)",
+     "not_null": false
+    },
+    {
+     "name": "ACCESS_TOKEN",
+     "type": "VARCHAR(1000)",
+     "not_null": false
+    },
+    {
+     "name": "ACCESS_TOKEN_TARIH",
+     "type": "TIMESTAMP",
+     "not_null": false,
+     "domain": "ASTIMESTAMP"
+    },
+    {
+     "name": "FATURA_ACIKLAMASI",
+     "type": "VARCHAR(100)",
+     "not_null": false
+    },
+    {
+     "name": "SUBE_KODU",
+     "type": "VARCHAR(30)",
+     "not_null": false
+    },
+    {
+     "name": "SUBE_ADI",
+     "type": "VARCHAR(100)",
+     "not_null": false
+    }
+   ],
+   "pk": [
+    "BLKODU"
+   ],
+   "unique": [],
+   "fks": [],
+   "indexes": [
+    {
+     "name": "ANDROIDPOS_AYAR_BLSRKODU",
+     "cols": [
+      "BLSRKODU"
+     ],
+     "unique": false,
+     "desc": false
+    }
+   ],
+   "rows": 0
+  },
+  "ANDROIDPOS_CIHAZ": {
+   "columns": [
+    {
+     "name": "BLKODU",
+     "type": "BIGINT",
+     "not_null": true
+    },
+    {
+     "name": "BLMASKODU",
+     "type": "BIGINT",
+     "not_null": false
+    },
+    {
+     "name": "CIHAZ_TURU",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "CIHAZ_TANIMI",
+     "type": "VARCHAR(50)",
+     "not_null": false
+    },
+    {
+     "name": "CIHAZ_SERINO",
+     "type": "VARCHAR(30)",
+     "not_null": false
+    },
+    {
+     "name": "IP_ADRESI",
+     "type": "VARCHAR(30)",
+     "not_null": false
+    },
+    {
+     "name": "PORT_NO",
+     "type": "INTEGER",
+     "not_null": false
+    },
+    {
+     "name": "KKART_TIMEOUT",
+     "type": "INTEGER",
+     "not_null": false
+    },
+    {
+     "name": "KAGIT_BOYUTU",
+     "type": "INTEGER",
+     "not_null": false
+    },
+    {
+     "name": "SOURCE_REFERENCE",
+     "type": "VARCHAR(100)",
+     "not_null": false
+    },
+    {
+     "name": "PAIRING_ID",
+     "type": "INTEGER",
+     "not_null": false
+    },
+    {
+     "name": "PAIRING_CODE",
+     "type": "VARCHAR(50)",
+     "not_null": false
+    },
+    {
+     "name": "TARGET_FINGER_PRINT",
+     "type": "VARCHAR(250)",
+     "not_null": false
+    },
+    {
+     "name": "PAYMENT_LINK_REFERENCE",
+     "type": "VARCHAR(100)",
+     "not_null": false
+    },
+    {
+     "name": "MUSTERI_NUSHASI_KOPYA_DRM",
+     "type": "SMALLINT",
+     "not_null": false
+    }
+   ],
+   "pk": [
+    "BLKODU"
+   ],
+   "unique": [],
+   "fks": [],
+   "indexes": [
+    {
+     "name": "ANDROIDPOSCIHAZ_BLMASKODU",
+     "cols": [
+      "BLMASKODU"
+     ],
+     "unique": false,
+     "desc": false
+    }
+   ],
+   "rows": 0
+  },
+  "ANDROIDPOS_PERSONEL": {
+   "columns": [
+    {
+     "name": "BLKODU",
+     "type": "BIGINT",
+     "not_null": true
+    },
+    {
+     "name": "BLAYRKODU",
+     "type": "BIGINT",
+     "not_null": false
+    },
+    {
+     "name": "BLCHZKODU",
+     "type": "BIGINT",
+     "not_null": false
+    },
+    {
+     "name": "BLPERSKODU",
+     "type": "BIGINT",
+     "not_null": false
+    },
+    {
+     "name": "ADI_SOYADI",
+     "type": "VARCHAR(101)",
+     "not_null": false
+    },
+    {
+     "name": "USERNAME",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    }
+   ],
+   "pk": [
+    "BLKODU"
+   ],
+   "unique": [],
+   "fks": [],
+   "indexes": [
+    {
+     "name": "ANDROIDPOS_PERSONEL_BLAYRKODU",
+     "cols": [
+      "BLAYRKODU"
+     ],
+     "unique": false,
+     "desc": false
+    },
+    {
+     "name": "ANDROIDPOS_PERSONEL_BLCHZKODU",
+     "cols": [
+      "BLCHZKODU"
+     ],
+     "unique": false,
+     "desc": false
+    },
+    {
+     "name": "ANDROIDPOS_PERSONEL_BLPERSKODU",
+     "cols": [
+      "BLPERSKODU"
+     ],
+     "unique": false,
+     "desc": false
+    }
+   ],
+   "rows": 0
+  },
+  "ANONIMLESTIRME": {
+   "columns": [
+    {
+     "name": "BLKODU",
+     "type": "BIGINT",
+     "not_null": true
+    },
+    {
+     "name": "SIRKETKODU",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "PRGKODU",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "LOG",
+     "type": "VARCHAR(500)",
+     "not_null": false
+    },
+    {
+     "name": "EVRAK_ISMI",
+     "type": "VARCHAR(50)",
+     "not_null": false
+    },
+    {
+     "name": "IMHA_ETME_YONTEMI",
+     "type": "VARCHAR(50)",
+     "not_null": false
+    },
+    {
+     "name": "ISLEM_YAPAN_ADI_SOYADI",
+     "type": "VARCHAR(100)",
+     "not_null": false
+    },
+    {
+     "name": "ISLEM_YAPAN_BIRIM",
+     "type": "VARCHAR(100)",
+     "not_null": false
+    },
+    {
+     "name": "OZELKODU",
+     "type": "VARCHAR(50)",
+     "not_null": false
+    },
+    {
+     "name": "ACIKLAMA",
+     "type": "VARCHAR(200)",
+     "not_null": false
+    },
+    {
+     "name": "TUR",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "KAYIT_TARIHI",
+     "type": "TIMESTAMP",
+     "not_null": false,
+     "domain": "ASTIMESTAMP"
+    },
+    {
+     "name": "KAYDEDEN",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "DEGISTIREN",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "DEGISTIRME_TARIHI",
+     "type": "TIMESTAMP",
+     "not_null": false,
+     "domain": "ASTIMESTAMP"
+    },
+    {
+     "name": "MODUL",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "BLMASKODU",
+     "type": "BIGINT",
+     "not_null": false
+    },
+    {
+     "name": "BASLAMA_TARIHI",
+     "type": "TIMESTAMP",
+     "not_null": false,
+     "domain": "ASTIMESTAMP"
+    },
+    {
+     "name": "BITIS_TARIHI",
+     "type": "TIMESTAMP",
+     "not_null": false,
+     "domain": "ASTIMESTAMP"
+    }
+   ],
+   "pk": [
+    "BLKODU"
+   ],
+   "unique": [],
+   "fks": [],
+   "indexes": [
+    {
+     "name": "ANONIM_BLMASKODU",
+     "cols": [
+      "BLMASKODU"
+     ],
+     "unique": false,
+     "desc": false
+    }
+   ],
+   "rows": 0
+  },
+  "AYAR": {
+   "columns": [
+    {
+     "name": "BLKODU",
+     "type": "BIGINT",
+     "not_null": true
+    },
+    {
+     "name": "YETKI_BLOB",
+     "type": "BLOB SUB_TYPE 1",
+     "not_null": false
+    },
+    {
+     "name": "OTOMATIK_MAIL_GONDER",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "OTOMATIK_SMS_GONDER",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "MAILSMS_INTERVAL",
+     "type": "INTEGER",
+     "not_null": false
+    },
+    {
+     "name": "MAILGOND_SAYISI",
+     "type": "INTEGER",
+     "not_null": false
+    },
+    {
+     "name": "SMM_FATURANO_BASSAYI",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "SMM_ODEME_KODU",
+     "type": "VARCHAR(3)",
+     "not_null": false
+    },
+    {
+     "name": "GM_SMM_BELGETURUKODU",
+     "type": "VARCHAR(10)",
+     "not_null": false
+    },
+    {
+     "name": "GM_KIRA_BELGETURUKODU",
+     "type": "VARCHAR(10)",
+     "not_null": false
+    },
+    {
+     "name": "OFFLINE_VERIGOND_SURESI",
+     "type": "INTEGER",
+     "not_null": false
+    },
+    {
+     "name": "SMS_BASLAMA_SAATI",
+     "type": "TIMESTAMP",
+     "not_null": false,
+     "domain": "ASTIMESTAMP"
+    },
+    {
+     "name": "SMS_BITIS_SAATI",
+     "type": "TIMESTAMP",
+     "not_null": false,
+     "domain": "ASTIMESTAMP"
+    },
+    {
+     "name": "PAROLA_HATIRLAMAYA_IZIN_VER",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "OFFLINE_OTM_VERIALMA",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "OFFLINE_OTM_TABLOLAR",
+     "type": "BLOB SUB_TYPE 1",
+     "not_null": false
+    },
+    {
+     "name": "SMSLI_LOGIN",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "MAILGOND_MAKS_DENEME",
+     "type": "INTEGER",
+     "not_null": false
+    },
+    {
+     "name": "LOGIN_LOG_DURUMU",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "EFATURA_GUNCELLEME_TARIHI",
+     "type": "TIMESTAMP",
+     "not_null": false,
+     "domain": "ASTIMESTAMP"
+    },
+    {
+     "name": "EIRSALIYE_GUNCELLEME_TARIHI",
+     "type": "TIMESTAMP",
+     "not_null": false,
+     "domain": "ASTIMESTAMP"
+    },
+    {
+     "name": "SUBE_KODLARI",
+     "type": "BLOB SUB_TYPE 1",
+     "not_null": false
+    },
+    {
+     "name": "ANDROIDPOS_CIHAZLIST",
+     "type": "VARCHAR(100)",
+     "not_null": false
+    },
+    {
+     "name": "YAPAY_ZEKA",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "YAPAY_ZEKA_KEY",
+     "type": "BLOB SUB_TYPE 1",
+     "not_null": false
+    },
+    {
+     "name": "WOLVOX_SR",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "WOLVOX_TTS",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "USER_MODULES",
+     "type": "BLOB SUB_TYPE 1",
+     "not_null": false
+    },
+    {
+     "name": "ROTA_HARITA_KULLAN",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "ROTA_HARITA_APIKEY",
+     "type": "VARCHAR(250)",
+     "not_null": false
+    }
+   ],
+   "pk": [
+    "BLKODU"
+   ],
+   "unique": [],
+   "fks": [],
+   "indexes": [],
+   "rows": 1
+  },
+  "BELGE_TURU": {
+   "columns": [
+    {
+     "name": "BLKODU",
+     "type": "BIGINT",
+     "not_null": true
+    },
+    {
+     "name": "BELGETURU_KODU",
+     "type": "VARCHAR(10)",
+     "not_null": true
+    },
+    {
+     "name": "BELGETURU_ADI",
+     "type": "VARCHAR(50)",
+     "not_null": false
+    },
+    {
+     "name": "MUHTASAR",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "EDEFTER",
+     "type": "SMALLINT",
+     "not_null": false
+    }
+   ],
+   "pk": [
+    "BLKODU"
+   ],
+   "unique": [
+    [
+     "BELGETURU_KODU"
+    ]
+   ],
+   "fks": [],
+   "indexes": [],
+   "rows": 0
+  },
+  "BORDRO_KOD": {
+   "columns": [
+    {
+     "name": "BLKODU",
+     "type": "BIGINT",
+     "not_null": true
+    },
+    {
+     "name": "NEDENI",
+     "type": "VARCHAR(100)",
+     "not_null": false
+    },
+    {
+     "name": "MODUL",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "KODU",
+     "type": "VARCHAR(3)",
+     "not_null": false
+    }
+   ],
+   "pk": [
+    "BLKODU"
+   ],
+   "unique": [],
+   "fks": [],
+   "indexes": [],
+   "rows": 0
+  },
+  "CLIENTS": {
+   "columns": [
+    {
+     "name": "BLCLIENTKODU",
+     "type": "BIGINT",
+     "not_null": true
+    },
+    {
+     "name": "CLIENTID",
+     "type": "VARCHAR(50)",
+     "not_null": false
+    },
+    {
+     "name": "PROGRAM",
+     "type": "VARCHAR(25)",
+     "not_null": false
+    }
+   ],
+   "pk": [
+    "BLCLIENTKODU"
+   ],
+   "unique": [],
+   "fks": [],
+   "indexes": [],
+   "rows": 0
+  },
+  "CRM_YETKI": {
+   "columns": [
+    {
+     "name": "BLKODU",
+     "type": "BIGINT",
+     "not_null": true
+    },
+    {
+     "name": "BLPERSONELKODU",
+     "type": "BIGINT",
+     "not_null": false
+    },
+    {
+     "name": "BLALTPERSONELKODU",
+     "type": "BIGINT",
+     "not_null": false
+    },
+    {
+     "name": "GORME",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "EKLEME",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "DUZENLEME",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "SILME",
+     "type": "SMALLINT",
+     "not_null": false
+    }
+   ],
+   "pk": [
+    "BLKODU"
+   ],
+   "unique": [],
+   "fks": [],
+   "indexes": [],
+   "rows": 0
+  },
+  "CUSTOMER_LOG": {
+   "columns": [
+    {
+     "name": "BLKODU",
+     "type": "BIGINT",
+     "not_null": true
+    },
+    {
+     "name": "LOG_TYPE",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "PROPERTY_NAME",
+     "type": "VARCHAR(100)",
+     "not_null": false
+    },
+    {
+     "name": "PROPERTY_VALUE",
+     "type": "VARCHAR(200)",
+     "not_null": false
+    },
+    {
+     "name": "PRGKODU",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "MAKINEID",
+     "type": "VARCHAR(100)",
+     "not_null": false
+    },
+    {
+     "name": "KAYIT_TARIHI",
+     "type": "TIMESTAMP",
+     "not_null": false,
+     "domain": "ASTIMESTAMP"
+    },
+    {
+     "name": "UNIQUE_CNT",
+     "type": "BIGINT",
+     "not_null": false
+    }
+   ],
+   "pk": [
+    "BLKODU"
+   ],
+   "unique": [],
+   "fks": [],
+   "indexes": [],
+   "rows": 459
+  },
+  "DBEYAN_KIRA": {
+   "columns": [
+    {
+     "name": "BLKODU",
+     "type": "BIGINT",
+     "not_null": true
+    },
+    {
+     "name": "BLSIRKETKODU",
+     "type": "BIGINT",
+     "not_null": false
+    },
+    {
+     "name": "KAYIT_TARIHI",
+     "type": "TIMESTAMP",
+     "not_null": false,
+     "domain": "ASTIMESTAMP"
+    },
+    {
+     "name": "BASLAMA_TARIHI",
+     "type": "TIMESTAMP",
+     "not_null": false,
+     "domain": "ASTIMESTAMP"
+    },
+    {
+     "name": "BITIS_TARIHI",
+     "type": "TIMESTAMP",
+     "not_null": false,
+     "domain": "ASTIMESTAMP"
+    },
+    {
+     "name": "ENTEGRE_YAPILDI",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "KIRA_TANIMI",
+     "type": "VARCHAR(100)",
+     "not_null": false
+    },
+    {
+     "name": "TICARI_UNVANI",
+     "type": "VARCHAR(250)",
+     "not_null": false
+    },
+    {
+     "name": "ADI_SOYADI",
+     "type": "VARCHAR(100)",
+     "not_null": false
+    },
+    {
+     "name": "TCVERGI_NO",
+     "type": "VARCHAR(11)",
+     "not_null": false
+    },
+    {
+     "name": "VERGI_DAIRE_KODU",
+     "type": "VARCHAR(30)",
+     "not_null": false
+    },
+    {
+     "name": "VERGI_DAIRESI",
+     "type": "VARCHAR(250)",
+     "not_null": false
+    },
+    {
+     "name": "FIRMA_KISI_TURU",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "BELGE_TURU",
+     "type": "INTEGER",
+     "not_null": false
+    },
+    {
+     "name": "BELGE_TURU_STR",
+     "type": "VARCHAR(255)",
+     "not_null": false
+    },
+    {
+     "name": "ALISSATIS_TURU_KODU",
+     "type": "VARCHAR(30)",
+     "not_null": false
+    },
+    {
+     "name": "ALISSATIS_TURU_KODU_STR",
+     "type": "VARCHAR(255)",
+     "not_null": false
+    },
+    {
+     "name": "KAYIT_TURU_KODU",
+     "type": "VARCHAR(30)",
+     "not_null": false
+    },
+    {
+     "name": "KAYIT_TURU_KODU_STR",
+     "type": "VARCHAR(255)",
+     "not_null": false
+    },
+    {
+     "name": "KAYIT_TURU_ALT_KODU",
+     "type": "VARCHAR(30)",
+     "not_null": false
+    },
+    {
+     "name": "KAYIT_TURU_ALT_KODU_STR",
+     "type": "VARCHAR(255)",
+     "not_null": false
+    },
+    {
+     "name": "STOPAJ_DURUMU",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "STOPAJ_KODU",
+     "type": "VARCHAR(30)",
+     "not_null": false
+    },
+    {
+     "name": "STOPAJ_KODU_STR",
+     "type": "VARCHAR(255)",
+     "not_null": false
+    },
+    {
+     "name": "STOPAJ_ORANI",
+     "type": "DOUBLE PRECISION",
+     "not_null": false
+    },
+    {
+     "name": "UCRET_TIPI",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "KIRA_UCRETI",
+     "type": "DOUBLE PRECISION",
+     "not_null": false
+    },
+    {
+     "name": "ADRESI",
+     "type": "VARCHAR(500)",
+     "not_null": false
+    },
+    {
+     "name": "ACIKLAMA",
+     "type": "VARCHAR(100)",
+     "not_null": false
+    },
+    {
+     "name": "SIRKET_TIPI",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "KAYDEDEN",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "DEGISTIREN",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "DEGISTIRME_TARIHI",
+     "type": "TIMESTAMP",
+     "not_null": false,
+     "domain": "ASTIMESTAMP"
+    }
+   ],
+   "pk": [
+    "BLKODU"
+   ],
+   "unique": [],
+   "fks": [],
+   "indexes": [
+    {
+     "name": "KR_BLSIRKETKODU",
+     "cols": [
+      "BLSIRKETKODU"
+     ],
+     "unique": false,
+     "desc": false
+    }
+   ],
+   "rows": 0
+  },
+  "DBEYAN_KIRAHR": {
+   "columns": [
+    {
+     "name": "BLKODU",
+     "type": "BIGINT",
+     "not_null": true
+    },
+    {
+     "name": "BLMSKODU",
+     "type": "BIGINT",
+     "not_null": false
+    },
+    {
+     "name": "ENTEGRE_YAPILDI",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "KIRA_TARIHI",
+     "type": "TIMESTAMP",
+     "not_null": false,
+     "domain": "ASTIMESTAMP"
+    },
+    {
+     "name": "BRUT_UCRET",
+     "type": "DOUBLE PRECISION",
+     "not_null": false
+    },
+    {
+     "name": "STOPAJ_TUTARI",
+     "type": "DOUBLE PRECISION",
+     "not_null": false
+    },
+    {
+     "name": "NET_UCRET",
+     "type": "DOUBLE PRECISION",
+     "not_null": false
+    },
+    {
+     "name": "ACIKLAMA",
+     "type": "VARCHAR(100)",
+     "not_null": false
+    }
+   ],
+   "pk": [
+    "BLKODU"
+   ],
+   "unique": [],
+   "fks": [],
+   "indexes": [
+    {
+     "name": "KRH_BLMSKODU",
+     "cols": [
+      "BLMSKODU"
+     ],
+     "unique": false,
+     "desc": false
+    }
+   ],
+   "rows": 0
+  },
+  "DBEYAN_SMMISLEM": {
+   "columns": [
+    {
+     "name": "BLKODU",
+     "type": "BIGINT",
+     "not_null": true
+    },
+    {
+     "name": "BLSIRKETKODU",
+     "type": "BIGINT",
+     "not_null": false
+    },
+    {
+     "name": "KDV_DURUMU",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "KDV_ORANI",
+     "type": "DOUBLE PRECISION",
+     "not_null": false
+    },
+    {
+     "name": "STOPAJ_DURUMU",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "STOPAJ_KODU",
+     "type": "VARCHAR(30)",
+     "not_null": false
+    },
+    {
+     "name": "STOPAJ_KODU_STR",
+     "type": "VARCHAR(255)",
+     "not_null": false
+    },
+    {
+     "name": "STOPAJ_ORANI",
+     "type": "DOUBLE PRECISION",
+     "not_null": false
+    },
+    {
+     "name": "TEVKIFAT_DURUMU",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "TEVKIFAT_KODU",
+     "type": "VARCHAR(30)",
+     "not_null": false
+    },
+    {
+     "name": "TEVKIFAT_KODU_STR",
+     "type": "VARCHAR(255)",
+     "not_null": false
+    },
+    {
+     "name": "TEVKIFAT_ORANI",
+     "type": "DOUBLE PRECISION",
+     "not_null": false
+    },
+    {
+     "name": "BELGE_TURU",
+     "type": "INTEGER",
+     "not_null": false
+    },
+    {
+     "name": "BELGE_TURU_STR",
+     "type": "VARCHAR(255)",
+     "not_null": false
+    },
+    {
+     "name": "ALISSATIS_TURU_KODU",
+     "type": "VARCHAR(30)",
+     "not_null": false
+    },
+    {
+     "name": "KAYIT_TURU_KODU",
+     "type": "VARCHAR(30)",
+     "not_null": false
+    },
+    {
+     "name": "KAYIT_TURU_ALT_KODU",
+     "type": "VARCHAR(30)",
+     "not_null": false
+    },
+    {
+     "name": "ALISSATIS_TURU_KODU_STR",
+     "type": "VARCHAR(255)",
+     "not_null": false
+    },
+    {
+     "name": "KAYIT_TURU_KODU_STR",
+     "type": "VARCHAR(255)",
+     "not_null": false
+    },
+    {
+     "name": "KAYIT_TURU_ALT_KODU_STR",
+     "type": "VARCHAR(255)",
+     "not_null": false
+    },
+    {
+     "name": "KAYIT_TARIHI",
+     "type": "TIMESTAMP",
+     "not_null": false,
+     "domain": "ASTIMESTAMP"
+    },
+    {
+     "name": "BELGE_TARIHI",
+     "type": "TIMESTAMP",
+     "not_null": false,
+     "domain": "ASTIMESTAMP"
+    },
+    {
+     "name": "BELGE_SERINO",
+     "type": "VARCHAR(5)",
+     "not_null": false
+    },
+    {
+     "name": "BELGE_SIRANO",
+     "type": "VARCHAR(30)",
+     "not_null": false
+    },
+    {
+     "name": "BELGE_NO",
+     "type": "VARCHAR(36)",
+     "not_null": false,
+     "computed": "((COALESCE(BELGE_SERINO,'') || ' ' || COALESCE(BELGE_SIRANO,'')) COLLATE PXW_TURK_CI_AI)"
+    },
+    {
+     "name": "TICARI_UNVANI",
+     "type": "VARCHAR(250)",
+     "not_null": false
+    },
+    {
+     "name": "ADI_SOYADI",
+     "type": "VARCHAR(100)",
+     "not_null": false
+    },
+    {
+     "name": "VERGI_DAIRE_KODU",
+     "type": "VARCHAR(30)",
+     "not_null": false
+    },
+    {
+     "name": "VERGI_DAIRESI",
+     "type": "VARCHAR(250)",
+     "not_null": false
+    },
+    {
+     "name": "TCVERGI_NO",
+     "type": "VARCHAR(11)",
+     "not_null": false
+    },
+    {
+     "name": "FIRMA_KISI_TURU",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "TEL1",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "ADRESI",
+     "type": "VARCHAR(500)",
+     "not_null": false
+    },
+    {
+     "name": "ILI",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "ILCESI",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "UCRET_ACIKLAMASI",
+     "type": "VARCHAR(100)",
+     "not_null": false
+    },
+    {
+     "name": "UCRET_TIPI",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "KDVLI_TUTAR",
+     "type": "DOUBLE PRECISION",
+     "not_null": false
+    },
+    {
+     "name": "BRUT_UCRET",
+     "type": "DOUBLE PRECISION",
+     "not_null": false
+    },
+    {
+     "name": "KDV_TUTARI",
+     "type": "DOUBLE PRECISION",
+     "not_null": false
+    },
+    {
+     "name": "KDV_TUTARI_TAHSIL",
+     "type": "DOUBLE PRECISION",
+     "not_null": false
+    },
+    {
+     "name": "STOPAJ_TUTARI",
+     "type": "DOUBLE PRECISION",
+     "not_null": false
+    },
+    {
+     "name": "TEVKIFAT_TUTARI",
+     "type": "DOUBLE PRECISION",
+     "not_null": false
+    },
+    {
+     "name": "TAHSIL_TUTARI",
+     "type": "DOUBLE PRECISION",
+     "not_null": false
+    },
+    {
+     "name": "KALAN_TUTAR",
+     "type": "DOUBLE PRECISION",
+     "not_null": false
+    },
+    {
+     "name": "NET_UCRET",
+     "type": "DOUBLE PRECISION",
+     "not_null": false
+    },
+    {
+     "name": "SIRKET_TIPI",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "YAZDIRILDI",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "KAYDEDEN",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "DEGISTIREN",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "DEGISTIRME_TARIHI",
+     "type": "TIMESTAMP",
+     "not_null": false,
+     "domain": "ASTIMESTAMP"
+    }
+   ],
+   "pk": [
+    "BLKODU"
+   ],
+   "unique": [],
+   "fks": [],
+   "indexes": [
+    {
+     "name": "SMI_BLSIRKETKODU",
+     "cols": [
+      "BLSIRKETKODU"
+     ],
+     "unique": false,
+     "desc": false
+    }
+   ],
+   "rows": 0
+  },
+  "DBEYAN_SMMSABIT": {
+   "columns": [
+    {
+     "name": "BLKODU",
+     "type": "BIGINT",
+     "not_null": true
+    },
+    {
+     "name": "BLSIRKETKODU",
+     "type": "BIGINT",
+     "not_null": false
+    },
+    {
+     "name": "BELGE_SERI",
+     "type": "VARCHAR(5)",
+     "not_null": false
+    },
+    {
+     "name": "UCRET_TIPI",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "UCRET_TUTARI",
+     "type": "DOUBLE PRECISION",
+     "not_null": false
+    },
+    {
+     "name": "KDV_DURUMU",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "KDV_ORANI",
+     "type": "DOUBLE PRECISION",
+     "not_null": false
+    },
+    {
+     "name": "STOPAJ_DURUMU",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "STOPAJ_KODU",
+     "type": "VARCHAR(30)",
+     "not_null": false
+    },
+    {
+     "name": "STOPAJ_KODU_STR",
+     "type": "VARCHAR(255)",
+     "not_null": false
+    },
+    {
+     "name": "STOPAJ_ORANI",
+     "type": "DOUBLE PRECISION",
+     "not_null": false
+    },
+    {
+     "name": "TEVKIFAT_DURUMU",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "TEVKIFAT_KODU",
+     "type": "VARCHAR(30)",
+     "not_null": false
+    },
+    {
+     "name": "TEVKIFAT_KODU_STR",
+     "type": "VARCHAR(255)",
+     "not_null": false
+    },
+    {
+     "name": "TEVKIFAT_ORANI",
+     "type": "DOUBLE PRECISION",
+     "not_null": false
+    },
+    {
+     "name": "BELGE_TURU",
+     "type": "INTEGER",
+     "not_null": false
+    },
+    {
+     "name": "BELGE_TURU_STR",
+     "type": "VARCHAR(255)",
+     "not_null": false
+    },
+    {
+     "name": "ALISSATIS_TURU_KODU",
+     "type": "VARCHAR(30)",
+     "not_null": false
+    },
+    {
+     "name": "KAYIT_TURU_KODU",
+     "type": "VARCHAR(30)",
+     "not_null": false
+    },
+    {
+     "name": "KAYIT_TURU_ALT_KODU",
+     "type": "VARCHAR(30)",
+     "not_null": false
+    },
+    {
+     "name": "ALISSATIS_TURU_KODU_STR",
+     "type": "VARCHAR(255)",
+     "not_null": false
+    },
+    {
+     "name": "KAYIT_TURU_KODU_STR",
+     "type": "VARCHAR(255)",
+     "not_null": false
+    },
+    {
+     "name": "KAYIT_TURU_ALT_KODU_STR",
+     "type": "VARCHAR(255)",
+     "not_null": false
+    }
+   ],
+   "pk": [
+    "BLKODU"
+   ],
+   "unique": [],
+   "fks": [],
+   "indexes": [
+    {
+     "name": "SMS_BLSIRKETKODU",
+     "cols": [
+      "BLSIRKETKODU"
+     ],
+     "unique": false,
+     "desc": false
+    }
+   ],
+   "rows": 0
+  },
+  "EDEFTER": {
+   "columns": [
+    {
+     "name": "BLKODU",
+     "type": "BIGINT",
+     "not_null": true
+    },
+    {
+     "name": "BLSRKODU",
+     "type": "BIGINT",
+     "not_null": false
+    },
+    {
+     "name": "YIL_KODU",
+     "type": "INTEGER",
+     "not_null": false
+    },
+    {
+     "name": "AY_KODU",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "RAPOR_TARIHI_1",
+     "type": "TIMESTAMP",
+     "not_null": false,
+     "domain": "ASTIMESTAMP"
+    },
+    {
+     "name": "RAPOR_TARIHI_2",
+     "type": "TIMESTAMP",
+     "not_null": false,
+     "domain": "ASTIMESTAMP"
+    },
+    {
+     "name": "KAYIT_TARIHI",
+     "type": "TIMESTAMP",
+     "not_null": false,
+     "domain": "ASTIMESTAMP"
+    },
+    {
+     "name": "RAPOR_ACIKLAMA",
+     "type": "VARCHAR(500)",
+     "not_null": false
+    },
+    {
+     "name": "KAYDEDEN",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "DEGISTIREN",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "DEGISTIRME_TARIHI",
+     "type": "TIMESTAMP",
+     "not_null": false,
+     "domain": "ASTIMESTAMP"
+    },
+    {
+     "name": "DURUMU",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "PARCA_SAYISI",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "RAPORU_OLUSTURAN",
+     "type": "VARCHAR(41)",
+     "not_null": false
+    },
+    {
+     "name": "ZAMAN_DAMGASI",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "KIST_DEFTER",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "PROG_VERSION",
+     "type": "VARCHAR(15)",
+     "not_null": false
+    },
+    {
+     "name": "EDEFTER_SUBEKODU",
+     "type": "VARCHAR(4)",
+     "not_null": false
+    },
+    {
+     "name": "EDEFTER_SUBEADI",
+     "type": "VARCHAR(30)",
+     "not_null": false
+    },
+    {
+     "name": "MALI_YIL_ILK_DEFTER",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "TASFIYE_TARIHI",
+     "type": "TIMESTAMP",
+     "not_null": false,
+     "domain": "ASTIMESTAMP"
+    },
+    {
+     "name": "LOG_DURUMU",
+     "type": "INTEGER",
+     "not_null": false
+    },
+    {
+     "name": "YEVMIYE_FIS_SAYISI",
+     "type": "INTEGER",
+     "not_null": false
+    }
+   ],
+   "pk": [
+    "BLKODU"
+   ],
+   "unique": [],
+   "fks": [],
+   "indexes": [],
+   "rows": 0
+  },
+  "EDEFTER_DETAY": {
+   "columns": [
+    {
+     "name": "BLKODU",
+     "type": "BIGINT",
+     "not_null": true
+    },
+    {
+     "name": "BLMASKODU",
+     "type": "BIGINT",
+     "not_null": false
+    },
+    {
+     "name": "PARCA_NO",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "KONTROL_NUMARASI_YV",
+     "type": "VARCHAR(15)",
+     "not_null": false
+    },
+    {
+     "name": "KONTROL_NUMARASI_KB",
+     "type": "VARCHAR(15)",
+     "not_null": false
+    },
+    {
+     "name": "ILK_MADDE_NO",
+     "type": "INTEGER",
+     "not_null": false
+    },
+    {
+     "name": "SON_MADDE_NO",
+     "type": "INTEGER",
+     "not_null": false
+    },
+    {
+     "name": "BASLAMA_TARIHI",
+     "type": "TIMESTAMP",
+     "not_null": false,
+     "domain": "ASTIMESTAMP"
+    },
+    {
+     "name": "BITIS_TARIHI",
+     "type": "TIMESTAMP",
+     "not_null": false,
+     "domain": "ASTIMESTAMP"
+    },
+    {
+     "name": "DOSYA_ADI_YV_DF",
+     "type": "VARCHAR(50)",
+     "not_null": false
+    },
+    {
+     "name": "DOSYA_ADI_YV_BR",
+     "type": "VARCHAR(50)",
+     "not_null": false
+    },
+    {
+     "name": "DOSYA_ADI_KB_DF",
+     "type": "VARCHAR(50)",
+     "not_null": false
+    },
+    {
+     "name": "DOSYA_ADI_KB_BR",
+     "type": "VARCHAR(50)",
+     "not_null": false
+    },
+    {
+     "name": "SON_HRK_SIRANO",
+     "type": "BIGINT",
+     "not_null": false
+    },
+    {
+     "name": "UNIQUEID_FILE_YVBR",
+     "type": "VARCHAR(40)",
+     "not_null": false
+    },
+    {
+     "name": "UNIQUEID_FILE_KBBR",
+     "type": "VARCHAR(40)",
+     "not_null": false
+    },
+    {
+     "name": "DOSYA_ADI_ENV_DF",
+     "type": "VARCHAR(50)",
+     "not_null": false
+    },
+    {
+     "name": "DOSYA_ADI_ENV_BR",
+     "type": "VARCHAR(50)",
+     "not_null": false
+    },
+    {
+     "name": "UNIQUEID_FILE_ENVBR",
+     "type": "VARCHAR(40)",
+     "not_null": false
+    },
+    {
+     "name": "KONTROL_NUMARASI_ENV",
+     "type": "VARCHAR(15)",
+     "not_null": false
+    }
+   ],
+   "pk": [
+    "BLKODU"
+   ],
+   "unique": [],
+   "fks": [],
+   "indexes": [],
+   "rows": 0
+  },
+  "EDEFTER_RAPORU": {
+   "columns": [
+    {
+     "name": "BLKODU",
+     "type": "BIGINT",
+     "not_null": true
+    },
+    {
+     "name": "BLSRKODU",
+     "type": "BIGINT",
+     "not_null": false
+    },
+    {
+     "name": "RAPOR_TARIHI_1",
+     "type": "TIMESTAMP",
+     "not_null": false,
+     "domain": "ASTIMESTAMP"
+    },
+    {
+     "name": "RAPOR_TARIHI_2",
+     "type": "TIMESTAMP",
+     "not_null": false,
+     "domain": "ASTIMESTAMP"
+    },
+    {
+     "name": "KAYIT_TARIHI",
+     "type": "TIMESTAMP",
+     "not_null": false,
+     "domain": "ASTIMESTAMP"
+    },
+    {
+     "name": "KONTROL_NUMARASI",
+     "type": "VARCHAR(15)",
+     "not_null": false
+    },
+    {
+     "name": "DOSYA_ADI",
+     "type": "VARCHAR(50)",
+     "not_null": false
+    },
+    {
+     "name": "UNIQUEID_FILE",
+     "type": "VARCHAR(40)",
+     "not_null": false
+    }
+   ],
+   "pk": [
+    "BLKODU"
+   ],
+   "unique": [],
+   "fks": [],
+   "indexes": [],
+   "rows": 0
+  },
+  "EFATURA_FIRMA": {
+   "columns": [
+    {
+     "name": "BLKODU",
+     "type": "BIGINT",
+     "not_null": true
+    },
+    {
+     "name": "VERGI_NO",
+     "type": "VARCHAR(11)",
+     "not_null": false
+    },
+    {
+     "name": "TICARI_UNVANI",
+     "type": "VARCHAR(250)",
+     "not_null": false
+    },
+    {
+     "name": "POSTA_KUTUSU",
+     "type": "VARCHAR(250)",
+     "not_null": false
+    },
+    {
+     "name": "SILINDI",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "SURUM",
+     "type": "BIGINT",
+     "not_null": false
+    }
+   ],
+   "pk": [
+    "BLKODU"
+   ],
+   "unique": [],
+   "fks": [],
+   "indexes": [
+    {
+     "name": "EFTFRM_POSTA_KUTUSU",
+     "cols": [
+      "POSTA_KUTUSU"
+     ],
+     "unique": false,
+     "desc": false
+    },
+    {
+     "name": "EFTFRM_SILINDI",
+     "cols": [
+      "SILINDI"
+     ],
+     "unique": false,
+     "desc": false
+    },
+    {
+     "name": "EFTFRM_SURUM",
+     "cols": [
+      "SURUM"
+     ],
+     "unique": false,
+     "desc": false
+    },
+    {
+     "name": "EFTFRM_VERGINO",
+     "cols": [
+      "VERGI_NO"
+     ],
+     "unique": false,
+     "desc": false
+    }
+   ],
+   "rows": 0
+  },
+  "EIRSALIYE_FIRMA": {
+   "columns": [
+    {
+     "name": "BLKODU",
+     "type": "BIGINT",
+     "not_null": true
+    },
+    {
+     "name": "VERGI_NO",
+     "type": "VARCHAR(11)",
+     "not_null": false
+    },
+    {
+     "name": "TICARI_UNVANI",
+     "type": "VARCHAR(250)",
+     "not_null": false
+    },
+    {
+     "name": "POSTA_KUTUSU",
+     "type": "VARCHAR(250)",
+     "not_null": false
+    },
+    {
+     "name": "SILINDI",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "SURUM",
+     "type": "BIGINT",
+     "not_null": false
+    }
+   ],
+   "pk": [
+    "BLKODU"
+   ],
+   "unique": [],
+   "fks": [],
+   "indexes": [
+    {
+     "name": "EIRFRM_POSTA_KUTUSU",
+     "cols": [
+      "POSTA_KUTUSU"
+     ],
+     "unique": false,
+     "desc": false
+    },
+    {
+     "name": "EIRFRM_SILINDI",
+     "cols": [
+      "SILINDI"
+     ],
+     "unique": false,
+     "desc": false
+    },
+    {
+     "name": "EIRFRM_SURUM",
+     "cols": [
+      "SURUM"
+     ],
+     "unique": false,
+     "desc": false
+    },
+    {
+     "name": "EIRFRM_VERGINO",
+     "cols": [
+      "VERGI_NO"
+     ],
+     "unique": false,
+     "desc": false
+    }
+   ],
+   "rows": 0
+  },
+  "EKRAN_USER": {
+   "columns": [
+    {
+     "name": "BLKODU",
+     "type": "BIGINT",
+     "not_null": true
+    },
+    {
+     "name": "USERNAME",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "USERPWD",
+     "type": "VARCHAR(32)",
+     "not_null": false
+    },
+    {
+     "name": "PROFIL_NAME",
+     "type": "VARCHAR(100)",
+     "not_null": false
+    },
+    {
+     "name": "AYARLAR",
+     "type": "BLOB SUB_TYPE 1",
+     "not_null": false
+    },
+    {
+     "name": "DEGISTIRME_TARIHI",
+     "type": "TIMESTAMP",
+     "not_null": false,
+     "domain": "ASTIMESTAMP"
+    }
+   ],
+   "pk": [
+    "BLKODU"
+   ],
+   "unique": [],
+   "fks": [],
+   "indexes": [],
+   "rows": 0
+  },
+  "GEN_IDT": {
+   "columns": [
+    {
+     "name": "BLKODU",
+     "type": "BIGINT",
+     "not_null": true
+    },
+    {
+     "name": "GEN_NAME",
+     "type": "VARCHAR(32)",
+     "not_null": false
+    },
+    {
+     "name": "GEN_VALUE",
+     "type": "BIGINT",
+     "not_null": false
+    },
+    {
+     "name": "GEN_DESCRIPTION",
+     "type": "VARCHAR(100)",
+     "not_null": false
+    }
+   ],
+   "pk": [
+    "BLKODU"
+   ],
+   "unique": [],
+   "fks": [],
+   "indexes": [],
+   "rows": 1
+  },
+  "KIRA": {
+   "columns": [
+    {
+     "name": "BLKODU",
+     "type": "BIGINT",
+     "not_null": true
+    },
+    {
+     "name": "BLSIRKETKODU",
+     "type": "BIGINT",
+     "not_null": false
+    },
+    {
+     "name": "TICARI_UNVANI",
+     "type": "VARCHAR(100)",
+     "not_null": false
+    },
+    {
+     "name": "ADI",
+     "type": "VARCHAR(50)",
+     "not_null": false
+    },
+    {
+     "name": "TC_NO",
+     "type": "VARCHAR(11)",
+     "not_null": false
+    },
+    {
+     "name": "VERGI_NO",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "ADRESI",
+     "type": "VARCHAR(160)",
+     "not_null": false
+    },
+    {
+     "name": "MUHTASAR_TUR_KODU",
+     "type": "VARCHAR(3)",
+     "not_null": false
+    },
+    {
+     "name": "KIRA_UCRETI",
+     "type": "DOUBLE PRECISION",
+     "not_null": false
+    },
+    {
+     "name": "UCRET_TIPI",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "STOPAJ_ORANI",
+     "type": "DOUBLE PRECISION",
+     "not_null": false
+    },
+    {
+     "name": "HESAP_KODU_BRUT",
+     "type": "VARCHAR(30)",
+     "not_null": false
+    },
+    {
+     "name": "HESAP_KODU_STOPAJ",
+     "type": "VARCHAR(30)",
+     "not_null": false
+    },
+    {
+     "name": "HESAP_KODU_NET",
+     "type": "VARCHAR(30)",
+     "not_null": false
+    },
+    {
+     "name": "BASLAMA_TARIHI",
+     "type": "TIMESTAMP",
+     "not_null": false,
+     "domain": "ASTIMESTAMP"
+    },
+    {
+     "name": "BITIS_TARIHI",
+     "type": "TIMESTAMP",
+     "not_null": false,
+     "domain": "ASTIMESTAMP"
+    },
+    {
+     "name": "ENTEGRASYON",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "ACIKLAMA",
+     "type": "VARCHAR(100)",
+     "not_null": false
+    },
+    {
+     "name": "SIRKET_TIPI",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "KAYDEDEN",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "DEGISTIREN",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "DEGISTIRME_TARIHI",
+     "type": "TIMESTAMP",
+     "not_null": false,
+     "domain": "ASTIMESTAMP"
+    },
+    {
+     "name": "ILK_KAYIT_TARIHI",
+     "type": "TIMESTAMP",
+     "not_null": false,
+     "domain": "ASTIMESTAMP"
+    }
+   ],
+   "pk": [
+    "BLKODU"
+   ],
+   "unique": [],
+   "fks": [],
+   "indexes": [],
+   "rows": 0
+  },
+  "KIRA_DT": {
+   "columns": [
+    {
+     "name": "BLKODU",
+     "type": "BIGINT",
+     "not_null": true
+    },
+    {
+     "name": "BLMASKODU",
+     "type": "BIGINT",
+     "not_null": false
+    },
+    {
+     "name": "TARIHI",
+     "type": "TIMESTAMP",
+     "not_null": false,
+     "domain": "ASTIMESTAMP"
+    },
+    {
+     "name": "BRUT_UCRETI",
+     "type": "DOUBLE PRECISION",
+     "not_null": false
+    },
+    {
+     "name": "STOPAJ_TUTARI",
+     "type": "DOUBLE PRECISION",
+     "not_null": false
+    },
+    {
+     "name": "NET_UCRETI",
+     "type": "DOUBLE PRECISION",
+     "not_null": false
+    },
+    {
+     "name": "ACIKLAMA",
+     "type": "VARCHAR(100)",
+     "not_null": false
+    },
+    {
+     "name": "ENTEGRASYON_YAPILDI",
+     "type": "SMALLINT",
+     "not_null": false
+    }
+   ],
+   "pk": [
+    "BLKODU"
+   ],
+   "unique": [],
+   "fks": [],
+   "indexes": [],
+   "rows": 0
+  },
+  "KP_LOG": {
+   "columns": [
+    {
+     "name": "BLKODU",
+     "type": "BIGINT",
+     "not_null": true
+    },
+    {
+     "name": "TARIHI",
+     "type": "TIMESTAMP",
+     "not_null": false
+    },
+    {
+     "name": "LOG_TIPI",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "MODUL",
+     "type": "INTEGER",
+     "not_null": false
+    },
+    {
+     "name": "MESAJ",
+     "type": "VARCHAR(250)",
+     "not_null": false
+    }
+   ],
+   "pk": [
+    "BLKODU"
+   ],
+   "unique": [],
+   "fks": [],
+   "indexes": [
+    {
+     "name": "KP_LOG_MODUL",
+     "cols": [
+      "MODUL"
+     ],
+     "unique": false,
+     "desc": false
+    },
+    {
+     "name": "KP_LOG_TARIHI",
+     "cols": [
+      "TARIHI"
+     ],
+     "unique": false,
+     "desc": false
+    }
+   ],
+   "rows": 0
+  },
+  "LOGIN_LOG": {
+   "columns": [
+    {
+     "name": "BLKODU",
+     "type": "BIGINT",
+     "not_null": true
+    },
+    {
+     "name": "TARIHI",
+     "type": "TIMESTAMP",
+     "not_null": false
+    },
+    {
+     "name": "USER_NAME",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "PROGRAM",
+     "type": "VARCHAR(10)",
+     "not_null": false
+    },
+    {
+     "name": "CLIENT_ID",
+     "type": "VARCHAR(50)",
+     "not_null": false
+    },
+    {
+     "name": "CLIENT_IP",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "LOGIN_ERROR",
+     "type": "VARCHAR(100)",
+     "not_null": false
+    }
+   ],
+   "pk": [
+    "BLKODU"
+   ],
+   "unique": [],
+   "fks": [],
+   "indexes": [
+    {
+     "name": "LOGIN_LOG_TARIHI",
+     "cols": [
+      "TARIHI"
+     ],
+     "unique": false,
+     "desc": false
+    },
+    {
+     "name": "LOGIN_USER_NAME",
+     "cols": [
+      "USER_NAME"
+     ],
+     "unique": false,
+     "desc": false
+    }
+   ],
+   "rows": 0
+  },
+  "MAILSMS_KUYRUK": {
+   "columns": [
+    {
+     "name": "BLKODU",
+     "type": "BIGINT",
+     "not_null": true
+    },
+    {
+     "name": "SIRKETKODU",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "MODUL",
+     "type": "VARCHAR(30)",
+     "not_null": false
+    },
+    {
+     "name": "GONDERIM_TIPI",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "ALICI_ADRES",
+     "type": "VARCHAR(75)",
+     "not_null": false
+    },
+    {
+     "name": "KONU",
+     "type": "VARCHAR(100)",
+     "not_null": false
+    },
+    {
+     "name": "SABLON",
+     "type": "BLOB SUB_TYPE 1",
+     "not_null": false
+    },
+    {
+     "name": "KAYDEDEN",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "CALISMA_YILI",
+     "type": "INTEGER",
+     "not_null": false
+    },
+    {
+     "name": "BLMASKODU",
+     "type": "BIGINT",
+     "not_null": false
+    },
+    {
+     "name": "HATA_ACIKLAMA",
+     "type": "VARCHAR(100)",
+     "not_null": false
+    },
+    {
+     "name": "MODUL2",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "BLMASKODU2",
+     "type": "BIGINT",
+     "not_null": false
+    },
+    {
+     "name": "KAYIT_TARIHI",
+     "type": "TIMESTAMP",
+     "not_null": false,
+     "domain": "ASTIMESTAMP"
+    },
+    {
+     "name": "DENEME_SAYISI",
+     "type": "INTEGER",
+     "not_null": false
+    }
+   ],
+   "pk": [
+    "BLKODU"
+   ],
+   "unique": [],
+   "fks": [],
+   "indexes": [],
+   "rows": 0
+  },
+  "MAIL_SMS_TANIM": {
+   "columns": [
+    {
+     "name": "BLKODU",
+     "type": "BIGINT",
+     "not_null": true
+    },
+    {
+     "name": "CARI_DOGUM_GUNU",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "CARI_DG_YETKILILER",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "CARI_DG_SIRKETLER",
+     "type": "VARCHAR(300)",
+     "not_null": false
+    },
+    {
+     "name": "CARI_DG_SABLON",
+     "type": "BLOB SUB_TYPE 1",
+     "not_null": false
+    },
+    {
+     "name": "TAKNRM_UYARI",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "TAKNRM_GUN_ONCE",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "TAKNRM_SIRKETLER",
+     "type": "VARCHAR(300)",
+     "not_null": false
+    },
+    {
+     "name": "TAKNRM_SABLON",
+     "type": "BLOB SUB_TYPE 1",
+     "not_null": false
+    },
+    {
+     "name": "TAKGCK_UYARI",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "TAKGCK_GUN_SONRA",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "TAKGCK_SIRKETLER",
+     "type": "VARCHAR(300)",
+     "not_null": false
+    },
+    {
+     "name": "TAKGCK_SABLON",
+     "type": "BLOB SUB_TYPE 1",
+     "not_null": false
+    },
+    {
+     "name": "IKPERS_DOGUM_GUNU",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "IKPERS_DG_SIRKETLER",
+     "type": "VARCHAR(300)",
+     "not_null": false
+    },
+    {
+     "name": "IKPERS_DG_SABLON",
+     "type": "BLOB SUB_TYPE 1",
+     "not_null": false
+    }
+   ],
+   "pk": [
+    "BLKODU"
+   ],
+   "unique": [],
+   "fks": [],
+   "indexes": [],
+   "rows": 0
+  },
+  "MUHASEBECI": {
+   "columns": [
+    {
+     "name": "BLKODU",
+     "type": "BIGINT",
+     "not_null": true
+    },
+    {
+     "name": "ADI_SOYADI",
+     "type": "VARCHAR(40)",
+     "not_null": false
+    },
+    {
+     "name": "VERGI_NO",
+     "type": "VARCHAR(10)",
+     "not_null": false
+    },
+    {
+     "name": "TC_KIMLIK_NO",
+     "type": "VARCHAR(11)",
+     "not_null": false
+    },
+    {
+     "name": "EMAIL",
+     "type": "VARCHAR(100)",
+     "not_null": false
+    },
+    {
+     "name": "TICARI_SICIL_NO",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "TELEFON",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "MUHASEBECI_TIPI",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "ADRESI",
+     "type": "VARCHAR(160)",
+     "not_null": false
+    },
+    {
+     "name": "ADR_BINA_NO",
+     "type": "VARCHAR(10)",
+     "not_null": false
+    },
+    {
+     "name": "ADR_KAPI_NO",
+     "type": "VARCHAR(10)",
+     "not_null": false
+    },
+    {
+     "name": "ADR_CADDE",
+     "type": "VARCHAR(25)",
+     "not_null": false
+    },
+    {
+     "name": "ADR_DIGER",
+     "type": "VARCHAR(120)",
+     "not_null": false
+    },
+    {
+     "name": "ADR_ILI",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "POSTA_KODU",
+     "type": "VARCHAR(10)",
+     "not_null": false
+    },
+    {
+     "name": "SOZLESME_TIPI",
+     "type": "VARCHAR(30)",
+     "not_null": false
+    },
+    {
+     "name": "SOZLESME_TARIHI",
+     "type": "TIMESTAMP",
+     "not_null": false,
+     "domain": "ASTIMESTAMP"
+    },
+    {
+     "name": "SOZLESME_NO",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "FAX",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "UNVANI",
+     "type": "VARCHAR(200)",
+     "not_null": false
+    },
+    {
+     "name": "SMM_APIKEY",
+     "type": "VARCHAR(40)",
+     "not_null": false
+    },
+    {
+     "name": "SMM_APISECRET",
+     "type": "VARCHAR(40)",
+     "not_null": false
+    },
+    {
+     "name": "EBEYAN_APIKEY",
+     "type": "BLOB SUB_TYPE 1",
+     "not_null": false
+    }
+   ],
+   "pk": [
+    "BLKODU"
+   ],
+   "unique": [],
+   "fks": [],
+   "indexes": [],
+   "rows": 0
+  },
+  "OFFLINE_LOG": {
+   "columns": [
+    {
+     "name": "BLKODU",
+     "type": "BIGINT",
+     "not_null": true
+    },
+    {
+     "name": "BLSIRKETKODU",
+     "type": "BIGINT",
+     "not_null": false
+    },
+    {
+     "name": "BLPERSKODU",
+     "type": "BIGINT",
+     "not_null": false
+    },
+    {
+     "name": "IP_ADRESI",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "ISLEM_TIPI",
+     "type": "VARCHAR(30)",
+     "not_null": false
+    },
+    {
+     "name": "BASLAMA_ZAMANI",
+     "type": "TIMESTAMP",
+     "not_null": false,
+     "domain": "ASTIMESTAMP"
+    },
+    {
+     "name": "BITIS_ZAMANI",
+     "type": "TIMESTAMP",
+     "not_null": false,
+     "domain": "ASTIMESTAMP"
+    },
+    {
+     "name": "MESAJ",
+     "type": "VARCHAR(100)",
+     "not_null": false
+    }
+   ],
+   "pk": [
+    "BLKODU"
+   ],
+   "unique": [],
+   "fks": [],
+   "indexes": [],
+   "rows": 0
+  },
+  "OFFLINE_VERIGOND": {
+   "columns": [
+    {
+     "name": "BLKODU",
+     "type": "BIGINT",
+     "not_null": true
+    },
+    {
+     "name": "BLSIRKETKODU",
+     "type": "BIGINT",
+     "not_null": false
+    },
+    {
+     "name": "BLPERSKODU",
+     "type": "BIGINT",
+     "not_null": false
+    },
+    {
+     "name": "IP_ADRESI",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "SON_GONDERIM_ZAMANI",
+     "type": "TIMESTAMP",
+     "not_null": false
+    },
+    {
+     "name": "SON_VERIALMA_ZAMANI",
+     "type": "TIMESTAMP",
+     "not_null": false
+    }
+   ],
+   "pk": [
+    "BLKODU"
+   ],
+   "unique": [],
+   "fks": [],
+   "indexes": [],
+   "rows": 0
+  },
+  "OIK_AYAR": {
+   "columns": [
+    {
+     "name": "BLKODU",
+     "type": "BIGINT",
+     "not_null": true
+    },
+    {
+     "name": "VRSSIRKETKODU",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "LOGOURL",
+     "type": "VARCHAR(200)",
+     "not_null": false
+    },
+    {
+     "name": "GIRISCIKISIP",
+     "type": "BLOB SUB_TYPE 1",
+     "not_null": false
+    },
+    {
+     "name": "LOCALIP",
+     "type": "BLOB SUB_TYPE 1",
+     "not_null": false
+    },
+    {
+     "name": "PERSMAASGOSTER",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "PERSSIFREDEGISTIRSIN",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "HAREKETTAKIP_ERISIM",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "SINAVANKET_ERISIM",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "ISTEKONERI_ERISIM",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "BELGELER_ERISIM",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "DUYURULAR_ERISIM",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "PERFDEGPERSSECIMI_ERISIM",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "PERFDEGPERSPUANLAMA_ERISIM",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "PERSEKGELIRGOSTER",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "SINAVANKETSONUC_ERISIM",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "SINAVANKETSONUCGOSTER",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "EGITIMETKINLIK_ERISIM",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "EGITIMETKINLIKGOSTER",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "YILLIKIZINTALEP_ERISIM",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "YILLIKIZINTALEPGOSTER",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "IDARIIZINTALEP_ERISIM",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "IDARIIZINTALEPGOSTER",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "HAREKETTAKIP_ERISIM_DETAY",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "E_BORDRO_GORUNTULEME",
+     "type": "SMALLINT",
+     "not_null": false
+    }
+   ],
+   "pk": [
+    "BLKODU"
+   ],
+   "unique": [],
+   "fks": [],
+   "indexes": [],
+   "rows": 0
+  },
+  "OIK_LINKLER": {
+   "columns": [
+    {
+     "name": "BLKODU",
+     "type": "BIGINT",
+     "not_null": true
+    },
+    {
+     "name": "BASLIK",
+     "type": "VARCHAR(50)",
+     "not_null": false
+    },
+    {
+     "name": "LINK",
+     "type": "VARCHAR(100)",
+     "not_null": false
+    },
+    {
+     "name": "SIRANO",
+     "type": "SMALLINT",
+     "not_null": false
+    }
+   ],
+   "pk": [
+    "BLKODU"
+   ],
+   "unique": [],
+   "fks": [],
+   "indexes": [],
+   "rows": 0
+  },
+  "OIK_PERSONELYETKI": {
+   "columns": [
+    {
+     "name": "BLKODU",
+     "type": "BIGINT",
+     "not_null": true
+    },
+    {
+     "name": "BLPERSONELKODU",
+     "type": "BIGINT",
+     "not_null": false
+    },
+    {
+     "name": "BLSIRKETKODU",
+     "type": "BIGINT",
+     "not_null": false
+    },
+    {
+     "name": "YETKILER",
+     "type": "BLOB SUB_TYPE 1",
+     "not_null": false
+    }
+   ],
+   "pk": [
+    "BLKODU"
+   ],
+   "unique": [],
+   "fks": [],
+   "indexes": [
+    {
+     "name": "OIKPRYTK_BLPERSONELKODU",
+     "cols": [
+      "BLPERSONELKODU"
+     ],
+     "unique": false,
+     "desc": false
+    },
+    {
+     "name": "OIKPRYTK_BLSIRKETKODU",
+     "cols": [
+      "BLSIRKETKODU"
+     ],
+     "unique": false,
+     "desc": false
+    }
+   ],
+   "rows": 0
+  },
+  "PERSONEL": {
+   "columns": [
+    {
+     "name": "BLKODU",
+     "type": "BIGINT",
+     "not_null": true
+    },
+    {
+     "name": "OZEL_KODU",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "ADI",
+     "type": "VARCHAR(50)",
+     "not_null": false
+    },
+    {
+     "name": "SOYADI",
+     "type": "VARCHAR(50)",
+     "not_null": false
+    },
+    {
+     "name": "BABA_ADI",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "DOGUM_YERI",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "DOGUM_TARIHI",
+     "type": "TIMESTAMP",
+     "not_null": false,
+     "domain": "ASTIMESTAMP"
+    },
+    {
+     "name": "SICIL_NO",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "TELEFONU",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "CEP_TEL",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "E_MAIL",
+     "type": "VARCHAR(60)",
+     "not_null": false
+    },
+    {
+     "name": "USERNAME",
+     "type": "VARCHAR(20)",
+     "not_null": true
+    },
+    {
+     "name": "USERPWD",
+     "type": "VARCHAR(32)",
+     "not_null": true
+    },
+    {
+     "name": "BANKA_ADI",
+     "type": "VARCHAR(40)",
+     "not_null": false
+    },
+    {
+     "name": "BANKA_NO",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "ADRESI",
+     "type": "VARCHAR(120)",
+     "not_null": false
+    },
+    {
+     "name": "ACIKLAMA1",
+     "type": "VARCHAR(60)",
+     "not_null": false
+    },
+    {
+     "name": "ACIKLAMA2",
+     "type": "VARCHAR(60)",
+     "not_null": false
+    },
+    {
+     "name": "ACIKLAMA3",
+     "type": "VARCHAR(60)",
+     "not_null": false
+    },
+    {
+     "name": "AKTIF",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "TERMINALLER",
+     "type": "BLOB SUB_TYPE 1",
+     "not_null": false
+    },
+    {
+     "name": "DAHILI",
+     "type": "VARCHAR(10)",
+     "not_null": false
+    }
+   ],
+   "pk": [
+    "BLKODU"
+   ],
+   "unique": [],
+   "fks": [],
+   "indexes": [],
+   "rows": 1
+  },
+  "PERSONEL_MODUL": {
+   "columns": [
+    {
+     "name": "BLKODU",
+     "type": "BIGINT",
+     "not_null": true
+    },
+    {
+     "name": "MODUL",
+     "type": "VARCHAR(3)",
+     "not_null": true
+    },
+    {
+     "name": "BLPERSONELKODU",
+     "type": "BIGINT",
+     "not_null": true
+    }
+   ],
+   "pk": [
+    "BLKODU"
+   ],
+   "unique": [],
+   "fks": [],
+   "indexes": [
+    {
+     "name": "PERSONEL_MODUL_IDX1",
+     "cols": [
+      "BLPERSONELKODU",
+      "MODUL"
+     ],
+     "unique": true,
+     "desc": false
+    }
+   ],
+   "rows": 0
+  },
+  "PERSONEL_SIRKET": {
+   "columns": [
+    {
+     "name": "BLKODU",
+     "type": "BIGINT",
+     "not_null": true
+    },
+    {
+     "name": "BLMASKODU",
+     "type": "BIGINT",
+     "not_null": false
+    },
+    {
+     "name": "BLSIRKETKODU",
+     "type": "BIGINT",
+     "not_null": false
+    },
+    {
+     "name": "KULLANMA_YETKISI",
+     "type": "VARCHAR(1)",
+     "not_null": false
+    }
+   ],
+   "pk": [
+    "BLKODU"
+   ],
+   "unique": [],
+   "fks": [],
+   "indexes": [],
+   "rows": 0
+  },
+  "PERSONEL_YETKI": {
+   "columns": [
+    {
+     "name": "BLKODU",
+     "type": "BIGINT",
+     "not_null": true
+    },
+    {
+     "name": "BLPERSONELKODU",
+     "type": "BIGINT",
+     "not_null": false
+    },
+    {
+     "name": "BLSIRKETKODU",
+     "type": "BIGINT",
+     "not_null": false
+    },
+    {
+     "name": "YETKILER",
+     "type": "BLOB SUB_TYPE 1",
+     "not_null": false
+    },
+    {
+     "name": "EK_YETKILER",
+     "type": "BLOB SUB_TYPE 1",
+     "not_null": false
+    },
+    {
+     "name": "CALISMA_YILI_YETKISI",
+     "type": "VARCHAR(200)",
+     "not_null": false
+    },
+    {
+     "name": "CARI_FILTRE_SAYISI",
+     "type": "INTEGER",
+     "not_null": false
+    },
+    {
+     "name": "STOK_FILTRE_SAYISI",
+     "type": "INTEGER",
+     "not_null": false
+    }
+   ],
+   "pk": [
+    "BLKODU"
+   ],
+   "unique": [],
+   "fks": [],
+   "indexes": [],
+   "rows": 1
+  },
+  "PTMP_EFATURA_TOPLAM": {
+   "columns": [
+    {
+     "name": "TOPLAM",
+     "type": "BIGINT",
+     "not_null": false
+    },
+    {
+     "name": "ENTEGRATOR",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "EFATURA_TURU",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "AY",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "YIL",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "EFATURA_GUID",
+     "type": "VARCHAR(60)",
+     "not_null": false
+    }
+   ],
+   "pk": null,
+   "unique": [],
+   "fks": [],
+   "indexes": [
+    {
+     "name": "INDEX_EFATURA_GUID",
+     "cols": [
+      "EFATURA_GUID"
+     ],
+     "unique": false,
+     "desc": false
+    }
+   ],
+   "rows": 0
+  },
+  "SCRIPT": {
+   "columns": [
+    {
+     "name": "BLKODU",
+     "type": "BIGINT",
+     "not_null": true
+    },
+    {
+     "name": "PAKET_ADI",
+     "type": "VARCHAR(100)",
+     "not_null": false
+    },
+    {
+     "name": "PAKET_KODU",
+     "type": "VARCHAR(50)",
+     "not_null": false
+    },
+    {
+     "name": "PAKET_LOGO",
+     "type": "BLOB SUB_TYPE 0",
+     "not_null": false
+    },
+    {
+     "name": "PAKET_ACIKLAMA",
+     "type": "BLOB SUB_TYPE 1",
+     "not_null": false
+    },
+    {
+     "name": "SIRKET_ADI",
+     "type": "VARCHAR(100)",
+     "not_null": false
+    },
+    {
+     "name": "SIRKET_URL",
+     "type": "VARCHAR(100)",
+     "not_null": false
+    },
+    {
+     "name": "SURUMU",
+     "type": "SMALLINT",
+     "not_null": true
+    },
+    {
+     "name": "GUNCELLEME_URL",
+     "type": "VARCHAR(200)",
+     "not_null": false
+    },
+    {
+     "name": "PAKET_DATA",
+     "type": "BLOB SUB_TYPE 1",
+     "not_null": false
+    },
+    {
+     "name": "DURUMU",
+     "type": "SMALLINT",
+     "not_null": true
+    },
+    {
+     "name": "KORUMA",
+     "type": "SMALLINT",
+     "not_null": true
+    },
+    {
+     "name": "KORUMA_KODU",
+     "type": "VARCHAR(200)",
+     "not_null": false
+    },
+    {
+     "name": "SIRKET_KODU",
+     "type": "BLOB SUB_TYPE 1",
+     "not_null": false
+    },
+    {
+     "name": "PRGKODU",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "USER_DB_SQL",
+     "type": "BLOB SUB_TYPE 1",
+     "not_null": false
+    }
+   ],
+   "pk": [
+    "BLKODU"
+   ],
+   "unique": [],
+   "fks": [],
+   "indexes": [
+    {
+     "name": "SCRIPT_DURUMU",
+     "cols": [
+      "DURUMU"
+     ],
+     "unique": false,
+     "desc": false
+    },
+    {
+     "name": "SCRIPT_KORUMA",
+     "cols": [
+      "KORUMA"
+     ],
+     "unique": false,
+     "desc": false
+    },
+    {
+     "name": "SCRIPT_PAKET_KODU",
+     "cols": [
+      "PAKET_KODU"
+     ],
+     "unique": false,
+     "desc": false
+    },
+    {
+     "name": "SCRIPT_PRGKODU",
+     "cols": [
+      "PRGKODU"
+     ],
+     "unique": false,
+     "desc": false
+    }
+   ],
+   "rows": 7
+  },
+  "SIRKET": {
+   "columns": [
+    {
+     "name": "BLKODU",
+     "type": "BIGINT",
+     "not_null": true
+    },
+    {
+     "name": "SIRKETKODU",
+     "type": "VARCHAR(20)",
+     "not_null": true
+    },
+    {
+     "name": "KISA_ADI",
+     "type": "VARCHAR(30)",
+     "not_null": false
+    },
+    {
+     "name": "TICARI_UNVANI",
+     "type": "VARCHAR(100)",
+     "not_null": false
+    },
+    {
+     "name": "YETKILISI",
+     "type": "VARCHAR(50)",
+     "not_null": false
+    },
+    {
+     "name": "VERGI_DAIRESI",
+     "type": "VARCHAR(250)",
+     "not_null": false
+    },
+    {
+     "name": "VERGI_NO",
+     "type": "VARCHAR(50)",
+     "not_null": false
+    },
+    {
+     "name": "VERGI_DAIRE_KODU",
+     "type": "VARCHAR(10)",
+     "not_null": false
+    },
+    {
+     "name": "KURULUS_TARIHI",
+     "type": "TIMESTAMP",
+     "not_null": false,
+     "domain": "ASTIMESTAMP"
+    },
+    {
+     "name": "KAYIT_TARIHI",
+     "type": "TIMESTAMP",
+     "not_null": false,
+     "domain": "ASTIMESTAMP"
+    },
+    {
+     "name": "TEL1",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "TEL2",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "TEL3",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "FAX",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "ADRES1",
+     "type": "VARCHAR(50)",
+     "not_null": false
+    },
+    {
+     "name": "ADRES2",
+     "type": "VARCHAR(50)",
+     "not_null": false
+    },
+    {
+     "name": "ADRES3",
+     "type": "VARCHAR(50)",
+     "not_null": false
+    },
+    {
+     "name": "ILI",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "ILCESI",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "NOT1",
+     "type": "VARCHAR(100)",
+     "not_null": false
+    },
+    {
+     "name": "NOT2",
+     "type": "VARCHAR(100)",
+     "not_null": false
+    },
+    {
+     "name": "NOT3",
+     "type": "VARCHAR(100)",
+     "not_null": false
+    },
+    {
+     "name": "BANKA1",
+     "type": "VARCHAR(50)",
+     "not_null": false
+    },
+    {
+     "name": "BANKA2",
+     "type": "VARCHAR(50)",
+     "not_null": false
+    },
+    {
+     "name": "BANKA3",
+     "type": "VARCHAR(50)",
+     "not_null": false
+    },
+    {
+     "name": "EMAIL",
+     "type": "VARCHAR(50)",
+     "not_null": false
+    },
+    {
+     "name": "WEB",
+     "type": "VARCHAR(100)",
+     "not_null": false
+    },
+    {
+     "name": "TC_KIMLIK_NO",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "CUZDAN_SERI",
+     "type": "VARCHAR(10)",
+     "not_null": false
+    },
+    {
+     "name": "CUZDAN_SERI_NO",
+     "type": "VARCHAR(10)",
+     "not_null": false
+    },
+    {
+     "name": "ADI",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "SOYADI",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "BABA_ADI",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "ANA_ADI",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "DOGUM_YERI",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "DOGUM_TARIHI",
+     "type": "TIMESTAMP",
+     "not_null": false,
+     "domain": "ASTIMESTAMP"
+    },
+    {
+     "name": "MEDENI_HALI",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "DINI",
+     "type": "VARCHAR(10)",
+     "not_null": false
+    },
+    {
+     "name": "CILT_NO",
+     "type": "VARCHAR(10)",
+     "not_null": false
+    },
+    {
+     "name": "AILE_SIRANO",
+     "type": "VARCHAR(10)",
+     "not_null": false
+    },
+    {
+     "name": "SIRA_NO",
+     "type": "VARCHAR(10)",
+     "not_null": false
+    },
+    {
+     "name": "VERILDIGI_YER",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "VERILIS_NEDENI",
+     "type": "VARCHAR(30)",
+     "not_null": false
+    },
+    {
+     "name": "MAH_KOY",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "NUFUS_IL",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "NUFUS_ILCE",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "MUHASEBECI",
+     "type": "VARCHAR(40)",
+     "not_null": false
+    },
+    {
+     "name": "MUH_TIPI",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "VERIYOLU_KUL",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "VERIYOLU",
+     "type": "VARCHAR(100)",
+     "not_null": false
+    },
+    {
+     "name": "TICARI_SICIL_NO",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "YETKILI_CEPTEL_1",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "YETKILI_CEPTEL_2",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "YETKILI_CEPTEL_3",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "OZELKODU",
+     "type": "VARCHAR(50)",
+     "not_null": false
+    },
+    {
+     "name": "SUBE_ORTAK_CARI",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "SUBE_ORTAK_DOVIZHR",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "RAPOR_DIZINI",
+     "type": "VARCHAR(100)",
+     "not_null": false
+    },
+    {
+     "name": "OFFLINE_KULLAN",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "OTOMATIK_MAIL_GONDER",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "OTOMATIK_SMS_GONDER",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "MAIL_SUNUCUSU",
+     "type": "VARCHAR(50)",
+     "not_null": false
+    },
+    {
+     "name": "MAIL_ADRESI",
+     "type": "VARCHAR(50)",
+     "not_null": false
+    },
+    {
+     "name": "MAIL_KUL_ADI",
+     "type": "VARCHAR(50)",
+     "not_null": false
+    },
+    {
+     "name": "MAIL_KUL_PAROLASI",
+     "type": "VARCHAR(50)",
+     "not_null": false
+    },
+    {
+     "name": "MAIL_PORT",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "FC_SUNUCU_ADI",
+     "type": "VARCHAR(150)",
+     "not_null": false
+    },
+    {
+     "name": "FC_KULLANICI_ADI",
+     "type": "VARCHAR(100)",
+     "not_null": false
+    },
+    {
+     "name": "FC_KULLANICI_PAROLA",
+     "type": "VARCHAR(32)",
+     "not_null": false
+    },
+    {
+     "name": "FC_GONDERIM_SAATI",
+     "type": "TIMESTAMP",
+     "not_null": false,
+     "domain": "ASTIMESTAMP"
+    },
+    {
+     "name": "FC_GONDERIM_ARALIGI",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "FC_SONGOND_ZAMANI",
+     "type": "TIMESTAMP",
+     "not_null": false,
+     "domain": "ASTIMESTAMP"
+    },
+    {
+     "name": "AKTIF",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "EFATURA_KULLAN",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "MAIL_SSL",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "EDEFTER_KULLAN",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "ADR_BINA_NO",
+     "type": "VARCHAR(10)",
+     "not_null": false
+    },
+    {
+     "name": "ADR_KAPI_NO",
+     "type": "VARCHAR(10)",
+     "not_null": false
+    },
+    {
+     "name": "ADR_CADDE",
+     "type": "VARCHAR(25)",
+     "not_null": false
+    },
+    {
+     "name": "ADR_DIGER",
+     "type": "VARCHAR(120)",
+     "not_null": false
+    },
+    {
+     "name": "POSTA_KODU",
+     "type": "VARCHAR(10)",
+     "not_null": false
+    },
+    {
+     "name": "NACE_KODU",
+     "type": "VARCHAR(64)",
+     "not_null": false
+    },
+    {
+     "name": "EDEFTER_DBADMIN_ADISOYADI",
+     "type": "VARCHAR(41)",
+     "not_null": false
+    },
+    {
+     "name": "EDEFTER_BASLANGIC_YIL",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "EDEFTER_BASLANGIC_AY",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "SIRKET_TIPI",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "EDEFTER_SUBEKODU",
+     "type": "VARCHAR(4)",
+     "not_null": false
+    },
+    {
+     "name": "EDEFTER_SUBEADI",
+     "type": "VARCHAR(30)",
+     "not_null": false
+    },
+    {
+     "name": "MAIL_GORUNTUADI",
+     "type": "VARCHAR(60)",
+     "not_null": false
+    },
+    {
+     "name": "EARSIV_KULLAN",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "OFFLINE_STOKRESIM",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "YNOKC_KULLAN",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "EDEFTER_CYILI_BAGIMSIZ",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "FC_SOURCEAPP",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "FC_STOKGUNCELLE",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "EDEFTER_VERGI_DETAY",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "ULKESI",
+     "type": "VARCHAR(25)",
+     "not_null": false
+    },
+    {
+     "name": "ADR_MAHALLE",
+     "type": "VARCHAR(30)",
+     "not_null": false
+    },
+    {
+     "name": "ADR_KOY",
+     "type": "VARCHAR(30)",
+     "not_null": false
+    },
+    {
+     "name": "ADR_BINA_ADI",
+     "type": "VARCHAR(30)",
+     "not_null": false
+    },
+    {
+     "name": "ADR_BLOK_ADI",
+     "type": "VARCHAR(30)",
+     "not_null": false
+    },
+    {
+     "name": "EFATURA_UBL_KULLAN",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "EDEFTER_SUBE_KULLAN",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "EDEFTER_BSL_TARIHI",
+     "type": "TIMESTAMP",
+     "not_null": false,
+     "domain": "ASTIMESTAMP"
+    },
+    {
+     "name": "EDEFTER_SON_MADDE_NO",
+     "type": "INTEGER",
+     "not_null": false
+    },
+    {
+     "name": "OZEL_MALIYIL_KULLAN",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "MALIYIL_BSL_TARIHI",
+     "type": "TIMESTAMP",
+     "not_null": false,
+     "domain": "ASTIMESTAMP"
+    },
+    {
+     "name": "MALIYIL_BTS_TARIHI",
+     "type": "TIMESTAMP",
+     "not_null": false,
+     "domain": "ASTIMESTAMP"
+    },
+    {
+     "name": "TASFIYE_BSL_TARIHI",
+     "type": "TIMESTAMP",
+     "not_null": false,
+     "domain": "ASTIMESTAMP"
+    },
+    {
+     "name": "BANKA_OTM_VERIAL",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "EIRSALIYE_KULLAN",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "MERSIS_NO",
+     "type": "VARCHAR(16)",
+     "not_null": false
+    },
+    {
+     "name": "EMUSTAHSIL_KULLAN",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "OTO_EFATURA_GONDERIMI",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "OTO_EFATURA_GONDERIM_ARALIGI",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "NOTER_SMMM_USERNAME",
+     "type": "VARCHAR(50)",
+     "not_null": false
+    },
+    {
+     "name": "NOTER_SMMM_PASSWORD",
+     "type": "VARCHAR(50)",
+     "not_null": false
+    },
+    {
+     "name": "IVD_TCVKN",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "IVD_USERPASS",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "OTO_EIRSALIYE_GONDERIMI",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "BANKA_AKTIF",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "BANKA_VERIAL",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "BANKA_VERIVER",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "BANKA_KULLANICI_ADI",
+     "type": "VARCHAR(30)",
+     "not_null": false
+    },
+    {
+     "name": "BANKA_KULLANICI_SIFRE",
+     "type": "VARCHAR(150)",
+     "not_null": false
+    },
+    {
+     "name": "BANKA_KURUM_KOD",
+     "type": "INTEGER",
+     "not_null": false
+    },
+    {
+     "name": "BANKA_KURUM_ID",
+     "type": "INTEGER",
+     "not_null": false
+    },
+    {
+     "name": "OTOMATIK_KUR_DOWNLOAD",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "EADISYON_KULLAN",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "OTO_EADISYON_GONDERIMI",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "BANKA_LASTDATE",
+     "type": "TIMESTAMP",
+     "not_null": false,
+     "domain": "ASTIMESTAMP"
+    },
+    {
+     "name": "BANKA_SYNC_TIME",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "ANDROIDOKC_KULLAN",
+     "type": "VARCHAR(50)",
+     "not_null": false
+    },
+    {
+     "name": "EBEYAN_APIKEY",
+     "type": "BLOB SUB_TYPE 1",
+     "not_null": false
+    },
+    {
+     "name": "EDEFTER_ENVDEFTERI_KULLAN",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "EBEYAN_VERGINO",
+     "type": "VARCHAR(10)",
+     "not_null": false
+    },
+    {
+     "name": "BANKA_VIRMAN",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "BANKA_PROVIDER",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "BANKA_AYAR",
+     "type": "BLOB SUB_TYPE 1",
+     "not_null": false
+    },
+    {
+     "name": "FINCLOUDY_AKTIF",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "FINCLOUDY_VERIAL",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "FINCLOUDY_VERIVER",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "FINCLOUDY_KULLANICI_ADI",
+     "type": "VARCHAR(30)",
+     "not_null": false
+    },
+    {
+     "name": "FINCLOUDY_KULLANICI_SIFRE",
+     "type": "VARCHAR(150)",
+     "not_null": false
+    },
+    {
+     "name": "FINCLOUDY_KURUM_KOD",
+     "type": "INTEGER",
+     "not_null": false
+    },
+    {
+     "name": "FINCLOUDY_KURUM_ID",
+     "type": "INTEGER",
+     "not_null": false
+    }
+   ],
+   "pk": [
+    "BLKODU"
+   ],
+   "unique": [
+    [
+     "SIRKETKODU"
+    ]
+   ],
+   "fks": [],
+   "indexes": [],
+   "rows": 1
+  },
+  "SIRKET_BEYANNAME": {
+   "columns": [
+    {
+     "name": "BLKODU",
+     "type": "BIGINT",
+     "not_null": true
+    },
+    {
+     "name": "BLMASKODU",
+     "type": "BIGINT",
+     "not_null": false
+    },
+    {
+     "name": "DEGERLER",
+     "type": "BLOB SUB_TYPE 1",
+     "not_null": false
+    }
+   ],
+   "pk": [
+    "BLKODU"
+   ],
+   "unique": [],
+   "fks": [],
+   "indexes": [],
+   "rows": 0
+  },
+  "SIRKET_YIL": {
+   "columns": [
+    {
+     "name": "BLKODU",
+     "type": "BIGINT",
+     "not_null": true
+    },
+    {
+     "name": "BLMASKODU",
+     "type": "BIGINT",
+     "not_null": false
+    },
+    {
+     "name": "CALISMA_YILI",
+     "type": "INTEGER",
+     "not_null": false
+    },
+    {
+     "name": "DEVIR_TARIHI",
+     "type": "TIMESTAMP",
+     "not_null": false,
+     "domain": "ASTIMESTAMP"
+    },
+    {
+     "name": "KAYIT_TARIHI",
+     "type": "TIMESTAMP",
+     "not_null": false,
+     "domain": "ASTIMESTAMP"
+    }
+   ],
+   "pk": [
+    "BLKODU"
+   ],
+   "unique": [],
+   "fks": [],
+   "indexes": [],
+   "rows": 1
+  },
+  "SMM_FATURA": {
+   "columns": [
+    {
+     "name": "BLKODU",
+     "type": "BIGINT",
+     "not_null": true
+    },
+    {
+     "name": "BLSIRKETKODU",
+     "type": "BIGINT",
+     "not_null": false
+    },
+    {
+     "name": "TICARI_UNVANI",
+     "type": "VARCHAR(100)",
+     "not_null": false
+    },
+    {
+     "name": "ADI_SOYADI",
+     "type": "VARCHAR(50)",
+     "not_null": false
+    },
+    {
+     "name": "VERGI_DAIRESI",
+     "type": "VARCHAR(250)",
+     "not_null": false
+    },
+    {
+     "name": "VERGI_NO",
+     "type": "VARCHAR(50)",
+     "not_null": false
+    },
+    {
+     "name": "TEL1",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "ADRESI",
+     "type": "VARCHAR(160)",
+     "not_null": false
+    },
+    {
+     "name": "ILI",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "ILCESI",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "FATURA_NO",
+     "type": "VARCHAR(30)",
+     "not_null": true
+    },
+    {
+     "name": "TARIHI",
+     "type": "TIMESTAMP",
+     "not_null": true,
+     "domain": "ASTIMESTAMP"
+    },
+    {
+     "name": "ENTEGRASYON",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "UCRET_ACIKLAMA",
+     "type": "VARCHAR(100)",
+     "not_null": false
+    },
+    {
+     "name": "STOPAJ_ORANI",
+     "type": "DOUBLE PRECISION",
+     "not_null": false
+    },
+    {
+     "name": "KDV_ORANI",
+     "type": "DOUBLE PRECISION",
+     "not_null": false
+    },
+    {
+     "name": "BRUT_UCRET",
+     "type": "DOUBLE PRECISION",
+     "not_null": false
+    },
+    {
+     "name": "KDV_TUTARI",
+     "type": "DOUBLE PRECISION",
+     "not_null": false
+    },
+    {
+     "name": "ARA_TOPLAM",
+     "type": "DOUBLE PRECISION",
+     "not_null": false
+    },
+    {
+     "name": "STOPAJ_TUTARI",
+     "type": "DOUBLE PRECISION",
+     "not_null": false
+    },
+    {
+     "name": "NET_UCRET",
+     "type": "DOUBLE PRECISION",
+     "not_null": false
+    },
+    {
+     "name": "SIRKET_TIPI",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "KAYDEDEN",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "DEGISTIREN",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "DEGISTIRME_TARIHI",
+     "type": "TIMESTAMP",
+     "not_null": false,
+     "domain": "ASTIMESTAMP"
+    },
+    {
+     "name": "YAZDIRILDI",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "HESKODU_BRUT",
+     "type": "VARCHAR(30)",
+     "not_null": false
+    },
+    {
+     "name": "HESKODU_STOPAJ",
+     "type": "VARCHAR(30)",
+     "not_null": false
+    },
+    {
+     "name": "HESKODU_KDV",
+     "type": "VARCHAR(30)",
+     "not_null": false
+    },
+    {
+     "name": "HESKODU_NET",
+     "type": "VARCHAR(30)",
+     "not_null": false
+    },
+    {
+     "name": "ILK_KAYIT_TARIHI",
+     "type": "TIMESTAMP",
+     "not_null": false,
+     "domain": "ASTIMESTAMP"
+    },
+    {
+     "name": "FIRMA_KODU",
+     "type": "VARCHAR(30)",
+     "not_null": false
+    },
+    {
+     "name": "TAHSIL_EDILEN",
+     "type": "DOUBLE PRECISION",
+     "not_null": false
+    },
+    {
+     "name": "TEVKIFAT_ORANI",
+     "type": "VARCHAR(10)",
+     "not_null": false
+    },
+    {
+     "name": "TEVKIFAT_TUTARI",
+     "type": "DOUBLE PRECISION",
+     "not_null": false
+    },
+    {
+     "name": "KDV_TUTARI_TS",
+     "type": "DOUBLE PRECISION",
+     "not_null": false
+    },
+    {
+     "name": "HESKODU_TEVKIFAT",
+     "type": "VARCHAR(30)",
+     "not_null": false
+    }
+   ],
+   "pk": [
+    "BLKODU"
+   ],
+   "unique": [],
+   "fks": [],
+   "indexes": [],
+   "rows": 0
+  },
+  "SMM_TANIM": {
+   "columns": [
+    {
+     "name": "BLKODU",
+     "type": "BIGINT",
+     "not_null": true
+    },
+    {
+     "name": "BLSIRKETKODU",
+     "type": "BIGINT",
+     "not_null": true
+    },
+    {
+     "name": "BRUT_UCRETI",
+     "type": "DOUBLE PRECISION",
+     "not_null": false
+    },
+    {
+     "name": "UCRET_TIPI",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "STOPAJ_ORANI",
+     "type": "DOUBLE PRECISION",
+     "not_null": false
+    },
+    {
+     "name": "KDV_ORANI",
+     "type": "DOUBLE PRECISION",
+     "not_null": false
+    },
+    {
+     "name": "HESKODU_BRUT",
+     "type": "VARCHAR(30)",
+     "not_null": false
+    },
+    {
+     "name": "HESKODU_STOPAJ",
+     "type": "VARCHAR(30)",
+     "not_null": false
+    },
+    {
+     "name": "HESKODU_KDV",
+     "type": "VARCHAR(30)",
+     "not_null": false
+    },
+    {
+     "name": "HESKODU_NET",
+     "type": "VARCHAR(30)",
+     "not_null": false
+    },
+    {
+     "name": "FIRMA_KODU",
+     "type": "VARCHAR(30)",
+     "not_null": false
+    },
+    {
+     "name": "TEVKIFAT_ORANI",
+     "type": "VARCHAR(10)",
+     "not_null": false
+    },
+    {
+     "name": "HESKODU_TEVKIFAT",
+     "type": "VARCHAR(30)",
+     "not_null": false
+    }
+   ],
+   "pk": [
+    "BLKODU"
+   ],
+   "unique": [],
+   "fks": [],
+   "indexes": [],
+   "rows": 0
+  },
+  "SUBE": {
+   "columns": [
+    {
+     "name": "BLKODU",
+     "type": "BIGINT",
+     "not_null": true
+    },
+    {
+     "name": "BLSRKODU",
+     "type": "BIGINT",
+     "not_null": false
+    },
+    {
+     "name": "SUBE_KODU",
+     "type": "VARCHAR(30)",
+     "not_null": true
+    },
+    {
+     "name": "SUBE_ADI",
+     "type": "VARCHAR(100)",
+     "not_null": false
+    },
+    {
+     "name": "YETKILISI",
+     "type": "VARCHAR(50)",
+     "not_null": false
+    },
+    {
+     "name": "KULLANICILAR",
+     "type": "BLOB SUB_TYPE 1",
+     "not_null": false
+    },
+    {
+     "name": "TERMINALLER",
+     "type": "BLOB SUB_TYPE 1",
+     "not_null": false
+    },
+    {
+     "name": "ADRESI",
+     "type": "VARCHAR(150)",
+     "not_null": false
+    },
+    {
+     "name": "ILI",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "ILCESI",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "TEL1",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "TEL2",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "FAX",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "YNOKC_KULLAN",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "ULKESI",
+     "type": "VARCHAR(25)",
+     "not_null": false
+    },
+    {
+     "name": "AKTIF",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "GONDERICI_POSTA_KUTUSU",
+     "type": "VARCHAR(100)",
+     "not_null": false
+    },
+    {
+     "name": "KULLANICILAR_OFFLINE",
+     "type": "BLOB SUB_TYPE 1",
+     "not_null": false
+    },
+    {
+     "name": "FRANCHISE_SON_GONDERIM",
+     "type": "TIMESTAMP",
+     "not_null": false,
+     "domain": "ASTIMESTAMP"
+    },
+    {
+     "name": "ANDROIDOKC_KULLAN",
+     "type": "VARCHAR(50)",
+     "not_null": false
+    }
+   ],
+   "pk": [
+    "BLKODU"
+   ],
+   "unique": [],
+   "fks": [],
+   "indexes": [],
+   "rows": 0
+  },
+  "TELEFON_ADRES": {
+   "columns": [
+    {
+     "name": "BLKODU",
+     "type": "BIGINT",
+     "not_null": true
+    },
+    {
+     "name": "ADI",
+     "type": "VARCHAR(50)",
+     "not_null": false
+    },
+    {
+     "name": "SOYADI",
+     "type": "VARCHAR(50)",
+     "not_null": false
+    },
+    {
+     "name": "HITAP",
+     "type": "VARCHAR(50)",
+     "not_null": false
+    },
+    {
+     "name": "MESLEGI",
+     "type": "VARCHAR(30)",
+     "not_null": false
+    },
+    {
+     "name": "TICARI_UNVANI",
+     "type": "VARCHAR(250)",
+     "not_null": false
+    },
+    {
+     "name": "GRUBU",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "ARA_GRUBU",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "ALT_GRUBU",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "OZEL_KODU1",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "OZEL_KODU2",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "OZEL_KODU3",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "HATIRLATMA",
+     "type": "VARCHAR(15)",
+     "not_null": false
+    },
+    {
+     "name": "TIC_ADRES",
+     "type": "VARCHAR(120)",
+     "not_null": false
+    },
+    {
+     "name": "TIC_PSKODU",
+     "type": "VARCHAR(10)",
+     "not_null": false
+    },
+    {
+     "name": "TIC_ILCE",
+     "type": "VARCHAR(25)",
+     "not_null": false
+    },
+    {
+     "name": "TIC_IL",
+     "type": "VARCHAR(25)",
+     "not_null": false
+    },
+    {
+     "name": "TIC_ULKE",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "TIC_TEL1",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "TIC_TEL2",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "TIC_FAX",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "TIC_WEB",
+     "type": "VARCHAR(100)",
+     "not_null": false
+    },
+    {
+     "name": "TIC_EMAIL",
+     "type": "VARCHAR(60)",
+     "not_null": false
+    },
+    {
+     "name": "TIC_HESAPNO1",
+     "type": "VARCHAR(30)",
+     "not_null": false
+    },
+    {
+     "name": "TIC_HESAPNO2",
+     "type": "VARCHAR(30)",
+     "not_null": false
+    },
+    {
+     "name": "TIC_BANKA1",
+     "type": "VARCHAR(30)",
+     "not_null": false
+    },
+    {
+     "name": "TIC_BANKA2",
+     "type": "VARCHAR(30)",
+     "not_null": false
+    },
+    {
+     "name": "TIC_VERGI_NO",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "TIC_VERGI_DR",
+     "type": "VARCHAR(250)",
+     "not_null": false
+    },
+    {
+     "name": "OZEL_ADRES",
+     "type": "VARCHAR(120)",
+     "not_null": false
+    },
+    {
+     "name": "OZEL_PSKODU",
+     "type": "VARCHAR(10)",
+     "not_null": false
+    },
+    {
+     "name": "OZEL_ILCE",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "OZEL_IL",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "OZEL_ULKE",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "OZEL_EV_TEL",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "OZEL_FAX",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "OZEL_CEP_TEL",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "OZEL_CAGRI",
+     "type": "VARCHAR(15)",
+     "not_null": false
+    },
+    {
+     "name": "OZEL_DOMAIN",
+     "type": "VARCHAR(100)",
+     "not_null": false
+    },
+    {
+     "name": "OZEL_EMAIL",
+     "type": "VARCHAR(60)",
+     "not_null": false
+    },
+    {
+     "name": "OZEL_HESAPNO",
+     "type": "VARCHAR(30)",
+     "not_null": false
+    },
+    {
+     "name": "OZEL_BANKA",
+     "type": "VARCHAR(30)",
+     "not_null": false
+    },
+    {
+     "name": "OZEL_SICILNO",
+     "type": "VARCHAR(30)",
+     "not_null": false
+    },
+    {
+     "name": "NOT1",
+     "type": "VARCHAR(100)",
+     "not_null": false
+    },
+    {
+     "name": "NOT2",
+     "type": "VARCHAR(100)",
+     "not_null": false
+    },
+    {
+     "name": "NOT3",
+     "type": "VARCHAR(100)",
+     "not_null": false
+    },
+    {
+     "name": "NOT4",
+     "type": "VARCHAR(100)",
+     "not_null": false
+    },
+    {
+     "name": "KAYIT_TARIH",
+     "type": "TIMESTAMP",
+     "not_null": false,
+     "domain": "ASTIMESTAMP"
+    },
+    {
+     "name": "KAYDEDEN",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "DEGISTIREN",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "DEGISTIRME_TARIHI",
+     "type": "TIMESTAMP",
+     "not_null": false,
+     "domain": "ASTIMESTAMP"
+    }
+   ],
+   "pk": [
+    "BLKODU"
+   ],
+   "unique": [],
+   "fks": [],
+   "indexes": [],
+   "rows": 0
+  },
+  "USER_DB_SQL": {
+   "columns": [
+    {
+     "name": "BLKODU",
+     "type": "BIGINT",
+     "not_null": true
+    },
+    {
+     "name": "BAG_KODU",
+     "type": "VARCHAR(30)",
+     "not_null": false
+    },
+    {
+     "name": "DBNAME",
+     "type": "VARCHAR(20)",
+     "not_null": false
+    },
+    {
+     "name": "SATIR_UPDATE",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "FDB",
+     "type": "BLOB SUB_TYPE 1",
+     "not_null": false
+    },
+    {
+     "name": "MSSQL",
+     "type": "BLOB SUB_TYPE 1",
+     "not_null": false
+    },
+    {
+     "name": "EXEC_LOG",
+     "type": "BLOB SUB_TYPE 1",
+     "not_null": false
+    },
+    {
+     "name": "ACIKLAMA",
+     "type": "VARCHAR(500)",
+     "not_null": false
+    },
+    {
+     "name": "KAYIT_TARIHI",
+     "type": "TIMESTAMP",
+     "not_null": false,
+     "domain": "ASTIMESTAMP"
+    }
+   ],
+   "pk": [
+    "BLKODU"
+   ],
+   "unique": [],
+   "fks": [],
+   "indexes": [],
+   "rows": 0
+  },
+  "ZAMANLI_GOREV": {
+   "columns": [
+    {
+     "name": "BLKODU",
+     "type": "BIGINT",
+     "not_null": true
+    },
+    {
+     "name": "SURE_GUN",
+     "type": "INTEGER",
+     "not_null": false
+    },
+    {
+     "name": "GOREV_TIPI",
+     "type": "SMALLINT",
+     "not_null": false
+    },
+    {
+     "name": "SQL_KODU",
+     "type": "BLOB SUB_TYPE 1",
+     "not_null": false
+    },
+    {
+     "name": "SIRKET_KODLARI",
+     "type": "VARCHAR(300)",
+     "not_null": false
+    },
+    {
+     "name": "SON_ISLEM_ZAMANI",
+     "type": "TIMESTAMP",
+     "not_null": false,
+     "domain": "ASTIMESTAMP"
+    },
+    {
+     "name": "ACIKLAMA",
+     "type": "VARCHAR(100)",
+     "not_null": false
+    },
+    {
+     "name": "CALISACAGI_SAAT",
+     "type": "TIMESTAMP",
+     "not_null": false,
+     "domain": "ASTIMESTAMP"
+    }
+   ],
+   "pk": [
+    "BLKODU"
+   ],
+   "unique": [],
+   "fks": [],
+   "indexes": [],
+   "rows": 0
+  }
+ },
+ "views": {},
+ "procedures": {
+  "SP_GEN_ID": {
+   "in": [
+    "GEN_NAME VARCHAR(32)",
+    "INCREMENT INTEGER",
+    "DONGU INTEGER"
+   ],
+   "out": [
+    "GEN_VALUE BIGINT"
+   ],
+   "source": null
+  }
+ },
+ "triggers": {},
+ "generators": {
+  "ANALYZER_UPDATE_GEN": 2,
+  "CUSTOMER_LOG_GEN": 459,
+  "GEN_IDT_GEN": 11,
+  "OFFLINE_LOG_GEN": 0,
+  "OFFLINE_VERSION": 2,
+  "PERSONEL_GEN": 1,
+  "PERSONEL_YETKI_GEN": 1,
+  "SCRIPT_GEN": 17,
+  "SEND_VKN_GEN": 0,
+  "VERSION_ID_GEN": 9019
+ },
+ "udfs": {
+  "SAYIYUVARLA": {
+   "module": "WolvoxUDF7.dll",
+   "entry": "_SAYIYUVARLA"
+  },
+  "SLEEP": {
+   "module": "WolvoxUDF7.Dll",
+   "entry": "_SLEEP"
+  }
+ }
+}

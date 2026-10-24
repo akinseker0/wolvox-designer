@@ -1,0 +1,1409 @@
+[
+{
+"name": "SetAsFormVaraible",
+"decl": "procedure SetAsFormVaraible(AComponent: TComponent; AIndex: Integer);",
+"unit": "AsPascalScriptU",
+"category": "Form / Bileşen bulma",
+"va": "0x170ca70"
+},
+{
+"name": "GetParentForm",
+"decl": "function GetParentForm(Control: TControl; TopForm: Boolean): TCustomForm;",
+"unit": "AsPascalScriptU",
+"category": "Form / Bileşen bulma",
+"va": "0x170e808"
+},
+{
+"name": "Min",
+"decl": "function Min(const A, B:Extended):Extended;",
+"unit": "AsPascalScriptU",
+"category": "Metin / Sayı / Tarih yardımcıları",
+"va": "0x170e860"
+},
+{
+"name": "Max",
+"decl": "function Max(const A, B:Extended):Extended;",
+"unit": "AsPascalScriptU",
+"category": "Metin / Sayı / Tarih yardımcıları",
+"va": "0x170e898"
+},
+{
+"name": "Ceil",
+"decl": "function Ceil(const X:Extended):Integer;",
+"unit": "AsPascalScriptU",
+"category": "Metin / Sayı / Tarih yardımcıları",
+"va": "0x170e8d0"
+},
+{
+"name": "Floor",
+"decl": "function Floor(const X:Extended):Integer;",
+"unit": "AsPascalScriptU",
+"category": "Metin / Sayı / Tarih yardımcıları",
+"va": "0x170e908"
+},
+{
+"name": "Frac",
+"decl": "function Frac(const X:Extended):Extended;",
+"unit": "AsPascalScriptU",
+"category": "Metin / Sayı / Tarih yardımcıları",
+"va": "0x170e940"
+},
+{
+"name": "Exp",
+"decl": "function Exp(const X:Extended):Extended;",
+"unit": "AsPascalScriptU",
+"category": "Metin / Sayı / Tarih yardımcıları",
+"va": "0x170e978"
+},
+{
+"name": "Int",
+"decl": "function Int(const X:Extended):Extended;",
+"unit": "AsPascalScriptU",
+"category": "Metin / Sayı / Tarih yardımcıları",
+"va": "0x170e9b0"
+},
+{
+"name": "Power",
+"decl": "function Power(const Base, Exponent:Extended):Extended; overload;",
+"unit": "AsPascalScriptU",
+"category": "Metin / Sayı / Tarih yardımcıları",
+"va": "0x170e9e8"
+},
+{
+"name": "Sqrt",
+"decl": "function Sqrt(const X:Extended):Extended;",
+"unit": "AsPascalScriptU",
+"category": "Metin / Sayı / Tarih yardımcıları",
+"va": "0x170ea38"
+},
+{
+"name": "IfThen",
+"decl": "function IfThen(AValue:Boolean; const ATrue:Integer; const AFalse:Integer):Integer;",
+"unit": "AsPascalScriptU",
+"category": "Metin / Sayı / Tarih yardımcıları",
+"va": "0x170ea70"
+},
+{
+"name": "IfThenStr",
+"decl": "function IfThenStr(AValue: Boolean; const ATrue: string;  AFalse: string): string;",
+"unit": "AsPascalScriptU",
+"category": "Metin / Sayı / Tarih yardımcıları",
+"va": "0x170ead0"
+},
+{
+"name": "SayiYuvarla",
+"decl": "function SayiYuvarla(GelSayi, Hassasiyet:Extended; YuvarlamaTuru:Integer):Extended;",
+"unit": "AsPascalScriptU",
+"category": "Metin / Sayı / Tarih yardımcıları",
+"va": "0x170eb30"
+},
+{
+"name": "Abort",
+"decl": "procedure Abort;",
+"unit": "AsPascalScriptU",
+"category": "Metin / Sayı / Tarih yardımcıları",
+"va": "0x170eb90"
+},
+{
+"name": "SetPropValue",
+"decl": "procedure SetPropValue(Instance:TObject; const PropName:string; const Value:Variant);",
+"unit": "AsPascalScriptU",
+"category": "Form / Bileşen bulma",
+"va": "0x170ebb0"
+},
+{
+"name": "GetPropValue",
+"decl": "function GetPropValue(Instance:TObject; const PropName:string; PreferStrings:Boolean):Variant;",
+"unit": "AsPascalScriptU",
+"category": "Form / Bileşen bulma",
+"va": "0x170ec14"
+},
+{
+"name": "SetEventMethod",
+"decl": "procedure SetEventMethod(AObject:TObject; AEventName, AMethod:String);",
+"unit": "AsPascalScriptU",
+"category": "Buton / Toolbar / Olay",
+"va": "0x170ec80"
+},
+{
+"name": "QueryCreate",
+"decl": "function QueryCreate(Connection:TObject; Sql:String):TDataSet;",
+"unit": "AsPascalScriptU",
+"category": "Veritabanı / SQL / Transaction",
+"va": "0x170ecd4"
+},
+{
+"name": "SQLCalistir1",
+"decl": "Function SQLCalistir1(Connection:TObject; SQLStr:String; DefaultValue:Variant):Variant;",
+"unit": "AsPascalScriptU",
+"category": "Veritabanı / SQL / Transaction",
+"va": "0x170ed20"
+},
+{
+"name": "StringsVeriAktar",
+"decl": "procedure StringsVeriAktar(Connection:TObject; SqlStr:String; Strings:TStrings; BosSatir:Boolean);",
+"unit": "AsPascalScriptU",
+"category": "Veritabanı / SQL / Transaction",
+"va": "0x170ed84"
+},
+{
+"name": "GetServerDate",
+"decl": "Function GetServerDate(Connection:TObject):TDateTime;",
+"unit": "AsPascalScriptU",
+"category": "Veritabanı / SQL / Transaction",
+"va": "0x170edf4"
+},
+{
+"name": "SQLCalistirScr",
+"decl": "function SQLCalistirScr(Connection:TObject; List:TStringList; Commit:Boolean; CommandEndChar:String; CursorChange:Boolean):Boolean;",
+"unit": "AsPascalScriptU",
+"category": "Veritabanı / SQL / Transaction",
+"va": "0x170ee38"
+},
+{
+"name": "TrsCommitA",
+"decl": "procedure TrsCommitA(Connection:TObject; Query:TDataSet; SQLList:TStringList; CursorChange, Commit:Boolean);",
+"unit": "AsPascalScriptU",
+"category": "Veritabanı / SQL / Transaction",
+"va": "0x170eec8"
+},
+{
+"name": "ExecProc",
+"decl": "procedure ExecProc(Query:TDataSet);",
+"unit": "AsPascalScriptU",
+"category": "Veritabanı / SQL / Transaction",
+"va": "0x170ef44"
+},
+{
+"name": "AsFrac",
+"decl": "Function AsFrac(Value:Extended):Extended;",
+"unit": "AsPascalScriptU",
+"category": "Metin / Sayı / Tarih yardımcıları",
+"va": "0x170ef74"
+},
+{
+"name": "SQLSayiCevir",
+"decl": "Function SQLSayiCevir(Value:Extended):String;",
+"unit": "AsPascalScriptU",
+"category": "Veritabanı / SQL / Transaction",
+"va": "0x170efac"
+},
+{
+"name": "IsNumeric",
+"decl": "Function IsNumeric(aValue:String):Boolean;",
+"unit": "AsPascalScriptU",
+"category": "Metin / Sayı / Tarih yardımcıları",
+"va": "0x170efe8"
+},
+{
+"name": "KesisenSureInt",
+"decl": "Function KesisenSureInt(Baslangic1, Bitis1, Baslangic2, Bitis2:TDateTime):Integer;",
+"unit": "AsPascalScriptU",
+"category": "Metin / Sayı / Tarih yardımcıları",
+"va": "0x170f020"
+},
+{
+"name": "KesisenSureExt",
+"decl": "Function KesisenSureExt(Baslangic1, Bitis1, Baslangic2, Bitis2:Extended):Extended;",
+"unit": "AsPascalScriptU",
+"category": "Metin / Sayı / Tarih yardımcıları",
+"va": "0x170f080"
+},
+{
+"name": "AsIfThenV",
+"decl": "Function AsIfThenV(AValue:Boolean; Const ATrue,AFalse:Variant):Variant;",
+"unit": "AsPascalScriptU",
+"category": "Metin / Sayı / Tarih yardımcıları",
+"va": "0x170f0e0"
+},
+{
+"name": "WebTo",
+"decl": "Procedure WebTo(Adress:String);",
+"unit": "AsPascalScriptU",
+"category": "Dosya / Dizin / Sistem",
+"va": "0x170f134"
+},
+{
+"name": "MailTo",
+"decl": "Procedure MailTo(Adress:String);",
+"unit": "AsPascalScriptU",
+"category": "Dosya / Dizin / Sistem",
+"va": "0x170f160"
+},
+{
+"name": "SetFocus",
+"decl": "Procedure SetFocus(Comp:TControl);",
+"unit": "AsPascalScriptU",
+"category": "Form / Bileşen bulma",
+"va": "0x170f190"
+},
+{
+"name": "ShellExec",
+"decl": "Function ShellExec(FileName,Params:String):Boolean;",
+"unit": "AsPascalScriptU",
+"category": "Dosya / Dizin / Sistem",
+"va": "0x170f1c0"
+},
+{
+"name": "ShellExec2",
+"decl": "function ShellExec2(filename, params: string;ShowCommand: Integer): boolean;",
+"unit": "AsPascalScriptU",
+"category": "Dosya / Dizin / Sistem",
+"va": "0x170f200"
+},
+{
+"name": "ShellExecAndWait",
+"decl": "Function ShellExecAndWait(FileName,Params:String):Boolean;",
+"unit": "AsPascalScriptU",
+"category": "Dosya / Dizin / Sistem",
+"va": "0x170f25c"
+},
+{
+"name": "ShellExecAndWait2",
+"decl": "function ShellExecAndWait2(filename, params: string;ShowCommand: Integer): boolean;",
+"unit": "AsPascalScriptU",
+"category": "Dosya / Dizin / Sistem",
+"va": "0x170f2a4"
+},
+{
+"name": "Random",
+"decl": "function Random(const ARange:Integer):Integer;",
+"unit": "AsPascalScriptU",
+"category": "Metin / Sayı / Tarih yardımcıları",
+"va": "0x170f304"
+},
+{
+"name": "RandomRange",
+"decl": "function RandomRange(const AFrom,ATo:Integer):Integer;",
+"unit": "AsPascalScriptU",
+"category": "Metin / Sayı / Tarih yardımcıları",
+"va": "0x170f340"
+},
+{
+"name": "Randomize",
+"decl": "procedure Randomize;",
+"unit": "AsPascalScriptU",
+"category": "Metin / Sayı / Tarih yardımcıları",
+"va": "0x170f384"
+},
+{
+"name": "GetMachine",
+"decl": "Function GetMachine:String;",
+"unit": "AsPascalScriptU",
+"category": "Dosya / Dizin / Sistem",
+"va": "0x170f3a8"
+},
+{
+"name": "NumaraUret",
+"decl": "Function NumaraUret(Numara:Extended;BasSay:Integer):String;",
+"unit": "AsPascalScriptU",
+"category": "Metin / Sayı / Tarih yardımcıları",
+"va": "0x170f3d0"
+},
+{
+"name": "AnalizGunBul",
+"decl": "function AnalizGunBul(Analiz:Integer; Tarih, YilSira:TDateTime):String;",
+"unit": "AsPascalScriptU",
+"category": "Metin / Sayı / Tarih yardımcıları",
+"va": "0x170f418"
+},
+{
+"name": "FUPEng",
+"decl": "Function FUPEng(AStr:String):String;",
+"unit": "AsPascalScriptU",
+"category": "Metin / Sayı / Tarih yardımcıları",
+"va": "0x170f46c"
+},
+{
+"name": "StringSaveToFile",
+"decl": "Procedure StringSaveToFile(Str, FileName:String);",
+"unit": "AsPascalScriptU",
+"category": "Dosya / Dizin / Sistem",
+"va": "0x170f4a0"
+},
+{
+"name": "StringSaveToFileUTF8",
+"decl": "Procedure StringSaveToFileUTF8(Str, FileName:String);",
+"unit": "AsPascalScriptU",
+"category": "Dosya / Dizin / Sistem",
+"va": "0x170f4e0"
+},
+{
+"name": "PanelFormGoster",
+"decl": "function PanelFormGoster(Panel:TObject; Title:String; OldWH,FormHeaderVisible:Boolean):Integer;",
+"unit": "AsPascalScriptU",
+"category": "Form / Bileşen bulma",
+"va": "0x170f524"
+},
+{
+"name": "SayiyiYaziyaCevir",
+"decl": "Function SayiyiYaziyaCevir(Sayi:Extended; ParaOran:Integer; ParaSimge, KurusSimge:String):String;",
+"unit": "AsPascalScriptU",
+"category": "Metin / Sayı / Tarih yardımcıları",
+"va": "0x170f590"
+},
+{
+"name": "SayiyiYaziyaCevirEng",
+"decl": "Function SayiyiYaziyaCevirEng(Sayi:Extended; ParaOran:Integer;ParaSimge,KurusSimge:String):String;",
+"unit": "AsPascalScriptU",
+"category": "Metin / Sayı / Tarih yardımcıları",
+"va": "0x170f600"
+},
+{
+"name": "SureyiYaziyaCevir",
+"decl": "Function SureyiYaziyaCevir(aSaniye:Integer):String;",
+"unit": "AsPascalScriptU",
+"category": "Metin / Sayı / Tarih yardımcıları",
+"va": "0x170f670"
+},
+{
+"name": "AnalizGunBulDB",
+"decl": "Function AnalizGunBulDB(Value:String):String;",
+"unit": "AsPascalScriptU",
+"category": "Metin / Sayı / Tarih yardımcıları",
+"va": "0x170f6b0"
+},
+{
+"name": "AsUpperCase",
+"decl": "Function AsUpperCase(Value:String):String;",
+"unit": "AsPascalScriptU",
+"category": "Metin / Sayı / Tarih yardımcıları",
+"va": "0x170f6ec"
+},
+{
+"name": "MadSifrele",
+"decl": "Function MadSifrele(DataStr:AnsiString;PasswordStr:AnsiString):AnsiString;",
+"unit": "AsPascalScriptU",
+"category": "Metin / Sayı / Tarih yardımcıları",
+"va": "0x170f724"
+},
+{
+"name": "MadSifreCoz",
+"decl": "Function MadSifreCoz(DataStr:AnsiString;PasswordStr:AnsiString):AnsiString;",
+"unit": "AsPascalScriptU",
+"category": "Metin / Sayı / Tarih yardımcıları",
+"va": "0x170f77c"
+},
+{
+"name": "YetkilimiFunc",
+"decl": "Function YetkilimiFunc:Boolean;",
+"unit": "AsPascalScriptU",
+"category": "Yetki",
+"va": "0x170f7d4"
+},
+{
+"name": "_",
+"decl": "Function _(Value:String):String;",
+"unit": "AsPascalScriptU",
+"category": "Metin / Sayı / Tarih yardımcıları",
+"va": "0x170f800"
+},
+{
+"name": "AdSoyadAyir",
+"decl": "Function AdSoyadAyir(Str:String; DonusTipi:SmallInt):String;",
+"unit": "AsPascalScriptU",
+"category": "Metin / Sayı / Tarih yardımcıları",
+"va": "0x170f830"
+},
+{
+"name": "CheckTCNoA",
+"decl": "Function CheckTCNoA(TCNo:String):Boolean;",
+"unit": "AsPascalScriptU",
+"category": "Metin / Sayı / Tarih yardımcıları",
+"va": "0x170f87c"
+},
+{
+"name": "ProgramDizini",
+"decl": "Function ProgramDizini:String;",
+"unit": "AsPascalScriptU",
+"category": "Dosya / Dizin / Sistem",
+"va": "0x170f8b4"
+},
+{
+"name": "DataDizini",
+"decl": "Function DataDizini:String;",
+"unit": "AsPascalScriptU",
+"category": "Dosya / Dizin / Sistem",
+"va": "0x170f8e0"
+},
+{
+"name": "WindowsTempDizini",
+"decl": "Function WindowsTempDizini:String;",
+"unit": "AsPascalScriptU",
+"category": "Dosya / Dizin / Sistem",
+"va": "0x170f908"
+},
+{
+"name": "TempDizini",
+"decl": "Function TempDizini:String;",
+"unit": "AsPascalScriptU",
+"category": "Dosya / Dizin / Sistem",
+"va": "0x170f938"
+},
+{
+"name": "TempFileDizini",
+"decl": "Function TempFileDizini:String;",
+"unit": "AsPascalScriptU",
+"category": "Dosya / Dizin / Sistem",
+"va": "0x170f960"
+},
+{
+"name": "IniDizini",
+"decl": "Function IniDizini:String;",
+"unit": "AsPascalScriptU",
+"category": "Dosya / Dizin / Sistem",
+"va": "0x170f98c"
+},
+{
+"name": "UtilsDizini",
+"decl": "Function UtilsDizini:String;",
+"unit": "AsPascalScriptU",
+"category": "Dosya / Dizin / Sistem",
+"va": "0x170f9b4"
+},
+{
+"name": "FormAyarDizini",
+"decl": "Function FormAyarDizini:String;",
+"unit": "AsPascalScriptU",
+"category": "Form / Bileşen bulma",
+"va": "0x170f9e0"
+},
+{
+"name": "KisayolDizini",
+"decl": "Function KisayolDizini:String;",
+"unit": "AsPascalScriptU",
+"category": "Dosya / Dizin / Sistem",
+"va": "0x170fa0c"
+},
+{
+"name": "RaporDizini",
+"decl": "Function RaporDizini:String;",
+"unit": "AsPascalScriptU",
+"category": "Dosya / Dizin / Sistem",
+"va": "0x170fa38"
+},
+{
+"name": "GridDizini",
+"decl": "Function GridDizini:String;",
+"unit": "AsPascalScriptU",
+"category": "Grid / Alan / DataSet",
+"va": "0x170fa64"
+},
+{
+"name": "RaporIniDizini",
+"decl": "Function RaporIniDizini:String;",
+"unit": "AsPascalScriptU",
+"category": "Dosya / Dizin / Sistem",
+"va": "0x170fa8c"
+},
+{
+"name": "DefDizaynDizini",
+"decl": "Function DefDizaynDizini:String;",
+"unit": "AsPascalScriptU",
+"category": "Dosya / Dizin / Sistem",
+"va": "0x170fab8"
+},
+{
+"name": "MesajBilgi",
+"decl": "Procedure MesajBilgi(Mesaj : String; Control: TControl);",
+"unit": "AsPascalScriptU",
+"category": "Mesaj / Diyalog",
+"va": "0x170fae8"
+},
+{
+"name": "MesajBilgiExit",
+"decl": "Procedure MesajBilgiExit(Sart : Boolean; Mesaj : String; Control: TControl);",
+"unit": "AsPascalScriptU",
+"category": "Mesaj / Diyalog",
+"va": "0x170fb30"
+},
+{
+"name": "MesajYESNO",
+"decl": "Function MesajYESNO(Mesaj:String; Pos:Integer; Iconx:Integer): Integer;",
+"unit": "AsPascalScriptU",
+"category": "Mesaj / Diyalog",
+"va": "0x170fb8c"
+},
+{
+"name": "CepTelKontrol",
+"decl": "Function CepTelKontrol(CepTel: String): String;",
+"unit": "AsPascalScriptU",
+"category": "Metin / Sayı / Tarih yardımcıları",
+"va": "0x170fbe0"
+},
+{
+"name": "CepTelHarfDuzelt",
+"decl": "Function CepTelHarfDuzelt(AStr: String): String;",
+"unit": "AsPascalScriptU",
+"category": "Metin / Sayı / Tarih yardımcıları",
+"va": "0x170fc1c"
+},
+{
+"name": "MessageBox",
+"decl": "Function MessageBox(const Text, Caption: String; Flags: Longint): Integer;",
+"unit": "AsPascalScriptU",
+"category": "Mesaj / Diyalog",
+"va": "0x170fc5c"
+},
+{
+"name": "OtomatikSMSGonder",
+"decl": "Function OtomatikSMSGonder(SMSAppFolder, Alici, Mesaj : String) : String;",
+"unit": "AsPascalScriptU",
+"category": "Dosya / Dizin / Sistem",
+"va": "0x170fcb4"
+},
+{
+"name": "FFormTemizle",
+"decl": "Procedure FFormTemizle(Form: TControl; FiltreGrubu: String);",
+"unit": "AsPascalScriptU",
+"category": "Form / Bileşen bulma",
+"va": "0x170fd0c"
+},
+{
+"name": "FFormSQLKodAktar",
+"decl": "Function FFormSQLKodAktar(Ds: TDataSet; Form: TForm;  FiltreGrubu: String): String;",
+"unit": "AsPascalScriptU",
+"category": "Veritabanı / SQL / Transaction",
+"va": "0x170fd58"
+},
+{
+"name": "FFormFiltreBasla",
+"decl": "Procedure FFormFiltreBasla(Form: TForm; Mesaj: String);",
+"unit": "AsPascalScriptU",
+"category": "Form / Bileşen bulma",
+"va": "0x170fdb8"
+},
+{
+"name": "FFormFiltreBitir",
+"decl": "Procedure FFormFiltreBitir(Form: TForm);",
+"unit": "AsPascalScriptU",
+"category": "Form / Bileşen bulma",
+"va": "0x170fdfc"
+},
+{
+"name": "GetValueItems",
+"decl": "function GetValueItems(AValue: String; ItemIndex: Integer; AAyrac: String): String;",
+"unit": "AsPascalScriptU",
+"category": "Metin / Sayı / Tarih yardımcıları",
+"va": "0x170fe34"
+},
+{
+"name": "NewKodu",
+"decl": "function NewKodu(Connection: TObject;  GeneratorName: String; Step: Integer): LargeInt;",
+"unit": "AsPascalScriptU",
+"category": "Veritabanı / SQL / Transaction",
+"va": "0x170fe94"
+},
+{
+"name": "YetkiKontrol",
+"decl": "function YetkiKontrol(YetkiAdi: String; YetkiliyiDahilEt : Boolean): Boolean;",
+"unit": "AsPascalScriptU",
+"category": "Yetki",
+"va": "0x170fef8"
+},
+{
+"name": "ToolButtonAdd",
+"decl": "function ToolButtonAdd(AToolBar: TObject; AOnClickMethodName: string; ACaption: String): TObject;",
+"unit": "AsPascalScriptU",
+"category": "Buton / Toolbar / Olay",
+"va": "0x170ff54"
+},
+{
+"name": "ExecNotifyEvent",
+"decl": "function ExecNotifyEvent(AObject: TObject; AMethodName: string): Boolean;",
+"unit": "AsPascalScriptU",
+"category": "Buton / Toolbar / Olay",
+"va": "0x170ffc4"
+},
+{
+"name": "ExecEvent",
+"decl": "function ExecEvent(AObject: TObject; AMethodName: string; AParams: Array of Variant): Variant;",
+"unit": "AsPascalScriptU",
+"category": "Buton / Toolbar / Olay",
+"va": "0x171001c"
+},
+{
+"name": "ExecEvent1",
+"decl": "function ExecEvent1(AObject: TObject; AMethodName: string;  AParams: array of Variant; AReturnTypeKind: TTypeKind): Variant;",
+"unit": "AsPascalScriptU",
+"category": "Buton / Toolbar / Olay",
+"va": "0x1710088"
+},
+{
+"name": "GetEvent",
+"decl": "function GetEvent(AObject: TObject; AMethodName: string): TObject;",
+"unit": "AsPascalScriptU",
+"category": "Buton / Toolbar / Olay",
+"va": "0x1710114"
+},
+{
+"name": "CreateField",
+"decl": "function CreateField(ADataSet: TDataSet; AFielTypeName, AFieldName: String; ASize: Integer; ACalcField: Boolean): TField;",
+"unit": "AsPascalScriptU",
+"category": "Grid / Alan / DataSet",
+"va": "0x1710164"
+},
+{
+"name": "_Pobject",
+"decl": "function _Pobject(AObject: TObject): Integer;",
+"unit": "AsPascalScriptU",
+"category": "Form / Bileşen bulma",
+"va": "0x17101ec"
+},
+{
+"name": "_PobjectToObj",
+"decl": "function _PobjectToObj(AValue: Integer): TObject;",
+"unit": "AsPascalScriptU",
+"category": "Form / Bileşen bulma",
+"va": "0x1710228"
+},
+{
+"name": "_PobjectFree",
+"decl": "procedure _PobjectFree(AValue: Integer);",
+"unit": "AsPascalScriptU",
+"category": "Form / Bileşen bulma",
+"va": "0x1710268"
+},
+{
+"name": "_Integer",
+"decl": "function _Integer(AObject: TObject): Integer;",
+"unit": "AsPascalScriptU",
+"category": "Form / Bileşen bulma",
+"va": "0x17102a0"
+},
+{
+"name": "_IntegerToObject",
+"decl": "function _IntegerToObject(AValue: Integer): TObject;",
+"unit": "AsPascalScriptU",
+"category": "Form / Bileşen bulma",
+"va": "0x17102dc"
+},
+{
+"name": "AsIn",
+"decl": "function AsIn(Value: String; InValue: Array Of String): Boolean;",
+"unit": "AsPascalScriptU",
+"category": "Metin / Sayı / Tarih yardımcıları",
+"va": "0x1710320"
+},
+{
+"name": "GriddeAlanBulCol",
+"decl": "Function GriddeAlanBulCol(Grid: TDBGrid; FieldName: String): TColumn;",
+"unit": "AsPascalScriptU",
+"category": "Grid / Alan / DataSet",
+"va": "0x1710370"
+},
+{
+"name": "Clipboard",
+"decl": "function Clipboard: TClipboard;",
+"unit": "AsPascalScriptU",
+"category": "Dosya / Dizin / Sistem",
+"va": "0x17103c4"
+},
+{
+"name": "CollItem",
+"decl": "function CollItem(ACollList: TObject; AIndex: Integer): TObject;",
+"unit": "AsPascalScriptU",
+"category": "Form / Bileşen bulma",
+"va": "0x17103f0"
+},
+{
+"name": "Base64Decode",
+"decl": "function Base64Decode(const Input : AnsiString) : AnsiString;",
+"unit": "AsPascalScriptU",
+"category": "Metin / Sayı / Tarih yardımcıları",
+"va": "0x1710440"
+},
+{
+"name": "Base64Encode",
+"decl": "function Base64Encode(const Input : AnsiString) : AnsiString;",
+"unit": "AsPascalScriptU",
+"category": "Metin / Sayı / Tarih yardımcıları",
+"va": "0x171048c"
+},
+{
+"name": "Helper",
+"decl": "function Helper(AObject: TObject): THelper;",
+"unit": "AsPascalScriptU",
+"category": "Form / Bileşen bulma",
+"va": "0x17104d8"
+},
+{
+"name": "SendScriptMessage",
+"decl": "function SendScriptMessage(AReceiverClassName: String; AMessage: String; AParam:Integer; AObject: TObject): Integer;",
+"unit": "AsPascalScriptU",
+"category": "Global durum / Script'ler arası",
+"va": "0x1710510"
+},
+{
+"name": "SendMessage",
+"decl": "function SendMessage(hWnd: HWND; Msg: Cardinal;  wParam, lParam: Integer): Integer;",
+"unit": "AsPascalScriptU",
+"category": "Global durum / Script'ler arası",
+"va": "0x1710594"
+},
+{
+"name": "PostMessage",
+"decl": "function PostMessage(hWnd: HWND; Msg: Cardinal;  wParam, lParam: Integer): Integer;",
+"unit": "AsPascalScriptU",
+"category": "Global durum / Script'ler arası",
+"va": "0x17105f4"
+},
+{
+"name": "FreeAndNil",
+"decl": "procedure FreeAndNil(Obj: TObject);",
+"unit": "AsPascalScriptU",
+"category": "Metin / Sayı / Tarih yardımcıları",
+"va": "0x1710654"
+},
+{
+"name": "TrsCommitB",
+"decl": "Procedure TrsCommitB(Connection:TObject;  Query: Array Of TDataSet; SQLList: Array Of TStringList; MhConnection : TObject; MhList : TStringList);",
+"unit": "AsPascalScriptU",
+"category": "Veritabanı / SQL / Transaction",
+"va": "0x1710684"
+},
+{
+"name": "TrsCommitScr",
+"decl": "procedure TrsCommitScr(Query: array of TDataSet);",
+"unit": "AsPascalScriptU",
+"category": "Veritabanı / SQL / Transaction",
+"va": "0x1710724"
+},
+{
+"name": "TrsRollbackA",
+"decl": "Procedure TrsRollbackA(Query: Array Of TDataSet);",
+"unit": "AsPascalScriptU",
+"category": "Veritabanı / SQL / Transaction",
+"va": "0x1710764"
+},
+{
+"name": "NewKoduField",
+"decl": "procedure NewKoduField(Connection: TAdCustomConnection; Field: TField; GeneratorName: String);",
+"unit": "AsPascalScriptU",
+"category": "Grid / Alan / DataSet",
+"va": "0x17107a4"
+},
+{
+"name": "GetActiveMonitorNumber",
+"decl": "function GetActiveMonitorNumber:Integer;",
+"unit": "AsPascalScriptU",
+"category": "Form / Bileşen bulma",
+"va": "0x1710810"
+},
+{
+"name": "GridColumnsCreate",
+"decl": "procedure GridColumnsCreate(AGrid: TObject; AFieldName: Array of String; ACaption: Array of String; AWidth: Array of Integer);",
+"unit": "AsPascalScriptU",
+"category": "Grid / Alan / DataSet",
+"va": "0x1710848"
+},
+{
+"name": "DataSetAcInt",
+"decl": "function DataSetAcInt(Ds: TDataSet; ParamValue: Array Of Variant): Boolean;",
+"unit": "AsPascalScriptU",
+"category": "Grid / Alan / DataSet",
+"va": "0x17108d4"
+},
+{
+"name": "StringToLineText",
+"decl": "function StringToLineText(AValue: Array of String): String;",
+"unit": "AsPascalScriptU",
+"category": "Metin / Sayı / Tarih yardımcıları",
+"va": "0x171092c"
+},
+{
+"name": "FieldHassAyarla",
+"decl": "procedure FieldHassAyarla(Field: array of TField;DisplayFormat, EditFormat: String);",
+"unit": "AsPascalScriptU",
+"category": "Grid / Alan / DataSet",
+"va": "0x1710974"
+},
+{
+"name": "FieldHassAyarla1",
+"decl": "procedure FieldHassAyarla1(ADataSet: TDataSet; AFields: array of String; DisplayFormat, EditFormat: String);",
+"unit": "AsPascalScriptU",
+"category": "Grid / Alan / DataSet",
+"va": "0x17109d8"
+},
+{
+"name": "GlobalStoreExists",
+"decl": "function GlobalStoreExists(AKey: Variant): Boolean;",
+"unit": "AsPascalScriptU",
+"category": "Global durum / Script'ler arası",
+"va": "0x1710a54"
+},
+{
+"name": "GlobalStoreGetValue",
+"decl": "function GlobalStoreGetValue(AKey: Variant): Variant;",
+"unit": "AsPascalScriptU",
+"category": "Global durum / Script'ler arası",
+"va": "0x1710a94"
+},
+{
+"name": "GlobalStoreGetObject",
+"decl": "function GlobalStoreGetObject(AKey: Variant): TObject;",
+"unit": "AsPascalScriptU",
+"category": "Global durum / Script'ler arası",
+"va": "0x1710ad8"
+},
+{
+"name": "GlobalStoreDelete",
+"decl": "function GlobalStoreDelete(AKey: Variant): Boolean;",
+"unit": "AsPascalScriptU",
+"category": "Global durum / Script'ler arası",
+"va": "0x1710b1c"
+},
+{
+"name": "GlobalStoreAdd",
+"decl": "function GlobalStoreAdd(AKey: Variant; AValue: Variant; AObject: TObject): Integer;",
+"unit": "AsPascalScriptU",
+"category": "Global durum / Script'ler arası",
+"va": "0x1710b5c"
+},
+{
+"name": "GlobalStoreClear",
+"decl": "procedure GlobalStoreClear;",
+"unit": "AsPascalScriptU",
+"category": "Global durum / Script'ler arası",
+"va": "0x1710bbc"
+},
+{
+"name": "ComponentToGlobalVariable",
+"decl": "function ComponentToGlobalVariable(AComponent: TComponent; ACompName: String): TComponent;",
+"unit": "AsPascalScriptU",
+"category": "Form / Bileşen bulma",
+"va": "0x1710be4"
+},
+{
+"name": "YearOf",
+"decl": "function YearOf(const AValue: TDateTime): Word;",
+"unit": "AsPascalScriptU",
+"category": "Metin / Sayı / Tarih yardımcıları",
+"va": "0x1710c4c"
+},
+{
+"name": "MonthOf",
+"decl": "function MonthOf(const AValue: TDateTime): Word;",
+"unit": "AsPascalScriptU",
+"category": "Metin / Sayı / Tarih yardımcıları",
+"va": "0x1710c88"
+},
+{
+"name": "WeekOf",
+"decl": "function WeekOf(const AValue: TDateTime): Word;",
+"unit": "AsPascalScriptU",
+"category": "Metin / Sayı / Tarih yardımcıları",
+"va": "0x1710cc8"
+},
+{
+"name": "DayOf",
+"decl": "function DayOf(const AValue: TDateTime): Word;",
+"unit": "AsPascalScriptU",
+"category": "Metin / Sayı / Tarih yardımcıları",
+"va": "0x1710d04"
+},
+{
+"name": "HourOf",
+"decl": "function HourOf(const AValue: TDateTime): Word;",
+"unit": "AsPascalScriptU",
+"category": "Metin / Sayı / Tarih yardımcıları",
+"va": "0x1710d40"
+},
+{
+"name": "MinuteOf",
+"decl": "function MinuteOf(const AValue: TDateTime): Word;",
+"unit": "AsPascalScriptU",
+"category": "Metin / Sayı / Tarih yardımcıları",
+"va": "0x1710d7c"
+},
+{
+"name": "SecondOf",
+"decl": "function SecondOf(const AValue: TDateTime): Word;",
+"unit": "AsPascalScriptU",
+"category": "Metin / Sayı / Tarih yardımcıları",
+"va": "0x1710dbc"
+},
+{
+"name": "MilliSecondOf",
+"decl": "function MilliSecondOf(const AValue: TDateTime): Word;",
+"unit": "AsPascalScriptU",
+"category": "Metin / Sayı / Tarih yardımcıları",
+"va": "0x1710dfc"
+},
+{
+"name": "FreeMessageBaseComponent",
+"decl": "procedure FreeMessageBaseComponent;",
+"unit": "AsPascalScriptU",
+"category": "Form / Bileşen bulma",
+"va": "0x1710e40"
+},
+{
+"name": "PostMessageCalcEvent",
+"decl": "procedure PostMessageCalcEvent(AEventName: String; ASender: TObject);",
+"unit": "AsPascalScriptU",
+"category": "Buton / Toolbar / Olay",
+"va": "0x1710e70"
+},
+{
+"name": "VarArrayOf",
+"decl": "function VarArrayOf(const Values: array of Variant): Variant;",
+"unit": "AsPascalScriptU",
+"category": "Metin / Sayı / Tarih yardımcıları",
+"va": "0x1710ec4"
+},
+{
+"name": "FindWindowMessage",
+"decl": "function FindWindowMessage(AWindowTitle: String; AMsg: Cardinal): Boolean;",
+"unit": "AsPascalScriptU",
+"category": "Global durum / Script'ler arası",
+"va": "0x1710f10"
+},
+{
+"name": "Handle",
+"decl": "function Handle: Integer;",
+"unit": "AsPascalScriptU",
+"category": "Form / Bileşen bulma",
+"va": "0x1710f68"
+},
+{
+"name": "PCharToStr",
+"decl": "function PCharToStr(AValue: Integer): String;",
+"unit": "AsPascalScriptU",
+"category": "Metin / Sayı / Tarih yardımcıları",
+"va": "0x1710f90"
+},
+{
+"name": "CopyDirectory",
+"decl": "function CopyDirectory(ExistingDirectoryName, NewDirectoryName: string): Boolean;",
+"unit": "AsPascalScriptU",
+"category": "Dosya / Dizin / Sistem",
+"va": "0x1710fcc"
+},
+{
+"name": "MoveDirectory",
+"decl": "function MoveDirectory(ExistingDirectoryName, NewDirectoryName: string): Boolean;",
+"unit": "AsPascalScriptU",
+"category": "Dosya / Dizin / Sistem",
+"va": "0x171102c"
+},
+{
+"name": "DeleteDirectory",
+"decl": "function DeleteDirectory(const DirectoryName: string; MoveToRecycleBin: Boolean): Boolean;",
+"unit": "AsPascalScriptU",
+"category": "Dosya / Dizin / Sistem",
+"va": "0x171108c"
+},
+{
+"name": "PathExtractPathDepth",
+"decl": "function PathExtractPathDepth(const Path: string; Depth: Integer): string;",
+"unit": "AsPascalScriptU",
+"category": "Dosya / Dizin / Sistem",
+"va": "0x17110f4"
+},
+{
+"name": "PathGetDepth",
+"decl": "function PathGetDepth(const Path: string): Integer;",
+"unit": "AsPascalScriptU",
+"category": "Dosya / Dizin / Sistem",
+"va": "0x171114c"
+},
+{
+"name": "ExecTimerEvent",
+"decl": "procedure ExecTimerEvent(AInterval: Integer; AEventName: String);",
+"unit": "AsPascalScriptU",
+"category": "Buton / Toolbar / Olay",
+"va": "0x171118c"
+},
+{
+"name": "RestoreEvent",
+"decl": "procedure RestoreEvent(AAsCalcHelperEvent: TObject);",
+"unit": "AsPascalScriptU",
+"category": "Buton / Toolbar / Olay",
+"va": "0x17111dc"
+},
+{
+"name": "TextToShortCut",
+"decl": "function TextToShortCut(Text: string): Integer;",
+"unit": "AsPascalScriptU",
+"category": "Buton / Toolbar / Olay",
+"va": "0x1711220"
+},
+{
+"name": "FileCopy",
+"decl": "function FileCopy(const ExistingFileName, NewFileName: string; ReplaceExisting: Boolean): Boolean;",
+"unit": "AsPascalScriptU",
+"category": "Dosya / Dizin / Sistem",
+"va": "0x171125c"
+},
+{
+"name": "GetTickCount",
+"decl": "function GetTickCount: Cardinal;",
+"unit": "AsPascalScriptU",
+"category": "Metin / Sayı / Tarih yardımcıları",
+"va": "0x17112cc"
+},
+{
+"name": "GridColumnAdd",
+"decl": "function GridColumnAdd(AGrid: TObject; AFieldName: String;  ACaption: String; AWidth: Integer): TColumn;",
+"unit": "AsPascalScriptU",
+"category": "Grid / Alan / DataSet",
+"va": "0x17112fc"
+},
+{
+"name": "GetFindForm",
+"decl": "function GetFindForm(aClassName: String; aFormDurumKodu: Integer): TForm;",
+"unit": "AsPascalScriptU",
+"category": "Form / Bileşen bulma",
+"va": "0x1711374"
+},
+{
+"name": "ExecSQL",
+"decl": "procedure ExecSQL(Connection:TObject; ASqlStr:String);",
+"unit": "AsPascalScriptU",
+"category": "Veritabanı / SQL / Transaction",
+"va": "0x17113cc"
+},
+{
+"name": "FindClassToCompList",
+"decl": "function FindClassToCompList(AComponent: TComponent; AClassName: String): TList;",
+"unit": "AsPascalScriptU",
+"category": "Form / Bileşen bulma",
+"va": "0x1711410"
+},
+{
+"name": "DataSetClone",
+"decl": "function DataSetClone(ASourceDS, ATargetDS: TDataSet; AllRecord, AutoPost: Boolean; ANotFields: Array of String): TDataSet;",
+"unit": "AsPascalScriptU",
+"category": "Grid / Alan / DataSet",
+"va": "0x1711470"
+},
+{
+"name": "OrdToChar",
+"decl": "function OrdToChar(AKeyVal: Integer): Char;",
+"unit": "AsPascalScriptU",
+"category": "Metin / Sayı / Tarih yardımcıları",
+"va": "0x17114f8"
+},
+{
+"name": "PStringToStr",
+"decl": "function PStringToStr(AValue: Integer): String;",
+"unit": "AsPascalScriptU",
+"category": "Metin / Sayı / Tarih yardımcıları",
+"va": "0x1711530"
+},
+{
+"name": "PStringToStrAndDispose",
+"decl": "function PStringToStrAndDispose(AValue: Integer): String;",
+"unit": "AsPascalScriptU",
+"category": "Metin / Sayı / Tarih yardımcıları",
+"va": "0x171156c"
+},
+{
+"name": "PDispose",
+"decl": "procedure PDispose(AValue: Integer);",
+"unit": "AsPascalScriptU",
+"category": "Metin / Sayı / Tarih yardımcıları",
+"va": "0x17115b4"
+},
+{
+"name": "StrToPString",
+"decl": "function StrToPString(AMemAdress: Integer; AValue: String): Integer;",
+"unit": "AsPascalScriptU",
+"category": "Metin / Sayı / Tarih yardımcıları",
+"va": "0x17115e8"
+},
+{
+"name": "AddLogScr",
+"decl": "procedure AddLogScr(Const ALogType, ALogMsg: String);",
+"unit": "AsPascalScriptU",
+"category": "Dosya / Dizin / Sistem",
+"va": "0x171163c"
+},
+{
+"name": "Point",
+"decl": "function Point(AX, AY: Integer): TPoint;",
+"unit": "AsPascalScriptU",
+"category": "Metin / Sayı / Tarih yardımcıları",
+"va": "0x1711680"
+},
+{
+"name": "BarcodePaintQrImage",
+"decl": "procedure BarcodePaintQrImage(ABarcodeObj:TControl;AQrImageObj:TWinControl);",
+"unit": "AsPascalScriptU",
+"category": "Metin / Sayı / Tarih yardımcıları",
+"va": "0x17116b8"
+},
+{
+"name": "AsHelper",
+"decl": "function AsHelper: THelper;",
+"unit": "AsPSClassRecorderU",
+"category": "Form / Bileşen bulma",
+"va": "0x16faed8"
+},
+{
+"name": "Exec",
+"decl": "function Exec(AParams: Array of Variant): Variant;",
+"unit": "AsPSClassRecorderU",
+"category": "Metin / Sayı / Tarih yardımcıları",
+"va": "0x16faf3c"
+},
+{
+"name": "NodeExists",
+"decl": "function NodeExists(ANodes : Array Of String) : Boolean;",
+"unit": "AsPSClassRecorderU",
+"category": "Metin / Sayı / Tarih yardımcıları",
+"va": "0x16fb410"
+},
+{
+"name": "GetValue",
+"decl": "function GetValue(ANodes : Array Of String; ANodeName: String) : string;",
+"unit": "AsPSClassRecorderU",
+"category": "Metin / Sayı / Tarih yardımcıları",
+"va": "0x16fb4b4"
+},
+{
+"name": "SetValue",
+"decl": "function SetValue(ANodes : Array Of String; ANodeName, ANodeValue: String): Boolean;",
+"unit": "AsPSClassRecorderU",
+"category": "Metin / Sayı / Tarih yardımcıları",
+"va": "0x16fb574"
+},
+{
+"name": "AddNode",
+"decl": "function AddNode(ANodes : Array Of String; ANodeName, ANodeValue: String): Boolean;",
+"unit": "AsPSClassRecorderU",
+"category": "Metin / Sayı / Tarih yardımcıları",
+"va": "0x16fb64c"
+},
+{
+"name": "AliasReplace",
+"decl": "Procedure AliasReplace(Ds: TDataSet; TableName, AliasName: Array Of String);",
+"unit": "AsPSClassRecorderU",
+"category": "Grid / Alan / DataSet",
+"va": "0x16fb71c"
+},
+{
+"name": "AliasReplaceStr",
+"decl": "Function AliasReplaceStr(SQLStr : String; TableName, AliasName: Array Of String) : String;",
+"unit": "AsPSClassRecorderU",
+"category": "Grid / Alan / DataSet",
+"va": "0x16fb7ec"
+},
+{
+"name": "GriddeAlanSaklaA",
+"decl": "Procedure GriddeAlanSaklaA(Grid: TAsRxDBGrid; Alan : Array Of String; Vsb: Boolean);",
+"unit": "AsPSClassRecorderU",
+"category": "Grid / Alan / DataSet",
+"va": "0x16fb8dc"
+},
+{
+"name": "GriddeAlanSil",
+"decl": "Procedure GriddeAlanSil(Grid: TAsRxDBGrid; Alan : Array Of String);",
+"unit": "AsPSClassRecorderU",
+"category": "Grid / Alan / DataSet",
+"va": "0x16fb9c4"
+},
+{
+"name": "DsLocate",
+"decl": "Function DsLocate(Ds: TDataSet; FieldName: String; Value: Array Of Variant;  DataSetYenile: Boolean): Boolean;",
+"unit": "AsPSClassRecorderU",
+"category": "Grid / Alan / DataSet",
+"va": "0x16fba80"
+},
+{
+"name": "AssignDsRecord",
+"decl": "Procedure AssignDsRecord(SourceDs, DestDs: TDataSet; NotFieldName: array of String);",
+"unit": "AsPSClassRecorderU",
+"category": "Grid / Alan / DataSet",
+"va": "0x16fbb8c"
+},
+{
+"name": "DuplicateDsRecord",
+"decl": "Procedure DuplicateDsRecord(Ds : TDataSet; NotFieldName: array of String);",
+"unit": "AsPSClassRecorderU",
+"category": "Grid / Alan / DataSet",
+"va": "0x16fbc70"
+},
+{
+"name": "ActiveAssignDsRecord",
+"decl": "Procedure ActiveAssignDsRecord(Connection: TObject;SourceDs:TAsAdQuery;DestSql:String;NotFieldName: Array Of String);",
+"unit": "AsPSClassRecorderU",
+"category": "Grid / Alan / DataSet",
+"va": "0x16fbd44"
+},
+{
+"name": "JvCalcHassAyarla",
+"decl": "Procedure JvCalcHassAyarla(JvCalc: Array Of TJvCustomCalcEdit;  DisplayFormat: String; DecimalPlaces: Integer)",
+"unit": "AsPSClassRecorderU",
+"category": "Grid / Alan / DataSet",
+"va": "0x16fbe74"
+},
+{
+"name": "FieldHassAyarla",
+"decl": "Procedure FieldHassAyarla(Field: Array Of TField;  DisplayFormat, EditFormat: String);",
+"unit": "AsPSClassRecorderU",
+"category": "Grid / Alan / DataSet",
+"va": "0x16fbf90"
+},
+{
+"name": "SQLInsertEkle",
+"decl": "Procedure SQLInsertEkle(SList: TStringList; Table: String; Field: Array Of String; Value: Array Of String);",
+"unit": "AsPSClassRecorderU",
+"category": "Veritabanı / SQL / Transaction",
+"va": "0x16fc078"
+},
+{
+"name": "TrsCommitA",
+"decl": "Procedure TrsCommitA(Connection: TAdCustomConnection;   Query: Array Of TAsAdQuery; SQLList: Array Of TStringList;  CursorChange : Boolean; Commit : Boolean);",
+"unit": "AsPSClassRecorderU",
+"category": "Veritabanı / SQL / Transaction",
+"va": "0x16fc184"
+},
+{
+"name": "TrsCommitA1",
+"decl": "Procedure TrsCommitA1(Connection: TAdCustomConnection; Query: Array Of TAsAdQuery; SQLList: Array Of TStringList;  CursorChange : Boolean; Commit : Boolean);",
+"unit": "AsPSClassRecorderU",
+"category": "Veritabanı / SQL / Transaction",
+"va": "0x16fc2f4"
+},
+{
+"name": "TrsCommitB",
+"decl": "Procedure TrsCommitB(Connection: TAdCustomConnection; Query: Array Of TAsAdQuery; SQLList: Array Of TStringList; MhConnection : TADCustomConnection; MhList : TStringList);",
+"unit": "AsPSClassRecorderU",
+"category": "Veritabanı / SQL / Transaction",
+"va": "0x16fc460"
+},
+{
+"name": "TrsRollbackA",
+"decl": "Procedure TrsRollbackA(Query: Array Of TAsAdQuery);",
+"unit": "AsPSClassRecorderU",
+"category": "Veritabanı / SQL / Transaction",
+"va": "0x16fc5e8"
+},
+{
+"name": "SQLCalistirScr",
+"decl": "Function SQLCalistirScr(Connection: TAdCustomConnection;  List: Array Of TStringList; Commit: Boolean; CommandEndChar : String; CursorChange : Boolean): Boolean;",
+"unit": "AsPSClassRecorderU",
+"category": "Veritabanı / SQL / Transaction",
+"va": "0x16fc684"
+},
+{
+"name": "FormClose_DsKontrolArray",
+"decl": "Function FormClose_DsKontrolArray(Ds : Array of TDataSet) : Boolean;",
+"unit": "AsPSClassRecorderU",
+"category": "Grid / Alan / DataSet",
+"va": "0x16fc800"
+},
+{
+"name": "AsIn",
+"decl": "Function AsIn(Value: String; InValue: Array Of String): Boolean;",
+"unit": "AsPSClassRecorderU",
+"category": "Metin / Sayı / Tarih yardımcıları",
+"va": "0x16fc8d8"
+},
+{
+"name": "OzelDiyalog",
+"decl": "Function OzelDiyalog(ABaslik, AMesaj : String; ABtnCaption : Array Of String; ADlgType: TMsgDlgType; AButtons: TMsgDlgButtons; ADefaultButton: TMsgDlgBtn): Integer;",
+"unit": "AsPSClassRecorderU",
+"category": "Mesaj / Diyalog",
+"va": "0x16fc980"
+},
+{
+"name": "FindNodeParent",
+"decl": "function FindNodeParent(ANodeName: Array of String): TAsXMLNode;",
+"unit": "AsPSClassRecorderU",
+"category": "Form / Bileşen bulma",
+"va": "0x16fcafc"
+},
+{
+"name": "AsFormCreate",
+"decl": "function AsFormCreate(AFormName: String): TAsDesignerForm;",
+"unit": "AsScriptU",
+"category": "Form / Bileşen bulma",
+"va": "0x1736d28"
+},
+{
+"name": "AsFormCreateMDI",
+"decl": "function AsFormCreateMDI(AFormName: String): TAsDesignerForm;",
+"unit": "AsScriptU",
+"category": "Form / Bileşen bulma",
+"va": "0x1736d70"
+},
+{
+"name": "GetParamsValue",
+"decl": "function GetParamsValue(AParamsName: String; ADefValue: Variant): Variant;",
+"unit": "AsScriptU",
+"category": "Global durum / Script'ler arası",
+"va": "0x1736dbc"
+},
+{
+"name": "GetTexStoreValue",
+"decl": "function GetTexStoreValue(AStoreName: String): String;",
+"unit": "AsScriptU",
+"category": "Global durum / Script'ler arası",
+"va": "0x1736e14"
+},
+{
+"name": "GetTexStoreIndexValue",
+"decl": "function GetTexStoreIndexValue(AStoreName: String; AIndex: Integer): String;",
+"unit": "AsScriptU",
+"category": "Global durum / Script'ler arası",
+"va": "0x1736e58"
+},
+{
+"name": "AttachAsGenelMessageHook",
+"decl": "procedure AttachAsGenelMessageHook;",
+"unit": "AsScriptU",
+"category": "Buton / Toolbar / Olay",
+"va": "0x1736eb4"
+},
+{
+"name": "DeAttachAsGenelMessageHook",
+"decl": "procedure DeAttachAsGenelMessageHook;",
+"unit": "AsScriptU",
+"category": "Buton / Toolbar / Olay",
+"va": "0x1736ee4"
+},
+{
+"name": "GlobalExecEvent",
+"decl": "function GlobalExecEvent(AGlobalName: String; AMethodName: string; AParams: array of Variant; AReturnTypeKind: TTypeKind): Variant;",
+"unit": "AsScriptU",
+"category": "Buton / Toolbar / Olay",
+"va": "0x1736f18"
+},
+{
+"name": "GlobalExecEvent1",
+"decl": "function GlobalExecEvent1(ABLSCRIPTKODU: Int64; AMethodName: string; AParams: array of Variant; AReturnTypeKind: TTypeKind): Variant;",
+"unit": "AsScriptU",
+"category": "Buton / Toolbar / Olay",
+"va": "0x1736fa8"
+},
+{
+"name": "GlobalScriptFree",
+"decl": "function GlobalScriptFree(AGlobalName: String): Boolean;",
+"unit": "AsScriptU",
+"category": "Global durum / Script'ler arası",
+"va": "0x173703c"
+},
+{
+"name": "GlobalScriptFree1",
+"decl": "function GlobalScriptFree1(ABLSCRIPTKODU: Int64): Boolean;",
+"unit": "AsScriptU",
+"category": "Global durum / Script'ler arası",
+"va": "0x1737084"
+},
+{
+"name": "GlobalScriptExecState",
+"decl": "function GlobalScriptExecState(AGlobalName: String): Boolean;",
+"unit": "AsScriptU",
+"category": "Global durum / Script'ler arası",
+"va": "0x17370cc"
+},
+{
+"name": "GlobalScriptExecState1",
+"decl": "function GlobalScriptExecState1(ABLSCRIPTKODU: Int64): Boolean;",
+"unit": "AsScriptU",
+"category": "Global durum / Script'ler arası",
+"va": "0x1737118"
+}
+]

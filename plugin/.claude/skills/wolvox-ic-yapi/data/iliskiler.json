@@ -1,0 +1,1059 @@
+[
+{
+"child": "SIPARISHR",
+"child_col": "BLMASKODU",
+"parent": "SIPARIS",
+"parent_col": "BLKODU",
+"seen": 14
+},
+{
+"child": "MRP_EMIRLERI_IS_EMRI_DETAY",
+"child_col": "BLOPRKODU",
+"parent": "MRP_EMIRLERI_OPERASYON",
+"parent_col": "BLKODU",
+"seen": 13
+},
+{
+"child": "MRP_MAKINE",
+"child_col": "IM_BLKODU",
+"parent": "MRP_IS_MERKEZI",
+"parent_col": "BLKODU",
+"seen": 13
+},
+{
+"child": "MRP_EMIRLERI_IS_EMRI_DETAY",
+"child_col": "BLURKODU",
+"parent": "MRP_EMIRLERI",
+"parent_col": "BLKODU",
+"seen": 12
+},
+{
+"child": "BANKA_HESAP",
+"child_col": "BLBNKODU",
+"parent": "BANKA_ADI",
+"parent_col": "BLKODU",
+"seen": 11
+},
+{
+"child": "SIPARISHR",
+"child_col": "BLSTKODU",
+"parent": "STOK",
+"parent_col": "BLKODU",
+"seen": 11
+},
+{
+"child": "MRP_EMIRLERI_IS_EMRI_DETAY",
+"child_col": "BLMAKINEKODU",
+"parent": "MRP_MAKINE",
+"parent_col": "BLKODU",
+"seen": 11
+},
+{
+"child": "MRP_EMIRLERI_DETAY",
+"child_col": "BLSTKODU",
+"parent": "STOK",
+"parent_col": "BLKODU",
+"seen": 10
+},
+{
+"child": "MRP_EMIRLERI_IS_EMRI_DETAY",
+"child_col": "BLURHRKODU",
+"parent": "MRP_EMIRLERI_DETAY",
+"parent_col": "BLKODU",
+"seen": 10
+},
+{
+"child": "MRP_EMIRLERI_DETAY",
+"child_col": "BLMASKODU",
+"parent": "MRP_EMIRLERI",
+"parent_col": "BLKODU",
+"seen": 9
+},
+{
+"child": "FATURAHR",
+"child_col": "BLFTKODU",
+"parent": "FATURA",
+"parent_col": "BLKODU",
+"seen": 8
+},
+{
+"child": "EVENTS",
+"child_col": "BLCRKODU",
+"parent": "CARI",
+"parent_col": "BLKODU",
+"seen": 7
+},
+{
+"child": "FATURA",
+"child_col": "BLCRKODU",
+"parent": "CARI",
+"parent_col": "BLKODU",
+"seen": 7
+},
+{
+"child": "MRP_EMIRLERI_IS_EMRI_DETAY",
+"child_col": "BLMASKODU",
+"parent": "MRP_EMIRLERI_IS_EMRI",
+"parent_col": "BLKODU",
+"seen": 7
+},
+{
+"child": "IRSALIYEHR",
+"child_col": "BLIRKODU",
+"parent": "IRSALIYE",
+"parent_col": "BLKODU",
+"seen": 6
+},
+{
+"child": "MRP_EMIRLERI_DETAY",
+"child_col": "BLMASKODU",
+"parent": "MRP_EMIRLERI_IS_EMRI_DETAY",
+"parent_col": "BLURKODU",
+"seen": 6
+},
+{
+"child": "MRP_EMIRLERI_IS_EMRI_DETAY",
+"child_col": "BLCRKODU",
+"parent": "CARI",
+"parent_col": "BLKODU",
+"seen": 6
+},
+{
+"child": "FATURA_DISMODUL",
+"child_col": "BLFTKODU",
+"parent": "FATURA",
+"parent_col": "BLKODU",
+"seen": 6
+},
+{
+"child": "TEKNIKDESTEK",
+"child_col": "BLSTKODU",
+"parent": "STOK",
+"parent_col": "BLKODU",
+"seen": 5
+},
+{
+"child": "TEKNIKDESTEK",
+"child_col": "BLCRSRKODU",
+"parent": "CARI_SERVIS",
+"parent_col": "BLKODU",
+"seen": 5
+},
+{
+"child": "KAMPANYA_MUSTERI",
+"child_col": "BLCRKODU",
+"parent": "CARI",
+"parent_col": "BLKODU",
+"seen": 5
+},
+{
+"child": "CARI_MANUEL_YASLANDIRMA",
+"child_col": "BLALCKODU",
+"parent": "CARIHR",
+"parent_col": "BLKODU",
+"seen": 5
+},
+{
+"child": "FATURAHR",
+"child_col": "BLSTKODU",
+"parent": "STOK",
+"parent_col": "BLKODU",
+"seen": 5
+},
+{
+"child": "ROTA_HAREKET",
+"child_col": "BLCRKODU",
+"parent": "CARI",
+"parent_col": "BLKODU",
+"seen": 5
+},
+{
+"child": "KASAHR",
+"child_col": "BLCRKODU",
+"parent": "CARI",
+"parent_col": "BLKODU",
+"seen": 5
+},
+{
+"child": "ITHALAT",
+"child_col": "BLCRKODU",
+"parent": "CARI",
+"parent_col": "BLKODU",
+"seen": 4
+},
+{
+"child": "MM_GIDER_DETAY",
+"child_col": "BLGDKODU",
+"parent": "MM_GIDER",
+"parent_col": "BLKODU",
+"seen": 4
+},
+{
+"child": "STOK_SIPARIS_LISTESI",
+"child_col": "BLSTKODU",
+"parent": "STOK",
+"parent_col": "BLKODU",
+"seen": 4
+},
+{
+"child": "SERVIS",
+"child_col": "BLCRKODU",
+"parent": "CARI",
+"parent_col": "BLKODU",
+"seen": 4
+},
+{
+"child": "STOK_TEDARIKCI",
+"child_col": "BLMASKODU",
+"parent": "STOK",
+"parent_col": "BLKODU",
+"seen": 4
+},
+{
+"child": "MRP_EMIRLERI_VERSIYON",
+"child_col": "BLMASKODU",
+"parent": "MRP_EMIRLERI",
+"parent_col": "BLKODU",
+"seen": 4
+},
+{
+"child": "CEK_SENET_DT",
+"child_col": "BLCSKODU",
+"parent": "CEK_SENET",
+"parent_col": "BLKODU",
+"seen": 4
+},
+{
+"child": "TUPSU_STOK_ESLESTIRME",
+"child_col": "BLDOLUSTKODU",
+"parent": "STOK",
+"parent_col": "BLKODU",
+"seen": 3
+},
+{
+"child": "TUPSU_STOK_ESLESTIRME",
+"child_col": "BLBOSSTKODU",
+"parent": "STOK",
+"parent_col": "BLKODU",
+"seen": 3
+},
+{
+"child": "MRP_EMIRLERI_SIPARIS_DETAY",
+"child_col": "BLMASKODU",
+"parent": "MRP_EMIRLERI",
+"parent_col": "BLKODU",
+"seen": 3
+},
+{
+"child": "STOKHR",
+"child_col": "BLSTKODU",
+"parent": "STOK",
+"parent_col": "BLKODU",
+"seen": 3
+},
+{
+"child": "IRSALIYE",
+"child_col": "BLCRKODU",
+"parent": "CARI",
+"parent_col": "BLKODU",
+"seen": 3
+},
+{
+"child": "MM_DAGITIM_GIDER",
+"child_col": "BLGIDERKODU",
+"parent": "MM_GIDER_DETAY",
+"parent_col": "BLKODU",
+"seen": 3
+},
+{
+"child": "MRP_EMIRLERI_FASON",
+"child_col": "BLCRKODU",
+"parent": "CARI",
+"parent_col": "BLKODU",
+"seen": 3
+},
+{
+"child": "MRP_EMIRLERI",
+"child_col": "BLSTKODU",
+"parent": "STOK",
+"parent_col": "BLKODU",
+"seen": 3
+},
+{
+"child": "MRP_EMIRLERI_IS_EMRI_DETAY",
+"child_col": "BLURKODU",
+"parent": "MRP_EMIRLERI_MAKINE",
+"parent_col": "BLURKODU",
+"seen": 3
+},
+{
+"child": "CARIHR",
+"child_col": "BLCRKODU",
+"parent": "CARI",
+"parent_col": "BLKODU",
+"seen": 3
+},
+{
+"child": "BASIT_URETIMHR",
+"child_col": "BLMASKODU",
+"parent": "BASIT_URETIM",
+"parent_col": "BLKODU",
+"seen": 3
+},
+{
+"child": "FATURAHR",
+"child_col": "BLHZMKODU",
+"parent": "HIZMET",
+"parent_col": "BLKODU",
+"seen": 3
+},
+{
+"child": "BASIT_URETIMHR",
+"child_col": "BLSTKODU",
+"parent": "STOK",
+"parent_col": "BLKODU",
+"seen": 3
+},
+{
+"child": "CARI_YETKILI",
+"child_col": "BLMASKODU",
+"parent": "CARI",
+"parent_col": "BLKODU",
+"seen": 3
+},
+{
+"child": "MRP_EMIRLERI_SIPARIS_DETAY",
+"child_col": "BLSPKODU",
+"parent": "SIPARIS",
+"parent_col": "BLKODU",
+"seen": 3
+},
+{
+"child": "ITHALAT_GIRIS_STOK",
+"child_col": "BLMASKODU",
+"parent": "ITHALAT_GIRIS",
+"parent_col": "BLKODU",
+"seen": 3
+},
+{
+"child": "BANKAHR",
+"child_col": "BLHSKODU",
+"parent": "BANKA_HESAP",
+"parent_col": "BLKODU",
+"seen": 3
+},
+{
+"child": "FIRSAT",
+"child_col": "BLKAMPANYAKODU",
+"parent": "KAMPANYA",
+"parent_col": "BLKODU",
+"seen": 2
+},
+{
+"child": "FIRSAT",
+"child_col": "BLCRKODU",
+"parent": "CARI",
+"parent_col": "BLKODU",
+"seen": 2
+},
+{
+"child": "STOK_PAKET_DT",
+"child_col": "BLSTKODU",
+"parent": "STOK",
+"parent_col": "BLKODU",
+"seen": 2
+},
+{
+"child": "ANKET_SONUC",
+"child_col": "BLKISIKODU",
+"parent": "CARI",
+"parent_col": "BLKODU",
+"seen": 2
+},
+{
+"child": "ANKET_SONUC",
+"child_col": "BLKISIKODU",
+"parent": "OTEL_MUSTERI",
+"parent_col": "BLKODU",
+"seen": 2
+},
+{
+"child": "IRSALIYEHR",
+"child_col": "BLSTKODU",
+"parent": "STOK",
+"parent_col": "BLKODU",
+"seen": 2
+},
+{
+"child": "ITHALAT_GIRIS_STOK",
+"child_col": "BLFHKODU",
+"parent": "SIPARISHR",
+"parent_col": "BLKODU",
+"seen": 2
+},
+{
+"child": "MRP_EMIRLERI_IS_EMRI_DETAY",
+"child_col": "MAKINE_ADI",
+"parent": "MRP_MAKINE",
+"parent_col": "MAKINE_ADI",
+"seen": 2
+},
+{
+"child": "SERI_NO",
+"child_col": "BLSTKODU",
+"parent": "STOK",
+"parent_col": "BLKODU",
+"seen": 2
+},
+{
+"child": "SERVIS",
+"child_col": "BLSERVISARACKODU",
+"parent": "SERVIS_ARAC",
+"parent_col": "BLKODU",
+"seen": 2
+},
+{
+"child": "SERVIS_SOZLESME",
+"child_col": "BLCRKODU",
+"parent": "CARI",
+"parent_col": "BLKODU",
+"seen": 2
+},
+{
+"child": "TUPSU_DEGISIM",
+"child_col": "BLMASKODU",
+"parent": "TUPSU",
+"parent_col": "BLKODU",
+"seen": 2
+},
+{
+"child": "TUPSU",
+"child_col": "BLCRKODU",
+"parent": "CARI",
+"parent_col": "BLKODU",
+"seen": 2
+},
+{
+"child": "CRM_CARI_LISTE_DETAY",
+"child_col": "BLMASKODU",
+"parent": "CRM_CARI_LISTE",
+"parent_col": "BLKODU",
+"seen": 2
+},
+{
+"child": "EFATURA_ESLESTIRME",
+"child_col": "BLCRKODU",
+"parent": "CARI",
+"parent_col": "BLKODU",
+"seen": 2
+},
+{
+"child": "FATURAHR",
+"child_col": "DOVIZ_BIRIMI",
+"parent": "ITHALAT",
+"parent_col": "HESAP",
+"seen": 2
+},
+{
+"child": "FATURA",
+"child_col": "BLITHALATKODU",
+"parent": "ITHALAT",
+"parent_col": "BLKODU",
+"seen": 2
+},
+{
+"child": "MRP_EMIRLERI_VERSIYON",
+"child_col": "BLMASPARENTKODU",
+"parent": "MRP_EMIRLERI",
+"parent_col": "BLKODU",
+"seen": 2
+},
+{
+"child": "SEVKIYAT_SAYIM",
+"child_col": "ALTURUN_BLKODU",
+"parent": "STOK_ALT_URUNLER",
+"parent_col": "BLKODU",
+"seen": 2
+},
+{
+"child": "TEKLIF",
+"child_col": "BLCRKODU",
+"parent": "CARI",
+"parent_col": "BLKODU",
+"seen": 2
+},
+{
+"child": "MRP_EMIRLERI_MAKINE",
+"child_col": "BLMASKODU",
+"parent": "MRP_EMIRLERI_OPERASYON",
+"parent_col": "BLKODU",
+"seen": 2
+},
+{
+"child": "MRP_EMIRLERI_MAKINE",
+"child_col": "BLHRKODU",
+"parent": "MRP_EMIRLERI_DETAY",
+"parent_col": "BLKODU",
+"seen": 2
+},
+{
+"child": "MRP_EMIRLERI_IS_EMRI_DETAY",
+"child_col": "BLMAKINEKODU",
+"parent": "MRP_EMIRLERI_MAKINE",
+"parent_col": "BLMAKINEKODU",
+"seen": 2
+},
+{
+"child": "SATINALMA_ENTEGRASYON",
+"child_col": "BLSAKODU",
+"parent": "STOK_SIPARIS_LISTESI",
+"parent_col": "BLKODU",
+"seen": 2
+},
+{
+"child": "STOK_SAYIM_SONUC_DT",
+"child_col": "BLSTKODU",
+"parent": "STOK",
+"parent_col": "BLKODU",
+"seen": 2
+},
+{
+"child": "DEPO",
+"child_col": "DEPO_ADI",
+"parent": "STOKHR",
+"parent_col": "DEPO_ADI",
+"seen": 1
+},
+{
+"child": "EVENTS",
+"child_col": "BLFIRSATKODU",
+"parent": "FIRSAT",
+"parent_col": "BLKODU",
+"seen": 1
+},
+{
+"child": "EVENTS",
+"child_col": "BLKAMPANYAKODU",
+"parent": "KAMPANYA",
+"parent_col": "BLKODU",
+"seen": 1
+},
+{
+"child": "ANKET_SONUC",
+"child_col": "BLCARIYETKILIKODU",
+"parent": "CARI_YETKILI",
+"parent_col": "BLKODU",
+"seen": 1
+},
+{
+"child": "BANKA_KREDI_KUL",
+"child_col": "BLBNHSKODU_KAYNAK",
+"parent": "BANKA_HESAP",
+"parent_col": "BLKODU",
+"seen": 1
+},
+{
+"child": "BANKA_KREDI_KUL",
+"child_col": "BLBNHSKODU_HEDEF",
+"parent": "BANKA_HESAP",
+"parent_col": "BLKODU",
+"seen": 1
+},
+{
+"child": "BASIT_URETIM",
+"child_col": "BLSTKODU",
+"parent": "STOK",
+"parent_col": "BLKODU",
+"seen": 1
+},
+{
+"child": "BASIT_URETIM",
+"child_col": "SIPARIS_NO",
+"parent": "SIPARIS",
+"parent_col": "SIPARIS_NO",
+"seen": 1
+},
+{
+"child": "DOKUMAN_KAYIT",
+"child_col": "BLCRKODU",
+"parent": "CARI",
+"parent_col": "BLKODU",
+"seen": 1
+},
+{
+"child": "DOKUMAN_KAYIT",
+"child_col": "BLSTKODU",
+"parent": "STOK",
+"parent_col": "BLKODU",
+"seen": 1
+},
+{
+"child": "BANKAHR_ENTEGRE",
+"child_col": "BLBANKAKODU",
+"parent": "BANKA_HESAP",
+"parent_col": "BLKODU",
+"seen": 1
+},
+{
+"child": "BANKAHR_ENTEGRE",
+"child_col": "BLBANKAKODU_VIRMAN",
+"parent": "BANKA_HESAP",
+"parent_col": "BLKODU",
+"seen": 1
+},
+{
+"child": "BANKAHR_ENTEGRE",
+"child_col": "BLCARIKODU",
+"parent": "CARI",
+"parent_col": "BLKODU",
+"seen": 1
+},
+{
+"child": "SIPARIS",
+"child_col": "BLITHALATKODU",
+"parent": "ITHALAT",
+"parent_col": "BLKODU",
+"seen": 1
+},
+{
+"child": "ITHALAT_GIRIS",
+"child_col": "ITHALAT_BLKODU",
+"parent": "ITHALAT",
+"parent_col": "BLKODU",
+"seen": 1
+},
+{
+"child": "KASA",
+"child_col": "KASA_ADI",
+"parent": "KASAHR",
+"parent_col": "KASA_ADI",
+"seen": 1
+},
+{
+"child": "MM_DAGITIM_URETIM",
+"child_col": "BLURTKODU",
+"parent": "MRP_EMIRLERI",
+"parent_col": "BLKODU",
+"seen": 1
+},
+{
+"child": "MM_DAGITIM_URETIM",
+"child_col": "BLSTKODU",
+"parent": "STOK",
+"parent_col": "BLKODU",
+"seen": 1
+},
+{
+"child": "MM_DAGITIM_GIDER",
+"child_col": "BLURTKODU",
+"parent": "MRP_EMIRLERI",
+"parent_col": "BLKODU",
+"seen": 1
+},
+{
+"child": "MM_DAGITIM_GIDER",
+"child_col": "BLSTKODU",
+"parent": "STOK",
+"parent_col": "BLKODU",
+"seen": 1
+},
+{
+"child": "MRP_EMIRLERI_FASON_GELEN",
+"child_col": "BLMASKODU",
+"parent": "MRP_EMIRLERI_FASON",
+"parent_col": "BLKODU",
+"seen": 1
+},
+{
+"child": "MRP_EMIRLERI_FASON_GIDEN",
+"child_col": "BLMASKODU",
+"parent": "MRP_EMIRLERI_FASON",
+"parent_col": "BLKODU",
+"seen": 1
+},
+{
+"child": "MRP_EMIRLERI_FASON",
+"child_col": "BLSTKODU",
+"parent": "STOK",
+"parent_col": "BLKODU",
+"seen": 1
+},
+{
+"child": "MRP_MAKINE_BAKIM_TANIM",
+"child_col": "BLMASKODU",
+"parent": "MRP_MAKINE",
+"parent_col": "BLKODU",
+"seen": 1
+},
+{
+"child": "MRP_MAKINE_BAKIM_HRK",
+"child_col": "BLMASKODU",
+"parent": "MRP_MAKINE_BAKIM_TANIM",
+"parent_col": "BLKODU",
+"seen": 1
+},
+{
+"child": "MRP_EMIRLERI_IS_EMRI",
+"child_col": "BLURKODU",
+"parent": "MRP_EMIRLERI",
+"parent_col": "BLKODU",
+"seen": 1
+},
+{
+"child": "MRP_EMIRLERI_IS_EMRI_DETAY",
+"child_col": "BLURHRKODU",
+"parent": "MRP_EMIRLERI_MAKINE",
+"parent_col": "BLHRKODU",
+"seen": 1
+},
+{
+"child": "PTMP_FATKZ_MLYTCARI",
+"child_col": "BLFHKODU",
+"parent": "FATURAHR",
+"parent_col": "BLKODU",
+"seen": 1
+},
+{
+"child": "ROTA_HAREKET",
+"child_col": "BLMASKODU",
+"parent": "ROTA_PLANLAMA",
+"parent_col": "BLKODU",
+"seen": 1
+},
+{
+"child": "STOK_SIPARIS_LISTESI",
+"child_col": "BLTEDKODU",
+"parent": "CARI",
+"parent_col": "BLKODU",
+"seen": 1
+},
+{
+"child": "SATINALMA_ENTEGRASYON",
+"child_col": "BLMASKODU",
+"parent": "TEKLIF",
+"parent_col": "BLKODU",
+"seen": 1
+},
+{
+"child": "SATINALMA_ENTEGRASYON",
+"child_col": "BLMASKODU",
+"parent": "SIPARIS",
+"parent_col": "BLKODU",
+"seen": 1
+},
+{
+"child": "SATINALMA_ENTEGRASYON",
+"child_col": "BLMASKODU",
+"parent": "IRSALIYE",
+"parent_col": "BLKODU",
+"seen": 1
+},
+{
+"child": "SATINALMA_ENTEGRASYON",
+"child_col": "BLMASKODU",
+"parent": "FATURA",
+"parent_col": "BLKODU",
+"seen": 1
+},
+{
+"child": "CARI",
+"child_col": "CARIKODU",
+"parent": "SERI_NO",
+"parent_col": "CARIKODU",
+"seen": 1
+},
+{
+"child": "SIPARIS_TESLIM_DETAY",
+"child_col": "BLMASKODU",
+"parent": "FATURA",
+"parent_col": "BLKODU",
+"seen": 1
+},
+{
+"child": "SIPARIS_TESLIM_DETAY",
+"child_col": "BLMASKODU",
+"parent": "IRSALIYE",
+"parent_col": "BLKODU",
+"seen": 1
+},
+{
+"child": "TAKSITHR",
+"child_col": "BLCRHRKODU",
+"parent": "CARIHR",
+"parent_col": "BLKODU",
+"seen": 1
+},
+{
+"child": "TEKLIFHR",
+"child_col": "BLSTKODU",
+"parent": "STOK",
+"parent_col": "BLKODU",
+"seen": 1
+},
+{
+"child": "KAMPANYA_MUSTERI",
+"child_col": "BLKAMPANYAKODU",
+"parent": "KAMPANYA",
+"parent_col": "BLKODU",
+"seen": 1
+},
+{
+"child": "DOVIZ_BUROSU",
+"child_col": "BLCRKODU",
+"parent": "CARI",
+"parent_col": "BLKODU",
+"seen": 1
+},
+{
+"child": "KEYWORDS_KAYIT",
+"child_col": "BLTANIMKODU",
+"parent": "KEYWORDS_TANIM",
+"parent_col": "BLKODU",
+"seen": 1
+},
+{
+"child": "BANKA_KK_DETAY",
+"child_col": "BLMASKODU",
+"parent": "BANKA_ADI",
+"parent_col": "BLKODU",
+"seen": 1
+},
+{
+"child": "MRP_EMIRLERI_DETAY_ESLESTIRME",
+"child_col": "MASTER_BLSTKODU",
+"parent": "STOK",
+"parent_col": "BLKODU",
+"seen": 1
+},
+{
+"child": "MRP_EMIRLERI_DETAY_ESLESTIRME",
+"child_col": "HAMMADDE_BLSTKODU",
+"parent": "STOK",
+"parent_col": "BLKODU",
+"seen": 1
+},
+{
+"child": "MRP_EMIRLERI_MAKINE",
+"child_col": "BLURKODU",
+"parent": "MRP_EMIRLERI",
+"parent_col": "BLKODU",
+"seen": 1
+},
+{
+"child": "SERVIS_FIS_PERSONEL",
+"child_col": "BLSRKODU",
+"parent": "SERVIS",
+"parent_col": "BLKODU",
+"seen": 1
+},
+{
+"child": "SEVKIYAT_DETAY",
+"child_col": "BLCRKODU",
+"parent": "CARI",
+"parent_col": "BLKODU",
+"seen": 1
+},
+{
+"child": "SEVKIYAT_SAYIM",
+"child_col": "ALTURUN_BLSTKODU",
+"parent": "STOK",
+"parent_col": "BLKODU",
+"seen": 1
+},
+{
+"child": "STOK_ALTERNATIF",
+"child_col": "BLSTKODU",
+"parent": "STOK",
+"parent_col": "BLKODU",
+"seen": 1
+},
+{
+"child": "ADISYONFIS",
+"child_col": "BLFTKODU",
+"parent": "FATURA",
+"parent_col": "BLKODU",
+"seen": 1
+},
+{
+"child": "MRP_EMIRLERI_DETAY",
+"child_col": "BLFASONKODU",
+"parent": "MRP_EMIRLERI_FASON",
+"parent_col": "BLKODU",
+"seen": 1
+},
+{
+"child": "IRSALIYEHR",
+"child_col": "BLTRSTLPKODU",
+"parent": "STOK_SIPARIS_LISTESI",
+"parent_col": "BLKODU",
+"seen": 1
+},
+{
+"child": "STOK_BARKOD",
+"child_col": "BLSTKODU",
+"parent": "STOK",
+"parent_col": "BLKODU",
+"seen": 1
+},
+{
+"child": "STOK_FIYAT",
+"child_col": "BLSTKODU",
+"parent": "STOK",
+"parent_col": "BLKODU",
+"seen": 1
+},
+{
+"child": "BANKA_POS_DETAY",
+"child_col": "BLMASKODU",
+"parent": "BANKA_ADI",
+"parent_col": "BLKODU",
+"seen": 1
+},
+{
+"child": "BANKA_HESAP",
+"child_col": "HESAP_NO",
+"parent": "BANKA_POS_DETAY",
+"parent_col": "BAGLI_HESAPNO",
+"seen": 1
+},
+{
+"child": "TEKLIFHR",
+"child_col": "BLTKKODU",
+"parent": "TEKLIF",
+"parent_col": "BLKODU",
+"seen": 1
+},
+{
+"child": "MRP_EMIRLERI_HURDA_SONUC",
+"child_col": "BLMASKODU",
+"parent": "MRP_EMIRLERI_IS_EMRI_DETAY",
+"parent_col": "BLOPRKODU",
+"seen": 1
+},
+{
+"child": "STOK_DETAY_HAREKET",
+"child_col": "BLDETAY_KODU",
+"parent": "STOK_EK_DETAY",
+"parent_col": "BLKODU",
+"seen": 1
+},
+{
+"child": "STOK_DEPO",
+"child_col": "BLSTKODU",
+"parent": "STOK",
+"parent_col": "BLKODU",
+"seen": 1
+},
+{
+"child": "BASIT_URETIMHR",
+"child_col": "BLMASKODU",
+"parent": "URETIM_SERILOT",
+"parent_col": "BLURKODU",
+"seen": 1
+},
+{
+"child": "URETIM_SERILOT",
+"child_col": "BLHRKODU",
+"parent": "BASIT_URETIMHR",
+"parent_col": "BLKODU",
+"seen": 1
+},
+{
+"child": "CEKI_LISTESI",
+"child_col": "BLSTKODU",
+"parent": "STOK",
+"parent_col": "BLKODU",
+"seen": 1
+},
+{
+"child": "FATURA_SERINO",
+"child_col": "BLFHKODU",
+"parent": "FATURAHR",
+"parent_col": "BLKODU",
+"seen": 1
+},
+{
+"child": "CARI_EK_KESINTILER",
+"child_col": "BLTNMKODU",
+"parent": "FATURA_KESINTI_TANIM",
+"parent_col": "BLKODU",
+"seen": 1
+},
+{
+"child": "STOK",
+"child_col": "BIRIMI",
+"parent": "STOK_BIRIMLERI",
+"parent_col": "BIRIMI",
+"seen": 1
+},
+{
+"child": "DOVIZ",
+"child_col": "DOVIZ_SIMGESI",
+"parent": "DOVIZ_HAREKET",
+"parent_col": "DOVIZ_BIRIMI",
+"seen": 1
+},
+{
+"child": "ITHALAT_GIRIS_MALIYET",
+"child_col": "BLMASKODU",
+"parent": "ITHALAT_GIRIS",
+"parent_col": "BLKODU",
+"seen": 1
+},
+{
+"child": "STOK_ISKONTO_DETAY",
+"child_col": "BLSTKODU",
+"parent": "STOK",
+"parent_col": "BLKODU",
+"seen": 1
+},
+{
+"child": "STOK_TEDARIKCI",
+"child_col": "BLCRKODU",
+"parent": "CARI",
+"parent_col": "BLKODU",
+"seen": 1
+},
+{
+"child": "STOK_DETAY_HAREKET",
+"child_col": "BLSTKODU",
+"parent": "STOK",
+"parent_col": "BLKODU",
+"seen": 1
+},
+{
+"child": "FATURA_ASORTI",
+"child_col": "BLHRKODU",
+"parent": "SIPARISHR",
+"parent_col": "BLKODU",
+"seen": 1
+},
+{
+"child": "SERVIS_FIS_ISLEMLERI",
+"child_col": "BLMASKODU",
+"parent": "SERVIS",
+"parent_col": "BLKODU",
+"seen": 1
+},
+{
+"child": "STOK",
+"child_col": "VARYANT_GRUPKODU",
+"parent": "VARYANT",
+"parent_col": "KOD",
+"seen": 1
+},
+{
+"child": "BANKA_CEKSENET",
+"child_col": "BAGLI_HESAPNO",
+"parent": "BANKA_HESAP",
+"parent_col": "HESAP_NO",
+"seen": 1
+},
+{
+"child": "CARI_SERVIS",
+"child_col": "BLCRKODU",
+"parent": "SERVIS_SOZLESME",
+"parent_col": "BLCRKODU",
+"seen": 1
+}
+]

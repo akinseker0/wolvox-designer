@@ -1,0 +1,29 @@
+# Python / PyInstaller
+__pycache__/
+*.pyc
+build/
+dist/
+work/
+*.spec
+
+# Wolvox Designer yerel üretimleri / yedekler
+*.bak
+*.orig
+*.tmp
+*.agr.bak
+*.agr.orig
+
+# Decompile / analiz geçici dosyaları
+*.snapshot
+werp.snapshot
+*.map
+
+# Veritabanı kopyaları (asla repoya girmesin)
+*.fdb
+*.FDB
+sandbox*/
+
+# İşletim sistemi
+Thumbs.db
+desktop.ini
+.DS_Store

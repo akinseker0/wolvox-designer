@@ -1,0 +1,1927 @@
+{
+"ADISYONBUTON": {
+"DELETE FROM": [
+"K_StokU"
+],
+"UPDATE": [
+"K_KartBirlestirmeU"
+]
+},
+"ADISYONCARIHR": {
+"UPDATE": [
+"K_KartBirlestirmeU"
+]
+},
+"ADISYONFIS": {
+"UPDATE": [
+"K_KartBirlestirmeU"
+]
+},
+"ADISYONHAREKET": {
+"UPDATE": [
+"K_KartBirlestirmeU",
+"K_KartKoduDegistirU"
+]
+},
+"ADISYONSTOKDETAY": {
+"DELETE FROM": [
+"K_StokU"
+],
+"UPDATE": [
+"K_KartBirlestirmeU"
+]
+},
+"ADISYON_DISKO_FIYAT": {
+"UPDATE": [
+"K_KartBirlestirmeU"
+]
+},
+"ADISYON_FISTIPI": {
+"UPDATE": [
+"K_KartBirlestirmeU"
+]
+},
+"ADISYON_REZERVASYON": {
+"UPDATE": [
+"K_KartBirlestirmeU"
+]
+},
+"ANKET_DT": {
+"DELETE FROM": [
+"K_AnketU"
+]
+},
+"ANKET_SONUC": {
+"DELETE FROM": [
+"K_AnketU"
+]
+},
+"AS": {
+"UPDATE": [
+"K_DegisimLogU"
+]
+},
+"AYAR": {
+"UPDATE": [
+"AnaFormU",
+"F_CariBakiyelerU"
+]
+},
+"BANKAHR": {
+"UPDATE": [
+"AsEFatura_WolvoxU",
+"D_BankaU",
+"D_CariU",
+"D_FaturaU",
+"D_KasaU",
+"EStatetSenderU",
+"F_BankaHrkRaporuU",
+"F_BankaProvizyonU",
+"F_Fin_BankaImportU",
+"K_BankaHrkU",
+"K_CekSenetU",
+"K_KartBirlestirmeU"
+],
+"DELETE FROM": [
+"D_BankaU",
+"D_CariU",
+"D_FaturaU",
+"D_KasaU",
+"F_BankaApiImportU",
+"F_BankaKKRaporuU",
+"F_BankaKrediKulU",
+"K_BankaKasaTransferiU",
+"K_BankaTransferU",
+"K_CekSenetU"
+],
+"INSERT INTO": [
+"D_BankaU"
+]
+},
+"BANKAHR_ENTEGRE": {
+"UPDATE": [
+"F_Fin_BankaImportU"
+]
+},
+"BANKAHR_IMPORT": {
+"UPDATE": [
+"F_BankaApiImportU"
+]
+},
+"BANKA_ADI": {
+"UPDATE": [
+"K_KartKoduDegistirU"
+]
+},
+"BANKA_HESAP": {
+"UPDATE": [
+"D_GenelU",
+"K_BankaU",
+"K_KartKoduDegistirU"
+]
+},
+"BANKA_KK_DETAY": {
+"UPDATE": [
+"D_GenelU"
+]
+},
+"BANKA_KREDI_KUL": {
+"UPDATE": [
+"F_BankaKrediKulU"
+],
+"DELETE FROM": [
+"F_BankaKrediKulU"
+]
+},
+"BANKA_KREDI_KUL_DETAY": {
+"DELETE FROM": [
+"F_BankaKrediKulU"
+],
+"UPDATE": [
+"F_BankaKrediKulU"
+]
+},
+"BANKA_KREDI_KUL_DETAY_ODEME": {
+"DELETE FROM": [
+"F_BankaKrediKulU"
+]
+},
+"BASIT_URETIM": {
+"DELETE FROM": [
+"F_BasitUretimU"
+],
+"UPDATE": [
+"D_GenelU",
+"K_KartBirlestirmeU"
+]
+},
+"BASIT_URETIMHR": {
+"UPDATE": [
+"D_GenelU",
+"K_KartBirlestirmeU",
+"K_KartKoduDegistirU",
+"K_StokU"
+],
+"DELETE FROM": [
+"F_BasitUretimU",
+"K_BasitUretimU"
+]
+},
+"BASIT_URETIM_PRC": {
+"DELETE FROM": [
+"F_BasitUretimPrcU"
+],
+"UPDATE": [
+"D_GenelU"
+]
+},
+"BASIT_URETIM_PRC_HEDEF": {
+"UPDATE": [
+"K_KartBirlestirmeU",
+"K_KartKoduDegistirU",
+"K_StokU"
+],
+"DELETE FROM": [
+"F_BasitUretimPrcU",
+"K_BasitUretimPrcU"
+]
+},
+"BASIT_URETIM_PRC_KAYNAK": {
+"UPDATE": [
+"K_KartBirlestirmeU",
+"K_KartKoduDegistirU",
+"K_StokU"
+],
+"DELETE FROM": [
+"F_BasitUretimPrcU",
+"K_BasitUretimPrcU"
+]
+},
+"BELGE_ONAY_HRK": {
+"DELETE FROM": [
+"K_BelgeOnayU"
+],
+"UPDATE": [
+"K_BelgeOnayU"
+]
+},
+"BELGE_ONAY_TANIM_DETAY": {
+"DELETE FROM": [
+"K_BelgeOnayTanimU"
+]
+},
+"BONUSHR": {
+"UPDATE": [
+"D_CariU",
+"D_FaturaU",
+"K_FaturaU",
+"K_KartBirlestirmeU",
+"WolvoxGenel"
+],
+"DELETE FROM": [
+"D_CariU",
+"D_FaturaU",
+"WolvoxGenel"
+]
+},
+"BONUS_TANIM_KADEME": {
+"DELETE FROM": [
+"K_BonusTanimU"
+]
+},
+"CARI": {
+"UPDATE": [
+"DmGenelU",
+"F_BankaApiImportU",
+"F_CariZincirPrimU",
+"F_Fin_BankaImportU",
+"K_CariBilgiGuncelleU",
+"K_CekSenetU",
+"K_FaturaU",
+"K_HaritaRotaPlanlamaHaftaU",
+"K_HaritaRotaPlanlamaU",
+"K_KartBirlestirmeU"
+]
+},
+"CARIHR": {
+"UPDATE": [
+"AsEFatura_WolvoxU",
+"AsEIrsaliye_WolvoxU",
+"D_CariU",
+"D_CekSenU",
+"D_FaturaU",
+"D_IrsaliyeU",
+"D_ServisU",
+"EStatetSenderU",
+"F_CekSenetRaporuU",
+"F_TaksitBakiyeRaporuU",
+"K_CariHrkU",
+"K_CekSenetU",
+"K_FaturaU",
+"K_GiderGirisiU",
+"K_IrsaliyeU",
+"K_KartBirlestirmeU",
+"K_KartKoduDegistirU",
+"K_ServisU",
+"K_TaksitOdeU"
+],
+"DELETE FROM": [
+"D_CariU",
+"D_FaturaU",
+"D_IrsaliyeU",
+"D_ServisU",
+"D_SiparisU",
+"F_BankaApiImportU",
+"K_CekSenetU",
+"K_SiparisU"
+]
+},
+"CARIHR_VALOR": {
+"DELETE FROM": [
+"F_CariBakiyelerU"
+],
+"INSERT INTO": [
+"F_CariBakiyelerU"
+],
+"UPDATE": [
+"K_KartBirlestirmeU"
+]
+},
+"CARI_ADRES": {
+"DELETE FROM": [
+"K_CariU"
+]
+},
+"CARI_DOVIZ": {
+"DELETE FROM": [
+"K_CariU"
+]
+},
+"CARI_EK_KESINTILER": {
+"DELETE FROM": [
+"K_CariU"
+]
+},
+"CARI_MANUEL_YASLANDIRMA": {
+"DELETE FROM": [
+"D_FaturaU",
+"D_IrsaliyeU",
+"D_ServisU",
+"D_SiparisU",
+"F_CariManYaslandirmaU",
+"K_CariHrkU",
+"K_FaturaU",
+"K_IrsaliyeU",
+"K_ServisU",
+"K_SiparisU"
+],
+"UPDATE": [
+"K_KartBirlestirmeU"
+]
+},
+"CARI_NOTLAR": {
+"DELETE FROM": [
+"K_CariU"
+]
+},
+"CARI_SERVIS": {
+"INSERT INTO": [
+"D_FaturaU"
+],
+"DELETE FROM": [
+"K_CariU"
+],
+"UPDATE": [
+"K_KartBirlestirmeU"
+]
+},
+"CARI_YASL_DONEM": {
+"DELETE FROM": [
+"F_CariYaslandirmaTaksitU",
+"F_CariYaslandirmaU",
+"WolvoxGenel"
+],
+"INSERT INTO": [
+"F_CariYaslandirmaTaksitU",
+"F_CariYaslandirmaU"
+]
+},
+"CARI_YETKILI": {
+"DELETE FROM": [
+"K_CariU"
+],
+"UPDATE": [
+"K_KartBirlestirmeU"
+]
+},
+"CARI_ZINCIR_PAZARLAMA": {
+"DELETE FROM": [
+"K_CariZincirPazU"
+]
+},
+"CEKI_LISTESI": {
+"UPDATE": [
+"K_KartBirlestirmeU"
+]
+},
+"CEK_SENET": {
+"UPDATE": [
+"D_GenelU",
+"K_CekSenetOdemeU",
+"K_KartBirlestirmeU",
+"WolvoxGenel"
+]
+},
+"CEK_SENET_BORDRO": {
+"DELETE FROM": [
+"K_CekSenetU"
+],
+"UPDATE": [
+"K_KartBirlestirmeU"
+]
+},
+"CEK_SENET_DT": {
+"UPDATE": [
+"D_CekSenU",
+"K_CekSenetU"
+]
+},
+"CRM_CARI_LISTE_DETAY": {
+"UPDATE": [
+"K_CrmCariListeU",
+"K_KartBirlestirmeU"
+],
+"INSERT INTO": [
+"D_CrmU",
+"K_CariU",
+"K_CrmCariListeU"
+],
+"DELETE FROM": [
+"D_CrmU",
+"K_CariU",
+"K_CrmCariListeU"
+]
+},
+"CUSTOMER_LOG": {
+"UPDATE": [
+"AsAnalyzerClientU"
+]
+},
+"DATA": {
+"UPDATE": [
+"uADCompScriptCommands"
+]
+},
+"DATASET": {
+"INSERT INTO": [
+"AsGenelU"
+],
+"DELETE FROM": [
+"AsGenelU"
+]
+},
+"DEGISIM_LOG": {
+"INSERT INTO": [
+"K_DegisimLogU"
+]
+},
+"DEPO_LOKASYONHR": {
+"UPDATE": [
+"K_KartBirlestirmeU"
+]
+},
+"DEPO_LOKASYON_TANIM": {
+"UPDATE": [
+"K_DepoLokasyonTanimU"
+]
+},
+"DOKUMAN_KAYIT": {
+"UPDATE": [
+"K_KartBirlestirmeU"
+]
+},
+"DOSYA": {
+"DELETE FROM": [
+"AsDBDosya"
+]
+},
+"DOSYA_DETAY": {
+"DELETE FROM": [
+"AsDBDosya",
+"K_FaturaVaryantU"
+],
+"INSERT INTO": [
+"K_FaturaVaryantU"
+]
+},
+"DOVIZ": {
+"UPDATE": [
+"DmGenelU"
+]
+},
+"DOVIZ_BUROSU": {
+"DELETE FROM": [
+"K_DovizBurosuU"
+],
+"UPDATE": [
+"K_KartBirlestirmeU"
+]
+},
+"EADISYONHR": {
+"UPDATE": [
+"EAdisyonSenderU",
+"F_EAdisyonU",
+"K_KartBirlestirmeU"
+]
+},
+"EFATURA_AYAR": {
+"UPDATE": [
+"K_EFaturaAyarU"
+]
+},
+"EFATURA_ESLESTIRME": {
+"INSERT INTO": [
+"F_EFaturaGelenU",
+"F_EIrsaliyeGelenU"
+]
+},
+"EFATURA_ESL_DETAY1": {
+"DELETE FROM": [
+"K_EFaturaEslestirmeU"
+]
+},
+"EFATURA_ESL_DETAY2": {
+"DELETE FROM": [
+"K_EFaturaEslestirmeU"
+]
+},
+"ENBOY_FORMUL_TANIM": {
+"UPDATE": [
+"K_PrgAyarU"
+]
+},
+"EVENTS": {
+"UPDATE": [
+"K_KartBirlestirmeU",
+"K_RandevuUyariU"
+]
+},
+"FATURA": {
+"UPDATE": [
+"AsEFatura_WolvoxU",
+"D_FaturaU",
+"EStatetSenderU",
+"F_EFaturaU",
+"K_FaturaU",
+"K_GiderGirisiU",
+"K_KartBirlestirmeU"
+],
+"DELETE FROM": [
+"D_FaturaU"
+]
+},
+"FATURAFISSAYAC": {
+"UPDATE": [
+"K_FaturaFisSayacU"
+]
+},
+"FATURAHR": {
+"UPDATE": [
+"K_DepoU",
+"K_KartBirlestirmeU",
+"K_KartKoduDegistirU"
+],
+"DELETE FROM": [
+"D_FaturaU"
+]
+},
+"FATURA_ASORTI": {
+"DELETE FROM": [
+"D_FaturaU",
+"D_IrsaliyeU",
+"D_SiparisU",
+"D_TeklifU"
+],
+"UPDATE": [
+"D_FaturaU",
+"D_IrsaliyeU",
+"K_KartBirlestirmeU"
+]
+},
+"FATURA_DISMODUL": {
+"UPDATE": [
+"AsEIrsaliye_WolvoxU"
+],
+"DELETE FROM": [
+"D_FaturaU"
+]
+},
+"FATURA_IMEI": {
+"DELETE FROM": [
+"D_FaturaU"
+]
+},
+"FATURA_KDV": {
+"DELETE FROM": [
+"D_FaturaU"
+]
+},
+"FATURA_KUR": {
+"DELETE FROM": [
+"D_FaturaU"
+]
+},
+"FATURA_SERINO": {
+"DELETE FROM": [
+"D_FaturaU"
+],
+"UPDATE": [
+"K_KartBirlestirmeU"
+]
+},
+"FATURA_TEVKIFAT_IADE": {
+"DELETE FROM": [
+"D_FaturaU"
+]
+},
+"FATURA_TIBBICIHAZ": {
+"DELETE FROM": [
+"D_FaturaU"
+]
+},
+"FINANSAL_ANALIZ": {
+"DELETE FROM": [
+"K_GiderGirisiU"
+],
+"INSERT INTO": [
+"K_FinansalAnalizU"
+],
+"UPDATE": [
+"D_GenelU",
+"K_FinansalAnalizTlmU"
+]
+},
+"FIRMA_KAYIT": {
+"UPDATE": [
+"K_KartKoduDegistirU"
+]
+},
+"FIRSAT": {
+"UPDATE": [
+"K_KartBirlestirmeU"
+]
+},
+"GEN_IDT": {
+"UPDATE": [
+"AsGenelU",
+"AsSqlFiltreFormU",
+"D_GenelU"
+],
+"DELETE FROM": [
+"D_GenelU",
+"K_FaturaFisSayacU"
+]
+},
+"GRUP": {
+"INSERT INTO": [
+"D_GenelU"
+]
+},
+"GRUP_ALT": {
+"DELETE FROM": [
+"K_GrupAraU",
+"K_GrupU"
+],
+"UPDATE": [
+"K_GrupAraU",
+"K_GrupU"
+],
+"INSERT INTO": [
+"K_GrupAraU"
+]
+},
+"GRUP_ARA": {
+"INSERT INTO": [
+"K_GrupAraU"
+],
+"DELETE FROM": [
+"K_GrupU"
+],
+"UPDATE": [
+"K_GrupU"
+]
+},
+"GUN_SONU": {
+"UPDATE": [
+"D_GenelU"
+]
+},
+"HABER_NOTIFY": {
+"UPDATE": [
+"AsNotifyClientU",
+"EFaturaKontorSorgulamaU"
+]
+},
+"HDF": {
+"UPDATE": [
+"K_MRPEmirDsU"
+]
+},
+"HEDIYE_KART": {
+"UPDATE": [
+"D_CariU",
+"K_KartBirlestirmeU"
+]
+},
+"HESAP_PLANI": {
+"INSERT INTO": [
+"GMGenelU"
+]
+},
+"HHOURS_FISKOSUL": {
+"UPDATE": [
+"K_KartBirlestirmeU"
+]
+},
+"HHOURS_INDIRIM": {
+"UPDATE": [
+"K_KartBirlestirmeU"
+]
+},
+"HHOURS_KAMPKOSUL": {
+"UPDATE": [
+"K_KartBirlestirmeU"
+]
+},
+"HRK_ACIKLAMA": {
+"DELETE FROM": [
+"D_FaturaU",
+"D_IrsaliyeU",
+"D_ServisU",
+"D_SiparisU",
+"D_TeklifU"
+]
+},
+"IRSALIYE": {
+"UPDATE": [
+"AsEFatura_WolvoxU",
+"AsEIrsaliye_WolvoxU",
+"D_FaturaU",
+"D_IrsaliyeU",
+"EDespatchSenderU",
+"EStatetSenderU",
+"F_EIrsaliyeU",
+"F_IrsaliyeKonsinyeUrunU",
+"K_IrsaliyeU",
+"K_KartBirlestirmeU"
+],
+"DELETE FROM": [
+"D_IrsaliyeU"
+]
+},
+"IRSALIYEHR": {
+"UPDATE": [
+"K_DepoU",
+"K_KartBirlestirmeU",
+"K_KartKoduDegistirU"
+],
+"DELETE FROM": [
+"D_IrsaliyeU"
+]
+},
+"IRSALIYE_DISMODUL": {
+"DELETE FROM": [
+"D_IrsaliyeU"
+]
+},
+"IRSALIYE_KDV": {
+"DELETE FROM": [
+"D_IrsaliyeU"
+]
+},
+"IRSALIYE_KUR": {
+"DELETE FROM": [
+"D_IrsaliyeU"
+]
+},
+"IRSALIYE_SERINO": {
+"DELETE FROM": [
+"D_IrsaliyeU"
+],
+"UPDATE": [
+"K_KartBirlestirmeU"
+]
+},
+"ITHALAT_GIRIS_MALIYET": {
+"DELETE FROM": [
+"K_IthalatGirisU"
+]
+},
+"ITHALAT_GIRIS_SERINO": {
+"DELETE FROM": [
+"K_IthalatGirisU"
+]
+},
+"ITHALAT_GIRIS_STOK": {
+"DELETE FROM": [
+"K_IthalatGirisU"
+]
+},
+"KAMPANYA_MUSTERI": {
+"INSERT INTO": [
+"K_CrmU"
+],
+"DELETE FROM": [
+"D_CrmU",
+"K_CrmU"
+],
+"UPDATE": [
+"K_CrmU",
+"K_KartBirlestirmeU"
+]
+},
+"KASAHR": {
+"UPDATE": [
+"AsEFatura_WolvoxU",
+"D_BankaU",
+"D_CariU",
+"D_FaturaU",
+"D_KasaU",
+"EStatetSenderU",
+"F_KasaTrsHavuzU",
+"K_CekSenetU",
+"K_DovizBurosuU",
+"K_KasaHrkU"
+],
+"DELETE FROM": [
+"D_BankaU",
+"D_CariU",
+"D_FaturaU",
+"D_KasaU",
+"F_BankaKKRaporuU",
+"F_BankaKrediKulU",
+"K_BankaKasaTransferiU",
+"K_CekSenetU"
+],
+"INSERT INTO": [
+"D_KasaU"
+]
+},
+"KEYDATA": {
+"DELETE FROM": [
+"AsKeyDataU"
+]
+},
+"KP_LOG": {
+"DELETE FROM": [
+"F_KPLogU"
+]
+},
+"KREDILIKART": {
+"UPDATE": [
+"K_KartBirlestirmeU"
+]
+},
+"KREDI_KARTI": {
+"UPDATE": [
+"D_BankaU",
+"D_CariU",
+"D_FaturaU",
+"F_BankaKKEkstreU",
+"K_BankaHrkU"
+],
+"DELETE FROM": [
+"D_BankaU",
+"D_CariU",
+"D_FaturaU",
+"F_BankaKKRaporuU",
+"K_CekSenetU"
+],
+"INSERT INTO": [
+"D_CariU"
+]
+},
+"MASA": {
+"UPDATE": [
+"K_KartBirlestirmeU"
+]
+},
+"MASA_SURE_TARIFE": {
+"UPDATE": [
+"K_KartBirlestirmeU"
+]
+},
+"MMERKEZI_HR": {
+"DELETE FROM": [
+"GMGenelU",
+"K_SarfMlzmFisiU"
+]
+},
+"MM_DAGITIM_GIDER": {
+"DELETE FROM": [
+"K_MMDagitimU"
+]
+},
+"MM_DAGITIM_URETIM": {
+"DELETE FROM": [
+"K_MMDagitimU"
+]
+},
+"MM_DAGITIM_YEVMIYE": {
+"DELETE FROM": [
+"K_MMDagitimU"
+]
+},
+"MM_DONEM": {
+"UPDATE": [
+"K_MMDagitimU"
+]
+},
+"MM_GIDER_DETAY": {
+"DELETE FROM": [
+"K_MMGiderU"
+]
+},
+"MM_ILKMADDE_DETAY": {
+"DELETE FROM": [
+"K_MMILKMaddeU"
+]
+},
+"MODEL": {
+"DELETE FROM": [
+"K_MarkaModelU"
+],
+"UPDATE": [
+"K_MarkaModelU"
+]
+},
+"MRP_EMIRLERI": {
+"UPDATE": [
+"D_MRPU",
+"K_KartBirlestirmeU",
+"K_MRPEmirDsU",
+"K_MRPEmirleriU",
+"K_MRPStokEntU"
+]
+},
+"MRP_EMIRLERI_DETAY": {
+"UPDATE": [
+"D_MRPU",
+"K_KartBirlestirmeU",
+"K_KartKoduDegistirU",
+"K_StokU"
+],
+"DELETE FROM": [
+"K_MRPEmirDsU",
+"K_MRPEmirleriU"
+],
+"MERGE INTO": [
+"K_MRPEmirDsU"
+]
+},
+"MRP_EMIRLERI_DETAY_ESLESTIRME": {
+"INSERT INTO": [
+"K_MRPEmirleriU"
+],
+"UPDATE": [
+"K_MRPEmirleriU"
+],
+"DELETE FROM": [
+"K_MRPEmirDsU",
+"K_MRPEmirleriU"
+]
+},
+"MRP_EMIRLERI_EKMALIYET": {
+"DELETE FROM": [
+"K_MRPEmirDsU"
+]
+},
+"MRP_EMIRLERI_FASON": {
+"UPDATE": [
+"K_KartBirlestirmeU",
+"K_MRPFasonU"
+]
+},
+"MRP_EMIRLERI_FASON_GELEN": {
+"DELETE FROM": [
+"K_MRPFasonU"
+],
+"UPDATE": [
+"K_KartBirlestirmeU",
+"K_StokU"
+]
+},
+"MRP_EMIRLERI_FASON_GIDEN": {
+"DELETE FROM": [
+"K_MRPFasonU"
+],
+"UPDATE": [
+"K_IrsaliyeU",
+"K_KartBirlestirmeU",
+"K_StokU"
+]
+},
+"MRP_EMIRLERI_FASON_STOK": {
+"DELETE FROM": [
+"K_MRPFasonU"
+],
+"UPDATE": [
+"K_KartBirlestirmeU",
+"K_StokU"
+]
+},
+"MRP_EMIRLERI_GANTT": {
+"UPDATE": [
+"D_MRPU",
+"K_KartBirlestirmeU",
+"K_KartKoduDegistirU",
+"K_MRPEmirleriU",
+"K_StokU"
+],
+"DELETE FROM": [
+"D_MRPU",
+"K_MRPEmirDsU"
+]
+},
+"MRP_EMIRLERI_GANTT_DETAY": {
+"DELETE FROM": [
+"D_MRPU",
+"K_MRPEmirDsU",
+"K_MRPEmirleriU"
+],
+"UPDATE": [
+"D_MRPU"
+]
+},
+"MRP_EMIRLERI_GANTT_KZAMAN": {
+"DELETE FROM": [
+"D_MRPU",
+"K_MRPEmirDsU"
+]
+},
+"MRP_EMIRLERI_HURDA": {
+"DELETE FROM": [
+"K_MRPEmirDsU",
+"K_MRPEmirleriU"
+],
+"INSERT INTO": [
+"K_MRPEmirleriU"
+],
+"UPDATE": [
+"K_KartBirlestirmeU",
+"K_StokU"
+]
+},
+"MRP_EMIRLERI_HURDA_SONUC": {
+"DELETE FROM": [
+"K_MRPEmirDsU",
+"K_MRPEmirleriU"
+],
+"UPDATE": [
+"K_KartBirlestirmeU",
+"K_MRPEmirleriU",
+"K_StokU"
+]
+},
+"MRP_EMIRLERI_IS_EMRI": {
+"DELETE FROM": [
+"D_MRPU",
+"K_MRPEmirDsU"
+],
+"UPDATE": [
+"D_MRPU"
+]
+},
+"MRP_EMIRLERI_IS_EMRI_DETAY": {
+"UPDATE": [
+"K_KartBirlestirmeU",
+"K_KartKoduDegistirU",
+"K_MRPEmirleriU",
+"K_StokU"
+],
+"DELETE FROM": [
+"D_MRPU",
+"K_MRPEmirDsU"
+]
+},
+"MRP_EMIRLERI_KALITE": {
+"INSERT INTO": [
+"K_MRPGenelU"
+],
+"DELETE FROM": [
+"K_MRPEmirDsU"
+]
+},
+"MRP_EMIRLERI_KALITE_SONUCLAR": {
+"DELETE FROM": [
+"K_MRPEmirDsU",
+"K_MRPKaliteKontrolU"
+],
+"UPDATE": [
+"K_KartBirlestirmeU"
+]
+},
+"MRP_EMIRLERI_MAKINE": {
+"UPDATE": [
+"F_MRPMakBrmSureU",
+"K_KartKoduDegistirU",
+"K_MRPEmirleriU",
+"K_StokU"
+],
+"DELETE FROM": [
+"K_MRPEmirDsU",
+"K_MRPEmirleriU"
+]
+},
+"MRP_EMIRLERI_OPERASYON": {
+"UPDATE": [
+"K_KartKoduDegistirU"
+],
+"DELETE FROM": [
+"K_MRPEmirDsU",
+"K_MRPEmirleriU"
+]
+},
+"MRP_EMIRLERI_SIPARIS_DETAY": {
+"INSERT INTO": [
+"F_MRPSiparislerU"
+],
+"DELETE FROM": [
+"K_MRPEmirDsU",
+"K_MRPEmirleriU"
+]
+},
+"MRP_EMIRLERI_VERSIYON": {
+"DELETE FROM": [
+"K_MRPEmirDsU"
+],
+"UPDATE": [
+"K_MRPEmirDsU"
+],
+"INSERT INTO": [
+"K_MRPEmirDsU"
+]
+},
+"MRP_HAMMADDE_GIRIS": {
+"UPDATE": [
+"K_KartBirlestirmeU"
+]
+},
+"MRP_MAKINE": {
+"UPDATE": [
+"K_KartKoduDegistirU",
+"K_MRPMesaiU"
+]
+},
+"MRP_MAKINE_BAKIM_HRK": {
+"DELETE FROM": [
+"K_MRPMakineTanimU"
+],
+"INSERT INTO": [
+"K_MRPMakineTanimU"
+],
+"UPDATE": [
+"F_MRPMakineBakimU"
+]
+},
+"MRP_MAKINE_BAKIM_TANIM": {
+"DELETE FROM": [
+"K_MRPMakineTanimU"
+]
+},
+"MRP_MAKINE_PERSONEL": {
+"UPDATE": [
+"K_KartKoduDegistirU"
+],
+"DELETE FROM": [
+"K_MRPMakineTanimU"
+]
+},
+"MRP_MAKINE_STOK": {
+"UPDATE": [
+"F_MRPMakBrmSureU",
+"K_KartBirlestirmeU",
+"K_KartKoduDegistirU",
+"K_StokU"
+],
+"DELETE FROM": [
+"K_MRPMakineTanimU"
+]
+},
+"MRP_MESAI_TAKVIMI": {
+"INSERT INTO": [
+"K_MRPMesaiU"
+],
+"DELETE FROM": [
+"K_MRPMesaiU"
+]
+},
+"MRP_OPERASYON": {
+"UPDATE": [
+"K_KartKoduDegistirU"
+]
+},
+"ONODEME_SATIS": {
+"UPDATE": [
+"K_KartBirlestirmeU"
+]
+},
+"ONODEME_TANIM": {
+"UPDATE": [
+"K_KartBirlestirmeU"
+]
+},
+"OTEL_ACENTA": {
+"UPDATE": [
+"K_KartBirlestirmeU"
+]
+},
+"OTEL_MUSTERI": {
+"UPDATE": [
+"K_KartBirlestirmeU"
+]
+},
+"PERSONEL": {
+"UPDATE": [
+"K_PGFSifreDegistirU"
+]
+},
+"PPQORDERS": {
+"INSERT INTO": [
+"SynHighlighterSQL"
+]
+},
+"PROMOSYON_SATIS": {
+"DELETE FROM": [
+"D_FaturaU"
+]
+},
+"PROMOSYON_SATIS_DT": {
+"DELETE FROM": [
+"D_FaturaU"
+]
+},
+"PROMOSYON_TANIM_SATIS_SART": {
+"DELETE FROM": [
+"K_PromosyonTanimU"
+]
+},
+"PROMOSYON_TANIM_URUN": {
+"DELETE FROM": [
+"K_PromosyonTanimU"
+]
+},
+"RDB": {
+"UPDATE": [
+"K_DegisimLogU"
+]
+},
+"ROTA_HAREKET": {
+"INSERT INTO": [
+"F_RotaPlanlamaU",
+"K_HaritaRotaPlanlamaU",
+"K_RotaPlanlamaU"
+],
+"DELETE FROM": [
+"K_HaritaRotaPlanlamaHaftaU",
+"K_HaritaRotaPlanlamaU",
+"K_RotaPlanlamaHaftaU",
+"K_RotaPlanlamaU"
+],
+"UPDATE": [
+"K_KartBirlestirmeU"
+]
+},
+"SARFMLZM_FISI_DETAY": {
+"DELETE FROM": [
+"K_SarfMlzmFisiU"
+]
+},
+"SATINALMA_ENTEGRASYON": {
+"DELETE FROM": [
+"D_FaturaU",
+"D_IrsaliyeU",
+"D_SiparisU",
+"D_TeklifU"
+],
+"UPDATE": [
+"D_FaturaU",
+"D_IrsaliyeU",
+"D_SiparisU",
+"D_TeklifU",
+"K_FaturaU",
+"K_IrsaliyeU",
+"K_SiparisU",
+"K_TeklifU"
+]
+},
+"SERI_NO": {
+"UPDATE": [
+"AsEFatura_WolvoxU",
+"AsEIrsaliye_WolvoxU",
+"D_FaturaU",
+"D_IrsaliyeU",
+"D_ServisU",
+"D_StokU",
+"EDespatchSenderU",
+"EStatetSenderU",
+"F_SeriNoU",
+"K_DepoU",
+"K_FaturaU",
+"K_IrsaliyeU",
+"K_IthalatGirisU",
+"K_KartBirlestirmeU",
+"K_SeriNoU",
+"K_ServisU",
+"K_StokHrU",
+"WolvoxGenel"
+],
+"DELETE FROM": [
+"D_FaturaU",
+"D_IrsaliyeU",
+"D_ServisU",
+"D_StokU",
+"F_BasitUretimPrcU",
+"F_BasitUretimU",
+"K_BasitUretimPrcU",
+"K_BasitUretimU",
+"K_DepoTransferiU",
+"K_IrsaliyeU",
+"K_IthalatGirisU",
+"K_MRPEmirDsU",
+"K_MRPStokEntKismiU",
+"K_MRPStokEntU",
+"K_SarfMlzmFisiU"
+],
+"INSERT INTO": [
+"D_StokU",
+"F_SeriNoU"
+]
+},
+"SERVIS": {
+"UPDATE": [
+"AsEFatura_WolvoxU",
+"AsEIrsaliye_WolvoxU",
+"D_FaturaU",
+"D_IrsaliyeU",
+"D_ServisU",
+"EDespatchSenderU",
+"EStatetSenderU",
+"K_ServisRandevuU",
+"K_ServisU",
+"K_SiparisU"
+],
+"DELETE FROM": [
+"D_ServisU"
+]
+},
+"SERVISHR": {
+"UPDATE": [
+"K_DepoU",
+"K_KartBirlestirmeU",
+"K_KartKoduDegistirU"
+],
+"DELETE FROM": [
+"D_ServisU"
+]
+},
+"SERVIS_DISMODUL": {
+"DELETE FROM": [
+"D_ServisU"
+]
+},
+"SERVIS_DISSRV": {
+"DELETE FROM": [
+"D_ServisU"
+]
+},
+"SERVIS_FISDURUMU": {
+"INSERT INTO": [
+"D_GenelU"
+]
+},
+"SERVIS_FIS_ISLEMLERI": {
+"DELETE FROM": [
+"D_ServisU"
+]
+},
+"SERVIS_FIS_PERSONEL": {
+"DELETE FROM": [
+"D_ServisU"
+]
+},
+"SERVIS_KDV": {
+"DELETE FROM": [
+"D_ServisU"
+]
+},
+"SERVIS_KUR": {
+"DELETE FROM": [
+"D_ServisU"
+]
+},
+"SERVIS_SERINO": {
+"DELETE FROM": [
+"D_ServisU"
+],
+"UPDATE": [
+"K_KartBirlestirmeU"
+]
+},
+"SERVIS_SOZLESME": {
+"UPDATE": [
+"D_ServisU",
+"DmGenelU",
+"K_ServisSozlesmeU"
+],
+"DELETE FROM": [
+"D_ServisU"
+]
+},
+"SERVIS_SOZLESME_URUN": {
+"DELETE FROM": [
+"D_ServisU"
+]
+},
+"SET": {
+"UPDATE": [
+"K_MRPEmirDsU"
+]
+},
+"SEVKIYAT": {
+"UPDATE": [
+"K_SevkiyatPlanU"
+]
+},
+"SEVKIYAT_DETAY": {
+"UPDATE": [
+"K_KartBirlestirmeU",
+"K_MalKabulU",
+"K_SevkiyatPlanU"
+],
+"DELETE FROM": [
+"K_MalKabulU",
+"K_SevkiyatPlanU"
+]
+},
+"SEVKIYAT_SAYIM": {
+"DELETE FROM": [
+"K_MalKabulU",
+"K_SevkiyatPlanU"
+]
+},
+"SIPARIS": {
+"UPDATE": [
+"AsEFatura_WolvoxU",
+"AsEIrsaliye_WolvoxU",
+"D_FaturaU",
+"D_IrsaliyeU",
+"D_ServisU",
+"D_SiparisU",
+"EDespatchSenderU",
+"EStatetSenderU",
+"K_KartBirlestirmeU",
+"K_SiparisU"
+],
+"DELETE FROM": [
+"D_SiparisU"
+]
+},
+"SIPARISHR": {
+"UPDATE": [
+"D_FaturaU",
+"D_IrsaliyeU",
+"F_ServisAracIsYukuU",
+"K_DepoU",
+"K_KartBirlestirmeU",
+"K_KartKoduDegistirU"
+],
+"DELETE FROM": [
+"D_SiparisU"
+]
+},
+"SIPARISHR_URETIM_DETAY": {
+"UPDATE": [
+"K_BasitUretimU",
+"K_MRPEmirDsU"
+],
+"DELETE FROM": [
+"F_BasitUretimU",
+"K_BasitUretimU",
+"K_MRPEmirDsU",
+"K_MRPEmirleriU"
+]
+},
+"SIPARIS_DURUM_TANIM": {
+"INSERT INTO": [
+"D_GenelU"
+]
+},
+"SIPARIS_KDV": {
+"DELETE FROM": [
+"D_SiparisU"
+]
+},
+"SIPARIS_KUR": {
+"DELETE FROM": [
+"D_SiparisU"
+]
+},
+"SIPARIS_SERINO": {
+"DELETE FROM": [
+"D_SiparisU"
+],
+"UPDATE": [
+"K_KartBirlestirmeU"
+]
+},
+"SIPARIS_TESLIM_DETAY": {
+"DELETE FROM": [
+"D_FaturaU",
+"D_IrsaliyeU"
+],
+"UPDATE": [
+"D_FaturaU",
+"D_IrsaliyeU",
+"K_KartBirlestirmeU"
+]
+},
+"SKINS": {
+"UPDATE": [
+"sSkinManager"
+]
+},
+"STOK": {
+"UPDATE": [
+"F_StokForecastRaporuU",
+"F_StokKartlarU",
+"K_KartBirlestirmeU",
+"K_KartKoduDegistirU",
+"K_StokBilgiGuncelleU",
+"K_StokFiyatDegistirU",
+"K_StokOzellikU",
+"K_StokU"
+]
+},
+"STOKDEPO_SAYIM": {
+"UPDATE": [
+"K_StokDepoSayimiU"
+],
+"DELETE FROM": [
+"F_StokDepoSayimU",
+"K_StokDepoSayimiU"
+]
+},
+"STOKHR": {
+"UPDATE": [
+"AsEFatura_WolvoxU",
+"AsEIrsaliye_WolvoxU",
+"D_FaturaU",
+"D_IrsaliyeU",
+"D_ServisU",
+"D_StokU",
+"EDespatchSenderU",
+"EStatetSenderU",
+"K_DepoU",
+"K_FaturaU",
+"K_IrsaliyeU",
+"K_KartBirlestirmeU",
+"K_KartKoduDegistirU",
+"K_MMDagitimU",
+"K_MRPStokEntU",
+"K_ServisU",
+"K_StokHrU",
+"K_TupSuU"
+],
+"DELETE FROM": [
+"D_FaturaU",
+"D_IrsaliyeU",
+"D_ServisU",
+"D_StokU",
+"F_BasitUretimPrcU",
+"F_BasitUretimU",
+"K_BasitUretimPrcU",
+"K_BasitUretimU",
+"K_DepoTransferiU",
+"K_IrsaliyeU",
+"K_IthalatGirisU",
+"K_MMILKMaddeU",
+"K_MRPEmirDsU",
+"K_MRPFasonU",
+"K_MRPStokEntKismiU",
+"K_MRPStokEntU",
+"K_SarfMlzmFisiU",
+"K_TupSuU"
+]
+},
+"STOKHR_MALIYET": {
+"UPDATE": [
+"D_FaturaU",
+"K_FaturaU"
+],
+"DELETE FROM": [
+"D_FaturaU"
+]
+},
+"STOK_ALTERNATIF": {
+"DELETE FROM": [
+"K_StokU"
+]
+},
+"STOK_ALT_URUNLER": {
+"DELETE FROM": [
+"K_StokU"
+],
+"UPDATE": [
+"K_StokU"
+]
+},
+"STOK_BARKOD": {
+"DELETE FROM": [
+"K_StokU"
+],
+"UPDATE": [
+"K_KartBirlestirmeU"
+]
+},
+"STOK_BLOKE": {
+"UPDATE": [
+"D_FaturaU",
+"D_IrsaliyeU",
+"D_ServisU",
+"D_SiparisU",
+"D_TeklifU",
+"K_BasitUretimOtoU",
+"K_KartBirlestirmeU",
+"K_SiparisU",
+"K_TeklifU"
+],
+"DELETE FROM": [
+"D_FaturaU",
+"D_IrsaliyeU",
+"D_SiparisU",
+"D_StokU",
+"D_TeklifU",
+"K_BasitUretimOtoU",
+"K_TeklifSiparisKopyalaU"
+],
+"INSERT INTO": [
+"D_FaturaU",
+"D_IrsaliyeU",
+"D_StokU"
+]
+},
+"STOK_DEPO": {
+"DELETE FROM": [
+"K_StokU"
+],
+"UPDATE": [
+"K_KartBirlestirmeU"
+]
+},
+"STOK_DETAY_HAREKET": {
+"UPDATE": [
+"D_GenelU",
+"K_KartBirlestirmeU",
+"K_KartKoduDegistirU",
+"K_StokEkDetayU"
+],
+"DELETE FROM": [
+"D_SiparisU",
+"D_TeklifU"
+]
+},
+"STOK_EK_DETAY": {
+"UPDATE": [
+"D_GenelU",
+"K_KartBirlestirmeU",
+"K_KartKoduDegistirU",
+"K_StokEkDetayU"
+],
+"DELETE FROM": [
+"K_StokEkDetayU"
+]
+},
+"STOK_FIYAT": {
+"UPDATE": [
+"D_GenelU",
+"F_StokKartlarU",
+"K_StokBilgiGuncelleU",
+"K_StokFiyatOlusturU",
+"K_StokFiyatlariU"
+],
+"INSERT INTO": [
+"K_StokFiyatlariU"
+],
+"DELETE FROM": [
+"K_StokU"
+]
+},
+"STOK_FIYAT_LISTE": {
+"UPDATE": [
+"WolvoxGenel"
+]
+},
+"STOK_FIYAT_LISTE_DT": {
+"UPDATE": [
+"K_FiyatListeU",
+"K_KartBirlestirmeU",
+"K_StokFiyatOlusturU"
+],
+"DELETE FROM": [
+"K_FiyatListeU"
+]
+},
+"STOK_GMUHASEBE": {
+"UPDATE": [
+"K_KartBirlestirmeU"
+]
+},
+"STOK_ISKONTO_DETAY": {
+"DELETE FROM": [
+"K_IskontoTanimU"
+],
+"UPDATE": [
+"K_KartBirlestirmeU"
+]
+},
+"STOK_ISK_KIST_DETAY": {
+"DELETE FROM": [
+"K_IskontoKistTanimU"
+]
+},
+"STOK_KAREKOD_TANIM": {
+"DELETE FROM": [
+"K_StokKarekodTanimU"
+]
+},
+"STOK_MRP_KK": {
+"UPDATE": [
+"K_KartBirlestirmeU",
+"K_KartKoduDegistirU"
+],
+"DELETE FROM": [
+"K_StokU"
+]
+},
+"STOK_OZELLIK_TANIM_DT": {
+"DELETE FROM": [
+"K_StokOzellikU"
+]
+},
+"STOK_PAKET_DT": {
+"DELETE FROM": [
+"K_StokPaketU"
+],
+"UPDATE": [
+"K_KartBirlestirmeU",
+"K_KartKoduDegistirU"
+]
+},
+"STOK_PAKET_DT_SRV": {
+"DELETE FROM": [
+"K_StokPaketU"
+]
+},
+"STOK_SIPARIS_LISTESI": {
+"UPDATE": [
+"D_IrsaliyeU",
+"F_SatinAlmaTalepU",
+"K_IrsaliyeU",
+"K_KartBirlestirmeU",
+"K_TeklifSiparisKopyalaU"
+]
+},
+"STOK_TEDARIKCI": {
+"UPDATE": [
+"D_FaturaU",
+"K_StokBilgiGuncelleU",
+"K_StokU"
+],
+"INSERT INTO": [
+"D_FaturaU",
+"K_EFaturaImportU",
+"K_EIrsaliyeImportU",
+"K_StokBilgiGuncelleU",
+"K_StokU"
+],
+"DELETE FROM": [
+"K_CariU",
+"K_StokU"
+]
+},
+"T1": {
+"DELETE FROM": [
+"SynHighlighterSQL"
+]
+},
+"TAKSITHR": {
+"DELETE FROM": [
+"D_SiparisU",
+"K_SiparisU"
+],
+"UPDATE": [
+"D_CekSenU",
+"D_FaturaU",
+"F_TaksitBakiyeRaporuU",
+"K_CariHrkU",
+"K_KartBirlestirmeU",
+"K_TaksitOdeU",
+"K_TaksitVirmanU"
+]
+},
+"TASIYICI": {
+"DELETE FROM": [
+"AnaFormU"
+],
+"UPDATE": [
+"AnaFormU"
+]
+},
+"TEKLIF": {
+"UPDATE": [
+"AsEFatura_WolvoxU",
+"AsEIrsaliye_WolvoxU",
+"D_FaturaU",
+"D_IrsaliyeU",
+"D_ServisU",
+"D_TeklifU",
+"EDespatchSenderU",
+"EStatetSenderU",
+"F_TeklifDegerlendirmeU",
+"K_KartBirlestirmeU",
+"K_TeklifSiparisKopyalaU",
+"K_TeklifU"
+],
+"DELETE FROM": [
+"D_TeklifU"
+]
+},
+"TEKLIFHR": {
+"UPDATE": [
+"F_TeklifDegerlendirmeU",
+"K_DepoU",
+"K_KartBirlestirmeU",
+"K_KartKoduDegistirU"
+],
+"DELETE FROM": [
+"D_TeklifU"
+]
+},
+"TEKLIF_BILGI": {
+"DELETE FROM": [
+"D_TeklifU"
+]
+},
+"TEKLIF_KDV": {
+"DELETE FROM": [
+"D_TeklifU"
+]
+},
+"TEKLIF_KUR": {
+"DELETE FROM": [
+"D_TeklifU"
+]
+},
+"TEKLIF_ODEME": {
+"DELETE FROM": [
+"D_TeklifU"
+]
+},
+"TEKNIKDESTEK": {
+"UPDATE": [
+"K_KartBirlestirmeU"
+]
+},
+"THIS": {
+"UPDATE": [
+"sSkinManager"
+]
+},
+"TUPSU": {
+"UPDATE": [
+"D_StokU",
+"K_TupSuU"
+],
+"DELETE FROM": [
+"D_StokU"
+]
+},
+"TUPSU_DEGISIM": {
+"DELETE FROM": [
+"D_StokU"
+],
+"UPDATE": [
+"D_FaturaU"
+]
+},
+"TUPSU_DT": {
+"UPDATE": [
+"D_FaturaU",
+"K_KartBirlestirmeU",
+"K_KartKoduDegistirU"
+],
+"DELETE FROM": [
+"D_StokU"
+]
+},
+"URETIM_SERILOT": {
+"DELETE FROM": [
+"F_BasitUretimU",
+"K_BasitUretimPrcU",
+"K_BasitUretimU",
+"K_MRPEmirDsU"
+]
+},
+"USER_DB_SQL": {
+"DELETE FROM": [
+"F_ScriptItemU",
+"F_ScriptU"
+]
+},
+"UYARI_HATIRLATMA": {
+"INSERT INTO": [
+"D_GenelU"
+]
+},
+"V": {
+"UPDATE": [
+"K_MRPEmirDsU"
+]
+},
+"YEVMIYE": {
+"UPDATE": [
+"AsEFatura_WolvoxU",
+"AsEIrsaliye_WolvoxU",
+"D_BankaU",
+"D_CariU",
+"D_FaturaU",
+"D_IrsaliyeU",
+"D_KasaU",
+"EStatetSenderU",
+"F_BankaHrkRaporuU",
+"F_BankaProvizyonU",
+"F_KasaTrsHavuzU",
+"GMGenelU",
+"K_CekSenetU"
+],
+"DELETE FROM": [
+"GMGenelU"
+]
+},
+"YEVMIYEHR": {
+"UPDATE": [
+"AsEFatura_WolvoxU",
+"AsEIrsaliye_WolvoxU",
+"EStatetSenderU",
+"F_BankaHrkRaporuU",
+"F_BankaProvizyonU",
+"GMGenelU",
+"K_CekSenetU",
+"K_KartKoduDegistirU"
+],
+"DELETE FROM": [
+"GMGenelU"
+]
+}
+}
