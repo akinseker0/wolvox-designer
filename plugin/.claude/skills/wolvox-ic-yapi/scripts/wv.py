@@ -4,6 +4,7 @@ Kullanım:
   python wv.py formlar <kelime>        Form sınıfı veya başlığında geçen formları listele
   python wv.py form <FORM_SINIFI>      Formun özeti: olaylar, toolbar/butonlar, grid'ler, action'lar, dataset'ler
   python wv.py grid <FORM_SINIFI>      Formdaki grid'lerin tüm sütunları ve olayları
+  python wv.py formctl <FORM>          Formun hedeflenebilir kontrol haritası: toolbar/konteyner/grid/dataset/action (nereye ekleme yapılır)
   python wv.py tablo <TABLO>           Tablo alanları, PK/index, ilişkiler, onu yazan unit'ler, onu sorgulayan formlar
   python wv.py ara <kelime>            Tablo/alan/form/başlık/API içinde ara
   python wv.py api [kelime|kategori]   Script API fonksiyon imzaları
@@ -148,6 +149,36 @@ def cmd_ara(q):
     print("API:", [a["name"] for a in load("script_api.json") if ql in a["decl"].lower()][:40])
 
 
+def cmd_formctl(name):
+    """forms_controls.json'dan formun hedeflenebilir kontrol haritası (konteynerler dahil)."""
+    FC = load("forms_controls.json")
+    up = name.upper()
+    key = None
+    if name in FC:
+        key = name
+    else:
+        cands = [k for k in FC if up == k.upper() or up == k.upper().lstrip("T") or up in k.upper()]
+        if len(cands) == 1:
+            key = cands[0]
+        elif cands:
+            sys.exit(f"Birden fazla aday: {', '.join(cands[:30])}")
+        else:
+            sys.exit(f"Form bulunamadı: {name}")
+    v = FC[key]
+    print(f"# {key}  ({v.get('form_class')})")
+    print("Toolbar'lar:", v.get("toolbars"))
+    print("Konteynerler (buton/panel koyulacak yerler):")
+    for c in v.get("containers", []):
+        print(f"   {c['name']:28} {c['class']}")
+    print("Grid'ler:", v.get("grids"))
+    print("Dataset'ler (calc alan için):")
+    for d in v.get("datasets", []):
+        print(f"   {d['name']:22} {d['class']}  alan={len(d['fields'])}")
+    print("Action'lar:", v.get("actions"))
+    if v.get("buttons"):
+        print(f"Butonlar ({len(v['buttons'])}):", [b["name"] for b in v["buttons"]][:40])
+
+
 def cmd_api(q=None):
     api = load("script_api.json")
     cur = None
@@ -167,4 +198,4 @@ if __name__ == "__main__":
         print(__doc__)
         sys.exit(0)
     c, args = sys.argv[1], sys.argv[2:]
-    {"formlar": cmd_formlar, "form": cmd_form, "grid": cmd_grid, "tablo": cmd_tablo, "ara": cmd_ara, "api": cmd_api}[c](*args)
+    {"formlar": cmd_formlar, "form": cmd_form, "grid": cmd_grid, "tablo": cmd_tablo, "ara": cmd_ara, "api": cmd_api, "formctl": cmd_formctl}[c](*args)
