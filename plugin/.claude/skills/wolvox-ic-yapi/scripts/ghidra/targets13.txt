@@ -1,0 +1,14 @@
+# addr name  (13 vtable-only yardimci fonksiyon)
+0x1a47408 irs_StokHrkAktar
+0x1a449cc irs_CariStokHrkAktar
+0x1a478d8 irs_SeriNoHrkAktar
+0x1a4313c irs_IrsaliyeNumarasiUret
+0x1ff9834 cari_CariBakiyeHesapla
+0x1ebf484 cari_CariHrkGMAktar
+0x1eb5890 cari_HareketSil
+0x1e565d0 stok_StokHareketTopla
+0x1cee930 stok_FiyatOlustur
+0x1e5dda4 stok_SeriNoBakiyeBul
+0x1e5f220 stok_LimitKontrol
+0x1e57d98 stok_DepoHareketTopla
+0x1e61650 stok_SeriNoLimitKontrol

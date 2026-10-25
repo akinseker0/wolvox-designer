@@ -25,3 +25,16 @@ sadece iç satır-hesap fonksiyonunun adresi farklı.
 ## Not (hassasiyet)
 Ham pseudocode GitHub'a pushlanmıyor (ticari ürün iç kodu). Yerelde tutuluyor.
 Ham JSON'lar: C:\Users\AKN~1\AppData\Local\Temp\wvx\out\irsaliye (geçici) — kalıcı isteniyorsa yerel skill altına alınır.
+
+## 2. tur — vtable-only yardımcılar (force-decompile ile ÇÖZÜLDÜ)
+1. turda "invalid_request" veren 4 fonksiyon, Ghidra'da adreste **fonksiyon zorla oluşturularak** (createFunction + decompile)
+çözüldü ve `werp.map` + string verisiyle zenginleştirildi. Ham `.c` bu klasörde.
+
+| Fonksiyon | Adres | Ne yapıyor (statik) |
+|---|---|---|
+| `TD_Irsaliye.StokHrkAktar` | 0x1a47408 | Satır döngüsü (TDataSet.First/Next); `SubeLisans`/`LisansKontrolGet` lisans, `DepoKullan`/`DovizKullan`, `BirimleCarpBol` birim çevrimi; `D_IrsaliyeU.HareketEkle` ile **STOKHR'ye** yazar. |
+| `TD_Irsaliye.CariStokHrkAktar` | 0x1a449cc | **GM (yevmiye) + cari entegrasyon orkestratörü** (59 KB, 56 çağrı): `GMEntegrasyonYap`,`GMOnayKontrol`,`GMTempFisAktar/GMTempHrkAktar`,`GMHrkEkle(+Transfer)`,`GMKDVAktar`,`GMYuvarlamaAktar`,`GMYevmiyeFisSil` + `CariHrkAktar(+Paz)` + `StokHesapKoduSQLCalistir` + `AsortiMi` + `ManuelYaslandirma`. |
+| `TD_Irsaliye.SeriNoHrkAktar` | 0x1a478d8 | `WolvoxGenel.TSeriLot.GetEntBagKodu` + `TSeriLot.SQLSeriNoHrkEkle` → seri/lot hareketini ENTEGRASYON bağ koduyla SQL olarak ekler. |
+| `TD_Irsaliye.IrsaliyeNumarasiUret` | 0x1a4313c | `GidenIrsaliyeMi`/`GidenIrsaliyeMi2` (giden/gelen ayrımı) + `DmGenelU.NumaraUret2` → yöne göre irsaliye numarası üretir. |
+
+Pratik: "irsaliye → muhasebe/cari aktarımına müdahale" → `CariStokHrkAktar` zinciri; "stok hareketi nasıl yazılıyor" → `StokHrkAktar` + `HareketEkle`; seri/lot → `SeriNoHrkAktar`.

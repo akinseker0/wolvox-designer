@@ -36,3 +36,15 @@ Ham pseudocode: bu klasördeki `.json` (REA evidence, `raw_result.value`).
 ## Pratik sonuç
 "Cari bakiyeyi şöyle hesapla/göster" talebi → `CariBakiyeAl` mantığını referans al; grid'e bakiye
 kolonu için `SELECT SUM(KPB_ATUT-KPB_BTUT) FROM CARIHR WHERE BLCRKODU=...` (bkz. ek kolon örneği).
+
+## 2. tur — başarısız 3 fonksiyon (force-decompile ile ÇÖZÜLDÜ)
+1. turda "invalid_request" veren 3 fonksiyon, Ghidra'da adreste **fonksiyon zorla oluşturularak** çözüldü,
+`werp.map` + string ile zenginleştirildi. Ham `.c` bu klasörde.
+
+| Fonksiyon | Adres | Ne yapıyor (statik) |
+|---|---|---|
+| `K_CariHrkF.CariBakiyeHesapla` | 0x1ff9834 | **Vade tarihli bakiye** (form seviyesi): `COALESCE(KPB_ATUT,0)>0 OR (COALESCE(KPB_BTUT,0)>0 AND VADESI<=…)` filtresi; `DateEdit.GetDate`+`SQLTarihCevir` ile tarih; `K_CariHrkU.BakiyeEkle` ile birikim; `DovizKullan`. Yani vadesi gelmiş borç/alacak bakiyesi. |
+| `D_Cari.CariHrkGMAktar` | 0x1ebf484 | **Cari → Genel Muhasebe** (58 KB): işlem türüne göre (kasa / banka / **POS** / **kredi kartı** / bonus / provizyon) `MUH_HESKODU` + `EDF_BELGE_TURU`(e-defter) eşlemesi; `KPB_ATUT/BTUT` borç-alacak, `DVZ_ATUT/BTUT` döviz. Muhasebe entegrasyonunun cari ayağı. |
+| `D_Cari.HareketSil` | 0x1eb5890 | Cari hareket silinince ilişkili **KASAHR**: `UPDATE KASAHR SET SILINDI=1 WHERE BLCHKODU=…` (soft) veya `DELETE FROM KASAHR WHERE BLCHKODU=…` (hard). `BLCHKODU` = cari hareket FK. |
+
+Pratik: "vadesi geçmiş bakiye" → `CariBakiyeHesapla` mantığı; "cari muhasebeye nasıl aktarılıyor" → `CariHrkGMAktar` işlem-türü eşlemesi.
