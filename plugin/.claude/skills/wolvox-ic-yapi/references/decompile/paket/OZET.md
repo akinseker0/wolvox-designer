@@ -40,3 +40,24 @@ Designer'ın ürettiği tasarımı **gerçek Wolvox'a aktarılabilir paket** yap
 
 > Not: `MadSifrele`/`MadSifreCoz` çekirdek algoritması `madCrypt` unit'inde (0x7de304 anahtar, 0x7de58c dönüşüm);
 > birebir aynı paket üretmek için o iki fonksiyon da çözülmeli (gerekirse sıradaki adım).
+
+## EK (decompile ile kesinleşti): şifreleme = BLOWFISH
+madCrypt çekirdeği decompile edildi (`references/decompile/crypt`'e alınabilir):
+- `mc_SetPassword` (0x7de00c) = **Blowfish anahtar programı**: 18'lik P-array + 4×256 S-box (standart pi init),
+  key cyclic XOR, sonra (0,0) bloğunu tekrar şifreleyerek P/S doldurma — birebir Blowfish schedule.
+- `mc_crypt2dwords` (0x7ddc4c) = **16-round Blowfish Feistel** (F = ((S0[a]+S1[b]) xor S2[c]) + S3[d]).
+- `mc_Encode`/`mc_Decode` (0x7de454/0x7de5e8) = **standart base64** (alfabe `ABC...abc...`).
+- Sarmalayıcı `MadSifrele(data,key)` = Blowfish-encrypt(data,key) + base64; `MadSifreCoz` = tersi.
+
+### Paket encode/decode (kesin)
+`StreamString` = zlib (`StreamCompression`) → `MadSifrele` (Blowfish+base64).
+`LoadStringToScrDataStorage` = `MadSifreCoz` (base64-decode + Blowfish-decrypt) → `StreamDecompression` (zlib).
+PAKET_DATA = base64( MadSifrele(...) ) → yani dışta ekstra base64 var: **base64 × 2 → Blowfish → zlib → ScrDataStorage**.
+Şifre (Blowfish key) StreamString/LoadString'e **dışarıdan** geçer (çağıranda sabit; KORUMA=0 için global).
+Örnek: `SIRKET.FDB.SCRIPT` 'deneme' paketi inner = 832 bayt (8'in katı = Blowfish blok).
+
+### Kalan (oto-yükleyici için)
+- Blowfish key'i kesinleştir: ya madCrypt Blowfish'i decompile'dan BİREBİR reimplement et (endian/SwapDword dahil),
+  ya da çalışan werp/kontrolpanel'de `mc_SetPassword`'ü Frida ile hook'layıp key'i canlı yakala.
+- Serialization (ScrDataStorage string düzeni) çözülen örnekten okunacak.
+- Kurulum: SIRKET.FDB.SCRIPT'e satır (PAKET_DATA + KORUMA=0) — **önce yedek**, Wolvox kapalı, kopyada test.
