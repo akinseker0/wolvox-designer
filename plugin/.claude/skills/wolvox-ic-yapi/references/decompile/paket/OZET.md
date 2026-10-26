@@ -61,3 +61,23 @@ PAKET_DATA = base64( MadSifrele(...) ) → yani dışta ekstra base64 var: **bas
   ya da çalışan werp/kontrolpanel'de `mc_SetPassword`'ü Frida ile hook'layıp key'i canlı yakala.
 - Serialization (ScrDataStorage string düzeni) çözülen örnekten okunacak.
 - Kurulum: SIRKET.FDB.SCRIPT'e satır (PAKET_DATA + KORUMA=0) — **önce yedek**, Wolvox kapalı, kopyada test.
+
+## ✅ ÇÖZÜLDÜ (Frida ile canlı doğrulama) — tam encode/decode tarifi
+Frida ile `mc_SetPassword` (0x7de00c) ve `mc_cryptBuf` (0x7de114) hook'landı; gerçek key + plaintext + ciphertext yakalandı.
+- **Blowfish key = ANSI `{AE4BA909-DF2C-43AC-B01A-A24D77C362BE}`** (38 bayt, süslü parantezli).
+- **Blowfish = standart, ECB, big-endian blok** (pi sabitleri mc_P.bin/mc_S.bin). Kendi Python impl'im yakalanan
+  CIPHER'ı **byte-byte üretti (round-trip=True)** → encode/decode kesin.
+- **Bir bölümün (section) tam yapısı:**
+  `base64( Blowfish_ECB( zlib( "{GUID}|" + zlib( TPF0_TScrDataStorage ) ) , key=GUID ) )`
+  (mc_Encrypt şifrelemeden önce 8'in katına padding ekler: pad byte = pad sayısı.)
+- **TScrDataStorage = TPF0 (DFM) binary**; `dfm.py` ile parse edilir/kurulur. Alanlar:
+  `DataStores`, `ScriptStores` (BLKODU, CompBaseName=form sınıfı ör 'TAnaF', Description, ScriptType='stForm'/'stReport'...,
+  State, **ScriptEventStores**: EventName ör 'OnActivate'/'OnCalcFields', **AfterScript**=Pascal kodu / BeforeScript),
+  `Generator`, `Params`, `Companys`, `FormEventStores`.
+- Paket çok-bölümlü: script bölümü + `TABLO=<base64 XML>` (DB tablo/güncelleme) bölümleri; her biri ayrı base64.
+- Referans örnek (yakalanmış): wvx/cap/PLAIN_0.bin (zlib), CIPHER_0.bin, KEY_0.bin; TPF0 = zlib içinden.
+
+### Oto-yükleyici inşası (RE bitti, kalan sadece kod)
+1. TPF0 TScrDataStorage YAZICI: kullanıcı script'i + hedef form (CompBaseName) + olay (EventName) + AfterScript ile doldur.
+2. Sarmala: zlib(TPF0) → "{GUID}|"+o → zlib → Blowfish(GUID,ECB,pad) → base64 → bölüm(ler) → paket dosyası.
+3. Kullanıcı Wolvox "İçeri Aktar" ile alır (DB'ye Wolvox yazar; biz DB'ye DOKUNMAYIZ).
