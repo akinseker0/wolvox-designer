@@ -111,6 +111,10 @@ def generate(form_cls: str, grid_name: str, dataset_name: str,
   --> Grid SQL'i ve veritabanı DEĞİŞMEZ. Calc field çalışma anında hesaplanır.
   Kurulum: Tanımlar -> Script Paket İşlemleri -> bu formu ({form_cls}) seç,
            kodu yapıştır, 'oncreate/onshow' (After) ve dataset OnCalcFields (After) olarak bağla.
+  NOT (decompile ile doğrulandı): Bu calc kolon Excel'e aktar / yazdır / HTML / XML çıktılarına
+  TAŞINIR (grid Column.Field okunur). Ancak AYRI FastReport (.arp) raporları kendi SQL/alan setini
+  kullandığından oraya GEÇMEZ; basılı özel raporda gerekiyorsa raporun tasarımına/SQL'ine eklenmeli.
+  API (CreateField/OnCalcFields/GridColumnAdd/SQLCalistir1) werp.exe decompile ile doğrulanmıştır.
 ============================================================ }}
 
 // (1) Dataset AÇILMADAN ÖNCE çağrılmalı: form oncreate/onshow (Before/After)

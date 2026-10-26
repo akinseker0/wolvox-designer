@@ -8,7 +8,16 @@ OnClick işi şablonlardan seçilir:
   - serbest : kullanıcının yazdığı Pascal gövdesi
 
 [FIELD] yer tutucuları, verilen dataset'in aktif (seçili) kaydının alanına çözülür.
-API imzaları werp.exe'den alınmıştır; Wolvox'ta bağlama test edilmelidir.
+
+API imzaları + bağlama mekanizması werp.exe DECOMPILE ile doğrulandı (references/decompile/script-olay):
+  * ToolButtonAdd butonu kurar ve içeride SetEventMethod(button,'OnClick', metodAdi) çağırır.
+  * SetEventMethod metod adını BAĞLAMA ANINDA script tablosunda arar; çözemezse SESSİZCE bağlamaz
+    (hata vermez). Bu yüzden iki kurala uyulur ki "buton çalışmıyor" bug'ı olmasın:
+      BUG1: OnClick handler'ı paketin TOP-LEVEL procedure'u olmalı ve buton oluşturma, handler
+            kayıtlıyken (oncreate/onshow After) yapılmalı. Bu üreteç ikisini de sağlar.
+      BUG2: Buton yeni bir form AÇIYORSA (AsFormCreate), o formdaki butonu doğrudan OnClick ile bağla;
+            form MODAL ise işi çağırana bırak (buton ModalResult verip kapansın) — aksi halde
+            PostMessage tabanlı olaylar modal döngü bitene kadar işlenmez (buton 'ancak form kapanınca' çalışır).
 """
 from __future__ import annotations
 import re
@@ -99,11 +108,17 @@ def generate(form_cls: str, caption: str, proc_suffix: str,
   İş     : {action}
   Kurulum: Tanımlar -> Script Paket İşlemleri -> {form_cls} seç, kodu yapıştır,
            'oncreate/onshow' (After) olarak bağla (buton bir kez oluşturulur).
+
+  DİKKAT (decompile ile doğrulandı): OnClick, {onclick} top-level procedure'üne bağlanır.
+  Bağlama bu formun oncreate/onshow (After) kancasında yapılmalı — böylece buton da handler da
+  hazırken SetEventMethod metodu çözebilir. Aksi halde buton görünür ama tıklayınca hiçbir şey olmaz.
 ============================================================ }}
 
 // Butona basınca çalışır
 procedure {onclick}(Sender: TObject);
 begin
+  // İsteğe bağlı yetki kontrolü (gerekmiyorsa sil):
+  // if not YetkiKontrol('OZEL_ISLEM', True) then Exit;
 {conn_note}{body}
 end;
 
