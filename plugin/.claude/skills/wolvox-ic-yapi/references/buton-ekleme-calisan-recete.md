@@ -88,7 +88,15 @@ değiştirerek **içe-aktarılabilir paket** üretir (DB'ye dokunmaz; Wolvox "İ
 Paket içi iki store (TPF0 `TScrDataStorage`):
 - **CLASSLIST** store: `CompBaseName`=<FormSınıfı>, `EventName`=OnActivate, `AfterScript` = olay gövdesi.
   Saklanan AfterScript biçimi = `begin <ifadeler>` (sonda `end.` **YOK**; Wolvox Compile `End;` ekler).
-- **GENELSCRIPT** store: `Data` = top-level handler'lar (tam program: `... begin ... end.`).
+- **GENELSCRIPT** store: `Data` = top-level handler prosedür(ler)i; sadece `procedure ...; ... end;`
+  (ana `begin end.` bloğu YOK; aaa çalışan paketinde ve buttongen çıktısında böyle).
+
+⚠ **KRİTİK (Wolvox'ta canlı doğrulandı):** GENELSCRIPT store **DÜZ global-metot store'u** olmalı —
+`ScriptType=stCustomReport` ve `ScriptEventStores` **OLMAMALI**. stCustomReport'lu GENELSCRIPT metodu
+global **kaydetmez** → buton görünür ama tıklanınca çalışmaz (SetEventMethod sessizce bağlamaz; BUG1).
+Doğru yapılı şablon: repoda `template_buton.asspack` (kullanıcının çalışan paketinden türetildi,
+lisans/kullanıcı boşaltıldı — repoda gizli bilgi yok). LISANS/PCUSER build anında kullanıcının
+çalışan paketinden `extract_license` ile doldurulur (içe aktarma lisans kontrolünü geçsin diye).
 
 Byte-level çapalar: AfterScript için `b'AfterScript'`; GENELSCRIPT Data için `b'GENELSCRIPT'`
 (DataName değeri) sonrası ilk tip-12 uzun string. Şablonda `CompBaseName` ilk eşleşme CLASSLIST

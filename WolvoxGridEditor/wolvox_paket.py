@@ -193,11 +193,26 @@ def tpf0_set_scripts(tpf0: bytes, *, form_cls: str = None, event: str = None,
     return out
 
 
+def extract_license(path: str):
+    """Bir .asspack'ten (LISANS_b64, PCUSER_b64) çıkarır — temiz şablona kullanıcının lisansını
+    eklemek için. Temiz şablonda bunlar boştur; kullanıcının çalışan bir paketinden alınır."""
+    f = decode_asspack(path)['fields']
+    return f.get('LISANS', ''), f.get('PCUSER', '')
+
+
 def build_asspack2(template_path: str, out_path: str, *, paket_adi: str,
                    after_script: str, genel_script: str, form_cls: str,
-                   event: str = "OnActivate", description: str = None) -> str:
+                   event: str = "OnActivate", description: str = None,
+                   lisans_b64: str = None, pcuser_b64: str = None) -> str:
     """Şablonu klonlayıp HEM CLASSLIST olay script'ini HEM GENELSCRIPT handler'ını yamalar.
-    Buton/kolon gibi 'handler + olay gövdesi' gerektiren işlemler için. DB'ye dokunmaz."""
+    Buton/kolon gibi 'handler + olay gövdesi' gerektiren işlemler için. DB'ye dokunmaz.
+
+    ÖNEMLİ: Şablonun GENELSCRIPT store'u DÜZ global-metot store'u olmalı (stCustomReport/
+    ScriptEventStores'suz); aksi halde handler kaydolmaz (SetEventMethod bulamaz) ve buton
+    görünür ama tıklanınca çalışmaz. Repodaki template_buton.asspack bu doğru yapıdadır.
+
+    lisans_b64/pcuser_b64 verilmezse şablonunki kullanılır (temiz şablonda boş). Kullanıcının
+    çalışan paketinden extract_license ile alınıp geçilir ki içe aktarma lisans kontrolünü geçsin."""
     t = decode_asspack(template_path)
     xml = t['xml']
     m = re.search(r'<PAKET_DATA><!\[CDATA\[([0-9A-Fa-f]+)\]\]></PAKET_DATA>', xml)
@@ -213,6 +228,8 @@ def build_asspack2(template_path: str, out_path: str, *, paket_adi: str,
     newkod = "{" + str(uuid.uuid4()).upper() + "}"
     xml = re.sub(r'(\bPAKET_KODU=")[^"]*(")',
                  lambda mm: mm.group(1) + newkod + mm.group(2), xml, count=1)
-    data = _encode_asspack(xml, t['fields']['LISANS'], t['fields']['PCUSER'])
+    lis = lisans_b64 if lisans_b64 is not None else t['fields'].get('LISANS', '')
+    puc = pcuser_b64 if pcuser_b64 is not None else t['fields'].get('PCUSER', '')
+    data = _encode_asspack(xml, lis, puc)
     open(out_path, 'wb').write(data)
     return out_path
