@@ -167,3 +167,52 @@ def build_asspack(template_path: str, out_path: str, *, paket_adi: str, script: 
     data = _encode_asspack(xml, t['fields']['LISANS'], t['fields']['PCUSER'])
     open(out_path, 'wb').write(data)
     return out_path
+
+
+def tpf0_set_scripts(tpf0: bytes, *, form_cls: str = None, event: str = None,
+                     after_script: str = None, genel_script: str = None,
+                     description: str = None) -> bytes:
+    """İki script'i birden yamalar:
+       - CLASSLIST olay AfterScript (olay gövdesi: 'begin <ifadeler>', Compile End; ekler)
+       - GENELSCRIPT Data (top-level handler'lar, tam program)
+    Çapa: AfterScript için b'AfterScript'; GENELSCRIPT Data için b'GENELSCRIPT' DataName değerinden
+    sonraki ilk tip-12 uzun string."""
+    out = tpf0
+    if form_cls is not None:
+        out = _patch_shortstr(out, b'CompBaseName', form_cls.encode('cp1254'))
+    if event is not None:
+        out = _patch_shortstr(out, b'EventName', event.encode('cp1254'))
+    if description is not None:
+        out = (_patch_shortstr(out, b'Description', description.encode('cp1254'))
+               if (b'Description\x06' in out)
+               else _patch_longstr_after(out, b'Description', description.encode('cp1254')))
+    if after_script is not None:
+        out = _patch_longstr_after(out, b'AfterScript', after_script.encode('cp1254'))
+    if genel_script is not None:
+        out = _patch_longstr_after(out, b'GENELSCRIPT', genel_script.encode('cp1254'))
+    return out
+
+
+def build_asspack2(template_path: str, out_path: str, *, paket_adi: str,
+                   after_script: str, genel_script: str, form_cls: str,
+                   event: str = "OnActivate", description: str = None) -> str:
+    """Şablonu klonlayıp HEM CLASSLIST olay script'ini HEM GENELSCRIPT handler'ını yamalar.
+    Buton/kolon gibi 'handler + olay gövdesi' gerektiren işlemler için. DB'ye dokunmaz."""
+    t = decode_asspack(template_path)
+    xml = t['xml']
+    m = re.search(r'<PAKET_DATA><!\[CDATA\[([0-9A-Fa-f]+)\]\]></PAKET_DATA>', xml)
+    tpf0 = paket_data_decode(m.group(1))
+    tpf0 = tpf0_set_scripts(tpf0, form_cls=form_cls, event=event,
+                            after_script=after_script, genel_script=genel_script,
+                            description=description)
+    new_hex = paket_data_encode(tpf0)
+    xml = xml[:m.start(1)] + new_hex + xml[m.end(1):]
+    xml = re.sub(r'(<Original[^>]*\bPAKET_ADI=")[^"]*(")',
+                 lambda mm: mm.group(1) + paket_adi + mm.group(2), xml, count=1)
+    import uuid
+    newkod = "{" + str(uuid.uuid4()).upper() + "}"
+    xml = re.sub(r'(\bPAKET_KODU=")[^"]*(")',
+                 lambda mm: mm.group(1) + newkod + mm.group(2), xml, count=1)
+    data = _encode_asspack(xml, t['fields']['LISANS'], t['fields']['PCUSER'])
+    open(out_path, 'wb').write(data)
+    return out_path

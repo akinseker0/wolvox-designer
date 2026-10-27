@@ -40,6 +40,8 @@ begin
 - **Olay gövdesinde form referansı = `Sender`** (olay parametresi). `This`/`Self`/`Screen.ActiveForm` DEĞİL.
   `This` bu motorda tanımlı değil; `Screen.ActiveForm` öndeki yanlış formu (ör. script tasarımcısı) verir.
 - **Bağlantı değişkeni = `Wolvox_DB`** (`Conn` değil). Örn: `QueryCreate(Wolvox_DB, 'SELECT ...')`.
+- **GENELSCRIPT handler'ında `Sender` = tıklanan BUTON** (form değil!). Formu
+  `GetParentForm(TControl(Sender), True): TCustomForm` ile al, sonra `FindComponent(...)`.
 - **Paket olay-script'inde top-level `procedure` OLMAZ**: Compile (`AsScriptU.TPSPaket.Compile`) kodu
   `_Script_After` gövdesi olarak sarar; top-level procedure → `(2:1) BEGIN expected`. Handler bu yüzden
   GENELSCRIPT'e konur. (Bkz. `script-ortam-kurallari.md`.)
@@ -52,6 +54,48 @@ begin
 - Dedup: eklenen TToolButton forma ait DEĞİL → hem `Sender.FindComponent` hem `ToolBar1.FindComponent`
   ile kontrol et; formun `Tag`'ine güvenme (önbellekteki form örneğinde kalır, buton kaybolsa da).
 - SQL sonucu gösterirken `VarToStr` yok → `QueryCreate(...).FieldByName('...').AsString` kullan.
+
+## Gerçek iş yapan örnek: seçili cari bakiyesi
+
+GENELSCRIPT'teki `Btn_Ozel_Click`'i bununla değiştir (onactivate After / buton kurma kısmı aynı kalır).
+Alan eşlemesi (şemadan doğrulandı): CARI.BLKODU → CARIHR.BLCRKODU; bakiye = `SUM(KPB_BTUT - KPB_ATUT)`,
+`SILINDI=0`. Seçili cari formun `CariHr_Q` (SELECT * FROM CARI) dataset'inin aktif kaydıdır.
+
+```pascal
+procedure Btn_Ozel_Click(Sender: TObject);
+var frm: TObject; ds: TDataSet; q: TDataSet; crk, unvan, sonuc: string;
+begin
+  frm := GetParentForm(TControl(Sender), True);   // Sender = buton -> formu bul
+  if frm = nil then begin MesajBilgi('Form bulunamadi', nil); Exit; end;
+  ds := TDataSet(TComponent(frm).FindComponent('CariHr_Q'));
+  if (ds = nil) or ds.IsEmpty then begin MesajBilgi('Secili cari yok', nil); Exit; end;
+  crk := ds.FieldByName('BLKODU').AsString;           // CARI.BLKODU
+  unvan := ds.FieldByName('TICARI_UNVANI').AsString;
+  q := QueryCreate(Wolvox_DB,
+       'SELECT SUM(KPB_BTUT - KPB_ATUT) AS BAKIYE FROM CARIHR WHERE BLCRKODU=' + crk + ' AND SILINDI=0');
+  if (q <> nil) and (not q.IsEmpty) then sonuc := q.FieldByName('BAKIYE').AsString else sonuc := '0';
+  MesajBilgi(unvan + #13#10 + 'Bakiye (KPB): ' + sonuc, nil);
+end;
+```
+
+## Otomatik paket (.asspack) üretme — elle yapıştırmadan içe aktarma
+
+`wolvox_paket.py` (Blowfish/madCrypt çözülmüş) bir şablon `.asspack`'i klonlayıp script yükünü
+değiştirerek **içe-aktarılabilir paket** üretir (DB'ye dokunmaz; Wolvox "İçe Aktar" ile alır).
+`build_asspack2(...)` HEM CLASSLIST olay `AfterScript`'ini HEM `GENELSCRIPT` `Data`'sını yamalar.
+**Wolvox'ta doğrulandı (2026-10-27): import → derle → çalış.**
+
+Paket içi iki store (TPF0 `TScrDataStorage`):
+- **CLASSLIST** store: `CompBaseName`=<FormSınıfı>, `EventName`=OnActivate, `AfterScript` = olay gövdesi.
+  Saklanan AfterScript biçimi = `begin <ifadeler>` (sonda `end.` **YOK**; Wolvox Compile `End;` ekler).
+- **GENELSCRIPT** store: `Data` = top-level handler'lar (tam program: `... begin ... end.`).
+
+Byte-level çapalar: AfterScript için `b'AfterScript'`; GENELSCRIPT Data için `b'GENELSCRIPT'`
+(DataName değeri) sonrası ilk tip-12 uzun string. Şablonda `CompBaseName` ilk eşleşme CLASSLIST
+store'u (ikincisi GENELSCRIPT'in `TSafScript`'i — ona dokunma).
+
+**Önemli:** `OnActivate` her aktifleşmede (açılış, **filtreleme**, kapanış) tekrar çalışır →
+olay gövdesinde mutlaka guard olmalı (buton: `FindComponent`; kolon: `FindField`).
 
 ## buttongen üreteci için not
 `buttongen.py` çıktısı `This.FindComponent` + tek parça `…end.` üretiyor; bu, PAKET olay-store'unun
