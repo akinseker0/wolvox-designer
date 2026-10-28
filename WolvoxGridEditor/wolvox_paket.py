@@ -102,7 +102,7 @@ def paket_data_decode(hexval: str) -> bytes:
 # --- TPF0 string alan yaması (CompBaseName / EventName / AfterScript / Description) ---
 def _patch_shortstr(tpf0: bytes, field: bytes, newval: bytes) -> bytes:
     # ...<field>\x06<len><val>...  (type 6 = kısa ansi string)
-    m = re.search(re.escape(field) + rb'\x06(.)', tpf0)
+    m = re.search(re.escape(field) + rb'\x06(.)', tpf0, re.DOTALL)  # DOTALL: len bayti 0x0A (10, 'OnActivate') de eslessin
     if not m: return tpf0
     ln = tpf0[m.end()-1]
     start = m.end(); old = tpf0[start:start+ln]
