@@ -64,9 +64,16 @@ Reçete ekranından normal silinebilir; ya da SQL:
 `DELETE FROM BASIT_URETIM_PRC_KAYNAK WHERE BLMASKODU=X; DELETE FROM BASIT_URETIM_PRC_HEDEF WHERE BLMASKODU=X; DELETE FROM BASIT_URETIM_PRC WHERE BLKODU=X;`
 
 ## Servis Fişi → Üretim Reçetesi tarifi (TK_ServisF butonu)
-İlk SERVISHR satırı (SIRA_NO) = mamul → PRC + HEDEF; kalanlar = malzeme → KAYNAK.
-`RECETE_TIPI=1`, benzersiz `URETIM_KODU='SRV'+SERVIS_NO+'-'+<PRC.BLKODU>`.
-TR locale uyarısı: `TField.AsString` ondalığı **virgüllü** verir → SQL'e koymadan önce `,`→`.`
-(script'te `Dot()`); metin alanlarında tek tırnak için `EscQ()` (`'`→`''`).
+İlk ürün = mamul → PRC + HEDEF; kalanlar = malzeme → KAYNAK. **`RECETE_TIPI=2`** (ana liste tipi),
+benzersiz `URETIM_KODU='SRV'+SERVIS_NO+'-'+<PRC.BLKODU>`.
+- **Ürünleri ekrandaki grid dataset'inden oku, taze SQL'den DEĞİL:** TK_ServisF ürün grid'i
+  `DBGridHR` → **`ServisHr_Ds`** (bellek-içi). `SELECT ... FROM SERVISHR WHERE BLMASKODU=...`
+  kullanırsan **fiş kaydedilmemişse 0 satır** döner ("en az 2 ürün" uyarısı yanlış tetiklenir).
+  `det:=TDataSet(frm.FindComponent('ServisHr_Ds')); det.First; while not det.Eof ...` ile gez.
+- **Hizmet/işçilik satırlarını atla:** `if det.FieldByName('STOKKODU').AsString <> '' then` — stok
+  kartı olmayan satır reçete malzemesi olamaz (ana liste de geçerli STOK kaynak ister).
+- TR locale: `TField.AsString` ondalığı **virgüllü** → `,`→`.` (`Dot()`); metin tek tırnak `EscQ()` (`'`→`''`).
+- BLKODU: `NewKodu(...,'BASIT_URETIM_PRC(_HEDEF/_KAYNAK)_GEN',1)`.
 Çalışan script: repoda yok; prototip `servis_recete.asspack` (build: scratchpad `recete_build.py`).
-Durum: **şema + app SQL ile doğrulandı, yerel DB'de uçtan uca test edildi**; canlıda buton tıkı kullanıcı testinde.
+Durum: şema + app SQL + yerel uçtan uca test ile doğrulandı; **canlıda** tip/Result:=/ServisHr_Ds
+düzeltmeleri kullanıcıyla iterasyonla çözüldü (son görünürlük testi sürüyor).
