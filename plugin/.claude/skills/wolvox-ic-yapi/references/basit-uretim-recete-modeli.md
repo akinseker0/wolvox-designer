@@ -27,25 +27,25 @@ Kaynak: yerel `WOLVOX.FDB` şeması + werp.exe string'lerinden çıkarılan kart
 
 İki tabloda da BLKODU PK (UNIQUE). `BLMASKODU` = PRC.BLKODU (detay bağı).
 
-## RECETE_TIPI değerleri (werp.exe filtre string'lerinden — DOĞRULANMIŞ)
-Kart iki tiple de açılabiliyor (`K_BasitUretimPrcU`: `WHERE BLKODU=:P1 AND RECETE_TIPI=1` ve `=2`).
-Hangi tipin NEREDE göründüğü, forma gömülü base WHERE ile belirlenir:
-- **`RECETE_TIPI=2` → ANA REÇETE LİSTESİ** (`F_BasitUretimPrcU` → TF_BasitUretimPrcF):
-  `WHERE BLKODU>0 AND RECETE_TIPI=2`. Kullanıcının "Basit Üretim Reçeteleri" ekranında gördüğü,
-  yeniden kullanılabilir reçeteler **tip 2**. **Servis→reçete bunu kullanır.**
-- `RECETE_TIPI=1` → arama/seçim formu (`A_BasitUretimPrcU`): `WHERE BLKODU>0 AND RECETE_TIPI=1`
-  (üretim/sipariş bağlarken reçete seçimi bağlamı).
-> UYARI: Tip 1 yazarsan kayıt oluşur ama ana reçete listesinde **GÖRÜNMEZ** (liste tip 2 filtreli).
-> Canlı Wolvox'ta görülüp düzeltildi. Ana liste ayrıca malzeme (KAYNAK) satırlarından en az
-> birinin geçerli bir STOK kartına (`BLSTKODU ∈ STOK`) denk gelmesini şart koşar — salt hizmet satırı yetmez.
+## RECETE_TIPI değerleri (werp.exe + CANLI gözlemle DOĞRULANMIŞ)
+İki ayrı ekran, tek tabloyu (BASIT_URETIM_PRC) RECETE_TIPI ile ayırır:
+- **`RECETE_TIPI=1` → normal ÜRETİM REÇETESİ** (malzeme → mamul). **Servis→reçete bunu kullanır.**
+- **`RECETE_TIPI=2` → "Üretim (Parçalama)"** (sökme: mamul → parça). `F_BasitUretimPrcU` →
+  `WHERE BLKODU>0 AND RECETE_TIPI=2` aslında **Parçalama** liste formudur (`K_BasitUretimPrcU`
+  string'i: 'Üretim Parçalama'; menü 'Üretim (Parçalama)'). Arama formu `A_BasitUretimPrcU` tip 1.
+> CANLI DERS: tip 2 yazınca kayıt **Üretim Parçalama** ekranında göründü, normal Üretim Reçetesi'nde
+> görünmedi → doğru tip **1**. (werp.exe'de görünür olan liste string'i tip 2'ninki olduğu için
+> önce yanlışlıkla 2 seçilmişti; kullanıcı Parçalama'da görünce düzeltildi.)
+> Liste ayrıca malzeme (KAYNAK) satırlarından en az birinin geçerli STOK kartına
+> (`BLSTKODU ∈ STOK`) denk gelmesini şart koşar — salt hizmet/işçilik satırı yetmez.
 
 ## Wolvox'un gerçek SQL'leri (werp.exe string'leri)
 ```
 SELECT * FROM BASIT_URETIM_PRC WHERE BLKODU=:P1 AND RECETE_TIPI=1        -- kart başlık
 SELECT * FROM BASIT_URETIM_PRC_HEDEF  WHERE BLMASKODU=%d                 -- mamul
 SELECT * FROM BASIT_URETIM_PRC_KAYNAK WHERE BLMASKODU=%d                 -- malzemeler
--- ANA LİSTE (F_BasitUretimPrcU): tip 2 + en az 1 kaynağı geçerli STOK olan
-SELECT * FROM BASIT_URETIM_PRC WHERE BLKODU>0 AND RECETE_TIPI=2
+-- F_BasitUretimPrcU PARÇALAMA listesi (tip 2) — üretim listesi tip 1 ile simetrik:
+SELECT * FROM BASIT_URETIM_PRC WHERE BLKODU>0 AND RECETE_TIPI=2  -- (üretim için =1)
   AND (SELECT COUNT(*) FROM STOK WHERE BLKODU IN
        (SELECT BLSTKODU FROM BASIT_URETIM_PRC_KAYNAK WHERE BLMASKODU=BASIT_URETIM_PRC.BLKODU)) > 0
 DELETE FROM BASIT_URETIM_PRC        WHERE BLKODU=...        -- silme (geri alma)
@@ -64,7 +64,7 @@ Reçete ekranından normal silinebilir; ya da SQL:
 `DELETE FROM BASIT_URETIM_PRC_KAYNAK WHERE BLMASKODU=X; DELETE FROM BASIT_URETIM_PRC_HEDEF WHERE BLMASKODU=X; DELETE FROM BASIT_URETIM_PRC WHERE BLKODU=X;`
 
 ## Servis Fişi → Üretim Reçetesi tarifi (TK_ServisF butonu)
-İlk ürün = mamul → PRC + HEDEF; kalanlar = malzeme → KAYNAK. **`RECETE_TIPI=2`** (ana liste tipi),
+İlk ürün = mamul → PRC + HEDEF; kalanlar = malzeme → KAYNAK. **`RECETE_TIPI=1`** (normal Üretim Reçetesi; 2=Parçalama),
 benzersiz `URETIM_KODU='SRV'+SERVIS_NO+'-'+<PRC.BLKODU>`.
 - **Ürünleri ekrandaki grid dataset'inden oku, taze SQL'den DEĞİL:** TK_ServisF ürün grid'i
   `DBGridHR` → **`ServisHr_Ds`** (bellek-içi). `SELECT ... FROM SERVISHR WHERE BLMASKODU=...`
