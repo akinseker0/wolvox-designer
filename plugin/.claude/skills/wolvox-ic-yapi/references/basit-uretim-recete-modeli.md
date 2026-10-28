@@ -1,79 +1,61 @@
-# Basit Üretim Reçetesi — veri modeli (DOĞRULANMIŞ)
+# Basit Üretim Reçetesi — veri modeli (CANLI Wolvox'ta DOĞRULANMIŞ)
 
-Kaynak: yerel `WOLVOX.FDB` şeması + werp.exe string'lerinden çıkarılan kart/liste SQL'leri
-+ yerel DB'de uçtan uca test (kart açma sorguları birebir çalıştırıldı).
+Kaynak: yerel `WOLVOX.FDB` şeması + werp.exe string'lerinden çıkarılan liste/kart SQL'leri
++ yerel DB'de uçtan uca test + **canlı Wolvox'ta kullanıcı iterasyonu**.
 
-## İki AYRI altsistem — karıştırma
-| Konu | Tablolar | Form/Sınıf |
-|---|---|---|
-| **Reçete (BOM tanımı)** | `BASIT_URETIM_PRC` + `_HEDEF` + `_KAYNAK` | `F_BasitUretimPrcU` / `K_BasitUretimPrcU` |
-| Üretim **olayı** (sarf→mamul) | `BASIT_URETIM` + `BASIT_URETIMHR` | `F_BasitUretimU` / `K_BasitUretimU` |
+## ÜÇ farklı "üretim reçetesi"-benzeri ekran — KARIŞTIRMA
+| Ekran (menü) | Tablolar | Form/Sınıf | Ayırt eden |
+|---|---|---|---|
+| **Üretim Reçetesi** (normal) | `BASIT_URETIM` + `BASIT_URETIMHR` | `F_BasitUretimRctU` → TF_BasitUretimRctF | `BASIT_URETIM.DURUMU=1` = reçete |
+| **Üretim (Parçalama)** | `BASIT_URETIM_PRC` + `_HEDEF` + `_KAYNAK` | `F_BasitUretimPrcU` | `RECETE_TIPI=2` |
+| Üretim **olayı** (fiili üretim) | `BASIT_URETIM` + `BASIT_URETIMHR` | `K_BasitUretimU` | DURUMU=2,3 (üretildi) |
 
-"Basit Üretim Reçetesi" ekranı = PRC tabloları. **`BASIT_URETIM`/`HR`'ye yazarsan reçete ekranında
-"unknown" görünür ve kartı açılmaz** (ilk prototip bu yüzden bozuktu).
+> CANLI DERS (uzun iterasyonla bulundu): "Üretim Reçetesi" ekranı **BASIT_URETIM/HR** okur,
+> `BASIT_URETIM_PRC` DEĞİL. `_PRC`'ye ne yazarsan (hangi RECETE_TIPI olursa olsun) **Parçalama**
+> ekranında çıkar, normal Üretim Reçetesi'nde ASLA görünmez. Servis→reçete bu yüzden
+> BASIT_URETIM/HR'ye yazmalı. (`Prc`=Parçalama, `Rct`=Reçete form son eki.)
 
-## Reçete tabloları
-**`BASIT_URETIM_PRC`** (başlık, reçete başına 1 satır):
-- `BLKODU` (PK), `RECETE_TIPI` (SMALLINT), `URETIM_KODU` (**NOT NULL**, app'te benzersiz —
-  `SELECT COUNT(*) ... WHERE BLKODU<>%d AND URETIM_KODU=...` ile kontrol edilir),
-  `URETIM_ADI`, `HESAP` (VARCHAR4, `'KPB'`), `KAYIT_TARIHI`, `URETIM_MIKTARI`,
-  `URETIM_TARIHI`, `KAYDEDEN`, `BLRECETEKODU`, `DIGER_MALIYETLER`...
+## Üretim Reçetesi tabloları (hedef: normal Üretim Reçetesi)
+**`BASIT_URETIM`** (başlık, reçete başına 1 satır):
+- `BLKODU` (PK), `BLSTKODU` = **MAMUL** stok (>0 olmalı), **`DURUMU`=1** (=reçete; üretim olayı 2/3),
+  `RECETE_TIPI` (1), `URETIM_KODU` (benzersiz — `COUNT(*) WHERE BLKODU<>%d AND URETIM_KODU=..`),
+  `URETIM_TANIMI`, `MIKTARI`, `HESAP`('KPB'), `DEPO_ADI`, `KAYIT_TARIHI`, `ENTEGRASYON_YAPILDI`(0), `STOK_BLOKE`(0).
+- Not: aynı mamul stoğa 1 reçete ("Aynı stoğa ait kayıtlı reçete mevcut!").
 
-**`BASIT_URETIM_PRC_HEDEF`** (hedef = **mamul/çıktı**): `BLKODU` (PK), `BLMASKODU` (→PRC.BLKODU),
-`BLSTKODU`, `STOKKODU`, `STOK_ADI`, `BIRIMI`, `MIKTARI`, `URETILEN_MIKTAR`, `MALIYET_YUZDESI` (örn 100), `DEPO_ADI`.
+**`BASIT_URETIMHR`** (malzeme satırları = kalan ürünler): `BLKODU` (PK), `BLMASKODU`(→BASIT_URETIM.BLKODU),
+`BLSTKODU`, `STOKKODU`, `STOK_ADI`, `MIKTARI`, `BIRIMI`, **`DEPO_ADI`** (liste filtresi!), `SIRA_NO`, `MALIYET_TIPI`(0).
 
-**`BASIT_URETIM_PRC_KAYNAK`** (kaynak = **malzeme/girdi**): `BLKODU` (PK), `BLMASKODU` (→PRC.BLKODU),
-`BLSTKODU`, `STOKKODU`, `STOK_ADI`, `BIRIMI`, `MIKTARI`, `GEREKLI_MIKTAR`, `MALIYET_TIPI` (0), `FIYATI`, `DEPO_ADI`.
-
-İki tabloda da BLKODU PK (UNIQUE). `BLMASKODU` = PRC.BLKODU (detay bağı).
-
-## RECETE_TIPI değerleri (werp.exe + CANLI gözlemle DOĞRULANMIŞ)
-İki ayrı ekran, tek tabloyu (BASIT_URETIM_PRC) RECETE_TIPI ile ayırır:
-- **`RECETE_TIPI=1` → normal ÜRETİM REÇETESİ** (malzeme → mamul). **Servis→reçete bunu kullanır.**
-- **`RECETE_TIPI=2` → "Üretim (Parçalama)"** (sökme: mamul → parça). `F_BasitUretimPrcU` →
-  `WHERE BLKODU>0 AND RECETE_TIPI=2` aslında **Parçalama** liste formudur (`K_BasitUretimPrcU`
-  string'i: 'Üretim Parçalama'; menü 'Üretim (Parçalama)'). Arama formu `A_BasitUretimPrcU` tip 1.
-> CANLI DERS: tip 2 yazınca kayıt **Üretim Parçalama** ekranında göründü, normal Üretim Reçetesi'nde
-> görünmedi → doğru tip **1**. (werp.exe'de görünür olan liste string'i tip 2'ninki olduğu için
-> önce yanlışlıkla 2 seçilmişti; kullanıcı Parçalama'da görünce düzeltildi.)
-> Liste ayrıca malzeme (KAYNAK) satırlarından en az birinin geçerli STOK kartına
-> (`BLSTKODU ∈ STOK`) denk gelmesini şart koşar — salt hizmet/işçilik satırı yetmez.
-
-## Wolvox'un gerçek SQL'leri (werp.exe string'leri)
+## Wolvox'un gerçek SQL'leri (werp.exe string'leri — kritik filtreler)
 ```
-SELECT * FROM BASIT_URETIM_PRC WHERE BLKODU=:P1 AND RECETE_TIPI=1        -- kart başlık
-SELECT * FROM BASIT_URETIM_PRC_HEDEF  WHERE BLMASKODU=%d                 -- mamul
-SELECT * FROM BASIT_URETIM_PRC_KAYNAK WHERE BLMASKODU=%d                 -- malzemeler
--- F_BasitUretimPrcU PARÇALAMA listesi (tip 2) — üretim listesi tip 1 ile simetrik:
-SELECT * FROM BASIT_URETIM_PRC WHERE BLKODU>0 AND RECETE_TIPI=2  -- (üretim için =1)
-  AND (SELECT COUNT(*) FROM STOK WHERE BLKODU IN
-       (SELECT BLSTKODU FROM BASIT_URETIM_PRC_KAYNAK WHERE BLMASKODU=BASIT_URETIM_PRC.BLKODU)) > 0
-DELETE FROM BASIT_URETIM_PRC        WHERE BLKODU=...        -- silme (geri alma)
-DELETE FROM BASIT_URETIM_PRC_KAYNAK WHERE BLMASKODU=...
-DELETE FROM BASIT_URETIM_PRC_HEDEF  WHERE BLMASKODU=...
+-- LİSTE (F_BasitUretimRctU): mamul stok + seçili depoda malzemesi olan reçeteler
+SELECT U.*,S.* FROM BASIT_URETIM U [JOIN STOK S ON S.BLKODU=U.BLSTKODU ...]
+WHERE U.BLSTKODU>0
+  AND (SELECT COUNT(*) FROM BASIT_URETIMHR WHERE BLMASKODU=U.BLKODU AND DEPO_ADI=<seçili depo>)>0
+-- KART AÇMA (K_BasitUretimU): DURUMU filtreli -> DURUMU boşsa "kayıt bulunamadı"
+SELECT * FROM BASIT_URETIM WHERE BLKODU=:P1 AND DURUMU IN(1, ...)
+-- reçete bulma (D_SiparisU / K_BasitUretimOtoU): DURUMU=1 = reçete
+SELECT BLKODU FROM BASIT_URETIM WHERE BLSTKODU=%d AND DURUMU=1
 ```
-Liste formu yalnızca **en az 1 kaynak (malzeme) satırı olan** reçeteleri gösterir.
-
-## Generator'lar (BLKODU)
-Canlı DB'de: `BASIT_URETIM_PRC_GEN`, `BASIT_URETIM_PRC_HEDEF_GEN`, `BASIT_URETIM_PRC_KAYNAK_GEN`
-→ script'te `NewKodu(Wolvox_DB,'BASIT_URETIM_PRC_GEN',1)` vb. ile al.
-(Not: `BASIT_URETIM`/`HR` tablolarının generator'ı YOK → onlar MAX+1 ile yazılır.)
+İki kritik görünürlük/açılırlık şartı: **DURUMU=1** (kart açılır, "unknown" olmaz) ve
+**BASIT_URETIMHR.DEPO_ADI = listenin seçili deposu** (liste gösterir).
 
 ## Geri alma (silme)
-Reçete ekranından normal silinebilir; ya da SQL:
-`DELETE FROM BASIT_URETIM_PRC_KAYNAK WHERE BLMASKODU=X; DELETE FROM BASIT_URETIM_PRC_HEDEF WHERE BLMASKODU=X; DELETE FROM BASIT_URETIM_PRC WHERE BLKODU=X;`
+`DELETE FROM BASIT_URETIMHR WHERE BLMASKODU=X; DELETE FROM BASIT_URETIM WHERE BLKODU=X;`
+(Reçete ekranından normal de silinebilir.)
+
+## Üretim Parçalama (ayrı ekran — referans)
+`BASIT_URETIM_PRC`(başlık,URETIM_KODU NOT NULL)+`_HEDEF`(mamul)+`_KAYNAK`(malzeme), RECETE_TIPI=2.
+Liste `F_BasitUretimPrcU`: `WHERE BLKODU>0 AND RECETE_TIPI=2 AND (en az 1 KAYNAK geçerli STOK)`.
+Generator'ları: `BASIT_URETIM_PRC(_HEDEF/_KAYNAK)_GEN`.
 
 ## Servis Fişi → Üretim Reçetesi tarifi (TK_ServisF butonu)
-İlk ürün = mamul → PRC + HEDEF; kalanlar = malzeme → KAYNAK. **`RECETE_TIPI=1`** (normal Üretim Reçetesi; 2=Parçalama),
-benzersiz `URETIM_KODU='SRV'+SERVIS_NO+'-'+<PRC.BLKODU>`.
-- **Ürünleri ekrandaki grid dataset'inden oku, taze SQL'den DEĞİL:** TK_ServisF ürün grid'i
-  `DBGridHR` → **`ServisHr_Ds`** (bellek-içi). `SELECT ... FROM SERVISHR WHERE BLMASKODU=...`
-  kullanırsan **fiş kaydedilmemişse 0 satır** döner ("en az 2 ürün" uyarısı yanlış tetiklenir).
-  `det:=TDataSet(frm.FindComponent('ServisHr_Ds')); det.First; while not det.Eof ...` ile gez.
-- **Hizmet/işçilik satırlarını atla:** `if det.FieldByName('STOKKODU').AsString <> '' then` — stok
-  kartı olmayan satır reçete malzemesi olamaz (ana liste de geçerli STOK kaynak ister).
-- TR locale: `TField.AsString` ondalığı **virgüllü** → `,`→`.` (`Dot()`); metin tek tırnak `EscQ()` (`'`→`''`).
-- BLKODU: `NewKodu(...,'BASIT_URETIM_PRC(_HEDEF/_KAYNAK)_GEN',1)`.
-Çalışan script: repoda yok; prototip `servis_recete.asspack` (build: scratchpad `recete_build.py`).
-Durum: şema + app SQL + yerel uçtan uca test ile doğrulandı; **canlıda** tip/Result:=/ServisHr_Ds
-düzeltmeleri kullanıcıyla iterasyonla çözüldü (son görünürlük testi sürüyor).
+İlk stok ürünü = **mamul** → `BASIT_URETIM` (BLSTKODU=mamul, DURUMU=1); kalanlar = **malzeme** → `BASIT_URETIMHR`.
+- `RECETE_TIPI=1`, `DURUMU=1`, benzersiz `URETIM_KODU='SRV'+SERVIS_NO+'-'+<BLKODU>`.
+- **Ürünleri ekrandaki grid dataset'inden oku:** grid `DBGridHR` → **`ServisHr_Ds`** (bellek-içi).
+  `SELECT ... FROM SERVISHR WHERE BLMASKODU=..` kullanma → fiş kaydedilmemişse 0 satır döner.
+  `det.First; while not det.Eof ... det.Next`. Hizmet/işçilik satırlarını atla (`STOKKODU<>''`).
+- **DEPO_ADI'yı servis satırından taşı** (HR'ye) — liste depo filtresi için şart.
+- BLKODU: `NewKodu(...,'BASIT_URETIM_GEN'/'BASIT_URETIMHR_GEN',1)` (orijinal prototipte canlı OK).
+- TR locale: `AsString` virgüllü → `,`→`.` (`Dot()`); metin tek tırnak `EscQ()`. GENELSCRIPT fonksiyon
+  dönüşü `Result :=` (bkz. [[script-ortam-kurallari]]).
+Build: scratchpad `recete_build.py` → `servis_recete.asspack`. Yerel DB'de liste+kart sorgusuyla doğrulandı.
