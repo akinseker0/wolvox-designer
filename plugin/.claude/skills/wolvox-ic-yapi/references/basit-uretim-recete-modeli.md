@@ -27,19 +27,27 @@ Kaynak: yerel `WOLVOX.FDB` şeması + werp.exe string'lerinden çıkarılan kart
 
 İki tabloda da BLKODU PK (UNIQUE). `BLMASKODU` = PRC.BLKODU (detay bağı).
 
-## RECETE_TIPI değerleri (werp.exe'den)
-Kart iki tiple açılıyor: `... WHERE BLKODU=:P1 AND RECETE_TIPI=1` ve `=2`.
-- **1 = Üretim reçetesi** (malzeme → mamul) — normal durum.
-- 2 = ters/demontaj reçetesi (mamul → parça).
-Kart açma RECETE_TIPI ile filtrelendiği için **yanlış/boş tip → "listelenmiş kayıt bulunamadı"**.
+## RECETE_TIPI değerleri (werp.exe filtre string'lerinden — DOĞRULANMIŞ)
+Kart iki tiple de açılabiliyor (`K_BasitUretimPrcU`: `WHERE BLKODU=:P1 AND RECETE_TIPI=1` ve `=2`).
+Hangi tipin NEREDE göründüğü, forma gömülü base WHERE ile belirlenir:
+- **`RECETE_TIPI=2` → ANA REÇETE LİSTESİ** (`F_BasitUretimPrcU` → TF_BasitUretimPrcF):
+  `WHERE BLKODU>0 AND RECETE_TIPI=2`. Kullanıcının "Basit Üretim Reçeteleri" ekranında gördüğü,
+  yeniden kullanılabilir reçeteler **tip 2**. **Servis→reçete bunu kullanır.**
+- `RECETE_TIPI=1` → arama/seçim formu (`A_BasitUretimPrcU`): `WHERE BLKODU>0 AND RECETE_TIPI=1`
+  (üretim/sipariş bağlarken reçete seçimi bağlamı).
+> UYARI: Tip 1 yazarsan kayıt oluşur ama ana reçete listesinde **GÖRÜNMEZ** (liste tip 2 filtreli).
+> Canlı Wolvox'ta görülüp düzeltildi. Ana liste ayrıca malzeme (KAYNAK) satırlarından en az
+> birinin geçerli bir STOK kartına (`BLSTKODU ∈ STOK`) denk gelmesini şart koşar — salt hizmet satırı yetmez.
 
 ## Wolvox'un gerçek SQL'leri (werp.exe string'leri)
 ```
 SELECT * FROM BASIT_URETIM_PRC WHERE BLKODU=:P1 AND RECETE_TIPI=1        -- kart başlık
 SELECT * FROM BASIT_URETIM_PRC_HEDEF  WHERE BLMASKODU=%d                 -- mamul
 SELECT * FROM BASIT_URETIM_PRC_KAYNAK WHERE BLMASKODU=%d                 -- malzemeler
-SELECT * FROM BASIT_URETIM_PRC
-  AND (SELECT COUNT(*) FROM BASIT_URETIM_PRC_KAYNAK WHERE BLMASKODU=BASIT_URETIM_PRC.BLKODU)>0  -- liste: kaynağı olanlar
+-- ANA LİSTE (F_BasitUretimPrcU): tip 2 + en az 1 kaynağı geçerli STOK olan
+SELECT * FROM BASIT_URETIM_PRC WHERE BLKODU>0 AND RECETE_TIPI=2
+  AND (SELECT COUNT(*) FROM STOK WHERE BLKODU IN
+       (SELECT BLSTKODU FROM BASIT_URETIM_PRC_KAYNAK WHERE BLMASKODU=BASIT_URETIM_PRC.BLKODU)) > 0
 DELETE FROM BASIT_URETIM_PRC        WHERE BLKODU=...        -- silme (geri alma)
 DELETE FROM BASIT_URETIM_PRC_KAYNAK WHERE BLMASKODU=...
 DELETE FROM BASIT_URETIM_PRC_HEDEF  WHERE BLMASKODU=...
