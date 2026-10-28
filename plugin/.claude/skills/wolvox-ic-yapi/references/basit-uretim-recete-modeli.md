@@ -58,4 +58,6 @@ Generator'ları: `BASIT_URETIM_PRC(_HEDEF/_KAYNAK)_GEN`.
 - BLKODU: `NewKodu(...,'BASIT_URETIM_GEN'/'BASIT_URETIMHR_GEN',1)` (orijinal prototipte canlı OK).
 - TR locale: `AsString` virgüllü → `,`→`.` (`Dot()`); metin tek tırnak `EscQ()`. GENELSCRIPT fonksiyon
   dönüşü `Result :=` (bkz. [[script-ortam-kurallari]]).
-Build: scratchpad `recete_build.py` → `servis_recete.asspack`. Yerel DB'de liste+kart sorgusuyla doğrulandı.
+Üreteç: `WolvoxGridEditor/recetegen.py` — `generate("uretim"|"parcalama")` + `build_package(...)`.
+**Durum: "uretim" modu CANLI Wolvox'ta doğrulandı** (reçete normal Üretim Reçetesi ekranında görünüp açılıyor).
+`.asspack` dosyası lisans içerir → repoya commit'lenmez; lisans build'de kullanıcının paketinden (extract_license) gelir.
