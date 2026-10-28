@@ -35,6 +35,19 @@ end.
 - Hazır: `ShowMessage`, `MesajBilgi(msg,nil)`, `EncodeDate`, `Trunc`, `Abs`, `FormatFloat`, `IntToStr`, `Copy`, `IntToStr`, `try/except`.
 - Lisans/süre kontrolü deseni: `QueryCreate(Wolvox_DB,'SELECT CURRENT_DATE ... FROM RDB$DATABASE')` + `EncodeDate(yıl,ay,gün)` kıyas.
 
+## GENELSCRIPT fonksiyon dönüşü — `Result :=` (fonksiyon adına ATAMA YOK)
+GENELSCRIPT store'unda top-level `function` yazarken dönüş değeri **`Result :=`** ile verilir.
+Delphi'deki gibi fonksiyon adına atama (`EscQ := r;`) RemObjects Pascal Script'te **derlenmez**:
+derleyici adı "0 parametreli çağrı" sanar → paket içe aktarılırken
+**`[Error] (sat:süt): Invalid number of parameters`** verir ve o olay (ör. OnActivate) hiç çalışmaz
+(form açılmaz). Doğrusu:
+```
+function EscQ(s: string): string;
+begin ... Result := r; end;   // EscQ := r;  DEĞİL
+```
+(Not: top-level procedure/function YALNIZCA GENELSCRIPT store'unda olur; CLASSLIST olay gövdesi
+hâlâ inline `var...begin...end.` — bkz. üstteki YAPI kuralı ve [[buton-ekleme-calisan-recete]].)
+
 ## Designer üreteci için sonuç
 - `buttongen`/`colgen` **PAKET modunda** top-level procedure KULLANMAMALI. Buton/işlev:
   ya grid/dataset olayına (OnCalcFields) inline bağlanır, ya da ayrı bir UI akışı (ShowModal/ModalResult)
