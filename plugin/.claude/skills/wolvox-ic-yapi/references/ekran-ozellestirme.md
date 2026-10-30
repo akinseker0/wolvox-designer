@@ -49,23 +49,38 @@ begin
 end;
 ```
 
-### 2b. Panel/forma serbest buton (TButton / TsBitBtnAS)
-`uPSC_stdctrls`, `uPSC_controls`, `uPSC_forms` script'e açık → `TButton.Create(Owner)` ile oluşturulur, `Parent`, `Left/Top`, `Caption` atanır;
-`OnClick` bağlamak için **`SetEventMethod(Btn, 'OnClick', 'ProsedurAdi')`** [DOĞRULANDI: imza].
-```pascal
-// [DENENMEDİ]
-procedure YeniButonClick(Sender: TObject);
-begin
-  MesajBilgi('Tıklandı', nil);
-end;
+### 2b. Forma script'le kontrol ekleme — CANLIDA DOĞRULANMIŞ ne çalışıyor/çalışmıyor
+TK_ServisF OnActivate after-script'inde test edildi (2026-10). **Buton için `ToolButtonAdd` (bkz §2a) en güvenlisi.**
+Panel/label/etiket için generic `Create` çalışıyor AMA kurallar var:
 
-var B: TButton;
+| İşlem | Sonuç |
+|---|---|
+| `TPanel.Create(form)` + `.Parent := TWinControl(x)` + `.Align := alBottom` + `.Height` | ✅ ÇALIŞIR |
+| `TLabel.Create(form)` + `.Parent` + `.Left/.Top` + `.Caption` | ✅ ÇALIŞIR |
+| Oluşturulan kontrole `TComponent(x).Name := '...'` (isimle bulmak için) | ✅ ÇALIŞIR |
+| **`TEdit.Create(...)`** | ❌ **NIL döner → AV `00000000`** (textbox EKLENEMEZ) |
+| GENELSCRIPT'te **sayısal (Extended) DÖNÜŞLÜ `function`** | ❌ **AV `00000000`** (string-dönüşlü ya da inline kullan; Extended LOKAL değişken OK) |
+
+**Değer göstermek için desen (grid kolonu §3c yapılamadığında):** alt `TPanel(alBottom)` + iki `TLabel` + toolbar `ToolButtonAdd` butonu;
+butona basınca label.Caption güncelle. Guard: `if FindComponent('pnlX') <> nil then Exit` (panelin Name'iyle, tekrar eklemeyi önler).
+Çalışan üreteç: `WolvoxGridEditor/maliyetgen.py` (servis stok-maliyet label paneli, CANLIDA ÇALIŞTI).
+Not: label'ı satır-değişiminde OTOMATİK güncelleyemezsin (per-satır olay kancalanmıyor, §3c) → butonla tetiklenir.
+
+```pascal
+// [DOĞRULANDI: TLabel/TPanel/Name çalışır; TEdit AV verir]
+var pnl: TObject; lbl: TObject;
 begin
-  B := TButton.Create(This);
-  B.Parent := TWinControl(This.FindComponent('Panel4'));   // TK_FaturaF: satır butonlarının paneli
-  B.Left := 600; B.Top := 2; B.Width := 90; B.Caption := 'Özel İşlem';
-  SetEventMethod(B, 'OnClick', 'YeniButonClick');
-end;
+  if TComponent(Sender).FindComponent('pnlX') <> nil then Exit;
+  pnl := TPanel.Create(TComponent(Sender));
+  TControl(pnl).Parent := TWinControl(Sender);
+  TControl(pnl).Align := alBottom; TControl(pnl).Height := 26;
+  TComponent(pnl).Name := 'pnlX';
+  lbl := TLabel.Create(TComponent(Sender));
+  TControl(lbl).Parent := TWinControl(pnl);
+  TControl(lbl).Left := 12; TControl(lbl).Top := 6;
+  TLabel(lbl).Caption := 'Deger: -'; TComponent(lbl).Name := 'lblX';
+  // degeri sonra bir butonun handler'inda: TLabel(frm.FindComponent('lblX')).Caption := ...
+end
 ```
 
 ### 2c. Mevcut butonun davranışını değiştirmek
