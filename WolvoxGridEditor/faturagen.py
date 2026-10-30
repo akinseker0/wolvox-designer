@@ -1,0 +1,170 @@
+"""Servis Fişi → Satış Faturası ÜRETECİ — DOĞRULANMIŞ PAKET FORMATI.
+
+TK_ServisF (servis fişi) formuna, fişteki **ilk stok ürününü** (mamulü) bir SATIŞ FATURASINA
+(FATURA + FATURAHR) aktaran "Faturaya Aktar" butonu ekler.
+
+MODEL (yerel WOLVOX.FDB'deki 17 gerçek fatura + werp.exe liste/kart SQL'leriyle doğrulandı):
+  - FATURA (durumu=1 = satış) + FATURAHR. Kart: `SELECT * FROM FATURA WHERE BLKODU=:P1`.
+    Satış listesi filtresi: FATURA_DURUMU=1 AND SILINDI=0 AND IPTAL=0 AND (≥1 FATURAHR satırı).
+  - GÜVENLİ varsayılan: **CARIHRK_ISLE=0, STOKHRK_ISLE=0, GM_ENTEGRASYON=0, EFATURA_DURUM=0,
+    DOVIZ_KULLAN=0** → fatura listede görünür/açılır ama cari/stok/muhasebe bakiyesini İŞLEMEZ
+    (kullanıcı Wolvox'ta açıp işleyebilir), geri silinebilir. (Ham INSERT ile CARIHR/STOKHR
+    oluşmaz; bu yüzden entegrasyon bayrakları KAPALI tutulur — yoksa bakiye tutarsız olurdu.)
+  - Cari: SERVIS başlığından tam snapshot (BLCRKODU + CARIKODU + TICARI_UNVANI + ADI_SOYADI +
+    VERGI_NO + VERGI_DAIRESI + ILI + ILCESI + TEL1 + SUBE_KODU). Asıl bağ BLCRKODU.
+  - Ürün + fiyat/KDV: ilk SERVISHR satırından (BLSTKODU, STOKKODU, STOK_ADI, BIRIMI, MIKTARI,
+    KPB_FIYATI (KDV hariç), KDV_ORANI, DEPO_ADI). Tutarlar Pascal'da: ara=miktar*fiyat,
+    kdv=ara*oran/100, kdvli=ara+kdv; header TOPLAM_*_KPB = bu değerler.
+  - BLKODU: NewKodu 'FATURA_GEN' / 'FATURAHR_GEN'. FATURA_NO benzersiz ('SRV'+SERVIS_NO+'-'+BLKODU).
+  - Ürün ekrandaki ServisHr_Ds grid'inden okunur (fiş kaydedilmemiş olsa da çalışır);
+    hizmet/işçilik (STOKKODU boş) satırları atlanır. GENELSCRIPT dönüşü Result:=.
+    TR locale: AsString virgülü → DotF; sayı için NumF=DotF(FormatFloat); tek tırnak → EscQF.
+
+Ayrıntı: plugin/.claude/skills/wolvox-ic-yapi/references/servis-fatura-modeli.md
+"""
+from __future__ import annotations
+
+_GENEL = (
+"function EscQF(s: string): string;\r\n"
+"var i: Integer; r, c: string;\r\n"
+"begin\r\n"
+"  r := '';\r\n"
+"  for i := 1 to Length(s) do\r\n"
+"  begin\r\n"
+"    c := Copy(s, i, 1);\r\n"
+"    if c = '''' then r := r + '''''' else r := r + c;\r\n"
+"  end;\r\n"
+"  Result := r;\r\n"
+"end;\r\n\r\n"
+"function DotF(s: string): string;\r\n"
+"var i: Integer; r, c: string;\r\n"
+"begin\r\n"
+"  r := '';\r\n"
+"  for i := 1 to Length(s) do\r\n"
+"  begin\r\n"
+"    c := Copy(s, i, 1);\r\n"
+"    if c = ',' then r := r + '.' else r := r + c;\r\n"
+"  end;\r\n"
+"  Result := r;\r\n"
+"end;\r\n\r\n"
+"function NumF(x: Extended): string;\r\n"
+"begin\r\n"
+"  Result := DotF(FormatFloat('0.####', x));\r\n"
+"end;\r\n\r\n"
+"procedure Btn_Fatura_Click(Sender: TObject);\r\n"
+"var frm: TObject; det: TDataSet; srv: TDataSet;\r\n"
+"    servisNo, faturaNo, ftBL, hrBL: string;\r\n"
+"    crKodu, cariKodu, unvan, adsoy, sube: string;\r\n"
+"    vno, vdai, ili, ilce, tel: string;\r\n"
+"    blst, stkod, stad, birim, depo, araS, kdvtS, kdvliS, miktarS, fiyatS, kdvS: string;\r\n"
+"    miktar, fiyat, kdv, ara, kdvt, kdvli: Extended;\r\n"
+"begin\r\n"
+"  frm := GetParentForm(TControl(Sender), True);\r\n"
+"  if frm = nil then Exit;\r\n"
+"  det := TDataSet(TComponent(frm).FindComponent('ServisHr_Ds'));\r\n"
+"  if det = nil then begin MesajBilgi('Servis urun listesi (ServisHr_Ds) bulunamadi.', nil); Exit; end;\r\n"
+"  srv := TDataSet(TComponent(frm).FindComponent('Servis_Ds'));\r\n"
+"  if (srv = nil) or srv.IsEmpty then begin MesajBilgi('Servis fisi/cari bulunamadi.', nil); Exit; end;\r\n"
+"  crKodu   := srv.FieldByName('BLCRKODU').AsString;\r\n"
+"  cariKodu := srv.FieldByName('CARIKODU').AsString;\r\n"
+"  unvan    := srv.FieldByName('TICARI_UNVANI').AsString;\r\n"
+"  adsoy    := srv.FieldByName('ADI_SOYADI').AsString;\r\n"
+"  sube     := srv.FieldByName('SUBE_KODU').AsString;\r\n"
+"  servisNo := srv.FieldByName('SERVIS_NO').AsString;\r\n"
+"  vno  := srv.FieldByName('VERGI_NO').AsString;\r\n"
+"  vdai := srv.FieldByName('VERGI_DAIRESI').AsString;\r\n"
+"  ili  := srv.FieldByName('ILI').AsString;\r\n"
+"  ilce := srv.FieldByName('ILCESI').AsString;\r\n"
+"  tel  := srv.FieldByName('TEL1').AsString;\r\n"
+"  if crKodu = '' then begin MesajBilgi('Servis fisinde cari secili degil.', nil); Exit; end;\r\n"
+"  det.First;\r\n"
+"  while (not det.Eof) and (det.FieldByName('STOKKODU').AsString = '') do det.Next;\r\n"
+"  if det.Eof then begin MesajBilgi('Fiste stok urunu yok.', nil); Exit; end;\r\n"
+"  blst  := det.FieldByName('BLSTKODU').AsString;\r\n"
+"  stkod := det.FieldByName('STOKKODU').AsString;\r\n"
+"  stad  := det.FieldByName('STOK_ADI').AsString;\r\n"
+"  birim := det.FieldByName('BIRIMI').AsString;\r\n"
+"  depo  := det.FieldByName('DEPO_ADI').AsString;\r\n"
+"  miktar := det.FieldByName('MIKTARI').AsFloat;\r\n"
+"  fiyat  := det.FieldByName('KPB_FIYATI').AsFloat;\r\n"
+"  kdv    := det.FieldByName('KDV_ORANI').AsFloat;\r\n"
+"  if miktar = 0 then miktar := 1;\r\n"
+"  ara   := miktar * fiyat;\r\n"
+"  kdvt  := ara * kdv / 100;\r\n"
+"  kdvli := ara + kdvt;\r\n"
+"  if MesajYESNO('Bu fisin ILK urununu (' + stad + ') SATIS FATURASINA aktar? (cari: ' + unvan + adsoy + ')', 0, 0) <> 6 then Exit;\r\n"
+"  miktarS := NumF(miktar); fiyatS := NumF(fiyat); kdvS := NumF(kdv);\r\n"
+"  araS := NumF(ara); kdvtS := NumF(kdvt); kdvliS := NumF(kdvli);\r\n"
+"  ftBL := IntToStr(NewKodu(Wolvox_DB, 'FATURA_GEN', 1));\r\n"
+"  faturaNo := 'SRV' + servisNo + '-' + ftBL;\r\n"
+"  ExecSQL(Wolvox_DB,\r\n"
+"    'INSERT INTO FATURA (BLKODU,FATURA_DURUMU,BLCRKODU,CARIKODU,TICARI_UNVANI,ADI_SOYADI,FATURA_NO,TARIHI,VADESI,KAYIT_TARIHI,'\r\n"
+"    + 'VERGI_NO,VERGI_DAIRESI,ILI,ILCESI,TEL1,'\r\n"
+"    + 'KDV_ORANI,CARIHRK_ISLE,STOKHRK_ISLE,GM_ENTEGRASYON,DOVIZ_KULLAN,EFATURA_DURUM,SILINDI,IPTAL,FATURA_TIPI,KAYDEDEN,SUBE_KODU,'\r\n"
+"    + 'TOPLAM_ALT_KPB,TOPLAM_ARA_KPB,TOPLAM_KDV_KPB,TOPLAM_GENEL_KPB,HESAPLANAN_KDV_KPB,MIKTAR1_TOPLAM,MIKTAR2_TOPLAM) VALUES ('\r\n"
+"    + ftBL + ',1,' + crKodu + ','\r\n"
+"    + '''' + EscQF(cariKodu) + ''','\r\n"
+"    + '''' + EscQF(unvan) + ''','\r\n"
+"    + '''' + EscQF(adsoy) + ''','\r\n"
+"    + '''' + EscQF(faturaNo) + ''','\r\n"
+"    + 'CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,'\r\n"
+"    + '''' + EscQF(vno) + ''','\r\n"
+"    + '''' + EscQF(vdai) + ''','\r\n"
+"    + '''' + EscQF(ili) + ''','\r\n"
+"    + '''' + EscQF(ilce) + ''','\r\n"
+"    + '''' + EscQF(tel) + ''','\r\n"
+"    + kdvS + ',0,0,0,0,0,0,0,1,''SERVIS'','\r\n"
+"    + '''' + EscQF(sube) + ''','\r\n"
+"    + araS + ',' + araS + ',' + kdvtS + ',' + kdvliS + ',' + kdvtS + ',' + miktarS + ',' + miktarS + ')');\r\n"
+"  hrBL := IntToStr(NewKodu(Wolvox_DB, 'FATURAHR_GEN', 1));\r\n"
+"  ExecSQL(Wolvox_DB,\r\n"
+"    'INSERT INTO FATURAHR (BLKODU,BLFTKODU,BLSTKODU,STOKKODU,STOK_ADI,BIRIMI,BIRIMI_2,MIKTARI,MIKTARI_2,BIRIM_CARPANI,'\r\n"
+"    + 'KPB_FIYATI,KPB_KDV_HARICFY,KPB_IND_FIYAT,KPB_ARA_TUTAR,KPB_IND_TUTAR,KDV_ORANI,KDV_TUTARI,'\r\n"
+"    + 'KPB_TOPLAM_TUTAR,KPB_KDVLI_TUTAR,DEPO_ADI,SIRA_NO,KDV_DURUMU) VALUES ('\r\n"
+"    + hrBL + ',' + ftBL + ',' + blst + ','\r\n"
+"    + '''' + EscQF(stkod) + ''','\r\n"
+"    + '''' + EscQF(stad) + ''','\r\n"
+"    + '''' + EscQF(birim) + ''','\r\n"
+"    + '''' + EscQF(birim) + ''','\r\n"
+"    + miktarS + ',' + miktarS + ',1,'\r\n"
+"    + fiyatS + ',' + fiyatS + ',' + fiyatS + ',' + araS + ',' + araS + ',' + kdvS + ',' + kdvtS + ','\r\n"
+"    + araS + ',' + kdvliS + ','\r\n"
+"    + '''' + EscQF(depo) + ''',1,0)');\r\n"
+"  MesajBilgi('Satis faturasi olusturuldu. No: ' + faturaNo + Chr(13) + Chr(10)\r\n"
+"    + 'Genel toplam: ' + kdvliS + Chr(13) + Chr(10)\r\n"
+"    + '(Satis Faturalari ekraninda; cari/stok hareketi ISLENMEDI - gerekirse Wolvox''ta isleyin.)', nil);\r\n"
+"end;"
+)
+
+_AFTER = (
+"var tb: TObject; b: TObject;\r\n"
+"begin\r\n"
+"  tb := TComponent(Sender).FindComponent('ToolBar1');\r\n"
+"  if tb = nil then Exit;\r\n"
+"  if (TComponent(Sender).FindComponent('btnFatura') <> nil)\r\n"
+"     or (TComponent(tb).FindComponent('btnFatura') <> nil) then Exit;\r\n"
+"  b := ToolButtonAdd(tb, 'Btn_Fatura_Click', 'Faturaya Aktar');\r\n"
+"  if b <> nil then TComponent(b).Name := 'btnFatura';\r\n"
+)
+
+
+def generate(form_cls: str = "TK_ServisF", toolbar: str = "ToolBar1") -> dict:
+    """Servis fişi → satış faturası butonu için {genel_script, after_script} döndürür."""
+    after = _AFTER if toolbar == "ToolBar1" else _AFTER.replace("'ToolBar1'", "'%s'" % toolbar)
+    return {"genel_script": _GENEL, "after_script": after,
+            "form_cls": form_cls, "handler": "Btn_Fatura_Click", "button": "btnFatura",
+            "caption": "Faturaya Aktar"}
+
+
+def build_package(res: dict, out_path: str, *, template_path: str, paket_adi: str,
+                  lisans_b64: str = None, pcuser_b64: str = None) -> str:
+    """generate() çıktısından .asspack üretir. LISANS/PCUSER kullanıcının kendi çalışan paketinden
+    (extract_license) geçilir — repoya ASLA lisanslı paket commit'leme."""
+    import wolvox_paket as wp
+    return wp.build_asspack2(
+        template_path, out_path, paket_adi=paket_adi,
+        after_script=res["after_script"], genel_script=res["genel_script"],
+        form_cls=res["form_cls"], event="OnActivate",
+        description="Servis->Satis Faturasi (ilk urun)",
+        lisans_b64=lisans_b64, pcuser_b64=pcuser_b64,
+    )
