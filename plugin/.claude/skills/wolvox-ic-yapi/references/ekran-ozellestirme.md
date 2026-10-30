@@ -115,10 +115,19 @@ begin
 end;
 ```
 
-### 3c. Hesaplanmış sütun ekleme [DENENMEDİ]
-Dataset açıkken alan eklenemez; formun `oncreate` Before'unda (dataset açılmadan) `CreateField(..., True)` + dataset'in `OnCalcFields`
-olayının **After** kancasında değer ata, sonra `GridColumnAdd`. Dataset'ler kapalı/açık durumu forma göre değişir: önce `wv.py form` ile
-dataset'in olaylarına bak (örn. `FaturaHr_Ds.OnCalcFields = FaturaHr_DsCalcFields` zaten var).
+### 3c. Hesaplanmış sütun ekleme — ⚠ CANLIDA ÇALIŞMADI (bu build'de pratik değil)
+Teorik tarif: formun `oncreate` Before'unda `CreateField(..., True)` + dataset `OnCalcFields` After kancasında değer + `GridColumnAdd`.
+**Ama TK_ServisF/ServisHr_Ds üzerinde canlı Wolvox 9'da sistematik test edildi (2026-10) ve HİÇBİR kanca noktası işe yaramadı:**
+- **Form `OnActivate`** kancalanıyor (butonlar burada çalışıyor) AMA o an `ServisHr_Ds` **AÇIK** → `CreateField` yapılamaz (alan açık dataset'e eklenemez).
+- **Form `OnCreate`** paket script'ine **KANCALANMIYOR** (hiç tetiklenmedi — script sistemi forma OnCreate'ten sonra bağlanıyor). Yani "oncreate Before" yolu yok.
+- **Component/dataset olayları** (`ServisHr_Ds.BeforeOpen`, `.OnCalcFields`, `.AfterClose`) **KANCALANMIYOR** (CompBaseName=komponent adı denendi, tetiklenmedi). Yani değeri koyacağımız OnCalcFields After kancası kurulamıyor.
+- **OnActivate'te `ds.Close; CreateField; ds.Open`** → **istisna** (master-detail kısıtı; `ServisHr_Ds` detail olarak kapatılamıyor).
+- **Runtime `SetEventMethod(ds,'OnCalcFields',..)`** → werp **AV crash** `0x17143BC` (ayrıca mevcut native OnCalcFields'i ezer).
+
+**Sonuç:** Script paketiyle canlı hesaplanmış grid kolonu bu build'de pratik değil. Çapraz-tablo değeri göstermek için ÇALIŞAN yol:
+toolbar **BUTONU** (OnActivate'te eklenir, çalışır) → seçili/ilk satırın değerini `SQLCalistir1` ile çekip `MesajBilgi`/panelde göster
+(bkz. servis→reçete/fatura butonları). Grid'e kalıcı kolon istenirse Wolvox'un kendi grid özelleştirme/`.agr` düzeni (§3e) ya da
+AKINSOFT tarafı gerekir. (Değer için `OnCalcFields` şart; o da burada kancalanamıyor.)
 
 ### 3d. Grid'de en çok kullanılan olaylar (Wolvox'un kendi kullanımı) [DOĞRULANDI: 925 grid sayımı]
 `OnGetCellParams` 338 · `OnDblClick` 267 · `OnKeyPress` 250 · `OnCustomize` 157 · `OnEditButtonClick` 78 · `OnColExit` 31 · `OnKeyDown` 15 ·
