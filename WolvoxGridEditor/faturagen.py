@@ -15,7 +15,13 @@ MODEL (yerel WOLVOX.FDB'deki 17 gerçek fatura + werp.exe liste/kart SQL'leriyle
   - Ürün + fiyat/KDV: ilk SERVISHR satırından (BLSTKODU, STOKKODU, STOK_ADI, BIRIMI, MIKTARI,
     KPB_FIYATI (KDV hariç), KDV_ORANI, DEPO_ADI). Tutarlar Pascal'da: ara=miktar*fiyat,
     kdv=ara*oran/100, kdvli=ara+kdv; header TOPLAM_*_KPB = bu değerler.
-  - BLKODU: NewKodu 'FATURA_GEN' / 'FATURAHR_GEN'. FATURA_NO benzersiz ('SRV'+SERVIS_NO+'-'+BLKODU).
+  - BLKODU: NewKodu 'FATURA_GEN' / 'FATURAHR_GEN'.
+  - FATURA_NO = SAYAÇTAN üretilir (e-fatura kesilebilmesi için ŞART, servis no yazılmaz):
+    FATURAFISSAYAC'ta SAYACTIPI='SF' (satış faturası) sayacı bulunur → generator
+    'SAYAC_'+SAYACTIPI+'_'+BLKODU+'_GEN' (ör. SAYAC_SF_22_GEN) → NewKodu ile sıra →
+    no = BASINA_EKLE + sıfır-dolgu(sıra, BASAMAK_SAYISI) + SONUNA_EKLE (ör. 'SF00008').
+    FATURA.BLSAYACKODU = sayaç BLKODU, FATURA_SERI = sayaç serisi, ACIKLAMA = 'Servis Fisi: <no>'.
+    (FIRST/TOP yok → dialekt-nötr; generator adı dinamik → her kurulumda çalışır.)
   - Ürün ekrandaki ServisHr_Ds grid'inden okunur (fiş kaydedilmemiş olsa da çalışır);
     hizmet/işçilik (STOKKODU boş) satırları atlanır. GENELSCRIPT dönüşü Result:=.
     TR locale: AsString virgülü → DotF; sayı için NumF=DotF(FormatFloat); tek tırnak → EscQF.
@@ -51,9 +57,14 @@ _GENEL = (
 "begin\r\n"
 "  Result := DotF(FormatFloat('0.####', x));\r\n"
 "end;\r\n\r\n"
+"function Zp(s: string; n: Integer): string;\r\n"
+"begin\r\n"
+"  Result := s;\r\n"
+"  while Length(Result) < n do Result := '0' + Result;\r\n"
+"end;\r\n\r\n"
 "procedure Btn_Fatura_Click(Sender: TObject);\r\n"
-"var frm: TObject; det: TDataSet; srv: TDataSet;\r\n"
-"    servisNo, faturaNo, ftBL, hrBL: string;\r\n"
+"var frm: TObject; det: TDataSet; srv: TDataSet; sq: TDataSet;\r\n"
+"    servisNo, faturaNo, ftBL, hrBL, sayacBL, onek, sonek, seri, tip: string;\r\n"
 "    crKodu, cariKodu, unvan, adsoy, sube: string;\r\n"
 "    vno, vdai, ili, ilce, tel: string;\r\n"
 "    blst, stkod, stad, birim, depo, araS, kdvtS, kdvliS, miktarS, fiyatS, kdvS: string;\r\n"
@@ -96,9 +107,17 @@ _GENEL = (
 "  miktarS := NumF(miktar); fiyatS := NumF(fiyat); kdvS := NumF(kdv);\r\n"
 "  araS := NumF(ara); kdvtS := NumF(kdvt); kdvliS := NumF(kdvli);\r\n"
 "  ftBL := IntToStr(NewKodu(Wolvox_DB, 'FATURA_GEN', 1));\r\n"
-"  faturaNo := 'SRV' + servisNo + '-' + ftBL;\r\n"
+"  sq := QueryCreate(Wolvox_DB, 'SELECT BLKODU, COALESCE(BASINA_EKLE,'''') ONEK, BASAMAK_SAYISI BSM, COALESCE(SONUNA_EKLE,'''') SONEK, COALESCE(FATURA_SERI,'''') SERI, SAYACTIPI TIP FROM FATURAFISSAYAC WHERE SAYACTIPI=''SF''');\r\n"
+"  if (sq = nil) or sq.IsEmpty then begin MesajBilgi('Satis fatura sayaci (SAYACTIPI=SF) bulunamadi; fatura no uretilemiyor.', nil); Exit; end;\r\n"
+"  sayacBL := sq.FieldByName('BLKODU').AsString;\r\n"
+"  onek := sq.FieldByName('ONEK').AsString;\r\n"
+"  sonek := sq.FieldByName('SONEK').AsString;\r\n"
+"  seri := sq.FieldByName('SERI').AsString;\r\n"
+"  tip := sq.FieldByName('TIP').AsString;\r\n"
+"  faturaNo := onek + Zp(IntToStr(NewKodu(Wolvox_DB, 'SAYAC_' + tip + '_' + sayacBL + '_GEN', 1)), sq.FieldByName('BSM').AsInteger) + sonek;\r\n"
 "  ExecSQL(Wolvox_DB,\r\n"
 "    'INSERT INTO FATURA (BLKODU,FATURA_DURUMU,BLCRKODU,CARIKODU,TICARI_UNVANI,ADI_SOYADI,FATURA_NO,TARIHI,VADESI,KAYIT_TARIHI,'\r\n"
+"    + 'BLSAYACKODU,FATURA_SERI,ACIKLAMA,'\r\n"
 "    + 'VERGI_NO,VERGI_DAIRESI,ILI,ILCESI,TEL1,'\r\n"
 "    + 'KDV_ORANI,CARIHRK_ISLE,STOKHRK_ISLE,GM_ENTEGRASYON,DOVIZ_KULLAN,EFATURA_DURUM,SILINDI,IPTAL,FATURA_TIPI,KAYDEDEN,SUBE_KODU,'\r\n"
 "    + 'TOPLAM_ALT_KPB,TOPLAM_ARA_KPB,TOPLAM_KDV_KPB,TOPLAM_GENEL_KPB,HESAPLANAN_KDV_KPB,MIKTAR1_TOPLAM,MIKTAR2_TOPLAM) VALUES ('\r\n"
@@ -108,6 +127,9 @@ _GENEL = (
 "    + '''' + EscQF(adsoy) + ''','\r\n"
 "    + '''' + EscQF(faturaNo) + ''','\r\n"
 "    + 'CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,'\r\n"
+"    + sayacBL + ','\r\n"
+"    + '''' + EscQF(seri) + ''','\r\n"
+"    + '''Servis Fisi: ' + EscQF(servisNo) + ''','\r\n"
 "    + '''' + EscQF(vno) + ''','\r\n"
 "    + '''' + EscQF(vdai) + ''','\r\n"
 "    + '''' + EscQF(ili) + ''','\r\n"
