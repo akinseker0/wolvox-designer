@@ -28,16 +28,26 @@ Reçeteye göre KOLAY: kart sadece BLKODU ile açılır, liste durumu=1 + silinm
 `ara = miktar*fiyat ; kdv = ara*oran/100 ; kdvli = ara+kdv`. Header: TOPLAM_ALT=TOPLAM_ARA=ara,
 TOPLAM_KDV=HESAPLANAN_KDV=kdv, TOPLAM_GENEL=kdvli. Satır: KPB_ARA_TUTAR=KPB_TOPLAM_TUTAR=ara, KPB_KDVLI_TUTAR=kdvli.
 
-## ⚠ Entegrasyon — GÜVENLİK
-Gerçek satış faturaları `CARIHRK_ISLE=1, STOKHRK_ISLE=1` ile cari/stok hareketi işler; ama bunları
-Wolvox'un kaydetme mantığı CARIHR/STOKHR tablolarına yazar — **ham INSERT bunları oluşturmaz**.
-Bu yüzden script'ten fatura yazarken **entegrasyon bayraklarını 0 tut** (`CARIHRK_ISLE=0, STOKHRK_ISLE=0,
-GM_ENTEGRASYON=0, EFATURA_DURUM=0, DOVIZ_KULLAN=0`): fatura listede görünür/açılır, bakiyeyi BOZMAZ,
-silinebilir. Kullanıcı isterse Wolvox'ta açıp işler. (1 yapıp CARIHR/STOKHR yazmazsan muhasebe tutarsız olur.)
+## Entegrasyon — iki mod (faturagen `mode=`)
+Satış faturası cari/stok hareketini `CARIHRK_ISLE=1, STOKHRK_ISLE=1` ile işler; bu hareketleri
+(CARIHR/STOKHR) Wolvox'un kendi save mantığı yazar — **ham FATURA INSERT bunları oluşturmaz**.
+
+**mode="taslak" (varsayılan, güvenli):** bayraklar 0 (`CARIHRK_ISLE=0, STOKHRK_ISLE=0, GM_ENTEGRASYON=0,
+EFATURA_DURUM=0, DOVIZ_KULLAN=0`). Fatura listede görünür/açılır, bakiyeyi BOZMAZ, silinebilir.
+
+**mode="entegre" (cari/stok İŞLENİR):** `CARIHRK_ISLE=1, STOKHRK_ISLE=1` + script'in kendisi hareketleri yazar:
+- **CARIHR** (1 adet): `ENTEGRASYON='FTO_<fatura BLKODU>'`, `ISLEM_TURU=9`, `KPB_BTUT`=fatura genel toplam (KDV'li)
+  → cari BORÇLANIR (satış). BLKODU: `NewKodu('CARIHR_GEN')`. EVRAK_NO=fatura no.
+- **STOKHR** (satır başına): `ENTEGRASYON='FT_<fatura BLKODU>'`, `BLFHKODU`→FATURAHR.BLKODU, MIKTARI/KPB_FIYATI/
+  KPB_TUTARI + KPB_CMIK/KPB_CTUT/KPB_CMIK_M/KPB_CFYT_M (=miktar/tutar), MALIYETE_EKLE=1. BLKODU: `NewKodu('STOKHR_GEN')`.
+  Yön (satış=çıkış) Wolvox'un hesabına kalır (FATURA_DURUMU=1). (Gerçek fatura birebir reple edildi.)
+- **Bakiye CARI/STOK'ta SAKLANMAZ** → CARIHR/STOKHR'den hesaplanır; bu kayıtları eklemek entegrasyonu SAĞLAR,
+  fatura silinince hareketler de silinir (geri alınabilir). Yerel DB'de doğrulandı: cari bakiye +fatura toplamı.
+- GM/muhasebe (GM_ENTEGRASYON) DAHİL DEĞİL (ayrı/daha karmaşık).
 
 ## Geri alma
-`DELETE FROM FATURAHR WHERE BLFTKODU=X; DELETE FROM FATURA WHERE BLKODU=X;`
-(veya fatura ekranından sil / SILINDI=1.)
+`DELETE FROM STOKHR WHERE ENTEGRASYON='FT_'||X; DELETE FROM CARIHR WHERE ENTEGRASYON='FTO_'||X; DELETE FROM FATURAHR WHERE BLFTKODU=X; DELETE FROM FATURA WHERE BLKODU=X;`
+(veya fatura ekranından sil.)
 
 ## Üreteç
 `WolvoxGridEditor/faturagen.py` — `generate()` + `build_package(...)`. Buton "Faturaya Aktar" (btnFatura),

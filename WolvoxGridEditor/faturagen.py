@@ -170,10 +170,47 @@ _AFTER = (
 )
 
 
-def generate(form_cls: str = "TK_ServisF", toolbar: str = "ToolBar1") -> dict:
-    """Servis fişi → satış faturası butonu için {genel_script, after_script} döndürür."""
+# ENTEGRE mod: cari/stok hareketini de ISLE (taslak değil). Gerçek fatura (CARIHRK_ISLE=1)
+# birebir reple: CARIHR (ENTEGRASYON='FTO_<blkodu>', ISLEM_TURU=9, KPB_BTUT=fatura toplamı → cari
+# borçlanır) + STOKHR (ENTEGRASYON='FT_<blkodu>', BLFHKODU→FATURAHR, stok çıkışı). Bakiyeler CARI/
+# STOK'ta saklanmaz (CARIHR/STOKHR'den hesaplanır) → bu kayıtları eklemek entegrasyonu sağlar; fatura
+# silinince CARIHR/STOKHR de silinir (geri alınabilir). Yön (satış=çıkış) Wolvox'un hesabına kalır
+# (FATURA_DURUMU=1). GM/muhasebe entegrasyonu DAHİL DEĞİL (GM_ENTEGRASYON=0). Yerel DB'de doğrulandı.
+_CARI_STOK_INS = (
+"  ExecSQL(Wolvox_DB,\r\n"
+"    'INSERT INTO CARIHR (BLKODU,BLCRKODU,EVRAK_NO,TARIHI,VADESI,ACIKLAMA,ENTEGRASYON,KPB_BTUT,ISLEM_TURU,FATURA_DURUMU,KAYDEDEN,KAYIT_TARIHI) VALUES ('\r\n"
+"    + IntToStr(NewKodu(Wolvox_DB, 'CARIHR_GEN', 1)) + ',' + crKodu + ','\r\n"
+"    + '''' + EscQF(faturaNo) + ''',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,'\r\n"
+"    + '''Servis->Fatura: ' + EscQF(stad) + ''','\r\n"
+"    + '''FTO_' + ftBL + ''',' + kdvliS + ',9,1,''SERVIS'',CURRENT_TIMESTAMP)');\r\n"
+"  ExecSQL(Wolvox_DB,\r\n"
+"    'INSERT INTO STOKHR (BLKODU,BLSTKODU,TARIHI,EVRAK_NO,ACIKLAMA,MIKTARI,MIKTAR_2,KPB_FIYATI,KPB_TUTARI,'\r\n"
+"    + 'KPB_CMIK,KPB_CTUT,KPB_CMIK_M,KPB_CFYT_M,CARIKODU,DEPO_ADI,BIRIM_2,ENTEGRASYON,BLFHKODU,MALIYETE_EKLE,KAYDEDEN,KAYIT_TARIHI) VALUES ('\r\n"
+"    + IntToStr(NewKodu(Wolvox_DB, 'STOKHR_GEN', 1)) + ',' + blst + ',CURRENT_TIMESTAMP,'\r\n"
+"    + '''' + EscQF(faturaNo) + ''','\r\n"
+"    + '''Servis->Fatura: ' + EscQF(stad) + ''','\r\n"
+"    + miktarS + ',' + miktarS + ',' + fiyatS + ',' + araS + ','\r\n"
+"    + miktarS + ',' + araS + ',' + miktarS + ',' + fiyatS + ','\r\n"
+"    + '''' + EscQF(cariKodu) + ''','\r\n"
+"    + '''' + EscQF(depo) + ''','\r\n"
+"    + '''' + EscQF(birim) + ''','\r\n"
+"    + '''FT_' + ftBL + ''',' + hrBL + ',1,''SERVIS'',CURRENT_TIMESTAMP)');\r\n"
+)
+_GENEL_ENTEGRE = (
+    _GENEL.replace(",0,0,0,0,0,0,0,1,''SERVIS''", ",1,1,0,0,0,0,0,1,''SERVIS''")
+          .replace("  MesajBilgi('Satis faturasi olusturuldu.", _CARI_STOK_INS + "  MesajBilgi('Satis faturasi olusturuldu.")
+          .replace("(Satis Faturalari ekraninda; cari/stok hareketi ISLENMEDI - gerekirse Wolvox''ta isleyin.)",
+                   "ENTEGRE: cari borc + stok cikisi islendi (geri almak icin faturayi sil).")
+)
+assert _GENEL_ENTEGRE != _GENEL and "INSERT INTO CARIHR" in _GENEL_ENTEGRE, "entegre munge basarisiz"
+
+
+def generate(form_cls: str = "TK_ServisF", toolbar: str = "ToolBar1", mode: str = "taslak") -> dict:
+    """Servis fişi → satış faturası butonu için {genel_script, after_script} döndürür.
+    mode: 'taslak' (cari/stok İŞLENMEZ, bakiyeyi bozmaz) | 'entegre' (CARIHR+STOKHR işlenir)."""
     after = _AFTER if toolbar == "ToolBar1" else _AFTER.replace("'ToolBar1'", "'%s'" % toolbar)
-    return {"genel_script": _GENEL, "after_script": after,
+    genel = _GENEL_ENTEGRE if mode == "entegre" else _GENEL
+    return {"genel_script": genel, "after_script": after, "mode": mode,
             "form_cls": form_cls, "handler": "Btn_Fatura_Click", "button": "btnFatura",
             "caption": "Faturaya Aktar"}
 
