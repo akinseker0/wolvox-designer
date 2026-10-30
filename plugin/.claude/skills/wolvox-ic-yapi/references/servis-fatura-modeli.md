@@ -44,4 +44,4 @@ silinebilir. Kullanıcı isterse Wolvox'ta açıp işler. (1 yapıp CARIHR/STOKH
 TK_ServisF OnActivate. İlk stok ürünü (mamul) → 1 satırlık satış faturası. Ürünler ServisHr_Ds grid'inden,
 cari Servis_Ds başlığından okunur; hizmet satırı (STOKKODU boş) atlanır. Sayı biçimi NumF=DotF(FormatFloat),
 tek tırnak EscQF, GENELSCRIPT dönüşü Result:= (bkz. [[basit-uretim-recete-modeli]], [[script-ortam-kurallari]]).
-Durum: **yerel DB'de doğrulandı; canlı buton testi kullanıcıda.**
+Durum: **CANLI Wolvox'ta doğrulandı** (kullanıcı onayladı — fatura oluşuyor, Satış Faturaları'nda görünüyor).
