@@ -178,14 +178,14 @@ _AFTER = (
 # (FATURA_DURUMU=1). GM/muhasebe entegrasyonu DAHİL DEĞİL (GM_ENTEGRASYON=0). Yerel DB'de doğrulandı.
 _CARI_STOK_INS = (
 "  ExecSQL(Wolvox_DB,\r\n"
-"    'INSERT INTO CARIHR (BLKODU,BLCRKODU,EVRAK_NO,TARIHI,VADESI,ACIKLAMA,ENTEGRASYON,KPB_BTUT,ISLEM_TURU,FATURA_DURUMU,KAYDEDEN,KAYIT_TARIHI) VALUES ('\r\n"
+"    'INSERT INTO CARIHR (BLKODU,BLCRKODU,EVRAK_NO,TARIHI,VADESI,ACIKLAMA,ENTEGRASYON,KPB_BTUT,ISLEM_TURU,FATURA_DURUMU,SILINDI,KAYDEDEN,KAYIT_TARIHI) VALUES ('\r\n"
 "    + IntToStr(NewKodu(Wolvox_DB, 'CARIHR_GEN', 1)) + ',' + crKodu + ','\r\n"
 "    + '''' + EscQF(faturaNo) + ''',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,'\r\n"
 "    + '''Servis->Fatura: ' + EscQF(stad) + ''','\r\n"
-"    + '''FTO_' + ftBL + ''',' + kdvliS + ',9,1,''SERVIS'',CURRENT_TIMESTAMP)');\r\n"
+"    + '''FTO_' + ftBL + ''',' + kdvliS + ',9,1,0,''SERVIS'',CURRENT_TIMESTAMP)');\r\n"
 "  ExecSQL(Wolvox_DB,\r\n"
 "    'INSERT INTO STOKHR (BLKODU,BLSTKODU,TARIHI,EVRAK_NO,ACIKLAMA,MIKTARI,MIKTAR_2,KPB_FIYATI,KPB_TUTARI,'\r\n"
-"    + 'KPB_CMIK,KPB_CTUT,KPB_CMIK_M,KPB_CFYT_M,CARIKODU,DEPO_ADI,BIRIM_2,ENTEGRASYON,BLFHKODU,MALIYETE_EKLE,KAYDEDEN,KAYIT_TARIHI) VALUES ('\r\n"
+"    + 'KPB_CMIK,KPB_CTUT,KPB_CMIK_M,KPB_CFYT_M,CARIKODU,DEPO_ADI,BIRIM_2,ENTEGRASYON,BLFHKODU,MALIYETE_EKLE,SILINDI,KAYDEDEN,KAYIT_TARIHI) VALUES ('\r\n"
 "    + IntToStr(NewKodu(Wolvox_DB, 'STOKHR_GEN', 1)) + ',' + blst + ',CURRENT_TIMESTAMP,'\r\n"
 "    + '''' + EscQF(faturaNo) + ''','\r\n"
 "    + '''Servis->Fatura: ' + EscQF(stad) + ''','\r\n"
@@ -194,7 +194,7 @@ _CARI_STOK_INS = (
 "    + '''' + EscQF(cariKodu) + ''','\r\n"
 "    + '''' + EscQF(depo) + ''','\r\n"
 "    + '''' + EscQF(birim) + ''','\r\n"
-"    + '''FT_' + ftBL + ''',' + hrBL + ',1,''SERVIS'',CURRENT_TIMESTAMP)');\r\n"
+"    + '''FT_' + ftBL + ''',' + hrBL + ',1,0,''SERVIS'',CURRENT_TIMESTAMP)');\r\n"
 )
 _GENEL_ENTEGRE = (
     _GENEL.replace(",0,0,0,0,0,0,0,1,''SERVIS''", ",1,1,0,0,0,0,0,1,''SERVIS''")
