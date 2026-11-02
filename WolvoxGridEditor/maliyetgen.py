@@ -45,6 +45,20 @@ _AFTER = (
 "    TLabel(lblT).Caption := 'Toplam Maliyet: -';\r\n"
 "    TComponent(lblT).Name := 'lblTopMaliyet';\r\n"
 "  end;\r\n"
+# --- Stil (idempotent, mesajsiz): panel yazisi kalk, panel sari, yazilar renkli ---
+# TColor tamsayi (0x00BBGGRR): 13434879=acik sari, 255=kirmizi, 16711680=mavi.
+# Panel Color icin ParentBackground:=False sart (tema rengi ezmesin) [CANLI OK].
+"  pnl := TComponent(Sender).FindComponent('pnlMaliyet');\r\n"
+"  if pnl <> nil then\r\n"
+"  begin\r\n"
+"    TPanel(pnl).Caption := '';\r\n"
+"    TPanel(pnl).ParentBackground := False;\r\n"
+"    TPanel(pnl).Color := 13434879;\r\n"
+"  end;\r\n"
+"  lblS := TComponent(Sender).FindComponent('lblSecMaliyet');\r\n"
+"  if lblS <> nil then TLabel(lblS).Font.Color := 255;\r\n"
+"  lblT := TComponent(Sender).FindComponent('lblTopMaliyet');\r\n"
+"  if lblT <> nil then TLabel(lblT).Font.Color := 16711680;\r\n"
 "  tb := TComponent(Sender).FindComponent('ToolBar1');\r\n"
 "  if tb <> nil then\r\n"
 "  begin\r\n"

@@ -77,6 +77,10 @@ Panel/label/etiket için generic `Create` çalışıyor AMA kurallar var:
 | `TPanel.Create(form)` + `.Parent := TWinControl(x)` + `.Align := alBottom` + `.Height` | ✅ ÇALIŞIR |
 | `TLabel.Create(form)` + `.Parent` + `.Left/.Top` + `.Caption` | ✅ ÇALIŞIR |
 | Oluşturulan kontrole `TComponent(x).Name := '...'` (isimle bulmak için) | ✅ ÇALIŞIR |
+| `TPanel(pnl).Caption := ''` (panel ortasındaki "Name" yazısını kaldır) | ✅ ÇALIŞIR [CANLI] |
+| `TLabel(x).Font.Color := <TColor tamsayı>` (ör. 255=kırmızı, 16711680=mavi) | ✅ ÇALIŞIR [CANLI] — `clXXX` sabitine gerek yok, tamsayı ver |
+| `TPanel(pnl).Color := <tamsayı>` **TEK BAŞINA** | ⚠️ görünmez (tema ezer) |
+| `TPanel(pnl).ParentBackground := False;` + `.Color := <tamsayı>` | ✅ ÇALIŞIR [CANLI] — temalı VCL'de panel rengi için ParentBackground şart |
 | **`TEdit.Create(...)`** | ❌ **NIL döner → AV `00000000`** (textbox EKLENEMEZ) |
 | GENELSCRIPT'te **sayısal (Extended) DÖNÜŞLÜ `function`** | ❌ **AV `00000000`** (string-dönüşlü ya da inline kullan; Extended LOKAL değişken OK) |
 
