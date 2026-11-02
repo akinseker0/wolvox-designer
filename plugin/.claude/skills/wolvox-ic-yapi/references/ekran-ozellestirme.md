@@ -180,11 +180,17 @@ Teorik tarif: formun `oncreate` Before'unda `CreateField(..., True)` + dataset `
   veriyordu — grid ayrı nesne). `OnGetCellParams` canlı bağlandı, hücre renkleri değişti, çökme yok.
   ⚠ **AMA `SetEventMethod` native olayı EZER** → grid'in kendi renklendirmesi (müşterinin rengarenk grid'i) silinir.
   Bu yüzden grid'in zaten kullandığı olayı (ör. `OnGetCellParams`, 338 formda yaygın) **BAĞLAMA**.
-- **Hesaplanmış kolon yolu (OnCalcFields'siz):** kolonu ekle + **`OnDrawColumnCell`** olayını kancala (grid'ler bu olayı
-  nadir kullanır → 9 form → native renk ezilmez) + hücreye hesaplanmış metni `TDBGrid(Sender).Canvas.TextOut(...)` ile çiz.
-  DefaultDrawing=True ise diğer sütunlar + renkler Wolvox'un kendi çizimiyle korunur, biz sadece kendi kolonumuza yazarız.
-  **DURUM: canlı test ediliyor** (Canvas/TRect/TGridDrawState script motorunda kayıtlı mı — kayıtlı değilse paket derlenmez,
-  crash değil güvenli no-op). Sonuç doğrulanınca generator + bu not kesinleşecek.
+- **Hesaplanmış kolon yolu (OnCalcFields'siz) — ÇÖZÜLDÜ, CANLI DOĞRULANDI:** kolonu ekle + **`OnDrawColumnCell`** olayını
+  kancala + hücreye hesaplanmış metni `TDBGrid(Sender).Canvas.TextOut(...)` ile çiz. Canvas/TRect/TGridDrawState script
+  motorunda KAYITLI (çalıştı). Kritik kurallar:
+  - Handler SADECE `Column.Title.Caption = '<başlık>'` olan kolona çizsin → native sütunlar/renkler (OnGetCellParams,
+    DefaultDrawing) olduğu gibi kalır. (Aynı FieldName'e bağlıysa yanlışlıkla native sütuna da yazılır — Title ile hedefle.)
+  - Sağa hizalama: `x := Rect.Right - TDBGrid(Sender).Canvas.TextWidth(s) - 4;` sonra `TextOut(x, Rect.Top+2, s)`.
+  - Değer: `SELECT CAST(ROUND(COALESCE(FIYATI,0)*100,0) AS INTEGER) FROM STOK_FIYAT WHERE BLSTKODU=.. AND ALIS_SATIS=2
+    AND FIYAT_NO=1 AND KPB_MI=1` → cents (locale/float derdi yok); satır maliyeti = birim/100 * MIKTARI.
+  - after-script kapanış `End;`'i werp ekler → sona 'end' KOYMA; after-script'e `MesajBilgi` KOYMA (bkz §2 stilleme).
+  - Perf: handler her hücre çiziminde SQL atar; küçük fişte sorunsuz, çok satırda yavaşlarsa stok-başına cache.
+  Çalışan üreteç: `WolvoxGridEditor/gridmaliyetgen.py` (servis DBGridHR'ye hesaplanmış "Maliyet" kolonu, CANLI ÇALIŞTI).
 
 **Güvenli alternatif (her durumda çalışır):** çapraz-tablo değeri için toolbar **BUTONU** (OnActivate'te eklenir) →
 seçili/ilk satırın değerini `SQLCalistir1` ile çekip panel/label'da göster (bkz. §2b maliyet paneli, servis→reçete/fatura butonları).
