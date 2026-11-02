@@ -63,6 +63,10 @@ Formdaki mevcut butonların indeksini çalışma anında okumak için:
 302=Cari bul, 54=Cari kartı, 68=Cari bakiye(para), 249=Eski fişler(belge), 296=tutanak yazdır(print),
 211=İşlemler(dişli), 10=Kısayol, 295=Kapat. Bizim butonlarda kullanılan: fatura→249, reçete/parçalama→211, maliyet→68.
 NOT: ImageIndex değerleri forms dökümünde yok; werp.exe DFM'inde (RT_RCDATA, TPF0) ya da yukarıdaki runtime okumayla alınır.
+**İDEMPOTENT ŞART [CANLI DOĞRULANDI]:** Buton önceki bir import'tan zaten kuruluysa, klasik `if FindComponent(btn)<>nil then Exit;`
+koruması ikon satırına GELMEDEN çıkar → ikon hiç atanmaz. Doğrusu: butonu **bul-ya-da-oluştur**, sonra ikonu HER DURUMDA uygula:
+`b := FindComponent(btn); if b=nil then b:=ToolButtonAdd(...); if b<>nil then TToolButton(b).ImageIndex:=N;`
+(FindComponent'i hem toolbar'da hem formda dene — ToolButtonAdd butonu ikisinden birine owner yapabilir.)
 
 ### 2b. Forma script'le kontrol ekleme — CANLIDA DOĞRULANMIŞ ne çalışıyor/çalışmıyor
 TK_ServisF OnActivate after-script'inde test edildi (2026-10). **Buton için `ToolButtonAdd` (bkz §2a) en güvenlisi.**

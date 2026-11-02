@@ -163,11 +163,14 @@ _AFTER = (
 "begin\r\n"
 "  tb := TComponent(Sender).FindComponent('ToolBar1');\r\n"
 "  if tb = nil then Exit;\r\n"
-"  if (TComponent(Sender).FindComponent('btnFatura') <> nil)\r\n"
-"     or (TComponent(tb).FindComponent('btnFatura') <> nil) then Exit;\r\n"
-"  b := ToolButtonAdd(tb, 'Btn_Fatura_Click', 'Faturaya Aktar');\r\n"
-"  if b <> nil then TComponent(b).Name := 'btnFatura';\r\n"
-"  if b <> nil then TToolButton(b).ImageIndex := 249;\r\n"  # 249 = Eski fisler/belge ikonu (estetik, fatura=belge)
+"  b := TComponent(tb).FindComponent('btnFatura');\r\n"
+"  if b = nil then b := TComponent(Sender).FindComponent('btnFatura');\r\n"
+"  if b = nil then\r\n"
+"  begin\r\n"
+"    b := ToolButtonAdd(tb, 'Btn_Fatura_Click', 'Faturaya Aktar');\r\n"
+"    if b <> nil then TComponent(b).Name := 'btnFatura';\r\n"
+"  end;\r\n"
+"  if b <> nil then TToolButton(b).ImageIndex := 249;\r\n"  # 249 = Eski fisler/belge ikonu; buton varsa da uygulanir (idempotent)
 )
 
 

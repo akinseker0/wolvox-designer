@@ -58,10 +58,13 @@ def _after(handler: str, btn_name: str, caption: str, toolbar: str = "ToolBar1",
         f"begin\r\n"
         f"  tb := TComponent(Sender).FindComponent('{toolbar}');\r\n"
         f"  if tb = nil then Exit;\r\n"
-        f"  if (TComponent(Sender).FindComponent('{btn_name}') <> nil)\r\n"
-        f"     or (TComponent(tb).FindComponent('{btn_name}') <> nil) then Exit;\r\n"
-        f"  b := ToolButtonAdd(tb, '{handler}', '{caption}');\r\n"
-        f"  if b <> nil then TComponent(b).Name := '{btn_name}';\r\n"
+        f"  b := TComponent(tb).FindComponent('{btn_name}');\r\n"
+        f"  if b = nil then b := TComponent(Sender).FindComponent('{btn_name}');\r\n"
+        f"  if b = nil then\r\n"
+        f"  begin\r\n"
+        f"    b := ToolButtonAdd(tb, '{handler}', '{caption}');\r\n"
+        f"    if b <> nil then TComponent(b).Name := '{btn_name}';\r\n"
+        f"  end;\r\n"
         f"  if b <> nil then TToolButton(b).ImageIndex := {img};\r\n"
     )
 
