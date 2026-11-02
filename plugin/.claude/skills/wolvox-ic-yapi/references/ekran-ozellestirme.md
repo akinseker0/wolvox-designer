@@ -106,6 +106,16 @@ begin
 end
 ```
 
+**Stilleme reçetesi — ikon + renk + yazı [CANLI DOĞRULANDI 2026-11]:** Eklenen kontrollere görsel düzen verilebilir:
+- **Buton ikonu:** `TToolButton(b).ImageIndex := N;` (bkz §2a; ToolBar1 global ImageList, map §2a'da).
+- **Panel yazısını kaldır:** `TPanel(pnl).Caption := '';` (varsayılan Caption = Name göründüğü için).
+- **Panel rengi:** `TPanel(pnl).ParentBackground := False; TPanel(pnl).Color := <tamsayı>;` — temalı VCL'de `ParentBackground:=False` OLMADAN renk görünmez.
+- **Yazı rengi:** `TLabel(lbl).Font.Color := <tamsayı>;` (`Font` erişimi ÇALIŞIR; `clRed` gibi sabite gerek yok).
+- **TColor tamsayı formatı = `$00BBGGRR`** (R düşük bayt): kırmızı=255, yeşil=32768 (`$008000`), mavi=16711680, açık sarı=13434879 (`$00CCFFFF`), lacivert=8388608, beyaz=16777215, siyah=0.
+- **İDEMPOTENT uygula:** stili her aktivasyonda bul-ya-da-oluştur deseniyle yeniden ver (guard'la Exit etme — yoksa mevcut kontrole uygulanmaz, bkz §2a idempotent şart).
+- **after-script'e `MesajBilgi` KOYMA:** OnActivate her odaklanışta tetiklendiği için sürekli açılır; mesajı yalnız buton handler'ına koy. (Teşhis paketleri hariç.)
+Çalışan örnek: `WolvoxGridEditor/maliyetgen.py` (maliyet paneli: yazı kalk + panel sarı + Seçili kırmızı / Toplam mavi, mesajsız).
+
 ### 2c. Mevcut butonun davranışını değiştirmek
 Butonu yeniden yazmak yerine olayına **Before/After** script'i bağla (tasarımcıda bileşeni seç → olay → Before/After).
 Action'a bağlı butonlarda (çoğu `TsSpeedButton` `Action=...` kullanır) kancayı **Action'ın `OnExecute`** olayına koy.
