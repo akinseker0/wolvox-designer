@@ -167,6 +167,7 @@ _AFTER = (
 "     or (TComponent(tb).FindComponent('btnFatura') <> nil) then Exit;\r\n"
 "  b := ToolButtonAdd(tb, 'Btn_Fatura_Click', 'Faturaya Aktar');\r\n"
 "  if b <> nil then TComponent(b).Name := 'btnFatura';\r\n"
+"  if b <> nil then TToolButton(b).ImageIndex := 249;\r\n"  # 249 = Eski fisler/belge ikonu (estetik, fatura=belge)
 )
 
 

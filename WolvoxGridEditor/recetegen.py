@@ -51,7 +51,8 @@ def _helpers(sfx: str) -> str:
     )
 
 
-def _after(handler: str, btn_name: str, caption: str, toolbar: str = "ToolBar1") -> str:
+def _after(handler: str, btn_name: str, caption: str, toolbar: str = "ToolBar1", img: int = 211) -> str:
+    # img: ToolBar1 ImageList genel indeksi (211 = Islemler/disli ikonu; estetik, uretim/surec cagrisimi)
     return (
         f"var tb: TObject; b: TObject;\r\n"
         f"begin\r\n"
@@ -61,6 +62,7 @@ def _after(handler: str, btn_name: str, caption: str, toolbar: str = "ToolBar1")
         f"     or (TComponent(tb).FindComponent('{btn_name}') <> nil) then Exit;\r\n"
         f"  b := ToolButtonAdd(tb, '{handler}', '{caption}');\r\n"
         f"  if b <> nil then TComponent(b).Name := '{btn_name}';\r\n"
+        f"  if b <> nil then TToolButton(b).ImageIndex := {img};\r\n"
     )
 
 

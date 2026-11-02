@@ -49,6 +49,21 @@ begin
 end;
 ```
 
+**Butona İKON ekleme [CANLI DOĞRULANDI 2026-11]:** `ToolButtonAdd`'in döndürdüğü `TToolButton`'a
+`ImageIndex` atanarak toolbar'ın (global, paylaşılan) ImageList'inden ikon konur:
+```pascal
+b := ToolButtonAdd(tb, 'HandlerAdi', 'Basligim');
+if b <> nil then TToolButton(b).ImageIndex := 249;   // 249 = belge/fiş ikonu
+```
+`TToolButton` cast'i script motorunda ÇALIŞIR (REGISTERED CLASSES listesinde görünmese de — TLabel/TPanel gibi
+uPSC kütüphaneleriyle kayıtlı). ImageList global olduğu için indeksler yüksek olabilir (300+).
+Formdaki mevcut butonların indeksini çalışma anında okumak için:
+`FindClassToCompList(TComponent(Sender), 'TToolButton'): TList` → her öğe `TToolButton(lst.Items[i])`,
+`.ImageIndex` + `TControl(b).Hint` okunur. **TK_ServisF/ToolBar1 ikon haritası (gözlemlenen):**
+302=Cari bul, 54=Cari kartı, 68=Cari bakiye(para), 249=Eski fişler(belge), 296=tutanak yazdır(print),
+211=İşlemler(dişli), 10=Kısayol, 295=Kapat. Bizim butonlarda kullanılan: fatura→249, reçete/parçalama→211, maliyet→68.
+NOT: ImageIndex değerleri forms dökümünde yok; werp.exe DFM'inde (RT_RCDATA, TPF0) ya da yukarıdaki runtime okumayla alınır.
+
 ### 2b. Forma script'le kontrol ekleme — CANLIDA DOĞRULANMIŞ ne çalışıyor/çalışmıyor
 TK_ServisF OnActivate after-script'inde test edildi (2026-10). **Buton için `ToolButtonAdd` (bkz §2a) en güvenlisi.**
 Panel/label/etiket için generic `Create` çalışıyor AMA kurallar var:

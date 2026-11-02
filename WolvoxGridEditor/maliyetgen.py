@@ -48,6 +48,7 @@ _AFTER = (
 "  begin\r\n"
 "    b := ToolButtonAdd(tb, 'Maliyet_Hesapla', 'Maliyet');\r\n"
 "    if b <> nil then TComponent(b).Name := 'btnMaliyet';\r\n"
+"    if b <> nil then TToolButton(b).ImageIndex := 68;\r\n"  # 68 = Cari bakiye/para ikonu (estetik, maliyet=para)
 "  end;\r\n"
 )
 
