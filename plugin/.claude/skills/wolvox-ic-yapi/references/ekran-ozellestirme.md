@@ -190,7 +190,12 @@ Teorik tarif: formun `oncreate` Before'unda `CreateField(..., True)` + dataset `
     AND FIYAT_NO=1 AND KPB_MI=1` → cents (locale/float derdi yok); satır maliyeti = birim/100 * MIKTARI.
   - after-script kapanış `End;`'i werp ekler → sona 'end' KOYMA; after-script'e `MesajBilgi` KOYMA (bkz §2 stilleme).
   - Perf: handler her hücre çiziminde SQL atar; küçük fişte sorunsuz, çok satırda yavaşlarsa stok-başına cache.
-  Çalışan üreteç: `WolvoxGridEditor/gridmaliyetgen.py` (servis DBGridHR'ye hesaplanmış "Maliyet" kolonu, CANLI ÇALIŞTI).
+  Çalışan üreteç: `WolvoxGridEditor/gridmaliyetgen.py` (servis DBGridHR'ye hesaplanmış "Maliyet" kolonu, çizim CANLI ÇALIŞTI).
+- **⏸️ AÇIK SORUNLAR (devam edilecek, generator henüz bunları içermiyor):**
+  1. **Çift-kolon çakışması:** kolonu grid'de zaten native kolonu olan bir alana (`EKBILGI_1`) bağlamak → aynı FieldName'e iki kolon → grid kolon sırası/.agr kaydı bozulur (ikisi de sona kayar). Boş alana (`VARYANT_KODU`) bağlamak → kolon komple kaybolur. Çözüm: grid'de olmayan AMA Column.Field'i geçerli bir field, ya da gerçekten boş native bir kolonu repurpose etmek.
+  2. **Kolonu başa alma:** `TColumn.Index:=0` script motorunda etkisiz (no-op). Alternatif reorder yolu bulunamadı (API'de kolon-sıra fonksiyonu yok).
+  3. **Son alış fiyatı sorgusu (çalışıyor, generator'a işlenecek):** `SELECT CAST(ROUND(COALESCE(KPB_FIYATI,0)*100,0) AS INTEGER) FROM STOKHR WHERE BLSTKODU=.. AND COALESCE(SILINDI,0)=0 AND COALESCE(KPB_GMIK,0)>0 AND BLKODU=(SELECT MAX(BLKODU) FROM STOKHR WHERE ...)` (KPB_GMIK>0=giriş/alış; MAX(BLKODU)=en son; Firebird+MSSQL uyumlu).
+  4. **Anlık "Toplam Maliyet" alt-toplamlara** (kaplar: `Panel1`/`GroupBox1`): draw-biriktirme (global var / gizli-label+RecNo) ve OnActivate-gezme denendi, hiçbiri çalışmadı (dataset olayı kancalanmıyor → gerçek-zamanlı tetik yok). Yeni yaklaşım gerek.
 
 **Güvenli alternatif (her durumda çalışır):** çapraz-tablo değeri için toolbar **BUTONU** (OnActivate'te eklenir) →
 seçili/ilk satırın değerini `SQLCalistir1` ile çekip panel/label'da göster (bkz. §2b maliyet paneli, servis→reçete/fatura butonları).
