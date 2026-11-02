@@ -59,6 +59,19 @@ olayına **Before/After** script bağlanır. `This`=form, `Application`,`Screen`
 Buton: `ToolButtonAdd` / `SetEventMethod`. Grid: `GridColumnAdd`, `GriddeAlanSaklaA`,
 `OnGetCellParams` ile renklendirme. SQL: `QueryCreate`, `ExecSQL`, `NewKodu(Conn,'<TABLO>_GEN',1)`.
 
+## Paket üretme (.asspack) — hazır üreteçler, tek komut
+Elle script yapıştırmadan içe-aktarılabilir paket üret. Üreteçler + codec + şablon
+`scripts/uretec/` altında **kendi kendine yeter**:
+```
+cd scripts/uretec
+python uret.py <tur>            # buton | recete | parcalama | fatura | fatura-entegre | maliyet | grid-maliyet
+```
+Hepsi **CANLI Wolvox 9'da doğrulandı** ve **varsayılan LİSANSSIZ** (başka Wolvox'a kurulabilir).
+`grid-maliyet` = servis ürün grid'ine canlı hesaplanmış "Maliyet" kolonu (OnDrawColumnCell ile — "grid'e
+script'le hesaplanmış kolon yapılamaz" sanılan tıkanma AŞILDI). Buton ikonu + panel renk/stil de destekli.
+Tam iş akışı, türler ve UYULACAK script kuralları: **`references/asspack-uretme.md`**.
+Üreteçler: `scripts/uretec/{buttongen,recetegen,faturagen,maliyetgen,gridmaliyetgen}.py` + `wolvox_paket.py` (codec).
+
 ## Araçlar / deliverable
 - **Wolvox Grid Düzenleyici** (ayrı program): tüm formların grid'lerini WYSIWYG
   önizlemeyle düzenler (sütun sıra/genişlik/görünür/renk/dondurma), `.agr` dosyasına

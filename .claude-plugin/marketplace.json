@@ -8,7 +8,7 @@
   "plugins": [
     {
       "name": "wolvox-ic-yapi",
-      "source": "./plugin",
+      "source": "./plugin/.claude",
       "strict": false,
       "displayName": "Wolvox Ic Yapi",
       "description": "Wolvox 9 ERP ic yapisi: formlar, grid'ler, ekran ozellestirme, Pascal Script eklenti sistemi, veritabani semasi/iliskileri, ozellik haritasi ve decompile akisi.",
