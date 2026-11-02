@@ -163,19 +163,32 @@ begin
 end;
 ```
 
-### 3c. Hesaplanmış sütun ekleme — ⚠ CANLIDA ÇALIŞMADI (bu build'de pratik değil)
+### 3c. Hesaplanmış sütun ekleme — DATASET yolu kapalı, GRID yolu AÇIK (güncellendi 2026-11)
 Teorik tarif: formun `oncreate` Before'unda `CreateField(..., True)` + dataset `OnCalcFields` After kancasında değer + `GridColumnAdd`.
-**Ama TK_ServisF/ServisHr_Ds üzerinde canlı Wolvox 9'da sistematik test edildi (2026-10) ve HİÇBİR kanca noktası işe yaramadı:**
+**DATASET tarafı: TK_ServisF/ServisHr_Ds üzerinde sistematik test edildi (2026-10) ve HİÇBİR dataset kanca noktası işe yaramadı:**
 - **Form `OnActivate`** kancalanıyor (butonlar burada çalışıyor) AMA o an `ServisHr_Ds` **AÇIK** → `CreateField` yapılamaz (alan açık dataset'e eklenemez).
 - **Form `OnCreate`** paket script'ine **KANCALANMIYOR** (hiç tetiklenmedi — script sistemi forma OnCreate'ten sonra bağlanıyor). Yani "oncreate Before" yolu yok.
 - **Component/dataset olayları** (`ServisHr_Ds.BeforeOpen`, `.OnCalcFields`, `.AfterClose`) **KANCALANMIYOR** (CompBaseName=komponent adı denendi, tetiklenmedi). Yani değeri koyacağımız OnCalcFields After kancası kurulamıyor.
 - **OnActivate'te `ds.Close; CreateField; ds.Open`** → **istisna** (master-detail kısıtı; `ServisHr_Ds` detail olarak kapatılamıyor).
 - **Runtime `SetEventMethod(ds,'OnCalcFields',..)`** → werp **AV crash** `0x17143BC` (ayrıca mevcut native OnCalcFields'i ezer).
 
-**Sonuç:** Script paketiyle canlı hesaplanmış grid kolonu bu build'de pratik değil. Çapraz-tablo değeri göstermek için ÇALIŞAN yol:
-toolbar **BUTONU** (OnActivate'te eklenir, çalışır) → seçili/ilk satırın değerini `SQLCalistir1` ile çekip `MesajBilgi`/panelde göster
-(bkz. servis→reçete/fatura butonları). Grid'e kalıcı kolon istenirse Wolvox'un kendi grid özelleştirme/`.agr` düzeni (§3e) ya da
-AKINSOFT tarafı gerekir. (Değer için `OnCalcFields` şart; o da burada kancalanamıyor.)
+**GRID tarafı AÇIK [CANLI DOĞRULANDI 2026-11] — dataset olaylarının aksine grid olayları kancalanıyor:**
+- **`GridColumnAdd(DBGridHR, alan, başlık, genişlik): TColumn` CANLI ÇALIŞIR** → grid'e anında yeni kolon ekler.
+  ⚠ OnActivate her odaklanışta tetiklendiği için **guard ŞART** (yoksa her seferinde bir kolon daha eklenir) →
+  gizli sentinel bileşen (`if FindComponent('sentGridKol')=nil then ekle + oluştur`).
+- **Grid OLAYLARI `SetEventMethod(grid, 'OlayAdı', 'Handler')` ile crash ETMEDEN kancalanır** (dataset olayları 0x17143BC
+  veriyordu — grid ayrı nesne). `OnGetCellParams` canlı bağlandı, hücre renkleri değişti, çökme yok.
+  ⚠ **AMA `SetEventMethod` native olayı EZER** → grid'in kendi renklendirmesi (müşterinin rengarenk grid'i) silinir.
+  Bu yüzden grid'in zaten kullandığı olayı (ör. `OnGetCellParams`, 338 formda yaygın) **BAĞLAMA**.
+- **Hesaplanmış kolon yolu (OnCalcFields'siz):** kolonu ekle + **`OnDrawColumnCell`** olayını kancala (grid'ler bu olayı
+  nadir kullanır → 9 form → native renk ezilmez) + hücreye hesaplanmış metni `TDBGrid(Sender).Canvas.TextOut(...)` ile çiz.
+  DefaultDrawing=True ise diğer sütunlar + renkler Wolvox'un kendi çizimiyle korunur, biz sadece kendi kolonumuza yazarız.
+  **DURUM: canlı test ediliyor** (Canvas/TRect/TGridDrawState script motorunda kayıtlı mı — kayıtlı değilse paket derlenmez,
+  crash değil güvenli no-op). Sonuç doğrulanınca generator + bu not kesinleşecek.
+
+**Güvenli alternatif (her durumda çalışır):** çapraz-tablo değeri için toolbar **BUTONU** (OnActivate'te eklenir) →
+seçili/ilk satırın değerini `SQLCalistir1` ile çekip panel/label'da göster (bkz. §2b maliyet paneli, servis→reçete/fatura butonları).
+Kalıcı, renk bozmayan kolon istenirse Wolvox'un kendi `.agr` düzeni (§3e) de var.
 
 ### 3d. Grid'de en çok kullanılan olaylar (Wolvox'un kendi kullanımı) [DOĞRULANDI: 925 grid sayımı]
 `OnGetCellParams` 338 · `OnDblClick` 267 · `OnKeyPress` 250 · `OnCustomize` 157 · `OnEditButtonClick` 78 · `OnColExit` 31 · `OnKeyDown` 15 ·
