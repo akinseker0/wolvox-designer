@@ -226,9 +226,15 @@ Teorik tarif: formun `oncreate` Before'unda `CreateField(..., True)` + dataset `
   (kolon boş bir alana bağlı). Yazdırma/FastReport alan verisini okuduğu için **Maliyet çıktıda BOŞ görünür** (çıktı
   bozulmaz, sadece değer gelmez). Çıktıya değer için: gerçek alana yazmak (OnCalcFields tıkanması), özel rapor/FastReport
   şablonu, ya da yazdırma öncesi alanı doldurup geri almak. [PİPELİNE: canlı doğrula + yöntem seç]
-- **⏸️ AÇIK (pipeline): anlık "Toplam Maliyet"i alt-toplamlara yaz** (kaplar: `Panel1`/`GroupBox1` "Genel Toplamlar"):
-  draw-biriktirme (global var / gizli-label+RecNo) ve OnActivate-gezme denendi, hiçbiri çalışmadı (dataset olayı kancalanmıyor
-  → gerçek-zamanlı tetik yok). Yeni yaklaşım gerek.
+- **✅ ANLIK "Toplam Maliyet" alt-toplamlara — ÇÖZÜLDÜ (2026-11 CANLI):** dataset olayı kancalanmadığı için gerçek-zamanlı
+  tetik yok → toplamı **çizim döngüsünde BİRİKTİR** (OnDrawColumnCell her satırda çalışıyor zaten). Kritik noktalar:
+  - Reset (ilk satır): `ds.FieldByName('SIRA_NO').AsInteger <= 1` — `ds.RecNo` motorda YOK, SIRA_NO alanı çalışır.
+  - Accumulator: EKRAN DIŞI gizli `TLabel`'da **cents** (`StrToIntDef`/`IntToStr`) — GENELSCRIPT'te global `var` derlemeyi
+    BOZUYOR, kullanma. Row cents = `Round(unitc*mik)`.
+  - Toplam label'ı "Genel Toplamlar" kutusuna parent: `gb := FindComponent('GroupBox1'); TLabel.Create → Parent:=TWinControl(gb)`.
+    GroupBox1 geometrisi 232×68, Genel Toplam değeri Top=11'de → bizim label Left=8/Top=42 (altına). DFM'den okundu.
+  - Her satır çizilince label güncellenir → stok ekleyince ANLIK. (Zayıf nokta: kısmi repaint'te çift sayma olabilir;
+    pratikte stok ekleme tam repaint yapıyor → CANLI OK.) `gridmaliyetgen.py` `show_total=True` ile bunu üretir.
 
 **Güvenli alternatif (her durumda çalışır):** çapraz-tablo değeri için toolbar **BUTONU** (OnActivate'te eklenir) →
 seçili/ilk satırın değerini `SQLCalistir1` ile çekip panel/label'da göster (bkz. §2b maliyet paneli, servis→reçete/fatura butonları).
