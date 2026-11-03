@@ -205,6 +205,12 @@ Teorik tarif: formun `oncreate` Before'unda `CreateField(..., True)` + dataset `
   FieldName'e iki kolon → sıra/.agr BOZULUR; EKBILGI_1/VARYANT_KODU gibi native kolonu olan alanlar kullanılmaz).
   Çakışmasız 14 alan: `ANA_STOKKODU, BLMASKODU, KDV_TUTARI, MUH_KODU_GENEL, PAZ_PERS_BLKODU, BIRIMLER, KPBDVZ,
   DVZ_IND_FIYAT, DVZ_IND_TUTAR, KDV_DURUMU, MIKTAR_BRM, SERINO_KULLAN, BLPAKETKODU, BIRIM_CARPANI` (değeri çizimle üstüne yazılır).
+  - **SALT GÖRÜNTÜ — DB'ye YAZMAZ (CANLI onaylı):** `OnDrawColumnCell` yalnız `Canvas.TextOut` ile hücrenin üstüne metin **boyar**;
+    bağlandığı çakışmasız alanın (ör. Kar%→`BLMASKODU`, Maliyet→`ANA_STOKKODU`) veritabanındaki değeri **DEĞİŞMEZ**. Biz hiçbir
+    yerde bu alana `ds.Edit/Post` yapmıyoruz; grid her repaint'te yalnızca yeniden **çiziliyor**, veri değil. (`BLMASKODU` =
+    "Bağlantı MASter KODU" = satırın ait olduğu ana kaydın BLKODU'su; `SERVISHR.BLMASKODU`→`SERVIS` — bkz `veritabani.md`.
+    Kaydedilmemiş fişte `ServisHr_Ds` bellek-içi olduğu için genelde 0/boş, ekranda native kolonu yok → üstüne çizmek güvenli.)
+    Eklenen kolon zaten düzenlenemiyor (CANLI: yazılan kaydolmadı) → kullanıcının o alanı yanlışlıkla bozma riski de yok.
   **`TColumn.Index := N` ÇALIŞIR** (temiz/çakışmasız kolonda; çakışmalıda no-op gibi görünür — eski yanlış teşhis buydu).
   Belirli bir kolonun önüne koymak için hedefin Index'ini runtime oku:
   ```pascal
