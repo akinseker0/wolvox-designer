@@ -222,6 +222,19 @@ Teorik tarif: formun `oncreate` Before'unda `CreateField(..., True)` + dataset `
   WHERE BLSTKODU=.. AND COALESCE(SILINDI,0)=0 AND COALESCE(KPB_GMIK,0)>0 AND BLKODU=(SELECT MAX(BLKODU) FROM STOKHR WHERE ...)`
   (KPB_GMIK>0=giriş/alış; MAX(BLKODU)=en son kayıt; Firebird+MSSQL uyumlu — FIRST/TOP YOK). Satır = birim/100 * MIKTARI.
   Üreteç `gridmaliyetgen.py` bu çözümü içerir (CANLI DOĞRULANDI: kolon Fiyatı'nın solunda konumlu + değer doğru).
+- **✅ KAR % kolonu + aynı handler'da çoklu kolon [CANLI 2026-11]:** Tek `OnDrawColumnCell` handler FieldName'e göre
+  BİRDEN ÇOK hesaplanmış kolon çizebilir (maliyet=`ANA_STOKKODU`, kar=`BLMASKODU`; ikisi de çakışmasız alan).
+  ⚠ İki ayrı pakette iki OnDrawColumnCell hook'u ÇAKIŞIR (ikincisi ezer) → maliyet+kar TEK pakette, TEK handler'da.
+  Kar % = `(fiyat - maliyet) / maliyet * 100`. **Maliyet 0 & fiyat>0 → "%100"** (maliyetsiz=tüm kâr), fiyat 0 → '-'
+  (0 maliyete oran hesaplanmaz). Fiyat değişince grid repaint → Kar otomatik güncellenir. `gridmaliyetgen.py show_kar`.
+- **✅ SATIR BAŞINA YÜZDE FİYAT DEĞİŞTİRME [CANLI] (`satirfiyatgen.py`):** seçili ServisHr_Ds satırının `KPB_FIYATI`'sini
+  `ds.Edit; := yeni; ds.Post` ile değiştir → **Wolvox satır+fiş TOPLAMLARINI kendi recalc eder** (script API'de hazır
+  recalc fonksiyonu yok, native Post mekanizması yeter — CANLI doğrulandı). Yüzde girişi **popup (`InputBox`)** ile;
+  Geri Al (son) + Sıfırla (tümü, orijinal fiyat haritası gizli label'da). 3 buton TOOLBAR'da (ikonlu).
+  ⚠ **RUNTIME KONTROL SINIRI [CANLI]:** `TEdit` (textbox) ve `TButton` (panel/sekme butonu) `Create` → **AV/çöker**;
+  `TsEdit`/`TsPageControl` script'te **"unknown identifier"**; çalışma-anı `TsTabSheet`+kontrol → AlphaSkins paint
+  **çökmesi**. Yani script'le inline textbox/panel-butonu/skin-sekme YAPILAMAZ → buton=yalnız `ToolButtonAdd` (toolbar),
+  girdi=`InputBox` popup. (Çalışan: `TLabel`/`TPanel`.Create, `ToolButtonAdd`, `GridColumnAdd`, `SetEventMethod` grid olayı.)
   **⚠ YAZDIRMA/FASTREPORT KISITI:** `OnDrawColumnCell` değeri yalnız EKRANA (Canvas) çizer; gerçek alan verisi değildir
   (kolon boş bir alana bağlı). Yazdırma/FastReport alan verisini okuduğu için **Maliyet çıktıda BOŞ görünür** (çıktı
   bozulmaz, sadece değer gelmez). Çıktıya değer için: gerçek alana yazmak (OnCalcFields tıkanması), özel rapor/FastReport
