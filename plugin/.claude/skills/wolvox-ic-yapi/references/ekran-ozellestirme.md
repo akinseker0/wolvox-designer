@@ -191,22 +191,28 @@ Teorik tarif: formun `oncreate` Before'unda `CreateField(..., True)` + dataset `
   - after-script kapanış `End;`'i werp ekler → sona 'end' KOYMA; after-script'e `MesajBilgi` KOYMA (bkz §2 stilleme).
   - Perf: handler her hücre çiziminde SQL atar; küçük fişte sorunsuz, çok satırda yavaşlarsa stok-başına cache.
   Çalışan üreteç: `WolvoxGridEditor/gridmaliyetgen.py` (servis DBGridHR'ye hesaplanmış "Maliyet" kolonu, çizim CANLI ÇALIŞTI).
-- **✅ KOLON YERLEŞİMİ/KALICILIK — ÇÖZÜLDÜ (2026-11 CANLI): YENİ KOLON EKLEME, NATIVE KOLONU REPURPOSE ET.**
-  Neden `GridColumnAdd` DEĞİL: her OnActivate'te kolon, grid düzeni (.agr) YÜKLENDİKTEN SONRA eklendiği için hep en SONA
-  gelir ve "görünümü kaydet" onu yakalamaz (OnCreate kancalanmadığı için daha erken çalışamayız); ayrıca mevcut bir alana
-  (EKBILGI_1) bağlanınca aynı FieldName'e iki kolon olur ve kolon sırası/.agr BOZULUR; boş bir alana (VARYANT_KODU)
-  bağlanınca kolon KAYBOLUR. **Doğrusu:** grid'de zaten olan, kullanılmayan bir native kolonu bul ve başlığını değiştir:
+- **✅ YENİ KOLON EKLE + KONUMU KODDAN AYARLA — ÇÖZÜLDÜ (2026-11 CANLI, nihai yöntem):**
+  `GridColumnAdd` ile yeni kolon ekle AMA **grid'de native kolonu OLMAYAN bir ServisHr_Ds alanına** bağla (yoksa aynı
+  FieldName'e iki kolon → sıra/.agr BOZULUR; EKBILGI_1/VARYANT_KODU gibi native kolonu olan alanlar kullanılmaz).
+  Çakışmasız 14 alan: `ANA_STOKKODU, BLMASKODU, KDV_TUTARI, MUH_KODU_GENEL, PAZ_PERS_BLKODU, BIRIMLER, KPBDVZ,
+  DVZ_IND_FIYAT, DVZ_IND_TUTAR, KDV_DURUMU, MIKTAR_BRM, SERINO_KULLAN, BLPAKETKODU, BIRIM_CARPANI` (değeri çizimle üstüne yazılır).
+  **`TColumn.Index := N` ÇALIŞIR** (temiz/çakışmasız kolonda; çakışmalıda no-op gibi görünür — eski yanlış teşhis buydu).
+  Belirli bir kolonun önüne koymak için hedefin Index'ini runtime oku:
   ```pascal
-  col := GriddeAlanBulCol(TDBGrid(grid), 'EKBILGI_1');       // 'Ek Bilgi 1' native kolonu
-  if col <> nil then TColumn(col).Title.Caption := 'Maliyet'; // basligini degistir
-  SetEventMethod(grid, 'OnDrawColumnCell', 'GridMlyCiz');     // uzerine deger ciz (FieldName='EKBILGI_1' hedefle)
+  col := GridColumnAdd(grid, 'ANA_STOKKODU', 'Maliyet', 90);  // temiz alan
+  fcol := GriddeAlanBulCol(TDBGrid(grid), 'KPB_FIYATI');      // 'Fiyati' kolonu
+  if (col<>nil) and (fcol<>nil) then TColumn(col).Index := TColumn(fcol).Index;  // Fiyati'nin soluna
+  SetEventMethod(grid, 'OnDrawColumnCell', 'GridMlyCiz');     // FieldName='ANA_STOKKODU' hedefle
   ```
-  Native kolon olduğu için kullanıcı onu başa alıp **"tablo görünümünü kaydet"** deyince yeri .agr'ye KALICI kaydolur.
-  Başlık her açılışta yeniden yazılır (idempotent). `TColumn.Index:=0` bu motorda ETKİSİZ (no-op) — reorder'ı kullanıcı+.agr yapar.
+  Her OnActivate'te yeniden konumlandığı için KALICI (kullanıcının "görünümü kaydet"ine bile gerek yok). Guard: gizli
+  sentinel bileşen (yoksa aktivasyon başına bir kolon daha). Satır verisi handler'da `Column.Field` yerine form'un
+  `ServisHr_Ds`'inden okunur (GetParentForm+FindComponent) → alanın aktif Field'ı olmasa da çalışır. Birden çok hesaplanmış
+  kolon: her biri farklı temiz alan + başlık + konum. (Alternatif: VISIBLE unused native kolonu `GriddeAlanBulCol` ile
+  bulup başlığını değiştirip çizmek de olur ama konum için kullanıcının .agr kaydına güvenir.)
 - **✅ Değer = SON ALIŞ FİYATI (STOK_FIYAT değil):** `SELECT CAST(ROUND(COALESCE(KPB_FIYATI,0)*100,0) AS INTEGER) FROM STOKHR
   WHERE BLSTKODU=.. AND COALESCE(SILINDI,0)=0 AND COALESCE(KPB_GMIK,0)>0 AND BLKODU=(SELECT MAX(BLKODU) FROM STOKHR WHERE ...)`
   (KPB_GMIK>0=giriş/alış; MAX(BLKODU)=en son kayıt; Firebird+MSSQL uyumlu — FIRST/TOP YOK). Satır = birim/100 * MIKTARI.
-  Üreteç `gridmaliyetgen.py` bu çözümü içerir (CANLI DOĞRULANDI: kolon başta kalıcı + değer doğru).
+  Üreteç `gridmaliyetgen.py` bu çözümü içerir (CANLI DOĞRULANDI: kolon Fiyatı'nın solunda konumlu + değer doğru).
 - **⏸️ AÇIK (pipeline): anlık "Toplam Maliyet"i alt-toplamlara yaz** (kaplar: `Panel1`/`GroupBox1` "Genel Toplamlar"):
   draw-biriktirme (global var / gizli-label+RecNo) ve OnActivate-gezme denendi, hiçbiri çalışmadı (dataset olayı kancalanmıyor
   → gerçek-zamanlı tetik yok). Yeni yaklaşım gerek.
