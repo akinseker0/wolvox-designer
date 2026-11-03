@@ -143,6 +143,15 @@ procedure GriddeAlanSil(Grid: TAsRxDBGrid; Alan: Array Of String);
 function  CreateField(ADataSet: TDataSet; AFielTypeName, AFieldName: String; ASize: Integer; ACalcField: Boolean): TField;
 procedure FieldHassAyarla1(ADataSet: TDataSet; AFields: array of String; DisplayFormat, EditFormat: String);
 ```
+**Grid kolon manipülasyonu — CANLI ne ÇALIŞIYOR / ÇALIŞMIYOR [2026-11, DBGridHR]:**
+- ✅ `GridColumnAdd(grid, alan, başlık, genişlik)` — kolon ekler (çakışmasız alana; §3c).
+- ✅ `GriddeAlanBulCol(TDBGrid(grid), alan): TColumn` — var olan (görünür) kolonu bulur.
+- ✅ `TColumn(col).Index := N` — kolonu N konumuna taşır (ÇALIŞIR; yalnız çakışmasız/temiz kolonda — aynı FieldName'e
+  iki kolon varken no-op gibi görünür). Hedef kolonun Index'ini okuyup atamak için getter de ✅.
+- ✅ `TColumn(col).Title.Caption := '...'` — kolon başlığını değiştirir.
+- ❌ `TColumn(col).Visible := True` ve `.Width := N` — script motorunda İŞE YARAMADI (gizli kolonu göstermek/
+  genişlik için kullanma; paket sessizce çalışmıyor). Gizli kolonu göstermek gerekiyorsa `GriddeAlanSaklaA` dene
+  ya da kullanıcı Wolvox'un kendi "sütun seç"inden göstersin. DBGridHR'de 71 native kolon var (çoğu gizli).
 
 ### 3b. Hücre renklendirme — `OnGetCellParams` [DOĞRULANDI: olay tipi script'e kayıtlı]
 ```pascal
