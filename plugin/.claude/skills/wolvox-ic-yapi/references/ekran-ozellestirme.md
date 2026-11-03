@@ -222,6 +222,10 @@ Teorik tarif: formun `oncreate` Before'unda `CreateField(..., True)` + dataset `
   WHERE BLSTKODU=.. AND COALESCE(SILINDI,0)=0 AND COALESCE(KPB_GMIK,0)>0 AND BLKODU=(SELECT MAX(BLKODU) FROM STOKHR WHERE ...)`
   (KPB_GMIK>0=giriş/alış; MAX(BLKODU)=en son kayıt; Firebird+MSSQL uyumlu — FIRST/TOP YOK). Satır = birim/100 * MIKTARI.
   Üreteç `gridmaliyetgen.py` bu çözümü içerir (CANLI DOĞRULANDI: kolon Fiyatı'nın solunda konumlu + değer doğru).
+  **⚠ YAZDIRMA/FASTREPORT KISITI:** `OnDrawColumnCell` değeri yalnız EKRANA (Canvas) çizer; gerçek alan verisi değildir
+  (kolon boş bir alana bağlı). Yazdırma/FastReport alan verisini okuduğu için **Maliyet çıktıda BOŞ görünür** (çıktı
+  bozulmaz, sadece değer gelmez). Çıktıya değer için: gerçek alana yazmak (OnCalcFields tıkanması), özel rapor/FastReport
+  şablonu, ya da yazdırma öncesi alanı doldurup geri almak. [PİPELİNE: canlı doğrula + yöntem seç]
 - **⏸️ AÇIK (pipeline): anlık "Toplam Maliyet"i alt-toplamlara yaz** (kaplar: `Panel1`/`GroupBox1` "Genel Toplamlar"):
   draw-biriktirme (global var / gizli-label+RecNo) ve OnActivate-gezme denendi, hiçbiri çalışmadı (dataset olayı kancalanmıyor
   → gerçek-zamanlı tetik yok). Yeni yaklaşım gerek.
