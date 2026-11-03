@@ -1,7 +1,10 @@
 """Servis Fişi → Satış Faturası ÜRETECİ — DOĞRULANMIŞ PAKET FORMATI.
 
-TK_ServisF (servis fişi) formuna, fişteki **ilk stok ürününü** (mamulü) bir SATIŞ FATURASINA
-(FATURA + FATURAHR) aktaran "Faturaya Aktar" butonu ekler.
+TK_ServisF (servis fişi) formuna, fişteki ürünleri bir SATIŞ FATURASINA (FATURA + FATURAHR)
+aktaran "Faturaya Aktar" butonu ekler. Fatura **tek satır** olur: satır kimliği ilk stok
+ürünü (BLSTKODU/STOKKODU/STOK_ADI), ancak tutarı **tüm stok satırlarının genel toplamı**
+(miktar=1, fiyat=Σ ara, KDV=Σ kdv → genel=Σ kdvli). Böylece faturanın genel toplamı fişteki
+tüm ürünleri kapsar. Hizmet/işçilik (STOKKODU boş) satırları toplama katılmaz.
 
 MODEL (yerel WOLVOX.FDB'deki 17 gerçek fatura + werp.exe liste/kart SQL'leriyle doğrulandı):
   - FATURA (durumu=1 = satış) + FATURAHR. Kart: `SELECT * FROM FATURA WHERE BLKODU=:P1`.
@@ -12,9 +15,10 @@ MODEL (yerel WOLVOX.FDB'deki 17 gerçek fatura + werp.exe liste/kart SQL'leriyle
     oluşmaz; bu yüzden entegrasyon bayrakları KAPALI tutulur — yoksa bakiye tutarsız olurdu.)
   - Cari: SERVIS başlığından tam snapshot (BLCRKODU + CARIKODU + TICARI_UNVANI + ADI_SOYADI +
     VERGI_NO + VERGI_DAIRESI + ILI + ILCESI + TEL1 + SUBE_KODU). Asıl bağ BLCRKODU.
-  - Ürün + fiyat/KDV: ilk SERVISHR satırından (BLSTKODU, STOKKODU, STOK_ADI, BIRIMI, MIKTARI,
-    KPB_FIYATI (KDV hariç), KDV_ORANI, DEPO_ADI). Tutarlar Pascal'da: ara=miktar*fiyat,
-    kdv=ara*oran/100, kdvli=ara+kdv; header TOPLAM_*_KPB = bu değerler.
+  - Ürün kimliği: ilk SERVISHR stok satırından (BLSTKODU, STOKKODU, STOK_ADI, BIRIMI, DEPO_ADI).
+    Tutarlar TÜM stok satırları gezilerek toplanır: topAra=Σ(miktar*fiyat), topKdv=Σ(ara*oran/100),
+    topGenel=topAra+topKdv; efektif KDV=topKdv/topAra*100. Tek FATURAHR: miktar=1, fiyat=topAra,
+    KDV_TUTARI=topKdv, KDVLI=topGenel; header TOPLAM_*_KPB = bu toplamlar.
   - BLKODU: NewKodu 'FATURA_GEN' / 'FATURAHR_GEN'.
   - FATURA_NO = SAYAÇTAN üretilir (e-fatura kesilebilmesi için ŞART, servis no yazılmaz):
     FATURAFISSAYAC'ta SAYACTIPI='SF' (satış faturası) sayacı bulunur → generator
@@ -68,7 +72,7 @@ _GENEL = (
 "    crKodu, cariKodu, unvan, adsoy, sube: string;\r\n"
 "    vno, vdai, ili, ilce, tel: string;\r\n"
 "    blst, stkod, stad, birim, depo, araS, kdvtS, kdvliS, miktarS, fiyatS, kdvS: string;\r\n"
-"    miktar, fiyat, kdv, ara, kdvt, kdvli: Extended;\r\n"
+"    miktar, fiyat, kdv, ara, kdvt, kdvli, topAra, topKdv, topGenel: Extended; adet: Integer;\r\n"
 "begin\r\n"
 "  frm := GetParentForm(TControl(Sender), True);\r\n"
 "  if frm = nil then Exit;\r\n"
@@ -96,15 +100,28 @@ _GENEL = (
 "  stad  := det.FieldByName('STOK_ADI').AsString;\r\n"
 "  birim := det.FieldByName('BIRIMI').AsString;\r\n"
 "  depo  := det.FieldByName('DEPO_ADI').AsString;\r\n"
-"  miktar := det.FieldByName('MIKTARI').AsFloat;\r\n"
-"  fiyat  := det.FieldByName('KPB_FIYATI').AsFloat;\r\n"
-"  kdv    := det.FieldByName('KDV_ORANI').AsFloat;\r\n"
-"  if miktar = 0 then miktar := 1;\r\n"
-"  ara   := miktar * fiyat;\r\n"
-"  kdvt  := ara * kdv / 100;\r\n"
-"  kdvli := ara + kdvt;\r\n"
-"  if MesajYESNO('Bu fisin ILK urununu (' + stad + ') SATIS FATURASINA aktar? (cari: ' + unvan + adsoy + ')', 0, 0) <> 6 then Exit;\r\n"
-"  miktarS := NumF(miktar); fiyatS := NumF(fiyat); kdvS := NumF(kdv);\r\n"
+"  topAra := 0; topKdv := 0; adet := 0;\r\n"
+"  det.First;\r\n"
+"  while not det.Eof do\r\n"
+"  begin\r\n"
+"    if det.FieldByName('STOKKODU').AsString <> '' then\r\n"
+"    begin\r\n"
+"      miktar := det.FieldByName('MIKTARI').AsFloat;\r\n"
+"      fiyat  := det.FieldByName('KPB_FIYATI').AsFloat;\r\n"
+"      kdv    := det.FieldByName('KDV_ORANI').AsFloat;\r\n"
+"      if miktar = 0 then miktar := 1;\r\n"
+"      ara := miktar * fiyat;\r\n"
+"      topAra := topAra + ara;\r\n"
+"      topKdv := topKdv + ara * kdv / 100;\r\n"
+"      adet := adet + 1;\r\n"
+"    end;\r\n"
+"    det.Next;\r\n"
+"  end;\r\n"
+"  topGenel := topAra + topKdv;\r\n"
+"  if topAra > 0 then kdv := topKdv / topAra * 100 else kdv := 0;\r\n"
+"  miktar := 1; fiyat := topAra; ara := topAra; kdvt := topKdv; kdvli := topGenel;\r\n"
+"  if MesajYESNO('Servis fisindeki ' + IntToStr(adet) + ' urun TEK faturaya aktarilsin mi? (satir: ' + stad + ' | genel toplam: ' + NumF(topGenel) + ' | cari: ' + unvan + adsoy + ')', 0, 0) <> 6 then Exit;\r\n"
+"  miktarS := '1'; fiyatS := NumF(fiyat); kdvS := NumF(kdv);\r\n"
 "  araS := NumF(ara); kdvtS := NumF(kdvt); kdvliS := NumF(kdvli);\r\n"
 "  ftBL := IntToStr(NewKodu(Wolvox_DB, 'FATURA_GEN', 1));\r\n"
 "  sq := QueryCreate(Wolvox_DB, 'SELECT BLKODU, COALESCE(BASINA_EKLE,'''') ONEK, BASAMAK_SAYISI BSM, COALESCE(SONUNA_EKLE,'''') SONEK, COALESCE(FATURA_SERI,'''') SERI, SAYACTIPI TIP FROM FATURAFISSAYAC WHERE SAYACTIPI=''SF''');\r\n"
@@ -153,7 +170,7 @@ _GENEL = (
 "    + araS + ',' + kdvliS + ','\r\n"
 "    + '''' + EscQF(depo) + ''',1,0)');\r\n"
 "  MesajBilgi('Satis faturasi olusturuldu. No: ' + faturaNo + Chr(13) + Chr(10)\r\n"
-"    + 'Genel toplam: ' + kdvliS + Chr(13) + Chr(10)\r\n"
+"    + IntToStr(adet) + ' urun -> tek satir | Genel toplam: ' + kdvliS + Chr(13) + Chr(10)\r\n"
 "    + '(Satis Faturalari ekraninda; cari/stok hareketi ISLENMEDI - gerekirse Wolvox''ta isleyin.)', nil);\r\n"
 "end;"
 )
@@ -228,6 +245,6 @@ def build_package(res: dict, out_path: str, *, template_path: str, paket_adi: st
         template_path, out_path, paket_adi=paket_adi,
         after_script=res["after_script"], genel_script=res["genel_script"],
         form_cls=res["form_cls"], event="OnActivate",
-        description="Servis->Satis Faturasi (ilk urun)",
+        description="Servis->Satis Faturasi (tek satir, tum urunlerin genel toplami)",
         lisans_b64=lisans_b64, pcuser_b64=pcuser_b64,
     )

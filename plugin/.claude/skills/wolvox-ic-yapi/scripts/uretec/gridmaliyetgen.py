@@ -47,7 +47,8 @@ def _genel(mly_field, kar_field, handler, show_kar, show_total, total_caption):
         kar_block = (
             "  else\r\n"
             "  begin\r\n"
-            "    if maliyet <= 0 then\r\n"
+            "    if blst = '' then s := ''\r\n"
+            "    else if maliyet <= 0 then\r\n"
             "    begin\r\n"
             "      if fiyat > 0 then s := '%100' else s := '-';\r\n"
             "    end\r\n"
@@ -64,24 +65,29 @@ def _genel(mly_field, kar_field, handler, show_kar, show_total, total_caption):
         "  ds := TDataSet(TComponent(frm).FindComponent('ServisHr_Ds'));\r\n"
         "  if ds = nil then Exit;\r\n"
         "  blst := ds.FieldByName('BLSTKODU').AsString;\r\n"
-        "  if blst = '' then Exit;\r\n"
         "  mik := ds.FieldByName('MIKTARI').AsFloat;\r\n"
         "  fiyat := ds.FieldByName('KPB_FIYATI').AsFloat;\r\n"
-        "  q := QueryCreate(Wolvox_DB, '%s');\r\n" % _SQL +
         "  unitc := 0;\r\n"
-        "  if (q <> nil) and (not q.IsEmpty) then unitc := q.FieldByName('MLY').AsInteger;\r\n"
+        "  if blst <> '' then\r\n"
+        "  begin\r\n"
+        "    q := QueryCreate(Wolvox_DB, '%s');\r\n" % _SQL +
+        "    if (q <> nil) and (not q.IsEmpty) then unitc := q.FieldByName('MLY').AsInteger;\r\n"
+        "  end;\r\n"
         "  maliyet := unitc / 100;\r\n"
         "  if Column.FieldName = '%s' then\r\n" % mly_field +
         "  begin\r\n"
         "    rowc := Round(unitc * mik);\r\n"
-        "    s := FormatFloat('0.00', rowc / 100);\r\n"
         + acc_block +
+        "    if blst <> '' then s := FormatFloat('0.00', rowc / 100) else s := '';\r\n"
         "  end\r\n"
         + kar_block +
         "  ;\r\n"
-        "  x := Rect.Right - TDBGrid(Sender).Canvas.TextWidth(s) - 4;\r\n"
-        "  if x < Rect.Left + 2 then x := Rect.Left + 2;\r\n"
-        "  TDBGrid(Sender).Canvas.TextOut(x, Rect.Top + 2, s);\r\n"
+        "  if s <> '' then\r\n"
+        "  begin\r\n"
+        "    x := Rect.Right - TDBGrid(Sender).Canvas.TextWidth(s) - 4;\r\n"
+        "    if x < Rect.Left + 2 then x := Rect.Left + 2;\r\n"
+        "    TDBGrid(Sender).Canvas.TextOut(x, Rect.Top + 2, s);\r\n"
+        "  end;\r\n"
         "end;"
     )
 
