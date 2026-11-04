@@ -147,13 +147,17 @@ _GENEL = (
 "  uretimKodu := 'SRVU' + servisNo + '-' + prBL;\r\n"
 "  ExecSQL(Wolvox_DB,\r\n"
 "    'INSERT INTO BASIT_URETIM (BLKODU,BLSTKODU,DURUMU,URETIM_KODU,URETIM_TANIMI,MIKTARI,HESAP,KAYIT_TARIHI,BLRECETEKODU,'\r\n"
-"    + 'S_URETIM_MIKTARI,S_NET_URETILEN,S_FIRE_MIKTARI,S_BRM_MAMUL_MALIYETI,S_BRM_ARA_MALIYET,S_BRM_TOPLAM_MALIYET,'\r\n"
-"    + 'S_TPL_MAMUL_MALIYETI,S_TPL_TOPLAM_MALIYET,S_URETIM_TARIHI,S_URETIM_ACIKLAMA,ENTEGRASYON_YAPILDI,STOK_BLOKE,SUBE_ORTAK,DEPO_ADI,KAYDEDEN) VALUES ('\r\n"
+"    + 'S_URETIM_MIKTARI,S_NET_URETILEN,S_FIRE_MIKTARI,S_FIRE_ORANI,'\r\n"
+"    + 'S_BRM_MAMUL_MALIYETI,S_BRM_MAMUL_FIRE_MLY,S_BRM_DIGER_MALIYETLER,S_BRM_ARA_MALIYET,S_BRM_TOPLAM_MALIYET,S_BRM_URETIM_FIREMLYT,'\r\n"
+"    + 'S_TPL_MAMUL_MALIYETI,S_TPL_MAMUL_FIRE_MLY,S_TPL_DIGER_MALIYETLER,S_TPL_FIRE_MALIYETI,S_TPL_TOPLAM_MALIYET,'\r\n"
+"    + 'S_URETIM_TARIHI,S_URETIM_ACIKLAMA,ENTEGRASYON_YAPILDI,STOK_BLOKE,SUBE_ORTAK,DEPO_ADI,KAYDEDEN) VALUES ('\r\n"
 "    + prBL + ',' + mBlst + ',4,'\r\n"
 "    + '''' + EscQ(uretimKodu) + ''',''' + EscQ(mAdi) + ''','\r\n"
 "    + mMikS + ',''TL'',CURRENT_TIMESTAMP,' + recBL + ','\r\n"
-"    + mMikS + ',' + mMikS + ',0,' + bmS + ',' + bmS + ',' + bmS + ','\r\n"
-"    + tmS + ',' + tmS + ',CURRENT_TIMESTAMP,'\r\n"
+"    + mMikS + ',' + mMikS + ',0,0,'\r\n"  # S_URETIM_MIKTARI, S_NET_URETILEN, S_FIRE_MIKTARI, S_FIRE_ORANI
+"    + bmS + ',0,0,' + bmS + ',' + bmS + ',0,'\r\n"  # BRM: mamul, fire, diger, ara, toplam, uretim_firemlyt
+"    + tmS + ',0,0,0,' + tmS + ','\r\n"  # TPL: mamul, fire, diger, fire_maliyeti, toplam
+"    + 'CURRENT_TIMESTAMP,'\r\n"
 "    + '''' + EscQ(mAdi) + ' uretimi'',1,0,0,''' + EscQ(depo) + ''',''SERVIS'')');\r\n"
 "  ent := 'BUR_' + prBL;\r\n"
 # uretim malzemeleri (HR) + STOKHR cikis
