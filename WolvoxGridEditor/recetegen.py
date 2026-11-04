@@ -69,13 +69,15 @@ def _after(handler: str, btn_name: str, caption: str, toolbar: str = "ToolBar1",
     )
 
 
-def _genel_uretim(handler: str, sfx: str) -> str:
+def _genel_uretim(handler: str, sfx: str, maliyet_tipi: int = 5, maliyet_tipi_adi: str = "En son alis fiyati") -> str:
     E, D = "EscQ" + sfx, "Dot" + sfx
+    mt = str(int(maliyet_tipi))
     return _helpers(sfx) + (
         f"\r\nprocedure {handler}(Sender: TObject);\r\n"
         f"var frm: TObject; det: TDataSet; srv: TDataSet;\r\n"
         f"    servisNo, uretimKodu, urBL, hrBL: string;\r\n"
         f"    mBLST, mADI, mMIK, mDEPO: string; sira: Integer;\r\n"
+        f"    blstM, mikM, stkdM, sadM, brmM, sonAlis, depo: string; q: TDataSet;\r\n"
         f"begin\r\n"
         f"  frm := GetParentForm(TControl(Sender), True);\r\n"
         f"  if frm = nil then Exit;\r\n"
@@ -91,6 +93,20 @@ def _genel_uretim(handler: str, sfx: str) -> str:
         f"  mADI  := det.FieldByName('STOK_ADI').AsString;\r\n"
         f"  mMIK  := det.FieldByName('MIKTARI').AsString;\r\n"
         f"  mDEPO := det.FieldByName('DEPO_ADI').AsString;\r\n"
+        # DEPO coz: serviste satir deposu bos olabilir -> mamul stok kartinin deposu -> ilk aktif depo.
+        # Liste filtresi 'BASIT_URETIMHR.DEPO_ADI=secili depo' ve bos depo maliyet/listeyi bozar.
+        f"  depo := mDEPO;\r\n"
+        f"  if depo = '' then\r\n"
+        f"  begin\r\n"
+        f"    q := QueryCreate(Wolvox_DB, 'SELECT DEPO_ADI FROM STOK WHERE BLKODU=' + mBLST);\r\n"
+        f"    if (q <> nil) and (not q.IsEmpty) then depo := q.FieldByName('DEPO_ADI').AsString;\r\n"
+        f"  end;\r\n"
+        f"  if depo = '' then\r\n"
+        f"  begin\r\n"
+        f"    q := QueryCreate(Wolvox_DB, 'SELECT DEPO_ADI FROM DEPO WHERE AKTIF=1 ORDER BY DEPO_ADI');\r\n"
+        f"    if (q <> nil) and (not q.IsEmpty) then depo := q.FieldByName('DEPO_ADI').AsString;\r\n"
+        f"  end;\r\n"
+        f"  mDEPO := depo;\r\n"
         f"  det.Next;\r\n"
         f"  while (not det.Eof) and (det.FieldByName('STOKKODU').AsString = '') do det.Next;\r\n"
         f"  if det.Eof then begin det.First; MesajBilgi('Recete icin en az 2 stok urunu gerekli (1 mamul + malzeme).', nil); Exit; end;\r\n"
@@ -103,7 +119,9 @@ def _genel_uretim(handler: str, sfx: str) -> str:
         f"    + '''' + {E}(uretimKodu) + ''','\r\n"
         f"    + '''' + {E}(mADI) + ''','\r\n"
         f"    + {D}(mMIK) + ','\r\n"
-        f"    + '''KPB'','\r\n"
+        # HESAP='TL': Uretim Recetesi listesi WHERE HESAP='TL' AND DURUMU IN(1) filtreliyor (canli liste SQL'i).
+        # 'KPB' yazilinca listeye DUSMEZ + maliyet hesabi (B.HESAP para birimi) tutmaz. (serdar='TL')
+        f"    + '''TL'','\r\n"
         f"    + '''' + {E}(mDEPO) + ''','\r\n"
         f"    + 'CURRENT_TIMESTAMP,0,0)');\r\n"
         f"  sira := 0;\r\n"
@@ -113,20 +131,32 @@ def _genel_uretim(handler: str, sfx: str) -> str:
         f"    begin\r\n"
         f"      sira := sira + 1;\r\n"
         f"      hrBL := IntToStr(NewKodu(Wolvox_DB, 'BASIT_URETIMHR_GEN', 1));\r\n"
+        f"      blstM := det.FieldByName('BLSTKODU').AsString;\r\n"
+        f"      mikM  := {D}(det.FieldByName('MIKTARI').AsString);\r\n"
+        f"      stkdM := {E}(det.FieldByName('STOKKODU').AsString);\r\n"
+        f"      sadM  := {E}(det.FieldByName('STOK_ADI').AsString);\r\n"
+        f"      brmM  := {E}(det.FieldByName('BIRIMI').AsString);\r\n"
+        # son alis birim fiyati = STOKHR son giris (KPB_GMIK>0, MAX(BLKODU)); locale-safe (hepsi SQL icinde)
+        f"      sonAlis := '(SELECT COALESCE(MAX(KPB_FIYATI),0) FROM STOKHR WHERE BLSTKODU=' + blstM + ' AND COALESCE(SILINDI,0)=0 AND COALESCE(KPB_GMIK,0)>0 AND BLKODU=(SELECT MAX(BLKODU) FROM STOKHR WHERE BLSTKODU=' + blstM + ' AND COALESCE(SILINDI,0)=0 AND COALESCE(KPB_GMIK,0)>0))';\r\n"
+        # BIRIM_CARPANI=1, DOVIZ_KURU=1, HESAP='TL': 'Maliyet Hesapla' KPB maliyeti = fiyat * DOVIZ_KURU *
+        # BIRIM_CARPANI hesapliyor; bunlar 0 kalinca sonuc 0 cikiyordu (form-olusturulan recetede 1'ler).
         f"      ExecSQL(Wolvox_DB,\r\n"
-        f"        'INSERT INTO BASIT_URETIMHR (BLKODU,BLMASKODU,BLSTKODU,STOKKODU,STOK_ADI,MIKTARI,BIRIMI,DEPO_ADI,SIRA_NO,MALIYET_TIPI) VALUES ('\r\n"
-        f"        + hrBL + ',' + urBL + ',' + det.FieldByName('BLSTKODU').AsString + ','\r\n"
-        f"        + '''' + {E}(det.FieldByName('STOKKODU').AsString) + ''','\r\n"
-        f"        + '''' + {E}(det.FieldByName('STOK_ADI').AsString) + ''','\r\n"
-        f"        + {D}(det.FieldByName('MIKTARI').AsString) + ','\r\n"
-        f"        + '''' + {E}(det.FieldByName('BIRIMI').AsString) + ''','\r\n"
-        f"        + '''' + {E}(det.FieldByName('DEPO_ADI').AsString) + ''','\r\n"
-        f"        + IntToStr(sira) + ',0)');\r\n"
+        f"        'INSERT INTO BASIT_URETIMHR (BLKODU,BLMASKODU,BLSTKODU,STOKKODU,STOK_ADI,MIKTARI,TOPLAM_MIKTAR,BIRIMI,BIRIMI_2,BIRIM_CARPANI,DEPO_ADI,SIRA_NO,MALIYET_TIPI,HESAP,DOVIZ_KURU,FIYATI,KPB_FIYATI) VALUES ('\r\n"
+        f"        + hrBL + ',' + urBL + ',' + blstM + ','\r\n"
+        f"        + '''' + stkdM + ''','\r\n"
+        f"        + '''' + sadM + ''','\r\n"
+        f"        + mikM + ',' + mikM + ','\r\n"
+        f"        + '''' + brmM + ''','\r\n"
+        f"        + '''' + brmM + ''',1,'\r\n"
+        f"        + '''' + {E}(depo) + ''','\r\n"
+        f"        + IntToStr(sira) + ',{mt},'\r\n"
+        f"        + '''TL'',1,'\r\n"
+        f"        + sonAlis + ',' + sonAlis + ')');\r\n"
         f"    end;\r\n"
         f"    det.Next;\r\n"
         f"  end;\r\n"
         f"  det.First;\r\n"
-        f"  MesajBilgi('URETIM RECETESI olusturuldu. Kod: ' + uretimKodu + Chr(13) + Chr(10) + '>> Uretim Recetesi ekranina bakin.', nil);\r\n"
+        f"  MesajBilgi('URETIM RECETESI olusturuldu. Kod: ' + uretimKodu + Chr(13) + Chr(10) + 'Maliyet tipi: {maliyet_tipi_adi} (uretimde ''Maliyet Hesapla'' ile gelir).' + Chr(13) + Chr(10) + '>> Uretim Recetesi ekranina bakin (depo: ' + mDEPO + ').', nil);\r\n"
         f"end;"
     )
 
@@ -197,6 +227,13 @@ def _genel_parcalama(handler: str, sfx: str) -> str:
     )
 
 
+# MALIYET_TIPI kod -> ad (werp combobox sırası; 1-tabanlı, 0=boş). Doğrulandı: 5='En son alış' (canlı).
+_MALIYET_TIPI_ADLARI = {
+    1: "Stok Alis Fiyati-1", 2: "Stok Alis Fiyati-2", 3: "Stok Alis Fiyati-3", 4: "Stok Alis Fiyati-4",
+    5: "En son alis fiyati", 6: "Ortalama alis fiyati", 7: "Ortalama agirlikli alis fiyati",
+    8: "En ucuz alis fiyati", 9: "En pahali alis fiyati",
+}
+
 # Mod tanımları: (handler, buton adı, caption, yardımcı son-eki, genel üreteci)
 _MODES = {
     "uretim":    ("Btn_RecUrt_Click", "btnRecUrt", "Uretim Recetesi",   "U", _genel_uretim),
@@ -204,14 +241,21 @@ _MODES = {
 }
 
 
-def generate(mode: str = "uretim", *, form_cls: str = "TK_ServisF", toolbar: str = "ToolBar1") -> dict:
+def generate(mode: str = "uretim", *, form_cls: str = "TK_ServisF", toolbar: str = "ToolBar1",
+             maliyet_tipi: int = 5) -> dict:
     """Servis fişi → reçete butonu için {genel_script, after_script, ...} döndürür.
-    mode: 'uretim' (BASIT_URETIM/HR, Üretim Reçetesi) | 'parcalama' (BASIT_URETIM_PRC, Parçalama)."""
+    mode: 'uretim' (BASIT_URETIM/HR, Üretim Reçetesi) | 'parcalama' (BASIT_URETIM_PRC, Parçalama).
+    maliyet_tipi: BASIT_URETIMHR.MALIYET_TIPI kodu (uretim modu). VARSAYILAN 5 = 'En son alış fiyatı'
+    (serdar da bunu kullanıyor). 1 = 'Stok Alış Fiyatı-1' (stok kartı/STOK_FIYATLARI_BUL2 fiyatı).
+    NOT: HR satırına HESAP='TL', DOVIZ_KURU=1, BIRIM_CARPANI=1 yazılır; yoksa Maliyet Hesapla 0 döner.
+    Enum: _MALIYET_TIPI_ADLARI."""
     if mode not in _MODES:
         raise ValueError("mode 'uretim' veya 'parcalama' olmali")
     handler, btn, caption, sfx, genfn = _MODES[mode]
+    adi = _MALIYET_TIPI_ADLARI.get(int(maliyet_tipi), "Maliyet tipi " + str(maliyet_tipi))
+    genel = genfn(handler, sfx, maliyet_tipi, adi) if mode == "uretim" else genfn(handler, sfx)
     return {
-        "genel_script": genfn(handler, sfx),
+        "genel_script": genel,
         "after_script": _after(handler, btn, caption, toolbar),
         "mode": mode, "form_cls": form_cls, "handler": handler, "button": btn, "caption": caption,
     }
