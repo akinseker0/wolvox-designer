@@ -48,15 +48,21 @@ _GENEL = (
 "    col := GridColumnAdd(grid, 'ANA_STOKKODU', 'Maliyet', 90);\r\n"
 "    fcol := GriddeAlanBulCol(TDBGrid(grid), 'KPB_FIYATI');\r\n"
 "    if (col <> nil) and (fcol <> nil) then TColumn(col).Index := TColumn(fcol).Index;\r\n"
-"    col := GridColumnAdd(grid, 'EKBILGI_1', 'Kar % Gir', 80);\r\n"
-"    fcol := GriddeAlanBulCol(TDBGrid(grid), 'KPB_FIYATI');\r\n"
-"    if (col <> nil) and (fcol <> nil) then TColumn(col).Index := TColumn(fcol).Index;\r\n"
+# Kar giris alani: EKBILGI_4 (kullanilmayan). Ayni FieldName'li NATIVE 'Ek Bilgi 4' kolonu kar degerini
+# kopyalamasin diye once onu GIZLE. KARARLI KONUM: Index verme -> kolon EN SONA eklenir.
+# NOT: duzenlenebilir kolonu native giris kolonlarinin ARASINA (fiyat oncesi) koyunca Wolvox stok-giris
+# akisi bozuluyor ("stok gelmiyor"). O yuzden kar kolonu en sonda kaliyor.
+"    fcol := GriddeAlanBulCol(TDBGrid(grid), 'EKBILGI_4');\r\n"
+"    if fcol <> nil then SetPropValue(fcol, 'Visible', False);\r\n"
+"    col := GridColumnAdd(grid, 'EKBILGI_4', 'Kar % Gir', 80);\r\n"
 "    if col <> nil then SetPropValue(col, 'ReadOnly', False);\r\n"
 # Kalan Miktar (mevcut stok) kolonu: 'Miktari' (MIKTARI_2) kolonunun HEMEN YANINA (sona degil).
-# Bos + native-kolonsuz MUH_KODU_GENEL alanina bagli salt-goruntu (KarCiz cizer).
-"    col := GridColumnAdd(grid, 'MUH_KODU_GENEL', 'Kalan Mik.', 75);\r\n"
+# Native-kolonsuz BLPAKETKODU alanina bagli SALT-GORUNTU (yazilmaz) -> KarCiz cizer + arka plani temizler.
+"    col := GridColumnAdd(grid, 'BLPAKETKODU', 'Kalan Mik.', 75);\r\n"
 "    fcol := GriddeAlanBulCol(TDBGrid(grid), 'MIKTARI_2');\r\n"
 "    if (col <> nil) and (fcol <> nil) then TColumn(col).Index := TColumn(fcol).Index + 1;\r\n"
+# NOT: Ek Bilgi 1/2 yeniden siralama kaldirildi -> native kolonlari script'le tasimak stok-giris akisini
+# bozma riski tasiyor. Kolon sirasini kullanici grid'in kendi 'gorunumu kaydet'iyle ayarlamali.
 "  end;\r\n"
 # Etiketler form uzerinde yasar, grid reload'dan etkilenmez -> bir kez olustur.
 "  if TComponent(frm).FindComponent('lblMlyAcc') = nil then\r\n"
@@ -83,16 +89,18 @@ _GENEL = (
 "var frm: TObject; ds: TDataSet; q: TDataSet; blst: String; s: String; unitc: Integer; fiyat: Extended; maliyet: Extended; mik: Extended; x: Integer;\r\n"
 "    rowc: Integer; acc: Integer; la: TObject; lt: TObject;\r\n"
 "begin\r\n"
-"  if (Column.FieldName <> 'ANA_STOKKODU') and (Column.FieldName <> 'EKBILGI_1') and (Column.FieldName <> 'MUH_KODU_GENEL') then Exit;\r\n"
+"  if (Column.FieldName <> 'ANA_STOKKODU') and (Column.FieldName <> 'EKBILGI_4') and (Column.FieldName <> 'BLPAKETKODU') then Exit;\r\n"
 "  frm := GetParentForm(TControl(Sender), True);\r\n"
 "  if frm = nil then Exit;\r\n"
 "  ds := TDataSet(TComponent(frm).FindComponent('ServisHr_Ds'));\r\n"
 "  if ds = nil then Exit;\r\n"
 "  blst := ds.FieldByName('BLSTKODU').AsString;\r\n"
 "  if blst = '' then Exit;\r\n"
-"  if Column.FieldName = 'MUH_KODU_GENEL' then\r\n"
+"  if Column.FieldName = 'BLPAKETKODU' then\r\n"
 "  begin\r\n"
-# KALAN MIKTAR: net stok (giris - cikis). mik degiskenini kalan icin kullan.
+# KALAN MIKTAR: net stok (giris - cikis). BLPAKETKODU alaninin altindaki '0' goruntusunu
+# arka plani temizleyerek gizle (grid, handler oncesi Brush'i dogru cell rengine ayarlar).
+"    TDBGrid(Sender).Canvas.FillRect(Rect);\r\n"
 "    q := QueryCreate(Wolvox_DB, '" + _SQLKALAN + "');\r\n"
 "    mik := 0; if (q <> nil) and (not q.IsEmpty) then mik := q.FieldByName('MK').AsFloat;\r\n"
 "    s := FormatFloat('0.##', mik);\r\n"
@@ -133,13 +141,16 @@ _GENEL = (
 "var frm: TObject; ds: TDataSet; q: TDataSet; blst: String; karS: String; kar: Extended; unitc: Integer; maliyet: Extended;\r\n"
 "begin\r\n"
 "  frm := GetParentForm(TControl(Sender), True);\r\n"
-"  EnsureKarCols(frm);\r\n"  # grid reload'dan sonra kolonlari geri getir
 "  if frm = nil then Exit;\r\n"
 "  ds := TDataSet(TComponent(frm).FindComponent('ServisHr_Ds'));\r\n"
 "  if (ds = nil) or ds.IsEmpty then Exit;\r\n"
-# OnColExit: cikista AYNI SATIRDA + commit sonrasi. EKBILGI_1 serbest string -> girilen deger HER ZAMAN sagda.
+# BUG FIX: stok henuz gelmemis (BLSTKODU bos) yeni satirda HICBIR SEY yapma (EnsureKarCols dahil!) ->
+# kolon yeniden-duzenleme stok getirme akisina karismasin. EnsureKarCols'u guard'dan SONRA cagir.
+"  if ds.FieldByName('BLSTKODU').AsString = '' then Exit;\r\n"
+"  EnsureKarCols(frm);\r\n"  # sadece stok gelmis satirda: grid reload sonrasi kolonlari geri getir
+# OnColExit: cikista AYNI SATIRDA + commit sonrasi. EKBILGI_4 (kullanilmayan) serbest string -> deger sagda.
 # kar Extended -> 'kar / 100.0' ONDALIK bolme olur (motor int/int'i TAM SAYI boler: 50/100=0 idi -> 50 calismiyordu).
-"  karS := Trim(ds.FieldByName('EKBILGI_1').AsString);\r\n"
+"  karS := Trim(ds.FieldByName('EKBILGI_4').AsString);\r\n"
 "  kar := StrToIntDef(karS, 0);\r\n"
 "  if kar <> 0 then\r\n"
 "  begin\r\n"
@@ -157,14 +168,15 @@ _GENEL = (
 "      ds.FieldByName('KPB_FIYATI').AsFloat := maliyet * (1 + kar / 100.0)\r\n"
 "    else\r\n"
 "      MesajBilgi('Maliyet bulunamadi (son alis yok) - kar ile fiyat hesaplanamadi.', nil);\r\n"
-"    ds.FieldByName('EKBILGI_1').AsString := '';\r\n"  # tampon alani temizle
+"    ds.FieldByName('EKBILGI_4').AsString := '';\r\n"  # tampon alani temizle
 "    ds.Post;\r\n"  # kar yolu: Post genel toplami gunceller (CANLI dogrulandi)
 "  end\r\n"
 "  else\r\n"
 "  begin\r\n"
-# --- MANUEL DEGISIKLIK YOLU: OnColExit'i biz aldigimiz icin elle fiyat degisiminde native toplam-hesabi
-#     tetiklenmiyordu. Satir degismisse Post et -> genel toplam guncellenir (kar yoluyla ayni mekanizma).
-"    if ds.Modified then ds.Post;\r\n"
+# --- MANUEL DEGISIKLIK YOLU: elle fiyat degisiminde toplam guncellensin diye Post. ANCAK sadece FIYAT
+#     hucresinden cikarken (stok ekleme baska kolonlardan cikar -> araya girip stok getirmeyi bozmasin).
+"    if ds.Modified and (TDBGrid(Sender).SelectedField <> nil)\r\n"
+"       and (TDBGrid(Sender).SelectedField.FieldName = 'KPB_FIYATI') then ds.Post;\r\n"
 "  end;\r\n"
 "end;"
 )
