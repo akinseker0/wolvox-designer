@@ -114,16 +114,8 @@ _GENEL = (
 "    maliyet := unitc / 100.0;\r\n"
 "    if Column.FieldName = 'ANA_STOKKODU' then\r\n"
 "    begin\r\n"
+# Sadece SATIR-BAZLI maliyet ciz (toplam ARTIK paint'te biriktirilmiyor -> MaliyetTopla hesaplar).
 "      rowc := Round(unitc * mik);\r\n"
-"      la := TComponent(frm).FindComponent('lblMlyAcc');\r\n"
-"      if la <> nil then\r\n"
-"      begin\r\n"
-"        if ds.FieldByName('SIRA_NO').AsInteger <= 1 then acc := rowc\r\n"
-"        else acc := StrToIntDef(TLabel(la).Caption, 0) + rowc;\r\n"
-"        TLabel(la).Caption := IntToStr(acc);\r\n"
-"        lt := TComponent(frm).FindComponent('lblGridTopMly');\r\n"
-"        if lt <> nil then TLabel(lt).Caption := 'Maliyet: ' + FormatFloat('0.00', acc / 100.0);\r\n"
-"      end;\r\n"
 "      s := FormatFloat('0.00', rowc / 100.0);\r\n"
 "    end\r\n"
 "    else\r\n"
@@ -136,7 +128,38 @@ _GENEL = (
 "  if x < Rect.Left + 2 then x := Rect.Left + 2;\r\n"
 "  TDBGrid(Sender).Canvas.TextOut(x, Rect.Top + 2, s);\r\n"
 "end;\r\n\r\n"
-# ---- KarGir: OnColExit -> kolonlari garantile + girilen kari (EKBILGI_1) fiyata cevir ------------
+# ---- MaliyetTopla: DOGRU toplam -> tum satirlari BIR KEZ dolas, maliyet*miktar topla (paint DISI) --------
+# Paint-accumulator buglıydı (her repaint'te tekrar ekliyordu). Bu, OnColExit'te (stok gelmis satirda)
+# DisableControls ile dataset'i dolasip gercek toplami hesaplar; pozisyonu RecNo ile geri yukler.
+"procedure MaliyetTopla(frm: TObject);\r\n"
+"var ds: TDataSet; q: TDataSet; lt: TObject; blst: String; rno: Integer; total: Extended; unitc: Integer; mik: Extended;\r\n"
+"begin\r\n"
+"  if frm = nil then Exit;\r\n"
+"  ds := TDataSet(TComponent(frm).FindComponent('ServisHr_Ds'));\r\n"
+"  if (ds = nil) or ds.IsEmpty then Exit;\r\n"
+"  lt := TComponent(frm).FindComponent('lblGridTopMly');\r\n"
+"  if lt = nil then Exit;\r\n"
+"  rno := ds.RecNo;\r\n"
+"  ds.DisableControls;\r\n"
+"  total := 0;\r\n"
+"  ds.First;\r\n"
+"  while not ds.Eof do\r\n"
+"  begin\r\n"
+"    blst := ds.FieldByName('BLSTKODU').AsString;\r\n"
+"    mik := ds.FieldByName('MIKTARI').AsFloat;\r\n"
+"    if blst <> '' then\r\n"
+"    begin\r\n"
+"      q := QueryCreate(Wolvox_DB, '" + _SQL + "');\r\n"
+"      unitc := 0; if (q <> nil) and (not q.IsEmpty) then unitc := q.FieldByName('MLY').AsInteger;\r\n"
+"      total := total + (unitc / 100.0) * mik;\r\n"
+"    end;\r\n"
+"    ds.Next;\r\n"
+"  end;\r\n"
+"  if rno >= 1 then ds.RecNo := rno;\r\n"
+"  ds.EnableControls;\r\n"
+"  TLabel(lt).Caption := 'Maliyet: ' + FormatFloat('0.00', total);\r\n"
+"end;\r\n\r\n"
+# ---- KarGir: OnColExit -> kolonlari garantile + girilen kari (EKBILGI_4) fiyata cevir + toplam -----------
 "procedure KarGir(Sender: TObject);\r\n"
 "var frm: TObject; ds: TDataSet; q: TDataSet; blst: String; karS: String; kar: Extended; unitc: Integer; maliyet: Extended;\r\n"
 "begin\r\n"
@@ -178,6 +201,20 @@ _GENEL = (
 "    if ds.Modified and (TDBGrid(Sender).SelectedField <> nil)\r\n"
 "       and (TDBGrid(Sender).SelectedField.FieldName = 'KPB_FIYATI') then ds.Post;\r\n"
 "  end;\r\n"
+# NOT: MaliyetTopla'yi BURADA (OnColExit) cagirmiyoruz -> dataset dolasimi stok-ekleme oncesi imleci
+# oynatip akisi boziyordu. Toplam OnCellClick'te (MaliyetClick) hesaplanir; toolbar'dan stok ekleme
+# grid-tiklamasi degildir -> ekleme aninda hic tetiklenmez.
+"end;\r\n\r\n"
+# ---- MaliyetClick: OnCellClick -> toplami guvenli anda (grid tiklamasi) hesapla -------------------------
+"procedure MaliyetClick(Column: TColumn);\r\n"
+"var ds: TDataSet; frm: TObject;\r\n"
+"begin\r\n"
+"  if Column = nil then Exit;\r\n"
+"  if Column.Field = nil then Exit;\r\n"
+"  ds := TField(Column.Field).DataSet;\r\n"
+"  if ds = nil then Exit;\r\n"
+"  frm := TComponent(ds).Owner;\r\n"
+"  MaliyetTopla(frm);\r\n"
 "end;"
 )
 
@@ -191,6 +228,7 @@ def _after(grid="DBGridHR"):
         "  if g = nil then Exit;\r\n"
         "  SetEventMethod(g, 'OnDrawColumnCell', 'KarCiz');\r\n"
         "  SetEventMethod(g, 'OnColExit', 'KarGir');\r\n"  # kar icin TEK dogru an: cikista, ayni satirda, commit sonrasi
+        "  SetEventMethod(g, 'OnCellClick', 'MaliyetClick');\r\n"  # toplam: guvenli anda (tiklamada), stok-eklemeyi bozmaz
     )
 
 
