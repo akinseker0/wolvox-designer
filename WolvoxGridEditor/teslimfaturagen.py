@@ -28,7 +28,7 @@ _WRAP = (
 "  if (srv = nil) or srv.IsEmpty then begin MesajBilgi('Servis fisi bulunamadi.', nil); Exit; end;\r\n"
 # MUKERRER FATURA KONTROLU: servis zaten TESLIM EDILDI (SERVIS_DURUMU=4) ise uyar (tekrar fatura olusmasin).
 "  if srv.FieldByName('SERVIS_DURUMU').AsInteger = 4 then\r\n"
-"    if MesajYESNO('DIKKAT: Bu servis ZATEN TESLIM EDILDI / faturalandi.' + Chr(13) + Chr(10) + 'Yeniden (MUKERRER) faturalandirmak istediginize emin misiniz?', 0, 0) <> 6 then Exit;\r\n"
+"    if MessageBox('Bu servis ZATEN TESLIM EDILDI / faturalandi.' + Chr(13) + Chr(10) + Chr(13) + Chr(10) + 'Yeniden (MUKERRER) faturalandirmak istediginize emin misiniz?', 'DIKKAT - MUKERRER FATURA', 276) <> 6 then Exit;\r\n"
 # 1) faturayi olustur (faturagen: onay + tek-satir taslak kayit + 'olusturuldu' mesaji)
 "  Btn_Fatura_Click(Sender);\r\n"
 # 2) servisi Teslim Edildi yap (SERVIS_DURUMU=4, MERT dogrulandi) + teslim tarihi

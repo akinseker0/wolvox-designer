@@ -134,7 +134,7 @@ _GENEL = (
 "  begin\r\n"
 "    q := QueryCreate(Wolvox_DB, 'SELECT MAX(URETIM_KODU) UK FROM BASIT_URETIM WHERE DURUMU=4 AND URETIM_KODU LIKE ''SRVU' + EscQ(servisNo) + '-%''');\r\n"
 "    if (q <> nil) and (not q.IsEmpty) and (q.FieldByName('UK').AsString <> '') then\r\n"
-"      if MesajYESNO('DIKKAT: Bu servis icin ZATEN URETIM yapilmis (' + q.FieldByName('UK').AsString + ').' + Chr(13) + Chr(10) + 'Yeniden (MUKERRER) uretim yapmak istediginize emin misiniz?', 0, 0) <> 6 then begin det.First; Exit; end;\r\n"
+"      if MessageBox('Bu servis icin ZATEN URETIM yapilmis (' + q.FieldByName('UK').AsString + ').' + Chr(13) + Chr(10) + Chr(13) + Chr(10) + 'Yeniden (MUKERRER) uretim yapmak istediginize emin misiniz?', 'DIKKAT - MUKERRER URETIM', 276) <> 6 then begin det.First; Exit; end;\r\n"
 "  end;\r\n"
 "  if MesajYESNO('URETIM yapilacak!' + Chr(13) + Chr(10) + 'Mamul (' + mAdi + ') uretilecek, malzemeler stoktan dusulecek, uretim takibe islenecek. Emin misiniz?', 0, 0) <> 6 then begin det.First; Exit; end;\r\n"
 # toplam maliyet (son alis) hesapla
@@ -152,7 +152,9 @@ _GENEL = (
 "  tmS := NumF(toplamMly); bmS := NumF(birimMly);\r\n"
 # RECETE: mamul icin mevcut recete varsa kullan, yoksa olustur
 "  recBL := '';\r\n"
-"  q := QueryCreate(Wolvox_DB, 'SELECT MAX(BLKODU) BK FROM BASIT_URETIM WHERE BLSTKODU=' + mBlst + ' AND DURUMU=1');\r\n"
+# REUSE: SADECE HESAP='TL' recete yeniden kullan. Eski KPB recete (DURUMU=1 ama HESAP='KPB') listede
+# GORUNMEZ (liste WHERE HESAP='TL'); HESAP'i filtrelemezsek onu reuse edip yeni TL recete olusturmayiz.
+"  q := QueryCreate(Wolvox_DB, 'SELECT MAX(BLKODU) BK FROM BASIT_URETIM WHERE BLSTKODU=' + mBlst + ' AND DURUMU=1 AND HESAP=''TL''');\r\n"
 "  if (q <> nil) and (not q.IsEmpty) and (q.FieldByName('BK').AsString <> '') then recBL := q.FieldByName('BK').AsString;\r\n"
 "  if recBL = '' then\r\n"
 "  begin\r\n"
