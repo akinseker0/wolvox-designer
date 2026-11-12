@@ -47,6 +47,10 @@ Kart/fiş ekranı `TK_*`, liste/rapor `TF_*`, arama penceresi `TA_*`, veri modü
   Pascal Script API'si, `.agr` dosya formatı, runtime designer, Özel Alan.
 - `references/veritabani.md` — FDB dosyaları, BLKODU/generator/`BL*KODU` anahtar kuralları,
   ana↔satır deseni, `ENTEGRASYON` belge-hareket bağı, trigger/UDF, numara sayaçları.
+- `references/native-hook-efatura-ve-koruma.md` — **ÖNEMLİ** (Akınsoft/Aselsan paketlerinden çözüldü):
+  native dataset olay kancası (`EventName=BeforePost`, `SetEventMethod` DEĞİL → kaydı `Abort` ile durdur),
+  e-Fatura UBL XML API (`AsUBLFATURA`: `AddSection`/`AddValue`/`AddReferences2`),
+  Özel Alan + `GetParamsValue` (DB-değişmez, güncellemeye dayanıklı desen), `.asspack` şifre/lisans koruması.
 - `data/` — makine-okur: `wolvox_sema.json` (tam şema+trigger+procedure kaynakları),
   `sirket_sema.json`, `formlar.json` (tüm form bileşenleri), `script_api.json`,
   `iliskiler.json` (gözlenen JOIN kenarları), `tablo_yazanlar.json` (tabloyu yazan unit'ler),
