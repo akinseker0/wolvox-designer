@@ -77,24 +77,32 @@ def _unpad(data: bytes) -> bytes:
     return data[:-n] if 1 <= n <= 8 else data
 
 # --- madCrypt sarmalayıcı: MadSifrele = Blowfish(pad(data)) + base64 ; MadSifreCoz tersi ---
-def madsifrele(data: bytes) -> str:
-    return base64.b64encode(bf_encrypt(_pad(data))).decode('ascii')
+def madsifrele(data: bytes, key: bytes = GUID) -> str:
+    return base64.b64encode(bf_encrypt(_pad(data), key)).decode('ascii')
 
-def madsifrecoz(b64text: str) -> bytes:
-    return _unpad(bf_decrypt(base64.b64decode(b64text)))
+def madsifrecoz(b64text: str, key: bytes = GUID) -> bytes:
+    return _unpad(bf_decrypt(base64.b64decode(b64text), key))
 
 # --- PAKET_DATA (script bölümü) codec ---
-def paket_data_encode(tpf0: bytes) -> str:
-    """TPF0 TScrDataStorage -> PAKET_DATA CDATA değeri (HEX)."""
-    inner = GUID + b"|" + zlib.compress(tpf0, 9)
+# KORUMA (Wolvox dışa aktarma koruması): 0=yok, 1=şifre+lisans, 2=sadece şifre.
+# Koruma açıkken (KORUMA_KODU dolu) gövde Blowfish anahtarı GUID YERİNE şifrenin
+# KENDİSİ (KORUMA_KODU, cp1254) olur ve iç önek "{GUID}|" yerine "<şifre>|" gelir.
+# Şifre XML'de KORUMA_KODU kolonunda DÜZ METİN durur → her korumalı paket çözülebilir.
+def paket_data_encode(tpf0: bytes, koruma_kodu: str = None) -> str:
+    """TPF0 TScrDataStorage -> PAKET_DATA CDATA değeri (HEX).
+    koruma_kodu verilirse (şifre) gövde o şifreyle kodlanır; yoksa sabit GUID."""
+    key = koruma_kodu.encode('cp1254') if koruma_kodu else GUID
+    inner = key + b"|" + zlib.compress(tpf0, 9)
     plain = zlib.compress(inner, 9)
-    b64 = madsifrele(plain)                 # base64(Blowfish(pad(plain)))
+    b64 = madsifrele(plain, key)            # base64(Blowfish(pad(plain)))
     return b64.encode('ascii').hex().upper()
 
-def paket_data_decode(hexval: str) -> bytes:
-    """PAKET_DATA HEX -> TPF0 bytes."""
+def paket_data_decode(hexval: str, koruma_kodu: str = None) -> bytes:
+    """PAKET_DATA HEX -> TPF0 bytes.
+    koruma_kodu (KORUMA_KODU/şifre) verilirse o anahtarla, yoksa GUID ile çözer."""
     b64 = bytes.fromhex(hexval).decode('ascii')
-    plain = madsifrecoz(b64)
+    key = koruma_kodu.encode('cp1254') if koruma_kodu else GUID
+    plain = madsifrecoz(b64, key)
     inner = zlib.decompress(plain)
     gi = inner.index(b'|')
     return zlib.decompress(inner[gi+1:])
@@ -200,6 +208,63 @@ def extract_license(path: str):
     return f.get('LISANS', ''), f.get('PCUSER', '')
 
 
+def _xml_attr(xml: str, name: str):
+    m = re.search(name + r'="([^"]*)"', xml)
+    return m.group(1) if m else None
+
+
+def tpf0_extract_scripts(tpf0: bytes):
+    """TPF0 TScrDataStorage içinden tüm script alanlarını çıkarır (okuma amaçlı).
+    (CompBaseName, EventName) ikilileri + BeforeScript/AfterScript/GENELSCRIPT gövdeleri."""
+    out = {'CompBaseName': [], 'EventName': [], 'ScriptType': [], 'scripts': {}}
+    # kısa ansi string (tip 6)
+    for fld in (b'CompBaseName', b'EventName', b'ScriptType'):
+        for m in re.finditer(re.escape(fld) + rb'\x06(.)', tpf0, re.DOTALL):
+            ln = m.group(1)[0]; val = tpf0[m.end():m.end()+ln].decode('cp1254', 'replace')
+            out.setdefault(fld.decode(), []).append(val)
+    # script değeri: TPF0'da değer tipi bayti ad'ın HEMEN ardından gelir. Kısa script
+    # vaString (0x06, 1-bayt uzunluk), uzun script vaLString (0x0C, 4-bayt uzunluk) olur.
+    # Bitişiklik şart: uzaktaki tip bayti başka alana aittir -> yanlış eşleşme.
+    for anchor in (b'BeforeScript', b'AfterScript', b'GENELSCRIPT'):
+        idx = 0
+        while True:
+            i = tpf0.find(anchor, idx)
+            if i < 0:
+                break
+            j = i + len(anchor)
+            val = None
+            if j < len(tpf0) and tpf0[j] == 0x06:           # vaString, 1-bayt len
+                ln = tpf0[j+1]; val = tpf0[j+2:j+2+ln]
+            elif j < len(tpf0) and tpf0[j] == 0x0c:         # vaLString, 4-bayt len
+                ln = struct.unpack_from('<i', tpf0, j+1)[0]; val = tpf0[j+5:j+5+ln]
+            if val is not None:
+                s = val.decode('cp1254', 'replace')
+                if s.strip():
+                    out['scripts'].setdefault(anchor.decode(), []).append(s)
+            idx = j
+    return out
+
+
+def decode_asspack_full(path: str) -> dict:
+    """Bir .asspack'i (KORUMASIZ ya da ŞİFRELİ/LİSANSLI) uçtan uca çözer.
+    KORUMA_KODU (şifre) XML'de düz metin durduğu için korumalı paketler de otomatik açılır.
+    Döner: fields, xml, koruma, koruma_kodu, lisans/pcuser, paket_adi, form_cls, tpf0, scripts."""
+    d = decode_asspack(path)
+    xml = d['xml']
+    koruma = _xml_attr(xml, 'KORUMA')
+    koruma_kodu = _xml_attr(xml, 'KORUMA_KODU')  # = şifre (düz metin)
+    m = re.search(r'<PAKET_DATA><!\[CDATA\[([0-9A-Fa-f]+)\]\]></PAKET_DATA>', xml)
+    tpf0 = paket_data_decode(m.group(1), koruma_kodu) if m else b''
+    return {
+        'fields': d['fields'], 'xml': xml,
+        'koruma': koruma, 'koruma_kodu': koruma_kodu,
+        'lisans': d['fields'].get('LISANS', ''), 'pcuser': d['fields'].get('PCUSER', ''),
+        'paket_adi': _xml_attr(xml, 'PAKET_ADI'), 'paket_kodu': _xml_attr(xml, 'PAKET_KODU'),
+        'form_cls': (tpf0_extract_scripts(tpf0)['CompBaseName'][:1] or [None])[0] if tpf0 else None,
+        'tpf0': tpf0, 'scripts': tpf0_extract_scripts(tpf0) if tpf0 else {},
+    }
+
+
 def build_asspack2(template_path: str, out_path: str, *, paket_adi: str,
                    after_script: str, genel_script: str, form_cls: str,
                    event: str = "OnActivate", description: str = None,
@@ -233,3 +298,22 @@ def build_asspack2(template_path: str, out_path: str, *, paket_adi: str,
     data = _encode_asspack(xml, lis, puc)
     open(out_path, 'wb').write(data)
     return out_path
+
+
+if __name__ == '__main__':
+    # Kullanım: python wolvox_paket.py <paket.asspack>  → korumalı/korumasız fark etmez, her şeyi döker.
+    import sys
+    if len(sys.argv) < 2:
+        print('Kullanım: python wolvox_paket.py <paket.asspack>'); sys.exit(1)
+    d = decode_asspack_full(sys.argv[1])
+    print('PAKET_ADI   :', d['paket_adi'])
+    print('PAKET_KODU  :', d['paket_kodu'])
+    print('KORUMA      :', d['koruma'], '(0=yok 1=sifre+lisans 2=sadece sifre)')
+    print('KORUMA_KODU :', repr(d['koruma_kodu']), '  <- sifre (duz metin)')
+    print('LISANS/PCUSER:', repr(d['lisans']), '/', repr(d['pcuser']))
+    print('FORM        :', d['form_cls'])
+    print('EventName   :', d['scripts'].get('EventName'))
+    print('TPF0 len    :', len(d['tpf0']))
+    for fld, lst in d['scripts'].get('scripts', {}).items():
+        for s in lst:
+            print(f'\n----- {fld} -----\n{s}')
