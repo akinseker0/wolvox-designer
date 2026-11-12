@@ -10,7 +10,9 @@ var
 begin
   Engelle := False;
   try
-    if Screen.ActiveForm <> nil then Cap := Screen.ActiveForm.Caption else Cap := '';
+    // Not: GENELSCRIPT içinde 'Screen'/'This' tanımlı değil; formu veri kümesinin sahibinden al
+    Cap := '';
+    if DataSet.Owner <> nil then Cap := TForm(DataSet.Owner).Caption;
     // Sadece satış faturası ekranı (iade ve alış değil)
     if (Pos('Sat', Cap) > 0) and (Pos('ade', Cap) = 0) then
     begin
