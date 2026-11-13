@@ -21,7 +21,7 @@ field GÜNCEL olur. Bu yüzden kanca OnChange değil **OnExit**: operatör durum
 Edildi' yapıp başka yere geçince (ör. Kaydet) field=teslim kodu olur ve üretim tetiklenir.
 
 Teslim kodu KURULUMA GÖRE değişir (SERVIS_FISDURUMU, kullanıcı-tanımlı; MERT'te 4) ->
-çalışma anında etikete göre (CONTAINING 'Teslim Edildi') çözülür.
+çalışma anında etikete göre (LIKE '%Teslim Edildi%') çözülür. MSSQL+FB uyumlu (CONTAINING FB'ye özgüydü).
 
 Güvenlik: (1) sadece SERVIS_DURUMU == teslim kodu ise devam; (2) fiş kaydedilmemişse
 (SERVIS_NO boş) "önce kaydedin" uyarısı; (3) <2 stok satırı varsa (üretim değil) SESSİZ
@@ -48,7 +48,7 @@ _ONCHANGE = (
 "    if (srv = nil) or srv.IsEmpty then Exit;\r\n"
 # teslim kodunu etikete gore coz (kurulumdan bagimsiz)
 "    teslimKodu := '';\r\n"
-"    q := QueryCreate(Wolvox_DB, 'SELECT BLKODU FROM SERVIS_FISDURUMU WHERE TANIMI CONTAINING ''Teslim Edildi''');\r\n"
+"    q := QueryCreate(Wolvox_DB, 'SELECT BLKODU FROM SERVIS_FISDURUMU WHERE TANIMI LIKE ''%Teslim Edildi%''');\r\n"
 "    if (q <> nil) and (not q.IsEmpty) then teslimKodu := q.FieldByName('BLKODU').AsString;\r\n"
 "    if teslimKodu = '' then Exit;\r\n"
 # SADECE durum teslim kodundayken devam (OnExit'te field GUNCEL)
