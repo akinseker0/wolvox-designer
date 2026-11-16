@@ -21,7 +21,7 @@ field GÜNCEL olur. Bu yüzden kanca OnChange değil **OnExit**: operatör durum
 Edildi' yapıp başka yere geçince (ör. Kaydet) field=teslim kodu olur ve üretim tetiklenir.
 
 Teslim kodu KURULUMA GÖRE değişir (SERVIS_FISDURUMU, kullanıcı-tanımlı; MERT'te 4) ->
-çalışma anında etikete göre (LIKE '%Teslim Edildi%') çözülür. MSSQL+FB uyumlu (CONTAINING FB'ye özgüydü).
+çalışma anında çözülür: TESLIM_KODU param -> CONTAINING (FB) -> LIKE (MSSQL fallback). FB+MSSQL uyumlu.
 
 Güvenlik: (1) sadece SERVIS_DURUMU == teslim kodu ise devam; (2) fiş kaydedilmemişse
 (SERVIS_NO boş) "önce kaydedin" uyarısı; (3) <2 stok satırı varsa (üretim değil) SESSİZ
@@ -47,9 +47,20 @@ _ONCHANGE = (
 "    srv := TDataSet(TComponent(frm).FindComponent('Servis_Ds'));\r\n"
 "    if (srv = nil) or srv.IsEmpty then Exit;\r\n"
 # teslim kodunu etikete gore coz (kurulumdan bagimsiz)
-"    teslimKodu := '';\r\n"
-"    q := QueryCreate(Wolvox_DB, 'SELECT BLKODU FROM SERVIS_FISDURUMU WHERE TANIMI LIKE ''%Teslim Edildi%''');\r\n"
-"    if (q <> nil) and (not q.IsEmpty) then teslimKodu := q.FieldByName('BLKODU').AsString;\r\n"
+# Teslim kodu cozumu (FB+MSSQL saglamlastirildi):
+# 1) GetParamsValue('TESLIM_KODU') -> kurulumda elle ayarlanabilir (en garantili).
+# 2) FB: CONTAINING (buyuk/kucuk + aksan duyarsiz; CANLI OK olan orijinal yontem).
+# 3) MSSQL: CONTAINING yok -> except'e duser, LIKE dener (MSSQL varsayilan collation case-insensitive).
+# 'if ... then begin try...except end; end;' sarmasi sart (motor 'if then try'yi derlemiyor).
+"    teslimKodu := GetParamsValue('TESLIM_KODU', '');\r\n"
+"    if teslimKodu = '' then\r\n"
+"    begin\r\n"
+"      try q := QueryCreate(Wolvox_DB, 'SELECT BLKODU FROM SERVIS_FISDURUMU WHERE TANIMI CONTAINING ''Teslim Edildi'''); if (q <> nil) and (not q.IsEmpty) then teslimKodu := q.FieldByName('BLKODU').AsString; except end;\r\n"
+"    end;\r\n"
+"    if teslimKodu = '' then\r\n"
+"    begin\r\n"
+"      try q := QueryCreate(Wolvox_DB, 'SELECT BLKODU FROM SERVIS_FISDURUMU WHERE TANIMI LIKE ''%Teslim Edildi%'''); if (q <> nil) and (not q.IsEmpty) then teslimKodu := q.FieldByName('BLKODU').AsString; except end;\r\n"
+"    end;\r\n"
 "    if teslimKodu = '' then Exit;\r\n"
 # SADECE durum teslim kodundayken devam (OnExit'te field GUNCEL)
 "    if srv.FieldByName('SERVIS_DURUMU').AsString <> teslimKodu then Exit;\r\n"
