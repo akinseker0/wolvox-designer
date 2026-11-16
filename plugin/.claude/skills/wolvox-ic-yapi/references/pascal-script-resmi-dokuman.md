@@ -184,3 +184,49 @@ Alt URL üreticiler (ham HTTP için): `_SDK_GetLoginUrl`, `_SDK_GetLogoutUrl`, `
 - **SDK_* + HTTP** → REST entegrasyonu ve native kayıt üretimi mümkün (adım 3).
 
 Bkz [[native-hook-efatura-ve-koruma.md]], `references/ekran-ozellestirme.md`, `references/asspack-uretme.md`.
+
+---
+
+## 8. Aktif Form Script Tasarımı — menü yolu + canlı örnek desenler
+
+**Kaynak:** AKINSOFT Bilgi Bankası makale A1716 (bilgibankasi.akinsoft.net/.../1716-...) +
+`cozulmus-paketler/indirilen-ornekler/` altında çözülmüş 3 gerçek Akınsoft/vendor paketi.
+
+**Canlı (aktif form) script ekleme — kesin menü yolu:**
+- Müdahale edilecek pencereyi aç → **Yetkili → Tanımlar → Aktif Form Script Tasarımı**.
+  (Bu, §1'deki "Script Paket İşlemleri"nden AYRI: paket yöneticisi değil, açık formun canlı
+  script tasarımcısı.) Mevcut: Wolvox ERP, Genel Muhasebe, İnsan Kaynakları.
+- Sol: bileşen ağacı (tip bazlı). **Görsel Seçim** → formda bileşene sağ tık → "Bileşeni Seç".
+  Bileşene sağ tık → **"Bileşen Adını Kopyala"** (ad panoya) / **"Nesne Resmi"**.
+- Bileşen olayına tık → **Event Script** sekmesi → **İşlem Öncesi (Before)** / **İşlem Sonrası
+  (After)**. **Genel Script** = ortak değişken + procedure/function. **Full Script** + **Scripti
+  Hazırla (Ctrl+F9)** = derleme/hata kontrolü. Otomatik tamamlama: **Shift+Space**.
+- **Dışarı Aktar** = XML kaydet; **İçeri Aktar** = XML yükle (**mevcut scriptleri SİLER → önce
+  yedek al**); **Sıfırla** = formdaki tüm scriptleri sil.
+
+**Canlı örneklerden doğrulanan/yeni desenler (çözülmüş paketler, KORUMA=0):**
+- **Olay gövdesinde kendi `var` bloğu OLABİLİR:** gerçek paketler `var bQuery: TAsAdQuery; begin
+  ... end` yazıyor. Yani olay scriptinde yerel değişken için GENELSCRIPT'e taşımak ZORUNLU değil
+  (ama paylaşılan değişken/procedure yine Genel Script'te). `end;` yine otomatik eklenir.
+- **Buton ekleme (native görünümlü, resmî desen):**
+  ```pascal
+  var bBtn: TsSpeedButton;
+  begin
+    bBtn := TsSpeedButton.Create(Self);
+    bBtn.Parent := Panel4;              // formun kendi panel'ine
+    bBtn.Images := SpeedBtnISL.Images;  // formun ikon kaynağı; ImageIndex ile seç
+    bBtn.ImageIndex := 42; bBtn.Align := alBottom; bBtn.Cursor := crHandPoint;
+    SetEventMethod(bBtn, 'OnClick', 'BtnFormClick');  // UI olayı → SetEventMethod UYGUN
+  ```
+- **Tipli sorgu + SQL:** `TAsAdQuery(QueryCreate(Wolvox_DB, Format('... WHERE BLMASKODU=%d ...',
+  [Fatura_Ds.FieldByName('BLCRKODU').AsLargeInt])))`; temizlik `Finally FreeAndNil(bQuery); End;`.
+- **OnChange-bastırma (alanı olayı tetiklemeden doldur):**
+  ```pascal
+  old := Ds.FieldByName('SEVK_BLKODU').OnChange;
+  Ds.FieldByName('SEVK_BLKODU').OnChange := Nil;
+  Ds.FieldByName('SEVK_BLKODU').AsLargeInt := yeni;   // native OnChange tetiklenmez
+  Ds.FieldByName('SEVK_BLKODU').OnChange := old;
+  ```
+- **Sürüm-güvenli alan erişimi:** `if Ds.FindField('EFATURA_POSTA_KUTUSU') <> nil then ...`
+  (alan her sürümde olmayabilir → FindField ile kontrol et).
+- Not: Makalede kod örneği/olay adı/API YOK; bu desenler **çözülmüş paketlerden** çıkarıldı.
