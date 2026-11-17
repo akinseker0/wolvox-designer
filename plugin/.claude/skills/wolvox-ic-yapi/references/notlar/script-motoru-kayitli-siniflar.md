@@ -60,4 +60,16 @@ Bu oturumda "ShowModal paket-event'te acilmadi (v12-v14)" demistik. Repo dokuman
   isteniyorsa yol: kullanici kaydetmeden once butona basar, 0 satirlara fiyat secer, sonra kaydeder. Save-aninda
   OTOMATIK (secimsiz) deger yazmak isteniyorsa v15 ekransiz desen (alisfiyat0gen.py) zaten CALISIYOR.
 
-Bkz [[ozellestirme-pipeline]], [[wolvox-script-engine-gotchas]], [[aselsan-efatura-cozuldu]].
+## DESIGN editörü RE ile DOĞRULANDI (2026-11-17) — grid/query/datasource tasarımda SERBEST
+werp.exe decompile (wfull tam-analiz): **DESIGN form runtime script'in sınıf-kaydı kısıtını AŞAR.**
+- DESIGN form = `TAsDesignerForm`, DFM pakette; `AsScriptU.TPSPaket.AsFormCreate` (VA 0x1338ED4) **VCL TReader
+  streaming** ile kurar → runtime PS sınıf-kaydı yolu DEĞİL. Bu yüzden runtime'da yasak **TDBGrid/TASRXDBGrid,
+  TDataSource, TAsAdQuery** DFM'den gelince ÇALIŞIR.
+- Tasarımcı (`TK_ScriptDesignerF` "Script Tasarımı"): Tasarım/Properties/Events sekmeli mini-IDE; palet runtime
+  `AsPSClassRecorderU`'dan dolar. Tipe özel işleyiciler VAR: `Kontrol_TCustomDBGrid_Fields`, `Kontrol_TDataSet_Fields`,
+  `Kontrol_TPageControl_AddPage`, `Kontrol_TTabSheet_*`, `Kontrol_TImageList_*`, `Kontrol_TAddActionList_*`.
+- Her tasarlanan bileşen otomatik script global değişkeni olur (`ComponentToGlobalVariable`).
+- **TAM DOKÜMAN:** `references/tasarimci-design-editor.md` (izinli kategoriler + runtime-vs-design tablosu +
+  kısıtlar + decompile hedefleri). Picker/ekran işinin doğru yolu BU.
+
+Bkz [[ozellestirme-pipeline]], [[wolvox-script-engine-gotchas]], [[aselsan-efatura-cozuldu]], [[ismail-baran-scriptleri-cozuldu]], [[rea-ghidra-kurulum]].
