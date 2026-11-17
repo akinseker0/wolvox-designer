@@ -60,6 +60,21 @@ Tam reçete + kod: repo `cozulmus-paketler/ismail-baran/README.md`.
 - TASRXDBGrid built-in `SelectColumnsDialog` (kolon göster/gizle). Native DBGridHR'ye kolon → hâlâ bizim runtime yolu.
 - Tam karşılaştırma + tablo: `references/tasarimci-design-editor.md` (Grid bölümü).
 
+## ÖZEL ALAN bağımlılığı → paket TAŞINMAZ (Fatura paketi dersi, 2026-11-17)
+Fatura (satış faturası) paketi içe aktarılınca **"Field 'OZELALANTANIM_30' not found"** veriyor. Sebep: ismail
+GENELSCRIPT'te müşterisinin 7 özel alanını **const** olarak gömmüş ve `Fatura_Ds.FieldByName(...)` ile çağırıyor:
+```
+const SCRBRCCRVAR='OZELALANTANIM_24'; SCRCARBLKOD='OZELALANTANIM_25'; SCRCARKOD='OZELALANTANIM_26';
+      SCRCARADSOYAD='OZELALANTANIM_27'; SCRCARTUNVN='OZELALANTANIM_28'; SCRCRVRGN='OZELALANTANIM_29';
+      SCRCRDURUM='OZELALANTANIM_30';   // cari: blkod/kod/adsoyad/ünvan/vergi no/durum
+```
+- `GetParamsValue`=0 → bunlar **parametre DEĞİL**, Parametreler ekranından değişmez. Başka kurulumda o özel alanlar
+  tanımlı değilse `FieldByName` exception atar → paket hiç açılmaz. (35× FieldByName, 0 FindField.)
+- **FaturaUrunSonAlis paketinde özel alan YOK** (ozelalan=YOK) → taşınabilir, sorunsuz açılır.
+- **DERS (bizim paketler için):** özel alan adlarını **const GÖMME**. Ya **parametre** yap (`GetParamsValue`, her kurulum
+  kendi numarasını girer) ya da **`FindField`+nil-guard** kullan (`FieldByName` yoksa patlar; `FindField` nil döner → atla).
+- Düzeltme (gerekirse): `FieldByName(SCR..)` → `FindField(SCR..)` + `if f<>nil then ...`, sonra rebuild (KORUMA=0 lisanssız).
+
 **Uygulama:** Kendi picker/ekran işlerimizde runtime TForm yerine **DESIGN form + AsFormCreate + Parent'lama** kullan
 (bkz [[script-motoru-kayitli-siniflar]] — modal-in-BeforePost çalışmıyordu; DESIGN formu bu kısıtı aşar).
 Bkz [[ozellestirme-pipeline]] (adım 1 = ismail scriptleri → ARTIK ÇÖZÜLDÜ), [[asspack-koruma-cozuldu]].
