@@ -69,24 +69,51 @@ Buton: `ToolButtonAdd` / `SetEventMethod`. Grid: `GridColumnAdd`, `GriddeAlanSak
 `OnGetCellParams` ile renklendirme. SQL: `QueryCreate`, `ExecSQL`, `NewKodu(Conn,'<TABLO>_GEN',1)`.
 
 ## Paket üretme (.asspack) — hazır üreteçler, tek komut
-Elle script yapıştırmadan içe-aktarılabilir paket üret. Üreteçler + codec + şablon
-`scripts/uretec/` altında **kendi kendine yeter**:
+Elle script yapıştırmadan içe-aktarılabilir paket üret. Üreteçler + codec + şablonlar
+`scripts/uretec/` altında, **plugin install ile gelir ve kendi kendine yeter** (GUI/katalog gerekmez;
+üreteçler yalnız birbirlerini + `wolvox_paket.py` codec'ini import eder).
 ```
 cd scripts/uretec
 python uret.py <tur>            # buton | recete | parcalama | fatura | fatura-entegre | maliyet | grid-maliyet
+python <uretec>.py             # her üretecin kendi CLI'si de var (aşağıdaki liste)
 ```
-Hepsi **CANLI Wolvox 9'da doğrulandı** ve **varsayılan LİSANSSIZ** (başka Wolvox'a kurulabilir).
-`grid-maliyet` = servis ürün grid'ine canlı hesaplanmış "Maliyet" kolonu (OnDrawColumnCell ile — "grid'e
-script'le hesaplanmış kolon yapılamaz" sanılan tıkanma AŞILDI). Buton ikonu + panel renk/stil de destekli.
-Tam iş akışı, türler ve UYULACAK script kuralları: **`references/asspack-uretme.md`**.
-Üreteçler: `scripts/uretec/{buttongen,recetegen,faturagen,maliyetgen,gridmaliyetgen}.py` + `wolvox_paket.py` (codec).
+Hepsi **varsayılan LİSANSSIZ** (boş LISANS/PCUSER → başka Wolvox'a kurulabilir), üretilen SQL **FB+MSSQL uyumlu**.
+İşaretli olanlar **CANLI Wolvox 9'da doğrulandı**. Tam iş akışı + UYULACAK script kuralları: **`references/asspack-uretme.md`**.
+
+Üreteç listesi (`scripts/uretec/`):
+- **Buton / kolon:** `buttongen.py` (buton+ikon+panel), `colgen.py`, `satirfiyatgen.py`, `gridmaliyetgen.py`
+  (grid'e hesaplanmış "Maliyet" kolonu, OnDrawColumnCell — "grid'e script kolonu yapılamaz" tıkanması AŞILDI ✅),
+  `gridkargen.py` (.agr kar/maliyet kolon düzeni).
+- **Reçete / üretim:** `recetegen.py`, `uretimtumgen.py`, `uretimyapgen.py`, `fisdrmuretimgen.py` (CANLI OK ✅).
+- **Fatura:** `faturagen.py`, `teslimfaturagen.py`, `tekkalemfisgen.py`, `tekkalembutongen.py`,
+  `tekkalemmodugen.py` (İptal butonu = tek-kalem modu anahtarı, CANLI OK ✅).
+- **Maliyet:** `maliyetgen.py` (alt panel+label+buton).
+- **Native hook paketleri:** `satisizinnativegen.py` (dataset `BeforePost` ile satışı Abort, CANLI OK ✅),
+  `alisfiyat0gen.py` (alış faturasında 0-fiyat satırlara son-alış fiyatını SQL'den yazar, ekransız, CANLI OK ✅).
+- **Codec:** `wolvox_paket.py` (`.asspack` encode/decode, `bf_decrypt`, KORUMA=0/1/2) + `mc_P.bin`/`mc_S.bin` + şablon `.asspack`'ler.
+
+## Notlar — proje bilgi defteri (`references/notlar/`)
+Oturumlarda biriken **sanitize edilmiş** bilgi (kırma yöntemi, teknikler, pipeline, RE bulguları) — plugin install
+ile gelir, yeni makinede hiçbir şey yeniden keşfedilmez. İndeks: `references/notlar/README.md`. Öne çıkanlar:
+- `asspack-koruma-cozuldu.md` — `.asspack`/DB-blob KORUMA=0/1/2 offline çözme zinciri (dış `{64CEF671}` GUID +
+  base64 + iç anahtar; KORUMA=1 iç anahtar = çıplak lisans no). sysas.ask = `TJvVigenereCipher`.
+- `ismail-baran-scriptleri-cozuldu.md` — DESIGN form + `AsFormCreate` + panel `Parent`'lama (modal-in-event
+  sorununu aşan gerçek picker yolu), cross-year `TAsAdConnection`, lisans/süre kilidi reçetesi.
+- `script-motoru-kayitli-siniflar.md`, `ozellestirme-pipeline.md`, `rea-ghidra-kurulum.md`, `mssql-uyumu.md` vb.
+> Not: sırlar `<LISANS_NO>`/`<LKEY>`/`<ASCMPID>`/`<MUSTERI>` placeholder'landı; algoritma GUID'leri sabit (sır değil).
+
+## Çözülmüş / teslim paketler (`paketler/`)
+- `paketler/cozulmus-paketler/` — decompile edilmiş örnek paketler (`.decoded.pas`): `aselsan-efatura/`
+  (native hook + e-Fatura UBL deseni), `indirilen-ornekler/`, `ismail-baran/` (KORUMA=1 çözüldü → `.pas` + lisanssız
+  `.asspack` + `tools/` çözme araçları + README).
+- `paketler/scriptler/` — teslim edilebilir hazır paketler (ör. `satisa-izin-verme/`: `.pas` + `.asspack` + README).
 
 ## Araçlar / deliverable
-- **Wolvox Grid Düzenleyici** (ayrı program): tüm formların grid'lerini WYSIWYG
-  önizlemeyle düzenler (sütun sıra/genişlik/görünür/renk/dondurma), `.agr` dosyasına
-  Wolvox formatıyla yazar, kullanıcılara dağıtır, `.orig`+zaman damgalı yedekle geri alır.
-  (Kaynak: kullanıcının proje klasöründe WolvoxGridEditor; agr.py motoru 641/641 dosyada
-  bire-bir doğrulandı.)
+- **Decompile hızlı yol:** `scripts/ghidra/` (ForceDecompile.java + enrich.py). Adresler güncel `werp.map`'ten
+  (VA = map_offset + `0x401000`). Kurulum + komut: `references/notlar/rea-ghidra-kurulum.md`.
+- **Wolvox Grid Düzenleyici (GUI):** ayrı WYSIWYG program (grid sütun sıra/genişlik/renk → `.agr`). **Plugin'e
+  dahil DEĞİL** (repo kökü `WolvoxGridEditor/`, sadece git clone ile gelir); günlük işte kullanılmıyor, üreteçler
+  bu GUI olmadan çalışır.
 
 ## Doğrulama notu
 Bulgular werp.exe'nin gömülü DFM form kaynaklarından, `.map` sembol dosyasından ve

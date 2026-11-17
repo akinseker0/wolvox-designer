@@ -1,14 +1,12 @@
 # Wolvox Designer (tek repo)
 
-Wolvox 9 ERP için **özel/şirket içi** genişletme araç seti — her şey tek private repoda:
-
-1. **Wolvox İç Yapı skill'i** (Claude plugin) — `plugin/.claude/skills/wolvox-ic-yapi/`
-2. **WOLVOX uzmanı** plugin'i — `wolvox-uzmani/.claude/`
-3. **Wolvox Designer** programı (kaynak + exe) — `WolvoxGridEditor/`
+Wolvox 9 ERP için **özel/şirket içi** genişletme araç seti — her şey tek private repoda.
+**Ana kanal: Claude plugin install.** Plugin kurulduğunda tüm bilgi + araçlar birlikte gelir;
+ayrı program kurmaya gerek yok.
 
 ---
 
-## 1) Skill'i Claude'a ekleme (VSCode / Claude Code)
+## Kurulum (Claude Code / VSCode)
 
 Bu repo bir Claude Code **plugin marketplace**'idir. Tek seferlik:
 
@@ -18,31 +16,49 @@ Bu repo bir Claude Code **plugin marketplace**'idir. Tek seferlik:
 /plugin install wolvox-uzmani@wolvox-designer
 ```
 
-(Private repo; GitHub erişimin olan hesapla çalışır.) Güncelleme için:
+(Private repo; GitHub erişimin olan hesapla çalışır.) Güncelleme:
 `/plugin marketplace update wolvox-designer`.
 
-## 2) Designer programını indirip çalıştırma
+### `plugin install` ne getirir
 
-Repoyu klonla, exe'yi çalıştır (Python gerekmez):
+`wolvox-ic-yapi` plugin'i kurulduğunda **hepsi birlikte** gelir
+(`plugin/.claude/skills/wolvox-ic-yapi/` altında):
+
+- **Skill bilgisi** — formlar, grid'ler, ekran özelleştirme, Pascal Script, DB şeması/ilişkileri,
+  özellik haritası (`SKILL.md`, `references/`, `data/`).
+- **Üreteçler** (`scripts/uretec/`) — içe-aktarılabilir `.asspack` üreten Python araçları (buton, reçete/üretim,
+  fatura, maliyet, grid kolonu, native hook'lar). Varsayılan **lisanssız**, SQL **FB+MSSQL uyumlu**. GUI gerekmez.
+- **Notlar** (`references/notlar/`) — oturumlarda biriken sanitize bilgi: kırma yöntemi, teknikler, pipeline,
+  RE bulguları. Yeni makinede hiçbir şey yeniden keşfedilmez.
+- **Çözülmüş / teslim paketler** (`paketler/`) — decompile edilmiş örnekler (`.decoded.pas`) + hazır `.asspack`'ler
+  + çözme araçları (aselsan e-fatura, ismail Baran KORUMA=1, satışa izin verme, …).
+- **Decompile hızlı yolu** (`scripts/ghidra/`) — ForceDecompile.java + enrich.py.
+
+İkinci plugin `wolvox-uzmani` = AKINSOFT/WOLVOX bilgi tabanı ve uzman agent'ı.
+
+## Repo yapısı
+
+```
+.claude-plugin/marketplace.json     # marketplace tanımı (2 plugin)
+plugin/.claude/                     # wolvox-ic-yapi plugin'i (install ile gelen HER ŞEY)
+  skills/wolvox-ic-yapi/
+    SKILL.md  references/  data/  scripts/  paketler/
+wolvox-uzmani/.claude/              # wolvox-uzmani plugin'i
+WolvoxGridEditor/                   # Designer GUI (opsiyonel, plugin'e dahil DEĞİL — aşağı bak)
+README.md
+```
+
+## Designer GUI (opsiyonel, kullanılmıyor)
+
+`WolvoxGridEditor/` altında grid'leri WYSIWYG düzenleyen ayrı bir masaüstü program (`WolvoxDesigner.exe` +
+kaynak) var. **Günlük işte kullanılmıyor** — paket üreteçleri bu GUI olmadan çalışıyor, o yüzden plugin'e
+dahil edilmedi. İstersen git clone ile çalıştırabilirsin:
 
 ```
 git clone https://github.com/akinseker0/wolvox-designer.git
 cd wolvox-designer/WolvoxGridEditor
-./WolvoxDesigner.exe
+./WolvoxDesigner.exe        # ya da: python gui.py  (Python 3 + pillow)
 ```
-
-Ya da kaynaktan: `python WolvoxGridEditor/gui.py` (Python 3 + pillow).
-
-> `WolvoxDesigner.exe` doğrudan repoda tutulur; her güncellemede yenilenir.
-> (Alternatif: GitHub Releases altından tek dosya indirme — gh ayarlanınca eklenecek.)
-
-## Ne yapar
-
-- **Skill**: Claude'a "şu formda şunu değiştir / şu raporu kur / şu butonu ekle" dediğinde
-  Wolvox'u içeriden bilerek `.agr` düzenler, Pascal Script/SQL üretir, şema/ilişkileri bilir.
-  Özellik mantığı gerektiğinde **özellik-özellik decompile** edilip `references/` altına işlenir.
-- **Designer**: grid'leri WYSIWYG düzenler, formları tasarım görünümünde gösterir, ek kolon/buton
-  için script üretir, FB/MSSQL otomatik tespit eder, grid düzeni dışa/içe aktarır, katalog güncellemesi yapar.
 
 ## Hukuki / kapsam
 

@@ -43,6 +43,25 @@ _GENEL = (
 "begin\r\n"
 "  Result := Dot(FormatFloat('0.######', x));\r\n"
 "end;\r\n\r\n"
+"function Zp(s: string; n: Integer): string;\r\n"
+"begin\r\n"
+"  Result := s;\r\n"
+"  while Length(Result) < n do Result := '0' + Result;\r\n"
+"end;\r\n\r\n"
+# BUR uretim evrak no: native gibi FATURAFISSAYAC(SAYACTIPI='BUR')'tan sayac tanimini DINAMIK oku
+# -> 'BUR' + sifir-dolgu(NewKodu('SAYAC_BUR_'+blkodu+'_GEN'), basamak) + sonek ( or. BUR00018).
+"function BurEvrakNo: string;\r\n"
+"var sq: TDataSet; blk, onek, sonek: string; bsm: Integer;\r\n"
+"begin\r\n"
+"  Result := '';\r\n"
+"  sq := QueryCreate(Wolvox_DB, 'SELECT BLKODU, COALESCE(BASINA_EKLE,'''') ONEK, COALESCE(BASAMAK_SAYISI,5) BSM, COALESCE(SONUNA_EKLE,'''') SONEK FROM FATURAFISSAYAC WHERE SAYACTIPI=''BUR''');\r\n"
+"  if (sq = nil) or sq.IsEmpty then Exit;\r\n"
+"  blk := sq.FieldByName('BLKODU').AsString;\r\n"
+"  onek := sq.FieldByName('ONEK').AsString;\r\n"
+"  sonek := sq.FieldByName('SONEK').AsString;\r\n"
+"  bsm := sq.FieldByName('BSM').AsInteger;\r\n"
+"  Result := onek + Zp(IntToStr(NewKodu(Wolvox_DB, 'SAYAC_BUR_' + blk + '_GEN', 1)), bsm) + sonek;\r\n"
+"end;\r\n\r\n"
 "function SonAlis(bbb: string): Extended;\r\n"
 "var q: TDataSet;\r\n"
 "begin\r\n"
@@ -51,22 +70,26 @@ _GENEL = (
 "  q := QueryCreate(Wolvox_DB, 'SELECT COALESCE(MAX(KPB_FIYATI),0) FY FROM STOKHR WHERE BLSTKODU=' + bbb + ' AND COALESCE(SILINDI,0)=0 AND COALESCE(KPB_GMIK,0)>0 AND BLKODU=(SELECT MAX(BLKODU) FROM STOKHR WHERE BLSTKODU=' + bbb + ' AND COALESCE(SILINDI,0)=0 AND COALESCE(KPB_GMIK,0)>0)');\r\n"
 "  if (q <> nil) and (not q.IsEmpty) then Result := q.FieldByName('FY').AsFloat;\r\n"
 "end;\r\n\r\n"
-"procedure StokHr(giris: Boolean; blst, stad, mikS, fyS, tutS, depo, ent, sube: string);\r\n"
+# acik = ACIKLAMA (uretilen mamul adi, tum satirlarda ayni); cari = servisin CARIKODU'su (rapor ticari unvani
+# CARI'yi SH.CARIKODU ile cekiyor -> uretim cikis/giris hareketlerinde servis carisi gorunur).
+"procedure StokHr(giris: Boolean; blst, acik, mikS, fyS, tutS, depo, ent, sube, evrak, cari: string);\r\n"
 "var cols: string;\r\n"
 "begin\r\n"
 "  if giris then cols := 'KPB_GMIK,KPB_GTUT,KPB_GMIK_M,KPB_GFYT_M'\r\n"
 "  else cols := 'KPB_CMIK,KPB_CTUT,KPB_CMIK_M,KPB_CFYT_M';\r\n"
 "  ExecSQL(Wolvox_DB,\r\n"
 "    'INSERT INTO STOKHR (BLKODU,BLSTKODU,TARIHI,TUTAR_TURU,ACIKLAMA,MIKTARI,MIKTAR_2,KPB_FIYATI,KPB_TUTARI,'\r\n"
-"    + cols + ',DEPO_ADI,ENTEGRASYON,SUBE_KODU,MALIYETE_EKLE,SILINDI,KAYDEDEN,KAYIT_TARIHI) VALUES ('\r\n"
+"    + cols + ',DEPO_ADI,ENTEGRASYON,EVRAK_NO,SUBE_KODU,CARIKODU,MALIYETE_EKLE,SILINDI,KAYDEDEN,KAYIT_TARIHI) VALUES ('\r\n"
 "    + IntToStr(NewKodu(Wolvox_DB, 'STOKHR_GEN', 1)) + ',' + blst + ',CURRENT_TIMESTAMP,'\r\n"
 "    + IntToStr(Ord(giris = False) + 1) + ','\r\n"  # giris->1, cikis->2
-"    + '''' + EscQ(stad) + ' uretimi'','\r\n"
+"    + '''' + EscQ(acik) + ''','\r\n"  # ACIKLAMA = uretilen mamul (tum satirlarda)
 "    + mikS + ',' + mikS + ',' + fyS + ',' + tutS + ','\r\n"
 "    + mikS + ',' + tutS + ',' + mikS + ',' + fyS + ','\r\n"
 "    + '''' + EscQ(depo) + ''','\r\n"
 "    + '''' + EscQ(ent) + ''','\r\n"
-"    + '''' + EscQ(sube) + ''',1,0,''SERVIS'',CURRENT_TIMESTAMP)');\r\n"
+"    + '''' + EscQ(evrak) + ''','\r\n"  # EVRAK_NO = BUR000xx (native format)
+"    + '''' + EscQ(sube) + ''','\r\n"
+"    + '''' + EscQ(cari) + ''',1,0,''SERVIS'',CURRENT_TIMESTAMP)');\r\n"  # CARIKODU = servis carisi
 "end;\r\n\r\n"
 # Malzeme BASIT_URETIMHR satiri (hem recete hem uretim icin; mas=BLMASKODU)
 "procedure UrHrEkle(mas, blst, stkod, stad, birim, mikS, fyS, depo: string; sira: Integer);\r\n"
@@ -80,7 +103,7 @@ _GENEL = (
 "end;\r\n\r\n"
 "procedure Btn_RecUret_Click(Sender: TObject);\r\n"
 "var frm: TObject; det: TDataSet; srv: TDataSet; q: TDataSet;\r\n"
-"    servisNo, sube, depo, ent, recBL, prBL, uretimKodu: string;\r\n"
+"    servisNo, sube, depo, ent, recBL, prBL, uretimKodu, evrakNo, cari, acikMamul: string;\r\n"
 "    mBlst, mAdi, mBirim, mMikS, tmS, bmS: string;\r\n"
 "    mMik, fy, tut, toplamMly, birimMly, mik: Extended;\r\n"
 "    blstM, sadM, mikMS: string; sira: Integer;\r\n"
@@ -90,8 +113,8 @@ _GENEL = (
 "  det := TDataSet(TComponent(frm).FindComponent('ServisHr_Ds'));\r\n"
 "  if det = nil then begin MesajBilgi('Servis urun listesi (ServisHr_Ds) bulunamadi.', nil); Exit; end;\r\n"
 "  srv := TDataSet(TComponent(frm).FindComponent('Servis_Ds'));\r\n"
-"  servisNo := ''; sube := '';\r\n"
-"  if (srv <> nil) and (not srv.IsEmpty) then begin servisNo := srv.FieldByName('SERVIS_NO').AsString; sube := srv.FieldByName('SUBE_KODU').AsString; end;\r\n"
+"  servisNo := ''; sube := ''; cari := '';\r\n"
+"  if (srv <> nil) and (not srv.IsEmpty) then begin servisNo := srv.FieldByName('SERVIS_NO').AsString; sube := srv.FieldByName('SUBE_KODU').AsString; cari := srv.FieldByName('CARIKODU').AsString; end;\r\n"
 "  det.First;\r\n"
 "  while (not det.Eof) and (det.FieldByName('STOKKODU').AsString = '') do det.Next;\r\n"
 "  if det.Eof then begin MesajBilgi('Fiste stok urunu yok.', nil); Exit; end;\r\n"
@@ -106,6 +129,13 @@ _GENEL = (
 "  det.Next;\r\n"
 "  while (not det.Eof) and (det.FieldByName('STOKKODU').AsString = '') do det.Next;\r\n"
 "  if det.Eof then begin det.First; MesajBilgi('En az 2 stok urunu gerekli (1 mamul + malzeme).', nil); Exit; end;\r\n"
+# MUKERRER URETIM KONTROLU: bu servis icin zaten DURUMU=4 uretim var mi? -> uyar.
+"  if servisNo <> '' then\r\n"
+"  begin\r\n"
+"    q := QueryCreate(Wolvox_DB, 'SELECT MAX(URETIM_KODU) UK FROM BASIT_URETIM WHERE DURUMU=4 AND URETIM_KODU LIKE ''SRVU' + EscQ(servisNo) + '-%''');\r\n"
+"    if (q <> nil) and (not q.IsEmpty) and (q.FieldByName('UK').AsString <> '') then\r\n"
+"      if MessageBox('Bu servis icin ZATEN URETIM yapilmis (' + q.FieldByName('UK').AsString + ').' + Chr(13) + Chr(10) + Chr(13) + Chr(10) + 'Yeniden (MUKERRER) uretim yapmak istediginize emin misiniz?', 'DIKKAT - MUKERRER URETIM', 276) <> 6 then begin det.First; Exit; end;\r\n"
+"  end;\r\n"
 "  if MesajYESNO('URETIM yapilacak!' + Chr(13) + Chr(10) + 'Mamul (' + mAdi + ') uretilecek, malzemeler stoktan dusulecek, uretim takibe islenecek. Emin misiniz?', 0, 0) <> 6 then begin det.First; Exit; end;\r\n"
 # toplam maliyet (son alis) hesapla
 "  toplamMly := 0;\r\n"
@@ -122,7 +152,9 @@ _GENEL = (
 "  tmS := NumF(toplamMly); bmS := NumF(birimMly);\r\n"
 # RECETE: mamul icin mevcut recete varsa kullan, yoksa olustur
 "  recBL := '';\r\n"
-"  q := QueryCreate(Wolvox_DB, 'SELECT MAX(BLKODU) BK FROM BASIT_URETIM WHERE BLSTKODU=' + mBlst + ' AND DURUMU=1');\r\n"
+# REUSE: SADECE HESAP='TL' recete yeniden kullan. Eski KPB recete (DURUMU=1 ama HESAP='KPB') listede
+# GORUNMEZ (liste WHERE HESAP='TL'); HESAP'i filtrelemezsek onu reuse edip yeni TL recete olusturmayiz.
+"  q := QueryCreate(Wolvox_DB, 'SELECT MAX(BLKODU) BK FROM BASIT_URETIM WHERE BLSTKODU=' + mBlst + ' AND DURUMU=1 AND HESAP=''TL''');\r\n"
 "  if (q <> nil) and (not q.IsEmpty) and (q.FieldByName('BK').AsString <> '') then recBL := q.FieldByName('BK').AsString;\r\n"
 "  if recBL = '' then\r\n"
 "  begin\r\n"
@@ -160,6 +192,8 @@ _GENEL = (
 "    + 'CURRENT_TIMESTAMP,'\r\n"
 "    + '''' + EscQ(mAdi) + ' uretimi'',1,0,0,''' + EscQ(depo) + ''',''SERVIS'')');\r\n"
 "  ent := 'BUR_' + prBL;\r\n"
+"  evrakNo := BurEvrakNo;\r\n"  # tum satirlar ayni evrak no'yu paylasir (native gibi)
+"  acikMamul := mAdi + ' uretimi';\r\n"  # ACIKLAMA: uretilen mamul (tum STOKHR satirlarinda)
 # uretim malzemeleri (HR) + STOKHR cikis
 "  sira := 0;\r\n"
 "  det.First; while (not det.Eof) and (det.FieldByName('STOKKODU').AsString = '') do det.Next; det.Next;\r\n"
@@ -170,11 +204,11 @@ _GENEL = (
 "      mik := det.FieldByName('MIKTARI').AsFloat; if mik = 0 then mik := 1; mikMS := NumF(mik);\r\n"
 "      fy := SonAlis(blstM); tut := mik * fy;\r\n"
 "      UrHrEkle(prBL, blstM, det.FieldByName('STOKKODU').AsString, sadM, det.FieldByName('BIRIMI').AsString, mikMS, NumF(fy), depo, sira);\r\n"
-"      StokHr(False, blstM, sadM, mikMS, NumF(fy), NumF(tut), depo, ent, sube);\r\n"
+"      StokHr(False, blstM, acikMamul, mikMS, NumF(fy), NumF(tut), depo, ent, sube, evrakNo, cari);\r\n"
 "    end;\r\n"
 "    det.Next;\r\n"
 "  end;\r\n"
-"  StokHr(True, mBlst, mAdi, mMikS, bmS, tmS, depo, ent, sube);\r\n"
+"  StokHr(True, mBlst, acikMamul, mMikS, bmS, tmS, depo, ent, sube, evrakNo, cari);\r\n"
 "  det.First;\r\n"
 "  MesajBilgi('URETIM TAMAMLANDI.' + Chr(13) + Chr(10) + 'Uretim No: ' + uretimKodu + ' (Uretim Takip raporunda).' + Chr(13) + Chr(10) + 'Mamul girisi + ' + IntToStr(sira) + ' malzeme cikisi. Toplam maliyet: ' + tmS + Chr(13) + Chr(10) + 'Geri alma: Uretim Takip''ten bu uretimi sil (STOKHR entegrasyon=' + ent + ').', nil);\r\n"
 "end;"
