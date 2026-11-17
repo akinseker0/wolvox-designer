@@ -50,6 +50,16 @@ Kaldırma (biz yaptık): çağrıları (`LisansKontrolEt;`/`LisansNoKontrol;`) A
 TPF0 uzunluğu bozulmaz, prosedür gövdelerine dokunmadan kilit pasifleşir (`tools/patch_and_build.py`).
 Tam reçete + kod: repo `cozulmus-paketler/ismail-baran/README.md`.
 
+## GRID dersleri (ismail, bizim runtime yöntemimizden BAĞIMSIZ)
+İsmail native grid'e (DBGridHR) kolon EKLEMEZ; DESIGN form'da KENDİ TASRXDBGrid'ini kurar.
+- Grid+kolonlar tasarımda (`object DBGridIslem2: TASRXDBGrid`, `Columns=<FieldName/width/Font.Color>`), GridColumnAdd YOK.
+- **Kolon/hücre rengi = STATİK DFM property** (`Font.Color=clRed`, `Color=clYellow`, `Title.Font.Color`) → OnDrawColumnCell
+  script'i YOK (biz hep script+ezme-riski yapıyorduk; ismail tasarımda veriyor, kendi grid'i → ezme yok).
+- **Düzen `.agr` Load (OnLoaded):** `DBGridIslem2.Load(AsGenel1.GridDizini+self.ashelper.classname+'_'+DBGridIslem.name+'.agr')`;
+  kolonlar DFM'de sabit → MD5-timing sorunu YOK (gridkargen'in derdi doğmaz). `AsGenel1.GridDizini`=.agr klasörü.
+- TASRXDBGrid built-in `SelectColumnsDialog` (kolon göster/gizle). Native DBGridHR'ye kolon → hâlâ bizim runtime yolu.
+- Tam karşılaştırma + tablo: `references/tasarimci-design-editor.md` (Grid bölümü).
+
 **Uygulama:** Kendi picker/ekran işlerimizde runtime TForm yerine **DESIGN form + AsFormCreate + Parent'lama** kullan
 (bkz [[script-motoru-kayitli-siniflar]] — modal-in-BeforePost çalışmıyordu; DESIGN formu bu kısıtı aşar).
 Bkz [[ozellestirme-pipeline]] (adım 1 = ismail scriptleri → ARTIK ÇÖZÜLDÜ), [[asspack-koruma-cozuldu]].
