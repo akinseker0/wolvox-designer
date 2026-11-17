@@ -33,4 +33,17 @@ TAM auto-analiz YAPMA (dakikalar sürer, REA bu yolu kullanır → MCP timeout).
 - Hedef ADRESLER güncel `C:\AKINSOFT\Wolvox9\Erp\werp.map`'ten alınır (werp.exe'nin yanında, build'le eşleşir). targets13.txt ESKİ build'den — bazı adresler kaymış (stok_FiyatOlustur bozuk çıktı); yeni iş için HER ZAMAN güncel map'ten adres çek.
 - Adres doğru fonksiyon başına denk gelince çıktı TEMİZ ve okunur (irs_IrsaliyeNumarasiUret 2148 byte → düzgün VCL deseni). -noanalysis olduğu için yanlış/kaymış adres = çöp; o fonksiyon için tam analiz gerekir.
 - log4j "Opaque part contains invalid character" uyarısı Türkçe `ı` yolu yüzünden SADECE loglama; decompile'a zarar vermez (zararsız).
+## TAM ANALİZ projesi (2026-11-17) — werp.exe full auto-analiz HAZIR
+werp.exe'nin **tam Ghidra auto-analizi tamamlandı**: `scratchpad/re_full/wfull.rep` (**976 MB**, Ghidra 12.1.4).
+- Reuse: `analyzeHeadless <...>/re_full wfull -process werp.exe -noanalysis -postScript ForceDecompile.java <liste> <out>`
+  → **saniyeler içinde** istenen fonksiyonlar decompile olur (yeniden analiz yok).
+- `-noanalysis` force-create, registration/RTTI/register-conv fonksiyonlarda "no function could be created" ya da
+  bozuk gövde verir → bu fonksiyonlar için **tam analiz şart** (yukarıdaki wfull projesi).
+- Adres: güncel `C:\AKINSOFT\Wolvox9\Erp\werp.map`'ten; **VA = map'teki değer (colon sonrası) DOĞRUDAN** (segment
+  başı 0x401000 zaten VA; `.data`=0x02676000 / `.bss`=0x026D3000 decompile'daki `_DAT_0267../026D..` ile birebir).
+  (Not: eski "+0x401000" düzeltmesi bu build/akış için gereksiz; ampirik doğrulandı — AsFormCreate 0x1338ED4 direct = 33KB gerçek gövde.)
+- ⚠️ **scratchpad GEÇİCİ** (reboot/temizlik siler). wfull.rep **976 MB → repoya KONMAZ**. Silinirse 30-90 dk'da
+  yeniden kurulur: `analyzeHeadless <proj> w -import werp.exe -postScript ...` (-noanalysis OLMADAN, auto-analiz çalışır).
+- String'ler decompile'da `&DAT_xxxx` kalır (Ghidra oto-string tipi atamaz) → sınıf-adı stringlerini ayrıca PE'den okumak gerekir.
+
 Bkz [[wolvox-designer-automation]], [[wolvox-faturalandir-native-hook]].

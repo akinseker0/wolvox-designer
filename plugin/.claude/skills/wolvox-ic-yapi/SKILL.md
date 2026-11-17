@@ -51,6 +51,10 @@ Kart/fiş ekranı `TK_*`, liste/rapor `TF_*`, arama penceresi `TA_*`, veri modü
   native dataset olay kancası (`EventName=BeforePost`, `SetEventMethod` DEĞİL → kaydı `Abort` ile durdur),
   e-Fatura UBL XML API (`AsUBLFATURA`: `AddSection`/`AddValue`/`AddReferences2`),
   Özel Alan + `GetParamsValue` (DB-değişmez, güncellemeye dayanıklı desen), `.asspack` şifre/lisans koruması.
+- `references/tasarimci-design-editor.md` — **ÖNEMLİ** (werp.exe RE): Script Tasarımcı DESIGN editörü — DESIGN
+  form (`TAsDesignerForm` + DFM pakette + `AsFormCreate` VCL streaming) runtime script'in sınıf-kaydı kısıtını
+  AŞAR → grid/query/datasource/DBGrid tasarımda çalışır (runtime `TForm.Create`'te çalışmaz). Picker/ekran işinin
+  doğru yolu. İzinli bileşen kategorileri + runtime-vs-design karşılaştırma tablosu + kısıtlar.
 - `references/pascal-script-resmi-dokuman.md` — AKINSOFT resmî Script dokümanı (V15.01) özeti: paket
   ekleme/ayarlar/parametreler, Script Tasarım (Event Kodlama Before/After, `begin` yaz-`end;` otomatik,
   `{$CompFinder}`, `AsFormCreate`), özel kodlama (`SetEventMethod`/`ExecEvent`/`SendScriptMessage`/`GlobalStore`),
