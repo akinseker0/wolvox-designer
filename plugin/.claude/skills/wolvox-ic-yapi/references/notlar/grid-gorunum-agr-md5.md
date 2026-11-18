@@ -33,4 +33,18 @@ Not: TStringList.LoadFromFile / GridDizini script'te var sayıldı; canlı doğr
 Ayrıca aynı pakette: önbellek (gCache TStringList) + **2 sn tazelik** (Now-t0)*86400<2 → üretim sonrası
 Kalan/Maliyet kendini yeniler; Kar% alanı parametreli (GetParamsValue('KAR_GIRIS_ALANI','EKBILGI_4')).
 
+## GÜNCELLEME (2026-11-18): GERÇEK ÇÖZÜM = ÖZEL ALAN (native kolon) — manuel .agr OKUMA GEREKSİZ
+MD5 sorunu SADECE **script-eklenen (synth, GridColumnAdd) kolonlarda** var. Kolonu **Özel Alan (OZELALANTANIM)**
+olarak yaparsan NATIVE kolon olur → FieldName'i MD5 kümesine dahildir → Wolvox'un kendi Load'u (form açılışında)
+onu da geri yükler. Yani **manuel AgrUygula/AgrKonumUygula'ya hiç gerek yok**; "Görünümü Kaydet" native çalışır
+(sıra + renk + genişlik), kullanıcı kolonu istediği yere (ör. fiyat yanına) taşıyabilir. Fatura (faturakargen) ve
+Servis (gridkargen) Kar%/Maliyet/Kalan artık bu yolla — CANLI OK (commit f6a84bf). Üretece `OzelAlanBul` auto-detect
+eklendi: `OZELALANTANIM` BASLIK'tan ('Kar %'/'Maliyet'/'Kalan Mik.') → `OZELALANTANIM_<BLKODU>`, sadece ilgili
+dataset'te kolonu olanı (FindField guard) → farklı müşteride/farklı numarada da çalışır (taşınabilir).
+
+**AsGenel1 TUZAĞI:** `AsGenel1.GridDizini` (manuel .agr yolu) **form OnActivate kapsamında (TK_ServisF) DERLENMİYOR**
+(hata `'AsGenel1'`); dataset-olayı kapsamında (fatura AfterOpen) derleniyor — fark binding kapsamı. Native yükleme
+yeterli olduğu için servisten kaldırıldı. **RENK:** OnDrawColumnCell'de `Canvas.Brush.Color`/`Font.Color :=
+Column.Color`/`Font.Color` yazmazsan default fırça kullanıcının .agr rengini EZER → mutlaka yaz.
+
 Bkz [[wolvox-servis-grid-pipeline]], [[rea-ghidra-kurulum]], [[mssql-uyumu]].

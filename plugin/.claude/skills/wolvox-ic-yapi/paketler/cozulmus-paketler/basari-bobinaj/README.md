@@ -80,11 +80,13 @@ KORUMA=1 paketin iç anahtarı = buradaki **çıplak LISANSNO**. (Araç: `sirket
 
 ## Yeni öğrenilenler (bizim üreteçlere uygulanabilir)
 
-1. **Native grid düzeni = `.agr` Load.** `.agr` dosyası her kolon için `INDEX`(sıra), `COLOR`, `WIDTH`,
-   `VISIBLE`, `FONT_COLOR` tutar; gerçek Wolvox scripti bunu grid'in **`Load(AsGenel1.GridDizini + <form.ClassName>
-   + '_' + <grid.Name> + '.agr')`** metoduyla uyguluyor. → Bizim `faturakargen` ve `gridkargen`'deki `AgrUygula`,
-   artık **tüm kolonlara** (sadece kendi 2 kolonumuza değil) sıra+renk+genişlik+görünürlük uyguluyor → kullanıcının
-   kaydettiği görünüm (Kâr% kolonu dahil **taşınabilir/renklendirilebilir**) MD5 zamanlamasına takılmadan kalıcı.
+1. **Native grid düzeni = `.agr`.** `.agr` dosyası her kolon için `INDEX`(sıra), `COLOR`, `WIDTH`, `VISIBLE`,
+   `FONT_COLOR` tutar. **DÜZELTME (2026-11-18):** Önceki iddia — "başarı scripti `Load(AsGenel1.GridDizini+...)`
+   kullanıyor" — **YANLIŞ**; başarı `.pas`'larında `AsGenel1`/`GridDizini` hiç geçmiyor (grep temiz). Doğru/uygulanan
+   çözüm: Kâr%/Maliyet/Kalan'ı **Özel Alan (OZELALANTANIM) = NATIVE kolon** yap → kolon FieldName'i MD5 kümesinde
+   olduğu için **Wolvox'un kendi Load'u** "Görünümü Kaydet"i açılışta uygular; manuel `AgrUygula`/`AsGenel1`'e gerek yok
+   (zaten `AsGenel1` form OnActivate kapsamında derlenmiyor). Kâr% dahil kolonlar **taşınabilir + renklendirilebilir**
+   (renk için OnDrawColumnCell `Canvas.Brush.Color := Column.Color`). Bkz `references/notlar/grid-gorunum-agr-md5.md`.
 2. **Runtime TDataSource izleyici**: `TDataSource.Create` + `SetEventMethod(ds,'OnDataChange','Handler')` →
    native olayı ezmeden kayıt/cari değişimini yakala (çakışmasız gözlem deseni).
 3. **OnDrawColumnCell + Canvas.FillRect** → hücreyi koşullu görsel gizleme/boyama.

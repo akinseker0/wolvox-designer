@@ -21,6 +21,22 @@ Grid'de elle sayı girişi (ör. Kar %) için kalıcı reçete — servis grid'i
 - Teşhiste `MesajBilgi` ile okunan alan değerini göstermek kör denemeyi bitirir.
 - Servis grid'i de `TASRXDBGrid`; yine de GridColumnAdd/GriddeAlanBulCol(TDBGrid(...)) çalışıyor.
 
+## GÜNCELLEME (2026-11-18): grid kar/maliyet/kalan kolonu için EN İYİ reçete = ÖZEL ALAN (native kolon)
+Yukarıdaki "tampon alan = EKBILGI_4" ve "düzenlenebilir kolon EN SONDA kalmalı" sınırları **synth (GridColumnAdd)
+kolon** içindi. **Özel Alan (OZELALANTANIM) ile çözüldü** (fatura faturakargen + servis gridkargen, CANLI OK, commit f6a84bf):
+- Kar%/Maliyet/Kalan'ı müşteri `OZELALANTANIM` özel alanı yapar (BASLIK 'Kar %'/'Maliyet'/'Kalan Mik.', SATIR tablosuna).
+  Script `OzelAlanBul` ile BAŞLIK'tan bulur (`OZELALANTANIM_<BLKODU>`; çok-satır + `ds.FindField` guard → fatura/servis
+  karışmaz, farklı müşteride farklı numarada da çalışır). **Alan adını gömmeye gerek yok** — başlıkla bulunur.
+- Bu kolonlar NATIVE olduğu için: başlık doğru (BAŞLIK), **fiyatın yanına ALINABİLİR** (eski "en sonda kalmalı" sınırı
+  YOK), renk/sıra "Görünümü Kaydet" ile native kalıcı (bkz [[grid-gorunum-agr-md5]] GÜNCELLEME). Maliyet/Kalan ReadOnly
+  (üzerine OnDrawColumnCell çizer), Kar% düzenlenebilir. Özel alan yoksa eski synth yedeğe düşer (ANA_STOKKODU/BLPAKETKODU/EKBILGI_4).
+- **Kâr AsFloat ile oku** (`ds.FieldByName(gKarAlan).AsFloat`), `StrToIntDef` DEĞİL → ondalık kâr (12,5) çalışır, locale (virgül/nokta) derdi yok.
+- **EKBILGI_4 yedeğine DİKKAT:** müşterinin başka paketi (ör. başarı servis→teklif aktarımı) EKBILGI_1..4'ü kopyalıyorsa
+  EKBILGI_4 tampon çakışır → o müşteride özel alan kullan (EKBILGI yedeğine düşme). Çakışma denetimi: diğer paketlerin
+  grid `OnDrawColumnCell`/`OnColExit`/`OnCellClick`'i KULLANIP kullanmadığına bak (SetEventMethod son-yazan-kazanır).
+- **Özel alan .asspack/script ile OLUŞTURULAMAZ** (ayrı alt sistem; `CreateField` sadece runtime alan, DB kolonu değil;
+  ham SQL DDL önerilmez). Tek seferlik elle tanım (Tanımlar → Özel Alan). Bkz [[native-ogeyi-ele-gecirme-vs-ozel-alan]].
+
 ## ÇÜRÜTÜLDÜ — "bir paket yalnızca TEK olaya hook'lanabilir" YANLIŞMIŞ
 Önceki "tek-hook sınırı" iddiası YANLIŞ çıktı: asıl sebep AFTER-format hatasıydı (çıplak-try + fazladan-dış-end; bkz "★ EN KRİTİK AFTER-FORMAT"). **DOĞRU: AFTER'ta İKİ `SetEventMethod` DERLENİR ve ÇALIŞIR** — çalışan çözüm (tekkalemmodugen.py, commit 10cb7d2, CANLI OK) AFTER'ta Hr_Q.AfterOpen + AsWinButton2.OnClick'i birlikte kancalıyor. Dolayısıyla "İptal=tek kalem, Faturalandır=normal" KURULDU. (GENEL yordam İÇİNDE SetEventMethod ayrı — o hâlâ doğrulanmadı, gerekmedi.)
 
