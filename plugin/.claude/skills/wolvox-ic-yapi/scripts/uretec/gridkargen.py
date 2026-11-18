@@ -2,12 +2,18 @@
 """
 gridkargen.py — Servis grid'inde Maliyet (display) + DÜZENLENEBİLİR Kar % + Kalan Mik. (TEK paket).
 
-- Kar giriş alanı PARAMETRELİ: GetParamsValue('KAR_GIRIS_ALANI','EKBILGI_4') — müşteri özel alanlarıyla
-  ÇAKIŞMAZ (standart SERVISHR alanı), FB+MSSQL uyumlu. EKBILGI_4 doluysa kurulumda başka boş alana çevrilir.
-- KOLON KONUMU: script KENDİSİ sabitler -> Maliyet BAŞA (index 0), Kalan ikinci (index 1).
-  Düzenlenebilir Kar% kolonu SONDA kalır (onu native giriş kolonlarının arasına/öne almak Wolvox stok-ekleme
-  akışını bozuyor -> "invalid float"). Konum SADECE kolon (yeniden) eklenirken set edilir (stok girişi
-  sırasında dokunulmaz). .agr/'görünümü kaydet' yaklaşımı denendi, buglıydı (MD5 + stok-ekleme) -> BIRAKILDI.
+- ALAN ÇÖZÜMÜ (fatura paketiyle AYNI desen): Maliyet/Kar%/Kalan her biri OZEL ALAN (OZELALANTANIM) ile
+  NATIVE kolona bağlanır -> başlık kullanıcının verdiği BAŞLIK, kolon TAŞINABİLİR + RENKLENEBİLİR (Görünümü
+  Kaydet native .agr). Auto-detect: OzelAlanBul(ds, 'Maliyet'/'Kar %'/'Kalan Mik.') -> OZELALANTANIM_<BLKODU>,
+  SADECE ServisHr'de kolonu olanı seçer (fatura/servis karışmaz). Kar% parametreyle de verilebilir
+  (GetParamsValue('KAR_GIRIS_ALANI','')). ÖZEL ALAN BULUNAMAZSA eski synth davranışa düşer (ANA_STOKKODU=Maliyet
+  index 0, BLPAKETKODU=Kalan index 1, Kar%=EKBILGI_4 sonda) -> kurulumsuz da çalışır, bozulmaz.
+- RENK: OnDrawColumnCell FillRect'ten önce Canvas.Brush.Color/Font.Color := Column.Color/Font.Color -> kullanıcının
+  verdiği kolon arkaplan/yazı rengi korunur (eskiden default fırça eziyordu).
+- KONUM: Özel alan native kolon olduğu için kullanıcı istediği yere taşır (Kar%'yi fiyat yanına da) + Görünümü
+  Kaydet ile kalıcı olur; .agr'yi Wolvox form açılışında NATIVE yükler (manuel AgrUygula YOK -> AsGenel1 bu
+  OnActivate kapsamında derlenmiyor zaten). (Eski synth-kolon 'fiyat yanına alınamaz/invalid float' sınırı
+  native kolonda tekrar test edilecek.)
 - PERFORMANS: Maliyet/Kalan STOKHR sorgulari stok başına bir kez yapılıp gCache'te saklanır (OnDrawColumnCell
   her boyamada SQL atmaz). gCache her OnActivate'te temizlenir -> form yeniden açılınca taze (üretim sonrası
   Kalan güncellenir). Float okuma try/except korumalı (invalid float olmaz).
@@ -31,6 +37,8 @@ _SQLKALAN = (
 
 _GENEL = (
 "var gKarAlan: string;\r\n"
+"var gMalAlan: string;\r\n"
+"var gKalAlan: string;\r\n"
 "var gCache: TStringList;\r\n\r\n"
 # ---- Onbellekli maliyet (son alis). Stok basina bir kez sorgula; StrToIntDef guvenli. ----
 "function UnitMly(blst: string): Integer;\r\n"
@@ -59,67 +67,33 @@ _GENEL = (
 "  if (q <> nil) and (not q.IsEmpty) then Result := q.FieldByName('MK').AsFloat;\r\n"
 "  if gCache <> nil then begin try gCache.Values[key] := FloatToStr(Result); except end; end;\r\n"
 "end;\r\n\r\n"
-# ---- .agr okuyucu (INI): [section] key degeri ----
-"function AgrGet(sl: TStringList; section, key: string): string;\r\n"
-"var i, p: Integer; inSec: Boolean; ln: string;\r\n"
+# ---- OzelAlanBul: BASLIK'i t1/t2 olan OZEL ALAN(lar)i gez, SADECE bu dataset'te (ServisHr) kolonu OLAN'i sec.
+#  -> fatura/servis ayni adli ozel alani karismaz; yoksa '' doner (cagiran synth/EKBILGI'ye duser).
+#  OZELALANTANIM_<BLKODU> gerçek ServisHr alani -> native baslikli, tasinabilir, renklenebilir kolon. ----
+"function OzelAlanBul(ds: TDataSet; t1, t2: string): string;\r\n"
+"var q: TDataSet; fn, w: string;\r\n"
 "begin\r\n"
-"  Result := ''; inSec := False;\r\n"
-"  for i := 0 to sl.Count - 1 do\r\n"
-"  begin\r\n"
-"    ln := Trim(sl[i]);\r\n"
-"    if ln = '' then Continue;\r\n"
-"    if ln[1] = '[' then inSec := (UpperCase(ln) = '[' + UpperCase(section) + ']')\r\n"
-"    else if inSec then\r\n"
-"    begin\r\n"
-"      p := Pos('=', ln);\r\n"
-"      if (p > 0) and (UpperCase(Trim(Copy(ln, 1, p - 1))) = UpperCase(key)) then\r\n"
-"      begin Result := Trim(Copy(ln, p + 1, Length(ln))); Exit; end;\r\n"
-"    end;\r\n"
-"  end;\r\n"
-"end;\r\n\r\n"
-"function AgrColor(v: string): Integer;\r\n"
-"begin\r\n"
-"  Result := 0; v := Trim(v); if v = '' then Exit;\r\n"
-"  try Result := StrToInt(v); except Result := 0; end;\r\n"
-"end;\r\n\r\n"
-# ---- AgrUygula: .agr'deki TUM kolonlara sira(INDEX)+genislik+gorunurluk+renk uygula --------------------
-# Kullanici 'Gorunumu Kaydet' ile Kar% dahil kolonlari tasiyip renklendirebilsin diye. SADECE OnActivate'te
-# (kolonlar yeni eklenince) cagrilir -> stok-ekleme akisina karismaz (eski 'invalid float' o yuzdendi).
-"procedure AgrUygula(grid: TObject);\r\n"
-"var sl, names: TStringList; path, v, fn, ln: string; col: TObject; i: Integer; g: TDBGrid;\r\n"
-"begin\r\n"
+"  Result := '';\r\n"
+"  if ds = nil then Exit;\r\n"
+"  w := 'BASLIK=''' + t1 + '''';\r\n"
+"  if t2 <> '' then w := w + ' OR BASLIK=''' + t2 + '''';\r\n"
 "  try\r\n"
-"    path := AsGenel1.GridDizini + TComponent(grid).Owner.ClassName + '_' + TComponent(grid).Name + '.agr';\r\n"
-"    if not FileExists(path) then Exit;\r\n"
-"    g := TDBGrid(grid);\r\n"
-"    sl := TStringList.Create; names := TStringList.Create;\r\n"
-"    try\r\n"
-"      sl.LoadFromFile(path);\r\n"
-"      for i := 0 to sl.Count - 1 do\r\n"
+"    q := QueryCreate(Wolvox_DB, 'SELECT BLKODU FROM OZELALANTANIM WHERE COALESCE(AKTIF,1)=1 AND (' + w + ') ORDER BY BLKODU');\r\n"
+"    if q <> nil then\r\n"
+"    begin\r\n"
+"      q.First;\r\n"
+"      while not q.Eof do\r\n"
 "      begin\r\n"
-"        ln := Trim(sl[i]);\r\n"
-"        if (Length(ln) >= 3) and (ln[1] = '[') and (ln[Length(ln)] = ']') then\r\n"
-"          names.Add(Copy(ln, 2, Length(ln) - 2));\r\n"
+"        fn := 'OZELALANTANIM_' + q.FieldByName('BLKODU').AsString;\r\n"
+"        if ds.FindField(fn) <> nil then begin Result := fn; Exit; end;\r\n"
+"        q.Next;\r\n"
 "      end;\r\n"
-"      for i := 0 to names.Count - 1 do\r\n"
-"      begin\r\n"
-"        fn := names[i]; if fn = '' then Continue;\r\n"
-"        col := GriddeAlanBulCol(g, fn); if col = nil then Continue;\r\n"
-"        v := AgrGet(sl, fn, 'WIDTH');      if v <> '' then try SetPropValue(col, 'Width', StrToInt(v)); except end;\r\n"
-"        v := AgrGet(sl, fn, 'VISIBLE');    if v <> '' then try SetPropValue(col, 'Visible', (v = '1') or (UpperCase(v) = 'TRUE')); except end;\r\n"
-"        v := AgrGet(sl, fn, 'COLOR');      if v <> '' then try SetPropValue(col, 'Color', AgrColor(v)); except end;\r\n"
-"        v := AgrGet(sl, fn, 'FONT_COLOR'); if v <> '' then try SetPropValue(TColumn(col).Font, 'Color', AgrColor(v)); except end;\r\n"
-"      end;\r\n"
-"      for i := 0 to names.Count - 1 do\r\n"
-"      begin\r\n"
-"        fn := names[i]; if fn = '' then Continue;\r\n"
-"        v := AgrGet(sl, fn, 'INDEX'); if v = '' then Continue;\r\n"
-"        col := GriddeAlanBulCol(g, fn); if col = nil then Continue;\r\n"
-"        try TColumn(col).Index := StrToInt(v); except end;\r\n"
-"      end;\r\n"
-"    finally names.Free; sl.Free; end;\r\n"
+"    end;\r\n"
 "  except end;\r\n"
 "end;\r\n\r\n"
+# NOT: Manuel AgrUygula KALDIRILDI. Ozel alan kolonlari NATIVE oldugu icin Gorunumu Kaydet'in yazdigi .agr'yi
+#  Wolvox form acilisinda KENDISI yukler (sira/renk/genislik). Ayrica 'AsGenel1' bu form (OnActivate) kapsaminda
+#  derlenmiyor. (Synth yedek kolonlarin konumu bu yuzden kalici olmaz; ozel alan kullanimi onerilir.)
 # ---- EnsureKarCols: kolonlar yoksa (yeniden) ekle. Konum SADECE burada (ekleme aninda) set edilir. ----
 "procedure EnsureKarCols(frm: TObject);\r\n"
 "var grid: TObject; col: TObject; fcol: TObject; la: TObject; gb: TObject; lbl: TObject;\r\n"
@@ -127,19 +101,46 @@ _GENEL = (
 "  if frm = nil then Exit;\r\n"
 "  grid := TComponent(frm).FindComponent('DBGridHR');\r\n"
 "  if grid = nil then Exit;\r\n"
-# Varlik ayraci: ANA_STOKKODU'nun NATIVE kolonu YOK -> bu kolon varsa bizim ekledigimizdir; yoksa reload olmus.
-"  if GriddeAlanBulCol(TDBGrid(grid), 'ANA_STOKKODU') = nil then\r\n"
+# Her kolon NATIVE ozel alansa (gMalAlan/gKarAlan/gKalAlan = OZELALANTANIM_x) yeniden kullanilir
+#  (BASLIK native, kullanici tasir+renklendirir+Gorunumu Kaydet); ozel alan yoksa eski synth davranisa duser.
+# --- Maliyet (salt goruntu): ozel alan -> ReadOnly reuse; yoksa ANA_STOKKODU synth (Index 0). ---
+"  if gMalAlan <> '' then\r\n"
+"  begin\r\n"
+"    fcol := GriddeAlanBulCol(TDBGrid(grid), gMalAlan);\r\n"
+"    if fcol <> nil then begin try SetPropValue(fcol, 'Visible', True); except end; try SetPropValue(fcol, 'ReadOnly', True); except end; end;\r\n"
+"  end\r\n"
+"  else if GriddeAlanBulCol(TDBGrid(grid), 'ANA_STOKKODU') = nil then\r\n"
 "  begin\r\n"
 "    col := GridColumnAdd(grid, 'ANA_STOKKODU', 'Maliyet', 90);\r\n"
-"    if col <> nil then begin try TColumn(col).Index := 0; except end; end;\r\n"   # Maliyet BASA
-# Kar giris alani: ayni FieldName'li NATIVE kolon kar degerini kopyalamasin diye once GIZLE, sonra ekle (SONDA).
-"    fcol := GriddeAlanBulCol(TDBGrid(grid), gKarAlan);\r\n"
-"    if fcol <> nil then SetPropValue(fcol, 'Visible', False);\r\n"
-"    col := GridColumnAdd(grid, gKarAlan, 'Kar % Gir', 80);\r\n"
-"    if col <> nil then SetPropValue(col, 'ReadOnly', False);\r\n"               # Kar% SONDA kalir (one alinca stok-ekleme bozulur)
-"    col := GridColumnAdd(grid, 'BLPAKETKODU', 'Kalan Mik.', 75);\r\n"
-"    if col <> nil then begin try TColumn(col).Index := 1; except end; end;\r\n"  # Kalan IKINCI
+"    if col <> nil then begin try TColumn(col).Index := 0; except end; end;\r\n"
+"    gMalAlan := 'ANA_STOKKODU';\r\n"
+"  end\r\n"
+"  else gMalAlan := 'ANA_STOKKODU';\r\n"
+# --- Kar% (duzenlenebilir): ozel alan/EKBILGI native kolon reuse; yoksa synth. ---
+"  fcol := GriddeAlanBulCol(TDBGrid(grid), gKarAlan);\r\n"
+"  if fcol <> nil then\r\n"
+"  begin\r\n"
+"    try SetPropValue(fcol, 'Visible', True); except end;\r\n"
+"    try SetPropValue(fcol, 'ReadOnly', False); except end;\r\n"
+"  end\r\n"
+"  else\r\n"
+"  begin\r\n"
+"    col := GridColumnAdd(grid, gKarAlan, 'Kar %', 80);\r\n"
+"    if col <> nil then begin try SetPropValue(col, 'ReadOnly', False); except end; end;\r\n"
 "  end;\r\n"
+# --- Kalan Mik. (salt goruntu): ozel alan -> ReadOnly reuse; yoksa BLPAKETKODU synth (Index 1). ---
+"  if gKalAlan <> '' then\r\n"
+"  begin\r\n"
+"    fcol := GriddeAlanBulCol(TDBGrid(grid), gKalAlan);\r\n"
+"    if fcol <> nil then begin try SetPropValue(fcol, 'Visible', True); except end; try SetPropValue(fcol, 'ReadOnly', True); except end; end;\r\n"
+"  end\r\n"
+"  else if GriddeAlanBulCol(TDBGrid(grid), 'BLPAKETKODU') = nil then\r\n"
+"  begin\r\n"
+"    col := GridColumnAdd(grid, 'BLPAKETKODU', 'Kalan Mik.', 75);\r\n"
+"    if col <> nil then begin try TColumn(col).Index := 1; except end; end;\r\n"
+"    gKalAlan := 'BLPAKETKODU';\r\n"
+"  end\r\n"
+"  else gKalAlan := 'BLPAKETKODU';\r\n"
 # Etiketler form uzerinde yasar, grid reload'dan etkilenmez -> bir kez olustur.
 "  if TComponent(frm).FindComponent('lblMlyAcc') = nil then\r\n"
 "  begin\r\n"
@@ -164,26 +165,25 @@ _GENEL = (
 "procedure KarCiz(Sender: TObject; const Rect: TRect; DataCol: Integer; Column: TColumn; State: TGridDrawState);\r\n"
 "var frm: TObject; ds: TDataSet; blst: String; s: String; unitc: Integer; fiyat: Extended; maliyet: Extended; mik: Extended; x: Integer; rowc: Integer;\r\n"
 "begin\r\n"
-"  if (Column.FieldName <> 'ANA_STOKKODU') and (Column.FieldName <> gKarAlan) and (Column.FieldName <> 'BLPAKETKODU') then Exit;\r\n"
+"  if (Column.FieldName <> gMalAlan) and (Column.FieldName <> gKarAlan) and (Column.FieldName <> gKalAlan) then Exit;\r\n"
 "  frm := GetParentForm(TControl(Sender), True);\r\n"
 "  if frm = nil then Exit;\r\n"
 "  ds := TDataSet(TComponent(frm).FindComponent('ServisHr_Ds'));\r\n"
 "  if ds = nil then Exit;\r\n"
 "  blst := ds.FieldByName('BLSTKODU').AsString;\r\n"
 "  if blst = '' then Exit;\r\n"
-"  if Column.FieldName = 'BLPAKETKODU' then\r\n"
-"  begin\r\n"
-"    TDBGrid(Sender).Canvas.FillRect(Rect);\r\n"
-"    mik := KalanMik(blst);\r\n"
-"    s := FormatFloat('0.##', mik);\r\n"
-"  end\r\n"
+# Kullanicinin kolon arkaplan/yazi rengini koru (Gorunumu Kaydet) -> yoksa default (try/except).
+"  try TDBGrid(Sender).Canvas.Brush.Color := TColumn(Column).Color; except end;\r\n"
+"  try TDBGrid(Sender).Canvas.Font.Color := TColumn(Column).Font.Color; except end;\r\n"
+"  TDBGrid(Sender).Canvas.FillRect(Rect);\r\n"
+"  if Column.FieldName = gKalAlan then s := FormatFloat('0.##', KalanMik(blst))\r\n"
 "  else\r\n"
 "  begin\r\n"
 "    mik := ds.FieldByName('MIKTARI').AsFloat;\r\n"
 "    fiyat := ds.FieldByName('KPB_FIYATI').AsFloat;\r\n"
 "    unitc := UnitMly(blst);\r\n"
 "    maliyet := unitc / 100.0;\r\n"
-"    if Column.FieldName = 'ANA_STOKKODU' then\r\n"
+"    if Column.FieldName = gMalAlan then\r\n"
 "    begin\r\n"
 "      rowc := Round(unitc * mik);\r\n"
 "      s := FormatFloat('0.00', rowc / 100.0);\r\n"
@@ -224,7 +224,7 @@ _GENEL = (
 "end;\r\n\r\n"
 # ---- KarGir: OnColExit -> kolonlari garantile + girilen kari fiyata cevir --------------------------------
 "procedure KarGir(Sender: TObject);\r\n"
-"var frm: TObject; ds: TDataSet; blst: String; karS: String; kar: Extended; unitc: Integer; maliyet: Extended;\r\n"
+"var frm: TObject; ds: TDataSet; blst: String; kar: Extended; unitc: Integer; maliyet: Extended;\r\n"
 "begin\r\n"
 "  frm := GetParentForm(TControl(Sender), True);\r\n"
 "  if frm = nil then Exit;\r\n"
@@ -233,8 +233,7 @@ _GENEL = (
 # stok henuz gelmemis (BLSTKODU bos) satirda HICBIR SEY yapma -> stok getirme akisina karisma.
 "  if ds.FieldByName('BLSTKODU').AsString = '' then Exit;\r\n"
 "  EnsureKarCols(frm);\r\n"
-"  karS := Trim(ds.FieldByName(gKarAlan).AsString);\r\n"
-"  kar := StrToIntDef(karS, 0);\r\n"
+"  kar := ds.FieldByName(gKarAlan).AsFloat;\r\n"   # ondalik kar da calisir (AsFloat; locale derdi yok)
 "  if kar <> 0 then\r\n"
 "  begin\r\n"
 "    blst := ds.FieldByName('BLSTKODU').AsString;\r\n"
@@ -245,7 +244,7 @@ _GENEL = (
 "      ds.FieldByName('KPB_FIYATI').AsFloat := maliyet * (1 + kar / 100.0)\r\n"
 "    else\r\n"
 "      MesajBilgi('Maliyet bulunamadi (son alis yok) - kar ile fiyat hesaplanamadi.', nil);\r\n"
-"    ds.FieldByName(gKarAlan).AsString := '';\r\n"
+"    try ds.FieldByName(gKarAlan).Clear; except try ds.FieldByName(gKarAlan).AsString := ''; except end; end;\r\n"
 "    ds.Post;\r\n"
 "  end\r\n"
 "  else\r\n"
@@ -270,19 +269,25 @@ _GENEL = (
 
 def _after(grid="DBGridHR"):
     return (
-        "var g: TObject;\r\n"
+        "var g, ds: TObject;\r\n"
         "begin\r\n"
-        "  gKarAlan := GetParamsValue('KAR_GIRIS_ALANI', 'EKBILGI_4');\r\n"
-        "  if gKarAlan = '' then gKarAlan := 'EKBILGI_4';\r\n"
         "  if gCache = nil then gCache := TStringList.Create;\r\n"
         "  gCache.Clear;\r\n"
+        "  ds := TComponent(Sender).FindComponent('ServisHr_Ds');\r\n"
+        # Kar% alani cozumu: (1) parametre -> (2) OZEL ALAN auto-detect (ServisHr'de 'Kar %') -> (3) EKBILGI_4 yedek
+        "  if gKarAlan = '' then begin try gKarAlan := GetParamsValue('KAR_GIRIS_ALANI', ''); except end; end;\r\n"
+        "  if gKarAlan = '' then gKarAlan := OzelAlanBul(TDataSet(ds), 'Kar %', 'Kâr %');\r\n"
+        "  if gKarAlan = '' then gKarAlan := 'EKBILGI_4';\r\n"
+        # Maliyet/Kalan ozel alanlari (bulunmazsa '' kalir -> EnsureKarCols synth ANA_STOKKODU/BLPAKETKODU'ya duser)
+        "  if gMalAlan = '' then gMalAlan := OzelAlanBul(TDataSet(ds), 'Maliyet', '');\r\n"
+        "  if gKalAlan = '' then gKalAlan := OzelAlanBul(TDataSet(ds), 'Kalan Mik.', 'Kalan');\r\n"
         "  EnsureKarCols(Sender);\r\n"
-        "  g := TComponent(Sender).FindComponent('%s');\r\n" % grid +
+        "  g := TComponent(Sender).FindComponent('" + grid + "');\r\n"
         "  if g = nil then Exit;\r\n"
         "  SetEventMethod(g, 'OnDrawColumnCell', 'KarCiz');\r\n"
         "  SetEventMethod(g, 'OnColExit', 'KarGir');\r\n"
         "  SetEventMethod(g, 'OnCellClick', 'MaliyetClick');\r\n"
-        "  AgrUygula(g);\r\n"   # kullanicinin kaydettigi kolon sira/renk/genislik -> Kar% dahil tasinabilir (OnActivate'te, guvenli)
+        # .agr (kolon sira/renk/genislik) native yuklenir -> ozel alan kolonlari icin Gorunumu Kaydet kalicidir.
     )
 
 
@@ -298,6 +303,34 @@ def build_package(res, out_path, *, template_path, paket_adi, lisans_b64=None, p
         template_path, out_path, paket_adi=paket_adi,
         after_script=res["after_script"], genel_script=res["genel_script"],
         form_cls=res["form_cls"], event="OnActivate",
-        description="Servis grid: Maliyet+Kar%(parametreli)+Kalan, kolonlar basa sabit, onbellekli (FB+MSSQL)",
+        description="Servis grid: Maliyet+Kar%+Kalan Ozel Alan ile native (tasinabilir+renklenebilir), onbellekli (FB+MSSQL)",
         lisans_b64=lisans_b64, pcuser_b64=pcuser_b64,
     )
+
+
+if __name__ == "__main__":
+    import os, sys, re
+    WG = os.path.dirname(os.path.abspath(__file__))
+    sys.path.insert(0, WG)
+    import wolvox_paket as wp
+    TPL = os.path.join(WG, "template_buton.asspack")   # KORUMA=0, lisanssiz, duz GENELSCRIPT store
+    out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(WG, "servis_grid_kar.asspack")
+    build_package(generate(), out, template_path=TPL,
+                  paket_adi="Servis Fisi - Maliyet + Kar% + Kalan (grid)")
+    full = wp.decode_asspack_full(out)
+    _m = re.search(r"<PAKET_DATA><!\[CDATA\[([0-9A-Fa-f]+)\]\]></PAKET_DATA>", wp.decode_asspack(out)["xml"])
+    allscr = wp.paket_data_decode(_m.group(1)).decode("cp1254", "replace")
+    print("CIKTI :", out, os.path.getsize(out), "byte")
+    print("KORUMA:", full["koruma"], "| lisanssiz:", (not wp.extract_license(out)[0]))
+    print("FORM  :", full["form_cls"], "| EventName:", full["scripts"].get("EventName"))
+    assert full["koruma"] in ("0", 0)
+    assert not wp.extract_license(out)[0]
+    assert "OzelAlanBul" in allscr and "OZELALANTANIM" in allscr, "Ozel Alan auto-detect eksik"
+    assert "gMalAlan" in allscr and "gKalAlan" in allscr, "Maliyet/Kalan alanlari eksik"
+    assert ("KarCiz" in allscr and "UnitMly" in allscr
+            and "KalanMik" in allscr), "GENELSCRIPT proc eksik"
+    assert "AsGenel1" not in allscr, "AsGenel1 bu kapsamda derlenmiyor -> kalmamali"
+    assert "Canvas.Brush.Color" in allscr, "kolon renk korumasi eksik"
+    assert ("SetEventMethod" in allscr and "OnDrawColumnCell" in allscr
+            and "OnColExit" in allscr), "olay baglama eksik"
+    print("YAPISAL DOGRULAMALAR GECTI (canli test gerek).")
