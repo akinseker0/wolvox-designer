@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 faturakargen.py — SATIS FATURASI (TK_FaturaF) grid'ine:
-  (1) Son Alis fiyati kolonu (salt goruntu, STOKHR son alis),
+  (1) Son Alis fiyati kolonu (salt goruntu, EN SON ALIS = Ctrl+A alis belgeleri: fatura 5,7 + irsaliye 2,5 + teklif 1,3),
   (2) DUZENLENEBILIR Kar % kolonu (deger girince KPB_FIYATI = sonalis*(1+kar/100)),
   (3)+(4) kolon sira/renk/gorunum-kaydet = NATIVE .agr (yeni kolonlar AgrUygula ile native-gibi kalici).
 
@@ -37,11 +37,27 @@ WG = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, WG)
 import wolvox_paket as wp
 
-# son alis (birim, cents) — FB+MSSQL uyumlu (FIRST/TOP yok), BLSTKODU'ya gore en son GIRIS (KPB_GMIK>0)
+# EN SON ALIŞ FİYATI = Ctrl+A "son fiyat" ekranının ALIŞ sekmesiyle BİREBİR (servis grid'iyle AYNI sorgu):
+#  ALIŞ FATURASI (FATURA_DURUMU IN 5,7, STOKHRK_ISLE=1) + ALIŞ İRSALİYESİ (IRSALIYE_DURUMU IN 2,5,
+#  STOKHRK_ISLE=1) + ALIŞ TEKLİFİ (TEKLIF_TURU IN 1,3) UNION; en yeni = ORDER BY TARIHI DESC, belge BLKODU DESC.
+#  FIRST/TOP YOK -> turetilmis tabloyu ORDER BY'li acip İLK satiri okuyoruz (FB+MSSQL uyumlu; ORDER BY en dista).
+#  (Eski surum STOKHR'nin HER girisini -uretim/sayim/transfer dahil- aliyordu; artik SADECE gercek alis belgesi.)
 _SQL = (
-    "SELECT CAST(ROUND(COALESCE(KPB_FIYATI,0)*100,0) AS INTEGER) MLY FROM STOKHR WHERE BLSTKODU=' + blst + ' "
-    "AND COALESCE(SILINDI,0)=0 AND COALESCE(KPB_GMIK,0)>0 AND BLKODU=(SELECT MAX(BLKODU) FROM STOKHR "
-    "WHERE BLSTKODU=' + blst + ' AND COALESCE(SILINDI,0)=0 AND COALESCE(KPB_GMIK,0)>0)"
+    "SELECT CAST(ROUND(COALESCE(FY,0)*100,0) AS INTEGER) MLY, TR, DK FROM ("
+    "SELECT FH.KPB_FIYATI FY, F.TARIHI TR, F.BLKODU DK "
+    "FROM FATURAHR FH JOIN FATURA F ON F.BLKODU=FH.BLFTKODU "
+    "WHERE FH.BLSTKODU=' + blst + ' AND COALESCE(F.SILINDI,0)=0 AND COALESCE(F.IPTAL,0)=0 "
+    "AND F.FATURA_DURUMU IN (5,7) AND COALESCE(F.STOKHRK_ISLE,0)=1 "
+    "UNION ALL "
+    "SELECT IH.KPB_FIYATI, I.TARIHI, I.BLKODU "
+    "FROM IRSALIYEHR IH JOIN IRSALIYE I ON I.BLKODU=IH.BLIRKODU "
+    "WHERE IH.BLSTKODU=' + blst + ' AND COALESCE(I.SILINDI,0)=0 AND COALESCE(I.IPTAL,0)=0 "
+    "AND I.IRSALIYE_DURUMU IN (2,5) AND COALESCE(I.STOKHRK_ISLE,0)=1 "
+    "UNION ALL "
+    "SELECT TH.KPB_FIYATI, T.TARIHI, T.BLKODU "
+    "FROM TEKLIFHR TH JOIN TEKLIF T ON T.BLKODU=TH.BLTKKODU "
+    "WHERE TH.BLSTKODU=' + blst + ' AND COALESCE(T.SILINDI,0)=0 AND T.TEKLIF_TURU IN (1,3)"
+    ") PV ORDER BY TR DESC, DK DESC"
 )
 
 GENELSCRIPT = (
@@ -359,6 +375,9 @@ if __name__ == "__main__":
     assert "KarCiz" in allscr and "UnitMly" in allscr and "AgrUygula" in allscr, "GENELSCRIPT proc eksik"
     assert "GetParamsValue('KAR_GIRIS_ALANI'" in allscr, "parametre yok"
     assert "KarAlanBul" in allscr and "OZELALANTANIM" in allscr, "Ozel Alan auto-detect eksik"
+    assert ("FATURA_DURUMU IN (5,7)" in allscr and "IRSALIYE_DURUMU IN (2,5)" in allscr
+            and "TEKLIF_TURU IN (1,3)" in allscr), "Ctrl+A alis (fatura+irsaliye+teklif) sorgusu eksik"
+    assert "SELECT FIRST" not in allscr.upper() and "SELECT TOP" not in allscr.upper(), "SQL FIRST/TOP olmamali (FB+MSSQL)"
     assert "SetEventMethod" in allscr and "OnDrawColumnCell" in allscr
     assert "KarIzle" in allscr and "OnDataChange" in allscr and "TDataSource.Create" in allscr, "OnDataChange izleyici eksik"
     print("YAPISAL DOGRULAMALAR GECTI (canli test gerek: T1-T4).")
