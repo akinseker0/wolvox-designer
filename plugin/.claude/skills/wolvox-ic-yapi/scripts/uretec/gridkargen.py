@@ -1,6 +1,13 @@
 # -*- coding: utf-8 -*-
 """
-gridkargen.py — Servis grid'inde Maliyet (display) + DÜZENLENEBİLİR Kar % + Kalan Mik. (TEK paket).
+gridkargen.py — Servis grid'inde Maliyet (display) + DÜZENLENEBİLİR Kar % + Kalan Mik. +
+Son Alış Tarihi (display) (TEK paket).
+
+- SON ALIŞ TARİHİ: Maliyet ile AYNI "en son alış" STOKHR kaydının (MAX BLKODU, KPB_GMIK>0) TARIHI'si.
+  Aynı sorgudan çekilip önbelleğe yazılır (ek DB turu yok). gg.aa.yyyy biçimi Pascal tarafında
+  (DayOf/MonthOf/YearOf + FormatFloat; FormatDateTime PS'te kayıtlı değil, SQL'de DB-bağımlı tarih yok).
+  Özel alan BASLIK='Son Alış Tarihi' -> native kolon (salt görüntü). Özel alan YOKSA kolon hiç eklenmez
+  (müşteri isteği: EKBILGI synth yedek YOK, gerçek bir alana dokunulmaz). Maliyet/Kalan ile aynı native desen.
 
 - ALAN ÇÖZÜMÜ (fatura paketiyle AYNI desen): Maliyet/Kar%/Kalan her biri OZEL ALAN (OZELALANTANIM) ile
   NATIVE kolona bağlanır -> başlık kullanıcının verdiği BAŞLIK, kolon TAŞINABİLİR + RENKLENEBİLİR (Görünümü
@@ -27,7 +34,7 @@ NOT (ayrı paketler): bu GRID paketidir. "Teslim Edildi -> otomatik üretim" AYR
 """
 
 _SQL = (
-    "SELECT CAST(ROUND(COALESCE(KPB_FIYATI,0)*100,0) AS INTEGER) MLY FROM STOKHR WHERE BLSTKODU=' + blst + ' "
+    "SELECT CAST(ROUND(COALESCE(KPB_FIYATI,0)*100,0) AS INTEGER) MLY, TARIHI TR FROM STOKHR WHERE BLSTKODU=' + blst + ' "
     "AND COALESCE(SILINDI,0)=0 AND COALESCE(KPB_GMIK,0)>0 AND BLKODU=(SELECT MAX(BLKODU) FROM STOKHR "
     "WHERE BLSTKODU=' + blst + ' AND COALESCE(SILINDI,0)=0 AND COALESCE(KPB_GMIK,0)>0)"
 )
@@ -42,18 +49,37 @@ _GENEL = (
 "var gKarAlan: string;\r\n"
 "var gMalAlan: string;\r\n"
 "var gKalAlan: string;\r\n"
+"var gTarAlan: string;\r\n"
 "var gCache: TStringList;\r\n"
 "var gBusy: Boolean;\r\n\r\n"
 # ---- Onbellekli maliyet (son alis). Stok basina bir kez sorgula; StrToIntDef guvenli. ----
 "function UnitMly(blst: string): Integer;\r\n"
-"var q: TDataSet; key: string;\r\n"
+"var q: TDataSet; key, tkey: string; d: TDateTime;\r\n"
 "begin\r\n"
 "  Result := 0; if blst = '' then Exit;\r\n"
-"  key := 'MLY_' + blst;\r\n"
+"  key := 'MLY_' + blst; tkey := 'TAR_' + blst;\r\n"
 "  if (gCache <> nil) and (gCache.IndexOfName(key) >= 0) then begin Result := StrToIntDef(gCache.Values[key], 0); Exit; end;\r\n"
 "  q := QueryCreate(Wolvox_DB, '" + _SQL + "');\r\n"
-"  if (q <> nil) and (not q.IsEmpty) then Result := q.FieldByName('MLY').AsInteger;\r\n"
+"  if (q <> nil) and (not q.IsEmpty) then\r\n"
+"  begin\r\n"
+"    Result := q.FieldByName('MLY').AsInteger;\r\n"
+# Son alis TARIHI'ni ayni sorgudan al, gg.aa.yyyy olarak onbellege yaz (FormatDateTime yerine DayOf/MonthOf/YearOf
+#  + FormatFloat -> hepsi PS'te kayitli, FB+MSSQL uyumlu; bicimleme Pascal tarafinda, SQL'de DB-bagimli tarih yok).
+"    if (gCache <> nil) and (not q.FieldByName('TR').IsNull) then\r\n"
+"      try d := q.FieldByName('TR').AsDateTime;\r\n"
+"        gCache.Values[tkey] := FormatFloat('00', DayOf(d)) + '.' + FormatFloat('00', MonthOf(d)) + '.' + IntToStr(YearOf(d));\r\n"
+"      except end;\r\n"
+"  end;\r\n"
 "  if gCache <> nil then gCache.Values[key] := IntToStr(Result);\r\n"
+"end;\r\n\r\n"
+# ---- Son alis TARIHI (UnitMly ile AYNI sorgudan onbelleklenir; stok basina bir kez sorgu). ----
+"function SonAlisTar(blst: string): string;\r\n"
+"var key: string;\r\n"
+"begin\r\n"
+"  Result := ''; if blst = '' then Exit;\r\n"
+"  UnitMly(blst);\r\n"   # onbellegi doldurur (MLY + TAR)
+"  key := 'TAR_' + blst;\r\n"
+"  if (gCache <> nil) and (gCache.IndexOfName(key) >= 0) then Result := gCache.Values[key];\r\n"
 "end;\r\n\r\n"
 # ---- Onbellekli kalan (net stok). Float okuma try/except korumali -> invalid float OLMAZ. ----
 "function KalanMik(blst: string): Extended;\r\n"
@@ -146,6 +172,13 @@ _GENEL = (
 "    gKalAlan := 'BLPAKETKODU';\r\n"
 "  end\r\n"
 "  else gKalAlan := 'BLPAKETKODU';\r\n"
+# --- Son Alis Tarihi (salt goruntu): SADECE OZEL ALAN (musteri istegi: EKBILGI synth YOK).
+#  'Son Alış Tarihi' ozel alani yoksa kolon EKLENMEZ (gTarAlan='' kalir) -> gercek bir alana dokunmaz. ---
+"  if gTarAlan <> '' then\r\n"
+"  begin\r\n"
+"    fcol := GriddeAlanBulCol(TDBGrid(grid), gTarAlan);\r\n"
+"    if fcol <> nil then begin try SetPropValue(fcol, 'Visible', True); except end; try SetPropValue(fcol, 'ReadOnly', True); except end; end;\r\n"
+"  end;\r\n"
 # Etiketler form uzerinde yasar, grid reload'dan etkilenmez -> bir kez olustur.
 "  if TComponent(frm).FindComponent('lblMlyAcc') = nil then\r\n"
 "  begin\r\n"
@@ -170,7 +203,7 @@ _GENEL = (
 "procedure KarCiz(Sender: TObject; const Rect: TRect; DataCol: Integer; Column: TColumn; State: TGridDrawState);\r\n"
 "var frm: TObject; ds: TDataSet; blst: String; s: String; unitc: Integer; fiyat: Extended; maliyet: Extended; mik: Extended; x: Integer; rowc: Integer;\r\n"
 "begin\r\n"
-"  if (Column.FieldName <> gMalAlan) and (Column.FieldName <> gKarAlan) and (Column.FieldName <> gKalAlan) then Exit;\r\n"
+"  if (Column.FieldName <> gMalAlan) and (Column.FieldName <> gKarAlan) and (Column.FieldName <> gKalAlan) and (Column.FieldName <> gTarAlan) then Exit;\r\n"
 "  frm := GetParentForm(TControl(Sender), True);\r\n"
 "  if frm = nil then Exit;\r\n"
 "  ds := TDataSet(TComponent(frm).FindComponent('ServisHr_Ds'));\r\n"
@@ -182,6 +215,7 @@ _GENEL = (
 "  try TDBGrid(Sender).Canvas.Font.Color := TColumn(Column).Font.Color; except end;\r\n"
 "  TDBGrid(Sender).Canvas.FillRect(Rect);\r\n"
 "  if Column.FieldName = gKalAlan then s := FormatFloat('0.##', KalanMik(blst))\r\n"
+"  else if Column.FieldName = gTarAlan then s := SonAlisTar(blst)\r\n"
 "  else\r\n"
 "  begin\r\n"
 "    mik := ds.FieldByName('MIKTARI').AsFloat;\r\n"
@@ -295,6 +329,8 @@ def _after(grid="DBGridHR"):
         # Maliyet/Kalan ozel alanlari (bulunmazsa '' kalir -> EnsureKarCols synth ANA_STOKKODU/BLPAKETKODU'ya duser)
         "  if gMalAlan = '' then gMalAlan := OzelAlanBul(TDataSet(ds), 'Maliyet', '');\r\n"
         "  if gKalAlan = '' then gKalAlan := OzelAlanBul(TDataSet(ds), 'Kalan Mik.', 'Kalan');\r\n"
+        # Son Alis Tarihi ozel alani (ServisHr'de BASLIK='Son Alış Tarihi'); yoksa gTarAlan='' kalir -> kolon eklenmez.
+        "  if gTarAlan = '' then gTarAlan := OzelAlanBul(TDataSet(ds), 'Son Alış Tarihi', 'Son Alis Tarihi');\r\n"
         "  EnsureKarCols(Sender);\r\n"
         "  MaliyetTopla(Sender);\r\n"
         "  g := TComponent(Sender).FindComponent('" + grid + "');\r\n"
@@ -319,7 +355,7 @@ def build_package(res, out_path, *, template_path, paket_adi, lisans_b64=None, p
         template_path, out_path, paket_adi=paket_adi,
         after_script=res["after_script"], genel_script=res["genel_script"],
         form_cls=res["form_cls"], event="OnActivate",
-        description="Servis grid: Maliyet+Kar%+Kalan Ozel Alan ile native (tasinabilir+renklenebilir), onbellekli (FB+MSSQL)",
+        description="Servis grid: Maliyet+Kar%+Kalan+Son Alis Tarihi Ozel Alan ile native (tasinabilir+renklenebilir), onbellekli (FB+MSSQL)",
         lisans_b64=lisans_b64, pcuser_b64=pcuser_b64,
     )
 
@@ -343,6 +379,8 @@ if __name__ == "__main__":
     assert not wp.extract_license(out)[0]
     assert "OzelAlanBul" in allscr and "OZELALANTANIM" in allscr, "Ozel Alan auto-detect eksik"
     assert "gMalAlan" in allscr and "gKalAlan" in allscr, "Maliyet/Kalan alanlari eksik"
+    assert "gTarAlan" in allscr and "SonAlisTar" in allscr, "Son Alis Tarihi kolonu eksik"
+    assert "DayOf" in allscr and "YearOf" in allscr, "tarih bicimleme (DayOf/YearOf) eksik"
     assert ("KarCiz" in allscr and "UnitMly" in allscr
             and "KalanMik" in allscr), "GENELSCRIPT proc eksik"
     assert "AsGenel1" not in allscr, "AsGenel1 bu kapsamda derlenmiyor -> kalmamali"
