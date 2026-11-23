@@ -14,10 +14,13 @@ gridkargen.py — Servis grid'inde Maliyet (display) + DÜZENLENEBİLİR Kar % +
   Kaydet ile kalıcı olur; .agr'yi Wolvox form açılışında NATIVE yükler (manuel AgrUygula YOK -> AsGenel1 bu
   OnActivate kapsamında derlenmiyor zaten). (Eski synth-kolon 'fiyat yanına alınamaz/invalid float' sınırı
   native kolonda tekrar test edilecek.)
-- PERFORMANS: Maliyet/Kalan STOKHR sorgulari stok başına bir kez yapılıp gCache'te saklanır (OnDrawColumnCell
-  her boyamada SQL atmaz). gCache her OnActivate'te temizlenir -> form yeniden açılınca taze (üretim sonrası
-  Kalan güncellenir). Float okuma try/except korumalı (invalid float olmaz).
+- PERFORMANS: Maliyet (son alış) stok başına bir kez sorgulanıp gCache'te saklanır. KALAN MİK. ise 3 sn TTL'li
+  (gCache'te değer+zaman damgası) -> üretim/stok hareketi sonrası fiş kapatmaya gerek kalmadan yeniden çizimde
+  (etkileşimde) ANLIK tazelenir. Float okuma try/except korumalı (invalid float olmaz).
 - Kar girişi OnColExit'te: % yaz -> maliyet*(1+%/100) ile KPB_FIYATI hesapla, tampon alanı temizle.
+- BEYAZ KUTU FİX: Maliyet toplamı artık OnCellClick'te DEĞİL (her tıklamada imleç gezdirmek hücre düzenleyicisini
+  öksüz bırakıp beyaz kutu artığı yapıyordu) -> OnColExit'te, SADECE satır düzenlenmiyorken (ds.Modified=false) +
+  reentrancy guard (gBusy) + try/except ile hesaplanıyor.
 
 NOT (ayrı paketler): bu GRID paketidir. "Teslim Edildi -> otomatik üretim" AYRI bir pakettir
 (fisdrmuretimgen); farklı tetikleyici (servis formu durum combosu) olduğu için bilerek ayrı tutuluyor.
@@ -39,7 +42,8 @@ _GENEL = (
 "var gKarAlan: string;\r\n"
 "var gMalAlan: string;\r\n"
 "var gKalAlan: string;\r\n"
-"var gCache: TStringList;\r\n\r\n"
+"var gCache: TStringList;\r\n"
+"var gBusy: Boolean;\r\n\r\n"
 # ---- Onbellekli maliyet (son alis). Stok basina bir kez sorgula; StrToIntDef guvenli. ----
 "function UnitMly(blst: string): Integer;\r\n"
 "var q: TDataSet; key: string;\r\n"
@@ -53,19 +57,20 @@ _GENEL = (
 "end;\r\n\r\n"
 # ---- Onbellekli kalan (net stok). Float okuma try/except korumali -> invalid float OLMAZ. ----
 "function KalanMik(blst: string): Extended;\r\n"
-"var q: TDataSet; key, v: string;\r\n"
+"var q: TDataSet; key, tkey: string; t0: Extended; taze: Boolean;\r\n"
 "begin\r\n"
 "  Result := 0; if blst = '' then Exit;\r\n"
-"  key := 'KLN_' + blst;\r\n"
-"  if (gCache <> nil) and (gCache.IndexOfName(key) >= 0) then\r\n"
+"  key := 'KLN_' + blst; tkey := 'KLNT_' + blst; taze := False;\r\n"
+# ANLIK: 3 sn TTL -> onbellek 3 sn'den eskiyse yeniden sorgula (uretim/stok hareketi sonrasi yeniden cizimde taze gelir).
+"  if (gCache <> nil) and (gCache.IndexOfName(key) >= 0) and (gCache.IndexOfName(tkey) >= 0) then\r\n"
 "  begin\r\n"
-"    v := gCache.Values[key];\r\n"
-"    try Result := StrToFloat(v); except Result := 0; end;\r\n"
-"    Exit;\r\n"
+"    try t0 := StrToFloat(gCache.Values[tkey]); except t0 := 0; end;\r\n"
+"    if (t0 > 0) and ((Now - t0) * 86400 < 3) then taze := True;\r\n"
 "  end;\r\n"
+"  if taze then begin try Result := StrToFloat(gCache.Values[key]); except Result := 0; end; Exit; end;\r\n"
 "  q := QueryCreate(Wolvox_DB, '" + _SQLKALAN + "');\r\n"
 "  if (q <> nil) and (not q.IsEmpty) then Result := q.FieldByName('MK').AsFloat;\r\n"
-"  if gCache <> nil then begin try gCache.Values[key] := FloatToStr(Result); except end; end;\r\n"
+"  if gCache <> nil then begin try gCache.Values[key] := FloatToStr(Result); gCache.Values[tkey] := FloatToStr(Now); except end; end;\r\n"
 "end;\r\n\r\n"
 # ---- OzelAlanBul: BASLIK'i t1/t2 olan OZEL ALAN(lar)i gez, SADECE bu dataset'te (ServisHr) kolonu OLAN'i sec.
 #  -> fatura/servis ayni adli ozel alani karismaz; yoksa '' doner (cagiran synth/EKBILGI'ye duser).
@@ -200,27 +205,34 @@ _GENEL = (
 "end;\r\n\r\n"
 # ---- MaliyetTopla: tum satirlari BIR KEZ dolas, maliyet*miktar topla (onbellekli, paint DISI) -----------
 "procedure MaliyetTopla(frm: TObject);\r\n"
-"var ds: TDataSet; lt: TObject; blst: String; rno: Integer; total: Extended; unitc: Integer; mik: Extended;\r\n"
+"var ds: TDataSet; lt: TObject; blst: String; rno: Integer; total: Extended; mik: Extended;\r\n"
 "begin\r\n"
+"  if gBusy then Exit;\r\n"
 "  if frm = nil then Exit;\r\n"
 "  ds := TDataSet(TComponent(frm).FindComponent('ServisHr_Ds'));\r\n"
 "  if (ds = nil) or ds.IsEmpty then Exit;\r\n"
+# Satir duzenleniyorsa (Modified) DOKUNMA: ds.First Post'u zorlar -> hucre duzenleyicisi oksuz kalir (beyaz kutu).
+"  if ds.Modified then Exit;\r\n"
 "  lt := TComponent(frm).FindComponent('lblGridTopMly');\r\n"
 "  if lt = nil then Exit;\r\n"
+"  gBusy := True;\r\n"
 "  rno := ds.RecNo;\r\n"
-"  ds.DisableControls;\r\n"
 "  total := 0;\r\n"
-"  ds.First;\r\n"
-"  while not ds.Eof do\r\n"
-"  begin\r\n"
-"    blst := ds.FieldByName('BLSTKODU').AsString;\r\n"
-"    mik := ds.FieldByName('MIKTARI').AsFloat;\r\n"
-"    if blst <> '' then total := total + (UnitMly(blst) / 100.0) * mik;\r\n"
-"    ds.Next;\r\n"
-"  end;\r\n"
-"  if rno >= 1 then ds.RecNo := rno;\r\n"
+"  ds.DisableControls;\r\n"
+"  try\r\n"
+"    ds.First;\r\n"
+"    while not ds.Eof do\r\n"
+"    begin\r\n"
+"      blst := ds.FieldByName('BLSTKODU').AsString;\r\n"
+"      mik := ds.FieldByName('MIKTARI').AsFloat;\r\n"
+"      if blst <> '' then total := total + (UnitMly(blst) / 100.0) * mik;\r\n"
+"      ds.Next;\r\n"
+"    end;\r\n"
+"    if rno >= 1 then ds.RecNo := rno;\r\n"
+"  except end;\r\n"
 "  ds.EnableControls;\r\n"
 "  TLabel(lt).Caption := 'Maliyet: ' + FormatFloat('0.00', total);\r\n"
+"  gBusy := False;\r\n"
 "end;\r\n\r\n"
 # ---- KarGir: OnColExit -> kolonlari garantile + girilen kari fiyata cevir --------------------------------
 "procedure KarGir(Sender: TObject);\r\n"
@@ -252,6 +264,8 @@ _GENEL = (
 "    if ds.Modified and (TDBGrid(Sender).SelectedField <> nil)\r\n"
 "       and (TDBGrid(Sender).SelectedField.FieldName = 'KPB_FIYATI') then ds.Post;\r\n"
 "  end;\r\n"
+# Toplami hucreden cikista (OnColExit) guvenli anda tazele -> OnCellClick tetigine gerek yok (beyaz kutu onlenir).
+"  MaliyetTopla(frm);\r\n"
 "end;\r\n\r\n"
 # ---- MaliyetClick: OnCellClick -> toplami guvenli anda hesapla ------------------------------------------
 "procedure MaliyetClick(Column: TColumn);\r\n"
@@ -282,11 +296,13 @@ def _after(grid="DBGridHR"):
         "  if gMalAlan = '' then gMalAlan := OzelAlanBul(TDataSet(ds), 'Maliyet', '');\r\n"
         "  if gKalAlan = '' then gKalAlan := OzelAlanBul(TDataSet(ds), 'Kalan Mik.', 'Kalan');\r\n"
         "  EnsureKarCols(Sender);\r\n"
+        "  MaliyetTopla(Sender);\r\n"
         "  g := TComponent(Sender).FindComponent('" + grid + "');\r\n"
         "  if g = nil then Exit;\r\n"
         "  SetEventMethod(g, 'OnDrawColumnCell', 'KarCiz');\r\n"
         "  SetEventMethod(g, 'OnColExit', 'KarGir');\r\n"
-        "  SetEventMethod(g, 'OnCellClick', 'MaliyetClick');\r\n"
+        # OnCellClick -> MaliyetClick KALDIRILDI: her tiklamada imlec gezdirmek hucre duzenleyicisini oksuz
+        # birakip "beyaz kutu" artigina yol aciyordu. Toplam artik OnColExit'te (KarGir) guvenli anda tazeleniyor.
         # .agr (kolon sira/renk/genislik) native yuklenir -> ozel alan kolonlari icin Gorunumu Kaydet kalicidir.
     )
 
