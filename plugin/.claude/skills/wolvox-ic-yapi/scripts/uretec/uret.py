@@ -13,6 +13,8 @@ Kullanım:
   fatura-entegre : servis fişi → Satış Faturası (ENTEGRE; CARIHR+STOKHR işlenir)
   maliyet        : servis fişine alt maliyet paneli (ikon+renk, mesajsız)
   grid-maliyet   : servis ürün grid'ine CANLI hesaplanmış "Maliyet" kolonu (OnDrawColumnCell)
+  uretimtum      : servis fişi → tek buton "Receteyle Uret" (reçete + native üretim + STOKHR;
+                   onay sormaz, yalnızca mükerrer üretimde uyarır)
 
 Varsayılan: LİSANSSIZ (boş LISANS/PCUSER). Başka Wolvox'a kurmak için genelde böyle yeter.
 --lisans-kaynak verilirse o çalışan paketten LISANS/PCUSER alınır (repoya lisanslı paket koyma).
@@ -47,15 +49,19 @@ def _build(tur, out, lisans_b64, pcuser_b64):
         import gridmaliyetgen as g
         res = g.generate()
         adi = "Servis grid maliyet kolonu"
+    elif tur == "uretimtum":
+        import uretimtumgen as g
+        res = g.generate()
+        adi = "Servis -> Receteyle Uret (tek buton)"
     else:
-        raise SystemExit("bilinmeyen tur: %s (buton/recete/parcalama/fatura/fatura-entegre/maliyet/grid-maliyet)" % tur)
+        raise SystemExit("bilinmeyen tur: %s (buton/recete/parcalama/fatura/fatura-entegre/maliyet/grid-maliyet/uretimtum)" % tur)
     return g.build_package(res, out, template_path=TPL, paket_adi=adi,
                            lisans_b64=lisans_b64, pcuser_b64=pcuser_b64)
 
 
 def main():
     ap = argparse.ArgumentParser(description="Wolvox .asspack uretici")
-    ap.add_argument("tur", help="buton|recete|parcalama|fatura|fatura-entegre|maliyet|grid-maliyet")
+    ap.add_argument("tur", help="buton|recete|parcalama|fatura|fatura-entegre|maliyet|grid-maliyet|uretimtum")
     ap.add_argument("--out", help="cikti dosyasi (varsayilan ./<tur>.asspack)")
     ap.add_argument("--lisans-kaynak", help="LISANS/PCUSER'in alinacagi calisan .asspack")
     a = ap.parse_args()

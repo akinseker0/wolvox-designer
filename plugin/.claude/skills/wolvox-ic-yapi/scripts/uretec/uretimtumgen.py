@@ -5,7 +5,9 @@ uretimtumgen.py — TEK BUTONDA TÜM SÜREÇ: Servis fişinden Üretim Reçetesi
 AYRI paket (çalışan recetegen/uretimyapgen paketlerine DOKUNMAZ). Buton: "Receteyle Uret".
 Native üretim şablonu CANLI MERT DB'den birebir çıkarıldı (BASIT_URETIM BLKODU=53 "bardak"):
 
-Onay popup'ı sonrası tek tıkta:
+Genel "üretilsin mi?" onayı YOK (müşteri isteği: her tıklamada sormasın). Yalnızca MÜKERRER
+üretim uyarısı var (aynı servis için 2. kez üretimde "zaten üretildi, emin misiniz?" sorar).
+Tek tıkta:
   1) RECETE (yoksa): BASIT_URETIM DURUMU=1, RECETE_TIPI=1, HESAP='TL' + BASIT_URETIMHR
      (MALIYET_TIPI=5, FIYATI=son alış, DOVIZ_KURU=1, BIRIM_CARPANI=1). Aynı mamulde reçete varsa YENİDEN
      açmaz, mevcudu kullanır. → Üretim Reçetesi listesinde görünür.
@@ -136,7 +138,8 @@ _GENEL = (
 "    if (q <> nil) and (not q.IsEmpty) and (q.FieldByName('UK').AsString <> '') then\r\n"
 "      if MessageBox('Bu servis icin ZATEN URETIM yapilmis (' + q.FieldByName('UK').AsString + ').' + Chr(13) + Chr(10) + Chr(13) + Chr(10) + 'Yeniden (MUKERRER) uretim yapmak istediginize emin misiniz?', 'DIKKAT - MUKERRER URETIM', 276) <> 6 then begin det.First; Exit; end;\r\n"
 "  end;\r\n"
-"  if MesajYESNO('URETIM yapilacak!' + Chr(13) + Chr(10) + 'Mamul (' + mAdi + ') uretilecek, malzemeler stoktan dusulecek, uretim takibe islenecek. Emin misiniz?', 0, 0) <> 6 then begin det.First; Exit; end;\r\n"
+# NOT: Genel "uretilsin mi?" onayi KALDIRILDI (musteri istegi: her tiklamada sormasin).
+# Sadece yukaridaki MUKERRER URETIM uyarisi kalir (ayni servis icin 2. kez uretimde sorar).
 # toplam maliyet (son alis) hesapla
 "  toplamMly := 0;\r\n"
 "  det.First; while (not det.Eof) and (det.FieldByName('STOKKODU').AsString = '') do det.Next; det.Next;\r\n"
