@@ -109,6 +109,7 @@ _GENEL = (
 "    mBlst, mAdi, mBirim, mMikS, tmS, bmS: string;\r\n"
 "    mMik, fy, tut, toplamMly, birimMly, mik: Extended;\r\n"
 "    blstM, sadM, mikMS: string; sira: Integer;\r\n"
+"    tb2, b2: TObject;\r\n"
 "begin\r\n"
 "  frm := GetParentForm(TControl(Sender), True);\r\n"
 "  if frm = nil then Exit;\r\n"
@@ -131,15 +132,14 @@ _GENEL = (
 "  det.Next;\r\n"
 "  while (not det.Eof) and (det.FieldByName('STOKKODU').AsString = '') do det.Next;\r\n"
 "  if det.Eof then begin det.First; MesajBilgi('En az 2 stok urunu gerekli (1 mamul + malzeme).', nil); Exit; end;\r\n"
-# MUKERRER URETIM KONTROLU: bu servis icin zaten DURUMU=4 uretim var mi? -> uyar.
+# MUKERRER URETIM KONTROLU: bu servis icin zaten DURUMU=4 uretim varsa SESSIZCE atla (mesaj YOK -> kullanici
+# "direkt uretsin, uretilsin mi sormasin" dedi; durum RENK/caption ile belli). Ilk tikta direkt uretir.
 "  if servisNo <> '' then\r\n"
 "  begin\r\n"
 "    q := QueryCreate(Wolvox_DB, 'SELECT MAX(URETIM_KODU) UK FROM BASIT_URETIM WHERE DURUMU=4 AND URETIM_KODU LIKE ''SRVU' + EscQ(servisNo) + '-%''');\r\n"
-"    if (q <> nil) and (not q.IsEmpty) and (q.FieldByName('UK').AsString <> '') then\r\n"
-"      if MessageBox('Bu servis icin ZATEN URETIM yapilmis (' + q.FieldByName('UK').AsString + ').' + Chr(13) + Chr(10) + Chr(13) + Chr(10) + 'Yeniden (MUKERRER) uretim yapmak istediginize emin misiniz?', 'DIKKAT - MUKERRER URETIM', 276) <> 6 then begin det.First; Exit; end;\r\n"
+"    if (q <> nil) and (not q.IsEmpty) and (q.FieldByName('UK').AsString <> '') then begin det.First; Exit; end;\r\n"
 "  end;\r\n"
-# NOT: Genel "uretilsin mi?" onayi KALDIRILDI (musteri istegi: her tiklamada sormasin).
-# Sadece yukaridaki MUKERRER URETIM uyarisi kalir (ayni servis icin 2. kez uretimde sorar).
+# NOT: TUM uretim onay mesajlari KALDIRILDI (musteri: direkt uretsin). Mukerrer de sessizce atlanir (yukarida).
 # toplam maliyet (son alis) hesapla
 "  toplamMly := 0;\r\n"
 "  det.First; while (not det.Eof) and (det.FieldByName('STOKKODU').AsString = '') do det.Next; det.Next;\r\n"
@@ -213,14 +213,27 @@ _GENEL = (
 "  end;\r\n"
 "  StokHr(True, mBlst, acikMamul, mMikS, bmS, tmS, depo, ent, sube, evrakNo, cari);\r\n"
 "  det.First;\r\n"
-"  MesajBilgi('URETIM TAMAMLANDI.' + Chr(13) + Chr(10) + 'Uretim No: ' + uretimKodu + ' (Uretim Takip raporunda).' + Chr(13) + Chr(10) + 'Mamul girisi + ' + IntToStr(sira) + ' malzeme cikisi. Toplam maliyet: ' + tmS + Chr(13) + Chr(10) + 'Geri alma: Uretim Takip''ten bu uretimi sil (STOKHR entegrasyon=' + ent + ').', nil);\r\n"
+# ITEM 3: uretim yapildi -> SERVIS.STOKHRK_ISLE=0 (Kaydet'te stok hareketine ISLEMESIN; BUR_ ile cift dusme olmasin).
+# Tik normalde ACIK kalir; sadece uretimde dusurulur. Bellekte Edit; kullanicinin Kaydet'i persist eder.
+"  if srv <> nil then\r\n"
+"  begin\r\n"
+"    try srv.Edit; srv.FieldByName('STOKHRK_ISLE').AsInteger := 0; except end;\r\n"
+"  end;\r\n"
+# ITEM 1: BUTONU DOGRUDAN (lokal, frm uzerinden) guncelle -> global gUretBtn'e guvenme (AFTER<->GENEL global
+# paylasimi belirsiz). Butonu toolbar'da/formda bul, caption+ikon degistir.
+"  tb2 := TComponent(frm).FindComponent('ToolBar1');\r\n"
+"  b2 := nil;\r\n"
+"  if tb2 <> nil then b2 := TComponent(tb2).FindComponent('btnRecUret');\r\n"
+"  if b2 = nil then b2 := TComponent(frm).FindComponent('btnRecUret');\r\n"
+"  if b2 <> nil then begin try TToolButton(b2).Caption := 'URETILDI'; TToolButton(b2).ImageIndex := 68; except end; end;\r\n"
+# Mesaj YOK (kullanici istegi: direkt uretsin). Uretim bitti -> buton 'URETILDI' = gorsel geri bildirim.
 "end;"
 )
 
 
 def _after(toolbar: str = "ToolBar1", img: int = 211) -> str:
     return (
-        f"var tb: TObject; b: TObject;\r\n"
+        f"var tb: TObject; b: TObject; srv: TDataSet; q: TDataSet; sn: string; uretildi: Boolean;\r\n"
         f"begin\r\n"
         f"  tb := TComponent(Sender).FindComponent('{toolbar}');\r\n"
         f"  if tb = nil then Exit;\r\n"
@@ -231,7 +244,38 @@ def _after(toolbar: str = "ToolBar1", img: int = 211) -> str:
         f"    b := ToolButtonAdd(tb, 'Btn_RecUret_Click', 'Receteyle Uret');\r\n"
         f"    if b <> nil then TComponent(b).Name := 'btnRecUret';\r\n"
         f"  end;\r\n"
-        f"  if b <> nil then TToolButton(b).ImageIndex := {img};\r\n"
+        f"  if b = nil then Exit;\r\n"
+        f"  TToolButton(b).ImageIndex := {img};\r\n"
+        # ITEM 1: OnActivate'te uretildi tespiti -> TANIDA reopen'i (fis raporundan girince) BU SAGLADI.
+        # Local srv + QueryCreate; tumunu try/except'e aldim ki hata OnActivate'i bozmasin. (Owner/hook YOK - calismadi.)
+        f"  srv := TDataSet(TComponent(Sender).FindComponent('Servis_Ds'));\r\n"
+        f"  sn := '';\r\n"
+        f"  if srv <> nil then\r\n"
+        f"  begin\r\n"
+        f"    try sn := srv.FieldByName('SERVIS_NO').AsString; except end;\r\n"
+        f"  end;\r\n"
+        f"  uretildi := False;\r\n"
+        f"  if sn <> '' then\r\n"
+        f"  begin\r\n"
+        f"    try\r\n"
+        f"      q := QueryCreate(Wolvox_DB, 'SELECT MAX(URETIM_KODU) UK FROM BASIT_URETIM WHERE DURUMU=4 AND URETIM_KODU LIKE ''SRVU' + sn + '-%''');\r\n"
+        f"      if (q <> nil) and (not q.IsEmpty) and (q.FieldByName('UK').AsString <> '') then uretildi := True;\r\n"
+        f"    except\r\n"
+        f"    end;\r\n"
+        f"  end;\r\n"
+        f"  try\r\n"
+        f"    if uretildi then\r\n"
+        f"    begin\r\n"
+        f"      TToolButton(b).Caption := 'URETILDI';\r\n"
+        f"      TToolButton(b).ImageIndex := 68;\r\n"
+        f"    end\r\n"
+        f"    else\r\n"
+        f"    begin\r\n"
+        f"      TToolButton(b).Caption := 'Receteyle Uret';\r\n"
+        f"      TToolButton(b).ImageIndex := {img};\r\n"
+        f"    end;\r\n"
+        f"  except\r\n"
+        f"  end;\r\n"
     )
 
 
