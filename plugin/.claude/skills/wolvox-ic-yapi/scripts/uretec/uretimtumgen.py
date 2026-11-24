@@ -103,6 +103,41 @@ _GENEL = (
 "    + mikS + ',' + mikS + ',''' + EscQ(birim) + ''',''' + EscQ(birim) + ''',1,'\r\n"
 "    + '''' + EscQ(depo) + ''',' + IntToStr(sira) + ',5,''TL'',1,' + fyS + ',' + fyS + ')');\r\n"
 "end;\r\n\r\n"
+# ITEM 1 (reset fix): butonu frm uzerinden LOKAL bul + bu fisin uretilmis olup olmadigina gore caption/ikon ayarla.
+# ServisHr_Ds.AfterOpen'dan cagrilir -> YENI FIS / fis gezince DETAY yeniden acilir -> buton tazelenir (form kapatmaya
+# gerek yok). Yeni/bos fiste SERVIS_NO='' -> uretildi=False -> 'Receteyle Uret'. GLOBAL YOK (frm = DataSet.Owner).
+# !! Servis_Ds.AfterScroll/AfterInsert HOOKLANMAZ: onlarin NATIVE handler'i var (Servis_DsAfterScroll/AfterInsert
+#    master-detail'i yeniler); SetEventMethod ezince ServisHr_Ds acilamiyor ("closed dataset"). ServisHr_Ds.AfterOpen
+#    ise formda BOS (native handler yok) -> ezmek guvenli + her detay aciliminda (fis degis/yeni fis) ateslenir.
+"procedure UretBtnRefresh(frm: TObject);\r\n"
+"var tb, b: TObject; srv: TDataSet; q: TDataSet; sn: string; uretildi: Boolean;\r\n"
+"begin\r\n"
+"  if frm = nil then Exit;\r\n"
+"  tb := TComponent(frm).FindComponent('ToolBar1');\r\n"
+"  b := nil;\r\n"
+"  if tb <> nil then b := TComponent(tb).FindComponent('btnRecUret');\r\n"
+"  if b = nil then b := TComponent(frm).FindComponent('btnRecUret');\r\n"
+"  if b = nil then Exit;\r\n"
+"  srv := TDataSet(TComponent(frm).FindComponent('Servis_Ds'));\r\n"
+"  sn := '';\r\n"
+"  if srv <> nil then begin try sn := srv.FieldByName('SERVIS_NO').AsString; except end; end;\r\n"
+"  uretildi := False;\r\n"
+"  if sn <> '' then\r\n"
+"  begin\r\n"
+"    try\r\n"
+"      q := QueryCreate(Wolvox_DB, 'SELECT MAX(URETIM_KODU) UK FROM BASIT_URETIM WHERE DURUMU=4 AND URETIM_KODU LIKE ''SRVU' + sn + '-%''');\r\n"
+"      if (q <> nil) and (not q.IsEmpty) and (q.FieldByName('UK').AsString <> '') then uretildi := True;\r\n"
+"    except end;\r\n"
+"  end;\r\n"
+"  try\r\n"
+"    if uretildi then begin TToolButton(b).Caption := 'URETILDI'; TToolButton(b).ImageIndex := 68; end\r\n"
+"    else begin TToolButton(b).Caption := 'Receteyle Uret'; TToolButton(b).ImageIndex := 211; end;\r\n"
+"  except end;\r\n"
+"end;\r\n\r\n"
+"procedure ServisHr_AfterOpen(DataSet: TDataSet);\r\n"
+"begin\r\n"
+"  try UretBtnRefresh(TComponent(DataSet).Owner); except end;\r\n"
+"end;\r\n\r\n"
 "procedure Btn_RecUret_Click(Sender: TObject);\r\n"
 "var frm: TObject; det: TDataSet; srv: TDataSet; q: TDataSet;\r\n"
 "    servisNo, sube, depo, ent, recBL, prBL, uretimKodu, evrakNo, cari, acikMamul: string;\r\n"
@@ -233,7 +268,7 @@ _GENEL = (
 
 def _after(toolbar: str = "ToolBar1", img: int = 211) -> str:
     return (
-        f"var tb: TObject; b: TObject; srv: TDataSet; q: TDataSet; sn: string; uretildi: Boolean;\r\n"
+        f"var tb: TObject; b: TObject; srv: TDataSet; det: TDataSet; q: TDataSet; sn: string; uretildi: Boolean;\r\n"
         f"begin\r\n"
         f"  tb := TComponent(Sender).FindComponent('{toolbar}');\r\n"
         f"  if tb = nil then Exit;\r\n"
@@ -275,6 +310,15 @@ def _after(toolbar: str = "ToolBar1", img: int = 211) -> str:
         f"      TToolButton(b).ImageIndex := {img};\r\n"
         f"    end;\r\n"
         f"  except\r\n"
+        f"  end;\r\n"
+        # ITEM 1 (reset fix): ServisHr_Ds.AfterOpen'a kanca -> YENI FIS / fis gezince detay yeniden acilir, buton
+        # tazelenir (form kapatmaya gerek kalmadan). OnActivate yeni fiste ATESLEMEDIGI icin tek basina yetmiyordu.
+        # !! Servis_Ds.AfterScroll/AfterInsert EZILMEZ (native handler'lari master-detail'i yeniliyor -> closed dataset).
+        # ServisHr_Ds.AfterOpen formda BOS -> guvenli.
+        f"  det := TDataSet(TComponent(Sender).FindComponent('ServisHr_Ds'));\r\n"
+        f"  if det <> nil then\r\n"
+        f"  begin\r\n"
+        f"    try SetEventMethod(det, 'AfterOpen', 'ServisHr_AfterOpen'); except end;\r\n"
         f"  end;\r\n"
     )
 
