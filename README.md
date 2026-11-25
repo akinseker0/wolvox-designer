@@ -31,7 +31,7 @@ Bu repo bir Claude Code **plugin marketplace**'idir. Tek seferlik:
 - **Notlar** (`references/notlar/`) — oturumlarda biriken sanitize bilgi: kırma yöntemi, teknikler, pipeline,
   RE bulguları. Yeni makinede hiçbir şey yeniden keşfedilmez.
 - **Çözülmüş / teslim paketler** (`paketler/`) — decompile edilmiş örnekler (`.decoded.pas`) + hazır `.asspack`'ler
-  + çözme araçları (aselsan e-fatura, ismail Baran KORUMA=1, satışa izin verme, …).
+  + çözme araçları (aselsan e-fatura, satışa izin verme, …).
 - **Decompile hızlı yolu** (`scripts/ghidra/`) — ForceDecompile.java + enrich.py.
 
 İkinci plugin `wolvox-uzmani` = AKINSOFT/WOLVOX bilgi tabanı ve uzman agent'ı.
