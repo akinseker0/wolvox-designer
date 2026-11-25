@@ -171,14 +171,18 @@ _GENEL = (
 "  det.Next;\r\n"
 "  while (not det.Eof) and (det.FieldByName('STOKKODU').AsString = '') do det.Next;\r\n"
 "  if det.Eof then begin det.First; MesajBilgi('En az 2 stok urunu gerekli (1 mamul + malzeme).', nil); Exit; end;\r\n"
-# MUKERRER URETIM KONTROLU: bu servis icin zaten DURUMU=4 uretim varsa SESSIZCE atla (mesaj YOK -> kullanici
-# "direkt uretsin, uretilsin mi sormasin" dedi; durum RENK/caption ile belli). Ilk tikta direkt uretir.
+# MUKERRER URETIM KONTROLU: bu servis icin zaten DURUMU=4 uretim varsa SOR (kullanici 2026-11-25:
+# "uretilmis fis degisiklik icin tekrar acildiginda buton URETILDI'de kaldigi icin tekrar uretmiyor;
+#  tiklaninca 'daha once uretildi' diye sorsun, Evet denirse tekrar uretilsin"). Hayir -> cik (mukerrer olmaz).
 "  if servisNo <> '' then\r\n"
 "  begin\r\n"
 "    q := QueryCreate(Wolvox_DB, 'SELECT MAX(URETIM_KODU) UK FROM BASIT_URETIM WHERE DURUMU=4 AND URETIM_KODU LIKE ''SRVU' + EscQ(servisNo) + '-%''');\r\n"
-"    if (q <> nil) and (not q.IsEmpty) and (q.FieldByName('UK').AsString <> '') then begin det.First; Exit; end;\r\n"
+"    if (q <> nil) and (not q.IsEmpty) and (q.FieldByName('UK').AsString <> '') then\r\n"
+"    begin\r\n"
+"      if MesajYESNO('Bu servis fisi daha once uretildi. Tekrar uretilsin mi?', 0, 0) <> 6 then begin det.First; Exit; end;\r\n"
+"    end;\r\n"
 "  end;\r\n"
-# NOT: TUM uretim onay mesajlari KALDIRILDI (musteri: direkt uretsin). Mukerrer de sessizce atlanir (yukarida).
+# NOT: Ilk uretimde onay YOK (direkt uretir); SADECE zaten uretilmis fiste "tekrar uretilsin mi?" sorulur.
 # toplam maliyet (son alis) hesapla
 "  toplamMly := 0;\r\n"
 "  det.First; while (not det.Eof) and (det.FieldByName('STOKKODU').AsString = '') do det.Next; det.Next;\r\n"
