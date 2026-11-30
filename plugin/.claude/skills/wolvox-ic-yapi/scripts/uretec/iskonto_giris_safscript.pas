@@ -262,7 +262,10 @@ begin
       begin
         masBL := NewKodu(Wolvox_DB, 'STOK_ISK_KIST_GEN', 1);
         ExecSQL(Wolvox_DB, 'INSERT INTO STOK_ISK_KIST (BLKODU, BLPERSKODU, PERSONEL, CARI_GRUBU, STOK_BAZINDA, STOK_GRUBU, STOK_ARA_GRUBU, STOK_ALT_GRUBU, STOK_MARKA, STOK_MODEL, AKTIF, ISKONTO_YONTEMI, ISKONTO_ORANI, ACIKLAMA) VALUES ('
-          + IntToStr(masBL) + ', ' + persBLs + ', ' + QuotedStr(persAd) + ', ' + QuotedStr(cg) + ', 0, 1, 0, 0, 0, 0, 1, ' + IntToStr(yont) + ', 0, ' + QuotedStr('Kisit') + ')');
+          { GRUP bazli master genel orani = 100 (0 DEGIL): native kisit, grup detayini DEGIL master ISKONTO_ORANI'yi tavan alir;
+            0 verilirse grup disi/eslesmeyen her kalemi %0'a kisar ("maksimum %0,00"). 100 = native genel tavan serbest;
+            gercek grup tavanlari STOK_ISK_KIST_DETAY'da + iskonto_kisit_enforce paketi uygular. }
+          + IntToStr(masBL) + ', ' + persBLs + ', ' + QuotedStr(persAd) + ', ' + QuotedStr(cg) + ', 0, 1, 0, 0, 0, 0, 1, ' + IntToStr(yont) + ', 100, ' + QuotedStr('Kisit') + ')');
       end;
       ExecSQL(Wolvox_DB, 'DELETE FROM STOK_ISK_KIST_DETAY WHERE BLMASKODU=' + IntToStr(masBL) + ' AND GRUBU=' + QuotedStr(sg));
       detBL := NewKodu(Wolvox_DB, 'STOK_ISK_KIST_DETAY_GEN', 1);
