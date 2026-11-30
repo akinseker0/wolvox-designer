@@ -3,7 +3,11 @@
 faturakargen.py — SATIS FATURASI (TK_FaturaF) grid'ine:
   (1) Son Alis fiyati kolonu (salt goruntu, EN SON ALIS = Ctrl+A alis belgeleri: fatura 5,7 + irsaliye 2,5 + teklif 1,3),
   (2) DUZENLENEBILIR Kar % kolonu (deger girince KPB_FIYATI = sonalis*(1+kar/100)),
-  (3)+(4) kolon sira/renk/gorunum-kaydet = NATIVE .agr (yeni kolonlar AgrUygula ile native-gibi kalici).
+  (3)+(4) kolon sira/renk/gorunum-kaydet = NATIVE .agr (yeni kolonlar AgrUygula ile native-gibi kalici),
+  (5) Maliyet (OZEL ALAN, salt goruntu) = birim son alis * MIKTARI (satir toplami; stoktan 2+ eklenince katlanir),
+  (6) Adet Maliyet (OZEL ALAN, salt goruntu) = BIRIM son alis (miktarla carpilmaz). Servis fisi ile ayni mantik.
+      (5)/(6) SADECE kullanici 'Maliyet' / 'Adet Maliyet'(veya 'Birim Maliyet') ozel alanini tanimlarsa cikar
+      (OzelAlanBul auto-detect -> OZELALANTANIM_<BLKODU>); yoksa hic dokunulmaz.
 
 CLEAN COKLU-HOOK (option 2): native olaylari EZMEZ. satisa_izin_verme_native.asspack sablonunu
 (2 native binding: FaturaHr_Ds.BeforePost + Script.OnStart) klonlayip item'lari yeniden hedefler:
@@ -63,6 +67,8 @@ _SQL = (
 GENELSCRIPT = (
 "var\r\n"
 "  gKarAlan: string;\r\n"
+"  gMalAlan: string;\r\n"
+"  gAdetAlan: string;\r\n"
 "  gCache: TStringList;\r\n"
 "  gFrm, gGrid, gCol, gFcol: TObject;\r\n"
 "  gKarS, gBlst: string;\r\n"
@@ -124,6 +130,29 @@ GENELSCRIPT = (
 #  Kullanici dosyasi = <GridDizini>\TK_FaturaF_<grid>.agr  (Gorunumu Kaydet BURAYA yazar).
 #  _o.agr = sabit VARSAYILAN -> ASLA uygulanmaz (native zaten yukler; uygulasak kullanici gorunumunu EZERDIK).
 #  Native .Load: adli renkleri (clBlack...) dogru yorumlar + kolon sira/genislik/font + MD5 zamanlamasini baypas.
+# --- OzelAlanBul: BASLIK'i t1/t2 olan OZEL ALAN(lar)i gez, SADECE FaturaHr_Ds'de kolonu OLAN'i sec
+#  (servis/fatura karismaz). OZELALANTANIM_<BLKODU> gerçek alan -> native baslikli, tasinabilir, renklenebilir
+#  kolon (gridkargen ile ayni desen). Bulunamazsa '' doner -> kolon eklenmez (gercek bir alana dokunmaz). ---
+"function OzelAlanBul(t1, t2: string): string;\r\n"
+"var q: TDataSet; fn, w: string;\r\n"
+"begin\r\n"
+"  Result := '';\r\n"
+"  w := 'BASLIK=''' + t1 + '''';\r\n"
+"  if t2 <> '' then w := w + ' OR BASLIK=''' + t2 + '''';\r\n"
+"  try\r\n"
+"    q := QueryCreate(Wolvox_DB, 'SELECT BLKODU FROM OZELALANTANIM WHERE COALESCE(AKTIF,1)=1 AND (' + w + ') ORDER BY BLKODU');\r\n"
+"    if q <> nil then\r\n"
+"    begin\r\n"
+"      q.First;\r\n"
+"      while not q.Eof do\r\n"
+"      begin\r\n"
+"        fn := 'OZELALANTANIM_' + q.FieldByName('BLKODU').AsString;\r\n"
+"        if FaturaHr_Ds.FindField(fn) <> nil then begin Result := fn; Exit; end;\r\n"
+"        q.Next;\r\n"
+"      end;\r\n"
+"    end;\r\n"
+"  except end;\r\n"
+"end;\r\n\r\n"
 "procedure AgrUygula(grid: TObject);\r\n"
 "var path, base: string;\r\n"
 "begin\r\n"
@@ -139,18 +168,23 @@ GENELSCRIPT = (
 #  Kar% HER CIZIMDE fiyattan hesaplanir -> fiyat degisince ANINDA guncellenir; girilen deger uygulanip
 #  temizlendigi icin (KarHesapUygula) hucre bos degil, hesaplanan %'yi gosterir (iki yonlu). ---
 "procedure KarCiz(Sender: TObject; const Rect: TRect; DataCol: Integer; Column: TColumn; State: TGridDrawState);\r\n"
-"var ds: TDataSet; blst, s: string; unitc: Integer; maliyet, fiyat: Extended; x: Integer;\r\n"
+"var ds: TDataSet; blst, s: string; unitc: Integer; maliyet, fiyat, mik: Extended; x: Integer;\r\n"
 "begin\r\n"
-"  if (Column.FieldName <> 'ANA_STOKKODU') and (Column.FieldName <> gKarAlan) then Exit;\r\n"
+"  if (Column.FieldName <> 'ANA_STOKKODU') and (Column.FieldName <> gKarAlan)\r\n"
+"     and (Column.FieldName <> gMalAlan) and (Column.FieldName <> gAdetAlan) then Exit;\r\n"
 "  ds := FaturaHr_Ds;\r\n"
 "  if (ds = nil) or ds.IsEmpty then Exit;\r\n"
 "  blst := ds.FieldByName('BLSTKODU').AsString;\r\n"
 "  if blst = '' then Exit;\r\n"
 "  unitc := UnitMly(blst); maliyet := unitc / 100.0;\r\n"
 "  fiyat := ds.FieldByName('KPB_FIYATI').AsFloat;\r\n"
+"  mik := ds.FieldByName('MIKTARI').AsFloat;\r\n"
 "  TDBGrid(Sender).Canvas.FillRect(Rect);\r\n"
-"  if Column.FieldName = 'ANA_STOKKODU' then\r\n"
+# ANA_STOKKODU='Son Alis'(birim) ve gAdetAlan='Adet Maliyet'(birim) = birim son alis; gMalAlan='Maliyet'=birim*miktar.
+"  if (Column.FieldName = 'ANA_STOKKODU') or (Column.FieldName = gAdetAlan) then\r\n"
 "  begin if maliyet > 0 then s := FormatFloat('0.00', maliyet) else s := '-'; end\r\n"
+"  else if Column.FieldName = gMalAlan then\r\n"
+"  begin if maliyet > 0 then s := FormatFloat('0.00', (unitc * mik) / 100.0) else s := '-'; end\r\n"
 "  else\r\n"
 "  begin if maliyet > 0 then s := FormatFloat('0.0', (fiyat - maliyet) / maliyet * 100) + '%' else s := '-'; end;\r\n"
 "  x := Rect.Right - TDBGrid(Sender).Canvas.TextWidth(s) - 4;\r\n"
@@ -208,6 +242,9 @@ UI_BODY = (
 "  if gKarAlan = '' then begin try gKarAlan := GetParamsValue('KAR_GIRIS_ALANI', ''); except end; end;\r\n"
 "  if gKarAlan = '' then gKarAlan := KarAlanBul;\r\n"
 "  if gKarAlan = '' then gKarAlan := 'EKBILGI_4';\r\n"
+# Maliyet (toplam=birim*miktar) ve Adet Maliyet (birim) ozel alanlari (varsa) -> salt goruntu kolon. Yoksa '' kalir.
+"  if gMalAlan = '' then gMalAlan := OzelAlanBul('Maliyet', '');\r\n"
+"  if gAdetAlan = '' then gAdetAlan := OzelAlanBul('Adet Maliyet', 'Birim Maliyet');\r\n"
 "  if gCache = nil then gCache := TStringList.Create;\r\n"
 "  gCache.Clear;\r\n"
 "  gFrm := TComponent(FaturaHr_Ds).Owner;\r\n"
@@ -233,6 +270,18 @@ UI_BODY = (
 "    begin\r\n"
 "      gCol := GridColumnAdd(gGrid, gKarAlan, 'Kar %', 80);\r\n"
 "      if gCol <> nil then begin try SetPropValue(gCol, 'ReadOnly', False); except end; try TColumn(gCol).Index := 1; except end; end;\r\n"
+"    end;\r\n"
+# Maliyet(toplam) + Adet Maliyet(birim) ozel alan kolonlari -> native, salt goruntu (ReadOnly). Konum/renk
+#  kullaniciya kalir (tasir + Gorunumu Kaydet). Ozel alan yoksa (gMalAlan/gAdetAlan='') hic dokunulmaz.
+"    if gMalAlan <> '' then\r\n"
+"    begin\r\n"
+"      gFcol := GriddeAlanBulCol(TDBGrid(gGrid), gMalAlan);\r\n"
+"      if gFcol <> nil then begin try SetPropValue(gFcol, 'Visible', True); except end; try SetPropValue(gFcol, 'ReadOnly', True); except end; end;\r\n"
+"    end;\r\n"
+"    if gAdetAlan <> '' then\r\n"
+"    begin\r\n"
+"      gFcol := GriddeAlanBulCol(TDBGrid(gGrid), gAdetAlan);\r\n"
+"      if gFcol <> nil then begin try SetPropValue(gFcol, 'Visible', True); except end; try SetPropValue(gFcol, 'ReadOnly', True); except end; end;\r\n"
 "    end;\r\n"
 "    try SetEventMethod(gGrid, 'OnDrawColumnCell', 'KarCiz'); except end;\r\n"
 "    AgrUygula(gGrid);\r\n"
@@ -375,6 +424,8 @@ if __name__ == "__main__":
     assert "KarCiz" in allscr and "UnitMly" in allscr and "AgrUygula" in allscr, "GENELSCRIPT proc eksik"
     assert "GetParamsValue('KAR_GIRIS_ALANI'" in allscr, "parametre yok"
     assert "KarAlanBul" in allscr and "OZELALANTANIM" in allscr, "Ozel Alan auto-detect eksik"
+    assert ("OzelAlanBul" in allscr and "gMalAlan" in allscr and "gAdetAlan" in allscr
+            and "Adet Maliyet" in allscr), "Maliyet(toplam)+Adet Maliyet(birim) ozel alan kolonlari eksik"
     assert ("FATURA_DURUMU IN (5,7)" in allscr and "IRSALIYE_DURUMU IN (2,5)" in allscr
             and "TEKLIF_TURU IN (1,3)" in allscr), "Ctrl+A alis (fatura+irsaliye+teklif) sorgusu eksik"
     assert "SELECT FIRST" not in allscr.upper() and "SELECT TOP" not in allscr.upper(), "SQL FIRST/TOP olmamali (FB+MSSQL)"

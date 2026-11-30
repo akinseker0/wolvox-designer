@@ -1,10 +1,22 @@
 # Satış Faturası — Son Alış + Kâr% grid paketi
 
 Satış faturası (TK_FaturaF) satır grid'ine (DBGridHR):
-1. **Son Alış** kolonu — ürünün STOKHR'deki en son alış fiyatı (salt görüntü).
+1. **Son Alış** kolonu — ürünün STOKHR'deki en son alış **birim** fiyatı (salt görüntü).
 2. **Kar % Gir** kolonu — düzenlenebilir; değer girip satırdan çıkınca (kayıtta) `KPB_FIYATI = SonAlış × (1+kâr/100)`.
-3. **Kolon sırası + "Görünümü Kaydet"** — native `.agr`; yeni 2 kolon `AgrUygula` ile native-gibi kalıcı (INDEX/WIDTH/COLOR).
+3. **Kolon sırası + "Görünümü Kaydet"** — native `.agr`; yeni kolonlar `AgrUygula` ile native-gibi kalıcı (INDEX/WIDTH/COLOR).
 4. **Kolon rengi** — native customize + `.agr` COLOR; yeni kolonlara da uygulanır.
+5. **Maliyet** kolonu *(opsiyonel, Özel Alan)* — satır toplam maliyeti = **birim son alış × MİKTAR**. Aynı stoktan
+   birden fazla eklenince katlanır. Sadece "Maliyet" başlıklı Özel Alan tanımlıysa çıkar (salt görüntü, DB'ye yazmaz).
+6. **Adet Maliyet** kolonu *(opsiyonel, Özel Alan)* — **birim** son alış maliyeti (miktarla çarpılmaz).
+   Sadece "Adet Maliyet" (veya "Birim Maliyet") başlıklı Özel Alan tanımlıysa çıkar. Servis fişiyle aynı mantık.
+
+### Maliyet / Adet Maliyet kolonlarını açmak için (Özel Alan)
+Tanımlar → **Özel Alan Tanımları** → Modül: Fatura (satır/FaturaHr) → yeni **Sayı** tipi özel alan:
+- Başlık **`Maliyet`** → satır toplam maliyeti (birim × miktar).
+- Başlık **`Adet Maliyet`** (veya `Birim Maliyet`) → birim maliyet.
+
+Script bu başlıkları otomatik bulur (`OZELALANTANIM_<BLKODU>`), kolonu salt-görüntü yapıp STOKHR son alıştan
+canlı çizer; alanın kendisi boş kalır (DB'ye değer yazılmaz, çıktıda görünmez). Hiç tanımlamazsan hiçbir şey değişmez.
 
 ## Mimari (temiz, native olayları EZMEZ)
 2 deklaratif hook (satışa-izin native şablonundan retarget), ikisi de `FaturaHr_Ds` üzerinde:

@@ -1,7 +1,12 @@
 # -*- coding: utf-8 -*-
 """
-gridkargen.py — Servis grid'inde Maliyet (display) + DÜZENLENEBİLİR Kar % + Kalan Mik. +
+gridkargen.py — Servis grid'inde Maliyet (display, birim×miktar=satır toplamı) + Adet Maliyet
+(display, BİRİM son alış; miktarla çarpılmaz) + DÜZENLENEBİLİR Kar % + Kalan Mik. +
 Son Alış Tarihi (display) (TEK paket).
+
+- ADET MALİYET: birim (son alış) maliyet, miktarla çarpılmadan. 'Maliyet' kolonu aynı stoktan birden
+  fazla eklenince katlanır (birim×miktar); 'Adet Maliyet' her zaman birim fiyatı gösterir. SADECE özel alan
+  (BASLIK='Adet Maliyet' veya 'Birim Maliyet'); özel alan yoksa kolon eklenmez (Son Alış Tarihi deseni).
 
 - MALİYET = EN SON ALIŞ FİYATI, Ctrl+A "son fiyat" ekranının ALIŞ sekmesiyle BİREBİR: ALIŞ FATURASI
   (FATURA_DURUMU IN 5,7, STOKHRK_ISLE=1) + ALIŞ İRSALİYESİ (IRSALIYE_DURUMU IN 2,5, STOKHRK_ISLE=1) +
@@ -70,6 +75,7 @@ _SQLKALAN = (
 _GENEL = (
 "var gKarAlan: string;\r\n"
 "var gMalAlan: string;\r\n"
+"var gAdetAlan: string;\r\n"
 "var gKalAlan: string;\r\n"
 "var gTarAlan: string;\r\n"
 "var gCache: TStringList;\r\n"
@@ -169,6 +175,13 @@ _GENEL = (
 "    gMalAlan := 'ANA_STOKKODU';\r\n"
 "  end\r\n"
 "  else gMalAlan := 'ANA_STOKKODU';\r\n"
+# --- Adet Maliyet (BIRIM son alis, salt goruntu): SADECE OZEL ALAN. 'Adet Maliyet' ozel alani yoksa
+#  kolon EKLENMEZ (gAdetAlan='' kalir) -> gercek bir alana dokunmaz (Son Alis Tarihi ile ayni native desen). ---
+"  if gAdetAlan <> '' then\r\n"
+"  begin\r\n"
+"    fcol := GriddeAlanBulCol(TDBGrid(grid), gAdetAlan);\r\n"
+"    if fcol <> nil then begin try SetPropValue(fcol, 'Visible', True); except end; try SetPropValue(fcol, 'ReadOnly', True); except end; end;\r\n"
+"  end;\r\n"
 # --- Kar% (duzenlenebilir): ozel alan/EKBILGI native kolon reuse; yoksa synth. ---
 "  fcol := GriddeAlanBulCol(TDBGrid(grid), gKarAlan);\r\n"
 "  if fcol <> nil then\r\n"
@@ -225,7 +238,7 @@ _GENEL = (
 "procedure KarCiz(Sender: TObject; const Rect: TRect; DataCol: Integer; Column: TColumn; State: TGridDrawState);\r\n"
 "var frm: TObject; ds: TDataSet; blst: String; s: String; unitc: Integer; fiyat: Extended; maliyet: Extended; mik: Extended; x: Integer; rowc: Integer;\r\n"
 "begin\r\n"
-"  if (Column.FieldName <> gMalAlan) and (Column.FieldName <> gKarAlan) and (Column.FieldName <> gKalAlan) and (Column.FieldName <> gTarAlan) then Exit;\r\n"
+"  if (Column.FieldName <> gMalAlan) and (Column.FieldName <> gAdetAlan) and (Column.FieldName <> gKarAlan) and (Column.FieldName <> gKalAlan) and (Column.FieldName <> gTarAlan) then Exit;\r\n"
 "  frm := GetParentForm(TControl(Sender), True);\r\n"
 "  if frm = nil then Exit;\r\n"
 "  ds := TDataSet(TComponent(frm).FindComponent('ServisHr_Ds'));\r\n"
@@ -248,6 +261,10 @@ _GENEL = (
 "    begin\r\n"
 "      rowc := Round(unitc * mik);\r\n"
 "      s := FormatFloat('0.00', rowc / 100.0);\r\n"
+"    end\r\n"
+"    else if Column.FieldName = gAdetAlan then\r\n"
+"    begin\r\n"
+"      if maliyet > 0 then s := FormatFloat('0.00', maliyet) else s := '-';\r\n"
 "    end\r\n"
 "    else\r\n"
 "    begin\r\n"
@@ -350,6 +367,8 @@ def _after(grid="DBGridHR"):
         "  if gKarAlan = '' then gKarAlan := 'EKBILGI_4';\r\n"
         # Maliyet/Kalan ozel alanlari (bulunmazsa '' kalir -> EnsureKarCols synth ANA_STOKKODU/BLPAKETKODU'ya duser)
         "  if gMalAlan = '' then gMalAlan := OzelAlanBul(TDataSet(ds), 'Maliyet', '');\r\n"
+        # Adet Maliyet = BIRIM son alis (miktarla carpilmaz). Kullanici 'Adet Maliyet'/'Birim Maliyet' ozel alani tanimlar.
+        "  if gAdetAlan = '' then gAdetAlan := OzelAlanBul(TDataSet(ds), 'Adet Maliyet', 'Birim Maliyet');\r\n"
         "  if gKalAlan = '' then gKalAlan := OzelAlanBul(TDataSet(ds), 'Kalan Mik.', 'Kalan');\r\n"
         # Son Alis Tarihi ozel alani (ServisHr'de BASLIK='Son Alış Tarihi'); yoksa gTarAlan='' kalir -> kolon eklenmez.
         "  if gTarAlan = '' then gTarAlan := OzelAlanBul(TDataSet(ds), 'Son Alış Tarihi', 'Son Alis Tarihi');\r\n"
@@ -377,7 +396,7 @@ def build_package(res, out_path, *, template_path, paket_adi, lisans_b64=None, p
         template_path, out_path, paket_adi=paket_adi,
         after_script=res["after_script"], genel_script=res["genel_script"],
         form_cls=res["form_cls"], event="OnActivate",
-        description="Servis grid: Maliyet+Kar%+Kalan+Son Alis Tarihi Ozel Alan ile native (tasinabilir+renklenebilir), onbellekli (FB+MSSQL)",
+        description="Servis grid: Maliyet(toplam)+Adet Maliyet(birim)+Kar%+Kalan+Son Alis Tarihi Ozel Alan ile native (tasinabilir+renklenebilir), onbellekli (FB+MSSQL)",
         lisans_b64=lisans_b64, pcuser_b64=pcuser_b64,
     )
 
@@ -401,6 +420,7 @@ if __name__ == "__main__":
     assert not wp.extract_license(out)[0]
     assert "OzelAlanBul" in allscr and "OZELALANTANIM" in allscr, "Ozel Alan auto-detect eksik"
     assert "gMalAlan" in allscr and "gKalAlan" in allscr, "Maliyet/Kalan alanlari eksik"
+    assert "gAdetAlan" in allscr and "Adet Maliyet" in allscr, "Adet Maliyet (birim) alani eksik"
     assert "gTarAlan" in allscr and "SonAlisTar" in allscr, "Son Alis Tarihi kolonu eksik"
     assert "DayOf" in allscr and "YearOf" in allscr, "tarih bicimleme (DayOf/YearOf) eksik"
     assert ("FATURA_DURUMU IN (5,7)" in allscr and "IRSALIYE_DURUMU IN (2,5)" in allscr
