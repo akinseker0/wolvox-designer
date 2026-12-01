@@ -1,0 +1,590 @@
+function
+function %s
+function (Command: Word; Data: LongInt; var CallHelp: Boolean): Boolean
+function Abs(E: Extended): Extended;
+function ActiveBuffer: PChar
+function Add(S: string): Integer;
+function Add: TCollectionItem
+function AddChild: TFieldDef
+function AddFieldDef: TFieldDef
+function AddIndexDef: TIndexDef
+function AddNode(ANodes : Array Of String; ANodeName, ANodeValue: String): Boolean;
+function AddObject(S: string; AObject: TObject): Integer
+function Add_ASRXDBGrid(ADataSource: TDataSource; AParentControl: TWinControl; AFileds, AText: Array of String; AWidth: Array of Integer): TASRXDBGrid;
+function Add_Action(ACaption, AHint: String; AImageIndex: Integer; AShortCut: String; AEventName: String): TAction;
+function Add_AsFiltreBtnEdit(ACaption: String; AParentControl: TWinControl; AFieldName: String; AFieldType: TAsFFieldType; AFilterType: TFilterType; AFiltreGrubu: String): TAsFiltreBtnEdit;
+function Add_AsFiltreCalcEdit(ACaption: String; AParentControl: TWinControl; AFieldName: String; AFilterType: TDateFilterType; AFiltreGrubu: String): TAsFiltreCalcEdit;
+function Add_AsFiltreCheckBox(ACaption: String; AParentControl: TWinControl; ACheckedSQL, AUnCheckedSQL: String; ADefaultState: Boolean; AFiltreGrubu: String): TAsFiltreCheckBox;
+function Add_AsFiltreComboBox(ACaption: String; AParentControl: TWinControl; AFieldName, AItems, AValues: String; AFilterType: TFilterType; AFiltreGrubu: String): TAsFiltreComboBox;
+function Add_AsFiltreDateEdit(ACaption: String; AParentControl: TWinControl; AFieldName: String; AFieldType: TFiltreDateType; AFilterType: TDateFilterType; AFiltreGrubu: String): TAsFiltreDateEdit;
+function Add_AsFiltreEdit(ACaption: String; AParentControl: TWinControl; AFieldName: String;     AFieldType: TAsFFieldType; AFilterType: TFilterType; AFiltreGrubu: String): TAsFiltreEdit;
+function Add_AsFiltreLangCombo(ACaption: String; AParentControl: TWinControl; AFieldName, AItems, AValues: String; ADefaultIndex: Integer; AFilterType: TDateFilterType; AFiltreGrubu: String): TAsFiltreLangCombo;
+function Add_AsFiltreLangEdit(ACaption: String; AParentControl: TWinControl; AFieldName, AItems, AValues, ACheckedValue: String; AFieldType: TAsFFieldType; ASQLOperator: TAsFiltreLangEditSQLOperator; ASQLCompare: TAsFiltreLangEditSQLCompare; AFiltreGrubu: String): TAsFiltreLangEdit;
+function Add_AsFiltreMultiEdit(ACaption: String; AParentControl: TWinControl; AFieldsText, AFieldsName, ASQLCode: String; ACheckedValue: String; AFilterType: TFilterType; AFiltreGrubu: String): TAsFiltreMultiEdit;
+function Add_AsFiltreRadioGroup(ACaption: String; AParentControl: TWinControl; AItems, ASqlValues: String; ADefaultIndex: Integer; AHeight: Integer; AFiltreGrubu: String): TAsFiltreRadioGroup;
+function Add_AsFiltreTimeEdit(ACaption: String; AParentControl: TWinControl; AFieldName: String; AFieldType: TFiltreDateType; AFilterType: TDateFilterType; AFiltreGrubu: String): TAsFiltreTimeEdit;
+function Add_QueryAndASRXDBGrid(AADConnection: TADCustomConnection; AParentControl: TWinControl; AFileds, AText: Array of String; AWidth: Array of Integer): TAsAdQuery;
+function Add_Result_Page(APageCaption: String): TsTabSheet;  function Add_Page(APageCaption: String): TsTabSheet;
+function Add_Row_Panel(ACaption: String; AParentControl: TWinControl; AControl: TWinControl): TsPanel;
+function Add_ToolButton(APageCaption, AHint: String; AImageIndex: Integer; AShortCut: String; AEventName: String): TToolButton;
+function AnalizGunBul(Analiz:Integer; Tarih, YilSira:TDateTime):String;
+function AnsiLowerCase(S: string): string;
+function AnsiUpperCase(S: string): string;
+function AsFormCreate(AFormName: String): TAsDesignerForm;
+function AsFormCreateMDI(AFormName: String): TAsDesignerForm;
+function AsHelper: THelper;
+function AsIn(Value: String; InValue: Array Of String): Boolean;
+function As_GetPropValue(AFromsClassName: String; AComponentName: String; APropertyName: String): variant
+function As_StokResim(StokBLKODU: Integer): variant
+function Assigned(I: LongInt): Boolean;
+function Base64Decode(const Input : AnsiString) : AnsiString;
+function Base64Encode(const Input : AnsiString) : AnsiString;
+function CanFocus: Boolean
+function CariQ: TDataSet;
+function Ceil(const X: Extended): Integer;
+function Ceil(const X:Extended):Integer;
+function CheckCariLimit(aWolDB : TObject; BlCrKodu : Int64; hesapTuru, hasDs : String; ayarDs : TDataSet; kpbOnd, dvzOnd : SmallInt; IslemTutari : Extended;aModul : Integer; acikHsEkSart, cekSenetEkSart, irsaliyeEkSart, siparisEkSart : String; limitAltiYetkiKontrol : Boolean; AAsGenel: TObject) : St
+function ClientToScreen(Point: TPoint): TPoint
+function Clipboard: TClipboard;
+function CloseQuery: Boolean
+function CollItem(ACollList: TObject; AIndex: Integer): TObject;
+function ComponentToGlobalVariable(AComponent: TComponent; ACompName: String): TComponent;
+function ContainsControl(Control: TControl): Boolean
+function ControlsDisabled: Boolean
+function Copy(S: AnyString; iFrom, iCount: LongInt): AnyString;
+function CopyDirectory(ExistingDirectoryName, NewDirectoryName: string): Boolean;
+function CopyFrom(Source: TStream; Count: Int64): LongInt
+function Cos(E: Extended): Extended;
+function CreateBlobStream(Field: TField; Mode: TBlobStreamMode): TStream
+function CreateComObject(const ClassID: TGUID): IUnknown;
+function CreateField(ADataSet: TDataSet; AFielTypeName, AFieldName: String; ASize: Integer; ACalcField: Boolean): TField;
+function CreateField(Owner: TComponent; ParentField: TObjectField; const FieldName: string; CreateChildren: Boolean): TField
+function CreateOleObject(const ClassName: string): IDispatch;
+function CreateParam(FldType: TFieldType; const ParamName: string; ParamType: TParamType): TParam
+function DataSetAcInt(Ds: TDataSet; ParamValue: Array Of Variant): Boolean;
+function DataSetClone(ASourceDS, ATargetDS: TDataSet; AllRecord, AutoPost: Boolean; ANotFields: Array of String): TDataSet;
+function Date: TDateTime;
+function DateOf(const AValue: TDateTime): TDateTime
+function DateTimeToUnix(D: TDateTime): Int64;
+function DateToStr(D: TDateTime): string;
+function DayOf(const AValue: TDateTime): Word;
+function DayOfTheWeek(const AValue: TDateTime): Word;
+function DayOfTheYear(const AValue: TDateTime): Word;
+function DayOfWeek(const DateTime: TDateTime): Word;
+function DaysBetween(const ANow, AThen: TDateTime): Integer;
+function DaysInAMonth(const AYear, AMonth: Word): Word;
+function DaysInMonth(const AValue: TDateTime): Word;
+function DaysInYear(const AValue: TDateTime): Word;
+function DeleteDirectory(const DirectoryName: string; MoveToRecycleBin: Boolean): Boolean;
+function DisModulQ: TDataSet;
+function DovizQ: TDataSet;
+function Dragging: Boolean;
+function EncodeDate(Year, Month, Day: Word): TDateTime;
+function EncodeTime(Hour, Min, Sec, MSec: Word): TDateTime;
+function EndOfTheMonth(const AValue: TDateTime): TDateTime;
+function Equals(Strings: TStrings): Boolean;
+function ExceptionParam: string;
+function ExceptionPos: Cardinal;
+function ExceptionProc: Cardinal;
+function ExceptionToString(er: TIFException; Param: string): string;
+function ExceptionType: TIFException;
+function Exec(AParams: Array of Variant): Variant;
+function ExecEvent(AObject: TObject; AMethodName: string; AParams: Array of Variant): Variant;
+function ExecEvent1(AObject: TObject; AMethodName: string;  AParams: array of Variant; AReturnTypeKind: TTypeKind): Variant;
+function ExecNotifyEvent(AObject: TObject; AMethodName: string): Boolean;
+function Exp(const X: Extended): Extended;
+function Exp(const X:Extended):Extended;
+function FatKurQ: TDataSet;
+function FaturaHrQ: TDataSet;
+function FaturaQ: TDataSet;
+function FieldByName(const FieldName: string): TField
+function FieldByName(const Name: string): TField
+function FieldByName(const Name: string): TFieldDef
+function FieldByNumber(FieldNo: Integer): TField
+function FieldTypeConvert(ADBFieldType: TAsFFieldType): TAsFFieldType;
+function FileCopy(const ExistingFileName, NewFileName: string; ReplaceExisting: Boolean): Boolean;
+function Find(S: string; var Index: Integer): Boolean
+function Find(const AName: string): TNamedItem
+function Find(const Name: string): TField
+function Find(const Name: string): TFieldDef
+function Find(const Name: string): TIndexDef
+function FindBtnFiltrele() { var parentElement = "0"; var buttons = document.querySelectorAll('button'); for (var i = 0; i < buttons.length; i++) {  if (buttons[i].textContent.trim().toLocaleLowerCase() =='filtrele') {parentElement = "1"; break;}}return parentElement;}
+function FindCikis() { var parentElement = "0"; var spans = document.querySelectorAll('span'); for (var i = 0; i < spans.length; i++) {  if (spans[i].textContent.trim().toLocaleLowerCase() =='çıkış') {parentElement = "1"; break;}}return parentElement;}
+function FindClassToCompList(AComponent: TComponent; AClassName: String): TList;
+function FindComponent(AName: string): TComponent;
+function FindComponent(const AName: string): TComponent;
+function FindEARSIVFT() { var parentElement = "0"; var paragraphs = document.querySelectorAll('p'); for (var i = 0; i < paragraphs.length; i++) {  if (paragraphs[i].textContent.trim().toLocaleLowerCase() == 'e-arşiv faturalarım') {parentElement = "1"; break;}}return parentElement;}
+function FindEvet() { var parentElement = "0"; var buttons = document.querySelectorAll('button'); for (var i = 0; i < buttons.length; i++) {  if (buttons[i].textContent.trim().toLocaleLowerCase() =='evet') {parentElement = "1"; break;}}return parentElement;}
+function FindField(const FieldName: string): TField
+function FindFirst: Boolean
+function FindIndexForFields(const Fields: string): TIndexDef
+function FindItemID(ID: Integer): TCollectionItem
+function FindLast: Boolean
+function FindNext: Boolean
+function FindNodeParent(ANodeName: Array of String): TAsXMLNode;
+function FindOnay() { var parentElement = "0"; var buttons = document.querySelectorAll('button'); for (var i = 0; i < buttons.length; i++) {  if (buttons[i].textContent.trim().toLocaleLowerCase() =='onayla') {parentElement = "1"; break;}}return parentElement;}
+function FindParam(const Value: string): TParam
+function FindPrior: Boolean
+function FindUserId() { var parentElement = "0"; if (document.getElementById("userid") != "undefined") {parentElement = "1";}return parentElement;}
+function FindWindowMessage(AWindowTitle: String; AMsg: Cardinal): Boolean;
+function FloatToStr(E: Extended): string;
+function Floor(const X: Extended): Integer;
+function Floor(const X:Extended):Integer;
+function Focused: Boolean
+function FormatDateTime(const fmt: string; D: TDateTime): string;
+function Frac(const X: Extended): Extended;
+function Frac(const X:Extended):Extended;
+function GetActiveMonitorNumber:Integer;
+function GetActiveOleObject(const ClassName: string): IDispatch;
+function GetArrayLength: Integer;
+function GetCurrentRecord(Buffer: PChar): Boolean
+function GetDataSet(const DataStr: String) : TDataset;
+function GetDataSize: Integer
+function GetDateTimeToXML(aDate: TDateTime): String;
+function GetDateToXML(aDate: TDate): String;
+function GetDefaultRaporBul(AComponent: TComponent): string;
+function GetEvent(AObject: TObject; AMethodName: string): TObject;
+function GetFindForm(aClassName: String; aFormDurumKodu: Integer): TForm;
+function GetIndexForFields(const Fields: string; CaseInsensitive: Boolean): TIndexDef
+function GetName: string
+function GetParamsValue(AParamsName: String; ADefValue: Variant): Variant;
+function GetParentForm(Control: TControl; TopForm: Boolean): TCustomForm;
+function GetPropValue(Instance:TObject; const PropName:string; PreferStrings:Boolean):Variant;
+function GetSelTextBuf(Buffer: PChar; BufSize: Integer): Integer
+function GetTexStoreIndexValue(AStoreName: String; AIndex: Integer): String;
+function GetTexStoreValue(AStoreName: String): String;
+function GetText: PChar
+function GetTextBuf(Buffer: PChar; BufSize: Integer): Integer
+function GetTextLen: Integer
+function GetTickCount: Cardinal;
+function GetTimeToXML(aDate: TDateTime): String;
+function GetValue(ANodes : Array Of String; ANodeName: String) : string;
+function GetValueItems(AValue: String; ItemIndex: Integer; AAyrac: String): String;
+function GlobalExecEvent(AGlobalName: String; AMethodName: string; AParams: array of Variant; AReturnTypeKind: TTypeKind): Variant;
+function GlobalExecEvent1(ABLSCRIPTKODU: Int64; AMethodName: string; AParams: array of Variant; AReturnTypeKind: TTypeKind): Variant;
+function GlobalScriptExecState(AGlobalName: String): Boolean;
+function GlobalScriptExecState1(ABLSCRIPTKODU: Int64): Boolean;
+function GlobalScriptFree(AGlobalName: String): Boolean;
+function GlobalScriptFree1(ABLSCRIPTKODU: Int64): Boolean;
+function GlobalStoreAdd(AKey: Variant; AValue: Variant; AObject: TObject): Integer;
+function GlobalStoreDelete(AKey: Variant): Boolean;
+function GlobalStoreExists(AKey: Variant): Boolean;
+function GlobalStoreGetObject(AKey: Variant): TObject;
+function GlobalStoreGetValue(AKey: Variant): Variant;
+function GotoLatLng(Lat, Lng) {
+function GridColumnAdd(AGrid: TObject; AFieldName: String;  ACaption: String; AWidth: Integer): TColumn;
+function Handle: Integer;
+function HandleAllocated: Boolean;
+function HasChildDefs: Boolean
+function HasParent: Boolean
+function HelpCommand(Command: Integer; Data: LongInt): Boolean
+function HelpContext(Context: THelpContext): Boolean
+function HelpJump(JumpID: NativeString): Boolean
+function Helper(AObject: TObject): THelper;
+function High: Int64;
+function HourOf(const AValue: TDateTime): Word;
+function HoursBetween(const ANow, AThen: TDateTime): Int64;
+function IdispatchInvoke(Self: IDispatch; PropertySet: Boolean; const Name: string; Par: array of Variant): Variant;
+function IfThen(AValue: Boolean; const ATrue: Integer; const AFalse: Integer): Integer;
+function IfThen(AValue:Boolean; const ATrue:Integer; const AFalse:Integer):Integer;
+function IfThenStr(AValue: Boolean; const ATrue: string;  AFalse: string): string;
+function IncDay(const AValue: TDateTime; const ANumberOfDays: Integer): TDateTime;
+function IncHour(const AValue: TDateTime; const ANumberOfHours: Int64): TDateTime;
+function IncMilliSecond(const AValue: TDateTime; const ANumberOfMilliSeconds: Int64): TDateTime;
+function IncMinute(const AValue: TDateTime; const ANumberOfMinutes: Int64): TDateTime;
+function IncSecond(const AValue: TDateTime; const ANumberOfSeconds: Int64): TDateTime;
+function IncWeek(const AValue: TDateTime; const ANumberOfWeeks: Integer): TDateTime;
+function IncYear(const AValue: TDateTime; const ANumberOfYears: Integer): TDateTime;
+function IndexOf(Field: TField): Integer
+function IndexOf(const AName: string): Integer
+function IndexOf(const S: string): Integer;
+function IndexOfName(Name: string): Integer;
+function IndexOfObject(AObject: TObject): Integer
+function Insert(Index: Integer): TCollectionItem
+function Instance: LongInt
+function Int(E: Extended): Extended;
+function Int(const X: Extended): Extended;
+function Int(const X:Extended):Extended;
+function Int64ToStr(I: Int64): string;
+function IntToStr(I: Int64): string;
+function IrsaliyeHrQ: TDataSet;
+function IrsaliyeQ: TDataSet;
+function IsEmpty: Boolean
+function IsEqual(Value: TParams): Boolean
+function IsLinkedTo(DataSource: TDataSource): Boolean
+function IsSequenced: Boolean
+function IsValidChar(InputChar: Char): Boolean
+function ItemAtPos(Pos: TPoint; Existing: Boolean): Integer
+function ItemRect(Index: Integer): TRect
+function KDVQ: TDataSet;
+function Length: Integer;
+function Locate(const KeyFields: string; const KeyValues: Variant; Options: TLocateOptions): Boolean
+function Lookup(const KeyFields: string; const KeyValues: Variant; const ResultFields: string): Variant
+function Low: Int64;
+function LowerCase(S: AnyString): AnyString;
+function MarkerGeocode(Lat, Lng, Animation = false) {
+function Max(const A, B:Extended):Extended;
+function MenuItemOnClick(const AItemName: String): TForm;
+function MessageBox(Text,Caption: string; Flags: Word): Integer
+function MilliSecondOf(const AValue: TDateTime): Word;
+function MilliSecondsBetween(const ANow, AThen: TDateTime): Int64;
+function Min(const A, B:Extended):Extended;
+function MinuteOf(const AValue: TDateTime): Word;
+function MinutesBetween(const ANow, AThen: TDateTime): Int64;
+function MonthOf(const AValue: TDateTime): Word;
+function MonthsBetween(const ANow, AThen: TDateTime): Integer;
+function MoveBy(Distance: Integer): Integer
+function MoveDirectory(ExistingDirectoryName, NewDirectoryName: string): Boolean;
+function MyStringReplace(const S, OldPattern, NewPattern: string): string;
+function NewKodu(Connection: TObject;  GeneratorName: String; Step: Integer): LargeInt;
+function NextToken: Char
+function NodeExists(ANodes : Array Of String) : Boolean;
+function Now: TDateTime;
+function Null: Variant;
+function OpenBit: Integer
+function OpenForm(const AItemName: String; AID: Int64): Boolean;
+function OrdToChar(AKeyVal: Integer): Char;
+function Owner: TPersistent
+function PCharToStr(AValue: Integer): String;
+function PStringToStr(AValue: Integer): String;
+function PStringToStrAndDispose(AValue: Integer): String;
+function PadL(S: AnyString; I: LongInt): AnyString;
+function PadR(S: AnyString; I: LongInt): AnyString;
+function PadZ(S: AnyString; I: LongInt): AnyString;
+function PanelFormGoster(Panel:TObject; Title:String; OldWH,FormHeaderVisible:Boolean):Integer;
+function ParamByName(const Value: string): TParam
+function ParseSQL(SQL: string; DoCreate: Boolean): string
+function PathExtractPathDepth(const Path: string; Depth: Integer): string;
+function PathGetDepth(const Path: string): Integer;
+function Perform(Msg: Cardinal; WPARAM,LPARAM: LongInt): LongInt
+function Pi: Extended;
+function Point(AX, AY: Integer): TPoint;
+function Pos(SubStr, S: AnyString): LongInt;
+function PostMessage(hWnd: HWND; Msg: Cardinal;  wParam, lParam: Integer): Integer;
+function Power(const Base, Exponent: Extended): Extended; overload;
+function Power(const Base, Exponent:Extended):Extended; overload;
+function Query(const Sql: String;ConnectionName : String) : TDataset;
+function QueryCreate(Connection:TObject; Sql:String):TDataSet;
+function Random(const ARange:Integer):Integer;
+function RandomRange(const AFrom,ATo:Integer):Integer;
+function Read(Buffer: string; Count: LongInt): LongInt
+function ReleaseHandle: HBITMAP
+function ReleasePalette: HPALETTE
+function Replicate(C: Char; I: LongInt): string;
+function Round(E: Extended): LongInt;
+function SQLCalistirScr(Connection:TObject; List:TStringList; Commit:Boolean; CommandEndChar:String; CursorChange:Boolean):Boolean;
+function SayiCevir(Value: Extended): String;
+function SayiYuvarla(GelSayi, Hassasiyet:Extended; YuvarlamaTuru:Integer):Extended;
+function ScreenToClient(Point: TPoint): TPoint
+function SecondOf(const AValue: TDateTime): Word;
+function SecondsBetween(const ANow, AThen: TDateTime): Int64;
+function SectionExists(ASectionName: Array of String): Boolean;
+function Seek(Offset: LongInt; Origin: Word): LongInt
+function SendMessage(hWnd: HWND; Msg: Cardinal;  wParam, lParam: Integer): Integer;
+function SendScriptMessage(AReceiverClassName: String; AMessage: String; AParam:Integer; AObject: TObject): Integer;
+function SetFocusedControl(Control: TWinControl): Boolean
+function SetValue(ANodes : Array Of String; ANodeName, ANodeValue: String): Boolean;
+function ShellExec2(filename, params: string;ShowCommand: Integer): boolean;
+function ShellExecAndWait2(filename, params: string;ShowCommand: Integer): boolean;
+function ShowDetailSalesMan(e){
+function ShowModal: Integer
+function Sin(E: Extended): Extended;
+function SizeOf: LongInt;
+function SourcePos: LongInt
+function Sqrt(E: Extended): Extended;
+function Sqrt(const X: Extended): Extended;
+function Sqrt(const X:Extended):Extended;
+function StrGet(var S: string; I: Integer): Char;
+function StrGet2(S: string; I: Integer): Char;
+function StrToDate(const S: string): TDateTime;
+function StrToFloat(S: string): Extended;
+function StrToInt(S: string): LongInt;
+function StrToInt64(S: string): Int64;
+function StrToInt64Def(S: string; def: Int64): Int64;
+function StrToIntDef(S: string; def: LongInt): LongInt;
+function StrToPString(AMemAdress: Integer; AValue: String): Integer;
+function StringOfChar(C: Char; I: LongInt): string;
+function StringToGUID(const S: string): TGUID;
+function StringToLineText(AValue: Array of String): String;
+function TextHeight(Text: string): Integer;
+function TextToShortCut(Text: string): Integer;
+function TextWidth(Text: string): Integer;
+function Time: TDateTime;
+function TimeOf(const AValue: TDateTime): TDateTime;
+function TokenComponentIdent: string
+function TokenFloat: Extended
+function TokenInt: LongInt
+function TokenString: string
+function TokenSymbolIs(S: string): Boolean
+function ToolButtonAdd(AToolBar: TObject; AOnClickMethodName: string; ACaption: String): TObject;
+function Translate(Src, Dest: PChar; ToOem: Boolean): Integer
+function Trim(S: AnyString): AnyString;
+function Trunc(E: Extended): LongInt;
+function TryEncodeDate(Year, Month, Day: Word; var Date: TDateTime): Boolean;
+function TryEncodeTime(Hour, Min, Sec, MSec: Word; var Time: TDateTime): Boolean;
+function Unassigned: Variant;
+function UnixToDateTime(U: Int64): TDateTime;
+function UpdateStatus: TUpdateStatus
+function UpperCase(S: AnyString): AnyString;
+function ValueOfKey(const AKey: Variant): Variant
+function VarArrayGet(var S: Variant; I: Integer): Variant;
+function VarArrayOf(const Values: array of Variant): Variant;
+function VarIsClear(const V: Variant): Boolean;
+function VarIsEmpty(const V: Variant): Boolean;
+function VarIsNull(const V: Variant): Boolean;
+function VarType(const V: Variant): TVarType;
+function WStrGet(var S: AnyString; I: Integer): WideChar;
+function WeekOf(const AValue: TDateTime): Word;
+function WeeksBetween(const ANow, AThen: TDateTime): Integer;
+function Write(Buffer: string; Count: LongInt): LongInt
+function YearOf(const AValue: TDateTime): Word;
+function YearsBetween(const ANow, AThen: TDateTime): Integer;
+function YetkiKontrol(YetkiAdi: String; YetkiliyiDahilEt : Boolean): Boolean;
+function _Integer(AObject: TObject): Integer;
+function _IntegerToObject(AValue: Integer): TObject;
+function _Pobject(AObject: TObject): Integer;
+function _PobjectToObj(AValue: Integer): TObject;
+function _T(Name: tbtString): Variant;
+function codeAddress(Address) {
+function formatTL(val){
+function printNumber()
+function xmlReal: Boolean;
+procedure
+procedure %s
+procedure (DataSet: TDataSet);
+procedure (Dataset: TDataSet)
+procedure (Dataset: TDataSet; E: TObject; var Action: TDataAction)
+procedure (Dataset: TDataSet; var Accept: Boolean)
+procedure (Sender: TField)
+procedure (Sender: TField; const Text: string)
+procedure (Sender: TField; var Text: string; DisplayText: Boolean)
+procedure (Sender: TObject)
+procedure (Sender: TObject);
+procedure (Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+procedure (Sender: TObject; var Done: Boolean)
+procedure (Sender: TObject; var DragObject: TDragObject)
+procedure (Sender: TObject; var Key: Word; Shift: TShiftState);
+procedure Abort;
+procedure Add(Field: TField)
+procedure Add(const AKey, AValue: Variant)
+procedure Add(const Name, Fields: string; Options: TIndexOptions)
+procedure Add(const Name: string; DataType: TFieldType; Size: Integer; Required: Boolean)
+procedure AddLogScr(Const ALogType, ALogMsg: String);
+procedure AddParam(Value: TParam)
+procedure AddReferences(aCode, aDocumentType, aDescription, aErrorMessage, AID: String);
+procedure AddReferences2(aCode, aDocumentType, aDescription, aErrorMessage, AID: String; ADate :TDate);
+procedure AddSection(aSectionName: String; aStart: Boolean);
+procedure AddStrings(Strings: TStrings);
+procedure AddValue(aNode, aValue: String; aNodeIc, aNodeIcValue: Array of String; IsNullErrorMsg : String);
+procedure AddValueList(aValue: String);
+procedure Append
+procedure Append(S: string);
+procedure AppendRecord(const Values: array of const)
+procedure Arc(X1, Y1, X2, Y2, X3, Y3, X4, Y4: Integer);
+procedure ArrangeIcons
+procedure AsRaporQueryLoad(AName: String; AQuery: TDataSet; AASRXDBGrid: TASRXDBGrid);
+procedure AsRapor_Load_Query(ARaportName: String; AsDataTabel: TDataSet);
+procedure Assign(Source: TDragObject)
+procedure Assign(Source: TPersistent)
+procedure AssignField(Field: TField)
+procedure AssignFieldValue(Field: TField; const Value: Variant)
+procedure AssignValues(Value: TParams)
+procedure AttachAsGenelMessageHook;
+procedure BarcodePaintQrImage(ABarcodeObj:TControl;AQrImageObj:TWinControl);
+procedure BeginDrag(Immediate: Boolean)
+procedure BeginUpdate
+procedure BeginUpdate;
+procedure BringToFront
+procedure BringToFront;
+procedure CalcFields(DataSet: TDataSet);
+procedure Cancel
+procedure CancelHint
+procedure Cascade
+procedure CheckBrowseMode
+procedure CheckFieldName(const FieldName: string)
+procedure CheckFieldNames(const FieldNames: string)
+procedure CheckToken(T: Char)
+procedure CheckTokenSymbol(S: string)
+procedure Chord(X1, Y1, X2, Y2, X3, Y3, X4, Y4: Integer);
+procedure Clear
+procedure Clear;
+procedure ClearFields
+procedure ClearSelection
+procedure Close
+procedure ControlDestroyed(Control: TControl)
+procedure CopyToClipboard
+procedure CreateHandle
+procedure CursorPosChanged
+procedure CutToClipboard
+procedure DeAttachAsGenelMessageHook;
+procedure Dec;
+procedure DecodeDate(const DateTime: TDateTime; var Year, Month, Day: Word);
+procedure DecodeTime(const DateTime: TDateTime; var Hour, Min, Sec, MSec: Word);
+procedure DefocusControl(Control: TWinControl; Removing: Boolean)
+procedure Delete
+procedure Delete(Index: Integer)
+procedure Delete(Index: Integer);
+procedure Delete(var S: AnyString; iFrom, iCount: LongInt);
+procedure DestroyComponents
+procedure Destroying
+procedure DisableAlign
+procedure DisableControls
+procedure Dormant
+procedure Draw(X, Y: Integer; Graphic: TGraphic);
+procedure Edit
+procedure Ellipse(X1, Y1, X2, Y2: Integer);
+procedure EnableAlign;
+procedure EnableControls
+procedure EndDrag(Drop: Boolean)
+procedure EndUpdate
+procedure EndUpdate;
+procedure Error(Ident: Integer)
+procedure ErrorStr(Message: string)
+procedure Exchange(Index1, Index2: Integer);
+procedure Exclude;
+procedure ExecProc(Query:TDataSet);
+procedure ExecSQL(Connection:TObject; ASqlStr:String);
+procedure ExecTimerEvent(AInterval: Integer; AEventName: String);
+procedure FieldHassAyarla(Field: array of TField;DisplayFormat, EditFormat: String);
+procedure FieldHassAyarla1(ADataSet: TDataSet; AFields: array of String; DisplayFormat, EditFormat: String);
+procedure FillRect(const Rect: TRect);
+procedure Filter_Clear;
+procedure First
+procedure FloodFill(X, Y: Integer; Color: TColor; FillStyle: Byte);
+procedure FocusControl
+procedure FocusControl(Control: TWinControl)
+procedure Free
+procedure FreeAndNil(Obj: TObject);
+procedure FreeImage
+procedure FreeMessageBaseComponent;
+procedure FreeNotification(AComponent: TComponent)
+procedure GetCellParams(Sender: TObject; Field: TField; AFont: TFont; var Background: TColor; Highlight: Boolean);
+procedure GetFieldNames(List: TStrings)
+procedure GetItemNames(List: TStrings)
+procedure GlobalStoreClear;
+procedure GridColumnsCreate(AGrid: TObject; AFieldName: Array of String; ACaption: Array of String; AWidth: Array of Integer);
+procedure GridDblClick(SelectedField: TField; DataSet: TDataSet);
+procedure HandleException(Sender: TObject)
+procedure HandleMessage
+procedure HandleNeeded;
+procedure HexToBinary(Stream: TStream)
+procedure Hide
+procedure Hide;
+procedure HideDragImage
+procedure HideHint
+procedure Inc;
+procedure Include;
+procedure Initialize
+procedure Insert
+procedure Insert(Index: Integer; S: string);
+procedure Insert(S: AnyString; var s2: AnyString; iPos: LongInt);
+procedure InsertComponent(AComponent: TComponent)
+procedure InsertControl(AControl: TControl);
+procedure InsertObject(Index: Integer; S: string; AObject: TObject)
+procedure InsertRecord(const Values: array of const)
+procedure Invalidate; virtual;
+procedure Last
+procedure LineTo(X, Y: Integer);
+procedure LoadFromClipboardFormat(AFormat: Word; AData: THandle; APalette: HPALETTE)
+procedure LoadFromFile(FileName: string)
+procedure LoadFromFile(FileName: string);
+procedure LoadFromFile(const FileName: string)
+procedure LoadFromFile(const FileName: string; BlobType: TBlobType)
+procedure LoadFromResourceID(Instance: THandle; ResID: Integer)
+procedure LoadFromResourceName(Instance: THandle; const ResName: string)
+procedure LoadFromStream(Stream: TStream)
+procedure LoadFromStream(Stream: TStream);
+procedure LoadFromStream(Stream: TStream; BlobType: TBlobType)
+procedure MathScriptSonuc(AValue: Extended)
+procedure MathScriptSonuc(AValue: Variant)
+procedure Minimize
+procedure Move(CurIndex, NewIndex: Integer);
+procedure MoveTo(X, Y: Integer);
+procedure NewKoduField(Connection: TAdCustomConnection; Field: TField; GeneratorName: String);
+procedure Next
+procedure NormalizeTopMosts
+procedure OleCheck(Result: HResult);
+procedure Open
+procedure PDispose(AValue: Integer);
+procedure PaintTo(DC: LongInt; X,Y: Integer)
+procedure PasteFromClipboard
+procedure Pie(X1, Y1, X2, Y2, X3, Y3, X4, Y4: Integer);
+procedure Post
+procedure PostMessageCalcEvent(AEventName: String; ASender: TObject);
+procedure Previous
+procedure Print
+procedure Prior
+procedure ProcessMessages
+procedure RaiseException(Ex: TIFException; Param: string);
+procedure RaiseLastException;
+procedure Randomize;
+procedure ReadBuffer(Buffer: string; Count: LongInt)
+procedure Realign;
+procedure Rectangle(X1, Y1, X2, Y2: Integer);
+procedure Refresh
+procedure Refresh;
+procedure RefreshLookupList
+procedure Release
+procedure Remove(Field: TField)
+procedure RemoveComponent(AComponent: TComponent)
+procedure RemoveControl(AControl: TControl);
+procedure RemoveParam(Value: TParam)
+procedure Repaint; virtual;
+procedure Restore
+procedure RestoreEvent(AAsCalcHelperEvent: TObject);
+procedure RestoreTopMosts
+procedure RoundRect(X1, Y1, X2, Y2, X3, Y3: Integer);
+procedure Run
+procedure SaveToClipboardFormat(var Format: Word; var Data: THandle; var APalette: HPALETTE)
+procedure SaveToFile(FileName: string)
+procedure SaveToFile(FileName: string);
+procedure SaveToFile(const FileName: string)
+procedure SaveToStream(Stream: TStream)
+procedure SaveToStream(Stream: TStream);
+procedure ScaleBy(M, D: Integer);
+procedure ScrollBy(DeltaX, DeltaY: Integer);
+procedure ScrollInView(AControl: TControl)
+procedure SelectAll
+procedure SendCancelMode(Sender: TControl)
+procedure SendToBack;
+procedure SetArrayLength;
+procedure SetAsFormVaraible(AComponent: TComponent; AIndex: Integer);
+procedure SetBounds(X,Y,w,h: Integer); virtual;
+procedure SetEventMethod(AObject:TObject; AEventName, AMethod:String);
+procedure SetFieldType(Value: TFieldType)
+procedure SetFields(const Values: array of const)
+procedure SetFocus; virtual;
+procedure SetLength;
+procedure SetParams(APosition,AMin,AMax: Integer)
+procedure SetPropValue(Instance:TObject; const PropName:string; const Value:Variant);
+procedure SetSelTextBuf(Buffer: PChar)
+procedure SetSize(NewSize: LongInt)
+procedure SetText(Text: PChar);
+procedure SetTextBuf(Buffer: PChar)
+procedure Set_Filtre_Panel_DefaultSettings(AControl: TWinControl);
+procedure Show
+procedure Show;
+procedure ShowDragImage
+procedure Sort
+procedure StrSet(C: Char; I: Integer; var S: string);
+procedure StringsVeriAktar(Connection:TObject; SqlStr:String; Strings:TStrings; BosSatir:Boolean);
+procedure StyleChanged(Sender: TObject)
+procedure TForm1.Button1Click(Sender: TObject);
+procedure Terminate
+procedure TextOut(X, Y: Integer; Text: string);
+procedure Tile
+procedure TrsCommitA(Connection:TObject; Query:TDataSet; SQLList:TStringList; CursorChange, Commit:Boolean);
+procedure TrsCommitScr(Query: array of TDataSet);
+procedure Update
+procedure Update; virtual;
+procedure UpdateControlState
+procedure UpdateCursorPos
+procedure UpdateRecord
+procedure VarArraySet(C: Variant; I: Integer; var S: Variant);
+procedure WStrSet(C: AnyString; I: Integer; var S: AnyString);
+procedure WriteBuffer(Buffer: string; Count: LongInt)
+procedure _PobjectFree(AValue: Integer);
+procedure _T(Name: tbtString; V: Variant);
+procedure a;
+procedure name
+property

@@ -52,6 +52,11 @@ grep "^GENERATOR" werp_tablo_generator.tsv        # NewKodu için doğru generat
 grep -iP "\tK_FaturaU\t.*Kaydet" werp_semboller.tsv # metot → VA (sonra hedefli decompile)
 grep -i "stok miktarı yetersiz" werp_mesaj.tsv    # bir native uyarının yeri (VA → xref)
 ```
+**Script'ten hangi sınıf/metot çağrılır (RemObjects kaydı, RE):** `script_kayitli_siniflar.tsv` (109 kayıtlı
+sınıf) + `script_api_imzalari.txt` (590 metot/property imzası, `Add_ASRXDBGrid`/`Add_Action`/`Add_AsFiltre*` dahil).
+İKİ kayıt var: script tip-kaydı (kodda `TXxx.Create`) ≠ VCL design-stream (sadece DESIGN-form'da). `TsDBDateEdit`/
+`TsBitBtnAS`/`TJvComboBox`/DBGrid tip-kaydında YOK → script'ten property okunamaz; kayıtlı olan `TCustomEdit.Text`/
+`TComboBox`/`TForm`/`TDataSet`+DateUtils kullan. Ayrıntı: `references/tasarimci-design-editor.md` + README.
 Dosyalar: `werp_sql.tsv` (gömülü SQL), `werp_tablo_generator.tsv` (453 tablo+72 gen), `werp_semboller.tsv`
 (110K metot+VA), `werp_mesaj.tsv` (Türkçe mesaj), `werp_birimler.tsv`. Hesap/yuvarlama: Wolvox `SAYIYUVARLA`
 kullanır; fatura tutarları `FATURA.TOPLAM_*_KPB`/`_DVZ`. Ayrıntı: `data/werp-index/README.md`.

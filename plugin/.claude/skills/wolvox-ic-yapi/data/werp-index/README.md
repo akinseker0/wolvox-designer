@@ -51,6 +51,30 @@ grep "^GENERATOR" werp_tablo_generator.tsv
 - `str_catalog.py` → ham `werp_stringler.tsv` (PE bölüm tablosundan offset→VA)
 - `refine.py` → ham dökümden `werp_sql.tsv` / `werp_tablo_generator.tsv` / `werp_mesaj.tsv`
 
+## Script motoru = RemObjects Pascal Script — kayıtlı API (RE ile çıkarıldı)
+Motor **RemObjects/IFPS3**. İki AYRI kayıt mekanizması var — karıştırma:
+1. **Script tip-kaydı** (`uPSC_*` SIRegister / `uPSR_*` RIRegister) → script KODUNDA `TXxx.Create` edip
+   metot/property çağırabildiklerin. **109 sınıf** → `script_kayitli_siniflar.tsv` (kategori + VA).
+   Kayıtlı callable API yüzeyi (**590 metot/property imzası**) → `script_api_imzalari.txt`.
+2. **VCL sınıf kaydı** (`RegisterClasses`, DFM streaming) → yalnızca DESIGN-form'da (`AsFormCreate`) DFM'den
+   akıtılabilen bileşenler. Script tip-kaydında OLMASA bile tasarım formunda durur.
+
+**Sonuç — pratik kurallar:**
+- Kayıtlı (script'ten güvenli): `TStrings/TStringList`, `TDataSet`+tüm `TField`, `TButton`, `TCustomEdit`
+  (`.Text`), `TComboBox`, `TCheckBox`, `TCustomLabel`, `TCustomPanel`, `TImage`, `TForm`, `TApplication`,
+  tüm DateUtils (`EncodeDate/StrToDate/DateToStr/FormatDateTime/DaysInMonth/EndOfTheMonth`…).
+- **Kayıtlı DEĞİL** (script'ten property okunamaz): `TsDBDateEdit`, `TsBitBtnAS`, `TJvComboBox`,
+  `TAsDesignerForm`, DBGrid/DataSource/Query. Bunlar yalnız DESIGN-form'da streaming ile var.
+  → **`deTarih.Date` (TsDBDateEdit) script'ten OKUNAMAZ** (toplu abonelik v2 tarih-widget riskinin kökü;
+  çözüm: kayıtlı `TCustomEdit.Text` + `StrToDate`, veya `TComboBox` gün/ay/yıl).
+- Akınsoft özel yardımcıları (script'ten UI kurma): `Add_ASRXDBGrid(...)` (grid!), `Add_Action(...)`,
+  `Add_AsFiltreDateEdit/ComboBox/CheckBox/CalcEdit/...` ailesi — `grep Add_ script_api_imzalari.txt`.
+```
+grep -iP "\tstdctrls\t|\tforms\t" script_kayitli_siniflar.tsv   # UI sinif whitelist
+grep -i "property Text" script_api_imzalari.txt                  # bir property script'ten erisilebilir mi
+grep -i "Add_ASRXDBGrid\|Add_Action" script_api_imzalari.txt     # script'ten grid/buton ekleme imzasi
+```
+
 ## Uyarı
 VA'lar bu build'e (Oct 2026 werp.exe) özgü. Müşteri/ortam farklı sürümdeyse o sürümün
 `werp.map` + `werp.exe`'siyle yeniden üret. Metot adları build'ler arası genelde sabit;
