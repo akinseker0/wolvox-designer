@@ -42,6 +42,22 @@ python scripts/wv.py api [kelime]         # script API fonksiyon imzaları
 Form sınıfı adı = ekran birimi; dosya adında da bu kullanılır (örn. `TK_FaturaF`).
 Kart/fiş ekranı `TK_*`, liste/rapor `TF_*`, arama penceresi `TA_*`, veri modülü `TD_*`.
 
+## Script yazmadan ÖNCE: werp.exe string+sembol indeksi (`data/werp-index/`)
+**Fatura/cari/stok vb. SQL yazarken İLK buraya bak** — Wolvox'un kendi gömülü sorgusunu bulup
+**taklit etmek yerine uyarla** (doğru alan/join/where exe'nin içinden gelir). Decompile gerekmez, saf `grep`:
+```
+cd plugin/.claude/skills/wolvox-ic-yapi/data/werp-index
+grep -i "FATURAFISSAYAC" werp_sql.tsv             # ilgili gerçek gömülü SQL fragmentleri (10.6K adet)
+grep "^GENERATOR" werp_tablo_generator.tsv        # NewKodu için doğru generator adı (ör. STOKHR_GEN)
+grep -iP "\tK_FaturaU\t.*Kaydet" werp_semboller.tsv # metot → VA (sonra hedefli decompile)
+grep -i "stok miktarı yetersiz" werp_mesaj.tsv    # bir native uyarının yeri (VA → xref)
+```
+Dosyalar: `werp_sql.tsv` (gömülü SQL), `werp_tablo_generator.tsv` (453 tablo+72 gen), `werp_semboller.tsv`
+(110K metot+VA), `werp_mesaj.tsv` (Türkçe mesaj), `werp_birimler.tsv`. Hesap/yuvarlama: Wolvox `SAYIYUVARLA`
+kullanır; fatura tutarları `FATURA.TOPLAM_*_KPB`/`_DVZ`. Ayrıntı: `data/werp-index/README.md`.
+> **Toplu decompile YAPMA** — temel Ghidra Delphi `register` konvansiyonunu çözemiyor (~%90 fail); indeks +
+> gerekirse tek fonksiyon hedefli decompile doğru yoldur.
+
 ## Referanslar (gerektiğinde oku)
 - `references/ekran-ozellestirme.md` — buton ekleme, grid özelleştirme, olay kancaları,
   Pascal Script API'si, `.agr` dosya formatı, runtime designer, Özel Alan.
@@ -64,6 +80,8 @@ Kart/fiş ekranı `TK_*`, liste/rapor `TF_*`, arama penceresi `TA_*`, veri modü
   `sirket_sema.json`, `formlar.json` (tüm form bileşenleri), `script_api.json`,
   `iliskiler.json` (gözlenen JOIN kenarları), `tablo_yazanlar.json` (tabloyu yazan unit'ler),
   `katalog.json` (grid editör için form/grid/alan+başlık).
+- `data/werp-index/` — **werp.exe string+sembol indeksi** (grep'lenebilir): gömülü SQL, tablo/generator adları,
+  110K metot+VA, Türkçe mesajlar. **Script yazmadan önce buraya bak** (yukarıdaki bölüm). README orada.
 
 ## Script motoru özeti
 RemObjects Pascal Script. Menü: **Tanımlar → Script Paket İşlemleri**. Paketler
@@ -113,8 +131,9 @@ ile gelir, yeni makinede hiçbir şey yeniden keşfedilmez. İndeks: `references
 - `paketler/scriptler/` — teslim edilebilir hazır paketler (ör. `satisa-izin-verme/`: `.pas` + `.asspack` + README).
 
 ## Araçlar / deliverable
-- **Decompile hızlı yol:** `scripts/ghidra/` (ForceDecompile.java + enrich.py). Adresler güncel `werp.map`'ten
-  (VA = map_offset + `0x401000`). Kurulum + komut: `references/notlar/rea-ghidra-kurulum.md`.
+- **Decompile hızlı yol:** `scripts/ghidra/` (ForceDecompile.java + enrich.py). Adresler güncel `werp.map`'ten;
+  **VA = map colon-sonrası değer DOĞRUDAN** (0x önekli; `+0x401000` EKLEME — eski not yanlıştı). Metot adı→VA için
+  önce `data/werp-index/werp_semboller.tsv`'de grep. Kurulum + komut: `references/notlar/rea-ghidra-kurulum.md`.
 - **Wolvox Grid Düzenleyici (GUI):** ayrı WYSIWYG program (grid sütun sıra/genişlik/renk → `.agr`). **Plugin'e
   dahil DEĞİL** (repo kökü `WolvoxGridEditor/`, sadece git clone ile gelir); günlük işte kullanılmıyor, üreteçler
   bu GUI olmadan çalışır.
