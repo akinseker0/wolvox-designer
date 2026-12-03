@@ -39,10 +39,26 @@ sade+renkli iki çıktı) bunu yapar.
 |---|---|
 | `byte_diff.py` | round-trip bayt-diff (teşhis; "can not read" bunu ortaya çıkardı) |
 | `transform_teklif.py` | çalışan `teklif dahil.arp` → caption swap → Levent markalı `.arp` |
-| `build_pdf.py` | HSD şablonu → **195.pdf düzeni**; idempotent; 2 çıktı (sade + renkli) |
-| `full_preview.py` | `.arp` → tam-sayfa PIL önizleme (Brush/Color/Font.Color render) |
+| `build_pdf.py` | HSD şablonu → **195.pdf düzeni** (vektör/TQRShape); idempotent; 2 çıktı (sade + renkli) |
+| `build_bg.py` | **EN GÜNCEL**: süsleme gömülü BMP (TQRImage) + Summary/PageFooter band; 195.pdf tam düzen; 2 çıktı |
+| `full_preview.py` | `.arp` → tam-sayfa PIL önizleme (Brush/Color/Font.Color + TQRImage render) |
 
 ## Renklendirme
 TColor = int (BGR: `R|G<<8|B<<16`). Turuncu `#FF6000`=24831, krem `#FCF2E4`=14152444. Dolgulu şekil =
 `TQRShape` klonla (`Brush.Color`=int, `Shape=qrsRectangle`, `Size.Values=[H,L,T,W]×2.6458`). Kutu/zemin =
 label'da `Color`=int + `Transparent=False`. Çizim sırası = children sırası (sonra eklenen üstte).
+
+## Gömülü görsel arka plan (build_bg.py — ✅ CANLI OK)
+Vektörle yapılamayan süsleme (sayfa-boyu şerit, köşe aksanı, degrade) PIL ile tek **24-bit BMP**'ye çizilir,
+**sıfırdan `TQRImage`**'a gömülür — Wolvox açar, "can not read" yok. Format GARANTİLİ = `TBitmap` (PNG değil;
+571 stok rapordan 182'si gömülü görsel, hepsi TBitmap). `Picture.Data = Binary(b'\x07TBitmap' + len(bmp,4LE) + bmp)`.
+Nesne banda **ilk çocuk** (`children.insert(0,..)`) ki yazılar üstte kalsın. Logo: stok raporlarda kutu
+`Hint='PARAMETRE=SIRKETLOGO'` → werp baskıda şirket logosunu otomatik basar.
+
+## Band yapısı (çok sayfa akışı — ✅ CANLI OK)
+Tek `.arp`; "2. sayfa" = grid uzayınca detayın taşması. Doğru çözüm band tipleri:
+`rbPageHeader`(gömülü BMP, her sayfa üstü) + `rbDetail`(akar) + **`rbSummary`**(detay bitince 1 kez: toplam
+kutusu+şartlar; `KeepOnOnePage=True`) + **`rbPageFooter`**(www, her sayfa altı). TQuickRep'te `Bands`
+koleksiyonu YOK; band = `BandType`'lı `TQRBand` kök çocuğu → çalışan banttan klonla, BandType+geometri değiştir.
+Toplam alanları `QRDBText27`'den klonla, Hint `DATAFIELD=` satırını değiştir (ARA/KDV/GENEL hepsi TEKLIF dataset).
+**KURAL: bundan sonra her .arp'de summary band (aksi söylenmedikçe).**

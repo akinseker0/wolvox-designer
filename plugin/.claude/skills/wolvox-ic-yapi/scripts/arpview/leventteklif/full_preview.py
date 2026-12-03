@@ -7,6 +7,7 @@ sys.path.insert(0, r"C:\Users\Akın\Documents\WolvoxDesigner\plugin\.claude\skil
 from arp_rw import parse_arp
 from arp_dfm import Ident
 from PIL import Image, ImageDraw, ImageFont
+from io import BytesIO
 
 ARP = sys.argv[1] if len(sys.argv) > 1 else r"C:\Users\Akın\Desktop\leventteklif_renkli.arp"
 OUT = sys.argv[2] if len(sys.argv) > 2 else r"C:\Temp\claude\a8acace2cbff77d8\4caa69fa-08a8-403c-bbbb-ab61202b82cb\scratchpad\full_preview.png"
@@ -40,6 +41,16 @@ def font(px,bold):
 im=Image.new("RGB",(PW*S,PH*S),(255,255,255)); d=ImageDraw.Draw(im)
 def draw_obj(o, ox, oy):
     L=o.geti("Left")+ox; T=o.geti("Top")+oy; w=o.geti("Width"); h=o.geti("Height")
+    if o.cls in ("TQRImage","TQRGrImage","TQRDBImage"):
+        bd=o.get("Picture.Data")
+        if bd:
+            b=bytes(bd); n=b[0]; dl=int.from_bytes(b[1+n:5+n],"little"); raw=b[5+n:5+n+dl]
+            try:
+                pic=Image.open(BytesIO(raw)).convert("RGB").resize((max(1,w*S),max(1,h*S)))
+                im.paste(pic,(L*S,T*S))
+            except Exception as e:
+                d.rectangle([L*S,T*S,(L+w)*S,(T+h)*S],outline=(255,0,0))
+        return
     if o.cls=="TQRShape":
         shp=o.gets("Shape"); fill=col(o.get("Brush.Color"),(0,0,0))
         if "Vert" in shp: d.line([L*S,T*S,L*S,(T+h)*S],fill=fill,width=S)
