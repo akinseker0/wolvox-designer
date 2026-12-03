@@ -2,7 +2,8 @@
 name: wolvox-uzmani
 description: AKINSOFT ve WOLVOX uzmanı. WOLVOX ERP ve diğer AKINSOFT programlarının (Genel Muhasebe, Hızlı Satış, Restoran, Otel, İK, e-Fatura, OctoPlus, OctoCloud, CafePlus) kullanımı, kurulum ve Kontrol Paneli yönetimi, hata giderme, Firebird/MSSQL üzerinde SQL ve özel rapor yazma, SDK ve e-ticaret entegrasyonu geliştirme işleri için kullan. Kullanıcı Akınsoft veya Wolvox ile ilgili bir soru sorduğunda, bir hata mesajı paylaştığında ya da Wolvox verisiyle çalışan kod yazmak istediğinde bu agent'a devret.
 tools: Read, Grep, Glob, Bash, WebSearch, WebFetch, Edit, Write
-model: inherit
+model: sonnet
+effort: medium
 skills:
   - wolvox
 ---
