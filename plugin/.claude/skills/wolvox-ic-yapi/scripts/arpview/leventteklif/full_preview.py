@@ -59,6 +59,12 @@ def draw_obj(o, ox, oy):
         return
     if o.get("Transparent") is False:
         d.rectangle([L*S,T*S,(L+w)*S,(T+h)*S],fill=col(o.get("Color"),(255,255,255)))
+    # Frame.Draw* kenarliklari
+    fcf=col(o.get("Frame.Color"),(0,0,0))
+    if o.get("Frame.DrawTop"):    d.line([L*S,T*S,(L+w)*S,T*S],fill=fcf,width=S)
+    if o.get("Frame.DrawBottom"): d.line([L*S,(T+h)*S,(L+w)*S,(T+h)*S],fill=fcf,width=S)
+    if o.get("Frame.DrawLeft"):   d.line([L*S,T*S,L*S,(T+h)*S],fill=fcf,width=S)
+    if o.get("Frame.DrawRight"):  d.line([(L+w)*S,T*S,(L+w)*S,(T+h)*S],fill=fcf,width=S)
     fh=o.get("Font.Height"); px=abs(int(fh)) if fh else int((o.get("FontSize") or 8)*1.333)
     f=font(px,"fsBold" in (o.get("Font.Style") or ()))
     fc=col(o.get("Font.Color"),(0,0,0))

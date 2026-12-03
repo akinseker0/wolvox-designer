@@ -200,7 +200,7 @@ def build(colored):
         band.children.append(o); return o
 
     # --- SUMMARY band (detaylar bitince 1 kez; bir arada kalsin) ---
-    summ = make_band("SummaryLV","rbSummary",272,740,keep=True)
+    summ = make_band("SummaryLV","rbSummary",272,740,keep=False)
     # toplam kutusu (band-rel)
     blabel(summ,"QRLblAra","Ara Toplam",452,8,140,"taRightJustify",False,-11);  btotal(summ,"QRTotAra","TOPLAM_ARA_KPB",8,False)
     blabel(summ,"QRLblKdv","K.D.V.",452,30,140,"taRightJustify",False,-11);      btotal(summ,"QRTotKdv","TOPLAM_KDV_KPB",30,False)
