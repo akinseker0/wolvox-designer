@@ -16,6 +16,19 @@ tersine mühendislikle çıkarılmış iç yapısı. Amaç: kullanıcının Wolv
 ve davranışını **güvenli ve güncellemeye dayanıklı** biçimde özelleştirmesine
 yardım etmek.
 
+## Agent orkestrasyonu (tek kontrol noktası → 3 uzman)
+Bu eklenti 3 uzman agent içerir (`plugin/.claude/agents/`). **Ana oturum = tek kontrol
+noktası**; işi tipine göre doğru uzmana devreder. Hepsi **bu repoda** çalışır ve **aynı
+remote'a** push'lar.
+- **`arp-uzmani`** → `.arp` rapor tasarımı (teklif/irsaliye/fatura, gömülü görsel, band/kolon/summary, "can not read"). Motor: `scripts/arpview/`.
+- **`script-uzmani`** → Pascal Script / `.asspack` (buton, olay kancası, grid, native hook, e-fatura/üretim/iskonto otomasyonu). Taban: `references/` + `data/werp-index/` + `scripts/uretec/`.
+- **`harici-uzmani`** → Wolvox DB'ye doğrudan bağlanan bağımsız **salt-okunur** rapor/analiz uygulaması (pipeline kanal 4). Taban: `references/harici-rapor-uygulamasi.md`.
+
+Optimize kullanım: ağır/tekrarlı işi **subagent**'a devret (çıktı özet döner → ana thread
+kısa kalır, usage uzar); işleri **ayrı oturumlara** böl; `rea`'yı küresel kapatma, **deferred**
+bırak (RE gerekince `ToolSearch` ile yükle). Her uzman `wolvox-ic-yapi` skill'ini (bu dosyayı)
+yükler → repo + bilgi tabanı (md) bağı otomatik kurulur.
+
 ## Önce bunu bil (altın kurallar)
 - **İş mantığı werp.exe'dedir**, veritabanında değil. Fatura toplamı, KDV, cari
   bakiye, stok çıkışı exe'de hesaplanır (DB'de sadece 11 trigger var). Bu yüzden
@@ -81,6 +94,10 @@ kullanır; fatura tutarları `FATURA.TOPLAM_*_KPB`/`_DVZ`. Ayrıntı: `data/werp
   `{$CompFinder}`, `AsFormCreate`), özel kodlama (`SetEventMethod`/`ExecEvent`/`SendScriptMessage`/`GlobalStore`),
   AsGenel değişken+metod kataloğu (HTTP/JSON/Base64/Zip/DataSet/SQL/ÖzelAlan) ve **SDK** (HTTP+XML Kontrol
   Paneli: `SDK_Fatura/Cari/Stok/Irsaliye/Siparis/TeklifKaydet` + iptal/sorgu = REST entegrasyon yolu).
+- `references/harici-rapor-uygulamasi.md` — **Pipeline Kanal 4:** Wolvox DB'ye DOĞRUDAN bağlanan, Wolvox'a
+  dokunmayan **bağımsız salt-okunur rapor/analiz exe'si** (dashboard/hedef/KPI). ttkbootstrap GUI (litera) +
+  fdb/pyodbc + config.ini otomatik-tespit + yıl-bazlı DB + FB/MSSQL uyumlu SQL + 32-bit PyInstaller. En güvenli
+  kanal (DB değişmez, güncellemeye dayanıklı, korumaya takılmaz). Örnekler: VadeYaslandirma/IrsaliyeKarZarar/HedefAnaliz.
 - `data/` — makine-okur: `wolvox_sema.json` (tam şema+trigger+procedure kaynakları),
   `sirket_sema.json`, `formlar.json` (tüm form bileşenleri), `script_api.json`,
   `iliskiler.json` (gözlenen JOIN kenarları), `tablo_yazanlar.json` (tabloyu yazan unit'ler),

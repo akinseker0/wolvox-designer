@@ -66,8 +66,8 @@ class _Reader:
         if t == VT_INT32:  return self.i32()
         if t == VT_EXTENDED:
             raw = self.b[self.i:self.i+10]; self.i += 10
-            return _ext80_to_float(raw)
-        if t == VT_STRING: return self.sstr()
+            return Extended(_ext80_to_float(raw), raw)
+        if t == VT_STRING: return DStr(self.sstr(), VT_STRING)
         if t == VT_IDENT:  return Ident(self.sstr())
         if t == VT_FALSE:  return False
         if t == VT_TRUE:   return True
@@ -75,13 +75,13 @@ class _Reader:
             n = self.i32(); v = self.b[self.i:self.i+n]; self.i += n
             return Binary(v)
         if t == VT_SET:
-            out = set()
+            out = []
             while True:
                 s = self.sstr()
                 if s == "": break
-                out.add(s)
-            return out
-        if t == VT_LSTRING: return self.lstr()
+                out.append(s)
+            return DSet(out)
+        if t == VT_LSTRING: return DStr(self.lstr(), VT_LSTRING)
         if t == VT_NIL:     return None
         if t == VT_COLLECTION:
             items = []
@@ -98,9 +98,9 @@ class _Reader:
         if t == VT_CURRENCY:
             return struct.unpack_from("<q", self.b, self.i)[0] / 10000.0  # (i += 8 asagida)
         if t == VT_DATE:    return self.f64()
-        if t == VT_WSTRING: return self.wstr()
+        if t == VT_WSTRING: return DStr(self.wstr(), VT_WSTRING)
         if t == VT_INT64:   return self.i64()
-        if t == VT_UTF8:    return self.utf8()
+        if t == VT_UTF8:    return DStr(self.utf8(), VT_UTF8)
         if t == VT_DOUBLE:  return self.f64()
         raise ValueError("bilinmeyen TValueType %d @ %d" % (t, self.i-1))
 
@@ -111,6 +111,29 @@ class Ident(str):
 
 class Binary(bytes):
     """Ikili (resim vb.) degeri."""
+    pass
+
+class DStr(str):
+    """String deger + ORIJINAL TValueType'i (vt) hatirlar. Yazici degismemis
+    string'i ayni VT ile (bayt-birebir) geri yazar; degistirilen (plain str)
+    deger guvenli kuralla (ASCII->vaString, non-ASCII->vaWString) yazilir.
+    KRITIK: eski Delphi TReader vaUTF8String(20) tanimaz -> UTF8 asla uretilmez."""
+    def __new__(cls, s, vt=None):
+        o = super().__new__(cls, s)
+        o.vt = vt
+        return o
+
+class Extended(float):
+    """80-bit Delphi Extended deger + ham 10 bayti. Yazici hami aynen geri yazar
+    (Python double'a cevrilince kaybolan dusuk mantis bitleri korunur)."""
+    def __new__(cls, value, raw=None):
+        o = super().__new__(cls, value)
+        o.raw = bytes(raw) if raw is not None else None
+        return o
+
+class DSet(tuple):
+    """Delphi set degeri; OKUMA SIRASINI (enum ordinal) korur. Python set hash
+    sirasi bayt-birebir round-trip'i bozar; bu yuzden tuple olarak saklanir."""
     pass
 
 
@@ -231,10 +254,18 @@ def _read_object(r):
     r.u8()  # cocuk sonu
     return obj
 
+class ReportList(list):
+    """parse sonucu rapor kokleri + son kokten SONRA kalan ham kuyruk baytlari
+    (.trailing). Wolvox .arp'si kok TPF0 stream'inden sonra 1 artik 00 tasir;
+    bayt-birebir geri yazim icin korunur. isinstance(x, list) hala True."""
+    trailing = b""
+
+
 def parse_bytes(b):
-    """.arp iceriginden rapor koklerinin listesini dondurur."""
-    reports = []
+    """.arp iceriginden rapor koklerinin listesini dondurur (ReportList)."""
+    reports = ReportList()
     r = _Reader(b)
+    last_end = 0
     while True:
         # bir sonraki TPF0 imzasina hizala
         while r.i + 4 <= len(b) and b[r.i:r.i+4] != b"TPF0":
@@ -243,8 +274,10 @@ def parse_bytes(b):
         r.i += 4
         try:
             reports.append(_read_object(r))
+            last_end = r.i
         except Exception:
             break
+    reports.trailing = bytes(b[last_end:]) if reports else b""
     return reports
 
 def parse_arp(path):
