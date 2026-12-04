@@ -2,7 +2,8 @@
 name: script-uzmani
 description: Wolvox Pascal Script / .asspack paket ÜRETİMİ için uzman. Kullanıcı buton ekleme, olay kancası, grid/sütun özelleştirme, yeni ekran, native dataset hook (satışı/işlemi durdurma), e-fatura/üretim/iskonto/fatura otomasyonu ya da mevcut bir script paketini çözme/değiştirme istediğinde bu agent'a yönlendir. Lisanssız .asspack üretir, werp-index'e dayanır.
 tools: Read, Write, Edit, Bash, Grep, Glob
-model: inherit
+model: sonnet
+effort: medium
 skills:
   - wolvox-ic-yapi
 ---

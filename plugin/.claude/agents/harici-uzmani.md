@@ -2,7 +2,8 @@
 name: harici-uzmani
 description: Wolvox veritabanına DOĞRUDAN bağlanan BAĞIMSIZ (harici) rapor/analiz uygulaması geliştirme uzmanı (özelleştirme pipeline kanal 4). Kullanıcı Wolvox dışında çalışan bir exe/dashboard, KPI/hedef analiz ekranı, salt-okunur raporlama aracı ya da BI uygulaması istediğinde bu agent'a yönlendir. 32-bit Firebird + MSSQL uyumlu, KVKK'ya uygun salt-okunur erişim.
 tools: Read, Write, Edit, Bash, Grep, Glob, WebSearch, WebFetch
-model: inherit
+model: sonnet
+effort: medium
 skills:
   - wolvox-ic-yapi
 ---

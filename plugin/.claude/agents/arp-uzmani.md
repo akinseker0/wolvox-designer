@@ -2,7 +2,8 @@
 name: arp-uzmani
 description: Wolvox .arp (QuickReport rapor TASARIMI) üretimi ve düzenlemesi için uzman. Kullanıcı bir teklif/irsaliye/fatura/rapor tasarımı, .arp dosyası, "PDF'e benzet", gömülü logo/görsel, band/kolon/summary düzeni, "can not read" hatası ya da mevcut bir .arp'yi değiştirme istediğinde bu agent'a yönlendir. Bayt-sadık arp_rw motoru ve arpview script'leriyle çalışır.
 tools: Read, Write, Edit, Bash, Grep, Glob
-model: inherit
+model: sonnet
+effort: medium
 skills:
   - wolvox-ic-yapi
 ---
