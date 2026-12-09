@@ -63,13 +63,19 @@ WHERE F.SILINDI = 0 AND COALESCE(F.FATURA_TIPI, 1) = 1
 - **Bölge**: `CARI.ILI` genelde boştur → il/ilçe için **fatura üzerindeki** `FATURA.ILI/ILCESI` kullan.
 - **Pazarlamacı**: satır bazındadır (`FATURAHR.PAZ_PERSONEL`); boşsa "(Atanmamış)".
 
-## Maliyet / kâr — taşınabilirlik notu
+## Maliyet / kâr — KURAL: en son alış fiyatı
+
+> **Kullanıcı kuralı (2026-12-09, aksi söylenene kadar):** stok maliyeti **DAİMA en son alış
+> fiyatı** — ortalama DEĞİL.
 
 - Native maliyet nesnesi **`FATKARZARAR_MALIYET`** werp indeksinde tablo-benzeri bir
   **Firebird nesnesi** (selectable procedure); MSSQL şemasında aynı adla karşılığı garanti
   değil → **taşınabilirlik için KULLANILMADI**.
-- Taşınabilir alternatif: stok başına **ortalama alış birim maliyeti** = alış faturalarından
-  (`FATURA_TIPI=2`) `Σ(KPB_TOPLAM_TUTAR) / Σ(MIKTARI)`. Kâr = ciro − (satılan miktar × ort. maliyet).
+- **En son alış fiyatı** (taşınabilir, FB 2.5 + MSSQL): alış faturası (`FATURA_TIPI=2`)
+  kalemlerinden stok başına **en yeni** kalem — sıralama `(FATURA.TARIHI, FATURA.BLKODU,
+  FATURAHR.SIRA_NO)` en büyük. Birim fiyat = `FATURAHR.KPB_IND_FIYAT` (>0 ise indirimli birim)
+  → yoksa `KPB_FIYATI` → o da yoksa `KPB_TOPLAM_TUTAR/MIKTARI`. En yeni kayıt **Python'da**
+  seçilir (FB 2.5'te pencere fonksiyonu yok). Kâr = ciro − (satılan miktar × en son alış fiyatı).
 - **Alış faturası yoksa maliyet/kâr uydurulmaz → "—" gösterilir** (DEMO DB'de alış faturası yok,
   o yüzden demoda hep "—"; gerçek müşteri DB'sinde dolar).
 
