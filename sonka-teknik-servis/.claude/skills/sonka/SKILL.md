@@ -12,7 +12,7 @@ Bu skill, müşterinin canlı Sonka kurulumunun salt-okunur incelenmesiyle çık
 ## Nereden başlamalı
 1. `references/00-genel-iskelet.md`: uygulama iskeleti, menü, ana sayfa, genel arama.
 2. `references/20-ekran-haritasi.md`: tüm rotalar, hangi yetkiyle açıldığı, hangi not dosyasında anlatıldığı.
-3. `references/schema.prisma`: önerilen veri modeli (çıkarım).
+3. `references/schema.prisma`: veri modeli (73 tablo, `prisma validate` geçer). Tablo adlarının bir kısmı canlı işlem geçmişinden doğrulandı, alan adları ekranlardan çıkarıldı; ayrıntı 21-dogrulama-durumu.md.
 4. `references/19-yetki-matrisi.md`: 72 yetki ve varsayılan roller.
 5. İlgili modülün not dosyası.
 6. `references/21-dogrulama-durumu.md`: neyin canlı ekranda doğrulandığı, neyin yalnız kılavuzdan geldiği, neye erişilmediği.

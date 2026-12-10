@@ -1,23 +1,35 @@
 # Bu bilgilerin kaynağı ve doğrulama durumu
 
-Çıkarım tarihi: 2026-12-10. Yöntem: müşterinin canlı kurulumunda yönetici (Süperadmin) hesabıyla yalnızca görüntüleme; hiçbir kayıt eklenmedi, değiştirilmedi, silinmedi; SMS/e-posta gönderilmedi.
+Çıkarım tarihi: 2026-12-10. Yöntem: müşterinin canlı kurulumunda yönetici (Süperadmin) hesabıyla yalnızca görüntüleme. Hiçbir kayıt eklenmedi, değiştirilmedi, silinmedi; SMS/e-posta gönderilmedi, test bağlantısı veya kur güncellemesi tetiklenmedi. Formların alanlarını görmek için açılan pencereler kaydedilmeden kapatıldı. Yalnız sitenin kendi arayüzünün yaptığı istekler gözlendi; gizli uç nokta denenmedi.
 
-## Canlı ekranda doğrulananlar
-- Uygulama iskeleti, sol menü ve üst çubuk, Operasyon Merkezi (ana sayfa).
-- /musteriler/yeni ve /is-emirleri/yeni formlarının tüm alanları.
-- /ayarlar/roller: varsayılan 4 rol ve 72 yetkilik tablonun tamamı, Satış ve Teknisyen varsayılanları.
-- Uygulama içi kılavuzun 33 konusunun tamamı okundu; notlar kendi cümlelerimizle özetlendi (birebir kopya değildir).
+## Canlı ekranda doğrulananlar (alanlar, sütunlar, süzgeçler, açılır liste değerleri)
+- İskelet: sol menü, üst çubuk, açık sayfa sekmeleri, Operasyon Merkezi, detaylı arama (00).
+- Müşteriler: yeni/düzenle formu, müşteri kartının tüm bölümleri, liste ve "son işlemler" açılımı, toplu Excel sütunları, harita (01).
+- İş emirleri: tüm listeler, yeni/düzenle, detay ekranı (kalem, foto, tahsilat, fatura, atama, tamamlama, geçmiş), servis formu (02).
+- Periyodik bakım, görevler, potansiyel müşteriler (listeler, Excel yükleme sütunları, durumlar), profil, canlı takip (04, 05, 18).
+- Teklif, mağaza satışı, kiralama, projeler (06–09).
+- Ürünler, hizmetler, kategoriler, markalar, birimler, döviz kuru; stok, depolar, hareketler, toplu giriş, eksi stok, partner stoğu (10, 11).
+- Fatura listeleri ve Turkcell / Ödeal e-Fatura ayarları (12).
+- Finans: özet, kasalar, banka hesabı hareketleri, günlük kasa, alacaklar, kâr, gelir-gider, teknisyen performansı, hakedişler, partner özeti/ekstre (13, 14).
+- Santral ve SMS ekranları ile tüm SMS ayar sayfaları (15).
+- Ayarlar: genel, şubeler, kullanıcılar, roller ve 72 yetkilik tablo, banka/POS, tüm entegrasyon sayfaları, işlem geçmişi, menü düzeni, partnerler (16, 19).
+- Uygulama içi kılavuzun 33 konusu okundu; notlar kendi cümlelerimizle özetlendi (birebir kopya değildir).
 
-## Yalnız kılavuzdan bilinenler (ekranı tek tek açılmadı)
-- Teklif, satış, kiralama, proje, fatura, finans, santral, SMS ve ayar ekranlarının alanları kılavuz anlatımından çıkarıldı. Klonlarken ekran düzenini tasarımcı yorumlayacak; alan listeleri güvenilirdir ama sıra ve görünüm birebir olmayabilir.
+## Veri modeli nasıl çıkarıldı
+- Veritabanı doğrudan görülmedi. schema.prisma; form alanları, liste sütunları, açılır liste değerleri ve URL'lerde görünen ham enum değerlerinden (SENT, PAID, NO_ANSWER, OPEN, DONE, CANCELLED...) türetildi.
+- Tablo adlarının güçlü kanıtı işlem geçmişi ekranı: "Kayıt türü" süzgeci ve "Bu kaydın tüm geçmişi" bağlantısı (?tur=<Model>) gerçek model adlarını veriyor. Böylece doğrulananlar: Setting (firma bilgisi ayrı tablo değil, anahtar/değer), BankAccount (kasadan ayrı), Earning + EarningLine (hakediş satırı ayrı tablo), WorkOrder / WorkOrderItem / WorkOrderPhoto / WorkOrderEvent, Cashbox, CashMovement, Category, Brand, Unit, Product, User, Branch, Project, ProjectItem, StockLevel, StockMovement. İşlem geçmişindeki önce/sonra tablosu bazı alan adlarını da gösterdi (ör. User.uiSkin).
+- Diğer tabloların adları ve tüm alan adları önerimizdir; ekrandaki davranışı birebir karşılayacak şekilde seçildi. Şema `prisma validate` ile doğrulandı (sözdizimi ve ilişkiler geçerli).
 
-## Erişilmeyen / bilerek açılmayanlar
-- /ayarlar/veri-silme ve yedekten geri yükleme ekranları: risk nedeniyle açılmadı.
-- Entegrasyonların iç işleyişi (Turkcell e-Fatura, bulut santral, SMS sağlayıcıları, Ödeal/PayTR/iyzico, Google Haritalar): yalnız ayar alanları ve davranış görüldü, API ayrıntıları görülmedi.
-- Yapay zekâ yardımcısı ("Sisteme sor") bu kurulumda kapalıydı; davranışı kılavuzdan.
-- Müşteri portalı (müşteri tarafı) açılmadı.
-- Veritabanı şeması görülmedi: schema.prisma bir çıkarımdır.
-- Teknisyen ve partner rolüyle giriş yapılmadı; o ekranlar kılavuzdan ve yetki tablosundan.
+## Yalnız kılavuzdan bilinenler (canlıda gözlenemedi)
+- Teknisyen ve partner rolünün kendi ekranları; /saha iş kartları (yöneticiye atanmış iş yoktu, ekran boş durumda görüldü).
+- Fatura kesme formunun dolu hali ve SMS gönderme penceresi: entegrasyonlar bu kurulumda kapalı olduğu için.
+- Gelen arama penceresi ve arama sırasındaki davranış; online ödeme akışı (müşteriye giden ödeme sayfası).
+- Müşteri portalı içi (/hesabim yalnız giriş ekranı).
+- Yapay zekâ yardımcısının cevap davranışı (kurulumda kapalıydı).
+
+## Bilerek açılmayanlar
+- /ayarlar/veri-silme ve yedekten geri yükleme: risk nedeniyle açılmadı.
+- Entegrasyonların sağlayıcı tarafı API ayrıntıları: yalnız ayar alanları ve uygulama içi davranış görüldü.
 
 ## Teknoloji tahmini
-cuid biçimli kimlikler, istemci tarafı sayfa geçişleri ve PWA/Web Push kullanımı Next.js + Prisma'ya işaret ediyor (doğrulanmadı).
+cuid biçimli kimlikler, istemci tarafı sayfa geçişleri, Leaflet + OpenStreetMap haritalar ve PWA/Web Push kullanımı Next.js (App Router) + Prisma'ya işaret ediyor (doğrulanmadı). Ayrıntı 22-teknik-altyapi.md.
