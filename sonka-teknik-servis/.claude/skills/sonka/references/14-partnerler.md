@@ -22,3 +22,8 @@ Partner + Ay + Göster. Üstte güncel cari: "size borcumuz" / "bize borcunuz". 
 
 ## Partner ekranı (Partner rolü)
 Kullanıcı Ayarlar -> Kullanıcılar'da Partner rolü + "Partner firma" seçilerek açılır. Menü: Özet, Tahsilat (tahsil etmesi gerekenler, "Ödeme alındı"), İşler (Tüm işler, Yeni iş), Müşteriler, Cari hesap, Stok, Toplu ekle (Excel). Partnerin açtığı iş MERKEZ'e düşer, teknisyeni firma atar. Firma hakedişi partnere gösterilmez.
+
+## Doğrulandı (canlı ekran): /ayarlar/partnerler ve /yeni
+- Liste: başlık "Partner firmalar" + "Kayıtta otomatik kasa ve depo açılır. Müşteri grubu olarak seçilir."; "Yeni partner". Tablo (sıralanabilir): Firma, İl, Kasa ("<ad> Kasası · ₺bakiye"), Depo ("<ad> Deposu"), İşlemler (Düzenle — satır içi/dialog, Sil). Altta "n kayıt".
+- Yeni partner firma formu: Firma adı, İl (serbest metin), Telefon, E-posta (hesap özeti için), Not; Vazgeç / "Partneri kaydet". (Düzenlemede "Otomatik stok transferi" seçeneği — kılavuza göre.)
+- Veri modeli: Partner { id, name, province (metin), phone?, email?, note?, autoStockTransfer Boolean, cashBoxId (otomatik), warehouseId (otomatik), createdAt }. Müşteri grubu = Partner; Customer.partnerId? (null = kendi firma).

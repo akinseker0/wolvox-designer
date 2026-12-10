@@ -15,3 +15,8 @@ Ekran: bağlantı durumu ("İnternet var" / "İnternet yok — işleri yine de k
 Kapatma formu: Alınan nakit, kalan ödeme (Havale | Kredi kartı | Açık hesap), foto türü + Çek/seç (işte foto yoksa zorunlu), Not, konum kaydet onayı; düğme online "İŞİ BİTİR", offline "Kaydet (internet gelince gönderilir)".
 Kuyruk: "Sırada" etiketi + "İnternet gelince otomatik gönderilecek"; gönderilen listeden kalkar + toast; "Gönderilemedi" + sebep + "Telefondan sil".
 Saha ekranında ürün eklenemez. Görünürlük: "kendine atanan işler" yetkisi olan saha personeli.
+
+## Doğrulandı (canlı ekran): /saha (yönetici hesabıyla, atanmış iş yok)
+- Başlık "Saha" + "İnternet olmasa da işlerinizi görür ve kapatırsınız; bağlantı gelince otomatik gönderilir."
+- Durum çubuğu: bağlantı rozeti ("İnternet var"), liste zamanı ("Liste henüz alınmadı" / "Liste: gg.aa ss:dd"), "Yenile" (liste yokken pasif). Boş durum: "İş listesi telefona henüz kaydedilmedi. İnternet varken bu sayfayı bir kez açın."
+- Liste istemci tarafında saklanıyor (ilk açılışta sunucudan çekilip yerel depoya yazılıyor); iş kartları ve kapatma formu yönetici hesabında görülemedi, kılavuz notları geçerli.
