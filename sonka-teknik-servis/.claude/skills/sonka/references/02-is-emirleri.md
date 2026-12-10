@@ -45,3 +45,64 @@ yeni iş emri, teknisyen ata, kalem değiştir, tahsilat al, tamamla, sil, Excel
 - Satıcı (iş başına prim alacak kişi) (select; "Yok" + kullanıcılar; varsayılan giriş yapan kullanıcı).
 - Kayıt tarihi (salt okunur, şimdi), Planlanan tarih (tarih + hızlı butonlar Bugün / Yarın / Öbür gün).
 - Açıklama (textarea: arıza, istek, randevu notu). Buton: "İş emri oluştur".
+
+## Canlı doğrulama: iş emri detayı /is-emirleri/<id> (2026-12-10, tamamlanmış örnek iş)
+
+### Üst bant
+- Geri linki "İş emirleri" (→ /is-emirleri/tum), başlık = hizmet adı, yanında "#<iş no>" (yıl + 4 hane: 20260002).
+- Kayıt (gg.aa.yyyy ss:dd), Atanan (teknisyen).
+- Adım çubuğu: 1 Planlandı → 2 Yapıldı → 3 Tamamlandı.
+- Araç butonları: İşlem geçmişi (`/ayarlar/islem-gecmisi?is=<id>`), "Eski görünüme dön" (iki arayüz sürümü var; kullanıcı tercihi), Servis formu (`/servis-formu/<id>`), Mail gönder.
+
+### Müşteri bilgileri kartı
+- Ad, müşteri grubu, telefon (tel: link), ilçe / il, "Müşteri detayı" (→ /musteriler/<id>).
+- Butonlar: Haritada aç / Yol tarifi (Google Maps yön URL'si, hedef enlem,boylam), Ara (tel:), WhatsApp (wa.me/90<numara>).
+- Müşteri adresinde enlem/boylam saklanıyor (CustomerAddress.lat/lng).
+
+### İş detayları
+- İş açıklaması, Teknisyen, Satıcı ("<ad> · prim ₺X"), Kaydı açan ("<ad> · tarih"), İşi bitirdi (tarih), Planlanan (tarih).
+- Tahsilat kutusu: İş tutarı, Alınan, Kalan.
+- Durum kartı: "Tamamlandı · İş kapandı"; butonlar Düzeltme (→ /is-emirleri/<id>/duzenle), İş Emri Silme.
+
+### İş kalemleri
+- Kapanmış işte uyarı: kalem ekleme/düzeltme/kaldırma "düzeltme" olarak iş geçmişine yazılır; tutar farkı müşteri alacağına yansır, ürünler teknisyenin aracından düşer/geri döner; teknisyen hakedişi değişmez.
+- Tablo: Ürün / Hizmet, Tür (Ürün/Hizmet), Birim fiyat, Miktar, Toplam, Düzenle. "Ürün / Hizmet ekle". "Genel toplam: ₺X".
+
+### Fotoğraflar (n/4)
+- En fazla 4 fotoğraf. Her fotoğrafta tür etiketi, yükleyen · tarih, "Fotoğrafı sil". Boş yuvalarda "Fotoğraf çek".
+- "Fotoğraf türü:" Kurulum / Montaj / Filtre değişimi / Diğer. "Galeriden seç".
+- Veri modeli: WorkOrderPhoto { workOrderId, url, kind INSTALLATION|ASSEMBLY|FILTER_CHANGE|OTHER, uploadedById, createdAt }, iş başına en fazla 4.
+
+### Teknisyen hakedişi
+- Liste: "Hizmet · <hizmet adı> ₺X", "Toplam hakediş", "Satıcı primi (<ad>): ₺X". Butonlar Düzelt, Sil.
+
+### Müşteriden alınacak
+- İş tutarı, Tahsil edilen, Kalan alacak; tahsilat satırları: "₺X · Nakit", tarih, açıklama "<iş no> tahsilat (nakit)".
+
+### Müşteri notları (iş ekranında)
+- Kutu: "Bu müşteri hakkında kısa not (ör. çok titiz, randevuya mutlaka önceden arayın)" + "Not ekle" (boşken pasif). Liste veya "Henüz not yok." — not müşteriye bağlıdır (CustomerNote), iş ekranında da yazılabilir.
+
+### Müşterinin geçmiş işleri
+- Aynı müşterinin diğer işleri listesi; boşsa "Bu müşteriye daha önce yapılmış iş yok."
+
+### Fatura kartı
+- Rozet "Faturalanmayacak" / "Faturalanacak" / "Faturalandı". Metin + "Faturalanacak olarak işaretle".
+
+### İş geçmişi
+- Tablo: Değişiklik tarihi, Planlanan tarih (o andaki), İşlem, Açıklama, İşlemi yapan.
+- Görülen işlem türleri: Oluşturma, Teknisyen atandı (açıklama: teknisyen adı), İş yapıldı (açıklama: "Nakit ₺X alındı"), Tamamlandı (açıklama: "Teknisyen hakedişi ₺X (<hizmet>) · Satıcı primi ₺X (<satıcı>)"). Kılavuza göre ayrıca Ertelendi, İptal, Düzeltme, Yeniden açıldı.
+- Veri modeli: WorkOrderEvent { workOrderId, type, plannedDateSnapshot, description, userId, createdAt }.
+- Sayfa altında katlanır "İş emrini sil" bölümü.
+
+### /is-emirleri/<id>/duzenle — Düzenleme
+- Başlık "<iş no> düzenle", "Durum: Tamamlanan", "İş emrine dön".
+- Kapanmış işte "Kapanmış işi düzelt" bölümü: kalemler, fiyatlar, tahsilat ve teknisyen kilitli; düzeltmek için iş yeniden açılır, sonra normal şekilde tekrar kapatılır. Yeniden açınca olacaklar listesi: tahsilat ilgili kasadan geri alınır; ödenmemiş teknisyen hakedişi (ve satıcı primi) kaldırılır; araçtan düşülen parçalar kalemlerde kalır, kalem değişirse stok farkı işlenir; yapılanlar iş geçmişine yazılır. Alan: Sebep (Örn. fiyat yanlış girilmiş) + "İşi yeniden aç".
+- Form: müşteri kartı (ad, telefon · grup, "<n> açık iş emri"; kapanmış işte müşteri değiştirilemez), Gidilecek adres (radyo: Ana adres / kayıtlı diğer adresler / "Yeni adres gir — müşteriye yeni adres ekler ve işi oraya yönlendirir"), Cihaz (müşterinin cihazları; yoksa "Müşteride kayıtlı cihaz yok"), Hizmet (select), Teknisyen (kapanmışta pasif), Satıcı (iş başına prim alacak kişi; Yok + kullanıcılar), Kayıt tarihi (pasif), Planlanan tarih, Açıklama (Kartal, cihaz montajı...), Notlar (iş kapatılırken yazılan notlar ve iç notlar). Kaydet / Vazgeç.
+
+### /servis-formu/<id> — Yazdırılabilir servis formu
+- "Yazdır / PDF kaydet" butonu (tarayıcı yazdırma).
+- Başlık: firma adı, firma adresi (ilçe / il), firma telefonu; sağda "SERVİS FORMU", Form No = iş no, Tarih.
+- Bilgi tablosu: Müşteri, Telefon, Adres, Cihaz, Hizmet, Müşteri grubu, Teknisyen.
+- "YAPILAN İŞLEMLER VE KULLANILAN MALZEMELER": #, Ürün / Hizmet, Miktar, Birim fiyat, Tutar; en az 5 satırlık boş tablo; TOPLAM, Tahsil edilen, Kalan.
+- Teknisyen notu kutusu; teslim beyanı metni (işlemler yapıldı, cihaz çalışır teslim edildi, müşteri kontrol ederek teslim aldı).
+- İmza alanları: TESLİM EDEN (Teknisyen) Ad Soyad / Tarih / İmza; TESLİM ALAN (Müşteri) Ad Soyad / Tarih / İmza.
