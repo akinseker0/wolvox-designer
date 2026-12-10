@@ -1,5 +1,13 @@
 // Sonka teknik servis yazılımının ÇIKARIM veri modeli (Prisma).
-// Bu dosya canlı sitenin ekranlarından ve uygulama içi kılavuzdan türetildi; gerçek şema GÖRÜLMEDİ.
+// Bu dosya canlı sitenin ekranlarından (form alanları, liste sütunları, açılır liste değerleri,
+// URL'lerdeki ham enum değerleri) ve uygulama içi kılavuzdan türetildi; gerçek şema GÖRÜLMEDİ.
+// Doğrulayıcı ipucu: /ayarlar/islem-gecmisi ekranının "Kayıt türü" listesi ve "Bu kaydın tüm geçmişi"
+// linki (?tur=Branch) gerçek tablo adlarını gösteriyor: Setting (Ayar), BankAccount, Earning (Hakediş / prim),
+// EarningLine (Hakediş satırı), WorkOrder, WorkOrderPhoto, WorkOrderItem, WorkOrderEvent, Cashbox (Kasa),
+// CashMovement, Category, User, Brand, Project, ProjectItem, StockLevel (Stok bakiyesi), StockMovement,
+// Branch, Unit, Product. Bu adlar aşağıda birebir kullanıldı.
+// URL'de görülen ham enum değerleri İngilizce (SENT, PAID, CASH, NO_ANSWER, OPEN, DONE, CANCELLED...);
+// eski Türkçe enum adları geriye dönük okunabilirlik için bazı yerlerde bırakıldı, yeni kodda İngilizce kullanın.
 // Alan adları bizim önerimizdir. Ekranlarda görülen davranışı birebir karşılamak hedeflenmiştir.
 // Kayıt kimlikleri cuid (canlı sitede cuid biçimli id'ler görüldü).
 
@@ -14,40 +22,47 @@ datasource db {
 
 // ───────────────────────── Firma, şube, kullanıcı, yetki ─────────────────────────
 
-model Company {
-  id              String   @id @default(cuid())
-  name            String
-  phone           String?
-  email           String?
-  address         String?
-  taxOffice       String?
-  taxNumber       String?
-  logoUrl         String?
-  defaultCity     String?            // yeni müşteri formunda varsayılan il
-  quoteFooter     String?            // teklif PDF alt bilgileri / koşulları
-  smsLoginCode    Boolean  @default(false) // girişte SMS kodu
-  dataDeletePasswordHash String?     // toplu veri silme için ayrı işlem şifresi
-  branches        Branch[]
-  createdAt       DateTime @default(now())
+// firma bilgisi ve tüm sistem ayarları anahtar/değer olarak tutulur (işlem geçmişinde "Ayar <key>")
+model Setting {
+  key       String   @id // ör. companyName, companyPhones, companyEmails, companyLogoKey, companyWebsite,
+  // companyTaxOffice, companyTaxNo, companyAddress, quoteValidityDays (15), quoteTerms,
+  // fx.usd.checkedAt, santral.surveyStart, menu.layout, ...
+  value     Json // companyPhones: [{type: LANDLINE|MOBILE|WHATSAPP|FAX|OTHER, number, note}]
+  // companyEmails: [{email, note}]
+  updatedAt DateTime @updatedAt
 }
 
+// /ayarlar/subeler
 model Branch {
-  id        String   @id @default(cuid())
-  companyId String
-  company   Company  @relation(fields: [companyId], references: [id])
-  name      String                     // üst çubukta görünen şube adı ("Merkez")
-  isMain    Boolean  @default(false)
-  users     User[]
-  warehouses Warehouse[]
+  id           String      @id @default(cuid())
+  name         String // üst çubukta görünen şube adı ("Merkez")
+  isMain       Boolean     @default(false)
+  managerId    String? // Sorumlu (kullanıcı)
+  phone        String?
+  phone2       String?
+  email        String?
+  province     String? // il
+  district     String? // ilçe
+  neighborhood String?
+  street       String? // cadde
+  alley        String? // sokak
+  buildingName String?
+  buildingNo   String?
+  floor        String?
+  apartmentNo  String?
+  directions   String? // adres notu / tarifi
+  note         String?
+  users        User[]
+  warehouses   Warehouse[]
 }
 
 model Role {
-  id          String   @id @default(cuid())
-  code        String   @unique         // SUPERADMIN, SALES, TECHNICIAN, PARTNER veya özel
+  id          String           @id @default(cuid())
+  code        String           @unique // SUPERADMIN, SALES, TECHNICIAN, PARTNER veya özel
   name        String
   description String?
-  isSystem    Boolean  @default(false) // Süperadmin ve Partner kopyalanamaz/silinemez
-  isDefault   Boolean  @default(false)
+  isSystem    Boolean          @default(false) // Süperadmin ve Partner kopyalanamaz/silinemez
+  isDefault   Boolean          @default(false)
   permissions RolePermission[]
   users       User[]
 }
@@ -56,106 +71,137 @@ model RolePermission {
   roleId     String
   role       Role   @relation(fields: [roleId], references: [id], onDelete: Cascade)
   permission String // 19-yetki-matrisi.md'deki anahtar (ör. "workorders.assign")
+
   @@id([roleId, permission])
 }
 
+// işlem geçmişinde "uiSkin: modern → klasik"
+enum UiSkin {
+  KLASIK
+  MODERN
+  RENKLI
+}
+
 model User {
-  id            String    @id @default(cuid())
-  branchId      String?
-  branch        Branch?   @relation(fields: [branchId], references: [id])
-  roleId        String
-  role          Role      @relation(fields: [roleId], references: [id])
-  partnerId     String?                // Partner rolündeki kullanıcı hangi partner firmaya bağlı
-  partner       Partner?  @relation(fields: [partnerId], references: [id])
-  name          String
-  email         String    @unique
-  phone         String?
-  passwordHash  String
-  totpSecret    String?                // iki adımlı doğrulama (TOTP)
-  active        Boolean   @default(true)
-  uiPreference  Json?                  // Klasik/Modern görünüm, eski iş emri görünümü, açık sekmeler vb.
+  id                String             @id @default(cuid())
+  branchId          String?
+  branch            Branch?            @relation(fields: [branchId], references: [id])
+  roleId            String
+  role              Role               @relation(fields: [roleId], references: [id])
+  partnerId         String? // Partner rolündeki kullanıcı hangi partner firmaya bağlı
+  partner           Partner?           @relation(fields: [partnerId], references: [id])
+  name              String
+  email             String             @unique // giriş adı
+  phone             String? // santral tıkla-ara ve SMS kodu için cep
+  passwordHash      String // en az 8 karakter
+  smsOtpEnabled     Boolean            @default(false) // Ayarlar > Genel > Giriş güvenliği: SMS kodu
+  totpEnabled       Boolean            @default(false) // Doğrulama uygulaması
+  totpSecret        String?
+  isActive          Boolean            @default(true)
+  uiSkin            UiSkin             @default(KLASIK) // üst çubuk "Görünüm"
+  uiPreference      Json? // eski iş emri görünümü, açık sekmeler vb.
   pushSubscriptions PushSubscription[]
-  vanWarehouse  Warehouse? @relation("VanOwner") // saha personeline otomatik araç deposu
-  cashbox       Cashbox?   @relation("TechCashbox") // saha personeline otomatik kasa
-  createdAt     DateTime  @default(now())
+  vanWarehouse      Warehouse?         @relation("VanOwner") // teknisyen oluşturulunca otomatik araç deposu
+  cashbox           Cashbox?           @relation("TechCashbox") // teknisyen oluşturulunca otomatik kasa
+  createdAt         DateTime           @default(now())
 }
 
 model PushSubscription {
-  id        String @id @default(cuid())
+  id        String  @id @default(cuid())
   userId    String
-  user      User   @relation(fields: [userId], references: [id], onDelete: Cascade)
-  endpoint  String @unique
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint  String  @unique
   keys      Json
   userAgent String?
 }
 
-model MenuLayout {                     // /ayarlar/menu — firma geneli menü sırası/gizleme
-  id     String @id @default(cuid())
-  items  Json
+// /ayarlar/menu — muhtemelen Setting "menu.layout" JSON'u; ayrı tablo da olabilir
+model MenuLayout {
+  id    String @id @default(cuid())
+  items Json // [{key, label?, icon?, order, parentKey?, hidden, favorite, favoriteOrder}]
+  // menü tanımı kodda sabit: key, varsayılan ad, simge, yol, gerekli yetki, restrictedOnly (teknisyen menüsü)
 }
 
 // ───────────────────────── Müşteri ─────────────────────────
 
 model Customer {
-  id            String    @id @default(cuid())
-  customerNo    Int       @unique      // müşteri no (aramada kullanılır)
-  name          String                 // ad soyad / unvan
-  isCorporate   Boolean   @default(false)
-  partnerId     String?                // null = kendi firmamızın müşterisi; dolu = partner müşterisi
-  partner       Partner?  @relation(fields: [partnerId], references: [id])
-  phone         String?                // normalize saklanır (aramada boşluksuz eşleşme)
-  phone2        String?
-  email         String?
-  taxNumber     String?
-  taxOffice     String?
-  nationalId    String?                // TC kimlik no
-  note          String?
-  addresses     CustomerAddress[]
-  devices       CustomerDevice[]
-  notes         CustomerNote[]
-  workOrders    WorkOrder[]
-  sales         Sale[]
-  rentals       RentalContract[]
-  projects      Project[]
-  reminders     MaintenanceReminder[]
-  tasks         Task[]
-  invoices      Invoice[]
-  calls         Call[]
-  createdAt     DateTime  @default(now())
-  deletedAt     DateTime?
+  id          String                @id @default(cuid())
+  customerNo  Int?                  @unique // müşteri no; kartta boş ("—") olabilir
+  name        String // ad soyad / unvan
+  isCorporate Boolean               @default(false)
+  partnerId   String? // null = kendi firmamızın müşterisi; dolu = partner müşterisi
+  partner     Partner?              @relation(fields: [partnerId], references: [id])
+  phone       String? // normalize saklanır (aramada boşluksuz eşleşme)
+  phone2      String?
+  email       String?
+  taxNumber   String?
+  taxOffice   String?
+  nationalId  String? // TC kimlik no
+  note        String?
+  addresses   CustomerAddress[]
+  devices     CustomerDevice[]
+  notes       CustomerNote[]
+  workOrders  WorkOrder[]
+  sales       Sale[]
+  rentals     RentalContract[]
+  projects    Project[]
+  reminders   MaintenanceReminder[]
+  tasks       Task[]
+  invoices    Invoice[]
+  calls       Call[]
+  createdAt   DateTime              @default(now())
+  deletedAt   DateTime?
 }
 
 model CustomerAddress {
-  id          String   @id @default(cuid())
-  customerId  String
-  customer    Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
-  label       String?                  // "İş yeri", "Yazlık"; birincil adres için null
-  isPrimary   Boolean  @default(false)
-  city        String                   // il
-  district    String                   // ilçe
-  neighborhood String?                 // mahalle
-  avenue      String?                  // cadde
-  street      String?                  // sokak
-  building    String?                  // apartman adı
-  buildingNo  String?
-  floor       String?
-  apartmentNo String?
-  directions  String?                  // adres tarifi
-  lat         Float?                   // haritada iğne / "konumunu kaydet"
-  lng         Float?
-  deletedAt   DateTime?                // silinen adres eski işlerde görünmeye devam eder
+  id           String       @id @default(cuid())
+  customerId   String
+  customer     Customer     @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  label        String? // "İş yeri", "Yazlık"; birincil adres için null
+  isPrimary    Boolean      @default(false)
+  city         String // il
+  district     String // ilçe
+  neighborhood String? // mahalle
+  avenue       String? // cadde
+  street       String? // sokak
+  building     String? // apartman adı
+  buildingNo   String?
+  floor        String?
+  apartmentNo  String?
+  directions   String? // adres tarifi
+  lat          Float? // haritada iğne / "konumunu kaydet"
+  lng          Float?
+  geoPrecision GeoPrecision @default(NONE) // kartta "İlçe düzeyinde (yaklaşık)" etiketi
+  geoSource    GeoSource?
+  deletedAt    DateTime? // silinen adres eski işlerde görünmeye devam eder
+}
+
+// EXACT = teknisyen "Buradayım, konumu kaydet" / iğne
+enum GeoPrecision {
+  EXACT
+  STREET
+  NEIGHBORHOOD
+  DISTRICT
+  NONE
+}
+
+enum GeoSource {
+  GOOGLE
+  OSM
+  MANUAL
+  TECHNICIAN
 }
 
 model CustomerDevice {
-  id          String   @id @default(cuid())
-  customerId  String
-  customer    Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
-  addressId   String?                  // nakilde yeni adrese taşınır
-  productId   String?                  // katalogdan seçildiyse
-  name        String                   // serbest yazılabilir (başka firmanın cihazı olabilir)
-  serialNo    String?                  // elle veya "Otomatik üret"
-  saleId      String?                  // mağaza satışından otomatik eklendiyse
-  createdAt   DateTime @default(now())
+  id         String   @id @default(cuid())
+  customerId String
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  addressId  String? // nakilde yeni adrese taşınır
+  productId  String? // katalogdan seçildiyse
+  name       String // serbest yazılabilir (başka firmanın cihazı olabilir)
+  serialNo   String? // elle veya "Otomatik üret"
+  saleId     String? // mağaza satışından otomatik eklendiyse
+  createdAt  DateTime @default(now())
 }
 
 model CustomerNote {
@@ -169,109 +215,139 @@ model CustomerNote {
 
 // ───────────────────────── Katalog ─────────────────────────
 
-model Category { id String @id @default(cuid()) name String products Product[] }
-// Not: adında "cihaz" geçen kategoriler mağaza satışında "müşterinin cihazlarına ekle" seçeneğini açar (sitedeki kural isim tabanlı).
-model Brand    { id String @id @default(cuid()) name String products Product[] }
-model Unit {
-  id        String  @id @default(cuid())
-  name      String
-  decimals  Int     @default(0)        // miktar hassasiyeti
-  active    Boolean @default(true)
-  products  Product[]
+model Category {
+  id       String    @id @default(cuid())
+  name     String
+  products Product[]
 }
 
-enum Currency { TRY USD }
+// Not: adında "cihaz" geçen kategoriler mağaza satışında "müşterinin cihazlarına ekle" seçeneğini açar (sitedeki kural isim tabanlı).
+model Brand {
+  id       String    @id @default(cuid())
+  name     String
+  products Product[]
+}
+
+model Unit {
+  id       String    @id @default(cuid())
+  name     String
+  decimals Int       @default(0) // miktar hassasiyeti
+  active   Boolean   @default(true)
+  products Product[]
+}
+
+enum Currency {
+  TRY
+  USD
+}
 
 model Product {
-  id            String    @id @default(cuid())
-  name          String
-  code          String?   @unique      // stok kodu
-  barcode       String?   @unique
-  unitId        String?
-  unit          Unit?     @relation(fields: [unitId], references: [id])
-  categoryId    String?
-  category      Category? @relation(fields: [categoryId], references: [id])
-  brandId       String?
-  brand         Brand?    @relation(fields: [brandId], references: [id])
-  shelf         String?               // stok rafı
-  purchasePrice Decimal?  @db.Decimal(14, 4)
-  purchaseCurrency Currency @default(TRY) // USD ise TL alış kur değişince yeniden hesaplanır
-  salePrice     Decimal?  @db.Decimal(14, 2)
-  vatRate       Int       @default(20)
-  pricesIncludeVat Boolean @default(true)
-  salesBonus    Decimal?  @db.Decimal(14, 2) // primli ürün: mağaza satışında satış primi
-  imageUrl      String?
-  deletedAt     DateTime?             // kullanılmış ürün soft-delete
+  id               String    @id @default(cuid())
+  name             String
+  code             String?   @unique // stok kodu
+  barcode          String?   @unique
+  unitId           String?
+  unit             Unit?     @relation(fields: [unitId], references: [id])
+  categoryId       String?
+  category         Category? @relation(fields: [categoryId], references: [id])
+  brandId          String?
+  brand            Brand?    @relation(fields: [brandId], references: [id])
+  shelf            String? // stok rafı
+  purchasePrice    Decimal?  @db.Decimal(14, 4)
+  purchaseCurrency Currency  @default(TRY) // USD ise TL alış kur değişince yeniden hesaplanır
+  salePrice        Decimal?  @db.Decimal(14, 2)
+  vatRate          Int       @default(20)
+  pricesIncludeVat Boolean   @default(true)
+  salesBonus       Decimal?  @db.Decimal(14, 2) // primli ürün: mağaza satışında satış primi
+  imageUrl         String?
+  deletedAt        DateTime? // kullanılmış ürün soft-delete
 }
 
-model Service {                        // /urunler/hizmetler
-  id                String   @id @default(cuid())
-  name              String
-  defaultPrice      Decimal? @db.Decimal(14, 2)
-  maintenanceMonths Int?                // dolu ise iş bitince bitiş+N ay bakım hatırlatması açılır
-  vatRate           Int      @default(20)
-  requiresNewAddress Boolean @default(false) // nakil / devir: söküm + yeni montaj adresi ister
-  active            Boolean  @default(true)
+// /urunler/hizmetler
+model Service {
+  id                 String      @id @default(cuid())
+  name               String
+  defaultPrice       Decimal?    @db.Decimal(14, 2)
+  maintenanceMonths  Int? // dolu ise iş bitince bitiş+N ay bakım hatırlatması açılır
+  vatRate            Int         @default(20)
+  requiresNewAddress Boolean     @default(false) // nakil / devir: söküm + yeni montaj adresi ister
+  active             Boolean     @default(true)
+  WorkOrder          WorkOrder[]
 }
 
-model ExchangeRate {                   // TCMB USD satış kuru 10:00 ve 16:00 cron + elle giriş
-  id        String   @id @default(cuid())
-  date      DateTime
-  usdTry    Decimal  @db.Decimal(12, 4)
-  source    String                     // "TCMB" | "MANUAL"
-  note      String?
+// TCMB USD satış kuru 10:00 ve 16:00 cron + elle giriş
+model ExchangeRate {
+  id          String   @id @default(cuid())
+  date        DateTime
+  usdTry      Decimal  @db.Decimal(12, 4)
+  source      String // "TCMB" | "MANUAL"
+  note        String?
   createdById String?
-  createdAt DateTime @default(now())
+  createdAt   DateTime @default(now())
 }
 
 // ───────────────────────── İş emri ─────────────────────────
 
-enum WorkOrderStatus { MERKEZ ATANAN YAPILDI TAMAMLANDI ERTELENDI IPTAL }
-enum InvoiceFlag { YOK FATURALANACAK CIHAZDA KESILDI FATURALANMAYACAK }
+enum WorkOrderStatus {
+  MERKEZ
+  ATANAN
+  YAPILDI
+  TAMAMLANDI
+  ERTELENDI
+  IPTAL
+}
+
+enum InvoiceFlag {
+  YOK
+  FATURALANACAK
+  CIHAZDA
+  KESILDI
+  FATURALANMAYACAK
+}
 
 model WorkOrder {
-  id             String          @id @default(cuid())
-  orderNo        Int             @unique  // YYYY + 4 hane sıra (ör. 20260001)
-  customerId     String
-  customer       Customer        @relation(fields: [customerId], references: [id])
-  partnerId      String?                  // müşteri partner müşterisiyse kopyalanır → partner işi
-  addressId      String?
-  addressSnapshot Json?                   // iş açıldığı andaki adres (adres silinse de görünür)
-  newAddressId   String?                  // nakil/devir: yeni montaj adresi
-  deviceId       String?
-  serviceId      String
-  service        Service         @relation(fields: [serviceId], references: [id])
-  technicianId   String?                  // null = Merkez havuzu
-  salespersonId  String?                  // iş başına prim alacak satıcı
-  createdById    String
-  status         WorkOrderStatus @default(MERKEZ)
-  plannedDate    DateTime?
-  description    String?
-  technicianNote String?
-  totalAmount    Decimal         @default(0) @db.Decimal(14, 2) // kalemlerin toplamı
-  invoiceFlag    InvoiceFlag     @default(YOK)
+  id                String           @id @default(cuid())
+  orderNo           Int              @unique // YYYY + 4 hane sıra (ör. 20260001)
+  customerId        String
+  customer          Customer         @relation(fields: [customerId], references: [id])
+  partnerId         String? // müşteri partner müşterisiyse kopyalanır → partner işi
+  addressId         String?
+  addressSnapshot   Json? // iş açıldığı andaki adres (adres silinse de görünür)
+  newAddressId      String? // nakil/devir: yeni montaj adresi
+  deviceId          String?
+  serviceId         String
+  service           Service          @relation(fields: [serviceId], references: [id])
+  technicianId      String? // null = Merkez havuzu
+  salespersonId     String? // iş başına prim alacak satıcı
+  createdById       String
+  status            WorkOrderStatus  @default(MERKEZ)
+  plannedDate       DateTime?
+  description       String?
+  technicianNote    String?
+  totalAmount       Decimal          @default(0) @db.Decimal(14, 2) // kalemlerin toplamı
+  invoiceFlag       InvoiceFlag      @default(YOK)
   externalInvoiceNo String?
-  saleId         String?                  // mağaza satışından açılan montaj işi
-  rentalId       String?                  // kiralama sözleşmesinden açılan bakım işi
-  reminderId     String?                  // periyodik bakımdan dönüşen iş
-  doneAt         DateTime?                // teknisyen "İşi bitir"
-  completedAt    DateTime?                // yetkili hakediş tanımlayıp tamamladı (kilit)
-  cancelReason   String?
-  doneLat        Float?
-  doneLng        Float?
-  items          WorkOrderItem[]
-  photos         WorkOrderPhoto[]
-  payments       Payment[]
-  earnings       Earning[]
-  history        WorkOrderEvent[]
-  createdAt      DateTime        @default(now())
+  saleId            String? // mağaza satışından açılan montaj işi
+  rentalId          String? // kiralama sözleşmesinden açılan bakım işi
+  reminderId        String? // periyodik bakımdan dönüşen iş
+  doneAt            DateTime? // teknisyen "İşi bitir"
+  completedAt       DateTime? // yetkili hakediş tanımlayıp tamamladı (kilit)
+  cancelReason      String?
+  doneLat           Float?
+  doneLng           Float?
+  items             WorkOrderItem[]
+  photos            WorkOrderPhoto[]
+  payments          Payment[]
+  earnings          Earning[]
+  history           WorkOrderEvent[]
+  createdAt         DateTime         @default(now())
 }
 
 model WorkOrderItem {
   id          String    @id @default(cuid())
   workOrderId String
   workOrder   WorkOrder @relation(fields: [workOrderId], references: [id], onDelete: Cascade)
-  productId   String?                   // ürünse teknisyen araç deposundan düşer
+  productId   String? // ürünse teknisyen araç deposundan düşer
   serviceId   String?
   name        String
   quantity    Decimal   @db.Decimal(14, 3)
@@ -279,19 +355,26 @@ model WorkOrderItem {
   fromSale    Boolean   @default(false) // satış montajında gelen ürün: ücretsiz, değiştirilemez
 }
 
-enum PhotoType { KURULUM MONTAJ FILTRE_DEGISIMI DIGER }
-
-model WorkOrderPhoto {                 // en az 1, en çok 4
-  id          String    @id @default(cuid())
-  workOrderId String
-  workOrder   WorkOrder @relation(fields: [workOrderId], references: [id], onDelete: Cascade)
-  type        PhotoType
-  url         String
-  uploadedById String
-  createdAt   DateTime  @default(now())
+enum PhotoType {
+  KURULUM
+  MONTAJ
+  FILTRE_DEGISIMI
+  DIGER
 }
 
-model WorkOrderEvent {                 // iş geçmişi: atama, erteleme (neden+tarih), iptal, düzeltme, kalem değişikliği
+// en az 1, en çok 4
+model WorkOrderPhoto {
+  id           String    @id @default(cuid())
+  workOrderId  String
+  workOrder    WorkOrder @relation(fields: [workOrderId], references: [id], onDelete: Cascade)
+  type         PhotoType
+  url          String
+  uploadedById String
+  createdAt    DateTime  @default(now())
+}
+
+// iş geçmişi: atama, erteleme (neden+tarih), iptal, düzeltme, kalem değişikliği
+model WorkOrderEvent {
   id          String    @id @default(cuid())
   workOrderId String
   workOrder   WorkOrder @relation(fields: [workOrderId], references: [id], onDelete: Cascade)
@@ -303,137 +386,221 @@ model WorkOrderEvent {                 // iş geçmişi: atama, erteleme (neden+
 
 // ───────────────────────── Para: kasa, tahsilat, alacak, hakediş ─────────────────────────
 
-enum CashboxType { MERKEZ BANKA TEKNISYEN PARTNER }
-enum PaymentMethod { NAKIT KART HAVALE DIGER ACIK_HESAP ONLINE }
-
-model Cashbox {
-  id         String      @id @default(cuid())
-  type       CashboxType
-  name       String
-  iban       String?
-  technicianId String?   @unique
-  technician User?       @relation("TechCashbox", fields: [technicianId], references: [id])
-  partnerId  String?     @unique
-  partner    Partner?    @relation(fields: [partnerId], references: [id])
-  movements  CashMovement[]
-  periods    CashPeriod[]
+enum CashboxType {
+  MERKEZ
+  BANKA
+  TEKNISYEN
+  PARTNER
 }
 
-model PosDevice {                      // /ayarlar/odeme: POS cihazı → hangi banka hesabına yatar
-  id        String @id @default(cuid())
-  name      String
-  bankBoxId String
+enum PaymentMethod {
+  NAKIT
+  KART
+  HAVALE
+  DIGER
+  ACIK_HESAP
+  ONLINE
+}
+
+model Cashbox {
+  id           String         @id @default(cuid())
+  type         CashboxType
+  name         String
+  iban         String?
+  technicianId String?        @unique
+  technician   User?          @relation("TechCashbox", fields: [technicianId], references: [id])
+  partnerId    String?        @unique
+  partner      Partner?       @relation(fields: [partnerId], references: [id])
+  movements    CashMovement[]
+  periods      CashPeriod[]
+}
+
+enum CurrencyCode {
+  TRY
+  USD
+  EUR
+  GBP
+}
+
+// /ayarlar/odeme — her hesap aynı zamanda bir banka bakiyesi (/finans/kasalar/banka/<id>)
+model BankAccount {
+  id              String         @id @default(cuid())
+  bankName        String // ör. "<Banka> POS"
+  branch          String?
+  holder          String?
+  currency        CurrencyCode   @default(TRY)
+  accountNo       String?
+  iban            String?
+  showOnDocuments Boolean        @default(true) // teklif/servis formunda göster
+  isDefault       Boolean        @default(false)
+  note            String?
+  posDevices      PosDevice[]
+  movements       CashMovement[]
+}
+
+// /ayarlar/odeme: POS cihazı → hangi banka hesabına yatar
+model PosDevice {
+  id            String      @id @default(cuid())
+  name          String
+  bankAccountId String
+  bankAccount   BankAccount @relation(fields: [bankAccountId], references: [id])
+  terminalNo    String?
+  note          String?
 }
 
 model CashMovement {
-  id         String   @id @default(cuid())
-  cashboxId  String
-  cashbox    Cashbox  @relation(fields: [cashboxId], references: [id])
-  amount     Decimal  @db.Decimal(14, 2)   // + giriş, − çıkış
-  method     PaymentMethod
-  kind       String   // TAHSILAT, TESLIM, TRANSFER, HAKEDIS_ODEME, GIDER, GELIR, PROJE, ODESME, IADE...
-  refType    String?  // WorkOrder | Sale | RentalInstallment | Project | Earning | LedgerItem | PartnerSettlement
-  refId      String?
-  note       String?
-  userId     String?
-  createdAt  DateTime @default(now())
+  id            String        @id @default(cuid())
+  cashboxId     String? // kasa VEYA banka hesabı
+  cashbox       Cashbox?      @relation(fields: [cashboxId], references: [id])
+  bankAccountId String?
+  bankAccount   BankAccount?  @relation(fields: [bankAccountId], references: [id])
+  amount        Decimal       @db.Decimal(14, 2) // + giriş, − çıkış
+  method        PaymentMethod
+  kind          String // TAHSILAT, TESLIM, TRANSFER, HAKEDIS_ODEME, GIDER, GELIR, PROJE, ODESME, IADE...
+  refType       String? // WorkOrder | Sale | RentalInstallment | Project | Earning | LedgerItem | PartnerSettlement
+  refId         String?
+  note          String?
+  userId        String?
+  createdAt     DateTime      @default(now())
 }
 
-model CashPeriod {                     // merkez/partner kasası "dönemi kapat"; geri alınabilir
-  id        String   @id @default(cuid())
+// merkez/partner kasası "dönemi kapat"; geri alınabilir
+model CashPeriod {
+  id        String    @id @default(cuid())
   cashboxId String
-  cashbox   Cashbox  @relation(fields: [cashboxId], references: [id])
+  cashbox   Cashbox   @relation(fields: [cashboxId], references: [id])
   from      DateTime
   to        DateTime
-  expected  Decimal  @db.Decimal(14, 2)
-  counted   Decimal? @db.Decimal(14, 2)
+  expected  Decimal   @db.Decimal(14, 2)
+  counted   Decimal?  @db.Decimal(14, 2)
   note      String?
   undoneAt  DateTime?
 }
 
-model Payment {                        // müşteriden tahsilat (iş emri / satış)
-  id          String        @id @default(cuid())
-  workOrderId String?
-  workOrder   WorkOrder?    @relation(fields: [workOrderId], references: [id])
-  saleId      String?
-  sale        Sale?         @relation(fields: [saleId], references: [id])
-  amount      Decimal       @db.Decimal(14, 2)
-  method      PaymentMethod
-  cashboxId   String?
-  posDeviceId String?
-  collectedByPartner Boolean @default(false) // partner işinde kalanı partner tahsil eder
-  note        String?
-  reversedAt  DateTime?                 // düzeltmede geri alınır
-  createdById String
-  createdAt   DateTime      @default(now())
+// müşteriden tahsilat (iş emri / satış)
+model Payment {
+  id                 String        @id @default(cuid())
+  workOrderId        String?
+  workOrder          WorkOrder?    @relation(fields: [workOrderId], references: [id])
+  saleId             String?
+  sale               Sale?         @relation(fields: [saleId], references: [id])
+  amount             Decimal       @db.Decimal(14, 2)
+  method             PaymentMethod
+  cashboxId          String?
+  posDeviceId        String?
+  collectedByPartner Boolean       @default(false) // partner işinde kalanı partner tahsil eder
+  note               String?
+  reversedAt         DateTime? // düzeltmede geri alınır
+  createdById        String
+  createdAt          DateTime      @default(now())
 }
 
-model PaymentLink {                    // Ödeal / PayTR / iyzico kartla ödeme linki
-  id         String   @id @default(cuid())
-  customerId String
-  provider   String
-  token      String   @unique
-  expiresAt  DateTime
-  status     String   // ACIK, ODENDI, IPTAL, SURESI_DOLDU
-  paidAmount Decimal? @db.Decimal(14, 2)
-  createdAt  DateTime @default(now())
+enum PaymentProvider {
+  ODEAL
+  PAYTR
+  IYZICO
 }
 
-enum EarningType { IS_EMRI SATICI_PRIMI SATIS_PRIMI FIRMA_PAYI }
-enum EarningStatus { BEKLIYOR ODENDI }
+enum OnlinePaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  CANCELLED
+  EXPIRED
+}
 
-model Earning {                        // hakediş
+// online tahsilat: müşteriye ödeme linki (3D Secure sağlayıcı sayfası)
+model PaymentLink {
+  id                String              @id @default(cuid())
+  provider          PaymentProvider
+  customerId        String
+  workOrderId       String?
+  amount            Decimal             @db.Decimal(14, 2)
+  token             String              @unique
+  expiresAt         DateTime // sağlayıcı ayarındaki link geçerlilik günü (vars. 15)
+  status            OnlinePaymentStatus @default(PENDING)
+  providerPaymentNo String? // "Ödeme no" sütunu
+  bankAccountId     String? // tahsilatın yazılacağı banka hesabı
+  paidAt            DateTime?
+  createdAt         DateTime            @default(now())
+}
+
+enum EarningType {
+  IS_EMRI
+  SATICI_PRIMI
+  SATIS_PRIMI
+  FIRMA_PAYI
+}
+
+enum EarningStatus {
+  BEKLIYOR
+  ODENDI
+}
+
+// hakediş
+model Earning {
   id          String        @id @default(cuid())
   type        EarningType
-  userId      String?                    // teknisyen / satıcı (FIRMA_PAYI'nda null)
-  partnerId   String?                    // FIRMA_PAYI: partnerden alınacak pay
+  userId      String? // teknisyen / satıcı (FIRMA_PAYI'nda null)
+  partnerId   String? // FIRMA_PAYI: partnerden alınacak pay
   workOrderId String?
   workOrder   WorkOrder?    @relation(fields: [workOrderId], references: [id])
   saleId      String?
-  lines       Json                       // [{serviceId|customLabel, amount}] — "özel alan": yol, fazla mesai
+  lines       EarningLine[] // işlem geçmişinde ayrı "Hakediş satırı" kaydı görünüyor
   amount      Decimal       @db.Decimal(14, 2)
   status      EarningStatus @default(BEKLIYOR)
   paidAt      DateTime?
-  paidFrom    String?                    // MERKEZ | BANKA:<id> | MAHSUP (teknisyenin kendi kasasından)
-  history     Json?                      // düzeltme/geri alma sebepleri
+  paidFrom    String? // MERKEZ | BANKA:<id> | MAHSUP (teknisyenin kendi kasasından)
+  history     Json? // düzeltme/geri alma sebepleri
   createdAt   DateTime      @default(now())
 }
 
-model LedgerItem {                     // /finans/gelir-gider: gider/borç ve diğer gelir/alacak kalemleri
-  id         String    @id @default(cuid())
-  direction  String                      // GIDER | GELIR
-  title      String
-  amount     Decimal   @db.Decimal(14, 2)
+model EarningLine {
+  id        String  @id @default(cuid())
+  earningId String
+  earning   Earning @relation(fields: [earningId], references: [id], onDelete: Cascade)
+  serviceId String? // hizmet bazlı satır
+  label     String // "özel alan": yol, fazla mesai vb.
+  amount    Decimal @db.Decimal(14, 2)
+}
+
+// /finans/gelir-gider: gider/borç ve diğer gelir/alacak kalemleri
+model LedgerItem {
+  id          String    @id @default(cuid())
+  direction   String // GIDER | GELIR
+  title       String
+  amount      Decimal   @db.Decimal(14, 2)
   description String?
-  month      String                      // "2026-12"
-  dueDate    DateTime?                   // gelirde beklenen tarih
-  recurring  Boolean   @default(false)   // "Bu aya aktar"
-  settledAt  DateTime?                   // Ödendi / Tahsil edildi
-  cashboxId  String?                     // null + settled = yalnız işaretlendi, kasaya işlenmedi
+  month       String // "2026-12"
+  dueDate     DateTime? // gelirde beklenen tarih
+  recurring   Boolean   @default(false) // "Bu aya aktar"
+  settledAt   DateTime? // Ödendi / Tahsil edildi
+  cashboxId   String? // null + settled = yalnız işaretlendi, kasaya işlenmedi
 }
 
 // ───────────────────────── Partner ─────────────────────────
 
 model Partner {
-  id              String   @id @default(cuid())
-  name            String
-  city            String?
-  phone           String?
-  email           String?                // hesap özeti e-postası
-  note            String?
-  autoStockTransfer Boolean @default(false)
-  customers       Customer[]
-  users           User[]
-  cashbox         Cashbox?
-  warehouse       Warehouse? @relation("PartnerWarehouse")
-  settlements     PartnerSettlement[]
+  id                String              @id @default(cuid())
+  name              String
+  city              String?
+  phone             String?
+  email             String? // hesap özeti e-postası
+  note              String?
+  autoStockTransfer Boolean             @default(false)
+  customers         Customer[]
+  users             User[]
+  cashbox           Cashbox?
+  warehouse         Warehouse?          @relation("PartnerWarehouse")
+  settlements       PartnerSettlement[]
 }
 
-model PartnerSettlement {              // ödeşme kaydı
+// ödeşme kaydı
+model PartnerSettlement {
   id        String   @id @default(cuid())
   partnerId String
   partner   Partner  @relation(fields: [partnerId], references: [id])
-  direction String                       // BIZ_ODEDIK | BIZ_ALDIK
+  direction String // BIZ_ODEDIK | BIZ_ALDIK
   amount    Decimal  @db.Decimal(14, 2)
   cashboxId String
   note      String?
@@ -442,54 +609,66 @@ model PartnerSettlement {              // ödeşme kaydı
 
 // ───────────────────────── Stok ─────────────────────────
 
-enum WarehouseType { MERKEZ SUBE ARAC PARTNER }
-enum StockOwner { FIRMA PARTNER }
-
-model Warehouse {
-  id          String        @id @default(cuid())
-  type        WarehouseType
-  name        String
-  branchId    String?
-  branch      Branch?       @relation(fields: [branchId], references: [id])
-  vanOwnerId  String?       @unique
-  vanOwner    User?         @relation("VanOwner", fields: [vanOwnerId], references: [id])
-  partnerId   String?       @unique
-  partner     Partner?      @relation("PartnerWarehouse", fields: [partnerId], references: [id])
-  levels      StockLevel[]
+enum WarehouseType {
+  MERKEZ
+  SUBE
+  ARAC
+  PARTNER
 }
 
-model StockLevel {                     // ürün × depo × sahip → miktar (eksiye düşebilir)
-  id          String     @id @default(cuid())
-  productId   String
-  warehouseId String
-  warehouse   Warehouse  @relation(fields: [warehouseId], references: [id])
-  owner       StockOwner
+enum StockOwner {
+  FIRMA
+  PARTNER
+}
+
+model Warehouse {
+  id         String        @id @default(cuid())
+  type       WarehouseType
+  name       String
+  branchId   String?
+  branch     Branch?       @relation(fields: [branchId], references: [id])
+  vanOwnerId String?       @unique
+  vanOwner   User?         @relation("VanOwner", fields: [vanOwnerId], references: [id])
+  partnerId  String?       @unique
+  partner    Partner?      @relation("PartnerWarehouse", fields: [partnerId], references: [id])
+  levels     StockLevel[]
+}
+
+// ürün × depo × sahip → miktar (eksiye düşebilir)
+model StockLevel {
+  id             String     @id @default(cuid())
+  productId      String
+  warehouseId    String
+  warehouse      Warehouse  @relation(fields: [warehouseId], references: [id])
+  owner          StockOwner
   ownerPartnerId String?
-  quantity    Decimal    @db.Decimal(14, 3)
+  quantity       Decimal    @db.Decimal(14, 3)
+
   @@unique([productId, warehouseId, owner, ownerPartnerId])
 }
 
 model StockMovement {
-  id          String   @id @default(cuid())
-  productId   String
-  warehouseId String
-  owner       StockOwner
+  id             String     @id @default(cuid())
+  productId      String
+  warehouseId    String
+  owner          StockOwner
   ownerPartnerId String?
-  quantity    Decimal  @db.Decimal(14, 3)   // + giriş, − çıkış
-  kind        String   // GIRIS, CIKIS, TRANSFER_CIKIS, TRANSFER_GIRIS, SATIS, IS_EMRI, PROJE, FATURA, ODUNC, ODUNC_KAPAT, SAYIM, IPTAL
-  manual      Boolean  @default(false)      // yalnız elle yapılanlar silinebilir
-  refType     String?
-  refId       String?
-  note        String?
-  userId      String?
-  createdAt   DateTime @default(now())
+  quantity       Decimal    @db.Decimal(14, 3) // + giriş, − çıkış
+  kind           String // GIRIS, CIKIS, TRANSFER_CIKIS, TRANSFER_GIRIS, SATIS, IS_EMRI, PROJE, FATURA, ODUNC, ODUNC_KAPAT, SAYIM, IPTAL
+  manual         Boolean    @default(false) // yalnız elle yapılanlar silinebilir
+  refType        String?
+  refId          String?
+  note           String?
+  userId         String?
+  createdAt      DateTime   @default(now())
 }
 
-model PartnerLoan {                    // partnere ödünç verilen firma malı
-  id          String   @id @default(cuid())
+// partnere ödünç verilen firma malı
+model PartnerLoan {
+  id          String    @id @default(cuid())
   partnerId   String
   productId   String
-  quantity    Decimal  @db.Decimal(14, 3)
+  quantity    Decimal   @db.Decimal(14, 3)
   workOrderId String?
   closedAt    DateTime?
 }
@@ -497,84 +676,99 @@ model PartnerLoan {                    // partnere ödünç verilen firma malı
 // ───────────────────────── Mağaza satışı ─────────────────────────
 
 model Sale {
-  id          String    @id @default(cuid())
-  saleNo      Int       @unique
-  customerId  String?                     // null = perakende müşteri (borç bırakılamaz)
-  customer    Customer? @relation(fields: [customerId], references: [id])
-  sellerId    String
-  total       Decimal   @db.Decimal(14, 2)
-  discount    Decimal   @default(0) @db.Decimal(14, 2)
-  note        String?
-  cancelledAt DateTime?
+  id           String     @id @default(cuid())
+  saleNo       Int        @unique
+  customerId   String? // null = perakende müşteri (borç bırakılamaz)
+  customer     Customer?  @relation(fields: [customerId], references: [id])
+  sellerId     String
+  total        Decimal    @db.Decimal(14, 2)
+  discount     Decimal    @default(0) @db.Decimal(14, 2)
+  note         String?
+  cancelledAt  DateTime?
   cancelReason String?
-  lines       SaleLine[]
-  payments    Payment[]
-  createdAt   DateTime  @default(now())
+  lines        SaleLine[]
+  payments     Payment[]
+  createdAt    DateTime   @default(now())
 }
 
 model SaleLine {
-  id         String  @id @default(cuid())
-  saleId     String
-  sale       Sale    @relation(fields: [saleId], references: [id], onDelete: Cascade)
-  productId  String
-  quantity   Decimal @db.Decimal(14, 3)
-  unitPrice  Decimal @db.Decimal(14, 2)
-  discount   Decimal @default(0) @db.Decimal(14, 2)
+  id          String  @id @default(cuid())
+  saleId      String
+  sale        Sale    @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  productId   String
+  quantity    Decimal @db.Decimal(14, 3)
+  unitPrice   Decimal @db.Decimal(14, 2)
+  discount    Decimal @default(0) @db.Decimal(14, 2)
   addAsDevice Boolean @default(false)
 }
 
 // ───────────────────────── Teklif ─────────────────────────
 
-enum QuoteStatus { TASLAK GONDERILDI KABUL RED }
+enum QuoteStatus {
+  TASLAK
+  GONDERILDI
+  KABUL
+  RED
+}
 
 model Quote {
-  id           String      @id @default(cuid())
-  quoteNo      Int         @unique
-  customerId   String?                    // kayıtlı müşteri veya elle girilen bilgiler
-  manualCustomer Json?                    // ad, telefon, adres, vergi dairesi/no
-  subject      String?
-  validUntil   DateTime?
-  pricesIncludeVat Boolean @default(true)
-  generalDiscount Decimal  @default(0) @db.Decimal(14, 2)
-  notes        String?                    // PDF altı notlar ve koşullar
-  status       QuoteStatus @default(TASLAK)
-  lines        QuoteLine[]
-  createdAt    DateTime    @default(now())
+  id               String      @id @default(cuid())
+  quoteNo          Int         @unique
+  customerId       String? // kayıtlı müşteri veya elle girilen bilgiler
+  manualCustomer   Json? // ad, telefon, adres, vergi dairesi/no
+  subject          String?
+  validUntil       DateTime?
+  pricesIncludeVat Boolean     @default(true)
+  generalDiscount  Decimal     @default(0) @db.Decimal(14, 2)
+  notes            String? // PDF altı notlar ve koşullar
+  status           QuoteStatus @default(TASLAK)
+  lines            QuoteLine[]
+  createdAt        DateTime    @default(now())
 }
 
 model QuoteLine {
-  id         String  @id @default(cuid())
-  quoteId    String
-  quote      Quote   @relation(fields: [quoteId], references: [id], onDelete: Cascade)
-  sort       Int
-  productId  String?                       // null = "özel satır"
-  name       String
-  quantity   Decimal @db.Decimal(14, 3)
-  unit       String?
-  unitPrice  Decimal @db.Decimal(14, 2)
-  vatRate    Int
+  id          String  @id @default(cuid())
+  quoteId     String
+  quote       Quote   @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  sort        Int
+  productId   String? // null = "özel satır"
+  name        String
+  quantity    Decimal @db.Decimal(14, 3)
+  unit        String?
+  unitPrice   Decimal @db.Decimal(14, 2)
+  vatRate     Int
   discountPct Decimal @default(0) @db.Decimal(5, 2)
 }
 
 // ───────────────────────── Kiralama ─────────────────────────
 
-enum RentalStatus { AKTIF SONA_ERDI IPTAL }
-enum InstallmentStatus { ODENMEDI KISMI ODENDI } // GECIKTI türetilir (vade < bugün ve ödenmemiş)
+enum RentalStatus {
+  AKTIF
+  SONA_ERDI
+  IPTAL
+}
+
+// GECIKTI türetilir (vade < bugün ve ödenmemiş)
+enum InstallmentStatus {
+  ODENMEDI
+  KISMI
+  ODENDI
+}
 
 model RentalContract {
-  id              String       @id @default(cuid())
-  customerId      String
-  customer        Customer     @relation(fields: [customerId], references: [id])
-  startDate       DateTime
-  months          Int
-  paymentDay      Int          // ayın kaçı
-  monthlyFee      Decimal      @db.Decimal(14, 2)
-  deposit         Decimal?     @db.Decimal(14, 2)
+  id                String              @id @default(cuid())
+  customerId        String
+  customer          Customer            @relation(fields: [customerId], references: [id])
+  startDate         DateTime
+  months            Int
+  paymentDay        Int // ayın kaçı
+  monthlyFee        Decimal             @db.Decimal(14, 2)
+  deposit           Decimal?            @db.Decimal(14, 2)
   maintenanceMonths Int?
-  notes           String?
-  status          RentalStatus @default(AKTIF)
-  items           Json         // [{productId|manualName, serialNo, qty}]
-  installments    RentalInstallment[]
+  notes             String?
+  status            RentalStatus        @default(AKTIF)
+  items             Json // [{productId|manualName, serialNo, qty}]
+  installments      RentalInstallment[]
 }
 
 model RentalInstallment {
@@ -589,37 +783,48 @@ model RentalInstallment {
 
 // ───────────────────────── Proje ─────────────────────────
 
-enum ProjectStatus { DEVAM TAMAMLANDI IPTAL }
-enum ProjectItemType { URUN_SAT URUN_KULLAN ISCILIK MASRAF TASERON }
+enum ProjectStatus {
+  DEVAM
+  TAMAMLANDI
+  IPTAL
+}
+
+enum ProjectItemType {
+  URUN_SAT
+  URUN_KULLAN
+  ISCILIK
+  MASRAF
+  TASERON
+}
 
 model Project {
-  id          String        @id @default(cuid())
+  id          String              @id @default(cuid())
   customerId  String
-  customer    Customer      @relation(fields: [customerId], references: [id])
+  customer    Customer            @relation(fields: [customerId], references: [id])
   name        String
   startDate   DateTime
   endDate     DateTime?
   details     String?
-  status      ProjectStatus @default(DEVAM)
+  status      ProjectStatus       @default(DEVAM)
   items       ProjectItem[]
   collections ProjectCollection[]
 }
 
 model ProjectItem {
-  id          String          @id @default(cuid())
-  projectId   String
-  project     Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  type        ProjectItemType
-  productId   String?
-  warehouseId String?                     // "Hangi depodan düşsün?"
-  description String?
-  subcontractor String?                   // TASERON için zorunlu
-  quantity    Decimal         @db.Decimal(14, 3)
-  unitPrice   Decimal         @db.Decimal(14, 2)
-  unitCost    Decimal?        @db.Decimal(14, 2)
-  date        DateTime
-  note        String?
-  paidFromCashboxId String?               // MASRAF/TASERON "Ödendi"; geri alınabilir
+  id                String          @id @default(cuid())
+  projectId         String
+  project           Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  type              ProjectItemType
+  productId         String?
+  warehouseId       String? // "Hangi depodan düşsün?"
+  description       String?
+  subcontractor     String? // TASERON için zorunlu
+  quantity          Decimal         @db.Decimal(14, 3)
+  unitPrice         Decimal         @db.Decimal(14, 2)
+  unitCost          Decimal?        @db.Decimal(14, 2)
+  date              DateTime
+  note              String?
+  paidFromCashboxId String? // MASRAF/TASERON "Ödendi"; geri alınabilir
 }
 
 model ProjectCollection {
@@ -634,163 +839,441 @@ model ProjectCollection {
 
 // ───────────────────────── Periyodik bakım, görev, potansiyel ─────────────────────────
 
-enum ReminderStatus { ACIK IS_EMRINE_DONUSTU KAPATILDI }
+// eski adlar: ACIK IS_EMRINE_DONUSTU KAPATILDI
+enum ReminderStatus {
+  OPEN
+  CONVERTED
+  CLOSED
+}
 
 model MaintenanceReminder {
-  id          String         @id @default(cuid())
-  customerId  String
-  customer    Customer       @relation(fields: [customerId], references: [id])
-  addressId   String?                    // aynı adreste tek açık hatırlatma
-  dueDate     DateTime
-  note        String?
-  status      ReminderStatus @default(ACIK)
-  closeReason String?
-  sourceWorkOrderId String?
+  id                   String                @id @default(cuid())
+  customerId           String
+  customer             Customer              @relation(fields: [customerId], references: [id])
+  addressId            String? // aynı adreste tek açık hatırlatma
+  dueDate              DateTime
+  note                 String?
+  status               ReminderStatus        @default(OPEN)
+  closeReason          String?
+  sourceWorkOrderId    String?
   convertedWorkOrderId String?
-  lastSmsAt   DateTime?
-  callNotes   Json?                      // [{result: ULASILAMADI|DUSUNECEK|ISTEMIYOR|ALACAK, note, at, userId}]
+  lastSmsAt            DateTime?
+  callNotes            MaintenanceCallNote[]
 }
 
-enum TaskStatus { ACIK TAMAMLANDI }
+// Ulaşılamadı | Düşünecek / tekrar aranacak | İstemiyor | Alacak
+enum MaintenanceCallResult {
+  NO_ANSWER
+  THINKING
+  NOT_INTERESTED
+  WILL_BUY
+}
 
+model MaintenanceCallNote {
+  id             String                @id @default(cuid())
+  reminderId     String
+  reminder       MaintenanceReminder   @relation(fields: [reminderId], references: [id], onDelete: Cascade)
+  userId         String
+  result         MaintenanceCallResult
+  note           String?
+  callbackTaskId String? // "Tekrar ara" tarihi → Task açılır
+  createdAt      DateTime              @default(now())
+}
+
+// URL: ?durum=OPEN|DONE|CANCELLED (Silinen = CANCELLED)
+enum TaskStatus {
+  OPEN
+  DONE
+  CANCELLED
+}
+
+enum TaskSource {
+  MANUAL
+  MAINTENANCE
+  LEAD_APPOINTMENT
+}
+
+enum TaskCallResult {
+  TALKED
+  NO_ANSWER
+  BUSY_CALLBACK
+  THINKING
+  POSITIVE
+  NEGATIVE
+}
+
+// /gorevler
 model Task {
-  id          String     @id @default(cuid())
-  title       String
-  description String?
-  dueAt       DateTime?
-  assigneeId  String
-  createdById String
-  customerId  String?
-  customer    Customer?  @relation(fields: [customerId], references: [id])
-  leadId      String?
-  status      TaskStatus @default(ACIK)
-  callResult  String?
-  postponedTo DateTime?
+  id                    String         @id @default(cuid())
+  title                 String // "Ne yapılacak" (hazır: Müşteriyi tekrar ara, Bakım için ara, Teklif için ara, Tahsilat için ara, Memnuniyet araması)
+  note                  String?
+  dueAt                 DateTime // "Ne zaman"
+  assigneeId            String // "Kime"
+  createdById           String
+  customerId            String?
+  customer              Customer?      @relation(fields: [customerId], references: [id])
+  source                TaskSource     @default(MANUAL)
+  maintenanceReminderId String?
+  leadId                String?
+  status                TaskStatus     @default(OPEN)
+  completedAt           DateTime?
+  activities            TaskActivity[]
+  createdAt             DateTime       @default(now())
 }
 
-model LeadList { id String @id @default(cuid()) name String leads Lead[] createdAt DateTime @default(now()) }
+// "Görüşmeyi kaydet" ve geçmiş
+model TaskActivity {
+  id          String          @id @default(cuid())
+  taskId      String
+  task        Task            @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  userId      String
+  result      TaskCallResult?
+  note        String?
+  postponedTo DateTime? // Yarın | 2 gün sonra | 1 hafta sonra | +1 gün
+  createdAt   DateTime        @default(now())
+}
 
-model Lead {                           // potansiyel müşteri (dış arama)
+model LeadList {
   id          String   @id @default(cuid())
-  listId      String?
-  list        LeadList? @relation(fields: [listId], references: [id])
-  name        String
-  phone       String
-  district    String?
-  assigneeId  String?
-  result      String?  // ör. ULASILAMADI, ILGILENMIYOR, TEKRAR_ARA, RANDEVU, MUSTERI_OLDU
-  customerId  String?  // müşteriye çevrildiyse
-  history     Json?
+  name        String // boşsa dosya adı
+  createdById String
+  leads       Lead[]
+  createdAt   DateTime @default(now())
+}
+
+// URL ?durum= değerleri
+enum LeadStatus {
+  NEW
+  NO_ANSWER
+  CALLBACK
+  NOT_INTERESTED
+  WRONG_NUMBER
+  APPOINTMENT
+  CUSTOMER
+}
+
+// potansiyel müşteri (dış arama) — /musteriler/potansiyel
+model Lead {
+  id           String         @id @default(cuid())
+  listId       String
+  list         LeadList       @relation(fields: [listId], references: [id], onDelete: Cascade)
+  companyName  String // Firma adı ya da Ad Soyad
+  phone        String
+  otherPhones  String?
+  email        String?
+  website      String?
+  category     String?
+  address      String?
+  neighborhood String?
+  district     String?
+  province     String?
+  lat          Float?
+  lng          Float?
+  assigneeId   String? // "Kimler arayacak" eşit dağıtım; null = kimseye verilmemiş
+  status       LeadStatus     @default(NEW)
+  attempts     Int            @default(0) // "Deneme" sütunu
+  lastCallAt   DateTime?
+  callbackAt   DateTime?
+  customerId   String? // müşteriye çevrildiyse
+  activities   LeadActivity[]
+}
+
+model LeadActivity {
+  id        String      @id @default(cuid())
+  leadId    String
+  lead      Lead        @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  userId    String
+  result    LeadStatus?
+  note      String?
+  createdAt DateTime    @default(now())
 }
 
 // ───────────────────────── Fatura ─────────────────────────
 
-enum InvoiceKind { E_FATURA E_ARSIV }
-enum InvoiceType { SATIS IADE ISTISNA TEVKIFAT IHRAC_KAYITLI }
-enum InvoiceStatus { TASLAK KESILDI IPTAL HATA }
+enum InvoiceKind {
+  EFATURA
+  EARSIV
+}
+
+enum InvoiceType {
+  SATIS
+  IADE
+  ISTISNA
+  TEVKIFAT
+  IHRAC_KAYITLI
+}
+
+// URL'de ?durum=SENT|ERROR|CANCELLED görüldü
+enum InvoiceStatus {
+  DRAFT
+  SENT
+  ERROR
+  CANCELLED
+}
 
 model Invoice {
-  id          String        @id @default(cuid())
-  direction   String                     // GIDEN | GELEN
-  kind        InvoiceKind?               // alıcı GİB e-Fatura listesindeyse e-Fatura, değilse e-Arşiv (otomatik)
-  type        InvoiceType   @default(SATIS)
-  status      InvoiceStatus @default(TASLAK)
-  invoiceNo   String?
-  uuid        String?                    // ETTN
-  customerId  String?
-  customer    Customer?     @relation(fields: [customerId], references: [id])
-  workOrderIds String[]
-  saleId      String?
-  lines       Json
-  totals      Json
-  pdfUrl      String?
-  responseStatus String?                 // gelen ticari: KABUL | RED (8 gün içinde)
-  issuedAt    DateTime?
-  createdAt   DateTime      @default(now())
+  id             String        @id @default(cuid())
+  direction      String // GIDEN | GELEN
+  kind           InvoiceKind? // alıcı GİB e-Fatura listesindeyse e-Fatura, değilse e-Arşiv (otomatik)
+  type           InvoiceType   @default(SATIS)
+  status         InvoiceStatus @default(DRAFT)
+  invoiceNo      String?
+  uuid           String? // ETTN
+  customerId     String?
+  customer       Customer?     @relation(fields: [customerId], references: [id])
+  workOrderIds   String[]
+  saleId         String?
+  lines          Json
+  totals         Json
+  pdfUrl         String?
+  responseStatus String? // gelen ticari: KABUL | RED (8 gün içinde)
+  issuedAt       DateTime?
+  createdAt      DateTime      @default(now())
 }
 
 // ───────────────────────── Santral, SMS ─────────────────────────
 
+// /santral/ayarlar (bulut santral, NCVAV)
+model PbxSetting {
+  id                  String    @id @default(cuid())
+  provider            String    @default("NCVAV")
+  apiUrl              String
+  token               String // gizli
+  callerLine          String? // arayan hat
+  isActive            Boolean   @default(false)
+  webhookRegisteredAt DateTime?
+  lastSyncAt          DateTime?
+}
+
 model Call {
+  id                  String    @id @default(cuid())
+  externalId          String?   @unique
+  direction           String // IN | OUT (cevapsız = IN && !answered)
+  line                String?
+  fromNumber          String
+  toNumber            String
+  customerId          String?
+  customer            Customer? @relation(fields: [customerId], references: [id])
+  workOrderId         String?
+  startedAt           DateTime
+  ringSeconds         Int?
+  talkSeconds         Int?
+  answered            Boolean   @default(false)
+  answeredByUserId    String?
+  ringingUserIds      String[]
+  recordingUrl        String?
+  topic               String? // arayan penceresinde seçilen konu
+  note                String?
+  callbackDoneAt      DateTime? // geri arama listesi
+  callbackClaimedById String?
+}
+
+model CallRecordingListen {
+  id     String   @id @default(cuid())
+  callId String
+  userId String
+  at     DateTime @default(now())
+}
+
+// /santral/bakim-aramalari ve /santral/memnuniyet listeleri
+model CallTask {
   id          String    @id @default(cuid())
-  direction   String                     // GELEN | GIDEN | CEVAPSIZ
-  phone       String
-  customerId  String?
-  customer    Customer? @relation(fields: [customerId], references: [id])
-  userId      String?
+  kind        String // MAINTENANCE | SATISFACTION
+  customerId  String
   workOrderId String?
-  startedAt   DateTime
-  durationSec Int?
-  recordingUrl String?
-  topic       String?                    // arayan penceresinde seçilen konu
-  calledBack  Boolean   @default(false)
+  dueAt       DateTime
+  attempts    Int       @default(0)
+  result      String? // APPOINTMENT|CALL_LATER|UNREACHABLE|DECLINED|SATISFIED|PROBLEM|REFUSED
+  score       Int? // memnuniyet 1–5
+  note        String?
+  nextCallAt  DateTime?
+  closedAt    DateTime?
+  userId      String?
 }
 
-model CallListEntry {                  // bakım / memnuniyet arama listelerinin sonuçları
-  id         String   @id @default(cuid())
-  listType   String                      // BAKIM | MEMNUNIYET
-  customerId String
-  refId      String?                     // reminderId veya workOrderId
-  result     String
-  note       String?
-  userId     String
-  createdAt  DateTime @default(now())
+model ClickToCall {
+  id          String   @id @default(cuid())
+  userId      String
+  customerId  String?
+  workOrderId String?
+  number      String
+  startedOk   Boolean
+  error       String?
+  createdAt   DateTime @default(now())
 }
 
-model SmsTemplate { id String @id @default(cuid()) name String body String } // değişkenler: {musteri} {firma} {firmatel} {hesabim} {bakimtarihi}
-
-model SmsMessage {
-  id         String   @id @default(cuid())
-  phone      String
-  customerId String?
-  body       String
-  trigger    String?                     // MANUEL, TOPLU, BAKIM, OTOMATIK:<olay>
-  status     String
-  providerRef String?
-  createdAt  DateTime @default(now())
+enum SmsProvider {
+  OZTEK
+  NETGSM
+  VERIMOR
+  POSTAGUVERCINI
+  ILETIMERKEZI
 }
 
-model AutoSmsRule {                    // /santral/sms/otomatik
+// tek aktif sağlayıcı (+ "Hiçbiri")
+model SmsProviderSetting {
+  id       String      @id @default(cuid())
+  provider SmsProvider @unique
+  username String?
+  password String? // gizli
+  sender   String? // başlık
+  isActive Boolean     @default(false)
+}
+
+// /santral/sms/gecmis (son 300)
+model SmsLog {
+  id          String       @id @default(cuid())
+  provider    SmsProvider?
+  kind        String // MANUAL | BULK | AUTO:<event> | MAINTENANCE | MISSED_CALL | SATISFACTION | PORTAL_OTP
+  to          String
+  message     String
+  status      String
+  error       String?
+  customerId  String?
+  workOrderId String?
+  sentById    String?
+  createdAt   DateTime     @default(now())
+}
+
+// değişkenler: {musteri} {firma} {isno} {tarih} {teknisyen} {hizmet} {tutar} {odenen} {kalan} {tahsilat} {hesabim} {iban}
+model SmsTemplate {
+  id    String @id @default(cuid())
+  title String
+  body  String
+}
+
+// /santral/sms/otomatik — iş emri olayları
+model AutoSmsRule {
+  id               String   @id @default(cuid())
+  event            String   @unique // WO_CREATED | TECH_ASSIGNED | POSTPONED | COMPLETED | PAYMENT_RECEIVED | CANCELLED
+  enabled          Boolean  @default(false)
+  customerGroupIds String[] // kendi firma + partnerler
+  template         String
+}
+
+// offsets gün: -30,-15,-7,-3,-1,0,+7
+model MaintenanceSmsSetting {
   id       String  @id @default(cuid())
-  event    String                        // ör. IS_ATANDI, IS_TAMAMLANDI, BAKIM_YAKLASTI
   enabled  Boolean @default(false)
-  templateId String?
-  schedule Json?                         // periyodik zamanlar
+  offsets  Int[]
+  hour     Int
+  template String
+}
+
+model MissedCallSmsSetting {
+  id               String  @id @default(cuid())
+  enabled          Boolean @default(false)
+  workStart        String
+  workEnd          String
+  saturdayOff      Boolean
+  sundayOff        Boolean
+  templateInHours  String
+  templateOutHours String
+}
+
+model SatisfactionSmsSetting {
+  id         String  @id @default(cuid())
+  enabled    Boolean @default(false)
+  delayHours Int
+  template   String
+}
+
+// en çok 20
+model PortalTestNumber {
+  id    String @id @default(cuid())
+  phone String @unique
 }
 
 // ───────────────────────── Entegrasyon, log, yedek ─────────────────────────
 
-model IntegrationSetting {             // SMS, SMTP, e-Fatura (Turkcell), Ödeal, PayTR, iyzico, santral, Google Haritalar, yapay zeka
-  id      String  @id @default(cuid())
-  key     String  @unique
-  enabled Boolean @default(false)
-  testMode Boolean @default(true)
-  config  Json                           // gizli anahtarlar şifreli saklanmalı
+// genel kalıp; ekranlar sağlayıcı başına ayrı form. Gizli alanlar kaydedildikten sonra gösterilmez, şifreli saklanmalı.
+model IntegrationSetting {
+  id        String  @id @default(cuid())
+  key       String  @unique // TURKCELL_EFATURA | ODEAL_EFATURA | ODEAL_PAY | PAYTR | IYZICO | SMTP | GOOGLE_MAPS | AI
+  enabled   Boolean @default(false)
+  testMode  Boolean @default(true) // Ödeal: Test (sandbox)/Canlı; PayTR "Test modu"; iyzico "Sandbox"
+  isDefault Boolean @default(false) // online tahsilatta varsayılan sağlayıcı (yalnız biri)
+  config    Json
+  // config alanları (canlı ekranlardan):
+  //  TURKCELL_EFATURA: environment TEST|LIVE, testApiKey, liveApiKey, lowCreditThreshold, gibListDownloadedAt
+  //  ODEAL_EFATURA:    apiUrl, deviceCode, merchantKey, secretKey, webhooksRegisteredAt
+  //  ODEAL_PAY:        clientId, clientSecret, bankAccountId, linkValidityDays (15)
+  //  PAYTR:            merchantId, merchantKey, merchantSalt, bankAccountId   (bildirim yolu /api/odeme/paytr/bildirim)
+  //  IYZICO:           apiKey, secretKey, bankAccountId
+  //  SMTP:             host, port (465), security SSL|STARTTLS, username, password, fromName, fromEmail
+  //  GOOGLE_MAPS:      browserKey (Maps JS + Places New), serverKey (Geocoding); kapalıyken OSM ile geocode
+  //  AI:               apiKey, model, dailyLimitPerUser (30), monthlyBudgetUsd (10)
 }
 
-model AuditLog {                       // /ayarlar/islem-gecmisi — önce/sonra değerleri
+// GİB e-Fatura mükellef listesi (gece yenilenir) — e-Fatura / e-Arşiv otomatik seçimi
+model GibTaxpayer {
+  vkn       String   @id
+  title     String
+  alias     String?
+  updatedAt DateTime @updatedAt
+}
+
+// Kılavuz "Sisteme sor" — /ayarlar/entegrasyonlar/yapay-zeka "Sorulan sorular"
+model AiQuestion {
   id        String   @id @default(cuid())
-  userId    String?
-  action    String                       // CREATE | UPDATE | DELETE | LOGIN
-  entity    String
-  entityId  String?
-  before    Json?
-  after     Json?
-  ip        String?
+  userId    String
+  question  String
+  answer    String?
+  tokensIn  Int?
+  tokensOut Int?
+  costUsd   Decimal? @db.Decimal(10, 5)
+  helpful   Boolean? // "İşe yaramadı" filtresi (?filtre=olumsuz)
+  error     String? // ?filtre=hata
   createdAt DateTime @default(now())
 }
 
-model LocationPing {                   // canlı takip
+enum AuditAction {
+  CREATE
+  UPDATE
+  DELETE
+  BULK_CREATE
+  LOGIN
+  LOGOUT
+  LOGIN_FAILED
+}
+
+// /ayarlar/islem-gecmisi — değiştirilemez, silinemez (yalnız ekleme)
+model AuditLog {
+  id          String      @id @default(cuid())
+  createdAt   DateTime    @default(now())
+  userId      String? // null + isSystem = "Sistem (otomatik)" (ör. kur kontrolü)
+  userRole    String?
+  isSystem    Boolean     @default(false)
+  action      AuditAction
+  entityType  String // Prisma model adı: Branch, WorkOrder, Setting, ... (?tur=Branch)
+  entityId    String? // ?kayit=<id>
+  entityLabel String? // listede görünen ad ("Merkez", "Su Arıtma Cihazı", setting key)
+  customerId  String? // müşteri kartından süzme (?musteri=<id>)
+  count       Int? // BULK_CREATE: "(8 kayıt)"
+  changes     Json? // [{field, label, before, after}] — Önce/Sonra tablosu
+  ip          String?
+  userAgent   String? // "Cihaz: Windows · Chrome"
+  path        String? // işlemin yapıldığı sayfa yolu
+
+  @@index([entityType, entityId])
+  @@index([createdAt])
+}
+
+// canlı takip
+model LocationPing {
   id        String   @id @default(cuid())
   userId    String
   lat       Float
   lng       Float
   accuracy  Float?
-  createdAt DateTime @default(now())
+  speed     Float?
+  createdAt DateTime @default(now()) // canlı takip tazelik: ≤10 dk Canlı, ≤1 saat, daha eski
+
   @@index([userId, createdAt])
 }
 
-model CustomerPortalOtp {              // müşteri portalı telefonla tek kullanımlık kod
+// müşteri portalı telefonla tek kullanımlık kod
+model CustomerPortalOtp {
   id        String   @id @default(cuid())
   phone     String
   codeHash  String
