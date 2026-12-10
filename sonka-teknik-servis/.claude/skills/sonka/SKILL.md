@@ -37,6 +37,7 @@ Bu skill, müşterinin canlı Sonka kurulumunun salt-okunur incelenmesiyle çık
 | `references/16-ayarlar.md` | Genel ayarlar, şubeler, kullanıcılar, menü, banka/POS, entegrasyonlar, işlem geçmişi, yedek, veri silme |
 | `references/17-musteri-portali-kilavuz.md` | Müşteri portalı ve uygulama içi kılavuz / "Sisteme sor" |
 | `references/18-potansiyel-gorevler-profil.md` | Potansiyel müşteri (dış arama), görevler, profil |
+| `references/22-teknik-altyapi.md` | Gözlenen teknik altyapı (Next.js, sunucu tarafı render, service worker, push), önerilen yığın |
 
 ## Kurallar
 - Bu bilgiler bir çıkarımdır. Bir alanın veya kuralın kaynağı belirsizse not dosyasındaki "Doğrulandı (canlı ekran)" bölümlerine ve `21-dogrulama-durumu.md`'ye bak; uydurma.

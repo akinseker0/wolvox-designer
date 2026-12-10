@@ -14,3 +14,7 @@ Tahsilatlar: Tutar, Tarih, "Nereye girdi?" (kasa/banka), Not ("1. hakediş") -> 
 "Proje bilgileri ve detaylar": ad, tarihler, Durum, detay -> Kaydet.
 Silme: kalem/tahsilat Sil (proje silme yetkisi; stok+para hareketleri geri alınır). Proje yalnız kalemsiz+tahsilatsızsa silinir.
 Hesap: gelir = URUN_SAT + ISCILIK; gider = URUN_KULLAN maliyeti + URUN_SAT maliyeti(?) + MASRAF + TASERON; kâr = gelir - gider; kalan alacak = gelir - tahsilat.
+
+## Doğrulandı (canlı ekran): /projeler/yeni
+- Açıklama: ana müşteri seçilir; ürün, işçilik, masraf ve tahsilat proje sayfasından eklenir. "Listeye dön".
+- Alanlar: Ana müşteri (arama "Müşteri adı, telefon veya müşteri no"), Proje adı (placeholder "Ör. Antalya otel tesisat işi"), Başlangıç tarihi (vars. bugün), Bitiş tarihi (isteğe bağlı), Proje detayları (textarea "Yapılacak işler, adres, yetkili kişi, notlar…"). Düğmeler: Vazgeç (/projeler), "Projeyi oluştur".

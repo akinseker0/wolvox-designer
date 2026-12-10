@@ -7,3 +7,16 @@ Sözleşme düğmeleri: Süreyi uzat (ay -> Onayla; yeni taksitler), Sona erdir,
 Bakımlar kutusu: "Bakım iş emri aç" (sıradaki bakım listede). Tahsilatlar listesinden silme (geri alır; yönetici). Tahsilatı olan sözleşme silinmez.
 Yetki: "kiralama yönetici" (tahsilat, sona erdir, iptal, sil).
 Durumlar: AKTIF, SONA_ERDI, IPTAL. Taksit: ODENMEDI, KISMI, ODENDI, GECIKTI(türetilmiş).
+
+## Doğrulandı (canlı ekran): /kiralama/yeni
+- Sayfa başlığı (title) "Yeni kiralama sözleşmesi"; açıklama: aylık taksitler otomatik oluşur.
+- Müşteri: tek arama kutusu ("Ad, müşteri no ya da telefonla arayın"; açılışta odakta). Müşteri seçilmeden "Sözleşmeyi oluştur" pasif.
+- Kiralama koşulları (varsayılanlar): Başlangıç tarihi = bugün (YYYY-AA-GG input date), Kiralama süresi (ay) = 12, Ödeme günü (ayın kaçı) = bugünün günü, Aylık kira bedeli (TL) (placeholder 1.500), Depozito (TL, isteğe bağlı) (placeholder 0), Bakım aralığı (ay, isteğe bağlı) = 6.
+- Kiralanan ürünler (tekrarlanan satır): Ürün (select: "Listede yok, elle yaz" [vars.] + katalog ürünleri) + "Ürün / cihaz adı" (elle), Seri no (isteğe bağlı), Adet (vars. 1), "Ürünü kaldır" (tek satırda pasif); "Ürün ekle".
+- Notlar (placeholder "Teslim şartları, kurulum adresi, sözleşme notu..."). Buton "Sözleşmeyi oluştur".
+- Taksit üretimi: süre kadar taksit; ilk vade = başlangıç ayındaki ödeme günü (geçmişse sonraki ay — doğrulanmadı), sonra her ay aynı gün (ay sonunu aşan gün → ayın son günü varsayımı).
+## Doğrulandı: /kiralama listesi
+- Title "Cihaz kiralama"; açıklama "Kiralama sözleşmeleri, aylık taksitler, tahsilatlar ve bakımlar."; "Yeni sözleşme".
+- Kutular: Aktif sözleşme (adet), Bu ay beklenen kira, Bu ay tahsil edilen, Geciken ödemeler (₺).
+- Süzgeç sekmeleri (f): Aktif (vars.), ?f=geciken, ?f=bakim, ?f=bitecek (60 gün), ?f=kapali (sona eren/iptal), ?f=tumu. Arama: "Müşteri, sözleşme no, cihaz, seri no" + Ara → sözleşmenin numarası (contractNo) ve ürün/seri no aranabilir alanlar.
+- Demo veride sözleşme yok; detay sayfası (/kiralama/<id>) bu yüzden canlıda görülemedi.
