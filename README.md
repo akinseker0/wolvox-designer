@@ -14,6 +14,7 @@ Bu repo bir Claude Code **plugin marketplace**'idir. Tek seferlik:
 /plugin marketplace add akinseker0/wolvox-designer
 /plugin install wolvox-ic-yapi@wolvox-designer
 /plugin install wolvox-uzmani@wolvox-designer
+/plugin install sonka-teknik-servis@wolvox-designer
 ```
 
 (Private repo; GitHub erişimin olan hesapla çalışır.) Güncelleme:
@@ -36,14 +37,18 @@ Bu repo bir Claude Code **plugin marketplace**'idir. Tek seferlik:
 
 İkinci plugin `wolvox-uzmani` = AKINSOFT/WOLVOX bilgi tabanı ve uzman agent'ı.
 
+Üçüncü plugin `sonka-teknik-servis` = Sonka teknik servis yazılımının ekran ekran yapısı, yetki matrisi,
+çıkarım veri modeli ve kopyasını geliştiren `sonka-gelistirici` agent'ı (bkz. `sonka-teknik-servis/README.md`).
+
 ## Repo yapısı
 
 ```
-.claude-plugin/marketplace.json     # marketplace tanımı (2 plugin)
+.claude-plugin/marketplace.json     # marketplace tanımı (3 plugin)
 plugin/.claude/                     # wolvox-ic-yapi plugin'i (install ile gelen HER ŞEY)
   skills/wolvox-ic-yapi/
     SKILL.md  references/  data/  scripts/  paketler/
 wolvox-uzmani/.claude/              # wolvox-uzmani plugin'i
+sonka-teknik-servis/.claude/        # sonka-teknik-servis plugin'i
 WolvoxGridEditor/                   # Designer GUI (opsiyonel, plugin'e dahil DEĞİL — aşağı bak)
 README.md
 ```
