@@ -1,0 +1,5 @@
+# Teklifler -> /teklifler, /teklifler/yeni, /teklifler/<id>
+Logolu PDF fiyat teklifi. Liste: arama (teklif no, müşteri, konu, telefon), Durum süzgeci (Taslak | Gönderildi | Kabul edildi | Reddedildi), satırda PDF indirme simgesi.
+Oluşturma: Müşteri (kayıtlı ara: ad/tel/no) veya elle: Müşteri/firma adı, Telefon, Adres, Vergi dairesi/no. Teklif: Konu, Geçerlilik tarihi, Fiyatlar (KDV dahil | KDV hariç). Ürün ve hizmetler: "Kayıtlı ürün ekle..." arama, "Özel satır" (serbest ad). Satır: Adet, Birim, Birim fiyat, KDV, İnd. % ; sıralama okları, çöp. Notlar ve koşullar (PDF altı), Genel indirim (TL). -> "Teklifi oluştur" -> teklif sayfası + PDF önizleme.
+Teklif sayfası: PDF indir, Mail gönder (alıcı + mesaj; PDF ekli; Taslak -> otomatik Gönderildi; adres müşteri kartına kaydedilebilir), WhatsApp (hazır mesaj; PDF elle eklenir), Düzenle ("Kaydet ve PDF'e git"). Durum kutusu: 4 düğme. "Teklifi sil" (yetki). Teklif satışa/iş emrine otomatik dönüşmez.
+Satırdaki fiyat ürün kartını değiştirmez. SMTP yoksa "E-posta gönderimi henüz kurulmadı".

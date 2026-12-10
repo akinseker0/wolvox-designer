@@ -1,0 +1,6 @@
+# Satışlar (mağaza) -> /satis/yeni, /satis (tüm), /satis/<id>
+Sepetle satış; ürünler MERKEZ depodan düşer; nakit merkez kasaya, kart/havale bankaya; ödenmeyen = müşteri borcu. Müşteri kartında "Satış yap".
+Yeni satış: Müşteri (ad/tel/kod ara) | "Perakende müşteri" | "Yeni müşteri" (sepet korunur). Ürün ekle (barkod okut / ad yaz). Sepet: Miktar (+/-), Birim fiyat, İndirim. Cihaz kategorisindeki ürünlerde "Müşterinin cihazlarına ekle" (işaretliyse müşteri cihazı oluşur -> bakım takibi). Ödeme: Tamamı nakit | Tamamı kart (POS cihazı) | Havale (banka) | "+ Parçalı ödeme ekle". Alt: Alınan, Kalan (müşteri borcu), Not -> "Satışı tamamla" -> satış sayfası.
+Satış sayfası: Fiş yazdır (yeni sekme), Montaj iş emri aç (sonra "Montaj işi" bağlantısı), Yeni satış. Ödemeler kutusu: "Kalan bakiyeyi tahsil et" (Tutar + Ödeme) -> Tahsil et. "Satışı iptal et": İptal nedeni -> İptal et (ürün depoya, para iade; yetki). Montaj işi varsa önce o iptal. Faturalı satış: fatura ayrıca iptal/iade; iptal formunda kutu.
+Liste: "Kalan bakiyesi olan" süzgeci; üstte bugünkü satış toplamı + müşterilerde kalan bakiye.
+Kurallar: perakende müşteriye borç bırakılamaz; stok yetmese de satılır (merkez depo eksiye, stokta kırmızı).
