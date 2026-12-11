@@ -8,7 +8,7 @@ import type { Prisma, PrismaClient } from "@prisma/client";
 import { tl } from "./format";
 
 type Tx = Prisma.TransactionClient | PrismaClient;
-export type CariRef = "WorkOrder" | "Sale" | "RentalContract" | "Project";
+export type CariRef = "WorkOrder" | "Sale" | "RentalContract" | "Project" | "Invoice";
 
 const num = (v: unknown) => (v == null ? 0 : Number(v.toString()));
 const r2 = (x: number) => Math.round(x * 100) / 100;
@@ -27,6 +27,8 @@ export const CARI_KIND: Record<string, string> = {
   KIRALAMA_TAHSILAT: "Kiralama tahsilatı",
   PROJE: "Proje kalemi",
   PROJE_TAHSILAT: "Proje tahsilatı",
+  SATIS_FATURASI: "Satış faturası",
+  SATIS_IADE: "Satış iade faturası",
 };
 
 /** Elle girilebilen hareket türleri ve yönü (borç = müşteri bize borçlanır). */
@@ -73,6 +75,22 @@ async function derive(tx: Tx, refType: CariRef, refId: string): Promise<Row[]> {
         if (amt > 0) rows.push({ customerId: p.customerId, date: i.date, debit: amt, kind: "PROJE", sourceId: i.id, docNo, note: i.title });
       }
     for (const c of p.collections) rows.push({ customerId: p.customerId, date: c.date, credit: num(c.amount), kind: "PROJE_TAHSILAT", sourceId: c.id, docNo, note: c.note });
+  } else if (refType === "Invoice") {
+    // Wolvox: satış faturası cariye borç, satış iade alacak yazar (CARIHRK_ISLE). Kesilmiş (SENT) faturada geçerlidir; iptalde silinir.
+    // İş emri ve mağaza satışından gelen satırların borcu kendi belgelerinden zaten yazıldığı için faturada tekrar yazılmaz;
+    // faturaya elle eklenen satırlar borçlandırır. İade faturası (iade edilen malın bedeli) tamamıyla alacak yazar.
+    const f = await tx.invoice.findUnique({ where: { id: refId }, select: { customerId: true, direction: true, type: true, status: true, docNo: true, invoiceNo: true, issuedAt: true, createdAt: true, dueDate: true, note: true, items: { select: { gross: true, source: true } } } });
+    if (!f?.customerId || f.direction !== "GIDEN" || f.status !== "SENT") return rows;
+    const docNo = f.docNo ?? f.invoiceNo ?? "Fatura";
+    const date = f.issuedAt ?? f.createdAt;
+    if (f.type === "IADE") {
+      const amt = r2(f.items.reduce((a, l) => a + num(l.gross), 0));
+      if (amt > 0) rows.push({ customerId: f.customerId, date, dueDate: f.dueDate, credit: amt, kind: "SATIS_IADE", docNo, note: f.note });
+    } else {
+      const own = f.items.filter((l) => !l.source || !(l.source.startsWith("WO:") || l.source.startsWith("SALE:")));
+      const amt = r2(own.reduce((a, l) => a + num(l.gross), 0));
+      if (amt > 0) rows.push({ customerId: f.customerId, date, dueDate: f.dueDate, debit: amt, kind: "SATIS_FATURASI", docNo, note: f.note });
+    }
   }
   return rows;
 }
@@ -95,11 +113,12 @@ export async function dropCari(tx: Tx, refType: CariRef, refIds: string[]) {
 
 /** Bir müşterinin bütün belgelerinden cari satırlarını yeniden yazar. */
 export async function syncCustomerCari(tx: Tx, customerId: string) {
-  const [w, s, r, p, stale] = await Promise.all([
+  const [w, s, r, p, inv, stale] = await Promise.all([
     tx.workOrder.findMany({ where: { customerId }, select: { id: true } }),
     tx.sale.findMany({ where: { customerId }, select: { id: true } }),
     tx.rentalContract.findMany({ where: { customerId }, select: { id: true } }),
     tx.project.findMany({ where: { customerId }, select: { id: true } }),
+    tx.invoice.findMany({ where: { customerId, direction: "GIDEN" }, select: { id: true } }),
     tx.accountMovement.findMany({ where: { customerId, auto: true }, select: { refType: true, refId: true }, distinct: ["refType", "refId"] }),
   ]);
   const refs = new Map<string, [CariRef, string]>();
@@ -107,6 +126,7 @@ export async function syncCustomerCari(tx: Tx, customerId: string) {
   for (const x of s) refs.set("Sale:" + x.id, ["Sale", x.id]);
   for (const x of r) refs.set("RentalContract:" + x.id, ["RentalContract", x.id]);
   for (const x of p) refs.set("Project:" + x.id, ["Project", x.id]);
+  for (const x of inv) refs.set("Invoice:" + x.id, ["Invoice", x.id]);
   // başka müşteriye taşınmış ya da silinmiş belgelerin eski satırları da düzelsin
   for (const x of stale) if (x.refType && x.refId) refs.set(`${x.refType}:${x.refId}`, [x.refType as CariRef, x.refId]);
   for (const [t, id] of refs.values()) await syncCari(tx, t, id);
@@ -115,14 +135,15 @@ export async function syncCustomerCari(tx: Tx, customerId: string) {
 
 /** Bütün belgelerden cari satırlarını baştan yazar (ilk kurulum, demo, "Yeniden hesapla"). Belge sayısını döner. */
 export async function rebuildAllCari(db: PrismaClient) {
-  const [w, s, r, p] = await Promise.all([
+  const [w, s, r, p, f] = await Promise.all([
     db.workOrder.findMany({ select: { id: true } }),
     db.sale.findMany({ where: { customerId: { not: null } }, select: { id: true } }),
     db.rentalContract.findMany({ select: { id: true } }),
     db.project.findMany({ select: { id: true } }),
+    db.invoice.findMany({ where: { direction: "GIDEN", status: "SENT", customerId: { not: null } }, select: { id: true } }),
   ]);
   await db.accountMovement.deleteMany({ where: { auto: true } });
-  const refs: [CariRef, string][] = [...w.map((x) => ["WorkOrder", x.id] as [CariRef, string]), ...s.map((x) => ["Sale", x.id] as [CariRef, string]), ...r.map((x) => ["RentalContract", x.id] as [CariRef, string]), ...p.map((x) => ["Project", x.id] as [CariRef, string])];
+  const refs: [CariRef, string][] = [...w.map((x) => ["WorkOrder", x.id] as [CariRef, string]), ...s.map((x) => ["Sale", x.id] as [CariRef, string]), ...r.map((x) => ["RentalContract", x.id] as [CariRef, string]), ...p.map((x) => ["Project", x.id] as [CariRef, string]), ...f.map((x) => ["Invoice", x.id] as [CariRef, string])];
   for (let i = 0; i < refs.length; i += 50) await db.$transaction(async (tx) => { for (const [t, id] of refs.slice(i, i + 50)) await syncCari(tx, t, id); });
   return refs.length;
 }
@@ -134,6 +155,7 @@ export async function checkCari(db: PrismaClient, limit = 2000) {
   for (const x of await db.sale.findMany({ where: { customerId: { not: null } }, select: { id: true }, orderBy: { createdAt: "desc" }, take: limit })) docs.push(["Sale", x.id]);
   for (const x of await db.rentalContract.findMany({ select: { id: true } })) docs.push(["RentalContract", x.id]);
   for (const x of await db.project.findMany({ select: { id: true } })) docs.push(["Project", x.id]);
+  for (const x of await db.invoice.findMany({ where: { direction: "GIDEN", customerId: { not: null } }, select: { id: true }, orderBy: { createdAt: "desc" }, take: limit })) docs.push(["Invoice", x.id]);
   let bad = 0;
   for (const [t, id] of docs) {
     const want = await derive(db, t, id);

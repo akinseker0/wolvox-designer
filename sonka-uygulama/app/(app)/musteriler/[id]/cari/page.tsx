@@ -9,7 +9,7 @@ import { PageHead, Card, Table, Empty, Stat, F } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { addCariMovement, deleteCariMovement, resyncCustomerCari } from "@/app/actions/cari";
 
-const DOC_HREF: Record<string, string> = { WorkOrder: "/is-emirleri/", Sale: "/satis/", RentalContract: "/kiralama/", Project: "/projeler/" };
+const DOC_HREF: Record<string, string> = { WorkOrder: "/is-emirleri/", Sale: "/satis/", RentalContract: "/kiralama/", Project: "/projeler/", Invoice: "/fatura/" };
 
 /** Cari ekstre (Wolvox: Cari hesap ekstresi). Devreden bakiye + dönem hareketleri + yürüyen bakiye. */
 export default async function CariEkstre({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ bas?: string; bit?: string }> }) {

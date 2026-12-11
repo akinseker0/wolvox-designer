@@ -31,6 +31,7 @@ export default async function FaturaPdf({ params, searchParams }: { params: Prom
         <div className="qpdf-meta">
           <h1>{inv.kind ? INVOICE_KIND[inv.kind].toLocaleUpperCase("tr") : "FATURA"}</h1>
           <div>Fatura no: <b>{inv.invoiceNo ?? "—"}</b></div>
+          {inv.docNo ? <div>Belge no: <b>{inv.docNo}</b></div> : null}
           <div>Tarih: {(inv.issuedAt ?? inv.createdAt).toLocaleDateString("tr-TR")}</div>
           <div>Tip: {INVOICE_TYPE[inv.type]}</div>
           {inv.type === "IADE" && inv.refInvoiceNo ? <div>İade edilen fatura: {inv.refInvoiceNo}{inv.refInvoiceDate ? ` · ${inv.refInvoiceDate.toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" })}` : ""}</div> : null}

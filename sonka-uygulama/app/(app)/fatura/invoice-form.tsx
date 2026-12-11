@@ -4,7 +4,7 @@ import { lineCalc, VAT_RATES } from "@/lib/quoteCalc";
 
 type Line = { productId?: string | null; name: string; quantity: number; unitPrice: number; vatRate: number; discountPct: number; source?: string | null };
 type P = { id: string; name: string; price: number; vatRate: number };
-export type InvoiceInit = { id?: string; customerId?: string | null; buyerName: string; buyerTaxNo: string; buyerTaxOffice: string; buyerAddress: string; type: string; warehouseId?: string | null; workOrderIds: string[]; lines: Line[]; refInvoiceId?: string | null; refInvoiceNo?: string | null; refInvoiceDate?: string | null };
+export type InvoiceInit = { id?: string; customerId?: string | null; buyerName: string; buyerTaxNo: string; buyerTaxOffice: string; buyerAddress: string; type: string; warehouseId?: string | null; workOrderIds: string[]; lines: Line[]; refInvoiceId?: string | null; refInvoiceNo?: string | null; refInvoiceDate?: string | null; dueDate?: string | null; note?: string | null };
 
 const TYPES: [string, string][] = [["SATIS", "Satış"], ["IADE", "İade"], ["ISTISNA", "İstisna"], ["TEVKIFAT", "Tevkifat"], ["IHRAC_KAYITLI", "İhraç kayıtlı"]];
 const tl = (v: number) => v.toLocaleString("tr-TR", { style: "currency", currency: "TRY", minimumFractionDigits: 2 });
@@ -49,6 +49,8 @@ export function InvoiceForm({ action, init, products, warehouses }: { action: (f
           <label className="f">Fatura tipi<select name="type" value={type} onChange={(e) => setType(e.target.value)}>{TYPES.map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
           <label className="f">Stoktaki ürünler bu depodan düşer<select name="warehouseId" defaultValue={init.warehouseId ?? warehouses[0]?.id ?? ""}>{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select></label>
           {!hasProduct ? <p className="small muted">Faturada stoklu ürün yoksa depo kullanılmaz.</p> : null}
+          <label className="f">Vade tarihi<input type="date" name="dueDate" defaultValue={init.dueDate ?? ""} /></label>
+          <label className="f wide">Açıklama<input name="note" defaultValue={init.note ?? ""} placeholder="Cari ekstrede de görünür" /></label>
           {type === "IADE" ? (
             <>
               {init.refInvoiceId ? <input type="hidden" name="refInvoiceId" value={init.refInvoiceId} /> : null}

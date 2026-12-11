@@ -408,6 +408,19 @@ Plan: `planlar/wolvox-uyarlama-plani.md`. Wolvox'un CARIHR mantığı: bakiye sa
   test ortamı e-Fatura numarası (`TST` + yıl + 9 hane) şimdilik eskisi gibi.
 - Demo: sayaçlar açılır, numarasız elle cari hareketlere CH numarası verilir.
 
+## Satış faturası, Wolvox uyarlaması 3. adım (2026-12-11)
+
+- Wolvox `FATURAHR` karşılığı `InvoiceLine` tablosu ve `Invoice`'a `docNo` (iç belge no, `FATURA_NO`), `dueDate` (vade), `note` (`prisma/sql/0011_satis-faturasi.sql`).
+  SQL adımı mevcut faturaların `lines` JSON'unu satır tablosuna taşır (iki kez çalışsa çoğaltmaz; uygulamadaki hesapla aynı sonucu verdiği denendi).
+- Geçiş süresince ekranlar `lines` JSON'unu okumaya devam eder; her taslak kaydında ve kesimde satır tablosu JSON'dan yeniden yazılır (`lib/invoice-lines.ts`).
+- Kesimde belge no satış faturası için SF, satış iade için SI sayacından verilir (taslakta numara yok, kesilince verilir). GİB / test numarası (`TST...`) ayrıdır, ona dokunulmadı.
+- Cari: kesilmiş satış faturası cariye borç, satış iade alacak yazar; iptalde silinir (`lib/cari-core.ts`, refType `Invoice`).
+  İş emri ve mağaza satışından gelen satırların borcu kendi belgesinden zaten yazıldığı için faturada tekrar yazılmaz; yalnız elle eklenen satırlar borçlandırır.
+  Vade tarihi cari satırına geçer. Ekstrede belge no faturaya bağlanır.
+- Fatura formunda vade ve açıklama; fatura sayfasında, listede ve PDF'te belge no.
+- Demo: iş emrinden kesilmiş fatura, elle kesilmiş indirimli ve iki KDV oranlı fatura (30 gün vadeli), ona bağlı satış iade, bir taslak.
+  Demoda müşterili mağaza satışı olmadığı için satıştan fatura örneği yok.
+
 ## Demo modu (2026-12-11)
 
 - `npm run demo` / `demo-baslat.bat`: PostgreSQL kurmadan, gömülü veritabanıyla (`embedded-postgres`, devDependency) örnek verili demo.

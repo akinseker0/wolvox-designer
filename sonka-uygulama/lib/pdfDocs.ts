@@ -28,7 +28,7 @@ export async function invoicePdf(inv: Invoice): Promise<Buffer> {
     title: inv.kind ? INVOICE_KIND[inv.kind].toLocaleUpperCase("tr") : "FATURA",
     banner: inv.status === "DRAFT" ? "TASLAK · ÖNİZLEME" : inv.status === "CANCELLED" ? "İPTAL EDİLDİ" : inv.environment === "TEST" ? "TEST · RESMİ DEĞİL" : null,
     company: await companyBlock(),
-    meta: [["Fatura no", inv.invoiceNo ?? "—"], ["Tarih", day(inv.issuedAt ?? inv.createdAt)], ["Tip", INVOICE_TYPE[inv.type] ?? inv.type], ...(inv.uuid ? [["ETTN", inv.uuid] as [string, string]] : [])],
+    meta: [["Fatura no", inv.invoiceNo ?? "—"], ...(inv.docNo ? [["Belge no", inv.docNo] as [string, string]] : []), ["Tarih", day(inv.issuedAt ?? inv.createdAt)], ["Tip", INVOICE_TYPE[inv.type] ?? inv.type], ...(inv.uuid ? [["ETTN", inv.uuid] as [string, string]] : [])],
     toLabel: "Sayın",
     to: {
       name: inv.buyerName ?? "—",

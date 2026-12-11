@@ -7,7 +7,10 @@
 import { PrismaClient, type PaymentMethod, type StockMoveKind, type WorkOrderStatus } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { rebuildAllCari } from "../lib/cari-core";
-import { cariDocNo, ensureCounters } from "../lib/doc-counter";
+import { cariDocNo, ensureCounters, takeDocNo } from "../lib/doc-counter";
+import { backfillInvoiceLines, writeInvoiceLines } from "../lib/invoice-lines";
+import { syncCari } from "../lib/cari-core";
+import { quoteCalc } from "../lib/quoteCalc";
 
 const db = new PrismaClient();
 const GUN = 86400000;
@@ -25,6 +28,7 @@ async function main() {
   await temel();
   await cari();
   await sayac();
+  await fatura();
 }
 
 /** Temel demo: müşteriler, ürünler, stok, iş emirleri, satışlar, tahsilatlar, teklifler, bakım. İş emri varsa atlanır. */
@@ -262,6 +266,85 @@ async function sayac() {
   const bos = await db.accountMovement.findMany({ where: { auto: false, docNo: null }, orderBy: [{ date: "asc" }, { createdAt: "asc" }], select: { id: true } });
   for (const m of bos) await db.accountMovement.update({ where: { id: m.id }, data: { docNo: await cariDocNo(db, null) } });
   console.log(bos.length ? `Belge numaraları: ${bos.length} cari harekete numara verildi` : "Belge numara sayaçları hazır");
+}
+
+/** [WOLVOX] Satış faturası örnekleri: iş emrinden, mağaza satışından ve elle kesilmiş faturalar, bir satış iade, bir taslak.
+ *  Kesilmiş faturalar uygulamadaki test kesimi gibidir (TST numarası, resmi değil). Elle satırlar hizmettir, stok hareketi doğmaz.
+ *  Herhangi bir giden fatura varsa atlanır; satır tablosu boş eski faturalar JSON'dan doldurulur. */
+async function fatura() {
+  const doldu = await backfillInvoiceLines(db);
+  if (doldu) console.log(`Fatura satırları: ${doldu} faturanın satırı tabloya yazıldı`);
+  if ((await db.invoice.count({ where: { direction: "GIDEN" } })) > 0) { console.log("Fatura örnekleri zaten var, atlandı"); return; }
+  const admin = await db.user.findFirstOrThrow({ where: { role: { code: "SUPERADMIN" } }, orderBy: { createdAt: "asc" } });
+  const yil = new Date().getFullYear();
+  let tst = 0;
+  const net = (brut: number, kdv: number) => Math.round((brut / (1 + kdv / 100)) * 10000) / 10000;
+  type L = { productId: string | null; name: string; quantity: number; unitPrice: number; vatRate: number; discountPct: number; source?: string | null };
+  const alici = async (customerId: string) => {
+    const c = await db.customer.findUniqueOrThrow({ where: { id: customerId }, include: { addresses: { where: { isPrimary: true }, take: 1 } } });
+    const a = c.addresses[0];
+    return { customerId, buyerName: c.name, buyerTaxNo: c.taxNumber ?? c.nationalId ?? null, buyerTaxOffice: c.taxOffice, buyerAddress: a ? [a.neighborhood, a.street, a.district, a.city].filter(Boolean).join(", ") || "Adres yok" : "Adres yok" };
+  };
+  const kes = async (o: { customerId: string; lines: L[]; type?: "SATIS" | "IADE"; tarih: Date; vade?: Date | null; note?: string; workOrderIds?: string[]; saleId?: string | null; ref?: { id: string; no: string | null; date: Date | null }; taslak?: boolean }) => {
+    const t = quoteCalc(o.lines, false, 0);
+    const iade = o.type === "IADE";
+    return db.$transaction(async (tx) => {
+      const docNo = o.taslak ? null : await takeDocNo(tx, iade ? "SATIS_IADE" : "SATIS_FATURASI");
+      const invoiceNo = o.taslak ? null : `TST${yil}${String(++tst).padStart(9, "0")}`;
+      const f = await tx.invoice.create({
+        data: {
+          direction: "GIDEN", type: o.type ?? "SATIS", status: o.taslak ? "DRAFT" : "SENT", kind: o.taslak ? null : "EARSIV", environment: o.taslak ? null : "TEST",
+          invoiceNo, docNo, issuedAt: o.taslak ? null : o.tarih, createdAt: o.tarih, dueDate: o.vade ?? null, note: o.note ?? null,
+          ...(await alici(o.customerId)), workOrderIds: o.workOrderIds ?? [], saleId: o.saleId ?? null,
+          refInvoiceId: o.ref?.id ?? null, refInvoiceNo: o.ref?.no ?? null, refInvoiceDate: o.ref?.date ?? null,
+          lines: o.lines, totals: { subtotal: t.subtotal, vat: t.vat, total: t.total }, createdById: admin.id,
+        },
+      });
+      await writeInvoiceLines(tx, f.id, o.lines);
+      if (!o.taslak && !iade) {
+        if (o.workOrderIds?.length) await tx.workOrder.updateMany({ where: { id: { in: o.workOrderIds } }, data: { invoiceStatus: "ISSUED", externalInvoiceNo: invoiceNo } });
+        if (o.saleId) await tx.sale.update({ where: { id: o.saleId }, data: { invoiceStatus: "ISSUED", externalInvoiceNo: invoiceNo } });
+      }
+      await syncCari(tx, "Invoice", f.id);
+      return f;
+    });
+  };
+
+  // 1) Tamamlanmış bir iş emrinden fatura (borç iş emrinden zaten yazıldığı için faturada cariye ikinci kez yazılmaz)
+  const wo = await db.workOrder.findFirst({ where: { status: { in: ["DONE", "COMPLETED"] }, totalAmount: { gt: 0 }, invoiceStatus: { not: "ISSUED" } }, include: { items: true }, orderBy: { orderNo: "asc" } });
+  if (wo) {
+    const lines: L[] = wo.items.filter((i) => Number(i.unitPrice) > 0 && i.result !== "CANCELLED" && i.result !== "NOT_DONE")
+      .map((i) => ({ productId: i.kind === "PRODUCT" ? i.catalogId : null, name: i.name, quantity: Number(i.quantity), unitPrice: net(Number(i.unitPrice), 20), vatRate: 20, discountPct: 0, source: `WO:${wo.id}` }));
+    if (lines.length) await kes({ customerId: wo.customerId, lines, tarih: gun(-4, 15), workOrderIds: [wo.id], note: `İş #${wo.orderNo} faturası` });
+  }
+  // 2) Müşterili bir mağaza satışından fatura
+  const satis = await db.sale.findFirst({ where: { customerId: { not: null }, cancelledAt: null, invoiceStatus: { not: "ISSUED" } }, include: { lines: { include: { product: true } } }, orderBy: { saleNo: "asc" } });
+  if (satis?.customerId) {
+    const lines: L[] = satis.lines.map((l) => {
+      const kdv = l.product?.vatRate ?? 20, brut = Number(l.quantity) * Number(l.unitPrice);
+      return { productId: l.productId, name: l.product?.name ?? l.name ?? "", quantity: Number(l.quantity), unitPrice: net(Number(l.unitPrice), kdv), vatRate: kdv, discountPct: brut > 0 ? Math.round((Number(l.discount) / brut) * 10000) / 100 : 0, source: `SALE:${satis.id}` };
+    });
+    if (lines.length) await kes({ customerId: satis.customerId, lines, tarih: gun(-3, 11), saleId: satis.id });
+  }
+  // 3) Elle kesilmiş fatura: indirimli ve farklı KDV oranlı hizmet satırları, 30 gün vadeli (cariye borç yazar)
+  const saflik = await db.customer.findFirst({ where: { name: "Saflık Yedek Parça" }, select: { id: true } });
+  if (saflik) {
+    const f = await kes({
+      customerId: saflik.id, tarih: gun(-8, 10), vade: gun(22), note: "Bayi bakım hizmeti",
+      lines: [
+        { productId: null, name: "Bayi cihazları periyodik bakım", quantity: 4, unitPrice: 850, vatRate: 20, discountPct: 10 },
+        { productId: null, name: "Su analizi raporu", quantity: 2, unitPrice: 400, vatRate: 10, discountPct: 0 },
+        { productId: null, name: "Yol ve servis gideri", quantity: 1, unitPrice: 300, vatRate: 20, discountPct: 0 },
+      ],
+    });
+    // 4) Bu faturanın bir bakımı yapılmadığı için satış iade (cariye alacak yazar)
+    await kes({ customerId: saflik.id, type: "IADE", tarih: gun(-2, 9), note: "Bir cihazın bakımı yapılamadı", ref: { id: f.id, no: f.invoiceNo, date: f.issuedAt },
+      lines: [{ productId: null, name: "Bayi cihazları periyodik bakım", quantity: 1, unitPrice: 850, vatRate: 20, discountPct: 10 }] });
+  }
+  // 5) Taslak (henüz kesilmemiş, numara kesimde verilir)
+  const taslakMusteri = await db.customer.findFirst({ where: { partnerId: null, isSupplier: false, deletedAt: null, NOT: { id: wo?.customerId ?? "" } }, orderBy: { customerNo: "desc" } });
+  if (taslakMusteri) await kes({ customerId: taslakMusteri.id, taslak: true, tarih: gun(-1, 17), vade: gun(14), lines: [{ productId: null, name: "Yıllık bakım sözleşmesi", quantity: 1, unitPrice: 2500, vatRate: 20, discountPct: 5 }] });
+  console.log("Fatura örnekleri: iş emrinden, satıştan ve elle kesilmiş faturalar, satış iade, taslak");
 }
 
 main().then(() => db.$disconnect()).catch(async (e) => { console.error(e); await db.$disconnect(); process.exit(1); });

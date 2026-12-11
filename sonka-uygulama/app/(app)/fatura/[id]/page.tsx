@@ -47,6 +47,9 @@ export default async function FaturaDetay({ params }: { params: Promise<{ id: st
               <div style={{ gridColumn: "1 / -1" }}>Adres: <b>{inv.buyerAddress}</b></div>
               <div>Fatura tipi: <b>{INVOICE_TYPE[inv.type]}</b></div>
               <div>Depo: <b>{wh?.name ?? "—"}</b></div>
+              <div>Belge no: <b>{inv.docNo ?? (draft ? "kesimde verilir" : "—")}</b></div>
+              <div>Vade: <b>{inv.dueDate ? inv.dueDate.toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" }) : "—"}</b></div>
+              {inv.note ? <div style={{ gridColumn: "1 / -1" }}>Açıklama: <b>{inv.note}</b></div> : null}
               {inv.type === "IADE" ? <div style={{ gridColumn: "1 / -1" }}>İade edilen fatura: <b>{inv.refInvoiceId ? <Link href={`/fatura/${inv.refInvoiceId}`}>{inv.refInvoiceNo ?? "fatura"}</Link> : inv.refInvoiceNo ?? "—"}</b>{inv.refInvoiceDate ? ` · ${inv.refInvoiceDate.toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" })}` : ""}</div> : null}
               {returns.length ? <div style={{ gridColumn: "1 / -1" }}>İade faturaları: {returns.map((r) => <Link key={r.id} href={`/fatura/${r.id}`} style={{ marginRight: 8 }}>{r.invoiceNo ?? "taslak"} ({tl(n((r.totals as { total?: number } | null)?.total ?? 0))})</Link>)}</div> : null}
               {inv.issuedAt ? <div>Kesim: <b>{inv.issuedAt.toLocaleString("tr-TR")}</b></div> : null}

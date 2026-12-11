@@ -27,7 +27,7 @@ export default async function YeniFatura({ searchParams }: { searchParams: Promi
   const draftId = one("id");
   if (draftId) {
     const d = await db.invoice.findUnique({ where: { id: draftId } });
-    if (d && d.status === "DRAFT") init = { id: d.id, customerId: d.customerId, buyerName: d.buyerName ?? "", buyerTaxNo: d.buyerTaxNo ?? "", buyerTaxOffice: d.buyerTaxOffice ?? "", buyerAddress: d.buyerAddress ?? "", type: d.type, warehouseId: d.warehouseId, workOrderIds: d.workOrderIds, lines: asLines(d.lines), refInvoiceId: d.refInvoiceId, refInvoiceNo: d.refInvoiceNo, refInvoiceDate: d.refInvoiceDate ? isoDate(d.refInvoiceDate) : null };
+    if (d && d.status === "DRAFT") init = { id: d.id, customerId: d.customerId, buyerName: d.buyerName ?? "", buyerTaxNo: d.buyerTaxNo ?? "", buyerTaxOffice: d.buyerTaxOffice ?? "", buyerAddress: d.buyerAddress ?? "", type: d.type, warehouseId: d.warehouseId, workOrderIds: d.workOrderIds, lines: asLines(d.lines), refInvoiceId: d.refInvoiceId, refInvoiceNo: d.refInvoiceNo, refInvoiceDate: d.refInvoiceDate ? isoDate(d.refInvoiceDate) : null, dueDate: d.dueDate ? isoDate(d.dueDate) : null, note: d.note };
     else error = "Taslak bulunamadı ya da kesilmiş.";
   } else if (one("iade")) {
     const o = await db.invoice.findUnique({ where: { id: one("iade") } });

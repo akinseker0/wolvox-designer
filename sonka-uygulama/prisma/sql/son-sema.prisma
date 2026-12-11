@@ -1309,6 +1309,37 @@ model Invoice {
   refInvoiceId   String?
   refInvoiceNo   String?
   refInvoiceDate DateTime?
+  // [WOLVOX] FATURA başlığı: iç belge numarası (FATURA_NO, Ayarlar > Belge numaraları sayacından, kesimde verilir),
+  // vade (VADE_TARIHI, cari harekete geçer), açıklama (ACIKLAMA). invoiceNo GİB / e-Fatura numarasıdır, docNo iç numaradır.
+  docNo          String?
+  dueDate        DateTime?
+  note           String?
+  items          InvoiceLine[]
+
+  @@index([docNo])
+}
+
+// [WOLVOX] FATURAHR: fatura satırı tablosu. lines JSON'u geçiş süresince aynen yazılmaya devam eder (ekranlar onu okur);
+// raporlar ve stok / maliyet adımları bu tabloyu okur. Tutarlar quoteCalc ile aynı: net = miktar × fiyat × (1 − ind%), KDV net üzerinden.
+model InvoiceLine {
+  id          String  @id @default(cuid())
+  invoiceId   String
+  invoice     Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  lineNo      Int // SIRA_NO
+  productId   String? // BLSTKODU
+  name        String // STOK_ADI
+  unit        String? // BIRIMI
+  quantity    Decimal @db.Decimal(14, 3) // MIKTARI
+  unitPrice   Decimal @db.Decimal(14, 4) // KPB_FIYATI (KDV hariç)
+  vatRate     Int // KDV_ORANI
+  discountPct Decimal @default(0) @db.Decimal(6, 2) // ISK_ORANI
+  net         Decimal @db.Decimal(14, 2) // KPB_TOPLAM_TUTAR (indirimli, KDV hariç)
+  vat         Decimal @db.Decimal(14, 2) // KDV_TUTARI
+  gross       Decimal @db.Decimal(14, 2) // KPB_KDVLI_TUTAR
+  source      String? // WO:<id> | SALE:<id>
+
+  @@index([invoiceId])
+  @@index([productId])
 }
 
 // ───────────────────────── Santral, SMS ─────────────────────────

@@ -5,12 +5,15 @@ import { db } from "@/lib/db";
 import { assertQtys } from "@/lib/units";
 import { can, requirePerm } from "@/lib/auth";
 import { fail, done, attempt, UserError } from "@/lib/action";
-import { str, optStr, n } from "@/lib/format";
+import { str, optStr, n, parseDate } from "@/lib/format";
 import { audit } from "@/lib/audit";
 import { applyStock, mainWarehouseId, woEvent } from "@/lib/ledger";
 import { EVENT } from "@/lib/wo";
 import { VAT_RATES } from "@/lib/quoteCalc";
 import { INVOICE_TYPE, asLines, invTotals, issuedInvoiceFor, turkcell, type ILine } from "@/lib/invoice";
+import { writeInvoiceLines } from "@/lib/invoice-lines";
+import { takeDocNo } from "@/lib/doc-counter";
+import { syncCari } from "@/lib/cari-core";
 
 type Tx = Prisma.TransactionClient;
 
@@ -128,15 +131,20 @@ export async function saveInvoiceDraft(fd: FormData) {
       direction: "GIDEN", type, customerId, buyerName, buyerTaxNo: buyerTaxNo || null, buyerTaxOffice: optStr(fd, "buyerTaxOffice"), buyerAddress,
       warehouseId: optStr(fd, "warehouseId"), workOrderIds, saleId: sales[0] ?? null, ...ref,
       lines: lines as unknown as Prisma.InputJsonValue, totals: { subtotal: t.subtotal, vat: t.vat, total: t.total },
+      dueDate: parseDate(str(fd, "dueDate")), note: optStr(fd, "note"),
     };
     const prevId = optStr(fd, "id");
     if (prevId) {
       const prev = await db.invoice.findUnique({ where: { id: prevId } });
       if (!prev || prev.status !== "DRAFT") throw new UserError("Yalnız taslak fatura değiştirilebilir");
-      await db.invoice.update({ where: { id: prevId }, data });
+      await db.$transaction(async (tx) => { await tx.invoice.update({ where: { id: prevId }, data }); await writeInvoiceLines(tx, prevId, lines); });
       return prevId;
     }
-    const inv = await db.invoice.create({ data: { ...data, status: "DRAFT", createdById: me.id } });
+    const inv = await db.$transaction(async (tx) => {
+      const f = await tx.invoice.create({ data: { ...data, status: "DRAFT", createdById: me.id } });
+      await writeInvoiceLines(tx, f.id, lines);
+      return f;
+    });
     await audit(me, "CREATE", "Invoice", { entityId: inv.id, label: `Taslak fatura · ${buyerName}`, customerId });
     return inv.id;
   });
@@ -193,7 +201,11 @@ export async function issueInvoice(fd: FormData) {
         const c = await tx.customer.create({ data: { name: inv.buyerName ?? "Alıcı", isCompany: tax.length === 10, taxNumber: tax.length === 10 ? tax : null, nationalId: tax.length === 11 ? tax : null, taxOffice: inv.buyerTaxOffice } });
         customerId = c.id;
       }
-      await tx.invoice.update({ where: { id: inv.id }, data: { status: "SENT", kind, invoiceNo, uuid: randomUUID(), environment: "TEST", issuedAt: new Date(), customerId } });
+      // İç belge numarası (Wolvox FATURA_NO): kesimde Ayarlar > Belge numaraları'ndaki satış / satış iade sayacından alınır
+      const docNo = inv.docNo ?? (await takeDocNo(tx, iade ? "SATIS_IADE" : "SATIS_FATURASI", { taken: async (no) => !!(await tx.invoice.findFirst({ where: { docNo: no }, select: { id: true } })) }));
+      await tx.invoice.update({ where: { id: inv.id }, data: { status: "SENT", kind, invoiceNo, docNo, uuid: randomUUID(), environment: "TEST", issuedAt: new Date(), customerId } });
+      await writeInvoiceLines(tx, inv.id, asLines(inv.lines));
+      await syncCari(tx, "Invoice", inv.id);
       if (!iade) await flagSources(tx, inv, "ISSUED", invoiceNo, me.id, `Faturalandı · ${invoiceNo} (test)`);
       await invoiceStock(tx, { ...inv, invoiceNo }, me.id);
     });
@@ -215,6 +227,7 @@ export async function cancelInvoice(fd: FormData) {
       await tx.invoice.update({ where: { id: inv.id }, data: { status: "CANCELLED", cancelledAt: new Date() } });
       if (inv.status === "SENT" && inv.type !== "IADE") await flagSources(tx, inv, "PENDING", null, me.id, `Fatura ${inv.invoiceNo} iptal edildi; yeniden faturalanacak`);
       await reverseInvoiceStock(tx, inv.id, inv.invoiceNo, me.id);
+      await syncCari(tx, "Invoice", inv.id);
     });
     await audit(me, "UPDATE", "Invoice", { entityId: inv.id, label: `Fatura iptal · ${inv.invoiceNo ?? ""}`, customerId: inv.customerId });
   });
