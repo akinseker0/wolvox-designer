@@ -25,7 +25,7 @@ export const MENU: MenuItem[] = [
 
 /** Açılır alt menüler (canlı sitede ok işaretli bölümler) */
 const CHILDREN: Record<string, MenuChild[]> = {
-  customers: [{ label: "Müşteriler", href: "/musteriler/sorgula" }, { label: "Müşteri haritası", href: "/musteriler/harita" }, { label: "Yeni müşteri", href: "/musteriler/yeni" }],
+  customers: [{ label: "Müşteriler", href: "/musteriler/sorgula" }, { label: "Müşteri haritası", href: "/musteriler/harita" }, { label: "Potansiyel müşteriler", href: "/musteriler/potansiyel" }, { label: "Yeni müşteri", href: "/musteriler/yeni" }],
   workorders: [
     { label: "Tümü", href: "/is-emirleri/tum" }, { label: "Merkez", href: "/is-emirleri/merkez" }, { label: "Atanan", href: "/is-emirleri/atanan" },
     { label: "Yapıldı", href: "/is-emirleri/yapilan" }, { label: "Tamamlanan", href: "/is-emirleri/tamamlanan" }, { label: "Ertelenen", href: "/is-emirleri/ertelenen" }, { label: "İptal", href: "/is-emirleri/iptal" },

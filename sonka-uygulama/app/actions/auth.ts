@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { clearSession, getUser, requirePerm, setSession, requireUser } from "@/lib/auth";
 import { audit } from "@/lib/audit";
-import { str } from "@/lib/format";
+import { normPhone, str } from "@/lib/format";
 import { done, fail } from "@/lib/action";
 import type { UiSkin } from "@prisma/client";
 
@@ -69,4 +69,31 @@ export async function changeOwnPassword(fd: FormData) {
   await db.user.update({ where: { id: me.id }, data: { passwordHash: await bcrypt.hash(p1, 10) } });
   await audit(me, "UPDATE", "User", { entityId: me.id, label: me.name, changes: [{ field: "password", label: "Şifre", before: "•••", after: "•••" }] });
   return done("Şifre değiştirildi");
+}
+
+/** /ayarlar/profil "Kaydet": ad, telefon (santral tıkla-ara için cep); şifre alanları boşsa şifre değişmez */
+export async function saveProfile(fd: FormData) {
+  const me = await requireUser();
+  const name = str(fd, "name");
+  if (!name) return fail("Adınızı yazın");
+  const rawPhone = str(fd, "phone");
+  const phone = rawPhone ? normPhone(rawPhone) : null;
+  if (rawPhone && (!phone || phone.length !== 10)) return fail("Telefonu 05xxxxxxxxx biçiminde yazın");
+  const cur = str(fd, "current"), p1 = str(fd, "password"), p2 = str(fd, "passwordConfirm");
+  const u = await db.user.findUniqueOrThrow({ where: { id: me.id } });
+  let passwordHash: string | undefined;
+  if (p1 || p2 || cur) {
+    if (!(await bcrypt.compare(cur, u.passwordHash))) return fail("Mevcut şifre hatalı");
+    if (p1.length < 8) return fail("Yeni şifre en az 8 karakter olmalı");
+    if (p1 !== p2) return fail("Şifreler eşleşmiyor");
+    passwordHash = await bcrypt.hash(p1, 10);
+  }
+  await db.user.update({ where: { id: me.id }, data: { name, phone, ...(passwordHash ? { passwordHash } : {}) } });
+  const changes = [
+    ...(u.name !== name ? [{ field: "name", label: "Ad", before: u.name, after: name }] : []),
+    ...(u.phone !== phone ? [{ field: "phone", label: "Telefon", before: u.phone ?? "", after: phone ?? "" }] : []),
+    ...(passwordHash ? [{ field: "password", label: "Şifre", before: "•••", after: "•••" }] : []),
+  ];
+  if (changes.length) await audit(me, "UPDATE", "User", { entityId: me.id, label: name, changes });
+  return done("Kaydedildi.");
 }
