@@ -103,6 +103,7 @@ model User {
   email             String             @unique // giriş adı
   phone             String? // santral tıkla-ara ve SMS kodu için cep
   passwordHash      String // en az 8 karakter
+  sessionsValidAfter DateTime? // [KOPYA] şifre değişince bundan önce açılmış oturumlar geçersiz
   smsOtpEnabled     Boolean            @default(false) // Ayarlar > Genel > Giriş güvenliği: SMS kodu
   totpEnabled       Boolean            @default(false) // Doğrulama uygulaması
   totpSecret        String? // [KOPYA] şifreli saklanır (lib/secret.ts)

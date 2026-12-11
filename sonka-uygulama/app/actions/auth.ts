@@ -2,7 +2,7 @@
 import bcrypt from "bcryptjs";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
-import { clearSession, getUser, requirePerm, setSession, requireUser } from "@/lib/auth";
+import { clearSession, getUser, requirePerm, sessionCutoff, setSession, requireUser } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { normPhone, str } from "@/lib/format";
 import { done, fail } from "@/lib/action";
@@ -149,9 +149,10 @@ export async function changeOwnPassword(fd: FormData) {
   if (!(await bcrypt.compare(cur, u.passwordHash))) return fail("Mevcut şifre yanlış");
   if (p1.length < 8) return fail("Şifre en az 8 karakter olmalı");
   if (p1 !== p2) return fail("Şifreler aynı değil");
-  await db.user.update({ where: { id: me.id }, data: { passwordHash: await bcrypt.hash(p1, 10) } });
+  await db.user.update({ where: { id: me.id }, data: { passwordHash: await bcrypt.hash(p1, 10), sessionsValidAfter: sessionCutoff() } });
+  if (!me.impersonatorId) await setSession({ uid: me.id });
   await audit(me, "UPDATE", "User", { entityId: me.id, label: me.name, changes: [{ field: "password", label: "Şifre", before: "•••", after: "•••" }] });
-  return done("Şifre değiştirildi");
+  return done("Şifre değiştirildi; diğer cihazlardaki oturumlar kapandı");
 }
 
 /** /ayarlar/profil "Kaydet": ad, telefon (santral tıkla-ara için cep); şifre alanları boşsa şifre değişmez */
@@ -171,7 +172,8 @@ export async function saveProfile(fd: FormData) {
     if (p1 !== p2) return fail("Şifreler eşleşmiyor");
     passwordHash = await bcrypt.hash(p1, 10);
   }
-  await db.user.update({ where: { id: me.id }, data: { name, phone, ...(passwordHash ? { passwordHash } : {}) } });
+  await db.user.update({ where: { id: me.id }, data: { name, phone, ...(passwordHash ? { passwordHash, sessionsValidAfter: sessionCutoff() } : {}) } });
+  if (passwordHash && !me.impersonatorId) await setSession({ uid: me.id });
   const changes = [
     ...(u.name !== name ? [{ field: "name", label: "Ad", before: u.name, after: name }] : []),
     ...(u.phone !== phone ? [{ field: "phone", label: "Telefon", before: u.phone ?? "", after: phone ?? "" }] : []),

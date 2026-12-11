@@ -3,7 +3,7 @@ import { cfgSealed } from "@/lib/integrationCfg";
 import bcrypt from "bcryptjs";
 import { Prisma, type CurrencyCode } from "@prisma/client";
 import { db } from "@/lib/db";
-import { requirePerm, type CurrentUser } from "@/lib/auth";
+import { requirePerm, sessionCutoff, setSession, type CurrentUser } from "@/lib/auth";
 import { audit, diff } from "@/lib/audit";
 import { bool, num, optStr, str, normPhone } from "@/lib/format";
 import { attempt, done, fail, UserError } from "@/lib/action";
@@ -186,7 +186,8 @@ export async function setUserPassword(fd: FormData) {
     const p1 = str(fd, "password"), p2 = str(fd, "passwordConfirm");
     if (p1.length < 8) throw new UserError("Şifre en az 8 karakter olmalı");
     if (p1 !== p2) throw new UserError("Şifreler aynı değil");
-    await db.user.update({ where: { id: u.id }, data: { passwordHash: await bcrypt.hash(p1, 10) } });
+    await db.user.update({ where: { id: u.id }, data: { passwordHash: await bcrypt.hash(p1, 10), sessionsValidAfter: sessionCutoff() } });
+    if (u.id === me.id && !me.impersonatorId) await setSession({ uid: me.id });
     await audit(me, "UPDATE", "User", { entityId: u.id, label: u.name, changes: [{ field: "password", label: "Şifre", before: "•••", after: "•••" }] });
     return done(`${u.name} için şifre değişti`);
   });
