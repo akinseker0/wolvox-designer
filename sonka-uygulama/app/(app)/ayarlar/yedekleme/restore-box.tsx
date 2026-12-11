@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { PasswordInput } from "@/components/client";
 
 type Report = { fileName: string; size: number; createdAt: string | null; by: string | null; counts: { label: string; count: number }[]; tables: number; older: boolean; newer: boolean };
 
@@ -44,7 +45,7 @@ export function RestoreBox({ hasDeletePassword }: { hasDeletePassword: boolean }
       {msg ? <div className={`flash ${msg.ok ? "ok" : "err"}`}>{msg.text}</div> : null}
       <div className="form-grid">
         <label className="f">Yedek dosyası (.sonkayedek)<input type="file" accept=".sonkayedek" onChange={(e) => { setFile(e.target.files?.[0] ?? null); setReport(null); }} /></label>
-        <label className="f">Yedek şifresi<input type="password" value={password} onChange={(e) => { setPassword(e.target.value); setReport(null); }} autoComplete="off" /></label>
+        <label className="f">Yedek şifresi<PasswordInput value={password} onChange={(e) => { setPassword(e.target.value); setReport(null); }} autoComplete="off" /></label>
         <div className="wide"><button type="button" disabled={!file || !password || busy} onClick={() => send("inspect")}>{busy && !dialog ? "…" : "Dosyayı incele"}</button></div>
       </div>
       {report ? (
@@ -70,7 +71,7 @@ export function RestoreBox({ hasDeletePassword }: { hasDeletePassword: boolean }
             <h3>Yedeği geri yükle</h3>
             <p className="small">{when(report.createdAt)} tarihli yedek yüklenecek; bu tarihten sonra girilen bütün veriler silinecek.</p>
             <div className="form-grid">
-              <label className="f wide">İşlem şifresi (veri silme şifresi)<input type="password" value={delPw} onChange={(e) => setDelPw(e.target.value)} autoComplete="off" /></label>
+              <label className="f wide">İşlem şifresi (veri silme şifresi)<PasswordInput value={delPw} onChange={(e) => setDelPw(e.target.value)} autoComplete="off" /></label>
               <label className="f wide">Onaylamak için GERİ YÜKLE yazın<input value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="off" /></label>
             </div>
             <div className="row-actions">

@@ -55,3 +55,8 @@ export function tabWhere(key: string): Prisma.TaskWhereInput {
     default: return { status: "OPEN", dueAt: { lte: end } };
   }
 }
+
+export const TASK_RESULT: Record<string, string> = {
+  GORUSULDU: "Görüşüldü", ULASILAMADI: "Ulaşılamadı / açmadı", MESGUL: "Meşgul, tekrar aranacak",
+  DUSUNECEK: "Düşünecek", OLUMLU: "Olumlu (iş/satış)", OLUMSUZ: "Olumsuz / istemiyor",
+};

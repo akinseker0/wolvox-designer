@@ -263,3 +263,36 @@ export function LiveSearchInput(props: React.InputHTMLAttributes<HTMLInputElemen
     />
   );
 }
+
+/** Tarih-saat kutusu + hızlı düğmeler: 1 saat sonra, Yarın 10:00, 2 gün sonra, 1 hafta sonra (Türkiye saati). */
+export function QuickDateTime({ name, defaultValue }: { name: string; defaultValue?: string }) {
+  const [v, setV] = useState(defaultValue ?? "");
+  const fmt = (d: Date) => {
+    const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Istanbul", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(d).map((x) => [x.type, x.value]));
+    return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
+  };
+  const at = (days: number, hour?: number) => {
+    const s = fmt(new Date(Date.now() + days * 86400000));
+    return hour == null ? s : `${s.slice(0, 11)}${String(hour).padStart(2, "0")}:00`;
+  };
+  return (
+    <span className="inline">
+      <input type="datetime-local" name={name} value={v} required onChange={(e) => setV(e.target.value)} />
+      <button type="button" className="sm" onClick={() => setV(fmt(new Date(Date.now() + 3600000)))}>1 saat sonra</button>
+      <button type="button" className="sm" onClick={() => setV(at(1, 10))}>Yarın 10:00</button>
+      <button type="button" className="sm" onClick={() => setV(at(2))}>2 gün sonra</button>
+      <button type="button" className="sm" onClick={() => setV(at(7))}>1 hafta sonra</button>
+    </span>
+  );
+}
+
+/** Şifre kutusu + "Şifreyi göster" düğmesi (18 "Profil" satır 127). */
+export function PasswordInput(props: Omit<React.InputHTMLAttributes<HTMLInputElement>, "type">) {
+  const [show, setShow] = useState(false);
+  return (
+    <span className="pw-wrap">
+      <input {...props} type={show ? "text" : "password"} />
+      <button type="button" className="pw-eye" onClick={() => setShow((x) => !x)} aria-label={show ? "Şifreyi gizle" : "Şifreyi göster"} title={show ? "Şifreyi gizle" : "Şifreyi göster"}>{show ? "Gizle" : "Göster"}</button>
+    </span>
+  );
+}

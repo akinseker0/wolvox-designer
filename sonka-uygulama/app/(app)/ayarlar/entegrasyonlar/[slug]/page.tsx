@@ -4,7 +4,7 @@ import { requirePerm } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { intBySlug } from "@/lib/integrations";
 import { PageHead, Card, F, Stub } from "@/components/ui";
-import { Submit } from "@/components/client";
+import { Submit, PasswordInput } from "@/components/client";
 import { saveIntegration } from "@/app/actions/settings";
 import { testSms } from "@/app/actions/pbx";
 import { testPaymentProvider } from "@/app/actions/pay";
@@ -40,7 +40,7 @@ export default async function EntegrasyonDuzenle({ params }: { params: Promise<{
               const val = cfg[f.k];
               if (f.secret) {
                 // Gizli değer sayfaya hiç yazılmaz; yalnız kayıtlı olup olmadığı söylenir.
-                return <F key={f.k} label={f.label}><input type="password" name={f.k} autoComplete="new-password" placeholder={val ? "Kayıtlı · değiştirmek için yazın" : ""} /></F>;
+                return <F key={f.k} label={f.label}><PasswordInput name={f.k} autoComplete="new-password" placeholder={val ? "Kayıtlı · değiştirmek için yazın" : ""} /></F>;
               }
               if (f.type === "bank") return (
                 <F key={f.k} label={f.label}><select name={f.k} defaultValue={(val as string) ?? ""}><option value="">Seçin</option>{banks.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></F>

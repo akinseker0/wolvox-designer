@@ -1,5 +1,5 @@
 import { createTask } from "@/app/actions/tasks";
-import { Submit } from "@/components/client";
+import { Submit, QuickDateTime } from "@/components/client";
 
 export const TASK_TITLES = ["Müşteriyi tekrar ara", "Bakım için ara", "Teklif için ara", "Tahsilat için ara", "Memnuniyet araması"];
 
@@ -15,7 +15,7 @@ export function TaskForm({ customerId, users, meId, canAll = true }: { customerI
     <form action={createTask} className="inline">
       {customerId ? <input type="hidden" name="customerId" value={customerId} /> : null}
       <label className="f">Ne yapılacak<input name="title" list="dl-gorev" required placeholder="Müşteriyi tekrar ara" /></label>
-      <label className="f">Ne zaman<input type="datetime-local" name="dueAt" required defaultValue={tomorrow10()} /></label>
+      <label className="f">Ne zaman<QuickDateTime name="dueAt" defaultValue={tomorrow10()} /></label>
       <label className="f">Kime
         <select name="assignedToId" defaultValue={meId}>
           {(canAll ? users : users.filter((x) => x.id === meId)).map((x) => <option key={x.id} value={x.id}>{x.id === meId ? `${x.name} (ben)` : x.name}</option>)}

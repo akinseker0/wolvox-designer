@@ -2,7 +2,7 @@ import { requirePerm } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { dt } from "@/lib/format";
 import { PageHead, Card, F } from "@/components/ui";
-import { Submit } from "@/components/client";
+import { Submit, PasswordInput } from "@/components/client";
 import { pbxBackfill, pbxRegisterEvent, pbxRotateSecret, pbxSyncNow, pbxTest, savePbxSetting } from "@/app/actions/pbx";
 import { cfgOf, PBX_CFG_FIELDS } from "@/lib/pbxApi";
 import { PbxNav } from "../nav";
@@ -23,7 +23,7 @@ export default async function SantralAyarlar() {
         <form action={savePbxSetting} className="form-grid">
           <F label="Santral firması"><select name="provider" defaultValue="NCVAV"><option value="NCVAV">NCVAV Bulut Santral</option></select></F>
           <F label="API adresi"><input name="apiUrl" defaultValue={s?.apiUrl ?? ""} placeholder="https://api.ornek-santral.local" /></F>
-          <F label="API anahtarı (token)"><input type="password" name="token" autoComplete="new-password" placeholder={s?.token ? "Kayıtlı; değiştirmek için yeniden yazın" : ""} /></F>
+          <F label="API anahtarı (token)"><PasswordInput name="token" autoComplete="new-password" placeholder={s?.token ? "Kayıtlı; değiştirmek için yeniden yazın" : ""} /></F>
           <F label="Karşıda görünen hat"><input name="callerLine" defaultValue={s?.callerLine ?? ""} placeholder="Santralde tanımlı numaralardan biri" /></F>
           <label className="wide inline"><input type="checkbox" name="isActive" defaultChecked={!!s?.isActive} /> Entegrasyon aktif (kapalıyken Santralden ara düğmesi hiç görünmez)</label>
           <details className="wide">

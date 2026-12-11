@@ -3,7 +3,7 @@ import type { User } from "@prisma/client";
 import { db } from "@/lib/db";
 import type { CurrentUser } from "@/lib/auth";
 import { Card, F } from "@/components/ui";
-import { Submit } from "@/components/client";
+import { Submit, PasswordInput } from "@/components/client";
 import { saveUser } from "@/app/actions/settings";
 
 export async function UserForm({ u, me }: { u?: User | null; me: CurrentUser }) {
@@ -30,8 +30,8 @@ export async function UserForm({ u, me }: { u?: User | null; me: CurrentUser }) 
           </F>
           {!u ? (
             <>
-              <F label="Şifre (en az 8) *"><input type="password" name="password" minLength={8} required autoComplete="new-password" /></F>
-              <F label="Şifre (tekrar) *"><input type="password" name="passwordConfirm" minLength={8} required autoComplete="new-password" /></F>
+              <F label="Şifre (en az 8) *"><PasswordInput name="password" minLength={8} required autoComplete="new-password" /></F>
+              <F label="Şifre (tekrar) *"><PasswordInput name="passwordConfirm" minLength={8} required autoComplete="new-password" /></F>
             </>
           ) : null}
           <F label="Partner firma (yalnız Partner rolü)">

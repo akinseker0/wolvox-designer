@@ -42,7 +42,8 @@ export async function logTaskCall(fd: FormData) {
   const r = str(fd, "result");
   const result = RESULTS.includes(r) ? (r as TaskCallResult) : null;
   const note = optStr(fd, "note");
-  const action = str(fd, "do"); // finish | p1 | p2 | p7 | plus1
+  const action = str(fd, "do"); // finish | note | p1 | p2 | p7 | plus1
+  if (action === "note" && !result && !note) return fail("Görüşme sonucunu seçin ya da not yazın");
   let postponedTo: Date | null = null;
   if (action.startsWith("p") || action === "plus1") {
     const days = action === "plus1" ? 1 : Number(action.slice(1)) || 1;

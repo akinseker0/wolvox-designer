@@ -5,7 +5,7 @@ import { GROUPS, groupByKey } from "@/lib/bulkDelete";
 import { pgDumpReady } from "@/lib/backup";
 import { bulkDelete, setDeletePassword } from "@/app/actions/dataDelete";
 import { PageHead, Card, Table } from "@/components/ui";
-import { Submit } from "@/components/client";
+import { Submit, PasswordInput } from "@/components/client";
 
 const when = (iso: string) => new Date(iso).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", dateStyle: "short", timeStyle: "short" });
 
@@ -32,7 +32,7 @@ export default async function VeriSilme({ searchParams }: { searchParams: Promis
             : (
               <form action={bulkDelete} className="form-grid">
                 <input type="hidden" name="group" value={g.key} />
-                <label className="f">Veri silme şifresi<input type="password" name="deletePassword" required autoComplete="off" /></label>
+                <label className="f">Veri silme şifresi<PasswordInput name="deletePassword" required autoComplete="off" /></label>
                 {g.seq.length ? (
                   <label className="f wide"><span><input type="checkbox" name="resetNumbers" /> Numaraları baştan başlat (işaretlenmezse yeni kayıtlar kaldığı numaradan devam eder)</span></label>
                 ) : null}
@@ -60,10 +60,10 @@ export default async function VeriSilme({ searchParams }: { searchParams: Promis
           Silmeden önce alınan otomatik yedekler de bu şifreyle şifrelenir. Unutulursa sunucuda <code>node --env-file=.env scripts/veri-silme-sifresi-sifirla.mjs</code> ile kaldırılır.
         </p>
         <form action={setDeletePassword} className="form-grid">
-          <label className="f">Giriş şifreniz<input type="password" name="loginPassword" required autoComplete="current-password" /></label>
-          {pw ? <label className="f">Mevcut veri silme şifresi<input type="password" name="current" required autoComplete="off" /></label> : null}
-          <label className="f">Yeni veri silme şifresi (en az 8)<input type="password" name="password" minLength={8} required autoComplete="new-password" /></label>
-          <label className="f">Yeni şifre (tekrar)<input type="password" name="passwordConfirm" minLength={8} required autoComplete="new-password" /></label>
+          <label className="f">Giriş şifreniz<PasswordInput name="loginPassword" required autoComplete="current-password" /></label>
+          {pw ? <label className="f">Mevcut veri silme şifresi<PasswordInput name="current" required autoComplete="off" /></label> : null}
+          <label className="f">Yeni veri silme şifresi (en az 8)<PasswordInput name="password" minLength={8} required autoComplete="new-password" /></label>
+          <label className="f">Yeni şifre (tekrar)<PasswordInput name="passwordConfirm" minLength={8} required autoComplete="new-password" /></label>
           <div className="wide"><Submit className="primary">{pw ? "Şifreyi değiştir" : "Şifreyi belirle"}</Submit></div>
         </form>
       </Card>

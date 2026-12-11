@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { PageHead, Card, Table } from "@/components/ui";
 import { deletePasswordInfo } from "@/lib/deletePassword";
 import { RestoreBox } from "./restore-box";
-import { Submit } from "@/components/client";
+import { Submit, PasswordInput } from "@/components/client";
 
 const size = (b: number) => (b > 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
 
@@ -23,8 +23,8 @@ export default async function Yedekleme() {
         <Card title="Yedek al">
           <p className="small muted">Tüm veri (fotoğraf ve logo hariç) tek dosya olarak indirilir. Dosya yazdığınız yedek şifresiyle şifrelenir; şifreyi unutursanız yedek açılamaz.</p>
           <form action="/api/yedek" method="post" className="form-grid">
-            <label className="f">Yedek şifresi (en az 8)<input type="password" name="password" minLength={8} required autoComplete="new-password" /></label>
-            <label className="f">Yedek şifresi (tekrar)<input type="password" name="passwordConfirm" minLength={8} required autoComplete="new-password" /></label>
+            <label className="f">Yedek şifresi (en az 8)<PasswordInput name="password" minLength={8} required autoComplete="new-password" /></label>
+            <label className="f">Yedek şifresi (tekrar)<PasswordInput name="passwordConfirm" minLength={8} required autoComplete="new-password" /></label>
             <div className="wide"><Submit className="primary">Yedeği indir</Submit></div>
           </form>
         </Card>

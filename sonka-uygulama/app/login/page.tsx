@@ -1,6 +1,6 @@
 import { login } from "../actions/auth";
 import { Suspense } from "react";
-import { Flash } from "@/components/client";
+import { Flash, PasswordInput } from "@/components/client";
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
   const sp = await searchParams;
@@ -13,7 +13,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         <form action={login} className="grid">
           <input type="hidden" name="next" value={sp.next ?? "/"} />
           <label className="f">E-posta<input name="email" type="email" required autoFocus autoComplete="username" /></label>
-          <label className="f">Şifre<input name="password" type="password" required autoComplete="current-password" /></label>
+          <label className="f">Şifre<PasswordInput name="password" required autoComplete="current-password" /></label>
           <button className="primary" type="submit">Giriş yap</button>
         </form>
       </div>
