@@ -2,6 +2,7 @@
 import { notifyAssigned } from "@/lib/push";
 import type { PaymentMethod } from "@prisma/client";
 import { db } from "@/lib/db";
+import { assertQtys } from "@/lib/units";
 import { requirePerm, requireUser, can } from "@/lib/auth";
 import { fail, done, attempt, UserError } from "@/lib/action";
 import { str, optStr, num, n, tl, parseDate } from "@/lib/format";
@@ -69,6 +70,7 @@ export async function completeSale(fd: FormData) {
     const sellerBonus = Math.max(0, num(fd, "sellerBonus") || 0);
     const wh = rows.some((x) => x.p) ? await saleWarehouse(me.id) : null;
     if (rows.some((x) => x.p) && !wh) throw new UserError("Satış deposu bulunamadı; Stok > Depolar'dan merkez depo tanımlayın");
+    await assertQtys(db, rows.map((x) => ({ productId: x.p?.id, quantity: x.quantity, name: x.name })));
     const productBonus = r2(rows.reduce((a, x) => a + (x.p?.salesBonus ? n(x.p.salesBonus) * x.quantity : 0), 0));
 
     const sale = await db.$transaction(async (tx) => {

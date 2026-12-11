@@ -1,8 +1,9 @@
 "use server";
 import { Prisma, type QuoteStatus } from "@prisma/client";
 import { db } from "@/lib/db";
+import { assertQtys } from "@/lib/units";
 import { requirePerm } from "@/lib/auth";
-import { fail, done } from "@/lib/action";
+import { fail, done, attempt } from "@/lib/action";
 import { str, optStr, num, parseDate, normPhone } from "@/lib/format";
 import { audit } from "@/lib/audit";
 import { quoteCalc, VAT_RATES, QUOTE_STATUS, type QLine } from "@/lib/quoteCalc";
@@ -39,6 +40,7 @@ export async function saveQuote(fd: FormData) {
   const lines = parseLines(str(fd, "lines"));
   if (typeof lines === "string") return fail(lines);
   if (!lines.length) return fail("En az bir ürün veya hizmet satırı ekleyin");
+  await attempt(() => assertQtys(db, lines));
   const customerId = optStr(fd, "customerId");
   let manual: Record<string, string> | null = null;
   if (customerId) {

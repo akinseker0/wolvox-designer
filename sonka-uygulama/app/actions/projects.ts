@@ -1,6 +1,7 @@
 "use server";
 import type { Prisma, PaymentMethod, ProjectItemType } from "@prisma/client";
 import { db } from "@/lib/db";
+import { assertQty } from "@/lib/units";
 import { requirePerm } from "@/lib/auth";
 import { done, attempt, UserError } from "@/lib/action";
 import { str, optStr, num, n, tl, parseDate } from "@/lib/format";
@@ -79,6 +80,8 @@ export async function addProjectItem(fd: FormData) {
     if (!ITEM_KIND[kind]) throw new UserError("Kalem türü geçersiz");
     const qty = num(fd, "quantity") || 1;
     if (!(qty > 0)) throw new UserError("Miktar sıfırdan büyük olmalı");
+    const qtyProduct = optStr(fd, "productId");
+    if (qtyProduct && (kind === "PRODUCT_SALE" || kind === "PRODUCT_USE")) await assertQty(db, qtyProduct, qty);
     const date = parseDate(str(fd, "date")) ?? new Date();
     const note = optStr(fd, "note");
     let data: Prisma.ProjectItemUncheckedCreateInput;

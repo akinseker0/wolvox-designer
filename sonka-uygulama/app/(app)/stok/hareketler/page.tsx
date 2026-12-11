@@ -47,7 +47,7 @@ export default async function Hareketler({ searchParams }: { searchParams: Promi
                   <td className="r">{qty(m.quantity)}</td><td>{m.warehouse.name}</td><td>{refs.ownerName(m.owner, m.ownerPartnerId)}</td>
                   <td className="small">{wo ? <Link href={`/is-emirleri/${wo.id}`}>#{wo.orderNo}</Link> : null} {m.note}</td>
                   <td>{m.user?.name ?? "—"}</td>
-                  <td>{manage && m.manual ? <form action={deleteMovement}><input type="hidden" name="id" value={m.id} /><Submit className="sm danger" confirm="Hareket silinsin mi? Miktar geri alınır.">Sil</Submit></form> : null}</td>
+                  <td>{manage && m.manual && m.kind !== "LOAN" ? <form action={deleteMovement}><input type="hidden" name="id" value={m.id} /><Submit className="sm danger" confirm="Hareket silinsin mi? Miktar geri alınır.">Sil</Submit></form> : null}</td>
                 </tr>
               );
             })}

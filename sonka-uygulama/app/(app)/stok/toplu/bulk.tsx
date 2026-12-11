@@ -44,7 +44,7 @@ export function BulkTable({ products, warehouses, owners, mainId }: { products: 
   );
 }
 
-type Imp = { key: string; quantity: number; warehouse?: string; note?: string; price?: number | null };
+type Imp = { key: string; quantity: number; warehouse?: string; note?: string; price?: number | null; owner?: string };
 const num = (s: string | undefined) => trNum(s);
 
 /** "Excel ile yükle": .xlsx ya da CSV (Stok adı/kodu/barkod; Miktar; Depo; Açıklama; Satış fiyatı) */
@@ -59,8 +59,9 @@ export function BulkImport({ warehouses, owners, mainId }: { warehouses: Opt[]; 
     const hasHead = head.some((h) => /stok|miktar|ürün|barkod/.test(h));
     const idx = (re: RegExp, def: number) => { const i = head.findIndex((h) => re.test(h)); return hasHead && i >= 0 ? i : def; };
     const iKey = idx(/stok adı|ürün|kod|barkod/, 0), iQty = idx(/miktar/, 1), iWh = idx(/depo/, 2), iNote = idx(/açıklama/, 3), iPrice = idx(/satış/, 4);
+    const iOwner = idx(/sahib/, -1);
     const body = hasHead ? all.slice(1) : all;
-    setRows(body.map((r) => ({ key: (r[iKey] ?? "").trim(), quantity: num(r[iQty]), warehouse: r[iWh]?.trim() || undefined, note: r[iNote]?.trim() || undefined, price: r[iPrice] ? num(r[iPrice]) : null }))
+    setRows(body.map((r) => ({ key: (r[iKey] ?? "").trim(), quantity: num(r[iQty]), warehouse: r[iWh]?.trim() || undefined, note: r[iNote]?.trim() || undefined, price: r[iPrice] ? num(r[iPrice]) : null, owner: iOwner >= 0 ? r[iOwner]?.trim() || undefined : undefined }))
       .filter((r) => r.key && Number.isFinite(r.quantity)));
   }
   return (
@@ -72,20 +73,20 @@ export function BulkImport({ warehouses, owners, mainId }: { warehouses: Opt[]; 
       <div className="inline" style={{ marginTop: 8 }}>
         <label className="f">Nasıl işlensin?<select name="mode" value={mode} onChange={(e) => setMode(e.target.value)}><option value="IN">Stok girişi (miktarı ekle)</option><option value="COUNT">Sayım (depodaki miktarı bu sayıya eşitle)</option></select></label>
         <label className="f">Depo (dosyada yoksa)<select name="warehouseId" defaultValue={mainId}>{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select></label>
-        <label className="f">Stok sahibi<select name="owner" defaultValue="FIRMA">{owners.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></label>
+        <label className="f">Stok sahibi (dosyada Sahibi sütunu yoksa)<select name="owner" defaultValue="FIRMA">{owners.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></label>
         <label className="small"><input type="checkbox" name="createMissing" /> Eşleşmeyenleri yeni stok kartı aç</label>
       </div>
       {rows.length ? (
         <>
           <div style={{ maxHeight: 320, overflow: "auto", margin: "10px 0" }}>
-            <table className="t"><thead><tr><th>Stok</th><th>Miktar</th><th>Depo</th><th>Açıklama</th><th>Satış fiyatı</th></tr></thead>
-              <tbody>{rows.slice(0, 300).map((r, i) => <tr key={i}><td>{r.key}</td><td>{r.quantity}</td><td>{r.warehouse ?? "—"}</td><td>{r.note ?? ""}</td><td>{r.price ?? ""}</td></tr>)}</tbody>
+            <table className="t"><thead><tr><th>Stok</th><th>Miktar</th><th>Depo</th><th>Açıklama</th><th>Satış fiyatı</th><th>Sahibi</th></tr></thead>
+              <tbody>{rows.slice(0, 300).map((r, i) => <tr key={i}><td>{r.key}</td><td>{r.quantity}</td><td>{r.warehouse ?? "—"}</td><td>{r.note ?? ""}</td><td>{r.price ?? ""}</td><td>{r.owner ?? "—"}</td></tr>)}</tbody>
             </table>
           </div>
           <input type="hidden" name="rows" value={JSON.stringify(rows)} />
           <Submit className="primary">{mode === "COUNT" ? "Sayımı işle" : "Stok girişini kaydet"} ({rows.length})</Submit>
         </>
-      ) : <p className="small muted">Zorunlu sütunlar: Stok adı (ya da Stok kodu / Barkod) ve Miktar. İsteğe bağlı: Depo, Açıklama, Satış fiyatı. Excel (.xlsx) ya da CSV dosyası yükleyebilirsiniz.</p>}
+      ) : <p className="small muted">Zorunlu sütunlar: Stok adı (ya da Stok kodu / Barkod) ve Miktar. İsteğe bağlı: Depo, Açıklama, Satış fiyatı, Sahibi (Stok durumu Excel çıktısındaki gibi "Firma malı" ya da partner adı). Excel (.xlsx) ya da CSV dosyası yükleyebilirsiniz.</p>}
     </form>
   );
 }

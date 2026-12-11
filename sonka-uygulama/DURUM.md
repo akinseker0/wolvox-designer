@@ -254,3 +254,9 @@ Depo boş bir klasöre yeniden indirildi; boş veritabanı → `db push` → `SE
 - Kesilmiş e-Faturası olan iş ve satışta fatura durumu düğmeleri gizlenir, sunucu da reddeder ("önce faturayı iptal edin").
 - İade faturası: `Invoice.refInvoiceId/refInvoiceNo/refInvoiceDate` (SQL adımı `0004_iade-faturasi.sql`). Kesilmiş fatura sayfasında "İade faturası oluştur" aynı satırlarla taslak açar. İade no ve tarihi zorunlu; iadeler toplamı asıl faturayı aşamaz. İade, iş emri ve satışın fatura işaretine dokunmaz; elle eklenen stoklu satırlar depoya geri girer. Fatura görünümünde iade bağlantısı iki yönlü görünür.
 - Bekleyen: kontör sayımı, kullanıcının göndereceği fatura entegrasyonu programıyla yapılacak.
+
+## Orta grup stok (2026-12-11)
+- Birim hassasiyeti (`lib/units.ts`): ürünün birimi tam sayıysa 1,5 reddedilir; 1-3 ondalıkta fazlası reddedilir. Stok giriş/çıkış/transfer, toplu giriş, Excel yükleme, sayım düzeltmesi, eksi stok girişi, iş emri kalemi, satış, proje, teklif ve fatura satırlarında denetlenir. Birimsiz ürün 3 ondalığa kadar kabul.
+- Excel sayımı / girişi dosyadaki "Sahibi" sütununu okur ("<Firma> malı", "<Partner> malı"); boşsa formdaki sahip. Tanınmayan sahip varsa dosya hiç işlenmez.
+- Ödünç: eksi stoktan elle açılan ödüncün iki stok bacağı ödünç kaydına bağlanır (elle değil), Hareketler'de tek tek silinmez; "Geri al" iki bacağı birlikte geri alıp kaydı siler. Ödünç kapatma bacakları da kayda bağlı. Ödünç eksiyi doğuran son iş emrine bağlanır. Eski (bağsız) ödünç bacakları aynı anda yazılan iki LOAN hareketinden bulunur.
+- Partner stoğu: kırmızı borç tablosu (ürün, borç adedi, kullanıldığı işler), her depo / teknisyen aracı için Alınan, Verilen, İşte kullanılan, Elde duran, Borç tabloları; `/stok/partner/disa-aktar` Excel çıktısı.

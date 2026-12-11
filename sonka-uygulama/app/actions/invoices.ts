@@ -2,6 +2,7 @@
 import { randomUUID } from "node:crypto";
 import type { InvoiceFlag, InvoiceType, Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
+import { assertQtys } from "@/lib/units";
 import { can, requirePerm } from "@/lib/auth";
 import { fail, done, attempt, UserError } from "@/lib/action";
 import { str, optStr, n } from "@/lib/format";
@@ -100,6 +101,7 @@ export async function saveInvoiceDraft(fd: FormData) {
   const me = await requirePerm("invoice.draft", "invoice.issue");
   const id = await attempt(async () => {
     const lines = readLines(fd);
+    await assertQtys(db, lines);
     const buyerName = str(fd, "buyerName"), buyerTaxNo = str(fd, "buyerTaxNo").replace(/\D/g, ""), buyerAddress = str(fd, "buyerAddress");
     if (!buyerName) throw new UserError("Alıcı adını / unvanını girin");
     if (buyerTaxNo && buyerTaxNo.length !== 10 && buyerTaxNo.length !== 11) throw new UserError("Vergi no 10, TC kimlik no 11 hane olmalı");

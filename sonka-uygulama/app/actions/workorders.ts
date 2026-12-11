@@ -5,6 +5,7 @@ import { notifyAssigned } from "@/lib/push";
 import { redirect } from "next/navigation";
 import type { InvoiceFlag, PaymentMethod, PhotoType, Prisma, WorkOrderStatus } from "@prisma/client";
 import { db } from "@/lib/db";
+import { assertQty } from "@/lib/units";
 import { can, requirePerm, requireUser, type CurrentUser } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { attempt, done, fail, UserError } from "@/lib/action";
@@ -276,6 +277,7 @@ export async function addWorkOrderItem(fd: FormData) {
       : await db.service.findUnique({ where: { id: catalogId }, select: { name: true, defaultPrice: true } });
     if (!cat) throw new UserError("Ürün / hizmet seçin");
     if (kind === "PRODUCT" && !wo.technicianId) throw new UserError("Ürün eklemek için önce teknisyen atayın (ürün teknisyenin aracından düşer)");
+    if (kind === "PRODUCT") await assertQty(db, catalogId, quantity, cat.name);
     const price = optNum(fd, "unitPrice") ?? n("salePrice" in cat ? cat.salePrice : cat.defaultPrice);
     await db.$transaction(async (tx) => {
       const item = await tx.workOrderItem.create({ data: { workOrderId: id, kind, catalogId, name: cat.name, quantity, unitPrice: price, unitCost: "purchasePrice" in cat ? cat.purchasePrice : null } });
@@ -301,6 +303,7 @@ export async function updateWorkOrderItem(fd: FormData) {
     const unitPrice = num(fd, "unitPrice");
     if (quantity <= 0) throw new UserError("Miktar sıfırdan büyük olmalı");
     if (unitPrice < 0) throw new UserError("Fiyat negatif olamaz");
+    if (item.kind === "PRODUCT") await assertQty(db, item.catalogId, quantity, item.name);
     await db.$transaction(async (tx) => {
       await tx.workOrderItem.update({ where: { id: itemId }, data: { quantity, unitPrice } });
       await syncItemStock(tx, itemId, me.id);
