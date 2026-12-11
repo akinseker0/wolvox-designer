@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getUser, can } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { customerWhere } from "@/lib/customerQuery";
-import { csvResponse } from "@/lib/csv";
+import { sheetResponse } from "@/lib/csv";
 import { d, showPhone } from "@/lib/format";
 
 export async function GET(req: Request) {
@@ -13,7 +13,7 @@ export async function GET(req: Request) {
     where: customerWhere({ q: sp.get("q") ?? "", ilce: sp.get("ilce") ?? "", grup: sp.get("grup") ?? "", tur: sp.get("tur") ?? "" }),
     include: { partner: true, addresses: { where: { isPrimary: true }, take: 1 } }, orderBy: { customerNo: "asc" },
   });
-  return csvResponse("musteriler.csv",
+  return sheetResponse("musteriler.csv",
     ["Müşteri no", "Ad soyad / unvan", "Tür", "Telefon", "Telefon 2", "E-posta", "İl", "İlçe", "Mahalle", "Müşteri grubu", "Vergi dairesi", "Vergi no", "Kayıt tarihi"],
     rows.map((c) => [c.customerNo, c.name, c.isCompany ? "Kurumsal" : "Bireysel", showPhone(c.phone), showPhone(c.phone2), c.email, c.addresses[0]?.city, c.addresses[0]?.district, c.addresses[0]?.neighborhood, c.partner?.name ?? "Kendi firma", c.taxOffice, c.taxNumber, d(c.createdAt)]));
 }

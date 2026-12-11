@@ -314,9 +314,4 @@ export async function savePartnerSettlement(fd: FormData) {
   return done("Ödeşme kaydedildi");
 }
 
-/** Online ödeme linki: sağlayıcı bağlı olmadığı için kopyada taslak */
-export async function createPaymentLink() {
-  await requirePerm("finance.payLink");
-  return fail("Online ödeme altyapısı bu kopyada henüz bağlı değil");
-}
 

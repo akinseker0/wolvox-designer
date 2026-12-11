@@ -1,0 +1,10 @@
+{
+  "name": "sonka",
+  "private": true,
+  "description": "Sonka (cPanel paketi). Bağımlılıklar uygulama/node_modules içinde; npm install gerekmez.",
+  "scripts": {
+    "start": "node app.js",
+    "kurulum": "node uygulama/kurulum.cjs",
+    "yedek": "bash scripts/yedek.sh"
+  }
+}

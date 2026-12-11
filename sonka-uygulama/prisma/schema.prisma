@@ -19,6 +19,8 @@
 
 generator client {
   provider = "prisma-client-js"
+  // native: kendi bilgisayarınız. Diğerleri cPanel sunucuları (CloudLinux 7/8/9 = rhel, Ubuntu/Debian = debian).
+  binaryTargets = ["native", "rhel-openssl-1.0.x", "rhel-openssl-1.1.x", "rhel-openssl-3.0.x", "debian-openssl-1.1.x", "debian-openssl-3.0.x"]
 }
 
 datasource db {
@@ -103,9 +105,13 @@ model User {
   email             String             @unique // giriş adı
   phone             String? // santral tıkla-ara ve SMS kodu için cep
   passwordHash      String // en az 8 karakter
+  sessionsValidAfter DateTime? // [KOPYA] şifre değişince bundan önce açılmış oturumlar geçersiz
   smsOtpEnabled     Boolean            @default(false) // Ayarlar > Genel > Giriş güvenliği: SMS kodu
   totpEnabled       Boolean            @default(false) // Doğrulama uygulaması
-  totpSecret        String?
+  totpSecret        String? // [KOPYA] şifreli saklanır (lib/secret.ts)
+  totpConfirmed     Boolean            @default(false) // [KOPYA] kullanıcı uygulamayı ilk girişte eşledi mi
+  totpLastStep      Int? // [KOPYA] aynı kodun ikinci kez kullanılmasını engeller
+  loginOtps         LoginOtp[]
   isActive          Boolean            @default(true)
   uiSkin            UiSkin             @default(KLASIK) // üst çubuk "Görünüm"
   uiPreference      Json? // eski iş emri görünümü, açık sekmeler vb.
@@ -178,6 +184,7 @@ model Customer {
   deletedAt    DateTime?
   companyTitle String? // [KOD] firma unvanı (isCompany ise)
   quotes       Quote[] // [KOPYA]
+  paymentLinks PaymentLink[]
 }
 
 model CustomerAddress {
@@ -600,20 +607,48 @@ enum OnlinePaymentStatus {
   EXPIRED
 }
 
-// online tahsilat: müşteriye ödeme linki (3D Secure sağlayıcı sayfası)
+// online tahsilat: müşteriye ödeme linki. Link bizim /odeme/<token> sayfamızı açar; kart bilgisi yalnız sağlayıcının
+// 3D Secure sayfasına girilir. workOrderId boşsa müşterinin tüm açık alacağı (partner işleri hariç) kapsanır.
 model PaymentLink {
   id                String              @id @default(cuid())
   provider          PaymentProvider
   customerId        String
+  customer          Customer            @relation(fields: [customerId], references: [id])
   workOrderId       String?
-  amount            Decimal             @db.Decimal(14, 2)
+  amount            Decimal             @db.Decimal(14, 2) // oluşturulduğu andaki alacak; ödeme sayfası açılınca güncel alacakla yenilenir
   token             String              @unique
   expiresAt         DateTime // sağlayıcı ayarındaki link geçerlilik günü (vars. 15)
   status            OnlinePaymentStatus @default(PENDING)
   providerPaymentNo String? // "Ödeme no" sütunu
   bankAccountId     String? // tahsilatın yazılacağı banka hesabı
   paidAt            DateTime?
+  paidAmount        Decimal?            @db.Decimal(14, 2)
+  note              String? // ör. fazla ödeme uyarısı
+  createdById       String? // linki oluşturan personel (portaldan açılanda boş)
+  sentTo            String? // SMS gönderilen numara
   createdAt         DateTime            @default(now())
+  attempts          PaymentAttempt[]
+}
+
+// Ödeme sayfasında "Kartla öde"ye her basış: sağlayıcıda bir oturum. Sonuç sağlayıcıya sorularak / imzalı bildirimle doğrulanır.
+model PaymentAttempt {
+  id                String              @id @default(cuid())
+  linkId            String
+  link              PaymentLink         @relation(fields: [linkId], references: [id], onDelete: Cascade)
+  provider          PaymentProvider
+  providerRef       String?             @unique // PayTR merchant_oid, iyzico token, Ödeal link id
+  amount            Decimal             @db.Decimal(14, 2)
+  currency          String              @default("TRY")
+  testMode          Boolean             @default(true)
+  status            OnlinePaymentStatus @default(PENDING)
+  providerPaymentNo String?
+  failReason        String?
+  ip                String?
+  createdAt         DateTime            @default(now())
+  paidAt            DateTime?
+  checkedAt         DateTime?
+
+  @@index([linkId, createdAt])
 }
 
 enum EarningType {
@@ -1460,4 +1495,26 @@ model CustomerPortalOtp {
   createdAt DateTime @default(now()) // [KOPYA] yeniden gönderme sınırı için
 
   @@index([phone, createdAt])
+}
+
+/// [KOPYA] Girişte SMS ile gönderilen ikinci adım kodu (5 dk geçerli, 5 yanlış denemede geçersiz)
+model LoginOtp {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  codeHash  String
+  attempts  Int      @default(0)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
+/// [KOPYA] Hız sınırı sayacı (giriş denemesi, kod, ödeme linki, geri bildirim). Birden çok süreçte ortak çalışsın diye veritabanında.
+model RateHit {
+  id     String   @id @default(cuid())
+  bucket String
+  at     DateTime @default(now())
+
+  @@index([bucket, at])
 }

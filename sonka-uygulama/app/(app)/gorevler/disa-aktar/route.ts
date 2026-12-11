@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getUser, can } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { csvResponse } from "@/lib/csv";
+import { sheetResponse } from "@/lib/csv";
 import { dt, showPhone } from "@/lib/format";
 import { tabWhere, taskBaseWhere } from "@/lib/taskQuery";
 
@@ -17,7 +17,7 @@ export async function GET(req: Request) {
     orderBy: { dueAt: "asc" }, take: 5000,
     include: { customer: true, assignedTo: true, activities: { orderBy: { createdAt: "desc" }, take: 1 } },
   });
-  return csvResponse("gorevler.csv",
+  return sheetResponse("gorevler.csv",
     ["Ne zaman", "Ne yapılacak", "Müşteri", "Telefon", "Kime", "Kaynak", "Durum", "Not", "Son görüşme", "Son görüşme notu"],
     rows.map((t) => [dt(t.dueAt), t.title, t.customer?.name, showPhone(t.customer?.phone), t.assignedTo.name, SOURCE[t.source], STATUS[t.status], t.note, t.activities[0]?.result ?? "", t.activities[0]?.note ?? ""]));
 }

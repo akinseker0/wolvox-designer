@@ -1,4 +1,5 @@
 "use server";
+import { notifyAssigned } from "@/lib/push";
 import type { PaymentMethod, Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { requirePerm, requireUser, can } from "@/lib/auth";
@@ -203,6 +204,7 @@ export async function openRentalMaintenance(fd: FormData) {
       return w;
     });
     await audit(me, "CREATE", "WorkOrder", { entityId: wo.id, label: `İş emri #${wo.orderNo}`, customerId: c.customerId });
+    notifyAssigned(technicianId, [wo.id], me.id);
     return wo.id;
   });
   return done("Bakım iş emri açıldı", `/is-emirleri/${woId}`);

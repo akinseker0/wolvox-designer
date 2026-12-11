@@ -15,6 +15,8 @@ import { activeSms, deliverSms, type Outgoing } from "@/lib/sms/deliver";
 import { basicVars } from "@/lib/sms/render";
 import { randomBytes } from "node:crypto";
 import { NetError } from "@/lib/net";
+import { cfgPlain } from "@/lib/integrationCfg";
+import { encrypt } from "@/lib/secret";
 import { cfgOf, fillJson, pbxCall, PBX_CFG_FIELDS, resultCount, startBackfill, syncRange } from "@/lib/pbxApi";
 
 // ───────── Ayarlar ─────────
@@ -22,7 +24,8 @@ export async function savePbxSetting(fd: FormData) {
   const me = await requirePerm("settings.integrations");
   const cur = await db.pbxSetting.findFirst();
   const apiUrl = str(fd, "apiUrl").replace(/\/$/, "");
-  const token = str(fd, "token") || cur?.token || "";
+  const rawToken = str(fd, "token");
+  const token = rawToken ? encrypt(rawToken) : cur?.token ? encrypt(cur.token) : "";
   const isActive = bool(fd, "isActive");
   if (apiUrl && !/^https?:\/\//i.test(apiUrl)) return fail("API adresi http:// ya da https:// ile başlamalı");
   if (isActive && (!apiUrl || !token)) return fail("Entegrasyonu açmak için API adresi ve API anahtarı gerekli");
@@ -297,7 +300,7 @@ export async function testSms(fd: FormData) {
   const s = await db.integrationSetting.findUnique({ where: { key } });
   if (!s) return fail("Önce bağlantı bilgilerini kaydedin", back);
   const render = await basicVars();
-  const r = await deliverSms([{ to, text: render("{firma} SMS deneme mesajı.") }], { kind: "TEST", sentById: me.id }, { key, cfg: (s.config ?? {}) as Record<string, unknown> });
+  const r = await deliverSms([{ to, text: render("{firma} SMS deneme mesajı.") }], { kind: "TEST", sentById: me.id }, { key, cfg: cfgPlain(key, s.config) });
   return r.sent ? done("Deneme SMS'i sağlayıcıya iletildi; telefona ulaşıp ulaşmadığına bakın", back) : fail(`Deneme SMS'i gönderilemedi: ${r.firstError}`, back);
 }
 

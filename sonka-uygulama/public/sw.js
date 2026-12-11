@@ -28,13 +28,15 @@ self.addEventListener("fetch", (e) => {
   }
 });
 
-// Telefon bildirimi (Web Push). Gönderen taraf kopyada henüz bağlı değil.
+// Telefon bildirimi (Web Push). Sunucu tarafı: lib/push.ts (iş atanınca teknisyene).
 self.addEventListener("push", (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data && e.data.text() }; }
-  e.waitUntil(self.registration.showNotification(d.title || "Teknik Servis", { body: d.body || "", data: { url: d.url || "/" } }));
+  e.waitUntil(self.registration.showNotification(d.title || "Teknik Servis", { body: d.body || "", icon: "/icon-192.png", badge: "/icon-192.png", data: { url: d.url || "/" } }));
 });
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
-  e.waitUntil(self.clients.openWindow((e.notification.data && e.notification.data.url) || "/"));
+  const raw = (e.notification.data && e.notification.data.url) || "/";
+  const url = raw.startsWith("/") && !raw.startsWith("//") ? raw : "/";
+  e.waitUntil(self.clients.openWindow(url));
 });

@@ -146,3 +146,13 @@ export function SelectAll({ form, name = "ids" }: { form: string; name?: string 
     />
   );
 }
+
+/** Metni panoya kopyalar (ödeme linki vb.). */
+export function CopyButton({ text, label = "Kopyala" }: { text: string; label?: string }) {
+  const [ok, setOk] = useState(false);
+  return (
+    <button type="button" className="sm" onClick={async () => { try { await navigator.clipboard.writeText(text); setOk(true); setTimeout(() => setOk(false), 1500); } catch { window.prompt("Kopyalayın:", text); } }}>
+      {ok ? "Kopyalandı" : label}
+    </button>
+  );
+}

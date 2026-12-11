@@ -91,6 +91,7 @@ export async function uploadProductImage(fd: FormData) {
 
 /** "Barkod oluştur": 200 ile başlayan, kontrol haneli EAN-13 (mağaza içi önek; çıkarım) */
 export async function generateBarcode(): Promise<string> {
+  await requirePerm("catalog.manage");
   for (let i = 0; i < 20; i++) {
     const digits = "200" + String(randomInt(0, 1e9)).padStart(9, "0");
     const sum = digits.split("").reduce((s, ch, idx) => s + Number(ch) * (idx % 2 ? 3 : 1), 0);

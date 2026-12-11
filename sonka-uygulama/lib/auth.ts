@@ -32,6 +32,8 @@ export const getUser = cache(async (): Promise<CurrentUser | null> => {
     include: { role: { include: { permissions: true } }, branch: true },
   });
   if (!u || !u.isActive) return null;
+  // Şifre değiştiyse eski oturumlar (başka cihazlar) kapanır
+  if (u.sessionsValidAfter && (s.iat ?? 0) * 1000 < +u.sessionsValidAfter) return null;
   const isSuper = u.role.code === "SUPERADMIN";
   const perms = new Set<string>(isSuper ? ALL_PERMS : u.role.permissions.map((p) => p.permission));
   let impersonatorName: string | undefined;
@@ -73,3 +75,6 @@ export async function clearSession() {
   const jar = await cookies();
   jar.delete(SESSION_COOKIE);
 }
+
+/** Şifre değişiminde: diğer cihazlardaki oturumları kapatma anı (saniyeye yuvarlı, yeni oturum geçerli kalsın). */
+export const sessionCutoff = () => new Date(Math.floor(Date.now() / 1000) * 1000);

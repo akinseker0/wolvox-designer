@@ -18,7 +18,7 @@ export default async function TopluEkle() {
         <Link className="btn" href="/musteriler/toplu/ornek">Örnek dosya</Link>
       </PageHead>
       <Card>
-        <p className="small muted">Beklenen sütunlar: Firma; Adı Soyadı; İletişim; İletişim 2.; Adres; İlçe; il; Açıklama. Excel'de "CSV (noktalı virgülle ayrılmış)" olarak kaydedin. Sonka .xlsx kabul ediyor; kopya şimdilik CSV okuyor.</p>
+        <p className="small muted">Beklenen sütunlar: Firma; Adı Soyadı; İletişim; İletişim 2.; Adres; İlçe; il; Açıklama. Excel (.xlsx) ya da CSV dosyası yükleyebilirsiniz.</p>
         <BulkImport groups={[{ id: "SELF", name: company }, ...partners]} />
       </Card>
     </>

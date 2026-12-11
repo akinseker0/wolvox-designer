@@ -8,7 +8,8 @@ import { getSetting } from "@/lib/settings";
 import { PageHead, Card, SubTabs, Stat, Table, Empty } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { collectReceivable, setPaymentPromise } from "@/app/actions/workorders";
-import { createPaymentLink } from "@/app/actions/finance";
+import { createPaymentLink } from "@/app/actions/pay";
+import { enabledProviders, PAY_STATUS, PROVIDER_LABEL } from "@/lib/pay/core";
 
 type Cust = { id: string; name: string; phone: string | null; isCompany: boolean; partner: { name: string } | null } | null;
 const group = (c: Cust) => (!c ? "Perakende" : c.partner ? `Partner · ${c.partner.name}` : c.isCompany ? "Kurumsal" : "Bireysel");
@@ -17,12 +18,15 @@ const waPhone = (p: string | null) => { const x = (p ?? "").replace(/\D/g, ""); 
 export default async function Alacaklar({ searchParams }: { searchParams: Promise<{ tahsil?: string }> }) {
   const u = await requirePerm("finance.receivables");
   const sp = await searchParams;
-  const [rec, posDevices, banks, company] = await Promise.all([
+  const [rec, posDevices, banks, company, payProviders, openLinks] = await Promise.all([
     receivables(),
     db.posDevice.findMany({ orderBy: { name: "asc" } }),
     db.bankAccount.findMany({ orderBy: { name: "asc" } }),
     getSetting<string>("companyName", "Firma"),
+    enabledProviders(),
+    db.paymentLink.findMany({ where: { status: { in: ["PENDING", "PAID"] }, OR: [{ status: "PENDING" }, { paidAt: { gte: new Date(Date.now() - 7 * 86400_000) } }] }, orderBy: { createdAt: "desc" }, take: 30, include: { customer: { select: { id: true, name: true } } } }),
   ]);
+  const canLink = can(u, "finance.payLink") && payProviders.length > 0;
   const today = dayStart(new Date()), week = addDays(today, 8);
   const late = rec.woRows.filter((w) => w.paymentPromiseDate && w.paymentPromiseDate < today);
   const soon = rec.woRows.filter((w) => w.paymentPromiseDate && w.paymentPromiseDate >= today && w.paymentPromiseDate < week);
@@ -67,7 +71,7 @@ export default async function Alacaklar({ searchParams }: { searchParams: Promis
                 <td className={x.promise && x.promise < today ? "neg" : ""}>{x.promise ? d(x.promise) : "—"}</td>
                 <td className="inline">
                   {x.c!.phone ? <a className="btn sm" target="_blank" rel="noreferrer" href={`https://wa.me/${waPhone(x.c!.phone)}?text=${msg(x.c!.name, x.total)}`}>WhatsApp</a> : null}
-                  {can(u, "finance.payLink") ? <form action={createPaymentLink}><Submit className="sm">Ödeme linki</Submit></form> : null}
+                  {canLink && !x.c!.partner ? <form action={createPaymentLink}><input type="hidden" name="customerId" value={x.c!.id} /><Submit className="sm">Ödeme linki</Submit></form> : null}
                 </td>
               </tr>
             ))}
@@ -75,6 +79,23 @@ export default async function Alacaklar({ searchParams }: { searchParams: Promis
         )}
       </Card>
 
+      {openLinks.length ? (
+        <Card title="Online ödeme linkleri" right={<span className="small muted">bekleyenler ve son 7 günde ödenenler</span>}>
+          <Table head={["Oluşturma", "Müşteri", "Sağlayıcı", <span key="t" className="r">Tutar</span>, "Durum", "Son gün", ""]}>
+            {openLinks.map((l) => (
+              <tr key={l.id}>
+                <td>{d(l.createdAt)}</td>
+                <td><Link href={`/musteriler/${l.customer.id}`}>{l.customer.name}</Link></td>
+                <td>{PROVIDER_LABEL[l.provider]}</td>
+                <td className="r">{tl(l.paidAmount ?? l.amount)}</td>
+                <td>{PAY_STATUS[l.status]}</td>
+                <td>{l.status === "PENDING" ? d(l.expiresAt) : "—"}</td>
+                <td><Link className="btn sm" href={`/finans/odeme-linki/${l.id}`}>Aç</Link></td>
+              </tr>
+            ))}
+          </Table>
+        </Card>
+      ) : null}
       <Card title="İş emirleri">
         {rec.woRows.length === 0 ? <Empty>Kalanı olan iş yok.</Empty> : (
           <Table head={["No", "Tarih", "Müşteri", "Telefon", "Müşteri grubu", <span key="t" className="r">İşlem tutarı</span>, <span key="a" className="r">Alınan</span>, <span key="k" className="r">Kalan</span>, "Ödeme sözü", "İşlem"]}>
@@ -93,7 +114,7 @@ export default async function Alacaklar({ searchParams }: { searchParams: Promis
                     <form action={setPaymentPromise} className="inline"><input type="hidden" name="id" value={w.id} /><input type="date" name="date" defaultValue={isoDate(w.paymentPromiseDate)} style={{ width: 140 }} /><Submit className="sm">Kaydet</Submit></form>
                   ) : w.paymentPromiseDate ? d(w.paymentPromiseDate) : "—"}
                 </td>
-                <td>{canCollect ? <Link className="btn sm primary" href={`/finans/alacaklar?tahsil=${w.id}#tahsil`}>Tahsil et</Link> : null}</td>
+                <td className="inline">{canCollect ? <Link className="btn sm primary" href={`/finans/alacaklar?tahsil=${w.id}#tahsil`}>Tahsil et</Link> : null}{canLink && !w.customer.partner ? <form action={createPaymentLink}><input type="hidden" name="workOrderId" value={w.id} /><Submit className="sm">Link</Submit></form> : null}</td>
               </tr>
             ))}
           </Table>

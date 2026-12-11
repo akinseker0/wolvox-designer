@@ -12,7 +12,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ folder:
   if (!/^[a-z0-9-]+$/i.test(folder) || !/^[a-z0-9.-]+$/i.test(name) || name.includes("..")) return new Response("Yok", { status: 404 });
   try {
     const buf = await readFile(path.join(UPLOAD_DIR, folder, name));
-    return new Response(buf, { headers: { "content-type": TYPES[name.split(".").pop() ?? ""] ?? "application/octet-stream", "cache-control": "private, max-age=86400" } });
+    return new Response(buf, { headers: { "content-type": TYPES[name.split(".").pop() ?? ""] ?? "application/octet-stream", "cache-control": "private, max-age=86400", "x-content-type-options": "nosniff", ...(name.endsWith(".pdf") ? {} : { "content-security-policy": "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox" }) } });
   } catch {
     return new Response("Yok", { status: 404 });
   }

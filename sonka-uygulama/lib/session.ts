@@ -2,7 +2,7 @@
 import { SignJWT, jwtVerify } from "jose";
 
 export const SESSION_COOKIE = "sonka_session";
-export type SessionData = { uid: string; imp?: string }; // imp = taklit eden yöneticinin id'si
+export type SessionData = { uid: string; imp?: string; iat?: number }; // imp = taklit eden yöneticinin id'si; iat = açılış (sn)
 
 function key() {
   const s = process.env.AUTH_SECRET;
@@ -11,7 +11,7 @@ function key() {
 }
 
 export async function signSession(data: SessionData): Promise<string> {
-  return new SignJWT(data as unknown as Record<string, unknown>)
+  return new SignJWT({ uid: data.uid, ...(data.imp ? { imp: data.imp } : {}) })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime("12h")
@@ -23,7 +23,7 @@ export async function readSession(token: string | undefined): Promise<SessionDat
   try {
     const { payload } = await jwtVerify(token, key());
     if (typeof payload.uid !== "string") return null;
-    return { uid: payload.uid, imp: typeof payload.imp === "string" ? payload.imp : undefined };
+    return { uid: payload.uid, imp: typeof payload.imp === "string" ? payload.imp : undefined, iat: typeof payload.iat === "number" ? payload.iat : undefined };
   } catch {
     return null;
   }

@@ -1,8 +1,9 @@
 "use server";
+import { cfgSealed } from "@/lib/integrationCfg";
 import bcrypt from "bcryptjs";
 import { Prisma, type CurrencyCode } from "@prisma/client";
 import { db } from "@/lib/db";
-import { requirePerm, type CurrentUser } from "@/lib/auth";
+import { requirePerm, sessionCutoff, setSession, type CurrentUser } from "@/lib/auth";
 import { audit, diff } from "@/lib/audit";
 import { bool, num, optStr, str, normPhone } from "@/lib/format";
 import { attempt, done, fail, UserError } from "@/lib/action";
@@ -65,7 +66,7 @@ export async function removeLogo() {
   return done("Logo kaldırıldı");
 }
 
-/** Giriş güvenliği: kullanıcı başına SMS kodu / doğrulama uygulaması anahtarları. Girişte henüz sorulmuyor (bkz. DURUM.md). */
+/** Giriş güvenliği: kullanıcı başına SMS kodu / doğrulama uygulaması. Kapatıp açmak uygulama eşlemesini sıfırlar. */
 export async function saveLoginSecurity(fd: FormData) {
   const me = await requirePerm("users.manage");
   const smsReady = (await db.integrationSetting.count({ where: { key: { in: SMS_KEYS }, enabled: true } })) > 0;
@@ -76,7 +77,7 @@ export async function saveLoginSecurity(fd: FormData) {
     const sms = smsReady && !!u.phone && bool(fd, `sms_${u.id}`);
     const totp = bool(fd, `totp_${u.id}`);
     if (sms === u.smsOtpEnabled && totp === u.totpEnabled) continue;
-    await db.user.update({ where: { id: u.id }, data: { smsOtpEnabled: sms, totpEnabled: totp, ...(totp ? {} : { totpSecret: null }) } });
+    await db.user.update({ where: { id: u.id }, data: { smsOtpEnabled: sms, totpEnabled: totp, ...(totp ? {} : { totpSecret: null, totpConfirmed: false, totpLastStep: null }) } });
     await audit(me, "UPDATE", "User", { entityId: u.id, label: u.name, changes: diff({ smsOtpEnabled: u.smsOtpEnabled, totpEnabled: u.totpEnabled }, { smsOtpEnabled: sms, totpEnabled: totp }, { smsOtpEnabled: "SMS kodu", totpEnabled: "Doğrulama uygulaması" }) });
     changed++;
   }
@@ -185,7 +186,8 @@ export async function setUserPassword(fd: FormData) {
     const p1 = str(fd, "password"), p2 = str(fd, "passwordConfirm");
     if (p1.length < 8) throw new UserError("Şifre en az 8 karakter olmalı");
     if (p1 !== p2) throw new UserError("Şifreler aynı değil");
-    await db.user.update({ where: { id: u.id }, data: { passwordHash: await bcrypt.hash(p1, 10) } });
+    await db.user.update({ where: { id: u.id }, data: { passwordHash: await bcrypt.hash(p1, 10), sessionsValidAfter: sessionCutoff() } });
+    if (u.id === me.id && !me.impersonatorId) await setSession({ uid: me.id });
     await audit(me, "UPDATE", "User", { entityId: u.id, label: u.name, changes: [{ field: "password", label: "Şifre", before: "•••", after: "•••" }] });
     return done(`${u.name} için şifre değişti`);
   });
@@ -436,6 +438,7 @@ export async function saveIntegration(fd: FormData) {
       const raw = str(fd, f.k);
       let v: unknown = raw;
       if (f.secret && !raw) v = oldCfg[f.k] ?? "";
+      else if (f.secret) v = raw; // aşağıda şifrelenir
       else if (f.type === "number") v = raw === "" ? "" : Number(raw.replace(",", "."));
       if (f.type === "bank" && raw && !(await db.bankAccount.findUnique({ where: { id: raw } }))) throw new UserError("Banka hesabı bulunamadı");
       cfg[f.k] = v;
@@ -448,8 +451,8 @@ export async function saveIntegration(fd: FormData) {
       const isDefault = enabled ? old?.isDefault ?? false : false;
       await tx.integrationSetting.upsert({
         where: { key: def.key },
-        update: { enabled, testMode, isDefault, config: cfg as Prisma.InputJsonValue },
-        create: { key: def.key, enabled, testMode, isDefault, config: cfg as Prisma.InputJsonValue },
+        update: { enabled, testMode, isDefault, config: cfgSealed(def.key, cfg) as Prisma.InputJsonValue },
+        create: { key: def.key, enabled, testMode, isDefault, config: cfgSealed(def.key, cfg) as Prisma.InputJsonValue },
       });
     });
     if (old?.enabled !== enabled) changes.push({ field: "enabled", label: "Aktif", before: old?.enabled ? "Evet" : "Hayır", after: enabled ? "Evet" : "Hayır" });

@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { bulkCreateCustomers } from "@/app/actions/customers";
 import { Submit } from "@/components/client";
-import { parseCsv } from "@/lib/csvParse";
+import { readTableFile } from "@/lib/sheetRead";
 
 type Row = { firma: string; ad: string; tel: string; tel2: string; adres: string; ilce: string; il: string; aciklama: string };
 
@@ -11,13 +11,13 @@ export function BulkImport({ groups }: { groups: { id: string; name: string }[] 
   async function onFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
-    const all = parseCsv(await file.text());
+    const all = await readTableFile(file);
     const body = /ad/i.test((all[0] ?? []).join(" ")) ? all.slice(1) : all;
     setRows(body.map((r) => ({ firma: r[0] ?? "", ad: r[1] ?? "", tel: r[2] ?? "", tel2: r[3] ?? "", adres: r[4] ?? "", ilce: r[5] ?? "", il: r[6] ?? "", aciklama: r[7] ?? "" })).filter((r) => (r.ad || r.firma).trim()));
   }
   return (
     <form action={bulkCreateCustomers}>
-      <input type="file" accept=".csv,text/csv" onChange={onFile} />
+      <input type="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={onFile} />
       {rows.length ? (
         <>
           <div className="tablewrap" style={{ maxHeight: 360, overflow: "auto", margin: "10px 0" }}>

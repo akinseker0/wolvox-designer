@@ -58,6 +58,36 @@ sayfaları süperadmin adına açar.
   çalışan bir bilgisayarda bu iki özellik çalışmaz, diğer her şey çalışır.
 - Sık hatalar: `P1001` → PostgreSQL çalışmıyor ya da `DATABASE_URL` şifresi yanlış; `EADDRINUSE` → 3000 portu dolu, `npm start -- -p 3001` dene.
 
+## Yedekleme ve geri yükleme
+
+- **Uygulamadan:** Ayarlar → Yedekleme → bir şifre yazıp "Yedek al". Tüm veritabanı şifreli bir `.sonkayedek` dosyası olarak iner. Şifreyi kaybederseniz dosya açılamaz.
+- **Sunucuda her gece:** cPanel → Cron Jobs'a şu satırı ekleyin (yol kendi klasörünüz):
+  `15 3 * * * cd $HOME/sonka-uygulama && bash scripts/yedek.sh >> $HOME/sonka-yedek/yedek.log 2>&1`
+  Veritabanı ve yüklenen dosyalar `BACKUP_DIR`'a (boşsa `~/sonka-yedek`) yazılır, 14 günden eskiler silinir; `.env`'de `BACKUP_PASSWORD` doluysa şifrelenir. Ara sıra bir yedeği bilgisayarınıza indirin; sunucu giderse yedekler de gider.
+- **Geri yükleme** (uygulama kapalıyken, boş ya da silinebilecek bir veritabanına):
+  ```sh
+  node scripts/yedek-ac.mjs sonka-XXXX.sonkayedek                     # şifreyi sorar, .dump çıkarır
+  # gece yedeği şifreliyse: openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in X.dump.enc -out X.dump
+  pg_restore --clean --if-exists --no-owner -d "$DATABASE_URL_SCHEMASIZ" X.dump
+  tar -xzf sonka-dosyalar-XXXX.tar.gz -C <UPLOAD_DIR'in bir üst klasörü>
+  ```
+  `pg_restore` adresinde `?schema=public` kısmı olmamalı.
+
+## cPanel'e yükleme (kısa)
+
+Hosting paketinde **Setup Node.js App** ve **PostgreSQL** veritabanı olmalı (MySQL yetmez). Node.js 20 ya da 22 seçin.
+
+1. Kendi bilgisayarınızda: `npm install`, sonra `npm run paket` → `paket/sonka-paket.zip` çıkar (derleme bilgisayarda yapılır, sunucuda bellek gerekmez).
+2. cPanel → PostgreSQL Databases: veritabanı ve kullanıcı açın, kullanıcıyı tüm yetkilerle veritabanına ekleyin.
+3. cPanel → Setup Node.js App → Create: Application mode `Production`, Application root `sonka` (public_html dışında), Application URL alan adınız, Startup file `app.js`. "Run NPM Install"a gerek yok; her şey pakette.
+4. File Manager → `sonka` klasörüne zip'i yükleyip Extract. `.env.example`'ı `.env` adıyla kopyalayıp doldurun:
+   `DATABASE_URL="postgresql://kullanici:sifre@localhost:5432/veritabani?schema=public"` (şifrede @ : / # gibi işaret varsa % kodlu yazın), `AUTH_SECRET`, `DATA_KEY` (ikisi de 32+ karakter rastgele), `APP_URL="https://alanadiniz"`, ilk giriş için `SEED_ADMIN_EMAIL` ve en az 10 karakterlik `SEED_ADMIN_PASSWORD`.
+5. Setup Node.js App → **Run JS script** → `kurulum` (ya da Terminal'de sayfanın üstündeki `source …` komutundan sonra `npm run kurulum`). Tabloları kurar, ilk yöneticiyi açar. Sonra **Restart**.
+6. SSL: cPanel → SSL/TLS Status → AutoSSL. Gece yedeği: yukarıdaki cron satırı (`cd $HOME/sonka && bash scripts/yedek.sh …`).
+7. **Güncelleme:** yeni paketteki `uygulama` klasörünü ve `app.js`'i eskisinin yerine koyun (`.env` ve `dosyalar` klasörü kalsın), `kurulum`u tekrar çalıştırın, Restart. Yüklenen fotoğraf ve belgeler `sonka/dosyalar` altında durur.
+
+Geliştirirken şema (`prisma/schema.prisma`) değişirse `npm run db:adim -- kisa-ad` sunucu için SQL adımını yazar; `npm run paket` adım eksikse durur.
+
 ## Durum
 
 Ayrıntılı tablo: [`DURUM.md`](./DURUM.md) — hangi ekran çalışıyor, hangisi taslak (stub), hangi davranış çıkarım.

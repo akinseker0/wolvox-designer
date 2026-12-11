@@ -1,5 +1,5 @@
 "use client";
-// Leaflet + OpenStreetMap (Sonka'daki gibi). Kütüphane CDN'den yüklenir, paket kurulmaz.
+// Leaflet 1.9.4 + OpenStreetMap. Kütüphane public/vendor/leaflet altından yüklenir (dış CDN yok; dosyalar resmi SRI özetiyle aynı).
 import { useEffect, useRef, useState } from "react";
 
 type L = any; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -11,10 +11,10 @@ export function loadLeaflet(): Promise<L> {
   if (!loading) {
     loading = new Promise((res, rej) => {
       const css = document.createElement("link");
-      css.rel = "stylesheet"; css.href = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css";
+      css.rel = "stylesheet"; css.href = "/vendor/leaflet/leaflet.css";
       document.head.appendChild(css);
       const s = document.createElement("script");
-      s.src = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";
+      s.src = "/vendor/leaflet/leaflet.js";
       s.onload = () => res((window as unknown as { L: L }).L);
       s.onerror = rej;
       document.head.appendChild(s);

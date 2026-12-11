@@ -101,7 +101,7 @@ export default async function GenelAyarlar() {
                 );
               })}
             </Table>
-            <p className="small muted">Değişiklik kullanıcının bir sonraki girişinde geçerli olur.</p>
+            <p className="small muted">Değişiklik kullanıcının bir sonraki girişinde geçerli olur. Doğrulama uygulaması açılan kullanıcı ilk girişte QR kodu okutur; telefonunu kaybeden kullanıcı için kutuyu kaldırıp kaydedin, sonra yeniden işaretleyin.</p>
             <Submit className="primary">Kaydet</Submit>
           </form>
         </Card>

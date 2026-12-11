@@ -1,4 +1,6 @@
 "use server";
+import { geocodeLater } from "@/lib/geocode";
+import { notifyAssigned } from "@/lib/push";
 // İş emri işlemleri (02-is-emirleri.md, 03-teknisyen-saha.md, 23-arayuz-kodu-bulgulari.md: wo-detail, wo-items, wo-assign)
 import { redirect } from "next/navigation";
 import type { InvoiceFlag, PaymentMethod, PhotoType, Prisma, WorkOrderStatus } from "@prisma/client";
@@ -35,6 +37,7 @@ async function resolveAddress(tx: Tx, fd: FormData, customerId: string, field: s
     const a = readAddress(fd, prefix);
     if (!a.city || !a.district) throw new UserError("Yeni adres için il ve ilçe zorunlu");
     const created = await tx.customerAddress.create({ data: { ...a, customerId, label: optStr(fd, prefix + "label") ?? (prefix ? "Yeni montaj adresi" : "Ek adres") } });
+    setTimeout(() => geocodeLater([created.id]), 2000); // işlem kaydedildikten sonra
     return created.id;
   }
   if (!v) return null;
@@ -53,6 +56,7 @@ export async function createWorkOrder(fd: FormData) {
   if (!customerId) return fail("Müşteri seçin");
   if (!serviceId) return fail("Hizmet seçin");
   if (!scheduledAt) return fail("Planlanan tarihi seçin");
+  let assignedTo: string | null = null;
   const id = await attempt(async () => {
     return db.$transaction(async (tx) => {
       const customer = await tx.customer.findUniqueOrThrow({ where: { id: customerId } });
@@ -82,6 +86,7 @@ export async function createWorkOrder(fd: FormData) {
       if (technicianId) {
         const t = await tx.user.findUnique({ where: { id: technicianId }, select: { name: true } });
         await woEvent(tx, wo.id, me.id, EVENT.ASSIGNED, t?.name);
+        assignedTo = technicianId;
       }
       const reminderId = optStr(fd, "reminderId");
       if (reminderId) await tx.maintenanceReminder.update({ where: { id: reminderId }, data: { status: "CONVERTED", convertedWorkOrderId: wo.id } });
@@ -89,12 +94,14 @@ export async function createWorkOrder(fd: FormData) {
     });
   });
   await audit(me, "CREATE", "WorkOrder", { entityId: id, customerId });
+  notifyAssigned(assignedTo, [id], me.id);
   return done("İş emri oluşturuldu", `/is-emirleri/${id}`);
 }
 
 export async function updateWorkOrder(fd: FormData) {
   const me = await requirePerm("workorders.edit");
   const id = str(fd, "id");
+  let assignedTo: string | null = null;
   await attempt(async () => {
     const wo = await loadWo(id);
     const closed = wo.status === "DONE" || wo.status === "COMPLETED";
@@ -124,12 +131,14 @@ export async function updateWorkOrder(fd: FormData) {
         await syncAllItems(tx, id, me.id);
         const t = techRaw ? await tx.user.findUnique({ where: { id: techRaw }, select: { name: true } }) : null;
         await woEvent(tx, id, me.id, t ? EVENT.ASSIGNED : EVENT.CENTER, t?.name ?? null);
+        assignedTo = techRaw || null;
       }
       if (+(wo.scheduledAt ?? 0) !== +scheduledAt) await woEvent(tx, id, me.id, EVENT.RESCHEDULED, null);
       await woEvent(tx, id, me.id, EVENT.EDITED, null);
     });
     await audit(me, "UPDATE", "WorkOrder", { entityId: id, label: `#${wo.orderNo}`, customerId: wo.customerId });
   });
+  notifyAssigned(assignedTo, [id], me.id);
   return done("İş emri kaydedildi", `/is-emirleri/${id}`);
 }
 
@@ -156,7 +165,7 @@ export async function assignWorkOrder(fd: FormData) {
     const wo = await guardSee(me, id);
     const handOver = isOwnOpen(me, wo) && !!technicianId;
     if (!can(me, "workorders.assign") && !handOver) throw new UserError("Teknisyen atama yetkiniz yok");
-    await db.$transaction((tx) => assignOne(tx, me, id, technicianId));
+    if (await db.$transaction((tx) => assignOne(tx, me, id, technicianId))) notifyAssigned(technicianId, [id], me.id);
   });
   return done(technicianId ? "Teknisyen atandı" : "İş merkeze alındı");
 }
@@ -175,11 +184,13 @@ export async function bulkAssignWorkOrders(fd: FormData) {
   const mode = str(fd, "mode");
   const technicianId = mode === "center" ? null : optStr(fd, "technicianId");
   if (mode !== "center" && !technicianId) return fail("Teknisyen seçin");
+  const moved: string[] = [];
   const changed = await attempt(() => db.$transaction(async (tx) => {
     let c = 0;
-    for (const id of ids) if (await assignOne(tx, me, id, technicianId)) c++;
+    for (const id of ids) if (await assignOne(tx, me, id, technicianId)) { c++; moved.push(id); }
     return c;
   }));
+  notifyAssigned(technicianId, moved, me.id);
   await audit(me, "UPDATE", "WorkOrder", { label: technicianId ? "Toplu atama" : "Toplu merkeze alma", count: changed });
   return done(`${changed} iş ${technicianId ? "atandı" : "merkeze alındı"}`);
 }

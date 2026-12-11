@@ -7,14 +7,22 @@ import { PageHead, Card, F, Stub } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { saveIntegration } from "@/app/actions/settings";
 import { testSms } from "@/app/actions/pbx";
+import { testPaymentProvider } from "@/app/actions/pay";
+import { PAY_STATUS } from "@/lib/pay/core";
+import { tl } from "@/lib/format";
+import type { PaymentProvider } from "@prisma/client";
+
+const PAY_OF: Record<string, PaymentProvider> = { ODEAL_PAY: "ODEAL", PAYTR: "PAYTR", IYZICO: "IYZICO" };
 
 export default async function EntegrasyonDuzenle({ params }: { params: Promise<{ slug: string }> }) {
   await requirePerm("settings.integrations");
   const def = intBySlug((await params).slug);
   if (!def) notFound();
-  const [s, banks] = await Promise.all([
+  const provider = PAY_OF[def.key];
+  const [s, banks, recent] = await Promise.all([
     db.integrationSetting.findUnique({ where: { key: def.key } }),
     db.bankAccount.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    provider ? db.paymentAttempt.findMany({ where: { provider }, orderBy: { createdAt: "desc" }, take: 10, include: { link: { select: { id: true, customer: { select: { name: true } } } } } }) : Promise.resolve([]),
   ]);
   const cfg = (s?.config ?? {}) as Record<string, unknown>;
   return (
@@ -61,8 +69,29 @@ export default async function EntegrasyonDuzenle({ params }: { params: Promise<{
           </form>
           {def.fields.some((f) => f.k === "sendUrl") ? <p className="small muted" style={{ marginTop: 8 }}>Bu sağlayıcının API belgesine kopyadan ulaşılamadı; gönderim adresini sağlayıcının verdiği HTTP API belgesinden şablon olarak girin.</p> : null}
         </Card>
-      ) : (
-        <Stub>Bilgiler saklanıyor, ama kopyada bu servise gerçek bağlantı yok: kaydetmek {def.payment ? "ödeme linki oluşturmaz" : "dış servise istek göndermez"}.</Stub>
+      ) : provider ? (
+        <>
+          <Card title="Bağlantıyı dene">
+            <p className="small muted">Kayıtlı bilgilerle {def.label.replace(" online tahsilat", "")} hesabına bağlanmayı dener; ödeme ya da para hareketi oluşturmaz.
+              Yeni kurulumda önce test kutusu işaretliyken deneyin, sağlayıcının test kartıyla bir ödeme yapın, sonra canlıya alın.</p>
+            <form action={testPaymentProvider} className="inline"><input type="hidden" name="provider" value={provider} /><Submit className="btn">Bağlantıyı dene</Submit></form>
+          </Card>
+          <Card title="Son ödeme denemeleri">
+            {recent.length === 0 ? <p className="small muted">Henüz yok.</p> : (
+              <table className="table"><thead><tr><th>Zaman</th><th>Müşteri</th><th className="r">Tutar</th><th>Durum</th><th>Not</th></tr></thead><tbody>
+                {recent.map((a) => (
+                  <tr key={a.id}>
+                    <td><Link href={`/finans/odeme-linki/${a.link.id}`}>{a.createdAt.toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", dateStyle: "short", timeStyle: "short" })}</Link></td>
+                    <td>{a.link.customer.name}</td><td className="r">{tl(a.amount)}</td>
+                    <td>{PAY_STATUS[a.status]}{a.testMode ? " · TEST" : ""}</td><td className="small">{a.failReason ?? a.providerPaymentNo ?? ""}</td>
+                  </tr>
+                ))}
+              </tbody></table>
+            )}
+          </Card>
+        </>
+      ) : def.key === "GOOGLE_MAPS" ? null : (
+        <Stub>Bilgiler saklanıyor, ama bu servise henüz gerçek bağlantı yok: kaydetmek dış servise istek göndermez.</Stub>
       )}
     </>
   );

@@ -49,7 +49,7 @@ export default async function Teklifler({ searchParams }: { searchParams: Promis
                   <td>{q.subject ?? "—"}</td>
                   <td className="r">{tl(totals(q).total)}</td>
                   <td><span className={`badge ${QUOTE_BADGE[q.status]}`}>{QUOTE_STATUS[q.status]}</span></td>
-                  <td className="c"><a href={`/teklif-pdf/${q.id}`} target="_blank" rel="noreferrer" title="PDF indir"><FileDown size={16} /></a></td>
+                  <td className="c"><a href={`/teklif-pdf/${q.id}/indir`} title="PDF indir"><FileDown size={16} /></a></td>
                 </tr>
               );
             })}
