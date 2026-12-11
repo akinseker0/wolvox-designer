@@ -135,3 +135,13 @@
 /satis?f=borclu
 /satis/:sale
 /satis-fis/:sale
+/kiralama
+/kiralama?f=geciken
+/kiralama?f=bakim
+/kiralama?f=bitecek
+/kiralama?f=kapali
+/kiralama?f=tumu
+/kiralama/yeni
+/kiralama/taksitler
+/kiralama/taksitler?f=geciken
+/kiralama/:rental

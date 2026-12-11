@@ -202,9 +202,9 @@ export default async function MusteriKarti({ params }: { params: Promise<{ id: s
         {can(u, "tasks.own", "tasks.all") ? <div style={{ marginTop: 10 }}><TaskForm customerId={c.id} users={users} meId={u.id} canAll={can(u, "tasks.all")} /></div> : null}
       </Card>
 
-      <Card title="Kiralamalar" right={can(u, "rentals.manage") ? <Link className="btn sm" href={`/kiralama/yeni?musteri=${c.id}`}>Kiralama sözleşmesi ekle</Link> : null}>
+      <Card title="Kiralamalar" right={can(u, "rentals.manage") ? <Link className="btn sm" href={`/kiralama/yeni?customerId=${c.id}`}>Kiralama sözleşmesi ekle</Link> : null}>
         {c.rentals.length === 0 ? <Empty>Kiralama sözleşmesi yok.</Empty> : c.rentals.map((r) => (
-          <div key={r.id}><Link href={`/kiralama/${r.id}`}>Sözleşme {r.contractNo ?? ""}</Link> · {d(r.startDate)} · {r.months} ay · {tl(r.monthlyAmount)}/ay · {r.status === "ACTIVE" ? "Aktif" : "Sona erdi"}</div>
+          <div key={r.id}><Link href={`/kiralama/${r.id}`}>Sözleşme {r.contractNo ?? ""}</Link> · {d(r.startDate)} · {r.months} ay · {tl(r.monthlyAmount)}/ay · {r.status === "ACTIVE" ? "Aktif" : r.status === "ENDED" ? "Sona erdi" : "İptal"}</div>
         ))}
       </Card>
 

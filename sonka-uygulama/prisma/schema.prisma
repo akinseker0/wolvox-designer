@@ -399,6 +399,7 @@ model WorkOrder {
   totalAmount        Decimal          @default(0) @db.Decimal(14, 2) // kalemlerin toplamı
   invoiceStatus      InvoiceFlag      @default(NONE) // [KOD] etiket haritası NONE|PENDING|SENT|ISSUED; setInvoiceRequired ile PENDING
   externalInvoiceNo  String?
+  rental             RentalContract? @relation(fields: [rentalId], references: [id])
   saleId             String? // mağaza satışından açılan montaj işi
   rentalId           String? // kiralama sözleşmesinden açılan bakım işi
   reminderId         String? // periyodik bakımdan dönüşen iş
@@ -863,6 +864,7 @@ model QuoteLine {
 enum RentalStatus {
   ACTIVE
   ENDED // Sona erdir
+  CANCELLED // [KOPYA] İptal et
 }
 
 // GECIKTI türetilir (vade < bugün ve ödenmemiş)
@@ -888,6 +890,27 @@ model RentalContract {
   status            RentalStatus        @default(ACTIVE)
   items             Json // [{productId|manualName, serialNo, qty}]
   installments      RentalInstallment[]
+  payments          RentalPayment[] // [KOPYA]
+  workOrders        WorkOrder[] // [KOPYA] bakım iş emirleri
+  endedAt           DateTime? // [KOPYA]
+  createdById       String? // [KOPYA]
+}
+
+// [KOPYA] Kiralama tahsilatı: dağıtım (allocations) saklanır ki silinince taksitlerden geri alınsın
+model RentalPayment {
+  id            String         @id @default(cuid())
+  contractId    String
+  contract      RentalContract @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  amount        Decimal        @db.Decimal(14, 2)
+  paidAt        DateTime
+  method        PaymentMethod
+  cashboxId     String?
+  bankAccountId String?
+  posDeviceId   String?
+  allocations   Json // [{installmentId, amount}]
+  createdById   String
+  reversedAt    DateTime?
+  createdAt     DateTime       @default(now())
 }
 
 model RentalInstallment {
