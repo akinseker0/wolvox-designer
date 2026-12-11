@@ -18,9 +18,17 @@ const HUES = ["b", "g", "a", "r", "v", "c"];
 function section(href: string) { return "/" + href.split("/")[1]; }
 
 /** Sol menü: etkin bölüm koyu zemin + sol çizgi; alt menülü bölümler açılır */
-export function SideNav({ items, counts, brand }: { items: MenuItem[]; counts: Record<string, number>; brand: string }) {
+export function SideNav({ items, counts, brand }: { items: (MenuItem & { favorite?: boolean })[]; counts: Record<string, number>; brand: string }) {
   const p = usePathname();
-  const isActive = (m: MenuItem) => (m.href === "/" ? p === "/" : p.startsWith(section(m.href)) || !!m.children?.some((c) => p.startsWith(section(c.href)) && section(c.href) !== "/"));
+  // En uzun eşleşen yol kazanır (ör. /ayarlar/partnerler "Partner Firmalar", /ayarlar/genel "Ayarlar")
+  const score = (m: MenuItem) => {
+    if (m.href === "/") return p === "/" ? 1 : 0;
+    const hrefs = [m.href, ...(m.children ?? []).map((c) => c.href)].map((h) => h.split("?")[0]);
+    const exact = Math.max(0, ...hrefs.filter((h) => p === h || p.startsWith(h + "/")).map((h) => h.length));
+    return exact ? exact + 100 : hrefs.some((h) => section(h) !== "/" && p.startsWith(section(h))) ? 1 : 0;
+  };
+  const best = Math.max(0, ...items.map(score));
+  const isActive = (m: MenuItem) => best > 0 && score(m) === best;
   const [open, setOpen] = useState<string | null>(() => items.find((m) => m.children && isActive(m))?.key ?? null);
   return (
     <aside className="app-sidebar noprint">
@@ -34,8 +42,11 @@ export function SideNav({ items, counts, brand }: { items: MenuItem[]; counts: R
           const act = isActive(m);
           const hasKids = !!m.children?.length;
           const expanded = hasKids && open === m.key;
+          const favHead = m.favorite && i === 0 ? <div className="nav-head">Favoriler</div> : null;
+          const favEnd = !m.favorite && i > 0 && items[i - 1].favorite ? <div className="nav-head">Menü</div> : null;
           return (
             <div key={m.key}>
+              {favHead}{favEnd}
               <a
                 href={m.href}
                 className="nav-link"

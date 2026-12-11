@@ -24,6 +24,8 @@ const ids = {
   techbox: (await db.cashbox.findFirst({ where: { type: "TECHNICIAN" } }))?.id,
   bank: (await db.bankAccount.findFirst())?.id,
   partner: (await db.partner.findFirst())?.id,
+  branch: (await db.branch.findFirst())?.id,
+  pos: (await db.posDevice.findFirst())?.id,
 };
 await db.$disconnect();
 

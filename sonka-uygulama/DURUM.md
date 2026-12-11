@@ -7,7 +7,7 @@ entegrasyon veya bazı işlemler henüz bağlı değil · **Yok** = henüz yazı
 | Bölüm | Durum | Not / çıkarım |
 |---|---|---|
 | Veri modeli (73 tablo) | Çalışıyor | Eklentideki şemadan; çalışması için ilişki alanları eklendi (`[KOPYA]`). Tablo adlarının çoğu ve alanların işaretsiz olanları çıkarım. |
-| Giriş, oturum, çıkış | Çalışıyor | E-posta + şifre. SMS kodu / TOTP ikinci adımı henüz yok (ayar ekranı var). |
+| Giriş, oturum, çıkış | Çalışıyor | E-posta + şifre. SMS kodu / TOTP ikinci adımı henüz yok (Ayarlar > Genel'de anahtarlar kaydediliyor). |
 | Rol ve yetki (72 yetki) | Çalışıyor | Menü ve düğmeler yetkiye göre gizlenir; sunucu işlemleri de yetki kontrol eder. |
 | Kullanıcı taklidi | Çalışıyor | "… olarak görüntülüyorsunuz" + Geri dön. |
 | Genel arama | Çalışıyor | Ctrl K kutuya odaklanır; Sonka'daki komut penceresi yerine /ara sayfası açılır. |
@@ -91,7 +91,12 @@ entegrasyon veya bazı işlemler henüz bağlı değil · **Yok** = henüz yazı
 - Yapıldı: iş emri ve satış satırında eklendiği andaki alış fiyatı (unitCost) saklanıyor; kâr hesabı bunu kullanıyor.
 - Taslak: online ödeme linki (sağlayıcı bağlı değil, düğme uyarı verir), açık ödeme linkleri listesi, hakedişleri Excel'den yükleme, alacaklarda toplu seçim.
 - Çıkarım: partner cari bakiye formülü (bizim tahsilat − firma hakedişi ± ödeşme), "tekrar gelen" için iş bitişinden sonraki 30 gün, kâr hesabında iptal/yapılmadı işaretli kalemlerin düşülmesi, Gelir / Gider'de projelerden kâr şimdilik 0 (projeler modülü yok).
-- Not: Partner özetindeki "partner ayarları" bağlantısı Ayarlar modülü yazılınca açılacak.
+
+## Ayarlar (16) ve Partner firmalar (14)
+- Yapıldı: Ayarlar giriş sayfası; Genel ayarlar (firma adı, logo yükle/kaldır, çoklu telefon ve e-posta, yapılandırılmış adres, teklif bilgileri, giriş güvenliği anahtarları, banka hesapları listesi); Şubeler (liste, yeni, düzenle, sil; ana şube ve kullanıcısı olan şube silinmez); Kullanıcılar (yeni, düzenle, şifre değiştir, aktif/pasif, sil, bu kullanıcı olarak giriş; teknisyen yetkili rolde kasa ve araç deposu kendiliğinden açılır; kayıtları olan kullanıcı silinmek yerine pasif yapılır; kendi hesabı ve son süperadmin korunur); Roller (yeni rol, başka rolden kopyala, gruplu yetki listesi, bu rolü kopyala, sistemin ilk ayarına dön, sil, yetki tablosu); Menü düzeni (sıra, görünen ad, favoriler en üstte, gizle, varsayılana dön; sol menüye uygulanıyor); Banka ve POS (banka ekle/düzenle/sil, varsayılan hesap para birimi başına tek, POS ekle/düzenle/sil); Entegrasyonlar (SMS x5, Turkcell ve Ödeal e-Fatura, Ödeal / PayTR / iyzico tahsilat, SMTP, Google Haritalar, yapay zeka; aktif/pasif, test modu, tek aktif SMS, varsayılan ödeme sağlayıcısı); İşlem geçmişi (kim, işlem, kayıt türü, tarih, arama süzgeçleri; 100'lük sayfalar; satır açılınca IP, cihaz, sayfa, Önce/Sonra; kaydın tüm geçmişi); Partner firmalar (liste, yeni, satır içi düzenle + otomatik stok transferi, sil; kayıtta kasa ve depo kendiliğinden açılır; kullanımdaki partner silinmez).
+- Gizli alanlar: kaydedildikten sonra sayfaya hiç yazılmaz ("Kayıtlı · değiştirmek için yazın"), boş bırakılırsa eski değer kalır, işlem geçmişine yalnız "kayıtlı" olarak düşer. Değerler veritabanında düz metin duruyor; canlıya çıkmadan önce şifrelenmeli.
+- Taslak: entegrasyonların hiçbiri dış servise bağlanmıyor (SMS, e-posta, e-Fatura, ödeme linki, haritalar istek göndermez; "Bağlantıyı test et" yok); giriş güvenliği anahtarları kaydediliyor ama girişte SMS kodu / doğrulama uygulaması sorulmuyor; Yedekleme ve Toplu veri silme yalnız açıklama ve kayıt sayısı gösteriyor (geri dönüşü olmayan işlemler bilerek eklenmedi); menüde simge seçimi ve alt menü taşıma yok; Kılavuz sayfası boş; Partner rolündeki kullanıcının partner ekranı yok.
+- Çıkarım: il / ilçe / mahalle zincirli listeleri yerine il listesi + ilçe ve mahalle önerileri (Türkiye adres verisi yok); kullanıcı silmede "kaydı var" kontrolü, veritabanının ilişki engeline göre yapılıyor; teknisyen kasası ve deposu rol "Saha personeli" yetkisi taşıyorsa açılıyor; özel rol kodu addan üretiliyor.
 
 ## Görünüm
 - Yapıldı: üç görünüm (Klasik varsayılan, Modern, Renkli). Renkler, yazı boyları, boşluklar ve köşe yuvarlaklıkları canlı sitenin hesaplanmış stillerinden ölçüldü (yalnız okunarak, hiçbir şey kaydedilmeden). Yazı tipi Geist, kök yazı 15px.

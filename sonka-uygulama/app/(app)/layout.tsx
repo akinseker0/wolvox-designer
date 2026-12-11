@@ -3,7 +3,7 @@ import Link from "next/link";
 import { BookOpen, MapPin, Palette, LogOut, PanelLeft, Search } from "lucide-react";
 import { requireUser, can } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { MENU } from "@/lib/menu";
+import { MENU, applyMenuLayout, type MenuOverride } from "@/lib/menu";
 import { n } from "@/lib/format";
 import { getSetting } from "@/lib/settings";
 import { Flash, OpenTabs, SearchHotkey, AutoSubmitSelect } from "@/components/client";
@@ -14,15 +14,16 @@ export const dynamic = "force-dynamic";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const u = await requireUser();
-  const [rate, counts, brand] = await Promise.all([
+  const [rate, counts, brand, layout] = await Promise.all([
     db.exchangeRate.findFirst({ orderBy: { date: "desc" } }),
     can(u, "workorders.viewAll")
       ? db.workOrder.groupBy({ by: ["status"], _count: true, where: { status: { in: ["CENTER", "ASSIGNED", "POSTPONED"] } } })
       : Promise.resolve([] as { status: string; _count: number }[]),
     getSetting<string>("companyName", "Teknik Servis"),
+    getSetting<MenuOverride[] | null>("menu.layout", null),
   ]);
   const openCount = counts.reduce((s, c) => s + c._count, 0);
-  const menu = MENU.filter((m) => m.perms.length === 0 || can(u, ...m.perms));
+  const menu = applyMenuLayout(MENU.filter((m) => m.perms.length === 0 || can(u, ...m.perms)), layout);
   const initial = (u.name || "?").trim().charAt(0).toLocaleUpperCase("tr");
 
   return (

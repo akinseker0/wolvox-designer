@@ -28,11 +28,12 @@ for (const m of form.matchAll(/<input[^>]*type="hidden"[^>]*>/g)) {
   const value = /value="([^"]*)"/.exec(m[0])?.[1] ?? "";
   if (name) fd.append(name, unesc(value));
 }
+const seen = new Set(); // aynı alan birden çok verilirse (ör. perm=a perm=b) hepsi gönderilir
 for (const kv of rest.filter((x) => !x.startsWith("--"))) {
   const i = kv.indexOf("=");
   const k = kv.slice(0, i);
   const v = kv.slice(i + 1);
-  fd.delete(k);
+  if (!seen.has(k)) { fd.delete(k); seen.add(k); }
   if (v.startsWith("@")) fd.append(k, new Blob([readFileSync(v.slice(1))], { type: v.endsWith(".png") ? "image/png" : "image/jpeg" }), v.split("/").pop());
   else fd.append(k, v);
 }

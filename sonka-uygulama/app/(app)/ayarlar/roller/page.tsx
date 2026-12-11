@@ -1,0 +1,59 @@
+import Link from "next/link";
+import { requirePerm } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { PERM_GROUPS } from "@/lib/perms";
+import { PageHead, Card, Table, F } from "@/components/ui";
+import { Submit } from "@/components/client";
+import { copyRole, deleteRole, saveRole } from "@/app/actions/settings";
+
+export default async function Roller() {
+  await requirePerm("roles.manage");
+  const roles = await db.role.findMany({ orderBy: { name: "asc" }, include: { permissions: true, _count: { select: { users: true } } } });
+  const has = (r: (typeof roles)[number], p: string) => r.code === "SUPERADMIN" || r.permissions.some((x) => x.permission === p);
+  return (
+    <>
+      <PageHead title="Roller ve yetkiler" sub="Yetki değişiklikleri hemen uygulanır. Süperadmin kısıtlanamaz; Partner rolü yalnız partner ekranını görür." />
+      <Card>
+        <Table head={["Rol", "Kod", "Açıklama", "Kullanıcı", "Yetki", ""]} foot={`${roles.length} kayıt`}>
+          {roles.map((r) => (
+            <tr key={r.id}>
+              <td><Link href={`/ayarlar/roller/${r.id}`}><b>{r.name}</b></Link></td>
+              <td className="small muted">{r.code}</td>
+              <td className="small">{r.description ?? "—"}</td>
+              <td className="r">{r._count.users}</td>
+              <td className="r">{r.code === "SUPERADMIN" ? "Tümü" : r.permissions.length}</td>
+              <td className="actions">
+                <Link className="btn sm" href={`/ayarlar/roller/${r.id}`}>Yetkiler</Link>
+                {r.code !== "SUPERADMIN" && r.code !== "PARTNER" ? <form action={copyRole}><input type="hidden" name="id" value={r.id} /><Submit className="sm">Bu rolü kopyala</Submit></form> : null}
+                {!r.isSystem && !r.isDefault ? <form action={deleteRole}><input type="hidden" name="id" value={r.id} /><Submit className="sm danger" confirm={`${r.name} rolü silinsin mi?`}>Sil</Submit></form> : null}
+              </td>
+            </tr>
+          ))}
+        </Table>
+      </Card>
+      <Card title="Yeni rol">
+        <form action={saveRole} className="form-grid">
+          <F label="Rol adı *"><input name="name" required /></F>
+          <F label="Yetkileri şu rolden kopyala">
+            <select name="copyFrom" defaultValue=""><option value="">Boş başla</option>{roles.filter((r) => r.code !== "SUPERADMIN" && r.code !== "PARTNER").map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select>
+          </F>
+          <F label="Açıklama" wide><input name="description" /></F>
+          <div className="wide"><Submit className="primary">Rolü kaydet</Submit></div>
+        </form>
+      </Card>
+      <Card title="Yetki tablosu">
+        <div className="tbl-wrap">
+          <table>
+            <thead><tr><th>Yetki</th>{roles.map((r) => <th key={r.id} className="c">{r.name}<div className="small muted" style={{ textTransform: "none" }}>{r._count.users} kişi{r.isSystem || r.isDefault ? " · varsayılan" : ""}</div></th>)}</tr></thead>
+            <tbody>
+              {PERM_GROUPS.map((g) => [
+                <tr key={g.title}><td colSpan={roles.length + 1}><b>{g.title}</b></td></tr>,
+                ...g.perms.map((p) => <tr key={p.key}><td>{p.label}</td>{roles.map((r) => <td key={r.id} className="c">{has(r, p.key) ? "✓" : ""}</td>)}</tr>),
+              ])}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+    </>
+  );
+}

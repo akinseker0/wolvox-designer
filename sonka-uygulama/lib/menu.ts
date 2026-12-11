@@ -36,6 +36,23 @@ const CHILDREN: Record<string, MenuChild[]> = {
     { label: "Özet", href: "/finans" }, { label: "Alacaklar", href: "/finans/alacaklar" }, { label: "Kasalar", href: "/finans/kasalar" }, { label: "Günlük kasa", href: "/finans/gunluk-kasa" },
     { label: "Hakedişler", href: "/finans/hakedisler" }, { label: "Partner özeti", href: "/finans/partner-ozet" }, { label: "Gelir / Gider", href: "/finans/gelir-gider" }, { label: "Kâr / Zarar", href: "/finans/kar" }, { label: "Teknisyen performansı", href: "/finans/teknisyen-performans" },
   ],
+  settings: [
+    { label: "Genel", href: "/ayarlar/genel" }, { label: "Şubeler", href: "/ayarlar/subeler" }, { label: "Kullanıcılar", href: "/ayarlar/kullanicilar" }, { label: "Roller", href: "/ayarlar/roller" },
+    { label: "Menü düzeni", href: "/ayarlar/menu" }, { label: "Banka ve POS", href: "/ayarlar/odeme" }, { label: "Entegrasyonlar", href: "/ayarlar/entegrasyonlar" }, { label: "İşlem geçmişi", href: "/ayarlar/islem-gecmisi" },
+    { label: "Yedekleme", href: "/ayarlar/yedekleme" }, { label: "Veri silme", href: "/ayarlar/veri-silme" },
+  ],
 };
 for (const m of MENU) if (CHILDREN[m.key]) m.children = CHILDREN[m.key];
 
+
+/** Ayarlar > Menü düzeni: firma geneli üst yazım (Setting "menu.layout"). Görünürlüğü yine yetkiler belirler. */
+export type MenuOverride = { key: string; label?: string; order: number; hidden?: boolean; favorite?: boolean };
+export function applyMenuLayout(items: MenuItem[], layout: MenuOverride[] | null | undefined): (MenuItem & { favorite?: boolean })[] {
+  if (!layout?.length) return items;
+  const by = new Map(layout.map((o) => [o.key, o]));
+  return items
+    .filter((m) => !by.get(m.key)?.hidden)
+    .map((m, i) => ({ ...m, label: by.get(m.key)?.label || m.label, favorite: !!by.get(m.key)?.favorite, _o: by.get(m.key)?.order ?? 1000 + i }))
+    .sort((a, b) => Number(b.favorite) - Number(a.favorite) || a._o - b._o)
+    .map(({ _o, ...m }) => { void _o; return m; });
+}

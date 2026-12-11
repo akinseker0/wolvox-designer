@@ -14,10 +14,10 @@ async function role(code: string, name: string, description: string, perms: stri
 }
 
 async function main() {
-  const superRole = await role("SUPERADMIN", "Süperadmin", "Her şeye erişir", [], true);
-  await role("SALES", "Satış", "Satış ve müşteri işleri", SALES_DEFAULT, false);
-  const techRole = await role("TECHNICIAN", "Teknisyen", "Saha personeli", TECH_DEFAULT, false);
-  await role("PARTNER", "Partner", "Partner firma kullanıcısı (yalnız kendi tahsilat ekranı)", [], true);
+  const superRole = await role("SUPERADMIN", "Süperadmin", "Tüm modüller, iş atama, kasa, stok, kullanıcı ve partner yönetimi.", [], true);
+  await role("SALES", "Satış", "Müşteri, satış, ürünler ve kendi hakediş dökümü.", SALES_DEFAULT, false);
+  const techRole = await role("TECHNICIAN", "Teknisyen", "Atanan işler, iş kapatma, kendi kasa ve araç deposu, merkeze teslim.", TECH_DEFAULT, false);
+  await role("PARTNER", "Partner", "Partner firma: yalnızca kendi tahsilat ekranı", [], true);
 
   let branch = await db.branch.findFirst({ where: { isMain: true } });
   if (!branch) branch = await db.branch.create({ data: { name: "Merkez", isMain: true } });
