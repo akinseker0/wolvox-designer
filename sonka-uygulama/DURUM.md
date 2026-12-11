@@ -37,3 +37,25 @@ entegrasyon veya bazı işlemler henüz bağlı değil · **Yok** = henüz yazı
 | Operasyon Merkezi (finans özeti yetkisi) | Çalışıyor | Kısayollar, grup (firma/partner) sekmeleri, sayaçlar, alacak listesi, son iş emirleri + satırda atama, 1 ay içinde bakım, kasa özeti, son stok hareketleri, bugünkü görevler. Sayaç düzeni çıkarım. |
 | Teknisyen ana sayfası | Çalışıyor | Kendi açık işleri kart olarak: Ara, WhatsApp "yola çıktım", Yol tarifi, Nakil rozeti, alınacak tutar. "Saha modu" bağlantısı sonraki bölümde. |
 | Diğer roller | Çalışıyor | Karşılama, müşteri sorgula, bugünkü görevler. |
+
+## Görevlerim (18)
+
+| Parça | Durum | Not |
+|---|---|---|
+| Sekmeler, kişi seçimi, arama, gelişmiş filtre | Çalışıyor | Yapılacaklar görünümü Gecikenler / Bugün / Yaklaşanlar bölümleriyle. |
+| Yeni görev (müşteri arayarak veya müşterisiz) | Çalışıyor | |
+| Görüşmeyi kaydet, ertele (Yarın, 2 gün, 1 hafta, +1 gün), bitir, sil, yeniden aç | Çalışıyor | Silme yumuşak (Silinen sekmesi). Erteleme saati şimdiki saatten hesaplanır (çıkarım). |
+| Görev detayı, düzenleme, görüşme geçmişi | Çalışıyor | |
+| Excel | Çalışıyor | CSV. |
+| Bakım görevinin sonucu bakım kaydına | Çalışıyor | Eşleme çıkarım: Olumlu → Alacak, Olumsuz → İstemiyor, Meşgul/Düşünecek → Düşünecek; "Görüşüldü" işlenmez. |
+| Menüde görev sayacı | Yok | |
+
+## Periyodik bakım (04)
+
+| Parça | Durum | Not |
+|---|---|---|
+| Kutular, detaylı arama, iki liste, satırda tarih değiştirme, WhatsApp bakım mesajı | Çalışıyor | Yalnız kendi müşterilerimiz. |
+| Bakım ekle (aynı adresteki açık hatırlatmanın yerine geçer) | Çalışıyor | Sayfada ve müşteri kartında. |
+| Görüşme notu + "Tekrar ara" görevi, iş emrine dönüştür, tarihi değiştir, kapat | Çalışıyor | Müşteri kartında. Dönüşen iş Merkez'e düşer. |
+| Listeye SMS | Taslak | Form ve onay var; SMS sağlayıcısı bağlı değil, gönderilmez. |
+| Excel | Çalışıyor | CSV. |

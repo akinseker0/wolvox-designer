@@ -10,10 +10,12 @@ import { Submit } from "@/components/client";
 import { PinPicker } from "@/components/map";
 import { AddressFields, addressLine } from "@/components/address";
 import {
-  addCustomerDevice, addCustomerNote, addManualReminder, deleteCustomerDevice, deleteCustomerNote,
+  addCustomerDevice, addCustomerNote, deleteCustomerDevice, deleteCustomerNote,
   removeCustomerAddress, saveAddressPin, setPrimaryAddress, updateCustomerAddress,
 } from "@/app/actions/customers";
 import { TaskForm } from "../../gorevler/task-form";
+import { addMaintenanceCallNote, addReminder, changeReminderDate, closeReminder, convertReminder } from "@/app/actions/maintenance";
+import { MAINT_RESULT } from "@/lib/maintQuery";
 
 const GEO: Record<string, string> = { EXACT: "Tam konum", STREET: "Sokak düzeyinde", NEIGHBORHOOD: "Mahalle düzeyinde (yaklaşık)", DISTRICT: "İlçe düzeyinde (yaklaşık)", NONE: "Konum yok" };
 
@@ -28,7 +30,7 @@ export default async function MusteriKarti({ params }: { params: Promise<{ id: s
       devices: { orderBy: { createdAt: "desc" } },
       notes: { orderBy: { createdAt: "desc" }, include: { author: true } },
       workOrders: { orderBy: { createdAt: "desc" }, include: { service: true, items: true, payments: { where: { reversedAt: null, method: { not: "OPEN" } } } } },
-      reminders: { orderBy: { dueDate: "desc" } },
+      reminders: { orderBy: { dueDate: "desc" }, include: { callNotes: { orderBy: { createdAt: "desc" } } } },
       tasks: { where: { status: "OPEN" }, orderBy: { dueAt: "asc" }, include: { assignedTo: true } },
       rentals: { orderBy: { startDate: "desc" } },
       sales: { orderBy: { createdAt: "desc" }, include: { seller: true, lines: { include: { product: true } }, payments: { where: { reversedAt: null, method: { not: "OPEN" } } } } },
@@ -37,11 +39,12 @@ export default async function MusteriKarti({ params }: { params: Promise<{ id: s
     },
   });
   if (!c || c.deletedAt) notFound();
-  const [company, rec, products, users] = await Promise.all([
+  const [company, rec, products, users, services] = await Promise.all([
     getSetting<string>("companyName", "Firma"),
     receivables({ customerId: id }),
     db.product.findMany({ where: { deletedAt: null }, select: { name: true }, take: 500 }),
     db.user.findMany({ where: { isActive: true }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    db.service.findMany({ where: { active: true }, select: { id: true, name: true, maintenanceMonths: true }, orderBy: { name: "asc" } }),
   ]);
   const prim = c.addresses.find((a) => a.isPrimary) ?? c.addresses[0];
   const lastWo = c.workOrders[0];
@@ -140,14 +143,46 @@ export default async function MusteriKarti({ params }: { params: Promise<{ id: s
           <div className="stat"><div className="l">Bakım periyodu</div><div>{period ? `${period} ay — hizmet ayarından gelir` : "—"}</div></div>
           <div className="stat"><div className="l">Toplam bakım</div><div>{c.reminders.length} · {converted} hatırlatma işe dönüştü</div></div>
         </div>
-        {!openReminder && can(u, "maintenance.manage") ? (
-          <form action={addManualReminder} className="inline" style={{ marginTop: 10 }}>
+        {can(u, "maintenance.manage") ? c.reminders.filter((r) => r.status === "OPEN").map((r) => (
+          <div key={r.id} className="card" style={{ marginTop: 10 }}>
+            <div className="row-between"><b>Bakım {d(r.dueDate)}</b><span className="small muted">{c.addresses.find((a) => a.id === r.addressId)?.district ?? ""}{r.note ? ` · ${r.note}` : ""}</span></div>
+            {r.callNotes.length ? <div className="small">{r.callNotes.map((cn) => <div key={cn.id}>{dt(cn.createdAt)} · <b>{MAINT_RESULT[cn.result]}</b>{cn.note ? ` · ${cn.note}` : ""}</div>)}</div> : <div className="small muted">Henüz görüşme notu yok.</div>}
+            <details><summary>Görüşme notu ekle</summary>
+              <form action={addMaintenanceCallNote} className="inline">
+                <input type="hidden" name="id" value={r.id} />
+                <select name="result" required defaultValue=""><option value="" disabled>Sonuç</option>{Object.entries(MAINT_RESULT).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+                <input name="note" placeholder="Not" />
+                <label className="f">Tekrar ara<input type="datetime-local" name="callbackAt" /></label>
+                <Submit>Notu kaydet</Submit>
+              </form>
+            </details>
+            <details><summary>Müşteri alacak · iş emrine dönüştür</summary>
+              <form action={convertReminder} className="inline">
+                <input type="hidden" name="id" value={r.id} />
+                <label className="f">Planlanan tarih<input type="date" name="scheduledAt" required defaultValue={isoDate(new Date(Date.now() + 86400000))} /></label>
+                <label className="f">Hizmet<select name="serviceId" required defaultValue={services.find((x) => x.maintenanceMonths)?.id}>{services.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
+                <label className="f">Açıklama<input name="description" defaultValue="Periyodik bakım" /></label>
+                <Submit className="primary">İş emrine dönüştür</Submit>
+              </form>
+            </details>
+            <details><summary>Tarihi değiştir</summary>
+              <form action={changeReminderDate} className="inline"><input type="hidden" name="id" value={r.id} /><input type="date" name="dueDate" required defaultValue={isoDate(r.dueDate)} /><Submit>Kaydet</Submit></form>
+            </details>
+            <details><summary>Hatırlatmayı kapat</summary>
+              <form action={closeReminder} className="inline"><input type="hidden" name="id" value={r.id} /><input name="reason" required placeholder="Sebep (ör. cihazı söktürdü)" /><Submit className="danger">Kapat</Submit></form>
+            </details>
+          </div>
+        )) : null}
+        {can(u, "maintenance.manage") && !c.partnerId ? (
+          <details style={{ marginTop: 10 }}><summary>{openReminder ? "Yeni bakım tarihi ekle (aynı adresteki açık hatırlatmanın yerine geçer)" : "Bakım hatırlatması ekle"}</summary>
+          <form action={addReminder} className="inline">
             <input type="hidden" name="customerId" value={c.id} />
             <label className="f">Bakım tarihi<input type="date" name="dueDate" required defaultValue={isoDate(addMonths(new Date(), period ?? 6))} /></label>
             <label className="f">Adres<select name="addressId">{c.addresses.map((a) => <option key={a.id} value={a.id}>{a.isPrimary ? "Ana adres" : a.label ?? "Adres"}</option>)}</select></label>
             <label className="f">Not<input name="note" placeholder="Müşteri Mart'ta istiyor" /></label>
             <Submit>Hatırlatma ekle</Submit>
           </form>
+          </details>
         ) : null}
       </Card>
 
@@ -161,7 +196,7 @@ export default async function MusteriKarti({ params }: { params: Promise<{ id: s
 
       <Card title="Görevler ve hatırlatmalar" id="gorevler">
         {c.tasks.length === 0 ? <Empty>Bu müşteri için açık görev yok.</Empty> : c.tasks.map((t) => (
-          <div key={t.id} className="small">{dt(t.dueAt)} · <b>{t.title}</b> · {t.assignedTo.name}{t.note ? ` · ${t.note}` : ""}</div>
+          <div key={t.id} className="small">{dt(t.dueAt)} · <Link href={`/gorevler/${t.id}`}><b>{t.title}</b></Link> · {t.assignedTo.name}{t.note ? ` · ${t.note}` : ""}</div>
         ))}
         {can(u, "tasks.own", "tasks.all") ? <div style={{ marginTop: 10 }}><TaskForm customerId={c.id} users={users} meId={u.id} canAll={can(u, "tasks.all")} /></div> : null}
       </Card>

@@ -105,3 +105,10 @@ export const EVENT: Record<string, string> = {
   PAYMENT: "Tahsilat", EARNING_FIXED: "Hakediş düzeltildi", EARNING_REMOVED: "Hakediş silindi", RESCHEDULED: "Plan değişti",
   PHOTO: "Fotoğraf", INVOICE: "Fatura", LOCATION: "Konum kaydedildi", PARTNER_COLLECTED: "Partner tahsil etti", ITEM: "Kalem",
 };
+
+/** İş emrine adresin o anki kopyası (adres sonradan değişse de iş emrinde eski hali kalır) */
+export function snapshotOf(a: Record<string, unknown> | null) {
+  if (!a) return undefined;
+  const { city, district, neighborhood, avenue, street, apartmentName, buildingNo, floor, apartmentNo, addressNote, lat, lng, label } = a;
+  return { city, district, neighborhood, avenue, street, apartmentName, buildingNo, floor, apartmentNo, addressNote, lat, lng, label } as Prisma.InputJsonValue;
+}

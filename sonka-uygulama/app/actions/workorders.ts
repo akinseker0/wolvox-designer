@@ -8,7 +8,7 @@ import { audit } from "@/lib/audit";
 import { attempt, done, fail, UserError } from "@/lib/action";
 import { addMonths, n, normPhone, num, optNum, optStr, parseDate, str, tl } from "@/lib/format";
 import { cashMove, centerCashboxId, nextOrderNo, paymentTarget, recalcWorkOrder, techCashboxId, woEvent, woPaid } from "@/lib/ledger";
-import { canSee, EVENT, isOwnOpen, OPEN, syncAllItems, syncItemStock } from "@/lib/wo";
+import { canSee, EVENT, isOwnOpen, OPEN, snapshotOf, syncAllItems, syncItemStock } from "@/lib/wo";
 import { readAddress } from "@/components/address";
 import { removeUpload, saveUpload } from "@/lib/upload";
 
@@ -25,12 +25,6 @@ async function guardSee(me: CurrentUser, id: string) {
   const wo = await loadWo(id);
   if (!canSee(me, wo)) throw new UserError("Bu iş emrini görme yetkiniz yok");
   return wo;
-}
-
-function snapshotOf(a: Record<string, unknown> | null) {
-  if (!a) return undefined;
-  const { city, district, neighborhood, avenue, street, apartmentName, buildingNo, floor, apartmentNo, addressNote, lat, lng, label } = a;
-  return { city, district, neighborhood, avenue, street, apartmentName, buildingNo, floor, apartmentNo, addressNote, lat, lng, label } as Prisma.InputJsonValue;
 }
 
 /** "Yeni adres gir" seçildiyse müşteriye adres ekler, adres id'sini döner */

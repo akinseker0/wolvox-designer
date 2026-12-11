@@ -194,20 +194,6 @@ export async function setPrimaryAddress(fd: FormData) {
   return done("Ana adres değişti");
 }
 
-/** Müşteri kartından elle bakım hatırlatması (reminder-add: customerId, dueDate, addressId, note) */
-export async function addManualReminder(fd: FormData) {
-  const me = await requirePerm("maintenance.manage");
-  const customerId = str(fd, "customerId");
-  const dueDate = parseDate(str(fd, "dueDate"));
-  if (!dueDate) return fail("Bakım tarihini seçin");
-  const addressId = optStr(fd, "addressId");
-  const open = await db.maintenanceReminder.findFirst({ where: { customerId, addressId, status: "OPEN" } });
-  if (open) return fail("Bu adreste zaten açık bir bakım hatırlatması var");
-  const r = await db.maintenanceReminder.create({ data: { customerId, addressId, dueDate, note: optStr(fd, "note") } });
-  await audit(me, "CREATE", "MaintenanceReminder", { entityId: r.id, label: "Elle bakım hatırlatması", customerId });
-  return done("Hatırlatma eklendi");
-}
-
 /** Toplu ekle: kayıtlı telefonlar atlanır (01-musteriler.md) */
 export async function bulkCreateCustomers(fd: FormData) {
   const me = await requirePerm("customers.edit");

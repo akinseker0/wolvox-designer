@@ -5,9 +5,11 @@ import { can, requirePerm, type CurrentUser } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { done, fail } from "@/lib/action";
 import { optStr, parseDate, str } from "@/lib/format";
-import type { TaskCallResult } from "@prisma/client";
+import type { MaintenanceCallResult, TaskCallResult } from "@prisma/client";
 
 const RESULTS = ["GORUSULDU", "ULASILAMADI", "MESGUL", "DUSUNECEK", "OLUMLU", "OLUMSUZ"];
+// Görev sonucu → bakım görüşme sonucu (eşleme çıkarım; "Görüşüldü" bakıma işlenmez)
+const MAINT_RESULT: Partial<Record<TaskCallResult, MaintenanceCallResult>> = { ULASILAMADI: "ULASILAMADI", MESGUL: "DUSUNECEK", DUSUNECEK: "DUSUNECEK", OLUMLU: "ALACAK", OLUMSUZ: "ISTEMIYOR" };
 
 async function ownTask(me: CurrentUser, id: string) {
   const t = await db.task.findUnique({ where: { id } });
@@ -45,9 +47,13 @@ export async function logTaskCall(fd: FormData) {
     const base = action === "plus1" ? new Date(t.dueAt) : new Date();
     postponedTo = new Date(base.getTime() + days * 86400000);
   }
+  // Periyodik bakımdan gelen görevde sonuç bakım kaydına da işlenir (18-potansiyel-gorevler-profil.md)
+  const mResult = result ? MAINT_RESULT[result] : undefined;
+  const reminder = t.maintenanceReminderId ? await db.maintenanceReminder.findUnique({ where: { id: t.maintenanceReminderId } }) : null;
   await db.$transaction([
     db.taskActivity.create({ data: { taskId: t.id, userId: me.id, result, note, postponedTo } }),
     db.task.update({ where: { id: t.id }, data: action === "finish" ? { status: "DONE", completedAt: new Date() } : postponedTo ? { dueAt: postponedTo } : {} }),
+    ...(reminder?.status === "OPEN" && mResult ? [db.maintenanceCallNote.create({ data: { reminderId: reminder.id, userId: me.id, result: mResult, note, callbackTaskId: postponedTo ? t.id : null } })] : []),
   ]);
   return done(action === "finish" ? "Görev tamamlandı" : postponedTo ? "Görev ertelendi" : "Görüşme kaydedildi");
 }
@@ -75,7 +81,8 @@ export async function updateTask(fd: FormData) {
 export async function deleteTask(fd: FormData) {
   const me = await requirePerm("tasks.own", "tasks.all");
   const t = await ownTask(me, str(fd, "id"));
-  await db.task.delete({ where: { id: t.id } });
+  // Silme yumuşak: "Silinen" sekmesinde görünür, yeniden açılabilir
+  await db.task.update({ where: { id: t.id }, data: { status: "CANCELLED" } });
   await audit(me, "DELETE", "Task", { entityId: t.id, label: t.title, customerId: t.customerId });
   return done("Görev silindi", "/gorevler");
 }
