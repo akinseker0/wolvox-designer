@@ -1,5 +1,6 @@
 "use server";
 // Partner ekranı işlemleri (14-partnerler.md "Partner ekranı"). Her işlem yalnız kullanıcının bağlı olduğu partner firmanın kayıtlarında çalışır.
+import { withFloor } from "@/lib/numbering";
 import { redirect } from "next/navigation";
 import type { PaymentMethod } from "@prisma/client";
 import { db } from "@/lib/db";
@@ -22,7 +23,7 @@ const trDate = (s: string) => {
 
 async function newCustomerNo(tx: Parameters<Parameters<typeof db.$transaction>[0]>[0]) {
   const last = await tx.customer.aggregate({ _max: { customerNo: true } });
-  return (last._max.customerNo ?? 0) + 1;
+  return withFloor(tx, "customerNo", (last._max.customerNo ?? 0) + 1);
 }
 
 /** Partner yeni müşteri ekler: müşteri grubu her zaman kendi firması */

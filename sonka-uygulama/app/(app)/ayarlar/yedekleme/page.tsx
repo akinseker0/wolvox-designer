@@ -1,20 +1,20 @@
 import { can, requirePerm } from "@/lib/auth";
 import { backupDir, serverBackups } from "@/lib/backup";
-import { PageHead, Card, Table, Stub } from "@/components/ui";
+import { PageHead, Card, Table } from "@/components/ui";
+import { deletePasswordInfo } from "@/lib/deletePassword";
+import { RestoreBox } from "./restore-box";
 import { Submit } from "@/components/client";
 
 const size = (b: number) => (b > 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
 
-export default async function Yedekleme({ searchParams }: { searchParams: Promise<{ hata?: string }> }) {
+export default async function Yedekleme() {
   const u = await requirePerm("backup.create", "backup.restore");
-  const sp = await searchParams;
-  const list = await serverBackups();
+  const [list, delPw] = await Promise.all([serverBackups(), deletePasswordInfo()]);
   const last = list[0];
   const stale = !last || Date.now() - +last.at > 36 * 3600_000;
   return (
     <>
       <PageHead title="Yedekleme" sub="Yedek alma ve geri yükleme ayrı yetkilerdir." />
-      {sp.hata ? <div className="flash err">{sp.hata}</div> : null}
       {can(u, "backup.create") ? (
         <Card title="Yedek al">
           <p className="small muted">Tüm veri (fotoğraf ve logo hariç) tek dosya olarak indirilir. Dosya yazdığınız yedek şifresiyle şifrelenir; şifreyi unutursanız yedek açılamaz.</p>
@@ -25,18 +25,20 @@ export default async function Yedekleme({ searchParams }: { searchParams: Promis
           </form>
         </Card>
       ) : null}
-      <Card title="Sunucudaki gece yedekleri">
+      <Card title="Sunucudaki yedekler">
         {stale ? <div className="warnbox">{last ? "Son gece yedeği 36 saatten eski." : "Sunucuda gece yedeği bulunamadı."} cPanel → Cron Jobs'a README'deki yedek satırını ekleyin.</div> : null}
         {list.length ? (
           <Table head={["Dosya", "Tarih", <span key="b" className="r">Boyut</span>]}>
             {list.map((f) => <tr key={f.name}><td>{f.name}</td><td>{f.at.toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", dateStyle: "short", timeStyle: "short" })}</td><td className="r">{size(f.size)}</td></tr>)}
           </Table>
         ) : null}
-        <p className="small muted">Klasör: {backupDir()} · varsayılan olarak 14 günden eski yedekler silinir. Yedekleri ara sıra kendi bilgisayarınıza da indirin.</p>
+        <p className="small muted">Klasör: {backupDir()} · varsayılan olarak 14 günden eski yedekler silinir. "silme-oncesi" ve "geri-yukleme-oncesi" dosyaları uygulamanın kendi aldığı yedeklerdir ve veri silme şifresiyle açılır. Yedekleri ara sıra kendi bilgisayarınıza da indirin.</p>
       </Card>
-      <Card title="Yedekten geri yükle">
-        <Stub>Geri yükleme tüm veriyi sildiği için uygulamaya düğme olarak konmadı. Sunucuda yapılır: indirilen dosya scripts/yedek-ac.mjs ile açılır, pg_restore ile yüklenir (README → Yedek).</Stub>
-      </Card>
+      {can(u, "backup.restore") ? (
+        <Card title="Yedekten geri yükle">
+          <RestoreBox hasDeletePassword={!!delPw} />
+        </Card>
+      ) : null}
     </>
   );
 }

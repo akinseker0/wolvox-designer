@@ -75,7 +75,9 @@ Santral arama kayıtları 5 dakikada bir çekilir, dolar kuru her gün 10:00 ve 
 - **Sunucuda her gece:** cPanel → Cron Jobs'a şu satırı ekleyin (yol kendi klasörünüz):
   `15 3 * * * cd $HOME/sonka-uygulama && bash scripts/yedek.sh >> $HOME/sonka-yedek/yedek.log 2>&1`
   Veritabanı ve yüklenen dosyalar `BACKUP_DIR`'a (boşsa `~/sonka-yedek`) yazılır, 14 günden eskiler silinir; `.env`'de `BACKUP_PASSWORD` doluysa şifrelenir. Ara sıra bir yedeği bilgisayarınıza indirin; sunucu giderse yedekler de gider.
-- **Geri yükleme** (uygulama kapalıyken, boş ya da silinebilecek bir veritabanına):
+- **Uygulamadan geri yükleme:** Ayarlar → Yedekleme → Yedekten geri yükle (yetki `backup.restore`). Dosya incelenir, veri silme şifresi ve "GERİ YÜKLE" onayı istenir, önce şimdiki hâlin yedeği `BACKUP_DIR`'a alınır, sonra tek işlemde yüklenir. Sunucuda `pg_restore` gerekir (yolu farklıysa `.env`'de `PG_RESTORE_PATH`). Uygulamanın eski bir sürümünden alınmış yedekler uygulamadan yüklenmez; aşağıdaki sunucu adımları kullanılır.
+- **Veri silme şifresi** unutulursa: `node --env-file=.env scripts/veri-silme-sifresi-sifirla.mjs`, sonra uygulamadan yenisi belirlenir.
+- **Sunucuda geri yükleme** (uygulama kapalıyken, boş ya da silinebilecek bir veritabanına):
   ```sh
   node scripts/yedek-ac.mjs sonka-XXXX.sonkayedek                     # şifreyi sorar, .dump çıkarır
   # gece yedeği şifreliyse: openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in X.dump.enc -out X.dump

@@ -1,4 +1,5 @@
 "use server";
+import { withFloor } from "@/lib/numbering";
 import { notifyAssigned } from "@/lib/push";
 import type { PaymentMethod, Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
@@ -31,7 +32,7 @@ async function resolveItems(items: RentalItem[]) {
 
 async function nextContractNo(tx: Tx) {
   const last = await tx.rentalContract.findFirst({ where: { contractNo: { not: null } }, orderBy: { contractNo: "desc" }, select: { contractNo: true } });
-  return (last?.contractNo ?? 1000) + 1;
+  return withFloor(tx, "contractNo", (last?.contractNo ?? 1000) + 1);
 }
 
 export async function createRental(fd: FormData) {

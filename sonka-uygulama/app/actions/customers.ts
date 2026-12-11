@@ -1,4 +1,5 @@
 "use server";
+import { withFloor } from "@/lib/numbering";
 import { geocodeAddress, geocodeLater } from "@/lib/geocode";
 import { allow } from "@/lib/rateLimit";
 // Müşteri işlemleri (01-musteriler.md, 23-arayuz-kodu-bulgulari.md: customer-form, customer-card)
@@ -244,7 +245,7 @@ export async function bulkCreateCustomers(fd: FormData) {
     (await db.customer.findMany({ where: { deletedAt: null }, select: { phone: true, phone2: true } })).flatMap((c) => [c.phone, c.phone2]).filter(Boolean) as string[],
   );
   const last = await db.customer.aggregate({ _max: { customerNo: true } });
-  let no = last._max.customerNo ?? 0;
+  let no = (await withFloor(db, "customerNo", (last._max.customerNo ?? 0) + 1)) - 1;
   let added = 0, skipped = 0;
   for (const r of rows) {
     const name = String(r.ad || r.firma || "").trim();

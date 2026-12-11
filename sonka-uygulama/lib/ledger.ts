@@ -1,3 +1,4 @@
+import { withYearFloor } from "@/lib/numbering";
 import "server-only";
 import type { PaymentMethod, Prisma, StockMoveKind, StockOwner } from "@prisma/client";
 import { db } from "./db";
@@ -126,7 +127,7 @@ export async function paymentTarget(
 export async function nextOrderNo(tx: Tx): Promise<number> {
   const y = Number(new Intl.DateTimeFormat("en", { timeZone: "Europe/Istanbul", year: "numeric" }).format(new Date()));
   const last = await tx.workOrder.findFirst({ where: { orderNo: { gte: y * 10000, lt: (y + 1) * 10000 } }, orderBy: { orderNo: "desc" }, select: { orderNo: true } });
-  return last ? last.orderNo + 1 : y * 10000 + 1;
+  return withYearFloor(tx, "orderNo", last ? last.orderNo + 1 : y * 10000 + 1, y);
 }
 
 /** Otomatik SMS kuralı olan iş geçmişi olayları (lib/sms/auto EVENT_AUTO ile aynı) */

@@ -1,4 +1,5 @@
 "use server";
+import { withYearFloor } from "@/lib/numbering";
 import { Prisma, type QuoteStatus } from "@prisma/client";
 import { db } from "@/lib/db";
 import { assertQtys } from "@/lib/units";
@@ -31,7 +32,7 @@ function parseLines(raw: string): QLine[] | string {
 async function nextQuoteNo(): Promise<number> {
   const y = Number(new Intl.DateTimeFormat("en", { timeZone: "Europe/Istanbul", year: "numeric" }).format(new Date()));
   const last = await db.quote.findFirst({ where: { quoteNo: { gte: y * 10000, lt: (y + 1) * 10000 } }, orderBy: { quoteNo: "desc" }, select: { quoteNo: true } });
-  return last ? last.quoteNo + 1 : y * 10000 + 1;
+  return withYearFloor(db, "quoteNo", last ? last.quoteNo + 1 : y * 10000 + 1, y);
 }
 
 export async function saveQuote(fd: FormData) {

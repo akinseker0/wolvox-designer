@@ -1,4 +1,5 @@
 "use server";
+import { withFloor } from "@/lib/numbering";
 import { geocodeLater } from "@/lib/geocode";
 import { notifyAssigned, notifyCollector } from "@/lib/push";
 // İş emri işlemleri (02-is-emirleri.md, 03-teknisyen-saha.md, 23-arayuz-kodu-bulgulari.md: wo-detail, wo-items, wo-assign)
@@ -803,7 +804,7 @@ export async function createBulkWorkOrders(fd: FormData) {
       if (!customerId) {
         const last = await tx.customer.aggregate({ _max: { customerNo: true } });
         const c = await tx.customer.create({
-          data: { customerNo: (last._max.customerNo ?? 0) + 1, name: x.r.ad.trim(), phone: x.phone, partnerId: x.partnerId, addresses: { create: { isPrimary: true, city: x.r.il.trim(), district: x.r.ilce.trim(), addressNote: x.r.adres?.trim() || null } } },
+          data: { customerNo: await withFloor(tx, "customerNo", (last._max.customerNo ?? 0) + 1), name: x.r.ad.trim(), phone: x.phone, partnerId: x.partnerId, addresses: { create: { isPrimary: true, city: x.r.il.trim(), district: x.r.ilce.trim(), addressNote: x.r.adres?.trim() || null } } },
         });
         customerId = c.id; partnerId = c.partnerId;
         if (x.phone) newByPhone.set(x.phone, c.id);
