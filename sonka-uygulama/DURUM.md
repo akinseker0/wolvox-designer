@@ -29,3 +29,11 @@ entegrasyon veya bazı işlemler henüz bağlı değil · **Yok** = henüz yazı
 | Toplu iş emri | Çalışıyor | CSV; müşteri telefondan bulunur yoksa açılır. Sonka'daki "firma eşleştirme" adımı yok. |
 | İş emri haritası | Çalışıyor | Açık işler + son 90 günde kapananlar, renk = durum. |
 | Teknisyene telefon bildirimi | Yok | Web Push henüz bağlı değil. |
+
+## Ana sayfa (00)
+
+| Parça | Durum | Not |
+|---|---|---|
+| Operasyon Merkezi (finans özeti yetkisi) | Çalışıyor | Kısayollar, grup (firma/partner) sekmeleri, sayaçlar, alacak listesi, son iş emirleri + satırda atama, 1 ay içinde bakım, kasa özeti, son stok hareketleri, bugünkü görevler. Sayaç düzeni çıkarım. |
+| Teknisyen ana sayfası | Çalışıyor | Kendi açık işleri kart olarak: Ara, WhatsApp "yola çıktım", Yol tarifi, Nakil rozeti, alınacak tutar. "Saha modu" bağlantısı sonraki bölümde. |
+| Diğer roller | Çalışıyor | Karşılama, müşteri sorgula, bugünkü görevler. |
