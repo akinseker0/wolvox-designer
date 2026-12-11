@@ -145,3 +145,9 @@
 /kiralama/taksitler
 /kiralama/taksitler?f=geciken
 /kiralama/:rental
+/projeler
+/projeler?durum=DEVAM
+/projeler/yeni
+/projeler/:project
+/projeler/:project?ekle=EXPENSE
+/projeler/:project?ekle=PRODUCT_USE

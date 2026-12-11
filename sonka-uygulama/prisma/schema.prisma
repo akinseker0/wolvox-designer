@@ -181,11 +181,11 @@ model Customer {
 }
 
 model CustomerAddress {
-  id            String       @id @default(cuid())
+  id            String                @id @default(cuid())
   customerId    String
-  customer      Customer     @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  customer      Customer              @relation(fields: [customerId], references: [id], onDelete: Cascade)
   label         String? // "İş yeri", "Yazlık"; birincil adres için null
-  isPrimary     Boolean      @default(false)
+  isPrimary     Boolean               @default(false)
   city          String // il
   district      String // ilçe
   neighborhood  String? // mahalle
@@ -198,7 +198,7 @@ model CustomerAddress {
   addressNote   String? // [KOD] adres tarifi
   lat           Float? // haritada iğne / "konumunu kaydet"
   lng           Float?
-  geoPrecision  GeoPrecision @default(NONE) // kartta "İlçe düzeyinde (yaklaşık)" etiketi
+  geoPrecision  GeoPrecision          @default(NONE) // kartta "İlçe düzeyinde (yaklaşık)" etiketi
   geoSource     GeoSource?
   deletedAt     DateTime? // silinen adres eski işlerde görünmeye devam eder
   workOrders    WorkOrder[]           @relation("WoAddress") // [KOPYA]
@@ -222,15 +222,15 @@ enum GeoSource {
 }
 
 model CustomerDevice {
-  id         String   @id @default(cuid())
+  id         String      @id @default(cuid())
   customerId String
-  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  customer   Customer    @relation(fields: [customerId], references: [id], onDelete: Cascade)
   addressId  String? // nakilde yeni adrese taşınır
   productId  String? // katalogdan seçildiyse
   label      String // [KOD] cihaz adı (yeni müşteri formunda deviceName); serbest yazılabilir
   serialNo   String? // elle veya "Otomatik üret"
   saleId     String? // mağaza satışından otomatik eklendiyse
-  createdAt  DateTime @default(now())
+  createdAt  DateTime    @default(now())
   workOrders WorkOrder[] // [KOPYA]
 }
 
@@ -304,30 +304,30 @@ enum StockMoveKind {
 }
 
 model Product {
-  id               String    @id @default(cuid())
+  id               String          @id @default(cuid())
   name             String
-  code             String?   @unique // stok kodu
-  barcode          String?   @unique
+  code             String?         @unique // stok kodu
+  barcode          String?         @unique
   unitId           String?
-  unit             Unit?     @relation(fields: [unitId], references: [id])
+  unit             Unit?           @relation(fields: [unitId], references: [id])
   categoryId       String?
-  category         Category? @relation(fields: [categoryId], references: [id])
+  category         Category?       @relation(fields: [categoryId], references: [id])
   brandId          String?
-  brand            Brand?    @relation(fields: [brandId], references: [id])
+  brand            Brand?          @relation(fields: [brandId], references: [id])
   shelf            String? // stok rafı
-  purchasePrice    Decimal?  @db.Decimal(14, 4)
-  purchaseCurrency Currency  @default(TRY) // USD ise TL alış kur değişince yeniden hesaplanır
-  salePrice        Decimal?  @db.Decimal(14, 2)
-  vatRate          Int       @default(20)
-  pricesIncludeVat Boolean   @default(true)
-  salesBonus       Decimal?  @db.Decimal(14, 2) // primli ürün: mağaza satışında satış primi
+  purchasePrice    Decimal?        @db.Decimal(14, 4)
+  purchaseCurrency Currency        @default(TRY) // USD ise TL alış kur değişince yeniden hesaplanır
+  salePrice        Decimal?        @db.Decimal(14, 2)
+  vatRate          Int             @default(20)
+  pricesIncludeVat Boolean         @default(true)
+  salesBonus       Decimal?        @db.Decimal(14, 2) // primli ürün: mağaza satışında satış primi
   imageUrl         String?
   deletedAt        DateTime? // kullanılmış ürün soft-delete
-  purchasePriceUsd Decimal?  @db.Decimal(14, 4) // [KOD]
-  stockLevels      StockLevel[]    // [KOPYA]
+  purchasePriceUsd Decimal?        @db.Decimal(14, 4) // [KOD]
+  stockLevels      StockLevel[] // [KOPYA]
   stockMovements   StockMovement[] // [KOPYA]
-  saleLines        SaleLine[]      // [KOPYA]
-  createdAt        DateTime  @default(now()) // [KOPYA]
+  saleLines        SaleLine[] // [KOPYA]
+  createdAt        DateTime        @default(now()) // [KOPYA]
 }
 
 // /urunler/hizmetler
@@ -399,7 +399,7 @@ model WorkOrder {
   totalAmount        Decimal          @default(0) @db.Decimal(14, 2) // kalemlerin toplamı
   invoiceStatus      InvoiceFlag      @default(NONE) // [KOD] etiket haritası NONE|PENDING|SENT|ISSUED; setInvoiceRequired ile PENDING
   externalInvoiceNo  String?
-  rental             RentalContract? @relation(fields: [rentalId], references: [id])
+  rental             RentalContract?  @relation(fields: [rentalId], references: [id])
   saleId             String? // mağaza satışından açılan montaj işi
   rentalId           String? // kiralama sözleşmesinden açılan bakım işi
   reminderId         String? // periyodik bakımdan dönüşen iş
@@ -721,18 +721,18 @@ enum StockOwner {
 }
 
 model Warehouse {
-  id         String        @id @default(cuid())
+  id         String          @id @default(cuid())
   type       WarehouseType
   name       String
   branchId   String?
-  branch     Branch?       @relation(fields: [branchId], references: [id])
-  vanOwnerId String?       @unique
-  vanOwner   User?         @relation("VanOwner", fields: [vanOwnerId], references: [id])
-  partnerId  String?       @unique
-  partner    Partner?      @relation("PartnerWarehouse", fields: [partnerId], references: [id])
+  branch     Branch?         @relation(fields: [branchId], references: [id])
+  vanOwnerId String?         @unique
+  vanOwner   User?           @relation("VanOwner", fields: [vanOwnerId], references: [id])
+  partnerId  String?         @unique
+  partner    Partner?        @relation("PartnerWarehouse", fields: [partnerId], references: [id])
   levels     StockLevel[]
   movements  StockMovement[] // [KOPYA]
-  isActive   Boolean       @default(true) // [KOPYA]
+  isActive   Boolean         @default(true) // [KOPYA]
 }
 
 // ürün × depo × sahip → miktar (eksiye düşebilir)
@@ -800,18 +800,18 @@ model Sale {
 }
 
 model SaleLine {
-  id          String  @id @default(cuid())
+  id          String   @id @default(cuid())
   saleId      String
-  sale        Sale    @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  sale        Sale     @relation(fields: [saleId], references: [id], onDelete: Cascade)
   productId   String? // [KOPYA] hizmet satırında boş
   product     Product? @relation(fields: [productId], references: [id]) // [KOPYA]
   serviceId   String? // [KOPYA] sepete hizmet de eklenebilir
   name        String? // [KOPYA] satış anındaki ad
-  quantity    Decimal @db.Decimal(14, 3)
-  unitPrice   Decimal @db.Decimal(14, 2)
+  quantity    Decimal  @db.Decimal(14, 3)
+  unitPrice   Decimal  @db.Decimal(14, 2)
   unitCost    Decimal? @db.Decimal(14, 2) // satış anındaki alış fiyatı
-  discount    Decimal @default(0) @db.Decimal(14, 2)
-  addAsDevice Boolean @default(false)
+  discount    Decimal  @default(0) @db.Decimal(14, 2)
+  addAsDevice Boolean  @default(false)
 }
 
 // ───────────────────────── Teklif ─────────────────────────
@@ -949,6 +949,7 @@ model Project {
   description String? // [KOD]
   status      ProjectStatus       @default(DEVAM)
   code        String?             @unique // [KOPYA] proje kodu (ör. SNK-01)
+  createdById String? // [KOPYA]
   createdAt   DateTime            @default(now()) // [KOPYA]
   items       ProjectItem[]
   collections ProjectCollection[]
@@ -971,16 +972,22 @@ model ProjectItem {
   paidFromCashboxId String? // MASRAF/TASERON "Ödendi"; geri alınabilir
   paid              Boolean         @default(false) // [KOD] setProjectLinePaid
   source            String? // [KOD] ödendiyse hangi kasa/banka (CENTER | BANK:<id> gibi)
+  paidFromBankId    String? // [KOPYA] "Nereden ödendi?" banka ise
+  createdById       String? // [KOPYA]
+  createdAt         DateTime        @default(now()) // [KOPYA]
 }
 
 model ProjectCollection {
-  id        String   @id @default(cuid())
-  projectId String
-  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  amount    Decimal  @db.Decimal(14, 2)
-  date      DateTime
-  cashboxId String
-  note      String?
+  id            String   @id @default(cuid())
+  projectId     String
+  project       Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  amount        Decimal  @db.Decimal(14, 2)
+  date          DateTime
+  cashboxId     String? // [KOPYA] "Nereye girdi?" kasa ya da banka
+  bankAccountId String? // [KOPYA]
+  note          String?
+  createdById   String? // [KOPYA]
+  createdAt     DateTime @default(now()) // [KOPYA]
 }
 
 // ───────────────────────── Periyodik bakım, görev, potansiyel ─────────────────────────

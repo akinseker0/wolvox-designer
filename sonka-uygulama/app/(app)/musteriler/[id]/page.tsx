@@ -187,10 +187,10 @@ export default async function MusteriKarti({ params }: { params: Promise<{ id: s
         ) : null}
       </Card>
 
-      <Card title="Projeler" right={can(u, "projects.manage") ? <Link className="btn sm" href={`/projeler/yeni?musteri=${c.id}`}>Proje oluştur</Link> : null}>
+      <Card title="Projeler" right={can(u, "projects.manage") ? <Link className="btn sm" href={`/projeler/yeni?customerId=${c.id}`}>Proje oluştur</Link> : null}>
         {c.projects.length === 0 ? <Empty>Proje yok.</Empty> : (
           <Table head={["Proje", "Başlangıç", "Durum"]}>
-            {c.projects.map((p) => <tr key={p.id}><td><Link href={`/projeler/${p.id}`}>{p.code ?? ""} {p.name}</Link></td><td>{d(p.startDate)}</td><td>{p.status}</td></tr>)}
+            {c.projects.map((p) => <tr key={p.id}><td><Link href={`/projeler/${p.id}`}>{p.code ?? ""} {p.name}</Link></td><td>{d(p.startDate)}</td><td>{p.status === "DEVAM" ? "Devam ediyor" : p.status === "TAMAMLANDI" ? "Tamamlandı" : "İptal"}</td></tr>)}
           </Table>
         )}
       </Card>

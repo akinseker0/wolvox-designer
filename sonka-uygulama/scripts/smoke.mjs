@@ -29,6 +29,7 @@ const ids = {
   sale: (await db.sale.findFirst())?.id,
   quote: (await db.quote.findFirst())?.id,
   rental: (await db.rentalContract.findFirst())?.id,
+  project: (await db.project.findFirst())?.id,
 };
 await db.$disconnect();
 
