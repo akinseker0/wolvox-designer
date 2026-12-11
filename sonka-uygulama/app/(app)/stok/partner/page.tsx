@@ -1,0 +1,65 @@
+import { requirePerm } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { dt, n, parseDate, qty } from "@/lib/format";
+import { MOVE_KIND, stockRefs } from "@/lib/stockView";
+import { PageHead, Card, Stat, Table, Empty, SubTabs, STOCK_TABS } from "@/components/ui";
+
+type SP = { partner?: string; bas?: string; bit?: string };
+
+/** Partnerin gönderdiği ürünler: kaç geldi, kime verildi, kim kullandı, şu an kimde */
+export default async function PartnerStok({ searchParams }: { searchParams: Promise<SP> }) {
+  await requirePerm("stock.viewAll", "stock.manage");
+  const sp = await searchParams;
+  const refs = await stockRefs();
+  const pid = sp.partner ?? refs.partners[0]?.id;
+  const partner = refs.partners.find((p) => p.id === pid);
+  const bas = parseDate(sp.bas ?? "");
+  const bit = parseDate(sp.bit ?? "");
+  if (bit) bit.setHours(23, 59, 59, 999);
+  const range = bas || bit ? { createdAt: { ...(bas ? { gte: bas } : {}), ...(bit ? { lte: bit } : {}) } } : {};
+  const own = { owner: "PARTNER" as const, ownerPartnerId: pid };
+  const [incoming, used, loaned, now, moves, levels] = partner ? await Promise.all([
+    db.stockMovement.aggregate({ where: { ...own, kind: "IN" }, _sum: { quantity: true } }),
+    db.stockMovement.aggregate({ where: { ...own, refType: "WorkOrderItem" }, _sum: { quantity: true } }),
+    db.stockMovement.aggregate({ where: { ...own, kind: "LOAN", quantity: { lt: 0 } }, _sum: { quantity: true } }),
+    db.stockLevel.aggregate({ where: own, _sum: { quantity: true } }),
+    db.stockMovement.findMany({ where: { ...own, ...range }, orderBy: { createdAt: "desc" }, take: 300, include: { product: true, warehouse: true, user: { select: { name: true } } } }),
+    db.stockLevel.findMany({ where: { ...own, NOT: { quantity: 0 } }, include: { product: true, warehouse: true } }),
+  ]) : [null, null, null, null, [], []];
+  return (
+    <>
+      <PageHead title="Partner stoğu" sub="Partnerin gönderdiği ürünler: kaç geldi, hangi depoya / teknisyene verildi, kim kullandı, şu an kimde." />
+      <SubTabs items={STOCK_TABS} active="/stok/partner" />
+      <Card>
+        <form className="inline" action="/stok/partner">
+          <label className="f">Partner<select name="partner" defaultValue={pid}>{refs.partners.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+          <label className="f">Başlangıç<input type="date" name="bas" defaultValue={sp.bas} /></label>
+          <label className="f">Bitiş<input type="date" name="bit" defaultValue={sp.bit} /></label>
+          <button>Göster</button>
+        </form>
+      </Card>
+      {!partner ? <Card><Empty>Partner yok. Partnerler Ayarlar → Partnerler&apos;den açılır.</Empty></Card> : (
+        <>
+          <div className="grid g4" style={{ marginBottom: 14 }}>
+            <Stat color="aqua" label={`${partner.name}'dan gelen · tüm zamanlar`} value={qty(n(incoming?._sum.quantity))} />
+            <Stat color="green" label="İşlerde kullanılan · tüm zamanlar" value={qty(-n(used?._sum.quantity))} />
+            <Stat color="yellow" label="Borca sayılan (firmaya geçen) · tüm zamanlar" value={qty(-n(loaned?._sum.quantity))} />
+            <Stat color="purple" label={`${partner.name} malı şu an (tüm depolar)`} value={qty(n(now?._sum.quantity))} />
+          </div>
+          <Card title="Şu an kimde">
+            {levels.length === 0 ? <Empty>Partner malı girişini Hareketler veya Toplu giriş ekranında &quot;Stok sahibi: {partner.name}&quot; seçerek yapın.</Empty> : (
+              <Table head={["Depo", "Ürün", "Miktar"]}>{levels.map((l) => <tr key={l.id}><td>{l.warehouse.name}</td><td>{l.product.name}</td><td className="r">{qty(l.quantity)}</td></tr>)}</Table>
+            )}
+          </Card>
+          <Card title="Hareketler">
+            {moves.length === 0 ? <Empty>Hareket yok.</Empty> : (
+              <Table head={["Tarih", "İşlem", "Ürün", "Miktar", "Depo", "Açıklama", "Yapan"]}>
+                {moves.map((m) => <tr key={m.id}><td>{dt(m.createdAt)}</td><td>{MOVE_KIND[m.kind]}</td><td>{m.product.name}</td><td className="r">{qty(m.quantity)}</td><td>{m.warehouse.name}</td><td className="small">{m.note}</td><td>{m.user?.name ?? "—"}</td></tr>)}
+              </Table>
+            )}
+          </Card>
+        </>
+      )}
+    </>
+  );
+}

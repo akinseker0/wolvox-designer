@@ -1,0 +1,128 @@
+import Link from "next/link";
+import type { Prisma } from "@prisma/client";
+import { requirePerm, can } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { addMonths, d, isoDate, showPhone } from "@/lib/format";
+import { getSetting } from "@/lib/settings";
+import { bounds, MAINT_DURUM, MAINT_RESULT, maintInclude, maintWhere, type MaintFilter } from "@/lib/maintQuery";
+import { PageHead, Card, Stat, Table, Empty } from "@/components/ui";
+import { CalendarX, CalendarClock, CalendarCheck } from "lucide-react";
+import { AutoSubmitDate, Submit } from "@/components/client";
+import { CustomerPick } from "@/components/customer-pick";
+import { addReminder, changeReminderDate, sendMaintenanceSms } from "@/app/actions/maintenance";
+
+type SP = MaintFilter & { mq?: string; customerId?: string; ekle?: string };
+type Row = Prisma.MaintenanceReminderGetPayload<{ include: typeof maintInclude }>;
+
+export default async function PeriyodikBakim({ searchParams }: { searchParams: Promise<SP> }) {
+  const u = await requirePerm("maintenance.manage");
+  const sp = await searchParams;
+  const { today, in30 } = bounds();
+  const where = maintWhere(sp);
+  const own = { customer: { deletedAt: null, partnerId: null } };
+  const single = ["DONUSEN", "KAPALI", "TUMU", "SONRA"].includes(sp.durum ?? "");
+  const [company, late, month, openAll, near, far, districts, picked] = await Promise.all([
+    getSetting<string>("companyName", "Firma"),
+    db.maintenanceReminder.count({ where: { ...own, status: "OPEN", dueDate: { lt: today } } }),
+    db.maintenanceReminder.count({ where: { ...own, status: "OPEN", dueDate: { gte: today, lte: in30 } } }),
+    db.maintenanceReminder.count({ where: { ...own, status: "OPEN" } }),
+    single ? Promise.resolve([] as Row[]) : db.maintenanceReminder.findMany({ where: { AND: [where, { dueDate: { lte: in30 } }] }, orderBy: { dueDate: "asc" }, take: 300, include: maintInclude }),
+    db.maintenanceReminder.findMany({ where: single ? where : { AND: [where, { dueDate: { gt: in30 } }] }, orderBy: { dueDate: "asc" }, take: 300, include: maintInclude }),
+    db.customerAddress.findMany({ where: { deletedAt: null, customer: { partnerId: null } }, distinct: ["district"], select: { district: true }, orderBy: { district: "asc" } }),
+    sp.customerId ? db.customer.findUnique({ where: { id: sp.customerId }, include: { addresses: { where: { deletedAt: null }, orderBy: { isPrimary: "desc" } } } }) : null,
+  ]);
+  const keep = Object.fromEntries(Object.entries({ durum: sp.durum, bas: sp.bas, bit: sp.bit, ilce: sp.ilce, not: sp.not, plan: sp.plan, q: sp.q }).filter(([, v]) => v)) as Record<string, string>;
+  const filtered = Object.keys(keep).length > 0;
+  const smsCount = filtered ? near.length + far.length : near.length;
+  const exportQs = new URLSearchParams(keep).toString();
+  const canEdit = true;
+
+  const table = (rows: Row[], empty: string) => rows.length === 0 ? <Empty>{empty}</Empty> : (
+    <Table head={["Tarih", "Ad Soyad", "Telefon", "İl", "İlçe", "Müşteri grubu", "Açıklama", "Son yapılan işlem", ""]}>
+      {rows.map((r) => {
+        const a = r.address ?? r.customer.addresses[0];
+        const last = r.customer.workOrders[0];
+        const note = r.callNotes[0];
+        const msg = `Merhaba ${r.customer.name}, ${company} olarak cihazınızın periyodik bakım zamanı geldi. Uygun olduğunuz bir gün için bize dönüş yapabilirsiniz.`;
+        return (
+          <tr key={r.id}>
+            <td>{r.status === "OPEN" && canEdit ? (
+              <form action={changeReminderDate}><input type="hidden" name="id" value={r.id} /><AutoSubmitDate name="dueDate" defaultValue={isoDate(r.dueDate)} style={r.dueDate < today ? { color: "var(--bad)" } : undefined} /></form>
+            ) : <>{d(r.dueDate)} <span className="small muted">{r.status === "CONVERTED" ? "İş emrine dönüştü" : r.status === "CANCELLED" ? "Kapatıldı" : ""}</span></>}</td>
+            <td><Link href={`/musteriler/${r.customerId}`}>{r.customer.name}</Link></td>
+            <td>{showPhone(r.customer.phone)}{r.customer.phone ? <> <a className="small" target="_blank" rel="noreferrer" href={`https://wa.me/90${r.customer.phone}?text=${encodeURIComponent(msg)}`}>WhatsApp</a></> : null}</td>
+            <td>{a?.city ?? "—"}</td><td>{a?.district ?? "—"}</td><td>{company}</td>
+            <td className="small">{r.note ?? ""}{note ? <div className="muted">{MAINT_RESULT[note.result]}{note.note ? `: ${note.note}` : ""}</div> : null}{r.lastSmsAt ? <div className="muted">SMS: {d(r.lastSmsAt)}</div> : null}</td>
+            <td className="small">{last ? `${last.service.name} · ${d(last.doneAt)}` : "—"}</td>
+            <td><Link className="btn sm" href={`/musteriler/${r.customerId}#periyodik-bakim`}>Detay</Link></td>
+          </tr>
+        );
+      })}
+    </Table>
+  );
+
+  return (
+    <>
+      <PageHead title="Periyodik bakım" sub="Montaj, nakil ve periyodik bakım işlerinden sonra otomatik açılır. Yalnız kendi müşterilerimiz. Görüşme notunu müşteri sayfasındaki hatırlatmaya yazın.">
+        {can(u, "maintenance.export") ? <a className="btn" href={`/periyodik-bakim/disa-aktar${exportQs ? "?" + exportQs : ""}`}>Excel&apos;e aktar</a> : null}
+      </PageHead>
+
+      <div className="grid g3" style={{ marginBottom: 14 }}>
+        <Stat color="red" icon={<CalendarX />} label="Zamanı geçmiş" value={late} href="/periyodik-bakim?durum=GECMIS" />
+        <Stat color="yellow" icon={<CalendarClock />} label="1 ay içinde" value={month} href="/periyodik-bakim?durum=AY" />
+        <Stat color="blue" icon={<CalendarCheck />} label="Toplam açık hatırlatma" value={openAll} href="/periyodik-bakim" />
+      </div>
+
+      <details className="card" open={!!sp.ekle || !!sp.mq || !!sp.customerId}>
+        <summary><b>Bakım ekle</b></summary>
+        <p className="small muted">Aynı adreste açık hatırlatma varsa yenisiyle değiştirilir. Yalnız firma müşterileri.</p>
+        <CustomerPick path="/periyodik-bakim" q={sp.mq} keep={{ ekle: "1" }} where={{ partnerId: null }} />
+        {picked ? (
+          <form action={addReminder} className="inline" style={{ marginTop: 8 }}>
+            <input type="hidden" name="customerId" value={picked.id} />
+            <span>Müşteri: <b>{picked.name}</b></span>
+            <label className="f">Bakım tarihi<input type="date" name="dueDate" required defaultValue={isoDate(addMonths(new Date(), 6))} /></label>
+            <label className="f">Adres<select name="addressId">{picked.addresses.map((a) => <option key={a.id} value={a.id}>{a.isPrimary ? "Ana adres" : a.label ?? "Adres"} · {a.district}</option>)}</select></label>
+            <label className="f">Not<input name="note" /></label>
+            <Submit className="primary">Hatırlatma ekle</Submit>
+          </form>
+        ) : null}
+      </details>
+
+      <Card title="Detaylı arama">
+        <form className="inline" action="/periyodik-bakim">
+          <label className="f">Durum<select name="durum" defaultValue={sp.durum ?? ""}>{Object.entries(MAINT_DURUM).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+          <label className="f">Bakım tarihi başlangıç<input type="date" name="bas" defaultValue={sp.bas} /></label>
+          <label className="f">bitiş<input type="date" name="bit" defaultValue={sp.bit} /></label>
+          <label className="f">İlçe<select name="ilce" defaultValue={sp.ilce ?? ""}><option value="">Tümü</option>{districts.filter((x) => x.district).map((x) => <option key={x.district!} value={x.district!}>{x.district}</option>)}</select></label>
+          <label className="f">Görüşme notu<select name="not" defaultValue={sp.not ?? ""}><option value="">Tümü</option><option value="NONE">Hiç aranmamış (not yok)</option>{Object.entries(MAINT_RESULT).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+          <label className="f">Planlı arama<select name="plan" defaultValue={sp.plan ?? ""}><option value="">Tümü</option><option value="VAR">Tekrar arama görevi var</option><option value="YOK">Arama görevi yok</option></select></label>
+          <input name="q" defaultValue={sp.q} placeholder="Ad, telefon, müşteri no, ilçe, not..." />
+          <button className="primary">Ara</button>
+          <Link className="btn" href="/periyodik-bakim">Temizle</Link>
+        </form>
+        {can(u, "sms.send") && smsCount > 0 ? (
+          <details style={{ marginTop: 8 }}>
+            <summary>Listeye SMS ({smsCount})</summary>
+            <form action={sendMaintenanceSms} className="inline">
+              {Object.entries(keep).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
+              <textarea name="text" rows={3} style={{ minWidth: 360 }} defaultValue={`Sayın müşterimiz, ${company} olarak cihazınızın periyodik bakım zamanı yaklaştı. Randevu için bize ulaşabilirsiniz.`} />
+              <label className="small"><input type="checkbox" name="confirm" /> {smsCount} kişiye gönderileceğini onaylıyorum</label>
+              <Submit>{smsCount} kişiye gönder</Submit>
+            </form>
+            <p className="small muted">Değişkenler: {"{musteri}"} {"{firma}"} {"{firmatel}"} {"{hesabim}"}. Aynı numaraya bir kez gider.</p>
+          </details>
+        ) : null}
+      </Card>
+
+      {single ? (
+        <Card title={MAINT_DURUM[sp.durum ?? ""]}>{table(far, "Kayıt yok.")}</Card>
+      ) : (
+        <>
+          <Card title="Aranacaklar · 1 ay içinde ve zamanı geçenler">{table(near, "1 ay içinde bakımı gelen müşteri yok.")}</Card>
+          <Card title="Tüm periyodik bakımlar · sonraki tarihler" right={<span className="small muted">Bugün: {d(today)}</span>}>{table(far, "Kayıtlı başka hatırlatma yok.")}</Card>
+        </>
+      )}
+    </>
+  );
+}

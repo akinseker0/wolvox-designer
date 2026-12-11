@@ -1,0 +1,78 @@
+// Ekran biçimleri: ₺, tarih (gg.aa.yyyy), saat. Sunucu ve tarayıcı aynı sonucu versin diye saat dilimi sabit.
+const TZ = "Europe/Istanbul";
+type Num = number | string | { toString(): string } | null | undefined;
+
+export function n(v: Num): number {
+  if (v == null) return 0;
+  const x = typeof v === "number" ? v : Number(v.toString());
+  return Number.isFinite(x) ? x : 0;
+}
+export function tl(v: Num): string {
+  return "₺" + n(v).toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+export function qty(v: Num): string {
+  return n(v).toLocaleString("tr-TR", { maximumFractionDigits: 3 });
+}
+export function d(v: Date | string | null | undefined): string {
+  if (!v) return "—";
+  return new Date(v).toLocaleDateString("tr-TR", { timeZone: TZ, day: "2-digit", month: "2-digit", year: "numeric" });
+}
+export function dt(v: Date | string | null | undefined): string {
+  if (!v) return "—";
+  return new Date(v).toLocaleString("tr-TR", { timeZone: TZ, day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+}
+/** <input type="date"> için yyyy-mm-dd (İstanbul saatiyle) */
+export function isoDate(v: Date | string | null | undefined): string {
+  if (!v) return "";
+  const p = new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(v));
+  return p;
+}
+/** "2026-12-11" → İstanbul gece yarısı Date */
+export function parseDate(s: string | null | undefined): Date | null {
+  if (!s) return null;
+  const m = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?$/.exec(s.trim());
+  if (!m) return null;
+  const [, y, mo, da, h = "00", mi = "00"] = m;
+  return new Date(`${y}-${mo}-${da}T${h}:${mi}:00+03:00`);
+}
+export function addMonths(date: Date, months: number): Date {
+  const x = new Date(date);
+  x.setMonth(x.getMonth() + months);
+  return x;
+}
+/** Telefonu normalize et: yalnız rakamlar, başta 90 / 0 farkı kaldırılır → 5xxxxxxxxx */
+export function normPhone(p: string | null | undefined): string | null {
+  if (!p) return null;
+  let s = p.replace(/\D/g, "");
+  if (s.startsWith("90") && s.length === 12) s = s.slice(2);
+  if (s.startsWith("0") && s.length === 11) s = s.slice(1);
+  return s || null;
+}
+export function showPhone(p: string | null | undefined): string {
+  if (!p) return "—";
+  const s = p.replace(/\D/g, "");
+  if (s.length === 10) return `0${s.slice(0, 3)} ${s.slice(3, 6)} ${s.slice(6, 8)} ${s.slice(8)}`;
+  return p;
+}
+export function str(fd: FormData, k: string): string {
+  const v = fd.get(k);
+  return typeof v === "string" ? v.trim() : "";
+}
+export function optStr(fd: FormData, k: string): string | null {
+  const v = str(fd, k);
+  return v === "" ? null : v;
+}
+export function num(fd: FormData, k: string): number {
+  const v = str(fd, k).replace(/\s/g, "").replace(",", ".");
+  const x = Number(v);
+  return Number.isFinite(x) ? x : 0;
+}
+export function optNum(fd: FormData, k: string): number | null {
+  const v = str(fd, k);
+  if (v === "") return null;
+  return num(fd, k);
+}
+export function bool(fd: FormData, k: string): boolean {
+  const v = fd.get(k);
+  return v === "on" || v === "true" || v === "1";
+}

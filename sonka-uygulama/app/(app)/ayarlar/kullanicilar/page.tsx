@@ -1,0 +1,71 @@
+import Link from "next/link";
+import { requirePerm } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { tl } from "@/lib/format";
+import { cashboxBalances } from "@/lib/ledger";
+import { PageHead, Card, Table, Badge } from "@/components/ui";
+import { Submit } from "@/components/client";
+import { deleteUser, setUserPassword, toggleUserActive } from "@/app/actions/settings";
+import { impersonateUser } from "@/app/actions/auth";
+
+export default async function Kullanicilar({ searchParams }: { searchParams: Promise<{ pasif?: string }> }) {
+  const me = await requirePerm("users.manage");
+  const sp = await searchParams;
+  const [users, bal] = await Promise.all([
+    db.user.findMany({
+      where: sp.pasif ? {} : { isActive: true },
+      orderBy: [{ isActive: "desc" }, { name: "asc" }],
+      include: { role: true, branch: { select: { name: true } }, partner: { select: { name: true } }, cashbox: true, vanWarehouse: { select: { name: true } } },
+    }),
+    cashboxBalances(),
+  ]);
+  const passive = await db.user.count({ where: { isActive: false } });
+  return (
+    <>
+      <PageHead title="Kullanıcılar" sub="Teknisyen (saha personeli) açılınca kasası ve araç deposu kendiliğinden oluşur.">
+        {passive ? <Link className="btn" href={sp.pasif ? "/ayarlar/kullanicilar" : "/ayarlar/kullanicilar?pasif=1"}>{sp.pasif ? "Yalnız aktifler" : `Pasifleri de göster (${passive})`}</Link> : null}
+        <Link className="btn primary" href="/ayarlar/kullanicilar/yeni">Yeni kullanıcı</Link>
+      </PageHead>
+      <Card>
+        <Table head={["Ad", "E-posta", "Rol", "Şube", "Kasa / depo", "Durum", ""]} foot={`${users.length} kayıt`}>
+          {users.map((u) => {
+            const isSuper = u.role.code === "SUPERADMIN";
+            const locked = isSuper && !me.isSuper;
+            const self = u.id === me.id;
+            return (
+              <tr key={u.id}>
+                <td><b>{u.name}</b>{u.partner ? <div className="small muted">{u.partner.name}</div> : null}</td>
+                <td>{u.email}</td>
+                <td>{u.role.name}</td>
+                <td>{u.branch?.name ?? "—"}</td>
+                <td className="small">{u.cashbox ? `${u.cashbox.name} (${tl(bal.get(u.cashbox.id) ?? 0)})` : "—"}{u.vanWarehouse ? ` · ${u.vanWarehouse.name}` : ""}</td>
+                <td>
+                  {self || locked ? <Badge kind={u.isActive ? "COMPLETED" : "CANCELLED"}>{u.isActive ? "Aktif" : "Pasif"}</Badge> : (
+                    <form action={toggleUserActive}><input type="hidden" name="id" value={u.id} />
+                      <Submit className={`sm ${u.isActive ? "" : "danger"}`} confirm={u.isActive ? `${u.name} pasif yapılsın mı? Giriş yapamaz.` : undefined}>{u.isActive ? "Aktif" : "Pasif"}</Submit>
+                    </form>
+                  )}
+                </td>
+                <td className="actions">
+                  {!self && !isSuper && u.isActive ? <form action={impersonateUser}><input type="hidden" name="id" value={u.id} /><Submit className="sm">Bu kullanıcı olarak giriş yap</Submit></form> : null}
+                  {!locked ? <Link className="btn sm" href={`/ayarlar/kullanicilar/${u.id}`}>Düzenle</Link> : null}
+                  {!locked ? (
+                    <details><summary className="small">Şifre değiştir</summary>
+                      <form action={setUserPassword} className="inline">
+                        <input type="hidden" name="id" value={u.id} />
+                        <input type="password" name="password" minLength={8} placeholder="Yeni şifre" required autoComplete="new-password" />
+                        <input type="password" name="passwordConfirm" minLength={8} placeholder="Yeni şifre (tekrar)" required autoComplete="new-password" />
+                        <Submit className="sm primary">Şifreyi kaydet</Submit>
+                      </form>
+                    </details>
+                  ) : null}
+                  {!self && !isSuper ? <form action={deleteUser}><input type="hidden" name="id" value={u.id} /><Submit className="sm danger" confirm={`${u.name} silinsin mi? İşi veya hareketi varsa silinmez, pasif yapılır.`}>Sil</Submit></form> : null}
+                </td>
+              </tr>
+            );
+          })}
+        </Table>
+      </Card>
+    </>
+  );
+}

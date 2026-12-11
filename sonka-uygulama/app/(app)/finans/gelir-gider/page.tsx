@@ -1,0 +1,122 @@
+import Link from "next/link";
+import { requirePerm } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { d, isoDate, n, tl } from "@/lib/format";
+import { dayStart, FIN_TABS, monthBounds, monthKey, monthLabel, payoutSources, validMonth } from "@/lib/finance";
+import { profit } from "@/lib/profit";
+import { PageHead, Card, SubTabs, Stat, Table, Empty } from "@/components/ui";
+import { Submit } from "@/components/client";
+import { copyRecurringItems, deleteLedgerItem, saveLedgerItem, toggleLedgerPaid } from "@/app/actions/finance";
+
+const EXP_SUGGEST = ["İşyeri kirası", "Elektrik", "Su", "Doğalgaz", "İnternet", "Telefon", "Bağ-Kur", "SGK primi", "Muhasebe", "Yakıt", "Araç kirası", "Ek maaş", "Vergi"];
+const INC_SUGGEST = ["Kira geliri", "Teşvik", "Faiz geliri", "Diğer gelir"];
+
+type Item = Awaited<ReturnType<typeof db.ledgerItem.findMany>>[number];
+
+export default async function GelirGider({ searchParams }: { searchParams: Promise<{ ay?: string }> }) {
+  await requirePerm("finance.incomeExpense");
+  const sp = await searchParams;
+  const month = validMonth(sp.ay);
+  const b = monthBounds(month);
+  const now = new Date();
+  const ongoing = month === monthKey();
+  const [items, prevRecurring, sources, p] = await Promise.all([
+    db.ledgerItem.findMany({ where: { period: month }, orderBy: [{ dueDate: "asc" }, { createdAt: "asc" }] }),
+    db.ledgerItem.findMany({ where: { period: b.prev, recurring: true }, select: { kind: true, title: true } }),
+    payoutSources(),
+    profit(b.from, ongoing ? now : b.to),
+  ]);
+  const have = new Set(items.map((x) => `${x.kind}|${x.title}`));
+  const toCopy = prevRecurring.filter((x) => !have.has(`${x.kind}|${x.title}`)).length;
+  const exp = items.filter((x) => x.kind === "EXPENSE"), inc = items.filter((x) => x.kind === "INCOME");
+  const sum = (a: Item[]) => a.reduce((s, x) => s + n(x.amount), 0);
+  const unpaid = (a: Item[]) => a.filter((x) => !x.paid).reduce((s, x) => s + n(x.amount), 0);
+  const projectProfit = 0; // projeler modülü bu kopyada henüz yok
+  const left = p.net + projectProfit + sum(inc) - sum(exp);
+  const today = dayStart(now);
+
+  const ItemForm = ({ kind, item }: { kind: "EXPENSE" | "INCOME"; item?: Item }) => (
+    <form action={saveLedgerItem} className="form-grid" style={{ marginTop: 10 }}>
+      {item ? <input type="hidden" name="id" value={item.id} /> : null}
+      <input type="hidden" name="kind" value={kind} />
+      <label className="f">Kalem<input name="title" list={`sug-${kind}`} required defaultValue={item?.title} placeholder={kind === "EXPENSE" ? "Örn. İşyeri kirası" : "Örn. Kira geliri"} /></label>
+      <label className="f">Tutar (₺)<input name="amount" type="number" step="0.01" min="0.01" required defaultValue={item ? n(item.amount) : undefined} /></label>
+      <label className="f">Açıklama<input name="category" defaultValue={item?.category ?? ""} /></label>
+      <label className="f">Ay<input name="period" type="month" defaultValue={item?.period ?? month} required /></label>
+      <label className="f">{kind === "EXPENSE" ? "Son ödeme tarihi" : "Beklenen tarih"}<input name="dueDate" type="date" defaultValue={isoDate(item?.dueDate)} /></label>
+      <label className="f">Not<input name="note" defaultValue={item?.note ?? ""} /></label>
+      {!item ? (
+        <>
+          <label className="chk"><input type="checkbox" name="paid" /> {kind === "EXPENSE" ? "Ödendi" : "Tahsil edildi"}</label>
+          <label className="f">{kind === "EXPENSE" ? "Nereden ödendi?" : "Nereye girdi?"}<select name="source" defaultValue="MARK"><option value="MARK">Kasaya / bankaya işleme, yalnızca işaretle</option>{sources.map((s) => <option key={s.id} value={s.id}>{s.label} ({tl(s.balance)})</option>)}</select></label>
+        </>
+      ) : null}
+      <label className="chk wide"><input type="checkbox" name="recurring" defaultChecked={item?.recurring} /> Her ay tekrarlanır (sonraki aya tek tıkla aktarılır)</label>
+      <div className="wide"><Submit className="primary">Kaydet</Submit></div>
+    </form>
+  );
+
+  const ItemTable = ({ list, kind }: { list: Item[]; kind: "EXPENSE" | "INCOME" }) => list.length === 0 ? <Empty>Bu ay kalem yok.</Empty> : (
+    <Table head={["Kalem", kind === "EXPENSE" ? "Son ödeme" : "Beklenen", <span key="t" className="r">Tutar</span>, "Durum", ""]}>
+      {list.map((x) => {
+        const late = !x.paid && x.dueDate && x.dueDate < today;
+        return (
+          <tr key={x.id}>
+            <td><b>{x.title}</b>{x.recurring ? <span className="small muted"> · her ay</span> : null}{x.category || x.note ? <div className="small muted">{[x.category, x.note].filter(Boolean).join(" · ")}</div> : null}</td>
+            <td className={late ? "neg" : ""}>{x.dueDate ? d(x.dueDate) : "—"}{late ? " · gecikti" : ""}</td>
+            <td className="r">{tl(x.amount)}</td>
+            <td>
+              {x.paid ? (
+                <form action={toggleLedgerPaid} className="inline"><input type="hidden" name="id" value={x.id} /><Submit className="sm" confirm={x.source ? "Ödeme geri alınsın, tutar kasaya dönsün mü?" : "İşaret kaldırılsın mı?"}>{kind === "EXPENSE" ? "Ödendi" : "Tahsil edildi"} ✓</Submit>{x.settledAt ? <span className="small muted">{d(x.settledAt)}{x.source ? "" : " · yalnız işaret"}</span> : null}</form>
+              ) : (
+                <details><summary className={`small ${late ? "neg" : "warn"}`}>{kind === "EXPENSE" ? "Ödenmedi" : "Bekliyor"}</summary>
+                  <form action={toggleLedgerPaid} className="inline" style={{ marginTop: 6 }}>
+                    <input type="hidden" name="id" value={x.id} />
+                    <select name="source" defaultValue="MARK"><option value="MARK">Kasaya / bankaya işleme, yalnızca işaretle</option>{sources.map((s) => <option key={s.id} value={s.id}>{s.label} ({tl(s.balance)})</option>)}</select>
+                    <Submit className="sm primary">{kind === "EXPENSE" ? "Ödendi" : "Tahsil edildi"}</Submit>
+                  </form>
+                </details>
+              )}
+            </td>
+            <td className="inline">
+              <details><summary className="small">Düzenle</summary><ItemForm kind={kind} item={x} /></details>
+              <form action={deleteLedgerItem}><input type="hidden" name="id" value={x.id} /><Submit className="sm danger" confirm={x.source ? "Kalem silinsin mi? Kasa hareketi geri alınır." : "Kalem silinsin mi?"}>Sil</Submit></form>
+            </td>
+          </tr>
+        );
+      })}
+    </Table>
+  );
+
+  return (
+    <>
+      <PageHead title="Gelir / Gider" sub="İşlerden ve satışlardan net kâra bu ayın proje kârı ve iş dışı gelirler eklenir; kira, elektrik, su, Bağ-Kur, fatura, ek maaş gibi giderler düşülür. Ödenmemiş gider borç, tahsil edilmemiş gelir alacak görünür." />
+      <SubTabs items={FIN_TABS} active="/finans/gelir-gider" />
+      <datalist id="sug-EXPENSE">{EXP_SUGGEST.map((s) => <option key={s} value={s} />)}</datalist>
+      <datalist id="sug-INCOME">{INC_SUGGEST.map((s) => <option key={s} value={s} />)}</datalist>
+      <div className="inline" style={{ marginBottom: 12 }}>
+        <Link className="btn sm" href={`/finans/gelir-gider?ay=${b.prev}`}>‹</Link><b>{monthLabel(month)}</b><Link className="btn sm" href={`/finans/gelir-gider?ay=${b.next}`}>›</Link>
+      </div>
+      {toCopy ? (
+        <div className="warnbox inline">Önceki ayın {toCopy} tekrarlanan kalemi bu aya aktarılmadı.
+          <form action={copyRecurringItems}><input type="hidden" name="month" value={month} /><Submit className="sm primary">Bu aya aktar</Submit></form>
+        </div>
+      ) : null}
+      <div className="grid g3" style={{ marginBottom: 14 }}>
+        <Stat color="blue" label={`İşlerden kâr · ${p.woCount + p.saleCount} iş / satış${ongoing ? " · bugüne kadar" : ""}`} value={tl(p.net)} />
+        <Stat color="aqua" label="+ Projelerden kâr · 0 proje" value={tl(projectProfit)} />
+        <Stat color="green" label="+ Diğer gelirler" value={tl(sum(inc))} />
+        <Stat color="red" label="− Giderler" value={tl(sum(exp))} />
+        <Stat color={left < 0 ? "orange" : "purple"} label="= Ay sonu bize kalan" value={tl(left)} />
+      </div>
+      <Card title="Giderler / borçlar" right={<span className="small">Toplam {tl(sum(exp))} · ödenmemiş {tl(unpaid(exp))}</span>}>
+        <ItemTable list={exp} kind="EXPENSE" />
+        <details style={{ marginTop: 10 }}><summary>Gider / borç ekle</summary><ItemForm kind="EXPENSE" /></details>
+      </Card>
+      <Card title="Diğer gelirler / alacaklar" right={<span className="small">Toplam {tl(sum(inc))} · bekleyen {tl(unpaid(inc))}</span>}>
+        <ItemTable list={inc} kind="INCOME" />
+        <details style={{ marginTop: 10 }}><summary>Gelir / alacak ekle</summary><ItemForm kind="INCOME" /></details>
+      </Card>
+    </>
+  );
+}

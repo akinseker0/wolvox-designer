@@ -1,0 +1,55 @@
+import "server-only";
+import { db } from "./db";
+import { n } from "./format";
+import { quoteCalc, type QLine } from "./quoteCalc";
+import { addressLine } from "@/components/address";
+
+/** Fatura (12-fatura.md). */
+export const INVOICE_STATUS: Record<string, string> = { DRAFT: "Taslak", SENT: "Gönderildi", ERROR: "Hatalı", CANCELLED: "İptal" };
+export const INVOICE_BADGE: Record<string, string> = { DRAFT: "b-CENTER", SENT: "b-COMPLETED", ERROR: "b-POSTPONED", CANCELLED: "b-CANCELLED" };
+export const INVOICE_TYPE: Record<string, string> = { SATIS: "Satış", IADE: "İade", ISTISNA: "İstisna", TEVKIFAT: "Tevkifat", IHRAC_KAYITLI: "İhraç kayıtlı" };
+export const INVOICE_KIND: Record<string, string> = { EFATURA: "e-Fatura", EARSIV: "e-Arşiv" };
+export type ILine = QLine & { source?: string | null };
+
+export const invTotals = (lines: ILine[]) => quoteCalc(lines, false, 0);
+export const asLines = (v: unknown): ILine[] => (Array.isArray(v) ? (v as ILine[]) : []);
+
+/** Turkcell e-Fatura bağlantısının durumu (Ayarlar > Entegrasyonlar > Turkcell e-Fatura). */
+export async function turkcell() {
+  const [s, gib] = await Promise.all([db.integrationSetting.findUnique({ where: { key: "TURKCELL_EFATURA" } }), db.gibTaxpayer.count()]);
+  return { active: !!s?.enabled, env: s?.testMode === false ? "LIVE" : "TEST", gibCount: gib };
+}
+
+/** KDV dahil fiyatı KDV hariçe çevirir (iş emri ve satış fiyatları KDV dahil tutuluyor). */
+const net = (gross: number, vat: number) => Math.round((gross / (1 + vat / 100)) * 10000) / 10000;
+
+/** Seçilen iş emirleri ve satışlardan alıcı ve fatura satırları; hepsi aynı müşteriye ait olmalı. */
+export async function fromSources(woIds: string[], saleIds: string[]) {
+  const [wos, sales] = await Promise.all([
+    woIds.length ? db.workOrder.findMany({ where: { id: { in: woIds } }, include: { items: true, service: true } }) : [],
+    saleIds.length ? db.sale.findMany({ where: { id: { in: saleIds } }, include: { lines: { include: { product: true } } } }) : [],
+  ]);
+  const custIds = [...new Set([...wos.map((w) => w.customerId), ...sales.map((s) => s.customerId)])];
+  if (custIds.length > 1 || custIds.includes(null as never)) return { error: "Yalnız aynı müşterinin işleri ve satışları tek faturada birleşir" as const };
+  const prodIds = wos.flatMap((w) => w.items.filter((i) => i.kind === "PRODUCT" && i.catalogId).map((i) => i.catalogId!));
+  const prods = new Map((await db.product.findMany({ where: { id: { in: prodIds } }, select: { id: true, vatRate: true } })).map((p) => [p.id, p.vatRate]));
+  const lines: ILine[] = [];
+  for (const w of wos) for (const i of w.items) {
+    if (i.result === "CANCELLED" || i.result === "NOT_DONE" || n(i.unitPrice) <= 0) continue;
+    const vat = (i.kind === "PRODUCT" && i.catalogId ? prods.get(i.catalogId) : undefined) ?? 20;
+    lines.push({ productId: i.kind === "PRODUCT" ? i.catalogId : null, name: i.name, quantity: n(i.quantity), unitPrice: net(n(i.unitPrice), vat), vatRate: vat, discountPct: 0, source: `WO:${w.id}` });
+  }
+  for (const s of sales) for (const l of s.lines) {
+    const vat = l.product?.vatRate ?? 20;
+    const gross = n(l.quantity) * n(l.unitPrice);
+    lines.push({ productId: l.productId, name: l.product?.name ?? l.name ?? "", quantity: n(l.quantity), unitPrice: net(n(l.unitPrice), vat), vatRate: vat, discountPct: gross > 0 ? Math.round((n(l.discount) / gross) * 10000) / 100 : 0, source: `SALE:${s.id}` });
+  }
+  const customer = custIds[0] ? await db.customer.findUnique({ where: { id: custIds[0] }, include: { addresses: { where: { isPrimary: true }, take: 1 } } }) : null;
+  return { customer, lines, wos, sales };
+}
+
+export function buyerOf(c: { name: string; taxNumber: string | null; nationalId: string | null; taxOffice: string | null; addresses: Parameters<typeof addressLine>[0][] } | null) {
+  if (!c) return { buyerName: "", buyerTaxNo: "", buyerTaxOffice: "", buyerAddress: "" };
+  const a = addressLine(c.addresses[0]);
+  return { buyerName: c.name, buyerTaxNo: c.taxNumber ?? c.nationalId ?? "", buyerTaxOffice: c.taxOffice ?? "", buyerAddress: a === "—" ? "" : a };
+}

@@ -1,0 +1,102 @@
+// 19-yetki-matrisi.md'deki 2 personel türü + 72 yetki. S = Satış, T = Teknisyen varsayılanında açık.
+export type PermDef = { key: string; label: string; desc?: string; S?: boolean; T?: boolean };
+export type PermGroup = { title: string; perms: PermDef[] };
+
+export const PERM_GROUPS: PermGroup[] = [
+  { title: "Personel türü", perms: [
+    { key: "staff.technician", label: "Saha personeli (teknisyen)", desc: "İş emri atanabilir; araç deposu ve kasası açılır; canlı takipte ve teknisyen listelerinde görünür", T: true },
+    { key: "staff.sales", label: "Satış temsilcisi", desc: "İş emrinde satıcı, görev sorumlusu ve potansiyel müşteri dağıtımında seçilebilir", S: true },
+  ]},
+  { title: "Müşteriler", perms: [
+    { key: "customers.view", label: "Müşterileri görüntüle", desc: "Liste, arama, müşteri kartı, harita", S: true },
+    { key: "customers.edit", label: "Müşteri ekle / düzenle", desc: "Adres ve cihaz ekleme dahil", S: true },
+    { key: "customers.delete", label: "Müşteri sil" },
+    { key: "customers.deleteSub", label: "Müşterinin cihazını / ek adresini sil" },
+    { key: "customers.export", label: "Müşteri listesini Excel'e aktar" },
+    { key: "sms.send", label: "SMS gönder", desc: "Tek kişiye, toplu, periyodik bakım" },
+    { key: "pbx.clickToCall", label: "Santralden müşteriyi ara (tıkla-ara)" },
+    { key: "pbx.dialAny", label: "Santral → Numara ile ara" },
+    { key: "pbx.maintenanceCalls", label: "Santral → Bakım aramaları" },
+    { key: "pbx.satisfactionCalls", label: "Santral → Memnuniyet aramaları" },
+    { key: "pbx.recordings", label: "Santral arama kayıtları ve ses kayıtları" },
+  ]},
+  { title: "Potansiyel müşteriler (dış arama)", perms: [
+    { key: "leads.callOwn", label: "Kendisine verilen potansiyel müşterileri ara", desc: "Sonuç, randevu, müşteriye çevirme", S: true },
+    { key: "leads.manage", label: "Potansiyel müşteri listelerini yönet", desc: "Excel yükleme, dağıtma, herkesin aramalarını görme" },
+  ]},
+  { title: "İş emirleri", perms: [
+    { key: "workorders.viewAll", label: "Tüm iş emirlerini görüntüle", desc: "Liste, detay, harita", S: true },
+    { key: "workorders.export", label: "İş emirlerini Excel'e aktar", S: true },
+    { key: "workorders.own", label: "Kendine atanan işler", desc: "Yalnız kendi açık işlerini görür ve bitirir", T: true },
+    { key: "workorders.create", label: "Yeni iş emri aç", desc: "Toplu Excel ile ekleme dahil" },
+    { key: "workorders.edit", label: "İş emri düzenle", S: true },
+    { key: "workorders.assign", label: "Teknisyen ata / merkeze al", desc: "Toplu atama, iptal, erteleme dahil" },
+    { key: "workorders.items", label: "İş kalemleri ve fiyatları", desc: "Kalem ekle/çıkar, fiyat değiştir" },
+    { key: "workorders.complete", label: "İşi tamamla / yeniden aç", desc: "Teknisyen hakedişini tanımlama" },
+    { key: "workorders.fixEarnings", label: "Tamamlanmış işin hakedişini düzelt / sil" },
+    { key: "workorders.collect", label: "Tahsilat al" },
+    { key: "workorders.delete", label: "İş emri sil" },
+    { key: "workorders.deletePhoto", label: "İş emri fotoğrafı sil", desc: "Teknisyen kendi açık işinde kendi çektiğini her zaman silebilir" },
+    { key: "tracking.live", label: "Canlı teknisyen takibi", desc: "Son konum ve bugünkü güzergâh" },
+  ]},
+  { title: "Fatura", perms: [
+    { key: "invoice.mark", label: "İşleri faturalanacak olarak işaretle", S: true },
+    { key: "invoice.view", label: "Faturaları görüntüle / indir" },
+    { key: "invoice.draft", label: "Taslak fatura hazırla" },
+    { key: "invoice.issue", label: "Fatura kes / iptal et" },
+    { key: "invoice.manual", label: "Ödeal ile fatura / fatura no elle gir" },
+  ]},
+  { title: "Görevler, bakım, teklif, kiralama, proje", perms: [
+    { key: "tasks.own", label: "Görevler ve hatırlatmalar", desc: "Kendi görevleri; müşteriye görev ekleme", S: true },
+    { key: "tasks.all", label: "Herkesin görevlerini gör ve yönet" },
+    { key: "tasks.export", label: "Görevleri Excel'e aktar", S: true },
+    { key: "maintenance.manage", label: "Periyodik bakım", desc: "Liste, not, tarih değiştirme, iş emrine dönüştürme", S: true },
+    { key: "maintenance.export", label: "Periyodik bakım listesini Excel'e aktar" },
+    { key: "quotes.manage", label: "Teklifler", desc: "Oluştur, düzenle, PDF, e-posta", S: true },
+    { key: "quotes.delete", label: "Teklif sil" },
+    { key: "rentals.manage", label: "Kiralama sözleşmeleri", desc: "Oluştur, düzenle, uzat", S: true },
+    { key: "rentals.close", label: "Kiralama: bitir / sil / tahsilat" },
+    { key: "projects.manage", label: "Projeler", desc: "Proje aç; ürün/işçilik/masraf/taşeron ekle; tahsilat al" },
+    { key: "projects.delete", label: "Proje ve proje kalemi sil", desc: "Stok ve para hareketleri geri alınır" },
+  ]},
+  { title: "Ürünler ve stok", perms: [
+    { key: "catalog.manage", label: "Ürün ve hizmet kataloğu", S: true },
+    { key: "catalog.delete", label: "Ürün, hizmet, kategori, marka sil" },
+    { key: "sales.pos", label: "Mağaza satışı yap", S: true },
+    { key: "sales.cancel", label: "Mağaza satışını iptal et", desc: "Stok ve para geri döner" },
+    { key: "fx.manual", label: "Dolar kurunu elle gir" },
+    { key: "stock.viewAll", label: "Tüm stok ve depolar" },
+    { key: "stock.export", label: "Stok listelerini Excel'e aktar" },
+    { key: "stock.manage", label: "Stok hareketi / depo yönetimi", desc: "Giriş, transfer, sayım, toplu giriş" },
+    { key: "stock.ownVan", label: "Kendi araç deposu", T: true },
+  ]},
+  { title: "Finans", perms: [
+    { key: "finance.summary", label: "Finans özeti ve ana sayfa rakamları" },
+    { key: "finance.allCash", label: "Tüm kasalar ve bankalar" },
+    { key: "finance.ownCash", label: "Kendi kasası", T: true },
+    { key: "finance.receivables", label: "Müşteri alacakları" },
+    { key: "finance.payLink", label: "Online ödeme linki gönder" },
+    { key: "finance.reports", label: "Raporlar", desc: "Günlük kasa, kâr/zarar, partner özeti, teknisyen performansı" },
+    { key: "finance.incomeExpense", label: "Gelir / gider tablosu" },
+    { key: "finance.export", label: "Finans raporlarını Excel'e aktar" },
+    { key: "earnings.all", label: "Herkesin hakedişleri" },
+    { key: "earnings.own", label: "Kendi hakedişleri", S: true, T: true },
+    { key: "earnings.pay", label: "Hakediş öde / düzelt" },
+  ]},
+  { title: "Ayarlar", perms: [
+    { key: "partners.manage", label: "Partner firmalar" },
+    { key: "settings.general", label: "Genel ayarlar ve şubeler" },
+    { key: "users.manage", label: "Kullanıcılar", desc: "Süperadmin hesaplarına dokunamaz" },
+    { key: "settings.bankPos", label: "Banka hesapları ve POS cihazları" },
+    { key: "settings.integrations", label: "Entegrasyonlar" },
+    { key: "data.bulkDelete", label: "Toplu veri silme" },
+    { key: "backup.create", label: "Yedek alma" },
+    { key: "backup.restore", label: "Yedekten geri yükleme" },
+    { key: "roles.manage", label: "Roller, yetkiler ve menü düzeni" },
+    { key: "audit.view", label: "İşlem geçmişi (log)" },
+  ]},
+];
+
+export const ALL_PERMS: string[] = PERM_GROUPS.flatMap((g) => g.perms.map((p) => p.key));
+export const SALES_DEFAULT = PERM_GROUPS.flatMap((g) => g.perms.filter((p) => p.S).map((p) => p.key));
+export const TECH_DEFAULT = PERM_GROUPS.flatMap((g) => g.perms.filter((p) => p.T).map((p) => p.key));

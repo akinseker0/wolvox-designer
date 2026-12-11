@@ -1,0 +1,94 @@
+import Link from "next/link";
+import { requirePerm, can } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { customerWhere, type CustomerFilter } from "@/lib/customerQuery";
+import { receivables } from "@/lib/ledger";
+import { d, showPhone, tl } from "@/lib/format";
+import { getSettings } from "@/lib/settings";
+import { PageHead, Stat, Table, WoBadge } from "@/components/ui";
+import { Users, User, Building2, Wallet } from "lucide-react";
+import { Submit } from "@/components/client";
+import { deleteCustomer } from "@/app/actions/customers";
+
+export default async function MusteriListe({ searchParams }: { searchParams: Promise<CustomerFilter> }) {
+  const u = await requirePerm("customers.view");
+  const f = await searchParams;
+  const where = customerWhere(f);
+  const [rows, total, corp, partners, districts, rec, st] = await Promise.all([
+    db.customer.findMany({
+      where, orderBy: { customerNo: "desc" }, take: 200,
+      include: {
+        partner: true, addresses: { where: { isPrimary: true }, take: 1 },
+        workOrders: { orderBy: { createdAt: "desc" }, take: 5, include: { service: true, technician: true } },
+        notes: { orderBy: { createdAt: "desc" }, take: 3 },
+      },
+    }),
+    db.customer.count({ where: { deletedAt: null } }),
+    db.customer.count({ where: { deletedAt: null, isCompany: true } }),
+    db.partner.findMany({ orderBy: { name: "asc" } }),
+    db.customerAddress.findMany({ where: { isPrimary: true, deletedAt: null }, distinct: ["district"], select: { district: true }, orderBy: { district: "asc" } }),
+    can(u, "finance.receivables", "finance.summary") ? receivables() : Promise.resolve(null),
+    getSettings(["companyName", "companyPhones"]),
+  ]);
+  const count = await db.customer.count({ where });
+  const company = String(st.companyName ?? "Firma");
+  const qs = new URLSearchParams(Object.entries(f).filter(([, v]) => v) as [string, string][]).toString();
+  const hasFilter = qs.length > 0;
+  return (
+    <>
+      <PageHead title="Müşteriler" sub="Ad, telefon, müşteri no veya adresle arayın.">
+        <Link className="btn" href="/musteriler/harita">Harita</Link>
+        {can(u, "sms.send") ? <Link className="btn" href="/santral/sms?tur=toplu">Toplu SMS</Link> : null}
+        {can(u, "customers.edit") ? <Link className="btn" href="/musteriler/toplu">Toplu ekle (Excel)</Link> : null}
+        {can(u, "customers.edit") ? <Link className="btn primary" href="/musteriler/yeni">Yeni müşteri</Link> : null}
+      </PageHead>
+      <div className="grid g4" style={{ marginBottom: 14 }}>
+        <Stat color="blue" icon={<Users />} label="Toplam müşteri" value={total} />
+        <Stat color="orange" icon={<User />} label="Bireysel" value={total - corp} />
+        <Stat color="purple" icon={<Building2 />} label="Kurumsal" value={corp} />
+        <Stat color="green" icon={<Wallet />} label="Alacak bakiyesi" value={rec ? tl(rec.total) : "—"} href={rec ? "/finans/alacaklar" : undefined} />
+      </div>
+      <form className="card inline" method="get">
+        <input name="q" defaultValue={f.q ?? ""} placeholder="Ad, telefon, müşteri no veya adres ara..." style={{ minWidth: 280 }} />
+        <select name="ilce" defaultValue={f.ilce ?? ""}><option value="">İlçe</option>{districts.map((x) => <option key={x.district}>{x.district}</option>)}</select>
+        <select name="grup" defaultValue={f.grup ?? ""}><option value="">Müşteri grubu</option><option value="SELF">{company}</option>{partners.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+        <select name="tur" defaultValue={f.tur ?? ""}><option value="">Müşteri türü</option><option value="B">Bireysel</option><option value="K">Kurumsal</option></select>
+        <button className="primary">Ara</button>
+        {hasFilter ? <Link className="btn" href="/musteriler/sorgula">Temizle</Link> : <button disabled type="button">Temizle</button>}
+        {can(u, "customers.export") ? <a className="btn" href={`/musteriler/disa-aktar${qs ? "?" + qs : ""}`}>Excel ({count})</a> : null}
+      </form>
+      <Table head={["", "ID", "Görünen ad", "Telefon", "İlçe", "Müşteri grubu", "İşlemler"]} foot={`${count} kayıt${count > rows.length ? ` (ilk ${rows.length} gösteriliyor)` : ""}`}>
+        {rows.map((c) => {
+          const wa = c.phone ? `https://wa.me/90${c.phone}?text=${encodeURIComponent(`Merhaba ${c.name}, ${company} olarak size ulaşmak istedik. Uygun olduğunuzda dönüş yapabilir misiniz?`)}` : null;
+          return (
+            <tr key={c.id}>
+              <td>
+                <details>
+                  <summary className="small">Son işlemler</summary>
+                  <div style={{ minWidth: 420 }}>
+                    {c.workOrders.length === 0 ? <div className="muted small">İş emri yok</div> : c.workOrders.map((w) => (
+                      <div key={w.id} className="small">{d(w.createdAt)} · <Link href={`/is-emirleri/${w.id}`}>#{w.orderNo}</Link> · {w.service.name} · {w.technician?.name ?? "—"} · <WoBadge status={w.status} /> · {tl(w.totalAmount)}</div>
+                    ))}
+                    {c.notes.map((n) => <div key={n.id} className="small muted">Not: {n.text}</div>)}
+                  </div>
+                </details>
+              </td>
+              <td><Link href={`/musteriler/${c.id}`}>{c.customerNo ?? "—"}</Link></td>
+              <td><Link href={`/musteriler/${c.id}`}>{c.name}</Link>{c.isCompany ? <span className="badge" style={{ marginLeft: 6 }}>Kurumsal</span> : null}</td>
+              <td>{c.phone ? <a href={`tel:0${c.phone}`}>{showPhone(c.phone)}</a> : "—"} {wa ? <a className="small" href={wa} target="_blank" rel="noreferrer">WhatsApp</a> : null}</td>
+              <td>{c.addresses[0]?.district ?? "—"}</td>
+              <td>{c.partner?.name ?? company}</td>
+              <td className="inline">
+                <Link className="btn sm" href={`/musteriler/${c.id}`}>Detay</Link>
+                {can(u, "customers.edit") ? <Link className="btn sm" href={`/musteriler/${c.id}/duzenle`}>Düzenle</Link> : null}
+                {can(u, "customers.delete") ? (
+                  <form action={deleteCustomer}><input type="hidden" name="id" value={c.id} /><Submit className="sm danger" confirm={`${c.name} kalıcı olarak silinsin mi? Cihaz, adres, bakım hatırlatması ve görevleri de silinir.`}>Sil</Submit></form>
+                ) : null}
+              </td>
+            </tr>
+          );
+        })}
+      </Table>
+    </>
+  );
+}

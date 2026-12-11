@@ -1,0 +1,70 @@
+# Sonka uygulaması (çalışan kopya) — `sonka-uygulama`
+
+Sonka teknik servis yazılımının çalışan kopyası. Kaynak belge: aynı depodaki `sonka-teknik-servis` eklentisi
+(ekran notları, 72 yetkilik rol tablosu, ekran haritası, arayüz kodu bulguları ve çıkarım veri modeli).
+
+Yığın: Next.js 15 (App Router, Server Actions) · TypeScript · Prisma 6 · PostgreSQL. Arayüz Türkçe.
+
+## Kurulum
+
+```bash
+cd sonka-uygulama
+cp .env.example .env          # DATABASE_URL ve AUTH_SECRET'i doldur
+npm install
+npm run db:push               # tabloları oluşturur (73 model)
+npm run db:seed               # roller, yetkiler, merkez şube/kasa/depo, birimler, süperadmin
+npm run dev                   # http://localhost:3000
+```
+
+Yerel PostgreSQL yoksa: `docker run -d -p 5432:5432 -e POSTGRES_USER=sonka -e POSTGRES_PASSWORD=sonka -e POSTGRES_DB=sonka postgres:16`
+
+İlk giriş: `.env` içindeki `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD`. Örnek (uydurma) teknisyen, satışçı ve müşteri
+için `SEED_DEMO=1 npm run db:seed` (demo şifresi `demo12345`).
+
+Duman testi (sunucu çalışırken): `node scripts/smoke.mjs http://localhost:3000` — `scripts/routes.txt`'teki
+sayfaları süperadmin adına açar.
+
+## Kendi bilgisayarında çalıştırma (Windows)
+
+1. **Node.js 20 veya üstü (LTS)** kur: nodejs.org → "LTS" → kurulumda varsayılanları bırak.
+2. **PostgreSQL 16** kur: postgresql.org/download/windows → kurulumda `postgres` kullanıcısına bir şifre ver ve not al, port 5432 kalsın.
+   Kurulumla gelen **pgAdmin**'i aç → Servers → PostgreSQL → Databases → sağ tık **Create → Database** → adı `sonka`.
+   (Docker Desktop kullanıyorsan bunun yerine yukarıdaki `docker run` satırı yeterli.)
+3. Depoyu indir: GitHub'da **Code → Download ZIP** ile indirip aç (ya da `git clone`). Komut İstemi'ni (cmd) aç ve klasöre gir:
+   ```bat
+   cd C:\Users\<kullanıcı>\Downloads\wolvox-designer-main\sonka-uygulama
+   copy .env.example .env
+   notepad .env
+   ```
+4. Not Defteri'nde `.env` içinde iki satırı düzenle ve kaydet:
+   - `DATABASE_URL="postgresql://postgres:<pgAdmin şifren>@localhost:5432/sonka?schema=public"`
+   - `AUTH_SECRET=` en az 32 karakterlik rastgele bir metin (klavyeden karışık yazman yeter).
+   - İstersen `SEED_ADMIN_EMAIL` ve `SEED_ADMIN_PASSWORD`'ü kendi giriş bilgilerinle değiştir.
+5. Sırayla çalıştır (ilk `npm install` birkaç dakika sürer):
+   ```bat
+   npm install
+   npm run db:push
+   set SEED_DEMO=1&& npm run db:seed
+   npm run build
+   npm start
+   ```
+   `set SEED_DEMO=1&&` örnek teknisyen, satışçı ve müşteri ekler; boş başlamak için yalnız `npm run db:seed` yaz.
+6. Tarayıcıda **http://localhost:3000** aç, `.env`'deki yönetici e-postası ve şifresiyle gir.
+
+- **Aynı ağdaki telefondan (teknisyen uygulaması):** `npm start -- -H 0.0.0.0` ile başlat, telefondan `http://<bilgisayarın IP'si>:3000` aç
+  (IP'yi `ipconfig` gösterir; Windows güvenlik duvarı izin sorarsa "Özel ağ"a izin ver).
+- **Kapatmak:** komut penceresinde Ctrl + C. Sonraki açılışta yalnız `npm start` yeterli; kodu güncellediysen önce `npm install`, `npm run db:push`, `npm run build`.
+- **Santralin olay adresi ve SMS'lerdeki portal bağlantısı** internetten erişilen bir adres ister (`APP_URL`); yalnız evde/ofiste
+  çalışan bir bilgisayarda bu iki özellik çalışmaz, diğer her şey çalışır.
+- Sık hatalar: `P1001` → PostgreSQL çalışmıyor ya da `DATABASE_URL` şifresi yanlış; `EADDRINUSE` → 3000 portu dolu, `npm start -- -p 3001` dene.
+
+## Durum
+
+Ayrıntılı tablo: [`DURUM.md`](./DURUM.md) — hangi ekran çalışıyor, hangisi taslak (stub), hangi davranış çıkarım.
+
+## Kurallar
+
+- Repo herkese açık: müşteri verisi, telefon, e-posta, şifre, API anahtarı veya canlı site adresi commit'lenmez.
+  Entegrasyon anahtarları yalnız veritabanına (Ayarlar → Entegrasyonlar) girilir.
+- Sonka davranışı birebir korunur; müşterinin istediği ek özellikler ayrı modül/bayrak olarak eklenir.
+- Para ve stok her zaman hareket kaydıyla değişir (`CashMovement`, `StockMovement`); bakiye hareketlerin toplamıdır.

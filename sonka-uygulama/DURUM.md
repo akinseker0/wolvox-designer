@@ -1,0 +1,215 @@
+# Kopyanın durumu
+
+İşaretler: **Çalışıyor** = ekran ve kayıt işlemleri gerçek veritabanıyla çalışır · **Taslak** = ekran var, dış
+entegrasyon veya bazı işlemler henüz bağlı değil · **Yok** = henüz yazılmadı.
+"Çıkarım" sütunu, davranışın Sonka'da doğrudan görülmeyip notlardan tahmin edildiği yerleri gösterir.
+
+| Bölüm | Durum | Not / çıkarım |
+|---|---|---|
+| Veri modeli (73 tablo) | Çalışıyor | Eklentideki şemadan; çalışması için ilişki alanları eklendi (`[KOPYA]`). Tablo adlarının çoğu ve alanların işaretsiz olanları çıkarım. |
+| Giriş, oturum, çıkış | Çalışıyor | E-posta + şifre. SMS kodu / TOTP ikinci adımı henüz yok (Ayarlar > Genel'de anahtarlar kaydediliyor). |
+| Rol ve yetki (72 yetki) | Çalışıyor | Menü ve düğmeler yetkiye göre gizlenir; sunucu işlemleri de yetki kontrol eder. |
+| Kullanıcı taklidi | Çalışıyor | "… olarak görüntülüyorsunuz" + Geri dön. |
+| Genel arama | Çalışıyor | Ctrl K kutuya odaklanır; Sonka'daki komut penceresi yerine /ara sayfası açılır. |
+| Açık sayfa sekmeleri | Çalışıyor | Tarayıcıda saklanır, en fazla 15. |
+| Müşteriler: liste, arama, süzgeç, yeni/düzenle, sil | Çalışıyor | Aynı telefon uyarısı + "Aynı telefonla kaydet". Silme, işi/satışı olan müşteride engelli (çıkarım). |
+| Müşteri kartı | Çalışıyor | Notlar, iş emirleri, periyodik bakım kutusu + elle hatırlatma, görev ekle, cihazlar (otomatik seri no), adresler (ana adres, soft-delete, harita iğnesi). |
+| Müşteri haritası | Çalışıyor | Leaflet + OpenStreetMap. Adresten otomatik konum bulma (geocoding) yok; konum kartta veya teknisyen "Buradayım" ile girilir. |
+| Müşteri toplu ekle | Çalışıyor | Sonka .xlsx alıyor; kopya CSV okur (Excel'den "CSV" kaydı). Kayıtlı telefonlar atlanır. |
+| Excel'e aktarma | Çalışıyor | Gerçek .xlsx yerine Excel'in açtığı CSV (UTF-8 BOM, `;`). |
+| İş emri listeleri (7 durum) | Çalışıyor | Süzgeçler, sayaçlar, satırda plan tarihi ve teknisyen ata, toplu atama / merkeze alma, sayfalama, CSV. |
+| Yeni iş emri / düzenle | Çalışıyor | Müşteri arama, adres seçimi veya yeni adres, cihaz, hizmet, teknisyen, satıcı, plan tarihi (Bugün/Yarın/Öbür gün), nakil hedef adresi. Hizmet fiyatını ilk kalem yapma kutusu kopyaya özgü. |
+| İş detayı | Çalışıyor | Adım çubuğu, müşteri bilgileri (yol tarifi, ara, WhatsApp), iş detayları, kalemler, fotoğraflar (en çok 4), notlar, geçmiş işler, fatura işareti, iş geçmişi, silme. "Eski görünüme dön" yok. |
+| Kalemler ve araç stoğu | Çalışıyor | Ürün teknisyenin araç deposundan düşer; teknisyen değişince eskisine döner, yenisinden düşer; kalem silinince/iş iptal edilince geri döner (iptalde geri dönüş çıkarım). Eksi stoğa izin verilir (çıkarım). |
+| İşi bitir (teknisyen) | Çalışıyor | ≥1 fotoğraf, nakit ≤ alınacak, kalan için Havale/Kart/Açık hesap; nakit teknisyen kasasına; konum müşteri adresine. Nakilde cihaz ve açık bakım yeni adrese geçer. |
+| Tamamla (hakediş) | Çalışıyor | Hizmet/özel alan satırları, satıcı primi, partner payı (partner işinde zorunlu). Hizmette bakım periyodu varsa hatırlatma açılır/güncellenir. Hakediş düzelt / sil. |
+| Tahsilat | Çalışıyor | Nakit (kasaya), kart (POS'un bankasına), havale (seçilen bankaya); kalan alacak sınırı; ödeme sözü; partner tahsil etti. Online ödeme linki taslak. |
+| Düzeltme (yeniden aç) ve silme | Çalışıyor | Tahsilatlar ters kayıtla geri alınır, ödenmemiş hakediş silinir; ödenmiş hakedişte engel; Tamamlanan yalnız süper admin. Yapılmış iş silinemez. |
+| Servis formu | Çalışıyor | Yazdır / PDF kaydet (tarayıcı). "Mail gönder" taslak (e-posta altyapısı yok). |
+| Toplu iş emri | Çalışıyor | CSV; müşteri telefondan bulunur yoksa açılır. Sonka'daki "firma eşleştirme" adımı yok. |
+| İş emri haritası | Çalışıyor | Açık işler + son 90 günde kapananlar, renk = durum. |
+| Teknisyene telefon bildirimi | Yok | Web Push henüz bağlı değil. |
+
+## Ana sayfa (00)
+
+| Parça | Durum | Not |
+|---|---|---|
+| Operasyon Merkezi (finans özeti yetkisi) | Çalışıyor | Kısayollar, grup (firma/partner) sekmeleri, sayaçlar, alacak listesi, son iş emirleri + satırda atama, 1 ay içinde bakım, kasa özeti, son stok hareketleri, bugünkü görevler. Sayaç düzeni çıkarım. |
+| Teknisyen ana sayfası | Çalışıyor | Kendi açık işleri kart olarak: Ara, WhatsApp "yola çıktım", Yol tarifi, Nakil rozeti, alınacak tutar. "Saha modu" bağlantısı sonraki bölümde. |
+| Diğer roller | Çalışıyor | Karşılama, müşteri sorgula, bugünkü görevler. |
+
+## Görevlerim (18)
+
+| Parça | Durum | Not |
+|---|---|---|
+| Sekmeler, kişi seçimi, arama, gelişmiş filtre | Çalışıyor | Yapılacaklar görünümü Gecikenler / Bugün / Yaklaşanlar bölümleriyle. |
+| Yeni görev (müşteri arayarak veya müşterisiz) | Çalışıyor | |
+| Görüşmeyi kaydet, ertele (Yarın, 2 gün, 1 hafta, +1 gün), bitir, sil, yeniden aç | Çalışıyor | Silme yumuşak (Silinen sekmesi). Erteleme saati şimdiki saatten hesaplanır (çıkarım). |
+| Görev detayı, düzenleme, görüşme geçmişi | Çalışıyor | |
+| Excel | Çalışıyor | CSV. |
+| Bakım görevinin sonucu bakım kaydına | Çalışıyor | Eşleme çıkarım: Olumlu → Alacak, Olumsuz → İstemiyor, Meşgul/Düşünecek → Düşünecek; "Görüşüldü" işlenmez. |
+| Menüde görev sayacı | Yok | |
+
+## Periyodik bakım (04)
+
+| Parça | Durum | Not |
+|---|---|---|
+| Kutular, detaylı arama, iki liste, satırda tarih değiştirme, WhatsApp bakım mesajı | Çalışıyor | Yalnız kendi müşterilerimiz. |
+| Bakım ekle (aynı adresteki açık hatırlatmanın yerine geçer) | Çalışıyor | Sayfada ve müşteri kartında. |
+| Görüşme notu + "Tekrar ara" görevi, iş emrine dönüştür, tarihi değiştir, kapat | Çalışıyor | Müşteri kartında. Dönüşen iş Merkez'e düşer. |
+| Listeye SMS | Çalışıyor | Etkin SMS sağlayıcısıyla gider (bkz. SMS ve santral bağlantıları); numara başına bir SMS, gidenlerde "SMS: tarih" görünür. |
+| Excel | Çalışıyor | CSV. |
+
+## Ürünler ve hizmetler (10)
+
+| Parça | Durum | Not |
+|---|---|---|
+| Ürün listesi, arama, sağ panelde kart (bilgiler, resim, depolardaki miktar, hareketler) | Çalışıyor | |
+| Yeni ürün, kod/barkod tekrar kontrolü, barkod üret (EAN-13, 200 önekli) | Çalışıyor | Barkod öneki çıkarım. |
+| Dolar alış fiyatı → TL alış fiyatı, kur değişince yeniden hesap | Çalışıyor | |
+| Ürün silme | Çalışıyor | Stoğu olan silinemez; kullanılmışsa yumuşak silinir ve kod/barkod boşaltılır. |
+| Kategori, marka, birim, hizmet | Çalışıyor | Ayrı yeni/düzenle sayfaları yerine aynı sayfada satır içi düzenleme. Kullanılmış hizmet pasife alınır. |
+| Dolar kuru: elle giriş | Çalışıyor | |
+| Dolar kuru: TCMB'den çek | Taslak | Düğme TCMB'nin günlük kur dosyasını okur; bu ortamda erişilemediği için denenemedi. Otomatik günlük çekme yok. |
+
+## Stok ve depolar (11)
+
+| Parça | Durum | Not |
+|---|---|---|
+| Stok listesi, sahip özeti, depo kartları, filtre, satırda düzeltme ve silme | Çalışıyor | Teknisyen yalnız kendi aracını salt okunur görür. |
+| Stok girişi, çıkışı, depolar arası transfer (firma veya partner malı) | Çalışıyor | Aynı depoya transfer engelli. |
+| Hareketler listesi, elle yapılan hareketi silme | Çalışıyor | Transferin iki ayağı birlikte silinir. |
+| Depolar: ekle, adını değiştir, sil | Çalışıyor | Yeni depo şube deposu olarak açılır; araç ve partner depoları burada silinmez. |
+| Toplu stok (tablo) ve dosyadan yükleme (giriş veya sayım), örnek dosya | Çalışıyor | Excel yerine CSV (; ayraçlı). Eşleşmeyen satır için yeni kart açma seçeneği var. |
+| Partner malı stoğu, emanet kapatma | Çalışıyor | Emanet kaydında tarih ve depo tutulmuyor. |
+| Eksi stok giderme (giriş, başka depodan, emanet, sıfırla) | Çalışıyor | Açıklama zorunlu. |
+| İş emrinde partner malı kullanılınca otomatik emanet | Yok | |
+| Excel | Çalışıyor | CSV. |
+
+## Finans (13)
+- Yapıldı: Özet; Kasalar (dönem: günlük/haftalık/aylık/tarih aralığı/tümü, kasa transferi); kasa detayı (merkeze teslim, dönem özeti, Nakit/Kart/Havale süzgeci, sıralanabilir hareketler, kasa kapatma ve geri alma); banka hareketleri; Günlük kasa + Excel; Alacaklar (müşteri ve iş bazında, ödeme sözü, tahsil et, WhatsApp hatırlatma); Hakedişler (ay, durum, personel; toplu ve tekil ödeme, kendi kasasından mahsup, düzelt, sil, geri al; teknisyen ve satıcı yalnız kendi kaydını görür) + Excel; Partner özeti (cari hareketler, ödeşme, yazdırma sayfası, Excel, e-posta taslağı); Gelir / Gider (ay, kalem ekle/düzenle/sil, ödendi/tahsil edildi kasaya işleyerek veya yalnız işaretle, geri al, tekrarlanan kalemleri bu aya aktar); Kâr / Zarar + Excel; Teknisyen performansı.
+- Yapıldı: iş emri ve satış satırında eklendiği andaki alış fiyatı (unitCost) saklanıyor; kâr hesabı bunu kullanıyor.
+- Taslak: online ödeme linki (sağlayıcı bağlı değil, düğme uyarı verir), açık ödeme linkleri listesi, hakedişleri Excel'den yükleme, alacaklarda toplu seçim.
+- Çıkarım: partner cari bakiye formülü (bizim tahsilat − firma hakedişi ± ödeşme), "tekrar gelen" için iş bitişinden sonraki 30 gün, kâr hesabında iptal/yapılmadı işaretli kalemlerin düşülmesi, Gelir / Gider'de projelerden kâr şimdilik 0 (projeler modülü yok).
+
+## Ayarlar (16) ve Partner firmalar (14)
+- Yapıldı: Ayarlar giriş sayfası; Genel ayarlar (firma adı, logo yükle/kaldır, çoklu telefon ve e-posta, yapılandırılmış adres, teklif bilgileri, giriş güvenliği anahtarları, banka hesapları listesi); Şubeler (liste, yeni, düzenle, sil; ana şube ve kullanıcısı olan şube silinmez); Kullanıcılar (yeni, düzenle, şifre değiştir, aktif/pasif, sil, bu kullanıcı olarak giriş; teknisyen yetkili rolde kasa ve araç deposu kendiliğinden açılır; kayıtları olan kullanıcı silinmek yerine pasif yapılır; kendi hesabı ve son süperadmin korunur); Roller (yeni rol, başka rolden kopyala, gruplu yetki listesi, bu rolü kopyala, sistemin ilk ayarına dön, sil, yetki tablosu); Menü düzeni (sıra, görünen ad, favoriler en üstte, gizle, varsayılana dön; sol menüye uygulanıyor); Banka ve POS (banka ekle/düzenle/sil, varsayılan hesap para birimi başına tek, POS ekle/düzenle/sil); Entegrasyonlar (SMS x5, Turkcell ve Ödeal e-Fatura, Ödeal / PayTR / iyzico tahsilat, SMTP, Google Haritalar, yapay zeka; aktif/pasif, test modu, tek aktif SMS, varsayılan ödeme sağlayıcısı); İşlem geçmişi (kim, işlem, kayıt türü, tarih, arama süzgeçleri; 100'lük sayfalar; satır açılınca IP, cihaz, sayfa, Önce/Sonra; kaydın tüm geçmişi); Partner firmalar (liste, yeni, satır içi düzenle + otomatik stok transferi, sil; kayıtta kasa ve depo kendiliğinden açılır; kullanımdaki partner silinmez).
+- Gizli alanlar: kaydedildikten sonra sayfaya hiç yazılmaz ("Kayıtlı · değiştirmek için yazın"), boş bırakılırsa eski değer kalır, işlem geçmişine yalnız "kayıtlı" olarak düşer. Değerler veritabanında düz metin duruyor; canlıya çıkmadan önce şifrelenmeli.
+- Taslak: SMS dışındaki entegrasyonlar dış servise bağlanmıyor (e-posta, e-Fatura, ödeme linki, haritalar istek göndermez); SMS sağlayıcıları gerçek istek gönderir (bkz. SMS ve santral bağlantıları); giriş güvenliği anahtarları kaydediliyor ama girişte SMS kodu / doğrulama uygulaması sorulmuyor; Yedekleme ve Toplu veri silme yalnız açıklama ve kayıt sayısı gösteriyor (geri dönüşü olmayan işlemler bilerek eklenmedi); menüde simge seçimi ve alt menü taşıma yok; Kılavuz sayfası boş; Partner rolündeki kullanıcının partner ekranı yok.
+- Çıkarım: il / ilçe / mahalle zincirli listeleri yerine il listesi + ilçe ve mahalle önerileri (Türkiye adres verisi yok); kullanıcı silmede "kaydı var" kontrolü, veritabanının ilişki engeline göre yapılıyor; teknisyen kasası ve deposu rol "Saha personeli" yetkisi taşıyorsa açılıyor; özel rol kodu addan üretiliyor.
+
+## Saha ekranı, internetsiz (03)
+
+- **Yapıldı:** `/saha` sayfası. İş listesi telefona (localStorage) kaydedilir; internet yokken de açılır, işler kapatılır. Kapatılan iş fotoğraflarıyla birlikte telefonda (IndexedDB) sıraya girer, internet gelince, sayfa açılınca ve 30 saniyede bir sırayla gönderilir. "Sırada", "Gönderilemedi" + sebep, "Tekrar dene", "Telefondan sil" gösterilir. Kartta Ara, Yol tarifi, İŞİ BİTİR; kapatma formunda nakit, kalan ödeme şekli, fotoğraf türü ve dosyası, not, konum kaydı var.
+- İş kapatma kuralları iş emirleri ekranıyla aynı yerden çalışır (`lib/finishWork.ts`): nakit ≤ alınacak tutar, en az 1 en çok 4 fotoğraf, kalan için ödeme şekli (partner işinde açık), teknisyen kasasına nakit, konum, nakil işinde cihaz ve hatırlatma taşıma.
+- `GET /api/saha/liste` (teknisyenin atanmış ve ertelenmiş işleri) ve `POST /api/saha/bitir`. Aynı iş ikinci kez gönderilirse (internet kopup tekrar denendiğinde) hata vermez, "zaten bitti" döner.
+- `public/sw.js` (servis çalışanı): saha sayfası önce ağdan, yoksa telefondaki kopyadan; Next.js dosyaları önbellekten. `manifest.webmanifest`, `offline.html`, düz renkli yer tutucu simgeler.
+- **Taslak / eksik:** Telefon bildirimi (Web Push) için yalnızca alıcı taraf var, gönderen taraf ve abonelik kaydı yok. Simgeler gerçek logo değil. Bu ekranda ürün ekleme yok (belgedeki gibi). Oturum süresi dolmuşsa sıradaki işler "Oturum kapanmış" uyarısıyla bekler, yeniden giriş gerekir. Ekran gerçek telefonda denenmedi; API ve sayfa sunucuda denendi.
+- **Tahmin:** Sıranın otomatik gönderim aralığı (30 sn), sunucu hatasında (5xx) bekleyip yeniden deneme, iş kuralı hatasında (422) "Gönderilemedi" olarak durdurma bizim kararımız.
+
+## Canlı takip (05)
+
+- **Yapıldı:** `/canli-takip` (yetki: canlı teknisyen takibi). Solda saha personeli listesi: ad, "Son konum n dk önce" / "Henüz konum gelmedi", "Bugün yapılan/toplam iş", tazelik noktası (yeşil son 10 dk, turuncu son 1 saat, gri daha eski). Sağda "x/y teknisyenin konumu var", gösterge ve harita (Leaflet + OpenStreetMap, anahtar gerekmez). Teknisyen seçilince bugünkü güzergâh mor çizgi, bugünkü işler mavi (bekleyen) ve yeşil (yapılan) noktalar, Ara, Konuma git (Google Haritalar), iş numarasından iş emrine geçiş; tekrar tıklayınca seçim kalkar. Sayfa 30 saniyede bir yenilenir.
+- "Bugünkü işler": planlanan tarihi bugün veya önce olan açık işler + bugün bitirilenler.
+- Konum kaynağı: saha personeli yetkili kullanıcı uygulamayı açık tuttuğunda telefon konumu dakikada bir, hareket hâlinde (≥ 2 m/sn) 20 saniyede bir `POST /api/konum` ile gelir; sekme gizliyse gönderilmez; başkası olarak girişte gönderilmez; 15 saniyeden sık gelen konum yazılmaz.
+- **Taslak / eksik:** Harita tarayıcıda çiziliyor; bu ortamda tarayıcı açılamadığı için harita görüntüsü gözle denenmedi (sayfa, sayılar ve API sunucuda denendi). İşin konumu adresin koordinatından, yoksa bitirildiği yerden alınıyor; ikisi de yoksa iş haritada çıkmaz ("konumsuz" yazar). Eski konumlar silinmiyor (saklama süresi yok).
+- **Tahmin:** Hareket eşiği (2 m/sn), 20 sn / 60 sn aralıklar ve 15 sn yazma sınırı bizim seçimimiz; belge yalnız "dakikada bir, hareketliyken daha sık" diyor.
+
+## Teklifler (07)
+
+- **Yapıldı:** Liste (teklif no, müşteri adı, konu, telefon araması; Taslak / Gönderildi / Kabul edildi / Reddedildi süzgeci; satırda PDF simgesi). Teklif oluştur: kayıtlı müşteri ara ya da elle (ad, telefon, adres, vergi dairesi / no); konu, geçerlilik tarihi (firma ayarındaki gün sayısıyla dolu gelir), KDV dahil / hariç anahtarı, durum; "Kayıtlı ürün ekle..." (ürünler ve hizmetler, fiyat seçilen moda çevrilir) ve "Özel satır"; satırda ad, açıklama, adet, birim, birim fiyat, KDV (%0/1/10/20), İnd. %, tutar, yukarı / aşağı / sil; notlar ve koşullar (firma ayarındaki varsayılanla dolu), genel indirim, toplam kutusu ve yapışkan alt çubuk. Teklif sayfası: PDF indir, Düzenle ("Kaydet ve PDF'e git"), dört durum düğmesi, Mail gönder formu, WhatsApp hazır mesajı, Teklifi sil (yetkiyle), PDF önizleme.
+- Hesap belgedeki gibi: satır tutarı = adet × birim fiyat × (1 − ind%), KDV dahil modda KDV hariç = tutar / (1 + kdv); genel toplam = ara toplam + KDV − genel indirim. Sunucu da aynı hesabı yapar; indirim toplamdan büyükse kaydetmez. Satırdaki fiyat ürün kartını değiştirmez; teklif satışa / iş emrine dönüşmez.
+- Teklif no: yıl + 4 hane sıra (20260001), iş emri numarası gibi.
+- Şemaya eklenenler: Quote.customer ilişkisi, createdById, sentAt, updatedAt; QuoteLine.description.
+- **Taslak / eksik:** "PDF" sunucuda dosya olarak üretilmiyor; teklif logolu, A4'e göre düzenlenmiş bir yazdırma sayfası olarak açılır ve "PDF indir" tarayıcının yazdır penceresini açar (oradan PDF olarak kaydedilir). E-posta gönderilmiyor: SMTP kapalıysa "E-posta gönderimi henüz kurulmadı", açıksa "henüz bağlı değil" der; bu yüzden Taslak → Gönderildi otomatik geçişi ve adresi müşteri kartına kaydetme de çalışmıyor. Satır sıralaması sürükle-bırak değil, ok düğmeleriyle.
+- **Tahmin:** WhatsApp mesajının metni ve gönderim için wa.me bağlantısı bizim; listedeki toplam her açılışta satırlardan yeniden hesaplanıyor.
+
+## Mağaza satış (08)
+
+- **Yapıldı:** `/satis/yeni` mağaza satışı: "Stok şu depodan düşer: …" (kullanıcının şubesine bağlı merkez / şube deposu, yoksa ana merkez depo); müşteri ara, "Perakende müşteri", "Yeni müşteri" (kayıttan sonra satışa döner; sepet telefonda / tarayıcıda saklandığı için korunur); "Barkodu okutun ya da ürün / hizmet adını yazın" (barkod veya stok kodu tam eşleşirse Enter ile eklenir; hizmetler de eklenir); sepette miktar (+/−), birim fiyat, indirim (TL), tutar, sil; depodaki miktar yetmiyorsa kırmızı uyarı ama satış yapılır (depo eksiye düşer); cihaz ürünlerinde "Müşterinin cihazlarına ekle". Sağ panel: Toplam (KDV dahil), Tamamı nakit / Tamamı kart (POS yoksa pasif) / Havale, "+ Parçalı ödeme ekle", Alınan, Kalan (müşteri borcu), Satıcı primi, Not, "Satışı tamamla". Müşteri kartında "Satış yap".
+- Kurallar: nakit merkez kasaya, kart POS'un bankasına, havale seçilen bankaya; ödenmeyen kısım müşteri borcu olarak alacaklara düşer; perakende müşteriye borç bırakılamaz; alınan toplamdan fazla olamaz. Satıcı primi (SATICI_PRIMI) ve ürün kartındaki satış primi (SATIS_PRIMI × adet) satıcıya bekleyen hakediş olarak yazılır.
+- `/satis` listesi: "Bugünkü satış (adet)" ve "Müşterilerde kalan bakiye" kutuları; Tümü / Bugün / Kalan bakiyesi olan / İptal edilen sekmeleri.
+- `/satis/<id>`: Fiş yazdır (80 mm fiş sayfası, yeni sekmede yazdır penceresi açılır), Montaj iş emri aç (hizmet, teknisyen, tarih; satıştan eklenen cihaz ve müşterinin ana adresiyle; sonra "Montaj işi #…" bağlantısı), Yeni satış. Ödemeler kutusu ve "Kalan bakiyeyi tahsil et". "Satışı iptal et" (yetkiyle, neden zorunlu): montaj işi varsa önce o iptal edilmeli; faturası varsa "faturayı ayrıca iptal / iade edeceğim" kutusu istenir; ürünler depoya döner, ödemeler iade hareketiyle kasadan / bankadan düşer, satıştan eklenen (iş emri bağlanmamış) cihazlar ve bekleyen primler silinir.
+- Şemaya eklenenler: SaleLine.productId isteğe bağlı oldu, serviceId ve name eklendi (sepete hizmet eklenebilsin diye); Sale.warehouseId, Sale.sellerBonus.
+- **Taslak / eksik:** Barkod okuyucu klavye gibi çalışan okuyucular için (yazıp Enter); kamerayla okuma yok. Fiş mali fiş değil. Ödenmiş prim iptalde geri alınmıyor (işlem geçmişine not düşülür).
+- **Tahmin:** "Cihaz kategorisi": belgede kategorinin nasıl işaretlendiği yok; kopyada kategori adında "cihaz" geçen ürünler cihaz sayılıyor. Miktar 2 ise müşteri kartına 2 cihaz eklenir. Satıştaki fiyat KDV dahil gösterilir; ürün kartında KDV hariç fiyat varsa KDV eklenerek gelir. Satış numarası yıl + 4 hane.
+
+## Cihaz kiralama (09)
+
+- **Yapıldı:** `/kiralama` listesi: "Aktif sözleşme", "Bu ay beklenen kira", "Bu ay tahsil edilen", "Geciken ödemeler" kutuları; Aktif / Geciken ödeme / Bakımı gelen / Süresi bitecek / Kapalı / Tümü sekmeleri; müşteri adı, telefon, sözleşme no, cihaz adı ve seri no ile arama. `/kiralama/taksitler`: bu ay, geciken, önümüzdeki 30 gün, bu ay ödenen taksitler ve her satırda "Tahsil et".
+- `/kiralama/yeni` "Yeni kiralama sözleşmesi": müşteri seç (müşteri kartındaki "Kiralama sözleşmesi ekle" müşteriyi seçili açar); kiralanan ürünler listeden ya da "Listede yok, elle yaz", seri no, adet, birden çok satır; başlangıç (bugün), süre (12 ay), ödeme günü (bugünün günü), aylık kira, depozito, bakım aralığı (6 ay), not; sağda canlı özet (taksit sayısı, ilk ve son ödeme, toplam kira). Taksitler sözleşmeyle birlikte oluşur.
+- `/kiralama/<id>`: sözleşme bilgileri, ürünler, taksit tablosu (Ödenmedi / Kısmi / Ödendi / Gecikti), her taksitte "Tahsil et"; "Tahsilat al" (tutar, tarih, nakit / kart + POS / havale + banka); tahsilat listesi ve "Sil" (geri al); "Süreyi uzat" (aynı tutar ve günle yeni taksitler); "Sona erdir" / "İptal et" ("Vadesi gelmemiş ve hiç ödenmemiş taksitleri sil" kutusu, varsayılan işaretli); kapalı sözleşmede "Yeniden aktif yap"; tahsilatı ve bakım işi olmayan sözleşmede "Sözleşmeyi sil"; "Bakım iş emri aç" (hizmet, teknisyen, tarih; tarih sıradaki bakım tarihiyle dolu gelir); bağlı bakım iş emirleri; düzenleme (ürünler, depozito, bakım aralığı, not).
+- Kurallar: tahsilat önce seçilen taksite, artanı en eski ödenmemiş taksitlerden başlayarak yazılır; ödenmemiş toplamdan fazlası alınamaz; nakit merkez kasaya, kart POS'un bankasına, havale seçilen bankaya. Tahsilat silinince taksitlerden geri düşülür ve kasaya / bankaya eksi (iade) hareket yazılır. Yetkiler: sözleşme açma, düzenleme, uzatma ve bakım işi "Kiralama sözleşmeleri"; tahsilat, kapatma ve silme "Kiralama: bitir / sil / tahsilat".
+- Şemaya eklenenler: RentalPayment (tahsilat ve taksitlere dağılımı), RentalContract.endedAt / createdById, CANCELLED durumu, WorkOrder ile sözleşme bağı.
+- **Taslak / eksik:** Sözleşme yazdırma / PDF yok. Depozitonun alınması ve iadesi kasaya işlenmiyor, yalnız kayıtlı. Aylık tutar, süre ve ödeme günü sözleşme açıldıktan sonra değiştirilemiyor (süre uzatılabiliyor). Kiralanan cihaz stoktan düşülmüyor.
+- **Tahmin:** Sözleşme numarası 1001'den başlayan sıra. İlk vade: başlangıç ayındaki ödeme günü, o gün başlangıçtan önceyse sonraki ay; ay kısa ise ayın son günü. "Gecikti" vadesi geçmiş ve tam ödenmemiş taksit için hesaplanır, kaydedilmez. Sıradaki bakım = başlangıç + (açılan bakım işi sayısı + 1) × bakım aralığı. "Bakımı gelen" sekmesi 15 gün içinde bakımı gelenleri, "Süresi bitecek" 60 gün içinde bitenleri gösterir.
+
+## Projeler (06)
+
+- **Yapıldı:** `/projeler` listesi: "Toplam gelir", "Toplam gider", "Kâr", "Kalan alacak" kutuları; proje ya da müşteri adıyla arama, durum süzgeci (Devam ediyor / Tamamlandı / İptal); sütunlar proje, müşteri, başlangıç, durum, gelir, gider, kâr, kalan alacak. `/projeler/yeni`: canlıdaki gibi ana müşteri araması, "Ör. Antalya otel tesisat işi", başlangıç (bugün), bitiş, "Yapılacak işler, adres, yetkili kişi, notlar…", Vazgeç / "Projeyi oluştur"; müşteri kartındaki "Proje oluştur" müşteriyi seçili açar.
+- `/projeler/<id>`: gelir / gider / kâr / kalan alacak kutuları; kalem tablosu; tür seçici ile "Satılan ürünü ekle" (ürün, "Hangi depodan düşsün?", adet, birim satış fiyatı; boşsa ürünün satış fiyatı), "Kullanılan ürünü ekle" (ücretsiz, stoktan düşer), "İşçilik ekle", "Masraf ekle", "Taşeron ekle" (firma / kişi adı zorunlu); hepsinde tarih ve not; masraf ve taşeronda "Ödendi (kasadan / bankadan düşsün)" ve "Nereden ödendi?". Ödenmemişte "Ödenmedi · öde" → kaynak → "Ödendi"; ödenmişte "Geri al" (para kasaya / bankaya döner). Tahsilatlar: tutar, tarih, "Nereye girdi?" (kasa / banka), not ("1. hakediş"). "Proje bilgileri ve detaylar": ad, tarihler, durum, detay → Kaydet.
+- Silme ("Proje ve proje kalemi sil" yetkisi): kalem silinince ürün depoya döner, ödendiyse para geri girer; tahsilat silinince tutar kasadan / bankadan düşülür; proje yalnız kalemsiz ve tahsilatsızsa silinir.
+- Şemaya eklenenler: ProjectItem.paidFromBankId / createdById / createdAt; ProjectCollection.cashboxId isteğe bağlı oldu, bankAccountId / createdById / createdAt; Project.createdById. Kasa hareketi türü "Proje gideri".
+- **Taslak / eksik:** Proje kodu (ör. SNK-01) otomatik verilmiyor. Proje kalemleri müşteri borç / alacak listesine (Alacaklar) eklenmiyor; kalan alacak yalnız proje sayfasında. Proje çıktısı / PDF yok.
+- **Tahmin:** Belgede "?" ile bırakılan nokta: satılan ürünün alış maliyeti de gider sayılıyor (kâr = satış − maliyet). Ürün maliyeti ürün kartındaki alış fiyatı (eklendiği an). Kalan alacak = gelir − tahsilat. Masraf ve taşeronda tutar × miktar gider.
+
+## Fatura (12)
+
+- **Yapıldı:** `/fatura` → `/fatura/kesilecek` "Fatura kesilecekler": iş emrinde "Faturalanacak olarak işaretle" ve mağaza satışında "Fatura kesilecek" ile işaretlenenler; "İş no, müşteri, iş…" araması; "<n> iş · ₺<toplam>"; satırda "Fatura kes" (taslağı varsa "Taslağı aç") ve "Faturalanmayacak"; seçip "Seçilenleri faturalandır" (yalnız aynı müşteri birleşir). Bağlantı pasifse "Turkcell e-Fatura bağlantısı pasif; fatura kesilemez."
+- `/fatura/yeni` "Yeni e-Fatura": kayıtlı müşteri ara ya da "Alıcıyı elle yaz" (fatura kesilince bu bilgilerle yeni müşteri oluşur); Alıcı (ad / unvan, vergi no / TC kimlik no, vergi dairesi, adres), Fatura bilgileri (Satış / İade / İstisna / Tevkifat / İhraç kayıtlı, "Stoktaki ürünler bu depodan düşer"), Mal / hizmet (ürün seç, "Satır ekle", miktar, KDV hariç birim fiyat, KDV %, indirim %, canlı toplamlar) → "Taslak olarak kaydet". İş emrinden ve satıştan açılınca kalemlerle dolu gelir.
+- `/fatura/<id>`: "Önizleme" / "Görüntüle" / "PDF indir" (yazdırılabilir sayfa), "Düzenle", "Taslağı sil"; "Alıcı bilgilerini ve tutarları kontrol ettim" → "Faturayı kes (e-Fatura)" ya da "(e-Arşiv)" (alıcının vergi no'su GİB listesindeyse e-Fatura). Kesilmiş e-Arşivde onay kutusu + "e-Arşiv iptal et"; e-Fatura'da "İptal olarak işaretle"; hatalıda "Kapat". İptalde bağlı iş emirleri / satışlar yeniden kesilecekler listesine döner.
+- `/fatura/taslaklar`, `/fatura/giden` (e-Fatura), `/fatura/e-arsiv`: canlıdaki sütunlar, "Alıcı, fatura no, vergi / TC no" araması, Tümü / Gönderilen / Hatalı / İptal, TEST etiketi, "Ortam: TEST / CANLI". `/fatura/diger`: elle fatura no girilen iş emirleri ve satışlar, üstte Ödeal onayı bekleyenler. Mağaza satışı sayfasına "Fatura" kartı (Fatura kesilecek / Faturalanmayacak / elle fatura no / Fatura kes). Müşteri kartındaki faturalar listesi faturaya bağlandı.
+- Şemaya eklenenler: Invoice'a alıcı bilgileri, ortam, depo, hata mesajı, iptal tarihi, hazırlayan, son değişiklik; Sale.invoiceStatus ve externalInvoiceNo.
+- **Taslak / eksik (Turkcell bağlantısı yok):** Kopya Turkcell'e hiçbir istek göndermez. Turkcell ayarı aktif ve Test ortamındayken "Faturayı kes" kesimi taklit eder: TST + yıl + 9 hane numara ve ETTN verilir, durum Gönderildi olur; belgedeki test kuralı gibi kontör harcamaz, stoktan düşmez. Canlı ortamda kesim ve canlı e-Arşiv iptali reddedilir ("bu kopyada bağlı değil"); bu yüzden canlıdaki stoktan düşme ve kontör sayımı yazılmadı. "Durumu sorgula", gelen faturaları çekme, kabul / ret, GİB mükellef listesini indirme ve Ödeal cihazına gönderme yok. Yazdırılan sayfa resmi e-Fatura / e-Arşiv belgesi değil.
+- **Tahmin:** İş emri ve satış fiyatları KDV dahil sayılıp faturaya KDV hariçe çevrilerek aktarılıyor (ürünün KDV oranıyla, hizmette %20). Satış satırındaki TL indirim yüzdeye çevriliyor. İptal edilen faturanın işleri yeniden "Faturalanacak" oluyor. GİB listesi boşken test kesimi e-Arşiv sayılıyor.
+
+## Santral ve SMS (15)
+
+- **Yapıldı:** Menüde Santral altında sekmeler. `/santral` "Bugünün aramaları": Bugün gelen / cevapsız / giden / konuşma, "Geri aranacak (son 7 gün)" kutusu, "Son aramalar" (son 15). `/santral/aramalar`: Başlangıç, Bitiş, Yön, Durum (cevaplanan, cevapsız, ses kaydı olan, kayıtlı müşteri, kayıtsız numara), Personel, Hat, Müşteri / numara; özet şeridi; arama sayfasında kime çaldı, kim açtı, süreler, "Müşteri olarak ekle" / "Yeni iş emri", Konu (Arıza, Randevu, Fiyat sordu, Şikayet, Ödeme, Bilgi / diğer) + not. `/santral/geri-ara`: son 7 günün cevapsız gelen aramaları, bekleme süresi (30 dk üstü kırmızı), "Üstlen" / "Bırak", "Geri arandı"; sonradan aynı numarayla görüşüldüyse kendiliğinden düşer. `/santral/ara` numara kontrolü ("Bu numara kayıtlı:").
+- `/santral/bakim-aramalari`: kapsam bakım tarihine 7 gün kalan ve geçmiş kendi müşterilerimiz; Bugün aranacak / Sonra aranacak / Bugün sonuçlanan; "Sıradakini ara", "Atla, sıradaki"; sonuç Randevu verildi (iş emri açılır, merkeze düşer), Tekrar ara (o gün için görev açılır), Ulaşılamadı (ertesi gün döner), İstemiyor (neden zorunlu, hatırlatma kapanır). Sonuçlar periyodik bakımdaki görüşme notlarına yazılır.
+- `/santral/memnuniyet`: Yapıldı / Tamamlanan işler ertesi gün listeye düşer (partner hariç); Memnun (puan 1–5), Sorun var (not zorunlu, müşteri kartına not), Ulaşılamadı (ertesi gün, 3. denemede kapanır), Görüşmek istemedi.
+- `/santral/raporlar`: tarih aralığı, altı kutu, Görüşme konuları, Bakım ve Memnuniyet sonuçları, personele / hatta göre, en çok görüşülen numaralar. `/santral/programdan`: "Santralden ara" denemeleri. `/santral/ayarlar`: santral firması, API adresi, API anahtarı (kaydedildikten sonra gösterilmez), karşıda görünen hat, "Entegrasyon aktif".
+- SMS: `/santral/sms` Tek kişiye / Toplu (seçerek: müşteri grubu, il, ilçe → "Alıcıları listele", yalnız geçerli cep, numara başına bir) / Tüm müşterilere, hazır metin seçimi, değişken düğmeleri, "n karakter · n SMS" sayacı, toplu gönderimde onay kutusu. `/santral/sms/sablonlar` ekle / kaydet / sil. `/santral/sms/gecmis` son 300. `/santral/sms/otomatik` altı iş emri olayı (müşteri grubu ve metin), periyodik bakım SMS'i (zamanlar, saat), kaçan çağrı (mesai saatleri, iki metin), memnuniyet SMS'i, WhatsApp alacak hatırlatma metni, portal deneme numaraları (en fazla 20, kayıtlı müşteriye ait); her bölüm kendi Kaydet'i. `/santral/sms/ayarlar` tek sağlayıcı seçimi (kurulmamış sağlayıcı seçilemez, seçilince diğerleri kapanır).
+- **Taslak / eksik:** Santral bağlantısı yazıldı ama gerçek NCVAV hesabıyla denenmedi (bkz. SMS ve santral bağlantıları). Ses kaydı sayfada oynatılmıyor (kayıt adresi saklanıyor). Sağ alttaki arayan müşteri penceresi var; santral sayfasındaki "Şu an" listesi yok. Müşteri kartı, iş emri ve teknisyen kartındaki "Santralden ara" düğmeleri ile menüdeki kırmızı geri arama sayacı eklenmedi. Arama kaydında "kime çaldı / kim açtı" santralden okunmuyor. Otomatik SMS'ler (iş olayları, bakım hatırlatma, cevapsız çağrı, memnuniyet) henüz tetiklenmiyor, yalnız ayarları kaydedilir. Raporlarda "Kaçan çağrılara geri dönüş" ve "Personel performansı" hesaplanmıyor. Sayaç Türkçe karakterli metinde 155 / 149 sınırına göre yaklaşık.
+- **Tahmin:** Memnuniyet listesine kopyada yalnız son 14 günde biten işler alınıyor (eski işler listeyi doldurmasın diye). Bakım aramalarında "Tekrar ara" görevi arayan kişiye açılıyor. Memnuniyet "Bugün sonuçlanan" sekmesi için CallTask'a son değişiklik tarihi eklendi. Toplu SMS'te geçerli cep = 5 ile başlayan 10 hane.
+
+## Potansiyel müşteriler ve Profil (18)
+
+- **Yapıldı:** Menüde Müşteriler → Potansiyel müşteriler. `/musteriler/potansiyel`: sayaçlı sekmeler Aranacaklar (yeni, dünden kalan ulaşılamayanlar, zamanı gelen tekrar aramalar) / Ulaşılamadı / Tekrar aranacak / İlgilenmiyor / Yanlış numara / Randevu verildi / Müşteri oldu / Tümü; "Firma, telefon, ilçe, kategori" araması, liste ve arayan süzgeci; tabloda Firma, Telefon ("Kayıtlı müşteri" etiketi), İlçe, Durum, Son arama, Arayan, Deneme; "Sıradakini ara". Yetkisi olmayan yalnız kendine verilenleri görür.
+- Firma ekranı: telefonlar (diğer telefonlar dahil) "Telefondan ara", WhatsApp, santral açıksa "Santralden ara"; Arama sonucu (Ulaşılamadı, Tekrar ara + tarih, Randevu oluştur + tarih, Müşteri olarak kaydet, İlgilenmiyor, Yanlış numara) + görüşme notu → "Kaydet ve sıradakine geç"; "Yalnızca not ekle"; Geçmiş; yöneticide "Arayan" değiştirme. Randevu oluştur → müşteri kaydı (telefonu kayıtlı müşteri varsa ona bağlanır) + arayanın Görevlerim listesine randevu görevi; Müşteri olarak kaydet → müşteri kartına gider.
+- `/yukle`: dosya, liste adı (boşsa dosya adı), "Kimler arayacak?" (rolünde Satış temsilcisi işaretli personel, eşit bölünür) → sonuç mesajında yüklenen sayı, kişi başı dağılım, atlananlar (geçersiz telefon, dosyada tekrar, başka listede hâlâ bekleyen numara). `/listeler`: liste başına aranacak / randevu / müşteri oldu / ilgilenmiyor, kişi bazında dağılım, "Yeniden dağıt" (aranmamışları), "Sil" (dönüşen müşteriler ve görevler kalır).
+- `/ayarlar/profil` "Profil ayarları": Ad, E-posta (değiştirilemez), Telefon (santral tıkla-ara için cep), Mevcut / Yeni / Yeni şifre (tekrar); şifre alanları boşsa şifre değişmez; "Mevcut şifre hatalı", "Şifreler eşleşmiyor".
+- **Taslak / eksik:** Yükleme .xlsx değil CSV okuyor (Excel'de "CSV (noktalı virgülle ayrılmış)" olarak kaydedilir). Telefon bildirimleri (Web Push) gönderilmiyor.
+- **Tahmin:** "Aranacaklar" sekmesine dünden önce ulaşılamayanlar ve tekrar arama saati gelenler de giriyor. Geçerli telefon = 10 haneli numara. Randevu görevi firmanın atanan kişisine, atanmamışsa kaydı girene açılıyor.
+
+## Müşteri portalı (17)
+
+- **Yapıldı:** `/hesabim` "Müşteri hesabım": personel menüsünden ayrı, mobil öncelikli, ayrı oturum çerezi (24 saat). "Müşteri girişi" → cep no → giriş kodu; kayıtlı olmayan numarada "Bu numaraya kayıtlı müşteri kalmadı". Aynı numarada birden çok müşteri varsa üstte müşteri sekmeleri. Üstte firmanın ilk telefonuna "Ara" (tel:) ve "Çıkış".
+- Bölümler: Sıradaki bakım (açık periyodik bakım hatırlatmaları + aktif kiralamanın sonraki bakımı), Planlanan servis (Merkez/Atanan/Ertelenen ve plan tarihi olan işler), Açık bakiye (müşterinin alacak toplamı ve kalemleri), Kiralamalarım (sözleşmeler ve taksitler), Yapılan işler (son 20, değişen parçalar), Mağaza alışverişlerim, Faturalarım (gönderilmiş giden faturalar), Cihazlarım.
+- **Taslak / eksik:** Giriş kodu etkin SMS sağlayıcısıyla gider (6 hane, 5 dk geçerli, 5 yanlış denemede geçersiz, dakikada bir / saatte en çok 5 kod; kod SMS geçmişine yazılmaz). Deneme numaraları SMS'siz, `.env`'deki `PORTAL_TEST_CODE` ile girer. "Kartla öde" (online tahsilat açık ve borç varsa görünür) yalnız "bağlı değil" mesajı verir. Fatura PDF'i portalda yok.
+- **Tahmin:** Kod adımı, oturum süresi, bölümlerin sırası ve "son 20" sınırı kopyaya özgü. Müşteri seçimi sekmeyle yapılıyor.
+
+## SMS ve santral bağlantıları
+
+- **SMS (yapıldı, gerçek hesapla denenmedi):** Ortak gönderim katmanı `lib/sms/`. "SMS gönder" (tek kişi, toplu, tüm müşteriler), periyodik bakım "Listeye SMS" ve portal giriş kodu etkin sağlayıcıyla gerçekten gönderir; her alıcı SMS geçmişine Gönderildi / Gönderilemedi (sağlayıcının hata açıklamasıyla) yazılır. Değişkenler: {musteri} {firma} {firmatel} {hesabim} (`APP_URL` tanımlıysa portal bağlantısı). Toplu gönderimde onaydan sonra alıcı sayısı değiştiyse gönderim durur. Ayarlar → Entegrasyonlar → sağlayıcı sayfasında "Deneme SMS'i gönder".
+  - NetGSM: REST v2 (`api.netgsm.com.tr/sms/rest/v2/send`, Basic auth, `code: "00"` başarılı; 20/30/40/50/51/70/80/85 Türkçe açıklamalı). Türkçe karakterde `encoding: TR`.
+  - Verimor: `sms.verimor.com.tr/v2/send.json` (hesap no + API şifresi; yanıt kampanya no; 401/429 ve hata kodları gösterilir).
+  - İleti Merkezi: `api.iletimerkezi.com/v1/send-sms/json` (API anahtarı + panelin verdiği hash; İYS seçimi).
+  - Posta Güvercini ve Öztekcell: API belgelerine bu ortamdan erişilemedi. Sağlayıcının verdiği HTTP API belgesindeki gönderim adresi şablon olarak girilir ({kullanici} {sifre} {baslik} {numaralar} {numaralar90} {mesaj}) ve başarılı yanıt kalıbı yazılır.
+  - Güvenlik: istekler 10 sn'de kesilir, yönlendirme izlenmez, ayarlardan yerel ağ adresine istek gönderilmez, yanıt gövdesi ve şifreler hata mesajına/geçmişe yazılmaz.
+- **Santral (NCVAV; yapıldı, gerçek santralle denenmedi):** `lib/pbxApi.ts`. NCVAV'nin herkese açık sayfası yalnız şunu söylüyor: istekler POST, anahtar istek başlığında, yanıt -1 hata / 0 değişiklik yok / n başarılı; olay adresine tarih-saat, arayan, aranan hat, tekil arama no, durum ve aktarma tipi gelir. Uç yolları, başlık adı ve alan adları herkese açık değil, bu yüzden Santral → Ayarlar → "API ayrıntıları"na NCVAV'nin API belgesinden girilir (tıkla-ara, arama kayıtları ve olay adresi için yol + JSON gövde şablonu).
+  - Santralden ara: personelin Profil'deki cebi {arayan}, müşteri {aranan}, karşıda görünen hat {hat}; sonuç Programdan aramalar'a başarılı / başarısız (hata açıklamasıyla) yazılır.
+  - Arama kayıtları: "Şimdi güncelle" dün ve bugünü hemen çeker; "Son 30 / 90 günü çek" arka planda gün gün, günler arasında ~1 dk bekleyerek (`PBX_SYNC_DELAY_MS`); durum sayfada. Aynı arama iki kez gelirse güncellenir (tekil arama no). Kayıt alanları yaygın santral adlarıyla esnek okunur (uniqueid/callid, calldate, src/dst, disposition, duration/billsec, recordingfile …) — **tahmin**; NCVAV farklı adlar kullanıyorsa `normalizeCall` güncellenmeli.
+  - Anlık olaylar: `POST /api/santral/olay?k=<gizli anahtar>` (oturumsuz; anahtar yanlışsa 403). "Olay adresini santrale kaydet" adresi üretir, yol girilmişse santrale kaydeder, girilmemişse adres santral paneline elle yazılır; "Adresi yenile" eskisini geçersiz kılar. Çalıyor / açıldı / kapandı olayları aramayı oluşturur ve günceller; yetkili kullanıcıların ekranının sağ altında 5 saniyede bir yenilenen arayan müşteri penceresi çıkar (kayıtlıysa müşteri adı, değilse "Müşteri olarak ekle"). Olay alan ve durum adları da **tahmin**.
+- **Nasıl denendi:** Sahte bir sağlayıcı sunucusuyla (`MOCK_INTEGRATION_URL`) her sürücünün gönderdiği istek ve başarılı / hatalı yanıt yolu denendi. Santral için de sahte bir NCVAV ucuyla bağlantı testi, yanlış anahtar, tıkla-ara (başarılı ve -1), arama kaydı çekme (tekrar çekmede çift kayıt yok), 30 günlük arka plan çekme ve olay adresine çalıyor / açıldı / kapandı / cevapsız olayları denendi. Gerçek sağlayıcı hesabıyla hiç SMS gönderilmedi, gerçek santralle hiç arama başlatılmadı; ilk gerçek denemede "Deneme SMS'i" ile kendi numaranıza gönderin, santralde önce "Bağlantıyı test et".
+
+## Sıfırdan kurulum denemesi (2026-12-11)
+
+Depo boş bir klasöre yeniden indirildi; boş veritabanı → `db push` → `SEED_DEMO=1 db:seed` → `build` → `start` hatasız çalıştı. Ekranlardan sırayla müşteri, ürün, iş emri (hizmet + ürün kalemi, not, fotoğraf, açık hesapla bitirme), kiralama sözleşmesi, proje, teklif, peşin satış, banka, POS, partner, faturalanacak işaretleme → fatura taslağı ve potansiyel müşteri listesi (CSV) oluşturuldu. Ardından `scripts/routes.txt`'teki 185 sayfa yönetici (182 açıldı, 3'ü beklenen yönlendirme), teknisyen ve satışçı adına açıldı; hata veren sayfa yok. Müşteri portalı deneme numarasıyla girişten sonra tüm bölümleriyle açıldı. Ekran görüntüsü alınamadı (bu ortamda yerel adresi açan tarayıcı yok); görünüm kontrolü daha önce canlı siteyle yan yana yapılmıştı.
+
+## Görünüm
+- Yapıldı: üç görünüm (Klasik varsayılan, Modern, Renkli). Renkler, yazı boyları, boşluklar ve köşe yuvarlaklıkları canlı sitenin hesaplanmış stillerinden ölçüldü (yalnız okunarak, hiçbir şey kaydedilmeden). Yazı tipi Geist, kök yazı 15px.
+- Yapıldı: koyu sol menü ve alt menüler, mavi üst çubuk (arama, kılavuz, şube, dolar kuru, görünüm seçici, kullanıcı), açık sayfa sekmeleri, üst kenarı renkli kartlar, renkli sayaç kutuları (ana sayfa, finans, müşteriler, periyodik bakım, partner stoğu), hap biçimli alt sekmeler, durum rozetleri.
+- Çıkarım: Modern ve Renkli görünümlerin sayaç kutusu ve rozet ayrıntıları ekran görüntüsünden yaklaşık alındı; Klasik ölçüler birebir.
+- Görülmedi: teknisyenin telefon görünümü, menüyü düzenleme ekranı (eksik), kılavuz sayfası.
+- Bu kopyanın ekran görüntüsü sandbox'ta alınamadı; görünüm ölçülerle karşılaştırıldı.

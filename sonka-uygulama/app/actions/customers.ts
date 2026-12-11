@@ -1,0 +1,232 @@
+"use server";
+// Müşteri işlemleri (01-musteriler.md, 23-arayuz-kodu-bulgulari.md: customer-form, customer-card)
+import { redirect } from "next/navigation";
+import { db } from "@/lib/db";
+import { requirePerm } from "@/lib/auth";
+import { audit, diff } from "@/lib/audit";
+import { done, fail } from "@/lib/action";
+import { bool, normPhone, optStr, str, parseDate, num } from "@/lib/format";
+import { readAddress } from "@/components/address";
+
+function customerFields(fd: FormData) {
+  const group = str(fd, "partnerId");
+  const isCompany = bool(fd, "isCompany");
+  return {
+    name: str(fd, "name"),
+    partnerId: group && group !== "SELF" ? group : null,
+    phone: normPhone(optStr(fd, "phone")),
+    phone2: normPhone(optStr(fd, "phone2")),
+    email: optStr(fd, "email"),
+    isCompany,
+    companyTitle: isCompany ? optStr(fd, "companyTitle") : null,
+    taxNumber: optStr(fd, "taxNumber"),
+    taxOffice: optStr(fd, "taxOffice"),
+    nationalId: optStr(fd, "nationalId"),
+    notesText: optStr(fd, "notes"),
+  };
+}
+
+/** Aynı telefonda başka müşteri var mı (Sonka'da kırmızı uyarı) */
+async function findSimilarCustomers(phone: string | null, exceptId?: string) {
+  if (!phone) return null;
+  return db.customer.findFirst({ where: { deletedAt: null, id: exceptId ? { not: exceptId } : undefined, OR: [{ phone }, { phone2: phone }] }, select: { id: true, name: true } });
+}
+
+export async function createCustomer(fd: FormData) {
+  const me = await requirePerm("customers.edit");
+  const f = customerFields(fd);
+  if (!f.name) return fail("Ad soyad / unvan zorunlu");
+  if (!str(fd, "partnerId")) return fail("Müşteri grubunu seçin");
+  const dup = await findSimilarCustomers(f.phone);
+  if (dup && !bool(fd, "allowDuplicate")) return fail(`Bu telefon "${dup.name}" müşterisinde kayıtlı. Yine de kaydetmek için "Aynı telefonla kaydet" kutusunu işaretleyin.`);
+  const addr = readAddress(fd);
+  const deviceName = optStr(fd, "deviceName");
+  const c = await db.$transaction(async (tx) => {
+    const last = await tx.customer.findFirst({ where: { customerNo: { not: null } }, orderBy: { customerNo: "desc" }, select: { customerNo: true } });
+    return tx.customer.create({
+      data: {
+        ...f, customerNo: (last?.customerNo ?? 0) + 1,
+        addresses: addr.city && addr.district ? { create: { ...addr, isPrimary: true, geoPrecision: "NONE" } } : undefined,
+        devices: deviceName ? { create: { label: deviceName } } : undefined,
+      },
+    });
+  });
+  await audit(me, "CREATE", "Customer", { entityId: c.id, label: c.name, customerId: c.id });
+  const back = str(fd, "back");
+  if (back === "wo") redirect(`/is-emirleri/yeni?customerId=${c.id}`);
+  if (back === "sale") redirect(`/satis/yeni?customerId=${c.id}`);
+  return done("Müşteri kaydedildi", `/musteriler/${c.id}`);
+}
+
+export async function updateCustomer(fd: FormData) {
+  const me = await requirePerm("customers.edit");
+  const id = str(fd, "id");
+  const before = await db.customer.findUniqueOrThrow({ where: { id }, include: { addresses: { where: { isPrimary: true } } } });
+  const f = customerFields(fd);
+  if (!f.name) return fail("Ad soyad / unvan zorunlu");
+  const dup = await findSimilarCustomers(f.phone, id);
+  if (dup && !bool(fd, "allowDuplicate")) return fail(`Bu telefon "${dup.name}" müşterisinde kayıtlı. Yine de kaydetmek için "Aynı telefonla kaydet" kutusunu işaretleyin.`);
+  const addr = readAddress(fd);
+  await db.$transaction(async (tx) => {
+    await tx.customer.update({ where: { id }, data: f });
+    const prim = before.addresses[0];
+    if (addr.city && addr.district) {
+      if (prim) await tx.customerAddress.update({ where: { id: prim.id }, data: addr });
+      else await tx.customerAddress.create({ data: { ...addr, customerId: id, isPrimary: true } });
+    }
+  });
+  const labels = { name: "Ad soyad", phone: "Telefon", phone2: "İkinci telefon", email: "E-posta", partnerId: "Müşteri grubu", taxNumber: "Vergi no", taxOffice: "Vergi dairesi", nationalId: "TC kimlik no", notesText: "Not", isCompany: "Kurumsal", companyTitle: "Firma unvanı" };
+  await audit(me, "UPDATE", "Customer", { entityId: id, label: f.name, customerId: id, changes: diff(before as never, f, labels) });
+  return done("Müşteri güncellendi", `/musteriler/${id}`);
+}
+
+/** İş emri veya satışı olan müşteri silinemez; cihaz, adres, not, bakım hatırlatması ve görevler birlikte silinir. */
+export async function deleteCustomer(fd: FormData) {
+  const me = await requirePerm("customers.delete");
+  const id = str(fd, "id");
+  const c = await db.customer.findUniqueOrThrow({ where: { id }, include: { _count: { select: { workOrders: true, sales: true, rentals: true, projects: true } } } });
+  if (c._count.workOrders || c._count.sales || c._count.rentals || c._count.projects) {
+    return fail("İş emri, satış, kiralama veya projesi olan müşteri silinemez (kasa ve hakediş bütünlüğü).");
+  }
+  await db.$transaction([
+    db.maintenanceReminder.deleteMany({ where: { customerId: id } }),
+    db.task.deleteMany({ where: { customerId: id } }),
+    db.customer.delete({ where: { id } }),
+  ]);
+  await audit(me, "DELETE", "Customer", { entityId: id, label: c.name, customerId: id });
+  return done("Müşteri silindi", "/musteriler/sorgula");
+}
+
+export async function addCustomerNote(fd: FormData) {
+  const me = await requirePerm("customers.edit", "workorders.own", "workorders.viewAll");
+  const customerId = str(fd, "customerId");
+  const text = str(fd, "text");
+  if (!text) return fail("Not boş olamaz");
+  await db.customerNote.create({ data: { customerId, authorId: me.id, text } });
+  return done();
+}
+
+/** Notu yalnız sistem yöneticisi düzeltir / siler (01-musteriler.md) */
+export async function deleteCustomerNote(fd: FormData) {
+  const me = await requirePerm("customers.edit");
+  if (!me.isSuper) return fail("Notu yalnız sistem yöneticisi silebilir");
+  const id = str(fd, "id");
+  const n = await db.customerNote.delete({ where: { id } });
+  await audit(me, "DELETE", "CustomerNote", { entityId: id, label: n.text.slice(0, 60), customerId: n.customerId });
+  return done();
+}
+
+export async function addCustomerDevice(fd: FormData) {
+  const me = await requirePerm("customers.edit");
+  const customerId = str(fd, "customerId");
+  const label = str(fd, "label");
+  if (!label) return fail("Cihaz adı yazın");
+  let serialNo = optStr(fd, "serialNo");
+  if (bool(fd, "autoSerial") || serialNo === "OTOMATIK") serialNo = generateDeviceSerial();
+  const product = await db.product.findFirst({ where: { name: label, deletedAt: null }, select: { id: true } });
+  const dev = await db.customerDevice.create({ data: { customerId, label, serialNo, productId: product?.id ?? null, addressId: optStr(fd, "addressId") } });
+  await audit(me, "CREATE", "CustomerDevice", { entityId: dev.id, label, customerId });
+  return done("Cihaz eklendi");
+}
+
+function generateDeviceSerial() {
+  const d = new Date();
+  const ymd = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
+  return `SN${ymd}${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
+}
+
+export async function deleteCustomerDevice(fd: FormData) {
+  const me = await requirePerm("customers.deleteSub");
+  const id = str(fd, "id");
+  const used = await db.workOrder.count({ where: { customerDeviceId: id } });
+  const dev = await db.customerDevice.findUniqueOrThrow({ where: { id } });
+  if (used) await db.workOrder.updateMany({ where: { customerDeviceId: id }, data: { customerDeviceId: null } });
+  await db.customerDevice.delete({ where: { id } });
+  await audit(me, "DELETE", "CustomerDevice", { entityId: id, label: dev.label, customerId: dev.customerId });
+  return done("Cihaz silindi");
+}
+
+export async function updateCustomerAddress(fd: FormData) {
+  const me = await requirePerm("customers.edit");
+  const customerId = str(fd, "customerId");
+  const id = optStr(fd, "id");
+  const addr = readAddress(fd);
+  if (!addr.city || !addr.district) return fail("İl ve ilçe zorunlu");
+  const label = optStr(fd, "label");
+  if (id) await db.customerAddress.update({ where: { id }, data: { ...addr, label } });
+  else {
+    const hasPrimary = await db.customerAddress.count({ where: { customerId, isPrimary: true, deletedAt: null } });
+    await db.customerAddress.create({ data: { ...addr, label, customerId, isPrimary: hasPrimary === 0 } });
+  }
+  await audit(me, id ? "UPDATE" : "CREATE", "CustomerAddress", { entityId: id, label: label ?? "Adres", customerId });
+  return done(id ? "Adres güncellendi" : "Adres eklendi");
+}
+
+/** Silinen adres eski işlerde görünmeye devam eder (soft-delete) */
+export async function removeCustomerAddress(fd: FormData) {
+  const me = await requirePerm("customers.deleteSub");
+  const id = str(fd, "id");
+  const a = await db.customerAddress.findUniqueOrThrow({ where: { id } });
+  if (a.isPrimary) return fail("Ana adres silinemez; önce başka bir adresi ana adres yapın");
+  await db.customerAddress.update({ where: { id }, data: { deletedAt: new Date() } });
+  await audit(me, "DELETE", "CustomerAddress", { entityId: id, label: a.label ?? "Adres", customerId: a.customerId });
+  return done("Adres silindi");
+}
+
+/** Haritada konum: kopyada enlem/boylam elle ya da teknisyenin "Buradayım" düğmesiyle yazılır. */
+export async function saveAddressPin(fd: FormData) {
+  const me = await requirePerm("customers.edit", "workorders.own");
+  const id = str(fd, "id");
+  const lat = num(fd, "lat"), lng = num(fd, "lng");
+  if (!lat || !lng) return fail("Haritada bir nokta seçin");
+  const a = await db.customerAddress.update({ where: { id }, data: { lat, lng, geoPrecision: "EXACT", geoSource: "MANUAL" } });
+  await audit(me, "UPDATE", "CustomerAddress", { entityId: id, label: "Konum kaydedildi", customerId: a.customerId });
+  return done("Konum kaydedildi");
+}
+
+export async function setPrimaryAddress(fd: FormData) {
+  await requirePerm("customers.edit");
+  const id = str(fd, "id");
+  const a = await db.customerAddress.findUniqueOrThrow({ where: { id } });
+  await db.$transaction([
+    db.customerAddress.updateMany({ where: { customerId: a.customerId }, data: { isPrimary: false } }),
+    db.customerAddress.update({ where: { id }, data: { isPrimary: true } }),
+  ]);
+  return done("Ana adres değişti");
+}
+
+/** Toplu ekle: kayıtlı telefonlar atlanır (01-musteriler.md) */
+export async function bulkCreateCustomers(fd: FormData) {
+  const me = await requirePerm("customers.edit");
+  const group = str(fd, "partnerId");
+  if (!group) return fail("Müşteri grubunu seçin");
+  let rows: { firma: string; ad: string; tel: string; tel2: string; adres: string; ilce: string; il: string; aciklama: string }[] = [];
+  try { rows = JSON.parse(str(fd, "rows")); } catch { return fail("Dosya okunamadı"); }
+  if (!Array.isArray(rows) || rows.length === 0) return fail("Eklenecek satır yok");
+  if (rows.length > 5000) return fail("Bir seferde en çok 5000 satır eklenebilir");
+  const partnerId = group === "SELF" ? null : group;
+  const existing = new Set(
+    (await db.customer.findMany({ where: { deletedAt: null }, select: { phone: true, phone2: true } })).flatMap((c) => [c.phone, c.phone2]).filter(Boolean) as string[],
+  );
+  const last = await db.customer.aggregate({ _max: { customerNo: true } });
+  let no = last._max.customerNo ?? 0;
+  let added = 0, skipped = 0;
+  for (const r of rows) {
+    const name = String(r.ad || r.firma || "").trim();
+    if (!name) { skipped++; continue; }
+    const phone = normPhone(r.tel), phone2 = normPhone(r.tel2);
+    if ((phone && existing.has(phone)) || (phone2 && existing.has(phone2))) { skipped++; continue; }
+    const firma = String(r.firma || "").trim();
+    await db.customer.create({
+      data: {
+        customerNo: ++no, name, partnerId, phone, phone2, notesText: r.aciklama?.trim() || null,
+        isCompany: !!firma && !!r.ad, companyTitle: firma && r.ad ? firma : null,
+        addresses: { create: { isPrimary: true, city: String(r.il || "").trim() || "—", district: String(r.ilce || "").trim() || "—", neighborhood: null, addressNote: String(r.adres || "").trim() || null } },
+      },
+    });
+    if (phone) existing.add(phone);
+    added++;
+  }
+  await audit(me, "BULK_CREATE", "Customer", { label: "Toplu müşteri ekleme", count: added });
+  return done(`${added} müşteri eklendi${skipped ? `, ${skipped} satır atlandı` : ""}`, "/musteriler/sorgula");
+}

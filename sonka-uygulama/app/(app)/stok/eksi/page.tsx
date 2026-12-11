@@ -1,0 +1,69 @@
+import { requirePerm } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { d, n, qty } from "@/lib/format";
+import { stockRefs, WarehouseOptions } from "@/lib/stockView";
+import { PageHead, Card, Empty, SubTabs, STOCK_TABS } from "@/components/ui";
+import { Submit } from "@/components/client";
+import { closeLoan, resolveNegative } from "@/app/actions/stock";
+
+export default async function Eksi() {
+  await requirePerm("stock.manage");
+  const refs = await stockRefs();
+  const [neg, loans] = await Promise.all([
+    db.stockLevel.findMany({ where: { quantity: { lt: 0 } }, include: { product: { include: { unit: true } }, warehouse: true }, orderBy: { product: { name: "asc" } } }),
+    db.partnerLoan.findMany({ where: { closedAt: null } }),
+  ]);
+  const prod = loans.length ? await db.product.findMany({ where: { id: { in: loans.map((l) => l.productId) } }, select: { id: true, name: true } }) : [];
+  return (
+    <>
+      <PageHead title="Eksi stok / ödünç" sub="Teknisyen sistemde kaydı olmayan ürünü kullanınca deposunda eksi görünür." />
+      <SubTabs items={STOCK_TABS} active="/stok/eksi" />
+      <Card title="Nasıl kapatılır?">
+        <p className="small">Çoğunlukla mal gelmiş ama girilmemiştir: satırdaki kutuya adedi yazıp <b>Stok girişi yap</b>; eksi kendiliğinden kapanır. İpucu: kullanılan + araçta duran adedi yazın (1 takıldı, 3 araçta → 4). Teknisyen firma malını taktıysa veya başka depodan alındıysa <b>Başka bir durum mu?</b> bölümünü açın.</p>
+      </Card>
+      <Card title={`Eksi satırlar (${neg.length})`}>
+        {neg.length === 0 ? <Empty>Eksi stok yok.</Empty> : neg.map((l) => {
+          const miss = -n(l.quantity);
+          return (
+            <div key={l.id} className="card">
+              <div className="row-between"><b>{l.product.name}</b><b style={{ color: "var(--bad)" }}>{qty(l.quantity)} {l.product.unit?.name ?? ""}</b></div>
+              <div className="small muted">{l.warehouse.name} · {refs.ownerName(l.owner, l.ownerPartnerId)}ndan {qty(miss)} adet kayıtsız kullanılmış</div>
+              <form action={resolveNegative} className="inline" style={{ marginTop: 6 }}>
+                <input type="hidden" name="id" value={l.id} /><input type="hidden" name="how" value="IN" />
+                <label className="f">Miktar<input name="quantity" inputMode="decimal" defaultValue={String(miss)} style={{ width: 80 }} /></label>
+                <input name="note" placeholder="Not (isteğe bağlı)" />
+                <Submit className="primary sm">Stok girişi yap</Submit>
+              </form>
+              <details><summary className="small">Başka bir durum mu?</summary>
+                <form action={resolveNegative} className="inline">
+                  <input type="hidden" name="id" value={l.id} />
+                  <label className="f">Bu ürün nereden geldi?
+                    <select name="how" required defaultValue="">
+                      <option value="" disabled>Seçin</option>
+                      <option value="FROM">{refs.ownerName(l.owner, l.ownerPartnerId)} başka bir depodan alındı</option>
+                      {l.owner === "PARTNER" ? <option value="LOAN">Firma malı takıldı (ödünç say)</option> : null}
+                      <option value="RESET">Nereden geldiği bilinmiyor (sıfırla)</option>
+                    </select>
+                  </label>
+                  <label className="f">Depo (başka depo / ödünç için)<select name="fromWarehouseId" defaultValue=""><option value="">—</option><WarehouseOptions refs={refs} /></select></label>
+                  <label className="f">Açıklama<input name="note" placeholder="ör. sayımda fark çıktı" /></label>
+                  <Submit className="sm">Kaydet ve kapat</Submit>
+                </form>
+              </details>
+            </div>
+          );
+        })}
+      </Card>
+      <Card title={`Partnerlere ödünç verilen firma malları (${loans.length})`}>
+        <p className="small muted">Partner kendi malını gönderince önce partner adına stok girişi yapın, sonra ödüncü kapatın: o depodaki partner malından ödünç kadarı firma stoğuna geçer.</p>
+        {loans.length === 0 ? <Empty>Açık ödünç yok.</Empty> : loans.map((l) => (
+          <div key={l.id} className="row-between small" style={{ marginBottom: 6 }}>
+            <span><b>{prod.find((p) => p.id === l.productId)?.name ?? "Ürün"}</b> · {qty(l.quantity)} · {refs.partners.find((p) => p.id === l.partnerId)?.name ?? "Partner"}</span>
+            <form action={closeLoan} className="inline"><input type="hidden" name="id" value={l.id} /><select name="warehouseId" required defaultValue=""><option value="" disabled>Depo</option><WarehouseOptions refs={refs} /></select><Submit className="sm">Ödüncü kapat</Submit></form>
+          </div>
+        ))}
+        <p className="small muted">Ödünç kayıtlarında açılış tarihi tutulmuyor (veri modelinde alan yok). Bugün: {d(new Date())}</p>
+      </Card>
+    </>
+  );
+}

@@ -1,0 +1,59 @@
+import Link from "next/link";
+import { requirePerm } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { PageHead, Card } from "@/components/ui";
+import { CustomerPick } from "@/components/customer-pick";
+import { n } from "@/lib/format";
+import { turkcell, fromSources, buyerOf, asLines } from "@/lib/invoice";
+import { saveInvoiceDraft } from "@/app/actions/invoices";
+import { InvoiceForm, type InvoiceInit } from "../invoice-form";
+import { FaturaNav, TurkcellWarn } from "../nav";
+
+const list = (v: string | string[] | undefined) => (Array.isArray(v) ? v : v ? [v] : []).flatMap((x) => x.split(",")).filter(Boolean);
+
+export default async function YeniFatura({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  await requirePerm("invoice.draft", "invoice.issue");
+  const sp = await searchParams;
+  const one = (k: string) => (Array.isArray(sp[k]) ? sp[k]![0] : (sp[k] as string | undefined));
+  const [tc, products, warehouses] = await Promise.all([
+    turkcell(),
+    db.product.findMany({ where: { deletedAt: null }, select: { id: true, name: true, salePrice: true, vatRate: true, pricesIncludeVat: true }, orderBy: { name: "asc" } }),
+    db.warehouse.findMany({ where: { isActive: true }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
+  ]);
+  const prods = products.map((p) => { const s = n(p.salePrice ?? 0); return { id: p.id, name: p.name, vatRate: p.vatRate, price: Math.round((p.pricesIncludeVat ? s / (1 + p.vatRate / 100) : s) * 100) / 100 }; });
+  let init: InvoiceInit | null = null;
+  let error: string | null = null;
+  const draftId = one("id");
+  if (draftId) {
+    const d = await db.invoice.findUnique({ where: { id: draftId } });
+    if (d && d.status === "DRAFT") init = { id: d.id, customerId: d.customerId, buyerName: d.buyerName ?? "", buyerTaxNo: d.buyerTaxNo ?? "", buyerTaxOffice: d.buyerTaxOffice ?? "", buyerAddress: d.buyerAddress ?? "", type: d.type, warehouseId: d.warehouseId, workOrderIds: d.workOrderIds, lines: asLines(d.lines) };
+    else error = "Taslak bulunamadı ya da kesilmiş.";
+  } else if (list(sp.is).length || list(sp.satis).length) {
+    const r = await fromSources(list(sp.is), list(sp.satis));
+    if ("error" in r) error = r.error ?? null;
+    else init = { customerId: r.customer?.id ?? null, ...buyerOf(r.customer), type: "SATIS", workOrderIds: r.wos.map((w) => w.id), lines: r.lines };
+  } else if (one("customerId")) {
+    const c = await db.customer.findFirst({ where: { id: one("customerId"), deletedAt: null }, include: { addresses: { where: { isPrimary: true }, take: 1 } } });
+    if (c) init = { customerId: c.id, ...buyerOf(c), type: "SATIS", workOrderIds: [], lines: [] };
+  }
+  return (
+    <>
+      <PageHead title={draftId ? "Taslak faturayı düzenle" : "Yeni e-Fatura"} sub="Alıcı GİB e-Fatura listesindeyse e-Fatura, değilse e-Arşiv kesilir. Fatura müşterinin hesabına alacak yazmaz; alacak iş emri ve satıştan gelir.">
+        <Link className="btn" href="/fatura/taslaklar">Taslak faturalar</Link><Link className="btn" href="/fatura/giden">Kesilen faturalar</Link>
+      </PageHead>
+      <FaturaNav active="/fatura/yeni" />
+      <TurkcellWarn tc={tc} />
+      {error ? <div className="flash err">{error}</div> : null}
+      {!init && !error ? (
+        <Card title="Alıcı">
+          <p className="small muted">Kayıtlı müşteri arayın ya da alıcıyı elle yazın.</p>
+          <CustomerPick path="/fatura/yeni" q={one("mq")} />
+          <p style={{ marginTop: 10 }}><Link className="btn sm" href="/fatura/yeni?elle=1">Alıcıyı elle yaz</Link></p>
+        </Card>
+      ) : null}
+      {init || one("elle") ? (
+        <InvoiceForm action={saveInvoiceDraft} init={init ?? { buyerName: "", buyerTaxNo: "", buyerTaxOffice: "", buyerAddress: "", type: "SATIS", workOrderIds: [], lines: [] }} products={prods} warehouses={warehouses} />
+      ) : null}
+    </>
+  );
+}

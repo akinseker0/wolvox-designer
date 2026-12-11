@@ -1,0 +1,117 @@
+import Link from "next/link";
+import { requirePerm, can } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { getSettings } from "@/lib/settings";
+import { showPhone } from "@/lib/format";
+import { PageHead, Card, F, Table } from "@/components/ui";
+import { Submit } from "@/components/client";
+import { AddressFields } from "@/components/address";
+import { CO_KEYS } from "@/lib/company";
+import { BankTable } from "@/components/settings";
+import { removeLogo, saveCompany, saveLoginSecurity, saveLogo } from "@/app/actions/settings";
+import { SMS_KEYS } from "@/lib/integrations";
+
+type Phone = { type: string; number: string; note: string };
+type Mail = { email: string; note: string };
+const PHONE_TYPES: [string, string][] = [["LANDLINE", "Sabit hat"], ["MOBILE", "Cep"], ["WHATSAPP", "WhatsApp"], ["FAX", "Faks"], ["OTHER", "Diğer"]];
+
+export default async function GenelAyarlar() {
+  const u = await requirePerm("settings.general", "users.manage");
+  const general = can(u, "settings.general");
+  const [s, logo, users, smsReady, banks] = await Promise.all([
+    getSettings(CO_KEYS),
+    db.setting.findUnique({ where: { key: "companyLogoKey" } }),
+    can(u, "users.manage") ? db.user.findMany({ where: { isActive: true }, include: { role: true }, orderBy: { name: "asc" } }) : Promise.resolve([]),
+    db.integrationSetting.count({ where: { key: { in: SMS_KEYS }, enabled: true } }),
+    db.bankAccount.findMany({ orderBy: [{ isDefault: "desc" }, { name: "asc" }], include: { _count: { select: { posDevices: true } } } }),
+  ]);
+  const v = (k: string) => (s[k] as string | number | undefined) ?? "";
+  const phones = [...((s.companyPhones as Phone[] | undefined) ?? []), { type: "LANDLINE", number: "", note: "" }];
+  const emails = [...((s.companyEmails as Mail[] | undefined) ?? []), { email: "", note: "" }];
+  const addr = {
+    city: v("companyCity") as string, district: v("companyDistrict") as string, neighborhood: v("companyNeighborhood") as string, avenue: v("companyAvenue") as string,
+    street: v("companyStreet") as string, apartmentName: v("companyApartmentName") as string, buildingNo: v("companyBuildingNo") as string, floor: v("companyFloor") as string,
+    apartmentNo: v("companyApartmentNo") as string, addressNote: v("companyAddressNote") as string,
+  };
+  return (
+    <>
+      <PageHead title="Genel ayarlar" sub="Firma bilgileri tekliflerde, fişlerde ve müşteriye giden mesajlarda kullanılır." />
+      {general ? (
+        <>
+          <Card title="Firma logosu">
+            <div className="inline">
+              {logo ? <img src={logo.value as string} alt="Firma logosu" style={{ maxHeight: 64, maxWidth: 220, background: "#fff", border: "1px solid var(--line)", padding: 4 }} /> : <span className="muted">Logo yok</span>}
+              <form action={saveLogo} className="inline"><input type="file" name="logo" accept="image/png,image/jpeg,image/webp" required /><Submit className="sm">Logo ekle</Submit></form>
+              {logo ? <form action={removeLogo}><Submit className="sm danger" confirm="Logo kaldırılsın mı?">Kaldır</Submit></form> : null}
+            </div>
+            <p className="small muted">Teklif PDF'inin üstünde görünür; şeffaf PNG önerilir.</p>
+          </Card>
+          <form action={saveCompany}>
+            <Card title="Firma bilgileri">
+              <div className="form-grid">
+                <F label="Firma adı" wide><input name="companyName" defaultValue={v("companyName")} required /></F>
+              </div>
+              <h3>Telefonlar</h3>
+              <p className="small muted">İlk sıradaki numara firma telefonudur (teklif, fiş, mesaj). Kaldırmak için numarayı silin; yeni numara boş satıra yazılır.</p>
+              {phones.map((p, i) => (
+                <div className="inline" key={i} style={{ marginBottom: 6 }}>
+                  <select name="phoneType" defaultValue={p.type}>{PHONE_TYPES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+                  <input name="phoneNumber" defaultValue={p.number} placeholder="0212 000 00 00" />
+                  <input name="phoneNote" defaultValue={p.note} placeholder="Açıklama (ör. Muhasebe)" />
+                </div>
+              ))}
+              <h3>E-postalar</h3>
+              <p className="small muted">İlk sıradaki adres firma e-postasıdır.</p>
+              {emails.map((e, i) => (
+                <div className="inline" key={i} style={{ marginBottom: 6 }}>
+                  <input type="email" name="emailAddr" defaultValue={e.email} placeholder="E-posta" />
+                  <input name="emailNote" defaultValue={e.note} placeholder="Açıklama (ör. Fatura)" />
+                </div>
+              ))}
+              <h3>Adres</h3>
+              <AddressFields a={addr} prefix="co_" />
+              <h3>Teklif bilgileri</h3>
+              <div className="form-grid">
+                <F label="Web sitesi"><input name="companyWebsite" defaultValue={v("companyWebsite")} /></F>
+                <F label="Vergi dairesi"><input name="companyTaxOffice" defaultValue={v("companyTaxOffice")} /></F>
+                <F label="Vergi no"><input name="companyTaxNumber" defaultValue={v("companyTaxNumber")} /></F>
+                <F label="Teklif geçerlilik süresi (gün)"><input type="number" min={1} name="quoteValidDays" defaultValue={v("quoteValidDays") || 15} /></F>
+                <F label="Teklif koşulları (her teklifin altına)" wide><textarea name="quoteTerms" rows={4} defaultValue={v("quoteTerms")} /></F>
+              </div>
+              <div style={{ marginTop: 10 }}><Submit className="primary">Kaydet</Submit></div>
+            </Card>
+          </form>
+        </>
+      ) : null}
+
+      {can(u, "users.manage") ? (
+        <Card title="Giriş güvenliği">
+          <p className="small">SMS kodu: {users.filter((x) => x.smsOtpEnabled).length} kullanıcı · 2FA: {users.filter((x) => x.totpEnabled).length} kullanıcı</p>
+          {!smsReady ? <p className="small warn">Aktif SMS sağlayıcısı yok; SMS kodu açılamaz.</p> : null}
+          <form action={saveLoginSecurity}>
+            <Table head={["Kullanıcı", "SMS kodu", "Doğrulama uygulaması"]}>
+              {users.map((x) => {
+                const locked = x.role.code === "SUPERADMIN" && !u.isSuper;
+                return (
+                  <tr key={x.id}>
+                    <td><input type="hidden" name="uid" value={x.id} /><b>{x.name}</b> <span className="muted small">{x.role.name}{x.phone ? ` · ${showPhone(x.phone)}` : ""}</span></td>
+                    <td><input type="checkbox" name={`sms_${x.id}`} defaultChecked={x.smsOtpEnabled} disabled={!smsReady || !x.phone || locked} /></td>
+                    <td><input type="checkbox" name={`totp_${x.id}`} defaultChecked={x.totpEnabled} disabled={locked} /></td>
+                  </tr>
+                );
+              })}
+            </Table>
+            <p className="small muted">Değişiklik kullanıcının bir sonraki girişinde geçerli olur.</p>
+            <Submit className="primary">Kaydet</Submit>
+          </form>
+        </Card>
+      ) : null}
+
+      <Card title="Banka hesapları" right={can(u, "settings.bankPos") ? <Link className="btn" href="/ayarlar/odeme/banka/yeni">Yeni banka hesabı</Link> : undefined}>
+        <p className="small muted">Birden çok banka ve para birimi tanımlanabilir. "Belgelerde göster" işaretli hesaplar teklifte görünür; varsayılan TL hesabın IBAN'ı alacak mesajında ve faturada kullanılır.</p>
+        <BankTable banks={banks} canEdit={can(u, "settings.bankPos")} />
+      </Card>
+    </>
+  );
+}
+

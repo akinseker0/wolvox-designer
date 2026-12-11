@@ -1,0 +1,23 @@
+/** Teklif hesabı (07-teklifler.md): istemci ve sunucu aynı fonksiyonu kullanır.
+ *  satır tutarı = adet × birim fiyat × (1 − ind%/100); KDV dahil modda KDV hariç = tutar / (1 + kdv/100).
+ *  Ara toplam = Σ KDV hariç; KDV = Σ satır KDV'si; Genel toplam = ara toplam + KDV − genel indirim. */
+export type QLine = { productId?: string | null; name: string; description?: string | null; quantity: number; unit?: string | null; unitPrice: number; vatRate: number; discountPct: number };
+export const VAT_RATES = [0, 1, 10, 20];
+export const QUOTE_STATUS: Record<string, string> = { DRAFT: "Taslak", SENT: "Gönderildi", ACCEPTED: "Kabul edildi", REJECTED: "Reddedildi" };
+export const QUOTE_BADGE: Record<string, string> = { DRAFT: "b-CENTER", SENT: "b-ASSIGNED", ACCEPTED: "b-COMPLETED", REJECTED: "b-CANCELLED" };
+
+const r2 = (v: number) => Math.round(v * 100) / 100;
+
+export function lineCalc(l: QLine, incl: boolean) {
+  const amount = r2((l.quantity || 0) * (l.unitPrice || 0) * (1 - (l.discountPct || 0) / 100));
+  const net = incl ? r2(amount / (1 + l.vatRate / 100)) : amount;
+  const vat = incl ? r2(amount - net) : r2(net * l.vatRate / 100);
+  return { amount, net, vat, gross: r2(net + vat) };
+}
+
+export function quoteCalc(lines: QLine[], incl: boolean, generalDiscount: number) {
+  const rows = lines.map((l) => lineCalc(l, incl));
+  const subtotal = r2(rows.reduce((s, x) => s + x.net, 0));
+  const vat = r2(rows.reduce((s, x) => s + x.vat, 0));
+  return { rows, subtotal, vat, discount: r2(generalDiscount || 0), total: r2(subtotal + vat - (generalDiscount || 0)) };
+}

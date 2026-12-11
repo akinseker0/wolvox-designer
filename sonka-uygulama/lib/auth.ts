@@ -1,0 +1,75 @@
+import "server-only";
+import { cache } from "react";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { db } from "./db";
+import { ALL_PERMS } from "./perms";
+import { SESSION_COOKIE, readSession, signSession, type SessionData } from "./session";
+
+export type CurrentUser = {
+  id: string;
+  name: string;
+  email: string;
+  roleId: string;
+  roleCode: string;
+  roleName: string;
+  branchId: string | null;
+  branchName: string | null;
+  partnerId: string | null;
+  uiSkin: string;
+  perms: Set<string>;
+  isSuper: boolean;
+  impersonatorId?: string;
+  impersonatorName?: string;
+};
+
+export const getUser = cache(async (): Promise<CurrentUser | null> => {
+  const jar = await cookies();
+  const s = await readSession(jar.get(SESSION_COOKIE)?.value);
+  if (!s) return null;
+  const u = await db.user.findUnique({
+    where: { id: s.uid },
+    include: { role: { include: { permissions: true } }, branch: true },
+  });
+  if (!u || !u.isActive) return null;
+  const isSuper = u.role.code === "SUPERADMIN";
+  const perms = new Set<string>(isSuper ? ALL_PERMS : u.role.permissions.map((p) => p.permission));
+  let impersonatorName: string | undefined;
+  if (s.imp) impersonatorName = (await db.user.findUnique({ where: { id: s.imp }, select: { name: true } }))?.name;
+  return {
+    id: u.id, name: u.name, email: u.email, roleId: u.roleId, roleCode: u.role.code, roleName: u.role.name,
+    branchId: u.branchId, branchName: u.branch?.name ?? null, partnerId: u.partnerId, uiSkin: u.uiSkin,
+    perms, isSuper, impersonatorId: s.imp, impersonatorName,
+  };
+});
+
+export function can(u: CurrentUser | null, ...anyOf: string[]): boolean {
+  if (!u) return false;
+  if (u.isSuper) return true;
+  return anyOf.some((p) => u.perms.has(p));
+}
+
+export async function requireUser(): Promise<CurrentUser> {
+  const u = await getUser();
+  if (!u) redirect("/login");
+  return u;
+}
+
+/** Sayfa/işlem koruması: yetkilerden biri yoksa yetkisiz sayfasına gönderir. */
+export async function requirePerm(...anyOf: string[]): Promise<CurrentUser> {
+  const u = await requireUser();
+  if (!can(u, ...anyOf)) redirect("/yetkisiz");
+  return u;
+}
+
+export async function setSession(data: SessionData) {
+  const jar = await cookies();
+  jar.set(SESSION_COOKIE, await signSession(data), {
+    httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 60 * 60 * 12,
+  });
+}
+
+export async function clearSession() {
+  const jar = await cookies();
+  jar.delete(SESSION_COOKIE);
+}

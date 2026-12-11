@@ -1,0 +1,83 @@
+// İlk kurulum verisi: roller ve yetkiler, merkez şube/kasa/depo, birimler, birkaç genel hizmet, süperadmin.
+// Müşteri kaydı içermez. SEED_DEMO=1 verilirse örnek (uydurma) teknisyen, satışçı ve müşteri eklenir.
+import { PrismaClient } from "@prisma/client";
+import bcrypt from "bcryptjs";
+import { SALES_DEFAULT, TECH_DEFAULT } from "../lib/perms";
+
+const db = new PrismaClient();
+
+async function role(code: string, name: string, description: string, perms: string[], isSystem: boolean) {
+  const r = await db.role.upsert({ where: { code }, update: {}, create: { code, name, description, isSystem, isDefault: true } });
+  const existing = await db.rolePermission.count({ where: { roleId: r.id } });
+  if (existing === 0 && perms.length) await db.rolePermission.createMany({ data: perms.map((permission) => ({ roleId: r.id, permission })) });
+  return r;
+}
+
+async function main() {
+  const superRole = await role("SUPERADMIN", "Süperadmin", "Tüm modüller, iş atama, kasa, stok, kullanıcı ve partner yönetimi.", [], true);
+  await role("SALES", "Satış", "Müşteri, satış, ürünler ve kendi hakediş dökümü.", SALES_DEFAULT, false);
+  const techRole = await role("TECHNICIAN", "Teknisyen", "Atanan işler, iş kapatma, kendi kasa ve araç deposu, merkeze teslim.", TECH_DEFAULT, false);
+  await role("PARTNER", "Partner", "Partner firma: yalnızca kendi tahsilat ekranı", [], true);
+
+  let branch = await db.branch.findFirst({ where: { isMain: true } });
+  if (!branch) branch = await db.branch.create({ data: { name: "Merkez", isMain: true } });
+
+  if (!(await db.cashbox.findFirst({ where: { type: "CENTER" } }))) await db.cashbox.create({ data: { type: "CENTER", name: "Merkez kasa" } });
+  if (!(await db.warehouse.findFirst({ where: { type: "MERKEZ" } }))) await db.warehouse.create({ data: { type: "MERKEZ", name: "Merkez depo", branchId: branch.id } });
+
+  const units: [string, string, number][] = [
+    ["C62", "Adet", 0], ["HUR", "Saat", 2], ["DAY", "Gün", 0], ["MON", "Ay", 0], ["MTR", "Metre", 2], ["MTK", "m²", 2],
+    ["KGM", "Kilogram", 3], ["GRM", "Gram", 0], ["LTR", "Litre", 2], ["SET", "Set", 0], ["PA", "Paket", 0], ["BX", "Kutu", 0],
+  ];
+  if ((await db.unit.count()) === 0) await db.unit.createMany({ data: units.map(([code, name, decimals]) => ({ code, name, decimals })) });
+
+  if ((await db.service.count()) === 0) {
+    await db.service.createMany({
+      data: [
+        { name: "Montaj", defaultPrice: 0, maintenanceMonths: 6 },
+        { name: "Filtre değişimi", defaultPrice: 0, maintenanceMonths: 6 },
+        { name: "Arıza", defaultPrice: 0 },
+        { name: "Nakil / devir", defaultPrice: 0, needsTargetAddress: true },
+      ],
+    });
+  }
+
+  const defaults: Record<string, unknown> = { companyName: "Firma adı", quoteValidDays: 15, quoteTerms: "", companyPhones: [], companyEmails: [] };
+  for (const [key, value] of Object.entries(defaults)) {
+    await db.setting.upsert({ where: { key }, update: {}, create: { key, value: value as never } });
+  }
+
+  const email = (process.env.SEED_ADMIN_EMAIL || "admin@ornek.local").toLowerCase();
+  const password = process.env.SEED_ADMIN_PASSWORD || "degistir-12345678";
+  if (!(await db.user.findUnique({ where: { email } }))) {
+    await db.user.create({ data: { name: "Yönetici", email, passwordHash: await bcrypt.hash(password, 10), roleId: superRole.id, branchId: branch.id } });
+    console.log(`Süperadmin oluşturuldu: ${email}`);
+  }
+
+  if (process.env.SEED_DEMO === "1") {
+    const pw = await bcrypt.hash("demo12345", 10);
+    const tech = await db.user.upsert({
+      where: { email: "teknisyen@ornek.local" }, update: {},
+      create: { name: "Demo Teknisyen", email: "teknisyen@ornek.local", passwordHash: pw, roleId: techRole.id, branchId: branch.id },
+    });
+    if (!(await db.warehouse.findUnique({ where: { vanOwnerId: tech.id } }))) await db.warehouse.create({ data: { type: "ARAC", name: `${tech.name} aracı`, vanOwnerId: tech.id, branchId: branch.id } });
+    if (!(await db.cashbox.findUnique({ where: { technicianId: tech.id } }))) await db.cashbox.create({ data: { type: "TECHNICIAN", name: `${tech.name} kasası`, technicianId: tech.id } });
+    const salesRole = await db.role.findUniqueOrThrow({ where: { code: "SALES" } });
+    await db.user.upsert({ where: { email: "satis@ornek.local" }, update: {}, create: { name: "Demo Satış", email: "satis@ornek.local", passwordHash: pw, roleId: salesRole.id, branchId: branch.id } });
+    if ((await db.customer.count()) === 0) {
+      await db.customer.create({
+        data: {
+          customerNo: 1, name: "Örnek Müşteri", phone: "5000000000",
+          addresses: { create: { isPrimary: true, city: "İstanbul", district: "Kadıköy", neighborhood: "Örnek Mah." } },
+        },
+      });
+    }
+    const unit = await db.unit.findFirst({ where: { code: "C62" } });
+    if ((await db.product.count()) === 0) {
+      await db.product.create({ data: { name: "Örnek filtre seti", code: "FLT-001", unitId: unit?.id, salePrice: 500, purchasePrice: 200 } });
+    }
+    console.log("Demo verisi eklendi (şifre: demo12345)");
+  }
+}
+
+main().then(() => db.$disconnect()).catch(async (e) => { console.error(e); await db.$disconnect(); process.exit(1); });

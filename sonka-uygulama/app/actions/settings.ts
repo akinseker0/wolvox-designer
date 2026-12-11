@@ -1,0 +1,525 @@
+"use server";
+import bcrypt from "bcryptjs";
+import { Prisma, type CurrencyCode } from "@prisma/client";
+import { db } from "@/lib/db";
+import { requirePerm, type CurrentUser } from "@/lib/auth";
+import { audit, diff } from "@/lib/audit";
+import { bool, num, optStr, str, normPhone } from "@/lib/format";
+import { attempt, done, fail, UserError } from "@/lib/action";
+import { getSettings, setSetting } from "@/lib/settings";
+import { readAddress } from "@/components/address";
+import { saveUpload, removeUpload } from "@/lib/upload";
+import { ALL_PERMS, SALES_DEFAULT, TECH_DEFAULT } from "@/lib/perms";
+import { INTEGRATIONS, PAY_KEYS, SMS_KEYS } from "@/lib/integrations";
+import { MENU, type MenuOverride } from "@/lib/menu";
+import { CO_ADDR, CO_KEYS } from "@/lib/company";
+
+const all = (fd: FormData, k: string) => fd.getAll(k).map((v) => (typeof v === "string" ? v.trim() : ""));
+
+/* ───────────── Genel ayarlar ───────────── */
+
+export async function saveCompany(fd: FormData) {
+  const me = await requirePerm("settings.general");
+  const name = str(fd, "companyName");
+  if (!name) return fail("Firma adı boş olamaz");
+  const types = all(fd, "phoneType"), numbers = all(fd, "phoneNumber"), pnotes = all(fd, "phoneNote");
+  const phones = numbers.map((number, i) => ({ type: types[i] || "LANDLINE", number, note: pnotes[i] || "" })).filter((p) => p.number);
+  const mails = all(fd, "emailAddr"), mnotes = all(fd, "emailNote");
+  const emails = mails.map((email, i) => ({ email, note: mnotes[i] || "" })).filter((e) => e.email);
+  if (emails.some((e) => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e.email))) return fail("E-posta adreslerinden biri geçersiz");
+  const addr = readAddress(fd, "co_");
+  const next: Record<string, unknown> = {
+    companyName: name, companyPhones: phones, companyEmails: emails,
+    companyWebsite: str(fd, "companyWebsite"), companyTaxOffice: str(fd, "companyTaxOffice"), companyTaxNumber: str(fd, "companyTaxNumber"),
+    quoteValidDays: Math.max(1, Math.round(num(fd, "quoteValidDays") || 15)), quoteTerms: str(fd, "quoteTerms"),
+  };
+  for (const [k, key] of Object.entries(CO_ADDR)) next[key] = (addr as Record<string, string | null>)[k] ?? "";
+  const before = await getSettings(CO_KEYS);
+  for (const [key, value] of Object.entries(next)) {
+    if (JSON.stringify(before[key] ?? null) === JSON.stringify(value)) continue;
+    await setSetting(key, value);
+    await audit(me, "UPDATE", "Setting", { entityId: key, label: key, changes: [{ field: key, before: before[key] ?? null, after: value }] });
+  }
+  return done("Genel ayarlar kaydedildi");
+}
+
+export async function saveLogo(fd: FormData) {
+  const me = await requirePerm("settings.general");
+  return attempt(async () => {
+    const file = fd.get("logo");
+    let url: string;
+    try { url = await saveUpload(file as File, "logo"); } catch (e) { throw new UserError((e as Error).message); }
+    const old = (await getSettings(["companyLogoKey"])).companyLogoKey as string | undefined;
+    await setSetting("companyLogoKey", url);
+    if (old) await removeUpload(old);
+    await audit(me, "UPDATE", "Setting", { entityId: "companyLogoKey", label: "companyLogoKey", changes: [{ field: "companyLogoKey", before: old ?? null, after: url }] });
+    return done("Logo kaydedildi");
+  });
+}
+
+export async function removeLogo() {
+  const me = await requirePerm("settings.general");
+  const old = (await getSettings(["companyLogoKey"])).companyLogoKey as string | undefined;
+  if (old) { await removeUpload(old); await db.setting.delete({ where: { key: "companyLogoKey" } }); }
+  await audit(me, "UPDATE", "Setting", { entityId: "companyLogoKey", label: "companyLogoKey", changes: [{ field: "companyLogoKey", before: old ?? null, after: null }] });
+  return done("Logo kaldırıldı");
+}
+
+/** Giriş güvenliği: kullanıcı başına SMS kodu / doğrulama uygulaması anahtarları. Girişte henüz sorulmuyor (bkz. DURUM.md). */
+export async function saveLoginSecurity(fd: FormData) {
+  const me = await requirePerm("users.manage");
+  const smsReady = (await db.integrationSetting.count({ where: { key: { in: SMS_KEYS }, enabled: true } })) > 0;
+  const users = await db.user.findMany({ where: { id: { in: all(fd, "uid") } }, include: { role: true } });
+  let changed = 0;
+  for (const u of users) {
+    if (u.role.code === "SUPERADMIN" && !me.isSuper) continue;
+    const sms = smsReady && !!u.phone && bool(fd, `sms_${u.id}`);
+    const totp = bool(fd, `totp_${u.id}`);
+    if (sms === u.smsOtpEnabled && totp === u.totpEnabled) continue;
+    await db.user.update({ where: { id: u.id }, data: { smsOtpEnabled: sms, totpEnabled: totp, ...(totp ? {} : { totpSecret: null }) } });
+    await audit(me, "UPDATE", "User", { entityId: u.id, label: u.name, changes: diff({ smsOtpEnabled: u.smsOtpEnabled, totpEnabled: u.totpEnabled }, { smsOtpEnabled: sms, totpEnabled: totp }, { smsOtpEnabled: "SMS kodu", totpEnabled: "Doğrulama uygulaması" }) });
+    changed++;
+  }
+  return done(changed ? `${changed} kullanıcının giriş güvenliği değişti` : "Değişiklik yok");
+}
+
+/* ───────────── Şubeler ───────────── */
+
+export async function saveBranch(fd: FormData) {
+  const me = await requirePerm("settings.general");
+  const id = optStr(fd, "id");
+  const name = str(fd, "name");
+  if (!name) return fail("Şube adı boş olamaz");
+  const a = readAddress(fd);
+  const data = {
+    name, managerId: optStr(fd, "managerId"), phone: normPhone(optStr(fd, "phone")), phone2: normPhone(optStr(fd, "phone2")), email: optStr(fd, "email"),
+    province: a.city || null, district: a.district || null, neighborhood: a.neighborhood, street: a.avenue, alley: a.street, buildingName: a.apartmentName,
+    buildingNo: a.buildingNo, floor: a.floor, apartmentNo: a.apartmentNo, directions: a.addressNote, note: optStr(fd, "note"),
+  };
+  if (id) {
+    const old = await db.branch.findUnique({ where: { id } });
+    if (!old) return fail("Şube bulunamadı");
+    await db.branch.update({ where: { id }, data });
+    await audit(me, "UPDATE", "Branch", { entityId: id, label: name, changes: diff(old as unknown as Record<string, unknown>, data, { name: "Şube adı", managerId: "Sorumlu", phone: "Telefon", phone2: "İkinci telefon", email: "E-posta", note: "Not" }) });
+  } else {
+    const b = await db.branch.create({ data });
+    await audit(me, "CREATE", "Branch", { entityId: b.id, label: name });
+  }
+  return done("Şube kaydedildi", "/ayarlar/subeler");
+}
+
+export async function deleteBranch(fd: FormData) {
+  const me = await requirePerm("settings.general");
+  const b = await db.branch.findUnique({ where: { id: str(fd, "id") }, include: { _count: { select: { users: true, warehouses: true } } } });
+  if (!b) return fail("Şube bulunamadı");
+  if (b.isMain) return fail("Ana şube silinemez");
+  if (b._count.users || b._count.warehouses) return fail("Bu şubeye bağlı kullanıcı veya depo var; önce onları başka şubeye alın");
+  await db.branch.delete({ where: { id: b.id } });
+  await audit(me, "DELETE", "Branch", { entityId: b.id, label: b.name });
+  return done("Şube silindi", "/ayarlar/subeler");
+}
+
+/* ───────────── Kullanıcılar ───────────── */
+
+/** Teknisyen (saha personeli) yetkili roldeki kullanıcıya kasa ve araç deposu açar; varsa dokunmaz. */
+async function ensureStaffBoxes(userId: string) {
+  const u = await db.user.findUniqueOrThrow({ where: { id: userId }, include: { role: { include: { permissions: true } }, cashbox: true, vanWarehouse: true } });
+  if (!u.role.permissions.some((p) => p.permission === "staff.technician")) return;
+  if (!u.cashbox) await db.cashbox.create({ data: { type: "TECHNICIAN", name: `${u.name} Kasası`, technicianId: u.id } });
+  if (!u.vanWarehouse) await db.warehouse.create({ data: { type: "ARAC", name: `${u.name} Araç Deposu`, vanOwnerId: u.id, branchId: u.branchId } });
+}
+
+async function superCount() {
+  return db.user.count({ where: { isActive: true, role: { code: "SUPERADMIN" } } });
+}
+
+function guardSuper(me: CurrentUser, targetRoleCode: string) {
+  if (targetRoleCode === "SUPERADMIN" && !me.isSuper) throw new UserError("Süperadmin hesaplarını yalnız süperadmin değiştirebilir");
+}
+
+export async function saveUser(fd: FormData) {
+  const me = await requirePerm("users.manage");
+  return attempt(async () => {
+    const id = optStr(fd, "id");
+    const name = str(fd, "name");
+    const email = str(fd, "email").toLowerCase();
+    if (!name) throw new UserError("Ad boş olamaz");
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new UserError("Geçerli bir e-posta yazın");
+    const role = await db.role.findUnique({ where: { id: str(fd, "roleId") } });
+    if (!role) throw new UserError("Rol seçin");
+    guardSuper(me, role.code);
+    const partnerId = role.code === "PARTNER" ? optStr(fd, "partnerId") : null;
+    if (role.code === "PARTNER" && !partnerId) throw new UserError("Partner rolündeki kullanıcı için partner firma seçin");
+    const branchId = optStr(fd, "branchId");
+    const dupe = await db.user.findUnique({ where: { email } });
+    if (dupe && dupe.id !== id) throw new UserError("Bu e-posta ile kayıtlı bir kullanıcı var");
+    const data = { name, email, phone: normPhone(optStr(fd, "phone")), roleId: role.id, partnerId, branchId };
+
+    if (id) {
+      const old = await db.user.findUnique({ where: { id }, include: { role: true } });
+      if (!old) throw new UserError("Kullanıcı bulunamadı");
+      guardSuper(me, old.role.code);
+      if (old.id === me.id && old.roleId !== role.id) throw new UserError("Kendi rolünüzü değiştiremezsiniz");
+      if (old.role.code === "SUPERADMIN" && role.code !== "SUPERADMIN" && old.isActive && (await superCount()) <= 1) throw new UserError("Son süperadminin rolü değiştirilemez");
+      await db.user.update({ where: { id }, data });
+      await audit(me, "UPDATE", "User", { entityId: id, label: name, changes: diff(old as unknown as Record<string, unknown>, data, { name: "Ad", email: "E-posta", phone: "Telefon", roleId: "Rol", partnerId: "Partner firma", branchId: "Şube" }) });
+      await ensureStaffBoxes(id);
+      return done("Kullanıcı kaydedildi", "/ayarlar/kullanicilar");
+    }
+    const p1 = str(fd, "password"), p2 = str(fd, "passwordConfirm");
+    if (p1.length < 8) throw new UserError("Şifre en az 8 karakter olmalı");
+    if (p1 !== p2) throw new UserError("Şifreler aynı değil");
+    const u = await db.user.create({ data: { ...data, passwordHash: await bcrypt.hash(p1, 10) } });
+    await audit(me, "CREATE", "User", { entityId: u.id, label: name });
+    await ensureStaffBoxes(u.id);
+    return done("Kullanıcı eklendi", "/ayarlar/kullanicilar");
+  });
+}
+
+export async function setUserPassword(fd: FormData) {
+  const me = await requirePerm("users.manage");
+  return attempt(async () => {
+    const u = await db.user.findUnique({ where: { id: str(fd, "id") }, include: { role: true } });
+    if (!u) throw new UserError("Kullanıcı bulunamadı");
+    guardSuper(me, u.role.code);
+    const p1 = str(fd, "password"), p2 = str(fd, "passwordConfirm");
+    if (p1.length < 8) throw new UserError("Şifre en az 8 karakter olmalı");
+    if (p1 !== p2) throw new UserError("Şifreler aynı değil");
+    await db.user.update({ where: { id: u.id }, data: { passwordHash: await bcrypt.hash(p1, 10) } });
+    await audit(me, "UPDATE", "User", { entityId: u.id, label: u.name, changes: [{ field: "password", label: "Şifre", before: "•••", after: "•••" }] });
+    return done(`${u.name} için şifre değişti`);
+  });
+}
+
+export async function toggleUserActive(fd: FormData) {
+  const me = await requirePerm("users.manage");
+  return attempt(async () => {
+    const u = await db.user.findUnique({ where: { id: str(fd, "id") }, include: { role: true } });
+    if (!u) throw new UserError("Kullanıcı bulunamadı");
+    if (u.id === me.id) throw new UserError("Kendi hesabınızı pasif yapamazsınız");
+    guardSuper(me, u.role.code);
+    if (u.isActive && u.role.code === "SUPERADMIN" && (await superCount()) <= 1) throw new UserError("Son süperadmin pasif yapılamaz");
+    await db.user.update({ where: { id: u.id }, data: { isActive: !u.isActive } });
+    await audit(me, "UPDATE", "User", { entityId: u.id, label: u.name, changes: [{ field: "isActive", label: "Durum", before: u.isActive ? "Aktif" : "Pasif", after: u.isActive ? "Pasif" : "Aktif" }] });
+    return done(`${u.name} ${u.isActive ? "pasif" : "aktif"} yapıldı`);
+  });
+}
+
+/** Sil: hiçbir kaydı yoksa siler; işi, kasa/stok hareketi veya geçmiş kaydı varsa pasif yapar (16-ayarlar.md). */
+export async function deleteUser(fd: FormData) {
+  const me = await requirePerm("users.manage");
+  return attempt(async () => {
+    const u = await db.user.findUnique({ where: { id: str(fd, "id") }, include: { role: true, cashbox: true, vanWarehouse: true } });
+    if (!u) throw new UserError("Kullanıcı bulunamadı");
+    if (u.id === me.id) throw new UserError("Kendi hesabınızı silemezsiniz");
+    guardSuper(me, u.role.code);
+    if (u.role.code === "SUPERADMIN" && u.isActive && (await superCount()) <= 1) throw new UserError("Son süperadmin silinemez");
+    try {
+      await db.$transaction(async (tx) => {
+        if (u.cashbox) await tx.cashbox.delete({ where: { id: u.cashbox.id } });
+        if (u.vanWarehouse) await tx.warehouse.delete({ where: { id: u.vanWarehouse.id } });
+        await tx.user.delete({ where: { id: u.id } });
+      });
+    } catch (e) {
+      if (e instanceof Prisma.PrismaClientKnownRequestError && (e.code === "P2003" || e.code === "P2014")) {
+        await db.user.update({ where: { id: u.id }, data: { isActive: false } });
+        await audit(me, "UPDATE", "User", { entityId: u.id, label: u.name, changes: [{ field: "isActive", label: "Durum", before: u.isActive ? "Aktif" : "Pasif", after: "Pasif" }] });
+        return done(`${u.name} kayıtlı işleri veya hareketleri olduğu için silinmedi, pasif yapıldı`);
+      }
+      throw e;
+    }
+    await audit(me, "DELETE", "User", { entityId: u.id, label: u.name });
+    return done("Kullanıcı silindi");
+  });
+}
+
+/* ───────────── Roller ───────────── */
+
+function roleCode(name: string) {
+  const map: Record<string, string> = { ç: "C", ğ: "G", ı: "I", ö: "O", ş: "S", ü: "U", Ç: "C", Ğ: "G", İ: "I", Ö: "O", Ş: "S", Ü: "U" };
+  const base = name.replace(/[çğıöşüÇĞİÖŞÜ]/g, (c) => map[c]).toUpperCase().replace(/[^A-Z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 24) || "ROL";
+  return `${base}_${Date.now().toString(36).slice(-4).toUpperCase()}`;
+}
+
+export async function saveRole(fd: FormData) {
+  const me = await requirePerm("roles.manage");
+  return attempt(async () => {
+    const id = optStr(fd, "id");
+    const name = str(fd, "name");
+    if (!name) throw new UserError("Rol adı boş olamaz");
+    const description = optStr(fd, "description");
+    if (id) {
+      const old = await db.role.findUnique({ where: { id } });
+      if (!old) throw new UserError("Rol bulunamadı");
+      if (old.code === "SUPERADMIN" && !me.isSuper) throw new UserError("Süperadmin rolünü yalnız süperadmin değiştirebilir");
+      await db.role.update({ where: { id }, data: { name, description } });
+      await audit(me, "UPDATE", "Role", { entityId: id, label: name, changes: diff(old as unknown as Record<string, unknown>, { name, description }, { name: "Rol adı", description: "Açıklama" }) });
+      return done("Rol kaydedildi");
+    }
+    const from = optStr(fd, "copyFrom");
+    let perms: string[] = [];
+    if (from) {
+      const src = await db.role.findUnique({ where: { id: from }, include: { permissions: true } });
+      if (src?.code === "SUPERADMIN" || src?.code === "PARTNER") throw new UserError("Süperadmin ve Partner rolünden kopyalanamaz");
+      perms = src?.permissions.map((p) => p.permission) ?? [];
+    }
+    const r = await db.role.create({ data: { code: roleCode(name), name, description, permissions: { create: perms.map((permission) => ({ permission })) } } });
+    await audit(me, "CREATE", "Role", { entityId: r.id, label: name });
+    return done("Rol eklendi", `/ayarlar/roller/${r.id}`);
+  });
+}
+
+export async function saveRolePerms(fd: FormData) {
+  const me = await requirePerm("roles.manage");
+  return attempt(async () => {
+    const r = await db.role.findUnique({ where: { id: str(fd, "id") }, include: { permissions: true } });
+    if (!r) throw new UserError("Rol bulunamadı");
+    if (r.code === "SUPERADMIN") throw new UserError("Süperadmin her şeye erişir, kısıtlanamaz");
+    if (r.code === "PARTNER") throw new UserError("Partner rolü yalnız partner ekranını görür; yetkileri değiştirilemez");
+    const want = new Set(fd.getAll("perm").filter((p): p is string => typeof p === "string" && ALL_PERMS.includes(p)));
+    const had = new Set(r.permissions.map((p) => p.permission));
+    if (r.id === me.roleId && had.has("roles.manage") && !want.has("roles.manage")) throw new UserError("Kendi rolünüzden roller yetkisini kaldıramazsınız");
+    const add = [...want].filter((p) => !had.has(p)), del = [...had].filter((p) => !want.has(p));
+    await db.$transaction([
+      db.rolePermission.deleteMany({ where: { roleId: r.id, permission: { in: del } } }),
+      db.rolePermission.createMany({ data: add.map((permission) => ({ roleId: r.id, permission })) }),
+    ]);
+    if (add.length || del.length) await audit(me, "UPDATE", "Role", { entityId: r.id, label: r.name, changes: [{ field: "permissions", label: "Yetkiler", before: del.join(", ") || "—", after: add.join(", ") || "—" }] });
+    return done(add.length || del.length ? `Yetkiler kaydedildi (${add.length} açıldı, ${del.length} kapandı)` : "Değişiklik yok");
+  });
+}
+
+export async function copyRole(fd: FormData) {
+  const me = await requirePerm("roles.manage");
+  return attempt(async () => {
+    const src = await db.role.findUnique({ where: { id: str(fd, "id") }, include: { permissions: true } });
+    if (!src) throw new UserError("Rol bulunamadı");
+    if (src.code === "SUPERADMIN" || src.code === "PARTNER") throw new UserError("Süperadmin ve Partner rolü kopyalanamaz");
+    const name = `${src.name} (kopya)`;
+    const r = await db.role.create({ data: { code: roleCode(name), name, description: src.description, permissions: { create: src.permissions.map((p) => ({ permission: p.permission })) } } });
+    await audit(me, "CREATE", "Role", { entityId: r.id, label: name });
+    return done("Rol kopyalandı", `/ayarlar/roller/${r.id}`);
+  });
+}
+
+export async function resetRole(fd: FormData) {
+  const me = await requirePerm("roles.manage");
+  return attempt(async () => {
+    const r = await db.role.findUnique({ where: { id: str(fd, "id") } });
+    if (!r) throw new UserError("Rol bulunamadı");
+    const def = r.code === "SALES" ? SALES_DEFAULT : r.code === "TECHNICIAN" ? TECH_DEFAULT : null;
+    if (!def) throw new UserError("Bu rolün sistem ilk ayarı yok");
+    await db.$transaction([
+      db.rolePermission.deleteMany({ where: { roleId: r.id } }),
+      db.rolePermission.createMany({ data: def.map((permission) => ({ roleId: r.id, permission })) }),
+    ]);
+    await audit(me, "UPDATE", "Role", { entityId: r.id, label: r.name, changes: [{ field: "permissions", label: "Yetkiler", before: "—", after: "Sistemin ilk ayarı" }] });
+    return done("Rol sistemin ilk ayarına döndü");
+  });
+}
+
+export async function deleteRole(fd: FormData) {
+  const me = await requirePerm("roles.manage");
+  return attempt(async () => {
+    const r = await db.role.findUnique({ where: { id: str(fd, "id") }, include: { _count: { select: { users: true } } } });
+    if (!r) throw new UserError("Rol bulunamadı");
+    if (r.isSystem || r.isDefault) throw new UserError("Sistem rolleri silinemez");
+    if (r._count.users) throw new UserError("Bu rolde kullanıcı var; önce kullanıcıları başka role alın");
+    await db.role.delete({ where: { id: r.id } });
+    await audit(me, "DELETE", "Role", { entityId: r.id, label: r.name });
+    return done("Rol silindi", "/ayarlar/roller");
+  });
+}
+
+/* ───────────── Menü düzeni ───────────── */
+
+export async function saveMenuLayout(fd: FormData) {
+  const me = await requirePerm("roles.manage");
+  const keys = all(fd, "key").filter((k) => MENU.some((m) => m.key === k));
+  const items: MenuOverride[] = keys.map((key, i) => ({
+    key, order: Number(fd.get(`order_${key}`)) || i + 1, label: str(fd, `label_${key}`) || undefined,
+    hidden: key === "settings" ? false : bool(fd, `hidden_${key}`), favorite: bool(fd, `fav_${key}`),
+  }));
+  const move = str(fd, "move");
+  if (move) {
+    const [key, dir] = move.split(":");
+    items.sort((a, b) => a.order - b.order);
+    const i = items.findIndex((x) => x.key === key), j = dir === "up" ? i - 1 : i + 1;
+    if (i >= 0 && j >= 0 && j < items.length) [items[i], items[j]] = [items[j], items[i]];
+    items.forEach((x, k) => (x.order = k + 1));
+  }
+  await setSetting("menu.layout", items);
+  await audit(me, "UPDATE", "Setting", { entityId: "menu.layout", label: "menu.layout" });
+  return done(move ? undefined : "Menü düzeni kaydedildi");
+}
+
+export async function resetMenuLayout() {
+  const me = await requirePerm("roles.manage");
+  await db.setting.deleteMany({ where: { key: "menu.layout" } });
+  await audit(me, "UPDATE", "Setting", { entityId: "menu.layout", label: "menu.layout", changes: [{ field: "menu.layout", before: "özel", after: "varsayılan" }] });
+  return done("Menü varsayılana döndü");
+}
+
+/* ───────────── Banka ve POS ───────────── */
+
+const CURRENCIES: CurrencyCode[] = ["TRY", "USD", "EUR", "GBP"] as CurrencyCode[];
+
+export async function saveBank(fd: FormData) {
+  const me = await requirePerm("settings.bankPos");
+  return attempt(async () => {
+    const id = optStr(fd, "id");
+    const name = str(fd, "name");
+    if (!name) throw new UserError("Banka adı boş olamaz");
+    const currency = str(fd, "currency") as CurrencyCode;
+    if (!CURRENCIES.includes(currency)) throw new UserError("Hesap türü seçin");
+    const iban = optStr(fd, "iban")?.replace(/\s+/g, "").toUpperCase() ?? null;
+    if (iban && !/^TR\d{24}$/.test(iban)) throw new UserError("IBAN TR ile başlayan 26 karakter olmalı");
+    const data = {
+      name, branch: optStr(fd, "branch"), accountHolder: optStr(fd, "accountHolder"), currency, accountNo: optStr(fd, "accountNo"), iban,
+      showOnDocs: bool(fd, "showOnDocs"), isDefault: bool(fd, "isDefault"), notes: optStr(fd, "notes"),
+    };
+    const saved = await db.$transaction(async (tx) => {
+      if (data.isDefault) await tx.bankAccount.updateMany({ where: { currency, isDefault: true, ...(id ? { NOT: { id } } : {}) }, data: { isDefault: false } });
+      return id ? tx.bankAccount.update({ where: { id }, data }) : tx.bankAccount.create({ data });
+    });
+    await audit(me, id ? "UPDATE" : "CREATE", "BankAccount", { entityId: saved.id, label: name });
+    return done("Banka hesabı kaydedildi", "/ayarlar/odeme");
+  });
+}
+
+export async function deleteBank(fd: FormData) {
+  const me = await requirePerm("settings.bankPos");
+  const b = await db.bankAccount.findUnique({ where: { id: str(fd, "id") }, include: { _count: { select: { posDevices: true, movements: true } } } });
+  if (!b) return fail("Banka hesabı bulunamadı");
+  if (b._count.posDevices) return fail("Bu hesaba bağlı POS cihazı var; önce POS'u silin veya başka hesaba bağlayın");
+  if (b._count.movements) return fail("Bu hesapta para hareketi var; silinemez");
+  await db.bankAccount.delete({ where: { id: b.id } });
+  await audit(me, "DELETE", "BankAccount", { entityId: b.id, label: b.name });
+  return done("Banka hesabı silindi", "/ayarlar/odeme");
+}
+
+export async function savePos(fd: FormData) {
+  const me = await requirePerm("settings.bankPos");
+  const id = optStr(fd, "id");
+  const name = str(fd, "name");
+  if (!name) return fail("POS adı boş olamaz");
+  const bank = await db.bankAccount.findUnique({ where: { id: str(fd, "bankAccountId") } });
+  if (!bank) return fail("POS'un bağlı olduğu bankayı seçin");
+  const data = { name, bankAccountId: bank.id, terminalNo: optStr(fd, "terminalNo"), notes: optStr(fd, "notes") };
+  const p = id ? await db.posDevice.update({ where: { id }, data }) : await db.posDevice.create({ data });
+  await audit(me, id ? "UPDATE" : "CREATE", "PosDevice", { entityId: p.id, label: name });
+  return done("POS cihazı kaydedildi", "/ayarlar/odeme");
+}
+
+export async function deletePos(fd: FormData) {
+  const me = await requirePerm("settings.bankPos");
+  const p = await db.posDevice.findUnique({ where: { id: str(fd, "id") } });
+  if (!p) return fail("POS cihazı bulunamadı");
+  await db.posDevice.delete({ where: { id: p.id } });
+  await audit(me, "DELETE", "PosDevice", { entityId: p.id, label: p.name });
+  return done("POS cihazı silindi", "/ayarlar/odeme");
+}
+
+/* ───────────── Entegrasyonlar ───────────── */
+
+/** Gizli alan boş gelirse eski değer korunur; gizli değerler hiçbir sayfaya geri yazılmaz ve işlem geçmişine girmez. */
+export async function saveIntegration(fd: FormData) {
+  const me = await requirePerm("settings.integrations");
+  return attempt(async () => {
+    const def = INTEGRATIONS.find((i) => i.key === str(fd, "key"));
+    if (!def) throw new UserError("Bilinmeyen entegrasyon");
+    const old = await db.integrationSetting.findUnique({ where: { key: def.key } });
+    const oldCfg = (old?.config ?? {}) as Record<string, unknown>;
+    const cfg: Record<string, unknown> = {};
+    const changes: { field: string; label: string; before: unknown; after: unknown }[] = [];
+    for (const f of def.fields) {
+      const raw = str(fd, f.k);
+      let v: unknown = raw;
+      if (f.secret && !raw) v = oldCfg[f.k] ?? "";
+      else if (f.type === "number") v = raw === "" ? "" : Number(raw.replace(",", "."));
+      if (f.type === "bank" && raw && !(await db.bankAccount.findUnique({ where: { id: raw } }))) throw new UserError("Banka hesabı bulunamadı");
+      cfg[f.k] = v;
+      if ((oldCfg[f.k] ?? "") !== v) changes.push({ field: f.k, label: f.label, before: f.secret ? (oldCfg[f.k] ? "kayıtlı" : "—") : oldCfg[f.k] ?? "", after: f.secret ? (v ? "kayıtlı" : "—") : v });
+    }
+    const enabled = bool(fd, "enabled");
+    const testMode = def.testMode ? bool(fd, "testMode") : true;
+    await db.$transaction(async (tx) => {
+      if (enabled && SMS_KEYS.includes(def.key)) await tx.integrationSetting.updateMany({ where: { key: { in: SMS_KEYS.filter((k) => k !== def.key) } }, data: { enabled: false } });
+      const isDefault = enabled ? old?.isDefault ?? false : false;
+      await tx.integrationSetting.upsert({
+        where: { key: def.key },
+        update: { enabled, testMode, isDefault, config: cfg as Prisma.InputJsonValue },
+        create: { key: def.key, enabled, testMode, isDefault, config: cfg as Prisma.InputJsonValue },
+      });
+    });
+    if (old?.enabled !== enabled) changes.push({ field: "enabled", label: "Aktif", before: old?.enabled ? "Evet" : "Hayır", after: enabled ? "Evet" : "Hayır" });
+    await audit(me, old ? "UPDATE" : "CREATE", "IntegrationSetting", { entityId: def.key, label: def.label, changes });
+    return done(`${def.label} kaydedildi`);
+  });
+}
+
+export async function setDefaultPayProvider(fd: FormData) {
+  const me = await requirePerm("settings.integrations");
+  const key = str(fd, "provider");
+  if (!PAY_KEYS.includes(key)) return fail("Sağlayıcı seçin");
+  const s = await db.integrationSetting.findUnique({ where: { key } });
+  if (!s?.enabled) return fail("Kapalı sağlayıcı varsayılan yapılamaz");
+  await db.$transaction([
+    db.integrationSetting.updateMany({ where: { key: { in: PAY_KEYS } }, data: { isDefault: false } }),
+    db.integrationSetting.update({ where: { key }, data: { isDefault: true } }),
+  ]);
+  await audit(me, "UPDATE", "IntegrationSetting", { entityId: key, label: "Varsayılan ödeme sağlayıcısı", changes: [{ field: "isDefault", before: null, after: key }] });
+  return done("Varsayılan ödeme sağlayıcısı kaydedildi");
+}
+
+/* ───────────── Partner firmalar ───────────── */
+
+export async function savePartner(fd: FormData) {
+  const me = await requirePerm("partners.manage");
+  return attempt(async () => {
+    const id = optStr(fd, "id");
+    const name = str(fd, "name");
+    if (!name) throw new UserError("Firma adı boş olamaz");
+    const email = optStr(fd, "email");
+    if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new UserError("E-posta geçersiz");
+    const data = { name, city: optStr(fd, "city"), phone: normPhone(optStr(fd, "phone")), email, notes: optStr(fd, "notes") };
+    if (id) {
+      const old = await db.partner.findUnique({ where: { id } });
+      if (!old) throw new UserError("Partner bulunamadı");
+      const upd = { ...data, autoStockTransfer: bool(fd, "autoStockTransfer") };
+      await db.partner.update({ where: { id }, data: upd });
+      await audit(me, "UPDATE", "Partner", { entityId: id, label: name, changes: diff(old as unknown as Record<string, unknown>, upd, { name: "Firma adı", city: "İl", phone: "Telefon", email: "E-posta", notes: "Not", autoStockTransfer: "Otomatik stok transferi" }) });
+      return done("Partner kaydedildi", "/ayarlar/partnerler");
+    }
+    const p = await db.$transaction(async (tx) => {
+      const p = await tx.partner.create({ data });
+      await tx.cashbox.create({ data: { type: "PARTNER", name: `${name} Kasası`, partnerId: p.id } });
+      await tx.warehouse.create({ data: { type: "PARTNER", name: `${name} Deposu`, partnerId: p.id } });
+      return p;
+    });
+    await audit(me, "CREATE", "Partner", { entityId: p.id, label: name });
+    return done("Partner eklendi; kasası ve deposu açıldı", "/ayarlar/partnerler");
+  });
+}
+
+export async function deletePartner(fd: FormData) {
+  const me = await requirePerm("partners.manage");
+  return attempt(async () => {
+    const p = await db.partner.findUnique({
+      where: { id: str(fd, "id") },
+      include: { _count: { select: { customers: true, users: true, workOrders: true, settlements: true } }, cashbox: { include: { _count: { select: { movements: true } } } }, warehouse: { include: { _count: { select: { levels: true, movements: true } } } } },
+    });
+    if (!p) throw new UserError("Partner bulunamadı");
+    const c = p._count;
+    const [earn, loans] = await Promise.all([db.earning.count({ where: { partnerId: p.id } }), db.partnerLoan.count({ where: { partnerId: p.id } })]);
+    if (earn || loans || c.customers || c.users || c.workOrders || c.settlements || p.cashbox?._count.movements || p.warehouse?._count.levels || p.warehouse?._count.movements)
+      throw new UserError("Bu partnerin müşterisi, kullanıcısı, işi, kasa veya stok hareketi var; silinemez");
+    await db.$transaction(async (tx) => {
+      if (p.cashbox) await tx.cashbox.delete({ where: { id: p.cashbox.id } });
+      if (p.warehouse) await tx.warehouse.delete({ where: { id: p.warehouse.id } });
+      await tx.partner.delete({ where: { id: p.id } });
+    });
+    await audit(me, "DELETE", "Partner", { entityId: p.id, label: p.name });
+    return done("Partner silindi", "/ayarlar/partnerler");
+  });
+}

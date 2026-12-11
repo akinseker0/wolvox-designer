@@ -1,0 +1,128 @@
+import Link from "next/link";
+import { requirePerm, can } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { dt, isoDate, normPhone, showPhone } from "@/lib/format";
+import { technicians, sellers } from "@/lib/wo";
+import { PageHead, Card, F, Empty } from "@/components/ui";
+import { QuickDate, Submit } from "@/components/client";
+import { AddressFields, addressLine } from "@/components/address";
+import { createWorkOrder } from "@/app/actions/workorders";
+
+type SP = { q?: string; customerId?: string; serviceId?: string; saleId?: string; rentalId?: string; reminderId?: string };
+
+export default async function YeniIsEmri({ searchParams }: { searchParams: Promise<SP> }) {
+  const u = await requirePerm("workorders.create");
+  const sp = await searchParams;
+  const q = sp.q?.trim() ?? "";
+  const found = q.length >= 2 && !sp.customerId ? await db.customer.findMany({
+    where: {
+      deletedAt: null,
+      OR: [
+        { name: { contains: q, mode: "insensitive" } },
+        ...(normPhone(q) && q.replace(/\D/g, "").length >= 3 ? [{ phone: { contains: q.replace(/\D/g, "").replace(/^0/, "") } }] : []),
+        ...(/^\d+$/.test(q) ? [{ customerNo: Number(q) }] : []),
+      ],
+    },
+    take: 20, include: { addresses: { where: { isPrimary: true }, take: 1 } },
+  }) : [];
+  const c = sp.customerId ? await db.customer.findUnique({
+    where: { id: sp.customerId },
+    include: { partner: true, addresses: { where: { deletedAt: null }, orderBy: { isPrimary: "desc" } }, devices: true, workOrders: { where: { status: { in: ["CENTER", "ASSIGNED", "POSTPONED"] } }, select: { id: true } } },
+  }) : null;
+  const [services, techs, sel, reminder] = await Promise.all([
+    db.service.findMany({ where: { active: true }, orderBy: { name: "asc" } }),
+    technicians(), sellers(),
+    sp.reminderId ? db.maintenanceReminder.findUnique({ where: { id: sp.reminderId } }) : null,
+  ]);
+  const defaultService = services.find((s) => s.id === sp.serviceId) ?? (reminder ? services.find((s) => s.maintenanceMonths) : undefined);
+  const nakil = services.filter((s) => s.needsTargetAddress).map((s) => s.id);
+  return (
+    <>
+      <PageHead title="Yeni iş emri" sub="Müşteriyi arayıp seçin, gidilecek adresi belirleyin. Teknisyen seçilmezse iş merkezde bekler; kalemleri teknisyen yerinde ekler.">
+        <Link className="btn" href="/is-emirleri/tum">İş emirleri</Link>
+      </PageHead>
+      <Card title="Müşteri *">
+        {c ? (
+          <div className="inline">
+            <b>{c.name}</b> <span className="muted">{showPhone(c.phone)} · {c.partner?.name ?? "Kendi müşterimiz"} · {c.workOrders.length} açık iş emri</span>
+            <Link className="btn sm" href="/is-emirleri/yeni">Değiştir</Link>
+          </div>
+        ) : (
+          <>
+            <form className="inline" method="get">
+              <input name="q" defaultValue={q} placeholder="Ad, telefon veya müşteri no" minLength={2} required style={{ minWidth: 280 }} />
+              <button className="primary">Ara</button>
+              {can(u, "customers.edit") ? <Link className="btn" href="/musteriler/yeni?back=wo">Yeni müşteri ekle</Link> : null}
+            </form>
+            {q.length >= 2 ? (found.length === 0 ? <Empty>Müşteri bulunamadı. <Link href="/musteriler/yeni?back=wo">Yeni müşteri ekleyin</Link>.</Empty> : (
+              <table style={{ marginTop: 8 }}><tbody>
+                {found.map((x) => <tr key={x.id}><td>{x.customerNo ?? ""}</td><td>{x.name}</td><td>{showPhone(x.phone)}</td><td>{addressLine(x.addresses[0])}</td><td><Link className="btn sm primary" href={`/is-emirleri/yeni?customerId=${x.id}`}>Seç</Link></td></tr>)}
+              </tbody></table>
+            )) : null}
+          </>
+        )}
+      </Card>
+      {c ? (
+        <form action={createWorkOrder} className="card">
+          <input type="hidden" name="customerId" value={c.id} />
+          {sp.saleId ? <input type="hidden" name="saleId" value={sp.saleId} /> : null}
+          {sp.rentalId ? <input type="hidden" name="rentalId" value={sp.rentalId} /> : null}
+          {reminder ? <input type="hidden" name="reminderId" value={reminder.id} /> : null}
+          <h2>Gidilecek adres</h2>
+          {c.addresses.map((a, i) => (
+            <label key={a.id} className="chk" style={{ display: "flex" }}>
+              <input type="radio" name="addressId" value={a.id} defaultChecked={reminder?.addressId ? reminder.addressId === a.id : i === 0} />
+              <b>{a.isPrimary ? "Ana adres" : a.label ?? "Adres"}</b> {addressLine(a)}
+            </label>
+          ))}
+          <label className="chk" style={{ display: "flex" }}><input type="radio" name="addressId" value="NEW" defaultChecked={c.addresses.length === 0} /> Yeni adres gir — müşteriye yeni adres ekler ve işi oraya yönlendirir</label>
+          <details style={{ margin: "6px 0 12px" }}><summary className="small">Yeni adres alanları</summary><AddressFields /></details>
+
+          <div className="form-grid">
+            <F label="Hizmet *">
+              <select name="serviceId" required defaultValue={defaultService?.id ?? ""}>
+                <option value="">Seçin</option>
+                {services.map((s) => <option key={s.id} value={s.id}>{s.name}{s.needsTargetAddress ? " (nakil / devir)" : ""}</option>)}
+              </select>
+            </F>
+            <F label="Cihaz">
+              <select name="customerDeviceId" defaultValue="">
+                <option value="">{c.devices.length ? "Seçin" : "Müşteride kayıtlı cihaz yok"}</option>
+                {c.devices.map((dv) => <option key={dv.id} value={dv.id}>{dv.label}{dv.serialNo ? ` · ${dv.serialNo}` : ""}</option>)}
+              </select>
+            </F>
+            <F label="Teknisyen">
+              <select name="technicianId" defaultValue="" disabled={!can(u, "workorders.assign")}>
+                <option value="">Atanmamış (merkez)</option>
+                {techs.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+              </select>
+            </F>
+            <F label="Satıcı (iş başına prim alacak kişi)">
+              <select name="sellerId" defaultValue={u.id}>
+                <option value="NONE">Yok</option>
+                {sel.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+              </select>
+            </F>
+            <F label="Kayıt tarihi"><input disabled value={dt(new Date())} /></F>
+            <F label="Planlanan tarih *"><QuickDate name="scheduledAt" required defaultValue={reminder ? isoDate(reminder.dueDate) : isoDate(new Date(Date.now() + 86400000))} /></F>
+            <F label="Açıklama" wide><textarea name="description" placeholder="Arıza, istek, randevu notu" defaultValue={reminder?.note ?? ""} /></F>
+          </div>
+          <label className="chk"><input type="checkbox" name="addServiceItem" defaultChecked /> Hizmetin tanımlı fiyatı varsa ilk kalem olarak ekle</label>
+
+          {nakil.length ? (
+            <details style={{ marginTop: 12 }}>
+              <summary><b>Nakil / devir:</b> yeni montaj adresi (hizmet "Yeni adres istesin" ise zorunlu)</summary>
+              {c.addresses.map((a) => (
+                <label key={a.id} className="chk" style={{ display: "flex" }}><input type="radio" name="targetAddressId" value={a.id} /> {a.isPrimary ? "Ana adres" : a.label ?? "Adres"} — {addressLine(a)}</label>
+              ))}
+              <label className="chk" style={{ display: "flex" }}><input type="radio" name="targetAddressId" value="NEW" /> Yeni montaj adresi gir</label>
+              <F label="Adres adı"><input name="t_label" placeholder="Yeni ev" /></F>
+              <AddressFields prefix="t_" />
+            </details>
+          ) : null}
+          <div style={{ marginTop: 14 }}><Submit className="primary">İş emri oluştur</Submit></div>
+        </form>
+      ) : null}
+    </>
+  );
+}

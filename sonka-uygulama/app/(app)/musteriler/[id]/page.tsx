@@ -1,0 +1,288 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { requirePerm, can } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { receivables } from "@/lib/ledger";
+import { addMonths, d, dt, isoDate, n, showPhone, tl } from "@/lib/format";
+import { getSetting } from "@/lib/settings";
+import { PageHead, Card, Table, WoBadge, Empty, Badge, F } from "@/components/ui";
+import { Submit } from "@/components/client";
+import { PinPicker } from "@/components/map";
+import { AddressFields, addressLine } from "@/components/address";
+import {
+  addCustomerDevice, addCustomerNote, deleteCustomerDevice, deleteCustomerNote,
+  removeCustomerAddress, saveAddressPin, setPrimaryAddress, updateCustomerAddress,
+} from "@/app/actions/customers";
+import { TaskForm } from "../../gorevler/task-form";
+import { addMaintenanceCallNote, addReminder, changeReminderDate, closeReminder, convertReminder } from "@/app/actions/maintenance";
+import { MAINT_RESULT } from "@/lib/maintQuery";
+
+const GEO: Record<string, string> = { EXACT: "Tam konum", STREET: "Sokak düzeyinde", NEIGHBORHOOD: "Mahalle düzeyinde (yaklaşık)", DISTRICT: "İlçe düzeyinde (yaklaşık)", NONE: "Konum yok" };
+
+export default async function MusteriKarti({ params }: { params: Promise<{ id: string }> }) {
+  const u = await requirePerm("customers.view");
+  const { id } = await params;
+  const c = await db.customer.findUnique({
+    where: { id },
+    include: {
+      partner: true,
+      addresses: { where: { deletedAt: null }, orderBy: [{ isPrimary: "desc" }] },
+      devices: { orderBy: { createdAt: "desc" } },
+      notes: { orderBy: { createdAt: "desc" }, include: { author: true } },
+      workOrders: { orderBy: { createdAt: "desc" }, include: { service: true, items: true, payments: { where: { reversedAt: null, method: { not: "OPEN" } } } } },
+      reminders: { orderBy: { dueDate: "desc" }, include: { callNotes: { orderBy: { createdAt: "desc" } } } },
+      tasks: { where: { status: "OPEN" }, orderBy: { dueAt: "asc" }, include: { assignedTo: true } },
+      rentals: { orderBy: { startDate: "desc" } },
+      sales: { orderBy: { createdAt: "desc" }, include: { seller: true, lines: { include: { product: true } }, payments: { where: { reversedAt: null, method: { not: "OPEN" } } } } },
+      projects: { orderBy: { startDate: "desc" }, include: { items: true, collections: true } },
+      invoices: { orderBy: { createdAt: "desc" } },
+    },
+  });
+  if (!c || c.deletedAt) notFound();
+  const [company, rec, products, users, services] = await Promise.all([
+    getSetting<string>("companyName", "Firma"),
+    receivables({ customerId: id }),
+    db.product.findMany({ where: { deletedAt: null }, select: { name: true }, take: 500 }),
+    db.user.findMany({ where: { isActive: true }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    db.service.findMany({ where: { active: true }, select: { id: true, name: true, maintenanceMonths: true }, orderBy: { name: "asc" } }),
+  ]);
+  const prim = c.addresses.find((a) => a.isPrimary) ?? c.addresses[0];
+  const lastWo = c.workOrders[0];
+  const openReminder = c.reminders.find((r) => r.status === "OPEN");
+  const lastMaint = c.workOrders.find((w) => w.status === "COMPLETED" || w.status === "DONE");
+  const periodSvc = await db.service.findFirst({ where: { maintenanceMonths: { not: null }, workOrders: { some: { customerId: id } } }, select: { maintenanceMonths: true, name: true } });
+  const period = periodSvc?.maintenanceMonths ?? null;
+  const converted = c.reminders.filter((r) => r.status === "CONVERTED").length;
+  const group = c.partner?.name ?? company;
+
+  return (
+    <>
+      <PageHead title={c.name} sub={`Müşteri No ${c.customerNo ?? "—"} · ${group}`}>
+        {can(u, "audit.view") ? <Link className="btn" href={`/ayarlar/islem-gecmisi?musteri=${c.id}`}>İşlem geçmişi</Link> : null}
+      </PageHead>
+
+      {rec.total > 0 ? <div className="warnbox">Bu müşterinin <b>{tl(rec.total)}</b> kalan alacağı var.</div> : null}
+
+      <Card>
+        <div className="grid g3">
+          <div className="kv">
+            <div>Müşteri No</div><div>{c.customerNo ?? "—"}</div>
+            <div>Ad Soyad</div><div>{c.name}</div>
+            <div>Müşteri tipi</div><div>{c.isCompany ? `Kurumsal${c.companyTitle ? " · " + c.companyTitle : ""}` : "Bireysel"}</div>
+            <div>GSM</div><div>{c.phone ? <a href={`tel:0${c.phone}`}>{showPhone(c.phone)}</a> : "—"}</div>
+            <div>Telefon 2</div><div>{showPhone(c.phone2)}</div>
+            <div>E-posta</div><div>{c.email ?? "—"}</div>
+          </div>
+          <div className="kv">
+            <div>Vergi Dairesi</div><div>{c.taxOffice ?? "—"}</div>
+            <div>Vergi No</div><div>{c.taxNumber ?? "—"}</div>
+            <div>TC Kimlik No</div><div>{c.nationalId ?? "—"}</div>
+            <div>Müşteri grubu</div><div>{group}</div>
+            <div>Kayıt tarihi</div><div>{d(c.createdAt)}</div>
+            <div>İl / İlçe</div><div>{prim ? `${prim.city} / ${prim.district}` : "—"}</div>
+          </div>
+          <div className="kv">
+            <div>Adres</div><div>{addressLine(prim)}</div>
+            <div>Adres tarifi</div><div>{prim?.addressNote ?? "—"}</div>
+            <div>Toplam iş emri</div><div>{c.workOrders.length}</div>
+            <div>Son iş emri</div><div>{lastWo ? d(lastWo.createdAt) : "—"}</div>
+            <div>Kalan alacak</div><div>{tl(rec.total)}</div>
+            <div>Cihaz sayısı</div><div>{c.devices.length}</div>
+            <div>Notlar</div><div>{c.notesText ?? "—"}</div>
+          </div>
+        </div>
+        <div className="actions" style={{ marginTop: 12 }}>
+          {can(u, "customers.edit") ? <Link className="btn" href={`/musteriler/${c.id}/duzenle`}>Müşteriyi Düzenle</Link> : null}
+          {can(u, "workorders.create") ? <Link className="btn primary" href={`/is-emirleri/yeni?customerId=${c.id}`}>Yeni İş Emri</Link> : null}
+          {can(u, "sales.pos") && !c.deletedAt ? <Link className="btn" href={`/satis/yeni?customerId=${c.id}`}>Satış yap</Link> : null}
+          <a className="btn" href="#is-emirleri">İş Emirleri</a>
+          <a className="btn" href="#periyodik-bakim">Periyodik Bakım</a>
+          <a className="btn" href="#gorevler">Görevler</a>
+          <a className="btn" href="#cihazlar">Cihazlar</a>
+          <a className="btn" href="#adresler">Adresler</a>
+          {c.phone ? <a className="btn" href={`https://wa.me/90${c.phone}`} target="_blank" rel="noreferrer">WhatsApp</a> : null}
+        </div>
+      </Card>
+
+      <Card title="Müşteri notları">
+        <form action={addCustomerNote} className="inline" style={{ marginBottom: 8 }}>
+          <input type="hidden" name="customerId" value={c.id} />
+          <input name="text" required placeholder="ör. çok titiz, randevuya mutlaka önceden arayın" style={{ minWidth: 360 }} />
+          <Submit>Not ekle</Submit>
+        </form>
+        {c.notes.length === 0 ? <Empty>Henüz not yok</Empty> : c.notes.map((nt) => (
+          <div key={nt.id} className="inline" style={{ padding: "4px 0", borderBottom: "1px solid var(--line)", width: "100%" }}>
+            <span style={{ flex: 1 }}>{nt.text} <span className="small muted">· {nt.author.name} · {dt(nt.createdAt)}</span></span>
+            {u.isSuper ? <form action={deleteCustomerNote}><input type="hidden" name="id" value={nt.id} /><Submit className="sm danger" confirm="Not silinsin mi?">Sil</Submit></form> : null}
+          </div>
+        ))}
+      </Card>
+
+      <Card title="İş emirleri" id="is-emirleri">
+        {c.workOrders.length === 0 ? <Empty>Bu müşteriye iş emri açılmamış.</Empty> : (
+          <Table head={["İş emri no", "Kayıt tarihi", "Müşteri grubu", "Planlanan tarih", "Tutar", "Yapılan işlemler", "Durum", "Kalan alacak"]} foot={`${c.workOrders.length} kayıt`}>
+            {c.workOrders.map((w) => {
+              const paid = w.payments.reduce((s, p) => s + n(p.amount), 0);
+              const rem = ["DONE", "COMPLETED"].includes(w.status) ? n(w.totalAmount) - paid : 0;
+              return (
+                <tr key={w.id}>
+                  <td><Link href={`/is-emirleri/${w.id}`}>#{w.orderNo}</Link></td>
+                  <td>{d(w.createdAt)}</td><td>{group}</td><td>{d(w.scheduledAt)}</td><td className="r">{tl(w.totalAmount)}</td>
+                  <td>{[w.service.name, ...w.items.map((i) => i.name)].slice(0, 4).map((x, i) => <Badge key={i}>{x}</Badge>)}</td>
+                  <td><WoBadge status={w.status} /></td><td className="r">{rem > 0 ? tl(rem) : "—"}</td>
+                </tr>
+              );
+            })}
+          </Table>
+        )}
+      </Card>
+
+      <Card title="Periyodik bakım" id="periyodik-bakim">
+        <div className="grid g4">
+          <div className="stat"><div className="l">Son bakım</div><div>{lastMaint ? d(lastMaint.doneAt ?? lastMaint.createdAt) : "Kayıt yok"}</div></div>
+          <div className="stat"><div className="l">Sonraki bakım</div><div>{openReminder ? d(openReminder.dueDate) : "Planlanmamış"}</div></div>
+          <div className="stat"><div className="l">Bakım periyodu</div><div>{period ? `${period} ay — hizmet ayarından gelir` : "—"}</div></div>
+          <div className="stat"><div className="l">Toplam bakım</div><div>{c.reminders.length} · {converted} hatırlatma işe dönüştü</div></div>
+        </div>
+        {can(u, "maintenance.manage") ? c.reminders.filter((r) => r.status === "OPEN").map((r) => (
+          <div key={r.id} className="card" style={{ marginTop: 10 }}>
+            <div className="row-between"><b>Bakım {d(r.dueDate)}</b><span className="small muted">{c.addresses.find((a) => a.id === r.addressId)?.district ?? ""}{r.note ? ` · ${r.note}` : ""}</span></div>
+            {r.callNotes.length ? <div className="small">{r.callNotes.map((cn) => <div key={cn.id}>{dt(cn.createdAt)} · <b>{MAINT_RESULT[cn.result]}</b>{cn.note ? ` · ${cn.note}` : ""}</div>)}</div> : <div className="small muted">Henüz görüşme notu yok.</div>}
+            <details><summary>Görüşme notu ekle</summary>
+              <form action={addMaintenanceCallNote} className="inline">
+                <input type="hidden" name="id" value={r.id} />
+                <select name="result" required defaultValue=""><option value="" disabled>Sonuç</option>{Object.entries(MAINT_RESULT).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+                <input name="note" placeholder="Not" />
+                <label className="f">Tekrar ara<input type="datetime-local" name="callbackAt" /></label>
+                <Submit>Notu kaydet</Submit>
+              </form>
+            </details>
+            <details><summary>Müşteri alacak · iş emrine dönüştür</summary>
+              <form action={convertReminder} className="inline">
+                <input type="hidden" name="id" value={r.id} />
+                <label className="f">Planlanan tarih<input type="date" name="scheduledAt" required defaultValue={isoDate(new Date(Date.now() + 86400000))} /></label>
+                <label className="f">Hizmet<select name="serviceId" required defaultValue={services.find((x) => x.maintenanceMonths)?.id}>{services.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
+                <label className="f">Açıklama<input name="description" defaultValue="Periyodik bakım" /></label>
+                <Submit className="primary">İş emrine dönüştür</Submit>
+              </form>
+            </details>
+            <details><summary>Tarihi değiştir</summary>
+              <form action={changeReminderDate} className="inline"><input type="hidden" name="id" value={r.id} /><input type="date" name="dueDate" required defaultValue={isoDate(r.dueDate)} /><Submit>Kaydet</Submit></form>
+            </details>
+            <details><summary>Hatırlatmayı kapat</summary>
+              <form action={closeReminder} className="inline"><input type="hidden" name="id" value={r.id} /><input name="reason" required placeholder="Sebep (ör. cihazı söktürdü)" /><Submit className="danger">Kapat</Submit></form>
+            </details>
+          </div>
+        )) : null}
+        {can(u, "maintenance.manage") && !c.partnerId ? (
+          <details style={{ marginTop: 10 }}><summary>{openReminder ? "Yeni bakım tarihi ekle (aynı adresteki açık hatırlatmanın yerine geçer)" : "Bakım hatırlatması ekle"}</summary>
+          <form action={addReminder} className="inline">
+            <input type="hidden" name="customerId" value={c.id} />
+            <label className="f">Bakım tarihi<input type="date" name="dueDate" required defaultValue={isoDate(addMonths(new Date(), period ?? 6))} /></label>
+            <label className="f">Adres<select name="addressId">{c.addresses.map((a) => <option key={a.id} value={a.id}>{a.isPrimary ? "Ana adres" : a.label ?? "Adres"}</option>)}</select></label>
+            <label className="f">Not<input name="note" placeholder="Müşteri Mart'ta istiyor" /></label>
+            <Submit>Hatırlatma ekle</Submit>
+          </form>
+          </details>
+        ) : null}
+      </Card>
+
+      <Card title="Projeler" right={can(u, "projects.manage") ? <Link className="btn sm" href={`/projeler/yeni?customerId=${c.id}`}>Proje oluştur</Link> : null}>
+        {c.projects.length === 0 ? <Empty>Proje yok.</Empty> : (
+          <Table head={["Proje", "Başlangıç", "Durum"]}>
+            {c.projects.map((p) => <tr key={p.id}><td><Link href={`/projeler/${p.id}`}>{p.code ?? ""} {p.name}</Link></td><td>{d(p.startDate)}</td><td>{p.status === "DEVAM" ? "Devam ediyor" : p.status === "TAMAMLANDI" ? "Tamamlandı" : "İptal"}</td></tr>)}
+          </Table>
+        )}
+      </Card>
+
+      <Card title="Görevler ve hatırlatmalar" id="gorevler">
+        {c.tasks.length === 0 ? <Empty>Bu müşteri için açık görev yok.</Empty> : c.tasks.map((t) => (
+          <div key={t.id} className="small">{dt(t.dueAt)} · <Link href={`/gorevler/${t.id}`}><b>{t.title}</b></Link> · {t.assignedTo.name}{t.note ? ` · ${t.note}` : ""}</div>
+        ))}
+        {can(u, "tasks.own", "tasks.all") ? <div style={{ marginTop: 10 }}><TaskForm customerId={c.id} users={users} meId={u.id} canAll={can(u, "tasks.all")} /></div> : null}
+      </Card>
+
+      <Card title="Kiralamalar" right={can(u, "rentals.manage") ? <Link className="btn sm" href={`/kiralama/yeni?customerId=${c.id}`}>Kiralama sözleşmesi ekle</Link> : null}>
+        {c.rentals.length === 0 ? <Empty>Kiralama sözleşmesi yok.</Empty> : c.rentals.map((r) => (
+          <div key={r.id}><Link href={`/kiralama/${r.id}`}>Sözleşme {r.contractNo ?? ""}</Link> · {d(r.startDate)} · {r.months} ay · {tl(r.monthlyAmount)}/ay · {r.status === "ACTIVE" ? "Aktif" : r.status === "ENDED" ? "Sona erdi" : "İptal"}</div>
+        ))}
+      </Card>
+
+      <Card title="Cihazlar" id="cihazlar">
+        {c.devices.length === 0 ? <Empty>Cihaz yok</Empty> : (
+          <Table head={["Cihaz", "Seri no", "Eklenme", ""]}>
+            {c.devices.map((dv) => (
+              <tr key={dv.id}>
+                <td>{dv.label}</td><td>{dv.serialNo ?? "—"}</td><td>{d(dv.createdAt)}{dv.saleId ? " · satıştan" : ""}</td>
+                <td>{can(u, "customers.deleteSub") ? <form action={deleteCustomerDevice}><input type="hidden" name="id" value={dv.id} /><Submit className="sm danger" confirm="Cihaz silinsin mi?">Sil</Submit></form> : null}</td>
+              </tr>
+            ))}
+          </Table>
+        )}
+        {can(u, "customers.edit") ? (
+          <form action={addCustomerDevice} className="inline" style={{ marginTop: 10 }}>
+            <input type="hidden" name="customerId" value={c.id} />
+            <label className="f">Cihaz<input name="label" list="dl-cihaz" required placeholder="Ürünlerden seçin ya da yazın" /></label>
+            <label className="f">Seri numarası<input name="serialNo" /></label>
+            <label className="chk"><input type="checkbox" name="autoSerial" /> Otomatik üret</label>
+            <Submit>Cihaz ekle</Submit>
+            <datalist id="dl-cihaz">{products.map((p) => <option key={p.name} value={p.name} />)}</datalist>
+          </form>
+        ) : null}
+      </Card>
+
+      <Card title="Adresler" id="adresler">
+        {c.addresses.map((a) => (
+          <div key={a.id} style={{ padding: "8px 0", borderBottom: "1px solid var(--line)" }}>
+            <div className="inline">
+              <b>{a.isPrimary ? "Ana adres" : a.label ?? "Adres"}</b>
+              <span>{addressLine(a)}</span>
+              <Badge kind={a.geoPrecision === "EXACT" ? "ok" : undefined}>{GEO[a.geoPrecision]}</Badge>
+              {a.lat && a.lng ? <a className="small" target="_blank" rel="noreferrer" href={`https://www.google.com/maps/dir/?api=1&destination=${a.lat},${a.lng}`}>Yol tarifi</a> : null}
+              {!a.isPrimary && can(u, "customers.edit") ? <form action={setPrimaryAddress}><input type="hidden" name="id" value={a.id} /><Submit className="sm">Ana adres yap</Submit></form> : null}
+              {!a.isPrimary && can(u, "customers.deleteSub") ? <form action={removeCustomerAddress}><input type="hidden" name="id" value={a.id} /><Submit className="sm danger" confirm="Adres silinsin mi? Eski işlerde görünmeye devam eder.">Sil</Submit></form> : null}
+            </div>
+            {can(u, "customers.edit") ? (
+              <form action={saveAddressPin} className="inline small" style={{ marginTop: 6 }}>
+                <input type="hidden" name="id" value={a.id} />
+                <details style={{ width: "100%" }}>
+                  <summary>Haritadaki konum</summary>
+                  <PinPicker lat={a.lat} lng={a.lng} />
+                  <Submit className="sm">Konumu kaydet</Submit>
+                </details>
+              </form>
+            ) : null}
+          </div>
+        ))}
+        {can(u, "customers.edit") ? (
+          <details style={{ marginTop: 10 }}>
+            <summary>Yeni adres ekle</summary>
+            <form action={updateCustomerAddress} style={{ marginTop: 8 }}>
+              <input type="hidden" name="customerId" value={c.id} />
+              <F label="Adres adı"><input name="label" placeholder="İş yeri, Yazlık, Annesinin evi" /></F>
+              <AddressFields required />
+              <Submit>Adresi ekle</Submit>
+            </form>
+          </details>
+        ) : null}
+      </Card>
+
+      <Card title="Satışlar" right={can(u, "sales.pos") ? <Link className="btn sm" href={`/satis/yeni?customerId=${c.id}`}>Satış yap</Link> : null}>
+        {c.sales.length === 0 ? <Empty>Satış yok.</Empty> : (
+          <Table head={["No", "Ürünler", "Toplam", "Kalan", "Satan"]}>
+            {c.sales.map((s) => {
+              const paid = s.payments.reduce((a, p) => a + n(p.amount), 0);
+              return <tr key={s.id}><td><Link href={`/satis/${s.id}`}>{s.saleNo}</Link></td><td>{s.lines.map((l) => l.product?.name ?? l.name ?? "").join(", ")}</td><td className="r">{tl(s.total)}</td><td className="r">{s.cancelledAt ? "İptal" : tl(n(s.total) - paid)}</td><td>{s.seller.name}</td></tr>;
+            })}
+          </Table>
+        )}
+      </Card>
+
+      <Card title={`Faturalar (${c.invoices.length})`} right={can(u, "invoice.draft", "invoice.issue") ? <Link className="btn sm" href={`/fatura/yeni?customerId=${c.id}`}>Yeni e-Fatura</Link> : null}>
+        {c.invoices.length === 0 ? <Empty>Bu müşteriye kesilmiş e-Fatura yok.</Empty> : c.invoices.map((iv) => <div key={iv.id}><Link href={`/fatura/${iv.id}`}>{iv.invoiceNo ?? "Taslak"}</Link> · {iv.kind === "EFATURA" ? "e-Fatura" : iv.kind === "EARSIV" ? "e-Arşiv" : ""} · {({ DRAFT: "Taslak", SENT: "Gönderildi", ERROR: "Hatalı", CANCELLED: "İptal" } as Record<string, string>)[iv.status]}{iv.environment === "TEST" ? " · TEST" : ""} · {d(iv.issuedAt ?? iv.createdAt)}</div>)}
+      </Card>
+    </>
+  );
+}
+
+export const dynamic = "force-dynamic";

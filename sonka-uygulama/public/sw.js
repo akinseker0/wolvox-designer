@@ -1,0 +1,40 @@
+// Servis çalışanı: saha ekranının internetsiz açılması ve telefon bildirimleri (03-teknisyen-saha.md).
+// Saha sayfası ve Next.js dosyaları ilk (internetli) açılışta önbelleğe alınır.
+const CACHE = "saha-v1";
+
+self.addEventListener("install", () => self.skipWaiting());
+self.addEventListener("activate", (e) => {
+  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+});
+
+self.addEventListener("fetch", (e) => {
+  const req = e.request;
+  if (req.method !== "GET") return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
+  // Next.js derlenmiş dosyaları: önce önbellek
+  if (url.pathname.startsWith("/_next/static/")) {
+    e.respondWith(caches.open(CACHE).then(async (c) => (await c.match(req)) || fetch(req).then((r) => { if (r.ok) c.put(req, r.clone()); return r; })));
+    return;
+  }
+  // Saha sayfası: önce ağ, yoksa önbellek
+  if (req.mode === "navigate" && url.pathname === "/saha") {
+    e.respondWith(fetch(req).then((r) => { if (r.ok && !r.redirected) caches.open(CACHE).then((c) => c.put("/saha", r.clone())); return r; })
+      .catch(() => caches.match("/saha").then((r) => r || caches.match("/offline.html"))));
+    return;
+  }
+  if (req.mode === "navigate") {
+    e.respondWith(fetch(req).catch(() => caches.match("/saha").then((r) => r || new Response("<meta charset=utf-8><p>İnternet yok. Saha ekranı için <a href=/saha>/saha</a> sayfasını açın.</p>", { headers: { "content-type": "text/html; charset=utf-8" } }))));
+  }
+});
+
+// Telefon bildirimi (Web Push). Gönderen taraf kopyada henüz bağlı değil.
+self.addEventListener("push", (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data && e.data.text() }; }
+  e.waitUntil(self.registration.showNotification(d.title || "Teknik Servis", { body: d.body || "", data: { url: d.url || "/" } }));
+});
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  e.waitUntil(self.clients.openWindow((e.notification.data && e.notification.data.url) || "/"));
+});
