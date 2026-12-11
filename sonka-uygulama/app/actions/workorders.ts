@@ -11,6 +11,7 @@ import { cashMove, centerCashboxId, nextOrderNo, paymentTarget, recalcWorkOrder,
 import { canSee, EVENT, isOwnOpen, OPEN, snapshotOf, syncAllItems, syncItemStock } from "@/lib/wo";
 import { readAddress } from "@/components/address";
 import { removeUpload, saveUpload } from "@/lib/upload";
+import { finishWork } from "@/lib/finishWork";
 
 type Tx = Prisma.TransactionClient;
 const MAX_PHOTOS = 4;
@@ -354,52 +355,7 @@ export async function deleteWorkOrderPhoto(fd: FormData) {
 
 export async function markWorkDone(fd: FormData) {
   const me = await requireUser();
-  const id = str(fd, "id");
-  await attempt(async () => {
-    const wo = await guardSee(me, id);
-    if (!OPEN.includes(wo.status)) throw new UserError("Bu iş zaten kapatılmış");
-    if (!isOwnOpen(me, wo) && !can(me, "workorders.complete", "workorders.edit")) throw new UserError("Bu işi bitirme yetkiniz yok");
-    const photos = await db.workOrderPhoto.count({ where: { workOrderId: id } });
-    if (photos < 1) throw new UserError("İşi bitirmek için en az 1 fotoğraf ekleyin");
-    const total = n(wo.totalAmount);
-    const paid = await woPaid(db, id);
-    const due = Math.max(0, Math.round((total - paid) * 100) / 100);
-    const cash = num(fd, "collectedAmount");
-    if (cash < 0) throw new UserError("Tutar negatif olamaz");
-    if (cash - due > 0.009) throw new UserError(`Alınan nakit, alınacak tutardan (${tl(due)}) fazla olamaz`);
-    const rest = Math.round((due - cash) * 100) / 100;
-    const rm = str(fd, "remainderMethod");
-    const partnerJob = !!wo.partnerId;
-    let remainderMethod: PaymentMethod | null = null;
-    if (rest > 0.009) {
-      if (partnerJob) remainderMethod = "OPEN";
-      else if (rm === "TRANSFER" || rm === "CARD" || rm === "OPEN") remainderMethod = rm;
-      else throw new UserError(`Kalan ${tl(rest)} için ödeme şeklini seçin`);
-    }
-    const gpsLat = optNum(fd, "gpsLat"), gpsLng = optNum(fd, "gpsLng"), gpsAccuracy = optNum(fd, "gpsAccuracy");
-    await db.$transaction(async (tx) => {
-      if (cash > 0) {
-        const cashboxId = wo.technicianId ? await techCashboxId(tx, wo.technicianId) : await centerCashboxId(tx);
-        const p = await tx.payment.create({ data: { workOrderId: id, amount: cash, method: "CASH", cashboxId, createdById: me.id, note: `${wo.orderNo} tahsilat (nakit)` } });
-        await cashMove(tx, { cashboxId, amount: cash, method: "CASH", kind: "TAHSILAT", refType: "WorkOrder", refId: id, note: `#${wo.orderNo} tahsilat (nakit)`, userId: me.id });
-        void p;
-      }
-      await tx.workOrder.update({
-        where: { id },
-        data: { status: "DONE", doneAt: new Date(), remainderMethod, closeNote: optStr(fd, "closeNote"), gpsLat, gpsLng, gpsAccuracy, technicianId: wo.technicianId ?? (can(me, "staff.technician") ? me.id : null) },
-      });
-      if (gpsLat && gpsLng && fd.get("saveToCustomer") === "on" && wo.addressId) {
-        await tx.customerAddress.update({ where: { id: wo.addressId }, data: { lat: gpsLat, lng: gpsLng, geoPrecision: "EXACT", geoSource: "TECHNICIAN" } });
-      }
-      // Nakil / devir: cihaz ve açık bakım hatırlatmaları yeni adrese geçer
-      if (wo.service.needsTargetAddress && wo.targetAddressId) {
-        await tx.customerDevice.updateMany({ where: { customerId: wo.customerId, ...(wo.customerDeviceId ? { id: wo.customerDeviceId } : { addressId: wo.addressId }) }, data: { addressId: wo.targetAddressId } });
-        await tx.maintenanceReminder.updateMany({ where: { customerId: wo.customerId, status: "OPEN", addressId: wo.addressId }, data: { addressId: wo.targetAddressId } });
-      }
-      const parts = [cash > 0 ? `Nakit ${tl(cash)} alındı` : null, rest > 0.009 ? `Kalan ${tl(rest)} · ${partnerJob ? "partner tahsil edecek" : { TRANSFER: "Havale", CARD: "Kredi kartı", OPEN: "Açık hesap" }[remainderMethod!]}` : null];
-      await woEvent(tx, id, me.id, EVENT.DONE, parts.filter(Boolean).join(" · ") || null);
-    });
-  });
+  await attempt(() => finishWork(me, fd));
   return done("İş bitirildi");
 }
 

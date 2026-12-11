@@ -123,3 +123,4 @@
 /ayarlar/veri-silme
 /ayarlar/partnerler
 /ayarlar/partnerler/yeni
+/saha

@@ -98,6 +98,15 @@ entegrasyon veya bazı işlemler henüz bağlı değil · **Yok** = henüz yazı
 - Taslak: entegrasyonların hiçbiri dış servise bağlanmıyor (SMS, e-posta, e-Fatura, ödeme linki, haritalar istek göndermez; "Bağlantıyı test et" yok); giriş güvenliği anahtarları kaydediliyor ama girişte SMS kodu / doğrulama uygulaması sorulmuyor; Yedekleme ve Toplu veri silme yalnız açıklama ve kayıt sayısı gösteriyor (geri dönüşü olmayan işlemler bilerek eklenmedi); menüde simge seçimi ve alt menü taşıma yok; Kılavuz sayfası boş; Partner rolündeki kullanıcının partner ekranı yok.
 - Çıkarım: il / ilçe / mahalle zincirli listeleri yerine il listesi + ilçe ve mahalle önerileri (Türkiye adres verisi yok); kullanıcı silmede "kaydı var" kontrolü, veritabanının ilişki engeline göre yapılıyor; teknisyen kasası ve deposu rol "Saha personeli" yetkisi taşıyorsa açılıyor; özel rol kodu addan üretiliyor.
 
+## Saha ekranı, internetsiz (03)
+
+- **Yapıldı:** `/saha` sayfası. İş listesi telefona (localStorage) kaydedilir; internet yokken de açılır, işler kapatılır. Kapatılan iş fotoğraflarıyla birlikte telefonda (IndexedDB) sıraya girer, internet gelince, sayfa açılınca ve 30 saniyede bir sırayla gönderilir. "Sırada", "Gönderilemedi" + sebep, "Tekrar dene", "Telefondan sil" gösterilir. Kartta Ara, Yol tarifi, İŞİ BİTİR; kapatma formunda nakit, kalan ödeme şekli, fotoğraf türü ve dosyası, not, konum kaydı var.
+- İş kapatma kuralları iş emirleri ekranıyla aynı yerden çalışır (`lib/finishWork.ts`): nakit ≤ alınacak tutar, en az 1 en çok 4 fotoğraf, kalan için ödeme şekli (partner işinde açık), teknisyen kasasına nakit, konum, nakil işinde cihaz ve hatırlatma taşıma.
+- `GET /api/saha/liste` (teknisyenin atanmış ve ertelenmiş işleri) ve `POST /api/saha/bitir`. Aynı iş ikinci kez gönderilirse (internet kopup tekrar denendiğinde) hata vermez, "zaten bitti" döner.
+- `public/sw.js` (servis çalışanı): saha sayfası önce ağdan, yoksa telefondaki kopyadan; Next.js dosyaları önbellekten. `manifest.webmanifest`, `offline.html`, düz renkli yer tutucu simgeler.
+- **Taslak / eksik:** Telefon bildirimi (Web Push) için yalnızca alıcı taraf var, gönderen taraf ve abonelik kaydı yok. Simgeler gerçek logo değil. Bu ekranda ürün ekleme yok (belgedeki gibi). Oturum süresi dolmuşsa sıradaki işler "Oturum kapanmış" uyarısıyla bekler, yeniden giriş gerekir. Ekran gerçek telefonda denenmedi; API ve sayfa sunucuda denendi.
+- **Tahmin:** Sıranın otomatik gönderim aralığı (30 sn), sunucu hatasında (5xx) bekleyip yeniden deneme, iş kuralı hatasında (422) "Gönderilemedi" olarak durdurma bizim kararımız.
+
 ## Görünüm
 - Yapıldı: üç görünüm (Klasik varsayılan, Modern, Renkli). Renkler, yazı boyları, boşluklar ve köşe yuvarlaklıkları canlı sitenin hesaplanmış stillerinden ölçüldü (yalnız okunarak, hiçbir şey kaydedilmeden). Yazı tipi Geist, kök yazı 15px.
 - Yapıldı: koyu sol menü ve alt menüler, mavi üst çubuk (arama, kılavuz, şube, dolar kuru, görünüm seçici, kullanıcı), açık sayfa sekmeleri, üst kenarı renkli kartlar, renkli sayaç kutuları (ana sayfa, finans, müşteriler, periyodik bakım, partner stoğu), hap biçimli alt sekmeler, durum rozetleri.

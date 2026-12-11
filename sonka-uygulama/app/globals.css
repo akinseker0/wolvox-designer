@@ -264,3 +264,6 @@ body.skin-RENKLI .badge { border-radius: 999px; }
 .perm input { margin-top: 3px; }
 td.c, th.c { text-align: center; }
 .audit details { border-bottom: 1px solid var(--line); padding: 6px 0; } .audit summary { font-weight: 400; }
+.saha-bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.saha-job { display: flex; flex-direction: column; gap: 4px; }
+.saha-form { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 10px; }
