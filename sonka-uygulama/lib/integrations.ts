@@ -8,13 +8,23 @@ const smsFields: IntField[] = [
   { k: "password", label: "Şifre", secret: true },
   { k: "header", label: "Gönderici başlığı (SMS başlığı)" },
 ];
+// Belgesine ulaşılamayan sağlayıcılar: gönderim adresi sağlayıcının API belgesinden şablon olarak girilir.
+const tplFields: IntField[] = [
+  ...smsFields,
+  { k: "sendUrl", label: "Gönderim adresi şablonu", secret: true, hint: "Sağlayıcının HTTP API belgesindeki tam adres; yerine konanlar: {kullanici} {sifre} {baslik} {numaralar} {numaralar90} {mesaj}" },
+  { k: "okPattern", label: "Başarılı yanıt kalıbı", hint: "Başarılı gönderimde yanıtta geçen metin ya da düzenli ifade (belgeden)" },
+];
 
 export const INTEGRATIONS: IntDef[] = [
-  { key: "OZTEKCELL", slug: "oztek", label: "Öztekcell SMS", group: "SMS", desc: "Tek kişiye, toplu ve periyodik bakım SMS'leri. Aynı anda tek SMS sağlayıcısı aktif olur.", fields: smsFields },
-  { key: "NETGSM", slug: "netgsm", label: "NetGSM SMS", group: "SMS", desc: "SMS gönderimi. Aynı anda tek SMS sağlayıcısı aktif olur.", fields: smsFields },
-  { key: "VERIMOR", slug: "verimor", label: "Verimor SMS", group: "SMS", desc: "SMS gönderimi. Aynı anda tek SMS sağlayıcısı aktif olur.", fields: smsFields },
-  { key: "POSTAGUVERCINI", slug: "postaguvercini", label: "Posta Güvercini SMS", group: "SMS", desc: "SMS gönderimi. Aynı anda tek SMS sağlayıcısı aktif olur.", fields: smsFields },
-  { key: "ILETIMERKEZI", slug: "iletimerkezi", label: "İleti Merkezi SMS", group: "SMS", desc: "SMS gönderimi. Aynı anda tek SMS sağlayıcısı aktif olur.", fields: smsFields },
+  { key: "OZTEKCELL", slug: "oztek", label: "Öztekcell SMS", group: "SMS", desc: "Tek kişiye, toplu ve periyodik bakım SMS'leri. Aynı anda tek SMS sağlayıcısı aktif olur.", fields: tplFields },
+  { key: "NETGSM", slug: "netgsm", label: "NetGSM SMS", group: "SMS", desc: "SMS gönderimi. Aynı anda tek SMS sağlayıcısı aktif olur.",
+    fields: [{ k: "username", label: "Kullanıcı adı (abone no)", hint: "NetGSM panelindeki API kullanıcısı; panelde API erişimi ve sunucu IP izni açık olmalı" }, { k: "password", label: "API şifresi", secret: true }, { k: "header", label: "Gönderici başlığı (SMS başlığı)", hint: "Hesapta onaylı 3–11 karakter" }] },
+  { key: "VERIMOR", slug: "verimor", label: "Verimor SMS", group: "SMS", desc: "SMS gönderimi. Aynı anda tek SMS sağlayıcısı aktif olur.",
+    fields: [{ k: "username", label: "Hesap numarası", hint: "90 ile başlayan 12 haneli numara (ör. 90850…)" }, { k: "password", label: "API şifresi", secret: true, hint: "Verimor panelinde API için belirlenen şifre; sunucu IP'sine izin verilmeli" }, { k: "header", label: "Gönderici başlığı (boşsa hesaptaki ilk başlık)" }] },
+  { key: "POSTAGUVERCINI", slug: "postaguvercini", label: "Posta Güvercini SMS", group: "SMS", desc: "SMS gönderimi. Aynı anda tek SMS sağlayıcısı aktif olur.", fields: tplFields },
+  { key: "ILETIMERKEZI", slug: "iletimerkezi", label: "İleti Merkezi SMS", group: "SMS", desc: "SMS gönderimi. Aynı anda tek SMS sağlayıcısı aktif olur.",
+    fields: [{ k: "apiKey", label: "API anahtarı (key)", hint: "Panel → Ayarlar → Güvenlik → API erişimi" }, { k: "apiHash", label: "API hash", secret: true }, { k: "header", label: "Gönderici başlığı (SMS başlığı)" },
+      { k: "iys", label: "İYS", type: "select", options: [["0", "Bilgilendirme (İYS yok)"], ["1", "Ticari ileti (İYS kontrollü)"]], def: "0" }, { k: "iysList", label: "İYS alıcı tipi", type: "select", options: [["BIREYSEL", "Bireysel"], ["TACIR", "Tacir"]], def: "BIREYSEL" }] },
   { key: "TURKCELL_EFATURA", slug: "turkcell", label: "Turkcell e-Fatura", group: "Fatura", desc: "GİB listesine göre e-Fatura / e-Arşiv otomatik seçilir; kesilen faturadaki ürünler stoktan düşer.", testMode: "Test ortamı",
     fields: [{ k: "testApiKey", label: "Test API anahtarı", secret: true }, { k: "liveApiKey", label: "Canlı API anahtarı", secret: true }, { k: "lowCreditThreshold", label: "Kontör uyarı sınırı", type: "number", def: "50" }] },
   { key: "ODEAL_EFATURA", slug: "odeal", label: "Ödeal e-Fatura", group: "Fatura", desc: "Tamamlanan iş Ödeal POS'a sepet olarak gider; cihazda onaylanınca fatura kesilir, fatura no iş emrine işlenir.",

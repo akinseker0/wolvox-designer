@@ -8,6 +8,9 @@ import { attempt, done, fail, UserError } from "@/lib/action";
 import { optStr, parseDate, str } from "@/lib/format";
 import { nextOrderNo, woEvent } from "@/lib/ledger";
 import { EVENT, snapshotOf } from "@/lib/wo";
+import { bounds, maintWhere, type MaintFilter } from "@/lib/maintQuery";
+import { activeSms, deliverSms, type Outgoing } from "@/lib/sms/deliver";
+import { basicVars } from "@/lib/sms/render";
 
 const RESULTS: MaintenanceCallResult[] = ["ULASILAMADI", "DUSUNECEK", "ISTEMIYOR", "ALACAK"];
 
@@ -122,9 +125,32 @@ export async function convertReminder(fd: FormData) {
   return done("İş emri oluşturuldu ve merkeze düştü", `/is-emirleri/${id}`);
 }
 
-/** Toplu bakım SMS'i: SMS altyapısı bu kopyada bağlı değil (taslak) */
+/** Toplu bakım SMS'i: sayfadaki süzgeçle aynı liste (süzgeçsizken 30 gün içindekiler); numara başına bir SMS. */
 export async function sendMaintenanceSms(fd: FormData) {
-  await requirePerm("sms.send");
+  const me = await requirePerm("sms.send");
   if (fd.get("confirm") !== "on") return fail("Gönderimi onaylayın");
-  return fail("SMS altyapısı bu kopyada henüz bağlı değil; mesaj gönderilmedi");
+  const text = str(fd, "text");
+  if (!text) return fail("Mesajı yazın");
+  const active = await activeSms();
+  if (!active) return fail("SMS entegrasyonu aktif değil");
+  const f: MaintFilter = Object.fromEntries((["durum", "bas", "bit", "ilce", "not", "plan", "q"] as const).map((k) => [k, optStr(fd, k) ?? undefined]));
+  const filtered = Object.values(f).some(Boolean);
+  const { in30 } = bounds();
+  const rows = await db.maintenanceReminder.findMany({ where: filtered ? maintWhere(f) : { AND: [maintWhere(f), { dueDate: { lte: in30 } }] }, take: 600, select: { id: true, customer: { select: { id: true, name: true, phone: true } } } });
+  const seen = new Set<string>();
+  const render = await basicVars();
+  const items: (Outgoing & { rid: string })[] = [];
+  for (const r of rows) {
+    const p = r.customer.phone;
+    if (!p || !/^5\d{9}$/.test(p) || seen.has(p)) continue;
+    seen.add(p);
+    items.push({ to: p, text: render(text, r.customer.name), customerId: r.customer.id, rid: r.id });
+  }
+  if (!items.length) return fail("Listede cep telefonu olan müşteri yok");
+  const res = await deliverSms(items, { kind: "MAINTENANCE", sentById: me.id }, active);
+  const okSet = new Set(res.okTo);
+  if (okSet.size) await db.maintenanceReminder.updateMany({ where: { id: { in: items.filter((i) => okSet.has(i.to)).map((i) => i.rid) } }, data: { lastSmsAt: new Date() } });
+  await audit(me, "CREATE", "SmsLog", { label: `Bakım SMS'i: ${res.sent} gönderildi, ${res.failed} gönderilemedi` });
+  if (!res.sent) return fail(`SMS gönderilemedi: ${res.firstError ?? "bilinmeyen hata"}`);
+  return done(res.failed ? `${res.sent} SMS gönderildi, ${res.failed} gönderilemedi (${res.firstError})` : `${res.sent} SMS gönderildi`);
 }

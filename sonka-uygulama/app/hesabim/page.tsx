@@ -1,5 +1,5 @@
 // Müşteri portalı (17-musteri-portali-kilavuz.md): mobil öncelikli, personel menüsü yok.
-// Taslak: SMS ile kod gönderilmez; yalnız deneme numaraları .env'deki PORTAL_TEST_CODE ile girer. Kartla ödeme ve fatura PDF'i bağlı değil.
+// Giriş kodu etkin SMS sağlayıcısıyla gider; deneme numaraları PORTAL_TEST_CODE ile girer. Kartla ödeme ve fatura PDF'i bağlı değil.
 import type { Metadata } from "next";
 import Link from "next/link";
 import { db } from "@/lib/db";
@@ -76,6 +76,12 @@ function Login({ sp }: { sp: Record<string, string | undefined> }) {
           <label>Giriş kodu<input name="code" inputMode="numeric" autoComplete="one-time-code" required /></label>
           <button className="primary">Giriş yap</button>
           <Link href="/hesabim" style={MUTED}>Numarayı değiştir</Link>
+        </form>
+      )}
+      {no && (
+        <form action={portalRequestCode} style={{ marginTop: 8 }}>
+          <input type="hidden" name="phone" value={no} />
+          <button className="sm">Kodu tekrar gönder</button>
         </form>
       )}
     </section>

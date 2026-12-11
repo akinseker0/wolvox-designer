@@ -36,7 +36,7 @@ export default async function SmsGonder({ searchParams }: { searchParams: Promis
     <>
       <PageHead title="SMS gönder" sub={provider ? `Gönderen: ${provider.label} (firmanın gönderici başlığıyla)` : undefined} />
       <SmsNav active="/santral/sms" />
-      {!provider ? <SmsOff admin={can(u, "settings.integrations")} /> : <Stub>Sağlayıcı seçili görünüyor ama kopya SMS göndermez; “SMS gönder” denemeyi geçmişe “Gönderilemedi” olarak yazar.</Stub>}
+      {!provider ? <SmsOff admin={can(u, "settings.integrations")} />  : null}
       {provider ? (
         <>
           <div className="tabs">{tabs.map(([k, l]) => <Link key={k} href={`?mod=${k}`} className={mode === k ? "on" : ""}>{l}</Link>)}</div>
@@ -66,6 +66,7 @@ export default async function SmsGonder({ searchParams }: { searchParams: Promis
             </form>
             <form action={sendSms} className="form-grid">
               <input type="hidden" name="mode" value={mode} />
+              {mode !== "MANUAL" ? <><input type="hidden" name="grup" value={sp.grup ?? ""} /><input type="hidden" name="il" value={sp.il ?? ""} /><input type="hidden" name="ilce" value={sp.ilce ?? ""} /><input type="hidden" name="count" value={listed?.length ?? 0} /></> : null}
               {mode === "MANUAL" ? <><input type="hidden" name="customerId" value={picked?.id ?? ""} /><F label={picked ? "Farklı numara (boşsa müşterinin cebi)" : "Cep telefonu"}><input name="phone" placeholder="05xxxxxxxxx" /></F></> : null}
               <F label="Mesaj" wide><SmsText name="message" key={tpl?.id ?? "bos"} defaultValue={tpl?.body ?? ""} vars={BASIC_VARS} required /></F>
               {mode !== "MANUAL" ? <><p className="wide small muted">Ticari ileti içeren toplu mesajlar için alıcıların İYS onayı gerekir.</p><label className="wide inline"><input type="checkbox" name="confirm" /> {listed?.length ?? 0} kişiye gönderileceğini onaylıyorum</label></> : null}

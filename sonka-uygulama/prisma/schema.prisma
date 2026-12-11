@@ -1451,4 +1451,8 @@ model CustomerPortalOtp {
   phone     String
   codeHash  String
   expiresAt DateTime
+  attempts  Int      @default(0) // [KOPYA] yanlış kod denemesi (5'te geçersiz)
+  createdAt DateTime @default(now()) // [KOPYA] yeniden gönderme sınırı için
+
+  @@index([phone, createdAt])
 }

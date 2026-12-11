@@ -16,7 +16,7 @@ export default async function Entegrasyonlar() {
   return (
     <>
       <PageHead title="Entegrasyonlar" sub="Gizli bilgiler kaydedildikten sonra ekranda gösterilmez; değiştirmek için yeniden yazılır." />
-      <Stub>Bu ekranlar bağlantı bilgilerini saklıyor ama kopyada hiçbir dış servise bağlanmıyor: SMS, e-posta, e-Fatura, ödeme linki ve haritalar gerçek istek göndermez. "Bağlantıyı test et" de bu yüzden yok.</Stub>
+      <Stub>SMS sağlayıcıları gerçek istek gönderir (sağlayıcı sayfasında "Deneme SMS'i" var). E-posta, e-Fatura, ödeme linki ve haritalar ise bilgileri saklar ama kopyada dış servise bağlanmaz.</Stub>
       {groups.map((g) => (
         <Card key={g} title={g}>
           <div className="cards">

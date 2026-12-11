@@ -110,7 +110,7 @@ export default async function PeriyodikBakim({ searchParams }: { searchParams: P
               <label className="small"><input type="checkbox" name="confirm" /> {smsCount} kişiye gönderileceğini onaylıyorum</label>
               <Submit>{smsCount} kişiye gönder</Submit>
             </form>
-            <p className="small muted">SMS sağlayıcısı bu kopyada bağlı değil; gönderim yapılmaz.</p>
+            <p className="small muted">Değişkenler: {"{musteri}"} {"{firma}"} {"{firmatel}"} {"{hesabim}"}. Aynı numaraya bir kez gider.</p>
           </details>
         ) : null}
       </Card>

@@ -1,31 +1,63 @@
 "use server";
-// Müşteri portalı girişi. Gerçekte kod SMS ile gider; kopyada SMS bağlı değil, yalnız deneme numaraları
-// .env'deki PORTAL_TEST_CODE ile girebilir (tanımlı değilse deneme girişi kapalı).
+// Müşteri portalı girişi: kayıtlı cep no → SMS ile 6 haneli kod (5 dk geçerli, 5 yanlış denemede geçersiz).
+// Deneme numaraları (Otomatik SMS → Müşteri portalı deneme girişi) .env'deki PORTAL_TEST_CODE ile SMS'siz girer.
 import { redirect } from "next/navigation";
-import { timingSafeEqual } from "node:crypto";
+import { createHash, randomInt, timingSafeEqual } from "node:crypto";
 import { db } from "@/lib/db";
 import { normPhone, str } from "@/lib/format";
 import { clearPortal, setPortal } from "@/lib/portal";
+import { activeSms, deliverSms } from "@/lib/sms/deliver";
+import { basicVars } from "@/lib/sms/render";
 
 const back = (q: Record<string, string>) => redirect(`/hesabim?${new URLSearchParams(q).toString()}`);
+const hashOf = (phone: string, code: string) => createHash("sha256").update(`${process.env.AUTH_SECRET ?? ""}|portal|${phone}|${code}`).digest("hex");
+const same = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
+const testCode = async (phone: string) => {
+  const code = process.env.PORTAL_TEST_CODE ?? "";
+  return code && (await db.portalTestNumber.findUnique({ where: { phone } })) ? code : null;
+};
 
 export async function portalRequestCode(fd: FormData) {
   const phone = normPhone(str(fd, "phone"));
-  if (!phone || phone.length !== 10) return back({ hata: "Cep telefonunuzu 05xxxxxxxxx biçiminde yazın" });
+  if (!phone || !/^5\d{9}$/.test(phone)) return back({ hata: "Cep telefonunuzu 05xxxxxxxxx biçiminde yazın" });
   const n = await db.customer.count({ where: { deletedAt: null, OR: [{ phone }, { phone2: phone }] } });
   if (!n) return back({ hata: "Bu numaraya kayıtlı müşteri kalmadı" });
-  const test = await db.portalTestNumber.findUnique({ where: { phone } });
-  if (!test || !process.env.PORTAL_TEST_CODE) return back({ hata: "Giriş kodu SMS ile gönderilemedi: bu kopyada SMS bağlı değil" });
-  return back({ no: phone });
+  if (await testCode(phone)) return back({ no: phone });
+
+  const now = Date.now();
+  const recent = await db.customerPortalOtp.findMany({ where: { phone, createdAt: { gte: new Date(now - 3600_000) } }, select: { createdAt: true } });
+  if (recent.some((r) => +r.createdAt > now - 60_000)) return back({ no: phone, hata: "Yeni kod için bir dakika bekleyin" });
+  if (recent.length >= 5) return back({ hata: "Çok fazla kod istendi; bir saat sonra tekrar deneyin" });
+  const active = await activeSms();
+  if (!active) return back({ hata: "Giriş kodu gönderilemiyor: SMS bağlantısı kurulmamış. Lütfen firmayı arayın." });
+
+  const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
+  const otp = await db.customerPortalOtp.create({ data: { phone, codeHash: hashOf(phone, code), expiresAt: new Date(now + 5 * 60_000) } });
+  const render = await basicVars();
+  const r = await deliverSms([{ to: phone, text: render(`{firma} müşteri girişi kodunuz: ${code}. Kodu kimseyle paylaşmayın.`) }], { kind: "PORTAL_OTP" }, active);
+  if (!r.sent) {
+    await db.customerPortalOtp.delete({ where: { id: otp.id } });
+    return back({ hata: "Giriş kodu gönderilemedi; biraz sonra tekrar deneyin ya da firmayı arayın" });
+  }
+  return back({ no: phone, ok: "Kod SMS ile gönderildi" });
 }
 
 export async function portalVerify(fd: FormData) {
   const phone = normPhone(str(fd, "phone")) ?? "";
-  const code = str(fd, "code");
-  const expected = process.env.PORTAL_TEST_CODE ?? "";
-  const test = phone ? await db.portalTestNumber.findUnique({ where: { phone } }) : null;
-  const ok = !!test && expected.length > 0 && code.length === expected.length && timingSafeEqual(Buffer.from(code), Buffer.from(expected));
-  if (!ok) return back({ no: phone, hata: "Kod hatalı" });
+  const code = str(fd, "code").replace(/\s/g, "");
+  if (!/^5\d{9}$/.test(phone)) return back({ hata: "Numara geçersiz" });
+  const tc = await testCode(phone);
+  if (tc) {
+    if (!same(code, tc)) return back({ no: phone, hata: "Kod hatalı" });
+  } else {
+    const otp = await db.customerPortalOtp.findFirst({ where: { phone, expiresAt: { gt: new Date() } }, orderBy: { createdAt: "desc" } });
+    if (!otp || otp.attempts >= 5) return back({ no: phone, hata: "Kodun süresi doldu; yeni kod isteyin" });
+    if (!/^\d{6}$/.test(code) || !same(hashOf(phone, code), otp.codeHash)) {
+      await db.customerPortalOtp.update({ where: { id: otp.id }, data: { attempts: { increment: 1 } } });
+      return back({ no: phone, hata: otp.attempts + 1 >= 5 ? "Çok fazla yanlış deneme; yeni kod isteyin" : "Kod hatalı" });
+    }
+    await db.customerPortalOtp.deleteMany({ where: { phone } });
+  }
   await setPortal(phone);
   redirect("/hesabim");
 }

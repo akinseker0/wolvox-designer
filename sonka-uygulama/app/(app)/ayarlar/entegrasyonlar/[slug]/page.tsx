@@ -6,6 +6,7 @@ import { intBySlug } from "@/lib/integrations";
 import { PageHead, Card, F, Stub } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { saveIntegration } from "@/app/actions/settings";
+import { testSms } from "@/app/actions/pbx";
 
 export default async function EntegrasyonDuzenle({ params }: { params: Promise<{ slug: string }> }) {
   await requirePerm("settings.integrations");
@@ -50,7 +51,19 @@ export default async function EntegrasyonDuzenle({ params }: { params: Promise<{
           <div className="actions" style={{ marginTop: 10 }}><Submit className="primary">Kaydet</Submit></div>
         </Card>
       </form>
-      <Stub>Bilgiler saklanıyor, ama kopyada bu servise gerçek bağlantı yok: kaydetmek {def.group === "SMS" ? "SMS göndermez" : def.payment ? "ödeme linki oluşturmaz" : "dış servise istek göndermez"}.</Stub>
+      {def.group === "SMS" ? (
+        <Card title="Deneme SMS'i">
+          <p className="small muted">Kaydedilmiş bilgilerle yazdığınız numaraya tek bir deneme mesajı gönderir (kontör düşer). Sağlayıcı aktif olmasa da denenebilir.</p>
+          <form action={testSms} className="inline">
+            <input type="hidden" name="key" value={def.key} />
+            <input name="phone" placeholder="05xxxxxxxxx" inputMode="tel" />
+            <Submit className="btn" confirm="Bu numaraya gerçek bir deneme SMS'i gönderilecek. Devam edilsin mi?">Deneme SMS'i gönder</Submit>
+          </form>
+          {def.fields.some((f) => f.k === "sendUrl") ? <p className="small muted" style={{ marginTop: 8 }}>Bu sağlayıcının API belgesine kopyadan ulaşılamadı; gönderim adresini sağlayıcının verdiği HTTP API belgesinden şablon olarak girin.</p> : null}
+        </Card>
+      ) : (
+        <Stub>Bilgiler saklanıyor, ama kopyada bu servise gerçek bağlantı yok: kaydetmek {def.payment ? "ödeme linki oluşturmaz" : "dış servise istek göndermez"}.</Stub>
+      )}
     </>
   );
 }

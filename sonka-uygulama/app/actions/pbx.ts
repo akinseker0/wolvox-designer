@@ -10,7 +10,9 @@ import { addDays, dayStart } from "@/lib/finance";
 import { nextOrderNo, woEvent } from "@/lib/ledger";
 import { EVENT, snapshotOf } from "@/lib/wo";
 import { setSetting } from "@/lib/settings";
-import { AUTO_EVENTS, MAINT_OFFSETS, pbxInfo, smsProvider, TOPIC } from "@/lib/pbx";
+import { AUTO_EVENTS, MAINT_OFFSETS, pbxInfo, TOPIC } from "@/lib/pbx";
+import { activeSms, deliverSms, type Outgoing } from "@/lib/sms/deliver";
+import { basicVars } from "@/lib/sms/render";
 
 const NOT_CONNECTED = "Santral bu kopyada bağlı değil; arama başlatılmadı";
 
@@ -154,18 +156,56 @@ export async function satisfactionCallResult(fd: FormData) {
 // ───────── SMS ─────────
 export async function sendSms(fd: FormData) {
   const me = await requirePerm("sms.send");
-  const p = await smsProvider();
-  if (!p) return fail("SMS entegrasyonu aktif değil");
+  const active = await activeSms();
+  if (!active) return fail("SMS entegrasyonu aktif değil");
   const message = str(fd, "message");
   if (!message) return fail("Mesajı yazın");
   const mode = str(fd, "mode") || "MANUAL";
   if (mode !== "MANUAL" && fd.get("confirm") !== "on") return fail("Gönderimi onaylayın");
-  let to = normPhone(str(fd, "phone"));
-  const customerId = optStr(fd, "customerId");
-  if (!to && customerId) to = (await db.customer.findUnique({ where: { id: customerId }, select: { phone: true } }))?.phone ?? null;
-  if (mode === "MANUAL" && !to) return fail("Cep telefonu yazın ya da müşteri seçin");
-  await db.smsLog.create({ data: { provider: p.key as never, kind: mode, to: to ?? "(toplu)", message, status: "FAILED", error: "SMS sağlayıcısı bu kopyada bağlı değil", customerId, sentById: me.id } });
-  return fail("SMS sağlayıcısı bu kopyada bağlı değil; mesaj gönderilmedi (geçmişe 'Gönderilemedi' olarak yazıldı)");
+  const render = await basicVars();
+  let items: Outgoing[] = [];
+  if (mode === "MANUAL") {
+    const customerId = optStr(fd, "customerId");
+    const c = customerId ? await db.customer.findUnique({ where: { id: customerId }, select: { id: true, name: true, phone: true } }) : null;
+    const to = normPhone(str(fd, "phone")) ?? c?.phone ?? null;
+    if (!to) return fail("Cep telefonu yazın ya da müşteri seçin");
+    if (!/^5\d{9}$/.test(to)) return fail("Yalnız cep telefonuna (5 ile başlayan) SMS gönderilir");
+    items = [{ to, text: render(message, c?.name), customerId: c?.id ?? null }];
+  } else {
+    const grup = str(fd, "grup"), il = str(fd, "il"), ilce = str(fd, "ilce");
+    const rows = await db.customer.findMany({
+      where: {
+        deletedAt: null, phone: { startsWith: "5" },
+        ...(mode === "BULK" ? { partnerId: grup && grup !== "COMPANY" ? grup : null, ...(il || ilce ? { addresses: { some: { deletedAt: null, ...(il ? { city: il } : {}), ...(ilce ? { district: ilce } : {}) } } } : {}) } : {}),
+      },
+      distinct: ["phone"], select: { id: true, name: true, phone: true }, orderBy: { name: "asc" },
+    });
+    const expected = num(fd, "count");
+    if (expected != null && expected !== rows.length) return fail(`Alıcı sayısı değişti (${rows.length}); listeyi yeniden açıp onaylayın`);
+    items = rows.filter((r) => r.phone && /^5\d{9}$/.test(r.phone)).map((r) => ({ to: r.phone!, text: render(message, r.name), customerId: r.id }));
+    if (!items.length) return fail("Alıcı yok");
+  }
+  const r = await deliverSms(items, { kind: mode, sentById: me.id }, active);
+  await audit(me, "CREATE", "SmsLog", { label: `SMS (${mode}): ${r.sent} gönderildi, ${r.failed} gönderilemedi` });
+  if (!r.sent) return fail(`SMS gönderilemedi: ${r.firstError ?? "bilinmeyen hata"}`);
+  return done(r.failed ? `${r.sent} SMS gönderildi, ${r.failed} gönderilemedi (${r.firstError})` : `${r.sent} SMS gönderildi`);
+}
+
+/** Entegrasyon sayfasındaki "Deneme SMS'i gönder": kaydedilmiş bilgilerle yazılan numaraya tek SMS. */
+export async function testSms(fd: FormData) {
+  const me = await requirePerm("settings.integrations");
+  const { SMS_KEYS, INTEGRATIONS } = await import("@/lib/integrations");
+  const key = str(fd, "key");
+  const def = INTEGRATIONS.find((i) => i.key === key);
+  if (!def || !SMS_KEYS.includes(key)) return fail("Sağlayıcı geçersiz");
+  const back = `/ayarlar/entegrasyonlar/${def.slug}`;
+  const to = normPhone(str(fd, "phone"));
+  if (!to || !/^5\d{9}$/.test(to)) return fail("Deneme için cep telefonu yazın", back);
+  const s = await db.integrationSetting.findUnique({ where: { key } });
+  if (!s) return fail("Önce bağlantı bilgilerini kaydedin", back);
+  const render = await basicVars();
+  const r = await deliverSms([{ to, text: render("{firma} SMS deneme mesajı.") }], { kind: "TEST", sentById: me.id }, { key, cfg: (s.config ?? {}) as Record<string, unknown> });
+  return r.sent ? done("Deneme SMS'i sağlayıcıya iletildi; telefona ulaşıp ulaşmadığına bakın", back) : fail(`Deneme SMS'i gönderilemedi: ${r.firstError}`, back);
 }
 
 export async function saveSmsTemplate(fd: FormData) {
