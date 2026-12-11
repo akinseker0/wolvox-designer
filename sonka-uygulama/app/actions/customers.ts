@@ -8,7 +8,7 @@ import { requirePerm } from "@/lib/auth";
 import { audit, diff } from "@/lib/audit";
 import { attempt, done, fail, failKeep } from "@/lib/action";
 import { bool, normPhone, optStr, str, parseDate, num } from "@/lib/format";
-import { readAddress } from "@/components/address";
+import { readAddress, readPlacePin } from "@/components/address";
 
 function customerFields(fd: FormData) {
   const group = str(fd, "partnerId");
@@ -42,19 +42,20 @@ export async function createCustomer(fd: FormData) {
   const dup = await findSimilarCustomers(f.phone);
   if (dup && !bool(fd, "allowDuplicate")) return failKeep(`Bu telefon "${dup.name}" müşterisinde kayıtlı. Yine de kaydetmek için "Aynı telefonla kaydet" kutusunu işaretleyin.`, fd);
   const addr = readAddress(fd);
+  const pin = readPlacePin(fd);
   const deviceName = optStr(fd, "deviceName");
   const c = await db.$transaction(async (tx) => {
     const last = await tx.customer.findFirst({ where: { customerNo: { not: null } }, orderBy: { customerNo: "desc" }, select: { customerNo: true } });
     return tx.customer.create({
       data: {
         ...f, customerNo: (last?.customerNo ?? 0) + 1,
-        addresses: addr.city && addr.district ? { create: { ...addr, isPrimary: true, geoPrecision: "NONE" } } : undefined,
+        addresses: addr.city && addr.district ? { create: { ...addr, isPrimary: true, ...(pin ?? { geoPrecision: "NONE" }) } } : undefined,
         devices: deviceName ? { create: { label: deviceName } } : undefined,
       },
     });
   });
   await audit(me, "CREATE", "Customer", { entityId: c.id, label: c.name, customerId: c.id });
-  geocodeLater((await db.customerAddress.findMany({ where: { customerId: c.id }, select: { id: true } })).map((x) => x.id));
+  if (!pin) geocodeLater((await db.customerAddress.findMany({ where: { customerId: c.id }, select: { id: true } })).map((x) => x.id));
   const back = str(fd, "back");
   if (back === "wo") redirect(`/is-emirleri/yeni?customerId=${c.id}`);
   if (back === "sale") redirect(`/satis/yeni?customerId=${c.id}`);
@@ -171,13 +172,14 @@ export async function updateCustomerAddress(fd: FormData) {
   const addr = readAddress(fd);
   if (!addr.city || !addr.district) return fail("İl ve ilçe zorunlu");
   const label = optStr(fd, "label");
+  const pin = readPlacePin(fd);
   let addrId = id;
-  if (id) await db.customerAddress.update({ where: { id }, data: { ...addr, label } });
+  if (id) await db.customerAddress.update({ where: { id }, data: { ...addr, label, ...(pin ?? {}) } });
   else {
     const hasPrimary = await db.customerAddress.count({ where: { customerId, isPrimary: true, deletedAt: null } });
-    addrId = (await db.customerAddress.create({ data: { ...addr, label, customerId, isPrimary: hasPrimary === 0 } })).id;
+    addrId = (await db.customerAddress.create({ data: { ...addr, label, customerId, isPrimary: hasPrimary === 0, ...(pin ?? {}) } })).id;
   }
-  geocodeLater([addrId]);
+  if (!pin) geocodeLater([addrId]);
   await audit(me, id ? "UPDATE" : "CREATE", "CustomerAddress", { entityId: id, label: label ?? "Adres", customerId });
   return done(id ? "Adres güncellendi" : "Adres eklendi");
 }

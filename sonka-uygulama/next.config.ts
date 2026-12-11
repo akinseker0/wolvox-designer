@@ -3,16 +3,17 @@ import type { NextConfig } from "next";
 
 const dev = process.env.NODE_ENV !== "production";
 
-// Güvenlik başlıkları. Dış kaynaklar yalnız gerekenler: PayTR ödeme çerçevesi ve betiği, OpenStreetMap harita karoları.
+// Güvenlik başlıkları. Dış kaynaklar yalnız gerekenler: PayTR ödeme çerçevesi ve betiği, OpenStreetMap harita karoları,
+// Google adres önerisi (Maps JavaScript + Places; yalnız Google Haritalar entegrasyonu açıkken yüklenir).
 // HSTS middleware'da yalnız HTTPS isteklerine eklenir (SSL kurulmadan önce site kilitlenmesin).
 // form-action: "Kartla öde" sunucuda iyzico / Ödeal ödeme sayfasına yönlendirir; tarayıcı bu yönlendirmeye de izin ister.
 const cspParts = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline' https://www.paytr.com${dev ? " 'unsafe-eval'" : ""}`,
+  `script-src 'self' 'unsafe-inline' https://www.paytr.com https://maps.googleapis.com${dev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: https://*.tile.openstreetmap.org",
+  "img-src 'self' data: blob: https://*.tile.openstreetmap.org https://maps.gstatic.com https://*.googleapis.com",
   "font-src 'self' data:",
-  `connect-src 'self'${dev ? " ws: wss:" : ""}`,
+  `connect-src 'self' https://maps.googleapis.com https://places.googleapis.com${dev ? " ws: wss:" : ""}`,
   "frame-src 'self' https://www.paytr.com",
   "frame-ancestors 'none'",
   "form-action 'self' https://www.paytr.com https://*.iyzipay.com https://*.iyzico.com https://*.odeal.com",

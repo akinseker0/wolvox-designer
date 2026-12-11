@@ -21,6 +21,17 @@ export function AddressSelects({ names, iller, init, required }: {
   const extraIlce = district && !ilceler.includes(district) ? [district] : [];
   const listId = `dl-mah-${names.neighborhood}`;
 
+  // Google adres önerisinden seçim (components/places.tsx)
+  useEffect(() => {
+    const on = (e: Event) => {
+      const d = (e as CustomEvent<{ city: string; values: { city: string; district: string; neighborhood: string } }>).detail;
+      if (d?.city !== names.city || !d.values.city) return;
+      setCity(d.values.city); setDistrict(d.values.district); setHood(d.values.neighborhood);
+    };
+    window.addEventListener("sonka:place", on);
+    return () => window.removeEventListener("sonka:place", on);
+  }, [names.city]);
+
   useEffect(() => {
     if (!city || !district) { setHoods([]); return; }
     let live = true;
