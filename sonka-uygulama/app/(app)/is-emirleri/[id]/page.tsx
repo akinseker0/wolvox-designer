@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser, can } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { issuedInvoiceFor } from "@/lib/invoice";
 import { d, dt, isoDate, n, qty, showPhone, tl } from "@/lib/format";
 import { getSetting } from "@/lib/settings";
 import { canSee, isOwnOpen, OPEN, technicians, sellers } from "@/lib/wo";
@@ -56,6 +57,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
   const linkedSale = open && wo.saleId ? await db.sale.findUnique({ where: { id: wo.saleId }, select: { saleNo: true, total: true, cancelledAt: true, payments: { where: { reversedAt: null, method: { not: "OPEN" } }, select: { amount: true } } } }) : null;
   const saleDue = linkedSale && !linkedSale.cancelledAt ? Math.max(0, Math.round((n(linkedSale.total) - linkedSale.payments.reduce((a, p) => a + n(p.amount), 0)) * 100) / 100) : 0;
   const finishMax = Math.round((remaining + saleDue) * 100) / 100;
+  const einv = wo.invoiceStatus === "NONE" ? null : await issuedInvoiceFor({ workOrderId: wo.id });
   const payProviders = can(u, "finance.payLink") && !wo.partnerId && !wo.customer.partnerId ? await enabledProviders() : [];
   const payLinkOn = payProviders.length > 0;
   const itemsEditable = wo.status !== "CANCELLED" && (wo.status !== "COMPLETED" || u.isSuper) && (can(u, "workorders.items") || own);
@@ -367,7 +369,9 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
       </div>
 
       <Card title="Fatura" right={<Badge kind={wo.invoiceStatus === "ISSUED" ? "COMPLETED" : wo.invoiceStatus === "NONE" ? undefined : "POSTPONED"}>{wo.invoiceStatus === "NONE" ? "Faturalanmayacak" : INVOICE_FLAG[wo.invoiceStatus]}{wo.externalInvoiceNo ? ` · ${wo.externalInvoiceNo}` : ""}</Badge>}>
-        {can(u, "invoice.mark", "invoice.manual", "invoice.issue") ? (
+        {einv ? (
+          <p className="small">Kesilmiş e-Fatura: <Link href={`/fatura/${einv.id}`}>{einv.invoiceNo ?? "fatura"}</Link>. Fatura durumunu değiştirmek için önce faturayı iptal edin.</p>
+        ) : can(u, "invoice.mark", "invoice.manual", "invoice.issue") ? (
           <div className="inline">
             {wo.invoiceStatus !== "PENDING" ? <form action={setInvoiceRequired}><input type="hidden" name="id" value={wo.id} /><input type="hidden" name="flag" value="PENDING" /><Submit className="sm">Faturalanacak olarak işaretle</Submit></form> : null}
             {wo.invoiceStatus !== "NONE" ? <form action={setInvoiceRequired}><input type="hidden" name="id" value={wo.id} /><input type="hidden" name="flag" value="NONE" /><Submit className="sm">Bu iş faturalanmayacak</Submit></form> : null}

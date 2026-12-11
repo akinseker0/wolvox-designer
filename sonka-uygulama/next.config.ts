@@ -6,21 +6,24 @@ const dev = process.env.NODE_ENV !== "production";
 // Güvenlik başlıkları. Dış kaynaklar yalnız gerekenler: PayTR ödeme çerçevesi ve betiği, OpenStreetMap harita karoları.
 // HSTS middleware'da yalnız HTTPS isteklerine eklenir (SSL kurulmadan önce site kilitlenmesin).
 // form-action: "Kartla öde" sunucuda iyzico / Ödeal ödeme sayfasına yönlendirir; tarayıcı bu yönlendirmeye de izin ister.
-const csp = [
+const cspParts = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline' https://www.paytr.com${dev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https://*.tile.openstreetmap.org",
   "font-src 'self' data:",
   `connect-src 'self'${dev ? " ws: wss:" : ""}`,
-  "frame-src https://www.paytr.com",
+  "frame-src 'self' https://www.paytr.com",
   "frame-ancestors 'none'",
   "form-action 'self' https://www.paytr.com https://*.iyzipay.com https://*.iyzico.com https://*.odeal.com",
   "base-uri 'self'",
   "object-src 'none'",
   "worker-src 'self'",
   "manifest-src 'self'",
-].join("; ");
+];
+const csp = cspParts.join("; ");
+// Teklif PDF'i kendi sayfasındaki önizleme çerçevesinde açılır: yalnız aynı siteden çerçevelenebilir
+const cspSameOrigin = cspParts.map((x) => (x.startsWith("frame-ancestors") ? "frame-ancestors 'self'" : x)).join("; ");
 
 const securityHeaders = [
   { key: "Content-Security-Policy", value: csp },
@@ -41,7 +44,11 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["pdfkit", "web-push"],
   outputFileTracingIncludes: { "/**": ["./lib/fonts/**", "./data/adres/**"] },
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      // sonra gelen aynı başlığı ezer
+      { source: "/teklif-pdf/:path*", headers: [{ key: "Content-Security-Policy", value: cspSameOrigin }, { key: "X-Frame-Options", value: "SAMEORIGIN" }] },
+    ];
   },
 };
 export default nextConfig;

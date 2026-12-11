@@ -56,3 +56,13 @@ export function buyerOf(c: { name: string; taxNumber: string | null; nationalId:
   const a = addressLine(c.addresses[0]);
   return { buyerName: c.name, buyerTaxNo: c.taxNumber ?? c.nationalId ?? "", buyerTaxOffice: c.taxOffice ?? "", buyerAddress: a === "—" ? "" : a };
 }
+
+/** Bu iş emri ya da satış için kesilmiş (iptal edilmemiş) e-Fatura. Birleşik faturada satış, fatura numarasından da bulunur. */
+export async function issuedInvoiceFor(q: { workOrderId?: string; saleId?: string; externalNo?: string | null }) {
+  const or: { workOrderIds?: { has: string }; saleId?: string; invoiceNo?: string }[] = [];
+  if (q.workOrderId) or.push({ workOrderIds: { has: q.workOrderId } });
+  if (q.saleId) or.push({ saleId: q.saleId });
+  if (q.externalNo) or.push({ invoiceNo: q.externalNo });
+  if (!or.length) return null;
+  return db.invoice.findFirst({ where: { status: "SENT", OR: or }, select: { id: true, invoiceNo: true } });
+}

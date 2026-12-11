@@ -1240,6 +1240,10 @@ model Invoice {
   cancelledAt    DateTime?
   createdById    String?
   updatedAt      DateTime      @default(now()) @updatedAt
+  // [KOPYA] İade faturası: iade edilen faturanın numarası ve tarihi (GİB iade faturasında zorunlu)
+  refInvoiceId   String?
+  refInvoiceNo   String?
+  refInvoiceDate DateTime?
 }
 
 // ───────────────────────── Santral, SMS ─────────────────────────

@@ -3,7 +3,7 @@ import { requirePerm } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { PageHead, Card } from "@/components/ui";
 import { CustomerPick } from "@/components/customer-pick";
-import { n } from "@/lib/format";
+import { n, isoDate } from "@/lib/format";
 import { turkcell, fromSources, buyerOf, asLines } from "@/lib/invoice";
 import { saveInvoiceDraft } from "@/app/actions/invoices";
 import { InvoiceForm, type InvoiceInit } from "../invoice-form";
@@ -26,8 +26,12 @@ export default async function YeniFatura({ searchParams }: { searchParams: Promi
   const draftId = one("id");
   if (draftId) {
     const d = await db.invoice.findUnique({ where: { id: draftId } });
-    if (d && d.status === "DRAFT") init = { id: d.id, customerId: d.customerId, buyerName: d.buyerName ?? "", buyerTaxNo: d.buyerTaxNo ?? "", buyerTaxOffice: d.buyerTaxOffice ?? "", buyerAddress: d.buyerAddress ?? "", type: d.type, warehouseId: d.warehouseId, workOrderIds: d.workOrderIds, lines: asLines(d.lines) };
+    if (d && d.status === "DRAFT") init = { id: d.id, customerId: d.customerId, buyerName: d.buyerName ?? "", buyerTaxNo: d.buyerTaxNo ?? "", buyerTaxOffice: d.buyerTaxOffice ?? "", buyerAddress: d.buyerAddress ?? "", type: d.type, warehouseId: d.warehouseId, workOrderIds: d.workOrderIds, lines: asLines(d.lines), refInvoiceId: d.refInvoiceId, refInvoiceNo: d.refInvoiceNo, refInvoiceDate: d.refInvoiceDate ? isoDate(d.refInvoiceDate) : null };
     else error = "Taslak bulunamadı ya da kesilmiş.";
+  } else if (one("iade")) {
+    const o = await db.invoice.findUnique({ where: { id: one("iade") } });
+    if (!o || o.status !== "SENT" || o.type === "IADE") error = "İade edilecek fatura kesilmiş bir satış faturası olmalı.";
+    else init = { customerId: o.customerId, buyerName: o.buyerName ?? "", buyerTaxNo: o.buyerTaxNo ?? "", buyerTaxOffice: o.buyerTaxOffice ?? "", buyerAddress: o.buyerAddress ?? "", type: "IADE", warehouseId: o.warehouseId, workOrderIds: [], lines: asLines(o.lines), refInvoiceId: o.id, refInvoiceNo: o.invoiceNo, refInvoiceDate: o.issuedAt ? isoDate(o.issuedAt) : null };
   } else if (list(sp.is).length || list(sp.satis).length) {
     const r = await fromSources(list(sp.is), list(sp.satis));
     if ("error" in r) error = r.error ?? null;
@@ -38,7 +42,7 @@ export default async function YeniFatura({ searchParams }: { searchParams: Promi
   }
   return (
     <>
-      <PageHead title={draftId ? "Taslak faturayı düzenle" : "Yeni e-Fatura"} sub="Alıcı GİB e-Fatura listesindeyse e-Fatura, değilse e-Arşiv kesilir. Fatura müşterinin hesabına alacak yazmaz; alacak iş emri ve satıştan gelir.">
+      <PageHead title={draftId ? "Taslak faturayı düzenle" : one("iade") ? "Yeni iade faturası" : "Yeni e-Fatura"} sub="Alıcı GİB e-Fatura listesindeyse e-Fatura, değilse e-Arşiv kesilir. Fatura müşterinin hesabına alacak yazmaz; alacak iş emri ve satıştan gelir.">
         <Link className="btn" href="/fatura/taslaklar">Taslak faturalar</Link><Link className="btn" href="/fatura/giden">Kesilen faturalar</Link>
       </PageHead>
       <FaturaNav active="/fatura/yeni" />

@@ -4,7 +4,7 @@ import { requirePerm, can } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { PageHead, Card, Table, Stub } from "@/components/ui";
 import { Submit } from "@/components/client";
-import { tl } from "@/lib/format";
+import { tl, n } from "@/lib/format";
 import { lineCalc } from "@/lib/quoteCalc";
 import { asLines, invTotals, turkcell, INVOICE_STATUS, INVOICE_BADGE, INVOICE_TYPE, INVOICE_KIND } from "@/lib/invoice";
 import { fmtDate } from "@/lib/rental";
@@ -25,6 +25,7 @@ export default async function FaturaDetay({ params }: { params: Promise<{ id: st
   ]);
   const saleIds = [...new Set(lines.map((l) => l.source ?? "").filter((s) => s.startsWith("SALE:")).map((s) => s.slice(5)))];
   const sales = saleIds.length ? await db.sale.findMany({ where: { id: { in: saleIds } }, select: { id: true, saleNo: true } }) : [];
+  const returns = inv.type !== "IADE" ? await db.invoice.findMany({ where: { refInvoiceId: inv.id, type: "IADE", status: { not: "CANCELLED" } }, select: { id: true, invoiceNo: true, status: true, totals: true }, orderBy: { createdAt: "asc" } }) : [];
   const draft = inv.status === "DRAFT";
   const kind = draft ? (gib ? "EFATURA" : "EARSIV") : inv.kind;
   const issue = can(me, "invoice.issue");
@@ -34,6 +35,7 @@ export default async function FaturaDetay({ params }: { params: Promise<{ id: st
         <a className="btn" href={`/fatura-pdf/${inv.id}`} target="_blank" rel="noreferrer">{draft ? "Önizleme" : "Görüntüle"}</a>
         <a className="btn" href={`/fatura-pdf/${inv.id}/indir`}>PDF indir</a>
         {draft && can(me, "invoice.draft", "invoice.issue") ? <Link className="btn" href={`/fatura/yeni?id=${inv.id}`}>Düzenle</Link> : null}
+        {inv.status === "SENT" && inv.type !== "IADE" && inv.direction === "GIDEN" && can(me, "invoice.draft", "invoice.issue") ? <Link className="btn" href={`/fatura/yeni?iade=${inv.id}`}>İade faturası oluştur</Link> : null}
         <Link className="btn" href={draft ? "/fatura/taslaklar" : inv.kind === "EFATURA" ? "/fatura/giden" : "/fatura/e-arsiv"}>Listeye dön</Link>
       </PageHead>
       <div className="quote-view" style={{ gridTemplateColumns: "1fr minmax(280px, 380px)" }}>
@@ -45,6 +47,8 @@ export default async function FaturaDetay({ params }: { params: Promise<{ id: st
               <div style={{ gridColumn: "1 / -1" }}>Adres: <b>{inv.buyerAddress}</b></div>
               <div>Fatura tipi: <b>{INVOICE_TYPE[inv.type]}</b></div>
               <div>Depo: <b>{wh?.name ?? "—"}</b></div>
+              {inv.type === "IADE" ? <div style={{ gridColumn: "1 / -1" }}>İade edilen fatura: <b>{inv.refInvoiceId ? <Link href={`/fatura/${inv.refInvoiceId}`}>{inv.refInvoiceNo ?? "fatura"}</Link> : inv.refInvoiceNo ?? "—"}</b>{inv.refInvoiceDate ? ` · ${inv.refInvoiceDate.toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" })}` : ""}</div> : null}
+              {returns.length ? <div style={{ gridColumn: "1 / -1" }}>İade faturaları: {returns.map((r) => <Link key={r.id} href={`/fatura/${r.id}`} style={{ marginRight: 8 }}>{r.invoiceNo ?? "taslak"} ({tl(n((r.totals as { total?: number } | null)?.total ?? 0))})</Link>)}</div> : null}
               {inv.issuedAt ? <div>Kesim: <b>{inv.issuedAt.toLocaleString("tr-TR")}</b></div> : null}
               {inv.uuid ? <div>ETTN: <b className="small">{inv.uuid}</b></div> : null}
               {wos.length || sales.length ? <div style={{ gridColumn: "1 / -1" }}>Bağlı kayıt: {wos.map((w) => <Link key={w.id} href={`/is-emirleri/${w.id}`} style={{ marginRight: 8 }}>İş #{w.orderNo}</Link>)}{sales.map((s) => <Link key={s.id} href={`/satis/${s.id}`} style={{ marginRight: 8 }}>Satış #{s.saleNo}</Link>)}</div> : null}

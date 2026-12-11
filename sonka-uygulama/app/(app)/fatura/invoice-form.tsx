@@ -4,7 +4,7 @@ import { lineCalc, VAT_RATES } from "@/lib/quoteCalc";
 
 type Line = { productId?: string | null; name: string; quantity: number; unitPrice: number; vatRate: number; discountPct: number; source?: string | null };
 type P = { id: string; name: string; price: number; vatRate: number };
-export type InvoiceInit = { id?: string; customerId?: string | null; buyerName: string; buyerTaxNo: string; buyerTaxOffice: string; buyerAddress: string; type: string; warehouseId?: string | null; workOrderIds: string[]; lines: Line[] };
+export type InvoiceInit = { id?: string; customerId?: string | null; buyerName: string; buyerTaxNo: string; buyerTaxOffice: string; buyerAddress: string; type: string; warehouseId?: string | null; workOrderIds: string[]; lines: Line[]; refInvoiceId?: string | null; refInvoiceNo?: string | null; refInvoiceDate?: string | null };
 
 const TYPES: [string, string][] = [["SATIS", "Satış"], ["IADE", "İade"], ["ISTISNA", "İstisna"], ["TEVKIFAT", "Tevkifat"], ["IHRAC_KAYITLI", "İhraç kayıtlı"]];
 const tl = (v: number) => v.toLocaleString("tr-TR", { style: "currency", currency: "TRY", minimumFractionDigits: 2 });
@@ -13,6 +13,7 @@ export function InvoiceForm({ action, init, products, warehouses }: { action: (f
   const empty: Line = { productId: null, name: "", quantity: 1, unitPrice: 0, vatRate: 20, discountPct: 0 };
   const [lines, setLines] = useState<Line[]>(init.lines.length ? init.lines : [empty]);
   const [pick, setPick] = useState("");
+  const [type, setType] = useState(init.type);
   const set = (i: number, patch: Partial<Line>) => setLines((r) => r.map((x, k) => (k === i ? { ...x, ...patch } : x)));
   const t = useMemo(() => {
     const rows = lines.map((l) => lineCalc(l, false));
@@ -45,9 +46,17 @@ export function InvoiceForm({ action, init, products, warehouses }: { action: (f
       <section className="card">
         <div className="page-head" style={{ marginBottom: 8 }}><div className="grow"><h2 style={{ margin: 0 }}>Fatura bilgileri</h2></div></div>
         <div className="form-grid">
-          <label className="f">Fatura tipi<select name="type" defaultValue={init.type}>{TYPES.map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+          <label className="f">Fatura tipi<select name="type" value={type} onChange={(e) => setType(e.target.value)}>{TYPES.map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
           <label className="f">Stoktaki ürünler bu depodan düşer<select name="warehouseId" defaultValue={init.warehouseId ?? warehouses[0]?.id ?? ""}>{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select></label>
           {!hasProduct ? <p className="small muted">Faturada stoklu ürün yoksa depo kullanılmaz.</p> : null}
+          {type === "IADE" ? (
+            <>
+              {init.refInvoiceId ? <input type="hidden" name="refInvoiceId" value={init.refInvoiceId} /> : null}
+              <label className="f">İade edilen fatura no *<input name="refInvoiceNo" defaultValue={init.refInvoiceNo ?? ""} required readOnly={!!init.refInvoiceId} /></label>
+              <label className="f">İade edilen fatura tarihi *<input type="date" name="refInvoiceDate" defaultValue={init.refInvoiceDate ?? ""} required readOnly={!!init.refInvoiceId} /></label>
+              <p className="small muted wide">İade faturası iş emrini ya da satışı faturalandı işaretinden çıkarmaz. Elle eklenen stoklu ürünler seçilen depoya geri girer; iş emri ve satıştan gelen satırlar stoğa dokunmaz.</p>
+            </>
+          ) : null}
         </div>
       </section>
       <section className="card">

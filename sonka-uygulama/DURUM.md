@@ -245,3 +245,12 @@ Depo boş bir klasöre yeniden indirildi; boş veritabanı → `db push` → `SE
 - Konum izni kapalıysa ya da GPS kapalıysa teknisyene ekranın altında uyarı çıkar.
 - Periyodik bakım hatırlatması iş bitince (Yapıldı) açılır; partner işinde ve partner müşterisinde açılmaz; aynı adresteki eski hatırlatma "iş emrine dönüştü" olur. İş yeniden açılır ya da silinirse bu hatırlatma kapanır; bakımdan açılan iş iptal edilirse hatırlatma yeniden açılır.
 - Faturada iş emri ve satıştan gelen hizmet satırları hizmetin kendi KDV oranını kullanır.
+
+## Orta grup C (2026-12-11)
+- Teklif PDF önizlemesi: `/teklif-pdf/*` aynı siteden çerçeveye girebilir (`frame-ancestors 'self'`, `X-Frame-Options: SAMEORIGIN`); diğer sayfalar `DENY` kaldı. PayTR çerçevesi CSP `frame-src`'ye eklendi.
+- Faturalı satış iptali: onay kutusu satışta elle "Faturalandı" işareti olduğunda da çıkar (yalnız e-Fatura bağlı satışta değil).
+- Kiralama sözleşmesi düzenleme: başlangıç, süre (ay), ödeme günü, aylık tutar. Ödenmiş taksitler korunur, kalanlar yeniden kurulur; ödenmiş taksit varken başlangıç değişmez, süre ödenmiş taksit sayısının altına inemez.
+- Fatura işaretleme yetkisi: "Faturalandı" (elle no) için `invoice.manual` ya da `invoice.issue` gerekir; "Faturalanacak" için `invoice.mark` yeter.
+- Kesilmiş e-Faturası olan iş ve satışta fatura durumu düğmeleri gizlenir, sunucu da reddeder ("önce faturayı iptal edin").
+- İade faturası: `Invoice.refInvoiceId/refInvoiceNo/refInvoiceDate` (SQL adımı `0004_iade-faturasi.sql`). Kesilmiş fatura sayfasında "İade faturası oluştur" aynı satırlarla taslak açar. İade no ve tarihi zorunlu; iadeler toplamı asıl faturayı aşamaz. İade, iş emri ve satışın fatura işaretine dokunmaz; elle eklenen stoklu satırlar depoya geri girer. Fatura görünümünde iade bağlantısı iki yönlü görünür.
+- Bekleyen: kontör sayımı, kullanıcının göndereceği fatura entegrasyonu programıyla yapılacak.

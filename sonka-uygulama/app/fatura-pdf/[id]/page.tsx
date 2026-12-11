@@ -31,6 +31,7 @@ export default async function FaturaPdf({ params, searchParams }: { params: Prom
           <div>Fatura no: <b>{inv.invoiceNo ?? "—"}</b></div>
           <div>Tarih: {(inv.issuedAt ?? inv.createdAt).toLocaleDateString("tr-TR")}</div>
           <div>Tip: {INVOICE_TYPE[inv.type]}</div>
+          {inv.type === "IADE" && inv.refInvoiceNo ? <div>İade edilen fatura: {inv.refInvoiceNo}{inv.refInvoiceDate ? ` · ${inv.refInvoiceDate.toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" })}` : ""}</div> : null}
           {inv.uuid ? <div className="small">ETTN: {inv.uuid}</div> : null}
         </div>
       </header>

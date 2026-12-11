@@ -64,13 +64,44 @@ export async function createRental(fd: FormData) {
 export async function updateRental(fd: FormData) {
   const me = await requirePerm("rentals.manage");
   await attempt(async () => {
-    const c = await db.rentalContract.findUnique({ where: { id: str(fd, "id") } });
+    const c = await db.rentalContract.findUnique({ where: { id: str(fd, "id") }, include: { installments: { orderBy: { dueDate: "asc" } } } });
     if (!c) throw new UserError("Sözleşme bulunamadı");
     const items = await resolveItems(readItems(fd));
     if (!items.length) throw new UserError("En az bir kiralanan ürün ekleyin");
-    const data = { deposit: num(fd, "deposit") || null, maintenanceMonths: Math.round(num(fd, "maintenanceMonths")) || null, notes: optStr(fd, "notes"), items: items as unknown as Prisma.InputJsonValue };
-    await db.rentalContract.update({ where: { id: c.id }, data });
-    await audit(me, "UPDATE", "RentalContract", { entityId: c.id, label: `Kiralama #${c.contractNo}`, customerId: c.customerId });
+    const data: Prisma.RentalContractUncheckedUpdateInput = { deposit: num(fd, "deposit") || null, maintenanceMonths: Math.round(num(fd, "maintenanceMonths")) || null, notes: optStr(fd, "notes"), items: items as unknown as Prisma.InputJsonValue };
+    // Başlangıç, süre, ödeme günü, aylık tutar (09-kiralama.md "Düzenle"): alanlar formda varsa
+    const changes: { field: string; label: string; before: unknown; after: unknown }[] = [];
+    let rebuild = false;
+    const startDate = fd.has("startDate") ? parseDate(str(fd, "startDate")) : c.startDate;
+    const months = fd.has("months") ? Math.round(num(fd, "months")) : c.months;
+    const paymentDay = fd.has("paymentDay") ? Math.round(num(fd, "paymentDay")) : c.paymentDay;
+    const monthly = fd.has("monthlyAmount") ? r2(num(fd, "monthlyAmount")) : n(c.monthlyAmount);
+    if (!startDate) throw new UserError("Başlangıç tarihini girin");
+    if (!(months >= 1 && months <= 240)) throw new UserError("Kiralama süresi 1 ile 240 ay arasında olmalı");
+    if (!(paymentDay >= 1 && paymentDay <= 31)) throw new UserError("Ödeme günü 1 ile 31 arasında olmalı");
+    if (!(monthly > 0)) throw new UserError("Aylık kira bedelini girin");
+    // Tahsilatı olan taksitler olduğu gibi kalır; yalnız hiç ödenmemiş taksitler yeni koşullarla yeniden yazılır
+    const kept = c.installments.filter((i) => n(i.paid) > 0.009);
+    const startChanged = +startDate !== +c.startDate;
+    if (startChanged) { changes.push({ field: "startDate", label: "Başlangıç", before: c.startDate.toISOString().slice(0, 10), after: startDate.toISOString().slice(0, 10) }); rebuild = true; }
+    if (months !== c.months) { changes.push({ field: "months", label: "Süre (ay)", before: c.months, after: months }); rebuild = true; }
+    if (paymentDay !== c.paymentDay) { changes.push({ field: "paymentDay", label: "Ödeme günü", before: c.paymentDay, after: paymentDay }); rebuild = true; }
+    if (Math.abs(monthly - n(c.monthlyAmount)) > 0.009) { changes.push({ field: "monthlyAmount", label: "Aylık tutar", before: n(c.monthlyAmount), after: monthly }); rebuild = true; }
+    if (rebuild) {
+      if (c.status !== "ACTIVE") throw new UserError("Yalnız aktif sözleşmenin koşulları değişir");
+      if (startChanged && kept.length) throw new UserError("Tahsilatı olan sözleşmenin başlangıç tarihi değişmez");
+      if (months < kept.length) throw new UserError(`Süre, tahsilatı olan ${kept.length} taksitten az olamaz`);
+      Object.assign(data, { startDate, months, paymentDay, monthlyAmount: monthly });
+    }
+    await db.$transaction(async (tx) => {
+      await tx.rentalContract.update({ where: { id: c.id }, data });
+      if (rebuild) {
+        await tx.rentalInstallment.deleteMany({ where: { contractId: c.id, id: { notIn: kept.map((k) => k.id) } } });
+        const dates = schedule(startDate, months - kept.length, paymentDay, kept.length);
+        if (dates.length) await tx.rentalInstallment.createMany({ data: dates.map((d) => ({ contractId: c.id, dueDate: d, amount: monthly })) });
+      }
+    });
+    await audit(me, "UPDATE", "RentalContract", { entityId: c.id, label: `Kiralama #${c.contractNo}`, customerId: c.customerId, changes: changes.length ? changes : undefined });
   });
   return done("Sözleşme kaydedildi", `/kiralama/${str(fd, "id")}`);
 }

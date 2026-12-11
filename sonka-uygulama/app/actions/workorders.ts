@@ -14,6 +14,7 @@ import { addSaleItems, scheduleMaintenance, undoMaintenance, canSee, EVENT, isOw
 import { readAddress } from "@/components/address";
 import { removeUpload, saveUpload } from "@/lib/upload";
 import { finishWork } from "@/lib/finishWork";
+import { issuedInvoiceFor } from "@/lib/invoice";
 
 type Tx = Prisma.TransactionClient;
 const MAX_PHOTOS = 4;
@@ -570,6 +571,10 @@ export async function setInvoiceRequired(fd: FormData) {
   if (!["NONE", "PENDING", "SENT", "ISSUED"].includes(flag)) return fail("Geçersiz fatura durumu");
   const externalInvoiceNo = flag === "ISSUED" ? optStr(fd, "externalInvoiceNo") : null;
   if (flag === "ISSUED" && !externalInvoiceNo) return fail("Fatura numarasını yazın");
+  // "Faturalanacak işaretle" invoice.mark ile; elle "Faturalandı" / Ödeal cihazı fatura kesme yetkisi ister
+  if ((flag === "ISSUED" || flag === "SENT") && !can(me, "invoice.manual", "invoice.issue")) return fail("Elle fatura girme yetkiniz yok");
+  const einv = await issuedInvoiceFor({ workOrderId: id });
+  if (einv) return fail(`Bu işin kesilmiş faturası var (${einv.invoiceNo ?? "e-Fatura"}); fatura durumunu değiştirmek için önce faturayı iptal edin`);
   await db.$transaction(async (tx) => {
     await tx.workOrder.update({ where: { id }, data: { invoiceStatus: flag, externalInvoiceNo } });
     await woEvent(tx, id, me.id, EVENT.INVOICE, { NONE: "Faturalanmayacak", PENDING: "Faturalanacak", SENT: "Ödeal cihazına gönderildi", ISSUED: `Faturalandı · ${externalInvoiceNo}` }[flag]);
