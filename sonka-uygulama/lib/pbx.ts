@@ -12,6 +12,10 @@ export const SMS_TABS: [string, string][] = [
   ["/santral/sms", "SMS gönder"], ["/santral/sms/sablonlar", "Hazır metinler"], ["/santral/sms/gecmis", "Geçmiş"], ["/santral/sms/otomatik", "Otomatik SMS"], ["/santral/sms/ayarlar", "SMS ayarları"],
 ];
 
+/** Periyodik bakım SMS'inin ve alacak hatırlatmasının (WhatsApp) varsayılan metinleri */
+export const D_MAINT_SMS = "Sayın {musteri}, cihazınızın periyodik bakım zamanı {bakimtarihi}. Randevu için {firmatel} numarasından bize ulaşabilirsiniz. {firma}";
+export const D_WA_REMINDER = "Merhaba {musteri}, {isno} numaralı işinizden {tutar} ödemeniz bulunmaktadır.\nIBAN: {iban}\n{firma} {firmatel}";
+
 export const TOPIC: Record<string, string> = { ARIZA: "Arıza", RANDEVU: "Randevu", FIYAT: "Fiyat sordu", SIKAYET: "Şikayet", ODEME: "Ödeme", DIGER: "Bilgi / diğer" };
 export const MAINT_CALL: Record<string, string> = { ALACAK: "Randevu verildi", DUSUNECEK: "Tekrar ara", ULASILAMADI: "Ulaşılamadı", ISTEMIYOR: "İstemiyor" };
 export const SAT_CALL: Record<string, string> = { MEMNUN: "Memnun", SORUN: "Sorun var", ULASILAMADI: "Ulaşılamadı", ISTEMIYOR: "Görüşmek istemedi" };

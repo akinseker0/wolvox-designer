@@ -6,6 +6,7 @@ import { lineCalc } from "./quoteCalc";
 import { companyInfo, quoteInclude, quoteParty, totals } from "./quoteData";
 import { asLines, invTotals, INVOICE_KIND, INVOICE_TYPE } from "./invoice";
 import { renderPdf, money, type PdfSpec } from "./pdf";
+import { defaultTlIban, docBanks } from "./bank";
 
 const qty = (v: number) => v.toLocaleString("tr-TR", { maximumFractionDigits: 3 });
 const day = (d: Date) => d.toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" });
@@ -22,6 +23,7 @@ async function companyBlock() {
 export async function invoicePdf(inv: Invoice): Promise<Buffer> {
   const lines = asLines(inv.lines);
   const t = invTotals(lines);
+  const iban = await defaultTlIban();
   const spec: PdfSpec = {
     title: inv.kind ? INVOICE_KIND[inv.kind].toLocaleUpperCase("tr") : "FATURA",
     banner: inv.status === "DRAFT" ? "TASLAK · ÖNİZLEME" : inv.status === "CANCELLED" ? "İPTAL EDİLDİ" : inv.environment === "TEST" ? "TEST · RESMİ DEĞİL" : null,
@@ -38,6 +40,7 @@ export async function invoicePdf(inv: Invoice): Promise<Buffer> {
       return { cells: [String(i + 1), l.name, `${qty(l.quantity)} ${l.unit ?? ""}`.trim(), money(l.unitPrice), `%${l.vatRate}`, money(c.vat), money(c.gross)] };
     }),
     totals: [["Ara toplam", money(t.subtotal)], ["KDV", money(t.vat)], ["Genel toplam", money(t.total), true]],
+    banks: iban ? [`IBAN ${iban}`] : [], banksLabel: "Ödeme",
     footer: "Bu çıktı bilgilendirme amaçlıdır; resmi e-Fatura / e-Arşiv belgesi entegratör tarafından düzenlenir.",
   };
   return renderPdf(spec);
@@ -63,6 +66,7 @@ export async function quotePdf(id: string): Promise<{ buf: Buffer; no: string } 
     totals: [["Ara toplam (KDV hariç)", money(t.subtotal)], ["KDV", money(t.vat)], ...(t.discount ? [["Genel indirim", "−" + money(t.discount)] as [string, string]] : []), ["Genel toplam", money(t.total), true]],
     notesLabel: "Notlar ve koşullar",
     notes: q.notes,
+    banks: await docBanks(),
   };
   return { buf: await renderPdf(spec), no: String(q.quoteNo) };
 }

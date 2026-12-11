@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { requirePerm, requireUser } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { attempt, done, fail, UserError } from "@/lib/action";
-import { bool, normPhone, num, optStr, parseDate, str } from "@/lib/format";
+import { bool, d, normPhone, num, optStr, parseDate, str } from "@/lib/format";
 import { addDays, dayStart } from "@/lib/finance";
 import { nextOrderNo, woEvent } from "@/lib/ledger";
 import { EVENT, snapshotOf } from "@/lib/wo";
@@ -344,6 +344,28 @@ export async function sendSms(fd: FormData) {
   await audit(me, "CREATE", "SmsLog", { label: `SMS (${mode}): ${r.sent} gönderildi, ${r.failed} gönderilemedi` });
   if (!r.sent) return fail(`SMS gönderilemedi: ${r.firstError ?? "bilinmeyen hata"}`);
   return done(r.failed ? `${r.sent} SMS gönderildi, ${r.failed} gönderilemedi (${r.firstError})` : `${r.sent} SMS gönderildi`);
+}
+
+/** Tek kişiye SMS: müşteri kartından ya da periyodik bakım satırından (15-santral-sms.md satır 128). Bakımdan gelince {bakimtarihi} dolar. */
+export async function sendSingleSms(fd: FormData) {
+  const me = await requirePerm("sms.send");
+  const active = await activeSms();
+  if (!active) return fail("SMS entegrasyonu aktif değil");
+  const message = str(fd, "message");
+  if (!message) return fail("Mesajı yazın");
+  const c = await db.customer.findUnique({ where: { id: str(fd, "customerId") }, select: { id: true, name: true, phone: true, phone2: true, deletedAt: true } });
+  if (!c || c.deletedAt) return fail("Müşteri bulunamadı");
+  const to = normPhone(str(fd, "phone")) ?? c.phone;
+  if (!to || (to !== c.phone && to !== c.phone2)) return fail("Müşterinin kayıtlı cep numaralarından birini seçin");
+  if (!/^5\d{9}$/.test(to)) return fail("Yalnız cep telefonuna (5 ile başlayan) SMS gönderilir");
+  const reminderId = optStr(fd, "reminderId");
+  const rem = reminderId ? await db.maintenanceReminder.findFirst({ where: { id: reminderId, customerId: c.id }, select: { id: true, dueDate: true } }) : null;
+  const render = await basicVars();
+  const r = await deliverSms([{ to, text: render(message, c.name, rem ? { bakimtarihi: d(rem.dueDate) } : {}), customerId: c.id }], { kind: rem ? "MAINTENANCE" : "MANUAL", sentById: me.id }, active);
+  if (rem && r.sent) await db.maintenanceReminder.update({ where: { id: rem.id }, data: { lastSmsAt: new Date() } });
+  await audit(me, "CREATE", "SmsLog", { label: `SMS: ${c.name}${r.sent ? "" : " (gönderilemedi)"}`, customerId: c.id });
+  if (!r.sent) return fail(`SMS gönderilemedi: ${r.firstError ?? "bilinmeyen hata"}`);
+  return done("SMS gönderildi");
 }
 
 /** Entegrasyon sayfasındaki "Deneme SMS'i gönder": kaydedilmiş bilgilerle yazılan numaraya tek SMS. */

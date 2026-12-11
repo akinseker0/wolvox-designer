@@ -285,3 +285,11 @@ Depo boş bir klasöre yeniden indirildi; boş veritabanı → `db push` → `SE
 - Arayan müşteri penceresi: gelen ve giden, Arıyor / Aranıyor / Görüşülüyor; kayıtlı müşteride son iş, açık iş emri sayısı, borç, kart notu ve son not, "Yeni iş emri"; kayıtsız numarada "Bu numara kayıtlı" ya da il / ilçe ile "Yeni müşteri olarak kaydet" (numaranın eski aramaları da bağlanır); "Konu / not yaz". Biten arama 15 dakika "Görüşme bitti" kartı olarak kalır (pencere canlıyken görüldüyse).
 - Raporlar: kaçan çağrılara geri dönüş (oran, ortalama, ortanca, 30 dk içinde), personel performansı (7 günde işe / satışa dönüşüm), personele göre iki yeni sütun, gün gün, hatlara göre gelen / cevaplanan / oran / giden, gelen aramalar saate göre.
 - Yeni veritabanı adımı yok. Gerçek santral hesabıyla denenmedi.
+
+## Orta grup SMS
+- Tek kişiye SMS: müşteri kartında "SMS gönder" kutusu (kayıtlı cep numaralarından biri, hazır metin seçimi). Periyodik bakım listesindeki satırdan ya da karttaki bakım hatırlatmasından "Bakım SMS'i" ile gelince otomatik bakım metni hazır gelir, `{bakimtarihi}` o hatırlatmanın tarihiyle dolar ve hatırlatmaya SMS tarihi yazılır.
+- Periyodik bakım "Listeye SMS": metin Santral → SMS → Otomatik SMS'teki bakım metninden gelir, hazır metin seçilebilir, `{bakimtarihi}` her müşteride kendi tarihiyle dolar.
+- Müşteri alacakları WhatsApp düğmesi Otomatik SMS sayfasındaki alacak hatırlatma şablonunu kullanır: `{musteri}`, `{tutar}`, `{isno}` (iş numaraları), `{iban}`, `{firma}`, `{firmatel}`. IBAN varsayılan TL banka hesabından gelir; yoksa `{iban}` geçen satır çıkar.
+- Teklif (sayfa ve PDF) "Belgelerde göster" işaretli banka hesaplarını IBAN'larıyla gösterir; fatura önizlemesi ve PDF'i varsayılan TL hesabın IBAN'ını gösterir.
+- Müşteri listesi: WhatsApp metni "firma · firma telefonu" imzasıyla biter; Toplu SMS düğmesi SMS sayfasını toplu modda, listedeki grup ve ilçe süzgeciyle açar.
+- Yeni veritabanı adımı yok. Gerçek SMS hesabıyla denenmedi.

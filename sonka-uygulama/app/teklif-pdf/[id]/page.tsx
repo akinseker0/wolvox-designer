@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { tl, n } from "@/lib/format";
 import { lineCalc } from "@/lib/quoteCalc";
 import { quoteInclude, quoteParty, totals, companyInfo } from "@/lib/quoteData";
+import { docBanks } from "@/lib/bank";
 import { PrintOnLoad } from "./print";
 
 // Teklifin yazdırılabilir (PDF olarak kaydedilebilir) hâli. Uygulama menüsü olmadan açılır.
@@ -16,6 +17,7 @@ export default async function TeklifPdf({ params, searchParams }: { params: Prom
   const p = quoteParty(q);
   const t = totals(q);
   const co = await companyInfo();
+  const banks = await docBanks();
   const qty = (v: number) => v.toLocaleString("tr-TR", { maximumFractionDigits: 3 });
   return (
     <div className="qpdf">
@@ -72,6 +74,7 @@ export default async function TeklifPdf({ params, searchParams }: { params: Prom
         <div className="grand"><span>Genel toplam</span><b>{tl(t.total)}</b></div>
       </div>
       {q.notes ? <section className="qpdf-notes"><div className="qpdf-label">Notlar ve koşullar</div>{q.notes}</section> : null}
+      {banks.length ? <section className="qpdf-notes"><div className="qpdf-label">Banka hesapları</div>{banks.map((b) => <div key={b}>{b}</div>)}</section> : null}
       <style>{`
         body { background: #f2f2f2; }
         .qpdf { max-width: 794px; margin: 16px auto; background: #fff; color: #222; padding: 40px 44px; font-size: 13px; line-height: 1.45; box-shadow: 0 1px 4px rgba(0,0,0,.12); }

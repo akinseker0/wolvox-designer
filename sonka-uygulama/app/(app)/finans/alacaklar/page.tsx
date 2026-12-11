@@ -5,6 +5,9 @@ import { d, isoDate, tl } from "@/lib/format";
 import { addDays, dayStart, FIN_TABS } from "@/lib/finance";
 import { receivables } from "@/lib/ledger";
 import { getSetting } from "@/lib/settings";
+import { companyInfo } from "@/lib/quoteData";
+import { defaultTlIban, fillDropEmpty } from "@/lib/bank";
+import { D_WA_REMINDER } from "@/lib/pbx";
 import { PageHead, Card, SubTabs, Stat, Table, Empty } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { assignCollector, bulkInvoicePending, collectReceivable, setPaymentPromise } from "@/app/actions/workorders";
@@ -28,23 +31,24 @@ export default async function Alacaklar({ searchParams }: { searchParams: Promis
     db.paymentLink.findMany({ where: { status: { in: ["PENDING", "PAID"] }, OR: [{ status: "PENDING" }, { paidAt: { gte: new Date(Date.now() - 7 * 86400_000) } }] }, orderBy: { createdAt: "desc" }, take: 30, include: { customer: { select: { id: true, name: true } } } }),
     technicians(),
   ]);
+  const [waTpl, co, iban] = await Promise.all([getSetting<string>("whatsappReminderTemplate", D_WA_REMINDER), companyInfo(), defaultTlIban()]);
   const canLink = can(u, "finance.payLink") && payProviders.length > 0;
   const today = dayStart(new Date()), week = addDays(today, 8);
   const late = rec.woRows.filter((w) => w.paymentPromiseDate && w.paymentPromiseDate < today);
   const soon = rec.woRows.filter((w) => w.paymentPromiseDate && w.paymentPromiseDate >= today && w.paymentPromiseDate < week);
   const sum = (a: { remaining: number }[]) => a.reduce((s, x) => s + x.remaining, 0);
-  const byCust = new Map<string, { c: Cust; jobs: number; total: number; promise: Date | null; woIds: string[] }>();
+  const byCust = new Map<string, { c: Cust; jobs: number; total: number; promise: Date | null; woIds: string[]; nos: string[] }>();
   for (const w of rec.woRows) {
     const k = w.customer.id;
-    const e = byCust.get(k) ?? { c: w.customer, jobs: 0, total: 0, promise: null, woIds: [] };
-    e.jobs++; e.total += w.remaining; e.woIds.push(w.id);
+    const e = byCust.get(k) ?? { c: w.customer, jobs: 0, total: 0, promise: null, woIds: [], nos: [] };
+    e.jobs++; e.total += w.remaining; e.woIds.push(w.id); e.nos.push(String(w.orderNo));
     if (w.paymentPromiseDate && (!e.promise || w.paymentPromiseDate < e.promise)) e.promise = w.paymentPromiseDate;
     byCust.set(k, e);
   }
   for (const s of rec.saleRows) {
     if (!s.customer) continue;
-    const e = byCust.get(s.customer.id) ?? { c: s.customer, jobs: 0, total: 0, promise: null, woIds: [] };
-    e.total += s.remaining;
+    const e = byCust.get(s.customer.id) ?? { c: s.customer, jobs: 0, total: 0, promise: null, woIds: [], nos: [] };
+    e.total += s.remaining; e.nos.push(String(s.saleNo));
     byCust.set(s.customer.id, e);
   }
   const custs = [...byCust.values()].sort((a, b) => b.total - a.total);
@@ -52,7 +56,8 @@ export default async function Alacaklar({ searchParams }: { searchParams: Promis
   const canMark = can(u, "invoice.mark", "invoice.manual", "invoice.issue");
   const techName = new Map(techs.map((t) => [t.id, t.name]));
   const sel = (ids: string[]) => (ids.length ? <input type="checkbox" name="ids" value={ids.join(",")} form="alacak-toplu" aria-label="Seç" /> : null);
-  const msg = (name: string, amt: number) => encodeURIComponent(`Merhaba ${name}, ${company} olarak yaptığımız iş için ${tl(amt)} ödemeniz bulunmaktadır. Bilginize sunarız.`);
+  // Santral → SMS → Otomatik SMS'teki alacak hatırlatma şablonu; IBAN yoksa {iban} geçen satır çıkar (15 satır 69, 131)
+  const msg = (name: string, amt: number, nos: string[]) => encodeURIComponent(fillDropEmpty(waTpl, { musteri: name, tutar: tl(amt), isno: nos.join(", "), iban: iban ?? "", firma: co.name || company, firmatel: co.phones[0] ?? "" }));
   return (
     <>
       <PageHead title="Müşteri alacakları" sub="Teknisyen işi kapatırken kalem toplamından az aldıysa kalan tutar burada durur." />
@@ -88,7 +93,7 @@ export default async function Alacaklar({ searchParams }: { searchParams: Promis
                 <td className="r"><b>{tl(x.total)}</b></td>
                 <td className={x.promise && x.promise < today ? "neg" : ""}>{x.promise ? d(x.promise) : "—"}</td>
                 <td className="inline">
-                  {x.c!.phone ? <a className="btn sm" target="_blank" rel="noreferrer" href={`https://wa.me/${waPhone(x.c!.phone)}?text=${msg(x.c!.name, x.total)}`}>WhatsApp</a> : null}
+                  {x.c!.phone ? <a className="btn sm" target="_blank" rel="noreferrer" href={`https://wa.me/${waPhone(x.c!.phone)}?text=${msg(x.c!.name, x.total, x.nos)}`}>WhatsApp</a> : null}
                   {canLink && !x.c!.partner ? <form action={createPaymentLink}><input type="hidden" name="customerId" value={x.c!.id} /><Submit className="sm">Ödeme linki</Submit></form> : null}
                 </td>
               </tr>

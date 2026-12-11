@@ -2,7 +2,7 @@ import { requirePerm } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { showPhone } from "@/lib/format";
 import { getSetting } from "@/lib/settings";
-import { AUTO_EVENTS, AUTO_VARS, BASIC_VARS, MAINT_OFFSETS, smsProvider } from "@/lib/pbx";
+import { AUTO_EVENTS, AUTO_VARS, BASIC_VARS, D_MAINT_SMS, D_WA_REMINDER, MAINT_OFFSETS, smsProvider } from "@/lib/pbx";
 import { PageHead, Card, F, Stub } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { SmsText } from "@/components/sms-text";
@@ -10,11 +10,11 @@ import { saveAutoSms } from "@/app/actions/pbx";
 import { SmsNav, SmsOff } from "../../nav";
 
 const H = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => String(from + i).padStart(2, "0"));
-const D_MAINT = "Sayın {musteri}, cihazınızın periyodik bakım zamanı {bakimtarihi}. Randevu için {firmatel} numarasından bize ulaşabilirsiniz. {firma}";
+const D_MAINT = D_MAINT_SMS;
 const D_MISS_IN = "Sayın {musteri}, aramanızı kaçırdık; en kısa sürede sizi arayacağız. {firma}";
 const D_MISS_OUT = "Sayın {musteri}, mesai saatlerimiz dışında aradınız; ilk iş günü sizi arayacağız. {firma} {firmatel}";
 const D_SAT = "Sayın {musteri}, {isno} numaralı servisimizden memnun kaldınız mı? Görüşleriniz için {firmatel}. {firma}";
-const D_WA = "Merhaba {musteri}, {isno} numaralı işinizden {tutar} ödemeniz bulunmaktadır.\nIBAN: {iban}\n{firma} {firmatel}";
+const D_WA = D_WA_REMINDER;
 
 export default async function OtomatikSms() {
   await requirePerm("settings.integrations");

@@ -18,12 +18,17 @@ import { addMaintenanceCallNote, addReminder, changeReminderDate, closeReminder,
 import { MAINT_RESULT } from "@/lib/maintQuery";
 import { TOPIC } from "@/lib/pbx";
 import { PbxCall } from "@/components/pbxCall";
+import { SmsText } from "@/components/sms-text";
+import { BASIC_VARS, D_MAINT_SMS } from "@/lib/pbx";
+import { activeSms } from "@/lib/sms/deliver";
+import { sendSingleSms } from "@/app/actions/pbx";
 
 const GEO: Record<string, string> = { EXACT: "Tam konum", STREET: "Sokak düzeyinde", NEIGHBORHOOD: "Mahalle düzeyinde (yaklaşık)", DISTRICT: "İlçe düzeyinde (yaklaşık)", NONE: "Konum yok" };
 
-export default async function MusteriKarti({ params }: { params: Promise<{ id: string }> }) {
+export default async function MusteriKarti({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ sms?: string }> }) {
   const u = await requirePerm("customers.view");
   const { id } = await params;
+  const sp = await searchParams;
   const c = await db.customer.findUnique({
     where: { id },
     include: {
@@ -57,6 +62,10 @@ export default async function MusteriKarti({ params }: { params: Promise<{ id: s
   const period = lastMaint?.service.maintenanceMonths ?? c.workOrders.find((w) => w.service.maintenanceMonths)?.service.maintenanceMonths ?? null;
   const showCalls = can(u, "pbx.recordings", "pbx.clickToCall") && (await db.pbxSetting.count({ where: { isActive: true } })) > 0;
   const canDial = showCalls && can(u, "pbx.clickToCall");
+  const cells = [...new Set([c.phone, c.phone2].filter((p): p is string => !!p && /^5\d{9}$/.test(p)))];
+  const smsOn = can(u, "sms.send") && cells.length > 0 && !c.deletedAt && !!(await activeSms());
+  const smsRem = smsOn && sp.sms ? c.reminders.find((r) => r.id === sp.sms && r.status === "OPEN") ?? null : null;
+  const [maintSms, smsTemplates] = smsOn ? await Promise.all([db.maintenanceSmsSetting.findFirst(), db.smsTemplate.findMany({ orderBy: { title: "asc" }, select: { title: true, body: true } })]) : [null, []];
   const phones = [c.phone, c.phone2].filter((x): x is string => !!x);
   const calls = showCalls
     ? await db.call.findMany({
@@ -115,8 +124,22 @@ export default async function MusteriKarti({ params }: { params: Promise<{ id: s
           <a className="btn" href="#adresler">Adresler</a>
           {c.phone ? <a className="btn" href={`https://wa.me/90${c.phone}`} target="_blank" rel="noreferrer">WhatsApp</a> : null}
           {canDial ? <PbxCall phones={[c.phone, c.phone2]} customerId={c.id} /> : null}
+          {smsOn ? <a className="btn" href="#sms">SMS gönder</a> : null}
         </div>
       </Card>
+
+      {smsOn ? (
+        <Card title="SMS gönder" id="sms">
+          <form action={sendSingleSms} className="form-grid">
+            <input type="hidden" name="customerId" value={c.id} />
+            {smsRem ? <input type="hidden" name="reminderId" value={smsRem.id} /> : null}
+            <F label="Numara"><select name="phone" defaultValue={cells[0]}>{cells.map((p) => <option key={p} value={p}>{showPhone(p)}</option>)}</select></F>
+            <F label="Mesaj" wide><SmsText name="message" rows={3} defaultValue={smsRem ? maintSms?.template ?? D_MAINT_SMS : ""} vars={smsRem ? [...BASIC_VARS, "{bakimtarihi}"] : BASIC_VARS} templates={smsTemplates} required /></F>
+            {smsRem ? <p className="wide small muted">Periyodik bakım hatırlatması ({d(smsRem.dueDate)}) için; {"{bakimtarihi}"} bu tarihle dolar.</p> : null}
+            <div className="wide"><Submit className="primary">Gönder</Submit></div>
+          </form>
+        </Card>
+      ) : null}
 
       <Card title="Müşteri notları">
         <form action={addCustomerNote} className="inline" style={{ marginBottom: 8 }}>
@@ -160,7 +183,7 @@ export default async function MusteriKarti({ params }: { params: Promise<{ id: s
         </div>
         {can(u, "maintenance.manage") ? c.reminders.filter((r) => r.status === "OPEN").map((r) => (
           <div key={r.id} className="card" style={{ marginTop: 10 }}>
-            <div className="row-between"><b>Bakım {d(r.dueDate)}</b><span className="small muted">{c.addresses.find((a) => a.id === r.addressId)?.district ?? ""}{r.note ? ` · ${r.note}` : ""}</span></div>
+            <div className="row-between"><b>Bakım {d(r.dueDate)}{smsOn ? <> <Link className="btn sm" href={`/musteriler/${c.id}?sms=${r.id}#sms`}>Bakım SMS'i</Link></> : null}</b><span className="small muted">{c.addresses.find((a) => a.id === r.addressId)?.district ?? ""}{r.note ? ` · ${r.note}` : ""}</span></div>
             {r.callNotes.length ? <div className="small">{r.callNotes.map((cn) => <div key={cn.id}>{dt(cn.createdAt)} · <b>{MAINT_RESULT[cn.result]}</b>{cn.note ? ` · ${cn.note}` : ""}</div>)}</div> : <div className="small muted">Henüz görüşme notu yok.</div>}
             <details><summary>Görüşme notu ekle</summary>
               <form action={addMaintenanceCallNote} className="inline">

@@ -8,6 +8,8 @@ import { bounds, MAINT_DURUM, MAINT_RESULT, maintInclude, maintWhere, type Maint
 import { PageHead, Card, Stat, Table, Empty } from "@/components/ui";
 import { CalendarX, CalendarClock, CalendarCheck } from "lucide-react";
 import { AutoSubmitDate, Submit } from "@/components/client";
+import { SmsText } from "@/components/sms-text";
+import { BASIC_VARS, D_MAINT_SMS } from "@/lib/pbx";
 import { CustomerPick } from "@/components/customer-pick";
 import { addReminder, changeReminderDate, sendMaintenanceSms } from "@/app/actions/maintenance";
 
@@ -31,6 +33,8 @@ export default async function PeriyodikBakim({ searchParams }: { searchParams: P
     db.customerAddress.findMany({ where: { deletedAt: null, customer: { partnerId: null } }, distinct: ["district"], select: { district: true }, orderBy: { district: "asc" } }),
     sp.customerId ? db.customer.findUnique({ where: { id: sp.customerId }, include: { addresses: { where: { deletedAt: null }, orderBy: { isPrimary: "desc" } } } }) : null,
   ]);
+  const canSms = can(u, "sms.send");
+  const [maintSms, smsTemplates] = canSms ? await Promise.all([db.maintenanceSmsSetting.findFirst(), db.smsTemplate.findMany({ orderBy: { title: "asc" }, select: { title: true, body: true } })]) : [null, []];
   const keep = Object.fromEntries(Object.entries({ durum: sp.durum, bas: sp.bas, bit: sp.bit, ilce: sp.ilce, not: sp.not, plan: sp.plan, q: sp.q }).filter(([, v]) => v)) as Record<string, string>;
   const filtered = Object.keys(keep).length > 0;
   const smsCount = filtered ? near.length + far.length : near.length;
@@ -50,7 +54,7 @@ export default async function PeriyodikBakim({ searchParams }: { searchParams: P
               <form action={changeReminderDate}><input type="hidden" name="id" value={r.id} /><AutoSubmitDate name="dueDate" defaultValue={isoDate(r.dueDate)} style={r.dueDate < today ? { color: "var(--bad)" } : undefined} /></form>
             ) : <>{d(r.dueDate)} <span className="small muted">{r.status === "CONVERTED" ? "İş emrine dönüştü" : r.status === "CANCELLED" ? "Kapatıldı" : ""}</span></>}</td>
             <td><Link href={`/musteriler/${r.customerId}`}>{r.customer.name}</Link></td>
-            <td>{showPhone(r.customer.phone)}{r.customer.phone ? <> <a className="small" target="_blank" rel="noreferrer" href={`https://wa.me/90${r.customer.phone}?text=${encodeURIComponent(msg)}`}>WhatsApp</a></> : null}</td>
+            <td>{showPhone(r.customer.phone)}{r.customer.phone ? <> <a className="small" target="_blank" rel="noreferrer" href={`https://wa.me/90${r.customer.phone}?text=${encodeURIComponent(msg)}`}>WhatsApp</a>{canSms && /^5\d{9}$/.test(r.customer.phone) ? <> <Link className="small" href={`/musteriler/${r.customerId}?sms=${r.id}#sms`}>SMS</Link></> : null}</> : null}</td>
             <td>{a?.city ?? "—"}</td><td>{a?.district ?? "—"}</td><td>{company}</td>
             <td className="small">{r.note ?? ""}{note ? <div className="muted">{MAINT_RESULT[note.result]}{note.note ? `: ${note.note}` : ""}</div> : null}{r.lastSmsAt ? <div className="muted">SMS: {d(r.lastSmsAt)}</div> : null}</td>
             <td className="small">{last ? `${last.service.name} · ${d(last.doneAt)}` : "—"}</td>
@@ -106,11 +110,11 @@ export default async function PeriyodikBakim({ searchParams }: { searchParams: P
             <summary>Listeye SMS ({smsCount})</summary>
             <form action={sendMaintenanceSms} className="inline">
               {Object.entries(keep).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
-              <textarea name="text" rows={3} style={{ minWidth: 360 }} defaultValue={`Sayın müşterimiz, ${company} olarak cihazınızın periyodik bakım zamanı yaklaştı. Randevu için bize ulaşabilirsiniz.`} />
+              <div style={{ minWidth: 360, flex: 1 }}><SmsText name="text" rows={3} defaultValue={maintSms?.template ?? D_MAINT_SMS} vars={[...BASIC_VARS, "{bakimtarihi}"]} templates={smsTemplates} required /></div>
               <label className="small"><input type="checkbox" name="confirm" /> {smsCount} kişiye gönderileceğini onaylıyorum</label>
               <Submit>{smsCount} kişiye gönder</Submit>
             </form>
-            <p className="small muted">Değişkenler: {"{musteri}"} {"{firma}"} {"{firmatel}"} {"{hesabim}"}. Aynı numaraya bir kez gider.</p>
+            <p className="small muted">Metin Santral → SMS → Otomatik SMS'teki periyodik bakım metninden gelir. {"{bakimtarihi}"} her müşterinin kendi bakım tarihiyle dolar. Aynı numaraya bir kez gider.</p>
           </details>
         ) : null}
       </Card>
