@@ -164,7 +164,7 @@ export async function receivables(where: { customerId?: string } = {}) {
     where: { status: { in: ["DONE", "COMPLETED"] }, partnerCollectedAt: null, ...(where.customerId ? { customerId: where.customerId } : {}) },
     select: {
       id: true, orderNo: true, totalAmount: true, doneAt: true, paymentPromiseDate: true, remainderMethod: true, technicianId: true, collectorId: true, invoiceStatus: true, partnerId: true,
-      customer: { select: { id: true, name: true, phone: true, isCompany: true, partner: { select: { name: true } } } }, service: { select: { name: true } },
+      customer: { select: { id: true, name: true, phone: true, isCompany: true, partnerId: true, partner: { select: { name: true } } } }, service: { select: { name: true } },
       payments: { where: { reversedAt: null, method: { not: "OPEN" } }, select: { amount: true } },
     },
     orderBy: { doneAt: "desc" },
@@ -175,7 +175,7 @@ export async function receivables(where: { customerId?: string } = {}) {
     .filter((w) => w.remaining > 0.009);
   const sales = await db.sale.findMany({
     where: { cancelledAt: null, ...(where.customerId ? { customerId: where.customerId } : {}) },
-    select: { id: true, saleNo: true, total: true, createdAt: true, customer: { select: { id: true, name: true, phone: true, isCompany: true, partner: { select: { name: true } } } }, payments: { where: { reversedAt: null, method: { not: "OPEN" } }, select: { amount: true } } },
+    select: { id: true, saleNo: true, total: true, createdAt: true, customer: { select: { id: true, name: true, phone: true, isCompany: true, partnerId: true, partner: { select: { name: true } } } }, payments: { where: { reversedAt: null, method: { not: "OPEN" } }, select: { amount: true } } },
   });
   const saleRows = sales
     .map((s) => ({ ...s, paid: s.payments.reduce((a, p) => a + n(p.amount), 0) }))
