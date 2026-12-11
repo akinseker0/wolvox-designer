@@ -1,0 +1,139 @@
+import Link from "next/link";
+import { can, requirePerm } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { d, isoDate, tl } from "@/lib/format";
+import { addDays, dayStart, FIN_TABS } from "@/lib/finance";
+import { receivables } from "@/lib/ledger";
+import { getSetting } from "@/lib/settings";
+import { PageHead, Card, SubTabs, Stat, Table, Empty } from "@/components/ui";
+import { Submit } from "@/components/client";
+import { collectReceivable, setPaymentPromise } from "@/app/actions/workorders";
+import { createPaymentLink } from "@/app/actions/finance";
+
+type Cust = { id: string; name: string; phone: string | null; isCompany: boolean; partner: { name: string } | null } | null;
+const group = (c: Cust) => (!c ? "Perakende" : c.partner ? `Partner · ${c.partner.name}` : c.isCompany ? "Kurumsal" : "Bireysel");
+const waPhone = (p: string | null) => { const x = (p ?? "").replace(/\D/g, ""); return x.length === 10 ? `90${x}` : x.startsWith("0") ? `9${x}` : x; };
+
+export default async function Alacaklar({ searchParams }: { searchParams: Promise<{ tahsil?: string }> }) {
+  const u = await requirePerm("finance.receivables");
+  const sp = await searchParams;
+  const [rec, posDevices, banks, company] = await Promise.all([
+    receivables(),
+    db.posDevice.findMany({ orderBy: { name: "asc" } }),
+    db.bankAccount.findMany({ orderBy: { name: "asc" } }),
+    getSetting<string>("companyName", "Firma"),
+  ]);
+  const today = dayStart(new Date()), week = addDays(today, 8);
+  const late = rec.woRows.filter((w) => w.paymentPromiseDate && w.paymentPromiseDate < today);
+  const soon = rec.woRows.filter((w) => w.paymentPromiseDate && w.paymentPromiseDate >= today && w.paymentPromiseDate < week);
+  const sum = (a: { remaining: number }[]) => a.reduce((s, x) => s + x.remaining, 0);
+  const byCust = new Map<string, { c: Cust; jobs: number; total: number; promise: Date | null }>();
+  for (const w of rec.woRows) {
+    const k = w.customer.id;
+    const e = byCust.get(k) ?? { c: w.customer, jobs: 0, total: 0, promise: null };
+    e.jobs++; e.total += w.remaining;
+    if (w.paymentPromiseDate && (!e.promise || w.paymentPromiseDate < e.promise)) e.promise = w.paymentPromiseDate;
+    byCust.set(k, e);
+  }
+  for (const s of rec.saleRows) {
+    if (!s.customer) continue;
+    const e = byCust.get(s.customer.id) ?? { c: s.customer, jobs: 0, total: 0, promise: null };
+    e.total += s.remaining;
+    byCust.set(s.customer.id, e);
+  }
+  const custs = [...byCust.values()].sort((a, b) => b.total - a.total);
+  const canCollect = can(u, "workorders.collect", "finance.receivables");
+  const msg = (name: string, amt: number) => encodeURIComponent(`Merhaba ${name}, ${company} olarak yaptığımız iş için ${tl(amt)} ödemeniz bulunmaktadır. Bilginize sunarız.`);
+  return (
+    <>
+      <PageHead title="Müşteri alacakları" sub="Teknisyen işi kapatırken kalem toplamından az aldıysa kalan tutar burada durur." />
+      <SubTabs items={FIN_TABS} active="/finans/alacaklar" />
+      <div className="grid g3" style={{ marginBottom: 14 }}>
+        <Stat color="red" label="Toplam müşteri alacağı" value={tl(rec.total)} />
+        <Stat color="orange" label={`Ödeme sözü geçmiş · ${late.length} iş`} value={tl(sum(late))} />
+        <Stat color="green" label={`7 gün içinde ödeyecek · ${soon.length} iş`} value={tl(sum(soon))} />
+      </div>
+
+      <Card title="Müşteriler">
+        {custs.length === 0 ? <Empty>Açık alacak yok.</Empty> : (
+          <Table head={["Müşteri", "Telefon", "Müşteri grubu", <span key="i" className="r">İş emri</span>, <span key="k" className="r">Kalan alacak</span>, "Ödeme sözü", ""]}>
+            {custs.map((x) => (
+              <tr key={x.c!.id}>
+                <td><Link href={`/musteriler/${x.c!.id}`}>{x.c!.name}</Link></td>
+                <td>{x.c!.phone ?? "—"}</td>
+                <td>{group(x.c)}</td>
+                <td className="r">{x.jobs}</td>
+                <td className="r"><b>{tl(x.total)}</b></td>
+                <td className={x.promise && x.promise < today ? "neg" : ""}>{x.promise ? d(x.promise) : "—"}</td>
+                <td className="inline">
+                  {x.c!.phone ? <a className="btn sm" target="_blank" rel="noreferrer" href={`https://wa.me/${waPhone(x.c!.phone)}?text=${msg(x.c!.name, x.total)}`}>WhatsApp</a> : null}
+                  {can(u, "finance.payLink") ? <form action={createPaymentLink}><Submit className="sm">Ödeme linki</Submit></form> : null}
+                </td>
+              </tr>
+            ))}
+          </Table>
+        )}
+      </Card>
+
+      <Card title="İş emirleri">
+        {rec.woRows.length === 0 ? <Empty>Kalanı olan iş yok.</Empty> : (
+          <Table head={["No", "Tarih", "Müşteri", "Telefon", "Müşteri grubu", <span key="t" className="r">İşlem tutarı</span>, <span key="a" className="r">Alınan</span>, <span key="k" className="r">Kalan</span>, "Ödeme sözü", "İşlem"]}>
+            {rec.woRows.map((w) => (
+              <tr key={w.id}>
+                <td><Link href={`/is-emirleri/${w.id}`}>{w.orderNo}</Link></td>
+                <td>{d(w.doneAt)}</td>
+                <td><Link href={`/musteriler/${w.customer.id}`}>{w.customer.name}</Link>{w.service ? <div className="small muted">{w.service.name}</div> : null}</td>
+                <td>{w.customer.phone ?? "—"}</td>
+                <td>{group(w.customer)}</td>
+                <td className="r">{tl(w.totalAmount)}</td>
+                <td className="r">{tl(w.paid)}</td>
+                <td className="r"><b>{tl(w.remaining)}</b></td>
+                <td>
+                  {canCollect ? (
+                    <form action={setPaymentPromise} className="inline"><input type="hidden" name="id" value={w.id} /><input type="date" name="date" defaultValue={isoDate(w.paymentPromiseDate)} style={{ width: 140 }} /><Submit className="sm">Kaydet</Submit></form>
+                  ) : w.paymentPromiseDate ? d(w.paymentPromiseDate) : "—"}
+                </td>
+                <td>{canCollect ? <Link className="btn sm primary" href={`/finans/alacaklar?tahsil=${w.id}#tahsil`}>Tahsil et</Link> : null}</td>
+              </tr>
+            ))}
+          </Table>
+        )}
+      </Card>
+
+      {sp.tahsil && canCollect ? (() => {
+        const w = rec.woRows.find((x) => x.id === sp.tahsil);
+        if (!w) return null;
+        return (
+          <Card id="tahsil" title={`Tahsil et · ${w.orderNo} · ${w.customer.name}`}>
+            <form action={collectReceivable} className="form-grid">
+              <input type="hidden" name="id" value={w.id} />
+              <label className="f">Alınan tutar (kalan {tl(w.remaining)})<input name="amount" type="number" step="0.01" min="0.01" max={w.remaining} defaultValue={w.remaining} required /></label>
+              <label className="f">Ödeme<select name="paymentMethod" defaultValue="CASH"><option value="CASH">Nakit</option><option value="CARD">Kredi kartı</option><option value="TRANSFER">Havale / EFT</option></select></label>
+              <label className="f">POS cihazı (kartta)<select name="posDeviceId" defaultValue=""><option value="">—</option>{posDevices.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+              <label className="f">Havale yapılan banka<select name="bankId" defaultValue=""><option value="">—</option>{banks.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
+              <label className="f wide">Açıklama<input name="note" /></label>
+              <div className="wide inline"><Submit className="primary">Tahsilatı kaydet</Submit><Link className="btn" href="/finans/alacaklar">Vazgeç</Link></div>
+            </form>
+          </Card>
+        );
+      })() : null}
+
+      <Card title="Mağaza satışlarından kalan">
+        {rec.saleRows.length === 0 ? <Empty>Ödemesi tamamlanmamış satış yok.</Empty> : (
+          <Table head={["Satış", "Tarih", "Müşteri", <span key="t" className="r">Tutar</span>, <span key="a" className="r">Alınan</span>, <span key="k" className="r">Kalan</span>]}>
+            {rec.saleRows.map((s) => (
+              <tr key={s.id}>
+                <td>{s.saleNo}</td><td>{d(s.createdAt)}</td><td>{s.customer ? <Link href={`/musteriler/${s.customer.id}`}>{s.customer.name}</Link> : "Perakende"}</td>
+                <td className="r">{tl(s.total)}</td><td className="r">{tl(s.paid)}</td><td className="r"><b>{tl(s.remaining)}</b></td>
+              </tr>
+            ))}
+          </Table>
+        )}
+      </Card>
+
+      <Card title="Açık ödeme linkleri">
+        <p className="small muted">Online ödeme altyapısı bu kopyada bağlı değil; açık link yok.</p>
+      </Card>
+    </>
+  );
+}

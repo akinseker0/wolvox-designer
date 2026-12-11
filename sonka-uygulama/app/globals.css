@@ -256,3 +256,5 @@ body.skin-RENKLI .badge { border-radius: 999px; }
 .pills a { padding: 3px 10px; border-radius: 4px; color: var(--muted); }
 .pills a.on { background: var(--accent); color: #fff; }
 .pos { color: #15803d; } .neg { color: #b91c1c; } .warn { color: #c2410c; }
+.stat:not(.stat-tile) { background: #f8fafc; border: 1px solid var(--line-2); border-radius: var(--r); padding: 10px 12px; }
+.stat:not(.stat-tile) .v { font-size: 20px; font-weight: 700; } .stat:not(.stat-tile) .l { font-size: 12.5px; color: var(--muted); }

@@ -18,13 +18,11 @@ export default async function Kasalar({ searchParams }: { searchParams: Promise<
   const qs = periodQs(sp);
   const { boxes, banks, boxBal, bankBal } = await allBalances();
   const range = rangeWhere(p);
-  const flows = await db.cashMovement.groupBy({ by: ["cashboxId", "bankAccountId"], _sum: { amount: true }, where: { createdAt: range }, having: {} });
   const inOut = await db.cashMovement.findMany({ where: { createdAt: range }, select: { cashboxId: true, bankAccountId: true, amount: true } });
   const io = (k: "cashboxId" | "bankAccountId", id: string) => {
     const rows = inOut.filter((m) => m[k] === id);
     return { in: rows.filter((m) => n(m.amount) > 0).reduce((s, m) => s + n(m.amount), 0), out: rows.filter((m) => n(m.amount) < 0).reduce((s, m) => s - n(m.amount), 0) };
   };
-  void flows;
   const rec = await receivables();
   const partnerOpen = await db.workOrder.findMany({ where: { partnerId: { not: null }, status: { in: ["DONE", "COMPLETED"] } }, select: { partnerId: true, totalAmount: true, payments: { where: { reversedAt: null, method: { not: "OPEN" } }, select: { amount: true } } } });
   const openOf = (partnerId: string) => partnerOpen.filter((w) => w.partnerId === partnerId).reduce((s, w) => s + Math.max(0, n(w.totalAmount) - w.payments.reduce((a, x) => a + n(x.amount), 0)), 0);

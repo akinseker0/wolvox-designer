@@ -20,6 +20,10 @@ const ids = {
   product: (await db.product.findFirst())?.id,
   user: u.id,
   role: (await db.role.findFirst({ where: { code: "SALES" } }))?.id,
+  centerbox: (await db.cashbox.findFirst({ where: { type: "CENTER" } }))?.id,
+  techbox: (await db.cashbox.findFirst({ where: { type: "TECHNICIAN" } }))?.id,
+  bank: (await db.bankAccount.findFirst())?.id,
+  partner: (await db.partner.findFirst())?.id,
 };
 await db.$disconnect();
 
@@ -31,9 +35,11 @@ for (const r of routes) {
   const body = res.status === 200 ? await res.text() : "";
   const err = /Application error: a server-side exception|Internal Server Error/.test(body);
   const denied = res.status === 307 && (res.headers.get("location") ?? "").startsWith("/yetkisiz");
-  const ok = (res.status === 200 && !err) || denied;
+  // /finans rol menüsü: yetkiye göre kendi kasasına / hakedişlerine yönlenir (beklenen)
+  const routed = r === "/finans" && res.status === 307 && /^\/finans\//.test(res.headers.get("location") ?? "");
+  const ok = (res.status === 200 && !err) || denied || routed;
   if (!ok) bad++;
-  console.log(`${denied ? "YTK" : ok ? "OK " : "HATA"} ${res.status} ${r}${res.status >= 300 && res.status < 400 ? " → " + res.headers.get("location") : ""}`);
+  console.log(`${denied ? "YTK" : routed ? "YÖN" : ok ? "OK " : "HATA"} ${res.status} ${r}${res.status >= 300 && res.status < 400 ? " → " + res.headers.get("location") : ""}`);
 }
 console.log(bad ? `${bad} sayfada sorun var` : "Tüm sayfalar açıldı (YTK = bu kullanıcının yetkisi yok, beklenen)");
 process.exit(bad ? 1 : 0);

@@ -86,6 +86,13 @@ entegrasyon veya bazı işlemler henüz bağlı değil · **Yok** = henüz yazı
 | İş emrinde partner malı kullanılınca otomatik emanet | Yok | |
 | Excel | Çalışıyor | CSV. |
 
+## Finans (13)
+- Yapıldı: Özet; Kasalar (dönem: günlük/haftalık/aylık/tarih aralığı/tümü, kasa transferi); kasa detayı (merkeze teslim, dönem özeti, Nakit/Kart/Havale süzgeci, sıralanabilir hareketler, kasa kapatma ve geri alma); banka hareketleri; Günlük kasa + Excel; Alacaklar (müşteri ve iş bazında, ödeme sözü, tahsil et, WhatsApp hatırlatma); Hakedişler (ay, durum, personel; toplu ve tekil ödeme, kendi kasasından mahsup, düzelt, sil, geri al; teknisyen ve satıcı yalnız kendi kaydını görür) + Excel; Partner özeti (cari hareketler, ödeşme, yazdırma sayfası, Excel, e-posta taslağı); Gelir / Gider (ay, kalem ekle/düzenle/sil, ödendi/tahsil edildi kasaya işleyerek veya yalnız işaretle, geri al, tekrarlanan kalemleri bu aya aktar); Kâr / Zarar + Excel; Teknisyen performansı.
+- Yapıldı: iş emri ve satış satırında eklendiği andaki alış fiyatı (unitCost) saklanıyor; kâr hesabı bunu kullanıyor.
+- Taslak: online ödeme linki (sağlayıcı bağlı değil, düğme uyarı verir), açık ödeme linkleri listesi, hakedişleri Excel'den yükleme, alacaklarda toplu seçim.
+- Çıkarım: partner cari bakiye formülü (bizim tahsilat − firma hakedişi ± ödeşme), "tekrar gelen" için iş bitişinden sonraki 30 gün, kâr hesabında iptal/yapılmadı işaretli kalemlerin düşülmesi, Gelir / Gider'de projelerden kâr şimdilik 0 (projeler modülü yok).
+- Not: Partner özetindeki "partner ayarları" bağlantısı Ayarlar modülü yazılınca açılacak.
+
 ## Görünüm
 - Yapıldı: üç görünüm (Klasik varsayılan, Modern, Renkli). Renkler, yazı boyları, boşluklar ve köşe yuvarlaklıkları canlı sitenin hesaplanmış stillerinden ölçüldü (yalnız okunarak, hiçbir şey kaydedilmeden). Yazı tipi Geist, kök yazı 15px.
 - Yapıldı: koyu sol menü ve alt menüler, mavi üst çubuk (arama, kılavuz, şube, dolar kuru, görünüm seçici, kullanıcı), açık sayfa sekmeleri, üst kenarı renkli kartlar, renkli sayaç kutuları (ana sayfa, finans, müşteriler, periyodik bakım, partner stoğu), hap biçimli alt sekmeler, durum rozetleri.

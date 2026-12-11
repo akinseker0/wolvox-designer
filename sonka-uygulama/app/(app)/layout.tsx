@@ -19,7 +19,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     can(u, "workorders.viewAll")
       ? db.workOrder.groupBy({ by: ["status"], _count: true, where: { status: { in: ["CENTER", "ASSIGNED", "POSTPONED"] } } })
       : Promise.resolve([] as { status: string; _count: number }[]),
-    getSetting<string>("company.name", "Teknik Servis"),
+    getSetting<string>("companyName", "Teknik Servis"),
   ]);
   const openCount = counts.reduce((s, c) => s + c._count, 0);
   const menu = MENU.filter((m) => m.perms.length === 0 || can(u, ...m.perms));

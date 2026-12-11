@@ -1,0 +1,70 @@
+import Link from "next/link";
+import { can, requirePerm } from "@/lib/auth";
+import { d, qty, tl } from "@/lib/format";
+import { FIN_TABS } from "@/lib/finance";
+import { profit } from "@/lib/profit";
+import { dateRange } from "@/lib/range";
+import { PageHead, Card, SubTabs, Stat, Table, Empty } from "@/components/ui";
+
+export default async function Kar({ searchParams }: { searchParams: Promise<{ bas?: string; bit?: string }> }) {
+  const u = await requirePerm("finance.reports");
+  const sp = await searchParams;
+  const r = dateRange(sp.bas, sp.bit);
+  const p = await profit(r.from, r.to);
+  const rate = p.revenue > 0 ? Math.round((p.net / p.revenue) * 1000) / 10 : 0;
+  const GroupTable = ({ rows }: { rows: typeof p.byGroup }) => rows.length === 0 ? <Empty>Kayıt yok.</Empty> : (
+    <Table head={["", <span key="1" className="r">İş</span>, <span key="2" className="r">Ciro</span>, <span key="3" className="r">Maliyet</span>, <span key="4" className="r">Hakediş + prim</span>, <span key="5" className="r">Net kâr</span>]}>
+      {rows.map((g) => <tr key={g.name}><td>{g.name}</td><td className="r">{g.count}</td><td className="r">{tl(g.revenue)}</td><td className="r">{tl(g.cost)}</td><td className="r">{tl(g.pay)}</td><td className={`r ${g.net < 0 ? "neg" : ""}`}><b>{tl(g.net)}</b></td></tr>)}
+    </Table>
+  );
+  return (
+    <>
+      <PageHead title="Kâr / Zarar" sub="Yapılan işler ve mağaza satışları. Partner işinde ciro = firma hakedişi, ürün partner malı olduğundan maliyet düşülmez. Kâr = ciro − ürün alış maliyeti − teknisyen hakedişi − satıcı primi. Tarih işin/satışın yapıldığı gün.">
+        {can(u, "finance.export") ? <a className="btn" href={`/finans/kar/disa-aktar?bas=${r.bas}&bit=${r.bit}`}>Excel&apos;e aktar</a> : null}
+      </PageHead>
+      <SubTabs items={FIN_TABS} active="/finans/kar" />
+      <Card>
+        <form className="inline" action="/finans/kar">
+          <label className="f">Başlangıç<input type="date" name="bas" defaultValue={r.bas} /></label>
+          <label className="f">Bitiş<input type="date" name="bit" defaultValue={r.bit} /></label>
+          <button>Göster</button>
+        </form>
+      </Card>
+      {p.missingCost ? <div className="warnbox">Alış fiyatı girilmemiş ürün var ({p.missingCost} satır); bu satırların maliyeti 0 sayıldı.</div> : null}
+      <div className="grid g3" style={{ marginBottom: 14 }}>
+        <Stat color="blue" label={`Ciro · ${p.woCount} iş, ${p.saleCount} satış`} value={tl(p.revenue)} />
+        <Stat color="orange" label="Ürün alış maliyeti" value={tl(p.cost)} />
+        <Stat color="aqua" label="Brüt kâr" value={tl(p.gross)} />
+        <Stat color="purple" label="Teknisyen hakedişi" value={tl(p.earning)} />
+        <Stat color="yellow" label="Satıcı primi" value={tl(p.bonus)} />
+        <Stat color={p.net < 0 ? "red" : "green"} label={`Net kâr · kâr oranı %${rate.toLocaleString("tr-TR")}`} value={tl(p.net)} />
+      </div>
+      <div className="grid g2">
+        <Card title="Müşteri grubuna göre"><GroupTable rows={p.byGroup} /></Card>
+        <Card title="Hizmete göre"><GroupTable rows={p.byService} /></Card>
+      </div>
+      <Card title="Satılan / kullanılan ürünler">
+        {p.products.length === 0 ? <Empty>Ürün yok.</Empty> : (
+          <Table head={["Ürün", <span key="1" className="r">Miktar</span>, <span key="2" className="r">Satış</span>, <span key="3" className="r">Alış maliyeti</span>, <span key="4" className="r">Kâr</span>]}>
+            {p.products.map((x) => <tr key={x.name}><td>{x.name}</td><td className="r">{qty(x.qty)}</td><td className="r">{tl(x.revenue)}</td><td className="r">{tl(x.cost)}</td><td className="r">{tl(x.revenue - x.cost)}</td></tr>)}
+          </Table>
+        )}
+      </Card>
+      <Card title="İşler ve satışlar">
+        {p.rows.length === 0 ? <Empty>Bu aralıkta iş veya satış yok.</Empty> : (
+          <Table head={["Tarih", "İş / satış", "Müşteri", "Hizmet", <span key="1" className="r">Ciro</span>, <span key="2" className="r">Maliyet</span>, <span key="3" className="r">Hakediş</span>, <span key="4" className="r">Prim</span>, <span key="5" className="r">Net</span>]}>
+            {p.rows.map((x) => (
+              <tr key={x.kind + x.id}>
+                <td>{d(x.at)}</td>
+                <td>{x.kind === "WO" ? <Link href={`/is-emirleri/${x.id}`}>{x.no}</Link> : `Satış ${x.no}`}</td>
+                <td>{x.customer}</td><td>{x.service}</td>
+                <td className="r">{tl(x.revenue)}</td><td className="r">{tl(x.cost)}</td><td className="r">{tl(x.earning)}</td><td className="r">{tl(x.bonus)}</td>
+                <td className={`r ${x.net < 0 ? "neg" : ""}`}><b>{tl(x.net)}</b></td>
+              </tr>
+            ))}
+          </Table>
+        )}
+      </Card>
+    </>
+  );
+}
