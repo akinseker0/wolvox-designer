@@ -302,3 +302,10 @@ Depo boş bir klasöre yeniden indirildi; boş veritabanı → `db push` → `SE
 - Yeni rol formunda isteğe bağlı Kod alanı (harfle başlar, A-Z 0-9 _, en fazla 30); boşsa addan üretilir; aynı kod reddedilir.
 - `staff.sales`: iş emrinde satıcı listesi, prim formu, toplu iş emri ve görev sorumlusu listeleri yalnız satış temsilcilerini (ve süperadmini) gösterir; kayıtta zaten seçili kişi listede kalır. Sunucu satıcıyı, teknisyeni ve görev sorumlusunu doğrular (`mustStaff` / `isStaff`); form değeri elle değiştirilse de prim veya iş uygun olmayan kişiye yazılmaz. Satıcı boş bırakılırsa kendisi ancak satış temsilcisiyse atanır.
 - Yeni veritabanı adımı yok.
+
+## Ayarlar: harita önerisi ve kılavuz
+- Google Haritalar açık ve tarayıcı anahtarı girili ise müşteri adres formlarında "Adres ara (Google)" kutusu çıkar (Places Autocomplete, yalnız Türkiye). Seçilen adres il, ilçe, mahalle, cadde, sokak ve kapı no alanlarını doldurur; konum kapı ya da sokak düzeyinde kaydedilir, ayrıca konum aranmaz. Harita görünümü OpenStreetMap olarak kalır (Google'ın koşulları kendi haritasını başka harita kütüphanesinde göstermeye izin vermiyor).
+- Google sayfasında "Sunucu anahtarını test et" (sabit bir deneme adresiyle, müşteri verisi göndermeden) ve "Müşteri konumlarının doğruluğu" tablosu.
+- Kılavuz: `/ayarlar/kilavuz` yetkiye göre süzülen konu listesi ve arama; `/ayarlar/kilavuz/<konu>` sayfaları, sağda "Bu bölümde", altta önceki / sonraki. Metinler `lib/kilavuz.ts` içinde, "Sisteme sor" da yalnız bu metni okuyacak.
+- Üst çubuktaki kitap simgesi açık sayfanın konusunu açar (`?sayfa=<yol>`), konu sayfasında "Sayfaya dön" çıkar.
+- Taslak: "Sisteme sor" kutusu henüz soru almaz; resmi Anthropic paketinin projeye eklenmesini bekliyor.

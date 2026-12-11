@@ -1,7 +1,8 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { BookOpen, MapPin, Palette, LogOut, PanelLeft, Search } from "lucide-react";
+import { MapPin, Palette, LogOut, PanelLeft, Search } from "lucide-react";
+import { GuideLink } from "@/components/guide-link";
 import { requireUser, can } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { MENU, applyMenuLayout, type MenuOverride } from "@/lib/menu";
@@ -67,7 +68,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <input id="genel-arama" name="q" placeholder="Müşteri, iş emri veya işlem ara..." minLength={2} />
             <kbd>Ctrl K</kbd>
           </form>
-          <Link href="/ayarlar/kilavuz" className="hb" title="Kılavuz"><BookOpen size={18} /></Link>
+          <GuideLink />
           {u.branchName ? <span className="hpill ghost"><MapPin size={13} /> {u.branchName}</span> : null}
           <Link href="/urunler/doviz-kuru" className="hpill rate" title="Dolar kuru">
             <b>$</b> {rate ? n(rate.usdTry).toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "—"}

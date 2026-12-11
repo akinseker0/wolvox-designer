@@ -8,10 +8,12 @@ import { Submit } from "@/components/client";
 import { saveIntegration } from "@/app/actions/settings";
 import { testSms } from "@/app/actions/pbx";
 import { testPaymentProvider } from "@/app/actions/pay";
+import { testMapsKey } from "@/app/actions/maps";
 import { PAY_STATUS } from "@/lib/pay/core";
 import { tl } from "@/lib/format";
 import type { PaymentProvider } from "@prisma/client";
 
+const GEO_LABEL = { EXACT: "Kapı düzeyinde (kesin)", STREET: "Sokak düzeyinde", NEIGHBORHOOD: "Mahalle düzeyinde", DISTRICT: "İlçe düzeyinde (yaklaşık)", NONE: "Konumu yok" } as const;
 const PAY_OF: Record<string, PaymentProvider> = { ODEAL_PAY: "ODEAL", PAYTR: "PAYTR", IYZICO: "IYZICO" };
 
 export default async function EntegrasyonDuzenle({ params }: { params: Promise<{ slug: string }> }) {
@@ -19,9 +21,10 @@ export default async function EntegrasyonDuzenle({ params }: { params: Promise<{
   const def = intBySlug((await params).slug);
   if (!def) notFound();
   const provider = PAY_OF[def.key];
-  const [s, banks, recent] = await Promise.all([
+  const [s, banks, geo, recent] = await Promise.all([
     db.integrationSetting.findUnique({ where: { key: def.key } }),
     db.bankAccount.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    def.key === "GOOGLE_MAPS" ? db.customerAddress.groupBy({ by: ["geoPrecision"], where: { deletedAt: null }, _count: { _all: true } }) : Promise.resolve([]),
     provider ? db.paymentAttempt.findMany({ where: { provider }, orderBy: { createdAt: "desc" }, take: 10, include: { link: { select: { id: true, customer: { select: { name: true } } } } } }) : Promise.resolve([]),
   ]);
   const cfg = (s?.config ?? {}) as Record<string, unknown>;
@@ -90,7 +93,22 @@ export default async function EntegrasyonDuzenle({ params }: { params: Promise<{
             )}
           </Card>
         </>
-      ) : def.key === "GOOGLE_MAPS" ? null : (
+      ) : def.key === "GOOGLE_MAPS" ? (
+        <>
+          <Card title="Sunucu anahtarını test et">
+            <p className="small muted">Kayıtlı sunucu anahtarıyla sabit bir deneme adresini Google'da arar; müşteri bilgisi gönderilmez.</p>
+            <form action={testMapsKey} className="inline"><Submit className="btn">Sunucu anahtarını test et</Submit></form>
+          </Card>
+          <Card title="Müşteri konumlarının doğruluğu">
+            <table className="table"><thead><tr><th>Doğruluk</th><th className="r">Adres</th></tr></thead><tbody>
+              {(["EXACT", "STREET", "NEIGHBORHOOD", "DISTRICT", "NONE"] as const).map((k) => (
+                <tr key={k}><td>{GEO_LABEL[k]}</td><td className="r">{geo.find((g) => g.geoPrecision === k)?._count._all ?? 0}</td></tr>
+              ))}
+            </tbody></table>
+            <p className="small muted" style={{ marginTop: 8 }}>Müşteri kartında &quot;Adresten bul&quot; ile tek tek yeniden aranabilir.</p>
+          </Card>
+        </>
+      ) : (
         <Stub>Bilgiler saklanıyor, ama bu servise henüz gerçek bağlantı yok: kaydetmek dış servise istek göndermez.</Stub>
       )}
     </>

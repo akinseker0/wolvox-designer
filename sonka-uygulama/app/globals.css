@@ -349,3 +349,13 @@ td.c, th.c { text-align: center; }
 .hour-bars { display: grid; gap: 4px; }
 .hour-bar { display: grid; grid-template-columns: 48px 1fr 36px; align-items: center; gap: 8px; }
 .hour-bar-fill { display: block; height: 10px; min-width: 2px; background: var(--accent); border-radius: 3px; }
+
+/* Kılavuz */
+.guide-layout { display: grid; grid-template-columns: minmax(0, 1fr) 220px; gap: 16px; align-items: start; }
+.guide-toc { position: sticky; top: 70px; font-size: 13px; padding: 12px; border: 1px solid var(--line, #e5e7eb); border-radius: 8px; background: var(--card, #fff); }
+.guide-toc ul { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 6px; }
+.guide-text p { margin: 0 0 8px; line-height: 1.55; }
+.guide-text ol, .guide-text ul { margin: 0 0 8px 20px; padding: 0; line-height: 1.55; }
+.guide-hits { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+.guide-main .card { scroll-margin-top: 70px; }
+@media (max-width: 860px) { .guide-layout { grid-template-columns: 1fr; } .guide-toc { position: static; order: -1; } }

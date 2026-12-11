@@ -1,0 +1,452 @@
+// Kılavuz metinleri (17-musteri-portali-kilavuz.md): konu listesi, arama, konu sayfaları ve "Sisteme sor"un okuduğu tek kaynak.
+// perms: biri yeterli, boş = herkes. routes: bu konunun anlattığı sayfaların yol önekleri (kitap simgesi ?sayfa= ile eşler).
+// Satır biçimi: "- " madde, "1. " adım, gerisi paragraf.
+export type GuideSection = { id: string; title: string; text: string[] };
+export type GuideTopic = { slug: string; title: string; summary: string; perms: string[]; routes: string[]; sections: GuideSection[] };
+
+export const GUIDE: GuideTopic[] = [
+  {
+    slug: "baslangic", title: "Başlarken", summary: "Giriş, üst çubuk, arama, sekmeler ve görünüm", perms: [], routes: ["/ara"],
+    sections: [
+      { id: "giris", title: "Giriş ve çıkış", text: [
+        "Sisteme e-posta ve şifrenizle girersiniz. Yönetici açtıysa ikinci adımda doğrulama uygulamasındaki ya da SMS ile gelen kodu yazarsınız.",
+        "Şifreyi 15 dakikada çok kez yanlış yazarsanız bir süre giriş yapılamaz; bekleyip yeniden deneyin.",
+        "Çıkış düğmesi sağ üstte, adınızın yanındadır.",
+      ] },
+      { id: "arama", title: "Genel arama", text: [
+        "Üst çubuktaki arama kutusu ya da Ctrl K ile açılan pencere müşteri, iş emri ve sayfa bulur.",
+        "- Telefonu 0532, 0532 12 ya da +90 532 gibi parça parça yazabilirsiniz.",
+        "- Ok tuşlarıyla seçip Enter'a basın; Esc pencereyi kapatır.",
+        "- Daha çok sonuç için \"Detaylı arama\" /ara sayfasını açar.",
+      ] },
+      { id: "sekmeler", title: "Açık sayfa sekmeleri ve görünüm", text: [
+        "Açtığınız sayfalar üstte sekme olarak kalır (en çok 15). Sekmeler tarayıcınızda saklanır.",
+        "Üst çubuktaki görünüm seçiciyle Klasik, Modern ya da Renkli görünüme geçebilirsiniz.",
+        "Kitap simgesi açık olan sayfanın kılavuz bölümünü açar; oradan \"Sayfaya dön\" ile geri gelirsiniz.",
+      ] },
+      { id: "yetki", title: "Neden bazı menüleri görmüyorum?", text: [
+        "Menüler ve düğmeler rolünüzün yetkilerine göre görünür. Bir bölüme ihtiyacınız varsa yöneticinizden rolünüze o yetkiyi eklemesini isteyin.",
+        "Bu kılavuzda da yalnız yetkili olduğunuz ekranların konuları listelenir.",
+      ] },
+    ],
+  },
+  {
+    slug: "ana-sayfa", title: "Ana sayfa", summary: "Operasyon merkezi, teknisyen kartları ve günün özeti", perms: [], routes: ["/"],
+    sections: [
+      { id: "operasyon", title: "Operasyon merkezi", text: [
+        "Finans özeti yetkisi olanlar ana sayfada kısayolları, sayaçları, alacak listesini, son iş emirlerini, bir ay içinde gelecek bakımları, kasa özetini ve bugünkü görevleri görür.",
+        "Son iş emirleri satırında teknisyeni doğrudan atayabilirsiniz.",
+      ] },
+      { id: "teknisyen", title: "Teknisyen ana sayfası", text: [
+        "Saha personeli kendi açık işlerini kart olarak görür: Ara, WhatsApp ile \"yola çıktım\" mesajı, Yol tarifi ve alınacak tutar.",
+        "İnternetin zayıf olduğu yerlerde Saha ekranını kullanın (bkz. Saha ekranı).",
+      ] },
+    ],
+  },
+  {
+    slug: "musteriler", title: "Müşteriler", summary: "Müşteri arama, kayıt, kart, adresler, cihazlar ve harita", perms: ["customers.view"], routes: ["/musteriler"],
+    sections: [
+      { id: "arama", title: "Müşteri bulma", text: [
+        "Müşteriler > Müşteriler sayfasında ad, telefon ya da adresle arayın; süzgeçlerle daraltın. Sonuçları Excel'e aktarabilirsiniz.",
+      ] },
+      { id: "yeni", title: "Yeni müşteri", text: [
+        "1. Müşteriler > Yeni müşteri sayfasını açın.",
+        "2. Ad soyad ve telefonu yazın. Aynı telefonla kayıtlı müşteri varsa uyarı çıkar; yine de kaydetmek için \"Aynı telefonla kaydet\"i seçin.",
+        "3. Adresi il, ilçe ve mahalle listelerinden seçin. Google Haritalar açıksa \"Adres ara (Google)\" kutusuna yazıp öneriden seçebilirsiniz; alanlar kendiliğinden dolar.",
+        "4. Kaydet'e basın. Konum adresten arka planda bulunur.",
+      ] },
+      { id: "kart", title: "Müşteri kartı", text: [
+        "Kartta notlar, iş emirleri, periyodik bakım kutusu, görevler, cihazlar ve adresler bulunur.",
+        "- Not ekle ile görüşme notu bırakın; not işlem geçmişine de düşer.",
+        "- Adreslerden birini \"Ana adres\" yapabilir, haritada iğneyi elle düzeltebilirsiniz. \"Adresten bul\" konumu yeniden arar.",
+        "- Cihaz eklerken seri no boş bırakılırsa otomatik verilir.",
+      ] },
+      { id: "harita", title: "Müşteri haritası", text: [
+        "Müşteriler > Müşteri haritası konumu bulunan müşterileri OpenStreetMap haritasında gösterir.",
+      ] },
+      { id: "toplu", title: "Toplu müşteri ekleme", text: [
+        "Excel (.xlsx) ya da CSV dosyası yükleyerek çok müşteri ekleyebilirsiniz. Kayıtlı telefonlar atlanır.",
+      ] },
+      { id: "silme", title: "Müşteri silme", text: [
+        "İşi ya da satışı olan müşteri silinemez; önce bağlı kayıtları kontrol edin.",
+      ] },
+    ],
+  },
+  {
+    slug: "potansiyel", title: "Potansiyel müşteriler", summary: "Arama listeleri, sonuç kaydı, randevu ve müşteriye çevirme", perms: ["leads.callOwn", "leads.manage"], routes: ["/musteriler/potansiyel"],
+    sections: [
+      { id: "liste", title: "Aranacaklar", text: [
+        "Müşteriler > Potansiyel müşteriler sayfasında sekmeler aranacak, ulaşılamayan, tekrar aranacak ve sonuçlanmış firmaları ayırır.",
+        "Aranacaklar sekmesine dünden kalan ulaşılamayanlar ve tekrar arama saati gelenler de girer.",
+      ] },
+      { id: "sonuc", title: "Arama sonucunu kaydetme", text: [
+        "1. Firmayı açın, telefondan ya da santralden arayın.",
+        "2. Sonucu seçin: Ulaşılamadı, Tekrar ara (tarih), Randevu oluştur (tarih), Müşteri olarak kaydet, İlgilenmiyor ya da Yanlış numara.",
+        "3. Görüşme notunu yazıp \"Kaydet ve sıradakine geç\"e basın.",
+      ] },
+      { id: "yukle", title: "Liste yükleme", text: [
+        "Yönetici dosyayı yükler, liste adını ve arayacak kişileri seçer; firmalar kişiler arasında eşit bölünür. Geçersiz ve tekrarlanan numaralar atlanır.",
+      ] },
+    ],
+  },
+  {
+    slug: "is-emirleri", title: "İş emirleri", summary: "İş açma, atama, kalemler, işi bitirme, tamamlama ve tahsilat", perms: ["workorders.viewAll", "workorders.own"], routes: ["/is-emirleri"],
+    sections: [
+      { id: "durumlar", title: "Durumlar", text: [
+        "Merkez: henüz teknisyene atanmamış iş. Atanan: teknisyende. Yapıldı: teknisyen işi bitirdi. Tamamlanan: hakediş yazıldı. Ertelenen ve İptal ayrı listelerdedir.",
+      ] },
+      { id: "yeni", title: "Yeni iş emri", text: [
+        "1. İş Emirleri > Yeni iş emri sayfasını açın ve müşteriyi arayın.",
+        "2. Adresi seçin ya da yeni adres yazın, cihazı ve hizmeti seçin.",
+        "3. İsterseniz teknisyeni ve satıcıyı seçin; plan tarihi için Bugün, Yarın ya da Öbür gün düğmelerini kullanabilirsiniz.",
+        "4. Kaydet. Teknisyen seçilmediyse iş Merkez'e düşer.",
+        "Satıcı listesinde yalnız rolünde satış temsilcisi işaretli aktif kişiler, teknisyen listesinde yalnız saha personeli çıkar.",
+      ] },
+      { id: "atama", title: "Atama ve toplu işlemler", text: [
+        "Listede satırdan plan tarihi ve teknisyen atanır. Birden çok iş seçip toplu atayabilir ya da merkeze alabilirsiniz. Atanan teknisyene telefonuna bildirim gider.",
+      ] },
+      { id: "kalemler", title: "Kalemler ve stok", text: [
+        "İşe eklenen ürün teknisyenin araç deposundan düşer. Teknisyen değişirse ürün eskisine döner, yenisinden düşer; kalem silinirse depoya geri girer.",
+      ] },
+      { id: "bitir", title: "İşi bitirme (teknisyen)", text: [
+        "- En az 1, en çok 4 fotoğraf gerekir.",
+        "- Alınan nakit, alınacak tutardan fazla olamaz; nakit teknisyen kasasına girer.",
+        "- Kalan tutar için Havale, Kart ya da Açık hesap seçilir.",
+      ] },
+      { id: "tamamla", title: "Tamamlama ve hakediş", text: [
+        "Yapıldı durumundaki işte hizmet satırları, satıcı primi ve partner işinde partner payı yazılır; iş Tamamlanan olur. Hizmette bakım periyodu varsa müşteriye bakım hatırlatması açılır.",
+      ] },
+      { id: "tahsilat", title: "Tahsilat ve ödeme sözü", text: [
+        "Nakit kasaya, kart POS'un bankasına, havale seçilen bankaya yazılır. Borcu olan işte ödeme sözü tarihi girilebilir; online tahsilat açıksa ödeme linki gönderilebilir.",
+      ] },
+      { id: "duzeltme", title: "Yeniden açma ve silme", text: [
+        "Yeniden açınca tahsilatlar ters kayıtla geri alınır, ödenmemiş hakediş silinir. Ödenmiş hakedişi olan iş açılamaz. Yapılmış iş silinemez.",
+      ] },
+    ],
+  },
+  {
+    slug: "saha", title: "Saha ekranı (internetsiz)", summary: "Telefonda internet yokken iş kapatma", perms: ["staff.technician"], routes: ["/saha"],
+    sections: [
+      { id: "nasil", title: "Nasıl çalışır?", text: [
+        "Saha ekranı iş listenizi telefona kaydeder; internet yokken de açılır ve işleri kapatabilirsiniz.",
+        "Kapattığınız iş fotoğraflarıyla telefonda sıraya girer, internet gelince kendiliğinden gönderilir.",
+      ] },
+      { id: "sira", title: "Sıradaki işler", text: [
+        "- \"Sırada\": henüz gönderilmedi.",
+        "- \"Gönderilemedi\": sebebi yazar; düzeltip \"Tekrar dene\"ye basın.",
+        "- Oturumunuz kapandıysa yeniden giriş yapın; sıradaki işler kaybolmaz.",
+      ] },
+    ],
+  },
+  {
+    slug: "teklifler", title: "Teklifler", summary: "Teklif hazırlama, PDF ve durumlar", perms: ["quotes.manage"], routes: ["/teklifler"],
+    sections: [
+      { id: "yeni", title: "Teklif hazırlama", text: [
+        "1. Teklifler > Yeni teklif. Kayıtlı müşteriyi arayın ya da bilgileri elle yazın.",
+        "2. Konu ve geçerlilik tarihini girin, KDV dahil ya da hariç seçin.",
+        "3. Kayıtlı ürün ekleyin ya da satırı elle yazın; satır indirimi ve genel indirim girilebilir.",
+        "4. Kaydedin. PDF indir ile logolu teklif dosyası alınır.",
+      ] },
+      { id: "durum", title: "Durumlar", text: [
+        "Taslak, Gönderildi, Kabul edildi, Reddedildi. Teklif fiyatı ürün kartını değiştirmez.",
+      ] },
+    ],
+  },
+  {
+    slug: "satislar", title: "Mağaza satışı", summary: "Barkodla satış, ödeme, fiş, montaj işi ve iptal", perms: ["sales.pos"], routes: ["/satis"],
+    sections: [
+      { id: "satis", title: "Satış yapma", text: [
+        "1. Satışlar > Yeni satış. Müşteriyi arayın ya da Perakende müşteri seçin.",
+        "2. Barkodu okutun ya da ürün / hizmet adını yazın.",
+        "3. Ödemeyi girin: nakit merkez kasaya, kart POS'un bankasına, havale seçilen bankaya. Ödenmeyen kısım müşteri borcu olur; perakende müşteriye borç bırakılamaz.",
+      ] },
+      { id: "sonra", title: "Satıştan sonra", text: [
+        "Satış sayfasında fiş yazdırabilir, montaj iş emri açabilir ve kalan bakiyeyi tahsil edebilirsiniz. İptal için neden yazmak zorunludur; montaj işi varsa önce o iptal edilir.",
+      ] },
+    ],
+  },
+  {
+    slug: "gorevler", title: "Görevlerim", summary: "Görev açma, erteleme, görüşme kaydı ve bitirme", perms: ["tasks.own", "tasks.all"], routes: ["/gorevler"],
+    sections: [
+      { id: "liste", title: "Görev listesi", text: [
+        "Yapılacaklar Gecikenler, Bugün ve Yaklaşanlar olarak ayrılır. Menüdeki sayı bugünkü ve geciken açık görevlerinizi gösterir.",
+      ] },
+      { id: "yeni", title: "Yeni görev", text: [
+        "Görevi müşteri arayarak ya da müşterisiz açabilirsiniz. Görev kendinize ya da bir satış temsilcisine verilebilir.",
+      ] },
+      { id: "islem", title: "Görüşme, erteleme, bitirme", text: [
+        "Görüşmeyi kaydedin, Yarın / 2 gün / 1 hafta ile erteleyin ya da bitirin. Silinen görevler Silinen sekmesinde durur ve yeniden açılabilir.",
+        "Bakım görevinde seçtiğiniz sonuç bakım kaydına da işlenir.",
+      ] },
+    ],
+  },
+  {
+    slug: "santral", title: "Santral ve SMS", summary: "Aramalar, geri arama, bakım ve memnuniyet aramaları, SMS", perms: ["pbx.clickToCall", "pbx.dialAny", "pbx.maintenanceCalls", "pbx.satisfactionCalls", "pbx.recordings", "sms.send"], routes: ["/santral"],
+    sections: [
+      { id: "aramalar", title: "Aramalar ve geri arama", text: [
+        "Santral > Özet bugünün gelen, cevapsız ve giden aramalarını; Aramalar sayfası tarih, yön, durum ve personel süzgeçlerini gösterir. Cevapsız aramalar Geri aranacak listesine düşer.",
+      ] },
+      { id: "bakim", title: "Bakım aramaları", text: [
+        "Bakım tarihine 7 gün kalan ve geçmiş müşteriler sıraya girer. \"Sıradakini ara\" ile arayıp sonucu seçin: Randevu verildi (iş emri açılır), Tekrar ara, Ulaşılamadı ya da İstemiyor (neden zorunlu).",
+      ] },
+      { id: "memnuniyet", title: "Memnuniyet aramaları", text: [
+        "Biten işler ertesi gün listeye düşer. Memnun (1–5 puan), Sorun var (not zorunlu), Ulaşılamadı ya da Görüşmek istemedi seçilir.",
+      ] },
+      { id: "sms", title: "SMS gönderme", text: [
+        "Santral > SMS sayfasında tek kişiye, seçilen gruba ya da tüm müşterilere SMS gönderilir. Hazır metin ve değişken düğmeleri vardır; sayaç karakter ve SMS sayısını gösterir. Toplu gönderimde onay kutusu işaretlenmelidir.",
+        "Otomatik mesajlar (iş emri olaylarında) Santral > SMS > Otomatik sayfasından açılır.",
+      ] },
+    ],
+  },
+  {
+    slug: "canli-takip", title: "Canlı takip", summary: "Teknisyen konumları ve günlük güzergâh", perms: ["tracking.live"], routes: ["/canli-takip"],
+    sections: [
+      { id: "harita", title: "Harita ve liste", text: [
+        "Solda saha personeli ve son konum zamanı, sağda harita bulunur. Yeşil nokta son 10 dakikada, turuncu son 1 saatte konum geldiğini gösterir.",
+        "Teknisyen seçilince bugünkü güzergâhı ve işleri görünür.",
+      ] },
+      { id: "konum", title: "Konum ne zaman gelir?", text: [
+        "Teknisyen uygulamayı açık tuttuğunda telefon konumu dakikada bir, hareket hâlinde daha sık gönderilir. Sekme gizliyken gönderilmez.",
+      ] },
+    ],
+  },
+  {
+    slug: "projeler", title: "Projeler", summary: "Proje kalemleri, tahsilat ve kâr", perms: ["projects.manage"], routes: ["/projeler"],
+    sections: [
+      { id: "yeni", title: "Proje açma", text: [
+        "Projeler > Yeni proje: ana müşteri, proje adı, başlangıç ve bitiş tarihi girilir.",
+      ] },
+      { id: "kalem", title: "Kalemler", text: [
+        "- Satılan ürün: seçilen depodan düşer, gelir yazılır.",
+        "- Kullanılan ürün: ücretsiz, stoktan düşer.",
+        "- İşçilik, masraf ve taşeron: gider olarak yazılır.",
+        "Kâr = gelir − gider; kalan alacak = gelir − tahsilat.",
+      ] },
+    ],
+  },
+  {
+    slug: "kiralama", title: "Cihaz kiralama", summary: "Sözleşme, taksitler, tahsilat ve bakım", perms: ["rentals.manage", "rentals.close"], routes: ["/kiralama"],
+    sections: [
+      { id: "yeni", title: "Sözleşme açma", text: [
+        "1. Cihaz Kiralama > Yeni sözleşme. Müşteriyi seçin.",
+        "2. Kiralanan ürünleri, seri no ve adedi girin.",
+        "3. Başlangıç, süre, ödeme günü, aylık kira, depozito ve bakım aralığını girin; sağdaki özet taksitleri gösterir.",
+      ] },
+      { id: "tahsilat", title: "Taksit tahsilatı", text: [
+        "Tahsilat önce seçilen taksite, artanı en eski ödenmemiş taksitlerden başlayarak yazılır. Silinen tahsilat taksitlerden geri düşülür.",
+      ] },
+      { id: "bitis", title: "Uzatma ve sona erdirme", text: [
+        "\"Süreyi uzat\" aynı tutarla yeni taksitler ekler. \"Sona erdir\" ya da \"İptal et\" ile sözleşme kapanır.",
+      ] },
+    ],
+  },
+  {
+    slug: "periyodik-bakim", title: "Periyodik bakım", summary: "Bakım hatırlatmaları, arama ve iş emrine çevirme", perms: ["maintenance.manage"], routes: ["/periyodik-bakim"],
+    sections: [
+      { id: "liste", title: "Bakım listesi", text: [
+        "Periyodik Bakım sayfasında gelen ve geçmiş bakımlar listelenir. Satırda tarihi değiştirebilir, WhatsApp bakım mesajı gönderebilirsiniz.",
+      ] },
+      { id: "islem", title: "Bakımı sonuçlandırma", text: [
+        "Müşteri kartındaki bakım kutusundan görüşme notu, \"Tekrar ara\" görevi, iş emrine dönüştürme (iş Merkez'e düşer) ya da kapatma yapılır.",
+        "Listeye SMS ile her numaraya bir mesaj gider.",
+      ] },
+    ],
+  },
+  {
+    slug: "urunler", title: "Ürünler ve hizmetler", summary: "Ürün kartı, barkod, kategori, marka, birim, hizmet ve kur", perms: ["catalog.manage"], routes: ["/urunler"],
+    sections: [
+      { id: "urun", title: "Ürün kartı", text: [
+        "Yeni ürün açarken kod ve barkod tekrarı kontrol edilir; \"Barkod üret\" EAN-13 barkod verir. Dolar alış fiyatı girilirse TL fiyat kurla hesaplanır.",
+        "Stoğu olan ürün silinemez; kullanılmış ürün pasife alınır.",
+      ] },
+      { id: "tanimlar", title: "Kategori, marka, birim, hizmet", text: [
+        "Bu tanımlar aynı sayfada satır içinde düzenlenir. Kullanılmış hizmet silinmez, pasife alınır.",
+      ] },
+      { id: "kur", title: "Dolar kuru", text: [
+        "Kur her gün 10:00 ve 16:00'da TCMB'den alınır; elle de girilebilir.",
+      ] },
+    ],
+  },
+  {
+    slug: "stok", title: "Stok ve depolar", summary: "Giriş, çıkış, transfer, sayım, partner malı ve eksi stok", perms: ["stock.viewAll", "stock.ownVan", "stock.manage"], routes: ["/stok"],
+    sections: [
+      { id: "hareket", title: "Giriş, çıkış ve transfer", text: [
+        "Stok her zaman bir hareketle değişir. Giriş, çıkış ve depolar arası transfer Stok sayfasından yapılır; aynı depoya transfer yapılamaz.",
+        "Elle yapılan hareket Hareketler sayfasından silinebilir; transferin iki ayağı birlikte silinir.",
+      ] },
+      { id: "toplu", title: "Toplu giriş ve sayım", text: [
+        "Toplu giriş / Excel sayfasında tabloyu doldurun ya da dosya yükleyin. Örnek dosyayı indirip kullanabilirsiniz.",
+      ] },
+      { id: "partner", title: "Partner malı ve emanet", text: [
+        "Partner işinde önce araçtaki partner malı kullanılır. Eksik kalırsa açık emanet oluşur; Partner stoğu sayfasından kapatılır.",
+      ] },
+      { id: "eksi", title: "Eksi stok", text: [
+        "Eksi stok sayfasında giriş, başka depodan alma, emanet ya da sıfırlama ile giderilir; açıklama zorunludur.",
+      ] },
+      { id: "teknisyen", title: "Teknisyen deposu", text: [
+        "Teknisyen yalnız kendi aracındaki stoğu salt okunur görür.",
+      ] },
+    ],
+  },
+  {
+    slug: "fatura", title: "Fatura", summary: "Fatura kesilecekler, e-Fatura / e-Arşiv taslakları", perms: ["invoice.mark", "invoice.view", "invoice.draft", "invoice.issue"], routes: ["/fatura"],
+    sections: [
+      { id: "kesilecek", title: "Fatura kesilecekler", text: [
+        "İş emrinde \"Faturalanacak olarak işaretle\" ya da satışta \"Fatura kesilecek\" seçilenler bu listeye düşer. Satırdan \"Fatura kes\" ya da \"Faturalanmayacak\" seçilir; aynı müşterinin işleri birleştirilebilir.",
+      ] },
+      { id: "taslak", title: "Taslak ve kesim", text: [
+        "Taslakta alıcı bilgilerini ve tutarları kontrol edin, onay kutusunu işaretleyip faturayı kesin.",
+        "e-Fatura bağlantısı henüz kurulmadı; test ortamında kesim yalnız taklit edilir.",
+      ] },
+    ],
+  },
+  {
+    slug: "finans", title: "Finans", summary: "Kasalar, alacaklar, hakedişler, gelir / gider ve online tahsilat", perms: ["finance.summary", "finance.allCash", "finance.ownCash", "finance.receivables", "finance.reports", "finance.incomeExpense", "earnings.all", "earnings.own"], routes: ["/finans"],
+    sections: [
+      { id: "kasa", title: "Kasalar", text: [
+        "Para her zaman bir kasa hareketiyle değişir; bakiye hareketlerin toplamıdır. Kasalar sayfasında dönem seçip hareketleri görür, kasalar arasında transfer yaparsınız.",
+        "Teknisyen kasası \"Merkeze teslim\" ile boşaltılır. Kasa kapatma geri alınabilir.",
+      ] },
+      { id: "alacak", title: "Alacaklar", text: [
+        "Müşteri ve iş bazında borçlar listelenir. Buradan tahsil edebilir, ödeme sözü girebilir, WhatsApp hatırlatması ya da ödeme linki gönderebilirsiniz.",
+      ] },
+      { id: "hakedis", title: "Hakedişler", text: [
+        "Ay, durum ve personele göre süzülür. Toplu ödeme yalnız ekranda listelenen bekleyen hakedişleri öder.",
+      ] },
+      { id: "online", title: "Online tahsilat", text: [
+        "Ödeme sağlayıcısı açıksa ödeme linki oluşturulur; kopyalanabilir, SMS ya da WhatsApp ile gönderilebilir. Müşteri linkte tutarı görüp kartla öder.",
+      ] },
+      { id: "rapor", title: "Raporlar", text: [
+        "Gelir / Gider, Kâr / Zarar ve Teknisyen performansı sayfaları seçilen dönemin özetini verir.",
+      ] },
+    ],
+  },
+  {
+    slug: "partnerler", title: "Partner firmalar", summary: "Partner ekleme, cari, kasa ve depo", perms: ["partners.manage"], routes: ["/ayarlar/partnerler", "/finans/partner-ozet"],
+    sections: [
+      { id: "ekle", title: "Partner ekleme", text: [
+        "Partner eklenince kendine ait kasa ve depo kendiliğinden açılır.",
+      ] },
+      { id: "cari", title: "Partner cari", text: [
+        "Partner özeti, bizim yaptığımız tahsilatları, firma hakedişini ve ödeşmeleri gösterir. Partner işinde kart ve havale partner kasasına \"partner tahsil etti\" olarak yazılır.",
+      ] },
+    ],
+  },
+  {
+    slug: "ayarlar-genel", title: "Genel ayarlar ve şubeler", summary: "Firma bilgileri, logo, giriş güvenliği ve şubeler", perms: ["settings.general"], routes: ["/ayarlar/genel", "/ayarlar/subeler"],
+    sections: [
+      { id: "firma", title: "Firma bilgileri", text: [
+        "Firma adı, logo, telefonlar, e-postalar, adres ve teklif bilgileri Genel ayarlar sayfasından girilir. Logo teklif ve servis formlarında çıkar.",
+      ] },
+      { id: "subeler", title: "Şubeler", text: [
+        "Şube ekleyip düzenleyebilirsiniz. Ana şube ve kullanıcısı olan şube silinmez.",
+      ] },
+    ],
+  },
+  {
+    slug: "kullanicilar", title: "Kullanıcılar, roller ve menü", summary: "Kullanıcı açma, rol yetkileri, yetki tablosu ve menü düzeni", perms: ["users.manage", "roles.manage"], routes: ["/ayarlar/kullanicilar", "/ayarlar/roller", "/ayarlar/menu"],
+    sections: [
+      { id: "kullanici", title: "Kullanıcı açma", text: [
+        "Kullanıcılar sayfasında ad, e-posta, rol, şube ve şifre girilir. Pasif kullanıcı giriş yapamaz; kaydı olan kullanıcı silinmez, pasife alınır.",
+      ] },
+      { id: "rol", title: "Roller ve yetki tablosu", text: [
+        "Roller sayfasında her rolün yetkileri seçilir. Yetki tablosunda tüm rolleri yan yana işaretleyip \"Yetkileri kaydet\" ile tek seferde kaydedebilirsiniz.",
+        "Süperadmin ve Partner rolleri kilitlidir. Kendi rolünüzün yetkilerini değiştirirken uyarı çıkar.",
+        "Rolde \"Satış temsilcisi\" işaretli kişiler satıcı ve görev listelerinde, \"Saha personeli\" işaretli kişiler teknisyen listelerinde çıkar.",
+      ] },
+      { id: "menu", title: "Menü düzeni", text: [
+        "Sol menünün sırası, adları, favorileri ve gizlenenleri firma geneli için ayarlanır. Görünürlüğü yine yetkiler belirler.",
+      ] },
+    ],
+  },
+  {
+    slug: "odeme-entegrasyon", title: "Banka, POS ve entegrasyonlar", summary: "Banka hesapları, POS, SMS, ödeme, e-posta, haritalar ve yapay zeka", perms: ["settings.bankPos", "settings.integrations"], routes: ["/ayarlar/odeme", "/ayarlar/entegrasyonlar"],
+    sections: [
+      { id: "banka", title: "Banka ve POS", text: [
+        "Banka hesapları ve POS cihazları burada tanımlanır. Kartla tahsilat POS'un bağlı olduğu bankaya yazılır.",
+      ] },
+      { id: "entegrasyon", title: "Entegrasyonlar", text: [
+        "SMS sağlayıcıları, online tahsilat, e-posta, Google Haritalar ve yapay zeka yardımcısı Entegrasyonlar sayfasından açılır. Şifre ve anahtar alanları kaydedildikten sonra gösterilmez; değiştirmek için yeniden yazın.",
+        "Google Haritalar açıksa adres formlarında Google adres önerisi çıkar; harita görünümü OpenStreetMap olarak kalır.",
+      ] },
+    ],
+  },
+  {
+    slug: "islem-gecmisi", title: "İşlem geçmişi", summary: "Kim, ne zaman, neyi değiştirdi", perms: ["audit.view"], routes: ["/ayarlar/islem-gecmisi"],
+    sections: [
+      { id: "kayit", title: "Neler kaydedilir?", text: [
+        "Her ekleme, değişiklik ve silme kendiliğinden kaydedilir: kim yaptı, ne zaman, hangi kayıtta, hangi alan neyden neye değişti. Gizli alanlar yalnız \"kayıtlı\" olarak görünür.",
+      ] },
+      { id: "arama", title: "Süzme", text: [
+        "Kişi, işlem türü, kayıt türü ve tarih aralığıyla süzebilirsiniz.",
+      ] },
+    ],
+  },
+  {
+    slug: "yedekleme", title: "Yedekleme ve veri silme", summary: "Şifreli yedek alma, gece yedeği ve toplu silme", perms: ["backup.create", "backup.restore", "data.bulkDelete"], routes: ["/ayarlar/yedekleme", "/ayarlar/veri-silme"],
+    sections: [
+      { id: "yedek", title: "Yedek alma", text: [
+        "\"Yedek al\" tüm veritabanını belirlediğiniz şifreyle şifreleyip indirir. Şifreyi kaybederseniz yedek açılamaz; güvenli bir yerde saklayın.",
+        "Sunucuda her gece ayrıca yedek alınır; sayfa son gece yedeğini gösterir.",
+      ] },
+      { id: "silme", title: "Toplu veri silme", text: [
+        "Toplu silme geri alınamaz. Silmeden önce mutlaka yedek alın.",
+      ] },
+    ],
+  },
+  {
+    slug: "profil", title: "Profil ve bildirimler", summary: "Şifre değiştirme ve telefon bildirimleri", perms: [], routes: ["/ayarlar/profil"],
+    sections: [
+      { id: "sifre", title: "Şifre değiştirme", text: [
+        "Ayarlar > Profil sayfasında mevcut şifrenizi ve yeni şifreyi iki kez yazın. Şifre alanları boş bırakılırsa şifre değişmez.",
+        "Telefon alanına cep numaranızı yazarsanız santralden tıklayarak arama bu numaraya gelir.",
+      ] },
+      { id: "bildirim", title: "Telefon bildirimleri", text: [
+        "\"Bildirimleri aç\" ile bu cihaz bildirim alır; her cihaz ayrı açılır. iPhone'da önce siteyi ana ekrana ekleyin.",
+      ] },
+    ],
+  },
+];
+
+const trLower = (s: string) => s.toLocaleLowerCase("tr-TR");
+
+/** Kullanıcının görebileceği konular (sıra korunur). */
+export function visibleTopics(canAny: (perms: string[]) => boolean): GuideTopic[] {
+  return GUIDE.filter((t) => !t.perms.length || canAny(t.perms));
+}
+
+/** Açık sayfanın yoluna en uzun önekle eşleşen konu. */
+export function topicForPath(topics: GuideTopic[], path: string): GuideTopic | undefined {
+  let best: { t: GuideTopic; len: number } | undefined;
+  for (const t of topics) for (const r of t.routes) {
+    const ok = r === "/" ? path === "/" : path === r || path.startsWith(r + "/");
+    if (ok && (!best || r.length > best.len)) best = { t, len: r.length };
+  }
+  return best?.t;
+}
+
+/** Arama: her kelime başlıkta ya da metinde geçen bölümler. */
+export function searchGuide(topics: GuideTopic[], q: string) {
+  const words = trLower(q).split(/\s+/).filter((w) => w.length >= 2);
+  if (!words.length) return [];
+  const hits: { topic: GuideTopic; section: GuideSection; snippet: string }[] = [];
+  for (const topic of topics) for (const section of topic.sections) {
+    const hay = trLower([topic.title, section.title, ...section.text].join(" "));
+    if (words.every((w) => hay.includes(w))) {
+      const line = section.text.find((l) => words.some((w) => trLower(l).includes(w))) ?? section.text[0] ?? "";
+      hits.push({ topic, section, snippet: line.replace(/^(- |\d+\. )/, "") });
+    }
+  }
+  return hits;
+}
+
+/** "Sisteme sor" için düz metin (yalnız verilen konular). */
+export function guideText(topics: GuideTopic[]): string {
+  return topics.map((t) => [`# ${t.title} (/ayarlar/kilavuz/${t.slug})`, ...t.sections.map((s) => `## ${s.title} (#${s.id})\n${s.text.join("\n")}`)].join("\n\n")).join("\n\n");
+}
+
+/** ?sayfa= değeri: yalnız sitedeki bir yol. */
+export function safeReturnPath(v: string | undefined): string | null {
+  if (!v || !v.startsWith("/") || v.startsWith("//") || v.includes("\\") || v.length > 300) return null;
+  return v;
+}
