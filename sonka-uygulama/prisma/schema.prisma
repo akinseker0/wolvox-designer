@@ -177,6 +177,7 @@ model Customer {
   createdAt    DateTime              @default(now())
   deletedAt    DateTime?
   companyTitle String? // [KOD] firma unvanı (isCompany ise)
+  quotes       Quote[] // [KOPYA]
 }
 
 model CustomerAddress {
@@ -821,6 +822,7 @@ model Quote {
   id               String      @id @default(cuid())
   quoteNo          Int         @unique
   customerId       String? // kayıtlı müşteri veya elle girilen bilgiler
+  customer         Customer?   @relation(fields: [customerId], references: [id]) // [KOPYA]
   manualCustomer   Json? // ad, telefon, adres, vergi dairesi/no
   subject          String?
   validUntil       DateTime?
@@ -829,7 +831,12 @@ model Quote {
   notes            String? // PDF altı notlar ve koşullar
   status           QuoteStatus @default(DRAFT)
   lines            QuoteLine[]
+  createdById      String? // [KOPYA]
+  sentAt           DateTime? // [KOPYA] ilk e-posta gönderimi
   createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @default(now()) @updatedAt // [KOPYA]
+
+  @@index([customerId])
 }
 
 model QuoteLine {
@@ -839,6 +846,7 @@ model QuoteLine {
   sort        Int
   productId   String? // null = "özel satır"
   name        String
+  description String? // [KOPYA] satır açıklaması (isteğe bağlı)
   quantity    Decimal @db.Decimal(14, 3)
   unit        String?
   unitPrice   Decimal @db.Decimal(14, 2)

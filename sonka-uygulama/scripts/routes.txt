@@ -125,3 +125,8 @@
 /ayarlar/partnerler/yeni
 /saha
 /canli-takip
+/teklifler
+/teklifler/yeni
+/teklifler/:quote
+/teklifler/:quote/duzenle
+/teklif-pdf/:quote

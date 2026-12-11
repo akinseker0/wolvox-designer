@@ -1,0 +1,56 @@
+import "server-only";
+import type { Prisma } from "@prisma/client";
+import { db } from "./db";
+import { n, isoDate, showPhone } from "./format";
+import { getSettings } from "./settings";
+import { CO_ADDR, CO_KEYS } from "./company";
+import { quoteCalc, type QLine } from "./quoteCalc";
+import type { PickItem } from "@/app/(app)/teklifler/quote-form";
+
+export type Manual = { name: string; phone: string; address: string; tax: string };
+export const quoteInclude = { lines: { orderBy: { sort: "asc" } }, customer: { include: { addresses: { where: { isPrimary: true }, take: 1 } } } } satisfies Prisma.QuoteInclude;
+export type FullQuote = Prisma.QuoteGetPayload<{ include: typeof quoteInclude }>;
+
+export const toLines = (q: { lines: { productId: string | null; name: string; description: string | null; quantity: Prisma.Decimal; unit: string | null; unitPrice: Prisma.Decimal; vatRate: number; discountPct: Prisma.Decimal }[] }): QLine[] =>
+  q.lines.map((l) => ({ productId: l.productId, name: l.name, description: l.description, quantity: n(l.quantity), unit: l.unit, unitPrice: n(l.unitPrice), vatRate: l.vatRate, discountPct: n(l.discountPct) }));
+
+export const totals = (q: FullQuote | (Parameters<typeof toLines>[0] & { pricesIncludeVat: boolean; generalDiscount: Prisma.Decimal })) => quoteCalc(toLines(q), q.pricesIncludeVat, n(q.generalDiscount));
+
+/** Teklifteki müşteri: kayıtlı müşteri ya da elle girilen bilgiler */
+export function quoteParty(q: FullQuote) {
+  const m = (q.manualCustomer ?? null) as Manual | null;
+  if (q.customer) {
+    const a = q.customer.addresses[0];
+    const addr = a ? [a.neighborhood, a.avenue, a.street, a.buildingNo ? `No ${a.buildingNo}` : "", a.district, a.city].filter(Boolean).join(" ") : "";
+    return { name: q.customer.name, phone: q.customer.phone, phoneShow: showPhone(q.customer.phone), email: q.customer.email, address: addr, tax: [q.customer.taxOffice, q.customer.taxNumber].filter(Boolean).join(" / "), customerNo: q.customer.customerNo };
+  }
+  return { name: m?.name ?? "—", phone: m?.phone ?? null, phoneShow: m?.phone ? showPhone(m.phone) : "", email: null as string | null, address: m?.address ?? "", tax: m?.tax ?? "", customerNo: null as number | null };
+}
+
+export async function pickItems(): Promise<PickItem[]> {
+  const [ps, ss] = await Promise.all([
+    db.product.findMany({ where: { deletedAt: null }, select: { id: true, name: true, code: true, salePrice: true, vatRate: true, pricesIncludeVat: true, unit: { select: { name: true } } }, orderBy: { name: "asc" } }),
+    db.service.findMany({ where: { active: true }, select: { id: true, name: true, defaultPrice: true, vatRate: true }, orderBy: { name: "asc" } }),
+  ]);
+  return [
+    ...ps.map((p) => ({ id: p.id, kind: "P" as const, name: p.name, code: p.code, unit: p.unit?.name ?? "adet", price: n(p.salePrice ?? 0), vatRate: p.vatRate, incl: p.pricesIncludeVat })),
+    ...ss.map((s) => ({ id: s.id, kind: "S" as const, name: s.name, code: null, unit: "adet", price: n(s.defaultPrice ?? 0), vatRate: s.vatRate, incl: true })),
+  ];
+}
+
+export async function quoteDefaults() {
+  const s = await getSettings(["quoteValidDays", "quoteTerms"]);
+  const days = Number(s.quoteValidDays) || 15;
+  return { validUntil: isoDate(new Date(Date.now() + days * 86400000)), notes: (s.quoteTerms as string | undefined) ?? "" };
+}
+
+export async function companyInfo() {
+  const s = await getSettings([...CO_KEYS, "companyLogoKey"]);
+  const addr = [CO_ADDR.neighborhood, CO_ADDR.avenue, CO_ADDR.street, CO_ADDR.buildingNo, CO_ADDR.district, CO_ADDR.city].map((k) => s[k] as string | undefined).filter(Boolean).join(" ");
+  return {
+    name: (s.companyName as string | undefined) || "Teknik Servis", logo: (s.companyLogoKey as string | undefined) ?? null, address: addr,
+    phones: ((s.companyPhones as { number: string }[] | undefined) ?? []).map((p) => showPhone(p.number)).filter(Boolean),
+    emails: ((s.companyEmails as { email: string }[] | undefined) ?? []).map((e) => e.email).filter(Boolean),
+    website: (s.companyWebsite as string | undefined) ?? "", tax: [s.companyTaxOffice, s.companyTaxNumber].filter(Boolean).join(" / "),
+  };
+}

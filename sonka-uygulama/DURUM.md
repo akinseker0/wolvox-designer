@@ -115,6 +115,15 @@ entegrasyon veya bazı işlemler henüz bağlı değil · **Yok** = henüz yazı
 - **Taslak / eksik:** Harita tarayıcıda çiziliyor; bu ortamda tarayıcı açılamadığı için harita görüntüsü gözle denenmedi (sayfa, sayılar ve API sunucuda denendi). İşin konumu adresin koordinatından, yoksa bitirildiği yerden alınıyor; ikisi de yoksa iş haritada çıkmaz ("konumsuz" yazar). Eski konumlar silinmiyor (saklama süresi yok).
 - **Tahmin:** Hareket eşiği (2 m/sn), 20 sn / 60 sn aralıklar ve 15 sn yazma sınırı bizim seçimimiz; belge yalnız "dakikada bir, hareketliyken daha sık" diyor.
 
+## Teklifler (07)
+
+- **Yapıldı:** Liste (teklif no, müşteri adı, konu, telefon araması; Taslak / Gönderildi / Kabul edildi / Reddedildi süzgeci; satırda PDF simgesi). Teklif oluştur: kayıtlı müşteri ara ya da elle (ad, telefon, adres, vergi dairesi / no); konu, geçerlilik tarihi (firma ayarındaki gün sayısıyla dolu gelir), KDV dahil / hariç anahtarı, durum; "Kayıtlı ürün ekle..." (ürünler ve hizmetler, fiyat seçilen moda çevrilir) ve "Özel satır"; satırda ad, açıklama, adet, birim, birim fiyat, KDV (%0/1/10/20), İnd. %, tutar, yukarı / aşağı / sil; notlar ve koşullar (firma ayarındaki varsayılanla dolu), genel indirim, toplam kutusu ve yapışkan alt çubuk. Teklif sayfası: PDF indir, Düzenle ("Kaydet ve PDF'e git"), dört durum düğmesi, Mail gönder formu, WhatsApp hazır mesajı, Teklifi sil (yetkiyle), PDF önizleme.
+- Hesap belgedeki gibi: satır tutarı = adet × birim fiyat × (1 − ind%), KDV dahil modda KDV hariç = tutar / (1 + kdv); genel toplam = ara toplam + KDV − genel indirim. Sunucu da aynı hesabı yapar; indirim toplamdan büyükse kaydetmez. Satırdaki fiyat ürün kartını değiştirmez; teklif satışa / iş emrine dönüşmez.
+- Teklif no: yıl + 4 hane sıra (20260001), iş emri numarası gibi.
+- Şemaya eklenenler: Quote.customer ilişkisi, createdById, sentAt, updatedAt; QuoteLine.description.
+- **Taslak / eksik:** "PDF" sunucuda dosya olarak üretilmiyor; teklif logolu, A4'e göre düzenlenmiş bir yazdırma sayfası olarak açılır ve "PDF indir" tarayıcının yazdır penceresini açar (oradan PDF olarak kaydedilir). E-posta gönderilmiyor: SMTP kapalıysa "E-posta gönderimi henüz kurulmadı", açıksa "henüz bağlı değil" der; bu yüzden Taslak → Gönderildi otomatik geçişi ve adresi müşteri kartına kaydetme de çalışmıyor. Satır sıralaması sürükle-bırak değil, ok düğmeleriyle.
+- **Tahmin:** WhatsApp mesajının metni ve gönderim için wa.me bağlantısı bizim; listedeki toplam her açılışta satırlardan yeniden hesaplanıyor.
+
 ## Görünüm
 - Yapıldı: üç görünüm (Klasik varsayılan, Modern, Renkli). Renkler, yazı boyları, boşluklar ve köşe yuvarlaklıkları canlı sitenin hesaplanmış stillerinden ölçüldü (yalnız okunarak, hiçbir şey kaydedilmeden). Yazı tipi Geist, kök yazı 15px.
 - Yapıldı: koyu sol menü ve alt menüler, mavi üst çubuk (arama, kılavuz, şube, dolar kuru, görünüm seçici, kullanıcı), açık sayfa sekmeleri, üst kenarı renkli kartlar, renkli sayaç kutuları (ana sayfa, finans, müşteriler, periyodik bakım, partner stoğu), hap biçimli alt sekmeler, durum rozetleri.
