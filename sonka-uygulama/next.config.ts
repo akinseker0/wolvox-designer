@@ -33,8 +33,8 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
-  // cPanel (Passenger) için: `npm run paket` bu çıktıdan yüklenecek klasörü hazırlar (README → cPanel).
-  output: "standalone",
+  // cPanel (Passenger) için: `npm run paket` SONKA_PAKET=1 ile standalone derler ve yüklenecek klasörü hazırlar (README → cPanel).
+  ...(process.env.SONKA_PAKET === "1" ? { output: "standalone" as const } : {}),
   outputFileTracingRoot: path.join(__dirname),
   experimental: { serverActions: { bodySizeLimit: "8mb" } }, // iş emri fotoğrafları
   // pdfkit kendi yazı tipi dosyalarını diskten okur; paketlenmeden node_modules'tan yüklenmeli.

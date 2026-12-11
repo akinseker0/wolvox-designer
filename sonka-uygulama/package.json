@@ -14,7 +14,7 @@
     "db:reset": "prisma db push --force-reset && tsx prisma/seed.ts",
     "postinstall": "prisma generate",
     "db:adim": "node scripts/db-adim.mjs",
-    "paket": "next build && node scripts/paket.mjs"
+    "paket": "node scripts/paket.mjs"
   },
   "dependencies": {
     "@prisma/client": "6.19.3",

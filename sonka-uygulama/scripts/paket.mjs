@@ -1,5 +1,5 @@
 // cPanel paketi: npm run paket  →  paket/sonka klasörü ve paket/sonka-paket.zip
-// Önce `next build` (standalone) çalışır; bu betik çıktıyı yüklenecek düzene getirir. Windows, macOS ve Linux'ta çalışır.
+// `next build`i standalone çıktıyla çalıştırır ve çıktıyı yüklenecek düzene getirir. Windows, macOS ve Linux'ta çalışır.
 import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
@@ -18,7 +18,10 @@ if (fark.status === 2) dur("prisma/schema.prisma değişmiş ama veritabanı ad�
 if (fark.status !== 0) dur("şema karşılaştırılamadı (yukarıdaki hataya bakın)");
 
 const sa = path.join(kok, ".next/standalone");
-if (!existsSync(path.join(sa, "server.js"))) dur(".next/standalone bulunamadı; önce `npm run build` çalışmalı");
+rmSync(sa, { recursive: true, force: true });
+const derle = spawnSync(process.execPath, [path.join(kok, "node_modules/next/dist/bin/next"), "build"], { cwd: kok, stdio: "inherit", env: { ...process.env, SONKA_PAKET: "1" } });
+if (derle.status !== 0) dur("derleme başarısız (yukarıdaki hataya bakın)");
+if (!existsSync(path.join(sa, "server.js"))) dur(".next/standalone oluşmadı");
 
 // 2) Klasörü sıfırdan kur (yalnız paket/ altını siler)
 rmSync(cik, { recursive: true, force: true });
