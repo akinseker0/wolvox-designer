@@ -2,3 +2,10 @@
 /
 /ara?q=örnek
 /ayarlar/profil
+/musteriler/sorgula
+/musteriler/sorgula?q=örnek&tur=B
+/musteriler/yeni
+/musteriler/:customer
+/musteriler/:customer/duzenle
+/musteriler/harita
+/musteriler/toplu

@@ -1,0 +1,9 @@
+import { requirePerm } from "@/lib/auth";
+import { csvResponse } from "@/lib/csv";
+
+export async function GET() {
+  await requirePerm("customers.edit");
+  return csvResponse("ornek-musteri-listesi.csv", ["Firma", "Adı Soyadı", "İletişim", "İletişim 2.", "Adres", "İlçe", "il", "Açıklama"], [
+    ["", "Örnek Kişi", "0500 000 00 00", "", "Örnek Mah. Örnek Sok. No:1", "Kadıköy", "İstanbul", "Montaj istiyor"],
+  ]);
+}
