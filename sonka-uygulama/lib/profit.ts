@@ -24,7 +24,7 @@ export async function profit(from: Date, to: Date) {
     }),
     db.sale.findMany({
       where: { cancelledAt: null, createdAt: { gte: from, lt: to } },
-      select: { id: true, saleNo: true, createdAt: true, total: true, customer: { select: { name: true, isCompany: true } }, lines: { select: { productId: true, quantity: true, unitPrice: true, unitCost: true, discount: true, product: { select: { name: true } } } } },
+      select: { id: true, saleNo: true, createdAt: true, total: true, customer: { select: { name: true, isCompany: true } }, lines: { select: { productId: true, serviceId: true, name: true, quantity: true, unitPrice: true, unitCost: true, discount: true, product: { select: { name: true } } } } },
       orderBy: { createdAt: "asc" },
     }),
   ]);
@@ -59,7 +59,7 @@ export async function profit(from: Date, to: Date) {
       if (l.unitCost == null) missingCost++;
       const c = l.unitCost == null ? 0 : n(l.unitCost) * q;
       cost += c;
-      addProduct(l.productId, l.product.name, q, n(l.unitPrice) * q - n(l.discount), c);
+      addProduct(l.productId ?? `S:${l.serviceId ?? l.name}`, l.product?.name ?? l.name ?? "Hizmet", q, n(l.unitPrice) * q - n(l.discount), c);
     }
     const bonus = n(saleEarn.find((e) => e.saleId === s.id)?._sum.amount);
     rows.push({ id: s.id, kind: "SALE", no: s.saleNo, at: s.createdAt, customer: s.customer?.name ?? "Perakende", group: s.customer ? (s.customer.isCompany ? "Kurumsal" : "Bireysel") : "Perakende", service: "Mağaza satışı", revenue: n(s.total), cost: r2(cost), earning: 0, bonus: r2(bonus), net: r2(n(s.total) - cost - bonus) });

@@ -130,3 +130,8 @@
 /teklifler/:quote
 /teklifler/:quote/duzenle
 /teklif-pdf/:quote
+/satis
+/satis/yeni
+/satis?f=borclu
+/satis/:sale
+/satis-fis/:sale

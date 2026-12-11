@@ -791,6 +791,8 @@ model Sale {
   note         String?
   cancelledAt  DateTime?
   cancelReason String?
+  warehouseId  String? // [KOPYA] stokun düştüğü depo
+  sellerBonus  Decimal?   @db.Decimal(14, 2) // [KOPYA] satış ekranında elle girilen satıcı primi
   lines        SaleLine[]
   payments     Payment[]
   createdAt    DateTime   @default(now())
@@ -800,8 +802,10 @@ model SaleLine {
   id          String  @id @default(cuid())
   saleId      String
   sale        Sale    @relation(fields: [saleId], references: [id], onDelete: Cascade)
-  productId   String
-  product     Product @relation(fields: [productId], references: [id]) // [KOPYA]
+  productId   String? // [KOPYA] hizmet satırında boş
+  product     Product? @relation(fields: [productId], references: [id]) // [KOPYA]
+  serviceId   String? // [KOPYA] sepete hizmet de eklenebilir
+  name        String? // [KOPYA] satış anındaki ad
   quantity    Decimal @db.Decimal(14, 3)
   unitPrice   Decimal @db.Decimal(14, 2)
   unitCost    Decimal? @db.Decimal(14, 2) // satış anındaki alış fiyatı

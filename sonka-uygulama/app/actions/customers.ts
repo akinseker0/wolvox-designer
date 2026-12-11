@@ -54,6 +54,7 @@ export async function createCustomer(fd: FormData) {
   await audit(me, "CREATE", "Customer", { entityId: c.id, label: c.name, customerId: c.id });
   const back = str(fd, "back");
   if (back === "wo") redirect(`/is-emirleri/yeni?customerId=${c.id}`);
+  if (back === "sale") redirect(`/satis/yeni?customerId=${c.id}`);
   return done("Müşteri kaydedildi", `/musteriler/${c.id}`);
 }
 

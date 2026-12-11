@@ -26,6 +26,7 @@ const ids = {
   partner: (await db.partner.findFirst())?.id,
   branch: (await db.branch.findFirst())?.id,
   pos: (await db.posDevice.findFirst())?.id,
+  sale: (await db.sale.findFirst())?.id,
   quote: (await db.quote.findFirst())?.id,
 };
 await db.$disconnect();

@@ -94,6 +94,7 @@ export default async function MusteriKarti({ params }: { params: Promise<{ id: s
         <div className="actions" style={{ marginTop: 12 }}>
           {can(u, "customers.edit") ? <Link className="btn" href={`/musteriler/${c.id}/duzenle`}>Müşteriyi Düzenle</Link> : null}
           {can(u, "workorders.create") ? <Link className="btn primary" href={`/is-emirleri/yeni?customerId=${c.id}`}>Yeni İş Emri</Link> : null}
+          {can(u, "sales.pos") && !c.deletedAt ? <Link className="btn" href={`/satis/yeni?customerId=${c.id}`}>Satış yap</Link> : null}
           <a className="btn" href="#is-emirleri">İş Emirleri</a>
           <a className="btn" href="#periyodik-bakim">Periyodik Bakım</a>
           <a className="btn" href="#gorevler">Görevler</a>
@@ -271,7 +272,7 @@ export default async function MusteriKarti({ params }: { params: Promise<{ id: s
           <Table head={["No", "Ürünler", "Toplam", "Kalan", "Satan"]}>
             {c.sales.map((s) => {
               const paid = s.payments.reduce((a, p) => a + n(p.amount), 0);
-              return <tr key={s.id}><td><Link href={`/satis/${s.id}`}>{s.saleNo}</Link></td><td>{s.lines.map((l) => l.product.name).join(", ")}</td><td className="r">{tl(s.total)}</td><td className="r">{s.cancelledAt ? "İptal" : tl(n(s.total) - paid)}</td><td>{s.seller.name}</td></tr>;
+              return <tr key={s.id}><td><Link href={`/satis/${s.id}`}>{s.saleNo}</Link></td><td>{s.lines.map((l) => l.product?.name ?? l.name ?? "").join(", ")}</td><td className="r">{tl(s.total)}</td><td className="r">{s.cancelledAt ? "İptal" : tl(n(s.total) - paid)}</td><td>{s.seller.name}</td></tr>;
             })}
           </Table>
         )}
