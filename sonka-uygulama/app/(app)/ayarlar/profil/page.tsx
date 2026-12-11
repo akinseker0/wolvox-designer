@@ -1,6 +1,7 @@
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { PageHead, Card, F, Stub } from "@/components/ui";
+import { PageHead, Card, F } from "@/components/ui";
+import { PushToggle } from "@/components/push";
 import { Submit } from "@/components/client";
 import { saveProfile } from "@/app/actions/auth";
 
@@ -23,7 +24,7 @@ export default async function ProfilPage() {
       </Card>
       <Card title="Telefon bildirimleri">
         <p className="small">Size iş atandığında bu cihaza bildirim gelir. Her telefon için ayrı açılır.</p>
-        <Stub>Sonka'da "Bildirimleri aç" ve "Deneme bildirimi gönder" Web Push (VAPID) ile çalışıyor. Kopyada servis çalışanı push olayını karşılıyor, ama VAPID anahtarları ve gönderim henüz bağlanmadı.</Stub>
+        <PushToggle />
       </Card>
     </>
   );

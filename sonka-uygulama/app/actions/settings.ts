@@ -1,4 +1,5 @@
 "use server";
+import { cfgSealed } from "@/lib/integrationCfg";
 import bcrypt from "bcryptjs";
 import { Prisma, type CurrencyCode } from "@prisma/client";
 import { db } from "@/lib/db";
@@ -436,6 +437,7 @@ export async function saveIntegration(fd: FormData) {
       const raw = str(fd, f.k);
       let v: unknown = raw;
       if (f.secret && !raw) v = oldCfg[f.k] ?? "";
+      else if (f.secret) v = raw; // aşağıda şifrelenir
       else if (f.type === "number") v = raw === "" ? "" : Number(raw.replace(",", "."));
       if (f.type === "bank" && raw && !(await db.bankAccount.findUnique({ where: { id: raw } }))) throw new UserError("Banka hesabı bulunamadı");
       cfg[f.k] = v;
@@ -448,8 +450,8 @@ export async function saveIntegration(fd: FormData) {
       const isDefault = enabled ? old?.isDefault ?? false : false;
       await tx.integrationSetting.upsert({
         where: { key: def.key },
-        update: { enabled, testMode, isDefault, config: cfg as Prisma.InputJsonValue },
-        create: { key: def.key, enabled, testMode, isDefault, config: cfg as Prisma.InputJsonValue },
+        update: { enabled, testMode, isDefault, config: cfgSealed(def.key, cfg) as Prisma.InputJsonValue },
+        create: { key: def.key, enabled, testMode, isDefault, config: cfgSealed(def.key, cfg) as Prisma.InputJsonValue },
       });
     });
     if (old?.enabled !== enabled) changes.push({ field: "enabled", label: "Aktif", before: old?.enabled ? "Evet" : "Hayır", after: enabled ? "Evet" : "Hayır" });

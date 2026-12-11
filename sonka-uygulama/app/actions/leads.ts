@@ -6,7 +6,7 @@ import { can, requirePerm } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { attempt, done, fail, UserError } from "@/lib/action";
 import { normPhone, optStr, parseDate, str } from "@/lib/format";
-import { readTableFileServer } from "@/lib/sheetRead";
+import { readTableFileServer } from "@/lib/sheetReadServer";
 import { LEAD_RESULTS, PENDING } from "@/lib/lead";
 
 const H = (s: string) => s.toLocaleLowerCase("tr").replace(/\s+/g, " ").trim();

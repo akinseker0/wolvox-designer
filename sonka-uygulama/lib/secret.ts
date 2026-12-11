@@ -1,4 +1,4 @@
-import "server-only";
+// Not: seed betiği de kullandığı için "server-only" içermez; istemci bileşenlerine aktarmayın.
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 
 // Veritabanındaki gizli değerlerin (entegrasyon anahtarları, doğrulama uygulaması anahtarı) şifrelenmesi.

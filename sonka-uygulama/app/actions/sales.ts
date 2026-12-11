@@ -1,4 +1,5 @@
 "use server";
+import { notifyAssigned } from "@/lib/push";
 import type { PaymentMethod } from "@prisma/client";
 import { db } from "@/lib/db";
 import { requirePerm, requireUser, can } from "@/lib/auth";
@@ -169,6 +170,7 @@ export async function openInstallWorkOrder(fd: FormData) {
       return w;
     });
     await audit(me, "CREATE", "WorkOrder", { entityId: wo.id, label: `İş emri #${wo.orderNo}`, customerId: sale.customer.id });
+    notifyAssigned(technicianId, [wo.id], me.id);
     return wo.id;
   });
   return done("Montaj iş emri açıldı", `/is-emirleri/${woId}`);

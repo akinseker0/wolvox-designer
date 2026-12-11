@@ -1,6 +1,8 @@
 // İlk kurulum verisi: roller ve yetkiler, merkez şube/kasa/depo, birimler, birkaç genel hizmet, süperadmin.
 // Müşteri kaydı içermez. SEED_DEMO=1 verilirse örnek (uydurma) teknisyen, satışçı ve müşteri eklenir.
 import { PrismaClient } from "@prisma/client";
+import { INTEGRATIONS } from "../lib/integrations";
+import { encrypt, isEncrypted } from "../lib/secret";
 import bcrypt from "bcryptjs";
 import { SALES_DEFAULT, TECH_DEFAULT } from "../lib/perms";
 
@@ -80,4 +82,19 @@ async function main() {
   }
 }
 
-main().then(() => db.$disconnect()).catch(async (e) => { console.error(e); await db.$disconnect(); process.exit(1); });
+/** Eski kurulumlarda düz metin kalmış entegrasyon anahtarlarını şifreler. */
+async function sealSecrets() {
+  let n = 0;
+  for (const s of await db.integrationSetting.findMany()) {
+    const keys = INTEGRATIONS.find((i) => i.key === s.key)?.fields.filter((f) => f.secret).map((f) => f.k) ?? [];
+    const c = { ...((s.config ?? {}) as Record<string, unknown>) };
+    let changed = false;
+    for (const k of keys) if (typeof c[k] === "string" && c[k] && !isEncrypted(c[k])) { c[k] = encrypt(c[k] as string); changed = true; }
+    if (changed) { await db.integrationSetting.update({ where: { id: s.id }, data: { config: c as object } }); n++; }
+  }
+  const pbx = await db.pbxSetting.findFirst();
+  if (pbx?.token && !isEncrypted(pbx.token)) { await db.pbxSetting.update({ where: { id: pbx.id }, data: { token: encrypt(pbx.token) } }); n++; }
+  if (n) console.log(`${n} entegrasyon ayarındaki gizli değer şifrelendi`);
+}
+
+main().then(sealSecrets).then(() => db.$disconnect()).catch(async (e) => { console.error(e); await db.$disconnect(); process.exit(1); });

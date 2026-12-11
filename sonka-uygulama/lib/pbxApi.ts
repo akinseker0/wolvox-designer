@@ -3,6 +3,7 @@
 // yanıt etkilenen kayıt sayısı (-1 hata, 0 değişiklik yok, n başarılı). Uç yolları ve alan adları NCVAV'nin
 // API belgesinden (Postman) Santral → Ayarlar → "API ayrıntıları"na girilir. Arama kaydı ve olay alanları
 // yaygın santral adlarıyla esnek okunur (tahmin); gerçek NCVAV hesabıyla denenmedi.
+import { decrypt } from "./secret";
 import "server-only";
 import type { PbxSetting, Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
@@ -36,7 +37,7 @@ export async function pbxCall(s: PbxSetting, path: string | undefined, bodyTpl: 
   if (!path) throw new NetError("Bu işlemin yolu girilmemiş (Santral → Ayarlar → API ayrıntıları, NCVAV API belgesinden)");
   const cfg = cfgOf(s);
   const url = s.apiUrl.replace(/\/$/, "") + "/" + path.replace(/^\//, "");
-  const r = await send(url, { method: "POST", headers: { "content-type": "application/json", accept: "application/json", [cfg.tokenHeader?.trim() || "token"]: s.token }, body: fillJson(bodyTpl, vars) });
+  const r = await send(url, { method: "POST", headers: { "content-type": "application/json", accept: "application/json", [cfg.tokenHeader?.trim() || "token"]: decrypt(s.token) }, body: fillJson(bodyTpl, vars) });
   if (r.status === 401 || r.status === 403) throw new NetError("Santral anahtarı reddetti (yetkisiz)");
   if (r.status === 429) throw new NetError("Santral sık sorguya izin vermedi; biraz sonra deneyin");
   if (r.status < 200 || r.status >= 300) throw new NetError(`Santral isteği kabul etmedi (HTTP ${r.status})`);

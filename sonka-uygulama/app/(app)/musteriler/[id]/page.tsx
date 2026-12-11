@@ -11,7 +11,7 @@ import { PinPicker } from "@/components/map";
 import { AddressFields, addressLine } from "@/components/address";
 import {
   addCustomerDevice, addCustomerNote, deleteCustomerDevice, deleteCustomerNote,
-  removeCustomerAddress, saveAddressPin, setPrimaryAddress, updateCustomerAddress,
+  removeCustomerAddress, saveAddressPin, locateAddress, setPrimaryAddress, updateCustomerAddress,
 } from "@/app/actions/customers";
 import { TaskForm } from "../../gorevler/task-form";
 import { addMaintenanceCallNote, addReminder, changeReminderDate, closeReminder, convertReminder } from "@/app/actions/maintenance";
@@ -238,6 +238,7 @@ export default async function MusteriKarti({ params }: { params: Promise<{ id: s
               <b>{a.isPrimary ? "Ana adres" : a.label ?? "Adres"}</b>
               <span>{addressLine(a)}</span>
               <Badge kind={a.geoPrecision === "EXACT" ? "ok" : undefined}>{GEO[a.geoPrecision]}</Badge>
+              {can(u, "customers.edit") ? <form action={locateAddress}><input type="hidden" name="id" value={a.id} /><Submit className="sm">Adresten bul</Submit></form> : null}
               {a.lat && a.lng ? <a className="small" target="_blank" rel="noreferrer" href={`https://www.google.com/maps/dir/?api=1&destination=${a.lat},${a.lng}`}>Yol tarifi</a> : null}
               {!a.isPrimary && can(u, "customers.edit") ? <form action={setPrimaryAddress}><input type="hidden" name="id" value={a.id} /><Submit className="sm">Ana adres yap</Submit></form> : null}
               {!a.isPrimary && can(u, "customers.deleteSub") ? <form action={removeCustomerAddress}><input type="hidden" name="id" value={a.id} /><Submit className="sm danger" confirm="Adres silinsin mi? Eski işlerde görünmeye devam eder.">Sil</Submit></form> : null}

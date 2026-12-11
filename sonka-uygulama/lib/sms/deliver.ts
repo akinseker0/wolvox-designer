@@ -1,5 +1,6 @@
 // Etkin SMS sağlayıcısıyla gönderir ve her alıcı için SMS geçmişine yazar.
 import "server-only";
+import { cfgPlain } from "../integrationCfg";
 import { db } from "@/lib/db";
 import { SMS_KEYS } from "@/lib/integrations";
 import { providerSend, type SmsCfg } from "@/lib/sms/providers";
@@ -11,7 +12,7 @@ export type DeliverResult = { provider: string | null; sent: number; failed: num
 
 export async function activeSms() {
   const s = await db.integrationSetting.findFirst({ where: { key: { in: SMS_KEYS }, enabled: true } });
-  return s ? { key: s.key, cfg: (s.config ?? {}) as SmsCfg } : null;
+  return s ? { key: s.key, cfg: cfgPlain(s.key, s.config) as SmsCfg } : null;
 }
 
 /** Aynı metinli alıcılar tek istekte (50'şerlik), farklı metinler ayrı istekte gider. */
