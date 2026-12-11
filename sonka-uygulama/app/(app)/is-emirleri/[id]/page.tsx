@@ -52,6 +52,10 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
   const paid = wo.payments.filter((p) => !p.reversedAt && p.method !== "OPEN").reduce((s, p) => s + n(p.amount), 0);
   const total = n(wo.totalAmount);
   const remaining = Math.max(0, Math.round((total - paid) * 100) / 100);
+  // Satış montajı: bağlı satışın kalan borcu İşi Bitir'de alınabilir
+  const linkedSale = open && wo.saleId ? await db.sale.findUnique({ where: { id: wo.saleId }, select: { saleNo: true, total: true, cancelledAt: true, payments: { where: { reversedAt: null, method: { not: "OPEN" } }, select: { amount: true } } } }) : null;
+  const saleDue = linkedSale && !linkedSale.cancelledAt ? Math.max(0, Math.round((n(linkedSale.total) - linkedSale.payments.reduce((a, p) => a + n(p.amount), 0)) * 100) / 100) : 0;
+  const finishMax = Math.round((remaining + saleDue) * 100) / 100;
   const payProviders = can(u, "finance.payLink") && !wo.partnerId && !wo.customer.partnerId ? await enabledProviders() : [];
   const payLinkOn = payProviders.length > 0;
   const itemsEditable = wo.status !== "CANCELLED" && (wo.status !== "COMPLETED" || u.isSuper) && (can(u, "workorders.items") || own);
@@ -127,7 +131,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
           {wo.photos.length === 0 ? <div className="warnbox">İşi bitirmek için en az 1 fotoğraf ekleyin (aşağıda Fotoğraflar).</div> : null}
           <form action={markWorkDone} className="form-grid">
             <input type="hidden" name="id" value={wo.id} />
-            <label className="f">Alınan nakit tutar (en çok {tl(remaining)})<input name="collectedAmount" type="number" step="0.01" min="0" max={remaining} defaultValue={remaining || 0} /></label>
+            <label className="f">Alınan nakit tutar (en çok {tl(finishMax)}{saleDue ? `, ${tl(saleDue)} satış #${linkedSale!.saleNo} borcu dahil` : ""})<input name="collectedAmount" type="number" step="0.01" min="0" max={finishMax} defaultValue={finishMax || 0} /></label>
             <label className="f">Kalan ödeme
               {wo.partnerId ? <input disabled value="Partner işinde kalanı partner tahsil eder" /> : (
                 <select name="remainderMethod" defaultValue=""><option value="">Kalan yoksa boş bırakın</option><option value="TRANSFER">Havale</option><option value="CARD">Kredi kartı</option><option value="OPEN">Açık hesap</option></select>
@@ -257,7 +261,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
           <form action={uploadWorkOrderPhoto} className="inline" style={{ marginTop: 10 }}>
             <input type="hidden" name="workOrderId" value={wo.id} />
             <label className="f">Fotoğraf türü<select name="type" defaultValue={wo.service.maintenanceMonths ? "FILTER" : "INSTALL"}>{Object.entries(PHOTO_TYPE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
-            <input type="file" name="photo" accept="image/*" capture="environment" multiple required />
+            <input type="file" name="photo" accept="image/*" multiple required />
             <Submit>Fotoğraf yükle</Submit>
           </form>
         ) : null}

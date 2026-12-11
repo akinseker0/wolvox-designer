@@ -2,7 +2,7 @@ import "server-only";
 import type { Prisma, WorkOrderStatus } from "@prisma/client";
 import { db } from "./db";
 import { can, type CurrentUser } from "./auth";
-import { n, parseDate } from "./format";
+import { addMonths, isoDate, n, parseDate } from "./format";
 import { applyStock, mainWarehouseId, vanWarehouseId } from "./ledger";
 
 type Tx = Prisma.TransactionClient;
@@ -29,13 +29,17 @@ export const sellers = () => db.user.findMany({ where: { isActive: true }, selec
 export function visibleWhere(u: CurrentUser): Prisma.WorkOrderWhereInput {
   if (can(u, "workorders.viewAll")) return {};
   if (u.partnerId) return { partnerId: u.partnerId };
-  return { technicianId: u.id };
+  // workorders.own: "Yalnız kendi açık işlerini görür" (19-yetki-matrisi.md)
+  return { technicianId: u.id, status: { in: OPEN } };
 }
 
-export function canSee(u: CurrentUser, wo: { technicianId: string | null; partnerId: string | null }) {
+/** Görme izni. Teknisyen yalnız kendi açık işini görür; servis formu (printForm) bugün bitirdiği işte de açılır, müşteriye verilebilsin. */
+export function canSee(u: CurrentUser, wo: { technicianId: string | null; partnerId: string | null; status: WorkOrderStatus; doneAt?: Date | null }, opts: { printForm?: boolean } = {}) {
   if (can(u, "workorders.viewAll")) return true;
   if (u.partnerId) return wo.partnerId === u.partnerId;
-  return can(u, "workorders.own") && wo.technicianId === u.id;
+  if (!can(u, "workorders.own") || wo.technicianId !== u.id) return false;
+  if (OPEN.includes(wo.status)) return true;
+  return !!opts.printForm && wo.status === "DONE" && !!wo.doneAt && isoDate(wo.doneAt) === isoDate(new Date());
 }
 /** Teknisyenin kendi açık işi */
 export function isOwnOpen(u: CurrentUser, wo: { technicianId: string | null; status: WorkOrderStatus }) {
@@ -173,4 +177,35 @@ export function snapshotOf(a: Record<string, unknown> | null) {
   if (!a) return undefined;
   const { city, district, neighborhood, avenue, street, apartmentName, buildingNo, floor, apartmentNo, addressNote, lat, lng, label } = a;
   return { city, district, neighborhood, avenue, street, apartmentName, buildingNo, floor, apartmentNo, addressNote, lat, lng, label } as Prisma.InputJsonValue;
+}
+
+/** Satış montajı: satıştaki ürünler işe "satıştan" kalemi olarak gelir (ücretsiz, değiştirilemez; stok ve ciro satışta sayılır). */
+export async function addSaleItems(tx: Tx, workOrderId: string, saleId: string) {
+  const lines = await tx.saleLine.findMany({ where: { saleId, productId: { not: null } }, include: { product: { select: { name: true } } } });
+  const have = await tx.workOrderItem.count({ where: { workOrderId, fromSale: true } });
+  if (have || !lines.length) return 0;
+  await tx.workOrderItem.createMany({
+    data: lines.map((l) => ({ workOrderId, kind: "PRODUCT", catalogId: l.productId, name: l.name ?? l.product?.name ?? "Ürün", quantity: l.quantity, unitPrice: 0, unitCost: null, fromSale: true })),
+  });
+  return lines.length;
+}
+
+/**
+ * Periyodik bakım (04-periyodik-bakim.md): iş bitince (Yapıldı) hizmette periyot varsa bitiş + N ay hatırlatma.
+ * Yalnız kendi müşterilerimiz (partner işi ve partner müşterisi hariç). Aynı adreste tek açık hatırlatma:
+ * eskisi bu işe "dönüştü" sayılır. Aynı iş için ikinci kez çağrılırsa bir şey yapmaz.
+ */
+export async function scheduleMaintenance(tx: Tx, workOrderId: string) {
+  const wo = await tx.workOrder.findUnique({ where: { id: workOrderId }, include: { service: true, customer: { select: { partnerId: true } } } });
+  if (!wo || !wo.service.maintenanceMonths || wo.partnerId || wo.customer.partnerId) return;
+  if (await tx.maintenanceReminder.count({ where: { sourceWorkOrderId: wo.id } })) return;
+  const addressId = wo.targetAddressId ?? wo.addressId;
+  const dueDate = addMonths(wo.doneAt ?? new Date(), wo.service.maintenanceMonths);
+  await tx.maintenanceReminder.updateMany({ where: { customerId: wo.customerId, addressId, status: "OPEN" }, data: { status: "CONVERTED", convertedWorkOrderId: wo.id } });
+  await tx.maintenanceReminder.create({ data: { customerId: wo.customerId, addressId, dueDate, sourceWorkOrderId: wo.id } });
+}
+
+/** İş yeniden açılınca bu işin açtığı bakım hatırlatması kapanır (iş tekrar bitince yenisi açılır). */
+export async function undoMaintenance(tx: Tx, workOrderId: string, reason: string) {
+  await tx.maintenanceReminder.updateMany({ where: { sourceWorkOrderId: workOrderId, status: "OPEN" }, data: { status: "CANCELLED", closeReason: reason, sourceWorkOrderId: null } });
 }

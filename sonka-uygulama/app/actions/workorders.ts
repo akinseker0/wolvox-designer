@@ -8,9 +8,9 @@ import { db } from "@/lib/db";
 import { can, requirePerm, requireUser, type CurrentUser } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { attempt, done, fail, UserError } from "@/lib/action";
-import { addMonths, n, normPhone, num, optNum, optStr, parseDate, str, tl } from "@/lib/format";
+import { addMonths, isoDate, n, normPhone, num, optNum, optStr, parseDate, str, tl } from "@/lib/format";
 import { cashMove, centerCashboxId, nextOrderNo, partnerCashboxId, paymentTarget, recalcWorkOrder, techCashboxId, woEvent, woPaid } from "@/lib/ledger";
-import { canSee, EVENT, isOwnOpen, OPEN, snapshotOf, syncAllItems, syncItemStock } from "@/lib/wo";
+import { addSaleItems, scheduleMaintenance, undoMaintenance, canSee, EVENT, isOwnOpen, OPEN, snapshotOf, syncAllItems, syncItemStock } from "@/lib/wo";
 import { readAddress } from "@/components/address";
 import { removeUpload, saveUpload } from "@/lib/upload";
 import { finishWork } from "@/lib/finishWork";
@@ -82,6 +82,7 @@ export async function createWorkOrder(fd: FormData) {
         await tx.workOrderItem.create({ data: { workOrderId: wo.id, kind: "SERVICE", catalogId: service.id, name: service.name, quantity: 1, unitPrice: service.defaultPrice } });
         await recalcWorkOrder(tx, wo.id);
       }
+      if (wo.saleId) await addSaleItems(tx, wo.id, wo.saleId);
       await woEvent(tx, wo.id, me.id, EVENT.CREATED, optStr(fd, "description"));
       if (technicianId) {
         const t = await tx.user.findUnique({ where: { id: technicianId }, select: { name: true } });
@@ -105,6 +106,8 @@ export async function updateWorkOrder(fd: FormData) {
   await attempt(async () => {
     const wo = await loadWo(id);
     const closed = wo.status === "DONE" || wo.status === "COMPLETED";
+    const reason = str(fd, "reason").trim();
+    if (reason.length < 3) throw new UserError("Düzenleme sebebini yazın");
     const scheduledAt = parseDate(str(fd, "scheduledAt"));
     if (!scheduledAt) throw new UserError("Planlanan tarihi seçin");
     await db.$transaction(async (tx) => {
@@ -134,9 +137,9 @@ export async function updateWorkOrder(fd: FormData) {
         assignedTo = techRaw || null;
       }
       if (+(wo.scheduledAt ?? 0) !== +scheduledAt) await woEvent(tx, id, me.id, EVENT.RESCHEDULED, null);
-      await woEvent(tx, id, me.id, EVENT.EDITED, null);
+      await woEvent(tx, id, me.id, EVENT.EDITED, reason.slice(0, 500));
     });
-    await audit(me, "UPDATE", "WorkOrder", { entityId: id, label: `#${wo.orderNo}`, customerId: wo.customerId });
+    await audit(me, "UPDATE", "WorkOrder", { entityId: id, label: `#${wo.orderNo}`, customerId: wo.customerId, changes: [{ field: "reason", label: "Sebep", before: null, after: reason.slice(0, 500) }] });
   });
   notifyAssigned(assignedTo, [id], me.id);
   return done("İş emri kaydedildi", `/is-emirleri/${id}`);
@@ -230,6 +233,8 @@ export async function setWorkOrderStatus(fd: FormData) {
       if (!can(me, "workorders.assign")) throw new UserError("İptal yetkiniz yok");
       await db.$transaction(async (tx) => {
         await tx.workOrder.update({ where: { id }, data: { status: "CANCELLED", statusNote, cancelReason: statusNote } });
+        // Bakımdan dönüşen iş iptal edilirse hatırlatma yeniden açılır (müşteri bakım listesine döner)
+        await tx.maintenanceReminder.updateMany({ where: { convertedWorkOrderId: id }, data: { status: "OPEN", convertedWorkOrderId: null } });
         await syncAllItems(tx, id, me.id); // araçtan düşen ürünler geri döner (tahmin)
         await woEvent(tx, id, me.id, EVENT.CANCELLED, statusNote);
       });
@@ -367,7 +372,8 @@ export async function deleteWorkOrderPhoto(fd: FormData) {
 export async function markWorkDone(fd: FormData) {
   const me = await requireUser();
   await attempt(() => finishWork(me, fd));
-  return done("İş bitirildi");
+  // Teknisyen biten işi artık göremez (yalnız açık işler): saha ekranına döner
+  return done("İş bitirildi", can(me, "workorders.viewAll") || me.partnerId ? undefined : "/saha");
 }
 
 /** "Buradayım, konumu kaydet" — telefon konumu müşteri adresine yazılır */
@@ -437,14 +443,8 @@ export async function completeWorkOrder(fd: FormData) {
     await db.$transaction(async (tx) => {
       const summary = await writeEarnings(tx, wo, fd);
       await tx.workOrder.update({ where: { id }, data: { status: "COMPLETED", completedAt: new Date(), closeNote: optStr(fd, "closeNote") ?? wo.closeNote } });
-      // Periyodik bakım: hizmette periyot varsa bitiş + N ay hatırlatma (aynı adreste tek açık hatırlatma)
-      if (wo.service.maintenanceMonths) {
-        const addressId = wo.targetAddressId ?? wo.addressId;
-        const due = addMonths(wo.doneAt ?? new Date(), wo.service.maintenanceMonths);
-        const open = await tx.maintenanceReminder.findFirst({ where: { customerId: wo.customerId, addressId, status: "OPEN" } });
-        if (open) await tx.maintenanceReminder.update({ where: { id: open.id }, data: { dueDate: due, sourceWorkOrderId: id } });
-        else await tx.maintenanceReminder.create({ data: { customerId: wo.customerId, addressId, dueDate: due, sourceWorkOrderId: id } });
-      }
+      // Periyodik bakım hatırlatması iş bitince açılır; eski işler için burada da denenir (aynı iş için tek kayıt)
+      await scheduleMaintenance(tx, id);
       await woEvent(tx, id, me.id, EVENT.COMPLETED, summary || null);
     });
     await audit(me, "UPDATE", "WorkOrder", { entityId: id, label: `#${wo.orderNo} tamamlandı`, customerId: wo.customerId });
@@ -596,6 +596,7 @@ export async function reopenWorkOrder(fd: FormData) {
         if (p.cashboxId || p.bankAccountId) await cashMove(tx, { cashboxId: p.cashboxId, bankAccountId: p.bankAccountId, amount: -n(p.amount), method: p.method, kind: "IADE", refType: "WorkOrder", refId: id, note: `#${wo.orderNo} yeniden açıldı · tahsilat geri alındı`, userId: me.id });
       }
       const removed = await tx.earning.deleteMany({ where: { workOrderId: id, status: "PENDING" } });
+      await undoMaintenance(tx, id, `İş #${wo.orderNo} yeniden açıldı`);
       await tx.workOrder.update({ where: { id }, data: { status: wo.technicianId ? "ASSIGNED" : "CENTER", doneAt: null, completedAt: null, remainderMethod: null, partnerCollectedAt: null, feeAmount: null, feeName: null, feeServiceId: null, companyShare: null, sellerFee: null } });
       await woEvent(tx, id, me.id, EVENT.REOPENED, `${reason} · ${pays.length} tahsilat geri alındı · ${removed.count} hakediş kaldırıldı`);
     });
@@ -620,6 +621,7 @@ export async function deleteWorkOrder(fd: FormData) {
       for (const i of items) await syncItemStock(tx, i.id, me.id, { remove: true });
       await tx.earning.deleteMany({ where: { workOrderId: id } });
       await tx.payment.deleteMany({ where: { workOrderId: id } });
+      await undoMaintenance(tx, id, `İş #${wo.orderNo} silindi`);
       await tx.maintenanceReminder.updateMany({ where: { convertedWorkOrderId: id }, data: { status: "OPEN", convertedWorkOrderId: null } });
       await tx.workOrder.delete({ where: { id } });
     });
@@ -641,48 +643,99 @@ export async function setWorkOrderLayout(fd: FormData) {
 }
 
 /** Toplu iş emri: müşteri telefondan tanınır, yoksa açılır */
+type BulkRow = { ad: string; tel: string; il: string; ilce: string; adres: string; hizmet: string; tarih: string; aciklama: string; firma?: string };
+const trKey = (s: string) => s.trim().toLocaleLowerCase("tr");
+const parseTrDate = (s: string) => {
+  const m = /^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/.exec(s.trim());
+  return m ? parseDate(`${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`) : parseDate(s.trim());
+};
+
+/** Toplu iş emri satırlarını çözer: hizmet, tarih, var olan müşteri, firma (partner) eşleşmesi. Önizleme ve kayıt aynı kuralı kullanır. */
+async function resolveBulkRows(rows: BulkRow[], firmMap: Record<string, string>) {
+  const [services, partners] = await Promise.all([db.service.findMany({ where: { active: true } }), db.partner.findMany({ select: { id: true, name: true } })]);
+  const phones = [...new Set(rows.map((r) => normPhone(r.tel)).filter((x): x is string => !!x))];
+  const custs = phones.length ? await db.customer.findMany({ where: { deletedAt: null, OR: [{ phone: { in: phones } }, { phone2: { in: phones } }] }, select: { id: true, name: true, phone: true, phone2: true, partnerId: true } }) : [];
+  const byPhone = new Map<string, (typeof custs)[number]>();
+  for (const c of custs) { for (const p of [c.phone, c.phone2]) if (p && !byPhone.has(p)) byPhone.set(p, c); }
+  const unmatchedFirms = new Set<string>();
+  const out = rows.map((r, i) => {
+    const errors: string[] = [];
+    const service = services.find((x) => trKey(x.name) === trKey(r.hizmet || ""));
+    if (!service) errors.push(r.hizmet?.trim() ? `"${r.hizmet}" hizmeti tanımlı değil` : "Hizmet boş");
+    const scheduledAt = r.tarih?.trim() ? parseTrDate(r.tarih) : new Date();
+    if (!scheduledAt) errors.push(`Tarih okunamadı: "${r.tarih}"`);
+    const phone = normPhone(r.tel);
+    const existing = phone ? byPhone.get(phone) ?? null : null;
+    if (!existing && !r.ad?.trim()) errors.push("Ad soyad boş");
+    if (!existing && (!r.il?.trim() || !r.ilce?.trim())) errors.push("Yeni müşteride il ve ilçe gerekli");
+    // Firma: boş ya da kendi firmamız → partnersiz; partner adıyla eşleşmezse eşleştirme ister
+    const firm = (r.firma ?? "").trim();
+    let partnerId: string | null = null, firmMatched = true;
+    if (firm && !existing) {
+      const mapped = firmMap[trKey(firm)];
+      const p = partners.find((x) => trKey(x.name) === trKey(firm));
+      if (mapped) partnerId = mapped === "SELF" ? null : mapped;
+      else if (p) partnerId = p.id;
+      else { firmMatched = false; unmatchedFirms.add(firm); errors.push(`"${firm}" firması eşleşmedi`); }
+    }
+    return { i, r, service, scheduledAt, phone, existing, partnerId, firm, firmMatched, errors };
+  });
+  return { rows: out, unmatchedFirms: [...unmatchedFirms], partners };
+}
+
+/** Önizleme: kaydetmeden önce her satırın durumu. */
+export async function previewBulkWorkOrders(rows: BulkRow[], firmMap: Record<string, string>) {
+  await requirePerm("workorders.create");
+  if (!Array.isArray(rows) || rows.length > 2000) return { error: "Bir seferde en çok 2000 satır" };
+  const res = await resolveBulkRows(rows, firmMap ?? {});
+  return {
+    rows: res.rows.map((x) => ({ i: x.i, customer: x.existing ? x.existing.name : null, service: x.service?.name ?? null, date: x.scheduledAt ? isoDate(x.scheduledAt) : null, firm: x.firm, firmMatched: x.firmMatched, errors: x.errors })),
+    unmatchedFirms: res.unmatchedFirms,
+    partners: res.partners,
+  };
+}
+
 export async function createBulkWorkOrders(fd: FormData) {
   const me = await requirePerm("workorders.create");
-  let rows: { ad: string; tel: string; il: string; ilce: string; adres: string; hizmet: string; tarih: string; aciklama: string }[] = [];
-  try { rows = JSON.parse(str(fd, "rows")); } catch { return fail("Dosya okunamadı"); }
+  let rows: BulkRow[] = [];
+  let firmMap: Record<string, string> = {};
+  try { rows = JSON.parse(str(fd, "rows")); firmMap = JSON.parse(str(fd, "firmMap") || "{}"); } catch { return fail("Dosya okunamadı"); }
   if (!Array.isArray(rows) || !rows.length) return fail("Eklenecek satır yok");
   if (rows.length > 2000) return fail("Bir seferde en çok 2000 satır");
   const technicianId = optStr(fd, "technicianId");
   if (technicianId && !can(me, "workorders.assign")) return fail("Teknisyen atama yetkiniz yok");
   const sellerRaw = str(fd, "sellerId");
   const sellerId = sellerRaw === "NONE" ? null : sellerRaw || me.id;
-  const services = await db.service.findMany({ where: { active: true } });
-  const svc = (name: string) => services.find((s) => s.name.toLocaleLowerCase("tr") === name.trim().toLocaleLowerCase("tr"));
-  const parseTr = (s: string) => {
-    const m = /^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/.exec(s.trim());
-    return m ? parseDate(`${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`) : parseDate(s.trim());
-  };
+  const res = await resolveBulkRows(rows, firmMap);
+  const bad = res.rows.filter((x) => x.errors.length);
+  if (bad.length) return fail(`${bad.length} satırda sorun var (ilk: ${bad[0].i + 1}. satır, ${bad[0].errors[0]}). Önizlemede kırmızı satırları düzeltin.`);
   let created = 0, newCustomers = 0;
-  const skipped: string[] = [];
-  for (const [i, r] of rows.entries()) {
-    const service = svc(r.hizmet || "");
-    const scheduledAt = parseTr(r.tarih || "") ?? new Date();
-    if (!service) { skipped.push(`${i + 1}. satır: hizmet "${r.hizmet}" tanımlı değil`); continue; }
-    const phone = normPhone(r.tel);
+  const ids: string[] = [];
+  const newByPhone = new Map<string, string>(); // aynı dosyada aynı telefon iki kez geçerse tek müşteri
+  for (const x of res.rows) {
     await db.$transaction(async (tx) => {
-      let customer = phone ? await tx.customer.findFirst({ where: { deletedAt: null, OR: [{ phone }, { phone2: phone }] }, include: { addresses: { where: { isPrimary: true }, take: 1 } } }) : null;
-      if (!customer) {
+      let customerId = x.existing?.id ?? (x.phone ? newByPhone.get(x.phone) : undefined) ?? null;
+      let partnerId = x.existing ? x.existing.partnerId : x.partnerId;
+      if (!customerId) {
         const last = await tx.customer.aggregate({ _max: { customerNo: true } });
-        customer = await tx.customer.create({
-          data: { customerNo: (last._max.customerNo ?? 0) + 1, name: r.ad.trim() || "İsimsiz", phone, addresses: { create: { isPrimary: true, city: r.il.trim() || "—", district: r.ilce.trim() || "—", addressNote: r.adres.trim() || null } } },
-          include: { addresses: true },
+        const c = await tx.customer.create({
+          data: { customerNo: (last._max.customerNo ?? 0) + 1, name: x.r.ad.trim(), phone: x.phone, partnerId: x.partnerId, addresses: { create: { isPrimary: true, city: x.r.il.trim(), district: x.r.ilce.trim(), addressNote: x.r.adres?.trim() || null } } },
         });
+        customerId = c.id; partnerId = c.partnerId;
+        if (x.phone) newByPhone.set(x.phone, c.id);
         newCustomers++;
       }
-      const address = customer.addresses[0] ?? null;
+      const address = await tx.customerAddress.findFirst({ where: { customerId, isPrimary: true, deletedAt: null } });
       const wo = await tx.workOrder.create({
-        data: { orderNo: await nextOrderNo(tx), customerId: customer.id, partnerId: customer.partnerId, addressId: address?.id, addressSnapshot: snapshotOf(address as never), serviceId: service.id, technicianId, sellerId, createdById: me.id, status: technicianId ? "ASSIGNED" : "CENTER", scheduledAt, description: r.aciklama?.trim() || null },
+        data: { orderNo: await nextOrderNo(tx), customerId, partnerId, addressId: address?.id, addressSnapshot: snapshotOf(address as never), serviceId: x.service!.id, technicianId, sellerId, createdById: me.id, status: technicianId ? "ASSIGNED" : "CENTER", scheduledAt: x.scheduledAt!, description: x.r.aciklama?.trim() || null },
       });
       await woEvent(tx, wo.id, me.id, EVENT.CREATED, "Toplu ekleme");
       if (technicianId) await woEvent(tx, wo.id, me.id, EVENT.ASSIGNED, null);
+      ids.push(wo.id);
     });
     created++;
   }
   await audit(me, "BULK_CREATE", "WorkOrder", { label: "Toplu iş emri", count: created });
-  return done(`${created} iş emri oluşturuldu (${newCustomers} yeni müşteri)${skipped.length ? ` · atlanan: ${skipped.slice(0, 3).join("; ")}${skipped.length > 3 ? "…" : ""}` : ""}`, "/is-emirleri/tum");
+  notifyAssigned(technicianId, ids, me.id);
+  return done(`${created} iş emri oluşturuldu (${newCustomers} yeni müşteri)`, "/is-emirleri/tum");
 }

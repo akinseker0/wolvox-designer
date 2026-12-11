@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 type Job = {
   id: string; orderNo: number; status: string; customer: string; phone: string | null; address: string; lat: number | null; lng: number | null;
-  service: string; items: string[]; description: string | null; due: number; target: string | null; photos: number; partnerJob: boolean; scheduledAt: string | null;
+  service: string; items: string[]; description: string | null; due: number; saleDue?: number; saleNo?: number | null; target: string | null; photos: number; partnerJob: boolean; scheduledAt: string | null;
 };
 type QItem = {
   qid: string; jobId: string; orderNo: number; customer: string; createdAt: string; state: "pending" | "failed"; error?: string;
@@ -121,7 +121,8 @@ export function SahaApp() {
     const cash = Number(String(f.get("collectedAmount") || "0").replace(",", ".")) || 0;
     if (cash < 0) return say("Tutar negatif olamaz");
     if (cash - job.due > 0.009) return say(`Alınan nakit, alınacak tutardan (${tl(job.due)}) fazla olamaz`);
-    const rest = Math.round((job.due - cash) * 100) / 100;
+    // nakit önce işe, artanı bağlı satışa; kalan ödeme şekli yalnız işin kalanı için sorulur
+    const rest = Math.max(0, Math.round((job.due - (job.saleDue ?? 0) - cash) * 100) / 100);
     const rm = String(f.get("remainderMethod") || "");
     if (rest > 0.009 && !job.partnerJob && !rm) return say(`Kalan ${tl(rest)} için ödeme şeklini seçin`);
     const photos = (f.getAll("photo") as File[]).filter((x) => x && x.size > 0);
@@ -169,7 +170,7 @@ export function SahaApp() {
               {j.target ? <div className="small"><b>Nakil, yeni adres:</b> {j.target}</div> : null}
               {j.items.length ? <div className="small">{j.items.join(", ")}</div> : null}
               {j.description ? <div className="small muted">{j.description}</div> : null}
-              <div>Alınacak: <b>{tl(j.due)}</b>{j.partnerJob ? <span className="small muted"> · partner işi</span> : null}</div>
+              <div>Alınacak: <b>{tl(j.due)}</b>{j.saleDue ? <span className="small muted"> · {tl(j.saleDue)} satış #{j.saleNo} borcu dahil</span> : null}{j.partnerJob ? <span className="small muted"> · partner işi</span> : null}</div>
             </>
           ) : <div><b>#{q!.orderNo} {q!.customer}</b></div>}
           {q ? (
@@ -198,7 +199,7 @@ export function SahaApp() {
                     <label className="f">Kalan ödeme<select name="remainderMethod" defaultValue=""><option value="">Kalan yok</option><option value="TRANSFER">Havale</option><option value="CARD">Kredi kartı</option><option value="OPEN">Açık hesap</option></select></label>
                   )}
                   <label className="f">Fotoğraf türü<select name="photoType" defaultValue="INSTALL"><option value="INSTALL">Kurulum</option><option value="MOUNT">Montaj</option><option value="FILTER">Filtre değişimi</option><option value="OTHER">Diğer</option></select></label>
-                  <label className="f">Fotoğraf {j.photos ? `(işte ${j.photos} fotoğraf var)` : "(zorunlu)"}<input name="photo" type="file" accept="image/*" capture="environment" multiple required={!j.photos} /></label>
+                  <label className="f">Fotoğraf {j.photos ? `(işte ${j.photos} fotoğraf var)` : "(zorunlu)"}<input name="photo" type="file" accept="image/*" multiple required={!j.photos} /></label>
                   <label className="f wide">Not<textarea name="closeNote" rows={2} /></label>
                   <label className="f wide"><span><input type="checkbox" name="saveToCustomer" defaultChecked /> Müşterinin yanındayım, konumunu kaydet</span></label>
                   <div className="wide"><button className="primary" disabled={busy}>{online ? "İŞİ BİTİR" : "Kaydet (internet gelince gönderilir)"}</button></div>

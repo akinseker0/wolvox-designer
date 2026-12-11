@@ -59,6 +59,7 @@ export default async function IsEmriDuzenle({ params }: { params: Promise<{ id: 
           <F label="Planlanan tarih"><QuickDate name="scheduledAt" required defaultValue={isoDate(wo.scheduledAt)} /></F>
           <F label="Açıklama" wide><textarea name="description" defaultValue={wo.description ?? ""} placeholder="Kartal, cihaz montajı..." /></F>
           <F label="Notlar (iş kapatılırken yazılan notlar ve iç notlar)" wide><textarea name="notes" defaultValue={wo.notes ?? ""} /></F>
+          <F label="Düzenleme sebebi *" wide><input name="reason" required minLength={3} maxLength={500} placeholder="Örn. müşteri adresi değişti" /></F>
         </div>
         <div className="inline" style={{ marginTop: 12 }}><Submit className="primary">Kaydet</Submit><Link className="btn" href={`/is-emirleri/${wo.id}`}>Vazgeç</Link></div>
       </form>

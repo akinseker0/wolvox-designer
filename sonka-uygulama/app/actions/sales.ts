@@ -8,7 +8,7 @@ import { str, optStr, num, n, tl, parseDate } from "@/lib/format";
 import { audit } from "@/lib/audit";
 import { applyStock, cashMove, centerCashboxId, paymentTarget, salePaid, nextOrderNo, woEvent } from "@/lib/ledger";
 import { nextSaleNo, saleWarehouse, isDeviceCategory } from "@/lib/sale";
-import { EVENT, snapshotOf } from "@/lib/wo";
+import { addSaleItems, EVENT, snapshotOf } from "@/lib/wo";
 
 type InLine = { productId?: string | null; serviceId?: string | null; quantity: number; unitPrice: number; discount: number; addAsDevice?: boolean };
 type InPay = { method: PaymentMethod; amount: number; posDeviceId?: string | null; bankId?: string | null };
@@ -166,6 +166,7 @@ export async function openInstallWorkOrder(fd: FormData) {
           description: `Satış #${sale.saleNo} montajı`,
         },
       });
+      await addSaleItems(tx, w.id, sale.id);
       await woEvent(tx, w.id, me.id, EVENT.CREATED, `Satış #${sale.saleNo} üzerinden açıldı`);
       return w;
     });

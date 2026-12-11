@@ -232,3 +232,16 @@ Depo boş bir klasöre yeniden indirildi; boş veritabanı → `db push` → `SE
 - Müşteri listesi 200'erli sayfalanır.
 - Yeni müşteri / düzenle formunda hata (aynı telefon, eksik ad ya da grup) olunca yazılanlar korunur (2 dakikalık çerez).
 - "Bugün", "Geciken" ve tarih süzgeçlerinin "bitiş" günü Türkiye saatine (+03:00) göre hesaplanır; sunucunun saat dilimi önemli değildir.
+
+## Orta grup B (2026-12-11)
+- Satıştan açılan montaj işine satılan ürünler "satıştan" kalemi olarak gelir (ücretsiz, değiştirilemez; stok ve ciro satışta).
+- İş emri düzenlemede "Düzenleme sebebi" zorunlu; geçmişe ve işlem kaydına yazılır.
+- Servis formu başlığında firma adresi ve telefonları (Ayarlar > Genel'deki alanlardan).
+- İş emri listesinde yapılmış ve faturası kesilmemiş işler de seçilebilir; "Seçilenleri faturalandır" seçilen işlerle fatura taslağı açar (farklı müşteriler birleşmez).
+- Teknisyen (yalnız kendi işleri yetkisi) yalnız kendi açık işlerini görür; bugün bitirdiği işin servis formunu yazdırabilir. İşi bitirince saha ekranına döner.
+- Toplu iş emri: dosya yüklenince her satır kontrol edilir (kayıtlı / yeni müşteri, tanımsız hizmet, okunamayan tarih); yeni "Firma" sütunu partnerle eşleşmezse sarı "Firma eşleştirme" ile seçilir; sorunlu satır varken oluşturma kapalı. Atanan teknisyene bildirim gider.
+- Fotoğraf kutusu telefonda kamera ya da galeriden seçime izin verir.
+- İşi Bitir'de bağlı satışın kalan borcu da alınabilir: nakit önce işe, artanı satışa yazılır.
+- Konum izni kapalıysa ya da GPS kapalıysa teknisyene ekranın altında uyarı çıkar.
+- Periyodik bakım hatırlatması iş bitince (Yapıldı) açılır; partner işinde ve partner müşterisinde açılmaz; aynı adresteki eski hatırlatma "iş emrine dönüştü" olur. İş yeniden açılır ya da silinirse bu hatırlatma kapanır; bakımdan açılan iş iptal edilirse hatırlatma yeniden açılır.
+- Faturada iş emri ve satıştan gelen hizmet satırları hizmetin kendi KDV oranını kullanır.

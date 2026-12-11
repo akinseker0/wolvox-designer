@@ -34,14 +34,16 @@ export async function fromSources(woIds: string[], saleIds: string[]) {
   if (custIds.length > 1) return { error: "Yalnız aynı müşterinin işleri ve satışları tek faturada birleşir" as const };
   const prodIds = wos.flatMap((w) => w.items.filter((i) => i.kind === "PRODUCT" && i.catalogId).map((i) => i.catalogId!));
   const prods = new Map((await db.product.findMany({ where: { id: { in: prodIds } }, select: { id: true, vatRate: true } })).map((p) => [p.id, p.vatRate]));
+  const svcIds = [...wos.flatMap((w) => w.items.filter((i) => i.kind === "SERVICE" && i.catalogId).map((i) => i.catalogId!)), ...sales.flatMap((x) => x.lines.filter((l) => l.serviceId).map((l) => l.serviceId!))];
+  const svcs = new Map((await db.service.findMany({ where: { id: { in: svcIds } }, select: { id: true, vatRate: true } })).map((x) => [x.id, x.vatRate]));
   const lines: ILine[] = [];
   for (const w of wos) for (const i of w.items) {
     if (i.result === "CANCELLED" || i.result === "NOT_DONE" || n(i.unitPrice) <= 0) continue;
-    const vat = (i.kind === "PRODUCT" && i.catalogId ? prods.get(i.catalogId) : undefined) ?? 20;
+    const vat = (i.catalogId ? (i.kind === "PRODUCT" ? prods.get(i.catalogId) : svcs.get(i.catalogId)) : undefined) ?? 20;
     lines.push({ productId: i.kind === "PRODUCT" ? i.catalogId : null, name: i.name, quantity: n(i.quantity), unitPrice: net(n(i.unitPrice), vat), vatRate: vat, discountPct: 0, source: `WO:${w.id}` });
   }
   for (const s of sales) for (const l of s.lines) {
-    const vat = l.product?.vatRate ?? 20;
+    const vat = l.product?.vatRate ?? (l.serviceId ? svcs.get(l.serviceId) : undefined) ?? 20;
     const gross = n(l.quantity) * n(l.unitPrice);
     lines.push({ productId: l.productId, name: l.product?.name ?? l.name ?? "", quantity: n(l.quantity), unitPrice: net(n(l.unitPrice), vat), vatRate: vat, discountPct: gross > 0 ? Math.round((n(l.discount) / gross) * 10000) / 100 : 0, source: `SALE:${s.id}` });
   }
