@@ -350,3 +350,18 @@ export function AddRowButton({ children, resetSelect }: { children: ReactNode; r
     }}>{children}</button>
   );
 }
+
+/** form="<id>" kutularından işaretlenenlerin sayısını ve data-amount toplamını gösterir. */
+export function SelectionSummary({ form }: { form: string }) {
+  const [s, setS] = useState({ c: 0, t: 0 });
+  useEffect(() => {
+    const calc = () => {
+      const boxes = Array.from(document.querySelectorAll<HTMLInputElement>(`input[type=checkbox][form="${form}"]:checked`));
+      setS({ c: boxes.length, t: boxes.reduce((a, b) => a + (Number(b.dataset.amount) || 0), 0) });
+    };
+    document.addEventListener("change", calc);
+    calc();
+    return () => document.removeEventListener("change", calc);
+  }, [form]);
+  return <span className="small"><b>Seçilen: {s.c}</b>{s.c ? ` · ${s.t.toLocaleString("tr-TR", { style: "currency", currency: "TRY" })}` : ""}</span>;
+}

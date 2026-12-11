@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import { AddressFields } from "@/components/address";
 import { F } from "@/components/ui";
+import { TaxOfficeList } from "@/components/tax-offices";
 import { Submit, DuplicateWarning } from "@/components/client";
 import { getSetting } from "@/lib/settings";
 import type { Customer, CustomerAddress } from "@prisma/client";
@@ -50,7 +51,7 @@ export async function CustomerForm({ action, c, back, phone, draft: d }: { actio
         <legend>Vergi / kimlik (isteğe bağlı)</legend>
         <div className="form-grid">
           <F label="Vergi numarası"><input name="taxNumber" defaultValue={v("taxNumber", c?.taxNumber ?? "")} /></F>
-          <F label="Vergi dairesi"><input name="taxOffice" defaultValue={v("taxOffice", c?.taxOffice ?? "")} /></F>
+          <F label="Vergi dairesi"><input name="taxOffice" list="vergi-daireleri" autoComplete="off" defaultValue={v("taxOffice", c?.taxOffice ?? "")} /><TaxOfficeList /></F>
           <F label="TC kimlik no"><input name="nationalId" defaultValue={v("nationalId", c?.nationalId ?? "")} /></F>
         </div>
       </fieldset>

@@ -18,7 +18,7 @@
 // Kayıt kimlikleri cuid (canlı sitede cuid biçimli id'ler görüldü).
 
 generator client {
-  provider = "prisma-client-js"
+  provider      = "prisma-client-js"
   // native: kendi bilgisayarınız. Diğerleri cPanel sunucuları (CloudLinux 7/8/9 = rhel, Ubuntu/Debian = debian).
   binaryTargets = ["native", "rhel-openssl-1.0.x", "rhel-openssl-1.1.x", "rhel-openssl-3.0.x", "debian-openssl-1.1.x", "debian-openssl-3.0.x"]
 }
@@ -94,47 +94,47 @@ enum UiSkin {
 }
 
 model User {
-  id                String             @id @default(cuid())
-  branchId          String?
-  branch            Branch?            @relation(fields: [branchId], references: [id])
-  roleId            String
-  role              Role               @relation(fields: [roleId], references: [id])
-  partnerId         String? // Partner rolündeki kullanıcı hangi partner firmaya bağlı
-  partner           Partner?           @relation(fields: [partnerId], references: [id])
-  name              String
-  email             String             @unique // giriş adı
-  phone             String? // santral tıkla-ara ve SMS kodu için cep
-  passwordHash      String // en az 8 karakter
+  id                 String             @id @default(cuid())
+  branchId           String?
+  branch             Branch?            @relation(fields: [branchId], references: [id])
+  roleId             String
+  role               Role               @relation(fields: [roleId], references: [id])
+  partnerId          String? // Partner rolündeki kullanıcı hangi partner firmaya bağlı
+  partner            Partner?           @relation(fields: [partnerId], references: [id])
+  name               String
+  email              String             @unique // giriş adı
+  phone              String? // santral tıkla-ara ve SMS kodu için cep
+  passwordHash       String // en az 8 karakter
   sessionsValidAfter DateTime? // [KOPYA] şifre değişince bundan önce açılmış oturumlar geçersiz
-  smsOtpEnabled     Boolean            @default(false) // Ayarlar > Genel > Giriş güvenliği: SMS kodu
-  totpEnabled       Boolean            @default(false) // Doğrulama uygulaması
-  totpSecret        String? // [KOPYA] şifreli saklanır (lib/secret.ts)
-  totpConfirmed     Boolean            @default(false) // [KOPYA] kullanıcı uygulamayı ilk girişte eşledi mi
-  totpLastStep      Int? // [KOPYA] aynı kodun ikinci kez kullanılmasını engeller
-  loginOtps         LoginOtp[]
-  isActive          Boolean            @default(true)
-  uiSkin            UiSkin             @default(KLASIK) // üst çubuk "Görünüm"
-  uiPreference      Json? // eski iş emri görünümü, açık sekmeler vb.
-  pushSubscriptions PushSubscription[]
-  vanWarehouse      Warehouse?         @relation("VanOwner") // teknisyen oluşturulunca otomatik araç deposu
-  cashbox           Cashbox?           @relation("TechCashbox") // teknisyen oluşturulunca otomatik kasa
-  createdAt         DateTime           @default(now())
+  smsOtpEnabled      Boolean            @default(false) // Ayarlar > Genel > Giriş güvenliği: SMS kodu
+  totpEnabled        Boolean            @default(false) // Doğrulama uygulaması
+  totpSecret         String? // [KOPYA] şifreli saklanır (lib/secret.ts)
+  totpConfirmed      Boolean            @default(false) // [KOPYA] kullanıcı uygulamayı ilk girişte eşledi mi
+  totpLastStep       Int? // [KOPYA] aynı kodun ikinci kez kullanılmasını engeller
+  loginOtps          LoginOtp[]
+  isActive           Boolean            @default(true)
+  uiSkin             UiSkin             @default(KLASIK) // üst çubuk "Görünüm"
+  uiPreference       Json? // eski iş emri görünümü, açık sekmeler vb.
+  pushSubscriptions  PushSubscription[]
+  vanWarehouse       Warehouse?         @relation("VanOwner") // teknisyen oluşturulunca otomatik araç deposu
+  cashbox            Cashbox?           @relation("TechCashbox") // teknisyen oluşturulunca otomatik kasa
+  createdAt          DateTime           @default(now())
   // [KOPYA] ilişki karşılıkları
-  techWorkOrders    WorkOrder[]        @relation("WoTechnician")
-  sellerWorkOrders  WorkOrder[]        @relation("WoSeller")
-  createdWorkOrders WorkOrder[]        @relation("WoCreatedBy")
-  earnings          Earning[]
-  assignedTasks     Task[]             @relation("TaskAssignee")
-  createdTasks      Task[]             @relation("TaskCreator")
-  customerNotes     CustomerNote[]
-  woEvents          WorkOrderEvent[]
-  payments          Payment[]
-  cashMovements     CashMovement[]
-  stockMovements    StockMovement[]
-  sales             Sale[]
-  managedBranches   Branch[]           @relation("BranchManager")
-  locationPings     LocationPing[]
-  auditLogs         AuditLog[]
+  techWorkOrders     WorkOrder[]        @relation("WoTechnician")
+  sellerWorkOrders   WorkOrder[]        @relation("WoSeller")
+  createdWorkOrders  WorkOrder[]        @relation("WoCreatedBy")
+  earnings           Earning[]
+  assignedTasks      Task[]             @relation("TaskAssignee")
+  createdTasks       Task[]             @relation("TaskCreator")
+  customerNotes      CustomerNote[]
+  woEvents           WorkOrderEvent[]
+  payments           Payment[]
+  cashMovements      CashMovement[]
+  stockMovements     StockMovement[]
+  sales              Sale[]
+  managedBranches    Branch[]           @relation("BranchManager")
+  locationPings      LocationPing[]
+  auditLogs          AuditLog[]
 }
 
 model PushSubscription {
@@ -351,13 +351,15 @@ model Service {
 
 // TCMB USD satış kuru 10:00 ve 16:00 cron + elle giriş
 model ExchangeRate {
-  id          String   @id @default(cuid())
-  date        DateTime
-  usdTry      Decimal  @db.Decimal(12, 4)
-  source      String // "TCMB" | "MANUAL"
-  note        String?
-  createdById String?
-  createdAt   DateTime @default(now())
+  id           String    @id @default(cuid())
+  date         DateTime
+  usdTry       Decimal   @db.Decimal(12, 4)
+  buyRate      Decimal?  @db.Decimal(12, 4) // TCMB döviz alış
+  bulletinDate DateTime? // TCMB bülten tarihi
+  source       String // "TCMB" | "MANUAL"
+  note         String?
+  createdById  String?
+  createdAt    DateTime  @default(now())
 }
 
 // ───────────────────────── İş emri ─────────────────────────

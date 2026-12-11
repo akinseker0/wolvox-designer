@@ -342,3 +342,14 @@ Depo boş bir klasöre yeniden indirildi; boş veritabanı → `db push` → `SE
 - Teklif satırları sürükle-bırak ile sıralanır.
 - Satış iptalinde "Faturalanacak" işareti ve bağlı taslak fatura kalkar; iptal edilmiş satış ya da iş emri faturaya giremez.
 - Kiralama yeniden aktif yapılınca kapatırken silinen gelecek taksitler geri yazılır.
+
+## Fatura, ürün, stok ve kur ek işler (2026-12-11)
+- Kesilecekler: seçim özeti (adet ve toplam) ve satışı "Fatura kesilecek" işaretleyen kişi.
+- Vergi dairesi alanlarında öneri listesi (kayıtlı müşteri, fatura ve firma vergi daireleri).
+- Yalnız taslak yetkisi olan kullanıcı taslak faturayı açınca "Taslağı sil".
+- Ürün kartının hareket tablosunda elle hareketi silme ve kaynak kayda bağlantı; stok hareketlerinde de kaynak bağlantısı ve sayfalama (500'er). Ürün listesinde sayfalama.
+- Ürün formunda "ya da yeni grup" alanı (aynı adlı grup varsa onu kullanır).
+- Dolar kuru: TCMB alış kuru ve bülten tarihi saklanır, "Son TCMB kontrolü" görünür; günlük geçmiş İstanbul gününe göre.
+- Excel stok yüklemede önizleme her satır için Eşleşti / Yeni kart / Atlanacak gösterir. Yeni kart Adet birimiyle açılır; dosyada ayrı Stok kodu, Barkod ve Stok adı sütunları varsa her biri kendi alanına yazılır.
+- Ödünç listesinde ödüncün düştüğü depo ve açılış tarihi; kapatırken o depo seçili gelir.
+- Yeni veritabanı adımı: `prisma/sql/0007_kur-alis-bulten.sql` (ExchangeRate.buyRate, bulletinDate).

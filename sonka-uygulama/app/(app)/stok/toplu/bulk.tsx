@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { bulkStock, importStock } from "@/app/actions/stock";
 import { Submit } from "@/components/client";
 import { readTableFile, trNum } from "@/lib/sheetRead";
@@ -44,24 +44,41 @@ export function BulkTable({ products, warehouses, owners, mainId }: { products: 
   );
 }
 
-type Imp = { key: string; quantity: number; warehouse?: string; note?: string; price?: number | null; owner?: string };
+type Imp = { key: string; name?: string; code?: string; barcode?: string; quantity: number; warehouse?: string; note?: string; price?: number | null; owner?: string };
+export type ProdKey = { n: string; c: string | null; b: string | null };
 const num = (s: string | undefined) => trNum(s);
 
 /** "Excel ile yükle": .xlsx ya da CSV (Stok adı/kodu/barkod; Miktar; Depo; Açıklama; Satış fiyatı) */
-export function BulkImport({ warehouses, owners, mainId }: { warehouses: Opt[]; owners: Opt[]; mainId?: string }) {
+export function BulkImport({ warehouses, owners, mainId, keys }: { warehouses: Opt[]; owners: Opt[]; mainId?: string; keys: ProdKey[] }) {
   const [rows, setRows] = useState<Imp[]>([]);
   const [mode, setMode] = useState("IN");
+  const [createMissing, setCreateMissing] = useState(false);
+  const idx = useMemo(() => {
+    const m = new Set<string>();
+    for (const k of keys) { m.add("n:" + k.n.toLocaleLowerCase("tr")); if (k.c) m.add("k:" + k.c); if (k.b) m.add("k:" + k.b); }
+    return m;
+  }, [keys]);
+  const matched = (r: Imp) => idx.has("k:" + r.key) || idx.has("n:" + r.key.toLocaleLowerCase("tr")) || (!!r.name && idx.has("n:" + r.name.toLocaleLowerCase("tr")));
+  const states = rows.map(matched);
+  const nNew = states.filter((x) => !x).length;
   async function onFile(e: React.ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0];
     if (!f) return;
     const all = await readTableFile(f);
     const head = (all[0] ?? []).map((h) => h.toLocaleLowerCase("tr"));
     const hasHead = head.some((h) => /stok|miktar|ürün|barkod/.test(h));
-    const idx = (re: RegExp, def: number) => { const i = head.findIndex((h) => re.test(h)); return hasHead && i >= 0 ? i : def; };
-    const iKey = idx(/stok adı|ürün|kod|barkod/, 0), iQty = idx(/miktar/, 1), iWh = idx(/depo/, 2), iNote = idx(/açıklama/, 3), iPrice = idx(/satış/, 4);
-    const iOwner = idx(/sahib/, -1);
+    const col = (re: RegExp, def: number) => { const i = head.findIndex((h) => re.test(h)); return hasHead && i >= 0 ? i : def; };
+    const iName = hasHead ? head.findIndex((h) => /stok adı|ürün adı|^ürün$|^ad$|^adı$/.test(h)) : -1;
+    const iCode = hasHead ? head.findIndex((h) => /kod/.test(h) && !/barkod/.test(h)) : -1;
+    const iBar = hasHead ? head.findIndex((h) => /barkod/.test(h)) : -1;
+    const iKey = col(/stok adı|ürün|kod|barkod/, 0), iQty = col(/miktar/, 1), iWh = col(/depo/, 2), iNote = col(/açıklama/, 3), iPrice = col(/satış/, 4);
+    const iOwner = col(/sahib/, -1);
+    const cell = (r: string[], i: number) => (i >= 0 ? (r[i] ?? "").trim() || undefined : undefined);
     const body = hasHead ? all.slice(1) : all;
-    setRows(body.map((r) => ({ key: (r[iKey] ?? "").trim(), quantity: num(r[iQty]), warehouse: r[iWh]?.trim() || undefined, note: r[iNote]?.trim() || undefined, price: r[iPrice] ? num(r[iPrice]) : null, owner: iOwner >= 0 ? r[iOwner]?.trim() || undefined : undefined }))
+    setRows(body.map((r) => {
+      const name = cell(r, iName), code = cell(r, iCode), barcode = cell(r, iBar);
+      return { key: code ?? barcode ?? name ?? (r[iKey] ?? "").trim(), name, code, barcode, quantity: num(r[iQty]), warehouse: r[iWh]?.trim() || undefined, note: r[iNote]?.trim() || undefined, price: r[iPrice] ? num(r[iPrice]) : null, owner: iOwner >= 0 ? r[iOwner]?.trim() || undefined : undefined };
+    })
       .filter((r) => r.key && Number.isFinite(r.quantity)));
   }
   return (
@@ -74,13 +91,14 @@ export function BulkImport({ warehouses, owners, mainId }: { warehouses: Opt[]; 
         <label className="f">Nasıl işlensin?<select name="mode" value={mode} onChange={(e) => setMode(e.target.value)}><option value="IN">Stok girişi (miktarı ekle)</option><option value="COUNT">Sayım (depodaki miktarı bu sayıya eşitle)</option></select></label>
         <label className="f">Depo (dosyada yoksa)<select name="warehouseId" defaultValue={mainId}>{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select></label>
         <label className="f">Stok sahibi (dosyada Sahibi sütunu yoksa)<select name="owner" defaultValue="FIRMA">{owners.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></label>
-        <label className="small"><input type="checkbox" name="createMissing" /> Eşleşmeyenleri yeni stok kartı aç</label>
+        <label className="small"><input type="checkbox" name="createMissing" checked={createMissing} onChange={(e) => setCreateMissing(e.target.checked)} /> Eşleşmeyenleri yeni stok kartı aç (birimi Adet)</label>
       </div>
       {rows.length ? (
         <>
+          <p className="small" style={{ margin: "8px 0 0" }}>{rows.length - nNew} satır mevcut stok kartıyla eşleşti{nNew ? `, ${nNew} satır eşleşmedi: ${createMissing ? "bunlar için yeni stok kartı açılacak" : "bunlar atlanacak"}` : ""}.</p>
           <div style={{ maxHeight: 320, overflow: "auto", margin: "10px 0" }}>
-            <table className="t"><thead><tr><th>Stok</th><th>Miktar</th><th>Depo</th><th>Açıklama</th><th>Satış fiyatı</th><th>Sahibi</th></tr></thead>
-              <tbody>{rows.slice(0, 300).map((r, i) => <tr key={i}><td>{r.key}</td><td>{r.quantity}</td><td>{r.warehouse ?? "—"}</td><td>{r.note ?? ""}</td><td>{r.price ?? ""}</td><td>{r.owner ?? "—"}</td></tr>)}</tbody>
+            <table className="t"><thead><tr><th>Durum</th><th>Stok</th><th>Miktar</th><th>Depo</th><th>Açıklama</th><th>Satış fiyatı</th><th>Sahibi</th></tr></thead>
+              <tbody>{rows.slice(0, 300).map((r, i) => <tr key={i}><td>{states[i] ? <span className="badge b-ok">Eşleşti</span> : createMissing ? <span className="badge b-warn">Yeni kart</span> : <span className="badge b-bad">Atlanacak</span>}</td><td>{r.name && r.name !== r.key ? `${r.key} · ${r.name}` : r.key}</td><td>{r.quantity}</td><td>{r.warehouse ?? "—"}</td><td>{r.note ?? ""}</td><td>{r.price ?? ""}</td><td>{r.owner ?? "—"}</td></tr>)}</tbody>
             </table>
           </div>
           <input type="hidden" name="rows" value={JSON.stringify(rows)} />

@@ -77,6 +77,11 @@ export default async function FaturaDetay({ params }: { params: Promise<{ id: st
               )}
               <form action={deleteInvoiceDraft} style={{ marginTop: 10 }}><input type="hidden" name="id" value={inv.id} /><Submit className="danger" confirm="Taslak silinsin mi?">Taslağı sil</Submit></form>
             </Card>
+          ) : draft && can(me, "invoice.draft") ? (
+            <Card title="Taslak">
+              <p className="small muted">Faturayı kesme yetkisi olan kişi bu taslağı keser.</p>
+              <form action={deleteInvoiceDraft}><input type="hidden" name="id" value={inv.id} /><Submit className="danger" confirm="Taslak silinsin mi?">Taslağı sil</Submit></form>
+            </Card>
           ) : null}
           {inv.status === "SENT" && issue ? (
             <Card title={inv.kind === "EARSIV" ? "e-Arşiv iptal" : "İptal"}>

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { TaxOfficeList } from "@/components/tax-offices";
 import { requirePerm, can } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { getSettings } from "@/lib/settings";
@@ -73,7 +74,7 @@ export default async function GenelAyarlar() {
               <h3>Teklif bilgileri</h3>
               <div className="form-grid">
                 <F label="Web sitesi"><input name="companyWebsite" defaultValue={v("companyWebsite")} /></F>
-                <F label="Vergi dairesi"><input name="companyTaxOffice" defaultValue={v("companyTaxOffice")} /></F>
+                <F label="Vergi dairesi"><input name="companyTaxOffice" list="vergi-daireleri" autoComplete="off" defaultValue={v("companyTaxOffice")} /><TaxOfficeList /></F>
                 <F label="Vergi no"><input name="companyTaxNumber" defaultValue={v("companyTaxNumber")} /></F>
                 <F label="Teklif geçerlilik süresi (gün)"><input type="number" min={1} name="quoteValidDays" defaultValue={v("quoteValidDays") || 15} /></F>
                 <F label="Teklif koşulları (her teklifin altına)" wide><textarea name="quoteTerms" rows={4} defaultValue={v("quoteTerms")} /></F>

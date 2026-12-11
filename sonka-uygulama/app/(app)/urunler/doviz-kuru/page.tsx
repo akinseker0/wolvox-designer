@@ -5,19 +5,24 @@ import { dt, n, tl } from "@/lib/format";
 import { PageHead, Card, Table, Empty, SubTabs, CATALOG_TABS } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { fetchTcmbRate, saveManualRate } from "@/app/actions/catalog";
+import { getSetting } from "@/lib/settings";
 
+const istDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+const fx4 = (v: Parameters<typeof n>[0]) => n(v).toLocaleString("tr-TR", { minimumFractionDigits: 4 });
+const bday = (d: Date) => new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", day: "2-digit", month: "2-digit", year: "numeric" }).format(d);
 const day = (d: Date) => new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", weekday: "long", day: "2-digit", month: "2-digit", year: "numeric" }).format(d);
 
 export default async function DovizKuru() {
   const u = await requirePerm("catalog.manage", "fx.manual");
-  const [rates, usd] = await Promise.all([
-    db.exchangeRate.findMany({ orderBy: { createdAt: "desc" }, take: 60 }),
+  const [rates, usd, checkedAt] = await Promise.all([
+    db.exchangeRate.findMany({ orderBy: { createdAt: "desc" }, take: 400 }),
     db.product.findMany({ where: { deletedAt: null, purchaseCurrency: "USD" }, orderBy: { name: "asc" } }),
+    getSetting<string | null>("fx.usd.checkedAt", null),
   ]);
   const cur = rates[0];
   // Günde bir kayıt göster (günün son kuru)
   const seen = new Set<string>();
-  const daily = rates.filter((r) => { const k = r.createdAt.toISOString().slice(0, 10); if (seen.has(k)) return false; seen.add(k); return true; });
+  const daily = rates.filter((r) => { const k = istDay(r.createdAt); if (seen.has(k)) return false; seen.add(k); return true; });
   return (
     <>
       <PageHead title="Dolar kuru" sub="Dolarla alınan ürünlerin TL alış fiyatı her yeni kurda kendiliğinden güncellenir.">
@@ -28,10 +33,13 @@ export default async function DovizKuru() {
         <Card title="Güncel kur (1 USD)">
           {cur ? (
             <>
-              <div style={{ fontSize: 28, fontWeight: 600 }}>{n(cur.usdTry).toLocaleString("tr-TR", { minimumFractionDigits: 4 })} ₺</div>
+              <div style={{ fontSize: 28, fontWeight: 600 }}>{fx4(cur.usdTry)} ₺ <span className="small muted">satış</span></div>
+              {cur.buyRate != null ? <div>Alış: {fx4(cur.buyRate)} ₺</div> : null}
+              {cur.bulletinDate ? <div className="small">TCMB bülten tarihi: {bday(cur.bulletinDate)}</div> : null}
               <div className="small muted">{cur.source === "TCMB" ? cur.note ?? "TCMB" : `Elle girildi${cur.note ? ` · ${cur.note}` : ""}`} · Kayıt: {dt(cur.createdAt)}</div>
             </>
           ) : <Empty>Henüz kur yok. Kur yoksa dolarla alınan ürünlerin TL karşılığı hesaplanamaz.</Empty>}
+          <p className="small muted">Son TCMB kontrolü: {checkedAt ? dt(new Date(checkedAt)) : "henüz yok"}</p>
           <p className="small muted">Kur her gün 10:00 ve 16:00&apos;da TCMB&apos;den otomatik alınır; istenirse düğmeyle ya da elle de güncellenir.</p>
         </Card>
         {can(u, "fx.manual") ? (
@@ -48,8 +56,8 @@ export default async function DovizKuru() {
       <div className="grid g2">
         <Card title="Günlük kur geçmişi">
           {daily.length === 0 ? <Empty>Kayıt yok.</Empty> : (
-            <Table head={["Gün", "Kaynak", "Satış kuru"]}>
-              {daily.map((r) => <tr key={r.id}><td>{day(r.createdAt)}</td><td>{r.source === "TCMB" ? r.note ?? "TCMB" : "Elle"}</td><td className="r">{n(r.usdTry).toLocaleString("tr-TR", { minimumFractionDigits: 4 })}</td></tr>)}
+            <Table head={["Gün", "Kaynak", "Alış kuru", "Satış kuru"]}>
+              {daily.map((r) => <tr key={r.id}><td>{day(r.createdAt)}</td><td>{r.source === "TCMB" ? r.note ?? "TCMB" : "Elle"}</td><td className="r">{r.buyRate != null ? fx4(r.buyRate) : "—"}</td><td className="r">{fx4(r.usdTry)}</td></tr>)}
             </Table>
           )}
         </Card>

@@ -2,24 +2,30 @@ import Link from "next/link";
 import { requirePerm, can } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { dt, qty } from "@/lib/format";
-import { MOVE_KIND, stockRefs } from "@/lib/stockView";
+import { MOVE_KIND, moveSources, stockRefs } from "@/lib/stockView";
 import { movementWhere, type MoveFilter } from "@/lib/stockQuery";
 import { PageHead, Card, Table, Empty, SubTabs, stockTabs } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { deleteMovement } from "@/app/actions/stock";
 import { StockOps } from "../stock-ops";
 
-export default async function Hareketler({ searchParams }: { searchParams: Promise<MoveFilter> }) {
+const PAGE = 500;
+
+export default async function Hareketler({ searchParams }: { searchParams: Promise<MoveFilter & { sayfa?: string }> }) {
   const u = await requirePerm("stock.viewAll", "stock.manage");
   const sp = await searchParams;
   const refs = await stockRefs();
   const manage = can(u, "stock.manage");
-  const rows = await db.stockMovement.findMany({ where: movementWhere(sp), orderBy: { createdAt: "desc" }, take: 500, include: { product: true, warehouse: true, user: { select: { name: true } } } });
-  // İş emri kaynaklı hareketlerde iş no linki
-  const itemIds = rows.filter((m) => m.refType === "WorkOrderItem" && m.refId).map((m) => m.refId!);
-  const items = itemIds.length ? await db.workOrderItem.findMany({ where: { id: { in: itemIds } }, select: { id: true, workOrder: { select: { id: true, orderNo: true } } } }) : [];
-  const woOf = new Map(items.map((i) => [i.id, i.workOrder]));
-  const exportQs = new URLSearchParams(Object.entries(sp).filter(([, v]) => v) as [string, string][]).toString();
+  const { sayfa, ...f } = sp;
+  const page = Math.max(1, Math.floor(Number(sayfa)) || 1);
+  const [rows, count] = await Promise.all([
+    db.stockMovement.findMany({ where: movementWhere(f), orderBy: { createdAt: "desc" }, skip: (page - 1) * PAGE, take: PAGE, include: { product: true, warehouse: true, user: { select: { name: true } } } }),
+    db.stockMovement.count({ where: movementWhere(f) }),
+  ]);
+  const src = await moveSources(rows);
+  const pages = Math.max(1, Math.ceil(count / PAGE));
+  const pageHref = (p: number) => `/stok/hareketler?${new URLSearchParams({ ...(Object.fromEntries(Object.entries(f).filter(([, v]) => v)) as Record<string, string>), sayfa: String(p) })}`;
+  const exportQs = new URLSearchParams(Object.entries(f).filter(([, v]) => v) as [string, string][]).toString();
   return (
     <>
       <PageHead title="Stok hareketleri" sub="Giriş, çıkış ve transferlerin tamamı. Elle yapılmış hareket silinebilir; iş emrine bağlı hareket iş emrinden düzeltilir.">
@@ -37,15 +43,15 @@ export default async function Hareketler({ searchParams }: { searchParams: Promi
           <button>Göster</button>
         </form>
         {rows.length === 0 ? <Empty>Hareket yok.</Empty> : (
-          <Table head={["Tarih", "İşlem", "Ürün", "Miktar", "Depo", "Sahibi", "Açıklama", "Yapan", ""]} foot={<tr><td colSpan={9} className="small muted">{rows.length} hareket</td></tr>}>
+          <Table head={["Tarih", "İşlem", "Ürün", "Miktar", "Depo", "Sahibi", "Açıklama", "Yapan", ""]} foot={<tr><td colSpan={9} className="small muted">{count} hareket{pages > 1 ? <> · sayfa {page} / {pages} {page > 1 ? <Link href={pageHref(page - 1)}>← Önceki</Link> : null} {page < pages ? <Link href={pageHref(page + 1)}>Sonraki →</Link> : null}</> : null}</td></tr>}>
             {rows.map((m) => {
-              const wo = m.refId ? woOf.get(m.refId) : undefined;
+              const ref = src(m);
               return (
                 <tr key={m.id}>
                   <td>{dt(m.createdAt)}</td><td>{MOVE_KIND[m.kind]}</td>
                   <td><Link href={`/urunler?id=${m.productId}`}>{m.product.name}</Link></td>
                   <td className="r">{qty(m.quantity)}</td><td>{m.warehouse.name}</td><td>{refs.ownerName(m.owner, m.ownerPartnerId)}</td>
-                  <td className="small">{wo ? <Link href={`/is-emirleri/${wo.id}`}>#{wo.orderNo}</Link> : null} {m.note}</td>
+                  <td className="small">{ref ? <Link href={ref.href}>{ref.label}</Link> : null} {m.note}</td>
                   <td>{m.user?.name ?? "—"}</td>
                   <td>{manage && m.manual && m.kind !== "LOAN" ? <form action={deleteMovement}><input type="hidden" name="id" value={m.id} /><Submit className="sm danger" confirm="Hareket silinsin mi? Miktar geri alınır.">Sil</Submit></form> : null}</td>
                 </tr>

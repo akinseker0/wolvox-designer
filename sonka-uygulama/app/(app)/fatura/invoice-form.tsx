@@ -38,7 +38,7 @@ export function InvoiceForm({ action, init, products, warehouses }: { action: (f
         <div className="form-grid">
           <label className="f">Ad soyad / unvan<input name="buyerName" defaultValue={init.buyerName} required /></label>
           <label className="f">Vergi no / TC kimlik no<input name="buyerTaxNo" defaultValue={init.buyerTaxNo} inputMode="numeric" placeholder="10 ya da 11 hane" /></label>
-          <label className="f">Vergi dairesi<input name="buyerTaxOffice" defaultValue={init.buyerTaxOffice} /></label>
+          <label className="f">Vergi dairesi<input name="buyerTaxOffice" list="vergi-daireleri" autoComplete="off" defaultValue={init.buyerTaxOffice} /></label>
           <label className="f wide">Adres<textarea name="buyerAddress" rows={2} defaultValue={init.buyerAddress} required /></label>
           {!init.customerId ? <p className="small muted wide">Kayıtlı müşteri seçilmezse fatura kesilince bu bilgilerle yeni müşteri oluşur.</p> : null}
         </div>

@@ -131,7 +131,7 @@ export async function deleteWarehouse(fd: FormData) {
 }
 
 // ───────── Toplu giriş ─────────
-type BulkRow = { productId?: string; key?: string; quantity: number; price?: number | null; warehouse?: string; note?: string; owner?: string };
+type BulkRow = { productId?: string; key?: string; name?: string; code?: string; barcode?: string; quantity: number; price?: number | null; warehouse?: string; note?: string; owner?: string };
 
 /** Dosyadaki "Sahibi" yazısı ("<Firma> malı", "<Partner> malı", "Firma") → stok sahibi. Boşsa null (formdaki sahip kullanılır). */
 async function ownerResolver(tx: Tx) {
@@ -196,10 +196,22 @@ export async function importStock(fd: FormData) {
     const unknown = [...new Set(rows.filter((r) => ownerOfRow(r.owner) === "unknown").map((r) => r.owner!.trim()))];
     if (unknown.length) throw new UserError(`Dosyada tanınmayan stok sahibi: ${unknown.slice(0, 3).join(", ")}. Sahibi sütunu firma adı ya da kayıtlı partner adı olmalı`);
     let created = 0, skipped = 0, done_ = 0;
+    let unitId: string | null | undefined;
+    const adet = async () => {
+      if (unitId !== undefined) return unitId;
+      const u = await tx.unit.findFirst({ where: { isActive: true, OR: [{ name: { equals: "Adet", mode: "insensitive" } }, { code: "C62" }] } })
+        ?? await tx.unit.create({ data: { name: "Adet", code: "C62" } });
+      return (unitId = u.id);
+    };
+    const free = async (f: "code" | "barcode", v?: string) => (v && !(await tx.product.findFirst({ where: { [f]: v }, select: { id: true } })) ? v : null);
     for (const r of rows) {
       const key = r.key!.trim();
-      let p = await tx.product.findFirst({ where: { deletedAt: null, OR: [{ code: key }, { barcode: key }, { name: { equals: key, mode: "insensitive" } }] } });
-      if (!p && createMissing) { p = await tx.product.create({ data: { name: key, salePrice: r.price ?? null } }); created++; }
+      const name = r.name?.trim();
+      let p = await tx.product.findFirst({ where: { deletedAt: null, OR: [{ code: key }, { barcode: key }, { name: { equals: key, mode: "insensitive" } }, ...(name ? [{ name: { equals: name, mode: "insensitive" as const } }] : [])] } });
+      if (!p && createMissing) {
+        p = await tx.product.create({ data: { name: name || key, code: await free("code", r.code?.trim()), barcode: await free("barcode", r.barcode?.trim()), unitId: await adet(), salePrice: r.price ?? null } });
+        created++;
+      }
       if (!p) { skipped++; continue; }
       if (r.price != null && p.salePrice == null) await tx.product.update({ where: { id: p.id }, data: { salePrice: r.price } });
       const w = r.warehouse ? whs.find((x) => x.name.toLocaleLowerCase("tr") === r.warehouse!.toLocaleLowerCase("tr")) ?? defaultWh : defaultWh;

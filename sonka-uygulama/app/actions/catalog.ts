@@ -3,6 +3,7 @@
 import { applyRate, updateFromTcmb } from "@/lib/fx";
 import { randomInt } from "node:crypto";
 import { db } from "@/lib/db";
+import { setSetting } from "@/lib/settings";
 import { requirePerm } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { attempt, done, fail, UserError } from "@/lib/action";
@@ -27,8 +28,12 @@ async function productData(fd: FormData) {
     purchasePrice = buy != null && rate ? Math.round(buy * rate * 10000) / 10000 : null;
   }
   const vat = num(fd, "vatRate");
+  // Formdan "yeni grup" yazıldıysa grup açılır (ya da aynı adlı grup kullanılır) ve ürüne o seçilir
+  const newCat = optStr(fd, "newCategory")?.trim();
+  let categoryId = optStr(fd, "categoryId");
+  if (newCat) categoryId = ((await db.category.findFirst({ where: { name: { equals: newCat, mode: "insensitive" } } })) ?? (await db.category.create({ data: { name: newCat.slice(0, 80) } }))).id;
   return {
-    name, code: optStr(fd, "code"), barcode: optStr(fd, "barcode"), unitId: optStr(fd, "unitId"), categoryId: optStr(fd, "categoryId"),
+    name, code: optStr(fd, "code"), barcode: optStr(fd, "barcode"), unitId: optStr(fd, "unitId"), categoryId,
     brandId: optStr(fd, "brandId"), shelf: optStr(fd, "shelf"), purchaseCurrency: currency as "USD" | "TRY", purchasePrice, purchasePriceUsd,
     salePrice: optNum(fd, "salePrice"), vatRate: [0, 1, 10, 20].includes(vat) ? vat : 20, pricesIncludeVat: str(fd, "pricesIncludeVat") !== "0",
     salesBonus: optNum(fd, "salesBonus"),
@@ -201,6 +206,7 @@ export async function saveManualRate(fd: FormData) {
 /** TCMB günlük bülteni (today.xml), USD döviz satış */
 export async function fetchTcmbRate() {
   const me = await requirePerm("fx.manual", "catalog.manage");
+  await setSetting("fx.usd.checkedAt", new Date().toISOString());
   const rate = await updateFromTcmb(me.id);
   if (!rate) return fail("TCMB kuru alınamadı; kuru elle girebilirsiniz");
   return done(`Kur güncellendi: ${rate}`);

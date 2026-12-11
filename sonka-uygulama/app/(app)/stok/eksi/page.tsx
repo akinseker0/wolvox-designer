@@ -60,9 +60,9 @@ export default async function Eksi() {
         <p className="small muted">Partner kendi malını gönderince önce partner adına stok girişi yapın, sonra ödüncü kapatın: o depodaki partner malından ödünç kadarı firma stoğuna geçer.</p>
         {loans.length === 0 ? <Empty>Açık ödünç yok.</Empty> : loans.map((l) => (
           <div key={l.id} className="row-between small" style={{ marginBottom: 6 }}>
-            <span><b>{prod.find((p) => p.id === l.productId)?.name ?? "Ürün"}</b> · {qty(l.quantity)} · {refs.partners.find((p) => p.id === l.partnerId)?.name ?? "Partner"} · {d(l.createdAt)}{l.workOrderId && wos.get(l.workOrderId) ? <> · <Link href={`/is-emirleri/${l.workOrderId}`}>İş #{wos.get(l.workOrderId)}</Link></> : null}</span>
+            <span><b>{prod.find((p) => p.id === l.productId)?.name ?? "Ürün"}</b> · {qty(l.quantity)} · {refs.partners.find((p) => p.id === l.partnerId)?.name ?? "Partner"}{l.warehouseId ? ` · ${refs.warehouses.find((w) => w.id === l.warehouseId)?.name ?? "Depo"} deposundan` : ""} · açılış {d(l.createdAt)}{l.workOrderId && wos.get(l.workOrderId) ? <> · <Link href={`/is-emirleri/${l.workOrderId}`}>İş #{wos.get(l.workOrderId)}</Link></> : null}</span>
             <span className="inline">
-              <form action={closeLoan} className="inline"><input type="hidden" name="id" value={l.id} /><select name="warehouseId" required defaultValue=""><option value="" disabled>Depo</option><WarehouseOptions refs={refs} /></select><Submit className="sm">Ödüncü kapat</Submit></form>
+              <form action={closeLoan} className="inline"><input type="hidden" name="id" value={l.id} /><select name="warehouseId" required defaultValue={l.warehouseId ?? ""}><option value="" disabled>Depo</option><WarehouseOptions refs={refs} /></select><Submit className="sm">Ödüncü kapat</Submit></form>
               {!l.workOrderItemId ? <form action={cancelLoan} className="inline"><input type="hidden" name="id" value={l.id} /><input type="hidden" name="ack" value="on" /><Submit className="sm danger" confirm="Ödünç geri alınsın mı? İki stok hareketi birlikte silinir.">Geri al</Submit></form> : null}
             </span>
           </div>

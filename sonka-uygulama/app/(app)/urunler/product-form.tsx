@@ -3,7 +3,7 @@ import Link from "next/link";
 import { db } from "@/lib/db";
 import { n } from "@/lib/format";
 import { Submit } from "@/components/client";
-import { createProduct, updateProduct, saveTaxon } from "@/app/actions/catalog";
+import { createProduct, updateProduct } from "@/app/actions/catalog";
 import { BarcodeField } from "./barcode";
 
 /** Yeni stok kartı ve sağ paneldeki "Stok bilgileri" formu */
@@ -25,6 +25,7 @@ export async function ProductForm({ p, rate }: { p?: Product | null; rate: numbe
         <BarcodeField defaultValue={p?.barcode ?? ""} />
         <label className="f">Stok rafı<input name="shelf" placeholder="Örn. A-3" defaultValue={p?.shelf ?? ""} /></label>
         <label className="f">Grubu<select name="categoryId" defaultValue={p?.categoryId ?? ""}><option value="">Yok</option>{cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+        <label className="f">ya da yeni grup<input name="newCategory" maxLength={80} placeholder="Yazarsanız grup açılır ve seçilir" /></label>
         <label className="f">Marka<select name="brandId" defaultValue={p?.brandId ?? ""}><option value="">Yok</option>{brands.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
         <label className="f">Alış fiyatı
           <span className="inline">
@@ -46,10 +47,6 @@ export async function ProductForm({ p, rate }: { p?: Product | null; rate: numbe
           <Submit className="primary">{p ? "Kaydet" : "Ürünü kaydet"}</Submit>
         </div>
       </form>
-      <details className="small" style={{ marginTop: 6 }}>
-        <summary>Yeni grup ekle</summary>
-        <form action={saveTaxon} className="inline"><input type="hidden" name="kind" value="category" /><input name="name" required placeholder="Grup adı" /><Submit className="sm">Ekle</Submit></form>
-      </details>
     </>
   );
 }

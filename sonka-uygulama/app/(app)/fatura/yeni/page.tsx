@@ -7,6 +7,7 @@ import { n, isoDate } from "@/lib/format";
 import { turkcell, fromSources, buyerOf, asLines } from "@/lib/invoice";
 import { saveInvoiceDraft } from "@/app/actions/invoices";
 import { InvoiceForm, type InvoiceInit } from "../invoice-form";
+import { TaxOfficeList } from "@/components/tax-offices";
 import { FaturaNav, TurkcellWarn } from "../nav";
 
 const list = (v: string | string[] | undefined) => (Array.isArray(v) ? v : v ? [v] : []).flatMap((x) => x.split(",")).filter(Boolean);
@@ -56,7 +57,8 @@ export default async function YeniFatura({ searchParams }: { searchParams: Promi
         </Card>
       ) : null}
       {init || one("elle") ? (
-        <InvoiceForm action={saveInvoiceDraft} init={init ?? { buyerName: "", buyerTaxNo: "", buyerTaxOffice: "", buyerAddress: "", type: "SATIS", workOrderIds: [], lines: [] }} products={prods} warehouses={warehouses} />
+        <><InvoiceForm action={saveInvoiceDraft} init={init ?? { buyerName: "", buyerTaxNo: "", buyerTaxOffice: "", buyerAddress: "", type: "SATIS", workOrderIds: [], lines: [] }} products={prods} warehouses={warehouses} />
+        <TaxOfficeList /></>
       ) : null}
     </>
   );
