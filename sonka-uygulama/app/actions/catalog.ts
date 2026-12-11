@@ -75,7 +75,8 @@ export async function deleteProduct(fd: FormData) {
   const me = await requirePerm("catalog.delete");
   const p = await db.product.findUnique({ where: { id: str(fd, "id") } });
   if (!p) return fail("Ürün bulunamadı");
-  const used = (await db.stockMovement.count({ where: { productId: p.id } })) + (await db.saleLine.count({ where: { productId: p.id } })) + (await db.workOrderItem.count({ where: { kind: "PRODUCT", catalogId: p.id } }));
+  const used = (await db.stockMovement.count({ where: { productId: p.id } })) + (await db.saleLine.count({ where: { productId: p.id } })) + (await db.workOrderItem.count({ where: { kind: "PRODUCT", catalogId: p.id } }))
+    + (await db.recipe.count({ where: { productId: p.id } })) + (await db.recipeLine.count({ where: { productId: p.id } })) + (await db.productionLine.count({ where: { productId: p.id } }));
   const stock = await db.stockLevel.aggregate({ where: { productId: p.id }, _sum: { quantity: true } });
   if (Math.abs(n(stock._sum.quantity)) > 0.0001) return fail("Depolarda stoğu olan ürün silinemez; önce stoğu sıfırlayın");
   if (used) await db.product.update({ where: { id: p.id }, data: { deletedAt: new Date(), code: null, barcode: null } });
@@ -187,7 +188,8 @@ export async function deleteService(fd: FormData) {
   const me = await requirePerm("catalog.delete");
   const s = await db.service.findUnique({ where: { id: str(fd, "id") } });
   if (!s) return fail("Hizmet bulunamadı");
-  if (await db.workOrder.count({ where: { serviceId: s.id } })) await db.service.update({ where: { id: s.id }, data: { active: false } });
+  const used = (await db.workOrder.count({ where: { serviceId: s.id } })) + (await db.recipeLine.count({ where: { serviceId: s.id } })) + (await db.productionLine.count({ where: { serviceId: s.id } }));
+  if (used) await db.service.update({ where: { id: s.id }, data: { active: false } });
   else await db.service.delete({ where: { id: s.id } });
   await audit(me, "DELETE", "Service", { entityId: s.id, label: s.name });
   return done("Hizmet silindi", "/urunler/hizmetler");

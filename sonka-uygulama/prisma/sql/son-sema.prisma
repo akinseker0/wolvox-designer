@@ -94,50 +94,53 @@ enum UiSkin {
 }
 
 model User {
-  id                  String              @id @default(cuid())
-  branchId            String?
-  branch              Branch?             @relation(fields: [branchId], references: [id])
-  roleId              String
-  role                Role                @relation(fields: [roleId], references: [id])
-  partnerId           String? // Partner rolündeki kullanıcı hangi partner firmaya bağlı
-  partner             Partner?            @relation(fields: [partnerId], references: [id])
-  name                String
-  email               String              @unique // giriş adı
-  phone               String? // santral tıkla-ara ve SMS kodu için cep
-  passwordHash        String // en az 8 karakter
-  sessionsValidAfter  DateTime? // [KOPYA] şifre değişince bundan önce açılmış oturumlar geçersiz
-  smsOtpEnabled       Boolean             @default(false) // Ayarlar > Genel > Giriş güvenliği: SMS kodu
-  totpEnabled         Boolean             @default(false) // Doğrulama uygulaması
-  totpSecret          String? // [KOPYA] şifreli saklanır (lib/secret.ts)
-  totpConfirmed       Boolean             @default(false) // [KOPYA] kullanıcı uygulamayı ilk girişte eşledi mi
-  totpLastStep        Int? // [KOPYA] aynı kodun ikinci kez kullanılmasını engeller
-  loginOtps           LoginOtp[]
-  isActive            Boolean             @default(true)
-  uiSkin              UiSkin              @default(KLASIK) // üst çubuk "Görünüm"
-  uiPreference        Json? // eski iş emri görünümü, açık sekmeler vb.
-  pushSubscriptions   PushSubscription[]
-  vanWarehouse        Warehouse?          @relation("VanOwner") // teknisyen oluşturulunca otomatik araç deposu
-  cashbox             Cashbox?            @relation("TechCashbox") // teknisyen oluşturulunca otomatik kasa
-  createdAt           DateTime            @default(now())
+  id                   String              @id @default(cuid())
+  branchId             String?
+  branch               Branch?             @relation(fields: [branchId], references: [id])
+  roleId               String
+  role                 Role                @relation(fields: [roleId], references: [id])
+  partnerId            String? // Partner rolündeki kullanıcı hangi partner firmaya bağlı
+  partner              Partner?            @relation(fields: [partnerId], references: [id])
+  name                 String
+  email                String              @unique // giriş adı
+  phone                String? // santral tıkla-ara ve SMS kodu için cep
+  passwordHash         String // en az 8 karakter
+  sessionsValidAfter   DateTime? // [KOPYA] şifre değişince bundan önce açılmış oturumlar geçersiz
+  smsOtpEnabled        Boolean             @default(false) // Ayarlar > Genel > Giriş güvenliği: SMS kodu
+  totpEnabled          Boolean             @default(false) // Doğrulama uygulaması
+  totpSecret           String? // [KOPYA] şifreli saklanır (lib/secret.ts)
+  totpConfirmed        Boolean             @default(false) // [KOPYA] kullanıcı uygulamayı ilk girişte eşledi mi
+  totpLastStep         Int? // [KOPYA] aynı kodun ikinci kez kullanılmasını engeller
+  loginOtps            LoginOtp[]
+  isActive             Boolean             @default(true)
+  uiSkin               UiSkin              @default(KLASIK) // üst çubuk "Görünüm"
+  uiPreference         Json? // eski iş emri görünümü, açık sekmeler vb.
+  pushSubscriptions    PushSubscription[]
+  vanWarehouse         Warehouse?          @relation("VanOwner") // teknisyen oluşturulunca otomatik araç deposu
+  cashbox              Cashbox?            @relation("TechCashbox") // teknisyen oluşturulunca otomatik kasa
+  createdAt            DateTime            @default(now())
   // [KOPYA] ilişki karşılıkları
-  techWorkOrders      WorkOrder[]         @relation("WoTechnician")
-  sellerWorkOrders    WorkOrder[]         @relation("WoSeller")
-  createdWorkOrders   WorkOrder[]         @relation("WoCreatedBy")
-  receivedWorkOrders  WorkOrder[]         @relation("WoReceivedBy")
-  deliveredWorkOrders WorkOrder[]         @relation("WoDeliveredBy")
-  externalServices    WorkOrderExternal[]
-  earnings            Earning[]
-  assignedTasks       Task[]              @relation("TaskAssignee")
-  createdTasks        Task[]              @relation("TaskCreator")
-  customerNotes       CustomerNote[]
-  woEvents            WorkOrderEvent[]
-  payments            Payment[]
-  cashMovements       CashMovement[]
-  stockMovements      StockMovement[]
-  sales               Sale[]
-  managedBranches     Branch[]            @relation("BranchManager")
-  locationPings       LocationPing[]
-  auditLogs           AuditLog[]
+  techWorkOrders       WorkOrder[]         @relation("WoTechnician")
+  sellerWorkOrders     WorkOrder[]         @relation("WoSeller")
+  createdWorkOrders    WorkOrder[]         @relation("WoCreatedBy")
+  receivedWorkOrders   WorkOrder[]         @relation("WoReceivedBy")
+  deliveredWorkOrders  WorkOrder[]         @relation("WoDeliveredBy")
+  externalServices     WorkOrderExternal[]
+  earnings             Earning[]
+  assignedTasks        Task[]              @relation("TaskAssignee")
+  createdTasks         Task[]              @relation("TaskCreator")
+  customerNotes        CustomerNote[]
+  woEvents             WorkOrderEvent[]
+  payments             Payment[]
+  cashMovements        CashMovement[]
+  stockMovements       StockMovement[]
+  sales                Sale[]
+  managedBranches      Branch[]            @relation("BranchManager")
+  locationPings        LocationPing[]
+  auditLogs            AuditLog[]
+  recipes              Recipe[]
+  productions          Production[]        @relation("ProductionBy")
+  cancelledProductions Production[]        @relation("ProductionCancelledBy")
 }
 
 model PushSubscription {
@@ -374,42 +377,48 @@ enum StockMoveKind {
 }
 
 model Product {
-  id               String          @id @default(cuid())
+  id               String           @id @default(cuid())
   name             String
-  code             String?         @unique // stok kodu
-  barcode          String?         @unique
+  code             String?          @unique // stok kodu
+  barcode          String?          @unique
   unitId           String?
-  unit             Unit?           @relation(fields: [unitId], references: [id])
+  unit             Unit?            @relation(fields: [unitId], references: [id])
   categoryId       String?
-  category         Category?       @relation(fields: [categoryId], references: [id])
+  category         Category?        @relation(fields: [categoryId], references: [id])
   brandId          String?
-  brand            Brand?          @relation(fields: [brandId], references: [id])
+  brand            Brand?           @relation(fields: [brandId], references: [id])
   shelf            String? // stok rafı
-  purchasePrice    Decimal?        @db.Decimal(14, 4)
-  purchaseCurrency Currency        @default(TRY) // USD ise TL alış kur değişince yeniden hesaplanır
-  salePrice        Decimal?        @db.Decimal(14, 2)
-  vatRate          Int             @default(20)
-  pricesIncludeVat Boolean         @default(true)
-  salesBonus       Decimal?        @db.Decimal(14, 2) // primli ürün: mağaza satışında satış primi
+  purchasePrice    Decimal?         @db.Decimal(14, 4)
+  purchaseCurrency Currency         @default(TRY) // USD ise TL alış kur değişince yeniden hesaplanır
+  salePrice        Decimal?         @db.Decimal(14, 2)
+  vatRate          Int              @default(20)
+  pricesIncludeVat Boolean          @default(true)
+  salesBonus       Decimal?         @db.Decimal(14, 2) // primli ürün: mağaza satışında satış primi
   imageUrl         String?
   deletedAt        DateTime? // kullanılmış ürün soft-delete
-  purchasePriceUsd Decimal?        @db.Decimal(14, 4) // [KOD]
+  purchasePriceUsd Decimal?         @db.Decimal(14, 4) // [KOD]
   stockLevels      StockLevel[] // [KOPYA]
   stockMovements   StockMovement[] // [KOPYA]
   saleLines        SaleLine[] // [KOPYA]
-  createdAt        DateTime        @default(now()) // [KOPYA]
+  recipe           Recipe? // [WOLVOX] mamulün reçetesi (BASIT_URETIM, mamul başına tek reçete)
+  recipeLines      RecipeLine[]
+  productions      Production[]
+  productionLines  ProductionLine[]
+  createdAt        DateTime         @default(now()) // [KOPYA]
 }
 
 // /urunler/hizmetler
 model Service {
-  id                 String      @id @default(cuid())
+  id                 String           @id @default(cuid())
   name               String
-  defaultPrice       Decimal?    @db.Decimal(14, 2)
+  defaultPrice       Decimal?         @db.Decimal(14, 2)
   maintenanceMonths  Int? // dolu ise iş bitince bitiş+N ay bakım hatırlatması açılır
-  vatRate            Int         @default(20)
-  needsTargetAddress Boolean     @default(false) // [KOD] nakil/devir: hedef (yeni montaj) adresi ister
-  active             Boolean     @default(true)
+  vatRate            Int              @default(20)
+  needsTargetAddress Boolean          @default(false) // [KOD] nakil/devir: hedef (yeni montaj) adresi ister
+  active             Boolean          @default(true)
   workOrders         WorkOrder[]
+  recipeLines        RecipeLine[]
+  productionLines    ProductionLine[]
 }
 
 // TCMB USD satış kuru 10:00 ve 16:00 cron + elle giriş
@@ -868,18 +877,22 @@ enum StockOwner {
 }
 
 model Warehouse {
-  id         String          @id @default(cuid())
-  type       WarehouseType
-  name       String
-  branchId   String?
-  branch     Branch?         @relation(fields: [branchId], references: [id])
-  vanOwnerId String?         @unique
-  vanOwner   User?           @relation("VanOwner", fields: [vanOwnerId], references: [id])
-  partnerId  String?         @unique
-  partner    Partner?        @relation("PartnerWarehouse", fields: [partnerId], references: [id])
-  levels     StockLevel[]
-  movements  StockMovement[] // [KOPYA]
-  isActive   Boolean         @default(true) // [KOPYA]
+  id              String           @id @default(cuid())
+  type            WarehouseType
+  name            String
+  branchId        String?
+  branch          Branch?          @relation(fields: [branchId], references: [id])
+  vanOwnerId      String?          @unique
+  vanOwner        User?            @relation("VanOwner", fields: [vanOwnerId], references: [id])
+  partnerId       String?          @unique
+  partner         Partner?         @relation("PartnerWarehouse", fields: [partnerId], references: [id])
+  levels          StockLevel[]
+  movements       StockMovement[] // [KOPYA]
+  isActive        Boolean          @default(true) // [KOPYA]
+  recipes         Recipe[]
+  recipeLines     RecipeLine[]
+  productions     Production[]
+  productionLines ProductionLine[]
 }
 
 // ürün × depo × sahip → miktar (eksiye düşebilir)
@@ -1681,4 +1694,102 @@ model RateHit {
   at     DateTime @default(now())
 
   @@index([bucket, at])
+}
+
+// ─────────────── Basit üretim (Wolvox BASIT_URETIM / BASIT_URETIMHR) ───────────────
+// Wolvox reçeteyi ve fiili üretimi aynı tabloda DURUMU ile ayırır; burada iki tablo: Recipe (reçete) ve Production (üretim fişi).
+// Reçete: mamul başına tek (BLSTKODU), URETIM_KODU, URETIM_TANIMI, MIKTARI (reçetenin kaç birim mamul için yazıldığı),
+// DIGER_MALIYETLER, DEPO_ADI. Satırlar BASIT_URETIMHR: stok ya da hizmet (BLHZMKODU), MIKTARI, FIRE_MIKTARI,
+// SABIT_MIKTARMI (üretim miktarından bağımsız), DEPO_ADI, FIYATI.
+model Recipe {
+  id          String       @id @default(cuid())
+  productId   String       @unique
+  product     Product      @relation(fields: [productId], references: [id])
+  code        String       @unique // URETIM_KODU
+  name        String // URETIM_TANIMI
+  baseQty     Decimal      @default(1) @db.Decimal(14, 3) // MIKTARI: satırlar bu kadar mamul için
+  otherCosts  Decimal      @default(0) @db.Decimal(14, 2) // DIGER_MALIYETLER (baseQty başına, KDV hariç TL)
+  warehouseId String? // DEPO_ADI: mamulün gireceği ve malzemenin çıkacağı varsayılan depo
+  warehouse   Warehouse?   @relation(fields: [warehouseId], references: [id])
+  note        String? // ACIKLAMA
+  active      Boolean      @default(true)
+  createdById String?
+  createdBy   User?        @relation(fields: [createdById], references: [id])
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @default(now()) @updatedAt
+  lines       RecipeLine[]
+  productions Production[]
+}
+
+model RecipeLine {
+  id          String     @id @default(cuid())
+  recipeId    String
+  recipe      Recipe     @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  lineNo      Int // SIRA_NO
+  productId   String? // BLSTKODU (malzeme)
+  product     Product?   @relation(fields: [productId], references: [id])
+  serviceId   String? // BLHZMKODU (işçilik / hizmet; stoğa dokunmaz)
+  service     Service?   @relation(fields: [serviceId], references: [id])
+  quantity    Decimal    @db.Decimal(14, 3) // MIKTARI
+  scrapQty    Decimal    @default(0) @db.Decimal(14, 3) // FIRE_MIKTARI
+  fixedQty    Boolean    @default(false) // SABIT_MIKTARMI: üretim miktarı ne olursa olsun bu kadar
+  warehouseId String? // DEPO_ADI: boşsa üretimin deposu
+  warehouse   Warehouse? @relation(fields: [warehouseId], references: [id])
+  unitPrice   Decimal?   @db.Decimal(14, 4) // FIYATI: hizmet satırının birim bedeli (malzemede boşsa ortalama maliyet)
+
+  @@index([recipeId])
+}
+
+// Fiili üretim (BASIT_URETIM DURUMU fiili + S_* alanları). Malzemeler depodan çıkar, net üretilen mamul depoya girer (birim maliyetle).
+// İptal: stok hareketleri aynı maliyetle ters yazılır, fiş silinmez.
+model Production {
+  id            String           @id @default(cuid())
+  docNo         String           @unique // Ayarlar > Belge numaraları "Üretim fişi" (UF...)
+  recipeId      String
+  recipe        Recipe           @relation(fields: [recipeId], references: [id])
+  productId     String
+  product       Product          @relation(fields: [productId], references: [id])
+  warehouseId   String
+  warehouse     Warehouse        @relation(fields: [warehouseId], references: [id])
+  date          DateTime // S_URETIM_TARIHI
+  quantity      Decimal          @db.Decimal(14, 3) // S_URETIM_MIKTARI
+  scrapQty      Decimal          @default(0) @db.Decimal(14, 3) // S_FIRE_MIKTARI (mamul firesi)
+  netQty        Decimal          @db.Decimal(14, 3) // S_NET_URETILEN = üretim − fire, stoğa giren
+  materialCost  Decimal          @db.Decimal(14, 2) // S_TPL_MAMUL_MALIYETI: malzeme + hizmet satırları
+  otherCost     Decimal          @default(0) @db.Decimal(14, 2) // S_TPL_DIGER_MALIYETLER
+  totalCost     Decimal          @db.Decimal(14, 2) // S_TPL_TOPLAM_MALIYET
+  unitCost      Decimal          @db.Decimal(14, 4) // S_BRM_TOPLAM_MALIYET = toplam / net
+  note          String? // S_URETIM_ACIKLAMA
+  createdById   String?
+  createdBy     User?            @relation("ProductionBy", fields: [createdById], references: [id])
+  createdAt     DateTime         @default(now())
+  cancelledAt   DateTime?
+  cancelledById String?
+  cancelledBy   User?            @relation("ProductionCancelledBy", fields: [cancelledById], references: [id])
+  cancelNote    String?
+  lines         ProductionLine[]
+
+  @@index([date])
+  @@index([productId])
+}
+
+model ProductionLine {
+  id           String     @id @default(cuid())
+  productionId String
+  production   Production @relation(fields: [productionId], references: [id], onDelete: Cascade)
+  lineNo       Int
+  productId    String?
+  product      Product?   @relation(fields: [productId], references: [id])
+  serviceId    String?
+  service      Service?   @relation(fields: [serviceId], references: [id])
+  name         String
+  quantity     Decimal    @db.Decimal(14, 3) // GEREKLI_MIKTAR: fire dahil kullanılan
+  scrapQty     Decimal    @default(0) @db.Decimal(14, 3)
+  warehouseId  String?
+  warehouse    Warehouse? @relation(fields: [warehouseId], references: [id])
+  unitCost     Decimal    @db.Decimal(14, 4)
+  amount       Decimal    @db.Decimal(14, 2) // MALIYET_TUTARI
+  costSource   String // AVG (ortalama maliyet) | PURCHASE (son alış fiyatı) | PRICE (satırdaki fiyat) | NONE
+
+  @@index([productionId])
 }

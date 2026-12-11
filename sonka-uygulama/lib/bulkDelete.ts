@@ -89,12 +89,12 @@ export const GROUPS: Group[] = [
     run: (tx) => deleteSales(tx),
   },
   {
-    key: "urunler", title: "Ürünler", desc: "Ürün kataloğu; ürünlerin stok seviyeleri, stok hareketleri ve partner ödünçleri de silinir", seq: [],
+    key: "urunler", title: "Ürünler", desc: "Ürün kataloğu; ürünlerin stok seviyeleri, stok hareketleri, partner ödünçleri, reçeteler ve üretim fişleri de silinir", seq: [],
     count: () => db.product.count(),
     preview: async () => {
-      const [p, lv, mv, ln] = await Promise.all([db.product.count(), db.stockLevel.count(), db.stockMovement.count(), db.partnerLoan.count()]);
+      const [p, lv, mv, ln, rc, pr] = await Promise.all([db.product.count(), db.stockLevel.count(), db.stockMovement.count(), db.partnerLoan.count(), db.recipe.count(), db.production.count()]);
       return {
-        deleted: [{ label: "Ürün", count: p }, { label: "Stok seviyesi", count: lv }, { label: "Stok hareketi", count: mv }, { label: "Partner ödüncü", count: ln }],
+        deleted: [{ label: "Ürün", count: p }, { label: "Stok seviyesi", count: lv }, { label: "Stok hareketi", count: mv }, { label: "Partner ödüncü", count: ln }, { label: "Reçete", count: rc }, { label: "Üretim fişi", count: pr }],
         kept: ["Satış, teklif, iş emri ve proje satırları adlarıyla kalır; ürün bağlantıları kaldırılır.", "Kasa ve banka hareketleri değişmez."],
       };
     },
@@ -103,6 +103,8 @@ export const GROUPS: Group[] = [
       await tx.quoteLine.updateMany({ where: { productId: { not: null } }, data: { productId: null } });
       await tx.projectItem.updateMany({ where: { productId: { not: null } }, data: { productId: null } });
       await tx.partnerLoan.deleteMany({});
+      await tx.production.deleteMany({}); // satırları cascade
+      await tx.recipe.deleteMany({}); // satırları cascade
       await tx.stockMovement.deleteMany({});
       await tx.stockLevel.deleteMany({});
       return (await tx.product.deleteMany({})).count;

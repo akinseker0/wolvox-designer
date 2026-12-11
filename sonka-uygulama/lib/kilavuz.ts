@@ -274,7 +274,7 @@ export const GUIDE: GuideTopic[] = [
     ],
   },
   {
-    slug: "stok", title: "Stok ve depolar", summary: "Giriş, çıkış, transfer, sayım, partner malı, eksi stok ve stok maliyeti", perms: ["stock.viewAll", "stock.ownVan", "stock.manage"], routes: ["/stok"],
+    slug: "stok", title: "Stok ve depolar", summary: "Giriş, çıkış, transfer, sayım, partner malı, eksi stok, stok maliyeti ve üretim", perms: ["stock.viewAll", "stock.ownVan", "stock.manage"], routes: ["/stok"],
     sections: [
       { id: "hareket", title: "Giriş, çıkış ve transfer", text: [
         "Stok her zaman bir hareketle değişir. Giriş, çıkış ve depolar arası transfer Stok sayfasından yapılır; aynı depoya transfer yapılamaz.",
@@ -292,6 +292,13 @@ export const GUIDE: GuideTopic[] = [
       { id: "maliyet", title: "Stok maliyeti", text: [
         "Alış faturası ve alış iadesi stok hareketine birim maliyet ve tutar yazar. Elle stok girişinde de isterseniz KDV hariç birim maliyet girebilirsiniz.",
         "Stok > Maliyet sayfası firma stoğunun miktarını, son alış fiyatını, ağırlıklı ortalama maliyetini ve stok değerini gösterir; Tarihe kadar ile geçmiş bir günün durumuna bakılır. Satış ve iş emri çıkışları ortalamayı değiştirmez.",
+      ] },
+      { id: "uretim", title: "Reçete ve üretim", text: [
+        "Stok > Üretim > Reçeteler'de bir mamul için reçete açılır: üretim kodu, reçete miktarı (satırların kaç mamul için yazıldığı), diğer maliyetler (enerji, ambalaj gibi) ve depo. Her mamulün tek reçetesi olur.",
+        "Reçeteye malzeme (stoktaki ürün) ve hizmet (işçilik) satırları eklenir. Malzemede miktar, fire ve çıkış deposu; hizmette birim bedel yazılır. Sabit miktarlı satır üretim miktarı ne olursa olsun aynı kalır.",
+        "Yeni üretim'de reçete, üretim miktarı, mamul firesi, depo ve tarih seçilir; Maliyeti hesapla gerekli malzemeyi, depodaki miktarı ve maliyeti gösterir. Malzemenin birim maliyeti o günkü ortalama maliyettir, yoksa ürün kartındaki alış fiyatı.",
+        "Üretimi oluştur ile malzemeler depodan çıkar, fire düşüldükten sonraki net mamul birim maliyetiyle depoya girer ve ortalama maliyetine katılır. Malzeme yetmiyorsa üretim durur; kutu işaretlenirse stok eksiye düşebilir.",
+        "Üretim fişi silinmez; İptal stok hareketlerini aynı maliyetle ters yazar. Üretim yapılmış reçete silinemez, kullanımdan kaldırılır.",
       ] },
       { id: "teknisyen", title: "Teknisyen deposu", text: [
         "Teknisyen yalnız kendi aracındaki stoğu salt okunur görür.",

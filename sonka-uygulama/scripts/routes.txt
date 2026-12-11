@@ -65,6 +65,11 @@
 /stok/hareketler?islem=IN&bas=2026-01-01
 /stok/maliyet
 /stok/maliyet?tarih=2026-01-01
+/stok/uretim
+/stok/uretim?durum=hepsi&q=a
+/stok/uretim/receteler
+/stok/uretim/receteler?tum=1
+/stok/uretim/yeni
 /stok/partner
 /stok/eksi
 /finans

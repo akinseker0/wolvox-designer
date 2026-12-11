@@ -1,0 +1,93 @@
+import Link from "next/link";
+import { requirePerm } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { isoDate, parseDate, qty, tl } from "@/lib/format";
+import { planProduction, ProductionError, COST_SOURCE, type Plan } from "@/lib/production";
+import { previewDocNo, counterFor } from "@/lib/doc-counter";
+import { PageHead, Card, Table, Empty, Badge } from "@/components/ui";
+import { Submit } from "@/components/client";
+import { createProduction } from "@/app/actions/production";
+import { UretimNav } from "../nav";
+
+type SP = { recete?: string; miktar?: string; fire?: string; depo?: string; tarih?: string };
+const dec = (s?: string) => { const t = (s ?? "").trim(); if (!t) return null; const v = Number(t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : t); return Number.isFinite(v) ? v : NaN; };
+
+/** [WOLVOX] Üretim fişi (TK_BasitUretimF, "Maliyet Hesapla" → "Üretimi Oluştur"): önce hesap gösterilir, sonra kaydedilir. */
+export default async function YeniUretim({ searchParams }: { searchParams: Promise<SP> }) {
+  await requirePerm("stock.manage");
+  const sp = await searchParams;
+  const [recipes, warehouses, counter] = await Promise.all([
+    db.recipe.findMany({ where: { active: true, product: { deletedAt: null }, lines: { some: {} } }, orderBy: { code: "asc" }, select: { id: true, code: true, name: true, warehouseId: true, baseQty: true, product: { select: { name: true, unit: { select: { name: true } } } } } }),
+    db.warehouse.findMany({ where: { isActive: true, type: { in: ["MERKEZ", "SUBE"] } }, orderBy: [{ type: "asc" }, { name: "asc" }], select: { id: true, name: true } }),
+    counterFor(db, "URETIM"),
+  ]);
+  const recipe = recipes.find((r) => r.id === sp.recete) ?? null;
+  const quantity = dec(sp.miktar);
+  const scrap = dec(sp.fire) ?? 0;
+  const tarih = sp.tarih || isoDate(new Date());
+  let plan: Plan | null = null, err: string | null = null;
+  if (recipe && quantity != null) {
+    try {
+      if (Number.isNaN(quantity) || Number.isNaN(scrap)) throw new ProductionError("Miktarı sayı olarak yazın");
+      const date = parseDate(tarih);
+      if (!date) throw new ProductionError("Üretim tarihi geçerli değil");
+      plan = await planProduction(db, { recipeId: recipe.id, quantity, scrapQty: scrap, warehouseId: sp.depo || null, date });
+    } catch (e) {
+      if (e instanceof ProductionError) err = e.message; else throw e;
+    }
+  }
+  const whName = (id: string) => warehouses.find((w) => w.id === id)?.name ?? "—";
+  return (
+    <>
+      <PageHead title="Yeni üretim" sub={counter ? `Fiş numarası kayıtta verilir (sıradaki ${previewDocNo(counter)}).` : "Üretim fişi sayacı kapalı; Ayarlar > Belge numaraları."} />
+      <UretimNav active="/stok/uretim/yeni" />
+      <Card title="1. Reçete ve miktar">
+        {!recipes.length ? <Empty>Satırı olan, kullanımda bir reçete yok. <Link href="/stok/uretim/receteler">Reçete açın</Link>.</Empty> : (
+          <form action="/stok/uretim/yeni" className="form-grid">
+            <label className="f wide">Reçete<select name="recete" required defaultValue={recipe?.id ?? ""}><option value="" disabled>Seçin</option>{recipes.map((r) => <option key={r.id} value={r.id}>{r.code} · {r.product.name} ({qty(r.baseQty)} {r.product.unit?.name ?? "birim"} için)</option>)}</select></label>
+            <label className="f">Üretim miktarı<input name="miktar" inputMode="decimal" required defaultValue={sp.miktar ?? ""} /></label>
+            <label className="f">Mamul firesi<input name="fire" inputMode="decimal" placeholder="0" defaultValue={sp.fire ?? ""} /><span className="small muted">Üretilip kullanılamayan mamul; stoğa girmez</span></label>
+            <label className="f">Depo<select name="depo" defaultValue={sp.depo ?? ""}><option value="">Reçetedeki depo</option>{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select></label>
+            <label className="f">Üretim tarihi<input type="date" name="tarih" defaultValue={tarih} /></label>
+            <div className="f wide"><button>Maliyeti hesapla</button></div>
+          </form>
+        )}
+      </Card>
+      {err ? <div className="flash err">{err}</div> : null}
+      {plan ? (
+        <Card title={`2. Hesap: ${plan.recipe.productName} · ${qty(plan.quantity)} üretim, ${qty(plan.netQty)} net`}>
+          <Table head={["Malzeme / hizmet", "Depo", "Gerekli miktar", "Depoda", "Birim maliyet", "Maliyet", "Kaynak"]}>
+            {plan.lines.map((l) => (
+              <tr key={l.lineNo}>
+                <td>{l.name}{l.serviceId ? <> <Badge>Hizmet</Badge></> : null}{l.fixedQty ? <span className="small muted"> · sabit</span> : null}</td>
+                <td>{l.warehouseName ?? "—"}</td>
+                <td className="r">{qty(l.quantity)} {l.unit ?? ""}{l.scrapQty ? <div className="small muted">fire {qty(l.scrapQty)} dahil</div> : null}</td>
+                <td className="r">{l.available == null ? "—" : <>{qty(l.available)}{l.short ? <> <Badge kind="bad">Yetersiz</Badge></> : null}</>}</td>
+                <td className="r">{tl(l.unitCost)}</td>
+                <td className="r">{tl(l.amount)}</td>
+                <td className="small">{l.costSource === "NONE" ? <Badge kind="warn">maliyet yok</Badge> : COST_SOURCE[l.costSource]}</td>
+              </tr>
+            ))}
+          </Table>
+          <div className="kv" style={{ marginTop: 10 }}>
+            <span>Malzeme ve hizmet</span><b>{tl(plan.materialCost)}</b>
+            <span>Diğer maliyetler</span><b>{tl(plan.otherCost)}</b>
+            <span>Toplam maliyet</span><b>{tl(plan.totalCost)}</b>
+            <span>Net üretilen</span><b>{qty(plan.netQty)} ({whName(plan.warehouseId)} deposuna girer)</b>
+            <span>Birim maliyet</span><b>{tl(plan.unitCost)}</b>
+          </div>
+          <form action={createProduction} className="form-grid" style={{ marginTop: 12 }}>
+            <input type="hidden" name="recipeId" value={plan.recipe.id} />
+            <input type="hidden" name="quantity" value={String(plan.quantity)} />
+            <input type="hidden" name="scrapQty" value={String(plan.scrapQty)} />
+            <input type="hidden" name="warehouseId" value={plan.warehouseId} />
+            <input type="hidden" name="date" value={tarih} />
+            <label className="f wide">Açıklama<input name="note" maxLength={100} /></label>
+            {plan.shortCount ? <label className="f wide"><span><input type="checkbox" name="allowNegative" /> Yetersiz malzemeye rağmen üret (stok eksiye düşebilir)</span></label> : null}
+            <div className="f wide"><Submit confirm="Üretim kaydedilsin mi? Malzemeler depodan çıkacak, mamul depoya girecek.">Üretimi oluştur</Submit></div>
+          </form>
+        </Card>
+      ) : null}
+    </>
+  );
+}

@@ -447,6 +447,27 @@ Plan: `planlar/wolvox-uyarlama-plani.md`. Wolvox'un CARIHR mantığı: bakiye sa
 - Demo: açılış stoğu ürünün alış fiyatıyla maliyetli girilir; demo `db push` kullandığı için eski demo veritabanındaki alış hareketleri ve açılış stoğu `maliyet()` bölümünde doldurulur.
 - Yapılmadı: satışta maliyet / kâr hesabı, dövizli maliyet, FIFO.
 
+## Basit üretim, Wolvox uyarlaması 7. adım (2026-12-11)
+
+- Wolvox `BASIT_URETIM` reçeteyi ve fiili üretimi aynı tabloda `DURUMU` ile ayırıyor; burada iki tablo (`prisma/sql/0015_uretim.sql`):
+  `Recipe` + `RecipeLine` (reçete: mamul başına tek, `URETIM_KODU`, `MIKTARI`, `DIGER_MALIYETLER`, `DEPO_ADI`; satır: stok ya da hizmet `BLHZMKODU`,
+  `MIKTARI`, `FIRE_MIKTARI`, `SABIT_MIKTARMI`, `DEPO_ADI`, `FIYATI`) ve `Production` + `ProductionLine` (üretim fişi: `S_URETIM_MIKTARI`, `S_FIRE_MIKTARI`,
+  `S_NET_URETILEN`, `S_TPL_*` / `S_BRM_TOPLAM_MALIYET` karşılıkları; satırda gerekli miktar ve maliyet tutarı).
+- Hesap `lib/production.ts`: gerekli miktar = (miktar + fire) × üretim / reçete miktarı (sabit satırda çarpılmaz); malzeme maliyeti üretim tarihindeki
+  ağırlıklı ortalama maliyet, yoksa ürün kartındaki TL alış fiyatı; hizmet satırında reçetedeki birim bedel; diğer maliyetler reçete miktarı başına yazılıp
+  üretime göre çarpılır; birim maliyet = toplam / net üretilen. Wolvox'un `MALIYET_TIPI` seçenekleri ve diğer maliyetlerin neye bağlı olduğu şemadan
+  anlaşılmıyor (**doğrulanmadı**).
+- Stok: malzemeler `OUT` (birim maliyetle, ortalamayı değiştirmez), net mamul `IN` (birim üretim maliyetiyle, mamulün ortalamasına katılır), `refType='Production'`.
+  İptal fişi silmez, hareketleri aynı maliyetle ters yazar. Malzeme yetmiyorsa üretim durur; "stok eksiye düşebilir" kutusuyla yine de üretilir.
+- Belge no: Ayarlar > Belge numaraları "Üretim fişi" (UF00001...). Depo yalnız merkez / şube.
+- Ekranlar: Stok > Üretim (`/stok/uretim` fişler, `/stok/uretim/receteler`, `/stok/uretim/recete/[id]`, `/stok/uretim/yeni` önce hesap sonra kayıt, `/stok/uretim/[id]` fiş ve iptal);
+  stok hareketlerinde fişe bağlantı. Yetki `stock.manage`.
+- Silme: üretim yapılmış reçete silinemez (kullanımdan kaldırılır); reçetede ya da üretimde geçen ürün / hizmet silinince pasife alınır; toplu silmede "Ürünler" reçeteleri ve üretim fişlerini de siler.
+- Demo: "3'lü yedek filtre seti" (URT-SET3, diğer maliyetli) ve "5 aşamalı arıtma montaj kiti" (URT-KIT5, montaj hizmeti ve fireli musluk satırlı) reçeteleri;
+  fireli bir üretim, bir üretim ve bir iptal edilmiş üretim.
+- Yapılmadı: parçalama (`BASIT_URETIM_PRC*`, bir üründen çok ürün), seri / lot (`URETIM_SERILOT`), siparişten üretim (`SIPARISHR_URETIM_DETAY`),
+  sarf malzeme fişi (`SARFMLZM_FISI`), MRP (iş emri, operasyon, makine, fason).
+
 ## Atölye servisi ve dış servis, Wolvox uyarlaması 6. adım (2026-12-11)
 
 - İş emrine Wolvox `SERVIS` alanlarının karşılığı eklendi (`prisma/sql/0014_servis.sql`): geliş anı / teslim alan personel / getiren (`GELIS_*`),

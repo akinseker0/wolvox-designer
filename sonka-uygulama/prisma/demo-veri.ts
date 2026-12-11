@@ -13,6 +13,7 @@ import { syncCari } from "../lib/cari-core";
 import { quoteCalc } from "../lib/quoteCalc";
 import { postPurchaseCore } from "../lib/purchase";
 import { backfillPurchaseCosts } from "../lib/stock-cost";
+import { cancelProductionCore, planProduction, postProductionCore } from "../lib/production";
 
 const db = new PrismaClient();
 const GUN = 86400000;
@@ -35,6 +36,7 @@ async function main() {
   await alis();
   await maliyet();
   await servis();
+  await uretim();
 }
 
 /** Temel demo: müşteriler, ürünler, stok, iş emirleri, satışlar, tahsilatlar, teklifler, bakım. İş emri varsa atlanır. */
@@ -488,4 +490,65 @@ async function servis() {
     if (t.teslim != null) await olay(`Müşteriye teslim edildi · teslim alan ${t.getiren}`, gun(t.teslim, 14));
     await syncCari(db, "WorkOrder", wo.id);
   }
+}
+
+/** Basit üretim (Wolvox uyarlaması 7. adım): iki reçete (biri hizmet satırlı), iki üretim fişi (biri mamul fireli) ve bir iptal edilmiş üretim.
+ *  Mamuller yeni ürünler; malzemeler açılış stoğundaki filtreler. Reçete varsa atlanır. */
+async function uretim() {
+  if (await db.recipe.count()) return;
+  const admin = await db.user.findFirstOrThrow({ where: { role: { code: "SUPERADMIN" } }, orderBy: { createdAt: "asc" } });
+  const merkez = await db.warehouse.findFirst({ where: { type: "MERKEZ", isActive: true }, orderBy: { name: "asc" } });
+  const kod = async (c: string) => db.product.findFirst({ where: { code: c, deletedAt: null }, select: { id: true } });
+  const [sed, krb, mbr, tnk, msl] = await Promise.all(["FLT-SED", "FLT-KRB", "MBR-075", "TNK-012", "MSL-001"].map(kod));
+  if (!merkez || !sed || !krb || !mbr || !tnk || !msl) { console.log("Üretim örnekleri: malzeme ürünleri yok, atlandı"); return; }
+  const montaj = await db.service.findFirst({ where: { name: "Montaj" } }) ?? await db.service.findFirst();
+  const adet = await db.unit.findFirst({ where: { code: "C62" } });
+  const kat = await db.category.findFirst({ where: { name: "Filtre ve yedek parça" } });
+  const mamul = async (code: string, name: string, salePrice: number) =>
+    (await db.product.findFirst({ where: { code } })) ?? db.product.create({ data: { code, name, salePrice, unitId: adet?.id, categoryId: kat?.id, createdAt: gun(-20) } });
+  const set3 = await mamul("SET-003", "3'lü yedek filtre seti", 790);
+  const kit5 = await mamul("KIT-005", "5 aşamalı arıtma montaj kiti", 2900);
+
+  await db.recipe.create({
+    data: {
+      productId: set3.id, code: "URT-SET3", name: "3'lü yedek filtre seti", baseQty: 1, otherCosts: 12.5, warehouseId: merkez.id, note: "Ambalaj ve etiket diğer maliyette", createdById: admin.id, createdAt: gun(-20),
+      lines: { create: [{ lineNo: 1, productId: sed.id, quantity: 1 }, { lineNo: 2, productId: krb.id, quantity: 2 }] },
+    },
+  });
+  const kitRecete = await db.recipe.create({
+    data: {
+      productId: kit5.id, code: "URT-KIT5", name: "5 aşamalı arıtma montaj kiti", baseQty: 1, otherCosts: 0, warehouseId: merkez.id, createdById: admin.id, createdAt: gun(-20),
+      lines: {
+        create: [
+          { lineNo: 1, productId: sed.id, quantity: 1 }, { lineNo: 2, productId: krb.id, quantity: 2 }, { lineNo: 3, productId: mbr.id, quantity: 1 },
+          { lineNo: 4, productId: tnk.id, quantity: 1 }, { lineNo: 5, productId: msl.id, quantity: 1, scrapQty: 0.05 },
+          ...(montaj ? [{ lineNo: 6, serviceId: montaj.id, quantity: 1, unitPrice: 250 }] : []),
+        ],
+      },
+    },
+  });
+  const setRecete = await db.recipe.findUniqueOrThrow({ where: { code: "URT-SET3" } });
+
+  // Üretim tarihini kayıt anına da yazar (demo geçmişi okunaklı olsun).
+  const geriTarih = async (id: string, at: Date) => {
+    await db.production.update({ where: { id }, data: { createdAt: at } });
+    await db.stockMovement.updateMany({ where: { refType: "Production", refId: id }, data: { createdAt: at } });
+  };
+  const uret = async (recipeId: string, quantity: number, scrapQty: number, at: Date, note: string | null) => {
+    const plan = await planProduction(db, { recipeId, quantity, scrapQty, date: at });
+    if (plan.shortCount) { console.log(`Üretim örneği atlandı: ${plan.recipe.code} için malzeme yetmiyor`); return null; }
+    const r = await db.$transaction((tx) => postProductionCore(tx, { recipeId, quantity, scrapQty, date: at, note, userId: admin.id }));
+    await geriTarih(r.id, at);
+    return r;
+  };
+  await uret(setRecete.id, 10, 1, gun(-6, 11), "1 set ambalajda hasar gördü");
+  const iptal = await uret(kitRecete.id, 2, 0, gun(-5, 14), null);
+  if (iptal) {
+    const iptalAni = gun(-5, 16);
+    const once = await db.stockMovement.findMany({ where: { refType: "Production", refId: iptal.id }, select: { id: true } });
+    await db.$transaction((tx) => cancelProductionCore(tx, iptal.id, { userId: admin.id, note: "Miktar yanlış girildi" }));
+    await db.production.update({ where: { id: iptal.id }, data: { cancelledAt: iptalAni } });
+    await db.stockMovement.updateMany({ where: { refType: "Production", refId: iptal.id, id: { notIn: once.map((m) => m.id) } }, data: { createdAt: iptalAni } });
+  }
+  await uret(kitRecete.id, 3, 0, gun(-4, 15), "Kurulum ekibi için");
 }

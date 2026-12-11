@@ -79,6 +79,6 @@ export function SubTabs({ items, active }: { items: [string, string][]; active: 
   return <div className="tabs">{items.map(([href, label]) => <Link key={href} href={href} className={href === active ? "on" : ""}>{label}</Link>)}</div>;
 }
 export const CATALOG_TABS: [string, string][] = [["/urunler", "Ürün listesi"], ["/urunler/kategoriler", "Kategoriler"], ["/urunler/markalar", "Markalar"], ["/urunler/birimler", "Birimler"], ["/urunler/hizmetler", "Hizmetler"], ["/urunler/doviz-kuru", "Dolar kuru"]];
-export const STOCK_TABS: [string, string][] = [["/stok", "Stok durumu"], ["/stok/depolar", "Depolar"], ["/stok/toplu", "Toplu giriş / Excel"], ["/stok/hareketler", "Hareketler"], ["/stok/maliyet", "Maliyet"], ["/stok/partner", "Partner stoğu"], ["/stok/eksi", "Eksi stok / ödünç"]];
+export const STOCK_TABS: [string, string][] = [["/stok", "Stok durumu"], ["/stok/depolar", "Depolar"], ["/stok/toplu", "Toplu giriş / Excel"], ["/stok/hareketler", "Hareketler"], ["/stok/maliyet", "Maliyet"], ["/stok/uretim", "Üretim"], ["/stok/partner", "Partner stoğu"], ["/stok/eksi", "Eksi stok / ödünç"]];
 /** Stok sekmeleri: yalnız stock.manage olmayanlarda yönetim sayfaları gizlenir. */
-export const stockTabs = (manage: boolean): [string, string][] => STOCK_TABS.filter(([h]) => manage || !["/stok/depolar", "/stok/toplu", "/stok/eksi", "/stok/maliyet"].includes(h));
+export const stockTabs = (manage: boolean): [string, string][] => STOCK_TABS.filter(([h]) => manage || !["/stok/depolar", "/stok/toplu", "/stok/eksi", "/stok/maliyet", "/stok/uretim"].includes(h));
