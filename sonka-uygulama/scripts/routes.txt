@@ -6,6 +6,7 @@
 /musteriler/sorgula?q=örnek&tur=B
 /musteriler/yeni
 /musteriler/:customer
+/musteriler/:customer/cari
 /musteriler/:customer/duzenle
 /musteriler/harita
 /musteriler/toplu
@@ -75,6 +76,8 @@
 /finans/gunluk-kasa?tarih=2026-12-01
 /finans/gunluk-kasa/disa-aktar?tarih=2026-12-01
 /finans/alacaklar
+/finans/cari
+/finans/cari?kontrol=1&sifir=1
 /finans/alacaklar?tahsil=:wo
 /finans/hakedisler
 /finans/hakedisler?status=PENDING

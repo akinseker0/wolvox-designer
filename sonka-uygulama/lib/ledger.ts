@@ -4,6 +4,7 @@ import type { PaymentMethod, Prisma, StockMoveKind, StockOwner } from "@prisma/c
 import { db } from "./db";
 import { n } from "./format";
 import { UserError } from "./action";
+import { syncCari } from "./cari-core";
 
 type Tx = Prisma.TransactionClient;
 
@@ -136,6 +137,8 @@ const AUTO_SMS_TYPES = new Set(["Oluşturma", "Teknisyen atandı", "Ertelendi", 
 export async function woEvent(tx: Tx, workOrderId: string, userId: string | null, type: string, description?: string | null, data?: Prisma.InputJsonValue) {
   const wo = await tx.workOrder.findUnique({ where: { id: workOrderId }, select: { scheduledAt: true } });
   await tx.workOrderEvent.create({ data: { workOrderId, userId, type, description: description ?? null, plannedAt: wo?.scheduledAt ?? null, data } });
+  // İş emrindeki her değişiklik (durum, kalem, tahsilat, müşteri) olayla biter; cari satırları burada yeniden yazılır
+  await syncCari(tx, "WorkOrder", workOrderId);
   // İşlem kaydedildikten sonra otomatik SMS kuralı işlenir (geri alınan işlemin olayı hiç görünmez)
   if (AUTO_SMS_TYPES.has(type)) void import("./sms/auto").then((m) => m.kickAutoSms()).catch(() => undefined);
 }

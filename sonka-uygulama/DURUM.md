@@ -380,11 +380,29 @@ Depo boş bir klasöre yeniden indirildi; boş veritabanı → `db push` → `SE
 - Menü düzeni: simge seçimi (19), "Altına taşı", alt menülerin sırası / adı / gizlenmesi, favorilerin ayrı sırası, sürükle-bırak. Varsayılan menüde ayrı "Hakedişler" ana menüsü ve Teklifler, Satışlar, Projeler, Kiralama, Fatura alt menüleri var.
 - Geriye yalnız "Sisteme sor" yapay zeka yardımcısı kaldı (Anthropic paketi için onay bekleniyor).
 
+## Cari hesap, Wolvox uyarlaması 1. adım (2026-12-11)
+
+Plan: `planlar/wolvox-uyarlama-plani.md`. Wolvox'un CARIHR mantığı: bakiye saklanmaz, hareketlerin toplamıdır.
+
+| Parça | Durum | Not |
+|---|---|---|
+| `AccountMovement` tablosu, müşteri / tedarikçi türü | Çalışıyor | Adım `0009_cari-hesap.sql`. Borç, alacak, vade, döviz alanları (döviz alanları henüz ekrandan girilmiyor). Müşteri formunda "Cari türü": müşteri, tedarikçi ya da ikisi. |
+| Belgeden cari satırı | Çalışıyor | İş emri (Yapıldı / Tamamlandı tutarı borç, tahsilatlar alacak), müşterili satış, kiralama taksitleri (vade tarihli) ve tahsilatları, proje gelir kalemleri ve tahsilatları. Belge kaydedilince `lib/cari-core.ts` `syncCari` o belgenin satırlarını silip yeniden yazar (Wolvox ENTEGRASYON bağı). İş emrinde bu, her iş olayında (`woEvent`) olur. Açık hesap ödemesi ve geri alınan tahsilat sayılmaz. |
+| Elle hareket | Çalışıyor | Cari ekstrede açılış bakiyesi, borç / alacak dekontu (kasasız), belgeye bağlı olmayan tahsilat ve tedarikçiye ödeme (kasa veya banka hareketiyle). "Geri al" kasaya ters kayıt yazar. |
+| Ekranlar | Çalışıyor | Müşteri kartında cari bakiye ve "Cari ekstre"; `/musteriler/<id>/cari` (devreden, yürüyen bakiye, tarih süzgeci); Finans > Cari hesaplar (müşteri / tedarikçi süzgeci, belgelerle tutarlılık kontrolü, "Belgelerden yeniden yaz"). Yetkiler: `cari.view`, `cari.manage`. |
+| Silme | Çalışıyor | Cari hareketi olan müşteri silinmez; toplu silmede belgeyle birlikte satırları da gider. |
+| Henüz yok | Yok | Alış faturası ve masraf belgesinin cariye yazması (plan 4. adım), döviz kurlu hareket girişi, vade farkı / yaşlandırma raporu. |
+
+- Mevcut kurulumda ilk açılışta Finans > Cari hesaplar > "Belgelerden yeniden yaz" bir kez basılmalı (eski belgelerin satırları yazılır). Demo bunu kendisi yapar.
+- Çıkarım: kiralamada borç tarihi taksit vadesidir (Wolvox'ta vade tarihli cari satırı); iptal edilen sözleşme ve projede borç yazılmaz, alınmış tahsilat alacak olarak kalır.
+
 ## Demo modu (2026-12-11)
 
 - `npm run demo` / `demo-baslat.bat`: PostgreSQL kurmadan, gömülü veritabanıyla (`embedded-postgres`, devDependency) örnek verili demo.
   Ayarlar ve veritabanı `.demo/` altında (git-ignore). İlk açılışta tablo + seed + `prisma/demo-veri.ts`, kod değiştiyse derleme.
 - Örnek veri: 12 uydurma müşteri (adres, cihaz), 2 teknisyen, 8 ürün ve açılış stoğu, araç aktarımı, 13 iş emri (tüm durumlar),
   tahsilatlar (nakit/havale) kasa ve banka hareketiyle, hakedişler, merkeze teslim, giderler, 3 teklif, bakım hatırlatmaları.
+- `prisma/demo-veri.ts` her açılışta çalışır; bölümler kendi kaydı varsa atlanır, böylece yeni modüllerin örnekleri eski demo veritabanına da gelir.
+  Cari bölümü: 2 tedarikçi (biri hem müşteri), açılış bakiyeleri, borç dekontu, cari tahsilat, tedarikçiye nakit ödeme; belgelerin cari satırları.
 - Linux'ta (root dahil) denendi: ilk kurulum, giriş, sayfalar, Ctrl+C ile kapatma, yeniden açılış, açık kalan veritabanını yeniden kullanma, `--sifirla`.
   **Windows'ta henüz denenmedi.**

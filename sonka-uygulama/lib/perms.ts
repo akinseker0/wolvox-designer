@@ -75,6 +75,8 @@ export const PERM_GROUPS: PermGroup[] = [
     { key: "finance.allCash", label: "Tüm kasalar ve bankalar" },
     { key: "finance.ownCash", label: "Kendi kasası", T: true },
     { key: "finance.receivables", label: "Müşteri alacakları" },
+    { key: "cari.view", label: "Cari hesaplar", desc: "Müşteri ve tedarikçi bakiyeleri, cari ekstre" },
+    { key: "cari.manage", label: "Cari hareket gir", desc: "Açılış bakiyesi, borç / alacak dekontu, cari tahsilat ve tedarikçiye ödeme" },
     { key: "finance.payLink", label: "Online ödeme linki gönder" },
     { key: "finance.reports", label: "Raporlar", desc: "Günlük kasa, kâr/zarar, partner özeti, teknisyen performansı" },
     { key: "finance.incomeExpense", label: "Gelir / gider tablosu" },

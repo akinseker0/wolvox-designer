@@ -4,6 +4,7 @@ import { db } from "./db";
 import { can, type CurrentUser } from "./auth";
 import { UserError } from "./action";
 import { n, num, optNum, optStr, str, tl } from "./format";
+import { syncCari } from "./cari-core";
 import { cashMove, centerCashboxId, salePaid, techCashboxId, woEvent, woPaid } from "./ledger";
 import { canSee, EVENT, isOwnOpen, OPEN, scheduleMaintenance } from "./wo";
 import { saveUpload } from "./upload";
@@ -68,6 +69,7 @@ export async function finishWork(me: CurrentUser, fd: FormData): Promise<{ order
     if (saleCash > 0 && sale) {
       await tx.payment.create({ data: { saleId: sale.id, amount: saleCash, method: "CASH", cashboxId, createdById: me.id, note: `Satış #${sale.saleNo} · iş #${wo.orderNo} montajında nakit` } });
       await cashMove(tx, { cashboxId: cashboxId!, amount: saleCash, method: "CASH", kind: "TAHSILAT", refType: "Sale", refId: sale.id, note: `Satış #${sale.saleNo} tahsilat (iş #${wo.orderNo})`, userId: me.id });
+      await syncCari(tx, "Sale", sale.id);
     }
     await tx.workOrder.update({
       where: { id },

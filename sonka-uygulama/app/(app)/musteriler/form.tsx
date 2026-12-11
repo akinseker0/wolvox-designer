@@ -34,6 +34,13 @@ export async function CustomerForm({ action, c, back, phone, draft: d }: { actio
               {partners.map((p) => <option key={p.id} value={p.id}>{p.name} (partner)</option>)}
             </select>
           </F>
+          <F label="Cari türü">
+            <select name="cariType" defaultValue={v("cariType", !c ? "MUSTERI" : c.isSupplier ? (c.isCustomer ? "IKISI" : "TEDARIKCI") : "MUSTERI")}>
+              <option value="MUSTERI">Müşteri</option>
+              <option value="TEDARIKCI">Tedarikçi</option>
+              <option value="IKISI">Hem müşteri hem tedarikçi</option>
+            </select>
+          </F>
           <F label="Telefon"><input name="phone" placeholder="05xxxxxxxxx" defaultValue={v("phone", c?.phone ? "0" + c.phone : phone ? "0" + phone.replace(/^0/, "") : "")} /></F>
           <F label="İkinci telefon"><input name="phone2" placeholder="05xxxxxxxxx" defaultValue={v("phone2", c?.phone2 ? "0" + c.phone2 : "")} /></F>
           <F label="E-posta"><input name="email" type="email" defaultValue={v("email", c?.email ?? "")} /></F>

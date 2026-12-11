@@ -1,4 +1,5 @@
 "use server";
+import { syncCari } from "@/lib/cari-core";
 import { withFloor } from "@/lib/numbering";
 import { geocodeLater } from "@/lib/geocode";
 import { notifyAssigned, notifyCollector } from "@/lib/push";
@@ -748,6 +749,7 @@ export async function deleteWorkOrder(fd: FormData) {
       await undoMaintenance(tx, id, `İş #${wo.orderNo} silindi`);
       await tx.maintenanceReminder.updateMany({ where: { convertedWorkOrderId: id }, data: { status: "OPEN", convertedWorkOrderId: null } });
       await tx.workOrder.delete({ where: { id } });
+      await syncCari(tx, "WorkOrder", id);
     });
     for (const p of photos) await removeUpload(p.url);
     return wo;

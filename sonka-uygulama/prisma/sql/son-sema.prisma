@@ -156,35 +156,70 @@ model MenuLayout {
 // ───────────────────────── Müşteri ─────────────────────────
 
 model Customer {
-  id           String                @id @default(cuid())
-  customerNo   Int?                  @unique // müşteri no; kartta boş ("—") olabilir
-  name         String // ad soyad / unvan
-  isCompany    Boolean               @default(false) // [KOD]
-  partnerId    String? // null = kendi firmamızın müşterisi; dolu = partner müşterisi
-  partner      Partner?              @relation(fields: [partnerId], references: [id])
-  phone        String? // normalize saklanır (aramada boşluksuz eşleşme)
-  phone2       String?
-  email        String?
-  taxNumber    String?
-  taxOffice    String?
-  nationalId   String? // TC kimlik no
-  notesText    String?               @map("notes") // [KOD] form alanı adı notes (ilişki adıyla çakışmasın diye eşlendi)
-  addresses    CustomerAddress[]
-  devices      CustomerDevice[]
-  notes        CustomerNote[]
-  workOrders   WorkOrder[]
-  sales        Sale[]
-  rentals      RentalContract[]
-  projects     Project[]
-  reminders    MaintenanceReminder[]
-  tasks        Task[]
-  invoices     Invoice[]
-  calls        Call[]
-  createdAt    DateTime              @default(now())
-  deletedAt    DateTime?
-  companyTitle String? // [KOD] firma unvanı (isCompany ise)
-  quotes       Quote[] // [KOPYA]
-  paymentLinks PaymentLink[]
+  id               String                @id @default(cuid())
+  customerNo       Int?                  @unique // müşteri no; kartta boş ("—") olabilir
+  name             String // ad soyad / unvan
+  isCompany        Boolean               @default(false) // [KOD]
+  partnerId        String? // null = kendi firmamızın müşterisi; dolu = partner müşterisi
+  partner          Partner?              @relation(fields: [partnerId], references: [id])
+  phone            String? // normalize saklanır (aramada boşluksuz eşleşme)
+  phone2           String?
+  email            String?
+  taxNumber        String?
+  taxOffice        String?
+  nationalId       String? // TC kimlik no
+  notesText        String?               @map("notes") // [KOD] form alanı adı notes (ilişki adıyla çakışmasın diye eşlendi)
+  addresses        CustomerAddress[]
+  devices          CustomerDevice[]
+  notes            CustomerNote[]
+  workOrders       WorkOrder[]
+  sales            Sale[]
+  rentals          RentalContract[]
+  projects         Project[]
+  reminders        MaintenanceReminder[]
+  tasks            Task[]
+  invoices         Invoice[]
+  calls            Call[]
+  createdAt        DateTime              @default(now())
+  deletedAt        DateTime?
+  companyTitle     String? // [KOD] firma unvanı (isCompany ise)
+  quotes           Quote[] // [KOPYA]
+  paymentLinks     PaymentLink[]
+  // [WOLVOX] CARI kartındaki müşteri / tedarikçi ayrımı. Bir kart ikisi birden olabilir.
+  isCustomer       Boolean               @default(true)
+  isSupplier       Boolean               @default(false)
+  accountMovements AccountMovement[]
+}
+
+// [WOLVOX] CARIHR karşılığı: cari hesap hareketi. Bakiye saklanmaz, hareketlerin toplamıdır (borç − alacak).
+// auto=true satırlar belgeden (iş emri, satış, kiralama, proje) türetilir ve belge değişince lib/cari-core.ts
+// tarafından silinip yeniden yazılır (Wolvox'taki ENTEGRASYON bağının karşılığı). auto=false satırlar elle girilir
+// (açılış, dekont, cari tahsilat / ödeme).
+model AccountMovement {
+  id             String    @id @default(cuid())
+  customerId     String
+  customer       Customer  @relation(fields: [customerId], references: [id])
+  date           DateTime // işlem tarihi (Wolvox TARIHI)
+  dueDate        DateTime? // vade (Wolvox VADE_TARIHI)
+  debit          Decimal   @default(0) @db.Decimal(14, 2) // borç (Wolvox KPB_BTUT)
+  credit         Decimal   @default(0) @db.Decimal(14, 2) // alacak (Wolvox KPB_ATUT)
+  currency       String    @default("TRY") // Wolvox DOVIZ_BIRIMI
+  fxRate         Decimal?  @db.Decimal(14, 4) // Wolvox DOVIZ_KURU
+  fxDebit        Decimal?  @db.Decimal(14, 2) // Wolvox DVZ_BTUT
+  fxCredit       Decimal?  @db.Decimal(14, 2) // Wolvox DVZ_ATUT
+  kind           String // ACILIS, BORC_DEKONTU, ALACAK_DEKONTU, CARI_TAHSILAT, CARI_ODEME, IS_EMRI, IS_EMRI_TAHSILAT, SATIS, SATIS_TAHSILAT, KIRALAMA_TAKSIT, KIRALAMA_TAHSILAT, PROJE, PROJE_TAHSILAT
+  auto           Boolean   @default(false) // true = belgeden türetildi, elle silinemez
+  refType        String? // WorkOrder | Sale | RentalContract | Project (belge)
+  refId          String?
+  sourceId       String? // belgenin içindeki satır: Payment / RentalInstallment / RentalPayment / ProjectItem / ProjectCollection id
+  docNo          String? // ekranda görünen belge no (Wolvox EVRAK_NO)
+  note           String?
+  cashMovementId String? // elle tahsilat / ödemenin kasa hareketi
+  userId         String?
+  createdAt      DateTime  @default(now())
+
+  @@index([customerId, date])
+  @@index([refType, refId])
 }
 
 model CustomerAddress {

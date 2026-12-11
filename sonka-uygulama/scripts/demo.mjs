@@ -152,12 +152,14 @@ if (r.kod !== 0) { console.error(r.cikti.slice(-2000)); await kapat(1); }
 const yuklendi = path.join(demo, "veri-yuklendi");
 if (!existsSync(yuklendi)) {
   yaz("• Örnek veriler yükleniyor");
-  for (const f of ["prisma/seed.ts", "prisma/demo-veri.ts"]) {
-    r = await calistir(f, [bin("tsx", "dist", "cli.mjs"), f]);
-    if (r.kod !== 0) { console.error(r.cikti.slice(-2000)); await kapat(1); }
-  }
-  writeFileSync(yuklendi, new Date().toISOString());
+  r = await calistir("prisma/seed.ts", [bin("tsx", "dist", "cli.mjs"), "prisma/seed.ts"]);
+  if (r.kod !== 0) { console.error(r.cikti.slice(-2000)); await kapat(1); }
 }
+// Demo verisi her açılışta çalışır; her bölüm kendi kaydı varsa atlanır. Böylece sonradan eklenen modüllerin
+// (cari hesap, fatura, üretim...) örnekleri daha önce kurulmuş demo veritabanına da gelir.
+r = await calistir("prisma/demo-veri.ts", [bin("tsx", "dist", "cli.mjs"), "prisma/demo-veri.ts"]);
+if (r.kod !== 0) { console.error(r.cikti.slice(-2000)); await kapat(1); }
+if (!existsSync(yuklendi)) writeFileSync(yuklendi, new Date().toISOString());
 
 // ── Derleme: yalnız ilk açılışta veya kod değiştiyse ──
 function enYeni(p) {

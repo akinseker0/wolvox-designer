@@ -27,7 +27,17 @@ function customerFields(fd: FormData) {
     taxOffice: optStr(fd, "taxOffice"),
     nationalId: optStr(fd, "nationalId"),
     notesText: optStr(fd, "notes"),
+    ...cariType(fd),
   };
+}
+
+/** [WOLVOX] Cari türü: müşteri, tedarikçi ya da ikisi. Alan formda yoksa kayıttaki değer korunur. */
+function cariType(fd: FormData): { isCustomer?: boolean; isSupplier?: boolean } {
+  const t = str(fd, "cariType");
+  if (t === "TEDARIKCI") return { isCustomer: false, isSupplier: true };
+  if (t === "IKISI") return { isCustomer: true, isSupplier: true };
+  if (t === "MUSTERI") return { isCustomer: true, isSupplier: false };
+  return {};
 }
 
 /** Aynı telefonda başka müşteri var mı (Sonka'da kırmızı uyarı) */
@@ -85,7 +95,7 @@ export async function updateCustomer(fd: FormData) {
     return (await tx.customerAddress.create({ data: { ...addr, customerId: id, isPrimary: true } })).id;
   });
   geocodeLater([addrId]);
-  const labels = { name: "Ad soyad", phone: "Telefon", phone2: "İkinci telefon", email: "E-posta", partnerId: "Müşteri grubu", taxNumber: "Vergi no", taxOffice: "Vergi dairesi", nationalId: "TC kimlik no", notesText: "Not", isCompany: "Kurumsal", companyTitle: "Firma unvanı" };
+  const labels = { name: "Ad soyad", phone: "Telefon", phone2: "İkinci telefon", email: "E-posta", partnerId: "Müşteri grubu", taxNumber: "Vergi no", taxOffice: "Vergi dairesi", nationalId: "TC kimlik no", notesText: "Not", isCompany: "Kurumsal", companyTitle: "Firma unvanı", isCustomer: "Müşteri", isSupplier: "Tedarikçi" };
   await audit(me, "UPDATE", "Customer", { entityId: id, label: f.name, customerId: id, changes: diff(before as never, f, labels) });
   return done("Müşteri güncellendi", `/musteriler/${id}`);
 }
@@ -96,10 +106,10 @@ export async function updateCustomer(fd: FormData) {
 export async function deleteCustomer(fd: FormData) {
   const me = await requirePerm("customers.delete");
   const id = str(fd, "id");
-  const c = await db.customer.findUnique({ where: { id }, include: { _count: { select: { workOrders: true, sales: true, rentals: true, projects: true, quotes: true, invoices: true, paymentLinks: true } } } });
+  const c = await db.customer.findUnique({ where: { id }, include: { _count: { select: { workOrders: true, sales: true, rentals: true, projects: true, quotes: true, invoices: true, paymentLinks: true, accountMovements: true } } } });
   if (!c || c.deletedAt) return fail("Müşteri bulunamadı");
   const k = c._count;
-  const why = [k.workOrders && `${k.workOrders} iş emri`, k.sales && `${k.sales} satış`, k.rentals && `${k.rentals} kiralama`, k.projects && `${k.projects} proje`, k.quotes && `${k.quotes} teklif`, k.invoices && `${k.invoices} fatura`, k.paymentLinks && `${k.paymentLinks} ödeme linki`].filter(Boolean);
+  const why = [k.workOrders && `${k.workOrders} iş emri`, k.sales && `${k.sales} satış`, k.rentals && `${k.rentals} kiralama`, k.projects && `${k.projects} proje`, k.quotes && `${k.quotes} teklif`, k.invoices && `${k.invoices} fatura`, k.paymentLinks && `${k.paymentLinks} ödeme linki`, k.accountMovements && `${k.accountMovements} cari hareket`].filter(Boolean);
   if (why.length) return fail(`Bu müşterinin ${why.join(", ")} kaydı var; silinemez (kasa, belge ve hakediş bütünlüğü).`);
   await attempt(async () => {
     await db.$transaction([

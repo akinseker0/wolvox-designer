@@ -2,9 +2,11 @@
 // Yalnız demo modunda çalışır (scripts/demo.mjs, seed.ts SEED_DEMO=1 ile çalıştıktan sonra). Hiçbir kayıt gerçek değildir:
 // adlar uydurma, telefonlar 555 010 xx xx biçiminde, e-postalar example.com.
 // Uygulamanın kuralı korunur: para CashMovement/Payment, stok StockMovement/StockLevel ile yazılır.
-// İş emri varsa hiçbir şey yapmaz (iki kez çalıştırmak kayıt çoğaltmaz).
+// Bölümler ayrı ayrı tekrar çalıştırılabilir: her bölüm kendi kaydı varsa atlanır (iki kez çalıştırmak kayıt çoğaltmaz).
+// scripts/demo.mjs bu dosyayı her açılışta çalıştırır; böylece sonradan eklenen modüllerin örnekleri eski demo veritabanına da gelir.
 import { PrismaClient, type PaymentMethod, type StockMoveKind, type WorkOrderStatus } from "@prisma/client";
 import bcrypt from "bcryptjs";
+import { rebuildAllCari } from "../lib/cari-core";
 
 const db = new PrismaClient();
 const GUN = 86400000;
@@ -19,7 +21,13 @@ async function stok(productId: string, warehouseId: string, quantity: number, ki
 }
 
 async function main() {
-  if ((await db.workOrder.count()) > 0) { console.log("Demo verisi zaten var, atlandı"); return; }
+  await temel();
+  await cari();
+}
+
+/** Temel demo: müşteriler, ürünler, stok, iş emirleri, satışlar, tahsilatlar, teklifler, bakım. İş emri varsa atlanır. */
+async function temel() {
+  if ((await db.workOrder.count()) > 0) { console.log("Temel demo verisi zaten var, atlandı"); return; }
 
   const branch = await db.branch.findFirstOrThrow({ where: { isMain: true } });
   const admin = await db.user.findFirstOrThrow({ where: { role: { code: "SUPERADMIN" } }, orderBy: { createdAt: "asc" } });
@@ -208,6 +216,42 @@ async function main() {
   }
 
   console.log(`Demo verisi: ${musteri.length} müşteri, ${isler.length} iş emri, ${Object.keys(urun).length} ürün, ${teklifler.length} teklif`);
+}
+
+/** [WOLVOX] Cari hesap örnekleri: iki tedarikçi, açılış bakiyeleri, dekont, cari tahsilat ve tedarikçiye ödeme.
+ *  Belgeden gelen cari satırları (iş emri, satış, kiralama, proje) hiç yazılmamışsa belgelerden yazılır. */
+async function cari() {
+  if ((await db.accountMovement.count({ where: { auto: true } })) === 0) {
+    const n = await rebuildAllCari(db);
+    console.log(`Cari: ${n} belgeden cari satırları yazıldı`);
+  }
+  if (await db.customer.findFirst({ where: { name: "Akuamax Filtre Tedarik Ltd. Şti." }, select: { id: true } })) { console.log("Cari örnekleri zaten var, atlandı"); return; }
+  const admin = await db.user.findFirstOrThrow({ where: { role: { code: "SUPERADMIN" } }, orderBy: { createdAt: "asc" } });
+  const merkezKasa = await db.cashbox.findFirstOrThrow({ where: { type: "CENTER" } });
+  const sonNo = (await db.customer.aggregate({ _max: { customerNo: true } }))._max.customerNo ?? 0;
+  const ted1 = await db.customer.create({ data: { customerNo: sonNo + 1, name: "Akuamax Filtre Tedarik Ltd. Şti.", isCompany: true, companyTitle: "Akuamax Filtre Tedarik Ltd. Şti.", phone: "5550109001", email: "satis@example.com", isCustomer: false, isSupplier: true, notesText: "Demo tedarikçi: cihaz ve filtre alımı", createdAt: gun(-60) } });
+  const ted2 = await db.customer.create({ data: { customerNo: sonNo + 2, name: "Saflık Yedek Parça", isCompany: true, companyTitle: "Saflık Yedek Parça", phone: "5550109002", email: "parca@example.com", isCustomer: true, isSupplier: true, notesText: "Demo: hem tedarikçi hem müşteri", createdAt: gun(-50) } });
+  const ilk = await db.customer.findFirst({ where: { partnerId: null, isSupplier: false, deletedAt: null }, orderBy: { customerNo: "asc" } });
+
+  const hareket = async (customerId: string, kind: string, tutar: number, yon: "BORC" | "ALACAK", tarih: Date, note: string, kasa?: { cashboxId?: string; bankAccountId?: string; method: PaymentMethod }) => {
+    let cashMovementId: string | null = null;
+    if (kasa) {
+      const cm = await db.cashMovement.create({ data: { cashboxId: kasa.cashboxId ?? null, bankAccountId: kasa.bankAccountId ?? null, amount: kind === "CARI_TAHSILAT" ? tutar : -tutar, method: kasa.method, kind: kind === "CARI_TAHSILAT" ? "TAHSILAT" : "CARI_ODEME", refType: "AccountMovement", note, userId: admin.id, createdAt: tarih } });
+      cashMovementId = cm.id;
+    }
+    const m = await db.accountMovement.create({ data: { customerId, date: tarih, debit: yon === "BORC" ? tutar : 0, credit: yon === "ALACAK" ? tutar : 0, kind, auto: false, note, cashMovementId, userId: admin.id, createdAt: tarih } });
+    if (cashMovementId) await db.cashMovement.update({ where: { id: cashMovementId }, data: { refId: m.id } });
+  };
+  // Tedarikçiye borcumuz (alacak yönü), sonra kasadan kısmi ödeme
+  await hareket(ted1.id, "ACILIS", 18500, "ALACAK", gun(-40), "Eski sistemden devreden borcumuz");
+  await hareket(ted1.id, "CARI_ODEME", 5000, "BORC", gun(-12, 14), "Akuamax'a nakit ödeme", { cashboxId: merkezKasa.id, method: "CASH" });
+  await hareket(ted2.id, "ACILIS", 6200, "ALACAK", gun(-35), "Eski sistemden devreden borcumuz");
+  await hareket(ted2.id, "BORC_DEKONTU", 750, "BORC", gun(-6, 11), "Arızalı membran iadesi bedeli");
+  if (ilk) {
+    await hareket(ilk.id, "ACILIS", 2400, "BORC", gun(-60), "Eski sistemden devreden alacak");
+    await hareket(ilk.id, "CARI_TAHSILAT", 1000, "ALACAK", gun(-5, 16), "Devreden alacaktan nakit", { cashboxId: merkezKasa.id, method: "CASH" });
+  }
+  console.log("Cari örnekleri: 2 tedarikçi, açılış bakiyeleri, dekont, tahsilat ve ödeme");
 }
 
 main().then(() => db.$disconnect()).catch(async (e) => { console.error(e); await db.$disconnect(); process.exit(1); });

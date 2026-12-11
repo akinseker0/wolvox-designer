@@ -1,5 +1,6 @@
 "use server";
 import { notifyAssigned } from "@/lib/push";
+import { syncCari } from "@/lib/cari-core";
 import type { PaymentMethod } from "@prisma/client";
 import { db } from "@/lib/db";
 import { assertQtys } from "@/lib/units";
@@ -25,6 +26,7 @@ async function writePayment(tx: Parameters<Parameters<typeof db.$transaction>[0]
   const target = p.method === "CASH" ? { cashboxId: await centerCashboxId(tx) } : await paymentTarget(tx, p.method, { userId, isTechnician: false, posDeviceId: p.posDeviceId, bankId: p.bankId });
   await tx.payment.create({ data: { saleId, amount: p.amount, method: p.method, cashboxId: target.cashboxId ?? null, posDeviceId: p.method === "CARD" ? p.posDeviceId ?? null : null, bankAccountId: target.bankAccountId ?? null, note: note ?? null, createdById: userId } });
   await cashMove(tx, { ...target, amount: p.amount, method: p.method, kind: "TAHSILAT", refType: "Sale", refId: saleId, note: `Satış #${saleNo}`, userId });
+  await syncCari(tx, "Sale", saleId);
 }
 
 function checkPays(pays: InPay[]) {
@@ -94,6 +96,7 @@ export async function completeSale(fd: FormData) {
       }
       if (sellerBonus) await tx.earning.create({ data: { type: "SATICI_PRIMI", userId: me.id, saleId: created.id, amount: sellerBonus, note: `Satış #${created.saleNo} · satıcı primi` } });
       if (productBonus) await tx.earning.create({ data: { type: "SATIS_PRIMI", userId: me.id, saleId: created.id, amount: productBonus, note: `Satış #${created.saleNo} · primli ürün` } });
+      await syncCari(tx, "Sale", created.id);
       return created;
     });
     await audit(me, "CREATE", "Sale", { entityId: sale.id, label: `Satış #${sale.saleNo}`, customerId: customer?.id ?? null });
@@ -142,6 +145,7 @@ export async function cancelSale(fd: FormData) {
       // Kesilmemiş fatura işareti ve bu satışa bağlı taslak fatura kalkar (kesilmiş fatura ayrıca iptal / iade edilir)
       await tx.sale.update({ where: { id: sale.id }, data: { cancelledAt: new Date(), cancelReason: reason, ...(sale.invoiceStatus === "PENDING" ? { invoiceStatus: "NONE" } : {}) } });
       await tx.invoice.updateMany({ where: { saleId: sale.id, status: "DRAFT" }, data: { status: "CANCELLED" } });
+      await syncCari(tx, "Sale", sale.id);
     });
     await audit(me, "UPDATE", "Sale", { entityId: sale.id, label: `Satış #${sale.saleNo} iptal`, customerId: sale.customerId, changes: [{ field: "cancelReason", label: "İptal nedeni", before: null, after: reason + (paidEarn ? " (ödenmiş prim geri alınmadı)" : "") }] });
   });

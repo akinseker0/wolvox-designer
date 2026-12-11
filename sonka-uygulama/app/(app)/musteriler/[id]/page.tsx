@@ -4,6 +4,7 @@ import { requirePerm, can } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { sellers } from "@/lib/wo";
 import { receivables } from "@/lib/ledger";
+import { cariText, customerBalance } from "@/lib/cari-core";
 import { addMonths, d, dt, isoDate, n, showPhone, tl } from "@/lib/format";
 import { getSetting } from "@/lib/settings";
 import { PageHead, Card, Table, WoBadge, Empty, Badge, F } from "@/components/ui";
@@ -49,12 +50,13 @@ export default async function MusteriKarti({ params, searchParams }: { params: P
     },
   });
   if (!c || c.deletedAt) notFound();
-  const [company, rec, products, users, services] = await Promise.all([
+  const [company, rec, products, users, services, cari] = await Promise.all([
     getSetting<string>("companyName", "Firma"),
     receivables({ customerId: id }),
     db.product.findMany({ where: { deletedAt: null }, select: { name: true }, take: 500 }),
     sellers([u.id]),
     db.service.findMany({ where: { active: true }, select: { id: true, name: true, maintenanceMonths: true }, orderBy: { name: "asc" } }),
+    can(u, "cari.view") ? customerBalance(db, id) : null,
   ]);
   const prim = c.addresses.find((a) => a.isPrimary) ?? c.addresses[0];
   const lastWo = c.workOrders[0];
@@ -112,6 +114,8 @@ export default async function MusteriKarti({ params, searchParams }: { params: P
             <div>Toplam iş emri</div><div>{c.workOrders.length}</div>
             <div>Son iş emri</div><div>{lastWo ? d(lastWo.createdAt) : "—"}</div>
             <div>Kalan alacak</div><div>{tl(rec.total)}</div>
+            {cari ? <><div>Cari bakiye</div><div><Link href={`/musteriler/${c.id}/cari`}>{cariText(cari.balance)}</Link>{cari.future ? <span className="small muted"> · ileri tarihli {tl(cari.future)}</span> : null}</div></> : null}
+            <div>Cari türü</div><div>{c.isSupplier ? (c.isCustomer ? "Müşteri ve tedarikçi" : "Tedarikçi") : "Müşteri"}</div>
             <div>Cihaz sayısı</div><div>{c.devices.length}</div>
             <div>Notlar</div><div>{c.notesText ?? "—"}</div>
           </div>
@@ -120,6 +124,7 @@ export default async function MusteriKarti({ params, searchParams }: { params: P
           {can(u, "customers.edit") ? <Link className="btn" href={`/musteriler/${c.id}/duzenle`}>Müşteriyi Düzenle</Link> : null}
           {can(u, "workorders.create") ? <Link className="btn primary" href={`/is-emirleri/yeni?customerId=${c.id}`}>Yeni İş Emri</Link> : null}
           {can(u, "sales.pos") && !c.deletedAt ? <Link className="btn" href={`/satis/yeni?customerId=${c.id}`}>Satış yap</Link> : null}
+          {cari ? <Link className="btn" href={`/musteriler/${c.id}/cari`}>Cari ekstre</Link> : null}
           <a className="btn" href="#is-emirleri">İş Emirleri</a>
           <a className="btn" href="#periyodik-bakim">Periyodik Bakım</a>
           <a className="btn" href="#gorevler">Görevler</a>

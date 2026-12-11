@@ -4,6 +4,7 @@ import "server-only";
 import type { Prisma } from "@prisma/client";
 import { db } from "./db";
 import type { SeqKey } from "./numbering";
+import { dropCari } from "./cari-core";
 
 type Tx = Prisma.TransactionClient;
 export type GroupKey = "isemirleri" | "musteriler" | "satislar" | "urunler" | "teklifler" | "kasa" | "sms";
@@ -18,6 +19,7 @@ export type Group = {
 async function deleteWorkOrders(tx: Tx, where: Prisma.WorkOrderWhereInput = {}) {
   const ids = (await tx.workOrder.findMany({ where, select: { id: true } })).map((w) => w.id);
   if (!ids.length) return 0;
+  await dropCari(tx, "WorkOrder", ids);
   await tx.payment.updateMany({ where: { workOrderId: { in: ids } }, data: { workOrderId: null } });
   await tx.earning.updateMany({ where: { workOrderId: { in: ids } }, data: { workOrderId: null } });
   return (await tx.workOrder.deleteMany({ where: { id: { in: ids } } })).count;
@@ -26,6 +28,7 @@ async function deleteWorkOrders(tx: Tx, where: Prisma.WorkOrderWhereInput = {}) 
 async function deleteSales(tx: Tx, where: Prisma.SaleWhereInput = {}) {
   const ids = (await tx.sale.findMany({ where, select: { id: true } })).map((s) => s.id);
   if (!ids.length) return 0;
+  await dropCari(tx, "Sale", ids);
   await tx.payment.updateMany({ where: { saleId: { in: ids } }, data: { saleId: null } });
   await tx.earning.updateMany({ where: { saleId: { in: ids } }, data: { saleId: null } });
   return (await tx.sale.deleteMany({ where: { id: { in: ids } } })).count;
@@ -48,14 +51,14 @@ export const GROUPS: Group[] = [
     key: "musteriler", title: "Müşteriler", desc: "Tüm müşteriler (partner müşterileri dahil); bağlı iş emirleri, satışlar, kiralamalar, projeler ve bakım hatırlatmaları da silinir", seq: ["customerNo", "orderNo", "saleNo", "contractNo"],
     count: () => db.customer.count(),
     preview: async () => {
-      const [c, a, w, s, r, p, m, l, q, t] = await Promise.all([
+      const [c, a, w, s, r, p, m, l, q, t, am] = await Promise.all([
         db.customer.count(), db.customerAddress.count(), db.workOrder.count(), db.sale.count({ where: { customerId: { not: null } } }),
-        db.rentalContract.count(), db.project.count(), db.maintenanceReminder.count(), db.paymentLink.count(), db.quote.count({ where: { customerId: { not: null } } }), db.task.count({ where: { customerId: { not: null } } }),
+        db.rentalContract.count(), db.project.count(), db.maintenanceReminder.count(), db.paymentLink.count(), db.quote.count({ where: { customerId: { not: null } } }), db.task.count({ where: { customerId: { not: null } } }), db.accountMovement.count(),
       ]);
       return {
         deleted: [
           { label: "Müşteri", count: c }, { label: "Adres", count: a }, { label: "İş emri", count: w }, { label: "Müşterili satış", count: s },
-          { label: "Kiralama sözleşmesi", count: r }, { label: "Proje", count: p }, { label: "Bakım hatırlatması", count: m }, { label: "Ödeme bağlantısı", count: l },
+          { label: "Kiralama sözleşmesi", count: r }, { label: "Proje", count: p }, { label: "Bakım hatırlatması", count: m }, { label: "Ödeme bağlantısı", count: l }, { label: "Cari hareket", count: am },
         ],
         kept: [`${q} teklif, ${t} görev, faturalar ve arama kayıtları kalır; müşteri bağlantıları kaldırılır.`, "Perakende (müşterisiz) satışlar kalır.", KEPT_MONEY, PHOTOS],
       };
@@ -72,6 +75,7 @@ export const GROUPS: Group[] = [
       await tx.invoice.updateMany({ where: { customerId: { not: null } }, data: { customerId: null } });
       await tx.call.updateMany({ where: { customerId: { not: null } }, data: { customerId: null } });
       await tx.smsLog.updateMany({ where: { customerId: { not: null } }, data: { customerId: null } });
+      await tx.accountMovement.deleteMany({}); // cari hareketler müşteriyle birlikte gider (kasa hareketleri kalır)
       return (await tx.customer.deleteMany({})).count;
     },
   },
