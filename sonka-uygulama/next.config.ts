@@ -1,3 +1,4 @@
+import path from "node:path";
 import type { NextConfig } from "next";
 
 const dev = process.env.NODE_ENV !== "production";
@@ -32,6 +33,9 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // cPanel (Passenger) için: `npm run paket` bu çıktıdan yüklenecek klasörü hazırlar (README → cPanel).
+  output: "standalone",
+  outputFileTracingRoot: path.join(__dirname),
   experimental: { serverActions: { bodySizeLimit: "8mb" } }, // iş emri fotoğrafları
   // pdfkit kendi yazı tipi dosyalarını diskten okur; paketlenmeden node_modules'tan yüklenmeli.
   serverExternalPackages: ["pdfkit", "web-push"],

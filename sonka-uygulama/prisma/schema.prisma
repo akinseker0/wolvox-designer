@@ -19,6 +19,8 @@
 
 generator client {
   provider = "prisma-client-js"
+  // native: kendi bilgisayarınız. Diğerleri cPanel sunucuları (CloudLinux 7/8/9 = rhel, Ubuntu/Debian = debian).
+  binaryTargets = ["native", "rhel-openssl-1.0.x", "rhel-openssl-1.1.x", "rhel-openssl-3.0.x", "debian-openssl-1.1.x", "debian-openssl-3.0.x"]
 }
 
 datasource db {

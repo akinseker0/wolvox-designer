@@ -51,7 +51,10 @@ async function main() {
 
   const email = (process.env.SEED_ADMIN_EMAIL || "admin@ornek.local").toLowerCase();
   const password = process.env.SEED_ADMIN_PASSWORD || "degistir-12345678";
-  if (!(await db.user.findUnique({ where: { email } }))) {
+  // İlk yönetici yalnız hiç süperadmin yokken açılır (sonraki kurulum/güncellemelerde varsayılan hesap geri gelmesin).
+  if (!(await db.user.findUnique({ where: { email } })) && (await db.user.count({ where: { roleId: superRole.id } })) === 0) {
+    if (process.env.NODE_ENV === "production" && (!process.env.SEED_ADMIN_PASSWORD || password.length < 10 || password === "degistir-12345678"))
+      throw new Error("İlk yönetici için .env'de SEED_ADMIN_EMAIL ve en az 10 karakterlik SEED_ADMIN_PASSWORD girin (örnekteki şifre kabul edilmez).");
     await db.user.create({ data: { name: "Yönetici", email, passwordHash: await bcrypt.hash(password, 10), roleId: superRole.id, branchId: branch.id } });
     console.log(`Süperadmin oluşturuldu: ${email}`);
   }

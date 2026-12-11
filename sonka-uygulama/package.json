@@ -12,7 +12,9 @@
     "db:migrate": "prisma migrate dev",
     "db:seed": "tsx prisma/seed.ts",
     "db:reset": "prisma db push --force-reset && tsx prisma/seed.ts",
-    "postinstall": "prisma generate"
+    "postinstall": "prisma generate",
+    "db:adim": "node scripts/db-adim.mjs",
+    "paket": "next build && node scripts/paket.mjs"
   },
   "dependencies": {
     "@prisma/client": "6.19.3",

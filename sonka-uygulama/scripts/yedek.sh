@@ -2,7 +2,7 @@
 # Gece yedeği (cPanel → Cron Jobs). Örnek, her gece 03:15:
 #   15 3 * * * cd $HOME/sonka-uygulama && bash scripts/yedek.sh >> $HOME/sonka-yedek/yedek.log 2>&1
 # .env'den okunur: DATABASE_URL, isteğe bağlı BACKUP_DIR (varsayılan ~/sonka-yedek), BACKUP_KEEP_DAYS (varsayılan 14),
-# BACKUP_PASSWORD (doluysa yedekler openssl ile şifrelenir), UPLOAD_DIR (fotoğraflar; varsayılan ./uploads), PG_DUMP_PATH.
+# BACKUP_PASSWORD (doluysa yedekler openssl ile şifrelenir), UPLOAD_DIR (fotoğraflar; varsayılan cPanel paketinde ./dosyalar, yoksa ./uploads), PG_DUMP_PATH.
 # Geri yükleme: pg_restore --clean --no-owner -d <veritabanı> sonka-....dump   (şifreliyse önce: openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in X.enc -out X)
 set -euo pipefail
 umask 077
@@ -12,7 +12,7 @@ DB_URL="${DATABASE_URL:-$(getenv DATABASE_URL)}"
 DIR="${BACKUP_DIR:-$(getenv BACKUP_DIR)}"; DIR="${DIR:-$HOME/sonka-yedek}"
 KEEP="${BACKUP_KEEP_DAYS:-$(getenv BACKUP_KEEP_DAYS)}"; KEEP="${KEEP:-14}"
 PASS="${BACKUP_PASSWORD:-$(getenv BACKUP_PASSWORD)}"
-UPL="${UPLOAD_DIR:-$(getenv UPLOAD_DIR)}"; UPL="${UPL:-./uploads}"
+UPL="${UPLOAD_DIR:-$(getenv UPLOAD_DIR)}"; if [ -z "$UPL" ]; then if [ -d ./dosyalar ]; then UPL=./dosyalar; else UPL=./uploads; fi; fi
 PGD="${PG_DUMP_PATH:-$(getenv PG_DUMP_PATH)}"; PGD="${PGD:-pg_dump}"
 [ -n "$DB_URL" ] || { echo "DATABASE_URL yok"; exit 1; }
 mkdir -p "$DIR"
