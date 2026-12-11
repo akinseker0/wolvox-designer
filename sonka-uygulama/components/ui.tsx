@@ -61,7 +61,7 @@ export const WO_STATUS: Record<string, string> = {
   CENTER: "Merkez", ASSIGNED: "Atanan", DONE: "Yapıldı", COMPLETED: "Tamamlanan", CANCELLED: "İptal", POSTPONED: "Ertelenen",
 };
 export const INVOICE_FLAG: Record<string, string> = { NONE: "Yok", PENDING: "Kesilecek", SENT: "Cihazda", ISSUED: "Kesildi" };
-export const PAY_METHOD: Record<string, string> = { CASH: "Nakit", CARD: "Kredi kartı", TRANSFER: "Havale / EFT", OPEN: "Açık hesap" };
+export const PAY_METHOD: Record<string, string> = { CASH: "Nakit", CARD: "Kredi kartı", TRANSFER: "Havale / EFT", OPEN: "Açık hesap", OTHER: "Diğer" };
 export const PHOTO_TYPE: Record<string, string> = { INSTALL: "Kurulum", MOUNT: "Montaj", FILTER: "Filtre değişimi", OTHER: "Diğer" };
 
 export function WoBadge({ status }: { status: string }) {

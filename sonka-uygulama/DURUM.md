@@ -260,3 +260,9 @@ Depo boş bir klasöre yeniden indirildi; boş veritabanı → `db push` → `SE
 - Excel sayımı / girişi dosyadaki "Sahibi" sütununu okur ("<Firma> malı", "<Partner> malı"); boşsa formdaki sahip. Tanınmayan sahip varsa dosya hiç işlenmez.
 - Ödünç: eksi stoktan elle açılan ödüncün iki stok bacağı ödünç kaydına bağlanır (elle değil), Hareketler'de tek tek silinmez; "Geri al" iki bacağı birlikte geri alıp kaydı siler. Ödünç kapatma bacakları da kayda bağlı. Ödünç eksiyi doğuran son iş emrine bağlanır. Eski (bağsız) ödünç bacakları aynı anda yazılan iki LOAN hareketinden bulunur.
 - Partner stoğu: kırmızı borç tablosu (ürün, borç adedi, kullanıldığı işler), her depo / teknisyen aracı için Alınan, Verilen, İşte kullanılan, Elde duran, Borç tabloları; `/stok/partner/disa-aktar` Excel çıktısı.
+
+## Orta grup finans
+- Ödeme türüne "Diğer" eklendi (açıklama zorunlu; nakit gibi teknisyen ya da merkez kasasına yazılır). Sunucuda `prisma/sql/0005_diger-odeme.sql` çalıştırılmalı.
+- Alacaklar: "Açık ödeme linkleri" bölümü gerçek linkleri listeler, bekleyen linkte "İptal" var.
+- Alacaklar: müşteri ve iş satırlarında seçim; seçilenleri teknisyene "Tahsilata gönder" (bildirim gider, teknisyen /saha'da "Tahsilat bekleyenler" listesinde görür ve tahsilatı kendisi alır; tamamı ödenince atama kalkar) ve "Fatura kesilecek işaretle". Sunucuda `prisma/sql/0006_tahsilat-teknisyeni.sql` çalıştırılmalı.
+- Hakedişler: `/finans/hakedisler/yukle` Excel/CSV yükleme. Sütunlar Excel'e aktar çıktısıyla aynı; satırlar Bekliyor olarak eklenir, "Ödendi" satırlar atlanır (ödeme kasa/banka hareketiyle yapılır), aynı kayıt tekrar eklenmez, bir satırda hata varsa dosyanın hiçbiri kaydedilmez. Örnek dosya: `/finans/hakedisler/yukle/ornek`.

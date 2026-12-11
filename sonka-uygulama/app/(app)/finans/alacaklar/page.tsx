@@ -7,8 +7,9 @@ import { receivables } from "@/lib/ledger";
 import { getSetting } from "@/lib/settings";
 import { PageHead, Card, SubTabs, Stat, Table, Empty } from "@/components/ui";
 import { Submit } from "@/components/client";
-import { collectReceivable, setPaymentPromise } from "@/app/actions/workorders";
-import { createPaymentLink } from "@/app/actions/pay";
+import { assignCollector, bulkInvoicePending, collectReceivable, setPaymentPromise } from "@/app/actions/workorders";
+import { technicians } from "@/lib/wo";
+import { cancelPaymentLink, createPaymentLink } from "@/app/actions/pay";
 import { enabledProviders, PAY_STATUS, PROVIDER_LABEL } from "@/lib/pay/core";
 
 type Cust = { id: string; name: string; phone: string | null; isCompany: boolean; partner: { name: string } | null } | null;
@@ -18,35 +19,39 @@ const waPhone = (p: string | null) => { const x = (p ?? "").replace(/\D/g, ""); 
 export default async function Alacaklar({ searchParams }: { searchParams: Promise<{ tahsil?: string }> }) {
   const u = await requirePerm("finance.receivables");
   const sp = await searchParams;
-  const [rec, posDevices, banks, company, payProviders, openLinks] = await Promise.all([
+  const [rec, posDevices, banks, company, payProviders, openLinks, techs] = await Promise.all([
     receivables(),
     db.posDevice.findMany({ orderBy: { name: "asc" } }),
     db.bankAccount.findMany({ orderBy: { name: "asc" } }),
     getSetting<string>("companyName", "Firma"),
     enabledProviders(),
     db.paymentLink.findMany({ where: { status: { in: ["PENDING", "PAID"] }, OR: [{ status: "PENDING" }, { paidAt: { gte: new Date(Date.now() - 7 * 86400_000) } }] }, orderBy: { createdAt: "desc" }, take: 30, include: { customer: { select: { id: true, name: true } } } }),
+    technicians(),
   ]);
   const canLink = can(u, "finance.payLink") && payProviders.length > 0;
   const today = dayStart(new Date()), week = addDays(today, 8);
   const late = rec.woRows.filter((w) => w.paymentPromiseDate && w.paymentPromiseDate < today);
   const soon = rec.woRows.filter((w) => w.paymentPromiseDate && w.paymentPromiseDate >= today && w.paymentPromiseDate < week);
   const sum = (a: { remaining: number }[]) => a.reduce((s, x) => s + x.remaining, 0);
-  const byCust = new Map<string, { c: Cust; jobs: number; total: number; promise: Date | null }>();
+  const byCust = new Map<string, { c: Cust; jobs: number; total: number; promise: Date | null; woIds: string[] }>();
   for (const w of rec.woRows) {
     const k = w.customer.id;
-    const e = byCust.get(k) ?? { c: w.customer, jobs: 0, total: 0, promise: null };
-    e.jobs++; e.total += w.remaining;
+    const e = byCust.get(k) ?? { c: w.customer, jobs: 0, total: 0, promise: null, woIds: [] };
+    e.jobs++; e.total += w.remaining; e.woIds.push(w.id);
     if (w.paymentPromiseDate && (!e.promise || w.paymentPromiseDate < e.promise)) e.promise = w.paymentPromiseDate;
     byCust.set(k, e);
   }
   for (const s of rec.saleRows) {
     if (!s.customer) continue;
-    const e = byCust.get(s.customer.id) ?? { c: s.customer, jobs: 0, total: 0, promise: null };
+    const e = byCust.get(s.customer.id) ?? { c: s.customer, jobs: 0, total: 0, promise: null, woIds: [] };
     e.total += s.remaining;
     byCust.set(s.customer.id, e);
   }
   const custs = [...byCust.values()].sort((a, b) => b.total - a.total);
   const canCollect = can(u, "workorders.collect", "finance.receivables");
+  const canMark = can(u, "invoice.mark", "invoice.manual", "invoice.issue");
+  const techName = new Map(techs.map((t) => [t.id, t.name]));
+  const sel = (ids: string[]) => (ids.length ? <input type="checkbox" name="ids" value={ids.join(",")} form="alacak-toplu" aria-label="Seç" /> : null);
   const msg = (name: string, amt: number) => encodeURIComponent(`Merhaba ${name}, ${company} olarak yaptığımız iş için ${tl(amt)} ödemeniz bulunmaktadır. Bilginize sunarız.`);
   return (
     <>
@@ -58,11 +63,24 @@ export default async function Alacaklar({ searchParams }: { searchParams: Promis
         <Stat color="green" label={`7 gün içinde ödeyecek · ${soon.length} iş`} value={tl(sum(soon))} />
       </div>
 
+      {canCollect || canMark ? (
+        <Card title="Seçilenler" right={<span className="small muted">Müşteri satırı seçilirse o müşterinin kalanı olan tüm işleri seçilmiş olur</span>}>
+          <form id="alacak-toplu" action={assignCollector} className="inline">
+            {canCollect ? <>
+              <label className="f">Tahsilata gidecek teknisyen<select name="collectorId" defaultValue=""><option value="">— (atamayı kaldır)</option>{techs.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
+              <Submit className="primary">Tahsilata gönder</Submit>
+            </> : null}
+            {canMark ? <button type="submit" formAction={bulkInvoicePending}>Fatura kesilecek işaretle</button> : null}
+          </form>
+          <p className="small muted">Tahsilata gönderilen iş teknisyenin Saha ekranında &quot;Tahsilat bekleyenler&quot;de görünür; kalan alınınca atama kendiliğinden kalkar. Partner işlerinde kalanı partner tahsil eder.</p>
+        </Card>
+      ) : null}
       <Card title="Müşteriler">
         {custs.length === 0 ? <Empty>Açık alacak yok.</Empty> : (
-          <Table head={["Müşteri", "Telefon", "Müşteri grubu", <span key="i" className="r">İş emri</span>, <span key="k" className="r">Kalan alacak</span>, "Ödeme sözü", ""]}>
+          <Table head={["Seç", "Müşteri", "Telefon", "Müşteri grubu", <span key="i" className="r">İş emri</span>, <span key="k" className="r">Kalan alacak</span>, "Ödeme sözü", ""]}>
             {custs.map((x) => (
               <tr key={x.c!.id}>
+                <td>{sel(x.woIds)}</td>
                 <td><Link href={`/musteriler/${x.c!.id}`}>{x.c!.name}</Link></td>
                 <td>{x.c!.phone ?? "—"}</td>
                 <td>{group(x.c)}</td>
@@ -80,7 +98,7 @@ export default async function Alacaklar({ searchParams }: { searchParams: Promis
       </Card>
 
       {openLinks.length ? (
-        <Card title="Online ödeme linkleri" right={<span className="small muted">bekleyenler ve son 7 günde ödenenler</span>}>
+        <Card title="Açık ödeme linkleri" right={<span className="small muted">bekleyenler ve son 7 günde ödenenler</span>}>
           <Table head={["Oluşturma", "Müşteri", "Sağlayıcı", <span key="t" className="r">Tutar</span>, "Durum", "Son gün", ""]}>
             {openLinks.map((l) => (
               <tr key={l.id}>
@@ -90,7 +108,7 @@ export default async function Alacaklar({ searchParams }: { searchParams: Promis
                 <td className="r">{tl(l.paidAmount ?? l.amount)}</td>
                 <td>{PAY_STATUS[l.status]}</td>
                 <td>{l.status === "PENDING" ? d(l.expiresAt) : "—"}</td>
-                <td><Link className="btn sm" href={`/finans/odeme-linki/${l.id}`}>Aç</Link></td>
+                <td className="inline"><Link className="btn sm" href={`/finans/odeme-linki/${l.id}`}>Aç</Link>{l.status === "PENDING" && can(u, "finance.payLink") ? <form action={cancelPaymentLink}><input type="hidden" name="id" value={l.id} /><Submit className="sm danger" confirm="Ödeme linki iptal edilsin mi? Müşteri bu linkle ödeme yapamaz.">İptal</Submit></form> : null}</td>
               </tr>
             ))}
           </Table>
@@ -98,10 +116,11 @@ export default async function Alacaklar({ searchParams }: { searchParams: Promis
       ) : null}
       <Card title="İş emirleri">
         {rec.woRows.length === 0 ? <Empty>Kalanı olan iş yok.</Empty> : (
-          <Table head={["No", "Tarih", "Müşteri", "Telefon", "Müşteri grubu", <span key="t" className="r">İşlem tutarı</span>, <span key="a" className="r">Alınan</span>, <span key="k" className="r">Kalan</span>, "Ödeme sözü", "İşlem"]}>
+          <Table head={["Seç", "No", "Tarih", "Müşteri", "Telefon", "Müşteri grubu", <span key="t" className="r">İşlem tutarı</span>, <span key="a" className="r">Alınan</span>, <span key="k" className="r">Kalan</span>, "Ödeme sözü", "İşlem"]}>
             {rec.woRows.map((w) => (
               <tr key={w.id}>
-                <td><Link href={`/is-emirleri/${w.id}`}>{w.orderNo}</Link></td>
+                <td>{sel([w.id])}</td>
+                <td><Link href={`/is-emirleri/${w.id}`}>{w.orderNo}</Link>{w.collectorId ? <div className="small muted">Tahsilatta: {techName.get(w.collectorId) ?? "teknisyen"}</div> : null}{w.invoiceStatus === "PENDING" ? <div className="small muted">Faturalanacak</div> : null}</td>
                 <td>{d(w.doneAt)}</td>
                 <td><Link href={`/musteriler/${w.customer.id}`}>{w.customer.name}</Link>{w.service ? <div className="small muted">{w.service.name}</div> : null}</td>
                 <td>{w.customer.phone ?? "—"}</td>
@@ -129,7 +148,7 @@ export default async function Alacaklar({ searchParams }: { searchParams: Promis
             <form action={collectReceivable} className="form-grid">
               <input type="hidden" name="id" value={w.id} />
               <label className="f">Alınan tutar (kalan {tl(w.remaining)})<input name="amount" type="number" step="0.01" min="0.01" max={w.remaining} defaultValue={w.remaining} required /></label>
-              <label className="f">Ödeme<select name="paymentMethod" defaultValue="CASH"><option value="CASH">Nakit</option><option value="CARD">Kredi kartı</option><option value="TRANSFER">Havale / EFT</option></select></label>
+              <label className="f">Ödeme<select name="paymentMethod" defaultValue="CASH"><option value="CASH">Nakit</option><option value="CARD">Kredi kartı</option><option value="TRANSFER">Havale / EFT</option><option value="OTHER">Diğer (açıklamaya yazın)</option></select></label>
               <label className="f">POS cihazı (kartta)<select name="posDeviceId" defaultValue=""><option value="">—</option>{posDevices.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
               <label className="f">Havale yapılan banka<select name="bankId" defaultValue=""><option value="">—</option>{banks.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
               <label className="f wide">Açıklama<input name="note" /></label>
@@ -152,9 +171,6 @@ export default async function Alacaklar({ searchParams }: { searchParams: Promis
         )}
       </Card>
 
-      <Card title="Açık ödeme linkleri">
-        <p className="small muted">Online ödeme altyapısı bu kopyada bağlı değil; açık link yok.</p>
-      </Card>
     </>
   );
 }

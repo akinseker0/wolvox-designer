@@ -105,7 +105,7 @@ export async function paymentTarget(
   if (opts.partnerId && (method === "CARD" || method === "TRANSFER")) {
     return { cashboxId: await partnerCashboxId(tx, opts.partnerId), collectedByPartner: true };
   }
-  if (method === "CASH") {
+  if (method === "CASH" || method === "OTHER") {
     return { cashboxId: opts.isTechnician ? await techCashboxId(tx, opts.userId) : await centerCashboxId(tx) };
   }
   if (method === "CARD") {
@@ -162,7 +162,7 @@ export async function receivables(where: { customerId?: string } = {}) {
   const wos = await db.workOrder.findMany({
     where: { status: { in: ["DONE", "COMPLETED"] }, partnerCollectedAt: null, ...(where.customerId ? { customerId: where.customerId } : {}) },
     select: {
-      id: true, orderNo: true, totalAmount: true, doneAt: true, paymentPromiseDate: true, remainderMethod: true, technicianId: true,
+      id: true, orderNo: true, totalAmount: true, doneAt: true, paymentPromiseDate: true, remainderMethod: true, technicianId: true, collectorId: true, invoiceStatus: true, partnerId: true,
       customer: { select: { id: true, name: true, phone: true, isCompany: true, partner: { select: { name: true } } } }, service: { select: { name: true } },
       payments: { where: { reversedAt: null, method: { not: "OPEN" } }, select: { amount: true } },
     },

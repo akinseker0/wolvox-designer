@@ -1,6 +1,6 @@
 "use server";
 import { geocodeLater } from "@/lib/geocode";
-import { notifyAssigned } from "@/lib/push";
+import { notifyAssigned, notifyCollector } from "@/lib/push";
 // İş emri işlemleri (02-is-emirleri.md, 03-teknisyen-saha.md, 23-arayuz-kodu-bulgulari.md: wo-detail, wo-items, wo-assign)
 import { redirect } from "next/navigation";
 import type { InvoiceFlag, PaymentMethod, PhotoType, Prisma, WorkOrderStatus } from "@prisma/client";
@@ -500,10 +500,11 @@ export async function collectReceivable(fd: FormData) {
   const method = str(fd, "paymentMethod") as PaymentMethod;
   await attempt(async () => {
     const wo = await guardSee(me, id);
-    if (!can(me, "workorders.collect", "finance.receivables") && !(wo.technicianId === me.id && can(me, "workorders.own"))) throw new UserError("Tahsilat yetkiniz yok");
+    if (!can(me, "workorders.collect", "finance.receivables") && !((wo.technicianId === me.id || wo.collectorId === me.id) && can(me, "workorders.own"))) throw new UserError("Tahsilat yetkiniz yok");
     if (!["DONE", "COMPLETED"].includes(wo.status)) throw new UserError("Tahsilat yapılmış işte alınır; açık işte nakit 'İşi bitir' ile girilir");
     if (!(amount > 0)) throw new UserError("Tutar girin");
-    if (!["CASH", "CARD", "TRANSFER"].includes(method)) throw new UserError("Ödeme şeklini seçin");
+    if (!["CASH", "CARD", "TRANSFER", "OTHER"].includes(method)) throw new UserError("Ödeme şeklini seçin");
+    if (method === "OTHER" && !optStr(fd, "note")) throw new UserError("Diğer ödemede ne ile ödendiğini açıklamaya yazın (ör. çek, mahsup)");
     const rem = n(wo.totalAmount) - (await woPaid(db, id));
     if (amount - rem > 0.009) throw new UserError(`Kalan alacak ${tl(rem)}; daha fazlası alınamaz`);
     const isTech = can(me, "staff.technician") && !can(me, "finance.allCash");
@@ -512,7 +513,8 @@ export async function collectReceivable(fd: FormData) {
       const note = optStr(fd, "note") ?? `${wo.orderNo} tahsilat`;
       await tx.payment.create({ data: { workOrderId: id, amount, method, cashboxId: target.cashboxId, bankAccountId: target.bankAccountId, posDeviceId: collectedByPartner ? null : optStr(fd, "posDeviceId"), collectedByPartner: !!collectedByPartner, note, createdById: me.id } });
       await cashMove(tx, { ...target, amount, method, kind: "TAHSILAT", refType: "WorkOrder", refId: id, note: `#${wo.orderNo} · ${note}${collectedByPartner ? " · partner kasasına" : ""}`, userId: me.id });
-      await woEvent(tx, id, me.id, EVENT.PAYMENT, `${tl(amount)} · ${{ CASH: "Nakit", CARD: "Kredi kartı", TRANSFER: "Havale / EFT" }[method as "CASH"]}`, { amount });
+      await woEvent(tx, id, me.id, EVENT.PAYMENT, `${tl(amount)} · ${{ CASH: "Nakit", CARD: "Kredi kartı", TRANSFER: "Havale / EFT", OTHER: "Diğer" }[method as "CASH"]}`, { amount });
+      if (wo.collectorId && amount >= rem - 0.009) await tx.workOrder.update({ where: { id }, data: { collectorId: null } });
     });
     await audit(me, "CREATE", "Payment", { entityId: id, label: `#${wo.orderNo} tahsilat ${tl(amount)}`, customerId: wo.customerId });
   });
@@ -567,6 +569,53 @@ export async function setPaymentPromise(fd: FormData) {
 }
 
 /** Fatura kutusu: Faturalanacak / harici kesildi (numara) / faturalanmayacak */
+/** Alacaklar: seçilen kapalı işlerin kalanını tahsil etmeye teknisyen gönder (boş = geri al). Teknisyen bu işleri Saha'da görür. */
+export async function assignCollector(fd: FormData) {
+  const me = await requirePerm("finance.receivables");
+  const ids = [...new Set(fd.getAll("ids").flatMap((v) => String(v).split(",")).map((x) => x.trim()).filter(Boolean))];
+  if (!ids.length) return fail("Önce iş seçin");
+  const technicianId = optStr(fd, "collectorId");
+  const n_ = await attempt(async () => {
+    const tech = technicianId ? await db.user.findFirst({ where: { id: technicianId, isActive: true }, select: { id: true, name: true } }) : null;
+    if (technicianId && !tech) throw new UserError("Teknisyen bulunamadı");
+    const wos = await db.workOrder.findMany({ where: { id: { in: ids } }, select: { id: true, orderNo: true, status: true, partnerId: true, totalAmount: true, collectorId: true } });
+    let c = 0;
+    await db.$transaction(async (tx) => {
+      for (const w of wos) {
+        if (!["DONE", "COMPLETED"].includes(w.status)) throw new UserError(`#${w.orderNo} kapalı bir iş değil; açık işte teknisyen İş emirleri'nden atanır`);
+        if (w.partnerId && technicianId) throw new UserError(`#${w.orderNo} partner işi; kalanı partner tahsil eder`);
+        const rem = n(w.totalAmount) - (await woPaid(tx, w.id));
+        if (technicianId && rem <= 0.009) throw new UserError(`#${w.orderNo} işinde kalan alacak yok`);
+        if (w.collectorId === (tech?.id ?? null)) continue;
+        await tx.workOrder.update({ where: { id: w.id }, data: { collectorId: tech?.id ?? null } });
+        await woEvent(tx, w.id, me.id, EVENT.COLLECTOR, tech ? `${tech.name} · kalan ${tl(rem)}` : "Geri alındı");
+        c++;
+      }
+    });
+    return c;
+  });
+  if (technicianId && n_) notifyCollector(technicianId, ids, me.id);
+  await audit(me, "UPDATE", "WorkOrder", { label: technicianId ? "Tahsilata teknisyen gönderildi" : "Tahsilat ataması geri alındı", count: n_ });
+  return done(technicianId ? `${n_} iş tahsilata gönderildi` : `${n_} işte tahsilat ataması kaldırıldı`);
+}
+
+/** Alacaklar: seçilen işleri toplu "Faturalanacak" işaretle (kesilmiş / elle faturalanmış olana dokunulmaz). */
+export async function bulkInvoicePending(fd: FormData) {
+  const me = await requirePerm("invoice.mark", "invoice.manual", "invoice.issue");
+  const ids = [...new Set(fd.getAll("ids").flatMap((v) => String(v).split(",")).map((x) => x.trim()).filter(Boolean))];
+  if (!ids.length) return fail("Önce iş seçin");
+  const c = await attempt(() => db.$transaction(async (tx) => {
+    const wos = await tx.workOrder.findMany({ where: { id: { in: ids }, invoiceStatus: "NONE" }, select: { id: true } });
+    for (const w of wos) {
+      await tx.workOrder.update({ where: { id: w.id }, data: { invoiceStatus: "PENDING" } });
+      await woEvent(tx, w.id, me.id, EVENT.INVOICE, "Faturalanacak");
+    }
+    return wos.length;
+  }));
+  await audit(me, "UPDATE", "WorkOrder", { label: "Toplu faturalanacak işareti", count: c });
+  return done(c ? `${c} iş faturalanacak olarak işaretlendi` : "Seçilenlerin hepsi zaten işaretli ya da faturalı");
+}
+
 export async function setInvoiceRequired(fd: FormData) {
   const me = await requirePerm("invoice.mark", "invoice.manual", "invoice.issue");
   const id = str(fd, "id");

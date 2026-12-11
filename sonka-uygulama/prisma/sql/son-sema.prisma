@@ -434,6 +434,7 @@ model WorkOrder {
   sellerFee          Decimal?         @db.Decimal(14, 2)
   remainderMethod    PaymentMethod? // [KOPYA] [KOD alan adı] İşi bitirirken kalan tutarın ödeme şekli (TRANSFER|CARD|OPEN)
   partnerCollectedAt DateTime? // [KOPYA] markPartnerCollected
+  collectorId        String? // [KOPYA] Alacaklar: kalanı tahsil etmeye giden teknisyen (iş kapalıyken); tamamı alınınca boşalır
 }
 
 model WorkOrderItem {
@@ -498,6 +499,7 @@ enum PaymentMethod {
   CARD // Kredi kartı (POS)
   TRANSFER // Havale
   OPEN // Açık hesap
+  OTHER // Diğer (çek, senet, mahsup vb.); kasaya nakit gibi yazılır, açıklama zorunlu
 }
 
 model Cashbox {

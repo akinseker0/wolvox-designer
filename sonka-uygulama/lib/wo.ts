@@ -34,9 +34,11 @@ export function visibleWhere(u: CurrentUser): Prisma.WorkOrderWhereInput {
 }
 
 /** Görme izni. Teknisyen yalnız kendi açık işini görür; servis formu (printForm) bugün bitirdiği işte de açılır, müşteriye verilebilsin. */
-export function canSee(u: CurrentUser, wo: { technicianId: string | null; partnerId: string | null; status: WorkOrderStatus; doneAt?: Date | null }, opts: { printForm?: boolean } = {}) {
+export function canSee(u: CurrentUser, wo: { technicianId: string | null; partnerId: string | null; status: WorkOrderStatus; doneAt?: Date | null; collectorId?: string | null }, opts: { printForm?: boolean } = {}) {
   if (can(u, "workorders.viewAll")) return true;
   if (u.partnerId) return wo.partnerId === u.partnerId;
+  // Alacaklardan tahsilata gönderilen teknisyen o işi (kalan alınana dek) görür
+  if (can(u, "workorders.own") && wo.collectorId === u.id && ["DONE", "COMPLETED"].includes(wo.status)) return true;
   if (!can(u, "workorders.own") || wo.technicianId !== u.id) return false;
   if (OPEN.includes(wo.status)) return true;
   return !!opts.printForm && wo.status === "DONE" && !!wo.doneAt && isoDate(wo.doneAt) === isoDate(new Date());
@@ -169,7 +171,7 @@ export const EVENT: Record<string, string> = {
   CREATED: "Oluşturma", ASSIGNED: "Teknisyen atandı", CENTER: "Merkeze alındı", POSTPONED: "Ertelendi", CANCELLED: "İptal",
   DONE: "İş yapıldı", COMPLETED: "Tamamlandı", REOPENED: "Yeniden açıldı", EDITED: "Düzenlendi", CORRECTION: "Düzeltme",
   PAYMENT: "Tahsilat", EARNING_FIXED: "Hakediş düzeltildi", EARNING_REMOVED: "Hakediş silindi", RESCHEDULED: "Plan değişti",
-  PHOTO: "Fotoğraf", INVOICE: "Fatura", LOCATION: "Konum kaydedildi", PARTNER_COLLECTED: "Partner tahsil etti", ITEM: "Kalem",
+  PHOTO: "Fotoğraf", INVOICE: "Fatura", LOCATION: "Konum kaydedildi", PARTNER_COLLECTED: "Partner tahsil etti", ITEM: "Kalem", COLLECTOR: "Tahsilata gönderildi",
 };
 
 /** İş emrine adresin o anki kopyası (adres sonradan değişse de iş emrinde eski hali kalır) */

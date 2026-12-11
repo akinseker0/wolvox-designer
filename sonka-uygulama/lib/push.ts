@@ -74,3 +74,15 @@ export function notifyAssigned(technicianId: string | null | undefined, woIds: s
     } catch { /* bildirim gitmezse iş akışı etkilenmez */ }
   })();
 }
+
+/** Alacaklardan tahsilata gönderilen teknisyene bildirim */
+export function notifyCollector(technicianId: string, woIds: string[], byUserId: string) {
+  if (technicianId === byUserId || !woIds.length) return;
+  void (async () => {
+    try {
+      const wos = await db.workOrder.findMany({ where: { id: { in: woIds }, collectorId: technicianId }, select: { orderNo: true, customer: { select: { name: true } } } });
+      if (!wos.length) return;
+      await sendPush(technicianId, { title: wos.length === 1 ? `Tahsilat: #${wos[0].orderNo}` : `${wos.length} işte tahsilat`, body: wos.slice(0, 4).map((w) => `#${w.orderNo} ${w.customer.name}`).join(", "), url: "/saha" });
+    } catch { /* bildirim gitmezse iş akışı etkilenmez */ }
+  })();
+}
