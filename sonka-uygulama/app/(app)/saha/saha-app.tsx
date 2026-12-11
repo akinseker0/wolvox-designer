@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { clickToCall } from "@/app/actions/pbx";
 
 // Saha (internetsiz) ekranı — 03-teknisyen-saha.md
 // İş listesi localStorage'da, kapatılan işler (fotoğraflarıyla) IndexedDB kuyruğunda durur; bağlantı gelince sırayla gönderilir.
@@ -48,7 +49,7 @@ function getPos(): Promise<GeolocationPosition | null> {
   });
 }
 
-export function SahaApp() {
+export function SahaApp({ pbx = false }: { pbx?: boolean }) {
   const [online, setOnline] = useState(true);
   const [list, setList] = useState<{ at: string; jobs: Job[] } | null>(null);
   const [queue, setQueue] = useState<QItem[]>([]);
@@ -189,6 +190,7 @@ export function SahaApp() {
             <>
               <div className="actions" style={{ marginTop: 8 }}>
                 {j.phone ? <a className="btn sm" href={`tel:0${j.phone}`}>Ara</a> : null}
+                {pbx && online && j.phone ? <form action={clickToCall} style={{ display: "inline" }}><input type="hidden" name="number" value={j.phone} /><input type="hidden" name="workOrderId" value={j.id} /><button className="sm">Santralden ara</button></form> : null}
                 <a className="btn sm" href={navUrl(j)} target="_blank" rel="noreferrer">Yol tarifi</a>
                 <button className="sm primary" onClick={() => setOpen(open === j.id ? null : j.id)}>İŞİ BİTİR</button>
               </div>

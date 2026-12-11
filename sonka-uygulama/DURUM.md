@@ -274,3 +274,14 @@ Depo boş bir klasöre yeniden indirildi; boş veritabanı → `db push` → `SE
 - Yeni iş ve Toplu ekle: işler Merkez durumunda, teknisyensiz açılır. Toplu eklemede telefon yalnız partnerin kendi müşterileri içinde eşleşir; diğer firmaların müşterileri görünmez.
 - Firma hakedişi: iş detayında hakediş ve tamamlama olaylarının açıklaması gizlenir. Cari hesapta "Firma payı" satırı görünür, çünkü bakiye onunla hesaplanıyor ve partner özetinin e-postasında da yer alıyor.
 - Yeni veritabanı adımı yok.
+
+## Orta grup santral
+- Menüde Santral'ın yanında kırmızı sayaç: 30 dakikayı geçmiş, geri aranmamış kaçan çağrılar (sonradan o numarayla görüşülenler düşer; geri aranacak listesi ile aynı kod, `openCallbacks`).
+- Santral özetinde "Şu an" listesi: son 2 dakikada çalan ve konuşulan aramalar, iki yönde, "Kimde" sütunuyla.
+- Santral kaydında "kime çaldı" ve "kim açtı" alanları okunuyor (answered_by, agent, ringing vb.); personel cep telefonu, adı ya da e-postasıyla eşleşir. Gerçek santral alan adları gelince `staffRefs` gözden geçirilmeli.
+- Ses kaydı: arama detayında oynatıcı. Kayıt `/api/santral/kayit/<id>` üzerinden sunucudan gelir (santral anahtarı tarayıcıya gitmez, yerel ağ adresleri engellenir); dinleyen kişi ve zaman yazılır, detayda adıyla görünür.
+- Görüşme notu "Müşteri kartına da ekle" ile müşteri notlarına eklenir (arama detayında ve arayan penceresinde).
+- "Santralden ara" düğmesi: müşteri kartı, iş emri detayı ve saha ekranı (birden çok numarada seçim). Santral açık ve tıkla-ara yetkisi varsa çıkar; programdan aramalarda iş emri bilgisi dolar.
+- Arayan müşteri penceresi: gelen ve giden, Arıyor / Aranıyor / Görüşülüyor; kayıtlı müşteride son iş, açık iş emri sayısı, borç, kart notu ve son not, "Yeni iş emri"; kayıtsız numarada "Bu numara kayıtlı" ya da il / ilçe ile "Yeni müşteri olarak kaydet" (numaranın eski aramaları da bağlanır); "Konu / not yaz". Biten arama 15 dakika "Görüşme bitti" kartı olarak kalır (pencere canlıyken görüldüyse).
+- Raporlar: kaçan çağrılara geri dönüş (oran, ortalama, ortanca, 30 dk içinde), personel performansı (7 günde işe / satışa dönüşüm), personele göre iki yeni sütun, gün gün, hatlara göre gelen / cevaplanan / oran / giden, gelen aramalar saate göre.
+- Yeni veritabanı adımı yok. Gerçek santral hesabıyla denenmedi.

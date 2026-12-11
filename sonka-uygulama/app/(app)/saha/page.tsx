@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { requirePerm } from "@/lib/auth";
+import { requirePerm, can } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { n, tl } from "@/lib/format";
+import { n, showPhone, tl } from "@/lib/format";
 import { PageHead, Card } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { collectReceivable } from "@/app/actions/workorders";
@@ -15,6 +15,7 @@ export default async function Saha() {
     select: { id: true, orderNo: true, totalAmount: true, customer: { select: { name: true, phone: true } }, payments: { where: { reversedAt: null, method: { not: "OPEN" } }, select: { amount: true } } },
     orderBy: { orderNo: "asc" },
   });
+  const pbx = can(me, "pbx.clickToCall") && (await db.pbxSetting.count({ where: { isActive: true } })) > 0;
   const rows = due.map((w) => ({ ...w, rem: Math.round((n(w.totalAmount) - w.payments.reduce((a, p) => a + n(p.amount), 0)) * 100) / 100 })).filter((w) => w.rem > 0.009);
   const [poses, banks] = rows.length ? await Promise.all([db.posDevice.findMany({ orderBy: { name: "asc" } }), db.bankAccount.findMany({ orderBy: { name: "asc" } })]) : [[], []];
   return (
@@ -25,7 +26,7 @@ export default async function Saha() {
           {rows.map((w) => (
             <form key={w.id} action={collectReceivable} className="form-grid" style={{ borderBottom: "1px solid var(--line, #eee)", paddingBottom: 10, marginBottom: 10 }}>
               <input type="hidden" name="id" value={w.id} />
-              <div className="wide"><Link href={`/is-emirleri/${w.id}`}><b>#{w.orderNo}</b></Link> · {w.customer.name}{w.customer.phone ? <> · <a href={`tel:${w.customer.phone}`}>{w.customer.phone}</a></> : null} · kalan <b>{tl(w.rem)}</b></div>
+              <div className="wide"><Link href={`/is-emirleri/${w.id}`}><b>#{w.orderNo}</b></Link> · {w.customer.name}{w.customer.phone ? <> · <a href={`tel:0${w.customer.phone}`}>{showPhone(w.customer.phone)}</a></> : null} · kalan <b>{tl(w.rem)}</b></div>
               <label className="f">Alınan tutar<input name="amount" type="number" step="0.01" min="0.01" max={w.rem} defaultValue={w.rem} required /></label>
               <label className="f">Ödeme<select name="paymentMethod" defaultValue="CASH"><option value="CASH">Nakit</option><option value="CARD">Kredi kartı</option><option value="TRANSFER">Havale / EFT</option><option value="OTHER">Diğer (açıklamaya yazın)</option></select></label>
               <label className="f">POS cihazı (kartta)<select name="posDeviceId" defaultValue=""><option value="">—</option>{poses.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
@@ -36,7 +37,7 @@ export default async function Saha() {
           ))}
         </Card>
       ) : null}
-      <SahaApp />
+      <SahaApp pbx={pbx} />
     </>
   );
 }

@@ -9,6 +9,7 @@ import { canSee, isOwnOpen, OPEN, technicians, sellers } from "@/lib/wo";
 import { PageHead, Card, Table, WoBadge, Empty, Badge, PAY_METHOD, PHOTO_TYPE, INVOICE_FLAG } from "@/components/ui";
 import { GpsFields, Submit } from "@/components/client";
 import { addressLine } from "@/components/address";
+import { PbxCall } from "@/components/pbxCall";
 import { addCustomerNote, deleteCustomerNote } from "@/app/actions/customers";
 import { createPaymentLink } from "@/app/actions/pay";
 import { enabledProviders } from "@/lib/pay/core";
@@ -35,6 +36,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
     },
   });
   if (!wo || !canSee(u, wo)) notFound();
+  const canDial = can(u, "pbx.clickToCall") && (await db.pbxSetting.count({ where: { isActive: true } })) > 0;
   const [company, target, others, services, products, techs, sel, posDevices, banks, uploaderNames] = await Promise.all([
     getSetting<string>("companyName", "Firma"),
     wo.targetAddressId ? db.customerAddress.findUnique({ where: { id: wo.targetAddressId } }) : null,
@@ -96,6 +98,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
           <div className="actions" style={{ marginTop: 10 }}>
             <a className="btn" target="_blank" rel="noreferrer" href={mapUrl}>{addr?.lat ? "Yol tarifi" : "Haritada aç"}</a>
             {wo.customer.phone ? <a className="btn" href={`tel:0${wo.customer.phone}`}>Ara</a> : null}
+            {canDial ? <PbxCall phones={[wo.customer.phone, wo.customer.phone2]} customerId={wo.customer.id} workOrderId={wo.id} /> : null}
             {wo.customer.phone ? <a className="btn" target="_blank" rel="noreferrer" href={`https://wa.me/90${wo.customer.phone}?text=${encodeURIComponent("Merhaba, servis için yola çıktım.")}`}>WhatsApp</a> : null}
             {can(u, "customers.view") ? <Link className="btn" href={`/musteriler/${wo.customerId}`}>Müşteri detayı</Link> : null}
           </div>

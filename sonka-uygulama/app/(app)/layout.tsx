@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import { MENU, applyMenuLayout, type MenuOverride } from "@/lib/menu";
 import { n, dayEnd } from "@/lib/format";
 import { getSetting } from "@/lib/settings";
+import { lateCallbackCount } from "@/lib/pbx";
 import { allowedPages } from "@/lib/search";
 import { Flash, OpenTabs, AutoSubmitSelect } from "@/components/client";
 import { CommandPalette, type PaletteItem } from "@/components/command-palette";
@@ -31,6 +32,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     can(u, "pbx.recordings", "pbx.clickToCall") ? db.pbxSetting.count({ where: { isActive: true, webhookSecret: { not: null } } }) : Promise.resolve(0),
     can(u, "tasks.own", "tasks.all") ? db.task.count({ where: { assignedToId: u.id, status: "OPEN", dueAt: { lte: dayEnd() } } }) : Promise.resolve(0),
   ]);
+  const lateCallbacks = can(u, "pbx.recordings", "pbx.clickToCall") && (await db.pbxSetting.count({ where: { isActive: true } })) ? await lateCallbackCount() : 0;
   const openCount = counts.reduce((s, c) => s + c._count, 0);
   const menu = applyMenuLayout(MENU.filter((m) => m.perms.length === 0 || can(u, ...m.perms)), layout);
   const quick: PaletteItem[] = [
@@ -50,7 +52,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <CommandPalette quick={quick} modules={modules} />
       {can(u, "staff.technician") && !u.impersonatorId ? <LocationReporter /> : null}
       {pbxOn ? <LiveCall /> : null}
-      <Suspense><SideNav items={menu} counts={{ workorders: openCount, tasks: taskCount }} brand={brand} /></Suspense>
+      <Suspense><SideNav items={menu} counts={{ workorders: openCount, tasks: taskCount, pbx: lateCallbacks }} brand={brand} /></Suspense>
       <div className="main">
         {u.impersonatorId ? (
           <div className="imp">

@@ -55,7 +55,7 @@ export function SideNav({ items, counts, brand }: { items: (MenuItem & { favorit
               >
                 <span className={`ni h-${HUES[i % HUES.length]}`}><Ic size={16} strokeWidth={1.8} /></span>
                 <span className="nl">{m.label}</span>
-                {counts[m.key] ? <span className="nc">{counts[m.key]}</span> : null}
+                {counts[m.key] ? <span className={m.key === "pbx" ? "nc nc-red" : "nc"} title={m.key === "pbx" ? "30 dakikayı geçen geri aranacak çağrı" : undefined}>{counts[m.key]}</span> : null}
                 {hasKids ? (expanded ? <ChevronDown size={14} className="nv" /> : <ChevronRight size={14} className="nv" />) : null}
               </a>
               {expanded ? (

@@ -14,6 +14,7 @@ import { AUTO_EVENTS, MAINT_OFFSETS, pbxInfo, TOPIC } from "@/lib/pbx";
 import { activeSms, deliverSms, type Outgoing } from "@/lib/sms/deliver";
 import { basicVars } from "@/lib/sms/render";
 import { randomBytes } from "node:crypto";
+import { geocodeLater } from "@/lib/geocode";
 import { NetError } from "@/lib/net";
 import { cfgPlain } from "@/lib/integrationCfg";
 import { encrypt } from "@/lib/secret";
@@ -125,10 +126,17 @@ export async function pbxBackfill(fd: FormData) {
 
 // ───────── Arama kayıtları ─────────
 export async function saveCallNote(fd: FormData) {
-  await requirePerm("pbx.recordings", "pbx.clickToCall");
+  const me = await requirePerm("pbx.recordings", "pbx.clickToCall");
   const topic = str(fd, "topic");
   if (topic && !(topic in TOPIC)) return fail("Konu geçersiz");
-  await db.call.update({ where: { id: str(fd, "id") }, data: { topic: (topic || null) as CallTopic | null, note: optStr(fd, "note") } });
+  const note = optStr(fd, "note");
+  const c = await db.call.update({ where: { id: str(fd, "id") }, data: { topic: (topic || null) as CallTopic | null, note } });
+  // Görüşme notu müşteri kartının notlarına da eklenir (15-santral-sms.md satır 18)
+  if (c.customerId && note && fd.get("toCustomer") === "on") {
+    const text = `Görüşme (${c.direction === "IN" ? "gelen" : "giden"} arama${topic ? `, ${TOPIC[topic]}` : ""}): ${note}`;
+    const dup = await db.customerNote.findFirst({ where: { customerId: c.customerId, text } });
+    if (!dup) await db.customerNote.create({ data: { customerId: c.customerId, authorId: me.id, text } });
+  }
   return done("Not kaydedildi");
 }
 
@@ -168,6 +176,57 @@ export async function clickToCall(fd: FormData) {
   await db.clickToCall.create({ data: { ...log, startedOk: !error, error } });
   if (error) return fail(error);
   return done("Arama başlatıldı: önce cebiniz çalacak, açınca müşteri aranır");
+}
+
+// ───────── Arayan müşteri penceresi (sayfa değiştirmeden; sonuç döner) ─────────
+export async function callWindowNote(fd: FormData): Promise<{ ok?: string; error?: string }> {
+  const me = await requirePerm("pbx.recordings", "pbx.clickToCall");
+  const topic = str(fd, "topic");
+  if (topic && !(topic in TOPIC)) return { error: "Konu geçersiz" };
+  const note = optStr(fd, "note");
+  if (!topic && !note) return { error: "Konu seçin ya da not yazın" };
+  const c = await db.call.findUnique({ where: { id: str(fd, "id") } });
+  if (!c) return { error: "Arama bulunamadı" };
+  await db.call.update({ where: { id: c.id }, data: { topic: (topic || null) as CallTopic | null, note } });
+  let toCard = false;
+  if (c.customerId && note && fd.get("toCustomer") === "on") {
+    const text = `Görüşme (${c.direction === "IN" ? "gelen" : "giden"} arama${topic ? `, ${TOPIC[topic]}` : ""}): ${note}`;
+    const dup = await db.customerNote.findFirst({ where: { customerId: c.customerId, text } });
+    if (!dup) await db.customerNote.create({ data: { customerId: c.customerId, authorId: me.id, text } });
+    toCard = true;
+  }
+  return { ok: toCard ? "Not kaydedildi, müşteri kartına da eklendi" : "Not kaydedildi" };
+}
+
+export async function callWindowCustomer(fd: FormData): Promise<{ ok?: string; error?: string; customerId?: string }> {
+  const me = await requirePerm("customers.edit");
+  const c = await db.call.findUnique({ where: { id: str(fd, "id") } });
+  if (!c) return { error: "Arama bulunamadı" };
+  if (c.customerId) return { error: "Bu arama zaten bir müşteriye bağlı" };
+  const name = str(fd, "name");
+  if (!name) return { error: "Ad soyad / unvan zorunlu" };
+  const city = str(fd, "city"), district = str(fd, "district");
+  if (!city || !district) return { error: "İl ve ilçe seçin" };
+  const phone = normPhone(c.direction === "OUT" ? c.toNumber : c.fromNumber);
+  if (!phone) return { error: "Aramanın numarası okunamadı" };
+  const dup = await db.customer.findFirst({ where: { deletedAt: null, OR: [{ phone }, { phone2: phone }] }, select: { name: true } });
+  if (dup) return { error: `Bu numara "${dup.name}" müşterisinde kayıtlı` };
+  const cu = await db.$transaction(async (tx) => {
+    const last = await tx.customer.findFirst({ where: { customerNo: { not: null } }, orderBy: { customerNo: "desc" }, select: { customerNo: true } });
+    const created = await tx.customer.create({
+      data: {
+        name, phone, customerNo: (last?.customerNo ?? 0) + 1,
+        addresses: { create: { city, district, neighborhood: optStr(fd, "neighborhood"), addressNote: optStr(fd, "addressNote"), isPrimary: true, geoPrecision: "NONE" } },
+      },
+    });
+    // Bu numaranın müşterisiz arama kayıtları yeni müşteriye bağlanır
+    await tx.call.updateMany({ where: { customerId: null, OR: [{ direction: "IN", fromNumber: phone }, { direction: "OUT", toNumber: phone }] }, data: { customerId: created.id } });
+    await tx.call.update({ where: { id: c.id }, data: { customerId: created.id } });
+    return created;
+  });
+  await audit(me, "CREATE", "Customer", { entityId: cu.id, label: cu.name, customerId: cu.id });
+  geocodeLater((await db.customerAddress.findMany({ where: { customerId: cu.id }, select: { id: true } })).map((x) => x.id));
+  return { ok: "Müşteri kaydedildi", customerId: cu.id };
 }
 
 // ───────── Bakım aramaları (periyodik bakım hatırlatmaları üzerinden) ─────────

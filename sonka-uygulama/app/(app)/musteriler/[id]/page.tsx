@@ -17,6 +17,7 @@ import { TaskForm } from "../../gorevler/task-form";
 import { addMaintenanceCallNote, addReminder, changeReminderDate, closeReminder, convertReminder } from "@/app/actions/maintenance";
 import { MAINT_RESULT } from "@/lib/maintQuery";
 import { TOPIC } from "@/lib/pbx";
+import { PbxCall } from "@/components/pbxCall";
 
 const GEO: Record<string, string> = { EXACT: "Tam konum", STREET: "Sokak düzeyinde", NEIGHBORHOOD: "Mahalle düzeyinde (yaklaşık)", DISTRICT: "İlçe düzeyinde (yaklaşık)", NONE: "Konum yok" };
 
@@ -55,6 +56,7 @@ export default async function MusteriKarti({ params }: { params: Promise<{ id: s
   const lastMaint = maintWos.sort((a, b) => +(b.doneAt ?? b.createdAt) - +(a.doneAt ?? a.createdAt))[0];
   const period = lastMaint?.service.maintenanceMonths ?? c.workOrders.find((w) => w.service.maintenanceMonths)?.service.maintenanceMonths ?? null;
   const showCalls = can(u, "pbx.recordings", "pbx.clickToCall") && (await db.pbxSetting.count({ where: { isActive: true } })) > 0;
+  const canDial = showCalls && can(u, "pbx.clickToCall");
   const phones = [c.phone, c.phone2].filter((x): x is string => !!x);
   const calls = showCalls
     ? await db.call.findMany({
@@ -112,6 +114,7 @@ export default async function MusteriKarti({ params }: { params: Promise<{ id: s
           <a className="btn" href="#cihazlar">Cihazlar</a>
           <a className="btn" href="#adresler">Adresler</a>
           {c.phone ? <a className="btn" href={`https://wa.me/90${c.phone}`} target="_blank" rel="noreferrer">WhatsApp</a> : null}
+          {canDial ? <PbxCall phones={[c.phone, c.phone2]} customerId={c.id} /> : null}
         </div>
       </Card>
 
