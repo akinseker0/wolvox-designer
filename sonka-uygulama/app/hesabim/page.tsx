@@ -1,5 +1,5 @@
 // Müşteri portalı (17-musteri-portali-kilavuz.md): mobil öncelikli, personel menüsü yok.
-// Giriş kodu etkin SMS sağlayıcısıyla gider; deneme numaraları PORTAL_TEST_CODE ile girer. Kartla ödeme ve fatura PDF'i bağlı değil.
+// Giriş kodu etkin SMS sağlayıcısıyla gider; deneme numaraları PORTAL_TEST_CODE ile girer. "Kartla öde" müşteriyi /odeme/<link> sayfasına götürür.
 import type { Metadata } from "next";
 import Link from "next/link";
 import { db } from "@/lib/db";
@@ -139,7 +139,7 @@ export default async function Portal({ searchParams }: { searchParams: SP }) {
       <Section title="Açık bakiye">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
           <b style={{ fontSize: 20 }}>{tl(rec.total)}</b>
-          {rec.total > 0.009 && payOn > 0 && <form action={portalPay}><button className="primary">Kartla öde</button></form>}
+          {rec.total > 0.009 && payOn > 0 && <form action={portalPay}><input type="hidden" name="customerId" value={c.id} /><button className="primary">Kartla öde</button></form>}
         </div>
         {rec.woRows.map((w) => <Row key={w.id} left={`${w.service.name} (iş ${w.orderNo})`} right={tl(w.remaining)} />)}
         {rec.saleRows.map((s) => <Row key={s.id} left={`Mağaza satışı ${s.saleNo}`} right={tl(s.remaining)} />)}

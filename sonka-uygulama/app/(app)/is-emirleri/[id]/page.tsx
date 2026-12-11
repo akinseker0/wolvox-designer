@@ -9,6 +9,8 @@ import { PageHead, Card, Table, WoBadge, Empty, Badge, PAY_METHOD, PHOTO_TYPE, I
 import { GpsFields, Submit } from "@/components/client";
 import { addressLine } from "@/components/address";
 import { addCustomerNote, deleteCustomerNote } from "@/app/actions/customers";
+import { createPaymentLink } from "@/app/actions/pay";
+import { enabledProviders } from "@/lib/pay/core";
 import {
   addWorkOrderItem, assignWorkOrder, collectReceivable, completeWorkOrder, deleteWorkOrder, deleteWorkOrderPhoto, markPartnerCollected,
   markWorkDone, removeWorkOrderFees, removeWorkOrderItem, reopenWorkOrder, returnWorkOrderToCenter, saveWorkOrderLocation, setInvoiceRequired,
@@ -50,6 +52,8 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
   const paid = wo.payments.filter((p) => !p.reversedAt && p.method !== "OPEN").reduce((s, p) => s + n(p.amount), 0);
   const total = n(wo.totalAmount);
   const remaining = Math.max(0, Math.round((total - paid) * 100) / 100);
+  const payProviders = can(u, "finance.payLink") && !wo.partnerId && !wo.customer.partnerId ? await enabledProviders() : [];
+  const payLinkOn = payProviders.length > 0;
   const itemsEditable = wo.status !== "CANCELLED" && (wo.status !== "COMPLETED" || u.isSuper) && (can(u, "workorders.items") || own);
   const step = wo.status === "COMPLETED" ? 3 : wo.status === "DONE" ? 2 : 1;
   const mapUrl = addr?.lat && addr?.lng ? `https://www.google.com/maps/dir/?api=1&destination=${addr.lat},${addr.lng}` : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addressLine(addr as never))}`;
@@ -306,7 +310,15 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
               <label className="f">POS cihazı (kartta)<select name="posDeviceId" defaultValue=""><option value="">—</option>{posDevices.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
               <label className="f">Banka (havalede)<select name="bankId" defaultValue=""><option value="">—</option>{banks.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
               <label className="f wide">Açıklama (slip / dekont)<input name="note" /></label>
-              <div className="wide inline"><Submit className="primary">Tahsilatı kaydet</Submit><span className="small muted">Online ödeme linki: kopyada taslak.</span></div>
+              <div className="wide inline"><Submit className="primary">Tahsilatı kaydet</Submit></div>
+            </form>
+          ) : null}
+          {remaining > 0 && payLinkOn && ["DONE", "COMPLETED"].includes(wo.status) ? (
+            <form action={createPaymentLink} className="inline" style={{ marginTop: 8 }}>
+              <input type="hidden" name="workOrderId" value={wo.id} />
+              {payProviders.length > 1 ? <select name="provider" defaultValue={(payProviders.find((p) => p.isDefault) ?? payProviders[0]).provider} style={{ width: "auto" }}>{payProviders.map((p) => <option key={p.provider} value={p.provider}>{p.label}</option>)}</select> : null}
+              <Submit className="sm">Müşteriye online ödeme linki gönder</Submit>
+              <span className="small muted">Müşteri kartla öder; ödeme doğrulanınca kalan alacaktan kendiliğinden düşer.</span>
             </form>
           ) : null}
           {remaining > 0 && can(u, "workorders.collect", "finance.receivables") ? (

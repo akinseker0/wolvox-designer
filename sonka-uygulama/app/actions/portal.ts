@@ -5,7 +5,9 @@ import { redirect } from "next/navigation";
 import { createHash, randomInt, timingSafeEqual } from "node:crypto";
 import { db } from "@/lib/db";
 import { normPhone, str } from "@/lib/format";
-import { clearPortal, setPortal } from "@/lib/portal";
+import { clearPortal, getPortalPhone, setPortal } from "@/lib/portal";
+import { allow } from "@/lib/rateLimit";
+import { createLink } from "@/lib/pay/core";
 import { activeSms, deliverSms } from "@/lib/sms/deliver";
 import { basicVars } from "@/lib/sms/render";
 
@@ -67,6 +69,18 @@ export async function portalLogout() {
   redirect("/hesabim");
 }
 
-export async function portalPay() {
-  return back({ hata: "Online ödeme bu kopyada bağlı değil" });
+/** Portal "Kartla öde": girişli müşteri için tüm açık alacağın ödeme linkini açar (varsa bekleyeni kullanır). */
+export async function portalPay(fd: FormData) {
+  const phone = await getPortalPhone();
+  if (!phone) return back({ hata: "Oturumunuz kapandı; tekrar giriş yapın" });
+  const c = await db.customer.findFirst({ where: { id: str(fd, "customerId"), deletedAt: null, OR: [{ phone }, { phone2: phone }] }, select: { id: true } });
+  if (!c) return back({ hata: "Müşteri bulunamadı" });
+  if (!(await allow(`pay:portal:${phone}`, 10, 3600_000))) return back({ m: c.id, hata: "Çok fazla deneme yapıldı; biraz sonra tekrar deneyin" });
+  const open = await db.paymentLink.findFirst({ where: { customerId: c.id, workOrderId: null, status: "PENDING", expiresAt: { gt: new Date(Date.now() + 3600_000) } }, orderBy: { createdAt: "desc" }, select: { token: true } });
+  let token = open?.token;
+  if (!token) {
+    try { token = (await createLink({ customerId: c.id })).token; }
+    catch (e) { return back({ m: c.id, hata: (e as Error).message || "Ödeme sayfası açılamadı" }); }
+  }
+  redirect(`/odeme/${token}`);
 }

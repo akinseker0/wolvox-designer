@@ -16,7 +16,7 @@ export default async function Entegrasyonlar() {
   return (
     <>
       <PageHead title="Entegrasyonlar" sub="Gizli bilgiler kaydedildikten sonra ekranda gösterilmez; değiştirmek için yeniden yazılır." />
-      <Stub>SMS sağlayıcıları gerçek istek gönderir (sağlayıcı sayfasında "Deneme SMS'i" var). E-posta, e-Fatura, ödeme linki ve haritalar ise bilgileri saklar ama kopyada dış servise bağlanmaz.</Stub>
+      <Stub>SMS sağlayıcıları ve online tahsilat gerçek istek gönderir; Google Haritalar adresten konum bulur. E-posta, e-Fatura ve yapay zeka yardımcısı şimdilik bilgileri saklar, dış servise bağlanmaz.</Stub>
       {groups.map((g) => (
         <Card key={g} title={g}>
           <div className="cards">
