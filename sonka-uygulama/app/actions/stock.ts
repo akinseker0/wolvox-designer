@@ -36,12 +36,15 @@ export async function stockOperation(fd: FormData) {
   if (!(qty > 0)) return fail("Miktar sıfırdan büyük olmalı");
   const own = ownerOf(str(fd, "owner"));
   const note = optStr(fd, "note");
+  const costRaw = str(fd, "unitCost").replace(",", ".");
+  const unitCost = op === "IN" && costRaw ? Number(costRaw) : null;
+  if (unitCost != null && !(unitCost >= 0)) return fail("Birim maliyet sıfır ya da daha büyük bir sayı olmalı");
   await attempt(async () => {
     await db.$transaction(async (tx) => {
       const p = await product(tx, str(fd, "productId"));
       const w = await warehouse(tx, str(fd, "warehouseId"));
       await assertQty(tx, p.id, qty, p.name);
-      if (op === "IN") await applyStock(tx, { productId: p.id, warehouseId: w.id, quantity: qty, kind: "IN", note: note ?? "Stok girişi", userId: me.id, manual: true, ...own });
+      if (op === "IN") await applyStock(tx, { productId: p.id, warehouseId: w.id, quantity: qty, kind: "IN", note: note ?? "Stok girişi", userId: me.id, manual: true, unitCost, ...own });
       else if (op === "OUT") await applyStock(tx, { productId: p.id, warehouseId: w.id, quantity: -qty, kind: "OUT", note: note ?? "Stok çıkışı", userId: me.id, manual: true, ...own });
       else if (op === "TRANSFER") {
         const to = await warehouse(tx, str(fd, "toWarehouseId"));

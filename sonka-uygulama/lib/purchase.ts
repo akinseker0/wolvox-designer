@@ -25,9 +25,14 @@ const num = (v: unknown) => (v == null ? 0 : Number(v.toString()));
 const asP = (v: unknown): PLine[] => (Array.isArray(v) ? (v as PLine[]) : []);
 
 /** lib/ledger.ts applyStock ile aynı yazım (o dosya server-only olduğu için demo buradan yazar). */
-async function stockMove(tx: Tx, m: { productId: string; warehouseId: string; quantity: number; kind: StockMoveKind; refId: string; note: string; userId: string | null }) {
+async function stockMove(tx: Tx, m: { productId: string; warehouseId: string; quantity: number; kind: StockMoveKind; refId: string; note: string; userId: string | null; unitCost?: number | null; date?: Date | null; docLineId?: string | null }) {
   if (!m.quantity) return;
-  await tx.stockMovement.create({ data: { productId: m.productId, warehouseId: m.warehouseId, owner: "FIRMA", ownerPartnerId: null, quantity: m.quantity, kind: m.kind, refType: "Invoice", refId: m.refId, note: m.note, userId: m.userId } });
+  await tx.stockMovement.create({
+    data: {
+      productId: m.productId, warehouseId: m.warehouseId, owner: "FIRMA", ownerPartnerId: null, quantity: m.quantity, kind: m.kind, refType: "Invoice", refId: m.refId, note: m.note, userId: m.userId,
+      ...(m.unitCost != null ? { unitCost: m.unitCost, amount: Math.round(Math.abs(m.quantity) * m.unitCost * 100) / 100 } : {}), date: m.date ?? null, docLineId: m.docLineId ?? null,
+    },
+  });
   const lvl = await tx.stockLevel.findFirst({ where: { productId: m.productId, warehouseId: m.warehouseId, owner: "FIRMA", ownerPartnerId: null } });
   if (lvl) await tx.stockLevel.update({ where: { id: lvl.id }, data: { quantity: num(lvl.quantity) + m.quantity } });
   else await tx.stockLevel.create({ data: { productId: m.productId, warehouseId: m.warehouseId, owner: "FIRMA", quantity: m.quantity } });
@@ -47,8 +52,13 @@ export async function postPurchaseCore(tx: Tx, id: string, o: { userId: string |
   const stocked = lines.filter((l) => l.productId);
   if (sign && stocked.length) {
     if (!inv.warehouseId) throw new Error("Stoklu ürün için depo seçin");
-    for (const l of stocked)
-      await stockMove(tx, { productId: l.productId!, warehouseId: inv.warehouseId, quantity: sign * num(l.quantity), kind: sign > 0 ? "IN" : "OUT", refId: id, note: `${PURCHASE_TYPES[t]} ${docNo} · ${l.name}`, userId: o.userId });
+    // Hareket satırla eşleşir (Wolvox BLFHKODU); birim maliyet = satırın indirimli KDV hariç tutarı / miktarı
+    const rows = await tx.invoiceLine.findMany({ where: { invoiceId: id, productId: { not: null } }, select: { id: true, productId: true, quantity: true, net: true }, orderBy: { lineNo: "asc" } });
+    for (const r of rows) {
+      const q = num(r.quantity);
+      await stockMove(tx, { productId: r.productId!, warehouseId: inv.warehouseId, quantity: sign * q, kind: sign > 0 ? "IN" : "OUT", refId: id, note: `${PURCHASE_TYPES[t]} ${docNo} · ${lines.find((l) => l.productId === r.productId)?.name ?? ""}`, userId: o.userId,
+        unitCost: q ? Math.round((num(r.net) / q) * 10000) / 10000 : 0, date: inv.issuedAt ?? new Date(), docLineId: r.id });
+    }
   }
   // Wolvox "son alış fiyatı": alış faturasındaki indirimli KDV hariç birim fiyat ürün kartına yazılır (TL alışlı ürünlerde).
   if (t === "ALIS" && o.updatePrice)
@@ -65,10 +75,12 @@ export async function cancelPurchaseCore(tx: Tx, id: string, o: { userId: string
   const inv = await tx.invoice.findUnique({ where: { id } });
   if (!inv || inv.status !== "SENT" || !isPurchaseType(inv.docType)) throw new Error("Yalnız işlenmiş alış belgesi iptal edilir");
   await tx.invoice.update({ where: { id }, data: { status: "CANCELLED", cancelledAt: new Date() } });
-  const moves = await tx.stockMovement.groupBy({ by: ["productId", "warehouseId"], where: { refType: "Invoice", refId: id, owner: "FIRMA" }, _sum: { quantity: true } });
+  // Her hareket aynı birim maliyetle ters kaydedilir; böylece ortalama maliyet de iptalden önceki haline döner.
+  const moves = await tx.stockMovement.findMany({ where: { refType: "Invoice", refId: id, owner: "FIRMA" }, orderBy: { createdAt: "asc" } });
   for (const m of moves) {
-    const q = -num(m._sum.quantity);
-    if (Math.abs(q) > 0.0001) await stockMove(tx, { productId: m.productId, warehouseId: m.warehouseId, quantity: q, kind: q > 0 ? "IN" : "OUT", refId: id, note: `${PURCHASE_TYPES[inv.docType]} ${inv.docNo ?? ""} iptal · stok geri alındı`, userId: o.userId });
+    const q = -num(m.quantity);
+    if (Math.abs(q) > 0.0001) await stockMove(tx, { productId: m.productId, warehouseId: m.warehouseId, quantity: q, kind: q > 0 ? "IN" : "OUT", refId: id, note: `${PURCHASE_TYPES[inv.docType]} ${inv.docNo ?? ""} iptal · stok geri alındı`, userId: o.userId,
+      unitCost: m.unitCost != null ? num(m.unitCost) : null, date: new Date(), docLineId: m.docLineId });
   }
   await syncCari(tx, "Invoice", id);
 }

@@ -869,6 +869,15 @@ model StockMovement {
   userId         String?
   user           User?         @relation(fields: [userId], references: [id]) // [KOPYA]
   createdAt      DateTime      @default(now())
+  // [WOLVOX] STOKHR KPB_FIYATI / KPB_GTUT-CTUT / BLFHKODU karşılığı: maliyetli hareketin birim maliyeti (KDV hariç, TL),
+  // tutarı (|miktar| × birim maliyet), belge tarihi (createdAt kayıt anı) ve belge satırı. Alış faturası ve maliyet yazılan elle giriş doldurur;
+  // satış / iş emri çıkışında boştur (satışın maliyeti kendi satırında). Ortalama maliyet bu alanlardan hesaplanır (lib/stock-cost.ts).
+  unitCost       Decimal?      @db.Decimal(14, 4)
+  amount         Decimal?      @db.Decimal(14, 2)
+  date           DateTime?
+  docLineId      String?
+
+  @@index([productId, createdAt])
 }
 
 // partnere ödünç verilen firma malı

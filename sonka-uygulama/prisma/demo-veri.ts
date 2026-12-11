@@ -12,14 +12,16 @@ import { backfillInvoiceLines, writeInvoiceLines } from "../lib/invoice-lines";
 import { syncCari } from "../lib/cari-core";
 import { quoteCalc } from "../lib/quoteCalc";
 import { postPurchaseCore } from "../lib/purchase";
+import { backfillPurchaseCosts } from "../lib/stock-cost";
 
 const db = new PrismaClient();
 const GUN = 86400000;
 const simdi = Date.now();
 const gun = (k: number, saat = 10) => { const d = new Date(simdi + k * GUN); d.setHours(saat, 0, 0, 0); return d; };
 
-async function stok(productId: string, warehouseId: string, quantity: number, kind: StockMoveKind, at: Date, extra: { refType?: string; refId?: string; note?: string; userId?: string | null; manual?: boolean } = {}) {
-  await db.stockMovement.create({ data: { productId, warehouseId, owner: "FIRMA", quantity, kind, createdAt: at, manual: extra.manual ?? false, refType: extra.refType ?? null, refId: extra.refId ?? null, note: extra.note ?? null, userId: extra.userId ?? null } });
+async function stok(productId: string, warehouseId: string, quantity: number, kind: StockMoveKind, at: Date, extra: { refType?: string; refId?: string; note?: string; userId?: string | null; manual?: boolean; unitCost?: number } = {}) {
+  const cost = extra.unitCost != null ? { unitCost: extra.unitCost, amount: Math.round(Math.abs(quantity) * extra.unitCost * 100) / 100, date: at } : {};
+  await db.stockMovement.create({ data: { productId, warehouseId, owner: "FIRMA", quantity, kind, createdAt: at, manual: extra.manual ?? false, refType: extra.refType ?? null, refId: extra.refId ?? null, note: extra.note ?? null, userId: extra.userId ?? null, ...cost } });
   const lvl = await db.stockLevel.findFirst({ where: { productId, warehouseId, owner: "FIRMA", ownerPartnerId: null } });
   if (lvl) await db.stockLevel.update({ where: { id: lvl.id }, data: { quantity: Number(lvl.quantity) + quantity } });
   else await db.stockLevel.create({ data: { productId, warehouseId, owner: "FIRMA", quantity } });
@@ -31,6 +33,7 @@ async function main() {
   await sayac();
   await fatura();
   await alis();
+  await maliyet();
 }
 
 /** Temel demo: müşteriler, ürünler, stok, iş emirleri, satışlar, tahsilatlar, teklifler, bakım. İş emri varsa atlanır. */
@@ -77,10 +80,10 @@ async function temel() {
   for (const [name, code, satis, alis, k, m, adetStok] of urunTanim) {
     const p = await db.product.create({ data: { name, code, salePrice: satis, purchasePrice: alis, unitId: adet?.id, categoryId: kat[k as keyof typeof kat].id, brandId: marka[m as keyof typeof marka].id, createdAt: gun(-40) } });
     urun[code] = { id: p.id, name, salePrice: satis, purchasePrice: alis };
-    await stok(p.id, merkezDepo.id, adetStok, "IN", gun(-40), { manual: true, note: "Açılış stoğu", userId: admin.id });
+    await stok(p.id, merkezDepo.id, adetStok, "IN", gun(-40), { manual: true, note: "Açılış stoğu", userId: admin.id, unitCost: alis });
   }
   const eski = await db.product.findFirst({ where: { code: "FLT-001" } });
-  if (eski) { urun["FLT-001"] = { id: eski.id, name: eski.name, salePrice: Number(eski.salePrice ?? 500), purchasePrice: Number(eski.purchasePrice ?? 200) }; await stok(eski.id, merkezDepo.id, 30, "IN", gun(-40), { manual: true, note: "Açılış stoğu", userId: admin.id }); }
+  if (eski) { urun["FLT-001"] = { id: eski.id, name: eski.name, salePrice: Number(eski.salePrice ?? 500), purchasePrice: Number(eski.purchasePrice ?? 200) }; await stok(eski.id, merkezDepo.id, 30, "IN", gun(-40), { manual: true, note: "Açılış stoğu", userId: admin.id, unitCost: urun["FLT-001"].purchasePrice }); }
   // Teknisyen araçlarına filtre aktarımı
   for (const t of [t1, t2]) for (const code of ["FLT-SED", "FLT-KRB"]) {
     await stok(urun[code].id, merkezDepo.id, -10, "TRANSFER", gun(-30), { manual: true, note: `${t.name} aracına`, userId: admin.id });
@@ -408,3 +411,15 @@ async function alis() {
 }
 
 main().then(() => db.$disconnect()).catch(async (e) => { console.error(e); await db.$disconnect(); process.exit(1); });
+
+/** Stok maliyeti (Wolvox uyarlaması 5. adım). Demo şemayı db push ile kurduğu için SQL adımı 0013'ün doldurmasını burada yapar:
+ *  maliyetsiz alış hareketlerine fatura satırından, maliyetsiz açılış stoğuna ürünün alış fiyatından birim maliyet yazar. Doldurulacak kayıt yoksa bir şey yapmaz. */
+async function maliyet() {
+  await backfillPurchaseCosts(db);
+  const acilis = await db.stockMovement.findMany({ where: { note: "Açılış stoğu", kind: "IN", unitCost: null }, select: { id: true, quantity: true, createdAt: true, product: { select: { purchasePrice: true, purchaseCurrency: true } } } });
+  for (const m of acilis) {
+    if (m.product.purchasePrice == null || m.product.purchaseCurrency !== "TRY") continue;
+    const unitCost = Number(m.product.purchasePrice);
+    await db.stockMovement.update({ where: { id: m.id }, data: { unitCost, amount: Math.round(Math.abs(Number(m.quantity)) * unitCost * 100) / 100, date: m.createdAt } });
+  }
+}

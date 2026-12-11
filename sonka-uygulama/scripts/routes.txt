@@ -60,6 +60,8 @@
 /stok/toplu
 /stok/hareketler
 /stok/hareketler?islem=IN&bas=2026-01-01
+/stok/maliyet
+/stok/maliyet?tarih=2026-01-01
 /stok/partner
 /stok/eksi
 /finans

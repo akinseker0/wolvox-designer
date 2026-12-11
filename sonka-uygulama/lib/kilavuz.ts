@@ -268,7 +268,7 @@ export const GUIDE: GuideTopic[] = [
     ],
   },
   {
-    slug: "stok", title: "Stok ve depolar", summary: "Giriş, çıkış, transfer, sayım, partner malı ve eksi stok", perms: ["stock.viewAll", "stock.ownVan", "stock.manage"], routes: ["/stok"],
+    slug: "stok", title: "Stok ve depolar", summary: "Giriş, çıkış, transfer, sayım, partner malı, eksi stok ve stok maliyeti", perms: ["stock.viewAll", "stock.ownVan", "stock.manage"], routes: ["/stok"],
     sections: [
       { id: "hareket", title: "Giriş, çıkış ve transfer", text: [
         "Stok her zaman bir hareketle değişir. Giriş, çıkış ve depolar arası transfer Stok sayfasından yapılır; aynı depoya transfer yapılamaz.",
@@ -282,6 +282,10 @@ export const GUIDE: GuideTopic[] = [
       ] },
       { id: "eksi", title: "Eksi stok", text: [
         "Eksi stok sayfasında giriş, başka depodan alma, emanet ya da sıfırlama ile giderilir; açıklama zorunludur.",
+      ] },
+      { id: "maliyet", title: "Stok maliyeti", text: [
+        "Alış faturası ve alış iadesi stok hareketine birim maliyet ve tutar yazar. Elle stok girişinde de isterseniz KDV hariç birim maliyet girebilirsiniz.",
+        "Stok > Maliyet sayfası firma stoğunun miktarını, son alış fiyatını, ağırlıklı ortalama maliyetini ve stok değerini gösterir; Tarihe kadar ile geçmiş bir günün durumuna bakılır. Satış ve iş emri çıkışları ortalamayı değiştirmez.",
       ] },
       { id: "teknisyen", title: "Teknisyen deposu", text: [
         "Teknisyen yalnız kendi aracındaki stoğu salt okunur görür.",

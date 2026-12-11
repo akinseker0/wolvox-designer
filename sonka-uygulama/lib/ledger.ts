@@ -16,6 +16,8 @@ export async function applyStock(
     productId: string; warehouseId: string; quantity: number; kind: StockMoveKind;
     refType?: string | null; refId?: string | null; note?: string | null; userId?: string | null; manual?: boolean;
     owner?: StockOwner; ownerPartnerId?: string | null;
+    /** Maliyetli hareket: birim maliyet (KDV hariç TL), belge tarihi, belge satırı. Tutar |miktar| × birim maliyetten yazılır. */
+    unitCost?: number | null; date?: Date | null; docLineId?: string | null;
   },
 ) {
   if (!m.quantity) return;
@@ -25,6 +27,8 @@ export async function applyStock(
     data: {
       productId: m.productId, warehouseId: m.warehouseId, owner, ownerPartnerId, quantity: m.quantity, kind: m.kind,
       manual: m.manual ?? false, refType: m.refType ?? null, refId: m.refId ?? null, note: m.note ?? null, userId: m.userId ?? null,
+      ...(m.unitCost != null ? { unitCost: m.unitCost, amount: Math.round(Math.abs(m.quantity) * m.unitCost * 100) / 100 } : {}),
+      date: m.date ?? null, docLineId: m.docLineId ?? null,
     },
   });
   const lvl = await tx.stockLevel.findFirst({ where: { productId: m.productId, warehouseId: m.warehouseId, owner, ownerPartnerId } });

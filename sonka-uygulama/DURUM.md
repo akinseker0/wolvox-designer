@@ -432,7 +432,20 @@ Plan: `planlar/wolvox-uyarlama-plani.md`. Wolvox'un CARIHR mantığı: bakiye sa
   Cari: alış ve masraf alacak, alış iade borç yazar; vade ve tedarikçinin fatura no cari satırına geçer. İptal stoku ters kayıtla geri alır, cari satırı silinir.
 - Aynı carinin aynı fatura numarası ikinci kez girilemez (Wolvox'taki mükerrer fatura uyarısı).
 - Demo: Akuamax'tan iskontolu cihaz ve filtre alışı (vadeli), Saflık'tan parça alışı, Akuamax'a alış iade, "Demo Kargo ve Lojistik A.Ş." carisine masraf faturası, bir taslak.
-- Yapılmadı: dövizli alış, alıştan maliyet (ortalama maliyet 5. adımda), e-Fatura gelen kutusundan alış belgesine çevirme.
+- Yapılmadı: dövizli alış, e-Fatura gelen kutusundan alış belgesine çevirme.
+
+## Stok maliyeti, Wolvox uyarlaması 5. adım (2026-12-11)
+
+- `StockMovement`'a `unitCost` (KDV hariç birim maliyet), `amount` (|miktar| × birim maliyet), `date` (belge tarihi) ve `docLineId` (fatura satırı) eklendi;
+  Wolvox `STOKHR`'deki fiyat / tutar / tarih alanlarının karşılığı (`prisma/sql/0013_stok-maliyet.sql`). SQL adımı, işlenmiş alış ve alış iade faturalarının eski hareketlerini fatura satırından doldurur.
+- Alış faturası her satırın hareketine satırın indirimli KDV hariç birim fiyatını yazar; iptal, her hareketi aynı maliyetle tek tek ters kayda çevirir.
+  Elle stok girişine isteğe bağlı "Birim maliyet" alanı eklendi. Satış, iş emri ve transfer hareketleri maliyetsizdir.
+- Ağırlıklı ortalama maliyet (`lib/stock-cost.ts`): firma malı, maliyetli, transfer olmayan hareketlerden Σ(miktar × birim maliyet) / Σ miktar.
+  Wolvox'un yöntemi (ortalama / FIFO) sorgularda görünmüyor; ağırlıklı ortalama seçildi (**doğrulanmadı**).
+- Yeni sayfa Stok > Maliyet (`/stok/maliyet`, `stock.manage` ya da `finance.reports`): firma stoğu, son alış fiyatı, ortalama maliyet, stok değeri; "Tarihe kadar" ile geçmiş gün.
+  Ortalaması olmayan üründe değer son alış fiyatıyla hesaplanır ve işaretlenir. Hareketler sayfası ve Excel'ine birim maliyet / tutar sütunları eklendi.
+- Demo: açılış stoğu ürünün alış fiyatıyla maliyetli girilir; demo `db push` kullandığı için eski demo veritabanındaki alış hareketleri ve açılış stoğu `maliyet()` bölümünde doldurulur.
+- Yapılmadı: satışta maliyet / kâr hesabı, dövizli maliyet, FIFO.
 
 ## Demo modu (2026-12-11)
 
