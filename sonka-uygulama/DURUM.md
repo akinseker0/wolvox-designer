@@ -369,3 +369,13 @@ Depo boş bir klasöre yeniden indirildi; boş veritabanı → `db push` → `SE
 - Portalda "Beni arayın" düğmesi: geri aranacak listesine "Beni arayın talebi" olarak düşer (saatte 3, açık talep varken tekrar açılmaz); santral sayıları bu kayıtları cevapsız arama saymaz.
 - Portalda "Kartla öde" yalnız ödenebilecek borç varken ve partner müşterisi değilken görünür.
 - Numara ile ara: kayıtsız numarada sayfa içinde hızlı kayıt (ad, il, ilçe, adres, not); kayıttan sonra "Müşteri kartı" ve "İş emri aç".
+
+## PWA ve ayar ek işler (2026-12-11)
+- Servis çalışanı kurulumda /offline.html ve simgeleri önbelleğe alır; png / svg / ico / woff önbellekten gelir. Bildirimler tag ile gruplanır (aynı iş yeniden bildirir); dokununca açık pencereye geçer.
+- Giriş kayıtları cihaz ve sayfa bilgisini yazar; kodlu giriş yöntemiyle, hatalı doğrulama / SMS kodu "Hatalı giriş" olarak işlem geçmişine düşer.
+- Genel ayarlar: "Numara ekle / kaldır", "E-posta ekle / kaldır"; giriş güvenliğinde kullanıcı başına doğrulama uygulaması "Sıfırla".
+- Kullanıcı formunda "Partner firma" yalnız Partner rolü seçiliyken görünür.
+- Entegrasyonlar: Santral kartı, açık bağlantılardan ilgili ekrana kısa yol, tüm sağlayıcılar için "Son online ödemeler".
+- Otomatik işler (kur kontrolü, santral kayıt çekimi, bakım / memnuniyet / kaçan çağrı SMS'i) işlem geçmişine "Sistem" olarak yazılır.
+- Menü düzeni: simge seçimi (19), "Altına taşı", alt menülerin sırası / adı / gizlenmesi, favorilerin ayrı sırası, sürükle-bırak. Varsayılan menüde ayrı "Hakedişler" ana menüsü ve Teklifler, Satışlar, Projeler, Kiralama, Fatura alt menüleri var.
+- Geriye yalnız "Sisteme sor" yapay zeka yardımcısı kaldı (Anthropic paketi için onay bekleniyor).

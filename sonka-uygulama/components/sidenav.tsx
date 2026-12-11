@@ -3,14 +3,18 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import {
   LayoutGrid, Users, ClipboardList, FileText, ShoppingCart, ListChecks, Phone, Crosshair, FolderKanban, KeyRound, CalendarClock,
-  Package, Warehouse, Receipt, Wallet, Handshake, Settings, MapPin, ChevronRight, ChevronDown, type LucideIcon,
+  Package, Warehouse, Receipt, Wallet, Handshake, Settings, MapPin, Star, ChevronRight, ChevronDown, type LucideIcon,
 } from "lucide-react";
 import type { MenuItem } from "@/lib/menu";
 
 const ICONS: Record<string, LucideIcon> = {
   home: LayoutGrid, saha: MapPin, customers: Users, workorders: ClipboardList, quotes: FileText, sales: ShoppingCart, tasks: ListChecks, pbx: Phone,
   tracking: Crosshair, projects: FolderKanban, rentals: KeyRound, maintenance: CalendarClock, catalog: Package, stock: Warehouse, invoice: Receipt,
-  finance: Wallet, partners: Handshake, settings: Settings,
+  finance: Wallet, earnings: Star, partners: Handshake, settings: Settings,
+};
+/** Menü düzeninde seçilen simge (lib/menu.ts MENU_ICONS) */
+const BY_NAME: Record<string, LucideIcon> = {
+  LayoutGrid, MapPin, Users, ClipboardList, FileText, ShoppingCart, ListChecks, Phone, Crosshair, FolderKanban, KeyRound, CalendarClock, Package, Warehouse, Receipt, Wallet, Handshake, Settings, Star,
 };
 // Renkli görünümde her menünün simge kutusu kendi renginde
 const HUES = ["b", "g", "a", "r", "v", "c"];
@@ -38,7 +42,7 @@ export function SideNav({ items, counts, brand }: { items: (MenuItem & { favorit
       </a>
       <nav className="nav">
         {items.map((m, i) => {
-          const Ic = ICONS[m.key] ?? LayoutGrid;
+          const Ic = (m.iconName && BY_NAME[m.iconName]) || ICONS[m.key] || LayoutGrid;
           const act = isActive(m);
           const hasKids = !!m.children?.length;
           const expanded = hasKids && open === m.key;

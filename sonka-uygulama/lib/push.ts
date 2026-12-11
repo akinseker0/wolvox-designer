@@ -35,7 +35,7 @@ export async function vapid(): Promise<Vapid> {
   }
 }
 
-export type PushMsg = { title: string; body: string; url?: string };
+export type PushMsg = { title: string; body: string; url?: string; tag?: string };
 
 /** Kullanıcının tüm cihazlarına gönderir; süresi dolmuş abonelikleri siler. Gönderilen cihaz sayısını döner. */
 export async function sendPush(userId: string, msg: PushMsg): Promise<number> {
@@ -47,7 +47,7 @@ export async function sendPush(userId: string, msg: PushMsg): Promise<number> {
   for (const s of subs) {
     if (!validEndpoint(s.endpoint)) { await db.pushSubscription.delete({ where: { id: s.id } }).catch(() => {}); continue; }
     try {
-      await webpush.sendNotification({ endpoint: s.endpoint, keys: s.keys as { p256dh: string; auth: string } }, JSON.stringify(msg), {
+      await webpush.sendNotification({ endpoint: s.endpoint, keys: s.keys as { p256dh: string; auth: string } }, JSON.stringify({ ...msg, tag: msg.tag ?? msg.url }), {
         vapidDetails: { subject, publicKey: v.publicKey, privateKey: v.privateKey }, TTL: 6 * 3600, timeout: 8000,
       });
       ok++;
@@ -69,7 +69,7 @@ export function notifyAssigned(technicianId: string | null | undefined, woIds: s
       const fmt = (d: Date | null) => d ? d.toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
       const msg: PushMsg = wos.length === 1
         ? { title: `Yeni iş: #${wos[0].orderNo}`, body: [wos[0].customer.name, wos[0].service?.name, fmt(wos[0].scheduledAt)].filter(Boolean).join(" · "), url: `/is-emirleri/${wos[0].id}` }
-        : { title: `${wos.length} yeni iş atandı`, body: wos.slice(0, 4).map((w) => `#${w.orderNo} ${w.customer.name}`).join(", "), url: "/saha" };
+        : { title: `${wos.length} yeni iş atandı`, body: wos.slice(0, 4).map((w) => `#${w.orderNo} ${w.customer.name}`).join(", "), url: "/saha", tag: "yeni-isler" };
       await sendPush(technicianId, msg);
     } catch { /* bildirim gitmezse iş akışı etkilenmez */ }
   })();
@@ -82,7 +82,7 @@ export function notifyCollector(technicianId: string, woIds: string[], byUserId:
     try {
       const wos = await db.workOrder.findMany({ where: { id: { in: woIds }, collectorId: technicianId }, select: { orderNo: true, customer: { select: { name: true } } } });
       if (!wos.length) return;
-      await sendPush(technicianId, { title: wos.length === 1 ? `Tahsilat: #${wos[0].orderNo}` : `${wos.length} işte tahsilat`, body: wos.slice(0, 4).map((w) => `#${w.orderNo} ${w.customer.name}`).join(", "), url: "/saha" });
+      await sendPush(technicianId, { title: wos.length === 1 ? `Tahsilat: #${wos[0].orderNo}` : `${wos.length} işte tahsilat`, body: wos.slice(0, 4).map((w) => `#${w.orderNo} ${w.customer.name}`).join(", "), url: "/saha", tag: "tahsilat" });
     } catch { /* bildirim gitmezse iş akışı etkilenmez */ }
   })();
 }

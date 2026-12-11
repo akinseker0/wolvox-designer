@@ -15,7 +15,7 @@ const TYPE: Record<string, string> = {
   Product: "Ürün", Service: "Hizmet", StockLevel: "Stok bakiyesi", StockMovement: "Stok hareketi", Branch: "Şube", Task: "Görev", MaintenanceReminder: "Periyodik bakım",
   LedgerItem: "Gelir / gider", Payment: "Tahsilat", Warehouse: "Depo", ExchangeRate: "Dolar kuru", Partner: "Partner", PartnerSettlement: "Partner ödeşmesi",
   PartnerLoan: "Partner ödünç", Role: "Rol", PosDevice: "POS cihazı", IntegrationSetting: "Entegrasyon", Backup: "Yedek", Invoice: "Fatura", LeadList: "Müşteri adayı listesi",
-  PaymentLink: "Ödeme bağlantısı", PbxSetting: "Santral ayarı", Project: "Proje", ProjectCollection: "Proje tahsilatı", ProjectItem: "Proje kalemi", Quote: "Teklif", RentalContract: "Kira sözleşmesi",
+  PaymentLink: "Ödeme bağlantısı", PbxSetting: "Santral ayarı", Call: "Santral araması", Project: "Proje", ProjectCollection: "Proje tahsilatı", ProjectItem: "Proje kalemi", Quote: "Teklif", RentalContract: "Kira sözleşmesi",
   RentalPayment: "Kira ödemesi", Sale: "Satış", SmsLog: "SMS", SmsTemplate: "SMS şablonu", Unit: "Birim", WorkOrderItem: "İş emri kalemi", Category: "Kategori", Brand: "Marka",
 };
 const PAGE = 100;

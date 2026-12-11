@@ -12,7 +12,7 @@ import { readAddress } from "@/components/address";
 import { saveUpload, removeUpload } from "@/lib/upload";
 import { ALL_PERMS, SALES_DEFAULT, TECH_DEFAULT } from "@/lib/perms";
 import { INTEGRATIONS, PAY_KEYS, SMS_KEYS } from "@/lib/integrations";
-import { MENU, type MenuOverride } from "@/lib/menu";
+import { MENU, DEFAULT_ICON, validIcon, type MenuOverride } from "@/lib/menu";
 import { CO_ADDR, CO_KEYS } from "@/lib/company";
 
 const all = (fd: FormData, k: string) => fd.getAll(k).map((v) => (typeof v === "string" ? v.trim() : ""));
@@ -86,6 +86,19 @@ export async function saveLoginSecurity(fd: FormData) {
     changed++;
   }
   return done(changed ? `${changed} kullanıcının giriş güvenliği değişti` : "Değişiklik yok");
+}
+
+/** Doğrulama uygulaması eşlemesini sıfırlar (telefonunu kaybeden kullanıcı): kullanıcı bir sonraki girişte yeni QR kodu okutur. */
+export async function resetUserTotp(fd: FormData) {
+  const me = await requirePerm("users.manage");
+  const id = str(fd, "resetTotp");
+  const u = await db.user.findUnique({ where: { id }, include: { role: true } });
+  if (!u) return fail("Kullanıcı bulunamadı");
+  if (u.role.code === "SUPERADMIN" && !me.isSuper) return fail("Süperadmin hesabını yalnız süperadmin değiştirebilir");
+  if (!u.totpEnabled) return fail("Bu kullanıcıda doğrulama uygulaması açık değil");
+  await db.user.update({ where: { id }, data: { totpSecret: null, totpConfirmed: false, totpLastStep: null } });
+  await audit(me, "UPDATE", "User", { entityId: id, label: `${u.name}: doğrulama uygulaması sıfırlandı` });
+  return done(`${u.name} bir sonraki girişte QR kodunu yeniden okutacak`);
 }
 
 /* ───────────── Şubeler ───────────── */
@@ -376,10 +389,24 @@ export async function deleteRole(fd: FormData) {
 export async function saveMenuLayout(fd: FormData) {
   const me = await requirePerm("roles.manage");
   const keys = all(fd, "key").filter((k) => MENU.some((m) => m.key === k));
-  const items: MenuOverride[] = keys.map((key, i) => ({
-    key, order: Number(fd.get(`order_${key}`)) || i + 1, label: str(fd, `label_${key}`) || undefined,
-    hidden: key === "settings" ? false : bool(fd, `hidden_${key}`), favorite: bool(fd, `fav_${key}`),
-  }));
+  const items: MenuOverride[] = keys.map((key, i) => {
+    const m = MENU.find((x) => x.key === key)!;
+    const icon = str(fd, `icon_${key}`);
+    const parent = key === "settings" || key === "home" ? "" : str(fd, `parent_${key}`);
+    const kids = all(fd, `kid_${key}`).filter((h) => m.children?.some((c) => c.href === h)).map((href, j) => ({
+      href, order: Number(fd.get(`kidOrder_${key}_${href}`)) || j + 1, label: str(fd, `kidLabel_${key}_${href}`) || undefined, hidden: bool(fd, `kidHidden_${key}_${href}`) || undefined,
+    }));
+    return {
+      key, order: Number(fd.get(`order_${key}`)) || i + 1, label: str(fd, `label_${key}`) || undefined,
+      hidden: key === "settings" ? false : bool(fd, `hidden_${key}`), favorite: bool(fd, `fav_${key}`),
+      favOrder: Number(fd.get(`favOrder_${key}`)) || undefined,
+      icon: validIcon(icon) && icon !== DEFAULT_ICON[key] ? icon : undefined,
+      parentKey: parent && parent !== key && MENU.some((x) => x.key === parent) ? parent : undefined,
+      kids: kids.length ? kids : undefined,
+    };
+  });
+  // Taşınan menünün altına başka menü taşınmaz (tek seviye)
+  for (const it of items) if (it.parentKey && items.find((x) => x.key === it.parentKey)?.parentKey) it.parentKey = undefined;
   const move = str(fd, "move");
   if (move) {
     const [key, dir] = move.split(":");

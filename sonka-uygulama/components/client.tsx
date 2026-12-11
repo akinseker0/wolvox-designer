@@ -13,13 +13,14 @@ export function Flash() {
 }
 
 /** Gönder düğmesi: bekleme durumu + isteğe bağlı onay sorusu. */
-export function Submit({ children, confirm, className, name, value }: { children: ReactNode; confirm?: string; className?: string; name?: string; value?: string }) {
+export function Submit({ children, confirm, className, name, value, formAction }: { children: ReactNode; confirm?: string; className?: string; name?: string; value?: string; formAction?: (fd: FormData) => void | Promise<void> }) {
   const { pending } = useFormStatus();
   return (
     <button
       type="submit"
       name={name}
       value={value}
+      formAction={formAction}
       className={className}
       disabled={pending}
       onClick={(e) => { if (confirm && !window.confirm(confirm)) e.preventDefault(); }}

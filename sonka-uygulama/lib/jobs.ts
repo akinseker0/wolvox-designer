@@ -10,6 +10,10 @@ import { updateFromTcmb } from "./fx";
 import { syncRange } from "./pbxApi";
 import { istNow, processAutoSms, runMaintenanceSms, runMissedCallSms, runSatisfactionSms } from "./sms/auto";
 import { expireLinks } from "./pay/core";
+import { audit } from "./audit";
+
+/** Otomatik işler İşlem geçmişine "Sistem (otomatik)" olarak yazılır (16-ayarlar.md satır 158). */
+const sysLog = (entityType: string, label: string, count?: number) => audit(null, "UPDATE", entityType, { label, count, isSystem: true }).catch(() => undefined);
 
 type Result = Record<string, string>;
 let busy = false;
@@ -41,11 +45,12 @@ export async function runDueJobs(now = new Date()): Promise<Result> {
       const from = s.lastSyncAt && now.getTime() - s.lastSyncAt.getTime() < 86400_000 ? new Date(s.lastSyncAt.getTime() - 10 * 60_000) : new Date(now.getTime() - 86400_000);
       await db.pbxSetting.update({ where: { id: s.id }, data: { lastSyncAt: now } });
       const n = await syncRange(s, from, now);
+      if (n) await sysLog("Call", `Santral arama kayıtları çekildi: ${n} arama`, n);
       return `${n} arama işlendi`;
     });
 
     // Kaçan çağrı SMS'i (arama kayıtları çekildikten sonra)
-    await safe(out, "kacanCagriSms", async () => { const n = await runMissedCallSms(now); return n ? `${n} SMS` : null; });
+    await safe(out, "kacanCagriSms", async () => { const n = await runMissedCallSms(now); if (n) await sysLog("SmsLog", `Kaçan çağrı SMS'i: ${n} gönderim`, n); return n ? `${n} SMS` : null; });
 
     // Dolar kuru: 10:00 ve 16:00 (İstanbul); kaçırılan dilim ilk fırsatta alınır
     await safe(out, "kur", async () => {
@@ -56,6 +61,7 @@ export async function runDueJobs(now = new Date()): Promise<Result> {
       if (last && last >= slotAt) return null;
       await setSetting("fx.usd.checkedAt", now.toISOString());
       const rate = await updateFromTcmb(null);
+      await sysLog("ExchangeRate", rate ? `Otomatik kur kontrolü: 1 USD = ${rate.toLocaleString("tr-TR", { minimumFractionDigits: 4 })} ₺` : "Otomatik kur kontrolü: TCMB kuru alınamadı");
       return rate ? `kur ${rate}` : "TCMB kuru alınamadı";
     });
 
@@ -63,8 +69,8 @@ export async function runDueJobs(now = new Date()): Promise<Result> {
     await safe(out, "isSms", async () => { const n = await processAutoSms(); return n ? `${n} SMS` : null; });
 
     // Periyodik bakım ve memnuniyet SMS'i: seçilen saatten sonra günde bir (işaretler içeride)
-    await safe(out, "bakimSms", async () => { const n = await runMaintenanceSms(now); return n ? `${n} SMS` : null; });
-    await safe(out, "memnuniyetSms", async () => { const n = await runSatisfactionSms(now); return n ? `${n} SMS` : null; });
+    await safe(out, "bakimSms", async () => { const n = await runMaintenanceSms(now); if (n) await sysLog("SmsLog", `Periyodik bakım SMS'i: ${n} gönderim`, n); return n ? `${n} SMS` : null; });
+    await safe(out, "memnuniyetSms", async () => { const n = await runSatisfactionSms(now); if (n) await sysLog("SmsLog", `Memnuniyet SMS'i: ${n} gönderim`, n); return n ? `${n} SMS` : null; });
 
     // Süresi dolan ödeme linkleri
     await safe(out, "odemeLinki", async () => { await expireLinks(); return null; });
