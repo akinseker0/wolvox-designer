@@ -1,0 +1,4 @@
+# Duman testinin açtığı sayfalar. :customer :wo :product :user :role gerçek kayıt kimliğiyle değiştirilir.
+/
+/ara?q=örnek
+/ayarlar/profil

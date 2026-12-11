@@ -1,0 +1,163 @@
+import "server-only";
+import type { PaymentMethod, Prisma, StockMoveKind, StockOwner } from "@prisma/client";
+import { db } from "./db";
+import { n } from "./format";
+
+type Tx = Prisma.TransactionClient;
+
+// ─────────────── Stok: her değişiklik bir StockMovement + StockLevel güncellemesi ───────────────
+
+export async function applyStock(
+  tx: Tx,
+  m: {
+    productId: string; warehouseId: string; quantity: number; kind: StockMoveKind;
+    refType?: string | null; refId?: string | null; note?: string | null; userId?: string | null; manual?: boolean;
+    owner?: StockOwner; ownerPartnerId?: string | null;
+  },
+) {
+  if (!m.quantity) return;
+  const owner = m.owner ?? "FIRMA";
+  const ownerPartnerId = m.ownerPartnerId ?? null;
+  await tx.stockMovement.create({
+    data: {
+      productId: m.productId, warehouseId: m.warehouseId, owner, ownerPartnerId, quantity: m.quantity, kind: m.kind,
+      manual: m.manual ?? false, refType: m.refType ?? null, refId: m.refId ?? null, note: m.note ?? null, userId: m.userId ?? null,
+    },
+  });
+  const lvl = await tx.stockLevel.findFirst({ where: { productId: m.productId, warehouseId: m.warehouseId, owner, ownerPartnerId } });
+  if (lvl) await tx.stockLevel.update({ where: { id: lvl.id }, data: { quantity: n(lvl.quantity) + m.quantity } });
+  else await tx.stockLevel.create({ data: { productId: m.productId, warehouseId: m.warehouseId, owner, ownerPartnerId, quantity: m.quantity } });
+}
+
+export async function vanWarehouseId(tx: Tx | typeof db, userId: string | null | undefined): Promise<string | null> {
+  if (!userId) return null;
+  const w = await tx.warehouse.findUnique({ where: { vanOwnerId: userId }, select: { id: true } });
+  return w?.id ?? null;
+}
+
+export async function mainWarehouseId(tx: Tx | typeof db): Promise<string | null> {
+  const w = await tx.warehouse.findFirst({ where: { type: "MERKEZ", isActive: true }, orderBy: { name: "asc" }, select: { id: true } });
+  return w?.id ?? null;
+}
+
+// ─────────────── Kasa: bakiye = hareketlerin toplamı ───────────────
+
+export async function cashMove(
+  tx: Tx,
+  m: {
+    cashboxId?: string | null; bankAccountId?: string | null; amount: number; method: PaymentMethod; kind: string;
+    refType?: string | null; refId?: string | null; note?: string | null; userId?: string | null;
+  },
+) {
+  if (!m.amount) return;
+  if (!m.cashboxId && !m.bankAccountId) throw new Error("Kasa veya banka hesabı seçilmeli");
+  await tx.cashMovement.create({
+    data: {
+      cashboxId: m.cashboxId ?? null, bankAccountId: m.bankAccountId ?? null, amount: m.amount, method: m.method, kind: m.kind,
+      refType: m.refType ?? null, refId: m.refId ?? null, note: m.note ?? null, userId: m.userId ?? null,
+    },
+  });
+}
+
+export async function centerCashboxId(tx: Tx | typeof db): Promise<string> {
+  const c = await tx.cashbox.findFirst({ where: { type: "CENTER" }, orderBy: { name: "asc" }, select: { id: true } });
+  if (c) return c.id;
+  return (await tx.cashbox.create({ data: { type: "CENTER", name: "Merkez kasa" } })).id;
+}
+
+export async function techCashboxId(tx: Tx | typeof db, userId: string): Promise<string> {
+  const c = await tx.cashbox.findUnique({ where: { technicianId: userId }, select: { id: true } });
+  if (c) return c.id;
+  const u = await tx.user.findUniqueOrThrow({ where: { id: userId }, select: { name: true } });
+  return (await tx.cashbox.create({ data: { type: "TECHNICIAN", name: `${u.name} kasası`, technicianId: userId } })).id;
+}
+
+export async function cashboxBalances(): Promise<Map<string, number>> {
+  const rows = await db.cashMovement.groupBy({ by: ["cashboxId"], _sum: { amount: true }, where: { cashboxId: { not: null } } });
+  return new Map(rows.map((r) => [r.cashboxId as string, n(r._sum.amount)]));
+}
+export async function bankBalances(): Promise<Map<string, number>> {
+  const rows = await db.cashMovement.groupBy({ by: ["bankAccountId"], _sum: { amount: true }, where: { bankAccountId: { not: null } } });
+  return new Map(rows.map((r) => [r.bankAccountId as string, n(r._sum.amount)]));
+}
+
+/**
+ * Tahsilatın düşeceği yer: Nakit → kasa (teknisyense kendi kasası, değilse merkez), Kart → POS'un banka hesabı,
+ * Havale → seçilen banka hesabı.
+ */
+export async function paymentTarget(
+  tx: Tx, method: PaymentMethod, opts: { userId: string; isTechnician: boolean; posDeviceId?: string | null; bankId?: string | null },
+): Promise<{ cashboxId?: string; bankAccountId?: string }> {
+  if (method === "CASH") {
+    return { cashboxId: opts.isTechnician ? await techCashboxId(tx, opts.userId) : await centerCashboxId(tx) };
+  }
+  if (method === "CARD") {
+    if (!opts.posDeviceId) throw new Error("POS cihazı seçin");
+    const pos = await tx.posDevice.findUniqueOrThrow({ where: { id: opts.posDeviceId } });
+    return { bankAccountId: pos.bankAccountId };
+  }
+  if (method === "TRANSFER") {
+    if (!opts.bankId) throw new Error("Banka hesabı seçin");
+    return { bankAccountId: opts.bankId };
+  }
+  throw new Error("Açık hesap bir tahsilat değildir");
+}
+
+// ─────────────── İş emri yardımcıları ───────────────
+
+/** İş no: YYYY + 4 hane sıra (20260001) */
+export async function nextOrderNo(tx: Tx): Promise<number> {
+  const y = Number(new Intl.DateTimeFormat("en", { timeZone: "Europe/Istanbul", year: "numeric" }).format(new Date()));
+  const last = await tx.workOrder.findFirst({ where: { orderNo: { gte: y * 10000, lt: (y + 1) * 10000 } }, orderBy: { orderNo: "desc" }, select: { orderNo: true } });
+  return last ? last.orderNo + 1 : y * 10000 + 1;
+}
+
+export async function woEvent(tx: Tx, workOrderId: string, userId: string | null, type: string, description?: string | null, data?: Prisma.InputJsonValue) {
+  const wo = await tx.workOrder.findUnique({ where: { id: workOrderId }, select: { scheduledAt: true } });
+  await tx.workOrderEvent.create({ data: { workOrderId, userId, type, description: description ?? null, plannedAt: wo?.scheduledAt ?? null, data } });
+}
+
+export async function recalcWorkOrder(tx: Tx, workOrderId: string) {
+  const items = await tx.workOrderItem.findMany({ where: { workOrderId } });
+  const total = items.filter((i) => i.result !== "CANCELLED").reduce((s, i) => s + n(i.quantity) * n(i.unitPrice), 0);
+  await tx.workOrder.update({ where: { id: workOrderId }, data: { totalAmount: total } });
+  return total;
+}
+
+/** Tahsil edilen (açık hesap ve geri alınanlar hariç) */
+export async function woPaid(tx: Tx | typeof db, workOrderId: string): Promise<number> {
+  const r = await tx.payment.aggregate({ _sum: { amount: true }, where: { workOrderId, reversedAt: null, method: { not: "OPEN" } } });
+  return n(r._sum.amount);
+}
+
+export async function salePaid(tx: Tx | typeof db, saleId: string): Promise<number> {
+  const r = await tx.payment.aggregate({ _sum: { amount: true }, where: { saleId, reversedAt: null, method: { not: "OPEN" } } });
+  return n(r._sum.amount);
+}
+
+/** Müşteri alacakları: yapılmış/tamamlanmış işlerin kalanı + iptal edilmemiş satışların kalanı. */
+export async function receivables(where: { customerId?: string } = {}) {
+  const wos = await db.workOrder.findMany({
+    where: { status: { in: ["DONE", "COMPLETED"] }, partnerCollectedAt: null, ...(where.customerId ? { customerId: where.customerId } : {}) },
+    select: {
+      id: true, orderNo: true, totalAmount: true, doneAt: true, paymentPromiseDate: true, remainderMethod: true, technicianId: true,
+      customer: { select: { id: true, name: true, phone: true } }, service: { select: { name: true } },
+      payments: { where: { reversedAt: null, method: { not: "OPEN" } }, select: { amount: true } },
+    },
+    orderBy: { doneAt: "desc" },
+  });
+  const woRows = wos
+    .map((w) => ({ ...w, paid: w.payments.reduce((s, p) => s + n(p.amount), 0) }))
+    .map((w) => ({ ...w, remaining: Math.round((n(w.totalAmount) - w.paid) * 100) / 100 }))
+    .filter((w) => w.remaining > 0.009);
+  const sales = await db.sale.findMany({
+    where: { cancelledAt: null, ...(where.customerId ? { customerId: where.customerId } : {}) },
+    select: { id: true, saleNo: true, total: true, createdAt: true, customer: { select: { id: true, name: true, phone: true } }, payments: { where: { reversedAt: null, method: { not: "OPEN" } }, select: { amount: true } } },
+  });
+  const saleRows = sales
+    .map((s) => ({ ...s, paid: s.payments.reduce((a, p) => a + n(p.amount), 0) }))
+    .map((s) => ({ ...s, remaining: Math.round((n(s.total) - s.paid) * 100) / 100 }))
+    .filter((s) => s.remaining > 0.009);
+  const total = woRows.reduce((s, w) => s + w.remaining, 0) + saleRows.reduce((s, x) => s + x.remaining, 0);
+  return { woRows, saleRows, total };
+}

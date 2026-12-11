@@ -1,0 +1,73 @@
+import Link from "next/link";
+import type { ReactNode } from "react";
+
+export function PageHead({ title, sub, children }: { title: ReactNode; sub?: ReactNode; children?: ReactNode }) {
+  return (
+    <div className="page-head">
+      <div className="grow">
+        <h1>{title}</h1>
+        {sub ? <div className="muted">{sub}</div> : null}
+      </div>
+      {children ? <div className="actions">{children}</div> : null}
+    </div>
+  );
+}
+
+export function Card({ title, children, right, id }: { title?: ReactNode; children: ReactNode; right?: ReactNode; id?: string }) {
+  return (
+    <section className="card" id={id}>
+      {title || right ? (
+        <div className="page-head" style={{ marginBottom: 8 }}>
+          <div className="grow"><h2 style={{ margin: 0 }}>{title}</h2></div>
+          {right}
+        </div>
+      ) : null}
+      {children}
+    </section>
+  );
+}
+
+export function Stat({ label, value, href }: { label: string; value: ReactNode; href?: string }) {
+  const inner = (<><div className="v">{value}</div><div className="l">{label}</div></>);
+  return href ? <Link className="stat" href={href}>{inner}</Link> : <div className="stat">{inner}</div>;
+}
+
+export function Badge({ children, kind }: { children: ReactNode; kind?: string }) {
+  return <span className={`badge ${kind ? "b-" + kind : ""}`}>{children}</span>;
+}
+
+export function Empty({ children }: { children: ReactNode }) {
+  return <div className="empty">{children}</div>;
+}
+
+export function Table({ head, children, foot }: { head: ReactNode[]; children: ReactNode; foot?: ReactNode }) {
+  return (
+    <div className="tbl-wrap">
+      <table>
+        <thead><tr>{head.map((h, i) => <th key={i}>{h}</th>)}</tr></thead>
+        <tbody>{children}</tbody>
+      </table>
+      {foot != null ? <div className="tbl-foot">{foot}</div> : null}
+    </div>
+  );
+}
+
+export function F({ label, children, wide }: { label: string; children: ReactNode; wide?: boolean }) {
+  return <label className={`f ${wide ? "wide" : ""}`}>{label}{children}</label>;
+}
+
+export const WO_STATUS: Record<string, string> = {
+  CENTER: "Merkez", ASSIGNED: "Atanan", DONE: "Yapıldı", COMPLETED: "Tamamlanan", CANCELLED: "İptal", POSTPONED: "Ertelenen",
+};
+export const INVOICE_FLAG: Record<string, string> = { NONE: "Yok", PENDING: "Kesilecek", SENT: "Cihazda", ISSUED: "Kesildi" };
+export const PAY_METHOD: Record<string, string> = { CASH: "Nakit", CARD: "Kredi kartı", TRANSFER: "Havale / EFT", OPEN: "Açık hesap" };
+export const PHOTO_TYPE: Record<string, string> = { INSTALL: "Kurulum", MOUNT: "Montaj", FILTER: "Filtre değişimi", OTHER: "Diğer" };
+
+export function WoBadge({ status }: { status: string }) {
+  return <Badge kind={status}>{WO_STATUS[status] ?? status}</Badge>;
+}
+
+/** Stub uyarısı: kopyada henüz gerçek entegrasyonu olmayan özellikler */
+export function Stub({ children }: { children: ReactNode }) {
+  return <div className="warnbox"><b>Kopyada taslak:</b> {children}</div>;
+}
