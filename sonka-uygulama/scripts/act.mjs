@@ -18,7 +18,8 @@ const token = await new SignJWT({ uid: u.id }).setProtectedHeader({ alg: "HS256"
 const cookie = `sonka_session=${token}`;
 const html = await (await fetch(base + page, { headers: { cookie } })).text();
 const forms = html.split(/<form\b/).slice(1).map((f) => f.split("</form>")[0]);
-const form = forms.find((f) => f.includes("$ACTION_ID") && f.includes(needle));
+const needles = needle.split("&&"); // "a&&b": formda hepsi geçmeli
+const form = forms.find((f) => f.includes("$ACTION_ID") && needles.every((x) => f.includes(x)));
 if (!form) { console.log("Form bulunamadı:", needle); process.exit(1); }
 const fd = new FormData();
 const unesc = (s) => s.replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&#x27;/g, "'");

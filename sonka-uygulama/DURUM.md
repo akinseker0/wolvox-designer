@@ -59,3 +59,29 @@ entegrasyon veya bazı işlemler henüz bağlı değil · **Yok** = henüz yazı
 | Görüşme notu + "Tekrar ara" görevi, iş emrine dönüştür, tarihi değiştir, kapat | Çalışıyor | Müşteri kartında. Dönüşen iş Merkez'e düşer. |
 | Listeye SMS | Taslak | Form ve onay var; SMS sağlayıcısı bağlı değil, gönderilmez. |
 | Excel | Çalışıyor | CSV. |
+
+## Ürünler ve hizmetler (10)
+
+| Parça | Durum | Not |
+|---|---|---|
+| Ürün listesi, arama, sağ panelde kart (bilgiler, resim, depolardaki miktar, hareketler) | Çalışıyor | |
+| Yeni ürün, kod/barkod tekrar kontrolü, barkod üret (EAN-13, 200 önekli) | Çalışıyor | Barkod öneki çıkarım. |
+| Dolar alış fiyatı → TL alış fiyatı, kur değişince yeniden hesap | Çalışıyor | |
+| Ürün silme | Çalışıyor | Stoğu olan silinemez; kullanılmışsa yumuşak silinir ve kod/barkod boşaltılır. |
+| Kategori, marka, birim, hizmet | Çalışıyor | Ayrı yeni/düzenle sayfaları yerine aynı sayfada satır içi düzenleme. Kullanılmış hizmet pasife alınır. |
+| Dolar kuru: elle giriş | Çalışıyor | |
+| Dolar kuru: TCMB'den çek | Taslak | Düğme TCMB'nin günlük kur dosyasını okur; bu ortamda erişilemediği için denenemedi. Otomatik günlük çekme yok. |
+
+## Stok ve depolar (11)
+
+| Parça | Durum | Not |
+|---|---|---|
+| Stok listesi, sahip özeti, depo kartları, filtre, satırda düzeltme ve silme | Çalışıyor | Teknisyen yalnız kendi aracını salt okunur görür. |
+| Stok girişi, çıkışı, depolar arası transfer (firma veya partner malı) | Çalışıyor | Aynı depoya transfer engelli. |
+| Hareketler listesi, elle yapılan hareketi silme | Çalışıyor | Transferin iki ayağı birlikte silinir. |
+| Depolar: ekle, adını değiştir, sil | Çalışıyor | Yeni depo şube deposu olarak açılır; araç ve partner depoları burada silinmez. |
+| Toplu stok (tablo) ve dosyadan yükleme (giriş veya sayım), örnek dosya | Çalışıyor | Excel yerine CSV (; ayraçlı). Eşleşmeyen satır için yeni kart açma seçeneği var. |
+| Partner malı stoğu, emanet kapatma | Çalışıyor | Emanet kaydında tarih ve depo tutulmuyor. |
+| Eksi stok giderme (giriş, başka depodan, emanet, sıfırla) | Çalışıyor | Açıklama zorunlu. |
+| İş emrinde partner malı kullanılınca otomatik emanet | Yok | |
+| Excel | Çalışıyor | CSV. |

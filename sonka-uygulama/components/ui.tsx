@@ -71,3 +71,10 @@ export function WoBadge({ status }: { status: string }) {
 export function Stub({ children }: { children: ReactNode }) {
   return <div className="warnbox"><b>Kopyada taslak:</b> {children}</div>;
 }
+
+/** Modül alt sekmeleri (ör. Ürünler: Kategoriler, Markalar...) */
+export function SubTabs({ items, active }: { items: [string, string][]; active: string }) {
+  return <div className="tabs">{items.map(([href, label]) => <Link key={href} href={href} className={href === active ? "on" : ""}>{label}</Link>)}</div>;
+}
+export const CATALOG_TABS: [string, string][] = [["/urunler", "Ürün listesi"], ["/urunler/kategoriler", "Kategoriler"], ["/urunler/markalar", "Markalar"], ["/urunler/birimler", "Birimler"], ["/urunler/hizmetler", "Hizmetler"], ["/urunler/doviz-kuru", "Dolar kuru"]];
+export const STOCK_TABS: [string, string][] = [["/stok", "Stok durumu"], ["/stok/depolar", "Depolar"], ["/stok/toplu", "Toplu giriş / Excel"], ["/stok/hareketler", "Hareketler"], ["/stok/partner", "Partner stoğu"], ["/stok/eksi", "Eksi stok / ödünç"]];

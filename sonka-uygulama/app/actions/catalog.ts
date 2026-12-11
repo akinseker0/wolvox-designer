@@ -1,0 +1,224 @@
+"use server";
+// Ürünler, kategoriler, markalar, birimler, hizmetler, dolar kuru (10-urunler-hizmetler-kur.md)
+import { randomInt } from "node:crypto";
+import { db } from "@/lib/db";
+import { requirePerm } from "@/lib/auth";
+import { audit } from "@/lib/audit";
+import { attempt, done, fail, UserError } from "@/lib/action";
+import { bool, n, num, optNum, optStr, str } from "@/lib/format";
+import { removeUpload, saveUpload } from "@/lib/upload";
+
+async function latestRate() {
+  const r = await db.exchangeRate.findFirst({ orderBy: { createdAt: "desc" } });
+  return r ? n(r.usdTry) : null;
+}
+
+async function productData(fd: FormData) {
+  const name = str(fd, "name");
+  if (!name) throw new UserError("Ürün adını yazın");
+  const currency = str(fd, "purchaseCurrency") === "USD" ? "USD" : "TRY";
+  const buy = optNum(fd, "purchasePrice");
+  let purchasePrice = buy;
+  let purchasePriceUsd: number | null = null;
+  if (currency === "USD") {
+    purchasePriceUsd = buy;
+    const rate = await latestRate();
+    purchasePrice = buy != null && rate ? Math.round(buy * rate * 10000) / 10000 : null;
+  }
+  const vat = num(fd, "vatRate");
+  return {
+    name, code: optStr(fd, "code"), barcode: optStr(fd, "barcode"), unitId: optStr(fd, "unitId"), categoryId: optStr(fd, "categoryId"),
+    brandId: optStr(fd, "brandId"), shelf: optStr(fd, "shelf"), purchaseCurrency: currency as "USD" | "TRY", purchasePrice, purchasePriceUsd,
+    salePrice: optNum(fd, "salePrice"), vatRate: [0, 1, 10, 20].includes(vat) ? vat : 20, pricesIncludeVat: str(fd, "pricesIncludeVat") !== "0",
+    salesBonus: optNum(fd, "salesBonus"),
+  };
+}
+
+async function uniqueGuard(code: string | null, barcode: string | null, id?: string) {
+  if (code && (await db.product.findFirst({ where: { code, deletedAt: null, ...(id ? { NOT: { id } } : {}) } }))) throw new UserError("Bu stok kodu başka bir üründe kayıtlı");
+  if (barcode && (await db.product.findFirst({ where: { barcode, deletedAt: null, ...(id ? { NOT: { id } } : {}) } }))) throw new UserError("Bu barkod başka bir üründe kayıtlı");
+}
+
+export async function createProduct(fd: FormData) {
+  const me = await requirePerm("catalog.manage");
+  const id = await attempt(async () => {
+    const data = await productData(fd);
+    await uniqueGuard(data.code, data.barcode);
+    const p = await db.product.create({ data });
+    return p.id;
+  });
+  await audit(me, "CREATE", "Product", { entityId: id, label: str(fd, "name") });
+  return done("Ürün kaydedildi", `/urunler?id=${id}`);
+}
+
+export async function updateProduct(fd: FormData) {
+  const me = await requirePerm("catalog.manage");
+  const id = str(fd, "id");
+  await attempt(async () => {
+    const data = await productData(fd);
+    await uniqueGuard(data.code, data.barcode, id);
+    await db.product.update({ where: { id }, data });
+    return null;
+  });
+  await audit(me, "UPDATE", "Product", { entityId: id, label: str(fd, "name") });
+  return done("Kaydedildi");
+}
+
+/** Kullanılmış ürün silinmez, gizlenir (geçmiş korunur); stok kodu/barkod serbest kalır */
+export async function deleteProduct(fd: FormData) {
+  const me = await requirePerm("catalog.delete");
+  const p = await db.product.findUnique({ where: { id: str(fd, "id") } });
+  if (!p) return fail("Ürün bulunamadı");
+  const used = (await db.stockMovement.count({ where: { productId: p.id } })) + (await db.saleLine.count({ where: { productId: p.id } })) + (await db.workOrderItem.count({ where: { kind: "PRODUCT", catalogId: p.id } }));
+  const stock = await db.stockLevel.aggregate({ where: { productId: p.id }, _sum: { quantity: true } });
+  if (Math.abs(n(stock._sum.quantity)) > 0.0001) return fail("Depolarda stoğu olan ürün silinemez; önce stoğu sıfırlayın");
+  if (used) await db.product.update({ where: { id: p.id }, data: { deletedAt: new Date(), code: null, barcode: null } });
+  else { await db.stockLevel.deleteMany({ where: { productId: p.id } }); await db.product.delete({ where: { id: p.id } }); }
+  await audit(me, "DELETE", "Product", { entityId: p.id, label: p.name });
+  return done("Ürün silindi", "/urunler");
+}
+
+export async function uploadProductImage(fd: FormData) {
+  await requirePerm("catalog.manage");
+  const p = await db.product.findUnique({ where: { id: str(fd, "id") } });
+  if (!p) return fail("Ürün bulunamadı");
+  let url: string;
+  try { url = await saveUpload(fd.get("file") as File, "urun"); } catch (e) { return fail((e as Error).message); }
+  if (p.imageUrl) await removeUpload(p.imageUrl);
+  await db.product.update({ where: { id: p.id }, data: { imageUrl: url } });
+  return done("Resim eklendi");
+}
+
+/** "Barkod oluştur": 200 ile başlayan, kontrol haneli EAN-13 (mağaza içi önek; çıkarım) */
+export async function generateBarcode(): Promise<string> {
+  for (let i = 0; i < 20; i++) {
+    const digits = "200" + String(randomInt(0, 1e9)).padStart(9, "0");
+    const sum = digits.split("").reduce((s, ch, idx) => s + Number(ch) * (idx % 2 ? 3 : 1), 0);
+    const code = digits + ((10 - (sum % 10)) % 10);
+    if (!(await db.product.findFirst({ where: { barcode: code } }))) return code;
+  }
+  return "";
+}
+
+// ───────── Kategori / marka ─────────
+type Kind = "category" | "brand";
+const KIND_LABEL: Record<Kind, string> = { category: "Kategori", brand: "Marka" };
+
+export async function saveTaxon(fd: FormData) {
+  const me = await requirePerm("catalog.manage");
+  const kind = str(fd, "kind") as Kind;
+  if (kind !== "category" && kind !== "brand") return fail("Geçersiz kayıt");
+  const name = str(fd, "name");
+  if (!name) return fail(`${KIND_LABEL[kind]} adını yazın`);
+  const id = optStr(fd, "id");
+  const model = kind === "category" ? db.category : db.brand;
+  // @ts-expect-error iki model aynı yapıda
+  const dup = await model.findFirst({ where: { name: { equals: name, mode: "insensitive" }, ...(id ? { NOT: { id } } : {}) } });
+  if (dup) return fail(`Bu ${KIND_LABEL[kind].toLowerCase()} zaten var`);
+  // @ts-expect-error iki model aynı yapıda
+  if (id) await model.update({ where: { id }, data: { name } }); else await model.create({ data: { name } });
+  await audit(me, id ? "UPDATE" : "CREATE", kind === "category" ? "Category" : "Brand", { entityId: id ?? undefined, label: name });
+  return done(`${KIND_LABEL[kind]} kaydedildi`);
+}
+
+export async function deleteTaxon(fd: FormData) {
+  const me = await requirePerm("catalog.delete");
+  const kind = str(fd, "kind") as Kind;
+  const id = str(fd, "id");
+  const used = await db.product.count({ where: kind === "category" ? { categoryId: id, deletedAt: null } : { brandId: id, deletedAt: null } });
+  if (used) return fail(`Bu ${KIND_LABEL[kind]?.toLowerCase() ?? "kayıt"} ${used} üründe kullanılıyor`);
+  await db.product.updateMany({ where: kind === "category" ? { categoryId: id } : { brandId: id }, data: kind === "category" ? { categoryId: null } : { brandId: null } });
+  if (kind === "category") await db.category.delete({ where: { id } }); else await db.brand.delete({ where: { id } });
+  await audit(me, "DELETE", kind === "category" ? "Category" : "Brand", { entityId: id });
+  return done("Silindi");
+}
+
+// ───────── Birimler ─────────
+export async function saveUnit(fd: FormData) {
+  const me = await requirePerm("catalog.manage");
+  const name = str(fd, "name");
+  if (!name) return fail("Birim adını yazın");
+  const decimals = Math.min(3, Math.max(0, num(fd, "decimals")));
+  const id = optStr(fd, "id");
+  const same = await db.unit.findFirst({ where: { name: { equals: name, mode: "insensitive" }, ...(id ? { NOT: { id } } : {}) } });
+  if (same) return fail("Bu birim zaten var");
+  if (id) await db.unit.update({ where: { id }, data: { name, decimals, isActive: bool(fd, "isActive") } });
+  else await db.unit.create({ data: { name, decimals } });
+  await audit(me, id ? "UPDATE" : "CREATE", "Unit", { entityId: id ?? undefined, label: name });
+  return done("Birim kaydedildi");
+}
+
+export async function deleteUnit(fd: FormData) {
+  await requirePerm("catalog.delete");
+  const id = str(fd, "id");
+  if (await db.product.count({ where: { unitId: id } })) return fail("Kullanan ürün olduğu için silinemez; pasif yapabilirsiniz");
+  await db.unit.delete({ where: { id } });
+  return done("Birim silindi");
+}
+
+// ───────── Hizmetler ─────────
+export async function saveService(fd: FormData) {
+  const me = await requirePerm("catalog.manage");
+  const name = str(fd, "name");
+  if (!name) return fail("Hizmet adını yazın");
+  const vat = num(fd, "vatRate");
+  const months = optNum(fd, "maintenanceMonths");
+  const data = {
+    name, defaultPrice: optNum(fd, "defaultPrice") ?? 0, maintenanceMonths: months && months > 0 ? Math.round(months) : null,
+    vatRate: [0, 1, 10, 20].includes(vat) ? vat : 20, needsTargetAddress: bool(fd, "needsTargetAddress"),
+  };
+  const id = optStr(fd, "id");
+  if (id) await db.service.update({ where: { id }, data }); else await db.service.create({ data });
+  await audit(me, id ? "UPDATE" : "CREATE", "Service", { entityId: id ?? undefined, label: name });
+  return done("Hizmet kaydedildi", "/urunler/hizmetler");
+}
+
+/** İş emrinde kullanılmış hizmet pasif yapılır (geçmiş korunur) */
+export async function deleteService(fd: FormData) {
+  const me = await requirePerm("catalog.delete");
+  const s = await db.service.findUnique({ where: { id: str(fd, "id") } });
+  if (!s) return fail("Hizmet bulunamadı");
+  if (await db.workOrder.count({ where: { serviceId: s.id } })) await db.service.update({ where: { id: s.id }, data: { active: false } });
+  else await db.service.delete({ where: { id: s.id } });
+  await audit(me, "DELETE", "Service", { entityId: s.id, label: s.name });
+  return done("Hizmet silindi", "/urunler/hizmetler");
+}
+
+// ───────── Dolar kuru ─────────
+async function applyRate(rate: number, source: "TCMB" | "MANUAL", userId: string | null, note: string | null) {
+  await db.$transaction(async (tx) => {
+    await tx.exchangeRate.create({ data: { date: new Date(), usdTry: rate, source, note, createdById: userId } });
+    // Dolarla alınan ürünlerin TL alış fiyatı yeni kurla yeniden hesaplanır
+    const usd = await tx.product.findMany({ where: { purchaseCurrency: "USD", purchasePriceUsd: { not: null } }, select: { id: true, purchasePriceUsd: true } });
+    for (const p of usd) await tx.product.update({ where: { id: p.id }, data: { purchasePrice: Math.round(n(p.purchasePriceUsd) * rate * 10000) / 10000 } });
+  });
+}
+
+export async function saveManualRate(fd: FormData) {
+  const me = await requirePerm("fx.manual");
+  const rate = num(fd, "rate");
+  if (!(rate > 0)) return fail("Kuru yazın (ör. 49,7892)");
+  await applyRate(rate, "MANUAL", me.id, optStr(fd, "note"));
+  await audit(me, "UPDATE", "ExchangeRate", { label: `Elle kur ${rate}` });
+  return done("Kur kaydedildi");
+}
+
+/** TCMB günlük bülteni (today.xml), USD döviz satış */
+export async function fetchTcmbRate() {
+  const me = await requirePerm("fx.manual", "catalog.manage");
+  let rate: number | null = null;
+  let bulletin = "";
+  try {
+    const res = await fetch("https://www.tcmb.gov.tr/kurlar/today.xml", { cache: "no-store", signal: AbortSignal.timeout(10000) });
+    const xml = await res.text();
+    const usd = /<Currency[^>]*CurrencyCode="USD"[^>]*>([\s\S]*?)<\/Currency>/.exec(xml)?.[1] ?? "";
+    const sell = /<ForexSelling>([\d.]+)<\/ForexSelling>/.exec(usd)?.[1];
+    bulletin = /Tarih="([\d.]+)"/.exec(xml)?.[1] ?? "";
+    rate = sell ? Number(sell) : null;
+  } catch {
+    rate = null;
+  }
+  if (!rate) return fail("TCMB kuru alınamadı; kuru elle girebilirsiniz");
+  await applyRate(rate, "TCMB", me.id, bulletin ? `TCMB ${bulletin} bülteni` : "TCMB");
+  return done(`Kur güncellendi: ${rate}`);
+}
