@@ -34,7 +34,7 @@ for (const kv of rest.filter((x) => !x.startsWith("--"))) {
   const k = kv.slice(0, i);
   const v = kv.slice(i + 1);
   if (!seen.has(k)) { fd.delete(k); seen.add(k); }
-  if (v.startsWith("@")) fd.append(k, new Blob([readFileSync(v.slice(1))], { type: v.endsWith(".png") ? "image/png" : "image/jpeg" }), v.split("/").pop());
+  if (v.startsWith("@")) fd.append(k, new Blob([readFileSync(v.slice(1))], { type: v.endsWith(".png") ? "image/png" : v.endsWith(".csv") ? "text/csv" : "image/jpeg" }), v.split("/").pop());
   else fd.append(k, v);
 }
 const res = await fetch(base + page, { method: "POST", body: fd, headers: { cookie, referer: base + page }, redirect: "manual" });
