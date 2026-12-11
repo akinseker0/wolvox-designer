@@ -14,6 +14,7 @@ import { ALL_PERMS, SALES_DEFAULT, TECH_DEFAULT } from "@/lib/perms";
 import { INTEGRATIONS, PAY_KEYS, SMS_KEYS } from "@/lib/integrations";
 import { MENU, DEFAULT_ICON, validIcon, type MenuOverride } from "@/lib/menu";
 import { CO_ADDR, CO_KEYS } from "@/lib/company";
+import { DOC_TYPES, isDocType, thisYear } from "@/lib/doc-counter";
 
 const all = (fd: FormData, k: string) => fd.getAll(k).map((v) => (typeof v === "string" ? v.trim() : ""));
 
@@ -590,4 +591,45 @@ export async function deletePartner(fd: FormData) {
     await audit(me, "DELETE", "Partner", { entityId: p.id, label: p.name });
     return done("Partner silindi", "/ayarlar/partnerler");
   });
+}
+
+/* ───────────── Belge numaraları (Wolvox: Fiş / fatura sayaçları) ───────────── */
+
+export async function saveDocCounter(fd: FormData) {
+  const me = await requirePerm("settings.general");
+  const id = optStr(fd, "id");
+  await attempt(async () => {
+    const code = str(fd, "code").toUpperCase().replace(/\s+/g, "");
+    const docType = str(fd, "docType");
+    const name = str(fd, "name");
+    if (!/^[A-Z0-9_-]{1,20}$/.test(code)) throw new UserError("Sayaç kodu 1-20 harf / rakam olmalı (ör. SF)");
+    if (!isDocType(docType)) throw new UserError("Belge türünü seçin");
+    if (!name) throw new UserError("Açıklama yazın");
+    const digits = Math.trunc(num(fd, "digits"));
+    const next = Math.trunc(num(fd, "next"));
+    if (!(digits >= 1 && digits <= 12)) throw new UserError("Basamak sayısı 1 ile 12 arasında olmalı");
+    if (!(next >= 1)) throw new UserError("Sıradaki numara 1 ya da daha büyük olmalı");
+    const prefix = str(fd, "prefix"), suffix = str(fd, "suffix");
+    if (prefix.length > 10 || suffix.length > 10) throw new UserError("Başına ve sonuna eklenen en çok 10 karakter olabilir");
+    const isDefault = bool(fd, "isDefault"), active = bool(fd, "active");
+    if (isDefault && !active) throw new UserError("Pasif sayaç varsayılan olamaz");
+    const data = { code, docType, name, series: optStr(fd, "series"), prefix, suffix, digits, next, yearly: bool(fd, "yearly"), isDefault, active };
+    const dup = await db.docCounter.findFirst({ where: { code, ...(id ? { NOT: { id } } : {}) } });
+    if (dup) throw new UserError(`${code} kodlu sayaç zaten var`);
+    await db.$transaction(async (tx) => {
+      // Bir belge türünde tek varsayılan olur (Wolvox: VARSAYILAN)
+      if (isDefault) await tx.docCounter.updateMany({ where: { docType, ...(id ? { NOT: { id } } : {}) }, data: { isDefault: false } });
+      if (id) {
+        const old = await tx.docCounter.findUnique({ where: { id } });
+        if (!old) throw new UserError("Sayaç bulunamadı");
+        // Yıllık sayaç yeni açıldıysa ya da sıradaki numara elle değiştiyse girilen numara bu yılın numarası sayılır
+        await tx.docCounter.update({ where: { id }, data: { ...data, ...(data.yearly && (next !== old.next || !old.yearly) ? { year: thisYear() } : {}) } });
+        await audit(me, "UPDATE", "DocCounter", { entityId: id, label: `${code} · ${DOC_TYPES[docType]}`, changes: diff(old as unknown as Record<string, unknown>, data, { code: "Kod", name: "Açıklama", prefix: "Başına ekle", suffix: "Sonuna ekle", digits: "Basamak", next: "Sıradaki numara", yearly: "Yıl ekle", isDefault: "Varsayılan", active: "Kullanımda" }) });
+      } else {
+        const c = await tx.docCounter.create({ data: { ...data, year: data.yearly ? thisYear() : null } });
+        await audit(me, "CREATE", "DocCounter", { entityId: c.id, label: `${code} · ${DOC_TYPES[docType]}` });
+      }
+    });
+  });
+  return done("Sayaç kaydedildi", "/ayarlar/belge-numaralari");
 }

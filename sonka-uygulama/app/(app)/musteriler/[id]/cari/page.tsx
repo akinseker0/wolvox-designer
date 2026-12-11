@@ -92,7 +92,7 @@ export default async function CariEkstre({ params, searchParams }: { params: Pro
               <F label="Tutar (₺)"><input name="amount" type="number" step="0.01" min="0.01" required /></F>
               <F label="Kasa / banka"><select name="source" required defaultValue={sources[0]?.id ?? ""}>{sources.map((s) => <option key={s.id} value={s.id}>{s.label} ({tl(s.balance)})</option>)}</select></F>
               <F label="Tarih"><input name="date" type="date" defaultValue={today} /></F>
-              <F label="Belge no"><input name="docNo" /></F>
+              <F label="Belge no"><input name="docNo" placeholder="Boş bırakılırsa sayaçtan verilir" /></F>
               <F label="Açıklama"><input name="note" /></F>
               <div className="wide"><Submit className="primary">Kaydet</Submit></div>
               <p className="small muted wide">Belgeye bağlı tahsilatı (iş emri, satış, kiralama, proje) kendi ekranından alın; burası belgeye bağlı olmayan tahsilat ve tedarikçi ödemesi içindir.</p>
@@ -117,7 +117,7 @@ export default async function CariEkstre({ params, searchParams }: { params: Pro
               <F label="Tutar (₺)"><input name="amount" type="number" step="0.01" min="0.01" required /></F>
               <F label="Tarih"><input name="date" type="date" defaultValue={today} /></F>
               <F label="Vade"><input name="dueDate" type="date" /></F>
-              <F label="Belge no"><input name="docNo" /></F>
+              <F label="Belge no"><input name="docNo" placeholder="Boş bırakılırsa sayaçtan verilir" /></F>
               <F label="Açıklama (dekontta zorunlu)" wide><input name="note" /></F>
               <div className="wide"><Submit className="primary">Kaydet</Submit></div>
               <p className="small muted wide">Kasaya ya da bankaya hareket yazılmaz. &quot;Açılışta yön&quot; yalnız açılış bakiyesinde kullanılır.</p>

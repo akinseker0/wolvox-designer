@@ -9,6 +9,7 @@ import { audit } from "@/lib/audit";
 import { num, optStr, parseDate, str, tl } from "@/lib/format";
 import { cashMove } from "@/lib/ledger";
 import { CARI_KIND, MANUAL_KINDS, rebuildAllCari, syncCustomerCari } from "@/lib/cari-core";
+import { cariDocNo } from "@/lib/doc-counter";
 
 type Tx = Prisma.TransactionClient;
 const r2 = (x: number) => Math.round(x * 100) / 100;
@@ -51,8 +52,10 @@ export async function addCariMovement(fd: FormData) {
         });
         cashMovementId = cm.id;
       }
+      // Numara boş bırakılırsa cari hareket sayacından (Ayarlar > Belge numaraları, CH...) alınır
+      const no = await cariDocNo(tx, docNo);
       const m = await tx.accountMovement.create({
-        data: { customerId: c.id, date, dueDate, debit: side === "BORC" ? amount : 0, credit: side === "ALACAK" ? amount : 0, kind, auto: false, docNo, note, cashMovementId, userId: me.id },
+        data: { customerId: c.id, date, dueDate, debit: side === "BORC" ? amount : 0, credit: side === "ALACAK" ? amount : 0, kind, auto: false, docNo: no, note, cashMovementId, userId: me.id },
       });
       if (cashMovementId) await tx.cashMovement.update({ where: { id: cashMovementId }, data: { refId: m.id } });
     });

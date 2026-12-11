@@ -7,6 +7,7 @@
 import { PrismaClient, type PaymentMethod, type StockMoveKind, type WorkOrderStatus } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { rebuildAllCari } from "../lib/cari-core";
+import { cariDocNo, ensureCounters } from "../lib/doc-counter";
 
 const db = new PrismaClient();
 const GUN = 86400000;
@@ -23,6 +24,7 @@ async function stok(productId: string, warehouseId: string, quantity: number, ki
 async function main() {
   await temel();
   await cari();
+  await sayac();
 }
 
 /** Temel demo: müşteriler, ürünler, stok, iş emirleri, satışlar, tahsilatlar, teklifler, bakım. İş emri varsa atlanır. */
@@ -239,7 +241,7 @@ async function cari() {
       const cm = await db.cashMovement.create({ data: { cashboxId: kasa.cashboxId ?? null, bankAccountId: kasa.bankAccountId ?? null, amount: kind === "CARI_TAHSILAT" ? tutar : -tutar, method: kasa.method, kind: kind === "CARI_TAHSILAT" ? "TAHSILAT" : "CARI_ODEME", refType: "AccountMovement", note, userId: admin.id, createdAt: tarih } });
       cashMovementId = cm.id;
     }
-    const m = await db.accountMovement.create({ data: { customerId, date: tarih, debit: yon === "BORC" ? tutar : 0, credit: yon === "ALACAK" ? tutar : 0, kind, auto: false, note, cashMovementId, userId: admin.id, createdAt: tarih } });
+    const m = await db.accountMovement.create({ data: { customerId, date: tarih, debit: yon === "BORC" ? tutar : 0, credit: yon === "ALACAK" ? tutar : 0, kind, auto: false, docNo: await cariDocNo(db, null), note, cashMovementId, userId: admin.id, createdAt: tarih } });
     if (cashMovementId) await db.cashMovement.update({ where: { id: cashMovementId }, data: { refId: m.id } });
   };
   // Tedarikçiye borcumuz (alacak yönü), sonra kasadan kısmi ödeme
@@ -252,6 +254,14 @@ async function cari() {
     await hareket(ilk.id, "CARI_TAHSILAT", 1000, "ALACAK", gun(-5, 16), "Devreden alacaktan nakit", { cashboxId: merkezKasa.id, method: "CASH" });
   }
   console.log("Cari örnekleri: 2 tedarikçi, açılış bakiyeleri, dekont, tahsilat ve ödeme");
+}
+
+/** [WOLVOX] Belge numara sayaçları: varsayılan sayaçlar açılır, numarasız elle girilmiş cari hareketlere CH numarası verilir. */
+async function sayac() {
+  await ensureCounters(db);
+  const bos = await db.accountMovement.findMany({ where: { auto: false, docNo: null }, orderBy: [{ date: "asc" }, { createdAt: "asc" }], select: { id: true } });
+  for (const m of bos) await db.accountMovement.update({ where: { id: m.id }, data: { docNo: await cariDocNo(db, null) } });
+  console.log(bos.length ? `Belge numaraları: ${bos.length} cari harekete numara verildi` : "Belge numara sayaçları hazır");
 }
 
 main().then(() => db.$disconnect()).catch(async (e) => { console.error(e); await db.$disconnect(); process.exit(1); });

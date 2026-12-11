@@ -191,6 +191,29 @@ model Customer {
   accountMovements AccountMovement[]
 }
 
+// Belge numara sayacı (Wolvox: FATURAFISSAYAC + SAYAC_<ÖNEK>_<n>_GEN generator'ı).
+// Numara = prefix + sıfırla doldurulmuş sayı (digits hane) + suffix; yearly ise prefix'ten sonra yıl gelir ve sayaç yılbaşında 1'e döner.
+// next, satır kilidiyle (UPDATE ... RETURNING) artırılır: aynı anda iki belge aynı numarayı alamaz. Ayarlar > Belge numaraları.
+model DocCounter {
+  id        String   @id @default(cuid())
+  code      String   @unique // SAYACKODU (SF, AF, CH ...)
+  docType   String // SAYACTIPI: SATIS_FATURASI | ALIS_FATURASI | SATIS_IADE | ALIS_IADE | MASRAF_FATURASI | CARI_HAREKET | URETIM
+  name      String // ACIKLAMA
+  series    String? // FATURA_SERI
+  prefix    String   @default("") // BASINA_EKLE
+  suffix    String   @default("") // SONUNA_EKLE
+  digits    Int      @default(6) // BASAMAK_SAYISI
+  next      Int      @default(1) // generator'ın sıradaki değeri
+  yearly    Boolean  @default(false)
+  year      Int? // yearly sayacın son kullanıldığı yıl
+  isDefault Boolean  @default(false) // VARSAYILAN: bu belge türünde seçili gelir
+  active    Boolean  @default(true) // KULLAN
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+
+  @@index([docType])
+}
+
 // [WOLVOX] CARIHR karşılığı: cari hesap hareketi. Bakiye saklanmaz, hareketlerin toplamıdır (borç − alacak).
 // auto=true satırlar belgeden (iş emri, satış, kiralama, proje) türetilir ve belge değişince lib/cari-core.ts
 // tarafından silinip yeniden yazılır (Wolvox'taki ENTEGRASYON bağının karşılığı). auto=false satırlar elle girilir
@@ -219,6 +242,7 @@ model AccountMovement {
   createdAt      DateTime  @default(now())
 
   @@index([customerId, date])
+  @@index([docNo])
   @@index([refType, refId])
 }
 

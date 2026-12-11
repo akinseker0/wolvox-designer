@@ -97,6 +97,8 @@
 # Ayarlar ve partnerler
 /ayarlar
 /ayarlar/kilavuz
+/ayarlar/belge-numaralari
+/ayarlar/belge-numaralari?yeni=1
 /ayarlar/genel
 /ayarlar/subeler
 /ayarlar/subeler/yeni

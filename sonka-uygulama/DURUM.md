@@ -396,6 +396,18 @@ Plan: `planlar/wolvox-uyarlama-plani.md`. Wolvox'un CARIHR mantığı: bakiye sa
 - Mevcut kurulumda ilk açılışta Finans > Cari hesaplar > "Belgelerden yeniden yaz" bir kez basılmalı (eski belgelerin satırları yazılır). Demo bunu kendisi yapar.
 - Çıkarım: kiralamada borç tarihi taksit vadesidir (Wolvox'ta vade tarihli cari satırı); iptal edilen sözleşme ve projede borç yazılmaz, alınmış tahsilat alacak olarak kalır.
 
+## Belge numaraları, Wolvox uyarlaması 2. adım (2026-12-11)
+
+- Wolvox `FATURAFISSAYAC` + `SAYAC_<ÖNEK>_<n>_GEN` karşılığı `DocCounter` tablosu (`prisma/sql/0010_belge-sayaci.sql`):
+  kod, belge türü, açıklama, seri, başına / sonuna ekle, basamak, sıradaki numara, yıllık, varsayılan, kullanımda.
+- `lib/doc-counter.ts`: `takeDocNo` numarayı tek `UPDATE ... RETURNING` ile alır (satır kilidi; 40 eşzamanlı alımda çakışma yok),
+  kullanılmış numarayı atlar (Wolvox `D_FaturaU` denetimi), yıllık sayaç yılbaşında 1'e döner. Varsayılan sayaçlar ilk kullanımda açılır:
+  SF, AF, CH Wolvox önekleri; SI, AI, MF, UF Sonka adlandırması (doğrulanmadı: Wolvox'ta bu belgelerin öneki firmaya göre değişebilir).
+- Ayarlar > Belge numaraları (`/ayarlar/belge-numaralari`, `settings.general`): liste, sıradaki numara önizlemesi, yeni / düzenle.
+- Elle cari harekette Belge no boşsa CH sayacından numara verilir. Fatura, alış ve üretim fişleri sonraki adımlarda bağlanacak;
+  test ortamı e-Fatura numarası (`TST` + yıl + 9 hane) şimdilik eskisi gibi.
+- Demo: sayaçlar açılır, numarasız elle cari hareketlere CH numarası verilir.
+
 ## Demo modu (2026-12-11)
 
 - `npm run demo` / `demo-baslat.bat`: PostgreSQL kurmadan, gömülü veritabanıyla (`embedded-postgres`, devDependency) örnek verili demo.

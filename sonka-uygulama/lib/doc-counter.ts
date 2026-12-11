@@ -1,0 +1,88 @@
+// Belge numara sayaçları (Wolvox: FATURAFISSAYAC tablosu + SAYAC_<ÖNEK>_<n>_GEN generator'ları, NUMARA_URET biçimi).
+// "server-only" yok: prisma/demo-veri.ts (tsx) de kullanır.
+import type { DocCounter, Prisma, PrismaClient } from "@prisma/client";
+
+type Client = Prisma.TransactionClient | PrismaClient;
+
+export const DOC_TYPES = {
+  SATIS_FATURASI: "Satış faturası",
+  SATIS_IADE: "Satış iade faturası",
+  ALIS_FATURASI: "Alış faturası",
+  ALIS_IADE: "Alış iade faturası",
+  MASRAF_FATURASI: "Masraf faturası",
+  CARI_HAREKET: "Cari hareket (açılış, dekont, tahsilat, ödeme)",
+  URETIM: "Üretim fişi",
+} as const;
+export type DocType = keyof typeof DOC_TYPES;
+export const isDocType = (v: string): v is DocType => v in DOC_TYPES;
+
+/** İlk kurulumda açılan sayaçlar. SF, AF ve CH önekleri Wolvox'taki örneklerle aynı (SF00007, AF00006, CH00007);
+ *  diğerleri Sonka'nın adlandırması, Ayarlar > Belge numaraları'ndan değiştirilebilir. */
+export const DEFAULT_COUNTERS: { code: string; docType: DocType; name: string; prefix: string; digits: number }[] = [
+  { code: "SF", docType: "SATIS_FATURASI", name: "Satış faturası", prefix: "SF", digits: 5 },
+  { code: "SI", docType: "SATIS_IADE", name: "Satış iade faturası", prefix: "SI", digits: 5 },
+  { code: "AF", docType: "ALIS_FATURASI", name: "Alış faturası", prefix: "AF", digits: 5 },
+  { code: "AI", docType: "ALIS_IADE", name: "Alış iade faturası", prefix: "AI", digits: 5 },
+  { code: "MF", docType: "MASRAF_FATURASI", name: "Masraf faturası", prefix: "MF", digits: 5 },
+  { code: "CH", docType: "CARI_HAREKET", name: "Cari hareket", prefix: "CH", digits: 5 },
+  { code: "UF", docType: "URETIM", name: "Üretim fişi", prefix: "UF", digits: 5 },
+];
+
+export async function ensureCounters(tx: Client) {
+  const have = await tx.docCounter.findMany({ select: { code: true, docType: true } });
+  const codes = new Set(have.map((c) => c.code));
+  const types = new Set(have.map((c) => c.docType));
+  const add = DEFAULT_COUNTERS.filter((c) => !codes.has(c.code) && !types.has(c.docType));
+  if (add.length) await tx.docCounter.createMany({ data: add.map((c) => ({ ...c, isDefault: true })), skipDuplicates: true });
+}
+
+export const thisYear = () => Number(new Intl.DateTimeFormat("en", { timeZone: "Europe/Istanbul", year: "numeric" }).format(new Date()));
+
+export function formatDocNo(c: Pick<DocCounter, "prefix" | "suffix" | "digits" | "yearly">, n: number, year = thisYear()) {
+  return `${c.prefix}${c.yearly ? year : ""}${String(n).padStart(Math.max(1, c.digits), "0")}${c.suffix}`;
+}
+
+/** Sıradaki numaranın önizlemesi (sayacı artırmaz). */
+export function previewDocNo(c: DocCounter) {
+  const y = thisYear();
+  return formatDocNo(c, c.yearly && c.year !== y ? 1 : c.next, y);
+}
+
+/** Belge türünün sayacı: verilen sayaç (aktifse), yoksa türün varsayılanı, o da yoksa türün ilk aktif sayacı. */
+export async function counterFor(tx: Client, docType: DocType, counterId?: string | null) {
+  await ensureCounters(tx);
+  if (counterId) {
+    const c = await tx.docCounter.findFirst({ where: { id: counterId, docType, active: true } });
+    if (c) return c;
+  }
+  return tx.docCounter.findFirst({ where: { docType, active: true }, orderBy: [{ isDefault: "desc" }, { code: "asc" }] });
+}
+
+/** Sayaçtan numara alır. Artış tek UPDATE ... RETURNING ile yapılır, satır kilitlenir; eşzamanlı iki kayıt aynı numarayı almaz.
+ *  taken verilirse (Wolvox D_FaturaU'daki "bu numara var mı" denetimi) kullanılmış numara atlanır.
+ *  Sayaç bulunamazsa (hepsi pasif) null döner; belge numarasız kaydedilir. */
+export async function takeDocNo(tx: Client, docType: DocType, opts: { counterId?: string | null; taken?: (no: string) => Promise<boolean> } = {}) {
+  const c = await counterFor(tx, docType, opts.counterId);
+  if (!c) return null;
+  const y = thisYear();
+  for (let i = 0; i < 1000; i++) {
+    const rows = await tx.$queryRaw<{ n: number; yearly: boolean; prefix: string; suffix: string; digits: number }[]>`
+      UPDATE "DocCounter"
+         SET "next" = CASE WHEN "yearly" AND "year" IS DISTINCT FROM ${y} THEN 2 ELSE "next" + 1 END,
+             "year" = CASE WHEN "yearly" THEN ${y} ELSE "year" END,
+             "updatedAt" = now()
+       WHERE "id" = ${c.id}
+   RETURNING "next" - 1 AS n, "yearly", "prefix", "suffix", "digits"`;
+    const r = rows[0];
+    if (!r) return null;
+    const no = formatDocNo(r, Number(r.n), y);
+    if (!opts.taken || !(await opts.taken(no))) return no;
+  }
+  throw new Error("Belge numarası alınamadı: sayacın sonraki 1000 numarası kullanılmış");
+}
+
+/** Cari hareket numarası (CH...). Elle yazılmış numara varsa o kullanılır. */
+export async function cariDocNo(tx: Client, given?: string | null) {
+  if (given) return given;
+  return takeDocNo(tx, "CARI_HAREKET", { taken: async (no) => !!(await tx.accountMovement.findFirst({ where: { docNo: no }, select: { id: true } })) });
+}
