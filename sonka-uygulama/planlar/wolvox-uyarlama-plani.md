@@ -138,10 +138,37 @@ alanlar aynı). Wolvox'ta üretim stok hareketinin öneki `UR_` olabilir; doğru
 6. Servis alanları (geliş/teslim, arıza, garanti, dış servis).
 7. Basit Üretim: reçete, üretim fişi, stok ve maliyet.
 
-Her adımda `prisma/sql/NNNN_*.sql` adım dosyası üretilir (CLAUDE.md'deki sıra), `demo-veri.ts`'e örnek eklenir,
+Her adımda `prisma/sql/NNNN_*.sql` adım dosyası üretilir (CLAUDE.md'deki sıra), demo örnekleri eklenir (bölüm 5),
 `npm run typecheck` ve ekranlar denenir.
 
-## 5. Doğrulanamayanlar
+## 5. Demo modu (eklenen her şey demoya dahil)
+
+Kullanıcı isteği: Wolvox'tan eklenen her bölüm demo modunda (`demo-baslat.bat` / `npm run demo`, gömülü PostgreSQL)
+örnek veriyle açılır ve çalışır.
+
+Bugünkü durum (`scripts/demo.mjs`): her açılışta `prisma db push --accept-data-loss` çalışır; örnek veri yalnız
+**ilk açılışta** yüklenir (`.demo/veri-yuklendi` işareti), `prisma/demo-veri.ts` de iş emri varsa hiçbir şey yapmaz.
+Yani yeni bölüm eklendiğinde daha önce kurulmuş bir demo, yeni tabloları alır ama **örnek kayıtları almaz**.
+
+Yapılacaklar:
+1. `demo-veri.ts` bölümlere ayrılır (`demoCari`, `demoFatura`, `demoAlis`, `demoServis`, `demoUretim`...). Her bölüm yalnız
+   kendi tablosuna bakar ("bu bölümün kaydı varsa atla"), böylece iki kez çalışması kayıt çoğaltmaz.
+2. `demo.mjs` örnek veri adımını her açılışta çalıştırır (ya da bir sürüm numarasıyla yalnız yeni bölümleri yükler);
+   eski kurulumlar `--sifirla`'ya gerek kalmadan yeni örnekleri alır.
+3. Örnek kayıtlar uygulamanın kendi işlem fonksiyonlarıyla yazılır (stok `StockMovement`, para `CashMovement`/`Payment`,
+   cari `AccountMovement`, numara `DocCounter`), böylece bakiyeler ve raporlar demoda tutarlı görünür.
+4. Bölüm başına örnekler (hepsi uydurma; adlar, 555 010 xx xx telefonlar, example.com e-postalar):
+   - **Cari:** 2 tedarikçi (biri hem müşteri hem tedarikçi), açılış bakiyeleri, bir tahsilat ve bir tedarikçi ödemesi.
+   - **Alış faturası:** 2 alış (biri dövizli), 1 alış iade, 1 masraf faturası; stok girişleri ve son alış fiyatı güncellenmiş ürünler.
+   - **Satış faturası:** iş emrinden, mağaza satışından ve elle kesilmiş 3 taslak/kesilmiş fatura, 1 satış iade; iskontolu ve
+     farklı KDV oranlı satırlar.
+   - **Servis:** gelişi kaydedilmiş, dış servise gönderilmiş, garantili ve teslim edilmiş birer servis kaydı.
+   - **Üretim:** 2 reçete (biri hizmet satırlı), 1 tamamlanmış üretim (malzeme çıkışı, mamul girişi, maliyet), 1 iptal edilmiş üretim.
+5. JSON'dan tabloya geçen alanlar (`Invoice.lines` → `InvoiceLine`) için `db push` veri kaybettirmesin diye önce yeni tablo
+   eklenir, dönüşüm betiği çalışır, eski sütun sonraki adımda kaldırılır. Aynı sıra canlıdaki SQL adım dosyalarında da uygulanır.
+6. Her bölümün bitişinde demo baştan (`--sifirla`) ve mevcut bir demonun üstüne olmak üzere iki kez açılıp denenir.
+
+## 6. Doğrulanamayanlar
 
 - Repoda Wolvox veritabanı dosyası yok; gerçek kayıtla kontrol yapılamadı (servis-fatura notundaki 17 faturalık yerel
   kontrol eski bir oturumda yapılmış).
