@@ -25,6 +25,16 @@
       "author": { "name": "akinseker0", "url": "https://github.com/akinseker0" },
       "repository": "https://github.com/akinseker0/wolvox-designer",
       "keywords": ["akinsoft", "wolvox", "erp", "firebird", "turkce"]
+    },
+    {
+      "name": "sonka-teknik-servis",
+      "source": "./sonka-teknik-servis/.claude",
+      "strict": false,
+      "displayName": "Sonka teknik servis",
+      "description": "Sonka teknik servis yazilimi bilgi tabani ve kopyayi gelistiren agent: ekranlar, form alanlari, is emri/saha/bakim/stok/kasa/hakedis/partner/e-fatura/santral/SMS akislari, 72 yetkilik rol matrisi ve cikarim Prisma veri modeli.",
+      "author": { "name": "akinseker0", "url": "https://github.com/akinseker0" },
+      "repository": "https://github.com/akinseker0/wolvox-designer",
+      "keywords": ["teknik-servis", "is-emri", "saha", "stok", "e-fatura", "nextjs", "prisma", "turkce"]
     }
   ]
 }
