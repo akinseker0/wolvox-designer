@@ -225,7 +225,7 @@ export async function resolveNegative(fd: FormData) {
         const from = await warehouse(tx, str(fd, "fromWarehouseId"));
         await applyStock(tx, { ...base, owner: "FIRMA", ownerPartnerId: null, warehouseId: from.id, quantity: -missing, kind: "LOAN", note: note ?? "Firma malı partnere ödünç" });
         await applyStock(tx, { ...base, warehouseId: lvl.warehouseId, quantity: missing, kind: "LOAN", note: note ?? "Firma malı partnere ödünç" });
-        await tx.partnerLoan.create({ data: { partnerId: lvl.ownerPartnerId, productId: lvl.productId, quantity: missing } });
+        await tx.partnerLoan.create({ data: { partnerId: lvl.ownerPartnerId, productId: lvl.productId, quantity: missing, warehouseId: from.id } });
       } else if (how === "RESET") {
         if (!note) throw new UserError("Açıklama zorunlu (ör. sayımda fark çıktı)");
         await applyStock(tx, { ...base, warehouseId: lvl.warehouseId, quantity: missing, kind: "ADJUST", note: `Nereden geldiği bilinmiyor · ${note}` });

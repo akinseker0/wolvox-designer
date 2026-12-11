@@ -295,11 +295,16 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
               {tl(p.amount)} · {PAY_METHOD[p.method]} · {dt(p.createdAt)} · {p.note ?? ""} · {p.createdBy.name}{p.reversedAt ? " (geri alındı)" : ""}
             </div>
           ))}
-          {wo.partnerId && remaining > 0 ? (
+          {wo.partnerId && (remaining > 0 || wo.partnerCollectedAt) ? (
             <form action={markPartnerCollected} className="inline" style={{ marginTop: 8 }}>
               <input type="hidden" name="id" value={wo.id} />
-              <span className="small">{wo.partnerCollectedAt ? `Partner tahsil etti · ${d(wo.partnerCollectedAt)}` : "Kalanı partner tahsil eder."}</span>
-              {can(u, "workorders.collect", "partners.manage") ? <Submit className="sm">{wo.partnerCollectedAt ? "Geri al" : "Partner tahsil etti"}</Submit> : null}
+              <span className="small">{wo.partnerCollectedAt ? `Partner tahsil etti · ${d(wo.partnerCollectedAt)}` : "Partner işi: kart, havale ve açık hesap partner kasasına yazılır; kalanı partner tahsil eder."}</span>
+              {can(u, "workorders.collect", "partners.manage") ? (
+                <>
+                  {!wo.partnerCollectedAt ? <select name="paymentMethod" defaultValue={wo.remainderMethod === "CARD" ? "CARD" : "TRANSFER"} style={{ width: "auto" }}><option value="TRANSFER">Havale / EFT</option><option value="CARD">Kredi kartı</option><option value="CASH">Nakit</option></select> : null}
+                  <Submit className="sm">{wo.partnerCollectedAt ? "Geri al" : "Partner tahsil etti"}</Submit>
+                </>
+              ) : null}
             </form>
           ) : null}
           {remaining > 0 && !wo.partnerCollectedAt && (can(u, "workorders.collect", "finance.receivables") || wo.technicianId === u.id) ? (
@@ -307,13 +312,19 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
               <input type="hidden" name="id" value={wo.id} />
               <label className="f">Alınan tutar<input name="amount" type="number" step="0.01" min="0.01" max={remaining} defaultValue={remaining} required /></label>
               <label className="f">Ödeme<select name="paymentMethod" defaultValue="CASH"><option value="CASH">Nakit</option><option value="CARD">Kredi kartı</option><option value="TRANSFER">Havale / EFT</option></select></label>
-              <label className="f">POS cihazı (kartta)<select name="posDeviceId" defaultValue=""><option value="">—</option>{posDevices.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
-              <label className="f">Banka (havalede)<select name="bankId" defaultValue=""><option value="">—</option>{banks.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
+              {wo.partnerId ? (
+                <span className="small muted wide">Kart ve havale partner kasasına yazılır; nakit kasanıza düşer ve partnere borç olarak görünür.</span>
+              ) : (
+                <>
+                  <label className="f">POS cihazı (kartta)<select name="posDeviceId" defaultValue=""><option value="">—</option>{posDevices.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+                  <label className="f">Banka (havalede)<select name="bankId" defaultValue=""><option value="">—</option>{banks.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
+                </>
+              )}
               <label className="f wide">Açıklama (slip / dekont)<input name="note" /></label>
               <div className="wide inline"><Submit className="primary">Tahsilatı kaydet</Submit></div>
             </form>
           ) : null}
-          {remaining > 0 && payLinkOn && ["DONE", "COMPLETED"].includes(wo.status) ? (
+          {remaining > 0 && payLinkOn && !wo.partnerId && ["DONE", "COMPLETED"].includes(wo.status) ? (
             <form action={createPaymentLink} className="inline" style={{ marginTop: 8 }}>
               <input type="hidden" name="workOrderId" value={wo.id} />
               {payProviders.length > 1 ? <select name="provider" defaultValue={(payProviders.find((p) => p.isDefault) ?? payProviders[0]).provider} style={{ width: "auto" }}>{payProviders.map((p) => <option key={p.provider} value={p.provider}>{p.label}</option>)}</select> : null}
@@ -359,7 +370,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
             {can(u, "invoice.manual", "invoice.issue") ? (
               <form action={setInvoiceRequired} className="inline"><input type="hidden" name="id" value={wo.id} /><input type="hidden" name="flag" value="ISSUED" /><input name="externalInvoiceNo" placeholder="Harici fatura no" defaultValue={wo.externalInvoiceNo ?? ""} /><Submit className="sm">Faturalandı</Submit></form>
             ) : null}
-            {can(u, "invoice.issue") ? <Link className="btn sm" href={`/fatura/yeni?is=${wo.id}`}>e-Fatura kes</Link> : null}
+            {can(u, "invoice.issue") && wo.invoiceStatus !== "ISSUED" ? <Link className="btn sm" href={`/fatura/yeni?is=${wo.id}`}>e-Fatura kes</Link> : null}
           </div>
         ) : null}
       </Card>

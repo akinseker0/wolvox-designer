@@ -9,7 +9,7 @@ import { can, requirePerm, requireUser, type CurrentUser } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { attempt, done, fail, UserError } from "@/lib/action";
 import { addMonths, n, normPhone, num, optNum, optStr, parseDate, str, tl } from "@/lib/format";
-import { cashMove, centerCashboxId, nextOrderNo, paymentTarget, recalcWorkOrder, techCashboxId, woEvent, woPaid } from "@/lib/ledger";
+import { cashMove, centerCashboxId, nextOrderNo, partnerCashboxId, paymentTarget, recalcWorkOrder, techCashboxId, woEvent, woPaid } from "@/lib/ledger";
 import { canSee, EVENT, isOwnOpen, OPEN, snapshotOf, syncAllItems, syncItemStock } from "@/lib/wo";
 import { readAddress } from "@/components/address";
 import { removeUpload, saveUpload } from "@/lib/upload";
@@ -504,28 +504,53 @@ export async function collectReceivable(fd: FormData) {
     if (amount - rem > 0.009) throw new UserError(`Kalan alacak ${tl(rem)}; daha fazlası alınamaz`);
     const isTech = can(me, "staff.technician") && !can(me, "finance.allCash");
     await db.$transaction(async (tx) => {
-      const target = await paymentTarget(tx, method, { userId: me.id, isTechnician: isTech, posDeviceId: optStr(fd, "posDeviceId"), bankId: optStr(fd, "bankId") });
+      const { collectedByPartner, ...target } = await paymentTarget(tx, method, { userId: me.id, isTechnician: isTech, posDeviceId: optStr(fd, "posDeviceId"), bankId: optStr(fd, "bankId"), partnerId: wo.partnerId });
       const note = optStr(fd, "note") ?? `${wo.orderNo} tahsilat`;
-      await tx.payment.create({ data: { workOrderId: id, amount, method, cashboxId: target.cashboxId, bankAccountId: target.bankAccountId, posDeviceId: optStr(fd, "posDeviceId"), note, createdById: me.id } });
-      await cashMove(tx, { ...target, amount, method, kind: "TAHSILAT", refType: "WorkOrder", refId: id, note: `#${wo.orderNo} · ${note}`, userId: me.id });
-      await woEvent(tx, id, me.id, EVENT.PAYMENT, `${tl(amount)} · ${{ CASH: "Nakit", CARD: "Kredi kartı", TRANSFER: "Havale / EFT" }[method as "CASH"]}`);
+      await tx.payment.create({ data: { workOrderId: id, amount, method, cashboxId: target.cashboxId, bankAccountId: target.bankAccountId, posDeviceId: collectedByPartner ? null : optStr(fd, "posDeviceId"), collectedByPartner: !!collectedByPartner, note, createdById: me.id } });
+      await cashMove(tx, { ...target, amount, method, kind: "TAHSILAT", refType: "WorkOrder", refId: id, note: `#${wo.orderNo} · ${note}${collectedByPartner ? " · partner kasasına" : ""}`, userId: me.id });
+      await woEvent(tx, id, me.id, EVENT.PAYMENT, `${tl(amount)} · ${{ CASH: "Nakit", CARD: "Kredi kartı", TRANSFER: "Havale / EFT" }[method as "CASH"]}`, { amount });
     });
     await audit(me, "CREATE", "Payment", { entityId: id, label: `#${wo.orderNo} tahsilat ${tl(amount)}`, customerId: wo.customerId });
   });
   return done("Tahsilat kaydedildi");
 }
 
-/** Partner işinde kalanı partner tahsil etti */
+/**
+ * Partner işinde kalanı partner tahsil etti: kalan tutar partner kasasına "partner tahsil etti" ödemesi olarak yazılır
+ * (alacak kapanır, partner cari özetinde "Partnerin tahsil ettiği"ne girer). Geri al: bu ödemeler ters kayıtla geri alınır.
+ */
 export async function markPartnerCollected(fd: FormData) {
   const me = await requirePerm("workorders.collect", "partners.manage");
   const id = str(fd, "id");
   await attempt(async () => {
     const wo = await loadWo(id);
     if (!wo.partnerId) throw new UserError("Bu bir partner işi değil");
+    const partnerId = wo.partnerId;
+    if (!["DONE", "COMPLETED"].includes(wo.status)) throw new UserError("Yalnız yapılmış işte işaretlenir");
     await db.$transaction(async (tx) => {
-      await tx.workOrder.update({ where: { id }, data: { partnerCollectedAt: wo.partnerCollectedAt ? null : new Date() } });
-      await woEvent(tx, id, me.id, EVENT.PARTNER_COLLECTED, wo.partnerCollectedAt ? "Geri alındı" : null);
+      if (wo.partnerCollectedAt) {
+        const pays = await tx.payment.findMany({ where: { workOrderId: id, reversedAt: null, collectedByPartner: true, note: { startsWith: "Partner tahsil etti" } } });
+        for (const p of pays) {
+          await tx.payment.update({ where: { id: p.id }, data: { reversedAt: new Date() } });
+          await cashMove(tx, { cashboxId: p.cashboxId, bankAccountId: p.bankAccountId, amount: -n(p.amount), method: p.method, kind: "IADE", refType: "WorkOrder", refId: id, note: `#${wo.orderNo} · partner tahsilatı geri alındı`, userId: me.id });
+        }
+        await tx.workOrder.update({ where: { id }, data: { partnerCollectedAt: null } });
+        await woEvent(tx, id, me.id, EVENT.PARTNER_COLLECTED, "Geri alındı");
+        return;
+      }
+      const rem = Math.round((n(wo.totalAmount) - (await woPaid(tx, id))) * 100) / 100;
+      const pm = str(fd, "paymentMethod") || (wo.remainderMethod === "CARD" || wo.remainderMethod === "TRANSFER" ? wo.remainderMethod : "TRANSFER");
+      if (!["CASH", "CARD", "TRANSFER"].includes(pm)) throw new UserError("Ödeme şeklini seçin");
+      const method = pm as PaymentMethod;
+      if (rem > 0.009) {
+        const cashboxId = await partnerCashboxId(tx, partnerId);
+        await tx.payment.create({ data: { workOrderId: id, amount: rem, method, cashboxId, collectedByPartner: true, note: "Partner tahsil etti", createdById: me.id } });
+        await cashMove(tx, { cashboxId, amount: rem, method, kind: "TAHSILAT", refType: "WorkOrder", refId: id, note: `#${wo.orderNo} · partner tahsil etti`, userId: me.id });
+      }
+      await tx.workOrder.update({ where: { id }, data: { partnerCollectedAt: new Date() } });
+      await woEvent(tx, id, me.id, EVENT.PARTNER_COLLECTED, rem > 0.009 ? `${tl(rem)} · ${{ CASH: "Nakit", CARD: "Kredi kartı", TRANSFER: "Havale / EFT" }[method as "CASH"]}` : null);
     });
+    await audit(me, "UPDATE", "WorkOrder", { entityId: id, label: `#${wo.orderNo} partner tahsilatı ${wo.partnerCollectedAt ? "geri alındı" : "işaretlendi"}`, customerId: wo.customerId });
   });
   return done("Kaydedildi");
 }

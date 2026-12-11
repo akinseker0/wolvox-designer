@@ -1,5 +1,6 @@
 "use server";
 // Ürünler, kategoriler, markalar, birimler, hizmetler, dolar kuru (10-urunler-hizmetler-kur.md)
+import { applyRate, updateFromTcmb } from "@/lib/fx";
 import { randomInt } from "node:crypto";
 import { db } from "@/lib/db";
 import { requirePerm } from "@/lib/auth";
@@ -186,15 +187,6 @@ export async function deleteService(fd: FormData) {
 }
 
 // ───────── Dolar kuru ─────────
-async function applyRate(rate: number, source: "TCMB" | "MANUAL", userId: string | null, note: string | null) {
-  await db.$transaction(async (tx) => {
-    await tx.exchangeRate.create({ data: { date: new Date(), usdTry: rate, source, note, createdById: userId } });
-    // Dolarla alınan ürünlerin TL alış fiyatı yeni kurla yeniden hesaplanır
-    const usd = await tx.product.findMany({ where: { purchaseCurrency: "USD", purchasePriceUsd: { not: null } }, select: { id: true, purchasePriceUsd: true } });
-    for (const p of usd) await tx.product.update({ where: { id: p.id }, data: { purchasePrice: Math.round(n(p.purchasePriceUsd) * rate * 10000) / 10000 } });
-  });
-}
-
 export async function saveManualRate(fd: FormData) {
   const me = await requirePerm("fx.manual");
   const rate = num(fd, "rate");
@@ -207,19 +199,7 @@ export async function saveManualRate(fd: FormData) {
 /** TCMB günlük bülteni (today.xml), USD döviz satış */
 export async function fetchTcmbRate() {
   const me = await requirePerm("fx.manual", "catalog.manage");
-  let rate: number | null = null;
-  let bulletin = "";
-  try {
-    const res = await fetch("https://www.tcmb.gov.tr/kurlar/today.xml", { cache: "no-store", signal: AbortSignal.timeout(10000) });
-    const xml = await res.text();
-    const usd = /<Currency[^>]*CurrencyCode="USD"[^>]*>([\s\S]*?)<\/Currency>/.exec(xml)?.[1] ?? "";
-    const sell = /<ForexSelling>([\d.]+)<\/ForexSelling>/.exec(usd)?.[1];
-    bulletin = /Tarih="([\d.]+)"/.exec(xml)?.[1] ?? "";
-    rate = sell ? Number(sell) : null;
-  } catch {
-    rate = null;
-  }
+  const rate = await updateFromTcmb(me.id);
   if (!rate) return fail("TCMB kuru alınamadı; kuru elle girebilirsiniz");
-  await applyRate(rate, "TCMB", me.id, bulletin ? `TCMB ${bulletin} bülteni` : "TCMB");
   return done(`Kur güncellendi: ${rate}`);
 }

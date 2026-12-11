@@ -47,7 +47,7 @@ export default async function Kullanicilar({ searchParams }: { searchParams: Pro
                   )}
                 </td>
                 <td className="actions">
-                  {!self && !isSuper && u.isActive ? <form action={impersonateUser}><input type="hidden" name="id" value={u.id} /><Submit className="sm">Bu kullanıcı olarak giriş yap</Submit></form> : null}
+                  {!self && !isSuper && u.isActive && me.isSuper ? <form action={impersonateUser}><input type="hidden" name="id" value={u.id} /><Submit className="sm">Bu kullanıcı olarak giriş yap</Submit></form> : null}
                   {!locked ? <Link className="btn sm" href={`/ayarlar/kullanicilar/${u.id}`}>Düzenle</Link> : null}
                   {!locked ? (
                     <details><summary className="small">Şifre değiştir</summary>

@@ -32,7 +32,7 @@ export default async function DovizKuru() {
               <div className="small muted">{cur.source === "TCMB" ? cur.note ?? "TCMB" : `Elle girildi${cur.note ? ` · ${cur.note}` : ""}`} · Kayıt: {dt(cur.createdAt)}</div>
             </>
           ) : <Empty>Henüz kur yok. Kur yoksa dolarla alınan ürünlerin TL karşılığı hesaplanamaz.</Empty>}
-          <p className="small muted">Sonka&apos;da kur her gün 10:00 ve 16:00&apos;da TCMB&apos;den otomatik alınıyor; bu kopyada zamanlanmış görev yok, düğmeyle ya da elle güncellenir.</p>
+          <p className="small muted">Kur her gün 10:00 ve 16:00&apos;da TCMB&apos;den otomatik alınır; istenirse düğmeyle ya da elle de güncellenir.</p>
         </Card>
         {can(u, "fx.manual") ? (
           <Card title="Kuru elle gir">

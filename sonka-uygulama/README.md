@@ -58,6 +58,17 @@ sayfaları süperadmin adına açar.
   çalışan bir bilgisayarda bu iki özellik çalışmaz, diğer her şey çalışır.
 - Sık hatalar: `P1001` → PostgreSQL çalışmıyor ya da `DATABASE_URL` şifresi yanlış; `EADDRINUSE` → 3000 portu dolu, `npm start -- -p 3001` dene.
 
+## Zamanlanmış görevler
+
+Santral arama kayıtları 5 dakikada bir çekilir, dolar kuru her gün 10:00 ve 16:00'da TCMB'den alınır, otomatik SMS'ler
+(iş emri olayları, periyodik bakım, kaçan çağrı, memnuniyet) kendi saatlerinde gider.
+
+- Sunucu süreci açıkken uygulama bunları kendisi dakikada bir kontrol eder.
+- cPanel'de uygulama boşta uyuyabilir; bu yüzden `.env`'e `APP_URL` ve rastgele bir `ZAMANLAYICI_ANAHTARI` (en az 16 karakter) yazıp
+  cPanel → Cron Jobs'a şu satırı ekleyin:
+  `*/5 * * * * cd $HOME/sonka-uygulama && bash scripts/zamanlayici.sh >> $HOME/sonka-zamanlayici.log 2>&1`
+- İkisi aynı anda çalışsa da her görev kendi son çalışma kaydına bakar; SMS iki kez gitmez.
+
 ## Yedekleme ve geri yükleme
 
 - **Uygulamadan:** Ayarlar → Yedekleme → bir şifre yazıp "Yedek al". Tüm veritabanı şifreli bir `.sonkayedek` dosyası olarak iner. Şifreyi kaybederseniz dosya açılamaz.

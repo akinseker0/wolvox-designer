@@ -20,8 +20,9 @@ export default async function PartnerStok({ searchParams }: { searchParams: Prom
   const own = { owner: "PARTNER" as const, ownerPartnerId: pid };
   const [incoming, used, loaned, now, moves, levels] = partner ? await Promise.all([
     db.stockMovement.aggregate({ where: { ...own, kind: "IN" }, _sum: { quantity: true } }),
-    db.stockMovement.aggregate({ where: { ...own, refType: "WorkOrderItem" }, _sum: { quantity: true } }),
-    db.stockMovement.aggregate({ where: { ...own, kind: "LOAN", quantity: { lt: 0 } }, _sum: { quantity: true } }),
+    db.stockMovement.aggregate({ where: { ...own, refType: "WorkOrderItem", kind: { in: ["OUT", "IN"] } }, _sum: { quantity: true } }),
+    // Firmaya geçen: ödünç kapatma (LOAN) + iş kaleminde otomatik stok transferi
+    db.stockMovement.aggregate({ where: { ...own, OR: [{ kind: "LOAN", quantity: { lt: 0 } }, { refType: "WorkOrderItem", kind: "TRANSFER" }] }, _sum: { quantity: true } }),
     db.stockLevel.aggregate({ where: own, _sum: { quantity: true } }),
     db.stockMovement.findMany({ where: { ...own, ...range }, orderBy: { createdAt: "desc" }, take: 300, include: { product: true, warehouse: true, user: { select: { name: true } } } }),
     db.stockLevel.findMany({ where: { ...own, NOT: { quantity: 0 } }, include: { product: true, warehouse: true } }),

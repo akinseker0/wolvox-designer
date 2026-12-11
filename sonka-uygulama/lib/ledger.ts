@@ -86,9 +86,25 @@ export async function bankBalances(): Promise<Map<string, number>> {
  * Tahsilatın düşeceği yer: Nakit → kasa (teknisyense kendi kasası, değilse merkez), Kart → POS'un banka hesabı,
  * Havale → seçilen banka hesabı.
  */
+/** Partnerin kasası (partner kaydında otomatik açılır; eski kayıtlarda yoksa burada açılır) */
+export async function partnerCashboxId(tx: Tx | typeof db, partnerId: string): Promise<string> {
+  const c = await tx.cashbox.findFirst({ where: { type: "PARTNER", partnerId }, select: { id: true } });
+  if (c) return c.id;
+  const p = await tx.partner.findUniqueOrThrow({ where: { id: partnerId }, select: { name: true } });
+  return (await tx.cashbox.create({ data: { type: "PARTNER", name: `${p.name} Kasası`, partnerId } })).id;
+}
+
+/**
+ * Tahsilatın düşeceği yer. Firma işinde: nakit -> teknisyen/merkez kasası, kart -> POS'un bankası, havale -> seçilen banka.
+ * Partner işinde (partnerId verilirse) kart ve havale partner kasasına yazılır; parayı partner kendisi tahsil eder
+ * (collectedByPartner). Nakit firma işindeki gibi teknisyen/merkez kasasına düşer ve partnere borcumuz olur.
+ */
 export async function paymentTarget(
-  tx: Tx, method: PaymentMethod, opts: { userId: string; isTechnician: boolean; posDeviceId?: string | null; bankId?: string | null },
-): Promise<{ cashboxId?: string; bankAccountId?: string }> {
+  tx: Tx, method: PaymentMethod, opts: { userId: string; isTechnician: boolean; posDeviceId?: string | null; bankId?: string | null; partnerId?: string | null },
+): Promise<{ cashboxId?: string; bankAccountId?: string; collectedByPartner?: boolean }> {
+  if (opts.partnerId && (method === "CARD" || method === "TRANSFER")) {
+    return { cashboxId: await partnerCashboxId(tx, opts.partnerId), collectedByPartner: true };
+  }
   if (method === "CASH") {
     return { cashboxId: opts.isTechnician ? await techCashboxId(tx, opts.userId) : await centerCashboxId(tx) };
   }
@@ -113,9 +129,14 @@ export async function nextOrderNo(tx: Tx): Promise<number> {
   return last ? last.orderNo + 1 : y * 10000 + 1;
 }
 
+/** Otomatik SMS kuralı olan iş geçmişi olayları (lib/sms/auto EVENT_AUTO ile aynı) */
+const AUTO_SMS_TYPES = new Set(["Oluşturma", "Teknisyen atandı", "Ertelendi", "İş yapıldı", "Tahsilat", "İptal"]);
+
 export async function woEvent(tx: Tx, workOrderId: string, userId: string | null, type: string, description?: string | null, data?: Prisma.InputJsonValue) {
   const wo = await tx.workOrder.findUnique({ where: { id: workOrderId }, select: { scheduledAt: true } });
   await tx.workOrderEvent.create({ data: { workOrderId, userId, type, description: description ?? null, plannedAt: wo?.scheduledAt ?? null, data } });
+  // İşlem kaydedildikten sonra otomatik SMS kuralı işlenir (geri alınan işlemin olayı hiç görünmez)
+  if (AUTO_SMS_TYPES.has(type)) void import("./sms/auto").then((m) => m.kickAutoSms()).catch(() => undefined);
 }
 
 export async function recalcWorkOrder(tx: Tx, workOrderId: string) {

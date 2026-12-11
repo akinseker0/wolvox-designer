@@ -107,19 +107,25 @@ export async function undoCashPeriod(fd: FormData) {
 
 // ─────────────── Hakediş ───────────────
 
-/** Tek kayıt (id) ya da bir personelin seçili aydaki tüm bekleyenleri (userId + month) */
+/** Tek kayıt (id), ekranda görünen bekleyenler (ids) ya da bir personelin seçili aydaki bekleyenleri (userId + month).
+ *  "₺X öde" düğmesi ekranda listelenen tüm bekleyenleri (ay fark etmeksizin) ids ile gönderir; düğmedeki tutar ile ödenen aynı olur. */
 export async function payEarnings(fd: FormData) {
   const me = await requirePerm("earnings.pay");
   const src = str(fd, "source");
   await attempt(async () => {
     const id = optStr(fd, "id");
+    const ids = str(fd, "ids").split(",").map((x) => x.trim()).filter(Boolean);
     const where: Prisma.EarningWhereInput = id
       ? { id, status: "PENDING" }
-      : { userId: str(fd, "userId"), status: "PENDING", type: { not: "FIRMA_PAYI" }, createdAt: (() => { const b = monthBounds(validMonth(str(fd, "month"))); return { gte: b.from, lt: b.to }; })() };
+      : ids.length
+        ? { id: { in: ids }, userId: str(fd, "userId"), status: "PENDING", type: { not: "FIRMA_PAYI" } }
+        : { userId: str(fd, "userId"), status: "PENDING", type: { not: "FIRMA_PAYI" }, createdAt: (() => { const b = monthBounds(validMonth(str(fd, "month"))); return { gte: b.from, lt: b.to }; })() };
     const list = await db.earning.findMany({ where, include: { user: { select: { id: true, name: true } }, workOrder: { select: { orderNo: true } } } });
     if (!list.length) throw new UserError("Ödenecek bekleyen hakediş yok");
     if (list.some((e) => !e.userId || e.type === "FIRMA_PAYI")) throw new UserError("Firma payı personel hakedişi değildir");
     const total = r2(list.reduce((s, e) => s + n(e.amount), 0));
+    const expected = optStr(fd, "expected");
+    if (ids.length && (list.length !== ids.length || (expected && Math.abs(Number(expected) - total) > 0.009))) throw new UserError("Bekleyen hakedişler bu arada değişti; sayfayı yenileyip tekrar deneyin");
     await db.$transaction(async (tx) => {
       let s: Src;
       if (src === "MAHSUP") {

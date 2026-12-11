@@ -6,7 +6,25 @@ export function cellText(v: unknown): string {
     const d = v;
     return `${String(d.getDate()).padStart(2, "0")}.${String(d.getMonth() + 1).padStart(2, "0")}.${d.getFullYear()}`;
   }
+  // Excel sayı hücresi: ondalık ayırıcı virgül yazılır (Türkçe CSV ile aynı), ör. 1.5 -> "1,5"; tam sayılar (telefon) olduğu gibi
+  if (typeof v === "number") return Number.isInteger(v) ? String(v) : String(v).replace(".", ",");
   return String(v);
+}
+
+/** Türkçe sayı metni: "1,5" = 1.5 · "1.234,56" = 1234.56 · "1.500" = 1500 · "1.5" = 1.5 · "1,234.56" = 1234.56 */
+export function trNum(s: string | undefined | null): number {
+  let t = String(s ?? "").trim().replace(/\s|₺|TL/gi, "");
+  if (!t) return NaN;
+  const lastDot = t.lastIndexOf("."), lastComma = t.lastIndexOf(",");
+  if (lastDot >= 0 && lastComma >= 0) {
+    t = lastComma > lastDot ? t.replace(/\./g, "").replace(",", ".") : t.replace(/,/g, "");
+  } else if (lastComma >= 0) {
+    t = /^-?\d{1,3}(,\d{3}){2,}$/.test(t) ? t.replace(/,/g, "") : t.replace(",", ".");
+  } else if (lastDot >= 0 && /^-?\d{1,3}(\.\d{3})+$/.test(t)) {
+    t = t.replace(/\./g, "");
+  }
+  const v = Number(t);
+  return Number.isFinite(v) ? v : NaN;
 }
 
 export function isXlsx(name: string, head: Uint8Array) {

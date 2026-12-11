@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { bulkStock, importStock } from "@/app/actions/stock";
 import { Submit } from "@/components/client";
-import { readTableFile } from "@/lib/sheetRead";
+import { readTableFile, trNum } from "@/lib/sheetRead";
 
 type Opt = { id: string; name: string };
 type Line = { productId: string; quantity: string };
@@ -45,7 +45,7 @@ export function BulkTable({ products, warehouses, owners, mainId }: { products: 
 }
 
 type Imp = { key: string; quantity: number; warehouse?: string; note?: string; price?: number | null };
-const num = (s: string | undefined) => { const v = Number(String(s ?? "").replace(/\./g, "").replace(",", ".")); return Number.isFinite(v) ? v : NaN; };
+const num = (s: string | undefined) => trNum(s);
 
 /** "Excel ile yükle": .xlsx ya da CSV (Stok adı/kodu/barkod; Miktar; Depo; Açıklama; Satış fiyatı) */
 export function BulkImport({ warehouses, owners, mainId }: { warehouses: Opt[]; owners: Opt[]; mainId?: string }) {

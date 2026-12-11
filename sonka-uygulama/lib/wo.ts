@@ -3,7 +3,7 @@ import type { Prisma, WorkOrderStatus } from "@prisma/client";
 import { db } from "./db";
 import { can, type CurrentUser } from "./auth";
 import { n, parseDate } from "./format";
-import { applyStock, vanWarehouseId } from "./ledger";
+import { applyStock, mainWarehouseId, vanWarehouseId } from "./ledger";
 
 type Tx = Prisma.TransactionClient;
 
@@ -73,24 +73,86 @@ export function filterWhere(f: WoFilter): Prisma.WorkOrderWhereInput {
 /**
  * Bir ürün kaleminin stok etkisini istenen duruma getirir: ürün, işin teknisyeninin araç deposundan düşer.
  * Teknisyen değişince eskisine geri döner, yenisinden düşer; kalem silinince/iptal edilince geri döner.
+ * Partner işinde önce araçtaki partner malı kullanılır; yetmeyen kısım firma malından alınır ve
+ * partnerde "Otomatik stok transferi" açıksa aynı miktar partner deposundaki partner malından merkez depoya
+ * firma malı olarak geçer, kapalıysa partnere ödünç (PartnerLoan) yazılır. Firma malı da yetmezse
+ * araçtaki firma stoğu eksiye düşer (Eksi stok ekranından giderilir).
  */
 export async function syncItemStock(tx: Tx, itemId: string, userId: string | null, opts: { remove?: boolean } = {}) {
-  const item = await tx.workOrderItem.findUnique({ where: { id: itemId }, include: { workOrder: { select: { id: true, technicianId: true, status: true, orderNo: true } } } });
+  const item = await tx.workOrderItem.findUnique({
+    where: { id: itemId },
+    include: { workOrder: { select: { id: true, technicianId: true, status: true, orderNo: true, partnerId: true } } },
+  });
   if (!item || item.kind !== "PRODUCT" || !item.catalogId || item.fromSale) return;
-  const moves = await tx.stockMovement.groupBy({ by: ["warehouseId"], where: { refType: "WorkOrderItem", refId: itemId }, _sum: { quantity: true } });
-  const current = new Map(moves.map((m) => [m.warehouseId, n(m._sum.quantity)]));
+  const productId = item.catalogId;
+  const wo = item.workOrder;
+  type K = { warehouseId: string; owner: "FIRMA" | "PARTNER"; ownerPartnerId: string | null };
+  const key = (k: K) => `${k.warehouseId}|${k.owner}|${k.ownerPartnerId ?? ""}`;
+  const parse = (s: string): K => { const [w, o, p] = s.split("|"); return { warehouseId: w, owner: o as K["owner"], ownerPartnerId: p || null }; };
+
+  const moves = await tx.stockMovement.groupBy({ by: ["warehouseId", "owner", "ownerPartnerId"], where: { refType: "WorkOrderItem", refId: itemId }, _sum: { quantity: true } });
+  const current = new Map(moves.map((m) => [key({ warehouseId: m.warehouseId, owner: m.owner as K["owner"], ownerPartnerId: m.ownerPartnerId }), n(m._sum.quantity)]));
+  const openLoan = await tx.partnerLoan.findFirst({ where: { workOrderItemId: itemId, closedAt: null } });
+
+  const active = !opts.remove && wo.status !== "CANCELLED" && item.result !== "CANCELLED";
+  const van = active ? await vanWarehouseId(tx, wo.technicianId) : null;
+  const qty = n(item.quantity);
   const wanted = new Map<string, number>();
-  const active = !opts.remove && item.workOrder.status !== "CANCELLED" && item.result !== "CANCELLED";
-  const van = active ? await vanWarehouseId(tx, item.workOrder.technicianId) : null;
-  if (van) wanted.set(van, -n(item.quantity));
-  for (const wh of new Set([...current.keys(), ...wanted.keys()])) {
-    const delta = (wanted.get(wh) ?? 0) - (current.get(wh) ?? 0);
+  let loanQty = 0;
+  let loanWh: string | null = null;
+  const add = (k: K, q: number) => { if (Math.abs(q) > 0.0001) wanted.set(key(k), (wanted.get(key(k)) ?? 0) + q); };
+
+  if (van && qty > 0) {
+    if (!wo.partnerId) {
+      add({ warehouseId: van, owner: "FIRMA", ownerPartnerId: null }, -qty);
+    } else {
+      const pk: K = { warehouseId: van, owner: "PARTNER", ownerPartnerId: wo.partnerId };
+      // Bu kalemin şu an kullandığı partner malı da "elde" sayılır (yeniden hesapta kendini engellemesin).
+      const lvl = await tx.stockLevel.findFirst({ where: { productId, warehouseId: van, owner: "PARTNER", ownerPartnerId: wo.partnerId } });
+      const avail = Math.max(0, n(lvl?.quantity) - (current.get(key(pk)) ?? 0));
+      const fromPartner = Math.min(qty, avail);
+      add(pk, -fromPartner);
+      const rest = Math.round((qty - fromPartner) * 1000) / 1000;
+      if (rest > 0) {
+        add({ warehouseId: van, owner: "FIRMA", ownerPartnerId: null }, -rest);
+        const partner = await tx.partner.findUnique({ where: { id: wo.partnerId }, select: { autoStockTransfer: true, warehouse: { select: { id: true } } } });
+        const main = await mainWarehouseId(tx);
+        let transfer = 0;
+        if (partner?.autoStockTransfer && partner.warehouse && main) {
+          const ppk: K = { warehouseId: partner.warehouse.id, owner: "PARTNER", ownerPartnerId: wo.partnerId };
+          const plvl = await tx.stockLevel.findFirst({ where: { productId, warehouseId: ppk.warehouseId, owner: "PARTNER", ownerPartnerId: wo.partnerId } });
+          const pavail = Math.max(0, n(plvl?.quantity) - (current.get(key(ppk)) ?? 0));
+          transfer = Math.min(rest, pavail);
+          add(ppk, -transfer);
+          add({ warehouseId: main, owner: "FIRMA", ownerPartnerId: null }, transfer);
+        }
+        loanQty = Math.round((rest - transfer) * 1000) / 1000;
+        loanWh = van;
+      }
+    }
+  }
+
+  for (const ks of new Set([...current.keys(), ...wanted.keys()])) {
+    const delta = (wanted.get(ks) ?? 0) - (current.get(ks) ?? 0);
     if (Math.abs(delta) > 0.0001) {
+      const k = parse(ks);
+      const isVan = k.warehouseId === van;
       await applyStock(tx, {
-        productId: item.catalogId, warehouseId: wh, quantity: delta, kind: delta < 0 ? "OUT" : "IN",
-        refType: "WorkOrderItem", refId: itemId, note: `İş emri #${item.workOrder.orderNo} · ${item.name}`, userId,
+        productId, warehouseId: k.warehouseId, quantity: delta, kind: isVan || !van ? (delta < 0 ? "OUT" : "IN") : "TRANSFER",
+        owner: k.owner, ownerPartnerId: k.ownerPartnerId,
+        refType: "WorkOrderItem", refId: itemId,
+        note: `İş emri #${wo.orderNo} · ${item.name}${k.owner === "PARTNER" && !isVan ? " · otomatik stok transferi" : ""}${k.owner === "FIRMA" && !isVan ? " · partnerden firmaya geçti" : ""}`,
+        userId,
       });
     }
+  }
+
+  // Ödünç: kalemin açık ödüncünü istenen miktara getir (kapatılmış ödünçe dokunulmaz)
+  if (loanQty > 0 && wo.partnerId) {
+    if (openLoan) await tx.partnerLoan.update({ where: { id: openLoan.id }, data: { quantity: loanQty, warehouseId: loanWh, partnerId: wo.partnerId } });
+    else await tx.partnerLoan.create({ data: { partnerId: wo.partnerId, productId, quantity: loanQty, workOrderId: wo.id, workOrderItemId: itemId, warehouseId: loanWh } });
+  } else if (openLoan) {
+    await tx.partnerLoan.delete({ where: { id: openLoan.id } });
   }
 }
 

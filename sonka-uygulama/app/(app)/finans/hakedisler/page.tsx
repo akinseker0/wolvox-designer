@@ -78,12 +78,13 @@ export default async function Hakedisler({ searchParams }: { searchParams: Promi
           </Table>
         </Card>
       ) : [...groups.entries()].map(([uid, g]) => {
-        const due = g.list.filter((e) => e.status === "PENDING").reduce((s, e) => s + n(e.amount), 0);
+        const dueList = g.list.filter((e) => e.status === "PENDING");
+        const due = Math.round(dueList.reduce((s, e) => s + n(e.amount), 0) * 100) / 100;
         return (
           <Card key={uid} title={g.name} right={<span>Ödenecek <b>{tl(due)}</b></span>}>
             {canPay && due > 0 && sources.length ? (
               <form action={payEarnings} className="inline" style={{ marginBottom: 10 }}>
-                <input type="hidden" name="userId" value={uid} /><input type="hidden" name="month" value={month} />
+                <input type="hidden" name="userId" value={uid} /><input type="hidden" name="ids" value={dueList.map((e) => e.id).join(",")} /><input type="hidden" name="expected" value={due} />
                 <label className="f">Ödemenin yapılacağı yer<SourceSelect uid={uid} /></label>
                 <Submit className="primary" confirm={`${g.name} için ${tl(due)} ödensin mi?`}>{g.name} için {tl(due)} öde</Submit>
               </form>

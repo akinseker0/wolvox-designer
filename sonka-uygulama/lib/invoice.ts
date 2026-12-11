@@ -30,7 +30,8 @@ export async function fromSources(woIds: string[], saleIds: string[]) {
     saleIds.length ? db.sale.findMany({ where: { id: { in: saleIds } }, include: { lines: { include: { product: true } } } }) : [],
   ]);
   const custIds = [...new Set([...wos.map((w) => w.customerId), ...sales.map((s) => s.customerId)])];
-  if (custIds.length > 1 || custIds.includes(null as never)) return { error: "Yalnız aynı müşterinin işleri ve satışları tek faturada birleşir" as const };
+  // Perakende (müşterisiz) satış tek başına faturalanabilir; alıcı elle yazılır. Müşterili kayıtla karışamaz.
+  if (custIds.length > 1) return { error: "Yalnız aynı müşterinin işleri ve satışları tek faturada birleşir" as const };
   const prodIds = wos.flatMap((w) => w.items.filter((i) => i.kind === "PRODUCT" && i.catalogId).map((i) => i.catalogId!));
   const prods = new Map((await db.product.findMany({ where: { id: { in: prodIds } }, select: { id: true, vatRate: true } })).map((p) => [p.id, p.vatRate]));
   const lines: ILine[] = [];

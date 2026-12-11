@@ -1,5 +1,5 @@
 "use server";
-import type { QuoteStatus } from "@prisma/client";
+import { Prisma, type QuoteStatus } from "@prisma/client";
 import { db } from "@/lib/db";
 import { requirePerm } from "@/lib/auth";
 import { fail, done } from "@/lib/action";
@@ -64,7 +64,7 @@ export async function saveQuote(fd: FormData) {
     if (!old) return fail("Teklif bulunamadı");
     await db.$transaction([
       db.quoteLine.deleteMany({ where: { quoteId: id } }),
-      db.quote.update({ where: { id }, data: { ...data, manualCustomer: manual ?? (customerId ? null as never : undefined), lines: { create: lineRows } } }),
+      db.quote.update({ where: { id }, data: { ...data, manualCustomer: manual ?? (customerId ? Prisma.DbNull : undefined), lines: { create: lineRows } } }),
     ]);
     await audit(me, "UPDATE", "Quote", { entityId: id, label: `Teklif #${old.quoteNo}`, customerId });
   } else {

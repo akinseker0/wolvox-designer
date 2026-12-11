@@ -479,7 +479,10 @@ model WorkOrderEvent {
   description String? // [KOPYA] iş geçmişi "Açıklama" sütunu
   plannedAt   DateTime? // [KOPYA] o andaki planlanan tarih
   data        Json?
+  smsAt       DateTime? // [KOPYA] otomatik SMS kuralı bu olay için işlendi (gönderildi ya da atlandı)
   createdAt   DateTime  @default(now())
+
+  @@index([smsAt, createdAt])
 }
 
 // ───────────────────────── Para: kasa, tahsilat, alacak, hakediş ─────────────────────────
@@ -805,12 +808,15 @@ model StockMovement {
 
 // partnere ödünç verilen firma malı
 model PartnerLoan {
-  id          String    @id @default(cuid())
-  partnerId   String
-  productId   String
-  quantity    Decimal   @db.Decimal(14, 3)
-  workOrderId String?
-  closedAt    DateTime?
+  id              String    @id @default(cuid())
+  partnerId       String
+  productId       String
+  quantity        Decimal   @db.Decimal(14, 3)
+  workOrderId     String?
+  workOrderItemId String? // [KOPYA] ödüncü doğuran iş kalemi (kalem değişince ödünç güncellenir)
+  warehouseId     String? // [KOPYA] firma malının düştüğü depo
+  createdAt       DateTime  @default(now()) // [KOPYA]
+  closedAt        DateTime?
 }
 
 // ───────────────────────── Mağaza satışı ─────────────────────────

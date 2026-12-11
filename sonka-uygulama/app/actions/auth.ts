@@ -115,9 +115,10 @@ export async function logout() {
   redirect("/login");
 }
 
-/** Yönetici başka kullanıcı gibi görüntüler (users.manage). Süperadmin taklit edilemez. */
+/** Süperadmin başka kullanıcı gibi görüntüler ("Bu kullanıcı olarak giriş yap", 16-ayarlar). Süperadmin taklit edilemez. */
 export async function impersonateUser(fd: FormData) {
   const me = await requirePerm("users.manage");
+  if (!me.isSuper) return fail("Bu kullanıcı olarak giriş yalnız süperadmin içindir");
   const id = str(fd, "id");
   const target = await db.user.findUnique({ where: { id }, include: { role: true } });
   if (!target || !target.isActive) return fail("Kullanıcı bulunamadı veya pasif");

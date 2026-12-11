@@ -33,7 +33,8 @@ export async function finishWork(me: CurrentUser, fd: FormData): Promise<{ order
   const partnerJob = !!wo.partnerId;
   let remainderMethod: PaymentMethod | null = null;
   if (rest > 0.009) {
-    if (partnerJob) remainderMethod = "OPEN";
+    // Partner işinde kalanı partner tahsil eder; seçilen şekil (havale/kart/açık hesap) bilgi olarak kalır
+    if (partnerJob) remainderMethod = rm === "TRANSFER" || rm === "CARD" ? rm : "OPEN";
     else if (rm === "TRANSFER" || rm === "CARD" || rm === "OPEN") remainderMethod = rm;
     else throw new UserError(`Kalan ${tl(rest)} için ödeme şeklini seçin`);
   }
