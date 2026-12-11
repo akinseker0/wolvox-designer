@@ -372,3 +372,16 @@ td.c, th.c { text-align: center; }
 @media (max-width: 900px) { .app-header .nav-toggle { display: none; } }
 .app-footer a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .app-footer .sep { margin: 0 6px; opacity: .6; }
+.dup-warn p { margin: 6px 0 0; padding: 7px 10px; border-radius: var(--r); font-size: 12.5px; }
+.dup-red { background: #fde8e8; color: #9b1c1c; border: 1px solid #f5b5b5; }
+.dup-yellow { background: #fff6dd; color: #7a5300; border: 1px solid #f1d58a; }
+.dup-warn a { color: inherit; font-weight: 600; }
+.note-row { padding: 4px 0; border-bottom: 1px solid var(--line); width: 100%; flex-wrap: wrap; }
+.note-edit summary { list-style: none; cursor: pointer; }
+.note-edit summary::-webkit-details-marker { display: none; }
+.note-edit[open] { flex-basis: 100%; order: 3; }
+.note-edit[open] summary { display: none; }
+table[data-sort] > thead th:not(:empty) { cursor: pointer; user-select: none; }
+table[data-sort] > thead th:not(:empty):hover { text-decoration: underline; }
+table[data-sort] > thead th[aria-sort="ascending"]::after { content: " ▲"; font-size: 9px; }
+table[data-sort] > thead th[aria-sort="descending"]::after { content: " ▼"; font-size: 9px; }

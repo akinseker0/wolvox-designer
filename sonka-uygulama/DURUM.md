@@ -318,3 +318,9 @@ Depo boş bir klasöre yeniden indirildi; boş veritabanı → `db push` → `SE
 - Geri yükleme (`/ayarlar/yedekleme`, `app/api/yedek/geri-yukle`, yetki `backup.restore`): dosya + yedek şifresi → "Dosyayı incele" (tarih, alan kişi, kayıt sayıları; yedek alınırken Setting `backup.info`'ya yazılıp yedekle taşınır) → "Bu yedeği geri yükle" → veri silme şifresi + "GERİ YÜKLE" → önce `sonka-geri-yukleme-oncesi-*` yedeği, sonra `pg_restore --clean --single-transaction`. Uygulamanın başka bir sürümünden alınmış yedek reddedilir. En çok 300 MB, saatte 3 geri yükleme.
 - Denendi (yalnız yerel test verisi): şifre belirleme / yanlış şifreler, iş emri silme (kasa toplamı ve stok değişmedi, numara tabanı 20260007 kaldı, sonraki 20260008), müşteri + ürün + kasa silme, inceleme ve iki kez geri yükleme; veriler başlangıç hâline döndü.
 - Yeni veritabanı adımı yok.
+
+## Müşteri ekranı ek işler (2026-12-11)
+- Yeni müşteri ve düzenlemede yazarken mükerrer uyarısı: aynı telefon kırmızı (kaydı "Aynı telefonla kaydet" ister), aynı ad sarı.
+- Müşteri notunu sistem yöneticisi düzeltebilir (müşteri kartı ve iş ekranı), işlem geçmişine önce/sonra yazılır.
+- Toplu eklemede "Adres" metni mahalle, cadde, sokak ve bina no alanlarına ayrılır; il ve ilçesi olan adreslerin konumu arka planda bulunur. Potansiyel listesinden açılan müşteride de aynı.
+- Tablolarda başlığa tıklayınca sıralama (yalnız ekrandaki satırlar).

@@ -167,3 +167,99 @@ export function MenuToggle({ children }: { children: ReactNode }) {
   }
   return <button type="button" className="hb nav-toggle" title="Menüyü gizle / göster" aria-label="Menüyü gizle veya göster" onClick={toggle}>{children}</button>;
 }
+
+type DupRow = { id: string; name: string; no: number | null; phone: string };
+/** Müşteri formunda yazarken mükerrer uyarısı: aynı telefon (kırmızı) ve aynı ad (sarı). Kaydetmeyi engellemez; sunucu aynı telefonu yine denetler. */
+export function DuplicateWarning({ exceptId }: { exceptId?: string }) {
+  const [rows, setRows] = useState<{ phone: DupRow[]; name: DupRow[] }>({ phone: [], name: [] });
+  const [el, setEl] = useState<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const form = el?.closest("form");
+    if (!form) return;
+    let t: ReturnType<typeof setTimeout> | undefined;
+    let ctrl: AbortController | undefined;
+    const run = () => {
+      clearTimeout(t);
+      t = setTimeout(async () => {
+        const get = (n: string) => ((form.elements.namedItem(n) as HTMLInputElement | null)?.value ?? "").trim();
+        const qs = new URLSearchParams({ name: get("name"), phone: get("phone"), phone2: get("phone2"), ...(exceptId ? { except: exceptId } : {}) });
+        ctrl?.abort(); ctrl = new AbortController();
+        try {
+          const r = await fetch(`/api/musteri-benzer?${qs}`, { signal: ctrl.signal });
+          if (r.ok) setRows(await r.json());
+        } catch {}
+      }, 400);
+    };
+    form.addEventListener("input", run);
+    run();
+    return () => { form.removeEventListener("input", run); clearTimeout(t); ctrl?.abort(); };
+  }, [el, exceptId]);
+  const item = (c: DupRow) => <a key={c.id} href={`/musteriler/${c.id}`} target="_blank" rel="noreferrer">{c.name}{c.no ? ` (No ${c.no})` : ""}{c.phone ? ` · ${c.phone}` : ""}</a>;
+  return (
+    <div ref={setEl} className="dup-warn" aria-live="polite">
+      {rows.phone.length ? <p className="dup-red">Bu telefon başka müşteride kayıtlı: {rows.phone.map((c, i) => <span key={c.id}>{i ? ", " : ""}{item(c)}</span>)}. Yine de kaydetmek için "Aynı telefonla kaydet" kutusunu işaretleyin.</p> : null}
+      {rows.name.length ? <p className="dup-yellow">Aynı adda müşteri var: {rows.name.map((c, i) => <span key={c.id}>{i ? ", " : ""}{item(c)}</span>)}. Aynı kişiyse yeni kayıt açmak yerine onu kullanın.</p> : null}
+    </div>
+  );
+}
+
+/** Sıralanabilir tablolar: <table data-sort> başlığına tıklayınca satırları metin, tutar ya da tarihe göre sıralar (yalnız ekrandaki satırlar). */
+export function TableSorter() {
+  useEffect(() => {
+    const key = (td: Element | undefined) => {
+      const t = (td?.textContent ?? "").trim();
+      const dm = /^(\d{2})\.(\d{2})\.(\d{4})(?:\s+(\d{2}):(\d{2}))?/.exec(t);
+      if (dm) return { n: Date.UTC(+dm[3], +dm[2] - 1, +dm[1], +(dm[4] ?? 0), +(dm[5] ?? 0)), t };
+      const num = t.replace(/[₺$€£#\s]/g, "").replace(/^No/, "");
+      if (/^-?[\d.]+(,\d+)?$/.test(num) && /\d/.test(num)) return { n: Number(num.replace(/\./g, "").replace(",", ".")), t };
+      return { n: NaN, t };
+    };
+    function onClick(e: MouseEvent) {
+      const th = (e.target as HTMLElement).closest("table[data-sort] > thead th") as HTMLTableCellElement | null;
+      if (!th || !th.textContent?.trim() || (e.target as HTMLElement).closest("a,button,input,select")) return;
+      const table = th.closest("table")!;
+      const body = table.tBodies[0];
+      if (!body) return;
+      const col = th.cellIndex;
+      const dir = th.getAttribute("aria-sort") === "ascending" ? -1 : 1;
+      table.querySelectorAll("thead th").forEach((x) => x.removeAttribute("aria-sort"));
+      th.setAttribute("aria-sort", dir === 1 ? "ascending" : "descending");
+      const rows = Array.from(body.rows);
+      rows.sort((a, b) => {
+        const x = key(a.cells[col]), y = key(b.cells[col]);
+        if (!isNaN(x.n) && !isNaN(y.n)) return (x.n - y.n) * dir;
+        if (!x.t || x.t === "—") return 1;
+        if (!y.t || y.t === "—") return -1;
+        return x.t.localeCompare(y.t, "tr", { numeric: true }) * dir;
+      });
+      rows.forEach((r) => body.appendChild(r));
+    }
+    document.addEventListener("click", onClick);
+    return () => document.removeEventListener("click", onClick);
+  }, []);
+  return null;
+}
+
+/** Yazdıkça arayan kutu: yazmayı bırakınca (0,5 sn) formu gönderir; en az 2 harf ya da boş. */
+export function LiveSearchInput(props: React.InputHTMLAttributes<HTMLInputElement>) {
+  const [t, setT] = useState<ReturnType<typeof setTimeout> | null>(null);
+  const [el, setEl] = useState<HTMLInputElement | null>(null);
+  useEffect(() => () => { if (t) clearTimeout(t); }, [t]);
+  // Sayfa yenilenince imleç yazının sonunda kalsın
+  useEffect(() => { if (el && props.autoFocus) { const n = el.value.length; el.setSelectionRange(n, n); } }, [el, props.autoFocus]);
+  return (
+    <input
+      ref={setEl}
+      {...props}
+      type="search"
+      autoComplete="off"
+      onChange={(e) => {
+        const el = e.currentTarget;
+        if (t) clearTimeout(t);
+        const v = el.value.trim();
+        if (v.length === 1) return;
+        setT(setTimeout(() => el.form?.requestSubmit(), 500));
+      }}
+    />
+  );
+}

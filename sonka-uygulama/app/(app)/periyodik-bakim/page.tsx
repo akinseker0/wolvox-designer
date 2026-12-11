@@ -42,7 +42,7 @@ export default async function PeriyodikBakim({ searchParams }: { searchParams: P
   const canEdit = true;
 
   const table = (rows: Row[], empty: string) => rows.length === 0 ? <Empty>{empty}</Empty> : (
-    <Table head={["Tarih", "Ad Soyad", "Telefon", "İl", "İlçe", "Müşteri grubu", "Açıklama", "Son yapılan işlem", ""]}>
+    <Table sort head={["Tarih", "Ad Soyad", "Telefon", "İl", "İlçe", "Müşteri grubu", "Açıklama", "Son yapılan işlem", ""]}>
       {rows.map((r) => {
         const a = r.address ?? r.customer.addresses[0];
         const last = r.customer.workOrders[0];

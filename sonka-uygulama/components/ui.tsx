@@ -41,10 +41,11 @@ export function Empty({ children }: { children: ReactNode }) {
   return <div className="empty">{children}</div>;
 }
 
-export function Table({ head, children, foot }: { head: ReactNode[]; children: ReactNode; foot?: ReactNode }) {
+/** sort: başlığa tıklayınca sayfadaki satırlar sıralanır (components/client.tsx TableSorter; boş başlıklı sütun sıralanmaz). */
+export function Table({ head, children, foot, sort }: { head: ReactNode[]; children: ReactNode; foot?: ReactNode; sort?: boolean }) {
   return (
     <div className="tbl-wrap">
-      <table>
+      <table data-sort={sort ? "" : undefined}>
         <thead><tr>{head.map((h, i) => <th key={i}>{h}</th>)}</tr></thead>
         <tbody>{children}</tbody>
       </table>

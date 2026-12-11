@@ -10,7 +10,8 @@ import { PageHead, Card, Table, WoBadge, Empty, Badge, PAY_METHOD, PHOTO_TYPE, I
 import { GpsFields, Submit } from "@/components/client";
 import { addressLine } from "@/components/address";
 import { PbxCall } from "@/components/pbxCall";
-import { addCustomerNote, deleteCustomerNote } from "@/app/actions/customers";
+import { addCustomerNote } from "@/app/actions/customers";
+import { CustomerNoteRow } from "@/components/customer-note";
 import { createPaymentLink } from "@/app/actions/pay";
 import { enabledProviders } from "@/lib/pay/core";
 import {
@@ -358,10 +359,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
             <Submit>Not ekle</Submit>
           </form>
           {wo.customer.notes.length === 0 ? <Empty>Henüz not yok.</Empty> : wo.customer.notes.map((nt) => (
-            <div key={nt.id} className="inline small" style={{ width: "100%" }}>
-              <span style={{ flex: 1 }}>{nt.text} <span className="muted">· {nt.author.name} · {dt(nt.createdAt)}</span></span>
-              {u.isSuper ? <form action={deleteCustomerNote}><input type="hidden" name="id" value={nt.id} /><Submit className="sm danger">Sil</Submit></form> : null}
-            </div>
+            <CustomerNoteRow key={nt.id} nt={nt} canManage={u.isSuper} small />
           ))}
         </Card>
         <Card title="Müşterinin geçmiş işleri">

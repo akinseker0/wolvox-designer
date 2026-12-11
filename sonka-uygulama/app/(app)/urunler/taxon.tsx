@@ -21,7 +21,7 @@ export async function TaxonPage({ kind }: { kind: "category" | "brand" }) {
       </Card>
       <Card>
         {rows.length === 0 ? <Empty>Kayıt yok.</Empty> : (
-          <Table head={[label, "Ürün", "İşlemler"]} foot={<tr><td colSpan={3} className="small muted">{rows.length} kayıt</td></tr>}>
+          <Table sort head={[label, "Ürün", "İşlemler"]} foot={<tr><td colSpan={3} className="small muted">{rows.length} kayıt</td></tr>}>
             {rows.map((r) => (
               <tr key={r.id}>
                 <td><form action={saveTaxon} className="inline"><input type="hidden" name="kind" value={kind} /><input type="hidden" name="id" value={r.id} /><input name="name" defaultValue={r.name} required /><Submit className="sm">Düzenle</Submit></form></td>

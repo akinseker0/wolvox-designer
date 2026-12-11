@@ -1,5 +1,6 @@
 "use server";
 import { withFloor } from "@/lib/numbering";
+import { splitAddressText } from "@/lib/addressText";
 import { geocodeAddress, geocodeLater } from "@/lib/geocode";
 import { allow } from "@/lib/rateLimit";
 // Müşteri işlemleri (01-musteriler.md, 23-arayuz-kodu-bulgulari.md: customer-form, customer-card)
@@ -49,7 +50,7 @@ export async function createCustomer(fd: FormData) {
     const last = await tx.customer.findFirst({ where: { customerNo: { not: null } }, orderBy: { customerNo: "desc" }, select: { customerNo: true } });
     return tx.customer.create({
       data: {
-        ...f, customerNo: (last?.customerNo ?? 0) + 1,
+        ...f, customerNo: await withFloor(tx, "customerNo", (last?.customerNo ?? 0) + 1),
         addresses: addr.city && addr.district ? { create: { ...addr, isPrimary: true, ...(pin ?? { geoPrecision: "NONE" }) } } : undefined,
         devices: deviceName ? { create: { label: deviceName } } : undefined,
       },
@@ -134,6 +135,20 @@ export async function deleteCustomerNote(fd: FormData) {
   const n = await db.customerNote.delete({ where: { id } });
   await audit(me, "DELETE", "CustomerNote", { entityId: id, label: n.text.slice(0, 60), customerId: n.customerId });
   return done();
+}
+
+export async function updateCustomerNote(fd: FormData) {
+  const me = await requirePerm("customers.edit", "workorders.own", "workorders.viewAll");
+  if (!me.isSuper) return fail("Notu yalnız sistem yöneticisi düzeltebilir");
+  const id = str(fd, "id");
+  const text = str(fd, "text");
+  if (!text) return fail("Not boş olamaz");
+  const before = await db.customerNote.findUnique({ where: { id } });
+  if (!before) return fail("Not bulunamadı");
+  if (before.text === text) return done();
+  await db.customerNote.update({ where: { id }, data: { text } });
+  await audit(me, "UPDATE", "CustomerNote", { entityId: id, label: text.slice(0, 60), customerId: before.customerId, changes: [{ field: "text", before: before.text, after: text }] });
+  return done("Not düzeltildi");
 }
 
 export async function addCustomerDevice(fd: FormData) {
@@ -247,22 +262,27 @@ export async function bulkCreateCustomers(fd: FormData) {
   const last = await db.customer.aggregate({ _max: { customerNo: true } });
   let no = (await withFloor(db, "customerNo", (last._max.customerNo ?? 0) + 1)) - 1;
   let added = 0, skipped = 0;
+  const toGeocode: string[] = [];
   for (const r of rows) {
     const name = String(r.ad || r.firma || "").trim();
     if (!name) { skipped++; continue; }
     const phone = normPhone(r.tel), phone2 = normPhone(r.tel2);
     if ((phone && existing.has(phone)) || (phone2 && existing.has(phone2))) { skipped++; continue; }
     const firma = String(r.firma || "").trim();
-    await db.customer.create({
+    const city = String(r.il || "").trim(), district = String(r.ilce || "").trim();
+    const created = await db.customer.create({
       data: {
         customerNo: ++no, name, partnerId, phone, phone2, notesText: r.aciklama?.trim() || null,
         isCompany: !!firma && !!r.ad, companyTitle: firma && r.ad ? firma : null,
-        addresses: { create: { isPrimary: true, city: String(r.il || "").trim() || "—", district: String(r.ilce || "").trim() || "—", neighborhood: null, addressNote: String(r.adres || "").trim() || null } },
+        addresses: { create: { isPrimary: true, city: city || "—", district: district || "—", ...splitAddressText(String(r.adres || "").trim()) } },
       },
+      select: { addresses: { select: { id: true } } },
     });
+    if (city && district) toGeocode.push(...created.addresses.map((a) => a.id));
     if (phone) existing.add(phone);
     added++;
   }
   await audit(me, "BULK_CREATE", "Customer", { label: "Toplu müşteri ekleme", count: added });
+  geocodeLater(toGeocode);
   return done(`${added} müşteri eklendi${skipped ? `, ${skipped} satır atlandı` : ""}`, "/musteriler/sorgula");
 }

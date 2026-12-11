@@ -1,7 +1,7 @@
 import { db } from "@/lib/db";
 import { AddressFields } from "@/components/address";
 import { F } from "@/components/ui";
-import { Submit } from "@/components/client";
+import { Submit, DuplicateWarning } from "@/components/client";
 import { getSetting } from "@/lib/settings";
 import type { Customer, CustomerAddress } from "@prisma/client";
 
@@ -39,6 +39,7 @@ export async function CustomerForm({ action, c, back, phone, draft: d }: { actio
           <F label="Firma unvanı (kurumsal ise)"><input name="companyTitle" defaultValue={v("companyTitle", c?.companyTitle ?? "")} /></F>
           <label className="chk"><input type="checkbox" name="isCompany" defaultChecked={ck("isCompany", c?.isCompany ?? false)} /> Kurumsal müşteri</label>
           <label className="chk"><input type="checkbox" name="allowDuplicate" /> Aynı telefonla kaydet</label>
+          <div className="wide"><DuplicateWarning exceptId={c?.id} /></div>
         </div>
       </fieldset>
       <fieldset>

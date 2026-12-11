@@ -10,7 +10,7 @@ import { n, dayEnd } from "@/lib/format";
 import { getSetting, getSettings } from "@/lib/settings";
 import { lateCallbackCount } from "@/lib/pbx";
 import { allowedPages } from "@/lib/search";
-import { Flash, OpenTabs, AutoSubmitSelect, MenuToggle } from "@/components/client";
+import { Flash, OpenTabs, AutoSubmitSelect, MenuToggle, TableSorter } from "@/components/client";
 import { CommandPalette, type PaletteItem } from "@/components/command-palette";
 import { SideNav } from "@/components/sidenav";
 import { LocationReporter } from "@/components/location-reporter";
@@ -55,6 +55,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <div className="app-shell">
       <script dangerouslySetInnerHTML={{ __html: `document.body.className='skin-${u.uiSkin}';try{if(localStorage.getItem('sonka_nav')==='hidden')document.documentElement.dataset.nav='hidden'}catch(e){}` }} />
       <CommandPalette quick={quick} modules={modules} />
+      <TableSorter />
       {can(u, "staff.technician") && !u.impersonatorId ? <LocationReporter /> : null}
       {pbxOn ? <LiveCall /> : null}
       <Suspense><SideNav items={menu} counts={{ workorders: openCount, tasks: taskCount, pbx: lateCallbacks }} brand={brand} /></Suspense>

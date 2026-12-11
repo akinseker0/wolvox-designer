@@ -81,7 +81,7 @@ export async function WoList({ listKey, searchParams }: { listKey: string; searc
       ) : null}
 
       <div className="card" style={{ padding: 0, overflowX: "auto" }}>
-        <table>
+        <table data-sort="">
           <thead>
             <tr>
               {bulk ? <th><SelectAll form="bulk" /></th> : null}

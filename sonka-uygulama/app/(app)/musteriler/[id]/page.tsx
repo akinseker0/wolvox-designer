@@ -15,6 +15,8 @@ import {
   removeCustomerAddress, saveAddressPin, locateAddress, setPrimaryAddress, updateCustomerAddress,
 } from "@/app/actions/customers";
 import { TaskForm } from "../../gorevler/task-form";
+import { CustomerNoteRow } from "@/components/customer-note";
+import { projectTotals, PROJECT_STATUS, PROJECT_BADGE } from "@/lib/project";
 import { addMaintenanceCallNote, addReminder, changeReminderDate, closeReminder, convertReminder } from "@/app/actions/maintenance";
 import { MAINT_RESULT } from "@/lib/maintQuery";
 import { TOPIC } from "@/lib/pbx";
@@ -149,16 +151,13 @@ export default async function MusteriKarti({ params, searchParams }: { params: P
           <Submit>Not ekle</Submit>
         </form>
         {c.notes.length === 0 ? <Empty>Henüz not yok</Empty> : c.notes.map((nt) => (
-          <div key={nt.id} className="inline" style={{ padding: "4px 0", borderBottom: "1px solid var(--line)", width: "100%" }}>
-            <span style={{ flex: 1 }}>{nt.text} <span className="small muted">· {nt.author.name} · {dt(nt.createdAt)}</span></span>
-            {u.isSuper ? <form action={deleteCustomerNote}><input type="hidden" name="id" value={nt.id} /><Submit className="sm danger" confirm="Not silinsin mi?">Sil</Submit></form> : null}
-          </div>
+          <CustomerNoteRow key={nt.id} nt={nt} canManage={u.isSuper} />
         ))}
       </Card>
 
       <Card title="İş emirleri" id="is-emirleri">
         {c.workOrders.length === 0 ? <Empty>Bu müşteriye iş emri açılmamış.</Empty> : (
-          <Table head={["İş emri no", "Kayıt tarihi", "Müşteri grubu", "Planlanan tarih", "Tutar", "Yapılan işlemler", "Durum", "Kalan alacak"]} foot={`${c.workOrders.length} kayıt`}>
+          <Table sort head={["İş emri no", "Kayıt tarihi", "Müşteri grubu", "Planlanan tarih", "Tutar", "Yapılan işlemler", "Durum", "Kalan alacak"]} foot={`${c.workOrders.length} kayıt`}>
             {c.workOrders.map((w) => {
               const paid = w.payments.reduce((s, p) => s + n(p.amount), 0);
               const rem = ["DONE", "COMPLETED"].includes(w.status) ? n(w.totalAmount) - paid : 0;
@@ -227,9 +226,15 @@ export default async function MusteriKarti({ params, searchParams }: { params: P
 
       <Card title="Projeler" right={can(u, "projects.manage") ? <Link className="btn sm" href={`/projeler/yeni?customerId=${c.id}`}>Proje oluştur</Link> : null}>
         {c.projects.length === 0 ? <Empty>Proje yok.</Empty> : (
-          <Table head={["Proje", "Başlangıç", "Durum"]}>
-            {c.projects.map((p) => <tr key={p.id}><td><Link href={`/projeler/${p.id}`}>{p.code ?? ""} {p.name}</Link></td><td>{d(p.startDate)}</td><td>{p.status === "DEVAM" ? "Devam ediyor" : p.status === "TAMAMLANDI" ? "Tamamlandı" : "İptal"}</td></tr>)}
-          </Table>
+          can(u, "projects.manage", "projects.delete") ? (
+            <Table sort head={["Proje", "Başlangıç", "Durum", "Gelir", "Gider", "Kâr", "Kalan alacak"]}>
+              {c.projects.map((p) => { const t = projectTotals(p); return <tr key={p.id}><td><Link href={`/projeler/${p.id}`}>{p.code ?? ""} {p.name}</Link></td><td>{d(p.startDate)}</td><td><span className={`badge ${PROJECT_BADGE[p.status] ?? ""}`}>{PROJECT_STATUS[p.status] ?? p.status}</span></td><td className="r">{tl(t.income)}</td><td className="r">{tl(t.cost)}</td><td className={`r ${t.profit < 0 ? "neg" : ""}`}>{tl(t.profit)}</td><td className="r">{tl(t.rest)}</td></tr>; })}
+            </Table>
+          ) : (
+            <Table head={["Proje", "Başlangıç", "Durum"]}>
+              {c.projects.map((p) => <tr key={p.id}><td>{p.code ?? ""} {p.name}</td><td>{d(p.startDate)}</td><td>{PROJECT_STATUS[p.status] ?? p.status}</td></tr>)}
+            </Table>
+          )
         )}
       </Card>
 

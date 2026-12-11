@@ -36,7 +36,7 @@ export default async function MusteriHaritasi({ searchParams }: { searchParams: 
           <span className="small"><span style={{ color: "#2563eb" }}>●</span> {company} {partners.map((p) => <span key={p.id}> <span style={{ color: color(p.id) }}>●</span> {p.name}</span>)}</span>
         </form>
         <MapView points={points} />
-        <p className="small muted">Yalnız konumu kaydedilmiş adresler görünür. Sonka'da konumlar adresten otomatik bulunuyor; kopyada adres → konum çevirisi yok, konum müşteri kartında ya da teknisyenin "Buradayım, konumu kaydet" düğmesiyle girilir.</p>
+        <p className="small muted">Yalnız konumu bulunmuş adresler görünür. Konum, adres kaydedilince adresten kendiliğinden bulunur (Google Haritalar anahtarı varsa onunla, yoksa OpenStreetMap ile). Bulunamayan adreste müşteri kartındaki "Adresten bul" düğmesi ya da teknisyenin "Buradayım, konumu kaydet" düğmesi kullanılır.</p>
       </Card>
     </>
   );
