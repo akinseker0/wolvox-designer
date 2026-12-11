@@ -18,7 +18,8 @@ Sonka teknik servis yazılımının (iş emri, saha teknisyeni, periyodik bakım
         ├── 19-yetki-matrisi.md         # 72 yetki, varsayılan roller
         ├── 20-ekran-haritasi.md        # rota → ekran → yetki
         ├── 21-dogrulama-durumu.md      # neyin doğrulandığı / neye erişilmediği
-        └── schema.prisma               # çıkarım veri modeli
+        ├── 23-arayuz-kodu-bulgulari.md # koddan doğrulanan işlemler/alanlar
+        └── schema.prisma               # veri modeli ([KOD] = koddan doğrulandı)
 ```
 
 Kaynak: müşterinin kendi kurulumu, müşterinin izniyle yalnızca görüntülenerek incelendi (2026-12-10). Kayıt verisi içermez.

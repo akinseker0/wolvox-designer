@@ -31,5 +31,12 @@
 - /ayarlar/veri-silme ve yedekten geri yükleme: risk nedeniyle açılmadı.
 - Entegrasyonların sağlayıcı tarafı API ayrıntıları: yalnız ayar alanları ve uygulama içi davranış görüldü.
 
-## Teknoloji tahmini
-cuid biçimli kimlikler, istemci tarafı sayfa geçişleri, Leaflet + OpenStreetMap haritalar ve PWA/Web Push kullanımı Next.js (App Router) + Prisma'ya işaret ediyor (doğrulanmadı). Ayrıntı 22-teknik-altyapi.md.
+## Teknoloji
+Arayüz kodu Next.js (App Router, Turbopack) ve Server Actions kullanıldığını doğruladı. cuid kimlikler Prisma'ya işaret ediyor (veritabanı motoru görülmedi). Ayrıntı 22-teknik-altyapi.md ve 23-arayuz-kodu-bulgulari.md.
+
+## Arayüz kodundan doğrulananlar (2026-12)
+Sitenin tarayıcıya gönderdiği kod ve sayfa HTML'i okunarak (yalnızca okuma) şunlar birebir doğrulandı; ayrıntı 23-arayuz-kodu-bulgulari.md:
+- 154 sunucu işleminin adı ve her formun gönderdiği alan adları (müşteri, adres, cihaz, iş emri, kalem, ücret/pay, kiralama, proje, stok, finans, hakediş, banka, POS, ayarlar, entegrasyon ayar alanları).
+- Enum değerleri İngilizce anahtarlarla tutuluyor: iş emri durumu CENTER/ASSIGNED/DONE/COMPLETED/CANCELLED/POSTPONED, fatura NONE/PENDING/SENT/ISSUED, ödeme CASH/CARD/TRANSFER/OPEN, fotoğraf INSTALL/MOUNT/FILTER/OTHER, kasa sahibi CENTER/TECHNICIAN/PARTNER, proje kalemi PRODUCT_SALE/PRODUCT_USE/LABOR/EXPENSE/SUBCONTRACT, rol kodu SUPERADMIN/SALES/TECHNICIAN/PARTNER. Görev ve bakım arama sonuçları ise Türkçe anahtarlı (GORUSULDU, ALACAK, DUSUNECEK...).
+- schema.prisma bu bilgilere göre düzeltildi; doğrulanan enum ve alanlar `[KOD]` ile işaretli. İşaretsiz alanlar hâlâ çıkarımdır.
+- Hâlâ doğrulanamayan: tabloların veritabanındaki gerçek adları (yalnız işlem geçmişindekiler kesin), ilişki ayrıntıları ve sunucu tarafında çalışan iş kuralları (yalnız istemciye görünen kısmı görüldü). Kod sıkıştırılmış ve kaynak haritası yok, bu yüzden ham dosyalar kopyalanmadı.

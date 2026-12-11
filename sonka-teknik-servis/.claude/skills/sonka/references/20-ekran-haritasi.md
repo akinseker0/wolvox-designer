@@ -83,6 +83,11 @@ Rotalar canlı sitede görüldüğü gibidir. Yetki sütunu 19-yetki-matrisi.md 
 |---|---|---|
 | /api/odeme/paytr/bildirim | PayTR ödeme sonucu bildirimi | 16 |
 | /api/odeal/* | Ödeal e-Fatura / tahsilat webhook'ları (ayar ekranındaki "webhook'ları kaydet" ile sağlayıcıya bildirilir) | 12, 16 |
+| /api/santral/canli | Santral canlı çağrı akışı (koddan doğrulandı) | 15 |
+| /api/santral/kayit/<id> | Çağrı ses kaydı (koddan doğrulandı) | 15 |
+| /api/konum | Teknisyen konum gönderimi (koddan doğrulandı) | 05 |
+| /api/saha/isler | Saha uygulaması iş listesi (koddan doğrulandı) | 03 |
+| /api/saha/kapat | Sahadan iş kapatma (koddan doğrulandı) | 03 |
 | (santral webhook) | Bulut santral arama olayları; adres santral ayarında kaydedilir | 15 |
 
 ## Ortak arayüz davranışları

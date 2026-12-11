@@ -38,6 +38,7 @@ Bu skill, müşterinin canlı Sonka kurulumunun salt-okunur incelenmesiyle çık
 | `references/17-musteri-portali-kilavuz.md` | Müşteri portalı ve uygulama içi kılavuz / "Sisteme sor" |
 | `references/18-potansiyel-gorevler-profil.md` | Potansiyel müşteri (dış arama), görevler, profil |
 | `references/22-teknik-altyapi.md` | Gözlenen teknik altyapı (Next.js, sunucu tarafı render, service worker, push), önerilen yığın |
+| `references/23-arayuz-kodu-bulgulari.md` | Arayüz kodundan birebir: 154 sunucu işlemi, form alan adları, enum anahtarları, API yolları, iş kuralları |
 
 ## Kurallar
 - Bu bilgiler bir çıkarımdır. Bir alanın veya kuralın kaynağı belirsizse not dosyasındaki "Doğrulandı (canlı ekran)" bölümlerine ve `21-dogrulama-durumu.md`'ye bak; uydurma.
