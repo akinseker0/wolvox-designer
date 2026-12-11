@@ -11,6 +11,7 @@ import { cariDocNo, ensureCounters, takeDocNo } from "../lib/doc-counter";
 import { backfillInvoiceLines, writeInvoiceLines } from "../lib/invoice-lines";
 import { syncCari } from "../lib/cari-core";
 import { quoteCalc } from "../lib/quoteCalc";
+import { postPurchaseCore } from "../lib/purchase";
 
 const db = new PrismaClient();
 const GUN = 86400000;
@@ -29,6 +30,7 @@ async function main() {
   await cari();
   await sayac();
   await fatura();
+  await alis();
 }
 
 /** Temel demo: müşteriler, ürünler, stok, iş emirleri, satışlar, tahsilatlar, teklifler, bakım. İş emri varsa atlanır. */
@@ -345,6 +347,64 @@ async function fatura() {
   const taslakMusteri = await db.customer.findFirst({ where: { partnerId: null, isSupplier: false, deletedAt: null, NOT: { id: wo?.customerId ?? "" } }, orderBy: { customerNo: "desc" } });
   if (taslakMusteri) await kes({ customerId: taslakMusteri.id, taslak: true, tarih: gun(-1, 17), vade: gun(14), lines: [{ productId: null, name: "Yıllık bakım sözleşmesi", quantity: 1, unitPrice: 2500, vatRate: 20, discountPct: 5 }] });
   console.log("Fatura örnekleri: iş emrinden, satıştan ve elle kesilmiş faturalar, satış iade, taslak");
+}
+
+/** Alış, alış iade ve masraf faturası örnekleri (Wolvox uyarlaması 4. adım). Uygulamadaki "İşle" ile aynı kod yazar:
+ *  belge no sayaçtan, stok girişi / çıkışı, ürün kartında alış fiyatı, carinin hesabına alacak / borç. Alış belgesi varsa atlanır. */
+async function alis() {
+  if (await db.invoice.findFirst({ where: { docType: { not: null } }, select: { id: true } })) { console.log("Alış örnekleri zaten var, atlandı"); return; }
+  const admin = await db.user.findFirstOrThrow({ where: { role: { code: "SUPERADMIN" } }, orderBy: { createdAt: "asc" } });
+  const depo = await db.warehouse.findFirst({ where: { type: "MERKEZ", isActive: true }, orderBy: { name: "asc" } });
+  const akuamax = await db.customer.findFirst({ where: { name: "Akuamax Filtre Tedarik Ltd. Şti." } });
+  const saflik = await db.customer.findFirst({ where: { name: "Saflık Yedek Parça" } });
+  if (!depo || !akuamax || !saflik) { console.log("Alış örnekleri: tedarikçi ya da merkez depo yok, atlandı"); return; }
+  let kargo = await db.customer.findFirst({ where: { name: "Demo Kargo ve Lojistik A.Ş." } });
+  if (!kargo) {
+    const sonNo = (await db.customer.aggregate({ _max: { customerNo: true } }))._max.customerNo ?? 0;
+    kargo = await db.customer.create({ data: { customerNo: sonNo + 1, name: "Demo Kargo ve Lojistik A.Ş.", isCompany: true, companyTitle: "Demo Kargo ve Lojistik A.Ş.", isCustomer: false, isSupplier: true, notesText: "Demo: masraf faturası carisi", createdAt: gun(-45) } });
+  }
+  const urun = async (code: string) => db.product.findFirst({ where: { code }, select: { id: true, name: true, vatRate: true } });
+  type L = { productId: string | null; name: string; quantity: number; unitPrice: number; vatRate: number; discountPct: number };
+  const satir = async (code: string, quantity: number, unitPrice: number, discountPct = 0): Promise<L | null> => {
+    const p = await urun(code);
+    return p ? { productId: p.id, name: p.name, quantity, unitPrice, vatRate: p.vatRate, discountPct } : null;
+  };
+  const yil = new Date().getFullYear();
+  const belge = async (o: { docType: "ALIS" | "ALIS_IADE" | "MASRAF"; customerId: string; tarih: Date; lines: (L | null)[]; faturaNo?: string; vade?: Date; note?: string; taslak?: boolean }) => {
+    const lines = o.lines.filter((l): l is L => !!l);
+    if (!lines.length) return;
+    const t = quoteCalc(lines, false, 0);
+    const c = await db.customer.findUniqueOrThrow({ where: { id: o.customerId } });
+    await db.$transaction(async (tx) => {
+      const f = await tx.invoice.create({
+        data: {
+          direction: "GELEN", docType: o.docType, type: o.docType === "ALIS_IADE" ? "IADE" : "SATIS", status: "DRAFT", customerId: c.id,
+          buyerName: c.name, buyerTaxNo: c.taxNumber ?? c.nationalId ?? null, buyerTaxOffice: c.taxOffice, supplierInvoiceNo: o.faturaNo ?? null,
+          issuedAt: o.tarih, createdAt: o.tarih, dueDate: o.vade ?? null, note: o.note ?? null, warehouseId: o.docType === "MASRAF" ? null : depo.id,
+          lines, totals: { subtotal: t.subtotal, vat: t.vat, total: t.total }, createdById: admin.id,
+        },
+      });
+      await writeInvoiceLines(tx, f.id, lines);
+      if (o.taslak) return;
+      await postPurchaseCore(tx, f.id, { userId: admin.id, updatePrice: true });
+      await tx.stockMovement.updateMany({ where: { refType: "Invoice", refId: f.id }, data: { createdAt: o.tarih } });
+    });
+  };
+  // 1) Akuamax'tan cihaz ve filtre alışı: cihazlarda %5 iskonto, 30 gün vade; stoğa girer, alış fiyatları güncellenir
+  await belge({ docType: "ALIS", customerId: akuamax.id, tarih: gun(-10, 11), vade: gun(20), faturaNo: `AKM${yil}000000418`, note: "Kasım sipariş teslimatı",
+    lines: [await satir("ARC-005", 2, 4300, 5), await satir("FLT-SED", 20, 85), await satir("FLT-KRB", 20, 115)] });
+  // 2) Saflık'tan yedek parça alışı (Saflık hem müşteri hem tedarikçi: aynı caride satış borcu ve alış alacağı)
+  await belge({ docType: "ALIS", customerId: saflik.id, tarih: gun(-7, 15), vade: gun(23), faturaNo: `SYP${yil}000001207`,
+    lines: [await satir("MBR-075", 5, 400), await satir("TNK-012", 3, 590)] });
+  // 3) Akuamax'a arızalı karbon filtre iadesi: stoktan çıkar, Akuamax'a borcumuz azalır
+  await belge({ docType: "ALIS_IADE", customerId: akuamax.id, tarih: gun(-3, 10), faturaNo: `IAD${yil}000000031`, note: "Kaçak yapan 2 karbon filtre iadesi",
+    lines: [await satir("FLT-KRB", 2, 115)] });
+  // 4) Masraf faturası: kargo ve ambalaj, stoğa dokunmaz
+  await belge({ docType: "MASRAF", customerId: kargo.id, tarih: gun(-5, 9), vade: gun(10), faturaNo: `KRG${yil}000045512`, note: "Kasım kargo gönderimleri",
+    lines: [{ productId: null, name: "Kargo gönderim bedeli (Kasım)", quantity: 1, unitPrice: 1450, vatRate: 20, discountPct: 0 }, { productId: null, name: "Koli ve ambalaj malzemesi", quantity: 1, unitPrice: 300, vatRate: 20, discountPct: 0 }] });
+  // 5) Taslak alış (işlenmedi: stoğa ve cariye yazılmadı, belge no işlenince verilir)
+  await belge({ docType: "ALIS", customerId: saflik.id, tarih: gun(-1, 16), faturaNo: `SYP${yil}000001233`, taslak: true, lines: [await satir("MSL-001", 4, 170)] });
+  console.log("Alış örnekleri: 2 alış faturası, alış iade, masraf faturası, taslak");
 }
 
 main().then(() => db.$disconnect()).catch(async (e) => { console.error(e); await db.$disconnect(); process.exit(1); });

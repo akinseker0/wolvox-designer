@@ -289,7 +289,7 @@ export const GUIDE: GuideTopic[] = [
     ],
   },
   {
-    slug: "fatura", title: "Fatura", summary: "Fatura kesilecekler, e-Fatura / e-Arşiv taslakları", perms: ["invoice.mark", "invoice.view", "invoice.draft", "invoice.issue"], routes: ["/fatura"],
+    slug: "fatura", title: "Fatura", summary: "Fatura kesilecekler, e-Fatura / e-Arşiv taslakları, alış ve masraf faturaları", perms: ["invoice.mark", "invoice.view", "invoice.draft", "invoice.issue", "purchase.manage"], routes: ["/fatura"],
     sections: [
       { id: "kesilecek", title: "Fatura kesilecekler", text: [
         "İş emrinde \"Faturalanacak olarak işaretle\" ya da satışta \"Fatura kesilecek\" seçilenler bu listeye düşer. Satırdan \"Fatura kes\" ya da \"Faturalanmayacak\" seçilir; aynı müşterinin işleri birleştirilebilir.",
@@ -297,6 +297,11 @@ export const GUIDE: GuideTopic[] = [
       { id: "taslak", title: "Taslak ve kesim", text: [
         "Taslakta alıcı bilgilerini ve tutarları kontrol edin, onay kutusunu işaretleyip faturayı kesin.",
         "e-Fatura bağlantısı henüz kurulmadı; test ortamında kesim yalnız taklit edilir.",
+      ] },
+      { id: "alis", title: "Alış ve masraf faturaları", text: [
+        "Tedarikçiden gelen alış, alış iade ve masraf faturaları Fatura > Alış / masraf sekmesinden elle girilir. Önce cari seçilir, sonra satırlar yazılır ve taslak kaydedilir.",
+        "\"İşle\" ile belge no Ayarlar > Belge numaraları'ndaki AF / AI / MF sayacından verilir. Alış faturası stoklu ürünleri seçilen depoya sokar ve carinin hesabına alacak yazar; alış iade depodan çıkarır ve borç yazar; masraf faturası stoğa dokunmaz.",
+        "Alış faturasında isterseniz ürün kartındaki alış fiyatı faturadaki indirimli fiyatla güncellenir. İptal, stok hareketlerini ters kayıtla geri alır ve cari satırını siler.",
       ] },
     ],
   },

@@ -29,6 +29,9 @@ export const CARI_KIND: Record<string, string> = {
   PROJE_TAHSILAT: "Proje tahsilatı",
   SATIS_FATURASI: "Satış faturası",
   SATIS_IADE: "Satış iade faturası",
+  ALIS_FATURASI: "Alış faturası",
+  ALIS_IADE: "Alış iade faturası",
+  MASRAF_FATURASI: "Masraf faturası",
 };
 
 /** Elle girilebilen hareket türleri ve yönü (borç = müşteri bize borçlanır). */
@@ -79,10 +82,19 @@ async function derive(tx: Tx, refType: CariRef, refId: string): Promise<Row[]> {
     // Wolvox: satış faturası cariye borç, satış iade alacak yazar (CARIHRK_ISLE). Kesilmiş (SENT) faturada geçerlidir; iptalde silinir.
     // İş emri ve mağaza satışından gelen satırların borcu kendi belgelerinden zaten yazıldığı için faturada tekrar yazılmaz;
     // faturaya elle eklenen satırlar borçlandırır. İade faturası (iade edilen malın bedeli) tamamıyla alacak yazar.
-    const f = await tx.invoice.findUnique({ where: { id: refId }, select: { customerId: true, direction: true, type: true, status: true, docNo: true, invoiceNo: true, issuedAt: true, createdAt: true, dueDate: true, note: true, items: { select: { gross: true, source: true } } } });
-    if (!f?.customerId || f.direction !== "GIDEN" || f.status !== "SENT") return rows;
-    const docNo = f.docNo ?? f.invoiceNo ?? "Fatura";
+    // Alış belgeleri (docType): alış ve masraf faturası tedarikçiyi alacaklandırır, alış iade borçlandırır; tutarın tamamı yazılır.
+    const f = await tx.invoice.findUnique({ where: { id: refId }, select: { customerId: true, direction: true, type: true, status: true, docType: true, docNo: true, invoiceNo: true, supplierInvoiceNo: true, issuedAt: true, createdAt: true, dueDate: true, note: true, items: { select: { gross: true, source: true } } } });
+    if (!f?.customerId || f.status !== "SENT") return rows;
     const date = f.issuedAt ?? f.createdAt;
+    if (f.docType) {
+      const amt = r2(f.items.reduce((a, l) => a + num(l.gross), 0));
+      const kind = f.docType === "ALIS_IADE" ? "ALIS_IADE" : f.docType === "MASRAF" ? "MASRAF_FATURASI" : "ALIS_FATURASI";
+      const note = [f.supplierInvoiceNo ? `Fatura no ${f.supplierInvoiceNo}` : null, f.note].filter(Boolean).join(" · ") || null;
+      if (amt > 0) rows.push({ customerId: f.customerId, date, dueDate: f.dueDate, ...(kind === "ALIS_IADE" ? { debit: amt } : { credit: amt }), kind, docNo: f.docNo ?? "Alış", note });
+      return rows;
+    }
+    if (f.direction !== "GIDEN") return rows;
+    const docNo = f.docNo ?? f.invoiceNo ?? "Fatura";
     if (f.type === "IADE") {
       const amt = r2(f.items.reduce((a, l) => a + num(l.gross), 0));
       if (amt > 0) rows.push({ customerId: f.customerId, date, dueDate: f.dueDate, credit: amt, kind: "SATIS_IADE", docNo, note: f.note });
@@ -118,7 +130,7 @@ export async function syncCustomerCari(tx: Tx, customerId: string) {
     tx.sale.findMany({ where: { customerId }, select: { id: true } }),
     tx.rentalContract.findMany({ where: { customerId }, select: { id: true } }),
     tx.project.findMany({ where: { customerId }, select: { id: true } }),
-    tx.invoice.findMany({ where: { customerId, direction: "GIDEN" }, select: { id: true } }),
+    tx.invoice.findMany({ where: { customerId, OR: [{ direction: "GIDEN" }, { docType: { not: null } }] }, select: { id: true } }),
     tx.accountMovement.findMany({ where: { customerId, auto: true }, select: { refType: true, refId: true }, distinct: ["refType", "refId"] }),
   ]);
   const refs = new Map<string, [CariRef, string]>();
@@ -140,7 +152,7 @@ export async function rebuildAllCari(db: PrismaClient) {
     db.sale.findMany({ where: { customerId: { not: null } }, select: { id: true } }),
     db.rentalContract.findMany({ select: { id: true } }),
     db.project.findMany({ select: { id: true } }),
-    db.invoice.findMany({ where: { direction: "GIDEN", status: "SENT", customerId: { not: null } }, select: { id: true } }),
+    db.invoice.findMany({ where: { status: "SENT", customerId: { not: null }, OR: [{ direction: "GIDEN" }, { docType: { not: null } }] }, select: { id: true } }),
   ]);
   await db.accountMovement.deleteMany({ where: { auto: true } });
   const refs: [CariRef, string][] = [...w.map((x) => ["WorkOrder", x.id] as [CariRef, string]), ...s.map((x) => ["Sale", x.id] as [CariRef, string]), ...r.map((x) => ["RentalContract", x.id] as [CariRef, string]), ...p.map((x) => ["Project", x.id] as [CariRef, string]), ...f.map((x) => ["Invoice", x.id] as [CariRef, string])];
@@ -155,7 +167,7 @@ export async function checkCari(db: PrismaClient, limit = 2000) {
   for (const x of await db.sale.findMany({ where: { customerId: { not: null } }, select: { id: true }, orderBy: { createdAt: "desc" }, take: limit })) docs.push(["Sale", x.id]);
   for (const x of await db.rentalContract.findMany({ select: { id: true } })) docs.push(["RentalContract", x.id]);
   for (const x of await db.project.findMany({ select: { id: true } })) docs.push(["Project", x.id]);
-  for (const x of await db.invoice.findMany({ where: { direction: "GIDEN", customerId: { not: null } }, select: { id: true }, orderBy: { createdAt: "desc" }, take: limit })) docs.push(["Invoice", x.id]);
+  for (const x of await db.invoice.findMany({ where: { customerId: { not: null }, OR: [{ direction: "GIDEN" }, { docType: { not: null } }] }, select: { id: true }, orderBy: { createdAt: "desc" }, take: limit })) docs.push(["Invoice", x.id]);
   let bad = 0;
   for (const [t, id] of docs) {
     const want = await derive(db, t, id);

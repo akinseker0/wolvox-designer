@@ -13,7 +13,7 @@ export default async function Gelen({ searchParams }: { searchParams: Promise<Re
   const bas = sp.bas ?? isoDate(addDays(new Date(), -90)), bit = sp.bit ?? isoDate(new Date());
   const term = (sp.q ?? "").trim();
   const rows = await db.invoice.findMany({
-    where: { direction: "GELEN", createdAt: { gte: new Date(`${bas}T00:00:00+03:00`), lt: addDays(new Date(`${bit}T00:00:00+03:00`), 1) }, ...(term ? { OR: [{ buyerName: { contains: term, mode: "insensitive" } }, { invoiceNo: { contains: term } }, { buyerTaxNo: { contains: term } }] } : {}) },
+    where: { direction: "GELEN", docType: null, createdAt: { gte: new Date(`${bas}T00:00:00+03:00`), lt: addDays(new Date(`${bit}T00:00:00+03:00`), 1) }, ...(term ? { OR: [{ buyerName: { contains: term, mode: "insensitive" } }, { invoiceNo: { contains: term } }, { buyerTaxNo: { contains: term } }] } : {}) },
     orderBy: { createdAt: "desc" },
   });
   return (

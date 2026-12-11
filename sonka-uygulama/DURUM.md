@@ -421,6 +421,19 @@ Plan: `planlar/wolvox-uyarlama-plani.md`. Wolvox'un CARIHR mantığı: bakiye sa
 - Demo: iş emrinden kesilmiş fatura, elle kesilmiş indirimli ve iki KDV oranlı fatura (30 gün vadeli), ona bağlı satış iade, bir taslak.
   Demoda müşterili mağaza satışı olmadığı için satıştan fatura örneği yok.
 
+## Alış, alış iade ve masraf faturası, Wolvox uyarlaması 4. adım (2026-12-11)
+
+- `Invoice`'a `docType` (`ALIS` | `ALIS_IADE` | `MASRAF`; Wolvox `FATURA_DURUMU`) ve `supplierInvoiceNo` (tedarikçinin fatura no) (`prisma/sql/0012_alis-faturasi.sql`).
+  Alış belgeleri `direction = GELEN`, `docType` dolu; e-Fatura gelen kutusu (`docType` boş) ve satış ekranlarından ayrı tutulur.
+- Yeni yetki `purchase.manage`. Ekranlar: Fatura > Alış / masraf (`/fatura/alis`, `/fatura/alis/yeni`, `/fatura/alis/[id]`). `/fatura/[id]` alış belgesini kendi sayfasına yönlendirir.
+- Akış (`lib/purchase.ts`, demo da aynı kodu kullanır): taslak → "İşle" → iptal.
+  İşleyince belge no AF / AI / MF sayacından; alış stoklu ürünü seçilen depoya sokar, alış iade çıkarır, masraf stoğa dokunmaz.
+  Alış faturasında isteğe bağlı olarak ürün kartındaki alış fiyatı faturadaki indirimli KDV hariç birim fiyatla güncellenir (TL alışlı ürünlerde; dolar alışlı ürüne dokunulmaz). İptal alış fiyatını geri almaz.
+  Cari: alış ve masraf alacak, alış iade borç yazar; vade ve tedarikçinin fatura no cari satırına geçer. İptal stoku ters kayıtla geri alır, cari satırı silinir.
+- Aynı carinin aynı fatura numarası ikinci kez girilemez (Wolvox'taki mükerrer fatura uyarısı).
+- Demo: Akuamax'tan iskontolu cihaz ve filtre alışı (vadeli), Saflık'tan parça alışı, Akuamax'a alış iade, "Demo Kargo ve Lojistik A.Ş." carisine masraf faturası, bir taslak.
+- Yapılmadı: dövizli alış, alıştan maliyet (ortalama maliyet 5. adımda), e-Fatura gelen kutusundan alış belgesine çevirme.
+
 ## Demo modu (2026-12-11)
 
 - `npm run demo` / `demo-baslat.bat`: PostgreSQL kurmadan, gömülü veritabanıyla (`embedded-postgres`, devDependency) örnek verili demo.

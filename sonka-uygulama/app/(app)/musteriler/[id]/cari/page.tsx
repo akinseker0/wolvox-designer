@@ -64,7 +64,7 @@ export default async function CariEkstre({ params, searchParams }: { params: Pro
                 <td>{d(r.date)}</td>
                 <td>{r.dueDate ? d(r.dueDate) : "—"}</td>
                 <td>{CARI_KIND[r.kind] ?? r.kind}</td>
-                <td>{r.refType && r.refId && DOC_HREF[r.refType] ? <Link href={DOC_HREF[r.refType] + r.refId}>{r.docNo ?? "Belge"}</Link> : (r.docNo ?? "—")}</td>
+                <td>{r.refType && r.refId && DOC_HREF[r.refType] ? <Link href={(/^(ALIS_|MASRAF_)/.test(r.kind) ? "/fatura/alis/" : DOC_HREF[r.refType]) + r.refId}>{r.docNo ?? "Belge"}</Link> : (r.docNo ?? "—")}</td>
                 <td>{r.note ?? ""}</td>
                 <td className="r">{n(r.debit) ? tl(r.debit) : ""}</td>
                 <td className="r">{n(r.credit) ? tl(r.credit) : ""}</td>
@@ -75,7 +75,7 @@ export default async function CariEkstre({ params, searchParams }: { params: Pro
             <tr><td colSpan={5}><b>Dönem toplamı</b></td><td className="r"><b>{tl(pDebit)}</b></td><td className="r"><b>{tl(pCredit)}</b></td><td className="r"><b>{cariText(run)}</b></td><td /></tr>
           </Table>
         )}
-        <p className="small muted">İş emri, satış, kiralama ve proje satırları belgeden gelir; belge değişince kendiliğinden güncellenir. Elle girilen satırlar &quot;Geri al&quot; ile kaldırılır.</p>
+        <p className="small muted">İş emri, satış, fatura, kiralama ve proje satırları belgeden gelir; belge değişince kendiliğinden güncellenir. Elle girilen satırlar &quot;Geri al&quot; ile kaldırılır.</p>
       </Card>
 
       {manage ? (

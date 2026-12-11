@@ -166,6 +166,10 @@
 /fatura/e-arsiv
 /fatura/gelen
 /fatura/diger
+/fatura/alis
+/fatura/alis?tur=MASRAF
+/fatura/alis/yeni
+/fatura/alis/yeni?tur=ALIS_IADE
 /fatura/:invoice
 /fatura-pdf/:invoice
 /santral

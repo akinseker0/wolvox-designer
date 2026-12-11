@@ -1277,46 +1277,51 @@ enum InvoiceStatus {
 }
 
 model Invoice {
-  id             String        @id @default(cuid())
-  direction      String // GIDEN | GELEN
-  kind           InvoiceKind? // alıcı GİB e-Fatura listesindeyse e-Fatura, değilse e-Arşiv (otomatik)
-  type           InvoiceType   @default(SATIS)
-  status         InvoiceStatus @default(DRAFT)
-  invoiceNo      String?
-  uuid           String? // ETTN
-  customerId     String?
-  customer       Customer?     @relation(fields: [customerId], references: [id])
-  workOrderIds   String[]
-  saleId         String?
-  lines          Json
-  totals         Json
-  pdfUrl         String?
-  responseStatus String? // gelen ticari: KABUL | RED (8 gün içinde)
-  issuedAt       DateTime?
-  createdAt      DateTime      @default(now())
+  id                String        @id @default(cuid())
+  direction         String // GIDEN | GELEN
+  kind              InvoiceKind? // alıcı GİB e-Fatura listesindeyse e-Fatura, değilse e-Arşiv (otomatik)
+  type              InvoiceType   @default(SATIS)
+  status            InvoiceStatus @default(DRAFT)
+  invoiceNo         String?
+  uuid              String? // ETTN
+  customerId        String?
+  customer          Customer?     @relation(fields: [customerId], references: [id])
+  workOrderIds      String[]
+  saleId            String?
+  lines             Json
+  totals            Json
+  pdfUrl            String?
+  responseStatus    String? // gelen ticari: KABUL | RED (8 gün içinde)
+  issuedAt          DateTime?
+  createdAt         DateTime      @default(now())
   // [KOPYA] alıcı bilgileri faturada saklanır (müşteri kartı sonra değişse de)
-  buyerName      String?
-  buyerTaxNo     String? // VKN / TCKN
-  buyerTaxOffice String?
-  buyerAddress   String?
-  environment    String? // TEST | LIVE
-  warehouseId    String? // "Stoktaki ürünler bu depodan düşer"
-  errorMessage   String?
-  cancelledAt    DateTime?
-  createdById    String?
-  updatedAt      DateTime      @default(now()) @updatedAt
+  buyerName         String?
+  buyerTaxNo        String? // VKN / TCKN
+  buyerTaxOffice    String?
+  buyerAddress      String?
+  environment       String? // TEST | LIVE
+  warehouseId       String? // "Stoktaki ürünler bu depodan düşer"
+  errorMessage      String?
+  cancelledAt       DateTime?
+  createdById       String?
+  updatedAt         DateTime      @default(now()) @updatedAt
   // [KOPYA] İade faturası: iade edilen faturanın numarası ve tarihi (GİB iade faturasında zorunlu)
-  refInvoiceId   String?
-  refInvoiceNo   String?
-  refInvoiceDate DateTime?
+  refInvoiceId      String?
+  refInvoiceNo      String?
+  refInvoiceDate    DateTime?
   // [WOLVOX] FATURA başlığı: iç belge numarası (FATURA_NO, Ayarlar > Belge numaraları sayacından, kesimde verilir),
   // vade (VADE_TARIHI, cari harekete geçer), açıklama (ACIKLAMA). invoiceNo GİB / e-Fatura numarasıdır, docNo iç numaradır.
-  docNo          String?
-  dueDate        DateTime?
-  note           String?
-  items          InvoiceLine[]
+  docNo             String?
+  dueDate           DateTime?
+  note              String?
+  items             InvoiceLine[]
+  // [WOLVOX] FATURA_DURUMU karşılığı: elle girilen alış belgeleri ALIS | ALIS_IADE | MASRAF (direction GELEN, e-Fatura'ya gitmez).
+  // Boşsa eski akış: giden satış / iade ya da e-Fatura gelen kutusu. Alışta karşı firmanın fatura numarası supplierInvoiceNo'dadır.
+  docType           String?
+  supplierInvoiceNo String?
 
   @@index([docNo])
+  @@index([docType])
 }
 
 // [WOLVOX] FATURAHR: fatura satırı tablosu. lines JSON'u geçiş süresince aynen yazılmaya devam eder (ekranlar onu okur);

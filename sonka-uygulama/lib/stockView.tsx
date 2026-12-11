@@ -37,12 +37,12 @@ export async function moveSources(rows: { id: string; refType: string | null; re
     ids("WorkOrderItem").length ? db.workOrderItem.findMany({ where: { id: { in: ids("WorkOrderItem") } }, select: { id: true, workOrder: { select: { id: true, orderNo: true } } } }) : [],
     ids("Sale").length ? db.sale.findMany({ where: { id: { in: ids("Sale") } }, select: { id: true, saleNo: true } }) : [],
     ids("ProjectItem").length ? db.projectItem.findMany({ where: { id: { in: ids("ProjectItem") } }, select: { id: true, project: { select: { id: true, name: true } } } }) : [],
-    ids("Invoice").length ? db.invoice.findMany({ where: { id: { in: ids("Invoice") } }, select: { id: true, invoiceNo: true } }) : [],
+    ids("Invoice").length ? db.invoice.findMany({ where: { id: { in: ids("Invoice") } }, select: { id: true, invoiceNo: true, docNo: true, docType: true } }) : [],
   ]);
   const map = new Map<string, { href: string; label: string }>();
   for (const i of items) map.set(`WorkOrderItem:${i.id}`, { href: `/is-emirleri/${i.workOrder.id}`, label: `İş #${i.workOrder.orderNo}` });
   for (const s of sales) map.set(`Sale:${s.id}`, { href: `/satis/${s.id}`, label: `Satış #${s.saleNo}` });
   for (const p of pItems) map.set(`ProjectItem:${p.id}`, { href: `/projeler/${p.project.id}`, label: `Proje: ${p.project.name}` });
-  for (const v of invs) map.set(`Invoice:${v.id}`, { href: `/fatura/${v.id}`, label: `Fatura ${v.invoiceNo ?? "taslak"}` });
+  for (const v of invs) map.set(`Invoice:${v.id}`, v.docType ? { href: `/fatura/alis/${v.id}`, label: `Alış ${v.docNo ?? ""}` } : { href: `/fatura/${v.id}`, label: `Fatura ${v.invoiceNo ?? "taslak"}` });
   return (m: { refType: string | null; refId: string | null }) => (m.refType && m.refId ? map.get(`${m.refType}:${m.refId}`) : undefined);
 }

@@ -45,6 +45,7 @@ export const PERM_GROUPS: PermGroup[] = [
     { key: "invoice.draft", label: "Taslak fatura hazırla" },
     { key: "invoice.issue", label: "Fatura kes / iptal et" },
     { key: "invoice.manual", label: "Ödeal ile fatura / fatura no elle gir" },
+    { key: "purchase.manage", label: "Alış ve masraf faturaları", desc: "Tedarikçiden alış, alış iade, masraf faturası gir / işle / iptal et; stok ve cari hesaba yazar" },
   ]},
   { title: "Görevler, bakım, teklif, kiralama, proje", perms: [
     { key: "tasks.own", label: "Görevler ve hatırlatmalar", desc: "Kendi görevleri; müşteriye görev ekleme", S: true },

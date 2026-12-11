@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { requirePerm, can } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { PageHead, Card, Table, Stub } from "@/components/ui";
@@ -15,6 +15,7 @@ export default async function FaturaDetay({ params }: { params: Promise<{ id: st
   const { id } = await params;
   const inv = await db.invoice.findUnique({ where: { id }, include: { customer: { select: { id: true, name: true } } } });
   if (!inv) notFound();
+  if (inv.docType) redirect(`/fatura/alis/${inv.id}`); // alış / masraf belgeleri kendi sayfasında
   const lines = asLines(inv.lines);
   const t = invTotals(lines);
   const [tc, gib, wh, wos] = await Promise.all([

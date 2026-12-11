@@ -27,7 +27,7 @@ export default async function Kesilecek({ searchParams }: { searchParams: Promis
       include: { customer: { select: { id: true, name: true } }, lines: { include: { product: { select: { name: true } } } } },
       orderBy: { saleNo: "desc" },
     }),
-    db.invoice.findMany({ where: { status: "DRAFT" }, select: { id: true, workOrderIds: true, lines: true } }),
+    db.invoice.findMany({ where: { status: "DRAFT", docType: null }, select: { id: true, workOrderIds: true, lines: true } }),
   ]);
   const saleMarks = sales.length ? await db.auditLog.findMany({
     where: { entityType: "Sale", entityId: { in: sales.map((s) => s.id) }, entityLabel: { endsWith: "fatura kesilecek" } },
