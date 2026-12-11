@@ -6,8 +6,8 @@ import { d, isoDate, tl } from "@/lib/format";
 import { getSetting } from "@/lib/settings";
 import { filterWhere, LISTS, technicians, visibleWhere, type WoFilter } from "@/lib/wo";
 import { PageHead, Badge, WoBadge, INVOICE_FLAG } from "@/components/ui";
-import { AutoSubmitDate, SelectAll, Submit } from "@/components/client";
-import { assignWorkOrder, bulkAssignWorkOrders, rescheduleWorkOrder } from "@/app/actions/workorders";
+import { AutoSubmitDate, SelectAll, Submit, RememberWoList } from "@/components/client";
+import { assignWorkOrder, bulkAssignWorkOrders, rescheduleWorkOrder, setInvoiceRequired } from "@/app/actions/workorders";
 
 const PAGE = 100;
 
@@ -39,10 +39,12 @@ export async function WoList({ listKey, searchParams }: { listKey: string; searc
   const assign = can(u, "workorders.assign");
   const plan = can(u, "workorders.edit", "workorders.assign");
   const inv = can(u, "invoice.draft", "invoice.issue");
+  const markInv = can(u, "invoice.mark", "invoice.manual", "invoice.issue");
   const bulk = assign || inv;
   const pages = Math.ceil(count / PAGE);
   return (
     <>
+      <RememberWoList />
       <PageHead title="İş emirleri" sub={list.title}>
         <Link className="btn" href={`/is-emirleri/harita${qs ? "?" + qs : ""}`}>Harita</Link>
         {can(u, "workorders.create") ? <Link className="btn" href="/is-emirleri/toplu">Toplu ekle (Excel)</Link> : null}
@@ -112,7 +114,9 @@ export async function WoList({ listKey, searchParams }: { listKey: string; searc
                   ) : w.technician?.name ?? "—"}</td>
                   <td><WoBadge status={w.status} /></td>
                   <td className="r">{tl(w.totalAmount)}</td>
-                  <td>{w.invoiceStatus === "NONE" ? <span className="muted small">—</span> : <Badge kind={w.invoiceStatus === "ISSUED" ? "COMPLETED" : "POSTPONED"}>{INVOICE_FLAG[w.invoiceStatus]}</Badge>}</td>
+                  <td>{w.invoiceStatus === "NONE" ? (markInv && w.status !== "CANCELLED" ? (
+                    <form action={setInvoiceRequired} className="inline"><input type="hidden" name="id" value={w.id} /><input type="hidden" name="flag" value="PENDING" /><Submit className="sm">+ Fatura</Submit></form>
+                  ) : <span className="muted small">—</span>) : <Badge kind={w.invoiceStatus === "ISSUED" ? "COMPLETED" : "POSTPONED"}>{INVOICE_FLAG[w.invoiceStatus]}</Badge>}</td>
                   <td><Link className="btn sm" href={`/is-emirleri/${w.id}`}>Detay</Link></td>
                 </tr>
               );

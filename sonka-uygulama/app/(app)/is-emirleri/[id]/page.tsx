@@ -7,8 +7,9 @@ import { d, dt, isoDate, n, qty, showPhone, tl } from "@/lib/format";
 import { getSetting } from "@/lib/settings";
 import { canSee, isOwnOpen, OPEN, technicians, sellers } from "@/lib/wo";
 import { PageHead, Card, Table, WoBadge, Empty, Badge, PAY_METHOD, PHOTO_TYPE, INVOICE_FLAG } from "@/components/ui";
-import { GpsFields, Submit } from "@/components/client";
+import { GpsFields, Submit, BackToWoList, SelectSearch, AddRowButton } from "@/components/client";
 import { addressLine } from "@/components/address";
+import { MapView, type MapPoint } from "@/components/map";
 import { PbxCall } from "@/components/pbxCall";
 import { addCustomerNote } from "@/app/actions/customers";
 import { CustomerNoteRow } from "@/components/customer-note";
@@ -17,7 +18,7 @@ import { enabledProviders } from "@/lib/pay/core";
 import {
   addWorkOrderItem, assignWorkOrder, collectReceivable, completeWorkOrder, deleteWorkOrder, deleteWorkOrderPhoto, markPartnerCollected,
   markWorkDone, removeWorkOrderFees, removeWorkOrderItem, reopenWorkOrder, returnWorkOrderToCenter, saveWorkOrderLocation, setInvoiceRequired,
-  setPaymentPromise, setWorkOrderStatus, updateWorkOrderFees, updateWorkOrderItem, uploadWorkOrderPhoto,
+  setPaymentPromise, setWorkOrderLayout, setWorkOrderStatus, updateWorkOrderFees, updateWorkOrderItem, uploadWorkOrderPhoto,
 } from "@/app/actions/workorders";
 
 type Addr = { city?: string | null; district?: string | null; lat?: number | null; lng?: number | null } & Record<string, unknown>;
@@ -25,6 +26,8 @@ type Addr = { city?: string | null; district?: string | null; lat?: number | nul
 export default async function IsEmriDetay({ params }: { params: Promise<{ id: string }> }) {
   const u = await requireUser();
   const { id } = await params;
+  const pref = (await db.user.findUnique({ where: { id: u.id }, select: { uiPreference: true } }))?.uiPreference as { woLayout?: string } | null;
+  const classic = pref?.woLayout === "klasik";
   const wo = await db.workOrder.findUnique({
     where: { id },
     include: {
@@ -43,7 +46,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
     wo.targetAddressId ? db.customerAddress.findUnique({ where: { id: wo.targetAddressId } }) : null,
     db.workOrder.findMany({ where: { customerId: wo.customerId, id: { not: wo.id } }, orderBy: { createdAt: "desc" }, take: 10, include: { service: true } }),
     db.service.findMany({ where: { active: true }, orderBy: { name: "asc" } }),
-    db.product.findMany({ where: { deletedAt: null }, orderBy: { name: "asc" }, select: { id: true, name: true, salePrice: true, code: true }, take: 1000 }),
+    db.product.findMany({ where: { deletedAt: null }, orderBy: { name: "asc" }, select: { id: true, name: true, salePrice: true, code: true }, take: 5000 }),
     technicians(), sellers([wo.sellerId, ...wo.earnings.filter((e) => e.type === "SATICI_PRIMI").map((e) => e.userId)]),
     db.posDevice.findMany({ orderBy: { name: "asc" } }),
     db.bankAccount.findMany({ orderBy: { name: "asc" } }),
@@ -66,6 +69,10 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
   const itemsEditable = wo.status !== "CANCELLED" && (wo.status !== "COMPLETED" || u.isSuper) && (can(u, "workorders.items") || own);
   const step = wo.status === "COMPLETED" ? 3 : wo.status === "DONE" ? 2 : 1;
   const mapUrl = addr?.lat && addr?.lng ? `https://www.google.com/maps/dir/?api=1&destination=${addr.lat},${addr.lng}` : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addressLine(addr as never))}`;
+  const miniMap: MapPoint[] = [
+    ...(addr?.lat && addr?.lng ? [{ lat: Number(addr.lat), lng: Number(addr.lng), label: "Gidilecek adres" }] : []),
+    ...(target?.lat && target?.lng ? [{ lat: target.lat, lng: target.lng, label: "Yeni montaj adresi", color: "#dc2626" }] : []),
+  ];
   const earnTech = wo.earnings.filter((e) => e.type === "IS_EMRI");
   const earnSeller = wo.earnings.find((e) => e.type === "SATICI_PRIMI");
   const earnFirm = wo.earnings.find((e) => e.type === "FIRMA_PAYI");
@@ -75,11 +82,13 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
   return (
     <>
       <PageHead title={<>{wo.service.name} <span className="muted">#{wo.orderNo}</span></>} sub={<>Kayıt {dt(wo.createdAt)} · Atanan {wo.technician?.name ?? "Merkez"} · <WoBadge status={wo.status} /></>}>
-        <Link className="btn" href="/is-emirleri/tum">İş emirleri</Link>
+        <BackToWoList>İş emirleri</BackToWoList>
         {can(u, "audit.view") ? <Link className="btn" href={`/ayarlar/islem-gecmisi?is=${wo.id}`}>İşlem geçmişi</Link> : null}
         <Link className="btn" href={`/servis-formu/${wo.id}`} target="_blank">Servis formu</Link>
         {can(u, "workorders.edit") ? <Link className="btn" href={`/is-emirleri/${wo.id}/duzenle`}>Düzenle</Link> : null}
+        <form action={setWorkOrderLayout}><input type="hidden" name="layout" value={classic ? "yeni" : "klasik"} /><Submit>{classic ? "Yeni görünüme geç" : "Eski görünüme dön"}</Submit></form>
       </PageHead>
+      <div className={`wo-view${classic ? " klasik" : ""}`}>
 
       <div className="steps">
         {["Planlandı", "Yapıldı", "Tamamlandı"].map((s, i) => <span key={s} className={i + 1 <= step ? "on" : ""}>{i + 1} {s}</span>)}
@@ -103,6 +112,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
             {wo.customer.phone ? <a className="btn" target="_blank" rel="noreferrer" href={`https://wa.me/90${wo.customer.phone}?text=${encodeURIComponent("Merhaba, servis için yola çıktım.")}`}>WhatsApp</a> : null}
             {can(u, "customers.view") ? <Link className="btn" href={`/musteriler/${wo.customerId}`}>Müşteri detayı</Link> : null}
           </div>
+          {miniMap.length ? <div style={{ marginTop: 10 }}><MapView points={miniMap} height={200} /></div> : null}
           {open && (own || can(u, "workorders.edit")) && wo.addressId ? (
             <form action={saveWorkOrderLocation} className="inline small" style={{ marginTop: 8 }}>
               <input type="hidden" name="id" value={wo.id} />
@@ -240,6 +250,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
         {itemsEditable ? (
           <form action={addWorkOrderItem} className="inline" style={{ marginTop: 10 }}>
             <input type="hidden" name="workOrderId" value={wo.id} />
+            <SelectSearch placeholder="Ürün / hizmet ara" />
             <select name="ref" required defaultValue="">
               <option value="" disabled>Ürün / Hizmet seçin</option>
               <optgroup label="Hizmetler">{services.map((s) => <option key={s.id} value={`SERVICE:${s.id}`}>{s.name}{s.defaultPrice ? ` · ${tl(s.defaultPrice)}` : ""}</option>)}</optgroup>
@@ -400,6 +411,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
           </form>
         </details>
       ) : null}
+      </div>
     </>
   );
 }
@@ -410,7 +422,7 @@ function FeeForm({ action, woId, services, sellers, defaultServiceId, defaultSel
   initial?: { serviceId: string | null; label: string; amount: number }[]; sellerFee?: number; companyShare?: number;
 }) {
   const rows = initial && initial.length ? [...initial] : [{ serviceId: defaultServiceId, label: "", amount: 0 }];
-  while (rows.length < 4) rows.push({ serviceId: null, label: "", amount: 0 });
+  while (rows.length < 2) rows.push({ serviceId: null, label: "", amount: 0 });
   return (
     <form action={action}>
       <input type="hidden" name="id" value={woId} />
@@ -426,6 +438,7 @@ function FeeForm({ action, woId, services, sellers, defaultServiceId, defaultSel
           ))}
         </tbody>
       </table>
+      <div style={{ marginTop: 6 }}><AddRowButton resetSelect="CUSTOM">+ Hizmet / özel alan ekle</AddRowButton></div>
       <div className="form-grid" style={{ marginTop: 10 }}>
         {partner ? <label className="f">Partnerden alınacak pay (TL) *<input name="companyShare" type="number" step="0.01" min="0" required defaultValue={companyShare ?? ""} /></label> : null}
         <label className="f">Satıcı<select name="sellerId" defaultValue={defaultSellerId ?? ""}><option value="">Yok</option>{sellers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>

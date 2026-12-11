@@ -389,3 +389,6 @@ table[data-sort] > thead th[aria-sort="descending"]::after { content: " ▼"; fo
 .pw-wrap input { flex: 1; min-width: 0; padding-right: 58px; }
 .pw-eye { position: absolute; right: 3px; top: 50%; transform: translateY(-50%); height: calc(100% - 6px); padding: 0 8px; font-size: 11px; background: transparent; border: 0; color: var(--muted); cursor: pointer; }
 .pw-eye:hover { color: inherit; text-decoration: underline; }
+/* İş emri "eski görünüm": kartlar tek sütunda alt alta */
+.wo-view.klasik .grid.g2, .wo-view.klasik .grid.g3 { grid-template-columns: 1fr; }
+.wo-view.klasik .card { box-shadow: none; }

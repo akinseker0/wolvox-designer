@@ -121,9 +121,18 @@ export async function updateWorkOrder(fd: FormData) {
       const address = addressId ? await tx.customerAddress.findUnique({ where: { id: addressId } }) : null;
       const sellerRaw = str(fd, "sellerId");
       const sellerId = sellerRaw === "NONE" || !sellerRaw ? null : sellerRaw === wo.sellerId ? sellerRaw : await mustStaff(tx, sellerRaw, "sales");
+      const serviceId = str(fd, "serviceId") || wo.serviceId;
+      const service = serviceId === wo.serviceId ? wo.service : await tx.service.findUnique({ where: { id: serviceId } });
+      if (!service) throw new UserError("Hizmet bulunamadı");
+      let targetAddressId: string | null = null;
+      if (service.needsTargetAddress) {
+        targetAddressId = fd.has("targetAddressId") ? await resolveAddress(tx, fd, wo.customerId, "targetAddressId", "t_") : wo.targetAddressId;
+        if (!targetAddressId && !closed) throw new UserError("Nakil / devir için yeni montaj adresini seçin");
+        if (targetAddressId && targetAddressId === addressId) throw new UserError("Yeni montaj adresi gidilecek adresle aynı olamaz");
+      }
       const data: Prisma.WorkOrderUncheckedUpdateInput = {
         addressId, addressSnapshot: snapshotOf(address as never), customerDeviceId: optStr(fd, "customerDeviceId"),
-        serviceId: str(fd, "serviceId") || wo.serviceId, sellerId,
+        serviceId, targetAddressId: closed ? wo.targetAddressId : targetAddressId, sellerId,
         scheduledAt, description: optStr(fd, "description"), notes: optStr(fd, "notes"),
       };
       const techRaw = str(fd, "technicianId");
@@ -150,6 +159,38 @@ export async function updateWorkOrder(fd: FormData) {
   });
   notifyAssigned(assignedTo, [id], me.id);
   return done("İş emri kaydedildi", `/is-emirleri/${id}`);
+}
+
+/** Açık iş emrini başka müşteriye taşır (yanlış müşteriye açılmış iş). Adres yeni müşterinin ana adresi olur. */
+export async function changeWorkOrderCustomer(fd: FormData) {
+  const me = await requirePerm("workorders.edit");
+  const id = str(fd, "id");
+  const customerId = str(fd, "customerId");
+  await attempt(async () => {
+    const wo = await loadWo(id);
+    if (!OPEN.includes(wo.status)) throw new UserError("Kapanmış ya da iptal edilmiş işte müşteri değiştirilemez");
+    if (customerId === wo.customerId) throw new UserError("İş zaten bu müşteride");
+    const reason = str(fd, "reason").trim();
+    if (reason.length < 3) throw new UserError("Değiştirme sebebini yazın");
+    if (wo.saleId || wo.rentalId || wo.reminderId) throw new UserError("Satıştan, kiralamadan ya da periyodik bakımdan açılan işin müşterisi değiştirilemez; işi iptal edip yenisini açın");
+    const paid = await db.payment.count({ where: { workOrderId: id, reversedAt: null } });
+    if (paid) throw new UserError("Bu işte tahsilat var; müşteri değiştirmeden önce tahsilatı geri alın");
+    const to = await db.customer.findFirst({ where: { id: customerId, deletedAt: null }, include: { addresses: { where: { deletedAt: null }, orderBy: { isPrimary: "desc" }, take: 1 } } });
+    if (!to) throw new UserError("Müşteri bulunamadı");
+    const address = to.addresses[0] ?? null;
+    await db.$transaction(async (tx) => {
+      await tx.workOrder.update({
+        where: { id },
+        data: {
+          customerId: to.id, partnerId: to.partnerId, addressId: address?.id ?? null, addressSnapshot: snapshotOf(address as never),
+          targetAddressId: null, customerDeviceId: null, ...(to.partnerId !== wo.partnerId ? { companyShare: null } : {}),
+        },
+      });
+      await woEvent(tx, id, me.id, EVENT.EDITED, `Müşteri değişti: ${wo.customer.name} → ${to.name}. ${reason}`.slice(0, 500));
+    });
+    await audit(me, "UPDATE", "WorkOrder", { entityId: id, label: `#${wo.orderNo}`, customerId: to.id, changes: [{ field: "customerId", label: "Müşteri", before: wo.customer.name, after: to.name }, { field: "reason", label: "Sebep", before: null, after: reason.slice(0, 500) }] });
+  });
+  return done("İş emri yeni müşteriye taşındı", `/is-emirleri/${id}/duzenle`);
 }
 
 // ───────────────────────── Atama / plan / durum ─────────────────────────

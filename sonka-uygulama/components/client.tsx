@@ -296,3 +296,57 @@ export function PasswordInput(props: Omit<React.InputHTMLAttributes<HTMLInputEle
     </span>
   );
 }
+
+/** İş emri listesinin adresini (süzgeçleriyle) hatırlar; detaydaki "İş emirleri" düğmesi oraya döner. */
+export function RememberWoList() {
+  useEffect(() => { try { sessionStorage.setItem("sonka_wo_list", location.pathname + location.search); } catch {} }, []);
+  return null;
+}
+export function BackToWoList({ children }: { children: ReactNode }) {
+  const [href, setHref] = useState("/is-emirleri/tum");
+  useEffect(() => { try { const v = sessionStorage.getItem("sonka_wo_list"); if (v && v.startsWith("/is-emirleri")) setHref(v); } catch {} }, []);
+  return <a className="btn" href={href}>{children}</a>;
+}
+
+const foldTr = (s: string) => s.toLocaleLowerCase("tr").replace(/ı/g, "i").replace(/ğ/g, "g").replace(/ü/g, "u").replace(/ş/g, "s").replace(/ö/g, "o").replace(/ç/g, "c");
+
+/** Hemen yanındaki <select>'in seçeneklerini yazdıkça süzer; ilk eşleşeni seçer (uzun ürün listelerinde arama). */
+export function SelectSearch({ placeholder = "Ara…", width = 160 }: { placeholder?: string; width?: number }) {
+  return (
+    <input
+      type="search" placeholder={placeholder} style={{ width }} aria-label={placeholder}
+      onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }}
+      onInput={(e) => {
+        const inp = e.currentTarget;
+        const sel = inp.nextElementSibling;
+        if (!(sel instanceof HTMLSelectElement)) return;
+        const q = foldTr(inp.value.trim());
+        let first: HTMLOptionElement | null = null;
+        for (const o of Array.from(sel.options)) {
+          if (!o.value) continue;
+          const hit = !q || foldTr(o.text).includes(q);
+          o.hidden = !hit;
+          if (hit && !o.disabled && !first) first = o;
+        }
+        for (const g of Array.from(sel.querySelectorAll("optgroup"))) (g as HTMLOptGroupElement).hidden = !Array.from(g.children).some((o) => !(o as HTMLOptionElement).hidden);
+        if (q && first) sel.value = first.value;
+      }}
+    />
+  );
+}
+
+/** Formdaki tablonun son satırını boş olarak çoğaltır (ör. hakediş formunda "Satır ekle"). */
+export function AddRowButton({ children, resetSelect }: { children: ReactNode; resetSelect?: string }) {
+  return (
+    <button type="button" className="btn sm" onClick={(e) => {
+      const tb = e.currentTarget.closest("form")?.querySelector("tbody");
+      const last = tb?.lastElementChild;
+      if (!tb || !last) return;
+      const row = last.cloneNode(true) as HTMLElement;
+      row.querySelectorAll("input").forEach((i) => { i.value = ""; });
+      row.querySelectorAll("select").forEach((s) => { s.value = resetSelect ?? s.options[0]?.value ?? ""; });
+      tb.appendChild(row);
+      row.querySelector<HTMLElement>("select, input")?.focus();
+    }}>{children}</button>
+  );
+}

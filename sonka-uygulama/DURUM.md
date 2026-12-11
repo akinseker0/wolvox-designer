@@ -324,3 +324,13 @@ Depo boş bir klasöre yeniden indirildi; boş veritabanı → `db push` → `SE
 - Müşteri notunu sistem yöneticisi düzeltebilir (müşteri kartı ve iş ekranı), işlem geçmişine önce/sonra yazılır.
 - Toplu eklemede "Adres" metni mahalle, cadde, sokak ve bina no alanlarına ayrılır; il ve ilçesi olan adreslerin konumu arka planda bulunur. Potansiyel listesinden açılan müşteride de aynı.
 - Tablolarda başlığa tıklayınca sıralama (yalnız ekrandaki satırlar).
+
+## İş emri ek işler (2026-12-11)
+- Detayda "Eski görünüme dön / Yeni görünüme geç" (kullanıcı tercihi `uiPreference.woLayout`; eski görünüm tek sütun).
+- Detaydaki "İş emirleri" düğmesi listeye süzgeçleriyle döner (sessionStorage `sonka_wo_list`).
+- Düzenlemede "Müşteriyi değiştir" (`changeWorkOrderCustomer`): yalnız açık işte; tahsilat, satış, kiralama ya da bakım bağlantısı varsa engellenir. Adres yeni müşterinin ana adresi olur, cihaz ve nakil adresi boşalır, iş geçmişine ve denetim kaydına yazılır.
+- Düzenlemede nakil / devir hedef adresi; hizmet nakil türüne çevrilirse hedef adres istenir.
+- Kalem eklemede arama kutusu (`SelectSearch`); ürün listesi sınırı 5000.
+- Hakediş formunda "+ Hizmet / özel alan ekle" (`AddRowButton`).
+- Detayda mini harita (koordinatı olan adres ve nakil adresi).
+- Listede faturası işaretlenmemiş işe "+ Fatura" (Faturalanacak işaretler; `invoice.mark` yetkisi).
