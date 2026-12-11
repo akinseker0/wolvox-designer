@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getUser, can } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { csvResponse } from "@/lib/csv";
+import { sheetResponse } from "@/lib/csv";
 import { dt, n } from "@/lib/format";
 import { MOVE_KIND, stockRefs } from "@/lib/stockView";
 import { movementWhere } from "@/lib/stockQuery";
@@ -12,6 +12,6 @@ export async function GET(req: Request) {
   const sp = Object.fromEntries(new URL(req.url).searchParams);
   const refs = await stockRefs();
   const rows = await db.stockMovement.findMany({ where: movementWhere(sp), orderBy: { createdAt: "desc" }, take: 20000, include: { product: true, warehouse: true, user: { select: { name: true } } } });
-  return csvResponse("stok-hareketleri.csv", ["Tarih", "İşlem", "Ürün", "Stok kodu", "Miktar", "Depo", "Sahibi", "Açıklama", "Yapan"],
+  return sheetResponse("stok-hareketleri.csv", ["Tarih", "İşlem", "Ürün", "Stok kodu", "Miktar", "Depo", "Sahibi", "Açıklama", "Yapan"],
     rows.map((m) => [dt(m.createdAt), MOVE_KIND[m.kind], m.product.name, m.product.code, n(m.quantity), m.warehouse.name, refs.ownerName(m.owner, m.ownerPartnerId), m.note, m.user?.name]));
 }

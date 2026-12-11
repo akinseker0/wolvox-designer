@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { bulkStock, importStock } from "@/app/actions/stock";
 import { Submit } from "@/components/client";
-import { parseCsv } from "@/lib/csvParse";
+import { readTableFile } from "@/lib/sheetRead";
 
 type Opt = { id: string; name: string };
 type Line = { productId: string; quantity: string };
@@ -47,14 +47,14 @@ export function BulkTable({ products, warehouses, owners, mainId }: { products: 
 type Imp = { key: string; quantity: number; warehouse?: string; note?: string; price?: number | null };
 const num = (s: string | undefined) => { const v = Number(String(s ?? "").replace(/\./g, "").replace(",", ".")); return Number.isFinite(v) ? v : NaN; };
 
-/** "Excel ile yükle": CSV (Stok adı/kodu/barkod; Miktar; Depo; Açıklama; Satış fiyatı) */
+/** "Excel ile yükle": .xlsx ya da CSV (Stok adı/kodu/barkod; Miktar; Depo; Açıklama; Satış fiyatı) */
 export function BulkImport({ warehouses, owners, mainId }: { warehouses: Opt[]; owners: Opt[]; mainId?: string }) {
   const [rows, setRows] = useState<Imp[]>([]);
   const [mode, setMode] = useState("IN");
   async function onFile(e: React.ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0];
     if (!f) return;
-    const all = parseCsv(await f.text());
+    const all = await readTableFile(f);
     const head = (all[0] ?? []).map((h) => h.toLocaleLowerCase("tr"));
     const hasHead = head.some((h) => /stok|miktar|ürün|barkod/.test(h));
     const idx = (re: RegExp, def: number) => { const i = head.findIndex((h) => re.test(h)); return hasHead && i >= 0 ? i : def; };
@@ -66,7 +66,7 @@ export function BulkImport({ warehouses, owners, mainId }: { warehouses: Opt[]; 
   return (
     <form action={importStock}>
       <div className="inline">
-        <input type="file" accept=".csv,text/csv" onChange={onFile} />
+        <input type="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={onFile} />
         <a className="btn" href="/stok/toplu/ornek">Örnek Excel</a>
       </div>
       <div className="inline" style={{ marginTop: 8 }}>
@@ -85,7 +85,7 @@ export function BulkImport({ warehouses, owners, mainId }: { warehouses: Opt[]; 
           <input type="hidden" name="rows" value={JSON.stringify(rows)} />
           <Submit className="primary">{mode === "COUNT" ? "Sayımı işle" : "Stok girişini kaydet"} ({rows.length})</Submit>
         </>
-      ) : <p className="small muted">Zorunlu sütunlar: Stok adı (ya da Stok kodu / Barkod) ve Miktar. İsteğe bağlı: Depo, Açıklama, Satış fiyatı. Excel&apos;de &quot;CSV (noktalı virgülle ayrılmış)&quot; olarak kaydedin.</p>}
+      ) : <p className="small muted">Zorunlu sütunlar: Stok adı (ya da Stok kodu / Barkod) ve Miktar. İsteğe bağlı: Depo, Açıklama, Satış fiyatı. Excel (.xlsx) ya da CSV dosyası yükleyebilirsiniz.</p>}
     </form>
   );
 }

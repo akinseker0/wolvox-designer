@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { requirePerm } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { csvResponse } from "@/lib/csv";
+import { sheetResponse } from "@/lib/csv";
 import { d, n, showPhone } from "@/lib/format";
 import { filterWhere, LISTS, visibleWhere } from "@/lib/wo";
 import { WO_STATUS, INVOICE_FLAG } from "@/components/ui";
@@ -15,7 +15,7 @@ export async function GET(req: NextRequest) {
     orderBy: { createdAt: "desc" }, take: 20000,
     include: { customer: true, service: true, address: true, technician: true, partner: true, payments: { where: { reversedAt: null, method: { not: "OPEN" } } } },
   });
-  return csvResponse(`is-emirleri-${new Date().toISOString().slice(0, 10)}.csv`,
+  return sheetResponse(`is-emirleri-${new Date().toISOString().slice(0, 10)}.csv`,
     ["İş no", "Kayıt tarihi", "Planlanan", "Müşteri", "Telefon", "İl", "İlçe", "Hizmet", "Firma", "Teknisyen", "Durum", "Tutar", "Alınan", "Kalan", "Fatura", "Açıklama"],
     rows.map((w) => {
       const paid = w.payments.reduce((s, p) => s + n(p.amount), 0);

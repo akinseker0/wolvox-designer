@@ -15,7 +15,7 @@ export default async function TopluIsEmri() {
         <Link className="btn" href="/is-emirleri/toplu/ornek">Örnek dosya</Link>
       </PageHead>
       <Card>
-        <p className="small muted">Sütunlar: Adı Soyadı; Telefon; il; İlçe; Adres; Hizmet; Planlanan tarih (gg.aa.yyyy); Açıklama. Hizmet adı tanımlı hizmetlerden biri olmalı: {services.map((s) => s.name).join(", ")}. Sonka .xlsx ve "firma eşleştirme" adımı kullanıyor; kopya CSV okuyor ve firma eşleştirmesi yapmıyor.</p>
+        <p className="small muted">Sütunlar: Adı Soyadı; Telefon; il; İlçe; Adres; Hizmet; Planlanan tarih (gg.aa.yyyy); Açıklama. Hizmet adı tanımlı hizmetlerden biri olmalı: {services.map((s) => s.name).join(", ")}. Excel (.xlsx) ya da CSV dosyası yükleyebilirsiniz.</p>
         <BulkWo techs={techs} users={users} meId={u.id} />
       </Card>
     </>

@@ -32,7 +32,7 @@ export default async function FaturaDetay({ params }: { params: Promise<{ id: st
     <>
       <PageHead title={draft ? "Taslak fatura" : `Fatura ${inv.invoiceNo ?? ""}`} sub={<>{inv.buyerName} · <span className={`badge ${INVOICE_BADGE[inv.status]}`}>{INVOICE_STATUS[inv.status]}</span>{inv.environment === "TEST" ? <> <span className="badge b-POSTPONED">TEST</span></> : null}{kind ? ` · ${INVOICE_KIND[kind]}` : ""}</>}>
         <a className="btn" href={`/fatura-pdf/${inv.id}`} target="_blank" rel="noreferrer">{draft ? "Önizleme" : "Görüntüle"}</a>
-        {!draft ? <a className="btn" href={`/fatura-pdf/${inv.id}?yazdir=1`} target="_blank" rel="noreferrer">PDF indir</a> : null}
+        <a className="btn" href={`/fatura-pdf/${inv.id}/indir`}>PDF indir</a>
         {draft && can(me, "invoice.draft", "invoice.issue") ? <Link className="btn" href={`/fatura/yeni?id=${inv.id}`}>Düzenle</Link> : null}
         <Link className="btn" href={draft ? "/fatura/taslaklar" : inv.kind === "EFATURA" ? "/fatura/giden" : "/fatura/e-arsiv"}>Listeye dön</Link>
       </PageHead>

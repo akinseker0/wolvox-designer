@@ -23,7 +23,7 @@ export default async function Teklif({ params }: { params: Promise<{ id: string 
     <>
       <PageHead title={`Teklif #${q.quoteNo}`} sub={<>{p.name}{q.subject ? ` · ${q.subject}` : ""} · <b>{tl(t.total)}</b> · <span className={`badge ${QUOTE_BADGE[q.status]}`}>{QUOTE_STATUS[q.status]}</span></>}>
         <Link className="btn" href="/teklifler">Teklifler</Link>
-        <a className="btn primary" href={`/teklif-pdf/${q.id}?yazdir=1`} target="_blank" rel="noreferrer">PDF indir</a>
+        <a className="btn primary" href={`/teklif-pdf/${q.id}/indir`}>PDF indir</a>
         <Link className="btn" href={`/teklifler/${q.id}/duzenle`}>Düzenle</Link>
       </PageHead>
       <div className="quote-view">

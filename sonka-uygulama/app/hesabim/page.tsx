@@ -169,7 +169,7 @@ export default async function Portal({ searchParams }: { searchParams: SP }) {
       </Section>
 
       <Section title="Faturalarım" empty={!invoices.length}>
-        {invoices.map((f) => <Row key={f.id} left={f.invoiceNo ?? "Fatura"} right={tl((f.totals as { total?: number } | null)?.total ?? 0)} sub={`${fmtDate(f.issuedAt ?? f.createdAt)} · PDF bu kopyada yok`} />)}
+        {invoices.map((f) => <Row key={f.id} left={<a href={`/hesabim/fatura/${f.id}`}>{f.invoiceNo ?? "Fatura"}</a>} right={tl((f.totals as { total?: number } | null)?.total ?? 0)} sub={`${fmtDate(f.issuedAt ?? f.createdAt)} · PDF indir`} />)}
       </Section>
 
       <Section title="Cihazlarım" empty={!devices.length}>

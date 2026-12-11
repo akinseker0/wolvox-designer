@@ -2,7 +2,7 @@ import Link from "next/link";
 import { requirePerm } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { staffWhere } from "@/lib/wo";
-import { PageHead, Card, F, Stub } from "@/components/ui";
+import { PageHead, Card, F } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { uploadLeads } from "@/app/actions/leads";
 
@@ -14,10 +14,9 @@ export default async function PotansiyelYukle() {
       <PageHead title="Excel yükle" sub="Arama listesini yükleyin ve arayacak kişilere eşit dağıtın.">
         <Link className="btn" href="/musteriler/potansiyel">Potansiyel müşteriler</Link>
       </PageHead>
-      <Stub>Sonka .xlsx kabul ediyor; kopya şimdilik CSV okuyor. Excel'de “CSV (noktalı virgülle ayrılmış)” olarak kaydedip yükleyin.</Stub>
       <Card>
         <form action={uploadLeads} className="form-grid">
-          <F label="Dosya (.csv)" wide><input type="file" name="file" accept=".csv,text/csv" required /></F>
+          <F label="Dosya (.xlsx ya da .csv)" wide><input type="file" name="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required /></F>
           <p className="wide small muted">Gerekli sütunlar: Firma adı (ya da Ad Soyad) ve Telefon. İsteğe bağlı: Kategori, Diğer telefonlar, E-posta, Web sitesi, Adres, Mahalle, İlçe, İl, Enlem, Boylam.</p>
           <F label="Liste adı (boşsa dosya adı)"><input name="name" /></F>
           <div className="wide">

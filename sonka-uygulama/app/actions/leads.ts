@@ -1,12 +1,12 @@
 "use server";
-// Potansiyel müşteriler: CSV yükleme, dağıtım, arama sonucu, müşteriye çevirme
+// Potansiyel müşteriler: Excel/CSV yükleme, dağıtım, arama sonucu, müşteriye çevirme
 import type { LeadStatus, Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { can, requirePerm } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { attempt, done, fail, UserError } from "@/lib/action";
 import { normPhone, optStr, parseDate, str } from "@/lib/format";
-import { parseCsv } from "@/lib/csvParse";
+import { readTableFileServer } from "@/lib/sheetRead";
 import { LEAD_RESULTS, PENDING } from "@/lib/lead";
 
 const H = (s: string) => s.toLocaleLowerCase("tr").replace(/\s+/g, " ").trim();
@@ -19,8 +19,8 @@ export async function uploadLeads(fd: FormData) {
   const me = await requirePerm("leads.manage");
   const file = fd.get("file");
   if (!(file instanceof File) || file.size === 0) return fail("Dosya seçin");
-  if (/\.xlsx?$/i.test(file.name)) return fail("Kopya şimdilik CSV okuyor: Excel'de “CSV (noktalı virgülle ayrılmış)” olarak kaydedip yükleyin");
-  const rows = parseCsv(await file.text());
+  let rows: string[][];
+  try { rows = await readTableFileServer(file); } catch (e) { return fail(e instanceof Error ? e.message : "Dosya okunamadı"); }
   if (rows.length < 2) return fail("Dosyada başlık satırı ve en az bir kayıt olmalı");
   const head = rows[0].map(H);
   const idx = Object.fromEntries(Object.entries(COLS).map(([k, names]) => [k, head.findIndex((h) => names.includes(h))])) as Record<string, number>;

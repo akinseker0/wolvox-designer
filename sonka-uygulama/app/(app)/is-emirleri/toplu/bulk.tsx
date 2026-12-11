@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { createBulkWorkOrders } from "@/app/actions/workorders";
 import { Submit } from "@/components/client";
-import { parseCsv } from "@/lib/csvParse";
+import { readTableFile } from "@/lib/sheetRead";
 
 type Row = { ad: string; tel: string; il: string; ilce: string; adres: string; hizmet: string; tarih: string; aciklama: string };
 
@@ -11,13 +11,13 @@ export function BulkWo({ techs, users, meId }: { techs: { id: string; name: stri
   async function onFile(e: React.ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0];
     if (!f) return;
-    const all = parseCsv(await f.text());
+    const all = await readTableFile(f);
     const body = /ad/i.test((all[0] ?? []).join(" ")) ? all.slice(1) : all;
     setRows(body.map((r) => ({ ad: r[0] ?? "", tel: r[1] ?? "", il: r[2] ?? "", ilce: r[3] ?? "", adres: r[4] ?? "", hizmet: r[5] ?? "", tarih: r[6] ?? "", aciklama: r[7] ?? "" })).filter((r) => r.ad.trim() || r.tel.trim()));
   }
   return (
     <form action={createBulkWorkOrders}>
-      <input type="file" accept=".csv,text/csv" onChange={onFile} />
+      <input type="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={onFile} />
       {rows.length ? (
         <>
           <div style={{ maxHeight: 360, overflow: "auto", margin: "10px 0" }}>

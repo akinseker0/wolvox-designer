@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getUser, can } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { csvResponse } from "@/lib/csv";
+import { sheetResponse } from "@/lib/csv";
 import { d, showPhone } from "@/lib/format";
 import { MAINT_RESULT, maintInclude, maintWhere } from "@/lib/maintQuery";
 
@@ -12,7 +12,7 @@ export async function GET(req: Request) {
   if (!u || !can(u, "maintenance.export")) return NextResponse.json({ error: "Yetki yok" }, { status: 403 });
   const sp = Object.fromEntries(new URL(req.url).searchParams);
   const rows = await db.maintenanceReminder.findMany({ where: maintWhere(sp), orderBy: { dueDate: "asc" }, take: 10000, include: maintInclude });
-  return csvResponse("periyodik-bakim.csv",
+  return sheetResponse("periyodik-bakim.csv",
     ["Bakım tarihi", "Durum", "Müşteri no", "Ad soyad", "Telefon", "İl", "İlçe", "Açıklama", "Son görüşme", "Son yapılan işlem", "Son SMS"],
     rows.map((r) => {
       const a = r.address ?? r.customer.addresses[0];
