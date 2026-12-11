@@ -1,5 +1,5 @@
 import type { Prisma } from "@prisma/client";
-import { normPhone } from "./format";
+import { phoneQuery } from "./format";
 
 export type CustomerFilter = { q?: string; ilce?: string; grup?: string; tur?: string };
 
@@ -7,7 +7,7 @@ export function customerWhere(f: CustomerFilter): Prisma.CustomerWhereInput {
   const and: Prisma.CustomerWhereInput[] = [{ deletedAt: null }];
   const q = f.q?.trim();
   if (q) {
-    const ph = normPhone(q);
+    const ph = phoneQuery(q);
     const asNum = /^\d+$/.test(q) ? Number(q) : null;
     and.push({
       OR: [

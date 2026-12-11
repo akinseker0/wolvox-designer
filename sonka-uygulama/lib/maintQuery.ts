@@ -1,6 +1,6 @@
 import "server-only";
 import type { MaintenanceCallResult, Prisma } from "@prisma/client";
-import { parseDate } from "./format";
+import { parseDate, dayStart, parseDateEnd } from "./format";
 
 export type MaintFilter = { durum?: string; bas?: string; bit?: string; ilce?: string; not?: string; plan?: string; q?: string };
 
@@ -10,7 +10,7 @@ export const MAINT_DURUM: Record<string, string> = {
 export const MAINT_RESULT: Record<string, string> = { ULASILAMADI: "Ulaşılamadı", DUSUNECEK: "Düşünecek / tekrar aranacak", ISTEMIYOR: "İstemiyor", ALACAK: "Alacak" };
 
 export function bounds() {
-  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const today = dayStart();
   const in30 = new Date(today.getTime() + 31 * 86400000 - 1);
   return { today, in30 };
 }
@@ -19,8 +19,8 @@ export function bounds() {
 export function maintWhere(f: MaintFilter): Prisma.MaintenanceReminderWhereInput {
   const { today, in30 } = bounds();
   const bas = parseDate(f.bas ?? "");
-  const bit = parseDate(f.bit ?? "");
-  if (bit) bit.setHours(23, 59, 59, 999);
+  const bit = parseDateEnd(f.bit ?? "");
+  
   const q = f.q?.trim();
   const digits = q?.replace(/\D/g, "").replace(/^0/, "") ?? "";
   const status: Prisma.MaintenanceReminderWhereInput =

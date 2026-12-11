@@ -6,7 +6,7 @@ import { getSetting } from "@/lib/settings";
 import type { Customer, CustomerAddress } from "@prisma/client";
 
 /** Yeni müşteri / düzenle formu (01-musteriler.md, canlı doğrulanan alanlar) */
-export async function CustomerForm({ action, c, back, phone }: { action: (fd: FormData) => Promise<void>; c?: (Customer & { addresses: CustomerAddress[] }) | null; back?: string; phone?: string }) {
+export async function CustomerForm({ action, c, back, phone, draft: d }: { action: (fd: FormData) => Promise<void>; c?: (Customer & { addresses: CustomerAddress[] }) | null; back?: string; phone?: string; draft?: Record<string, string> }) {
   const [partners, products, companyCity, companyName] = await Promise.all([
     db.partner.findMany({ orderBy: { name: "asc" } }),
     db.product.findMany({ where: { deletedAt: null }, select: { name: true }, orderBy: { name: "asc" }, take: 500 }),
@@ -14,6 +14,10 @@ export async function CustomerForm({ action, c, back, phone }: { action: (fd: Fo
     getSetting<string>("companyName", "Firma"),
   ]);
   const prim = c?.addresses.find((a) => a.isPrimary) ?? null;
+  // Hata dönüşünde (failKeep) yazılanlar öncelikli
+  const v = (k: string, fb: string) => (d && k in d ? d[k] : fb);
+  const ck = (k: string, fb: boolean) => (d ? d[k] === "on" : fb);
+  const addr = d ? { city: d.city, district: d.district, neighborhood: d.neighborhood, avenue: d.avenue, street: d.street, apartmentName: d.apartmentName, buildingNo: d.buildingNo, floor: d.floor, apartmentNo: d.apartmentNo, addressNote: d.addressNote } : prim;
   return (
     <form action={action}>
       {c ? <input type="hidden" name="id" value={c.id} /> : null}
@@ -21,46 +25,46 @@ export async function CustomerForm({ action, c, back, phone }: { action: (fd: Fo
       <fieldset>
         <legend>Müşteri</legend>
         <div className="form-grid">
-          <F label="Ad soyad / unvan *"><input name="name" required defaultValue={c?.name ?? ""} /></F>
+          <F label="Ad soyad / unvan *"><input name="name" required defaultValue={v("name", c?.name ?? "")} /></F>
           <F label="Müşteri grubu *">
-            <select name="partnerId" required defaultValue={c ? (c.partnerId ?? "SELF") : ""}>
+            <select name="partnerId" required defaultValue={v("partnerId", c ? (c.partnerId ?? "SELF") : "")}>
               <option value="">Seçin</option>
               <option value="SELF">{companyName} (kendi müşterimiz)</option>
               {partners.map((p) => <option key={p.id} value={p.id}>{p.name} (partner)</option>)}
             </select>
           </F>
-          <F label="Telefon"><input name="phone" placeholder="05xxxxxxxxx" defaultValue={c?.phone ? "0" + c.phone : phone ? "0" + phone.replace(/^0/, "") : ""} /></F>
-          <F label="İkinci telefon"><input name="phone2" placeholder="05xxxxxxxxx" defaultValue={c?.phone2 ? "0" + c.phone2 : ""} /></F>
-          <F label="E-posta"><input name="email" type="email" defaultValue={c?.email ?? ""} /></F>
-          <F label="Firma unvanı (kurumsal ise)"><input name="companyTitle" defaultValue={c?.companyTitle ?? ""} /></F>
-          <label className="chk"><input type="checkbox" name="isCompany" defaultChecked={c?.isCompany ?? false} /> Kurumsal müşteri</label>
+          <F label="Telefon"><input name="phone" placeholder="05xxxxxxxxx" defaultValue={v("phone", c?.phone ? "0" + c.phone : phone ? "0" + phone.replace(/^0/, "") : "")} /></F>
+          <F label="İkinci telefon"><input name="phone2" placeholder="05xxxxxxxxx" defaultValue={v("phone2", c?.phone2 ? "0" + c.phone2 : "")} /></F>
+          <F label="E-posta"><input name="email" type="email" defaultValue={v("email", c?.email ?? "")} /></F>
+          <F label="Firma unvanı (kurumsal ise)"><input name="companyTitle" defaultValue={v("companyTitle", c?.companyTitle ?? "")} /></F>
+          <label className="chk"><input type="checkbox" name="isCompany" defaultChecked={ck("isCompany", c?.isCompany ?? false)} /> Kurumsal müşteri</label>
           <label className="chk"><input type="checkbox" name="allowDuplicate" /> Aynı telefonla kaydet</label>
         </div>
       </fieldset>
       <fieldset>
         <legend>Adres</legend>
-        <AddressFields a={prim} defaultCity={companyCity} />
+        <AddressFields a={addr} defaultCity={companyCity} />
       </fieldset>
       <fieldset>
         <legend>Vergi / kimlik (isteğe bağlı)</legend>
         <div className="form-grid">
-          <F label="Vergi numarası"><input name="taxNumber" defaultValue={c?.taxNumber ?? ""} /></F>
-          <F label="Vergi dairesi"><input name="taxOffice" defaultValue={c?.taxOffice ?? ""} /></F>
-          <F label="TC kimlik no"><input name="nationalId" defaultValue={c?.nationalId ?? ""} /></F>
+          <F label="Vergi numarası"><input name="taxNumber" defaultValue={v("taxNumber", c?.taxNumber ?? "")} /></F>
+          <F label="Vergi dairesi"><input name="taxOffice" defaultValue={v("taxOffice", c?.taxOffice ?? "")} /></F>
+          <F label="TC kimlik no"><input name="nationalId" defaultValue={v("nationalId", c?.nationalId ?? "")} /></F>
         </div>
       </fieldset>
       {!c ? (
         <fieldset>
           <legend>Cihaz (isteğe bağlı)</legend>
           <F label="Müşterideki cihaz (listeden seçin ya da marka/model yazın)">
-            <input name="deviceName" list="dl-urun" />
+            <input name="deviceName" list="dl-urun" defaultValue={v("deviceName", "")} />
           </F>
           <datalist id="dl-urun">{products.map((p) => <option key={p.name} value={p.name} />)}</datalist>
         </fieldset>
       ) : null}
       <fieldset>
         <legend>Not</legend>
-        <textarea name="notes" defaultValue={c?.notesText ?? ""} />
+        <textarea name="notes" defaultValue={v("notes", c?.notesText ?? "")} />
       </fieldset>
       <Submit className="primary">{c ? "Kaydet" : "Müşteri kaydet"}</Submit>
     </form>

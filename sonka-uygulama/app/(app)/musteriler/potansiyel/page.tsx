@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { Prisma } from "@prisma/client";
 import { requirePerm, can } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { dt, showPhone } from "@/lib/format";
+import { dt, phoneQuery, showPhone, dayStart } from "@/lib/format";
 import { LEAD_STATUS, LEAD_TABS } from "@/lib/lead";
 import { PageHead, Card, Table, Empty } from "@/components/ui";
 import { Submit } from "@/components/client";
@@ -14,11 +14,11 @@ export default async function Potansiyel({ searchParams }: { searchParams: Promi
   const u = await requirePerm("leads.callOwn", "leads.manage");
   const sp = await searchParams;
   const manage = can(u, "leads.manage");
-  const today = new Date(new Date().setHours(0, 0, 0, 0));
+  const today = dayStart();
   const scope: Prisma.LeadWhereInput = {
     ...(manage ? (sp.arayan === "YOK" ? { assigneeId: null } : sp.arayan ? { assigneeId: sp.arayan } : {}) : { assigneeId: u.id }),
     ...(sp.liste ? { listId: sp.liste } : {}),
-    ...(sp.q ? { OR: [{ companyName: { contains: sp.q, mode: "insensitive" } }, { phone: { contains: sp.q.replace(/\D/g, "") || sp.q } }, { district: { contains: sp.q, mode: "insensitive" } }, { category: { contains: sp.q, mode: "insensitive" } }] } : {}),
+    ...(sp.q ? { OR: [{ companyName: { contains: sp.q, mode: "insensitive" } }, ...(phoneQuery(sp.q) && phoneQuery(sp.q)!.length >= 3 ? [{ phone: { contains: phoneQuery(sp.q)! } }] : []), { district: { contains: sp.q, mode: "insensitive" } }, { category: { contains: sp.q, mode: "insensitive" } }] } : {}),
   };
   const due: Prisma.LeadWhereInput = { OR: [{ status: "NEW" }, { status: "NO_ANSWER", lastCallAt: { lt: today } }, { status: "CALLBACK", callbackAt: { lte: new Date() } }] };
   const tabWhere = (k: string): Prisma.LeadWhereInput => (k === "" ? due : k === "TUMU" ? {} : { status: k as never });

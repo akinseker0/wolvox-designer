@@ -10,7 +10,7 @@ entegrasyon veya bazı işlemler henüz bağlı değil · **Yok** = henüz yazı
 | Giriş, oturum, çıkış | Çalışıyor | E-posta + şifre; kullanıcıda açıksa ikinci adım (doğrulama uygulaması, ilk girişte QR ile eşleşir; ya da SMS kodu). Hatalı şifrede 15 dakikada e-posta başına 8, IP başına 30 deneme sınırı. |
 | Rol ve yetki (72 yetki) | Çalışıyor | Menü ve düğmeler yetkiye göre gizlenir; sunucu işlemleri de yetki kontrol eder. |
 | Kullanıcı taklidi | Çalışıyor | "… olarak görüntülüyorsunuz" + Geri dön. Yalnız süperadmin kullanabilir (düğme de yalnız ona görünür). |
-| Genel arama | Çalışıyor | Ctrl K kutuya odaklanır; Sonka'daki komut penceresi yerine /ara sayfası açılır. |
+| Genel arama | Çalışıyor | Ctrl K komut penceresi: Hızlı işlemler, Modüller, Kısayollar; yazdıkça müşteri, iş emri ve sayfa sonuçları; ok tuşları, Enter, Esc; "Detaylı arama" /ara sayfasını açar. Telefon "0532", "0532 12" ya da "+90 532" yazılarak da bulunur. |
 | Açık sayfa sekmeleri | Çalışıyor | Tarayıcıda saklanır, en fazla 15. |
 | Müşteriler: liste, arama, süzgeç, yeni/düzenle, sil | Çalışıyor | Aynı telefon uyarısı + "Aynı telefonla kaydet". Silme, işi/satışı olan müşteride engelli (çıkarım). |
 | Müşteri kartı | Çalışıyor | Notlar, iş emirleri, periyodik bakım kutusu + elle hatırlatma, görev ekle, cihazlar (otomatik seri no), adresler (ana adres, soft-delete, harita iğnesi). |
@@ -48,7 +48,7 @@ entegrasyon veya bazı işlemler henüz bağlı değil · **Yok** = henüz yazı
 | Görev detayı, düzenleme, görüşme geçmişi | Çalışıyor | |
 | Excel | Çalışıyor | .xlsx |
 | Bakım görevinin sonucu bakım kaydına | Çalışıyor | Eşleme çıkarım: Olumlu → Alacak, Olumsuz → İstemiyor, Meşgul/Düşünecek → Düşünecek; "Görüşüldü" işlenmez. |
-| Menüde görev sayacı | Yok | |
+| Menüde görev sayacı | Çalışıyor | Bugün ve geciken açık görevler (Türkiye saatine göre). |
 
 ## Periyodik bakım (04)
 
@@ -102,7 +102,8 @@ entegrasyon veya bazı işlemler henüz bağlı değil · **Yok** = henüz yazı
 - Yedekleme: Ayarlar → Yedekleme'de "Yedek al" tüm veritabanını sizin belirlediğiniz şifreyle şifreleyip indirir (`.sonkayedek`; yetki `backup.create`, saatte en çok 5, işlem geçmişine düşer). Sunucuda gece yedeği `scripts/yedek.sh` ile alınır (cron; veritabanı + yüklenen dosyalar, isteğe bağlı şifreli, 14 günden eskiler silinir); sayfa son gece yedeğini listeler, 36 saatten eskiyse uyarır. Geri yükleme bilerek uygulamada yok: `node scripts/yedek-ac.mjs dosya.sonkayedek` ile açılıp `pg_restore` ile yüklenir (README).
 - Güvenlik: her sayfada güvenlik başlıkları (CSP: yalnız kendi sitemiz, PayTR çerçevesi ve ödeme sağlayıcılarına form; başka sitenin sayfayı çerçeveye almasına izin yok; HTTPS'te HSTS); harita kütüphanesi dış CDN yerine kendi sunucumuzdan; yüklenen dosyanın içeriği türüyle karşılaştırılır (png/jpg/webp/heic/pdf), dosyalar `nosniff` ve kısıtlı CSP ile sunulur; şifre değişince (kendi ya da yönetici) o kullanıcının diğer cihazlardaki oturumları kapanır; tüm sunucu işlemleri yetki kontrolünden geçer (barkod üretme eksiği giderildi).
 - Canlıya yükleme: `npm run paket` cPanel (Passenger) için hazır klasör ve zip üretir (Next.js standalone, Linux veritabanı motorları, `app.js` başlangıç dosyası, kökte node_modules yok). Sunucuda `npm run kurulum` veritabanı adımlarını (`prisma/sql`) uygular ve ilk yöneticiyi açar; üretim ortamında örnek şifreyle yönetici açılmaz, sonraki kurulumlarda varsayılan hesap geri gelmez. Boş veritabanına kurulup tüm roller sayfa sayfa denendi.
-- Çıkarım: il / ilçe / mahalle zincirli listeleri yerine il listesi + ilçe ve mahalle önerileri (Türkiye adres verisi yok); kullanıcı silmede "kaydı var" kontrolü, veritabanının ilişki engeline göre yapılıyor; teknisyen kasası ve deposu rol "Saha personeli" yetkisi taşıyorsa açılıyor; özel rol kodu addan üretiliyor.
+- İl → İlçe → Mahalle zincirli listeler: 81 il, 973 ilçe, 73 bin mahalle (`data/adres/`, MIT lisanslı turkey-neighbourhoods 4.0.3 verisi); ilçe il seçilmeden, mahalle ilçe seçilmeden kapalı; listede olmayan mahalle yazılabilir.
+- Çıkarım: kullanıcı silmede "kaydı var" kontrolü, veritabanının ilişki engeline göre yapılıyor; teknisyen kasası ve deposu rol "Saha personeli" yetkisi taşıyorsa açılıyor; özel rol kodu addan üretiliyor.
 
 ## Saha ekranı, internetsiz (03)
 
@@ -224,3 +225,10 @@ Depo boş bir klasöre yeniden indirildi; boş veritabanı → `db push` → `SE
 - Çıkarım: Modern ve Renkli görünümlerin sayaç kutusu ve rozet ayrıntıları ekran görüntüsünden yaklaşık alındı; Klasik ölçüler birebir.
 - Görülmedi: teknisyenin telefon görünümü, menüyü düzenleme ekranı (eksik), kılavuz sayfası.
 - Bu kopyanın ekran görüntüsü sandbox'ta alınamadı; görünüm ölçülerle karşılaştırıldı.
+
+## Orta grup A (2026-12-11)
+- Müşteri silme: iş, satış, kiralama, proje, teklif, fatura ya da ödeme linki varsa okunur bir mesajla engellenir; yoksa görevler, bakım hatırlatmaları ve arama görevleri silinir, santral aramaları, SMS kayıtları ve potansiyel müşteri bağı boşaltılır.
+- Müşteri kartı: "Arama kayıtları" (santral açık ve yetki varsa son 20 arama, "Tümü"); "Son bakım" yalnız bakım periyodu olan hizmetin yapılmış işinden gelir ("Bakım işi yapılmamış").
+- Müşteri listesi 200'erli sayfalanır.
+- Yeni müşteri / düzenle formunda hata (aynı telefon, eksik ad ya da grup) olunca yazılanlar korunur (2 dakikalık çerez).
+- "Bugün", "Geciken" ve tarih süzgeçlerinin "bitiş" günü Türkiye saatine (+03:00) göre hesaplanır; sunucunun saat dilimi önemli değildir.

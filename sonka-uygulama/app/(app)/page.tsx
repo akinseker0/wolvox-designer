@@ -2,7 +2,7 @@ import Link from "next/link";
 import { requireUser, can, type CurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { cashboxBalances, receivables } from "@/lib/ledger";
-import { d, dt, n, qty, showPhone, tl } from "@/lib/format";
+import { d, dt, n, qty, showPhone, tl, dayStart, dayEnd } from "@/lib/format";
 import { getSetting } from "@/lib/settings";
 import { technicians } from "@/lib/wo";
 import { PageHead, Card, Stat, Table, WoBadge, Empty, Badge } from "@/components/ui";
@@ -22,8 +22,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ g
 
 async function TodayTasks({ u }: { u: CurrentUser }) {
   if (!can(u, "tasks.own", "tasks.all")) return null;
-  const start = new Date(); start.setHours(0, 0, 0, 0);
-  const end = new Date(); end.setHours(23, 59, 59, 999);
+  const start = dayStart(), end = dayEnd();
   const tasks = await db.task.findMany({ where: { assignedToId: u.id, status: "OPEN", dueAt: { lte: end } }, orderBy: { dueAt: "asc" }, take: 10, include: { customer: true } });
   return (
     <Card title="Bugünkü görevlerim" right={<Link className="btn sm" href="/gorevler">Görevlerim</Link>}>

@@ -16,6 +16,7 @@ import {
 import { TaskForm } from "../../gorevler/task-form";
 import { addMaintenanceCallNote, addReminder, changeReminderDate, closeReminder, convertReminder } from "@/app/actions/maintenance";
 import { MAINT_RESULT } from "@/lib/maintQuery";
+import { TOPIC } from "@/lib/pbx";
 
 const GEO: Record<string, string> = { EXACT: "Tam konum", STREET: "Sokak düzeyinde", NEIGHBORHOOD: "Mahalle düzeyinde (yaklaşık)", DISTRICT: "İlçe düzeyinde (yaklaşık)", NONE: "Konum yok" };
 
@@ -49,9 +50,19 @@ export default async function MusteriKarti({ params }: { params: Promise<{ id: s
   const prim = c.addresses.find((a) => a.isPrimary) ?? c.addresses[0];
   const lastWo = c.workOrders[0];
   const openReminder = c.reminders.find((r) => r.status === "OPEN");
-  const lastMaint = c.workOrders.find((w) => w.status === "COMPLETED" || w.status === "DONE");
-  const periodSvc = await db.service.findFirst({ where: { maintenanceMonths: { not: null }, workOrders: { some: { customerId: id } } }, select: { maintenanceMonths: true, name: true } });
-  const period = periodSvc?.maintenanceMonths ?? null;
+  // Son bakım: bakım periyodu olan bir hizmetin en son yapılan işi (arıza işleri bakım sayılmaz)
+  const maintWos = c.workOrders.filter((w) => (w.status === "COMPLETED" || w.status === "DONE") && w.service.maintenanceMonths);
+  const lastMaint = maintWos.sort((a, b) => +(b.doneAt ?? b.createdAt) - +(a.doneAt ?? a.createdAt))[0];
+  const period = lastMaint?.service.maintenanceMonths ?? c.workOrders.find((w) => w.service.maintenanceMonths)?.service.maintenanceMonths ?? null;
+  const showCalls = can(u, "pbx.recordings", "pbx.clickToCall") && (await db.pbxSetting.count({ where: { isActive: true } })) > 0;
+  const phones = [c.phone, c.phone2].filter((x): x is string => !!x);
+  const calls = showCalls
+    ? await db.call.findMany({
+        where: { OR: [{ customerId: id }, ...(phones.length ? [{ fromNumber: { in: phones } }, { toNumber: { in: phones } }] : [])] },
+        orderBy: { startedAt: "desc" }, take: 20,
+      })
+    : [];
+  const callUsers = calls.some((x) => x.answeredByUserId) ? await db.user.findMany({ where: { id: { in: calls.map((x) => x.answeredByUserId).filter((x): x is string => !!x) } }, select: { id: true, name: true } }) : [];
   const converted = c.reminders.filter((r) => r.status === "CONVERTED").length;
   const group = c.partner?.name ?? company;
 
@@ -139,7 +150,7 @@ export default async function MusteriKarti({ params }: { params: Promise<{ id: s
 
       <Card title="Periyodik bakım" id="periyodik-bakim">
         <div className="grid g4">
-          <div className="stat"><div className="l">Son bakım</div><div>{lastMaint ? d(lastMaint.doneAt ?? lastMaint.createdAt) : "Kayıt yok"}</div></div>
+          <div className="stat"><div className="l">Son bakım</div><div>{lastMaint ? <>{d(lastMaint.doneAt ?? lastMaint.createdAt)} <Link className="small" href={`/is-emirleri/${lastMaint.id}`}>#{lastMaint.orderNo}</Link></> : "Bakım işi yapılmamış"}</div></div>
           <div className="stat"><div className="l">Sonraki bakım</div><div>{openReminder ? d(openReminder.dueDate) : "Planlanmamış"}</div></div>
           <div className="stat"><div className="l">Bakım periyodu</div><div>{period ? `${period} ay — hizmet ayarından gelir` : "—"}</div></div>
           <div className="stat"><div className="l">Toplam bakım</div><div>{c.reminders.length} · {converted} hatırlatma işe dönüştü</div></div>
@@ -207,6 +218,26 @@ export default async function MusteriKarti({ params }: { params: Promise<{ id: s
           <div key={r.id}><Link href={`/kiralama/${r.id}`}>Sözleşme {r.contractNo ?? ""}</Link> · {d(r.startDate)} · {r.months} ay · {tl(r.monthlyAmount)}/ay · {r.status === "ACTIVE" ? "Aktif" : r.status === "ENDED" ? "Sona erdi" : "İptal"}</div>
         ))}
       </Card>
+
+      {showCalls ? (
+        <Card title="Arama kayıtları" id="aramalar" right={can(u, "pbx.recordings") ? <Link className="btn sm" href={`/santral/aramalar?q=${encodeURIComponent(c.phone ?? c.name)}`}>Tümü</Link> : null}>
+          {calls.length === 0 ? <Empty>Santralde bu müşteriyle arama yok.</Empty> : (
+            <Table head={["Tarih", "Yön", "Numara", "Durum", "Süre", "Kim", "Konu / not"]}>
+              {calls.map((x) => (
+                <tr key={x.id}>
+                  <td>{can(u, "pbx.recordings") ? <Link href={`/santral/aramalar/${x.id}`}>{dt(x.startedAt)}</Link> : dt(x.startedAt)}</td>
+                  <td>{x.direction === "IN" ? "Gelen" : "Giden"}</td>
+                  <td>{showPhone(x.direction === "IN" ? x.fromNumber : x.toNumber)}</td>
+                  <td>{x.answered ? <Badge kind="DONE">Cevaplandı</Badge> : <Badge kind="CANCELLED">Cevapsız</Badge>}</td>
+                  <td>{x.talkSeconds ? `${Math.floor(x.talkSeconds / 60)} dk ${x.talkSeconds % 60} sn` : "—"}</td>
+                  <td>{callUsers.find((cu) => cu.id === x.answeredByUserId)?.name ?? "—"}</td>
+                  <td>{[x.topic ? TOPIC[x.topic] : null, x.note].filter(Boolean).join(" · ") || "—"}</td>
+                </tr>
+              ))}
+            </Table>
+          )}
+        </Card>
+      ) : null}
 
       <Card title="Cihazlar" id="cihazlar">
         {c.devices.length === 0 ? <Empty>Cihaz yok</Empty> : (

@@ -1,53 +1,18 @@
 import Link from "next/link";
 import { requireUser, can } from "@/lib/auth";
-import { db } from "@/lib/db";
-import { d, normPhone, showPhone } from "@/lib/format";
-import { MENU } from "@/lib/menu";
+import { d, showPhone } from "@/lib/format";
+import { searchAll } from "@/lib/search";
 import { PageHead, Card, WoBadge, Empty } from "@/components/ui";
 
 // Detaylı arama (00-genel-iskelet.md): müşteri + iş emri, en çok 12'şer; teknisyen yalnız kendi işlerinde arar.
 export default async function AraPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const u = await requireUser();
   const q = ((await searchParams).q ?? "").trim();
-  const ph = normPhone(q);
-  const asNum = /^\d+$/.test(q) ? Number(q) : null;
-  const canCust = can(u, "customers.view");
-  const ownOnly = !can(u, "workorders.viewAll");
-  const customers = q.length >= 2 && canCust
-    ? await db.customer.findMany({
-        where: {
-          deletedAt: null,
-          OR: [
-            { name: { contains: q, mode: "insensitive" } },
-            ...(ph && ph.length >= 3 ? [{ phone: { contains: ph } }, { phone2: { contains: ph } }] : []),
-            ...(asNum ? [{ customerNo: asNum }] : []),
-            { addresses: { some: { OR: [{ district: { contains: q, mode: "insensitive" } }, { city: { contains: q, mode: "insensitive" } }] } } },
-          ],
-        },
-        include: { addresses: { where: { isPrimary: true }, take: 1 } },
-        take: 12,
-      })
-    : [];
-  const wos = q.length >= 2 && can(u, "workorders.viewAll", "workorders.own")
-    ? await db.workOrder.findMany({
-        where: {
-          ...(ownOnly ? { technicianId: u.id } : {}),
-          OR: [
-            ...(asNum ? [{ orderNo: asNum }] : []),
-            { customer: { name: { contains: q, mode: "insensitive" } } },
-            ...(ph && ph.length >= 3 ? [{ customer: { phone: { contains: ph } } }] : []),
-          ],
-        },
-        include: { customer: true, service: true },
-        orderBy: { createdAt: "desc" },
-        take: 12,
-      })
-    : [];
-  const pages = q.length >= 2 ? MENU.filter((m) => m.label.toLocaleLowerCase("tr").includes(q.toLocaleLowerCase("tr")) && (m.perms.length === 0 || can(u, ...m.perms))) : [];
+  const { customers, workOrders: wos, pages } = await searchAll(u, q, 12);
   return (
     <>
       <PageHead title={`"${q}" için tüm sonuçlar`} sub="En az 2 karakter. Telefon boşluklu ya da boşluksuz eşleşir." />
-      {pages.length ? <Card title="Sayfalar ve işlemler">{pages.map((p) => <div key={p.key}><Link href={p.href}>{p.label}</Link></div>)}</Card> : null}
+      {pages.length ? <Card title="Sayfalar ve işlemler">{pages.map((p) => <div key={p.href}><Link href={p.href}>{p.label}</Link></div>)}</Card> : null}
       <div className="grid g2">
         <Card title="Müşteriler">
           {customers.length === 0 ? (

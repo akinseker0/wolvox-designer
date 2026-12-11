@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { can, requirePerm } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { attempt, done, fail, UserError } from "@/lib/action";
-import { normPhone, optStr, parseDate, str } from "@/lib/format";
+import { normPhone, optStr, parseDate, str, dayStart } from "@/lib/format";
 import { readTableFileServer } from "@/lib/sheetReadServer";
 import { LEAD_RESULTS, PENDING } from "@/lib/lead";
 
@@ -109,7 +109,7 @@ export async function leadResult(fd: FormData) {
 async function nextLead(exceptId?: string) {
   const me = await requirePerm("leads.callOwn", "leads.manage");
   const n = await db.lead.findFirst({
-    where: { id: exceptId ? { not: exceptId } : undefined, assigneeId: me.id, OR: [{ status: "NEW" }, { status: "NO_ANSWER", lastCallAt: { lt: new Date(new Date().setHours(0, 0, 0, 0)) } }, { status: "CALLBACK", callbackAt: { lte: new Date() } }] },
+    where: { id: exceptId ? { not: exceptId } : undefined, assigneeId: me.id, OR: [{ status: "NEW" }, { status: "NO_ANSWER", lastCallAt: { lt: dayStart() } }, { status: "CALLBACK", callbackAt: { lte: new Date() } }] },
     orderBy: [{ attempts: "asc" }, { companyName: "asc" }], select: { id: true },
   });
   return n?.id ?? null;

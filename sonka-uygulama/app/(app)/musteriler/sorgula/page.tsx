@@ -10,13 +10,16 @@ import { Users, User, Building2, Wallet } from "lucide-react";
 import { Submit } from "@/components/client";
 import { deleteCustomer } from "@/app/actions/customers";
 
-export default async function MusteriListe({ searchParams }: { searchParams: Promise<CustomerFilter> }) {
+const PAGE = 200;
+
+export default async function MusteriListe({ searchParams }: { searchParams: Promise<CustomerFilter & { sayfa?: string }> }) {
   const u = await requirePerm("customers.view");
-  const f = await searchParams;
+  const { sayfa, ...f } = await searchParams;
+  const page = Math.max(1, Number(sayfa) || 1);
   const where = customerWhere(f);
   const [rows, total, corp, partners, districts, rec, st] = await Promise.all([
     db.customer.findMany({
-      where, orderBy: { customerNo: "desc" }, take: 200,
+      where, orderBy: { customerNo: "desc" }, take: PAGE, skip: (page - 1) * PAGE,
       include: {
         partner: true, addresses: { where: { isPrimary: true }, take: 1 },
         workOrders: { orderBy: { createdAt: "desc" }, take: 5, include: { service: true, technician: true } },
@@ -34,6 +37,7 @@ export default async function MusteriListe({ searchParams }: { searchParams: Pro
   const company = String(st.companyName ?? "Firma");
   const qs = new URLSearchParams(Object.entries(f).filter(([, v]) => v) as [string, string][]).toString();
   const hasFilter = qs.length > 0;
+  const pages = Math.ceil(count / PAGE);
   return (
     <>
       <PageHead title="Müşteriler" sub="Ad, telefon, müşteri no veya adresle arayın.">
@@ -57,7 +61,7 @@ export default async function MusteriListe({ searchParams }: { searchParams: Pro
         {hasFilter ? <Link className="btn" href="/musteriler/sorgula">Temizle</Link> : <button disabled type="button">Temizle</button>}
         {can(u, "customers.export") ? <a className="btn" href={`/musteriler/disa-aktar${qs ? "?" + qs : ""}`}>Excel ({count})</a> : null}
       </form>
-      <Table head={["", "ID", "Görünen ad", "Telefon", "İlçe", "Müşteri grubu", "İşlemler"]} foot={`${count} kayıt${count > rows.length ? ` (ilk ${rows.length} gösteriliyor)` : ""}`}>
+      <Table head={["", "ID", "Görünen ad", "Telefon", "İlçe", "Müşteri grubu", "İşlemler"]} foot={<>{count} kayıt{pages > 1 ? <> · Sayfa {page}/{pages} {page > 1 ? <Link href={`?${qs}${qs ? "&" : ""}sayfa=${page - 1}`}>‹ Önceki</Link> : null} {page < pages ? <Link href={`?${qs}${qs ? "&" : ""}sayfa=${page + 1}`}>Sonraki ›</Link> : null}</> : null}</>}>
         {rows.map((c) => {
           const wa = c.phone ? `https://wa.me/90${c.phone}?text=${encodeURIComponent(`Merhaba ${c.name}, ${company} olarak size ulaşmak istedik. Uygun olduğunuzda dönüş yapabilir misiniz?`)}` : null;
           return (

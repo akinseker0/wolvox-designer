@@ -1,26 +1,15 @@
 import { ILLER } from "@/lib/iller";
-import { db } from "@/lib/db";
+import { AddressSelects } from "./address-select";
 import { F } from "./ui";
 
 type Addr = { city?: string | null; district?: string | null; neighborhood?: string | null; avenue?: string | null; street?: string | null; apartmentName?: string | null; buildingNo?: string | null; floor?: string | null; apartmentNo?: string | null; addressNote?: string | null };
 
-/** Yapılandırılmış adres alanları (01-musteriler.md): İl, İlçe, Mahalle, Cadde, Sokak, Apartman adı, Bina no, Kat, Daire no, Adres tarifi. */
-export async function AddressFields({ a, prefix = "", defaultCity, required }: { a?: Addr | null; prefix?: string; defaultCity?: string; required?: boolean }) {
-  const [districts, hoods] = await Promise.all([
-    db.customerAddress.findMany({ distinct: ["district"], select: { district: true }, orderBy: { district: "asc" }, take: 300 }),
-    db.customerAddress.findMany({ where: { neighborhood: { not: null } }, distinct: ["neighborhood"], select: { neighborhood: true }, orderBy: { neighborhood: "asc" }, take: 500 }),
-  ]);
+/** Yapılandırılmış adres alanları (01-musteriler.md): İl → İlçe → Mahalle zincirli listeler, Cadde, Sokak, Apartman adı, Bina no, Kat, Daire no, Adres tarifi. */
+export function AddressFields({ a, prefix = "", defaultCity, required }: { a?: Addr | null; prefix?: string; defaultCity?: string; required?: boolean }) {
   const p = (k: string) => prefix + k;
   return (
     <div className="form-grid">
-      <F label={`İl${required ? " *" : ""}`}>
-        <select name={p("city")} defaultValue={a?.city ?? defaultCity ?? ""} required={required}>
-          <option value="">Seçin</option>
-          {ILLER.map((il) => <option key={il} value={il}>{il}</option>)}
-        </select>
-      </F>
-      <F label={`İlçe${required ? " *" : ""}`}><input name={p("district")} list="dl-ilce" defaultValue={a?.district ?? ""} required={required} /></F>
-      <F label="Mahalle"><input name={p("neighborhood")} list="dl-mahalle" defaultValue={a?.neighborhood ?? ""} /></F>
+      <AddressSelects names={{ city: p("city"), district: p("district"), neighborhood: p("neighborhood") }} iller={ILLER} init={{ city: a?.city ?? defaultCity ?? "", district: a?.district, neighborhood: a?.neighborhood }} required={required} />
       <F label="Cadde"><input name={p("avenue")} defaultValue={a?.avenue ?? ""} /></F>
       <F label="Sokak"><input name={p("street")} defaultValue={a?.street ?? ""} /></F>
       <F label="Apartman adı"><input name={p("apartmentName")} defaultValue={a?.apartmentName ?? ""} /></F>
@@ -28,8 +17,6 @@ export async function AddressFields({ a, prefix = "", defaultCity, required }: {
       <F label="Kat"><input name={p("floor")} defaultValue={a?.floor ?? ""} /></F>
       <F label="Daire no"><input name={p("apartmentNo")} defaultValue={a?.apartmentNo ?? ""} /></F>
       <F label="Adres tarifi" wide><textarea name={p("addressNote")} defaultValue={a?.addressNote ?? ""} /></F>
-      <datalist id="dl-ilce">{districts.map((x) => <option key={x.district} value={x.district} />)}</datalist>
-      <datalist id="dl-mahalle">{hoods.map((x) => <option key={x.neighborhood!} value={x.neighborhood!} />)}</datalist>
     </div>
   );
 }

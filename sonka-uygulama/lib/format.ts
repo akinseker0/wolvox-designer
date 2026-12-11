@@ -27,6 +27,13 @@ export function isoDate(v: Date | string | null | undefined): string {
   const p = new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(v));
   return p;
 }
+/** İstanbul saatine göre günün başı (00:00) ve sonu (23:59:59.999). Türkiye sabit +03:00; sunucunun saat dilimi önemsiz. */
+export function dayStart(v: Date | string = new Date()): Date {
+  return new Date(`${isoDate(v)}T00:00:00+03:00`);
+}
+export function dayEnd(v: Date | string = new Date()): Date {
+  return new Date(dayStart(v).getTime() + 86400000 - 1);
+}
 /** "2026-12-11" → İstanbul gece yarısı Date */
 export function parseDate(s: string | null | undefined): Date | null {
   if (!s) return null;
@@ -46,6 +53,14 @@ export function normPhone(p: string | null | undefined): string | null {
   let s = p.replace(/\D/g, "");
   if (s.startsWith("90") && s.length === 12) s = s.slice(2);
   if (s.startsWith("0") && s.length === 11) s = s.slice(1);
+  return s || null;
+}
+/** Aramada kısmi telefon: rakamlar; baştaki 0 ve +90 atılır (kayıtlar 5xxxxxxxxx). "0532 12" → "53212". */
+export function phoneQuery(q: string | null | undefined): string | null {
+  if (!q) return null;
+  let s = q.replace(/\D/g, "");
+  if (s.startsWith("90") && (s.length >= 12 || /^\s*\+\s*90/.test(q))) s = s.slice(2);
+  s = s.replace(/^0+/, "");
   return s || null;
 }
 export function showPhone(p: string | null | undefined): string {
@@ -75,4 +90,9 @@ export function optNum(fd: FormData, k: string): number | null {
 export function bool(fd: FormData, k: string): boolean {
   const v = fd.get(k);
   return v === "on" || v === "true" || v === "1";
+}
+/** Bitiş tarihi süzgeci: "2026-12-11" → o günün İstanbul 23:59:59.999'u */
+export function parseDateEnd(s: string | null | undefined): Date | null {
+  const d = parseDate(s);
+  return d ? new Date(d.getTime() + 86400000 - 1) : null;
 }

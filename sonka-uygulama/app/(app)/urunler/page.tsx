@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { Prisma } from "@prisma/client";
 import { requirePerm, can } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { dt, n, parseDate, qty, tl } from "@/lib/format";
+import { dt, n, parseDate, qty, tl, parseDateEnd } from "@/lib/format";
 import { MOVE_KIND, stockRefs } from "@/lib/stockView";
 import { PageHead, Card, Table, Empty, SubTabs, CATALOG_TABS } from "@/components/ui";
 import { Submit } from "@/components/client";
@@ -33,8 +33,8 @@ export default async function Urunler({ searchParams }: { searchParams: Promise<
   const sel = sp.id ? await db.product.findFirst({ where: { id: sp.id, deletedAt: null }, include: { unit: true, stockLevels: { include: { warehouse: true } } } }) : null;
   const refs = sel ? await stockRefs() : null;
   const bas = parseDate(sp.bas ?? "");
-  const bit = parseDate(sp.bit ?? "");
-  if (bit) bit.setHours(23, 59, 59, 999);
+  const bit = parseDateEnd(sp.bit ?? "");
+  
   const moves = sel ? await db.stockMovement.findMany({
     where: { productId: sel.id, ...(bas || bit ? { createdAt: { ...(bas ? { gte: bas } : {}), ...(bit ? { lte: bit } : {}) } } : {}) },
     orderBy: { createdAt: "desc" }, take: 200, include: { warehouse: true, user: { select: { name: true } } },

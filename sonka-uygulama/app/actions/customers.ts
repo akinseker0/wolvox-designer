@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { requirePerm } from "@/lib/auth";
 import { audit, diff } from "@/lib/audit";
-import { done, fail } from "@/lib/action";
+import { attempt, done, fail, failKeep } from "@/lib/action";
 import { bool, normPhone, optStr, str, parseDate, num } from "@/lib/format";
 import { readAddress } from "@/components/address";
 
@@ -37,10 +37,10 @@ async function findSimilarCustomers(phone: string | null, exceptId?: string) {
 export async function createCustomer(fd: FormData) {
   const me = await requirePerm("customers.edit");
   const f = customerFields(fd);
-  if (!f.name) return fail("Ad soyad / unvan zorunlu");
-  if (!str(fd, "partnerId")) return fail("Müşteri grubunu seçin");
+  if (!f.name) return failKeep("Ad soyad / unvan zorunlu", fd);
+  if (!str(fd, "partnerId")) return failKeep("Müşteri grubunu seçin", fd);
   const dup = await findSimilarCustomers(f.phone);
-  if (dup && !bool(fd, "allowDuplicate")) return fail(`Bu telefon "${dup.name}" müşterisinde kayıtlı. Yine de kaydetmek için "Aynı telefonla kaydet" kutusunu işaretleyin.`);
+  if (dup && !bool(fd, "allowDuplicate")) return failKeep(`Bu telefon "${dup.name}" müşterisinde kayıtlı. Yine de kaydetmek için "Aynı telefonla kaydet" kutusunu işaretleyin.`, fd);
   const addr = readAddress(fd);
   const deviceName = optStr(fd, "deviceName");
   const c = await db.$transaction(async (tx) => {
@@ -66,9 +66,9 @@ export async function updateCustomer(fd: FormData) {
   const id = str(fd, "id");
   const before = await db.customer.findUniqueOrThrow({ where: { id }, include: { addresses: { where: { isPrimary: true } } } });
   const f = customerFields(fd);
-  if (!f.name) return fail("Ad soyad / unvan zorunlu");
+  if (!f.name) return failKeep("Ad soyad / unvan zorunlu", fd);
   const dup = await findSimilarCustomers(f.phone, id);
-  if (dup && !bool(fd, "allowDuplicate")) return fail(`Bu telefon "${dup.name}" müşterisinde kayıtlı. Yine de kaydetmek için "Aynı telefonla kaydet" kutusunu işaretleyin.`);
+  if (dup && !bool(fd, "allowDuplicate")) return failKeep(`Bu telefon "${dup.name}" müşterisinde kayıtlı. Yine de kaydetmek için "Aynı telefonla kaydet" kutusunu işaretleyin.`, fd);
   const addr = readAddress(fd);
   const addrId = await db.$transaction(async (tx) => {
     await tx.customer.update({ where: { id }, data: f });
@@ -87,19 +87,29 @@ export async function updateCustomer(fd: FormData) {
   return done("Müşteri güncellendi", `/musteriler/${id}`);
 }
 
-/** İş emri veya satışı olan müşteri silinemez; cihaz, adres, not, bakım hatırlatması ve görevler birlikte silinir. */
+/** İş emri, satış, kiralama, proje, teklif, fatura veya ödeme linki olan müşteri silinemez (para ve belge bütünlüğü).
+ *  Cihaz, adres, not, bakım hatırlatması, görev ve arama listesi kayıtları birlikte silinir; santral aramaları ve SMS geçmişi
+ *  numarayla kalır, yalnız müşteri bağı kaldırılır. */
 export async function deleteCustomer(fd: FormData) {
   const me = await requirePerm("customers.delete");
   const id = str(fd, "id");
-  const c = await db.customer.findUniqueOrThrow({ where: { id }, include: { _count: { select: { workOrders: true, sales: true, rentals: true, projects: true } } } });
-  if (c._count.workOrders || c._count.sales || c._count.rentals || c._count.projects) {
-    return fail("İş emri, satış, kiralama veya projesi olan müşteri silinemez (kasa ve hakediş bütünlüğü).");
-  }
-  await db.$transaction([
-    db.maintenanceReminder.deleteMany({ where: { customerId: id } }),
-    db.task.deleteMany({ where: { customerId: id } }),
-    db.customer.delete({ where: { id } }),
-  ]);
+  const c = await db.customer.findUnique({ where: { id }, include: { _count: { select: { workOrders: true, sales: true, rentals: true, projects: true, quotes: true, invoices: true, paymentLinks: true } } } });
+  if (!c || c.deletedAt) return fail("Müşteri bulunamadı");
+  const k = c._count;
+  const why = [k.workOrders && `${k.workOrders} iş emri`, k.sales && `${k.sales} satış`, k.rentals && `${k.rentals} kiralama`, k.projects && `${k.projects} proje`, k.quotes && `${k.quotes} teklif`, k.invoices && `${k.invoices} fatura`, k.paymentLinks && `${k.paymentLinks} ödeme linki`].filter(Boolean);
+  if (why.length) return fail(`Bu müşterinin ${why.join(", ")} kaydı var; silinemez (kasa, belge ve hakediş bütünlüğü).`);
+  await attempt(async () => {
+    await db.$transaction([
+      db.maintenanceReminder.deleteMany({ where: { customerId: id } }),
+      db.task.deleteMany({ where: { customerId: id } }),
+      db.callTask.deleteMany({ where: { customerId: id } }),
+      db.call.updateMany({ where: { customerId: id }, data: { customerId: null } }),
+      db.clickToCall.updateMany({ where: { customerId: id }, data: { customerId: null } }),
+      db.smsLog.updateMany({ where: { customerId: id }, data: { customerId: null } }),
+      db.lead.updateMany({ where: { customerId: id }, data: { customerId: null } }),
+      db.customer.delete({ where: { id } }),
+    ]);
+  });
   await audit(me, "DELETE", "Customer", { entityId: id, label: c.name, customerId: id });
   return done("Müşteri silindi", "/musteriler/sorgula");
 }

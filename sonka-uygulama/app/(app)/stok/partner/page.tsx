@@ -1,6 +1,6 @@
 import { requirePerm } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { dt, n, parseDate, qty } from "@/lib/format";
+import { dt, n, parseDate, qty, parseDateEnd } from "@/lib/format";
 import { MOVE_KIND, stockRefs } from "@/lib/stockView";
 import { PageHead, Card, Stat, Table, Empty, SubTabs, STOCK_TABS } from "@/components/ui";
 
@@ -14,8 +14,8 @@ export default async function PartnerStok({ searchParams }: { searchParams: Prom
   const pid = sp.partner ?? refs.partners[0]?.id;
   const partner = refs.partners.find((p) => p.id === pid);
   const bas = parseDate(sp.bas ?? "");
-  const bit = parseDate(sp.bit ?? "");
-  if (bit) bit.setHours(23, 59, 59, 999);
+  const bit = parseDateEnd(sp.bit ?? "");
+  
   const range = bas || bit ? { createdAt: { ...(bas ? { gte: bas } : {}), ...(bit ? { lte: bit } : {}) } } : {};
   const own = { owner: "PARTNER" as const, ownerPartnerId: pid };
   const [incoming, used, loaned, now, moves, levels] = partner ? await Promise.all([

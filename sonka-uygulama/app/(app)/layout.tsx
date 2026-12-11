@@ -4,9 +4,11 @@ import { BookOpen, MapPin, Palette, LogOut, PanelLeft, Search } from "lucide-rea
 import { requireUser, can } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { MENU, applyMenuLayout, type MenuOverride } from "@/lib/menu";
-import { n } from "@/lib/format";
+import { n, dayEnd } from "@/lib/format";
 import { getSetting } from "@/lib/settings";
-import { Flash, OpenTabs, SearchHotkey, AutoSubmitSelect } from "@/components/client";
+import { allowedPages } from "@/lib/search";
+import { Flash, OpenTabs, AutoSubmitSelect } from "@/components/client";
+import { CommandPalette, type PaletteItem } from "@/components/command-palette";
 import { SideNav } from "@/components/sidenav";
 import { LocationReporter } from "@/components/location-reporter";
 import { LiveCall } from "@/components/live-call";
@@ -16,7 +18,7 @@ export const dynamic = "force-dynamic";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const u = await requireUser();
-  const [rate, counts, brand, layout, pbxOn] = await Promise.all([
+  const [rate, counts, brand, layout, pbxOn, taskCount] = await Promise.all([
     db.exchangeRate.findFirst({ orderBy: { date: "desc" } }),
     can(u, "workorders.viewAll")
       ? db.workOrder.groupBy({ by: ["status"], _count: true, where: { status: { in: ["CENTER", "ASSIGNED", "POSTPONED"] } } })
@@ -24,18 +26,28 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     getSetting<string>("companyName", "Teknik Servis"),
     getSetting<MenuOverride[] | null>("menu.layout", null),
     can(u, "pbx.recordings", "pbx.clickToCall") ? db.pbxSetting.count({ where: { isActive: true, webhookSecret: { not: null } } }) : Promise.resolve(0),
+    can(u, "tasks.own", "tasks.all") ? db.task.count({ where: { assignedToId: u.id, status: "OPEN", dueAt: { lte: dayEnd() } } }) : Promise.resolve(0),
   ]);
   const openCount = counts.reduce((s, c) => s + c._count, 0);
   const menu = applyMenuLayout(MENU.filter((m) => m.perms.length === 0 || can(u, ...m.perms)), layout);
+  const quick: PaletteItem[] = [
+    ...(can(u, "customers.edit") ? [{ href: "/musteriler/yeni", label: "Yeni müşteri" }] : []),
+    ...(can(u, "workorders.create") ? [{ href: "/is-emirleri/yeni", label: "İş emri oluştur" }] : []),
+    ...(can(u, "tasks.own", "tasks.all") ? [{ href: "/gorevler", label: "Görevlerim" }] : []),
+    ...(can(u, "quotes.manage") ? [{ href: "/teklifler/yeni", label: "Yeni teklif" }] : []),
+    ...(can(u, "sales.pos") ? [{ href: "/satis/yeni", label: "Yeni satış" }] : []),
+    ...(can(u, "customers.view") ? [{ href: "/musteriler/sorgula", label: "Müşteri sorgula" }] : []),
+  ];
+  const modules: PaletteItem[] = allowedPages(u).filter((p) => p.label === p.group).map((p) => ({ href: p.href, label: p.label }));
   const initial = (u.name || "?").trim().charAt(0).toLocaleUpperCase("tr");
 
   return (
     <div className="app-shell">
       <script dangerouslySetInnerHTML={{ __html: `document.body.className='skin-${u.uiSkin}'` }} />
-      <SearchHotkey />
+      <CommandPalette quick={quick} modules={modules} />
       {can(u, "staff.technician") && !u.impersonatorId ? <LocationReporter /> : null}
       {pbxOn ? <LiveCall /> : null}
-      <Suspense><SideNav items={menu} counts={{ workorders: openCount }} brand={brand} /></Suspense>
+      <Suspense><SideNav items={menu} counts={{ workorders: openCount, tasks: taskCount }} brand={brand} /></Suspense>
       <div className="main">
         {u.impersonatorId ? (
           <div className="imp">

@@ -1,5 +1,5 @@
 import "server-only";
-import { headers } from "next/headers";
+import { headers, cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 
@@ -29,6 +29,30 @@ function withParam(path: string, k: string, v: string) {
 /** Hata mesajıyla geldiği sayfaya döner. */
 export async function fail(msg: string, path?: string): Promise<never> {
   redirect(withParam(path ?? (await backPath()), "hata", msg));
+}
+
+const DRAFT = "sonka_taslak";
+
+/** Hata mesajıyla döner ve formda yazılanları kısa ömürlü bir çerezde saklar; sayfa formDraft() ile geri doldurur. */
+export async function failKeep(msg: string, fd: FormData, path?: string): Promise<never> {
+  const vals: Record<string, string> = {};
+  for (const [k, v] of fd.entries()) {
+    if (typeof v !== "string" || k.startsWith("$ACTION") || k in vals) continue;
+    vals[k] = v.slice(0, 1000);
+  }
+  let enc = encodeURIComponent(JSON.stringify(vals));
+  // Çerez sınırı (~4 KB): sığmazsa uzun alanlardan başlayarak bırak
+  const keys = Object.keys(vals).sort((a, b) => vals[b].length - vals[a].length);
+  while (enc.length > 3500 && keys.length) { delete vals[keys.shift()!]; enc = encodeURIComponent(JSON.stringify(vals)); }
+  (await cookies()).set(DRAFT, enc, { httpOnly: true, sameSite: "lax", path: "/", maxAge: 120 });
+  return fail(msg, path);
+}
+
+/** failKeep ile saklanan form değerleri (yalnız ?hata ile dönülen sayfada kullanın). */
+export async function formDraft(): Promise<Record<string, string> | undefined> {
+  const raw = (await cookies()).get(DRAFT)?.value;
+  if (!raw) return undefined;
+  try { const v = JSON.parse(decodeURIComponent(raw)); return v && typeof v === "object" ? v : undefined; } catch { return undefined; }
 }
 
 /** Başarı: sayfayı tazeler, isteğe bağlı mesajla yönlendirir. */
