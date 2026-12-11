@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { can, requirePerm } from "@/lib/auth";
 import { isoDate, parseDate, tl } from "@/lib/format";
-import { addDays, dayStart, FIN_TABS } from "@/lib/finance";
+import { addDays, dayStart, finTabs } from "@/lib/finance";
 import { dailyCash } from "@/lib/dailyCash";
 import { PageHead, Card, SubTabs, Stat, Table } from "@/components/ui";
 
@@ -20,7 +20,7 @@ export default async function GunlukKasa({ searchParams }: { searchParams: Promi
       <PageHead title="Günlük kasa raporu" sub={`${label} · teknisyenlerin topladığı nakit, merkeze teslim ettiği ve elinde kalan.`}>
         {can(u, "finance.export") ? <a className="btn" href={`/finans/gunluk-kasa/disa-aktar?tarih=${key}`}>Excel&apos;e aktar</a> : null}
       </PageHead>
-      <SubTabs items={FIN_TABS} active="/finans/gunluk-kasa" />
+      <SubTabs items={finTabs(u)} active="/finans/gunluk-kasa" />
       <div className="inline" style={{ marginBottom: 12 }}>
         <Link className="btn sm" href={`/finans/gunluk-kasa?tarih=${isoDate(addDays(day, -1))}`}>‹ Önceki gün</Link>
         <form className="inline" action="/finans/gunluk-kasa"><input type="date" name="tarih" defaultValue={key} /><button className="sm">Göster</button></form>

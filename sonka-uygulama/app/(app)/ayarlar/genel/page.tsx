@@ -78,6 +78,13 @@ export default async function GenelAyarlar() {
                 <F label="Teklif geçerlilik süresi (gün)"><input type="number" min={1} name="quoteValidDays" defaultValue={v("quoteValidDays") || 15} /></F>
                 <F label="Teklif koşulları (her teklifin altına)" wide><textarea name="quoteTerms" rows={4} defaultValue={v("quoteTerms")} /></F>
               </div>
+              <h3>Alt bilgi bağlantıları</h3>
+              <p className="small muted">Her sayfanın altında görünür. Boş bırakılan bağlantı gösterilmez.</p>
+              <div className="form-grid">
+                <F label="Destek bağlantısı"><input name="footerSupportUrl" defaultValue={v("footerSupportUrl")} placeholder="https://" /></F>
+                <F label="Yazılımcı adı"><input name="footerDeveloperName" defaultValue={v("footerDeveloperName")} /></F>
+                <F label="Yazılımcı bağlantısı"><input name="footerDeveloperUrl" defaultValue={v("footerDeveloperUrl")} placeholder="https://" /></F>
+              </div>
               <div style={{ marginTop: 10 }}><Submit className="primary">Kaydet</Submit></div>
             </Card>
           </form>

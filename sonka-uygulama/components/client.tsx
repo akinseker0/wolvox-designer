@@ -156,3 +156,14 @@ export function CopyButton({ text, label = "Kopyala" }: { text: string; label?: 
     </button>
   );
 }
+
+/** Masaüstünde sol menüyü gizler/gösterir; seçim tarayıcıda kalır. Mobilde düğme görünmez. */
+export function MenuToggle({ children }: { children: ReactNode }) {
+  function toggle() {
+    const el = document.documentElement;
+    const hidden = el.dataset.nav === "hidden";
+    if (hidden) delete el.dataset.nav; else el.dataset.nav = "hidden";
+    try { localStorage.setItem("sonka_nav", hidden ? "" : "hidden"); } catch {}
+  }
+  return <button type="button" className="hb nav-toggle" title="Menüyü gizle / göster" aria-label="Menüyü gizle veya göster" onClick={toggle}>{children}</button>;
+}

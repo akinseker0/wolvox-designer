@@ -367,3 +367,8 @@ td.c, th.c { text-align: center; }
 .row-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
 .restore-report { margin-top: 12px; display: grid; gap: 10px; justify-items: start; }
 .restore-report .tbl-wrap { width: 100%; }
+/* Masaüstü menü düğmesi: yalnız geniş ekranda; mobil davranışı değişmez */
+@media (min-width: 901px) { html[data-nav="hidden"] .app-shell { grid-template-columns: 1fr; } html[data-nav="hidden"] .app-sidebar { display: none; } }
+@media (max-width: 900px) { .app-header .nav-toggle { display: none; } }
+.app-footer a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.app-footer .sep { margin: 0 6px; opacity: .6; }

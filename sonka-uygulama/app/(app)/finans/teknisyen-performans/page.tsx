@@ -1,7 +1,7 @@
 import { requirePerm } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { n, tl } from "@/lib/format";
-import { addDays, FIN_TABS } from "@/lib/finance";
+import { addDays, finTabs } from "@/lib/finance";
 import { dateRange } from "@/lib/range";
 import { EVENT } from "@/lib/wo";
 import { PageHead, Card, SubTabs, Table, Empty } from "@/components/ui";
@@ -9,7 +9,7 @@ import { PageHead, Card, SubTabs, Table, Empty } from "@/components/ui";
 const dur = (ms: number) => { const h = ms / 3600000; return h < 24 ? `${h.toFixed(1).replace(".", ",")} saat` : `${(h / 24).toFixed(1).replace(".", ",")} gün`; };
 
 export default async function TeknisyenPerformans({ searchParams }: { searchParams: Promise<{ bas?: string; bit?: string }> }) {
-  await requirePerm("finance.reports");
+  const u = await requirePerm("finance.reports");
   const sp = await searchParams;
   const r = dateRange(sp.bas, sp.bit);
   const wos = await db.workOrder.findMany({
@@ -42,7 +42,7 @@ export default async function TeknisyenPerformans({ searchParams }: { searchPara
   return (
     <>
       <PageHead title="Teknisyen performansı" sub="Seçilen aralıkta bitirilen işler. Süre: teknisyene atandığı andan işi bitirdiği ana kadar. Tekrar gelen: aynı müşteriye 30 gün içinde yeniden iş açılması." />
-      <SubTabs items={FIN_TABS} active="/finans/teknisyen-performans" />
+      <SubTabs items={finTabs(u)} active="/finans/teknisyen-performans" />
       <Card>
         <form className="inline" action="/finans/teknisyen-performans">
           <label className="f">Başlangıç<input type="date" name="bas" defaultValue={r.bas} /></label>

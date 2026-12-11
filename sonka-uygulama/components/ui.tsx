@@ -79,3 +79,5 @@ export function SubTabs({ items, active }: { items: [string, string][]; active: 
 }
 export const CATALOG_TABS: [string, string][] = [["/urunler", "Ürün listesi"], ["/urunler/kategoriler", "Kategoriler"], ["/urunler/markalar", "Markalar"], ["/urunler/birimler", "Birimler"], ["/urunler/hizmetler", "Hizmetler"], ["/urunler/doviz-kuru", "Dolar kuru"]];
 export const STOCK_TABS: [string, string][] = [["/stok", "Stok durumu"], ["/stok/depolar", "Depolar"], ["/stok/toplu", "Toplu giriş / Excel"], ["/stok/hareketler", "Hareketler"], ["/stok/partner", "Partner stoğu"], ["/stok/eksi", "Eksi stok / ödünç"]];
+/** Stok sekmeleri: yalnız stock.manage olmayanlarda yönetim sayfaları gizlenir. */
+export const stockTabs = (manage: boolean): [string, string][] => STOCK_TABS.filter(([h]) => manage || !["/stok/depolar", "/stok/toplu", "/stok/eksi"].includes(h));

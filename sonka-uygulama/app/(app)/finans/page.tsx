@@ -4,7 +4,7 @@ import { requireUser, can } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { n, tl } from "@/lib/format";
 import { receivables } from "@/lib/ledger";
-import { allBalances, CASHBOX_TYPE, FIN_TABS, monthBounds, monthKey, pendingEarnings } from "@/lib/finance";
+import { allBalances, CASHBOX_TYPE, finTabs, monthBounds, monthKey, pendingEarnings } from "@/lib/finance";
 import { PageHead, Card, Stat, Table, Empty, SubTabs } from "@/components/ui";
 
 export default async function FinansOzet() {
@@ -37,7 +37,7 @@ export default async function FinansOzet() {
         <Link className="btn" href="/finans/kasalar">Kasa detayı</Link>
         {can(u, "finance.receivables", "workorders.collect") ? <Link className="btn primary" href="/finans/alacaklar">Tahsilat al</Link> : null}
       </PageHead>
-      <SubTabs items={FIN_TABS} active="/finans" />
+      <SubTabs items={finTabs(u)} active="/finans" />
       <div className="grid g3" style={{ marginBottom: 8 }}>
         <Stat color="blue" label="Merkez kasa (nakit)" value={tl(sum("CENTER", "CASH"))} href="/finans/kasalar" />
         <Stat color="aqua" label="Bankalar (kart + havale)" value={tl(bankTotal)} href="/finans/kasalar" />

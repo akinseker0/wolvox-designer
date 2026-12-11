@@ -2,7 +2,7 @@ import Link from "next/link";
 import { can, requirePerm } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { d, isoDate, tl } from "@/lib/format";
-import { addDays, dayStart, FIN_TABS } from "@/lib/finance";
+import { addDays, dayStart, finTabs } from "@/lib/finance";
 import { receivables } from "@/lib/ledger";
 import { getSetting } from "@/lib/settings";
 import { companyInfo } from "@/lib/quoteData";
@@ -61,7 +61,7 @@ export default async function Alacaklar({ searchParams }: { searchParams: Promis
   return (
     <>
       <PageHead title="Müşteri alacakları" sub="Teknisyen işi kapatırken kalem toplamından az aldıysa kalan tutar burada durur." />
-      <SubTabs items={FIN_TABS} active="/finans/alacaklar" />
+      <SubTabs items={finTabs(u)} active="/finans/alacaklar" />
       <div className="grid g3" style={{ marginBottom: 14 }}>
         <Stat color="red" label="Toplam müşteri alacağı" value={tl(rec.total)} />
         <Stat color="orange" label={`Ödeme sözü geçmiş · ${late.length} iş`} value={tl(sum(late))} />

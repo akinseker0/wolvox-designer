@@ -1,16 +1,16 @@
-import { requirePerm } from "@/lib/auth";
+import { can, requirePerm } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { dt, n, parseDate, qty, parseDateEnd } from "@/lib/format";
 import { MOVE_KIND, stockRefs } from "@/lib/stockView";
 import Link from "next/link";
-import { PageHead, Card, Stat, Table, Empty, SubTabs, STOCK_TABS } from "@/components/ui";
+import { PageHead, Card, Stat, Table, Empty, SubTabs, stockTabs } from "@/components/ui";
 import { partnerStockReport } from "@/lib/partnerStock";
 
 type SP = { partner?: string; bas?: string; bit?: string };
 
 /** Partnerin gönderdiği ürünler: kaç geldi, kime verildi, kim kullandı, şu an kimde */
 export default async function PartnerStok({ searchParams }: { searchParams: Promise<SP> }) {
-  await requirePerm("stock.viewAll", "stock.manage");
+  const u = await requirePerm("stock.viewAll", "stock.manage");
   const sp = await searchParams;
   const refs = await stockRefs();
   const pid = sp.partner ?? refs.partners[0]?.id;
@@ -36,7 +36,7 @@ export default async function PartnerStok({ searchParams }: { searchParams: Prom
       <PageHead title="Partner stoğu" sub="Partnerin gönderdiği ürünler: kaç geldi, hangi depoya / teknisyene verildi, kim kullandı, şu an kimde.">
         {partner ? <a className="btn" href={`/stok/partner/disa-aktar?partner=${partner.id}`}>Excel&apos;e aktar</a> : null}
       </PageHead>
-      <SubTabs items={STOCK_TABS} active="/stok/partner" />
+      <SubTabs items={stockTabs(can(u, "stock.manage"))} active="/stok/partner" />
       <Card>
         <form className="inline" action="/stok/partner">
           <label className="f">Partner<select name="partner" defaultValue={pid}>{refs.partners.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>

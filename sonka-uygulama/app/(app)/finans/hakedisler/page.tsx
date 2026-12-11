@@ -2,7 +2,7 @@ import Link from "next/link";
 import { can, requirePerm } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { d, n, tl } from "@/lib/format";
-import { FIN_TABS, monthBounds, monthLabel, payoutSources, validMonth } from "@/lib/finance";
+import { finTabs, monthBounds, monthLabel, payoutSources, validMonth } from "@/lib/finance";
 import { EARNING_TYPE, earningList } from "@/lib/earningQuery";
 import { PageHead, Card, SubTabs, Stat, Table, Empty, Badge } from "@/components/ui";
 import { Submit } from "@/components/client";
@@ -49,7 +49,7 @@ export default async function Hakedisler({ searchParams }: { searchParams: Promi
         {all && can(u, "earnings.pay") ? <Link className="btn" href="/finans/hakedisler/yukle">Excel&apos;den yükle</Link> : null}
         {all && can(u, "finance.export") ? <a className="btn" href={`/finans/hakedisler/disa-aktar?month=${month}`}>Excel&apos;e aktar</a> : null}
       </PageHead>
-      {can(u, "finance.summary", "finance.allCash", "finance.receivables") ? <SubTabs items={FIN_TABS} active="/finans/hakedisler" /> : null}
+      {can(u, "finance.summary", "finance.allCash", "finance.receivables") ? <SubTabs items={finTabs(u)} active="/finans/hakedisler" /> : null}
       <div className="inline" style={{ marginBottom: 12, flexWrap: "wrap" }}>
         <Link className="btn sm" href={qs({ month: b.prev })}>‹</Link><b>{monthLabel(month)}</b><Link className="btn sm" href={qs({ month: b.next })}>›</Link>
         <span className="pills">

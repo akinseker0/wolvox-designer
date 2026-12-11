@@ -4,7 +4,7 @@ import type { PaymentMethod } from "@prisma/client";
 import { can, requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { d, isoDate, n, tl } from "@/lib/format";
-import { balanceBefore, CASHBOX_TYPE, FIN_TABS, period, periodQs, rangeWhere } from "@/lib/finance";
+import { balanceBefore, CASHBOX_TYPE, finTabs, period, periodQs, rangeWhere } from "@/lib/finance";
 import { receivables } from "@/lib/ledger";
 import { PageHead, Card, SubTabs, Table, Empty } from "@/components/ui";
 import { Submit } from "@/components/client";
@@ -57,7 +57,7 @@ export default async function KasaDetay({ params, searchParams }: { params: Prom
       <PageHead title={box.name} sub={`${owner} · Kasada ${tl(bal())}`}>
         {can(u, "finance.allCash") ? <Link className="btn" href={qs ? `/finans/kasalar?${qs}` : "/finans/kasalar"}>Tüm kasalar</Link> : null}
       </PageHead>
-      {can(u, "finance.allCash") ? <SubTabs items={FIN_TABS} active="/finans/kasalar" /> : null}
+      {can(u, "finance.allCash") ? <SubTabs items={finTabs(u)} active="/finans/kasalar" /> : null}
 
       {box.type === "TECHNICIAN" ? (
         <Card title="Nakit">

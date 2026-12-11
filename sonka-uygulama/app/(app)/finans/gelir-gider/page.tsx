@@ -2,7 +2,7 @@ import Link from "next/link";
 import { requirePerm } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { d, isoDate, n, tl } from "@/lib/format";
-import { dayStart, FIN_TABS, monthBounds, monthKey, monthLabel, payoutSources, validMonth } from "@/lib/finance";
+import { dayStart, finTabs, monthBounds, monthKey, monthLabel, payoutSources, validMonth } from "@/lib/finance";
 import { profit } from "@/lib/profit";
 import { itemCost, itemIncome } from "@/lib/project";
 import { PageHead, Card, SubTabs, Stat, Table, Empty } from "@/components/ui";
@@ -15,7 +15,7 @@ const INC_SUGGEST = ["Kira geliri", "Teşvik", "Faiz geliri", "Diğer gelir"];
 type Item = Awaited<ReturnType<typeof db.ledgerItem.findMany>>[number];
 
 export default async function GelirGider({ searchParams }: { searchParams: Promise<{ ay?: string }> }) {
-  await requirePerm("finance.incomeExpense");
+  const u = await requirePerm("finance.incomeExpense");
   const sp = await searchParams;
   const month = validMonth(sp.ay);
   const b = monthBounds(month);
@@ -95,7 +95,7 @@ export default async function GelirGider({ searchParams }: { searchParams: Promi
   return (
     <>
       <PageHead title="Gelir / Gider" sub="İşlerden ve satışlardan net kâra bu ayın proje kârı ve iş dışı gelirler eklenir; kira, elektrik, su, Bağ-Kur, fatura, ek maaş gibi giderler düşülür. Ödenmemiş gider borç, tahsil edilmemiş gelir alacak görünür." />
-      <SubTabs items={FIN_TABS} active="/finans/gelir-gider" />
+      <SubTabs items={finTabs(u)} active="/finans/gelir-gider" />
       <datalist id="sug-EXPENSE">{EXP_SUGGEST.map((s) => <option key={s} value={s} />)}</datalist>
       <datalist id="sug-INCOME">{INC_SUGGEST.map((s) => <option key={s} value={s} />)}</datalist>
       <div className="inline" style={{ marginBottom: 12 }}>

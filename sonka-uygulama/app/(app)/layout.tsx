@@ -5,12 +5,12 @@ import { MapPin, Palette, LogOut, PanelLeft, Search } from "lucide-react";
 import { GuideLink } from "@/components/guide-link";
 import { requireUser, can } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { MENU, applyMenuLayout, type MenuOverride } from "@/lib/menu";
+import { applyMenuLayout, menuFor, type MenuOverride } from "@/lib/menu";
 import { n, dayEnd } from "@/lib/format";
-import { getSetting } from "@/lib/settings";
+import { getSetting, getSettings } from "@/lib/settings";
 import { lateCallbackCount } from "@/lib/pbx";
 import { allowedPages } from "@/lib/search";
-import { Flash, OpenTabs, AutoSubmitSelect } from "@/components/client";
+import { Flash, OpenTabs, AutoSubmitSelect, MenuToggle } from "@/components/client";
 import { CommandPalette, type PaletteItem } from "@/components/command-palette";
 import { SideNav } from "@/components/sidenav";
 import { LocationReporter } from "@/components/location-reporter";
@@ -23,7 +23,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const u = await requireUser();
   // Partner rolü yalnız kendi ekranını kullanır (14-partnerler.md "Partner ekranı")
   if (u.roleCode === "PARTNER" && u.partnerId) redirect("/ortak");
-  const [rate, counts, brand, layout, pbxOn, taskCount] = await Promise.all([
+  const [rate, counts, brand, layout, pbxOn, taskCount, foot] = await Promise.all([
     db.exchangeRate.findFirst({ orderBy: { date: "desc" } }),
     can(u, "workorders.viewAll")
       ? db.workOrder.groupBy({ by: ["status"], _count: true, where: { status: { in: ["CENTER", "ASSIGNED", "POSTPONED"] } } })
@@ -32,10 +32,14 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     getSetting<MenuOverride[] | null>("menu.layout", null),
     can(u, "pbx.recordings", "pbx.clickToCall") ? db.pbxSetting.count({ where: { isActive: true, webhookSecret: { not: null } } }) : Promise.resolve(0),
     can(u, "tasks.own", "tasks.all") ? db.task.count({ where: { assignedToId: u.id, status: "OPEN", dueAt: { lte: dayEnd() } } }) : Promise.resolve(0),
+    getSettings(["footerSupportUrl", "footerDeveloperName", "footerDeveloperUrl"]),
   ]);
+  const safeUrl = (x: unknown) => (typeof x === "string" && /^https?:\/\//i.test(x) ? x : "");
+  const supportUrl = safeUrl(foot.footerSupportUrl), devUrl = safeUrl(foot.footerDeveloperUrl);
+  const devName = typeof foot.footerDeveloperName === "string" ? foot.footerDeveloperName : "";
   const lateCallbacks = can(u, "pbx.recordings", "pbx.clickToCall") && (await db.pbxSetting.count({ where: { isActive: true } })) ? await lateCallbackCount() : 0;
   const openCount = counts.reduce((s, c) => s + c._count, 0);
-  const menu = applyMenuLayout(MENU.filter((m) => m.perms.length === 0 || can(u, ...m.perms)), layout);
+  const menu = applyMenuLayout(menuFor((p) => can(u, ...p)), layout);
   const quick: PaletteItem[] = [
     ...(can(u, "customers.edit") ? [{ href: "/musteriler/yeni", label: "Yeni müşteri" }] : []),
     ...(can(u, "workorders.create") ? [{ href: "/is-emirleri/yeni", label: "İş emri oluştur" }] : []),
@@ -49,7 +53,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <div className="app-shell">
-      <script dangerouslySetInnerHTML={{ __html: `document.body.className='skin-${u.uiSkin}'` }} />
+      <script dangerouslySetInnerHTML={{ __html: `document.body.className='skin-${u.uiSkin}';try{if(localStorage.getItem('sonka_nav')==='hidden')document.documentElement.dataset.nav='hidden'}catch(e){}` }} />
       <CommandPalette quick={quick} modules={modules} />
       {can(u, "staff.technician") && !u.impersonatorId ? <LocationReporter /> : null}
       {pbxOn ? <LiveCall /> : null}
@@ -62,7 +66,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </div>
         ) : null}
         <header className="app-header noprint">
-          <span className="hb" aria-hidden><PanelLeft size={18} /></span>
+          <MenuToggle><PanelLeft size={18} /></MenuToggle>
           <form className="app-search" action="/ara" method="get">
             <Search size={15} className="si" />
             <input id="genel-arama" name="q" placeholder="Müşteri, iş emri veya işlem ara..." minLength={2} />
@@ -92,7 +96,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <Suspense><Flash /></Suspense>
           {children}
         </main>
-        <footer className="app-footer noprint">Teknik servis yönetimi · Sonka kopyası</footer>
+        <footer className="app-footer noprint">
+          <span>{brand} · Teknik servis yönetimi</span>
+          <span className="sep">·</span><Link href="/ayarlar/kilavuz">Kılavuz</Link>
+          {supportUrl ? <><span className="sep">·</span><a href={supportUrl} target="_blank" rel="noopener noreferrer">Destek</a></> : null}
+          {devName || devUrl ? <><span className="sep">·</span>{devUrl ? <a href={devUrl} target="_blank" rel="noopener noreferrer">{devName || "Yazılımcı"}</a> : <span>{devName}</span>}</> : null}
+        </footer>
       </div>
     </div>
   );
