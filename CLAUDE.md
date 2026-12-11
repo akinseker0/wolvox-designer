@@ -57,6 +57,15 @@ npm run build && npm start  # üretim
 ```
 Windows kurulumu, cPanel, zamanlayıcı ve yedekleme adımları `sonka-uygulama/README.md`'de.
 
+### Demo modu (PostgreSQL kurmadan)
+`npm run demo` veya Windows'ta `demo-baslat.bat` (çift tıklama). `scripts/demo.mjs`:
+gömülü PostgreSQL'i (`embedded-postgres`, yalnız devDependency; standalone sunucu paketine girmez) `.demo/veritabani`'nda kurar,
+rastgele ayarları `.demo/ayarlar.json`'a yazar (`.env`'e dokunmaz), `prisma db push` yapar, ilk açılışta `prisma/seed.ts` (SEED_DEMO=1)
+ve `prisma/demo-veri.ts`'i (uydurma müşteri, iş emri, stok, tahsilat, teklif) yükler, kod değiştiyse `next build` alır ve
+`next start -H 127.0.0.1` ile açar. Zamanlayıcı ve konum araması demo'da kapalı. `--sifirla` baştan kurar, `--derle` yeniden derler.
+Demo verisine yeni modül eklenirse `prisma/demo-veri.ts`'e de örnek kayıt ekle; para ve stok yine hareket kaydıyla yazılır.
+`next build` `.next`'i ezer: aynı klasörde `next dev` açıksa demoyu başka bir kopyada dene.
+
 ### Veritabanı değişikliği (sırası önemli)
 1. `prisma/schema.prisma`'yı düzenle.
 2. `npm run -s db:adim -- <kisa-ad>` → `prisma/sql/NNNN_<kisa-ad>.sql` adım dosyası yazılır ve şema `prisma/sql/son-sema.prisma`'ya kopyalanır.
@@ -75,8 +84,8 @@ app/*-pdf, servis-formu   Yazdırma / PDF sayfaları
 components/               ui.tsx (Card, Table, F, Stat, Badge, PageHead), client.tsx (Submit, TrackedLink...), sidenav.tsx
 lib/                      İş mantığı: auth, perms (yetki listesi), menu, audit, settings, fx (kur), invoice, sale, wo,
                           finance, ledger, pay/ (ödeme sağlayıcıları), sms/ (SMS sağlayıcıları), pbx (santral), jobs (zamanlayıcı)
-prisma/                   schema.prisma (77 model), seed.ts, sql/ (canlı için adım adım SQL)
-scripts/                  act.mjs (form testi), tok.mjs (oturum token), smoke.mjs (duman testi), db-adim.mjs, yedek.sh, zamanlayici.sh
+prisma/                   schema.prisma (77 model), seed.ts, demo-veri.ts (demo örnek verisi), sql/ (canlı için adım adım SQL)
+scripts/                  demo.mjs (demo modu), act.mjs (form testi), tok.mjs (oturum token), smoke.mjs (duman testi), db-adim.mjs, yedek.sh, zamanlayici.sh
 cpanel/                   cPanel Node.js kurulum dosyaları
 DURUM.md                  Bölüm bölüm ne yapıldı, ne kaldı (her iş grubundan sonra güncellenir)
 ```

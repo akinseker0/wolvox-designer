@@ -5,6 +5,27 @@ Sonka teknik servis yazılımının çalışan kopyası. Kaynak belge: aynı dep
 
 Yığın: Next.js 15 (App Router, Server Actions) · TypeScript · Prisma 6 · PostgreSQL. Arayüz Türkçe.
 
+## Demo olarak açma (PostgreSQL kurmadan)
+
+Müşteriye göstermek için kendi bilgisayarınızda, örnek verilerle açar. Yalnız **Node.js (LTS)** gerekir: https://nodejs.org
+
+**Windows:**
+1. GitHub'da depo sayfasında dalı seçip **Code → Download ZIP** ile indirin.
+2. ZIP'i `C:\sonka` gibi Türkçe karakter ve boşluk içermeyen bir klasöre açın.
+3. `sonka-uygulama` klasöründeki **`demo-baslat.bat`** dosyasına çift tıklayın.
+4. İlk açılışta paketler iner, veritabanı kurulur ve uygulama derlenir (internet hızına göre 5-10 dakika). Sonraki açılışlar birkaç saniye sürer.
+5. Hazır olunca tarayıcı `http://localhost:3000` adresinde açılır; giriş bilgisi siyah pencerede yazar. Kapatmak için o pencerede **Ctrl + C**.
+
+**Komutla (Windows, macOS, Linux):** `npm install`, sonra `npm run demo`.
+
+- Veritabanı uygulamanın içinde çalışır (`embedded-postgres` paketi, yalnız demo için; sunucu paketine girmez). Veriler, ayarlar ve rastgele üretilen şifreler `.demo/` klasöründe durur; bu klasör depoya eklenmez.
+- Örnek veriler uydurmadır: 12 müşteri, 13 iş emri (havuzda, atanmış, yapılmış, tamamlanmış, ertelenmiş, iptal), ürünler ve stok, tahsilatlar, teklifler, bakım hatırlatmaları.
+- Hesaplar: yönetici `demo@sonka.local` (şifresi pencerede yazar), teknisyen ve satış hesapları `teknisyen@ornek.local`, `teknisyen2@ornek.local`, `satis@ornek.local` (şifre `demo12345`).
+- Demo dışarıya istek göndermez: zamanlayıcı (kur, santral, otomatik SMS) ve adres konum araması kapalıdır; entegrasyonlarda anahtar yoktur.
+- Baştan başlamak için: `demo-baslat.bat --sifirla` veya `npm run demo -- --sifirla`. Kod güncellendiyse demo kendisi yeniden derler.
+- Aynı bilgisayardaki tarayıcıdan açın: oturum çerezi güvenli modda olduğu için başka bir cihazdan ağ adresiyle girişte oturum açılmayabilir.
+- Sorun olursa ayrıntılar `.demo/demo.log` dosyasındadır.
+
 ## Kurulum
 
 ```bash

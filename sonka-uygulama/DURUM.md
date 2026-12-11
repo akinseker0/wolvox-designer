@@ -379,3 +379,12 @@ Depo boş bir klasöre yeniden indirildi; boş veritabanı → `db push` → `SE
 - Otomatik işler (kur kontrolü, santral kayıt çekimi, bakım / memnuniyet / kaçan çağrı SMS'i) işlem geçmişine "Sistem" olarak yazılır.
 - Menü düzeni: simge seçimi (19), "Altına taşı", alt menülerin sırası / adı / gizlenmesi, favorilerin ayrı sırası, sürükle-bırak. Varsayılan menüde ayrı "Hakedişler" ana menüsü ve Teklifler, Satışlar, Projeler, Kiralama, Fatura alt menüleri var.
 - Geriye yalnız "Sisteme sor" yapay zeka yardımcısı kaldı (Anthropic paketi için onay bekleniyor).
+
+## Demo modu (2026-12-11)
+
+- `npm run demo` / `demo-baslat.bat`: PostgreSQL kurmadan, gömülü veritabanıyla (`embedded-postgres`, devDependency) örnek verili demo.
+  Ayarlar ve veritabanı `.demo/` altında (git-ignore). İlk açılışta tablo + seed + `prisma/demo-veri.ts`, kod değiştiyse derleme.
+- Örnek veri: 12 uydurma müşteri (adres, cihaz), 2 teknisyen, 8 ürün ve açılış stoğu, araç aktarımı, 13 iş emri (tüm durumlar),
+  tahsilatlar (nakit/havale) kasa ve banka hareketiyle, hakedişler, merkeze teslim, giderler, 3 teklif, bakım hatırlatmaları.
+- Linux'ta (root dahil) denendi: ilk kurulum, giriş, sayfalar, Ctrl+C ile kapatma, yeniden açılış, açık kalan veritabanını yeniden kullanma, `--sifirla`.
+  **Windows'ta henüz denenmedi.**

@@ -1,0 +1,213 @@
+// Demo verisi: müşteriye gösterim için uydurma müşteriler, ürünler, stok, iş emirleri, tahsilatlar, teklifler ve bakım hatırlatmaları.
+// Yalnız demo modunda çalışır (scripts/demo.mjs, seed.ts SEED_DEMO=1 ile çalıştıktan sonra). Hiçbir kayıt gerçek değildir:
+// adlar uydurma, telefonlar 555 010 xx xx biçiminde, e-postalar example.com.
+// Uygulamanın kuralı korunur: para CashMovement/Payment, stok StockMovement/StockLevel ile yazılır.
+// İş emri varsa hiçbir şey yapmaz (iki kez çalıştırmak kayıt çoğaltmaz).
+import { PrismaClient, type PaymentMethod, type StockMoveKind, type WorkOrderStatus } from "@prisma/client";
+import bcrypt from "bcryptjs";
+
+const db = new PrismaClient();
+const GUN = 86400000;
+const simdi = Date.now();
+const gun = (k: number, saat = 10) => { const d = new Date(simdi + k * GUN); d.setHours(saat, 0, 0, 0); return d; };
+
+async function stok(productId: string, warehouseId: string, quantity: number, kind: StockMoveKind, at: Date, extra: { refType?: string; refId?: string; note?: string; userId?: string | null; manual?: boolean } = {}) {
+  await db.stockMovement.create({ data: { productId, warehouseId, owner: "FIRMA", quantity, kind, createdAt: at, manual: extra.manual ?? false, refType: extra.refType ?? null, refId: extra.refId ?? null, note: extra.note ?? null, userId: extra.userId ?? null } });
+  const lvl = await db.stockLevel.findFirst({ where: { productId, warehouseId, owner: "FIRMA", ownerPartnerId: null } });
+  if (lvl) await db.stockLevel.update({ where: { id: lvl.id }, data: { quantity: Number(lvl.quantity) + quantity } });
+  else await db.stockLevel.create({ data: { productId, warehouseId, owner: "FIRMA", quantity } });
+}
+
+async function main() {
+  if ((await db.workOrder.count()) > 0) { console.log("Demo verisi zaten var, atlandı"); return; }
+
+  const branch = await db.branch.findFirstOrThrow({ where: { isMain: true } });
+  const admin = await db.user.findFirstOrThrow({ where: { role: { code: "SUPERADMIN" } }, orderBy: { createdAt: "asc" } });
+  const techRole = await db.role.findUniqueOrThrow({ where: { code: "TECHNICIAN" } });
+  const merkezDepo = await db.warehouse.findFirstOrThrow({ where: { type: "MERKEZ" } });
+  const merkezKasa = await db.cashbox.findFirstOrThrow({ where: { type: "CENTER" } });
+  const svc = Object.fromEntries((await db.service.findMany()).map((s) => [s.name, s]));
+  const adet = await db.unit.findFirst({ where: { code: "C62" } });
+
+  const fn = await db.setting.findUnique({ where: { key: "companyName" } });
+  if (!fn || fn.value === "Firma adı") await db.setting.upsert({ where: { key: "companyName" }, update: { value: "Demo Teknik Servis" }, create: { key: "companyName", value: "Demo Teknik Servis" } });
+
+  // Teknisyenler: seed'deki "Demo Teknisyen" + bir tane daha
+  const pw = await bcrypt.hash("demo12345", 10);
+  const t1 = await db.user.findUniqueOrThrow({ where: { email: "teknisyen@ornek.local" } });
+  const t2 = await db.user.upsert({ where: { email: "teknisyen2@ornek.local" }, update: {}, create: { name: "Demo Teknisyen 2", email: "teknisyen2@ornek.local", passwordHash: pw, roleId: techRole.id, branchId: branch.id } });
+  const arac: Record<string, string> = {};
+  const kasa: Record<string, string> = {};
+  for (const t of [t1, t2]) {
+    arac[t.id] = (await db.warehouse.findUnique({ where: { vanOwnerId: t.id } }))?.id ?? (await db.warehouse.create({ data: { type: "ARAC", name: `${t.name} aracı`, vanOwnerId: t.id, branchId: branch.id } })).id;
+    kasa[t.id] = (await db.cashbox.findUnique({ where: { technicianId: t.id } }))?.id ?? (await db.cashbox.create({ data: { type: "TECHNICIAN", name: `${t.name} kasası`, technicianId: t.id } })).id;
+  }
+  const banka = (await db.bankAccount.findFirst()) ?? (await db.bankAccount.create({ data: { name: "Örnek Banka vadesiz hesap", isDefault: true } }));
+
+  // Ürünler ve açılış stoğu
+  const kat = { aritma: await db.category.create({ data: { name: "Su arıtma cihazları" } }), filtre: await db.category.create({ data: { name: "Filtre ve yedek parça" } }) };
+  const marka = { a: await db.brand.create({ data: { name: "Akuamax" } }), b: await db.brand.create({ data: { name: "Saflık" } }) };
+  const urunTanim: [string, string, number, number, string, string, number][] = [
+    // ad, kod, satış, alış, kategori, marka, açılış stoğu
+    ["5 aşamalı su arıtma cihazı", "ARC-005", 8500, 4200, "aritma", "a", 20],
+    ["Pompalı tezgah altı su arıtma", "ARC-PMP", 11500, 6100, "aritma", "b", 8],
+    ["Sediment filtre 10 inç", "FLT-SED", 250, 90, "filtre", "a", 60],
+    ["Karbon blok filtre", "FLT-KRB", 320, 120, "filtre", "a", 60],
+    ["Membran 75 GPD", "MBR-075", 950, 420, "filtre", "b", 25],
+    ["Basınç tankı 12 L", "TNK-012", 1200, 600, "filtre", "b", 10],
+    ["Krom musluk", "MSL-001", 450, 180, "filtre", "a", 15],
+  ];
+  const urun: Record<string, { id: string; name: string; salePrice: number; purchasePrice: number }> = {};
+  for (const [name, code, satis, alis, k, m, adetStok] of urunTanim) {
+    const p = await db.product.create({ data: { name, code, salePrice: satis, purchasePrice: alis, unitId: adet?.id, categoryId: kat[k as keyof typeof kat].id, brandId: marka[m as keyof typeof marka].id, createdAt: gun(-40) } });
+    urun[code] = { id: p.id, name, salePrice: satis, purchasePrice: alis };
+    await stok(p.id, merkezDepo.id, adetStok, "IN", gun(-40), { manual: true, note: "Açılış stoğu", userId: admin.id });
+  }
+  const eski = await db.product.findFirst({ where: { code: "FLT-001" } });
+  if (eski) { urun["FLT-001"] = { id: eski.id, name: eski.name, salePrice: Number(eski.salePrice ?? 500), purchasePrice: Number(eski.purchasePrice ?? 200) }; await stok(eski.id, merkezDepo.id, 30, "IN", gun(-40), { manual: true, note: "Açılış stoğu", userId: admin.id }); }
+  // Teknisyen araçlarına filtre aktarımı
+  for (const t of [t1, t2]) for (const code of ["FLT-SED", "FLT-KRB"]) {
+    await stok(urun[code].id, merkezDepo.id, -10, "TRANSFER", gun(-30), { manual: true, note: `${t.name} aracına`, userId: admin.id });
+    await stok(urun[code].id, arac[t.id], 10, "TRANSFER", gun(-30), { manual: true, note: "Merkez depodan", userId: admin.id });
+  }
+
+  // Müşteriler (uydurma)
+  const ilceler: [string, string][] = [["Kadıköy", "Caferağa Mah."], ["Üsküdar", "Altunizade Mah."], ["Ataşehir", "Atatürk Mah."], ["Maltepe", "Bağlarbaşı Mah."], ["Kartal", "Yalı Mah."], ["Beşiktaş", "Sinanpaşa Mah."]];
+  const kisiler: [string, boolean][] = [
+    ["Ayşe Demir", false], ["Mehmet Kaya", false], ["Zeynep Şahin", false], ["Ali Yıldız", false], ["Elif Arslan", false], ["Burak Çelik", false],
+    ["Selin Koç", false], ["Emre Aydın", false], ["Deniz Öztürk", false], ["Kaan Polat", false], ["Örnek Kafe Ltd. Şti.", true], ["Mavi Diş Polikliniği", true],
+  ];
+  let no = (await db.customer.aggregate({ _max: { customerNo: true } }))._max.customerNo ?? 0;
+  const musteri: { id: string; name: string; addressId: string; address: Record<string, unknown>; deviceId: string }[] = [];
+  for (let i = 0; i < kisiler.length; i++) {
+    const [name, isCompany] = kisiler[i];
+    const [district, neighborhood] = ilceler[i % ilceler.length];
+    const c = await db.customer.create({
+      data: {
+        customerNo: ++no, name, isCompany, companyTitle: isCompany ? name : null, phone: `55501000${String(i + 1).padStart(2, "0")}`,
+        email: `musteri${i + 1}@example.com`, createdAt: gun(-35 + i),
+        addresses: { create: { isPrimary: true, city: "İstanbul", district, neighborhood, street: `${i + 3}. Sokak`, buildingNo: String(10 + i), apartmentNo: String((i % 8) + 1) } },
+      },
+      include: { addresses: true },
+    });
+    const a = c.addresses[0];
+    const cihaz = i % 3 === 2 ? urun["ARC-PMP"] : urun["ARC-005"];
+    const d = await db.customerDevice.create({ data: { customerId: c.id, addressId: a.id, productId: cihaz.id, label: cihaz.name, serialNo: `DEMO-${String(i + 1).padStart(4, "0")}`, createdAt: gun(-35 + i) } });
+    musteri.push({ id: c.id, name, addressId: a.id, address: a as unknown as Record<string, unknown>, deviceId: d.id });
+  }
+
+  // İş emirleri
+  const yil = Number(new Intl.DateTimeFormat("en", { timeZone: "Europe/Istanbul", year: "numeric" }).format(new Date()));
+  let siraNo = yil * 10000;
+  type Kalem = [string, number]; // ürün kodu veya "S:<hizmet adı>:<fiyat>", miktar
+  type IsTanim = { m: number; svc: string; durum: WorkOrderStatus; tech?: string; acilis: number; plan?: number; kalem: Kalem[]; odeme?: [PaymentMethod, number][]; aciklama: string; not?: string };
+  const isler: IsTanim[] = [
+    { m: 0, svc: "Montaj", durum: "COMPLETED", tech: t1.id, acilis: -20, plan: -19, kalem: [["ARC-005", 1], ["S:Montaj:500", 1]], odeme: [["CASH", 9000]], aciklama: "Mutfak tezgah altı montaj" },
+    { m: 1, svc: "Filtre değişimi", durum: "COMPLETED", tech: t2.id, acilis: -15, plan: -14, kalem: [["FLT-SED", 1], ["FLT-KRB", 1], ["MBR-075", 1]], odeme: [["TRANSFER", 1520]], aciklama: "6 aylık filtre değişimi" },
+    { m: 2, svc: "Arıza", durum: "DONE", tech: t1.id, acilis: -6, plan: -5, kalem: [["TNK-012", 1], ["S:Arıza:300", 1]], odeme: [["CASH", 1000]], aciklama: "Cihaz su vermiyor, tank kontrolü", not: "Kalan 500 TL hafta sonu alınacak" },
+    { m: 3, svc: "Filtre değişimi", durum: "DONE", tech: t2.id, acilis: -4, plan: -3, kalem: [["FLT-SED", 1], ["FLT-KRB", 1]], odeme: [["CASH", 570]], aciklama: "Filtre değişimi" },
+    { m: 4, svc: "Montaj", durum: "ASSIGNED", tech: t1.id, acilis: -2, plan: 0, kalem: [["ARC-PMP", 1]], aciklama: "Yeni cihaz montajı, öğleden sonra" },
+    { m: 5, svc: "Arıza", durum: "ASSIGNED", tech: t2.id, acilis: -1, plan: 0, kalem: [], aciklama: "Musluktan damlatma var" },
+    { m: 6, svc: "Filtre değişimi", durum: "ASSIGNED", tech: t1.id, acilis: -1, plan: 1, kalem: [["FLT-SED", 1], ["FLT-KRB", 1]], aciklama: "Periyodik bakım" },
+    { m: 10, svc: "Montaj", durum: "ASSIGNED", tech: t2.id, acilis: -3, plan: 2, kalem: [["ARC-005", 2]], aciklama: "Kafe için iki cihaz montajı" },
+    { m: 7, svc: "Arıza", durum: "CENTER", acilis: 0, kalem: [], aciklama: "Cihazdan ses geliyor" },
+    { m: 8, svc: "Nakil / devir", durum: "CENTER", acilis: 0, plan: 3, kalem: [], aciklama: "Yeni eve taşınma, cihaz sökülüp takılacak" },
+    { m: 11, svc: "Filtre değişimi", durum: "CENTER", acilis: -1, kalem: [], aciklama: "Muayenehane cihazı filtre değişimi" },
+    { m: 9, svc: "Arıza", durum: "POSTPONED", tech: t1.id, acilis: -5, plan: 4, kalem: [], aciklama: "Su tadında değişiklik", not: "Müşteri evde olmadığı için ertelendi" },
+    { m: 3, svc: "Montaj", durum: "CANCELLED", acilis: -10, kalem: [], aciklama: "İkinci cihaz montajı", not: "Müşteri vazgeçti" },
+  ];
+  const tamamlananlar: { woId: string; customerId: string; addressId: string; at: Date }[] = [];
+  for (const t of isler) {
+    const c = musteri[t.m];
+    const service = svc[t.svc] ?? Object.values(svc)[0];
+    const createdAt = gun(t.acilis, 9);
+    const scheduledAt = t.plan != null ? gun(t.plan, t.plan % 2 ? 14 : 10) : null;
+    const doneAt = t.durum === "DONE" || t.durum === "COMPLETED" ? gun(t.plan ?? t.acilis, 16) : null;
+    const wo = await db.workOrder.create({
+      data: {
+        orderNo: ++siraNo, customerId: c.id, addressId: c.addressId, customerDeviceId: c.deviceId, serviceId: service.id,
+        addressSnapshot: { city: c.address.city, district: c.address.district, neighborhood: c.address.neighborhood, street: c.address.street, buildingNo: c.address.buildingNo, apartmentNo: c.address.apartmentNo } as object,
+        technicianId: t.tech ?? null, createdById: admin.id, status: t.durum, scheduledAt, description: t.aciklama, createdAt,
+        doneAt, completedAt: t.durum === "COMPLETED" ? gun((t.plan ?? t.acilis) + 1, 11) : null,
+        statusNote: t.durum === "POSTPONED" || t.durum === "CANCELLED" ? t.not ?? null : null,
+        cancelReason: t.durum === "CANCELLED" ? t.not ?? null : null,
+        notes: t.durum === "DONE" ? t.not ?? null : null,
+      },
+    });
+    const olay = async (type: string, at: Date, userId: string | null, description?: string) =>
+      db.workOrderEvent.create({ data: { workOrderId: wo.id, userId, type, description: description ?? null, plannedAt: scheduledAt, createdAt: at, smsAt: at } });
+    await olay("Oluşturma", createdAt, admin.id);
+    if (t.tech) await olay("Teknisyen atandı", new Date(createdAt.getTime() + 3600000), admin.id);
+    if (t.durum === "POSTPONED") await olay("Ertelendi", gun(t.acilis + 1, 12), t.tech ?? null, t.not);
+    if (t.durum === "CANCELLED") await olay("İptal", gun(t.acilis + 1, 12), admin.id, t.not);
+
+    let toplam = 0;
+    for (const [k, miktar] of t.kalem) {
+      if (k.startsWith("S:")) {
+        const [, ad, fiyat] = k.split(":");
+        const s = svc[ad];
+        await db.workOrderItem.create({ data: { workOrderId: wo.id, kind: "SERVICE", catalogId: s?.id ?? null, name: ad, quantity: miktar, unitPrice: Number(fiyat), result: doneAt ? "DONE" : null } });
+        toplam += Number(fiyat) * miktar;
+        continue;
+      }
+      const p = urun[k];
+      const item = await db.workOrderItem.create({ data: { workOrderId: wo.id, kind: "PRODUCT", catalogId: p.id, name: p.name, quantity: miktar, unitPrice: p.salePrice, unitCost: p.purchasePrice, result: doneAt ? "DONE" : null } });
+      toplam += p.salePrice * miktar;
+      if (doneAt) {
+        // Bitmiş işte kullanılan ürün stoktan düşer: filtreler teknisyen aracından, diğerleri merkez depodan
+        const depo = t.tech && (k === "FLT-SED" || k === "FLT-KRB") ? arac[t.tech] : merkezDepo.id;
+        await stok(p.id, depo, -miktar, "OUT", doneAt, { refType: "WorkOrderItem", refId: item.id, userId: t.tech ?? null });
+      }
+    }
+    if (toplam) await db.workOrder.update({ where: { id: wo.id }, data: { totalAmount: toplam } });
+    if (doneAt) await olay("İş yapıldı", doneAt, t.tech ?? null);
+
+    for (const [method, tutar] of t.odeme ?? []) {
+      const at = new Date((doneAt ?? createdAt).getTime() + 600000);
+      const hedef = method === "TRANSFER" ? { bankAccountId: banka.id } : { cashboxId: t.tech ? kasa[t.tech] : merkezKasa.id };
+      await db.payment.create({ data: { workOrderId: wo.id, amount: tutar, method, ...hedef, createdById: t.tech ?? admin.id, createdAt: at } });
+      await db.cashMovement.create({ data: { ...hedef, amount: tutar, method, kind: "TAHSILAT", refType: "WorkOrder", refId: wo.id, userId: t.tech ?? admin.id, note: `İş #${wo.orderNo}`, createdAt: at } });
+      await olay("Tahsilat", at, t.tech ?? null, `${tutar} TL`);
+    }
+    if (t.durum === "COMPLETED" && t.tech) {
+      const s = svc[t.svc];
+      const hakedis = t.svc === "Montaj" ? 400 : 200;
+      await db.earning.create({ data: { type: "IS_EMRI", userId: t.tech, workOrderId: wo.id, amount: hakedis, note: `Hizmet · ${t.svc}`, createdAt: gun((t.plan ?? 0) + 1, 11), lines: { create: [{ serviceId: s?.id ?? null, label: `Hizmet · ${t.svc}`, amount: hakedis }] } } });
+      await db.workOrder.update({ where: { id: wo.id }, data: { feeServiceId: s?.id ?? null, feeAmount: hakedis, feeName: `Hizmet · ${t.svc}` } });
+    }
+    if (doneAt && (t.svc === "Montaj" || t.svc === "Filtre değişimi")) tamamlananlar.push({ woId: wo.id, customerId: c.id, addressId: c.addressId, at: doneAt });
+  }
+
+  // Teknisyenden merkeze nakit teslimi ve birkaç gider
+  await db.cashMovement.create({ data: { cashboxId: kasa[t1.id], amount: -9000, method: "CASH", kind: "TESLIM", note: "Merkeze teslim", userId: t1.id, createdAt: gun(-17, 18) } });
+  await db.cashMovement.create({ data: { cashboxId: merkezKasa.id, amount: 9000, method: "CASH", kind: "TESLIM", note: `${t1.name} teslimi`, userId: admin.id, createdAt: gun(-17, 18) } });
+  await db.cashMovement.create({ data: { cashboxId: merkezKasa.id, amount: -1500, method: "CASH", kind: "GIDER", note: "Araç yakıtı", userId: admin.id, createdAt: gun(-8, 12) } });
+  await db.cashMovement.create({ data: { cashboxId: merkezKasa.id, amount: -650, method: "CASH", kind: "GIDER", note: "Ofis kırtasiye", userId: admin.id, createdAt: gun(-2, 15) } });
+
+  // Bakım hatırlatmaları (montaj ve filtre değişiminden 6 ay sonrası; gösterim için yakın tarihli olanlar da var)
+  for (const [i, d] of tamamlananlar.entries())
+    await db.maintenanceReminder.create({ data: { customerId: d.customerId, addressId: d.addressId, sourceWorkOrderId: d.woId, dueDate: new Date(d.at.getTime() + 182 * GUN), note: "6 aylık filtre bakımı", createdAt: d.at } }).catch(() => i);
+  for (const [k, m] of [[3, 7], [-2, 9]] as const)
+    await db.maintenanceReminder.create({ data: { customerId: musteri[m].id, addressId: musteri[m].addressId, dueDate: gun(k), note: "6 aylık filtre bakımı", createdAt: gun(-180) } }).catch(() => k);
+
+  // Teklifler
+  let teklifNo = yil * 10000;
+  const teklifler: { m: number; durum: "DRAFT" | "SENT" | "ACCEPTED"; konu: string; satir: [string, number][]; acilis: number }[] = [
+    { m: 10, durum: "ACCEPTED", konu: "Kafe için iki cihaz ve montaj", satir: [["ARC-005", 2], ["MSL-001", 2]], acilis: -9 },
+    { m: 11, durum: "SENT", konu: "Poliklinik su arıtma sistemi", satir: [["ARC-PMP", 1], ["TNK-012", 1]], acilis: -3 },
+    { m: 5, durum: "DRAFT", konu: "Cihaz yenileme", satir: [["ARC-PMP", 1]], acilis: 0 },
+  ];
+  for (const q of teklifler) {
+    await db.quote.create({
+      data: {
+        quoteNo: ++teklifNo, customerId: musteri[q.m].id, subject: q.konu, status: q.durum, createdById: admin.id, createdAt: gun(q.acilis, 11),
+        validUntil: gun(q.acilis + 15), sentAt: q.durum === "DRAFT" ? null : gun(q.acilis, 12),
+        lines: { create: q.satir.map(([code, miktar], i) => ({ sort: i, productId: urun[code].id, name: urun[code].name, quantity: miktar, unit: "Adet", unitPrice: urun[code].salePrice, vatRate: 20 })) },
+      },
+    });
+  }
+
+  console.log(`Demo verisi: ${musteri.length} müşteri, ${isler.length} iş emri, ${Object.keys(urun).length} ürün, ${teklifler.length} teklif`);
+}
+
+main().then(() => db.$disconnect()).catch(async (e) => { console.error(e); await db.$disconnect(); process.exit(1); });
