@@ -6,8 +6,8 @@ import { d, showPhone, tl } from "@/lib/format";
 import { appBaseUrl, linkByToken, linkScope, PAY_STATUS, PROVIDER_LABEL, scopeTotal } from "@/lib/pay/core";
 import { getSetting } from "@/lib/settings";
 import { PageHead, Card, Table, Empty, Badge } from "@/components/ui";
-import { CopyButton, Submit } from "@/components/client";
-import { cancelPaymentLink, checkPaymentLink, sendPaymentLinkSms } from "@/app/actions/pay";
+import { CopyButton, Submit, TrackedLink } from "@/components/client";
+import { cancelPaymentLink, checkPaymentLink, markPaymentLinkShared, sendPaymentLinkSms } from "@/app/actions/pay";
 
 const dt = (x: Date | null) => (x ? x.toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", dateStyle: "short", timeStyle: "short" }) : "—");
 const waPhone = (p: string) => { const x = p.replace(/\D/g, "").replace(/^0+/, ""); return x.length === 10 ? `90${x}` : x; };
@@ -40,12 +40,12 @@ export default async function PayLinkPage({ params }: { params: Promise<{ id: st
           <p><Badge kind={l.status === "PAID" ? "ok" : l.status === "PENDING" ? "warn" : undefined}>{PAY_STATUS[l.status]}</Badge> {PROVIDER_LABEL[l.provider]} · son gün {d(l.expiresAt)}</p>
           <p>Tutar: <b>{tl(now ?? l.amount)}</b>{now != null && Math.abs(now - Number(l.amount)) > 0.009 ? <span className="small muted"> (alacak değiştiği için güncellendi)</span> : null}{l.paidAmount != null ? <> · ödenen <b>{tl(l.paidAmount)}</b></> : null}</p>
           {l.note ? <p className="small">{l.note}</p> : null}
-          <p className="small muted">Oluşturan: {creator?.name ?? "Müşteri portalı"} · {dt(l.createdAt)}{l.sentTo ? ` · SMS: ${showPhone(l.sentTo)}` : ""}</p>
+          <p className="small muted">Oluşturan: {creator?.name ?? "Müşteri portalı"} · {dt(l.createdAt)}{l.sentTo ? ` · SMS: ${showPhone(l.sentTo)}` : ""}{l.sharedAt ? ` · Son paylaşım: ${l.sharedVia === "SMS" ? "SMS" : "WhatsApp"} ${dt(l.sharedAt)}` : " · Henüz paylaşılmadı"}</p>
           {l.status === "PENDING" ? (
             <>
               <div className="inline" style={{ margin: "8px 0" }}><input readOnly value={url} style={{ flex: 1, minWidth: 0 }} /><CopyButton text={url} /></div>
               <div className="inline">
-                {phone ? <a className="btn sm" target="_blank" rel="noreferrer" href={`https://wa.me/${waPhone(phone)}?text=${encodeURIComponent(text)}`}>WhatsApp ile gönder</a> : null}
+                {phone ? <TrackedLink className="btn sm" href={`https://wa.me/${waPhone(phone)}?text=${encodeURIComponent(text)}`} action={markPaymentLinkShared} fields={{ id: l.id, via: "WHATSAPP" }}>WhatsApp ile gönder</TrackedLink> : null}
                 {mayAct ? <form action={checkPaymentLink}><input type="hidden" name="id" value={l.id} /><Submit className="sm">Ödeme durumunu sorgula</Submit></form> : null}
                 {mayAct ? <form action={cancelPaymentLink}><input type="hidden" name="id" value={l.id} /><Submit className="sm danger" confirm="Link iptal edilsin mi? Müşteri bu linkle artık ödeme yapamaz.">Linki iptal et</Submit></form> : null}
               </div>

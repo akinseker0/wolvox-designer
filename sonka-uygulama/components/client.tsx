@@ -365,3 +365,10 @@ export function SelectionSummary({ form }: { form: string }) {
   }, [form]);
   return <span className="small"><b>Seçilen: {s.c}</b>{s.c ? ` · ${s.t.toLocaleString("tr-TR", { style: "currency", currency: "TRY" })}` : ""}</span>;
 }
+
+/** Yeni sekmede dış bağlantı açar ve arka planda bir sunucu işlemi çağırır (ör. ödeme linki WhatsApp ile paylaşıldı işareti). */
+export function TrackedLink({ href, action, fields, className, children }: { href: string; action: (fd: FormData) => Promise<void>; fields: Record<string, string>; className?: string; children: ReactNode }) {
+  return (
+    <a className={className} href={href} target="_blank" rel="noreferrer" onClick={() => { const fd = new FormData(); for (const [k, v] of Object.entries(fields)) fd.set(k, v); void action(fd).catch(() => {}); }}>{children}</a>
+  );
+}

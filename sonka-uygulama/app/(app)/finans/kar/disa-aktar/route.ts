@@ -4,7 +4,7 @@ import { profit } from "@/lib/profit";
 import { dateRange } from "@/lib/range";
 import { sheetResponse } from "@/lib/csv";
 
-const f = (v: number) => v.toFixed(2).replace(".", ",");
+const f = (v: number) => Math.round(v * 100) / 100;
 export async function GET(req: Request) {
   await requirePerm("finance.export");
   await requirePerm("finance.reports");

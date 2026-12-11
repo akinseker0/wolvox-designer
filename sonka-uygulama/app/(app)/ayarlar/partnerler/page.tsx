@@ -19,7 +19,7 @@ export default async function Partnerler() {
         <Link className="btn primary" href="/ayarlar/partnerler/yeni">Yeni partner</Link>
       </PageHead>
       <Card>
-        <Table head={["Firma", "İl", "Telefon", "Kasa", "Depo", "Müşteri", ""]} foot={`${list.length} kayıt`}>
+        <Table sort head={["Firma", "İl", "Telefon", "Kasa", "Depo", "Müşteri", ""]} foot={`${list.length} kayıt`}>
           {list.map((p) => (
             <tr key={p.id}>
               <td><b>{p.name}</b>{p.autoStockTransfer ? <div className="small muted">Otomatik stok transferi açık</div> : null}</td>

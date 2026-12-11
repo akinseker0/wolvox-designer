@@ -298,7 +298,7 @@ export async function copyRecurringItems(fd: FormData) {
 // ─────────────── Partner ödeşme ───────────────
 
 export async function savePartnerSettlement(fd: FormData) {
-  const me = await requirePerm("finance.reports");
+  const me = await requirePerm("finance.reports", "partners.manage");
   const partnerId = str(fd, "partnerId");
   const direction = str(fd, "direction") === "BIZ_ALDIK" ? "BIZ_ALDIK" : "BIZ_ODEDIK";
   const amount = r2(num(fd, "amount"));

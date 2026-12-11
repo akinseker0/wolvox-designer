@@ -4,10 +4,10 @@ import { validMonth } from "@/lib/finance";
 import { partnerStatement } from "@/lib/partnerStatement";
 import { sheetResponse } from "@/lib/csv";
 
-const f = (v: number) => v.toFixed(2).replace(".", ",");
+const f = (v: number) => Math.round(v * 100) / 100;
 export async function GET(req: Request) {
   await requirePerm("finance.export");
-  await requirePerm("finance.reports");
+  await requirePerm("finance.reports", "partners.manage");
   const q = new URL(req.url).searchParams;
   const month = validMonth(q.get("ay"));
   const st = await partnerStatement(q.get("partner") ?? "", month);

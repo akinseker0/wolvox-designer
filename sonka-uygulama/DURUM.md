@@ -353,3 +353,11 @@ Depo boş bir klasöre yeniden indirildi; boş veritabanı → `db push` → `SE
 - Excel stok yüklemede önizleme her satır için Eşleşti / Yeni kart / Atlanacak gösterir. Yeni kart Adet birimiyle açılır; dosyada ayrı Stok kodu, Barkod ve Stok adı sütunları varsa her biri kendi alanına yazılır.
 - Ödünç listesinde ödüncün düştüğü depo ve açılış tarihi; kapatırken o depo seçili gelir.
 - Yeni veritabanı adımı: `prisma/sql/0007_kur-alis-bulten.sql` (ExchangeRate.buyRate, bulletinDate).
+
+## Finans ve partner ek işler (2026-12-11)
+- Alacaklar: birden çok online tahsilat sağlayıcısı varsa ödeme linkinde sağlayıcı seçimi; mağaza satışı satırında satış bağlantısı ve "Tahsil et" (satış sayfasındaki tahsilat formuna gider).
+- Ödeme linki: WhatsApp ya da SMS ile gönderilince "Son paylaşım" işareti (`markPaymentLinkShared`, PaymentLink.sharedAt / sharedVia) ve işlem geçmişi kaydı.
+- Hakedişler: satış primi satırında müşteri ve satış bağlantısı (Excel'de de).
+- Excel çıktılarında tutarlar sayı olarak yazılır (hakediş, partner özeti, kâr, günlük kasa, iş emirleri).
+- Partner özeti, yazdırılabilir ekstre, Excel ve ödeşme `partners.manage` yetkisiyle de açılır. Özette iş sayısı, toplam iş tutarı ve kalan alacak kutuları; payı girilmemiş işte "girilmedi". Partner listesinde başlığa tıklayarak sıralama.
+- Yeni veritabanı adımı: `prisma/sql/0008_odeme-linki-paylasim.sql`.

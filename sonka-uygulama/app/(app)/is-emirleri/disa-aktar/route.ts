@@ -19,6 +19,6 @@ export async function GET(req: NextRequest) {
     ["İş no", "Kayıt tarihi", "Planlanan", "Müşteri", "Telefon", "İl", "İlçe", "Hizmet", "Firma", "Teknisyen", "Durum", "Tutar", "Alınan", "Kalan", "Fatura", "Açıklama"],
     rows.map((w) => {
       const paid = w.payments.reduce((s, p) => s + n(p.amount), 0);
-      return [w.orderNo, d(w.createdAt), d(w.scheduledAt), w.customer.name, showPhone(w.customer.phone), w.address?.city, w.address?.district, w.service.name, w.partner?.name ?? "", w.technician?.name ?? "Merkez", WO_STATUS[w.status], n(w.totalAmount).toFixed(2).replace(".", ","), paid.toFixed(2).replace(".", ","), (["DONE", "COMPLETED"].includes(w.status) ? n(w.totalAmount) - paid : 0).toFixed(2).replace(".", ","), INVOICE_FLAG[w.invoiceStatus], w.description ?? ""];
+      return [w.orderNo, d(w.createdAt), d(w.scheduledAt), w.customer.name, showPhone(w.customer.phone), w.address?.city, w.address?.district, w.service.name, w.partner?.name ?? "", w.technician?.name ?? "Merkez", WO_STATUS[w.status], Math.round(n(w.totalAmount) * 100) / 100, Math.round(paid * 100) / 100, Math.round((["DONE", "COMPLETED"].includes(w.status) ? n(w.totalAmount) - paid : 0) * 100) / 100, INVOICE_FLAG[w.invoiceStatus], w.description ?? ""];
     }));
 }

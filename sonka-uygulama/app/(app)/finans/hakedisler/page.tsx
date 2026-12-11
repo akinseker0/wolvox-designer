@@ -97,7 +97,7 @@ export default async function Hakedisler({ searchParams }: { searchParams: Promi
                   <tr key={e.id}>
                     <td>{d(e.createdAt)}</td>
                     <td>{EARNING_TYPE[e.type]}</td>
-                    <td>{e.workOrder ? <>{e.workOrder.customer.name} · <Link href={`/is-emirleri/${e.workOrder.id}`}>{e.workOrder.orderNo}</Link></> : "—"}<div className="small muted">{what(e)}</div></td>
+                    <td>{e.workOrder ? <>{e.workOrder.customer.name} · <Link href={`/is-emirleri/${e.workOrder.id}`}>{e.workOrder.orderNo}</Link></> : e.sale ? <>{e.sale.customer} · <Link href={`/satis/${e.sale.id}`}>Satış #{e.sale.saleNo}</Link></> : "—"}<div className="small muted">{what(e)}</div></td>
                     <td className="r">{tl(e.amount)}</td>
                     <td>{e.status === "PAID" ? <Badge kind="ok">Ödendi · {d(e.paidAt)}</Badge> : <Badge kind="warn">Bekliyor</Badge>}</td>
                     <td>

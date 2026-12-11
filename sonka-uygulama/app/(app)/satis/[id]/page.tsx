@@ -81,7 +81,7 @@ export default async function Satis({ params, searchParams }: { params: Promise<
               <div><span>Kalan bakiye</span><b className={rest > 0.009 ? "neg" : ""}>{tl(rest)}</b></div>
             </div>
             {rest > 0.009 ? (
-              <form action={collectSale} className="form-grid" style={{ marginTop: 10 }}>
+              <form id="tahsil" action={collectSale} className="form-grid" style={{ marginTop: 10 }}>
                 <input type="hidden" name="id" value={s.id} />
                 <p className="small wide"><b>Kalan bakiyeyi tahsil et</b></p>
                 <label className="f">Tutar<input type="number" name="amount" step="0.01" min="0.01" max={rest} defaultValue={rest} required /></label>

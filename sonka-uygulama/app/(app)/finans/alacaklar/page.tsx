@@ -33,6 +33,9 @@ export default async function Alacaklar({ searchParams }: { searchParams: Promis
   ]);
   const [waTpl, co, iban] = await Promise.all([getSetting<string>("whatsappReminderTemplate", D_WA_REMINDER), companyInfo(), defaultTlIban()]);
   const canLink = can(u, "finance.payLink") && payProviders.length > 0;
+  const canSale = can(u, "sales.pos");
+  const defProvider = (payProviders.find((p) => p.isDefault) ?? payProviders[0])?.provider;
+  const provSel = payProviders.length > 1 ? <select name="provider" defaultValue={defProvider} aria-label="Ödeme nereden alınsın?" title="Ödeme nereden alınsın?" style={{ width: "auto" }}>{payProviders.map((p) => <option key={p.provider} value={p.provider}>{p.label}</option>)}</select> : null;
   const today = dayStart(new Date()), week = addDays(today, 8);
   const late = rec.woRows.filter((w) => w.paymentPromiseDate && w.paymentPromiseDate < today);
   const soon = rec.woRows.filter((w) => w.paymentPromiseDate && w.paymentPromiseDate >= today && w.paymentPromiseDate < week);
@@ -94,7 +97,7 @@ export default async function Alacaklar({ searchParams }: { searchParams: Promis
                 <td className={x.promise && x.promise < today ? "neg" : ""}>{x.promise ? d(x.promise) : "—"}</td>
                 <td className="inline">
                   {x.c!.phone ? <a className="btn sm" target="_blank" rel="noreferrer" href={`https://wa.me/${waPhone(x.c!.phone)}?text=${msg(x.c!.name, x.total, x.nos)}`}>WhatsApp</a> : null}
-                  {canLink && !x.c!.partner ? <form action={createPaymentLink}><input type="hidden" name="customerId" value={x.c!.id} /><Submit className="sm">Ödeme linki</Submit></form> : null}
+                  {canLink && !x.c!.partner ? <form action={createPaymentLink} className="inline"><input type="hidden" name="customerId" value={x.c!.id} />{provSel}<Submit className="sm">Ödeme linki</Submit></form> : null}
                 </td>
               </tr>
             ))}
@@ -138,7 +141,7 @@ export default async function Alacaklar({ searchParams }: { searchParams: Promis
                     <form action={setPaymentPromise} className="inline"><input type="hidden" name="id" value={w.id} /><input type="date" name="date" defaultValue={isoDate(w.paymentPromiseDate)} style={{ width: 140 }} /><Submit className="sm">Kaydet</Submit></form>
                   ) : w.paymentPromiseDate ? d(w.paymentPromiseDate) : "—"}
                 </td>
-                <td className="inline">{canCollect ? <Link className="btn sm primary" href={`/finans/alacaklar?tahsil=${w.id}#tahsil`}>Tahsil et</Link> : null}{canLink && !w.customer.partner ? <form action={createPaymentLink}><input type="hidden" name="workOrderId" value={w.id} /><Submit className="sm">Link</Submit></form> : null}</td>
+                <td className="inline">{canCollect ? <Link className="btn sm primary" href={`/finans/alacaklar?tahsil=${w.id}#tahsil`}>Tahsil et</Link> : null}{canLink && !w.customer.partner ? <form action={createPaymentLink} className="inline"><input type="hidden" name="workOrderId" value={w.id} />{provSel}<Submit className="sm">Link</Submit></form> : null}</td>
               </tr>
             ))}
           </Table>
@@ -165,11 +168,12 @@ export default async function Alacaklar({ searchParams }: { searchParams: Promis
 
       <Card title="Mağaza satışlarından kalan">
         {rec.saleRows.length === 0 ? <Empty>Ödemesi tamamlanmamış satış yok.</Empty> : (
-          <Table head={["Satış", "Tarih", "Müşteri", <span key="t" className="r">Tutar</span>, <span key="a" className="r">Alınan</span>, <span key="k" className="r">Kalan</span>]}>
+          <Table head={["Satış", "Tarih", "Müşteri", <span key="t" className="r">Tutar</span>, <span key="a" className="r">Alınan</span>, <span key="k" className="r">Kalan</span>, ""]}>
             {rec.saleRows.map((s) => (
               <tr key={s.id}>
-                <td>{s.saleNo}</td><td>{d(s.createdAt)}</td><td>{s.customer ? <Link href={`/musteriler/${s.customer.id}`}>{s.customer.name}</Link> : "Perakende"}</td>
+                <td><Link href={`/satis/${s.id}`}>Satış #{s.saleNo}</Link></td><td>{d(s.createdAt)}</td><td>{s.customer ? <Link href={`/musteriler/${s.customer.id}`}>{s.customer.name}</Link> : "Perakende"}</td>
                 <td className="r">{tl(s.total)}</td><td className="r">{tl(s.paid)}</td><td className="r"><b>{tl(s.remaining)}</b></td>
+                <td>{canSale ? <Link className="btn sm primary" href={`/satis/${s.id}#tahsil`}>Tahsil et</Link> : null}</td>
               </tr>
             ))}
           </Table>

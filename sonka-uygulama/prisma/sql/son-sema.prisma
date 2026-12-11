@@ -633,6 +633,8 @@ model PaymentLink {
   note              String? // ör. fazla ödeme uyarısı
   createdById       String? // linki oluşturan personel (portaldan açılanda boş)
   sentTo            String? // SMS gönderilen numara
+  sharedAt          DateTime? // [KOPYA] markPaymentLinkShared: müşteriye son paylaşım (SMS / WhatsApp)
+  sharedVia         String? // SMS | WHATSAPP
   createdAt         DateTime            @default(now())
   attempts          PaymentAttempt[]
 }

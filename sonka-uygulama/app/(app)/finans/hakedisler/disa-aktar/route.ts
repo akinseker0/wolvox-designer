@@ -10,5 +10,5 @@ export async function GET(req: Request) {
   const month = validMonth(new URL(req.url).searchParams.get("month"));
   const rows = await earningList(month, undefined, undefined);
   return sheetResponse(`hakedisler-${month}.csv`, ["Tarih", "Personel", "Tür", "İş no", "Müşteri", "Hizmet", "Tutar", "Durum", "Ödeme tarihi"],
-    rows.map((e) => [d(e.createdAt), e.user?.name, EARNING_TYPE[e.type], e.workOrder?.orderNo, e.workOrder?.customer.name, e.workOrder?.service?.name ?? e.note, n(e.amount).toFixed(2).replace(".", ","), e.status === "PAID" ? "Ödendi" : "Bekliyor", e.paidAt ? d(e.paidAt) : ""]));
+    rows.map((e) => [d(e.createdAt), e.user?.name, EARNING_TYPE[e.type], e.workOrder?.orderNo ?? (e.sale ? `Satış #${e.sale.saleNo}` : ""), e.workOrder?.customer.name ?? e.sale?.customer, e.workOrder?.service?.name ?? e.note, Math.round(n(e.amount) * 100) / 100, e.status === "PAID" ? "Ödendi" : "Bekliyor", e.paidAt ? d(e.paidAt) : ""]));
 }

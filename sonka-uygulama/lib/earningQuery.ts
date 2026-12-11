@@ -14,9 +14,14 @@ export async function earningList(month: string, status: string | undefined, use
     // bekleyenler ay fark etmeksizin görünür; ödenenler ödeme ayına, diğerleri oluşma ayına göre
     OR: status === "PENDING" ? undefined : [{ createdAt: { gte: b.from, lt: b.to } }, { paidAt: { gte: b.from, lt: b.to } }, ...(status === "PAID" ? [] : [{ status: "PENDING" as const }])],
   };
-  return db.earning.findMany({
+  const rows = await db.earning.findMany({
     where,
     include: { user: { select: { id: true, name: true } }, workOrder: { select: { id: true, orderNo: true, customer: { select: { name: true } }, service: { select: { name: true } } } }, lines: true },
     orderBy: [{ createdAt: "desc" }],
   });
+  // Satış primlerinde satış ve müşteri (Earning.saleId ilişki değil; ayrıca okunur)
+  const saleIds = [...new Set(rows.map((r) => r.saleId).filter((x): x is string => !!x))];
+  const sales = saleIds.length ? await db.sale.findMany({ where: { id: { in: saleIds } }, select: { id: true, saleNo: true, customer: { select: { name: true } } } }) : [];
+  const byId = new Map(sales.map((x) => [x.id, { id: x.id, saleNo: x.saleNo, customer: x.customer?.name ?? "Perakende müşteri" }]));
+  return rows.map((r) => ({ ...r, sale: r.saleId ? byId.get(r.saleId) ?? null : null }));
 }
