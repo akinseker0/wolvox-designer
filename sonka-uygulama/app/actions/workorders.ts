@@ -16,6 +16,7 @@ import { readAddress } from "@/components/address";
 import { removeUpload, saveUpload } from "@/lib/upload";
 import { finishWork } from "@/lib/finishWork";
 import { issuedInvoiceFor } from "@/lib/invoice";
+import { applyPartnerCollected } from "@/lib/partnerCollect";
 
 type Tx = Prisma.TransactionClient;
 const MAX_PHOTOS = 4;
@@ -544,17 +545,9 @@ export async function markPartnerCollected(fd: FormData) {
         await woEvent(tx, id, me.id, EVENT.PARTNER_COLLECTED, "Geri alındı");
         return;
       }
-      const rem = Math.round((n(wo.totalAmount) - (await woPaid(tx, id))) * 100) / 100;
       const pm = str(fd, "paymentMethod") || (wo.remainderMethod === "CARD" || wo.remainderMethod === "TRANSFER" ? wo.remainderMethod : "TRANSFER");
       if (!["CASH", "CARD", "TRANSFER"].includes(pm)) throw new UserError("Ödeme şeklini seçin");
-      const method = pm as PaymentMethod;
-      if (rem > 0.009) {
-        const cashboxId = await partnerCashboxId(tx, partnerId);
-        await tx.payment.create({ data: { workOrderId: id, amount: rem, method, cashboxId, collectedByPartner: true, note: "Partner tahsil etti", createdById: me.id } });
-        await cashMove(tx, { cashboxId, amount: rem, method, kind: "TAHSILAT", refType: "WorkOrder", refId: id, note: `#${wo.orderNo} · partner tahsil etti`, userId: me.id });
-      }
-      await tx.workOrder.update({ where: { id }, data: { partnerCollectedAt: new Date() } });
-      await woEvent(tx, id, me.id, EVENT.PARTNER_COLLECTED, rem > 0.009 ? `${tl(rem)} · ${{ CASH: "Nakit", CARD: "Kredi kartı", TRANSFER: "Havale / EFT" }[method as "CASH"]}` : null);
+      await applyPartnerCollected(tx, { ...wo, partnerId }, pm as PaymentMethod, me.id);
     });
     await audit(me, "UPDATE", "WorkOrder", { entityId: id, label: `#${wo.orderNo} partner tahsilatı ${wo.partnerCollectedAt ? "geri alındı" : "işaretlendi"}`, customerId: wo.customerId });
   });

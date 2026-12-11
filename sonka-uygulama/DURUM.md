@@ -266,3 +266,11 @@ Depo boş bir klasöre yeniden indirildi; boş veritabanı → `db push` → `SE
 - Alacaklar: "Açık ödeme linkleri" bölümü gerçek linkleri listeler, bekleyen linkte "İptal" var.
 - Alacaklar: müşteri ve iş satırlarında seçim; seçilenleri teknisyene "Tahsilata gönder" (bildirim gider, teknisyen /saha'da "Tahsilat bekleyenler" listesinde görür ve tahsilatı kendisi alır; tamamı ödenince atama kalkar) ve "Fatura kesilecek işaretle". Sunucuda `prisma/sql/0006_tahsilat-teknisyeni.sql` çalıştırılmalı.
 - Hakedişler: `/finans/hakedisler/yukle` Excel/CSV yükleme. Sütunlar Excel'e aktar çıktısıyla aynı; satırlar Bekliyor olarak eklenir, "Ödendi" satırlar atlanır (ödeme kasa/banka hareketiyle yapılır), aynı kayıt tekrar eklenmez, bir satırda hata varsa dosyanın hiçbiri kaydedilmez. Örnek dosya: `/finans/hakedisler/yukle/ornek`.
+
+## Orta grup partner ekranı
+- Partner rolündeki kullanıcı (Ayarlar → Kullanıcılar'da Partner rolü + partner firma) giriş yapınca `/ortak` ekranına gider; ana uygulamanın sayfaları onu `/ortak`'a yönlendirir.
+- Menü: Özet, Tahsilat, İşler, Yeni iş, Müşteriler, Cari hesap, Stok, Toplu ekle. Her sorgu ve işlem yalnız kullanıcının partner firmasının kayıtlarında çalışır (başka firmanın işi 404, başka müşteriye iş açılamaz).
+- Tahsilat: yapılmış işlerde kalan tutar; "Ödeme alındı" kalanı partner kasasına "Partner tahsil etti" ödemesi olarak yazar (firmadaki "Partner tahsil etti" ile aynı kod, `lib/partnerCollect.ts`). Partner geri alamaz; geri alma firmada.
+- Yeni iş ve Toplu ekle: işler Merkez durumunda, teknisyensiz açılır. Toplu eklemede telefon yalnız partnerin kendi müşterileri içinde eşleşir; diğer firmaların müşterileri görünmez.
+- Firma hakedişi: iş detayında hakediş ve tamamlama olaylarının açıklaması gizlenir. Cari hesapta "Firma payı" satırı görünür, çünkü bakiye onunla hesaplanıyor ve partner özetinin e-postasında da yer alıyor.
+- Yeni veritabanı adımı yok.

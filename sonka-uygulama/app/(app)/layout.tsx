@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { redirect } from "next/navigation";
 import Link from "next/link";
 import { BookOpen, MapPin, Palette, LogOut, PanelLeft, Search } from "lucide-react";
 import { requireUser, can } from "@/lib/auth";
@@ -18,6 +19,8 @@ export const dynamic = "force-dynamic";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const u = await requireUser();
+  // Partner rolü yalnız kendi ekranını kullanır (14-partnerler.md "Partner ekranı")
+  if (u.roleCode === "PARTNER" && u.partnerId) redirect("/ortak");
   const [rate, counts, brand, layout, pbxOn, taskCount] = await Promise.all([
     db.exchangeRate.findFirst({ orderBy: { date: "desc" } }),
     can(u, "workorders.viewAll")
