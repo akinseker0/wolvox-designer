@@ -182,6 +182,13 @@ entegrasyon veya bazı işlemler henüz bağlı değil · **Yok** = henüz yazı
 - **Taslak / eksik:** Yükleme .xlsx değil CSV okuyor (Excel'de "CSV (noktalı virgülle ayrılmış)" olarak kaydedilir). Telefon bildirimleri (Web Push) gönderilmiyor.
 - **Tahmin:** "Aranacaklar" sekmesine dünden önce ulaşılamayanlar ve tekrar arama saati gelenler de giriyor. Geçerli telefon = 10 haneli numara. Randevu görevi firmanın atanan kişisine, atanmamışsa kaydı girene açılıyor.
 
+## Müşteri portalı (17)
+
+- **Yapıldı:** `/hesabim` "Müşteri hesabım": personel menüsünden ayrı, mobil öncelikli, ayrı oturum çerezi (24 saat). "Müşteri girişi" → cep no → giriş kodu; kayıtlı olmayan numarada "Bu numaraya kayıtlı müşteri kalmadı". Aynı numarada birden çok müşteri varsa üstte müşteri sekmeleri. Üstte firmanın ilk telefonuna "Ara" (tel:) ve "Çıkış".
+- Bölümler: Sıradaki bakım (açık periyodik bakım hatırlatmaları + aktif kiralamanın sonraki bakımı), Planlanan servis (Merkez/Atanan/Ertelenen ve plan tarihi olan işler), Açık bakiye (müşterinin alacak toplamı ve kalemleri), Kiralamalarım (sözleşmeler ve taksitler), Yapılan işler (son 20, değişen parçalar), Mağaza alışverişlerim, Faturalarım (gönderilmiş giden faturalar), Cihazlarım.
+- **Taslak / eksik:** SMS ile giriş kodu gönderilmiyor. Yalnız Santral → SMS → Otomatik SMS'teki deneme numaraları, `.env`'de `PORTAL_TEST_CODE` tanımlıysa o kodla girer; tanımlı değilse portala kimse giremez. "Kartla öde" (online tahsilat açık ve borç varsa görünür) yalnız "bağlı değil" mesajı verir. Fatura PDF'i portalda yok.
+- **Tahmin:** Kod adımı, oturum süresi, bölümlerin sırası ve "son 20" sınırı kopyaya özgü. Müşteri seçimi sekmeyle yapılıyor.
+
 ## Görünüm
 - Yapıldı: üç görünüm (Klasik varsayılan, Modern, Renkli). Renkler, yazı boyları, boşluklar ve köşe yuvarlaklıkları canlı sitenin hesaplanmış stillerinden ölçüldü (yalnız okunarak, hiçbir şey kaydedilmeden). Yazı tipi Geist, kök yazı 15px.
 - Yapıldı: koyu sol menü ve alt menüler, mavi üst çubuk (arama, kılavuz, şube, dolar kuru, görünüm seçici, kullanıcı), açık sayfa sekmeleri, üst kenarı renkli kartlar, renkli sayaç kutuları (ana sayfa, finans, müşteriler, periyodik bakım, partner stoğu), hap biçimli alt sekmeler, durum rozetleri.

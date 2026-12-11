@@ -182,3 +182,4 @@
 /musteriler/potansiyel/:lead
 /musteriler/potansiyel/yukle
 /musteriler/potansiyel/listeler
+/hesabim
