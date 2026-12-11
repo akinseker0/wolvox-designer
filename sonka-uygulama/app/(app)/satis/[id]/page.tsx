@@ -7,6 +7,7 @@ import { Submit } from "@/components/client";
 import { tl, n } from "@/lib/format";
 import { technicians } from "@/lib/wo";
 import { collectSale, cancelSale, openInstallWorkOrder } from "@/app/actions/sales";
+import { setSaleInvoiceFlag } from "@/app/actions/invoices";
 import { saleInclude, salePaidSum, saleRest, lineName } from "@/lib/saleView";
 import { ClearCart } from "../pos";
 
@@ -89,6 +90,16 @@ export default async function Satis({ params, searchParams }: { params: Promise<
               </form>
             ) : null}
           </Card>
+          {!s.cancelledAt && can(me, "invoice.mark", "invoice.manual", "invoice.issue") ? (
+            <Card title="Fatura" right={<span className="small">{s.invoiceStatus === "PENDING" ? "Kesilecek" : s.invoiceStatus === "ISSUED" ? `Kesildi · ${s.externalInvoiceNo ?? ""}` : "Faturalanmayacak"}</span>}>
+              <div className="inline">
+                {s.invoiceStatus !== "PENDING" && s.invoiceStatus !== "ISSUED" ? <form action={setSaleInvoiceFlag}><input type="hidden" name="id" value={s.id} /><input type="hidden" name="flag" value="PENDING" /><Submit className="sm">Fatura kesilecek</Submit></form> : null}
+                {s.invoiceStatus === "PENDING" ? <form action={setSaleInvoiceFlag}><input type="hidden" name="id" value={s.id} /><input type="hidden" name="flag" value="NONE" /><Submit className="sm">Faturalanmayacak</Submit></form> : null}
+                {s.invoiceStatus !== "ISSUED" && can(me, "invoice.manual", "invoice.issue") ? <form action={setSaleInvoiceFlag} className="inline"><input type="hidden" name="id" value={s.id} /><input type="hidden" name="flag" value="ISSUED" /><input name="externalInvoiceNo" placeholder="Elle fatura no" /><Submit className="sm">Faturalandı</Submit></form> : null}
+                {s.invoiceStatus === "PENDING" && can(me, "invoice.draft", "invoice.issue") ? <Link className="btn sm" href={`/fatura/yeni?satis=${s.id}`}>Fatura kes</Link> : null}
+              </div>
+            </Card>
+          ) : null}
           {!s.cancelledAt && can(me, "sales.cancel") ? (
             <Card title="Satışı iptal et">
               {wo ? <p className="small">Bu satışın montaj işi var; önce <Link href={`/is-emirleri/${wo.id}`}>#{wo.orderNo}</Link> iptal edilmeli.</p> : (

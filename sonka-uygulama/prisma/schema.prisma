@@ -781,22 +781,24 @@ model PartnerLoan {
 // ───────────────────────── Mağaza satışı ─────────────────────────
 
 model Sale {
-  id           String     @id @default(cuid())
-  saleNo       Int        @unique
-  customerId   String? // null = perakende müşteri (borç bırakılamaz)
-  customer     Customer?  @relation(fields: [customerId], references: [id])
-  sellerId     String
-  seller       User       @relation(fields: [sellerId], references: [id]) // [KOPYA]
-  total        Decimal    @db.Decimal(14, 2)
-  discount     Decimal    @default(0) @db.Decimal(14, 2)
-  note         String?
-  cancelledAt  DateTime?
-  cancelReason String?
-  warehouseId  String? // [KOPYA] stokun düştüğü depo
-  sellerBonus  Decimal?   @db.Decimal(14, 2) // [KOPYA] satış ekranında elle girilen satıcı primi
-  lines        SaleLine[]
-  payments     Payment[]
-  createdAt    DateTime   @default(now())
+  id                String      @id @default(cuid())
+  saleNo            Int         @unique
+  customerId        String? // null = perakende müşteri (borç bırakılamaz)
+  customer          Customer?   @relation(fields: [customerId], references: [id])
+  sellerId          String
+  seller            User        @relation(fields: [sellerId], references: [id]) // [KOPYA]
+  total             Decimal     @db.Decimal(14, 2)
+  discount          Decimal     @default(0) @db.Decimal(14, 2)
+  note              String?
+  cancelledAt       DateTime?
+  cancelReason      String?
+  warehouseId       String? // [KOPYA] stokun düştüğü depo
+  sellerBonus       Decimal?    @db.Decimal(14, 2) // [KOPYA] satış ekranında elle girilen satıcı primi
+  lines             SaleLine[]
+  payments          Payment[]
+  createdAt         DateTime    @default(now())
+  invoiceStatus     InvoiceFlag @default(NONE) // [KOPYA] Fatura kesilecek isareti
+  externalInvoiceNo String? // [KOPYA]
 }
 
 model SaleLine {
@@ -1186,6 +1188,17 @@ model Invoice {
   responseStatus String? // gelen ticari: KABUL | RED (8 gün içinde)
   issuedAt       DateTime?
   createdAt      DateTime      @default(now())
+  // [KOPYA] alıcı bilgileri faturada saklanır (müşteri kartı sonra değişse de)
+  buyerName      String?
+  buyerTaxNo     String? // VKN / TCKN
+  buyerTaxOffice String?
+  buyerAddress   String?
+  environment    String? // TEST | LIVE
+  warehouseId    String? // "Stoktaki ürünler bu depodan düşer"
+  errorMessage   String?
+  cancelledAt    DateTime?
+  createdById    String?
+  updatedAt      DateTime      @default(now()) @updatedAt
 }
 
 // ───────────────────────── Santral, SMS ─────────────────────────

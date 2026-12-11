@@ -151,3 +151,15 @@
 /projeler/:project
 /projeler/:project?ekle=EXPENSE
 /projeler/:project?ekle=PRODUCT_USE
+/fatura
+/fatura/kesilecek
+/fatura/yeni
+/fatura/yeni?elle=1
+/fatura/taslaklar
+/fatura/giden
+/fatura/giden?durum=SENT
+/fatura/e-arsiv
+/fatura/gelen
+/fatura/diger
+/fatura/:invoice
+/fatura-pdf/:invoice

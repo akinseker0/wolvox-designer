@@ -16,7 +16,7 @@ const token = await new SignJWT({ uid: u.id }).setProtectedHeader({ alg: "HS256"
 
 const ids = {
   customer: (await db.customer.findFirst())?.id,
-  wo: (await db.workOrder.findFirst())?.id,
+  wo: (await db.workOrder.findFirst({ orderBy: { orderNo: "asc" } }))?.id,
   product: (await db.product.findFirst())?.id,
   user: u.id,
   role: (await db.role.findFirst({ where: { code: "SALES" } }))?.id,
@@ -30,6 +30,7 @@ const ids = {
   quote: (await db.quote.findFirst())?.id,
   rental: (await db.rentalContract.findFirst())?.id,
   project: (await db.project.findFirst())?.id,
+  invoice: (await db.invoice.findFirst())?.id,
 };
 await db.$disconnect();
 
@@ -42,7 +43,7 @@ for (const r of routes) {
   const err = /Application error: a server-side exception|Internal Server Error/.test(body);
   const denied = res.status === 307 && (res.headers.get("location") ?? "").startsWith("/yetkisiz");
   // /finans rol menüsü: yetkiye göre kendi kasasına / hakedişlerine yönlenir (beklenen)
-  const routed = r === "/finans" && res.status === 307 && /^\/finans\//.test(res.headers.get("location") ?? "");
+  const routed = (r === "/finans" || r === "/fatura") && res.status === 307 && new RegExp(`^${r}/`).test(res.headers.get("location") ?? "");
   const ok = (res.status === 200 && !err) || denied || routed;
   if (!ok) bad++;
   console.log(`${denied ? "YTK" : routed ? "YÖN" : ok ? "OK " : "HATA"} ${res.status} ${r}${res.status >= 300 && res.status < 400 ? " → " + res.headers.get("location") : ""}`);
