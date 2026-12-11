@@ -88,3 +88,21 @@ details > summary { cursor: pointer; font-weight: 600; }
 .photos img { width: 100%; height: 110px; object-fit: cover; border-radius: 6px; }
 .empty { color: var(--muted); padding: 10px 0; }
 @media print { .side, .topbar, .noprint, .imp { display: none !important; } .shell { display: block; } .content { padding: 0; } body { background: #fff; } .card { border: 0; } }
+.tabs .count { display: inline-block; min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--line); font-size: 11px; text-align: center; }
+.steps { display: flex; gap: 6px; align-items: center; margin: 0 0 12px; flex-wrap: wrap; }
+.steps > span { padding: 4px 10px; border-radius: 14px; background: var(--line); color: var(--muted); font-size: 13px; }
+.steps > span.on { background: var(--accent, #2563eb); color: #fff; }
+.photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+.photos figure { margin: 0; border: 1px solid var(--line); border-radius: 8px; padding: 6px; }
+.photos img { width: 100%; height: 140px; object-fit: cover; border-radius: 6px; }
+details > summary { cursor: pointer; }
+.sf { max-width: 800px; margin: 20px auto; background: #fff; color: #000; padding: 24px; font-size: 13px; }
+.sf header { display: flex; justify-content: space-between; border-bottom: 2px solid #000; padding-bottom: 8px; margin-bottom: 12px; }
+.sf h1 { margin: 0; font-size: 20px; } .sf h2 { margin: 0; }
+.sf table { width: 100%; border-collapse: collapse; margin-bottom: 12px; background: #fff; }
+.sf th, .sf td { border: 1px solid #000; padding: 5px 6px; text-align: left; }
+.sf .items td:nth-child(n+3), .sf tfoot td { text-align: right; }
+.sf .box { border: 1px solid #000; min-height: 60px; padding: 6px; margin-bottom: 10px; }
+.sf .sign { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 24px; }
+.sf .sign > div { border: 1px solid #000; padding: 8px; min-height: 110px; display: flex; flex-direction: column; gap: 10px; }
+@media print { .noprint { display: none !important; } .sf { margin: 0; padding: 0; } }

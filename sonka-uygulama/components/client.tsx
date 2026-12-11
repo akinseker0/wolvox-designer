@@ -111,3 +111,38 @@ export function QuickDate({ name, defaultValue, required }: { name: string; defa
     </span>
   );
 }
+
+/** Telefon konumunu gizli alanlara yazar (İşi bitir / Buradayım, konumu kaydet) */
+export function GpsFields({ auto = false, label = "Konumumu al" }: { auto?: boolean; label?: string }) {
+  const [st, setSt] = useState<{ lat?: number; lng?: number; acc?: number; msg?: string }>({});
+  const get = () => {
+    if (!navigator.geolocation) return setSt({ msg: "Bu cihaz konum vermiyor" });
+    setSt({ msg: "Konum alınıyor…" });
+    navigator.geolocation.getCurrentPosition(
+      (p) => setSt({ lat: +p.coords.latitude.toFixed(6), lng: +p.coords.longitude.toFixed(6), acc: Math.round(p.coords.accuracy), msg: `Konum alındı (±${Math.round(p.coords.accuracy)} m)` }),
+      () => setSt({ msg: "Konum izni kapalı" }),
+      { enableHighAccuracy: true, timeout: 15000 },
+    );
+  };
+  useEffect(() => { if (auto) get(); }, [auto]);
+  return (
+    <span className="inline">
+      <input type="hidden" name="gpsLat" value={st.lat ?? ""} />
+      <input type="hidden" name="gpsLng" value={st.lng ?? ""} />
+      <input type="hidden" name="gpsAccuracy" value={st.acc ?? ""} />
+      <button type="button" className="sm" onClick={get}>{label}</button>
+      {st.msg ? <span className="small muted">{st.msg}</span> : null}
+    </span>
+  );
+}
+
+/** Listede "Listedekilerin hepsini seç" */
+export function SelectAll({ form, name = "ids" }: { form: string; name?: string }) {
+  return (
+    <input
+      type="checkbox"
+      title="Listedekilerin hepsini seç"
+      onChange={(e) => document.querySelectorAll<HTMLInputElement>(`input[type=checkbox][name="${name}"][form="${form}"]`).forEach((c) => { c.checked = e.target.checked; })}
+    />
+  );
+}

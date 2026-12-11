@@ -1,5 +1,5 @@
 // Form gönderme testi: sayfadaki bir formu (içindeki bir metinle seçilir) JS'siz gönderir, yönlendirmeyi yazdırır.
-// Kullanım: node scripts/act.mjs <base> <sayfa> "<formda geçen metin>" alan=değer ... [--as=email]
+// Kullanım: node scripts/act.mjs <base> <sayfa> "<formda geçen metin>" alan=değer ... [alan=@dosya.png] [--as=email]
 import { readFileSync } from "node:fs";
 import { SignJWT } from "jose";
 import { PrismaClient } from "@prisma/client";
@@ -30,8 +30,10 @@ for (const m of form.matchAll(/<input[^>]*type="hidden"[^>]*>/g)) {
 for (const kv of rest.filter((x) => !x.startsWith("--"))) {
   const i = kv.indexOf("=");
   const k = kv.slice(0, i);
+  const v = kv.slice(i + 1);
   fd.delete(k);
-  fd.append(k, kv.slice(i + 1));
+  if (v.startsWith("@")) fd.append(k, new Blob([readFileSync(v.slice(1))], { type: v.endsWith(".png") ? "image/png" : "image/jpeg" }), v.split("/").pop());
+  else fd.append(k, v);
 }
 const res = await fetch(base + page, { method: "POST", body: fd, headers: { cookie, referer: base + page }, redirect: "manual" });
 const loc = res.headers.get("x-action-redirect") || res.headers.get("location") || "";

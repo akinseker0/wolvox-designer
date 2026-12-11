@@ -37,3 +37,19 @@ export async function done(msg?: string, path?: string): Promise<never> {
   revalidatePath("/", "layout");
   redirect(msg ? withParam(target, "ok", msg) : target);
 }
+
+/** Beklenen kullanıcı hatası: mesajı ekranda gösterilir. */
+export class UserError extends Error {}
+
+/** İşlem içinde atılan UserError'u ?hata= mesajına çevirir; diğer hatalarda genel mesaj verir. */
+export async function attempt<T>(fn: () => Promise<T>): Promise<T> {
+  try {
+    return await fn();
+  } catch (e) {
+    if (e instanceof UserError) return fail(e.message);
+    // redirect/notFound gibi Next.js kontrol hatalarını olduğu gibi geçir
+    if (e && typeof e === "object" && "digest" in e && typeof (e as { digest?: unknown }).digest === "string" && /^NEXT_/.test((e as { digest: string }).digest)) throw e;
+    console.error(e);
+    return fail("İşlem yapılamadı. Bilgileri kontrol edip tekrar deneyin.");
+  }
+}

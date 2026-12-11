@@ -12,3 +12,20 @@ entegrasyon veya bazı işlemler henüz bağlı değil · **Yok** = henüz yazı
 | Kullanıcı taklidi | Çalışıyor | "… olarak görüntülüyorsunuz" + Geri dön. |
 | Genel arama | Çalışıyor | Ctrl K kutuya odaklanır; Sonka'daki komut penceresi yerine /ara sayfası açılır. |
 | Açık sayfa sekmeleri | Çalışıyor | Tarayıcıda saklanır, en fazla 15. |
+| Müşteriler: liste, arama, süzgeç, yeni/düzenle, sil | Çalışıyor | Aynı telefon uyarısı + "Aynı telefonla kaydet". Silme, işi/satışı olan müşteride engelli (çıkarım). |
+| Müşteri kartı | Çalışıyor | Notlar, iş emirleri, periyodik bakım kutusu + elle hatırlatma, görev ekle, cihazlar (otomatik seri no), adresler (ana adres, soft-delete, harita iğnesi). |
+| Müşteri haritası | Çalışıyor | Leaflet + OpenStreetMap. Adresten otomatik konum bulma (geocoding) yok; konum kartta veya teknisyen "Buradayım" ile girilir. |
+| Müşteri toplu ekle | Çalışıyor | Sonka .xlsx alıyor; kopya CSV okur (Excel'den "CSV" kaydı). Kayıtlı telefonlar atlanır. |
+| Excel'e aktarma | Çalışıyor | Gerçek .xlsx yerine Excel'in açtığı CSV (UTF-8 BOM, `;`). |
+| İş emri listeleri (7 durum) | Çalışıyor | Süzgeçler, sayaçlar, satırda plan tarihi ve teknisyen ata, toplu atama / merkeze alma, sayfalama, CSV. |
+| Yeni iş emri / düzenle | Çalışıyor | Müşteri arama, adres seçimi veya yeni adres, cihaz, hizmet, teknisyen, satıcı, plan tarihi (Bugün/Yarın/Öbür gün), nakil hedef adresi. Hizmet fiyatını ilk kalem yapma kutusu kopyaya özgü. |
+| İş detayı | Çalışıyor | Adım çubuğu, müşteri bilgileri (yol tarifi, ara, WhatsApp), iş detayları, kalemler, fotoğraflar (en çok 4), notlar, geçmiş işler, fatura işareti, iş geçmişi, silme. "Eski görünüme dön" yok. |
+| Kalemler ve araç stoğu | Çalışıyor | Ürün teknisyenin araç deposundan düşer; teknisyen değişince eskisine döner, yenisinden düşer; kalem silinince/iş iptal edilince geri döner (iptalde geri dönüş çıkarım). Eksi stoğa izin verilir (çıkarım). |
+| İşi bitir (teknisyen) | Çalışıyor | ≥1 fotoğraf, nakit ≤ alınacak, kalan için Havale/Kart/Açık hesap; nakit teknisyen kasasına; konum müşteri adresine. Nakilde cihaz ve açık bakım yeni adrese geçer. |
+| Tamamla (hakediş) | Çalışıyor | Hizmet/özel alan satırları, satıcı primi, partner payı (partner işinde zorunlu). Hizmette bakım periyodu varsa hatırlatma açılır/güncellenir. Hakediş düzelt / sil. |
+| Tahsilat | Çalışıyor | Nakit (kasaya), kart (POS'un bankasına), havale (seçilen bankaya); kalan alacak sınırı; ödeme sözü; partner tahsil etti. Online ödeme linki taslak. |
+| Düzeltme (yeniden aç) ve silme | Çalışıyor | Tahsilatlar ters kayıtla geri alınır, ödenmemiş hakediş silinir; ödenmiş hakedişte engel; Tamamlanan yalnız süper admin. Yapılmış iş silinemez. |
+| Servis formu | Çalışıyor | Yazdır / PDF kaydet (tarayıcı). "Mail gönder" taslak (e-posta altyapısı yok). |
+| Toplu iş emri | Çalışıyor | CSV; müşteri telefondan bulunur yoksa açılır. Sonka'daki "firma eşleştirme" adımı yok. |
+| İş emri haritası | Çalışıyor | Açık işler + son 90 günde kapananlar, renk = durum. |
+| Teknisyene telefon bildirimi | Yok | Web Push henüz bağlı değil. |

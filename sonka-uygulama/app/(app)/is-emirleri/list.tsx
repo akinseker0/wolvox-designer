@@ -1,0 +1,123 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { requirePerm, can } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { d, isoDate, tl } from "@/lib/format";
+import { getSetting } from "@/lib/settings";
+import { filterWhere, LISTS, technicians, visibleWhere, type WoFilter } from "@/lib/wo";
+import { PageHead, Badge, WoBadge, INVOICE_FLAG } from "@/components/ui";
+import { AutoSubmitDate, SelectAll, Submit } from "@/components/client";
+import { assignWorkOrder, bulkAssignWorkOrders, rescheduleWorkOrder } from "@/app/actions/workorders";
+
+const PAGE = 100;
+
+export async function WoList({ listKey, searchParams }: { listKey: string; searchParams: Promise<WoFilter & { sayfa?: string }> }) {
+  const u = await requirePerm("workorders.viewAll", "workorders.own");
+  const list = LISTS[listKey];
+  if (!list) notFound();
+  const f = await searchParams;
+  const page = Math.max(1, Number(f.sayfa) || 1);
+  const vis = visibleWhere(u);
+  const fw = filterWhere(f);
+  const where = { AND: [vis, fw, list.statuses ? { status: { in: list.statuses } } : {}] };
+  const [rows, count, counts, techs, services, partners, districts, company] = await Promise.all([
+    db.workOrder.findMany({
+      where, take: PAGE, skip: (page - 1) * PAGE,
+      orderBy: listKey === "atanan" || listKey === "merkez" || listKey === "ertelenen" ? [{ scheduledAt: "asc" }] : [{ createdAt: "desc" }],
+      include: { customer: { select: { id: true, name: true, phone: true } }, service: { select: { name: true, needsTargetAddress: true } }, address: { select: { district: true } }, partner: { select: { name: true } }, technician: { select: { id: true, name: true } } },
+    }),
+    db.workOrder.count({ where }),
+    db.workOrder.groupBy({ by: ["status"], where: { AND: [vis, fw] }, _count: true }),
+    technicians(),
+    db.service.findMany({ where: { active: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    db.partner.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    db.customerAddress.findMany({ where: { deletedAt: null }, distinct: ["district"], select: { district: true }, orderBy: { district: "asc" } }),
+    getSetting<string>("companyName", "Firma"),
+  ]);
+  const cnt = (k: string) => (k === "tum" ? counts.reduce((s, c) => s + c._count, 0) : counts.filter((c) => LISTS[k].statuses!.includes(c.status)).reduce((s, c) => s + c._count, 0));
+  const qs = new URLSearchParams(Object.entries(f).filter(([k, v]) => v && k !== "sayfa") as [string, string][]).toString();
+  const assign = can(u, "workorders.assign");
+  const plan = can(u, "workorders.edit", "workorders.assign");
+  const pages = Math.ceil(count / PAGE);
+  return (
+    <>
+      <PageHead title="İş emirleri" sub={list.title}>
+        <Link className="btn" href={`/is-emirleri/harita${qs ? "?" + qs : ""}`}>Harita</Link>
+        {can(u, "workorders.create") ? <Link className="btn" href="/is-emirleri/toplu">Toplu ekle (Excel)</Link> : null}
+        {can(u, "workorders.export") ? <a className="btn" href={`/is-emirleri/disa-aktar?liste=${listKey}${qs ? "&" + qs : ""}`}>Excel ({count})</a> : null}
+        {can(u, "workorders.create") ? <Link className="btn primary" href="/is-emirleri/yeni">Yeni iş emri</Link> : null}
+      </PageHead>
+      <div className="tabs">
+        {Object.entries(LISTS).map(([k, l]) => (
+          <Link key={k} href={`/is-emirleri/${k}${qs ? "?" + qs : ""}`} className={k === listKey ? "on" : ""}>{l.title.replace("Tüm iş emirleri", "Tümü")} <span className="count">{cnt(k)}</span></Link>
+        ))}
+      </div>
+      <form className="card inline" method="get">
+        <select name="tarih" defaultValue={f.tarih ?? ""}><option value="">Tarih: hepsi</option><option value="kayit">Kayıt tarihi</option><option value="plan">Planlanan teslim</option></select>
+        <input type="date" name="bas" defaultValue={f.bas ?? ""} title="Başlangıç" />
+        <input type="date" name="bit" defaultValue={f.bit ?? ""} title="Bitiş" />
+        <select name="ilce" defaultValue={f.ilce ?? ""}><option value="">İlçe</option>{districts.map((x) => <option key={x.district}>{x.district}</option>)}</select>
+        <select name="grup" defaultValue={f.grup ?? ""}><option value="">Müşteri grubu</option><option value="SELF">{company}</option>{partners.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+        {can(u, "workorders.viewAll") ? <select name="atanan" defaultValue={f.atanan ?? ""}><option value="">Atanan</option><option value="NONE">Atanmamış</option>{techs.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select> : null}
+        <select name="hizmet" defaultValue={f.hizmet ?? ""}><option value="">Hizmet türü</option>{services.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
+        <input name="q" defaultValue={f.q ?? ""} placeholder="Müşteri adı, tel, iş no, hizmet" style={{ minWidth: 220 }} />
+        <button className="primary">Süz</button>
+        <Link className="btn" href={`/is-emirleri/${listKey}`}>Temizle</Link>
+      </form>
+
+      {assign ? (
+        <form id="bulk" action={bulkAssignWorkOrders} className="card inline small">
+          <b>Seçilenler:</b>
+          <select name="technicianId" defaultValue=""><option value="">Teknisyen seçin</option>{techs.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
+          <Submit className="sm" name="mode" value="assign">Seçilenleri ata</Submit>
+          <Submit className="sm" name="mode" value="center">Merkez havuzu / Merkeze geri al</Submit>
+          {can(u, "invoice.mark", "invoice.issue") ? <Link className="btn sm" href="/fatura/kesilecek">Seçilenleri faturalandır</Link> : null}
+        </form>
+      ) : null}
+
+      <div className="card" style={{ padding: 0, overflowX: "auto" }}>
+        <table>
+          <thead>
+            <tr>
+              {assign ? <th><SelectAll form="bulk" /></th> : null}
+              <th>İş no</th><th>Müşteri</th><th>Hizmet</th><th>İlçe</th><th>Firma</th><th>Plan</th><th>Teknisyen</th><th>Durum</th><th className="r">Tutar</th><th>Fatura</th><th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.length === 0 ? <tr><td colSpan={12} className="empty">Bu listede iş yok.</td></tr> : rows.map((w) => {
+              const open = ["CENTER", "ASSIGNED", "POSTPONED"].includes(w.status);
+              return (
+                <tr key={w.id}>
+                  {assign ? <td>{open ? <input type="checkbox" name="ids" value={w.id} form="bulk" /> : null}</td> : null}
+                  <td><Link href={`/is-emirleri/${w.id}`}>#{w.orderNo}</Link></td>
+                  <td><Link href={`/musteriler/${w.customer.id}`}>{w.customer.name}</Link></td>
+                  <td>{w.service.name}{w.service.needsTargetAddress ? <> <Badge kind="CANCELLED">Nakil</Badge></> : null}</td>
+                  <td>{w.address?.district ?? "—"}</td>
+                  <td>{w.partner?.name ?? company}</td>
+                  <td>{plan && open ? (
+                    <form action={rescheduleWorkOrder}><input type="hidden" name="id" value={w.id} /><AutoSubmitDate name="scheduledAt" defaultValue={isoDate(w.scheduledAt)} /></form>
+                  ) : d(w.scheduledAt)}</td>
+                  <td>{assign && open ? (
+                    <form action={assignWorkOrder} className="inline">
+                      <input type="hidden" name="id" value={w.id} />
+                      <select name="technicianId" defaultValue={w.technicianId ?? ""}><option value="">Atanmamış (merkez)</option>{techs.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
+                      <Submit className="sm">✓</Submit>
+                    </form>
+                  ) : w.technician?.name ?? "—"}</td>
+                  <td><WoBadge status={w.status} /></td>
+                  <td className="r">{tl(w.totalAmount)}</td>
+                  <td>{w.invoiceStatus === "NONE" ? <span className="muted small">—</span> : <Badge kind={w.invoiceStatus === "ISSUED" ? "COMPLETED" : "POSTPONED"}>{INVOICE_FLAG[w.invoiceStatus]}</Badge>}</td>
+                  <td><Link className="btn sm" href={`/is-emirleri/${w.id}`}>Detay</Link></td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        <div className="small muted" style={{ padding: 8 }}>
+          {count} kayıt
+          {pages > 1 ? <> · Sayfa {page}/{pages} {page > 1 ? <Link href={`?${qs}${qs ? "&" : ""}sayfa=${page - 1}`}>‹ Önceki</Link> : null} {page < pages ? <Link href={`?${qs}${qs ? "&" : ""}sayfa=${page + 1}`}>Sonraki ›</Link> : null}</> : null}
+        </div>
+      </div>
+    </>
+  );
+}

@@ -30,9 +30,10 @@ for (const r of routes) {
   const res = await fetch(base + r, { headers: { cookie: `sonka_session=${token}` }, redirect: "manual" });
   const body = res.status === 200 ? await res.text() : "";
   const err = /Application error: a server-side exception|Internal Server Error/.test(body);
-  const ok = res.status === 200 && !err;
+  const denied = res.status === 307 && (res.headers.get("location") ?? "").startsWith("/yetkisiz");
+  const ok = (res.status === 200 && !err) || denied;
   if (!ok) bad++;
-  console.log(`${ok ? "OK " : "HATA"} ${res.status} ${r}${res.status >= 300 && res.status < 400 ? " → " + res.headers.get("location") : ""}`);
+  console.log(`${denied ? "YTK" : ok ? "OK " : "HATA"} ${res.status} ${r}${res.status >= 300 && res.status < 400 ? " → " + res.headers.get("location") : ""}`);
 }
-console.log(bad ? `${bad} sayfada sorun var` : "Tüm sayfalar açıldı");
+console.log(bad ? `${bad} sayfada sorun var` : "Tüm sayfalar açıldı (YTK = bu kullanıcının yetkisi yok, beklenen)");
 process.exit(bad ? 1 : 0);

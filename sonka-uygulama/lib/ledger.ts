@@ -2,6 +2,7 @@ import "server-only";
 import type { PaymentMethod, Prisma, StockMoveKind, StockOwner } from "@prisma/client";
 import { db } from "./db";
 import { n } from "./format";
+import { UserError } from "./action";
 
 type Tx = Prisma.TransactionClient;
 
@@ -50,7 +51,7 @@ export async function cashMove(
   },
 ) {
   if (!m.amount) return;
-  if (!m.cashboxId && !m.bankAccountId) throw new Error("Kasa veya banka hesabı seçilmeli");
+  if (!m.cashboxId && !m.bankAccountId) throw new UserError("Kasa veya banka hesabı seçilmeli");
   await tx.cashMovement.create({
     data: {
       cashboxId: m.cashboxId ?? null, bankAccountId: m.bankAccountId ?? null, amount: m.amount, method: m.method, kind: m.kind,
@@ -92,15 +93,15 @@ export async function paymentTarget(
     return { cashboxId: opts.isTechnician ? await techCashboxId(tx, opts.userId) : await centerCashboxId(tx) };
   }
   if (method === "CARD") {
-    if (!opts.posDeviceId) throw new Error("POS cihazı seçin");
+    if (!opts.posDeviceId) throw new UserError("POS cihazı seçin");
     const pos = await tx.posDevice.findUniqueOrThrow({ where: { id: opts.posDeviceId } });
     return { bankAccountId: pos.bankAccountId };
   }
   if (method === "TRANSFER") {
-    if (!opts.bankId) throw new Error("Banka hesabı seçin");
+    if (!opts.bankId) throw new UserError("Banka hesabı seçin");
     return { bankAccountId: opts.bankId };
   }
-  throw new Error("Açık hesap bir tahsilat değildir");
+  throw new UserError("Açık hesap bir tahsilat değildir");
 }
 
 // ─────────────── İş emri yardımcıları ───────────────
