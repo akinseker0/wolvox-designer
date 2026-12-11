@@ -1259,6 +1259,7 @@ model CallTask {
   nextCallAt  DateTime?
   closedAt    DateTime?
   userId      String?
+  updatedAt   DateTime  @default(now()) @updatedAt // [KOPYA] "Bugün sonuçlanan" sekmesi
 }
 
 model ClickToCall {

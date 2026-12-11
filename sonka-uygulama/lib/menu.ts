@@ -36,6 +36,10 @@ const CHILDREN: Record<string, MenuChild[]> = {
     { label: "Özet", href: "/finans" }, { label: "Alacaklar", href: "/finans/alacaklar" }, { label: "Kasalar", href: "/finans/kasalar" }, { label: "Günlük kasa", href: "/finans/gunluk-kasa" },
     { label: "Hakedişler", href: "/finans/hakedisler" }, { label: "Partner özeti", href: "/finans/partner-ozet" }, { label: "Gelir / Gider", href: "/finans/gelir-gider" }, { label: "Kâr / Zarar", href: "/finans/kar" }, { label: "Teknisyen performansı", href: "/finans/teknisyen-performans" },
   ],
+  pbx: [
+    { label: "Özet ve canlı", href: "/santral" }, { label: "Aramalar", href: "/santral/aramalar" }, { label: "Geri aranacak", href: "/santral/geri-ara" }, { label: "Numara ile ara", href: "/santral/ara" },
+    { label: "Bakım aramaları", href: "/santral/bakim-aramalari" }, { label: "Memnuniyet aramaları", href: "/santral/memnuniyet" }, { label: "Raporlar", href: "/santral/raporlar" }, { label: "SMS", href: "/santral/sms" },
+  ],
   settings: [
     { label: "Genel", href: "/ayarlar/genel" }, { label: "Şubeler", href: "/ayarlar/subeler" }, { label: "Kullanıcılar", href: "/ayarlar/kullanicilar" }, { label: "Roller", href: "/ayarlar/roller" },
     { label: "Menü düzeni", href: "/ayarlar/menu" }, { label: "Banka ve POS", href: "/ayarlar/odeme" }, { label: "Entegrasyonlar", href: "/ayarlar/entegrasyonlar" }, { label: "İşlem geçmişi", href: "/ayarlar/islem-gecmisi" },

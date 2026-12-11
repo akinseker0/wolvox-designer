@@ -28,6 +28,7 @@ const ids = {
   pos: (await db.posDevice.findFirst())?.id,
   sale: (await db.sale.findFirst())?.id,
   quote: (await db.quote.findFirst())?.id,
+  call: (await db.call.findFirst())?.id,
   rental: (await db.rentalContract.findFirst())?.id,
   project: (await db.project.findFirst())?.id,
   invoice: (await db.invoice.findFirst())?.id,

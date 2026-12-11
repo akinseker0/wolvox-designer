@@ -6,7 +6,7 @@ import { getSetting } from "@/lib/settings";
 import type { Customer, CustomerAddress } from "@prisma/client";
 
 /** Yeni müşteri / düzenle formu (01-musteriler.md, canlı doğrulanan alanlar) */
-export async function CustomerForm({ action, c, back }: { action: (fd: FormData) => Promise<void>; c?: (Customer & { addresses: CustomerAddress[] }) | null; back?: string }) {
+export async function CustomerForm({ action, c, back, phone }: { action: (fd: FormData) => Promise<void>; c?: (Customer & { addresses: CustomerAddress[] }) | null; back?: string; phone?: string }) {
   const [partners, products, companyCity, companyName] = await Promise.all([
     db.partner.findMany({ orderBy: { name: "asc" } }),
     db.product.findMany({ where: { deletedAt: null }, select: { name: true }, orderBy: { name: "asc" }, take: 500 }),
@@ -29,7 +29,7 @@ export async function CustomerForm({ action, c, back }: { action: (fd: FormData)
               {partners.map((p) => <option key={p.id} value={p.id}>{p.name} (partner)</option>)}
             </select>
           </F>
-          <F label="Telefon"><input name="phone" placeholder="05xxxxxxxxx" defaultValue={c?.phone ? "0" + c.phone : ""} /></F>
+          <F label="Telefon"><input name="phone" placeholder="05xxxxxxxxx" defaultValue={c?.phone ? "0" + c.phone : phone ? "0" + phone.replace(/^0/, "") : ""} /></F>
           <F label="İkinci telefon"><input name="phone2" placeholder="05xxxxxxxxx" defaultValue={c?.phone2 ? "0" + c.phone2 : ""} /></F>
           <F label="E-posta"><input name="email" type="email" defaultValue={c?.email ?? ""} /></F>
           <F label="Firma unvanı (kurumsal ise)"><input name="companyTitle" defaultValue={c?.companyTitle ?? ""} /></F>
