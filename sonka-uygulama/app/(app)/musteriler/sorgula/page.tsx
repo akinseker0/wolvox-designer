@@ -6,6 +6,7 @@ import { receivables } from "@/lib/ledger";
 import { d, showPhone, tl } from "@/lib/format";
 import { getSettings } from "@/lib/settings";
 import { PageHead, Stat, Table, WoBadge } from "@/components/ui";
+import { Users, User, Building2, Wallet } from "lucide-react";
 import { Submit } from "@/components/client";
 import { deleteCustomer } from "@/app/actions/customers";
 
@@ -42,10 +43,10 @@ export default async function MusteriListe({ searchParams }: { searchParams: Pro
         {can(u, "customers.edit") ? <Link className="btn primary" href="/musteriler/yeni">Yeni müşteri</Link> : null}
       </PageHead>
       <div className="grid g4" style={{ marginBottom: 14 }}>
-        <Stat label="Toplam müşteri" value={total} />
-        <Stat label="Bireysel" value={total - corp} />
-        <Stat label="Kurumsal" value={corp} />
-        <Stat label="Alacak bakiyesi" value={rec ? tl(rec.total) : "—"} href={rec ? "/finans/alacaklar" : undefined} />
+        <Stat color="blue" icon={<Users />} label="Toplam müşteri" value={total} />
+        <Stat color="orange" icon={<User />} label="Bireysel" value={total - corp} />
+        <Stat color="purple" icon={<Building2 />} label="Kurumsal" value={corp} />
+        <Stat color="green" icon={<Wallet />} label="Alacak bakiyesi" value={rec ? tl(rec.total) : "—"} href={rec ? "/finans/alacaklar" : undefined} />
       </div>
       <form className="card inline" method="get">
         <input name="q" defaultValue={f.q ?? ""} placeholder="Ad, telefon, müşteri no veya adres ara..." style={{ minWidth: 280 }} />

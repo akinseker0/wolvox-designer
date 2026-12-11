@@ -62,18 +62,18 @@ export function OpenTabs() {
     }, 50);
     return () => clearTimeout(t);
   }, [p]);
-  if (tabs.length < 2) return null;
+  if (tabs.length < 1) return null;
   const close = (href: string) => {
     const list = tabs.filter((x) => x.href !== href);
     localStorage.setItem("acikSayfalar", JSON.stringify(list));
     setTabs(list);
   };
   return (
-    <div role="tablist" aria-label="Açık sayfalar" className="tabs noprint" style={{ padding: "6px 18px 0", marginBottom: 0, background: "var(--bg)" }}>
+    <div role="tablist" aria-label="Açık sayfalar" className="open-tabs noprint">
       {tabs.map((t) => (
-        <span key={t.href} className="inline">
-          <a href={t.href} className={t.href === p ? "on" : ""}>{t.title.slice(0, 28)}</a>
-          <button className="sm" type="button" aria-label="Kapat" onClick={() => close(t.href)}>×</button>
+        <span key={t.href} className={`ot ${t.href === p ? "on" : ""}`}>
+          <a href={t.href}>{t.href === p ? "• " : ""}{t.title.slice(0, 28)}</a>
+          <button type="button" aria-label="Kapat" onClick={() => close(t.href)}>×</button>
         </span>
       ))}
     </div>

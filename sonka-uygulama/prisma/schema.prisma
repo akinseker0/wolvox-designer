@@ -436,6 +436,7 @@ model WorkOrderItem {
   name        String
   quantity    Decimal     @db.Decimal(14, 3)
   unitPrice   Decimal     @db.Decimal(14, 2)
+  unitCost    Decimal?    @db.Decimal(14, 2) // eklendiği andaki alış fiyatının kopyası (kâr / zarar için)
   fromSale    Boolean     @default(false) // satış montajında gelen ürün: ücretsiz, değiştirilemez
   result      ItemResult? // [KOD] etiket haritası DONE|NOT_DONE|CANCELLED (kalem sonucu; tahmini kullanım)
 }
@@ -802,6 +803,7 @@ model SaleLine {
   product     Product @relation(fields: [productId], references: [id]) // [KOPYA]
   quantity    Decimal @db.Decimal(14, 3)
   unitPrice   Decimal @db.Decimal(14, 2)
+  unitCost    Decimal? @db.Decimal(14, 2) // satış anındaki alış fiyatı
   discount    Decimal @default(0) @db.Decimal(14, 2)
   addAsDevice Boolean @default(false)
 }

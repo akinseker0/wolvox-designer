@@ -254,13 +254,13 @@ export async function addWorkOrderItem(fd: FormData) {
     const quantity = num(fd, "quantity") || 1;
     if (quantity <= 0) throw new UserError("Miktar sıfırdan büyük olmalı");
     const cat = kind === "PRODUCT"
-      ? await db.product.findUnique({ where: { id: catalogId }, select: { name: true, salePrice: true } })
+      ? await db.product.findUnique({ where: { id: catalogId }, select: { name: true, salePrice: true, purchasePrice: true } })
       : await db.service.findUnique({ where: { id: catalogId }, select: { name: true, defaultPrice: true } });
     if (!cat) throw new UserError("Ürün / hizmet seçin");
     if (kind === "PRODUCT" && !wo.technicianId) throw new UserError("Ürün eklemek için önce teknisyen atayın (ürün teknisyenin aracından düşer)");
     const price = optNum(fd, "unitPrice") ?? n("salePrice" in cat ? cat.salePrice : cat.defaultPrice);
     await db.$transaction(async (tx) => {
-      const item = await tx.workOrderItem.create({ data: { workOrderId: id, kind, catalogId, name: cat.name, quantity, unitPrice: price } });
+      const item = await tx.workOrderItem.create({ data: { workOrderId: id, kind, catalogId, name: cat.name, quantity, unitPrice: price, unitCost: "purchasePrice" in cat ? cat.purchasePrice : null } });
       await syncItemStock(tx, item.id, me.id);
       await recalcWorkOrder(tx, id);
       const closed = wo.status === "DONE" || wo.status === "COMPLETED";

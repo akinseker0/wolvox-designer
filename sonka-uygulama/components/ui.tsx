@@ -27,9 +27,10 @@ export function Card({ title, children, right, id }: { title?: ReactNode; childr
   );
 }
 
-export function Stat({ label, value, href }: { label: string; value: ReactNode; href?: string }) {
-  const inner = (<><div className="v">{value}</div><div className="l">{label}</div></>);
-  return href ? <Link className="stat" href={href}>{inner}</Link> : <div className="stat">{inner}</div>;
+/** Renkli sayaç kutusu (canlı sitedeki stat-tile): renk + isteğe bağlı simge */
+export function Stat({ label, value, href, color = "blue", icon }: { label: string; value: ReactNode; href?: string; color?: string; icon?: ReactNode }) {
+  const inner = (<>{icon ? <span className="ti">{icon}</span> : null}<span className="tb"><span className="l">{label}</span><span className="v">{value}</span></span></>);
+  return href ? <Link className="stat stat-tile" data-color={color} href={href}>{inner}</Link> : <div className="stat stat-tile" data-color={color}>{inner}</div>;
 }
 
 export function Badge({ children, kind }: { children: ReactNode; kind?: string }) {

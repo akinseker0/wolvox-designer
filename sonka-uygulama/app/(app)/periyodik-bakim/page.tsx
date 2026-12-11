@@ -6,6 +6,7 @@ import { addMonths, d, isoDate, showPhone } from "@/lib/format";
 import { getSetting } from "@/lib/settings";
 import { bounds, MAINT_DURUM, MAINT_RESULT, maintInclude, maintWhere, type MaintFilter } from "@/lib/maintQuery";
 import { PageHead, Card, Stat, Table, Empty } from "@/components/ui";
+import { CalendarX, CalendarClock, CalendarCheck } from "lucide-react";
 import { AutoSubmitDate, Submit } from "@/components/client";
 import { CustomerPick } from "@/components/customer-pick";
 import { addReminder, changeReminderDate, sendMaintenanceSms } from "@/app/actions/maintenance";
@@ -67,9 +68,9 @@ export default async function PeriyodikBakim({ searchParams }: { searchParams: P
       </PageHead>
 
       <div className="grid g3" style={{ marginBottom: 14 }}>
-        <Stat label="Zamanı geçmiş" value={late} href="/periyodik-bakim?durum=GECMIS" />
-        <Stat label="1 ay içinde" value={month} href="/periyodik-bakim?durum=AY" />
-        <Stat label="Toplam açık hatırlatma" value={openAll} href="/periyodik-bakim" />
+        <Stat color="red" icon={<CalendarX />} label="Zamanı geçmiş" value={late} href="/periyodik-bakim?durum=GECMIS" />
+        <Stat color="yellow" icon={<CalendarClock />} label="1 ay içinde" value={month} href="/periyodik-bakim?durum=AY" />
+        <Stat color="blue" icon={<CalendarCheck />} label="Toplam açık hatırlatma" value={openAll} href="/periyodik-bakim" />
       </div>
 
       <details className="card" open={!!sp.ekle || !!sp.mq || !!sp.customerId}>

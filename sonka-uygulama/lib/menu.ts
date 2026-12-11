@@ -1,5 +1,6 @@
 // Sol menü (00-genel-iskelet.md). perms: biri yeterli. Boş = herkes.
-export type MenuItem = { key: string; label: string; href: string; perms: string[]; icon: string };
+export type MenuChild = { label: string; href: string };
+export type MenuItem = { key: string; label: string; href: string; perms: string[]; icon: string; children?: MenuChild[] };
 
 export const MENU: MenuItem[] = [
   { key: "home", label: "Ana sayfa", href: "/", perms: [], icon: "⌂" },
@@ -21,3 +22,20 @@ export const MENU: MenuItem[] = [
   { key: "partners", label: "Partner Firmalar", href: "/ayarlar/partnerler", perms: ["partners.manage"], icon: "⚭" },
   { key: "settings", label: "Ayarlar", href: "/ayarlar", perms: ["settings.general", "users.manage", "roles.manage", "settings.bankPos", "settings.integrations", "audit.view", "backup.create", "data.bulkDelete"], icon: "⚙" },
 ];
+
+/** Açılır alt menüler (canlı sitede ok işaretli bölümler) */
+const CHILDREN: Record<string, MenuChild[]> = {
+  customers: [{ label: "Müşteriler", href: "/musteriler/sorgula" }, { label: "Müşteri haritası", href: "/musteriler/harita" }, { label: "Yeni müşteri", href: "/musteriler/yeni" }],
+  workorders: [
+    { label: "Tümü", href: "/is-emirleri/tum" }, { label: "Merkez", href: "/is-emirleri/merkez" }, { label: "Atanan", href: "/is-emirleri/atanan" },
+    { label: "Yapıldı", href: "/is-emirleri/yapilan" }, { label: "Tamamlanan", href: "/is-emirleri/tamamlanan" }, { label: "Ertelenen", href: "/is-emirleri/ertelenen" }, { label: "İptal", href: "/is-emirleri/iptal" },
+  ],
+  catalog: [{ label: "Ürün listesi", href: "/urunler" }, { label: "Kategoriler", href: "/urunler/kategoriler" }, { label: "Markalar", href: "/urunler/markalar" }, { label: "Birimler", href: "/urunler/birimler" }, { label: "Hizmetler", href: "/urunler/hizmetler" }, { label: "Dolar kuru", href: "/urunler/doviz-kuru" }],
+  stock: [{ label: "Stok durumu", href: "/stok" }, { label: "Depolar", href: "/stok/depolar" }, { label: "Toplu giriş / Excel", href: "/stok/toplu" }, { label: "Hareketler", href: "/stok/hareketler" }, { label: "Partner stoğu", href: "/stok/partner" }, { label: "Eksi stok / ödünç", href: "/stok/eksi" }],
+  finance: [
+    { label: "Özet", href: "/finans" }, { label: "Alacaklar", href: "/finans/alacaklar" }, { label: "Kasalar", href: "/finans/kasalar" }, { label: "Günlük kasa", href: "/finans/gunluk-kasa" },
+    { label: "Hakedişler", href: "/finans/hakedisler" }, { label: "Partner özeti", href: "/finans/partner-ozet" }, { label: "Gelir / Gider", href: "/finans/gelir-gider" }, { label: "Kâr / Zarar", href: "/finans/kar" }, { label: "Teknisyen performansı", href: "/finans/teknisyen-performans" },
+  ],
+};
+for (const m of MENU) if (CHILDREN[m.key]) m.children = CHILDREN[m.key];
+

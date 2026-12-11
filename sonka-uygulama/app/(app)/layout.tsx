@@ -1,40 +1,35 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import { BookOpen, MapPin, Palette, LogOut, PanelLeft, Search } from "lucide-react";
 import { requireUser, can } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { MENU } from "@/lib/menu";
 import { n } from "@/lib/format";
-import { Flash, NavLink, OpenTabs, SearchHotkey, AutoSubmitSelect } from "@/components/client";
+import { getSetting } from "@/lib/settings";
+import { Flash, OpenTabs, SearchHotkey, AutoSubmitSelect } from "@/components/client";
+import { SideNav } from "@/components/sidenav";
 import { logout, setUiSkin, stopImpersonating } from "../actions/auth";
 
 export const dynamic = "force-dynamic";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const u = await requireUser();
-  const [rate, counts] = await Promise.all([
+  const [rate, counts, brand] = await Promise.all([
     db.exchangeRate.findFirst({ orderBy: { date: "desc" } }),
     can(u, "workorders.viewAll")
-      ? db.workOrder.groupBy({ by: ["status"], _count: true, where: { status: { in: ["CENTER", "ASSIGNED", "DONE"] } } })
+      ? db.workOrder.groupBy({ by: ["status"], _count: true, where: { status: { in: ["CENTER", "ASSIGNED", "POSTPONED"] } } })
       : Promise.resolve([] as { status: string; _count: number }[]),
+    getSetting<string>("company.name", "Teknik Servis"),
   ]);
-  const openCount = counts.reduce((s, c) => s + (c.status === "DONE" ? 0 : c._count), 0);
+  const openCount = counts.reduce((s, c) => s + c._count, 0);
   const menu = MENU.filter((m) => m.perms.length === 0 || can(u, ...m.perms));
+  const initial = (u.name || "?").trim().charAt(0).toLocaleUpperCase("tr");
 
   return (
-    <div className={`shell`}>
+    <div className="app-shell">
       <script dangerouslySetInnerHTML={{ __html: `document.body.className='skin-${u.uiSkin}'` }} />
       <SearchHotkey />
-      <nav className="side noprint">
-        <div className="brand">Teknik Servis</div>
-        {menu.map((m) => (
-          <NavLink key={m.key} href={m.href}>
-            <span className="ic">{m.icon}</span>
-            {m.label}
-            {m.key === "workorders" && openCount > 0 ? <span className="pill-count">{openCount}</span> : null}
-          </NavLink>
-        ))}
-        <div className="small muted" style={{ padding: "18px 10px" }}>Sonka teknik servis kopyası</div>
-      </nav>
+      <Suspense><SideNav items={menu} counts={{ workorders: openCount }} brand={brand} /></Suspense>
       <div className="main">
         {u.impersonatorId ? (
           <div className="imp">
@@ -42,31 +37,38 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <form action={stopImpersonating}><button className="sm">Geri dön</button></form>
           </div>
         ) : null}
-        <header className="topbar noprint">
-          <form className="search" action="/ara" method="get">
-            <input id="genel-arama" name="q" placeholder="Müşteri, telefon, iş no ara (Ctrl K)" minLength={2} />
+        <header className="app-header noprint">
+          <span className="hb" aria-hidden><PanelLeft size={18} /></span>
+          <form className="app-search" action="/ara" method="get">
+            <Search size={15} className="si" />
+            <input id="genel-arama" name="q" placeholder="Müşteri, iş emri veya işlem ara..." minLength={2} />
+            <kbd>Ctrl K</kbd>
           </form>
-          <Link href="/ayarlar/kilavuz" title="Kılavuz">? Kılavuz</Link>
-          <span className="sp" />
-          {u.branchName ? <span className="muted">{u.branchName}</span> : null}
-          <Link href="/urunler/doviz-kuru" className="muted" title="Dolar kuru">
-            $ {rate ? n(rate.usdTry).toLocaleString("tr-TR", { minimumFractionDigits: 4 }) : "—"}
+          <Link href="/ayarlar/kilavuz" className="hb" title="Kılavuz"><BookOpen size={18} /></Link>
+          {u.branchName ? <span className="hpill ghost"><MapPin size={13} /> {u.branchName}</span> : null}
+          <Link href="/urunler/doviz-kuru" className="hpill rate" title="Dolar kuru">
+            <b>$</b> {rate ? n(rate.usdTry).toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "—"}
           </Link>
-          <form action={setUiSkin}>
+          <form action={setUiSkin} className="hpill skin-toggle">
+            <Palette size={13} />
             <AutoSubmitSelect name="skin" defaultValue={u.uiSkin} aria-label="Görünüm">
               <option value="KLASIK">Klasik</option>
               <option value="MODERN">Modern</option>
               <option value="RENKLI">Renkli</option>
             </AutoSubmitSelect>
           </form>
-          <Link href="/ayarlar/profil">{u.name} · <span className="muted">{u.roleName}</span></Link>
-          <form action={logout}><button className="sm">Çıkış</button></form>
+          <Link href="/ayarlar/profil" className="app-user">
+            <span className="app-avatar">{initial}</span>
+            <span><b>{u.name}</b><small className="app-role">{u.roleName}</small></span>
+          </Link>
+          <form action={logout}><button className="hb" title="Çıkış" aria-label="Çıkış"><LogOut size={17} /></button></form>
         </header>
         <Suspense><OpenTabs /></Suspense>
         <main className="content">
           <Suspense><Flash /></Suspense>
           {children}
         </main>
+        <footer className="app-footer noprint">Teknik servis yönetimi · Sonka kopyası</footer>
       </div>
     </div>
   );

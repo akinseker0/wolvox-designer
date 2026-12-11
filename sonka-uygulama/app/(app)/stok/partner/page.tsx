@@ -41,10 +41,10 @@ export default async function PartnerStok({ searchParams }: { searchParams: Prom
       {!partner ? <Card><Empty>Partner yok. Partnerler Ayarlar → Partnerler&apos;den açılır.</Empty></Card> : (
         <>
           <div className="grid g4" style={{ marginBottom: 14 }}>
-            <Stat label={`${partner.name}'dan gelen · tüm zamanlar`} value={qty(n(incoming?._sum.quantity))} />
-            <Stat label="İşlerde kullanılan · tüm zamanlar" value={qty(-n(used?._sum.quantity))} />
-            <Stat label="Borca sayılan (firmaya geçen) · tüm zamanlar" value={qty(-n(loaned?._sum.quantity))} />
-            <Stat label={`${partner.name} malı şu an (tüm depolar)`} value={qty(n(now?._sum.quantity))} />
+            <Stat color="aqua" label={`${partner.name}'dan gelen · tüm zamanlar`} value={qty(n(incoming?._sum.quantity))} />
+            <Stat color="green" label="İşlerde kullanılan · tüm zamanlar" value={qty(-n(used?._sum.quantity))} />
+            <Stat color="yellow" label="Borca sayılan (firmaya geçen) · tüm zamanlar" value={qty(-n(loaned?._sum.quantity))} />
+            <Stat color="purple" label={`${partner.name} malı şu an (tüm depolar)`} value={qty(n(now?._sum.quantity))} />
           </div>
           <Card title="Şu an kimde">
             {levels.length === 0 ? <Empty>Partner malı girişini Hareketler veya Toplu giriş ekranında &quot;Stok sahibi: {partner.name}&quot; seçerek yapın.</Empty> : (

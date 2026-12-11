@@ -6,6 +6,7 @@ import { d, dt, n, qty, showPhone, tl } from "@/lib/format";
 import { getSetting } from "@/lib/settings";
 import { technicians } from "@/lib/wo";
 import { PageHead, Card, Stat, Table, WoBadge, Empty, Badge } from "@/components/ui";
+import { Wrench, UserCheck, CircleCheck, HandCoins, Banknote, Landmark } from "lucide-react";
 import { Submit } from "@/components/client";
 import { addressLine } from "@/components/address";
 import { assignWorkOrder } from "@/app/actions/workorders";
@@ -145,12 +146,12 @@ async function Operasyon({ u, grup, liste }: { u: CurrentUser; grup?: string; li
         </div>
       ) : null}
       <div className="grid g3" style={{ marginBottom: 14 }}>
-        <Stat label="Merkezde bekleyen" value={c("CENTER")} href={q("merkez")} />
-        <Stat label="Atanan" value={c("ASSIGNED") + c("POSTPONED")} href={q("atanan")} />
-        <Stat label="Yapılan (tamamlanacak)" value={c("DONE")} href={q("yapilan")} />
-        <Stat label={`Müşteri alacakları · ${rec.woRows.length + rec.saleRows.length} kayıt`} value={tl(rec.total)} href="/?liste=alacak" />
-        <Stat label="Teknisyenlerdeki nakit" value={tl(sumType("TECHNICIAN"))} href="/finans/kasalar" />
-        <Stat label="Merkez kasa" value={tl(sumType("CENTER"))} href="/finans/kasalar" />
+        <Stat color="yellow" icon={<Wrench />} label="Merkezde bekleyen" value={c("CENTER")} href={q("merkez")} />
+        <Stat color="aqua" icon={<UserCheck />} label="Atanan" value={c("ASSIGNED") + c("POSTPONED")} href={q("atanan")} />
+        <Stat color="green" icon={<CircleCheck />} label="Yapılan (tamamlanacak)" value={c("DONE")} href={q("yapilan")} />
+        <Stat color="red" icon={<HandCoins />} label={`Müşteri alacakları · ${rec.woRows.length + rec.saleRows.length} kayıt`} value={tl(rec.total)} href="/?liste=alacak" />
+        <Stat color="blue" icon={<Banknote />} label="Teknisyenlerdeki nakit" value={tl(sumType("TECHNICIAN"))} href="/finans/kasalar" />
+        <Stat color="purple" icon={<Landmark />} label="Merkez kasa" value={tl(sumType("CENTER"))} href="/finans/kasalar" />
       </div>
 
       {liste === "alacak" ? (

@@ -85,3 +85,10 @@ entegrasyon veya bazı işlemler henüz bağlı değil · **Yok** = henüz yazı
 | Eksi stok giderme (giriş, başka depodan, emanet, sıfırla) | Çalışıyor | Açıklama zorunlu. |
 | İş emrinde partner malı kullanılınca otomatik emanet | Yok | |
 | Excel | Çalışıyor | CSV. |
+
+## Görünüm
+- Yapıldı: üç görünüm (Klasik varsayılan, Modern, Renkli). Renkler, yazı boyları, boşluklar ve köşe yuvarlaklıkları canlı sitenin hesaplanmış stillerinden ölçüldü (yalnız okunarak, hiçbir şey kaydedilmeden). Yazı tipi Geist, kök yazı 15px.
+- Yapıldı: koyu sol menü ve alt menüler, mavi üst çubuk (arama, kılavuz, şube, dolar kuru, görünüm seçici, kullanıcı), açık sayfa sekmeleri, üst kenarı renkli kartlar, renkli sayaç kutuları (ana sayfa, finans, müşteriler, periyodik bakım, partner stoğu), hap biçimli alt sekmeler, durum rozetleri.
+- Çıkarım: Modern ve Renkli görünümlerin sayaç kutusu ve rozet ayrıntıları ekran görüntüsünden yaklaşık alındı; Klasik ölçüler birebir.
+- Görülmedi: teknisyenin telefon görünümü, menüyü düzenleme ekranı (eksik), kılavuz sayfası.
+- Bu kopyanın ekran görüntüsü sandbox'ta alınamadı; görünüm ölçülerle karşılaştırıldı.
