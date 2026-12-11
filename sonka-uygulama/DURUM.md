@@ -107,6 +107,14 @@ entegrasyon veya bazı işlemler henüz bağlı değil · **Yok** = henüz yazı
 - **Taslak / eksik:** Telefon bildirimi (Web Push) için yalnızca alıcı taraf var, gönderen taraf ve abonelik kaydı yok. Simgeler gerçek logo değil. Bu ekranda ürün ekleme yok (belgedeki gibi). Oturum süresi dolmuşsa sıradaki işler "Oturum kapanmış" uyarısıyla bekler, yeniden giriş gerekir. Ekran gerçek telefonda denenmedi; API ve sayfa sunucuda denendi.
 - **Tahmin:** Sıranın otomatik gönderim aralığı (30 sn), sunucu hatasında (5xx) bekleyip yeniden deneme, iş kuralı hatasında (422) "Gönderilemedi" olarak durdurma bizim kararımız.
 
+## Canlı takip (05)
+
+- **Yapıldı:** `/canli-takip` (yetki: canlı teknisyen takibi). Solda saha personeli listesi: ad, "Son konum n dk önce" / "Henüz konum gelmedi", "Bugün yapılan/toplam iş", tazelik noktası (yeşil son 10 dk, turuncu son 1 saat, gri daha eski). Sağda "x/y teknisyenin konumu var", gösterge ve harita (Leaflet + OpenStreetMap, anahtar gerekmez). Teknisyen seçilince bugünkü güzergâh mor çizgi, bugünkü işler mavi (bekleyen) ve yeşil (yapılan) noktalar, Ara, Konuma git (Google Haritalar), iş numarasından iş emrine geçiş; tekrar tıklayınca seçim kalkar. Sayfa 30 saniyede bir yenilenir.
+- "Bugünkü işler": planlanan tarihi bugün veya önce olan açık işler + bugün bitirilenler.
+- Konum kaynağı: saha personeli yetkili kullanıcı uygulamayı açık tuttuğunda telefon konumu dakikada bir, hareket hâlinde (≥ 2 m/sn) 20 saniyede bir `POST /api/konum` ile gelir; sekme gizliyse gönderilmez; başkası olarak girişte gönderilmez; 15 saniyeden sık gelen konum yazılmaz.
+- **Taslak / eksik:** Harita tarayıcıda çiziliyor; bu ortamda tarayıcı açılamadığı için harita görüntüsü gözle denenmedi (sayfa, sayılar ve API sunucuda denendi). İşin konumu adresin koordinatından, yoksa bitirildiği yerden alınıyor; ikisi de yoksa iş haritada çıkmaz ("konumsuz" yazar). Eski konumlar silinmiyor (saklama süresi yok).
+- **Tahmin:** Hareket eşiği (2 m/sn), 20 sn / 60 sn aralıklar ve 15 sn yazma sınırı bizim seçimimiz; belge yalnız "dakikada bir, hareketliyken daha sık" diyor.
+
 ## Görünüm
 - Yapıldı: üç görünüm (Klasik varsayılan, Modern, Renkli). Renkler, yazı boyları, boşluklar ve köşe yuvarlaklıkları canlı sitenin hesaplanmış stillerinden ölçüldü (yalnız okunarak, hiçbir şey kaydedilmeden). Yazı tipi Geist, kök yazı 15px.
 - Yapıldı: koyu sol menü ve alt menüler, mavi üst çubuk (arama, kılavuz, şube, dolar kuru, görünüm seçici, kullanıcı), açık sayfa sekmeleri, üst kenarı renkli kartlar, renkli sayaç kutuları (ana sayfa, finans, müşteriler, periyodik bakım, partner stoğu), hap biçimli alt sekmeler, durum rozetleri.

@@ -267,3 +267,17 @@ td.c, th.c { text-align: center; }
 .saha-bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .saha-job { display: flex; flex-direction: column; gap: 4px; }
 .saha-form { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 10px; }
+.track { display: grid; grid-template-columns: 280px 1fr; gap: 14px; align-items: start; }
+@media (max-width: 860px) { .track { grid-template-columns: 1fr; } }
+.track-list { display: flex; flex-direction: column; gap: 6px; padding: 10px; }
+.track-tech { display: flex; gap: 10px; align-items: center; text-align: left; width: 100%; background: transparent; border: 1px solid var(--line); border-radius: var(--r); padding: 8px 10px; cursor: pointer; color: inherit; }
+.track-tech > span:last-child { display: flex; flex-direction: column; gap: 2px; }
+.track-tech.on { border-color: #3c8dbc; background: rgba(60, 141, 188, .08); }
+.track-tech .dot { width: 12px; height: 12px; border-radius: 50%; border: 2px solid; flex: none; }
+.track-map { display: flex; flex-direction: column; gap: 8px; }
+.track-canvas { height: 520px; border-radius: var(--r); border: 1px solid var(--line); z-index: 0; }
+.track .legend { display: flex; gap: 12px; flex-wrap: wrap; }
+.track .legend i, .track .sw { display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: middle; }
+.track .sw { width: 16px; height: 4px; border-radius: 2px; }
+.track .sw.r { width: 10px; height: 10px; border-radius: 50%; }
+.track-sel { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }

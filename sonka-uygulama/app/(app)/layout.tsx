@@ -8,6 +8,7 @@ import { n } from "@/lib/format";
 import { getSetting } from "@/lib/settings";
 import { Flash, OpenTabs, SearchHotkey, AutoSubmitSelect } from "@/components/client";
 import { SideNav } from "@/components/sidenav";
+import { LocationReporter } from "@/components/location-reporter";
 import { logout, setUiSkin, stopImpersonating } from "../actions/auth";
 
 export const dynamic = "force-dynamic";
@@ -30,6 +31,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <div className="app-shell">
       <script dangerouslySetInnerHTML={{ __html: `document.body.className='skin-${u.uiSkin}'` }} />
       <SearchHotkey />
+      {can(u, "staff.technician") && !u.impersonatorId ? <LocationReporter /> : null}
       <Suspense><SideNav items={menu} counts={{ workorders: openCount }} brand={brand} /></Suspense>
       <div className="main">
         {u.impersonatorId ? (

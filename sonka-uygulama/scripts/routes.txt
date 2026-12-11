@@ -124,3 +124,4 @@
 /ayarlar/partnerler
 /ayarlar/partnerler/yeni
 /saha
+/canli-takip
