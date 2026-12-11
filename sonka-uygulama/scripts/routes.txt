@@ -17,6 +17,9 @@
 /is-emirleri/tamamlanan
 /is-emirleri/ertelenen
 /is-emirleri/iptal
+/is-emirleri/atolye
+/is-emirleri/atolye?sekme=dis
+/is-emirleri/atolye?sekme=teslim&q=a
 /is-emirleri/tum?q=örnek&tarih=kayit&bas=2026-01-01
 /is-emirleri/yeni
 /is-emirleri/yeni?q=örn

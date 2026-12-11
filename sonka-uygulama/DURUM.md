@@ -447,6 +447,20 @@ Plan: `planlar/wolvox-uyarlama-plani.md`. Wolvox'un CARIHR mantığı: bakiye sa
 - Demo: açılış stoğu ürünün alış fiyatıyla maliyetli girilir; demo `db push` kullandığı için eski demo veritabanındaki alış hareketleri ve açılış stoğu `maliyet()` bölümünde doldurulur.
 - Yapılmadı: satışta maliyet / kâr hesabı, dövizli maliyet, FIFO.
 
+## Atölye servisi ve dış servis, Wolvox uyarlaması 6. adım (2026-12-11)
+
+- İş emrine Wolvox `SERVIS` alanlarının karşılığı eklendi (`prisma/sql/0014_servis.sql`): geliş anı / teslim alan personel / getiren (`GELIS_*`),
+  teslim anı / teslim eden / teslim alan (`TESLIM_*`), müşterinin bildirdiği arıza (`MUSTERI_ARIZA`), ek parçalar (`EK_PARCALAR`), garanti (`GARANTI_DURUMU`).
+  Wolvox'ta garanti sayısal bir alan; değerlerin anlamı bulunamadı, burada evet / hayır (**doğrulanmadı**).
+- Yeni tablo `WorkOrderExternal` (Wolvox `SERVIS_DISSRV`): tedarikçi cari, gidiş / dönüş tarihi ve evrak no, "Ücreti" (`ISLEM_UCRETI_1`) ve "Yansıtılacak Ücret" (`ISLEM_UCRETI_2`).
+  Ücret tedarikçinin carisine alacak yazar (`DIS_SERVIS`, iş emrinin cari satırlarıyla birlikte yeniden yazılır); yansıtılacak ücret işe "Dış servis · firma" kalemi olarak eklenir
+  (Wolvox'taki "Dış servis ücret toplamı servis fişine aktarılacaktır" davranışı). Bir işte birden fazla dış servis olabilir.
+- Ekranlar: iş emri sayfasında Atölye servisi bölümü (kayıt yoksa kapalı gelir; düzenleme `workorders.edit`), İş emirleri > Atölye / dış servis (`/is-emirleri/atolye`), servis formunda geliş / arıza / ek parça / teslim.
+- Kurallar: dış servisten dönmeyen cihaz teslim edilemez; teslim edilmiş iş dış servise gönderilemez; dış servis kaydı olan iş ve dış servis firması olan cari silinemez;
+  tamamlanmış işe ücret yansıtmak yalnız süper yöneticide (kalem kuralıyla aynı).
+- Demo: "Demo Motor Sargı Atölyesi" carisi; serviste bekleyen, dış serviste, garantili (dış servisten dönmüş) ve teslim edilmiş birer cihaz.
+- Yapılmadı: tanımlanabilir servis durumları (`SERVIS_FISDURUMU`), parça / işçilik / KDV ayrımı, dış servis için ayrı belge no sayacı.
+
 ## Demo modu (2026-12-11)
 
 - `npm run demo` / `demo-baslat.bat`: PostgreSQL kurmadan, gömülü veritabanıyla (`embedded-postgres`, devDependency) örnek verili demo.

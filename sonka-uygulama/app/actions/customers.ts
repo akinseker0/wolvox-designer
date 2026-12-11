@@ -106,10 +106,10 @@ export async function updateCustomer(fd: FormData) {
 export async function deleteCustomer(fd: FormData) {
   const me = await requirePerm("customers.delete");
   const id = str(fd, "id");
-  const c = await db.customer.findUnique({ where: { id }, include: { _count: { select: { workOrders: true, sales: true, rentals: true, projects: true, quotes: true, invoices: true, paymentLinks: true, accountMovements: true } } } });
+  const c = await db.customer.findUnique({ where: { id }, include: { _count: { select: { workOrders: true, sales: true, rentals: true, projects: true, quotes: true, invoices: true, paymentLinks: true, accountMovements: true, externalServices: true } } } });
   if (!c || c.deletedAt) return fail("Müşteri bulunamadı");
   const k = c._count;
-  const why = [k.workOrders && `${k.workOrders} iş emri`, k.sales && `${k.sales} satış`, k.rentals && `${k.rentals} kiralama`, k.projects && `${k.projects} proje`, k.quotes && `${k.quotes} teklif`, k.invoices && `${k.invoices} fatura`, k.paymentLinks && `${k.paymentLinks} ödeme linki`, k.accountMovements && `${k.accountMovements} cari hareket`].filter(Boolean);
+  const why = [k.workOrders && `${k.workOrders} iş emri`, k.sales && `${k.sales} satış`, k.rentals && `${k.rentals} kiralama`, k.projects && `${k.projects} proje`, k.quotes && `${k.quotes} teklif`, k.invoices && `${k.invoices} fatura`, k.paymentLinks && `${k.paymentLinks} ödeme linki`, k.accountMovements && `${k.accountMovements} cari hareket`, k.externalServices && `${k.externalServices} dış servis`].filter(Boolean);
   if (why.length) return fail(`Bu müşterinin ${why.join(", ")} kaydı var; silinemez (kasa, belge ve hakediş bütünlüğü).`);
   await attempt(async () => {
     await db.$transaction([

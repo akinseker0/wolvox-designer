@@ -740,6 +740,7 @@ export async function deleteWorkOrder(fd: FormData) {
     if (["DONE", "COMPLETED"].includes(wo.status)) throw new UserError("Yapılmış iş doğrudan silinemez; önce yeniden açıp tahsilatı geri alın");
     if (await db.earning.count({ where: { workOrderId: id, status: "PAID" } })) throw new UserError("Hakedişi ödenmiş iş silinemez");
     if (await db.payment.count({ where: { workOrderId: id, reversedAt: null, method: { not: "OPEN" } } })) throw new UserError("Tahsilatı olan iş silinemez");
+    if (await db.workOrderExternal.count({ where: { workOrderId: id } })) throw new UserError("Dış servis kaydı olan iş silinemez; önce dış servis kaydını silin (firmanın carisi değişir)");
     const photos = await db.workOrderPhoto.findMany({ where: { workOrderId: id } });
     await db.$transaction(async (tx) => {
       const items = await tx.workOrderItem.findMany({ where: { workOrderId: id, kind: "PRODUCT" } });

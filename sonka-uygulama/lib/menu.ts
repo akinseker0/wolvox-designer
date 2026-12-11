@@ -30,6 +30,7 @@ const CHILDREN: Record<string, MenuChild[]> = {
   workorders: [
     { label: "Tümü", href: "/is-emirleri/tum" }, { label: "Merkez", href: "/is-emirleri/merkez" }, { label: "Atanan", href: "/is-emirleri/atanan" },
     { label: "Yapıldı", href: "/is-emirleri/yapilan" }, { label: "Tamamlanan", href: "/is-emirleri/tamamlanan" }, { label: "Ertelenen", href: "/is-emirleri/ertelenen" }, { label: "İptal", href: "/is-emirleri/iptal" },
+    { label: "Atölye / dış servis", href: "/is-emirleri/atolye", perms: ["workorders.viewAll"] },
   ],
   quotes: [{ label: "Teklifler", href: "/teklifler" }, { label: "Yeni teklif", href: "/teklifler/yeni" }],
   sales: [{ label: "Yeni satış", href: "/satis/yeni" }, { label: "Satışlar", href: "/satis" }],

@@ -34,6 +34,7 @@ async function main() {
   await fatura();
   await alis();
   await maliyet();
+  await servis();
 }
 
 /** Temel demo: müşteriler, ürünler, stok, iş emirleri, satışlar, tahsilatlar, teklifler, bakım. İş emri varsa atlanır. */
@@ -421,5 +422,70 @@ async function maliyet() {
     if (m.product.purchasePrice == null || m.product.purchaseCurrency !== "TRY") continue;
     const unitCost = Number(m.product.purchasePrice);
     await db.stockMovement.update({ where: { id: m.id }, data: { unitCost, amount: Math.round(Math.abs(Number(m.quantity)) * unitCost * 100) / 100, date: m.createdAt } });
+  }
+}
+
+/** Atölye servisi (Wolvox uyarlaması 6. adım): serviste bekleyen, dış serviste, garantili (dış servisten dönmüş) ve teslim edilmiş birer cihaz.
+ *  Dış servis carisi "Demo Motor Sargı Atölyesi". Kayıt varsa atlanır. */
+async function servis() {
+  if ((await db.workOrderExternal.count()) || (await db.workOrder.count({ where: { receivedAt: { not: null } } }))) return;
+  const admin = await db.user.findFirstOrThrow({ where: { role: { code: "SUPERADMIN" } }, orderBy: { createdAt: "asc" } });
+  const t1 = await db.user.findUnique({ where: { email: "teknisyen@ornek.local" } });
+  const ariza = await db.service.findFirst({ where: { name: "Arıza" } }) ?? await db.service.findFirst();
+  if (!ariza) { console.log("Servis örnekleri: hizmet yok, atlandı"); return; }
+  let atolye = await db.customer.findFirst({ where: { name: "Demo Motor Sargı Atölyesi" } });
+  if (!atolye) {
+    const sonNo = (await db.customer.aggregate({ _max: { customerNo: true } }))._max.customerNo ?? 0;
+    atolye = await db.customer.create({ data: { customerNo: sonNo + 1, name: "Demo Motor Sargı Atölyesi", isCompany: true, companyTitle: "Demo Motor Sargı Atölyesi", isCustomer: false, isSupplier: true, notesText: "Demo: dış servis firması", createdAt: gun(-45) } });
+  }
+  let siraNo = (await db.workOrder.aggregate({ _max: { orderNo: true } }))._max.orderNo ?? 0;
+  type Tanim = { musteri: string; durum: WorkOrderStatus; gelis: number; getiren: string; ariza: string; ek?: string; garanti?: boolean; teslim?: number; kalem?: [string, number][];
+    dis?: { gidis: number; evrak: string; donus?: number; donusEvrak?: string; ucret: number; yansit: number; not: string } };
+  const tanimlar: Tanim[] = [
+    { musteri: "Selin Koç", durum: "CENTER", gelis: -2, getiren: "Müşterinin kendisi", ariza: "Pompa çalışıyor ama su gelmiyor, ses yapıyor", ek: "Adaptör, giriş hortumu" },
+    { musteri: "Emre Aydın", durum: "ASSIGNED", gelis: -6, getiren: "Eşi", ariza: "Pompa hiç çalışmıyor", ek: "Adaptör",
+      dis: { gidis: -5, evrak: "IRS-0412", ucret: 0, yansit: 0, not: "Pompa motoru sargı kontrolü" } },
+    { musteri: "Kaan Polat", durum: "DONE", gelis: -12, getiren: "Müşterinin kendisi", ariza: "Cihaz sürekli çalışıyor, durmuyor", garanti: true,
+      dis: { gidis: -11, evrak: "IRS-0398", donus: -7, donusEvrak: "SF-2211", ucret: 750, yansit: 0, not: "Garantide motor değişimi" } },
+    { musteri: "Mavi Diş Polikliniği", durum: "DONE", gelis: -10, getiren: "Klinik personeli", ariza: "Basınç düşük, kaçak var", ek: "Kutu, adaptör", teslim: -4, kalem: [["Arıza", 300]],
+      dis: { gidis: -9, evrak: "IRS-0401", donus: -6, donusEvrak: "SF-2190", ucret: 900, yansit: 1200, not: "Pompa sargısı yenilendi" } },
+  ];
+  for (const t of tanimlar) {
+    const c = await db.customer.findFirst({ where: { name: t.musteri }, include: { addresses: { where: { isPrimary: true }, take: 1 }, devices: { take: 1 } } });
+    if (!c) continue;
+    const gelis = gun(t.gelis, 11);
+    const doneAt = t.durum === "DONE" ? gun((t.dis?.donus ?? t.gelis) + 1, 15) : null;
+    const a = c.addresses[0];
+    const wo = await db.workOrder.create({ data: {
+      orderNo: ++siraNo, customerId: c.id, addressId: a?.id ?? null, customerDeviceId: c.devices[0]?.id ?? null, serviceId: ariza.id,
+      addressSnapshot: a ? { city: a.city, district: a.district, neighborhood: a.neighborhood, street: a.street, buildingNo: a.buildingNo, apartmentNo: a.apartmentNo } as object : undefined,
+      technicianId: t.durum === "CENTER" ? null : t1?.id ?? null, createdById: admin.id, status: t.durum, description: `Atölye: ${t.ariza}`, createdAt: gelis, doneAt,
+      receivedAt: gelis, receivedById: admin.id, receivedFrom: t.getiren, faultText: t.ariza, accessories: t.ek ?? null, underWarranty: !!t.garanti,
+      deliveredAt: t.teslim != null ? gun(t.teslim, 14) : null, deliveredById: t.teslim != null ? admin.id : null, deliveredTo: t.teslim != null ? t.getiren : null,
+    } });
+    const olay = (description: string, at: Date) => db.workOrderEvent.create({ data: { workOrderId: wo.id, userId: admin.id, type: "Düzenlendi", description, createdAt: at, smsAt: at } });
+    await db.workOrderEvent.create({ data: { workOrderId: wo.id, userId: admin.id, type: "Oluşturma", createdAt: gelis, smsAt: gelis } });
+    await olay(`Servis kabulü kaydedildi · geliş ${gelis.toLocaleDateString("tr-TR")}${t.garanti ? " · garantili" : ""}`, gelis);
+    let toplam = 0;
+    for (const [ad, fiyat] of t.kalem ?? []) {
+      const s = await db.service.findFirst({ where: { name: ad } });
+      await db.workOrderItem.create({ data: { workOrderId: wo.id, kind: "SERVICE", catalogId: s?.id ?? null, name: ad, quantity: 1, unitPrice: fiyat, result: doneAt ? "DONE" : null } });
+      toplam += fiyat;
+    }
+    if (t.dis) {
+      const x = t.dis;
+      const ext = await db.workOrderExternal.create({ data: { workOrderId: wo.id, supplierId: atolye.id, sentAt: gun(x.gidis, 10), sentDocNo: x.evrak, returnedAt: x.donus != null ? gun(x.donus, 14) : null, returnedDocNo: x.donusEvrak ?? null, cost: x.ucret, charge: x.yansit, note: x.not, createdById: admin.id, createdAt: gun(x.gidis, 10) } });
+      await olay(`Dış servise gönderildi · ${atolye.name}`, gun(x.gidis, 10));
+      if (x.donus != null) await olay(`Dış servisten döndü · ${atolye.name}${x.ucret ? ` · ücret ${x.ucret} TL` : ""}${x.yansit ? ` · müşteriye ${x.yansit} TL` : ""}`, gun(x.donus, 14));
+      if (x.yansit > 0) {
+        const it = await db.workOrderItem.create({ data: { workOrderId: wo.id, kind: "SERVICE", catalogId: null, name: `Dış servis · ${atolye.name}`, quantity: 1, unitPrice: x.yansit, result: doneAt ? "DONE" : null } });
+        await db.workOrderExternal.update({ where: { id: ext.id }, data: { itemId: it.id } });
+        toplam += x.yansit;
+      }
+    }
+    if (toplam) await db.workOrder.update({ where: { id: wo.id }, data: { totalAmount: toplam } });
+    if (doneAt) await db.workOrderEvent.create({ data: { workOrderId: wo.id, userId: t1?.id ?? null, type: "İş yapıldı", createdAt: doneAt, smsAt: doneAt } });
+    if (t.teslim != null) await olay(`Müşteriye teslim edildi · teslim alan ${t.getiren}`, gun(t.teslim, 14));
+    await syncCari(db, "WorkOrder", wo.id);
   }
 }

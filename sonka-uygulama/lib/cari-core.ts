@@ -32,6 +32,7 @@ export const CARI_KIND: Record<string, string> = {
   ALIS_FATURASI: "Alış faturası",
   ALIS_IADE: "Alış iade faturası",
   MASRAF_FATURASI: "Masraf faturası",
+  DIS_SERVIS: "Dış servis",
 };
 
 /** Elle girilebilen hareket türleri ve yönü (borç = müşteri bize borçlanır). */
@@ -53,6 +54,9 @@ async function derive(tx: Tx, refType: CariRef, refId: string): Promise<Row[]> {
       rows.push({ customerId: w.customerId, date: w.doneAt ?? w.completedAt ?? w.createdAt, debit: num(w.totalAmount), kind: "IS_EMRI", docNo });
     for (const p of await tx.payment.findMany({ where: { workOrderId: refId, ...PAID }, select: { id: true, amount: true, createdAt: true, note: true, collectedByPartner: true } }))
       rows.push({ customerId: w.customerId, date: p.createdAt, credit: num(p.amount), kind: "IS_EMRI_TAHSILAT", sourceId: p.id, docNo, note: p.collectedByPartner ? "Partner tahsil etti" : p.note });
+    // [WOLVOX] Dış servis (SERVIS_DISSRV): dış servisin ücreti tedarikçiyi alacaklandırır; iş iptal olsa da yapılan iş borç olarak kalır.
+    for (const x of await tx.workOrderExternal.findMany({ where: { workOrderId: refId }, select: { id: true, supplierId: true, cost: true, sentAt: true, returnedAt: true, sentDocNo: true, returnedDocNo: true, note: true } }))
+      if (num(x.cost) > 0) rows.push({ customerId: x.supplierId, date: x.returnedAt ?? x.sentAt, credit: num(x.cost), kind: "DIS_SERVIS", sourceId: x.id, docNo, note: [x.returnedDocNo ? `Dönüş evrakı ${x.returnedDocNo}` : x.sentDocNo ? `Gidiş evrakı ${x.sentDocNo}` : null, x.note].filter(Boolean).join(" · ") || null });
   } else if (refType === "Sale") {
     const s = await tx.sale.findUnique({ where: { id: refId }, select: { customerId: true, saleNo: true, total: true, cancelledAt: true, createdAt: true } });
     if (!s?.customerId) return rows; // perakende satış cariye yazılmaz
@@ -133,6 +137,8 @@ export async function syncCustomerCari(tx: Tx, customerId: string) {
     tx.invoice.findMany({ where: { customerId, OR: [{ direction: "GIDEN" }, { docType: { not: null } }] }, select: { id: true } }),
     tx.accountMovement.findMany({ where: { customerId, auto: true }, select: { refType: true, refId: true }, distinct: ["refType", "refId"] }),
   ]);
+  // dış servis olarak iş gönderilen tedarikçi: o işlerin satırları da bu cariye yazılır
+  for (const x of await tx.workOrderExternal.findMany({ where: { supplierId: customerId }, select: { workOrderId: true }, distinct: ["workOrderId"] })) w.push({ id: x.workOrderId });
   const refs = new Map<string, [CariRef, string]>();
   for (const x of w) refs.set("WorkOrder:" + x.id, ["WorkOrder", x.id]);
   for (const x of s) refs.set("Sale:" + x.id, ["Sale", x.id]);

@@ -31,6 +31,12 @@ export default async function ServisFormu({ params }: { params: Promise<{ id: st
         <tr><th>Adres</th><td colSpan={3}>{addressLine(wo.address ?? (wo.addressSnapshot as never))}</td></tr>
         <tr><th>Cihaz</th><td>{wo.customerDevice ? `${wo.customerDevice.label}${wo.customerDevice.serialNo ? " · " + wo.customerDevice.serialNo : ""}` : ""}</td><th>Hizmet</th><td>{wo.service.name}</td></tr>
         <tr><th>Müşteri grubu</th><td>{wo.partner?.name ?? co.name}</td><th>Teknisyen</th><td>{wo.technician?.name ?? ""}</td></tr>
+        {wo.receivedAt || wo.faultText || wo.accessories || wo.underWarranty ? <>
+          <tr><th>Geliş</th><td>{d(wo.receivedAt)}{wo.receivedFrom ? ` · ${wo.receivedFrom}` : ""}</td><th>Garanti</th><td>{wo.underWarranty ? "Garanti kapsamında" : "Garanti dışı"}</td></tr>
+          <tr><th>Bildirilen arıza</th><td colSpan={3}>{wo.faultText ?? ""}</td></tr>
+          <tr><th>Ek parçalar</th><td colSpan={3}>{wo.accessories ?? ""}</td></tr>
+        </> : null}
+        {wo.deliveredAt ? <tr><th>Teslim</th><td>{d(wo.deliveredAt)}</td><th>Teslim alan</th><td>{wo.deliveredTo ?? ""}</td></tr> : null}
       </tbody></table>
       <h3>YAPILAN İŞLEMLER VE KULLANILAN MALZEMELER</h3>
       <table className="items">

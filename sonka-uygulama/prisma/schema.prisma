@@ -94,47 +94,50 @@ enum UiSkin {
 }
 
 model User {
-  id                 String             @id @default(cuid())
-  branchId           String?
-  branch             Branch?            @relation(fields: [branchId], references: [id])
-  roleId             String
-  role               Role               @relation(fields: [roleId], references: [id])
-  partnerId          String? // Partner rolündeki kullanıcı hangi partner firmaya bağlı
-  partner            Partner?           @relation(fields: [partnerId], references: [id])
-  name               String
-  email              String             @unique // giriş adı
-  phone              String? // santral tıkla-ara ve SMS kodu için cep
-  passwordHash       String // en az 8 karakter
-  sessionsValidAfter DateTime? // [KOPYA] şifre değişince bundan önce açılmış oturumlar geçersiz
-  smsOtpEnabled      Boolean            @default(false) // Ayarlar > Genel > Giriş güvenliği: SMS kodu
-  totpEnabled        Boolean            @default(false) // Doğrulama uygulaması
-  totpSecret         String? // [KOPYA] şifreli saklanır (lib/secret.ts)
-  totpConfirmed      Boolean            @default(false) // [KOPYA] kullanıcı uygulamayı ilk girişte eşledi mi
-  totpLastStep       Int? // [KOPYA] aynı kodun ikinci kez kullanılmasını engeller
-  loginOtps          LoginOtp[]
-  isActive           Boolean            @default(true)
-  uiSkin             UiSkin             @default(KLASIK) // üst çubuk "Görünüm"
-  uiPreference       Json? // eski iş emri görünümü, açık sekmeler vb.
-  pushSubscriptions  PushSubscription[]
-  vanWarehouse       Warehouse?         @relation("VanOwner") // teknisyen oluşturulunca otomatik araç deposu
-  cashbox            Cashbox?           @relation("TechCashbox") // teknisyen oluşturulunca otomatik kasa
-  createdAt          DateTime           @default(now())
+  id                  String              @id @default(cuid())
+  branchId            String?
+  branch              Branch?             @relation(fields: [branchId], references: [id])
+  roleId              String
+  role                Role                @relation(fields: [roleId], references: [id])
+  partnerId           String? // Partner rolündeki kullanıcı hangi partner firmaya bağlı
+  partner             Partner?            @relation(fields: [partnerId], references: [id])
+  name                String
+  email               String              @unique // giriş adı
+  phone               String? // santral tıkla-ara ve SMS kodu için cep
+  passwordHash        String // en az 8 karakter
+  sessionsValidAfter  DateTime? // [KOPYA] şifre değişince bundan önce açılmış oturumlar geçersiz
+  smsOtpEnabled       Boolean             @default(false) // Ayarlar > Genel > Giriş güvenliği: SMS kodu
+  totpEnabled         Boolean             @default(false) // Doğrulama uygulaması
+  totpSecret          String? // [KOPYA] şifreli saklanır (lib/secret.ts)
+  totpConfirmed       Boolean             @default(false) // [KOPYA] kullanıcı uygulamayı ilk girişte eşledi mi
+  totpLastStep        Int? // [KOPYA] aynı kodun ikinci kez kullanılmasını engeller
+  loginOtps           LoginOtp[]
+  isActive            Boolean             @default(true)
+  uiSkin              UiSkin              @default(KLASIK) // üst çubuk "Görünüm"
+  uiPreference        Json? // eski iş emri görünümü, açık sekmeler vb.
+  pushSubscriptions   PushSubscription[]
+  vanWarehouse        Warehouse?          @relation("VanOwner") // teknisyen oluşturulunca otomatik araç deposu
+  cashbox             Cashbox?            @relation("TechCashbox") // teknisyen oluşturulunca otomatik kasa
+  createdAt           DateTime            @default(now())
   // [KOPYA] ilişki karşılıkları
-  techWorkOrders     WorkOrder[]        @relation("WoTechnician")
-  sellerWorkOrders   WorkOrder[]        @relation("WoSeller")
-  createdWorkOrders  WorkOrder[]        @relation("WoCreatedBy")
-  earnings           Earning[]
-  assignedTasks      Task[]             @relation("TaskAssignee")
-  createdTasks       Task[]             @relation("TaskCreator")
-  customerNotes      CustomerNote[]
-  woEvents           WorkOrderEvent[]
-  payments           Payment[]
-  cashMovements      CashMovement[]
-  stockMovements     StockMovement[]
-  sales              Sale[]
-  managedBranches    Branch[]           @relation("BranchManager")
-  locationPings      LocationPing[]
-  auditLogs          AuditLog[]
+  techWorkOrders      WorkOrder[]         @relation("WoTechnician")
+  sellerWorkOrders    WorkOrder[]         @relation("WoSeller")
+  createdWorkOrders   WorkOrder[]         @relation("WoCreatedBy")
+  receivedWorkOrders  WorkOrder[]         @relation("WoReceivedBy")
+  deliveredWorkOrders WorkOrder[]         @relation("WoDeliveredBy")
+  externalServices    WorkOrderExternal[]
+  earnings            Earning[]
+  assignedTasks       Task[]              @relation("TaskAssignee")
+  createdTasks        Task[]              @relation("TaskCreator")
+  customerNotes       CustomerNote[]
+  woEvents            WorkOrderEvent[]
+  payments            Payment[]
+  cashMovements       CashMovement[]
+  stockMovements      StockMovement[]
+  sales               Sale[]
+  managedBranches     Branch[]            @relation("BranchManager")
+  locationPings       LocationPing[]
+  auditLogs           AuditLog[]
 }
 
 model PushSubscription {
@@ -189,6 +192,7 @@ model Customer {
   isCustomer       Boolean               @default(true)
   isSupplier       Boolean               @default(false)
   accountMovements AccountMovement[]
+  externalServices WorkOrderExternal[] // dış servis olarak iş gönderilen tedarikçi
 }
 
 // Belge numara sayacı (Wolvox: FATURAFISSAYAC + SAYAC_<ÖNEK>_<n>_GEN generator'ı).
@@ -440,34 +444,34 @@ enum InvoiceFlag {
 }
 
 model WorkOrder {
-  id                 String           @id @default(cuid())
-  orderNo            Int              @unique // YYYY + 4 hane sıra (ör. 20260001)
+  id                 String              @id @default(cuid())
+  orderNo            Int                 @unique // YYYY + 4 hane sıra (ör. 20260001)
   customerId         String
-  customer           Customer         @relation(fields: [customerId], references: [id])
+  customer           Customer            @relation(fields: [customerId], references: [id])
   partnerId          String? // müşteri partner müşterisiyse kopyalanır → partner işi
-  partner            Partner?         @relation(fields: [partnerId], references: [id]) // [KOPYA]
+  partner            Partner?            @relation(fields: [partnerId], references: [id]) // [KOPYA]
   addressId          String?
-  address            CustomerAddress? @relation("WoAddress", fields: [addressId], references: [id]) // [KOPYA]
+  address            CustomerAddress?    @relation("WoAddress", fields: [addressId], references: [id]) // [KOPYA]
   addressSnapshot    Json? // iş açıldığı andaki adres (adres silinse de görünür)
   targetAddressId    String? // [KOD] nakil/devir: yeni montaj adresi
   customerDeviceId   String? // [KOD]
-  customerDevice     CustomerDevice?  @relation(fields: [customerDeviceId], references: [id]) // [KOPYA]
+  customerDevice     CustomerDevice?     @relation(fields: [customerDeviceId], references: [id]) // [KOPYA]
   serviceId          String
-  service            Service          @relation(fields: [serviceId], references: [id])
+  service            Service             @relation(fields: [serviceId], references: [id])
   technicianId       String? // null = Merkez havuzu
-  technician         User?            @relation("WoTechnician", fields: [technicianId], references: [id]) // [KOPYA]
+  technician         User?               @relation("WoTechnician", fields: [technicianId], references: [id]) // [KOPYA]
   sellerId           String? // [KOD] iş başına prim alacak satıcı
-  seller             User?            @relation("WoSeller", fields: [sellerId], references: [id]) // [KOPYA]
+  seller             User?               @relation("WoSeller", fields: [sellerId], references: [id]) // [KOPYA]
   createdById        String
-  createdBy          User             @relation("WoCreatedBy", fields: [createdById], references: [id]) // [KOPYA]
-  status             WorkOrderStatus  @default(CENTER)
+  createdBy          User                @relation("WoCreatedBy", fields: [createdById], references: [id]) // [KOPYA]
+  status             WorkOrderStatus     @default(CENTER)
   scheduledAt        DateTime? // [KOD] planlanan tarih
   description        String?
   notes              String? // [KOD] düzenleme formunda notes
-  totalAmount        Decimal          @default(0) @db.Decimal(14, 2) // kalemlerin toplamı
-  invoiceStatus      InvoiceFlag      @default(NONE) // [KOD] etiket haritası NONE|PENDING|SENT|ISSUED; setInvoiceRequired ile PENDING
+  totalAmount        Decimal             @default(0) @db.Decimal(14, 2) // kalemlerin toplamı
+  invoiceStatus      InvoiceFlag         @default(NONE) // [KOD] etiket haritası NONE|PENDING|SENT|ISSUED; setInvoiceRequired ile PENDING
   externalInvoiceNo  String?
-  rental             RentalContract?  @relation(fields: [rentalId], references: [id])
+  rental             RentalContract?     @relation(fields: [rentalId], references: [id])
   saleId             String? // mağaza satışından açılan montaj işi
   rentalId           String? // kiralama sözleşmesinden açılan bakım işi
   reminderId         String? // periyodik bakımdan dönüşen iş
@@ -481,7 +485,7 @@ model WorkOrder {
   payments           Payment[]
   earnings           Earning[]
   history            WorkOrderEvent[]
-  createdAt          DateTime         @default(now())
+  createdAt          DateTime            @default(now())
   gpsAccuracy        Float? // [KOD]
   closeNote          String? // [KOD] completeWorkOrder
   statusNote         String? // [KOD] setWorkOrderStatus (erteleme/iptal nedeni)
@@ -489,13 +493,53 @@ model WorkOrder {
   layout             String? // [KOD] setWorkOrderLayout (klasik/yeni görünüm)
   // Ücret/pay alanları [KOD] updateWorkOrderFees: feeServiceId, feeAmount, feeName, companyShare (partner firma payı), sellerFee
   feeServiceId       String?
-  feeAmount          Decimal?         @db.Decimal(14, 2)
+  feeAmount          Decimal?            @db.Decimal(14, 2)
   feeName            String?
-  companyShare       Decimal?         @db.Decimal(14, 2)
-  sellerFee          Decimal?         @db.Decimal(14, 2)
+  companyShare       Decimal?            @db.Decimal(14, 2)
+  sellerFee          Decimal?            @db.Decimal(14, 2)
   remainderMethod    PaymentMethod? // [KOPYA] [KOD alan adı] İşi bitirirken kalan tutarın ödeme şekli (TRANSFER|CARD|OPEN)
   partnerCollectedAt DateTime? // [KOPYA] markPartnerCollected
   collectorId        String? // [KOPYA] Alacaklar: kalanı tahsil etmeye giden teknisyen (iş kapalıyken); tamamı alınınca boşalır
+  // [WOLVOX] SERVIS atölye alanları: GELIS_TARIHI/PERSONEL/MUSTERI, TESLIM_TARIHI/PERSONEL/MUSTERI, MUSTERI_ARIZA, EK_PARCALAR, GARANTI_DURUMU
+  receivedAt         DateTime? // cihazın servise geldiği an
+  receivedById       String? // cihazı teslim alan personel
+  receivedBy         User?               @relation("WoReceivedBy", fields: [receivedById], references: [id])
+  receivedFrom       String? // cihazı getiren kişi
+  deliveredAt        DateTime? // cihazın müşteriye teslim edildiği an
+  deliveredById      String? // teslim eden personel
+  deliveredBy        User?               @relation("WoDeliveredBy", fields: [deliveredById], references: [id])
+  deliveredTo        String? // teslim alan kişi
+  faultText          String? // müşterinin bildirdiği arıza
+  accessories        String? // cihazla gelen ek parçalar (kablo, kutu...)
+  underWarranty      Boolean             @default(false) // Wolvox GARANTI_DURUMU sayısal; değerlerin anlamı doğrulanmadı, burada evet / hayır
+  externals          WorkOrderExternal[]
+
+  @@index([receivedAt])
+}
+
+/// [WOLVOX] SERVIS_DISSRV: işin dış servise (tedarikçi) gönderilmesi. Bir işte birden fazla gidiş olabilir.
+/// cost (ISLEM_UCRETI_1 "Ücreti") tedarikçinin cari hesabına alacak yazılır; charge (ISLEM_UCRETI_2 "Yansıtılacak Ücret") iş emrine kalem olarak eklenir.
+model WorkOrderExternal {
+  id            String    @id @default(cuid())
+  workOrderId   String
+  workOrder     WorkOrder @relation(fields: [workOrderId], references: [id], onDelete: Cascade)
+  supplierId    String
+  supplier      Customer  @relation(fields: [supplierId], references: [id])
+  sentAt        DateTime // GIDIS_TARIHI
+  sentDocNo     String? // GIDIS_EVRAKNO
+  returnedAt    DateTime? // DONUS_TARIHI
+  returnedDocNo String? // DONUS_EVRAKNO
+  cost          Decimal   @default(0) @db.Decimal(14, 2)
+  charge        Decimal   @default(0) @db.Decimal(14, 2)
+  itemId        String? // charge için açılan WorkOrderItem (elle silinmiş olabilir)
+  note          String?
+  createdById   String
+  createdBy     User      @relation(fields: [createdById], references: [id])
+  createdAt     DateTime  @default(now())
+
+  @@index([workOrderId])
+  @@index([supplierId])
+  @@index([returnedAt])
 }
 
 model WorkOrderItem {

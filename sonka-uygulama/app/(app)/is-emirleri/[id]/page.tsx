@@ -11,6 +11,7 @@ import { GpsFields, Submit, BackToWoList, SelectSearch, AddRowButton } from "@/c
 import { addressLine } from "@/components/address";
 import { MapView, type MapPoint } from "@/components/map";
 import { PbxCall } from "@/components/pbxCall";
+import { ServiceSection } from "./servis";
 import { addCustomerNote } from "@/app/actions/customers";
 import { CustomerNoteRow } from "@/components/customer-note";
 import { createPaymentLink } from "@/app/actions/pay";
@@ -33,6 +34,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
     include: {
       customer: { include: { partner: true, notes: { orderBy: { createdAt: "desc" }, include: { author: true } } } },
       address: true, customerDevice: true, service: true, technician: true, seller: true, createdBy: true, partner: true,
+      receivedBy: { select: { name: true } }, deliveredBy: { select: { name: true } },
       items: { orderBy: { id: "asc" } }, photos: { orderBy: { createdAt: "asc" } },
       payments: { orderBy: { createdAt: "asc" }, include: { createdBy: true } },
       earnings: { include: { user: true, lines: true }, orderBy: { createdAt: "asc" } },
@@ -140,6 +142,9 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
           </div>
         </Card>
       </div>
+
+      {/* ───── Atölye servisi: kabul, dış servis, teslim (Wolvox SERVIS) ───── */}
+      <ServiceSection wo={wo} u={u} />
 
       {/* ───── Durum: İşi bitir / Tamamla / Ertele / İptal / Düzeltme ───── */}
       {open && (own || can(u, "workorders.complete", "workorders.edit")) ? (

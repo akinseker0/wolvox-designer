@@ -90,7 +90,7 @@ export const GUIDE: GuideTopic[] = [
     ],
   },
   {
-    slug: "is-emirleri", title: "İş emirleri", summary: "İş açma, atama, kalemler, işi bitirme, tamamlama ve tahsilat", perms: ["workorders.viewAll", "workorders.own"], routes: ["/is-emirleri"],
+    slug: "is-emirleri", title: "İş emirleri", summary: "İş açma, atama, kalemler, işi bitirme, tamamlama, tahsilat ve atölye servisi", perms: ["workorders.viewAll", "workorders.own"], routes: ["/is-emirleri"],
     sections: [
       { id: "durumlar", title: "Durumlar", text: [
         "Merkez: henüz teknisyene atanmamış iş. Atanan: teknisyende. Yapıldı: teknisyen işi bitirdi. Tamamlanan: hakediş yazıldı. Ertelenen ve İptal ayrı listelerdedir.",
@@ -118,6 +118,12 @@ export const GUIDE: GuideTopic[] = [
       ] },
       { id: "tahsilat", title: "Tahsilat ve ödeme sözü", text: [
         "Nakit kasaya, kart POS'un bankasına, havale seçilen bankaya yazılır. Borcu olan işte ödeme sözü tarihi girilebilir; online tahsilat açıksa ödeme linki gönderilebilir.",
+      ] },
+      { id: "atolye", title: "Atölye servisi ve dış servis", text: [
+        "Cihaz servise getirildiyse iş emrinin Atölye servisi bölümünden geliş tarihi, getiren kişi, müşterinin bildirdiği arıza, ek parçalar ve garanti kaydedilir; servis formunda da görünür.",
+        "Dış servise gönder ile cihaz başka bir firmaya (tedarikçi cari) gönderilir. Dönüşte ücreti ve müşteriye yansıtılacak tutar girilir: ücret firmanın carisine alacak yazılır, yansıtılacak tutar işe \"Dış servis\" kalemi olarak eklenir.",
+        "Cihaz dış servisten dönmeden müşteriye teslim edilemez. Teslim tarihi ve teslim alan kişi kaydedilir; gerekirse teslim geri alınır.",
+        "İş emirleri > Atölye / dış servis sayfası serviste bekleyen, dış serviste olan ve teslim edilen cihazları gösterir. Dış servis kaydı olan iş silinemez.",
       ] },
       { id: "duzeltme", title: "Yeniden açma ve silme", text: [
         "Yeniden açınca tahsilatlar ters kayıtla geri alınır, ödenmemiş hakediş silinir. Ödenmiş hakedişi olan iş açılamaz. Yapılmış iş silinemez.",
