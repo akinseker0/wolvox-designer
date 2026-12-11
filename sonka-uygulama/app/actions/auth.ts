@@ -7,23 +7,106 @@ import { audit } from "@/lib/audit";
 import { normPhone, str } from "@/lib/format";
 import { done, fail } from "@/lib/action";
 import type { UiSkin } from "@prisma/client";
+import { randomInt } from "node:crypto";
+import { allow, clientIp, hits, record } from "@/lib/rateLimit";
+import { checkTotp, clearPending, getPending, loginCodeHash, sameHex, setPending } from "@/lib/twofa";
+import { activeSms, deliverSms } from "@/lib/sms/deliver";
+import { basicVars } from "@/lib/sms/render";
+
+const safeNext = (next: string) => (next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\") ? next : "/");
+const loginErr = (m: string) => redirect(`/login?hata=${encodeURIComponent(m)}`);
+const codeErr = (m: string) => redirect(`/login/dogrula?hata=${encodeURIComponent(m)}`);
+const FAIL_WINDOW = 15 * 60_000;
 
 export async function login(fd: FormData) {
-  const email = str(fd, "email").toLowerCase();
-  const password = str(fd, "password");
-  const next = str(fd, "next") || "/";
+  const email = str(fd, "email").toLowerCase().slice(0, 200);
+  const password = str(fd, "password").slice(0, 200);
+  const next = safeNext(str(fd, "next") || "/");
+  const ip = await clientIp();
+  // Kaba kuvvet koruması: aynı e-postaya 8, aynı IP'den 30 hatalı deneme / 15 dk
+  if ((await hits(`loginfail:e:${email}`, FAIL_WINDOW)) >= 8 || (await hits(`loginfail:ip:${ip}`, FAIL_WINDOW)) >= 30)
+    return loginErr("Çok fazla hatalı deneme; 15 dakika sonra tekrar deneyin");
   const u = await db.user.findUnique({ where: { email }, include: { role: true } });
   const ok = u && u.isActive && (await bcrypt.compare(password, u.passwordHash));
   if (!ok) {
-    await db.auditLog.create({ data: { action: "LOGIN_FAILED", entityType: "User", entityLabel: email, isSystem: false } });
-    redirect(`/login?hata=${encodeURIComponent("E-posta veya şifre hatalı")}`);
+    await Promise.all([record(`loginfail:e:${email}`), record(`loginfail:ip:${ip}`)]);
+    await db.auditLog.create({ data: { action: "LOGIN_FAILED", entityType: "User", entityLabel: email, isSystem: false, ip } });
+    return loginErr("E-posta veya şifre hatalı");
   }
-  // Sonka'da kullanıcı başına SMS kodu / TOTP açılabiliyor (16-ayarlar.md). Kopyada SMS sağlayıcısı bağlı
-  // olmadığından ikinci adım henüz uygulanmadı; ayar kaydediliyor ama girişte sorulmuyor.
-  await setSession({ uid: u!.id });
-  await db.auditLog.create({ data: { action: "LOGIN", entityType: "User", entityId: u!.id, entityLabel: u!.name, userId: u!.id, userRole: u!.role.name } });
-  redirect(next.startsWith("/") && !next.startsWith("//") ? next : "/");
+  // İkinci adım (16-ayarlar.md: kullanıcı başına SMS kodu / doğrulama uygulaması)
+  if (u!.totpEnabled || u!.smsOtpEnabled) {
+    await setPending(u!.id, next);
+    if (!u!.totpEnabled && u!.smsOtpEnabled) {
+      const r = await sendLoginSms(u!.id);
+      if (r) return codeErr(r);
+    }
+    redirect("/login/dogrula");
+  }
+  await finishLogin(u!.id, next);
 }
+
+async function finishLogin(uid: string, next: string) {
+  const u = await db.user.findUniqueOrThrow({ where: { id: uid }, include: { role: true } });
+  await setSession({ uid: u.id });
+  await db.auditLog.create({ data: { action: "LOGIN", entityType: "User", entityId: u.id, entityLabel: u.name, userId: u.id, userRole: u.role.name, ip: await clientIp() } });
+  redirect(safeNext(next));
+}
+
+/** SMS ile giriş kodu gönderir; hata varsa mesajı döner. Dakikada 1, saatte en çok 5 kod. */
+async function sendLoginSms(uid: string): Promise<string | null> {
+  const u = await db.user.findUnique({ where: { id: uid } });
+  if (!u?.phone) return "Hesabınızda cep telefonu yok; yöneticinize başvurun";
+  const now = Date.now();
+  const recent = await db.loginOtp.findMany({ where: { userId: uid, createdAt: { gte: new Date(now - 3600_000) } }, select: { createdAt: true } });
+  if (recent.some((r) => +r.createdAt > now - 60_000)) return "Yeni kod için bir dakika bekleyin";
+  if (recent.length >= 5) return "Çok fazla kod istendi; bir saat sonra tekrar deneyin";
+  const active = await activeSms();
+  if (!active) return "SMS bağlantısı kurulu değil; yöneticinize başvurun";
+  const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
+  const otp = await db.loginOtp.create({ data: { userId: uid, codeHash: loginCodeHash(uid, code), expiresAt: new Date(now + 5 * 60_000) } });
+  const render = await basicVars();
+  const r = await deliverSms([{ to: u.phone, text: render(`{firma} giriş kodunuz: ${code}. Kodu kimseyle paylaşmayın.`) }], { kind: "LOGIN_OTP", sentById: uid }, active);
+  if (!r.sent) { await db.loginOtp.delete({ where: { id: otp.id } }); return "Kod gönderilemedi; biraz sonra tekrar deneyin"; }
+  return null;
+}
+
+export async function resendLoginSms() {
+  const p = await getPending();
+  if (!p) return loginErr("Süre doldu; yeniden giriş yapın");
+  const u = await db.user.findUnique({ where: { id: p.uid } });
+  if (!u?.smsOtpEnabled) return codeErr("SMS kodu bu hesapta açık değil");
+  const r = await sendLoginSms(p.uid);
+  redirect(r ? `/login/dogrula?hata=${encodeURIComponent(r)}` : `/login/dogrula?sms=1&ok=${encodeURIComponent("Kod SMS ile gönderildi")}`);
+}
+
+/** /login/dogrula: doğrulama uygulaması kodu (ilk girişte eşleme dahil) ya da SMS kodu */
+export async function verifyLoginCode(fd: FormData) {
+  const p = await getPending();
+  if (!p) return loginErr("Süre doldu; yeniden giriş yapın");
+  const method = str(fd, "method");
+  const code = str(fd, "code").replace(/\s/g, "");
+  const u = await db.user.findUnique({ where: { id: p.uid } });
+  if (!u || !u.isActive) { await clearPending(); return loginErr("Hesap bulunamadı"); }
+  if (!(await allow(`2fa:${u.id}`, 10, FAIL_WINDOW))) return codeErr("Çok fazla deneme; 15 dakika sonra tekrar deneyin");
+
+  if (method === "totp" && u.totpEnabled && u.totpSecret) {
+    const step = checkTotp(u.totpSecret, code, u.totpLastStep);
+    if (step == null) return codeErr("Kod hatalı ya da süresi geçti");
+    await db.user.update({ where: { id: u.id }, data: { totpLastStep: step, totpConfirmed: true } });
+  } else if (method === "sms" && u.smsOtpEnabled) {
+    const otp = await db.loginOtp.findFirst({ where: { userId: u.id, expiresAt: { gt: new Date() } }, orderBy: { createdAt: "desc" } });
+    if (!otp || otp.attempts >= 5) return redirect(`/login/dogrula?sms=1&hata=${encodeURIComponent("Kodun süresi doldu; yeni kod isteyin")}`);
+    if (!/^\d{6}$/.test(code) || !sameHex(loginCodeHash(u.id, code), otp.codeHash)) {
+      await db.loginOtp.update({ where: { id: otp.id }, data: { attempts: { increment: 1 } } });
+      return redirect(`/login/dogrula?sms=1&hata=${encodeURIComponent("Kod hatalı")}`);
+    }
+    await db.loginOtp.deleteMany({ where: { userId: u.id } });
+  } else return codeErr("Geçersiz istek");
+
+  await clearPending();
+  await finishLogin(u.id, p.next);
+}
+
 
 export async function logout() {
   const u = await getUser();

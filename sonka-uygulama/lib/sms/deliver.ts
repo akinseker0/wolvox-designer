@@ -29,7 +29,7 @@ export async function deliverSms(items: Outgoing[], meta: { kind: string; sentBy
       if (r.ok) { sent += chunk.length; okTo.push(...chunk.map((c) => c.to)); } else { failed += chunk.length; firstError ??= r.error; }
       await db.smsLog.createMany({
         data: chunk.map((c) => ({
-          provider: (LOG_PROVIDER[p.key] ?? null) as never, kind: meta.kind, to: c.to, message: meta.kind === "PORTAL_OTP" ? "(giriş kodu)" : text,
+          provider: (LOG_PROVIDER[p.key] ?? null) as never, kind: meta.kind, to: c.to, message: meta.kind === "PORTAL_OTP" || meta.kind === "LOGIN_OTP" ? "(giriş kodu)" : text,
           status: r.ok ? "SENT" : "FAILED", error: r.ok ? (r.ref ? `Sağlayıcı no: ${r.ref}` : null) : r.error,
           customerId: c.customerId ?? null, workOrderId: c.workOrderId ?? null, sentById: meta.sentById ?? null,
         })),

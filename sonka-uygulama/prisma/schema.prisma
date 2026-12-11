@@ -105,7 +105,10 @@ model User {
   passwordHash      String // en az 8 karakter
   smsOtpEnabled     Boolean            @default(false) // Ayarlar > Genel > Giriş güvenliği: SMS kodu
   totpEnabled       Boolean            @default(false) // Doğrulama uygulaması
-  totpSecret        String?
+  totpSecret        String? // [KOPYA] şifreli saklanır (lib/secret.ts)
+  totpConfirmed     Boolean            @default(false) // [KOPYA] kullanıcı uygulamayı ilk girişte eşledi mi
+  totpLastStep      Int? // [KOPYA] aynı kodun ikinci kez kullanılmasını engeller
+  loginOtps         LoginOtp[]
   isActive          Boolean            @default(true)
   uiSkin            UiSkin             @default(KLASIK) // üst çubuk "Görünüm"
   uiPreference      Json? // eski iş emri görünümü, açık sekmeler vb.
@@ -1460,4 +1463,26 @@ model CustomerPortalOtp {
   createdAt DateTime @default(now()) // [KOPYA] yeniden gönderme sınırı için
 
   @@index([phone, createdAt])
+}
+
+/// [KOPYA] Girişte SMS ile gönderilen ikinci adım kodu (5 dk geçerli, 5 yanlış denemede geçersiz)
+model LoginOtp {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  codeHash  String
+  attempts  Int      @default(0)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
+/// [KOPYA] Hız sınırı sayacı (giriş denemesi, kod, ödeme linki, geri bildirim). Birden çok süreçte ortak çalışsın diye veritabanında.
+model RateHit {
+  id     String   @id @default(cuid())
+  bucket String
+  at     DateTime @default(now())
+
+  @@index([bucket, at])
 }

@@ -65,7 +65,7 @@ export async function removeLogo() {
   return done("Logo kaldırıldı");
 }
 
-/** Giriş güvenliği: kullanıcı başına SMS kodu / doğrulama uygulaması anahtarları. Girişte henüz sorulmuyor (bkz. DURUM.md). */
+/** Giriş güvenliği: kullanıcı başına SMS kodu / doğrulama uygulaması. Kapatıp açmak uygulama eşlemesini sıfırlar. */
 export async function saveLoginSecurity(fd: FormData) {
   const me = await requirePerm("users.manage");
   const smsReady = (await db.integrationSetting.count({ where: { key: { in: SMS_KEYS }, enabled: true } })) > 0;
@@ -76,7 +76,7 @@ export async function saveLoginSecurity(fd: FormData) {
     const sms = smsReady && !!u.phone && bool(fd, `sms_${u.id}`);
     const totp = bool(fd, `totp_${u.id}`);
     if (sms === u.smsOtpEnabled && totp === u.totpEnabled) continue;
-    await db.user.update({ where: { id: u.id }, data: { smsOtpEnabled: sms, totpEnabled: totp, ...(totp ? {} : { totpSecret: null }) } });
+    await db.user.update({ where: { id: u.id }, data: { smsOtpEnabled: sms, totpEnabled: totp, ...(totp ? {} : { totpSecret: null, totpConfirmed: false, totpLastStep: null }) } });
     await audit(me, "UPDATE", "User", { entityId: u.id, label: u.name, changes: diff({ smsOtpEnabled: u.smsOtpEnabled, totpEnabled: u.totpEnabled }, { smsOtpEnabled: sms, totpEnabled: totp }, { smsOtpEnabled: "SMS kodu", totpEnabled: "Doğrulama uygulaması" }) });
     changed++;
   }
