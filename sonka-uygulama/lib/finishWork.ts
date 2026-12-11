@@ -7,6 +7,7 @@ import { n, num, optNum, optStr, str, tl } from "./format";
 import { cashMove, centerCashboxId, salePaid, techCashboxId, woEvent, woPaid } from "./ledger";
 import { canSee, EVENT, isOwnOpen, OPEN, scheduleMaintenance } from "./wo";
 import { saveUpload } from "./upload";
+import { audit } from "./audit";
 
 export const MAX_PHOTOS = 4;
 
@@ -84,5 +85,6 @@ export async function finishWork(me: CurrentUser, fd: FormData): Promise<{ order
     const parts = [woCash > 0 ? `Nakit ${tl(woCash)} alındı` : null, saleCash > 0 && sale ? `Satış #${sale.saleNo} için nakit ${tl(saleCash)} alındı` : null, rest > 0.009 ? `Kalan ${tl(rest)} · ${partnerJob ? "partner tahsil edecek" : { TRANSFER: "Havale", CARD: "Kredi kartı", OPEN: "Açık hesap" }[remainderMethod!]}` : null];
     await woEvent(tx, id, me.id, EVENT.DONE, parts.filter(Boolean).join(" · ") || null);
   });
+  await audit(me, "UPDATE", "WorkOrder", { entityId: id, label: `#${wo.orderNo} iş bitirildi`, customerId: wo.customerId, changes: [{ field: "status", label: "Durum", before: wo.status, after: "DONE" }, ...(cash > 0 ? [{ field: "cash", label: "Alınan nakit", before: null, after: tl(cash) }] : [])] });
   return { orderNo: wo.orderNo };
 }

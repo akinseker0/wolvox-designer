@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePerm, can } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { sellers } from "@/lib/wo";
 import { dt, showPhone } from "@/lib/format";
 import { PageHead, Card, Empty, Badge } from "@/components/ui";
 import { Submit } from "@/components/client";
@@ -26,6 +27,7 @@ export default async function GorevDetay({ params }: { params: Promise<{ id: str
   if (!mine && !can(u, "tasks.all")) notFound();
   const users = await db.user.findMany({ where: { isActive: true }, select: { id: true, name: true }, orderBy: { name: "asc" } });
   const actUsers = new Map(users.map((x) => [x.id, x.name]));
+  const assignees = await sellers([u.id, t.assignedToId]);
   const canAll = can(u, "tasks.all");
 
   return (
@@ -70,7 +72,7 @@ export default async function GorevDetay({ params }: { params: Promise<{ id: str
             <label className="f">Ne zaman<input type="datetime-local" name="dueAt" required defaultValue={local(t.dueAt)} /></label>
             <label className="f">Kime
               <select name="assignedToId" defaultValue={t.assignedToId} disabled={!canAll}>
-                {users.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                {assignees.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
               </select>
             </label>
             <label className="f">Açıklama<input name="note" defaultValue={t.note ?? ""} /></label>

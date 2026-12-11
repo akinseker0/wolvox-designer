@@ -293,3 +293,12 @@ Depo boş bir klasöre yeniden indirildi; boş veritabanı → `db push` → `SE
 - Teklif (sayfa ve PDF) "Belgelerde göster" işaretli banka hesaplarını IBAN'larıyla gösterir; fatura önizlemesi ve PDF'i varsayılan TL hesabın IBAN'ını gösterir.
 - Müşteri listesi: WhatsApp metni "firma · firma telefonu" imzasıyla biter; Toplu SMS düğmesi SMS sayfasını toplu modda, listedeki grup ve ilçe süzgeciyle açar.
 - Yeni veritabanı adımı yok. Gerçek SMS hesabıyla denenmedi.
+
+## Orta grup işlem geçmişi ve yetkiler
+- İşlem geçmişine eksik kalan kayıtlar eklendi: teknisyen atama ve merkeze alma (önce / sonra), plan tarihi, iş emri kalemi ekleme / değiştirme / silme, fotoğraf yükleme, "Buradayım" konumu, işi bitirme (alınan nakit dahil), ödeme sözü (iş olay geçmişine de yazılır), fatura işareti, birim silme, ürün resmi, müşteri notu, ana adres, SMS şablonları, otomatik mesaj ayarları, santral olay adresi yenileme. İş emri görünümü tercihi (kişisel ekran ayarı) bilerek yazılmıyor.
+- İşlem geçmişinde tarih değerleri okunur gösterilir (gün ya da gün + saat, Türkiye saati); eksik kayıt türü adları eklendi.
+- Yetki tablosu (/ayarlar/roller): kutular işaretlenir, "Yetkileri kaydet" tüm rolleri tek işlemde kaydeder (`saveAllRolePerms`). Süperadmin ve Partner sütunları kilitli. Kurallar tek rol sayfasıyla ortak (`planRolePerms`): kendi rolünüzden roller yetkisi kaldırılamaz.
+- Kendi rolünüze yetki verince kayıt mesajında uyarı çıkar.
+- Yeni rol formunda isteğe bağlı Kod alanı (harfle başlar, A-Z 0-9 _, en fazla 30); boşsa addan üretilir; aynı kod reddedilir.
+- `staff.sales`: iş emrinde satıcı listesi, prim formu, toplu iş emri ve görev sorumlusu listeleri yalnız satış temsilcilerini (ve süperadmini) gösterir; kayıtta zaten seçili kişi listede kalır. Sunucu satıcıyı, teknisyeni ve görev sorumlusunu doğrular (`mustStaff` / `isStaff`); form değeri elle değiştirilse de prim veya iş uygun olmayan kişiye yazılmaz. Satıcı boş bırakılırsa kendisi ancak satış temsilcisiyse atanır.
+- Yeni veritabanı adımı yok.

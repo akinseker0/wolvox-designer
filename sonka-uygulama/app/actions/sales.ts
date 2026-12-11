@@ -9,7 +9,7 @@ import { str, optStr, num, n, tl, parseDate } from "@/lib/format";
 import { audit } from "@/lib/audit";
 import { applyStock, cashMove, centerCashboxId, paymentTarget, salePaid, nextOrderNo, woEvent } from "@/lib/ledger";
 import { nextSaleNo, saleWarehouse, isDeviceCategory } from "@/lib/sale";
-import { addSaleItems, EVENT, snapshotOf } from "@/lib/wo";
+import { addSaleItems, EVENT, isStaff, snapshotOf } from "@/lib/wo";
 
 type InLine = { productId?: string | null; serviceId?: string | null; quantity: number; unitPrice: number; discount: number; addAsDevice?: boolean };
 type InPay = { method: PaymentMethod; amount: number; posDeviceId?: string | null; bankId?: string | null };
@@ -159,6 +159,7 @@ export async function openInstallWorkOrder(fd: FormData) {
     const service = await db.service.findFirst({ where: { id: str(fd, "serviceId"), active: true } });
     if (!service) throw new UserError("Hizmet seçin");
     const technicianId = optStr(fd, "technicianId");
+    if (technicianId && !(await isStaff(db, technicianId, "technician"))) throw new UserError("Seçilen kişi teknisyen değil veya pasif");
     const device = await db.customerDevice.findFirst({ where: { saleId: sale.id }, select: { id: true } });
     const addr = sale.customer.addresses[0] ?? null;
     const wo = await db.$transaction(async (tx) => {

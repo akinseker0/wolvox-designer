@@ -119,7 +119,8 @@ export async function addCustomerNote(fd: FormData) {
   const customerId = str(fd, "customerId");
   const text = str(fd, "text");
   if (!text) return fail("Not boş olamaz");
-  await db.customerNote.create({ data: { customerId, authorId: me.id, text } });
+  const note = await db.customerNote.create({ data: { customerId, authorId: me.id, text } });
+  await audit(me, "CREATE", "CustomerNote", { entityId: note.id, label: text.slice(0, 60), customerId });
   return done();
 }
 
@@ -216,9 +217,10 @@ export async function saveAddressPin(fd: FormData) {
 }
 
 export async function setPrimaryAddress(fd: FormData) {
-  await requirePerm("customers.edit");
+  const me = await requirePerm("customers.edit");
   const id = str(fd, "id");
   const a = await db.customerAddress.findUniqueOrThrow({ where: { id } });
+  await audit(me, "UPDATE", "CustomerAddress", { entityId: id, label: `${a.label ?? "Adres"} ana adres yapıldı`, customerId: a.customerId });
   await db.$transaction([
     db.customerAddress.updateMany({ where: { customerId: a.customerId }, data: { isPrimary: false } }),
     db.customerAddress.update({ where: { id }, data: { isPrimary: true } }),

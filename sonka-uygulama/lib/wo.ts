@@ -4,6 +4,7 @@ import { db } from "./db";
 import { can, type CurrentUser } from "./auth";
 import { addMonths, isoDate, n, parseDate } from "./format";
 import { applyStock, mainWarehouseId, vanWarehouseId } from "./ledger";
+import { UserError } from "./action";
 
 type Tx = Prisma.TransactionClient;
 
@@ -23,7 +24,22 @@ export const staffWhere = (perm: "staff.technician" | "staff.sales"): Prisma.Use
   role: { permissions: { some: { permission: perm } } },
 });
 export const technicians = () => db.user.findMany({ where: staffWhere("staff.technician"), select: { id: true, name: true }, orderBy: { name: "asc" } });
-export const sellers = () => db.user.findMany({ where: { isActive: true }, select: { id: true, name: true }, orderBy: { name: "asc" } });
+/** Satış temsilcisi seçilebilecekler: staff.sales yetkili aktif kullanıcılar (süperadmin her yetkiye sahip olduğu için dahil). */
+const SALES_WHERE: Prisma.UserWhereInput = { isActive: true, OR: [{ role: { permissions: { some: { permission: "staff.sales" } } } }, { role: { code: "SUPERADMIN" } }] };
+/** keep: o kayıtta zaten seçili kişi (yetkisi sonradan kalkmış olsa da listede görünsün, kayıt bozulmasın) */
+export const sellers = (keep: (string | null | undefined)[] = []) => {
+  const ids = keep.filter((x): x is string => !!x);
+  return db.user.findMany({ where: ids.length ? { OR: [SALES_WHERE, { id: { in: ids } }] } : SALES_WHERE, select: { id: true, name: true }, orderBy: { name: "asc" } });
+};
+type Reader = Pick<Prisma.TransactionClient, "user">;
+export async function isStaff(tx: Reader, id: string, kind: "sales" | "technician") {
+  return !!(await tx.user.findFirst({ where: { id, ...(kind === "sales" ? SALES_WHERE : staffWhere("staff.technician")) }, select: { id: true } }));
+}
+/** Sunucu doğrulaması: form değeri elle değiştirilse bile prim/iş yalnız uygun kişiye yazılır. */
+export async function mustStaff(tx: Reader, id: string, kind: "sales" | "technician") {
+  if (!(await isStaff(tx, id, kind))) throw new UserError(kind === "sales" ? "Seçilen kişi satış temsilcisi değil veya pasif" : "Seçilen kişi teknisyen değil veya pasif");
+  return id;
+}
 
 /** Görebileceği işler: tümü yetkisi yoksa yalnız kendine atananlar */
 export function visibleWhere(u: CurrentUser): Prisma.WorkOrderWhereInput {

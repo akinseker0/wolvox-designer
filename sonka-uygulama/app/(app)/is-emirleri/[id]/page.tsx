@@ -43,7 +43,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
     db.workOrder.findMany({ where: { customerId: wo.customerId, id: { not: wo.id } }, orderBy: { createdAt: "desc" }, take: 10, include: { service: true } }),
     db.service.findMany({ where: { active: true }, orderBy: { name: "asc" } }),
     db.product.findMany({ where: { deletedAt: null }, orderBy: { name: "asc" }, select: { id: true, name: true, salePrice: true, code: true }, take: 1000 }),
-    technicians(), sellers(),
+    technicians(), sellers([wo.sellerId, ...wo.earnings.filter((e) => e.type === "SATICI_PRIMI").map((e) => e.userId)]),
     db.posDevice.findMany({ orderBy: { name: "asc" } }),
     db.bankAccount.findMany({ orderBy: { name: "asc" } }),
     db.user.findMany({ where: { id: { in: [...new Set(wo.photos.map((p) => p.uploadedById))] } }, select: { id: true, name: true } }),

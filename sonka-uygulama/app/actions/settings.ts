@@ -265,29 +265,63 @@ export async function saveRole(fd: FormData) {
       if (src?.code === "SUPERADMIN" || src?.code === "PARTNER") throw new UserError("Süperadmin ve Partner rolünden kopyalanamaz");
       perms = src?.permissions.map((p) => p.permission) ?? [];
     }
-    const r = await db.role.create({ data: { code: roleCode(name), name, description, permissions: { create: perms.map((permission) => ({ permission })) } } });
+    const typed = optStr(fd, "code")?.toUpperCase();
+    if (typed && !/^[A-Z][A-Z0-9_]{1,29}$/.test(typed)) throw new UserError("Kod harfle başlamalı; yalnız A-Z, 0-9 ve _ (en fazla 30 karakter)");
+    if (typed && (await db.role.findUnique({ where: { code: typed } }))) throw new UserError("Bu kodla bir rol zaten var");
+    const r = await db.role.create({ data: { code: typed ?? roleCode(name), name, description, permissions: { create: perms.map((permission) => ({ permission })) } } });
     await audit(me, "CREATE", "Role", { entityId: r.id, label: name });
     return done("Rol eklendi", `/ayarlar/roller/${r.id}`);
   });
 }
+
+type RoleWithPerms = { id: string; code: string; name: string; permissions: { permission: string }[] };
+
+/** Bir rolün istenen yetki kümesine göre eklenecek/kaldırılacak yetkileri bulur; kurallar tek yerde. */
+function planRolePerms(me: CurrentUser, r: RoleWithPerms, wanted: unknown[]) {
+  if (r.code === "SUPERADMIN") throw new UserError("Süperadmin her şeye erişir, kısıtlanamaz");
+  if (r.code === "PARTNER") throw new UserError("Partner rolü yalnız partner ekranını görür; yetkileri değiştirilemez");
+  const want = new Set(wanted.filter((p): p is string => typeof p === "string" && ALL_PERMS.includes(p)));
+  const had = new Set(r.permissions.map((p) => p.permission));
+  if (r.id === me.roleId && had.has("roles.manage") && !want.has("roles.manage")) throw new UserError("Kendi rolünüzden roller yetkisini kaldıramazsınız");
+  return { add: [...want].filter((p) => !had.has(p)), del: [...had].filter((p) => !want.has(p)) };
+}
+
+const ownRoleNote = (me: CurrentUser, roleId: string, add: string[]) =>
+  roleId === me.roleId && add.length ? " Kendi rolünüze yetki verdiniz; bu yetkiler sizde de hemen açıldı." : "";
 
 export async function saveRolePerms(fd: FormData) {
   const me = await requirePerm("roles.manage");
   return attempt(async () => {
     const r = await db.role.findUnique({ where: { id: str(fd, "id") }, include: { permissions: true } });
     if (!r) throw new UserError("Rol bulunamadı");
-    if (r.code === "SUPERADMIN") throw new UserError("Süperadmin her şeye erişir, kısıtlanamaz");
-    if (r.code === "PARTNER") throw new UserError("Partner rolü yalnız partner ekranını görür; yetkileri değiştirilemez");
-    const want = new Set(fd.getAll("perm").filter((p): p is string => typeof p === "string" && ALL_PERMS.includes(p)));
-    const had = new Set(r.permissions.map((p) => p.permission));
-    if (r.id === me.roleId && had.has("roles.manage") && !want.has("roles.manage")) throw new UserError("Kendi rolünüzden roller yetkisini kaldıramazsınız");
-    const add = [...want].filter((p) => !had.has(p)), del = [...had].filter((p) => !want.has(p));
+    const { add, del } = planRolePerms(me, r, fd.getAll("perm"));
     await db.$transaction([
       db.rolePermission.deleteMany({ where: { roleId: r.id, permission: { in: del } } }),
       db.rolePermission.createMany({ data: add.map((permission) => ({ roleId: r.id, permission })) }),
     ]);
     if (add.length || del.length) await audit(me, "UPDATE", "Role", { entityId: r.id, label: r.name, changes: [{ field: "permissions", label: "Yetkiler", before: del.join(", ") || "—", after: add.join(", ") || "—" }] });
-    return done(add.length || del.length ? `Yetkiler kaydedildi (${add.length} açıldı, ${del.length} kapandı)` : "Değişiklik yok");
+    return done(add.length || del.length ? `Yetkiler kaydedildi (${add.length} açıldı, ${del.length} kapandı).${ownRoleNote(me, r.id, add)}` : "Değişiklik yok");
+  });
+}
+
+/** Yetki tablosu: tüm rollerin işaretleri tek "Yetkileri kaydet" ile birlikte kaydedilir (19-yetki-matrisi.md satır 6). */
+export async function saveAllRolePerms(fd: FormData) {
+  const me = await requirePerm("roles.manage");
+  return attempt(async () => {
+    const ids = [...new Set(fd.getAll("role").map(String))];
+    if (!ids.length) throw new UserError("Kaydedilecek rol yok");
+    const roles = await db.role.findMany({ where: { id: { in: ids } }, include: { permissions: true } });
+    if (roles.length !== ids.length) throw new UserError("Rol bulunamadı; sayfayı yenileyin");
+    const plans = roles.map((r) => ({ r, ...planRolePerms(me, r, fd.getAll(`p_${r.id}`)) })).filter((x) => x.add.length || x.del.length);
+    if (!plans.length) return done("Değişiklik yok");
+    await db.$transaction(plans.flatMap(({ r, add, del }) => [
+      db.rolePermission.deleteMany({ where: { roleId: r.id, permission: { in: del } } }),
+      db.rolePermission.createMany({ data: add.map((permission) => ({ roleId: r.id, permission })) }),
+    ]));
+    for (const { r, add, del } of plans) await audit(me, "UPDATE", "Role", { entityId: r.id, label: r.name, changes: [{ field: "permissions", label: "Yetkiler", before: del.join(", ") || "—", after: add.join(", ") || "—" }] });
+    const a = plans.reduce((t, x) => t + x.add.length, 0), k = plans.reduce((t, x) => t + x.del.length, 0);
+    const own = plans.find((x) => x.r.id === me.roleId);
+    return done(`${plans.length} rolün yetkileri kaydedildi (${a} açıldı, ${k} kapandı).${own ? ownRoleNote(me, own.r.id, own.add) : ""}`);
   });
 }
 

@@ -17,7 +17,7 @@ export default async function TopluIsEmri() {
       </PageHead>
       <Card>
         <p className="small muted">Sütunlar: Adı Soyadı; Telefon; il; İlçe; Adres; Hizmet; Planlanan tarih (gg.aa.yyyy); Açıklama; Firma (partner adı, boşsa kendi müşterimiz). Hizmet adı tanımlı hizmetlerden biri olmalı: {services.map((s) => s.name).join(", ")}. Excel (.xlsx) ya da CSV dosyası yükleyebilirsiniz.</p>
-        <BulkWo techs={techs} users={users} meId={u.id} companyName={companyName} />
+        <BulkWo techs={techs} users={users} meId={users.some((x) => x.id === u.id) ? u.id : "NONE"} companyName={companyName} />
       </Card>
     </>
   );

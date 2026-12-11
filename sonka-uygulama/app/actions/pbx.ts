@@ -91,10 +91,11 @@ export async function pbxRegisterEvent() {
 
 /** Olay adresinin gizli anahtarını yeniler (eski adres çalışmaz olur). */
 export async function pbxRotateSecret() {
-  await requirePerm("settings.integrations");
+  const me = await requirePerm("settings.integrations");
   const s = await db.pbxSetting.findFirst();
   if (!s) return fail("Önce bağlantı bilgilerini kaydedin");
   await db.pbxSetting.update({ where: { id: s.id }, data: { webhookSecret: randomBytes(24).toString("base64url"), webhookRegisteredAt: null } });
+  await audit(me, "UPDATE", "PbxSetting", { entityId: s.id, label: "Santral olay adresi yenilendi" });
   return done("Yeni olay adresi oluşturuldu; santralde de güncelleyin");
 }
 
@@ -386,17 +387,18 @@ export async function testSms(fd: FormData) {
 }
 
 export async function saveSmsTemplate(fd: FormData) {
-  await requirePerm("sms.send");
+  const me = await requirePerm("sms.send");
   const title = str(fd, "title"), body = str(fd, "body");
   if (!title || !body) return fail("Başlık ve metin gerekli");
   const id = str(fd, "id");
-  if (id) await db.smsTemplate.update({ where: { id }, data: { title, body } });
-  else await db.smsTemplate.create({ data: { title, body } });
+  const t = id ? await db.smsTemplate.update({ where: { id }, data: { title, body } }) : await db.smsTemplate.create({ data: { title, body } });
+  await audit(me, id ? "UPDATE" : "CREATE", "SmsTemplate", { entityId: t.id, label: title });
   return done(id ? "Kaydedildi" : "Eklendi");
 }
 export async function deleteSmsTemplate(fd: FormData) {
-  await requirePerm("sms.send");
-  await db.smsTemplate.delete({ where: { id: str(fd, "id") } });
+  const me = await requirePerm("sms.send");
+  const t = await db.smsTemplate.delete({ where: { id: str(fd, "id") } });
+  await audit(me, "DELETE", "SmsTemplate", { entityId: t.id, label: t.title });
   return done("Silindi");
 }
 
@@ -424,7 +426,7 @@ export async function chooseSmsProvider(fd: FormData) {
 }
 
 export async function saveAutoSms(fd: FormData) {
-  await requirePerm("settings.integrations");
+  const me = await requirePerm("settings.integrations");
   const section = str(fd, "section");
   if (section === "events") {
     for (const e of AUTO_EVENTS) {
@@ -457,6 +459,8 @@ export async function saveAutoSms(fd: FormData) {
     if (missing.length) return fail(`Kayıtlı müşteriye ait olmayan numara: ${missing.join(", ")}`);
     await db.$transaction([db.portalTestNumber.deleteMany({}), db.portalTestNumber.createMany({ data: phones.map((phone) => ({ phone })) })]);
   } else return fail("Bölüm geçersiz");
+  const SECTION: Record<string, string> = { events: "Olay SMS'leri", maintenance: "Bakım hatırlatma SMS'i", missed: "Kaçan çağrı SMS'i", satisfaction: "Memnuniyet SMS'i", whatsapp: "WhatsApp hatırlatma metni", portal: "Portal deneme numaraları" };
+  await audit(me, "UPDATE", "IntegrationSetting", { label: `Otomatik mesaj ayarı: ${SECTION[section]}` });
   return done("Kaydedildi");
 }
 

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePerm, can } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { sellers } from "@/lib/wo";
 import { receivables } from "@/lib/ledger";
 import { addMonths, d, dt, isoDate, n, showPhone, tl } from "@/lib/format";
 import { getSetting } from "@/lib/settings";
@@ -50,7 +51,7 @@ export default async function MusteriKarti({ params, searchParams }: { params: P
     getSetting<string>("companyName", "Firma"),
     receivables({ customerId: id }),
     db.product.findMany({ where: { deletedAt: null }, select: { name: true }, take: 500 }),
-    db.user.findMany({ where: { isActive: true }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    sellers([u.id]),
     db.service.findMany({ where: { active: true }, select: { id: true, name: true, maintenanceMonths: true }, orderBy: { name: "asc" } }),
   ]);
   const prim = c.addresses.find((a) => a.isPrimary) ?? c.addresses[0];

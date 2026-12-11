@@ -18,7 +18,7 @@ export default async function IsEmriDuzenle({ params }: { params: Promise<{ id: 
   });
   if (!wo) notFound();
   const closed = wo.status === "DONE" || wo.status === "COMPLETED";
-  const [services, techs, sel] = await Promise.all([db.service.findMany({ where: { active: true }, orderBy: { name: "asc" } }), technicians(), sellers()]);
+  const [services, techs, sel] = await Promise.all([db.service.findMany({ where: { active: true }, orderBy: { name: "asc" } }), technicians(), sellers([wo.sellerId])]);
   const c = wo.customer;
   return (
     <>

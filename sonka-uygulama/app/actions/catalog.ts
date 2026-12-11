@@ -80,13 +80,14 @@ export async function deleteProduct(fd: FormData) {
 }
 
 export async function uploadProductImage(fd: FormData) {
-  await requirePerm("catalog.manage");
+  const me = await requirePerm("catalog.manage");
   const p = await db.product.findUnique({ where: { id: str(fd, "id") } });
   if (!p) return fail("Ürün bulunamadı");
   let url: string;
   try { url = await saveUpload(fd.get("file") as File, "urun"); } catch (e) { return fail((e as Error).message); }
   if (p.imageUrl) await removeUpload(p.imageUrl);
   await db.product.update({ where: { id: p.id }, data: { imageUrl: url } });
+  await audit(me, "UPDATE", "Product", { entityId: p.id, label: `${p.name} · resim`, changes: [{ field: "imageUrl", label: "Resim", before: p.imageUrl ? "Var" : "Yok", after: "Yeni resim" }] });
   return done("Resim eklendi");
 }
 
@@ -151,10 +152,11 @@ export async function saveUnit(fd: FormData) {
 }
 
 export async function deleteUnit(fd: FormData) {
-  await requirePerm("catalog.delete");
+  const me = await requirePerm("catalog.delete");
   const id = str(fd, "id");
   if (await db.product.count({ where: { unitId: id } })) return fail("Kullanan ürün olduğu için silinemez; pasif yapabilirsiniz");
-  await db.unit.delete({ where: { id } });
+  const u = await db.unit.delete({ where: { id } });
+  await audit(me, "DELETE", "Unit", { entityId: id, label: u.name });
   return done("Birim silindi");
 }
 
