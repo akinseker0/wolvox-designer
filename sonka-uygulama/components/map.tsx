@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 type L = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 let loading: Promise<L> | null = null;
-function loadLeaflet(): Promise<L> {
+export function loadLeaflet(): Promise<L> {
   if (typeof window === "undefined") return Promise.reject();
   const w = window as unknown as { L?: L };
   if (w.L) return Promise.resolve(w.L);

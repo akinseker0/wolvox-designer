@@ -2,8 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import "leaflet/dist/leaflet.css";
-import type { Map as LMap, LayerGroup } from "leaflet";
+import { loadLeaflet } from "@/components/map";
 import type { TrackTech } from "@/lib/tracking";
 
 const C = { live: "#00a65a", hour: "#f39c12", old: "#999999", route: "#7b1fa2", todo: "#3c8dbc", done: "#00a65a" };
@@ -27,23 +26,22 @@ export function TrackingView({ techs, now: nowIso }: { techs: TrackTech[]; now: 
   const now = new Date(nowIso).getTime();
   const [sel, setSel] = useState<string | null>(null);
   const box = useRef<HTMLDivElement>(null);
-  const map = useRef<LMap | null>(null);
-  const layer = useRef<LayerGroup | null>(null);
-  const L = useRef<typeof import("leaflet") | null>(null);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const map = useRef<any>(null), layer = useRef<any>(null), L = useRef<any>(null);
   const fitted = useRef<string | null | undefined>(undefined);
 
   useEffect(() => { const t = setInterval(() => router.refresh(), 30_000); return () => clearInterval(t); }, [router]);
 
   useEffect(() => {
     let off = false;
-    import("leaflet").then((mod) => {
+    loadLeaflet().then((mod) => {
       if (off || !box.current || map.current) return;
       L.current = mod;
       map.current = mod.map(box.current, { zoomControl: true }).setView([39.0, 35.0], 6);
       mod.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(map.current);
       layer.current = mod.layerGroup().addTo(map.current);
       draw();
-    });
+    }).catch(() => {});
     return () => { off = true; map.current?.remove(); map.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
