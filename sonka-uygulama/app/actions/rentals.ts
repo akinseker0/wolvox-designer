@@ -132,6 +132,11 @@ export async function closeRental(fd: FormData) {
     if (c.status === to) return;
     await db.$transaction(async (tx) => {
       if (to !== "ACTIVE" && str(fd, "dropFuture") === "on") await tx.rentalInstallment.deleteMany({ where: { contractId: c.id, dueDate: { gt: dayStart(new Date()) }, paid: 0 } });
+      if (to === "ACTIVE") {
+        // Kapatırken silinen gelecek taksitler geri yazılır (süre ile taksit tablosu tutsun)
+        const have = await tx.rentalInstallment.count({ where: { contractId: c.id } });
+        if (have < c.months) await tx.rentalInstallment.createMany({ data: schedule(c.startDate, c.months - have, c.paymentDay, have).map((d) => ({ contractId: c.id, dueDate: d, amount: c.monthlyAmount })) });
+      }
       await tx.rentalContract.update({ where: { id: c.id }, data: { status: to, endedAt: to === "ACTIVE" ? null : new Date() } });
     });
     const label: Record<string, string> = { ACTIVE: "Aktif", ENDED: "Sona erdi", CANCELLED: "İptal" };

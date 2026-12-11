@@ -334,3 +334,11 @@ Depo boş bir klasöre yeniden indirildi; boş veritabanı → `db push` → `SE
 - Hakediş formunda "+ Hizmet / özel alan ekle" (`AddRowButton`).
 - Detayda mini harita (koordinatı olan adres ve nakil adresi).
 - Listede faturası işaretlenmemiş işe "+ Fatura" (Faturalanacak işaretler; `invoice.mark` yetkisi).
+
+## Saha, bakım, proje, teklif, satış, kiralama ek işler (2026-12-11)
+- Saha ekranı ve API'si `workorders.own` ile birlikte `staff.technician` ister; belgedeki adlarla `/api/saha/isler` ve `/api/saha/kapat` uçları da var.
+- Periyodik bakım: "Görüşme notu" süzgeci son nota, "Planlı arama" bu hatırlatmanın açık görevine bakar (`maintWhereExact`). Toplu SMS'te ekrandaki kişi sayısı sunucuda yeniden sayılıp karşılaştırılır (`maintSmsTargets`, en çok 5000 kayıt). Listelerde kayıt sayacı ve "300 kayıt daha göster".
+- Proje: ödenmemiş masraf / taşeron eklerken kasa seçimi zorunlu değil.
+- Teklif satırları sürükle-bırak ile sıralanır.
+- Satış iptalinde "Faturalanacak" işareti ve bağlı taslak fatura kalkar; iptal edilmiş satış ya da iş emri faturaya giremez.
+- Kiralama yeniden aktif yapılınca kapatırken silinen gelecek taksitler geri yazılır.

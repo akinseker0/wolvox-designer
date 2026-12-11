@@ -169,7 +169,7 @@ export default async function KiralamaDetay({ params, searchParams }: { params: 
               ) : (
                 <form action={closeRental}>
                   <input type="hidden" name="id" value={c.id} />
-                  <p className="small muted">Silinen taksitler geri gelmez; gerekirse süreyi uzatın.</p>
+                  <p className="small muted">Kapatırken silinen gelecek taksitler sözleşme süresine göre yeniden yazılır.</p>
                   <Submit name="to" value="ACTIVE">Yeniden aktif yap</Submit>
                 </form>
               )}

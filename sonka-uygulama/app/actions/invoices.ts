@@ -34,6 +34,14 @@ const saleIdsOf = (lines: ILine[]) => [...new Set(lines.map((l) => l.source).fil
 
 /** Çift faturayı önler: bağlı iş emri / satış başka bir kesilmiş faturada ya da elle "Faturalandı" işaretliyse durur. */
 async function assertNotInvoiced(tx: Tx | typeof db, workOrderIds: string[], saleIds: string[], exceptId?: string | null) {
+  if (saleIds.length) {
+    const gone = await tx.sale.findFirst({ where: { id: { in: saleIds }, cancelledAt: { not: null } }, select: { saleNo: true } });
+    if (gone) throw new UserError(`Satış #${gone.saleNo} iptal edilmiş; bu satışın satırlarını faturadan çıkarın`);
+  }
+  if (workOrderIds.length) {
+    const gone = await tx.workOrder.findFirst({ where: { id: { in: workOrderIds }, status: "CANCELLED" }, select: { orderNo: true } });
+    if (gone) throw new UserError(`İş #${gone.orderNo} iptal edilmiş; bu işi faturadan çıkarın`);
+  }
   if (workOrderIds.length) {
     const done = await tx.workOrder.findMany({ where: { id: { in: workOrderIds }, invoiceStatus: "ISSUED" }, select: { orderNo: true, externalInvoiceNo: true } });
     if (done.length) throw new UserError(`İş #${done[0].orderNo} zaten faturalandı${done[0].externalInvoiceNo ? ` (${done[0].externalInvoiceNo})` : ""}; önce o faturayı iptal edin`);

@@ -3,7 +3,7 @@ import { getUser, can } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { sheetResponse } from "@/lib/csv";
 import { d, showPhone } from "@/lib/format";
-import { MAINT_RESULT, maintInclude, maintWhere } from "@/lib/maintQuery";
+import { MAINT_RESULT, maintInclude, maintWhereExact } from "@/lib/maintQuery";
 
 const STATUS: Record<string, string> = { OPEN: "Açık", CONVERTED: "İş emrine dönüştü", CANCELLED: "Kapatıldı" };
 
@@ -11,7 +11,7 @@ export async function GET(req: Request) {
   const u = await getUser();
   if (!u || !can(u, "maintenance.export")) return NextResponse.json({ error: "Yetki yok" }, { status: 403 });
   const sp = Object.fromEntries(new URL(req.url).searchParams);
-  const rows = await db.maintenanceReminder.findMany({ where: maintWhere(sp), orderBy: { dueDate: "asc" }, take: 10000, include: maintInclude });
+  const rows = await db.maintenanceReminder.findMany({ where: await maintWhereExact(sp), orderBy: { dueDate: "asc" }, take: 10000, include: maintInclude });
   return sheetResponse("periyodik-bakim.csv",
     ["Bakım tarihi", "Durum", "Müşteri no", "Ad soyad", "Telefon", "İl", "İlçe", "Açıklama", "Son görüşme", "Son yapılan işlem", "Son SMS"],
     rows.map((r) => {

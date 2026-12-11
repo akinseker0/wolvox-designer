@@ -4,7 +4,7 @@ import { requirePerm, can } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { addMonths, d, isoDate, showPhone } from "@/lib/format";
 import { getSetting } from "@/lib/settings";
-import { bounds, MAINT_DURUM, MAINT_RESULT, maintInclude, maintWhere, type MaintFilter } from "@/lib/maintQuery";
+import { bounds, MAINT_DURUM, MAINT_RESULT, maintInclude, maintWhereExact, maintSmsTargets, MAINT_SMS_MAX, type MaintFilter } from "@/lib/maintQuery";
 import { PageHead, Card, Stat, Table, Empty } from "@/components/ui";
 import { CalendarX, CalendarClock, CalendarCheck } from "lucide-react";
 import { AutoSubmitDate, Submit } from "@/components/client";
@@ -13,32 +13,43 @@ import { BASIC_VARS, D_MAINT_SMS } from "@/lib/pbx";
 import { CustomerPick } from "@/components/customer-pick";
 import { addReminder, changeReminderDate, sendMaintenanceSms } from "@/app/actions/maintenance";
 
-type SP = MaintFilter & { mq?: string; customerId?: string; ekle?: string };
+type SP = MaintFilter & { mq?: string; customerId?: string; ekle?: string; adet?: string };
 type Row = Prisma.MaintenanceReminderGetPayload<{ include: typeof maintInclude }>;
 
 export default async function PeriyodikBakim({ searchParams }: { searchParams: Promise<SP> }) {
   const u = await requirePerm("maintenance.manage");
   const sp = await searchParams;
   const { today, in30 } = bounds();
-  const where = maintWhere(sp);
+  const where = await maintWhereExact(sp);
   const own = { customer: { deletedAt: null, partnerId: null } };
   const single = ["DONUSEN", "KAPALI", "TUMU", "SONRA"].includes(sp.durum ?? "");
+  const lim = Math.min(3000, Math.max(300, Math.floor(Number(sp.adet) / 300) * 300 || 300));
+  const nearWhere: Prisma.MaintenanceReminderWhereInput = { AND: [where, { dueDate: { lte: in30 } }] };
+  const farWhere: Prisma.MaintenanceReminderWhereInput = single ? where : { AND: [where, { dueDate: { gt: in30 } }] };
   const [company, late, month, openAll, near, far, districts, picked] = await Promise.all([
     getSetting<string>("companyName", "Firma"),
     db.maintenanceReminder.count({ where: { ...own, status: "OPEN", dueDate: { lt: today } } }),
     db.maintenanceReminder.count({ where: { ...own, status: "OPEN", dueDate: { gte: today, lte: in30 } } }),
     db.maintenanceReminder.count({ where: { ...own, status: "OPEN" } }),
-    single ? Promise.resolve([] as Row[]) : db.maintenanceReminder.findMany({ where: { AND: [where, { dueDate: { lte: in30 } }] }, orderBy: { dueDate: "asc" }, take: 300, include: maintInclude }),
-    db.maintenanceReminder.findMany({ where: single ? where : { AND: [where, { dueDate: { gt: in30 } }] }, orderBy: { dueDate: "asc" }, take: 300, include: maintInclude }),
+    single ? Promise.resolve([] as Row[]) : db.maintenanceReminder.findMany({ where: nearWhere, orderBy: { dueDate: "asc" }, take: lim, include: maintInclude }),
+    db.maintenanceReminder.findMany({ where: farWhere, orderBy: { dueDate: "asc" }, take: lim, include: maintInclude }),
     db.customerAddress.findMany({ where: { deletedAt: null, customer: { partnerId: null } }, distinct: ["district"], select: { district: true }, orderBy: { district: "asc" } }),
     sp.customerId ? db.customer.findUnique({ where: { id: sp.customerId }, include: { addresses: { where: { deletedAt: null }, orderBy: { isPrimary: "desc" } } } }) : null,
   ]);
+  const [nearTotal, farTotal] = await Promise.all([single ? 0 : db.maintenanceReminder.count({ where: nearWhere }), db.maintenanceReminder.count({ where: farWhere })]);
   const canSms = can(u, "sms.send");
   const [maintSms, smsTemplates] = canSms ? await Promise.all([db.maintenanceSmsSetting.findFirst(), db.smsTemplate.findMany({ orderBy: { title: "asc" }, select: { title: true, body: true } })]) : [null, []];
   const keep = Object.fromEntries(Object.entries({ durum: sp.durum, bas: sp.bas, bit: sp.bit, ilce: sp.ilce, not: sp.not, plan: sp.plan, q: sp.q }).filter(([, v]) => v)) as Record<string, string>;
-  const filtered = Object.keys(keep).length > 0;
-  const smsCount = filtered ? near.length + far.length : near.length;
+  const sms = canSms ? await maintSmsTargets(keep) : null;
+  const smsCount = sms?.targets.length ?? 0;
   const exportQs = new URLSearchParams(keep).toString();
+  const more = (shown: number, total: number) => (
+    <p className="small muted" style={{ marginTop: 6 }}>
+      {total} kaydın {shown} tanesi gösteriliyor.
+      {total > shown && lim < 3000 ? <> <Link href={`/periyodik-bakim?${new URLSearchParams({ ...keep, adet: String(lim + 300) })}`}>300 kayıt daha göster</Link></> : null}
+      {total > shown && lim >= 3000 ? " Tamamı için Excel'e aktarın ya da süzgeci daraltın." : null}
+    </p>
+  );
   const canEdit = true;
 
   const table = (rows: Row[], empty: string) => rows.length === 0 ? <Empty>{empty}</Empty> : (
@@ -105,12 +116,13 @@ export default async function PeriyodikBakim({ searchParams }: { searchParams: P
           <button className="primary">Ara</button>
           <Link className="btn" href="/periyodik-bakim">Temizle</Link>
         </form>
-        {can(u, "sms.send") && smsCount > 0 ? (
+        {sms?.tooMany ? <p className="small warn">Liste {MAINT_SMS_MAX} kaydı aşıyor; toplu SMS için süzgeci daraltın.</p> : can(u, "sms.send") && smsCount > 0 ? (
           <details style={{ marginTop: 8 }}>
             <summary>Listeye SMS ({smsCount})</summary>
             <form action={sendMaintenanceSms} className="inline">
               {Object.entries(keep).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
               <div style={{ minWidth: 360, flex: 1 }}><SmsText name="text" rows={3} defaultValue={maintSms?.template ?? D_MAINT_SMS} vars={[...BASIC_VARS, "{bakimtarihi}"]} templates={smsTemplates} required /></div>
+              <input type="hidden" name="expected" value={smsCount} />
               <label className="small"><input type="checkbox" name="confirm" /> {smsCount} kişiye gönderileceğini onaylıyorum</label>
               <Submit>{smsCount} kişiye gönder</Submit>
             </form>
@@ -120,11 +132,11 @@ export default async function PeriyodikBakim({ searchParams }: { searchParams: P
       </Card>
 
       {single ? (
-        <Card title={MAINT_DURUM[sp.durum ?? ""]}>{table(far, "Kayıt yok.")}</Card>
+        <Card title={MAINT_DURUM[sp.durum ?? ""]}>{table(far, "Kayıt yok.")}{far.length ? more(far.length, farTotal) : null}</Card>
       ) : (
         <>
-          <Card title="Aranacaklar · 1 ay içinde ve zamanı geçenler">{table(near, "1 ay içinde bakımı gelen müşteri yok.")}</Card>
-          <Card title="Tüm periyodik bakımlar · sonraki tarihler" right={<span className="small muted">Bugün: {d(today)}</span>}>{table(far, "Kayıtlı başka hatırlatma yok.")}</Card>
+          <Card title="Aranacaklar · 1 ay içinde ve zamanı geçenler">{table(near, "1 ay içinde bakımı gelen müşteri yok.")}{near.length ? more(near.length, nearTotal) : null}</Card>
+          <Card title="Tüm periyodik bakımlar · sonraki tarihler" right={<span className="small muted">Bugün: {d(today)}</span>}>{table(far, "Kayıtlı başka hatırlatma yok.")}{far.length ? more(far.length, farTotal) : null}</Card>
         </>
       )}
     </>

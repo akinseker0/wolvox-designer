@@ -11,8 +11,9 @@ import { finishWork } from "@/lib/finishWork";
 export async function POST(req: Request) {
   const me = await getUser();
   if (!me) return NextResponse.json({ error: "Oturum kapanmış; uygulamaya yeniden giriş yapın" }, { status: 401 });
-  if (!can(me, "workorders.own")) return NextResponse.json({ error: "Yetki yok" }, { status: 403 });
-  const fd = await req.formData();
+  if (!can(me, "workorders.own") || !can(me, "staff.technician")) return NextResponse.json({ error: "Saha ekranı yalnız saha personeli içindir" }, { status: 403 });
+  const fd = await req.formData().catch(() => null);
+  if (!fd) return NextResponse.json({ error: "Geçersiz istek" }, { status: 400 });
   const id = String(fd.get("id") ?? "");
   const wo = await db.workOrder.findUnique({ where: { id }, select: { status: true, technicianId: true, orderNo: true } });
   if (wo && wo.technicianId === me.id && ["DONE", "COMPLETED"].includes(wo.status)) return NextResponse.json({ ok: true, already: true, orderNo: wo.orderNo });

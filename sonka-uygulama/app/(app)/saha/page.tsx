@@ -9,6 +9,7 @@ import { SahaApp } from "./saha-app";
 
 export default async function Saha() {
   const me = await requirePerm("workorders.own");
+  if (!can(me, "staff.technician")) return <><PageHead title="Saha ekranı" /><Card><p>Saha ekranı yalnız saha personeli (teknisyen) içindir. Rolünüze "Saha personeli" yetkisi eklenirse açılır.</p></Card></>;
   // Alacaklardan tahsilata gönderilen kapalı işler (çevrimiçi gösterilir)
   const due = await db.workOrder.findMany({
     where: { collectorId: me.id, status: { in: ["DONE", "COMPLETED"] } },

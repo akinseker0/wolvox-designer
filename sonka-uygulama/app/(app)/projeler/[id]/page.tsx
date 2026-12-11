@@ -26,9 +26,9 @@ export default async function Proje({ params, searchParams }: { params: Promise<
   const manage = can(me, "projects.manage"), del = can(me, "projects.delete");
   const kind = sp.ekle && ITEM_KIND[sp.ekle] ? sp.ekle : "PRODUCT_SALE";
   const srcName = (cb: string | null, bk: string | null) => (cb ? cashboxes.find((x) => x.id === cb)?.name : banks.find((x) => x.id === bk)?.name) ?? "—";
-  const Sources = ({ name = "source" }: { name?: string }) => (
-    <select name={name} required defaultValue="">
-      <option value="" disabled>Seçin</option>
+  const Sources = ({ name = "source", optional = false }: { name?: string; optional?: boolean }) => (
+    <select name={name} required={!optional} defaultValue="">
+      <option value="" disabled={!optional}>{optional ? "Ödenmediyse boş bırakın" : "Seçin"}</option>
       <optgroup label="Kasalar">{cashboxes.map((x) => <option key={x.id} value={`C:${x.id}`}>{x.name} ({CASHBOX_TYPE[x.type]})</option>)}</optgroup>
       {banks.length ? <optgroup label="Bankalar">{banks.map((x) => <option key={x.id} value={`B:${x.id}`}>{x.name}</option>)}</optgroup> : null}
     </select>
@@ -97,7 +97,7 @@ export default async function Proje({ params, searchParams }: { params: Promise<
               {isExpense(kind) ? (
                 <>
                   <label className="f"><span><input type="checkbox" name="paid" /> Ödendi (kasadan / bankadan düşsün)</span></label>
-                  <label className="f">Nereden ödendi?<Sources /></label>
+                  <label className="f">Nereden ödendi? (yalnız &quot;Ödendi&quot; işaretliyse)<Sources optional /></label>
                 </>
               ) : null}
               <div className="wide"><Submit>{ITEM_KIND[kind].add}</Submit></div>

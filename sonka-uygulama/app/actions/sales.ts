@@ -139,7 +139,9 @@ export async function cancelSale(fd: FormData) {
       }
       await tx.customerDevice.deleteMany({ where: { saleId: sale.id, workOrders: { none: {} } } });
       await tx.earning.deleteMany({ where: { saleId: sale.id, status: "PENDING" } });
-      await tx.sale.update({ where: { id: sale.id }, data: { cancelledAt: new Date(), cancelReason: reason } });
+      // Kesilmemiş fatura işareti ve bu satışa bağlı taslak fatura kalkar (kesilmiş fatura ayrıca iptal / iade edilir)
+      await tx.sale.update({ where: { id: sale.id }, data: { cancelledAt: new Date(), cancelReason: reason, ...(sale.invoiceStatus === "PENDING" ? { invoiceStatus: "NONE" } : {}) } });
+      await tx.invoice.updateMany({ where: { saleId: sale.id, status: "DRAFT" }, data: { status: "CANCELLED" } });
     });
     await audit(me, "UPDATE", "Sale", { entityId: sale.id, label: `Satış #${sale.saleNo} iptal`, customerId: sale.customerId, changes: [{ field: "cancelReason", label: "İptal nedeni", before: null, after: reason + (paidEarn ? " (ödenmiş prim geri alınmadı)" : "") }] });
   });
