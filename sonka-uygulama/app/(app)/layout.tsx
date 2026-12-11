@@ -9,19 +9,21 @@ import { getSetting } from "@/lib/settings";
 import { Flash, OpenTabs, SearchHotkey, AutoSubmitSelect } from "@/components/client";
 import { SideNav } from "@/components/sidenav";
 import { LocationReporter } from "@/components/location-reporter";
+import { LiveCall } from "@/components/live-call";
 import { logout, setUiSkin, stopImpersonating } from "../actions/auth";
 
 export const dynamic = "force-dynamic";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const u = await requireUser();
-  const [rate, counts, brand, layout] = await Promise.all([
+  const [rate, counts, brand, layout, pbxOn] = await Promise.all([
     db.exchangeRate.findFirst({ orderBy: { date: "desc" } }),
     can(u, "workorders.viewAll")
       ? db.workOrder.groupBy({ by: ["status"], _count: true, where: { status: { in: ["CENTER", "ASSIGNED", "POSTPONED"] } } })
       : Promise.resolve([] as { status: string; _count: number }[]),
     getSetting<string>("companyName", "Teknik Servis"),
     getSetting<MenuOverride[] | null>("menu.layout", null),
+    can(u, "pbx.recordings", "pbx.clickToCall") ? db.pbxSetting.count({ where: { isActive: true, webhookSecret: { not: null } } }) : Promise.resolve(0),
   ]);
   const openCount = counts.reduce((s, c) => s + c._count, 0);
   const menu = applyMenuLayout(MENU.filter((m) => m.perms.length === 0 || can(u, ...m.perms)), layout);
@@ -32,6 +34,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <script dangerouslySetInnerHTML={{ __html: `document.body.className='skin-${u.uiSkin}'` }} />
       <SearchHotkey />
       {can(u, "staff.technician") && !u.impersonatorId ? <LocationReporter /> : null}
+      {pbxOn ? <LiveCall /> : null}
       <Suspense><SideNav items={menu} counts={{ workorders: openCount }} brand={brand} /></Suspense>
       <div className="main">
         {u.impersonatorId ? (

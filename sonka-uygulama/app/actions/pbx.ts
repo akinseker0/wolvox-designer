@@ -13,27 +13,111 @@ import { setSetting } from "@/lib/settings";
 import { AUTO_EVENTS, MAINT_OFFSETS, pbxInfo, TOPIC } from "@/lib/pbx";
 import { activeSms, deliverSms, type Outgoing } from "@/lib/sms/deliver";
 import { basicVars } from "@/lib/sms/render";
-
-const NOT_CONNECTED = "Santral bu kopyada bağlı değil; arama başlatılmadı";
+import { randomBytes } from "node:crypto";
+import { NetError } from "@/lib/net";
+import { cfgOf, fillJson, pbxCall, PBX_CFG_FIELDS, resultCount, startBackfill, syncRange } from "@/lib/pbxApi";
 
 // ───────── Ayarlar ─────────
 export async function savePbxSetting(fd: FormData) {
   const me = await requirePerm("settings.integrations");
   const cur = await db.pbxSetting.findFirst();
-  const apiUrl = str(fd, "apiUrl");
+  const apiUrl = str(fd, "apiUrl").replace(/\/$/, "");
   const token = str(fd, "token") || cur?.token || "";
   const isActive = bool(fd, "isActive");
+  if (apiUrl && !/^https?:\/\//i.test(apiUrl)) return fail("API adresi http:// ya da https:// ile başlamalı");
   if (isActive && (!apiUrl || !token)) return fail("Entegrasyonu açmak için API adresi ve API anahtarı gerekli");
-  const data = { provider: "NCVAV", apiUrl, token, callerLine: optStr(fd, "callerLine"), isActive };
+  const config: Record<string, string> = { ...(cfgOf(cur) as Record<string, string>) };
+  for (const f of PBX_CFG_FIELDS) {
+    if (!fd.has(f.k)) continue;
+    const v = str(fd, f.k);
+    if (f.area && v) { try { fillJson(v, {}); } catch { return fail(`${f.label}: geçerli JSON değil`); } }
+    config[f.k] = v;
+  }
+  const data = { provider: "NCVAV", apiUrl, token, callerLine: optStr(fd, "callerLine"), isActive, config };
   if (cur) await db.pbxSetting.update({ where: { id: cur.id }, data });
   else await db.pbxSetting.create({ data });
   await audit(me, "UPDATE", "PbxSetting", { label: "Santral ayarları", changes: [{ field: "isActive", label: "Entegrasyon aktif", before: cur?.isActive ? "Evet" : "Hayır", after: isActive ? "Evet" : "Hayır" }] });
   return done("Kaydedildi");
 }
 
-export async function pbxNotConnected() {
+const netMsg = (e: unknown) => (e instanceof NetError ? e.message : "Santrale bağlanırken beklenmeyen hata");
+/** Santral isteğindeki ağ/yanıt hatasını ekranda gösterilecek kullanıcı hatasına çevirir. */
+async function net<T>(p: Promise<T>): Promise<T> {
+  try { return await p; } catch (e) { if (e instanceof NetError) throw new UserError(e.message); throw e; }
+}
+
+async function savedPbx() {
+  const s = await db.pbxSetting.findFirst();
+  if (!s?.apiUrl || !s.token) throw new UserError("Önce API adresini ve anahtarını kaydedin");
+  return s;
+}
+
+/** Bağlantı testi: firma bilgisi ucunu çağırır, arama yapmaz. */
+export async function pbxTest() {
   await requirePerm("settings.integrations");
-  return fail("Kopyada santrale bağlantı yok; bu düğme istek göndermez");
+  return attempt(async () => {
+    const s = await savedPbx();
+    const r = await net(pbxCall(s, cfgOf(s).infoPath, "{}"));
+    if (resultCount(r) === -1) return fail("Santral hata döndü (-1)");
+    const preview = r.text.replace(/\s+/g, " ").slice(0, 120);
+    return done(`Bağlantı çalışıyor${preview ? `: ${preview}` : ""}`);
+  });
+}
+
+/** Olay adresi üretir; yol girilmişse santrale de kaydeder. */
+export async function pbxRegisterEvent() {
+  const me = await requirePerm("settings.integrations");
+  return attempt(async () => {
+    const s = await savedPbx();
+    const secret = s.webhookSecret ?? randomBytes(24).toString("base64url");
+    if (!s.webhookSecret) await db.pbxSetting.update({ where: { id: s.id }, data: { webhookSecret: secret } });
+    const appUrl = process.env.APP_URL?.replace(/\/$/, "");
+    if (!appUrl) return fail("Sunucu ayarında APP_URL boş; olay adresi oluşturulamaz");
+    const adres = `${appUrl}/api/santral/olay?k=${secret}`;
+    const cfg = cfgOf(s);
+    if (!cfg.eventPath) return done("Olay adresi oluşturuldu. Santralde kendiniz tanımlayın (adres aşağıda); otomatik kayıt için olay adresi yolunu girin.");
+    const r = await net(pbxCall(s, cfg.eventPath, cfg.eventBody, { adres }));
+    const n = resultCount(r);
+    if (n === -1) return fail("Santral olay adresini kabul etmedi (-1)");
+    await db.pbxSetting.update({ where: { id: s.id }, data: { webhookRegisteredAt: new Date() } });
+    await audit(me, "UPDATE", "PbxSetting", { label: "Santral olay adresi kaydedildi" });
+    return done(n === 0 ? "Santral değişiklik olmadığını bildirdi (adres zaten kayıtlı olabilir)" : "Olay adresi santrale kaydedildi");
+  });
+}
+
+/** Olay adresinin gizli anahtarını yeniler (eski adres çalışmaz olur). */
+export async function pbxRotateSecret() {
+  await requirePerm("settings.integrations");
+  const s = await db.pbxSetting.findFirst();
+  if (!s) return fail("Önce bağlantı bilgilerini kaydedin");
+  await db.pbxSetting.update({ where: { id: s.id }, data: { webhookSecret: randomBytes(24).toString("base64url"), webhookRegisteredAt: null } });
+  return done("Yeni olay adresi oluşturuldu; santralde de güncelleyin");
+}
+
+/** Dün ve bugünün aramalarını hemen çeker. */
+export async function pbxSyncNow() {
+  await requirePerm("settings.integrations", "pbx.recordings");
+  return attempt(async () => {
+    const s = await savedPbx();
+    if (!s.isActive) return fail("Santral entegrasyonu kapalı");
+    const to = new Date(), from = addDays(dayStart(to), -1);
+    const n = await net(syncRange(s, from, to));
+    await db.pbxSetting.update({ where: { id: s.id }, data: { lastSyncAt: new Date() } });
+    return done(`${n} arama işlendi`);
+  });
+}
+
+/** Son 30 / 90 günü arka planda gün gün çeker. */
+export async function pbxBackfill(fd: FormData) {
+  await requirePerm("settings.integrations");
+  return attempt(async () => {
+    const s = await savedPbx();
+    if (!s.isActive) return fail("Santral entegrasyonu kapalı");
+    const days = num(fd, "days") === 90 ? 90 : 30;
+    if (!startBackfill(s.id, days)) return fail("Geçmiş çekme zaten sürüyor");
+    await db.pbxSetting.update({ where: { id: s.id }, data: { syncStatus: `Başladı: son ${days} gün` } });
+    return done(`Son ${days} gün arka planda çekiliyor; durum bu sayfada görünür`);
+  });
 }
 
 // ───────── Arama kayıtları ─────────
@@ -61,17 +145,26 @@ export async function callbackAction(fd: FormData) {
   return fail("Geçersiz işlem");
 }
 
-/** "Santralden ara" / "Aramayı başlat": kopyada santrale istek gitmez; deneme kaydı düşülür. */
+/** "Santralden ara" / "Aramayı başlat": santral önce personelin cebini çalar, açınca müşteriyi arar. */
 export async function clickToCall(fd: FormData) {
   const me = await requirePerm("pbx.clickToCall", "pbx.dialAny", "pbx.maintenanceCalls", "pbx.satisfactionCalls", "leads.callOwn");
-  const { active } = await pbxInfo();
-  if (!active) return fail("Santral entegrasyonu kapalı");
+  const { setting, active } = await pbxInfo();
+  if (!active || !setting) return fail("Santral entegrasyonu kapalı");
   const self = await db.user.findUnique({ where: { id: me.id }, select: { phone: true } });
-  if (!self?.phone) return fail("Önce Profil'e cep telefonunuzu yazın; arama önce sizin cebinizi çalar", "/ayarlar/profil");
+  const arayan = normPhone(self?.phone ?? "");
+  if (!arayan) return fail("Önce Profil'e cep telefonunuzu yazın; arama önce sizin cebinizi çalar", "/ayarlar/profil");
   const number = normPhone(str(fd, "number"));
   if (!number) return fail("Aranacak numarayı yazın");
-  await db.clickToCall.create({ data: { userId: me.id, customerId: optStr(fd, "customerId"), workOrderId: optStr(fd, "workOrderId"), number, startedOk: false, error: NOT_CONNECTED } });
-  return fail(NOT_CONNECTED);
+  const log = { userId: me.id, customerId: optStr(fd, "customerId"), workOrderId: optStr(fd, "workOrderId"), number };
+  let error: string | null = null;
+  try {
+    const r = await pbxCall(setting, cfgOf(setting).callPath, cfgOf(setting).callBody, { arayan: "0" + arayan, aranan: "0" + number, hat: setting.callerLine ?? "" });
+    const n = resultCount(r);
+    if (n !== null && n <= 0) error = n === -1 ? "Santral aramayı başlatamadı (-1)" : "Santral aramayı başlatmadı (0)";
+  } catch (e) { error = netMsg(e); }
+  await db.clickToCall.create({ data: { ...log, startedOk: !error, error } });
+  if (error) return fail(error);
+  return done("Arama başlatıldı: önce cebiniz çalacak, açınca müşteri aranır");
 }
 
 // ───────── Bakım aramaları (periyodik bakım hatırlatmaları üzerinden) ─────────

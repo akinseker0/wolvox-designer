@@ -1213,6 +1213,9 @@ model PbxSetting {
   isActive            Boolean   @default(false)
   webhookRegisteredAt DateTime?
   lastSyncAt          DateTime?
+  config              Json      @default("{}") // [KOPYA] NCVAV API yolları ve gövde şablonları (belgesinden girilir)
+  webhookSecret       String? // [KOPYA] olay adresindeki gizli anahtar
+  syncStatus          String? // [KOPYA] geçmiş çekme durumu ("12/30 gün" / son hata)
 }
 
 model Call {
@@ -1236,6 +1239,8 @@ model Call {
   note                String?
   callbackDoneAt      DateTime? // geri arama listesi
   callbackClaimedById String?
+  liveState           String? // [KOPYA] anlık olay: RINGING | ANSWERED (kapanınca boş)
+  liveAt              DateTime? // [KOPYA] son anlık olay zamanı
 }
 
 model CallRecordingListen {

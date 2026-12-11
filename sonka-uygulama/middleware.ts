@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, readSession } from "./lib/session";
 
 // Oturumsuz açılabilen yollar: giriş, müşteri portalı, sağlayıcı geri bildirimleri, PWA dosyaları.
-const PUBLIC = [/^\/login/, /^\/hesabim/, /^\/api\/odeme\//, /^\/api\/odeal\//, /^\/sw\.js$/, /^\/offline\.html$/, /^\/manifest\.webmanifest$/, /^\/icon-/];
+const PUBLIC = [/^\/login/, /^\/hesabim/, /^\/api\/odeme\//, /^\/api\/odeal\//, /^\/api\/santral\/olay/, /^\/sw\.js$/, /^\/offline\.html$/, /^\/manifest\.webmanifest$/, /^\/icon-/];
 
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;

@@ -318,3 +318,8 @@ td.c, th.c { text-align: center; }
 .pos-sum > div { display: flex; justify-content: space-between; }
 .qty { display: inline-flex; gap: 4px; align-items: center; }
 .qty input { width: 64px; text-align: center; }
+
+/* [KOPYA] Arayan müşteri penceresi (santral olay adresi) */
+.live-call { position: fixed; right: 16px; bottom: 16px; z-index: 60; display: grid; gap: 8px; }
+.live-call-card { position: relative; min-width: 220px; padding: 10px 34px 10px 12px; background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: var(--card-r); box-shadow: 0 6px 20px rgba(0,0,0,.12); display: grid; gap: 2px; }
+.live-call-x { position: absolute; top: 6px; right: 6px; }
