@@ -11,7 +11,7 @@ export default async function Santral() {
   const u = await requirePerm("pbx.recordings", "pbx.clickToCall", "pbx.dialAny", "pbx.maintenanceCalls", "pbx.satisfactionCalls", "sms.send");
   const { setting, active } = await pbxInfo();
   const today = dayStart(new Date());
-  const todays = await db.call.findMany({ where: { startedAt: { gte: today } }, select: { direction: true, answered: true, talkSeconds: true } });
+  const todays = (await db.call.findMany({ where: { startedAt: { gte: today } }, select: { direction: true, answered: true, talkSeconds: true, line: true } })).filter((c) => c.line !== "PORTAL");
   const inc = todays.filter((c) => c.direction === "IN");
   const out = todays.filter((c) => c.direction === "OUT");
   const callback = (await openCallbacks()).length;
@@ -57,7 +57,7 @@ export default async function Santral() {
                 <td>{c.direction === "IN" ? "Gelen" : "Giden"}</td>
                 <td>{showPhone(c.direction === "IN" ? c.fromNumber : c.toNumber)}</td>
                 <td>{c.customer ? <Link href={`/musteriler/${c.customer.id}`}>{c.customer.name}</Link> : <span className="muted">Kayıtsız</span>}</td>
-                <td>{c.answered ? "Cevaplandı" : c.direction === "IN" ? "Cevapsız" : "Açılmadı"}</td>
+                <td>{c.line === "PORTAL" ? "Beni arayın talebi" : c.answered ? "Cevaplandı" : c.direction === "IN" ? "Cevapsız" : "Açılmadı"}</td>
                 <td>{fmtDur(c.talkSeconds)}</td>
               </tr>
             ))}

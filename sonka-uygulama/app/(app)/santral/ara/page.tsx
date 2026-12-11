@@ -6,9 +6,10 @@ import { pbxInfo } from "@/lib/pbx";
 import { PageHead, Card, F } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { clickToCall } from "@/app/actions/pbx";
+import { quickCreateCustomer } from "@/app/actions/customers";
 import { PbxNav, PbxOff } from "../nav";
 
-export default async function NumaraIleAra({ searchParams }: { searchParams: Promise<{ no?: string }> }) {
+export default async function NumaraIleAra({ searchParams }: { searchParams: Promise<{ no?: string; yeni?: string }> }) {
   const u = await requirePerm("pbx.dialAny");
   const { active } = await pbxInfo();
   const sp = await searchParams;
@@ -26,7 +27,31 @@ export default async function NumaraIleAra({ searchParams }: { searchParams: Pro
         </form>
         {no ? (
           <div style={{ marginTop: 10 }}>
-            {known ? <p>Bu numara kayıtlı: <Link href={`/musteriler/${known.id}`}><b>{known.name}</b></Link></p> : <p className="small muted">Bu numara kayıtlı değil. {can(u, "customers.edit") ? <Link href={`/musteriler/yeni?phone=${no}`}>Yeni müşteri olarak kaydet</Link> : null}</p>}
+            {known ? (
+              <div>
+                <p>Bu numara kayıtlı: <Link href={`/musteriler/${known.id}`}><b>{known.name}</b></Link>{sp.yeni ? " (yeni kaydedildi)" : null}</p>
+                {sp.yeni ? <div className="row" style={{ gap: 8, marginBottom: 8 }}><Link className="btn" href={`/musteriler/${known.id}`}>Müşteri kartı</Link>{can(u, "workorders.create") ? <Link className="btn" href={`/is-emirleri/yeni?customerId=${known.id}`}>İş emri aç</Link> : null}</div> : null}
+              </div>
+            ) : (
+              <div>
+                <p className="small muted">Bu numara kayıtlı değil.</p>
+                {can(u, "customers.edit") ? (
+                  <details style={{ marginBottom: 10 }}>
+                    <summary className="btn">Yeni müşteri olarak kaydet</summary>
+                    <form action={quickCreateCustomer} className="form-grid" style={{ marginTop: 10 }}>
+                      <input type="hidden" name="phone" value={no} />
+                      <F label="Ad soyad / unvan"><input name="name" required /></F>
+                      <F label="İl"><input name="city" /></F>
+                      <F label="İlçe"><input name="district" /></F>
+                      <div className="wide"><F label="Adres"><input name="address" placeholder="Mahalle, sokak, no" /></F></div>
+                      <div className="wide"><F label="Not"><textarea name="notes" rows={2} /></F></div>
+                      <div className="wide small muted">İl ve ilçe girilmezse adres müşteri notuna yazılır. Diğer bilgileri müşteri kartından tamamlayabilirsiniz.</div>
+                      <div className="wide"><Submit className="primary">Kaydet</Submit> <Link className="btn" href={`/musteriler/yeni?phone=${no}`}>Tam formu aç</Link></div>
+                    </form>
+                  </details>
+                ) : null}
+              </div>
+            )}
             {active ? (
               <form action={clickToCall}><input type="hidden" name="number" value={no} /><input type="hidden" name="customerId" value={known?.id ?? ""} /><Submit className="primary">Santralden ara</Submit></form>
             ) : <a className="btn" href={`tel:0${no}`}>Telefondan ara</a>}

@@ -20,7 +20,7 @@ export default async function Raporlar({ searchParams }: { searchParams: Promise
     db.callTask.groupBy({ by: ["result"], where: { kind: "SATISFACTION", result: { not: null }, updatedAt: range }, _count: true }),
     db.user.findMany({ select: { id: true, name: true } }),
   ]);
-  const inc = calls.filter((c) => c.direction === "IN"), out = calls.filter((c) => c.direction === "OUT");
+  const inc = calls.filter((c) => c.direction === "IN" && c.line !== "PORTAL"), out = calls.filter((c) => c.direction === "OUT");
   const ans = inc.filter((c) => c.answered);
   const talked = calls.filter((c) => c.answered);
   const talk = talked.reduce((s, c) => s + (c.talkSeconds ?? 0), 0);

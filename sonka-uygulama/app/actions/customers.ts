@@ -286,3 +286,31 @@ export async function bulkCreateCustomers(fd: FormData) {
   geocodeLater(toGeocode);
   return done(`${added} müşteri eklendi${skipped ? `, ${skipped} satır atlandı` : ""}`, "/musteriler/sorgula");
 }
+
+/** Numara ile ara: kayıtsız numarada hızlı kayıt (15 "/santral/ara"). Ad zorunlu; il ve ilçe girilirse adres açılır,
+ *  girilmezse adres metni nota eklenir. Kayıttan sonra aynı sayfaya döner; orada "Müşteri kartı" ve "İş emri aç" çıkar. */
+export async function quickCreateCustomer(fd: FormData) {
+  const me = await requirePerm("customers.edit");
+  const name = str(fd, "name");
+  const phone = normPhone(optStr(fd, "phone"));
+  if (!name) return fail("Ad soyad / unvan zorunlu");
+  if (!phone) return fail("Numara geçersiz");
+  const dup = await findSimilarCustomers(phone);
+  if (dup) return fail(`Bu numara "${dup.name}" müşterisinde kayıtlı.`);
+  if (!(await allow(`quickCustomer:${me.id}`, 30, 60 * 60 * 1000))) return fail("Çok fazla kayıt denemesi; biraz sonra tekrar deneyin");
+  const city = optStr(fd, "city"), district = optStr(fd, "district"), addressText = optStr(fd, "address") ?? "", note = optStr(fd, "notes");
+  const withAddr = !!(city && district);
+  const notesText = [note, !withAddr && addressText ? `Adres: ${addressText}` : null].filter(Boolean).join("\n") || null;
+  const c = await db.$transaction(async (tx) => {
+    const last = await tx.customer.findFirst({ where: { customerNo: { not: null } }, orderBy: { customerNo: "desc" }, select: { customerNo: true } });
+    return tx.customer.create({
+      data: {
+        name, phone, notesText, customerNo: await withFloor(tx, "customerNo", (last?.customerNo ?? 0) + 1),
+        addresses: withAddr ? { create: { isPrimary: true, city: city!, district: district!, ...splitAddressText(addressText), geoPrecision: "NONE" } } : undefined,
+      },
+    });
+  });
+  await audit(me, "CREATE", "Customer", { entityId: c.id, label: c.name, customerId: c.id });
+  if (withAddr) geocodeLater((await db.customerAddress.findMany({ where: { customerId: c.id }, select: { id: true } })).map((x) => x.id));
+  return done("Müşteri kaydedildi", `/santral/ara?no=${phone}&yeni=1`);
+}

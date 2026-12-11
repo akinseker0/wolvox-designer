@@ -1,19 +1,20 @@
 import { requirePerm } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { showPhone } from "@/lib/format";
+import { normPhone, showPhone } from "@/lib/format";
 import { getSetting } from "@/lib/settings";
 import { AUTO_EVENTS, AUTO_VARS, BASIC_VARS, D_MAINT_SMS, D_WA_REMINDER, MAINT_OFFSETS, smsProvider } from "@/lib/pbx";
-import { PageHead, Card, F, Stub } from "@/components/ui";
+import { PageHead, Card, F } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { SmsText } from "@/components/sms-text";
 import { saveAutoSms } from "@/app/actions/pbx";
+import { maintenanceDueToday } from "@/lib/sms/auto";
 import { SmsNav, SmsOff } from "../../nav";
 
 const H = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => String(from + i).padStart(2, "0"));
 const D_MAINT = D_MAINT_SMS;
 const D_MISS_IN = "Sayın {musteri}, aramanızı kaçırdık; en kısa sürede sizi arayacağız. {firma}";
 const D_MISS_OUT = "Sayın {musteri}, mesai saatlerimiz dışında aradınız; ilk iş günü sizi arayacağız. {firma} {firmatel}";
-const D_SAT = "Sayın {musteri}, {isno} numaralı servisimizden memnun kaldınız mı? Görüşleriniz için {firmatel}. {firma}";
+const D_SAT = "Sayın {musteri}, {isno} numaralı servisimizden memnun kaldınız mı? Görüşleriniz için {firmatel}. Servis kayıtlarınız: {hesabim} {firma}";
 const D_WA = D_WA_REMINDER;
 
 export default async function OtomatikSms() {
@@ -23,13 +24,14 @@ export default async function OtomatikSms() {
     db.maintenanceSmsSetting.findFirst(), db.missedCallSmsSetting.findFirst(), db.satisfactionSmsSetting.findFirst(),
     getSetting<string>("whatsappReminderTemplate", D_WA), db.portalTestNumber.findMany({ orderBy: { phone: "asc" } }),
   ]);
+  const due = await maintenanceDueToday(maint?.offsets?.length ? maint.offsets : [-30, -7]);
+  const dueCount = new Set(due.map((r) => normPhone(r.customer.phone))).size;
   const groups: [string, string][] = [["COMPANY", "Kendi müşterilerimiz"], ...partners.map((p) => [`PARTNER:${p.id}`, p.name] as [string, string])];
   return (
     <>
       <PageHead title="Otomatik SMS" sub="Müşterinin cep telefonu yoksa SMS gitmez." />
       <SmsNav active="/santral/sms/otomatik" />
       {!provider ? <SmsOff admin /> : null}
-      <Stub>Ayarlar kaydediliyor, ama kopya hiçbir otomatik SMS göndermez (iş emri olayları, bakım, kaçan çağrı, memnuniyet). Portal deneme numaraları da yalnız kaydedilir.</Stub>
       <Card title="Ne zaman SMS gitsin?">
         <form action={saveAutoSms} className="form-grid">
           <input type="hidden" name="section" value="events" />
@@ -53,6 +55,7 @@ export default async function OtomatikSms() {
           <div className="wide inline small">Ne zaman gitsin? {MAINT_OFFSETS.map(([o, l]) => <label key={o} className="inline"><input type="checkbox" name="offsets" value={o} defaultChecked={maint ? maint.offsets.includes(o) : o === -30 || o === -7} /> {l}</label>)}</div>
           <F label="Gönderim saati"><select name="hour" defaultValue={String(maint?.hour ?? 10).padStart(2, "0")}>{H(8, 20).map((h) => <option key={h} value={h}>{h}:00</option>)}</select></F>
           <F label="Mesaj" wide><SmsText name="template" defaultValue={maint?.template ?? D_MAINT} vars={[...BASIC_VARS, "{bakimtarihi}"]} rows={2} /></F>
+          <p className="wide small"><b>Seçili zamanlara göre bugün {dueCount} müşteriye gidecek</b>{maint?.enabled ? ` (saat ${String(maint.hour).padStart(2, "0")}:00'dan sonra)` : " (otomatik gönderim kapalı)"}.</p>
           <p className="wide small muted">Her zaman dilimi için bir kez; yalnız kendi müşterilerimiz. Bu metin periyodik bakım listesindeki SMS düğmesinde de hazır gelir.</p>
           <div className="wide"><Submit className="primary">Kaydet</Submit></div>
         </form>

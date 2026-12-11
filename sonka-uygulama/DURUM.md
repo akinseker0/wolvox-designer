@@ -361,3 +361,11 @@ Depo boş bir klasöre yeniden indirildi; boş veritabanı → `db push` → `SE
 - Excel çıktılarında tutarlar sayı olarak yazılır (hakediş, partner özeti, kâr, günlük kasa, iş emirleri).
 - Partner özeti, yazdırılabilir ekstre, Excel ve ödeşme `partners.manage` yetkisiyle de açılır. Özette iş sayısı, toplam iş tutarı ve kalan alacak kutuları; payı girilmemiş işte "girilmedi". Partner listesinde başlığa tıklayarak sıralama.
 - Yeni veritabanı adımı: `prisma/sql/0008_odeme-linki-paylasim.sql`.
+
+## Santral, SMS ve portal ek işler (2026-12-11)
+- Otomatik SMS sayfası "Seçili zamanlara göre bugün N müşteriye gidecek" bilgisini gösterir; eski "kopya" notları kaldırıldı.
+- Bakım hatırlatma ve memnuniyet SMS'lerinin varsayılan metinlerinde portal linki ({hesabim}) var.
+- SMS sağlayıcı sayfası: "Bağlantıyı test et" (İleti Merkezi'nde bakiye ve başlıklar, SMS gitmez) ve son 20 gönderim.
+- Portalda "Beni arayın" düğmesi: geri aranacak listesine "Beni arayın talebi" olarak düşer (saatte 3, açık talep varken tekrar açılmaz); santral sayıları bu kayıtları cevapsız arama saymaz.
+- Portalda "Kartla öde" yalnız ödenebilecek borç varken ve partner müşterisi değilken görünür.
+- Numara ile ara: kayıtsız numarada sayfa içinde hızlı kayıt (ad, il, ilçe, adres, not); kayıttan sonra "Müşteri kartı" ve "İş emri aç".

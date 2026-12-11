@@ -26,7 +26,7 @@ export default async function GeriAra() {
               const mine = r.callbackClaimedById === u.id;
               return (
                 <tr key={r.id}>
-                  <td><Link href={`/santral/aramalar/${r.id}`}>{dt(r.startedAt)}</Link></td>
+                  <td><Link href={`/santral/aramalar/${r.id}`}>{dt(r.startedAt)}</Link>{r.line === "PORTAL" ? <div className="small muted">Beni arayın talebi (portal)</div> : null}</td>
                   <td>{showPhone(r.fromNumber)}</td>
                   <td>{r.customer ? <Link href={`/musteriler/${r.customer.id}`}>{r.customer.name}</Link> : <Link href={`/musteriler/yeni?phone=${r.fromNumber}`}>Müşteri ekle</Link>}</td>
                   <td style={min > 30 ? { color: "var(--bad)", fontWeight: 600 } : undefined}>{min < 60 ? `${min} dk` : `${Math.floor(min / 60)} sa ${min % 60} dk`}</td>

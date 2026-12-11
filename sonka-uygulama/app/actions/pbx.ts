@@ -386,6 +386,20 @@ export async function testSms(fd: FormData) {
   return r.sent ? done("Deneme SMS'i sağlayıcıya iletildi; telefona ulaşıp ulaşmadığına bakın", back) : fail(`Deneme SMS'i gönderilemedi: ${r.firstError}`, back);
 }
 
+export async function checkSmsProvider(fd: FormData) {
+  await requirePerm("settings.integrations");
+  const { SMS_KEYS, INTEGRATIONS } = await import("@/lib/integrations");
+  const { providerCheck } = await import("@/lib/sms/providers");
+  const key = str(fd, "key");
+  const def = INTEGRATIONS.find((i) => i.key === key);
+  if (!def || !SMS_KEYS.includes(key)) return fail("Sağlayıcı geçersiz");
+  const back = `/ayarlar/entegrasyonlar/${def.slug}`;
+  const s = await db.integrationSetting.findUnique({ where: { key } });
+  if (!s) return fail("Önce bağlantı bilgilerini kaydedin", back);
+  const r = await providerCheck(key, cfgPlain(key, s.config));
+  return r.ok ? done(`Bağlantı başarılı. ${r.lines.join(" · ")}`, back) : fail(r.error, back);
+}
+
 export async function saveSmsTemplate(fd: FormData) {
   const me = await requirePerm("sms.send");
   const title = str(fd, "title"), body = str(fd, "body");

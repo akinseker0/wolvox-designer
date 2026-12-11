@@ -2,7 +2,7 @@ import Link from "next/link";
 import { requirePerm } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { INTEGRATIONS, SMS_KEYS } from "@/lib/integrations";
-import { PageHead, Card, Badge, Stub } from "@/components/ui";
+import { PageHead, Card, Badge } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { chooseSmsProvider } from "@/app/actions/pbx";
 import { SmsNav } from "../../nav";
@@ -22,7 +22,6 @@ export default async function SmsAyarlar() {
     <>
       <PageHead title="SMS ayarları" sub="Aynı anda tek sağlayıcı aktif. Tek kişi, toplu, periyodik bakım, otomatik iş bildirimi, ödeme linki ve giriş kodu SMS'lerinin hepsi bu sağlayıcıdan gider." />
       <SmsNav active="/santral/sms/ayarlar" />
-      <Stub>Seçim kaydedilir, ama kopya sağlayıcıya bağlanmaz ve SMS göndermez.</Stub>
       <Card title={`Şu an: ${active ? defs.find((d) => d.key === active.key)?.label : "hiçbiri (SMS gönderilmiyor)"}`}>
         <form action={chooseSmsProvider} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           {defs.map((i) => (

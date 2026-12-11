@@ -13,7 +13,7 @@ export const SMS_TABS: [string, string][] = [
 ];
 
 /** Periyodik bakım SMS'inin ve alacak hatırlatmasının (WhatsApp) varsayılan metinleri */
-export const D_MAINT_SMS = "Sayın {musteri}, cihazınızın periyodik bakım zamanı {bakimtarihi}. Randevu için {firmatel} numarasından bize ulaşabilirsiniz. {firma}";
+export const D_MAINT_SMS = "Sayın {musteri}, cihazınızın periyodik bakım zamanı {bakimtarihi}. Randevu için {firmatel} numarasından bize ulaşabilirsiniz. Servis kayıtlarınız: {hesabim} {firma}";
 export const D_WA_REMINDER = "Merhaba {musteri}, {isno} numaralı işinizden {tutar} ödemeniz bulunmaktadır.\nIBAN: {iban}\n{firma} {firmatel}";
 
 export const TOPIC: Record<string, string> = { ARIZA: "Arıza", RANDEVU: "Randevu", FIYAT: "Fiyat sordu", SIKAYET: "Şikayet", ODEME: "Ödeme", DIGER: "Bilgi / diğer" };

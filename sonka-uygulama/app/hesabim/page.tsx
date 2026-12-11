@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { getPortalPhone } from "@/lib/portal";
-import { portalLogout, portalPay, portalRequestCode, portalVerify } from "@/app/actions/portal";
+import { portalCallMe, portalLogout, portalPay, portalRequestCode, portalVerify } from "@/app/actions/portal";
 import { companyInfo } from "@/lib/quoteData";
 import { receivables } from "@/lib/ledger";
 import { contractView, fmtDate, INST_STATUS, RENTAL_STATUS } from "@/lib/rental";
@@ -95,7 +95,7 @@ export default async function Portal({ searchParams }: { searchParams: SP }) {
     return <main style={WRAP}><Header /><Msg sp={sp} /><Login sp={sp} /></main>;
   }
 
-  const customers = await db.customer.findMany({ where: { deletedAt: null, OR: [{ phone }, { phone2: phone }] }, select: { id: true, name: true }, orderBy: { createdAt: "asc" } });
+  const customers = await db.customer.findMany({ where: { deletedAt: null, OR: [{ phone }, { phone2: phone }] }, select: { id: true, name: true, partnerId: true }, orderBy: { createdAt: "asc" } });
   if (!customers.length) {
     return <main style={WRAP}><Header phone={phone} /><div className="warnbox">Bu numaraya kayıtlı müşteri kalmadı.</div></main>;
   }
@@ -113,6 +113,7 @@ export default async function Portal({ searchParams }: { searchParams: SP }) {
     receivables({ customerId: c.id }),
     db.integrationSetting.count({ where: { key: { in: ["ODEAL_PAY", "PAYTR", "IYZICO"] }, enabled: true } }),
   ]);
+  const payable = Math.round((rec.woRows.filter((w) => !w.partnerId).reduce((a, w) => a + w.remaining, 0) + rec.saleRows.reduce((a, x) => a + x.remaining, 0)) * 100) / 100;
   const views = rentals.map((r) => ({ r, v: contractView(r) }));
   const rentalMaint = views.filter((x) => x.v.maint).map((x) => ({ id: x.r.id, date: x.v.maint as Date, label: `Kiralık cihaz bakımı (sözleşme ${x.r.contractNo ?? "—"})` }));
   const nextMaint = [...reminders.map((m) => ({ id: m.id, date: m.dueDate, label: m.note || "Periyodik bakım" })), ...rentalMaint].sort((a, b) => +a.date - +b.date);
@@ -126,7 +127,10 @@ export default async function Portal({ searchParams }: { searchParams: SP }) {
           {customers.map((x) => <Link key={x.id} href={`/hesabim?m=${x.id}`} className={x.id === c.id ? "on" : ""}>{x.name}</Link>)}
         </nav>
       )}
-      <p style={{ margin: "0 0 10px" }}>Merhaba <b>{c.name}</b></p>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, margin: "0 0 10px" }}>
+        <p style={{ margin: 0 }}>Merhaba <b>{c.name}</b></p>
+        <form action={portalCallMe}><input type="hidden" name="customerId" value={c.id} /><button>Beni arayın</button></form>
+      </div>
 
       <Section title="Sıradaki bakım" empty={!nextMaint.length}>
         {nextMaint.map((m) => <Row key={m.id} left={m.label} right={fmtDate(m.date)} sub={m.date < today ? "Tarihi geçti" : undefined} />)}
@@ -139,8 +143,9 @@ export default async function Portal({ searchParams }: { searchParams: SP }) {
       <Section title="Açık bakiye">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
           <b style={{ fontSize: 20 }}>{tl(rec.total)}</b>
-          {rec.total > 0.009 && payOn > 0 && <form action={portalPay}><input type="hidden" name="customerId" value={c.id} /><button className="primary">Kartla öde</button></form>}
+          {payable > 0.009 && payOn > 0 && !c.partnerId && <form action={portalPay}><input type="hidden" name="customerId" value={c.id} /><button className="primary">Kartla öde</button></form>}
         </div>
+        {rec.total > 0.009 && (c.partnerId || payable < rec.total - 0.009) ? <p style={{ fontSize: 13, color: "#667" }}>{payable > 0.009 && !c.partnerId ? `Kartla ödenebilecek tutar ${tl(payable)}; kalanı servisi yapan firma tahsil eder.` : "Bu bakiyeyi servisi yapan firma tahsil eder."}</p> : null}
         {rec.woRows.map((w) => <Row key={w.id} left={`${w.service.name} (iş ${w.orderNo})`} right={tl(w.remaining)} />)}
         {rec.saleRows.map((s) => <Row key={s.id} left={`Mağaza satışı ${s.saleNo}`} right={tl(s.remaining)} />)}
       </Section>
