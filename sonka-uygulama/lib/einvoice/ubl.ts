@@ -1,0 +1,91 @@
+// UBL-TR 1.2 fatura XML'i (EDM'ye gönderilir; BirFatura'da iade gibi modelle gönderilemeyen faturalar için).
+// Öğe sırası UBL 2.1 Invoice şemasına göre. İmzayı entegratör atar; burada imza yeri (cac:Signature) bırakılır.
+// Doğrulanmadı: e-Arşiv "gönderim şekli" bilgisi (ELEKTRONIK/KAGIT) eklenmedi; EDM'de EARCHIVE başlığıyla gidiyor.
+import { esc } from "./xml";
+import type { OutInvoice, Party } from "./types";
+
+const NS = [
+  'xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"',
+  'xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"',
+  'xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2"',
+  'xmlns:ext="urn:oasis:names:specification:ubl:schema:xsd:CommonExtensionComponents-2"',
+  'xmlns:ds="http://www.w3.org/2000/09/xmldsig#"',
+  'xmlns:xades="http://uri.etsi.org/01903/v1.3.2#"',
+  'xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"',
+].join(" ");
+
+const m = (v: number) => (Math.round(v * 100) / 100).toFixed(2);
+const q = (v: number) => String(Math.round(v * 1000) / 1000);
+const amt = (tag: string, v: number, cur: string) => `<cbc:${tag} currencyID="${cur}">${m(v)}</cbc:${tag}>`;
+const opt = (tag: string, v: string | null | undefined) => (v && v.trim() ? `<cbc:${tag}>${esc(v.trim())}</cbc:${tag}>` : "");
+
+/** Europe/Istanbul tarih ve saat (YYYY-MM-DD, HH:mm:ss). */
+export function trDateTime(d: Date) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Istanbul", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).formatToParts(d).map((x) => [x.type, x.value]));
+  return { date: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${p.minute}:${p.second}` };
+}
+
+/** TCKN'li kişi için ad / soyad: son kelime soyad. */
+export function splitName(full: string) {
+  const w = full.trim().split(/\s+/);
+  return w.length < 2 ? { first: w[0] ?? "", family: w[0] ?? "" } : { first: w.slice(0, -1).join(" "), family: w[w.length - 1] };
+}
+
+function address(p: Party) {
+  return `<cac:PostalAddress>${opt("StreetName", p.street)}${opt("BuildingNumber", p.buildingNo)}<cbc:CitySubdivisionName>${esc(p.district || p.city || "-")}</cbc:CitySubdivisionName><cbc:CityName>${esc(p.city || "-")}</cbc:CityName>${opt("PostalZone", p.postalZone)}<cac:Country><cbc:Name>${esc(p.country || "Türkiye")}</cbc:Name></cac:Country></cac:PostalAddress>`;
+}
+
+function party(p: Party) {
+  const person = p.vknTckn.length === 11;
+  const nm = splitName(p.name);
+  return `<cac:Party>${opt("WebsiteURI", p.website)}`
+    + `<cac:PartyIdentification><cbc:ID schemeID="${person ? "TCKN" : "VKN"}">${esc(p.vknTckn)}</cbc:ID></cac:PartyIdentification>`
+    + (person ? "" : `<cac:PartyName><cbc:Name>${esc(p.name)}</cbc:Name></cac:PartyName>`)
+    + address(p)
+    + `<cac:PartyTaxScheme><cac:TaxScheme><cbc:Name>${esc(p.taxOffice || "")}</cbc:Name></cac:TaxScheme></cac:PartyTaxScheme>`
+    + (p.phone || p.email ? `<cac:Contact>${opt("Telephone", p.phone)}${opt("ElectronicMail", p.email)}</cac:Contact>` : "")
+    + (person ? `<cac:Person><cbc:FirstName>${esc(nm.first)}</cbc:FirstName><cbc:FamilyName>${esc(nm.family)}</cbc:FamilyName></cac:Person>` : "")
+    + `</cac:Party>`;
+}
+
+function taxCategory(t: { exemptionCode?: string | null; exemptionReason?: string | null }) {
+  return `<cac:TaxCategory>${t.exemptionCode ? `<cbc:TaxExemptionReasonCode>${esc(t.exemptionCode)}</cbc:TaxExemptionReasonCode>${opt("TaxExemptionReason", t.exemptionReason)}` : ""}<cac:TaxScheme><cbc:Name>KDV</cbc:Name><cbc:TaxTypeCode>0015</cbc:TaxTypeCode></cac:TaxScheme></cac:TaxCategory>`;
+}
+
+export function buildUbl(inv: OutInvoice): string {
+  const cur = inv.currency;
+  const { date, time } = trDateTime(inv.issueDate);
+  const id = inv.id ?? "";
+  const s = inv.supplier;
+  const out: string[] = [];
+  out.push(`<?xml version="1.0" encoding="UTF-8"?>`);
+  out.push(`<Invoice ${NS}>`);
+  out.push(`<ext:UBLExtensions><ext:UBLExtension><ext:ExtensionContent/></ext:UBLExtension></ext:UBLExtensions>`);
+  out.push(`<cbc:UBLVersionID>2.1</cbc:UBLVersionID><cbc:CustomizationID>TR1.2</cbc:CustomizationID>`);
+  out.push(`<cbc:ProfileID>${inv.profile}</cbc:ProfileID><cbc:ID>${esc(id)}</cbc:ID><cbc:CopyIndicator>false</cbc:CopyIndicator>`);
+  out.push(`<cbc:UUID>${esc(inv.uuid)}</cbc:UUID><cbc:IssueDate>${date}</cbc:IssueDate><cbc:IssueTime>${time}</cbc:IssueTime>`);
+  out.push(`<cbc:InvoiceTypeCode>${inv.typeCode}</cbc:InvoiceTypeCode>`);
+  for (const n of inv.notes) if (n.trim()) out.push(`<cbc:Note>${esc(n.trim())}</cbc:Note>`);
+  out.push(`<cbc:DocumentCurrencyCode>${cur}</cbc:DocumentCurrencyCode><cbc:LineCountNumeric>${inv.lines.length}</cbc:LineCountNumeric>`);
+  if (inv.typeCode === "IADE" && inv.ref) {
+    out.push(`<cac:BillingReference><cac:InvoiceDocumentReference><cbc:ID>${esc(inv.ref.id)}</cbc:ID><cbc:IssueDate>${trDateTime(inv.ref.date).date}</cbc:IssueDate><cbc:DocumentTypeCode>IADE</cbc:DocumentTypeCode></cac:InvoiceDocumentReference></cac:BillingReference>`);
+  }
+  out.push(`<cac:Signature><cbc:ID schemeID="VKN_TCKN">${esc(s.vknTckn)}</cbc:ID><cac:SignatoryParty><cac:PartyIdentification><cbc:ID schemeID="${s.vknTckn.length === 11 ? "TCKN" : "VKN"}">${esc(s.vknTckn)}</cbc:ID></cac:PartyIdentification>${address(s)}</cac:SignatoryParty><cac:DigitalSignatureAttachment><cac:ExternalReference><cbc:URI>#Signature_${esc(id || inv.uuid)}</cbc:URI></cac:ExternalReference></cac:DigitalSignatureAttachment></cac:Signature>`);
+  out.push(`<cac:AccountingSupplierParty>${party(s)}</cac:AccountingSupplierParty>`);
+  out.push(`<cac:AccountingCustomerParty>${party(inv.customer)}</cac:AccountingCustomerParty>`);
+  out.push(`<cac:TaxTotal>${amt("TaxAmount", inv.totals.vat, cur)}`);
+  for (const t of inv.taxes) out.push(`<cac:TaxSubtotal>${amt("TaxableAmount", t.base, cur)}${amt("TaxAmount", t.amount, cur)}<cbc:Percent>${t.rate}</cbc:Percent>${taxCategory(t)}</cac:TaxSubtotal>`);
+  out.push(`</cac:TaxTotal>`);
+  const T = inv.totals;
+  out.push(`<cac:LegalMonetaryTotal>${amt("LineExtensionAmount", T.lineExtension, cur)}${amt("TaxExclusiveAmount", T.taxExclusive, cur)}${amt("TaxInclusiveAmount", T.taxInclusive, cur)}${amt("AllowanceTotalAmount", T.allowance, cur)}${amt("PayableAmount", T.payable, cur)}</cac:LegalMonetaryTotal>`);
+  inv.lines.forEach((l, i) => {
+    const base = Math.round((l.net + l.discount) * 100) / 100;
+    out.push(`<cac:InvoiceLine><cbc:ID>${i + 1}</cbc:ID><cbc:InvoicedQuantity unitCode="${esc(l.unitCode)}">${q(l.quantity)}</cbc:InvoicedQuantity>${amt("LineExtensionAmount", l.net, cur)}`);
+    if (l.discount > 0) out.push(`<cac:AllowanceCharge><cbc:ChargeIndicator>false</cbc:ChargeIndicator><cbc:MultiplierFactorNumeric>${Math.round(l.discountPct * 100) / 10000}</cbc:MultiplierFactorNumeric>${amt("Amount", l.discount, cur)}${amt("BaseAmount", base, cur)}</cac:AllowanceCharge>`);
+    out.push(`<cac:TaxTotal>${amt("TaxAmount", l.vat, cur)}<cac:TaxSubtotal>${amt("TaxableAmount", l.net, cur)}${amt("TaxAmount", l.vat, cur)}<cbc:Percent>${l.vatRate}</cbc:Percent>${taxCategory(l)}</cac:TaxSubtotal></cac:TaxTotal>`);
+    out.push(`<cac:Item><cbc:Name>${esc(l.name)}</cbc:Name>${l.code ? `<cac:SellersItemIdentification><cbc:ID>${esc(l.code)}</cbc:ID></cac:SellersItemIdentification>` : ""}</cac:Item>`);
+    out.push(`<cac:Price><cbc:PriceAmount currencyID="${cur}">${(Math.round(l.unitPrice * 10000) / 10000).toFixed(4).replace(/0{1,2}$/, "")}</cbc:PriceAmount></cac:Price></cac:InvoiceLine>`);
+  });
+  out.push(`</Invoice>`);
+  return out.join("");
+}

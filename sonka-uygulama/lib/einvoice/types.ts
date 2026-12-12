@@ -1,0 +1,103 @@
+// e-Fatura / e-Arşiv ortak tipleri. Bu klasördeki sağlayıcı dosyaları veritabanına ve Next'e bağlı değildir
+// (HTTP isteği dışarıdan verilir); böylece sahte yanıtlarla test edilebilirler. Bağlantı manager.ts'te kurulur.
+//
+// Mimari, kullanıcının diğer ERP'sindeki (PHP/Laravel) e-Fatura katmanından yeniden kuruldu: ortak sağlayıcı arayüzü,
+// iki sağlayıcı (BirFatura REST/JSON, EDM SOAP), alıcı e-Fatura mükellefiyse e-Fatura, değilse e-Arşiv.
+// Kod kopyalanmadı; iş akışı ve alan anlamları alındı.
+
+export type EinvKind = "EFATURA" | "EARSIV";
+export type ProviderKey = "BIRFATURA" | "EDM";
+
+export type Party = {
+  vknTckn: string; // 10 hane VKN, 11 hane TCKN
+  name: string; // unvan ya da ad soyad
+  taxOffice?: string | null;
+  street?: string | null;
+  buildingNo?: string | null;
+  district?: string | null; // ilçe
+  city?: string | null; // il
+  postalZone?: string | null;
+  country?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  website?: string | null;
+};
+
+export type OutLine = {
+  name: string;
+  code?: string | null;
+  quantity: number;
+  unitCode: string; // UBL birim kodu (C62 adet ...)
+  unitName: string; // BirFatura modelinde metin birim
+  unitPrice: number; // KDV hariç
+  vatRate: number;
+  discountPct: number;
+  discount: number; // satır indirimi tutarı (KDV hariç)
+  net: number; // indirimli, KDV hariç
+  vat: number;
+  gross: number;
+  exemptionCode?: string | null; // KDV %0 satırda muafiyet kodu
+  exemptionReason?: string | null;
+};
+
+export type OutInvoice = {
+  uuid: string; // ETTN
+  id: string | null; // GİB fatura no; null ise entegratör verir
+  issueDate: Date;
+  kind: EinvKind;
+  profile: "TEMEL" | "TICARI" | "EARSIVFATURA";
+  typeCode: "SATIS" | "IADE";
+  currency: "TRY";
+  notes: string[];
+  supplier: Party;
+  customer: Party;
+  senderAlias?: string | null; // gönderici birim (GB) etiketi
+  receiverAlias?: string | null; // alıcı posta kutusu (PK) etiketi, yalnız e-Fatura
+  lines: OutLine[];
+  taxes: { rate: number; base: number; amount: number; exemptionCode?: string | null; exemptionReason?: string | null }[];
+  totals: { lineExtension: number; allowance: number; lineDiscount: number; taxExclusive: number; vat: number; taxInclusive: number; payable: number };
+  ref?: { id: string; date: Date } | null; // iade edilen fatura
+  orderRef?: string | null; // iç belge no (sipariş / irsaliye bilgisi gibi gösterilir)
+};
+
+export type SendResult = { uuid: string; invoiceNo: string | null; status?: string | null };
+export type StatusResult = { state: "OK" | "WAIT" | "FAIL" | "UNKNOWN"; text: string; invoiceNo?: string | null };
+export type FileResult = { bytes: Buffer; contentType: string; fileName: string };
+export type IncomingDoc = {
+  uuid: string;
+  invoiceNo: string | null;
+  senderVkn: string | null;
+  senderName: string | null;
+  issueDate: Date | null;
+  profile: string | null; // TEMEL | TICARI ...
+  typeCode: string | null; // SATIS | IADE ...
+  payable: number | null;
+  status: string | null;
+};
+
+export interface EInvoiceProvider {
+  readonly key: ProviderKey;
+  readonly label: string;
+  /** Hesaba bağlanır; fatura göndermez, kontör harcamaz. */
+  testConnection(): Promise<{ message: string; credits: number | null }>;
+  /** Alıcı GİB e-Fatura mükellefi mi? Posta kutusu (PK) etiketleri döner; boşsa e-Arşiv. */
+  lookupTaxpayer(vknTckn: string): Promise<{ isTaxpayer: boolean; aliases: string[]; title: string | null }>;
+  send(inv: OutInvoice): Promise<SendResult>;
+  status(uuid: string, kind: EinvKind): Promise<StatusResult>;
+  download(uuid: string, kind: EinvKind, format: "pdf" | "xml", direction: "OUT" | "IN"): Promise<FileResult>;
+  /** Gelen ticari faturaya KABUL / RED. */
+  answer(uuid: string, accept: boolean, reason: string | null): Promise<void>;
+  creditsLeft(): Promise<number | null>;
+  listIncoming(from: Date, to: Date): Promise<IncomingDoc[]>;
+}
+
+/** Sağlayıcıya giden istek. manager.ts bunu lib/net.ts ile kurar (zaman aşımı, yerel ağ engeli, sahte sunucu yönlendirmesi). */
+export type Http = (url: string, init: { method: "GET" | "POST"; headers?: Record<string, string>; body?: string; timeoutMs?: number }) => Promise<{ status: number; bytes: Buffer; text: string }>;
+
+/** Kullanıcıya gösterilebilir hata. Mesaja şifre, anahtar ya da yanıt gövdesinin tamamı konmaz. */
+export class EInvoiceError extends Error {
+  constructor(message: string, readonly retryable = false) { super(message); }
+}
+
+/** Sağlayıcı mesajını ekrana yazmadan önce kısaltır, satır sonlarını temizler. */
+export const safeMsg = (s: unknown, max = 300) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, max);
