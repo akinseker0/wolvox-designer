@@ -1,7 +1,7 @@
 "use client";
 import { useSearchParams, usePathname } from "next/navigation";
 import { useFormStatus } from "react-dom";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 
 /** ?hata= / ?ok= parametrelerini gösterir (sunucu işlemleri buraya yönlendirir). */
 export function Flash() {
@@ -31,6 +31,25 @@ export function Submit({ children, confirm, className, name, value, formAction }
 }
 
 /** Seçim değişince formu gönderir (liste içi teknisyen ata, plan tarihi vb.). */
+/** Görünümü (klasik / modern / renkli) <body> sınıfına yazar; eski skin-* sınıfını kaldırır. */
+function applySkin(skin: string) {
+  const b = document.body;
+  for (const c of Array.from(b.classList)) if (c.startsWith("skin-")) b.classList.remove(c);
+  b.classList.add(`skin-${skin}`);
+}
+
+/** Seçili görünümü her açılışta ve değişince uygular. Satır içi <script> yalnız sayfa tam yüklenince çalışır;
+ *  girişten sonra ya da görünüm değişince sayfa yenilenmeden geçildiği için sınıfı burada da yazıyoruz. */
+export function SkinBody({ skin }: { skin: string }) {
+  useLayoutEffect(() => { applySkin(skin); }, [skin]);
+  return null;
+}
+
+/** Görünüm seçici: seçilen görünüm hemen uygulanır, sonra kullanıcıya kaydedilir. */
+export function SkinSelect(props: React.SelectHTMLAttributes<HTMLSelectElement>) {
+  return <select {...props} onChange={(e) => { applySkin(e.currentTarget.value); e.currentTarget.form?.requestSubmit(); }} />;
+}
+
 export function AutoSubmitSelect(props: React.SelectHTMLAttributes<HTMLSelectElement>) {
   return <select {...props} onChange={(e) => e.currentTarget.form?.requestSubmit()} />;
 }

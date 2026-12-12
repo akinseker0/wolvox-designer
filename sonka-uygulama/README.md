@@ -21,7 +21,7 @@ Müşteriye göstermek için kendi bilgisayarınızda, örnek verilerle açar. Y
 - Veritabanı uygulamanın içinde çalışır (`embedded-postgres` paketi, yalnız demo için; sunucu paketine girmez). Veriler, ayarlar ve rastgele üretilen şifreler `.demo/` klasöründe durur; bu klasör depoya eklenmez.
 - Örnek veriler uydurmadır: 12 müşteri, 13 iş emri (havuzda, atanmış, yapılmış, tamamlanmış, ertelenmiş, iptal), ürünler ve stok, tahsilatlar, teklifler, bakım hatırlatmaları.
 - Hesaplar: yönetici `demo@sonka.local` (şifresi pencerede yazar), teknisyen ve satış hesapları `teknisyen@ornek.local`, `teknisyen2@ornek.local`, `satis@ornek.local` (şifre `demo12345`).
-- Demo dışarıya istek göndermez: zamanlayıcı (kur, santral, otomatik SMS) ve adres konum araması kapalıdır; entegrasyonlarda anahtar yoktur.
+- Demo SMS, santral ya da konum araması için dışarıya istek göndermez; entegrasyonlarda anahtar yoktur. Yalnız dolar kuru internetten (TCMB) alınır: açılışta hiç kur yoksa ilk dakikada, sonra her gün 10:00 ve 16:00'da. Alınamazsa Ürünler → Dolar kuru sayfasındaki düğme nedenini yazar.
 - Baştan başlamak için: `demo-baslat.bat --sifirla` veya `npm run demo -- --sifirla`. Kod güncellendiyse demo kendisi yeniden derler.
 - Aynı bilgisayardaki tarayıcıdan açın: oturum çerezi güvenli modda olduğu için başka bir cihazdan ağ adresiyle girişte oturum açılmayabilir.
 - Sorun olursa ayrıntılar `.demo/demo.log` dosyasındadır.

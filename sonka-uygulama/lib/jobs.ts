@@ -20,7 +20,11 @@ let busy = false;
 
 const iso = (v: unknown) => (typeof v === "string" ? new Date(v) : null);
 
+/** ZAMANLAYICI=kur: yalnız dolar kuru işi çalışır (demo: dışarıya SMS / santral isteği gitmesin, kur gelsin). */
+const onlyKur = () => process.env.ZAMANLAYICI === "kur";
+
 async function safe(out: Result, name: string, fn: () => Promise<string | null>) {
+  if (onlyKur() && name !== "kur") return;
   try {
     const r = await fn();
     if (r) out[name] = r;
@@ -55,14 +59,19 @@ export async function runDueJobs(now = new Date()): Promise<Result> {
     // Dolar kuru: 10:00 ve 16:00 (İstanbul); kaçırılan dilim ilk fırsatta alınır
     await safe(out, "kur", async () => {
       const slot = t.hour >= 16 ? 16 : t.hour >= 10 ? 10 : null;
-      if (slot == null) return null;
-      const slotAt = new Date(`${t.day}T${String(slot).padStart(2, "0")}:00:00+03:00`);
       const last = iso(await getSetting<string | null>("fx.usd.checkedAt", null));
-      if (last && last >= slotAt) return null;
+      if (slot == null) {
+        // Hiç kur yoksa (yeni kurulum, demo) saati beklemeden al; alınamazsa saatte bir yeniden dene
+        if (await db.exchangeRate.count()) return null;
+        if (last && now.getTime() - last.getTime() < 3600_000) return null;
+      } else {
+        const slotAt = new Date(`${t.day}T${String(slot).padStart(2, "0")}:00:00+03:00`);
+        if (last && last >= slotAt) return null;
+      }
       await setSetting("fx.usd.checkedAt", now.toISOString());
-      const rate = await updateFromTcmb(null);
-      await sysLog("ExchangeRate", rate ? `Otomatik kur kontrolü: 1 USD = ${rate.toLocaleString("tr-TR", { minimumFractionDigits: 4 })} ₺` : "Otomatik kur kontrolü: TCMB kuru alınamadı");
-      return rate ? `kur ${rate}` : "TCMB kuru alınamadı";
+      const r = await updateFromTcmb(null);
+      await sysLog("ExchangeRate", "rate" in r ? `Otomatik kur kontrolü: 1 USD = ${r.rate.toLocaleString("tr-TR", { minimumFractionDigits: 4 })} ₺` : `Otomatik kur kontrolü: TCMB kuru alınamadı (${r.error})`);
+      return "rate" in r ? `kur ${r.rate}` : `TCMB kuru alınamadı: ${r.error}`;
     });
 
     // İş emri olaylarının otomatik SMS'leri (işlem anında da çalışır; burada kaçan olur ise yakalanır)
@@ -83,7 +92,8 @@ export async function runDueJobs(now = new Date()): Promise<Result> {
 }
 
 let started = false;
-/** Uygulama içi sayaç: dakikada bir runDueJobs. ZAMANLAYICI=kapali ise başlamaz (yalnız cron kullanılır). */
+/** Uygulama içi sayaç: dakikada bir runDueJobs. ZAMANLAYICI=kapali ise başlamaz (yalnız cron kullanılır);
+ *  ZAMANLAYICI=kur ise yalnız dolar kuru alınır (demo). */
 export function startScheduler() {
   if (started || process.env.ZAMANLAYICI === "kapali") return;
   started = true;

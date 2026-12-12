@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { LogOut } from "lucide-react";
 import { requirePartner } from "@/lib/partnerPortal";
 import { getSetting } from "@/lib/settings";
-import { Flash } from "@/components/client";
+import { Flash, SkinBody } from "@/components/client";
 import { logout, stopImpersonating } from "../actions/auth";
 import { OrtakNav } from "./nav";
 
@@ -15,6 +15,7 @@ export default async function OrtakLayout({ children }: { children: React.ReactN
   return (
     <div className="main">
       <script dangerouslySetInnerHTML={{ __html: `document.body.className='skin-${me.uiSkin}'` }} />
+      <SkinBody skin={me.uiSkin} />
       {me.impersonatorId ? (
         <div className="imp">
           <span><b>{me.name}</b> olarak görüntülüyorsunuz ({me.impersonatorName}).</span>

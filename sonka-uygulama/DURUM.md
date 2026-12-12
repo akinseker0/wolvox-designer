@@ -213,7 +213,7 @@ entegrasyon veya bazı işlemler henüz bağlı değil · **Yok** = henüz yazı
 ## Zamanlanmış görevler
 
 - `lib/jobs.ts` her çalıştığında sırayla: santral arama kayıtlarını çeker (4,5 dakikada bir), kaçan çağrı SMS'leri, döviz kuru (10:00 ve 16:00), bekleyen iş emri olay SMS'leri, bakım hatırlatma ve memnuniyet SMS'leri, süresi geçen ödeme linkleri. Bir görev hata verirse diğerleri yine çalışır.
-- Canlıda (cPanel) uygulama içinde dakikada bir kendiliğinden çalışır; Passenger uygulamayı uyuttuğu için ayrıca cron önerilir: `scripts/zamanlayici.sh` 5 dakikada bir `/api/zamanlayici` adresini çağırır (README). Adres `.env`'deki `ZAMANLAYICI_ANAHTARI` (en az 16 karakter) olmadan kapalıdır. `ZAMANLAYICI=kapali` uygulama içi çalışmayı kapatır; geliştirmede `ZAMANLAYICI=acik` ile açılır.
+- Canlıda (cPanel) uygulama içinde dakikada bir kendiliğinden çalışır; Passenger uygulamayı uyuttuğu için ayrıca cron önerilir: `scripts/zamanlayici.sh` 5 dakikada bir `/api/zamanlayici` adresini çağırır (README). Adres `.env`'deki `ZAMANLAYICI_ANAHTARI` (en az 16 karakter) olmadan kapalıdır. `ZAMANLAYICI=kapali` uygulama içi çalışmayı kapatır; geliştirmede `ZAMANLAYICI=acik` ile açılır; `ZAMANLAYICI=kur` yalnız dolar kurunu çalıştırır (demo böyle açılır). Hiç kur kaydı yoksa kur 10:00 / 16:00 beklenmeden ilk fırsatta alınır.
 
 ## Sıfırdan kurulum denemesi (2026-12-11)
 

@@ -209,7 +209,7 @@ export async function saveManualRate(fd: FormData) {
 export async function fetchTcmbRate() {
   const me = await requirePerm("fx.manual", "catalog.manage");
   await setSetting("fx.usd.checkedAt", new Date().toISOString());
-  const rate = await updateFromTcmb(me.id);
-  if (!rate) return fail("TCMB kuru alınamadı; kuru elle girebilirsiniz");
-  return done(`Kur güncellendi: ${rate}`);
+  const r = await updateFromTcmb(me.id);
+  if ("error" in r) return fail(`TCMB kuru alınamadı: ${r.error}. Kuru elle girebilirsiniz.`);
+  return done(`Kur güncellendi: ${r.rate}`);
 }

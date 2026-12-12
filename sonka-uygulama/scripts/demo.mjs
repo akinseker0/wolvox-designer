@@ -128,12 +128,17 @@ const ortam = {
   AUTH_SECRET: ayar.authSecret, DATA_KEY: ayar.dataKey,
   UPLOAD_DIR: path.join(demo, "dosyalar"), APP_URL: adres,
   SEED_ADMIN_EMAIL: ayar.yoneticiEposta, SEED_ADMIN_PASSWORD: ayar.yoneticiSifre, SEED_DEMO: "1",
-  // Demo dışarıya istek göndermesin: zamanlayıcı (kur, santral, otomatik SMS) ve adres konum araması kapalı
-  ZAMANLAYICI: "kapali", GEOCODE_DISABLED: "1",
+  // Demo dışarıya SMS / santral isteği göndermesin: zamanlayıcıda yalnız dolar kuru (TCMB) açık, adres konum araması kapalı
+  ZAMANLAYICI: "kur", GEOCODE_DISABLED: "1",
   MOCK_INTEGRATION_URL: "", ALLOW_PRIVATE_INTEGRATION_HOSTS: "", PORTAL_TEST_CODE: "", ZAMANLAYICI_ANAHTARI: "",
   NEXT_TELEMETRY_DISABLED: "1",
 };
 delete ortam.NODE_ENV;
+// TCMB'ye güvenli bağlantı: Node kendi sertifika listesini kullanır; virüs programı ya da kurum ağı bağlantıyı
+// denetliyorsa Windows'un sertifika deposu da gerekir. Destekleyen Node sürümlerinde (22.15+, 23.8+) açılır.
+if (process.allowedNodeEnvironmentFlags.has("--use-system-ca") && !/--use-system-ca/.test(ortam.NODE_OPTIONS ?? "")) {
+  ortam.NODE_OPTIONS = `${ortam.NODE_OPTIONS ?? ""} --use-system-ca`.trim();
+}
 
 const calistir = (ad, args, ekOrtam = {}) => new Promise((ok) => {
   log(`> ${ad}`);
