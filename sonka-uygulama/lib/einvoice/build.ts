@@ -15,7 +15,7 @@ export type BuildInput = {
   customer: Party;
   senderAlias?: string | null;
   receiverAlias?: string | null;
-  lines: { name: string; code?: string | null; quantity: number; unitPrice: number; vatRate: number; discountPct: number; unitCode?: string | null; unitName?: string | null }[];
+  lines: { name: string; code?: string | null; barcode?: string | null; quantity: number; unitPrice: number; vatRate: number; discountPct: number; unitCode?: string | null; unitName?: string | null }[];
   notes?: (string | null | undefined)[];
   docNo?: string | null;
   ref?: { id: string; date: Date } | null;
@@ -32,7 +32,7 @@ export function buildOut(p: BuildInput): OutInvoice {
     const net = r2(l.quantity * l.unitPrice * (1 - (l.discountPct || 0) / 100));
     const vat = r2(net * l.vatRate / 100);
     return {
-      name: l.name, code: l.code ?? null, quantity: l.quantity, unitCode: l.unitCode || "C62", unitName: l.unitName || "Adet",
+      name: l.name, code: l.code ?? null, barcode: l.barcode ?? null, quantity: l.quantity, unitCode: l.unitCode || "C62", unitName: l.unitName || "Adet",
       unitPrice: l.unitPrice, vatRate: l.vatRate, discountPct: l.discountPct || 0, discount: r2(gross0 - net), net, vat, gross: r2(net + vat),
       ...(l.vatRate === 0 ? { exemptionCode: zero.code, exemptionReason: zero.reason } : {}),
     };

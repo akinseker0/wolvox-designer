@@ -2,8 +2,8 @@
 // Her istek POST {adres}/api/OutEBelgeV2/{uç}; kimlik X-Api-Key / X-Secret-Key / X-Integration-Key başlıklarıyla, oturum yok.
 // Yanıt zarfı { Success, Message, Code, Result }.
 // Satış faturası JSON modelle gider (UBL'i BirFatura üretir); iade UBL olarak zip içinde SendDocument ile gider.
-// DOĞRULANMADI: resmi belge sayfası (developers.birfatura.com) tarayıcısız okunamadı. Uç ve alan adları kullanıcının diğer
-// programının raporundan ve herkese açık istemci kodlarından alındı; canlıya çıkmadan test hesabıyla denenmeli.
+// Uç, canlı adres ve model alan adları kullanıcının kendi ERP'si (kadir) ile karşılaştırıldı ve uyumlu (2026-12-12).
+// Test sunucusu adresi bilinmiyor: ayarda boşsa test ortamında gönderim yapılmaz. Canlıya çıkmadan bir faturayla denenmeli.
 import { EInvoiceError, safeMsg, type EInvoiceProvider, type EinvKind, type Http, type IncomingDoc, type OutInvoice } from "./types";
 import { buildUbl, trDateTime } from "./ubl";
 import { isZip, unzipFirst, zipOne } from "./zip";
@@ -11,7 +11,6 @@ import { isZip, unzipFirst, zipOne } from "./zip";
 export type BirFaturaConfig = { baseUrl: string; apiKey: string; secretKey: string; integrationKey: string; companyVkn: string };
 
 export const BIRFATURA_LIVE = "https://uygulama.edonustur.com";
-export const BIRFATURA_TEST = "https://test1.edonustur.com"; // doğrulanmadı (açık istemci kodlarında geçen test adresi)
 
 type Obj = Record<string, unknown>;
 /** Büyük/küçük harf ayrımsız alan okur (istemciler camelCase ve PascalCase kullanıyor). */
@@ -25,6 +24,8 @@ const str = (v: unknown) => (v == null ? null : String(v));
 const num = (v: unknown) => (v == null || v === "" || isNaN(Number(v)) ? null : Number(v));
 const asArray = (v: unknown): unknown[] => (Array.isArray(v) ? v : v && typeof v === "object" ? ((pick(v, "objects", "documents", "items", "list", "data") as unknown[]) ?? [v]) : []);
 const r2 = (v: number) => Math.round(v * 100) / 100;
+
+const r4 = (n: number) => Math.round(n * 10000) / 10000;
 
 export class BirFaturaProvider implements EInvoiceProvider {
   readonly key = "BIRFATURA" as const;
@@ -70,7 +71,7 @@ export class BirFaturaProvider implements EInvoiceProvider {
     return { isTaxpayer: aliases.length > 0, aliases, title };
   }
 
-  /** BirFatura'nın sipariş tabanlı fatura modeli (yalnız satış). Alan adları doğrulanmadı. */
+  /** BirFatura'nın sipariş tabanlı fatura modeli (yalnız satış). Alan adları kullanıcının kendi ERP'siyle (kadir) karşılaştırıldı. */
   model(inv: OutInvoice): Obj {
     const c = inv.customer;
     const when = inv.issueDate.toISOString();
@@ -94,7 +95,6 @@ export class BirFaturaProvider implements EInvoiceProvider {
       email: c.email || "",
       currency: inv.currency,
       currencyRate: 1,
-      paymentType: "",
       totalPaidTaxExcluding: inv.totals.taxExclusive,
       totalPaidTaxIncluding: inv.totals.payable,
       productsTotalTaxExcluding: inv.totals.lineExtension,
@@ -103,13 +103,18 @@ export class BirFaturaProvider implements EInvoiceProvider {
       discountTotalTaxIncluding: r2(discIncl),
       orderDetails: inv.lines.map((l) => ({
         productCode: l.code || "",
+        barcode: l.barcode || "",
         productName: l.name,
         productQuantityType: l.unitName,
         productQuantity: l.quantity,
         vatRate: l.vatRate,
         productUnitPriceTaxExcluding: l.unitPrice,
         productUnitPriceTaxIncluding: Math.round(l.unitPrice * (1 + l.vatRate / 100) * 10000) / 10000,
-        ...(l.discountPct > 0 ? { discountIsPercentUnit: true, discountRateUnit: l.discountPct } : {}),
+        // kadir ERP'deki gibi: yüzde indirim her satırda 1 (tamsayı), birim başına indirim tutarı KDV hariç ve dahil
+        discountIsPercentUnit: 1,
+        discountRateUnit: l.discountPct,
+        discountUnitTaxExcluding: r4(l.unitPrice * l.discountPct / 100),
+        discountUnitTaxIncluding: r4(l.unitPrice * l.discountPct / 100 * (1 + l.vatRate / 100)),
       })),
     };
   }

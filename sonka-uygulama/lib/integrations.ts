@@ -40,7 +40,7 @@ export const INTEGRATIONS: IntDef[] = [
       { k: "bfSecretKey", label: "BirFatura: gizli anahtar (X-Secret-Key)", secret: true },
       { k: "bfIntegrationKey", label: "BirFatura: entegrasyon anahtarı (X-Integration-Key)", secret: true, hint: "BirFatura panelinde Entegrasyonlar bölümünden alınır" },
       { k: "bfLiveUrl", label: "BirFatura: canlı adres", def: "https://uygulama.edonustur.com" },
-      { k: "bfTestUrl", label: "BirFatura: test adresi", def: "https://test1.edonustur.com", hint: "Doğrulanmadı; BirFatura'nın verdiği test adresiyle değiştirin" },
+      { k: "bfTestUrl", label: "BirFatura: test adresi", def: "", hint: "BirFatura'nın verdiği test adresi. Boşsa test ortamında gönderim yapılmaz" },
       { k: "bfPortalUrl", label: "BirFatura: portal adresi", def: "https://uygulama.edonustur.com", hint: "e-Arşiv iptali portaldan yapılır" },
       { k: "edmUsername", label: "EDM: kullanıcı adı" },
       { k: "edmPassword", label: "EDM: şifre", secret: true },

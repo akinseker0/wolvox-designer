@@ -93,13 +93,13 @@ async function main() {
     const s = JSON.stringify({ Success: false, Message: "Geçersiz istek", Code: 99 });
     return { status: 200, text: s, bytes: Buffer.from(s) };
   };
-  const bf = new BirFaturaProvider({ baseUrl: "https://test1.edonustur.com/", apiKey: "AK", secretKey: "SK", integrationKey: "IK", companyVkn: "1234567890" }, bfHttp);
+  const bf = new BirFaturaProvider({ baseUrl: "https://bf.sahte.test/", apiKey: "AK", secretKey: "SK", integrationKey: "IK", companyVkn: "1234567890" }, bfHttp);
 
   await t("BirFatura: bağlantı testi ve kontör", async () => {
     const r = await bf.testConnection();
     assert.equal(r.credits, 250);
     const c = bfCalls.at(-1)!;
-    assert.equal(c.url, "https://test1.edonustur.com/api/OutEBelgeV2/GetNumberOfCredits");
+    assert.equal(c.url, "https://bf.sahte.test/api/OutEBelgeV2/GetNumberOfCredits");
     assert.equal(c.headers["X-Api-Key"], "AK"); assert.equal(c.headers["X-Secret-Key"], "SK"); assert.equal(c.headers["X-Integration-Key"], "IK");
   });
   await t("BirFatura: mükellef sorgusu", async () => {
@@ -112,6 +112,11 @@ async function main() {
     const b = bfCalls.at(-1)!.body as { invoice: Record<string, unknown> };
     assert.equal(b.invoice.ettn, base.uuid); assert.equal(b.invoice.receiverTag, "urn:mail:defaultpk@alici.test"); assert.equal(b.invoice.taxNo, "9876543210");
     assert.equal((b.invoice.orderDetails as unknown[]).length, 2); assert.equal(b.invoice.totalPaidTaxIncluding, 1180);
+    assert.equal("paymentType" in b.invoice, false);
+    const [d0, d1] = b.invoice.orderDetails as Record<string, unknown>[];
+    assert.equal(d0.discountIsPercentUnit, 1); assert.equal(d0.discountRateUnit, 10);
+    assert.equal(d0.discountUnitTaxExcluding, 100); assert.equal(d0.discountUnitTaxIncluding, 120); assert.equal(d0.barcode, "");
+    assert.equal(d1.discountIsPercentUnit, 1); assert.equal(d1.discountRateUnit, 0); assert.equal(d1.discountUnitTaxExcluding, 0);
   });
   await t("BirFatura: iade UBL olarak zip içinde gider", async () => {
     const o = buildOut({ ...base, type: "IADE", ref: { id: "X", date: new Date() } });
@@ -196,8 +201,8 @@ async function main() {
     assert.deepEqual(await edm.status(base.uuid), { state: "OK", text: "Başarıyla gönderildi", invoiceNo: "EFT2026000000001" });
     const f = await edm.download(base.uuid, "EFATURA", "pdf", "OUT");
     assert.equal(f.bytes.toString(), "%PDF-1.7 sahte"); assert.equal(f.fileName, "EFT2026000000001.pdf");
-    await edm.answer("in-9", true, null);
-    assert.match(edmCalls.at(-1)!.body, /<STATUS xmlns="">KABUL<\/STATUS><INVOICE xmlns="" TRXID="0" UUID="in-9"\/>/);
+    await edm.answer("in-9", true, null, "ABC2026000000007");
+    assert.match(edmCalls.at(-1)!.body, /<STATUS xmlns="">KABUL<\/STATUS><INVOICE xmlns="" TRXID="0" UUID="in-9" ID="ABC2026000000007"\/><CREATERETURNINVOICE xmlns="">false<\/CREATERETURNINVOICE>/);
     const inc = await edm.listIncoming(new Date("2026-12-01"), new Date("2026-12-12"));
     assert.equal(inc.length, 1); assert.equal(inc[0].senderName, "TEDARİKÇİ LTD"); assert.equal(inc[0].payable, 240); assert.equal(inc[0].profile, "TICARIFATURA");
   });

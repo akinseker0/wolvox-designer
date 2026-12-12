@@ -59,7 +59,8 @@ export async function einvProvider(opts: { provider?: ProviderKey; testMode?: bo
   const co = await getSettings(["companyTaxNumber"]);
   const companyVkn = s(co.companyTaxNumber).replace(/\D/g, "");
   if (key === "BIRFATURA") {
-    const url = s(test ? cfg.bfTestUrl : cfg.bfLiveUrl) || (test ? "https://test1.edonustur.com" : "https://uygulama.edonustur.com");
+    const url = test ? s(cfg.bfTestUrl) : s(cfg.bfLiveUrl) || "https://uygulama.edonustur.com";
+    if (!url) throw new EInvoiceError("BirFatura test adresi girilmemiş. BirFatura'nın verdiği test adresini girin ya da test ortamı işaretini kaldırın (Ayarlar > Entegrasyonlar > e-Fatura / e-Arşiv)");
     if (!s(cfg.bfApiKey) || !s(cfg.bfSecretKey)) throw new EInvoiceError("BirFatura API anahtarı ve gizli anahtarı girilmemiş (Ayarlar > Entegrasyonlar > e-Fatura / e-Arşiv)");
     return new BirFaturaProvider({ baseUrl: base(url), apiKey: s(cfg.bfApiKey), secretKey: s(cfg.bfSecretKey), integrationKey: s(cfg.bfIntegrationKey), companyVkn }, http);
   }
@@ -103,7 +104,7 @@ export async function resolveKind(p: EInvoiceProvider, taxNo: string | null): Pr
 export async function outFor(inv: Invoice, st: EinvState, supplier?: Party): Promise<OutInvoice> {
   const lines = asLines(inv.lines);
   const prodIds = [...new Set(lines.map((l) => l.productId).filter((x): x is string => !!x))];
-  const units = new Map((await db.product.findMany({ where: { id: { in: prodIds } }, select: { id: true, code: true, unit: { select: { code: true, name: true } } } })).map((p) => [p.id, p]));
+  const units = new Map((await db.product.findMany({ where: { id: { in: prodIds } }, select: { id: true, code: true, barcode: true, unit: { select: { code: true, name: true } } } })).map((p) => [p.id, p]));
   const customer = inv.customerId ? await db.customer.findUnique({ where: { id: inv.customerId }, select: { email: true, phone: true, addresses: { take: 1, select: { district: true, city: true } } } }) : null;
   // Adres faturada "..., İlçe / İl" biçiminde saklanır; ayrıştırılamazsa müşteri kartındaki ilk adresin il / ilçesi kullanılır.
   const addr = splitAddress(inv.buyerAddress);
@@ -116,7 +117,7 @@ export async function outFor(inv: Invoice, st: EinvState, supplier?: Party): Pro
     supplier: supplier ?? (await companyParty()),
     customer: { vknTckn: (inv.buyerTaxNo ?? "").replace(/\D/g, ""), name: inv.buyerName ?? "", taxOffice: inv.buyerTaxOffice, ...addr, country: "Türkiye", email: customer?.email ?? null, phone: customer?.phone ?? null },
     senderAlias: null, receiverAlias: kind === "EFATURA" ? inv.receiverAlias : null,
-    lines: lines.map((l) => { const p = l.productId ? units.get(l.productId) : undefined; return { name: l.name, code: p?.code ?? null, quantity: Number(l.quantity), unitPrice: Number(l.unitPrice), vatRate: Number(l.vatRate), discountPct: Number(l.discountPct) || 0, unitCode: p?.unit?.code ?? null, unitName: p?.unit?.name ?? null }; }),
+    lines: lines.map((l) => { const p = l.productId ? units.get(l.productId) : undefined; return { name: l.name, code: p?.code ?? null, barcode: p?.barcode ?? null, quantity: Number(l.quantity), unitPrice: Number(l.unitPrice), vatRate: Number(l.vatRate), discountPct: Number(l.discountPct) || 0, unitCode: p?.unit?.code ?? null, unitName: p?.unit?.name ?? null }; }),
     notes: [inv.note], docNo: inv.docNo,
     ref: inv.type === "IADE" && inv.refInvoiceNo && inv.refInvoiceDate ? { id: inv.refInvoiceNo, date: inv.refInvoiceDate } : null,
     zeroVat: { code: st.zeroVatCode, reason: st.zeroVatCode === "351" ? "KDV - İstisna Olmayan Diğer" : "" },

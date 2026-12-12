@@ -113,7 +113,7 @@ export async function answerIncoming(fd: FormData) {
     if (age > 8) throw new UserError("8 günlük yanıt süresi geçti; fatura kabul edilmiş sayılır");
     try {
       const p = await einvProvider({ provider: (inv.einvProvider as "BIRFATURA" | "EDM") ?? undefined, testMode: inv.environment !== "LIVE" });
-      await p.answer(inv.uuid, answer === "KABUL", reason);
+      await p.answer(inv.uuid, answer === "KABUL", reason, inv.invoiceNo);
     } catch (e) { throw new UserError(`Yanıt gönderilemedi: ${plain(e)}`); }
     await db.invoice.update({ where: { id }, data: { responseStatus: answer, responseNote: reason, respondedAt: new Date() } });
     await audit(me, "UPDATE", "Invoice", { entityId: id, label: `Gelen fatura ${answer} · ${inv.invoiceNo ?? ""}` });

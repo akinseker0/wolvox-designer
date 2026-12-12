@@ -26,6 +26,7 @@ export type Party = {
 export type OutLine = {
   name: string;
   code?: string | null;
+  barcode?: string | null;
   quantity: number;
   unitCode: string; // UBL birim kodu (C62 adet ...)
   unitName: string; // BirFatura modelinde metin birim
@@ -86,7 +87,7 @@ export interface EInvoiceProvider {
   status(uuid: string, kind: EinvKind): Promise<StatusResult>;
   download(uuid: string, kind: EinvKind, format: "pdf" | "xml", direction: "OUT" | "IN"): Promise<FileResult>;
   /** Gelen ticari faturaya KABUL / RED. */
-  answer(uuid: string, accept: boolean, reason: string | null): Promise<void>;
+  answer(uuid: string, accept: boolean, reason: string | null, invoiceNo?: string | null): Promise<void>;
   creditsLeft(): Promise<number | null>;
   listIncoming(from: Date, to: Date): Promise<IncomingDoc[]>;
 }

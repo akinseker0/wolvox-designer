@@ -112,8 +112,8 @@ Test için açılan kayıtlar iş bitince silinir.
 - **e-Fatura:** Turkcell stub'ı kaldırıldı; yerine BirFatura (REST/JSON) ve EDM (SOAP) geldi (`lib/einvoice/`, ayar anahtarı
   `EFATURA`). Mimari kullanıcının kendi ERP'sinden (masaüstü `kadir` klasörü) alındı, kod kopyalanmadı. Gerçek kullanıcı
   bilgileri kullanıcıda; canlı servise istek yalnız kullanıcı ayarları girip "Bağlantıyı test et" ya da "Faturayı kes" dediğinde
-  gider. Testler yalnız sahte yanıtla (`npx tsx scripts/efatura-test.ts`). Sağlayıcıdan doğrulanamayan adres ve alanlar
-  `lib/einvoice/birfatura.ts` ve `edm.ts` içinde "doğrulanmadı" diye işaretli.
+  gider. Testler yalnız sahte yanıtla (`npx tsx scripts/efatura-test.ts`). Alanlar kadir ERP'siyle karşılaştırıldı; kalan
+  doğrulanmamış noktalar `sonka-uygulama/DURUM.md` Fatura bölümünde.
 - Gerçek SMS, santral, ödeme ve e-posta anahtarları kullanıcıda; kodda örnek veya sahte anahtar yok.
 - "Sisteme sor" yapay zeka yardımcısı: `@anthropic-ai/sdk` paketinin eklenmesi kullanıcı onayı bekliyor.
 - Ağ kısıtı olan ortamlarda TCMB adresi engelli olabilir; başka kaynak aranmaz.

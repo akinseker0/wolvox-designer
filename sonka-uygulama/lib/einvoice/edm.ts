@@ -133,8 +133,8 @@ export class EdmProvider implements EInvoiceProvider {
     return { bytes, contentType: format === "pdf" ? "application/pdf" : "application/xml", fileName: `${inv?.attrs.ID || uuid}.${format}` };
   }
 
-  async answer(uuid: string, accept: boolean, reason: string | null) {
-    await this.call("SendInvoiceResponseWithServerSign", `<STATUS xmlns="">${accept ? "KABUL" : "RED"}</STATUS><INVOICE xmlns="" TRXID="0" UUID="${esc(uuid)}"/>${reason ? `<DESCRIPTION xmlns="">${esc(reason)}</DESCRIPTION>` : ""}`);
+  async answer(uuid: string, accept: boolean, reason: string | null, invoiceNo?: string | null) {
+    await this.call("SendInvoiceResponseWithServerSign", `<STATUS xmlns="">${accept ? "KABUL" : "RED"}</STATUS><INVOICE xmlns="" TRXID="0" UUID="${esc(uuid)}"${invoiceNo ? ` ID="${esc(invoiceNo)}"` : ""}/>${reason ? `<DESCRIPTION xmlns="">${esc(reason)}</DESCRIPTION>` : ""}<CREATERETURNINVOICE xmlns="">false</CREATERETURNINVOICE>`);
   }
 
   async listIncoming(from: Date, to: Date): Promise<IncomingDoc[]> {
