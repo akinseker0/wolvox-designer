@@ -4,7 +4,7 @@ import { requirePerm, can } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { d, dt, isoDate, n, tl } from "@/lib/format";
 import { CARI_KIND } from "@/lib/cari-core";
-import { ACTIONS, DOC_TYPE, MOVE_KIND, NEEDS, STATUS, WOLVOX_CODE, isOwn, remaining, type ChequeStatus, type MoveKind } from "@/lib/cheque";
+import { ACTIONS, DOC_TYPE, MOVE_KIND, NEEDS, STATUS, isOwn, wolvoxMapping, remaining, type ChequeStatus, type MoveKind } from "@/lib/cheque";
 import { PageHead, Card, Table, Badge } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { deleteChequeAction, editChequeAction, moveChequeAction, undoChequeMove } from "@/app/actions/cheque";
@@ -13,7 +13,7 @@ import { CekSenetNav, statusBadge } from "../nav";
 const HINT: Partial<Record<MoveKind, string>> = {
   TAHSIL_KASA: "Kalan tutar kasaya giriş olarak yazılır.",
   TAKAS: "Para hareketi yazılmaz; tahsil edilince bankaya giriş yazılır.",
-  KREDI: "Banka kredisine (teminata) verildi. Kredi hesabı muhasebesi burada tutulmaz (doğrulanmadı).",
+  KREDI: "Banka kredisine verildi. Kredi hesabı muhasebesi burada tutulmaz (doğrulanmadı).",
   CIRO: "Evrak satıcıya verilir; satıcının carisine borç yazılır (ona olan borcumuz düşer).",
   MUSTERIYE_IADE: "Evrak müşteriye geri verilir; müşterinin carisine borç yazılır. Karşılıksız çekte de bu kullanılır.",
   KISMI: "Kısmi ödeme kasaya / bankaya yazılır; kalan sıfırlanınca evrak kapanır.",
@@ -50,6 +50,7 @@ export default async function CekSenetKart({ params }: { params: Promise<{ id: s
     manage && acts.includes("CIRO") ? db.customer.findMany({ where: { deletedAt: null, isSupplier: true, id: { not: c.customerId } }, orderBy: { name: "asc" }, take: 500, select: { id: true, name: true } }) : [],
   ]);
   const rest = remaining(c);
+  const wv = wolvoxMapping(c);
   const editable = (status === "PORTFOY" || status === "ODENMEDI") && c.movements.length === 1;
   const today = isoDate(new Date());
   return (
@@ -81,7 +82,7 @@ export default async function CekSenetKart({ params }: { params: Promise<{ id: s
             {c.protested ? <><span>Protesto masrafı</span><span>{c.protestCost ? tl(c.protestCost) : "—"}</span></> : null}
             <span>Açıklama</span><span>{c.note ?? "—"}</span>
             <span>Giriş bordrosu</span><span>{c.bordro ? <Link href={`/finans/cek-senet/bordro/${c.bordro.id}`}>{c.bordro.bordroNo}</Link> : "—"}</span>
-            <span>Wolvox durum kodu</span><span className="small muted">EVRAK_DURUMU {WOLVOX_CODE[status]} (eşleşme doğrulanmadı)</span>
+            <span>Wolvox karşılığı</span><span className="small muted">EVRAK_TURU {wv.evrakTuru} · EVRAK_DURUMU {wv.evrakDurumu}{wv.kesin ? " (doğrulandı)" : ` (doğrulanmadı${wv.not ? `: ${wv.not}` : ""})`}{wv.protestoOldu ? " · PROTESTO_OLDU 1" : ""}</span>
           </div>
         </Card>
         <Card title="Cari etkisi">
