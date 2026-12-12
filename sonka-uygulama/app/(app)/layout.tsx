@@ -82,8 +82,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <form action={setUiSkin} className="hpill skin-toggle">
             <Palette size={13} />
             <SkinSelect name="skin" defaultValue={u.uiSkin} aria-label="Görünüm">
-              <option value="KLASIK">Klasik</option>
-              <option value="MODERN">Modern</option>
+              <option value="KLASIK">Açık</option>
+              <option value="MODERN">Karanlık</option>
               <option value="RENKLI">Renkli</option>
             </SkinSelect>
           </form>

@@ -31,7 +31,7 @@ export function Submit({ children, confirm, className, name, value, formAction }
 }
 
 /** Seçim değişince formu gönderir (liste içi teknisyen ata, plan tarihi vb.). */
-/** Görünümü (klasik / modern / renkli) <body> sınıfına yazar; eski skin-* sınıfını kaldırır. */
+/** Görünümü <body> sınıfına yazar; eski skin-* sınıfını kaldırır. KLASIK = Açık, MODERN = Karanlık, RENKLI = Renkli. */
 function applySkin(skin: string) {
   const b = document.body;
   for (const c of Array.from(b.classList)) if (c.startsWith("skin-")) b.classList.remove(c);
@@ -92,7 +92,7 @@ export function OpenTabs() {
     <div role="tablist" aria-label="Açık sayfalar" className="open-tabs noprint">
       {tabs.map((t) => (
         <span key={t.href} className={`ot ${t.href === p ? "on" : ""}`}>
-          <a href={t.href}>{t.href === p ? "• " : ""}{t.title.slice(0, 28)}</a>
+          <a href={t.href} aria-current={t.href === p ? "page" : undefined}>{t.title.slice(0, 28)}</a>
           <button type="button" aria-label="Kapat" onClick={() => close(t.href)}>×</button>
         </span>
       ))}

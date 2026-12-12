@@ -31,10 +31,10 @@ export function PartnerBulk({ services }: { services: string[] }) {
         <>
           <div style={{ maxHeight: 360, overflow: "auto", margin: "10px 0" }}>
             <table className="t"><thead><tr><th>Satır</th><th>Ad soyad</th><th>Telefon</th><th>İl / ilçe</th><th>Hizmet</th><th>Tarih</th><th>Açıklama</th></tr></thead>
-              <tbody>{rows.slice(0, 500).map((r, i) => { const ok = !!r.hizmet && known.has(r.hizmet.toLocaleLowerCase("tr")); return <tr key={i}><td>{i + 2}</td><td>{r.ad ?? ""}</td><td>{r.tel ?? ""}</td><td>{[r.il, r.ilce].filter(Boolean).join(" / ")}</td><td style={ok ? undefined : { color: "#dc2626" }}>{r.hizmet ?? "boş"}</td><td>{r.tarih ?? "bugün"}</td><td>{r.aciklama ?? ""}</td></tr>; })}</tbody>
+              <tbody>{rows.slice(0, 500).map((r, i) => { const ok = !!r.hizmet && known.has(r.hizmet.toLocaleLowerCase("tr")); return <tr key={i}><td>{i + 2}</td><td>{r.ad ?? ""}</td><td>{r.tel ?? ""}</td><td>{[r.il, r.ilce].filter(Boolean).join(" / ")}</td><td style={ok ? undefined : { color: "var(--bad)" }}>{r.hizmet ?? "boş"}</td><td>{r.tarih ?? "bugün"}</td><td>{r.aciklama ?? ""}</td></tr>; })}</tbody>
             </table>
           </div>
-          {bad ? <p className="small" style={{ color: "#dc2626" }}>{bad} satırda hizmet adı tanınmadı. Hizmet adları: {services.join(", ")}</p> : null}
+          {bad ? <p className="small" style={{ color: "var(--bad)" }}>{bad} satırda hizmet adı tanınmadı. Hizmet adları: {services.join(", ")}</p> : null}
           <input type="hidden" name="rows" value={JSON.stringify(rows)} />
           {bad ? <button className="primary" disabled>{rows.length} işi ekle</button> : <Submit className="primary">{rows.length} işi ekle</Submit>}
         </>
