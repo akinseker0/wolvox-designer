@@ -43,7 +43,7 @@ export default async function YeniFatura({ searchParams }: { searchParams: Promi
   }
   return (
     <>
-      <PageHead title={draftId ? "Taslak faturayı düzenle" : one("iade") ? "Yeni iade faturası" : "Yeni e-Fatura"} sub="Alıcı GİB e-Fatura listesindeyse e-Fatura, değilse e-Arşiv kesilir. Kesilince elle eklenen satırlar müşterinin cari hesabına borç yazar; iş emri ve satıştan gelen satırların borcu kendi kayıtlarından gelir.">
+      <PageHead title={draftId ? "Taslak faturayı düzenle" : one("iade") ? "Yeni iade faturası" : "Satış faturası"} sub="Alıcı GİB e-Fatura listesindeyse e-Fatura, değilse e-Arşiv kesilir. Kesilince elle eklenen satırlar müşterinin cari hesabına borç yazar; iş emri ve satıştan gelen satırların borcu kendi kayıtlarından gelir.">
         <Link className="btn" href="/fatura/taslaklar">Taslak faturalar</Link><Link className="btn" href="/fatura/giden">Kesilen faturalar</Link>
       </PageHead>
       <FaturaNav active="/fatura/yeni" />
