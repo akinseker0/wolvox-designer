@@ -196,6 +196,10 @@ model Customer {
   isSupplier       Boolean               @default(false)
   accountMovements AccountMovement[]
   externalServices WorkOrderExternal[] // dış servis olarak iş gönderilen tedarikçi
+  cheques          Cheque[]              @relation("ChequeOwner") // çek/senet: müşteri evrakında veren, kendi evrakımızda alan cari
+  endorsedCheques  Cheque[]              @relation("ChequeEndorsee") // ciro edilen satıcı
+  chequeMovements  ChequeMovement[]
+  chequeBordros    ChequeBordro[]
 }
 
 // Belge numara sayacı (Wolvox: FATURAFISSAYAC + SAYAC_<ÖNEK>_<n>_GEN generator'ı).
@@ -627,6 +631,7 @@ model Cashbox {
   partner      Partner?       @relation(fields: [partnerId], references: [id])
   movements    CashMovement[]
   periods      CashPeriod[]
+  chequeMoves  ChequeMovement[]
 }
 
 enum CurrencyCode {
@@ -650,6 +655,9 @@ model BankAccount {
   notes         String? // [KOD]
   posDevices    PosDevice[]
   movements     CashMovement[]
+  cheques       Cheque[]
+  chequeBooks   ChequeBook[]
+  chequeMoves   ChequeMovement[]
 }
 
 // /ayarlar/odeme: POS cihazı → hangi banka hesabına yatar
@@ -1792,4 +1800,111 @@ model ProductionLine {
   costSource   String // AVG (ortalama maliyet) | PURCHASE (son alış fiyatı) | PRICE (satırdaki fiyat) | NONE
 
   @@index([productionId])
+}
+
+// ───────────────────────── Çek / senet ─────────────────────────
+// [WOLVOX] CEK_SENET (evrak), CEK_SENET_DT (hareket), CEK_SENET_BORDRO (bordro), BANKA_CEKSENET (çek defteri).
+// Evrak türü (EVRAK_TURU, doğrulandı): 1 Müşteri çeki, 2 Müşteri senedi, 3 Kendi çekim, 4 Kendi senedim.
+// Durum Wolvox'ta iki haneli EVRAK_DURUMU (+ bankadakilerde BANKA_DURUMU) koduyla tutulur; burada okunur adla tutulur.
+// Kod eşleşmesi formlardaki geçiş metinlerinden çıkarıldı, kodların tam karşılığı doğrulanmadı (bkz. lib/cheque.ts).
+// Bakiye saklanmaz: cari etkisi AccountMovement (refType "Cheque", lib/cari-core.ts), para etkisi CashMovement satırlarıdır.
+model Cheque {
+  id            String           @id @default(cuid())
+  docType       String // MUSTERI_CEKI | MUSTERI_SENEDI | KENDI_CEKI | KENDI_SENEDI (EVRAK_TURU 1..4)
+  status        String // PORTFOY | TAKAS | KREDI | TAHSIL | CIRO | IADE | ODENMEDI | ODENDI_BANKA | ODENDI_KASA | IADE_ALINDI (EVRAK_DURUMU)
+  customerId    String // CARI: müşteri evrakında evrakı veren, kendi evrakımızda verdiğimiz satıcı
+  customer      Customer         @relation("ChequeOwner", fields: [customerId], references: [id])
+  endorseeId    String? // ciro edildiyse satıcı cari
+  endorsee      Customer?        @relation("ChequeEndorsee", fields: [endorseeId], references: [id])
+  bordroId      String? // giriş bordrosu
+  bordro        ChequeBordro?    @relation(fields: [bordroId], references: [id])
+  serialNo      String // EVRAK_NO (çek no / senet no)
+  portfolioNo   String           @unique // Ayarlar > Belge numaraları "Çek/senet" (CS...), Wolvox SAYAC_CS
+  issueDate     DateTime // TARIHI (keşide / düzenleme tarihi)
+  dueDate       DateTime // VADESI
+  amount        Decimal          @db.Decimal(14, 2) // KPB_TUTARI
+  currency      String           @default("TRY") // DOVIZ_BIRIMI (yalnız TL kullanılıyor)
+  paidAmount    Decimal          @default(0) @db.Decimal(14, 2) // ODENEN_TUTAR = kısmi ödemeler + tahsil/ödeme toplamı
+  closedAt      DateTime? // tahsil / ödeme / iade ile kapandığı tarih
+  drawerBank    String? // EVRAK_BANKA: çekin bankası
+  drawerBranch  String? // BANKA_SUBESI
+  drawerAccount String? // BANKA_HESAPNO
+  placeOfIssue  String? // KESIDE_YERI
+  debtorName    String? // ASIL_BORCLU (keşideci / senet borçlusu)
+  guarantor     String? // KEFIL
+  bankAccountId String? // kendi çekimizin bankası; müşteri çekinde takasa / krediye verildiği banka
+  bankAccount   BankAccount?     @relation(fields: [bankAccountId], references: [id])
+  chequeBookId  String? // kendi çekimizin defteri
+  chequeBook    ChequeBook?      @relation(fields: [chequeBookId], references: [id])
+  protested     Boolean          @default(false) // PROTESTO_OLDU (karşılıksız / protestolu)
+  protestCost   Decimal?         @db.Decimal(14, 2) // PROTESTO_MASRAFI_KPB
+  note          String? // ACIKLAMA
+  specialCode   String? // OZEL_KODU
+  createdById   String?
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @default(now()) @updatedAt
+  movements     ChequeMovement[]
+
+  @@index([customerId])
+  @@index([status, dueDate])
+  @@index([serialNo])
+}
+
+// CEK_SENET_DT: evrakın her durum değişikliği bir satır. İlk satır (GIRIS) evrakla birlikte yazılır.
+model ChequeMovement {
+  id             String        @id @default(cuid())
+  chequeId       String
+  cheque         Cheque        @relation(fields: [chequeId], references: [id], onDelete: Cascade)
+  date           DateTime // TARIHI
+  kind           String // GIRIS, CIRO, CIRO_IADE, TAKAS, KREDI, BANKADAN_IADE, TAHSIL_KASA, TAHSIL_BANKA, MUSTERIYE_IADE, KISMI, ODENDI_BANKA, ODENDI_KASA, SATICIDAN_IADE, PROTESTO
+  fromStatus     String?
+  toStatus       String
+  customerId     String? // ciro edilen / iade alınan cari
+  customer       Customer?     @relation(fields: [customerId], references: [id])
+  bankAccountId  String?
+  bankAccount    BankAccount?  @relation(fields: [bankAccountId], references: [id])
+  cashboxId      String?
+  cashbox        Cashbox?      @relation(fields: [cashboxId], references: [id])
+  amount         Decimal?      @db.Decimal(14, 2) // ODEME_TUTARI: kasa / banka hareketine yazılan tutar
+  bordroId       String? // BORDRO_NO
+  bordro         ChequeBordro? @relation(fields: [bordroId], references: [id])
+  cashMovementId String? // tahsil / ödeme satırının kasa hareketi
+  note           String? // ACIKLAMA
+  userId         String?
+  createdAt      DateTime      @default(now())
+
+  @@index([chequeId, date])
+}
+
+// CEK_SENET_BORDRO: bir seferde girilen / işlenen evraklar. Giriş bordrosu tek cariye aittir.
+model ChequeBordro {
+  id         String           @id @default(cuid())
+  bordroNo   String           @unique // Ayarlar > Belge numaraları "Çek/senet bordrosu" (CSB...), Wolvox SAYAC_CSB
+  date       DateTime
+  kind       String // GIRIS_MUSTERI (müşteriden alınan), GIRIS_KENDI (satıcıya verilen), DURUM (toplu durum değişikliği)
+  customerId String?
+  customer   Customer?        @relation(fields: [customerId], references: [id])
+  note       String?
+  userId     String?
+  createdAt  DateTime         @default(now())
+  cheques    Cheque[]
+  movements  ChequeMovement[]
+
+  @@index([date])
+}
+
+// BANKA_CEKSENET: kendi çek defterimiz. Sıradaki numara (HAZIR_NO) yeni kendi çekine önerilir.
+model ChequeBook {
+  id            String      @id @default(cuid())
+  bankAccountId String // BAGLI_HESAPNO
+  bankAccount   BankAccount @relation(fields: [bankAccountId], references: [id])
+  name          String // TANIMI
+  prefix        String      @default("") // BASINA_EKLE
+  digits        Int         @default(7) // BASAMAK_SAYISI
+  startNo       Int // BASLANGIC_NO
+  endNo         Int // BITIS_NO
+  nextNo        Int // HAZIR_NO
+  active        Boolean     @default(true)
+  createdAt     DateTime    @default(now())
+  cheques       Cheque[]
 }

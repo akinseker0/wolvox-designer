@@ -33,6 +33,11 @@ const ids = {
   rental: (await db.rentalContract.findFirst())?.id,
   project: (await db.project.findFirst())?.id,
   invoice: (await db.invoice.findFirst())?.id,
+  cheque: (await db.cheque.findFirst({ where: { status: "PORTFOY" } }))?.id,
+  chequeClosed: (await db.cheque.findFirst({ where: { closedAt: { not: null } } }))?.id,
+  chequeOwn: (await db.cheque.findFirst({ where: { docType: "KENDI_CEKI" } }))?.id,
+  chequeBordro: (await db.chequeBordro.findFirst())?.id,
+  chequeCustomer: (await db.cheque.findFirst())?.customerId,
 };
 await db.$disconnect();
 

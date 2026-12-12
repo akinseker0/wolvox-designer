@@ -513,3 +513,9 @@ Plan: `planlar/wolvox-uyarlama-plani.md`. Wolvox'un CARIHR mantığı: bakiye sa
 - Demo: 5 müşteriden ve 2 tedarikçiyle 13 evrak; takastan tahsil, portföyde, ciro edilmiş, kısmi ödenmiş senet, karşılıksız çıkıp protesto edilip iade edilmiş,
   kredide, kasaya tahsil, toplu takas bordrosu, defterden kesilmiş iki kendi çekimiz (biri ödendi), ödenmemiş kendi senedimiz.
 - Yapılmadı: döviz çek / senet ve havuz, teminat çek / senetleri, şube transferi, kara liste (cari kartında alan yok), çek / senet yazdırma.
+
+### Çek / senet testi (2026-12-12, temiz demo)
+- `npm ci`, veritabanı adımı `prisma/sql/0016_cek-senet.sql` (yalnız CREATE, DROP yok), `npm run typecheck` temiz.
+- Temiz demo (`--sifirla`): 13 evrak, 9 bordro, 1 çek defteri yüklendi; cari kontrolü "hepsi belgeyle tutuyor".
+- Duman testi: çek / senet sayfaları (liste ve filtreler, yeni bordro, toplu giriş, evrak kartları, bordrolar, defterler, Excel) 200. `scripts/routes.txt` ve `scripts/smoke.mjs` çek / senet yollarıyla genişletildi.
+- Form testleri (act.mjs): müşteri çeki bordrosu, aynı numara reddi, kısmi tahsil (kasa + banka, kalan bitince kapanma), kalanı aşan kısmi reddi, kısmi ödenmiş evrakta takas / ciro reddi, geçmiş tarihli işlem reddi, son işlemi geri alma (ters kasa kaydı), evrak düzeltme ve silme, toplu ciro (biri uymazsa hiçbiri), ciro iadesi, kısmi ödenmiş evrakta müşteriye iade (cariye kalan tutar), defterden kendi çeki (numara sırası), kendi çekini kasadan ödeme (eksi kasa hareketi), defter kaydı ve bitiş < başlangıç reddi, giriş bordrosunu evraklarıyla silme. Her adımdan sonra cari kontrolü temiz, artık cari / kasa satırı yok.
