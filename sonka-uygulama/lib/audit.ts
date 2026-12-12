@@ -2,6 +2,7 @@ import "server-only";
 import { headers } from "next/headers";
 import type { AuditAction, Prisma } from "@prisma/client";
 import { db } from "./db";
+import { pickClientIp } from "./rateLimit";
 import type { CurrentUser } from "./auth";
 
 export type Change = { field: string; label?: string; before: unknown; after: unknown };
@@ -16,7 +17,8 @@ export async function audit(
   let ip: string | null = null, ua: string | null = null, path: string | null = null;
   try {
     const h = await headers();
-    ip = h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null;
+    const x = pickClientIp(h.get("x-forwarded-for"), h.get("x-real-ip"));
+    ip = x === "?" ? null : x.slice(0, 64);
     ua = h.get("user-agent");
     const ref = h.get("referer");
     path = ref ? new URL(ref).pathname : null;

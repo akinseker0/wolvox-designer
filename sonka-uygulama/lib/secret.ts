@@ -9,6 +9,7 @@ const PREFIX = "enc:v1:";
 function key(): Buffer {
   const base = process.env.DATA_KEY || process.env.AUTH_SECRET;
   if (!base || base.length < 32) throw new Error("DATA_KEY (ya da AUTH_SECRET) en az 32 karakter olmalı (.env)");
+  if (/^degistir/i.test(base)) throw new Error("DATA_KEY / AUTH_SECRET örnek değerinde bırakılmış; .env'e rastgele bir değer yazın");
   return createHash("sha256").update(`sonka-data|${base}`).digest();
 }
 

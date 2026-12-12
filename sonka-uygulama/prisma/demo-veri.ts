@@ -61,6 +61,7 @@ async function temel() {
   await db.integrationSetting.upsert({ where: { key: "EFATURA" }, update: {}, create: { key: "EFATURA", enabled: true, testMode: true, config: { mode: "PASIF", provider: "BIRFATURA", scenario: "TEMEL", zeroVatCode: "351", lowCreditThreshold: 50 } } });
 
   // Teknisyenler: seed'deki "Demo Teknisyen" + bir tane daha
+  if (process.env.NODE_ENV === "production") throw new Error("Demo verisi canlı ortamda (NODE_ENV=production) eklenemez.");
   const pw = await bcrypt.hash("demo12345", 10);
   const t1 = await db.user.findUniqueOrThrow({ where: { email: "teknisyen@ornek.local" } });
   const t2 = await db.user.upsert({ where: { email: "teknisyen2@ornek.local" }, update: {}, create: { name: "Demo Teknisyen 2", email: "teknisyen2@ornek.local", passwordHash: pw, roleId: techRole.id, branchId: branch.id } });

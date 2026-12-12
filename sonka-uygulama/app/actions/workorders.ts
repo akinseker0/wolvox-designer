@@ -76,6 +76,8 @@ export async function createWorkOrder(fd: FormData) {
       const sellerRaw = str(fd, "sellerId");
       const sellerId = sellerRaw === "NONE" ? null : sellerRaw ? await mustStaff(tx, sellerRaw, "sales") : (await isStaff(tx, me.id, "sales")) ? me.id : null;
       const deviceId = optStr(fd, "customerDeviceId");
+      // Bağlı kayıtlar bu müşterinin olmalı (başka müşterinin satış kalemleri kopyalanmasın, başkasının bakımı kapanmasın)
+      await mustBelong(tx, customerId, { deviceId, saleId: optStr(fd, "saleId"), rentalId: optStr(fd, "rentalId"), reminderId: optStr(fd, "reminderId") });
       const wo = await tx.workOrder.create({
         data: {
           orderNo: await nextOrderNo(tx), customerId, partnerId: customer.partnerId, addressId, addressSnapshot: snapshotOf(address as never),
@@ -106,6 +108,17 @@ export async function createWorkOrder(fd: FormData) {
   return done("İş emri oluşturuldu", `/is-emirleri/${id}`);
 }
 
+/** Formdan gelen cihaz / satış / kiralama / bakım kaydı gerçekten bu müşterinin mi. */
+async function mustBelong(tx: Prisma.TransactionClient, customerId: string, r: { deviceId?: string | null; saleId?: string | null; rentalId?: string | null; reminderId?: string | null }) {
+  const bad = (await Promise.all([
+    r.deviceId ? tx.customerDevice.count({ where: { id: r.deviceId, customerId } }) : 1,
+    r.saleId ? tx.sale.count({ where: { id: r.saleId, customerId } }) : 1,
+    r.rentalId ? tx.rentalContract.count({ where: { id: r.rentalId, customerId } }) : 1,
+    r.reminderId ? tx.maintenanceReminder.count({ where: { id: r.reminderId, customerId } }) : 1,
+  ])).some((n) => n === 0);
+  if (bad) throw new UserError("Seçilen cihaz, satış, kiralama ya da bakım kaydı bu müşteriye ait değil");
+}
+
 export async function updateWorkOrder(fd: FormData) {
   const me = await requirePerm("workorders.edit");
   const id = str(fd, "id");
@@ -131,6 +144,7 @@ export async function updateWorkOrder(fd: FormData) {
         if (!targetAddressId && !closed) throw new UserError("Nakil / devir için yeni montaj adresini seçin");
         if (targetAddressId && targetAddressId === addressId) throw new UserError("Yeni montaj adresi gidilecek adresle aynı olamaz");
       }
+      await mustBelong(tx, wo.customerId, { deviceId: optStr(fd, "customerDeviceId") });
       const data: Prisma.WorkOrderUncheckedUpdateInput = {
         addressId, addressSnapshot: snapshotOf(address as never), customerDeviceId: optStr(fd, "customerDeviceId"),
         serviceId, targetAddressId: closed ? wo.targetAddressId : targetAddressId, sellerId,
@@ -140,6 +154,7 @@ export async function updateWorkOrder(fd: FormData) {
       let techChanged = false;
       if (!closed && fd.has("technicianId") && can(me, "workorders.assign")) {
         const technicianId = techRaw || null;
+        if (technicianId && technicianId !== wo.technicianId) await mustStaff(tx, technicianId, "technician");
         if (technicianId !== wo.technicianId) {
           techChanged = true;
           data.technicianId = technicianId;
@@ -300,7 +315,8 @@ export async function setWorkOrderStatus(fd: FormData) {
         await woEvent(tx, id, me.id, EVENT.CANCELLED, statusNote);
       });
     } else if (status === "ASSIGNED" || status === "CENTER") {
-      // Ertelenmiş işi tekrar aktif yap
+      // Ertelenmiş işi tekrar aktif yap (ertelemeyle aynı yetki: atama yetkisi ya da kendi açık işi)
+      if (!can(me, "workorders.assign") && !isOwnOpen(me, wo)) throw new UserError("Bu işi tekrar aktif yapma yetkiniz yok");
       await db.$transaction(async (tx) => {
         await tx.workOrder.update({ where: { id }, data: { status: wo.technicianId ? "ASSIGNED" : "CENTER", statusNote: null } });
         await woEvent(tx, id, me.id, wo.technicianId ? EVENT.ASSIGNED : EVENT.CENTER, "Erteleme kaldırıldı");
@@ -452,6 +468,7 @@ export async function saveWorkOrderLocation(fd: FormData) {
   if (!lat || !lng) return fail("Konum alınamadı; telefonda konum iznini açın");
   await attempt(async () => {
     const wo = await guardSee(me, id);
+    if (!isOwnOpen(me, wo) && !can(me, "customers.edit")) throw new UserError("Bu işin konumunu kaydetme yetkiniz yok");
     if (!wo.addressId) throw new UserError("İşte adres yok");
     await db.$transaction(async (tx) => {
       await tx.customerAddress.update({ where: { id: wo.addressId! }, data: { lat, lng, geoPrecision: "EXACT", geoSource: "TECHNICIAN" } });

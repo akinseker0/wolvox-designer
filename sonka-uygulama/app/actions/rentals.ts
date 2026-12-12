@@ -8,7 +8,7 @@ import { fail, done, attempt, UserError } from "@/lib/action";
 import { str, optStr, num, n, tl, parseDate } from "@/lib/format";
 import { audit } from "@/lib/audit";
 import { cashMove, centerCashboxId, paymentTarget, nextOrderNo, woEvent } from "@/lib/ledger";
-import { EVENT, snapshotOf } from "@/lib/wo";
+import { EVENT, mustStaff, snapshotOf } from "@/lib/wo";
 import { schedule, parseItems, type RentalItem } from "@/lib/rental";
 import { dayStart } from "@/lib/finance";
 import { syncCari } from "@/lib/cari-core";
@@ -237,6 +237,8 @@ export async function openRentalMaintenance(fd: FormData) {
     const service = await db.service.findFirst({ where: { id: str(fd, "serviceId"), active: true } });
     if (!service) throw new UserError("Hizmet seçin");
     const technicianId = optStr(fd, "technicianId");
+    if (technicianId && !can(me, "workorders.assign")) throw new UserError("Teknisyen atama yetkiniz yok");
+    if (technicianId) await mustStaff(db, technicianId, "technician");
     const addr = c.customer.addresses[0] ?? null;
     const items = parseItems(c.items);
     const wo = await db.$transaction(async (tx) => {

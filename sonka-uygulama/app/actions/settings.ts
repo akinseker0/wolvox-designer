@@ -79,6 +79,7 @@ export async function saveLoginSecurity(fd: FormData) {
   let changed = 0;
   for (const u of users) {
     if (u.role.code === "SUPERADMIN" && !me.isSuper) continue;
+    if (u.id !== me.id && !(await guardRolePower(me, u.roleId).then(() => true, () => false))) continue;
     const sms = smsReady && !!u.phone && bool(fd, `sms_${u.id}`);
     const totp = bool(fd, `totp_${u.id}`);
     if (sms === u.smsOtpEnabled && totp === u.totpEnabled) continue;
@@ -96,6 +97,7 @@ export async function resetUserTotp(fd: FormData) {
   const u = await db.user.findUnique({ where: { id }, include: { role: true } });
   if (!u) return fail("Kullanıcı bulunamadı");
   if (u.role.code === "SUPERADMIN" && !me.isSuper) return fail("Süperadmin hesabını yalnız süperadmin değiştirebilir");
+  if (u.id !== me.id) { try { await guardRolePower(me, u.roleId); } catch (e) { return fail((e as Error).message); } }
   if (!u.totpEnabled) return fail("Bu kullanıcıda doğrulama uygulaması açık değil");
   await db.user.update({ where: { id }, data: { totpSecret: null, totpConfirmed: false, totpLastStep: null } });
   await audit(me, "UPDATE", "User", { entityId: id, label: `${u.name}: doğrulama uygulaması sıfırlandı` });
@@ -156,6 +158,25 @@ function guardSuper(me: CurrentUser, targetRoleCode: string) {
   if (targetRoleCode === "SUPERADMIN" && !me.isSuper) throw new UserError("Süperadmin hesaplarını yalnız süperadmin değiştirebilir");
 }
 
+/**
+ * Yetki yükseltme koruması: süperadmin olmayan yönetici, kendisinde olmayan bir yetkiye sahip roldeki kullanıcıya
+ * (şifre, ikinci adım, rol, durum) dokunamaz ve kimseye kendisinde olmayan yetkiyi veremez. Yoksa daha yetkili bir
+ * kullanıcının şifresini değiştirip onun yerine girebilir ya da kendine güçlü bir hesap açabilirdi.
+ */
+async function guardRolePower(me: CurrentUser, roleId: string) {
+  if (me.isSuper) return;
+  const r = await db.role.findUnique({ where: { id: roleId }, include: { permissions: true } });
+  if (!r) return;
+  guardSuper(me, r.code);
+  assertSubset(me, r.permissions.map((p) => p.permission), "Bu roldeki kullanıcıları yalnız bu yetkilerin hepsine sahip biri ya da süperadmin değiştirebilir");
+}
+
+function assertSubset(me: CurrentUser, perms: Iterable<string>, msg: string) {
+  if (me.isSuper) return;
+  const missing = [...perms].filter((p) => !me.perms.has(p));
+  if (missing.length) throw new UserError(`${msg} (sizde olmayan: ${missing.slice(0, 5).join(", ")}${missing.length > 5 ? "…" : ""})`);
+}
+
 export async function saveUser(fd: FormData) {
   const me = await requirePerm("users.manage");
   return attempt(async () => {
@@ -167,6 +188,7 @@ export async function saveUser(fd: FormData) {
     const role = await db.role.findUnique({ where: { id: str(fd, "roleId") } });
     if (!role) throw new UserError("Rol seçin");
     guardSuper(me, role.code);
+    await guardRolePower(me, role.id);
     const partnerId = role.code === "PARTNER" ? optStr(fd, "partnerId") : null;
     if (role.code === "PARTNER" && !partnerId) throw new UserError("Partner rolündeki kullanıcı için partner firma seçin");
     const branchId = optStr(fd, "branchId");
@@ -178,6 +200,7 @@ export async function saveUser(fd: FormData) {
       const old = await db.user.findUnique({ where: { id }, include: { role: true } });
       if (!old) throw new UserError("Kullanıcı bulunamadı");
       guardSuper(me, old.role.code);
+      if (old.id !== me.id) await guardRolePower(me, old.roleId);
       if (old.id === me.id && old.roleId !== role.id) throw new UserError("Kendi rolünüzü değiştiremezsiniz");
       if (old.role.code === "SUPERADMIN" && role.code !== "SUPERADMIN" && old.isActive && (await superCount()) <= 1) throw new UserError("Son süperadminin rolü değiştirilemez");
       await db.user.update({ where: { id }, data });
@@ -201,6 +224,7 @@ export async function setUserPassword(fd: FormData) {
     const u = await db.user.findUnique({ where: { id: str(fd, "id") }, include: { role: true } });
     if (!u) throw new UserError("Kullanıcı bulunamadı");
     guardSuper(me, u.role.code);
+    if (u.id !== me.id) await guardRolePower(me, u.roleId);
     const p1 = str(fd, "password"), p2 = str(fd, "passwordConfirm");
     if (p1.length < 8) throw new UserError("Şifre en az 8 karakter olmalı");
     if (p1 !== p2) throw new UserError("Şifreler aynı değil");
@@ -218,6 +242,7 @@ export async function toggleUserActive(fd: FormData) {
     if (!u) throw new UserError("Kullanıcı bulunamadı");
     if (u.id === me.id) throw new UserError("Kendi hesabınızı pasif yapamazsınız");
     guardSuper(me, u.role.code);
+    await guardRolePower(me, u.roleId);
     if (u.isActive && u.role.code === "SUPERADMIN" && (await superCount()) <= 1) throw new UserError("Son süperadmin pasif yapılamaz");
     await db.user.update({ where: { id: u.id }, data: { isActive: !u.isActive } });
     await audit(me, "UPDATE", "User", { entityId: u.id, label: u.name, changes: [{ field: "isActive", label: "Durum", before: u.isActive ? "Aktif" : "Pasif", after: u.isActive ? "Pasif" : "Aktif" }] });
@@ -233,6 +258,7 @@ export async function deleteUser(fd: FormData) {
     if (!u) throw new UserError("Kullanıcı bulunamadı");
     if (u.id === me.id) throw new UserError("Kendi hesabınızı silemezsiniz");
     guardSuper(me, u.role.code);
+    await guardRolePower(me, u.roleId);
     if (u.role.code === "SUPERADMIN" && u.isActive && (await superCount()) <= 1) throw new UserError("Son süperadmin silinemez");
     try {
       await db.$transaction(async (tx) => {
@@ -282,6 +308,7 @@ export async function saveRole(fd: FormData) {
       const src = await db.role.findUnique({ where: { id: from }, include: { permissions: true } });
       if (src?.code === "SUPERADMIN" || src?.code === "PARTNER") throw new UserError("Süperadmin ve Partner rolünden kopyalanamaz");
       perms = src?.permissions.map((p) => p.permission) ?? [];
+      assertSubset(me, perms, "Yalnız sizde olan yetkileri taşıyan bir rolden kopyalayabilirsiniz");
     }
     const typed = optStr(fd, "code")?.toUpperCase();
     if (typed && !/^[A-Z][A-Z0-9_]{1,29}$/.test(typed)) throw new UserError("Kod harfle başlamalı; yalnız A-Z, 0-9 ve _ (en fazla 30 karakter)");
@@ -301,7 +328,10 @@ function planRolePerms(me: CurrentUser, r: RoleWithPerms, wanted: unknown[]) {
   const want = new Set(wanted.filter((p): p is string => typeof p === "string" && ALL_PERMS.includes(p)));
   const had = new Set(r.permissions.map((p) => p.permission));
   if (r.id === me.roleId && had.has("roles.manage") && !want.has("roles.manage")) throw new UserError("Kendi rolünüzden roller yetkisini kaldıramazsınız");
-  return { add: [...want].filter((p) => !had.has(p)), del: [...had].filter((p) => !want.has(p)) };
+  const add = [...want].filter((p) => !had.has(p));
+  // Kimse kendisinde olmayan yetkiyi (kendi rolüne de) veremez; aksi halde roller yetkisi tam yönetici olmak demekti
+  assertSubset(me, add, `"${r.name}" rolüne yalnız sizde olan yetkileri verebilirsiniz`);
+  return { add, del: [...had].filter((p) => !want.has(p)) };
 }
 
 const ownRoleNote = (me: CurrentUser, roleId: string, add: string[]) =>
@@ -349,6 +379,7 @@ export async function copyRole(fd: FormData) {
     const src = await db.role.findUnique({ where: { id: str(fd, "id") }, include: { permissions: true } });
     if (!src) throw new UserError("Rol bulunamadı");
     if (src.code === "SUPERADMIN" || src.code === "PARTNER") throw new UserError("Süperadmin ve Partner rolü kopyalanamaz");
+    assertSubset(me, src.permissions.map((p) => p.permission), "Yalnız sizde olan yetkileri taşıyan bir rolü kopyalayabilirsiniz");
     const name = `${src.name} (kopya)`;
     const r = await db.role.create({ data: { code: roleCode(name), name, description: src.description, permissions: { create: src.permissions.map((p) => ({ permission: p.permission })) } } });
     await audit(me, "CREATE", "Role", { entityId: r.id, label: name });
@@ -363,6 +394,7 @@ export async function resetRole(fd: FormData) {
     if (!r) throw new UserError("Rol bulunamadı");
     const def = r.code === "SALES" ? SALES_DEFAULT : r.code === "TECHNICIAN" ? TECH_DEFAULT : null;
     if (!def) throw new UserError("Bu rolün sistem ilk ayarı yok");
+    assertSubset(me, def, "İlk ayar sizde olmayan yetkiler içeriyor; yalnız süperadmin sıfırlayabilir");
     await db.$transaction([
       db.rolePermission.deleteMany({ where: { roleId: r.id } }),
       db.rolePermission.createMany({ data: def.map((permission) => ({ roleId: r.id, permission })) }),
@@ -512,6 +544,12 @@ export async function saveIntegration(fd: FormData) {
       cfg[f.k] = v;
       if ((oldCfg[f.k] ?? "") !== v) changes.push({ field: f.k, label: f.label, before: f.secret ? (oldCfg[f.k] ? "kayıtlı" : "—") : oldCfg[f.k] ?? "", after: f.secret ? (v ? "kayıtlı" : "—") : v });
     }
+    // Servis adresinin sunucusu değiştiyse kayıtlı şifre/anahtarlar yeni adrese kendiliğinden gitmesin: yeniden girilmeli
+    const hostOf = (v: unknown) => { try { return new URL(String(v)).host.toLowerCase(); } catch { return ""; } };
+    const movedUrl = def.fields.find((f) => !f.secret && /url$/i.test(f.k) && !/portal/i.test(f.k)
+      && hostOf(cfg[f.k] || f.def || "") !== hostOf(oldCfg[f.k] || f.def || "") && hostOf(cfg[f.k] || f.def || ""));
+    const keptSecret = def.fields.some((f) => f.secret && !str(fd, f.k) && oldCfg[f.k]);
+    if (movedUrl && keptSecret) throw new UserError(`${movedUrl.label} değişti: güvenlik için şifre ve anahtar alanlarını da yeniden yazın`);
     const enabled = bool(fd, "enabled");
     const testMode = def.testMode ? bool(fd, "testMode") : true;
     await db.$transaction(async (tx) => {

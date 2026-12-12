@@ -1,11 +1,13 @@
-import { requirePerm } from "@/lib/auth";
+import { NextResponse } from "next/server";
+import { can, requirePerm } from "@/lib/auth";
 import { isoDate, parseDate } from "@/lib/format";
 import { dayStart } from "@/lib/finance";
 import { dailyCash } from "@/lib/dailyCash";
 import { sheetResponse } from "@/lib/csv";
 
 export async function GET(req: Request) {
-  await requirePerm("finance.export");
+  const u = await requirePerm("finance.export");
+  if (!can(u, "finance.reports", "finance.allCash")) return NextResponse.json({ error: "Yetki yok" }, { status: 403 });
   const day = dayStart(parseDate(new URL(req.url).searchParams.get("tarih") ?? undefined) ?? new Date());
   const r = await dailyCash(day);
   const f = (v: number) => Math.round(v * 100) / 100;

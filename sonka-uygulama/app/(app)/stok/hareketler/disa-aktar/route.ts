@@ -8,7 +8,7 @@ import { movementWhere } from "@/lib/stockQuery";
 
 export async function GET(req: Request) {
   const u = await getUser();
-  if (!u || !can(u, "stock.export")) return NextResponse.json({ error: "Yetki yok" }, { status: 403 });
+  if (!u || !can(u, "stock.export") || !can(u, "stock.viewAll", "stock.manage")) return NextResponse.json({ error: "Yetki yok" }, { status: 403 });
   const sp = Object.fromEntries(new URL(req.url).searchParams);
   const refs = await stockRefs();
   const rows = await db.stockMovement.findMany({ where: movementWhere(sp), orderBy: { createdAt: "desc" }, take: 20000, include: { product: true, warehouse: true, user: { select: { name: true } } } });

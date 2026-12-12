@@ -23,7 +23,8 @@ export async function finishWork(me: CurrentUser, fd: FormData): Promise<{ order
   if (!wo) throw new UserError("İş emri bulunamadı");
   if (!canSee(me, wo)) throw new UserError("Bu iş emrini görme yetkiniz yok");
   if (!OPEN.includes(wo.status)) throw new UserError("Bu iş zaten kapatılmış");
-  if (!isOwnOpen(me, wo) && !can(me, "workorders.complete", "workorders.edit")) throw new UserError("Bu işi bitirme yetkiniz yok");
+  // Başkasının işini kapatmak "İşi tamamla" yetkisidir: kapatan, alınan nakdi atanmış teknisyenin kasasına yazar
+  if (!isOwnOpen(me, wo) && !can(me, "workorders.complete")) throw new UserError("Bu işi bitirme yetkiniz yok");
   const total = n(wo.totalAmount);
   const paid = await woPaid(db, id);
   const woDue = Math.max(0, Math.round((total - paid) * 100) / 100);

@@ -1,6 +1,7 @@
 import "server-only";
 import { cookies } from "next/headers";
 import { SignJWT, jwtVerify } from "jose";
+import { authKey } from "./session";
 import { createHash, timingSafeEqual } from "node:crypto";
 import * as OTPAuth from "otpauth";
 import { decrypt, encrypt } from "./secret";
@@ -8,7 +9,7 @@ import { db } from "./db";
 
 // Girişte ikinci adım: şifre doğruysa kısa ömürlü "bekleyen giriş" çerezi verilir, oturum ancak kod doğrulanınca açılır.
 export const PENDING_COOKIE = "sonka_2fa";
-const key = () => new TextEncoder().encode(process.env.AUTH_SECRET ?? "");
+const key = authKey;
 
 export async function setPending(uid: string, next: string) {
   const t = await new SignJWT({ p: uid, next }).setProtectedHeader({ alg: "HS256" }).setIssuedAt().setExpirationTime("10m").sign(key());
