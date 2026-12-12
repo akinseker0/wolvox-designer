@@ -6,7 +6,7 @@
 // Seçenekler: --sifirla (demo veritabanını silip baştan kurar), --derle (yeniden derlemeyi zorlar), --tarayici-acma
 // Yalnız gösterim içindir: veriler uydurmadır, ayarlar .demo/ayarlar.json'da tutulur ve bu klasör depoya eklenmez.
 import { spawn, spawnSync } from "node:child_process";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync, appendFileSync } from "node:fs";
 import net from "node:net";
 import path from "node:path";
@@ -149,6 +149,24 @@ const calistir = (ad, args, ekOrtam = {}) => new Promise((ok) => {
   p.on("close", (kod) => ok({ kod, cikti }));
 });
 const bin = (...p) => path.join(kok, "node_modules", ...p);
+
+// ── Prisma istemcisi: şema değiştiyse yeniden üret ──
+// `db push --skip-generate` istemciyi güncellemez; güncel koddan sonra (yeni alanlar) eski istemci hata verir.
+// Üretilen istemcinin yanına şemanın özetini yazarız; özet farklıysa ya da istemci yoksa `prisma generate` çalışır.
+const semaOzet = createHash("sha256").update(readFileSync(path.join(kok, "prisma", "schema.prisma"))).digest("hex");
+const istemci = path.join(kok, "node_modules", ".prisma", "client");
+const ozetDosya = path.join(istemci, ".sonka-sema-ozeti");
+const istemciGuncel = existsSync(path.join(istemci, "index.js")) && existsSync(ozetDosya) && readFileSync(ozetDosya, "utf8").trim() === semaOzet;
+if (arg.has("--derle") || !istemciGuncel) {
+  yaz("• Veritabanı istemcisi hazırlanıyor");
+  const g = await calistir("prisma generate", [bin("prisma", "build", "index.js"), "generate"]);
+  if (g.kod !== 0) {
+    console.error(g.cikti.slice(-2000));
+    console.error("Prisma istemcisi üretilemedi. Açık bir Sonka penceresi varsa kapatıp bu dosyayı tekrar açın.");
+    await kapat(1);
+  }
+  writeFileSync(ozetDosya, semaOzet);
+}
 
 // ── Tablolar ve örnek veri ──
 yaz("• Tablolar hazırlanıyor");
