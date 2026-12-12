@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 // Demo verisi: müşteriye gösterim için uydurma müşteriler, ürünler, stok, iş emirleri, tahsilatlar, teklifler ve bakım hatırlatmaları.
 // Yalnız demo modunda çalışır (scripts/demo.mjs, seed.ts SEED_DEMO=1 ile çalıştıktan sonra). Hiçbir kayıt gerçek değildir:
 // adlar uydurma, telefonlar 555 010 xx xx biçiminde, e-postalar example.com.
@@ -55,6 +56,9 @@ async function temel() {
 
   const fn = await db.setting.findUnique({ where: { key: "companyName" } });
   if (!fn || fn.value === "Firma adı") await db.setting.upsert({ where: { key: "companyName" }, update: { value: "Demo Teknik Servis" }, create: { key: "companyName", value: "Demo Teknik Servis" } });
+  // e-Fatura / e-Arşiv demoda "deneme" kesimde açık: faturalar Sonka içinde kesilir, entegratöre istek gitmez (resmi değil).
+  // Gerçek kurulumda bu kayıt yoktur, e-Fatura kapalı başlar.
+  await db.integrationSetting.upsert({ where: { key: "EFATURA" }, update: {}, create: { key: "EFATURA", enabled: true, testMode: true, config: { mode: "PASIF", provider: "BIRFATURA", scenario: "TEMEL", zeroVatCode: "351", lowCreditThreshold: 50 } } });
 
   // Teknisyenler: seed'deki "Demo Teknisyen" + bir tane daha
   const pw = await bcrypt.hash("demo12345", 10);
@@ -303,7 +307,7 @@ async function fatura() {
       const invoiceNo = o.taslak ? null : `TST${yil}${String(++tst).padStart(9, "0")}`;
       const f = await tx.invoice.create({
         data: {
-          direction: "GIDEN", type: o.type ?? "SATIS", status: o.taslak ? "DRAFT" : "SENT", kind: o.taslak ? null : "EARSIV", environment: o.taslak ? null : "TEST",
+          direction: "GIDEN", type: o.type ?? "SATIS", status: o.taslak ? "DRAFT" : "SENT", kind: o.taslak ? null : "EARSIV", environment: o.taslak ? null : "TEST", einvProvider: o.taslak ? null : "SIMULASYON", uuid: o.taslak ? null : randomUUID(),
           invoiceNo, docNo, issuedAt: o.taslak ? null : o.tarih, createdAt: o.tarih, dueDate: o.vade ?? null, note: o.note ?? null,
           ...(await alici(o.customerId)), workOrderIds: o.workOrderIds ?? [], saleId: o.saleId ?? null,
           refInvoiceId: o.ref?.id ?? null, refInvoiceNo: o.ref?.no ?? null, refInvoiceDate: o.ref?.date ?? null,

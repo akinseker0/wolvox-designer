@@ -10,9 +10,10 @@ import { audit } from "@/lib/audit";
 import { applyStock, mainWarehouseId, woEvent } from "@/lib/ledger";
 import { EVENT } from "@/lib/wo";
 import { VAT_RATES } from "@/lib/quoteCalc";
-import { INVOICE_TYPE, asLines, invTotals, issuedInvoiceFor, turkcell, type ILine } from "@/lib/invoice";
+import { INVOICE_TYPE, asLines, invTotals, issuedInvoiceFor, type ILine } from "@/lib/invoice";
+import { einvState, einvProvider, companyParty, resolveKind, deliver, PROVIDER_LABEL, PROVIDER_TO } from "@/lib/einvoice/manager";
 import { writeInvoiceLines } from "@/lib/invoice-lines";
-import { takeDocNo } from "@/lib/doc-counter";
+import { takeDocNo, thisYear } from "@/lib/doc-counter";
 import { syncCari } from "@/lib/cari-core";
 
 type Tx = Prisma.TransactionClient;
@@ -172,23 +173,33 @@ async function flagSources(tx: Tx, inv: { workOrderIds: string[]; lines: Prisma.
 }
 
 /** Faturayı kes: önce taslak, sonra "Alıcı bilgilerini ve tutarları kontrol ettim".
- *  Kopyada Turkcell'e gerçek istek yok: test ortamında kesim taklit edilir (resmi değil); canlı ortam bağlı değil.
+ *  e-Fatura / e-Arşiv ayarı Kapalıysa kesilmez. Deneme modunda Sonka içinde kesilir (TST numara, resmi değil).
+ *  "Entegratöre gönder" modunda: alıcının mükellefiyeti entegratöre sorulur (e-Fatura / e-Arşiv), fatura Sonka'da kesilir
+ *  (cari, stok, iş / satış işareti), sonra entegratöre gönderilir. Gönderim hatası kaydı geri almaz; hata faturada yazar.
  *  Elle eklenen stoklu satırlar seçilen depodan düşer, iptalde geri girer. */
 export async function issueInvoice(fd: FormData) {
   const me = await requirePerm("invoice.issue");
   const id = str(fd, "id");
   if (str(fd, "ack") !== "on") return fail("Önce 'Alıcı bilgilerini ve tutarları kontrol ettim' kutusunu işaretleyin");
-  const no = await attempt(async () => {
+  const r = await attempt(async () => {
     const inv = await db.invoice.findUnique({ where: { id } });
     if (!inv || inv.status !== "DRAFT") throw new UserError("Yalnız taslak fatura kesilir");
-    const tc = await turkcell();
-    if (!tc.active) throw new UserError("Turkcell e-Fatura bağlantısı pasif; fatura kesilemez.");
-    if (tc.env === "LIVE") throw new UserError("Canlı ortamda resmi fatura kesimi bu kopyada bağlı değil; Turkcell ayarında Test ortamını seçin.");
-    const gib = inv.buyerTaxNo ? await db.gibTaxpayer.findUnique({ where: { vkn: inv.buyerTaxNo } }) : null;
-    const kind = gib ? "EFATURA" : "EARSIV";
-    const year = new Date().getFullYear();
-    const count = await db.invoice.count({ where: { environment: "TEST", invoiceNo: { startsWith: `TST${year}` } } });
-    const invoiceNo = `TST${year}${String(count + 1).padStart(9, "0")}`;
+    const st = await einvState();
+    if (!st.active) throw new UserError("e-Fatura / e-Arşiv kapalı; fatura kesilemez (Ayarlar > Entegrasyonlar > e-Fatura / e-Arşiv).");
+    const live = st.mode === "AKTIF";
+    let kind: "EFATURA" | "EARSIV", alias: string | null = null, invoiceNo: string | null = null, cached = false;
+    if (live) {
+      if (inv.type !== "SATIS" && inv.type !== "IADE") throw new UserError(`${INVOICE_TYPE[inv.type]} faturası henüz entegratöre gönderilemiyor (istisna / tevkifat kodları eklenmedi); satış ya da iade seçin`);
+      await companyParty().catch((e) => { throw new UserError(e.message); });
+      const p = await einvProvider().catch((e) => { throw new UserError(e.message); });
+      const k = await resolveKind(p, inv.buyerTaxNo).catch((e) => { throw new UserError(e.message); });
+      kind = k.kind; alias = k.alias; cached = k.cached;
+      if (st.provider === "EDM" && st.env === "TEST") invoiceNo = await testNo(kind === "EFATURA" ? "EFT" : "ARS");
+    } else {
+      const gib = inv.buyerTaxNo ? await db.gibTaxpayer.findUnique({ where: { vkn: inv.buyerTaxNo } }) : null;
+      kind = gib?.isTaxpayer ? "EFATURA" : "EARSIV";
+      invoiceNo = await testNo("TST");
+    }
     await db.$transaction(async (tx) => {
       const iade = inv.type === "IADE";
       if (iade) {
@@ -203,16 +214,41 @@ export async function issueInvoice(fd: FormData) {
       }
       // İç belge numarası (Wolvox FATURA_NO): kesimde Ayarlar > Belge numaraları'ndaki satış / satış iade sayacından alınır
       const docNo = inv.docNo ?? (await takeDocNo(tx, iade ? "SATIS_IADE" : "SATIS_FATURASI", { taken: async (no) => !!(await tx.invoice.findFirst({ where: { docNo: no }, select: { id: true } })) }));
-      await tx.invoice.update({ where: { id: inv.id }, data: { status: "SENT", kind, invoiceNo, docNo, uuid: randomUUID(), environment: "TEST", issuedAt: new Date(), customerId } });
+      // EDM canlıda GİB numarasını Sonka verir (Belge numaraları > e-Fatura / e-Arşiv numarası); BirFatura numarayı kendisi verir.
+      if (live && st.provider === "EDM" && st.env === "LIVE") {
+        invoiceNo = await takeDocNo(tx, kind === "EFATURA" ? "EFATURA_NO" : "EARSIV_NO", { taken: async (no) => !!(await tx.invoice.findFirst({ where: { invoiceNo: no, direction: "GIDEN" }, select: { id: true } })) });
+        if (!invoiceNo || !/^[A-Z0-9]{3}\d{13}$/.test(invoiceNo)) throw new UserError("e-Fatura / e-Arşiv numara sayacı GİB biçiminde değil (3 harf seri + yıl + 9 hane); Ayarlar > Belge numaraları'ndan düzeltin");
+      }
+      await tx.invoice.update({ where: { id: inv.id }, data: {
+        status: "SENT", kind, invoiceNo, docNo, uuid: inv.uuid ?? randomUUID(), environment: st.env, issuedAt: new Date(), customerId,
+        einvProvider: live ? st.provider : "SIMULASYON", einvStatus: live ? "BEKLIYOR" : null, errorMessage: null,
+        scenario: kind === "EFATURA" ? st.scenario : null, receiverAlias: alias,
+      } });
       await writeInvoiceLines(tx, inv.id, asLines(inv.lines));
       await syncCari(tx, "Invoice", inv.id);
-      if (!iade) await flagSources(tx, inv, "ISSUED", invoiceNo, me.id, `Faturalandı · ${invoiceNo} (test)`);
-      await invoiceStock(tx, { ...inv, invoiceNo }, me.id);
+      const shown = invoiceNo ?? docNo;
+      if (!iade) await flagSources(tx, inv, "ISSUED", shown, me.id, `Faturalandı · ${shown ?? ""}${live ? "" : " (deneme)"}`);
+      await invoiceStock(tx, { ...inv, invoiceNo: shown }, me.id);
     });
-    await audit(me, "UPDATE", "Invoice", { entityId: inv.id, label: `Fatura kesildi (test) · ${invoiceNo}`, customerId: inv.customerId });
-    return invoiceNo;
+    await audit(me, "UPDATE", "Invoice", { entityId: inv.id, label: `Fatura kesildi${live ? "" : " (deneme)"} · ${invoiceNo ?? kind}`, customerId: inv.customerId });
+    if (!live) return { msg: `Fatura kesildi: ${invoiceNo} (deneme, resmi değil)`, ok: true };
+    const d = await deliver(inv.id);
+    await audit(me, "UPDATE", "Invoice", { entityId: inv.id, label: d.ok ? `e-Fatura gönderildi · ${d.invoiceNo ?? ""}` : "e-Fatura gönderilemedi", customerId: inv.customerId });
+    const note = cached ? " Mükellef sorgusu yapılamadı, önceki sorgu sonucu kullanıldı." : "";
+    return d.ok
+      ? { msg: `${kind === "EFATURA" ? "e-Fatura" : "e-Arşiv"} kesildi ve ${PROVIDER_TO[st.provider]} gönderildi${d.invoiceNo ? `: ${d.invoiceNo}` : ""}${st.env === "TEST" ? " (test ortamı)" : ""}.${note}`, ok: true }
+      : { msg: `Fatura Sonka'da kesildi ama ${PROVIDER_TO[st.provider]} gönderilemedi: ${d.message.replace(/[.\s]*$/, ".")} Faturadaki "Yeniden gönder" ile deneyin.${note}`, ok: false };
   });
-  return done(`Fatura kesildi: ${no} (test, resmi değil)`, `/fatura/${id}`);
+  if (!r.ok) return fail(r.msg, `/fatura/${id}`);
+  return done(r.msg, `/fatura/${id}`);
+}
+
+/** Deneme / test ortamı numarası: önek + yıl + 9 hane (GİB biçiminde, resmi değil). */
+async function testNo(prefix: string) {
+  const year = thisYear();
+  const last = await db.invoice.findFirst({ where: { environment: "TEST", invoiceNo: { startsWith: `${prefix}${year}` } }, orderBy: { invoiceNo: "desc" }, select: { invoiceNo: true } });
+  const next = (Number(last?.invoiceNo?.slice(prefix.length + 4)) || 0) + 1;
+  return `${prefix}${year}${String(next).padStart(9, "0")}`;
 }
 
 /** e-Arşiv iptal / e-Fatura "İptal olarak işaretle" / hatalıyı "Kapat". Bağlı işler yeniden "Faturalanacak" olur. */
@@ -222,7 +258,10 @@ export async function cancelInvoice(fd: FormData) {
   await attempt(async () => {
     const inv = await db.invoice.findUnique({ where: { id: str(fd, "id") } });
     if (!inv || !["SENT", "ERROR"].includes(inv.status)) throw new UserError("Bu fatura iptal edilemez");
-    if (inv.environment === "LIVE" && inv.status === "SENT" && inv.kind === "EARSIV") throw new UserError("Canlı e-Arşiv iptali bu kopyada Turkcell'e bağlı değil");
+    // Entegratörlerin iptal servisi kullanılmıyor (kullanıcının diğer ERP'sinde de yok): gönderilmiş e-Arşiv entegratör portalından
+    // iptal edilir, burada yalnız kayıt iptal edilir. e-Fatura'da iptal alıcıyla anlaşarak (iade faturası ya da GİB portalı) yapılır.
+    if (inv.status === "SENT" && inv.einvStatus === "GONDERILDI" && inv.environment === "LIVE" && str(fd, "portalAck") !== "on")
+      throw new UserError(`Bu fatura ${PROVIDER_TO[inv.einvProvider ?? ""] ?? "entegratöre"} gönderildi. Önce entegratör portalından iptal edin, sonra "Portaldan iptal ettim" kutusunu işaretleyin`);
     await db.$transaction(async (tx) => {
       await tx.invoice.update({ where: { id: inv.id }, data: { status: "CANCELLED", cancelledAt: new Date() } });
       if (inv.status === "SENT" && inv.type !== "IADE") await flagSources(tx, inv, "PENDING", null, me.id, `Fatura ${inv.invoiceNo} iptal edildi; yeniden faturalanacak`);

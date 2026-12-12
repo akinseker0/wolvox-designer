@@ -129,7 +129,7 @@ export async function cancelSale(fd: FormData) {
     if (!reason) throw new UserError("İptal nedenini yazın");
     const wo = await db.workOrder.findFirst({ where: { saleId: sale.id, status: { not: "CANCELLED" } }, select: { orderNo: true } });
     if (wo) throw new UserError(`Önce montaj işini (#${wo.orderNo}) iptal edin`);
-    // Fatura işareti: Turkcell'de kesilmiş (birleşik faturalar dahil) ya da elle fatura no girilmiş satış
+    // Fatura işareti: Sonka'da e-Fatura / e-Arşiv olarak kesilmiş (birleşik faturalar dahil) ya da elle fatura no girilmiş satış
     const inv = sale.invoiceStatus === "ISSUED" || sale.invoiceStatus === "SENT" || !!(await db.invoice.findFirst({ where: { saleId: sale.id, status: { not: "CANCELLED" } }, select: { id: true } }));
     if (inv && str(fd, "invoiceAck") !== "on") throw new UserError("Bu satışın faturası var; faturanın ayrıca iptal / iade edileceğini onaylayın");
     const paidEarn = await db.earning.count({ where: { saleId: sale.id, status: "PAID" } });

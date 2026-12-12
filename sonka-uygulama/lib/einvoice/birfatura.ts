@@ -149,6 +149,9 @@ export class BirFaturaProvider implements EInvoiceProvider {
       const r = await this.call("GetPDFLinkByUUID", { uuids: [uuid], systemType: kind });
       const link = str(pick(asArray(r)[0], "pdfLink", "link", "url"));
       if (!link || !/^https:\/\//i.test(link)) throw new EInvoiceError("BirFatura PDF bağlantısı vermedi");
+      // Bağlantı yalnız BirFatura'nın kendi sunucusundan indirilir (yanıttaki başka bir adrese gidilmez).
+      const host = new URL(link).hostname, own = new URL(this.cfg.baseUrl).hostname;
+      if (host !== own && !host.endsWith(".edonustur.com")) throw new EInvoiceError("BirFatura PDF bağlantısı beklenmeyen bir adrese gidiyor; indirilmedi");
       const res = await this.http(link, { method: "GET", timeoutMs: 30_000 });
       if (res.status !== 200 || res.bytes.subarray(0, 4).toString() !== "%PDF") throw new EInvoiceError("BirFatura PDF'i indirilemedi");
       return { bytes: res.bytes, contentType: "application/pdf", fileName: `${uuid}.pdf` };

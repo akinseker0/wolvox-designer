@@ -507,6 +507,8 @@ export async function saveIntegration(fd: FormData) {
       else if (f.secret) v = raw; // aşağıda şifrelenir
       else if (f.type === "number") v = raw === "" ? "" : Number(raw.replace(",", "."));
       if (f.type === "bank" && raw && !(await db.bankAccount.findUnique({ where: { id: raw } }))) throw new UserError("Banka hesabı bulunamadı");
+      if (f.type === "select" && f.options && !f.options.some(([k]) => k === raw)) v = f.def ?? f.options[0]?.[0] ?? "";
+      if (def.key === "EFATURA" && /Url$/.test(f.k) && raw && !/^https:\/\/[^\s/]+/i.test(raw)) throw new UserError(`${f.label}: https:// ile başlayan bir adres olmalı`);
       cfg[f.k] = v;
       if ((oldCfg[f.k] ?? "") !== v) changes.push({ field: f.k, label: f.label, before: f.secret ? (oldCfg[f.k] ? "kayıtlı" : "—") : oldCfg[f.k] ?? "", after: f.secret ? (v ? "kayıtlı" : "—") : v });
     }

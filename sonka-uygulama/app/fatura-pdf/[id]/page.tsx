@@ -8,7 +8,7 @@ import { defaultTlIban } from "@/lib/bank";
 import { asLines, invTotals, INVOICE_TYPE, INVOICE_KIND } from "@/lib/invoice";
 import { PrintOnLoad } from "../../teklif-pdf/[id]/print";
 
-// Faturanın yazdırılabilir görünümü. Resmi e-Fatura / e-Arşiv belgesi değildir (kopyada Turkcell bağlantısı yok).
+// Faturanın yazdırılabilir görünümü. Resmi e-Fatura / e-Arşiv belgesi değildir (resmi belge entegratörden "Resmi PDF" ile indirilir).
 export default async function FaturaPdf({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
   await requirePerm("invoice.view", "invoice.draft", "invoice.issue");
   const { id } = await params;

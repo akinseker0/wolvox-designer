@@ -1393,9 +1393,20 @@ model Invoice {
   // Boşsa eski akış: giden satış / iade ya da e-Fatura gelen kutusu. Alışta karşı firmanın fatura numarası supplierInvoiceNo'dadır.
   docType           String?
   supplierInvoiceNo String?
+  // [KADİR] e-Fatura / e-Arşiv gönderimi (entegratör: BirFatura ya da EDM). Kesim (status SENT, cari ve stok) gönderimden ayrıdır:
+  // gönderim hatası kaydı geri almaz, hata einvStatus HATA + errorMessage olarak faturada durur, "Yeniden gönder" aynı ETTN ile dener.
+  einvProvider      String? // BIRFATURA | EDM | SIMULASYON (PASİF modda yerel deneme)
+  einvStatus        String? // BEKLIYOR | GONDERILDI | HATA
+  einvSentAt        DateTime?
+  einvGibStatus     String? // entegratörün son bildirdiği durum metni
+  scenario          String? // TEMEL | TICARI (yalnız e-Fatura)
+  receiverAlias     String? // alıcının GİB posta kutusu etiketi (urn:mail:...pk@...)
+  responseNote      String? // gelen faturaya verilen KABUL / RED açıklaması
+  respondedAt       DateTime?
 
   @@index([docNo])
   @@index([docType])
+  @@index([einvStatus])
 }
 
 // [WOLVOX] FATURAHR: fatura satırı tablosu. lines JSON'u geçiş süresince aynen yazılmaya devam eder (ekranlar onu okur);
@@ -1585,13 +1596,14 @@ model PortalTestNumber {
 // genel kalıp; ekranlar sağlayıcı başına ayrı form. Gizli alanlar kaydedildikten sonra gösterilmez, şifreli saklanmalı.
 model IntegrationSetting {
   id        String  @id @default(cuid())
-  key       String  @unique // TURKCELL_EFATURA | ODEAL_EFATURA | ODEAL_PAY | PAYTR | IYZICO | SMTP | GOOGLE_MAPS | AI
+  key       String  @unique // EFATURA | ODEAL_EFATURA | ODEAL_PAY | PAYTR | IYZICO | SMTP | GOOGLE_MAPS | AI
   enabled   Boolean @default(false)
   testMode  Boolean @default(true) // Ödeal: Test (sandbox)/Canlı; PayTR "Test modu"; iyzico "Sandbox"
   isDefault Boolean @default(false) // online tahsilatta varsayılan sağlayıcı (yalnız biri)
   config    Json
   // config alanları (canlı ekranlardan):
-  //  TURKCELL_EFATURA: environment TEST|LIVE, testApiKey, liveApiKey, lowCreditThreshold, gibListDownloadedAt
+  //  EFATURA:          mode PASIF|AKTIF, provider BIRFATURA|EDM, scenario, zeroVatCode, lowCreditThreshold,
+  //                    bf*/edm* adres ve kullanıcı alanları; şifreler DATA_KEY ile şifreli (lib/integrations.ts)
   //  ODEAL_EFATURA:    apiUrl, deviceCode, merchantKey, secretKey, webhooksRegisteredAt
   //  ODEAL_PAY:        clientId, clientSecret, bankAccountId, linkValidityDays (15)
   //  PAYTR:            merchantId, merchantKey, merchantSalt, bankAccountId   (bildirim yolu /api/odeme/paytr/bildirim)
@@ -1603,10 +1615,12 @@ model IntegrationSetting {
 
 // GİB e-Fatura mükellef listesi (gece yenilenir) — e-Fatura / e-Arşiv otomatik seçimi
 model GibTaxpayer {
-  vkn       String   @id
-  title     String
-  alias     String?
-  updatedAt DateTime @updatedAt
+  vkn        String   @id
+  title      String
+  alias      String?
+  // [KADİR] entegratör sorgusunun önbelleği: false = e-Fatura mükellefi değil (e-Arşiv kesilir). Ağ hatasında bu kayda bakılır.
+  isTaxpayer Boolean  @default(true)
+  updatedAt  DateTime @updatedAt
 }
 
 // Kılavuz "Sisteme sor" — /ayarlar/entegrasyonlar/yapay-zeka "Sorulan sorular"

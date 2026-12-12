@@ -11,7 +11,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const tc = await turkcell();
   return (
     <>
-      <PageHead title="Giden e-Faturalar" sub={<>e-Fatura mükellefi alıcılara kesilen faturalar. Ortam: <b>{tc.env === "LIVE" ? "CANLI" : "TEST"}</b></>}>
+      <PageHead title="Giden e-Faturalar" sub={<>e-Fatura mükellefi alıcılara kesilen faturalar. Kesim: <b>{tc.label}</b></>}>
         <Link className="btn" href="/fatura/gelen">Gelen faturalar</Link><Link className="btn primary" href="/fatura/yeni">Yeni fatura</Link>
       </PageHead>
       <FaturaNav active="/fatura/giden" />

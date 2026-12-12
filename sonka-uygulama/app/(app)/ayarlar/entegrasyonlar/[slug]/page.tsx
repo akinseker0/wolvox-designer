@@ -11,6 +11,7 @@ import { LOG_PROVIDER } from "@/lib/sms/deliver";
 import { showPhone } from "@/lib/format";
 import { testPaymentProvider } from "@/app/actions/pay";
 import { testMapsKey } from "@/app/actions/maps";
+import { testEinvoice } from "@/app/actions/efatura";
 import { PAY_STATUS } from "@/lib/pay/core";
 import { tl } from "@/lib/format";
 import type { PaymentProvider } from "@prisma/client";
@@ -110,6 +111,13 @@ export default async function EntegrasyonDuzenle({ params }: { params: Promise<{
             )}
           </Card>
         </>
+      ) : def.key === "EFATURA" ? (
+        <Card title="Bağlantıyı test et">
+          <p className="small muted">Kayıtlı bilgilerle seçili entegratöre bağlanır ve kalan kontörü gösterir; fatura göndermez, kontör harcamaz.
+            Önce &quot;Entegratörün test ortamı&quot; işaretliyken deneyin. Kaydetmeden önce yapılan değişiklikler denenmez.</p>
+          <form action={testEinvoice} className="inline"><Submit className="btn">Bağlantıyı test et</Submit></form>
+          <p className="small muted" style={{ marginTop: 8 }}>EDM ile canlıda fatura numarasını Sonka verir: Ayarlar &gt; <Link href="/ayarlar/belge-numaralari">Belge numaraları</Link>&apos;ndaki e-Fatura ve e-Arşiv sayaçlarının 3 harflik serisi EDM&apos;de tanımlı seriyle aynı olmalı. BirFatura numarayı kendisi verir.</p>
+        </Card>
       ) : def.key === "GOOGLE_MAPS" ? (
         <>
           <Card title="Sunucu anahtarını test et">
