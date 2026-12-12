@@ -508,7 +508,7 @@ Plan: `planlar/wolvox-uyarlama-plani.md`. Wolvox'un CARIHR mantığı: bakiye sa
   (tek cari, satır ekleme, toplu giriş: adet / ilk vade / vade artışı / tutar / ilk numara); evrak kartı (hareketler, cari etkisi, kasa hareketleri, işlemler);
   bordrolar; çek defterleri (sıradaki yaprak kendi çekimize verilir). Cari ekstresinde satırlar evrağa bağlanır. Yetkiler `ceksenet.view`, `ceksenet.manage`.
   Belge numaraları: `CS` (portföy no, Wolvox `SAYAC_CS`), `CSB` (bordro, Wolvox `SAYAC_CSB`).
-- **Doğrulanmadı:** Wolvox `EVRAK_DURUMU` / `BANKA_DURUMU` kodlarının tam eşleşmesi (çıkarım, `lib/cheque.ts`); banka kredisinin kredi hesabı muhasebesi (burada yok);
+- **Doğrulanmadı:** Wolvox kodlarının bir kısmı (aşağıdaki doğrulama bölümüne bakın); banka kredisinin kredi hesabı muhasebesi (burada yok);
   protesto masrafının cariye yazılışı; kısmi ödemesi olan evrakın ciro / bankaya verilmesinin yasaklanması (Sonka kuralı).
 - Demo: 5 müşteriden ve 2 tedarikçiyle 13 evrak; takastan tahsil, portföyde, ciro edilmiş, kısmi ödenmiş senet, karşılıksız çıkıp protesto edilip iade edilmiş,
   kredide, kasaya tahsil, toplu takas bordrosu, defterden kesilmiş iki kendi çekimiz (biri ödendi), ödenmemiş kendi senedimiz.
@@ -519,3 +519,10 @@ Plan: `planlar/wolvox-uyarlama-plani.md`. Wolvox'un CARIHR mantığı: bakiye sa
 - Temiz demo (`--sifirla`): 13 evrak, 9 bordro, 1 çek defteri yüklendi; cari kontrolü "hepsi belgeyle tutuyor".
 - Duman testi: çek / senet sayfaları (liste ve filtreler, yeni bordro, toplu giriş, evrak kartları, bordrolar, defterler, Excel) 200. `scripts/routes.txt` ve `scripts/smoke.mjs` çek / senet yollarıyla genişletildi.
 - Form testleri (act.mjs): müşteri çeki bordrosu, aynı numara reddi, kısmi tahsil (kasa + banka, kalan bitince kapanma), kalanı aşan kısmi reddi, kısmi ödenmiş evrakta takas / ciro reddi, geçmiş tarihli işlem reddi, son işlemi geri alma (ters kasa kaydı), evrak düzeltme ve silme, toplu ciro (biri uymazsa hiçbiri), ciro iadesi, kısmi ödenmiş evrakta müşteriye iade (cariye kalan tutar), defterden kendi çeki (numara sırası), kendi çekini kasadan ödeme (eksi kasa hareketi), defter kaydı ve bitiş < başlangıç reddi, giriş bordrosunu evraklarıyla silme. Her adımdan sonra cari kontrolü temiz, artık cari / kasa satırı yok.
+
+### Çek / senet Wolvox kodlarının doğrulanması (2026-12-12)
+- Gerçek WOLVOX.FDB ve werp.exe içindeki SQL ile yalnız okuyarak karşılaştırıldı. Evrak türleri 1-4 ve hareket adları doğru çıktı.
+- Doğrulanan: açık evrak kümesi müşteri çekinde EVRAK_DURUMU IN (11,12,14,16), müşteri senedinde IN (21,22,24); ikinci hanede 3 ve 5 kullanılmıyor; 1 = portföy; 2 = bankada, alt durumu BANKA_DURUMU; Tahsil Edildi `EVRAK_DURUMU + 2` ile yazılıyor; protesto durum değil, `PROTESTO_OLDU` işareti (+ `PROTESTO_MASRAFI_KPB`); teminat ayrı `TEMINAT_MI` işareti.
+- Düzeltilen: `lib/cheque.ts` içindeki eski eşleşme (tahsil x3, iade x5) kaldırıldı. Yeni `WOLVOX_CODE` her durum için ikinci haneyi ve doğrulanıp doğrulanmadığını tutuyor; `wolvoxMapping()` EVRAK_TURU, EVRAK_DURUMU, PROTESTO_OLDU ve TEMINAT_MI karşılığını veriyor. Evrak kartı bunu "Wolvox karşılığı" satırında gösteriyor.
+- Hâlâ doğrulanmadı: 4 = ciro (büyük olasılık), çekte 6'nın anlamı (banka kredisi ya da teminat olabilir), takas / kredi için BANKA_DURUMU değerleri, +2 sonrası kodun anlamı, iadenin kodu, kendi çek / senedimizin (EVRAK_TURU 3, 4) kodları. Sonka'nın kendi durumları ve ekranları değişmedi.
+- Test: tip denetimi ve `next build` temiz; demo üzerinde çek / senet sayfaları 200, evrak kartlarında Wolvox karşılığı doğru görünüyor.

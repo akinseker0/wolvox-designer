@@ -5,8 +5,20 @@
 //   Müşteriden -> Portföye, Portföyden -> Takasa / Banka Kredisi / Kasaya / Ciro Edildi / İade Edildi,
 //   Takastan / Banka Kredisinden -> Tahsil Edildi ya da Portföye (iade), Ciro Edildi -> Portföye (cirodan iade),
 //   Çek Kesildi / Senet Verildi -> Satıcıya, Ödenmedi -> Kasadan / Bankadan Ödendi, Ödenmedi -> İade Alındı.
-// Wolvox durumu iki haneli kodla tutar (ilk hane evrak türü, ikinci hane durum: x1 portföy / ödenmedi, x2 bankada, x3 tahsil,
-// x4 ciro, x5 iade; bankadakilerde BANKA_DURUMU takas / kredi). Bu kod eşleşmesi çıkarımdır, doğrulanmadı.
+// Wolvox durumu iki haneli EVRAK_DURUMU koduyla tutar: ilk hane EVRAK_TURU, ikinci hane durum. Gerçek WOLVOX.FDB ve werp.exe
+// içindeki SQL ile karşılaştırıldı (2026-12-12, yalnız okuma):
+//   - Açık evrak kümesi doğrulandı: müşteri çeki IN (11,12,14,16), müşteri senedi IN (21,22,24). İkinci hanede 3 ve 5 kullanılmıyor.
+//   - 1 = portföy (doğrulandı). 2 = bankada / tahsilde, alt durumu BANKA_DURUMU tutar (ör. EVRAK_DURUMU=22 AND BANKA_DURUMU=1);
+//     takas ve kredi için BANKA_DURUMU değerleri doğrulanmadı.
+//   - 4 = ciro (çıkarım, olasılığı yüksek; doğrulanmadı). 6 = yalnız çekte görülen bir durum, anlamı doğrulanmadı
+//     (banka kredisi ya da teminat olabilir).
+//   - "Tahsil Edildi" Wolvox'ta UPDATE ... SET EVRAK_DURUMU = EVRAK_DURUMU + 2 ile yazılıyor (SQL görüldü); hangi koddan
+//     hangisine geçtiği ve sonucun anlamı doğrulanmadı.
+//   - İadenin kendine ait bir kodu yok (geçiş ya da kapanış; doğrulanmadı).
+//   - Protesto bir durum kodu değil: CEK_SENET.PROTESTO_OLDU işareti ve PROTESTO_MASRAFI_KPB alanı. Sonka'da da durum değil,
+//     Cheque.protested / protestCost işareti olarak tutulur.
+//   - Teminat da ayrı bir işaret (TEMINAT_MI); Sonka'da teminat evrakı henüz yok.
+//   - Kendi çek / senedimizin (EVRAK_TURU 3, 4) kodları bu karşılaştırmada çıkmadı; aşağıdaki eşleşmeleri doğrulanmadı.
 //
 // Cari ve para etkisi (bakiye saklanmaz):
 //   - Müşteri evrakı girişi müşteriyi alacaklandırır (vade tarihiyle), kendi evrakımızın girişi satıcıyı borçlandırır.
@@ -14,7 +26,8 @@
 //   - Kasaya / bankaya tahsil ve kendi evrakımızın ödenmesi yalnız kasa / banka hareketi yazar (cari girişte kapanmıştı).
 //   - Takasa ve banka kredisine verme para hareketi yazmaz; tahsil edilince bankaya giriş yazılır. Banka kredisinin
 //     kredi hesabı muhasebesi (Wolvox'ta banka kredi hesabı) burada yok (doğrulanmadı).
-//   - Protesto masrafı evrakı verenin carisine borç yazar (doğrulanmadı: Wolvox'ta PROTESTO_MASRAFI_KPB alanı var, yazılış yeri görülmedi).
+//   - Protesto evrakın durumunu değiştirmez; PROTESTO hareketi protested işaretini koyar (Wolvox PROTESTO_OLDU).
+//     Masrafı evrakı verenin carisine borç yazar (doğrulanmadı: PROTESTO_MASRAFI_KPB alanı var, cariye yazılış yeri görülmedi).
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { takeDocNo } from "./doc-counter";
 import { syncCari } from "./cari-core";
@@ -54,11 +67,40 @@ export const STATUS = {
 export type ChequeStatus = keyof typeof STATUS;
 /** Açık evrak: işlem bekleyen (portföy, bankada, ödenmemiş). */
 export const OPEN_STATUSES: ChequeStatus[] = ["PORTFOY", "TAKAS", "KREDI", "ODENMEDI"];
-/** Wolvox EVRAK_DURUMU karşılığı (ekranda bilgi için; doğrulanmadı). */
-export const WOLVOX_CODE: Record<ChequeStatus, string> = {
-  PORTFOY: "x1", TAKAS: "x2 / takas", KREDI: "x2 / kredi", TAHSIL: "x3", CIRO: "x4", IADE: "x5",
-  ODENMEDI: "x1", ODENDI_BANKA: "x2", ODENDI_KASA: "x3", IADE_ALINDI: "x4",
+/** Wolvox EVRAK_DURUMU ikinci hanesi (ilk hane EVRAK_TURU). kesin: gerçek veritabanı ve SQL ile doğrulandı mı. */
+export type WolvoxCode = { hane: string; kesin: boolean; not?: string };
+export const WOLVOX_CODE: Record<ChequeStatus, WolvoxCode> = {
+  PORTFOY: { hane: "1", kesin: true },
+  TAKAS: { hane: "2", kesin: false, not: "bankada; takas alt durumu BANKA_DURUMU'nda, değeri doğrulanmadı" },
+  KREDI: { hane: "2", kesin: false, not: "bankada, BANKA_DURUMU ile; çekte 6 da olabilir, doğrulanmadı" },
+  TAHSIL: { hane: "+2", kesin: false, not: "Wolvox tahsilde kodu 2 artırır; sonucun anlamı doğrulanmadı" },
+  CIRO: { hane: "4", kesin: false, not: "çıkarım, olasılığı yüksek" },
+  IADE: { hane: "", kesin: false, not: "iadenin kendi kodu yok" },
+  ODENMEDI: { hane: "1", kesin: false, not: "kendi evrakımız, doğrulanmadı" },
+  ODENDI_BANKA: { hane: "+2", kesin: false, not: "kendi evrakımız, doğrulanmadı" },
+  ODENDI_KASA: { hane: "+2", kesin: false, not: "kendi evrakımız, doğrulanmadı" },
+  IADE_ALINDI: { hane: "", kesin: false, not: "iadenin kendi kodu yok" },
 };
+/** Wolvox'ta açık sayılan EVRAK_DURUMU kodları (werp.exe SQL'inden, doğrulandı). Kendi evrakımızınki görülmedi. */
+export const WOLVOX_OPEN_CODES: Partial<Record<ChequeDocType, number[]>> = {
+  MUSTERI_CEKI: [11, 12, 14, 16],
+  MUSTERI_SENEDI: [21, 22, 24],
+};
+const EVRAK_TURU: Record<ChequeDocType, number> = { MUSTERI_CEKI: 1, MUSTERI_SENEDI: 2, KENDI_CEKI: 3, KENDI_SENEDI: 4 };
+/** Bir evrakın Wolvox karşılığı: EVRAK_TURU, EVRAK_DURUMU (biliniyorsa) ve ayrı işaretler (PROTESTO_OLDU, TEMINAT_MI). */
+export function wolvoxMapping(c: { docType: string; status: string; protested: boolean }) {
+  const tur = isDocType(c.docType) ? EVRAK_TURU[c.docType] : 0;
+  const code = WOLVOX_CODE[c.status as ChequeStatus];
+  const durum = code && /^\d$/.test(code.hane) ? `${tur}${code.hane}` : code?.hane === "+2" ? "önceki kod + 2" : "kod yok";
+  return {
+    evrakTuru: tur,
+    evrakDurumu: durum,
+    kesin: !!code?.kesin,
+    not: code?.not,
+    protestoOldu: c.protested ? 1 : 0,
+    teminatMi: 0, // Sonka'da teminat evrakı yok
+  };
+}
 
 export const MOVE_KIND = {
   GIRIS: "Giriş",
