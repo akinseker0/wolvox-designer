@@ -39,7 +39,7 @@ async function qDel(qid: string) {
 }
 
 const tl = (v: number) => "₺" + v.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const when = (iso: string) => new Date(iso).toLocaleString("tr-TR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+const when = (iso: string) => new Date(iso).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 const navUrl = (j: Job) => (j.lat && j.lng ? `https://www.google.com/maps/dir/?api=1&destination=${j.lat},${j.lng}` : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(j.address)}`);
 
 function getPos(): Promise<GeolocationPosition | null> {
@@ -166,7 +166,7 @@ export function SahaApp({ pbx = false }: { pbx?: boolean }) {
           {j ? (
             <>
               <div className="row-between"><b>{j.customer}</b><span className="small">#{j.orderNo}</span></div>
-              <div className="small">{j.service}{j.scheduledAt ? ` · Planlanan ${new Date(j.scheduledAt).toLocaleDateString("tr-TR")}` : ""}{j.status === "POSTPONED" ? " · Ertelendi" : ""}</div>
+              <div className="small">{j.service}{j.scheduledAt ? ` · Planlanan ${new Date(j.scheduledAt).toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" })}` : ""}{j.status === "POSTPONED" ? " · Ertelendi" : ""}</div>
               <div className="small">{j.address}</div>
               {j.target ? <div className="small"><b>Nakil, yeni adres:</b> {j.target}</div> : null}
               {j.items.length ? <div className="small">{j.items.join(", ")}</div> : null}

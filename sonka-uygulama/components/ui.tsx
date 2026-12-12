@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { isValidElement, type ReactNode } from "react";
+import { Children, Fragment, isValidElement, type ReactNode } from "react";
 
 export function PageHead({ title, sub, children }: { title: ReactNode; sub?: ReactNode; children?: ReactNode }) {
   return (
@@ -45,7 +45,9 @@ export function Empty({ children }: { children: ReactNode }) {
 export function Table({ head, children, foot, sort }: { head: ReactNode[]; children: ReactNode; foot?: ReactNode; sort?: boolean }) {
   // Alt satır <tr> olarak verilirse tablonun içinde <tfoot> olur; <div> içinde <tr> geçersiz HTML'dir ve tarayıcı onu
   // bozup sayfanın React'le eşleşmesini (hydration) kırıyordu. Düz metin alt bilgi tablonun altında kalır.
-  const rowFoot = isValidElement(foot) && foot.type === "tr";
+  // <></> içinde birden çok <tr> verilmesi de satır sayılır (ör. ara toplam / KDV / genel toplam).
+  const isRow = (n: ReactNode) => isValidElement(n) && n.type === "tr";
+  const rowFoot = isRow(foot) || (isValidElement<{ children?: ReactNode }>(foot) && foot.type === Fragment && Children.toArray(foot.props.children).every(isRow));
   return (
     <div className="tbl-wrap">
       <table data-sort={sort ? "" : undefined}>
