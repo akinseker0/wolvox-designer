@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { isValidElement, type ReactNode } from "react";
 
 export function PageHead({ title, sub, children }: { title: ReactNode; sub?: ReactNode; children?: ReactNode }) {
   return (
@@ -43,13 +43,17 @@ export function Empty({ children }: { children: ReactNode }) {
 
 /** sort: başlığa tıklayınca sayfadaki satırlar sıralanır (components/client.tsx TableSorter; boş başlıklı sütun sıralanmaz). */
 export function Table({ head, children, foot, sort }: { head: ReactNode[]; children: ReactNode; foot?: ReactNode; sort?: boolean }) {
+  // Alt satır <tr> olarak verilirse tablonun içinde <tfoot> olur; <div> içinde <tr> geçersiz HTML'dir ve tarayıcı onu
+  // bozup sayfanın React'le eşleşmesini (hydration) kırıyordu. Düz metin alt bilgi tablonun altında kalır.
+  const rowFoot = isValidElement(foot) && foot.type === "tr";
   return (
     <div className="tbl-wrap">
       <table data-sort={sort ? "" : undefined}>
         <thead><tr>{head.map((h, i) => <th key={i}>{h}</th>)}</tr></thead>
         <tbody>{children}</tbody>
+        {rowFoot ? <tfoot>{foot}</tfoot> : null}
       </table>
-      {foot != null ? <div className="tbl-foot">{foot}</div> : null}
+      {foot != null && !rowFoot ? <div className="tbl-foot">{foot}</div> : null}
     </div>
   );
 }

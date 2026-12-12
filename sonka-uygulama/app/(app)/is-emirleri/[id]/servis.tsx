@@ -51,7 +51,8 @@ export async function ServiceSection({ wo, u }: { wo: Wo; u: CurrentUser }) {
           </div>
           {edit ? (
             <details style={{ marginTop: 8 }}><summary className="small">{wo.receivedAt ? "Kabul bilgilerini düzelt" : "Cihazın gelişini kaydet"}</summary>
-              <form action={saveServiceIntake} className="form-grid" style={{ marginTop: 8 }}>
+              {/* Kayıt değişince form yeniden kurulur: alanlar her zaman kayıttaki değerle dolu açılır (eski değer kalmaz). */}
+              <form key={[wo.receivedAt?.getTime() ?? "", wo.receivedFrom ?? "", wo.faultText ?? "", wo.accessories ?? "", wo.underWarranty].join("|")} action={saveServiceIntake} className="form-grid" style={{ marginTop: 8 }}>
                 <input type="hidden" name="workOrderId" value={wo.id} />
                 <label className="f">Geliş tarihi ve saati<input type="datetime-local" name="receivedAt" defaultValue={local(wo.receivedAt) || now} /></label>
                 <label className="f">Getiren kişi<input name="receivedFrom" defaultValue={wo.receivedFrom ?? ""} placeholder="Müşterinin kendisi ya da getiren" /></label>
