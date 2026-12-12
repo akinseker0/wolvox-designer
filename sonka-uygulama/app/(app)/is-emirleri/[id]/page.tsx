@@ -431,14 +431,14 @@ function FeeForm({ action, woId, services, sellers, defaultServiceId, defaultSel
   return (
     <form action={action}>
       <input type="hidden" name="id" value={woId} />
-      <table>
+      <table className="stack">
         <thead><tr><th>Hizmet / özel alan</th><th>Açıklama (özel alan: yol, fazla mesai)</th><th>Hakediş (TL)</th></tr></thead>
         <tbody>
           {rows.map((r, i) => (
             <tr key={i}>
-              <td><select name="feeServiceId" defaultValue={r.serviceId ?? (i === 0 ? defaultServiceId : "CUSTOM")}><option value="CUSTOM">Özel alan</option>{services.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></td>
-              <td><input name="feeName" defaultValue={r.serviceId ? "" : r.label} placeholder="Yol, fazla mesai…" /></td>
-              <td><input name="feeAmount" type="number" step="0.01" min="0" defaultValue={r.amount || ""} style={{ width: 110 }} /></td>
+              <td data-label="Hizmet"><select name="feeServiceId" defaultValue={r.serviceId ?? (i === 0 ? defaultServiceId : "CUSTOM")}><option value="CUSTOM">Özel alan</option>{services.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></td>
+              <td data-label="Açıklama"><input name="feeName" defaultValue={r.serviceId ? "" : r.label} placeholder="Yol, fazla mesai…" /></td>
+              <td data-label="Hakediş (TL)"><input name="feeAmount" type="number" step="0.01" min="0" defaultValue={r.amount || ""} style={{ width: 110 }} /></td>
             </tr>
           ))}
         </tbody>

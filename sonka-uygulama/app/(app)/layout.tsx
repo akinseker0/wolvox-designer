@@ -10,7 +10,7 @@ import { n, dayEnd } from "@/lib/format";
 import { getSetting, getSettings } from "@/lib/settings";
 import { lateCallbackCount } from "@/lib/pbx";
 import { allowedPages } from "@/lib/search";
-import { Flash, OpenTabs, MenuToggle, TableSorter, SkinBody, SkinSelect } from "@/components/client";
+import { Flash, OpenTabs, MenuToggle, MobileNavBackdrop, TableSorter, SkinBody, SkinSelect } from "@/components/client";
 import { CommandPalette, type PaletteItem } from "@/components/command-palette";
 import { SideNav } from "@/components/sidenav";
 import { LocationReporter } from "@/components/location-reporter";
@@ -59,6 +59,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <TableSorter />
       {can(u, "staff.technician") && !u.impersonatorId ? <LocationReporter /> : null}
       {pbxOn ? <LiveCall /> : null}
+      <MobileNavBackdrop />
       <Suspense><SideNav items={menu} counts={{ workorders: openCount, tasks: taskCount, pbx: lateCallbacks }} brand={brand} /></Suspense>
       <div className="main">
         {u.impersonatorId ? (

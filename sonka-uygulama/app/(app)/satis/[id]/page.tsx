@@ -40,7 +40,7 @@ export default async function Satis({ params, searchParams }: { params: Promise<
         <Link className="btn primary" href="/satis/yeni">Yeni satış</Link>
       </PageHead>
       {s.cancelledAt ? <div className="flash err">İptal: {s.cancelReason} ({s.cancelledAt.toLocaleString("tr-TR")}). Ürünler depoya döndü, alınan para iade kaydıyla düşüldü.</div> : null}
-      <div className="quote-view" style={{ gridTemplateColumns: "1fr minmax(280px, 380px)" }}>
+      <div className="quote-view qv-side">
         <div>
           <Card title="Ürünler">
             <Table head={["Ürün / hizmet", "Miktar", "Birim fiyat", "İndirim", "Tutar"]} foot={<tr><th colSpan={4} className="r">Toplam</th><th className="r">{tl(s.total)}</th></tr>}>

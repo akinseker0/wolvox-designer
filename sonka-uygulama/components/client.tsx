@@ -177,15 +177,35 @@ export function CopyButton({ text, label = "Kopyala" }: { text: string; label?: 
   );
 }
 
-/** Masaüstünde sol menüyü gizler/gösterir; seçim tarayıcıda kalır. Mobilde düğme görünmez. */
+const MOBILE_NAV = "(max-width: 900px)";
+function closeMobileNav() { delete document.documentElement.dataset.mnav; }
+
+/** Sol menü düğmesi. Masaüstünde menüyü gizler/gösterir (seçim tarayıcıda kalır);
+ *  telefonda (900 pikselin altı) menüyü soldan açılan çekmece olarak açar/kapatır. */
 export function MenuToggle({ children }: { children: ReactNode }) {
+  const path = usePathname();
+  useEffect(() => { closeMobileNav(); }, [path]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") closeMobileNav(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   function toggle() {
     const el = document.documentElement;
+    if (window.matchMedia(MOBILE_NAV).matches) {
+      if (el.dataset.mnav === "open") closeMobileNav(); else el.dataset.mnav = "open";
+      return;
+    }
     const hidden = el.dataset.nav === "hidden";
     if (hidden) delete el.dataset.nav; else el.dataset.nav = "hidden";
     try { localStorage.setItem("sonka_nav", hidden ? "" : "hidden"); } catch {}
   }
-  return <button type="button" className="hb nav-toggle" title="Menüyü gizle / göster" aria-label="Menüyü gizle veya göster" onClick={toggle}>{children}</button>;
+  return <button type="button" className="hb nav-toggle" title="Menü" aria-label="Menüyü aç veya kapat" onClick={toggle}>{children}</button>;
+}
+
+/** Telefonda menü çekmecesi açıkken arkadaki karartma; dokununca menü kapanır. */
+export function MobileNavBackdrop() {
+  return <div className="nav-back" aria-hidden="true" onClick={closeMobileNav} />;
 }
 
 type DupRow = { id: string; name: string; no: number | null; phone: string };

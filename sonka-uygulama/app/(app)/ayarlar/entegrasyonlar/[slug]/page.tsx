@@ -99,7 +99,7 @@ export default async function EntegrasyonDuzenle({ params }: { params: Promise<{
           </Card>
           <Card title="Son ödeme denemeleri">
             {recent.length === 0 ? <p className="small muted">Henüz yok.</p> : (
-              <table className="table"><thead><tr><th>Zaman</th><th>Müşteri</th><th className="r">Tutar</th><th>Durum</th><th>Not</th></tr></thead><tbody>
+              <div className="tscroll"><table className="table"><thead><tr><th>Zaman</th><th>Müşteri</th><th className="r">Tutar</th><th>Durum</th><th>Not</th></tr></thead><tbody>
                 {recent.map((a) => (
                   <tr key={a.id}>
                     <td><Link href={`/finans/odeme-linki/${a.link.id}`}>{a.createdAt.toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", dateStyle: "short", timeStyle: "short" })}</Link></td>
@@ -107,7 +107,7 @@ export default async function EntegrasyonDuzenle({ params }: { params: Promise<{
                     <td>{PAY_STATUS[a.status]}{a.testMode ? " · TEST" : ""}</td><td className="small">{a.failReason ?? a.providerPaymentNo ?? ""}</td>
                   </tr>
                 ))}
-              </tbody></table>
+              </tbody></table></div>
             )}
           </Card>
         </>
@@ -125,11 +125,11 @@ export default async function EntegrasyonDuzenle({ params }: { params: Promise<{
             <form action={testMapsKey} className="inline"><Submit className="btn">Sunucu anahtarını test et</Submit></form>
           </Card>
           <Card title="Müşteri konumlarının doğruluğu">
-            <table className="table"><thead><tr><th>Doğruluk</th><th className="r">Adres</th></tr></thead><tbody>
+            <div className="tscroll"><table className="table"><thead><tr><th>Doğruluk</th><th className="r">Adres</th></tr></thead><tbody>
               {(["EXACT", "STREET", "NEIGHBORHOOD", "DISTRICT", "NONE"] as const).map((k) => (
                 <tr key={k}><td>{GEO_LABEL[k]}</td><td className="r">{geo.find((g) => g.geoPrecision === k)?._count._all ?? 0}</td></tr>
               ))}
-            </tbody></table>
+            </tbody></table></div>
             <p className="small muted" style={{ marginTop: 8 }}>Müşteri kartında &quot;Adresten bul&quot; ile tek tek yeniden aranabilir.</p>
           </Card>
         </>

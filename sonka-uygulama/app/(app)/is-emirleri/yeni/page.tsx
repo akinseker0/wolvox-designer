@@ -55,9 +55,9 @@ export default async function YeniIsEmri({ searchParams }: { searchParams: Promi
               {can(u, "customers.edit") ? <Link className="btn" href="/musteriler/yeni?back=wo">Yeni müşteri ekle</Link> : null}
             </form>
             {q.length >= 2 ? (found.length === 0 ? <Empty>Müşteri bulunamadı. <Link href="/musteriler/yeni?back=wo">Yeni müşteri ekleyin</Link>.</Empty> : (
-              <table style={{ marginTop: 8 }}><tbody>
+              <div className="tscroll"><table style={{ marginTop: 8 }}><tbody>
                 {found.map((x) => <tr key={x.id}><td>{x.customerNo ?? ""}</td><td>{x.name}</td><td>{showPhone(x.phone)}</td><td>{addressLine(x.addresses[0])}</td><td><Link className="btn sm primary" href={`/is-emirleri/yeni?customerId=${x.id}`}>Seç</Link></td></tr>)}
-              </tbody></table>
+              </tbody></table></div>
             )) : null}
           </>
         )}

@@ -22,7 +22,7 @@ export function BulkTable({ products, warehouses, owners, mainId }: { products: 
         <label className="f">Stok sahibi<select name="owner" defaultValue="FIRMA">{owners.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></label>
         <label className="f">Açıklama<input name="note" placeholder="Örn. Ekim alımı, irsaliye no 1234" /></label>
       </div>
-      <table className="t" style={{ margin: "10px 0" }}>
+      <div className="tscroll"><table className="t" style={{ margin: "10px 0" }}>
         <thead><tr><th>#</th><th>Ürün</th><th>Miktar</th><th /></tr></thead>
         <tbody>
           {lines.map((l, i) => (
@@ -34,7 +34,7 @@ export function BulkTable({ products, warehouses, owners, mainId }: { products: 
             </tr>
           ))}
         </tbody>
-      </table>
+      </table></div>
       <input type="hidden" name="rows" value={JSON.stringify(filled.map((l) => ({ productId: l.productId, quantity: Number(l.quantity.replace(",", ".")) })))} />
       <div className="actions">
         <button type="button" onClick={() => setLines((ls) => [...ls, { productId: "", quantity: "" }])}>Satır ekle</button>

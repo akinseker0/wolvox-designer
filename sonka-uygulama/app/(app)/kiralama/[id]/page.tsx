@@ -50,7 +50,7 @@ export default async function KiralamaDetay({ params, searchParams }: { params: 
         <Stat label="Geciken" value={tl(v.overdueSum)} color="red" />
         <Stat label="Sıradaki bakım" value={fmtDate(v.maint)} color="orange" />
       </div>
-      <div className="quote-view" style={{ gridTemplateColumns: "1fr minmax(280px, 400px)" }}>
+      <div className="quote-view qv-side-w">
         <div>
           <Card title="Sözleşme">
             <div className="grid g2 small">

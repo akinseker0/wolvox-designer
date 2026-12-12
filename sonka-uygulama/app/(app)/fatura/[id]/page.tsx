@@ -42,7 +42,7 @@ export default async function FaturaDetay({ params }: { params: Promise<{ id: st
         {inv.status === "SENT" && inv.type !== "IADE" && inv.direction === "GIDEN" && can(me, "invoice.draft", "invoice.issue") ? <Link className="btn" href={`/fatura/yeni?iade=${inv.id}`}>İade faturası oluştur</Link> : null}
         <Link className="btn" href={draft ? "/fatura/taslaklar" : inv.kind === "EFATURA" ? "/fatura/giden" : "/fatura/e-arsiv"}>Listeye dön</Link>
       </PageHead>
-      <div className="quote-view" style={{ gridTemplateColumns: "1fr minmax(280px, 380px)" }}>
+      <div className="quote-view qv-side">
         <div>
           <Card title="Alıcı">
             <div className="grid g2 small">

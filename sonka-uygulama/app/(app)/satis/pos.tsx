@@ -81,7 +81,7 @@ export function SalePos({ action, items, poses, banks, customer }: {
         </div>
         <div className="card">
           {!lines.length ? <div className="empty">Sepet boş. Barkod okutun ya da ürün adını yazın.</div> : (
-            <table className="table">
+            <table className="table stack">
               <thead><tr><th>Ürün / hizmet</th><th>Miktar</th><th>Birim fiyat</th><th>İndirim</th><th className="r">Tutar</th><th /></tr></thead>
               <tbody>
                 {lines.map((l) => (
@@ -91,10 +91,10 @@ export function SalePos({ action, items, poses, banks, customer }: {
                       {l.kind === "P" && l.stock != null && l.stock < l.quantity ? <div className="small neg">Depoda {l.stock.toLocaleString("tr-TR")} var; satış depoyu eksiye düşürür</div> : null}
                       {l.isDevice ? (customer ? <label className="small" style={{ display: "block" }}><input type="checkbox" checked={l.addAsDevice} onChange={(e) => set(l.key, { addAsDevice: e.target.checked })} /> Müşterinin cihazlarına ekle</label> : <div className="small muted">Cihaz olarak eklemek için müşteri seçin</div>) : null}
                     </td>
-                    <td><span className="qty"><button type="button" className="sm" onClick={() => set(l.key, { quantity: Math.max(1, l.quantity - 1) })}>−</button><input type="number" min="0" step="any" value={l.quantity} onChange={(e) => set(l.key, { quantity: Number(e.target.value) })} /><button type="button" className="sm" onClick={() => set(l.key, { quantity: l.quantity + 1 })}>+</button></span></td>
-                    <td><input type="number" min="0" step="0.01" value={l.unitPrice} onChange={(e) => set(l.key, { unitPrice: Number(e.target.value) })} style={{ width: 110 }} /></td>
-                    <td><input type="number" min="0" step="0.01" value={l.discount} onChange={(e) => set(l.key, { discount: Number(e.target.value) || 0 })} style={{ width: 90 }} /></td>
-                    <td className="r">{tl(r2(l.quantity * l.unitPrice - l.discount))}</td>
+                    <td data-label="Miktar"><span className="qty"><button type="button" className="sm" onClick={() => set(l.key, { quantity: Math.max(1, l.quantity - 1) })}>−</button><input type="number" min="0" step="any" value={l.quantity} onChange={(e) => set(l.key, { quantity: Number(e.target.value) })} /><button type="button" className="sm" onClick={() => set(l.key, { quantity: l.quantity + 1 })}>+</button></span></td>
+                    <td data-label="Birim fiyat"><input type="number" min="0" step="0.01" value={l.unitPrice} onChange={(e) => set(l.key, { unitPrice: Number(e.target.value) })} style={{ width: 110 }} /></td>
+                    <td data-label="İndirim"><input type="number" min="0" step="0.01" value={l.discount} onChange={(e) => set(l.key, { discount: Number(e.target.value) || 0 })} style={{ width: 90 }} /></td>
+                    <td className="r" data-label="Tutar">{tl(r2(l.quantity * l.unitPrice - l.discount))}</td>
                     <td><button type="button" className="sm danger" title="Sil" onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}>Sil</button></td>
                   </tr>
                 ))}

@@ -10,20 +10,20 @@ export function RentalItems({ products, initial, form }: { products: P[]; initia
   const set = (i: number, patch: Partial<ItemRow>) => setRows((r) => r.map((x, k) => (k === i ? { ...x, ...patch } : x)));
   return (
     <div className="wide">
-      <table className="table">
+      <table className="table stack">
         <thead><tr><th>Ürün</th><th>Seri no</th><th style={{ width: 80 }}>Adet</th><th /></tr></thead>
         <tbody>
           {rows.map((r, i) => (
             <tr key={i}>
-              <td>
+              <td data-label="Ürün">
                 <select form={form} name="itemProduct" value={r.productId} onChange={(e) => set(i, { productId: e.target.value })}>
                   <option value="">Listede yok, elle yaz</option>
                   {products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                 </select>
                 {!r.productId ? <input form={form} name="itemName" value={r.name} onChange={(e) => set(i, { name: e.target.value })} placeholder="Ürün adı" style={{ marginTop: 4 }} /> : <input form={form} type="hidden" name="itemName" value="" />}
               </td>
-              <td><input form={form} name="itemSerial" value={r.serialNo} onChange={(e) => set(i, { serialNo: e.target.value })} placeholder="İsteğe bağlı" /></td>
-              <td><input form={form} name="itemQty" type="number" min={1} value={r.qty} onChange={(e) => set(i, { qty: Math.max(1, Number(e.target.value) || 1) })} /></td>
+              <td data-label="Seri no"><input form={form} name="itemSerial" value={r.serialNo} onChange={(e) => set(i, { serialNo: e.target.value })} placeholder="İsteğe bağlı" /></td>
+              <td data-label="Adet"><input form={form} name="itemQty" type="number" min={1} value={r.qty} onChange={(e) => set(i, { qty: Math.max(1, Number(e.target.value) || 1) })} /></td>
               <td>{rows.length > 1 ? <button type="button" className="btn sm" onClick={() => setRows((x) => x.filter((_, k) => k !== i))}>Sil</button> : null}</td>
             </tr>
           ))}
