@@ -39,7 +39,7 @@ const CHILDREN: Record<string, MenuChild[]> = {
   invoice: [
     { label: "Kesilecek", href: "/fatura/kesilecek" }, { label: "Taslaklar", href: "/fatura/taslaklar", perms: ["invoice.draft", "invoice.issue"] }, { label: "Giden", href: "/fatura/giden", perms: ["invoice.view", "invoice.issue"] },
     { label: "Gelen", href: "/fatura/gelen", perms: ["invoice.view", "invoice.issue"] }, { label: "e-Arşiv", href: "/fatura/e-arsiv", perms: ["invoice.view", "invoice.issue"] }, { label: "Diğer", href: "/fatura/diger", perms: ["invoice.view", "invoice.manual", "invoice.issue"] },
-    { label: "Yeni fatura", href: "/fatura/yeni", perms: ["invoice.draft", "invoice.issue"] },
+    { label: "Satış faturası", href: "/fatura/yeni", perms: ["invoice.draft", "invoice.issue"] },
     { label: "Alış faturaları", href: "/fatura/alis", perms: ["purchase.manage"] },
   ],
   catalog: [{ label: "Ürün listesi", href: "/urunler" }, { label: "Kategoriler", href: "/urunler/kategoriler" }, { label: "Markalar", href: "/urunler/markalar" }, { label: "Birimler", href: "/urunler/birimler" }, { label: "Hizmetler", href: "/urunler/hizmetler" }, { label: "Dolar kuru", href: "/urunler/doviz-kuru", perms: ["catalog.manage", "fx.manual"] }],
