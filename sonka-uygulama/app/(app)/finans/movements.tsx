@@ -5,7 +5,7 @@ import { PAY_METHOD, Table, Empty } from "@/components/ui";
 
 type Mv = { id: string; createdAt: Date; kind: string; amount: unknown; method: string; note: string | null; refType: string | null; refId: string | null; user?: { name: string } | null };
 
-const refHref = (m: Mv) => (m.refType === "WorkOrder" && m.refId ? `/is-emirleri/${m.refId}` : m.refType === "Cashbox" && m.refId ? `/finans/kasalar/${m.refId}` : null);
+const refHref = (m: Mv) => (m.refType === "WorkOrder" && m.refId ? `/is-emirleri/${m.refId}` : m.refType === "Cheque" && m.refId ? `/finans/cek-senet/${m.refId}` : m.refType === "Cashbox" && m.refId ? `/finans/kasalar/${m.refId}` : null);
 
 /** Kasa / banka hareket tablosu: Tarih, Tür, Tutar, Ödeme, Açıklama */
 export function MovementTable({ rows, sort, base }: { rows: Mv[]; sort: string; base: string }) {

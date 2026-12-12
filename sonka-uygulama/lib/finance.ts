@@ -12,6 +12,7 @@ export const CASHBOX_TYPE: Record<string, string> = { CENTER: "Merkez", TECHNICI
 export const CASH_KIND: Record<string, string> = {
   TAHSILAT: "Tahsilat", TESLIM_CIKIS: "Merkeze teslim", TESLIM_GIRIS: "Gelen teslim", TRANSFER: "Kasa transferi",
   HAKEDIS_ODEME: "Hakediş ödemesi", GIDER: "Gider ödemesi", GELIR: "Diğer gelir", ODESME: "Partner ödeşme", DUZELTME: "Düzeltme", IADE: "İade", PROJE: "Proje gideri", CARI_ODEME: "Cari ödeme",
+  CEK_TAHSIL: "Çek / senet tahsili", CEK_ODEME: "Çek / senet ödemesi",
 };
 
 const TZ = "Europe/Istanbul";

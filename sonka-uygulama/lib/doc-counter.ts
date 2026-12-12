@@ -12,6 +12,8 @@ export const DOC_TYPES = {
   MASRAF_FATURASI: "Masraf faturası",
   CARI_HAREKET: "Cari hareket (açılış, dekont, tahsilat, ödeme)",
   URETIM: "Üretim fişi",
+  CEK_SENET: "Çek / senet (portföy no)",
+  CEK_SENET_BORDRO: "Çek / senet bordrosu",
 } as const;
 export type DocType = keyof typeof DOC_TYPES;
 export const isDocType = (v: string): v is DocType => v in DOC_TYPES;
@@ -26,6 +28,9 @@ export const DEFAULT_COUNTERS: { code: string; docType: DocType; name: string; p
   { code: "MF", docType: "MASRAF_FATURASI", name: "Masraf faturası", prefix: "MF", digits: 5 },
   { code: "CH", docType: "CARI_HAREKET", name: "Cari hareket", prefix: "CH", digits: 5 },
   { code: "UF", docType: "URETIM", name: "Üretim fişi", prefix: "UF", digits: 5 },
+  // Wolvox: SAYAC_CS_19_GEN (evrak) ve SAYAC_CSB_20_GEN (bordro)
+  { code: "CS", docType: "CEK_SENET", name: "Çek / senet", prefix: "CS", digits: 5 },
+  { code: "CSB", docType: "CEK_SENET_BORDRO", name: "Çek / senet bordrosu", prefix: "CSB", digits: 5 },
 ];
 
 export async function ensureCounters(tx: Client) {

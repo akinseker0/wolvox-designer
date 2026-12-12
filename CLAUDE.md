@@ -164,6 +164,7 @@ MSSQL'de `pyodbc`. Ayrıntı ve örnek uygulama: `plugin/.claude/skills/wolvox-i
 | Depo / stok hareketi | `STOK_DEPO`, `STOKHR` | `Warehouse`, `StockLevel`, `StockMovement` | İkisinde de miktar hareketten gelir |
 | Kasa | `KASA`, `KASAHR` | `Cashbox`, `CashMovement`, `CashPeriod` | |
 | Banka | `BANKA_ADI`, `BANKA_HESAP` | `BankAccount`, `PosDevice` | |
+| Çek / senet | `CEK_SENET`, `CEK_SENET_DT`, `CEK_SENET_BORDRO`, `BANKA_CEKSENET` | `Cheque`, `ChequeMovement`, `ChequeBordro`, `ChequeBook` | Cari etkisi `AccountMovement` (refType `Cheque`), para etkisi `CashMovement`; `lib/cheque.ts` |
 | Fatura | `FATURA`, `FATURAHR`, `FATURA_KDV`, `EFATURA_*` | `Invoice` (satırlar `lines` JSON, alıcı bilgisi faturada saklı), `GibTaxpayer` | e-Fatura bağlantısı kullanıcının programıyla gelecek |
 | Servis fişi | `SERVIS`, `SERVISHR`, `SERVIS_ISLEM`, `SERVIS_FIS_PERSONEL`, `CARI_SERVIS` | `WorkOrder`, `WorkOrderItem`, `WorkOrderEvent`, `CustomerDevice`, `Earning` | Sonka'nın çekirdeği iş emri |
 | Servis sözleşmesi | `SERVIS_SOZLESME`, `SERVIS_SOZLESME_URUN` | `RentalContract`, `MaintenanceReminder` | Birebir değil |

@@ -78,6 +78,8 @@ export const PERM_GROUPS: PermGroup[] = [
     { key: "finance.receivables", label: "Müşteri alacakları" },
     { key: "cari.view", label: "Cari hesaplar", desc: "Müşteri ve tedarikçi bakiyeleri, cari ekstre" },
     { key: "cari.manage", label: "Cari hareket gir", desc: "Açılış bakiyesi, borç / alacak dekontu, cari tahsilat ve tedarikçiye ödeme" },
+    { key: "ceksenet.view", label: "Çek / senet", desc: "Portföy, bankadaki ve ödenecek çek / senetler, bordrolar" },
+    { key: "ceksenet.manage", label: "Çek / senet işlemi", desc: "Müşteriden çek / senet al, satıcıya kendi çekimizi ver, ciro, takas, tahsil, ödeme, iade, protesto" },
     { key: "finance.payLink", label: "Online ödeme linki gönder" },
     { key: "finance.reports", label: "Raporlar", desc: "Günlük kasa, kâr/zarar, partner özeti, teknisyen performansı" },
     { key: "finance.incomeExpense", label: "Gelir / gider tablosu" },

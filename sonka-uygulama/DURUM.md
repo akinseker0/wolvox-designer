@@ -492,3 +492,24 @@ Plan: `planlar/wolvox-uyarlama-plani.md`. Wolvox'un CARIHR mantığı: bakiye sa
   Cari bölümü: 2 tedarikçi (biri hem müşteri), açılış bakiyeleri, borç dekontu, cari tahsilat, tedarikçiye nakit ödeme; belgelerin cari satırları.
 - Linux'ta (root dahil) denendi: ilk kurulum, giriş, sayfalar, Ctrl+C ile kapatma, yeniden açılış, açık kalan veritabanını yeniden kullanma, `--sifirla`.
   **Windows'ta henüz denenmedi.**
+
+## Çek / senet, Wolvox uyarlaması (2026-12-12)
+
+- Yeni tablolar (`prisma/sql/`): `Cheque` (Wolvox `CEK_SENET`), `ChequeMovement` (`CEK_SENET_DT`), `ChequeBordro` (`CEK_SENET_BORDRO`), `ChequeBook` (`BANKA_CEKSENET`).
+  Evrak türleri Wolvox'taki dört tür: müşteri çeki, müşteri senedi, kendi çekimiz, kendi senedimiz (`EVRAK_TURU` 1-4).
+- Akışlar Wolvox'un hareket formundaki geçişlerle aynı: müşteriden portföye; portföyden kasaya tahsil, takasa, banka kredisine, satıcıya ciro, müşteriye iade;
+  takastan / krediden tahsil ya da portföye iade; cirodan iade; kendi evrakımız "ödenmedi"den kasadan / bankadan ödendi ya da satıcıdan iade alındı;
+  kısmi ödeme (kalan sıfırlanınca evrak kapanır); karşılıksız / protesto işareti ve masrafı. Son işlemi geri al (Wolvox Shift+F3) ve evrak silme
+  (yalnız işlem görmemişse). Yalnız işlem görmemiş portföydeki / ödenmemiş evrak düzeltilir. Aynı türde, aynı bankada aynı numara ikinci kez kaydedilmez.
+- Bakiye saklanmaz: müşteri evrakı girişi müşteriye alacak, kendi evrakımız satıcıya borç; ciro satıcıya borç, cirodan iade alacak; müşteriye iade borç,
+  satıcıdan iade alacak (`lib/cari-core.ts`, refType `Cheque`, "Belgelerden yeniden yaz" ve tutarlılık kontrolüne dahil). Tahsil ve ödeme yalnız kasa / banka hareketi yazar
+  (`CEK_TAHSIL`, `CEK_ODEME`); geri almada ters kayıt (`IADE`), kasa izi kalır.
+- Ekranlar: Finans > Çek / senet (`/finans/cek-senet`): özet, süzgeçli liste, seçilenlere toplu işlem (durum bordrosu), Excel; yeni giriş bordrosu
+  (tek cari, satır ekleme, toplu giriş: adet / ilk vade / vade artışı / tutar / ilk numara); evrak kartı (hareketler, cari etkisi, kasa hareketleri, işlemler);
+  bordrolar; çek defterleri (sıradaki yaprak kendi çekimize verilir). Cari ekstresinde satırlar evrağa bağlanır. Yetkiler `ceksenet.view`, `ceksenet.manage`.
+  Belge numaraları: `CS` (portföy no, Wolvox `SAYAC_CS`), `CSB` (bordro, Wolvox `SAYAC_CSB`).
+- **Doğrulanmadı:** Wolvox `EVRAK_DURUMU` / `BANKA_DURUMU` kodlarının tam eşleşmesi (çıkarım, `lib/cheque.ts`); banka kredisinin kredi hesabı muhasebesi (burada yok);
+  protesto masrafının cariye yazılışı; kısmi ödemesi olan evrakın ciro / bankaya verilmesinin yasaklanması (Sonka kuralı).
+- Demo: 5 müşteriden ve 2 tedarikçiyle 13 evrak; takastan tahsil, portföyde, ciro edilmiş, kısmi ödenmiş senet, karşılıksız çıkıp protesto edilip iade edilmiş,
+  kredide, kasaya tahsil, toplu takas bordrosu, defterden kesilmiş iki kendi çekimiz (biri ödendi), ödenmemiş kendi senedimiz.
+- Yapılmadı: döviz çek / senet ve havuz, teminat çek / senetleri, şube transferi, kara liste (cari kartında alan yok), çek / senet yazdırma.

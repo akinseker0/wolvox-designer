@@ -14,6 +14,7 @@ import { quoteCalc } from "../lib/quoteCalc";
 import { postPurchaseCore } from "../lib/purchase";
 import { backfillPurchaseCosts } from "../lib/stock-cost";
 import { cancelProductionCore, planProduction, postProductionCore } from "../lib/production";
+import { bulkMove, enterBordro, moveCheque, type ChequeDocType, type MoveInput } from "../lib/cheque";
 
 const db = new PrismaClient();
 const GUN = 86400000;
@@ -37,6 +38,7 @@ async function main() {
   await maliyet();
   await servis();
   await uretim();
+  await cekSenet();
 }
 
 /** Temel demo: müşteriler, ürünler, stok, iş emirleri, satışlar, tahsilatlar, teklifler, bakım. İş emri varsa atlanır. */
@@ -551,4 +553,85 @@ async function uretim() {
     await db.stockMovement.updateMany({ where: { refType: "Production", refId: iptal.id, id: { notIn: once.map((m) => m.id) } }, data: { createdAt: iptalAni } });
   }
   await uret(kitRecete.id, 3, 0, gun(-4, 15), "Kurulum ekibi için");
+}
+
+/** [WOLVOX] Çek / senet örnekleri: müşteri çek ve senetleri (portföyde, takasta, kredide, tahsil edilmiş, ciro edilmiş,
+ *  kısmi ödenmiş, karşılıksız çıkıp iade edilmiş), satıcıya verilen kendi çek ve senetlerimiz (biri ödendi), bir çek defteri
+ *  ve toplu takas bordrosu. Hepsi uygulamanın kullandığı lib/cheque.ts çekirdeğiyle yazılır; cari ve kasa satırları oradan doğar.
+ *  Evrak varsa atlanır. Banka adları ve numaralar uydurmadır. */
+async function cekSenet() {
+  if (await db.cheque.count()) return;
+  await ensureCounters(db);
+  const admin = await db.user.findFirstOrThrow({ where: { role: { code: "SUPERADMIN" } }, orderBy: { createdAt: "asc" } });
+  const kasa = await db.cashbox.findFirst({ where: { type: "CENTER" } });
+  const banka = await db.bankAccount.findFirst({ orderBy: [{ isDefault: "desc" }, { name: "asc" }] });
+  const ted1 = await db.customer.findFirst({ where: { name: "Akuamax Filtre Tedarik Ltd. Şti." } });
+  const ted2 = await db.customer.findFirst({ where: { name: "Saflık Yedek Parça" } });
+  const mus = await db.customer.findMany({ where: { partnerId: null, isSupplier: false, deletedAt: null }, orderBy: { customerNo: "asc" }, skip: 1, take: 5, select: { id: true, name: true } });
+  if (!kasa || !banka || !ted1 || !ted2 || mus.length < 5) { console.log("Çek / senet örnekleri: kasa, banka, tedarikçi ya da müşteri yok, atlandı"); return; }
+  const [A, B, C, D, E] = mus;
+  const uid = admin.id;
+
+  const giris = async (docType: ChequeDocType, customerId: string, at: Date, items: { serialNo?: string; due: number; amount: number; drawerBank?: string; drawerBranch?: string; placeOfIssue?: string; guarantor?: string; note?: string }[], extra: { bankAccountId?: string; chequeBookId?: string; note?: string } = {}) => {
+    const r = await db.$transaction((tx) => enterBordro(tx, { docType, customerId, date: at, note: extra.note ?? null, bankAccountId: extra.bankAccountId ?? null, chequeBookId: extra.chequeBookId ?? null, userId: uid, items: items.map((i) => ({ serialNo: i.serialNo, dueDate: gun(i.due, 0), amount: i.amount, drawerBank: i.drawerBank, drawerBranch: i.drawerBranch, placeOfIssue: i.placeOfIssue, guarantor: i.guarantor, note: i.note })) }));
+    await db.chequeBordro.update({ where: { id: r.bordroId }, data: { createdAt: at } });
+    await db.cheque.updateMany({ where: { id: { in: r.chequeIds } }, data: { createdAt: at } });
+    return r.chequeIds;
+  };
+  // İşlemin kasa hareketini de işlem tarihine çeker (demo geçmişi okunaklı olsun)
+  const islem = async (chequeId: string, kind: MoveInput["kind"], at: Date, o: Partial<MoveInput> = {}) => {
+    const mv = await db.$transaction((tx) => moveCheque(tx, { chequeId, kind, date: at, userId: uid, ...o }));
+    await db.chequeMovement.update({ where: { id: mv.id }, data: { createdAt: at } });
+    if (mv.cashMovementId) await db.cashMovement.update({ where: { id: mv.cashMovementId }, data: { createdAt: at } });
+  };
+
+  // 1. Müşteri A'dan üç çek: biri takastan tahsil edildi, biri portföyde, biri Akuamax'a ciro edildi
+  const [a1, , a3] = await giris("MUSTERI_CEKI", A.id, gun(-30, 11), [
+    { serialNo: "0012451", due: -5, amount: 4000, drawerBank: "Örnek Katılım Bankası", drawerBranch: "Merkez", placeOfIssue: "İstanbul" },
+    { serialNo: "0012452", due: 25, amount: 4000, drawerBank: "Örnek Katılım Bankası", drawerBranch: "Merkez", placeOfIssue: "İstanbul" },
+    { serialNo: "0012453", due: 55, amount: 4000, drawerBank: "Örnek Katılım Bankası", drawerBranch: "Merkez", placeOfIssue: "İstanbul" },
+  ], { note: "Cihaz bedeli, 3 çek" });
+  await islem(a1, "TAKAS", gun(-12, 10), { bankAccountId: banka.id });
+  await islem(a1, "TAHSIL_BANKA", gun(-4, 15));
+  await islem(a3, "CIRO", gun(-8, 14), { customerId: ted1.id, note: "Filtre alımı karşılığı" });
+
+  // 2. Müşteri B'den iki taksit senedi: vadesi geçen birinden kısmi nakit alındı, öteki portföyde
+  const [b1] = await giris("MUSTERI_SENEDI", B.id, gun(-40, 10), [
+    { serialNo: "S-2026-018", due: -3, amount: 2500, placeOfIssue: "Kocaeli", guarantor: "Demo Kefil" },
+    { serialNo: "S-2026-019", due: 27, amount: 2500, placeOfIssue: "Kocaeli", guarantor: "Demo Kefil" },
+  ], { note: "Taksitli satış senetleri" });
+  await islem(b1, "KISMI", gun(-2, 16), { cashboxId: kasa.id, amount: 1000, note: "Kalanı hafta sonu" });
+
+  // 3. Müşteri C'nin çeki karşılıksız çıktı: takastan döndü, protesto edildi, müşteriye iade edildi (cari yeniden borçlandı)
+  const [c1] = await giris("MUSTERI_CEKI", C.id, gun(-35, 12), [{ serialNo: "4478210", due: -8, amount: 7500, drawerBank: "Örnek Ticaret Bankası", drawerBranch: "Sanayi", placeOfIssue: "Bursa" }]);
+  await islem(c1, "TAKAS", gun(-15, 10), { bankAccountId: banka.id });
+  await islem(c1, "BANKADAN_IADE", gun(-7, 11), { note: "Karşılıksız" });
+  await islem(c1, "PROTESTO", gun(-6, 10), { cost: 150 });
+  await islem(c1, "MUSTERIYE_IADE", gun(-5, 14), { note: "Karşılıksız çek iade edildi" });
+
+  // 4. Müşteri D'nin çeki banka kredisine (teminata) verildi
+  const [d1] = await giris("MUSTERI_CEKI", D.id, gun(-20, 10), [{ serialNo: "7781002", due: 40, amount: 3200, drawerBank: "Örnek Ticaret Bankası", drawerBranch: "Çarşı" }]);
+  await islem(d1, "KREDI", gun(-10, 11), { bankAccountId: banka.id });
+
+  // 5. Müşteri A'dan vadesi gelen bir çek kasaya tahsil edildi
+  const [a5] = await giris("MUSTERI_CEKI", A.id, gun(-25, 10), [{ serialNo: "0012440", due: -2, amount: 1800, drawerBank: "Örnek Katılım Bankası", drawerBranch: "Merkez" }]);
+  await islem(a5, "TAHSIL_KASA", gun(-2, 11), { cashboxId: kasa.id });
+
+  // 6. Müşteri E'nin iki çeki listeden toplu olarak takasa verildi (durum bordrosu)
+  const e = await giris("MUSTERI_CEKI", E.id, gun(-18, 10), [
+    { serialNo: "3300157", due: 10, amount: 2750, drawerBank: "Örnek Kalkınma Bankası" },
+    { serialNo: "3300158", due: 20, amount: 2750, drawerBank: "Örnek Kalkınma Bankası" },
+  ]);
+  const b = await db.$transaction((tx) => bulkMove(tx, { chequeIds: e, kind: "TAKAS", date: gun(-1, 10), bankAccountId: banka.id, userId: uid, note: "Vadesi yaklaşanlar takasa" }));
+  await db.chequeBordro.update({ where: { id: b.id }, data: { createdAt: gun(-1, 10) } });
+
+  // 7. Kendi çeklerimiz: defterden iki yaprak Saflık'a verildi, vadesi gelen bankadan ödendi
+  const defter = await db.chequeBook.create({ data: { bankAccountId: banka.id, name: "Vadesiz hesap çek defteri", prefix: "D", digits: 6, startNo: 100, endNo: 124, nextNo: 100, createdAt: gun(-60) } });
+  const [k1] = await giris("KENDI_CEKI", ted2.id, gun(-20, 15), [{ due: -1, amount: 3000 }, { due: 29, amount: 3000 }], { chequeBookId: defter.id, note: "Yedek parça borcuna" });
+  await islem(k1, "ODENDI_BANKA", gun(-1, 12), { bankAccountId: banka.id });
+
+  // 8. Kendi senedimiz Akuamax'a verildi, ödenmedi
+  await giris("KENDI_SENEDI", ted1.id, gun(-10, 16), [{ serialNo: "KS-0001", due: 60, amount: 5000, placeOfIssue: "İstanbul", note: "Cihaz alımı vadeli" }]);
+
+  console.log(`Çek / senet örnekleri: ${await db.cheque.count()} evrak, ${await db.chequeBordro.count()} bordro, 1 çek defteri`);
 }

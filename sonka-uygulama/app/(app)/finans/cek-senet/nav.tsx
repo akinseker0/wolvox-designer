@@ -1,0 +1,20 @@
+import { SubTabs } from "@/components/ui";
+import { finTabs } from "@/lib/finance";
+import type { CurrentUser } from "@/lib/auth";
+
+const ITEMS: [string, string][] = [["/finans/cek-senet", "Evraklar"], ["/finans/cek-senet/yeni", "Yeni giriş bordrosu"], ["/finans/cek-senet/bordrolar", "Bordrolar"], ["/finans/cek-senet/defterler", "Çek defterleri"]];
+
+/** Finans sekmeleri + çek/senet alt sekmeleri. */
+export function CekSenetNav({ u, active }: { u: CurrentUser; active: string }) {
+  return (
+    <>
+      <SubTabs items={finTabs(u)} active="/finans/cek-senet" />
+      <SubTabs items={ITEMS} active={active} />
+    </>
+  );
+}
+
+/** Durum rozetinin rengi: işlem bekleyen sarı, bankada / ciroda düz, iade kırmızı, kapanmış yeşil. */
+export const statusBadge = (s: string) => (s === "PORTFOY" || s === "ODENMEDI" ? "warn" : s === "TAKAS" || s === "KREDI" || s === "CIRO" ? undefined : s === "IADE" || s === "IADE_ALINDI" ? "bad" : "ok");
+
+export const BORDRO_KIND: Record<string, string> = { GIRIS_MUSTERI: "Müşteriden giriş", GIRIS_KENDI: "Satıcıya verilen", DURUM: "Durum değişikliği" };
