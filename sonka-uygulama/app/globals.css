@@ -20,7 +20,7 @@
   --panel: #FFFFFF;         /* surface-container-lowest: kart, menü, üst çubuk */
   --panel-2: #E9F5FF;       /* surface-container-low: üzerine gelince, tablo başlığı, sekme şeridi */
   --panel-3: #DDF1FF;       /* surface-container */
-  --text: #0A1E28; --muted: #41474F; --faint: #717880;
+  --text: #0A1E28; --muted: #41474F; --faint: #666D75;
   --line: #C1C7D0;          /* outline-variant */
   --line-2: #DDE3ED;        /* satır ayraçları */
   --accent: #00436B; --accent-hover: #005B8F; --on-accent: #FFFFFF;
@@ -88,10 +88,11 @@ body.skin-RENKLI {
   --side: #00304D; --side-text: rgba(224, 241, 255, .78); --side-hover: rgba(255, 255, 255, .08);
   --side-active: #FFFFFF; --side-active-text: #00436B; --side-active-line: transparent;
   --tabs-bg: #E3EEFF;
-  --t-blue: #0061A4; --t-aqua: #00838F; --t-green: #1E8A5B; --t-yellow: #C27400; --t-orange: #D2560F; --t-red: #C62828; --t-purple: #6A4FC9;
+  --t-blue: #0061A4; --t-aqua: #00838F; --t-green: #1A7A50; --t-yellow: #A86400; --t-orange: #BF4E0D; --t-red: #C62828; --t-purple: #6A4FC9;
 }
 
 html { font-size: 15px; }
+html:has(body.skin-MODERN) { color-scheme: dark; background: #02151F; }
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; }
 body { font-family: var(--font-body); font-size: 14px; line-height: 20px; color: var(--text); background: var(--bg); -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
@@ -209,9 +210,9 @@ table { width: 100%; border-collapse: collapse; background: transparent; }
 th, td { text-align: left; vertical-align: middle; }
 th { font-size: 12px; line-height: 16px; font-weight: 500; letter-spacing: .2px; color: var(--muted); padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--panel-2); white-space: nowrap; }
 td { font-size: 13.5px; line-height: 20px; padding: 8px 16px; border-bottom: 1px solid var(--line-2); height: 44px; color: var(--text); }
-tbody tr:last-child td { border-bottom: 0; }
+.app-shell tbody tr:last-child td, .main tbody tr:last-child td { border-bottom: 0; }
 tbody tr:hover td { background: var(--panel-2); }
-tfoot td { background: var(--panel-2); border-top: 1px solid var(--line); border-bottom: 0; font-weight: 600; }
+.app-shell tfoot td, .main tfoot td { background: var(--panel-2); border-top: 1px solid var(--line); border-bottom: 0; font-weight: 600; }
 td.r, th.r { text-align: right; }
 td.r { font-family: var(--font-mono); font-size: 13px; font-variant-numeric: tabular-nums; }
 .tbl-wrap { overflow-x: auto; margin: 0 -20px; border-top: 1px solid var(--line); }
@@ -446,11 +447,17 @@ table[data-sort] > thead th[aria-sort="descending"]::after { content: " ▼"; fo
 .wo-view.klasik .grid.g2, .wo-view.klasik .grid.g3 { grid-template-columns: 1fr; }
 
 /* Yazdırılabilir satış fişi: her temada kâğıt gibi beyaz */
+/* Belgeler (fatura ve teklif PDF'i, servis formu, satış fişi): uygulama görünümünden etkilenmez */
+.qpdf th, .sf th, .fis th { font-size: 12px; line-height: normal; font-weight: 700; text-transform: uppercase; letter-spacing: 0; color: inherit; }
+.qpdf td, .sf td, .fis td { font-size: 13.125px; line-height: inherit; color: inherit; height: 41px; }
+.qpdf td.r, .sf td.r, .fis td.r { font-family: inherit; font-size: inherit; }
+.qpdf h1, .sf h1, .fis h1, .qpdf h2, .sf h2, .fis h2 { font-family: inherit; letter-spacing: normal; line-height: normal; }
 .sf { max-width: 800px; margin: 20px auto; background: #fff; color: #000; padding: 24px; font-size: 13px; color-scheme: light; }
 .sf header { display: flex; justify-content: space-between; border-bottom: 2px solid #000; padding-bottom: 8px; margin-bottom: 12px; }
 .sf h1 { margin: 0; font-size: 20px; color: #000; } .sf h2 { margin: 0; color: #000; }
 .sf table { width: 100%; border-collapse: collapse; margin-bottom: 12px; background: #fff; }
-.sf th, .sf td { border: 1px solid #000; padding: 5px 6px; text-align: left; background: #fff; color: #000; height: auto; font-family: inherit; letter-spacing: 0; }
+.sf th, .sf td { border: 1px solid #000; padding: 5px 6px; text-align: left; color: #000; }
+.sf th { background: #f8fafc; }
 .sf .items td:nth-child(n+3), .sf tfoot td { text-align: right; }
 .sf .box { border: 1px solid #000; min-height: 60px; padding: 6px; margin-bottom: 10px; }
 .sf .sign { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 24px; }
@@ -465,8 +472,8 @@ body.skin-RENKLI .nav-link:hover { color: #FFFFFF; }
 body.skin-RENKLI .nav-link[data-active]:hover { color: var(--side-active-text); background: var(--side-active); }
 body.skin-RENKLI .nav-link[data-active] { color: var(--side-active-text); box-shadow: 0 4px 14px -6px rgba(0, 0, 0, .45); }
 body.skin-RENKLI .nav-link .ni { width: 26px; height: 26px; border-radius: var(--r); color: #FFFFFF; }
-body.skin-RENKLI .ni.h-b { background: #2E7BD6; } body.skin-RENKLI .ni.h-g { background: #1E8A5B; }
-body.skin-RENKLI .ni.h-a { background: #C27400; } body.skin-RENKLI .ni.h-r { background: #C62828; }
+body.skin-RENKLI .ni.h-b { background: #2E7BD6; } body.skin-RENKLI .ni.h-g { background: #1A7A50; }
+body.skin-RENKLI .ni.h-a { background: #A86400; } body.skin-RENKLI .ni.h-r { background: #C62828; }
 body.skin-RENKLI .ni.h-v { background: #6A4FC9; } body.skin-RENKLI .ni.h-c { background: #00838F; }
 body.skin-RENKLI .nav-link .nc { background: rgba(255, 255, 255, .16); color: #FFFFFF; }
 body.skin-RENKLI .nav-link[data-active] .nc { background: var(--accent-2); color: var(--on-accent-2); }
@@ -486,6 +493,7 @@ body.skin-RENKLI th { background: var(--accent-2); color: var(--on-accent-2); }
 body.skin-RENKLI .stat-tile { background: var(--tile, var(--accent)); border-color: transparent; color: #FFFFFF; }
 body.skin-RENKLI .stat-tile .l { color: rgba(255, 255, 255, .88); }
 body.skin-RENKLI .stat-tile .v { color: #FFFFFF; }
+body.skin-RENKLI .stat-tile .muted, body.skin-RENKLI .stat-tile .neg, body.skin-RENKLI .stat-tile .pos { color: rgba(255, 255, 255, .85); }
 body.skin-RENKLI .stat-tile .ti { width: 32px; height: 32px; margin: -6px -6px 0 0; border-radius: var(--r); background: rgba(255, 255, 255, .18); color: #FFFFFF; }
 body.skin-RENKLI a.stat-tile:hover { background: var(--tile, var(--accent)); filter: brightness(1.07); }
 body.skin-RENKLI .tabs a.on, body.skin-RENKLI .pills a.on, body.skin-RENKLI .seg button.on, body.skin-RENKLI .seg a.on { background: var(--accent); border-color: var(--accent); color: #FFFFFF; }
@@ -496,7 +504,38 @@ body.skin-RENKLI .btn.primary:hover, body.skin-RENKLI button.primary:hover { fil
 @media print {
   .app-sidebar, .app-header, .open-tabs, .app-footer, .noprint, .imp { display: none !important; }
   .app-shell { display: block; } .content { padding: 0; max-width: none; }
+  /* Karanlık ve renkli görünümde de kâğıda açık temanın renkleriyle basılır */
+  body.skin-MODERN, body.skin-RENKLI {
+    color-scheme: light;
+    --bg: #F5FAFF;
+    --panel: #FFFFFF;
+    --panel-2: #E9F5FF;
+    --panel-3: #DDF1FF;
+    --text: #0A1E28; --muted: #41474F; --faint: #666D75;
+    --line: #C1C7D0;
+    --line-2: #DDE3ED;
+    --accent: #00436B; --accent-hover: #005B8F; --on-accent: #FFFFFF;
+    --accent-2: #E0F1FF; --on-accent-2: #00436B;
+    --secondary: #006972; --secondary-c: #CFF6FA; --on-secondary-c: #00474E;
+    --tertiary: #005869; --tertiary-c: #D2EFF7; --on-tertiary-c: #003C48;
+    --ok: #1E6B4B; --ok-c: #D8F3E5; --on-ok-c: #0F452E;
+    --warn: #925400; --warn-c: #FDEBD0; --on-warn-c: #5C3300;
+    --bad: #BA1A1A; --bad-c: #FFDAD6; --on-bad-c: #93000A;
+    --neutral-c: #DDE3ED; --on-neutral-c: #41474F;
+    --violet: #5B4BA8; --violet-c: #E8E2FF; --on-violet-c: #2F2275;
+    --shadow-pop: 0 12px 32px -12px rgba(10, 30, 40, .28);
+    --backdrop: rgba(10, 30, 40, .45);
+    --t-orange: #A0400B;
+    --head: #FFFFFF; --side: #FFFFFF; --tabs-bg: #FFFFFF;
+    --t-blue: #00436B; --t-aqua: #005869; --t-green: #1E6B4B; --t-yellow: #925400; --t-red: #BA1A1A; --t-purple: #5B4BA8; --t-orange: #A0400B;
+  }
+  html:has(body.skin-MODERN) { color-scheme: light; background: #fff; }
   body, body[class] { background: #fff !important; color: #000 !important; color-scheme: light; }
-  .card { border: 0; box-shadow: none; background: #fff; }
+  .card, body.skin-RENKLI .card { border: 0; box-shadow: none; background: #fff; }
+  body.skin-RENKLI .stat-tile { background: #fff; border: 1px solid var(--line); color: var(--text); filter: none; }
+  body.skin-RENKLI .stat-tile .l, body.skin-RENKLI .stat-tile .muted { color: var(--muted); }
+  body.skin-RENKLI .stat-tile .v { color: var(--text); }
+  body.skin-RENKLI .stat-tile .ti { background: transparent; color: var(--tile); }
+  body.skin-RENKLI th { background: var(--panel-2); color: var(--muted); }
   .sf { margin: 0; padding: 0; }
 }
