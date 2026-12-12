@@ -61,7 +61,7 @@ export default async function Entegrasyonlar() {
             <div style={{ marginTop: 12 }}>
               <h3>Son online ödemeler</h3>
               {payments.length === 0 ? <p className="small muted">Henüz yok.</p> : (
-                <table className="table"><thead><tr><th>Zaman</th><th>Müşteri</th><th>Sağlayıcı</th><th className="r">Tutar</th><th>Durum</th><th>Ödeme no</th></tr></thead><tbody>
+                <div className="tscroll"><table className="table"><thead><tr><th>Zaman</th><th>Müşteri</th><th>Sağlayıcı</th><th className="r">Tutar</th><th>Durum</th><th>Ödeme no</th></tr></thead><tbody>
                   {payments.map((a) => (
                     <tr key={a.id}>
                       <td><Link href={`/finans/odeme-linki/${a.link.id}`}>{a.createdAt.toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", dateStyle: "short", timeStyle: "short" })}</Link></td>
@@ -69,7 +69,7 @@ export default async function Entegrasyonlar() {
                       <td>{PAY_STATUS[a.status]}{a.testMode ? " · TEST" : ""}</td><td className="small">{a.providerPaymentNo ?? a.failReason ?? ""}</td>
                     </tr>
                   ))}
-                </tbody></table>
+                </tbody></table></div>
               )}
             </div>
           ) : null}

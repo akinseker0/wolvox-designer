@@ -35,7 +35,7 @@ export default async function AlisDetay({ params }: { params: Promise<{ id: stri
         {inv.customerId ? <Link className="btn" href={`/musteriler/${inv.customerId}/cari`}>Cari ekstre</Link> : null}
         <Link className="btn" href="/fatura/alis">Listeye dön</Link>
       </PageHead>
-      <div className="quote-view" style={{ gridTemplateColumns: "1fr minmax(280px, 380px)" }}>
+      <div className="quote-view qv-side">
         <div>
           <Card title="Belge">
             <div className="grid g2 small">

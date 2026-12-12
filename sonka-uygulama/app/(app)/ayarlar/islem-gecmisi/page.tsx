@@ -104,8 +104,8 @@ export default async function IslemGecmisi({ searchParams }: { searchParams: Pro
                     <div>IP: {r.ip ?? "—"} · Cihaz: <span title={r.userAgent ?? ""}>{device(r.userAgent)}</span> · Sayfa: {r.path ?? "—"}</div>
                     {r.entityId ? <div>Kayıt id: {r.entityId} · <Link href={`/ayarlar/islem-gecmisi?tur=${r.entityType}&kayit=${r.entityId}`}>Bu kaydın tüm geçmişi</Link></div> : null}
                     {ch.length ? (
-                      <table style={{ marginTop: 6 }}><thead><tr><th>Alan</th><th>Önce</th><th>Sonra</th></tr></thead>
-                        <tbody>{ch.map((c, i) => <tr key={i}><td>{c.label ?? c.field}</td><td>{show(c.before)}</td><td>{show(c.after)}</td></tr>)}</tbody></table>
+                      <div className="tscroll"><table style={{ marginTop: 6 }}><thead><tr><th>Alan</th><th>Önce</th><th>Sonra</th></tr></thead>
+                        <tbody>{ch.map((c, i) => <tr key={i}><td>{c.label ?? c.field}</td><td>{show(c.before)}</td><td>{show(c.after)}</td></tr>)}</tbody></table></div>
                     ) : null}
                   </div>
                 </details>
