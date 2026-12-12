@@ -21,7 +21,7 @@ export const GUIDE: GuideTopic[] = [
       ] },
       { id: "sekmeler", title: "Açık sayfa sekmeleri ve görünüm", text: [
         "Açtığınız sayfalar üstte sekme olarak kalır (en çok 15). Sekmeler tarayıcınızda saklanır.",
-        "Üst çubuktaki görünüm seçiciyle Klasik, Modern ya da Renkli görünüme geçebilirsiniz.",
+        "Üst çubuktaki görünüm seçiciyle Açık, Karanlık ya da Renkli görünüme geçebilirsiniz.",
         "Kitap simgesi açık olan sayfanın kılavuz bölümünü açar; oradan \"Sayfaya dön\" ile geri gelirsiniz.",
       ] },
       { id: "yetki", title: "Neden bazı menüleri görmüyorum?", text: [

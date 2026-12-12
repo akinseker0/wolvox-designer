@@ -51,7 +51,7 @@ export function BulkWo({ techs, users, meId, companyName }: { techs: { id: strin
       {err ? <p className="msg err">{err}</p> : null}
       {pending ? <p className="small muted">Satırlar kontrol ediliyor…</p> : null}
       {prev && firms.length ? (
-        <div className="card" style={{ background: "#fff8db", margin: "10px 0" }}>
+        <div className="card" style={{ background: "var(--warn-c)", color: "var(--on-warn-c)", margin: "10px 0" }}>
           <b>Firma eşleştirme</b>
           <p className="small muted">Bu firma adları tanımlı partnerlerle eşleşmedi. Her biri için bir partner ya da kendi müşterimiz seçin. Kayıtlı müşterilerde firma değişmez.</p>
           {firms.map((f) => (
@@ -67,19 +67,19 @@ export function BulkWo({ techs, users, meId, companyName }: { techs: { id: strin
       ) : null}
       {rows.length && prev ? (
         <>
-          <p className="small">{rows.length} satır · {newCount} yeni müşteri açılacak{bad ? <> · <b style={{ color: "#b42318" }}>{bad} satırda sorun var</b></> : null}</p>
+          <p className="small">{rows.length} satır · {newCount} yeni müşteri açılacak{bad ? <> · <b style={{ color: "var(--bad)" }}>{bad} satırda sorun var</b></> : null}</p>
           <div style={{ maxHeight: 420, overflow: "auto", margin: "10px 0" }}>
             <table><thead><tr><th>#</th><th>Adı Soyadı</th><th>Telefon</th><th>Müşteri</th><th>İlçe / il</th><th>Hizmet</th><th>Planlanan</th><th>Firma</th><th>Sorun</th></tr></thead>
               <tbody>{rows.slice(0, 500).map((r, i) => {
                 const p = prev.rows[i];
                 return (
-                  <tr key={i} style={p?.errors.length ? { background: "rgba(220,38,38,.08)" } : undefined}>
+                  <tr key={i} style={p?.errors.length ? { background: "var(--bad-c)" } : undefined}>
                     <td>{i + 1}</td><td>{r.ad}</td><td>{r.tel}</td>
                     <td>{p?.customer ? <span className="small">Kayıtlı: {p.customer}</span> : <span className="small muted">Yeni</span>}</td>
                     <td>{r.ilce} / {r.il}</td>
-                    <td>{p?.service ?? <span style={{ color: "#b42318" }}>{r.hizmet || "—"}</span>}</td>
+                    <td>{p?.service ?? <span style={{ color: "var(--bad)" }}>{r.hizmet || "—"}</span>}</td>
                     <td>{p?.date ?? r.tarih}</td>
-                    <td style={r.firma && !p?.firmMatched ? { background: "#fde68a" } : undefined}>{r.firma || "—"}</td>
+                    <td style={r.firma && !p?.firmMatched ? { background: "var(--warn-c)" } : undefined}>{r.firma || "—"}</td>
                     <td className="small">{p?.errors.join("; ")}</td>
                   </tr>
                 );
