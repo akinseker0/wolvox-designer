@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { tl } from "@/lib/format";
 import { cashboxBalances } from "@/lib/ledger";
 import { PageHead, Card, Table, Badge } from "@/components/ui";
-import { Submit } from "@/components/client";
+import { Submit, PasswordInput } from "@/components/client";
 import { deleteUser, setUserPassword, toggleUserActive } from "@/app/actions/settings";
 import { impersonateUser } from "@/app/actions/auth";
 
@@ -47,14 +47,14 @@ export default async function Kullanicilar({ searchParams }: { searchParams: Pro
                   )}
                 </td>
                 <td className="actions">
-                  {!self && !isSuper && u.isActive ? <form action={impersonateUser}><input type="hidden" name="id" value={u.id} /><Submit className="sm">Bu kullanıcı olarak giriş yap</Submit></form> : null}
+                  {!self && !isSuper && u.isActive && me.isSuper ? <form action={impersonateUser}><input type="hidden" name="id" value={u.id} /><Submit className="sm">Bu kullanıcı olarak giriş yap</Submit></form> : null}
                   {!locked ? <Link className="btn sm" href={`/ayarlar/kullanicilar/${u.id}`}>Düzenle</Link> : null}
                   {!locked ? (
                     <details><summary className="small">Şifre değiştir</summary>
                       <form action={setUserPassword} className="inline">
                         <input type="hidden" name="id" value={u.id} />
-                        <input type="password" name="password" minLength={8} placeholder="Yeni şifre" required autoComplete="new-password" />
-                        <input type="password" name="passwordConfirm" minLength={8} placeholder="Yeni şifre (tekrar)" required autoComplete="new-password" />
+                        <PasswordInput name="password" minLength={8} placeholder="Yeni şifre" required autoComplete="new-password" />
+                        <PasswordInput name="passwordConfirm" minLength={8} placeholder="Yeni şifre (tekrar)" required autoComplete="new-password" />
                         <Submit className="sm primary">Şifreyi kaydet</Submit>
                       </form>
                     </details>

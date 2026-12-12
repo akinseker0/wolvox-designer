@@ -1,0 +1,58 @@
+import Link from "next/link";
+import { requirePerm } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { PageHead, Card } from "@/components/ui";
+import { CustomerPick } from "@/components/customer-pick";
+import { n, isoDate } from "@/lib/format";
+import { savePurchase } from "@/app/actions/purchases";
+import { PURCHASE_TYPES, isPurchaseType, type PLine } from "@/lib/purchase";
+import { PurchaseForm, type PurchaseInit } from "../purchase-form";
+import { FaturaNav } from "../../nav";
+
+export default async function YeniAlis({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  await requirePerm("purchase.manage");
+  const sp = await searchParams;
+  const tur = isPurchaseType(sp.tur) ? sp.tur : "ALIS";
+  const [products, warehouses] = await Promise.all([
+    db.product.findMany({ where: { deletedAt: null }, select: { id: true, name: true, purchasePrice: true, vatRate: true }, orderBy: { name: "asc" } }),
+    db.warehouse.findMany({ where: { isActive: true, vanOwnerId: null }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
+  ]);
+  const prods = products.map((p) => ({ id: p.id, name: p.name, vatRate: p.vatRate, price: Math.round(n(p.purchasePrice ?? 0) * 100) / 100 }));
+  let init: PurchaseInit | null = null;
+  let error: string | null = null;
+  if (sp.id) {
+    const d = await db.invoice.findUnique({ where: { id: sp.id } });
+    if (d && d.status === "DRAFT" && d.docType && d.customerId)
+      init = { id: d.id, docType: d.docType, customerId: sp.customerId ?? d.customerId, customerName: d.buyerName ?? "", supplierInvoiceNo: d.supplierInvoiceNo ?? "", issuedAt: d.issuedAt ? isoDate(d.issuedAt) : isoDate(new Date()), dueDate: d.dueDate ? isoDate(d.dueDate) : "", note: d.note ?? "", warehouseId: d.warehouseId, lines: (Array.isArray(d.lines) ? d.lines : []) as PLine[] };
+    else error = "Taslak bulunamadı ya da işlenmiş.";
+    if (init && sp.customerId && sp.customerId !== d?.customerId) {
+      const c = await db.customer.findFirst({ where: { id: sp.customerId, deletedAt: null }, select: { name: true } });
+      if (c) init.customerName = c.name;
+    }
+  } else if (sp.customerId) {
+    const c = await db.customer.findFirst({ where: { id: sp.customerId, deletedAt: null }, select: { id: true, name: true } });
+    if (c) init = { docType: tur, customerId: c.id, customerName: c.name, supplierInvoiceNo: "", issuedAt: isoDate(new Date()), dueDate: "", note: "", lines: [] };
+    else error = "Cari bulunamadı.";
+  }
+  const pickPath = "/fatura/alis/yeni";
+  const keep = { tur, id: sp.id };
+  return (
+    <>
+      <PageHead title={sp.id ? "Alış belgesini düzenle" : `Yeni ${PURCHASE_TYPES[tur].toLocaleLowerCase("tr-TR")}`} sub="Taslak olarak kaydedilir; stok ve cari hesap 'İşle' ile yazılır.">
+        <Link className="btn" href="/fatura/alis">Alış faturaları</Link>
+      </PageHead>
+      <FaturaNav active="/fatura/alis" />
+      {error ? <div className="flash err">{error}</div> : null}
+      {!init && !error ? (
+        <Card title="Cari">
+          <p className="small muted">Faturayı kesen tedarikçiyi ya da masrafın carisini arayın. Kayıtlı değilse önce <Link href="/musteriler/yeni">yeni cari</Link> açın (türü Tedarikçi).</p>
+          <CustomerPick path={pickPath} q={sp.mq} keep={keep} />
+        </Card>
+      ) : null}
+      {init && (sp.degistir || sp.mq) ? (
+        <Card title="Cariyi değiştir"><CustomerPick path={pickPath} q={sp.mq} keep={keep} /></Card>
+      ) : null}
+      {init ? <PurchaseForm action={savePurchase} init={init} products={prods} warehouses={warehouses} changeHref={`${pickPath}?${new URLSearchParams(Object.entries({ ...keep, degistir: "1" }).filter(([, v]) => v) as [string, string][]).toString()}`} /> : null}
+    </>
+  );
+}

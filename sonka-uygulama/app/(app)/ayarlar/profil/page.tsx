@@ -2,7 +2,7 @@ import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { PageHead, Card, F } from "@/components/ui";
 import { PushToggle } from "@/components/push";
-import { Submit } from "@/components/client";
+import { Submit, PasswordInput } from "@/components/client";
 import { saveProfile } from "@/app/actions/auth";
 
 export default async function ProfilPage() {
@@ -16,9 +16,9 @@ export default async function ProfilPage() {
           <F label="Ad"><input name="name" defaultValue={u.name} required /></F>
           <F label="E-posta"><input defaultValue={u.email} disabled /></F>
           <F label="Telefon (santralden arama için cep)"><input name="phone" defaultValue={u.phone ? "0" + u.phone : ""} placeholder="05xxxxxxxxx" /></F>
-          <F label="Mevcut şifre (şifre değiştirecekseniz)"><input type="password" name="current" autoComplete="current-password" /></F>
-          <F label="Yeni şifre (boş bırakılırsa değişmez, en az 8 karakter)"><input type="password" name="password" autoComplete="new-password" /></F>
-          <F label="Yeni şifre (tekrar)"><input type="password" name="passwordConfirm" autoComplete="new-password" /></F>
+          <F label="Mevcut şifre (şifre değiştirecekseniz)"><PasswordInput name="current" autoComplete="current-password" /></F>
+          <F label="Yeni şifre (boş bırakılırsa değişmez, en az 8 karakter)"><PasswordInput name="password" autoComplete="new-password" /></F>
+          <F label="Yeni şifre (tekrar)"><PasswordInput name="passwordConfirm" autoComplete="new-password" /></F>
           <div className="wide"><Submit className="primary">Kaydet</Submit></div>
         </form>
       </Card>

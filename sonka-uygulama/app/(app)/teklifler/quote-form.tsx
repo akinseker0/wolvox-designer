@@ -20,6 +20,8 @@ export function QuoteForm({ action, items, init, customer, picker }: {
   const matches = q.trim().length >= 2 ? items.filter((i) => `${i.name} ${i.code ?? ""}`.toLocaleLowerCase("tr").includes(q.trim().toLocaleLowerCase("tr"))).slice(0, 8) : [];
 
   const set = (k: number, patch: Partial<Row>) => setRows((rs) => rs.map((r) => (r.key === k ? { ...r, ...patch } : r)));
+  const [drag, setDrag] = useState<number | null>(null);
+  const moveTo = (from: number, to: number) => setRows((rs) => { if (from === to || from < 0 || to < 0 || from >= rs.length || to >= rs.length) return rs; const a = [...rs]; const [x] = a.splice(from, 1); a.splice(to, 0, x); return a; });
   const move = (i: number, d: number) => setRows((rs) => { const a = [...rs]; const j = i + d; if (j < 0 || j >= a.length) return a; [a[i], a[j]] = [a[j], a[i]]; return a; });
   const add = (it?: PickItem) => {
     // Kayıtlı fiyatı seçilen moda (KDV dahil / hariç) çevir; ürün kartı değişmez.
@@ -87,7 +89,12 @@ export function QuoteForm({ action, items, init, customer, picker }: {
           {rows.map((r, i) => {
             const c = calc.rows[i] ?? lineCalc(r, incl);
             return (
-              <li key={r.key} className="quote-line">
+              <li key={r.key} className={`quote-line${drag === i ? " dragging" : ""}`}
+                onDragOver={(e) => { if (drag !== null) e.preventDefault(); }}
+                onDrop={(e) => { e.preventDefault(); if (drag !== null) moveTo(drag, i); setDrag(null); }}>
+                <span className="ql-handle" draggable title="Sürükleyerek sırasını değiştirin" aria-hidden
+                  onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", String(i)); setDrag(i); }}
+                  onDragEnd={() => setDrag(null)}>⠿</span>
                 <div className="ql-main">
                   <label className="f">Ürün / hizmet adı<input value={r.name} onChange={(e) => set(r.key, { name: e.target.value })} required /></label>
                   <label className="f">Açıklama (isteğe bağlı)<input value={r.description ?? ""} onChange={(e) => set(r.key, { description: e.target.value })} /></label>

@@ -1,5 +1,6 @@
 "use server";
 // Online tahsilat işlemleri: müşterinin ödeme sayfası (oturumsuz) ve personelin link ekranı.
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { PaymentProvider } from "@prisma/client";
 import { requirePerm } from "@/lib/auth";
@@ -61,7 +62,7 @@ export async function sendPaymentLinkSms(fd: FormData) {
   if (!text.includes(url)) return fail("Mesajda ödeme linki bulunmalı");
   const r = await deliverSms([{ to: phone, text, customerId: l.customerId, workOrderId: l.workOrderId }], { kind: "PAYLINK", sentById: me.id });
   if (!r.sent) return fail(r.firstError ?? "SMS gönderilemedi");
-  await db.paymentLink.update({ where: { id: l.id }, data: { sentTo: phone } });
+  await db.paymentLink.update({ where: { id: l.id }, data: { sentTo: phone, sharedAt: new Date(), sharedVia: "SMS" } });
   return done(`SMS gönderildi: ${showPhone(phone)}`);
 }
 
@@ -92,3 +93,14 @@ export async function testPaymentProvider(fd: FormData) {
   try { return done(await testProvider(p)); } catch (e) { return fail((e as Error).message || "Bağlantı kurulamadı"); }
 }
 
+
+/** WhatsApp ile gönderim düğmesine basılınca linki "paylaşıldı" işaretler (sayfayı yönlendirmez). */
+export async function markPaymentLinkShared(fd: FormData) {
+  const me = await requirePerm("finance.payLink", "finance.receivables");
+  const l = await db.paymentLink.findUnique({ where: { id: str(fd, "id") }, select: { id: true, status: true, customerId: true } });
+  if (!l || l.status !== "PENDING") return;
+  const via = str(fd, "via") === "SMS" ? "SMS" : "WHATSAPP";
+  await db.paymentLink.update({ where: { id: l.id }, data: { sharedAt: new Date(), sharedVia: via } });
+  await audit(me, "UPDATE", "PaymentLink", { entityId: l.id, label: `Ödeme linki ${via === "SMS" ? "SMS" : "WhatsApp"} ile paylaşıldı`, customerId: l.customerId });
+  revalidatePath(`/finans/odeme-linki/${l.id}`);
+}

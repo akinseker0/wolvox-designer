@@ -84,3 +84,15 @@ export async function portalPay(fd: FormData) {
   }
   redirect(`/odeme/${token}`);
 }
+
+/** Portal "Beni arayın": santraldeki Geri aranacak listesine talep düşer (Call: IN, cevapsız, hat PORTAL). Aynı numaradan açık talep varsa yenisi açılmaz. */
+export async function portalCallMe(fd: FormData) {
+  const phone = await getPortalPhone();
+  if (!phone) return back({ hata: "Oturumunuz kapandı; tekrar giriş yapın" });
+  const c = await db.customer.findFirst({ where: { id: str(fd, "customerId"), deletedAt: null, OR: [{ phone }, { phone2: phone }] }, select: { id: true } });
+  if (!c) return back({ hata: "Müşteri bulunamadı" });
+  if (!(await allow(`callme:portal:${phone}`, 3, 3600_000))) return back({ m: c.id, hata: "Talebiniz zaten alındı; en kısa sürede sizi arayacağız" });
+  const open = await db.call.findFirst({ where: { line: "PORTAL", fromNumber: phone, callbackDoneAt: null, startedAt: { gte: new Date(Date.now() - 7 * 86400_000) } }, select: { id: true } });
+  if (!open) await db.call.create({ data: { direction: "IN", line: "PORTAL", fromNumber: phone, toNumber: "PORTAL", customerId: c.id, startedAt: new Date(), answered: false, note: "Müşteri portalından \"beni arayın\" talebi" } });
+  return back({ m: c.id, ok: "Talebiniz alındı; en kısa sürede sizi arayacağız" });
+}

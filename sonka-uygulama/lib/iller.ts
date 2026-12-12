@@ -1,5 +1,5 @@
 // 81 il (plaka sırasıyla). Sonka il/ilçe/mahalle listesini istemci koduna gömüyor (23-arayuz-kodu-bulgulari.md);
-// kopyada şimdilik yalnız il listesi var, ilçe ve mahalle serbest metin (daha önce girilenler öneri olarak gelir).
+// İlçe ve mahalleler: data/adres (lib/adres.ts, components/address-select.tsx).
 export const ILLER = [
   "Adana", "Adıyaman", "Afyonkarahisar", "Ağrı", "Amasya", "Ankara", "Antalya", "Artvin", "Aydın", "Balıkesir",
   "Bilecik", "Bingöl", "Bitlis", "Bolu", "Burdur", "Bursa", "Çanakkale", "Çankırı", "Çorum", "Denizli",

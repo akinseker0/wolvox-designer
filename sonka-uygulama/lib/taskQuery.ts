@@ -1,12 +1,12 @@
 import "server-only";
 import type { Prisma, TaskCallResult, TaskSource } from "@prisma/client";
 import { can, type CurrentUser } from "./auth";
-import { parseDate } from "./format";
+import { parseDate, dayStart, parseDateEnd } from "./format";
 
 export type TaskFilter = { durum?: string; kim?: string; q?: string; kaynak?: string; sonuc?: string; bas?: string; bit?: string };
 
 export function dayBounds() {
-  const start = new Date(); start.setHours(0, 0, 0, 0);
+  const start = dayStart();
   const end = new Date(start.getTime() + 86400000 - 1);
   return { start, end };
 }
@@ -17,8 +17,8 @@ export function taskBaseWhere(u: CurrentUser, f: TaskFilter): Prisma.TaskWhereIn
   const q = f.q?.trim();
   const digits = q?.replace(/\D/g, "").replace(/^0/, "") ?? "";
   const bas = parseDate(f.bas ?? "");
-  const bit = parseDate(f.bit ?? "");
-  if (bit) bit.setHours(23, 59, 59, 999);
+  const bit = parseDateEnd(f.bit ?? "");
+  
   return {
     ...(kim === "me" ? { assignedToId: u.id } : kim === "all" ? {} : { assignedToId: kim }),
     ...(f.kaynak ? { source: f.kaynak as TaskSource } : {}),
@@ -55,3 +55,8 @@ export function tabWhere(key: string): Prisma.TaskWhereInput {
     default: return { status: "OPEN", dueAt: { lte: end } };
   }
 }
+
+export const TASK_RESULT: Record<string, string> = {
+  GORUSULDU: "Görüşüldü", ULASILAMADI: "Ulaşılamadı / açmadı", MESGUL: "Meşgul, tekrar aranacak",
+  DUSUNECEK: "Düşünecek", OLUMLU: "Olumlu (iş/satış)", OLUMSUZ: "Olumsuz / istemiyor",
+};

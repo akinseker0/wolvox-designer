@@ -5,6 +5,7 @@ import { PageHead } from "@/components/ui";
 const ITEMS: [string, string, string, string[]][] = [
   ["/ayarlar/genel", "Genel ayarlar", "Firma adı, logo, telefonlar, adres, teklif bilgileri, giriş güvenliği", ["settings.general", "users.manage"]],
   ["/ayarlar/subeler", "Şubeler", "Şube adı, sorumlu, adres; kullanıcının şubesi", ["settings.general"]],
+  ["/ayarlar/belge-numaralari", "Belge numaraları", "Fatura, cari hareket ve üretim fişi numaralarının biçimi ve sıradaki değeri", ["settings.general"]],
   ["/ayarlar/kullanicilar", "Kullanıcılar", "Kullanıcı ekle, rol ve şube ver, şifre değiştir, aktif / pasif", ["users.manage"]],
   ["/ayarlar/roller", "Roller ve yetkiler", "Rol başına yetkiler ve yetki tablosu", ["roles.manage"]],
   ["/ayarlar/menu", "Menü düzeni", "Sol menünün sırası, adları, favoriler ve gizlenenler", ["roles.manage"]],

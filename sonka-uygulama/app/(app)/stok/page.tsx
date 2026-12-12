@@ -4,7 +4,7 @@ import { requirePerm, can } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { n, qty } from "@/lib/format";
 import { stockRefs, WH_TYPE } from "@/lib/stockView";
-import { PageHead, Card, Table, Empty, SubTabs, STOCK_TABS } from "@/components/ui";
+import { PageHead, Card, Table, Empty, SubTabs, stockTabs } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { adjustLevel, deleteLevel } from "@/app/actions/stock";
 
@@ -50,7 +50,7 @@ export default async function Stok({ searchParams }: { searchParams: Promise<SP>
       <PageHead title={all ? "Stok durumu" : `Stok · ${myVan!.name}`} sub={all ? "Depolardaki ürün miktarları. Düzelt ile sayım düzeltmesi, Sil ile kaldırma; fark harekete yazılır." : "Aracınızdaki ürünler (salt okunur)."}>
         {can(u, "stock.export") ? <a className="btn" href={`/stok/disa-aktar${exportQs ? "?" + exportQs : ""}`}>Excel&apos;e aktar</a> : null}
       </PageHead>
-      {all ? <SubTabs items={STOCK_TABS} active="/stok" /> : null}
+      {all ? <SubTabs items={stockTabs(can(u, "stock.manage"))} active="/stok" /> : null}
       {all && (negCount || loans) ? (
         <div className="card" style={{ borderColor: "var(--bad)", color: "var(--bad)" }}>
           {negCount ? <>{negCount} eksi stok satırı var · </> : null}{loans ? <>{loans} açık ödünç var · </> : null}

@@ -2,14 +2,18 @@
 import { randomUUID } from "node:crypto";
 import type { InvoiceFlag, InvoiceType, Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
-import { requirePerm } from "@/lib/auth";
+import { assertQtys } from "@/lib/units";
+import { can, requirePerm } from "@/lib/auth";
 import { fail, done, attempt, UserError } from "@/lib/action";
-import { str, optStr } from "@/lib/format";
+import { str, optStr, n, parseDate } from "@/lib/format";
 import { audit } from "@/lib/audit";
-import { woEvent } from "@/lib/ledger";
+import { applyStock, mainWarehouseId, woEvent } from "@/lib/ledger";
 import { EVENT } from "@/lib/wo";
 import { VAT_RATES } from "@/lib/quoteCalc";
-import { INVOICE_TYPE, asLines, invTotals, turkcell, type ILine } from "@/lib/invoice";
+import { INVOICE_TYPE, asLines, invTotals, issuedInvoiceFor, turkcell, type ILine } from "@/lib/invoice";
+import { writeInvoiceLines } from "@/lib/invoice-lines";
+import { takeDocNo } from "@/lib/doc-counter";
+import { syncCari } from "@/lib/cari-core";
 
 type Tx = Prisma.TransactionClient;
 
@@ -31,10 +35,84 @@ function readLines(fd: FormData): ILine[] {
 /** Bağlı kayıtlar: iş emirleri workOrderIds'te, satışlar satır kaynağında (SALE:<id>). */
 const saleIdsOf = (lines: ILine[]) => [...new Set(lines.map((l) => l.source).filter((s): s is string => !!s && s.startsWith("SALE:")).map((s) => s.slice(5)))];
 
+/** Çift faturayı önler: bağlı iş emri / satış başka bir kesilmiş faturada ya da elle "Faturalandı" işaretliyse durur. */
+async function assertNotInvoiced(tx: Tx | typeof db, workOrderIds: string[], saleIds: string[], exceptId?: string | null) {
+  if (saleIds.length) {
+    const gone = await tx.sale.findFirst({ where: { id: { in: saleIds }, cancelledAt: { not: null } }, select: { saleNo: true } });
+    if (gone) throw new UserError(`Satış #${gone.saleNo} iptal edilmiş; bu satışın satırlarını faturadan çıkarın`);
+  }
+  if (workOrderIds.length) {
+    const gone = await tx.workOrder.findFirst({ where: { id: { in: workOrderIds }, status: "CANCELLED" }, select: { orderNo: true } });
+    if (gone) throw new UserError(`İş #${gone.orderNo} iptal edilmiş; bu işi faturadan çıkarın`);
+  }
+  if (workOrderIds.length) {
+    const done = await tx.workOrder.findMany({ where: { id: { in: workOrderIds }, invoiceStatus: "ISSUED" }, select: { orderNo: true, externalInvoiceNo: true } });
+    if (done.length) throw new UserError(`İş #${done[0].orderNo} zaten faturalandı${done[0].externalInvoiceNo ? ` (${done[0].externalInvoiceNo})` : ""}; önce o faturayı iptal edin`);
+  }
+  if (saleIds.length) {
+    const done = await tx.sale.findMany({ where: { id: { in: saleIds }, invoiceStatus: "ISSUED" }, select: { saleNo: true, externalInvoiceNo: true } });
+    if (done.length) throw new UserError(`Satış #${done[0].saleNo} zaten faturalandı${done[0].externalInvoiceNo ? ` (${done[0].externalInvoiceNo})` : ""}; önce o faturayı iptal edin`);
+  }
+  const or: Prisma.InvoiceWhereInput[] = [];
+  if (workOrderIds.length) or.push({ workOrderIds: { hasSome: workOrderIds } });
+  if (saleIds.length) or.push({ saleId: { in: saleIds } });
+  if (!or.length) return;
+  const other = await tx.invoice.findFirst({ where: { OR: or, status: "SENT", ...(exceptId ? { id: { not: exceptId } } : {}) }, select: { invoiceNo: true } });
+  if (other) throw new UserError(`Bu kayıt ${other.invoiceNo ?? "başka bir"} faturasında kesildi; önce o faturayı iptal edin`);
+}
+
+/** Fatura stok etkisi: elle eklenen stoklu satırlar seçilen depodan düşer (iadede geri girer).
+ *  İş emri ve satış satırları stoktan zaten düşmüştür (araç / satış deposu), onlara dokunulmaz. */
+async function invoiceStock(tx: Tx, inv: { id: string; type: InvoiceType; warehouseId: string | null; lines: Prisma.JsonValue; invoiceNo: string | null }, userId: string) {
+  const own = asLines(inv.lines).filter((l) => l.productId && !(l.source ?? "").startsWith("WO:") && !(l.source ?? "").startsWith("SALE:"));
+  if (!own.length) return;
+  const wh = inv.warehouseId ?? (await mainWarehouseId(tx));
+  if (!wh) throw new UserError("Stoklu ürün için depo seçin");
+  const sign = inv.type === "IADE" ? 1 : -1;
+  for (const l of own) {
+    await applyStock(tx, { productId: l.productId!, warehouseId: wh, quantity: sign * n(l.quantity), kind: sign < 0 ? "OUT" : "IN", refType: "Invoice", refId: inv.id, note: `Fatura ${inv.invoiceNo ?? ""} · ${l.name}`, userId });
+  }
+}
+
+async function reverseInvoiceStock(tx: Tx, invId: string, invoiceNo: string | null, userId: string) {
+  const moves = await tx.stockMovement.groupBy({ by: ["productId", "warehouseId", "owner", "ownerPartnerId"], where: { refType: "Invoice", refId: invId }, _sum: { quantity: true } });
+  for (const m of moves) {
+    const q = -n(m._sum.quantity);
+    if (Math.abs(q) > 0.0001) await applyStock(tx, { productId: m.productId, warehouseId: m.warehouseId, owner: m.owner, ownerPartnerId: m.ownerPartnerId, quantity: q, kind: q > 0 ? "IN" : "OUT", refType: "Invoice", refId: invId, note: `Fatura ${invoiceNo ?? ""} iptal · stok geri alındı`, userId });
+  }
+}
+
+/** İade faturası: iade edilen faturanın no ve tarihi zorunlu. Kayıtlı faturaya bağlıysa o fatura kesilmiş
+ *  (iade olmayan) olmalı ve bu fatura ile önceki kesilmiş iadelerin toplamı asıl fatura tutarını aşmamalı. */
+async function iadeTotalOk(tx: Tx | typeof db, refId: string, total: number, exceptId?: string | null) {
+  const orig = await tx.invoice.findUnique({ where: { id: refId } });
+  if (!orig || orig.status !== "SENT" || orig.type === "IADE") throw new UserError("İade edilen fatura kesilmiş bir satış faturası olmalı");
+  const prev = await tx.invoice.findMany({ where: { refInvoiceId: refId, type: "IADE", status: "SENT", ...(exceptId ? { id: { not: exceptId } } : {}) }, select: { totals: true } });
+  const used = prev.reduce((a, p) => a + n((p.totals as { total?: number } | null)?.total ?? 0), 0);
+  const max = n((orig.totals as { total?: number } | null)?.total ?? 0);
+  if (used + total > max + 0.005) throw new UserError(`İade tutarı asıl faturayı aşıyor: fatura ${max.toFixed(2)} TL, daha önce iade edilen ${used.toFixed(2)} TL`);
+  return orig;
+}
+
+async function readRef(fd: FormData, total: number, exceptId?: string | null) {
+  const refInvoiceId = optStr(fd, "refInvoiceId");
+  if (refInvoiceId) {
+    const orig = await iadeTotalOk(db, refInvoiceId, total, exceptId);
+    return { refInvoiceId, refInvoiceNo: orig.invoiceNo, refInvoiceDate: orig.issuedAt };
+  }
+  const refInvoiceNo = optStr(fd, "refInvoiceNo"), d = str(fd, "refInvoiceDate");
+  if (!refInvoiceNo) throw new UserError("İade edilen faturanın numarasını yazın");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) throw new UserError("İade edilen faturanın tarihini seçin");
+  const refInvoiceDate = new Date(`${d}T12:00:00+03:00`);
+  if (refInvoiceDate.getTime() > Date.now()) throw new UserError("İade edilen fatura tarihi ileri bir gün olamaz");
+  return { refInvoiceId: null, refInvoiceNo, refInvoiceDate };
+}
+
 export async function saveInvoiceDraft(fd: FormData) {
   const me = await requirePerm("invoice.draft", "invoice.issue");
   const id = await attempt(async () => {
     const lines = readLines(fd);
+    await assertQtys(db, lines);
     const buyerName = str(fd, "buyerName"), buyerTaxNo = str(fd, "buyerTaxNo").replace(/\D/g, ""), buyerAddress = str(fd, "buyerAddress");
     if (!buyerName) throw new UserError("Alıcı adını / unvanını girin");
     if (buyerTaxNo && buyerTaxNo.length !== 10 && buyerTaxNo.length !== 11) throw new UserError("Vergi no 10, TC kimlik no 11 hane olmalı");
@@ -43,22 +121,30 @@ export async function saveInvoiceDraft(fd: FormData) {
     if (!INVOICE_TYPE[type]) throw new UserError("Fatura tipini seçin");
     const customerId = optStr(fd, "customerId");
     if (customerId && !(await db.customer.findFirst({ where: { id: customerId, deletedAt: null }, select: { id: true } }))) throw new UserError("Müşteri bulunamadı");
-    const workOrderIds = str(fd, "workOrderIds").split(",").map((s) => s.trim()).filter(Boolean);
-    const sales = saleIdsOf(lines);
+    const iade = type === "IADE";
+    const workOrderIds = iade ? [] : str(fd, "workOrderIds").split(",").map((s) => s.trim()).filter(Boolean);
+    const sales = iade ? [] : saleIdsOf(lines);
+    if (!iade) await assertNotInvoiced(db, workOrderIds, sales, optStr(fd, "id"));
     const t = invTotals(lines);
+    const ref = iade ? await readRef(fd, t.total, optStr(fd, "id")) : { refInvoiceId: null, refInvoiceNo: null, refInvoiceDate: null };
     const data = {
       direction: "GIDEN", type, customerId, buyerName, buyerTaxNo: buyerTaxNo || null, buyerTaxOffice: optStr(fd, "buyerTaxOffice"), buyerAddress,
-      warehouseId: optStr(fd, "warehouseId"), workOrderIds, saleId: sales[0] ?? null,
+      warehouseId: optStr(fd, "warehouseId"), workOrderIds, saleId: sales[0] ?? null, ...ref,
       lines: lines as unknown as Prisma.InputJsonValue, totals: { subtotal: t.subtotal, vat: t.vat, total: t.total },
+      dueDate: parseDate(str(fd, "dueDate")), note: optStr(fd, "note"),
     };
     const prevId = optStr(fd, "id");
     if (prevId) {
       const prev = await db.invoice.findUnique({ where: { id: prevId } });
       if (!prev || prev.status !== "DRAFT") throw new UserError("Yalnız taslak fatura değiştirilebilir");
-      await db.invoice.update({ where: { id: prevId }, data });
+      await db.$transaction(async (tx) => { await tx.invoice.update({ where: { id: prevId }, data }); await writeInvoiceLines(tx, prevId, lines); });
       return prevId;
     }
-    const inv = await db.invoice.create({ data: { ...data, status: "DRAFT", createdById: me.id } });
+    const inv = await db.$transaction(async (tx) => {
+      const f = await tx.invoice.create({ data: { ...data, status: "DRAFT", createdById: me.id } });
+      await writeInvoiceLines(tx, f.id, lines);
+      return f;
+    });
     await audit(me, "CREATE", "Invoice", { entityId: inv.id, label: `Taslak fatura · ${buyerName}`, customerId });
     return inv.id;
   });
@@ -86,7 +172,8 @@ async function flagSources(tx: Tx, inv: { workOrderIds: string[]; lines: Prisma.
 }
 
 /** Faturayı kes: önce taslak, sonra "Alıcı bilgilerini ve tutarları kontrol ettim".
- *  Kopyada Turkcell'e gerçek istek yok: test ortamında kesim taklit edilir (resmi değil, stoktan düşmez); canlı ortam bağlı değil. */
+ *  Kopyada Turkcell'e gerçek istek yok: test ortamında kesim taklit edilir (resmi değil); canlı ortam bağlı değil.
+ *  Elle eklenen stoklu satırlar seçilen depodan düşer, iptalde geri girer. */
 export async function issueInvoice(fd: FormData) {
   const me = await requirePerm("invoice.issue");
   const id = str(fd, "id");
@@ -103,14 +190,24 @@ export async function issueInvoice(fd: FormData) {
     const count = await db.invoice.count({ where: { environment: "TEST", invoiceNo: { startsWith: `TST${year}` } } });
     const invoiceNo = `TST${year}${String(count + 1).padStart(9, "0")}`;
     await db.$transaction(async (tx) => {
+      const iade = inv.type === "IADE";
+      if (iade) {
+        if (!inv.refInvoiceNo || !inv.refInvoiceDate) throw new UserError("İade faturasında iade edilen faturanın no ve tarihi olmalı; taslağı düzenleyin");
+        if (inv.refInvoiceId) await iadeTotalOk(tx, inv.refInvoiceId, n((inv.totals as { total?: number } | null)?.total ?? 0), inv.id);
+      } else await assertNotInvoiced(tx, inv.workOrderIds, saleIdsOf(asLines(inv.lines)), inv.id);
       let customerId = inv.customerId;
       if (!customerId) {
         const tax = inv.buyerTaxNo ?? "";
         const c = await tx.customer.create({ data: { name: inv.buyerName ?? "Alıcı", isCompany: tax.length === 10, taxNumber: tax.length === 10 ? tax : null, nationalId: tax.length === 11 ? tax : null, taxOffice: inv.buyerTaxOffice } });
         customerId = c.id;
       }
-      await tx.invoice.update({ where: { id: inv.id }, data: { status: "SENT", kind, invoiceNo, uuid: randomUUID(), environment: "TEST", issuedAt: new Date(), customerId } });
-      await flagSources(tx, inv, "ISSUED", invoiceNo, me.id, `Faturalandı · ${invoiceNo} (test)`);
+      // İç belge numarası (Wolvox FATURA_NO): kesimde Ayarlar > Belge numaraları'ndaki satış / satış iade sayacından alınır
+      const docNo = inv.docNo ?? (await takeDocNo(tx, iade ? "SATIS_IADE" : "SATIS_FATURASI", { taken: async (no) => !!(await tx.invoice.findFirst({ where: { docNo: no }, select: { id: true } })) }));
+      await tx.invoice.update({ where: { id: inv.id }, data: { status: "SENT", kind, invoiceNo, docNo, uuid: randomUUID(), environment: "TEST", issuedAt: new Date(), customerId } });
+      await writeInvoiceLines(tx, inv.id, asLines(inv.lines));
+      await syncCari(tx, "Invoice", inv.id);
+      if (!iade) await flagSources(tx, inv, "ISSUED", invoiceNo, me.id, `Faturalandı · ${invoiceNo} (test)`);
+      await invoiceStock(tx, { ...inv, invoiceNo }, me.id);
     });
     await audit(me, "UPDATE", "Invoice", { entityId: inv.id, label: `Fatura kesildi (test) · ${invoiceNo}`, customerId: inv.customerId });
     return invoiceNo;
@@ -128,7 +225,9 @@ export async function cancelInvoice(fd: FormData) {
     if (inv.environment === "LIVE" && inv.status === "SENT" && inv.kind === "EARSIV") throw new UserError("Canlı e-Arşiv iptali bu kopyada Turkcell'e bağlı değil");
     await db.$transaction(async (tx) => {
       await tx.invoice.update({ where: { id: inv.id }, data: { status: "CANCELLED", cancelledAt: new Date() } });
-      if (inv.status === "SENT") await flagSources(tx, inv, "PENDING", null, me.id, `Fatura ${inv.invoiceNo} iptal edildi; yeniden faturalanacak`);
+      if (inv.status === "SENT" && inv.type !== "IADE") await flagSources(tx, inv, "PENDING", null, me.id, `Fatura ${inv.invoiceNo} iptal edildi; yeniden faturalanacak`);
+      await reverseInvoiceStock(tx, inv.id, inv.invoiceNo, me.id);
+      await syncCari(tx, "Invoice", inv.id);
     });
     await audit(me, "UPDATE", "Invoice", { entityId: inv.id, label: `Fatura iptal · ${inv.invoiceNo ?? ""}`, customerId: inv.customerId });
   });
@@ -142,9 +241,12 @@ export async function setSaleInvoiceFlag(fd: FormData) {
   if (!["NONE", "PENDING", "ISSUED"].includes(flag)) return fail("Geçersiz fatura durumu");
   const no = flag === "ISSUED" ? optStr(fd, "externalInvoiceNo") : null;
   if (flag === "ISSUED" && !no) return fail("Fatura numarasını yazın");
+  if (flag === "ISSUED" && !can(me, "invoice.manual", "invoice.issue")) return fail("Elle fatura girme yetkiniz yok");
   await attempt(async () => {
     const s = await db.sale.findUnique({ where: { id: str(fd, "id") } });
     if (!s) throw new UserError("Satış bulunamadı");
+    const einv = await issuedInvoiceFor({ saleId: s.id, externalNo: s.externalInvoiceNo });
+    if (einv) throw new UserError(`Bu satışın kesilmiş faturası var (${einv.invoiceNo ?? "e-Fatura"}); fatura durumunu değiştirmek için önce faturayı iptal edin`);
     await db.sale.update({ where: { id: s.id }, data: { invoiceStatus: flag, externalInvoiceNo: no } });
     await audit(me, "UPDATE", "Sale", { entityId: s.id, label: `Satış #${s.saleNo} · ${{ NONE: "faturalanmayacak", PENDING: "fatura kesilecek", ISSUED: `faturalandı ${no}` }[flag as "NONE"]}`, customerId: s.customerId });
   });

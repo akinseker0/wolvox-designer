@@ -3,4 +3,4 @@ export const CO_ADDR: Record<string, string> = {
   city: "companyCity", district: "companyDistrict", neighborhood: "companyNeighborhood", avenue: "companyAvenue", street: "companyStreet",
   apartmentName: "companyApartmentName", buildingNo: "companyBuildingNo", floor: "companyFloor", apartmentNo: "companyApartmentNo", addressNote: "companyAddressNote",
 };
-export const CO_KEYS = ["companyName", "companyPhones", "companyEmails", "companyWebsite", "companyTaxOffice", "companyTaxNumber", "quoteValidDays", "quoteTerms", ...Object.values(CO_ADDR)];
+export const CO_KEYS = ["companyName", "companyPhones", "companyEmails", "companyWebsite", "companyTaxOffice", "companyTaxNumber", "quoteValidDays", "quoteTerms", "footerSupportUrl", "footerDeveloperName", "footerDeveloperUrl", ...Object.values(CO_ADDR)];

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { requirePerm, can } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { sellers } from "@/lib/wo";
 import { dayBounds, TASK_TABS, tabWhere, taskBaseWhere, type TaskFilter } from "@/lib/taskQuery";
 import { PageHead, Card, Empty } from "@/components/ui";
 import { CustomerPick } from "@/components/customer-pick";
@@ -18,8 +19,9 @@ export default async function Gorevler({ searchParams }: { searchParams: Promise
   const all = can(u, "tasks.all");
   const showAssignee = all && sp.kim !== undefined && sp.kim !== "me" && sp.kim !== "";
   const { start, end } = dayBounds();
-  const [users, counts, customer] = await Promise.all([
+  const [users, assignees, counts, customer] = await Promise.all([
     db.user.findMany({ where: { isActive: true }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    sellers([u.id]),
     Promise.all(TASK_TABS.map((t) => (t.counted ? db.task.count({ where: { ...base, ...tabWhere(t.key) } }) : Promise.resolve(null)))),
     sp.customerId ? db.customer.findUnique({ where: { id: sp.customerId }, select: { id: true, name: true } }) : null,
   ]);
@@ -63,7 +65,7 @@ export default async function Gorevler({ searchParams }: { searchParams: Promise
         <p className="small muted">Müşteri seçmeden de görev ekleyebilirsiniz.</p>
         <CustomerPick path="/gorevler" q={sp.mq} keep={{ yeni: "1" }} />
         {customer ? <p className="small">Seçilen müşteri: <b>{customer.name}</b> · <Link href="/gorevler?yeni=1">Kaldır</Link></p> : null}
-        <div style={{ marginTop: 8 }}><TaskForm customerId={customer?.id} users={users} meId={u.id} canAll={all} /></div>
+        <div style={{ marginTop: 8 }}><TaskForm customerId={customer?.id} users={assignees} meId={u.id} canAll={all} /></div>
       </details>
 
       <div className="tabs">

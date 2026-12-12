@@ -5,10 +5,8 @@ import { Badge } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { deleteTask, logTaskCall, reopenTask } from "@/app/actions/tasks";
 
-export const TASK_RESULT: Record<string, string> = {
-  GORUSULDU: "Görüşüldü", ULASILAMADI: "Ulaşılamadı / açmadı", MESGUL: "Meşgul, tekrar aranacak",
-  DUSUNECEK: "Düşünecek", OLUMLU: "Olumlu (iş/satış)", OLUMSUZ: "Olumsuz / istemiyor",
-};
+import { TASK_RESULT } from "@/lib/taskQuery";
+export { TASK_RESULT };
 export const TASK_SOURCE: Record<string, string> = { MANUAL: "Elle eklenen", MAINTENANCE: "Periyodik bakımdan", LEAD_APPOINTMENT: "Potansiyel müşteri randevusu" };
 
 /** "Görüşmeyi kaydet": sonuç + not, Kaydet ve bitir ya da ertele */
@@ -22,6 +20,7 @@ export function CallForm({ id }: { id: string }) {
       </select>
       <input name="note" placeholder="Not" />
       <Submit name="do" value="finish" className="sm primary">Kaydet ve bitir</Submit>
+      <Submit name="do" value="note" className="sm">Yalnız kaydet</Submit>
       <Submit name="do" value="p1" className="sm">Yarın</Submit>
       <Submit name="do" value="p2" className="sm">2 gün sonra</Submit>
       <Submit name="do" value="p7" className="sm">1 hafta sonra</Submit>

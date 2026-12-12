@@ -1,10 +1,10 @@
 // Duman testi: çalışan sunucuda verilen kullanıcı adına tüm ana sayfaları açar, 200 ve hata metni kontrol eder.
 // Kullanım: node scripts/smoke.mjs [baseUrl] [email]   (AUTH_SECRET ve DATABASE_URL .env'den okunur)
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { SignJWT } from "jose";
 import { PrismaClient } from "@prisma/client";
 
-for (const line of readFileSync(".env", "utf8").split("\n")) {
+for (const line of existsSync(".env") ? readFileSync(".env", "utf8").split("\n") : []) {
   const m = /^([A-Z_]+)="?(.*?)"?$/.exec(line.trim());
   if (m && !process.env[m[1]]) process.env[m[1]] = m[2];
 }
@@ -33,6 +33,11 @@ const ids = {
   rental: (await db.rentalContract.findFirst())?.id,
   project: (await db.project.findFirst())?.id,
   invoice: (await db.invoice.findFirst())?.id,
+  cheque: (await db.cheque.findFirst({ where: { status: "PORTFOY" } }))?.id,
+  chequeClosed: (await db.cheque.findFirst({ where: { closedAt: { not: null } } }))?.id,
+  chequeOwn: (await db.cheque.findFirst({ where: { docType: "KENDI_CEKI" } }))?.id,
+  chequeBordro: (await db.chequeBordro.findFirst())?.id,
+  chequeCustomer: (await db.cheque.findFirst())?.customerId,
 };
 await db.$disconnect();
 

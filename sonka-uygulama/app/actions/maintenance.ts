@@ -5,10 +5,10 @@ import { db } from "@/lib/db";
 import { requirePerm } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { attempt, done, fail, UserError } from "@/lib/action";
-import { optStr, parseDate, str } from "@/lib/format";
+import { d, optStr, parseDate, str } from "@/lib/format";
 import { nextOrderNo, woEvent } from "@/lib/ledger";
 import { EVENT, snapshotOf } from "@/lib/wo";
-import { bounds, maintWhere, type MaintFilter } from "@/lib/maintQuery";
+import { maintSmsTargets, MAINT_SMS_MAX, type MaintFilter } from "@/lib/maintQuery";
 import { activeSms, deliverSms, type Outgoing } from "@/lib/sms/deliver";
 import { basicVars } from "@/lib/sms/render";
 
@@ -134,18 +134,12 @@ export async function sendMaintenanceSms(fd: FormData) {
   const active = await activeSms();
   if (!active) return fail("SMS entegrasyonu aktif değil");
   const f: MaintFilter = Object.fromEntries((["durum", "bas", "bit", "ilce", "not", "plan", "q"] as const).map((k) => [k, optStr(fd, k) ?? undefined]));
-  const filtered = Object.values(f).some(Boolean);
-  const { in30 } = bounds();
-  const rows = await db.maintenanceReminder.findMany({ where: filtered ? maintWhere(f) : { AND: [maintWhere(f), { dueDate: { lte: in30 } }] }, take: 600, select: { id: true, customer: { select: { id: true, name: true, phone: true } } } });
-  const seen = new Set<string>();
+  const { targets, tooMany } = await maintSmsTargets(f);
+  if (tooMany) return fail(`Liste ${MAINT_SMS_MAX} kaydı aşıyor; süzgeci daraltın`);
+  const expected = Number(str(fd, "expected"));
+  if (expected !== targets.length) return fail(`Liste değişti: şimdi ${targets.length} kişi. Sayfayı yenileyip yeniden onaylayın`);
   const render = await basicVars();
-  const items: (Outgoing & { rid: string })[] = [];
-  for (const r of rows) {
-    const p = r.customer.phone;
-    if (!p || !/^5\d{9}$/.test(p) || seen.has(p)) continue;
-    seen.add(p);
-    items.push({ to: p, text: render(text, r.customer.name), customerId: r.customer.id, rid: r.id });
-  }
+  const items: (Outgoing & { rid: string })[] = targets.map((r) => ({ to: r.customer.phone!, text: render(text, r.customer.name, { bakimtarihi: d(r.dueDate) }), customerId: r.customer.id, rid: r.id }));
   if (!items.length) return fail("Listede cep telefonu olan müşteri yok");
   const res = await deliverSms(items, { kind: "MAINTENANCE", sentById: me.id }, active);
   const okSet = new Set(res.okTo);

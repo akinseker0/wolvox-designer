@@ -1,12 +1,14 @@
 "use server";
 import type { Prisma, PaymentMethod, ProjectItemType } from "@prisma/client";
 import { db } from "@/lib/db";
+import { assertQty } from "@/lib/units";
 import { requirePerm } from "@/lib/auth";
 import { done, attempt, UserError } from "@/lib/action";
 import { str, optStr, num, n, tl, parseDate } from "@/lib/format";
 import { audit } from "@/lib/audit";
 import { applyStock, cashMove } from "@/lib/ledger";
 import { ITEM_KIND, isExpense, PROJECT_STATUS } from "@/lib/project";
+import { syncCari } from "@/lib/cari-core";
 
 type Tx = Prisma.TransactionClient;
 const r2 = (v: number) => Math.round(v * 100) / 100;
@@ -48,7 +50,10 @@ export async function updateProject(fd: FormData) {
     if (!startDate) throw new UserError("Başlangıç tarihini girin");
     if (endDate && endDate < startDate) throw new UserError("Bitiş tarihi başlangıçtan önce olamaz");
     if (!PROJECT_STATUS[status]) throw new UserError("Durum seçin");
-    await db.project.update({ where: { id: p.id }, data: { name, startDate, endDate, status: status as never, description: optStr(fd, "description") } });
+    await db.$transaction(async (tx) => {
+      await tx.project.update({ where: { id: p.id }, data: { name, startDate, endDate, status: status as never, description: optStr(fd, "description") } });
+      await syncCari(tx, "Project", p.id);
+    });
     const changes = [
       ...(p.name !== name ? [{ field: "name", label: "Proje adı", before: p.name, after: name }] : []),
       ...(p.status !== status ? [{ field: "status", label: "Durum", before: PROJECT_STATUS[p.status], after: PROJECT_STATUS[status] }] : []),
@@ -64,7 +69,10 @@ export async function deleteProject(fd: FormData) {
     const p = await db.project.findUnique({ where: { id: str(fd, "id") }, include: { _count: { select: { items: true, collections: true } } } });
     if (!p) throw new UserError("Proje bulunamadı");
     if (p._count.items || p._count.collections) throw new UserError("Kalemi ya da tahsilatı olan proje silinmez; önce onları silin");
-    await db.project.delete({ where: { id: p.id } });
+    await db.$transaction(async (tx) => {
+      await tx.project.delete({ where: { id: p.id } });
+      await syncCari(tx, "Project", p.id);
+    });
     await audit(me, "DELETE", "Project", { entityId: p.id, label: `Proje: ${p.name}`, customerId: p.customerId });
   });
   return done("Proje silindi", "/projeler");
@@ -79,6 +87,8 @@ export async function addProjectItem(fd: FormData) {
     if (!ITEM_KIND[kind]) throw new UserError("Kalem türü geçersiz");
     const qty = num(fd, "quantity") || 1;
     if (!(qty > 0)) throw new UserError("Miktar sıfırdan büyük olmalı");
+    const qtyProduct = optStr(fd, "productId");
+    if (qtyProduct && (kind === "PRODUCT_SALE" || kind === "PRODUCT_USE")) await assertQty(db, qtyProduct, qty);
     const date = parseDate(str(fd, "date")) ?? new Date();
     const note = optStr(fd, "note");
     let data: Prisma.ProjectItemUncheckedCreateInput;
@@ -105,6 +115,7 @@ export async function addProjectItem(fd: FormData) {
       const it = await tx.projectItem.create({ data: { ...data, paid, paidFromCashboxId: src?.cashboxId ?? null, paidFromBankId: src?.bankAccountId ?? null } });
       if (it.productId && it.warehouseId) await applyStock(tx, { productId: it.productId, warehouseId: it.warehouseId, quantity: -qty, kind: "OUT", refType: "ProjectItem", refId: it.id, note: `Proje: ${p.name}`, userId: me.id });
       if (src) await cashMove(tx, { cashboxId: src.cashboxId, bankAccountId: src.bankAccountId, amount: -r2(qty * n(it.unitPrice)), method: src.method, kind: "PROJE", refType: "ProjectItem", refId: it.id, note: `Proje: ${p.name} · ${it.title}`, userId: me.id });
+      await syncCari(tx, "Project", p.id);
     });
     await audit(me, "UPDATE", "Project", { entityId: p.id, label: `Proje: ${p.name} · ${ITEM_KIND[kind].label} eklendi`, customerId: p.customerId });
   });
@@ -146,6 +157,7 @@ export async function deleteProjectItem(fd: FormData) {
       if (it.productId && it.warehouseId) await applyStock(tx, { productId: it.productId, warehouseId: it.warehouseId, quantity: n(it.quantity), kind: "IN", refType: "ProjectItem", refId: it.id, note: `Proje: ${it.project.name} · kalem silindi`, userId: me.id });
       if (it.paid) await payMove(tx, it, 1, me.id, `Proje: ${it.project.name} · ${it.title} silindi`);
       await tx.projectItem.delete({ where: { id: it.id } });
+      await syncCari(tx, "Project", it.projectId);
     });
     await audit(me, "DELETE", "ProjectItem", { entityId: it.id, label: `Proje: ${it.project.name} · ${ITEM_KIND[it.kind].label}: ${it.title}`, customerId: it.project.customerId });
   });
@@ -165,6 +177,7 @@ export async function addProjectCollection(fd: FormData) {
     await db.$transaction(async (tx) => {
       const c = await tx.projectCollection.create({ data: { projectId: p.id, amount, date, cashboxId: src.cashboxId, bankAccountId: src.bankAccountId, note, createdById: me.id } });
       await cashMove(tx, { cashboxId: src.cashboxId, bankAccountId: src.bankAccountId, amount, method: src.method, kind: "TAHSILAT", refType: "ProjectCollection", refId: c.id, note: `Proje: ${p.name}${note ? ` · ${note}` : ""}`, userId: me.id });
+      await syncCari(tx, "Project", p.id);
     });
     await audit(me, "UPDATE", "Project", { entityId: p.id, label: `Proje: ${p.name} · tahsilat ${tl(amount)}`, customerId: p.customerId });
   });
@@ -179,6 +192,7 @@ export async function deleteProjectCollection(fd: FormData) {
     await db.$transaction(async (tx) => {
       await cashMove(tx, { cashboxId: c.cashboxId, bankAccountId: c.bankAccountId, amount: -n(c.amount), method: c.bankAccountId ? "TRANSFER" : "CASH", kind: "IADE", refType: "ProjectCollection", refId: c.id, note: `Proje: ${c.project.name} · tahsilat silindi`, userId: me.id });
       await tx.projectCollection.delete({ where: { id: c.id } });
+      await syncCari(tx, "Project", c.projectId);
     });
     await audit(me, "DELETE", "ProjectCollection", { entityId: c.id, label: `Proje: ${c.project.name} · tahsilat ${tl(c.amount)}`, customerId: c.project.customerId });
   });

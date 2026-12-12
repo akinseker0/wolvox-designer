@@ -2,7 +2,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePerm, can } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { sellers } from "@/lib/wo";
 import { receivables } from "@/lib/ledger";
+import { cariText, customerBalance } from "@/lib/cari-core";
 import { addMonths, d, dt, isoDate, n, showPhone, tl } from "@/lib/format";
 import { getSetting } from "@/lib/settings";
 import { PageHead, Card, Table, WoBadge, Empty, Badge, F } from "@/components/ui";
@@ -14,14 +16,23 @@ import {
   removeCustomerAddress, saveAddressPin, locateAddress, setPrimaryAddress, updateCustomerAddress,
 } from "@/app/actions/customers";
 import { TaskForm } from "../../gorevler/task-form";
+import { CustomerNoteRow } from "@/components/customer-note";
+import { projectTotals, PROJECT_STATUS, PROJECT_BADGE } from "@/lib/project";
 import { addMaintenanceCallNote, addReminder, changeReminderDate, closeReminder, convertReminder } from "@/app/actions/maintenance";
 import { MAINT_RESULT } from "@/lib/maintQuery";
+import { TOPIC } from "@/lib/pbx";
+import { PbxCall } from "@/components/pbxCall";
+import { SmsText } from "@/components/sms-text";
+import { BASIC_VARS, D_MAINT_SMS } from "@/lib/pbx";
+import { activeSms } from "@/lib/sms/deliver";
+import { sendSingleSms } from "@/app/actions/pbx";
 
 const GEO: Record<string, string> = { EXACT: "Tam konum", STREET: "Sokak düzeyinde", NEIGHBORHOOD: "Mahalle düzeyinde (yaklaşık)", DISTRICT: "İlçe düzeyinde (yaklaşık)", NONE: "Konum yok" };
 
-export default async function MusteriKarti({ params }: { params: Promise<{ id: string }> }) {
+export default async function MusteriKarti({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ sms?: string }> }) {
   const u = await requirePerm("customers.view");
   const { id } = await params;
+  const sp = await searchParams;
   const c = await db.customer.findUnique({
     where: { id },
     include: {
@@ -39,19 +50,35 @@ export default async function MusteriKarti({ params }: { params: Promise<{ id: s
     },
   });
   if (!c || c.deletedAt) notFound();
-  const [company, rec, products, users, services] = await Promise.all([
+  const [company, rec, products, users, services, cari] = await Promise.all([
     getSetting<string>("companyName", "Firma"),
     receivables({ customerId: id }),
     db.product.findMany({ where: { deletedAt: null }, select: { name: true }, take: 500 }),
-    db.user.findMany({ where: { isActive: true }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    sellers([u.id]),
     db.service.findMany({ where: { active: true }, select: { id: true, name: true, maintenanceMonths: true }, orderBy: { name: "asc" } }),
+    can(u, "cari.view") ? customerBalance(db, id) : null,
   ]);
   const prim = c.addresses.find((a) => a.isPrimary) ?? c.addresses[0];
   const lastWo = c.workOrders[0];
   const openReminder = c.reminders.find((r) => r.status === "OPEN");
-  const lastMaint = c.workOrders.find((w) => w.status === "COMPLETED" || w.status === "DONE");
-  const periodSvc = await db.service.findFirst({ where: { maintenanceMonths: { not: null }, workOrders: { some: { customerId: id } } }, select: { maintenanceMonths: true, name: true } });
-  const period = periodSvc?.maintenanceMonths ?? null;
+  // Son bakım: bakım periyodu olan bir hizmetin en son yapılan işi (arıza işleri bakım sayılmaz)
+  const maintWos = c.workOrders.filter((w) => (w.status === "COMPLETED" || w.status === "DONE") && w.service.maintenanceMonths);
+  const lastMaint = maintWos.sort((a, b) => +(b.doneAt ?? b.createdAt) - +(a.doneAt ?? a.createdAt))[0];
+  const period = lastMaint?.service.maintenanceMonths ?? c.workOrders.find((w) => w.service.maintenanceMonths)?.service.maintenanceMonths ?? null;
+  const showCalls = can(u, "pbx.recordings", "pbx.clickToCall") && (await db.pbxSetting.count({ where: { isActive: true } })) > 0;
+  const canDial = showCalls && can(u, "pbx.clickToCall");
+  const cells = [...new Set([c.phone, c.phone2].filter((p): p is string => !!p && /^5\d{9}$/.test(p)))];
+  const smsOn = can(u, "sms.send") && cells.length > 0 && !c.deletedAt && !!(await activeSms());
+  const smsRem = smsOn && sp.sms ? c.reminders.find((r) => r.id === sp.sms && r.status === "OPEN") ?? null : null;
+  const [maintSms, smsTemplates] = smsOn ? await Promise.all([db.maintenanceSmsSetting.findFirst(), db.smsTemplate.findMany({ orderBy: { title: "asc" }, select: { title: true, body: true } })]) : [null, []];
+  const phones = [c.phone, c.phone2].filter((x): x is string => !!x);
+  const calls = showCalls
+    ? await db.call.findMany({
+        where: { OR: [{ customerId: id }, ...(phones.length ? [{ fromNumber: { in: phones } }, { toNumber: { in: phones } }] : [])] },
+        orderBy: { startedAt: "desc" }, take: 20,
+      })
+    : [];
+  const callUsers = calls.some((x) => x.answeredByUserId) ? await db.user.findMany({ where: { id: { in: calls.map((x) => x.answeredByUserId).filter((x): x is string => !!x) } }, select: { id: true, name: true } }) : [];
   const converted = c.reminders.filter((r) => r.status === "CONVERTED").length;
   const group = c.partner?.name ?? company;
 
@@ -87,6 +114,8 @@ export default async function MusteriKarti({ params }: { params: Promise<{ id: s
             <div>Toplam iş emri</div><div>{c.workOrders.length}</div>
             <div>Son iş emri</div><div>{lastWo ? d(lastWo.createdAt) : "—"}</div>
             <div>Kalan alacak</div><div>{tl(rec.total)}</div>
+            {cari ? <><div>Cari bakiye</div><div><Link href={`/musteriler/${c.id}/cari`}>{cariText(cari.balance)}</Link>{cari.future ? <span className="small muted"> · ileri tarihli {tl(cari.future)}</span> : null}</div></> : null}
+            <div>Cari türü</div><div>{c.isSupplier ? (c.isCustomer ? "Müşteri ve tedarikçi" : "Tedarikçi") : "Müşteri"}</div>
             <div>Cihaz sayısı</div><div>{c.devices.length}</div>
             <div>Notlar</div><div>{c.notesText ?? "—"}</div>
           </div>
@@ -95,14 +124,30 @@ export default async function MusteriKarti({ params }: { params: Promise<{ id: s
           {can(u, "customers.edit") ? <Link className="btn" href={`/musteriler/${c.id}/duzenle`}>Müşteriyi Düzenle</Link> : null}
           {can(u, "workorders.create") ? <Link className="btn primary" href={`/is-emirleri/yeni?customerId=${c.id}`}>Yeni İş Emri</Link> : null}
           {can(u, "sales.pos") && !c.deletedAt ? <Link className="btn" href={`/satis/yeni?customerId=${c.id}`}>Satış yap</Link> : null}
+          {cari ? <Link className="btn" href={`/musteriler/${c.id}/cari`}>Cari ekstre</Link> : null}
           <a className="btn" href="#is-emirleri">İş Emirleri</a>
           <a className="btn" href="#periyodik-bakim">Periyodik Bakım</a>
           <a className="btn" href="#gorevler">Görevler</a>
           <a className="btn" href="#cihazlar">Cihazlar</a>
           <a className="btn" href="#adresler">Adresler</a>
           {c.phone ? <a className="btn" href={`https://wa.me/90${c.phone}`} target="_blank" rel="noreferrer">WhatsApp</a> : null}
+          {canDial ? <PbxCall phones={[c.phone, c.phone2]} customerId={c.id} /> : null}
+          {smsOn ? <a className="btn" href="#sms">SMS gönder</a> : null}
         </div>
       </Card>
+
+      {smsOn ? (
+        <Card title="SMS gönder" id="sms">
+          <form action={sendSingleSms} className="form-grid">
+            <input type="hidden" name="customerId" value={c.id} />
+            {smsRem ? <input type="hidden" name="reminderId" value={smsRem.id} /> : null}
+            <F label="Numara"><select name="phone" defaultValue={cells[0]}>{cells.map((p) => <option key={p} value={p}>{showPhone(p)}</option>)}</select></F>
+            <F label="Mesaj" wide><SmsText name="message" rows={3} defaultValue={smsRem ? maintSms?.template ?? D_MAINT_SMS : ""} vars={smsRem ? [...BASIC_VARS, "{bakimtarihi}"] : BASIC_VARS} templates={smsTemplates} required /></F>
+            {smsRem ? <p className="wide small muted">Periyodik bakım hatırlatması ({d(smsRem.dueDate)}) için; {"{bakimtarihi}"} bu tarihle dolar.</p> : null}
+            <div className="wide"><Submit className="primary">Gönder</Submit></div>
+          </form>
+        </Card>
+      ) : null}
 
       <Card title="Müşteri notları">
         <form action={addCustomerNote} className="inline" style={{ marginBottom: 8 }}>
@@ -111,16 +156,13 @@ export default async function MusteriKarti({ params }: { params: Promise<{ id: s
           <Submit>Not ekle</Submit>
         </form>
         {c.notes.length === 0 ? <Empty>Henüz not yok</Empty> : c.notes.map((nt) => (
-          <div key={nt.id} className="inline" style={{ padding: "4px 0", borderBottom: "1px solid var(--line)", width: "100%" }}>
-            <span style={{ flex: 1 }}>{nt.text} <span className="small muted">· {nt.author.name} · {dt(nt.createdAt)}</span></span>
-            {u.isSuper ? <form action={deleteCustomerNote}><input type="hidden" name="id" value={nt.id} /><Submit className="sm danger" confirm="Not silinsin mi?">Sil</Submit></form> : null}
-          </div>
+          <CustomerNoteRow key={nt.id} nt={nt} canManage={u.isSuper} />
         ))}
       </Card>
 
       <Card title="İş emirleri" id="is-emirleri">
         {c.workOrders.length === 0 ? <Empty>Bu müşteriye iş emri açılmamış.</Empty> : (
-          <Table head={["İş emri no", "Kayıt tarihi", "Müşteri grubu", "Planlanan tarih", "Tutar", "Yapılan işlemler", "Durum", "Kalan alacak"]} foot={`${c.workOrders.length} kayıt`}>
+          <Table sort head={["İş emri no", "Kayıt tarihi", "Müşteri grubu", "Planlanan tarih", "Tutar", "Yapılan işlemler", "Durum", "Kalan alacak"]} foot={`${c.workOrders.length} kayıt`}>
             {c.workOrders.map((w) => {
               const paid = w.payments.reduce((s, p) => s + n(p.amount), 0);
               const rem = ["DONE", "COMPLETED"].includes(w.status) ? n(w.totalAmount) - paid : 0;
@@ -139,14 +181,14 @@ export default async function MusteriKarti({ params }: { params: Promise<{ id: s
 
       <Card title="Periyodik bakım" id="periyodik-bakim">
         <div className="grid g4">
-          <div className="stat"><div className="l">Son bakım</div><div>{lastMaint ? d(lastMaint.doneAt ?? lastMaint.createdAt) : "Kayıt yok"}</div></div>
+          <div className="stat"><div className="l">Son bakım</div><div>{lastMaint ? <>{d(lastMaint.doneAt ?? lastMaint.createdAt)} <Link className="small" href={`/is-emirleri/${lastMaint.id}`}>#{lastMaint.orderNo}</Link></> : "Bakım işi yapılmamış"}</div></div>
           <div className="stat"><div className="l">Sonraki bakım</div><div>{openReminder ? d(openReminder.dueDate) : "Planlanmamış"}</div></div>
           <div className="stat"><div className="l">Bakım periyodu</div><div>{period ? `${period} ay — hizmet ayarından gelir` : "—"}</div></div>
           <div className="stat"><div className="l">Toplam bakım</div><div>{c.reminders.length} · {converted} hatırlatma işe dönüştü</div></div>
         </div>
         {can(u, "maintenance.manage") ? c.reminders.filter((r) => r.status === "OPEN").map((r) => (
           <div key={r.id} className="card" style={{ marginTop: 10 }}>
-            <div className="row-between"><b>Bakım {d(r.dueDate)}</b><span className="small muted">{c.addresses.find((a) => a.id === r.addressId)?.district ?? ""}{r.note ? ` · ${r.note}` : ""}</span></div>
+            <div className="row-between"><b>Bakım {d(r.dueDate)}{smsOn ? <> <Link className="btn sm" href={`/musteriler/${c.id}?sms=${r.id}#sms`}>Bakım SMS'i</Link></> : null}</b><span className="small muted">{c.addresses.find((a) => a.id === r.addressId)?.district ?? ""}{r.note ? ` · ${r.note}` : ""}</span></div>
             {r.callNotes.length ? <div className="small">{r.callNotes.map((cn) => <div key={cn.id}>{dt(cn.createdAt)} · <b>{MAINT_RESULT[cn.result]}</b>{cn.note ? ` · ${cn.note}` : ""}</div>)}</div> : <div className="small muted">Henüz görüşme notu yok.</div>}
             <details><summary>Görüşme notu ekle</summary>
               <form action={addMaintenanceCallNote} className="inline">
@@ -189,9 +231,15 @@ export default async function MusteriKarti({ params }: { params: Promise<{ id: s
 
       <Card title="Projeler" right={can(u, "projects.manage") ? <Link className="btn sm" href={`/projeler/yeni?customerId=${c.id}`}>Proje oluştur</Link> : null}>
         {c.projects.length === 0 ? <Empty>Proje yok.</Empty> : (
-          <Table head={["Proje", "Başlangıç", "Durum"]}>
-            {c.projects.map((p) => <tr key={p.id}><td><Link href={`/projeler/${p.id}`}>{p.code ?? ""} {p.name}</Link></td><td>{d(p.startDate)}</td><td>{p.status === "DEVAM" ? "Devam ediyor" : p.status === "TAMAMLANDI" ? "Tamamlandı" : "İptal"}</td></tr>)}
-          </Table>
+          can(u, "projects.manage", "projects.delete") ? (
+            <Table sort head={["Proje", "Başlangıç", "Durum", "Gelir", "Gider", "Kâr", "Kalan alacak"]}>
+              {c.projects.map((p) => { const t = projectTotals(p); return <tr key={p.id}><td><Link href={`/projeler/${p.id}`}>{p.code ?? ""} {p.name}</Link></td><td>{d(p.startDate)}</td><td><span className={`badge ${PROJECT_BADGE[p.status] ?? ""}`}>{PROJECT_STATUS[p.status] ?? p.status}</span></td><td className="r">{tl(t.income)}</td><td className="r">{tl(t.cost)}</td><td className={`r ${t.profit < 0 ? "neg" : ""}`}>{tl(t.profit)}</td><td className="r">{tl(t.rest)}</td></tr>; })}
+            </Table>
+          ) : (
+            <Table head={["Proje", "Başlangıç", "Durum"]}>
+              {c.projects.map((p) => <tr key={p.id}><td>{p.code ?? ""} {p.name}</td><td>{d(p.startDate)}</td><td>{PROJECT_STATUS[p.status] ?? p.status}</td></tr>)}
+            </Table>
+          )
         )}
       </Card>
 
@@ -207,6 +255,26 @@ export default async function MusteriKarti({ params }: { params: Promise<{ id: s
           <div key={r.id}><Link href={`/kiralama/${r.id}`}>Sözleşme {r.contractNo ?? ""}</Link> · {d(r.startDate)} · {r.months} ay · {tl(r.monthlyAmount)}/ay · {r.status === "ACTIVE" ? "Aktif" : r.status === "ENDED" ? "Sona erdi" : "İptal"}</div>
         ))}
       </Card>
+
+      {showCalls ? (
+        <Card title="Arama kayıtları" id="aramalar" right={can(u, "pbx.recordings") ? <Link className="btn sm" href={`/santral/aramalar?q=${encodeURIComponent(c.phone ?? c.name)}`}>Tümü</Link> : null}>
+          {calls.length === 0 ? <Empty>Santralde bu müşteriyle arama yok.</Empty> : (
+            <Table head={["Tarih", "Yön", "Numara", "Durum", "Süre", "Kim", "Konu / not"]}>
+              {calls.map((x) => (
+                <tr key={x.id}>
+                  <td>{can(u, "pbx.recordings") ? <Link href={`/santral/aramalar/${x.id}`}>{dt(x.startedAt)}</Link> : dt(x.startedAt)}</td>
+                  <td>{x.direction === "IN" ? "Gelen" : "Giden"}</td>
+                  <td>{showPhone(x.direction === "IN" ? x.fromNumber : x.toNumber)}</td>
+                  <td>{x.answered ? <Badge kind="DONE">Cevaplandı</Badge> : <Badge kind="CANCELLED">Cevapsız</Badge>}</td>
+                  <td>{x.talkSeconds ? `${Math.floor(x.talkSeconds / 60)} dk ${x.talkSeconds % 60} sn` : "—"}</td>
+                  <td>{callUsers.find((cu) => cu.id === x.answeredByUserId)?.name ?? "—"}</td>
+                  <td>{[x.topic ? TOPIC[x.topic] : null, x.note].filter(Boolean).join(" · ") || "—"}</td>
+                </tr>
+              ))}
+            </Table>
+          )}
+        </Card>
+      ) : null}
 
       <Card title="Cihazlar" id="cihazlar">
         {c.devices.length === 0 ? <Empty>Cihaz yok</Empty> : (

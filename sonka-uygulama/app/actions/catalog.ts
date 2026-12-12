@@ -1,7 +1,9 @@
 "use server";
 // Ürünler, kategoriler, markalar, birimler, hizmetler, dolar kuru (10-urunler-hizmetler-kur.md)
+import { applyRate, updateFromTcmb } from "@/lib/fx";
 import { randomInt } from "node:crypto";
 import { db } from "@/lib/db";
+import { setSetting } from "@/lib/settings";
 import { requirePerm } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { attempt, done, fail, UserError } from "@/lib/action";
@@ -26,8 +28,12 @@ async function productData(fd: FormData) {
     purchasePrice = buy != null && rate ? Math.round(buy * rate * 10000) / 10000 : null;
   }
   const vat = num(fd, "vatRate");
+  // Formdan "yeni grup" yazıldıysa grup açılır (ya da aynı adlı grup kullanılır) ve ürüne o seçilir
+  const newCat = optStr(fd, "newCategory")?.trim();
+  let categoryId = optStr(fd, "categoryId");
+  if (newCat) categoryId = ((await db.category.findFirst({ where: { name: { equals: newCat, mode: "insensitive" } } })) ?? (await db.category.create({ data: { name: newCat.slice(0, 80) } }))).id;
   return {
-    name, code: optStr(fd, "code"), barcode: optStr(fd, "barcode"), unitId: optStr(fd, "unitId"), categoryId: optStr(fd, "categoryId"),
+    name, code: optStr(fd, "code"), barcode: optStr(fd, "barcode"), unitId: optStr(fd, "unitId"), categoryId,
     brandId: optStr(fd, "brandId"), shelf: optStr(fd, "shelf"), purchaseCurrency: currency as "USD" | "TRY", purchasePrice, purchasePriceUsd,
     salePrice: optNum(fd, "salePrice"), vatRate: [0, 1, 10, 20].includes(vat) ? vat : 20, pricesIncludeVat: str(fd, "pricesIncludeVat") !== "0",
     salesBonus: optNum(fd, "salesBonus"),
@@ -69,7 +75,8 @@ export async function deleteProduct(fd: FormData) {
   const me = await requirePerm("catalog.delete");
   const p = await db.product.findUnique({ where: { id: str(fd, "id") } });
   if (!p) return fail("Ürün bulunamadı");
-  const used = (await db.stockMovement.count({ where: { productId: p.id } })) + (await db.saleLine.count({ where: { productId: p.id } })) + (await db.workOrderItem.count({ where: { kind: "PRODUCT", catalogId: p.id } }));
+  const used = (await db.stockMovement.count({ where: { productId: p.id } })) + (await db.saleLine.count({ where: { productId: p.id } })) + (await db.workOrderItem.count({ where: { kind: "PRODUCT", catalogId: p.id } }))
+    + (await db.recipe.count({ where: { productId: p.id } })) + (await db.recipeLine.count({ where: { productId: p.id } })) + (await db.productionLine.count({ where: { productId: p.id } }));
   const stock = await db.stockLevel.aggregate({ where: { productId: p.id }, _sum: { quantity: true } });
   if (Math.abs(n(stock._sum.quantity)) > 0.0001) return fail("Depolarda stoğu olan ürün silinemez; önce stoğu sıfırlayın");
   if (used) await db.product.update({ where: { id: p.id }, data: { deletedAt: new Date(), code: null, barcode: null } });
@@ -79,13 +86,14 @@ export async function deleteProduct(fd: FormData) {
 }
 
 export async function uploadProductImage(fd: FormData) {
-  await requirePerm("catalog.manage");
+  const me = await requirePerm("catalog.manage");
   const p = await db.product.findUnique({ where: { id: str(fd, "id") } });
   if (!p) return fail("Ürün bulunamadı");
   let url: string;
   try { url = await saveUpload(fd.get("file") as File, "urun"); } catch (e) { return fail((e as Error).message); }
   if (p.imageUrl) await removeUpload(p.imageUrl);
   await db.product.update({ where: { id: p.id }, data: { imageUrl: url } });
+  await audit(me, "UPDATE", "Product", { entityId: p.id, label: `${p.name} · resim`, changes: [{ field: "imageUrl", label: "Resim", before: p.imageUrl ? "Var" : "Yok", after: "Yeni resim" }] });
   return done("Resim eklendi");
 }
 
@@ -150,10 +158,11 @@ export async function saveUnit(fd: FormData) {
 }
 
 export async function deleteUnit(fd: FormData) {
-  await requirePerm("catalog.delete");
+  const me = await requirePerm("catalog.delete");
   const id = str(fd, "id");
   if (await db.product.count({ where: { unitId: id } })) return fail("Kullanan ürün olduğu için silinemez; pasif yapabilirsiniz");
-  await db.unit.delete({ where: { id } });
+  const u = await db.unit.delete({ where: { id } });
+  await audit(me, "DELETE", "Unit", { entityId: id, label: u.name });
   return done("Birim silindi");
 }
 
@@ -179,22 +188,14 @@ export async function deleteService(fd: FormData) {
   const me = await requirePerm("catalog.delete");
   const s = await db.service.findUnique({ where: { id: str(fd, "id") } });
   if (!s) return fail("Hizmet bulunamadı");
-  if (await db.workOrder.count({ where: { serviceId: s.id } })) await db.service.update({ where: { id: s.id }, data: { active: false } });
+  const used = (await db.workOrder.count({ where: { serviceId: s.id } })) + (await db.recipeLine.count({ where: { serviceId: s.id } })) + (await db.productionLine.count({ where: { serviceId: s.id } }));
+  if (used) await db.service.update({ where: { id: s.id }, data: { active: false } });
   else await db.service.delete({ where: { id: s.id } });
   await audit(me, "DELETE", "Service", { entityId: s.id, label: s.name });
   return done("Hizmet silindi", "/urunler/hizmetler");
 }
 
 // ───────── Dolar kuru ─────────
-async function applyRate(rate: number, source: "TCMB" | "MANUAL", userId: string | null, note: string | null) {
-  await db.$transaction(async (tx) => {
-    await tx.exchangeRate.create({ data: { date: new Date(), usdTry: rate, source, note, createdById: userId } });
-    // Dolarla alınan ürünlerin TL alış fiyatı yeni kurla yeniden hesaplanır
-    const usd = await tx.product.findMany({ where: { purchaseCurrency: "USD", purchasePriceUsd: { not: null } }, select: { id: true, purchasePriceUsd: true } });
-    for (const p of usd) await tx.product.update({ where: { id: p.id }, data: { purchasePrice: Math.round(n(p.purchasePriceUsd) * rate * 10000) / 10000 } });
-  });
-}
-
 export async function saveManualRate(fd: FormData) {
   const me = await requirePerm("fx.manual");
   const rate = num(fd, "rate");
@@ -207,19 +208,8 @@ export async function saveManualRate(fd: FormData) {
 /** TCMB günlük bülteni (today.xml), USD döviz satış */
 export async function fetchTcmbRate() {
   const me = await requirePerm("fx.manual", "catalog.manage");
-  let rate: number | null = null;
-  let bulletin = "";
-  try {
-    const res = await fetch("https://www.tcmb.gov.tr/kurlar/today.xml", { cache: "no-store", signal: AbortSignal.timeout(10000) });
-    const xml = await res.text();
-    const usd = /<Currency[^>]*CurrencyCode="USD"[^>]*>([\s\S]*?)<\/Currency>/.exec(xml)?.[1] ?? "";
-    const sell = /<ForexSelling>([\d.]+)<\/ForexSelling>/.exec(usd)?.[1];
-    bulletin = /Tarih="([\d.]+)"/.exec(xml)?.[1] ?? "";
-    rate = sell ? Number(sell) : null;
-  } catch {
-    rate = null;
-  }
-  if (!rate) return fail("TCMB kuru alınamadı; kuru elle girebilirsiniz");
-  await applyRate(rate, "TCMB", me.id, bulletin ? `TCMB ${bulletin} bülteni` : "TCMB");
-  return done(`Kur güncellendi: ${rate}`);
+  await setSetting("fx.usd.checkedAt", new Date().toISOString());
+  const r = await updateFromTcmb(me.id);
+  if ("error" in r) return fail(`TCMB kuru alınamadı: ${r.error}. Kuru elle girebilirsiniz.`);
+  return done(`Kur güncellendi: ${r.rate}`);
 }

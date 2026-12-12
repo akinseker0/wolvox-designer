@@ -77,3 +77,18 @@ export function geocodeLater(ids: (string | null | undefined)[]) {
   if (!list.length || process.env.GEOCODE_DISABLED === "1") return;
   void (async () => { for (const id of list) { try { await geocodeAddress(id); } catch { /* sessiz */ } } })();
 }
+
+/** "Sunucu anahtarını test et": müşteri verisi göndermeden sabit bir adresle Geocoding'i dener. */
+export async function testGoogleServerKey(): Promise<string> {
+  const g = await integration("GOOGLE_MAPS");
+  const key = String(g?.cfg.serverKey || "");
+  if (!key) throw new Error("Sunucu anahtarı kayıtlı değil");
+  const url = `https://maps.googleapis.com/maps/api/geocode/json?region=tr&language=tr&address=${encodeURIComponent("Kızılay Meydanı, Çankaya, Ankara, Türkiye")}&key=${encodeURIComponent(key)}`;
+  const r = await fetch(url, { signal: AbortSignal.timeout(8000), redirect: "error" }).catch(() => null);
+  if (!r) throw new Error("Google'a bağlanılamadı");
+  const j = (await r.json().catch(() => ({}))) as { status?: string; error_message?: string };
+  if (j.status === "OK") return `Anahtar çalışıyor${g?.enabled ? "" : " (entegrasyon kapalı olduğu için şu an kullanılmıyor)"}`;
+  const why: Record<string, string> = { REQUEST_DENIED: "Google isteği reddetti: anahtar geçersiz, Geocoding API açık değil ya da IP kısıtı bu sunucuyu kapsamıyor", OVER_QUERY_LIMIT: "Kota aşıldı ya da faturalandırma açık değil", OVER_DAILY_LIMIT: "Günlük kota aşıldı ya da faturalandırma açık değil", ZERO_RESULTS: "Anahtar çalışıyor ama deneme adresi bulunamadı" };
+  if (j.status === "ZERO_RESULTS") return why.ZERO_RESULTS;
+  throw new Error(why[j.status ?? ""] ?? `Google yanıtı: ${j.status ?? r.status}`);
+}

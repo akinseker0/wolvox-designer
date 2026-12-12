@@ -8,6 +8,7 @@ import { tl, n } from "@/lib/format";
 import { technicians } from "@/lib/wo";
 import { collectSale, cancelSale, openInstallWorkOrder } from "@/app/actions/sales";
 import { setSaleInvoiceFlag } from "@/app/actions/invoices";
+import { issuedInvoiceFor } from "@/lib/invoice";
 import { saleInclude, salePaidSum, saleRest, lineName } from "@/lib/saleView";
 import { ClearCart } from "../pos";
 
@@ -28,6 +29,7 @@ export default async function Satis({ params, searchParams }: { params: Promise<
   ]);
   const paid = salePaidSum(s);
   const rest = saleRest(s);
+  const einv = s.invoiceStatus === "NONE" ? null : await issuedInvoiceFor({ saleId: s.id, externalNo: s.externalInvoiceNo });
   const montaj = services.find((x) => x.name.toLocaleLowerCase("tr").includes("montaj")) ?? services[0];
   return (
     <>
@@ -79,7 +81,7 @@ export default async function Satis({ params, searchParams }: { params: Promise<
               <div><span>Kalan bakiye</span><b className={rest > 0.009 ? "neg" : ""}>{tl(rest)}</b></div>
             </div>
             {rest > 0.009 ? (
-              <form action={collectSale} className="form-grid" style={{ marginTop: 10 }}>
+              <form id="tahsil" action={collectSale} className="form-grid" style={{ marginTop: 10 }}>
                 <input type="hidden" name="id" value={s.id} />
                 <p className="small wide"><b>Kalan bakiyeyi tahsil et</b></p>
                 <label className="f">Tutar<input type="number" name="amount" step="0.01" min="0.01" max={rest} defaultValue={rest} required /></label>
@@ -90,7 +92,9 @@ export default async function Satis({ params, searchParams }: { params: Promise<
               </form>
             ) : null}
           </Card>
-          {!s.cancelledAt && can(me, "invoice.mark", "invoice.manual", "invoice.issue") ? (
+          {!s.cancelledAt && einv ? (
+            <Card title="Fatura" right={<span className="small">Kesildi · {einv.invoiceNo ?? ""}</span>}><p className="small">Kesilmiş e-Fatura: <Link href={`/fatura/${einv.id}`}>{einv.invoiceNo ?? "fatura"}</Link>. Fatura durumunu değiştirmek için önce faturayı iptal edin.</p></Card>
+          ) : !s.cancelledAt && can(me, "invoice.mark", "invoice.manual", "invoice.issue") ? (
             <Card title="Fatura" right={<span className="small">{s.invoiceStatus === "PENDING" ? "Kesilecek" : s.invoiceStatus === "ISSUED" ? `Kesildi · ${s.externalInvoiceNo ?? ""}` : "Faturalanmayacak"}</span>}>
               <div className="inline">
                 {s.invoiceStatus !== "PENDING" && s.invoiceStatus !== "ISSUED" ? <form action={setSaleInvoiceFlag}><input type="hidden" name="id" value={s.id} /><input type="hidden" name="flag" value="PENDING" /><Submit className="sm">Fatura kesilecek</Submit></form> : null}
@@ -106,7 +110,7 @@ export default async function Satis({ params, searchParams }: { params: Promise<
                 <form action={cancelSale} className="form-grid">
                   <input type="hidden" name="id" value={s.id} />
                   <label className="f wide">İptal nedeni<input name="reason" required /></label>
-                  {inv ? <label className="f wide"><span><input type="checkbox" name="invoiceAck" required /> Bu satışın faturası var; faturayı ayrıca iptal / iade edeceğim</span></label> : null}
+                  {inv || s.invoiceStatus === "ISSUED" || s.invoiceStatus === "SENT" ? <label className="f wide"><span><input type="checkbox" name="invoiceAck" required /> Bu satışın faturası var; faturayı ayrıca iptal / iade edeceğim</span></label> : null}
                   <p className="small muted wide">Ürünler depoya döner, alınan para iade olarak kasadan / bankadan düşülür, bekleyen primler silinir.</p>
                   <div className="wide"><Submit className="danger" confirm="Satış iptal edilsin mi?">İptal et</Submit></div>
                 </form>

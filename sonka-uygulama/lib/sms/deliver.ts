@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { SMS_KEYS } from "@/lib/integrations";
 import { providerSend, type SmsCfg } from "@/lib/sms/providers";
 
-const LOG_PROVIDER: Record<string, string> = { OZTEKCELL: "OZTEK", NETGSM: "NETGSM", VERIMOR: "VERIMOR", POSTAGUVERCINI: "POSTAGUVERCINI", ILETIMERKEZI: "ILETIMERKEZI" };
+export const LOG_PROVIDER: Record<string, string> = { OZTEKCELL: "OZTEK", NETGSM: "NETGSM", VERIMOR: "VERIMOR", POSTAGUVERCINI: "POSTAGUVERCINI", ILETIMERKEZI: "ILETIMERKEZI" };
 
 export type Outgoing = { to: string; text: string; customerId?: string | null; workOrderId?: string | null };
 export type DeliverResult = { provider: string | null; sent: number; failed: number; firstError?: string; okTo: string[] };

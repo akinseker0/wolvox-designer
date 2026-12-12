@@ -5,9 +5,12 @@ import { db } from "@/lib/db";
 import { can, requirePerm } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { attempt, done, fail, UserError } from "@/lib/action";
-import { normPhone, optStr, parseDate, str } from "@/lib/format";
+import { normPhone, optStr, parseDate, str, dayStart } from "@/lib/format";
 import { readTableFileServer } from "@/lib/sheetReadServer";
 import { LEAD_RESULTS, PENDING } from "@/lib/lead";
+import { withFloor } from "@/lib/numbering";
+import { splitAddressText } from "@/lib/addressText";
+import { geocodeLater } from "@/lib/geocode";
 
 const H = (s: string) => s.toLocaleLowerCase("tr").replace(/\s+/g, " ").trim();
 const COLS: Record<string, string[]> = {
@@ -67,8 +70,8 @@ async function customerFor(tx: Prisma.TransactionClient, lead: { companyName: st
   const last = await tx.customer.findFirst({ where: { customerNo: { not: null } }, orderBy: { customerNo: "desc" }, select: { customerNo: true } });
   const c = await tx.customer.create({
     data: {
-      customerNo: (last?.customerNo ?? 0) + 1, name: lead.companyName, phone: lead.phone, email: lead.email, notesText: "Potansiyel müşteri listesinden",
-      ...(lead.province && lead.district ? { addresses: { create: { isPrimary: true, city: lead.province, district: lead.district, neighborhood: lead.neighborhood, addressNote: lead.address, lat: lead.lat, lng: lead.lng } } } : {}),
+      customerNo: await withFloor(tx, "customerNo", (last?.customerNo ?? 0) + 1), name: lead.companyName, phone: lead.phone, email: lead.email, notesText: "Potansiyel müşteri listesinden",
+      ...(lead.province && lead.district ? { addresses: { create: { isPrimary: true, city: lead.province, district: lead.district, ...splitAddressText(lead.address ?? ""), ...(lead.neighborhood ? { neighborhood: lead.neighborhood } : {}), ...(lead.lat != null && lead.lng != null ? { lat: lead.lat, lng: lead.lng, geoPrecision: "STREET" as const } : {}) } } } : {}),
     },
   });
   return c.id;
@@ -97,6 +100,8 @@ export async function leadResult(fd: FormData) {
     });
   });
   const { customerId } = r;
+  // Listeden açılan müşterinin konumu adresten bulunur (konumu olmayan adresler)
+  if (customerId) geocodeLater((await db.customerAddress.findMany({ where: { customerId, lat: null, deletedAt: null }, select: { id: true } })).map((a) => a.id));
   if (result === "CUSTOMER" && customerId) return done("Müşteri kaydı açıldı", `/musteriler/${customerId}`);
   if (str(fd, "next") === "1") {
     const nextId = await nextLead(str(fd, "id"));
@@ -109,7 +114,7 @@ export async function leadResult(fd: FormData) {
 async function nextLead(exceptId?: string) {
   const me = await requirePerm("leads.callOwn", "leads.manage");
   const n = await db.lead.findFirst({
-    where: { id: exceptId ? { not: exceptId } : undefined, assigneeId: me.id, OR: [{ status: "NEW" }, { status: "NO_ANSWER", lastCallAt: { lt: new Date(new Date().setHours(0, 0, 0, 0)) } }, { status: "CALLBACK", callbackAt: { lte: new Date() } }] },
+    where: { id: exceptId ? { not: exceptId } : undefined, assigneeId: me.id, OR: [{ status: "NEW" }, { status: "NO_ANSWER", lastCallAt: { lt: dayStart() } }, { status: "CALLBACK", callbackAt: { lte: new Date() } }] },
     orderBy: [{ attempts: "asc" }, { companyName: "asc" }], select: { id: true },
   });
   return n?.id ?? null;

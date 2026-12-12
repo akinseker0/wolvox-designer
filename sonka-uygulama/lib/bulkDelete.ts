@@ -1,0 +1,161 @@
+// Toplu veri silme grupları (16-ayarlar.md). Para ve stok hareketleri kendi grupları dışında silinmez:
+// belge silinince hareketler kalır, bakiyeler değişmez; yalnız belgeye bağlantıları kaldırılır.
+import "server-only";
+import type { Prisma } from "@prisma/client";
+import { db } from "./db";
+import type { SeqKey } from "./numbering";
+import { dropCari } from "./cari-core";
+
+type Tx = Prisma.TransactionClient;
+export type GroupKey = "isemirleri" | "musteriler" | "satislar" | "urunler" | "teklifler" | "kasa" | "sms";
+export type PreviewRow = { label: string; count: number };
+export type Group = {
+  key: GroupKey; title: string; desc: string; seq: SeqKey[];
+  count: () => Promise<number>;
+  preview: () => Promise<{ deleted: PreviewRow[]; kept: string[] }>;
+  run: (tx: Tx) => Promise<number>;
+};
+
+async function deleteWorkOrders(tx: Tx, where: Prisma.WorkOrderWhereInput = {}) {
+  const ids = (await tx.workOrder.findMany({ where, select: { id: true } })).map((w) => w.id);
+  if (!ids.length) return 0;
+  await dropCari(tx, "WorkOrder", ids);
+  await tx.payment.updateMany({ where: { workOrderId: { in: ids } }, data: { workOrderId: null } });
+  await tx.earning.updateMany({ where: { workOrderId: { in: ids } }, data: { workOrderId: null } });
+  return (await tx.workOrder.deleteMany({ where: { id: { in: ids } } })).count;
+}
+
+async function deleteSales(tx: Tx, where: Prisma.SaleWhereInput = {}) {
+  const ids = (await tx.sale.findMany({ where, select: { id: true } })).map((s) => s.id);
+  if (!ids.length) return 0;
+  await dropCari(tx, "Sale", ids);
+  await tx.payment.updateMany({ where: { saleId: { in: ids } }, data: { saleId: null } });
+  await tx.earning.updateMany({ where: { saleId: { in: ids } }, data: { saleId: null } });
+  return (await tx.sale.deleteMany({ where: { id: { in: ids } } })).count;
+}
+
+const KEPT_MONEY = "Kasa, banka ve stok hareketleri ile hakedişler kalır; bakiyeler değişmez (yalnız silinen belgeye bağlantıları kaldırılır).";
+const PHOTOS = "Fotoğraf dosyaları sunucuda kalır; yedekten geri yüklenirse yeniden görünür.";
+
+export const GROUPS: Group[] = [
+  {
+    key: "isemirleri", title: "İş emirleri", desc: "Tüm iş emirleri, kalemleri, fotoğraf kayıtları ve iş geçmişi", seq: ["orderNo"],
+    count: () => db.workOrder.count(),
+    preview: async () => {
+      const [w, i, p, e] = await Promise.all([db.workOrder.count(), db.workOrderItem.count(), db.workOrderPhoto.count(), db.workOrderEvent.count()]);
+      return { deleted: [{ label: "İş emri", count: w }, { label: "İş kalemi", count: i }, { label: "Fotoğraf kaydı", count: p }, { label: "İş geçmişi olayı", count: e }], kept: [KEPT_MONEY, PHOTOS] };
+    },
+    run: (tx) => deleteWorkOrders(tx),
+  },
+  {
+    key: "musteriler", title: "Müşteriler", desc: "Tüm müşteriler (partner müşterileri dahil); bağlı iş emirleri, satışlar, kiralamalar, projeler ve bakım hatırlatmaları da silinir", seq: ["customerNo", "orderNo", "saleNo", "contractNo"],
+    count: () => db.customer.count(),
+    preview: async () => {
+      const [c, a, w, s, r, p, m, l, q, t, am, cs] = await Promise.all([
+        db.customer.count(), db.customerAddress.count(), db.workOrder.count(), db.sale.count({ where: { customerId: { not: null } } }),
+        db.rentalContract.count(), db.project.count(), db.maintenanceReminder.count(), db.paymentLink.count(), db.quote.count({ where: { customerId: { not: null } } }), db.task.count({ where: { customerId: { not: null } } }), db.accountMovement.count(), db.cheque.count(),
+      ]);
+      return {
+        deleted: [
+          { label: "Müşteri", count: c }, { label: "Adres", count: a }, { label: "İş emri", count: w }, { label: "Müşterili satış", count: s },
+          { label: "Kiralama sözleşmesi", count: r }, { label: "Proje", count: p }, { label: "Bakım hatırlatması", count: m }, { label: "Ödeme bağlantısı", count: l }, { label: "Cari hareket", count: am }, { label: "Çek / senet", count: cs },
+        ],
+        kept: [`${q} teklif, ${t} görev, faturalar ve arama kayıtları kalır; müşteri bağlantıları kaldırılır.`, "Perakende (müşterisiz) satışlar kalır.", KEPT_MONEY, PHOTOS],
+      };
+    },
+    run: async (tx) => {
+      await deleteWorkOrders(tx);
+      await deleteSales(tx, { customerId: { not: null } });
+      await tx.rentalContract.deleteMany({});
+      await tx.project.deleteMany({});
+      await tx.maintenanceReminder.deleteMany({});
+      await tx.paymentLink.deleteMany({});
+      await tx.quote.updateMany({ where: { customerId: { not: null } }, data: { customerId: null } });
+      await tx.task.updateMany({ where: { customerId: { not: null } }, data: { customerId: null } });
+      await tx.invoice.updateMany({ where: { customerId: { not: null } }, data: { customerId: null } });
+      await tx.call.updateMany({ where: { customerId: { not: null } }, data: { customerId: null } });
+      await tx.smsLog.updateMany({ where: { customerId: { not: null } }, data: { customerId: null } });
+      await tx.accountMovement.deleteMany({}); // cari hareketler müşteriyle birlikte gider (kasa hareketleri kalır)
+      // çek / senetler cariye bağlı: evrak, hareket ve bordrolar da gider (tahsil / ödeme kasa hareketleri kalır)
+      await tx.chequeMovement.deleteMany({});
+      await tx.cheque.deleteMany({});
+      await tx.chequeBordro.deleteMany({});
+      return (await tx.customer.deleteMany({})).count;
+    },
+  },
+  {
+    key: "satislar", title: "Satışlar", desc: "Tüm satışlar ve satış satırları", seq: ["saleNo"],
+    count: () => db.sale.count(),
+    preview: async () => {
+      const [s, l] = await Promise.all([db.sale.count(), db.saleLine.count()]);
+      return { deleted: [{ label: "Satış", count: s }, { label: "Satış satırı", count: l }], kept: [KEPT_MONEY] };
+    },
+    run: (tx) => deleteSales(tx),
+  },
+  {
+    key: "urunler", title: "Ürünler", desc: "Ürün kataloğu; ürünlerin stok seviyeleri, stok hareketleri, partner ödünçleri, reçeteler ve üretim fişleri de silinir", seq: [],
+    count: () => db.product.count(),
+    preview: async () => {
+      const [p, lv, mv, ln, rc, pr] = await Promise.all([db.product.count(), db.stockLevel.count(), db.stockMovement.count(), db.partnerLoan.count(), db.recipe.count(), db.production.count()]);
+      return {
+        deleted: [{ label: "Ürün", count: p }, { label: "Stok seviyesi", count: lv }, { label: "Stok hareketi", count: mv }, { label: "Partner ödüncü", count: ln }, { label: "Reçete", count: rc }, { label: "Üretim fişi", count: pr }],
+        kept: ["Satış, teklif, iş emri ve proje satırları adlarıyla kalır; ürün bağlantıları kaldırılır.", "Kasa ve banka hareketleri değişmez."],
+      };
+    },
+    run: async (tx) => {
+      await tx.saleLine.updateMany({ where: { productId: { not: null } }, data: { productId: null } });
+      await tx.quoteLine.updateMany({ where: { productId: { not: null } }, data: { productId: null } });
+      await tx.projectItem.updateMany({ where: { productId: { not: null } }, data: { productId: null } });
+      await tx.partnerLoan.deleteMany({});
+      await tx.production.deleteMany({}); // satırları cascade
+      await tx.recipe.deleteMany({}); // satırları cascade
+      await tx.stockMovement.deleteMany({});
+      await tx.stockLevel.deleteMany({});
+      return (await tx.product.deleteMany({})).count;
+    },
+  },
+  {
+    key: "teklifler", title: "Teklifler", desc: "Tüm teklifler ve teklif satırları", seq: ["quoteNo"],
+    count: () => db.quote.count(),
+    preview: async () => {
+      const [q, l] = await Promise.all([db.quote.count(), db.quoteLine.count()]);
+      return { deleted: [{ label: "Teklif", count: q }, { label: "Teklif satırı", count: l }], kept: ["Tekliften oluşmuş satışlar ve iş emirleri kalır."] };
+    },
+    run: async (tx) => (await tx.quote.deleteMany({})).count,
+  },
+  {
+    key: "kasa", title: "Kasa ve banka hareketleri", desc: "Tüm kasa ve banka hareketleri ile kasa dönemleri; bütün bakiyeler sıfırlanır", seq: [],
+    count: () => db.cashMovement.count(),
+    preview: async () => {
+      const [m, p] = await Promise.all([db.cashMovement.count(), db.cashPeriod.count()]);
+      return {
+        deleted: [{ label: "Kasa / banka hareketi", count: m }, { label: "Kasa dönemi", count: p }],
+        kept: ["Kasalar, banka hesapları ve POS cihazları kalır; bakiyeleri sıfır olur.", "İş emri ve satışlardaki tahsilat kayıtları ile hakedişler kalır."],
+      };
+    },
+    run: async (tx) => { await tx.cashPeriod.deleteMany({}); return (await tx.cashMovement.deleteMany({})).count; },
+  },
+  {
+    key: "sms", title: "SMS geçmişi", desc: "Gönderilen tüm SMS kayıtları", seq: [],
+    count: () => db.smsLog.count(),
+    preview: async () => ({ deleted: [{ label: "SMS kaydı", count: await db.smsLog.count() }], kept: ["SMS şablonları ve otomatik SMS kuralları kalır."] }),
+    run: async (tx) => (await tx.smsLog.deleteMany({})).count,
+  },
+];
+
+export const groupByKey = (k: string | undefined) => GROUPS.find((g) => g.key === k);
+
+/** Son kullanılan numaraları taban olarak saklar (sıra baştan başlamasın diye) ya da tabanı kaldırır. */
+export async function keepOrResetNumbers(tx: Tx, keys: SeqKey[], reset: boolean) {
+  for (const key of keys) {
+    if (reset) { await tx.setting.deleteMany({ where: { key: `seq.${key}` } }); continue; }
+    const max = key === "orderNo" ? (await tx.workOrder.aggregate({ _max: { orderNo: true } }))._max.orderNo
+      : key === "saleNo" ? (await tx.sale.aggregate({ _max: { saleNo: true } }))._max.saleNo
+      : key === "quoteNo" ? (await tx.quote.aggregate({ _max: { quoteNo: true } }))._max.quoteNo
+      : key === "customerNo" ? (await tx.customer.aggregate({ _max: { customerNo: true } }))._max.customerNo
+      : (await tx.rentalContract.aggregate({ _max: { contractNo: true } }))._max.contractNo;
+    const prev = await tx.setting.findUnique({ where: { key: `seq.${key}` } });
+    const value = Math.max(max ?? 0, typeof prev?.value === "number" ? prev.value : 0);
+    if (value > 0) await tx.setting.upsert({ where: { key: `seq.${key}` }, update: { value }, create: { key: `seq.${key}`, value } });
+  }
+}

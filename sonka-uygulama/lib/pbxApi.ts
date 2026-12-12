@@ -83,7 +83,15 @@ function parseWhen(v: unknown): Date | null {
   return Number.isNaN(+d) ? null : d;
 }
 
-export type CallRow = { externalId: string; direction: "IN" | "OUT"; line: string | null; fromNumber: string; toNumber: string; startedAt: Date; ringSeconds: number | null; talkSeconds: number | null; answered: boolean; recordingUrl: string | null };
+export type CallRow = { externalId: string; direction: "IN" | "OUT"; line: string | null; fromNumber: string; toNumber: string; startedAt: Date; ringSeconds: number | null; talkSeconds: number | null; answered: boolean; recordingUrl: string | null; answeredBy?: string | null; ringing?: string[] };
+
+/** "kim açtı" / "kime çaldı": santral personeli dahili, cep numarası ya da adla verir (alan adları tahmin) */
+function staffRefs(o: Raw) {
+  const one = pick(o, ["answered_by", "answeredby", "answered_user", "agent", "agent_number", "cevaplayan", "acan", "dstchannel_number", "connected_to", "user"]);
+  const many = pick(o, ["ringing", "ringing_users", "ring_group_members", "rang", "calan", "called_users", "agents"]);
+  const list = Array.isArray(many) ? many.map(String) : many != null ? String(many).split(/[,;|]/) : [];
+  return { answeredBy: one != null && typeof one !== "object" ? String(one).trim() || null : null, ringing: list.map((x) => x.trim()).filter(Boolean).slice(0, 20) };
+}
 
 export function normalizeCall(o: Raw, ourLines: string[]): CallRow | null {
   const id = pick(o, ["uniqueid", "unique_id", "callid", "call_id", "linkedid", "id", "cagri_id"]);
@@ -106,6 +114,7 @@ export function normalizeCall(o: Raw, ourLines: string[]): CallRow | null {
     externalId: `ncvav:${String(id)}`, direction, line: line != null ? (normPhone(String(line)) ?? String(line)) : direction === "IN" ? toN : fromN,
     fromNumber: fromN, toNumber: toN, startedAt: start, ringSeconds: ring ?? null, talkSeconds: answered ? talk ?? null : 0, answered,
     recordingUrl: /^https?:\/\//i.test(rec) ? rec : null,
+    ...staffRefs(o),
   };
 }
 
@@ -115,10 +124,26 @@ async function customerIdFor(phone: string): Promise<string | null> {
   return c?.id ?? null;
 }
 
+/** Santralin verdiği personel bilgisini (dahili / cep / ad / e-posta) kullanıcıya çevirir */
+async function staffIds(refs: string[]): Promise<(string | null)[]> {
+  if (!refs.length) return [];
+  const users = await db.user.findMany({ where: { isActive: true }, select: { id: true, name: true, email: true, phone: true } });
+  const low = (s: string) => s.trim().toLocaleLowerCase("tr");
+  return refs.map((ref) => {
+    const ph = normPhone(ref);
+    const u = users.find((x) => (ph && x.phone && normPhone(x.phone) === ph) || low(x.name) === low(ref) || (x.email && low(x.email) === low(ref)));
+    return u?.id ?? null;
+  });
+}
+
 export async function upsertCall(r: CallRow, live?: { state: string | null }) {
   const other = r.direction === "IN" ? r.fromNumber : r.toNumber;
   const customerId = await customerIdFor(other);
-  const data: Prisma.CallUncheckedCreateInput = { ...r, customerId, ...(live ? { liveState: live.state, liveAt: new Date() } : {}) };
+  const { answeredBy, ringing, ...row } = r;
+  const [ansId] = answeredBy ? await staffIds([answeredBy]) : [null];
+  const ringIds = [...new Set((await staffIds(ringing ?? [])).filter((x): x is string => !!x))];
+  const staff = { ...(ansId ? { answeredByUserId: ansId } : {}), ...(ringIds.length ? { ringingUserIds: ringIds } : {}) };
+  const data: Prisma.CallUncheckedCreateInput = { ...row, customerId, ...staff, ...(live ? { liveState: live.state, liveAt: new Date() } : {}) };
   const { externalId, ...rest } = data;
   return db.call.upsert({ where: { externalId: externalId! }, create: data, update: { ...rest, startedAt: undefined } });
 }

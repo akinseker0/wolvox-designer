@@ -34,7 +34,7 @@ export default async function Hizmetler({ searchParams }: { searchParams: Promis
       <Card title={edit ? `Düzenle · ${edit.name}` : "Yeni hizmet"}><ServiceForm key={edit?.id ?? "new"} s={edit} /></Card>
       <Card>
         {rows.length === 0 ? <Empty>Hizmet yok.</Empty> : (
-          <Table head={["Hizmet", "Fiyat", "Periyodik bakım", "KDV", "Yeni adres", "İşlemler"]}>
+          <Table sort head={["Hizmet", "Fiyat", "Periyodik bakım", "KDV", "Yeni adres", "İşlemler"]}>
             {rows.map((s) => (
               <tr key={s.id}>
                 <td>{s.name}</td><td className="r">{tl(s.defaultPrice)}</td><td>{s.maintenanceMonths ? `${s.maintenanceMonths} ay` : "—"}</td><td>%{s.vatRate}</td><td>{s.needsTargetAddress ? "✓" : "—"}</td>

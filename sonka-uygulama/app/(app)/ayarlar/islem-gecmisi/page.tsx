@@ -14,7 +14,9 @@ const TYPE: Record<string, string> = {
   CashPeriod: "Kasa dönemi", Customer: "Müşteri", CustomerAddress: "Müşteri adresi", CustomerDevice: "Müşteri cihazı", CustomerNote: "Müşteri notu", User: "Kullanıcı",
   Product: "Ürün", Service: "Hizmet", StockLevel: "Stok bakiyesi", StockMovement: "Stok hareketi", Branch: "Şube", Task: "Görev", MaintenanceReminder: "Periyodik bakım",
   LedgerItem: "Gelir / gider", Payment: "Tahsilat", Warehouse: "Depo", ExchangeRate: "Dolar kuru", Partner: "Partner", PartnerSettlement: "Partner ödeşmesi",
-  PartnerLoan: "Partner ödünç", Role: "Rol", PosDevice: "POS cihazı", IntegrationSetting: "Entegrasyon",
+  PartnerLoan: "Partner ödünç", Role: "Rol", PosDevice: "POS cihazı", IntegrationSetting: "Entegrasyon", Backup: "Yedek", Invoice: "Fatura", LeadList: "Müşteri adayı listesi",
+  PaymentLink: "Ödeme bağlantısı", PbxSetting: "Santral ayarı", Call: "Santral araması", Project: "Proje", ProjectCollection: "Proje tahsilatı", ProjectItem: "Proje kalemi", Quote: "Teklif", RentalContract: "Kira sözleşmesi",
+  RentalPayment: "Kira ödemesi", Sale: "Satış", SmsLog: "SMS", SmsTemplate: "SMS şablonu", Unit: "Birim", WorkOrderItem: "İş emri kalemi", Category: "Kategori", Brand: "Marka",
 };
 const PAGE = 100;
 
@@ -24,7 +26,12 @@ function device(ua: string | null) {
   const br = /Edg\//.test(ua) ? "Edge" : /Chrome\//.test(ua) ? "Chrome" : /Firefox\//.test(ua) ? "Firefox" : /Safari\//.test(ua) ? "Safari" : "Diğer";
   return `${os} · ${br}`;
 }
-const show = (v: unknown) => (v == null || v === "" ? "—" : typeof v === "object" ? JSON.stringify(v) : String(v));
+const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
+const show = (v: unknown) => {
+  if (v == null || v === "") return "—";
+  if (typeof v === "string" && ISO.test(v)) { const t = new Date(v); return /T21:00:00(\.0+)?Z$/.test(v) ? t.toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" }) : t.toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", dateStyle: "short", timeStyle: "short" }); }
+  return typeof v === "object" ? JSON.stringify(v) : String(v);
+};
 
 type SP = { kim?: string; islem?: string; tur?: string; bas?: string; bit?: string; q?: string; musteri?: string; is?: string; kayit?: string; sayfa?: string };
 

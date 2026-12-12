@@ -1,12 +1,17 @@
 import { Suspense } from "react";
+import { redirect } from "next/navigation";
 import Link from "next/link";
-import { BookOpen, MapPin, Palette, LogOut, PanelLeft, Search } from "lucide-react";
+import { MapPin, Palette, LogOut, PanelLeft, Search } from "lucide-react";
+import { GuideLink } from "@/components/guide-link";
 import { requireUser, can } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { MENU, applyMenuLayout, type MenuOverride } from "@/lib/menu";
-import { n } from "@/lib/format";
-import { getSetting } from "@/lib/settings";
-import { Flash, OpenTabs, SearchHotkey, AutoSubmitSelect } from "@/components/client";
+import { applyMenuLayout, menuFor, type MenuOverride } from "@/lib/menu";
+import { n, dayEnd } from "@/lib/format";
+import { getSetting, getSettings } from "@/lib/settings";
+import { lateCallbackCount } from "@/lib/pbx";
+import { allowedPages } from "@/lib/search";
+import { Flash, OpenTabs, MenuToggle, TableSorter, SkinBody, SkinSelect } from "@/components/client";
+import { CommandPalette, type PaletteItem } from "@/components/command-palette";
 import { SideNav } from "@/components/sidenav";
 import { LocationReporter } from "@/components/location-reporter";
 import { LiveCall } from "@/components/live-call";
@@ -16,7 +21,9 @@ export const dynamic = "force-dynamic";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const u = await requireUser();
-  const [rate, counts, brand, layout, pbxOn] = await Promise.all([
+  // Partner rolü yalnız kendi ekranını kullanır (14-partnerler.md "Partner ekranı")
+  if (u.roleCode === "PARTNER" && u.partnerId) redirect("/ortak");
+  const [rate, counts, brand, layout, pbxOn, taskCount, foot] = await Promise.all([
     db.exchangeRate.findFirst({ orderBy: { date: "desc" } }),
     can(u, "workorders.viewAll")
       ? db.workOrder.groupBy({ by: ["status"], _count: true, where: { status: { in: ["CENTER", "ASSIGNED", "POSTPONED"] } } })
@@ -24,18 +31,35 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     getSetting<string>("companyName", "Teknik Servis"),
     getSetting<MenuOverride[] | null>("menu.layout", null),
     can(u, "pbx.recordings", "pbx.clickToCall") ? db.pbxSetting.count({ where: { isActive: true, webhookSecret: { not: null } } }) : Promise.resolve(0),
+    can(u, "tasks.own", "tasks.all") ? db.task.count({ where: { assignedToId: u.id, status: "OPEN", dueAt: { lte: dayEnd() } } }) : Promise.resolve(0),
+    getSettings(["footerSupportUrl", "footerDeveloperName", "footerDeveloperUrl"]),
   ]);
+  const safeUrl = (x: unknown) => (typeof x === "string" && /^https?:\/\//i.test(x) ? x : "");
+  const supportUrl = safeUrl(foot.footerSupportUrl), devUrl = safeUrl(foot.footerDeveloperUrl);
+  const devName = typeof foot.footerDeveloperName === "string" ? foot.footerDeveloperName : "";
+  const lateCallbacks = can(u, "pbx.recordings", "pbx.clickToCall") && (await db.pbxSetting.count({ where: { isActive: true } })) ? await lateCallbackCount() : 0;
   const openCount = counts.reduce((s, c) => s + c._count, 0);
-  const menu = applyMenuLayout(MENU.filter((m) => m.perms.length === 0 || can(u, ...m.perms)), layout);
+  const menu = applyMenuLayout(menuFor((p) => can(u, ...p)), layout);
+  const quick: PaletteItem[] = [
+    ...(can(u, "customers.edit") ? [{ href: "/musteriler/yeni", label: "Yeni müşteri" }] : []),
+    ...(can(u, "workorders.create") ? [{ href: "/is-emirleri/yeni", label: "İş emri oluştur" }] : []),
+    ...(can(u, "tasks.own", "tasks.all") ? [{ href: "/gorevler", label: "Görevlerim" }] : []),
+    ...(can(u, "quotes.manage") ? [{ href: "/teklifler/yeni", label: "Yeni teklif" }] : []),
+    ...(can(u, "sales.pos") ? [{ href: "/satis/yeni", label: "Yeni satış" }] : []),
+    ...(can(u, "customers.view") ? [{ href: "/musteriler/sorgula", label: "Müşteri sorgula" }] : []),
+  ];
+  const modules: PaletteItem[] = allowedPages(u).filter((p) => p.label === p.group).map((p) => ({ href: p.href, label: p.label }));
   const initial = (u.name || "?").trim().charAt(0).toLocaleUpperCase("tr");
 
   return (
     <div className="app-shell">
-      <script dangerouslySetInnerHTML={{ __html: `document.body.className='skin-${u.uiSkin}'` }} />
-      <SearchHotkey />
+      <script dangerouslySetInnerHTML={{ __html: `document.body.className='skin-${u.uiSkin}';try{if(localStorage.getItem('sonka_nav')==='hidden')document.documentElement.dataset.nav='hidden'}catch(e){}` }} />
+      <SkinBody skin={u.uiSkin} />
+      <CommandPalette quick={quick} modules={modules} />
+      <TableSorter />
       {can(u, "staff.technician") && !u.impersonatorId ? <LocationReporter /> : null}
       {pbxOn ? <LiveCall /> : null}
-      <Suspense><SideNav items={menu} counts={{ workorders: openCount }} brand={brand} /></Suspense>
+      <Suspense><SideNav items={menu} counts={{ workorders: openCount, tasks: taskCount, pbx: lateCallbacks }} brand={brand} /></Suspense>
       <div className="main">
         {u.impersonatorId ? (
           <div className="imp">
@@ -44,24 +68,24 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </div>
         ) : null}
         <header className="app-header noprint">
-          <span className="hb" aria-hidden><PanelLeft size={18} /></span>
+          <MenuToggle><PanelLeft size={18} /></MenuToggle>
           <form className="app-search" action="/ara" method="get">
             <Search size={15} className="si" />
             <input id="genel-arama" name="q" placeholder="Müşteri, iş emri veya işlem ara..." minLength={2} />
             <kbd>Ctrl K</kbd>
           </form>
-          <Link href="/ayarlar/kilavuz" className="hb" title="Kılavuz"><BookOpen size={18} /></Link>
+          <GuideLink />
           {u.branchName ? <span className="hpill ghost"><MapPin size={13} /> {u.branchName}</span> : null}
           <Link href="/urunler/doviz-kuru" className="hpill rate" title="Dolar kuru">
             <b>$</b> {rate ? n(rate.usdTry).toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "—"}
           </Link>
           <form action={setUiSkin} className="hpill skin-toggle">
             <Palette size={13} />
-            <AutoSubmitSelect name="skin" defaultValue={u.uiSkin} aria-label="Görünüm">
+            <SkinSelect name="skin" defaultValue={u.uiSkin} aria-label="Görünüm">
               <option value="KLASIK">Klasik</option>
               <option value="MODERN">Modern</option>
               <option value="RENKLI">Renkli</option>
-            </AutoSubmitSelect>
+            </SkinSelect>
           </form>
           <Link href="/ayarlar/profil" className="app-user">
             <span className="app-avatar">{initial}</span>
@@ -74,7 +98,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <Suspense><Flash /></Suspense>
           {children}
         </main>
-        <footer className="app-footer noprint">Teknik servis yönetimi · Sonka kopyası</footer>
+        <footer className="app-footer noprint">
+          <span>{brand} · Teknik servis yönetimi</span>
+          <span className="sep">·</span><Link href="/ayarlar/kilavuz">Kılavuz</Link>
+          {supportUrl ? <><span className="sep">·</span><a href={supportUrl} target="_blank" rel="noopener noreferrer">Destek</a></> : null}
+          {devName || devUrl ? <><span className="sep">·</span>{devUrl ? <a href={devUrl} target="_blank" rel="noopener noreferrer">{devName || "Yazılımcı"}</a> : <span>{devName}</span>}</> : null}
+        </footer>
       </div>
     </div>
   );

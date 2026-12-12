@@ -12,8 +12,9 @@ import { readAddress } from "@/components/address";
 import { saveUpload, removeUpload } from "@/lib/upload";
 import { ALL_PERMS, SALES_DEFAULT, TECH_DEFAULT } from "@/lib/perms";
 import { INTEGRATIONS, PAY_KEYS, SMS_KEYS } from "@/lib/integrations";
-import { MENU, type MenuOverride } from "@/lib/menu";
+import { MENU, DEFAULT_ICON, validIcon, type MenuOverride } from "@/lib/menu";
 import { CO_ADDR, CO_KEYS } from "@/lib/company";
+import { DOC_TYPES, isDocType, thisYear } from "@/lib/doc-counter";
 
 const all = (fd: FormData, k: string) => fd.getAll(k).map((v) => (typeof v === "string" ? v.trim() : ""));
 
@@ -29,10 +30,14 @@ export async function saveCompany(fd: FormData) {
   const emails = mails.map((email, i) => ({ email, note: mnotes[i] || "" })).filter((e) => e.email);
   if (emails.some((e) => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e.email))) return fail("E-posta adreslerinden biri geçersiz");
   const addr = readAddress(fd, "co_");
+  // Alt bilgi bağlantıları yalnız http(s) adresi olabilir (javascript: gibi adresler engellenir)
+  const links = { footerSupportUrl: str(fd, "footerSupportUrl"), footerDeveloperUrl: str(fd, "footerDeveloperUrl") };
+  if (Object.values(links).some((l) => l && !/^https?:\/\/[^\s<>"]+$/i.test(l))) return fail("Destek ve yazılımcı bağlantısı http:// veya https:// ile başlamalı");
   const next: Record<string, unknown> = {
     companyName: name, companyPhones: phones, companyEmails: emails,
     companyWebsite: str(fd, "companyWebsite"), companyTaxOffice: str(fd, "companyTaxOffice"), companyTaxNumber: str(fd, "companyTaxNumber"),
     quoteValidDays: Math.max(1, Math.round(num(fd, "quoteValidDays") || 15)), quoteTerms: str(fd, "quoteTerms"),
+    ...links, footerDeveloperName: str(fd, "footerDeveloperName"),
   };
   for (const [k, key] of Object.entries(CO_ADDR)) next[key] = (addr as Record<string, string | null>)[k] ?? "";
   const before = await getSettings(CO_KEYS);
@@ -82,6 +87,19 @@ export async function saveLoginSecurity(fd: FormData) {
     changed++;
   }
   return done(changed ? `${changed} kullanıcının giriş güvenliği değişti` : "Değişiklik yok");
+}
+
+/** Doğrulama uygulaması eşlemesini sıfırlar (telefonunu kaybeden kullanıcı): kullanıcı bir sonraki girişte yeni QR kodu okutur. */
+export async function resetUserTotp(fd: FormData) {
+  const me = await requirePerm("users.manage");
+  const id = str(fd, "resetTotp");
+  const u = await db.user.findUnique({ where: { id }, include: { role: true } });
+  if (!u) return fail("Kullanıcı bulunamadı");
+  if (u.role.code === "SUPERADMIN" && !me.isSuper) return fail("Süperadmin hesabını yalnız süperadmin değiştirebilir");
+  if (!u.totpEnabled) return fail("Bu kullanıcıda doğrulama uygulaması açık değil");
+  await db.user.update({ where: { id }, data: { totpSecret: null, totpConfirmed: false, totpLastStep: null } });
+  await audit(me, "UPDATE", "User", { entityId: id, label: `${u.name}: doğrulama uygulaması sıfırlandı` });
+  return done(`${u.name} bir sonraki girişte QR kodunu yeniden okutacak`);
 }
 
 /* ───────────── Şubeler ───────────── */
@@ -265,29 +283,63 @@ export async function saveRole(fd: FormData) {
       if (src?.code === "SUPERADMIN" || src?.code === "PARTNER") throw new UserError("Süperadmin ve Partner rolünden kopyalanamaz");
       perms = src?.permissions.map((p) => p.permission) ?? [];
     }
-    const r = await db.role.create({ data: { code: roleCode(name), name, description, permissions: { create: perms.map((permission) => ({ permission })) } } });
+    const typed = optStr(fd, "code")?.toUpperCase();
+    if (typed && !/^[A-Z][A-Z0-9_]{1,29}$/.test(typed)) throw new UserError("Kod harfle başlamalı; yalnız A-Z, 0-9 ve _ (en fazla 30 karakter)");
+    if (typed && (await db.role.findUnique({ where: { code: typed } }))) throw new UserError("Bu kodla bir rol zaten var");
+    const r = await db.role.create({ data: { code: typed ?? roleCode(name), name, description, permissions: { create: perms.map((permission) => ({ permission })) } } });
     await audit(me, "CREATE", "Role", { entityId: r.id, label: name });
     return done("Rol eklendi", `/ayarlar/roller/${r.id}`);
   });
 }
+
+type RoleWithPerms = { id: string; code: string; name: string; permissions: { permission: string }[] };
+
+/** Bir rolün istenen yetki kümesine göre eklenecek/kaldırılacak yetkileri bulur; kurallar tek yerde. */
+function planRolePerms(me: CurrentUser, r: RoleWithPerms, wanted: unknown[]) {
+  if (r.code === "SUPERADMIN") throw new UserError("Süperadmin her şeye erişir, kısıtlanamaz");
+  if (r.code === "PARTNER") throw new UserError("Partner rolü yalnız partner ekranını görür; yetkileri değiştirilemez");
+  const want = new Set(wanted.filter((p): p is string => typeof p === "string" && ALL_PERMS.includes(p)));
+  const had = new Set(r.permissions.map((p) => p.permission));
+  if (r.id === me.roleId && had.has("roles.manage") && !want.has("roles.manage")) throw new UserError("Kendi rolünüzden roller yetkisini kaldıramazsınız");
+  return { add: [...want].filter((p) => !had.has(p)), del: [...had].filter((p) => !want.has(p)) };
+}
+
+const ownRoleNote = (me: CurrentUser, roleId: string, add: string[]) =>
+  roleId === me.roleId && add.length ? " Kendi rolünüze yetki verdiniz; bu yetkiler sizde de hemen açıldı." : "";
 
 export async function saveRolePerms(fd: FormData) {
   const me = await requirePerm("roles.manage");
   return attempt(async () => {
     const r = await db.role.findUnique({ where: { id: str(fd, "id") }, include: { permissions: true } });
     if (!r) throw new UserError("Rol bulunamadı");
-    if (r.code === "SUPERADMIN") throw new UserError("Süperadmin her şeye erişir, kısıtlanamaz");
-    if (r.code === "PARTNER") throw new UserError("Partner rolü yalnız partner ekranını görür; yetkileri değiştirilemez");
-    const want = new Set(fd.getAll("perm").filter((p): p is string => typeof p === "string" && ALL_PERMS.includes(p)));
-    const had = new Set(r.permissions.map((p) => p.permission));
-    if (r.id === me.roleId && had.has("roles.manage") && !want.has("roles.manage")) throw new UserError("Kendi rolünüzden roller yetkisini kaldıramazsınız");
-    const add = [...want].filter((p) => !had.has(p)), del = [...had].filter((p) => !want.has(p));
+    const { add, del } = planRolePerms(me, r, fd.getAll("perm"));
     await db.$transaction([
       db.rolePermission.deleteMany({ where: { roleId: r.id, permission: { in: del } } }),
       db.rolePermission.createMany({ data: add.map((permission) => ({ roleId: r.id, permission })) }),
     ]);
     if (add.length || del.length) await audit(me, "UPDATE", "Role", { entityId: r.id, label: r.name, changes: [{ field: "permissions", label: "Yetkiler", before: del.join(", ") || "—", after: add.join(", ") || "—" }] });
-    return done(add.length || del.length ? `Yetkiler kaydedildi (${add.length} açıldı, ${del.length} kapandı)` : "Değişiklik yok");
+    return done(add.length || del.length ? `Yetkiler kaydedildi (${add.length} açıldı, ${del.length} kapandı).${ownRoleNote(me, r.id, add)}` : "Değişiklik yok");
+  });
+}
+
+/** Yetki tablosu: tüm rollerin işaretleri tek "Yetkileri kaydet" ile birlikte kaydedilir (19-yetki-matrisi.md satır 6). */
+export async function saveAllRolePerms(fd: FormData) {
+  const me = await requirePerm("roles.manage");
+  return attempt(async () => {
+    const ids = [...new Set(fd.getAll("role").map(String))];
+    if (!ids.length) throw new UserError("Kaydedilecek rol yok");
+    const roles = await db.role.findMany({ where: { id: { in: ids } }, include: { permissions: true } });
+    if (roles.length !== ids.length) throw new UserError("Rol bulunamadı; sayfayı yenileyin");
+    const plans = roles.map((r) => ({ r, ...planRolePerms(me, r, fd.getAll(`p_${r.id}`)) })).filter((x) => x.add.length || x.del.length);
+    if (!plans.length) return done("Değişiklik yok");
+    await db.$transaction(plans.flatMap(({ r, add, del }) => [
+      db.rolePermission.deleteMany({ where: { roleId: r.id, permission: { in: del } } }),
+      db.rolePermission.createMany({ data: add.map((permission) => ({ roleId: r.id, permission })) }),
+    ]));
+    for (const { r, add, del } of plans) await audit(me, "UPDATE", "Role", { entityId: r.id, label: r.name, changes: [{ field: "permissions", label: "Yetkiler", before: del.join(", ") || "—", after: add.join(", ") || "—" }] });
+    const a = plans.reduce((t, x) => t + x.add.length, 0), k = plans.reduce((t, x) => t + x.del.length, 0);
+    const own = plans.find((x) => x.r.id === me.roleId);
+    return done(`${plans.length} rolün yetkileri kaydedildi (${a} açıldı, ${k} kapandı).${own ? ownRoleNote(me, own.r.id, own.add) : ""}`);
   });
 }
 
@@ -338,10 +390,24 @@ export async function deleteRole(fd: FormData) {
 export async function saveMenuLayout(fd: FormData) {
   const me = await requirePerm("roles.manage");
   const keys = all(fd, "key").filter((k) => MENU.some((m) => m.key === k));
-  const items: MenuOverride[] = keys.map((key, i) => ({
-    key, order: Number(fd.get(`order_${key}`)) || i + 1, label: str(fd, `label_${key}`) || undefined,
-    hidden: key === "settings" ? false : bool(fd, `hidden_${key}`), favorite: bool(fd, `fav_${key}`),
-  }));
+  const items: MenuOverride[] = keys.map((key, i) => {
+    const m = MENU.find((x) => x.key === key)!;
+    const icon = str(fd, `icon_${key}`);
+    const parent = key === "settings" || key === "home" ? "" : str(fd, `parent_${key}`);
+    const kids = all(fd, `kid_${key}`).filter((h) => m.children?.some((c) => c.href === h)).map((href, j) => ({
+      href, order: Number(fd.get(`kidOrder_${key}_${href}`)) || j + 1, label: str(fd, `kidLabel_${key}_${href}`) || undefined, hidden: bool(fd, `kidHidden_${key}_${href}`) || undefined,
+    }));
+    return {
+      key, order: Number(fd.get(`order_${key}`)) || i + 1, label: str(fd, `label_${key}`) || undefined,
+      hidden: key === "settings" ? false : bool(fd, `hidden_${key}`), favorite: bool(fd, `fav_${key}`),
+      favOrder: Number(fd.get(`favOrder_${key}`)) || undefined,
+      icon: validIcon(icon) && icon !== DEFAULT_ICON[key] ? icon : undefined,
+      parentKey: parent && parent !== key && MENU.some((x) => x.key === parent) ? parent : undefined,
+      kids: kids.length ? kids : undefined,
+    };
+  });
+  // Taşınan menünün altına başka menü taşınmaz (tek seviye)
+  for (const it of items) if (it.parentKey && items.find((x) => x.key === it.parentKey)?.parentKey) it.parentKey = undefined;
   const move = str(fd, "move");
   if (move) {
     const [key, dir] = move.split(":");
@@ -525,4 +591,45 @@ export async function deletePartner(fd: FormData) {
     await audit(me, "DELETE", "Partner", { entityId: p.id, label: p.name });
     return done("Partner silindi", "/ayarlar/partnerler");
   });
+}
+
+/* ───────────── Belge numaraları (Wolvox: Fiş / fatura sayaçları) ───────────── */
+
+export async function saveDocCounter(fd: FormData) {
+  const me = await requirePerm("settings.general");
+  const id = optStr(fd, "id");
+  await attempt(async () => {
+    const code = str(fd, "code").toUpperCase().replace(/\s+/g, "");
+    const docType = str(fd, "docType");
+    const name = str(fd, "name");
+    if (!/^[A-Z0-9_-]{1,20}$/.test(code)) throw new UserError("Sayaç kodu 1-20 harf / rakam olmalı (ör. SF)");
+    if (!isDocType(docType)) throw new UserError("Belge türünü seçin");
+    if (!name) throw new UserError("Açıklama yazın");
+    const digits = Math.trunc(num(fd, "digits"));
+    const next = Math.trunc(num(fd, "next"));
+    if (!(digits >= 1 && digits <= 12)) throw new UserError("Basamak sayısı 1 ile 12 arasında olmalı");
+    if (!(next >= 1)) throw new UserError("Sıradaki numara 1 ya da daha büyük olmalı");
+    const prefix = str(fd, "prefix"), suffix = str(fd, "suffix");
+    if (prefix.length > 10 || suffix.length > 10) throw new UserError("Başına ve sonuna eklenen en çok 10 karakter olabilir");
+    const isDefault = bool(fd, "isDefault"), active = bool(fd, "active");
+    if (isDefault && !active) throw new UserError("Pasif sayaç varsayılan olamaz");
+    const data = { code, docType, name, series: optStr(fd, "series"), prefix, suffix, digits, next, yearly: bool(fd, "yearly"), isDefault, active };
+    const dup = await db.docCounter.findFirst({ where: { code, ...(id ? { NOT: { id } } : {}) } });
+    if (dup) throw new UserError(`${code} kodlu sayaç zaten var`);
+    await db.$transaction(async (tx) => {
+      // Bir belge türünde tek varsayılan olur (Wolvox: VARSAYILAN)
+      if (isDefault) await tx.docCounter.updateMany({ where: { docType, ...(id ? { NOT: { id } } : {}) }, data: { isDefault: false } });
+      if (id) {
+        const old = await tx.docCounter.findUnique({ where: { id } });
+        if (!old) throw new UserError("Sayaç bulunamadı");
+        // Yıllık sayaç yeni açıldıysa ya da sıradaki numara elle değiştiyse girilen numara bu yılın numarası sayılır
+        await tx.docCounter.update({ where: { id }, data: { ...data, ...(data.yearly && (next !== old.next || !old.yearly) ? { year: thisYear() } : {}) } });
+        await audit(me, "UPDATE", "DocCounter", { entityId: id, label: `${code} · ${DOC_TYPES[docType]}`, changes: diff(old as unknown as Record<string, unknown>, data, { code: "Kod", name: "Açıklama", prefix: "Başına ekle", suffix: "Sonuna ekle", digits: "Basamak", next: "Sıradaki numara", yearly: "Yıl ekle", isDefault: "Varsayılan", active: "Kullanımda" }) });
+      } else {
+        const c = await tx.docCounter.create({ data: { ...data, year: data.yearly ? thisYear() : null } });
+        await audit(me, "CREATE", "DocCounter", { entityId: c.id, label: `${code} · ${DOC_TYPES[docType]}` });
+      }
+    });
+  });
+  return done("Sayaç kaydedildi", "/ayarlar/belge-numaralari");
 }

@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { tl } from "@/lib/format";
 import { lineCalc } from "@/lib/quoteCalc";
 import { companyInfo } from "@/lib/quoteData";
+import { defaultTlIban } from "@/lib/bank";
 import { asLines, invTotals, INVOICE_TYPE, INVOICE_KIND } from "@/lib/invoice";
 import { PrintOnLoad } from "../../teklif-pdf/[id]/print";
 
@@ -17,6 +18,7 @@ export default async function FaturaPdf({ params, searchParams }: { params: Prom
   const lines = asLines(inv.lines);
   const t = invTotals(lines);
   const co = await companyInfo();
+  const iban = await defaultTlIban();
   return (
     <div className="qpdf">
       {sp.yazdir ? <PrintOnLoad /> : null}
@@ -29,8 +31,10 @@ export default async function FaturaPdf({ params, searchParams }: { params: Prom
         <div className="qpdf-meta">
           <h1>{inv.kind ? INVOICE_KIND[inv.kind].toLocaleUpperCase("tr") : "FATURA"}</h1>
           <div>Fatura no: <b>{inv.invoiceNo ?? "—"}</b></div>
+          {inv.docNo ? <div>Belge no: <b>{inv.docNo}</b></div> : null}
           <div>Tarih: {(inv.issuedAt ?? inv.createdAt).toLocaleDateString("tr-TR")}</div>
           <div>Tip: {INVOICE_TYPE[inv.type]}</div>
+          {inv.type === "IADE" && inv.refInvoiceNo ? <div>İade edilen fatura: {inv.refInvoiceNo}{inv.refInvoiceDate ? ` · ${inv.refInvoiceDate.toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" })}` : ""}</div> : null}
           {inv.uuid ? <div className="small">ETTN: {inv.uuid}</div> : null}
         </div>
       </header>
@@ -48,6 +52,7 @@ export default async function FaturaPdf({ params, searchParams }: { params: Prom
         <div><span>KDV</span><b>{tl(t.vat)}</b></div>
         <div className="grand"><span>Genel toplam</span><b>{tl(t.total)}</b></div>
       </div>
+      {iban ? <section className="qpdf-notes"><div className="qpdf-label">Ödeme</div>IBAN {iban}</section> : null}
       <style>{`
         .qpdf-test { text-align: center; font-weight: 700; color: #c0392b; border: 2px dashed #c0392b; padding: 4px; margin-bottom: 12px; letter-spacing: 1px; }
         body { background: #f2f2f2; }

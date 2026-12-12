@@ -2,8 +2,7 @@ import Link from "next/link";
 import { requirePerm, can } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { dt, showPhone } from "@/lib/format";
-import { addDays, dayStart } from "@/lib/finance";
-import { pbxInfo } from "@/lib/pbx";
+import { openCallbacks, pbxInfo } from "@/lib/pbx";
 import { PageHead, Card, Table, Empty } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { callbackAction, clickToCall } from "@/app/actions/pbx";
@@ -13,13 +12,7 @@ export default async function GeriAra() {
   const u = await requirePerm("pbx.recordings", "pbx.clickToCall");
   const { active } = await pbxInfo();
   const now = new Date();
-  const rows = await db.call.findMany({
-    where: { direction: "IN", answered: false, callbackDoneAt: null, startedAt: { gte: addDays(dayStart(now), -7) } },
-    orderBy: { startedAt: "asc" }, include: { customer: { select: { id: true, name: true } } },
-  });
-  // Aynı numarayla sonradan görüşüldüyse listeden kendiliğinden düşer
-  const later = rows.length ? await db.call.findMany({ where: { answered: true, OR: rows.flatMap((r) => [{ fromNumber: r.fromNumber }, { toNumber: r.fromNumber }]) }, select: { fromNumber: true, toNumber: true, startedAt: true } }) : [];
-  const open = rows.filter((r) => !later.some((l) => (l.fromNumber === r.fromNumber || l.toNumber === r.fromNumber) && l.startedAt > r.startedAt));
+  const open = await openCallbacks();
   const users = await db.user.findMany({ where: { id: { in: open.map((r) => r.callbackClaimedById).filter(Boolean) as string[] } }, select: { id: true, name: true } });
   return (
     <>
@@ -33,7 +26,7 @@ export default async function GeriAra() {
               const mine = r.callbackClaimedById === u.id;
               return (
                 <tr key={r.id}>
-                  <td><Link href={`/santral/aramalar/${r.id}`}>{dt(r.startedAt)}</Link></td>
+                  <td><Link href={`/santral/aramalar/${r.id}`}>{dt(r.startedAt)}</Link>{r.line === "PORTAL" ? <div className="small muted">Beni arayın talebi (portal)</div> : null}</td>
                   <td>{showPhone(r.fromNumber)}</td>
                   <td>{r.customer ? <Link href={`/musteriler/${r.customer.id}`}>{r.customer.name}</Link> : <Link href={`/musteriler/yeni?phone=${r.fromNumber}`}>Müşteri ekle</Link>}</td>
                   <td style={min > 30 ? { color: "var(--bad)", fontWeight: 600 } : undefined}>{min < 60 ? `${min} dk` : `${Math.floor(min / 60)} sa ${min % 60} dk`}</td>

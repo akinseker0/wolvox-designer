@@ -98,7 +98,7 @@ export default async function YeniIsEmri({ searchParams }: { searchParams: Promi
               </select>
             </F>
             <F label="Satıcı (iş başına prim alacak kişi)">
-              <select name="sellerId" defaultValue={u.id}>
+              <select name="sellerId" defaultValue={sel.some((s) => s.id === u.id) ? u.id : "NONE"}>
                 <option value="NONE">Yok</option>
                 {sel.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
               </select>

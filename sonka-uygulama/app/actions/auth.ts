@@ -1,6 +1,7 @@
 "use server";
 import bcrypt from "bcryptjs";
 import { redirect } from "next/navigation";
+import { headers } from "next/headers";
 import { db } from "@/lib/db";
 import { clearSession, getUser, requirePerm, sessionCutoff, setSession, requireUser } from "@/lib/auth";
 import { audit } from "@/lib/audit";
@@ -18,6 +19,20 @@ const loginErr = (m: string) => redirect(`/login?hata=${encodeURIComponent(m)}`)
 const codeErr = (m: string) => redirect(`/login/dogrula?hata=${encodeURIComponent(m)}`);
 const FAIL_WINDOW = 15 * 60_000;
 
+/** Giriş kayıtları için cihaz ve sayfa bilgisi (İşlem geçmişinde "Cihaz" ve "Sayfa"). */
+async function reqMeta() {
+  try {
+    const h = await headers();
+    const ref = h.get("referer");
+    return { userAgent: h.get("user-agent")?.slice(0, 400) ?? null, path: ref ? new URL(ref).pathname : null };
+  } catch { return { userAgent: null, path: null }; }
+}
+
+/** Hatalı ikinci adım kodu işlem geçmişine yazılır (16-ayarlar.md satır 15). */
+async function logBadCode(u: { id: string; name: string }, kind: string) {
+  await db.auditLog.create({ data: { action: "LOGIN_FAILED", entityType: "User", entityId: u.id, entityLabel: `${u.name}: hatalı ${kind}`, isSystem: false, ip: await clientIp(), ...(await reqMeta()) } });
+}
+
 export async function login(fd: FormData) {
   const email = str(fd, "email").toLowerCase().slice(0, 200);
   const password = str(fd, "password").slice(0, 200);
@@ -30,7 +45,7 @@ export async function login(fd: FormData) {
   const ok = u && u.isActive && (await bcrypt.compare(password, u.passwordHash));
   if (!ok) {
     await Promise.all([record(`loginfail:e:${email}`), record(`loginfail:ip:${ip}`)]);
-    await db.auditLog.create({ data: { action: "LOGIN_FAILED", entityType: "User", entityLabel: email, isSystem: false, ip } });
+    await db.auditLog.create({ data: { action: "LOGIN_FAILED", entityType: "User", entityLabel: email, isSystem: false, ip, ...(await reqMeta()) } });
     return loginErr("E-posta veya şifre hatalı");
   }
   // İkinci adım (16-ayarlar.md: kullanıcı başına SMS kodu / doğrulama uygulaması)
@@ -45,10 +60,10 @@ export async function login(fd: FormData) {
   await finishLogin(u!.id, next);
 }
 
-async function finishLogin(uid: string, next: string) {
+async function finishLogin(uid: string, next: string, method?: string) {
   const u = await db.user.findUniqueOrThrow({ where: { id: uid }, include: { role: true } });
   await setSession({ uid: u.id });
-  await db.auditLog.create({ data: { action: "LOGIN", entityType: "User", entityId: u.id, entityLabel: u.name, userId: u.id, userRole: u.role.name, ip: await clientIp() } });
+  await db.auditLog.create({ data: { action: "LOGIN", entityType: "User", entityId: u.id, entityLabel: method ? `${u.name} (${method})` : u.name, userId: u.id, userRole: u.role.name, ip: await clientIp(), ...(await reqMeta()) } });
   redirect(safeNext(next));
 }
 
@@ -91,20 +106,21 @@ export async function verifyLoginCode(fd: FormData) {
 
   if (method === "totp" && u.totpEnabled && u.totpSecret) {
     const step = checkTotp(u.totpSecret, code, u.totpLastStep);
-    if (step == null) return codeErr("Kod hatalı ya da süresi geçti");
+    if (step == null) { await logBadCode(u, "doğrulama uygulaması kodu"); return codeErr("Kod hatalı ya da süresi geçti"); }
     await db.user.update({ where: { id: u.id }, data: { totpLastStep: step, totpConfirmed: true } });
   } else if (method === "sms" && u.smsOtpEnabled) {
     const otp = await db.loginOtp.findFirst({ where: { userId: u.id, expiresAt: { gt: new Date() } }, orderBy: { createdAt: "desc" } });
     if (!otp || otp.attempts >= 5) return redirect(`/login/dogrula?sms=1&hata=${encodeURIComponent("Kodun süresi doldu; yeni kod isteyin")}`);
     if (!/^\d{6}$/.test(code) || !sameHex(loginCodeHash(u.id, code), otp.codeHash)) {
       await db.loginOtp.update({ where: { id: otp.id }, data: { attempts: { increment: 1 } } });
+      await logBadCode(u, "SMS kodu");
       return redirect(`/login/dogrula?sms=1&hata=${encodeURIComponent("Kod hatalı")}`);
     }
     await db.loginOtp.deleteMany({ where: { userId: u.id } });
   } else return codeErr("Geçersiz istek");
 
   await clearPending();
-  await finishLogin(u.id, p.next);
+  await finishLogin(u.id, p.next, method === "totp" ? "doğrulama uygulamasıyla" : "SMS koduyla");
 }
 
 
@@ -115,9 +131,10 @@ export async function logout() {
   redirect("/login");
 }
 
-/** Yönetici başka kullanıcı gibi görüntüler (users.manage). Süperadmin taklit edilemez. */
+/** Süperadmin başka kullanıcı gibi görüntüler ("Bu kullanıcı olarak giriş yap", 16-ayarlar). Süperadmin taklit edilemez. */
 export async function impersonateUser(fd: FormData) {
   const me = await requirePerm("users.manage");
+  if (!me.isSuper) return fail("Bu kullanıcı olarak giriş yalnız süperadmin içindir");
   const id = str(fd, "id");
   const target = await db.user.findUnique({ where: { id }, include: { role: true } });
   if (!target || !target.isActive) return fail("Kullanıcı bulunamadı veya pasif");

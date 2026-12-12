@@ -2,7 +2,7 @@ import Link from "next/link";
 import { requirePerm } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { n, tl } from "@/lib/format";
-import { allBalances, FIN_TABS, period, periodQs, rangeWhere } from "@/lib/finance";
+import { allBalances, finTabs, period, periodQs, rangeWhere } from "@/lib/finance";
 import { receivables } from "@/lib/ledger";
 import { PageHead, Card, SubTabs } from "@/components/ui";
 import { Submit } from "@/components/client";
@@ -12,7 +12,7 @@ import { PeriodNav } from "../period-nav";
 type SP = Record<string, string | undefined>;
 
 export default async function Kasalar({ searchParams }: { searchParams: Promise<SP> }) {
-  await requirePerm("finance.allCash");
+  const u = await requirePerm("finance.allCash");
   const sp = await searchParams;
   const p = period(sp);
   const qs = periodQs(sp);
@@ -34,7 +34,7 @@ export default async function Kasalar({ searchParams }: { searchParams: Promise<
   return (
     <>
       <PageHead title="Kasalar" sub="Nakit, kart ve havale ayrı durur. Dönem seçerek kasaları takip edin; kasa kapatma kasa detayındadır." />
-      <SubTabs items={FIN_TABS} active="/finans/kasalar" />
+      <SubTabs items={finTabs(u)} active="/finans/kasalar" />
       <PeriodNav path="/finans/kasalar" p={p} />
       {centers.map((c) => (
         <Card key={c.id} title={<Link href={link(`/finans/kasalar/${c.id}`)}>{c.name}</Link>} right={<Link className="small" href={link(`/finans/kasalar/${c.id}`)}>Merkez hareketleri</Link>}>

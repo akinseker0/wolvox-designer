@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { requirePerm, requireUser } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { attempt, done, fail, UserError } from "@/lib/action";
-import { bool, normPhone, num, optStr, parseDate, str } from "@/lib/format";
+import { bool, d, normPhone, num, optStr, parseDate, str } from "@/lib/format";
 import { addDays, dayStart } from "@/lib/finance";
 import { nextOrderNo, woEvent } from "@/lib/ledger";
 import { EVENT, snapshotOf } from "@/lib/wo";
@@ -14,6 +14,7 @@ import { AUTO_EVENTS, MAINT_OFFSETS, pbxInfo, TOPIC } from "@/lib/pbx";
 import { activeSms, deliverSms, type Outgoing } from "@/lib/sms/deliver";
 import { basicVars } from "@/lib/sms/render";
 import { randomBytes } from "node:crypto";
+import { geocodeLater } from "@/lib/geocode";
 import { NetError } from "@/lib/net";
 import { cfgPlain } from "@/lib/integrationCfg";
 import { encrypt } from "@/lib/secret";
@@ -90,10 +91,11 @@ export async function pbxRegisterEvent() {
 
 /** Olay adresinin gizli anahtarını yeniler (eski adres çalışmaz olur). */
 export async function pbxRotateSecret() {
-  await requirePerm("settings.integrations");
+  const me = await requirePerm("settings.integrations");
   const s = await db.pbxSetting.findFirst();
   if (!s) return fail("Önce bağlantı bilgilerini kaydedin");
   await db.pbxSetting.update({ where: { id: s.id }, data: { webhookSecret: randomBytes(24).toString("base64url"), webhookRegisteredAt: null } });
+  await audit(me, "UPDATE", "PbxSetting", { entityId: s.id, label: "Santral olay adresi yenilendi" });
   return done("Yeni olay adresi oluşturuldu; santralde de güncelleyin");
 }
 
@@ -125,10 +127,17 @@ export async function pbxBackfill(fd: FormData) {
 
 // ───────── Arama kayıtları ─────────
 export async function saveCallNote(fd: FormData) {
-  await requirePerm("pbx.recordings", "pbx.clickToCall");
+  const me = await requirePerm("pbx.recordings", "pbx.clickToCall");
   const topic = str(fd, "topic");
   if (topic && !(topic in TOPIC)) return fail("Konu geçersiz");
-  await db.call.update({ where: { id: str(fd, "id") }, data: { topic: (topic || null) as CallTopic | null, note: optStr(fd, "note") } });
+  const note = optStr(fd, "note");
+  const c = await db.call.update({ where: { id: str(fd, "id") }, data: { topic: (topic || null) as CallTopic | null, note } });
+  // Görüşme notu müşteri kartının notlarına da eklenir (15-santral-sms.md satır 18)
+  if (c.customerId && note && fd.get("toCustomer") === "on") {
+    const text = `Görüşme (${c.direction === "IN" ? "gelen" : "giden"} arama${topic ? `, ${TOPIC[topic]}` : ""}): ${note}`;
+    const dup = await db.customerNote.findFirst({ where: { customerId: c.customerId, text } });
+    if (!dup) await db.customerNote.create({ data: { customerId: c.customerId, authorId: me.id, text } });
+  }
   return done("Not kaydedildi");
 }
 
@@ -168,6 +177,57 @@ export async function clickToCall(fd: FormData) {
   await db.clickToCall.create({ data: { ...log, startedOk: !error, error } });
   if (error) return fail(error);
   return done("Arama başlatıldı: önce cebiniz çalacak, açınca müşteri aranır");
+}
+
+// ───────── Arayan müşteri penceresi (sayfa değiştirmeden; sonuç döner) ─────────
+export async function callWindowNote(fd: FormData): Promise<{ ok?: string; error?: string }> {
+  const me = await requirePerm("pbx.recordings", "pbx.clickToCall");
+  const topic = str(fd, "topic");
+  if (topic && !(topic in TOPIC)) return { error: "Konu geçersiz" };
+  const note = optStr(fd, "note");
+  if (!topic && !note) return { error: "Konu seçin ya da not yazın" };
+  const c = await db.call.findUnique({ where: { id: str(fd, "id") } });
+  if (!c) return { error: "Arama bulunamadı" };
+  await db.call.update({ where: { id: c.id }, data: { topic: (topic || null) as CallTopic | null, note } });
+  let toCard = false;
+  if (c.customerId && note && fd.get("toCustomer") === "on") {
+    const text = `Görüşme (${c.direction === "IN" ? "gelen" : "giden"} arama${topic ? `, ${TOPIC[topic]}` : ""}): ${note}`;
+    const dup = await db.customerNote.findFirst({ where: { customerId: c.customerId, text } });
+    if (!dup) await db.customerNote.create({ data: { customerId: c.customerId, authorId: me.id, text } });
+    toCard = true;
+  }
+  return { ok: toCard ? "Not kaydedildi, müşteri kartına da eklendi" : "Not kaydedildi" };
+}
+
+export async function callWindowCustomer(fd: FormData): Promise<{ ok?: string; error?: string; customerId?: string }> {
+  const me = await requirePerm("customers.edit");
+  const c = await db.call.findUnique({ where: { id: str(fd, "id") } });
+  if (!c) return { error: "Arama bulunamadı" };
+  if (c.customerId) return { error: "Bu arama zaten bir müşteriye bağlı" };
+  const name = str(fd, "name");
+  if (!name) return { error: "Ad soyad / unvan zorunlu" };
+  const city = str(fd, "city"), district = str(fd, "district");
+  if (!city || !district) return { error: "İl ve ilçe seçin" };
+  const phone = normPhone(c.direction === "OUT" ? c.toNumber : c.fromNumber);
+  if (!phone) return { error: "Aramanın numarası okunamadı" };
+  const dup = await db.customer.findFirst({ where: { deletedAt: null, OR: [{ phone }, { phone2: phone }] }, select: { name: true } });
+  if (dup) return { error: `Bu numara "${dup.name}" müşterisinde kayıtlı` };
+  const cu = await db.$transaction(async (tx) => {
+    const last = await tx.customer.findFirst({ where: { customerNo: { not: null } }, orderBy: { customerNo: "desc" }, select: { customerNo: true } });
+    const created = await tx.customer.create({
+      data: {
+        name, phone, customerNo: (last?.customerNo ?? 0) + 1,
+        addresses: { create: { city, district, neighborhood: optStr(fd, "neighborhood"), addressNote: optStr(fd, "addressNote"), isPrimary: true, geoPrecision: "NONE" } },
+      },
+    });
+    // Bu numaranın müşterisiz arama kayıtları yeni müşteriye bağlanır
+    await tx.call.updateMany({ where: { customerId: null, OR: [{ direction: "IN", fromNumber: phone }, { direction: "OUT", toNumber: phone }] }, data: { customerId: created.id } });
+    await tx.call.update({ where: { id: c.id }, data: { customerId: created.id } });
+    return created;
+  });
+  await audit(me, "CREATE", "Customer", { entityId: cu.id, label: cu.name, customerId: cu.id });
+  geocodeLater((await db.customerAddress.findMany({ where: { customerId: cu.id }, select: { id: true } })).map((x) => x.id));
+  return { ok: "Müşteri kaydedildi", customerId: cu.id };
 }
 
 // ───────── Bakım aramaları (periyodik bakım hatırlatmaları üzerinden) ─────────
@@ -287,6 +347,28 @@ export async function sendSms(fd: FormData) {
   return done(r.failed ? `${r.sent} SMS gönderildi, ${r.failed} gönderilemedi (${r.firstError})` : `${r.sent} SMS gönderildi`);
 }
 
+/** Tek kişiye SMS: müşteri kartından ya da periyodik bakım satırından (15-santral-sms.md satır 128). Bakımdan gelince {bakimtarihi} dolar. */
+export async function sendSingleSms(fd: FormData) {
+  const me = await requirePerm("sms.send");
+  const active = await activeSms();
+  if (!active) return fail("SMS entegrasyonu aktif değil");
+  const message = str(fd, "message");
+  if (!message) return fail("Mesajı yazın");
+  const c = await db.customer.findUnique({ where: { id: str(fd, "customerId") }, select: { id: true, name: true, phone: true, phone2: true, deletedAt: true } });
+  if (!c || c.deletedAt) return fail("Müşteri bulunamadı");
+  const to = normPhone(str(fd, "phone")) ?? c.phone;
+  if (!to || (to !== c.phone && to !== c.phone2)) return fail("Müşterinin kayıtlı cep numaralarından birini seçin");
+  if (!/^5\d{9}$/.test(to)) return fail("Yalnız cep telefonuna (5 ile başlayan) SMS gönderilir");
+  const reminderId = optStr(fd, "reminderId");
+  const rem = reminderId ? await db.maintenanceReminder.findFirst({ where: { id: reminderId, customerId: c.id }, select: { id: true, dueDate: true } }) : null;
+  const render = await basicVars();
+  const r = await deliverSms([{ to, text: render(message, c.name, rem ? { bakimtarihi: d(rem.dueDate) } : {}), customerId: c.id }], { kind: rem ? "MAINTENANCE" : "MANUAL", sentById: me.id }, active);
+  if (rem && r.sent) await db.maintenanceReminder.update({ where: { id: rem.id }, data: { lastSmsAt: new Date() } });
+  await audit(me, "CREATE", "SmsLog", { label: `SMS: ${c.name}${r.sent ? "" : " (gönderilemedi)"}`, customerId: c.id });
+  if (!r.sent) return fail(`SMS gönderilemedi: ${r.firstError ?? "bilinmeyen hata"}`);
+  return done("SMS gönderildi");
+}
+
 /** Entegrasyon sayfasındaki "Deneme SMS'i gönder": kaydedilmiş bilgilerle yazılan numaraya tek SMS. */
 export async function testSms(fd: FormData) {
   const me = await requirePerm("settings.integrations");
@@ -304,18 +386,33 @@ export async function testSms(fd: FormData) {
   return r.sent ? done("Deneme SMS'i sağlayıcıya iletildi; telefona ulaşıp ulaşmadığına bakın", back) : fail(`Deneme SMS'i gönderilemedi: ${r.firstError}`, back);
 }
 
+export async function checkSmsProvider(fd: FormData) {
+  await requirePerm("settings.integrations");
+  const { SMS_KEYS, INTEGRATIONS } = await import("@/lib/integrations");
+  const { providerCheck } = await import("@/lib/sms/providers");
+  const key = str(fd, "key");
+  const def = INTEGRATIONS.find((i) => i.key === key);
+  if (!def || !SMS_KEYS.includes(key)) return fail("Sağlayıcı geçersiz");
+  const back = `/ayarlar/entegrasyonlar/${def.slug}`;
+  const s = await db.integrationSetting.findUnique({ where: { key } });
+  if (!s) return fail("Önce bağlantı bilgilerini kaydedin", back);
+  const r = await providerCheck(key, cfgPlain(key, s.config));
+  return r.ok ? done(`Bağlantı başarılı. ${r.lines.join(" · ")}`, back) : fail(r.error, back);
+}
+
 export async function saveSmsTemplate(fd: FormData) {
-  await requirePerm("sms.send");
+  const me = await requirePerm("sms.send");
   const title = str(fd, "title"), body = str(fd, "body");
   if (!title || !body) return fail("Başlık ve metin gerekli");
   const id = str(fd, "id");
-  if (id) await db.smsTemplate.update({ where: { id }, data: { title, body } });
-  else await db.smsTemplate.create({ data: { title, body } });
+  const t = id ? await db.smsTemplate.update({ where: { id }, data: { title, body } }) : await db.smsTemplate.create({ data: { title, body } });
+  await audit(me, id ? "UPDATE" : "CREATE", "SmsTemplate", { entityId: t.id, label: title });
   return done(id ? "Kaydedildi" : "Eklendi");
 }
 export async function deleteSmsTemplate(fd: FormData) {
-  await requirePerm("sms.send");
-  await db.smsTemplate.delete({ where: { id: str(fd, "id") } });
+  const me = await requirePerm("sms.send");
+  const t = await db.smsTemplate.delete({ where: { id: str(fd, "id") } });
+  await audit(me, "DELETE", "SmsTemplate", { entityId: t.id, label: t.title });
   return done("Silindi");
 }
 
@@ -343,7 +440,7 @@ export async function chooseSmsProvider(fd: FormData) {
 }
 
 export async function saveAutoSms(fd: FormData) {
-  await requirePerm("settings.integrations");
+  const me = await requirePerm("settings.integrations");
   const section = str(fd, "section");
   if (section === "events") {
     for (const e of AUTO_EVENTS) {
@@ -376,6 +473,8 @@ export async function saveAutoSms(fd: FormData) {
     if (missing.length) return fail(`Kayıtlı müşteriye ait olmayan numara: ${missing.join(", ")}`);
     await db.$transaction([db.portalTestNumber.deleteMany({}), db.portalTestNumber.createMany({ data: phones.map((phone) => ({ phone })) })]);
   } else return fail("Bölüm geçersiz");
+  const SECTION: Record<string, string> = { events: "Olay SMS'leri", maintenance: "Bakım hatırlatma SMS'i", missed: "Kaçan çağrı SMS'i", satisfaction: "Memnuniyet SMS'i", whatsapp: "WhatsApp hatırlatma metni", portal: "Portal deneme numaraları" };
+  await audit(me, "UPDATE", "IntegrationSetting", { label: `Otomatik mesaj ayarı: ${SECTION[section]}` });
   return done("Kaydedildi");
 }
 

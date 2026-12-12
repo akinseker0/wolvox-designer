@@ -2,8 +2,9 @@ import Link from "next/link";
 import { requirePerm } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { d, isoDate, n, tl } from "@/lib/format";
-import { dayStart, FIN_TABS, monthBounds, monthKey, monthLabel, payoutSources, validMonth } from "@/lib/finance";
+import { dayStart, finTabs, monthBounds, monthKey, monthLabel, payoutSources, validMonth } from "@/lib/finance";
 import { profit } from "@/lib/profit";
+import { itemCost, itemIncome } from "@/lib/project";
 import { PageHead, Card, SubTabs, Stat, Table, Empty } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { copyRecurringItems, deleteLedgerItem, saveLedgerItem, toggleLedgerPaid } from "@/app/actions/finance";
@@ -14,24 +15,27 @@ const INC_SUGGEST = ["Kira geliri", "Teşvik", "Faiz geliri", "Diğer gelir"];
 type Item = Awaited<ReturnType<typeof db.ledgerItem.findMany>>[number];
 
 export default async function GelirGider({ searchParams }: { searchParams: Promise<{ ay?: string }> }) {
-  await requirePerm("finance.incomeExpense");
+  const u = await requirePerm("finance.incomeExpense");
   const sp = await searchParams;
   const month = validMonth(sp.ay);
   const b = monthBounds(month);
   const now = new Date();
   const ongoing = month === monthKey();
-  const [items, prevRecurring, sources, p] = await Promise.all([
+  const [items, prevRecurring, sources, p, projItems] = await Promise.all([
     db.ledgerItem.findMany({ where: { period: month }, orderBy: [{ dueDate: "asc" }, { createdAt: "asc" }] }),
     db.ledgerItem.findMany({ where: { period: b.prev, recurring: true }, select: { kind: true, title: true } }),
     payoutSources(),
     profit(b.from, ongoing ? now : b.to),
+    // Bu ayın proje kalemleri (tarihine göre); iptal edilen projeler sayılmaz
+    db.projectItem.findMany({ where: { date: { gte: b.from, lt: b.to }, project: { status: { not: "IPTAL" } } }, select: { projectId: true, kind: true, quantity: true, unitPrice: true, unitCost: true } }),
   ]);
   const have = new Set(items.map((x) => `${x.kind}|${x.title}`));
   const toCopy = prevRecurring.filter((x) => !have.has(`${x.kind}|${x.title}`)).length;
   const exp = items.filter((x) => x.kind === "EXPENSE"), inc = items.filter((x) => x.kind === "INCOME");
   const sum = (a: Item[]) => a.reduce((s, x) => s + n(x.amount), 0);
   const unpaid = (a: Item[]) => a.filter((x) => !x.paid).reduce((s, x) => s + n(x.amount), 0);
-  const projectProfit = 0; // projeler modülü bu kopyada henüz yok
+  const projectProfit = Math.round(projItems.reduce((a, i) => a + itemIncome(i) - itemCost(i), 0) * 100) / 100;
+  const projectCount = new Set(projItems.map((i) => i.projectId)).size;
   const left = p.net + projectProfit + sum(inc) - sum(exp);
   const today = dayStart(now);
 
@@ -91,7 +95,7 @@ export default async function GelirGider({ searchParams }: { searchParams: Promi
   return (
     <>
       <PageHead title="Gelir / Gider" sub="İşlerden ve satışlardan net kâra bu ayın proje kârı ve iş dışı gelirler eklenir; kira, elektrik, su, Bağ-Kur, fatura, ek maaş gibi giderler düşülür. Ödenmemiş gider borç, tahsil edilmemiş gelir alacak görünür." />
-      <SubTabs items={FIN_TABS} active="/finans/gelir-gider" />
+      <SubTabs items={finTabs(u)} active="/finans/gelir-gider" />
       <datalist id="sug-EXPENSE">{EXP_SUGGEST.map((s) => <option key={s} value={s} />)}</datalist>
       <datalist id="sug-INCOME">{INC_SUGGEST.map((s) => <option key={s} value={s} />)}</datalist>
       <div className="inline" style={{ marginBottom: 12 }}>
@@ -104,7 +108,7 @@ export default async function GelirGider({ searchParams }: { searchParams: Promi
       ) : null}
       <div className="grid g3" style={{ marginBottom: 14 }}>
         <Stat color="blue" label={`İşlerden kâr · ${p.woCount + p.saleCount} iş / satış${ongoing ? " · bugüne kadar" : ""}`} value={tl(p.net)} />
-        <Stat color="aqua" label="+ Projelerden kâr · 0 proje" value={tl(projectProfit)} />
+        <Stat color="aqua" label={`+ Projelerden kâr · ${projectCount} proje`} value={tl(projectProfit)} />
         <Stat color="green" label="+ Diğer gelirler" value={tl(sum(inc))} />
         <Stat color="red" label="− Giderler" value={tl(sum(exp))} />
         <Stat color={left < 0 ? "orange" : "purple"} label="= Ay sonu bize kalan" value={tl(left)} />

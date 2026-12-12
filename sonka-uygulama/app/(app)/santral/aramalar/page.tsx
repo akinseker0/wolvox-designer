@@ -52,7 +52,7 @@ export default async function Aramalar({ searchParams }: { searchParams: Promise
             {rows.map((c) => (
               <tr key={c.id}>
                 <td><Link href={`/santral/aramalar/${c.id}`}>{dt(c.startedAt)}</Link></td>
-                <td>{c.direction === "IN" ? "Gelen" : "Giden"}{!c.answered ? <span className="small" style={{ color: "var(--bad)" }}> · {c.direction === "IN" ? "cevapsız" : "açılmadı"}</span> : null}</td>
+                <td>{c.line === "PORTAL" ? "Beni arayın talebi (portal)" : c.direction === "IN" ? "Gelen" : "Giden"}{c.line !== "PORTAL" && !c.answered ? <span className="small" style={{ color: "var(--bad)" }}> · {c.direction === "IN" ? "cevapsız" : "açılmadı"}</span> : null}</td>
                 <td>{showPhone(c.direction === "IN" ? c.fromNumber : c.toNumber)}</td>
                 <td>{c.customer ? <Link href={`/musteriler/${c.customer.id}`}>{c.customer.name}</Link> : <span className="muted">Kayıtsız</span>}</td>
                 <td>{c.line ?? "—"}</td><td>{c.answeredByUserId ? uname.get(c.answeredByUserId) ?? "—" : "—"}</td>

@@ -1,8 +1,10 @@
 "use server";
-import type { QuoteStatus } from "@prisma/client";
+import { withYearFloor } from "@/lib/numbering";
+import { Prisma, type QuoteStatus } from "@prisma/client";
 import { db } from "@/lib/db";
+import { assertQtys } from "@/lib/units";
 import { requirePerm } from "@/lib/auth";
-import { fail, done } from "@/lib/action";
+import { fail, done, attempt } from "@/lib/action";
 import { str, optStr, num, parseDate, normPhone } from "@/lib/format";
 import { audit } from "@/lib/audit";
 import { quoteCalc, VAT_RATES, QUOTE_STATUS, type QLine } from "@/lib/quoteCalc";
@@ -30,7 +32,7 @@ function parseLines(raw: string): QLine[] | string {
 async function nextQuoteNo(): Promise<number> {
   const y = Number(new Intl.DateTimeFormat("en", { timeZone: "Europe/Istanbul", year: "numeric" }).format(new Date()));
   const last = await db.quote.findFirst({ where: { quoteNo: { gte: y * 10000, lt: (y + 1) * 10000 } }, orderBy: { quoteNo: "desc" }, select: { quoteNo: true } });
-  return last ? last.quoteNo + 1 : y * 10000 + 1;
+  return withYearFloor(db, "quoteNo", last ? last.quoteNo + 1 : y * 10000 + 1, y);
 }
 
 export async function saveQuote(fd: FormData) {
@@ -39,6 +41,7 @@ export async function saveQuote(fd: FormData) {
   const lines = parseLines(str(fd, "lines"));
   if (typeof lines === "string") return fail(lines);
   if (!lines.length) return fail("En az bir ürün veya hizmet satırı ekleyin");
+  await attempt(() => assertQtys(db, lines));
   const customerId = optStr(fd, "customerId");
   let manual: Record<string, string> | null = null;
   if (customerId) {
@@ -64,7 +67,7 @@ export async function saveQuote(fd: FormData) {
     if (!old) return fail("Teklif bulunamadı");
     await db.$transaction([
       db.quoteLine.deleteMany({ where: { quoteId: id } }),
-      db.quote.update({ where: { id }, data: { ...data, manualCustomer: manual ?? (customerId ? null as never : undefined), lines: { create: lineRows } } }),
+      db.quote.update({ where: { id }, data: { ...data, manualCustomer: manual ?? (customerId ? Prisma.DbNull : undefined), lines: { create: lineRows } } }),
     ]);
     await audit(me, "UPDATE", "Quote", { entityId: id, label: `Teklif #${old.quoteNo}`, customerId });
   } else {

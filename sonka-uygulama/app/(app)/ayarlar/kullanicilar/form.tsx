@@ -3,7 +3,7 @@ import type { User } from "@prisma/client";
 import { db } from "@/lib/db";
 import type { CurrentUser } from "@/lib/auth";
 import { Card, F } from "@/components/ui";
-import { Submit } from "@/components/client";
+import { Submit, PasswordInput } from "@/components/client";
 import { saveUser } from "@/app/actions/settings";
 
 export async function UserForm({ u, me }: { u?: User | null; me: CurrentUser }) {
@@ -13,6 +13,7 @@ export async function UserForm({ u, me }: { u?: User | null; me: CurrentUser }) 
     db.branch.findMany({ orderBy: [{ isMain: "desc" }, { name: "asc" }], select: { id: true, name: true, isMain: true } }),
   ]);
   const tech = roles.find((r) => r.code === "TECHNICIAN");
+  const partnerRole = roles.find((r) => r.code === "PARTNER");
   const main = branches.find((b) => b.isMain);
   return (
     <form action={saveUser}>
@@ -30,13 +31,19 @@ export async function UserForm({ u, me }: { u?: User | null; me: CurrentUser }) 
           </F>
           {!u ? (
             <>
-              <F label="Şifre (en az 8) *"><input type="password" name="password" minLength={8} required autoComplete="new-password" /></F>
-              <F label="Şifre (tekrar) *"><input type="password" name="passwordConfirm" minLength={8} required autoComplete="new-password" /></F>
+              <F label="Şifre (en az 8) *"><PasswordInput name="password" minLength={8} required autoComplete="new-password" /></F>
+              <F label="Şifre (tekrar) *"><PasswordInput name="passwordConfirm" minLength={8} required autoComplete="new-password" /></F>
             </>
           ) : null}
-          <F label="Partner firma (yalnız Partner rolü)">
-            <select name="partnerId" defaultValue={u?.partnerId ?? ""}><option value="">—</option>{partners.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
-          </F>
+          {partnerRole ? (
+            <div className="partner-field">
+              {/* Yalnız Partner rolü seçiliyken görünür (16-ayarlar.md satır 89); sunucu da başka rolde değeri yok sayar. */}
+              <style>{`.partner-field{display:none} form:has(select[name="roleId"] option[value="${partnerRole.id}"]:checked) .partner-field{display:contents}`}</style>
+              <F label="Partner firma">
+                <select name="partnerId" defaultValue={u?.partnerId ?? ""}><option value="">—</option>{partners.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+              </F>
+            </div>
+          ) : null}
           <F label="Şube">
             <select name="branchId" defaultValue={u ? u.branchId ?? "" : main?.id ?? ""}><option value="">Yok</option>{branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select>
           </F>

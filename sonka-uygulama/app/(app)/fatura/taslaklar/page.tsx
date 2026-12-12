@@ -10,7 +10,7 @@ import { FaturaNav } from "../nav";
 
 export default async function Taslaklar() {
   const me = await requirePerm("invoice.draft", "invoice.issue");
-  const rows = await db.invoice.findMany({ where: { status: "DRAFT" }, orderBy: { updatedAt: "desc" } });
+  const rows = await db.invoice.findMany({ where: { status: "DRAFT", docType: null }, orderBy: { updatedAt: "desc" } });
   const [users, wos, sales] = await Promise.all([
     db.user.findMany({ where: { id: { in: rows.map((r) => r.createdById).filter((x): x is string => !!x) } }, select: { id: true, name: true } }),
     db.workOrder.findMany({ where: { id: { in: rows.flatMap((r) => r.workOrderIds) } }, select: { id: true, orderNo: true } }),

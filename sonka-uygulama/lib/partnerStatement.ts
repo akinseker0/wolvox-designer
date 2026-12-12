@@ -46,7 +46,7 @@ export async function partnerStatement(partnerId: string, month: string) {
     return {
       id: w.id, orderNo: w.orderNo, doneAt: w.doneAt!, customer: w.customer.name, district: w.address?.district ?? snap.district ?? "",
       what: [w.service.name, ...w.items.map((i) => i.name)].filter((x, i, a) => a.indexOf(x) === i).join(", "),
-      total: n(w.totalAmount), us, them, remaining: r2(Math.max(0, n(w.totalAmount) - us - them)), share,
+      total: n(w.totalAmount), us, them, remaining: r2(Math.max(0, n(w.totalAmount) - us - them)), share, shareSet: shares.some((s) => s.workOrderId === w.id),
     };
   });
   const sum = (k: "total" | "us" | "them" | "remaining" | "share") => r2(jobs.reduce((s, j) => s + j[k], 0));

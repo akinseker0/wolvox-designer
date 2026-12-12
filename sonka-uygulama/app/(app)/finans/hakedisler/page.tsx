@@ -2,7 +2,7 @@ import Link from "next/link";
 import { can, requirePerm } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { d, n, tl } from "@/lib/format";
-import { FIN_TABS, monthBounds, monthLabel, payoutSources, validMonth } from "@/lib/finance";
+import { finTabs, monthBounds, monthLabel, payoutSources, validMonth } from "@/lib/finance";
 import { EARNING_TYPE, earningList } from "@/lib/earningQuery";
 import { PageHead, Card, SubTabs, Stat, Table, Empty, Badge } from "@/components/ui";
 import { Submit } from "@/components/client";
@@ -46,9 +46,10 @@ export default async function Hakedisler({ searchParams }: { searchParams: Promi
   return (
     <>
       <PageHead title={all ? "Hakedişler" : "Hakedişlerim"} sub="İş tamamlanınca veya satışta oluşan hak. Öderken paranın çıkacağı kasa veya banka seçilir; tutar oradan düşülür.">
+        {all && can(u, "earnings.pay") ? <Link className="btn" href="/finans/hakedisler/yukle">Excel&apos;den yükle</Link> : null}
         {all && can(u, "finance.export") ? <a className="btn" href={`/finans/hakedisler/disa-aktar?month=${month}`}>Excel&apos;e aktar</a> : null}
       </PageHead>
-      {can(u, "finance.summary", "finance.allCash", "finance.receivables") ? <SubTabs items={FIN_TABS} active="/finans/hakedisler" /> : null}
+      {can(u, "finance.summary", "finance.allCash", "finance.receivables") ? <SubTabs items={finTabs(u)} active="/finans/hakedisler" /> : null}
       <div className="inline" style={{ marginBottom: 12, flexWrap: "wrap" }}>
         <Link className="btn sm" href={qs({ month: b.prev })}>‹</Link><b>{monthLabel(month)}</b><Link className="btn sm" href={qs({ month: b.next })}>›</Link>
         <span className="pills">
@@ -78,12 +79,13 @@ export default async function Hakedisler({ searchParams }: { searchParams: Promi
           </Table>
         </Card>
       ) : [...groups.entries()].map(([uid, g]) => {
-        const due = g.list.filter((e) => e.status === "PENDING").reduce((s, e) => s + n(e.amount), 0);
+        const dueList = g.list.filter((e) => e.status === "PENDING");
+        const due = Math.round(dueList.reduce((s, e) => s + n(e.amount), 0) * 100) / 100;
         return (
           <Card key={uid} title={g.name} right={<span>Ödenecek <b>{tl(due)}</b></span>}>
             {canPay && due > 0 && sources.length ? (
               <form action={payEarnings} className="inline" style={{ marginBottom: 10 }}>
-                <input type="hidden" name="userId" value={uid} /><input type="hidden" name="month" value={month} />
+                <input type="hidden" name="userId" value={uid} /><input type="hidden" name="ids" value={dueList.map((e) => e.id).join(",")} /><input type="hidden" name="expected" value={due} />
                 <label className="f">Ödemenin yapılacağı yer<SourceSelect uid={uid} /></label>
                 <Submit className="primary" confirm={`${g.name} için ${tl(due)} ödensin mi?`}>{g.name} için {tl(due)} öde</Submit>
               </form>
@@ -95,7 +97,7 @@ export default async function Hakedisler({ searchParams }: { searchParams: Promi
                   <tr key={e.id}>
                     <td>{d(e.createdAt)}</td>
                     <td>{EARNING_TYPE[e.type]}</td>
-                    <td>{e.workOrder ? <>{e.workOrder.customer.name} · <Link href={`/is-emirleri/${e.workOrder.id}`}>{e.workOrder.orderNo}</Link></> : "—"}<div className="small muted">{what(e)}</div></td>
+                    <td>{e.workOrder ? <>{e.workOrder.customer.name} · <Link href={`/is-emirleri/${e.workOrder.id}`}>{e.workOrder.orderNo}</Link></> : e.sale ? <>{e.sale.customer} · <Link href={`/satis/${e.sale.id}`}>Satış #{e.sale.saleNo}</Link></> : "—"}<div className="small muted">{what(e)}</div></td>
                     <td className="r">{tl(e.amount)}</td>
                     <td>{e.status === "PAID" ? <Badge kind="ok">Ödendi · {d(e.paidAt)}</Badge> : <Badge kind="warn">Bekliyor</Badge>}</td>
                     <td>

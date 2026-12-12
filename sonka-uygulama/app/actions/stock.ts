@@ -7,6 +7,8 @@ import { audit } from "@/lib/audit";
 import { attempt, done, fail, UserError } from "@/lib/action";
 import { n, num, optStr, str } from "@/lib/format";
 import { applyStock } from "@/lib/ledger";
+import { assertQty, assertQtys } from "@/lib/units";
+import { getSetting } from "@/lib/settings";
 
 type Tx = Prisma.TransactionClient;
 
@@ -34,11 +36,15 @@ export async function stockOperation(fd: FormData) {
   if (!(qty > 0)) return fail("Miktar sıfırdan büyük olmalı");
   const own = ownerOf(str(fd, "owner"));
   const note = optStr(fd, "note");
+  const costRaw = str(fd, "unitCost").replace(",", ".");
+  const unitCost = op === "IN" && costRaw ? Number(costRaw) : null;
+  if (unitCost != null && !(unitCost >= 0)) return fail("Birim maliyet sıfır ya da daha büyük bir sayı olmalı");
   await attempt(async () => {
     await db.$transaction(async (tx) => {
       const p = await product(tx, str(fd, "productId"));
       const w = await warehouse(tx, str(fd, "warehouseId"));
-      if (op === "IN") await applyStock(tx, { productId: p.id, warehouseId: w.id, quantity: qty, kind: "IN", note: note ?? "Stok girişi", userId: me.id, manual: true, ...own });
+      await assertQty(tx, p.id, qty, p.name);
+      if (op === "IN") await applyStock(tx, { productId: p.id, warehouseId: w.id, quantity: qty, kind: "IN", note: note ?? "Stok girişi", userId: me.id, manual: true, unitCost, ...own });
       else if (op === "OUT") await applyStock(tx, { productId: p.id, warehouseId: w.id, quantity: -qty, kind: "OUT", note: note ?? "Stok çıkışı", userId: me.id, manual: true, ...own });
       else if (op === "TRANSFER") {
         const to = await warehouse(tx, str(fd, "toWarehouseId"));
@@ -61,6 +67,7 @@ export async function adjustLevel(fd: FormData) {
   const target = num(fd, "quantity");
   const diff = Math.round((target - n(lvl.quantity)) * 1000) / 1000;
   if (!diff) return done("Değişiklik yok");
+  await attempt(() => assertQty(db, lvl.productId, Math.abs(target)));
   await db.$transaction((tx) => applyStock(tx, { productId: lvl.productId, warehouseId: lvl.warehouseId, owner: lvl.owner, ownerPartnerId: lvl.ownerPartnerId, quantity: diff, kind: "ADJUST", note: optStr(fd, "note") ?? "Sayım düzeltmesi", userId: me.id, manual: true }));
   await audit(me, "UPDATE", "StockLevel", { entityId: lvl.id, label: `Sayım ${target}` });
   return done("Stok düzeltildi");
@@ -84,6 +91,7 @@ export async function deleteMovement(fd: FormData) {
   const me = await requirePerm("stock.manage");
   const m = await db.stockMovement.findUnique({ where: { id: str(fd, "id") } });
   if (!m) return fail("Hareket bulunamadı");
+  if (m.kind === "LOAN") return fail("Ödünç hareketi tek başına silinmez; Eksi stok / ödünç sayfasından ödüncü geri alın");
   if (!m.manual) return fail("Bu hareket bir kayda bağlı; kaynağından düzeltin");
   const legs = m.refType === "Transfer"
     ? await db.stockMovement.findMany({ where: { refType: "Transfer", productId: m.productId, userId: m.userId, createdAt: { gte: new Date(m.createdAt.getTime() - 2000), lte: new Date(m.createdAt.getTime() + 2000) }, quantity: { in: [n(m.quantity), -n(m.quantity)] } } })
@@ -119,14 +127,28 @@ export async function deleteWarehouse(fd: FormData) {
   if (w.type === "MERKEZ" && (await db.warehouse.count({ where: { type: "MERKEZ", isActive: true } })) <= 1) return fail("Tek merkez depo silinemez");
   const stock = await db.stockLevel.findFirst({ where: { warehouseId: w.id, NOT: { quantity: 0 } } });
   if (stock) return fail("İçinde stok olan depo silinemez");
-  if (await db.stockMovement.count({ where: { warehouseId: w.id } })) await db.warehouse.update({ where: { id: w.id }, data: { isActive: false } });
+  const usedBy = (await db.stockMovement.count({ where: { warehouseId: w.id } })) + (await db.recipe.count({ where: { warehouseId: w.id } })) + (await db.recipeLine.count({ where: { warehouseId: w.id } }));
+  if (usedBy) await db.warehouse.update({ where: { id: w.id }, data: { isActive: false } });
   else { await db.stockLevel.deleteMany({ where: { warehouseId: w.id } }); await db.warehouse.delete({ where: { id: w.id } }); }
   await audit(me, "DELETE", "Warehouse", { entityId: w.id, label: w.name });
   return done("Depo silindi");
 }
 
 // ───────── Toplu giriş ─────────
-type BulkRow = { productId?: string; key?: string; quantity: number; price?: number | null; warehouse?: string; note?: string };
+type BulkRow = { productId?: string; key?: string; name?: string; code?: string; barcode?: string; quantity: number; price?: number | null; warehouse?: string; note?: string; owner?: string };
+
+/** Dosyadaki "Sahibi" yazısı ("<Firma> malı", "<Partner> malı", "Firma") → stok sahibi. Boşsa null (formdaki sahip kullanılır). */
+async function ownerResolver(tx: Tx) {
+  const company = (await getSetting<string>("companyName", "Firma")).toLocaleLowerCase("tr");
+  const partners = await tx.partner.findMany({ select: { id: true, name: true } });
+  return (raw?: string): { owner: StockOwner; ownerPartnerId: string | null } | null | "unknown" => {
+    const t = (raw ?? "").trim().replace(/\s+malı$/i, "").toLocaleLowerCase("tr");
+    if (!t) return null;
+    if (t === company || t === "firma") return { owner: "FIRMA", ownerPartnerId: null };
+    const pt = partners.find((x) => x.name.toLocaleLowerCase("tr") === t);
+    return pt ? { owner: "PARTNER", ownerPartnerId: pt.id } : "unknown";
+  };
+}
 
 /** Tablo ile toplu giriş: rows = JSON [{productId, quantity}] */
 export async function bulkStock(fd: FormData) {
@@ -143,6 +165,7 @@ export async function bulkStock(fd: FormData) {
       const w = await warehouse(tx, str(fd, "warehouseId"));
       const to = op === "TRANSFER" ? await warehouse(tx, str(fd, "toWarehouseId")) : null;
       if (to && to.id === w.id) throw new UserError("Kaynak ve hedef depo aynı olamaz");
+      await assertQtys(tx, rows.map((r) => ({ productId: r.productId, quantity: Number(r.quantity) })));
       for (const r of rows) {
         const p = await product(tx, r.productId!);
         const q = Number(r.quantity);
@@ -169,19 +192,37 @@ export async function importStock(fd: FormData) {
   try { rows = JSON.parse(str(fd, "rows") || "[]"); } catch { return fail("Dosya okunamadı"); }
   rows = rows.filter((r) => r.key && Number.isFinite(Number(r.quantity)));
   if (!rows.length) return fail("Dosyada işlenecek satır yok");
-  const own = ownerOf(str(fd, "owner"));
+  const formOwn = ownerOf(str(fd, "owner"));
   const result = await attempt(async () => db.$transaction(async (tx) => {
     const defaultWh = await warehouse(tx, str(fd, "warehouseId"));
     const whs = await tx.warehouse.findMany({ where: { isActive: true } });
+    const ownerOfRow = await ownerResolver(tx);
+    const unknown = [...new Set(rows.filter((r) => ownerOfRow(r.owner) === "unknown").map((r) => r.owner!.trim()))];
+    if (unknown.length) throw new UserError(`Dosyada tanınmayan stok sahibi: ${unknown.slice(0, 3).join(", ")}. Sahibi sütunu firma adı ya da kayıtlı partner adı olmalı`);
     let created = 0, skipped = 0, done_ = 0;
+    let unitId: string | null | undefined;
+    const adet = async () => {
+      if (unitId !== undefined) return unitId;
+      const u = await tx.unit.findFirst({ where: { isActive: true, OR: [{ name: { equals: "Adet", mode: "insensitive" } }, { code: "C62" }] } })
+        ?? await tx.unit.create({ data: { name: "Adet", code: "C62" } });
+      return (unitId = u.id);
+    };
+    const free = async (f: "code" | "barcode", v?: string) => (v && !(await tx.product.findFirst({ where: { [f]: v }, select: { id: true } })) ? v : null);
     for (const r of rows) {
       const key = r.key!.trim();
-      let p = await tx.product.findFirst({ where: { deletedAt: null, OR: [{ code: key }, { barcode: key }, { name: { equals: key, mode: "insensitive" } }] } });
-      if (!p && createMissing) { p = await tx.product.create({ data: { name: key, salePrice: r.price ?? null } }); created++; }
+      const name = r.name?.trim();
+      let p = await tx.product.findFirst({ where: { deletedAt: null, OR: [{ code: key }, { barcode: key }, { name: { equals: key, mode: "insensitive" } }, ...(name ? [{ name: { equals: name, mode: "insensitive" as const } }] : [])] } });
+      if (!p && createMissing) {
+        p = await tx.product.create({ data: { name: name || key, code: await free("code", r.code?.trim()), barcode: await free("barcode", r.barcode?.trim()), unitId: await adet(), salePrice: r.price ?? null } });
+        created++;
+      }
       if (!p) { skipped++; continue; }
       if (r.price != null && p.salePrice == null) await tx.product.update({ where: { id: p.id }, data: { salePrice: r.price } });
       const w = r.warehouse ? whs.find((x) => x.name.toLocaleLowerCase("tr") === r.warehouse!.toLocaleLowerCase("tr")) ?? defaultWh : defaultWh;
       const q = Number(r.quantity);
+      const ro = ownerOfRow(r.owner);
+      const own = ro && ro !== "unknown" ? ro : formOwn;
+      await assertQty(tx, p.id, Math.abs(q), `${key}`);
       if (mode === "IN") {
         if (q > 0) await applyStock(tx, { productId: p.id, warehouseId: w.id, quantity: q, kind: "IN", note: r.note || "Excel ile stok girişi", userId: me.id, manual: true, ...own });
       } else {
@@ -214,6 +255,7 @@ export async function resolveNegative(fd: FormData) {
       if (how === "IN") {
         const q = num(fd, "quantity");
         if (!(q > 0)) throw new UserError("Miktar yazın");
+        await assertQty(tx, lvl.productId, q, lvl.product.name);
         await applyStock(tx, { ...base, warehouseId: lvl.warehouseId, quantity: q, kind: "IN", note: note ?? "Eksi stok kapatma · stok girişi" });
       } else if (how === "FROM") {
         const from = await warehouse(tx, str(fd, "fromWarehouseId"));
@@ -223,9 +265,14 @@ export async function resolveNegative(fd: FormData) {
       } else if (how === "LOAN") {
         if (lvl.owner !== "PARTNER" || !lvl.ownerPartnerId) throw new UserError("Ödünç yalnız partner adına eksi satırlarda seçilebilir");
         const from = await warehouse(tx, str(fd, "fromWarehouseId"));
-        await applyStock(tx, { ...base, owner: "FIRMA", ownerPartnerId: null, warehouseId: from.id, quantity: -missing, kind: "LOAN", note: note ?? "Firma malı partnere ödünç" });
-        await applyStock(tx, { ...base, warehouseId: lvl.warehouseId, quantity: missing, kind: "LOAN", note: note ?? "Firma malı partnere ödünç" });
-        await tx.partnerLoan.create({ data: { partnerId: lvl.ownerPartnerId, productId: lvl.productId, quantity: missing } });
+        // Eksiyi doğuran son iş emri kalemi: ödünç o işe bağlanır (borç tablosunda "kullanıldığı iş")
+        const used = await tx.stockMovement.findFirst({ where: { productId: lvl.productId, warehouseId: lvl.warehouseId, owner: "PARTNER", ownerPartnerId: lvl.ownerPartnerId, refType: "WorkOrderItem", quantity: { lt: 0 } }, orderBy: { createdAt: "desc" }, select: { refId: true } });
+        const item = used?.refId ? await tx.workOrderItem.findUnique({ where: { id: used.refId }, select: { workOrderId: true } }) : null;
+        const loan = await tx.partnerLoan.create({ data: { partnerId: lvl.ownerPartnerId, productId: lvl.productId, quantity: missing, warehouseId: from.id, workOrderId: item?.workOrderId ?? null } });
+        // İki bacak ödünç kaydına bağlı (elle değil): tek tek silinmez, "Ödüncü geri al" ile birlikte geri alınır
+        const legs = { ...base, manual: false, kind: "LOAN" as const, refType: "PartnerLoan", refId: loan.id, note: note ?? "Firma malı partnere ödünç" };
+        await applyStock(tx, { ...legs, owner: "FIRMA", ownerPartnerId: null, warehouseId: from.id, quantity: -missing });
+        await applyStock(tx, { ...legs, warehouseId: lvl.warehouseId, quantity: missing });
       } else if (how === "RESET") {
         if (!note) throw new UserError("Açıklama zorunlu (ör. sayımda fark çıktı)");
         await applyStock(tx, { ...base, warehouseId: lvl.warehouseId, quantity: missing, kind: "ADJUST", note: `Nereden geldiği bilinmiyor · ${note}` });
@@ -248,7 +295,7 @@ export async function closeLoan(fd: FormData) {
       const w = await warehouse(tx, str(fd, "warehouseId"));
       const lvl = await tx.stockLevel.findFirst({ where: { productId: loan.productId, warehouseId: w.id, owner: "PARTNER", ownerPartnerId: loan.partnerId } });
       if (n(lvl?.quantity) < q) throw new UserError("Bu depoda yeterli partner malı yok; önce partner adına stok girişi yapın");
-      const base = { productId: loan.productId, warehouseId: w.id, userId: me.id, manual: true, kind: "LOAN" as const, note: "Ödünç kapatıldı" };
+      const base = { productId: loan.productId, warehouseId: w.id, userId: me.id, manual: false, kind: "LOAN" as const, refType: "PartnerLoanClose", refId: loan.id, note: "Ödünç kapatıldı" };
       await applyStock(tx, { ...base, owner: "PARTNER", ownerPartnerId: loan.partnerId, quantity: -q });
       await applyStock(tx, { ...base, owner: "FIRMA", ownerPartnerId: null, quantity: q });
       await tx.partnerLoan.update({ where: { id: loan.id }, data: { closedAt: new Date() } });
@@ -257,4 +304,34 @@ export async function closeLoan(fd: FormData) {
   });
   await audit(me, "UPDATE", "PartnerLoan", { entityId: loan.id, label: "Ödünç kapatıldı" });
   return done("Ödünç kapatıldı");
+}
+
+/** "Ödüncü geri al": elle açılmış (iş kalemine bağlı olmayan) açık ödüncün iki stok bacağı birlikte geri alınır, kayıt silinir.
+ *  İş emri kaleminden doğan ödünç kalemle birlikte düzelir; burada geri alınmaz. */
+export async function cancelLoan(fd: FormData) {
+  const me = await requirePerm("stock.manage");
+  const loan = await db.partnerLoan.findUnique({ where: { id: str(fd, "id") } });
+  if (!loan || loan.closedAt) return fail("Açık ödünç bulunamadı");
+  if (loan.workOrderItemId) return fail("Bu ödünç iş emri kaleminden doğdu; iş emrindeki ürünü düzeltin");
+  if (str(fd, "ack") !== "on") return fail("Önce onay kutusunu işaretleyin");
+  await attempt(async () => {
+    await db.$transaction(async (tx) => {
+      let legs = await tx.stockMovement.findMany({ where: { refType: "PartnerLoan", refId: loan.id } });
+      if (!legs.length) {
+        // Eski kayıt: hareketler ödünce bağlanmadan yazılmış; aynı anda yazılan iki LOAN bacağını bul
+        const q = n(loan.quantity), t = loan.createdAt.getTime();
+        legs = await tx.stockMovement.findMany({ where: { kind: "LOAN", refId: null, productId: loan.productId, quantity: { in: [q, -q] }, createdAt: { gte: new Date(t - 3000), lte: new Date(t + 3000) } } });
+        if (legs.length !== 2) throw new UserError("Bu ödüncün stok hareketleri bulunamadı; stok düzeltmesiyle elle düzeltin");
+      }
+      for (const l of legs) {
+        const lvl = await tx.stockLevel.findFirst({ where: { productId: l.productId, warehouseId: l.warehouseId, owner: l.owner, ownerPartnerId: l.ownerPartnerId } });
+        if (lvl) await tx.stockLevel.update({ where: { id: lvl.id }, data: { quantity: n(lvl.quantity) - n(l.quantity) } });
+        await tx.stockMovement.delete({ where: { id: l.id } });
+      }
+      await tx.partnerLoan.delete({ where: { id: loan.id } });
+    });
+    return null;
+  });
+  await audit(me, "DELETE", "PartnerLoan", { entityId: loan.id, label: `Ödünç geri alındı · ${n(loan.quantity)}` });
+  return done("Ödünç geri alındı");
 }

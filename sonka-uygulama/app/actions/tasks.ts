@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { can, requirePerm, type CurrentUser } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { done, fail } from "@/lib/action";
+import { isStaff } from "@/lib/wo";
 import { optStr, parseDate, str } from "@/lib/format";
 import type { MaintenanceCallResult, TaskCallResult } from "@prisma/client";
 
@@ -27,6 +28,7 @@ export async function createTask(fd: FormData) {
   if (!title) return fail("Ne yapılacağını yazın");
   if (!dueAt) return fail("Ne zaman yapılacağını seçin");
   if (assignedToId !== me.id && !can(me, "tasks.all")) return fail("Başkasına görev atamak için yetki gerekir");
+  if (assignedToId !== me.id && !(await isStaff(db, assignedToId, "sales"))) return fail("Görev yalnız kendinize ya da bir satış temsilcisine verilebilir");
   const customerId = optStr(fd, "customerId");
   const t = await db.task.create({ data: { title, dueAt, assignedToId, createdById: me.id, customerId, note: optStr(fd, "note") } });
   await audit(me, "CREATE", "Task", { entityId: t.id, label: title, customerId });
@@ -40,7 +42,8 @@ export async function logTaskCall(fd: FormData) {
   const r = str(fd, "result");
   const result = RESULTS.includes(r) ? (r as TaskCallResult) : null;
   const note = optStr(fd, "note");
-  const action = str(fd, "do"); // finish | p1 | p2 | p7 | plus1
+  const action = str(fd, "do"); // finish | note | p1 | p2 | p7 | plus1
+  if (action === "note" && !result && !note) return fail("Görüşme sonucunu seçin ya da not yazın");
   let postponedTo: Date | null = null;
   if (action.startsWith("p") || action === "plus1") {
     const days = action === "plus1" ? 1 : Number(action.slice(1)) || 1;
@@ -73,6 +76,7 @@ export async function updateTask(fd: FormData) {
   const assignedToId = str(fd, "assignedToId") || t.assignedToId;
   if (!title || !dueAt) return fail("Ne yapılacak ve ne zaman zorunlu");
   if (assignedToId !== t.assignedToId && !can(me, "tasks.all")) return fail("Başkasına atamak için yetki gerekir");
+  if (assignedToId !== t.assignedToId && assignedToId !== me.id && !(await isStaff(db, assignedToId, "sales"))) return fail("Görev yalnız kendinize ya da bir satış temsilcisine verilebilir");
   await db.task.update({ where: { id: t.id }, data: { title, dueAt, assignedToId, note: optStr(fd, "note") } });
   await audit(me, "UPDATE", "Task", { entityId: t.id, label: title, customerId: t.customerId });
   return done("Görev güncellendi");

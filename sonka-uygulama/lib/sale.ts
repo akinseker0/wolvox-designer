@@ -1,3 +1,4 @@
+import { withYearFloor } from "@/lib/numbering";
 import "server-only";
 import type { Prisma } from "@prisma/client";
 import { db } from "./db";
@@ -9,7 +10,7 @@ type Tx = Prisma.TransactionClient;
 export async function nextSaleNo(tx: Tx | typeof db): Promise<number> {
   const y = Number(new Intl.DateTimeFormat("en", { timeZone: "Europe/Istanbul", year: "numeric" }).format(new Date()));
   const last = await tx.sale.findFirst({ where: { saleNo: { gte: y * 10000, lt: (y + 1) * 10000 } }, orderBy: { saleNo: "desc" }, select: { saleNo: true } });
-  return last ? last.saleNo + 1 : y * 10000 + 1;
+  return withYearFloor(tx, "saleNo", last ? last.saleNo + 1 : y * 10000 + 1, y);
 }
 
 /** Satışta stokun düştüğü depo: kullanıcının şubesine bağlı merkez/şube deposu, yoksa ana merkez depo. */

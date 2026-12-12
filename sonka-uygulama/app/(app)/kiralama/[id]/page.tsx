@@ -102,10 +102,16 @@ export default async function KiralamaDetay({ params, searchParams }: { params: 
               <form action={updateRental} className="form-grid">
                 <input type="hidden" name="id" value={c.id} />
                 <RentalItems products={products} initial={items.map((i) => ({ productId: i.productId ?? "", name: i.productId ? "" : i.name, serialNo: i.serialNo ?? "", qty: i.qty }))} />
+                {c.status === "ACTIVE" ? <>
+                  <label className="f">Başlangıç<input type="date" name="startDate" required defaultValue={isoDate(c.startDate)} /></label>
+                  <label className="f">Süre (ay)<input type="number" name="months" min="1" max="240" required defaultValue={c.months} /></label>
+                  <label className="f">Ödeme günü<input type="number" name="paymentDay" min="1" max="31" required defaultValue={c.paymentDay} /></label>
+                  <label className="f">Aylık tutar (₺)<input type="number" name="monthlyAmount" step="0.01" min="0.01" required defaultValue={n(c.monthlyAmount)} /></label>
+                </> : null}
                 <label className="f">Depozito (₺)<input type="number" name="deposit" step="0.01" min="0" defaultValue={c.deposit ? n(c.deposit) : ""} /></label>
                 <label className="f">Bakım aralığı (ay)<input type="number" name="maintenanceMonths" min="0" max="60" defaultValue={c.maintenanceMonths ?? ""} /></label>
                 <label className="f wide">Not<textarea name="notes" rows={2} defaultValue={c.notes ?? ""} /></label>
-                <p className="small muted wide">Aylık tutar, süre ve ödeme günü taksitleri oluşturduğu için burada değişmez; süreyi uzatmak için yandaki formu kullanın.</p>
+                <p className="small muted wide">Başlangıç, süre, ödeme günü ya da aylık tutar değişirse hiç ödenmemiş taksitler yeni koşullarla yeniden yazılır; tahsilatı olan taksitler olduğu gibi kalır. Tahsilatı olan sözleşmenin başlangıcı değişmez.</p>
                 <div className="wide"><Submit>Kaydet</Submit></div>
               </form>
             </Card>
@@ -163,7 +169,7 @@ export default async function KiralamaDetay({ params, searchParams }: { params: 
               ) : (
                 <form action={closeRental}>
                   <input type="hidden" name="id" value={c.id} />
-                  <p className="small muted">Silinen taksitler geri gelmez; gerekirse süreyi uzatın.</p>
+                  <p className="small muted">Kapatırken silinen gelecek taksitler sözleşme süresine göre yeniden yazılır.</p>
                   <Submit name="to" value="ACTIVE">Yeniden aktif yap</Submit>
                 </form>
               )}

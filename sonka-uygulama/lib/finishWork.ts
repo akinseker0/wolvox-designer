@@ -4,9 +4,11 @@ import { db } from "./db";
 import { can, type CurrentUser } from "./auth";
 import { UserError } from "./action";
 import { n, num, optNum, optStr, str, tl } from "./format";
-import { cashMove, centerCashboxId, techCashboxId, woEvent, woPaid } from "./ledger";
-import { canSee, EVENT, isOwnOpen, OPEN } from "./wo";
+import { syncCari } from "./cari-core";
+import { cashMove, centerCashboxId, salePaid, techCashboxId, woEvent, woPaid } from "./ledger";
+import { canSee, EVENT, isOwnOpen, OPEN, scheduleMaintenance } from "./wo";
 import { saveUpload } from "./upload";
+import { audit } from "./audit";
 
 export const MAX_PHOTOS = 4;
 
@@ -24,16 +26,24 @@ export async function finishWork(me: CurrentUser, fd: FormData): Promise<{ order
   if (!isOwnOpen(me, wo) && !can(me, "workorders.complete", "workorders.edit")) throw new UserError("Bu işi bitirme yetkiniz yok");
   const total = n(wo.totalAmount);
   const paid = await woPaid(db, id);
-  const due = Math.max(0, Math.round((total - paid) * 100) / 100);
+  const woDue = Math.max(0, Math.round((total - paid) * 100) / 100);
+  // Satış montajı: bağlı satışın kalan borcu da İşi Bitir'de alınabilir (03-teknisyen-saha.md satır 114)
+  const sale = wo.saleId ? await db.sale.findUnique({ where: { id: wo.saleId }, select: { id: true, saleNo: true, total: true, cancelledAt: true } }) : null;
+  const saleDue = sale && !sale.cancelledAt ? Math.max(0, Math.round((n(sale.total) - (await salePaid(db, sale.id))) * 100) / 100) : 0;
+  const due = Math.round((woDue + saleDue) * 100) / 100;
   const cash = num(fd, "collectedAmount");
   if (cash < 0) throw new UserError("Tutar negatif olamaz");
   if (cash - due > 0.009) throw new UserError(`Alınan nakit, alınacak tutardan (${tl(due)}) fazla olamaz`);
-  const rest = Math.round((due - cash) * 100) / 100;
+  // Nakit önce iş emrine, artanı satışa yazılır; satıştan kalan borç satışın açık bakiyesi olarak durur
+  const woCash = Math.min(cash, woDue);
+  const saleCash = Math.round((cash - woCash) * 100) / 100;
+  const rest = Math.round((woDue - woCash) * 100) / 100;
   const rm = str(fd, "remainderMethod");
   const partnerJob = !!wo.partnerId;
   let remainderMethod: PaymentMethod | null = null;
   if (rest > 0.009) {
-    if (partnerJob) remainderMethod = "OPEN";
+    // Partner işinde kalanı partner tahsil eder; seçilen şekil (havale/kart/açık hesap) bilgi olarak kalır
+    if (partnerJob) remainderMethod = rm === "TRANSFER" || rm === "CARD" ? rm : "OPEN";
     else if (rm === "TRANSFER" || rm === "CARD" || rm === "OPEN") remainderMethod = rm;
     else throw new UserError(`Kalan ${tl(rest)} için ödeme şeklini seçin`);
   }
@@ -51,11 +61,15 @@ export async function finishWork(me: CurrentUser, fd: FormData): Promise<{ order
   }
   const gpsLat = optNum(fd, "gpsLat"), gpsLng = optNum(fd, "gpsLng"), gpsAccuracy = optNum(fd, "gpsAccuracy");
   await db.$transaction(async (tx) => {
-    if (cash > 0) {
-      const cashboxId = wo.technicianId ? await techCashboxId(tx, wo.technicianId) : await centerCashboxId(tx);
-      const p = await tx.payment.create({ data: { workOrderId: id, amount: cash, method: "CASH", cashboxId, createdById: me.id, note: `${wo.orderNo} tahsilat (nakit)` } });
-      await cashMove(tx, { cashboxId, amount: cash, method: "CASH", kind: "TAHSILAT", refType: "WorkOrder", refId: id, note: `#${wo.orderNo} tahsilat (nakit)`, userId: me.id });
-      void p;
+    const cashboxId = cash > 0 ? (wo.technicianId ? await techCashboxId(tx, wo.technicianId) : await centerCashboxId(tx)) : null;
+    if (woCash > 0) {
+      await tx.payment.create({ data: { workOrderId: id, amount: woCash, method: "CASH", cashboxId, createdById: me.id, note: `${wo.orderNo} tahsilat (nakit)` } });
+      await cashMove(tx, { cashboxId: cashboxId!, amount: woCash, method: "CASH", kind: "TAHSILAT", refType: "WorkOrder", refId: id, note: `#${wo.orderNo} tahsilat (nakit)`, userId: me.id });
+    }
+    if (saleCash > 0 && sale) {
+      await tx.payment.create({ data: { saleId: sale.id, amount: saleCash, method: "CASH", cashboxId, createdById: me.id, note: `Satış #${sale.saleNo} · iş #${wo.orderNo} montajında nakit` } });
+      await cashMove(tx, { cashboxId: cashboxId!, amount: saleCash, method: "CASH", kind: "TAHSILAT", refType: "Sale", refId: sale.id, note: `Satış #${sale.saleNo} tahsilat (iş #${wo.orderNo})`, userId: me.id });
+      await syncCari(tx, "Sale", sale.id);
     }
     await tx.workOrder.update({
       where: { id },
@@ -69,8 +83,10 @@ export async function finishWork(me: CurrentUser, fd: FormData): Promise<{ order
       await tx.customerDevice.updateMany({ where: { customerId: wo.customerId, ...(wo.customerDeviceId ? { id: wo.customerDeviceId } : { addressId: wo.addressId }) }, data: { addressId: wo.targetAddressId } });
       await tx.maintenanceReminder.updateMany({ where: { customerId: wo.customerId, status: "OPEN", addressId: wo.addressId }, data: { addressId: wo.targetAddressId } });
     }
-    const parts = [cash > 0 ? `Nakit ${tl(cash)} alındı` : null, rest > 0.009 ? `Kalan ${tl(rest)} · ${partnerJob ? "partner tahsil edecek" : { TRANSFER: "Havale", CARD: "Kredi kartı", OPEN: "Açık hesap" }[remainderMethod!]}` : null];
+    await scheduleMaintenance(tx, id);
+    const parts = [woCash > 0 ? `Nakit ${tl(woCash)} alındı` : null, saleCash > 0 && sale ? `Satış #${sale.saleNo} için nakit ${tl(saleCash)} alındı` : null, rest > 0.009 ? `Kalan ${tl(rest)} · ${partnerJob ? "partner tahsil edecek" : { TRANSFER: "Havale", CARD: "Kredi kartı", OPEN: "Açık hesap" }[remainderMethod!]}` : null];
     await woEvent(tx, id, me.id, EVENT.DONE, parts.filter(Boolean).join(" · ") || null);
   });
+  await audit(me, "UPDATE", "WorkOrder", { entityId: id, label: `#${wo.orderNo} iş bitirildi`, customerId: wo.customerId, changes: [{ field: "status", label: "Durum", before: wo.status, after: "DONE" }, ...(cash > 0 ? [{ field: "cash", label: "Alınan nakit", before: null, after: tl(cash) }] : [])] });
   return { orderNo: wo.orderNo };
 }

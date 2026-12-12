@@ -1,18 +1,18 @@
 import "server-only";
 import type { Prisma } from "@prisma/client";
 import { db } from "./db";
+import { can, type CurrentUser } from "./auth";
+import { tabsFor } from "./menu";
 import { n, isoDate, parseDate } from "./format";
 
-export const FIN_TABS: [string, string][] = [
-  ["/finans", "Özet"], ["/finans/alacaklar", "Alacaklar"], ["/finans/kasalar", "Kasalar"], ["/finans/gunluk-kasa", "Günlük kasa"],
-  ["/finans/hakedisler", "Hakedişler"], ["/finans/partner-ozet", "Partner özeti"], ["/finans/gelir-gider", "Gelir / Gider"],
-  ["/finans/kar", "Kâr / Zarar"], ["/finans/teknisyen-performans", "Teknisyen performansı"],
-];
+/** Finans sekmeleri: yalnız kullanıcının açabildiği sayfalar. */
+export const finTabs = (u: CurrentUser) => tabsFor("finance", (p) => can(u, ...p));
 
 export const CASHBOX_TYPE: Record<string, string> = { CENTER: "Merkez", TECHNICIAN: "Teknisyen", PARTNER: "Partner" };
 export const CASH_KIND: Record<string, string> = {
   TAHSILAT: "Tahsilat", TESLIM_CIKIS: "Merkeze teslim", TESLIM_GIRIS: "Gelen teslim", TRANSFER: "Kasa transferi",
-  HAKEDIS_ODEME: "Hakediş ödemesi", GIDER: "Gider ödemesi", GELIR: "Diğer gelir", ODESME: "Partner ödeşme", DUZELTME: "Düzeltme", IADE: "İade", PROJE: "Proje gideri",
+  HAKEDIS_ODEME: "Hakediş ödemesi", GIDER: "Gider ödemesi", GELIR: "Diğer gelir", ODESME: "Partner ödeşme", DUZELTME: "Düzeltme", IADE: "İade", PROJE: "Proje gideri", CARI_ODEME: "Cari ödeme",
+  CEK_TAHSIL: "Çek / senet tahsili", CEK_ODEME: "Çek / senet ödemesi",
 };
 
 const TZ = "Europe/Istanbul";

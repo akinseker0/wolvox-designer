@@ -98,3 +98,34 @@ export async function providerSend(key: string, cfg: SmsCfg, nums: string[], tex
     return { ok: false, error: e instanceof NetError ? e.message : "SMS gönderilirken beklenmeyen hata" };
   }
 }
+
+/** "Bağlantıyı test et": SMS göndermeden hesaba bağlanır; bakiye ve onaylı başlıkları döner. Yalnız belgesi doğrulanmış sağlayıcılarda. */
+export async function providerCheck(key: string, cfg: SmsCfg): Promise<{ ok: true; lines: string[] } | { ok: false; error: string }> {
+  try {
+    if (key === "ILETIMERKEZI") {
+      const k = s(cfg.apiKey), hash = s(cfg.apiHash);
+      if (!k || !hash) return { ok: false, error: "İleti Merkezi API anahtarı ve hash girilmeli" };
+      const call = (path: string) => send(base(`https://api.iletimerkezi.com/v1/${path}/json`), {
+        method: "POST", headers: { "content-type": "application/json", accept: "application/json" },
+        body: JSON.stringify({ request: { authentication: { key: k, hash } } }),
+      });
+      const b = await call("get-balance");
+      const bj = (b.json ?? {}) as { response?: { status?: { code?: number }; balance?: { amount?: number | string; sms?: number | string } } };
+      const code = Number(bj.response?.status?.code ?? b.status);
+      if (code !== 200) return { ok: false, error: `İleti Merkezi: ${ILETI_ERR[code] ?? "hata kodu " + code}` };
+      const h = await call("get-sender");
+      const hj = (h.json ?? {}) as { response?: { senders?: { sender?: string[] | string } } };
+      const raw = hj.response?.senders?.sender;
+      const senders = Array.isArray(raw) ? raw : raw ? [raw] : [];
+      const want = s(cfg.header);
+      return { ok: true, lines: [
+        `Bakiye: ${Number(bj.response?.balance?.amount ?? 0).toLocaleString("tr-TR", { minimumFractionDigits: 2 })} TL (yaklaşık ${bj.response?.balance?.sms ?? "?"} SMS)`,
+        `Onaylı başlıklar: ${senders.length ? senders.join(", ") : "yok"}`,
+        ...(want && senders.length && !senders.includes(want) ? [`Uyarı: kayıtlı başlık "${want}" onaylı başlıklar arasında yok`] : []),
+      ] };
+    }
+    return { ok: false, error: "Bu sağlayıcı için SMS göndermeden bağlantı testi yok; deneme SMS'i ile deneyin" };
+  } catch (e) {
+    return { ok: false, error: e instanceof NetError ? e.message : "Bağlantı denenirken beklenmeyen hata" };
+  }
+}

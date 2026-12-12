@@ -1,4 +1,5 @@
 "use server";
+import { withFloor } from "@/lib/numbering";
 import { notifyAssigned } from "@/lib/push";
 import type { PaymentMethod, Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
@@ -10,6 +11,7 @@ import { cashMove, centerCashboxId, paymentTarget, nextOrderNo, woEvent } from "
 import { EVENT, snapshotOf } from "@/lib/wo";
 import { schedule, parseItems, type RentalItem } from "@/lib/rental";
 import { dayStart } from "@/lib/finance";
+import { syncCari } from "@/lib/cari-core";
 
 type Tx = Prisma.TransactionClient;
 const r2 = (v: number) => Math.round(v * 100) / 100;
@@ -31,7 +33,7 @@ async function resolveItems(items: RentalItem[]) {
 
 async function nextContractNo(tx: Tx) {
   const last = await tx.rentalContract.findFirst({ where: { contractNo: { not: null } }, orderBy: { contractNo: "desc" }, select: { contractNo: true } });
-  return (last?.contractNo ?? 1000) + 1;
+  return withFloor(tx, "contractNo", (last?.contractNo ?? 1000) + 1);
 }
 
 export async function createRental(fd: FormData) {
@@ -53,6 +55,7 @@ export async function createRental(fd: FormData) {
         data: { customerId: customer.id, startDate, months, paymentDay, monthlyAmount: monthly, deposit, maintenanceMonths: maint, notes: optStr(fd, "notes"), contractNo: await nextContractNo(tx), items: items as unknown as Prisma.InputJsonValue, createdById: me.id },
       });
       await tx.rentalInstallment.createMany({ data: schedule(startDate, months, paymentDay).map((d) => ({ contractId: created.id, dueDate: d, amount: monthly })) });
+      await syncCari(tx, "RentalContract", created.id);
       return created;
     });
     await audit(me, "CREATE", "RentalContract", { entityId: c.id, label: `Kiralama #${c.contractNo}`, customerId: customer.id });
@@ -64,13 +67,45 @@ export async function createRental(fd: FormData) {
 export async function updateRental(fd: FormData) {
   const me = await requirePerm("rentals.manage");
   await attempt(async () => {
-    const c = await db.rentalContract.findUnique({ where: { id: str(fd, "id") } });
+    const c = await db.rentalContract.findUnique({ where: { id: str(fd, "id") }, include: { installments: { orderBy: { dueDate: "asc" } } } });
     if (!c) throw new UserError("Sözleşme bulunamadı");
     const items = await resolveItems(readItems(fd));
     if (!items.length) throw new UserError("En az bir kiralanan ürün ekleyin");
-    const data = { deposit: num(fd, "deposit") || null, maintenanceMonths: Math.round(num(fd, "maintenanceMonths")) || null, notes: optStr(fd, "notes"), items: items as unknown as Prisma.InputJsonValue };
-    await db.rentalContract.update({ where: { id: c.id }, data });
-    await audit(me, "UPDATE", "RentalContract", { entityId: c.id, label: `Kiralama #${c.contractNo}`, customerId: c.customerId });
+    const data: Prisma.RentalContractUncheckedUpdateInput = { deposit: num(fd, "deposit") || null, maintenanceMonths: Math.round(num(fd, "maintenanceMonths")) || null, notes: optStr(fd, "notes"), items: items as unknown as Prisma.InputJsonValue };
+    // Başlangıç, süre, ödeme günü, aylık tutar (09-kiralama.md "Düzenle"): alanlar formda varsa
+    const changes: { field: string; label: string; before: unknown; after: unknown }[] = [];
+    let rebuild = false;
+    const startDate = fd.has("startDate") ? parseDate(str(fd, "startDate")) : c.startDate;
+    const months = fd.has("months") ? Math.round(num(fd, "months")) : c.months;
+    const paymentDay = fd.has("paymentDay") ? Math.round(num(fd, "paymentDay")) : c.paymentDay;
+    const monthly = fd.has("monthlyAmount") ? r2(num(fd, "monthlyAmount")) : n(c.monthlyAmount);
+    if (!startDate) throw new UserError("Başlangıç tarihini girin");
+    if (!(months >= 1 && months <= 240)) throw new UserError("Kiralama süresi 1 ile 240 ay arasında olmalı");
+    if (!(paymentDay >= 1 && paymentDay <= 31)) throw new UserError("Ödeme günü 1 ile 31 arasında olmalı");
+    if (!(monthly > 0)) throw new UserError("Aylık kira bedelini girin");
+    // Tahsilatı olan taksitler olduğu gibi kalır; yalnız hiç ödenmemiş taksitler yeni koşullarla yeniden yazılır
+    const kept = c.installments.filter((i) => n(i.paid) > 0.009);
+    const startChanged = +startDate !== +c.startDate;
+    if (startChanged) { changes.push({ field: "startDate", label: "Başlangıç", before: c.startDate.toISOString().slice(0, 10), after: startDate.toISOString().slice(0, 10) }); rebuild = true; }
+    if (months !== c.months) { changes.push({ field: "months", label: "Süre (ay)", before: c.months, after: months }); rebuild = true; }
+    if (paymentDay !== c.paymentDay) { changes.push({ field: "paymentDay", label: "Ödeme günü", before: c.paymentDay, after: paymentDay }); rebuild = true; }
+    if (Math.abs(monthly - n(c.monthlyAmount)) > 0.009) { changes.push({ field: "monthlyAmount", label: "Aylık tutar", before: n(c.monthlyAmount), after: monthly }); rebuild = true; }
+    if (rebuild) {
+      if (c.status !== "ACTIVE") throw new UserError("Yalnız aktif sözleşmenin koşulları değişir");
+      if (startChanged && kept.length) throw new UserError("Tahsilatı olan sözleşmenin başlangıç tarihi değişmez");
+      if (months < kept.length) throw new UserError(`Süre, tahsilatı olan ${kept.length} taksitten az olamaz`);
+      Object.assign(data, { startDate, months, paymentDay, monthlyAmount: monthly });
+    }
+    await db.$transaction(async (tx) => {
+      await tx.rentalContract.update({ where: { id: c.id }, data });
+      if (rebuild) {
+        await tx.rentalInstallment.deleteMany({ where: { contractId: c.id, id: { notIn: kept.map((k) => k.id) } } });
+        const dates = schedule(startDate, months - kept.length, paymentDay, kept.length);
+        if (dates.length) await tx.rentalInstallment.createMany({ data: dates.map((d) => ({ contractId: c.id, dueDate: d, amount: monthly })) });
+      }
+      await syncCari(tx, "RentalContract", c.id);
+    });
+    await audit(me, "UPDATE", "RentalContract", { entityId: c.id, label: `Kiralama #${c.contractNo}`, customerId: c.customerId, changes: changes.length ? changes : undefined });
   });
   return done("Sözleşme kaydedildi", `/kiralama/${str(fd, "id")}`);
 }
@@ -85,6 +120,7 @@ export async function extendRental(fd: FormData) {
     await db.$transaction(async (tx) => {
       await tx.rentalInstallment.createMany({ data: schedule(c.startDate, add, c.paymentDay, c.months).map((d) => ({ contractId: c.id, dueDate: d, amount: c.monthlyAmount })) });
       await tx.rentalContract.update({ where: { id: c.id }, data: { months: c.months + add } });
+      await syncCari(tx, "RentalContract", c.id);
     });
     await audit(me, "UPDATE", "RentalContract", { entityId: c.id, label: `Kiralama #${c.contractNo}`, customerId: c.customerId, changes: [{ field: "months", label: "Süre (ay)", before: c.months, after: c.months + add }] });
   });
@@ -100,7 +136,13 @@ export async function closeRental(fd: FormData) {
     if (c.status === to) return;
     await db.$transaction(async (tx) => {
       if (to !== "ACTIVE" && str(fd, "dropFuture") === "on") await tx.rentalInstallment.deleteMany({ where: { contractId: c.id, dueDate: { gt: dayStart(new Date()) }, paid: 0 } });
+      if (to === "ACTIVE") {
+        // Kapatırken silinen gelecek taksitler geri yazılır (süre ile taksit tablosu tutsun)
+        const have = await tx.rentalInstallment.count({ where: { contractId: c.id } });
+        if (have < c.months) await tx.rentalInstallment.createMany({ data: schedule(c.startDate, c.months - have, c.paymentDay, have).map((d) => ({ contractId: c.id, dueDate: d, amount: c.monthlyAmount })) });
+      }
       await tx.rentalContract.update({ where: { id: c.id }, data: { status: to, endedAt: to === "ACTIVE" ? null : new Date() } });
+      await syncCari(tx, "RentalContract", c.id);
     });
     const label: Record<string, string> = { ACTIVE: "Aktif", ENDED: "Sona erdi", CANCELLED: "İptal" };
     await audit(me, "UPDATE", "RentalContract", { entityId: c.id, label: `Kiralama #${c.contractNo}`, customerId: c.customerId, changes: [{ field: "status", label: "Durum", before: label[c.status], after: label[to] }] });
@@ -115,7 +157,10 @@ export async function deleteRental(fd: FormData) {
     if (!c) throw new UserError("Sözleşme bulunamadı");
     if (c._count.payments) throw new UserError("Tahsilatı olan sözleşme silinmez; sona erdirin ya da iptal edin");
     if (c._count.workOrders) throw new UserError("Bakım iş emri açılmış sözleşme silinmez; sona erdirin ya da iptal edin");
-    await db.rentalContract.delete({ where: { id: c.id } });
+    await db.$transaction(async (tx) => {
+      await tx.rentalContract.delete({ where: { id: c.id } });
+      await syncCari(tx, "RentalContract", c.id);
+    });
     await audit(me, "DELETE", "RentalContract", { entityId: c.id, label: `Kiralama #${c.contractNo}`, customerId: c.customerId });
   });
   return done("Sözleşme silindi", "/kiralama");
@@ -154,6 +199,7 @@ export async function collectRental(fd: FormData) {
         await tx.rentalInstallment.update({ where: { id: i.id }, data: { paid, status: paid >= n(i.amount) - 0.009 ? "ODENDI" : "KISMI" } });
       }
       await cashMove(tx, { ...target, amount, method, kind: "TAHSILAT", refType: "RentalInstallment", refId: p.id, note: `Kiralama #${c.contractNo} kira tahsilatı`, userId: me.id });
+      await syncCari(tx, "RentalContract", c.id);
     });
     await audit(me, "UPDATE", "RentalContract", { entityId: c.id, label: `Kiralama #${c.contractNo} tahsilat ${tl(amount)}`, customerId: c.customerId });
   });
@@ -175,6 +221,7 @@ export async function deleteRentalPayment(fd: FormData) {
       }
       await tx.rentalPayment.update({ where: { id: p.id }, data: { reversedAt: new Date() } });
       await cashMove(tx, { cashboxId: p.cashboxId, bankAccountId: p.bankAccountId, amount: -n(p.amount), method: p.method, kind: "IADE", refType: "RentalInstallment", refId: p.id, note: `Kiralama #${p.contract.contractNo} tahsilatı geri alındı`, userId: me.id });
+      await syncCari(tx, "RentalContract", p.contractId);
     });
     await audit(me, "DELETE", "RentalPayment", { entityId: p.id, label: `Kiralama #${p.contract.contractNo} tahsilat ${tl(p.amount)}`, customerId: p.contract.customerId });
   });

@@ -22,6 +22,7 @@ export async function StockOps({ refs, productId, open }: { refs: StockRefs; pro
       <details open={open}><summary><b>Stok girişi</b></summary>
         <form action={stockOperation} className="inline"><input type="hidden" name="op" value="IN" /><ProductField />
           <label className="f">Depo<select name="warehouseId" defaultValue={mainId}><WarehouseOptions refs={refs} /></select></label><Common />
+          <label className="f">Birim maliyet (KDV hariç, isteğe bağlı)<input name="unitCost" inputMode="decimal" placeholder="Ortalama maliyete girer" style={{ width: 150 }} /></label>
           <Submit className="primary">Stok girişi kaydet</Submit></form>
       </details>
       <details><summary><b>Stok çıkışı</b></summary>

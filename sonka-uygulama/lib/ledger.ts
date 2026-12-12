@@ -1,8 +1,10 @@
+import { withYearFloor } from "@/lib/numbering";
 import "server-only";
 import type { PaymentMethod, Prisma, StockMoveKind, StockOwner } from "@prisma/client";
 import { db } from "./db";
 import { n } from "./format";
 import { UserError } from "./action";
+import { syncCari } from "./cari-core";
 
 type Tx = Prisma.TransactionClient;
 
@@ -14,6 +16,8 @@ export async function applyStock(
     productId: string; warehouseId: string; quantity: number; kind: StockMoveKind;
     refType?: string | null; refId?: string | null; note?: string | null; userId?: string | null; manual?: boolean;
     owner?: StockOwner; ownerPartnerId?: string | null;
+    /** Maliyetli hareket: birim maliyet (KDV hariç TL), belge tarihi, belge satırı. Tutar |miktar| × birim maliyetten yazılır. */
+    unitCost?: number | null; date?: Date | null; docLineId?: string | null;
   },
 ) {
   if (!m.quantity) return;
@@ -23,6 +27,8 @@ export async function applyStock(
     data: {
       productId: m.productId, warehouseId: m.warehouseId, owner, ownerPartnerId, quantity: m.quantity, kind: m.kind,
       manual: m.manual ?? false, refType: m.refType ?? null, refId: m.refId ?? null, note: m.note ?? null, userId: m.userId ?? null,
+      ...(m.unitCost != null ? { unitCost: m.unitCost, amount: Math.round(Math.abs(m.quantity) * m.unitCost * 100) / 100 } : {}),
+      date: m.date ?? null, docLineId: m.docLineId ?? null,
     },
   });
   const lvl = await tx.stockLevel.findFirst({ where: { productId: m.productId, warehouseId: m.warehouseId, owner, ownerPartnerId } });
@@ -86,10 +92,26 @@ export async function bankBalances(): Promise<Map<string, number>> {
  * Tahsilatın düşeceği yer: Nakit → kasa (teknisyense kendi kasası, değilse merkez), Kart → POS'un banka hesabı,
  * Havale → seçilen banka hesabı.
  */
+/** Partnerin kasası (partner kaydında otomatik açılır; eski kayıtlarda yoksa burada açılır) */
+export async function partnerCashboxId(tx: Tx | typeof db, partnerId: string): Promise<string> {
+  const c = await tx.cashbox.findFirst({ where: { type: "PARTNER", partnerId }, select: { id: true } });
+  if (c) return c.id;
+  const p = await tx.partner.findUniqueOrThrow({ where: { id: partnerId }, select: { name: true } });
+  return (await tx.cashbox.create({ data: { type: "PARTNER", name: `${p.name} Kasası`, partnerId } })).id;
+}
+
+/**
+ * Tahsilatın düşeceği yer. Firma işinde: nakit -> teknisyen/merkez kasası, kart -> POS'un bankası, havale -> seçilen banka.
+ * Partner işinde (partnerId verilirse) kart ve havale partner kasasına yazılır; parayı partner kendisi tahsil eder
+ * (collectedByPartner). Nakit firma işindeki gibi teknisyen/merkez kasasına düşer ve partnere borcumuz olur.
+ */
 export async function paymentTarget(
-  tx: Tx, method: PaymentMethod, opts: { userId: string; isTechnician: boolean; posDeviceId?: string | null; bankId?: string | null },
-): Promise<{ cashboxId?: string; bankAccountId?: string }> {
-  if (method === "CASH") {
+  tx: Tx, method: PaymentMethod, opts: { userId: string; isTechnician: boolean; posDeviceId?: string | null; bankId?: string | null; partnerId?: string | null },
+): Promise<{ cashboxId?: string; bankAccountId?: string; collectedByPartner?: boolean }> {
+  if (opts.partnerId && (method === "CARD" || method === "TRANSFER")) {
+    return { cashboxId: await partnerCashboxId(tx, opts.partnerId), collectedByPartner: true };
+  }
+  if (method === "CASH" || method === "OTHER") {
     return { cashboxId: opts.isTechnician ? await techCashboxId(tx, opts.userId) : await centerCashboxId(tx) };
   }
   if (method === "CARD") {
@@ -110,12 +132,19 @@ export async function paymentTarget(
 export async function nextOrderNo(tx: Tx): Promise<number> {
   const y = Number(new Intl.DateTimeFormat("en", { timeZone: "Europe/Istanbul", year: "numeric" }).format(new Date()));
   const last = await tx.workOrder.findFirst({ where: { orderNo: { gte: y * 10000, lt: (y + 1) * 10000 } }, orderBy: { orderNo: "desc" }, select: { orderNo: true } });
-  return last ? last.orderNo + 1 : y * 10000 + 1;
+  return withYearFloor(tx, "orderNo", last ? last.orderNo + 1 : y * 10000 + 1, y);
 }
+
+/** Otomatik SMS kuralı olan iş geçmişi olayları (lib/sms/auto EVENT_AUTO ile aynı) */
+const AUTO_SMS_TYPES = new Set(["Oluşturma", "Teknisyen atandı", "Ertelendi", "İş yapıldı", "Tahsilat", "İptal"]);
 
 export async function woEvent(tx: Tx, workOrderId: string, userId: string | null, type: string, description?: string | null, data?: Prisma.InputJsonValue) {
   const wo = await tx.workOrder.findUnique({ where: { id: workOrderId }, select: { scheduledAt: true } });
   await tx.workOrderEvent.create({ data: { workOrderId, userId, type, description: description ?? null, plannedAt: wo?.scheduledAt ?? null, data } });
+  // İş emrindeki her değişiklik (durum, kalem, tahsilat, müşteri) olayla biter; cari satırları burada yeniden yazılır
+  await syncCari(tx, "WorkOrder", workOrderId);
+  // İşlem kaydedildikten sonra otomatik SMS kuralı işlenir (geri alınan işlemin olayı hiç görünmez)
+  if (AUTO_SMS_TYPES.has(type)) void import("./sms/auto").then((m) => m.kickAutoSms()).catch(() => undefined);
 }
 
 export async function recalcWorkOrder(tx: Tx, workOrderId: string) {
@@ -141,8 +170,8 @@ export async function receivables(where: { customerId?: string } = {}) {
   const wos = await db.workOrder.findMany({
     where: { status: { in: ["DONE", "COMPLETED"] }, partnerCollectedAt: null, ...(where.customerId ? { customerId: where.customerId } : {}) },
     select: {
-      id: true, orderNo: true, totalAmount: true, doneAt: true, paymentPromiseDate: true, remainderMethod: true, technicianId: true,
-      customer: { select: { id: true, name: true, phone: true, isCompany: true, partner: { select: { name: true } } } }, service: { select: { name: true } },
+      id: true, orderNo: true, totalAmount: true, doneAt: true, paymentPromiseDate: true, remainderMethod: true, technicianId: true, collectorId: true, invoiceStatus: true, partnerId: true,
+      customer: { select: { id: true, name: true, phone: true, isCompany: true, partnerId: true, partner: { select: { name: true } } } }, service: { select: { name: true } },
       payments: { where: { reversedAt: null, method: { not: "OPEN" } }, select: { amount: true } },
     },
     orderBy: { doneAt: "desc" },
@@ -153,7 +182,7 @@ export async function receivables(where: { customerId?: string } = {}) {
     .filter((w) => w.remaining > 0.009);
   const sales = await db.sale.findMany({
     where: { cancelledAt: null, ...(where.customerId ? { customerId: where.customerId } : {}) },
-    select: { id: true, saleNo: true, total: true, createdAt: true, customer: { select: { id: true, name: true, phone: true, isCompany: true, partner: { select: { name: true } } } }, payments: { where: { reversedAt: null, method: { not: "OPEN" } }, select: { amount: true } } },
+    select: { id: true, saleNo: true, total: true, createdAt: true, customer: { select: { id: true, name: true, phone: true, isCompany: true, partnerId: true, partner: { select: { name: true } } } }, payments: { where: { reversedAt: null, method: { not: "OPEN" } }, select: { amount: true } } },
   });
   const saleRows = sales
     .map((s) => ({ ...s, paid: s.payments.reduce((a, p) => a + n(p.amount), 0) }))

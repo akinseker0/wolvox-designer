@@ -2,15 +2,17 @@ import Link from "next/link";
 import type { Prisma } from "@prisma/client";
 import { requirePerm, can } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { dt, n, parseDate, qty, tl } from "@/lib/format";
-import { MOVE_KIND, stockRefs } from "@/lib/stockView";
+import { dt, n, parseDate, qty, tl, parseDateEnd } from "@/lib/format";
+import { MOVE_KIND, moveSources, stockRefs } from "@/lib/stockView";
 import { PageHead, Card, Table, Empty, SubTabs, CATALOG_TABS } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { deleteProduct, uploadProductImage } from "@/app/actions/catalog";
+import { deleteMovement } from "@/app/actions/stock";
 import { ProductForm } from "./product-form";
 import { StockOps } from "../stok/stock-ops";
 
-type SP = { q?: string; grup?: string; id?: string; bas?: string; bit?: string };
+type SP = { q?: string; grup?: string; id?: string; bas?: string; bit?: string; sayfa?: string };
+const PAGE = 500;
 
 export default async function Urunler({ searchParams }: { searchParams: Promise<SP> }) {
   const u = await requirePerm("catalog.manage");
@@ -21,28 +23,34 @@ export default async function Urunler({ searchParams }: { searchParams: Promise<
     ...(sp.grup ? { categoryId: sp.grup } : {}),
     ...(q ? { OR: [{ name: { contains: q, mode: "insensitive" } }, { code: { contains: q, mode: "insensitive" } }, { barcode: { contains: q } }] } : {}),
   };
-  const [rate, cats, total, products, firmaSums] = await Promise.all([
+  const page = Math.max(1, Math.floor(Number(sp.sayfa)) || 1);
+  const [rate, cats, total, products, firmaSums, found] = await Promise.all([
     db.exchangeRate.findFirst({ orderBy: { createdAt: "desc" } }),
     db.category.findMany({ orderBy: { name: "asc" } }),
     db.product.count({ where: { deletedAt: null } }),
-    db.product.findMany({ where, orderBy: { name: "asc" }, take: 500, include: { category: true, unit: true } }),
+    db.product.findMany({ where, orderBy: { name: "asc" }, skip: (page - 1) * PAGE, take: PAGE, include: { category: true, unit: true } }),
     db.stockLevel.groupBy({ by: ["productId"], where: { owner: "FIRMA" }, _sum: { quantity: true } }),
+    db.product.count({ where }),
   ]);
+  const pages = Math.max(1, Math.ceil(found / PAGE));
   const bal = new Map(firmaSums.map((s) => [s.productId, n(s._sum.quantity)]));
   const r = rate ? n(rate.usdTry) : null;
   const sel = sp.id ? await db.product.findFirst({ where: { id: sp.id, deletedAt: null }, include: { unit: true, stockLevels: { include: { warehouse: true } } } }) : null;
   const refs = sel ? await stockRefs() : null;
   const bas = parseDate(sp.bas ?? "");
-  const bit = parseDate(sp.bit ?? "");
-  if (bit) bit.setHours(23, 59, 59, 999);
+  const bit = parseDateEnd(sp.bit ?? "");
+  
   const moves = sel ? await db.stockMovement.findMany({
     where: { productId: sel.id, ...(bas || bit ? { createdAt: { ...(bas ? { gte: bas } : {}), ...(bit ? { lte: bit } : {}) } } : {}) },
     orderBy: { createdAt: "desc" }, take: 200, include: { warehouse: true, user: { select: { name: true } } },
   }) : [];
+  const src = await moveSources(moves);
+  const delMove = can(u, "stock.manage");
   const firmaIn = moves.filter((m) => m.owner === "FIRMA" && n(m.quantity) > 0).reduce((s, m) => s + n(m.quantity), 0);
   const firmaOut = moves.filter((m) => m.owner === "FIRMA" && n(m.quantity) < 0).reduce((s, m) => s + n(m.quantity), 0);
   const keep = new URLSearchParams(Object.entries({ q: sp.q, grup: sp.grup }).filter(([, v]) => v) as [string, string][]);
-  const link = (id: string) => { const k = new URLSearchParams(keep); k.set("id", id); return `/urunler?${k}`; };
+  const link = (id: string) => { const k = new URLSearchParams(keep); if (page > 1) k.set("sayfa", String(page)); k.set("id", id); return `/urunler?${k}`; };
+  const pageHref = (p: number) => { const k = new URLSearchParams(keep); k.set("sayfa", String(p)); return `/urunler?${k}`; };
 
   return (
     <>
@@ -59,7 +67,7 @@ export default async function Urunler({ searchParams }: { searchParams: Promise<
             <button>Ara</button>
           </form>
           {products.length === 0 ? <Empty>Stok kartı yok. Yeni stok kartı ile başlayın.</Empty> : (
-            <Table head={["Kod", "Grup", "Stok adı", "Satış F.", "Bakiye"]}>
+            <Table head={["Kod", "Grup", "Stok adı", "Satış F.", "Bakiye"]} foot={pages > 1 ? <tr><td colSpan={5} className="small muted">{found} kart · sayfa {page} / {pages} {page > 1 ? <Link href={pageHref(page - 1)}>← Önceki</Link> : null} {page < pages ? <Link href={pageHref(page + 1)}>Sonraki →</Link> : null}</td></tr> : undefined}>
               {products.map((p) => (
                 <tr key={p.id} style={p.id === sel?.id ? { background: "var(--hl, #eef4ff)" } : undefined}>
                   <td>{p.code ?? "—"}</td><td>{p.category?.name ?? "—"}</td><td><Link href={link(p.id)}>{p.name}</Link></td>
@@ -101,9 +109,10 @@ export default async function Urunler({ searchParams }: { searchParams: Promise<
             <button>Göster</button>
           </form>
           {moves.length === 0 ? <Empty>Hareket yok.</Empty> : (
-            <Table head={["Tarih", "İşlem", "Miktar", "Açıklama", "Depo", "Sahibi", "Yapan"]}
-              foot={<tr><td colSpan={7} className="small">{refs!.company} malı giren: <b>{qty(firmaIn)}</b> · çıkan: <b>{qty(-firmaOut)}</b> · kalan (tüm depolar): <b>{qty(bal.get(sel.id) ?? 0)}</b></td></tr>}>
-              {moves.map((m) => <tr key={m.id}><td>{dt(m.createdAt)}</td><td>{MOVE_KIND[m.kind]}</td><td className="r">{qty(m.quantity)}</td><td className="small">{m.note}</td><td>{m.warehouse.name}</td><td>{refs!.ownerName(m.owner, m.ownerPartnerId)}</td><td>{m.user?.name ?? "—"}</td></tr>)}
+            <Table head={["Tarih", "İşlem", "Miktar", "Açıklama", "Depo", "Sahibi", "Yapan", ""]}
+              foot={<tr><td colSpan={8} className="small">{refs!.company} malı giren: <b>{qty(firmaIn)}</b> · çıkan: <b>{qty(-firmaOut)}</b> · kalan (tüm depolar): <b>{qty(bal.get(sel.id) ?? 0)}</b></td></tr>}>
+              {moves.map((m) => <tr key={m.id}><td>{dt(m.createdAt)}</td><td>{MOVE_KIND[m.kind]}</td><td className="r">{qty(m.quantity)}</td><td className="small">{(() => { const r = src(m); return r ? <Link href={r.href}>{r.label}</Link> : null; })()} {m.note}</td><td>{m.warehouse.name}</td><td>{refs!.ownerName(m.owner, m.ownerPartnerId)}</td><td>{m.user?.name ?? "—"}</td>
+                <td>{delMove && m.manual && m.kind !== "LOAN" ? <form action={deleteMovement}><input type="hidden" name="id" value={m.id} /><Submit className="sm danger" confirm="Hareket silinsin mi? Miktar geri alınır.">Sil</Submit></form> : null}</td></tr>)}
             </Table>
           )}
         </Card>

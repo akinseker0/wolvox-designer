@@ -1,7 +1,7 @@
 // "Yedek al": tüm veritabanını parolayla şifrelenmiş tek dosya olarak indirir (fotoğraflar hariç).
 import { can, getUser } from "@/lib/auth";
 import { audit } from "@/lib/audit";
-import { encryptedDump, pgDumpReady } from "@/lib/backup";
+import { encryptedDump, pgDumpReady, stampBackupInfo } from "@/lib/backup";
 import { allow } from "@/lib/rateLimit";
 
 export const dynamic = "force-dynamic";
@@ -22,6 +22,7 @@ export async function POST(req: Request) {
   if (!(await allow(`backup:${me.id}`, 5, 3600_000))) return back(req, "Bir saatte en çok 5 yedek alınabilir");
   const ready = await pgDumpReady();
   if (ready !== true) return back(req, ready);
+  await stampBackupInfo(me.name);
   await audit(me, "CREATE", "Backup", { label: "Veritabanı yedeği indirildi" });
   const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "");
   return new Response(encryptedDump(p1), {

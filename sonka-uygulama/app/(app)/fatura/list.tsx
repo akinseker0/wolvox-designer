@@ -11,7 +11,7 @@ export async function InvoiceList({ path, kind, q, durum }: { path: string; kind
   const term = (q ?? "").trim();
   const where: Prisma.InvoiceWhereInput = {
     direction: "GIDEN", kind, status: durum && ["SENT", "ERROR", "CANCELLED"].includes(durum) ? (durum as never) : { not: "DRAFT" },
-    ...(term ? { OR: [{ buyerName: { contains: term, mode: "insensitive" } }, { invoiceNo: { contains: term, mode: "insensitive" } }, { buyerTaxNo: { contains: term.replace(/\D/g, "") || term } }] } : {}),
+    ...(term ? { OR: [{ buyerName: { contains: term, mode: "insensitive" } }, { invoiceNo: { contains: term, mode: "insensitive" } }, { docNo: { contains: term, mode: "insensitive" } }, { buyerTaxNo: { contains: term.replace(/\D/g, "") || term } }] } : {}),
   };
   const rows = await db.invoice.findMany({ where, orderBy: [{ issuedAt: "desc" }, { createdAt: "desc" }], take: 500 });
   const tabs: [string, string][] = [[path, "Tümü"], [`${path}?durum=SENT`, "Gönderilen"], [`${path}?durum=ERROR`, "Hatalı"], [`${path}?durum=CANCELLED`, "İptal"]];
@@ -22,11 +22,12 @@ export async function InvoiceList({ path, kind, q, durum }: { path: string; kind
         <form className="inline" action={path}>{durum ? <input type="hidden" name="durum" value={durum} /> : null}<input name="q" defaultValue={q} placeholder="Alıcı, fatura no, vergi / TC no" /><button>Ara</button></form>
       </div>
       {!rows.length ? <Empty>Henüz fatura yok.</Empty> : (
-        <Table head={["Tarih", "Fatura no", "Alıcı", "Tür", "Tutar", "Durum"]}>
+        <Table head={["Tarih", "Fatura no", "Belge no", "Alıcı", "Tür", "Tutar", "Durum"]}>
           {rows.map((r) => (
             <tr key={r.id}>
               <td>{fmtDate(r.issuedAt ?? r.createdAt)}</td>
               <td><Link href={`/fatura/${r.id}`}>{r.invoiceNo ?? "—"}</Link>{r.environment === "TEST" ? <span className="badge b-POSTPONED" style={{ marginLeft: 6 }}>TEST</span> : null}</td>
+              <td>{r.docNo ?? "—"}</td>
               <td>{r.buyerName}</td>
               <td>{INVOICE_TYPE[r.type]}</td>
               <td className="r">{tl((r.totals as { total?: number })?.total ?? 0)}</td>

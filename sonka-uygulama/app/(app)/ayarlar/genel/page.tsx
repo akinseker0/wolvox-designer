@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { TaxOfficeList } from "@/components/tax-offices";
 import { requirePerm, can } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { getSettings } from "@/lib/settings";
@@ -8,7 +9,8 @@ import { Submit } from "@/components/client";
 import { AddressFields } from "@/components/address";
 import { CO_KEYS } from "@/lib/company";
 import { BankTable } from "@/components/settings";
-import { removeLogo, saveCompany, saveLoginSecurity, saveLogo } from "@/app/actions/settings";
+import { removeLogo, resetUserTotp, saveCompany, saveLoginSecurity, saveLogo } from "@/app/actions/settings";
+import { RepeatRows } from "./rows";
 import { SMS_KEYS } from "@/lib/integrations";
 
 type Phone = { type: string; number: string; note: string };
@@ -26,8 +28,8 @@ export default async function GenelAyarlar() {
     db.bankAccount.findMany({ orderBy: [{ isDefault: "desc" }, { name: "asc" }], include: { _count: { select: { posDevices: true } } } }),
   ]);
   const v = (k: string) => (s[k] as string | number | undefined) ?? "";
-  const phones = [...((s.companyPhones as Phone[] | undefined) ?? []), { type: "LANDLINE", number: "", note: "" }];
-  const emails = [...((s.companyEmails as Mail[] | undefined) ?? []), { email: "", note: "" }];
+  const phones = (s.companyPhones as Phone[] | undefined) ?? [];
+  const emails = (s.companyEmails as Mail[] | undefined) ?? [];
   const addr = {
     city: v("companyCity") as string, district: v("companyDistrict") as string, neighborhood: v("companyNeighborhood") as string, avenue: v("companyAvenue") as string,
     street: v("companyStreet") as string, apartmentName: v("companyApartmentName") as string, buildingNo: v("companyBuildingNo") as string, floor: v("companyFloor") as string,
@@ -52,31 +54,27 @@ export default async function GenelAyarlar() {
                 <F label="Firma adı" wide><input name="companyName" defaultValue={v("companyName")} required /></F>
               </div>
               <h3>Telefonlar</h3>
-              <p className="small muted">İlk sıradaki numara firma telefonudur (teklif, fiş, mesaj). Kaldırmak için numarayı silin; yeni numara boş satıra yazılır.</p>
-              {phones.map((p, i) => (
-                <div className="inline" key={i} style={{ marginBottom: 6 }}>
-                  <select name="phoneType" defaultValue={p.type}>{PHONE_TYPES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
-                  <input name="phoneNumber" defaultValue={p.number} placeholder="0212 000 00 00" />
-                  <input name="phoneNote" defaultValue={p.note} placeholder="Açıklama (ör. Muhasebe)" />
-                </div>
-              ))}
+              <p className="small muted">İlk sıradaki numara firma telefonudur (teklif, fiş, mesaj). "Numarayı kaldır" satırı siler, "Numara ekle" yeni satır açar; değişiklik "Kaydet" ile geçerli olur.</p>
+              <RepeatRows kind="phone" rows={phones} types={PHONE_TYPES} />
               <h3>E-postalar</h3>
               <p className="small muted">İlk sıradaki adres firma e-postasıdır.</p>
-              {emails.map((e, i) => (
-                <div className="inline" key={i} style={{ marginBottom: 6 }}>
-                  <input type="email" name="emailAddr" defaultValue={e.email} placeholder="E-posta" />
-                  <input name="emailNote" defaultValue={e.note} placeholder="Açıklama (ör. Fatura)" />
-                </div>
-              ))}
+              <RepeatRows kind="email" rows={emails.map((e) => ({ type: "", number: e.email, note: e.note }))} />
               <h3>Adres</h3>
               <AddressFields a={addr} prefix="co_" />
               <h3>Teklif bilgileri</h3>
               <div className="form-grid">
                 <F label="Web sitesi"><input name="companyWebsite" defaultValue={v("companyWebsite")} /></F>
-                <F label="Vergi dairesi"><input name="companyTaxOffice" defaultValue={v("companyTaxOffice")} /></F>
+                <F label="Vergi dairesi"><input name="companyTaxOffice" list="vergi-daireleri" autoComplete="off" defaultValue={v("companyTaxOffice")} /><TaxOfficeList /></F>
                 <F label="Vergi no"><input name="companyTaxNumber" defaultValue={v("companyTaxNumber")} /></F>
                 <F label="Teklif geçerlilik süresi (gün)"><input type="number" min={1} name="quoteValidDays" defaultValue={v("quoteValidDays") || 15} /></F>
                 <F label="Teklif koşulları (her teklifin altına)" wide><textarea name="quoteTerms" rows={4} defaultValue={v("quoteTerms")} /></F>
+              </div>
+              <h3>Alt bilgi bağlantıları</h3>
+              <p className="small muted">Her sayfanın altında görünür. Boş bırakılan bağlantı gösterilmez.</p>
+              <div className="form-grid">
+                <F label="Destek bağlantısı"><input name="footerSupportUrl" defaultValue={v("footerSupportUrl")} placeholder="https://" /></F>
+                <F label="Yazılımcı adı"><input name="footerDeveloperName" defaultValue={v("footerDeveloperName")} /></F>
+                <F label="Yazılımcı bağlantısı"><input name="footerDeveloperUrl" defaultValue={v("footerDeveloperUrl")} placeholder="https://" /></F>
               </div>
               <div style={{ marginTop: 10 }}><Submit className="primary">Kaydet</Submit></div>
             </Card>
@@ -96,12 +94,12 @@ export default async function GenelAyarlar() {
                   <tr key={x.id}>
                     <td><input type="hidden" name="uid" value={x.id} /><b>{x.name}</b> <span className="muted small">{x.role.name}{x.phone ? ` · ${showPhone(x.phone)}` : ""}</span></td>
                     <td><input type="checkbox" name={`sms_${x.id}`} defaultChecked={x.smsOtpEnabled} disabled={!smsReady || !x.phone || locked} /></td>
-                    <td><input type="checkbox" name={`totp_${x.id}`} defaultChecked={x.totpEnabled} disabled={locked} /></td>
+                    <td><input type="checkbox" name={`totp_${x.id}`} defaultChecked={x.totpEnabled} disabled={locked} />{x.totpEnabled && !locked ? <> {x.totpConfirmed ? <Submit className="sm" formAction={resetUserTotp} name="resetTotp" value={x.id} confirm={`${x.name} için doğrulama uygulaması sıfırlansın mı? Bir sonraki girişte QR kodunu yeniden okutacak.`}>Sıfırla</Submit> : <span className="small muted">QR bekliyor</span>}</> : null}</td>
                   </tr>
                 );
               })}
             </Table>
-            <p className="small muted">Değişiklik kullanıcının bir sonraki girişinde geçerli olur. Doğrulama uygulaması açılan kullanıcı ilk girişte QR kodu okutur; telefonunu kaybeden kullanıcı için kutuyu kaldırıp kaydedin, sonra yeniden işaretleyin.</p>
+            <p className="small muted">Değişiklik kullanıcının bir sonraki girişinde geçerli olur. Doğrulama uygulaması açılan kullanıcı ilk girişte QR kodu okutur; telefonunu kaybeden kullanıcı için "Sıfırla"ya basın.</p>
             <Submit className="primary">Kaydet</Submit>
           </form>
         </Card>

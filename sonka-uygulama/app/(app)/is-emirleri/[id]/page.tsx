@@ -2,19 +2,24 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser, can } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { issuedInvoiceFor } from "@/lib/invoice";
 import { d, dt, isoDate, n, qty, showPhone, tl } from "@/lib/format";
 import { getSetting } from "@/lib/settings";
 import { canSee, isOwnOpen, OPEN, technicians, sellers } from "@/lib/wo";
 import { PageHead, Card, Table, WoBadge, Empty, Badge, PAY_METHOD, PHOTO_TYPE, INVOICE_FLAG } from "@/components/ui";
-import { GpsFields, Submit } from "@/components/client";
+import { GpsFields, Submit, BackToWoList, SelectSearch, AddRowButton } from "@/components/client";
 import { addressLine } from "@/components/address";
-import { addCustomerNote, deleteCustomerNote } from "@/app/actions/customers";
+import { MapView, type MapPoint } from "@/components/map";
+import { PbxCall } from "@/components/pbxCall";
+import { ServiceSection } from "./servis";
+import { addCustomerNote } from "@/app/actions/customers";
+import { CustomerNoteRow } from "@/components/customer-note";
 import { createPaymentLink } from "@/app/actions/pay";
 import { enabledProviders } from "@/lib/pay/core";
 import {
   addWorkOrderItem, assignWorkOrder, collectReceivable, completeWorkOrder, deleteWorkOrder, deleteWorkOrderPhoto, markPartnerCollected,
   markWorkDone, removeWorkOrderFees, removeWorkOrderItem, reopenWorkOrder, returnWorkOrderToCenter, saveWorkOrderLocation, setInvoiceRequired,
-  setPaymentPromise, setWorkOrderStatus, updateWorkOrderFees, updateWorkOrderItem, uploadWorkOrderPhoto,
+  setPaymentPromise, setWorkOrderLayout, setWorkOrderStatus, updateWorkOrderFees, updateWorkOrderItem, uploadWorkOrderPhoto,
 } from "@/app/actions/workorders";
 
 type Addr = { city?: string | null; district?: string | null; lat?: number | null; lng?: number | null } & Record<string, unknown>;
@@ -22,11 +27,14 @@ type Addr = { city?: string | null; district?: string | null; lat?: number | nul
 export default async function IsEmriDetay({ params }: { params: Promise<{ id: string }> }) {
   const u = await requireUser();
   const { id } = await params;
+  const pref = (await db.user.findUnique({ where: { id: u.id }, select: { uiPreference: true } }))?.uiPreference as { woLayout?: string } | null;
+  const classic = pref?.woLayout === "klasik";
   const wo = await db.workOrder.findUnique({
     where: { id },
     include: {
       customer: { include: { partner: true, notes: { orderBy: { createdAt: "desc" }, include: { author: true } } } },
       address: true, customerDevice: true, service: true, technician: true, seller: true, createdBy: true, partner: true,
+      receivedBy: { select: { name: true } }, deliveredBy: { select: { name: true } },
       items: { orderBy: { id: "asc" } }, photos: { orderBy: { createdAt: "asc" } },
       payments: { orderBy: { createdAt: "asc" }, include: { createdBy: true } },
       earnings: { include: { user: true, lines: true }, orderBy: { createdAt: "asc" } },
@@ -34,13 +42,14 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
     },
   });
   if (!wo || !canSee(u, wo)) notFound();
+  const canDial = can(u, "pbx.clickToCall") && (await db.pbxSetting.count({ where: { isActive: true } })) > 0;
   const [company, target, others, services, products, techs, sel, posDevices, banks, uploaderNames] = await Promise.all([
     getSetting<string>("companyName", "Firma"),
     wo.targetAddressId ? db.customerAddress.findUnique({ where: { id: wo.targetAddressId } }) : null,
     db.workOrder.findMany({ where: { customerId: wo.customerId, id: { not: wo.id } }, orderBy: { createdAt: "desc" }, take: 10, include: { service: true } }),
     db.service.findMany({ where: { active: true }, orderBy: { name: "asc" } }),
-    db.product.findMany({ where: { deletedAt: null }, orderBy: { name: "asc" }, select: { id: true, name: true, salePrice: true, code: true }, take: 1000 }),
-    technicians(), sellers(),
+    db.product.findMany({ where: { deletedAt: null }, orderBy: { name: "asc" }, select: { id: true, name: true, salePrice: true, code: true }, take: 5000 }),
+    technicians(), sellers([wo.sellerId, ...wo.earnings.filter((e) => e.type === "SATICI_PRIMI").map((e) => e.userId)]),
     db.posDevice.findMany({ orderBy: { name: "asc" } }),
     db.bankAccount.findMany({ orderBy: { name: "asc" } }),
     db.user.findMany({ where: { id: { in: [...new Set(wo.photos.map((p) => p.uploadedById))] } }, select: { id: true, name: true } }),
@@ -52,11 +61,20 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
   const paid = wo.payments.filter((p) => !p.reversedAt && p.method !== "OPEN").reduce((s, p) => s + n(p.amount), 0);
   const total = n(wo.totalAmount);
   const remaining = Math.max(0, Math.round((total - paid) * 100) / 100);
+  // Satış montajı: bağlı satışın kalan borcu İşi Bitir'de alınabilir
+  const linkedSale = open && wo.saleId ? await db.sale.findUnique({ where: { id: wo.saleId }, select: { saleNo: true, total: true, cancelledAt: true, payments: { where: { reversedAt: null, method: { not: "OPEN" } }, select: { amount: true } } } }) : null;
+  const saleDue = linkedSale && !linkedSale.cancelledAt ? Math.max(0, Math.round((n(linkedSale.total) - linkedSale.payments.reduce((a, p) => a + n(p.amount), 0)) * 100) / 100) : 0;
+  const finishMax = Math.round((remaining + saleDue) * 100) / 100;
+  const einv = wo.invoiceStatus === "NONE" ? null : await issuedInvoiceFor({ workOrderId: wo.id });
   const payProviders = can(u, "finance.payLink") && !wo.partnerId && !wo.customer.partnerId ? await enabledProviders() : [];
   const payLinkOn = payProviders.length > 0;
   const itemsEditable = wo.status !== "CANCELLED" && (wo.status !== "COMPLETED" || u.isSuper) && (can(u, "workorders.items") || own);
   const step = wo.status === "COMPLETED" ? 3 : wo.status === "DONE" ? 2 : 1;
   const mapUrl = addr?.lat && addr?.lng ? `https://www.google.com/maps/dir/?api=1&destination=${addr.lat},${addr.lng}` : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addressLine(addr as never))}`;
+  const miniMap: MapPoint[] = [
+    ...(addr?.lat && addr?.lng ? [{ lat: Number(addr.lat), lng: Number(addr.lng), label: "Gidilecek adres" }] : []),
+    ...(target?.lat && target?.lng ? [{ lat: target.lat, lng: target.lng, label: "Yeni montaj adresi", color: "#dc2626" }] : []),
+  ];
   const earnTech = wo.earnings.filter((e) => e.type === "IS_EMRI");
   const earnSeller = wo.earnings.find((e) => e.type === "SATICI_PRIMI");
   const earnFirm = wo.earnings.find((e) => e.type === "FIRMA_PAYI");
@@ -66,11 +84,13 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
   return (
     <>
       <PageHead title={<>{wo.service.name} <span className="muted">#{wo.orderNo}</span></>} sub={<>Kayıt {dt(wo.createdAt)} · Atanan {wo.technician?.name ?? "Merkez"} · <WoBadge status={wo.status} /></>}>
-        <Link className="btn" href="/is-emirleri/tum">İş emirleri</Link>
+        <BackToWoList>İş emirleri</BackToWoList>
         {can(u, "audit.view") ? <Link className="btn" href={`/ayarlar/islem-gecmisi?is=${wo.id}`}>İşlem geçmişi</Link> : null}
         <Link className="btn" href={`/servis-formu/${wo.id}`} target="_blank">Servis formu</Link>
         {can(u, "workorders.edit") ? <Link className="btn" href={`/is-emirleri/${wo.id}/duzenle`}>Düzenle</Link> : null}
+        <form action={setWorkOrderLayout}><input type="hidden" name="layout" value={classic ? "yeni" : "klasik"} /><Submit>{classic ? "Yeni görünüme geç" : "Eski görünüme dön"}</Submit></form>
       </PageHead>
+      <div className={`wo-view${classic ? " klasik" : ""}`}>
 
       <div className="steps">
         {["Planlandı", "Yapıldı", "Tamamlandı"].map((s, i) => <span key={s} className={i + 1 <= step ? "on" : ""}>{i + 1} {s}</span>)}
@@ -90,9 +110,11 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
           <div className="actions" style={{ marginTop: 10 }}>
             <a className="btn" target="_blank" rel="noreferrer" href={mapUrl}>{addr?.lat ? "Yol tarifi" : "Haritada aç"}</a>
             {wo.customer.phone ? <a className="btn" href={`tel:0${wo.customer.phone}`}>Ara</a> : null}
+            {canDial ? <PbxCall phones={[wo.customer.phone, wo.customer.phone2]} customerId={wo.customer.id} workOrderId={wo.id} /> : null}
             {wo.customer.phone ? <a className="btn" target="_blank" rel="noreferrer" href={`https://wa.me/90${wo.customer.phone}?text=${encodeURIComponent("Merhaba, servis için yola çıktım.")}`}>WhatsApp</a> : null}
             {can(u, "customers.view") ? <Link className="btn" href={`/musteriler/${wo.customerId}`}>Müşteri detayı</Link> : null}
           </div>
+          {miniMap.length ? <div style={{ marginTop: 10 }}><MapView points={miniMap} height={200} /></div> : null}
           {open && (own || can(u, "workorders.edit")) && wo.addressId ? (
             <form action={saveWorkOrderLocation} className="inline small" style={{ marginTop: 8 }}>
               <input type="hidden" name="id" value={wo.id} />
@@ -121,13 +143,16 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
         </Card>
       </div>
 
+      {/* ───── Atölye servisi: kabul, dış servis, teslim (Wolvox SERVIS) ───── */}
+      <ServiceSection wo={wo} u={u} />
+
       {/* ───── Durum: İşi bitir / Tamamla / Ertele / İptal / Düzeltme ───── */}
       {open && (own || can(u, "workorders.complete", "workorders.edit")) ? (
         <Card title="İŞİ BİTİR">
           {wo.photos.length === 0 ? <div className="warnbox">İşi bitirmek için en az 1 fotoğraf ekleyin (aşağıda Fotoğraflar).</div> : null}
           <form action={markWorkDone} className="form-grid">
             <input type="hidden" name="id" value={wo.id} />
-            <label className="f">Alınan nakit tutar (en çok {tl(remaining)})<input name="collectedAmount" type="number" step="0.01" min="0" max={remaining} defaultValue={remaining || 0} /></label>
+            <label className="f">Alınan nakit tutar (en çok {tl(finishMax)}{saleDue ? `, ${tl(saleDue)} satış #${linkedSale!.saleNo} borcu dahil` : ""})<input name="collectedAmount" type="number" step="0.01" min="0" max={finishMax} defaultValue={finishMax || 0} /></label>
             <label className="f">Kalan ödeme
               {wo.partnerId ? <input disabled value="Partner işinde kalanı partner tahsil eder" /> : (
                 <select name="remainderMethod" defaultValue=""><option value="">Kalan yoksa boş bırakın</option><option value="TRANSFER">Havale</option><option value="CARD">Kredi kartı</option><option value="OPEN">Açık hesap</option></select>
@@ -230,6 +255,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
         {itemsEditable ? (
           <form action={addWorkOrderItem} className="inline" style={{ marginTop: 10 }}>
             <input type="hidden" name="workOrderId" value={wo.id} />
+            <SelectSearch placeholder="Ürün / hizmet ara" />
             <select name="ref" required defaultValue="">
               <option value="" disabled>Ürün / Hizmet seçin</option>
               <optgroup label="Hizmetler">{services.map((s) => <option key={s.id} value={`SERVICE:${s.id}`}>{s.name}{s.defaultPrice ? ` · ${tl(s.defaultPrice)}` : ""}</option>)}</optgroup>
@@ -257,7 +283,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
           <form action={uploadWorkOrderPhoto} className="inline" style={{ marginTop: 10 }}>
             <input type="hidden" name="workOrderId" value={wo.id} />
             <label className="f">Fotoğraf türü<select name="type" defaultValue={wo.service.maintenanceMonths ? "FILTER" : "INSTALL"}>{Object.entries(PHOTO_TYPE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
-            <input type="file" name="photo" accept="image/*" capture="environment" multiple required />
+            <input type="file" name="photo" accept="image/*" multiple required />
             <Submit>Fotoğraf yükle</Submit>
           </form>
         ) : null}
@@ -295,25 +321,36 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
               {tl(p.amount)} · {PAY_METHOD[p.method]} · {dt(p.createdAt)} · {p.note ?? ""} · {p.createdBy.name}{p.reversedAt ? " (geri alındı)" : ""}
             </div>
           ))}
-          {wo.partnerId && remaining > 0 ? (
+          {wo.partnerId && (remaining > 0 || wo.partnerCollectedAt) ? (
             <form action={markPartnerCollected} className="inline" style={{ marginTop: 8 }}>
               <input type="hidden" name="id" value={wo.id} />
-              <span className="small">{wo.partnerCollectedAt ? `Partner tahsil etti · ${d(wo.partnerCollectedAt)}` : "Kalanı partner tahsil eder."}</span>
-              {can(u, "workorders.collect", "partners.manage") ? <Submit className="sm">{wo.partnerCollectedAt ? "Geri al" : "Partner tahsil etti"}</Submit> : null}
+              <span className="small">{wo.partnerCollectedAt ? `Partner tahsil etti · ${d(wo.partnerCollectedAt)}` : "Partner işi: kart, havale ve açık hesap partner kasasına yazılır; kalanı partner tahsil eder."}</span>
+              {can(u, "workorders.collect", "partners.manage") ? (
+                <>
+                  {!wo.partnerCollectedAt ? <select name="paymentMethod" defaultValue={wo.remainderMethod === "CARD" ? "CARD" : "TRANSFER"} style={{ width: "auto" }}><option value="TRANSFER">Havale / EFT</option><option value="CARD">Kredi kartı</option><option value="CASH">Nakit</option></select> : null}
+                  <Submit className="sm">{wo.partnerCollectedAt ? "Geri al" : "Partner tahsil etti"}</Submit>
+                </>
+              ) : null}
             </form>
           ) : null}
           {remaining > 0 && !wo.partnerCollectedAt && (can(u, "workorders.collect", "finance.receivables") || wo.technicianId === u.id) ? (
             <form action={collectReceivable} className="form-grid" style={{ marginTop: 10 }}>
               <input type="hidden" name="id" value={wo.id} />
               <label className="f">Alınan tutar<input name="amount" type="number" step="0.01" min="0.01" max={remaining} defaultValue={remaining} required /></label>
-              <label className="f">Ödeme<select name="paymentMethod" defaultValue="CASH"><option value="CASH">Nakit</option><option value="CARD">Kredi kartı</option><option value="TRANSFER">Havale / EFT</option></select></label>
-              <label className="f">POS cihazı (kartta)<select name="posDeviceId" defaultValue=""><option value="">—</option>{posDevices.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
-              <label className="f">Banka (havalede)<select name="bankId" defaultValue=""><option value="">—</option>{banks.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
+              <label className="f">Ödeme<select name="paymentMethod" defaultValue="CASH"><option value="CASH">Nakit</option><option value="CARD">Kredi kartı</option><option value="TRANSFER">Havale / EFT</option><option value="OTHER">Diğer (açıklamaya yazın)</option></select></label>
+              {wo.partnerId ? (
+                <span className="small muted wide">Kart ve havale partner kasasına yazılır; nakit kasanıza düşer ve partnere borç olarak görünür.</span>
+              ) : (
+                <>
+                  <label className="f">POS cihazı (kartta)<select name="posDeviceId" defaultValue=""><option value="">—</option>{posDevices.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+                  <label className="f">Banka (havalede)<select name="bankId" defaultValue=""><option value="">—</option>{banks.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
+                </>
+              )}
               <label className="f wide">Açıklama (slip / dekont)<input name="note" /></label>
               <div className="wide inline"><Submit className="primary">Tahsilatı kaydet</Submit></div>
             </form>
           ) : null}
-          {remaining > 0 && payLinkOn && ["DONE", "COMPLETED"].includes(wo.status) ? (
+          {remaining > 0 && payLinkOn && !wo.partnerId && ["DONE", "COMPLETED"].includes(wo.status) ? (
             <form action={createPaymentLink} className="inline" style={{ marginTop: 8 }}>
               <input type="hidden" name="workOrderId" value={wo.id} />
               {payProviders.length > 1 ? <select name="provider" defaultValue={(payProviders.find((p) => p.isDefault) ?? payProviders[0]).provider} style={{ width: "auto" }}>{payProviders.map((p) => <option key={p.provider} value={p.provider}>{p.label}</option>)}</select> : null}
@@ -338,10 +375,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
             <Submit>Not ekle</Submit>
           </form>
           {wo.customer.notes.length === 0 ? <Empty>Henüz not yok.</Empty> : wo.customer.notes.map((nt) => (
-            <div key={nt.id} className="inline small" style={{ width: "100%" }}>
-              <span style={{ flex: 1 }}>{nt.text} <span className="muted">· {nt.author.name} · {dt(nt.createdAt)}</span></span>
-              {u.isSuper ? <form action={deleteCustomerNote}><input type="hidden" name="id" value={nt.id} /><Submit className="sm danger">Sil</Submit></form> : null}
-            </div>
+            <CustomerNoteRow key={nt.id} nt={nt} canManage={u.isSuper} small />
           ))}
         </Card>
         <Card title="Müşterinin geçmiş işleri">
@@ -352,14 +386,16 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
       </div>
 
       <Card title="Fatura" right={<Badge kind={wo.invoiceStatus === "ISSUED" ? "COMPLETED" : wo.invoiceStatus === "NONE" ? undefined : "POSTPONED"}>{wo.invoiceStatus === "NONE" ? "Faturalanmayacak" : INVOICE_FLAG[wo.invoiceStatus]}{wo.externalInvoiceNo ? ` · ${wo.externalInvoiceNo}` : ""}</Badge>}>
-        {can(u, "invoice.mark", "invoice.manual", "invoice.issue") ? (
+        {einv ? (
+          <p className="small">Kesilmiş e-Fatura: <Link href={`/fatura/${einv.id}`}>{einv.invoiceNo ?? "fatura"}</Link>. Fatura durumunu değiştirmek için önce faturayı iptal edin.</p>
+        ) : can(u, "invoice.mark", "invoice.manual", "invoice.issue") ? (
           <div className="inline">
             {wo.invoiceStatus !== "PENDING" ? <form action={setInvoiceRequired}><input type="hidden" name="id" value={wo.id} /><input type="hidden" name="flag" value="PENDING" /><Submit className="sm">Faturalanacak olarak işaretle</Submit></form> : null}
             {wo.invoiceStatus !== "NONE" ? <form action={setInvoiceRequired}><input type="hidden" name="id" value={wo.id} /><input type="hidden" name="flag" value="NONE" /><Submit className="sm">Bu iş faturalanmayacak</Submit></form> : null}
             {can(u, "invoice.manual", "invoice.issue") ? (
               <form action={setInvoiceRequired} className="inline"><input type="hidden" name="id" value={wo.id} /><input type="hidden" name="flag" value="ISSUED" /><input name="externalInvoiceNo" placeholder="Harici fatura no" defaultValue={wo.externalInvoiceNo ?? ""} /><Submit className="sm">Faturalandı</Submit></form>
             ) : null}
-            {can(u, "invoice.issue") ? <Link className="btn sm" href={`/fatura/yeni?is=${wo.id}`}>e-Fatura kes</Link> : null}
+            {can(u, "invoice.issue") && wo.invoiceStatus !== "ISSUED" ? <Link className="btn sm" href={`/fatura/yeni?is=${wo.id}`}>e-Fatura kes</Link> : null}
           </div>
         ) : null}
       </Card>
@@ -380,6 +416,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
           </form>
         </details>
       ) : null}
+      </div>
     </>
   );
 }
@@ -390,7 +427,7 @@ function FeeForm({ action, woId, services, sellers, defaultServiceId, defaultSel
   initial?: { serviceId: string | null; label: string; amount: number }[]; sellerFee?: number; companyShare?: number;
 }) {
   const rows = initial && initial.length ? [...initial] : [{ serviceId: defaultServiceId, label: "", amount: 0 }];
-  while (rows.length < 4) rows.push({ serviceId: null, label: "", amount: 0 });
+  while (rows.length < 2) rows.push({ serviceId: null, label: "", amount: 0 });
   return (
     <form action={action}>
       <input type="hidden" name="id" value={woId} />
@@ -406,6 +443,7 @@ function FeeForm({ action, woId, services, sellers, defaultServiceId, defaultSel
           ))}
         </tbody>
       </table>
+      <div style={{ marginTop: 6 }}><AddRowButton resetSelect="CUSTOM">+ Hizmet / özel alan ekle</AddRowButton></div>
       <div className="form-grid" style={{ marginTop: 10 }}>
         {partner ? <label className="f">Partnerden alınacak pay (TL) *<input name="companyShare" type="number" step="0.01" min="0" required defaultValue={companyShare ?? ""} /></label> : null}
         <label className="f">Satıcı<select name="sellerId" defaultValue={defaultSellerId ?? ""}><option value="">Yok</option>{sellers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>

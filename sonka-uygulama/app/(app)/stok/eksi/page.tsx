@@ -1,10 +1,11 @@
+import Link from "next/link";
 import { requirePerm } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { d, n, qty } from "@/lib/format";
 import { stockRefs, WarehouseOptions } from "@/lib/stockView";
 import { PageHead, Card, Empty, SubTabs, STOCK_TABS } from "@/components/ui";
 import { Submit } from "@/components/client";
-import { closeLoan, resolveNegative } from "@/app/actions/stock";
+import { cancelLoan, closeLoan, resolveNegative } from "@/app/actions/stock";
 
 export default async function Eksi() {
   await requirePerm("stock.manage");
@@ -13,6 +14,7 @@ export default async function Eksi() {
     db.stockLevel.findMany({ where: { quantity: { lt: 0 } }, include: { product: { include: { unit: true } }, warehouse: true }, orderBy: { product: { name: "asc" } } }),
     db.partnerLoan.findMany({ where: { closedAt: null } }),
   ]);
+  const wos = new Map((loans.some((l) => l.workOrderId) ? await db.workOrder.findMany({ where: { id: { in: loans.map((l) => l.workOrderId).filter((x): x is string => !!x) } }, select: { id: true, orderNo: true } }) : []).map((w) => [w.id, w.orderNo]));
   const prod = loans.length ? await db.product.findMany({ where: { id: { in: loans.map((l) => l.productId) } }, select: { id: true, name: true } }) : [];
   return (
     <>
@@ -58,11 +60,13 @@ export default async function Eksi() {
         <p className="small muted">Partner kendi malını gönderince önce partner adına stok girişi yapın, sonra ödüncü kapatın: o depodaki partner malından ödünç kadarı firma stoğuna geçer.</p>
         {loans.length === 0 ? <Empty>Açık ödünç yok.</Empty> : loans.map((l) => (
           <div key={l.id} className="row-between small" style={{ marginBottom: 6 }}>
-            <span><b>{prod.find((p) => p.id === l.productId)?.name ?? "Ürün"}</b> · {qty(l.quantity)} · {refs.partners.find((p) => p.id === l.partnerId)?.name ?? "Partner"}</span>
-            <form action={closeLoan} className="inline"><input type="hidden" name="id" value={l.id} /><select name="warehouseId" required defaultValue=""><option value="" disabled>Depo</option><WarehouseOptions refs={refs} /></select><Submit className="sm">Ödüncü kapat</Submit></form>
+            <span><b>{prod.find((p) => p.id === l.productId)?.name ?? "Ürün"}</b> · {qty(l.quantity)} · {refs.partners.find((p) => p.id === l.partnerId)?.name ?? "Partner"}{l.warehouseId ? ` · ${refs.warehouses.find((w) => w.id === l.warehouseId)?.name ?? "Depo"} deposundan` : ""} · açılış {d(l.createdAt)}{l.workOrderId && wos.get(l.workOrderId) ? <> · <Link href={`/is-emirleri/${l.workOrderId}`}>İş #{wos.get(l.workOrderId)}</Link></> : null}</span>
+            <span className="inline">
+              <form action={closeLoan} className="inline"><input type="hidden" name="id" value={l.id} /><select name="warehouseId" required defaultValue={l.warehouseId ?? ""}><option value="" disabled>Depo</option><WarehouseOptions refs={refs} /></select><Submit className="sm">Ödüncü kapat</Submit></form>
+              {!l.workOrderItemId ? <form action={cancelLoan} className="inline"><input type="hidden" name="id" value={l.id} /><input type="hidden" name="ack" value="on" /><Submit className="sm danger" confirm="Ödünç geri alınsın mı? İki stok hareketi birlikte silinir.">Geri al</Submit></form> : null}
+            </span>
           </div>
         ))}
-        <p className="small muted">Ödünç kayıtlarında açılış tarihi tutulmuyor (veri modelinde alan yok). Bugün: {d(new Date())}</p>
       </Card>
     </>
   );

@@ -21,7 +21,7 @@ export default async function Birimler() {
         </form>
       </Card>
       <Card>
-        <Table head={["Birim adı", "Ondalık", "Ürün", "Aktif", ""]}>
+        <Table sort head={["Birim adı", "Ondalık", "Ürün", "Aktif", ""]}>
           {units.map((x) => (
             <tr key={x.id}>
               <td colSpan={4}>

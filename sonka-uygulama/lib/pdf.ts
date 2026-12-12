@@ -26,6 +26,8 @@ export type PdfSpec = {
   totals: [string, string, boolean?][];
   notesLabel?: string;
   notes?: string | null;
+  banks?: string[];
+  banksLabel?: string;
   footer?: string | null;
 };
 
@@ -145,6 +147,12 @@ export async function renderPdf(spec: PdfSpec): Promise<Buffer> {
     doc.moveDown(0.5);
     if (spec.notesLabel) doc.font("R").fontSize(8).fillColor(GREY).text(spec.notesLabel.toLocaleUpperCase("tr"), L, doc.y, { width: W });
     doc.font("R").fontSize(9).fillColor("#222").text(pdfText(spec.notes), L, doc.y, { width: W });
+  }
+  if (spec.banks?.length) {
+    doc.moveDown(1);
+    if (doc.y + 20 + spec.banks.length * 12 > bottom()) doc.addPage();
+    doc.font("R").fontSize(8).fillColor(GREY).text((spec.banksLabel ?? "Banka hesapları").toLocaleUpperCase("tr"), L, doc.y, { width: W });
+    for (const b of spec.banks) doc.font("R").fontSize(9).fillColor("#222").text(pdfText(b), L, doc.y, { width: W });
   }
   if (spec.footer) {
     doc.moveDown(1.5);

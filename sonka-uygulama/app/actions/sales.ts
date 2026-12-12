@@ -1,14 +1,16 @@
 "use server";
 import { notifyAssigned } from "@/lib/push";
+import { syncCari } from "@/lib/cari-core";
 import type { PaymentMethod } from "@prisma/client";
 import { db } from "@/lib/db";
+import { assertQtys } from "@/lib/units";
 import { requirePerm, requireUser, can } from "@/lib/auth";
 import { fail, done, attempt, UserError } from "@/lib/action";
 import { str, optStr, num, n, tl, parseDate } from "@/lib/format";
 import { audit } from "@/lib/audit";
 import { applyStock, cashMove, centerCashboxId, paymentTarget, salePaid, nextOrderNo, woEvent } from "@/lib/ledger";
 import { nextSaleNo, saleWarehouse, isDeviceCategory } from "@/lib/sale";
-import { EVENT, snapshotOf } from "@/lib/wo";
+import { addSaleItems, EVENT, isStaff, snapshotOf } from "@/lib/wo";
 
 type InLine = { productId?: string | null; serviceId?: string | null; quantity: number; unitPrice: number; discount: number; addAsDevice?: boolean };
 type InPay = { method: PaymentMethod; amount: number; posDeviceId?: string | null; bankId?: string | null };
@@ -24,6 +26,7 @@ async function writePayment(tx: Parameters<Parameters<typeof db.$transaction>[0]
   const target = p.method === "CASH" ? { cashboxId: await centerCashboxId(tx) } : await paymentTarget(tx, p.method, { userId, isTechnician: false, posDeviceId: p.posDeviceId, bankId: p.bankId });
   await tx.payment.create({ data: { saleId, amount: p.amount, method: p.method, cashboxId: target.cashboxId ?? null, posDeviceId: p.method === "CARD" ? p.posDeviceId ?? null : null, bankAccountId: target.bankAccountId ?? null, note: note ?? null, createdById: userId } });
   await cashMove(tx, { ...target, amount: p.amount, method: p.method, kind: "TAHSILAT", refType: "Sale", refId: saleId, note: `Satış #${saleNo}`, userId });
+  await syncCari(tx, "Sale", saleId);
 }
 
 function checkPays(pays: InPay[]) {
@@ -69,6 +72,7 @@ export async function completeSale(fd: FormData) {
     const sellerBonus = Math.max(0, num(fd, "sellerBonus") || 0);
     const wh = rows.some((x) => x.p) ? await saleWarehouse(me.id) : null;
     if (rows.some((x) => x.p) && !wh) throw new UserError("Satış deposu bulunamadı; Stok > Depolar'dan merkez depo tanımlayın");
+    await assertQtys(db, rows.map((x) => ({ productId: x.p?.id, quantity: x.quantity, name: x.name })));
     const productBonus = r2(rows.reduce((a, x) => a + (x.p?.salesBonus ? n(x.p.salesBonus) * x.quantity : 0), 0));
 
     const sale = await db.$transaction(async (tx) => {
@@ -92,6 +96,7 @@ export async function completeSale(fd: FormData) {
       }
       if (sellerBonus) await tx.earning.create({ data: { type: "SATICI_PRIMI", userId: me.id, saleId: created.id, amount: sellerBonus, note: `Satış #${created.saleNo} · satıcı primi` } });
       if (productBonus) await tx.earning.create({ data: { type: "SATIS_PRIMI", userId: me.id, saleId: created.id, amount: productBonus, note: `Satış #${created.saleNo} · primli ürün` } });
+      await syncCari(tx, "Sale", created.id);
       return created;
     });
     await audit(me, "CREATE", "Sale", { entityId: sale.id, label: `Satış #${sale.saleNo}`, customerId: customer?.id ?? null });
@@ -124,7 +129,8 @@ export async function cancelSale(fd: FormData) {
     if (!reason) throw new UserError("İptal nedenini yazın");
     const wo = await db.workOrder.findFirst({ where: { saleId: sale.id, status: { not: "CANCELLED" } }, select: { orderNo: true } });
     if (wo) throw new UserError(`Önce montaj işini (#${wo.orderNo}) iptal edin`);
-    const inv = await db.invoice.findFirst({ where: { saleId: sale.id, status: { not: "CANCELLED" } }, select: { id: true } });
+    // Fatura işareti: Turkcell'de kesilmiş (birleşik faturalar dahil) ya da elle fatura no girilmiş satış
+    const inv = sale.invoiceStatus === "ISSUED" || sale.invoiceStatus === "SENT" || !!(await db.invoice.findFirst({ where: { saleId: sale.id, status: { not: "CANCELLED" } }, select: { id: true } }));
     if (inv && str(fd, "invoiceAck") !== "on") throw new UserError("Bu satışın faturası var; faturanın ayrıca iptal / iade edileceğini onaylayın");
     const paidEarn = await db.earning.count({ where: { saleId: sale.id, status: "PAID" } });
     await db.$transaction(async (tx) => {
@@ -136,7 +142,10 @@ export async function cancelSale(fd: FormData) {
       }
       await tx.customerDevice.deleteMany({ where: { saleId: sale.id, workOrders: { none: {} } } });
       await tx.earning.deleteMany({ where: { saleId: sale.id, status: "PENDING" } });
-      await tx.sale.update({ where: { id: sale.id }, data: { cancelledAt: new Date(), cancelReason: reason } });
+      // Kesilmemiş fatura işareti ve bu satışa bağlı taslak fatura kalkar (kesilmiş fatura ayrıca iptal / iade edilir)
+      await tx.sale.update({ where: { id: sale.id }, data: { cancelledAt: new Date(), cancelReason: reason, ...(sale.invoiceStatus === "PENDING" ? { invoiceStatus: "NONE" } : {}) } });
+      await tx.invoice.updateMany({ where: { saleId: sale.id, status: "DRAFT" }, data: { status: "CANCELLED" } });
+      await syncCari(tx, "Sale", sale.id);
     });
     await audit(me, "UPDATE", "Sale", { entityId: sale.id, label: `Satış #${sale.saleNo} iptal`, customerId: sale.customerId, changes: [{ field: "cancelReason", label: "İptal nedeni", before: null, after: reason + (paidEarn ? " (ödenmiş prim geri alınmadı)" : "") }] });
   });
@@ -156,6 +165,7 @@ export async function openInstallWorkOrder(fd: FormData) {
     const service = await db.service.findFirst({ where: { id: str(fd, "serviceId"), active: true } });
     if (!service) throw new UserError("Hizmet seçin");
     const technicianId = optStr(fd, "technicianId");
+    if (technicianId && !(await isStaff(db, technicianId, "technician"))) throw new UserError("Seçilen kişi teknisyen değil veya pasif");
     const device = await db.customerDevice.findFirst({ where: { saleId: sale.id }, select: { id: true } });
     const addr = sale.customer.addresses[0] ?? null;
     const wo = await db.$transaction(async (tx) => {
@@ -166,6 +176,7 @@ export async function openInstallWorkOrder(fd: FormData) {
           description: `Satış #${sale.saleNo} montajı`,
         },
       });
+      await addSaleItems(tx, w.id, sale.id);
       await woEvent(tx, w.id, me.id, EVENT.CREATED, `Satış #${sale.saleNo} üzerinden açıldı`);
       return w;
     });

@@ -5,6 +5,27 @@ Sonka teknik servis yazılımının çalışan kopyası. Kaynak belge: aynı dep
 
 Yığın: Next.js 15 (App Router, Server Actions) · TypeScript · Prisma 6 · PostgreSQL. Arayüz Türkçe.
 
+## Demo olarak açma (PostgreSQL kurmadan)
+
+Müşteriye göstermek için kendi bilgisayarınızda, örnek verilerle açar. Yalnız **Node.js (LTS)** gerekir: https://nodejs.org
+
+**Windows:**
+1. GitHub'da depo sayfasında dalı seçip **Code → Download ZIP** ile indirin.
+2. ZIP'i `C:\sonka` gibi Türkçe karakter ve boşluk içermeyen bir klasöre açın.
+3. `sonka-uygulama` klasöründeki **`demo-baslat.bat`** dosyasına çift tıklayın.
+4. İlk açılışta paketler iner, veritabanı kurulur ve uygulama derlenir (internet hızına göre 5-10 dakika). Sonraki açılışlar birkaç saniye sürer.
+5. Hazır olunca tarayıcı `http://localhost:3000` adresinde açılır; giriş bilgisi siyah pencerede yazar. Kapatmak için o pencerede **Ctrl + C**.
+
+**Komutla (Windows, macOS, Linux):** `npm install`, sonra `npm run demo`.
+
+- Veritabanı uygulamanın içinde çalışır (`embedded-postgres` paketi, yalnız demo için; sunucu paketine girmez). Veriler, ayarlar ve rastgele üretilen şifreler `.demo/` klasöründe durur; bu klasör depoya eklenmez.
+- Örnek veriler uydurmadır: 12 müşteri, 13 iş emri (havuzda, atanmış, yapılmış, tamamlanmış, ertelenmiş, iptal), ürünler ve stok, tahsilatlar, teklifler, bakım hatırlatmaları.
+- Hesaplar: yönetici `demo@sonka.local` (şifresi pencerede yazar), teknisyen ve satış hesapları `teknisyen@ornek.local`, `teknisyen2@ornek.local`, `satis@ornek.local` (şifre `demo12345`).
+- Demo SMS, santral ya da konum araması için dışarıya istek göndermez; entegrasyonlarda anahtar yoktur. Yalnız dolar kuru internetten (TCMB) alınır: açılışta hiç kur yoksa ilk dakikada, sonra her gün 10:00 ve 16:00'da. Alınamazsa Ürünler → Dolar kuru sayfasındaki düğme nedenini yazar.
+- Baştan başlamak için: `demo-baslat.bat --sifirla` veya `npm run demo -- --sifirla`. Kod güncellendiyse demo kendisi yeniden derler.
+- Aynı bilgisayardaki tarayıcıdan açın: oturum çerezi güvenli modda olduğu için başka bir cihazdan ağ adresiyle girişte oturum açılmayabilir.
+- Sorun olursa ayrıntılar `.demo/demo.log` dosyasındadır.
+
 ## Kurulum
 
 ```bash
@@ -58,13 +79,26 @@ sayfaları süperadmin adına açar.
   çalışan bir bilgisayarda bu iki özellik çalışmaz, diğer her şey çalışır.
 - Sık hatalar: `P1001` → PostgreSQL çalışmıyor ya da `DATABASE_URL` şifresi yanlış; `EADDRINUSE` → 3000 portu dolu, `npm start -- -p 3001` dene.
 
+## Zamanlanmış görevler
+
+Santral arama kayıtları 5 dakikada bir çekilir, dolar kuru her gün 10:00 ve 16:00'da TCMB'den alınır, otomatik SMS'ler
+(iş emri olayları, periyodik bakım, kaçan çağrı, memnuniyet) kendi saatlerinde gider.
+
+- Sunucu süreci açıkken uygulama bunları kendisi dakikada bir kontrol eder.
+- cPanel'de uygulama boşta uyuyabilir; bu yüzden `.env`'e `APP_URL` ve rastgele bir `ZAMANLAYICI_ANAHTARI` (en az 16 karakter) yazıp
+  cPanel → Cron Jobs'a şu satırı ekleyin:
+  `*/5 * * * * cd $HOME/sonka-uygulama && bash scripts/zamanlayici.sh >> $HOME/sonka-zamanlayici.log 2>&1`
+- İkisi aynı anda çalışsa da her görev kendi son çalışma kaydına bakar; SMS iki kez gitmez.
+
 ## Yedekleme ve geri yükleme
 
 - **Uygulamadan:** Ayarlar → Yedekleme → bir şifre yazıp "Yedek al". Tüm veritabanı şifreli bir `.sonkayedek` dosyası olarak iner. Şifreyi kaybederseniz dosya açılamaz.
 - **Sunucuda her gece:** cPanel → Cron Jobs'a şu satırı ekleyin (yol kendi klasörünüz):
   `15 3 * * * cd $HOME/sonka-uygulama && bash scripts/yedek.sh >> $HOME/sonka-yedek/yedek.log 2>&1`
   Veritabanı ve yüklenen dosyalar `BACKUP_DIR`'a (boşsa `~/sonka-yedek`) yazılır, 14 günden eskiler silinir; `.env`'de `BACKUP_PASSWORD` doluysa şifrelenir. Ara sıra bir yedeği bilgisayarınıza indirin; sunucu giderse yedekler de gider.
-- **Geri yükleme** (uygulama kapalıyken, boş ya da silinebilecek bir veritabanına):
+- **Uygulamadan geri yükleme:** Ayarlar → Yedekleme → Yedekten geri yükle (yetki `backup.restore`). Dosya incelenir, veri silme şifresi ve "GERİ YÜKLE" onayı istenir, önce şimdiki hâlin yedeği `BACKUP_DIR`'a alınır, sonra tek işlemde yüklenir. Sunucuda `pg_restore` gerekir (yolu farklıysa `.env`'de `PG_RESTORE_PATH`). Uygulamanın eski bir sürümünden alınmış yedekler uygulamadan yüklenmez; aşağıdaki sunucu adımları kullanılır.
+- **Veri silme şifresi** unutulursa: `node --env-file=.env scripts/veri-silme-sifresi-sifirla.mjs`, sonra uygulamadan yenisi belirlenir.
+- **Sunucuda geri yükleme** (uygulama kapalıyken, boş ya da silinebilecek bir veritabanına):
   ```sh
   node scripts/yedek-ac.mjs sonka-XXXX.sonkayedek                     # şifreyi sorar, .dump çıkarır
   # gece yedeği şifreliyse: openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in X.dump.enc -out X.dump

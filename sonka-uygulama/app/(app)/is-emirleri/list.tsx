@@ -6,8 +6,8 @@ import { d, isoDate, tl } from "@/lib/format";
 import { getSetting } from "@/lib/settings";
 import { filterWhere, LISTS, technicians, visibleWhere, type WoFilter } from "@/lib/wo";
 import { PageHead, Badge, WoBadge, INVOICE_FLAG } from "@/components/ui";
-import { AutoSubmitDate, SelectAll, Submit } from "@/components/client";
-import { assignWorkOrder, bulkAssignWorkOrders, rescheduleWorkOrder } from "@/app/actions/workorders";
+import { AutoSubmitDate, SelectAll, Submit, RememberWoList } from "@/components/client";
+import { assignWorkOrder, bulkAssignWorkOrders, rescheduleWorkOrder, setInvoiceRequired } from "@/app/actions/workorders";
 
 const PAGE = 100;
 
@@ -38,9 +38,13 @@ export async function WoList({ listKey, searchParams }: { listKey: string; searc
   const qs = new URLSearchParams(Object.entries(f).filter(([k, v]) => v && k !== "sayfa") as [string, string][]).toString();
   const assign = can(u, "workorders.assign");
   const plan = can(u, "workorders.edit", "workorders.assign");
+  const inv = can(u, "invoice.draft", "invoice.issue");
+  const markInv = can(u, "invoice.mark", "invoice.manual", "invoice.issue");
+  const bulk = assign || inv;
   const pages = Math.ceil(count / PAGE);
   return (
     <>
+      <RememberWoList />
       <PageHead title="İş emirleri" sub={list.title}>
         <Link className="btn" href={`/is-emirleri/harita${qs ? "?" + qs : ""}`}>Harita</Link>
         {can(u, "workorders.create") ? <Link className="btn" href="/is-emirleri/toplu">Toplu ekle (Excel)</Link> : null}
@@ -65,30 +69,34 @@ export async function WoList({ listKey, searchParams }: { listKey: string; searc
         <Link className="btn" href={`/is-emirleri/${listKey}`}>Temizle</Link>
       </form>
 
-      {assign ? (
+      {bulk ? (
         <form id="bulk" action={bulkAssignWorkOrders} className="card inline small">
           <b>Seçilenler:</b>
-          <select name="technicianId" defaultValue=""><option value="">Teknisyen seçin</option>{techs.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
-          <Submit className="sm" name="mode" value="assign">Seçilenleri ata</Submit>
-          <Submit className="sm" name="mode" value="center">Merkez havuzu / Merkeze geri al</Submit>
-          {can(u, "invoice.mark", "invoice.issue") ? <Link className="btn sm" href="/fatura/kesilecek">Seçilenleri faturalandır</Link> : null}
+          {assign ? <>
+            <select name="technicianId" defaultValue=""><option value="">Teknisyen seçin</option>{techs.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
+            <Submit className="sm" name="mode" value="assign">Seçilenleri ata</Submit>
+            <Submit className="sm" name="mode" value="center">Merkez havuzu / Merkeze geri al</Submit>
+          </> : null}
+          {/* Seçilen yapılmış işler aynı müşterinin ise tek fatura taslağı açılır (/fatura/yeni?is=…) */}
+          {inv ? <button className="btn sm" formAction="/fatura/yeni" formMethod="get" formNoValidate>Seçilenleri faturalandır</button> : null}
         </form>
       ) : null}
 
       <div className="card" style={{ padding: 0, overflowX: "auto" }}>
-        <table>
+        <table data-sort="">
           <thead>
             <tr>
-              {assign ? <th><SelectAll form="bulk" /></th> : null}
+              {bulk ? <th><SelectAll form="bulk" /></th> : null}
               <th>İş no</th><th>Müşteri</th><th>Hizmet</th><th>İlçe</th><th>Firma</th><th>Plan</th><th>Teknisyen</th><th>Durum</th><th className="r">Tutar</th><th>Fatura</th><th></th>
             </tr>
           </thead>
           <tbody>
             {rows.length === 0 ? <tr><td colSpan={12} className="empty">Bu listede iş yok.</td></tr> : rows.map((w) => {
               const open = ["CENTER", "ASSIGNED", "POSTPONED"].includes(w.status);
+              const billable = (w.status === "DONE" || w.status === "COMPLETED") && (w.invoiceStatus === "NONE" || w.invoiceStatus === "PENDING");
               return (
                 <tr key={w.id}>
-                  {assign ? <td>{open ? <input type="checkbox" name="ids" value={w.id} form="bulk" /> : null}</td> : null}
+                  {bulk ? <td>{(assign && open) || (inv && billable) ? <input type="checkbox" name={assign && open ? "ids" : "is"} value={w.id} form="bulk" /> : null}</td> : null}
                   <td><Link href={`/is-emirleri/${w.id}`}>#{w.orderNo}</Link></td>
                   <td><Link href={`/musteriler/${w.customer.id}`}>{w.customer.name}</Link></td>
                   <td>{w.service.name}{w.service.needsTargetAddress ? <> <Badge kind="CANCELLED">Nakil</Badge></> : null}</td>
@@ -106,7 +114,9 @@ export async function WoList({ listKey, searchParams }: { listKey: string; searc
                   ) : w.technician?.name ?? "—"}</td>
                   <td><WoBadge status={w.status} /></td>
                   <td className="r">{tl(w.totalAmount)}</td>
-                  <td>{w.invoiceStatus === "NONE" ? <span className="muted small">—</span> : <Badge kind={w.invoiceStatus === "ISSUED" ? "COMPLETED" : "POSTPONED"}>{INVOICE_FLAG[w.invoiceStatus]}</Badge>}</td>
+                  <td>{w.invoiceStatus === "NONE" ? (markInv && w.status !== "CANCELLED" ? (
+                    <form action={setInvoiceRequired} className="inline"><input type="hidden" name="id" value={w.id} /><input type="hidden" name="flag" value="PENDING" /><Submit className="sm">+ Fatura</Submit></form>
+                  ) : <span className="muted small">—</span>) : <Badge kind={w.invoiceStatus === "ISSUED" ? "COMPLETED" : "POSTPONED"}>{INVOICE_FLAG[w.invoiceStatus]}</Badge>}</td>
                   <td><Link className="btn sm" href={`/is-emirleri/${w.id}`}>Detay</Link></td>
                 </tr>
               );

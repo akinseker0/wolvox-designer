@@ -8,7 +8,7 @@ import { PrintButton } from "@/app/servis-formu/[id]/print";
 
 /** Yazdırılabilir partner hesap özeti (/partner-ekstre/<id>?ay=yyyy-mm) */
 export default async function PartnerEkstre({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ay?: string }> }) {
-  await requirePerm("finance.reports");
+  await requirePerm("finance.reports", "partners.manage");
   const { id } = await params;
   const month = validMonth((await searchParams).ay);
   const st = await partnerStatement(id, month);
@@ -23,7 +23,7 @@ export default async function PartnerEkstre({ params, searchParams }: { params: 
       </header>
       <table className="items">
         <thead><tr><th>Tarih</th><th>İş</th><th>Müşteri</th><th>Hizmet</th><th>Tutar</th><th>Biz aldık</th><th>Partner aldı</th><th>Kalan</th><th>Firma hakedişi</th></tr></thead>
-        <tbody>{st.jobs.map((j) => <tr key={j.id}><td>{d(j.doneAt)}</td><td>{j.orderNo}</td><td>{j.customer}</td><td>{j.what}</td><td>{tl(j.total)}</td><td>{tl(j.us)}</td><td>{tl(j.them)}</td><td>{tl(j.remaining)}</td><td>{tl(j.share)}</td></tr>)}</tbody>
+        <tbody>{st.jobs.map((j) => <tr key={j.id}><td>{d(j.doneAt)}</td><td>{j.orderNo}</td><td>{j.customer}</td><td>{j.what}</td><td>{tl(j.total)}</td><td>{tl(j.us)}</td><td>{tl(j.them)}</td><td>{tl(j.remaining)}</td><td>{j.shareSet ? tl(j.share) : "girilmedi"}</td></tr>)}</tbody>
         <tfoot><tr><th colSpan={4}>Toplam ({st.jobs.length} iş)</th><th>{tl(st.totals.total)}</th><th>{tl(st.totals.us)}</th><th>{tl(st.totals.them)}</th><th>{tl(st.totals.remaining)}</th><th>{tl(st.totals.share)}</th></tr></tfoot>
       </table>
       <h3 style={{ marginTop: 16 }}>Cari hareketler</h3>

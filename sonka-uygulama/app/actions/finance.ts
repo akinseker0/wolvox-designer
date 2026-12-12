@@ -107,19 +107,25 @@ export async function undoCashPeriod(fd: FormData) {
 
 // ─────────────── Hakediş ───────────────
 
-/** Tek kayıt (id) ya da bir personelin seçili aydaki tüm bekleyenleri (userId + month) */
+/** Tek kayıt (id), ekranda görünen bekleyenler (ids) ya da bir personelin seçili aydaki bekleyenleri (userId + month).
+ *  "₺X öde" düğmesi ekranda listelenen tüm bekleyenleri (ay fark etmeksizin) ids ile gönderir; düğmedeki tutar ile ödenen aynı olur. */
 export async function payEarnings(fd: FormData) {
   const me = await requirePerm("earnings.pay");
   const src = str(fd, "source");
   await attempt(async () => {
     const id = optStr(fd, "id");
+    const ids = str(fd, "ids").split(",").map((x) => x.trim()).filter(Boolean);
     const where: Prisma.EarningWhereInput = id
       ? { id, status: "PENDING" }
-      : { userId: str(fd, "userId"), status: "PENDING", type: { not: "FIRMA_PAYI" }, createdAt: (() => { const b = monthBounds(validMonth(str(fd, "month"))); return { gte: b.from, lt: b.to }; })() };
+      : ids.length
+        ? { id: { in: ids }, userId: str(fd, "userId"), status: "PENDING", type: { not: "FIRMA_PAYI" } }
+        : { userId: str(fd, "userId"), status: "PENDING", type: { not: "FIRMA_PAYI" }, createdAt: (() => { const b = monthBounds(validMonth(str(fd, "month"))); return { gte: b.from, lt: b.to }; })() };
     const list = await db.earning.findMany({ where, include: { user: { select: { id: true, name: true } }, workOrder: { select: { orderNo: true } } } });
     if (!list.length) throw new UserError("Ödenecek bekleyen hakediş yok");
     if (list.some((e) => !e.userId || e.type === "FIRMA_PAYI")) throw new UserError("Firma payı personel hakedişi değildir");
     const total = r2(list.reduce((s, e) => s + n(e.amount), 0));
+    const expected = optStr(fd, "expected");
+    if (ids.length && (list.length !== ids.length || (expected && Math.abs(Number(expected) - total) > 0.009))) throw new UserError("Bekleyen hakedişler bu arada değişti; sayfayı yenileyip tekrar deneyin");
     await db.$transaction(async (tx) => {
       let s: Src;
       if (src === "MAHSUP") {
@@ -292,7 +298,7 @@ export async function copyRecurringItems(fd: FormData) {
 // ─────────────── Partner ödeşme ───────────────
 
 export async function savePartnerSettlement(fd: FormData) {
-  const me = await requirePerm("finance.reports");
+  const me = await requirePerm("finance.reports", "partners.manage");
   const partnerId = str(fd, "partnerId");
   const direction = str(fd, "direction") === "BIZ_ALDIK" ? "BIZ_ALDIK" : "BIZ_ODEDIK";
   const amount = r2(num(fd, "amount"));
@@ -315,3 +321,70 @@ export async function savePartnerSettlement(fd: FormData) {
 }
 
 
+
+type EarnRow = { date?: string; person?: string; type?: string; orderNo?: string; note?: string; amount?: number; status?: string };
+
+/** "Excel'den yükle": hakediş satırları Bekliyor olarak eklenir; ödeme her zaman kasa/banka hareketiyle ayrıca yapılır */
+export async function importEarnings(fd: FormData) {
+  const me = await requirePerm("earnings.pay");
+  let rows: EarnRow[];
+  try { rows = JSON.parse(str(fd, "rows") || "[]"); } catch { return fail("Dosya okunamadı"); }
+  rows = rows.filter((r) => r.person?.trim() || Number(r.amount) > 0);
+  if (!rows.length) return fail("Dosyada işlenecek satır yok");
+  if (rows.length > 2000) return fail("Tek seferde en çok 2000 satır yüklenebilir");
+  const result = await attempt(async () => db.$transaction(async (tx) => {
+    const users = await tx.user.findMany({ select: { id: true, name: true, email: true } });
+    const low = (s: string) => s.trim().toLocaleLowerCase("tr");
+    const findUser = (s: string) => users.filter((u) => low(u.name) === low(s) || (u.email && low(u.email) === low(s)));
+    const typeOf = (s: string | undefined): "IS_EMRI" | "SATICI_PRIMI" | "SATIS_PRIMI" | null => {
+      const t = low(s ?? "");
+      if (!t || t.startsWith("iş")) return "IS_EMRI";
+      if (t.includes("satıcı")) return "SATICI_PRIMI";
+      if (t.includes("satış")) return "SATIS_PRIMI";
+      return null;
+    };
+    const errs: string[] = [];
+    const ready: { userId: string; type: "IS_EMRI" | "SATICI_PRIMI" | "SATIS_PRIMI"; workOrderId: string | null; amount: number; note: string | null; createdAt?: Date }[] = [];
+    let paidSkipped = 0;
+    for (const [i, r] of rows.entries()) {
+      const line = `Satır ${i + 2}`;
+      if (/ödendi/i.test(r.status ?? "")) { paidSkipped++; continue; }
+      const who = r.person?.trim() ?? "";
+      const us = who ? findUser(who) : [];
+      if (!who) { errs.push(`${line}: personel boş`); continue; }
+      if (!us.length) { errs.push(`${line}: "${who}" adında personel yok`); continue; }
+      if (us.length > 1) { errs.push(`${line}: "${who}" adında birden fazla personel var, e-posta yazın`); continue; }
+      const amount = r2(Number(r.amount));
+      if (!(amount > 0)) { errs.push(`${line}: tutar sıfırdan büyük olmalı`); continue; }
+      const type = typeOf(r.type);
+      if (!type) { errs.push(`${line}: tür "${r.type}" tanınmadı (İş emri, Satıcı primi ya da Satış primi)`); continue; }
+      let workOrderId: string | null = null;
+      const no = (r.orderNo ?? "").replace(/\D/g, "");
+      if (no) {
+        const wo = await tx.workOrder.findUnique({ where: { orderNo: Number(no) }, select: { id: true } });
+        if (!wo) { errs.push(`${line}: ${no} numaralı iş emri yok`); continue; }
+        workOrderId = wo.id;
+      }
+      let createdAt: Date | undefined;
+      const dm = /^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/.exec((r.date ?? "").trim());
+      if (dm) {
+        const dt = parseDate(`${dm[3]}-${dm[2].padStart(2, "0")}-${dm[1].padStart(2, "0")}T12:00`);
+        if (!dt || Number.isNaN(dt.getTime()) || dt.getTime() > Date.now() + 86400000) { errs.push(`${line}: tarih geçersiz`); continue; }
+        createdAt = dt;
+      } else if ((r.date ?? "").trim()) { errs.push(`${line}: tarih gg.aa.yyyy olmalı`); continue; }
+      ready.push({ userId: us[0].id, type, workOrderId, amount, note: r.note?.trim() || null, createdAt });
+    }
+    if (errs.length) throw new UserError(`Dosya kaydedilmedi, ${errs.length} satırda sorun var. ${errs.slice(0, 5).join(" · ")}${errs.length > 5 ? " …" : ""}`);
+    let created = 0, dup = 0;
+    for (const x of ready) {
+      const same = await tx.earning.findFirst({ where: { userId: x.userId, type: x.type, workOrderId: x.workOrderId, amount: x.amount, note: x.note } });
+      if (same) { dup++; continue; }
+      await tx.earning.create({ data: { ...x, status: "PENDING", history: pushHistory(null, { action: "import", by: me.name }) } });
+      created++;
+    }
+    return { created, dup, paidSkipped };
+  }, { timeout: 60000 }));
+  const { created, dup, paidSkipped } = result;
+  await audit(me, "CREATE", "Earning", { label: `Excel'den ${created} hakediş yüklendi${dup ? `, ${dup} tekrar atlandı` : ""}${paidSkipped ? `, ${paidSkipped} ödenmiş satır atlandı` : ""}` });
+  return done(`${created} hakediş Bekliyor olarak eklendi${dup ? `, ${dup} satır zaten kayıtlı olduğu için atlandı` : ""}${paidSkipped ? `, ${paidSkipped} "Ödendi" satırı atlandı (ödeme kasa/banka hareketiyle yapılır)` : ""}`, "/finans/hakedisler");
+}

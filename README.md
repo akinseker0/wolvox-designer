@@ -4,6 +4,9 @@ Wolvox 9 ERP için **özel/şirket içi** genişletme araç seti — her şey te
 **Ana kanal: Claude plugin install.** Plugin kurulduğunda tüm bilgi + araçlar birlikte gelir;
 ayrı program kurmaya gerek yok.
 
+> **Sonka demosunu açmak için:** `sonka-uygulama/demo-baslat.bat` (Windows, çift tıklama) veya `npm run demo`.
+> Ayrıntı: `sonka-uygulama/README.md`, "Demo olarak açma".
+
 ---
 
 ## Kurulum (Claude Code / VSCode)

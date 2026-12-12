@@ -2,7 +2,7 @@ import Link from "next/link";
 import { requireUser, can, type CurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { cashboxBalances, receivables } from "@/lib/ledger";
-import { d, dt, n, qty, showPhone, tl } from "@/lib/format";
+import { d, dt, n, qty, showPhone, tl, dayStart, dayEnd } from "@/lib/format";
 import { getSetting } from "@/lib/settings";
 import { technicians } from "@/lib/wo";
 import { PageHead, Card, Stat, Table, WoBadge, Empty, Badge } from "@/components/ui";
@@ -22,8 +22,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ g
 
 async function TodayTasks({ u }: { u: CurrentUser }) {
   if (!can(u, "tasks.own", "tasks.all")) return null;
-  const start = new Date(); start.setHours(0, 0, 0, 0);
-  const end = new Date(); end.setHours(23, 59, 59, 999);
+  const start = dayStart(), end = dayEnd();
   const tasks = await db.task.findMany({ where: { assignedToId: u.id, status: "OPEN", dueAt: { lte: end } }, orderBy: { dueAt: "asc" }, take: 10, include: { customer: true } });
   return (
     <Card title="Bugünkü görevlerim" right={<Link className="btn sm" href="/gorevler">Görevlerim</Link>}>
@@ -108,13 +107,13 @@ async function Operasyon({ u, grup, liste }: { u: CurrentUser; grup?: string; li
   const in30 = new Date(Date.now() + 30 * 86400000);
   const statusOf: Record<string, ("CENTER" | "ASSIGNED" | "POSTPONED" | "DONE")[]> = { merkez: ["CENTER"], atanan: ["ASSIGNED", "POSTPONED"], yapilan: ["DONE"] };
   const q = (l: string) => `/?liste=${l}${grup ? "&grup=" + grup : ""}`;
-  const [company, partners, cnt, rec, bal, cashboxes, last, techs, reminders, moves] = await Promise.all([
+  const [company, partners, cnt, recAll, bal, cashboxes, last, techs, reminders, moves] = await Promise.all([
     getSetting<string>("companyName", "Firma"),
     db.partner.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
     db.workOrder.groupBy({ by: ["status"], where: gw, _count: true }),
     receivables(),
     cashboxBalances(),
-    db.cashbox.findMany({ select: { id: true, type: true } }),
+    db.cashbox.findMany({ select: { id: true, type: true, partnerId: true } }),
     db.workOrder.findMany({
       where: { ...gw, ...(liste && statusOf[liste] ? { status: { in: statusOf[liste] } } : {}) },
       orderBy: { createdAt: "desc" }, take: 15,
@@ -124,12 +123,21 @@ async function Operasyon({ u, grup, liste }: { u: CurrentUser; grup?: string; li
     db.maintenanceReminder.findMany({
       where: { status: "OPEN", dueDate: { lte: in30 }, customer: { deletedAt: null, ...gw } },
       orderBy: { dueDate: "asc" }, take: 15,
-      include: { customer: { include: { partner: true, workOrders: { orderBy: { createdAt: "desc" }, take: 1, include: { service: true } } } }, address: true },
+      include: { customer: { include: { partner: true, addresses: { where: { isPrimary: true }, take: 1 }, workOrders: { orderBy: { createdAt: "desc" }, take: 1, include: { service: true } } } }, address: true },
     }),
     db.stockMovement.findMany({ orderBy: { createdAt: "desc" }, take: 8, include: { product: true, warehouse: true } }),
   ]);
   const c = (s: string) => cnt.find((x) => x.status === s)?._count ?? 0;
-  const sumType = (t: string) => cashboxes.filter((x) => x.type === t).reduce((s, x) => s + (bal.get(x.id) ?? 0), 0);
+  // Grup süzgeci (00 satır 19) alacak ve kasa kutularına da uygulanır: firma = partnersiz kayıtlar, partner = o partnerin kayıtları
+  const inGroup = (pid: string | null) => (!grup ? true : grup === "firma" ? pid === null : pid === grup);
+  const woRows = recAll.woRows.filter((w) => inGroup(w.partnerId));
+  const saleRows = recAll.saleRows.filter((x) => inGroup(x.customer?.partnerId ?? null));
+  const recTotal = woRows.reduce((s, w) => s + w.remaining, 0) + saleRows.reduce((s, x) => s + x.remaining, 0);
+  const sumType = (t: string) => cashboxes.filter((x) => x.type === t && (t !== "PARTNER" || inGroup(x.partnerId))).reduce((s, x) => s + (bal.get(x.id) ?? 0), 0);
+  const partnerView = !!grup && grup !== "firma";
+  const partnerName = partners.find((p) => p.id === grup)?.name ?? "Partner";
+  const listKey = liste && statusOf[liste] ? liste : "tum";
+  const excelHref = `/is-emirleri/disa-aktar?liste=${listKey}${grup ? "&grup=" + (grup === "firma" ? "SELF" : grup) : ""}`;
   return (
     <>
       <PageHead title="Operasyon Merkezi" sub={`Hoş geldiniz, ${u.name}`}>
@@ -149,23 +157,31 @@ async function Operasyon({ u, grup, liste }: { u: CurrentUser; grup?: string; li
         <Stat color="yellow" icon={<Wrench />} label="Merkezde bekleyen" value={c("CENTER")} href={q("merkez")} />
         <Stat color="aqua" icon={<UserCheck />} label="Atanan" value={c("ASSIGNED") + c("POSTPONED")} href={q("atanan")} />
         <Stat color="green" icon={<CircleCheck />} label="Yapılan (tamamlanacak)" value={c("DONE")} href={q("yapilan")} />
-        <Stat color="red" icon={<HandCoins />} label={`Müşteri alacakları · ${rec.woRows.length + rec.saleRows.length} kayıt`} value={tl(rec.total)} href="/?liste=alacak" />
-        <Stat color="blue" icon={<Banknote />} label="Teknisyenlerdeki nakit" value={tl(sumType("TECHNICIAN"))} href="/finans/kasalar" />
-        <Stat color="purple" icon={<Landmark />} label="Merkez kasa" value={tl(sumType("CENTER"))} href="/finans/kasalar" />
+        <Stat color="red" icon={<HandCoins />} label={`Müşteri alacakları · ${woRows.length + saleRows.length} kayıt`} value={tl(recTotal)} href={q("alacak")} />
+        {partnerView ? (
+          <Stat color="blue" icon={<Banknote />} label={`${partnerName} kasası`} value={tl(sumType("PARTNER"))} href="/finans/kasalar" />
+        ) : (
+          <>
+            <Stat color="blue" icon={<Banknote />} label="Teknisyenlerdeki nakit" value={tl(sumType("TECHNICIAN"))} href="/finans/kasalar" />
+            <Stat color="purple" icon={<Landmark />} label="Merkez kasa" value={tl(sumType("CENTER"))} href="/finans/kasalar" />
+          </>
+        )}
       </div>
 
       {liste === "alacak" ? (
         <Card title="Müşteri alacakları" right={<Link className="btn sm" href="/finans/alacaklar">Alacaklar sayfası</Link>}>
-          {rec.woRows.length === 0 ? <Empty>Açık alacak yok.</Empty> : (
-            <Table head={["İş no", "Müşteri", "Hizmet", "Yapıldı", "Kalan"]}>
-              {rec.woRows.slice(0, 20).map((w) => <tr key={w.id}><td><Link href={`/is-emirleri/${w.id}`}>#{w.orderNo}</Link></td><td>{w.customer.name}</td><td>{w.service.name}</td><td>{d(w.doneAt)}</td><td className="r">{tl(w.remaining)}</td></tr>)}
+          {woRows.length + saleRows.length === 0 ? <Empty>Açık alacak yok.</Empty> : (
+            <Table head={["Kayıt", "Müşteri", "Hizmet / satış", "Tarih", "Kalan"]}>
+              {woRows.slice(0, 20).map((w) => <tr key={w.id}><td><Link href={`/is-emirleri/${w.id}`}>İş #{w.orderNo}</Link></td><td>{w.customer.name}</td><td>{w.service.name}</td><td>{d(w.doneAt)}</td><td className="r">{tl(w.remaining)}</td></tr>)}
+              {saleRows.slice(0, 20).map((x) => <tr key={x.id}><td><Link href={`/satis/${x.id}`}>Satış #{x.saleNo}</Link></td><td>{x.customer?.name ?? "Peşin müşteri"}</td><td>Ürün satışı</td><td>{d(x.createdAt)}</td><td className="r">{tl(x.remaining)}</td></tr>)}
             </Table>
           )}
+          {woRows.length > 20 || saleRows.length > 20 ? <p className="small muted">İlk 20 iş ve ilk 20 satış gösteriliyor; tamamı Alacaklar sayfasında.</p> : null}
         </Card>
       ) : (
-        <Card title="Son iş emirleri" right={<Link className="btn sm" href="/is-emirleri/tum">Tümü</Link>}>
+        <Card title="Son iş emirleri" right={<span className="actions">{can(u, "workorders.export") ? <a className="btn sm" href={excelHref}>Excel</a> : null}<Link className="btn sm" href="/is-emirleri/tum">Tümü</Link></span>}>
           {last.length === 0 ? <Empty>Henüz iş emri yok.</Empty> : (
-            <Table head={["İş no", "Müşteri", "Hizmet", "İlçe", "Grup", "Planlanan", "Teknisyen", "Durum", "Tutar"]}>
+            <Table head={["İş no", "Müşteri", "Hizmet", "İlçe", "Grup", "Planlanan", "Teknisyen", "Durum", "Tutar", ""]}>
               {last.map((w) => (
                 <tr key={w.id}>
                   <td><Link href={`/is-emirleri/${w.id}`}>#{w.orderNo}</Link></td>
@@ -178,6 +194,7 @@ async function Operasyon({ u, grup, liste }: { u: CurrentUser; grup?: string; li
                     </form>
                   ) : w.technician?.name ?? "—"}</td>
                   <td><WoBadge status={w.status} /></td><td className="r">{tl(w.totalAmount)}</td>
+                  <td><Link className="btn sm" href={`/is-emirleri/${w.id}`}>Detay</Link></td>
                 </tr>
               ))}
             </Table>
@@ -188,17 +205,16 @@ async function Operasyon({ u, grup, liste }: { u: CurrentUser; grup?: string; li
       <div className="grid g2">
         <Card title="Periyodik bakım · 1 ay içinde" right={<Link className="btn sm" href="/periyodik-bakim">Tümü</Link>}>
           {reminders.length === 0 ? <Empty>Bir ay içinde bakımı gelen müşteri yok.</Empty> : (
-            <Table head={["Tarih", "Ad Soyad", "Telefon", "İlçe", "Grup", "Son işlem"]}>
-              {reminders.map((r) => <tr key={r.id}><td>{d(r.dueDate)}</td><td><Link href={`/musteriler/${r.customerId}`}>{r.customer.name}</Link></td><td>{showPhone(r.customer.phone)}</td><td>{r.address?.district ?? "—"}</td><td>{r.customer.partner?.name ?? company}</td><td>{r.customer.workOrders[0]?.service.name ?? "—"}</td></tr>)}
+            <Table head={["Tarih", "Ad Soyad", "Telefon", "İl", "İlçe", "Grup", "Açıklama", "Son işlem"]}>
+              {reminders.map((r) => { const a = r.address ?? r.customer.addresses[0]; return <tr key={r.id}><td>{d(r.dueDate)}</td><td><Link href={`/musteriler/${r.customerId}`}>{r.customer.name}</Link></td><td>{showPhone(r.customer.phone)}</td><td>{a?.city ?? "—"}</td><td>{a?.district ?? "—"}</td><td>{r.customer.partner?.name ?? company}</td><td className="small">{r.note ?? ""}</td><td>{r.customer.workOrders[0]?.service.name ?? "—"}</td></tr>; })}
             </Table>
           )}
         </Card>
         <Card title="Kasa özeti">
           <div className="kv">
-            <div>Merkez kasa</div><div>{tl(sumType("CENTER"))}</div>
-            <div>Teknisyenler</div><div>{tl(sumType("TECHNICIAN"))}</div>
-            <div>Partner kasaları</div><div>{tl(sumType("PARTNER"))}</div>
-            <div>Müşteri alacağı</div><div>{tl(rec.total)}</div>
+            {partnerView ? null : <><div>Merkez kasa</div><div>{tl(sumType("CENTER"))}</div><div>Teknisyenler</div><div>{tl(sumType("TECHNICIAN"))}</div></>}
+            {grup === "firma" ? null : <><div>{partnerView ? `${partnerName} kasası` : "Partner kasaları"}</div><div>{tl(sumType("PARTNER"))}</div></>}
+            <div>Müşteri alacağı</div><div>{tl(recTotal)}</div>
           </div>
           <h3 style={{ marginTop: 12 }}>Son stok hareketleri</h3>
           {moves.length === 0 ? <Empty>Stok hareketi yok.</Empty> : moves.map((m) => (

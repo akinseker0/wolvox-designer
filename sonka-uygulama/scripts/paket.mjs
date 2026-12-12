@@ -47,7 +47,7 @@ mkdirSync(path.join(uyg, "sql"));
 for (const f of readdirSync(path.join(kok, "prisma/sql"))) if (f.endsWith(".sql")) cpSync(path.join(kok, "prisma/sql", f), path.join(uyg, "sql", f));
 for (const f of ["app.js", "package.json"]) cpSync(path.join(kok, "cpanel", f), path.join(hedef, f));
 mkdirSync(path.join(hedef, "scripts"));
-for (const f of ["yedek.sh", "yedek-ac.mjs"]) cpSync(path.join(kok, "scripts", f), path.join(hedef, "scripts", f));
+for (const f of ["yedek.sh", "yedek-ac.mjs", "zamanlayici.sh"]) cpSync(path.join(kok, "scripts", f), path.join(hedef, "scripts", f));
 cpSync(path.join(kok, ".env.example"), path.join(hedef, ".env.example"));
 writeFileSync(path.join(hedef, "SURUM.txt"), `Sonka paketi ${new Date().toISOString()}\n`);
 

@@ -3,24 +3,29 @@ import { requirePerm, can } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { customerWhere, type CustomerFilter } from "@/lib/customerQuery";
 import { receivables } from "@/lib/ledger";
-import { d, showPhone, tl } from "@/lib/format";
+import { d, dt, showPhone, tl } from "@/lib/format";
 import { getSettings } from "@/lib/settings";
 import { PageHead, Stat, Table, WoBadge } from "@/components/ui";
 import { Users, User, Building2, Wallet } from "lucide-react";
-import { Submit } from "@/components/client";
+import { Submit, LiveSearchInput } from "@/components/client";
 import { deleteCustomer } from "@/app/actions/customers";
 
-export default async function MusteriListe({ searchParams }: { searchParams: Promise<CustomerFilter> }) {
+const PAGE = 200;
+
+export default async function MusteriListe({ searchParams }: { searchParams: Promise<CustomerFilter & { sayfa?: string }> }) {
   const u = await requirePerm("customers.view");
-  const f = await searchParams;
+  const { sayfa, ...f } = await searchParams;
+  const page = Math.max(1, Number(sayfa) || 1);
   const where = customerWhere(f);
+  const canCalls = can(u, "pbx.recordings");
   const [rows, total, corp, partners, districts, rec, st] = await Promise.all([
     db.customer.findMany({
-      where, orderBy: { customerNo: "desc" }, take: 200,
+      where, orderBy: { customerNo: "desc" }, take: PAGE, skip: (page - 1) * PAGE,
       include: {
         partner: true, addresses: { where: { isPrimary: true }, take: 1 },
         workOrders: { orderBy: { createdAt: "desc" }, take: 5, include: { service: true, technician: true } },
         notes: { orderBy: { createdAt: "desc" }, take: 3 },
+        ...(canCalls ? { calls: { orderBy: { startedAt: "desc" as const }, take: 3, select: { id: true, direction: true, answered: true, startedAt: true, talkSeconds: true } } } : {}),
       },
     }),
     db.customer.count({ where: { deletedAt: null } }),
@@ -32,13 +37,16 @@ export default async function MusteriListe({ searchParams }: { searchParams: Pro
   ]);
   const count = await db.customer.count({ where });
   const company = String(st.companyName ?? "Firma");
+  const coPhone = showPhone(((st.companyPhones as { number: string }[] | undefined) ?? [])[0]?.number);
+  const sign = [company, coPhone].filter(Boolean).join(" · ");
   const qs = new URLSearchParams(Object.entries(f).filter(([, v]) => v) as [string, string][]).toString();
   const hasFilter = qs.length > 0;
+  const pages = Math.ceil(count / PAGE);
   return (
     <>
       <PageHead title="Müşteriler" sub="Ad, telefon, müşteri no veya adresle arayın.">
         <Link className="btn" href="/musteriler/harita">Harita</Link>
-        {can(u, "sms.send") ? <Link className="btn" href="/santral/sms?tur=toplu">Toplu SMS</Link> : null}
+        {can(u, "sms.send") ? <Link className="btn" href={`/santral/sms?${new URLSearchParams({ mod: "BULK", ...(f.grup ? { grup: f.grup === "SELF" ? "COMPANY" : f.grup } : {}), ...(f.ilce ? { ilce: f.ilce } : {}) }).toString()}`}>Toplu SMS</Link> : null}
         {can(u, "customers.edit") ? <Link className="btn" href="/musteriler/toplu">Toplu ekle (Excel)</Link> : null}
         {can(u, "customers.edit") ? <Link className="btn primary" href="/musteriler/yeni">Yeni müşteri</Link> : null}
       </PageHead>
@@ -49,7 +57,7 @@ export default async function MusteriListe({ searchParams }: { searchParams: Pro
         <Stat color="green" icon={<Wallet />} label="Alacak bakiyesi" value={rec ? tl(rec.total) : "—"} href={rec ? "/finans/alacaklar" : undefined} />
       </div>
       <form className="card inline" method="get">
-        <input name="q" defaultValue={f.q ?? ""} placeholder="Ad, telefon, müşteri no veya adres ara..." style={{ minWidth: 280 }} />
+        <LiveSearchInput name="q" defaultValue={f.q ?? ""} placeholder="Ad, telefon, müşteri no veya adres ara..." style={{ minWidth: 280 }} autoFocus={!!f.q} />
         <select name="ilce" defaultValue={f.ilce ?? ""}><option value="">İlçe</option>{districts.map((x) => <option key={x.district}>{x.district}</option>)}</select>
         <select name="grup" defaultValue={f.grup ?? ""}><option value="">Müşteri grubu</option><option value="SELF">{company}</option>{partners.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
         <select name="tur" defaultValue={f.tur ?? ""}><option value="">Müşteri türü</option><option value="B">Bireysel</option><option value="K">Kurumsal</option></select>
@@ -57,9 +65,9 @@ export default async function MusteriListe({ searchParams }: { searchParams: Pro
         {hasFilter ? <Link className="btn" href="/musteriler/sorgula">Temizle</Link> : <button disabled type="button">Temizle</button>}
         {can(u, "customers.export") ? <a className="btn" href={`/musteriler/disa-aktar${qs ? "?" + qs : ""}`}>Excel ({count})</a> : null}
       </form>
-      <Table head={["", "ID", "Görünen ad", "Telefon", "İlçe", "Müşteri grubu", "İşlemler"]} foot={`${count} kayıt${count > rows.length ? ` (ilk ${rows.length} gösteriliyor)` : ""}`}>
+      <Table sort head={["", "ID", "Görünen ad", "Telefon", "İlçe", "Müşteri grubu", "İşlemler"]} foot={<>{count} kayıt{pages > 1 ? <> · Sayfa {page}/{pages} {page > 1 ? <Link href={`?${qs}${qs ? "&" : ""}sayfa=${page - 1}`}>‹ Önceki</Link> : null} {page < pages ? <Link href={`?${qs}${qs ? "&" : ""}sayfa=${page + 1}`}>Sonraki ›</Link> : null}</> : null}</>}>
         {rows.map((c) => {
-          const wa = c.phone ? `https://wa.me/90${c.phone}?text=${encodeURIComponent(`Merhaba ${c.name}, ${company} olarak size ulaşmak istedik. Uygun olduğunuzda dönüş yapabilir misiniz?`)}` : null;
+          const wa = c.phone ? `https://wa.me/90${c.phone}?text=${encodeURIComponent(`Merhaba ${c.name}, ${company} olarak size ulaşmak istedik. Uygun olduğunuzda dönüş yapabilir misiniz?\n${sign}`)}` : null;
           return (
             <tr key={c.id}>
               <td>
@@ -67,9 +75,17 @@ export default async function MusteriListe({ searchParams }: { searchParams: Pro
                   <summary className="small">Son işlemler</summary>
                   <div style={{ minWidth: 420 }}>
                     {c.workOrders.length === 0 ? <div className="muted small">İş emri yok</div> : c.workOrders.map((w) => (
-                      <div key={w.id} className="small">{d(w.createdAt)} · <Link href={`/is-emirleri/${w.id}`}>#{w.orderNo}</Link> · {w.service.name} · {w.technician?.name ?? "—"} · <WoBadge status={w.status} /> · {tl(w.totalAmount)}</div>
+                      <div key={w.id} className="small" style={{ marginBottom: 3 }}>
+                        {d(w.createdAt)} · <Link href={`/is-emirleri/${w.id}`}>#{w.orderNo}</Link> · {w.service.name} · {w.technician?.name ?? "—"} · <WoBadge status={w.status} /> · {tl(w.totalAmount)}
+                        {w.closeNote ? <div className="muted">Yapılan işlem: {w.closeNote}</div> : null}
+                        {w.statusNote ? <div className="muted">{w.status === "CANCELLED" ? "İptal nedeni" : w.status === "POSTPONED" ? "Erteleme nedeni" : "Durum notu"}: {w.statusNote}</div> : null}
+                        {w.notes ? <div className="muted">İş notu: {w.notes}</div> : null}
+                      </div>
                     ))}
-                    {c.notes.map((n) => <div key={n.id} className="small muted">Not: {n.text}</div>)}
+                    {c.notes.map((n) => <div key={n.id} className="small muted">Müşteri notu: {n.text}</div>)}
+                    {"calls" in c && Array.isArray(c.calls) ? c.calls.map((x) => (
+                      <div key={x.id} className="small muted">Santral: {dt(x.startedAt)} · {x.direction === "OUT" ? "Giden" : x.answered ? "Gelen" : "Cevapsız"}{x.talkSeconds ? ` · ${Math.floor(x.talkSeconds / 60)} dk ${x.talkSeconds % 60} sn` : ""}</div>
+                    )) : null}
                   </div>
                 </details>
               </td>

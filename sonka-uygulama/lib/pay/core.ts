@@ -9,6 +9,7 @@ import { db } from "../db";
 import { n, tl } from "../format";
 import { integration } from "../integrationCfg";
 import { cashMove, woEvent } from "../ledger";
+import { syncCari } from "../cari-core";
 import { EVENT } from "../wo";
 import { audit } from "../audit";
 import { UserError } from "../action";
@@ -175,7 +176,8 @@ export async function settleAttempt(attemptId: string, r: { paymentNo?: string; 
       if (left <= 0.009) break;
       const part = r2(Math.min(left, it.remaining));
       await tx.payment.create({ data: { workOrderId: it.kind === "wo" ? it.id : null, saleId: it.kind === "sale" ? it.id : null, amount: part, method: "CARD", bankAccountId, note: label, createdById: userId } });
-      if (it.kind === "wo") await woEvent(tx, it.id, null, EVENT.PAYMENT, `${tl(part)} · ${label}`);
+      if (it.kind === "wo") await woEvent(tx, it.id, null, EVENT.PAYMENT, `${tl(part)} · ${label}`, { amount: part });
+      else await syncCari(tx, "Sale", it.id);
       left = r2(left - part);
     }
     if (bankAccountId) await cashMove(tx, { bankAccountId, amount, method: "CARD", kind: "TAHSILAT", refType: "PaymentLink", refId: l.id, note: label, userId });

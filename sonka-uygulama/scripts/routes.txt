@@ -6,6 +6,7 @@
 /musteriler/sorgula?q=örnek&tur=B
 /musteriler/yeni
 /musteriler/:customer
+/musteriler/:customer/cari
 /musteriler/:customer/duzenle
 /musteriler/harita
 /musteriler/toplu
@@ -16,6 +17,9 @@
 /is-emirleri/tamamlanan
 /is-emirleri/ertelenen
 /is-emirleri/iptal
+/is-emirleri/atolye
+/is-emirleri/atolye?sekme=dis
+/is-emirleri/atolye?sekme=teslim&q=a
 /is-emirleri/tum?q=örnek&tarih=kayit&bas=2026-01-01
 /is-emirleri/yeni
 /is-emirleri/yeni?q=örn
@@ -59,6 +63,13 @@
 /stok/toplu
 /stok/hareketler
 /stok/hareketler?islem=IN&bas=2026-01-01
+/stok/maliyet
+/stok/maliyet?tarih=2026-01-01
+/stok/uretim
+/stok/uretim?durum=hepsi&q=a
+/stok/uretim/receteler
+/stok/uretim/receteler?tum=1
+/stok/uretim/yeni
 /stok/partner
 /stok/eksi
 /finans
@@ -74,7 +85,24 @@
 /finans/gunluk-kasa
 /finans/gunluk-kasa?tarih=2026-12-01
 /finans/gunluk-kasa/disa-aktar?tarih=2026-12-01
+/finans/cek-senet
+/finans/cek-senet?durum=acik
+/finans/cek-senet?tur=MUSTERI_CEKI&durum=PORTFOY
+/finans/cek-senet?q=a&durum=hepsi&vade1=2026-01-01&vade2=2027-12-31
+/finans/cek-senet/yeni
+/finans/cek-senet/yeni?tur=KENDI_CEKI
+/finans/cek-senet/yeni?tur=MUSTERI_SENEDI&adet=3&tutar=1000&ilk=2027-01-15&artis=1
+/finans/cek-senet/:cheque
+/finans/cek-senet/:chequeClosed
+/finans/cek-senet/:chequeOwn
+/finans/cek-senet/bordrolar
+/finans/cek-senet/bordro/:chequeBordro
+/finans/cek-senet/defterler
+/finans/cek-senet/disa-aktar
+/musteriler/:chequeCustomer/cari
 /finans/alacaklar
+/finans/cari
+/finans/cari?kontrol=1&sifir=1
 /finans/alacaklar?tahsil=:wo
 /finans/hakedisler
 /finans/hakedisler?status=PENDING
@@ -94,6 +122,8 @@
 # Ayarlar ve partnerler
 /ayarlar
 /ayarlar/kilavuz
+/ayarlar/belge-numaralari
+/ayarlar/belge-numaralari?yeni=1
 /ayarlar/genel
 /ayarlar/subeler
 /ayarlar/subeler/yeni
@@ -161,6 +191,10 @@
 /fatura/e-arsiv
 /fatura/gelen
 /fatura/diger
+/fatura/alis
+/fatura/alis?tur=MASRAF
+/fatura/alis/yeni
+/fatura/alis/yeni?tur=ALIS_IADE
 /fatura/:invoice
 /fatura-pdf/:invoice
 /santral

@@ -12,6 +12,10 @@ export const SMS_TABS: [string, string][] = [
   ["/santral/sms", "SMS gönder"], ["/santral/sms/sablonlar", "Hazır metinler"], ["/santral/sms/gecmis", "Geçmiş"], ["/santral/sms/otomatik", "Otomatik SMS"], ["/santral/sms/ayarlar", "SMS ayarları"],
 ];
 
+/** Periyodik bakım SMS'inin ve alacak hatırlatmasının (WhatsApp) varsayılan metinleri */
+export const D_MAINT_SMS = "Sayın {musteri}, cihazınızın periyodik bakım zamanı {bakimtarihi}. Randevu için {firmatel} numarasından bize ulaşabilirsiniz. Servis kayıtlarınız: {hesabim} {firma}";
+export const D_WA_REMINDER = "Merhaba {musteri}, {isno} numaralı işinizden {tutar} ödemeniz bulunmaktadır.\nIBAN: {iban}\n{firma} {firmatel}";
+
 export const TOPIC: Record<string, string> = { ARIZA: "Arıza", RANDEVU: "Randevu", FIYAT: "Fiyat sordu", SIKAYET: "Şikayet", ODEME: "Ödeme", DIGER: "Bilgi / diğer" };
 export const MAINT_CALL: Record<string, string> = { ALACAK: "Randevu verildi", DUSUNECEK: "Tekrar ara", ULASILAMADI: "Ulaşılamadı", ISTEMIYOR: "İstemiyor" };
 export const SAT_CALL: Record<string, string> = { MEMNUN: "Memnun", SORUN: "Sorun var", ULASILAMADI: "Ulaşılamadı", ISTEMIYOR: "Görüşmek istemedi" };
@@ -45,4 +49,22 @@ export async function smsProvider() {
 export function fmtDur(sec: number | null | undefined): string {
   const s = Math.max(0, Math.round(sec ?? 0));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+/** Geri aranacaklar: son 7 günde cevapsız gelen, dönülmemiş ve sonradan aynı numarayla görüşülmemiş aramalar */
+export async function openCallbacks() {
+  const { addDays, dayStart } = await import("@/lib/finance");
+  const rows = await db.call.findMany({
+    where: { direction: "IN", answered: false, callbackDoneAt: null, startedAt: { gte: addDays(dayStart(new Date()), -7) } },
+    orderBy: { startedAt: "asc" }, include: { customer: { select: { id: true, name: true } } },
+  });
+  if (!rows.length) return rows;
+  const later = await db.call.findMany({ where: { answered: true, startedAt: { gte: rows[0].startedAt }, OR: [{ fromNumber: { in: rows.map((r) => r.fromNumber) } }, { toNumber: { in: rows.map((r) => r.fromNumber) } }] }, select: { fromNumber: true, toNumber: true, startedAt: true } });
+  return rows.filter((r) => !later.some((l) => (l.fromNumber === r.fromNumber || l.toNumber === r.fromNumber) && l.startedAt > r.startedAt));
+}
+
+/** Menüdeki kırmızı sayaç: 30 dakikayı geçmiş geri aranacaklar */
+export async function lateCallbackCount() {
+  const lim = Date.now() - 30 * 60_000;
+  return (await openCallbacks()).filter((r) => r.startedAt.getTime() < lim).length;
 }
