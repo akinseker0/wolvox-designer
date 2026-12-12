@@ -24,4 +24,9 @@ module.exports = function ortam(kok) {
   const eksik = ["DATABASE_URL", "AUTH_SECRET"].filter((k) => !process.env[k]);
   if (eksik.length) throw new Error(`Eksik ayar: ${eksik.join(", ")} (.env dosyasına ya da cPanel ortam değişkenlerine yazın)`);
   if (process.env.AUTH_SECRET.length < 32) throw new Error("AUTH_SECRET en az 32 karakter olmalı");
+  if (/^degistir/i.test(process.env.AUTH_SECRET) || /^degistir/i.test(process.env.DATA_KEY || ""))
+    throw new Error("AUTH_SECRET / DATA_KEY .env.example'daki örnek değerde bırakılmış; rastgele bir değer yazın (openssl rand -base64 48)");
+  // Yalnız geliştirme/test içindir; canlıda açık kalırsa sağlayıcı şifreleri sahte sunucuya gider ya da iç ağa istek atılabilir.
+  for (const k of ["MOCK_INTEGRATION_URL", "ALLOW_PRIVATE_INTEGRATION_HOSTS", "SEED_DEMO"])
+    if (process.env[k]) throw new Error(`${k} canlı kurulumda boş olmalı (.env)`);
 };

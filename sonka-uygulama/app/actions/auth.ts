@@ -13,8 +13,12 @@ import { allow, clientIp, hits, record } from "@/lib/rateLimit";
 import { checkTotp, clearPending, getPending, loginCodeHash, sameHex, setPending } from "@/lib/twofa";
 import { activeSms, deliverSms } from "@/lib/sms/deliver";
 import { basicVars } from "@/lib/sms/render";
+import { safeLocalPath } from "@/lib/safePath";
 
-const safeNext = (next: string) => (next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\") ? next : "/");
+// Kullanıcı yoksa da bir bcrypt karşılaştırması yapılır: yanıt süresinden hangi e-postanın kayıtlı olduğu anlaşılmasın.
+const DUMMY_HASH = bcrypt.hashSync("sonka-olmayan-kullanici", 10);
+
+const safeNext = (next: string) => safeLocalPath(next, "/");
 const loginErr = (m: string) => redirect(`/login?hata=${encodeURIComponent(m)}`);
 const codeErr = (m: string) => redirect(`/login/dogrula?hata=${encodeURIComponent(m)}`);
 const FAIL_WINDOW = 15 * 60_000;
@@ -42,7 +46,8 @@ export async function login(fd: FormData) {
   if ((await hits(`loginfail:e:${email}`, FAIL_WINDOW)) >= 8 || (await hits(`loginfail:ip:${ip}`, FAIL_WINDOW)) >= 30)
     return loginErr("Çok fazla hatalı deneme; 15 dakika sonra tekrar deneyin");
   const u = await db.user.findUnique({ where: { email }, include: { role: true } });
-  const ok = u && u.isActive && (await bcrypt.compare(password, u.passwordHash));
+  const pwOk = await bcrypt.compare(password, u?.passwordHash ?? DUMMY_HASH);
+  const ok = u && u.isActive && pwOk;
   if (!ok) {
     await Promise.all([record(`loginfail:e:${email}`), record(`loginfail:ip:${ip}`)]);
     await db.auditLog.create({ data: { action: "LOGIN_FAILED", entityType: "User", entityLabel: email, isSystem: false, ip, ...(await reqMeta()) } });

@@ -6,7 +6,8 @@ import type { PaymentProvider } from "@prisma/client";
 import { requirePerm } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { tl, showPhone, str, optStr } from "@/lib/format";
-import { done, fail } from "@/lib/action";
+import { done, fail, UserError } from "@/lib/action";
+import { NetError } from "@/lib/net";
 import { audit } from "@/lib/audit";
 import { allow, clientIp } from "@/lib/rateLimit";
 import { appBaseUrl, cancelLink, checkAttempt, createLink, PROVIDER_LABEL, startAttempt, testProvider } from "@/lib/pay/core";
@@ -26,7 +27,10 @@ export async function startPayment(fd: FormData) {
     const r = await startAttempt(token, /^[\d.:a-fA-F]{3,45}$/.test(ip) ? ip : "85.105.0.1");
     target = r.kind === "iframe" ? `/odeme/${token}/kart?d=${r.attemptId}&t=${encodeURIComponent(r.url.split("/").pop() ?? "")}` : r.url;
   } catch (e) {
-    redirect(`/odeme/${encodeURIComponent(token)}?hata=${encodeURIComponent((e as Error).message || "Ödeme başlatılamadı")}`);
+    // Müşteriye yalnız bizim yazdığımız mesajlar gösterilir; veritabanı vb. iç hata ayrıntısı herkese açık sayfaya çıkmasın
+    const known = e instanceof UserError || e instanceof NetError;
+    if (!known) console.error(e);
+    redirect(`/odeme/${encodeURIComponent(token)}?hata=${encodeURIComponent((known && (e as Error).message) || "Ödeme başlatılamadı; biraz sonra tekrar deneyin")}`);
   }
   redirect(target);
 }

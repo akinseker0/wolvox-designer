@@ -165,6 +165,7 @@ export async function openInstallWorkOrder(fd: FormData) {
     const service = await db.service.findFirst({ where: { id: str(fd, "serviceId"), active: true } });
     if (!service) throw new UserError("Hizmet seçin");
     const technicianId = optStr(fd, "technicianId");
+    if (technicianId && !can(me, "workorders.assign")) throw new UserError("Teknisyen atama yetkiniz yok");
     if (technicianId && !(await isStaff(db, technicianId, "technician"))) throw new UserError("Seçilen kişi teknisyen değil veya pasif");
     const device = await db.customerDevice.findFirst({ where: { saleId: sale.id }, select: { id: true } });
     const addr = sale.customer.addresses[0] ?? null;

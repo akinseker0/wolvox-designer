@@ -19,9 +19,25 @@ export async function allow(bucket: string, limit: number, windowMs: number) {
   return true;
 }
 
+/**
+ * İsteği gönderenin IP'si (hız sınırları ve işlem geçmişi için).
+ * X-Forwarded-For'un SOLDAKİ değerleri tarayıcının kendisi yazabilir; güvenilir olan, önümüzdeki vekil sunucuların
+ * (cPanel/Apache, nginx, Cloudflare…) SONA eklediği değerlerdir. TRUSTED_PROXY_HOPS = önümüzdeki vekil sayısı (varsayılan 1).
+ */
+export function pickClientIp(xff: string | null, realIp: string | null, hops = trustedHops()): string {
+  const list = (xff ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+  if (list.length) return list[Math.max(0, list.length - hops)] ?? "?";
+  return realIp?.trim() || "?";
+}
+
+function trustedHops(): number {
+  const n = Number(process.env.TRUSTED_PROXY_HOPS || 1);
+  return Number.isInteger(n) && n >= 1 && n <= 5 ? n : 1;
+}
+
 export async function clientIp(): Promise<string> {
   try {
     const h = await headers();
-    return h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip") || "?";
+    return pickClientIp(h.get("x-forwarded-for"), h.get("x-real-ip")).slice(0, 64);
   } catch { return "?"; }
 }

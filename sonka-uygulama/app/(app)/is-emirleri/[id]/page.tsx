@@ -147,7 +147,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
       <ServiceSection wo={wo} u={u} />
 
       {/* ───── Durum: İşi bitir / Tamamla / Ertele / İptal / Düzeltme ───── */}
-      {open && (own || can(u, "workorders.complete", "workorders.edit")) ? (
+      {open && (own || can(u, "workorders.complete")) ? (
         <Card title="İŞİ BİTİR">
           {wo.photos.length === 0 ? <div className="warnbox">İşi bitirmek için en az 1 fotoğraf ekleyin (aşağıda Fotoğraflar).</div> : null}
           <form action={markWorkDone} className="form-grid">

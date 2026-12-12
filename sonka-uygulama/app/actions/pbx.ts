@@ -2,7 +2,7 @@
 // Santral, çağrı merkezi listeleri ve SMS (15-santral-sms.md)
 import type { CallTopic } from "@prisma/client";
 import { db } from "@/lib/db";
-import { requirePerm, requireUser } from "@/lib/auth";
+import { can, requirePerm, requireUser } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { attempt, done, fail, UserError } from "@/lib/action";
 import { bool, d, normPhone, num, optStr, parseDate, str } from "@/lib/format";
@@ -29,6 +29,9 @@ export async function savePbxSetting(fd: FormData) {
   const token = rawToken ? encrypt(rawToken) : cur?.token ? encrypt(cur.token) : "";
   const isActive = bool(fd, "isActive");
   if (apiUrl && !/^https?:\/\//i.test(apiUrl)) return fail("API adresi http:// ya da https:// ile başlamalı");
+  // Adresin sunucusu değiştiyse kayıtlı anahtar yeni adrese kendiliğinden gitmesin
+  const hostOf = (v: string | null | undefined) => { try { return new URL(v ?? "").host.toLowerCase(); } catch { return ""; } };
+  if (!rawToken && cur?.token && apiUrl && hostOf(apiUrl) !== hostOf(cur.apiUrl)) return fail("API adresi değişti: güvenlik için API anahtarını da yeniden yazın");
   if (isActive && (!apiUrl || !token)) return fail("Entegrasyonu açmak için API adresi ve API anahtarı gerekli");
   const config: Record<string, string> = { ...(cfgOf(cur) as Record<string, string>) };
   for (const f of PBX_CFG_FIELDS) {
@@ -157,6 +160,21 @@ export async function callbackAction(fd: FormData) {
   return fail("Geçersiz işlem");
 }
 
+/** Numara sistemde kayıtlı mı: müşteri, potansiyel müşteri, partner, şube, personel ya da son 60 günde santrale gelen/giden arama. */
+async function knownNumber(number: string): Promise<boolean> {
+  const tail = { endsWith: number.slice(-10) };
+  const since = new Date(Date.now() - 60 * 86400_000);
+  const hits = await Promise.all([
+    db.customer.count({ where: { deletedAt: null, OR: [{ phone: tail }, { phone2: tail }] } }),
+    db.lead.count({ where: { phone: tail } }),
+    db.partner.count({ where: { phone: tail } }),
+    db.branch.count({ where: { OR: [{ phone: tail }, { phone2: tail }] } }),
+    db.user.count({ where: { phone: tail } }),
+    db.call.count({ where: { startedAt: { gte: since }, OR: [{ fromNumber: tail }, { toNumber: tail }] } }),
+  ]);
+  return hits.some((n) => n > 0);
+}
+
 /** "Santralden ara" / "Aramayı başlat": santral önce personelin cebini çalar, açınca müşteriyi arar. */
 export async function clickToCall(fd: FormData) {
   const me = await requirePerm("pbx.clickToCall", "pbx.dialAny", "pbx.maintenanceCalls", "pbx.satisfactionCalls", "leads.callOwn");
@@ -167,6 +185,8 @@ export async function clickToCall(fd: FormData) {
   if (!arayan) return fail("Önce Profil'e cep telefonunuzu yazın; arama önce sizin cebinizi çalar", "/ayarlar/profil");
   const number = normPhone(str(fd, "number"));
   if (!number) return fail("Aranacak numarayı yazın");
+  // Serbest numara aramak "Numara ile ara" yetkisidir; diğerleri yalnız sistemde kayıtlı numaraları arar (santralden ücretli arama kötüye kullanılmasın)
+  if (!can(me, "pbx.dialAny") && !(await knownNumber(number))) return fail("Bu numara sistemde kayıtlı değil; serbest numara aramak için \"Numara ile ara\" yetkisi gerekir");
   const log = { userId: me.id, customerId: optStr(fd, "customerId"), workOrderId: optStr(fd, "workOrderId"), number };
   let error: string | null = null;
   try {

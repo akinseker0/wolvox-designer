@@ -2,6 +2,7 @@ import "server-only";
 import { headers, cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
+import { safeLocalPath } from "./safePath";
 
 /** Formun gönderildiği sayfanın yolu (hata/ok parametreleri temizlenmiş). */
 export async function backPath(fallback = "/"): Promise<string> {
@@ -12,7 +13,7 @@ export async function backPath(fallback = "/"): Promise<string> {
     const u = new URL(ref);
     u.searchParams.delete("hata");
     u.searchParams.delete("ok");
-    return u.pathname + (u.search ? u.search : "");
+    return safeLocalPath(u.pathname + (u.search ? u.search : ""), fallback);
   } catch {
     return fallback;
   }

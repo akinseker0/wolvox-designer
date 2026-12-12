@@ -6,7 +6,8 @@ import { allow } from "@/lib/rateLimit";
 // Müşteri işlemleri (01-musteriler.md, 23-arayuz-kodu-bulgulari.md: customer-form, customer-card)
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
-import { requirePerm } from "@/lib/auth";
+import { can, requirePerm, type CurrentUser } from "@/lib/auth";
+import { OPEN } from "@/lib/wo";
 import { audit, diff } from "@/lib/audit";
 import { attempt, done, fail, failKeep } from "@/lib/action";
 import { bool, normPhone, optStr, str, parseDate, num } from "@/lib/format";
@@ -127,11 +128,29 @@ export async function deleteCustomer(fd: FormData) {
   return done("Müşteri silindi", "/musteriler/sorgula");
 }
 
+/**
+ * Müşteri düzenleme yetkisi olmayan teknisyen yalnız kendisine atanmış açık işin (ya da tahsilata gönderildiği işin)
+ * müşterisine / adresine dokunabilir; başka müşterilere not yazamaz, konumlarını değiştiremez.
+ */
+async function customerTouchable(me: CurrentUser, t: { customerId?: string; addressId?: string }): Promise<boolean> {
+  if (can(me, "customers.edit")) return true;
+  if (t.customerId && can(me, "workorders.viewAll")) return true;
+  if (!can(me, "workorders.own") || !(t.customerId || t.addressId)) return false;
+  const n = await db.workOrder.count({
+    where: {
+      ...(t.customerId ? { customerId: t.customerId } : { addressId: t.addressId }),
+      OR: [{ technicianId: me.id, status: { in: OPEN } }, { collectorId: me.id }],
+    },
+  });
+  return n > 0;
+}
+
 export async function addCustomerNote(fd: FormData) {
   const me = await requirePerm("customers.edit", "workorders.own", "workorders.viewAll");
   const customerId = str(fd, "customerId");
   const text = str(fd, "text");
   if (!text) return fail("Not boş olamaz");
+  if (!(await customerTouchable(me, { customerId }))) return fail("Bu müşteriye not ekleme yetkiniz yok");
   const note = await db.customerNote.create({ data: { customerId, authorId: me.id, text } });
   await audit(me, "CREATE", "CustomerNote", { entityId: note.id, label: text.slice(0, 60), customerId });
   return done();
@@ -239,6 +258,7 @@ export async function saveAddressPin(fd: FormData) {
   const id = str(fd, "id");
   const lat = num(fd, "lat"), lng = num(fd, "lng");
   if (!lat || !lng) return fail("Haritada bir nokta seçin");
+  if (!(await customerTouchable(me, { addressId: id }))) return fail("Bu adresin konumunu değiştirme yetkiniz yok");
   const a = await db.customerAddress.update({ where: { id }, data: { lat, lng, geoPrecision: "EXACT", geoSource: "MANUAL" } });
   await audit(me, "UPDATE", "CustomerAddress", { entityId: id, label: "Konum kaydedildi", customerId: a.customerId });
   return done("Konum kaydedildi");

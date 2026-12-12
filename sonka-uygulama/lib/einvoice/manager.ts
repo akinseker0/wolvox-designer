@@ -30,7 +30,9 @@ export async function einvState() {
   const mode: EinvMode = !row?.enabled ? "KAPALI" : s(cfg.mode) === "AKTIF" ? "AKTIF" : "PASIF";
   const provider: ProviderKey = s(cfg.provider) === "EDM" ? "EDM" : "BIRFATURA";
   const env: "TEST" | "LIVE" = mode === "AKTIF" && row?.testMode === false ? "LIVE" : "TEST";
-  const portalUrl = s(provider === "EDM" ? cfg.edmPortalUrl : cfg.bfPortalUrl) || null;
+  // Ayarlardan girilen portal adresi sayfada bağlantı olur: yalnız http(s) (javascript: gibi adresler çalıştırılmasın)
+  const rawPortal = s(provider === "EDM" ? cfg.edmPortalUrl : cfg.bfPortalUrl);
+  const portalUrl = /^https?:\/\/[^\s"'<>]+$/i.test(rawPortal) ? rawPortal : null;
   return {
     mode, provider, env, gibCount, portalUrl,
     active: mode !== "KAPALI",

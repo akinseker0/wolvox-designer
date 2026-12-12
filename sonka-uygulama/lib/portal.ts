@@ -2,9 +2,10 @@
 import "server-only";
 import { cookies } from "next/headers";
 import { SignJWT, jwtVerify } from "jose";
+import { authKey } from "./session";
 
 export const PORTAL_COOKIE = "sonka_portal";
-const key = () => new TextEncoder().encode(process.env.AUTH_SECRET ?? "");
+const key = authKey;
 
 export async function setPortal(phone: string) {
   const t = await new SignJWT({ kind: "portal", phone }).setProtectedHeader({ alg: "HS256" }).setIssuedAt().setExpirationTime("24h").sign(key());

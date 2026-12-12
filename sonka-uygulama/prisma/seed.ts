@@ -60,6 +60,8 @@ async function main() {
   }
 
   if (process.env.SEED_DEMO === "1") {
+    // Demo kullanıcılarının şifresi herkesçe bilinir (demo12345): canlı kurulumda asla eklenmez.
+    if (process.env.NODE_ENV === "production") throw new Error("SEED_DEMO=1 canlı ortamda (NODE_ENV=production) kullanılamaz: demo hesaplarının şifresi herkesçe bilinir.");
     const pw = await bcrypt.hash("demo12345", 10);
     const tech = await db.user.upsert({
       where: { email: "teknisyen@ornek.local" }, update: {},
