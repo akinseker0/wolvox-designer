@@ -55,3 +55,16 @@ export function base(real: string): string {
   const u = new URL(real);
   return m.replace(/\/$/, "") + "/" + u.hostname + u.pathname.replace(/\/$/, "");
 }
+
+/** İkili yanıt da okuyan istek (PDF, ZIP). send ile aynı korumalar; gövde 20 MB'ta kesilir. */
+export async function sendBytes(url: string, init: { method: "GET" | "POST"; headers?: Record<string, string>; body?: string; timeoutMs?: number }): Promise<{ status: number; bytes: Buffer; text: string }> {
+  await assertPublicUrl(url);
+  let res: Response;
+  try {
+    res = await fetch(url, { method: init.method, headers: init.headers, body: init.body, redirect: "manual", signal: AbortSignal.timeout(init.timeoutMs ?? 30_000), cache: "no-store" });
+  } catch (e) {
+    throw new NetError((e as Error)?.name === "TimeoutError" ? "Sağlayıcı zamanında yanıt vermedi" : "Sağlayıcıya bağlanılamadı");
+  }
+  const bytes = Buffer.from(await res.arrayBuffer().catch(() => new ArrayBuffer(0))).subarray(0, 20_000_000);
+  return { status: res.status, bytes, text: bytes.subarray(0, 2_000_000).toString("utf8") };
+}

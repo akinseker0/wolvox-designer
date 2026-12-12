@@ -14,7 +14,7 @@ export default async function Diger() {
   ]);
   return (
     <>
-      <PageHead title="Elle / Ödeal ile kesilenler" sub="Turkcell dışında faturalanan işler: fatura no elle girilenler ve Ödeal POS cihazında kesilenler." />
+      <PageHead title="Elle / Ödeal ile kesilenler" sub="e-Fatura entegratörü dışında faturalanan işler: fatura no elle girilenler ve Ödeal POS cihazında kesilenler." />
       <FaturaNav active="/fatura/diger" />
       {waiting.length ? (
         <Card title="Ödeal onayı bekleyenler">

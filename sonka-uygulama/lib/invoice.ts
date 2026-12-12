@@ -5,7 +5,7 @@ import { quoteCalc, type QLine } from "./quoteCalc";
 import { addressLine } from "@/components/address";
 
 /** Fatura (12-fatura.md). */
-export const INVOICE_STATUS: Record<string, string> = { DRAFT: "Taslak", SENT: "Gönderildi", ERROR: "Hatalı", CANCELLED: "İptal" };
+export const INVOICE_STATUS: Record<string, string> = { DRAFT: "Taslak", SENT: "Kesildi", ERROR: "Hatalı", CANCELLED: "İptal" };
 export const INVOICE_BADGE: Record<string, string> = { DRAFT: "b-CENTER", SENT: "b-COMPLETED", ERROR: "b-POSTPONED", CANCELLED: "b-CANCELLED" };
 export const INVOICE_TYPE: Record<string, string> = { SATIS: "Satış", IADE: "İade", ISTISNA: "İstisna", TEVKIFAT: "Tevkifat", IHRAC_KAYITLI: "İhraç kayıtlı" };
 export const INVOICE_KIND: Record<string, string> = { EFATURA: "e-Fatura", EARSIV: "e-Arşiv" };
@@ -14,11 +14,9 @@ export type ILine = QLine & { source?: string | null };
 export const invTotals = (lines: ILine[]) => quoteCalc(lines, false, 0);
 export const asLines = (v: unknown): ILine[] => (Array.isArray(v) ? (v as ILine[]) : []);
 
-/** Turkcell e-Fatura bağlantısının durumu (Ayarlar > Entegrasyonlar > Turkcell e-Fatura). */
-export async function turkcell() {
-  const [s, gib] = await Promise.all([db.integrationSetting.findUnique({ where: { key: "TURKCELL_EFATURA" } }), db.gibTaxpayer.count()]);
-  return { active: !!s?.enabled, env: s?.testMode === false ? "LIVE" : "TEST", gibCount: gib };
-}
+/** e-Fatura / e-Arşiv bağlantısının durumu (Ayarlar > Entegrasyonlar > e-Fatura / e-Arşiv). Ayrıntı lib/einvoice/manager.ts.
+ *  Eski adı turkcell; sayfalar değişmesin diye takma ad olarak duruyor. */
+export { einvState, einvState as turkcell } from "./einvoice/manager";
 
 /** KDV dahil fiyatı KDV hariçe çevirir (iş emri ve satış fiyatları KDV dahil tutuluyor). */
 const net = (gross: number, vat: number) => Math.round((gross / (1 + vat / 100)) * 10000) / 10000;

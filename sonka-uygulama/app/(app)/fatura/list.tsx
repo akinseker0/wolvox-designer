@@ -10,11 +10,13 @@ import { fmtDate } from "@/lib/rental";
 export async function InvoiceList({ path, kind, q, durum }: { path: string; kind: "EFATURA" | "EARSIV"; q?: string; durum?: string }) {
   const term = (q ?? "").trim();
   const where: Prisma.InvoiceWhereInput = {
-    direction: "GIDEN", kind, status: durum && ["SENT", "ERROR", "CANCELLED"].includes(durum) ? (durum as never) : { not: "DRAFT" },
-    ...(term ? { OR: [{ buyerName: { contains: term, mode: "insensitive" } }, { invoiceNo: { contains: term, mode: "insensitive" } }, { docNo: { contains: term, mode: "insensitive" } }, { buyerTaxNo: { contains: term.replace(/\D/g, "") || term } }] } : {}),
+    direction: "GIDEN", kind,
+    // "Hatalı": eski hatalı kayıtlar ve entegratöre gönderilemeyen (einvStatus HATA) kesilmiş faturalar
+    ...(durum === "ERROR" ? { OR: [{ status: "ERROR" as const }, { status: "SENT" as const, einvStatus: "HATA" }] } : { status: durum && ["SENT", "CANCELLED"].includes(durum) ? (durum as never) : { not: "DRAFT" } }),
+    ...(term ? { AND: [{ OR: [{ buyerName: { contains: term, mode: "insensitive" } }, { invoiceNo: { contains: term, mode: "insensitive" } }, { docNo: { contains: term, mode: "insensitive" } }, { buyerTaxNo: { contains: term.replace(/\D/g, "") || term } }] }] } : {}),
   };
   const rows = await db.invoice.findMany({ where, orderBy: [{ issuedAt: "desc" }, { createdAt: "desc" }], take: 500 });
-  const tabs: [string, string][] = [[path, "Tümü"], [`${path}?durum=SENT`, "Gönderilen"], [`${path}?durum=ERROR`, "Hatalı"], [`${path}?durum=CANCELLED`, "İptal"]];
+  const tabs: [string, string][] = [[path, "Tümü"], [`${path}?durum=SENT`, "Kesilen"], [`${path}?durum=ERROR`, "Hatalı"], [`${path}?durum=CANCELLED`, "İptal"]];
   return (
     <Card>
       <div className="row-between">
@@ -31,7 +33,7 @@ export async function InvoiceList({ path, kind, q, durum }: { path: string; kind
               <td>{r.buyerName}</td>
               <td>{INVOICE_TYPE[r.type]}</td>
               <td className="r">{tl((r.totals as { total?: number })?.total ?? 0)}</td>
-              <td><span className={`badge ${INVOICE_BADGE[r.status]}`}>{INVOICE_STATUS[r.status]}</span></td>
+              <td><span className={`badge ${INVOICE_BADGE[r.status]}`}>{INVOICE_STATUS[r.status]}</span>{r.status === "SENT" && r.einvStatus === "HATA" ? <span className="badge b-POSTPONED" style={{ marginLeft: 6 }}>Gönderilemedi</span> : r.status === "SENT" && r.einvStatus === "BEKLIYOR" ? <span className="badge b-CENTER" style={{ marginLeft: 6 }}>Gönderilmedi</span> : null}</td>
             </tr>
           ))}
         </Table>

@@ -14,13 +14,15 @@ export const DOC_TYPES = {
   URETIM: "Üretim fişi",
   CEK_SENET: "Çek / senet (portföy no)",
   CEK_SENET_BORDRO: "Çek / senet bordrosu",
+  EFATURA_NO: "e-Fatura numarası (GİB, EDM ile canlı gönderimde)",
+  EARSIV_NO: "e-Arşiv numarası (GİB, EDM ile canlı gönderimde)",
 } as const;
 export type DocType = keyof typeof DOC_TYPES;
 export const isDocType = (v: string): v is DocType => v in DOC_TYPES;
 
 /** İlk kurulumda açılan sayaçlar. SF, AF ve CH önekleri Wolvox'taki örneklerle aynı (SF00007, AF00006, CH00007);
  *  diğerleri Sonka'nın adlandırması, Ayarlar > Belge numaraları'ndan değiştirilebilir. */
-export const DEFAULT_COUNTERS: { code: string; docType: DocType; name: string; prefix: string; digits: number }[] = [
+export const DEFAULT_COUNTERS: { code: string; docType: DocType; name: string; prefix: string; digits: number; yearly?: boolean }[] = [
   { code: "SF", docType: "SATIS_FATURASI", name: "Satış faturası", prefix: "SF", digits: 5 },
   { code: "SI", docType: "SATIS_IADE", name: "Satış iade faturası", prefix: "SI", digits: 5 },
   { code: "AF", docType: "ALIS_FATURASI", name: "Alış faturası", prefix: "AF", digits: 5 },
@@ -31,6 +33,10 @@ export const DEFAULT_COUNTERS: { code: string; docType: DocType; name: string; p
   // Wolvox: SAYAC_CS_19_GEN (evrak) ve SAYAC_CSB_20_GEN (bordro)
   { code: "CS", docType: "CEK_SENET", name: "Çek / senet", prefix: "CS", digits: 5 },
   { code: "CSB", docType: "CEK_SENET_BORDRO", name: "Çek / senet bordrosu", prefix: "CSB", digits: 5 },
+  // [KADİR] GİB fatura numarası: 3 harf seri + yıl + 9 hane = 16 karakter (ör. SNK2026000000001). Seri entegratörde tanımlı olanla aynı olmalı.
+  // BirFatura numarayı kendisi verir; bu sayaçları yalnız EDM canlı gönderimi kullanır.
+  { code: "EFT", docType: "EFATURA_NO", name: "e-Fatura (GİB) numarası", prefix: "EFT", digits: 9, yearly: true },
+  { code: "ARS", docType: "EARSIV_NO", name: "e-Arşiv (GİB) numarası", prefix: "ARS", digits: 9, yearly: true },
 ];
 
 export async function ensureCounters(tx: Client) {

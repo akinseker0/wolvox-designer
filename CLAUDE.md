@@ -109,8 +109,11 @@ node scripts/act.mjs http://localhost:3000 <sayfa> "<formdaki metin>" alan=değe
 Test için açılan kayıtlar iş bitince silinir.
 
 ### Bekleyen dış bağımlılıklar
-- **e-Fatura:** Turkcell stub'ı duruyor, dokunma. Kullanıcı kendi fatura entegrasyon programını gönderecek; en öncelikli iş o
-  programı öğrenip Sonka'ya bağlamak.
+- **e-Fatura:** Turkcell stub'ı kaldırıldı; yerine BirFatura (REST/JSON) ve EDM (SOAP) geldi (`lib/einvoice/`, ayar anahtarı
+  `EFATURA`). Mimari kullanıcının kendi ERP'sinden (masaüstü `kadir` klasörü) alındı, kod kopyalanmadı. Gerçek kullanıcı
+  bilgileri kullanıcıda; canlı servise istek yalnız kullanıcı ayarları girip "Bağlantıyı test et" ya da "Faturayı kes" dediğinde
+  gider. Testler yalnız sahte yanıtla (`npx tsx scripts/efatura-test.ts`). Alanlar kadir ERP'siyle karşılaştırıldı; kalan
+  doğrulanmamış noktalar `sonka-uygulama/DURUM.md` Fatura bölümünde.
 - Gerçek SMS, santral, ödeme ve e-posta anahtarları kullanıcıda; kodda örnek veya sahte anahtar yok.
 - "Sisteme sor" yapay zeka yardımcısı: `@anthropic-ai/sdk` paketinin eklenmesi kullanıcı onayı bekliyor.
 - Ağ kısıtı olan ortamlarda TCMB adresi engelli olabilir; başka kaynak aranmaz.
@@ -165,7 +168,7 @@ MSSQL'de `pyodbc`. Ayrıntı ve örnek uygulama: `plugin/.claude/skills/wolvox-i
 | Kasa | `KASA`, `KASAHR` | `Cashbox`, `CashMovement`, `CashPeriod` | |
 | Banka | `BANKA_ADI`, `BANKA_HESAP` | `BankAccount`, `PosDevice` | |
 | Çek / senet | `CEK_SENET`, `CEK_SENET_DT`, `CEK_SENET_BORDRO`, `BANKA_CEKSENET` | `Cheque`, `ChequeMovement`, `ChequeBordro`, `ChequeBook` | Cari etkisi `AccountMovement` (refType `Cheque`), para etkisi `CashMovement`; `lib/cheque.ts` |
-| Fatura | `FATURA`, `FATURAHR`, `FATURA_KDV`, `EFATURA_*` | `Invoice` (satırlar `lines` JSON, alıcı bilgisi faturada saklı), `GibTaxpayer` | e-Fatura bağlantısı kullanıcının programıyla gelecek |
+| Fatura | `FATURA`, `FATURAHR`, `FATURA_KDV`, `EFATURA_*` | `Invoice` (satırlar `lines` JSON, alıcı bilgisi faturada saklı), `GibTaxpayer` | e-Fatura: `lib/einvoice/` (BirFatura, EDM) |
 | Servis fişi | `SERVIS`, `SERVISHR`, `SERVIS_ISLEM`, `SERVIS_FIS_PERSONEL`, `CARI_SERVIS` | `WorkOrder`, `WorkOrderItem`, `WorkOrderEvent`, `CustomerDevice`, `Earning` | Sonka'nın çekirdeği iş emri |
 | Servis sözleşmesi | `SERVIS_SOZLESME`, `SERVIS_SOZLESME_URUN` | `RentalContract`, `MaintenanceReminder` | Birebir değil |
 | Teklif | `TEKLIF`, `TEKLIFHR`, `TEKLIF_ODEME` | `Quote`, `QuoteLine` | |

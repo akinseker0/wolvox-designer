@@ -1,0 +1,220 @@
+// e-Fatura sağlayıcılarının sahte yanıtlarla testi. Gerçek BirFatura / EDM adresine istek gitmez.
+// Çalıştırma: npx tsx scripts/efatura-test.ts
+import assert from "node:assert/strict";
+import { buildOut, splitAddress } from "../lib/einvoice/build";
+import { buildUbl } from "../lib/einvoice/ubl";
+import { zipOne, unzipFirst, isZip } from "../lib/einvoice/zip";
+import { BirFaturaProvider } from "../lib/einvoice/birfatura";
+import { EdmProvider } from "../lib/einvoice/edm";
+import { EInvoiceError, type Http } from "../lib/einvoice/types";
+import { blocks, text } from "../lib/einvoice/xml";
+
+const supplier = { vknTckn: "1234567890", name: "Örnek Teknik Servis Ltd. Şti.", taxOffice: "Kadıköy", street: "Deneme Sok.", buildingNo: "5", district: "Kadıköy", city: "İstanbul", email: "info@ornek.test" };
+const base = {
+  uuid: "11111111-2222-3333-4444-555555555555", id: "EFT2026000000001", issueDate: new Date("2026-12-12T09:30:00Z"),
+  kind: "EFATURA" as const, scenario: "TEMEL" as const, type: "SATIS" as const, supplier,
+  customer: { vknTckn: "9876543210", name: "Alıcı A.Ş. & Ortakları", taxOffice: "Beşiktaş", ...splitAddress("Levent Mah. No 3, Beşiktaş / İstanbul") },
+  senderAlias: "urn:mail:defaultgb@ornek.test", receiverAlias: "urn:mail:defaultpk@alici.test",
+  lines: [
+    { name: "Kombi bakımı", quantity: 1, unitPrice: 1000, vatRate: 20, discountPct: 10, unitCode: "C62", unitName: "Adet" },
+    { name: "Conta <özel>", quantity: 2.5, unitPrice: 40, vatRate: 0, discountPct: 0 },
+  ],
+  notes: ["Deneme"], docNo: "SF00012",
+};
+
+let passed = 0;
+const t = async (name: string, fn: () => unknown) => { await fn(); passed++; console.log("✓", name); };
+
+async function main() {
+  await t("adres ayrıştırma", () => {
+    assert.deepEqual(splitAddress("Levent Mah. No 3, Beşiktaş / İstanbul"), { street: "Levent Mah. No 3", district: "Beşiktaş", city: "İstanbul" });
+    assert.equal(splitAddress("").city, null);
+  });
+
+  const out = buildOut(base);
+  await t("tutarlar ekran hesabıyla aynı", () => {
+    assert.equal(out.lines[0].net, 900); assert.equal(out.lines[0].discount, 100); assert.equal(out.lines[0].vat, 180);
+    assert.equal(out.lines[1].net, 100); assert.equal(out.lines[1].vat, 0); assert.equal(out.lines[1].exemptionCode, "351");
+    assert.equal(out.totals.lineExtension, 1000); assert.equal(out.totals.vat, 180); assert.equal(out.totals.payable, 1180);
+    assert.equal(out.profile, "TEMEL"); assert.deepEqual(out.taxes.map((x) => x.rate), [0, 20]);
+  });
+
+  await t("UBL-TR: temel alanlar, kaçış, indirim, istisna", () => {
+    const x = buildUbl(out);
+    assert.match(x, /<cbc:CustomizationID>TR1\.2<\/cbc:CustomizationID>/);
+    assert.match(x, /<cbc:ProfileID>TEMEL<\/cbc:ProfileID><cbc:ID>EFT2026000000001<\/cbc:ID>/);
+    assert.match(x, /<cbc:IssueDate>2026-12-12<\/cbc:IssueDate><cbc:IssueTime>12:30:00<\/cbc:IssueTime>/);
+    assert.match(x, /Alıcı A\.Ş\. &amp; Ortakları/);
+    assert.match(x, /Conta &lt;özel&gt;/);
+    assert.match(x, /<cbc:MultiplierFactorNumeric>0\.1<\/cbc:MultiplierFactorNumeric><cbc:Amount currencyID="TRY">100\.00<\/cbc:Amount><cbc:BaseAmount currencyID="TRY">1000\.00/);
+    assert.match(x, /<cbc:TaxExemptionReasonCode>351<\/cbc:TaxExemptionReasonCode>/);
+    assert.match(x, /<cbc:PayableAmount currencyID="TRY">1180\.00<\/cbc:PayableAmount>/);
+    assert.match(x, /<cbc:InvoicedQuantity unitCode="C62">2\.5<\/cbc:InvoicedQuantity>/);
+    assert.ok(!x.includes("BillingReference"));
+    assert.equal(text(x, "LineCountNumeric"), "2");
+  });
+
+  await t("UBL-TR: e-Arşiv, TCKN'li kişi, iade referansı", () => {
+    const o = buildOut({ ...base, kind: "EARSIV", type: "IADE", id: null, customer: { vknTckn: "", name: "Ayşe Yılmaz Demir" }, ref: { id: "ARS2026000000007", date: new Date("2026-12-01T10:00:00Z") } });
+    const x = buildUbl(o);
+    assert.equal(o.customer.vknTckn, "11111111111");
+    assert.equal(o.receiverAlias, null);
+    assert.match(x, /<cbc:ProfileID>EARSIVFATURA<\/cbc:ProfileID>/);
+    assert.match(x, /<cbc:InvoiceTypeCode>IADE<\/cbc:InvoiceTypeCode>/);
+    assert.match(x, /<cac:BillingReference><cac:InvoiceDocumentReference><cbc:ID>ARS2026000000007<\/cbc:ID><cbc:IssueDate>2026-12-01<\/cbc:IssueDate>/);
+    assert.match(x, /<cbc:ID schemeID="TCKN">11111111111<\/cbc:ID>/);
+    assert.match(x, /<cbc:FirstName>Ayşe Yılmaz<\/cbc:FirstName><cbc:FamilyName>Demir<\/cbc:FamilyName>/);
+  });
+
+  await t("ZIP yaz / oku", () => {
+    const z = zipOne("a.xml", Buffer.from("<x>çğü</x>"));
+    assert.ok(isZip(z));
+    const u = unzipFirst(z);
+    assert.equal(u.name, "a.xml"); assert.equal(u.data.toString(), "<x>çğü</x>");
+  });
+
+  // ───────── BirFatura ─────────
+  const bfCalls: { url: string; headers: Record<string, string>; body: unknown }[] = [];
+  const bfHttp: Http = async (url, init) => {
+    if (init.method === "GET") return { status: 200, bytes: Buffer.from("%PDF-1.4 sahte"), text: "" };
+    const body = JSON.parse(init.body ?? "{}");
+    bfCalls.push({ url, headers: init.headers ?? {}, body });
+    const ep = url.split("/").pop();
+    const ok = (Result: unknown) => { const s = JSON.stringify({ Success: true, Message: "", Code: 0, Result }); return { status: 200, text: s, bytes: Buffer.from(s) }; };
+    if (ep === "GetUserPK") return ok(body.kn === "9876543210" ? [{ identifier: "urn:mail:defaultpk@alici.test", firstCreationTime: "2020-01-01" }] : []);
+    if (ep === "SendBasicInvoiceFromModel") return ok({ invoiceNo: "BRF2026000000005", pdfLink: "x" });
+    if (ep === "SendDocument") return ok({ invoiceNo: "BRF2026000000006" });
+    if (ep === "GetNumberOfCredits") return ok(250);
+    if (ep === "GetOutBoxDocumentStatusesWithUUIDs") return ok([{ Status: "SUCCEED", DocumentNo: "BRF2026000000005" }]);
+    if (ep === "GetPDFLinkByUUID") return ok([{ pdfLink: "https://uygulama.edonustur.com/pdf/abc" }]);
+    if (ep === "DocumentDownloadByUUID") return ok(zipOne("f.xml", Buffer.from("<Invoice/>")).toString("base64"));
+    if (ep === "SendDocumentAnswer") return ok(true);
+    if (ep === "GetInBoxDocumentsWithDetail") return ok({ objects: [{ UUID: "in-1", DocumentNo: "ABC2026000000001", SenderKN: "1111111111", SenderName: "Tedarikçi", PayableAmount: "118.5" }] });
+    const s = JSON.stringify({ Success: false, Message: "Geçersiz istek", Code: 99 });
+    return { status: 200, text: s, bytes: Buffer.from(s) };
+  };
+  const bf = new BirFaturaProvider({ baseUrl: "https://bf.sahte.test/", apiKey: "AK", secretKey: "SK", integrationKey: "IK", companyVkn: "1234567890" }, bfHttp);
+
+  await t("BirFatura: bağlantı testi ve kontör", async () => {
+    const r = await bf.testConnection();
+    assert.equal(r.credits, 250);
+    const c = bfCalls.at(-1)!;
+    assert.equal(c.url, "https://bf.sahte.test/api/OutEBelgeV2/GetNumberOfCredits");
+    assert.equal(c.headers["X-Api-Key"], "AK"); assert.equal(c.headers["X-Secret-Key"], "SK"); assert.equal(c.headers["X-Integration-Key"], "IK");
+  });
+  await t("BirFatura: mükellef sorgusu", async () => {
+    assert.deepEqual(await bf.lookupTaxpayer("9876543210"), { isTaxpayer: true, aliases: ["urn:mail:defaultpk@alici.test"], title: null });
+    assert.equal((await bf.lookupTaxpayer("12345678901")).isTaxpayer, false);
+  });
+  await t("BirFatura: satış modelle gider", async () => {
+    const r = await bf.send(out);
+    assert.equal(r.invoiceNo, "BRF2026000000005"); assert.equal(r.uuid, base.uuid);
+    const b = bfCalls.at(-1)!.body as { invoice: Record<string, unknown> };
+    assert.equal(b.invoice.ettn, base.uuid); assert.equal(b.invoice.receiverTag, "urn:mail:defaultpk@alici.test"); assert.equal(b.invoice.taxNo, "9876543210");
+    assert.equal((b.invoice.orderDetails as unknown[]).length, 2); assert.equal(b.invoice.totalPaidTaxIncluding, 1180);
+    assert.equal("paymentType" in b.invoice, false);
+    const [d0, d1] = b.invoice.orderDetails as Record<string, unknown>[];
+    assert.equal(d0.discountIsPercentUnit, 1); assert.equal(d0.discountRateUnit, 10);
+    assert.equal(d0.discountUnitTaxExcluding, 100); assert.equal(d0.discountUnitTaxIncluding, 120); assert.equal(d0.barcode, "");
+    assert.equal(d1.discountIsPercentUnit, 1); assert.equal(d1.discountRateUnit, 0); assert.equal(d1.discountUnitTaxExcluding, 0);
+  });
+  await t("BirFatura: iade UBL olarak zip içinde gider", async () => {
+    const o = buildOut({ ...base, type: "IADE", ref: { id: "X", date: new Date() } });
+    const r = await bf.send(o);
+    assert.equal(r.invoiceNo, "BRF2026000000006");
+    const b = bfCalls.at(-1)!.body as { documentBytes: string; systemTypeCodes: string };
+    assert.equal(b.systemTypeCodes, "EFATURA");
+    assert.match(unzipFirst(Buffer.from(b.documentBytes, "base64")).data.toString(), /<cbc:InvoiceTypeCode>IADE/);
+  });
+  await t("BirFatura: durum, PDF, XML, yanıt, gelen", async () => {
+    assert.equal((await bf.status(base.uuid)).state, "OK");
+    assert.equal((await bf.download(base.uuid, "EFATURA", "pdf", "OUT")).contentType, "application/pdf");
+    assert.equal((await bf.download(base.uuid, "EFATURA", "xml", "OUT")).bytes.toString(), "<Invoice/>");
+    await bf.answer("in-1", false, "Tutar hatalı");
+    assert.deepEqual(bfCalls.at(-1)!.body, { documentUUID: "in-1", acceptOrRejectCode: "RED", acceptOrRejectReason: "Tutar hatalı", systemTypeCodes: "EFATURA" });
+    const inc = await bf.listIncoming(new Date(), new Date());
+    assert.equal(inc[0].invoiceNo, "ABC2026000000001"); assert.equal(inc[0].payable, 118.5); assert.equal(inc[0].senderVkn, "1111111111");
+  });
+  await t("BirFatura: hata zarfı okunur mesaja döner", async () => {
+    await assert.rejects(() => bf.download("x", "EARSIV", "pdf", "IN").then(() => { throw new Error("olmamalı"); }).catch((e) => { throw e; }), (e) => e instanceof Error);
+    const bad = new BirFaturaProvider({ baseUrl: "https://x.test", apiKey: "A", secretKey: "S", integrationKey: "", companyVkn: "1" }, async () => ({ status: 401, text: "", bytes: Buffer.alloc(0) }));
+    await assert.rejects(() => bad.testConnection(), (e) => e instanceof EInvoiceError && /yetki/.test(e.message) && !e.message.includes("S"));
+    const env = new BirFaturaProvider({ baseUrl: "https://x.test", apiKey: "A", secretKey: "S", integrationKey: "", companyVkn: "1" }, async () => { const s = JSON.stringify({ Success: false, Message: "Kontör yetersiz", Code: 12 }); return { status: 200, text: s, bytes: Buffer.from(s) }; });
+    await assert.rejects(() => env.send(out), (e) => e instanceof EInvoiceError && e.message === "BirFatura: Kontör yetersiz (kod 12)");
+    const noKey = new BirFaturaProvider({ baseUrl: "https://x.test", apiKey: "", secretKey: "", integrationKey: "", companyVkn: "1" }, bfHttp);
+    await assert.rejects(() => noKey.creditsLeft(), /anahtar/);
+  });
+
+  // ───────── EDM ─────────
+  const edmCalls: { action: string; body: string }[] = [];
+  let logins = 0, expireOnce = true;
+  const env = (inner: string) => `<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body>${inner}</s:Body></s:Envelope>`;
+  const fault = (short: string) => env(`<s:Fault><faultcode>s:Client</faultcode><faultstring xml:lang="tr-TR">Hata</faultstring><detail><REQUEST_ERROR xmlns="http://schemas.i2i.com/ei/entity"><ERROR_CODE>0</ERROR_CODE><ERROR_SHORT_DES>${short}</ERROR_SHORT_DES></REQUEST_ERROR></detail></s:Fault>`);
+  const edmHttp: Http = async (_url, init) => {
+    const action = init.headers?.SOAPAction ?? "";
+    const body = init.body ?? "";
+    edmCalls.push({ action, body });
+    const op = action.replace(/"/g, "").split("/").pop();
+    const r = (x: string, status = 200) => ({ status, text: x, bytes: Buffer.from(x) });
+    if (op === "Login") { logins++; return body.includes("<PASSWORD xmlns=\"\">dogru</PASSWORD>") ? r(env(`<LoginResponse xmlns="http://tempuri.org/"><SESSION_ID xmlns="">sess-${logins}</SESSION_ID></LoginResponse>`)) : r(fault("Kullanıcı adı veya şifre hatalı"), 500); }
+    if (op === "CheckCounter") { if (expireOnce) { expireOnce = false; return r(fault("10011 Aktif oturum bulunamadı"), 500); } return r(env(`<CheckCounterResponse xmlns="http://tempuri.org/"><COUNTER_LEFT xmlns="">77</COUNTER_LEFT></CheckCounterResponse>`)); }
+    if (op === "CheckUser") return r(env(`<CheckUserResponse xmlns="http://tempuri.org/"><USER xmlns=""><IDENTIFIER>9876543210</IDENTIFIER><ALIAS>urn:mail:defaultgb@alici.test</ALIAS><TITLE>ALICI A.Ş.</TITLE><UNIT>GB</UNIT></USER><USER xmlns=""><IDENTIFIER>9876543210</IDENTIFIER><ALIAS>urn:mail:defaultpk@alici.test</ALIAS><TITLE>ALICI A.Ş.</TITLE><UNIT>PK</UNIT></USER></CheckUserResponse>`));
+    if (op === "SendInvoice") return r(env(`<SendInvoiceResponse xmlns="http://tempuri.org/"><REQUEST_RETURN xmlns=""><RETURN_CODE>0</RETURN_CODE></REQUEST_RETURN><INVOICE xmlns="" TRXID="0" UUID="${base.uuid}" ID="EFT2026000000001"><HEADER><STATUS>PACKAGE - PROCESSING</STATUS></HEADER></INVOICE></SendInvoiceResponse>`));
+    if (op === "GetInvoiceStatus") return r(env(`<GetInvoiceStatusResponse xmlns="http://tempuri.org/"><INVOICE_STATUS xmlns="" TRXID="0" UUID="${base.uuid}" ID="EFT2026000000001"><STATUS>SEND - SUCCEED</STATUS><STATUS_DESCRIPTION>Başarıyla gönderildi</STATUS_DESCRIPTION></INVOICE_STATUS></GetInvoiceStatusResponse>`));
+    if (op === "GetInvoice") {
+      if (body.includes("<DIRECTION>IN</DIRECTION><CR_START_DATE>")) return r(env(`<GetInvoiceResponse xmlns="http://tempuri.org/"><INVOICE xmlns="" TRXID="0" UUID="in-9" ID="XYZ2026000000003"><HEADER><SENDER>1111111111</SENDER><SUPPLIER>TEDARİKÇİ LTD</SUPPLIER><ISSUE_DATE>2026-12-10</ISSUE_DATE><PAYABLE_AMOUNT currencyID="TRY">240.00</PAYABLE_AMOUNT><PROFILEID>TICARIFATURA</PROFILEID><INVOICE_TYPE>SATIS</INVOICE_TYPE><STATUS>WAIT_APPLICATION_RESPONSE</STATUS></HEADER></INVOICE></GetInvoiceResponse>`));
+      return r(env(`<GetInvoiceResponse xmlns="http://tempuri.org/"><INVOICE xmlns="" TRXID="0" UUID="${base.uuid}" ID="EFT2026000000001"><HEADER/><CONTENT xmlns:a="http://www.w3.org/2005/05/xmlmime" a:contentType="text/plain">${Buffer.from("%PDF-1.7 sahte").toString("base64")}</CONTENT></INVOICE></GetInvoiceResponse>`));
+    }
+    if (op === "SendInvoiceResponseWithServerSign") return r(env(`<SendInvoiceResponseWithServerSignResponse xmlns="http://tempuri.org/"><REQUEST_RETURN xmlns=""><RETURN_CODE>0</RETURN_CODE></REQUEST_RETURN></SendInvoiceResponseWithServerSignResponse>`));
+    return r(fault("Bilinmeyen işlem"), 500);
+  };
+  const edmCfg = { url: "https://test.edmbilisim.com.tr/EFaturaEDM21ea/EFaturaEDM.svc", username: "kullanici", password: "dogru", soapActionPrefix: "", senderAlias: "urn:mail:defaultgb@ornek.test", companyVkn: "1234567890" };
+  const edm = new EdmProvider(edmCfg, edmHttp);
+
+  await t("EDM: giriş, oturum düşünce yeniden giriş, kontör", async () => {
+    const r = await edm.testConnection();
+    assert.equal(r.credits, 77); assert.equal(logins, 2);
+    const login = edmCalls.find((c) => c.action.endsWith('Login"'))!;
+    assert.match(login.body, /<LoginRequest xmlns="http:\/\/tempuri.org\/"><REQUEST_HEADER xmlns=""><SESSION_ID>0<\/SESSION_ID>/);
+    assert.match(login.body, /<COMPRESSED>N<\/COMPRESSED>/);
+    assert.match(edmCalls.at(-1)!.body, /<SESSION_ID>sess-2<\/SESSION_ID>/);
+    assert.equal(edmCalls.at(-1)!.action, '"http://tempuri.org/EFaturaEDMPort/CheckCounter"');
+  });
+  await t("EDM: mükellef sorgusu yalnız PK etiketini alır", async () => {
+    assert.deepEqual(await edm.lookupTaxpayer("9876543210"), { isTaxpayer: true, aliases: ["urn:mail:defaultpk@alici.test"], title: "ALICI A.Ş." });
+  });
+  await t("EDM: e-Fatura gönderimi UBL'i base64 içinde yollar", async () => {
+    const r = await edm.send(out);
+    assert.deepEqual(r, { uuid: base.uuid, invoiceNo: "EFT2026000000001", status: "PACKAGE - PROCESSING" });
+    const b = edmCalls.at(-1)!.body;
+    assert.match(b, /<RECEIVER xmlns="" vkn="9876543210" alias="urn:mail:defaultpk@alici.test"\/>/);
+    assert.match(b, /<EARCHIVE>false<\/EARCHIVE>/); assert.match(b, /<TO>urn:mail:defaultpk@alici.test<\/TO>/);
+    const content = text(b, "CONTENT")!;
+    assert.match(Buffer.from(content, "base64").toString("utf8"), /<cbc:UUID>11111111-2222-3333-4444-555555555555<\/cbc:UUID>/);
+  });
+  await t("EDM: e-Arşiv gönderiminde EARCHIVE=true, alıcı etiketi yok", async () => {
+    await edm.send(buildOut({ ...base, kind: "EARSIV" }));
+    const b = edmCalls.at(-1)!.body;
+    assert.match(b, /<EARCHIVE>true<\/EARCHIVE>/); assert.ok(!b.includes("<TO>")); assert.ok(!b.includes('<RECEIVER xmlns=""'));
+  });
+  await t("EDM: durum, PDF, yanıt, gelen faturalar", async () => {
+    assert.deepEqual(await edm.status(base.uuid), { state: "OK", text: "Başarıyla gönderildi", invoiceNo: "EFT2026000000001" });
+    const f = await edm.download(base.uuid, "EFATURA", "pdf", "OUT");
+    assert.equal(f.bytes.toString(), "%PDF-1.7 sahte"); assert.equal(f.fileName, "EFT2026000000001.pdf");
+    await edm.answer("in-9", true, null, "ABC2026000000007");
+    assert.match(edmCalls.at(-1)!.body, /<STATUS xmlns="">KABUL<\/STATUS><INVOICE xmlns="" TRXID="0" UUID="in-9" ID="ABC2026000000007"\/><CREATERETURNINVOICE xmlns="">false<\/CREATERETURNINVOICE>/);
+    const inc = await edm.listIncoming(new Date("2026-12-01"), new Date("2026-12-12"));
+    assert.equal(inc.length, 1); assert.equal(inc[0].senderName, "TEDARİKÇİ LTD"); assert.equal(inc[0].payable, 240); assert.equal(inc[0].profile, "TICARIFATURA");
+  });
+  await t("EDM: hatalı şifre okunur mesaj, şifre mesajda yok", async () => {
+    const bad = new EdmProvider({ ...edmCfg, username: "baska", password: "yanlis" }, edmHttp);
+    await assert.rejects(() => bad.testConnection(), (e) => e instanceof EInvoiceError && e.message === "EDM: Kullanıcı adı veya şifre hatalı" && !e.message.includes("yanlis"));
+  });
+  await t("XML yardımcıları: önekli ve öneksiz öğeler", () => {
+    assert.equal(text(`<a:X y="1">v&amp;w</a:X>`, "X"), "v&w");
+    assert.equal(blocks(`<INVOICE_STATUS/><INVOICE UUID="u"/>`, "INVOICE")[0].attrs.UUID, "u");
+  });
+  console.log(`\n${passed} test geçti`);
+}
+
+main().catch((e) => { console.error(e); process.exit(1); });
