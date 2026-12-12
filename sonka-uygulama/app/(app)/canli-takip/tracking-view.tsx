@@ -17,7 +17,7 @@ const ago = (at: string, now: number) => {
   if (m < 60) return `${m} dk önce`;
   const h = Math.floor(m / 60);
   if (h < 24) return `${h} saat önce`;
-  return new Date(at).toLocaleString("tr-TR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+  return new Date(at).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 };
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 

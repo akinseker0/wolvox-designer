@@ -11,7 +11,7 @@ const STATE = { RINGING: "Arıyor", DIALING: "Aranıyor", TALKING: "Görüşül�
 const TOPICS: [string, string][] = [["ARIZA", "Arıza"], ["RANDEVU", "Randevu"], ["FIYAT", "Fiyat sordu"], ["SIKAYET", "Şikayet"], ["ODEME", "Ödeme"], ["DIGER", "Bilgi / diğer"]];
 const SEEN = "santral.pencere.gorulen";
 const tl = (v: number) => v.toLocaleString("tr-TR", { style: "currency", currency: "TRY" });
-const day = (s: string) => new Date(s).toLocaleDateString("tr-TR");
+const day = (s: string) => new Date(s).toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" });
 const phone = (raw: string) => { const p = raw.replace(/^0+/, ""); return p.length === 10 ? `0${p.slice(0, 3)} ${p.slice(3, 6)} ${p.slice(6, 8)} ${p.slice(8)}` : raw; };
 
 /**
