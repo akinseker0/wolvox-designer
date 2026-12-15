@@ -5,6 +5,7 @@ import { PageHead, Card } from "@/components/ui";
 import { CustomerPick } from "@/components/customer-pick";
 import { n, isoDate } from "@/lib/format";
 import { turkcell, fromSources, fromOrder, buyerOf, asLines } from "@/lib/invoice";
+import { fromWaybills } from "@/lib/waybill";
 import { saveInvoiceDraft } from "@/app/actions/invoices";
 import { InvoiceForm, type InvoiceInit, type ExportInit } from "../invoice-form";
 import { invoiceFormRefs } from "@/lib/invoiceRead";
@@ -37,6 +38,13 @@ export default async function YeniFatura({ searchParams }: { searchParams: Promi
     const o = await db.invoice.findUnique({ where: { id: one("iade") } });
     if (!o || o.status !== "SENT" || o.type === "IADE") error = "İade edilecek fatura kesilmiş bir satış faturası olmalı.";
     else init = { customerId: o.customerId, buyerName: o.buyerName ?? "", buyerTaxNo: o.buyerTaxNo ?? "", buyerTaxOffice: o.buyerTaxOffice ?? "", buyerAddress: o.buyerAddress ?? "", type: "IADE", warehouseId: o.warehouseId, workOrderIds: [], lines: asLines(o.lines), currency: o.currency, fxRate: o.fxRate ? n(o.fxRate) : null, discountPct: o.discountPct ? n(o.discountPct) : null, discountAmount: o.discountAmount ? n(o.discountAmount) : null, refInvoiceId: o.id, refInvoiceNo: o.invoiceNo, refInvoiceDate: o.issuedAt ? isoDate(o.issuedAt) : null };
+  } else if (one("irsaliye")) {
+    // [MÜŞTERİ 9] irsaliyeden fatura: satırlar faturalanmamış irsaliye miktarı, stok tekrar düşmez
+    const r = await fromWaybills(one("irsaliye")!.split(",").filter(Boolean).slice(0, 50));
+    if ("error" in r) error = r.error ?? null;
+    else if (r.type !== "SATIS" && r.type !== "SATIS_IADE") error = "Alış irsaliyeleri alış faturasına aktarılır.";
+    else init = { customerId: r.customer!.id, ...buyerOf(r.customer!), type: r.type === "SATIS_IADE" ? "IADE" : "SATIS", workOrderIds: [], lines: r.lines, warehouseId: r.warehouseId,
+      currency: r.currency, fxRate: r.fxRate, note: `İrsaliye ${r.waybills.map((w) => w.docNo).join(", ")}` };
   } else if (one("siparis")) {
     const r = await fromOrder(one("siparis")!);
     if ("error" in r) error = r.error ?? null;

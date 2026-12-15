@@ -58,6 +58,8 @@ export const PERM_GROUPS: PermGroup[] = [
     { key: "orders.manage", label: "Satış siparişleri", desc: "Sipariş aç, faturaya / üretime aktar, avans al, kalan miktarı iptal et", S: true },
     { key: "orders.delete", label: "Satış siparişi sil" },
     { key: "pricelists.manage", label: "Fiyat listeleri", desc: "Müşteriye / gruba özel fiyat ve iskonto listeleri" },
+    { key: "waybills.manage", label: "İrsaliye ve sevkiyat", desc: "Satış, alış, iade ve depolar arası irsaliye; teslim kaydı; araçlar", S: true },
+    { key: "waybills.cancel", label: "İrsaliye iptal", desc: "Stok hareketi ters kayıtla geri alınır" },
     { key: "rentals.manage", label: "Kiralama sözleşmeleri", desc: "Oluştur, düzenle, uzat", S: true },
     { key: "rentals.close", label: "Kiralama: bitir / sil / tahsilat" },
     { key: "projects.manage", label: "Projeler", desc: "Proje aç; ürün/işçilik/masraf/taşeron ekle; tahsilat al" },

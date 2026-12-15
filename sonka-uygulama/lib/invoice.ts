@@ -3,6 +3,7 @@ import { db } from "./db";
 import { n } from "./format";
 import { invCalc, type InvLine, type InvDiscount } from "./invoiceCalc";
 import { addressLine } from "@/components/address";
+import { remainingQty } from "./order";
 
 /** Fatura (12-fatura.md). */
 export const INVOICE_STATUS: Record<string, string> = { DRAFT: "Taslak", SENT: "Kesildi", ERROR: "Hatalı", CANCELLED: "İptal" };
@@ -80,12 +81,13 @@ export async function fromOrder(orderId: string) {
   const o = await db.salesOrder.findUnique({ where: { id: orderId }, include: { lines: { orderBy: { sort: "asc" } }, customer: { include: { addresses: { where: { isPrimary: true }, take: 1 } } } } });
   if (!o) return { error: "Sipariş bulunamadı" as const };
   if (o.cancelledAt) return { error: "Sipariş iptal edilmiş" as const };
-  const left = (l: (typeof o.lines)[number]) => Math.max(0, Math.round((n(l.quantity) - n(l.cancelledQty) - n(l.invoicedQty)) * 1000) / 1000);
+  // irsaliyeyle sevk edilenler irsaliyeden faturalanır; burada yalnız henüz sevk edilmemiş kalan gelir
+  const left = (l: (typeof o.lines)[number]) => remainingQty(l);
   const lines: ILine[] = o.lines.filter((l) => left(l) > 0).map((l) => ({
     productId: l.productId, name: l.name, description: l.description, quantity: left(l), unit: l.unit, vatRate: l.vatRate, discountPct: n(l.discountPct),
     unitPrice: o.pricesIncludeVat ? net(n(l.unitPrice), l.vatRate) : n(l.unitPrice), source: `SO:${l.id}`,
   }));
-  if (!lines.length) return { error: "Siparişte faturalanacak miktar kalmadı" as const };
+  if (!lines.length) return { error: "Siparişte doğrudan faturalanacak (sevk edilmemiş) miktar kalmadı; irsaliyeyle gidenler Faturalanmamış irsaliyeler listesinden faturalanır" as const };
   // genel indirim: siparişte KDV dahil toplamdan düşülüyor; faturada KDV hariç tutar olarak, faturalanan payı kadar
   let discountAmount: number | null = null;
   const gd = n(o.generalDiscount);

@@ -1,6 +1,8 @@
 // [MÜŞTERİ 8c] Satış siparişi yardımcıları: durum, kalan miktar, stok ayırma ve fatura bağlantısı.
-// Fatura satırı kaynağı "SO:<siparişSatırıId>". Kesilen faturada miktar invoicedQty'ye eklenir, iptalde geri düşer.
-// Teslim edilen = max(irsaliye ile teslim, faturalanan). Kalan = miktar − iptal − teslim edilen.
+// Sevk iki yoldan olur: irsaliye (deliveredQty, stok irsaliyeden düşer) ya da irsaliyesiz doğrudan fatura
+// (fatura satırı kaynağı "SO:<siparişSatırıId>", invoiceShippedQty, stok faturadan düşer). Bir birim yalnız bir yoldan sevk edilir.
+// Sevk edilen = deliveredQty + invoiceShippedQty. Kalan = miktar − iptal − sevk edilen.
+// invoicedQty faturalanan toplamdır (doğrudan fatura + irsaliyeden kesilen fatura).
 import "server-only";
 import type { Prisma } from "@prisma/client";
 import { UserError } from "./action";
@@ -13,12 +15,15 @@ type DbLike = Pick<Tx, "salesOrderLine">;
 export const ORDER_STATUS: Record<string, string> = { ACIK: "Açık", KISMI: "Kısmi teslim", TAMAMLANDI: "Tamamlandı", IPTAL: "İptal" };
 export const ORDER_BADGE: Record<string, string> = { ACIK: "b-ASSIGNED", KISMI: "b-warn", TAMAMLANDI: "b-COMPLETED", IPTAL: "b-CANCELLED" };
 
-type QLineLike = { quantity: unknown; deliveredQty: unknown; invoicedQty: unknown; cancelledQty: unknown };
+type QLineLike = { quantity: unknown; deliveredQty: unknown; invoicedQty: unknown; cancelledQty: unknown; invoiceShippedQty: unknown };
 const r3 = (v: number) => Math.round(v * 1000) / 1000;
-export const doneQty = (l: QLineLike) => Math.max(n(l.deliveredQty as never), n(l.invoicedQty as never));
+/** Sevk edilen (irsaliye + irsaliyesiz fatura). */
+export const doneQty = (l: QLineLike) => r3(n(l.deliveredQty as never) + n(l.invoiceShippedQty as never));
 export const remainingQty = (l: QLineLike) => Math.max(0, r3(n(l.quantity as never) - n(l.cancelledQty as never) - doneQty(l)));
-/** Faturalanabilir kalan (teslim edilmiş ama faturalanmamış dahil). */
-export const toInvoiceQty = (l: QLineLike) => Math.max(0, r3(n(l.quantity as never) - n(l.cancelledQty as never) - n(l.invoicedQty as never)));
+/** Siparişten doğrudan faturalanabilir: henüz sevk edilmemiş kalan (irsaliyeyle gidenler irsaliyeden faturalanır). */
+export const toInvoiceQty = (l: QLineLike) => remainingQty(l);
+/** Henüz faturalanmamış toplam (sevk edilmiş + edilmemiş). */
+export const notInvoicedQty = (l: QLineLike) => Math.max(0, r3(n(l.quantity as never) - n(l.cancelledQty as never) - n(l.invoicedQty as never)));
 
 export function orderStatusOf(o: { cancelledAt: Date | null; lines: QLineLike[] }) {
   if (o.cancelledAt) return "IPTAL";
@@ -73,16 +78,24 @@ export async function assertOrderLines(tx: Tx | DbLike, lines: ILine[], customer
   }
 }
 
-/** Kesimde +1, iptalde −1: invoicedQty değişir, sipariş durumu ve stok ayırma yenilenir. */
+/** Kesimde +1, iptalde −1: doğrudan faturada invoicedQty ve invoiceShippedQty değişir, sipariş durumu ve stok ayırma yenilenir. */
 export async function applyOrderInvoice(tx: Tx, lines: ILine[], sign: 1 | -1, userId?: string | null) {
   const m = orderQtys(lines);
   if (!m.size) return;
+  await bumpOrderLines(tx, m, sign, { invoiced: true, shippedByInvoice: true }, userId);
+}
+
+/** Sipariş satırı sayaçlarını değiştirir (irsaliye: delivered; irsaliyeden fatura: invoiced). */
+export async function bumpOrderLines(tx: Tx, m: Map<string, number>, sign: 1 | -1, what: { delivered?: boolean; invoiced?: boolean; shippedByInvoice?: boolean }, userId?: string | null) {
   const orders = new Set<string>();
   for (const [id, q] of m) {
     const ol = await tx.salesOrderLine.findUnique({ where: { id } });
     if (!ol) continue;
-    const next = Math.max(0, r3(n(ol.invoicedQty) + sign * q));
-    await tx.salesOrderLine.update({ where: { id }, data: { invoicedQty: next } });
+    const data: Prisma.SalesOrderLineUpdateInput = {};
+    if (what.delivered) data.deliveredQty = Math.max(0, r3(n(ol.deliveredQty) + sign * q));
+    if (what.invoiced) data.invoicedQty = Math.max(0, r3(n(ol.invoicedQty) + sign * q));
+    if (what.shippedByInvoice) data.invoiceShippedQty = Math.max(0, r3(n(ol.invoiceShippedQty) + sign * q));
+    await tx.salesOrderLine.update({ where: { id }, data });
     orders.add(ol.orderId);
   }
   for (const o of orders) await refreshOrder(tx, o, userId);

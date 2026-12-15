@@ -60,14 +60,14 @@ export const GROUPS: Group[] = [
     key: "musteriler", title: "Müşteriler", desc: "Tüm müşteriler (partner müşterileri dahil); bağlı iş emirleri, satışlar, kiralamalar, projeler ve bakım hatırlatmaları da silinir", seq: ["customerNo", "orderNo", "saleNo", "contractNo"],
     count: () => db.customer.count(),
     preview: async () => {
-      const [c, a, w, s, r, p, m, l, q, t, am, cs, so] = await Promise.all([
+      const [c, a, w, s, r, p, m, l, q, t, am, cs, so, wb] = await Promise.all([
         db.customer.count(), db.customerAddress.count(), db.workOrder.count(), db.sale.count({ where: { customerId: { not: null } } }),
-        db.rentalContract.count(), db.project.count(), db.maintenanceReminder.count(), db.paymentLink.count(), db.quote.count({ where: { customerId: { not: null } } }), db.task.count({ where: { customerId: { not: null } } }), db.accountMovement.count(), db.cheque.count(), db.salesOrder.count(),
+        db.rentalContract.count(), db.project.count(), db.maintenanceReminder.count(), db.paymentLink.count(), db.quote.count({ where: { customerId: { not: null } } }), db.task.count({ where: { customerId: { not: null } } }), db.accountMovement.count(), db.cheque.count(), db.salesOrder.count(), db.waybill.count({ where: { customerId: { not: null } } }),
       ]);
       return {
         deleted: [
           { label: "Müşteri", count: c }, { label: "Adres", count: a }, { label: "İş emri", count: w }, { label: "Müşterili satış", count: s },
-          { label: "Satış siparişi", count: so }, { label: "Kiralama sözleşmesi", count: r }, { label: "Proje", count: p }, { label: "Bakım hatırlatması", count: m }, { label: "Ödeme bağlantısı", count: l }, { label: "Cari hareket", count: am }, { label: "Çek / senet", count: cs },
+          { label: "Satış siparişi", count: so }, { label: "İrsaliye", count: wb }, { label: "Kiralama sözleşmesi", count: r }, { label: "Proje", count: p }, { label: "Bakım hatırlatması", count: m }, { label: "Ödeme bağlantısı", count: l }, { label: "Cari hareket", count: am }, { label: "Çek / senet", count: cs },
         ],
         kept: [`${q} teklif, ${t} görev, faturalar ve arama kayıtları kalır; müşteri bağlantıları kaldırılır.`, "Perakende (müşterisiz) satışlar kalır.", KEPT_MONEY, PHOTOS],
       };
@@ -76,6 +76,9 @@ export const GROUPS: Group[] = [
       await deleteWorkOrders(tx);
       await deleteSales(tx, { customerId: { not: null } });
       await deleteOrders(tx);
+      // irsaliyeler cariye bağlı belge: satırları ve fotoğrafları cascade; stok hareketleri kalır
+      await tx.docSendLog.deleteMany({ where: { refType: "Waybill" } });
+      await tx.waybill.deleteMany({ where: { customerId: { not: null } } });
       await tx.priceList.deleteMany({ where: { customerId: { not: null } } });
       await tx.customer.updateMany({ where: { priceListId: { not: null } }, data: { priceListId: null } });
       await tx.rentalContract.deleteMany({});
@@ -111,13 +114,14 @@ export const GROUPS: Group[] = [
       const [p, lv, mv, ln, rc, pr] = await Promise.all([db.product.count(), db.stockLevel.count(), db.stockMovement.count(), db.partnerLoan.count(), db.recipe.count(), db.production.count()]);
       return {
         deleted: [{ label: "Ürün", count: p }, { label: "Stok seviyesi", count: lv }, { label: "Stok hareketi", count: mv }, { label: "Partner ödüncü", count: ln }, { label: "Reçete", count: rc }, { label: "Üretim fişi", count: pr }],
-        kept: ["Satış, teklif, iş emri ve proje satırları adlarıyla kalır; ürün bağlantıları kaldırılır.", "Kasa ve banka hareketleri değişmez."],
+        kept: ["Satış, teklif, sipariş, irsaliye, iş emri ve proje satırları adlarıyla kalır; ürün bağlantıları kaldırılır.", "Kasa ve banka hareketleri değişmez."],
       };
     },
     run: async (tx) => {
       await tx.saleLine.updateMany({ where: { productId: { not: null } }, data: { productId: null } });
       await tx.quoteLine.updateMany({ where: { productId: { not: null } }, data: { productId: null } });
       await tx.salesOrderLine.updateMany({ where: { productId: { not: null } }, data: { productId: null } });
+      await tx.waybillLine.updateMany({ where: { productId: { not: null } }, data: { productId: null } });
       await tx.stockReservation.deleteMany({});
       await tx.projectItem.updateMany({ where: { productId: { not: null } }, data: { productId: null } });
       await tx.partnerLoan.deleteMany({});

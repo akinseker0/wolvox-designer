@@ -19,7 +19,7 @@ export async function readDocShareToken(t: string): Promise<{ kind: DocKind; id:
   } catch { return null; }
 }
 
-export async function logSend(refType: "Quote" | "SalesOrder", refId: string, channel: "EPOSTA" | "WHATSAPP", to: string | null, status: "KAYIT" | "GONDERILDI" | "HATA", note: string | null, userId: string) {
+export async function logSend(refType: "Quote" | "SalesOrder" | "Waybill", refId: string, channel: "EPOSTA" | "WHATSAPP", to: string | null, status: "KAYIT" | "GONDERILDI" | "HATA", note: string | null, userId: string) {
   return db.docSendLog.create({ data: { refType, refId, channel, to, status, note, userId } });
 }
 

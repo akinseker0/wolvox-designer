@@ -9,6 +9,7 @@ import { audit } from "@/lib/audit";
 import { readInvLines, readInvHeader } from "@/lib/invoiceRead";
 import { invTotals, buyerOf } from "@/lib/invoice";
 import { writeInvoiceLines } from "@/lib/invoice-lines";
+import { checkWaybillLines } from "@/lib/waybill-core";
 import { PURCHASE_TYPES, PURCHASE_STOCK, isPurchaseType, postPurchaseCore, cancelPurchaseCore, duplicateSupplierNo, type PLine } from "@/lib/purchase";
 
 /** Çekirdekteki düz hataları kullanıcıya gösterilecek hataya çevirir. */
@@ -29,6 +30,8 @@ export async function savePurchase(fd: FormData) {
     const customerId = str(fd, "customerId");
     const c = customerId ? await db.customer.findFirst({ where: { id: customerId, deletedAt: null }, include: { addresses: { where: { isPrimary: true }, take: 1 } } }) : null;
     if (!c) throw new UserError("Cari seçin");
+    const wbErr = await checkWaybillLines(db, lines, { customerId: c.id, currency: head.currency, types: docType === "MASRAF" ? [] : [docType] });
+    if (wbErr) throw new UserError(wbErr);
     const issuedAt = parseDate(str(fd, "issuedAt"));
     if (!issuedAt) throw new UserError("Belge tarihini seçin");
     if (issuedAt.getTime() > Date.now() + 86400000) throw new UserError("Belge tarihi ileri bir gün olamaz");
@@ -76,7 +79,12 @@ export async function postPurchase(fd: FormData) {
       const dup = await duplicateSupplierNo(db, inv.customerId, inv.supplierInvoiceNo, id);
       if (dup) throw new UserError(`${inv.buyerName ?? "Bu cari"} için ${inv.supplierInvoiceNo} numaralı fatura zaten girilmiş (${dup.docNo ?? "taslak"})`);
     }
-    const docNo = await core(() => db.$transaction((tx) => postPurchaseCore(tx, id, { userId: me.id, updatePrice: str(fd, "updatePrice") === "on" })));
+    const docNo = await core(() => db.$transaction(async (tx) => {
+      const d = await tx.invoice.findUnique({ where: { id }, select: { lines: true, customerId: true, currency: true, docType: true } });
+      const wbErr = d ? await checkWaybillLines(tx, (Array.isArray(d.lines) ? d.lines : []) as PLine[], { customerId: d.customerId, currency: d.currency, types: d.docType === "MASRAF" ? [] : [d.docType ?? ""] }) : null;
+      if (wbErr) throw new UserError(wbErr);
+      return postPurchaseCore(tx, id, { userId: me.id, updatePrice: str(fd, "updatePrice") === "on" });
+    }));
     await audit(me, "UPDATE", "Invoice", { entityId: id, label: `${PURCHASE_TYPES[inv.docType]} işlendi · ${docNo}`, customerId: inv.customerId });
     return docNo;
   });

@@ -102,3 +102,36 @@ export async function orderPdf(id: string): Promise<{ buf: Buffer; no: string } 
   };
   return { buf: await renderPdf(spec), no: o.docNo };
 }
+
+/** [MÜŞTERİ 9a.4] İrsaliye çıktısı (sevk irsaliyesi). Resmi e-İrsaliye değildir; resmi belge entegratörden gelir. */
+export async function waybillPdf(id: string): Promise<{ buf: Buffer; no: string } | null> {
+  const w = await db.waybill.findUnique({ where: { id }, include: { lines: { orderBy: { sort: "asc" } }, customer: true, warehouse: { select: { name: true } }, toWarehouse: { select: { name: true } }, salesOrder: { select: { docNo: true } } } });
+  if (!w) return null;
+  const TITLE: Record<string, string> = { SATIS: "SEVK İRSALİYESİ", ALIS: "ALIŞ İRSALİYESİ", SATIS_IADE: "İADE İRSALİYESİ (GELEN)", ALIS_IADE: "İADE İRSALİYESİ", TRANSFER: "DEPOLAR ARASI SEVK İRSALİYESİ" };
+  const METHOD: Record<string, string> = { KENDI_ARAC: "Kendi aracımız", KARGO: "Kargo", NAKLIYECI: "Nakliyeci", MUSTERI: "Müşteri teslim aldı" };
+  const c = w.customer;
+  const ship = [
+    w.deliveryMethod ? METHOD[w.deliveryMethod] ?? w.deliveryMethod : "",
+    w.plate ? `Plaka: ${w.plate}${w.trailerPlate ? ` / dorse ${w.trailerPlate}` : ""}` : "",
+    w.driverName ? `Sürücü: ${w.driverName}${w.driverPhone ? ` (${showPhone(w.driverPhone)})` : ""}` : "",
+    w.cargoCompany ? `Kargo: ${w.cargoCompany}${w.cargoTrackNo ? `, takip no ${w.cargoTrackNo}` : ""}` : "",
+  ].filter(Boolean).join(" · ");
+  const spec: PdfSpec = {
+    title: TITLE[w.type] ?? "İRSALİYE",
+    banner: w.cancelledAt ? "İPTAL EDİLDİ" : null,
+    company: await companyBlock(),
+    meta: [["İrsaliye no", w.docNo], ["Düzenleme tarihi", day(w.date)], ...(w.shipDate ? [["Sevk tarihi", day(w.shipDate)] as [string, string]] : []), ...(w.salesOrder ? [["Sipariş no", w.salesOrder.docNo] as [string, string]] : []), ...(w.supplierDocNo ? [["Tedarikçi irsaliye no", w.supplierDocNo] as [string, string]] : [])],
+    toLabel: c ? "Sayın" : "Depo",
+    to: c
+      ? { name: c.name, lines: [w.shipAddress ? `Sevk adresi: ${w.shipAddress}` : "", showPhone(c.phone), [c.taxOffice, c.taxNumber ?? c.nationalId].filter(Boolean).length ? `Vergi dairesi / no: ${[c.taxOffice, c.taxNumber ?? c.nationalId].filter(Boolean).join(" / ")}` : ""].filter(Boolean) }
+      : { name: `${w.warehouse.name} → ${w.toWarehouse?.name ?? ""}`, lines: w.shipAddress ? [w.shipAddress] : [] },
+    cols: [{ h: "#", w: 5 }, { h: "Ürün", w: 55 }, { h: "Miktar", w: 15, align: "right" }, { h: "Seri / lot", w: 25 }],
+    rows: w.lines.map((l, i) => ({ cells: [String(i + 1), l.name, `${qty(n(l.quantity))} ${l.unit ?? ""}`.trim(), l.serials ?? ""] })),
+    totals: [["Toplam kalem", String(w.lines.length)]],
+    notesLabel: "Not",
+    notes: w.note,
+    sections: ship ? [{ label: "Sevk bilgisi", text: ship }] : [],
+    signatures: ["Teslim eden", "Teslim alan"],
+  };
+  return { buf: await renderPdf(spec), no: w.docNo };
+}

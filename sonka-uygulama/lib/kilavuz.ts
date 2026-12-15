@@ -174,6 +174,32 @@ export const GUIDE: GuideTopic[] = [
         "4. Fatura oluştur: kalan miktarlar faturaya gelir, parça parça faturalanabilir. Fatura kesilince sipariş Kısmi ya da Tamamlandı olur; fatura iptal edilirse miktarlar geri döner.",
         "5. Üret: reçetesi olan satırdan üretim emri açılır ve siparişe bağlanır.",
         "6. Kalan miktar satır bazında ya da tümüyle nedenle iptal edilebilir. Geciken siparişler ayrı sekmede listelenir.",
+        "7. İrsaliye kes: malı önce irsaliyeyle göndermek isterseniz sipariş ekranındaki düğmeyi kullanın. İrsaliyeyle giden miktarın faturası sonra irsaliyeden kesilir.",
+      ] },
+    ],
+  },
+  {
+    slug: "irsaliye", title: "İrsaliye ve sevkiyat", summary: "Satış, alış, iade ve depolar arası irsaliye, kısmi sevk, teslim kaydı, irsaliyeden fatura", perms: ["waybills.manage"], routes: ["/irsaliye", "/irsaliye/araclar"],
+    sections: [
+      { id: "kes", title: "İrsaliye kesme", text: [
+        "1. İrsaliye ve Sevkiyat > Yeni satış irsaliyesi (ya da alış, iade, depolar arası sevk). Cariyi seçin, depoyu ve satırları girin.",
+        "2. Siparişten: Sevk bekleyen siparişler sekmesinde 'İrsaliye kes'. Satırlar siparişin sevk edilmemiş kalanıyla gelir; göndermeyeceğiniz satırı 0 yapın. Kısmi sevk böyle yapılır.",
+        "3. Projeden: proje ekranında 'Sevk irsaliyesi'. Projede kullanılan ürünler belge olarak listelenir; stok projede düştüğü için irsaliye stoğa dokunmaz.",
+        "4. Kesince stok hemen hareket eder: satış ve alış iadesi depodan düşer, alış ve satış iadesi depoya girer, depolar arası sevk bir depodan çıkıp ötekine girer. Seri ya da lot takipli üründe numaralar yazılır.",
+        "5. Kesilen irsaliyenin satırları değişmez. Yanlışsa nedeniyle iptal edin; stok ve sipariş miktarları geri döner, sonra yeniden kesin.",
+      ] },
+      { id: "sevk", title: "Sevk bilgisi ve teslim", text: [
+        "Teslimat türü (kendi aracımız, kargo, nakliyeci, müşteri teslim aldı), plaka, dorse, sürücü, kargo firması ve takip numarası girilir. Kayıtlı araç seçilirse plaka ve sürücü araçtan dolar; araçlar İrsaliye ve Sevkiyat > Araçlar'da tutulur.",
+        "Teslim edildi: teslim tarihi ve teslim alan kişi yazılır, imzalı irsaliyenin fotoğrafı eklenebilir. Teslim bekleyenler ve teslim edilenler ayrı sekmelerdedir.",
+        "WhatsApp ile bildir: müşteriye malın yola çıktığı, kargo takip numarası ya da araç bilgisiyle yazılır.",
+      ] },
+      { id: "fatura", title: "İrsaliyeden fatura", text: [
+        "İrsaliye ekranında 'Fatura oluştur' ya da Faturalanmamış sekmesinde aynı carinin aynı türden irsaliyelerini işaretleyip 'Seçilenlerden fatura'.",
+        "Satış irsaliyesi satış faturasına, satış iadesi iade faturasına, alış irsaliyesi alış faturasına, alış iadesi alış iade faturasına aktarılır. Faturalanmış miktar irsaliyede görünür; parça parça faturalanabilir.",
+        "İrsaliyeden gelen satırlar stoğu tekrar hareket ettirmez. Faturası kesilmiş irsaliye iptal edilmez; önce faturayı iptal edin.",
+      ] },
+      { id: "e-irsaliye", title: "e-İrsaliye", text: [
+        "e-İrsaliye alanları hazırdır. Canlı gönderim entegratör hesabı bağlanınca açılacak; şimdilik 'e-İrsaliye (deneme)' resmi olmayan bir deneme numarası verir.",
       ] },
     ],
   },

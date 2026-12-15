@@ -255,5 +255,17 @@
 /siparisler?g=&q=a
 /siparisler/yeni
 /siparisler/yeni?customerId=:customer
+/irsaliye
+/irsaliye?g=bekleyen
+/irsaliye?g=urunler
+/irsaliye?g=teslim
+/irsaliye?g=faturasiz
+/irsaliye?g=&tur=SATIS&q=a
+/irsaliye/yeni
+/irsaliye/yeni?tur=ALIS
+/irsaliye/yeni?tur=TRANSFER
+/irsaliye/yeni?tur=SATIS&customerId=:customer
+/irsaliye/yeni?tur=ALIS&customerId=:customer
+/irsaliye/araclar
 /urunler/fiyat-listeleri
 /urunler/fiyat-listeleri?customerId=:customer

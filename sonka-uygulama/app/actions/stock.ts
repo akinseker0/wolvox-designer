@@ -155,7 +155,7 @@ export async function deleteWarehouse(fd: FormData) {
   const stock = await db.stockLevel.findFirst({ where: { warehouseId: w.id, NOT: { quantity: 0 } } });
   if (stock) return fail("İçinde stok olan depo silinemez");
   const usedBy = (await db.stockMovement.count({ where: { warehouseId: w.id } })) + (await db.recipe.count({ where: { warehouseId: w.id } })) + (await db.recipeLine.count({ where: { warehouseId: w.id } }))
-    + (await db.stockCount.count({ where: { warehouseId: w.id } }));
+    + (await db.stockCount.count({ where: { warehouseId: w.id } })) + (await db.waybill.count({ where: { OR: [{ warehouseId: w.id }, { toWarehouseId: w.id }] } }));
   if (usedBy) await db.warehouse.update({ where: { id: w.id }, data: { isActive: false } });
   else { await db.stockLevel.deleteMany({ where: { warehouseId: w.id } }); await db.productLocation.deleteMany({ where: { warehouseId: w.id } }); await db.warehouse.delete({ where: { id: w.id } }); }
   await audit(me, "DELETE", "Warehouse", { entityId: w.id, label: w.name });

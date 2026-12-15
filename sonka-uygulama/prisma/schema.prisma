@@ -210,6 +210,7 @@ model Customer {
   // [MÜŞTERİ 8a.1] karta bağlı fiyat listesi (Wolvox CARI.BLFIYATLISTE / STOK_FIYAT_LISTE), boşsa genel liste ya da kart fiyatı
   priceListId      String?
   salesOrders      SalesOrder[]
+  waybills         Waybill[]
 }
 
 // [WOLVOX] CARI_YETKILI: carideki yetkili kişiler
@@ -1150,6 +1151,8 @@ model Warehouse {
   recipeLines     RecipeLine[]
   productions     Production[]
   productionLines ProductionLine[]
+  waybillsFrom    Waybill[]         @relation("WaybillFrom")
+  waybillsTo      Waybill[]         @relation("WaybillTo")
 }
 
 // ürün × depo × sahip → miktar (eksiye düşebilir)
@@ -1358,6 +1361,7 @@ model SalesOrder {
   deliveryTerms    String?
   note             String?
   lines            SalesOrderLine[]
+  waybills         Waybill[]
   createdById      String?
   createdAt        DateTime         @default(now())
   updatedAt        DateTime         @default(now()) @updatedAt
@@ -1369,21 +1373,22 @@ model SalesOrder {
 }
 
 model SalesOrderLine {
-  id           String     @id @default(cuid())
-  orderId      String
-  order        SalesOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  sort         Int
-  productId    String?
-  name         String
-  description  String?
-  quantity     Decimal    @db.Decimal(14, 3)
-  unit         String?
-  unitPrice    Decimal    @db.Decimal(14, 4) // belge modunda (KDV dahil / hariç), belge para biriminde
-  vatRate      Int
-  discountPct  Decimal    @default(0) @db.Decimal(6, 2)
-  deliveredQty Decimal    @default(0) @db.Decimal(14, 3) // MIKTARI_TESLIM (irsaliye ya da doğrudan fatura)
-  invoicedQty  Decimal    @default(0) @db.Decimal(14, 3)
-  cancelledQty Decimal    @default(0) @db.Decimal(14, 3) // MIKTARI_IPTAL
+  id                String     @id @default(cuid())
+  orderId           String
+  order             SalesOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  sort              Int
+  productId         String?
+  name              String
+  description       String?
+  quantity          Decimal    @db.Decimal(14, 3)
+  unit              String?
+  unitPrice         Decimal    @db.Decimal(14, 4) // belge modunda (KDV dahil / hariç), belge para biriminde
+  vatRate           Int
+  discountPct       Decimal    @default(0) @db.Decimal(6, 2)
+  deliveredQty      Decimal    @default(0) @db.Decimal(14, 3) // MIKTARI_TESLIM: irsaliyeyle sevk edilen
+  invoicedQty       Decimal    @default(0) @db.Decimal(14, 3) // faturalanan (doğrudan + irsaliyeden)
+  invoiceShippedQty Decimal    @default(0) @db.Decimal(14, 3) // [MÜŞTERİ 9b] irsaliyesiz doğrudan faturayla sevk edilen (stok faturadan düştü)
+  cancelledQty      Decimal    @default(0) @db.Decimal(14, 3) // MIKTARI_IPTAL
 
   @@index([orderId])
 }
@@ -1498,6 +1503,7 @@ model Project {
   createdAt   DateTime            @default(now()) // [KOPYA]
   items       ProjectItem[]
   collections ProjectCollection[]
+  waybills    Waybill[]
 }
 
 model ProjectItem {
@@ -2448,4 +2454,107 @@ model DocSendLog {
   createdAt DateTime @default(now())
 
   @@index([refType, refId])
+}
+
+// [MÜŞTERİ 9a] Sevk aracı (Wolvox SERVIS_ARAC: PLAKA, DORSE_PLAKA, SOFOR_ADI, SOFOR_TEL)
+model Vehicle {
+  id           String    @id @default(cuid())
+  plate        String    @unique
+  trailerPlate String?
+  name         String?
+  driverName   String?
+  driverPhone  String?
+  isActive     Boolean   @default(true)
+  note         String?
+  createdAt    DateTime  @default(now())
+  waybills     Waybill[]
+}
+
+// [MÜŞTERİ 9b] İrsaliye (Wolvox IRSALIYE + IRSALIYEHR). Kesilince stok hareket eder (refType Waybill), iptalde ters kayıt.
+// type: SATIS | ALIS | SATIS_IADE | ALIS_IADE | TRANSFER. status: SEVK (sevk edildi) | TESLIM (teslim alındı) | IPTAL.
+// warehouseId: satış, alış iade ve transferde çıkan depo; alış ve satış iadede giren depo. Transferde giren toWarehouseId.
+model Waybill {
+  id             String         @id @default(cuid())
+  docNo          String         @unique
+  type           String
+  status         String         @default("SEVK")
+  customerId     String?
+  customer       Customer?      @relation(fields: [customerId], references: [id])
+  date           DateTime
+  shipDate       DateTime? // SEVK_TARIHI
+  warehouseId    String
+  warehouse      Warehouse      @relation("WaybillFrom", fields: [warehouseId], references: [id])
+  toWarehouseId  String?
+  toWarehouse    Warehouse?     @relation("WaybillTo", fields: [toWarehouseId], references: [id])
+  shipAddress    String? // SEVK_ADRESI (seçilen adresin kopyası)
+  deliveryMethod String? // KENDI_ARAC | KARGO | NAKLIYECI | MUSTERI
+  vehicleId      String?
+  vehicle        Vehicle?       @relation(fields: [vehicleId], references: [id], onDelete: SetNull)
+  plate          String? // SOFOR_ARAC_PLAKA (kopya)
+  trailerPlate   String? // DORSE_PLAKA
+  driverName     String? // SOFOR_ADI_SOYADI
+  driverPhone    String?
+  cargoCompany   String? // KARGO_FIRMASI
+  cargoTrackNo   String? // KARGO_NO
+  deliveredAt    DateTime?
+  receivedBy     String?
+  receivedNote   String?
+  salesOrderId   String?
+  salesOrder     SalesOrder?    @relation(fields: [salesOrderId], references: [id], onDelete: SetNull)
+  projectId      String?
+  project        Project?       @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  supplierDocNo  String? // alışta tedarikçinin irsaliye no
+  currency       String         @default("TRY")
+  fxRate         Decimal?       @db.Decimal(14, 6)
+  note           String?
+  // e-İrsaliye (Wolvox EIRSALIYE_DURUM / _GUID / _IRSALIYENO / _GOND_TARIHI); canlı gönderim bağlanmadı
+  einvStatus     String?
+  einvUuid       String?
+  einvNo         String?
+  einvSentAt     DateTime?
+  einvError      String?
+  cancelReason   String?
+  cancelledAt    DateTime?
+  createdById    String?
+  createdAt      DateTime       @default(now())
+  lines          WaybillLine[]
+  photos         WaybillPhoto[]
+
+  @@index([customerId])
+  @@index([type, status])
+  @@index([salesOrderId])
+  @@index([projectId])
+}
+
+model WaybillLine {
+  id               String  @id @default(cuid())
+  waybillId        String
+  waybill          Waybill @relation(fields: [waybillId], references: [id], onDelete: Cascade)
+  sort             Int
+  productId        String?
+  name             String
+  quantity         Decimal @db.Decimal(14, 3)
+  unit             String?
+  unitPrice        Decimal @default(0) @db.Decimal(14, 4) // KDV hariç, belge para biriminde (faturaya aktarılır)
+  vatRate          Int     @default(20)
+  discountPct      Decimal @default(0) @db.Decimal(6, 2)
+  salesOrderLineId String?
+  projectItemId    String? // projeye bağlı irsaliye: stok proje kaleminden düştü
+  serials          String? // seri / lot numaraları (virgülle)
+  invoicedQty      Decimal @default(0) @db.Decimal(14, 3)
+
+  @@index([waybillId])
+  @@index([salesOrderLineId])
+}
+
+model WaybillPhoto {
+  id        String   @id @default(cuid())
+  waybillId String
+  waybill   Waybill  @relation(fields: [waybillId], references: [id], onDelete: Cascade)
+  url       String
+  note      String?
+  userId    String?
+  createdAt DateTime @default(now())
+
+  @@index([waybillId])
 }

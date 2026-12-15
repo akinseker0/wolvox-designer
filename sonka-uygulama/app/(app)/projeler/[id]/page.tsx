@@ -38,6 +38,7 @@ export default async function Proje({ params, searchParams }: { params: Promise<
     <>
       <PageHead title={<>{p.code ? `${p.code} · ` : ""}{p.name}</>} sub={<><Link href={`/musteriler/${p.customer.id}`}>{p.customer.name}</Link> · {showPhone(p.customer.phone)} · {fmtDate(p.startDate)}{p.endDate ? ` – ${fmtDate(p.endDate)}` : ""} · <span className={`badge ${PROJECT_BADGE[p.status]}`}>{PROJECT_STATUS[p.status]}</span></>}>
         {can(me, "stock.manage") && p.status === "DEVAM" ? <Link className="btn" href={`/stok/rezervasyon?proje=${p.id}`}>Projeye stok ayır</Link> : null}
+        {can(me, "waybills.manage") && p.items.some((i) => (i.kind === "PRODUCT_SALE" || i.kind === "PRODUCT_USE") && i.productId) ? <Link className="btn" href={`/irsaliye/yeni?proje=${p.id}`}>Sevk irsaliyesi</Link> : null}
         <Link className="btn" href="/projeler">Projeler</Link>
       </PageHead>
       <div className="grid g4" style={{ marginBottom: 14 }}>
