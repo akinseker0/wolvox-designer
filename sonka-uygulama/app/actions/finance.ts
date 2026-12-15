@@ -6,7 +6,7 @@ import { attempt, done, fail, UserError } from "@/lib/action";
 import { audit } from "@/lib/audit";
 import { n, num, optStr, parseDate, str, tl } from "@/lib/format";
 import { cashMove } from "@/lib/ledger";
-import { copyRecurring, guessCategory } from "@/lib/incomeExpense";
+import { copyRecurring, duplicateFor, guessCategory } from "@/lib/incomeExpense";
 import { addDays, monthBounds, validMonth } from "@/lib/finance";
 
 type Tx = Prisma.TransactionClient;
@@ -235,6 +235,20 @@ export async function saveLedgerItem(fd: FormData) {
     } else categoryId = await guessCategory(kind, title);
     const vehicleId = optStr(fd, "vehicleId");
     if (vehicleId && !(await db.vehicle.findUnique({ where: { id: vehicleId }, select: { id: true } }))) throw new UserError("Araç bulunamadı");
+    const period0 = validMonth(str(fd, "period"));
+    // [ÜST ÜSTE BİNME] Aynı gider masraf faturası, banka / kasa fişi ya da personel kartından da girilmişse uyar
+    if (kind === "EXPENSE" && fd.get("notDuplicate") !== "on") {
+      const old = id ? await db.ledgerItem.findUnique({ where: { id }, select: { amount: true, period: true, categoryId: true } }) : null;
+      const changed = !old || Math.abs(n(old.amount) - amount) > 0.009 || old.period !== period0 || old.categoryId !== categoryId;
+      let dup = changed ? await duplicateFor({ id, title, amount, period: period0, categoryId }) : null;
+      const pid = optStr(fd, "projectId");
+      if (!dup && changed && pid) {
+        const items = await db.projectItem.findMany({ where: { projectId: pid, kind: { in: ["EXPENSE", "SUBCONTRACT"] } }, select: { title: true, quantity: true, unitPrice: true } });
+        const hit = items.find((i) => Math.abs(n(i.quantity) * n(i.unitPrice) - amount) <= 1);
+        if (hit) dup = `Seçilen projede aynı tutarda masraf / taşeron kalemi var: ${hit.title ?? ""}`;
+      }
+      if (dup) throw new UserError(`${dup}. Aynı giderse ikinci kez girmeyin; ayrı bir giderse "Ayrı bir gider, yine de kaydet" kutusunu işaretleyip tekrar kaydedin`);
+    }
     const data = { kind, title, amount, note: optStr(fd, "note"), category: optStr(fd, "category"), period: validMonth(str(fd, "period")), dueDate: parseDate(str(fd, "dueDate")), date: parseDate(str(fd, "date")), categoryId, vehicleId, recurring: fd.get("recurring") === "on", costCenterId: optStr(fd, "costCenterId"), projectId: optStr(fd, "projectId"), branchId: optStr(fd, "branchId"), staffUserId: optStr(fd, "staffUserId") };
     await db.$transaction(async (tx) => {
       if (id) {

@@ -162,6 +162,13 @@ export async function bookPosCommission(fd: FormData) {
     const rows = await posRows({ from, to }, pos.id);
     const due = r2(rows.reduce((s, r) => s + r.commission, 0));
     const tag = `${str(fd, "from")}..${str(fd, "to")}`;
+    // [ÜST ÜSTE BİNME] Daha önce işlenmiş, bu dönemle çakışan başka bir dönem varsa o günler iki kez yazılmasın
+    const others = await db.cashMovement.findMany({ where: { category: "POS_KOMISYON", refType: "PosDevice", refId: pos.id, docNo: { not: tag } }, select: { docNo: true, amount: true } });
+    const net = new Map<string, number>();
+    for (const o of others) if (o.docNo) net.set(o.docNo, (net.get(o.docNo) ?? 0) + n(o.amount));
+    const fromS = str(fd, "from"), toS = str(fd, "to");
+    const clash = [...net].find(([t, a]) => { const [f, e] = t.split(".."); return a < -0.009 && f && e && f <= toS && e >= fromS; });
+    if (clash) throw new UserError(`${clash[0].replace("..", " – ")} dönemi bu POS için zaten işlenmiş; çakışmayan günleri seçin`);
     const booked = await db.cashMovement.aggregate({ _sum: { amount: true }, where: { category: "POS_KOMISYON", refType: "PosDevice", refId: pos.id, docNo: tag } });
     const left = r2(due + n(booked._sum.amount));
     if (!(left > 0.009)) throw new UserError("Bu dönemin komisyonu zaten işlenmiş");
@@ -352,7 +359,8 @@ export async function savePosRate(fd: FormData) {
   const installments = Math.round(num(fd, "installments"));
   const commissionRate = num(fd, "commissionRate");
   const valorDays = Math.max(0, Math.round(optNum(fd, "valorDays") ?? 0));
-  if (!(installments >= 1 && installments <= 36)) return fail("Taksit sayısı 1 ile 36 arasında olmalı");
+  // Peşin (tek çekim) oranı ve valörü POS kartının kendisinde tutulur; burada yalnız taksitli oranlar
+  if (!(installments >= 2 && installments <= 36)) return fail("Taksit sayısı 2 ile 36 arasında olmalı; peşin oran POS bilgilerindedir");
   if (!(commissionRate >= 0 && commissionRate < 100)) return fail("Komisyon oranı 0 ile 100 arasında olmalı");
   const pos = await db.posDevice.findUnique({ where: { id: posDeviceId } });
   if (!pos) return fail("POS bulunamadı");

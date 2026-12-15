@@ -449,6 +449,7 @@ export const GUIDE: GuideTopic[] = [
       ] },
       { id: "rapor", title: "Raporlar", text: [
         "Gelir / gider raporu: günlük (ayın günleri), aylık (yılın ayları) ya da yıllık (son 5 yıl). Kalemler ve işlenmiş masraf faturaları KDV dahil sayılır; personel kartlarındaki maaş tahakkuku, prim, fazla mesai, personel masrafı ve SGK da Personel kategorisinde gider olarak gelir.",
+        "Banka / kasa fişiyle girilen gider, banka masrafı, komisyon ve faiz, POS komisyonu, kredi faizi ve kredi kartı faiz / masrafı da rapora kendiliğinden girer. Aynı gideri gelir-gider listesine ayrıca yazmayın: aynı ay aynı tutarda başka kayıt varsa kayıt sırasında uyarı çıkar, gerçekten ayrı bir giderse \"Ayrı bir gider, yine de kaydet\" işaretlenir. Raporda ve ay sayfasında \"Olası çift kayıt\" uyarısı görünür.",
         "Alt tablolar kategoriye ya da masraf merkezine göre kırılır; seçilen dönem önceki dönemle (önceki ay / önceki yıl) ve gider bütçesiyle yan yana gösterilir. Excel düğmesiyle indirilir.",
         "Kâr / Zarar ve Teknisyen performansı sayfaları iş ve satış kârını verir.",
       ] },

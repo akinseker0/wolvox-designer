@@ -38,7 +38,7 @@ export default async function GelirGiderRapor({ searchParams }: { searchParams: 
 
   return (
     <>
-      <PageHead title="Gelir / gider raporu" sub="Gelir / gider defterindeki kalemler ve işlenmiş masraf faturaları (KDV dahil, TL). İş ve satış kârı Kâr / Zarar ekranındadır."><Link className="btn" href={qs({}).replace("/rapor?", "/rapor/excel?")}>Excel</Link></PageHead>
+      <PageHead title="Gelir / gider raporu" sub="İşletme giderleri ve iş dışı gelirler: gelir / gider listesi, işlenmiş masraf faturaları (KDV dahil), banka / kasa fişiyle girilen masraf, komisyon ve faiz, personel kartlarındaki maaş ve SGK (TL). İş, satış ve proje kârı burada yoktur; onlar Kâr / Zarar ve proje ekranlarındadır."><Link className="btn" href={qs({}).replace("/rapor?", "/rapor/excel?")}>Excel</Link></PageHead>
       <SubTabs items={finTabs(u)} active="/finans/gelir-gider" />
       <div className="inline" style={{ marginBottom: 12, flexWrap: "wrap" }}>
         <Link className={`btn sm ${donem === "gun" ? "primary" : ""}`} href={qs({ donem: "gun" })}>Günlük</Link>
@@ -54,6 +54,7 @@ export default async function GelirGiderRapor({ searchParams }: { searchParams: 
         <Link className="btn sm" href="/finans/gelir-gider/butce">Bütçe</Link>
         <Link className="btn sm" href="/finans/gelir-gider/kategoriler">Kategoriler</Link>
       </div>
+      {r.duplicates.length ? <div className="warnbox"><b>Olası çift kayıt ({r.duplicates.length}):</b> {r.duplicates.slice(0, 8).map((x, i) => <span key={i}>{i ? " · " : " "}{x.period} <Link href={x.a.href}>{x.a.title}</Link> {tl(x.a.amount)}{x.b ? <> ↔ <Link href={x.b.href}>{x.b.title}</Link></> : <> (personel kartlarından da maaş yazılmış)</>}</span>)}{r.duplicates.length > 8 ? " …" : ""}. Aynı gider iki yerden girildiyse biri silinmeli; ayrı giderse yok sayın.</div> : null}
       <div className="grid g3" style={{ marginBottom: 14 }}>
         <Stat color="green" label="Gelir" value={tl(r.totals.income)} />
         <Stat color="red" label="Gider" value={tl(r.totals.expense)} />

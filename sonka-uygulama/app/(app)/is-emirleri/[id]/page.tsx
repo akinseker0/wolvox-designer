@@ -41,7 +41,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
     where: { id },
     include: {
       customer: { include: { partner: true, notes: { orderBy: { createdAt: "desc" }, include: { author: true } } } },
-      address: true, customerDevice: true, service: true, maintenanceContract: { select: { id: true, contractNo: true, title: true } }, technician: true, seller: true, createdBy: true, partner: true,
+      address: true, customerDevice: true, service: true, maintenanceContract: { select: { id: true, contractNo: true, title: true, amount: true } }, technician: true, seller: true, createdBy: true, partner: true,
       receivedBy: { select: { name: true } }, deliveredBy: { select: { name: true } },
       items: { orderBy: { id: "asc" } }, photos: { orderBy: { createdAt: "asc" } },
       payments: { orderBy: { createdAt: "asc" }, include: { createdBy: true } },
@@ -150,7 +150,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
             <div>Talep türü</div><div>{REQUEST_TYPE[wo.requestType] ?? wo.requestType} · <Badge kind={PRIORITY_BADGE[wo.priority] || undefined}>{PRIORITY[wo.priority]} öncelik</Badge>{wo.underWarranty ? <> <Badge kind="COMPLETED">Garanti kapsamında</Badge></> : null}</div>
             <div>İş açıklaması</div><div>{wo.description ?? "—"}</div>
             {wo.faultText ? <><div>Bildirilen arıza</div><div>{wo.faultText}</div></> : null}
-            {wo.maintenanceContract ? <><div>Bakım sözleşmesi</div><div>{can(u, "maintenance.manage") ? <Link href={`/periyodik-bakim/sozlesmeler/${wo.maintenanceContract.id}`}>{wo.maintenanceContract.contractNo}</Link> : wo.maintenanceContract.contractNo}{wo.maintenanceContract.title ? ` · ${wo.maintenanceContract.title}` : ""}</div></> : null}
+            {wo.maintenanceContract ? <><div>Bakım sözleşmesi</div><div>{can(u, "maintenance.manage") ? <Link href={`/periyodik-bakim/sozlesmeler/${wo.maintenanceContract.id}`}>{wo.maintenanceContract.contractNo}</Link> : wo.maintenanceContract.contractNo}{wo.maintenanceContract.title ? ` · ${wo.maintenanceContract.title}` : ""}{Number(wo.maintenanceContract.amount) > 0 ? <div className="small muted">Sözleşme bedeli cariye sözleşmeden yazılır; sözleşmeye dahil bakım için bu işe ayrıca ücret girmeyin, yalnız sözleşme dışı parça / işçiliği ekleyin.</div> : null}</div></> : null}
             <div>Teknisyen</div><div>{wo.technician?.name ?? "Atanmamış (merkez)"}</div>
             <div>Satıcı</div><div>{wo.seller ? `${wo.seller.name}${wo.sellerFee ? ` · prim ${tl(wo.sellerFee)}` : ""}` : "—"}</div>
             <div>Kaydı açan</div><div>{wo.createdBy.name} · {d(wo.createdAt)}</div>

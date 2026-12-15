@@ -48,6 +48,24 @@ export async function assertProjectLines(tx: DbLike, lines: ILine[], customerId:
   }
   const other = await invoicedElsewhere(tx, [...itemIds.map((x) => `PRJ:${x}`), ...billIds.map((x) => `HK:${x}`)], exceptId);
   if (other) throw new UserError(`Bu proje satırı ${other.invoice.docNo ?? other.invoice.invoiceNo ?? "başka bir"} faturasında kesildi; önce o faturayı iptal edin`);
+  // [ÜST ÜSTE BİNME] Bir proje ya kalemleriyle ya hakedişleriyle faturalanır; ikisi ayrı faturalarda da karışmaz
+  for (const pid of projects) {
+    const mode = await billingMode(tx, pid, exceptId);
+    if (mode === "HK" && itemIds.length && (await tx.projectItem.count({ where: { id: { in: itemIds }, projectId: pid } }))) throw new UserError("Bu proje hakedişle faturalanıyor; kalemleri ayrıca faturalanamaz");
+    if (mode === "PRJ" && billIds.length && (await tx.projectProgressBill.count({ where: { id: { in: billIds }, projectId: pid } }))) throw new UserError("Bu projenin kalemleri faturalandı; hakedişi ayrıca faturalanamaz");
+  }
+}
+
+/** Projenin daha önce nasıl faturalandığı: "PRJ" kalemlerle, "HK" hakedişle, null henüz faturalanmadı */
+export async function billingMode(tx: DbLike, projectId: string, exceptId?: string | null): Promise<"PRJ" | "HK" | null> {
+  const active = { status: { in: ["SENT", "ERROR"] as ("SENT" | "ERROR")[] }, ...(exceptId ? { id: { not: exceptId } } : {}) };
+  const [items, bills] = await Promise.all([
+    tx.projectItem.findMany({ where: { projectId }, select: { id: true } }),
+    tx.projectProgressBill.findMany({ where: { projectId }, select: { id: true } }),
+  ]);
+  if (bills.length && (await tx.invoiceLine.count({ where: { source: { in: bills.map((b) => `HK:${b.id}`) }, invoice: active } }))) return "HK";
+  if (items.length && (await tx.invoiceLine.count({ where: { source: { in: items.map((i) => `PRJ:${i.id}`) }, invoice: active } }))) return "PRJ";
+  return null;
 }
 
 /** Kesimde hakedişe fatura bağlanır, iptalde çözülür. */
@@ -69,11 +87,13 @@ export async function fromProject(projectId: string, billId?: string | null) {
     if (!b) return { error: "Hakediş bulunamadı" as const };
     if (b.status !== "ONAYLI") return { error: "Önce hakedişi onaylayın" as const };
     if (await invoicedElsewhere(db, [`HK:${b.id}`])) return { error: "Bu hakediş faturalandı" as const };
+    if ((await billingMode(db, projectId)) === "PRJ") return { error: "Bu projenin kalemleri faturalandı; hakediş ayrıca faturalanamaz" as const };
     const amount = billNet(b);
     if (!(amount > 0)) return { error: "Hakedişin net tutarı sıfır" as const };
     const lines: ILine[] = [{ productId: null, name: `${p.name} · Hakediş ${b.billNo}`, quantity: 1, unit: "Adet", unitPrice: net(amount, 20), vatRate: 20, discountPct: 0, source: `HK:${b.id}` }];
     return { project: p, customer: p.customer, lines, note: `Proje ${p.code ?? p.name} · Hakediş ${b.billNo}` };
   }
+  if ((await billingMode(db, projectId)) === "HK") return { error: "Bu proje hakedişle faturalanıyor; kalemleri ayrıca faturalanamaz" as const };
   const done = new Set((await db.invoiceLine.findMany({ where: { source: { in: p.items.map((i) => `PRJ:${i.id}`) }, invoice: { status: { in: ["SENT", "ERROR"] } } }, select: { source: true } })).map((l) => l.source));
   const left = p.items.filter((i) => !done.has(`PRJ:${i.id}`) && n(i.unitPrice) > 0);
   if (!left.length) return { error: "Projede faturalanmamış satılan ürün ya da işçilik geliri kalmadı" as const };

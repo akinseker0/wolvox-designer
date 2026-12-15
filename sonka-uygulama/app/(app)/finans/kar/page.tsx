@@ -20,7 +20,7 @@ export default async function Kar({ searchParams }: { searchParams: Promise<{ ba
   );
   return (
     <>
-      <PageHead title="Kâr / Zarar" sub="Yapılan işler ve mağaza satışları. Partner işinde ciro = firma hakedişi, ürün partner malı olduğundan maliyet düşülmez. Kâr = ciro − ürün alış maliyeti − dış servis gideri − teknisyen hakedişi − satıcı primi. Garanti kapsamındaki parçanın maliyeti de düşülür. Tarih işin/satışın yapıldığı gün.">
+      <PageHead title="Kâr / Zarar" sub="Yapılan işler ve mağaza satışları. Partner işinde ciro = firma hakedişi, ürün partner malı olduğundan maliyet düşülmez. Kâr = ciro − ürün alış maliyeti − dış servis gideri − teknisyen hakedişi − satıcı primi. Garanti kapsamındaki parçanın maliyeti de düşülür. Tarih işin/satışın yapıldığı gün. Kira, fatura, personel maaşı, banka masrafı gibi işletme giderleri burada yoktur; onlar Gelir / gider raporundadır.">
         {can(u, "finance.export") ? <a className="btn" href={`/finans/kar/disa-aktar?bas=${r.bas}&bit=${r.bit}`}>Excel&apos;e aktar</a> : null}
       </PageHead>
       <SubTabs items={finTabs(u)} active="/finans/kar" />

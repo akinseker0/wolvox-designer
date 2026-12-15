@@ -57,7 +57,8 @@ export async function toAccountAmount(
 
 /** Komisyon ve valör: taksit tanımı varsa o, yoksa peşin oran */
 export function posTerms(pos: { commissionRate: unknown; valorDays: number; rates?: { installments: number; commissionRate: unknown; valorDays: number }[] }, installments = 1) {
-  const r = pos.rates?.find((x) => x.installments === installments);
+  // Peşin oran tek yerde: POS kartı (eski 1 taksit tanımı yok sayılır)
+  const r = installments > 1 ? pos.rates?.find((x) => x.installments === installments) : undefined;
   if (r) return { rate: n(r.commissionRate as never), valorDays: r.valorDays };
   return { rate: n(pos.commissionRate as never), valorDays: pos.valorDays };
 }

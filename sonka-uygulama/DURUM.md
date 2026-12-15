@@ -223,6 +223,16 @@ entegrasyon veya bazı işlemler henüz bağlı değil · **Yok** = henüz yazı
 - **Taslak / eksik:** personel maaş / SGK gideri personel kartına bağlı değil (bölüm 13). Raporda iş / satış kârı yok (Kâr / Zarar ekranında).
 - Test: yerel demoda adından kategori tahmini (Ofis kirası → Kira, Faiz geliri), iki projeye %50 + %30 dağıtım ve proje sayfasında pay, %120 reddedildi, bütçe kaydı ve negatif tutar reddi, önceki aydan bütçe kopyası, tekrarlanan kalemin kategori ve tarihle aktarımı, kategori ekleme / aynı ad reddi / silme, otomatik açılma ayarı, fiş görseli yükleme, günlük / aylık / yıllık rapor, masraf merkezi kırılımı ve Excel.
 
+## Üst üste binme kontrolü (müşteri istekleri sonu, 2026-12-15)
+- Gelir / gider raporu artık şunları da sayar: banka / kasa fişiyle girilen gider, banka masrafı, komisyon, faiz (gelir ve gider), POS komisyonu, kredi faizi ve dosya masrafı, kredi kartı faiz / masrafı (kaynak BANKA, kategori "Banka masrafı ve faiz"; GIDER fişi açıklamasından kategori tahmin edilir) ve personel kartı maliyetleri.
+- Gelir-gider listesine gider girerken aynı ay aynı tutarda (±1 TL) masraf faturası, banka / kasa fişi ya da aynı adlı kalem varsa, Personel kategorisinde kalem girilirken personel kartlarından maaş yazılmışsa ya da seçilen projede aynı tutarda masraf / taşeron kalemi varsa kayıt durur; "Ayrı bir gider, yine de kaydet" işaretlenirse kaydedilir. Ay sayfası ve rapor "Olası çift kayıt" uyarısı gösterir.
+- POS komisyonu: işlenmiş bir dönemle çakışan dönem (örn. 1–15 sonra 1–31) reddedilir. Peşin oran yalnız POS kartında; taksit oranı 2–36 (eski 1 taksit tanımı yok sayılır).
+- Kredi kartı ekstre aktarımı elle girilmiş aynı gün (±1) aynı tutarlı hareketi atlar.
+- Proje faturası: bir proje ya kalemleriyle ya hakedişleriyle faturalanır; biri kesildiyse öteki engellenir.
+- Bakım sözleşmesine bağlı iş emrinde, sözleşme bedeli cariye ayrıca yazıldığı için ücret girilmemesi uyarısı.
+- Araç deposunun plakası Araçlar listesinden önerilir. Kâr / Zarar ve Gelir / gider raporu neyi kapsadıklarını yazar. Personel kartı hak formunda prim / masraf / maaş tekrarına karşı not.
+- Açık kalanlar (kullanıcı kararı ya da büyük iş): banka ekstre aktarımında POS'un brüt çekimi ile valör günü gelen net tutar eşleşmez; cari tahsilat Alacaklar listesindeki işi kapatmaz; yalnız hakedişle faturalanan projede gelir kalemi yoksa cariye borç yazılmaz; proje masraf kalemi gelir-gider raporuna girmez (proje kârı ay sayfasında ayrı); dövizde USD ve diğer kurlar ayrı tablolarda; zimmet stoktan düşmez.
+
 ## Personel (müşteri isteği 13, 2026-12-15)
 - Yeni menü **Personel** (yetkiler: hr.view görür, hr.manage kart/izin/zimmet/departman, hr.salary maaş ve ödemeler). Şema `0030_personel.sql`: Department, Employee, EmployeeSalary, EmployeeMovement, LeaveRecord, AssetAssignment.
 - Personel kartı: sicil, departman, görev, şube, giriş hesabı (kullanıcıya bağlanırsa hakedişleri de görünür), iletişim, acil durum kişisi, giriş/çıkış tarihi, banka, IBAN (TR + 24 hane kontrolü), yıllık izin hakkı ve devreden izin, özlük belgeleri (dosya eki).

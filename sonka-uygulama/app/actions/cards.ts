@@ -134,7 +134,7 @@ export async function deleteCardTransaction(fd: FormData) {
 export async function importCardStatement(fd: FormData) {
   const me = await requirePerm("finance.allCash");
   const back = optStr(fd, "back") ?? undefined;
-  let added = 0, skipped = 0, bad = 0, payments = 0;
+  let added = 0, skipped = 0, bad = 0, payments = 0, manual = 0;
   await attempt(async () => {
     const card = await cardOf(str(fd, "cardId"));
     let lines: string[];
@@ -154,6 +154,8 @@ export async function importCardStatement(fd: FormData) {
         const key = `${day}|${amount}|${desc}`;
         if (await tx.cardTransaction.findFirst({ where: { bankAccountId: card.id, importKey: key } })) { skipped++; continue; }
         const date = moveDate(day);
+        // [ÜST ÜSTE BİNME] Elle girilmiş aynı gün, aynı tutarlı hareket (taksitli harcamanın satırı dahil) tekrar eklenmez
+        if (await tx.cardTransaction.findFirst({ where: { bankAccountId: card.id, importKey: null, kind: amount > 0 ? { in: ["HARCAMA", "FAIZ_MASRAF"] } : "IADE", OR: [{ amount: { gte: Math.abs(amount) - 0.01, lte: Math.abs(amount) + 0.01 } }, { amount: { gte: -Math.abs(amount) - 0.01, lte: -Math.abs(amount) + 0.01 } }], date: { gte: new Date(+date - 86400000), lte: new Date(+date + 86400000) } } })) { manual++; continue; }
         const st = statementOf(card, date);
         await tx.cardTransaction.create({ data: { bankAccountId: card.id, date, kind: amount > 0 ? "HARCAMA" : "IADE", amount, statementMonth: st.month, dueDate: st.due, merchant: desc || null, importKey: key, note: "Ekstreden aktarıldı", createdById: me.id } });
         added++;
@@ -161,5 +163,5 @@ export async function importCardStatement(fd: FormData) {
     }, { timeout: 60_000 });
     await audit(me, "CREATE", "CardTransaction", { entityId: card.id, label: `${card.name} ekstre aktarımı: ${added} satır` });
   });
-  return done(`${added} satır eklendi${skipped ? `, ${skipped} satır zaten kayıtlıydı` : ""}${payments ? `, ${payments} ödeme satırı atlandı (ödemeyi Borç öde formundan girin)` : ""}${bad ? `, ${bad} satır okunamadı` : ""}`, back);
+  return done(`${added} satır eklendi${skipped ? `, ${skipped} satır zaten kayıtlıydı` : ""}${manual ? `, ${manual} satır elle girilmiş harcamayla eşleşti ve atlandı` : ""}${payments ? `, ${payments} ödeme satırı atlandı (ödemeyi Borç öde formundan girin)` : ""}${bad ? `, ${bad} satır okunamadı` : ""}`, back);
 }

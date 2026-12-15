@@ -9,7 +9,7 @@ import { PageHead, Card, SubTabs, Stat, Table, Empty } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { TagSelects } from "@/components/fis-form";
 import { copyRecurringItems, deleteLedgerItem, saveLedgerItem, toggleLedgerPaid } from "@/app/actions/finance";
-import { ledgerCategories, ledgerEntries } from "@/lib/incomeExpense";
+import { findDuplicates, ledgerCategories, ledgerEntries } from "@/lib/incomeExpense";
 
 const EXP_SUGGEST = ["İşyeri kirası", "Elektrik", "Su", "Doğalgaz", "İnternet", "Telefon", "Bağ-Kur", "SGK primi", "Muhasebe", "Yakıt", "Araç kirası", "Ek maaş", "Vergi"];
 const INC_SUGGEST = ["Kira geliri", "Teşvik", "Faiz geliri", "Diğer gelir"];
@@ -37,6 +37,8 @@ export default async function GelirGider({ searchParams }: { searchParams: Promi
   const masraf = entries.filter((e) => e.source === "MASRAF");
   const masrafSum = Math.round(masraf.reduce((s, e) => s + e.amount, 0) * 100) / 100;
   const staffSum = Math.round(entries.filter((e) => e.source === "PERSONEL").reduce((s, e) => s + e.amount, 0) * 100) / 100;
+  const bankSum = Math.round(entries.filter((e) => e.source === "BANKA").reduce((s, e) => s + (e.kind === "EXPENSE" ? e.amount : -e.amount), 0) * 100) / 100;
+  const dups = findDuplicates(entries);
   const have = new Set(items.map((x) => `${x.kind}|${x.title}`));
   const toCopy = prevRecurring.filter((x) => !have.has(`${x.kind}|${x.title}`)).length;
   const exp = items.filter((x) => x.kind === "EXPENSE"), inc = items.filter((x) => x.kind === "INCOME");
@@ -68,6 +70,7 @@ export default async function GelirGider({ searchParams }: { searchParams: Promi
         </>
       ) : null}
       <label className="chk wide"><input type="checkbox" name="recurring" defaultChecked={item?.recurring} /> Her ay tekrarlanır (sonraki aya tek tıkla aktarılır)</label>
+      {kind === "EXPENSE" ? <label className="chk wide"><input type="checkbox" name="notDuplicate" /> Ayrı bir gider, yine de kaydet <span className="small muted">(aynı tutarda masraf faturası, banka fişi ya da personel maaşı varsa önce uyarılır)</span></label> : null}
       <div className="wide"><Submit className="primary">Kaydet</Submit></div>
     </form>
   );
@@ -130,12 +133,14 @@ export default async function GelirGider({ searchParams }: { searchParams: Promi
         <Stat color="red" label="− Giderler" value={tl(sum(exp))} />
         <Stat color={left < 0 ? "orange" : "purple"} label="= Ay sonu bize kalan" value={tl(left)} />
       </div>
+      {dups.length ? <div className="warnbox"><b>Olası çift kayıt ({dups.length}):</b> {dups.slice(0, 5).map((x, i) => <span key={i}>{i ? " · " : " "}<Link href={x.a.href}>{x.a.title}</Link> {tl(x.a.amount)}{x.b ? <> ↔ <Link href={x.b.href}>{x.b.title}</Link></> : null} ({x.reason.toLocaleLowerCase("tr-TR")})</span>)}{dups.length > 5 ? " …" : ""}. Aynı gider ise birini silin; ayrı giderse bu uyarıyı yok sayın.</div> : null}
       <Card title="Giderler / borçlar" right={<span className="small">Toplam {tl(sum(exp))} · ödenmemiş {tl(unpaid(exp))}</span>}>
         <ItemTable list={exp} kind="EXPENSE" />
         <details style={{ marginTop: 10 }}><summary>Gider / borç ekle</summary><ItemForm kind="EXPENSE" /></details>
       </Card>
       {masraf.length ? <p className="small muted">Bu ay {masraf.length} masraf faturası işlendi ({tl(masrafSum)}, KDV dahil); bunlar cariye borç olarak yazıldığı için yukarıdaki kalana katılmaz, gelir / gider raporunda giderlere dahildir. <Link href="/fatura/alis?tur=MASRAF">Masraf faturaları</Link></p> : null}
       {staffSum ? <p className="small muted">Bu ay personel kartlarına {tl(staffSum)} maaş, prim, mesai, masraf ve SGK yazıldı; gelir / gider raporunda Personel giderine dahildir. <Link href={`/personel/rapor?ay=${month}`}>Personel raporu</Link></p> : null}
+      {bankSum ? <p className="small muted">Bu ay banka / kasa fişiyle {tl(bankSum)} net masraf, komisyon ve faiz girildi (POS komisyonu, kredi faizi dahil); kasadan zaten düştüğü için yukarıya katılmaz, gelir / gider raporunda giderlere dahildir. <Link href={`/finans/banka-masraf`}>Banka masrafları</Link></p> : null}
       <Card title="Diğer gelirler / alacaklar" right={<span className="small">Toplam {tl(sum(inc))} · bekleyen {tl(unpaid(inc))}</span>}>
         <ItemTable list={inc} kind="INCOME" />
         <details style={{ marginTop: 10 }}><summary>Gelir / alacak ekle</summary><ItemForm kind="INCOME" /></details>

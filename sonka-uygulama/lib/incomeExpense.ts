@@ -5,6 +5,10 @@ import { db } from "./db";
 import { n } from "./format";
 import { monthBounds } from "./finance";
 import { totalsOf } from "./invoice";
+import { CATEGORY_LABEL } from "./bank-labels";
+
+/** Gelir / gider raporuna giren banka / kasa fişi kategorileri */
+export const BANK_COST = ["GIDER", "MASRAF", "KOMISYON", "FAIZ_GIDER", "FAIZ_GELIR", "POS_KOMISYON", "KREDI_FAIZ", "KREDI_MASRAF"] as const;
 
 type Tx = Prisma.TransactionClient;
 
@@ -24,6 +28,7 @@ export const DEFAULT_CATEGORIES: { kind: "EXPENSE" | "INCOME"; name: string; wor
   { kind: "EXPENSE", name: "Vergi ve SGK", words: ["vergi", "sgk", "bağ-kur", "bagkur", "stopaj", "harç"] },
   { kind: "EXPENSE", name: "Muhasebe ve danışmanlık", words: ["muhasebe", "müşavir", "danışman", "avukat", "noter"] },
   { kind: "EXPENSE", name: "Kargo ve nakliye", words: ["kargo", "nakliye", "kurye"] },
+  { kind: "EXPENSE", name: "Banka masrafı ve faiz", words: ["banka masraf", "komisyon", "faiz gideri", "pos komisyon", "kart aidat"] },
   { kind: "EXPENSE", name: "Diğer gider", words: [] },
   { kind: "INCOME", name: "Kira geliri", words: ["kira"] },
   { kind: "INCOME", name: "Faiz geliri", words: ["faiz", "mevduat"] },
@@ -93,7 +98,7 @@ export async function copyRecurring(month: string, tx: Tx | typeof db = db) {
 // ───────── Rapor verisi ─────────
 export type Entry = {
   kind: "EXPENSE" | "INCOME"; amount: number; day: Date; period: string; categoryId: string | null; category: string;
-  costCenterId: string | null; costCenter: string | null; source: "LEDGER" | "MASRAF" | "PERSONEL"; title: string; href: string;
+  costCenterId: string | null; costCenter: string | null; source: "LEDGER" | "MASRAF" | "PERSONEL" | "BANKA"; title: string; href: string; id?: string;
 };
 
 const ym = (d: Date) => new Date(d.getTime() + 3 * 3600_000).toISOString().slice(0, 7);
@@ -101,7 +106,7 @@ const ym = (d: Date) => new Date(d.getTime() + 3 * 3600_000).toISOString().slice
 /** Ay aralığındaki gelir-gider defteri kalemleri, işlenmiş masraf faturaları (KDV dahil, TL) ve personel kartlarındaki maliyet hareketleri (maaş tahakkuku, prim, ek ödeme, fazla mesai, masraf, SGK). */
 export async function ledgerEntries(fromMonth: string, toMonth: string): Promise<Entry[]> {
   const from = monthBounds(fromMonth).from, to = monthBounds(toMonth).to;
-  const [items, invoices, cats, centers, staff] = await Promise.all([
+  const [items, invoices, cats, centers, staff, bankMoves, cardFees, incCats] = await Promise.all([
     db.ledgerItem.findMany({ where: { period: { gte: fromMonth, lte: toMonth } }, include: { ledgerCategory: { select: { name: true } }, costCenter: { select: { name: true } } } }),
     db.invoice.findMany({
       where: { direction: "GELEN", docType: "MASRAF", status: "SENT", issuedAt: { gte: from, lt: to } },
@@ -110,14 +115,25 @@ export async function ledgerEntries(fromMonth: string, toMonth: string): Promise
     ledgerCategories("EXPENSE", false),
     db.costCenter.findMany({ select: { id: true, name: true } }),
     db.employeeMovement.findMany({ where: { period: { gte: fromMonth, lte: toMonth }, type: { in: [...ACCRUAL_TYPES] } }, include: { employee: { select: { id: true, firstName: true, lastName: true } } } }),
+    // Banka / kasa fişiyle girilen gider, masraf, komisyon, faiz; POS komisyonu; kredi faizi ve masrafı (geri alınan fişin IADE satırı aynı kategoriyle tutarı sıfırlar)
+    db.cashMovement.findMany({ where: { category: { in: [...BANK_COST] }, createdAt: { gte: from, lt: to }, OR: [{ refType: null }, { refType: { not: "LedgerItem" } }] }, select: { id: true, amount: true, category: true, note: true, createdAt: true, currency: true, fxRate: true, costCenterId: true, bankAccountId: true, cashboxId: true } }),
+    db.cardTransaction.findMany({ where: { kind: "FAIZ_MASRAF", date: { gte: from, lt: to } }, select: { id: true, amount: true, date: true, note: true, merchant: true, costCenterId: true, bankAccountId: true } }),
+    ledgerCategories("INCOME", false),
   ]);
   const cname = new Map(centers.map((c) => [c.id, c.name]));
   const byName = new Map(cats.map((c) => [c.name.toLocaleLowerCase("tr-TR"), c]));
+  const incByName = new Map(incCats.map((c) => [c.name.toLocaleLowerCase("tr-TR"), c]));
+  const bankCat = byName.get("banka masrafı ve faiz");
+  const guessByWords = (text: string) => {
+    const t = text.toLocaleLowerCase("tr-TR");
+    const hit = DEFAULT_CATEGORIES.find((c) => c.kind === "EXPENSE" && c.words.some((w) => t.includes(w)));
+    return hit ? byName.get(hit.name.toLocaleLowerCase("tr-TR")) : undefined;
+  };
   return [
     ...items.map((x) => ({
       kind: (x.kind === "INCOME" ? "INCOME" : "EXPENSE") as Entry["kind"], amount: n(x.amount), day: ledgerDay(x), period: x.period,
       categoryId: x.categoryId, category: x.ledgerCategory?.name ?? UNCAT, costCenterId: x.costCenterId, costCenter: x.costCenter?.name ?? null,
-      source: "LEDGER" as const, title: x.title, href: `/finans/gelir-gider/${x.id}`,
+      source: "LEDGER" as const, title: x.title, href: `/finans/gelir-gider/${x.id}`, id: x.id,
     })),
     ...invoices.map((v) => {
       const t = totalsOf(v.totals).total * (v.currency !== "TRY" && v.fxRate ? n(v.fxRate) : 1);
@@ -137,7 +153,65 @@ export async function ledgerEntries(fromMonth: string, toMonth: string): Promise
         source: "PERSONEL" as const, title: `${MOVE_TYPES[m.type]?.label ?? m.type} · ${fullName(m.employee)}`, href: `/personel/${m.employee.id}`,
       };
     }),
+    ...bankMoves.map((m) => {
+      const income = m.category === "FAIZ_GELIR";
+      const amt = n(m.amount) * (m.currency && m.fxRate ? n(m.fxRate) : 1);
+      const c = income ? incByName.get("faiz geliri") : m.category === "GIDER" ? guessByWords(m.note ?? "") ?? byName.get("diğer gider") : bankCat;
+      return {
+        kind: (income ? "INCOME" : "EXPENSE") as Entry["kind"], amount: Math.round((income ? amt : -amt) * 100) / 100, day: m.createdAt, period: ym(m.createdAt),
+        categoryId: c?.id ?? null, category: c?.name ?? (income ? "Faiz geliri" : "Banka masrafı ve faiz"), costCenterId: m.costCenterId, costCenter: m.costCenterId ? cname.get(m.costCenterId) ?? null : null,
+        source: "BANKA" as const, title: (() => { const l = CATEGORY_LABEL[m.category ?? ""] ?? m.category ?? ""; return m.note ? (m.note.startsWith(l) ? m.note : `${l} · ${m.note}`) : l; })(),
+        href: m.bankAccountId ? `/finans/kasalar/banka/${m.bankAccountId}` : `/finans/kasalar/${m.cashboxId}`, id: m.id,
+      };
+    }),
+    ...cardFees.map((t) => ({
+      kind: "EXPENSE" as const, amount: n(t.amount), day: t.date, period: ym(t.date),
+      categoryId: bankCat?.id ?? null, category: bankCat?.name ?? "Banka masrafı ve faiz", costCenterId: t.costCenterId, costCenter: t.costCenterId ? cname.get(t.costCenterId) ?? null : null,
+      source: "BANKA" as const, title: `Kredi kartı faiz / masraf${t.note || t.merchant ? ` · ${t.note ?? t.merchant}` : ""}`, href: `/finans/kredi-kartlari/${t.bankAccountId}`, id: t.id,
+    })),
   ];
+}
+
+// ───────── Üst üste binme: aynı giderin iki yerden girilmesi ─────────
+export type Duplicate = { period: string; a: Entry; b: Entry | null; reason: string };
+const SOURCE_LABEL: Record<Entry["source"], string> = { LEDGER: "gelir-gider listesi", MASRAF: "masraf faturası", PERSONEL: "personel kartı", BANKA: "banka / kasa fişi" };
+const normTitle = (t: string) => t.toLocaleLowerCase("tr-TR").replace(/\s+/g, " ").trim();
+
+/** Gelir-gider listesindeki bir gider kalemiyle aynı dönemde aynı tutarda (±1 TL) başka kaynaktan gelen gider; ya da
+ *  Personel kategorisindeki kalem varken personel kartlarından da maaş yazılmış olması. */
+export function findDuplicates(entries: Entry[]): Duplicate[] {
+  const out: Duplicate[] = [];
+  const exp = entries.filter((e) => e.kind === "EXPENSE");
+  const ledger = exp.filter((e) => e.source === "LEDGER");
+  const seen = new Set<string>();
+  for (const a of ledger) {
+    for (const b of exp) {
+      if (a === b || b.period !== a.period || Math.abs(a.amount - b.amount) > 1) continue;
+      if (b.source === "PERSONEL") continue;
+      if (b.source === "LEDGER" && normTitle(b.title) !== normTitle(a.title)) continue;
+      const key = [a.id, b.id ?? b.href].sort().join("|");
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push({ period: a.period, a, b, reason: `Aynı tutar ${b.source === "LEDGER" ? "aynı adla iki kez" : `${SOURCE_LABEL[b.source]} olarak da`} girilmiş` });
+    }
+  }
+  const staffPeriods = new Set(exp.filter((e) => e.source === "PERSONEL").map((e) => e.period));
+  for (const a of ledger) {
+    if (staffPeriods.has(a.period) && a.category.toLocaleLowerCase("tr-TR") === "personel") out.push({ period: a.period, a, b: null, reason: "Bu ay personel kartlarından da maaş / prim yazılmış; Personel kategorisindeki bu kalem iki kez sayılıyor olabilir" });
+  }
+  return out.sort((x, y) => y.period.localeCompare(x.period));
+}
+
+/** Yeni ya da tutarı değişen gider kalemi için olası tekrar (kayıttan önce uyarı) */
+export async function duplicateFor(item: { id?: string | null; title: string; amount: number; period: string; categoryId: string | null }) {
+  const entries = await ledgerEntries(item.period, item.period);
+  const cat = item.categoryId ? (await db.ledgerCategory.findUnique({ where: { id: item.categoryId }, select: { name: true } }))?.name ?? "" : "";
+  const probe: Entry = { kind: "EXPENSE", amount: item.amount, day: new Date(), period: item.period, categoryId: item.categoryId, category: cat || UNCAT, costCenterId: null, costCenter: null, source: "LEDGER", title: item.title, href: "", id: "__yeni__" };
+  const others = entries.filter((e) => !(e.source === "LEDGER" && e.id === item.id));
+  const d = findDuplicates([probe, ...others]).find((x) => x.a === probe || x.b === probe);
+  if (!d) return null;
+  const other = d.a === probe ? d.b : d.a;
+  return other ? `${d.reason}: ${other.title}` : d.reason;
 }
 
 /** shiftMonth("2026-12", -1) → "2026-11" */
@@ -230,5 +304,6 @@ export async function incomeExpenseReport(p: { donem: Donem; ay: string; yil: nu
   }
   const breakdown = [...br.values()].map((b) => ({ ...b, cur: r2(b.cur), prev: r2(b.prev) })).sort((a, b) => (a.kind === b.kind ? b.cur - a.cur : a.kind === "INCOME" ? -1 : 1));
   const sum = (k: "income" | "expense" | "net") => r2(rows.reduce((a, r) => a + r[k], 0));
-  return { rows, breakdown, title, prevTitle, totals: { income: sum("income"), expense: sum("expense"), net: sum("net") } };
+  const duplicates = findDuplicates(entries.filter(inCur));
+  return { rows, breakdown, title, prevTitle, duplicates, totals: { income: sum("income"), expense: sum("expense"), net: sum("net") } };
 }

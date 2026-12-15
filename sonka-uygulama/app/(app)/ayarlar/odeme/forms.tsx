@@ -89,7 +89,7 @@ export function PosRates({ p }: { p: PosDevice & { rates: PosRate[] } }) {
       ) : null}
       <form action={savePosRate} className="form-grid" style={{ marginTop: 10 }}>
         <input type="hidden" name="posDeviceId" value={p.id} />
-        <F label="Taksit sayısı"><input name="installments" type="number" min="1" max="36" required /></F>
+        <F label="Taksit sayısı"><input name="installments" type="number" min="2" max="36" required /></F>
         <F label="Komisyon (%)"><input name="commissionRate" type="number" step="0.01" min="0" max="99" required /></F>
         <F label="Valör (gün)"><input name="valorDays" type="number" min="0" defaultValue={0} /></F>
         <div className="wide"><Submit className="primary">Oranı kaydet</Submit></div>

@@ -123,6 +123,7 @@ export default async function PersonelKart({ params }: { params: Promise<{ id: s
                 <label className="f">Tarih<input name="date" type="date" defaultValue={today} /></label>
                 <label className="f">Dönem (ay)<input name="period" type="month" defaultValue={month} /></label>
                 <label className="f wide">Açıklama<input name="note" maxLength={200} /></label>
+                <p className="small muted wide">İş ve satış primleri Hakedişler&apos;den kendiliğinden gelir; burada tekrar girmeyin. Fişi masraf faturası olarak işlenen harcamayı da burada masraf diye yazmayın. Buraya yazılan maaş ve SGK gelir / gider raporuna girer; gelir-gider listesine ayrıca yazmayın.</p>
                 <div className="wide"><Submit className="primary">Ekle</Submit></div>
               </form>
             </details>
