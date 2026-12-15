@@ -3,6 +3,7 @@
 // Kart borcu yalnız CardTransaction ile değişir. Borç ödemesinde para kasadan / bankadan CashMovement ile çıkar; geri almada ters hareket yazılır.
 import { randomUUID } from "node:crypto";
 import { db } from "@/lib/db";
+import { guessCategory } from "@/lib/incomeExpense";
 import { requirePerm } from "@/lib/auth";
 import { attempt, done, UserError } from "@/lib/action";
 import { audit } from "@/lib/audit";
@@ -39,13 +40,15 @@ export async function addCardTransaction(fd: FormData) {
     const first = statementOf(card, date);
     const groupNo = count > 1 || kind === "HARCAMA" ? randomUUID() : null;
     const sign = kind === "IADE" ? -1 : 1;
+    const cardCategoryId = kind === "HARCAMA" && bool(fd, "asExpense") ? await guessCategory("EXPENSE", `${merchant ?? ""} ${category ?? ""}`) : null;
     await db.$transaction(async (tx) => {
       let ledgerItemId: string | null = null;
       if (kind === "HARCAMA" && bool(fd, "asExpense")) {
         const li = await tx.ledgerItem.create({
           data: {
             kind: "EXPENSE", title: merchant ?? "Kredi kartı harcaması", amount: total, category, note: `${card.name} kartından${count > 1 ? `, ${count} taksit` : ""}${note ? ` · ${note}` : ""}`,
-            period: isoDate(date).slice(0, 7), paid: true, settledAt: date, source: `card:${card.id}`, ...tags,
+            period: isoDate(date).slice(0, 7), paid: true, settledAt: date, date, source: `card:${card.id}`, ...tags,
+            categoryId: cardCategoryId,
           },
         });
         ledgerItemId = li.id;

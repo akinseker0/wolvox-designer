@@ -1,0 +1,78 @@
+import Link from "next/link";
+import { requirePerm } from "@/lib/auth";
+import { tl } from "@/lib/format";
+import { finTabs, monthKey, validMonth } from "@/lib/finance";
+import { incomeExpenseReport, LEDGER_KIND, type Donem, type Grup } from "@/lib/incomeExpense";
+import { PageHead, Card, SubTabs, Stat, Table, Empty } from "@/components/ui";
+
+const pct = (cur: number, prev: number) => (prev > 0.009 ? `${cur >= prev ? "+" : ""}${Math.round(((cur - prev) / prev) * 100)}%` : cur > 0.009 ? "yeni" : "—");
+
+/** [MÜŞTERİ 12c.1-7] Gelir / gider raporu: günlük, aylık, yıllık; kategori ya da masraf merkezi kırılımı, önceki dönem ve bütçe karşılaştırması. */
+export default async function GelirGiderRapor({ searchParams }: { searchParams: Promise<{ donem?: string; ay?: string; yil?: string; grup?: string }> }) {
+  const u = await requirePerm("finance.incomeExpense");
+  const sp = await searchParams;
+  const donem: Donem = sp.donem === "gun" || sp.donem === "yil" ? sp.donem : "ay";
+  const ay = validMonth(sp.ay);
+  const yil = /^\d{4}$/.test(sp.yil ?? "") ? Number(sp.yil) : Number(monthKey().slice(0, 4));
+  const grup: Grup = sp.grup === "merkez" ? "merkez" : "kategori";
+  const r = await incomeExpenseReport({ donem, ay, yil, grup });
+  const qs = (o: Record<string, string | number>) => `/finans/gelir-gider/rapor?${new URLSearchParams(Object.entries({ donem, ay, yil: String(yil), grup, ...o }).map(([k, v]) => [k, String(v)])).toString()}`;
+  const shiftAy = (k: number) => { const [y, m] = ay.split("-").map(Number); const d = new Date(Date.UTC(y, m - 1 + k, 1)); return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`; };
+  const exp = r.breakdown.filter((b) => b.kind === "EXPENSE"), inc = r.breakdown.filter((b) => b.kind === "INCOME");
+  const anyBudget = exp.some((b) => b.budget != null);
+  const sumB = (a: typeof exp, k: "cur" | "prev") => a.reduce((s, b) => s + b[k], 0);
+  const budgetTotal = exp.reduce((s, b) => s + (b.budget ?? 0), 0);
+
+  const Break = ({ list, kind }: { list: typeof exp; kind: "EXPENSE" | "INCOME" }) => list.length === 0 ? <Empty>Bu dönemde {LEDGER_KIND[kind].toLocaleLowerCase("tr-TR")} yok.</Empty> : (
+    <Table head={[grup === "kategori" ? "Kategori" : "Masraf merkezi", <span key="c" className="r">{r.title}</span>, <span key="p" className="r">{r.prevTitle}</span>, <span key="d" className="r">Değişim</span>, ...(kind === "EXPENSE" && anyBudget ? [<span key="b" className="r">Bütçe</span>, <span key="f" className="r">Bütçe farkı</span>] : [])]}
+      foot={<tr><td><b>Toplam</b></td><td className="r"><b>{tl(sumB(list, "cur"))}</b></td><td className="r">{tl(sumB(list, "prev"))}</td><td className="r">{pct(sumB(list, "cur"), sumB(list, "prev"))}</td>{kind === "EXPENSE" && anyBudget ? <><td className="r">{tl(budgetTotal)}</td><td className={`r ${sumB(list, "cur") > budgetTotal ? "neg" : ""}`}>{tl(budgetTotal - sumB(list, "cur"))}</td></> : null}</tr>}>
+      {list.map((b) => (
+        <tr key={b.key}>
+          <td>{b.label}</td><td className="r">{tl(b.cur)}</td><td className="r muted">{tl(b.prev)}</td>
+          <td className={`r ${kind === "EXPENSE" ? (b.cur > b.prev ? "neg" : "") : b.cur < b.prev ? "neg" : ""}`}>{pct(b.cur, b.prev)}</td>
+          {kind === "EXPENSE" && anyBudget ? <><td className="r">{b.budget != null ? tl(b.budget) : "—"}</td><td className={`r ${b.budget != null && b.cur > b.budget ? "neg" : ""}`}>{b.budget != null ? tl(b.budget - b.cur) : "—"}</td></> : null}
+        </tr>
+      ))}
+    </Table>
+  );
+
+  return (
+    <>
+      <PageHead title="Gelir / gider raporu" sub="Gelir / gider defterindeki kalemler ve işlenmiş masraf faturaları (KDV dahil, TL). İş ve satış kârı Kâr / Zarar ekranındadır."><Link className="btn" href={qs({}).replace("/rapor?", "/rapor/excel?")}>Excel</Link></PageHead>
+      <SubTabs items={finTabs(u)} active="/finans/gelir-gider" />
+      <div className="inline" style={{ marginBottom: 12, flexWrap: "wrap" }}>
+        <Link className={`btn sm ${donem === "gun" ? "primary" : ""}`} href={qs({ donem: "gun" })}>Günlük</Link>
+        <Link className={`btn sm ${donem === "ay" ? "primary" : ""}`} href={qs({ donem: "ay" })}>Aylık</Link>
+        <Link className={`btn sm ${donem === "yil" ? "primary" : ""}`} href={qs({ donem: "yil" })}>Yıllık</Link>
+        <span className="muted">·</span>
+        {donem === "gun"
+          ? <><Link className="btn sm" href={qs({ ay: shiftAy(-1) })}>‹</Link><b>{r.title}</b><Link className="btn sm" href={qs({ ay: shiftAy(1) })}>›</Link></>
+          : <><Link className="btn sm" href={qs({ yil: yil - 1 })}>‹</Link><b>{donem === "yil" ? `${yil - 4} – ${yil}` : yil}</b><Link className="btn sm" href={qs({ yil: yil + 1 })}>›</Link></>}
+        <span className="muted">·</span>
+        <Link className={`btn sm ${grup === "kategori" ? "primary" : ""}`} href={qs({ grup: "kategori" })}>Kategoriye göre</Link>
+        <Link className={`btn sm ${grup === "merkez" ? "primary" : ""}`} href={qs({ grup: "merkez" })}>Masraf merkezine göre</Link>
+        <Link className="btn sm" href="/finans/gelir-gider/butce">Bütçe</Link>
+        <Link className="btn sm" href="/finans/gelir-gider/kategoriler">Kategoriler</Link>
+      </div>
+      <div className="grid g3" style={{ marginBottom: 14 }}>
+        <Stat color="green" label="Gelir" value={tl(r.totals.income)} />
+        <Stat color="red" label="Gider" value={tl(r.totals.expense)} />
+        <Stat color={r.totals.net < 0 ? "orange" : "purple"} label="Fark" value={tl(r.totals.net)} />
+      </div>
+      <Card title={donem === "gun" ? "Gün gün" : donem === "ay" ? "Ay ay" : "Yıl yıl"}>
+        <Table head={["Dönem", <span key="i" className="r">Gelir</span>, <span key="e" className="r">Gider</span>, <span key="n" className="r">Fark</span>]}
+          foot={<tr><td><b>Toplam</b></td><td className="r"><b>{tl(r.totals.income)}</b></td><td className="r"><b>{tl(r.totals.expense)}</b></td><td className={`r ${r.totals.net < 0 ? "neg" : ""}`}><b>{tl(r.totals.net)}</b></td></tr>}>
+          {r.rows.filter((x) => donem !== "gun" || x.income || x.expense).map((x) => (
+            <tr key={x.key}>
+              <td>{donem === "ay" ? <Link href={`/finans/gelir-gider?ay=${x.key}`}>{x.label}</Link> : x.label}</td>
+              <td className="r">{tl(x.income)}</td><td className="r">{tl(x.expense)}</td><td className={`r ${x.net < 0 ? "neg" : ""}`}>{tl(x.net)}</td>
+            </tr>
+          ))}
+        </Table>
+        {donem === "gun" && r.rows.every((x) => !x.income && !x.expense) ? <Empty>Bu ay kayıt yok.</Empty> : null}
+      </Card>
+      <Card title={`Giderler · ${r.title} ile ${r.prevTitle}`}><Break list={exp} kind="EXPENSE" /></Card>
+      <Card title={`Gelirler · ${r.title} ile ${r.prevTitle}`}><Break list={inc} kind="INCOME" /></Card>
+    </>
+  );
+}

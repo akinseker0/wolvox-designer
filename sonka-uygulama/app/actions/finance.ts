@@ -6,6 +6,7 @@ import { attempt, done, fail, UserError } from "@/lib/action";
 import { audit } from "@/lib/audit";
 import { n, num, optStr, parseDate, str, tl } from "@/lib/format";
 import { cashMove } from "@/lib/ledger";
+import { copyRecurring, guessCategory } from "@/lib/incomeExpense";
 import { addDays, monthBounds, validMonth } from "@/lib/finance";
 
 type Tx = Prisma.TransactionClient;
@@ -226,12 +227,23 @@ export async function saveLedgerItem(fd: FormData) {
   await attempt(async () => {
     if (!title) throw new UserError("Kalem adını yazın");
     if (!(amount > 0)) throw new UserError("Tutar girin");
-    const data = { kind, title, amount, note: optStr(fd, "note"), category: optStr(fd, "category"), period: validMonth(str(fd, "period")), dueDate: parseDate(str(fd, "dueDate")), recurring: fd.get("recurring") === "on", costCenterId: optStr(fd, "costCenterId"), projectId: optStr(fd, "projectId"), branchId: optStr(fd, "branchId"), staffUserId: optStr(fd, "staffUserId") };
+    // [MÜŞTERİ 12a.1-2, 12b.5] Kategori (seçilmezse kalem adından tahmin), harcama tarihi ve araç
+    let categoryId = optStr(fd, "categoryId");
+    if (categoryId) {
+      const c = await db.ledgerCategory.findUnique({ where: { id: categoryId } });
+      if (!c || c.kind !== kind) throw new UserError("Kategori seçin");
+    } else categoryId = await guessCategory(kind, title);
+    const vehicleId = optStr(fd, "vehicleId");
+    if (vehicleId && !(await db.vehicle.findUnique({ where: { id: vehicleId }, select: { id: true } }))) throw new UserError("Araç bulunamadı");
+    const data = { kind, title, amount, note: optStr(fd, "note"), category: optStr(fd, "category"), period: validMonth(str(fd, "period")), dueDate: parseDate(str(fd, "dueDate")), date: parseDate(str(fd, "date")), categoryId, vehicleId, recurring: fd.get("recurring") === "on", costCenterId: optStr(fd, "costCenterId"), projectId: optStr(fd, "projectId"), branchId: optStr(fd, "branchId"), staffUserId: optStr(fd, "staffUserId") };
     await db.$transaction(async (tx) => {
       if (id) {
-        const old = await tx.ledgerItem.findUniqueOrThrow({ where: { id } });
+        const old = await tx.ledgerItem.findUniqueOrThrow({ where: { id }, include: { allocations: true } });
         if (old.paid && Math.abs(n(old.amount) - amount) > 0.009) throw new UserError("Ödenmiş kalemin tutarı değiştirilemez; önce ödemeyi geri alın");
+        if (old.kind !== kind && old.allocations.length) throw new UserError("Projelere dağıtılmış kalemin türü değiştirilemez");
         await tx.ledgerItem.update({ where: { id }, data });
+        // tutar değiştiyse proje payları yeniden hesaplanır
+        for (const a of old.allocations) await tx.ledgerAllocation.update({ where: { id: a.id }, data: { amount: r2((amount * n(a.pct)) / 100) } });
       } else {
         const item = await tx.ledgerItem.create({ data });
         if (fd.get("paid") === "on") {
@@ -280,21 +292,11 @@ export async function deleteLedgerItem(fd: FormData) {
   return done("Silindi");
 }
 
-/** Önceki ayın "her ay tekrarlanır" kalemlerini bu aya kopyala (aynı adlı kalem varsa atla) */
+/** Önceki ayın "her ay tekrarlanır" kalemlerini bu aya kopyala (aynı adlı kalem varsa atla); kategori, etiket, araç ve proje dağıtımı da gelir */
 export async function copyRecurringItems(fd: FormData) {
   const me = await requirePerm("finance.incomeExpense");
   const month = validMonth(str(fd, "month"));
-  const prev = monthBounds(month).prev;
-  const src = await db.ledgerItem.findMany({ where: { period: prev, recurring: true } });
-  const existing = new Set((await db.ledgerItem.findMany({ where: { period: month }, select: { title: true, kind: true } })).map((x) => `${x.kind}|${x.title}`));
-  let k = 0;
-  for (const x of src) {
-    if (existing.has(`${x.kind}|${x.title}`)) continue;
-    const due = x.dueDate ? new Date(x.dueDate) : null;
-    if (due) due.setMonth(due.getMonth() + 1);
-    await db.ledgerItem.create({ data: { kind: x.kind, title: x.title, amount: x.amount, note: x.note, category: x.category, period: month, dueDate: due, recurring: true } });
-    k++;
-  }
+  const k = await db.$transaction((tx) => copyRecurring(month, tx));
   await audit(me, "CREATE", "LedgerItem", { label: `${k} tekrarlanan kalem ${month} ayına aktarıldı` });
   return done(k ? `${k} kalem bu aya aktarıldı` : "Aktarılacak kalem yok");
 }

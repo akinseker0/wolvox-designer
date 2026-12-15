@@ -13,6 +13,7 @@ import { expireLinks } from "./pay/core";
 import { audit } from "./audit";
 import { cardSummaries } from "./cards";
 import { sendPush } from "./push";
+import { copyRecurring } from "./incomeExpense";
 
 /** Otomatik işler İşlem geçmişine "Sistem (otomatik)" olarak yazılır (16-ayarlar.md satır 158). */
 const sysLog = (entityType: string, label: string, count?: number) => audit(null, "UPDATE", entityType, { label, count, isSystem: true }).catch(() => undefined);
@@ -97,6 +98,18 @@ export async function runDueJobs(now = new Date()): Promise<Result> {
       let sent = 0;
       for (const id of new Set([...users.map((u) => u.id), ...holders])) sent += await sendPush(id, { title: "Kredi kartı son ödemesi", body, url: "/finans/kredi-kartlari", tag: "kart-son-odeme" }).catch(() => 0);
       return `${due.length} kart, ${sent} bildirim`;
+    });
+
+    // [MÜŞTERİ 12b.12] Gelir / gider: ayın ilk çalışmasında önceki ayın "her ay tekrarlanır" kalemleri bu aya açılır
+    // (Ayarlar: ledger.autoRecurring, varsayılan açık). Ödeme bilgisi kopyalanmaz; kalemler "ödenmedi" olarak gelir.
+    await safe(out, "gelirGiderTekrar", async () => {
+      const month = t.day.slice(0, 7);
+      if ((await getSetting<string | null>("ledger.recurringMonth", null)) === month) return null;
+      await setSetting("ledger.recurringMonth", month);
+      if (!(await getSetting<boolean>("ledger.autoRecurring", true))) return null;
+      const k = await copyRecurring(month);
+      if (k) await sysLog("LedgerItem", `${k} tekrarlanan gelir / gider kalemi ${month} ayına otomatik açıldı`, k);
+      return k ? `${k} kalem` : null;
     });
 
     // Süresi dolan ödeme linkleri

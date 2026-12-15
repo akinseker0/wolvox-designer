@@ -28,6 +28,8 @@ export async function savePurchase(fd: FormData) {
     await assertQtys(db, lines);
     const head = await readInvHeader(fd, lines, { counterTypes: [{ ALIS: "ALIS_FATURASI", ALIS_IADE: "ALIS_IADE", MASRAF: "MASRAF_FATURASI" }[docType]] });
     const expenseCategory = docType === "MASRAF" ? optStr(fd, "expenseCategory")?.slice(0, 60) ?? null : null;
+    // [MÜŞTERİ 12a.2] Gider kalemi tanımlı bir gider kategorisinin adıysa kategoriye bağlanır (gelir / gider raporunda o kategoride görünür)
+    const ledgerCategoryId = expenseCategory ? (await db.ledgerCategory.findFirst({ where: { kind: "EXPENSE", name: { equals: expenseCategory, mode: "insensitive" } }, select: { id: true } }))?.id ?? null : null;
     const customerId = str(fd, "customerId");
     const c = customerId ? await db.customer.findFirst({ where: { id: customerId, deletedAt: null }, include: { addresses: { where: { isPrimary: true }, take: 1 } } }) : null;
     if (!c) throw new UserError("Cari seçin");
@@ -51,7 +53,7 @@ export async function savePurchase(fd: FormData) {
       direction: "GELEN", docType, type: docType === "ALIS_IADE" ? ("IADE" as const) : ("SATIS" as const), customerId: c.id,
       buyerName: b.buyerName, buyerTaxNo: b.buyerTaxNo || null, buyerTaxOffice: b.buyerTaxOffice || null, buyerAddress: b.buyerAddress || null,
       supplierInvoiceNo, issuedAt, dueDate: parseDate(str(fd, "dueDate")), note: optStr(fd, "note"), warehouseId,
-      lines: lines as unknown as Prisma.InputJsonValue, totals, ...head, exportInfo: undefined, expenseCategory,
+      lines: lines as unknown as Prisma.InputJsonValue, totals, ...head, exportInfo: undefined, expenseCategory, ledgerCategoryId,
     };
     if (prevId) {
       const prev = await db.invoice.findUnique({ where: { id: prevId } });

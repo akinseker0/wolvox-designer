@@ -125,6 +125,15 @@
 /partner-ekstre/:partner?ay=2026-12
 /finans/gelir-gider
 /finans/gelir-gider?ay=2026-11
+/finans/gelir-gider/kategoriler
+/finans/gelir-gider/butce
+/finans/gelir-gider/butce?ay=2026-11
+/finans/gelir-gider/rapor
+/finans/gelir-gider/rapor?donem=gun
+/finans/gelir-gider/rapor?donem=yil&grup=merkez
+/finans/gelir-gider/rapor/excel?donem=ay
+/finans/gelir-gider/:ledger
+/finans/gelir-gider/yok
 /finans/kar
 /finans/kar?bas=2026-01-01&bit=2026-12-31
 /finans/kar/disa-aktar?bas=2026-01-01&bit=2026-12-31

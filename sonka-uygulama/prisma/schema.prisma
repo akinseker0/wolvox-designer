@@ -1132,25 +1132,72 @@ model EarningLine {
 
 // /finans/gelir-gider: gider/borç ve diğer gelir/alacak kalemleri
 model LedgerItem {
-  id           String      @id @default(cuid())
-  kind         String // [KOD] EXPENSE | INCOME (sunucu işlemleri saveFinanceEntry / setFinanceEntryPaid / copyRecurringEntries: tablo adı büyük olasılıkla FinanceEntry)
-  title        String
-  amount       Decimal     @db.Decimal(14, 2)
-  note         String? // [KOD]
-  period       String // [KOD] "2026-12"
-  dueDate      DateTime? // gelirde beklenen tarih
-  recurring    Boolean     @default(false) // "Bu aya aktar"
-  settledAt    DateTime? // Ödendi / Tahsil edildi
-  createdAt    DateTime    @default(now()) // [KOPYA]
-  cashboxId    String? // null + settled = yalnız işaretlendi, kasaya işlenmedi
-  category     String? // [KOD]
-  paid         Boolean     @default(false) // [KOD]
-  source       String? // [KOD] ödendiği kasa/banka
-  costCenterId String?
-  costCenter   CostCenter? @relation(fields: [costCenterId], references: [id])
-  projectId    String?
-  branchId     String?
-  staffUserId  String?
+  id             String             @id @default(cuid())
+  kind           String // [KOD] EXPENSE | INCOME (sunucu işlemleri saveFinanceEntry / setFinanceEntryPaid / copyRecurringEntries: tablo adı büyük olasılıkla FinanceEntry)
+  title          String
+  amount         Decimal            @db.Decimal(14, 2)
+  note           String? // [KOD]
+  period         String // [KOD] "2026-12"
+  dueDate        DateTime? // gelirde beklenen tarih
+  recurring      Boolean            @default(false) // "Bu aya aktar"
+  settledAt      DateTime? // Ödendi / Tahsil edildi
+  createdAt      DateTime           @default(now()) // [KOPYA]
+  cashboxId      String? // null + settled = yalnız işaretlendi, kasaya işlenmedi
+  category       String? // [KOD]
+  paid           Boolean            @default(false) // [KOD]
+  source         String? // [KOD] ödendiği kasa/banka
+  costCenterId   String?
+  costCenter     CostCenter?        @relation(fields: [costCenterId], references: [id])
+  projectId      String?
+  branchId       String?
+  staffUserId    String?
+  // [MÜŞTERİ 12a.1-2, 12b] tanımlı kategori, harcama tarihi, araç, projelere dağıtım
+  categoryId     String?
+  ledgerCategory LedgerCategory?    @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  date           DateTime? // belge / harcama tarihi (günlük raporda bu gün)
+  vehicleId      String?
+  vehicle        Vehicle?           @relation(fields: [vehicleId], references: [id], onDelete: SetNull)
+  allocations    LedgerAllocation[]
+}
+
+// [MÜŞTERİ 12a.1-2] Gelir ve gider kategorileri
+model LedgerCategory {
+  id        String         @id @default(cuid())
+  kind      String // EXPENSE | INCOME
+  name      String
+  sort      Int            @default(0)
+  active    Boolean        @default(true)
+  createdAt DateTime       @default(now())
+  items     LedgerItem[]
+  budgets   LedgerBudget[]
+  invoices  Invoice[]
+
+  @@unique([kind, name])
+}
+
+// [MÜŞTERİ 12a.5] Aylık gider bütçesi (ay × kategori)
+model LedgerBudget {
+  id         String         @id @default(cuid())
+  period     String // "2026-12"
+  categoryId String
+  category   LedgerCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  amount     Decimal        @db.Decimal(14, 2)
+  updatedAt  DateTime       @updatedAt
+
+  @@unique([period, categoryId])
+}
+
+// [MÜŞTERİ 12b.11] Genel giderin projelere oranla dağıtımı
+model LedgerAllocation {
+  id           String     @id @default(cuid())
+  ledgerItemId String
+  ledgerItem   LedgerItem @relation(fields: [ledgerItemId], references: [id], onDelete: Cascade)
+  projectId    String
+  project      Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  pct          Decimal    @db.Decimal(6, 2)
+  amount       Decimal    @db.Decimal(14, 2)
+
+  @@unique([ledgerItemId, projectId])
 }
 
 // ───────────────────────── Partner ─────────────────────────
@@ -1560,30 +1607,31 @@ enum ProjectItemType {
 }
 
 model Project {
-  id             String                @id @default(cuid())
-  customerId     String
-  customer       Customer              @relation(fields: [customerId], references: [id])
-  name           String
-  startDate      DateTime
-  endDate        DateTime?
-  description    String? // [KOD]
-  status         ProjectStatus         @default(DEVAM)
-  code           String?               @unique // [KOPYA] proje kodu (ör. SNK-01); boşsa sayaçtan (PRJ)
-  createdById    String? // [KOPYA]
-  createdAt      DateTime              @default(now()) // [KOPYA]
-  items          ProjectItem[]
-  collections    ProjectCollection[]
-  waybills       Waybill[]
+  id                String                @id @default(cuid())
+  customerId        String
+  customer          Customer              @relation(fields: [customerId], references: [id])
+  name              String
+  startDate         DateTime
+  endDate           DateTime?
+  description       String? // [KOD]
+  status            ProjectStatus         @default(DEVAM)
+  code              String?               @unique // [KOPYA] proje kodu (ör. SNK-01); boşsa sayaçtan (PRJ)
+  createdById       String? // [KOPYA]
+  createdAt         DateTime              @default(now()) // [KOPYA]
+  items             ProjectItem[]
+  collections       ProjectCollection[]
+  waybills          Waybill[]
   // [MÜŞTERİ 11a] sorumlu, sözleşme bedeli (KDV dahil), bütçe, aşamalar, hakedişler; bağlı belgeler
-  managerId      String?
-  manager        User?                 @relation("ProjectManager", fields: [managerId], references: [id])
-  contractAmount Decimal               @default(0) @db.Decimal(14, 2)
-  budgetLines    ProjectBudgetLine[]
-  phases         ProjectPhase[]
-  progressBills  ProjectProgressBill[]
-  quotes         Quote[]
-  productions    Production[]
-  purchaseOrders PurchaseOrder[]
+  managerId         String?
+  manager           User?                 @relation("ProjectManager", fields: [managerId], references: [id])
+  contractAmount    Decimal               @default(0) @db.Decimal(14, 2)
+  budgetLines       ProjectBudgetLine[]
+  phases            ProjectPhase[]
+  progressBills     ProjectProgressBill[]
+  quotes            Quote[]
+  productions       Production[]
+  purchaseOrders    PurchaseOrder[]
+  ledgerAllocations LedgerAllocation[]
 }
 
 /// [MÜŞTERİ 11a.7] Proje bütçesi: gider türüne göre planlanan tutar
@@ -1868,15 +1916,15 @@ enum InvoiceStatus {
 }
 
 model Invoice {
-  id                String        @id @default(cuid())
+  id                String          @id @default(cuid())
   direction         String // GIDEN | GELEN
   kind              InvoiceKind? // alıcı GİB e-Fatura listesindeyse e-Fatura, değilse e-Arşiv (otomatik)
-  type              InvoiceType   @default(SATIS)
-  status            InvoiceStatus @default(DRAFT)
+  type              InvoiceType     @default(SATIS)
+  status            InvoiceStatus   @default(DRAFT)
   invoiceNo         String?
   uuid              String? // ETTN
   customerId        String?
-  customer          Customer?     @relation(fields: [customerId], references: [id])
+  customer          Customer?       @relation(fields: [customerId], references: [id])
   workOrderIds      String[]
   saleId            String?
   lines             Json
@@ -1884,7 +1932,7 @@ model Invoice {
   pdfUrl            String?
   responseStatus    String? // gelen ticari: KABUL | RED (8 gün içinde)
   issuedAt          DateTime?
-  createdAt         DateTime      @default(now())
+  createdAt         DateTime        @default(now())
   // [KOPYA] alıcı bilgileri faturada saklanır (müşteri kartı sonra değişse de)
   buyerName         String?
   buyerTaxNo        String? // VKN / TCKN
@@ -1895,7 +1943,7 @@ model Invoice {
   errorMessage      String?
   cancelledAt       DateTime?
   createdById       String?
-  updatedAt         DateTime      @default(now()) @updatedAt
+  updatedAt         DateTime        @default(now()) @updatedAt
   // [KOPYA] İade faturası: iade edilen faturanın numarası ve tarihi (GİB iade faturasında zorunlu)
   refInvoiceId      String?
   refInvoiceNo      String?
@@ -1921,13 +1969,16 @@ model Invoice {
   responseNote      String? // gelen faturaya verilen KABUL / RED açıklaması
   respondedAt       DateTime?
   // [MÜŞTERİ 6] Döviz (Wolvox DOVIZ_BIRIMI / DOVIZ_KURU): satır fiyatları ve totals bu para biriminde; InvoiceLine ve cari TL'dir.
-  currency          String        @default("TRY")
-  fxRate            Decimal?      @db.Decimal(14, 6)
+  currency          String          @default("TRY")
+  fxRate            Decimal?        @db.Decimal(14, 6)
   // Fatura geneline iskonto (Wolvox ISK_ORAN_ALT / TOPLAM_ISK_FAT): satırlara KDV hariç tutarları oranında dağıtılır.
-  discountPct       Decimal?      @db.Decimal(6, 2)
-  discountAmount    Decimal?      @db.Decimal(14, 2)
+  discountPct       Decimal?        @db.Decimal(6, 2)
+  discountAmount    Decimal?        @db.Decimal(14, 2)
   projectId         String?
   costCenterId      String?
+  // [MÜŞTERİ 12] masraf faturasının gider kategorisi (gelir-gider raporuna girer)
+  ledgerCategoryId  String?
+  ledgerCategory    LedgerCategory? @relation(fields: [ledgerCategoryId], references: [id], onDelete: SetNull)
   expenseCategory   String? // alış / masraf faturasında gider kalemi (gelir-gider kategorisi)
   counterId         String? // belge seri / sayacı (Ayarlar > Belge numaraları); boşsa varsayılan
   exportInfo        Json? // ihracat: { incoterm, transport, country, buyerTaxId, gtip satırda }
@@ -2607,16 +2658,17 @@ model DocSendLog {
 
 // [MÜŞTERİ 9a] Sevk aracı (Wolvox SERVIS_ARAC: PLAKA, DORSE_PLAKA, SOFOR_ADI, SOFOR_TEL)
 model Vehicle {
-  id           String    @id @default(cuid())
-  plate        String    @unique
+  id           String       @id @default(cuid())
+  plate        String       @unique
   trailerPlate String?
   name         String?
   driverName   String?
   driverPhone  String?
-  isActive     Boolean   @default(true)
+  isActive     Boolean      @default(true)
   note         String?
-  createdAt    DateTime  @default(now())
+  createdAt    DateTime     @default(now())
   waybills     Waybill[]
+  ledgerItems  LedgerItem[]
 }
 
 // [MÜŞTERİ 9b] İrsaliye (Wolvox IRSALIYE + IRSALIYEHR). Kesilince stok hareket eder (refType Waybill), iptalde ters kayıt.

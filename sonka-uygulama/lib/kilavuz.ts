@@ -435,8 +435,22 @@ export const GUIDE: GuideTopic[] = [
       { id: "online", title: "Online tahsilat", text: [
         "Ödeme sağlayıcısı açıksa ödeme linki oluşturulur; kopyalanabilir, SMS ya da WhatsApp ile gönderilebilir. Müşteri linkte tutarı görüp kartla öder.",
       ] },
+      { id: "gelirgider", title: "Gelir / gider", text: [
+        "Kira, elektrik, yakıt, maaş gibi iş dışı giderler ve kira, faiz gibi diğer gelirler aylık listeye girilir. Kategori seçilmezse kalem adından tahmin edilir (örn. \"Ofis kirası\" Kira'ya düşer).",
+        "Her kalemde harcama tarihi, masraf merkezi, proje, şube, personel ve gider için araç seçilebilir. \"Her ay tekrarlanır\" kalemler ay başında yeni aya kendiliğinden açılır (Kategoriler sayfasından kapatılabilir) ya da \"Bu aya aktar\" ile elle aktarılır.",
+        "Kalem adına tıklayınca fiş / belge görseli eklenir ve gider bir ya da birkaç projeye oranla dağıtılır; her proje kendi payını maliyetinde görür. Toplam %100'ü geçemez.",
+      ] },
+      { id: "kategori", title: "Gelir / gider kategorileri", text: [
+        "Gelir / gider > Kategoriler: hazır gelir ve gider kategorileri gelir; ad, sıra ve etkinlik değiştirilir, yenisi eklenir. Kullanılan kategori silinmez, pasife alınır.",
+        "Masraf faturasındaki \"Gider kalemi\" bu kategorilerden seçilir; böylece masraf faturaları da raporda doğru kategoride görünür. Masraf merkezleri Ayarlar > Ödeme'de tanımlanır.",
+      ] },
+      { id: "butce", title: "Gider bütçesi", text: [
+        "Her gider kategorisine aylık bütçe girilir; yanında gerçekleşen, kalan ve kullanım yüzdesi görünür. \"Önceki aydan kopyala\" ya da \"yıl sonuna kadarki aylar\" seçeneğiyle hızlı doldurulur.",
+      ] },
       { id: "rapor", title: "Raporlar", text: [
-        "Gelir / Gider, Kâr / Zarar ve Teknisyen performansı sayfaları seçilen dönemin özetini verir.",
+        "Gelir / gider raporu: günlük (ayın günleri), aylık (yılın ayları) ya da yıllık (son 5 yıl). Kalemler ve işlenmiş masraf faturaları KDV dahil sayılır.",
+        "Alt tablolar kategoriye ya da masraf merkezine göre kırılır; seçilen dönem önceki dönemle (önceki ay / önceki yıl) ve gider bütçesiyle yan yana gösterilir. Excel düğmesiyle indirilir.",
+        "Kâr / Zarar ve Teknisyen performansı sayfaları iş ve satış kârını verir.",
       ] },
     ],
   },

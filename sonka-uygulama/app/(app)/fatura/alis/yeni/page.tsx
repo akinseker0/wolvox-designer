@@ -11,6 +11,7 @@ import { FaturaNav } from "../../nav";
 import { invoiceFormRefs } from "@/lib/invoiceRead";
 import { fromWaybills } from "@/lib/waybill";
 import { fromPurchaseOrder } from "@/lib/purchaseOrder";
+import { ledgerCategories } from "@/lib/incomeExpense";
 
 export default async function YeniAlis({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   await requirePerm("purchase.manage");
@@ -20,9 +21,10 @@ export default async function YeniAlis({ searchParams }: { searchParams: Promise
     db.product.findMany({ where: { deletedAt: null }, select: { id: true, name: true, purchasePrice: true, vatRate: true }, orderBy: { name: "asc" } }),
     db.warehouse.findMany({ where: { isActive: true, vanOwnerId: null }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
     invoiceFormRefs(["ALIS_FATURASI", "ALIS_IADE", "MASRAF_FATURASI"]),
-    db.ledgerItem.findMany({ where: { kind: "EXPENSE", category: { not: null } }, distinct: ["category"], select: { category: true }, take: 100 }),
+    ledgerCategories("EXPENSE"),
   ]);
-  const categories = [...new Set([...cats.map((c) => c.category!).filter(Boolean), "Kira", "Enerji", "Kargo", "Kur farkı"])].sort((a, b) => a.localeCompare(b, "tr"));
+  // [MÜŞTERİ 12a.2] Gider kalemi önerileri: tanımlı gider kategorileri (Gelir / gider > Kategoriler)
+  const categories = [...new Set([...cats.map((c) => c.name), "Kur farkı"])];
   const prods = products.map((p) => ({ id: p.id, name: p.name, vatRate: p.vatRate, price: Math.round(n(p.purchasePrice ?? 0) * 100) / 100 }));
   let init: PurchaseInit | null = null;
   let error: string | null = null;

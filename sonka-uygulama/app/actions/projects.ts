@@ -112,8 +112,9 @@ export async function updateProject(fd: FormData) {
 export async function deleteProject(fd: FormData) {
   const me = await requirePerm("projects.delete");
   await attempt(async () => {
-    const p = await db.project.findUnique({ where: { id: str(fd, "id") }, include: { _count: { select: { items: true, collections: true, progressBills: true } } } });
+    const p = await db.project.findUnique({ where: { id: str(fd, "id") }, include: { _count: { select: { items: true, collections: true, progressBills: true, ledgerAllocations: true } } } });
     if (!p) throw new UserError("Proje bulunamadı");
+    if (p._count.ledgerAllocations) throw new UserError(`Bu projeye ${p._count.ledgerAllocations} gider dağıtılmış; önce Gelir / gider kaleminden dağıtımı değiştirin`);
     if (p._count.items || p._count.collections || p._count.progressBills) throw new UserError("Kalemi, tahsilatı ya da hakedişi olan proje silinmez; önce onları silin");
     await db.$transaction(async (tx) => {
       await releaseReservations(tx, p.id);
