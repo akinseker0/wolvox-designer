@@ -41,6 +41,7 @@ export async function CustomerForm({ action, c, back, phone, draft: d }: { actio
               <option value="IKISI">Hem müşteri hem tedarikçi</option>
             </select>
           </F>
+          <label className="chk"><input type="checkbox" name="isEmployee" defaultChecked={ck("isEmployee", c?.isEmployee ?? false)} /> Personel carisi (avans, maaş, masraf takibi)</label>
           <F label="Telefon"><input name="phone" placeholder="05xxxxxxxxx" defaultValue={v("phone", c?.phone ? "0" + c.phone : phone ? "0" + phone.replace(/^0/, "") : "")} /></F>
           <F label="İkinci telefon"><input name="phone2" placeholder="05xxxxxxxxx" defaultValue={v("phone2", c?.phone2 ? "0" + c.phone2 : "")} /></F>
           <F label="E-posta"><input name="email" type="email" defaultValue={v("email", c?.email ?? "")} /></F>
@@ -53,6 +54,19 @@ export async function CustomerForm({ action, c, back, phone, draft: d }: { actio
       <fieldset>
         <legend>Adres</legend>
         <AddressFields a={addr} defaultCity={companyCity} />
+      </fieldset>
+      <fieldset>
+        <legend>Cari koşulları (isteğe bağlı)</legend>
+        <div className="form-grid">
+          <F label="Vade (gün)"><input name="dueDays" type="number" min="0" max="3650" step="1" placeholder="ör. 30" defaultValue={v("dueDays", c?.dueDays != null ? String(c.dueDays) : "")} /></F>
+          <F label="İskonto (%)"><input name="discountRate" type="number" min="0" max="100" step="0.01" defaultValue={v("discountRate", c?.discountRate != null ? String(c.discountRate) : "")} /></F>
+          <F label="Döviz birimi">
+            <select name="currency" defaultValue={v("currency", c?.currency ?? "TRY")}>
+              <option value="TRY">TL</option><option value="USD">USD</option><option value="EUR">EUR</option><option value="GBP">GBP</option>
+            </select>
+          </F>
+          <p className="small muted wide">Vade ve iskonto bu cariye kesilen fatura, teklif ve satışlara varsayılan olarak gelir. Dövizli cari için hareketler döviz cinsinden de izlenir.</p>
+        </div>
       </fieldset>
       <fieldset>
         <legend>Vergi / kimlik (isteğe bağlı)</legend>

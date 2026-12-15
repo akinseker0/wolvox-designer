@@ -10,7 +10,7 @@ import { can, requirePerm, type CurrentUser } from "@/lib/auth";
 import { OPEN } from "@/lib/wo";
 import { audit, diff } from "@/lib/audit";
 import { attempt, done, fail, failKeep } from "@/lib/action";
-import { bool, normPhone, optStr, str, parseDate, num } from "@/lib/format";
+import { bool, normPhone, optNum, optStr, str, parseDate, num } from "@/lib/format";
 import { readAddress, readPlacePin } from "@/components/address";
 
 function customerFields(fd: FormData) {
@@ -29,6 +29,7 @@ function customerFields(fd: FormData) {
     nationalId: optStr(fd, "nationalId"),
     notesText: optStr(fd, "notes"),
     ...cariType(fd),
+    ...cariTerms(fd),
   };
 }
 
@@ -39,6 +40,19 @@ function cariType(fd: FormData): { isCustomer?: boolean; isSupplier?: boolean } 
   if (t === "IKISI") return { isCustomer: true, isSupplier: true };
   if (t === "MUSTERI") return { isCustomer: true, isSupplier: false };
   return {};
+}
+
+/** [WOLVOX] CARI.VADE_GUN / ISKONTO_ORAN / DOVIZ_BIRIMI. Alan formda yoksa kayıttaki değer korunur. */
+function cariTerms(fd: FormData): { dueDays?: number | null; discountRate?: number | null; currency?: string; isEmployee?: boolean } {
+  if (!fd.has("currency")) return {};
+  const due = optNum(fd, "dueDays"), disc = optNum(fd, "discountRate");
+  const cur = str(fd, "currency");
+  return {
+    dueDays: due == null ? null : Math.max(0, Math.min(3650, Math.round(due))),
+    discountRate: disc == null ? null : Math.max(0, Math.min(100, disc)),
+    currency: ["TRY", "USD", "EUR", "GBP"].includes(cur) ? cur : "TRY",
+    isEmployee: bool(fd, "isEmployee"),
+  };
 }
 
 /** Aynı telefonda başka müşteri var mı (Sonka'da kırmızı uyarı) */
@@ -96,7 +110,7 @@ export async function updateCustomer(fd: FormData) {
     return (await tx.customerAddress.create({ data: { ...addr, customerId: id, isPrimary: true } })).id;
   });
   geocodeLater([addrId]);
-  const labels = { name: "Ad soyad", phone: "Telefon", phone2: "İkinci telefon", email: "E-posta", partnerId: "Müşteri grubu", taxNumber: "Vergi no", taxOffice: "Vergi dairesi", nationalId: "TC kimlik no", notesText: "Not", isCompany: "Kurumsal", companyTitle: "Firma unvanı", isCustomer: "Müşteri", isSupplier: "Tedarikçi" };
+  const labels = { name: "Ad soyad", phone: "Telefon", phone2: "İkinci telefon", email: "E-posta", partnerId: "Müşteri grubu", taxNumber: "Vergi no", taxOffice: "Vergi dairesi", nationalId: "TC kimlik no", notesText: "Not", isCompany: "Kurumsal", companyTitle: "Firma unvanı", isCustomer: "Müşteri", isSupplier: "Tedarikçi", dueDays: "Vade (gün)", discountRate: "İskonto %", currency: "Döviz", isEmployee: "Personel carisi" };
   await audit(me, "UPDATE", "Customer", { entityId: id, label: f.name, customerId: id, changes: diff(before as never, f, labels) });
   return done("Müşteri güncellendi", `/musteriler/${id}`);
 }
@@ -343,4 +357,28 @@ export async function quickCreateCustomer(fd: FormData) {
   await audit(me, "CREATE", "Customer", { entityId: c.id, label: c.name, customerId: c.id });
   if (withAddr) geocodeLater((await db.customerAddress.findMany({ where: { customerId: c.id }, select: { id: true } })).map((x) => x.id));
   return done("Müşteri kaydedildi", `/santral/ara?no=${phone}&yeni=1`);
+}
+
+/** [WOLVOX] CARI_YETKILI: yetkili kişi ekle / sil */
+export async function addCustomerContact(fd: FormData) {
+  const me = await requirePerm("customers.edit");
+  const customerId = str(fd, "customerId");
+  const name = str(fd, "name");
+  if (!name) return fail("Yetkilinin adını yazın");
+  const isPrimary = bool(fd, "isPrimary");
+  await db.$transaction(async (tx) => {
+    if (isPrimary) await tx.customerContact.updateMany({ where: { customerId }, data: { isPrimary: false } });
+    await tx.customerContact.create({ data: { customerId, name, title: optStr(fd, "title"), phone: normPhone(optStr(fd, "phone")), email: optStr(fd, "email"), note: optStr(fd, "note"), isPrimary } });
+  });
+  await audit(me, "CREATE", "CustomerContact", { label: `Yetkili eklendi: ${name}`, customerId });
+  return done("Yetkili eklendi");
+}
+
+export async function deleteCustomerContact(fd: FormData) {
+  const me = await requirePerm("customers.edit");
+  const k = await db.customerContact.findUnique({ where: { id: str(fd, "id") } });
+  if (!k) return done();
+  await db.customerContact.delete({ where: { id: k.id } });
+  await audit(me, "DELETE", "CustomerContact", { label: `Yetkili silindi: ${k.name}`, customerId: k.customerId });
+  return done("Yetkili silindi");
 }

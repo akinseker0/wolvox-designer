@@ -1,6 +1,6 @@
 "use server";
 // Ürünler, kategoriler, markalar, birimler, hizmetler, dolar kuru (10-urunler-hizmetler-kur.md)
-import { applyRate, updateFromTcmb } from "@/lib/fx";
+import { applyRate, updateFromTcmb, saveManualCurrencyRate, CURRENCIES } from "@/lib/fx";
 import { randomInt } from "node:crypto";
 import { db } from "@/lib/db";
 import { setSetting } from "@/lib/settings";
@@ -203,6 +203,18 @@ export async function saveManualRate(fd: FormData) {
   await applyRate(rate, "MANUAL", me.id, optStr(fd, "note"));
   await audit(me, "UPDATE", "ExchangeRate", { label: `Elle kur ${rate}` });
   return done("Kur kaydedildi");
+}
+
+/** USD dışındaki döviz için elle kur (EUR, GBP, CHF). */
+export async function saveManualOtherRate(fd: FormData) {
+  const me = await requirePerm("fx.manual");
+  const cur = str(fd, "currency");
+  if (!(CURRENCIES as readonly string[]).includes(cur) || cur === "TRY" || cur === "USD") return fail("Döviz seçin");
+  const rate = num(fd, "rate");
+  if (!(rate > 0)) return fail("Kuru yazın");
+  await saveManualCurrencyRate(cur, rate, me.id, optStr(fd, "note"));
+  await audit(me, "UPDATE", "CurrencyRate", { label: `Elle ${cur} kuru ${rate}` });
+  return done(`${cur} kuru kaydedildi`);
 }
 
 /** TCMB günlük bülteni (today.xml), USD döviz satış */

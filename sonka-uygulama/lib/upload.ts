@@ -5,7 +5,8 @@ import { randomBytes } from "node:crypto";
 
 export const UPLOAD_DIR = path.resolve(process.env.UPLOAD_DIR || "./uploads");
 const MAX = 8 * 1024 * 1024;
-const EXT: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/heic": "heic", "image/heif": "heif", "application/pdf": "pdf" };
+const EXT: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/heic": "heic", "image/heif": "heif", "application/pdf": "pdf",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "xlsx" };
 
 /** Tarayıcının bildirdiği türe güvenilmez: dosyanın ilk baytları da o türe uymalı. */
 function magicOk(b: Buffer, ext: string): boolean {
@@ -15,15 +16,16 @@ function magicOk(b: Buffer, ext: string): boolean {
   if (ext === "webp") return at(0, "52494646") && at(8, "57454250");
   if (ext === "pdf") return at(0, "25504446");
   if (ext === "heic" || ext === "heif") return at(4, "66747970");
+  if (ext === "docx" || ext === "xlsx") return at(0, "504b0304"); // zip
   return false;
 }
 
 /** Yüklenen dosyayı UPLOAD_DIR/<klasör>/ altına rastgele adla kaydeder, /api/dosya/... yolunu döner. */
-export async function saveUpload(file: File, folder: string, allow: "image" | "image+pdf" = "image"): Promise<string> {
+export async function saveUpload(file: File, folder: string, allow: "image" | "image+pdf" | "doc" = "image"): Promise<string> {
   if (!file || typeof file === "string" || file.size === 0) throw new Error("Dosya seçin");
   if (file.size > MAX) throw new Error("Dosya en çok 8 MB olabilir");
   const ext = EXT[file.type];
-  if (!ext || (allow === "image" && ext === "pdf")) throw new Error("Bu dosya türü desteklenmiyor");
+  if (!ext || (allow === "image" && ext !== "jpg" && ext !== "png" && ext !== "webp" && ext !== "heic" && ext !== "heif") || (allow === "image+pdf" && (ext === "docx" || ext === "xlsx"))) throw new Error("Bu dosya türü desteklenmiyor");
   const buf = Buffer.from(await file.arrayBuffer());
   if (!magicOk(buf, ext)) throw new Error("Dosyanın içeriği türüyle uyuşmuyor");
   const safeFolder = folder.replace(/[^a-z0-9-]/gi, "");

@@ -13,7 +13,7 @@ entegrasyon veya bazı işlemler henüz bağlı değil · **Yok** = henüz yazı
 | Genel arama | Çalışıyor | Ctrl K komut penceresi: Hızlı işlemler, Modüller, Kısayollar; yazdıkça müşteri, iş emri ve sayfa sonuçları; ok tuşları, Enter, Esc; "Detaylı arama" /ara sayfasını açar. Telefon "0532", "0532 12" ya da "+90 532" yazılarak da bulunur. |
 | Açık sayfa sekmeleri | Çalışıyor | Tarayıcıda saklanır, en fazla 15. |
 | Müşteriler: liste, arama, süzgeç, yeni/düzenle, sil | Çalışıyor | Aynı telefon uyarısı + "Aynı telefonla kaydet". Silme, işi/satışı olan müşteride engelli (çıkarım). |
-| Müşteri kartı | Çalışıyor | Notlar, iş emirleri, periyodik bakım kutusu + elle hatırlatma, görev ekle, cihazlar (otomatik seri no), adresler (ana adres, soft-delete, harita iğnesi). |
+| Müşteri kartı | Çalışıyor | Yetkili kişiler, dosya ekleri, vade / iskonto / cari para birimi, notlar, iş emirleri, periyodik bakım kutusu + elle hatırlatma, görev ekle, cihazlar (otomatik seri no), adresler (ana adres, soft-delete, harita iğnesi). |
 | Müşteri haritası | Çalışıyor | Leaflet + OpenStreetMap. Adres kaydedilince konum arka planda adresten bulunur (Google Haritalar sunucu anahtarı girildiyse Google, yoksa ücretsiz OpenStreetMap; kesinlik derecesiyle). Kartta "Adresten bul" ile yeniden aranır; elle ya da "Buradayım" ile kaydedilen konuma otomatik arama dokunmaz. |
 | Müşteri toplu ekle | Çalışıyor | Excel (.xlsx) ya da CSV. Kayıtlı telefonlar atlanır. |
 | Excel'e aktarma | Çalışıyor | Gerçek .xlsx (başlık satırı kalın ve sabit, sütun genişlikleri ayarlı). |
@@ -93,6 +93,10 @@ entegrasyon veya bazı işlemler henüz bağlı değil · **Yok** = henüz yazı
 - Hakediş toplu ödeme yalnız ekranda listelenen bekleyen hakedişleri öder; bu arada liste değiştiyse ödeme durur.
 - Döviz kuru (USD) TCMB'den her gün 10:00 ve 16:00'da kendiliğinden alınır (bkz. Zamanlanmış görevler).
 - Taslak: hakedişleri Excel'den yükleme, alacaklarda toplu seçim.
+- **Cari (müşteri isteği, 2026-12-15):** Cari listesinde sekmeler: Bakiyeler (tür: müşteri / tedarikçi / partner / personel, borçlu / alacaklı süzgeci, Excel ve PDF), Vade takibi (açık kalemler, vadesi geçenler, Excel), Yaşlandırma (alacak ve borç; vadesi gelmemiş, 0-30, 31-60, 61-90, 91-180, 180+ gün; Excel), Mutabakatlar, Virman (iki cari arasında aktarım; iki satır birlikte silinir). Cari ekstresi: tarih aralığı, açık / kapalı süzgeci (kapanış eskiden yeniye eşleştirilerek hesaplanır, saklanmaz), her satırda durum, Excel ve PDF, tahsilat / tediyede makbuz PDF'i (tutar yazıyla), dövizli hareket (para birimi, döviz tutarı, kur; kur boşsa günün kuru), geçmiş tarihli hareket (kasa hareketi de o tarihe yazılır). Ekstre paylaşımı: 14 gün geçerli giriş gerektirmeyen bağlantı (`/ekstre/<anahtar>`), WhatsApp (wa.me, gönderme kullanıcıda) ve e-posta taslağı (mailto). Mutabakat: tarih itibarıyla bakiye, mektup PDF'i, bağlantı ile müşteri `/mutabakat/<anahtar>` sayfasından "Mutabıkız / Mutabık değiliz" yanıtlar (ad zorunlu, itirazda açıklama zorunlu, yanıttan sonra kilitlenir), ya da elden alınan yanıt elle girilir. Dövizli cari: cari para birimi; bakiye döviz karşılığı ve kur farkı dekontu.
+- Müşteri kartında: cari türü personel işareti, vade günü, iskonto oranı, cari para birimi; yetkili kişiler (ad, görev, telefon, e-posta); dosya ekleri (resim, PDF, Word, Excel).
+- Döviz kurları: USD'nin yanında EUR, GBP, CHF de TCMB'den alınıyor; elle kur girilebiliyor.
+- Pasif / eksik: WhatsApp ve e-posta otomatik gönderilmiyor (WhatsApp API ve SMTP yok). Vade ve iskontonun fatura ve teklife kendiliğinden gelmesi fatura ve satış bölümünde yapılacak.
 - Çıkarım: partner cari bakiye formülü (bizim tahsilat − firma hakedişi ± ödeşme), "tekrar gelen" için iş bitişinden sonraki 30 gün, kâr hesabında iptal/yapılmadı işaretli kalemlerin düşülmesi, Gelir / Gider'de projelerden kâr, o ay tarihli proje kalemlerinin geliri eksi gideridir (iptal edilen projeler hariç).
 
 ## Ayarlar (16) ve Partner firmalar (14)

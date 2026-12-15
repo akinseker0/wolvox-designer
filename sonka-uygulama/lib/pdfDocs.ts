@@ -11,7 +11,7 @@ import { defaultTlIban, docBanks } from "./bank";
 const qty = (v: number) => v.toLocaleString("tr-TR", { maximumFractionDigits: 3 });
 const day = (d: Date) => d.toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" });
 
-async function companyBlock() {
+export async function companyBlock() {
   const co = await companyInfo();
   return {
     name: co.name, logo: co.logo,

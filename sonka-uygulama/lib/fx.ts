@@ -26,7 +26,7 @@ function why(e: unknown): string {
   return (err?.cause?.message || err?.message || "bilinmeyen hata").slice(0, 160);
 }
 
-export type TcmbResult = { rate: number; buy: number | null; bulletin: string; bulletinDate: Date | null };
+export type TcmbResult = { rate: number; buy: number | null; bulletin: string; bulletinDate: Date | null; xml?: string };
 
 /** TCMB today.xml'den USD döviz satış kuru; alınamazsa nedenini döner. */
 export async function tcmbUsdDetail(): Promise<TcmbResult | { error: string }> {
@@ -53,10 +53,52 @@ export async function tcmbUsdDetail(): Promise<TcmbResult | { error: string }> {
     const num = (x?: string) => (x ? Number(x.replace(",", ".")) : NaN);
     const rate = num(sell);
     const buy = num(buyRaw);
-    return rate > 0 ? { rate, buy: buy > 0 ? buy : null, bulletin, bulletinDate } : { error: "TCMB yanıtında USD satış kuru okunamadı" };
+    return rate > 0 ? { rate, buy: buy > 0 ? buy : null, bulletin, bulletinDate, xml } : { error: "TCMB yanıtında USD satış kuru okunamadı" };
   } catch (e) {
     return { error: why(e) };
   }
+}
+
+/** Kurlar sayfası ve dövizli cari için desteklenen para birimleri. */
+export const CURRENCIES = ["TRY", "USD", "EUR", "GBP", "CHF"] as const;
+
+/** TCMB today.xml'den diğer dövizlerin (EUR, GBP, CHF...) satış/alış kurunu CurrencyRate tablosuna yazar. */
+async function saveOtherCurrencies(xml: string, bulletinDate: Date | null, bulletin: string, userId: string | null) {
+  const note = bulletin ? `TCMB ${bulletin} bülteni` : "TCMB";
+  for (const code of CURRENCIES) {
+    if (code === "TRY" || code === "USD") continue;
+    const blk = new RegExp(`<Currency[^>]*CurrencyCode="${code}"[^>]*>([\\s\\S]*?)<\\/Currency>`).exec(xml)?.[1] ?? "";
+    const sell = Number((/<ForexSelling>\s*([\d.,]+)\s*<\/ForexSelling>/.exec(blk)?.[1] ?? "").replace(",", "."));
+    const buy = Number((/<ForexBuying>\s*([\d.,]+)\s*<\/ForexBuying>/.exec(blk)?.[1] ?? "").replace(",", "."));
+    const unit = Number(/<Unit>\s*(\d+)\s*<\/Unit>/.exec(blk)?.[1] ?? "1") || 1;
+    if (!(sell > 0)) continue;
+    const last = await db.currencyRate.findFirst({ where: { currency: code }, orderBy: { createdAt: "desc" } });
+    if (!userId && last && last.note === note && Math.abs(n(last.rate) - sell / unit) < 0.00001) continue;
+    await db.currencyRate.create({ data: { currency: code, rate: sell / unit, buyRate: buy > 0 ? buy / unit : null, bulletinDate, source: "TCMB", note, createdById: userId } });
+  }
+}
+
+/** Bir dövizin TL karşılığı (son satış kuru). TRY için 1; kur yoksa null. */
+export async function rateOf(currency: string): Promise<number | null> {
+  if (!currency || currency === "TRY") return 1;
+  if (currency === "USD") {
+    const r = await db.exchangeRate.findFirst({ orderBy: { createdAt: "desc" }, select: { usdTry: true } });
+    return r ? n(r.usdTry) : null;
+  }
+  const r = await db.currencyRate.findFirst({ where: { currency }, orderBy: { createdAt: "desc" }, select: { rate: true } });
+  return r ? n(r.rate) : null;
+}
+
+/** Tüm dövizlerin son kurları (TRY=1). Sayfalarda toplu çevrim için. */
+export async function allRates(): Promise<Record<string, number>> {
+  const out: Record<string, number> = { TRY: 1 };
+  for (const c of CURRENCIES) { if (c === "TRY") continue; const r = await rateOf(c); if (r) out[c] = r; }
+  return out;
+}
+
+/** Elle döviz kuru (USD dışı). */
+export async function saveManualCurrencyRate(currency: string, rate: number, userId: string, note: string | null) {
+  await db.currencyRate.create({ data: { currency, rate, source: "MANUAL", note, createdById: userId } });
 }
 
 /** TCMB'den alıp kaydeder. Aynı bülten zaten kayıtlıysa yeni satır açmaz. Alınamazsa nedenini döner. */
@@ -67,6 +109,7 @@ export async function updateFromTcmb(userId: string | null): Promise<{ rate: num
     return r;
   }
   const note = r.bulletin ? `TCMB ${r.bulletin} bülteni` : "TCMB";
+  if (r.xml) await saveOtherCurrencies(r.xml, r.bulletinDate, r.bulletin, userId).catch((e) => console.warn("[kur] diğer dövizler yazılamadı", e));
   const last = await db.exchangeRate.findFirst({ orderBy: { date: "desc" }, select: { usdTry: true, source: true, note: true } });
   if (!userId && last && last.source === "TCMB" && last.note === note && Math.abs(n(last.usdTry) - r.rate) < 0.00001) return { rate: r.rate };
   await applyRate(r.rate, "TCMB", userId, note, { buyRate: r.buy, bulletinDate: r.bulletinDate });

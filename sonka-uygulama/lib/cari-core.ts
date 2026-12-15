@@ -20,6 +20,8 @@ export const CARI_KIND: Record<string, string> = {
   ALACAK_DEKONTU: "Alacak dekontu",
   CARI_TAHSILAT: "Tahsilat",
   CARI_ODEME: "Ödeme",
+  VIRMAN: "Virman",
+  KUR_FARKI: "Kur farkı dekontu",
   IS_EMRI: "İş emri",
   IS_EMRI_TAHSILAT: "İş emri tahsilatı",
   SATIS: "Satış",

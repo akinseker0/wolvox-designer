@@ -200,6 +200,81 @@ model Customer {
   endorsedCheques  Cheque[]              @relation("ChequeEndorsee") // ciro edilen satıcı
   chequeMovements  ChequeMovement[]
   chequeBordros    ChequeBordro[]
+  // [WOLVOX] CARI.VADE_GUN, ISKONTO_ORAN, DOVIZ_BIRIMI: belgelere varsayılan gelir
+  dueDays          Int? // karta özel vade (gün)
+  discountRate     Decimal?              @db.Decimal(5, 2) // karta özel iskonto (%)
+  currency         String                @default("TRY") // cari döviz birimi (TRY, USD, EUR, GBP)
+  isEmployee       Boolean               @default(false) // personel carisi (avans, maaş, masraf takibi)
+  contacts         CustomerContact[]
+  reconciliations  CariReconciliation[]
+}
+
+// [WOLVOX] CARI_YETKILI: carideki yetkili kişiler
+model CustomerContact {
+  id         String   @id @default(cuid())
+  customerId String
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  name       String
+  title      String? // görevi
+  phone      String?
+  email      String?
+  note       String?
+  isPrimary  Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  @@index([customerId])
+}
+
+// Cari mutabakatı (Wolvox TK_OnlineMutabakatF). Cari, /mutabakat/<token> bağlantısından onaylar ya da itiraz eder.
+model CariReconciliation {
+  id         String    @id @default(cuid())
+  customerId String
+  customer   Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  asOf       DateTime // mutabakat tarihi
+  balance    Decimal   @db.Decimal(14, 2) // o tarihteki bakiye (+ cari borçlu, − biz borçluyuz)
+  token      String    @unique
+  status     String    @default("HAZIR") // HAZIR | GONDERILDI | ONAYLANDI | ITIRAZ
+  channel    String? // EPOSTA | WHATSAPP | ELDEN
+  sentAt     DateTime?
+  answeredAt DateTime?
+  answerName String? // yanıtlayan kişi
+  answerNote String?
+  userId     String?
+  createdAt  DateTime  @default(now())
+
+  @@index([customerId])
+}
+
+// Kayıtlara eklenen dosya ve görseller (cari kartı, çek, cihaz, gider fişi, personel özlük, proje, teslimat belgesi...).
+model Attachment {
+  id         String   @id @default(cuid())
+  entityType String // Customer | Cheque | CustomerDevice | LedgerItem | Employee | Project | Delivery | Product | WorkOrder ...
+  entityId   String
+  url        String // /api/dosya/<klasör>/<ad>
+  name       String // kullanıcının verdiği ad ya da dosya adı
+  mime       String
+  size       Int
+  kind       String? // SOZLESME | BELGE | GORSEL | ONCE | SONRA ...
+  note       String?
+  userId     String?
+  createdAt  DateTime @default(now())
+
+  @@index([entityType, entityId])
+}
+
+// Döviz kurları (TCMB ya da elle). USD ayrıca ExchangeRate'te de tutulur (ürün fiyatı hesabı onu kullanır).
+model CurrencyRate {
+  id           String    @id @default(cuid())
+  currency     String // USD | EUR | GBP | CHF ...
+  rate         Decimal   @db.Decimal(14, 4) // satış (döviz satış / efektif satış değil)
+  buyRate      Decimal?  @db.Decimal(14, 4)
+  bulletinDate DateTime?
+  source       String // TCMB | MANUAL
+  note         String?
+  createdById  String?
+  createdAt    DateTime  @default(now())
+
+  @@index([currency, createdAt])
 }
 
 // Belge numara sayacı (Wolvox: FATURAFISSAYAC + SAYAC_<ÖNEK>_<n>_GEN generator'ı).
@@ -249,10 +324,12 @@ model AccountMovement {
   docNo          String? // ekranda görünen belge no (Wolvox EVRAK_NO)
   note           String?
   cashMovementId String? // elle tahsilat / ödemenin kasa hareketi
+  pairId         String? // virman: iki carinin satırını bağlar (Wolvox TK_CariVirmanF)
   userId         String?
   createdAt      DateTime  @default(now())
 
   @@index([customerId, date])
+  @@index([pairId])
   @@index([docNo])
   @@index([refType, refId])
 }
@@ -621,14 +698,14 @@ enum PaymentMethod {
 }
 
 model Cashbox {
-  id           String         @id @default(cuid())
+  id           String           @id @default(cuid())
   type         CashboxType
   name         String
   iban         String?
-  technicianId String?        @unique
-  technician   User?          @relation("TechCashbox", fields: [technicianId], references: [id])
-  partnerId    String?        @unique
-  partner      Partner?       @relation(fields: [partnerId], references: [id])
+  technicianId String?          @unique
+  technician   User?            @relation("TechCashbox", fields: [technicianId], references: [id])
+  partnerId    String?          @unique
+  partner      Partner?         @relation(fields: [partnerId], references: [id])
   movements    CashMovement[]
   periods      CashPeriod[]
   chequeMoves  ChequeMovement[]
@@ -643,15 +720,15 @@ enum CurrencyCode {
 
 // /ayarlar/odeme — her hesap aynı zamanda bir banka bakiyesi (/finans/kasalar/banka/<id>)
 model BankAccount {
-  id            String         @id @default(cuid())
+  id            String           @id @default(cuid())
   name          String // [KOD] ör. "<Banka> POS"
   branch        String?
   accountHolder String? // [KOD]
-  currency      CurrencyCode   @default(TRY)
+  currency      CurrencyCode     @default(TRY)
   accountNo     String?
   iban          String?
-  showOnDocs    Boolean        @default(true) // [KOD]
-  isDefault     Boolean        @default(false)
+  showOnDocs    Boolean          @default(true) // [KOD]
+  isDefault     Boolean          @default(false)
   notes         String? // [KOD]
   posDevices    PosDevice[]
   movements     CashMovement[]

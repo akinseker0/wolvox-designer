@@ -26,6 +26,8 @@ import { SmsText } from "@/components/sms-text";
 import { BASIC_VARS, D_MAINT_SMS } from "@/lib/pbx";
 import { activeSms } from "@/lib/sms/deliver";
 import { sendSingleSms } from "@/app/actions/pbx";
+import { addCustomerContact, deleteCustomerContact } from "@/app/actions/customers";
+import { Attachments } from "@/components/attachments";
 
 const GEO: Record<string, string> = { EXACT: "Tam konum", STREET: "Sokak düzeyinde", NEIGHBORHOOD: "Mahalle düzeyinde (yaklaşık)", DISTRICT: "İlçe düzeyinde (yaklaşık)", NONE: "Konum yok" };
 
@@ -47,6 +49,7 @@ export default async function MusteriKarti({ params, searchParams }: { params: P
       sales: { orderBy: { createdAt: "desc" }, include: { seller: true, lines: { include: { product: true } }, payments: { where: { reversedAt: null, method: { not: "OPEN" } } } } },
       projects: { orderBy: { startDate: "desc" }, include: { items: true, collections: true } },
       invoices: { orderBy: { createdAt: "desc" } },
+      contacts: { orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }] },
     },
   });
   if (!c || c.deletedAt) notFound();
@@ -115,7 +118,9 @@ export default async function MusteriKarti({ params, searchParams }: { params: P
             <div>Son iş emri</div><div>{lastWo ? d(lastWo.createdAt) : "—"}</div>
             <div>Kalan alacak</div><div>{tl(rec.total)}</div>
             {cari ? <><div>Cari bakiye</div><div><Link href={`/musteriler/${c.id}/cari`}>{cariText(cari.balance)}</Link>{cari.future ? <span className="small muted"> · ileri tarihli {tl(cari.future)}</span> : null}</div></> : null}
-            <div>Cari türü</div><div>{c.isSupplier ? (c.isCustomer ? "Müşteri ve tedarikçi" : "Tedarikçi") : "Müşteri"}</div>
+            <div>Cari türü</div><div>{[c.isCustomer ? "Müşteri" : null, c.isSupplier ? "Tedarikçi" : null, c.isEmployee ? "Personel" : null].filter(Boolean).join(", ") || "—"}</div>
+            <div>Vade / iskonto</div><div>{c.dueDays != null ? `${c.dueDays} gün` : "—"} · {c.discountRate != null && n(c.discountRate) ? `%${n(c.discountRate)}` : "iskonto yok"}</div>
+            <div>Döviz</div><div>{c.currency === "TRY" ? "TL" : c.currency}</div>
             <div>Cihaz sayısı</div><div>{c.devices.length}</div>
             <div>Notlar</div><div>{c.notesText ?? "—"}</div>
           </div>
@@ -148,6 +153,39 @@ export default async function MusteriKarti({ params, searchParams }: { params: P
           </form>
         </Card>
       ) : null}
+
+      <Card title={`Yetkili kişiler (${c.contacts.length})`}>
+        {c.contacts.length === 0 ? <Empty>Yetkili kişi eklenmemiş.</Empty> : (
+          <Table head={["Ad soyad", "Görevi", "Telefon", "E-posta", "Not", ""]}>
+            {c.contacts.map((k) => (
+              <tr key={k.id}>
+                <td>{k.name}{k.isPrimary ? <> <Badge kind="COMPLETED">Ana yetkili</Badge></> : null}</td>
+                <td>{k.title ?? "—"}</td>
+                <td>{k.phone ? <a href={`tel:0${k.phone}`}>{showPhone(k.phone)}</a> : "—"}{k.phone ? <> · <a href={`https://wa.me/90${k.phone}`} target="_blank" rel="noreferrer">WhatsApp</a></> : null}</td>
+                <td>{k.email ? <a href={`mailto:${k.email}`}>{k.email}</a> : "—"}</td>
+                <td>{k.note ?? ""}</td>
+                <td>{can(u, "customers.edit") ? <form action={deleteCustomerContact}><input type="hidden" name="id" value={k.id} /><Submit className="sm danger" confirm="Yetkili silinsin mi?">Sil</Submit></form> : null}</td>
+              </tr>
+            ))}
+          </Table>
+        )}
+        {can(u, "customers.edit") ? (
+          <details style={{ marginTop: 8 }}><summary>Yetkili ekle</summary>
+            <form action={addCustomerContact} className="form-grid">
+              <input type="hidden" name="customerId" value={c.id} />
+              <F label="Ad soyad *"><input name="name" required /></F>
+              <F label="Görevi"><input name="title" placeholder="ör. Satın alma" /></F>
+              <F label="Telefon"><input name="phone" placeholder="05xxxxxxxxx" /></F>
+              <F label="E-posta"><input name="email" type="email" /></F>
+              <F label="Not"><input name="note" /></F>
+              <label className="chk"><input type="checkbox" name="isPrimary" /> Ana yetkili</label>
+              <div className="wide"><Submit className="primary">Ekle</Submit></div>
+            </form>
+          </details>
+        ) : null}
+      </Card>
+
+      <Attachments type="Customer" id={c.id} user={u} title="Belgeler, sözleşmeler ve görseller" />
 
       <Card title="Müşteri notları">
         <form action={addCustomerNote} className="inline" style={{ marginBottom: 8 }}>
