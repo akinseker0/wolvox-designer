@@ -36,6 +36,7 @@ const ids = {
   po: (await db.purchaseOrder.findFirst())?.id,
   bill: (await db.projectProgressBill.findFirst())?.id,
   ledger: (await db.ledgerItem.findFirst())?.id,
+  employee: (await db.employee.findFirst())?.id,
   invoice: (await db.invoice.findFirst())?.id,
   cheque: (await db.cheque.findFirst({ where: { status: "PORTFOY" } }))?.id,
   chequeClosed: (await db.cheque.findFirst({ where: { closedAt: { not: null } } }))?.id,

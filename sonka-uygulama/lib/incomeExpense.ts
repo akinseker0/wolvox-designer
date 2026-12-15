@@ -1,4 +1,5 @@
 import "server-only";
+import { ACCRUAL_TYPES, fullName, MOVE_TYPES } from "./hr";
 import type { Prisma } from "@prisma/client";
 import { db } from "./db";
 import { n } from "./format";
@@ -92,15 +93,15 @@ export async function copyRecurring(month: string, tx: Tx | typeof db = db) {
 // ───────── Rapor verisi ─────────
 export type Entry = {
   kind: "EXPENSE" | "INCOME"; amount: number; day: Date; period: string; categoryId: string | null; category: string;
-  costCenterId: string | null; costCenter: string | null; source: "LEDGER" | "MASRAF"; title: string; href: string;
+  costCenterId: string | null; costCenter: string | null; source: "LEDGER" | "MASRAF" | "PERSONEL"; title: string; href: string;
 };
 
 const ym = (d: Date) => new Date(d.getTime() + 3 * 3600_000).toISOString().slice(0, 7);
 
-/** Ay aralığındaki gelir-gider defteri kalemleri ve işlenmiş masraf faturaları (KDV dahil, TL). */
+/** Ay aralığındaki gelir-gider defteri kalemleri, işlenmiş masraf faturaları (KDV dahil, TL) ve personel kartlarındaki maliyet hareketleri (maaş tahakkuku, prim, ek ödeme, fazla mesai, masraf, SGK). */
 export async function ledgerEntries(fromMonth: string, toMonth: string): Promise<Entry[]> {
   const from = monthBounds(fromMonth).from, to = monthBounds(toMonth).to;
-  const [items, invoices, cats, centers] = await Promise.all([
+  const [items, invoices, cats, centers, staff] = await Promise.all([
     db.ledgerItem.findMany({ where: { period: { gte: fromMonth, lte: toMonth } }, include: { ledgerCategory: { select: { name: true } }, costCenter: { select: { name: true } } } }),
     db.invoice.findMany({
       where: { direction: "GELEN", docType: "MASRAF", status: "SENT", issuedAt: { gte: from, lt: to } },
@@ -108,6 +109,7 @@ export async function ledgerEntries(fromMonth: string, toMonth: string): Promise
     }),
     ledgerCategories("EXPENSE", false),
     db.costCenter.findMany({ select: { id: true, name: true } }),
+    db.employeeMovement.findMany({ where: { period: { gte: fromMonth, lte: toMonth }, type: { in: [...ACCRUAL_TYPES] } }, include: { employee: { select: { id: true, firstName: true, lastName: true } } } }),
   ]);
   const cname = new Map(centers.map((c) => [c.id, c.name]));
   const byName = new Map(cats.map((c) => [c.name.toLocaleLowerCase("tr-TR"), c]));
@@ -125,6 +127,14 @@ export async function ledgerEntries(fromMonth: string, toMonth: string): Promise
         categoryId: v.ledgerCategoryId ?? named?.id ?? null, category: v.ledgerCategory?.name ?? named?.name ?? (v.expenseCategory || UNCAT),
         costCenterId: v.costCenterId, costCenter: v.costCenterId ? cname.get(v.costCenterId) ?? null : null,
         source: "MASRAF" as const, title: `Masraf faturası ${v.docNo ?? ""} · ${v.buyerName ?? ""}`, href: `/fatura/alis/${v.id}`,
+      };
+    }),
+    ...staff.map((m) => {
+      const pc = byName.get("personel");
+      return {
+        kind: "EXPENSE" as const, amount: n(m.amount), day: m.date, period: m.period,
+        categoryId: pc?.id ?? null, category: pc?.name ?? "Personel", costCenterId: null, costCenter: null,
+        source: "PERSONEL" as const, title: `${MOVE_TYPES[m.type]?.label ?? m.type} · ${fullName(m.employee)}`, href: `/personel/${m.employee.id}`,
       };
     }),
   ];

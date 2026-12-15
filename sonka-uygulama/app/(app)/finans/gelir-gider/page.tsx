@@ -36,6 +36,7 @@ export default async function GelirGider({ searchParams }: { searchParams: Promi
   ]);
   const masraf = entries.filter((e) => e.source === "MASRAF");
   const masrafSum = Math.round(masraf.reduce((s, e) => s + e.amount, 0) * 100) / 100;
+  const staffSum = Math.round(entries.filter((e) => e.source === "PERSONEL").reduce((s, e) => s + e.amount, 0) * 100) / 100;
   const have = new Set(items.map((x) => `${x.kind}|${x.title}`));
   const toCopy = prevRecurring.filter((x) => !have.has(`${x.kind}|${x.title}`)).length;
   const exp = items.filter((x) => x.kind === "EXPENSE"), inc = items.filter((x) => x.kind === "INCOME");
@@ -134,6 +135,7 @@ export default async function GelirGider({ searchParams }: { searchParams: Promi
         <details style={{ marginTop: 10 }}><summary>Gider / borç ekle</summary><ItemForm kind="EXPENSE" /></details>
       </Card>
       {masraf.length ? <p className="small muted">Bu ay {masraf.length} masraf faturası işlendi ({tl(masrafSum)}, KDV dahil); bunlar cariye borç olarak yazıldığı için yukarıdaki kalana katılmaz, gelir / gider raporunda giderlere dahildir. <Link href="/fatura/alis?tur=MASRAF">Masraf faturaları</Link></p> : null}
+      {staffSum ? <p className="small muted">Bu ay personel kartlarına {tl(staffSum)} maaş, prim, mesai, masraf ve SGK yazıldı; gelir / gider raporunda Personel giderine dahildir. <Link href={`/personel/rapor?ay=${month}`}>Personel raporu</Link></p> : null}
       <Card title="Diğer gelirler / alacaklar" right={<span className="small">Toplam {tl(sum(inc))} · bekleyen {tl(unpaid(inc))}</span>}>
         <ItemTable list={inc} kind="INCOME" />
         <details style={{ marginTop: 10 }}><summary>Gelir / alacak ekle</summary><ItemForm kind="INCOME" /></details>

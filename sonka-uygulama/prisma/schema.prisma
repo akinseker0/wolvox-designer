@@ -134,6 +134,7 @@ model User {
   woEvents             WorkOrderEvent[]
   payments             Payment[]
   cashMovements        CashMovement[]
+  employee             Employee?           @relation("EmployeeUser") // [MÜŞTERİ 13a.1] personel kartı
   stockMovements       StockMovement[]
   sales                Sale[]
   managedBranches      Branch[]            @relation("BranchManager")
@@ -2839,4 +2840,115 @@ model PurchaseOrderLine {
   receivedQty Decimal       @default(0) @db.Decimal(14, 3) // alış faturasıyla gelen
 
   @@index([orderId])
+}
+
+// ───────── [MÜŞTERİ 13] Personel yönetimi ─────────
+// Wolvox SIRKET.FDB PERSONEL: ad, soyad, sicil no, telefon, cep, e-posta, adres, banka adı, banka no.
+// Personel kartı giriş hesabından (User) ayrıdır; isteğe bağlı bağlanır (girişi olmayan personel de açılır).
+model Department {
+  id        String     @id @default(cuid())
+  name      String     @unique
+  sort      Int        @default(0)
+  active    Boolean    @default(true)
+  createdAt DateTime   @default(now())
+  employees Employee[]
+}
+
+model Employee {
+  id              String             @id @default(cuid())
+  code            String?            @unique // sicil no
+  firstName       String
+  lastName        String
+  userId          String?            @unique
+  user            User?              @relation("EmployeeUser", fields: [userId], references: [id], onDelete: SetNull)
+  departmentId    String?
+  department      Department?        @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  title           String? // görev / unvan
+  branchId        String?
+  phone           String? // ev / sabit telefon
+  mobile          String?
+  email           String?
+  address         String?
+  emergencyName   String? // acil durumda aranacak kişi
+  emergencyPhone  String?
+  startDate       DateTime? // işe giriş
+  endDate         DateTime? // işten çıkış
+  bankName        String?
+  iban            String?
+  annualLeaveDays Decimal            @default(14) @db.Decimal(5, 1) // yıllık izin hakkı (gün, elle)
+  leaveCarryOver  Decimal            @default(0) @db.Decimal(5, 1) // önceki yıllardan devreden izin
+  note            String?
+  active          Boolean            @default(true)
+  createdAt       DateTime           @default(now())
+  salaries        EmployeeSalary[]
+  movements       EmployeeMovement[]
+  leaves          LeaveRecord[]
+  assets          AssetAssignment[]
+}
+
+// Maaş geçmişi: geçerlilik başlangıcına göre en yenisi geçerli. Bordro / SGK hesabı yapılmaz, tutarlar elle girilir.
+model EmployeeSalary {
+  id           String   @id @default(cuid())
+  employeeId   String
+  employee     Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  amount       Decimal  @db.Decimal(14, 2) // aylık ücret
+  salaryType   String   @default("NET") // NET | BRUT
+  employerCost Decimal? @db.Decimal(14, 2) // SGK işveren payı ve diğer işveren maliyeti (aylık, elle)
+  validFrom    DateTime
+  note         String?
+  createdAt    DateTime @default(now())
+
+  @@index([employeeId, validFrom])
+}
+
+// Personel carisi. Hak (+): MAAS_TAHAKKUK, PRIM, EK_ODEME, FAZLA_MESAI, MASRAF. Ödeme (−): ODEME (kasa / bankadan).
+// Avans: AVANS kasadan çıkar ve avans bakiyesini artırır; AVANS_MAHSUP kasaya dokunmaz, avansı ve ödenecek hakkı düşer.
+// SGK: işveren maliyeti (personele borç yazmaz, yalnız maliyet). Kasa / banka hareketi CashMovement (refType EmployeeMovement).
+model EmployeeMovement {
+  id          String   @id @default(cuid())
+  employeeId  String
+  employee    Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  type        String
+  date        DateTime
+  period      String // "2026-12": hangi ayın maaşı / maliyeti
+  amount      Decimal  @db.Decimal(14, 2) // her zaman pozitif; yönü türden gelir
+  hours       Decimal? @db.Decimal(7, 2) // fazla mesai saati
+  hourlyRate  Decimal? @db.Decimal(14, 2)
+  source      String? // ödeme / avans: box:<id> | bank:<id>
+  note        String?
+  createdById String?
+  createdAt   DateTime @default(now())
+
+  @@index([employeeId, date])
+  @@index([period])
+}
+
+model LeaveRecord {
+  id         String   @id @default(cuid())
+  employeeId String
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  type       String // YILLIK | MAZERET | RAPOR | UCRETSIZ
+  startDate  DateTime
+  endDate    DateTime
+  days       Decimal  @db.Decimal(5, 1) // iş günü (elle düzeltilebilir)
+  note       String?
+  createdAt  DateTime @default(now())
+
+  @@index([employeeId, startDate])
+}
+
+// Demirbaş zimmeti (bilgisayar, telefon, takım çantası...). Stoktan düşmez; ürün bağı isteğe bağlı.
+model AssetAssignment {
+  id         String    @id @default(cuid())
+  employeeId String
+  employee   Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  name       String
+  serialNo   String?
+  productId  String?
+  givenAt    DateTime
+  returnedAt DateTime?
+  note       String?
+  createdAt  DateTime  @default(now())
+
+  @@index([employeeId])
 }

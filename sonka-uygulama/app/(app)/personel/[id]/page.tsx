@@ -1,0 +1,216 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { requirePerm, can } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { d, isoDate, n, showPhone, tl } from "@/lib/format";
+import { monthKey, payoutSources } from "@/lib/finance";
+import { ACCRUAL_TYPES, balances, fullName, hrTabs, LEAVE_TYPES, leaveStatus, MOVE_TYPES, salaryAt, trYear } from "@/lib/hr";
+import { PageHead, Card, SubTabs, Stat, Table, Empty } from "@/components/ui";
+import { Submit } from "@/components/client";
+import { Attachments } from "@/components/attachments";
+import { addAsset, addLeave, addMovement, addSalary, deleteAsset, deleteEmployee, deleteLeave, deleteMovement, deleteSalary, returnAsset } from "@/app/actions/hr";
+import { EmployeeForm } from "../form";
+import { employeeFormRefs } from "../refs";
+
+/** [MÜŞTERİ 13] Personel kartı: bilgiler, maaş, personel carisi (avans, prim, masraf, mesai, ödeme), hakedişler, izin, zimmet, özlük belgeleri */
+export default async function PersonelKart({ params }: { params: Promise<{ id: string }> }) {
+  const u = await requirePerm("hr.view", "hr.manage", "hr.salary");
+  const { id } = await params;
+  const money = can(u, "hr.salary"), manage = can(u, "hr.manage");
+  const e = await db.employee.findUnique({
+    where: { id },
+    include: {
+      department: true, user: { select: { id: true, name: true, email: true } },
+      salaries: { orderBy: { validFrom: "desc" } }, leaves: { orderBy: { startDate: "desc" } }, assets: { orderBy: { givenAt: "desc" } },
+      movements: { orderBy: [{ date: "desc" }, { createdAt: "desc" }], take: 300 },
+    },
+  });
+  if (!e) notFound();
+  const [refs, sources, earnings, allMoves] = await Promise.all([
+    manage ? employeeFormRefs(e.userId) : null,
+    money ? payoutSources() : [],
+    money && e.userId ? db.earning.findMany({ where: { userId: e.userId }, orderBy: { createdAt: "desc" }, take: 20, select: { id: true, type: true, amount: true, status: true, paidAt: true, createdAt: true, note: true } }) : [],
+    money ? db.employeeMovement.findMany({ where: { employeeId: id }, select: { type: true, amount: true } }) : [],
+  ]);
+  const bal = balances(allMoves);
+  const cur = salaryAt(e.salaries);
+  const year = trYear();
+  const lv = leaveStatus(e, e.leaves, year);
+  const today = isoDate(new Date());
+  const month = monthKey();
+  const srcSelect = <select name="source" defaultValue=""><option value="">Kasa / banka seçin</option>{sources.map((s) => <option key={s.id} value={s.id}>{s.label} ({tl(s.balance)})</option>)}</select>;
+
+  return (
+    <>
+      <PageHead title={fullName(e)} sub={[e.code ? `Sicil ${e.code}` : null, e.department?.name, e.title, e.active ? "Çalışıyor" : `Ayrıldı${e.endDate ? ` · ${d(e.endDate)}` : ""}`].filter(Boolean).join(" · ")}>
+        <Link className="btn" href="/personel">Personel listesi</Link>
+      </PageHead>
+      <SubTabs items={hrTabs(u)} active="/personel" />
+      <div className="grid g3" style={{ marginBottom: 14 }}>
+        {money ? <Stat color="red" label="Ödenecek (hak − ödeme)" value={tl(bal.owed)} /> : null}
+        {money ? <Stat color="orange" label="Açık avans" value={tl(bal.advance)} /> : null}
+        {money ? <Stat color="blue" label={cur ? `Güncel maaş (${cur.salaryType === "BRUT" ? "brüt" : "net"})` : "Maaş tanımlı değil"} value={cur ? tl(cur.amount) : "—"} /> : null}
+        <Stat color="green" label={`${year} yıllık izin: hak ${lv.right} · kullanılan ${lv.used}`} value={`${lv.left} gün kaldı`} />
+      </div>
+
+      <Card title="Bilgiler">
+        <div className="grid g3 small">
+          <div>Cep: <b>{e.mobile ? showPhone(e.mobile) : "—"}</b></div>
+          <div>Ev / sabit: <b>{e.phone ? showPhone(e.phone) : "—"}</b></div>
+          <div>E-posta: <b>{e.email ?? "—"}</b></div>
+          <div>Adres: {e.address ?? "—"}</div>
+          <div>Acil durum: <b>{e.emergencyName ?? "—"}</b>{e.emergencyPhone ? ` · ${showPhone(e.emergencyPhone)}` : ""}</div>
+          <div>Giriş hesabı: {e.user ? <b>{e.user.name}</b> : "yok"}</div>
+          <div>İşe giriş: <b>{e.startDate ? d(e.startDate) : "—"}</b></div>
+          <div>İşten çıkış: <b>{e.endDate ? d(e.endDate) : "—"}</b></div>
+          {money || manage ? <div>Banka: <b>{[e.bankName, e.iban].filter(Boolean).join(" · ") || "—"}</b></div> : null}
+          {e.note ? <div>Not: {e.note}</div> : null}
+        </div>
+        {manage && refs ? (
+          <details style={{ marginTop: 10 }}><summary>Düzenle</summary>
+            <div style={{ marginTop: 10 }}><EmployeeForm e={e} {...refs} /></div>
+            <form action={deleteEmployee} style={{ marginTop: 8 }}><input type="hidden" name="id" value={e.id} /><Submit className="sm danger" confirm={`${fullName(e)} silinsin mi? Kaydı olan personel silinmez, pasife alınır.`}>Personeli sil</Submit></form>
+          </details>
+        ) : null}
+      </Card>
+
+      {money ? (
+        <Card title="Maaş">
+          {e.salaries.length === 0 ? <Empty>Maaş tanımlı değil.</Empty> : (
+            <Table head={["Geçerlilik", <span key="a" className="r">Aylık ücret</span>, "Tür", <span key="c" className="r">İşveren maliyeti</span>, "Not", ""]}>
+              {e.salaries.map((s) => <tr key={s.id} className={s.id === cur?.id ? "" : "muted"}><td>{d(s.validFrom)}{s.id === cur?.id ? " · geçerli" : ""}</td><td className="r">{tl(s.amount)}</td><td>{s.salaryType === "BRUT" ? "Brüt" : "Net"}</td><td className="r">{s.employerCost ? tl(s.employerCost) : "—"}</td><td className="small">{s.note}</td><td><form action={deleteSalary}><input type="hidden" name="id" value={s.id} /><Submit className="sm danger" confirm="Maaş kaydı silinsin mi?">Sil</Submit></form></td></tr>)}
+            </Table>
+          )}
+          <details style={{ marginTop: 10 }}><summary>Maaş gir / değiştir</summary>
+            <form action={addSalary} className="form-grid" style={{ marginTop: 10 }}>
+              <input type="hidden" name="employeeId" value={e.id} />
+              <label className="f">Aylık ücret (₺)<input name="amount" type="number" step="0.01" min="0.01" required /></label>
+              <label className="f">Tür<select name="salaryType" defaultValue="NET"><option value="NET">Net</option><option value="BRUT">Brüt</option></select></label>
+              <label className="f">SGK işveren payı ve diğer işveren maliyeti (aylık ₺)<input name="employerCost" type="number" step="0.01" min="0" /></label>
+              <label className="f">Geçerlilik başlangıcı<input name="validFrom" type="date" required defaultValue={today} /></label>
+              <label className="f wide">Not<input name="note" /></label>
+              <div className="wide"><Submit className="primary">Kaydet</Submit></div>
+              <p className="small muted wide">Bordro ve SGK hesabı yapılmaz; tutarlar elle girilir. Aylık tahakkuk Maaş ve ödemeler sayfasından toplu yapılır.</p>
+            </form>
+          </details>
+        </Card>
+      ) : null}
+
+      {money ? (
+        <Card title="Personel hareketleri" right={<span className="small">Ödenecek {tl(bal.owed)} · avans {tl(bal.advance)}</span>}>
+          {e.movements.length === 0 ? <Empty>Hareket yok.</Empty> : (
+            <Table head={["Tarih", "Dönem", "Tür", <span key="h" className="r">Hak</span>, <span key="o" className="r">Ödeme / avans</span>, "Açıklama", ""]}>
+              {e.movements.map((m) => {
+                const t = MOVE_TYPES[m.type];
+                const plus = t?.owed === 1 || m.type === "SGK";
+                return (
+                  <tr key={m.id}>
+                    <td>{d(m.date)}</td><td className="small">{m.period}</td><td>{t?.label ?? m.type}</td>
+                    <td className="r">{plus ? tl(m.amount) : ""}</td><td className="r">{plus ? "" : tl(m.amount)}</td>
+                    <td className="small">{[m.hours ? `${n(m.hours)} saat × ${tl(m.hourlyRate)}` : null, m.source ? (sources.find((s) => s.id === m.source)?.label ?? "kasa / banka") : null, m.note].filter(Boolean).join(" · ")}</td>
+                    <td><form action={deleteMovement}><input type="hidden" name="id" value={m.id} /><Submit className="sm danger" confirm={t?.cash ? "Hareket silinsin mi? Kasa / banka hareketi geri alınır." : "Hareket silinsin mi?"}>Sil</Submit></form></td>
+                  </tr>
+                );
+              })}
+            </Table>
+          )}
+          <div className="grid g3" style={{ marginTop: 10 }}>
+            <details><summary>Hak ekle (maaş, prim, ek ödeme, masraf, SGK)</summary>
+              <form action={addMovement} className="form-grid" style={{ marginTop: 10 }}>
+                <input type="hidden" name="employeeId" value={e.id} />
+                <label className="f">Tür<select name="type" defaultValue="PRIM">{ACCRUAL_TYPES.filter((t) => t !== "FAZLA_MESAI").map((t) => <option key={t} value={t}>{MOVE_TYPES[t].label}</option>)}</select></label>
+                <label className="f">Tutar (₺)<input name="amount" type="number" step="0.01" min="0.01" required /></label>
+                <label className="f">Tarih<input name="date" type="date" defaultValue={today} /></label>
+                <label className="f">Dönem (ay)<input name="period" type="month" defaultValue={month} /></label>
+                <label className="f wide">Açıklama<input name="note" maxLength={200} /></label>
+                <div className="wide"><Submit className="primary">Ekle</Submit></div>
+              </form>
+            </details>
+            <details><summary>Fazla mesai</summary>
+              <form action={addMovement} className="form-grid" style={{ marginTop: 10 }}>
+                <input type="hidden" name="employeeId" value={e.id} /><input type="hidden" name="type" value="FAZLA_MESAI" />
+                <label className="f">Saat<input name="hours" type="number" step="0.5" min="0.5" required /></label>
+                <label className="f">Saat ücreti (₺)<input name="hourlyRate" type="number" step="0.01" min="0.01" required /></label>
+                <label className="f">Tarih<input name="date" type="date" defaultValue={today} /></label>
+                <label className="f">Dönem (ay)<input name="period" type="month" defaultValue={month} /></label>
+                <div className="wide"><Submit className="primary">Ekle</Submit></div>
+              </form>
+            </details>
+            <details><summary>Ödeme, avans, avans mahsubu</summary>
+              <form action={addMovement} className="form-grid" style={{ marginTop: 10 }}>
+                <input type="hidden" name="employeeId" value={e.id} />
+                <label className="f">İşlem<select name="type" defaultValue="ODEME"><option value="ODEME">Ödeme (maaş, prim, masraf)</option><option value="AVANS">Avans ver</option><option value="AVANS_MAHSUP">Avansı ödenecekten düş</option></select></label>
+                <label className="f">Tutar (₺)<input name="amount" type="number" step="0.01" min="0.01" required defaultValue={bal.owed > 0 ? bal.owed : undefined} /></label>
+                <label className="f">Nereden ödendi?{srcSelect}</label>
+                <label className="f">Tarih<input name="date" type="date" defaultValue={today} /></label>
+                <label className="f">Dönem (ay)<input name="period" type="month" defaultValue={month} /></label>
+                <label className="f wide">Açıklama<input name="note" maxLength={200} /></label>
+                <div className="wide"><Submit className="primary" confirm="Kayıt yapılsın mı? Ödeme ve avans seçilen kasa / bankadan düşer.">Kaydet</Submit></div>
+                <p className="small muted wide">Avans mahsubunda kasa seçimi dikkate alınmaz.</p>
+              </form>
+            </details>
+          </div>
+        </Card>
+      ) : null}
+
+      {money && e.userId ? (
+        <Card title="İş ve satış hakedişleri" right={<Link className="small" href={`/finans/hakedisler?personel=${e.userId}`}>Tümü</Link>}>
+          {earnings.length === 0 ? <Empty>Hakediş yok.</Empty> : (
+            <Table head={["Tarih", "Tür", <span key="a" className="r">Tutar</span>, "Durum", "Not"]}>
+              {earnings.map((x) => <tr key={x.id}><td>{d(x.createdAt)}</td><td className="small">{x.type}</td><td className="r">{tl(x.amount)}</td><td>{x.status === "PAID" ? `Ödendi${x.paidAt ? ` · ${d(x.paidAt)}` : ""}` : "Bekliyor"}</td><td className="small">{x.note}</td></tr>)}
+            </Table>
+          )}
+          <p className="small muted">Hakedişler Hakedişler sayfasından ödenir; personel maliyet raporunda ayrı sütunda görünür.</p>
+        </Card>
+      ) : null}
+
+      <Card title="İzinler" right={<span className="small">{year}: hak {lv.right} · kullanılan {lv.used} · kalan {lv.left} gün</span>}>
+        {e.leaves.length === 0 ? <Empty>İzin kaydı yok.</Empty> : (
+          <Table head={["Tür", "Başlangıç", "Bitiş", <span key="g" className="r">Gün</span>, "Not", ""]}>
+            {e.leaves.map((l) => <tr key={l.id}><td>{LEAVE_TYPES[l.type] ?? l.type}</td><td>{d(l.startDate)}</td><td>{d(l.endDate)}</td><td className="r">{n(l.days)}</td><td className="small">{l.note}</td><td>{manage ? <form action={deleteLeave}><input type="hidden" name="id" value={l.id} /><Submit className="sm danger" confirm="İzin kaydı silinsin mi?">Sil</Submit></form> : null}</td></tr>)}
+          </Table>
+        )}
+        {manage ? (
+          <details style={{ marginTop: 10 }}><summary>İzin gir</summary>
+            <form action={addLeave} className="form-grid" style={{ marginTop: 10 }}>
+              <input type="hidden" name="employeeId" value={e.id} />
+              <label className="f">Tür<select name="type" defaultValue="YILLIK">{Object.entries(LEAVE_TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+              <label className="f">Başlangıç<input name="startDate" type="date" required /></label>
+              <label className="f">Bitiş<input name="endDate" type="date" required /></label>
+              <label className="f">Gün (boşsa hafta içi günler sayılır)<input name="days" type="number" step="0.5" min="0.5" /></label>
+              <label className="f wide">Not<input name="note" maxLength={200} /></label>
+              <div className="wide"><Submit className="primary">Kaydet</Submit></div>
+            </form>
+          </details>
+        ) : null}
+      </Card>
+
+      <Card title="Zimmet">
+        {e.assets.length === 0 ? <Empty>Zimmetli demirbaş yok.</Empty> : (
+          <Table head={["Demirbaş", "Seri no", "Veriliş", "İade", "Not", ""]}>
+            {e.assets.map((a) => (
+              <tr key={a.id} className={a.returnedAt ? "muted" : ""}>
+                <td>{a.name}</td><td>{a.serialNo ?? "—"}</td><td>{d(a.givenAt)}</td><td>{a.returnedAt ? d(a.returnedAt) : "Üzerinde"}</td><td className="small">{a.note}</td>
+                <td className="inline">{manage && !a.returnedAt ? <form action={returnAsset} className="inline"><input type="hidden" name="id" value={a.id} /><input name="returnedAt" type="date" defaultValue={today} aria-label="İade tarihi" /><Submit className="sm">İade al</Submit></form> : null}{manage ? <form action={deleteAsset}><input type="hidden" name="id" value={a.id} /><Submit className="sm danger" confirm="Zimmet kaydı silinsin mi?">Sil</Submit></form> : null}</td>
+              </tr>
+            ))}
+          </Table>
+        )}
+        {manage ? (
+          <details style={{ marginTop: 10 }}><summary>Zimmet ver</summary>
+            <form action={addAsset} className="form-grid" style={{ marginTop: 10 }}>
+              <input type="hidden" name="employeeId" value={e.id} />
+              <label className="f">Demirbaş<input name="name" required maxLength={100} placeholder="Örn. dizüstü bilgisayar, TDS ölçer" /></label>
+              <label className="f">Seri no<input name="serialNo" maxLength={60} /></label>
+              <label className="f">Veriliş tarihi<input name="givenAt" type="date" defaultValue={today} /></label>
+              <label className="f wide">Not<input name="note" maxLength={200} /></label>
+              <div className="wide"><Submit className="primary">Kaydet</Submit></div>
+            </form>
+          </details>
+        ) : null}
+      </Card>
+
+      <Attachments type="Employee" id={e.id} user={u} title="Özlük belgeleri" />
+    </>
+  );
+}

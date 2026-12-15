@@ -223,6 +223,17 @@ entegrasyon veya bazı işlemler henüz bağlı değil · **Yok** = henüz yazı
 - **Taslak / eksik:** personel maaş / SGK gideri personel kartına bağlı değil (bölüm 13). Raporda iş / satış kârı yok (Kâr / Zarar ekranında).
 - Test: yerel demoda adından kategori tahmini (Ofis kirası → Kira, Faiz geliri), iki projeye %50 + %30 dağıtım ve proje sayfasında pay, %120 reddedildi, bütçe kaydı ve negatif tutar reddi, önceki aydan bütçe kopyası, tekrarlanan kalemin kategori ve tarihle aktarımı, kategori ekleme / aynı ad reddi / silme, otomatik açılma ayarı, fiş görseli yükleme, günlük / aylık / yıllık rapor, masraf merkezi kırılımı ve Excel.
 
+## Personel (müşteri isteği 13, 2026-12-15)
+- Yeni menü **Personel** (yetkiler: hr.view görür, hr.manage kart/izin/zimmet/departman, hr.salary maaş ve ödemeler). Şema `0030_personel.sql`: Department, Employee, EmployeeSalary, EmployeeMovement, LeaveRecord, AssetAssignment.
+- Personel kartı: sicil, departman, görev, şube, giriş hesabı (kullanıcıya bağlanırsa hakedişleri de görünür), iletişim, acil durum kişisi, giriş/çıkış tarihi, banka, IBAN (TR + 24 hane kontrolü), yıllık izin hakkı ve devreden izin, özlük belgeleri (dosya eki).
+- Maaş geçmişi (net/brüt, geçerlilik tarihi, SGK işveren payı). Ayın toplu maaş tahakkuku (aynı ay ikinci kez yazılmaz). Prim, ek ödeme, personel masrafı, fazla mesai (saat × ücret).
+- Ödeme ve avans kasadan/bankadan CashMovement ile çıkar (PERSONEL_ODEME / PERSONEL_AVANS); silinince DUZELTME ile geri alınır. Avans mahsubu açık avansı aşamaz; mahsubu yapılmış avans silinemez.
+- İzin: yıllık / mazeret / raporlu / ücretsiz; çakışan izin ve kalan haktan fazla yıllık izin reddedilir; gün boşsa hafta içi günleri sayılır (İstanbul gününe göre). İzinler sayfası yıl bazında hak/kullanılan/kalan ve bugün izinde olanlar.
+- Zimmet: seri no başka personelde açıkken (büyük/küçük harf fark etmez) verilemez; iade tarihiyle kapanır.
+- Maaş ve ödemeler (ay, personel, tür süzgeci, Excel) ve Personel raporu (personel başına aylık maliyet, açık avans / ödenecek, Excel).
+- Personel maliyeti gelir / gider raporuna Personel kategorisinde kendiliğinden girer; gelir-gider ay sayfasında bilgi satırı var.
+- Bilinen: maaş ayrıca gelir-gider kalemi olarak da girilirse iki kez sayılır; en sondaki üst üste binme kontrolünde ele alınacak. Resmî tatiller izin gününden elle düşülür. Bordro (brütten nete vergi hesabı) ve SGK e-Bildirge yok; işveren payı elle girilir.
+
 ## Mağaza satış (08)
 
 - **Yapıldı:** `/satis/yeni` mağaza satışı: "Stok şu depodan düşer: …" (kullanıcının şubesine bağlı merkez / şube deposu, yoksa ana merkez depo); müşteri ara, "Perakende müşteri", "Yeni müşteri" (kayıttan sonra satışa döner; sepet telefonda / tarayıcıda saklandığı için korunur); "Barkodu okutun ya da ürün / hizmet adını yazın" (barkod veya stok kodu tam eşleşirse Enter ile eklenir; hizmetler de eklenir); sepette miktar (+/−), birim fiyat, indirim (TL), tutar, sil; depodaki miktar yetmiyorsa kırmızı uyarı ama satış yapılır (depo eksiye düşer); cihaz ürünlerinde "Müşterinin cihazlarına ekle". Sağ panel: Toplam (KDV dahil), Tamamı nakit / Tamamı kart (POS yoksa pasif) / Havale, "+ Parçalı ödeme ekle", Alınan, Kalan (müşteri borcu), Satıcı primi, Not, "Satışı tamamla". Müşteri kartında "Satış yap".

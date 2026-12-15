@@ -1,0 +1,295 @@
+"use server";
+import type { PaymentMethod, Prisma } from "@prisma/client";
+import { db } from "@/lib/db";
+import { requirePerm } from "@/lib/auth";
+import { attempt, done, fail, UserError } from "@/lib/action";
+import { audit } from "@/lib/audit";
+import { n, normPhone, num, optStr, parseDate, str, tl } from "@/lib/format";
+import { cashMove } from "@/lib/ledger";
+import { monthBounds, monthKey, validMonth } from "@/lib/finance";
+import { balances, fullName, LEAVE_TYPES, MOVE_TYPES, salaryAt, leaveStatus, trYear, workDays } from "@/lib/hr";
+
+type Tx = Prisma.TransactionClient;
+const r2 = (x: number) => Math.round(x * 100) / 100;
+
+async function source(tx: Tx, v: string): Promise<{ cashboxId?: string; bankAccountId?: string; method: PaymentMethod; label: string }> {
+  const [k, id] = v.split(":");
+  if (k === "box" && id) { const b = await tx.cashbox.findUnique({ where: { id } }); if (b) return { cashboxId: b.id, method: "CASH", label: b.name }; }
+  if (k === "bank" && id) { const b = await tx.bankAccount.findUnique({ where: { id } }); if (b) return { bankAccountId: b.id, method: "TRANSFER", label: b.name }; }
+  throw new UserError("Kasa veya banka seçin");
+}
+
+function cleanIban(v: string | null) {
+  if (!v) return null;
+  const s = v.replace(/\s+/g, "").toUpperCase();
+  if (!/^TR\d{24}$/.test(s)) throw new UserError("IBAN TR ile başlayan 26 karakter olmalı");
+  return s;
+}
+
+// ─────────── [MÜŞTERİ 13a] Personel kartı ───────────
+export async function saveEmployee(fd: FormData) {
+  const me = await requirePerm("hr.manage");
+  const id = optStr(fd, "id");
+  const saved = await attempt(async () => {
+    const firstName = str(fd, "firstName").slice(0, 60), lastName = str(fd, "lastName").slice(0, 60);
+    if (!firstName || !lastName) throw new UserError("Ad ve soyadı yazın");
+    const code = optStr(fd, "code")?.slice(0, 30) ?? null;
+    if (code && (await db.employee.findFirst({ where: { code, ...(id ? { id: { not: id } } : {}) } }))) throw new UserError(`${code} sicil numarası başka personelde`);
+    const userId = optStr(fd, "userId");
+    if (userId) {
+      if (!(await db.user.findUnique({ where: { id: userId }, select: { id: true } }))) throw new UserError("Kullanıcı bulunamadı");
+      const other = await db.employee.findFirst({ where: { userId, ...(id ? { id: { not: id } } : {}) } });
+      if (other) throw new UserError(`Bu giriş hesabı ${fullName(other)} kartına bağlı`);
+    }
+    const departmentId = optStr(fd, "departmentId");
+    if (departmentId && !(await db.department.findUnique({ where: { id: departmentId } }))) throw new UserError("Departman bulunamadı");
+    const branchId = optStr(fd, "branchId");
+    const startDate = parseDate(str(fd, "startDate")), endDate = parseDate(str(fd, "endDate"));
+    if (startDate && endDate && endDate < startDate) throw new UserError("Çıkış tarihi giriş tarihinden önce olamaz");
+    const leave = num(fd, "annualLeaveDays"), carry = num(fd, "leaveCarryOver");
+    if (!(leave >= 0 && leave <= 60) || !(carry >= -60 && carry <= 200)) throw new UserError("İzin günlerini kontrol edin");
+    const mail = optStr(fd, "email");
+    if (mail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) throw new UserError("E-posta adresini kontrol edin");
+    const data = {
+      firstName, lastName, code, userId, departmentId, branchId, title: optStr(fd, "title")?.slice(0, 80) ?? null,
+      phone: normPhone(optStr(fd, "phone")) ?? optStr(fd, "phone"), mobile: normPhone(optStr(fd, "mobile")) ?? optStr(fd, "mobile"), email: mail,
+      address: optStr(fd, "address")?.slice(0, 300) ?? null, emergencyName: optStr(fd, "emergencyName")?.slice(0, 80) ?? null,
+      emergencyPhone: normPhone(optStr(fd, "emergencyPhone")) ?? optStr(fd, "emergencyPhone"), startDate, endDate,
+      bankName: optStr(fd, "bankName")?.slice(0, 80) ?? null, iban: cleanIban(optStr(fd, "iban")),
+      annualLeaveDays: leave, leaveCarryOver: carry, note: optStr(fd, "note")?.slice(0, 500) ?? null,
+      active: id ? fd.get("active") === "on" && !endDate : !endDate,
+    };
+    const e = id ? await db.employee.update({ where: { id }, data }) : await db.employee.create({ data });
+    await audit(me, id ? "UPDATE" : "CREATE", "Employee", { entityId: e.id, label: `Personel: ${fullName(e)}` });
+    return e.id;
+  });
+  return done("Kaydedildi", `/personel/${saved}`);
+}
+
+export async function deleteEmployee(fd: FormData) {
+  const me = await requirePerm("hr.manage");
+  const id = str(fd, "id");
+  const e = await db.employee.findUnique({ where: { id }, include: { _count: { select: { movements: true, salaries: true, leaves: true, assets: true } } } });
+  if (!e) return fail("Personel bulunamadı", "/personel");
+  if (e._count.movements || e._count.salaries || e._count.leaves || e._count.assets) return fail("Maaş, ödeme, izin ya da zimmet kaydı olan personel silinmez; çıkış tarihi girip pasife alın");
+  if (await db.attachment.count({ where: { entityType: "Employee", entityId: id } })) return fail("Özlük belgesi olan personel silinmez; önce belgeleri silin");
+  await db.employee.delete({ where: { id } });
+  await audit(me, "DELETE", "Employee", { entityId: id, label: `Personel silindi: ${fullName(e)}` });
+  return done("Silindi", "/personel");
+}
+
+// ─────────── Departman ───────────
+export async function saveDepartment(fd: FormData) {
+  const me = await requirePerm("hr.manage");
+  const id = optStr(fd, "id"), name = str(fd, "name").slice(0, 60);
+  await attempt(async () => {
+    if (!name) throw new UserError("Departman adını yazın");
+    if (await db.department.findFirst({ where: { name: { equals: name, mode: "insensitive" }, ...(id ? { id: { not: id } } : {}) } })) throw new UserError(`"${name}" zaten var`);
+    const data = { name, sort: Math.max(0, Math.min(999, Math.round(num(fd, "sort") || 0))), active: id ? fd.get("active") === "on" : true };
+    if (id) await db.department.update({ where: { id }, data }); else await db.department.create({ data });
+    await audit(me, id ? "UPDATE" : "CREATE", "Department", { entityId: id ?? undefined, label: `Departman: ${name}` });
+  });
+  return done("Kaydedildi", "/personel/departmanlar");
+}
+
+export async function deleteDepartment(fd: FormData) {
+  const me = await requirePerm("hr.manage");
+  const id = str(fd, "id");
+  const d = await db.department.findUnique({ where: { id }, include: { _count: { select: { employees: true } } } });
+  if (!d) return fail("Departman bulunamadı", "/personel/departmanlar");
+  if (d._count.employees) return fail(`Bu departmanda ${d._count.employees} personel var; pasife alın`, "/personel/departmanlar");
+  await db.department.delete({ where: { id } });
+  await audit(me, "DELETE", "Department", { entityId: id, label: `Departman silindi: ${d.name}` });
+  return done("Silindi", "/personel/departmanlar");
+}
+
+// ─────────── [MÜŞTERİ 13a.5] Maaş ───────────
+export async function addSalary(fd: FormData) {
+  const me = await requirePerm("hr.salary");
+  const employeeId = str(fd, "employeeId");
+  const back = `/personel/${employeeId}`;
+  await attempt(async () => {
+    const e = await db.employee.findUnique({ where: { id: employeeId } });
+    if (!e) throw new UserError("Personel bulunamadı");
+    const amount = r2(num(fd, "amount")), cost = optStr(fd, "employerCost") ? r2(num(fd, "employerCost")) : null;
+    if (!(amount > 0)) throw new UserError("Maaş tutarını girin");
+    if (cost != null && !(cost >= 0)) throw new UserError("İşveren maliyeti sıfır ya da daha büyük olmalı");
+    const validFrom = parseDate(str(fd, "validFrom"));
+    if (!validFrom) throw new UserError("Geçerlilik tarihini seçin");
+    await db.employeeSalary.create({ data: { employeeId, amount, salaryType: str(fd, "salaryType") === "BRUT" ? "BRUT" : "NET", employerCost: cost, validFrom, note: optStr(fd, "note") } });
+    await audit(me, "CREATE", "EmployeeSalary", { entityId: employeeId, label: `${fullName(e)} maaşı ${tl(amount)} (${validFrom.toLocaleDateString("tr-TR")} itibarıyla)` });
+  });
+  return done("Maaş kaydedildi", back);
+}
+
+export async function deleteSalary(fd: FormData) {
+  const me = await requirePerm("hr.salary");
+  const s = await db.employeeSalary.findUnique({ where: { id: str(fd, "id") }, include: { employee: true } });
+  if (!s) return fail("Kayıt bulunamadı");
+  await db.employeeSalary.delete({ where: { id: s.id } });
+  await audit(me, "DELETE", "EmployeeSalary", { entityId: s.employeeId, label: `${fullName(s.employee)} maaş kaydı silindi (${tl(s.amount)})` });
+  return done("Silindi", `/personel/${s.employeeId}`);
+}
+
+// ─────────── [MÜŞTERİ 13b.1-5] Personel hareketleri ───────────
+export async function addMovement(fd: FormData) {
+  const me = await requirePerm("hr.salary");
+  const employeeId = str(fd, "employeeId");
+  const type = str(fd, "type");
+  await attempt(async () => {
+    const t = MOVE_TYPES[type];
+    if (!t) throw new UserError("Hareket türünü seçin");
+    const e = await db.employee.findUnique({ where: { id: employeeId }, include: { movements: { select: { type: true, amount: true } } } });
+    if (!e) throw new UserError("Personel bulunamadı");
+    const date = parseDate(str(fd, "date")) ?? new Date();
+    if (date.getTime() > Date.now() + 40 * 86400000) throw new UserError("Tarih çok ileri");
+    const period = /^\d{4}-\d{2}$/.test(str(fd, "period")) ? str(fd, "period") : monthKey(date);
+    let amount = r2(num(fd, "amount"));
+    let hours: number | null = null, hourlyRate: number | null = null;
+    if (type === "FAZLA_MESAI" && num(fd, "hours") > 0) {
+      hours = r2(num(fd, "hours")); hourlyRate = r2(num(fd, "hourlyRate"));
+      if (!(hours <= 300) || !(hourlyRate > 0)) throw new UserError("Saat ve saat ücretini girin");
+      amount = r2(hours * hourlyRate);
+    }
+    if (!(amount > 0)) throw new UserError("Tutar girin");
+    const bal = balances(e.movements);
+    if (type === "AVANS_MAHSUP" && amount > bal.advance + 0.009) throw new UserError(`Açık avans ${tl(bal.advance)}; mahsup bundan fazla olamaz`);
+    const src = t.cash ? str(fd, "source") : "";
+    if (t.cash && !src) throw new UserError("Ödemenin yapıldığı kasa ya da bankayı seçin");
+    await db.$transaction(async (tx) => {
+      const m = await tx.employeeMovement.create({ data: { employeeId, type, date, period, amount, hours, hourlyRate, source: src || null, note: optStr(fd, "note")?.slice(0, 200) ?? null, createdById: me.id } });
+      if (t.cash) {
+        const s = await source(tx, src);
+        await cashMove(tx, { cashboxId: s.cashboxId, bankAccountId: s.bankAccountId, method: s.method, amount: -amount, kind: type === "AVANS" ? "PERSONEL_AVANS" : "PERSONEL_ODEME", refType: "EmployeeMovement", refId: m.id, note: `${fullName(e)} · ${t.label}`, userId: me.id });
+        if (e.userId) await tx.cashMovement.updateMany({ where: { refType: "EmployeeMovement", refId: m.id }, data: { staffUserId: e.userId } });
+      }
+    });
+    await audit(me, "CREATE", "EmployeeMovement", { entityId: employeeId, label: `${fullName(e)} · ${t.label} ${tl(amount)}${hours ? ` (${hours} saat)` : ""}` });
+  });
+  return done("Kaydedildi", fd.get("back") === "odemeler" ? `/personel/odemeler?ay=${validMonth(str(fd, "period"))}` : `/personel/${employeeId}`);
+}
+
+export async function deleteMovement(fd: FormData) {
+  const me = await requirePerm("hr.salary");
+  const m = await db.employeeMovement.findUnique({ where: { id: str(fd, "id") }, include: { employee: { include: { movements: { select: { id: true, type: true, amount: true } } } } } });
+  if (!m) return fail("Kayıt bulunamadı");
+  // avans silinince açık avans eksiye düşmesin
+  if (m.type === "AVANS") {
+    const rest = balances(m.employee.movements.filter((x) => x.id !== m.id));
+    if (rest.advance < -0.009) return fail("Bu avanstan mahsup yapılmış; önce mahsubu silin");
+  }
+  await db.$transaction(async (tx) => {
+    const moves = await tx.cashMovement.findMany({ where: { refType: "EmployeeMovement", refId: m.id } });
+    const net = moves.reduce((s, x) => s + n(x.amount), 0);
+    if (Math.abs(net) > 0.009) {
+      const x = moves[0];
+      await cashMove(tx, { cashboxId: x.cashboxId, bankAccountId: x.bankAccountId, amount: -net, method: x.method, kind: "DUZELTME", refType: "EmployeeMovement", refId: m.id, note: `${x.note ?? ""} · silindi`, userId: me.id });
+    }
+    await tx.employeeMovement.delete({ where: { id: m.id } });
+  });
+  await audit(me, "DELETE", "EmployeeMovement", { entityId: m.employeeId, label: `${fullName(m.employee)} · ${MOVE_TYPES[m.type]?.label ?? m.type} ${tl(m.amount)} silindi` });
+  return done("Silindi");
+}
+
+/** [MÜŞTERİ 13b.1] Toplu maaş tahakkuku: aktif personelin o ay geçerli maaşı (ve işveren maliyeti) yazılır; o ay tahakkuku olan atlanır */
+export async function accrueSalaries(fd: FormData) {
+  const me = await requirePerm("hr.salary");
+  const month = validMonth(str(fd, "month"));
+  const back = `/personel/odemeler?ay=${month}`;
+  const b = monthBounds(month);
+  const lastDay = new Date(b.to.getTime() - 1);
+  const emps = await db.employee.findMany({ where: { active: true, OR: [{ startDate: null }, { startDate: { lt: b.to } }] }, include: { salaries: true, movements: { where: { period: month, type: { in: ["MAAS_TAHAKKUK", "SGK"] } }, select: { type: true } } } });
+  let k = 0, skipped = 0, noSalary = 0;
+  await db.$transaction(async (tx) => {
+    for (const e of emps) {
+      const s = salaryAt(e.salaries, lastDay);
+      if (!s) { noSalary++; continue; }
+      if (e.movements.some((m) => m.type === "MAAS_TAHAKKUK")) { skipped++; continue; }
+      await tx.employeeMovement.create({ data: { employeeId: e.id, type: "MAAS_TAHAKKUK", date: lastDay, period: month, amount: s.amount, note: `${month} maaşı (${s.salaryType === "BRUT" ? "brüt" : "net"})`, createdById: me.id } });
+      if (s.employerCost && n(s.employerCost) > 0 && !e.movements.some((m) => m.type === "SGK")) await tx.employeeMovement.create({ data: { employeeId: e.id, type: "SGK", date: lastDay, period: month, amount: s.employerCost, note: `${month} işveren maliyeti`, createdById: me.id } });
+      k++;
+    }
+  });
+  await audit(me, "CREATE", "EmployeeMovement", { label: `${month} maaş tahakkuku: ${k} personel`, count: k });
+  if (!k) return fail(noSalary && !skipped ? "Maaşı tanımlı aktif personel yok" : "Bu ay tahakkuk edilecek personel kalmadı", back);
+  return done(`${k} personelin maaşı tahakkuk edildi${skipped ? `, ${skipped} zaten vardı` : ""}${noSalary ? `, ${noSalary} kişinin maaşı tanımlı değil` : ""}`, back);
+}
+
+// ─────────── [MÜŞTERİ 13b.6-7] İzin ───────────
+export async function addLeave(fd: FormData) {
+  const me = await requirePerm("hr.manage");
+  const employeeId = str(fd, "employeeId");
+  await attempt(async () => {
+    const e = await db.employee.findUnique({ where: { id: employeeId }, include: { leaves: true } });
+    if (!e) throw new UserError("Personel bulunamadı");
+    const type = str(fd, "type");
+    if (!LEAVE_TYPES[type]) throw new UserError("İzin türünü seçin");
+    const startDate = parseDate(str(fd, "startDate")), endDate = parseDate(str(fd, "endDate"));
+    if (!startDate || !endDate) throw new UserError("Başlangıç ve bitiş tarihini seçin");
+    if (endDate < startDate) throw new UserError("Bitiş başlangıçtan önce olamaz");
+    if (+endDate - +startDate > 366 * 86400000) throw new UserError("İzin bir yıldan uzun olamaz");
+    const overlap = e.leaves.find((l) => l.startDate <= endDate && l.endDate >= startDate);
+    if (overlap) throw new UserError(`Bu tarihlerde zaten ${LEAVE_TYPES[overlap.type].toLocaleLowerCase("tr-TR")} kaydı var`);
+    const days = optStr(fd, "days") ? Math.round(num(fd, "days") * 2) / 2 : workDays(startDate, endDate);
+    if (!(days > 0) || days > 366) throw new UserError("Gün sayısını kontrol edin");
+    if (type === "YILLIK") {
+      const st = leaveStatus(e, e.leaves, trYear(startDate));
+      if (days > st.left + 0.001) throw new UserError(`Kalan yıllık izin ${st.left} gün; fazlası için ücretsiz izin girin`);
+    }
+    await db.leaveRecord.create({ data: { employeeId, type, startDate, endDate, days, note: optStr(fd, "note")?.slice(0, 200) ?? null } });
+    await audit(me, "CREATE", "LeaveRecord", { entityId: employeeId, label: `${fullName(e)} · ${LEAVE_TYPES[type]} ${days} gün` });
+  });
+  return done("İzin kaydedildi");
+}
+
+export async function deleteLeave(fd: FormData) {
+  const me = await requirePerm("hr.manage");
+  const l = await db.leaveRecord.findUnique({ where: { id: str(fd, "id") }, include: { employee: true } });
+  if (!l) return fail("Kayıt bulunamadı");
+  await db.leaveRecord.delete({ where: { id: l.id } });
+  await audit(me, "DELETE", "LeaveRecord", { entityId: l.employeeId, label: `${fullName(l.employee)} · ${LEAVE_TYPES[l.type] ?? l.type} silindi` });
+  return done("Silindi");
+}
+
+// ─────────── [MÜŞTERİ 13b.8] Zimmet ───────────
+export async function addAsset(fd: FormData) {
+  const me = await requirePerm("hr.manage");
+  const employeeId = str(fd, "employeeId");
+  await attempt(async () => {
+    const e = await db.employee.findUnique({ where: { id: employeeId } });
+    if (!e) throw new UserError("Personel bulunamadı");
+    const name = str(fd, "name").slice(0, 100);
+    if (!name) throw new UserError("Demirbaş adını yazın");
+    const productId = optStr(fd, "productId");
+    if (productId && !(await db.product.findUnique({ where: { id: productId }, select: { id: true } }))) throw new UserError("Ürün bulunamadı");
+    const serialNo = optStr(fd, "serialNo")?.slice(0, 60) ?? null;
+    if (serialNo) {
+      const other = await db.assetAssignment.findFirst({ where: { serialNo: { equals: serialNo, mode: "insensitive" }, returnedAt: null }, include: { employee: true } });
+      if (other) throw new UserError(`${serialNo} seri numaralı demirbaş ${fullName(other.employee)} üzerinde`);
+    }
+    await db.assetAssignment.create({ data: { employeeId, name, serialNo, productId, givenAt: parseDate(str(fd, "givenAt")) ?? new Date(), note: optStr(fd, "note")?.slice(0, 200) ?? null } });
+    await audit(me, "CREATE", "AssetAssignment", { entityId: employeeId, label: `${fullName(e)} · zimmet: ${name}${serialNo ? ` (${serialNo})` : ""}` });
+  });
+  return done("Zimmet kaydedildi", `/personel/${employeeId}`);
+}
+
+export async function returnAsset(fd: FormData) {
+  const me = await requirePerm("hr.manage");
+  const a = await db.assetAssignment.findUnique({ where: { id: str(fd, "id") }, include: { employee: true } });
+  if (!a) return fail("Kayıt bulunamadı");
+  if (a.returnedAt) return fail("Zaten iade alınmış");
+  const at = parseDate(str(fd, "returnedAt")) ?? new Date();
+  if (at < a.givenAt) return fail("İade tarihi veriliş tarihinden önce olamaz");
+  await db.assetAssignment.update({ where: { id: a.id }, data: { returnedAt: at } });
+  await audit(me, "UPDATE", "AssetAssignment", { entityId: a.employeeId, label: `${fullName(a.employee)} · ${a.name} iade alındı` });
+  return done("İade alındı", `/personel/${a.employeeId}`);
+}
+
+export async function deleteAsset(fd: FormData) {
+  const me = await requirePerm("hr.manage");
+  const a = await db.assetAssignment.findUnique({ where: { id: str(fd, "id") }, include: { employee: true } });
+  if (!a) return fail("Kayıt bulunamadı");
+  await db.assetAssignment.delete({ where: { id: a.id } });
+  await audit(me, "DELETE", "AssetAssignment", { entityId: a.employeeId, label: `${fullName(a.employee)} · zimmet silindi: ${a.name}` });
+  return done("Silindi", `/personel/${a.employeeId}`);
+}

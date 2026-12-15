@@ -20,6 +20,7 @@ export const MENU: MenuItem[] = [
   { key: "stock", label: "Stok ve Depolar", href: "/stok", perms: ["stock.viewAll", "stock.ownVan", "stock.manage"], icon: "▣" },
   { key: "invoice", label: "Fatura", href: "/fatura/kesilecek", perms: ["invoice.mark", "invoice.view", "invoice.draft", "invoice.issue", "purchase.manage"], icon: "⎙" },
   { key: "finance", label: "Finans", href: "/finans", perms: ["finance.summary", "finance.allCash", "finance.ownCash", "finance.receivables", "cari.view", "ceksenet.view", "finance.reports", "finance.incomeExpense"], icon: "₺" },
+  { key: "hr", label: "Personel", href: "/personel", perms: ["hr.view", "hr.manage", "hr.salary"], icon: "♙" },
   { key: "earnings", label: "Hakedişler", href: "/finans/hakedisler", perms: ["earnings.all", "earnings.own"], icon: "★" },
   { key: "partners", label: "Partner Firmalar", href: "/ayarlar/partnerler", perms: ["partners.manage"], icon: "⚭" },
   { key: "settings", label: "Ayarlar", href: "/ayarlar", perms: [], icon: "⚙" },
@@ -36,6 +37,7 @@ const CHILDREN: Record<string, MenuChild[]> = {
   quotes: [{ label: "Teklifler", href: "/teklifler", perms: ["quotes.manage"] }, { label: "Yeni teklif", href: "/teklifler/yeni", perms: ["quotes.manage"] }, { label: "Satış siparişleri", href: "/siparisler", perms: ["orders.manage"] }, { label: "Yeni sipariş", href: "/siparisler/yeni", perms: ["orders.manage"] }],
   waybills: [{ label: "İrsaliyeler", href: "/irsaliye" }, { label: "Sevk bekleyen siparişler", href: "/irsaliye?g=bekleyen" }, { label: "Faturalanmamış", href: "/irsaliye?g=faturasiz" }, { label: "Yeni satış irsaliyesi", href: "/irsaliye/yeni?tur=SATIS" }, { label: "Yeni alış irsaliyesi", href: "/irsaliye/yeni?tur=ALIS" }, { label: "Depolar arası sevk", href: "/irsaliye/yeni?tur=TRANSFER" }, { label: "Araçlar", href: "/irsaliye/araclar" }],
   sales: [{ label: "Yeni satış", href: "/satis/yeni" }, { label: "Satışlar", href: "/satis" }],
+  hr: [{ label: "Personel listesi", href: "/personel" }, { label: "Yeni personel", href: "/personel/yeni", perms: ["hr.manage"] }, { label: "İzinler", href: "/personel/izinler" }, { label: "Maaş ve ödemeler", href: "/personel/odemeler", perms: ["hr.salary"] }, { label: "Personel raporu", href: "/personel/rapor", perms: ["hr.salary"] }, { label: "Departmanlar", href: "/personel/departmanlar", perms: ["hr.manage"] }],
   projects: [{ label: "Projeler", href: "/projeler" }, { label: "Yeni proje", href: "/projeler/yeni", perms: ["projects.manage"] }, { label: "Proje raporu", href: "/projeler/rapor" }],
   maintenance: [{ label: "Bakım hatırlatmaları", href: "/periyodik-bakim" }, { label: "Bakım sözleşmeleri", href: "/periyodik-bakim/sozlesmeler" }, { label: "Yeni bakım sözleşmesi", href: "/periyodik-bakim/sozlesmeler/yeni" }],
   rentals: [{ label: "Sözleşmeler", href: "/kiralama" }, { label: "Taksitler", href: "/kiralama/taksitler" }, { label: "Yeni sözleşme", href: "/kiralama/yeni", perms: ["rentals.manage"] }],
@@ -97,7 +99,7 @@ export const MENU_ICONS: [string, string][] = [
 export const DEFAULT_ICON: Record<string, string> = {
   home: "LayoutGrid", saha: "MapPin", customers: "Users", workorders: "ClipboardList", quotes: "FileText", sales: "ShoppingCart", tasks: "ListChecks", pbx: "Phone",
   tracking: "Crosshair", projects: "FolderKanban", rentals: "KeyRound", maintenance: "CalendarClock", catalog: "Package", stock: "Warehouse", invoice: "Receipt",
-  finance: "Wallet", earnings: "Star", partners: "Handshake", settings: "Settings",
+  finance: "Wallet", hr: "Users", earnings: "Star", partners: "Handshake", settings: "Settings",
 };
 const ICON_OK = new Set(MENU_ICONS.map(([n]) => n));
 export const validIcon = (n: string | undefined) => !!n && ICON_OK.has(n);

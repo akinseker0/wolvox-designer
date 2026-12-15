@@ -15,7 +15,7 @@ export const ATTACH: Record<string, AttachEntity> = {
     kinds: [["SOZLESME", "Sözleşme"], ["TEKNIK", "Teknik doküman"], ["GORSEL", "Görsel"], ["DIGER", "Diğer"]] },
   Product: { label: "Ürün", view: ["stock.manage", "catalog.manage"], edit: ["catalog.manage"], folder: "urun", href: (id) => `/urunler?u=${id}`,
     kinds: [["TEKNIK", "Teknik doküman"], ["GORSEL", "Görsel"], ["DIGER", "Diğer"]] },
-  Employee: { label: "Personel", view: ["staff.hr"], edit: ["staff.hr"], folder: "personel", href: (id) => `/personel/${id}`,
+  Employee: { label: "Personel", view: ["hr.manage"], edit: ["hr.manage"], folder: "personel", href: (id) => `/personel/${id}`,
     kinds: [["OZLUK", "Özlük belgesi"], ["KIMLIK", "Kimlik"], ["SOZLESME", "İş sözleşmesi"], ["DIGER", "Diğer"]] },
   Shipment: { label: "İrsaliye / sevkiyat", view: ["shipments.view", "shipments.manage"], edit: ["shipments.manage"], folder: "sevk", href: (id) => `/irsaliye/${id}`,
     kinds: [["TESLIM", "Teslim belgesi"], ["GORSEL", "Görsel"], ["DIGER", "Diğer"]] },

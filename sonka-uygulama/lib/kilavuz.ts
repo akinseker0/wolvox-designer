@@ -448,9 +448,42 @@ export const GUIDE: GuideTopic[] = [
         "Her gider kategorisine aylık bütçe girilir; yanında gerçekleşen, kalan ve kullanım yüzdesi görünür. \"Önceki aydan kopyala\" ya da \"yıl sonuna kadarki aylar\" seçeneğiyle hızlı doldurulur.",
       ] },
       { id: "rapor", title: "Raporlar", text: [
-        "Gelir / gider raporu: günlük (ayın günleri), aylık (yılın ayları) ya da yıllık (son 5 yıl). Kalemler ve işlenmiş masraf faturaları KDV dahil sayılır.",
+        "Gelir / gider raporu: günlük (ayın günleri), aylık (yılın ayları) ya da yıllık (son 5 yıl). Kalemler ve işlenmiş masraf faturaları KDV dahil sayılır; personel kartlarındaki maaş tahakkuku, prim, fazla mesai, personel masrafı ve SGK da Personel kategorisinde gider olarak gelir.",
         "Alt tablolar kategoriye ya da masraf merkezine göre kırılır; seçilen dönem önceki dönemle (önceki ay / önceki yıl) ve gider bütçesiyle yan yana gösterilir. Excel düğmesiyle indirilir.",
         "Kâr / Zarar ve Teknisyen performansı sayfaları iş ve satış kârını verir.",
+      ] },
+    ],
+  },
+  {
+    slug: "personel", title: "Personel", summary: "Personel kartı, maaş, avans, izin, zimmet ve personel raporu", perms: ["hr.view", "hr.manage", "hr.salary"], routes: ["/personel"],
+    sections: [
+      { id: "kart", title: "Personel kartı", text: [
+        "Personel > Yeni personel: ad, soyad, sicil no, departman, görev, şube, iletişim, acil durum kişisi, işe giriş ve çıkış tarihi, banka ve IBAN, yıllık izin hakkı.",
+        "Personel sisteme giren bir kullanıcıysa kartta kullanıcı seçilir; o zaman iş ve satış hakedişleri de kartta ve personel raporunda görünür.",
+        "İşten çıkış tarihi girilip \"Çalışıyor\" işareti kaldırılınca personel listede ayrıldı olarak görünür; geçmiş kayıtları silinmez.",
+        "Özlük belgeleri (sözleşme, kimlik fotokopisi, sağlık raporu) kartın altındaki dosyalar bölümüne eklenir.",
+      ] },
+      { id: "maas", title: "Maaş, prim ve fazla mesai", text: [
+        "Maaş bölümüne net ya da brüt maaş ve geçerlilik tarihi girilir; zam yapılınca yeni tarihli satır eklenir, eskisi geçmişte kalır. Maaşın üstüne binen SGK işveren payı ve diğer işveren maliyeti aylık tutar olarak girilirse tahakkukta ayrı bir SGK satırı yazılır.",
+        "Personel > Maaş ve ödemeler > \"maaşlarını tahakkuk et\": seçilen ay için çalışan tüm personele maaş borcu yazılır; o ay tahakkuku olanlar atlanır.",
+        "Prim, ek ödeme, personel masrafı kartta \"Hak ekle\" ile; fazla mesai saat ve saat ücretiyle girilir, tutar kendiliğinden hesaplanır.",
+      ] },
+      { id: "odeme", title: "Ödeme ve avans", text: [
+        "Ödeme ve avans kasadan ya da bankadan çıkar ve kasa hareketine personel adıyla yazılır. Kart üstündeki \"ödenecek\" maaş + hak − ödeme, \"açık avans\" verilen avans − mahsup edilen avanstır.",
+        "Avans mahsubu, verilen avansı ödenecek tutardan düşer; açık avanstan fazla mahsup yapılamaz.",
+        "Yanlış girilen ödeme ya da avans silinince kasa hareketi düzeltme kaydıyla geri alınır.",
+      ] },
+      { id: "izin", title: "İzin takibi", text: [
+        "Kartta İzinler bölümünden yıllık, mazeret, raporlu ya da ücretsiz izin girilir. Gün boş bırakılırsa hafta içi günleri sayılır.",
+        "Yıllık izin, hak + devreden izinden fazla girilemez. Personel > İzinler sayfası yıl bazında hak, kullanılan ve kalanı ve bugün izinde olanları gösterir.",
+      ] },
+      { id: "zimmet", title: "Zimmet", text: [
+        "Kartta Zimmet bölümüne personele verilen araç, telefon, alet ya da cihaz seri no ile yazılır; aynı seri no başka personelde açıkken tekrar verilemez. Geri alınınca \"İade al\" düğmesine basılır.",
+      ] },
+      { id: "rapor", title: "Personel raporu", text: [
+        "Personel > Personel raporu: seçilen ayın personel başına maaş, prim, fazla mesai, masraf, SGK ve hakediş toplamı ile bugünkü açık avans ve ödenecek bakiyeleri. Excel ile indirilir.",
+        "Maaş ve ödemeler sayfası ayın tüm personel hareketlerini (ödeme geçmişi) personel ve türe göre süzer, Excel ile indirir.",
+        "Personel maliyeti gelir / gider raporuna kendiliğinden girer; maaşı ayrıca gelir-gider listesine yazmayın, iki kez sayılır.",
       ] },
     ],
   },
