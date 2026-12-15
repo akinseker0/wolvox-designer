@@ -55,7 +55,7 @@ export const isCheck = (t: string) => t === "MUSTERI_CEKI" || t === "KENDI_CEKI"
 export const STATUS = {
   PORTFOY: "Portföyde",
   TAKAS: "Bankada (takasta)",
-  KREDI: "Bankada (kredi)",
+  KREDI: "Bankada (teminatta)",
   TAHSIL: "Tahsil edildi",
   CIRO: "Ciro edildi",
   IADE: "Müşteriye iade edildi",
@@ -88,7 +88,7 @@ export const WOLVOX_OPEN_CODES: Partial<Record<ChequeDocType, number[]>> = {
 };
 const EVRAK_TURU: Record<ChequeDocType, number> = { MUSTERI_CEKI: 1, MUSTERI_SENEDI: 2, KENDI_CEKI: 3, KENDI_SENEDI: 4 };
 /** Bir evrakın Wolvox karşılığı: EVRAK_TURU, EVRAK_DURUMU (biliniyorsa) ve ayrı işaretler (PROTESTO_OLDU, TEMINAT_MI). */
-export function wolvoxMapping(c: { docType: string; status: string; protested: boolean }) {
+export function wolvoxMapping(c: { docType: string; status: string; protested: boolean; isCollateral?: boolean }) {
   const tur = isDocType(c.docType) ? EVRAK_TURU[c.docType] : 0;
   const code = WOLVOX_CODE[c.status as ChequeStatus];
   const durum = code && /^\d$/.test(code.hane) ? `${tur}${code.hane}` : code?.hane === "+2" ? "önceki kod + 2" : "kod yok";
@@ -98,7 +98,7 @@ export function wolvoxMapping(c: { docType: string; status: string; protested: b
     kesin: !!code?.kesin,
     not: code?.not,
     protestoOldu: c.protested ? 1 : 0,
-    teminatMi: 0, // Sonka'da teminat evrakı yok
+    teminatMi: c.isCollateral ? 1 : 0,
   };
 }
 
@@ -107,7 +107,7 @@ export const MOVE_KIND = {
   CIRO: "Ciro edildi (satıcıya)",
   CIRO_IADE: "Cirodan iade",
   TAKAS: "Takasa verildi",
-  KREDI: "Banka kredisine verildi",
+  KREDI: "Bankaya teminata verildi (kredi)",
   BANKADAN_IADE: "Bankadan portföye iade",
   TAHSIL_KASA: "Kasaya tahsil edildi",
   TAHSIL_BANKA: "Bankadan tahsil edildi",
@@ -191,7 +191,7 @@ export function bookNo(b: { prefix: string; digits: number; nextNo: number; endN
 export type ChequeInput = {
   serialNo?: string | null; issueDate?: Date | null; dueDate: Date; amount: number;
   drawerBank?: string | null; drawerBranch?: string | null; drawerAccount?: string | null; placeOfIssue?: string | null;
-  debtorName?: string | null; guarantor?: string | null; note?: string | null; specialCode?: string | null;
+  debtorName?: string | null; guarantor?: string | null; note?: string | null; specialCode?: string | null; isCollateral?: boolean;
 };
 
 /** Wolvox'taki "bu evrak no daha önce kaydedilmiş" denetimi: aynı türde, aynı bankada aynı numara. */
@@ -204,7 +204,7 @@ async function duplicate(tx: Client, docType: ChequeDocType, serialNo: string, d
  *  Kendi çekimizde banka hesabı zorunlu; numarası boşsa seçilen çek defterinden alınır. */
 export async function enterBordro(tx: Tx, o: {
   docType: ChequeDocType; customerId: string; date: Date; note?: string | null; bankAccountId?: string | null; chequeBookId?: string | null;
-  items: ChequeInput[]; userId?: string | null;
+  items: ChequeInput[]; userId?: string | null; collateral?: boolean;
 }) {
   if (!o.items.length) throw new ChequeError("En az bir evrak girin");
   const own = isOwn(o.docType);
@@ -254,10 +254,10 @@ export async function enterBordro(tx: Tx, o: {
         issueDate: it.issueDate ?? o.date, dueDate: it.dueDate, amount, drawerBank, drawerBranch: own ? null : it.drawerBranch?.trim() || null,
         drawerAccount: own ? null : it.drawerAccount?.trim() || null, placeOfIssue: it.placeOfIssue?.trim() || null,
         debtorName: it.debtorName?.trim() || (own ? null : cust.name), guarantor: it.guarantor?.trim() || null,
-        bankAccountId: bank?.id ?? null, chequeBookId: book?.id ?? null, note: it.note?.trim() || null, specialCode: it.specialCode?.trim() || null, createdById: o.userId ?? null,
+        isCollateral: !!o.collateral, bankAccountId: bank?.id ?? null, chequeBookId: book?.id ?? null, note: it.note?.trim() || null, specialCode: it.specialCode?.trim() || null, createdById: o.userId ?? null,
       },
     });
-    await tx.chequeMovement.create({ data: { chequeId: c.id, date: o.date, kind: "GIRIS", fromStatus: null, toStatus: status, customerId: cust.id, amount, bordroId: bordro.id, note: own ? (o.docType === "KENDI_CEKI" ? "Çek kesildi -> Satıcıya" : "Senet verildi -> Satıcıya") : "Müşteriden -> Portföye", userId: o.userId ?? null } });
+    await tx.chequeMovement.create({ data: { chequeId: c.id, date: o.date, kind: "GIRIS", fromStatus: null, toStatus: status, customerId: cust.id, amount, bordroId: bordro.id, note: `${own ? (o.docType === "KENDI_CEKI" ? "Çek kesildi -> Satıcıya" : "Senet verildi -> Satıcıya") : "Müşteriden -> Portföye"}${o.collateral ? " (teminat)" : ""}`, userId: o.userId ?? null } });
     await syncCari(tx, "Cheque", c.id);
     ids.push(c.id);
   }
@@ -285,6 +285,7 @@ export async function moveCheque(tx: Tx, m: MoveInput) {
   if (num(c.paidAmount) > 0 && (m.kind === "CIRO" || m.kind === "TAKAS" || m.kind === "KREDI"))
     throw new ChequeError(`${label}: kısmi ödemesi olan evrak ciro edilemez, bankaya verilemez; kalanını tahsil edin ya da iade edin`);
 
+  if (c.isCollateral && m.kind === "CIRO") throw new ChequeError(`${label}: teminat evrakı ciro edilemez`);
   const lastMove = await tx.chequeMovement.findFirst({ where: { chequeId: c.id }, orderBy: [{ date: "desc" }, { createdAt: "desc" }], select: { date: true } });
   if (lastMove && m.date < lastMove.date) throw new ChequeError(`${label}: işlem tarihi evrakın son işleminin tarihinden önce olamaz`);
 
@@ -413,6 +414,7 @@ export async function editCheque(tx: Tx, chequeId: string, it: ChequeInput) {
       serialNo, issueDate: it.issueDate ?? c.issueDate, dueDate: it.dueDate, amount, drawerBank, drawerBranch: own ? null : it.drawerBranch?.trim() || null,
       drawerAccount: own ? null : it.drawerAccount?.trim() || null, placeOfIssue: it.placeOfIssue?.trim() || null, debtorName: it.debtorName?.trim() || null,
       guarantor: it.guarantor?.trim() || null, note: it.note?.trim() || null, specialCode: it.specialCode?.trim() || null,
+      ...(it.isCollateral != null ? { isCollateral: it.isCollateral } : {}),
     },
   });
   await tx.chequeMovement.updateMany({ where: { chequeId: c.id, kind: "GIRIS" }, data: { amount } });
@@ -442,6 +444,14 @@ export async function chequeCariRows(tx: Client, chequeId: string): Promise<Cheq
   for (const m of c.movements) {
     const amt = num(m.amount);
     const base = { date: m.date, sourceId: m.id, docNo };
+    if (c.isCollateral) {
+      // Teminat evrakı (Wolvox TEMINAT_MI): giriş ve iade cariye yazılmaz; tahsil / ödeme edilen tutar borçtan düşer ("teminat senedi arkasından düşme")
+      if ((m.kind === "TAHSIL_KASA" || m.kind === "TAHSIL_BANKA" || m.kind === "KISMI" || m.kind === "ODENDI_BANKA" || m.kind === "ODENDI_KASA") && amt > 0)
+        rows.push({ ...base, customerId: c.customerId, ...(own ? { debit: amt, kind: "TEMINAT_ODEME" } : { credit: amt, kind: "TEMINAT_TAHSIL" }), note: `${what} · teminat` });
+      else if (m.kind === "PROTESTO" && amt > 0)
+        rows.push({ ...base, customerId: c.customerId, debit: amt, kind: "PROTESTO_MASRAFI", note: what });
+      continue;
+    }
     if (m.kind === "GIRIS")
       rows.push({ ...base, customerId: c.customerId, dueDate: c.dueDate, ...(own ? { debit: amt } : { credit: amt }), kind: c.docType, note: `${what} · vade ${isoDate(c.dueDate).split("-").reverse().join(".")}` });
     else if (m.kind === "CIRO" && m.customerId && amt > 0)

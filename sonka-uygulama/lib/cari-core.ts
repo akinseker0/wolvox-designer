@@ -42,6 +42,8 @@ export const CARI_KIND: Record<string, string> = {
   KENDI_CEKI: "Kendi çekimiz",
   KENDI_SENEDI: "Kendi senedimiz",
   CEK_CIRO: "Çek / senet cirosu",
+  TEMINAT_TAHSIL: "Teminat evrakından tahsilat",
+  TEMINAT_ODEME: "Teminat evrakından ödeme",
   CEK_CIRO_IADE: "Cirodan iade",
   CEK_IADE: "Çek / senet iadesi",
   CEK_IADE_ALINDI: "Çek / senet iade alındı",

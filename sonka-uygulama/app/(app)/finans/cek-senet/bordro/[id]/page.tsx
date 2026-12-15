@@ -28,7 +28,9 @@ export default async function Bordro({ params }: { params: Promise<{ id: string 
   const user = b.userId ? await db.user.findUnique({ where: { id: b.userId }, select: { name: true } }) : null;
   return (
     <>
-      <PageHead title={`Bordro ${b.bordroNo}`} sub={<>{BORDRO_KIND[b.kind] ?? b.kind} · {d(b.date)}{b.customer ? <> · <Link href={`/musteriler/${b.customer.id}/cari`}>{b.customer.name}</Link></> : null} · {entry ? b.cheques.length : b.movements.length} evrak · {tl(total)}</>} />
+      <PageHead title={`Bordro ${b.bordroNo}`} sub={<>{BORDRO_KIND[b.kind] ?? b.kind} · {d(b.date)}{b.customer ? <> · <Link href={`/musteriler/${b.customer.id}/cari`}>{b.customer.name}</Link></> : null} · {entry ? b.cheques.length : b.movements.length} evrak · {tl(total)}</>}>
+        <a className="btn" target="_blank" href={`/finans/cek-senet/bordro/${b.id}/pdf`}>Yazdır / PDF</a>
+      </PageHead>
       <CekSenetNav u={u} active="/finans/cek-senet/bordrolar" />
       <Card title="Bordro">
         <div className="kv">

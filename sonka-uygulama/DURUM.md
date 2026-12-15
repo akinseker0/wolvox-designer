@@ -528,7 +528,8 @@ Plan: `planlar/wolvox-uyarlama-plani.md`. Wolvox'un CARIHR mantığı: bakiye sa
   protesto masrafının cariye yazılışı; kısmi ödemesi olan evrakın ciro / bankaya verilmesinin yasaklanması (Sonka kuralı).
 - Demo: 5 müşteriden ve 2 tedarikçiyle 13 evrak; takastan tahsil, portföyde, ciro edilmiş, kısmi ödenmiş senet, karşılıksız çıkıp protesto edilip iade edilmiş,
   kredide, kasaya tahsil, toplu takas bordrosu, defterden kesilmiş iki kendi çekimiz (biri ödendi), ödenmemiş kendi senedimiz.
-- Yapılmadı: döviz çek / senet ve havuz, teminat çek / senetleri, şube transferi, kara liste (cari kartında alan yok), çek / senet yazdırma.
+- Yapılmadı: döviz çek / senet ve havuz, şube transferi, kara liste (cari kartında alan yok).
+- **Müşteri isteği (2026-12-15):** Teminat evrakı (Wolvox `TEMINAT_MI`, `Cheque.isCollateral`): bordroda ya da evrak düzeltmede işaretlenir; girişte cariye yazılmaz, tahsil / kısmi ödeme / ödeme edildikçe borçtan düşer (`TEMINAT_TAHSIL`, `TEMINAT_ODEME`), iadesi cariye yazılmaz, ciro edilemez. "Banka kredisine verildi" adı "Bankaya teminata verildi (kredi)", durumu "Bankada (teminatta)" oldu. Evrak kartında ön / arka yüz görseli (Attachment `Cheque`). Listede teminat süzgeci, "önümüzdeki 7 / 30 gün" kısayolu (`?gun=7|30`), PDF liste. Vade takvimi (`/finans/cek-senet/takvim`): ay görünümü, gün ve hafta başına alınacak / ödenecek toplamı. Bordro yazdırma (`/finans/cek-senet/bordro/<id>/pdf`). Operasyon Merkezi'nde "Çek / senet vadeleri" kartı (vadesi geçmiş, 7 gün, 30 gün).
 
 ### Çek / senet testi (2026-12-12, temiz demo)
 - `npm ci`, veritabanı adımı `prisma/sql/0016_cek-senet.sql` (yalnız CREATE, DROP yok), `npm run typecheck` temiz.

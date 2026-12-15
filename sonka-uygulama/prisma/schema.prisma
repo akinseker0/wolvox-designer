@@ -2031,6 +2031,7 @@ model Cheque {
   chequeBookId  String? // kendi çekimizin defteri
   chequeBook    ChequeBook?      @relation(fields: [chequeBookId], references: [id])
   protested     Boolean          @default(false) // PROTESTO_OLDU (karşılıksız / protestolu)
+  isCollateral  Boolean          @default(false) // TEMINAT_MI: teminat evrakı; girişte cariye yazılmaz, tahsil edildikçe borçtan düşer
   protestCost   Decimal?         @db.Decimal(14, 2) // PROTESTO_MASRAFI_KPB
   note          String? // ACIKLAMA
   specialCode   String? // OZEL_KODU

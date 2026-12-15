@@ -10,6 +10,7 @@ import { Wrench, UserCheck, CircleCheck, HandCoins, Banknote, Landmark } from "l
 import { Submit } from "@/components/client";
 import { addressLine } from "@/components/address";
 import { assignWorkOrder } from "@/app/actions/workorders";
+import { ChequeDueCard } from "@/components/cheque-due";
 
 /** Ana sayfa rol bazlı (00-genel-iskelet.md): finans gören → Operasyon Merkezi; teknisyen → kendi açık işleri; diğer → karşılama. */
 export default async function Home({ searchParams }: { searchParams: Promise<{ grup?: string; liste?: string }> }) {
@@ -202,6 +203,7 @@ async function Operasyon({ u, grup, liste }: { u: CurrentUser; grup?: string; li
         </Card>
       )}
 
+      {can(u, "ceksenet.view", "ceksenet.manage") ? <ChequeDueCard /> : null}
       <div className="grid g2">
         <Card title="Periyodik bakım · 1 ay içinde" right={<Link className="btn sm" href="/periyodik-bakim">Tümü</Link>}>
           {reminders.length === 0 ? <Empty>Bir ay içinde bakımı gelen müşteri yok.</Empty> : (

@@ -217,3 +217,8 @@
 /musteriler/potansiyel/yukle
 /musteriler/potansiyel/listeler
 /hesabim
+/finans/cek-senet/takvim
+/finans/cek-senet?gun=30
+/finans/krediler
+/finans/pos
+/finans/banka-masraf
