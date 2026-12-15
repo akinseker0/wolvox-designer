@@ -6,7 +6,19 @@ form `TF_SqlRaporFormPSF`). `.asspack` ÜRETMEZ — bu metinleri Wolvox içinde
 editörün **"SQL Kodu"**, **"Parametreler"** ve **"Script"** sekmelerine yapıştırırsın.
 
 > **Bu sürüm, CANLI DERLEME HATALARINI gidermek için yeniden kuruldu.**
-> Önceki sürüm canlıda `27:26 TsTabSheet` (+ öncesinde `begin expected 14:9`) hatası verdi.
+> **3. tur canlı hata: `38:1 begin`** = `GuncelleGonder` prosedürünün gövde `begin`'i
+> beklenmedik. KÖK SEBEP: bildirim (declaration) kısmı CANLI çalışan iskelet
+> `iskonto_giris_safscript.pas`'tan İKİ noktada sapmıştı:
+> **(1) çok ayrı `var` bölümü** — 4 adet `var ...;` art arda. RemObjects PascalScript
+> program-seviye çözümleyicisi TEK bir global `var` bölümü bekler; ikinci `var`
+> anahtarında desync olur ve hata sonraki ilk `begin`'de patlar. iskonto_giris
+> **tek `var` bloğu** (bir `var` + alt alta bildirim) kullanır → aynen ona çevrildi.
+> **(2) `Double` ondalık tipi** — resmî motor float tipi **`Extended`**
+> (`TField.AsFloat`→Extended, `SQLSayiCevir(Value: Extended)`); iskonto_giris hiç
+> `Double` kullanmaz. `yeni: Double` → **`yeni: Extended`** (hem ana hem (d) fallback).
+> Çoklu bildirim TEK satır local `var` (`ds: TDataSet; blk: string; ...`) iskonto_giris'te
+> KANITLI çalıştığı için DOKUNULMADI (bu sözdizim sorun değil).
+> Önceki tur hataları: `27:26 TsTabSheet` (+ öncesinde `begin expected 14:9`).
 > KÖK SEBEP (`data/werp-index/script_kayitli_siniflar.tsv`): bu script motorunda
 > **`TsTabSheet`, `TAsAdQuery`, `TASRXDBGrid`, `TColumn`, `TDBGrid`, `TRect`,
 > `TGridDrawState` ve tüm `Ts*` (AlphaSkins) tipleri `var` ile TANIMLANAMAZ**
@@ -117,17 +129,21 @@ Satış MAX = `FATURAHR.DVZ_FIYATI` MAX (`FATURA_DURUMU IN (1,3)`, silinmemiş/i
          AEventName='' + SetEventMethod(buton,'OnClick','GuncelleGonder').
    ============================================================================ *)
 
-var tabFiltre, tabSonuc: TWinControl;   { TsTabSheet KAYITSIZ -> ust sinif TWinControl }
-var q: TDataSet;                         { TAsAdQuery KAYITSIZ -> ust sinif TDataSet; .SQL/.Connection KULLANMA }
-var gGrid: TObject;                      { TASRXDBGrid KAYITSIZ -> TObject }
-var btn: TObject;                        { TToolButton KAYITSIZ -> TObject }
+{ TEK var blogu (iskonto_giris_safscript.pas iskeleti). Cok ayri "var" bolumu
+  RemObjects'te desync -> sonraki prosedurun "begin"inde "38:1 begin" hatasi verir. }
+var
+  tabFiltre, tabSonuc: TWinControl;   { TsTabSheet KAYITSIZ -> ust sinif TWinControl }
+  q: TDataSet;                        { TAsAdQuery KAYITSIZ -> ust sinif TDataSet; .SQL/.Connection KULLANMA }
+  gGrid: TObject;                     { TASRXDBGrid KAYITSIZ -> TObject }
+  btn: TObject;                       { TToolButton KAYITSIZ -> TObject }
 
 { --- Guncelle & E-Ticarete Gonder: listedeki TUM yukseltme-adaylarini (ONERILEN dolu) toplu guncelle --- }
 procedure GuncelleGonder(Sender: TObject);
-var ds: TDataSet; blk: string; yeni: Double; aday, guncellenen: Integer;
+var ds: TDataSet; blk: string; yeni: Extended; aday, guncellenen: Integer;
 begin
   ds := q;                                  { grid'in query'si }
-  if ds = nil then try ds := GetQuery; except end;   { CANLI-TEYIT 1 yedegi }
+  if ds = nil then
+  begin try ds := GetQuery; except end; end;   { CANLI-TEYIT 1 yedegi }
   if (ds = nil) or ds.IsEmpty then
   begin MesajBilgi('Once Filtrele/Listele ile liste olusturun.', 2, nil); Exit; end;
 
@@ -218,6 +234,8 @@ end.
 | `q` | `TDataSet` | ✓ | `Add_QueryAndASRXDBGrid` (TAsAdQuery) → üst sınıfa atanır. **`.SQL`/`.Connection` KULLANILMADI** |
 | `gGrid`, `btn` | `TObject` | ✓ | `GetGrid` (TASRXDBGrid), `Add_ToolButton` (TToolButton) → kök sınıfa atanır; yalnız `GriddeAlanSakla`/`SetEventMethod`'a `TObject` olarak geçer |
 | `ds` | `TDataSet` | ✓ | `GuncelleGonder` yereli |
+| `yeni` | `Extended` | ✓ | **`Double` DEĞİL** → motorun float tipi `Extended` (`.AsFloat`→Extended, `SQLSayiCevir(Value: Extended)`); `Double`'da `38:1 begin` hatası |
+| Top-level `var` | **TEK blok** | ✓ | 4 ayrı `var ...;` → tek `var` + alt alta (iskonto_giris iskeleti); çok ayrı `var` RemObjects'te desync |
 | `ds.IsEmpty / First / Eof / Next / DisableControls / EnableControls / Refresh` | `TDataSet` üyesi | ✓ | hepsi kayıtlı |
 | `ds.FieldByName(...)` | `TField` döner | ✓ | `.IsNull / .AsString / .AsFloat` → `TField` üyesi, kayıtlı |
 | `SQLCalistir1 / SQLSayiCevir / MesajBilgi / MesajYESNO / ID_NO / Null` | global | ✓ | resmi metod referansı |
@@ -270,6 +288,10 @@ Belirli ürünleri hariç tutmak istersen önce `OZPRM_2` (döviz) / `OZPRM_3` (
 ## (d) CANLI-TEYİT uyarıları + FALLBACK (PS form hâlâ takılırsa)
 
 **Statik-kesin (değişmez):**
+- **Program iskeleti = `iskonto_giris_safscript.pas` (CANLI çalışan):** TEK top-level `var`
+  bloğu (çok ayrı `var` → `38:1 begin`); ondalık tip **`Extended`** (`Double` değil);
+  tüm `procedure`'lar ana `begin`'den ÖNCE; ana blok en sonda `begin..end.`; local `var`
+  tek satır çoklu bildirim (`ds: TDataSet; blk: string; ...`) serbest (iskonto'da kanıtlı).
 - Kayıtlı-tip gerçeği (`script_kayitli_siniflar.tsv`): `var` tipleri yalnız kayıtlı sınıflar.
 - Union SQL + ONERILEN/FARKYUZDE + alan adları (`wv.py tablo STOK_FIYAT` doğrulu).
 - `MesajYESNO(...,0)=ID_NO then Exit`, `SQLCalistir1(...,AExecSQL=True)` (oto-commit, MSSQL
@@ -302,7 +324,7 @@ PS formu canlıda takılırsa buna düş: **native hazır grid + per-row tek sat
 ```pascal
 (* KLASIK PSSCRIPT=0 - grid cift-tiklama: tiklanan satirin doviz fiyatini onayla-guncelle *)
 procedure GridDblClick(SelectedField: TField; DataSet: TDataSet);
-var blk: string; yeni: Double;
+var blk: string; yeni: Extended;
 begin
   if DataSet = nil then Exit;
   if DataSet.FieldByName('ONERILEN').IsNull then
