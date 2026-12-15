@@ -5,6 +5,10 @@ Bu belge, doküman içindeki **Wolvox'a özel** kısımları (paket ekleme/ayarl
 ekranı, özel kodlama kuralları, AsGenel API'si, SDK) özetler. Genel Pascal dil anlatımı
 (türler, döngüler, if/case) atlandı — standart Object Pascal.
 
+**İmza-kesin metod kataloğu:** AsGenel (`TAsGenelCmp`) metodlarının/değişkenlerinin tam-imza
+listesi için kardeş belge `references/pascal-script-resmi-metod-referansi.md` (~232 metod, 12 kategori).
+Bu dosya anlatı/akış, o dosya imza referansı.
+
 Motor: RemObjects **Pascal Script** (Object Pascal'ın çoğu; begin/end, if/for/while/case/repeat,
 uses, exit/continue/break; DLL çağrısı; class/interface import; byte-code). Sürüm geçmişi:
 V12 paket sistemi, V13 Global Script, V14 yüklemede script çalıştırma, V15 doküman yenilendi.
