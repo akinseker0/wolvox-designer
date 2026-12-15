@@ -57,7 +57,7 @@ seçilen `FIYAT_NO`, `S.AKTIF=1`. Son N gün satış = `FATURAHR.DVZ_FIYATI` MAX
 ## (b) "Script" sekmesine girecek tam PSSCRIPT metni
 
 ```pascal
-{ ============================================================================
+(* ===========================================================================
   DOVIZ FIYAT RAPORU — PSSCRIPT Ozel Rapor (PSSCRIPT=1, TF_SqlRaporFormPSF)
   Listele -> SECILI kolonuna tikla -> "Guncelle & E-Ticarete Gonder" tek ekranda.
   Motor: TF_SqlRaporFormPSF.ExecuteScript -> TAsScript.Execute(.,0) = asagidaki begin..end.
@@ -80,7 +80,7 @@ seçilen `FIYAT_NO`, `S.AKTIF=1`. Son N gün satış = `FATURAHR.DVZ_FIYATI` MAX
   KAYITLI). Grid/Query/DataSource YARATILMAZ -> onlari Add_QueryAndASRXDBGrid kurar,
   biz sadece GetGrid ile alip uzerinde islem yapariz. TComboBox/TDBGrid ELLE
   yaratilmaz (kayitli degil) -> bu yuzden filtreler TEdit.
-  ============================================================================ }
+  ============================================================================ *)
 
 var tabFiltre, tabSonuc: TsTabSheet;
 var q: TAsAdQuery;
