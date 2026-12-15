@@ -5,7 +5,8 @@ import { Prisma, type CurrencyCode } from "@prisma/client";
 import { db } from "@/lib/db";
 import { requirePerm, sessionCutoff, setSession, type CurrentUser } from "@/lib/auth";
 import { audit, diff } from "@/lib/audit";
-import { bool, num, optStr, str, normPhone } from "@/lib/format";
+import { bool, num, optNum, optStr, parseDate, str, normPhone } from "@/lib/format";
+import { BANK_KIND } from "@/lib/bank-labels";
 import { attempt, done, fail, UserError } from "@/lib/action";
 import { getSettings, setSetting } from "@/lib/settings";
 import { readAddress } from "@/components/address";
@@ -477,7 +478,15 @@ export async function saveBank(fd: FormData) {
     const data = {
       name, branch: optStr(fd, "branch"), accountHolder: optStr(fd, "accountHolder"), currency, accountNo: optStr(fd, "accountNo"), iban,
       showOnDocs: bool(fd, "showOnDocs"), isDefault: bool(fd, "isDefault"), notes: optStr(fd, "notes"),
+      kind: BANK_KIND[str(fd, "kind")] ? str(fd, "kind") : "VADESIZ", bankName: optStr(fd, "bankName"), parentId: optStr(fd, "parentId"),
+      creditLimit: optNum(fd, "creditLimit"), interestRate: optNum(fd, "interestRate"), openedAt: parseDate(str(fd, "openedAt")), closedAt: parseDate(str(fd, "closedAt")),
     };
+    if (data.parentId && data.parentId === id) throw new UserError("Hesap kendisinin alt hesabı olamaz");
+    if (data.parentId) {
+      const parent = await db.bankAccount.findUnique({ where: { id: data.parentId }, select: { parentId: true } });
+      if (!parent) throw new UserError("Ana hesap bulunamadı");
+      if (parent.parentId) throw new UserError("Alt hesabın altına hesap açılmaz; ana hesabı seçin");
+    }
     const saved = await db.$transaction(async (tx) => {
       if (data.isDefault) await tx.bankAccount.updateMany({ where: { currency, isDefault: true, ...(id ? { NOT: { id } } : {}) }, data: { isDefault: false } });
       return id ? tx.bankAccount.update({ where: { id }, data }) : tx.bankAccount.create({ data });
@@ -505,7 +514,9 @@ export async function savePos(fd: FormData) {
   if (!name) return fail("POS adı boş olamaz");
   const bank = await db.bankAccount.findUnique({ where: { id: str(fd, "bankAccountId") } });
   if (!bank) return fail("POS'un bağlı olduğu bankayı seçin");
-  const data = { name, bankAccountId: bank.id, terminalNo: optStr(fd, "terminalNo"), notes: optStr(fd, "notes") };
+  const rate = optNum(fd, "commissionRate");
+  if (rate != null && !(rate >= 0 && rate < 100)) return fail("Komisyon oranı 0 ile 100 arasında olmalı");
+  const data = { name, bankAccountId: bank.id, terminalNo: optStr(fd, "terminalNo"), notes: optStr(fd, "notes"), commissionRate: rate, valorDays: Math.max(0, Math.round(optNum(fd, "valorDays") ?? 0)) };
   const p = id ? await db.posDevice.update({ where: { id }, data }) : await db.posDevice.create({ data });
   await audit(me, id ? "UPDATE" : "CREATE", "PosDevice", { entityId: p.id, label: name });
   return done("POS cihazı kaydedildi", "/ayarlar/odeme");

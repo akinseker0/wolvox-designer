@@ -14,6 +14,7 @@ import { cariDocNo } from "@/lib/doc-counter";
 import { rateOf } from "@/lib/fx";
 import { cariStatement } from "@/lib/cari-statement";
 import { randomBytes } from "node:crypto";
+import { moveDate, toAccountAmount } from "@/lib/bank";
 
 type Tx = Prisma.TransactionClient;
 const r2 = (x: number) => Math.round(x * 100) / 100;
@@ -24,14 +25,6 @@ async function source(tx: Tx, v: string): Promise<{ cashboxId?: string; bankAcco
   if (k === "box" && id) { const b = await tx.cashbox.findUnique({ where: { id } }); if (b) return { cashboxId: b.id, method: "CASH", label: b.name }; }
   if (k === "bank" && id) { const b = await tx.bankAccount.findUnique({ where: { id } }); if (b) return { bankAccountId: b.id, method: "TRANSFER", label: b.name }; }
   throw new UserError("Kasa veya banka seçin");
-}
-
-/** İşlem tarihi: bugünse şu an, geçmiş / ileri günse o günün öğlesi (kasa raporu o güne düşer). */
-function moveDate(v: string) {
-  const day = parseDate(v);
-  if (!day) return new Date();
-  const today = parseDate(new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Istanbul" }))!;
-  return +day === +today ? new Date() : new Date(+day + 12 * 3600_000);
 }
 
 /** Dövizli giriş: para birimi TRY değilse döviz tutarı × kur = TL tutar (Wolvox DVZ_BTUT / DOVIZ_KURU). */
@@ -71,10 +64,12 @@ export async function addCariMovement(fd: FormData) {
       let cashMovementId: string | null = null;
       if (withCash) {
         const src = await source(tx, str(fd, "source"));
-        const signed = kind === "CARI_TAHSILAT" ? amount : -amount;
+        // dövizli banka hesabına hesabın kendi para biriminde yazılır
+        const acc = await toAccountAmount(tx, src, amount, fx);
+        const signed = kind === "CARI_TAHSILAT" ? acc.amount : -acc.amount;
         const cm = await tx.cashMovement.create({
           // geriye tarihli tahsilat / ödeme kasa raporlarında da o güne düşsün
-          data: { cashboxId: src.cashboxId ?? null, bankAccountId: src.bankAccountId ?? null, amount: signed, method: src.method, kind: kind === "CARI_TAHSILAT" ? "TAHSILAT" : "CARI_ODEME", refType: "AccountMovement", note: `${CARI_KIND[kind]} · ${c.name}${note ? ` · ${note}` : ""}`, userId: me.id, createdAt: date },
+          data: { cashboxId: src.cashboxId ?? null, bankAccountId: src.bankAccountId ?? null, amount: signed, method: src.method, kind: kind === "CARI_TAHSILAT" ? "TAHSILAT" : "CARI_ODEME", refType: "AccountMovement", note: `${CARI_KIND[kind]} · ${c.name}${note ? ` · ${note}` : ""}`, userId: me.id, createdAt: date, docNo, customerId: c.id, currency: acc.currency, fxRate: acc.fxRate },
         });
         cashMovementId = cm.id;
       }

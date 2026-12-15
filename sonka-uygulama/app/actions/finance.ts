@@ -46,7 +46,7 @@ export async function handoverCash(fd: FormData) {
     await db.$transaction(async (tx) => {
       const bal = await balanceOf(tx, { cashboxId: id }, "CASH");
       if (amount - bal > 0.009) throw new UserError(`Kasada ${tl(bal)} nakit var; daha fazlası teslim edilemez`);
-      const center = await tx.cashbox.findFirst({ where: { type: "CENTER" }, orderBy: { name: "asc" } });
+      const center = await tx.cashbox.findFirst({ where: { type: "CENTER", active: true }, orderBy: [{ isDefault: "desc" }, { name: "asc" }] });
       if (!center) throw new UserError("Merkez kasa yok");
       const note = optStr(fd, "note") ?? `${box.technician?.name ?? box.name} merkeze teslim`;
       await cashMove(tx, { cashboxId: id, amount: -amount, method: "CASH", kind: "TESLIM_CIKIS", refType: "Cashbox", refId: center.id, note, userId: me.id });
@@ -200,11 +200,13 @@ export async function deleteEarning(fd: FormData) {
 
 // ─────────────── Gelir / gider ───────────────
 
-async function settleLedger(tx: Tx, item: { id: string; kind: string; title: string; amount: unknown }, src: string, userId: string) {
+async function settleLedger(tx: Tx, item: { id: string; kind: string; title: string; amount: unknown; costCenterId?: string | null; projectId?: string | null; branchId?: string | null; staffUserId?: string | null }, src: string, userId: string) {
   if (src === "MARK") return null;
   const s = await source(tx, src);
   const amt = n(item.amount as never);
   await cashMove(tx, { ...s, amount: item.kind === "EXPENSE" ? -amt : amt, kind: item.kind === "EXPENSE" ? "GIDER" : "GELIR", refType: "LedgerItem", refId: item.id, note: item.title, userId });
+  // masraf merkezi, proje, şube, personel kasa hareketine de geçer
+  await tx.cashMovement.updateMany({ where: { refType: "LedgerItem", refId: item.id, kind: { in: ["GIDER", "GELIR"] } }, data: { costCenterId: item.costCenterId ?? null, projectId: item.projectId ?? null, branchId: item.branchId ?? null, staffUserId: item.staffUserId ?? null } });
   return src;
 }
 async function unsettleLedger(tx: Tx, id: string, userId: string) {
@@ -224,7 +226,7 @@ export async function saveLedgerItem(fd: FormData) {
   await attempt(async () => {
     if (!title) throw new UserError("Kalem adını yazın");
     if (!(amount > 0)) throw new UserError("Tutar girin");
-    const data = { kind, title, amount, note: optStr(fd, "note"), category: optStr(fd, "category"), period: validMonth(str(fd, "period")), dueDate: parseDate(str(fd, "dueDate")), recurring: fd.get("recurring") === "on" };
+    const data = { kind, title, amount, note: optStr(fd, "note"), category: optStr(fd, "category"), period: validMonth(str(fd, "period")), dueDate: parseDate(str(fd, "dueDate")), recurring: fd.get("recurring") === "on", costCenterId: optStr(fd, "costCenterId"), projectId: optStr(fd, "projectId"), branchId: optStr(fd, "branchId"), staffUserId: optStr(fd, "staffUserId") };
     await db.$transaction(async (tx) => {
       if (id) {
         const old = await tx.ledgerItem.findUniqueOrThrow({ where: { id } });

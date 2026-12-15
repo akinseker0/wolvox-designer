@@ -67,7 +67,7 @@ export async function cashMove(
 }
 
 export async function centerCashboxId(tx: Tx | typeof db): Promise<string> {
-  const c = await tx.cashbox.findFirst({ where: { type: "CENTER" }, orderBy: { name: "asc" }, select: { id: true } });
+  const c = await tx.cashbox.findFirst({ where: { type: "CENTER", active: true }, orderBy: [{ isDefault: "desc" }, { name: "asc" }], select: { id: true } });
   if (c) return c.id;
   return (await tx.cashbox.create({ data: { type: "CENTER", name: "Merkez kasa" } })).id;
 }

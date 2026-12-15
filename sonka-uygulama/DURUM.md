@@ -97,6 +97,15 @@ entegrasyon veya bazı işlemler henüz bağlı değil · **Yok** = henüz yazı
 - Müşteri kartında: cari türü personel işareti, vade günü, iskonto oranı, cari para birimi; yetkili kişiler (ad, görev, telefon, e-posta); dosya ekleri (resim, PDF, Word, Excel).
 - Döviz kurları: USD'nin yanında EUR, GBP, CHF de TCMB'den alınıyor; elle kur girilebiliyor.
 - Pasif / eksik: WhatsApp ve e-posta otomatik gönderilmiyor (WhatsApp API ve SMTP yok). Vade ve iskontonun fatura ve teklife kendiliğinden gelmesi fatura ve satış bölümünde yapılacak.
+- **Banka ve kasa (müşteri isteği, 2026-12-15):** Banka hesabında tür (vadesiz, vadeli, KMH, kredi, kredi kartı, POS), banka adı, ana hesap / alt hesap, limit, faiz, açılış-kapanış tarihi. Kasalar sayfasında banka varlığı para birimine göre ayrı, TL karşılığıyla; resmi / gayri resmi süzgeci; kapalı hesap gizlenir.
+- Banka fişi (gelen/giden havale-EFT, masraf, komisyon, faiz gelir/gider) ve kasa fişi (nakit giriş/çıkış, gider): belge no, işlem tarihi (kayıt zamanı ayrı tutulur), cari seçilirse cariye tahsilat / ödeme yazar, havale masrafı ayrı satır, döviz hesapta kur. Fiş "Geri al" ile ters kayıtla kapanır; fişe makbuz / tediye fişi PDF'i (`/makbuz-pdf/<id>?kasa=1`). Banka ve kasa hareketleri Excel ve PDF ekstre olarak iner.
+- Aktarım: kasa↔banka↔banka; para birimleri farklıysa hedef tutar istenir, döviz alış / satış olarak kur hesaplanır.
+- Krediler (`/finans/krediler`): kredi kullanımı (anapara, faiz, BSMV, masraf, taksit sayısı, ilk vade), eşit taksit planı, taksit ödeme (kasa ya da bankadan, anapara ve faiz ayrı satır), ödemeyi geri alma, ödenmemiş taksiti düzeltme, hiç ödeme yoksa kredi silme; açık / kapanan rapor ve Excel.
+- POS: cihazda peşin komisyon ve valör günü, taksit sayısına göre oran tablosu. POS raporu (`/finans/pos`) kart çekimlerinden komisyon, net, valör tarihi ve blokede tutarı hesaplar; "komisyonu işle" farkı bankadan POS komisyonu gideri olarak düşer. Ödemelerde taksit alanı var (varsayılan 1).
+- Banka masrafları raporu (`/finans/banka-masraf`): masraf, komisyon, POS komisyonu, kredi faizi, faiz gelir/gider; Excel.
+- Ekstre aktarımı: CSV dosyası ya da yapıştırılan satırlar (tarih;açıklama;tutar), aynı gün + aynı tutar + aynı açıklama tekrar eklenmez, başlık satırı atlanır.
+- Ayarlar → Ödeme: kasalar (şube, resmi / gayri resmi, ana kasa, aktif), masraf merkezleri. Banka / kasa fişi ve gelir-gider kaleminde masraf merkezi, proje, şube, personel seçilir; gelir-giderde masraf merkezi süzgeci (`?mm=`), ödemede kasa hareketine de geçer.
+- Pasif: banka API'si ile otomatik ekstre çekme yok (yalnız CSV / yapıştırma). Ödeme ekranlarında taksit seçimi henüz yok; kart ödemeleri 1 taksit sayılır.
 - Çıkarım: partner cari bakiye formülü (bizim tahsilat − firma hakedişi ± ödeşme), "tekrar gelen" için iş bitişinden sonraki 30 gün, kâr hesabında iptal/yapılmadı işaretli kalemlerin düşülmesi, Gelir / Gider'de projelerden kâr, o ay tarihli proje kalemlerinin geliri eksi gideridir (iptal edilen projeler hariç).
 
 ## Ayarlar (16) ve Partner firmalar (14)

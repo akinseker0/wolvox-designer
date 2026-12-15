@@ -709,6 +709,11 @@ model Cashbox {
   movements    CashMovement[]
   periods      CashPeriod[]
   chequeMoves  ChequeMovement[]
+  isOfficial   Boolean          @default(true) // resmi / gayri resmi kasa (müşteri isteği 3a.1; Wolvox KASA'da karşılığı görülmedi)
+  isDefault    Boolean          @default(false) // tahsilatın düştüğü ana merkez kasa
+  active       Boolean          @default(true)
+  branchId     String? // bağlı şube (Branch.id)
+  note         String?
 }
 
 enum CurrencyCode {
@@ -735,16 +740,92 @@ model BankAccount {
   cheques       Cheque[]
   chequeBooks   ChequeBook[]
   chequeMoves   ChequeMovement[]
+  // Wolvox BANKA_HESAP: HESAP_TURU, VADELI, KREDI_LIMITI, ROTATIF_KRLIMITI
+  kind          String           @default("VADESIZ") // VADESIZ | VADELI | KMH | KREDI | KREDI_KARTI | POS
+  bankName      String? // banka (Wolvox BANKA_ADI); name hesabın görünen adı
+  parentId      String? // alt hesap: ana hesaba bağlı
+  parent        BankAccount?     @relation("BankSub", fields: [parentId], references: [id])
+  children      BankAccount[]    @relation("BankSub")
+  creditLimit   Decimal?         @db.Decimal(14, 2) // KMH / kredi kartı / kredi limiti
+  interestRate  Decimal?         @db.Decimal(7, 4) // vadeli / KMH yıllık faiz oranı (%)
+  openedAt      DateTime?
+  closedAt      DateTime? // kapanan hesap seçimlerde görünmez
+  loans         BankLoan[]
+}
+
+// BANKA_KREDI_KUL: kullanılan banka kredisi; taksitler BANKA_KREDI_KUL_DETAY
+model BankLoan {
+  id               String                @id @default(cuid())
+  bankAccountId    String // kredinin geçtiği vadesiz hesap (kullanımda paranın girdiği, taksitte çıktığı varsayılan hesap)
+  bankAccount      BankAccount           @relation(fields: [bankAccountId], references: [id])
+  name             String // ör. "İşletme kredisi"
+  loanNo           String?
+  principal        Decimal               @db.Decimal(14, 2) // anapara
+  interest         Decimal               @db.Decimal(14, 2) // toplam faiz
+  tax              Decimal               @default(0) @db.Decimal(14, 2) // BSMV + KKDF toplamı
+  fee              Decimal               @default(0) @db.Decimal(14, 2) // dosya masrafı (kullanımda kesilir)
+  annualRate       Decimal?              @db.Decimal(7, 4)
+  startDate        DateTime // kullanım tarihi
+  installmentCount Int
+  note             String?
+  cashMovementId   String? // kullanım girişi
+  closedAt         DateTime?
+  createdById      String?
+  createdAt        DateTime              @default(now())
+  installments     BankLoanInstallment[]
+}
+
+model BankLoanInstallment {
+  id             String    @id @default(cuid())
+  loanId         String
+  loan           BankLoan  @relation(fields: [loanId], references: [id], onDelete: Cascade)
+  no             Int
+  dueDate        DateTime
+  principal      Decimal   @db.Decimal(14, 2)
+  interest       Decimal   @db.Decimal(14, 2)
+  tax            Decimal   @default(0) @db.Decimal(14, 2)
+  total          Decimal   @db.Decimal(14, 2)
+  paidAt         DateTime?
+  paidAmount     Decimal?  @db.Decimal(14, 2)
+  cashMovementId String?
+
+  @@index([loanId, no])
+}
+
+// Masraf merkezi (Wolvox KASAHR GRUBU / ARA_GRUBU / ALT_GRUBU karşılığı)
+model CostCenter {
+  id        String         @id @default(cuid())
+  name      String         @unique
+  code      String?
+  active    Boolean        @default(true)
+  createdAt DateTime       @default(now())
+  movements CashMovement[]
+  ledger    LedgerItem[]
 }
 
 // /ayarlar/odeme: POS cihazı → hangi banka hesabına yatar
 model PosDevice {
-  id            String      @id @default(cuid())
-  name          String
-  bankAccountId String
-  bankAccount   BankAccount @relation(fields: [bankAccountId], references: [id])
-  terminalNo    String?
-  notes         String? // [KOD] (formda banka alanı bankId adıyla gelir → bankAccountId)
+  id             String      @id @default(cuid())
+  name           String
+  bankAccountId  String
+  bankAccount    BankAccount @relation(fields: [bankAccountId], references: [id])
+  terminalNo     String?
+  notes          String? // [KOD] (formda banka alanı bankId adıyla gelir → bankAccountId)
+  commissionRate Decimal?    @db.Decimal(5, 2) // peşin çekim komisyonu (%) (Wolvox BANKA_POS_DETAY)
+  valorDays      Int         @default(0) // peşin çekimde paranın serbest kaldığı gün
+  rates          PosRate[]
+}
+
+// BANKA_POS_DETAY_VADE: taksit sayısına göre komisyon ve valör
+model PosRate {
+  id             String    @id @default(cuid())
+  posDeviceId    String
+  posDevice      PosDevice @relation(fields: [posDeviceId], references: [id], onDelete: Cascade)
+  installments   Int
+  commissionRate Decimal   @db.Decimal(5, 2)
+  valorDays      Int       @default(0)
+
+  @@unique([posDeviceId, installments])
 }
 
 model CashMovement {
@@ -761,7 +842,22 @@ model CashMovement {
   note          String?
   userId        String?
   user          User?         @relation(fields: [userId], references: [id]) // [KOPYA]
-  createdAt     DateTime      @default(now())
+  createdAt     DateTime      @default(now()) // işlem tarihi (geçmiş tarihli fişte o gün)
+  recordedAt    DateTime      @default(now()) // kaydın girildiği an
+  docNo         String? // dekont / makbuz no
+  category      String? // banka / kasa fişi türü: HAVALE_GELEN, HAVALE_GIDEN, EFT_GELEN, EFT_GIDEN, MASRAF, KOMISYON, FAIZ_GELIR, FAIZ_GIDER, POS_KOMISYON, KREDI, DOVIZ ...
+  currency      String? // hareketin para birimi (boş: hesabın para birimi); amount hesabın para biriminde
+  fxRate        Decimal?      @db.Decimal(14, 6) // 1 birim döviz = ? TL
+  fxAmount      Decimal?      @db.Decimal(14, 2) // karşı taraf tutarı (döviz alış-satışta diğer hesabın tutarı)
+  costCenterId  String?
+  costCenter    CostCenter?   @relation(fields: [costCenterId], references: [id])
+  projectId     String?
+  branchId      String?
+  staffUserId   String? // ilgili personel
+  customerId    String? // ilgili cari (banka fişi havale)
+
+  @@index([bankAccountId, createdAt])
+  @@index([cashboxId, createdAt])
 }
 
 // merkez/partner kasası "dönemi kapat"; geri alınabilir
@@ -790,6 +886,7 @@ model Payment {
   posDeviceId        String?
   bankAccountId      String? // [KOPYA] havale/kart tahsilatının düştüğü banka hesabı
   collectedByPartner Boolean       @default(false) // partner işinde kalanı partner tahsil eder
+  installments       Int           @default(1) // kart çekiminde taksit sayısı (POS komisyon / valör)
   note               String?
   reversedAt         DateTime? // düzeltmede geri alınır
   createdById        String
@@ -900,20 +997,25 @@ model EarningLine {
 
 // /finans/gelir-gider: gider/borç ve diğer gelir/alacak kalemleri
 model LedgerItem {
-  id        String    @id @default(cuid())
-  kind      String // [KOD] EXPENSE | INCOME (sunucu işlemleri saveFinanceEntry / setFinanceEntryPaid / copyRecurringEntries: tablo adı büyük olasılıkla FinanceEntry)
-  title     String
-  amount    Decimal   @db.Decimal(14, 2)
-  note      String? // [KOD]
-  period    String // [KOD] "2026-12"
-  dueDate   DateTime? // gelirde beklenen tarih
-  recurring Boolean   @default(false) // "Bu aya aktar"
-  settledAt DateTime? // Ödendi / Tahsil edildi
-  createdAt DateTime  @default(now()) // [KOPYA]
-  cashboxId String? // null + settled = yalnız işaretlendi, kasaya işlenmedi
-  category  String? // [KOD]
-  paid      Boolean   @default(false) // [KOD]
-  source    String? // [KOD] ödendiği kasa/banka
+  id           String      @id @default(cuid())
+  kind         String // [KOD] EXPENSE | INCOME (sunucu işlemleri saveFinanceEntry / setFinanceEntryPaid / copyRecurringEntries: tablo adı büyük olasılıkla FinanceEntry)
+  title        String
+  amount       Decimal     @db.Decimal(14, 2)
+  note         String? // [KOD]
+  period       String // [KOD] "2026-12"
+  dueDate      DateTime? // gelirde beklenen tarih
+  recurring    Boolean     @default(false) // "Bu aya aktar"
+  settledAt    DateTime? // Ödendi / Tahsil edildi
+  createdAt    DateTime    @default(now()) // [KOPYA]
+  cashboxId    String? // null + settled = yalnız işaretlendi, kasaya işlenmedi
+  category     String? // [KOD]
+  paid         Boolean     @default(false) // [KOD]
+  source       String? // [KOD] ödendiği kasa/banka
+  costCenterId String?
+  costCenter   CostCenter? @relation(fields: [costCenterId], references: [id])
+  projectId    String?
+  branchId     String?
+  staffUserId  String?
 }
 
 // ───────────────────────── Partner ─────────────────────────
@@ -1166,6 +1268,7 @@ model RentalPayment {
   cashboxId     String?
   bankAccountId String?
   posDeviceId   String?
+  installments  Int            @default(1)
   allocations   Json // [{installmentId, amount}]
   createdById   String
   reversedAt    DateTime?

@@ -96,3 +96,11 @@ export function parseDateEnd(s: string | null | undefined): Date | null {
   const d = parseDate(s);
   return d ? new Date(d.getTime() + 86400000 - 1) : null;
 }
+
+const CUR_SIGN: Record<string, string> = { TRY: "₺", USD: "$", EUR: "€", GBP: "£", CHF: "CHF " };
+/** Hesabın kendi para biriminde tutar (TRY → ₺) */
+export function money(v: Num, currency?: string | null): string {
+  const c = currency || "TRY";
+  if (c === "TRY") return tl(v);
+  return (CUR_SIGN[c] ?? c + " ") + n(v).toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}

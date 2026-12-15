@@ -7,14 +7,15 @@ import { profit } from "@/lib/profit";
 import { itemCost, itemIncome } from "@/lib/project";
 import { PageHead, Card, SubTabs, Stat, Table, Empty } from "@/components/ui";
 import { Submit } from "@/components/client";
+import { TagSelects } from "@/components/fis-form";
 import { copyRecurringItems, deleteLedgerItem, saveLedgerItem, toggleLedgerPaid } from "@/app/actions/finance";
 
 const EXP_SUGGEST = ["İşyeri kirası", "Elektrik", "Su", "Doğalgaz", "İnternet", "Telefon", "Bağ-Kur", "SGK primi", "Muhasebe", "Yakıt", "Araç kirası", "Ek maaş", "Vergi"];
 const INC_SUGGEST = ["Kira geliri", "Teşvik", "Faiz geliri", "Diğer gelir"];
 
-type Item = Awaited<ReturnType<typeof db.ledgerItem.findMany>>[number];
+type Item = Awaited<ReturnType<typeof db.ledgerItem.findMany>>[number] & { costCenter?: { name: string } | null };
 
-export default async function GelirGider({ searchParams }: { searchParams: Promise<{ ay?: string }> }) {
+export default async function GelirGider({ searchParams }: { searchParams: Promise<{ ay?: string; mm?: string }> }) {
   const u = await requirePerm("finance.incomeExpense");
   const sp = await searchParams;
   const month = validMonth(sp.ay);
@@ -22,7 +23,7 @@ export default async function GelirGider({ searchParams }: { searchParams: Promi
   const now = new Date();
   const ongoing = month === monthKey();
   const [items, prevRecurring, sources, p, projItems] = await Promise.all([
-    db.ledgerItem.findMany({ where: { period: month }, orderBy: [{ dueDate: "asc" }, { createdAt: "asc" }] }),
+    db.ledgerItem.findMany({ where: { period: month, ...(sp.mm ? { costCenterId: sp.mm } : {}) }, include: { costCenter: { select: { name: true } } }, orderBy: [{ dueDate: "asc" }, { createdAt: "asc" }] }),
     db.ledgerItem.findMany({ where: { period: b.prev, recurring: true }, select: { kind: true, title: true } }),
     payoutSources(),
     profit(b.from, ongoing ? now : b.to),
@@ -49,6 +50,7 @@ export default async function GelirGider({ searchParams }: { searchParams: Promi
       <label className="f">Ay<input name="period" type="month" defaultValue={item?.period ?? month} required /></label>
       <label className="f">{kind === "EXPENSE" ? "Son ödeme tarihi" : "Beklenen tarih"}<input name="dueDate" type="date" defaultValue={isoDate(item?.dueDate)} /></label>
       <label className="f">Not<input name="note" defaultValue={item?.note ?? ""} /></label>
+      <TagSelects v={item} />
       {!item ? (
         <>
           <label className="chk"><input type="checkbox" name="paid" /> {kind === "EXPENSE" ? "Ödendi" : "Tahsil edildi"}</label>
@@ -66,7 +68,7 @@ export default async function GelirGider({ searchParams }: { searchParams: Promi
         const late = !x.paid && x.dueDate && x.dueDate < today;
         return (
           <tr key={x.id}>
-            <td><b>{x.title}</b>{x.recurring ? <span className="small muted"> · her ay</span> : null}{x.category || x.note ? <div className="small muted">{[x.category, x.note].filter(Boolean).join(" · ")}</div> : null}</td>
+            <td><b>{x.title}</b>{x.recurring ? <span className="small muted"> · her ay</span> : null}{x.category || x.note || x.costCenter ? <div className="small muted">{[x.costCenter?.name, x.category, x.note].filter(Boolean).join(" · ")}</div> : null}</td>
             <td className={late ? "neg" : ""}>{x.dueDate ? d(x.dueDate) : "—"}{late ? " · gecikti" : ""}</td>
             <td className="r">{tl(x.amount)}</td>
             <td>
