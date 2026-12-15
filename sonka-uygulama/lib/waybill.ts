@@ -57,7 +57,8 @@ export async function orderToWaybillLines(orderId: string) {
   const o = await db.salesOrder.findUnique({ where: { id: orderId }, include: { lines: { orderBy: { sort: "asc" } } } });
   if (!o) return { error: "Sipariş bulunamadı" as const };
   if (o.cancelledAt) return { error: "Sipariş iptal edilmiş" as const };
-  const gross = o.lines.reduce((a, l) => a + (n(l.quantity) - n(l.cancelledQty)) * n(l.unitPrice) * (1 - n(l.discountPct) / 100), 0);
+  // genel indirim siparişte KDV dahil toplamdan düşülür; oran da KDV dahil toplama göre alınır (fiyatlar KDV hariç girilmiş olsa bile)
+  const gross = o.lines.reduce((a, l) => { const b = (n(l.quantity) - n(l.cancelledQty)) * n(l.unitPrice) * (1 - n(l.discountPct) / 100); return a + (o.pricesIncludeVat ? b : b * (1 + l.vatRate / 100)); }, 0);
   const g = gross > 0 ? Math.min(1, n(o.generalDiscount) / gross) : 0;
   const lines = o.lines.filter((l) => remainingQty(l) > 0).map((l) => ({
     salesOrderLineId: l.id, productId: l.productId, name: l.name, unit: l.unit, quantity: remainingQty(l), max: remainingQty(l), vatRate: l.vatRate,
@@ -73,11 +74,11 @@ export async function projectToWaybillLines(projectId: string) {
   if (!p) return { error: "Proje bulunamadı" as const };
   const used = await db.waybillLine.groupBy({ by: ["projectItemId"], where: { projectItemId: { in: p.items.map((i) => i.id) }, waybill: { cancelledAt: null } }, _sum: { quantity: true } });
   const usedMap = new Map(used.map((u) => [u.projectItemId!, n(u._sum.quantity)]));
-  const prods = await db.product.findMany({ where: { id: { in: p.items.map((i) => i.productId!) } }, select: { id: true, name: true, unit: { select: { name: true } } } });
+  const prods = await db.product.findMany({ where: { id: { in: p.items.map((i) => i.productId!) } }, select: { id: true, name: true, vatRate: true, unit: { select: { name: true } } } });
   const lines = p.items.map((i) => {
     const left = Math.round((n(i.quantity) - (usedMap.get(i.id) ?? 0)) * 1000) / 1000;
     const pr = prods.find((x) => x.id === i.productId);
-    return { projectItemId: i.id, productId: i.productId, name: i.title || pr?.name || "Ürün", unit: pr?.unit?.name ?? null, quantity: left, max: left, vatRate: 20, unitPrice: n(i.unitPrice) };
+    return { projectItemId: i.id, productId: i.productId, name: i.title || pr?.name || "Ürün", unit: pr?.unit?.name ?? null, quantity: left, max: left, vatRate: pr?.vatRate ?? 20, unitPrice: Math.round(KDV(n(i.unitPrice), pr?.vatRate ?? 20) * 10000) / 10000 }; // proje fiyatı KDV dahil
   }).filter((l) => l.quantity > 0);
   if (!lines.length) return { error: "Projede irsaliyeye girmemiş ürün kalemi yok" as const };
   return { project: p, lines };

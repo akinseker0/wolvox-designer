@@ -1,7 +1,7 @@
 "use server";
 import type { PaymentMethod, Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
-import { requirePerm } from "@/lib/auth";
+import { can, requirePerm } from "@/lib/auth";
 import { attempt, done, fail, UserError } from "@/lib/action";
 import { audit } from "@/lib/audit";
 import { n, normPhone, num, optStr, parseDate, str, tl } from "@/lib/format";
@@ -15,7 +15,13 @@ const r2 = (x: number) => Math.round(x * 100) / 100;
 async function source(tx: Tx, v: string): Promise<{ cashboxId?: string; bankAccountId?: string; method: PaymentMethod; label: string }> {
   const [k, id] = v.split(":");
   if (k === "box" && id) { const b = await tx.cashbox.findUnique({ where: { id } }); if (b) return { cashboxId: b.id, method: "CASH", label: b.name }; }
-  if (k === "bank" && id) { const b = await tx.bankAccount.findUnique({ where: { id } }); if (b) return { bankAccountId: b.id, method: "TRANSFER", label: b.name }; }
+  if (k === "bank" && id) {
+    const b = await tx.bankAccount.findUnique({ where: { id } });
+    if (b?.kind === "KREDI_KARTI") throw new UserError("Personel ödemesi kredi kartından yapılmaz");
+    // personel tutarları TL; dövizli hesaptan ödeme önce TL hesaba aktarılarak yapılır
+    if (b && b.currency !== "TRY") throw new UserError(`${b.name} ${b.currency} hesabı; personel ödemesini TL kasa ya da bankadan yapın`);
+    if (b) return { bankAccountId: b.id, method: "TRANSFER", label: b.name };
+  }
   throw new UserError("Kasa veya banka seçin");
 }
 
@@ -55,12 +61,18 @@ export async function saveEmployee(fd: FormData) {
       phone: normPhone(optStr(fd, "phone")) ?? optStr(fd, "phone"), mobile: normPhone(optStr(fd, "mobile")) ?? optStr(fd, "mobile"), email: mail,
       address: optStr(fd, "address")?.slice(0, 300) ?? null, emergencyName: optStr(fd, "emergencyName")?.slice(0, 80) ?? null,
       emergencyPhone: normPhone(optStr(fd, "emergencyPhone")) ?? optStr(fd, "emergencyPhone"), startDate, endDate,
-      bankName: optStr(fd, "bankName")?.slice(0, 80) ?? null, iban: cleanIban(optStr(fd, "iban")),
       annualLeaveDays: leave, leaveCarryOver: carry, note: optStr(fd, "note")?.slice(0, 500) ?? null,
       active: id ? fd.get("active") === "on" && !endDate : !endDate,
     };
-    const e = id ? await db.employee.update({ where: { id }, data }) : await db.employee.create({ data });
-    await audit(me, id ? "UPDATE" : "CREATE", "Employee", { entityId: e.id, label: `Personel: ${fullName(e)}` });
+    // Banka ve IBAN (maaşın gideceği hesap) yalnız maaş yetkisiyle değişir; değişiklik denetim kaydına önce / sonra yazılır
+    const before = id ? await db.employee.findUnique({ where: { id }, select: { bankName: true, iban: true } }) : null;
+    if (id && !before) throw new UserError("Personel bulunamadı");
+    const bank = can(me, "hr.salary") ? { bankName: optStr(fd, "bankName")?.slice(0, 80) ?? null, iban: cleanIban(optStr(fd, "iban")) } : { bankName: before?.bankName ?? null, iban: before?.iban ?? null };
+    const e = id ? await db.employee.update({ where: { id }, data: { ...data, ...bank } }) : await db.employee.create({ data: { ...data, ...bank } });
+    const mask = (v: string | null | undefined) => (v ? `…${v.slice(-4)}` : "boş");
+    const changes = (before?.iban ?? null) !== bank.iban || (before?.bankName ?? null) !== bank.bankName
+      ? [{ field: "iban", label: "Banka / IBAN", before: `${before?.bankName ?? ""} ${mask(before?.iban)}`.trim(), after: `${bank.bankName ?? ""} ${mask(bank.iban)}`.trim() }] : [];
+    await audit(me, id ? "UPDATE" : "CREATE", "Employee", { entityId: e.id, label: `Personel: ${fullName(e)}${id && changes.length ? " · banka / IBAN değişti" : ""}`, changes });
     return e.id;
   });
   return done("Kaydedildi", `/personel/${saved}`);

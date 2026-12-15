@@ -9,7 +9,7 @@ import { audit } from "@/lib/audit";
 import { bool, money, n, num, optNum, optStr, parseDate, str, tl } from "@/lib/format";
 import { cariDocNo } from "@/lib/doc-counter";
 import { rateOf } from "@/lib/fx";
-import { loanPlan, moveDate, posRows, sourceOf } from "@/lib/bank";
+import { loanPlan, moveDate, posRows, reversalData, sourceOf } from "@/lib/bank";
 import { CATEGORY_LABEL, FIS_KIND } from "@/lib/bank-labels";
 import { parseAmount, parseDay } from "@/lib/statement-parse";
 
@@ -45,6 +45,10 @@ export async function saveFis(fd: FormData) {
     const note = optStr(fd, "note");
     const docNo = optStr(fd, "docNo");
     const customerId = k.cari ? optStr(fd, "customerId") : null;
+    // dövizli hesapta kur her satıra yazılır (gelir-gider TL karşılığı için)
+    const pre = await sourceOf(db, target);
+    const fxRate = pre.currency === "TRY" ? null : (n(optNum(fd, "fxRate")) || (await rateOf(pre.currency)) || null);
+    if (pre.currency !== "TRY" && !fxRate) throw new UserError(`${pre.currency} kuru yok; kuru yazın`);
     await db.$transaction(async (tx) => {
       const src = await sourceOf(tx, target);
       if (src.cashboxId && !k.box) throw new UserError(`${k.label} kasada değil bankada yapılır`);
@@ -60,18 +64,17 @@ export async function saveFis(fd: FormData) {
       const cm = await tx.cashMovement.create({
         data: {
           cashboxId: src.cashboxId ?? null, bankAccountId: src.bankAccountId ?? null, amount: k.sign * amount, method: src.method, kind: src.cashboxId ? "KASA_FIS" : "BANKA_FIS", category: kind,
-          note: label, docNo, userId: me.id, createdAt: date, customerId: c?.id ?? null, currency: src.currency === "TRY" ? null : src.currency, ...tags(fd),
+          note: label, docNo, userId: me.id, createdAt: date, customerId: c?.id ?? null, currency: src.currency === "TRY" ? null : src.currency, fxRate, ...tags(fd),
         },
       });
       if (fee > 0) {
         await tx.cashMovement.create({
-          data: { cashboxId: src.cashboxId ?? null, bankAccountId: src.bankAccountId ?? null, amount: -fee, method: src.method, kind: src.cashboxId ? "KASA_FIS" : "BANKA_FIS", category: "KOMISYON", note: `${k.label} masrafı${c ? ` · ${c.name}` : ""}`, docNo, userId: me.id, createdAt: date, refType: "CashMovement", refId: cm.id, ...tags(fd) },
+          data: { cashboxId: src.cashboxId ?? null, bankAccountId: src.bankAccountId ?? null, amount: -fee, method: src.method, kind: src.cashboxId ? "KASA_FIS" : "BANKA_FIS", category: "KOMISYON", note: `${k.label} masrafı${c ? ` · ${c.name}` : ""}`, docNo, userId: me.id, createdAt: date, refType: "CashMovement", refId: cm.id, currency: src.currency === "TRY" ? null : src.currency, fxRate, ...tags(fd) },
         });
       }
       if (c) {
         // dövizli hesapta cariye TL karşılığı yazılır
-        const rate = src.currency === "TRY" ? 1 : (n(optNum(fd, "fxRate")) || (await rateOf(src.currency)) || 0);
-        if (!(rate > 0)) throw new UserError(`${src.currency} kuru yok; kuru yazın`);
+        const rate = src.currency === "TRY" ? 1 : fxRate!;
         const tlAmount = r2(amount * rate);
         const no = await cariDocNo(tx, docNo);
         const am = await tx.accountMovement.create({
@@ -80,7 +83,7 @@ export async function saveFis(fd: FormData) {
             ...(src.currency !== "TRY" ? { currency: src.currency, fxRate: rate, fxDebit: k.sign < 0 ? amount : 0, fxCredit: k.sign > 0 ? amount : 0 } : {}),
           },
         });
-        await tx.cashMovement.update({ where: { id: cm.id }, data: { refType: "AccountMovement", refId: am.id, fxRate: src.currency === "TRY" ? null : rate } });
+        await tx.cashMovement.update({ where: { id: cm.id }, data: { refType: "AccountMovement", refId: am.id } });
       }
     });
     await audit(me, "CREATE", "CashMovement", { label: `${k.label} ${tl(amount)}${fee ? ` + masraf ${tl(fee)}` : ""}`, customerId: customerId ?? undefined });
@@ -94,13 +97,14 @@ export async function reverseFis(fd: FormData) {
   const back = optStr(fd, "back") ?? undefined;
   await attempt(async () => {
     const m = await db.cashMovement.findUnique({ where: { id: str(fd, "id") } });
-    if (!m || !["BANKA_FIS", "KASA_FIS"].includes(m.kind) || m.refType === "CashMovement") throw new UserError("Yalnız banka / kasa fişi geri alınır");
-    if (await db.cashMovement.findFirst({ where: { kind: "IADE", refType: "CashMovement", refId: m.id } })) throw new UserError("Bu fiş zaten geri alınmış");
+    // Yalnız elle girilen fiş (cari seçilmişse AccountMovement'a bağlı); kart ödemesi, kredi, POS komisyonu kendi sayfasından geri alınır
+    if (!m || !["BANKA_FIS", "KASA_FIS"].includes(m.kind) || (m.refType !== null && m.refType !== "AccountMovement")) throw new UserError("Yalnız elle girilen banka / kasa fişi buradan geri alınır");
+    if (await db.cashMovement.findFirst({ where: { kind: "IADE", OR: [{ refType: "CashMovement", refId: m.id }, ...(m.refType === "AccountMovement" && m.refId ? [{ refType: "AccountMovement", refId: m.refId }] : [])] } })) throw new UserError("Bu fiş zaten geri alınmış");
     await db.$transaction(async (tx) => {
       const related = [m, ...(await tx.cashMovement.findMany({ where: { refType: "CashMovement", refId: m.id, kind: { not: "IADE" } } }))];
       for (const r of related) {
         await tx.cashMovement.create({
-          data: { cashboxId: r.cashboxId, bankAccountId: r.bankAccountId, amount: -n(r.amount), method: r.method, kind: "IADE", category: r.category, refType: "CashMovement", refId: r.id, note: `Geri alındı · ${r.note ?? CATEGORY_LABEL[r.category ?? ""] ?? ""}`, userId: me.id },
+          data: reversalData(r, `Geri alındı · ${r.note ?? CATEGORY_LABEL[r.category ?? ""] ?? ""}`, me.id),
         });
       }
       if (m.refType === "AccountMovement" && m.refId) await tx.accountMovement.deleteMany({ where: { id: m.refId } });
@@ -248,7 +252,7 @@ export async function undoLoanInstallment(fd: FormData) {
     if (!inst?.paidAt) throw new UserError("Ödenmemiş taksit");
     await db.$transaction(async (tx) => {
       const rows = await tx.cashMovement.findMany({ where: { refType: "BankLoanInstallment", refId: inst.id, kind: "BANKA_FIS" } });
-      for (const r of rows) await tx.cashMovement.create({ data: { cashboxId: r.cashboxId, bankAccountId: r.bankAccountId, amount: -n(r.amount), method: r.method, kind: "IADE", category: r.category, refType: "CashMovement", refId: r.id, note: `Geri alındı · ${r.note ?? ""}`, userId: me.id } });
+      for (const r of rows) await tx.cashMovement.create({ data: reversalData(r, `Geri alındı · ${r.note ?? ""}`, me.id) });
       await tx.cashMovement.updateMany({ where: { id: { in: rows.map((r) => r.id) } }, data: { refType: "BankLoanInstallmentUndone" } });
       await tx.bankLoanInstallment.update({ where: { id: inst.id }, data: { paidAt: null, paidAmount: null, cashMovementId: null } });
       await tx.bankLoan.update({ where: { id: inst.loanId }, data: { closedAt: null } });
@@ -266,7 +270,7 @@ export async function deleteLoan(fd: FormData) {
   if (loan.installments.length) return fail("Ödenmiş taksiti olan kredi silinmez; önce ödemeleri geri alın");
   await db.$transaction(async (tx) => {
     const rows = await tx.cashMovement.findMany({ where: { refType: "BankLoan", refId: loan.id } });
-    for (const r of rows) await tx.cashMovement.create({ data: { cashboxId: r.cashboxId, bankAccountId: r.bankAccountId, amount: -n(r.amount), method: r.method, kind: "IADE", category: r.category, refType: "CashMovement", refId: r.id, note: `Kredi silindi · ${r.note ?? ""}`, userId: me.id } });
+    for (const r of rows) await tx.cashMovement.create({ data: reversalData(r, `Kredi silindi · ${r.note ?? ""}`, me.id) });
     await tx.bankLoan.delete({ where: { id: loan.id } });
   });
   await audit(me, "DELETE", "BankLoan", { entityId: loan.id, label: `${loan.name} silindi` });
@@ -295,6 +299,7 @@ export async function importBankStatement(fd: FormData) {
     if (!text.trim()) throw new UserError("Ekstre satırlarını yapıştırın ya da CSV dosyası seçin");
     const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
     if (lines.length > 2000) throw new UserError("Bir seferde en çok 2000 satır aktarılır");
+    const seen = new Map<string, number>(), made = new Map<string, number>();
     await db.$transaction(async (tx) => {
       for (const [i, line] of lines.entries()) {
         const cells = line.split(/\t|;/).map((c) => c.trim().replace(/^"|"$/g, ""));
@@ -306,8 +311,12 @@ export async function importBankStatement(fd: FormData) {
         if (!day || !Number.isFinite(amount) || !amount) { bad++; continue; }
         const date = moveDate(day);
         const dayStart = new Date(`${day}T00:00:00+03:00`), dayEnd = new Date(+dayStart + 86400000);
-        const dup = await tx.cashMovement.findFirst({ where: { bankAccountId: bank.id, amount, createdAt: { gte: dayStart, lt: dayEnd }, OR: [{ note: desc }, { category: null }, { category: { not: "AKTARIM" } }] } });
-        if (dup) { skipped++; continue; }
+        // aynı gün aynı tutarlı iki gerçek satır olabilir: dosyadaki n. tekrar, önceden kayıtlı n. satırla eşleşir
+        const key = `${day}|${amount}|${desc}`;
+        const occ = (seen.get(key) ?? 0) + 1; seen.set(key, occ);
+        const existing = (await tx.cashMovement.count({ where: { bankAccountId: bank.id, amount, createdAt: { gte: dayStart, lt: dayEnd }, OR: [{ note: desc }, { category: null }, { category: { not: "AKTARIM" } }] } })) - (made.get(key) ?? 0);
+        if (occ <= existing) { skipped++; continue; }
+        made.set(key, (made.get(key) ?? 0) + 1);
         await tx.cashMovement.create({ data: { bankAccountId: bank.id, amount, method: "TRANSFER", kind: "BANKA_FIS", category: "AKTARIM", note: desc || "Ekstreden aktarıldı", userId: me.id, createdAt: date, currency: bank.currency === "TRY" ? null : bank.currency } });
         added++;
       }

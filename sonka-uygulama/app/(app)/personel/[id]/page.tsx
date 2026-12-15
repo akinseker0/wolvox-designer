@@ -68,7 +68,7 @@ export default async function PersonelKart({ params }: { params: Promise<{ id: s
         </div>
         {manage && refs ? (
           <details style={{ marginTop: 10 }}><summary>Düzenle</summary>
-            <div style={{ marginTop: 10 }}><EmployeeForm e={e} {...refs} /></div>
+            <div style={{ marginTop: 10 }}><EmployeeForm e={e} {...refs} money={money} /></div>
             <form action={deleteEmployee} style={{ marginTop: 8 }}><input type="hidden" name="id" value={e.id} /><Submit className="sm danger" confirm={`${fullName(e)} silinsin mi? Kaydı olan personel silinmez, pasife alınır.`}>Personeli sil</Submit></form>
           </details>
         ) : null}

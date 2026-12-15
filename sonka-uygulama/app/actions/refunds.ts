@@ -3,7 +3,7 @@
 // para aynı kasadan / bankadan IADE hareketiyle çıkar, cari ve kalan alacak kendiliğinden düzelir. Online ödemenin sağlayıcıda
 // iadesi Sonka'dan yapılmaz; "sağlayıcıda iade edildi" işareti nota yazılır.
 import { db } from "@/lib/db";
-import { requirePerm } from "@/lib/auth";
+import { can, requirePerm } from "@/lib/auth";
 import { attempt, done, UserError } from "@/lib/action";
 import { audit } from "@/lib/audit";
 import { bool, n, num, optStr, str, tl } from "@/lib/format";
@@ -16,8 +16,10 @@ export async function refundPayment(fd: FormData) {
   const me = await requirePerm("finance.receivables", "finance.allCash", "sales.pos");
   const back = optStr(fd, "back") ?? undefined;
   await attempt(async () => {
-    const p = await db.payment.findUnique({ where: { id: str(fd, "id") }, include: { workOrder: { select: { orderNo: true, customerId: true } }, sale: { select: { saleNo: true, customerId: true } } } });
+    const p = await db.payment.findUnique({ where: { id: str(fd, "id") }, include: { workOrder: { select: { orderNo: true, customerId: true } }, sale: { select: { saleNo: true, customerId: true, cancelledAt: true } } } });
     if (!p || p.reversedAt) throw new UserError("Tahsilat bulunamadı ya da geri alınmış");
+    // Yalnız kasa (satış) yetkisi olan kullanıcı yalnız iptal edilmemiş satışın tahsilatını iade edebilir
+    if (!can(me, "finance.receivables", "finance.allCash") && (!p.saleId || !p.sale || p.sale.cancelledAt)) throw new UserError("Bu tahsilatı iade etme yetkiniz yok");
     if (p.refundOfId || n(p.amount) <= 0) throw new UserError("İade satırı yeniden iade edilmez");
     if (p.method === "OPEN") throw new UserError("Açık hesap satırı iade edilmez");
     if (p.collectedByPartner) throw new UserError("Partnerin tahsil ettiği tutarı partner iade eder");
@@ -46,7 +48,7 @@ export async function refundPayment(fd: FormData) {
       if (p.workOrderId) await syncCari(tx, "WorkOrder", p.workOrderId);
       else if (p.saleId) await syncCari(tx, "Sale", p.saleId);
       else if (p.customerId) {
-        await tx.accountMovement.create({ data: { customerId: p.customerId, date: new Date(), debit: amount, credit: 0, kind: "TAHSILAT_IADE", auto: false, note, userId: me.id } });
+        await tx.accountMovement.create({ data: { customerId: p.customerId, date: new Date(), debit: amount, credit: 0, kind: "TAHSILAT_IADE", auto: false, sourceId: r.id, note, userId: me.id } });
       }
     });
     await audit(me, "CREATE", "Payment", { entityId: p.id, label: `${label} · tahsilat iadesi ${tl(amount)} (${reason})`, customerId: p.workOrder?.customerId ?? p.sale?.customerId ?? p.customerId ?? undefined });

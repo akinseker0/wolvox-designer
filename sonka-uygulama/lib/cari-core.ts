@@ -129,7 +129,18 @@ async function derive(tx: Tx, refType: CariRef, refId: string): Promise<Row[]> {
       const amt = r2(f.items.reduce((a, l) => a + pay(l), 0));
       if (amt > 0) rows.push({ customerId: f.customerId, date, dueDate: f.dueDate, credit: amt, kind: "SATIS_IADE", docNo, note: f.note, ...fx });
     } else {
-      const linked = (l: { source: string | null }) => isLinkedSource(l.source); // proje kalemi ve hakedişin borcu projeden yazıldı
+      // proje kalemi ve hakedişin borcu projeden yazıldı. Ancak gelir kalemi olmayan (yalnız hakedişle yürüyen) projede
+      // borç hiçbir yerde doğmaz; o projenin hakediş faturası cariyi borçlandırır.
+      const hk = f.items.map((l) => l.source).filter((x): x is string => !!x?.startsWith("HK:")).map((x) => x.slice(3));
+      const ownHk = new Set<string>();
+      if (hk.length) {
+        const bills = await tx.projectProgressBill.findMany({ where: { id: { in: hk } }, select: { id: true, projectId: true } });
+        for (const b of bills) {
+          const income = await tx.projectItem.count({ where: { projectId: b.projectId, kind: { in: ["PRODUCT_SALE", "LABOR"] }, unitPrice: { gt: 0 } } });
+          if (!income) ownHk.add(`HK:${b.id}`);
+        }
+      }
+      const linked = (l: { source: string | null }) => isLinkedSource(l.source) && !ownHk.has(l.source ?? "");
       const own = f.items.filter((l) => !linked(l));
       const amt = r2(own.reduce((a, l) => a + pay(l), 0));
       if (amt > 0) rows.push({ customerId: f.customerId, date, dueDate: f.dueDate, debit: amt, kind: "SATIS_FATURASI", docNo, note: f.note, ...fx });

@@ -34,7 +34,7 @@ export default async function KasaDetay({ params, searchParams }: { params: Prom
     balanceBefore({ ...base, ...(method ? { method } : {}) }, p.from),
     db.cashMovement.groupBy({ by: ["method"], _sum: { amount: true }, where: { ...base, createdAt: range } }),
     box.type === "TECHNICIAN" ? Promise.resolve([]) : db.cashPeriod.findMany({ where: { cashboxId: id }, orderBy: { from: "desc" }, take: 30 }),
-    db.cashMovement.findMany({ where: { cashboxId: id, kind: "IADE", refType: "CashMovement" }, select: { refId: true } }),
+    db.cashMovement.findMany({ where: { cashboxId: id, kind: "IADE", refType: { in: ["CashMovement", "AccountMovement"] } }, select: { refId: true } }),
   ]);
   const reversed = new Set(reversals.map((r) => r.refId!).filter(Boolean));
   const all = await db.cashMovement.groupBy({ by: ["method"], _sum: { amount: true }, where: base });

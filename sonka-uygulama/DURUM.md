@@ -231,7 +231,7 @@ entegrasyon veya bazı işlemler henüz bağlı değil · **Yok** = henüz yazı
 - Proje faturası: bir proje ya kalemleriyle ya hakedişleriyle faturalanır; biri kesildiyse öteki engellenir.
 - Bakım sözleşmesine bağlı iş emrinde, sözleşme bedeli cariye ayrıca yazıldığı için ücret girilmemesi uyarısı.
 - Araç deposunun plakası Araçlar listesinden önerilir. Kâr / Zarar ve Gelir / gider raporu neyi kapsadıklarını yazar. Personel kartı hak formunda prim / masraf / maaş tekrarına karşı not.
-- Açık kalanlar (kullanıcı kararı ya da büyük iş): banka ekstre aktarımında POS'un brüt çekimi ile valör günü gelen net tutar eşleşmez; cari tahsilat Alacaklar listesindeki işi kapatmaz; yalnız hakedişle faturalanan projede gelir kalemi yoksa cariye borç yazılmaz; proje masraf kalemi gelir-gider raporuna girmez (proje kârı ay sayfasında ayrı); dövizde USD ve diğer kurlar ayrı tablolarda; zimmet stoktan düşmez.
+- Açık kalanlar (kullanıcı kararı ya da büyük iş): banka ekstre aktarımında POS'un brüt çekimi ile valör günü gelen net tutar eşleşmez; cari tahsilat Alacaklar listesindeki işi kapatmaz; proje masraf kalemi gelir-gider raporuna girmez (proje kârı ay sayfasında ayrı); dövizde USD ve diğer kurlar ayrı tablolarda; zimmet stoktan düşmez.
 
 ## Personel (müşteri isteği 13, 2026-12-15)
 - Yeni menü **Personel** (yetkiler: hr.view görür, hr.manage kart/izin/zimmet/departman, hr.salary maaş ve ödemeler). Şema `0030_personel.sql`: Department, Employee, EmployeeSalary, EmployeeMovement, LeaveRecord, AssetAssignment.
@@ -242,7 +242,24 @@ entegrasyon veya bazı işlemler henüz bağlı değil · **Yok** = henüz yazı
 - Zimmet: seri no başka personelde açıkken (büyük/küçük harf fark etmez) verilemez; iade tarihiyle kapanır.
 - Maaş ve ödemeler (ay, personel, tür süzgeci, Excel) ve Personel raporu (personel başına aylık maliyet, açık avans / ödenecek, Excel).
 - Personel maliyeti gelir / gider raporuna Personel kategorisinde kendiliğinden girer; gelir-gider ay sayfasında bilgi satırı var.
-- Bilinen: maaş ayrıca gelir-gider kalemi olarak da girilirse iki kez sayılır; en sondaki üst üste binme kontrolünde ele alınacak. Resmî tatiller izin gününden elle düşülür. Bordro (brütten nete vergi hesabı) ve SGK e-Bildirge yok; işveren payı elle girilir.
+- Maaş ayrıca gelir-gider kalemi olarak da girilirse Personel kategorisindeki kalem "Olası çift kayıt" uyarısıyla durur (üst üste binme kontrolü). Resmî tatiller izin gününden elle düşülür. Bordro (brütten nete vergi hesabı) ve SGK e-Bildirge yok; işveren payı elle girilir.
+
+## Hata taraması ve güvenlik (müşteri istekleri sonu, 2026-12-15)
+- Banka / kasa fişi: cari seçili fiş kasa sayfasından ya da cari sayfasından geri alınınca öteki taraf "Geri alındı" görür, ikinci kez geri alınamaz; fişin masraf satırı da birlikte geri alınır. Kart ödemesi, kredi ve POS komisyonu yalnız kendi sayfasından geri alınır.
+- Ters kayıtlar (IADE) asıl hareketin para birimi, kuru, masraf merkezi, proje, şube ve personel etiketini taşır (`reversalData`, lib/bank.ts).
+- Dövizli hesapta fişin ve masraf satırının kuru yazılır (gelir-gider TL karşılığı doğru çıkar). Personel ödemesi dövizli hesaptan ve kredi kartından yapılmaz.
+- Cari tahsilat iadesi cari satırına bağlanır; o satır silinince iade ve kasadan çıkan para birlikte geri alınır.
+- Kredi taksit planı 31'inde başlarsa kısa aylarda ayın son gününe düşer (İstanbul günü).
+- Banka ve kredi kartı ekstre aktarımı: aynı gün, aynı tutar ve açıklamalı iki gerçek satır ikisi de eklenir; aynı dosya tekrar yüklenince eklenmez.
+- Yalnız hakedişle yürüyen (gelir kalemi olmayan) projenin hakediş faturası cariyi borçlandırır; gelir kalemi olan projede borç kalemlerden gelir.
+- İrsaliyede sipariş genel indirimi KDV dahil toplama göre dağıtılır (fatura ile aynı); projeden irsaliye fiyatı KDV hariç ve ürünün KDV oranıyla gelir.
+- Sipariş ayırması teslim gününün sonuna kadar, fiyat listesi bitiş gününün sonuna kadar, elle ayırma seçilen günün sonuna kadar (İstanbul) geçerli. Proje aşaması, sözleşme bakım işi ve fire raporunda "bugün" İstanbul günü.
+- Seri / lot izlenen üründe stok seviyesi numarasız düzeltilemez / silinemez. Sayım fişi, irsaliye iptali ve sipariş iptali iki kez basılınca ikinci kez işlenmez.
+- Bakım sözleşmesi işi yeniden açılır ya da silinirse sözleşmenin gelecek bakım tarihi ve açık hatırlatması geri gelir. Garantili kalemde girilen fiyat liste fiyatı olarak saklanır.
+- Güvenlik: tahsilat iadesini yalnız kasa (satış) yetkisi olan kullanıcı yalnız iptal edilmemiş mağaza satışının tahsilatında yapar. Yüklenen dosyalar kaydı görme yetkisine göre verilir (personel, cari, çek, gider, banka, proje, sevk, cihaz eki; iş emri fotoğrafı, imzası ve eki yalnız o işi görebilene); kişisel ve mali belgeler tarayıcıda saklanmaz. Dosya eki yalnız var olan ve görülebilen kayda eklenir.
+- Müşteri imzası: silmek için işi görebilmek, yapılmış işte tamamlama yetkisi gerekir; eski imza dosyası kanıt olarak saklanır. Personel banka / IBAN'ı yalnız maaş yetkisiyle değişir, değişiklik denetim kaydına (son 4 hane) yazılır. Başka müşteriye / partnere özel fiyat listesi bağlanamaz. e-Fatura durum sorgusu ve gelen fatura çekme yalnız fatura kesme / satın alma yetkisiyle. Başarı yönlendirmesi yalnız site içine. Mutabakat bağlantısı 90 gün sonra kapanır.
+- Test (yerel demo): teknisyen ve satış kullanıcısıyla personel sayfaları ve Excel'i yönlendirildi; başkasının dosyası 404, kendi işinin imzası açıldı; satış kullanıcısının iş emri tahsilatını iade etmesi reddedildi; görmediği işin imzasını silme reddedildi; dövizli fiş ve masrafına kur yazıldı; cariden geri alınan fiş kasadan ikinci kez geri alınamadı; ekstrede aynı iki satır eklendi, tekrar yüklemede eklenmedi; dövizli hesaptan personel avansı reddedildi; güvenlik birim testleri geçti.
+- Açık kalanlar: aynı siparişin iki kullanıcı tarafından aynı anda faturalanması (çok seyrek; satır kilidi yok); siparişten faturada seri izlenen üründe seri sorulmuyor; ekstre ve belge paylaşım bağlantıları süreleri dolana dek (14 / 30 gün) geri alınamıyor (müşteri bazında iptal için şema değişikliği gerekir); dış adrese gönderimde DNS sabitleme yok (önceden vardı, düşük risk).
 
 ## Mağaza satış (08)
 

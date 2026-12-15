@@ -86,14 +86,16 @@ export async function cancelOrder(fd: FormData) {
   if (!o) return fail("Sipariş bulunamadı");
   if (o.cancelledAt) return fail("Sipariş zaten iptal");
   const started = o.lines.some((l) => doneQty(l) > 0);
-  await db.$transaction(async (tx) => {
+  await attempt(() => db.$transaction(async (tx) => {
+    // iki kez basılırsa ikinci iptal çalışmasın (satır kilidiyle sıraya girer)
+    if (!(await tx.salesOrder.updateMany({ where: { id: o.id, cancelledAt: null, updatedAt: o.updatedAt }, data: { updatedAt: new Date() } })).count) throw new UserError("Sipariş bu arada değişti; sayfayı yenileyip tekrar deneyin");
     if (!started) await tx.salesOrder.update({ where: { id: o.id }, data: { cancelledAt: new Date(), cancelReason: reason } });
     else {
       for (const l of o.lines) { const left = remainingQty(l); if (left > 0) await tx.salesOrderLine.update({ where: { id: l.id }, data: { cancelledQty: r3(Number(l.cancelledQty) + left) } }); }
       await tx.salesOrder.update({ where: { id: o.id }, data: { cancelReason: reason } });
     }
     await refreshOrder(tx, o.id, me.id);
-  });
+  }));
   await audit(me, "UPDATE", "SalesOrder", { entityId: o.id, label: `Sipariş ${o.docNo} · ${started ? "kalan miktar iptal" : "iptal"} (${reason})`, customerId: o.customerId });
   return done(started ? "Kalan miktarlar iptal edildi" : "Sipariş iptal edildi");
 }

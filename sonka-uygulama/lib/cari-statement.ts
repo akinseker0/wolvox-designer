@@ -114,3 +114,7 @@ export function amountInWords(v: number) {
   const s = `${words(lira)} TL${kurus ? ` ${words(kurus)} kuruş` : ""}`;
   return s.charAt(0).toLocaleUpperCase("tr") + s.slice(1);
 }
+
+/** Mutabakat bağlantısı oluşturulduktan 90 gün sonra kapanır (gerekirse yeni mutabakat gönderilir; silinen mutabakatın bağlantısı hemen kapanır). */
+export const RECONCILIATION_DAYS = 90;
+export const reconciliationExpired = (r: { createdAt: Date }) => Date.now() - +r.createdAt > RECONCILIATION_DAYS * 86400000;

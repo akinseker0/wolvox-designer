@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { assertQty } from "@/lib/units";
 import { requirePerm } from "@/lib/auth";
 import { done, attempt, UserError } from "@/lib/action";
-import { str, optStr, num, n, tl, parseDate } from "@/lib/format";
+import { str, optStr, num, n, tl, parseDate, dayStart } from "@/lib/format";
 import { audit } from "@/lib/audit";
 import { applyStock, cashMove } from "@/lib/ledger";
 import { ITEM_KIND, isExpense, PROJECT_STATUS, EXPENSE_TYPE, COST_CAT, PHASE_STATUS, COLLECTION_TYPE, BILL_STATUS, billNet, advanceBalance } from "@/lib/project";
@@ -311,7 +311,7 @@ export async function savePhase(fd: FormData) {
     if (plannedStart && plannedEnd && plannedEnd < plannedStart) throw new UserError("Planlanan bitiş başlangıçtan önce olamaz");
     let percent = Math.round(num(fd, "percent"));
     if (percent < 0 || percent > 100) throw new UserError("Tamamlanma yüzdesi 0 ile 100 arasında olmalı");
-    const today = new Date(new Date().toISOString().slice(0, 10));
+    const today = dayStart(); // İstanbul bugünü
     if (status === "TAMAM") { percent = 100; actualEnd ??= today; actualStart ??= plannedStart ?? actualEnd; }
     if (status === "DEVAM") actualStart ??= today;
     if (actualStart && actualEnd && actualEnd < actualStart) throw new UserError("Gerçek bitiş başlangıçtan önce olamaz");

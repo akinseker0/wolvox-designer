@@ -14,7 +14,7 @@ import { cariDocNo } from "@/lib/doc-counter";
 import { rateOf } from "@/lib/fx";
 import { cariStatement } from "@/lib/cari-statement";
 import { randomBytes } from "node:crypto";
-import { moveDate, toAccountAmount } from "@/lib/bank";
+import { moveDate, reversalData, toAccountAmount } from "@/lib/bank";
 import { installmentsOf } from "@/lib/bank-labels";
 
 type Tx = Prisma.TransactionClient;
@@ -117,9 +117,27 @@ export async function deleteCariMovement(fd: FormData) {
     if (m.auto) throw new UserError("Belgeden gelen hareket buradan silinmez; belgeyi (iş emri, satış, kiralama, proje) düzeltin");
     customerId = m.customerId;
     await db.$transaction(async (tx) => {
+      // cari tahsilat iadesi: iade satırı ve kasadan çıkan para birlikte geri alınır
+      if (m.kind === "TAHSILAT_IADE" && m.sourceId) {
+        const rp = await tx.payment.updateMany({ where: { id: m.sourceId, refundOfId: { not: null }, reversedAt: null }, data: { reversedAt: new Date() } });
+        if (rp.count) {
+          const out = await tx.cashMovement.findMany({ where: { refType: "Payment", refId: m.sourceId, kind: "IADE" } });
+          for (const r of out) await tx.cashMovement.create({ data: { ...reversalData(r, `Tahsilat iadesi geri alındı · ${m.customer.name}`, me.id) } });
+        }
+      }
       if (m.cashMovementId) {
         const cm = await tx.cashMovement.findUnique({ where: { id: m.cashMovementId } });
-        if (cm) await cashMove(tx, { cashboxId: cm.cashboxId, bankAccountId: cm.bankAccountId, amount: -Number(cm.amount), method: cm.method, kind: "IADE", refType: "AccountMovement", refId: m.id, note: `${CARI_KIND[m.kind] ?? m.kind} geri alındı · ${m.customer.name}`, userId: me.id });
+        // Banka / kasa fişinden gelen satır fişin kendisiyle geri alınır (fiş sayfası "geri alındı" görür, ikinci kez geri alınamaz)
+        const isFis = cm && (cm.kind === "BANKA_FIS" || cm.kind === "KASA_FIS");
+        const already = cm ? await tx.cashMovement.findFirst({ where: { kind: "IADE", OR: [{ refType: "CashMovement", refId: cm.id }, { refType: "AccountMovement", refId: m.id }] } }) : null;
+        if (cm && !already) {
+          if (isFis) {
+            // fişin masraf satırı da birlikte geri alınır
+            const related = [cm, ...(await tx.cashMovement.findMany({ where: { refType: "CashMovement", refId: cm.id, kind: { not: "IADE" } } }))];
+            for (const r of related) await tx.cashMovement.create({ data: reversalData(r, `${CARI_KIND[m.kind] ?? m.kind} geri alındı · ${m.customer.name}`, me.id) });
+          }
+          else await cashMove(tx, { cashboxId: cm.cashboxId, bankAccountId: cm.bankAccountId, amount: -Number(cm.amount), method: cm.method, kind: "IADE", refType: "AccountMovement", refId: m.id, note: `${CARI_KIND[m.kind] ?? m.kind} geri alındı · ${m.customer.name}`, userId: me.id });
+        }
       }
       // kartla tahsilatın POS kaydı da geri alınır (POS raporundan düşer); iadesi yapılmışsa önce iade geri alınmalı
       const pays = await tx.payment.findMany({ where: { accountMovementId: m.id, reversedAt: null } });

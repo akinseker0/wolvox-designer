@@ -167,7 +167,7 @@ export default async function FaturaDetay({ params }: { params: Promise<{ id: st
               </div>
               <div className="inline" style={{ marginTop: 8 }}>
                 {issue && inv.status === "SENT" && inv.einvStatus !== "GONDERILDI" ? <form action={resendInvoice}><input type="hidden" name="id" value={inv.id} /><Submit className="primary">Yeniden gönder</Submit></form> : null}
-                <form action={refreshInvoiceStatus}><input type="hidden" name="id" value={inv.id} /><Submit>Durumu sorgula</Submit></form>
+                {issue ? <form action={refreshInvoiceStatus}><input type="hidden" name="id" value={inv.id} /><Submit>Durumu sorgula</Submit></form> : null}
                 {inv.einvStatus === "GONDERILDI" ? <><a className="btn" href={`/fatura-pdf/${inv.id}/entegrator?tur=pdf`}>Resmi PDF</a><a className="btn" href={`/fatura-pdf/${inv.id}/entegrator?tur=xml`}>UBL XML</a></> : null}
               </div>
               {inv.einvStatus !== "GONDERILDI" ? <p className="small muted" style={{ marginTop: 6 }}>Yeniden gönderim aynı ETTN ile yapılır; önce entegratöre sorulur, fatura ulaşmışsa ikinci kez gönderilmez.</p> : null}

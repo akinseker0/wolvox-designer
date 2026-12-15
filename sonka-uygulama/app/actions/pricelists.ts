@@ -3,7 +3,7 @@
 import { db } from "@/lib/db";
 import { requirePerm } from "@/lib/auth";
 import { fail, done, attempt, UserError } from "@/lib/action";
-import { str, optStr, num, optNum, parseDate } from "@/lib/format";
+import { str, optStr, num, optNum, parseDate, parseDateEnd } from "@/lib/format";
 import { audit } from "@/lib/audit";
 import { DOC_CURRENCIES } from "@/lib/quoteCalc";
 
@@ -26,7 +26,7 @@ export async function savePriceList(fd: FormData) {
     if (customerId && !(await db.customer.findFirst({ where: { id: customerId, deletedAt: null } }))) throw new UserError("Müşteri bulunamadı");
     if (partnerId && !(await db.partner.findUnique({ where: { id: partnerId } }))) throw new UserError("Müşteri grubu bulunamadı");
     const startsAt = parseDate(str(fd, "startsAt")) ?? null;
-    const endsAt = parseDate(str(fd, "endsAt")) ?? null;
+    const endsAt = parseDateEnd(str(fd, "endsAt")) ?? null; // bitiş günü dahil
     if (startsAt && endsAt && endsAt < startsAt) throw new UserError("Bitiş tarihi başlangıçtan önce olamaz");
     const data = { name, currency, pricesIncludeVat: str(fd, "vatMode") === "INCL", customerId, partnerId, isGeneral: scope === "genel", startsAt, endsAt, isActive: str(fd, "isActive") !== "off", note: optStr(fd, "note") };
     if (id) {
@@ -110,7 +110,12 @@ export async function assignPriceList(fd: FormData) {
   const c = await db.customer.findFirst({ where: { id: str(fd, "customerId"), deletedAt: null } });
   if (!c) return fail("Müşteri bulunamadı");
   const listId = optStr(fd, "priceListId");
-  if (listId && !(await db.priceList.findUnique({ where: { id: listId } }))) return fail("Liste bulunamadı");
+  if (listId) {
+    const l = await db.priceList.findUnique({ where: { id: listId }, select: { customerId: true, partnerId: true } });
+    if (!l) return fail("Liste bulunamadı");
+    // başka müşteriye ya da başka partnere özel liste bu müşteriye bağlanmaz
+    if ((l.customerId && l.customerId !== c.id) || (l.partnerId && l.partnerId !== c.partnerId)) return fail("Bu liste başka bir müşteriye ya da partnere özel");
+  }
   await db.customer.update({ where: { id: c.id }, data: { priceListId: listId } });
   await audit(me, "UPDATE", "Customer", { entityId: c.id, customerId: c.id, label: `${c.name} · fiyat listesi ${listId ? "bağlandı" : "kaldırıldı"}` });
   return done("Kaydedildi");

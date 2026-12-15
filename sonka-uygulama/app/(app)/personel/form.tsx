@@ -9,7 +9,7 @@ type E = {
 };
 
 /** [MÜŞTERİ 13a.1-6] Personel kartı formu (yeni ve düzenle) */
-export function EmployeeForm({ e, departments, users, branches }: { e?: E; departments: { id: string; name: string }[]; users: { id: string; name: string; email: string }[]; branches: { id: string; name: string }[] }) {
+export function EmployeeForm({ e, departments, users, branches, money = false }: { e?: E; money?: boolean; departments: { id: string; name: string }[]; users: { id: string; name: string; email: string }[]; branches: { id: string; name: string }[] }) {
   return (
     <form action={saveEmployee} className="form-grid">
       {e ? <input type="hidden" name="id" value={e.id} /> : null}
@@ -28,8 +28,10 @@ export function EmployeeForm({ e, departments, users, branches }: { e?: E; depar
       <label className="f">Acil durum telefonu<input name="emergencyPhone" type="tel" defaultValue={e?.emergencyPhone ?? ""} /></label>
       <label className="f">İşe giriş tarihi<input name="startDate" type="date" defaultValue={isoDate(e?.startDate)} /></label>
       <label className="f">İşten çıkış tarihi<input name="endDate" type="date" defaultValue={isoDate(e?.endDate)} /></label>
-      <label className="f">Banka<input name="bankName" maxLength={80} defaultValue={e?.bankName ?? ""} /></label>
-      <label className="f">IBAN<input name="iban" maxLength={34} defaultValue={e?.iban ?? ""} placeholder="TR.." /></label>
+      {money ? <>
+        <label className="f">Banka<input name="bankName" maxLength={80} defaultValue={e?.bankName ?? ""} /></label>
+        <label className="f">IBAN<input name="iban" maxLength={34} defaultValue={e?.iban ?? ""} placeholder="TR.." /></label>
+      </> : <p className="small muted wide">Banka ve IBAN yalnız maaş yetkisi olan kullanıcı tarafından değiştirilir.</p>}
       <label className="f">Yıllık izin hakkı (gün)<input name="annualLeaveDays" type="number" step="0.5" min="0" max="60" defaultValue={e ? n(e.annualLeaveDays as never) : 14} /></label>
       <label className="f">Devreden izin (gün)<input name="leaveCarryOver" type="number" step="0.5" defaultValue={e ? n(e.leaveCarryOver as never) : 0} /></label>
       <label className="f wide">Not<input name="note" maxLength={500} defaultValue={e?.note ?? ""} /></label>

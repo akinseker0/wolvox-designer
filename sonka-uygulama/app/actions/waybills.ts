@@ -260,8 +260,9 @@ export async function cancelWaybill(fd: FormData) {
       if (here + 1e-9 < n(x.quantity)) return fail(`${flat.find((b) => b.serialId === x.serialId)?.code ?? "Seri"} numaralı mal bu irsaliyeden sonra depodan çıkmış; önce o çıkışı geri alın`);
     }
   }
-  await db.$transaction(async (tx) => {
-    await tx.waybill.update({ where: { id: w.id }, data: { status: "IPTAL", cancelledAt: new Date(), cancelReason: reason } });
+  await attempt(() => db.$transaction(async (tx) => {
+    // iki kez basılırsa stok ikinci kez geri alınmasın
+    if (!(await tx.waybill.updateMany({ where: { id: w.id, cancelledAt: null }, data: { status: "IPTAL", cancelledAt: new Date(), cancelReason: reason } })).count) throw new UserError("İrsaliye zaten iptal");
     if (sm.length) await tx.stockSerialMove.deleteMany({ where: { id: { in: sm.map((x) => x.id) } } });
     for (const m of moves) {
       const q = -n(m.quantity);
@@ -270,7 +271,7 @@ export async function cancelWaybill(fd: FormData) {
     const ol = new Map<string, number>();
     for (const l of w.lines) if (l.salesOrderLineId) ol.set(l.salesOrderLineId, (ol.get(l.salesOrderLineId) ?? 0) + n(l.quantity));
     if (ol.size) await bumpOrderLines(tx, ol, -1, { delivered: true }, me.id);
-  });
+  }));
   await audit(me, "UPDATE", "Waybill", { entityId: w.id, label: `İrsaliye ${w.docNo} iptal · ${reason}`, customerId: w.customerId });
   return done("İrsaliye iptal edildi; stok geri alındı", `/irsaliye/${w.id}`);
 }

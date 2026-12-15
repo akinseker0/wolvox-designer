@@ -422,12 +422,13 @@ export async function updateWorkOrderItem(fd: FormData) {
     await guardItems(me, wo);
     const quantity = num(fd, "quantity");
     // Garantili kalemde müşteri fiyatı 0 kalır; girilen fiyat garanti kalkınca geçerli olacak liste fiyatıdır
+    const entered = optNum(fd, "unitPrice");
     const unitPrice = item.warranty ? 0 : num(fd, "unitPrice");
     if (quantity <= 0) throw new UserError("Miktar sıfırdan büyük olmalı");
-    if (unitPrice < 0) throw new UserError("Fiyat negatif olamaz");
+    if (unitPrice < 0 || (entered ?? 0) < 0) throw new UserError("Fiyat negatif olamaz");
     if (item.kind === "PRODUCT") await assertQty(db, item.catalogId, quantity, item.name);
     await db.$transaction(async (tx) => {
-      await tx.workOrderItem.update({ where: { id: itemId }, data: { quantity, unitPrice } });
+      await tx.workOrderItem.update({ where: { id: itemId }, data: item.warranty ? { quantity, ...(entered != null ? { listPrice: entered } : {}) } : { quantity, unitPrice } });
       await syncItemStock(tx, itemId, me.id);
       await recalcWorkOrder(tx, wo.id);
       const closed = wo.status === "DONE" || wo.status === "COMPLETED";
@@ -994,8 +995,8 @@ export async function saveSignature(fd: FormData) {
       await tx.workOrder.update({ where: { id }, data: { signatureUrl: url, signedName: name, signedAt: new Date() } });
       await woEvent(tx, id, me.id, EVENT.SIGNED, name);
     });
-    if (old) await removeUpload(old).catch(() => null);
-    await audit(me, "UPDATE", "WorkOrder", { entityId: id, label: `#${wo.orderNo} müşteri imzası (${name})`, customerId: wo.customerId });
+    // önceki imza dosyası kanıt olarak saklanır
+    await audit(me, "UPDATE", "WorkOrder", { entityId: id, label: `#${wo.orderNo} müşteri imzası (${name})${old ? ` · önceki imza saklandı: ${old}` : ""}`, customerId: wo.customerId });
   });
   return done("İmza kaydedildi");
 }
@@ -1004,15 +1005,16 @@ export async function clearSignature(fd: FormData) {
   const me = await requirePerm("workorders.edit");
   const id = str(fd, "id");
   await attempt(async () => {
-    const wo = await loadWo(id);
+    const wo = await guardSee(me, id);
     if (!wo.signatureUrl) return;
     if (wo.status === "COMPLETED" && !me.isSuper) throw new UserError("Tamamlanan işin imzası silinemez");
+    if (wo.status === "DONE" && !can(me, "workorders.complete")) throw new UserError("Yapılmış işin imzasını yalnız tamamlama yetkisi olan siler");
     await db.$transaction(async (tx) => {
       await tx.workOrder.update({ where: { id }, data: { signatureUrl: null, signedName: null, signedAt: null } });
       await woEvent(tx, id, me.id, EVENT.EDITED, "Müşteri imzası silindi");
     });
-    await removeUpload(wo.signatureUrl).catch(() => null);
-    await audit(me, "DELETE", "WorkOrder", { entityId: id, label: `#${wo.orderNo} müşteri imzası silindi`, customerId: wo.customerId });
+    // imza dosyası kanıt olarak saklanır (yalnız işten bağı kalkar)
+    await audit(me, "DELETE", "WorkOrder", { entityId: id, label: `#${wo.orderNo} müşteri imzası silindi (${wo.signedName ?? ""}, dosya saklandı: ${wo.signatureUrl})`, customerId: wo.customerId });
   });
   return done("İmza silindi");
 }

@@ -8,7 +8,7 @@ import { requirePerm } from "@/lib/auth";
 import { attempt, done, UserError } from "@/lib/action";
 import { audit } from "@/lib/audit";
 import { bool, isoDate, n, num, optStr, str, tl } from "@/lib/format";
-import { moveDate, sourceOf } from "@/lib/bank";
+import { moveDate, reversalData, sourceOf } from "@/lib/bank";
 import { installmentsOf } from "@/lib/bank-labels";
 import { addMonth, CARD_TX_KIND, dueOfMonth, splitInstallments, statementOf } from "@/lib/cards";
 import { cellsOf, parseAmount, parseDay, statementLines } from "@/lib/statement-parse";
@@ -112,7 +112,7 @@ export async function deleteCardTransaction(fd: FormData) {
       if (t.kind === "ODEME" && t.cashMovementId) {
         const r = await tx.cashMovement.findUnique({ where: { id: t.cashMovementId } });
         if (r) {
-          await tx.cashMovement.create({ data: { cashboxId: r.cashboxId, bankAccountId: r.bankAccountId, amount: -n(r.amount), method: r.method, kind: "IADE", category: r.category, refType: "CashMovement", refId: r.id, note: `Geri alındı · ${r.note ?? ""}`, userId: me.id, currency: r.currency } });
+          await tx.cashMovement.create({ data: reversalData(r, `Geri alındı · ${r.note ?? ""}`, me.id) });
           await tx.cashMovement.update({ where: { id: r.id }, data: { refType: "CardTransactionUndone" } });
         }
       }
@@ -141,6 +141,7 @@ export async function importCardStatement(fd: FormData) {
     try { lines = await statementLines(fd); } catch (e) { throw new UserError((e as Error).message); }
     if (!lines.length) throw new UserError("Ekstre satırlarını yapıştırın ya da CSV dosyası seçin");
     if (lines.length > 2000) throw new UserError("Bir seferde en çok 2000 satır aktarılır");
+    const seen = new Map<string, number>(), made = new Map<string, number>();
     await db.$transaction(async (tx) => {
       for (const [i, line] of lines.entries()) {
         const cells = cellsOf(line);
@@ -152,10 +153,14 @@ export async function importCardStatement(fd: FormData) {
         if (!day || !Number.isFinite(amount) || !amount) { bad++; continue; }
         if (amount < 0 && /ödeme|odeme|payment/i.test(desc)) { payments++; continue; }
         const key = `${day}|${amount}|${desc}`;
-        if (await tx.cardTransaction.findFirst({ where: { bankAccountId: card.id, importKey: key } })) { skipped++; continue; }
+        // aynı gün aynı tutarlı iki gerçek harcama olabilir: dosyadaki n. tekrar, önceden aktarılmış n. satırla eşleşir
+        const occ = (seen.get(key) ?? 0) + 1; seen.set(key, occ);
+        const imported = (await tx.cardTransaction.count({ where: { bankAccountId: card.id, importKey: key } })) - (made.get(key) ?? 0);
+        if (occ <= imported) { skipped++; continue; }
         const date = moveDate(day);
         // [ÜST ÜSTE BİNME] Elle girilmiş aynı gün, aynı tutarlı hareket (taksitli harcamanın satırı dahil) tekrar eklenmez
-        if (await tx.cardTransaction.findFirst({ where: { bankAccountId: card.id, importKey: null, kind: amount > 0 ? { in: ["HARCAMA", "FAIZ_MASRAF"] } : "IADE", OR: [{ amount: { gte: Math.abs(amount) - 0.01, lte: Math.abs(amount) + 0.01 } }, { amount: { gte: -Math.abs(amount) - 0.01, lte: -Math.abs(amount) + 0.01 } }], date: { gte: new Date(+date - 86400000), lte: new Date(+date + 86400000) } } })) { manual++; continue; }
+        if (occ - imported <= await tx.cardTransaction.count({ where: { bankAccountId: card.id, importKey: null, kind: amount > 0 ? { in: ["HARCAMA", "FAIZ_MASRAF"] } : "IADE", OR: [{ amount: { gte: Math.abs(amount) - 0.01, lte: Math.abs(amount) + 0.01 } }, { amount: { gte: -Math.abs(amount) - 0.01, lte: -Math.abs(amount) + 0.01 } }], date: { gte: new Date(+date - 86400000), lte: new Date(+date + 86400000) } } })) { manual++; continue; }
+        made.set(key, (made.get(key) ?? 0) + 1);
         const st = statementOf(card, date);
         await tx.cardTransaction.create({ data: { bankAccountId: card.id, date, kind: amount > 0 ? "HARCAMA" : "IADE", amount, statementMonth: st.month, dueDate: st.due, merchant: desc || null, importKey: key, note: "Ekstreden aktarıldı", createdById: me.id } });
         added++;

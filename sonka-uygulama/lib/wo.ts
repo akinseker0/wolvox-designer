@@ -273,5 +273,16 @@ async function afterDeviceWork(tx: Tx, wo: { id: string; addressId: string | nul
 
 /** İş yeniden açılınca bu işin açtığı bakım hatırlatması kapanır (iş tekrar bitince yenisi açılır). */
 export async function undoMaintenance(tx: Tx, workOrderId: string, reason: string) {
+  const own = await tx.maintenanceReminder.findMany({ where: { sourceWorkOrderId: workOrderId, status: "OPEN", contractId: { not: null } }, select: { contractId: true } });
   await tx.maintenanceReminder.updateMany({ where: { sourceWorkOrderId: workOrderId, status: "OPEN" }, data: { status: "CANCELLED", closeReason: reason, sourceWorkOrderId: null } });
+  // bakım sözleşmesinin işiyse sözleşmenin gelecek bakım tarihi iş yapılmadan önceki tarihe döner ve açık hatırlatması yeniden açılır
+  for (const contractId of new Set(own.map((r) => r.contractId!))) {
+    const k = await tx.maintenanceContract.findUnique({ where: { id: contractId }, include: { devices: { select: { deviceId: true }, take: 1 } } });
+    if (!k || k.status !== "AKTIF") continue;
+    const before = await tx.maintenanceReminder.findFirst({ where: { contractId, convertedWorkOrderId: workOrderId }, orderBy: { dueDate: "desc" }, select: { dueDate: true } });
+    const due = before?.dueDate ?? k.nextDueAt;
+    await tx.maintenanceContract.update({ where: { id: k.id }, data: { nextDueAt: due } });
+    if (due && !(await tx.maintenanceReminder.count({ where: { contractId, status: "OPEN" } })))
+      await tx.maintenanceReminder.create({ data: { customerId: k.customerId, addressId: k.addressId, dueDate: due, contractId, deviceId: k.devices[0]?.deviceId ?? null, note: "Bakım sözleşmesi" } });
+  }
 }

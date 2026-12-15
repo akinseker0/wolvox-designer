@@ -47,7 +47,7 @@ export async function refreshOrder(tx: Tx, orderId: string, userId?: string | nu
   const ok = new Set(prods.map((p) => p.id));
   for (const [productId, q] of byProduct) {
     if (q <= 0.0005 || !ok.has(productId)) continue;
-    await tx.stockReservation.create({ data: { productId, warehouseId: o.warehouseId, quantity: r3(q), refType: "SalesOrder", refId: o.id, refLabel: `Sipariş ${o.docNo}`, customerId: o.customerId, validUntil: o.deliveryDate, userId: userId ?? null } });
+    await tx.stockReservation.create({ data: { productId, warehouseId: o.warehouseId, quantity: r3(q), refType: "SalesOrder", refId: o.id, refLabel: `Sipariş ${o.docNo}`, customerId: o.customerId, validUntil: o.deliveryDate ? new Date(+o.deliveryDate + 86400000 - 1) : null, userId: userId ?? null } });
   }
 }
 

@@ -31,7 +31,7 @@ export default async function BankaHareket({ params, searchParams }: { params: P
     db.cashMovement.findMany({ where: { bankAccountId: id, createdAt: rangeWhere(p) }, include: { user: { select: { name: true } } }, orderBy: { createdAt: "desc" }, take: 1000 }),
     balanceBefore({ bankAccountId: id }, p.from),
     db.cashMovement.aggregate({ _sum: { amount: true }, where: { bankAccountId: id } }),
-    db.cashMovement.findMany({ where: { bankAccountId: id, kind: "IADE", refType: "CashMovement" }, select: { refId: true } }),
+    db.cashMovement.findMany({ where: { bankAccountId: id, kind: "IADE", refType: { in: ["CashMovement", "AccountMovement"] } }, select: { refId: true } }),
     db.cashbox.findMany({ where: { type: "CENTER", active: true }, select: { id: true, name: true } }),
     db.bankAccount.findMany({ where: { kind: { not: "KREDI_KARTI" }, closedAt: null, NOT: { id } }, select: { id: true, name: true, currency: true }, orderBy: { name: "asc" } }),
     db.cashMovement.groupBy({ by: ["bankAccountId"], _sum: { amount: true }, where: { bankAccountId: { in: bank.children.map((c) => c.id) } } }),

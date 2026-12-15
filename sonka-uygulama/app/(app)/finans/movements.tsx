@@ -9,9 +9,11 @@ import { reverseFis } from "@/app/actions/bank";
 type Mv = { id: string; createdAt: Date; kind: string; amount: unknown; method: string; note: string | null; refType: string | null; refId: string | null; user?: { name: string } | null; docNo?: string | null; category?: string | null };
 
 const refHref = (m: Mv) => (m.refType === "WorkOrder" && m.refId ? `/is-emirleri/${m.refId}` : m.refType === "Cheque" && m.refId ? `/finans/cek-senet/${m.refId}` : m.refType === "Cashbox" && m.refId ? `/finans/kasalar/${m.refId}` : m.refType === "BankLoan" && m.refId ? `/finans/krediler/${m.refId}` : null);
-const isFis = (m: Mv) => (m.kind === "BANKA_FIS" || m.kind === "KASA_FIS") && m.refType !== "CashMovement" && m.refType !== "BankLoan" && m.refType !== "BankLoanInstallment" && m.refType !== "BankLoanInstallmentUndone" && m.refType !== "PosDevice";
+const isFis = (m: Mv) => (m.kind === "BANKA_FIS" || m.kind === "KASA_FIS") && (m.refType === null || m.refType === "AccountMovement");
 
 /** Kasa / banka hareket tablosu: Tarih, Tür, Tutar, Ödeme, Açıklama */
+const isReversed = (m: Mv, r?: Set<string>) => !!r && (r.has(m.id) || (m.refType === "AccountMovement" && !!m.refId && r.has(m.refId)));
+
 export function MovementTable({ rows, sort, base, currency, reversed, back }: { rows: Mv[]; sort: string; base: string; currency?: string; reversed?: Set<string>; back?: string }) {
   const sorted = [...rows].sort((a, b) => {
     const [k, dir] = sort.split("_");
@@ -42,8 +44,8 @@ export function MovementTable({ rows, sort, base, currency, reversed, back }: { 
             <td>{href ? <Link href={href}>{m.note ?? "—"}</Link> : m.note ?? "—"}{m.user ? <span className="small muted"> · {m.user.name}</span> : null}</td>
             <td className="actions">
               {isFis(m) || m.kind === "TAHSILAT" || m.kind === "CARI_ODEME" ? <a className="btn sm" href={`/makbuz-pdf/${m.id}?kasa=1`} target="_blank" rel="noreferrer">Makbuz</a> : null}
-              {back && isFis(m) && !reversed?.has(m.id) ? <form action={reverseFis}><input type="hidden" name="id" value={m.id} /><input type="hidden" name="back" value={back} /><Submit className="sm danger" confirm="Fiş geri alınsın mı? Ters hareket yazılır, cari satırı silinir.">Geri al</Submit></form> : null}
-              {reversed?.has(m.id) ? <span className="small muted">Geri alındı</span> : null}
+              {back && isFis(m) && !isReversed(m, reversed) ? <form action={reverseFis}><input type="hidden" name="id" value={m.id} /><input type="hidden" name="back" value={back} /><Submit className="sm danger" confirm="Fiş geri alınsın mı? Ters hareket yazılır, cari satırı silinir.">Geri al</Submit></form> : null}
+              {isReversed(m, reversed) ? <span className="small muted">Geri alındı</span> : null}
             </td>
           </tr>
         );

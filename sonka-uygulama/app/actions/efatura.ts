@@ -30,7 +30,7 @@ export async function resendInvoice(fd: FormData) {
 
 /** Entegratöre faturanın GİB / alıcı durumunu sorar; sonucu faturaya yazar. */
 export async function refreshInvoiceStatus(fd: FormData) {
-  await requirePerm("invoice.view", "invoice.issue");
+  await requirePerm("invoice.issue"); // entegratöre istek atar; yalnız fatura kesen
   const id = str(fd, "id");
   const msg = await attempt(async () => {
     const inv = await db.invoice.findUnique({ where: { id } });
@@ -68,7 +68,7 @@ export async function testEinvoice() {
 
 /** Gelen e-Faturaları tarih aralığıyla entegratörden çeker; yenileri listeye ekler (cari ve stoğa işlemez). */
 export async function fetchIncoming(fd: FormData) {
-  const me = await requirePerm("invoice.view", "invoice.issue");
+  const me = await requirePerm("invoice.issue", "purchase.manage"); // entegratörden gelen faturaları çeker
   const bas = str(fd, "bas"), bit = str(fd, "bit");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(bas) || !/^\d{4}-\d{2}-\d{2}$/.test(bit)) return fail("Tarih aralığını seçin");
   const from = new Date(`${bas}T00:00:00+03:00`), to = new Date(`${bit}T23:59:59+03:00`);

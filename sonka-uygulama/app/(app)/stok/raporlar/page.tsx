@@ -99,7 +99,7 @@ export default async function StokRaporlari({ searchParams }: { searchParams: Pr
   }
 
   if (r === "fire") {
-    const from = sp.bas ? parseDate(sp.bas) : new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+    const from = sp.bas ? parseDate(sp.bas) : parseDate(`${isoDate(new Date()).slice(0, 7)}-01`); // İstanbul ayının ilk günü
     const to = sp.bit ? parseDateEnd(sp.bit) : new Date();
     const [mv, prodLines, prods] = await Promise.all([
       db.stockMovement.findMany({ where: { reason: { in: ["FIRE", "HURDA"] }, createdAt: { gte: from ?? undefined, lte: to ?? undefined } }, orderBy: { createdAt: "desc" }, take: 2000, include: { product: { select: { id: true, name: true, unit: { select: { name: true } } } }, warehouse: { select: { name: true } } } }),

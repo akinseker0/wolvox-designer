@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { requirePerm } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { attempt, done, fail, UserError } from "@/lib/action";
-import { addMonths, isoDate, num, optStr, parseDate, str, tl } from "@/lib/format";
+import { addMonths, dayStart, isoDate, num, optStr, parseDate, str, tl } from "@/lib/format";
 import { syncCari } from "@/lib/cari-core";
 import { takeDocNo } from "@/lib/doc-counter";
 import { nextOrderNo, woEvent } from "@/lib/ledger";
@@ -140,7 +140,7 @@ export async function createContractWorkOrder(fd: FormData) {
       if (!serviceId) throw new UserError("Sözleşmeye bakım hizmeti seçin");
       const addressId = k.addressId ?? k.customer.addresses[0]?.id ?? null;
       const address = addressId ? await tx.customerAddress.findUnique({ where: { id: addressId } }) : null;
-      const scheduledAt = parseDate(str(fd, "scheduledAt")) ?? (k.nextDueAt && k.nextDueAt > new Date() ? k.nextDueAt : new Date(new Date().setHours(0, 0, 0, 0)));
+      const scheduledAt = parseDate(str(fd, "scheduledAt")) ?? (k.nextDueAt && k.nextDueAt > new Date() ? k.nextDueAt : dayStart());
       const w = await tx.workOrder.create({
         data: {
           orderNo: await nextOrderNo(tx), customerId: k.customerId, partnerId: k.customer.partnerId, addressId, addressSnapshot: snapshotOf(address as never),

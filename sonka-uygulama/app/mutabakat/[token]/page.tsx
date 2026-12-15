@@ -1,6 +1,7 @@
 // Cari mutabakat yanıt sayfası (oturum gerekmez; bağlantıdaki rastgele anahtar yeterli).
 import type { Metadata } from "next";
 import { db } from "@/lib/db";
+import { reconciliationExpired, RECONCILIATION_DAYS } from "@/lib/cari-statement";
 import { companyInfo } from "@/lib/quoteData";
 import { d, dt, tl } from "@/lib/format";
 import { answerReconciliation } from "@/app/actions/mutabakat";
@@ -23,6 +24,7 @@ export default async function Mutabakat({ params, searchParams }: { params: Prom
     </header>
   );
   if (!r) return <main style={WRAP}>{head}<div className="warnbox">Mutabakat bulunamadı. Bağlantıyı size gönderen firmayla görüşün.</div></main>;
+  if (reconciliationExpired(r) && r.status !== "ONAYLANDI" && r.status !== "ITIRAZ") return <main style={WRAP}>{head}<div className="warnbox">Bu mutabakat bağlantısının süresi doldu ({RECONCILIATION_DAYS} gün). Güncel mutabakat için firmayla görüşün.</div></main>;
   const b = Number(r.balance);
   const side = Math.abs(b) < 0.005 ? "Bakiye sıfırdır." : b > 0 ? `${tl(b)} firmamıza BORÇLU görünüyorsunuz.` : `${tl(-b)} firmamızdan ALACAKLI görünüyorsunuz.`;
   const answered = r.status === "ONAYLANDI" || r.status === "ITIRAZ";

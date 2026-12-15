@@ -101,8 +101,12 @@ export function loanPlan(o: { principal: number; interest: number; tax: number; 
     const principal = last ? r2(o.principal - pEach * (o.count - 1)) : pEach;
     const interest = last ? r2(o.interest - iEach * (o.count - 1)) : iEach;
     const tax = last ? r2(o.tax - tEach * (o.count - 1)) : tEach;
-    const due = new Date(o.first);
-    due.setMonth(due.getMonth() + i * o.months);
+    // İstanbul gününe göre ay eklenir; 31'i olmayan ayda ayın son günü alınır (31 Ocak → 28/29 Şubat, 31 Mart)
+    const tr = new Date(+o.first + 3 * 3600_000);
+    const y = tr.getUTCFullYear(), mo = tr.getUTCMonth() + i * o.months, d = tr.getUTCDate();
+    const lastDay = new Date(Date.UTC(y, mo + 1, 0)).getUTCDate();
+    const tod = tr.getUTCHours() * 3600_000 + tr.getUTCMinutes() * 60_000 + tr.getUTCSeconds() * 1000;
+    const due = new Date(Date.UTC(y, mo, Math.min(d, lastDay)) + tod - 3 * 3600_000);
     out.push({ no: i + 1, dueDate: due, principal, interest, tax, total: r2(principal + interest + tax) });
   }
   return out;
@@ -144,4 +148,12 @@ export async function invoiceLookFull(): Promise<InvoiceLookFull> {
   const logoV = s["invoice.pdfLogo"];
   const logo = logoV === "yok" ? "yok" : logoV === "sag" ? "sag" : "sol";
   return { ...parseDesign(s["invoice.design"]), accent, logo, footer, bankIds };
+}
+
+/** Bir kasa / banka hareketinin ters kaydı (IADE) için alanlar: tutar ters, para birimi, kur ve etiketler (masraf merkezi, proje, şube) korunur. */
+export function reversalData(r: { id: string; cashboxId: string | null; bankAccountId: string | null; amount: unknown; method: "CASH" | "CARD" | "TRANSFER" | string; category: string | null; currency: string | null; fxRate: unknown; costCenterId: string | null; projectId: string | null; branchId: string | null; staffUserId: string | null; customerId: string | null }, note: string, userId: string) {
+  return {
+    cashboxId: r.cashboxId, bankAccountId: r.bankAccountId, amount: -Number(r.amount), method: r.method as never, kind: "IADE", category: r.category, refType: "CashMovement", refId: r.id, note, userId,
+    currency: r.currency, fxRate: r.fxRate == null ? null : Number(r.fxRate), costCenterId: r.costCenterId, projectId: r.projectId, branchId: r.branchId, staffUserId: r.staffUserId, customerId: r.customerId,
+  };
 }

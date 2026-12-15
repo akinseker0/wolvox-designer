@@ -37,7 +37,7 @@ export default async function Gelen({ searchParams }: { searchParams: Promise<Re
   return (
     <>
       <PageHead title="Gelen e-Faturalar" sub={`Firmanıza ${live ? PROVIDER_LABEL[tc.provider] : "entegratör"} üzerinden gelen e-Faturalar.`}>
-        {live ? (
+        {live && can(me, "invoice.issue", "purchase.manage") ? (
           <form action={fetchIncoming} className="inline"><input type="hidden" name="bas" value={bas} /><input type="hidden" name="bit" value={bit} /><Submit>{PROVIDER_FROM[tc.provider]} yenile</Submit></form>
         ) : null}
         <Link className="btn" href="/fatura/giden">Kesilen faturalar</Link>
