@@ -38,7 +38,7 @@ export type PdfSpec = {
   logoBox?: [number, number];
   headerNote?: string | null; // firma bilgisinin altında
   words?: string | null; // toplamların altında "Yalnız …"
-  signatures?: string[]; // en altta imza kutuları
+  signatures?: (string | { label: string; name?: string | null; image?: Buffer | null })[]; // en altta imza kutuları (dijital imza resmi ile)
 };
 
 export const money = (v: number, cur?: string | null) => v.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " " + (!cur || cur === "TRY" ? "TL" : cur);
@@ -209,11 +209,13 @@ export async function renderPdf(spec: PdfSpec): Promise<Buffer> {
     doc.moveDown(1.2);
     if (doc.y + boxH > bottom()) doc.addPage();
     const y = doc.y;
-    spec.signatures.forEach((s, i) => {
+    spec.signatures.forEach((sg, i) => {
+      const s = typeof sg === "string" ? { label: sg } : sg;
       const x = L + i * (bw + gap);
       doc.rect(x, y, bw, boxH).lineWidth(0.5).stroke("#999");
-      doc.font("B").fontSize(fs(8.5)).fillColor("#222").text(pdfText(s), x + 6, y + 5, { width: bw - 12 });
-      doc.font("R").fontSize(fs(7.5)).fillColor(GREY).text("Ad soyad / imza", x + 6, y + boxH - 14, { width: bw - 12 });
+      doc.font("B").fontSize(fs(8.5)).fillColor("#222").text(pdfText(s.label), x + 6, y + 5, { width: bw - 12 });
+      if (s.image) { try { doc.image(s.image, x + 6, y + 16, { fit: [bw - 12, boxH - 32], align: "center", valign: "center" }); } catch { /* bozuk resim atlanır */ } }
+      doc.font("R").fontSize(fs(7.5)).fillColor(GREY).text(s.name ? pdfText(s.name) : "Ad soyad / imza", x + 6, y + boxH - 14, { width: bw - 12 });
     });
     doc.y = y + boxH;
   }

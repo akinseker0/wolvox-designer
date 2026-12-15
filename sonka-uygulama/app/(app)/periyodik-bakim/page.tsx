@@ -67,7 +67,7 @@ export default async function PeriyodikBakim({ searchParams }: { searchParams: P
             <td><Link href={`/musteriler/${r.customerId}`}>{r.customer.name}</Link></td>
             <td>{showPhone(r.customer.phone)}{r.customer.phone ? <> <a className="small" target="_blank" rel="noreferrer" href={`https://wa.me/90${r.customer.phone}?text=${encodeURIComponent(msg)}`}>WhatsApp</a>{canSms && /^5\d{9}$/.test(r.customer.phone) ? <> <Link className="small" href={`/musteriler/${r.customerId}?sms=${r.id}#sms`}>SMS</Link></> : null}</> : null}</td>
             <td>{a?.city ?? "—"}</td><td>{a?.district ?? "—"}</td><td>{company}</td>
-            <td className="small">{r.note ?? ""}{note ? <div className="muted">{MAINT_RESULT[note.result]}{note.note ? `: ${note.note}` : ""}</div> : null}{r.lastSmsAt ? <div className="muted">SMS: {d(r.lastSmsAt)}</div> : null}</td>
+            <td className="small">{r.device ? <div><Link href={`/musteriler/cihaz/${r.device.id}`}>{r.device.label}</Link></div> : null}{r.contract ? <div><Link href={`/periyodik-bakim/sozlesmeler/${r.contract.id}`}>Sözleşme {r.contract.contractNo}</Link></div> : null}{r.note ?? ""}{note ? <div className="muted">{MAINT_RESULT[note.result]}{note.note ? `: ${note.note}` : ""}</div> : null}{r.lastSmsAt ? <div className="muted">SMS: {d(r.lastSmsAt)}</div> : null}</td>
             <td className="small">{last ? `${last.service.name} · ${d(last.doneAt)}` : "—"}</td>
             <td><Link className="btn sm" href={`/musteriler/${r.customerId}#periyodik-bakim`}>Detay</Link></td>
           </tr>
@@ -78,7 +78,9 @@ export default async function PeriyodikBakim({ searchParams }: { searchParams: P
 
   return (
     <>
-      <PageHead title="Periyodik bakım" sub="Montaj, nakil ve periyodik bakım işlerinden sonra otomatik açılır. Yalnız kendi müşterilerimiz. Görüşme notunu müşteri sayfasındaki hatırlatmaya yazın.">
+      <PageHead title="Periyodik bakım" sub="Montaj, nakil ve periyodik bakım işlerinden ve bakım sözleşmelerinden sonra otomatik açılır. Yalnız kendi müşterilerimiz. Görüşme notunu müşteri sayfasındaki hatırlatmaya yazın.">
+        <Link className="btn" href="/periyodik-bakim/sozlesmeler">Bakım sözleşmeleri</Link>
+        <Link className="btn" href="/musteriler/cihazlar?tur=filtre">Filtre değişimi</Link>
         {can(u, "maintenance.export") ? <a className="btn" href={`/periyodik-bakim/disa-aktar${exportQs ? "?" + exportQs : ""}`}>Excel&apos;e aktar</a> : null}
       </PageHead>
 

@@ -1,6 +1,7 @@
 import "server-only";
 import { db } from "./db";
 import { n } from "./format";
+import { costTotals } from "./service-core";
 
 const r2 = (x: number) => Math.round(x * 100) / 100;
 export type ProfitRow = { id: string; kind: "WO" | "SALE"; no: number; at: Date; customer: string; group: string; service: string; revenue: number; cost: number; earning: number; bonus: number; net: number };
@@ -8,6 +9,7 @@ export type ProfitRow = { id: string; kind: "WO" | "SALE"; no: number; at: Date;
 /**
  * Kâr / zarar (13-finans.md): ciro − ürün alış maliyeti − teknisyen hakedişi − satıcı primi.
  * Partner işinde ciro = firma hakedişi (FIRMA_PAYI), partner malı ürün maliyeti düşülmez.
+ * İş emrinde dış servis (WorkOrderExternal) gideri de maliyettir; garanti kalemi müşteriye 0, maliyeti gider.
  * Satıştan açılan montaj işinde ürün (fromSale) cirosu ve maliyeti satışta sayılır.
  */
 export async function profit(from: Date, to: Date) {
@@ -17,7 +19,8 @@ export async function profit(from: Date, to: Date) {
       select: {
         id: true, orderNo: true, doneAt: true, totalAmount: true, partnerId: true,
         customer: { select: { name: true, isCompany: true } }, partner: { select: { name: true } }, service: { select: { name: true } },
-        items: { select: { kind: true, catalogId: true, name: true, quantity: true, unitPrice: true, unitCost: true, fromSale: true, result: true } },
+        items: { select: { kind: true, catalogId: true, name: true, quantity: true, unitPrice: true, unitCost: true, fromSale: true, result: true, costType: true, warranty: true } },
+        externals: { select: { cost: true } },
         earnings: { select: { type: true, amount: true } },
       },
       orderBy: { doneAt: "asc" },
@@ -36,6 +39,9 @@ export async function profit(from: Date, to: Date) {
     p.qty += qty; p.revenue += revenue; p.cost += cost; products.set(key, p);
   };
   const rows: ProfitRow[] = [];
+  // [MÜŞTERİ 10b.14] Servis kalemlerinin türe göre cirosu, garanti kapsamındaki parçaların maliyeti, dış servis gideri
+  const serviceMix: Record<string, number> = { PARCA: 0, ISCILIK: 0, ULASIM: 0, DIGER: 0 };
+  let warrantyCost = 0, externalCost = 0;
   for (const w of wos) {
     const sum = (t: string) => w.earnings.filter((e) => e.type === t).reduce((s, e) => s + n(e.amount), 0);
     const isPartner = !!w.partnerId;
@@ -46,7 +52,14 @@ export async function profit(from: Date, to: Date) {
       const c = isPartner ? 0 : it.unitCost == null ? 0 : n(it.unitCost) * q;
       if (!isPartner && it.unitCost == null) missingCost++;
       cost += c;
+      if (it.warranty) warrantyCost += c;
       addProduct(it.catalogId ?? it.name, it.name, q, isPartner ? 0 : n(it.unitPrice) * q, c);
+    }
+    const ext = w.externals.reduce((s2, e) => s2 + n(e.cost), 0);
+    cost += ext; externalCost += ext;
+    if (!isPartner) {
+      const mix = costTotals(w.items.filter((it) => !it.fromSale && it.result !== "CANCELLED" && it.result !== "NOT_DONE"));
+      for (const k of Object.keys(mix)) serviceMix[k] += mix[k];
     }
     const revenue = isPartner ? sum("FIRMA_PAYI") : n(w.totalAmount);
     const earning = sum("IS_EMRI"), bonus = sum("SATICI_PRIMI") + sum("SATIS_PRIMI");
@@ -77,5 +90,6 @@ export async function profit(from: Date, to: Date) {
     revenue: tot("revenue"), cost: tot("cost"), gross: r2(tot("revenue") - tot("cost")), earning: tot("earning"), bonus: tot("bonus"), net: tot("net"),
     byGroup: groupBy((r) => r.group), byService: groupBy((r) => r.service),
     products: [...products.values()].sort((a, b) => b.revenue - a.revenue),
+    serviceMix: Object.fromEntries(Object.entries(serviceMix).map(([k, v]) => [k, r2(v)])), warrantyCost: r2(warrantyCost), externalCost: r2(externalCost),
   };
 }

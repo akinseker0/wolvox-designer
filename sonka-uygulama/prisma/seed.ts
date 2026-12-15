@@ -43,6 +43,10 @@ async function main() {
       ],
     });
   }
+  // [MÜŞTERİ 10b.14] Servis formunda işçilik / ulaşım ara toplamı için hazır hizmetler (yoksa eklenir).
+  for (const [name, kind, unitName] of [["İşçilik", "ISCILIK", "Saat"], ["Ulaşım", "ULASIM", null]] as const) {
+    if (!(await db.service.findFirst({ where: { kind } }))) await db.service.create({ data: { name, kind, unitName, defaultPrice: 0 } });
+  }
 
   const defaults: Record<string, unknown> = { companyName: "Firma adı", quoteValidDays: 15, quoteTerms: "", companyPhones: [], companyEmails: [] };
   for (const [key, value] of Object.entries(defaults)) {

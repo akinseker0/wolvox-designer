@@ -181,6 +181,7 @@ model Customer {
   workOrders       WorkOrder[]
   sales            Sale[]
   rentals          RentalContract[]
+  maintContracts   MaintenanceContract[]
   projects         Project[]
   reminders        MaintenanceReminder[]
   tasks            Task[]
@@ -391,6 +392,43 @@ model CustomerDevice {
   saleId     String? // mağaza satışından otomatik eklendiyse
   createdAt  DateTime    @default(now())
   workOrders WorkOrder[] // [KOPYA]
+  // [MÜŞTERİ 10a] cihaz / su arıtma sistemi kartı (Wolvox CARI_SERVIS: MARKASI, MODELI; SERVIS_SERINO.GARANTI_TARIHI)
+  kind              String                      @default("CIHAZ") // CIHAZ | ARITMA (su arıtma sistemi)
+  brand             String?
+  model             String?
+  capacity          String? // ör. 400 GPD, 5 aşama
+  specs             String? // teknik özellikler (serbest metin)
+  installedAt       DateTime? // kurulum tarihi (montaj işi bitince boşsa dolar)
+  commissionedAt    DateTime? // devreye alma
+  warrantyStart     DateTime?
+  warrantyEnd       DateTime?
+  maintenanceMonths Int? // cihazın genel bakım periyodu (ay)
+  active            Boolean                     @default(true)
+  note              String?
+  components        DeviceComponent[]
+  reminders         MaintenanceReminder[]
+  contracts         MaintenanceContractDevice[]
+
+  @@index([warrantyEnd])
+}
+
+/// [MÜŞTERİ 10a.2, 10b.22] Cihazın değişen parçaları: arıtma aşamaları / filtreler. İşte aynı ürün "Yapıldı" olunca son değişim güncellenir.
+model DeviceComponent {
+  id              String         @id @default(cuid())
+  deviceId        String
+  device          CustomerDevice @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  productId       String? // değişimde kullanılan ürün (ör. sediment filtre)
+  name            String
+  periodMonths    Int? // değişim periyodu (ay)
+  lastChangedAt   DateTime?
+  nextDueAt       DateTime?
+  lastWorkOrderId String?
+  sort            Int            @default(0)
+  active          Boolean        @default(true)
+  createdAt       DateTime       @default(now())
+
+  @@index([deviceId])
+  @@index([nextDueAt])
 }
 
 model CustomerNote {
@@ -524,6 +562,7 @@ model Service {
   maintenanceMonths  Int? // dolu ise iş bitince bitiş+N ay bakım hatırlatması açılır
   vatRate            Int              @default(20)
   needsTargetAddress Boolean          @default(false) // [KOD] nakil/devir: hedef (yeni montaj) adresi ister
+  kind               String           @default("DIGER") // [MÜŞTERİ 10b.14-15] ISCILIK | ULASIM | DIGER (servis formunda ara toplam)
   active             Boolean          @default(true)
   workOrders         WorkOrder[]
   recipeLines        RecipeLine[]
@@ -631,6 +670,21 @@ model WorkOrder {
   accessories        String? // cihazla gelen ek parçalar (kablo, kutu...)
   underWarranty      Boolean             @default(false) // Wolvox GARANTI_DURUMU sayısal; değerlerin anlamı doğrulanmadı, burada evet / hayır
   externals          WorkOrderExternal[]
+  // [MÜŞTERİ 10b] talep türü, öncelik (Wolvox TEKNIKDESTEK.ONCELIK), saatli randevu, başlama (SERVIS_FIS_ISLEMLERI.BSL_TARIHI), tespit, imza
+  requestType           String               @default("TALEP") // TALEP | ARIZA | SIKAYET | BAKIM | KURULUM
+  priority              WoPriority           @default(NORMAL)
+  appointmentAt         DateTime?
+  appointmentEnd        DateTime?
+  startedAt             DateTime?
+  diagnosis             String? // teknisyenin arıza tespiti (müşterinin bildirdiğinden ayrı)
+  signatureUrl          String?
+  signedName            String?
+  signedAt              DateTime?
+  maintenanceContractId String? // Wolvox SERVIS.BLSOZKODU
+  maintenanceContract   MaintenanceContract? @relation(fields: [maintenanceContractId], references: [id])
+
+  @@index([priority])
+  @@index([appointmentAt])
 
   @@index([receivedAt])
 }
@@ -672,6 +726,17 @@ model WorkOrderItem {
   unitCost    Decimal?    @db.Decimal(14, 2) // eklendiği andaki alış fiyatının kopyası (kâr / zarar için)
   fromSale    Boolean     @default(false) // satış montajında gelen ürün: ücretsiz, değiştirilemez
   result      ItemResult? // [KOD] etiket haritası DONE|NOT_DONE|CANCELLED (kalem sonucu; tahmini kullanım)
+  costType    String? // [MÜŞTERİ 10b.14] PARCA | ISCILIK | ULASIM | DIGER (eklendiği anda ürün / hizmet türünden)
+  warranty    Boolean     @default(false) // garanti kapsamında: müşteriye 0, maliyet kârda gider
+  listPrice   Decimal?    @db.Decimal(14, 2) // garantiye alınmadan önceki fiyat (garanti kalkınca geri gelir)
+}
+
+/// [MÜŞTERİ 10b.5] Wolvox TEKNIKDESTEK.ONCELIK. Sıra önemli: küçükten büyüğe sıralamada önce Acil gelir.
+enum WoPriority {
+  ACIL
+  YUKSEK
+  NORMAL
+  DUSUK
 }
 
 enum PhotoType {
@@ -679,6 +744,8 @@ enum PhotoType {
   MOUNT // Montaj
   FILTER // Filtre değişimi
   OTHER // Diğer
+  BEFORE // İşlem öncesi
+  AFTER // İşlem sonrası
 }
 
 // en az 1, en çok 4
@@ -1563,6 +1630,10 @@ model MaintenanceReminder {
   sourceWorkOrderId    String?
   convertedWorkOrderId String?
   lastSmsAt            DateTime?
+  deviceId             String? // [MÜŞTERİ 10b.24] cihaza bağlı hatırlatma
+  device               CustomerDevice?      @relation(fields: [deviceId], references: [id], onDelete: SetNull)
+  contractId           String? // bakım sözleşmesinden
+  contract             MaintenanceContract? @relation(fields: [contractId], references: [id], onDelete: SetNull)
   callNotes            MaintenanceCallNote[]
   createdAt            DateTime              @default(now()) // [KOPYA]
 }
@@ -2557,4 +2628,45 @@ model WaybillPhoto {
   createdAt DateTime @default(now())
 
   @@index([waybillId])
+}
+
+/// [MÜŞTERİ 10b.20] Bakım sözleşmesi (Wolvox SERVIS_SOZLESME: SOZLESME_NO, BASLAMA / BITIS_TARIHI, SORUMLU / TEKNIK_PERSONEL, TUTAR,
+/// PERIYODIK_RAKAM / ZAMAN, DURUMU, GELECEK_BAKIM_TARIHI). Tutar başlangıç tarihinde cariye borç yazılır (refType MaintenanceContract).
+model MaintenanceContract {
+  id            String                      @id @default(cuid())
+  contractNo    String                      @unique // BS00001
+  customerId    String
+  customer      Customer                    @relation(fields: [customerId], references: [id])
+  addressId     String?
+  title         String?
+  startDate     DateTime
+  endDate       DateTime?
+  periodMonths  Int
+  nextDueAt     DateTime? // gelecek bakım tarihi
+  amount        Decimal                     @default(0) @db.Decimal(14, 2) // KDV dahil sözleşme bedeli
+  serviceId     String? // sözleşmeden açılan bakım işinin hizmeti
+  responsibleId String? // sorumlu personel
+  technicianId  String? // teknik personel (iş açılınca atanır)
+  status        String                      @default("AKTIF") // AKTIF | ASKIDA | BITTI | IPTAL
+  note          String?
+  cancelReason  String?
+  createdById   String
+  createdAt     DateTime                    @default(now())
+  devices       MaintenanceContractDevice[]
+  workOrders    WorkOrder[]
+  reminders     MaintenanceReminder[]
+
+  @@index([customerId])
+  @@index([nextDueAt])
+}
+
+/// Wolvox SERVIS_SOZLESME_URUN: sözleşmeye bağlı cihazlar
+model MaintenanceContractDevice {
+  id         String              @id @default(cuid())
+  contractId String
+  contract   MaintenanceContract @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  deviceId   String
+  device     CustomerDevice      @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+
+  @@unique([contractId, deviceId])
 }

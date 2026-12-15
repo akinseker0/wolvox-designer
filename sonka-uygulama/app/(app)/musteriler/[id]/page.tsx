@@ -13,7 +13,7 @@ import { Submit } from "@/components/client";
 import { PinPicker } from "@/components/map";
 import { AddressFields, addressLine } from "@/components/address";
 import {
-  addCustomerDevice, addCustomerNote, deleteCustomerDevice, deleteCustomerNote,
+  addCustomerDevice, addCustomerNote, deleteCustomerNote,
   removeCustomerAddress, saveAddressPin, locateAddress, setPrimaryAddress, updateCustomerAddress,
 } from "@/app/actions/customers";
 import { TaskForm } from "../../gorevler/task-form";
@@ -29,6 +29,7 @@ import { activeSms } from "@/lib/sms/deliver";
 import { sendSingleSms } from "@/app/actions/pbx";
 import { addCustomerContact, deleteCustomerContact } from "@/app/actions/customers";
 import { Attachments } from "@/components/attachments";
+import { CONTRACT_BADGE, CONTRACT_STATUS, DEVICE_KIND, warrantyDays } from "@/lib/service-core";
 
 const GEO: Record<string, string> = { EXACT: "Tam konum", STREET: "Sokak düzeyinde", NEIGHBORHOOD: "Mahalle düzeyinde (yaklaşık)", DISTRICT: "İlçe düzeyinde (yaklaşık)", NONE: "Konum yok" };
 
@@ -41,7 +42,7 @@ export default async function MusteriKarti({ params, searchParams }: { params: P
     include: {
       partner: true,
       addresses: { where: { deletedAt: null }, orderBy: [{ isPrimary: "desc" }] },
-      devices: { orderBy: { createdAt: "desc" } },
+      devices: { orderBy: [{ active: "desc" }, { createdAt: "desc" }], include: { components: { select: { name: true, nextDueAt: true, active: true } } } },
       notes: { orderBy: { createdAt: "desc" }, include: { author: true } },
       workOrders: { orderBy: { createdAt: "desc" }, include: { service: true, items: true, payments: { where: { reversedAt: null, method: { not: "OPEN" } } } } },
       reminders: { orderBy: { dueDate: "desc" }, include: { callNotes: { orderBy: { createdAt: "desc" } } } },
@@ -50,6 +51,7 @@ export default async function MusteriKarti({ params, searchParams }: { params: P
       sales: { orderBy: { createdAt: "desc" }, include: { seller: true, lines: { include: { product: true } }, payments: { where: { reversedAt: null, method: { not: "OPEN" } } } } },
       projects: { orderBy: { startDate: "desc" }, include: { items: true, collections: true } },
       invoices: { orderBy: { createdAt: "desc" } },
+      maintContracts: { orderBy: { startDate: "desc" }, include: { _count: { select: { devices: true } } } },
       contacts: { orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }] },
     },
   });
@@ -270,6 +272,26 @@ export default async function MusteriKarti({ params, searchParams }: { params: P
         ) : null}
       </Card>
 
+      <Card title={`Bakım sözleşmeleri (${c.maintContracts.length})`} id="sozlesmeler" right={can(u, "maintenance.manage") ? <Link className="btn sm" href={`/periyodik-bakim/sozlesmeler/yeni?customerId=${c.id}`}>Yeni sözleşme</Link> : null}>
+        {c.maintContracts.length ? (
+          <Table head={["No", "Başlık", "Başlangıç", "Bitiş", "Periyot", "Sonraki bakım", "Cihaz", "Bedel", "Durum"]}>
+            {c.maintContracts.map((k) => (
+              <tr key={k.id}>
+                <td><Link href={`/periyodik-bakim/sozlesmeler/${k.id}`}>{k.contractNo}</Link></td>
+                <td>{k.title ?? "—"}</td>
+                <td>{d(k.startDate)}</td>
+                <td>{k.endDate ? d(k.endDate) : "—"}</td>
+                <td>{k.periodMonths} ay</td>
+                <td>{k.nextDueAt ? d(k.nextDueAt) : "—"}</td>
+                <td>{k._count.devices}</td>
+                <td>{tl(k.amount)}</td>
+                <td><Badge kind={CONTRACT_BADGE[k.status] ?? ""}>{CONTRACT_STATUS[k.status] ?? k.status}</Badge></td>
+              </tr>
+            ))}
+          </Table>
+        ) : <Empty>Bakım sözleşmesi yok.</Empty>}
+      </Card>
+
       <Card title="Projeler" right={can(u, "projects.manage") ? <Link className="btn sm" href={`/projeler/yeni?customerId=${c.id}`}>Proje oluştur</Link> : null}>
         {c.projects.length === 0 ? <Empty>Proje yok.</Empty> : (
           can(u, "projects.manage", "projects.delete") ? (
@@ -319,22 +341,40 @@ export default async function MusteriKarti({ params, searchParams }: { params: P
 
       <Card title="Cihazlar" id="cihazlar">
         {c.devices.length === 0 ? <Empty>Cihaz yok</Empty> : (
-          <Table head={["Cihaz", "Seri no", "Eklenme", ""]}>
-            {c.devices.map((dv) => (
-              <tr key={dv.id}>
-                <td>{dv.label}</td><td>{dv.serialNo ?? "—"}</td><td>{d(dv.createdAt)}{dv.saleId ? " · satıştan" : ""}</td>
-                <td>{can(u, "customers.deleteSub") ? <form action={deleteCustomerDevice}><input type="hidden" name="id" value={dv.id} /><Submit className="sm danger" confirm="Cihaz silinsin mi?">Sil</Submit></form> : null}</td>
-              </tr>
-            ))}
+          <Table head={["Cihaz", "Marka / model", "Seri no", "Kurulum", "Garanti", "Sonraki filtre", ""]}>
+            {c.devices.map((dv) => {
+              const wd = warrantyDays(dv.warrantyEnd);
+              const nx = dv.components.filter((k) => k.active && k.nextDueAt).sort((a, b) => +a.nextDueAt! - +b.nextDueAt!)[0];
+              return (
+                <tr key={dv.id} style={{ opacity: dv.active ? 1 : 0.55 }}>
+                  <td><Link href={`/musteriler/cihaz/${dv.id}`}>{dv.label}</Link>{dv.kind === "ARITMA" ? <span className="small muted"> · arıtma</span> : null}{!dv.active ? " (pasif)" : ""}</td>
+                  <td>{[dv.brand, dv.model].filter(Boolean).join(" ") || "—"}</td>
+                  <td>{dv.serialNo ?? "—"}</td>
+                  <td>{d(dv.installedAt)}{dv.saleId ? <span className="small muted"> · satıştan</span> : null}</td>
+                  <td>{wd == null ? "—" : <Badge kind={wd >= 0 ? "COMPLETED" : undefined}>{wd >= 0 ? `${wd} gün` : "bitti"}</Badge>}</td>
+                  <td>{nx ? `${d(nx.nextDueAt)} · ${nx.name}` : "—"}</td>
+                  <td><Link className="btn sm" href={`/musteriler/cihaz/${dv.id}`}>Kart</Link></td>
+                </tr>
+              );
+            })}
           </Table>
         )}
         {can(u, "customers.edit") ? (
-          <form action={addCustomerDevice} className="inline" style={{ marginTop: 10 }}>
+          <form action={addCustomerDevice} className="form-grid" style={{ marginTop: 10 }}>
             <input type="hidden" name="customerId" value={c.id} />
-            <label className="f">Cihaz<input name="label" list="dl-cihaz" required placeholder="Ürünlerden seçin ya da yazın" /></label>
+            <label className="f">Cihaz *<input name="label" list="dl-cihaz" required placeholder="Ürünlerden seçin ya da yazın" /></label>
+            <label className="f">Tür<select name="kind" defaultValue="ARITMA">{Object.entries(DEVICE_KIND).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+            <label className="f">Marka<input name="brand" /></label>
+            <label className="f">Model<input name="model" /></label>
             <label className="f">Seri numarası<input name="serialNo" /></label>
-            <label className="chk"><input type="checkbox" name="autoSerial" /> Otomatik üret</label>
-            <Submit>Cihaz ekle</Submit>
+            <label className="f">Kurulum tarihi<input type="date" name="installedAt" /></label>
+            <label className="f">Garanti süresi (ay)<input type="number" name="warrantyMonths" min={1} max={240} placeholder="Kurulumdan itibaren" /></label>
+            <label className="f">Adres<select name="addressId" defaultValue={c.addresses[0]?.id ?? ""}><option value="">Belirtilmedi</option>{c.addresses.map((a) => <option key={a.id} value={a.id}>{a.isPrimary ? "Ana adres" : a.label ?? "Adres"}</option>)}</select></label>
+            <div className="wide inline">
+              <label className="chk"><input type="checkbox" name="autoSerial" /> Seri no otomatik üret</label>
+              <label className="chk"><input type="checkbox" name="openCard" defaultChecked /> Ekleyince cihaz kartını aç (filtreleri girmek için)</label>
+              <Submit>Cihaz ekle</Submit>
+            </div>
             <datalist id="dl-cihaz">{products.map((p) => <option key={p.name} value={p.name} />)}</datalist>
           </form>
         ) : null}

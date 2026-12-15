@@ -7,6 +7,7 @@ import { PageHead, Card } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { collectReceivable } from "@/app/actions/workorders";
 import { SahaApp } from "./saha-app";
+import { getSetting } from "@/lib/settings";
 
 export default async function Saha() {
   const me = await requirePerm("workorders.own");
@@ -39,7 +40,7 @@ export default async function Saha() {
           ))}
         </Card>
       ) : null}
-      <SahaApp pbx={pbx} />
+      <SahaApp pbx={pbx} maxPhotos={Math.min(20, Math.max(1, Number(await getSetting<number>("woMaxPhotos", 4)) || 4))} />
     </>
   );
 }

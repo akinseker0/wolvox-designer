@@ -8,6 +8,8 @@ import { renderPdf, money, logoBuffer, type PdfSpec } from "./pdf";
 import { docBanks } from "./bank";
 import { invoiceView, type InvoiceLike } from "./invoiceView";
 import type { InvoiceLookFull } from "./invoiceDesign";
+import { COST_TYPE, PRIORITY, REQUEST_TYPE, costTotals } from "./service-core";
+import { addressLine } from "@/components/address";
 
 const qty = (v: number) => v.toLocaleString("tr-TR", { maximumFractionDigits: 3 });
 const day = (d: Date) => d.toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" });
@@ -134,4 +136,51 @@ export async function waybillPdf(id: string): Promise<{ buf: Buffer; no: string 
     signatures: ["Teslim eden", "Teslim alan"],
   };
   return { buf: await renderPdf(spec), no: w.docNo };
+}
+
+/** [MÜŞTERİ 10b.18] Servis formu PDF'i: WhatsApp ile paylaşılan süreli bağlantı ve indirme için.
+ *  Müşteri ekranda imzaladıysa imza resmi müşteri kutusuna basılır. */
+export async function servicePdf(id: string): Promise<{ buf: Buffer; no: string } | null> {
+  const wo = await db.workOrder.findUnique({
+    where: { id },
+    include: { customer: true, address: true, customerDevice: true, service: true, technician: true, items: true, payments: { where: { reversedAt: null, method: { not: "OPEN" } } } },
+  });
+  if (!wo) return null;
+  const hm = (v: Date) => v.toLocaleTimeString("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit" });
+  const paid = wo.payments.reduce((s, p) => s + n(p.amount), 0);
+  const sub = costTotals(wo.items);
+  const dev = wo.customerDevice;
+  const rows = wo.items.map((i, k) => ({
+    cells: [String(k + 1), `${i.name}${i.warranty ? " (garanti)" : ""}`, COST_TYPE[i.costType ?? (i.kind === "PRODUCT" ? "PARCA" : "DIGER")] ?? "", qty(n(i.quantity)), money(n(i.unitPrice)), money(n(i.unitPrice) * n(i.quantity))],
+  }));
+  const info = [
+    `Talep türü: ${REQUEST_TYPE[wo.requestType] ?? wo.requestType} · Öncelik: ${PRIORITY[wo.priority] ?? wo.priority} · Hizmet: ${wo.service.name}`,
+    dev ? `Cihaz: ${[dev.label, dev.brand, dev.model].filter(Boolean).join(" ")}${dev.serialNo ? `, seri no ${dev.serialNo}` : ""}${dev.warrantyEnd ? `, garanti bitişi ${day(dev.warrantyEnd)}` : ""}` : "",
+    wo.appointmentAt ? `Randevu: ${day(wo.appointmentAt)} ${hm(wo.appointmentAt)}${wo.appointmentEnd ? `–${hm(wo.appointmentEnd)}` : ""}` : "",
+    wo.startedAt || wo.doneAt ? `Başlama: ${wo.startedAt ? `${day(wo.startedAt)} ${hm(wo.startedAt)}` : "—"} · Bitiş: ${wo.doneAt ? `${day(wo.doneAt)} ${hm(wo.doneAt)}` : "—"}` : "",
+    `Garanti: ${wo.underWarranty ? "Garanti kapsamında" : "Garanti dışı"}`,
+  ].filter(Boolean).join("\n");
+  const spec: PdfSpec = {
+    title: "SERVİS FORMU",
+    banner: wo.status === "CANCELLED" ? "İPTAL EDİLDİ" : null,
+    company: await companyBlock(),
+    meta: [["Form no", String(wo.orderNo)], ["Tarih", day(wo.doneAt ?? wo.scheduledAt ?? wo.createdAt)], ...(wo.technician ? [["Teknisyen", wo.technician.name] as [string, string]] : [])],
+    toLabel: "Sayın",
+    to: { name: wo.customer.name, lines: [wo.address || wo.addressSnapshot ? addressLine((wo.address ?? wo.addressSnapshot) as never) : "", showPhone(wo.customer.phone)].filter(Boolean) },
+    cols: [{ h: "#", w: 5 }, { h: "Yapılan işlem / malzeme", w: 40 }, { h: "Tür", w: 11 }, { h: "Miktar", w: 10, align: "right" }, { h: "Birim fiyat", w: 16, align: "right" }, { h: "Tutar", w: 18, align: "right" }],
+    rows,
+    totals: [
+      ...(["PARCA", "ISCILIK", "ULASIM", "DIGER"] as const).filter((k) => sub[k]).map((k) => [COST_TYPE[k], money(sub[k])] as [string, string]),
+      ["Toplam", money(n(wo.totalAmount)), true], ["Tahsil edilen", money(paid)], ["Kalan", money(n(wo.totalAmount) - paid)],
+    ],
+    notesLabel: "Teknisyen notu",
+    notes: wo.closeNote,
+    sections: [{ label: "Servis bilgisi", text: info }, { label: "Bildirilen arıza", text: wo.faultText ?? "" }, { label: "Tespit (teşhis)", text: wo.diagnosis ?? "" }],
+    signatures: [
+      { label: "Teslim eden (teknisyen)", name: wo.technician?.name ?? null },
+      { label: "Teslim alan (müşteri)", name: wo.signedName ? `${wo.signedName}${wo.signedAt ? ` · ${day(wo.signedAt)} ${hm(wo.signedAt)}` : ""}` : null, image: await logoBuffer(wo.signatureUrl) },
+    ],
+    footer: "Yukarıda belirtilen işlemler yapılmış, cihaz çalışır durumda teslim edilmiştir.",
+  };
+  return { buf: await renderPdf(spec), no: String(wo.orderNo) };
 }

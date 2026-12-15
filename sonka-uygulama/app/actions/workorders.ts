@@ -6,7 +6,7 @@ import { geocodeLater } from "@/lib/geocode";
 import { notifyAssigned, notifyCollector } from "@/lib/push";
 // İş emri işlemleri (02-is-emirleri.md, 03-teknisyen-saha.md, 23-arayuz-kodu-bulgulari.md: wo-detail, wo-items, wo-assign)
 import { redirect } from "next/navigation";
-import type { InvoiceFlag, PaymentMethod, PhotoType, Prisma, WorkOrderStatus } from "@prisma/client";
+import type { InvoiceFlag, PaymentMethod, PhotoType, Prisma, WoPriority, WorkOrderStatus } from "@prisma/client";
 import { db } from "@/lib/db";
 import { assertQty } from "@/lib/units";
 import { can, requirePerm, requireUser, type CurrentUser } from "@/lib/auth";
@@ -20,9 +20,12 @@ import { removeUpload, saveUpload } from "@/lib/upload";
 import { finishWork } from "@/lib/finishWork";
 import { issuedInvoiceFor } from "@/lib/invoice";
 import { applyPartnerCollected } from "@/lib/partnerCollect";
+import { costTypeOf, inWarranty, PRIORITY, REQUEST_TYPE } from "@/lib/service-core";
+import { getSetting } from "@/lib/settings";
+import { signatureFile } from "@/lib/signature";
 
 type Tx = Prisma.TransactionClient;
-const MAX_PHOTOS = 4;
+const PHOTO_TYPES = ["INSTALL", "MOUNT", "FILTER", "OTHER", "BEFORE", "AFTER"];
 
 async function loadWo(id: string) {
   const wo = await db.workOrder.findUnique({ where: { id }, include: { service: true, customer: true } });
@@ -58,7 +61,7 @@ export async function createWorkOrder(fd: FormData) {
   const me = await requirePerm("workorders.create");
   const customerId = str(fd, "customerId");
   const serviceId = str(fd, "serviceId");
-  const scheduledAt = parseDate(str(fd, "scheduledAt"));
+  const scheduledAt = apptDay(fd) ?? parseDate(str(fd, "scheduledAt"));
   if (!customerId) return fail("Müşteri seçin");
   if (!serviceId) return fail("Hizmet seçin");
   if (!scheduledAt) return fail("Planlanan tarihi seçin");
@@ -79,17 +82,19 @@ export async function createWorkOrder(fd: FormData) {
       const deviceId = optStr(fd, "customerDeviceId");
       // Bağlı kayıtlar bu müşterinin olmalı (başka müşterinin satış kalemleri kopyalanmasın, başkasının bakımı kapanmasın)
       await mustBelong(tx, customerId, { deviceId, saleId: optStr(fd, "saleId"), rentalId: optStr(fd, "rentalId"), reminderId: optStr(fd, "reminderId") });
+      const extra = await readServiceFields(tx, fd, customerId, deviceId, true);
       const wo = await tx.workOrder.create({
         data: {
           orderNo: await nextOrderNo(tx), customerId, partnerId: customer.partnerId, addressId, addressSnapshot: snapshotOf(address as never),
           targetAddressId, customerDeviceId: deviceId, serviceId, technicianId, sellerId,
           createdById: me.id, status: technicianId ? "ASSIGNED" : "CENTER", scheduledAt, description: optStr(fd, "description"),
           saleId: optStr(fd, "saleId"), rentalId: optStr(fd, "rentalId"), reminderId: optStr(fd, "reminderId"),
+          ...extra,
         },
       });
       // Hizmetin varsayılan fiyatı ilk kalem olarak gelir (tahmin: Sonka'da kalemleri teknisyen ekliyor; fiyatlı hizmet kolaylık için eklenir)
       if (service.defaultPrice && n(service.defaultPrice) > 0 && fd.get("addServiceItem") === "on") {
-        await tx.workOrderItem.create({ data: { workOrderId: wo.id, kind: "SERVICE", catalogId: service.id, name: service.name, quantity: 1, unitPrice: service.defaultPrice } });
+        await tx.workOrderItem.create({ data: { workOrderId: wo.id, kind: "SERVICE", catalogId: service.id, name: service.name, quantity: 1, unitPrice: service.defaultPrice, costType: costTypeOf("SERVICE", service.kind) } });
         await recalcWorkOrder(tx, wo.id);
       }
       if (wo.saleId) await addSaleItems(tx, wo.id, wo.saleId);
@@ -107,6 +112,42 @@ export async function createWorkOrder(fd: FormData) {
   await audit(me, "CREATE", "WorkOrder", { entityId: id, customerId });
   notifyAssigned(assignedTo, [id], me.id);
   return done("İş emri oluşturuldu", `/is-emirleri/${id}`);
+}
+
+/**
+ * [MÜŞTERİ 10b.4-7, 10b.13, 10b.20] Talep türü, öncelik, saatli randevu, bakım sözleşmesi ve garanti alanları.
+ * Randevu bitişi yalnız saat olarak girilir, randevu gününe eklenir. Garanti kutusu formda yoksa dokunulmaz;
+ * yeni işte cihazın garantisi sürüyorsa kendiliğinden işaretlenir.
+ */
+/** Saatli randevu girildiyse planlanan gün randevunun günüdür (liste ve takvim aynı günü göstersin). */
+const apptDay = (fd: FormData) => { const v = str(fd, "appointmentAt"); return /^\d{4}-\d{2}-\d{2}T/.test(v) ? parseDate(v.slice(0, 10)) : null; };
+
+async function readServiceFields(tx: Tx, fd: FormData, customerId: string, deviceId: string | null, isNew: boolean) {
+  const requestType = str(fd, "requestType");
+  const priority = str(fd, "priority");
+  const appointmentAt = parseDate(str(fd, "appointmentAt"));
+  if (str(fd, "appointmentAt") && !appointmentAt) throw new UserError("Randevu tarihi okunamadı");
+  const endRaw = str(fd, "appointmentEnd");
+  let appointmentEnd: Date | null = null;
+  if (endRaw) {
+    if (!appointmentAt) throw new UserError("Randevu bitiş saati için önce randevu başlangıcını girin");
+    if (!/^\d{2}:\d{2}$/.test(endRaw)) throw new UserError("Randevu bitiş saati okunamadı");
+    appointmentEnd = parseDate(`${isoDate(appointmentAt)}T${endRaw}`);
+    if (appointmentEnd && appointmentEnd <= appointmentAt) throw new UserError("Randevu bitişi başlangıçtan sonra olmalı");
+  }
+  const contractId = optStr(fd, "maintenanceContractId");
+  if (contractId && !(await tx.maintenanceContract.count({ where: { id: contractId, customerId } }))) throw new UserError("Seçilen bakım sözleşmesi bu müşteriye ait değil");
+  const data: { requestType: string; priority: WoPriority; appointmentAt: Date | null; appointmentEnd: Date | null; maintenanceContractId: string | null; underWarranty?: boolean } = {
+    requestType: requestType in REQUEST_TYPE ? requestType : "TALEP",
+    priority: (priority in PRIORITY ? priority : "NORMAL") as WoPriority,
+    appointmentAt, appointmentEnd, maintenanceContractId: contractId,
+  };
+  if (fd.has("warrantyField")) {
+    let w = fd.get("underWarranty") === "on";
+    if (isNew && !w && deviceId) w = inWarranty((await tx.customerDevice.findUnique({ where: { id: deviceId }, select: { warrantyEnd: true } }))?.warrantyEnd);
+    data.underWarranty = w;
+  }
+  return data;
 }
 
 /** Formdan gelen cihaz / satış / kiralama / bakım kaydı gerçekten bu müşterinin mi. */
@@ -129,7 +170,7 @@ export async function updateWorkOrder(fd: FormData) {
     const closed = wo.status === "DONE" || wo.status === "COMPLETED";
     const reason = str(fd, "reason").trim();
     if (reason.length < 3) throw new UserError("Düzenleme sebebini yazın");
-    const scheduledAt = parseDate(str(fd, "scheduledAt"));
+    const scheduledAt = apptDay(fd) ?? parseDate(str(fd, "scheduledAt"));
     if (!scheduledAt) throw new UserError("Planlanan tarihi seçin");
     await db.$transaction(async (tx) => {
       const addressId = (await resolveAddress(tx, fd, wo.customerId, "addressId", "")) ?? wo.addressId;
@@ -146,7 +187,9 @@ export async function updateWorkOrder(fd: FormData) {
         if (targetAddressId && targetAddressId === addressId) throw new UserError("Yeni montaj adresi gidilecek adresle aynı olamaz");
       }
       await mustBelong(tx, wo.customerId, { deviceId: optStr(fd, "customerDeviceId") });
+      const extra = fd.has("priority") ? await readServiceFields(tx, fd, wo.customerId, optStr(fd, "customerDeviceId"), false) : {};
       const data: Prisma.WorkOrderUncheckedUpdateInput = {
+        ...extra,
         addressId, addressSnapshot: snapshotOf(address as never), customerDeviceId: optStr(fd, "customerDeviceId"),
         serviceId, targetAddressId: closed ? wo.targetAddressId : targetAddressId, sellerId,
         scheduledAt, description: optStr(fd, "description"), notes: optStr(fd, "notes"),
@@ -350,13 +393,13 @@ export async function addWorkOrderItem(fd: FormData) {
     if (quantity <= 0) throw new UserError("Miktar sıfırdan büyük olmalı");
     const cat = kind === "PRODUCT"
       ? await db.product.findUnique({ where: { id: catalogId }, select: { name: true, salePrice: true, purchasePrice: true } })
-      : await db.service.findUnique({ where: { id: catalogId }, select: { name: true, defaultPrice: true } });
+      : await db.service.findUnique({ where: { id: catalogId }, select: { name: true, defaultPrice: true, kind: true } });
     if (!cat) throw new UserError("Ürün / hizmet seçin");
     if (kind === "PRODUCT" && !wo.technicianId) throw new UserError("Ürün eklemek için önce teknisyen atayın (ürün teknisyenin aracından düşer)");
     if (kind === "PRODUCT") await assertQty(db, catalogId, quantity, cat.name);
     const price = optNum(fd, "unitPrice") ?? n("salePrice" in cat ? cat.salePrice : cat.defaultPrice);
     const itemId = await db.$transaction(async (tx) => {
-      const item = await tx.workOrderItem.create({ data: { workOrderId: id, kind, catalogId, name: cat.name, quantity, unitPrice: price, unitCost: "purchasePrice" in cat ? cat.purchasePrice : null } });
+      const item = await tx.workOrderItem.create({ data: { workOrderId: id, kind, catalogId, name: cat.name, quantity, unitPrice: price, unitCost: "purchasePrice" in cat ? cat.purchasePrice : null, costType: costTypeOf(kind, "kind" in cat ? cat.kind : null) } });
       await syncItemStock(tx, item.id, me.id);
       await recalcWorkOrder(tx, id);
       const closed = wo.status === "DONE" || wo.status === "COMPLETED";
@@ -378,7 +421,8 @@ export async function updateWorkOrderItem(fd: FormData) {
     const wo = await loadWo(item.workOrderId);
     await guardItems(me, wo);
     const quantity = num(fd, "quantity");
-    const unitPrice = num(fd, "unitPrice");
+    // Garantili kalemde müşteri fiyatı 0 kalır; girilen fiyat garanti kalkınca geçerli olacak liste fiyatıdır
+    const unitPrice = item.warranty ? 0 : num(fd, "unitPrice");
     if (quantity <= 0) throw new UserError("Miktar sıfırdan büyük olmalı");
     if (unitPrice < 0) throw new UserError("Fiyat negatif olamaz");
     if (item.kind === "PRODUCT") await assertQty(db, item.catalogId, quantity, item.name);
@@ -427,8 +471,9 @@ export async function uploadWorkOrderPhoto(fd: FormData) {
     const count = await db.workOrderPhoto.count({ where: { workOrderId: id } });
     const files = fd.getAll("photo").filter((f): f is File => typeof f !== "string" && f.size > 0);
     if (!files.length) throw new UserError("Fotoğraf seçin");
-    if (count + files.length > MAX_PHOTOS) throw new UserError(`En fazla ${MAX_PHOTOS} fotoğraf eklenebilir`);
-    const type = (["INSTALL", "MOUNT", "FILTER", "OTHER"].includes(str(fd, "type")) ? str(fd, "type") : "OTHER") as PhotoType;
+    const max = await maxPhotos();
+    if (count + files.length > max) throw new UserError(`En fazla ${max} fotoğraf eklenebilir`);
+    const type = (PHOTO_TYPES.includes(str(fd, "type")) ? str(fd, "type") : "OTHER") as PhotoType;
     for (const f of files) {
       const url = await saveUpload(f, "is-emri").catch((e: Error) => { throw new UserError(e.message); });
       await db.workOrderPhoto.create({ data: { workOrderId: id, type, url, uploadedById: me.id } });
@@ -885,4 +930,126 @@ export async function createBulkWorkOrders(fd: FormData) {
   await audit(me, "BULK_CREATE", "WorkOrder", { label: "Toplu iş emri", count: created });
   notifyAssigned(technicianId, ids, me.id);
   return done(`${created} iş emri oluşturuldu (${newCustomers} yeni müşteri)`, "/is-emirleri/tum");
+}
+
+// ───────────────────────── [MÜŞTERİ 10b] servis alanları ─────────────────────────
+
+/** İş başına en çok fotoğraf: Ayarlar'dan (woMaxPhotos), varsayılan 4. */
+async function maxPhotos() {
+  const v = Number(await getSetting<number>("woMaxPhotos", 4));
+  return Number.isFinite(v) && v >= 1 && v <= 20 ? Math.floor(v) : 4;
+}
+
+/** [10b.8] "İşe başladım": başlama anı (Wolvox SERVIS_FIS_ISLEMLERI.BSL_TARIHI). Teknisyen kendi açık işinde ya da düzenleme yetkisiyle. */
+export async function startWork(fd: FormData) {
+  const me = await requireUser();
+  const id = str(fd, "id");
+  await attempt(async () => {
+    const wo = await guardSee(me, id);
+    if (!OPEN.includes(wo.status)) throw new UserError("Bu iş açık değil");
+    if (!isOwnOpen(me, wo) && !can(me, "workorders.edit")) throw new UserError("Bu işi başlatma yetkiniz yok");
+    const undo = fd.get("undo") === "1";
+    if (!undo && wo.startedAt) throw new UserError("İş zaten başlatılmış");
+    await db.$transaction(async (tx) => {
+      await tx.workOrder.update({ where: { id }, data: { startedAt: undo ? null : new Date() } });
+      await woEvent(tx, id, me.id, undo ? EVENT.EDITED : EVENT.STARTED, undo ? "Başlama kaydı geri alındı" : null);
+    });
+    await audit(me, "UPDATE", "WorkOrder", { entityId: id, label: `#${wo.orderNo} ${undo ? "başlama geri alındı" : "işe başlandı"}`, customerId: wo.customerId });
+  });
+  return done(fd.get("undo") === "1" ? "Başlama kaydı geri alındı" : "İşe başlandı");
+}
+
+/** [10b.9] Arıza tespiti (müşterinin bildirdiği arızadan ayrı) */
+export async function saveDiagnosis(fd: FormData) {
+  const me = await requireUser();
+  const id = str(fd, "id");
+  await attempt(async () => {
+    const wo = await guardSee(me, id);
+    if (wo.status === "CANCELLED" || (wo.status === "COMPLETED" && !me.isSuper)) throw new UserError("Bu işte tespit değiştirilemez");
+    if (!isOwnOpen(me, wo) && !can(me, "workorders.edit")) throw new UserError("Tespit yazma yetkiniz yok");
+    const diagnosis = optStr(fd, "diagnosis")?.slice(0, 4000) ?? null;
+    if (diagnosis === wo.diagnosis) return;
+    await db.workOrder.update({ where: { id }, data: { diagnosis } });
+    await audit(me, "UPDATE", "WorkOrder", { entityId: id, label: `#${wo.orderNo} arıza tespiti`, customerId: wo.customerId, changes: [{ field: "diagnosis", label: "Arıza tespiti", before: wo.diagnosis, after: diagnosis }] });
+  });
+  return done("Tespit kaydedildi");
+}
+
+/**
+ * [10b.17] Müşteriden dijital imza: imza alanında çizilen resim (PNG) sunucuya kaydedilir, adıyla ve anıyla birlikte
+ * servis formunda görünür. Yeniden imza eskisinin yerine geçer.
+ */
+export async function saveSignature(fd: FormData) {
+  const me = await requireUser();
+  const id = str(fd, "id");
+  await attempt(async () => {
+    const wo = await guardSee(me, id);
+    if (wo.status === "CANCELLED" || (wo.status === "COMPLETED" && !me.isSuper)) throw new UserError("Bu işe imza alınamaz");
+    if (!isOwnOpen(me, wo) && !can(me, "workorders.edit") && !(wo.technicianId === me.id && wo.status === "DONE")) throw new UserError("İmza alma yetkiniz yok");
+    const name = str(fd, "signedName").trim().slice(0, 120);
+    if (name.length < 2) throw new UserError("İmzalayanın adını yazın");
+    const url = await signatureFile(str(fd, "signature"));
+    const old = wo.signatureUrl;
+    await db.$transaction(async (tx) => {
+      await tx.workOrder.update({ where: { id }, data: { signatureUrl: url, signedName: name, signedAt: new Date() } });
+      await woEvent(tx, id, me.id, EVENT.SIGNED, name);
+    });
+    if (old) await removeUpload(old).catch(() => null);
+    await audit(me, "UPDATE", "WorkOrder", { entityId: id, label: `#${wo.orderNo} müşteri imzası (${name})`, customerId: wo.customerId });
+  });
+  return done("İmza kaydedildi");
+}
+
+export async function clearSignature(fd: FormData) {
+  const me = await requirePerm("workorders.edit");
+  const id = str(fd, "id");
+  await attempt(async () => {
+    const wo = await loadWo(id);
+    if (!wo.signatureUrl) return;
+    if (wo.status === "COMPLETED" && !me.isSuper) throw new UserError("Tamamlanan işin imzası silinemez");
+    await db.$transaction(async (tx) => {
+      await tx.workOrder.update({ where: { id }, data: { signatureUrl: null, signedName: null, signedAt: null } });
+      await woEvent(tx, id, me.id, EVENT.EDITED, "Müşteri imzası silindi");
+    });
+    await removeUpload(wo.signatureUrl).catch(() => null);
+    await audit(me, "DELETE", "WorkOrder", { entityId: id, label: `#${wo.orderNo} müşteri imzası silindi`, customerId: wo.customerId });
+  });
+  return done("İmza silindi");
+}
+
+/**
+ * [10b.13] Kalemi garanti kapsamına al / çıkar. Garantili kalem müşteriye 0 TL yazılır (fiyatı listPrice'ta saklanır),
+ * ürünün alış maliyeti kâr raporunda gider olarak kalır.
+ */
+export async function setItemWarranty(fd: FormData) {
+  const me = await requireUser();
+  const itemId = str(fd, "id");
+  const on = fd.get("on") === "1";
+  await attempt(async () => {
+    const item = await db.workOrderItem.findUnique({ where: { id: itemId } });
+    if (!item) throw new UserError("Kalem bulunamadı");
+    if (item.fromSale) throw new UserError("Satıştan gelen ürün iş içinde değiştirilemez");
+    if (item.warranty === on) return;
+    const wo = await loadWo(item.workOrderId);
+    await guardItems(me, wo);
+    await db.$transaction(async (tx) => {
+      await tx.workOrderItem.update({ where: { id: itemId }, data: on ? { warranty: true, listPrice: item.unitPrice, unitPrice: 0 } : { warranty: false, unitPrice: item.listPrice ?? item.unitPrice, listPrice: null } });
+      await recalcWorkOrder(tx, wo.id);
+      const closed = wo.status === "DONE" || wo.status === "COMPLETED";
+      await woEvent(tx, wo.id, me.id, closed ? EVENT.CORRECTION : EVENT.ITEM, `${item.name} ${on ? "garanti kapsamına alındı (0 TL)" : `garantiden çıkarıldı (${tl(item.listPrice ?? item.unitPrice)})`}`);
+    });
+    await audit(me, "UPDATE", "WorkOrderItem", { entityId: itemId, label: `#${wo.orderNo} · ${item.name} · ${on ? "garanti" : "garanti dışı"}`, customerId: wo.customerId });
+  });
+  return done(on ? "Kalem garanti kapsamına alındı" : "Kalem garantiden çıkarıldı");
+}
+
+/** [MÜŞTERİ 10b.18] Servis formu WhatsApp'ta hazır mesaj + süreli PDF bağlantısıyla açıldı: kaydedilir. */
+export async function logWorkOrderWhatsApp(id: string, to: string | null) {
+  const me = await requireUser();
+  const wo = await db.workOrder.findUnique({ where: { id } });
+  if (!wo || !canSee(me, wo, { printForm: true })) return;
+  const num = to ? to.replace(/\D/g, "").slice(0, 15) : null;
+  await db.docSendLog.create({ data: { refType: "WorkOrder", refId: wo.id, channel: "WHATSAPP", to: num, status: "GONDERILDI", note: "WhatsApp'ta servis formu bağlantısıyla açıldı", userId: me.id } });
+  await db.$transaction((tx) => woEvent(tx, wo.id, me.id, EVENT.SHARED, "Servis formu WhatsApp'la paylaşıldı"));
+  await audit(me, "UPDATE", "WorkOrder", { entityId: wo.id, label: `İş emri ${wo.orderNo} · servis formu WhatsApp'la paylaşıldı`, customerId: wo.customerId });
 }

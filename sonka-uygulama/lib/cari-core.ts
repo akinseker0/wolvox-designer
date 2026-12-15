@@ -9,7 +9,7 @@ import { tl } from "./format";
 import { chequeCariRows } from "./cheque";
 
 type Tx = Prisma.TransactionClient | PrismaClient;
-export type CariRef = "WorkOrder" | "Sale" | "RentalContract" | "Project" | "Invoice" | "Cheque";
+export type CariRef = "WorkOrder" | "Sale" | "RentalContract" | "Project" | "Invoice" | "Cheque" | "MaintenanceContract";
 
 const num = (v: unknown) => (v == null ? 0 : Number(v.toString()));
 const r2 = (x: number) => Math.round(x * 100) / 100;
@@ -50,6 +50,7 @@ export const CARI_KIND: Record<string, string> = {
   CEK_IADE: "Çek / senet iadesi",
   CEK_IADE_ALINDI: "Çek / senet iade alındı",
   PROTESTO_MASRAFI: "Protesto masrafı",
+  BAKIM_SOZLESME: "Bakım sözleşmesi",
 };
 
 /** Elle girilebilen hareket türleri ve yönü (borç = müşteri bize borçlanır). */
@@ -137,6 +138,10 @@ async function derive(tx: Tx, refType: CariRef, refId: string): Promise<Row[]> {
     }
   } else if (refType === "Cheque") {
     rows.push(...(await chequeCariRows(tx, refId)));
+  } else if (refType === "MaintenanceContract") {
+    // [MÜŞTERİ 10b.23] Bakım sözleşmesi bedeli başlangıç tarihinde müşteriyi borçlandırır (Wolvox SERVIS_SOZLESME TUTARI); iptalde silinir.
+    const k = await tx.maintenanceContract.findUnique({ where: { id: refId }, select: { customerId: true, contractNo: true, status: true, amount: true, startDate: true, title: true } });
+    if (k && k.status !== "IPTAL" && num(k.amount) > 0) rows.push({ customerId: k.customerId, date: k.startDate, debit: num(k.amount), kind: "BAKIM_SOZLESME", docNo: `Sözleşme ${k.contractNo}`, note: k.title });
   }
   return rows;
 }
@@ -160,7 +165,7 @@ export async function dropCari(tx: Tx, refType: CariRef, refIds: string[]) {
 
 /** Bir müşterinin bütün belgelerinden cari satırlarını yeniden yazar. */
 export async function syncCustomerCari(tx: Tx, customerId: string) {
-  const [w, s, r, p, inv, stale, chq] = await Promise.all([
+  const [w, s, r, p, inv, stale, chq, mc] = await Promise.all([
     tx.workOrder.findMany({ where: { customerId }, select: { id: true } }),
     tx.sale.findMany({ where: { customerId }, select: { id: true } }),
     tx.rentalContract.findMany({ where: { customerId }, select: { id: true } }),
@@ -168,6 +173,7 @@ export async function syncCustomerCari(tx: Tx, customerId: string) {
     tx.invoice.findMany({ where: { customerId, OR: [{ direction: "GIDEN" }, { docType: { not: null } }] }, select: { id: true } }),
     tx.accountMovement.findMany({ where: { customerId, auto: true }, select: { refType: true, refId: true }, distinct: ["refType", "refId"] }),
     tx.cheque.findMany({ where: { OR: [{ customerId }, { movements: { some: { customerId } } }] }, select: { id: true } }),
+    tx.maintenanceContract.findMany({ where: { customerId }, select: { id: true } }),
   ]);
   // dış servis olarak iş gönderilen tedarikçi: o işlerin satırları da bu cariye yazılır
   for (const x of await tx.workOrderExternal.findMany({ where: { supplierId: customerId }, select: { workOrderId: true }, distinct: ["workOrderId"] })) w.push({ id: x.workOrderId });
@@ -178,6 +184,7 @@ export async function syncCustomerCari(tx: Tx, customerId: string) {
   for (const x of p) refs.set("Project:" + x.id, ["Project", x.id]);
   for (const x of inv) refs.set("Invoice:" + x.id, ["Invoice", x.id]);
   for (const x of chq) refs.set("Cheque:" + x.id, ["Cheque", x.id]);
+  for (const x of mc) refs.set("MaintenanceContract:" + x.id, ["MaintenanceContract", x.id]);
   // başka müşteriye taşınmış ya da silinmiş belgelerin eski satırları da düzelsin
   for (const x of stale) if (x.refType && x.refId) refs.set(`${x.refType}:${x.refId}`, [x.refType as CariRef, x.refId]);
   for (const [t, id] of refs.values()) await syncCari(tx, t, id);
@@ -186,16 +193,17 @@ export async function syncCustomerCari(tx: Tx, customerId: string) {
 
 /** Bütün belgelerden cari satırlarını baştan yazar (ilk kurulum, demo, "Yeniden hesapla"). Belge sayısını döner. */
 export async function rebuildAllCari(db: PrismaClient) {
-  const [w, s, r, p, f, cq] = await Promise.all([
+  const [w, s, r, p, f, cq, mc] = await Promise.all([
     db.workOrder.findMany({ select: { id: true } }),
     db.sale.findMany({ where: { customerId: { not: null } }, select: { id: true } }),
     db.rentalContract.findMany({ select: { id: true } }),
     db.project.findMany({ select: { id: true } }),
     db.invoice.findMany({ where: { status: "SENT", customerId: { not: null }, OR: [{ direction: "GIDEN" }, { docType: { not: null } }] }, select: { id: true } }),
     db.cheque.findMany({ select: { id: true } }),
+    db.maintenanceContract.findMany({ select: { id: true } }),
   ]);
   await db.accountMovement.deleteMany({ where: { auto: true } });
-  const refs: [CariRef, string][] = [...w.map((x) => ["WorkOrder", x.id] as [CariRef, string]), ...s.map((x) => ["Sale", x.id] as [CariRef, string]), ...r.map((x) => ["RentalContract", x.id] as [CariRef, string]), ...p.map((x) => ["Project", x.id] as [CariRef, string]), ...f.map((x) => ["Invoice", x.id] as [CariRef, string]), ...cq.map((x) => ["Cheque", x.id] as [CariRef, string])];
+  const refs: [CariRef, string][] = [...w.map((x) => ["WorkOrder", x.id] as [CariRef, string]), ...s.map((x) => ["Sale", x.id] as [CariRef, string]), ...r.map((x) => ["RentalContract", x.id] as [CariRef, string]), ...p.map((x) => ["Project", x.id] as [CariRef, string]), ...f.map((x) => ["Invoice", x.id] as [CariRef, string]), ...cq.map((x) => ["Cheque", x.id] as [CariRef, string]), ...mc.map((x) => ["MaintenanceContract", x.id] as [CariRef, string])];
   for (let i = 0; i < refs.length; i += 50) await db.$transaction(async (tx) => { for (const [t, id] of refs.slice(i, i + 50)) await syncCari(tx, t, id); });
   return refs.length;
 }
@@ -209,6 +217,7 @@ export async function checkCari(db: PrismaClient, limit = 2000) {
   for (const x of await db.project.findMany({ select: { id: true } })) docs.push(["Project", x.id]);
   for (const x of await db.invoice.findMany({ where: { customerId: { not: null }, OR: [{ direction: "GIDEN" }, { docType: { not: null } }] }, select: { id: true }, orderBy: { createdAt: "desc" }, take: limit })) docs.push(["Invoice", x.id]);
   for (const x of await db.cheque.findMany({ select: { id: true }, orderBy: { createdAt: "desc" }, take: limit })) docs.push(["Cheque", x.id]);
+  for (const x of await db.maintenanceContract.findMany({ select: { id: true }, orderBy: { createdAt: "desc" }, take: limit })) docs.push(["MaintenanceContract", x.id]);
   let bad = 0;
   for (const [t, id] of docs) {
     const want = await derive(db, t, id);

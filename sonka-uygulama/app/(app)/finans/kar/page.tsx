@@ -3,6 +3,7 @@ import { can, requirePerm } from "@/lib/auth";
 import { d, qty, tl } from "@/lib/format";
 import { finTabs } from "@/lib/finance";
 import { profit } from "@/lib/profit";
+import { COST_TYPE } from "@/lib/service-core";
 import { dateRange } from "@/lib/range";
 import { PageHead, Card, SubTabs, Stat, Table, Empty } from "@/components/ui";
 
@@ -19,7 +20,7 @@ export default async function Kar({ searchParams }: { searchParams: Promise<{ ba
   );
   return (
     <>
-      <PageHead title="Kâr / Zarar" sub="Yapılan işler ve mağaza satışları. Partner işinde ciro = firma hakedişi, ürün partner malı olduğundan maliyet düşülmez. Kâr = ciro − ürün alış maliyeti − teknisyen hakedişi − satıcı primi. Tarih işin/satışın yapıldığı gün.">
+      <PageHead title="Kâr / Zarar" sub="Yapılan işler ve mağaza satışları. Partner işinde ciro = firma hakedişi, ürün partner malı olduğundan maliyet düşülmez. Kâr = ciro − ürün alış maliyeti − dış servis gideri − teknisyen hakedişi − satıcı primi. Garanti kapsamındaki parçanın maliyeti de düşülür. Tarih işin/satışın yapıldığı gün.">
         {can(u, "finance.export") ? <a className="btn" href={`/finans/kar/disa-aktar?bas=${r.bas}&bit=${r.bit}`}>Excel&apos;e aktar</a> : null}
       </PageHead>
       <SubTabs items={finTabs(u)} active="/finans/kar" />
@@ -33,12 +34,18 @@ export default async function Kar({ searchParams }: { searchParams: Promise<{ ba
       {p.missingCost ? <div className="warnbox">Alış fiyatı girilmemiş ürün var ({p.missingCost} satır); bu satırların maliyeti 0 sayıldı.</div> : null}
       <div className="grid g3" style={{ marginBottom: 14 }}>
         <Stat color="blue" label={`Ciro · ${p.woCount} iş, ${p.saleCount} satış`} value={tl(p.revenue)} />
-        <Stat color="orange" label="Ürün alış maliyeti" value={tl(p.cost)} />
+        <Stat color="orange" label="Ürün alış maliyeti + dış servis" value={tl(p.cost)} />
         <Stat color="aqua" label="Brüt kâr" value={tl(p.gross)} />
         <Stat color="purple" label="Teknisyen hakedişi" value={tl(p.earning)} />
         <Stat color="yellow" label="Satıcı primi" value={tl(p.bonus)} />
         <Stat color={p.net < 0 ? "red" : "green"} label={`Net kâr · kâr oranı %${rate.toLocaleString("tr-TR")}`} value={tl(p.net)} />
       </div>
+      <Card title="Servis cirosu türüne göre">
+        <div className="grid g4">
+          {Object.entries(COST_TYPE).map(([k, l]) => <div key={k} className="stat"><div className="l">{l}</div><div>{tl(p.serviceMix[k] ?? 0)}</div></div>)}
+        </div>
+        <p className="small muted">Garanti kapsamındaki parçaların maliyeti (müşteriye 0): {tl(p.warrantyCost)} · Dış servis gideri: {tl(p.externalCost)}. İkisi de maliyete dahil.</p>
+      </Card>
       <div className="grid g2">
         <Card title="Müşteri grubuna göre"><GroupTable rows={p.byGroup} /></Card>
         <Card title="Hizmete göre"><GroupTable rows={p.byService} /></Card>

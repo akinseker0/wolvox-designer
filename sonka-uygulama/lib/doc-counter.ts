@@ -22,6 +22,7 @@ export const DOC_TYPES = {
   ALIS_IRSALIYE: "Alış irsaliyesi",
   IADE_IRSALIYE: "İade irsaliyesi (satış ve alış iadesi)",
   SEVK_IRSALIYE: "Depolar arası sevk irsaliyesi",
+  BAKIM_SOZLESME: "Bakım sözleşmesi",
 } as const;
 export type DocType = keyof typeof DOC_TYPES;
 export const isDocType = (v: string): v is DocType => v in DOC_TYPES;
@@ -49,6 +50,8 @@ export const DEFAULT_COUNTERS: { code: string; docType: DocType; name: string; p
   { code: "AIR", docType: "ALIS_IRSALIYE", name: "Alış irsaliyesi", prefix: "AIR", digits: 5 },
   { code: "IIR", docType: "IADE_IRSALIYE", name: "İade irsaliyesi", prefix: "IIR", digits: 5 },
   { code: "TIR", docType: "SEVK_IRSALIYE", name: "Depolar arası sevk irsaliyesi", prefix: "TIR", digits: 5 },
+  // Wolvox SERVIS_SOZLESME.SOZLESME_NO
+  { code: "BS", docType: "BAKIM_SOZLESME", name: "Bakım sözleşmesi", prefix: "BS", digits: 5 },
   { code: "EFT", docType: "EFATURA_NO", name: "e-Fatura (GİB) numarası", prefix: "EFT", digits: 9, yearly: true },
   { code: "ARS", docType: "EARSIV_NO", name: "e-Arşiv (GİB) numarası", prefix: "ARS", digits: 9, yearly: true },
 ];

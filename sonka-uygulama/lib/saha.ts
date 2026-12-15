@@ -7,13 +7,14 @@ import { addressLine } from "@/components/address";
 export type SahaJob = {
   id: string; orderNo: number; status: string; customer: string; phone: string | null; address: string; lat: number | null; lng: number | null;
   service: string; items: string[]; description: string | null; due: number; saleDue: number; saleNo: number | null; target: string | null; photos: number; partnerJob: boolean; scheduledAt: string | null;
+  priority: string; requestType: string; appointmentAt: string | null; appointmentEnd: string | null; startedAt: string | null; fault: string | null; device: string | null;
 };
 
 export async function sahaJobs(userId: string): Promise<SahaJob[]> {
   const wos = await db.workOrder.findMany({
     where: { technicianId: userId, status: { in: ["ASSIGNED", "POSTPONED"] } },
-    orderBy: [{ scheduledAt: "asc" }, { orderNo: "asc" }],
-    include: { customer: true, address: true, service: true, items: true, payments: { where: { reversedAt: null, method: { not: "OPEN" } } }, _count: { select: { photos: true } } },
+    orderBy: [{ scheduledAt: "asc" }, { priority: "asc" }, { appointmentAt: "asc" }, { orderNo: "asc" }],
+    include: { customer: true, address: true, service: true, items: true, customerDevice: { select: { label: true, serialNo: true } }, payments: { where: { reversedAt: null, method: { not: "OPEN" } } }, _count: { select: { photos: true } } },
   });
   const saleIds = wos.map((w) => w.saleId).filter((x): x is string => !!x);
   const sales = saleIds.length ? await db.sale.findMany({ where: { id: { in: saleIds } }, select: { id: true, saleNo: true, total: true, cancelledAt: true, payments: { where: { reversedAt: null, method: { not: "OPEN" } }, select: { amount: true } } } }) : [];
@@ -30,6 +31,8 @@ export async function sahaJobs(userId: string): Promise<SahaJob[]> {
       items: w.items.filter((i) => i.result !== "CANCELLED").map((i) => `${i.name} × ${n(i.quantity).toLocaleString("tr-TR")}`),
       description: w.description, due: Math.round((woDue + saleDue) * 100) / 100, saleDue, saleNo: saleDue > 0 ? sale!.saleNo : null,
       target: t ? addressLine(t) : null, photos: w._count.photos, partnerJob: !!w.partnerId, scheduledAt: w.scheduledAt?.toISOString() ?? null,
+      priority: w.priority, requestType: w.requestType, appointmentAt: w.appointmentAt?.toISOString() ?? null, appointmentEnd: w.appointmentEnd?.toISOString() ?? null,
+      startedAt: w.startedAt?.toISOString() ?? null, fault: w.faultText, device: w.customerDevice ? `${w.customerDevice.label}${w.customerDevice.serialNo ? " · " + w.customerDevice.serialNo : ""}` : null,
     };
   });
 }

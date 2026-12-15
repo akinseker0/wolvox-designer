@@ -226,6 +226,7 @@ export async function saveService(fd: FormData) {
   if (code && (await db.service.findFirst({ where: { code, ...(sid ? { NOT: { id: sid } } : {}) } }))) return fail("Bu hizmet kodu başka bir hizmette kayıtlı");
   const data = {
     code, unitName: optStr(fd, "unitName")?.slice(0, 20) ?? null,
+    kind: ["ISCILIK", "ULASIM"].includes(str(fd, "kind")) ? str(fd, "kind") : "DIGER",
     name, defaultPrice: optNum(fd, "defaultPrice") ?? 0, maintenanceMonths: months && months > 0 ? Math.round(months) : null,
     vatRate: (await taxDefs()).vatRates.includes(vat) ? vat : 20, needsTargetAddress: bool(fd, "needsTargetAddress"),
   };

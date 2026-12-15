@@ -27,16 +27,17 @@ export const MENU: MenuItem[] = [
 
 /** Açılır alt menüler (canlı sitede ok işaretli bölümler) */
 const CHILDREN: Record<string, MenuChild[]> = {
-  customers: [{ label: "Müşteriler", href: "/musteriler/sorgula", perms: ["customers.view"] }, { label: "Müşteri haritası", href: "/musteriler/harita", perms: ["customers.view"] }, { label: "Potansiyel müşteriler", href: "/musteriler/potansiyel", perms: ["leads.callOwn", "leads.manage"] }, { label: "Yeni müşteri", href: "/musteriler/yeni", perms: ["customers.edit"] }],
+  customers: [{ label: "Müşteriler", href: "/musteriler/sorgula", perms: ["customers.view"] }, { label: "Müşteri haritası", href: "/musteriler/harita", perms: ["customers.view"] }, { label: "Cihaz ve garanti takibi", href: "/musteriler/cihazlar", perms: ["customers.view"] }, { label: "Potansiyel müşteriler", href: "/musteriler/potansiyel", perms: ["leads.callOwn", "leads.manage"] }, { label: "Yeni müşteri", href: "/musteriler/yeni", perms: ["customers.edit"] }],
   workorders: [
     { label: "Tümü", href: "/is-emirleri/tum" }, { label: "Merkez", href: "/is-emirleri/merkez" }, { label: "Atanan", href: "/is-emirleri/atanan" },
-    { label: "Yapıldı", href: "/is-emirleri/yapilan" }, { label: "Tamamlanan", href: "/is-emirleri/tamamlanan" }, { label: "Ertelenen", href: "/is-emirleri/ertelenen" }, { label: "İptal", href: "/is-emirleri/iptal" },
+    { label: "Yapıldı", href: "/is-emirleri/yapilan" }, { label: "Tamamlanan", href: "/is-emirleri/tamamlanan" }, { label: "Ertelenen", href: "/is-emirleri/ertelenen" }, { label: "Geciken", href: "/is-emirleri/geciken" }, { label: "İptal", href: "/is-emirleri/iptal" },
     { label: "Atölye / dış servis", href: "/is-emirleri/atolye", perms: ["workorders.viewAll"] },
   ],
   quotes: [{ label: "Teklifler", href: "/teklifler", perms: ["quotes.manage"] }, { label: "Yeni teklif", href: "/teklifler/yeni", perms: ["quotes.manage"] }, { label: "Satış siparişleri", href: "/siparisler", perms: ["orders.manage"] }, { label: "Yeni sipariş", href: "/siparisler/yeni", perms: ["orders.manage"] }],
   waybills: [{ label: "İrsaliyeler", href: "/irsaliye" }, { label: "Sevk bekleyen siparişler", href: "/irsaliye?g=bekleyen" }, { label: "Faturalanmamış", href: "/irsaliye?g=faturasiz" }, { label: "Yeni satış irsaliyesi", href: "/irsaliye/yeni?tur=SATIS" }, { label: "Yeni alış irsaliyesi", href: "/irsaliye/yeni?tur=ALIS" }, { label: "Depolar arası sevk", href: "/irsaliye/yeni?tur=TRANSFER" }, { label: "Araçlar", href: "/irsaliye/araclar" }],
   sales: [{ label: "Yeni satış", href: "/satis/yeni" }, { label: "Satışlar", href: "/satis" }],
   projects: [{ label: "Projeler", href: "/projeler" }, { label: "Yeni proje", href: "/projeler/yeni", perms: ["projects.manage"] }],
+  maintenance: [{ label: "Bakım hatırlatmaları", href: "/periyodik-bakim" }, { label: "Bakım sözleşmeleri", href: "/periyodik-bakim/sozlesmeler" }, { label: "Yeni bakım sözleşmesi", href: "/periyodik-bakim/sozlesmeler/yeni" }],
   rentals: [{ label: "Sözleşmeler", href: "/kiralama" }, { label: "Taksitler", href: "/kiralama/taksitler" }, { label: "Yeni sözleşme", href: "/kiralama/yeni", perms: ["rentals.manage"] }],
   invoice: [
     { label: "Kesilecek", href: "/fatura/kesilecek" }, { label: "Taslaklar", href: "/fatura/taslaklar", perms: ["invoice.draft", "invoice.issue"] }, { label: "Giden", href: "/fatura/giden", perms: ["invoice.view", "invoice.issue"] },

@@ -12,11 +12,16 @@ import { issueInvoice, cancelInvoice, deleteInvoiceDraft, makeKurFarki, saveObje
 import { rateOf } from "@/lib/fx";
 import { resendInvoice, refreshInvoiceStatus } from "@/app/actions/efatura";
 import { EINV_STATUS, PROVIDER_LABEL, PROVIDER_TO } from "@/lib/einvoice/manager";
+import { DocWhatsApp } from "@/components/doc-whatsapp";
+import { docShareToken, SEND_STATUS } from "@/lib/docSend";
+import { appBaseUrl } from "@/lib/pay/core";
+import { logInvoiceWhatsApp } from "@/app/actions/invoices";
+import { getSetting } from "@/lib/settings";
 
 export default async function FaturaDetay({ params }: { params: Promise<{ id: string }> }) {
   const me = await requirePerm("invoice.view", "invoice.draft", "invoice.issue");
   const { id } = await params;
-  const inv = await db.invoice.findUnique({ where: { id }, include: { customer: { select: { id: true, name: true } } } });
+  const inv = await db.invoice.findUnique({ where: { id }, include: { customer: { select: { id: true, name: true, phone: true } } } });
   if (!inv) notFound();
   if (inv.docType) redirect(`/fatura/alis/${inv.id}`); // alış / masraf belgeleri kendi sayfasında
   const lines = asLines(inv.lines);
@@ -41,6 +46,13 @@ export default async function FaturaDetay({ params }: { params: Promise<{ id: st
   const kind = draft ? (gib?.isTaxpayer ? "EFATURA" : "EARSIV") : inv.kind;
   const sentOut = inv.direction === "GIDEN" && !!inv.einvProvider && inv.einvProvider !== "SIMULASYON";
   const issue = can(me, "invoice.issue");
+  // [MÜŞTERİ 10b.18] Kesilmiş faturayı WhatsApp'la paylaş (süreli, salt-okunur PDF bağlantısı; resmi e-Fatura belgesi entegratörden gider)
+  const shareable = inv.status === "SENT" && !!inv.invoiceNo && inv.direction === "GIDEN";
+  const [shareLink, shareLogs, company] = shareable ? await Promise.all([
+    appBaseUrl().then(async (b) => `${b}/belge/${await docShareToken("fatura", inv.id, 30)}`),
+    db.docSendLog.findMany({ where: { refType: "Invoice", refId: inv.id }, orderBy: { createdAt: "desc" }, take: 10 }),
+    getSetting<string>("companyName", "Firma"),
+  ]) : [null, [], ""];
   return (
     <>
       <PageHead title={draft ? "Taslak fatura" : `Fatura ${inv.invoiceNo ?? ""}`} sub={<>{inv.buyerName} · <span className={`badge ${INVOICE_BADGE[inv.status]}`}>{INVOICE_STATUS[inv.status]}</span>{inv.environment === "TEST" ? <> <span className="badge b-POSTPONED">TEST</span></> : null}{kind ? ` · ${INVOICE_KIND[kind]}` : ""}</>}>
@@ -182,6 +194,13 @@ export default async function FaturaDetay({ params }: { params: Promise<{ id: st
                 <label className="f wide">Açıklama<input name="note" defaultValue={inv.objectionNote ?? ""} placeholder="Alıcının itirazı ve sonucu" /></label>
                 <div className="wide"><Submit>İtirazı kaydet</Submit></div>
               </form>
+            </Card>
+          ) : null}
+          {shareable && shareLink ? (
+            <Card title="WhatsApp ile paylaş">
+              <DocWhatsApp phone={inv.customer?.phone ?? null} text={`Merhaba ${inv.buyerName}, ${company} faturanız (${inv.invoiceNo}): ${shareLink}`} log={logInvoiceWhatsApp.bind(null, inv.id)} />
+              <p className="small muted">Bağlantı 30 gün geçerlidir; yalnız bu faturanın çıktısını gösterir.</p>
+              {shareLogs.length ? <div className="small">{shareLogs.map((l) => <div key={l.id}>{l.createdAt.toLocaleString("tr-TR", { timeZone: "Europe/Istanbul" })} · {l.to ?? "—"} · {SEND_STATUS[l.status] ?? l.status}</div>)}</div> : null}
             </Card>
           ) : null}
           {inv.status === "CANCELLED" && inv.cancelledAt ? <p className="small muted">İptal: {fmtDate(inv.cancelledAt)}</p> : null}

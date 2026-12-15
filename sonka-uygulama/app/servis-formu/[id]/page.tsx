@@ -6,6 +6,7 @@ import { companyInfo } from "@/lib/quoteData";
 import { canSee } from "@/lib/wo";
 import { addressLine } from "@/components/address";
 import { PrintButton } from "./print";
+import { COST_TYPE, PRIORITY, REQUEST_TYPE, costTotals } from "@/lib/service-core";
 
 /** Yazdırılabilir servis formu (02-is-emirleri.md: /servis-formu/<id>) */
 export default async function ServisFormu({ params }: { params: Promise<{ id: string }> }) {
@@ -18,6 +19,9 @@ export default async function ServisFormu({ params }: { params: Promise<{ id: st
   if (!wo || !canSee(u, wo, { printForm: true })) notFound();
   const co = await companyInfo();
   const paid = wo.payments.reduce((s, p) => s + n(p.amount), 0);
+  const sub = costTotals(wo.items);
+  const hm = (v: Date | null) => (v ? v.toLocaleTimeString("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit" }) : "");
+  const dev = wo.customerDevice;
   const rows = [...wo.items, ...Array(Math.max(0, 5 - wo.items.length)).fill(null)];
   return (
     <div className="sf">
@@ -29,8 +33,11 @@ export default async function ServisFormu({ params }: { params: Promise<{ id: st
       <table className="info"><tbody>
         <tr><th>Müşteri</th><td>{wo.customer.name}</td><th>Telefon</th><td>{showPhone(wo.customer.phone)}</td></tr>
         <tr><th>Adres</th><td colSpan={3}>{addressLine(wo.address ?? (wo.addressSnapshot as never))}</td></tr>
-        <tr><th>Cihaz</th><td>{wo.customerDevice ? `${wo.customerDevice.label}${wo.customerDevice.serialNo ? " · " + wo.customerDevice.serialNo : ""}` : ""}</td><th>Hizmet</th><td>{wo.service.name}</td></tr>
+        <tr><th>Cihaz</th><td>{dev ? `${[dev.label, dev.brand, dev.model].filter(Boolean).join(" ")}${dev.serialNo ? " · " + dev.serialNo : ""}${dev.warrantyEnd ? ` · garanti ${d(dev.warrantyEnd)}` : ""}` : ""}</td><th>Hizmet</th><td>{wo.service.name}</td></tr>
+        <tr><th>Talep türü</th><td>{REQUEST_TYPE[wo.requestType] ?? wo.requestType} · {PRIORITY[wo.priority]} öncelik</td><th>Randevu</th><td>{wo.appointmentAt ? `${d(wo.appointmentAt)} ${hm(wo.appointmentAt)}${wo.appointmentEnd ? `–${hm(wo.appointmentEnd)}` : ""}` : ""}</td></tr>
+        <tr><th>Başlama</th><td>{wo.startedAt ? `${d(wo.startedAt)} ${hm(wo.startedAt)}` : ""}</td><th>Bitiş</th><td>{wo.doneAt ? `${d(wo.doneAt)} ${hm(wo.doneAt)}` : ""}</td></tr>
         <tr><th>Müşteri grubu</th><td>{wo.partner?.name ?? co.name}</td><th>Teknisyen</th><td>{wo.technician?.name ?? ""}</td></tr>
+        {wo.diagnosis ? <tr><th>Tespit</th><td colSpan={3}>{wo.diagnosis}</td></tr> : null}
         {wo.receivedAt || wo.faultText || wo.accessories || wo.underWarranty ? <>
           <tr><th>Geliş</th><td>{d(wo.receivedAt)}{wo.receivedFrom ? ` · ${wo.receivedFrom}` : ""}</td><th>Garanti</th><td>{wo.underWarranty ? "Garanti kapsamında" : "Garanti dışı"}</td></tr>
           <tr><th>Bildirilen arıza</th><td colSpan={3}>{wo.faultText ?? ""}</td></tr>
@@ -40,19 +47,20 @@ export default async function ServisFormu({ params }: { params: Promise<{ id: st
       </tbody></table>
       <h3>YAPILAN İŞLEMLER VE KULLANILAN MALZEMELER</h3>
       <table className="items">
-        <thead><tr><th>#</th><th>Ürün / Hizmet</th><th>Miktar</th><th>Birim fiyat</th><th>Tutar</th></tr></thead>
-        <tbody>{rows.map((i, k) => i ? <tr key={k}><td>{k + 1}</td><td>{i.name}</td><td>{qty(i.quantity)}</td><td>{tl(i.unitPrice)}</td><td>{tl(n(i.unitPrice) * n(i.quantity))}</td></tr> : <tr key={k}><td>{k + 1}</td><td>&nbsp;</td><td></td><td></td><td></td></tr>)}</tbody>
+        <thead><tr><th>#</th><th>Ürün / Hizmet</th><th>Tür</th><th>Miktar</th><th>Birim fiyat</th><th>Tutar</th></tr></thead>
+        <tbody>{rows.map((i, k) => i ? <tr key={k}><td>{k + 1}</td><td>{i.name}{i.warranty ? " (garanti)" : ""}</td><td>{COST_TYPE[i.costType ?? (i.kind === "PRODUCT" ? "PARCA" : "DIGER")]}</td><td>{qty(i.quantity)}</td><td>{tl(i.unitPrice)}</td><td>{tl(n(i.unitPrice) * n(i.quantity))}</td></tr> : <tr key={k}><td>{k + 1}</td><td>&nbsp;</td><td></td><td></td><td></td><td></td></tr>)}</tbody>
         <tfoot>
-          <tr><th colSpan={4}>TOPLAM</th><td>{tl(wo.totalAmount)}</td></tr>
-          <tr><th colSpan={4}>Tahsil edilen</th><td>{tl(paid)}</td></tr>
-          <tr><th colSpan={4}>Kalan</th><td>{tl(n(wo.totalAmount) - paid)}</td></tr>
+          {(["PARCA", "ISCILIK", "ULASIM", "DIGER"] as const).filter((k) => sub[k]).map((k) => <tr key={k}><th colSpan={5}>{COST_TYPE[k]}</th><td>{tl(sub[k])}</td></tr>)}
+          <tr><th colSpan={5}>TOPLAM</th><td>{tl(wo.totalAmount)}</td></tr>
+          <tr><th colSpan={5}>Tahsil edilen</th><td>{tl(paid)}</td></tr>
+          <tr><th colSpan={5}>Kalan</th><td>{tl(n(wo.totalAmount) - paid)}</td></tr>
         </tfoot>
       </table>
       <div className="box"><b>Teknisyen notu:</b> {wo.closeNote ?? ""}</div>
       <p className="small">Yukarıda belirtilen işlemler yapılmış, cihaz çalışır durumda teslim edilmiştir. Müşteri, cihazı kontrol ederek teslim almıştır.</p>
       <div className="sign">
         <div><b>TESLİM EDEN (Teknisyen)</b><div>Ad Soyad: {wo.technician?.name ?? ""}</div><div>Tarih:</div><div>İmza:</div></div>
-        <div><b>TESLİM ALAN (Müşteri)</b><div>Ad Soyad:</div><div>Tarih:</div><div>İmza:</div></div>
+        <div><b>TESLİM ALAN (Müşteri)</b><div>Ad Soyad: {wo.signedName ?? ""}</div><div>Tarih: {wo.signedAt ? `${d(wo.signedAt)} ${hm(wo.signedAt)}` : ""}</div><div>İmza: {wo.signatureUrl ? <img src={wo.signatureUrl} alt="Müşteri imzası" style={{ maxHeight: 70, verticalAlign: "middle" }} /> : null}</div></div>
       </div>
     </div>
   );

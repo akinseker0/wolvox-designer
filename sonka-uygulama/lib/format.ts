@@ -104,3 +104,15 @@ export function money(v: Num, currency?: string | null): string {
   if (c === "TRY") return tl(v);
   return (CUR_SIGN[c] ?? c + " ") + n(v).toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
+
+/** datetime-local alanı için İstanbul saatiyle "YYYY-MM-DDTHH:MM" */
+export function localInput(v: Date | null | undefined): string {
+  if (!v) return "";
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(v).map((x) => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
+}
+/** İstanbul saatiyle "HH:MM" */
+export function hhmm(v: Date | null | undefined): string {
+  if (!v) return "";
+  return new Intl.DateTimeFormat("tr-TR", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(v);
+}

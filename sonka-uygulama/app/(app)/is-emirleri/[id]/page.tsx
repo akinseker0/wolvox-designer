@@ -22,7 +22,13 @@ import {
   addWorkOrderItem, assignWorkOrder, collectReceivable, completeWorkOrder, deleteWorkOrder, deleteWorkOrderPhoto, markPartnerCollected,
   markWorkDone, removeWorkOrderFees, removeWorkOrderItem, reopenWorkOrder, returnWorkOrderToCenter, saveWorkOrderLocation, setInvoiceRequired,
   setPaymentPromise, setWorkOrderLayout, setWorkOrderStatus, updateWorkOrderFees, updateWorkOrderItem, uploadWorkOrderPhoto,
+  startWork, saveDiagnosis, saveSignature, clearSignature, setItemWarranty, logWorkOrderWhatsApp,
 } from "@/app/actions/workorders";
+import { COST_TYPE, PRIORITY, PRIORITY_BADGE, REQUEST_TYPE, costTotals, warrantyDays } from "@/lib/service-core";
+import { SignaturePad } from "@/components/signature-pad";
+import { DocWhatsApp } from "@/components/doc-whatsapp";
+import { docShareToken, SEND_STATUS } from "@/lib/docSend";
+import { appBaseUrl } from "@/lib/pay/core";
 
 type Addr = { city?: string | null; district?: string | null; lat?: number | null; lng?: number | null } & Record<string, unknown>;
 
@@ -35,7 +41,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
     where: { id },
     include: {
       customer: { include: { partner: true, notes: { orderBy: { createdAt: "desc" }, include: { author: true } } } },
-      address: true, customerDevice: true, service: true, technician: true, seller: true, createdBy: true, partner: true,
+      address: true, customerDevice: true, service: true, maintenanceContract: { select: { id: true, contractNo: true, title: true } }, technician: true, seller: true, createdBy: true, partner: true,
       receivedBy: { select: { name: true } }, deliveredBy: { select: { name: true } },
       items: { orderBy: { id: "asc" } }, photos: { orderBy: { createdAt: "asc" } },
       payments: { orderBy: { createdAt: "asc" }, include: { createdBy: true } },
@@ -45,7 +51,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
   });
   if (!wo || !canSee(u, wo)) notFound();
   const canDial = can(u, "pbx.clickToCall") && (await db.pbxSetting.count({ where: { isActive: true } })) > 0;
-  const [company, target, others, services, products, techs, sel, posDevices, banks, uploaderNames] = await Promise.all([
+  const [company, target, others, services, products, techs, sel, posDevices, banks, uploaderNames, maxPhotos, sendLogs, base] = await Promise.all([
     getSetting<string>("companyName", "Firma"),
     wo.targetAddressId ? db.customerAddress.findUnique({ where: { id: wo.targetAddressId } }) : null,
     db.workOrder.findMany({ where: { customerId: wo.customerId, id: { not: wo.id } }, orderBy: { createdAt: "desc" }, take: 10, include: { service: true } }),
@@ -55,7 +61,19 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
     db.posDevice.findMany({ orderBy: { name: "asc" } }),
     db.bankAccount.findMany({ where: { kind: { not: "KREDI_KARTI" } }, orderBy: { name: "asc" } }),
     db.user.findMany({ where: { id: { in: [...new Set(wo.photos.map((p) => p.uploadedById))] } }, select: { id: true, name: true } }),
+    getSetting<number>("woMaxPhotos", 4),
+    db.docSendLog.findMany({ where: { refType: "WorkOrder", refId: wo.id }, orderBy: { createdAt: "desc" }, take: 10 }),
+    appBaseUrl(),
   ]);
+  const photoMax = Math.min(20, Math.max(1, Number(maxPhotos) || 4));
+  const dev = wo.customerDevice;
+  const wDays = warrantyDays(dev?.warrantyEnd);
+  const sub = costTotals(wo.items);
+  const canWork = open0(wo.status) && (isOwnOpen(u, wo) || can(u, "workorders.edit"));
+  const canSign = wo.status !== "CANCELLED" && wo.status !== "COMPLETED" && (isOwnOpen(u, wo) || can(u, "workorders.edit") || (wo.technicianId === u.id && wo.status === "DONE"));
+  const hm = (v: Date | null) => (v ? v.toLocaleTimeString("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit" }) : "");
+  const shareLink = `${base}/belge/${await docShareToken("servis", wo.id, 30)}`;
+  const shareText = `Merhaba ${wo.customer.name}, ${company} servis formunuz (iş no ${wo.orderNo}): ${shareLink}`;
   const addr = (wo.address ?? (wo.addressSnapshot as Addr | null)) as Addr | null;
   const open = OPEN.includes(wo.status);
   const closed = wo.status === "DONE" || wo.status === "COMPLETED";
@@ -108,7 +126,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
             <div>Telefon</div><div>{wo.customer.phone ? <a href={`tel:0${wo.customer.phone}`}>{showPhone(wo.customer.phone)}</a> : "—"}</div>
             <div>Adres</div><div>{addressLine(addr as never)}{addr && "addressNote" in addr && addr.addressNote ? <div className="small muted">{String(addr.addressNote)}</div> : null}</div>
             {target ? <><div>Yeni montaj adresi</div><div><Badge kind="CANCELLED">Nakil</Badge> {addressLine(target)} · <a target="_blank" rel="noreferrer" href={target.lat && target.lng ? `https://www.google.com/maps/dir/?api=1&destination=${target.lat},${target.lng}` : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addressLine(target))}`}>Yeni adrese yol tarifi</a></div></> : null}
-            <div>Cihaz</div><div>{wo.customerDevice ? `${wo.customerDevice.label}${wo.customerDevice.serialNo ? " · " + wo.customerDevice.serialNo : ""}` : "—"}</div>
+            <div>Cihaz</div><div>{dev ? <>{can(u, "customers.view") ? <Link href={`/musteriler/cihaz/${dev.id}`}>{dev.label}</Link> : dev.label}{[dev.brand, dev.model].filter(Boolean).length ? ` · ${[dev.brand, dev.model].filter(Boolean).join(" ")}` : ""}{dev.serialNo ? ` · ${dev.serialNo}` : ""}{wDays != null ? <> <Badge kind={wDays >= 0 ? "COMPLETED" : undefined}>{wDays >= 0 ? `Garantide · ${wDays} gün` : `Garanti bitti · ${d(dev.warrantyEnd)}`}</Badge></> : null}</> : "—"}</div>
           </div>
           <div className="actions" style={{ marginTop: 10 }}>
             <a className="btn" target="_blank" rel="noreferrer" href={mapUrl}>{addr?.lat ? "Yol tarifi" : "Haritada aç"}</a>
@@ -129,12 +147,16 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
 
         <Card title="İş detayları">
           <div className="kv">
+            <div>Talep türü</div><div>{REQUEST_TYPE[wo.requestType] ?? wo.requestType} · <Badge kind={PRIORITY_BADGE[wo.priority] || undefined}>{PRIORITY[wo.priority]} öncelik</Badge>{wo.underWarranty ? <> <Badge kind="COMPLETED">Garanti kapsamında</Badge></> : null}</div>
             <div>İş açıklaması</div><div>{wo.description ?? "—"}</div>
+            {wo.faultText ? <><div>Bildirilen arıza</div><div>{wo.faultText}</div></> : null}
+            {wo.maintenanceContract ? <><div>Bakım sözleşmesi</div><div>{can(u, "maintenance.manage") ? <Link href={`/periyodik-bakim/sozlesmeler/${wo.maintenanceContract.id}`}>{wo.maintenanceContract.contractNo}</Link> : wo.maintenanceContract.contractNo}{wo.maintenanceContract.title ? ` · ${wo.maintenanceContract.title}` : ""}</div></> : null}
             <div>Teknisyen</div><div>{wo.technician?.name ?? "Atanmamış (merkez)"}</div>
             <div>Satıcı</div><div>{wo.seller ? `${wo.seller.name}${wo.sellerFee ? ` · prim ${tl(wo.sellerFee)}` : ""}` : "—"}</div>
             <div>Kaydı açan</div><div>{wo.createdBy.name} · {d(wo.createdAt)}</div>
-            <div>Planlanan</div><div>{d(wo.scheduledAt)}</div>
-            <div>İşi bitirdi</div><div>{dt(wo.doneAt)}</div>
+            <div>Planlanan</div><div>{d(wo.scheduledAt)}{wo.appointmentAt ? ` · randevu ${hm(wo.appointmentAt)}${wo.appointmentEnd ? `–${hm(wo.appointmentEnd)}` : ""}` : ""}</div>
+            <div>İşe başladı</div><div>{wo.startedAt ? dt(wo.startedAt) : "—"}{canWork ? <form action={startWork} className="inline" style={{ display: "inline-flex", marginLeft: 8 }}><input type="hidden" name="id" value={wo.id} />{wo.startedAt ? <input type="hidden" name="undo" value="1" /> : null}<Submit className="sm">{wo.startedAt ? "Geri al" : "İşe başladım"}</Submit></form> : null}</div>
+            <div>İşi bitirdi</div><div>{dt(wo.doneAt)}{wo.startedAt && wo.doneAt ? <span className="small muted"> · süre {dur(wo.startedAt, wo.doneAt)}</span> : null}</div>
             {wo.closeNote ? <><div>Teknisyen notu</div><div>{wo.closeNote}</div></> : null}
             {wo.notes ? <><div>Notlar</div><div>{wo.notes}</div></> : null}
           </div>
@@ -145,6 +167,18 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
           </div>
         </Card>
       </div>
+
+      {wo.diagnosis || canWork ? (
+        <Card title="Tespit (arıza teşhisi)">
+          {canWork ? (
+            <form action={saveDiagnosis} className="form-grid">
+              <input type="hidden" name="id" value={wo.id} />
+              <label className="f wide"><textarea name="diagnosis" defaultValue={wo.diagnosis ?? ""} placeholder="Ör. membran tıkalı, pompa basıncı düşük" /></label>
+              <div className="wide"><Submit className="sm">Tespiti kaydet</Submit></div>
+            </form>
+          ) : <p>{wo.diagnosis}</p>}
+        </Card>
+      ) : null}
 
       {/* ───── Atölye servisi: kabul, dış servis, teslim (Wolvox SERVIS) ───── */}
       <ServiceSection wo={wo} u={u} />
@@ -230,11 +264,13 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
       <Card title="İş kalemleri">
         {closed ? <div className="warnbox small">Kapanmış işte kalem ekleme/düzeltme/kaldırma "düzeltme" olarak iş geçmişine yazılır; tutar farkı müşteri alacağına yansır, ürünler teknisyenin aracından düşer/geri döner; teknisyen hakedişi değişmez.</div> : null}
         {wo.items.length === 0 ? <Empty>Kalem yok.</Empty> : (
-          <Table head={["Ürün / Hizmet", "Tür", "Birim fiyat", "Miktar", "Toplam", ""]} foot={<>Genel toplam: <b>{tl(total)}</b></>}>
+          <Table head={["Ürün / Hizmet", "Tür", "Birim fiyat", "Miktar", "Toplam", ""]} foot={<>{(["PARCA", "ISCILIK", "ULASIM", "DIGER"] as const).filter((k) => sub[k]).map((k) => <span key={k} className="small muted">{COST_TYPE[k]}: {tl(sub[k])} · </span>)}Genel toplam: <b>{tl(total)}</b></>}>
             {wo.items.map((i) => (
               <tr key={i.id}>
-                <td>{i.name}{i.fromSale ? <span className="small muted"> · satıştan</span> : null}</td>
-                <td>{i.kind === "PRODUCT" ? "Ürün" : "Hizmet"}</td>
+                <td>{i.name}{i.fromSale ? <span className="small muted"> · satıştan</span> : null}{i.warranty ? <> <Badge kind="COMPLETED">Garantili{i.listPrice ? ` · liste ${tl(i.listPrice)}` : ""}</Badge></> : null}
+                  {itemsEditable && !i.fromSale ? <form action={setItemWarranty} style={{ display: "inline" }}><input type="hidden" name="id" value={i.id} /><input type="hidden" name="on" value={i.warranty ? "0" : "1"} /> <Submit className="sm">{i.warranty ? "Garantiyi kaldır" : "Garantili (ücretsiz)"}</Submit></form> : null}
+                </td>
+                <td>{COST_TYPE[i.costType ?? (i.kind === "PRODUCT" ? "PARCA" : "DIGER")]}</td>
                 {itemsEditable && !i.fromSale ? (
                   <>
                     <td colSpan={3}>
@@ -272,7 +308,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
       </Card>
 
       {/* ───── Fotoğraflar ───── */}
-      <Card title={`Fotoğraflar (${wo.photos.length}/4)`}>
+      <Card title={`Fotoğraflar (${wo.photos.length}/${photoMax})`}>
         <div className="photos">
           {wo.photos.map((p) => (
             <figure key={p.id}>
@@ -282,7 +318,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
             </figure>
           ))}
         </div>
-        {wo.photos.length < 4 && !["CANCELLED", "COMPLETED"].includes(wo.status) && (own || can(u, "workorders.edit")) ? (
+        {wo.photos.length < photoMax && !["CANCELLED", "COMPLETED"].includes(wo.status) && (own || can(u, "workorders.edit")) ? (
           <form action={uploadWorkOrderPhoto} className="inline" style={{ marginTop: 10 }}>
             <input type="hidden" name="workOrderId" value={wo.id} />
             <label className="f">Fotoğraf türü<select name="type" defaultValue={wo.service.maintenanceMonths ? "FILTER" : "INSTALL"}>{Object.entries(PHOTO_TYPE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
@@ -291,6 +327,35 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
           </form>
         ) : null}
       </Card>
+
+      {/* ───── Müşteri imzası ve servis formu paylaşımı ───── */}
+      <div className="grid g2">
+        <Card title="Müşteri imzası">
+          {wo.signatureUrl ? (
+            <>
+              <img src={wo.signatureUrl} alt="Müşteri imzası" style={{ maxWidth: "100%", maxHeight: 140, background: "#fff", border: "1px solid var(--line, #ddd)", borderRadius: 6 }} />
+              <div className="small">{wo.signedName} · {dt(wo.signedAt)}</div>
+              {can(u, "workorders.edit") && wo.status !== "COMPLETED" ? <form action={clearSignature} style={{ marginTop: 6 }}><input type="hidden" name="id" value={wo.id} /><Submit className="sm danger" confirm="İmza silinsin mi?">İmzayı sil</Submit></form> : null}
+            </>
+          ) : canSign ? (
+            <form action={saveSignature} className="form-grid">
+              <input type="hidden" name="id" value={wo.id} />
+              <label className="f wide">İmzalayanın adı soyadı<input name="signedName" required minLength={2} maxLength={120} defaultValue={wo.customer.name} /></label>
+              <div className="wide"><SignaturePad /></div>
+              <div className="wide"><Submit className="primary">İmzayı kaydet</Submit></div>
+            </form>
+          ) : <Empty>İmza alınmadı.</Empty>}
+        </Card>
+        <Card title="Servis formunu paylaş">
+          <div className="actions" style={{ marginBottom: 8 }}>
+            <a className="btn" href={`/servis-pdf/${wo.id}/indir`}>PDF indir</a>
+            <a className="btn" href={`/servis-pdf/${wo.id}/indir?goster=1`} target="_blank" rel="noreferrer">PDF'i aç</a>
+          </div>
+          <DocWhatsApp phone={wo.customer.phone} text={shareText} log={logWorkOrderWhatsApp.bind(null, wo.id)} />
+          <p className="small muted">Bağlantı 30 gün geçerlidir; giriş istemez, yalnız bu servis formunu gösterir.</p>
+          {sendLogs.length ? <div className="small" style={{ marginTop: 6 }}>{sendLogs.map((l) => <div key={l.id}>{dt(l.createdAt)} · {l.channel === "WHATSAPP" ? "WhatsApp" : "E-posta"} · {l.to ?? "—"} · {SEND_STATUS[l.status] ?? l.status}</div>)}</div> : null}
+        </Card>
+      </div>
 
       {/* ───── Hakediş ───── */}
       {wo.status === "COMPLETED" && (can(u, "workorders.complete", "earnings.all") || wo.earnings.some((e) => e.userId === u.id)) ? (
@@ -457,4 +522,10 @@ function FeeForm({ action, woId, services, sellers, defaultServiceId, defaultSel
       <div style={{ marginTop: 10 }}><Submit className="primary">{submit}</Submit></div>
     </form>
   );
+}
+
+const open0 = (st: string) => ["CENTER", "ASSIGNED", "POSTPONED"].includes(st);
+function dur(a: Date, b: Date) {
+  const m = Math.max(0, Math.round((+b - +a) / 60000));
+  return m >= 60 ? `${Math.floor(m / 60)} sa ${m % 60} dk` : `${m} dk`;
 }

@@ -9,8 +9,10 @@ import { cashMove, centerCashboxId, salePaid, techCashboxId, woEvent, woPaid } f
 import { canSee, EVENT, isOwnOpen, OPEN, scheduleMaintenance } from "./wo";
 import { saveUpload } from "./upload";
 import { audit } from "./audit";
+import { getSetting } from "./settings";
+import { signatureFile } from "./signature";
 
-export const MAX_PHOTOS = 4;
+export const MAX_PHOTOS = 4; // varsayılan; Ayarlar'dan (woMaxPhotos) değişir
 
 /**
  * İşi bitir (03-teknisyen-saha.md): nakit teknisyen kasasına, kalan için ödeme şekli, konum, nakil.
@@ -51,15 +53,24 @@ export async function finishWork(me: CurrentUser, fd: FormData): Promise<{ order
   const files = fd.getAll("photo").filter((f): f is File => typeof f !== "string" && f.size > 0);
   const existing = await db.workOrderPhoto.count({ where: { workOrderId: id } });
   if (existing + files.length < 1) throw new UserError("İşi bitirmek için en az 1 fotoğraf ekleyin");
-  if (existing + files.length > MAX_PHOTOS) throw new UserError(`En fazla ${MAX_PHOTOS} fotoğraf eklenebilir`);
+  const maxPhotos = Math.min(20, Math.max(1, Math.floor(Number(await getSetting<number>("woMaxPhotos", MAX_PHOTOS)) || MAX_PHOTOS)));
+  if (existing + files.length > maxPhotos) throw new UserError(`En fazla ${maxPhotos} fotoğraf eklenebilir`);
   if (files.length) {
-    const type = (["INSTALL", "MOUNT", "FILTER", "OTHER"].includes(str(fd, "photoType")) ? str(fd, "photoType") : "OTHER") as PhotoType;
+    const type = (["INSTALL", "MOUNT", "FILTER", "OTHER", "BEFORE", "AFTER"].includes(str(fd, "photoType")) ? str(fd, "photoType") : "OTHER") as PhotoType;
     for (const f of files) {
       const url = await saveUpload(f, "is-emri").catch((e: Error) => { throw new UserError(e.message); });
       await db.workOrderPhoto.create({ data: { workOrderId: id, type, url, uploadedById: me.id } });
     }
     await db.$transaction((tx) => woEvent(tx, id, me.id, EVENT.PHOTO, `${files.length} fotoğraf eklendi`));
   }
+  // [MÜŞTERİ 10b.17] işi bitirirken alınan müşteri imzası (saha ekranında internetsiz sıraya girer)
+  const sigRaw = str(fd, "signature");
+  const signedName = str(fd, "signedName").trim().slice(0, 120);
+  if (sigRaw && signedName.length < 2) throw new UserError("İmzalayanın adını yazın");
+  const sig = sigRaw ? { signatureUrl: await signatureFile(sigRaw), signedName, signedAt: new Date() } : {};
+  // [10b.8] saha ekranında "İşe başladım" internetsizken telefonda tutulur, kapatmayla gelir
+  const st = str(fd, "startedAt") ? new Date(str(fd, "startedAt")) : null;
+  const startedAt = !wo.startedAt && st && !isNaN(+st) && st <= new Date() && Date.now() - +st < 7 * 86400000 ? st : undefined;
   const gpsLat = optNum(fd, "gpsLat"), gpsLng = optNum(fd, "gpsLng"), gpsAccuracy = optNum(fd, "gpsAccuracy");
   await db.$transaction(async (tx) => {
     const cashboxId = cash > 0 ? (wo.technicianId ? await techCashboxId(tx, wo.technicianId) : await centerCashboxId(tx)) : null;
@@ -74,7 +85,7 @@ export async function finishWork(me: CurrentUser, fd: FormData): Promise<{ order
     }
     await tx.workOrder.update({
       where: { id },
-      data: { status: "DONE", doneAt: new Date(), remainderMethod, closeNote: optStr(fd, "closeNote"), gpsLat, gpsLng, gpsAccuracy, technicianId: wo.technicianId ?? (can(me, "staff.technician") ? me.id : null) },
+      data: { status: "DONE", doneAt: new Date(), remainderMethod, closeNote: optStr(fd, "closeNote"), ...(optStr(fd, "diagnosis") ? { diagnosis: optStr(fd, "diagnosis")!.slice(0, 4000) } : {}), ...sig, ...(startedAt ? { startedAt } : {}), gpsLat, gpsLng, gpsAccuracy, technicianId: wo.technicianId ?? (can(me, "staff.technician") ? me.id : null) },
     });
     if (gpsLat && gpsLng && fd.get("saveToCustomer") === "on" && wo.addressId) {
       await tx.customerAddress.update({ where: { id: wo.addressId }, data: { lat: gpsLat, lng: gpsLng, geoPrecision: "EXACT", geoSource: "TECHNICIAN" } });
@@ -86,6 +97,7 @@ export async function finishWork(me: CurrentUser, fd: FormData): Promise<{ order
     }
     await scheduleMaintenance(tx, id);
     const parts = [woCash > 0 ? `Nakit ${tl(woCash)} alındı` : null, saleCash > 0 && sale ? `Satış #${sale.saleNo} için nakit ${tl(saleCash)} alındı` : null, rest > 0.009 ? `Kalan ${tl(rest)} · ${partnerJob ? "partner tahsil edecek" : { TRANSFER: "Havale", CARD: "Kredi kartı", OPEN: "Açık hesap" }[remainderMethod!]}` : null];
+    if (sigRaw) await woEvent(tx, id, me.id, EVENT.SIGNED, signedName);
     await woEvent(tx, id, me.id, EVENT.DONE, parts.filter(Boolean).join(" · ") || null);
   });
   await audit(me, "UPDATE", "WorkOrder", { entityId: id, label: `#${wo.orderNo} iş bitirildi`, customerId: wo.customerId, changes: [{ field: "status", label: "Durum", before: wo.status, after: "DONE" }, ...(cash > 0 ? [{ field: "cash", label: "Alınan nakit", before: null, after: tl(cash) }] : [])] });

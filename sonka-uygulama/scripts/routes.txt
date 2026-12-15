@@ -269,3 +269,15 @@
 /irsaliye/araclar
 /urunler/fiyat-listeleri
 /urunler/fiyat-listeleri?customerId=:customer
+/musteriler/cihazlar
+/musteriler/cihazlar?tur=filtre&gun=60
+/musteriler/cihazlar?tur=garanti&gun=365&gecmis=1
+/musteriler/cihazlar/disa-aktar?tur=filtre
+/periyodik-bakim/sozlesmeler
+/periyodik-bakim/sozlesmeler?durum=AKTIF
+/periyodik-bakim/sozlesmeler/yeni
+/periyodik-bakim/sozlesmeler/yeni?customerId=:customer
+/periyodik-bakim/sozlesmeler/yok
+/is-emirleri/geciken
+/is-emirleri/yeni?customerId=:customer&tur=ARIZA
+/musteriler/cihaz/yok

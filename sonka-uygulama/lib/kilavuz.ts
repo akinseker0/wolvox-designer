@@ -44,7 +44,7 @@ export const GUIDE: GuideTopic[] = [
     ],
   },
   {
-    slug: "musteriler", title: "Müşteriler", summary: "Müşteri arama, kayıt, kart, adresler, cihazlar ve harita", perms: ["customers.view"], routes: ["/musteriler"],
+    slug: "musteriler", title: "Müşteriler", summary: "Müşteri arama, kayıt, kart, adresler, cihazlar ve harita", perms: ["customers.view"], routes: ["/musteriler", "/musteriler/cihazlar"],
     sections: [
       { id: "arama", title: "Müşteri bulma", text: [
         "Müşteriler > Müşteriler sayfasında ad, telefon ya da adresle arayın; süzgeçlerle daraltın. Sonuçları Excel'e aktarabilirsiniz.",
@@ -60,6 +60,12 @@ export const GUIDE: GuideTopic[] = [
         "- Not ekle ile görüşme notu bırakın; not işlem geçmişine de düşer.",
         "- Adreslerden birini \"Ana adres\" yapabilir, haritada iğneyi elle düzeltebilirsiniz. \"Adresten bul\" konumu yeniden arar.",
         "- Cihaz eklerken seri no boş bırakılırsa otomatik verilir.",
+      ] },
+      { id: "cihaz", title: "Cihaz kartı ve filtre takibi", text: [
+        "Müşteri kartındaki Cihazlar kutusundan cihaz eklenir: tür (cihaz ya da su arıtma sistemi), marka, model, seri no, kurulum tarihi ve garanti süresi. 'Kartı aç' işaretliyse kayıttan sonra cihaz kartı açılır.",
+        "Cihaz kartında kapasite, özellikler, devreye alma tarihi, garanti başlangıcı ve bitişi, bakım periyodu, kurulu olduğu adres ve belgeler tutulur. Servis ve arıza geçmişi, bakım hatırlatmaları ve sözleşmeler kartta listelenir.",
+        "Parçalar (filtreler): her parçanın değişim periyodu ve son değişim tarihi girilir, sonraki değişim tarihi hesaplanır. 'Bugün değiştirildi' ile tarih ilerler. Üründe reçete varsa 'Ürün reçetesindeki parçaları ekle' tek seferde ekler. İşte o parçanın ürünü kullanılınca değişim tarihi kendiliğinden güncellenir.",
+        "Müşteriler > Cihaz ve garanti takibi: garantisi bitecek (ya da bitmiş) cihazlar ve değişimi yaklaşan filtreler, gün aralığıyla. Excel'e aktarılabilir.",
       ] },
       { id: "harita", title: "Müşteri haritası", text: [
         "Müşteriler > Müşteri haritası konumu bulunan müşterileri OpenStreetMap haritasında gösterir.",
@@ -104,6 +110,19 @@ export const GUIDE: GuideTopic[] = [
       ] },
       { id: "atama", title: "Atama ve toplu işlemler", text: [
         "Listede satırdan plan tarihi ve teknisyen atanır. Birden çok iş seçip toplu atayabilir ya da merkeze alabilirsiniz. Atanan teknisyene telefonuna bildirim gider.",
+      ] },
+      { id: "servis", title: "Talep türü, öncelik, randevu ve garanti", text: [
+        "Yeni iş emrinde talep türü (servis talebi, arıza, şikâyet, bakım, kurulum), öncelik (düşük, normal, yüksek, acil), randevu başlangıcı ve bitiş saati, bakım sözleşmesi ve garanti girilir. Randevu girilirse planlanan gün randevunun günü olur.",
+        "Cihaz seçilince garantisi devam ediyorsa yanında 'garantili' yazar. Müşteri kartından ya da cihaz kartından 'Arıza kaydı aç' / 'Bakım işi aç' ile cihaz ve tür dolu gelir.",
+        "İş Emirleri > Geciken: planlanan günü ya da randevusu geçmiş, açık işler.",
+        "İş ekranında 'İşe başla' başlama saatini yazar; iş bitince süre görünür. 'Tespit' kutusuna arızanın teşhisi yazılır, servis formunda çıkar.",
+      ] },
+      { id: "imza", title: "Müşteri imzası ve servis formu", text: [
+        "İş ekranındaki 'Müşteri imzası' kutusunda müşteri parmağıyla ya da fareyle imzalar, adı yazılır. İmza servis formunda ve PDF'te çıkar; yanlışsa silinip yeniden alınabilir.",
+        "'Servis formunu paylaş' kutusundan PDF indirilir ya da müşteriye WhatsApp ile 30 gün geçerli bir bağlantı gönderilir. Gönderimler kutunun altında listelenir.",
+        "Kalemler türüne göre (parça, işçilik, ulaşım, diğer) ara toplamla gösterilir. Hizmetin türü Ürünler > Hizmetler'de seçilir; hazır 'İşçilik' ve 'Ulaşım' hizmetleri vardır.",
+        "Garantili: kalemin yanındaki düğmeyle kalem garanti kapsamına alınır, müşteriye 0 TL yazılır, liste fiyatı saklanır; maliyeti Kâr / Zarar'da gider olarak düşülür.",
+        "İş başına en çok fotoğraf sayısı (önce / sonra) Ayarlar > Genel'den değiştirilir.",
       ] },
       { id: "kalemler", title: "Kalemler ve stok", text: [
         "İşe eklenen ürün teknisyenin araç deposundan düşer. Teknisyen değişirse ürün eskisine döner, yenisinden düşer; kalem silinirse depoya geri girer.",
@@ -292,7 +311,7 @@ export const GUIDE: GuideTopic[] = [
     ],
   },
   {
-    slug: "periyodik-bakim", title: "Periyodik bakım", summary: "Bakım hatırlatmaları, arama ve iş emrine çevirme", perms: ["maintenance.manage"], routes: ["/periyodik-bakim"],
+    slug: "periyodik-bakim", title: "Periyodik bakım", summary: "Bakım hatırlatmaları, bakım sözleşmeleri, arama ve iş emrine çevirme", perms: ["maintenance.manage"], routes: ["/periyodik-bakim", "/periyodik-bakim/sozlesmeler"],
     sections: [
       { id: "liste", title: "Bakım listesi", text: [
         "Periyodik Bakım sayfasında gelen ve geçmiş bakımlar listelenir. Satırda tarihi değiştirebilir, WhatsApp bakım mesajı gönderebilirsiniz.",
@@ -300,6 +319,12 @@ export const GUIDE: GuideTopic[] = [
       { id: "islem", title: "Bakımı sonuçlandırma", text: [
         "Müşteri kartındaki bakım kutusundan görüşme notu, \"Tekrar ara\" görevi, iş emrine dönüştürme (iş Merkez'e düşer) ya da kapatma yapılır.",
         "Listeye SMS ile her numaraya bir mesaj gider.",
+      ] },
+      { id: "sozlesme", title: "Bakım sözleşmeleri", text: [
+        "Periyodik Bakım > Bakım sözleşmeleri > Yeni: müşteri, başlangıç ve bitiş, bakım periyodu (ay), sözleşme bedeli, hizmet, sorumlu ve teknisyen, adres ve kapsadığı cihazlar girilir. Numara BS ile başlar.",
+        "Sözleşme bedeli başlangıç tarihinde müşterinin carisine borç yazılır; iptal edilirse cari hareketi kalkar.",
+        "Sözleşme, sonraki bakım tarihi için bakım hatırlatması açar. 'Bakım işi aç' ile iş emri açılır (açık işi varken ikincisi açılmaz). İş bitince sonraki bakım tarihi periyot kadar ilerler, bitiş tarihini geçerse durur.",
+        "Durum: aktif, askıda, bitti, iptal (iptal için neden yazılır). İş açılmamış sözleşme silinebilir. Müşteri kartında Bakım sözleşmeleri kutusunda listelenir.",
       ] },
     ],
   },

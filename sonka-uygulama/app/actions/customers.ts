@@ -12,6 +12,7 @@ import { audit, diff } from "@/lib/audit";
 import { attempt, done, fail, failKeep } from "@/lib/action";
 import { bool, normPhone, optNum, optStr, str, parseDate, num } from "@/lib/format";
 import { readAddress, readPlacePin } from "@/components/address";
+import { readDevice } from "@/lib/device";
 
 function customerFields(fd: FormData) {
   const group = str(fd, "partnerId");
@@ -122,10 +123,10 @@ export async function updateCustomer(fd: FormData) {
 export async function deleteCustomer(fd: FormData) {
   const me = await requirePerm("customers.delete");
   const id = str(fd, "id");
-  const c = await db.customer.findUnique({ where: { id }, include: { _count: { select: { workOrders: true, sales: true, rentals: true, projects: true, quotes: true, invoices: true, paymentLinks: true, accountMovements: true, externalServices: true, cheques: true, salesOrders: true, waybills: true } } } });
+  const c = await db.customer.findUnique({ where: { id }, include: { _count: { select: { workOrders: true, sales: true, rentals: true, projects: true, quotes: true, invoices: true, paymentLinks: true, accountMovements: true, externalServices: true, cheques: true, salesOrders: true, waybills: true, maintContracts: true } } } });
   if (!c || c.deletedAt) return fail("Müşteri bulunamadı");
   const k = c._count;
-  const why = [k.workOrders && `${k.workOrders} iş emri`, k.sales && `${k.sales} satış`, k.rentals && `${k.rentals} kiralama`, k.projects && `${k.projects} proje`, k.quotes && `${k.quotes} teklif`, k.invoices && `${k.invoices} fatura`, k.paymentLinks && `${k.paymentLinks} ödeme linki`, k.accountMovements && `${k.accountMovements} cari hareket`, k.externalServices && `${k.externalServices} dış servis`, k.cheques && `${k.cheques} çek / senet`, k.salesOrders && `${k.salesOrders} sipariş`, k.waybills && `${k.waybills} irsaliye`].filter(Boolean);
+  const why = [k.workOrders && `${k.workOrders} iş emri`, k.sales && `${k.sales} satış`, k.rentals && `${k.rentals} kiralama`, k.projects && `${k.projects} proje`, k.quotes && `${k.quotes} teklif`, k.invoices && `${k.invoices} fatura`, k.paymentLinks && `${k.paymentLinks} ödeme linki`, k.accountMovements && `${k.accountMovements} cari hareket`, k.externalServices && `${k.externalServices} dış servis`, k.cheques && `${k.cheques} çek / senet`, k.salesOrders && `${k.salesOrders} sipariş`, k.waybills && `${k.waybills} irsaliye`, k.maintContracts && `${k.maintContracts} bakım sözleşmesi`].filter(Boolean);
   if (why.length) return fail(`Bu müşterinin ${why.join(", ")} kaydı var; silinemez (kasa, belge ve hakediş bütünlüğü).`);
   await attempt(async () => {
     await db.$transaction([
@@ -203,10 +204,13 @@ export async function addCustomerDevice(fd: FormData) {
   if (!label) return fail("Cihaz adı yazın");
   let serialNo = optStr(fd, "serialNo");
   if (bool(fd, "autoSerial") || serialNo === "OTOMATIK") serialNo = generateDeviceSerial();
-  const product = await db.product.findFirst({ where: { name: label, deletedAt: null }, select: { id: true } });
-  const dev = await db.customerDevice.create({ data: { customerId, label, serialNo, productId: product?.id ?? null, addressId: optStr(fd, "addressId") } });
-  await audit(me, "CREATE", "CustomerDevice", { entityId: dev.id, label, customerId });
-  return done("Cihaz eklendi");
+  if (!(await db.customer.count({ where: { id: customerId, deletedAt: null } }))) return fail("Müşteri bulunamadı");
+  return attempt(async () => {
+    const product = await db.product.findFirst({ where: { name: label, deletedAt: null }, select: { id: true } });
+    const dev = await db.customerDevice.create({ data: { customerId, label, serialNo, productId: product?.id ?? null, ...(await readDevice(fd, customerId)) } });
+    await audit(me, "CREATE", "CustomerDevice", { entityId: dev.id, label, customerId });
+    return done("Cihaz eklendi", fd.get("openCard") === "on" ? `/musteriler/cihaz/${dev.id}` : undefined);
+  });
 }
 
 function generateDeviceSerial() {
@@ -223,7 +227,7 @@ export async function deleteCustomerDevice(fd: FormData) {
   if (used) await db.workOrder.updateMany({ where: { customerDeviceId: id }, data: { customerDeviceId: null } });
   await db.customerDevice.delete({ where: { id } });
   await audit(me, "DELETE", "CustomerDevice", { entityId: id, label: dev.label, customerId: dev.customerId });
-  return done("Cihaz silindi");
+  return done("Cihaz silindi", `/musteriler/${dev.customerId}#cihazlar`);
 }
 
 export async function updateCustomerAddress(fd: FormData) {

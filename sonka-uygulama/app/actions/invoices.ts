@@ -379,3 +379,12 @@ export async function saveObjection(fd: FormData) {
   });
   return done("İtiraz kaydedildi");
 }
+
+/** [MÜŞTERİ 10b.18] Fatura WhatsApp'ta hazır mesaj + süreli PDF bağlantısıyla açıldı: kaydedilir. */
+export async function logInvoiceWhatsApp(id: string, to: string | null) {
+  const me = await requirePerm("invoice.view", "invoice.draft", "invoice.issue");
+  const inv = await db.invoice.findUnique({ where: { id } });
+  if (!inv) return;
+  await db.docSendLog.create({ data: { refType: "Invoice", refId: inv.id, channel: "WHATSAPP", to: to ? to.replace(/\D/g, "").slice(0, 15) : null, status: "GONDERILDI", note: "WhatsApp'ta fatura bağlantısıyla açıldı", userId: me.id } });
+  await audit(me, "UPDATE", "Invoice", { entityId: inv.id, label: `Fatura ${inv.invoiceNo ?? inv.docNo ?? ""} · WhatsApp'la paylaşıldı`, customerId: inv.customerId ?? undefined });
+}
