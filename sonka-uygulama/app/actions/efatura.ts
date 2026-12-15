@@ -6,7 +6,7 @@ import { requirePerm } from "@/lib/auth";
 import { fail, done, attempt, UserError } from "@/lib/action";
 import { str, optStr } from "@/lib/format";
 import { audit } from "@/lib/audit";
-import { einvState, einvProvider, deliver, PROVIDER_FROM } from "@/lib/einvoice/manager";
+import { einvState, einvProvider, deliver, archiveEinv, PROVIDER_FROM } from "@/lib/einvoice/manager";
 import { EInvoiceError, safeMsg, type EinvKind } from "@/lib/einvoice/types";
 
 const plain = (e: unknown) => (e instanceof EInvoiceError ? e.message : e instanceof Error && e.name === "UserError" ? e.message : "Entegratörle bağlantıda beklenmeyen bir hata oldu");
@@ -43,6 +43,7 @@ export async function refreshInvoiceStatus(fd: FormData) {
       // Gönderim yanıtı kaybolmuş ama fatura entegratöre ulaşmışsa: gönderildi say.
       if (inv.einvStatus !== "GONDERILDI" && (q.state === "OK" || q.state === "WAIT")) Object.assign(data, { einvStatus: "GONDERILDI", errorMessage: null, einvSentAt: new Date() });
       await db.invoice.update({ where: { id }, data });
+      if (q.state === "OK") await archiveEinv(id);
       return `Durum: ${q.text || { OK: "Başarılı", WAIT: "İşleniyor", FAIL: "Başarısız", UNKNOWN: "Bilinmiyor" }[q.state]}`;
     } catch (e) { throw new UserError(`Durum sorulamadı: ${plain(e)}`); }
   });

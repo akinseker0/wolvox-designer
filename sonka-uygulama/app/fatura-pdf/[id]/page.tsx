@@ -1,11 +1,10 @@
 import { notFound } from "next/navigation";
 import { requirePerm } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { tl } from "@/lib/format";
-import { lineCalc } from "@/lib/quoteCalc";
+import { tl, money, n } from "@/lib/format";
 import { companyInfo } from "@/lib/quoteData";
-import { defaultTlIban } from "@/lib/bank";
-import { asLines, invTotals, INVOICE_TYPE, INVOICE_KIND } from "@/lib/invoice";
+import { invoiceLook } from "@/lib/bank";
+import { asLines, invTotals, discOf, INVOICE_TYPE, INVOICE_KIND } from "@/lib/invoice";
 import { PrintOnLoad } from "../../teklif-pdf/[id]/print";
 
 // Faturanın yazdırılabilir görünümü. Resmi e-Fatura / e-Arşiv belgesi değildir (resmi belge entegratörden "Resmi PDF" ile indirilir).
@@ -16,16 +15,20 @@ export default async function FaturaPdf({ params, searchParams }: { params: Prom
   const inv = await db.invoice.findUnique({ where: { id } });
   if (!inv) notFound();
   const lines = asLines(inv.lines);
-  const t = invTotals(lines);
+  const t = invTotals(lines, discOf(inv));
   const co = await companyInfo();
-  const iban = await defaultTlIban();
+  const look = await invoiceLook();
+  const cur = inv.currency || "TRY";
+  const m = (v: number) => money(v, cur);
+  const fx = cur !== "TRY" ? n(inv.fxRate) : 0;
+  const acc = look.accent ?? "#3c8dbc";
   return (
     <div className="qpdf">
       {sp.yazdir ? <PrintOnLoad /> : null}
       {inv.status === "DRAFT" || inv.environment === "TEST" ? <div className="qpdf-test">{inv.status === "DRAFT" ? "TASLAK · ÖNİZLEME" : "TEST · RESMİ DEĞİL"}</div> : null}
       <header className="qpdf-head">
         <div className="qpdf-co">
-          {co.logo ? <img src={co.logo} alt="" className="qpdf-logo" /> : null}
+          {look.logo && co.logo ? <img src={co.logo} alt="" className="qpdf-logo" /> : null}
           <div><b className="qpdf-coname">{co.name}</b>{co.address ? <div>{co.address}</div> : null}{co.tax ? <div>Vergi dairesi / no: {co.tax}</div> : null}</div>
         </div>
         <div className="qpdf-meta">
@@ -35,6 +38,7 @@ export default async function FaturaPdf({ params, searchParams }: { params: Prom
           <div>Tarih: {(inv.issuedAt ?? inv.createdAt).toLocaleDateString("tr-TR")}</div>
           <div>Tip: {INVOICE_TYPE[inv.type]}</div>
           {inv.type === "IADE" && inv.refInvoiceNo ? <div>İade edilen fatura: {inv.refInvoiceNo}{inv.refInvoiceDate ? ` · ${inv.refInvoiceDate.toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" })}` : ""}</div> : null}
+          {fx ? <div>Döviz kuru: 1 {cur} = {fx.toLocaleString("tr-TR", { maximumFractionDigits: 4 })} TL</div> : null}
           {inv.uuid ? <div className="small">ETTN: {inv.uuid}</div> : null}
         </div>
       </header>
@@ -44,25 +48,34 @@ export default async function FaturaPdf({ params, searchParams }: { params: Prom
         {inv.buyerTaxNo ? <div>{inv.buyerTaxNo.length === 11 ? "TC kimlik no" : "Vergi no"}: {inv.buyerTaxNo}{inv.buyerTaxOffice ? ` · ${inv.buyerTaxOffice}` : ""}</div> : null}
       </section>
       <table className="qpdf-table">
-        <thead><tr><th>Mal / hizmet</th><th className="r">Miktar</th><th className="r">Birim fiyat</th><th className="r">KDV %</th><th className="r">KDV</th><th className="r">Tutar</th></tr></thead>
-        <tbody>{lines.map((l, i) => { const c = lineCalc(l, false); return <tr key={i}><td>{l.name}</td><td className="r">{l.quantity.toLocaleString("tr-TR")}</td><td className="r">{tl(l.unitPrice)}</td><td className="r">{l.vatRate}</td><td className="r">{tl(c.vat)}</td><td className="r">{tl(c.gross)}</td></tr>; })}</tbody>
+        <thead><tr><th>Mal / hizmet</th><th className="r">Miktar</th><th className="r">Birim fiyat</th><th className="r">İnd.</th><th className="r">KDV %</th><th className="r">KDV</th><th className="r">Tutar</th></tr></thead>
+        <tbody>{lines.map((l, i) => {
+          const r = t.rows[i];
+          const sub = [l.exemptionCode ? `İstisna kodu ${l.exemptionCode}` : "", l.withholdingCode ? `Tevkifat ${l.withholdingCode}: ${m(r?.withholding ?? 0)}` : "", l.gtip ? `GTİP ${l.gtip}` : ""].filter(Boolean).join(" · ");
+          return <tr key={i}><td>{l.name}{sub ? <div className="qpdf-desc">{sub}</div> : null}</td><td className="r">{l.quantity.toLocaleString("tr-TR")} {l.unit ?? ""}</td><td className="r">{m(l.unitPrice)}</td><td className="r">{l.discountPct ? `%${l.discountPct}` : ""}</td><td className="r">{l.vatRate}</td><td className="r">{m(r?.vat ?? 0)}</td><td className="r">{m(r?.amount ?? 0)}</td></tr>;
+        })}</tbody>
       </table>
       <div className="qpdf-totals">
-        <div><span>Ara toplam</span><b>{tl(t.subtotal)}</b></div>
-        <div><span>KDV</span><b>{tl(t.vat)}</b></div>
-        <div className="grand"><span>Genel toplam</span><b>{tl(t.total)}</b></div>
+        <div><span>Ara toplam</span><b>{m(t.subtotal)}</b></div>
+        {t.discount ? <div><span>Genel iskonto</span><b>−{m(t.discount)}</b></div> : null}
+        <div><span>KDV</span><b>{m(t.vat)}</b></div>
+        <div className={t.withholding ? "" : "grand"}><span>Genel toplam</span><b>{m(t.total)}</b></div>
+        {t.withholding ? <><div><span>Tevkif edilen KDV</span><b>−{m(t.withholding)}</b></div><div className="grand"><span>Ödenecek</span><b>{m(t.payable)}</b></div></> : null}
+        {fx ? <div><span>TL karşılığı</span><b>{tl(Math.round(t.payable * fx * 100) / 100)}</b></div> : null}
       </div>
-      {iban ? <section className="qpdf-notes"><div className="qpdf-label">Ödeme</div>IBAN {iban}</section> : null}
+      {inv.note ? <section className="qpdf-notes"><div className="qpdf-label">Not</div>{inv.note}</section> : null}
+      {look.banks.length ? <section className="qpdf-notes"><div className="qpdf-label">Ödeme</div>{look.banks.join("\n")}</section> : null}
+      <p className="qpdf-desc" style={{ marginTop: 18 }}>{look.footer ?? "Bu çıktı bilgilendirme amaçlıdır; resmi e-Fatura / e-Arşiv belgesi entegratör tarafından düzenlenir."}</p>
       <style>{`
         .qpdf-test { text-align: center; font-weight: 700; color: #c0392b; border: 2px dashed #c0392b; padding: 4px; margin-bottom: 12px; letter-spacing: 1px; }
         body { background: #f2f2f2; }
         .qpdf { max-width: 794px; margin: 16px auto; background: #fff; color: #222; padding: 40px 44px; font-size: 13px; line-height: 1.45; box-shadow: 0 1px 4px rgba(0,0,0,.12); }
-        .qpdf-head { display: flex; justify-content: space-between; gap: 20px; border-bottom: 2px solid #3c8dbc; padding-bottom: 14px; }
+        .qpdf-head { display: flex; justify-content: space-between; gap: 20px; border-bottom: 2px solid ${acc}; padding-bottom: 14px; }
         .qpdf-co { display: flex; gap: 12px; align-items: flex-start; }
         .qpdf-logo { max-height: 64px; max-width: 160px; object-fit: contain; }
         .qpdf-coname { font-size: 16px; }
         .qpdf-meta { text-align: right; }
-        .qpdf-meta h1 { margin: 0 0 6px; font-size: 18px; color: #3c8dbc; letter-spacing: .5px; }
+        .qpdf-meta h1 { margin: 0 0 6px; font-size: 18px; color: ${acc}; letter-spacing: .5px; }
         .qpdf-to { margin: 18px 0 8px; }
         .qpdf-label { color: #777; font-size: 11.5px; text-transform: uppercase; letter-spacing: .4px; margin-bottom: 2px; }
         .qpdf-subject { font-size: 15px; margin: 14px 0 8px; }
@@ -73,7 +86,7 @@ export default async function FaturaPdf({ params, searchParams }: { params: Prom
         .qpdf-desc { color: #666; font-size: 12px; }
         .qpdf-totals { margin: 12px 0 0 auto; width: 300px; }
         .qpdf-totals > div { display: flex; justify-content: space-between; padding: 3px 0; }
-        .qpdf-totals .grand { border-top: 2px solid #3c8dbc; margin-top: 4px; padding-top: 6px; font-size: 15px; }
+        .qpdf-totals .grand { border-top: 2px solid ${acc}; margin-top: 4px; padding-top: 6px; font-size: 15px; }
         .qpdf-notes { margin-top: 26px; white-space: pre-wrap; border-top: 1px solid #e3e3e3; padding-top: 10px; }
         @media print { body { background: #fff; } .qpdf { box-shadow: none; margin: 0; max-width: none; padding: 0; } @page { size: A4; margin: 14mm; } }
       `}</style>

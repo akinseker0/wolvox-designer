@@ -3,8 +3,8 @@ import { requirePerm, can } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { PageHead, Card, Table, Empty } from "@/components/ui";
 import { Submit } from "@/components/client";
-import { tl } from "@/lib/format";
-import { asLines } from "@/lib/invoice";
+import { money } from "@/lib/format";
+import { asLines, totalsOf } from "@/lib/invoice";
 import { deleteInvoiceDraft } from "@/app/actions/invoices";
 import { FaturaNav } from "../nav";
 
@@ -30,7 +30,7 @@ export default async function Taslaklar() {
                 <tr key={r.id}>
                   <td>{r.buyerName}</td>
                   <td className="small">{refs.length ? refs.reduce<React.ReactNode[]>((a, x, i) => (i ? [...a, ", ", x] : [x]), []) : "—"}</td>
-                  <td className="r">{tl((r.totals as { total?: number })?.total ?? 0)}</td>
+                  <td className="r">{money(totalsOf(r.totals).total, r.currency)}</td>
                   <td>{users.find((u) => u.id === r.createdById)?.name ?? "—"}</td>
                   <td className="small">{r.updatedAt.toLocaleString("tr-TR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })}</td>
                   <td className="actions"><Link className="btn sm" href={`/fatura/${r.id}`}>Aç</Link>{can(me, "invoice.draft", "invoice.issue") ? <form action={deleteInvoiceDraft}><input type="hidden" name="id" value={r.id} /><Submit className="sm danger" confirm="Taslak silinsin mi?">Sil</Submit></form> : null}</td>

@@ -7,7 +7,6 @@ import type { Prisma, PrismaClient, StockMoveKind } from "@prisma/client";
 import { takeDocNo, type DocType } from "./doc-counter";
 import { writeInvoiceLines } from "./invoice-lines";
 import { syncCari } from "./cari-core";
-import { lineCalc } from "./quoteCalc";
 
 type Tx = Prisma.TransactionClient;
 type Client = Tx | PrismaClient;
@@ -20,7 +19,7 @@ export const PURCHASE_COUNTER: Record<PurchaseType, DocType> = { ALIS: "ALIS_FAT
 /** Stok yönü: alış depoya girer, alış iade depodan çıkar, masraf stoğa dokunmaz. */
 export const PURCHASE_STOCK: Record<PurchaseType, 1 | -1 | 0> = { ALIS: 1, ALIS_IADE: -1, MASRAF: 0 };
 
-export type PLine = { productId?: string | null; name: string; quantity: number; unitPrice: number; vatRate: number; discountPct: number; source?: string | null };
+export type PLine = import("./invoiceCalc").InvLine;
 const num = (v: unknown) => (v == null ? 0 : Number(v.toString()));
 const asP = (v: unknown): PLine[] => (Array.isArray(v) ? (v as PLine[]) : []);
 
@@ -45,7 +44,7 @@ export async function postPurchaseCore(tx: Tx, id: string, o: { userId: string |
   if (!inv.customerId) throw new Error("Cari seçilmemiş");
   const t = inv.docType;
   const lines = asP(inv.lines);
-  const docNo = inv.docNo ?? (await takeDocNo(tx, PURCHASE_COUNTER[t], { taken: async (no) => !!(await tx.invoice.findFirst({ where: { docNo: no }, select: { id: true } })) }));
+  const docNo = inv.docNo ?? (await takeDocNo(tx, PURCHASE_COUNTER[t], { counterId: inv.counterId, taken: async (no) => !!(await tx.invoice.findFirst({ where: { docNo: no }, select: { id: true } })) }));
   await tx.invoice.update({ where: { id }, data: { status: "SENT", docNo, issuedAt: inv.issuedAt ?? new Date() } });
   await writeInvoiceLines(tx, id, lines);
   const sign = PURCHASE_STOCK[t];
@@ -61,11 +60,15 @@ export async function postPurchaseCore(tx: Tx, id: string, o: { userId: string |
     }
   }
   // Wolvox "son alış fiyatı": alış faturasındaki indirimli KDV hariç birim fiyat ürün kartına yazılır (TL alışlı ürünlerde).
-  if (t === "ALIS" && o.updatePrice)
-    for (const l of stocked) {
-      const unit = num(l.quantity) ? lineCalc({ ...l, quantity: 1 }, false).net : 0;
-      await tx.product.updateMany({ where: { id: l.productId!, purchaseCurrency: "TRY" }, data: { purchasePrice: Math.round(unit * 10000) / 10000 } });
+  // Satırların TL net tutarı (genel iskonto payı ve kur uygulanmış) InvoiceLine'dadır.
+  if (t === "ALIS" && o.updatePrice) {
+    const rows = await tx.invoiceLine.findMany({ where: { invoiceId: id, productId: { not: null } }, select: { productId: true, quantity: true, net: true } });
+    for (const r of rows) {
+      const q = num(r.quantity);
+      if (!q) continue;
+      await tx.product.updateMany({ where: { id: r.productId!, purchaseCurrency: "TRY" }, data: { purchasePrice: Math.round((num(r.net) / q) * 10000) / 10000 } });
     }
+  }
   await syncCari(tx, "Invoice", id);
   return docNo;
 }

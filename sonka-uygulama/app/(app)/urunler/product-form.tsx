@@ -5,9 +5,12 @@ import { n } from "@/lib/format";
 import { Submit } from "@/components/client";
 import { createProduct, updateProduct } from "@/app/actions/catalog";
 import { BarcodeField } from "./barcode";
+import { taxDefs } from "@/lib/taxCodes";
+import { fracText } from "@/lib/invoiceCalc";
 
 /** Yeni stok kartı ve sağ paneldeki "Stok bilgileri" formu */
 export async function ProductForm({ p, rate }: { p?: Product | null; rate: number | null }) {
+  const defs = await taxDefs();
   const [units, cats, brands] = await Promise.all([
     db.unit.findMany({ where: p?.unitId ? { OR: [{ isActive: true }, { id: p.unitId }] } : { isActive: true }, orderBy: { name: "asc" } }),
     db.category.findMany({ orderBy: { name: "asc" } }),
@@ -35,7 +38,9 @@ export async function ProductForm({ p, rate }: { p?: Product | null; rate: numbe
         </label>
         <label className="f">Satış fiyatı<input name="salePrice" inputMode="decimal" defaultValue={p?.salePrice != null ? String(n(p.salePrice)) : "0"} /></label>
         <label className="f">Birimi<select name="unitId" defaultValue={p?.unitId ?? defUnit}>{units.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</select></label>
-        <label className="f">KDV oranı<select name="vatRate" defaultValue={String(p?.vatRate ?? 20)}>{[0, 1, 10, 20].map((v) => <option key={v} value={v}>%{v}</option>)}</select></label>
+        <label className="f">KDV oranı<select name="vatRate" defaultValue={String(p?.vatRate ?? 20)}>{defs.vatRates.map((v) => <option key={v} value={v}>%{v}</option>)}</select></label>
+        <label className="f">KDV istisna kodu (KDV %0 ise)<select name="vatExemptionCode" defaultValue={p?.vatExemptionCode ?? ""}><option value="">—</option>{defs.exemptions.map((x) => <option key={x.code} value={x.code}>{x.code} {x.name}</option>)}</select></label>
+        <label className="f">Tevkifat kodu (tevkifatlı faturada gelir)<select name="withholdingCode" defaultValue={p?.withholdingCode ?? ""}><option value="">—</option>{defs.withholding.map((x) => <option key={x.code} value={x.code}>{x.code} {x.name} ({fracText(x.rate)})</option>)}</select></label>
         <label className="f">Fiyatlara KDV<select name="pricesIncludeVat" defaultValue={p && !p.pricesIncludeVat ? "0" : "1"}><option value="1">Dahil</option><option value="0">Hariç</option></select></label>
         <label className="f">Satış primi (mağaza satışında)<input name="salesBonus" inputMode="decimal" defaultValue={p?.salesBonus != null ? String(n(p.salesBonus)) : ""} /></label>
         <div className="small muted" style={{ gridColumn: "1 / -1" }}>

@@ -1,17 +1,26 @@
 import "server-only";
 import { db } from "./db";
 import { n } from "./format";
-import { quoteCalc, type QLine } from "./quoteCalc";
+import { invCalc, type InvLine, type InvDiscount } from "./invoiceCalc";
 import { addressLine } from "@/components/address";
 
 /** Fatura (12-fatura.md). */
 export const INVOICE_STATUS: Record<string, string> = { DRAFT: "Taslak", SENT: "Kesildi", ERROR: "Hatalı", CANCELLED: "İptal" };
 export const INVOICE_BADGE: Record<string, string> = { DRAFT: "b-CENTER", SENT: "b-COMPLETED", ERROR: "b-POSTPONED", CANCELLED: "b-CANCELLED" };
-export const INVOICE_TYPE: Record<string, string> = { SATIS: "Satış", IADE: "İade", ISTISNA: "İstisna", TEVKIFAT: "Tevkifat", IHRAC_KAYITLI: "İhraç kayıtlı" };
+export const INVOICE_TYPE: Record<string, string> = { SATIS: "Satış", IADE: "İade", ISTISNA: "İstisna", TEVKIFAT: "Tevkifat", IHRAC_KAYITLI: "İhraç kayıtlı", IHRACAT: "İhracat" };
 export const INVOICE_KIND: Record<string, string> = { EFATURA: "e-Fatura", EARSIV: "e-Arşiv" };
-export type ILine = QLine & { source?: string | null };
+export type ILine = InvLine & { unit?: string | null };
 
-export const invTotals = (lines: ILine[]) => quoteCalc(lines, false, 0);
+/** Fatura toplamları (belge para biriminde): subtotal iskontodan önce, net iskontolu matrah, payable = total − tevkifat. */
+export const invTotals = (lines: ILine[], d: InvDiscount = {}) => invCalc(lines, d);
+/** Kayıtlı faturanın iskonto alanları. */
+export const discOf = (inv: { discountPct?: unknown; discountAmount?: unknown }): InvDiscount => ({ discountPct: inv.discountPct == null ? null : Number(inv.discountPct), discountAmount: inv.discountAmount == null ? null : Number(inv.discountAmount) });
+/** Kayıtlı totals JSON'u (eski kayıtlarda yalnız subtotal / vat / total vardı). */
+export function totalsOf(v: unknown) {
+  const t = (v ?? {}) as Record<string, number | undefined>;
+  const total = Number(t.total ?? 0), withholding = Number(t.withholding ?? 0);
+  return { subtotal: Number(t.subtotal ?? 0), discount: Number(t.discount ?? 0), net: Number(t.net ?? t.subtotal ?? 0), vat: Number(t.vat ?? 0), withholding, total, payable: Number(t.payable ?? total - withholding) };
+}
 export const asLines = (v: unknown): ILine[] => (Array.isArray(v) ? (v as ILine[]) : []);
 
 /** e-Fatura / e-Arşiv bağlantısının durumu (Ayarlar > Entegrasyonlar > e-Fatura / e-Arşiv). Ayrıntı lib/einvoice/manager.ts.

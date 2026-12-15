@@ -8,7 +8,8 @@ import { portalCallMe, portalLogout, portalPay, portalRequestCode, portalVerify 
 import { companyInfo } from "@/lib/quoteData";
 import { receivables } from "@/lib/ledger";
 import { contractView, fmtDate, INST_STATUS, RENTAL_STATUS } from "@/lib/rental";
-import { n, qty, showPhone, tl } from "@/lib/format";
+import { n, qty, showPhone, tl, money } from "@/lib/format";
+import { totalsOf } from "@/lib/invoice";
 
 export const metadata: Metadata = { title: "Müşteri hesabım" };
 export const dynamic = "force-dynamic";
@@ -108,7 +109,7 @@ export default async function Portal({ searchParams }: { searchParams: SP }) {
     db.workOrder.findMany({ where: { customerId: c.id, status: { in: ["CENTER", "ASSIGNED", "POSTPONED"] }, scheduledAt: { not: null } }, orderBy: { scheduledAt: "asc" }, select: { id: true, orderNo: true, scheduledAt: true, service: { select: { name: true } } } }),
     db.workOrder.findMany({ where: { customerId: c.id, status: { in: ["DONE", "COMPLETED"] } }, orderBy: { doneAt: "desc" }, take: 20, select: { id: true, orderNo: true, doneAt: true, totalAmount: true, service: { select: { name: true } }, items: { where: { kind: "PRODUCT" }, select: { id: true, name: true, quantity: true } } } }),
     db.sale.findMany({ where: { customerId: c.id, cancelledAt: null }, orderBy: { createdAt: "desc" }, take: 20, select: { id: true, saleNo: true, createdAt: true, total: true, lines: { select: { id: true, name: true, quantity: true, product: { select: { name: true } } } } } }),
-    db.invoice.findMany({ where: { customerId: c.id, direction: "GIDEN", status: "SENT" }, orderBy: { createdAt: "desc" }, take: 20, select: { id: true, invoiceNo: true, issuedAt: true, createdAt: true, totals: true } }),
+    db.invoice.findMany({ where: { customerId: c.id, direction: "GIDEN", status: "SENT" }, orderBy: { createdAt: "desc" }, take: 20, select: { id: true, invoiceNo: true, issuedAt: true, createdAt: true, totals: true, currency: true } }),
     db.customerDevice.findMany({ where: { customerId: c.id }, orderBy: { createdAt: "asc" }, select: { id: true, label: true, serialNo: true, createdAt: true } }),
     receivables({ customerId: c.id }),
     db.integrationSetting.count({ where: { key: { in: ["ODEAL_PAY", "PAYTR", "IYZICO"] }, enabled: true } }),
@@ -174,7 +175,7 @@ export default async function Portal({ searchParams }: { searchParams: SP }) {
       </Section>
 
       <Section title="Faturalarım" empty={!invoices.length}>
-        {invoices.map((f) => <Row key={f.id} left={<a href={`/hesabim/fatura/${f.id}`}>{f.invoiceNo ?? "Fatura"}</a>} right={tl((f.totals as { total?: number } | null)?.total ?? 0)} sub={`${fmtDate(f.issuedAt ?? f.createdAt)} · PDF indir`} />)}
+        {invoices.map((f) => <Row key={f.id} left={<a href={`/hesabim/fatura/${f.id}`}>{f.invoiceNo ?? "Fatura"}</a>} right={money(totalsOf(f.totals).total, f.currency)} sub={`${fmtDate(f.issuedAt ?? f.createdAt)} · PDF indir`} />)}
       </Section>
 
       <Section title="Cihazlarım" empty={!devices.length}>

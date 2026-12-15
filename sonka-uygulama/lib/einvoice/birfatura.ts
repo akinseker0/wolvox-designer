@@ -121,7 +121,8 @@ export class BirFaturaProvider implements EInvoiceProvider {
 
   async send(inv: OutInvoice) {
     let r: unknown;
-    if (inv.typeCode === "SATIS") {
+    // Basit model yalnız düz TL satışını taşır; iade, tevkifat, istisna, ihracat, döviz ve genel iskonto UBL ile gider.
+    if (inv.typeCode === "SATIS" && inv.profile !== "IHRACAT" && inv.currency === "TRY" && !inv.generalDiscount && !inv.totals.withholding) {
       r = await this.call("SendBasicInvoiceFromModel", { invoice: this.model(inv) }, 60_000);
     } else {
       const xml = Buffer.from(buildUbl(inv), "utf8");

@@ -1,42 +1,52 @@
 import Link from "next/link";
-import type { Prisma } from "@prisma/client";
-import { db } from "@/lib/db";
 import { Card, Table, Empty, SubTabs } from "@/components/ui";
-import { tl } from "@/lib/format";
-import { INVOICE_STATUS, INVOICE_BADGE, INVOICE_TYPE } from "@/lib/invoice";
+import { tl, n } from "@/lib/format";
+import { INVOICE_STATUS, INVOICE_BADGE, INVOICE_TYPE, INVOICE_KIND, totalsOf } from "@/lib/invoice";
+import { invoiceListQuery, qs, type InvListParams } from "@/lib/invoiceList";
 import { fmtDate } from "@/lib/rental";
 
-/** Giden e-Fatura / e-Arşiv listesi: arama + durum (Tümü, Gönderilen, Hatalı, İptal). */
-export async function InvoiceList({ path, kind, q, durum }: { path: string; kind: "EFATURA" | "EARSIV"; q?: string; durum?: string }) {
-  const term = (q ?? "").trim();
-  const where: Prisma.InvoiceWhereInput = {
-    direction: "GIDEN", kind,
-    // "Hatalı": eski hatalı kayıtlar ve entegratöre gönderilemeyen (einvStatus HATA) kesilmiş faturalar
-    ...(durum === "ERROR" ? { OR: [{ status: "ERROR" as const }, { status: "SENT" as const, einvStatus: "HATA" }] } : { status: durum && ["SENT", "CANCELLED"].includes(durum) ? (durum as never) : { not: "DRAFT" } }),
-    ...(term ? { AND: [{ OR: [{ buyerName: { contains: term, mode: "insensitive" } }, { invoiceNo: { contains: term, mode: "insensitive" } }, { docNo: { contains: term, mode: "insensitive" } }, { buyerTaxNo: { contains: term.replace(/\D/g, "") || term } }] }] } : {}),
-  };
-  const rows = await db.invoice.findMany({ where, orderBy: [{ issuedAt: "desc" }, { createdAt: "desc" }], take: 500 });
-  const tabs: [string, string][] = [[path, "Tümü"], [`${path}?durum=SENT`, "Kesilen"], [`${path}?durum=ERROR`, "Hatalı"], [`${path}?durum=CANCELLED`, "İptal"]];
+const OBJ: Record<string, string> = { ACIK: "İtiraz açık", KABUL: "İtiraz kabul", RED: "İtiraz red" };
+
+/** Giden e-Fatura / e-Arşiv listesi (kind boşsa ikisi birlikte): arama, durum, tip, tarih aralığı, Excel. */
+export async function InvoiceList({ path, ...p }: { path: string } & InvListParams) {
+  const rows = await invoiceListQuery(p);
+  const keep = { q: p.q, bas: p.bas, bit: p.bit, tip: p.tip };
+  const tabs: [string, string][] = [[`${path}?${qs({ ...keep })}`, "Tümü"], [`${path}?${qs({ ...keep, durum: "SENT" })}`, "Kesilen"], [`${path}?${qs({ ...keep, durum: "ERROR" })}`, "Hatalı"], [`${path}?${qs({ ...keep, durum: "CANCELLED" })}`, "İptal"]];
+  const tip: [string, string][] = [["", "Her tip"], ["IADE", "İadeler"], ["ITIRAZ", "İtirazlı"], ["DOVIZ", "Dövizli"]];
+  const sumTl = rows.filter((r) => r.status === "SENT").reduce((a, r) => a + totalsOf(r.totals).total * (r.currency === "TRY" ? 1 : n(r.fxRate)) * (r.type === "IADE" ? -1 : 1), 0);
   return (
     <Card>
       <div className="row-between">
-        <SubTabs items={tabs} active={durum ? `${path}?durum=${durum}` : path} />
-        <form className="inline" action={path}>{durum ? <input type="hidden" name="durum" value={durum} /> : null}<input name="q" defaultValue={q} placeholder="Alıcı, fatura no, vergi / TC no" /><button>Ara</button></form>
+        <SubTabs items={tabs} active={`${path}?${qs({ ...keep, durum: p.durum })}`} />
+        <a className="btn sm" href={`/fatura/disa-aktar?${qs({ kind: p.kind, q: p.q, durum: p.durum, tip: p.tip, bas: p.bas, bit: p.bit })}`}>Excel</a>
       </div>
-      {!rows.length ? <Empty>Henüz fatura yok.</Empty> : (
-        <Table head={["Tarih", "Fatura no", "Belge no", "Alıcı", "Tür", "Tutar", "Durum"]}>
-          {rows.map((r) => (
-            <tr key={r.id}>
-              <td>{fmtDate(r.issuedAt ?? r.createdAt)}</td>
-              <td><Link href={`/fatura/${r.id}`}>{r.invoiceNo ?? "—"}</Link>{r.environment === "TEST" ? <span className="badge b-POSTPONED" style={{ marginLeft: 6 }}>TEST</span> : null}</td>
-              <td>{r.docNo ?? "—"}</td>
-              <td>{r.buyerName}</td>
-              <td>{INVOICE_TYPE[r.type]}</td>
-              <td className="r">{tl((r.totals as { total?: number })?.total ?? 0)}</td>
-              <td><span className={`badge ${INVOICE_BADGE[r.status]}`}>{INVOICE_STATUS[r.status]}</span>{r.status === "SENT" && r.einvStatus === "HATA" ? <span className="badge b-POSTPONED" style={{ marginLeft: 6 }}>Gönderilemedi</span> : r.status === "SENT" && r.einvStatus === "BEKLIYOR" ? <span className="badge b-CENTER" style={{ marginLeft: 6 }}>Gönderilmedi</span> : null}</td>
-            </tr>
-          ))}
-        </Table>
+      <form className="inline" action={path} style={{ margin: "8px 0", flexWrap: "wrap" }}>
+        {p.durum ? <input type="hidden" name="durum" value={p.durum} /> : null}
+        <label className="small">Başlangıç <input type="date" name="bas" defaultValue={p.bas} /></label>
+        <label className="small">Bitiş <input type="date" name="bit" defaultValue={p.bit} /></label>
+        <select name="tip" defaultValue={p.tip ?? ""}>{tip.map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+        <input name="q" defaultValue={p.q} placeholder="Alıcı, fatura no, vergi / TC no" /><button>Ara</button>
+      </form>
+      {!rows.length ? <Empty>Bu ölçütlerde fatura yok.</Empty> : (
+        <>
+          <p className="small muted">{rows.length} fatura · kesilenlerin TL toplamı (iadeler düşülmüş): <b>{tl(sumTl)}</b></p>
+          <Table head={["Tarih", "Fatura no", "Belge no", "Alıcı", "Tür", "Tutar", "Durum"]}>
+            {rows.map((r) => {
+              const t = totalsOf(r.totals);
+              return (
+                <tr key={r.id}>
+                  <td>{fmtDate(r.issuedAt ?? r.createdAt)}</td>
+                  <td><Link href={`/fatura/${r.id}`}>{r.invoiceNo ?? "—"}</Link>{r.environment === "TEST" ? <span className="badge b-POSTPONED" style={{ marginLeft: 6 }}>TEST</span> : null}</td>
+                  <td>{r.docNo ?? "—"}</td>
+                  <td>{r.buyerName}</td>
+                  <td>{INVOICE_TYPE[r.type]}{!p.kind && r.kind ? <span className="small muted"> · {INVOICE_KIND[r.kind]}</span> : null}</td>
+                  <td className="r">{r.currency === "TRY" ? tl(t.total) : t.total.toLocaleString("tr-TR", { style: "currency", currency: r.currency })}</td>
+                  <td><span className={`badge ${INVOICE_BADGE[r.status]}`}>{INVOICE_STATUS[r.status]}</span>{r.status === "SENT" && r.einvStatus === "HATA" ? <span className="badge b-POSTPONED" style={{ marginLeft: 6 }}>Gönderilemedi</span> : r.status === "SENT" && r.einvStatus === "BEKLIYOR" ? <span className="badge b-CENTER" style={{ marginLeft: 6 }}>Gönderilmedi</span> : null}{r.objectionStatus ? <span className="badge b-POSTPONED" style={{ marginLeft: 6 }}>{OBJ[r.objectionStatus] ?? "İtiraz"}</span> : null}</td>
+                </tr>
+              );
+            })}
+          </Table>
+        </>
       )}
     </Card>
   );

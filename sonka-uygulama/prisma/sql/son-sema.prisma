@@ -473,6 +473,9 @@ model Product {
   purchaseCurrency Currency         @default(TRY) // USD ise TL alış kur değişince yeniden hesaplanır
   salePrice        Decimal?         @db.Decimal(14, 2)
   vatRate          Int              @default(20)
+  // [WOLVOX] STOK.KDV_ISTISNA_KODU ve tevkifat kodu: faturaya eklenince satıra gelir (Ayarlar > Fatura tanımları)
+  vatExemptionCode String?
+  withholdingCode  String?
   pricesIncludeVat Boolean          @default(true)
   salesBonus       Decimal?         @db.Decimal(14, 2) // primli ürün: mağaza satışında satış primi
   imageUrl         String?
@@ -1559,6 +1562,7 @@ enum InvoiceType {
   ISTISNA
   TEVKIFAT
   IHRAC_KAYITLI
+  IHRACAT
 }
 
 // URL'de ?durum=SENT|ERROR|CANCELLED görüldü
@@ -1622,6 +1626,22 @@ model Invoice {
   receiverAlias     String? // alıcının GİB posta kutusu etiketi (urn:mail:...pk@...)
   responseNote      String? // gelen faturaya verilen KABUL / RED açıklaması
   respondedAt       DateTime?
+  // [MÜŞTERİ 6] Döviz (Wolvox DOVIZ_BIRIMI / DOVIZ_KURU): satır fiyatları ve totals bu para biriminde; InvoiceLine ve cari TL'dir.
+  currency          String        @default("TRY")
+  fxRate            Decimal?      @db.Decimal(14, 6)
+  // Fatura geneline iskonto (Wolvox ISK_ORAN_ALT / TOPLAM_ISK_FAT): satırlara KDV hariç tutarları oranında dağıtılır.
+  discountPct       Decimal?      @db.Decimal(6, 2)
+  discountAmount    Decimal?      @db.Decimal(14, 2)
+  projectId         String?
+  costCenterId      String?
+  expenseCategory   String? // alış / masraf faturasında gider kalemi (gelir-gider kategorisi)
+  counterId         String? // belge seri / sayacı (Ayarlar > Belge numaraları); boşsa varsayılan
+  exportInfo        Json? // ihracat: { incoterm, transport, country, buyerTaxId, gtip satırda }
+  kurFarkiOfId      String? // bu fatura şu dövizli faturanın kur farkı faturasıdır
+  objectionAt       DateTime? // alıcının itirazı (e-Arşiv / e-Fatura red sonrası)
+  objectionNote     String?
+  objectionStatus   String? // ACIK | KABUL | RED
+  xmlUrl            String? // gönderimden sonra arşivlenen UBL (pdfUrl ile birlikte)
 
   @@index([docNo])
   @@index([docType])
@@ -1630,6 +1650,19 @@ model Invoice {
 
 // [WOLVOX] FATURAHR: fatura satırı tablosu. lines JSON'u geçiş süresince aynen yazılmaya devam eder (ekranlar onu okur);
 // raporlar ve stok / maliyet adımları bu tabloyu okur. Tutarlar quoteCalc ile aynı: net = miktar × fiyat × (1 − ind%), KDV net üzerinden.
+// [MÜŞTERİ 6] Fatura tanımları (Ayarlar > Fatura tanımları): KDV oranı, tevkifat kodu (GİB, oran pay/payda), KDV istisna kodu.
+model TaxCode {
+  id        String   @id @default(cuid())
+  kind      String // KDV | TEVKIFAT | ISTISNA
+  code      String // KDV: oran ("20"); TEVKIFAT: GİB kodu ("603"); ISTISNA: GİB kodu ("301")
+  name      String
+  rate      Decimal? @db.Decimal(8, 4) // KDV: 20; TEVKIFAT: 0.7
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  @@unique([kind, code])
+}
+
 model InvoiceLine {
   id          String  @id @default(cuid())
   invoiceId   String
@@ -1646,6 +1679,14 @@ model InvoiceLine {
   vat         Decimal @db.Decimal(14, 2) // KDV_TUTARI
   gross       Decimal @db.Decimal(14, 2) // KPB_KDVLI_TUTAR
   source      String? // WO:<id> | SALE:<id>
+  // [MÜŞTERİ 6] Wolvox FATURAHR.ISTISNA_KODU, TEVKIFAT_ORANI, MASRAF_MERKEZI. Tutarlar TL (dövizli faturada kurla çevrilmiş).
+  exemptionCode     String?
+  withholdingCode   String?
+  withholdingRate   Decimal? @db.Decimal(6, 4) // 7/10 -> 0.7
+  withholdingAmount Decimal  @default(0) @db.Decimal(14, 2)
+  discountShare     Decimal  @default(0) @db.Decimal(14, 2) // fatura geneli iskontonun bu satıra düşen payı (KDV hariç)
+  costCenterId      String?
+  projectId         String?
 
   @@index([invoiceId])
   @@index([productId])

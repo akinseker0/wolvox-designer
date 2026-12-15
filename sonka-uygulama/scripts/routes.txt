@@ -124,6 +124,7 @@
 /ayarlar/kilavuz
 /ayarlar/belge-numaralari
 /ayarlar/belge-numaralari?yeni=1
+/ayarlar/fatura-tanimlari
 /ayarlar/genel
 /ayarlar/subeler
 /ayarlar/subeler/yeni
@@ -189,6 +190,11 @@
 /fatura/giden
 /fatura/giden?durum=SENT
 /fatura/e-arsiv
+/fatura/satislar
+/fatura/satislar?tip=IADE&bas=2026-01-01&bit=2026-12-31
+/fatura/kdv-raporu
+/fatura/kdv-raporu?bas=2026-01-01&bit=2026-12-31
+/fatura/gelen?f=yanit
 /fatura/gelen
 /fatura/diger
 /fatura/alis

@@ -9,6 +9,7 @@ import { audit } from "@/lib/audit";
 import { attempt, done, fail, UserError } from "@/lib/action";
 import { bool, n, num, optNum, optStr, str } from "@/lib/format";
 import { removeUpload, saveUpload } from "@/lib/upload";
+import { taxDefs } from "@/lib/taxCodes";
 
 async function latestRate() {
   const r = await db.exchangeRate.findFirst({ orderBy: { createdAt: "desc" } });
@@ -28,6 +29,12 @@ async function productData(fd: FormData) {
     purchasePrice = buy != null && rate ? Math.round(buy * rate * 10000) / 10000 : null;
   }
   const vat = num(fd, "vatRate");
+  const defs = await taxDefs();
+  if (!defs.vatRates.includes(vat)) throw new UserError(`KDV oranı ${defs.vatRates.join(", ")} olabilir`);
+  const vatExemptionCode = vat === 0 ? optStr(fd, "vatExemptionCode") : null;
+  if (vatExemptionCode && !defs.exemptions.some((e) => e.code === vatExemptionCode)) throw new UserError("İstisna kodu tanımlı değil");
+  const withholdingCode = vat > 0 ? optStr(fd, "withholdingCode") : null;
+  if (withholdingCode && !defs.withholding.some((e) => e.code === withholdingCode)) throw new UserError("Tevkifat kodu tanımlı değil");
   // Formdan "yeni grup" yazıldıysa grup açılır (ya da aynı adlı grup kullanılır) ve ürüne o seçilir
   const newCat = optStr(fd, "newCategory")?.trim();
   let categoryId = optStr(fd, "categoryId");
@@ -35,8 +42,8 @@ async function productData(fd: FormData) {
   return {
     name, code: optStr(fd, "code"), barcode: optStr(fd, "barcode"), unitId: optStr(fd, "unitId"), categoryId,
     brandId: optStr(fd, "brandId"), shelf: optStr(fd, "shelf"), purchaseCurrency: currency as "USD" | "TRY", purchasePrice, purchasePriceUsd,
-    salePrice: optNum(fd, "salePrice"), vatRate: [0, 1, 10, 20].includes(vat) ? vat : 20, pricesIncludeVat: str(fd, "pricesIncludeVat") !== "0",
-    salesBonus: optNum(fd, "salesBonus"),
+    salePrice: optNum(fd, "salePrice"), vatRate: vat, pricesIncludeVat: str(fd, "pricesIncludeVat") !== "0",
+    vatExemptionCode, withholdingCode, salesBonus: optNum(fd, "salesBonus"),
   };
 }
 
@@ -175,7 +182,7 @@ export async function saveService(fd: FormData) {
   const months = optNum(fd, "maintenanceMonths");
   const data = {
     name, defaultPrice: optNum(fd, "defaultPrice") ?? 0, maintenanceMonths: months && months > 0 ? Math.round(months) : null,
-    vatRate: [0, 1, 10, 20].includes(vat) ? vat : 20, needsTargetAddress: bool(fd, "needsTargetAddress"),
+    vatRate: (await taxDefs()).vatRates.includes(vat) ? vat : 20, needsTargetAddress: bool(fd, "needsTargetAddress"),
   };
   const id = optStr(fd, "id");
   if (id) await db.service.update({ where: { id }, data }); else await db.service.create({ data });

@@ -27,6 +27,7 @@ export const CARI_KIND: Record<string, string> = {
   SATIS: "Satış",
   SATIS_TAHSILAT: "Satış tahsilatı",
   TAHSILAT_IADE: "Tahsilat iadesi",
+  FATURA_INDIRIM: "Fatura iskontosu / tevkifat",
   KIRALAMA_TAKSIT: "Kiralama taksiti",
   KIRALAMA_TAHSILAT: "Kiralama tahsilatı",
   PROJE: "Proje kalemi",
@@ -54,7 +55,7 @@ export const CARI_KIND: Record<string, string> = {
 /** Elle girilebilen hareket türleri ve yönü (borç = müşteri bize borçlanır). */
 export const MANUAL_KINDS = ["ACILIS", "BORC_DEKONTU", "ALACAK_DEKONTU", "CARI_TAHSILAT", "CARI_ODEME"] as const;
 
-type Row = { customerId: string; date: Date; dueDate?: Date | null; debit?: number; credit?: number; kind: string; sourceId?: string | null; docNo?: string | null; note?: string | null };
+type Row = { customerId: string; date: Date; dueDate?: Date | null; debit?: number; credit?: number; kind: string; sourceId?: string | null; docNo?: string | null; note?: string | null; currency?: string; fxRate?: number | null };
 
 const PAID = { reversedAt: null, method: { not: "OPEN" as const } };
 
@@ -107,25 +108,32 @@ async function derive(tx: Tx, refType: CariRef, refId: string): Promise<Row[]> {
     // İş emri ve mağaza satışından gelen satırların borcu kendi belgelerinden zaten yazıldığı için faturada tekrar yazılmaz;
     // faturaya elle eklenen satırlar borçlandırır. İade faturası (iade edilen malın bedeli) tamamıyla alacak yazar.
     // Alış belgeleri (docType): alış ve masraf faturası tedarikçiyi alacaklandırır, alış iade borçlandırır; tutarın tamamı yazılır.
-    const f = await tx.invoice.findUnique({ where: { id: refId }, select: { customerId: true, direction: true, type: true, status: true, docType: true, docNo: true, invoiceNo: true, supplierInvoiceNo: true, issuedAt: true, createdAt: true, dueDate: true, note: true, items: { select: { gross: true, source: true } } } });
+    // Tevkifatlı faturada cariye ödenecek tutar (KDV dahil − tevkifat) yazılır; dövizli faturada döviz tutarı ve kur da satıra geçer.
+    const f = await tx.invoice.findUnique({ where: { id: refId }, select: { customerId: true, direction: true, type: true, status: true, docType: true, docNo: true, invoiceNo: true, supplierInvoiceNo: true, issuedAt: true, createdAt: true, dueDate: true, note: true, currency: true, fxRate: true, items: { select: { gross: true, source: true, withholdingAmount: true, discountShare: true, vatRate: true } } } });
     if (!f?.customerId || f.status !== "SENT") return rows;
     const date = f.issuedAt ?? f.createdAt;
+    const fx = f.currency !== "TRY" ? { currency: f.currency, fxRate: num(f.fxRate) || null } : {};
+    const pay = (l: { gross: unknown; withholdingAmount: unknown }) => num(l.gross) - num(l.withholdingAmount);
     if (f.docType) {
-      const amt = r2(f.items.reduce((a, l) => a + num(l.gross), 0));
+      const amt = r2(f.items.reduce((a, l) => a + pay(l), 0));
       const kind = f.docType === "ALIS_IADE" ? "ALIS_IADE" : f.docType === "MASRAF" ? "MASRAF_FATURASI" : "ALIS_FATURASI";
       const note = [f.supplierInvoiceNo ? `Fatura no ${f.supplierInvoiceNo}` : null, f.note].filter(Boolean).join(" · ") || null;
-      if (amt > 0) rows.push({ customerId: f.customerId, date, dueDate: f.dueDate, ...(kind === "ALIS_IADE" ? { debit: amt } : { credit: amt }), kind, docNo: f.docNo ?? "Alış", note });
+      if (amt > 0) rows.push({ customerId: f.customerId, date, dueDate: f.dueDate, ...(kind === "ALIS_IADE" ? { debit: amt } : { credit: amt }), kind, docNo: f.docNo ?? "Alış", note, ...fx });
       return rows;
     }
     if (f.direction !== "GIDEN") return rows;
     const docNo = f.docNo ?? f.invoiceNo ?? "Fatura";
     if (f.type === "IADE") {
-      const amt = r2(f.items.reduce((a, l) => a + num(l.gross), 0));
-      if (amt > 0) rows.push({ customerId: f.customerId, date, dueDate: f.dueDate, credit: amt, kind: "SATIS_IADE", docNo, note: f.note });
+      const amt = r2(f.items.reduce((a, l) => a + pay(l), 0));
+      if (amt > 0) rows.push({ customerId: f.customerId, date, dueDate: f.dueDate, credit: amt, kind: "SATIS_IADE", docNo, note: f.note, ...fx });
     } else {
-      const own = f.items.filter((l) => !l.source || !(l.source.startsWith("WO:") || l.source.startsWith("SALE:")));
-      const amt = r2(own.reduce((a, l) => a + num(l.gross), 0));
-      if (amt > 0) rows.push({ customerId: f.customerId, date, dueDate: f.dueDate, debit: amt, kind: "SATIS_FATURASI", docNo, note: f.note });
+      const linked = (l: { source: string | null }) => !!l.source && (l.source.startsWith("WO:") || l.source.startsWith("SALE:"));
+      const own = f.items.filter((l) => !linked(l));
+      const amt = r2(own.reduce((a, l) => a + pay(l), 0));
+      if (amt > 0) rows.push({ customerId: f.customerId, date, dueDate: f.dueDate, debit: amt, kind: "SATIS_FATURASI", docNo, note: f.note, ...fx });
+      // İş emri / satış satırlarının borcu kendi belgesinden tam yazıldı; faturadaki genel iskonto payı ve tevkifat burada düşülür.
+      const off = r2(f.items.filter(linked).reduce((a, l) => a + num(l.discountShare) * (1 + l.vatRate / 100) + num(l.withholdingAmount), 0));
+      if (off > 0.004) rows.push({ customerId: f.customerId, date, credit: off, kind: "FATURA_INDIRIM", docNo, note: "Faturadaki iskonto ve tevkifat (iş emri / satış satırları)" });
     }
   } else if (refType === "Cheque") {
     rows.push(...(await chequeCariRows(tx, refId)));
@@ -140,7 +148,8 @@ export async function syncCari(tx: Tx, refType: CariRef, refId: string | null | 
   await tx.accountMovement.deleteMany({ where: { auto: true, refType, refId } });
   if (rows.length)
     await tx.accountMovement.createMany({
-      data: rows.map((r) => ({ customerId: r.customerId, date: r.date, dueDate: r.dueDate ?? null, debit: r2(r.debit ?? 0), credit: r2(r.credit ?? 0), kind: r.kind, auto: true, refType, refId, sourceId: r.sourceId ?? null, docNo: r.docNo ?? null, note: r.note ?? null })),
+      data: rows.map((r) => ({ customerId: r.customerId, date: r.date, dueDate: r.dueDate ?? null, debit: r2(r.debit ?? 0), credit: r2(r.credit ?? 0), kind: r.kind, auto: true, refType, refId, sourceId: r.sourceId ?? null, docNo: r.docNo ?? null, note: r.note ?? null,
+        ...(r.currency && r.currency !== "TRY" && r.fxRate ? { currency: r.currency, fxRate: r.fxRate, fxDebit: r2((r.debit ?? 0) / r.fxRate), fxCredit: r2((r.credit ?? 0) / r.fxRate) } : {}) })),
     });
 }
 

@@ -3,9 +3,9 @@ import type { Prisma } from "@prisma/client";
 import { requirePerm } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { PageHead, Card, Table, Empty, SubTabs, Stat } from "@/components/ui";
-import { tl, n, isoDate, parseDate } from "@/lib/format";
+import { tl, n, money, isoDate, parseDate } from "@/lib/format";
 import { fmtDate } from "@/lib/rental";
-import { INVOICE_BADGE } from "@/lib/invoice";
+import { INVOICE_BADGE, totalsOf } from "@/lib/invoice";
 import { PURCHASE_TYPES, PURCHASE_STATUS, isPurchaseType } from "@/lib/purchase";
 import { FaturaNav } from "../nav";
 
@@ -24,7 +24,7 @@ export default async function AlisListe({ searchParams }: { searchParams: Promis
     ...(term ? { OR: [{ buyerName: { contains: term, mode: "insensitive" } }, { docNo: { contains: term, mode: "insensitive" } }, { supplierInvoiceNo: { contains: term, mode: "insensitive" } }, { note: { contains: term, mode: "insensitive" } }] } : {}),
   };
   const rows = await db.invoice.findMany({ where, orderBy: [{ issuedAt: "desc" }, { createdAt: "desc" }], take: 500 });
-  const sum = (t: string) => rows.filter((r) => r.status === "SENT" && r.docType === t).reduce((a, r) => a + n((r.totals as { total?: number } | null)?.total ?? 0), 0);
+  const sum = (t: string) => rows.filter((r) => r.status === "SENT" && r.docType === t).reduce((a, r) => a + totalsOf(r.totals).total * (r.currency === "TRY" ? 1 : n(r.fxRate)), 0);
   const keep = (k: string, v: string | null) => { const q = new URLSearchParams(Object.entries({ ...sp, [k]: v ?? "" }).filter(([, x]) => x) as [string, string][]); const s = q.toString(); return `/fatura/alis${s ? `?${s}` : ""}`; };
   const tabs: [string, string][] = [[keep("tur", null), "Tümü"], ...Object.entries(PURCHASE_TYPES).map(([k, v]) => [keep("tur", k), v] as [string, string])];
   return (
@@ -60,7 +60,7 @@ export default async function AlisListe({ searchParams }: { searchParams: Promis
                 <td>{r.customerId ? <Link href={`/musteriler/${r.customerId}/cari`}>{r.buyerName}</Link> : r.buyerName}</td>
                 <td>{r.supplierInvoiceNo ?? "—"}</td>
                 <td>{r.dueDate ? isoDate(r.dueDate).split("-").reverse().join(".") : "—"}</td>
-                <td className="r">{tl(n((r.totals as { total?: number } | null)?.total ?? 0))}</td>
+                <td className="r">{money(totalsOf(r.totals).total, r.currency)}</td>
                 <td><span className={`badge ${INVOICE_BADGE[r.status]}`}>{PURCHASE_STATUS[r.status] ?? r.status}</span></td>
               </tr>
             ))}

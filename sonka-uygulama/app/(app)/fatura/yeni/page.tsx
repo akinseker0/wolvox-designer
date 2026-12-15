@@ -6,7 +6,8 @@ import { CustomerPick } from "@/components/customer-pick";
 import { n, isoDate } from "@/lib/format";
 import { turkcell, fromSources, buyerOf, asLines } from "@/lib/invoice";
 import { saveInvoiceDraft } from "@/app/actions/invoices";
-import { InvoiceForm, type InvoiceInit } from "../invoice-form";
+import { InvoiceForm, type InvoiceInit, type ExportInit } from "../invoice-form";
+import { invoiceFormRefs } from "@/lib/invoiceRead";
 import { TaxOfficeList } from "@/components/tax-offices";
 import { FaturaNav, TurkcellWarn } from "../nav";
 
@@ -16,23 +17,25 @@ export default async function YeniFatura({ searchParams }: { searchParams: Promi
   await requirePerm("invoice.draft", "invoice.issue");
   const sp = await searchParams;
   const one = (k: string) => (Array.isArray(sp[k]) ? sp[k]![0] : (sp[k] as string | undefined));
-  const [tc, products, warehouses] = await Promise.all([
+  const [tc, products, warehouses, refs] = await Promise.all([
     turkcell(),
-    db.product.findMany({ where: { deletedAt: null }, select: { id: true, name: true, salePrice: true, vatRate: true, pricesIncludeVat: true }, orderBy: { name: "asc" } }),
+    db.product.findMany({ where: { deletedAt: null }, select: { id: true, name: true, salePrice: true, vatRate: true, pricesIncludeVat: true, vatExemptionCode: true, withholdingCode: true }, orderBy: { name: "asc" } }),
     db.warehouse.findMany({ where: { isActive: true }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    invoiceFormRefs(["SATIS_FATURASI", "SATIS_IADE"]),
   ]);
-  const prods = products.map((p) => { const s = n(p.salePrice ?? 0); return { id: p.id, name: p.name, vatRate: p.vatRate, price: Math.round((p.pricesIncludeVat ? s / (1 + p.vatRate / 100) : s) * 100) / 100 }; });
+  const prods = products.map((p) => { const s = n(p.salePrice ?? 0); return { id: p.id, name: p.name, vatRate: p.vatRate, exemptionCode: p.vatExemptionCode, withholdingCode: p.withholdingCode, price: Math.round((p.pricesIncludeVat ? s / (1 + p.vatRate / 100) : s) * 100) / 100 }; });
   let init: InvoiceInit | null = null;
   let error: string | null = null;
   const draftId = one("id");
   if (draftId) {
     const d = await db.invoice.findUnique({ where: { id: draftId } });
-    if (d && d.status === "DRAFT") init = { id: d.id, customerId: d.customerId, buyerName: d.buyerName ?? "", buyerTaxNo: d.buyerTaxNo ?? "", buyerTaxOffice: d.buyerTaxOffice ?? "", buyerAddress: d.buyerAddress ?? "", type: d.type, warehouseId: d.warehouseId, workOrderIds: d.workOrderIds, lines: asLines(d.lines), refInvoiceId: d.refInvoiceId, refInvoiceNo: d.refInvoiceNo, refInvoiceDate: d.refInvoiceDate ? isoDate(d.refInvoiceDate) : null, dueDate: d.dueDate ? isoDate(d.dueDate) : null, note: d.note };
+    if (d && d.status === "DRAFT") init = { id: d.id, customerId: d.customerId, buyerName: d.buyerName ?? "", buyerTaxNo: d.buyerTaxNo ?? "", buyerTaxOffice: d.buyerTaxOffice ?? "", buyerAddress: d.buyerAddress ?? "", type: d.type, warehouseId: d.warehouseId, workOrderIds: d.workOrderIds, lines: asLines(d.lines), refInvoiceId: d.refInvoiceId, refInvoiceNo: d.refInvoiceNo, refInvoiceDate: d.refInvoiceDate ? isoDate(d.refInvoiceDate) : null, dueDate: d.dueDate ? isoDate(d.dueDate) : null, note: d.note,
+      currency: d.currency, fxRate: d.fxRate ? n(d.fxRate) : null, discountPct: d.discountPct ? n(d.discountPct) : null, discountAmount: d.discountAmount ? n(d.discountAmount) : null, projectId: d.projectId, costCenterId: d.costCenterId, counterId: d.counterId, exportInfo: (d.exportInfo as ExportInit | null) ?? null };
     else error = "Taslak bulunamadı ya da kesilmiş.";
   } else if (one("iade")) {
     const o = await db.invoice.findUnique({ where: { id: one("iade") } });
     if (!o || o.status !== "SENT" || o.type === "IADE") error = "İade edilecek fatura kesilmiş bir satış faturası olmalı.";
-    else init = { customerId: o.customerId, buyerName: o.buyerName ?? "", buyerTaxNo: o.buyerTaxNo ?? "", buyerTaxOffice: o.buyerTaxOffice ?? "", buyerAddress: o.buyerAddress ?? "", type: "IADE", warehouseId: o.warehouseId, workOrderIds: [], lines: asLines(o.lines), refInvoiceId: o.id, refInvoiceNo: o.invoiceNo, refInvoiceDate: o.issuedAt ? isoDate(o.issuedAt) : null };
+    else init = { customerId: o.customerId, buyerName: o.buyerName ?? "", buyerTaxNo: o.buyerTaxNo ?? "", buyerTaxOffice: o.buyerTaxOffice ?? "", buyerAddress: o.buyerAddress ?? "", type: "IADE", warehouseId: o.warehouseId, workOrderIds: [], lines: asLines(o.lines), currency: o.currency, fxRate: o.fxRate ? n(o.fxRate) : null, discountPct: o.discountPct ? n(o.discountPct) : null, discountAmount: o.discountAmount ? n(o.discountAmount) : null, refInvoiceId: o.id, refInvoiceNo: o.invoiceNo, refInvoiceDate: o.issuedAt ? isoDate(o.issuedAt) : null };
   } else if (list(sp.is).length || list(sp.satis).length) {
     const r = await fromSources(list(sp.is), list(sp.satis));
     if ("error" in r) error = r.error ?? null;
@@ -57,7 +60,7 @@ export default async function YeniFatura({ searchParams }: { searchParams: Promi
         </Card>
       ) : null}
       {init || one("elle") ? (
-        <><InvoiceForm action={saveInvoiceDraft} init={init ?? { buyerName: "", buyerTaxNo: "", buyerTaxOffice: "", buyerAddress: "", type: "SATIS", workOrderIds: [], lines: [] }} products={prods} warehouses={warehouses} />
+        <><InvoiceForm action={saveInvoiceDraft} init={init ?? { buyerName: "", buyerTaxNo: "", buyerTaxOffice: "", buyerAddress: "", type: "SATIS", workOrderIds: [], lines: [] }} products={prods} warehouses={warehouses} refs={refs} />
         <TaxOfficeList /></>
       ) : null}
     </>

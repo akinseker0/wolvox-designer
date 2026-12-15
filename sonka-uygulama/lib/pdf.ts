@@ -29,6 +29,7 @@ export type PdfSpec = {
   banks?: string[];
   banksLabel?: string;
   footer?: string | null;
+  accent?: string | null; // başlık ve çizgi rengi (#rrggbb); boşsa mavi
 };
 
 export const money = (v: number) => v.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " TL";
@@ -64,6 +65,7 @@ export async function renderPdf(spec: PdfSpec): Promise<Buffer> {
     doc.moveDown(0.8);
   }
 
+  const ACC = spec.accent && /^#[0-9a-f]{6}$/i.test(spec.accent) ? spec.accent : BLUE;
   // Üst bölüm: solda firma, sağda belge başlığı ve bilgileri
   const top = doc.y;
   let leftX = L;
@@ -76,13 +78,13 @@ export async function renderPdf(spec: PdfSpec): Promise<Buffer> {
   const leftEnd = doc.y;
 
   const rx = L + W * 0.58, rw = W * 0.42;
-  doc.font("B").fontSize(15).fillColor(BLUE).text(spec.title, rx, top, { width: rw, align: "right" });
+  doc.font("B").fontSize(15).fillColor(ACC).text(spec.title, rx, top, { width: rw, align: "right" });
   doc.fillColor("#222").fontSize(9);
   for (const [k, v] of spec.meta) {
     doc.font("R").text(`${k}: ${pdfText(v)}`, rx, doc.y, { width: rw, align: "right" });
   }
   const y0 = Math.max(leftEnd, doc.y, top + (logo ? 56 : 0)) + 8;
-  doc.moveTo(L, y0).lineTo(L + W, y0).lineWidth(1.5).stroke(BLUE);
+  doc.moveTo(L, y0).lineTo(L + W, y0).lineWidth(1.5).stroke(ACC);
 
   // Alıcı
   doc.y = y0 + 12;
@@ -132,7 +134,7 @@ export async function renderPdf(spec: PdfSpec): Promise<Buffer> {
   doc.y += 10;
   for (const [k, v, strong] of spec.totals) {
     const y = doc.y;
-    if (strong) { doc.moveTo(tx, y).lineTo(tx + tw, y).lineWidth(1.5).stroke(BLUE); doc.y = y + 4; }
+    if (strong) { doc.moveTo(tx, y).lineTo(tx + tw, y).lineWidth(1.5).stroke(ACC); doc.y = y + 4; }
     const yy = doc.y;
     doc.font(strong ? "B" : "R").fontSize(strong ? 11 : 9.5).fillColor("#222");
     doc.text(k, tx, yy, { width: tw * 0.55 });
