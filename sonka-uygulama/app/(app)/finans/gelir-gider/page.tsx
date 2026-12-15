@@ -72,7 +72,9 @@ export default async function GelirGider({ searchParams }: { searchParams: Promi
             <td className={late ? "neg" : ""}>{x.dueDate ? d(x.dueDate) : "—"}{late ? " · gecikti" : ""}</td>
             <td className="r">{tl(x.amount)}</td>
             <td>
-              {x.paid ? (
+              {x.source?.startsWith("card:") ? (
+                <span className="small"><Link href={`/finans/kredi-kartlari/${x.source.slice(5)}`}>Kredi kartından ödendi</Link>{x.settledAt ? <span className="muted"> · {d(x.settledAt)}</span> : null}</span>
+              ) : x.paid ? (
                 <form action={toggleLedgerPaid} className="inline"><input type="hidden" name="id" value={x.id} /><Submit className="sm" confirm={x.source ? "Ödeme geri alınsın, tutar kasaya dönsün mü?" : "İşaret kaldırılsın mı?"}>{kind === "EXPENSE" ? "Ödendi" : "Tahsil edildi"} ✓</Submit>{x.settledAt ? <span className="small muted">{d(x.settledAt)}{x.source ? "" : " · yalnız işaret"}</span> : null}</form>
               ) : (
                 <details><summary className={`small ${late ? "neg" : "warn"}`}>{kind === "EXPENSE" ? "Ödenmedi" : "Bekliyor"}</summary>
@@ -86,7 +88,7 @@ export default async function GelirGider({ searchParams }: { searchParams: Promi
             </td>
             <td className="inline">
               <details><summary className="small">Düzenle</summary><ItemForm kind={kind} item={x} /></details>
-              <form action={deleteLedgerItem}><input type="hidden" name="id" value={x.id} /><Submit className="sm danger" confirm={x.source ? "Kalem silinsin mi? Kasa hareketi geri alınır." : "Kalem silinsin mi?"}>Sil</Submit></form>
+              {x.source?.startsWith("card:") ? null : <form action={deleteLedgerItem}><input type="hidden" name="id" value={x.id} /><Submit className="sm danger" confirm={x.source ? "Kalem silinsin mi? Kasa hareketi geri alınır." : "Kalem silinsin mi?"}>Sil</Submit></form>}
             </td>
           </tr>
         );

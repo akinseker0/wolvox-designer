@@ -11,6 +11,7 @@ import { cariDocNo } from "@/lib/doc-counter";
 import { rateOf } from "@/lib/fx";
 import { loanPlan, moveDate, posRows, sourceOf } from "@/lib/bank";
 import { CATEGORY_LABEL, FIS_KIND } from "@/lib/bank-labels";
+import { parseAmount, parseDay } from "@/lib/statement-parse";
 
 type Tx = Prisma.TransactionClient;
 const r2 = (x: number) => Math.round(x * 100) / 100;
@@ -266,20 +267,6 @@ export async function deleteLoan(fd: FormData) {
 }
 
 // ─────────────── Banka ekstresi aktarımı ───────────────
-
-function parseAmount(s: string): number {
-  const t = s.replace(/[₺\s]|TL|TRY/gi, "");
-  // 1.234,56 / 1234,56 / 1234.56 / -1.234,56
-  const norm = /,\d{1,2}$/.test(t) ? t.replace(/\./g, "").replace(",", ".") : t.replace(/,/g, "");
-  return Number(norm);
-}
-function parseDay(s: string): string | null {
-  const t = s.trim();
-  let m = /^(\d{1,2})[./-](\d{1,2})[./-](\d{4})/.exec(t);
-  if (m) return `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
-  m = /^(\d{4})-(\d{2})-(\d{2})/.exec(t);
-  return m ? `${m[1]}-${m[2]}-${m[3]}` : null;
-}
 
 /**
  * Bankanın internet şubesinden alınan ekstreyi (CSV ya da Excel'den kopyalanan satırlar: tarih; açıklama; tutar) içe aktarır.

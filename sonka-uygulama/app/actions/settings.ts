@@ -481,6 +481,20 @@ export async function saveBank(fd: FormData) {
       kind: BANK_KIND[str(fd, "kind")] ? str(fd, "kind") : "VADESIZ", bankName: optStr(fd, "bankName"), parentId: optStr(fd, "parentId"),
       creditLimit: optNum(fd, "creditLimit"), interestRate: optNum(fd, "interestRate"), openedAt: parseDate(str(fd, "openedAt")), closedAt: parseDate(str(fd, "closedAt")),
     };
+    const card = data.kind === "KREDI_KARTI";
+    const dayOf = (k: string) => { const v = optNum(fd, k); return v == null ? null : Math.trunc(v); };
+    const statementDay = card ? dayOf("statementDay") : null, dueDay = card ? dayOf("dueDay") : null;
+    if (card && !(statementDay && statementDay >= 1 && statementDay <= 28)) throw new UserError("Kredi kartı için hesap kesim gününü girin (1-28)");
+    if (card && !(dueDay && dueDay >= 1 && dueDay <= 28)) throw new UserError("Kredi kartı için son ödeme gününü girin (1-28)");
+    const last4 = card ? optStr(fd, "last4") : null;
+    if (last4 && !/^\d{4}$/.test(last4)) throw new UserError("Kartın yalnız son 4 hanesini yazın (kart numarası saklanmaz)");
+    Object.assign(data, { statementDay, dueDay, last4, cardHolderUserId: card ? optStr(fd, "cardHolderUserId") : null, ...(card ? { showOnDocs: false, iban: null } : {}) });
+    if (id) {
+      const cur = await db.bankAccount.findUnique({ where: { id }, include: { _count: { select: { movements: true, cardTxs: true, posDevices: true } } } });
+      if (cur && card && cur.kind !== "KREDI_KARTI" && (cur._count.movements || cur._count.posDevices)) throw new UserError("Para hareketi ya da POS'u olan hesap kredi kartına çevrilemez; kart için yeni hesap açın");
+      if (cur && !card && cur.kind === "KREDI_KARTI" && cur._count.cardTxs) throw new UserError("Hareketi olan kredi kartının türü değiştirilemez");
+    }
+    if (card && data.parentId) throw new UserError("Kredi kartı alt hesap olarak açılmaz");
     if (data.parentId && data.parentId === id) throw new UserError("Hesap kendisinin alt hesabı olamaz");
     if (data.parentId) {
       const parent = await db.bankAccount.findUnique({ where: { id: data.parentId }, select: { parentId: true } });
@@ -498,8 +512,9 @@ export async function saveBank(fd: FormData) {
 
 export async function deleteBank(fd: FormData) {
   const me = await requirePerm("settings.bankPos");
-  const b = await db.bankAccount.findUnique({ where: { id: str(fd, "id") }, include: { _count: { select: { posDevices: true, movements: true } } } });
+  const b = await db.bankAccount.findUnique({ where: { id: str(fd, "id") }, include: { _count: { select: { posDevices: true, movements: true, cardTxs: true } } } });
   if (!b) return fail("Banka hesabı bulunamadı");
+  if (b._count.cardTxs) return fail("Bu kartta hareket var; silinemez, kapanış tarihi girerek kapatın");
   if (b._count.posDevices) return fail("Bu hesaba bağlı POS cihazı var; önce POS'u silin veya başka hesaba bağlayın");
   if (b._count.movements) return fail("Bu hesapta para hareketi var; silinemez");
   await db.bankAccount.delete({ where: { id: b.id } });
@@ -513,7 +528,7 @@ export async function savePos(fd: FormData) {
   const name = str(fd, "name");
   if (!name) return fail("POS adı boş olamaz");
   const bank = await db.bankAccount.findUnique({ where: { id: str(fd, "bankAccountId") } });
-  if (!bank) return fail("POS'un bağlı olduğu bankayı seçin");
+  if (!bank || bank.kind === "KREDI_KARTI") return fail("POS'un bağlı olduğu banka hesabını seçin");
   const rate = optNum(fd, "commissionRate");
   if (rate != null && !(rate >= 0 && rate < 100)) return fail("Komisyon oranı 0 ile 100 arasında olmalı");
   const data = { name, bankAccountId: bank.id, terminalNo: optStr(fd, "terminalNo"), notes: optStr(fd, "notes"), commissionRate: rate, valorDays: Math.max(0, Math.round(optNum(fd, "valorDays") ?? 0)) };

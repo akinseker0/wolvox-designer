@@ -41,7 +41,7 @@ export default async function CekSenet({ searchParams }: { searchParams: Promise
     db.cheque.findMany({ where, orderBy: [{ dueDate: "asc" }, { portfolioNo: "asc" }], take: 1000, include: { customer: { select: { id: true, name: true } }, endorsee: { select: { id: true, name: true } }, bankAccount: { select: { name: true } } } }),
     db.cheque.findMany({ where: { status: { in: OPEN_STATUSES } }, select: { docType: true, status: true, amount: true, paidAmount: true, dueDate: true } }),
     db.cashbox.findMany({ where: { type: "CENTER" }, select: { id: true, name: true } }),
-    db.bankAccount.findMany({ orderBy: [{ isDefault: "desc" }, { name: "asc" }], select: { id: true, name: true } }),
+    db.bankAccount.findMany({ where: { kind: { not: "KREDI_KARTI" } }, orderBy: [{ isDefault: "desc" }, { name: "asc" }], select: { id: true, name: true } }),
     can(u, "ceksenet.manage") ? db.customer.findMany({ where: { deletedAt: null, isSupplier: true }, orderBy: { name: "asc" }, take: 500, select: { id: true, name: true } }) : [],
   ]);
   const sum = (f: (c: (typeof open)[number]) => boolean) => open.filter(f).reduce((a, c) => a + remaining(c), 0);

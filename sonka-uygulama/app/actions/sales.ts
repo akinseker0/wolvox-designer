@@ -1,4 +1,5 @@
 "use server";
+import { installmentsOf } from "@/lib/bank-labels";
 import { notifyAssigned } from "@/lib/push";
 import { syncCari } from "@/lib/cari-core";
 import type { PaymentMethod } from "@prisma/client";
@@ -13,7 +14,7 @@ import { nextSaleNo, saleWarehouse, isDeviceCategory } from "@/lib/sale";
 import { addSaleItems, EVENT, isStaff, snapshotOf } from "@/lib/wo";
 
 type InLine = { productId?: string | null; serviceId?: string | null; quantity: number; unitPrice: number; discount: number; addAsDevice?: boolean };
-type InPay = { method: PaymentMethod; amount: number; posDeviceId?: string | null; bankId?: string | null };
+type InPay = { method: PaymentMethod; amount: number; posDeviceId?: string | null; bankId?: string | null; installments?: number };
 const r2 = (v: number) => Math.round(v * 100) / 100;
 
 function parse<T>(raw: string, what: string): T[] {
@@ -24,7 +25,7 @@ function parse<T>(raw: string, what: string): T[] {
 /** Ödemeyi yazar: Payment + kasa/banka hareketi. Nakit merkez kasaya, kart POS'un bankasına, havale seçilen bankaya. */
 async function writePayment(tx: Parameters<Parameters<typeof db.$transaction>[0]>[0], saleId: string, saleNo: number, p: InPay, userId: string, note?: string | null) {
   const target = p.method === "CASH" ? { cashboxId: await centerCashboxId(tx) } : await paymentTarget(tx, p.method, { userId, isTechnician: false, posDeviceId: p.posDeviceId, bankId: p.bankId });
-  await tx.payment.create({ data: { saleId, amount: p.amount, method: p.method, cashboxId: target.cashboxId ?? null, posDeviceId: p.method === "CARD" ? p.posDeviceId ?? null : null, bankAccountId: target.bankAccountId ?? null, note: note ?? null, createdById: userId } });
+  await tx.payment.create({ data: { saleId, amount: p.amount, method: p.method, cashboxId: target.cashboxId ?? null, posDeviceId: p.method === "CARD" ? p.posDeviceId ?? null : null, installments: p.method === "CARD" ? installmentsOf(String(p.installments ?? 1)) : 1, bankAccountId: target.bankAccountId ?? null, note: note ?? null, createdById: userId } });
   await cashMove(tx, { ...target, amount: p.amount, method: p.method, kind: "TAHSILAT", refType: "Sale", refId: saleId, note: `Satış #${saleNo}`, userId });
   await syncCari(tx, "Sale", saleId);
 }
@@ -110,7 +111,7 @@ export async function collectSale(fd: FormData) {
   await attempt(async () => {
     const sale = await db.sale.findUnique({ where: { id: str(fd, "id") } });
     if (!sale || sale.cancelledAt) throw new UserError("Satış bulunamadı veya iptal edilmiş");
-    const p: InPay = { method: str(fd, "method") as PaymentMethod, amount: r2(num(fd, "amount")), posDeviceId: optStr(fd, "posDeviceId"), bankId: optStr(fd, "bankId") };
+    const p: InPay = { method: str(fd, "method") as PaymentMethod, amount: r2(num(fd, "amount")), posDeviceId: optStr(fd, "posDeviceId"), bankId: optStr(fd, "bankId"), installments: installmentsOf(fd.get("installments")) };
     checkPays([p]);
     const rest = r2(n(sale.total) - (await salePaid(db, sale.id)));
     if (p.amount - rest > 0.009) throw new UserError(`Kalan bakiye ${tl(rest)}; daha fazlası tahsil edilemez`);

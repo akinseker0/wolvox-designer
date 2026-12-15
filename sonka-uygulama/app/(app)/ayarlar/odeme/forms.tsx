@@ -11,7 +11,10 @@ import { isoDate, n } from "@/lib/format";
 import { Table } from "@/components/ui";
 
 export async function BankForm({ b }: { b?: BankAccount | null }) {
-  const parents = await db.bankAccount.findMany({ where: { parentId: null, ...(b ? { NOT: { id: b.id } } : {}) }, orderBy: { name: "asc" }, select: { id: true, name: true } });
+  const [parents, users] = await Promise.all([
+    db.bankAccount.findMany({ where: { parentId: null, kind: { not: "KREDI_KARTI" }, ...(b ? { NOT: { id: b.id } } : {}) }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    db.user.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
+  ]);
   return (
     <>
       <form action={saveBank}>
@@ -23,6 +26,10 @@ export async function BankForm({ b }: { b?: BankAccount | null }) {
             <F label="Hesap türü"><select name="kind" defaultValue={b?.kind ?? "VADESIZ"}>{Object.entries(BANK_KIND).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></F>
             <F label="Ana hesap (alt hesapsa)"><select name="parentId" defaultValue={b?.parentId ?? ""}><option value="">Yok, ana hesap</option>{parents.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></F>
             <F label="Limit (KMH, kredi, kredi kartı)"><input name="creditLimit" type="number" step="0.01" min="0" defaultValue={b?.creditLimit != null ? n(b.creditLimit) : ""} /></F>
+            <F label="Kart: hesap kesim günü"><input name="statementDay" type="number" min="1" max="28" defaultValue={b?.statementDay ?? ""} placeholder="Yalnız kredi kartı, 1-28" /></F>
+            <F label="Kart: son ödeme günü"><input name="dueDay" type="number" min="1" max="28" defaultValue={b?.dueDay ?? ""} placeholder="Yalnız kredi kartı, 1-28" /></F>
+            <F label="Kart: son 4 hane"><input name="last4" inputMode="numeric" pattern="[0-9]{4}" maxLength={4} defaultValue={b?.last4 ?? ""} placeholder="Kart numarası saklanmaz" /></F>
+            <F label="Kart: kullanan personel"><select name="cardHolderUserId" defaultValue={b?.cardHolderUserId ?? ""}><option value="">—</option>{users.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></F>
             <F label="Faiz oranı (yıllık %)"><input name="interestRate" type="number" step="0.0001" min="0" defaultValue={b?.interestRate != null ? n(b.interestRate) : ""} /></F>
             <F label="Açılış tarihi"><input name="openedAt" type="date" defaultValue={b?.openedAt ? isoDate(b.openedAt) : ""} /></F>
             <F label="Kapanış tarihi"><input name="closedAt" type="date" defaultValue={b?.closedAt ? isoDate(b.closedAt) : ""} /></F>
@@ -46,7 +53,7 @@ export async function BankForm({ b }: { b?: BankAccount | null }) {
 }
 
 export async function PosForm({ p }: { p?: (PosDevice & { rates?: PosRate[] }) | null }) {
-  const banks = await db.bankAccount.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } });
+  const banks = await db.bankAccount.findMany({ where: { kind: { not: "KREDI_KARTI" } }, orderBy: { name: "asc" }, select: { id: true, name: true } });
   return (
     <form action={savePos}>
       {p ? <input type="hidden" name="id" value={p.id} /> : null}

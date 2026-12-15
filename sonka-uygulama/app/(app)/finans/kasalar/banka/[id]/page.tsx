@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { requirePerm } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { d, isoDate, money, n, tl } from "@/lib/format";
@@ -22,6 +22,7 @@ export default async function BankaHareket({ params, searchParams }: { params: P
   const sp = await searchParams;
   const bank = await db.bankAccount.findUnique({ where: { id }, include: { parent: { select: { id: true, name: true } }, children: { select: { id: true, name: true, currency: true } }, posDevices: { select: { id: true, name: true } }, loans: { where: { closedAt: null }, select: { id: true, name: true } } } });
   if (!bank) notFound();
+  if (bank.kind === "KREDI_KARTI") redirect(`/finans/kredi-kartlari/${bank.id}`);
   const p = period(sp);
   const qs = periodQs(sp);
   const path = `/finans/kasalar/banka/${id}`;
@@ -32,7 +33,7 @@ export default async function BankaHareket({ params, searchParams }: { params: P
     db.cashMovement.aggregate({ _sum: { amount: true }, where: { bankAccountId: id } }),
     db.cashMovement.findMany({ where: { bankAccountId: id, kind: "IADE", refType: "CashMovement" }, select: { refId: true } }),
     db.cashbox.findMany({ where: { type: "CENTER", active: true }, select: { id: true, name: true } }),
-    db.bankAccount.findMany({ where: { closedAt: null, NOT: { id } }, select: { id: true, name: true, currency: true }, orderBy: { name: "asc" } }),
+    db.bankAccount.findMany({ where: { kind: { not: "KREDI_KARTI" }, closedAt: null, NOT: { id } }, select: { id: true, name: true, currency: true }, orderBy: { name: "asc" } }),
     db.cashMovement.groupBy({ by: ["bankAccountId"], _sum: { amount: true }, where: { bankAccountId: { in: bank.children.map((c) => c.id) } } }),
   ]);
   const reversed = new Set(reversals.map((r) => r.refId!).filter(Boolean));

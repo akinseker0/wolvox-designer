@@ -251,6 +251,7 @@ export async function toggleLedgerPaid(fd: FormData) {
   const id = str(fd, "id");
   await attempt(async () => {
     const item = await db.ledgerItem.findUniqueOrThrow({ where: { id } });
+    if (item.source?.startsWith("card:")) throw new UserError("Bu gider kredi kartından ödendi; değiştirmek için Kredi kartları sayfasında hareketi geri alın");
     await db.$transaction(async (tx) => {
       if (item.paid) {
         await unsettleLedger(tx, id, me.id);
@@ -270,6 +271,7 @@ export async function deleteLedgerItem(fd: FormData) {
   const id = str(fd, "id");
   const item = await db.ledgerItem.findUnique({ where: { id } });
   if (!item) return fail("Kalem bulunamadı");
+  if (item.source?.startsWith("card:")) return fail("Bu gider kredi kartından ödendi; silmek için Kredi kartları sayfasında hareketi geri alın");
   await db.$transaction(async (tx) => {
     if (item.paid) await unsettleLedger(tx, id, me.id);
     await tx.ledgerItem.delete({ where: { id } });

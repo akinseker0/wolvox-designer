@@ -11,6 +11,8 @@ import { syncRange } from "./pbxApi";
 import { istNow, processAutoSms, runMaintenanceSms, runMissedCallSms, runSatisfactionSms } from "./sms/auto";
 import { expireLinks } from "./pay/core";
 import { audit } from "./audit";
+import { cardSummaries } from "./cards";
+import { sendPush } from "./push";
 
 /** Otomatik işler İşlem geçmişine "Sistem (otomatik)" olarak yazılır (16-ayarlar.md satır 158). */
 const sysLog = (entityType: string, label: string, count?: number) => audit(null, "UPDATE", entityType, { label, count, isSystem: true }).catch(() => undefined);
@@ -80,6 +82,22 @@ export async function runDueJobs(now = new Date()): Promise<Result> {
     // Periyodik bakım ve memnuniyet SMS'i: seçilen saatten sonra günde bir (işaretler içeride)
     await safe(out, "bakimSms", async () => { const n = await runMaintenanceSms(now); if (n) await sysLog("SmsLog", `Periyodik bakım SMS'i: ${n} gönderim`, n); return n ? `${n} SMS` : null; });
     await safe(out, "memnuniyetSms", async () => { const n = await runSatisfactionSms(now); if (n) await sysLog("SmsLog", `Memnuniyet SMS'i: ${n} gönderim`, n); return n ? `${n} SMS` : null; });
+
+    // Kredi kartı son ödemesi: 09:00'dan sonra günde bir, son ödemesi 3 gün içinde ya da geçmiş ve ödenmemiş ekstre varsa
+    // finans yetkililerine ve kartı kullanana bildirim (web push). Kartı olmayan firmada hiçbir şey yapmaz.
+    await safe(out, "kartSonOdeme", async () => {
+      if (t.hour < 9) return null;
+      if ((await getSetting<string | null>("cards.dueNotifiedDay", null)) === t.day) return null;
+      await setSetting("cards.dueNotifiedDay", t.day);
+      const due = (await cardSummaries({ open: true })).filter((c) => c.lastLeft > 0.009 && c.lastDue.getTime() < now.getTime() + 3 * 86400000);
+      if (!due.length) return null;
+      const users = await db.user.findMany({ where: { isActive: true, OR: [{ role: { code: "SUPERADMIN" } }, { role: { permissions: { some: { permission: "finance.allCash" } } } }] }, select: { id: true } });
+      const holders = (await db.bankAccount.findMany({ where: { id: { in: due.map((c) => c.id) }, cardHolderUserId: { not: null } }, select: { cardHolderUserId: true } })).map((b) => b.cardHolderUserId!);
+      const body = due.map((c) => `${c.name}: ${c.lastLeft.toLocaleString("tr-TR", { minimumFractionDigits: 2 })} ₺, son ödeme ${c.lastDue.toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" })}${c.overdue ? " (gecikti)" : ""}`).join(" · ");
+      let sent = 0;
+      for (const id of new Set([...users.map((u) => u.id), ...holders])) sent += await sendPush(id, { title: "Kredi kartı son ödemesi", body, url: "/finans/kredi-kartlari", tag: "kart-son-odeme" }).catch(() => 0);
+      return `${due.length} kart, ${sent} bildirim`;
+    });
 
     // Süresi dolan ödeme linkleri
     await safe(out, "odemeLinki", async () => { await expireLinks(); return null; });

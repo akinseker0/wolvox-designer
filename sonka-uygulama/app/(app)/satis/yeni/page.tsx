@@ -17,7 +17,7 @@ export default async function YeniSatis({ searchParams }: { searchParams: Promis
     db.service.findMany({ where: { active: true }, select: { id: true, name: true, defaultPrice: true }, orderBy: { name: "asc" } }),
     wh ? db.stockLevel.groupBy({ by: ["productId"], _sum: { quantity: true }, where: { warehouseId: wh.id } }) : Promise.resolve([]),
     db.posDevice.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
-    db.bankAccount.findMany({ where: { currency: "TRY" }, select: { id: true, name: true }, orderBy: [{ isDefault: "desc" }, { name: "asc" }] }),
+    db.bankAccount.findMany({ where: { kind: { not: "KREDI_KARTI" }, currency: "TRY" }, select: { id: true, name: true }, orderBy: [{ isDefault: "desc" }, { name: "asc" }] }),
     sp.customerId ? db.customer.findFirst({ where: { id: sp.customerId, deletedAt: null } }) : null,
   ]);
   const stock = new Map(levels.map((l) => [l.productId, n(l._sum.quantity)]));

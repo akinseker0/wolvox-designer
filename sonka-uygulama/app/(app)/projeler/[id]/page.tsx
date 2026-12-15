@@ -20,7 +20,7 @@ export default async function Proje({ params, searchParams }: { params: Promise<
     db.product.findMany({ where: { deletedAt: null }, select: { id: true, name: true, salePrice: true }, orderBy: { name: "asc" } }),
     db.warehouse.findMany({ where: { isActive: true }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
     db.cashbox.findMany({ select: { id: true, name: true, type: true }, orderBy: [{ type: "asc" }, { name: "asc" }] }),
-    db.bankAccount.findMany({ select: { id: true, name: true }, orderBy: [{ isDefault: "desc" }, { name: "asc" }] }),
+    db.bankAccount.findMany({ where: { kind: { not: "KREDI_KARTI" } }, select: { id: true, name: true }, orderBy: [{ isDefault: "desc" }, { name: "asc" }] }),
   ]);
   const t = projectTotals(p);
   const manage = can(me, "projects.manage"), del = can(me, "projects.delete");

@@ -220,5 +220,8 @@
 /finans/cek-senet/takvim
 /finans/cek-senet?gun=30
 /finans/krediler
+/finans/kredi-kartlari
+/finans/kredi-kartlari?donem=tumu
+/finans/kredi-kartlari/:card
 /finans/pos
 /finans/banka-masraf

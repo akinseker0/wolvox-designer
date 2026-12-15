@@ -14,7 +14,7 @@ type SP = Record<string, string | undefined>;
 export default async function BankaMasraf({ searchParams }: { searchParams: Promise<SP> }) {
   const u = await requirePerm("finance.allCash");
   const sp = await searchParams;
-  const [{ p, rows, banks }, allBanks] = await Promise.all([bankCosts(sp), db.bankAccount.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } })]);
+  const [{ p, rows, banks }, allBanks] = await Promise.all([bankCosts(sp), db.bankAccount.findMany({ where: { kind: { not: "KREDI_KARTI" } }, orderBy: { name: "asc" }, select: { id: true, name: true } })]);
   const qs = periodQs({ ...sp, donem: sp.donem ?? "ay" });
   const path = "/finans/banka-masraf";
   const cats = COST_CATEGORIES.filter((c) => [...banks.values()].some((b) => b.by[c]));

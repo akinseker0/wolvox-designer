@@ -121,6 +121,8 @@ export async function paymentTarget(
   }
   if (method === "TRANSFER") {
     if (!opts.bankId) throw new UserError("Banka hesabı seçin");
+    const bank = await tx.bankAccount.findUnique({ where: { id: opts.bankId }, select: { kind: true } });
+    if (!bank || bank.kind === "KREDI_KARTI") throw new UserError("Havale için banka hesabı seçin");
     return { bankAccountId: opts.bankId };
   }
   throw new UserError("Açık hesap bir tahsilat değildir");

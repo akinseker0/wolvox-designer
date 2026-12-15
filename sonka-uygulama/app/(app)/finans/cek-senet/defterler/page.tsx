@@ -11,7 +11,7 @@ export default async function Defterler() {
   const u = await requirePerm("ceksenet.view", "ceksenet.manage");
   const [books, banks] = await Promise.all([
     db.chequeBook.findMany({ orderBy: [{ active: "desc" }, { createdAt: "asc" }], include: { bankAccount: { select: { name: true } }, _count: { select: { cheques: true } } } }),
-    db.bankAccount.findMany({ orderBy: [{ isDefault: "desc" }, { name: "asc" }], select: { id: true, name: true } }),
+    db.bankAccount.findMany({ where: { kind: { not: "KREDI_KARTI" } }, orderBy: [{ isDefault: "desc" }, { name: "asc" }], select: { id: true, name: true } }),
   ]);
   const manage = can(u, "ceksenet.manage");
   return (

@@ -11,13 +11,13 @@ export const fmtIban = (v: string) => v.replace(/\s+/g, "").toUpperCase().replac
 
 /** "Belgelerde göster" işaretli, IBAN'ı olan hesaplar (teklifte banka bilgisi). 16-ayarlar.md satır 34. */
 export async function docBanks(): Promise<string[]> {
-  const rows = await db.bankAccount.findMany({ where: { showOnDocs: true, iban: { not: null } }, orderBy: [{ isDefault: "desc" }, { name: "asc" }] });
+  const rows = await db.bankAccount.findMany({ where: { kind: { not: "KREDI_KARTI" }, showOnDocs: true, iban: { not: null } }, orderBy: [{ isDefault: "desc" }, { name: "asc" }] });
   return rows.filter((b) => b.iban?.trim()).map((b) => [b.name, b.accountHolder, b.currency !== "TRY" ? b.currency : null, `IBAN ${fmtIban(b.iban!)}`].filter(Boolean).join(" · "));
 }
 
 /** Varsayılan TL hesabın IBAN'ı (alacak mesajı ve fatura). Varsayılan yoksa belgelerde gösterilen ilk TL hesabı. */
 export async function defaultTlIban(): Promise<string | null> {
-  const rows = await db.bankAccount.findMany({ where: { currency: "TRY", iban: { not: null } }, orderBy: [{ isDefault: "desc" }, { name: "asc" }] });
+  const rows = await db.bankAccount.findMany({ where: { kind: { not: "KREDI_KARTI" }, currency: "TRY", iban: { not: null } }, orderBy: [{ isDefault: "desc" }, { name: "asc" }] });
   const b = rows.find((x) => x.isDefault && x.iban?.trim()) ?? rows.find((x) => x.showOnDocs && x.iban?.trim());
   return b ? fmtIban(b.iban!) : null;
 }
@@ -70,7 +70,7 @@ export async function posRows(range: { from?: Date | null; to?: Date | null }, p
   const when = { ...(range.from ? { gte: range.from } : {}), ...(range.to ? { lt: range.to } : {}) };
   const posWhere = posId ? posId : { not: null };
   const [pays, rents] = await Promise.all([
-    db.payment.findMany({ where: { posDeviceId: posWhere as never, method: "CARD", reversedAt: null, createdAt: when }, select: { id: true, amount: true, createdAt: true, posDeviceId: true, installments: true, workOrderId: true, saleId: true } }),
+    db.payment.findMany({ where: { posDeviceId: posWhere as never, method: "CARD", reversedAt: null, createdAt: when }, select: { id: true, amount: true, createdAt: true, posDeviceId: true, installments: true, workOrderId: true, saleId: true, customerId: true, refundOfId: true } }),
     db.rentalPayment.findMany({ where: { posDeviceId: posWhere as never, method: "CARD", reversedAt: null, paidAt: when }, select: { id: true, amount: true, paidAt: true, posDeviceId: true, installments: true, contractId: true } }),
   ]);
   const now = Date.now();
@@ -78,12 +78,13 @@ export async function posRows(range: { from?: Date | null; to?: Date | null }, p
     const pos = posDeviceId ? byId.get(posDeviceId) : null;
     if (!pos) return null;
     const t = posTerms(pos, inst);
-    const commission = r2((amt * t.rate) / 100);
+    // iade satırı (eksi tutar): bankanın aldığı komisyon geri gelmez, komisyon sıfır sayılır
+    const commission = amt < 0 ? 0 : r2((amt * t.rate) / 100);
     const valor = new Date(date.getTime() + t.valorDays * 86400000);
     return { id, source, posId: pos.id, date, amount: amt, installments: inst, rate: t.rate, commission, net: r2(amt - commission), valor, blocked: valor.getTime() > now, href };
   };
   const rows = [
-    ...pays.map((p) => mk(p.id, p.workOrderId ? "İş emri" : "Satış", p.posDeviceId, p.createdAt, n(p.amount), p.installments, p.workOrderId ? `/is-emirleri/${p.workOrderId}` : p.saleId ? `/satis/${p.saleId}` : null)),
+    ...pays.map((p) => mk(p.id, (p.refundOfId ? "İade · " : "") + (p.workOrderId ? "İş emri" : p.saleId ? "Satış" : "Cari"), p.posDeviceId, p.createdAt, n(p.amount), p.installments, p.workOrderId ? `/is-emirleri/${p.workOrderId}` : p.saleId ? `/satis/${p.saleId}` : p.customerId ? `/musteriler/${p.customerId}/cari` : null)),
     ...rents.map((p) => mk(p.id, "Kiralama", p.posDeviceId, p.paidAt, n(p.amount), p.installments, `/kiralama/${p.contractId}`)),
   ].filter((x): x is PosRow => !!x);
   return rows.sort((a, b) => b.date.getTime() - a.date.getTime());
@@ -117,6 +118,6 @@ export function moveDate(v: string | null | undefined): Date {
 export async function sourceOf(tx: Tx | typeof db, v: string) {
   const [k, id] = v.split(":");
   if (k === "box" && id) { const b = await tx.cashbox.findUnique({ where: { id } }); if (b) return { cashboxId: b.id, bankAccountId: undefined, method: "CASH" as const, label: b.name, currency: "TRY" }; }
-  if (k === "bank" && id) { const b = await tx.bankAccount.findUnique({ where: { id } }); if (b) return { cashboxId: undefined, bankAccountId: b.id, method: "TRANSFER" as const, label: b.name, currency: b.currency as string }; }
+  if (k === "bank" && id) { const b = await tx.bankAccount.findUnique({ where: { id } }); if (b?.kind === "KREDI_KARTI") throw new UserError("Kredi kartı kasa / banka yerine seçilemez; kart hareketini Kredi kartları sayfasından girin"); if (b) return { cashboxId: undefined, bankAccountId: b.id, method: "TRANSFER" as const, label: b.name, currency: b.currency as string }; }
   throw new UserError("Kasa veya banka seçin");
 }

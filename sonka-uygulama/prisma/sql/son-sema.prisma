@@ -751,6 +751,41 @@ model BankAccount {
   openedAt      DateTime?
   closedAt      DateTime? // kapanan hesap seçimlerde görünmez
   loans         BankLoan[]
+  // şirket kredi kartı (kind KREDI_KARTI): Wolvox KREDI_KARTI tanımı. Kart numarası asla saklanmaz, yalnız son 4 hane.
+  statementDay     Int? // hesap kesim günü (1-28)
+  dueDay           Int? // son ödeme günü (1-28)
+  cardHolderUserId String? // kartı kullanan personel
+  last4            String?
+  cardTxs          CardTransaction[]
+}
+
+// Wolvox KREDI_KARTI hareketi: firma kredi kartı harcama / iade / borç ödemesi / faiz-masraf. amount kart borcuna etkisi (+ borç artar).
+model CardTransaction {
+  id               String      @id @default(cuid())
+  bankAccountId    String
+  bankAccount      BankAccount @relation(fields: [bankAccountId], references: [id])
+  date             DateTime // işlem tarihi
+  kind             String // HARCAMA | IADE | ODEME | FAIZ_MASRAF
+  amount           Decimal     @db.Decimal(14, 2)
+  groupNo          String? // taksitli harcamanın satırları aynı grup (Wolvox BAG_NO)
+  installmentNo    Int         @default(1)
+  installmentCount Int         @default(1)
+  statementMonth   String // ekstre dönemi "YYYY-MM"
+  dueDate          DateTime // o ekstrenin son ödeme tarihi
+  merchant         String? // işyeri
+  category         String? // gider kategorisi
+  costCenterId     String?
+  projectId        String?
+  invoiceId        String?
+  ledgerItemId     String? // "gider olarak işle" ile açılan gelir-gider kaydı
+  cashMovementId   String? // borç ödemesinin kasa / banka hareketi
+  importKey        String? // ekstre aktarımında tekrar kontrolü
+  note             String?
+  createdById      String?
+  createdAt        DateTime    @default(now())
+
+  @@index([bankAccountId, statementMonth])
+  @@index([groupNo])
 }
 
 // BANKA_KREDI_KUL: kullanılan banka kredisi; taksitler BANKA_KREDI_KUL_DETAY
@@ -887,6 +922,10 @@ model Payment {
   bankAccountId      String? // [KOPYA] havale/kart tahsilatının düştüğü banka hesabı
   collectedByPartner Boolean       @default(false) // partner işinde kalanı partner tahsil eder
   installments       Int           @default(1) // kart çekiminde taksit sayısı (POS komisyon / valör)
+  customerId         String? // cari ekstreden kartla tahsilat (iş emri / satış yok)
+  accountMovementId  String? // o tahsilatın cari satırı
+  invoiceId          String? // tahsilatın bağlandığı fatura (isteğe bağlı)
+  refundOfId         String? // kısmi / tam iade: iade edilen tahsilat (bu satırın tutarı eksidir)
   note               String?
   reversedAt         DateTime? // düzeltmede geri alınır
   createdById        String

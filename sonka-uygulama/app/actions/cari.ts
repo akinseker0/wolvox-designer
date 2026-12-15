@@ -15,15 +15,18 @@ import { rateOf } from "@/lib/fx";
 import { cariStatement } from "@/lib/cari-statement";
 import { randomBytes } from "node:crypto";
 import { moveDate, toAccountAmount } from "@/lib/bank";
+import { installmentsOf } from "@/lib/bank-labels";
 
 type Tx = Prisma.TransactionClient;
 const r2 = (x: number) => Math.round(x * 100) / 100;
 
 /** "box:<id>" | "bank:<id>" (lib/finance payoutSources ile aynı biçim) */
-async function source(tx: Tx, v: string): Promise<{ cashboxId?: string; bankAccountId?: string; method: PaymentMethod; label: string }> {
+async function source(tx: Tx, v: string): Promise<{ cashboxId?: string; bankAccountId?: string; method: PaymentMethod; label: string; posDeviceId?: string }> {
   const [k, id] = v.split(":");
+  // kartla tahsilat: para POS'un bağlı olduğu bankaya düşer, POS raporunda komisyon / valör hesaplanır
+  if (k === "pos" && id) { const p = await tx.posDevice.findUnique({ where: { id } }); if (p) return { bankAccountId: p.bankAccountId, method: "CARD", label: p.name, posDeviceId: p.id }; }
   if (k === "box" && id) { const b = await tx.cashbox.findUnique({ where: { id } }); if (b) return { cashboxId: b.id, method: "CASH", label: b.name }; }
-  if (k === "bank" && id) { const b = await tx.bankAccount.findUnique({ where: { id } }); if (b) return { bankAccountId: b.id, method: "TRANSFER", label: b.name }; }
+  if (k === "bank" && id) { const b = await tx.bankAccount.findUnique({ where: { id } }); if (b && b.kind !== "KREDI_KARTI") return { bankAccountId: b.id, method: "TRANSFER", label: b.name }; }
   throw new UserError("Kasa veya banka seçin");
 }
 
@@ -53,15 +56,19 @@ export async function addCariMovement(fd: FormData) {
     if (!(amount > 0)) throw new UserError("Tutar sıfırdan büyük olmalı");
     const date = moveDate(str(fd, "date"));
     const dueDate = parseDate(str(fd, "dueDate"));
-    const note = optStr(fd, "note");
     const docNo = optStr(fd, "docNo");
     // Açılışta yön seçilir: BORC = cari bize borçlu, ALACAK = biz cariye borçluyuz
     const side = kind === "ACILIS" ? str(fd, "side") : kind === "BORC_DEKONTU" || kind === "CARI_ODEME" ? "BORC" : "ALACAK";
     if (side !== "BORC" && side !== "ALACAK") throw new UserError("Borç mu alacak mı, seçin");
-    if ((kind === "BORC_DEKONTU" || kind === "ALACAK_DEKONTU") && !note) throw new UserError("Dekont için açıklama yazın");
     const withCash = kind === "CARI_TAHSILAT" || kind === "CARI_ODEME";
+    const invoiceId = optStr(fd, "invoiceId");
+    const inv = invoiceId ? await db.invoice.findFirst({ where: { id: invoiceId, customerId: c.id }, select: { id: true, invoiceNo: true, docNo: true } }) : null;
+    if (invoiceId && !inv) throw new UserError("Fatura bu cariye ait değil");
+    const note = [inv ? `Fatura ${inv.invoiceNo ?? inv.docNo ?? ""}`.trim() : null, optStr(fd, "note")].filter(Boolean).join(" · ") || null;
+    if ((kind === "BORC_DEKONTU" || kind === "ALACAK_DEKONTU") && !note) throw new UserError("Dekont için açıklama yazın");
     await db.$transaction(async (tx) => {
       let cashMovementId: string | null = null;
+      let posPay: { posDeviceId: string; bankAccountId: string; amount: number } | null = null;
       if (withCash) {
         const src = await source(tx, str(fd, "source"));
         // dövizli banka hesabına hesabın kendi para biriminde yazılır
@@ -72,6 +79,11 @@ export async function addCariMovement(fd: FormData) {
           data: { cashboxId: src.cashboxId ?? null, bankAccountId: src.bankAccountId ?? null, amount: signed, method: src.method, kind: kind === "CARI_TAHSILAT" ? "TAHSILAT" : "CARI_ODEME", refType: "AccountMovement", note: `${CARI_KIND[kind]} · ${c.name}${note ? ` · ${note}` : ""}`, userId: me.id, createdAt: date, docNo, customerId: c.id, currency: acc.currency, fxRate: acc.fxRate },
         });
         cashMovementId = cm.id;
+        if (src.posDeviceId) {
+          if (kind !== "CARI_TAHSILAT") throw new UserError("POS yalnız tahsilatta seçilir");
+          if (fx) throw new UserError("Kartla tahsilat TL olarak girilir");
+          posPay = { posDeviceId: src.posDeviceId, bankAccountId: src.bankAccountId!, amount };
+        }
       }
       // Numara boş bırakılırsa cari hareket sayacından (Ayarlar > Belge numaraları, CH...) alınır
       const no = await cariDocNo(tx, docNo);
@@ -82,6 +94,7 @@ export async function addCariMovement(fd: FormData) {
         },
       });
       if (cashMovementId) await tx.cashMovement.update({ where: { id: cashMovementId }, data: { refId: m.id } });
+      if (posPay) await tx.payment.create({ data: { customerId: c.id, accountMovementId: m.id, invoiceId: inv?.id ?? null, amount: posPay.amount, method: "CARD", posDeviceId: posPay.posDeviceId, bankAccountId: posPay.bankAccountId, installments: installmentsOf(fd.get("installments")), note: note ?? `Cari tahsilat · ${c.name}`, createdById: me.id, createdAt: date } });
     });
     await audit(me, "CREATE", "AccountMovement", { label: `${c.name} · ${CARI_KIND[kind]} ${tl(amount)}${fx ? ` (${fx.amount} ${fx.currency} × ${fx.rate})` : ""}`, customerId: c.id });
   });
@@ -102,6 +115,10 @@ export async function deleteCariMovement(fd: FormData) {
         const cm = await tx.cashMovement.findUnique({ where: { id: m.cashMovementId } });
         if (cm) await cashMove(tx, { cashboxId: cm.cashboxId, bankAccountId: cm.bankAccountId, amount: -Number(cm.amount), method: cm.method, kind: "IADE", refType: "AccountMovement", refId: m.id, note: `${CARI_KIND[m.kind] ?? m.kind} geri alındı · ${m.customer.name}`, userId: me.id });
       }
+      // kartla tahsilatın POS kaydı da geri alınır (POS raporundan düşer); iadesi yapılmışsa önce iade geri alınmalı
+      const pays = await tx.payment.findMany({ where: { accountMovementId: m.id, reversedAt: null } });
+      if (pays.length && (await tx.payment.count({ where: { refundOfId: { in: pays.map((p) => p.id) }, reversedAt: null } }))) throw new UserError("Bu tahsilatın iadesi var; önce iadeyi geri alın");
+      if (pays.length) await tx.payment.updateMany({ where: { id: { in: pays.map((p) => p.id) } }, data: { reversedAt: new Date() } });
       // virman: karşı carideki satır da silinir
       if (m.pairId) await tx.accountMovement.deleteMany({ where: { pairId: m.pairId } });
       else await tx.accountMovement.delete({ where: { id: m.id } });

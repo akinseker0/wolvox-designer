@@ -47,7 +47,7 @@ export default async function CekSenetKart({ params }: { params: Promise<{ id: s
     db.accountMovement.findMany({ where: { refType: "Cheque", refId: id }, orderBy: { date: "asc" }, include: { customer: { select: { id: true, name: true } } } }),
     db.cashMovement.findMany({ where: { refType: "Cheque", refId: id }, orderBy: { createdAt: "asc" }, include: { cashbox: { select: { name: true } }, bankAccount: { select: { name: true } } } }),
     manage ? db.cashbox.findMany({ where: { type: "CENTER" }, select: { id: true, name: true } }) : [],
-    manage ? db.bankAccount.findMany({ orderBy: [{ isDefault: "desc" }, { name: "asc" }], select: { id: true, name: true } }) : [],
+    manage ? db.bankAccount.findMany({ where: { kind: { not: "KREDI_KARTI" } }, orderBy: [{ isDefault: "desc" }, { name: "asc" }], select: { id: true, name: true } }) : [],
     manage && acts.includes("CIRO") ? db.customer.findMany({ where: { deletedAt: null, isSupplier: true, id: { not: c.customerId } }, orderBy: { name: "asc" }, take: 500, select: { id: true, name: true } }) : [],
   ]);
   const rest = remaining(c);

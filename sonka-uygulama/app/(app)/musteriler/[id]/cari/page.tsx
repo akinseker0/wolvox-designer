@@ -4,6 +4,7 @@ import { requirePerm, can } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { d, dt, isoDate, n, parseDate, tl } from "@/lib/format";
 import { payoutSources } from "@/lib/finance";
+import { INSTALLMENTS } from "@/lib/bank-labels";
 import { cariText } from "@/lib/cari-core";
 import { cariStatement, statementToken } from "@/lib/cari-statement";
 import { REC_STATUS } from "@/lib/cari-aging";
@@ -13,6 +14,7 @@ import { companyInfo } from "@/lib/quoteData";
 import { waPhone } from "@/lib/wa";
 import { PageHead, Card, Table, Empty, Stat, F, Badge } from "@/components/ui";
 import { Submit, TrackedLink } from "@/components/client";
+import { RefundForm, refundLeft } from "@/components/refund-form";
 import {
   addCariMovement, deleteCariMovement, resyncCustomerCari, addKurFarki, createReconciliation, deleteReconciliation,
   markReconciliationSent, markReconciliationShared, answerReconciliationManual, markStatementShared,
@@ -30,14 +32,21 @@ export default async function CariEkstre({ params, searchParams }: { params: Pro
   if (!s) notFound();
   const { c, now } = s;
   const manage = can(u, "cari.manage");
-  const [sources, recs, rate, base, co, token] = await Promise.all([
+  const [sources, recs, rate, base, co, token, poses, invs] = await Promise.all([
     manage ? payoutSources() : Promise.resolve([]),
     db.cariReconciliation.findMany({ where: { customerId: id }, orderBy: { createdAt: "desc" }, take: 20 }),
     c.currency !== "TRY" ? rateOf(c.currency) : Promise.resolve(null),
     appBaseUrl(),
     companyInfo(),
     statementToken(id),
+    manage ? db.posDevice.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }) : Promise.resolve([]),
+    manage ? db.invoice.findMany({ where: { customerId: id, cancelledAt: null, status: { not: "CANCELLED" } }, orderBy: { createdAt: "desc" }, take: 50, select: { id: true, invoiceNo: true, docNo: true, direction: true, createdAt: true, issuedAt: true } }) : Promise.resolve([]),
   ]);
+  // POS ile alınan cari tahsilatlar: satırın yanında iade formu (iadeler aynı tahsilata bağlanır)
+  const canRefund = can(u, "finance.receivables", "finance.allCash");
+  const cariPays = canRefund ? await db.payment.findMany({ where: { customerId: id, workOrderId: null, saleId: null }, select: { id: true, amount: true, method: true, reversedAt: true, refundOfId: true, accountMovementId: true } }) : [];
+  const payLeft = refundLeft(cariPays);
+  const payByAm = new Map(cariPays.filter((p) => p.accountMovementId && !p.refundOfId).map((p) => [p.accountMovementId!, p]));
   const phone = c.phone;
   const type = [c.isCustomer ? "Müşteri" : null, c.isSupplier ? "Tedarikçi" : null, c.isEmployee ? "Personel" : null].filter(Boolean).join(", ") || "Müşteri";
   const today = isoDate(now);
@@ -83,6 +92,7 @@ export default async function CariEkstre({ params, searchParams }: { params: Pro
                 <td className="r">{cariText(r.run)}</td>
                 <td>{r.open ? <Badge kind="warn">Açık {tl(Math.abs(r.open))}</Badge> : <span className="small muted">Kapalı</span>}</td>
                 <td className="nowrap">
+                  {payByAm.get(r.id) ? <RefundForm p={payByAm.get(r.id)!} left={payLeft.get(payByAm.get(r.id)!.id) ?? 0} back={`/musteriler/${c.id}/cari`} /> : null}
                   {!r.auto && (r.kind === "CARI_TAHSILAT" || r.kind === "CARI_ODEME") ? <a className="btn sm" href={`/makbuz-pdf/${r.id}`} target="_blank" rel="noreferrer">Makbuz</a> : null}
                   {manage && !r.auto ? <form action={deleteCariMovement} style={{ display: "inline" }}><input type="hidden" name="id" value={r.id} /><Submit className="sm danger" confirm={r.pairId ? "Virman iki caride birden geri alınsın mı?" : r.cashMovementId ? "Hareket geri alınsın mı? Kasaya / bankaya ters kayıt yazılır." : "Hareket silinsin mi?"}>Geri al</Submit></form> : null}
                 </td>
@@ -109,7 +119,9 @@ export default async function CariEkstre({ params, searchParams }: { params: Pro
               <F label="Tutar (₺)"><input name="amount" type="number" step="0.01" min="0" /></F>
               <F label="Döviz tutarı"><input name="fxAmount" type="number" step="0.01" min="0" placeholder="Dövizliyse" /></F>
               <F label="Kur"><input name="fxRate" type="number" step="0.0001" min="0" placeholder={rate ? String(rate) : "Boşsa güncel kur"} /></F>
-              <F label="Kasa / banka"><select name="source" required defaultValue={sources[0]?.id ?? ""}>{sources.map((x) => <option key={x.id} value={x.id}>{x.label} ({tl(x.balance)})</option>)}</select></F>
+              <F label="Kasa / banka / POS"><select name="source" required defaultValue={sources[0]?.id ?? ""}>{sources.map((x) => <option key={x.id} value={x.id}>{x.label} ({tl(x.balance)})</option>)}{poses.length ? <optgroup label="Kredi kartı (yalnız tahsilat)">{poses.map((p) => <option key={p.id} value={`pos:${p.id}`}>{p.name} · kart</option>)}</optgroup> : null}</select></F>
+              <F label="Taksit (kartla)"><select name="installments" defaultValue="1">{INSTALLMENTS.map((k) => <option key={k} value={k}>{k === 1 ? "Peşin" : `${k} taksit`}</option>)}</select></F>
+              {invs.length ? <F label="İlgili fatura"><select name="invoiceId" defaultValue=""><option value="">—</option>{invs.map((v) => <option key={v.id} value={v.id}>{v.invoiceNo ?? v.docNo ?? "Taslak"} · {d(v.issuedAt ?? v.createdAt)}{v.direction === "GELEN" ? " · gelen" : ""}</option>)}</select></F> : null}
               <F label="Tarih"><input name="date" type="date" defaultValue={today} /></F>
               <F label="Belge no"><input name="docNo" placeholder="Boş bırakılırsa sayaçtan verilir" /></F>
               <F label="Açıklama" wide><input name="note" /></F>

@@ -26,6 +26,7 @@ export const CARI_KIND: Record<string, string> = {
   IS_EMRI_TAHSILAT: "İş emri tahsilatı",
   SATIS: "Satış",
   SATIS_TAHSILAT: "Satış tahsilatı",
+  TAHSILAT_IADE: "Tahsilat iadesi",
   KIRALAMA_TAKSIT: "Kiralama taksiti",
   KIRALAMA_TAHSILAT: "Kiralama tahsilatı",
   PROJE: "Proje kalemi",
@@ -68,7 +69,9 @@ async function derive(tx: Tx, refType: CariRef, refId: string): Promise<Row[]> {
     if ((w.status === "DONE" || w.status === "COMPLETED") && num(w.totalAmount) > 0)
       rows.push({ customerId: w.customerId, date: w.doneAt ?? w.completedAt ?? w.createdAt, debit: num(w.totalAmount), kind: "IS_EMRI", docNo });
     for (const p of await tx.payment.findMany({ where: { workOrderId: refId, ...PAID }, select: { id: true, amount: true, createdAt: true, note: true, collectedByPartner: true } }))
-      rows.push({ customerId: w.customerId, date: p.createdAt, credit: num(p.amount), kind: "IS_EMRI_TAHSILAT", sourceId: p.id, docNo, note: p.collectedByPartner ? "Partner tahsil etti" : p.note });
+      rows.push(num(p.amount) < 0
+        ? { customerId: w.customerId, date: p.createdAt, debit: -num(p.amount), kind: "TAHSILAT_IADE", sourceId: p.id, docNo, note: p.note }
+        : { customerId: w.customerId, date: p.createdAt, credit: num(p.amount), kind: "IS_EMRI_TAHSILAT", sourceId: p.id, docNo, note: p.collectedByPartner ? "Partner tahsil etti" : p.note });
     // [WOLVOX] Dış servis (SERVIS_DISSRV): dış servisin ücreti tedarikçiyi alacaklandırır; iş iptal olsa da yapılan iş borç olarak kalır.
     for (const x of await tx.workOrderExternal.findMany({ where: { workOrderId: refId }, select: { id: true, supplierId: true, cost: true, sentAt: true, returnedAt: true, sentDocNo: true, returnedDocNo: true, note: true } }))
       if (num(x.cost) > 0) rows.push({ customerId: x.supplierId, date: x.returnedAt ?? x.sentAt, credit: num(x.cost), kind: "DIS_SERVIS", sourceId: x.id, docNo, note: [x.returnedDocNo ? `Dönüş evrakı ${x.returnedDocNo}` : x.sentDocNo ? `Gidiş evrakı ${x.sentDocNo}` : null, x.note].filter(Boolean).join(" · ") || null });
@@ -78,7 +81,9 @@ async function derive(tx: Tx, refType: CariRef, refId: string): Promise<Row[]> {
     const docNo = `Satış #${s.saleNo}`;
     if (!s.cancelledAt && num(s.total) > 0) rows.push({ customerId: s.customerId, date: s.createdAt, debit: num(s.total), kind: "SATIS", docNo });
     for (const p of await tx.payment.findMany({ where: { saleId: refId, ...PAID }, select: { id: true, amount: true, createdAt: true, note: true } }))
-      rows.push({ customerId: s.customerId, date: p.createdAt, credit: num(p.amount), kind: "SATIS_TAHSILAT", sourceId: p.id, docNo, note: p.note });
+      rows.push(num(p.amount) < 0
+        ? { customerId: s.customerId, date: p.createdAt, debit: -num(p.amount), kind: "TAHSILAT_IADE", sourceId: p.id, docNo, note: p.note }
+        : { customerId: s.customerId, date: p.createdAt, credit: num(p.amount), kind: "SATIS_TAHSILAT", sourceId: p.id, docNo, note: p.note });
   } else if (refType === "RentalContract") {
     const c = await tx.rentalContract.findUnique({ where: { id: refId }, select: { customerId: true, contractNo: true, status: true, installments: { select: { id: true, dueDate: true, amount: true } }, payments: { where: { reversedAt: null }, select: { id: true, amount: true, paidAt: true } } } });
     if (!c) return rows;

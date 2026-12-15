@@ -27,7 +27,7 @@ export default async function EntegrasyonDuzenle({ params }: { params: Promise<{
   const smsLogs = def.group === "SMS" && LOG_PROVIDER[def.key] ? await db.smsLog.findMany({ where: { provider: LOG_PROVIDER[def.key] as never }, orderBy: { createdAt: "desc" }, take: 20, select: { id: true, createdAt: true, kind: true, to: true, status: true, error: true } }) : [];
   const [s, banks, geo, recent] = await Promise.all([
     db.integrationSetting.findUnique({ where: { key: def.key } }),
-    db.bankAccount.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    db.bankAccount.findMany({ where: { kind: { not: "KREDI_KARTI" } }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
     def.key === "GOOGLE_MAPS" ? db.customerAddress.groupBy({ by: ["geoPrecision"], where: { deletedAt: null }, _count: { _all: true } }) : Promise.resolve([]),
     provider ? db.paymentAttempt.findMany({ where: { provider }, orderBy: { createdAt: "desc" }, take: 10, include: { link: { select: { id: true, customer: { select: { name: true } } } } } }) : Promise.resolve([]),
   ]);

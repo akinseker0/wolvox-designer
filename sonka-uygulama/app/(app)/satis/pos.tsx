@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 export type PosItem = { id: string; kind: "P" | "S"; name: string; code: string | null; barcode: string | null; price: number; isDevice: boolean; stock: number | null };
 type Line = { key: string; id: string; kind: "P" | "S"; name: string; quantity: number; unitPrice: number; discount: number; isDevice: boolean; addAsDevice: boolean; stock: number | null };
-type Pay = { k: number; method: "CASH" | "CARD" | "TRANSFER"; amount: number; posDeviceId: string; bankId: string };
+type Pay = { k: number; method: "CASH" | "CARD" | "TRANSFER"; amount: number; posDeviceId: string; bankId: string; installments?: number };
 
 const CART = "satis.sepet.v1";
 const tl = (v: number) => "₺" + v.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -58,7 +58,7 @@ export function SalePos({ action, items, poses, banks, customer }: {
   const setPay = (k: number, patch: Partial<Pay>) => setPays((ps) => ps.map((p) => (p.k === k ? { ...p, ...patch } : p)));
 
   const lineJson = JSON.stringify(lines.map((l) => ({ productId: l.kind === "P" ? l.id : null, serviceId: l.kind === "S" ? l.id : null, quantity: l.quantity, unitPrice: l.unitPrice, discount: l.discount, addAsDevice: l.addAsDevice })));
-  const payJson = JSON.stringify(pays.map((p) => ({ method: p.method, amount: p.amount, posDeviceId: p.method === "CARD" ? p.posDeviceId : null, bankId: p.method === "TRANSFER" ? p.bankId : null })));
+  const payJson = JSON.stringify(pays.map((p) => ({ method: p.method, amount: p.amount, posDeviceId: p.method === "CARD" ? p.posDeviceId : null, installments: p.method === "CARD" ? p.installments ?? 1 : 1, bankId: p.method === "TRANSFER" ? p.bankId : null })));
   const blocked = !lines.length ? "Sepet boş" : paid - total > 0.009 ? "Alınan tutar toplamdan fazla" : !customer && rest > 0.009 ? "Perakende müşteriye borç bırakılamaz" : null;
 
   return (
@@ -118,6 +118,7 @@ export function SalePos({ action, items, poses, banks, customer }: {
               <option value="TRANSFER" disabled={!banks.length}>Havale</option>
             </select>
             {p.method === "CARD" ? <select value={p.posDeviceId} onChange={(e) => setPay(p.k, { posDeviceId: e.target.value })}>{poses.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select> : null}
+            {p.method === "CARD" ? <select value={p.installments ?? 1} onChange={(e) => setPay(p.k, { installments: Number(e.target.value) })} title="Taksit">{[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((x) => <option key={x} value={x}>{x === 1 ? "Peşin" : `${x} taksit`}</option>)}</select> : null}
             {p.method === "TRANSFER" ? <select value={p.bankId} onChange={(e) => setPay(p.k, { bankId: e.target.value })}>{banks.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select> : null}
             <input type="number" min="0" step="0.01" value={p.amount} onChange={(e) => setPay(p.k, { amount: Number(e.target.value) || 0 })} />
             <button type="button" className="sm danger" onClick={() => setPays((ps) => ps.filter((x) => x.k !== p.k))}>Sil</button>

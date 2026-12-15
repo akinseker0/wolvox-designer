@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { InstallmentSelect } from "@/components/installments";
+import { RefundForm, refundLeft } from "@/components/refund-form";
 import { notFound } from "next/navigation";
 import { requireUser, can } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -51,13 +53,14 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
     db.product.findMany({ where: { deletedAt: null }, orderBy: { name: "asc" }, select: { id: true, name: true, salePrice: true, code: true }, take: 5000 }),
     technicians(), sellers([wo.sellerId, ...wo.earnings.filter((e) => e.type === "SATICI_PRIMI").map((e) => e.userId)]),
     db.posDevice.findMany({ orderBy: { name: "asc" } }),
-    db.bankAccount.findMany({ orderBy: { name: "asc" } }),
+    db.bankAccount.findMany({ where: { kind: { not: "KREDI_KARTI" } }, orderBy: { name: "asc" } }),
     db.user.findMany({ where: { id: { in: [...new Set(wo.photos.map((p) => p.uploadedById))] } }, select: { id: true, name: true } }),
   ]);
   const addr = (wo.address ?? (wo.addressSnapshot as Addr | null)) as Addr | null;
   const open = OPEN.includes(wo.status);
   const closed = wo.status === "DONE" || wo.status === "COMPLETED";
   const own = isOwnOpen(u, wo);
+  const canRefund = can(u, "finance.receivables", "finance.allCash");
   const paid = wo.payments.filter((p) => !p.reversedAt && p.method !== "OPEN").reduce((s, p) => s + n(p.amount), 0);
   const total = n(wo.totalAmount);
   const remaining = Math.max(0, Math.round((total - paid) * 100) / 100);
@@ -319,6 +322,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
           {wo.payments.map((p) => (
             <div key={p.id} className="small" style={{ textDecoration: p.reversedAt ? "line-through" : undefined }}>
               {tl(p.amount)} · {PAY_METHOD[p.method]} · {dt(p.createdAt)} · {p.note ?? ""} · {p.createdBy.name}{p.reversedAt ? " (geri alındı)" : ""}
+              {canRefund ? <> <RefundForm p={p} left={refundLeft(wo.payments).get(p.id) ?? 0} back={`/is-emirleri/${wo.id}`} online={!!p.note?.toLowerCase().includes("online")} /></> : null}
             </div>
           ))}
           {wo.partnerId && (remaining > 0 || wo.partnerCollectedAt) ? (
@@ -342,7 +346,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
                 <span className="small muted wide">Kart ve havale partner kasasına yazılır; nakit kasanıza düşer ve partnere borç olarak görünür.</span>
               ) : (
                 <>
-                  <label className="f">POS cihazı (kartta)<select name="posDeviceId" defaultValue=""><option value="">—</option>{posDevices.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+                  <label className="f">POS cihazı (kartta)<select name="posDeviceId" defaultValue=""><option value="">—</option>{posDevices.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label><InstallmentSelect />
                   <label className="f">Banka (havalede)<select name="bankId" defaultValue=""><option value="">—</option>{banks.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
                 </>
               )}

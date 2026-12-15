@@ -17,7 +17,7 @@ export default async function Krediler({ searchParams }: { searchParams: Promise
   const durum = sp.durum === "kapali" ? false : sp.durum === "tumu" ? undefined : true;
   const [rows, banks] = await Promise.all([
     loans(durum),
-    db.bankAccount.findMany({ where: { closedAt: null, currency: "TRY" }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    db.bankAccount.findMany({ where: { kind: { not: "KREDI_KARTI" }, closedAt: null, currency: "TRY" }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
   ]);
   const totLeft = rows.reduce((s, r) => s + r.leftPrincipal, 0), totLeftAll = rows.reduce((s, r) => s + r.leftTotal, 0);
   const in30 = rows.flatMap((r) => r.l.installments.filter((i) => !i.paidAt && i.dueDate.getTime() < Date.now() + 30 * 86400000)).reduce((s, i) => s + Number(i.total), 0);

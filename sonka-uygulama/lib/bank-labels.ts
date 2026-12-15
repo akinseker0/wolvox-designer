@@ -26,6 +26,14 @@ export const COST_CATEGORIES = ["MASRAF", "KOMISYON", "FAIZ_GELIR", "FAIZ_GIDER"
 export const CATEGORY_LABEL: Record<string, string> = {
   ...Object.fromEntries(Object.entries(FIS_KIND).map(([k, v]) => [k, v.label])),
   POS_KOMISYON: "POS komisyonu", KREDI_FAIZ: "Kredi faizi ve vergisi", KREDI_ANAPARA: "Kredi anapara", KREDI_KULLANIM: "Kredi kullanımı", KREDI_MASRAF: "Kredi dosya masrafı",
-  DOVIZ_ALIS: "Döviz alış", DOVIZ_SATIS: "Döviz satış", AKTARIM: "Ekstre aktarımı",
+  DOVIZ_ALIS: "Döviz alış", DOVIZ_SATIS: "Döviz satış", AKTARIM: "Ekstre aktarımı", KK_ODEME: "Kredi kartı borç ödemesi",
 };
 
+
+/** Kart çekiminde seçilebilen taksit sayıları. */
+export const INSTALLMENTS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+/** Formdaki "installments" alanı: 1–36, geçersizse 1 (peşin). */
+export function installmentsOf(v: FormDataEntryValue | null | undefined): number {
+  const x = Math.trunc(Number(typeof v === "string" ? v : 1));
+  return Number.isFinite(x) && x >= 1 && x <= 36 ? x : 1;
+}
