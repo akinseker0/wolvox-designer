@@ -12,6 +12,7 @@ import { EVENT } from "@/lib/wo";
 import { INVOICE_TYPE, asLines, invTotals, issuedInvoiceFor, totalsOf, buyerOf, type ILine } from "@/lib/invoice";
 import { readInvLines, readInvHeader } from "@/lib/invoiceRead";
 import { setSetting } from "@/lib/settings";
+import { lookFromParams, DESIGN_TEMPLATES } from "@/lib/invoiceDesign";
 import { rateOf } from "@/lib/fx";
 import { einvState, einvProvider, companyParty, resolveKind, deliver, PROVIDER_LABEL, PROVIDER_TO } from "@/lib/einvoice/manager";
 import { writeInvoiceLines } from "@/lib/invoice-lines";
@@ -285,23 +286,25 @@ export async function setSaleInvoiceFlag(fd: FormData) {
   return done("Fatura durumu kaydedildi");
 }
 
-/** Ayarlar > Fatura tanımları > Fatura çıktısı: PDF'teki renk, logo, alt yazı ve gösterilecek banka hesapları. */
-export async function saveInvoiceLook(fd: FormData) {
+/** Ayarlar > Fatura tasarımı: şablon, yazı boyutu, renk, logo yeri ve boyutu, başlık, üst not, sütunlar, alanlar,
+ *  alt not, gösterilecek banka hesapları ve XSLT gömme. Faturanın PDF'ine ve yazdırma görünümüne uygulanır. */
+export async function saveInvoiceDesign(fd: FormData) {
   const me = await requirePerm("settings.general");
   const accent = str(fd, "accent");
   if (accent && !/^#[0-9a-f]{6}$/i.test(accent)) return fail("Renk #RRGGBB biçiminde olmalı");
-  const logo = str(fd, "logo") === "yok" ? "yok" : "sol";
-  const footer = str(fd, "footer").slice(0, 300);
+  const look = lookFromParams((k) => (fd.has(k) ? String(fd.get(k)) : null), (k) => fd.has(k));
   const banks = fd.getAll("banks").map(String).filter(Boolean);
-  if (banks.length && (await db.bankAccount.count({ where: { id: { in: banks } } })) !== banks.length) return fail("Seçilen banka hesabı bulunamadı");
+  if (banks.length && (await db.bankAccount.count({ where: { id: { in: banks }, kind: { not: "KREDI_KARTI" } } })) !== banks.length) return fail("Seçilen banka hesabı bulunamadı");
+  const { accent: acc, logo, footer, ...design } = look;
   await attempt(async () => {
-    await setSetting("invoice.pdfAccent", accent || "");
+    await setSetting("invoice.pdfAccent", acc);
     await setSetting("invoice.pdfLogo", logo);
     await setSetting("invoice.pdfFooter", footer);
     await setSetting("invoice.pdfBanks", banks);
-    await audit(me, "UPDATE", "Setting", { label: "Fatura çıktısı görünümü" });
+    await setSetting("invoice.design", design);
+    await audit(me, "UPDATE", "Setting", { label: `Fatura tasarımı · ${DESIGN_TEMPLATES[design.template]}${design.embedXslt ? " · XSLT faturaya gömülür" : ""}` });
   });
-  return done("Fatura çıktısı kaydedildi");
+  return done("Fatura tasarımı kaydedildi");
 }
 
 /** Kur farkı faturası (Wolvox: dövizli faturada tahsilat / ödeme kuru farklıysa). Fark TL'dir:

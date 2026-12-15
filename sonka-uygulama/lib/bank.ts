@@ -1,4 +1,5 @@
 import "server-only";
+import { parseDesign, DEFAULT_ACCENT, type InvoiceLookFull } from "./invoiceDesign";
 import type { Prisma } from "@prisma/client";
 import { db } from "./db";
 import { n } from "./format";
@@ -122,18 +123,24 @@ export async function sourceOf(tx: Tx | typeof db, v: string) {
   throw new UserError("Kasa veya banka seçin");
 }
 
-/** Fatura çıktısının görünümü (Ayarlar > Fatura tanımları): renk, logo, alt not, gösterilecek banka hesapları.
- *  Banka seçilmemişse varsayılan TL hesabın IBAN'ı yazılır. */
-export async function invoiceLook(): Promise<{ accent: string | null; logo: boolean; footer: string | null; banks: string[] }> {
-  const s = Object.fromEntries((await db.setting.findMany({ where: { key: { in: ["invoice.pdfAccent", "invoice.pdfLogo", "invoice.pdfFooter", "invoice.pdfBanks"] } } })).map((r) => [r.key, r.value]));
-  const accent = typeof s["invoice.pdfAccent"] === "string" && /^#[0-9a-f]{6}$/i.test(s["invoice.pdfAccent"] as string) ? (s["invoice.pdfAccent"] as string) : null;
-  const ids = Array.isArray(s["invoice.pdfBanks"]) ? (s["invoice.pdfBanks"] as string[]) : typeof s["invoice.pdfBanks"] === "string" && s["invoice.pdfBanks"] ? String(s["invoice.pdfBanks"]).split(",") : [];
+/** Faturada gösterilecek banka satırları. Seçilmemişse varsayılan TL hesabın IBAN'ı yazılır. */
+export async function invoiceBankLines(ids: string[]): Promise<string[]> {
   let banks: string[] = [];
   if (ids.length) {
     const rows = await db.bankAccount.findMany({ where: { id: { in: ids }, kind: { not: "KREDI_KARTI" }, iban: { not: null } }, orderBy: [{ isDefault: "desc" }, { name: "asc" }] });
     banks = rows.filter((b) => b.iban?.trim()).map((b) => [b.name, b.accountHolder, b.currency !== "TRY" ? b.currency : null, `IBAN ${fmtIban(b.iban!)}`].filter(Boolean).join(" · "));
   }
   if (!banks.length) { const iban = await defaultTlIban(); if (iban) banks = [`IBAN ${iban}`]; }
-  const footer = typeof s["invoice.pdfFooter"] === "string" && s["invoice.pdfFooter"].trim() ? (s["invoice.pdfFooter"] as string).trim() : null;
-  return { accent, logo: s["invoice.pdfLogo"] !== "yok", footer, banks };
+  return banks;
+}
+
+/** Fatura çıktısının tam görünümü (Ayarlar > Fatura tasarımı): renk, logo, alt not, banka hesapları ve tasarım (lib/invoiceDesign). */
+export async function invoiceLookFull(): Promise<InvoiceLookFull> {
+  const s = Object.fromEntries((await db.setting.findMany({ where: { key: { in: ["invoice.pdfAccent", "invoice.pdfLogo", "invoice.pdfFooter", "invoice.pdfBanks", "invoice.design"] } } })).map((r) => [r.key, r.value]));
+  const accent = typeof s["invoice.pdfAccent"] === "string" && /^#[0-9a-f]{6}$/i.test(s["invoice.pdfAccent"] as string) ? (s["invoice.pdfAccent"] as string) : DEFAULT_ACCENT;
+  const bankIds = Array.isArray(s["invoice.pdfBanks"]) ? (s["invoice.pdfBanks"] as string[]) : typeof s["invoice.pdfBanks"] === "string" && s["invoice.pdfBanks"] ? String(s["invoice.pdfBanks"]).split(",") : [];
+  const footer = typeof s["invoice.pdfFooter"] === "string" ? (s["invoice.pdfFooter"] as string).trim() : "";
+  const logoV = s["invoice.pdfLogo"];
+  const logo = logoV === "yok" ? "yok" : logoV === "sag" ? "sag" : "sol";
+  return { ...parseDesign(s["invoice.design"]), accent, logo, footer, bankIds };
 }

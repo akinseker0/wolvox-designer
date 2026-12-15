@@ -93,6 +93,8 @@ export function buildUbl(inv: OutInvoice): string {
   if (inv.typeCode === "IADE" && inv.ref) {
     out.push(`<cac:BillingReference><cac:InvoiceDocumentReference><cbc:ID>${esc(inv.ref.id)}</cbc:ID><cbc:IssueDate>${trDateTime(inv.ref.date).date}</cbc:IssueDate><cbc:DocumentTypeCode>IADE</cbc:DocumentTypeCode></cac:InvoiceDocumentReference></cac:BillingReference>`);
   }
+  // Görüntüleme şablonu (XSLT): UBL 2.1'de imzadan önce. Doğrulanmadı (entegratör doğrulayıcısında denenmeli).
+  if (inv.xslt) out.push(`<cac:AdditionalDocumentReference><cbc:ID>${esc(inv.uuid)}</cbc:ID><cbc:IssueDate>${date}</cbc:IssueDate><cbc:DocumentType>XSLT</cbc:DocumentType><cac:Attachment><cbc:EmbeddedDocumentBinaryObject characterSetCode="UTF-8" encodingCode="Base64" filename="${esc(inv.xslt.name)}" mimeCode="application/xml">${Buffer.from(inv.xslt.content, "utf8").toString("base64")}</cbc:EmbeddedDocumentBinaryObject></cac:Attachment></cac:AdditionalDocumentReference>`);
   out.push(`<cac:Signature><cbc:ID schemeID="VKN_TCKN">${esc(s.vknTckn)}</cbc:ID><cac:SignatoryParty><cac:PartyIdentification><cbc:ID schemeID="${s.vknTckn.length === 11 ? "TCKN" : "VKN"}">${esc(s.vknTckn)}</cbc:ID></cac:PartyIdentification>${address(s)}</cac:SignatoryParty><cac:DigitalSignatureAttachment><cac:ExternalReference><cbc:URI>#Signature_${esc(id || inv.uuid)}</cbc:URI></cac:ExternalReference></cac:DigitalSignatureAttachment></cac:Signature>`);
   out.push(`<cac:AccountingSupplierParty>${party(s)}</cac:AccountingSupplierParty>`);
   out.push(`<cac:AccountingCustomerParty>${party(inv.customer)}</cac:AccountingCustomerParty>`);

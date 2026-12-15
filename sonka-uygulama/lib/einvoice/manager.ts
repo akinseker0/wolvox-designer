@@ -11,6 +11,8 @@ import { asLines } from "@/lib/invoice";
 import { BirFaturaProvider } from "./birfatura";
 import { EdmProvider } from "./edm";
 import { buildOut, splitAddress } from "./build";
+import { designXslt } from "./xsltData";
+import { invoiceLookFull } from "@/lib/bank";
 import { EInvoiceError, safeMsg, type EInvoiceProvider, type EinvKind, type Http, type OutInvoice, type Party, type ProviderKey } from "./types";
 
 export type EinvMode = "KAPALI" | "PASIF" | "AKTIF";
@@ -121,7 +123,10 @@ export async function outFor(inv: Invoice, st: EinvState, supplier?: Party): Pro
   // ödeme: faturanın para birimindeki belgelerde gösterilen (varsayılan önce) banka hesabı
   const bank = await db.bankAccount.findFirst({ where: { kind: { not: "KREDI_KARTI" }, currency: currency as never, iban: { not: null }, closedAt: null, OR: [{ isDefault: true }, { showOnDocs: true }] }, orderBy: [{ isDefault: "desc" }, { name: "asc" }] });
   const ex = inv.type === "IHRACAT" && inv.exportInfo && typeof inv.exportInfo === "object" ? (inv.exportInfo as { incoterm?: string; transport?: string; country?: string; buyerTaxId?: string | null }) : null;
-  return buildOut({
+  // Ayarlar > Fatura tasarımı "kesilen faturaya göm" açıksa görüntüleme şablonu UBL'e eklenir
+  const look = await invoiceLookFull();
+  const xslt = look.embedXslt ? { name: "sonka-fatura.xslt", content: await designXslt(look) } : null;
+  const out = buildOut({
     uuid: inv.uuid!, id: inv.invoiceNo, issueDate: inv.issuedAt ?? new Date(), kind,
     scenario: (inv.scenario === "TICARI" ? "TICARI" : "TEMEL"), type: inv.type,
     supplier: supplier ?? (await companyParty()),
@@ -143,7 +148,8 @@ export async function outFor(inv: Invoice, st: EinvState, supplier?: Party): Pro
     discountPct: inv.discountPct == null ? null : Number(inv.discountPct), discountAmount: inv.discountAmount == null ? null : Number(inv.discountAmount),
     payment: bank?.iban ? { iban: bank.iban, currency, dueDate: inv.dueDate } : null,
     export: ex ? { incoterm: ex.incoterm ?? "", transport: ex.transport ?? "", country: ex.country ?? "", buyer: { vknTckn: ex.buyerTaxId ?? "", name: inv.buyerName ?? "", street: addr.street, district: addr.district, city: addr.city, country: ex.country ?? "" } } : null,
-  });
+    });
+  return { ...out, xslt };
 }
 
 /** Kesilmiş faturayı entegratöre gönderir. Sonuç faturaya yazılır; hata fırlatmaz, durumu döner.

@@ -136,6 +136,11 @@
 /ayarlar/belge-numaralari
 /ayarlar/belge-numaralari?yeni=1
 /ayarlar/fatura-tanimlari
+/ayarlar/fatura-tasarimi
+/ayarlar/fatura-tasarimi/onizleme
+/ayarlar/fatura-tasarimi/onizleme?template=cizgili&size=buyuk&logo=sag&col_kod=1&fld_imza=1&fld_yaziyla=1&ornek=doviz
+/ayarlar/fatura-tasarimi/xslt
+/ayarlar/fatura-tasarimi/ubl
 /ayarlar/genel
 /ayarlar/subeler
 /ayarlar/subeler/yeni

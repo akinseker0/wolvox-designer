@@ -3,28 +3,22 @@ import { db } from "@/lib/db";
 import { n } from "@/lib/format";
 import { ensureTaxCodes } from "@/lib/taxCodes";
 import { fracText } from "@/lib/invoiceCalc";
-import { getSettings } from "@/lib/settings";
 import { PageHead, Card, Table, Badge } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { saveTaxCode, toggleTaxCode } from "@/app/actions/taxcodes";
-import { saveInvoiceLook } from "@/app/actions/invoices";
+import Link from "next/link";
 
 export const metadata = { title: "Fatura tanımları" };
 
-/** KDV oranları, tevkifat kodları, KDV istisna kodları ve fatura çıktısı görünümü. */
+/** KDV oranları, tevkifat kodları ve KDV istisna kodları. Fatura çıktısı: Ayarlar > Fatura tasarımı. */
 export default async function FaturaTanimlari() {
   await requirePerm("settings.general");
   await ensureTaxCodes();
-  const [rows, banks, look] = await Promise.all([
-    db.taxCode.findMany({ orderBy: [{ kind: "asc" }, { code: "asc" }] }),
-    db.bankAccount.findMany({ where: { kind: { not: "KREDI_KARTI" }, iban: { not: null }, closedAt: null }, orderBy: { name: "asc" }, select: { id: true, name: true, currency: true, iban: true } }),
-    getSettings(["invoice.pdfBanks", "invoice.pdfFooter", "invoice.pdfAccent", "invoice.pdfLogo"]),
-  ]);
+  const rows = await db.taxCode.findMany({ orderBy: [{ kind: "asc" }, { code: "asc" }] });
   const pick = (kind: string) => rows.filter((r) => r.kind === kind);
   const toggle = (id: string, active: boolean) => (
     <form action={toggleTaxCode} style={{ display: "inline" }}><input type="hidden" name="id" value={id} /><Submit className="sm">{active ? "Kapat" : "Aç"}</Submit></form>
   );
-  const pdfBanks = Array.isArray(look["invoice.pdfBanks"]) ? (look["invoice.pdfBanks"] as string[]) : [];
   return (
     <>
       <PageHead title="Fatura tanımları" sub="Faturada seçilen KDV oranları, tevkifat ve istisna kodları. Kodları GİB'in güncel kod listesiyle karşılaştırın; kapatılan tanım yeni faturada seçilemez, eski faturalar etkilenmez." />
@@ -64,18 +58,8 @@ export default async function FaturaTanimlari() {
           </form>
         </Card>
       </div>
-      <Card title="Fatura çıktısı (PDF) görünümü">
-        <p className="small muted">Sonka'nın bilgi amaçlı fatura PDF'i. Resmi e-Fatura / e-Arşiv görünümü entegratörün şablonudur; logo ve özel tasarım için entegratör portalına şablon (XSLT) yüklenir.</p>
-        <form action={saveInvoiceLook} className="form-grid">
-          <label className="f">Başlık rengi<input type="color" name="accent" defaultValue={String(look["invoice.pdfAccent"] ?? "#1f4e79")} /></label>
-          <label className="f">Logo<select name="logo" defaultValue={String(look["invoice.pdfLogo"] ?? "sol")}><option value="sol">Solda göster</option><option value="yok">Gösterme</option></select></label>
-          <label className="f wide">Alt not<input name="footer" maxLength={300} defaultValue={String(look["invoice.pdfFooter"] ?? "")} placeholder="Boşsa: bilgilendirme amaçlı olduğu yazılır" /></label>
-          <fieldset className="f wide"><legend>Faturada gösterilecek banka hesapları</legend>
-            {banks.length ? banks.map((b) => <label key={b.id} className="small" style={{ display: "block" }}><input type="checkbox" name="banks" value={b.id} defaultChecked={pdfBanks.length ? pdfBanks.includes(b.id) : false} /> {b.name} · {b.currency}</label>) : <span className="small muted">IBAN'lı banka hesabı yok (Ayarlar &gt; Banka ve POS).</span>}
-            <span className="small muted">Hiçbiri seçilmezse varsayılan TL hesabı yazılır.</span>
-          </fieldset>
-          <div className="actions wide"><Submit className="primary">Kaydet</Submit></div>
-        </form>
+      <Card title="Fatura çıktısı">
+        <p className="small muted">Şablon, yazı boyutu, renk, logo, sütunlar, banka hesapları ve e-Fatura görünümü (XSLT) <Link href="/ayarlar/fatura-tasarimi">Fatura tasarımı</Link> sayfasında.</p>
       </Card>
     </>
   );

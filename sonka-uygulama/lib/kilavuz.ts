@@ -320,6 +320,11 @@ export const GUIDE: GuideTopic[] = [
         "\"İşle\" ile belge no Ayarlar > Belge numaraları'ndaki AF / AI / MF sayacından verilir. Alış faturası stoklu ürünleri seçilen depoya sokar ve carinin hesabına alacak yazar; alış iade depodan çıkarır ve borç yazar; masraf faturası stoğa dokunmaz.",
         "Alış faturasında isterseniz ürün kartındaki alış fiyatı faturadaki indirimli fiyatla güncellenir. İptal, stok hareketlerini ters kayıtla geri alır ve cari satırını siler.",
       ] },
+      { id: "tasarim", title: "Fatura tasarımı", text: [
+        "Ayarlar > Fatura tasarımı'nda şablon (klasik, çizgili tablo, sade), yazı boyutu, renk, logonun yeri ve boyutu, başlık ve firma bilgisinin altına not seçilir. Sağdaki önizleme kaydetmeden yenilenir; örnek, dövizli örnek ya da son kesilen faturayla bakılabilir.",
+        "Tablodaki sıra no, ürün kodu, indirim, KDV oranı ve KDV tutarı sütunları; belge no, tip, ETTN, döviz kuru, son ödeme tarihi, \"Yalnız …\" satırı, not, banka hesapları ve teslim eden / teslim alan imza alanı ayrı ayrı açılıp kapanır. Tasarım faturanın PDF'ine ve yazdırma görünümüne uygulanır.",
+        "Resmi e-Fatura / e-Arşiv belgesini alıcı entegratörün şablonuyla görür. Aynı tasarımı resmi faturada kullanmak için XSLT dosyasını indirip entegratör portalına yükleyin ya da \"Kesilen faturaya bu tasarımı göm\" kutusunu işaretleyin. Bu yol entegratörle denenmedi; ilk faturayı test ortamında kesin.",
+      ] },
     ],
   },
   {

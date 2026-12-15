@@ -9,6 +9,8 @@ import { EdmProvider } from "../lib/einvoice/edm";
 import { EInvoiceError, type Http } from "../lib/einvoice/types";
 import { blocks, text } from "../lib/einvoice/xml";
 import { parseIncomingUbl } from "../lib/einvoice/parseIncoming";
+import { buildXslt } from "../lib/einvoice/xslt";
+import { DEFAULT_DESIGN, tutarYaziyla, sayiYaziyla, parseDesign } from "../lib/invoiceDesign";
 
 const supplier = { vknTckn: "1234567890", name: "Örnek Teknik Servis Ltd. Şti.", taxOffice: "Kadıköy", street: "Deneme Sok.", buildingNo: "5", district: "Kadıköy", city: "İstanbul", email: "info@ornek.test" };
 const base = {
@@ -253,6 +255,35 @@ async function main() {
     assert.equal(r.lines[1].name, "Conta <özel>"); assert.equal(r.lines[1].quantity, 2.5); assert.equal(r.lines[1].exemptionCode, "351");
     assert.equal(r.lines[2].withholdingCode, "616");
     assert.equal(r.payable, o.totals.payable);
+  });
+  await t("fatura tasarımı: XSLT UBL'e imzadan önce gömülür, metinler kaçışlı", () => {
+    const look = { ...DEFAULT_DESIGN, accent: "#aa3300", logo: "sol" as const, footer: "Alt <not> & ödeme", bankIds: [] };
+    const xslt = buildXslt(look, { logo: null, banks: ["Banka · IBAN TR00"] });
+    assert.match(xslt, /^<\?xml[^>]*>\s*<xsl:stylesheet version="1\.0"/);
+    assert.ok(xslt.includes("Alt &lt;not&gt; &amp; ödeme"));
+    const x = buildUbl({ ...buildOut(base), xslt: { name: "sonka-fatura.xslt", content: xslt } });
+    const i = x.indexOf("<cac:AdditionalDocumentReference>");
+    assert.ok(i > 0 && i < x.indexOf("<cac:Signature>"));
+    assert.match(x, /<cbc:DocumentType>XSLT<\/cbc:DocumentType>/);
+    const b64 = /<cbc:EmbeddedDocumentBinaryObject[^>]*>([^<]+)</.exec(x)![1];
+    assert.equal(Buffer.from(b64, "base64").toString("utf8"), xslt);
+    assert.ok(!buildUbl(buildOut(base)).includes("AdditionalDocumentReference"));
+  });
+
+  await t("fatura tasarımı: tasarım gömülüyse BirFatura UBL ile gönderir", async () => {
+    bfCalls.length = 0;
+    const plain = { ...buildOut({ ...base, kind: "EARSIV", receiverAlias: null }), id: null };
+    await bf.send({ ...plain, xslt: { name: "s.xslt", content: "<x/>" } });
+    assert.equal(bfCalls.at(-1)!.url.split("/").pop(), "SendDocument");
+  });
+
+  await t("tutar yazıyla ve tasarım ayrıştırma", () => {
+    assert.equal(sayiYaziyla(0), "sıfır"); assert.equal(sayiYaziyla(1000), "bin"); assert.equal(sayiYaziyla(1001), "binbir");
+    assert.equal(sayiYaziyla(2_100_115), "ikimilyonyüzbinyüzonbeş");
+    assert.equal(tutarYaziyla(13350.3, "TRY"), "Yalnız onüçbinüçyüzelliTürkLirası otuzKuruş");
+    assert.equal(tutarYaziyla(1000, "USD"), "Yalnız binABDDoları");
+    const d = parseDesign({ template: "<script>", size: "buyuk", cols: { kod: true, sira: "evet" }, title: "x".repeat(99) });
+    assert.equal(d.template, "klasik"); assert.equal(d.size, "buyuk"); assert.equal(d.cols.kod, true); assert.equal(d.cols.sira, true); assert.equal(d.title.length, 40);
   });
   console.log(`\n${passed} test geçti`);
 }

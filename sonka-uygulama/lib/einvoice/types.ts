@@ -72,6 +72,7 @@ export type OutInvoice = {
   export?: ExportOut | null;
   ref?: { id: string; date: Date } | null; // iade edilen fatura
   orderRef?: string | null; // iç belge no (sipariş / irsaliye bilgisi gibi gösterilir)
+  xslt?: { name: string; content: string } | null; // Ayarlar > Fatura tasarımı "faturaya göm" açıksa görüntüleme şablonu
 };
 
 export type SendResult = { uuid: string; invoiceNo: string | null; status?: string | null };

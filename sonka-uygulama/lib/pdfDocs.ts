@@ -1,12 +1,12 @@
 import "server-only";
-import type { Invoice } from "@prisma/client";
 import { db } from "./db";
 import { n } from "./format";
 import { lineCalc } from "./quoteCalc";
 import { companyInfo, quoteInclude, quoteParty, totals } from "./quoteData";
-import { asLines, invTotals, discOf, INVOICE_KIND, INVOICE_TYPE } from "./invoice";
 import { renderPdf, money, type PdfSpec } from "./pdf";
-import { docBanks, invoiceLook } from "./bank";
+import { docBanks } from "./bank";
+import { invoiceView, type InvoiceLike } from "./invoiceView";
+import type { InvoiceLookFull } from "./invoiceDesign";
 
 const qty = (v: number) => v.toLocaleString("tr-TR", { maximumFractionDigits: 3 });
 const day = (d: Date) => d.toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" });
@@ -20,44 +20,15 @@ export async function companyBlock() {
 }
 
 /** Fatura PDF'i. Resmi e-Fatura/e-Arşiv belgesi değildir; resmi belge entegratörden gelir.
- *  Tutarlar belgenin para birimindedir; iskonto, tevkifat, istisna kodu ve döviz kuru yazılır. Görünüm Ayarlar > Fatura tanımları'ndan. */
-export async function invoicePdf(inv: Invoice): Promise<Buffer> {
-  const lines = asLines(inv.lines);
-  const t = invTotals(lines, discOf(inv));
-  const look = await invoiceLook();
-  const cur = inv.currency || "TRY";
-  const m = (v: number) => (cur === "TRY" ? money(v) : `${v.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${cur}`);
-  const co = await companyBlock();
-  const fx = cur !== "TRY" ? n(inv.fxRate) : 0;
+ *  Görünüm Ayarlar > Fatura tasarımı'ndan (lib/invoiceView); önizlemede kaydedilmemiş görünüm verilebilir. */
+export async function invoicePdf(inv: InvoiceLike, override?: { look: InvoiceLookFull }): Promise<Buffer> {
+  const v = await invoiceView(inv, override);
   const spec: PdfSpec = {
-    title: inv.kind ? INVOICE_KIND[inv.kind].toLocaleUpperCase("tr") : "FATURA",
-    banner: inv.status === "DRAFT" ? "TASLAK · ÖNİZLEME" : inv.status === "CANCELLED" ? "İPTAL EDİLDİ" : inv.environment === "TEST" ? "TEST · RESMİ DEĞİL" : null,
-    company: look.logo ? co : { ...co, logo: null },
-    meta: [["Fatura no", inv.invoiceNo ?? "—"], ...(inv.docNo ? [["Belge no", inv.docNo] as [string, string]] : []), ["Tarih", day(inv.issuedAt ?? inv.createdAt)], ["Tip", INVOICE_TYPE[inv.type] ?? inv.type],
-      ...(fx ? [["Döviz kuru", `1 ${cur} = ${fx.toLocaleString("tr-TR", { maximumFractionDigits: 4 })} TL`] as [string, string]] : []), ...(inv.uuid ? [["ETTN", inv.uuid] as [string, string]] : [])],
-    toLabel: "Sayın",
-    to: {
-      name: inv.buyerName ?? "—",
-      lines: [inv.buyerAddress ?? "", inv.buyerTaxNo ? `${inv.buyerTaxNo.length === 11 ? "TC kimlik no" : "Vergi no"}: ${inv.buyerTaxNo}${inv.buyerTaxOffice ? ` · ${inv.buyerTaxOffice}` : ""}` : ""].filter(Boolean),
-    },
-    cols: [{ h: "#", w: 4 }, { h: "Mal / hizmet", w: 36 }, { h: "Miktar", w: 10, align: "right" }, { h: "Birim fiyat", w: 13, align: "right" }, { h: "İnd.", w: 6, align: "right" }, { h: "KDV %", w: 7, align: "right" }, { h: "KDV", w: 11, align: "right" }, { h: "Tutar", w: 13, align: "right" }],
-    rows: lines.map((l, i) => {
-      const r = t.rows[i];
-      const sub = [l.exemptionCode ? `İstisna kodu ${l.exemptionCode}` : "", l.withholdingCode ? `Tevkifat ${l.withholdingCode}: ${m(r?.withholding ?? 0)}` : "", l.gtip ? `GTİP ${l.gtip}` : ""].filter(Boolean).join(" · ");
-      return { cells: [String(i + 1), l.name, `${qty(l.quantity)} ${l.unit ?? ""}`.trim(), m(l.unitPrice), l.discountPct ? `%${qty(l.discountPct)}` : "", `%${l.vatRate}`, m(r?.vat ?? 0), m(r?.amount ?? 0)], sub: sub || null };
-    }),
-    totals: [
-      ["Ara toplam", m(t.subtotal)],
-      ...(t.discount ? [["Genel iskonto", "−" + m(t.discount)] as [string, string]] : []),
-      ["KDV", m(t.vat)],
-      ["Genel toplam", m(t.total), !t.withholding],
-      ...(t.withholding ? [["Tevkif edilen KDV", "−" + m(t.withholding)] as [string, string], ["Ödenecek", m(t.payable), true] as [string, string, boolean]] : []),
-      ...(fx ? [["TL karşılığı", money(Math.round(t.payable * fx * 100) / 100)] as [string, string]] : []),
-    ],
-    notes: inv.note,
-    banks: look.banks, banksLabel: "Ödeme",
-    footer: look.footer ?? "Bu çıktı bilgilendirme amaçlıdır; resmi e-Fatura / e-Arşiv belgesi entegratör tarafından düzenlenir.",
-    accent: look.accent,
+    title: v.title, banner: v.banner, company: v.company, meta: v.meta, toLabel: "Sayın", to: v.to,
+    cols: v.cols.map(({ h, w, align }) => ({ h, w, align })), rows: v.rows, totals: v.totals,
+    notes: v.notes, notesLabel: "Not", banks: v.banks, banksLabel: "Ödeme", footer: v.footer, accent: v.look.accent,
+    template: v.template, scale: v.scale, logoPos: v.look.logo === "sag" ? "sag" : "sol", logoBox: v.logoBox,
+    headerNote: v.headerNote, words: v.words, signatures: v.signatures,
   };
   return renderPdf(spec);
 }
