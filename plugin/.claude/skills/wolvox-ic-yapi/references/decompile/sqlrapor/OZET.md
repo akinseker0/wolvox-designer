@@ -18,6 +18,8 @@ yükleyip `ExecuteScript` ile çalıştırır; sonuç grid'de. Parametreler form
 `ParametreCompAyarla`. Rapor script'i tam script API'sine (SQLCalistir1/QueryCreate/CreateField) erişir.
 Designer'ın "rapor oluştur" özelliği bu forma SQL+parametre üretebilir.
 
+> Düzeltme 2026-12-15: aşağıdaki PSSCRIPT iskelet notlarının güncel ve doğru hali bağlantılı belgededir.
+
 ## PSSCRIPT iskelet + 4 kanıt boşluğu → `references/ozel-rapor-psscript.md`
 PS form (`TF_SqlRaporFormPSF`, `PSSCRIPT=1`) iskeleti/parent/filtre/buton-event mekanizması
 ayrı belgede çözüldü (STATİK-GÜÇLÜ). Burada eski temiz decompile'lar (ExecuteScript =

@@ -5,6 +5,11 @@ yolları neler? En basit native yol var mı, sıralanıyor mu, bizim tasarım-fo
 (.asspack) paketiyle ilişkisi ne? Bu belge werp.exe DFM + `.map` sembolleri +
 Ghidra decompile (`references/decompile/sqlrapor/`) + şema ile birebir çıkarıldı.
 
+> **DÜZELTME (2026-12-15):** Script'li rapor ("Script Filtre") `KULLANICI_OZELRAPOR`'da değil, `SCRIPT` tablosunda
+> paket olarak durur ve `.asspack` ile taşınır; butonlu + veri yazan özel rapor bu türle kurulur. Klasik raporun
+> çift tıklama script'i veritabanına YAZAMAZ. Aşağıda bunlarla çelişen satırlar geçersizdir.
+> Doğrusu: `references/ozel-rapor-psscript.md`.
+
 ## TL;DR
 - **EVET, native bir SQL özel rapor sonucu native grid'de gösterilir.** Grid sınıfı
   `TASRXDBGrid` (bizim .asspack'te kullandığımızla AYNI sınıf). Yani SADECE SQL
@@ -155,7 +160,7 @@ native grid'i barındırır.
   kolon özelleştirme (`OnCustomize`/.agr), hesaplanmış kolon (OnCalcFields), hücre
   renklendirme (OnGetCellParams), çift-tık aksiyonu (GridDblClick), dinamik SQL (PSSCRIPT).
 - Sınırı: serbest çok-butonlu toolbar / karmaşık aksiyon akışı YOK. Rapor (okuma)
-  yüzeyidir. Yazma sadece çift-tık script'iyle tek-adım olarak mümkün; "satırları
+  yüzeyidir. Çift-tık script'i yazma yapamaz; "satırları
   güncelle + toplu e-ticarete gönder" gibi butonlu iş akışı için uygun değil.
 
 ### B. Tasarım-formu .asspack (TAsDesignerForm + TASRXDBGrid + TAsAdQuery) [mevcut yolumuz]
@@ -178,7 +183,7 @@ native grid'i barındırır.
 |---|---|
 | Salt listeleme, sıralanabilir tablo, SADECE SQL | **A — native Özel Rapor** (en basit) |
 | Liste + hesaplanmış kolon / renk / çift-tık aksiyonu | A (olay script'leriyle) |
-| Butonlu çok-adımlı aksiyon (güncelle + e-ticarete gönder) | **B — tasarım-formu .asspack** (zorunlu) |
+| Butonlu çok-adımlı aksiyon (güncelle + e-ticarete gönder) | **B — tasarım-formu .asspack** veya **D — Script Filtre raporu** |
 | Hızlı geçici liste, grid şart değil | C — Saf Script + TListBox |
 
 ### Döviz fiyat raporu için somut öneri
@@ -197,16 +202,9 @@ aksiyonu tasarım-formu paketinde kalsın.
 
 ---
 
-## C-güncelleme: PSSCRIPT=1 butonlu/ExecSQL rapor — KISMEN ÇÖZÜLDÜ (taze decompile turu)
-Yol C (önceki "Saf Script runtime TForm" damgası) genişletildi: PS özel rapor
-(`PSSCRIPT=1`, `TF_SqlRaporFormPSF`) aslında **native grid + filtre + çok-butonlu
-toolbar**'ı script'ten kuran ayrı bir meşru yüzeydir (Yol A ile B arası). `Add_*`
-yardımcıları (`Add_Result_Page`→`TsTabSheet` parent, `Add_QueryAndASRXDBGrid`→grid+query,
-`Add_ToolButton(...,AEventName)`→named-proc handler) + `Add_AsFiltre*`→`GetFilterCode`
-WHERE üretimi ile; `ExecSQL` yazma CANLI-KANITLI (sandbox yok). İskelet şablon + 4
-kanıt boşluğunun kanıtlı cevabı: **`references/ozel-rapor-psscript.md`**. Durum: iskelet
-STATİK-GÜÇLÜ; `Add_*` iç tel-bağı canlı-teyit (cold force-create register-conv'de çöp
-verdi, tam analiz gerekiyor).
+## Yol D — Script Filtre özel raporu (.asspack)
+Native rapor penceresi + grid + filtre + buton + `ExecSQL`. Kurulum tek dosya içe aktarma. Ayrıntı ve örnek:
+`references/ozel-rapor-psscript.md`. Canlıda açıldı (2026-12-15); dolu veriyle deneme bekliyor.
 
 ## Kanıt boşlukları / canlıda doğrulanacaklar
 1. `TASRXDBGrid` başlık-tıklama sıralaması özel rapor grid'inde VARSAYILAN açık mı
@@ -214,11 +212,7 @@ verdi, tam analiz gerekiyor).
    bilgisi yok. "Sıralama" sekmesi garanti.
 2. "Özel Rapor Ayarları"nı (`TK_SqlRaporEditF`) açan menü yolu/başlığı (indekste
    caption yakalanmadı).
-3. GridDblClick/OnGetCellParams/PSSCRIPT script parçalarının yazma SQL'i (ExecSQL)
-   çağırabildiği — OZET.md API erişimini doğruluyor, yine de canlı teyit.
-4. PSSCRIPT=1 rapor script bağlamında hazır grid/query referanslarının script'e
-   hangi isimle geldiği (kolon ekleme/biçim için) — PS form `GetGrid` ile erişiyor;
-   script API değişken adları canlı teyit edilmeli.
+3. Script Filtre örneğinin (`doviz_fiyat_ozelrapor.asspack`) dolu veriyle grid olayları ve güncellemesi (rapor canlıda açıldı).
 
 ## Kaynaklar
 - `references/decompile/sqlrapor/` (OZET.md + ExecuteScript/ParametreCompAyarla .c)
