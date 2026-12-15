@@ -73,3 +73,29 @@ export async function issuedInvoiceFor(q: { workOrderId?: string; saleId?: strin
   if (!or.length) return null;
   return db.invoice.findFirst({ where: { status: "SENT", OR: or }, select: { id: true, invoiceNo: true } });
 }
+
+/** [MÜŞTERİ 8c.3] Siparişten fatura: faturalanmamış kalan miktarlar, KDV hariç fiyatla, kaynak "SO:<satırId>".
+ *  Siparişin genel indirimi faturalanan kısmın payı kadar KDV hariç tutar olarak aktarılır. */
+export async function fromOrder(orderId: string) {
+  const o = await db.salesOrder.findUnique({ where: { id: orderId }, include: { lines: { orderBy: { sort: "asc" } }, customer: { include: { addresses: { where: { isPrimary: true }, take: 1 } } } } });
+  if (!o) return { error: "Sipariş bulunamadı" as const };
+  if (o.cancelledAt) return { error: "Sipariş iptal edilmiş" as const };
+  const left = (l: (typeof o.lines)[number]) => Math.max(0, Math.round((n(l.quantity) - n(l.cancelledQty) - n(l.invoicedQty)) * 1000) / 1000);
+  const lines: ILine[] = o.lines.filter((l) => left(l) > 0).map((l) => ({
+    productId: l.productId, name: l.name, description: l.description, quantity: left(l), unit: l.unit, vatRate: l.vatRate, discountPct: n(l.discountPct),
+    unitPrice: o.pricesIncludeVat ? net(n(l.unitPrice), l.vatRate) : n(l.unitPrice), source: `SO:${l.id}`,
+  }));
+  if (!lines.length) return { error: "Siparişte faturalanacak miktar kalmadı" as const };
+  // genel indirim: siparişte KDV dahil toplamdan düşülüyor; faturada KDV hariç tutar olarak, faturalanan payı kadar
+  let discountAmount: number | null = null;
+  const gd = n(o.generalDiscount);
+  if (gd > 0) {
+    const gross = (ls: { quantity: number; unitPrice: number; vatRate: number; discountPct: number }[], incl: boolean) =>
+      ls.reduce((a, l) => { const b = l.quantity * l.unitPrice * (1 - l.discountPct / 100); return a + (incl ? b : b * (1 + l.vatRate / 100)); }, 0);
+    const all = gross(o.lines.map((l) => ({ quantity: n(l.quantity) - n(l.cancelledQty), unitPrice: n(l.unitPrice), vatRate: l.vatRate, discountPct: n(l.discountPct) })), o.pricesIncludeVat);
+    const part = gross(lines.map((l) => ({ quantity: l.quantity, unitPrice: l.unitPrice, vatRate: l.vatRate, discountPct: l.discountPct ?? 0 })), false);
+    const netPart = lines.reduce((a, l) => a + l.quantity * l.unitPrice * (1 - (l.discountPct ?? 0) / 100), 0);
+    if (all > 0 && part > 0) discountAmount = Math.round(gd * (part / all) * (netPart / part) * 100) / 100;
+  }
+  return { order: o, customer: o.customer, lines, discountAmount };
+}

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePerm, can } from "@/lib/auth";
+import { listsFor } from "@/lib/pricing";
 import { db } from "@/lib/db";
 import { sellers } from "@/lib/wo";
 import { receivables } from "@/lib/ledger";
@@ -53,13 +54,14 @@ export default async function MusteriKarti({ params, searchParams }: { params: P
     },
   });
   if (!c || c.deletedAt) notFound();
-  const [company, rec, products, users, services, cari] = await Promise.all([
+  const [company, rec, products, users, services, cari, priceLists] = await Promise.all([
     getSetting<string>("companyName", "Firma"),
     receivables({ customerId: id }),
     db.product.findMany({ where: { deletedAt: null }, select: { name: true }, take: 500 }),
     sellers([u.id]),
     db.service.findMany({ where: { active: true }, select: { id: true, name: true, maintenanceMonths: true }, orderBy: { name: "asc" } }),
     can(u, "cari.view") ? customerBalance(db, id) : null,
+    listsFor({ id: c.id, partnerId: c.partnerId, priceListId: c.priceListId, discountRate: c.discountRate }),
   ]);
   const prim = c.addresses.find((a) => a.isPrimary) ?? c.addresses[0];
   const lastWo = c.workOrders[0];
@@ -121,6 +123,7 @@ export default async function MusteriKarti({ params, searchParams }: { params: P
             <div>Cari türü</div><div>{[c.isCustomer ? "Müşteri" : null, c.isSupplier ? "Tedarikçi" : null, c.isEmployee ? "Personel" : null].filter(Boolean).join(", ") || "—"}</div>
             <div>Vade / iskonto</div><div>{c.dueDays != null ? `${c.dueDays} gün` : "—"} · {c.discountRate != null && n(c.discountRate) ? `%${n(c.discountRate)}` : "iskonto yok"}</div>
             <div>Döviz</div><div>{c.currency === "TRY" ? "TL" : c.currency}</div>
+            <div>Fiyat listesi</div><div>{priceLists.length ? priceLists.map((l, i) => <span key={l.id}>{i ? ", " : ""}{can(u, "pricelists.manage", "catalog.manage") ? <Link href={`/urunler/fiyat-listeleri/${l.id}`}>{l.name}</Link> : l.name}</span>) : "Ürün kartı fiyatı"}{can(u, "pricelists.manage", "catalog.manage") && !priceLists.some((l) => l.customerId === c.id) ? <> · <Link className="small" href={`/urunler/fiyat-listeleri?customerId=${c.id}`}>Özel fiyat listesi</Link></> : null}</div>
             <div>Cihaz sayısı</div><div>{c.devices.length}</div>
             <div>Notlar</div><div>{c.notesText ?? "—"}</div>
           </div>

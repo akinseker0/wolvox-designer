@@ -1,0 +1,97 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { requirePerm } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { PageHead, Card, Table, Empty } from "@/components/ui";
+import { Submit } from "@/components/client";
+import { money, n } from "@/lib/format";
+import { setPriceListLine, removePriceListLine, fillPriceList, deletePriceList } from "@/app/actions/pricelists";
+import { PriceListForm } from "../list-form";
+
+export default async function FiyatListesi({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
+  await requirePerm("pricelists.manage", "catalog.manage");
+  const { id } = await params;
+  const sp = await searchParams;
+  const l = await db.priceList.findUnique({ where: { id }, include: { lines: { include: { product: { select: { id: true, name: true, code: true, salePrice: true, pricesIncludeVat: true } } }, orderBy: { product: { name: "asc" } } } } });
+  if (!l) notFound();
+  const term = sp.q?.trim() ?? "";
+  const [found, cats] = await Promise.all([
+    term.length >= 2 ? db.product.findMany({ where: { deletedAt: null, OR: [{ name: { contains: term, mode: "insensitive" } }, { code: { contains: term, mode: "insensitive" } }, { barcode: term }] }, select: { id: true, name: true, code: true, salePrice: true, pricesIncludeVat: true }, take: 15, orderBy: { name: "asc" } }) : [],
+    db.category.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
+  ]);
+  const have = new Map(l.lines.map((x) => [x.productId, x]));
+  const cur = l.currency;
+  return (
+    <>
+      <PageHead title={`Fiyat listesi: ${l.name}`} sub={`${l.lines.length} ürün · ${cur === "TRY" ? "TL" : cur} · KDV ${l.pricesIncludeVat ? "dahil" : "hariç"}`}>
+        <Link className="btn" href="/urunler/fiyat-listeleri">Listeler</Link>
+      </PageHead>
+      <Card title="Ürün ekle">
+        <form className="inline filters">
+          <input name="q" defaultValue={term} placeholder="Ürün adı, kodu ya da barkod" style={{ minWidth: 260 }} />
+          <button>Ara</button>
+        </form>
+        {term.length >= 2 && !found.length ? <Empty>Uyan ürün yok.</Empty> : null}
+        {found.length ? (
+          <Table head={["Ürün", "Kart fiyatı", "Liste fiyatı", "İskonto %", ""]}>
+            {found.map((p) => {
+              const x = have.get(p.id);
+              return (
+                <tr key={p.id}>
+                  <td>{p.name}{p.code ? <div className="small muted">{p.code}</div> : null}</td>
+                  <td>{p.salePrice != null ? `${money(n(p.salePrice))} (KDV ${p.pricesIncludeVat ? "dahil" : "hariç"})` : "—"}</td>
+                  <td colSpan={3}>
+                    <form action={setPriceListLine} className="inline">
+                      <input type="hidden" name="priceListId" value={l.id} /><input type="hidden" name="productId" value={p.id} />
+                      <input name="price" type="number" step="0.01" min="0" required defaultValue={x ? String(n(x.price)) : ""} style={{ width: 110 }} />
+                      <input name="discountPct" type="number" step="0.01" min="0" max="100" defaultValue={x && n(x.discountPct) ? String(n(x.discountPct)) : ""} style={{ width: 80 }} />
+                      <button className="sm">{x ? "Güncelle" : "Ekle"}</button>
+                    </form>
+                  </td>
+                </tr>
+              );
+            })}
+          </Table>
+        ) : null}
+      </Card>
+      <Card title="Listedeki ürünler">
+        {!l.lines.length ? <Empty>Listede ürün yok.</Empty> : (
+          <Table head={["Ürün", "Kart fiyatı (TL)", "Liste fiyatı", "İskonto %", ""]}>
+            {l.lines.map((x) => (
+              <tr key={x.id}>
+                <td>{x.product.name}{x.product.code ? <div className="small muted">{x.product.code}</div> : null}</td>
+                <td>{x.product.salePrice != null ? money(n(x.product.salePrice)) : "—"}</td>
+                <td colSpan={2}>
+                  <form action={setPriceListLine} className="inline">
+                    <input type="hidden" name="priceListId" value={l.id} /><input type="hidden" name="productId" value={x.productId} />
+                    <input name="price" type="number" step="0.01" min="0" required defaultValue={String(n(x.price))} style={{ width: 110 }} />
+                    <span className="small muted">{cur === "TRY" ? "TL" : cur}</span>
+                    <input name="discountPct" type="number" step="0.01" min="0" max="100" defaultValue={n(x.discountPct) ? String(n(x.discountPct)) : ""} style={{ width: 80 }} />
+                    <button className="sm">Kaydet</button>
+                  </form>
+                </td>
+                <td className="c"><form action={removePriceListLine}><input type="hidden" name="id" value={x.id} /><Submit className="sm">Çıkar</Submit></form></td>
+              </tr>
+            ))}
+          </Table>
+        )}
+      </Card>
+      {cur === "TRY" ? (
+        <Card title="Kart fiyatından toplu doldur">
+          <form action={fillPriceList} className="inline">
+            <input type="hidden" name="priceListId" value={l.id} />
+            <select name="categoryId"><option value="">Tüm ürünler</option>{cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
+            <label className="inline small">Değişim %<input name="change" type="number" step="0.01" defaultValue="0" style={{ width: 90 }} /></label>
+            <label className="inline small"><input type="checkbox" name="overwrite" /> Listede olanları da güncelle</label>
+            <Submit confirm="Ürün kartı fiyatları bu yüzdeyle listeye yazılsın mı?">Doldur</Submit>
+          </form>
+          <p className="small muted">Örn. bayi listesi için -15 yazın. Kart fiyatı listenin KDV durumuna çevrilir.</p>
+        </Card>
+      ) : null}
+      <Card title="Liste bilgileri"><PriceListForm l={l} /></Card>
+      <Card title="Listeyi sil">
+        <form action={deletePriceList}><input type="hidden" name="id" value={l.id} /><Submit className="danger" confirm="Liste ve içindeki fiyatlar silinsin mi?">Sil</Submit></form>
+      </Card>
+    </>
+  );
+}

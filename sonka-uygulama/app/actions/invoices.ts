@@ -18,6 +18,7 @@ import { einvState, einvProvider, companyParty, resolveKind, deliver, PROVIDER_L
 import { writeInvoiceLines } from "@/lib/invoice-lines";
 import { takeDocNo, thisYear } from "@/lib/doc-counter";
 import { syncCari } from "@/lib/cari-core";
+import { assertOrderLines, applyOrderInvoice } from "@/lib/order";
 
 type Tx = Prisma.TransactionClient;
 
@@ -116,6 +117,7 @@ export async function saveInvoiceDraft(fd: FormData) {
     const workOrderIds = iade ? [] : str(fd, "workOrderIds").split(",").map((s) => s.trim()).filter(Boolean);
     const sales = iade ? [] : saleIdsOf(lines);
     if (!iade) await assertNotInvoiced(db, workOrderIds, sales, optStr(fd, "id"));
+    if (!iade) await assertOrderLines(db, lines, customerId, head.currency);
     const t = invTotals(lines, head);
     const { rows: _rows, ...totals } = t;
     const ref = iade ? await readRef(fd, t.total, optStr(fd, "id")) : { refInvoiceId: null, refInvoiceNo: null, refInvoiceDate: null };
@@ -214,6 +216,10 @@ export async function issueInvoice(fd: FormData) {
         einvProvider: live ? st.provider : "SIMULASYON", einvStatus: live ? "BEKLIYOR" : null, errorMessage: null,
         scenario: kind === "EFATURA" ? (inv.type === "IHRACAT" ? "IHRACAT" : st.scenario) : null, receiverAlias: alias,
       } });
+      if (!iade) {
+        await assertOrderLines(tx, asLines(inv.lines), customerId, inv.currency);
+        await applyOrderInvoice(tx, asLines(inv.lines), 1, me.id);
+      }
       await writeInvoiceLines(tx, inv.id, asLines(inv.lines));
       await syncCari(tx, "Invoice", inv.id);
       const shown = invoiceNo ?? docNo;
@@ -258,7 +264,10 @@ export async function cancelInvoice(fd: FormData) {
       throw new UserError(`Bu fatura ${PROVIDER_TO[inv.einvProvider ?? ""] ?? "entegratöre"} gönderildi. Önce entegratör portalından iptal edin, sonra "Portaldan iptal ettim" kutusunu işaretleyin`);
     await db.$transaction(async (tx) => {
       await tx.invoice.update({ where: { id: inv.id }, data: { status: "CANCELLED", cancelledAt: new Date() } });
-      if (inv.status === "SENT" && inv.type !== "IADE") await flagSources(tx, inv, "PENDING", null, me.id, `Fatura ${inv.invoiceNo} iptal edildi; yeniden faturalanacak`);
+      if (inv.status === "SENT" && inv.type !== "IADE") {
+        await flagSources(tx, inv, "PENDING", null, me.id, `Fatura ${inv.invoiceNo} iptal edildi; yeniden faturalanacak`);
+        await applyOrderInvoice(tx, asLines(inv.lines), -1, me.id);
+      }
       await reverseInvoiceStock(tx, inv.id, inv.invoiceNo, me.id);
       await syncCari(tx, "Invoice", inv.id);
     });

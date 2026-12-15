@@ -207,6 +207,9 @@ model Customer {
   isEmployee       Boolean               @default(false) // personel carisi (avans, maaş, masraf takibi)
   contacts         CustomerContact[]
   reconciliations  CariReconciliation[]
+  // [MÜŞTERİ 8a.1] karta bağlı fiyat listesi (Wolvox CARI.BLFIYATLISTE / STOK_FIYAT_LISTE), boşsa genel liste ya da kart fiyatı
+  priceListId      String?
+  salesOrders      SalesOrder[]
 }
 
 // [WOLVOX] CARI_YETKILI: carideki yetkili kişiler
@@ -325,6 +328,7 @@ model AccountMovement {
   note           String?
   cashMovementId String? // elle tahsilat / ödemenin kasa hareketi
   pairId         String? // virman: iki carinin satırını bağlar (Wolvox TK_CariVirmanF)
+  salesOrderId   String? // [MÜŞTERİ 8c.5] sipariş avansı olarak alınan tahsilat
   userId         String?
   createdAt      DateTime  @default(now())
 
@@ -504,6 +508,9 @@ model Product {
   productions      Production[]
   productionLines  ProductionLine[]
   createdAt        DateTime           @default(now()) // [KOPYA]
+  // [MÜŞTERİ 8a.2] Wolvox STOK.SATIS_ISKONTO_ORANI: ürüne tanımlı satış iskontosu (%)
+  saleDiscountPct  Decimal?           @db.Decimal(6, 2)
+  priceListLines   PriceListLine[]
 }
 
 // /urunler/hizmetler
@@ -1249,24 +1256,136 @@ enum QuoteStatus {
 }
 
 model Quote {
-  id               String      @id @default(cuid())
-  quoteNo          Int         @unique
+  id               String       @id @default(cuid())
+  quoteNo          Int // revizyonlar aynı numarayı taşır (quoteNo + revisionNo tekil)
   customerId       String? // kayıtlı müşteri veya elle girilen bilgiler
-  customer         Customer?   @relation(fields: [customerId], references: [id]) // [KOPYA]
+  customer         Customer?    @relation(fields: [customerId], references: [id]) // [KOPYA]
   manualCustomer   Json? // ad, telefon, adres, vergi dairesi/no
   subject          String?
   validUntil       DateTime?
-  pricesIncludeVat Boolean     @default(true)
-  generalDiscount  Decimal     @default(0) @db.Decimal(14, 2)
+  pricesIncludeVat Boolean      @default(true)
+  generalDiscount  Decimal      @default(0) @db.Decimal(14, 2)
   notes            String? // PDF altı notlar ve koşullar
-  status           QuoteStatus @default(DRAFT)
+  status           QuoteStatus  @default(DRAFT)
   lines            QuoteLine[]
   createdById      String? // [KOPYA]
   sentAt           DateTime? // [KOPYA] ilk e-posta gönderimi
-  createdAt        DateTime    @default(now())
-  updatedAt        DateTime    @default(now()) @updatedAt // [KOPYA]
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @default(now()) @updatedAt // [KOPYA]
+  // [MÜŞTERİ 8] Wolvox TEKLIF: DOVIZ_BIRIMI / DOVIZ_KURU, VADE, ONAY_TARIHI. Satır fiyatları ve toplamlar bu para biriminde.
+  currency         String       @default("TRY")
+  fxRate           Decimal?     @db.Decimal(14, 6)
+  paymentTerms     String? // ödeme koşulları
+  deliveryTerms    String? // teslimat koşulları ve süresi
+  warrantyTerms    String? // garanti koşulları
+  showImages       Boolean      @default(false) // PDF'te ürün görseli
+  approvedAt       DateTime?
+  rejectReason     String?
+  revisionNo       Int          @default(0) // 0 = ilk hali, 1.. revizyonlar
+  rootQuoteId      String? // revizyon zincirinin ilk teklifi
+  supersededAt     DateTime? // yeni revizyon açılınca eski hali salt okunur olur
+  salesOrders      SalesOrder[]
+
+  @@unique([quoteNo, revisionNo])
+  @@index([customerId])
+  @@index([rootQuoteId])
+}
+
+/// [MÜŞTERİ 8a.4] Teklif şablonu: satırlar ve koşullar, yeni teklife kopyalanır.
+model QuoteTemplate {
+  id               String   @id @default(cuid())
+  name             String
+  subject          String?
+  currency         String   @default("TRY")
+  pricesIncludeVat Boolean  @default(true)
+  lines            Json // QLine[]
+  notes            String?
+  paymentTerms     String?
+  deliveryTerms    String?
+  warrantyTerms    String?
+  createdById      String?
+  createdAt        DateTime @default(now())
+}
+
+/// [MÜŞTERİ 8a.1-3] Fiyat listesi (Wolvox STOK_FIYAT_LISTE / STOK_FIYAT_LISTE_DT). Müşteriye, müşteri grubuna ya da genel.
+model PriceList {
+  id               String          @id @default(cuid())
+  name             String
+  currency         String          @default("TRY")
+  pricesIncludeVat Boolean         @default(false)
+  customerId       String? // yalnız bu müşteri
+  partnerId        String? // müşteri grubu (Customer.partnerId)
+  isGeneral        Boolean         @default(false) // herkese (müşteriye özel liste yoksa)
+  startsAt         DateTime?
+  endsAt           DateTime?
+  isActive         Boolean         @default(true)
+  note             String?
+  lines            PriceListLine[]
+  createdAt        DateTime        @default(now())
+}
+
+model PriceListLine {
+  id          String    @id @default(cuid())
+  priceListId String
+  priceList   PriceList @relation(fields: [priceListId], references: [id], onDelete: Cascade)
+  productId   String
+  product     Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  price       Decimal   @db.Decimal(14, 4)
+  discountPct Decimal   @default(0) @db.Decimal(6, 2)
+
+  @@unique([priceListId, productId])
+}
+
+/// [MÜŞTERİ 8c] Satış siparişi (Wolvox SIPARIS / SIPARISHR). Durum: ACIK | KISMI | TAMAMLANDI | IPTAL.
+model SalesOrder {
+  id               String           @id @default(cuid())
+  docNo            String           @unique // Belge numaraları "Satış siparişi" (SP...)
+  customerId       String
+  customer         Customer         @relation(fields: [customerId], references: [id])
+  date             DateTime
+  deliveryDate     DateTime? // TESLIM_TARIHI
+  status           String           @default("ACIK")
+  currency         String           @default("TRY")
+  fxRate           Decimal?         @db.Decimal(14, 6)
+  pricesIncludeVat Boolean          @default(true)
+  generalDiscount  Decimal          @default(0) @db.Decimal(14, 2)
+  shipAddress      String? // sevk adresi (anlık kopya)
+  quoteId          String?
+  quote            Quote?           @relation(fields: [quoteId], references: [id])
+  projectId        String?
+  warehouseId      String? // rezervasyon ve sevk deposu
+  paymentTerms     String?
+  deliveryTerms    String?
+  note             String?
+  lines            SalesOrderLine[]
+  createdById      String?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @default(now()) @updatedAt
+  cancelledAt      DateTime?
+  cancelReason     String?
 
   @@index([customerId])
+  @@index([status])
+}
+
+model SalesOrderLine {
+  id           String     @id @default(cuid())
+  orderId      String
+  order        SalesOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  sort         Int
+  productId    String?
+  name         String
+  description  String?
+  quantity     Decimal    @db.Decimal(14, 3)
+  unit         String?
+  unitPrice    Decimal    @db.Decimal(14, 4) // belge modunda (KDV dahil / hariç), belge para biriminde
+  vatRate      Int
+  discountPct  Decimal    @default(0) @db.Decimal(6, 2)
+  deliveredQty Decimal    @default(0) @db.Decimal(14, 3) // MIKTARI_TESLIM (irsaliye ya da doğrudan fatura)
+  invoicedQty  Decimal    @default(0) @db.Decimal(14, 3)
+  cancelledQty Decimal    @default(0) @db.Decimal(14, 3) // MIKTARI_IPTAL
+
+  @@index([orderId])
 }
 
 model QuoteLine {
@@ -1878,7 +1997,7 @@ model PortalTestNumber {
 // genel kalıp; ekranlar sağlayıcı başına ayrı form. Gizli alanlar kaydedildikten sonra gösterilmez, şifreli saklanmalı.
 model IntegrationSetting {
   id        String  @id @default(cuid())
-  key       String  @unique // EFATURA | ODEAL_EFATURA | ODEAL_PAY | PAYTR | IYZICO | SMTP | GOOGLE_MAPS | AI
+  key       String  @unique // EFATURA | ODEAL_EFATURA | ODEAL_PAY | PAYTR | IYZICO | SMTP | GOOGLE_MAPS
   enabled   Boolean @default(false)
   testMode  Boolean @default(true) // Ödeal: Test (sandbox)/Canlı; PayTR "Test modu"; iyzico "Sandbox"
   isDefault Boolean @default(false) // online tahsilatta varsayılan sağlayıcı (yalnız biri)
@@ -2047,31 +2166,32 @@ model RecipeLine {
 // Fiili üretim (BASIT_URETIM DURUMU fiili + S_* alanları). Malzemeler depodan çıkar, net üretilen mamul depoya girer (birim maliyetle).
 // İptal: stok hareketleri aynı maliyetle ters yazılır, fiş silinmez.
 model Production {
-  id            String           @id @default(cuid())
-  docNo         String           @unique // Ayarlar > Belge numaraları "Üretim fişi" (UF...)
-  recipeId      String
-  recipe        Recipe           @relation(fields: [recipeId], references: [id])
-  productId     String
-  product       Product          @relation(fields: [productId], references: [id])
-  warehouseId   String
-  warehouse     Warehouse        @relation(fields: [warehouseId], references: [id])
-  date          DateTime // S_URETIM_TARIHI
-  quantity      Decimal          @db.Decimal(14, 3) // S_URETIM_MIKTARI
-  scrapQty      Decimal          @default(0) @db.Decimal(14, 3) // S_FIRE_MIKTARI (mamul firesi)
-  netQty        Decimal          @db.Decimal(14, 3) // S_NET_URETILEN = üretim − fire, stoğa giren
-  materialCost  Decimal          @db.Decimal(14, 2) // S_TPL_MAMUL_MALIYETI: malzeme + hizmet satırları
-  otherCost     Decimal          @default(0) @db.Decimal(14, 2) // S_TPL_DIGER_MALIYETLER
-  totalCost     Decimal          @db.Decimal(14, 2) // S_TPL_TOPLAM_MALIYET
-  unitCost      Decimal          @db.Decimal(14, 4) // S_BRM_TOPLAM_MALIYET = toplam / net
-  note          String? // S_URETIM_ACIKLAMA
-  createdById   String?
-  createdBy     User?            @relation("ProductionBy", fields: [createdById], references: [id])
-  createdAt     DateTime         @default(now())
-  cancelledAt   DateTime?
-  cancelledById String?
-  cancelledBy   User?            @relation("ProductionCancelledBy", fields: [cancelledById], references: [id])
-  cancelNote    String?
-  lines         ProductionLine[]
+  id               String           @id @default(cuid())
+  docNo            String           @unique // Ayarlar > Belge numaraları "Üretim fişi" (UF...)
+  recipeId         String
+  recipe           Recipe           @relation(fields: [recipeId], references: [id])
+  productId        String
+  product          Product          @relation(fields: [productId], references: [id])
+  warehouseId      String
+  warehouse        Warehouse        @relation(fields: [warehouseId], references: [id])
+  date             DateTime // S_URETIM_TARIHI
+  quantity         Decimal          @db.Decimal(14, 3) // S_URETIM_MIKTARI
+  scrapQty         Decimal          @default(0) @db.Decimal(14, 3) // S_FIRE_MIKTARI (mamul firesi)
+  netQty           Decimal          @db.Decimal(14, 3) // S_NET_URETILEN = üretim − fire, stoğa giren
+  materialCost     Decimal          @db.Decimal(14, 2) // S_TPL_MAMUL_MALIYETI: malzeme + hizmet satırları
+  otherCost        Decimal          @default(0) @db.Decimal(14, 2) // S_TPL_DIGER_MALIYETLER
+  totalCost        Decimal          @db.Decimal(14, 2) // S_TPL_TOPLAM_MALIYET
+  unitCost         Decimal          @db.Decimal(14, 4) // S_BRM_TOPLAM_MALIYET = toplam / net
+  note             String? // S_URETIM_ACIKLAMA
+  createdById      String?
+  createdBy        User?            @relation("ProductionBy", fields: [createdById], references: [id])
+  createdAt        DateTime         @default(now())
+  cancelledAt      DateTime?
+  cancelledById    String?
+  cancelledBy      User?            @relation("ProductionCancelledBy", fields: [cancelledById], references: [id])
+  cancelNote       String?
+  lines            ProductionLine[]
+  salesOrderLineId String? // [MÜŞTERİ 8c.4] siparişe bağlı üretim (Wolvox SIPARISHR_URETIM_DETAY)
 
   @@index([date])
   @@index([productId])
@@ -2313,4 +2433,19 @@ model ProductPriceLog {
   createdAt DateTime @default(now())
 
   @@index([productId, createdAt])
+}
+
+/// [MÜŞTERİ 8b.11] Belge gönderim kaydı (teklif, sipariş...): e-posta ya da WhatsApp. Dış servis PASİF iken yalnız kayıt düşülür.
+model DocSendLog {
+  id        String   @id @default(cuid())
+  refType   String // Quote | SalesOrder
+  refId     String
+  channel   String // EPOSTA | WHATSAPP
+  to        String?
+  status    String // KAYIT (yalnız kaydedildi, gönderim kapalı) | GONDERILDI | HATA
+  note      String?
+  userId    String?
+  createdAt DateTime @default(now())
+
+  @@index([refType, refId])
 }

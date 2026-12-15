@@ -54,7 +54,8 @@ async function productData(fd: FormData) {
     unit2Id, unit2Factor, trackMode, minQty, maxQty,
     name, code: optStr(fd, "code"), barcode: optStr(fd, "barcode"), unitId: optStr(fd, "unitId"), categoryId,
     brandId: optStr(fd, "brandId"), shelf: optStr(fd, "shelf"), purchaseCurrency: currency as "USD" | "TRY", purchasePrice, purchasePriceUsd,
-    salePrice: optNum(fd, "salePrice"), vatRate: vat, pricesIncludeVat: str(fd, "pricesIncludeVat") !== "0",
+    salePrice: optNum(fd, "salePrice"), vatRate: vat,
+    ...(fd.has("saleDiscountPct") ? { saleDiscountPct: ((d) => (d == null ? null : Math.max(0, Math.min(100, d))))(optNum(fd, "saleDiscountPct")) } : {}), pricesIncludeVat: str(fd, "pricesIncludeVat") !== "0",
     vatExemptionCode, withholdingCode, salesBonus: optNum(fd, "salesBonus"),
   };
 }

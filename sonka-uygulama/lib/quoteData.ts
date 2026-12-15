@@ -5,7 +5,10 @@ import { n, isoDate, showPhone } from "./format";
 import { getSettings } from "./settings";
 import { CO_ADDR, CO_KEYS } from "./company";
 import { quoteCalc, type QLine } from "./quoteCalc";
-import type { PickItem } from "@/app/(app)/teklifler/quote-form";
+import { priceFor } from "./pricing";
+import { taxDefs } from "./taxCodes";
+import { allRates } from "./fx";
+import type { PickItem, DocInit } from "@/app/(app)/teklifler/quote-form";
 
 export type Manual = { name: string; phone: string; address: string; tax: string };
 export const quoteInclude = { lines: { orderBy: { sort: "asc" } }, customer: { include: { addresses: { where: { isPrimary: true }, take: 1 } } } } satisfies Prisma.QuoteInclude;
@@ -27,21 +30,31 @@ export function quoteParty(q: FullQuote) {
   return { name: m?.name ?? "—", phone: m?.phone ?? null, phoneShow: m?.phone ? showPhone(m.phone) : "", email: null as string | null, address: m?.address ?? "", tax: m?.tax ?? "", customerNo: null as number | null };
 }
 
-export async function pickItems(): Promise<PickItem[]> {
+export async function pickItems(customerId?: string | null): Promise<PickItem[]> {
   const [ps, ss] = await Promise.all([
-    db.product.findMany({ where: { deletedAt: null }, select: { id: true, name: true, code: true, salePrice: true, vatRate: true, pricesIncludeVat: true, unit: { select: { name: true } } }, orderBy: { name: "asc" } }),
+    db.product.findMany({ where: { deletedAt: null }, select: { id: true, name: true, code: true, vatRate: true, description: true, unit: { select: { name: true } } }, orderBy: { name: "asc" } }),
     db.service.findMany({ where: { active: true }, select: { id: true, name: true, defaultPrice: true, vatRate: true }, orderBy: { name: "asc" } }),
   ]);
+  const prices = await priceFor(customerId, ps.map((p) => p.id));
   return [
-    ...ps.map((p) => ({ id: p.id, kind: "P" as const, name: p.name, code: p.code, unit: p.unit?.name ?? "adet", price: n(p.salePrice ?? 0), vatRate: p.vatRate, incl: p.pricesIncludeVat })),
-    ...ss.map((s) => ({ id: s.id, kind: "S" as const, name: s.name, code: null, unit: "adet", price: n(s.defaultPrice ?? 0), vatRate: s.vatRate, incl: true })),
+    ...ps.map((p) => { const pr = prices.get(p.id)!; return { id: p.id, kind: "P" as const, name: p.name, code: p.code, unit: p.unit?.name ?? "adet", price: pr.price, currency: pr.currency, vatRate: p.vatRate, incl: pr.incl, discountPct: pr.discountPct, source: pr.source, description: p.description }; }),
+    ...ss.map((s) => ({ id: s.id, kind: "S" as const, name: s.name, code: null, unit: "adet", price: n(s.defaultPrice ?? 0), currency: "TRY", vatRate: s.vatRate, incl: true, discountPct: 0, source: "Hizmet" })),
   ];
 }
 
+/** Form için KDV oranları (Ayarlar > Fatura tanımları) ve güncel kurlar. */
+export async function docFormRefs() {
+  const [defs, rates] = await Promise.all([taxDefs(), allRates()]);
+  return { vatRates: defs.vatRates, rates };
+}
+
+export const QUOTE_TERM_KEYS = ["quoteTerms", "quotePaymentTerms", "quoteDeliveryTerms", "quoteWarrantyTerms"] as const;
+
 export async function quoteDefaults() {
-  const s = await getSettings(["quoteValidDays", "quoteTerms"]);
+  const s = await getSettings(["quoteValidDays", ...QUOTE_TERM_KEYS]);
   const days = Number(s.quoteValidDays) || 15;
-  return { validUntil: isoDate(new Date(Date.now() + days * 86400000)), notes: (s.quoteTerms as string | undefined) ?? "" };
+  const t = (k: string) => (s[k] as string | undefined) ?? "";
+  return { validUntil: isoDate(new Date(Date.now() + days * 86400000)), notes: t("quoteTerms"), paymentTerms: t("quotePaymentTerms"), deliveryTerms: t("quoteDeliveryTerms"), warrantyTerms: t("quoteWarrantyTerms") };
 }
 
 export async function companyInfo() {
@@ -54,3 +67,19 @@ export async function companyInfo() {
     website: (s.companyWebsite as string | undefined) ?? "", tax: [s.companyTaxOffice, s.companyTaxNumber].filter(Boolean).join(" / "),
   };
 }
+
+/** Kayıtlı tekliften form başlangıcı (düzenleme, kopya, revizyon). */
+export function quoteToInit(q: FullQuote, copy = false): DocInit {
+  return {
+    ...(copy ? {} : { id: q.id }), subject: q.subject ?? "", validUntil: !copy && q.validUntil ? isoDate(q.validUntil) : "", incl: q.pricesIncludeVat, status: copy ? "DRAFT" : q.status,
+    notes: q.notes ?? "", generalDiscount: n(q.generalDiscount), manual: (q.manualCustomer as Manual | null) ?? null,
+    lines: toLines(q).map((l, i) => ({ ...l, label: l.productId ? q.lines[i].name : "Özel satır" })),
+    currency: q.currency, fxRate: q.fxRate == null ? null : n(q.fxRate), paymentTerms: q.paymentTerms ?? "", deliveryTerms: q.deliveryTerms ?? "", warrantyTerms: q.warrantyTerms ?? "", showImages: q.showImages,
+  };
+}
+
+/** Teklif no (revizyonlu): 20260012 ya da 20260012-R1 */
+export const quoteNoText = (q: { quoteNo: number; revisionNo: number }) => `${q.quoteNo}${q.revisionNo ? `-R${q.revisionNo}` : ""}`;
+
+/** Teklif toplamının TL karşılığı (döviz teklifinde belgedeki kurla). */
+export const quoteTotalTl = (q: FullQuote) => totals(q).total * (q.currency === "TRY" ? 1 : n(q.fxRate ?? 0));

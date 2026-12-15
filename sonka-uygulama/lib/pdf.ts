@@ -12,7 +12,7 @@ const BLUE = "#3c8dbc";
 const GREY = "#777777";
 const LINE = "#e3e3e3";
 
-export type PdfCol = { h: string; w: number; align?: "left" | "right" };
+export type PdfCol = { h: string; w: number; align?: "left" | "right"; img?: boolean }; // img: satır görselinin çizildiği sütun
 export type PdfSpec = {
   title: string;
   banner?: string | null;
@@ -22,10 +22,11 @@ export type PdfSpec = {
   to: { name: string; lines: string[] };
   subject?: string | null;
   cols: PdfCol[];
-  rows: { cells: string[]; sub?: string | null }[];
+  rows: { cells: string[]; sub?: string | null; image?: Buffer | null }[];
   totals: [string, string, boolean?][];
   notesLabel?: string;
   notes?: string | null;
+  sections?: { label: string; text: string }[]; // notlardan sonra başlıklı bölümler (ödeme, teslimat, garanti)
   banks?: string[];
   banksLabel?: string;
   footer?: string | null;
@@ -40,7 +41,7 @@ export type PdfSpec = {
   signatures?: string[]; // en altta imza kutuları
 };
 
-export const money = (v: number) => v.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " TL";
+export const money = (v: number, cur?: string | null) => v.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " " + (!cur || cur === "TRY" ? "TL" : cur);
 export const pdfText = (s: string) => s.replace(/₺\s?([\d.,]+)/g, "$1 TL");
 
 export async function logoBuffer(url?: string | null): Promise<Buffer | null> {
@@ -140,7 +141,9 @@ export async function renderPdf(spec: PdfSpec): Promise<Buffer> {
     doc.fontSize(fs(9));
     const hs = r.cells.map((t, i) => { doc.font("R"); return doc.heightOfString(pdfText(t), { width: widths[i] - pad * 2 }); });
     if (r.sub) { doc.fontSize(fs(8)); hs[sc] = (hs[sc] ?? 0) + doc.heightOfString(pdfText(r.sub), { width: widths[sc] - pad * 2 }) + 1; doc.fontSize(fs(9)); }
-    const h = Math.max(...hs) + pad * 2;
+    const imgCol = spec.cols.findIndex((c) => c.img);
+    const IMG = 40;
+    const h = Math.max(...hs, r.image && imgCol >= 0 ? IMG : 0) + pad * 2;
     if (doc.y + h > bottom()) { doc.addPage(); header(); }
     const y = doc.y;
     if (tpl === "cizgili" && ri % 2 === 1) doc.rect(L, y, W, h).fill("#f5f6f8");
@@ -148,6 +151,7 @@ export async function renderPdf(spec: PdfSpec): Promise<Buffer> {
     r.cells.forEach((t, i) => {
       doc.font("R").fontSize(fs(9)).fillColor("#222").text(pdfText(t), x + pad, y + pad, { width: widths[i] - pad * 2, align: spec.cols[i].align ?? "left" });
       if (i === sc && r.sub) doc.fontSize(fs(8)).fillColor("#666").text(pdfText(r.sub), x + pad, doc.y + 1, { width: widths[i] - pad * 2 });
+      if (i === imgCol && r.image) { try { doc.image(r.image, x + pad, y + pad, { fit: [Math.min(IMG, widths[i] - pad * 2), IMG], align: "center", valign: "center" }); } catch { /* bozuk görsel atlanır */ } }
       x += widths[i];
     });
     if (tpl === "cizgili") {
@@ -185,6 +189,13 @@ export async function renderPdf(spec: PdfSpec): Promise<Buffer> {
     doc.moveDown(0.5);
     if (spec.notesLabel) doc.font("R").fontSize(fs(8)).fillColor(GREY).text(spec.notesLabel.toLocaleUpperCase("tr"), L, doc.y, { width: W });
     doc.font("R").fontSize(fs(9)).fillColor("#222").text(pdfText(spec.notes), L, doc.y, { width: W });
+  }
+  for (const sec of spec.sections ?? []) {
+    if (!sec.text.trim()) continue;
+    doc.moveDown(0.8);
+    if (doc.y + 30 > bottom()) doc.addPage();
+    doc.font("R").fontSize(fs(8)).fillColor(GREY).text(sec.label.toLocaleUpperCase("tr"), L, doc.y, { width: W });
+    doc.font("R").fontSize(fs(9)).fillColor("#222").text(pdfText(sec.text), L, doc.y, { width: W });
   }
   if (spec.banks?.length) {
     doc.moveDown(1);

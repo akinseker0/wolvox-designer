@@ -246,3 +246,14 @@
 /finans/kredi-kartlari/:card
 /finans/pos
 /finans/banka-masraf
+/teklifler?g=acik
+/teklifler?g=sure
+/teklifler?g=donmemis&rev=1&q=a
+/teklifler/yeni
+/siparisler
+/siparisler?g=geciken
+/siparisler?g=&q=a
+/siparisler/yeni
+/siparisler/yeni?customerId=:customer
+/urunler/fiyat-listeleri
+/urunler/fiyat-listeleri?customerId=:customer

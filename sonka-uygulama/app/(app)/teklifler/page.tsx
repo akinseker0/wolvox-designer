@@ -1,59 +1,83 @@
 import Link from "next/link";
 import { FileDown } from "lucide-react";
-import type { Prisma, QuoteStatus } from "@prisma/client";
+import type { Prisma } from "@prisma/client";
 import { requirePerm } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { PageHead, Card, Table, Empty } from "@/components/ui";
-import { tl } from "@/lib/format";
+import { tl, money } from "@/lib/format";
 import { QUOTE_STATUS, QUOTE_BADGE } from "@/lib/quoteCalc";
-import { quoteInclude, quoteParty, totals } from "@/lib/quoteData";
+import { quoteInclude, quoteParty, totals, quoteNoText, quoteTotalTl } from "@/lib/quoteData";
+
+/** Görünüm sekmeleri (8d.4-8d.6). Eski revizyonlar varsayılan olarak gizlidir. */
+const VIEWS: Record<string, string> = { "": "Tümü", acik: "Açık", sure: "Süresi geçmiş", onay: "Onaylı", ret: "Reddedilen", donmemis: "Onaylı, siparişe dönmemiş" };
 
 export default async function Teklifler({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   await requirePerm("quotes.manage");
   const sp = await searchParams;
   const term = sp.q?.trim() ?? "";
-  const durum = sp.durum && sp.durum in QUOTE_STATUS ? (sp.durum as QuoteStatus) : undefined;
+  const view = sp.g && sp.g in VIEWS ? sp.g : "";
+  const revs = sp.rev === "1";
+  const now = new Date();
   const digits = term.replace(/\D/g, "").replace(/^0/, "");
+  const viewWhere: Prisma.QuoteWhereInput =
+    view === "acik" ? { status: { in: ["DRAFT", "SENT"] }, OR: [{ validUntil: null }, { validUntil: { gte: now } }] }
+    : view === "sure" ? { status: { in: ["DRAFT", "SENT"] }, validUntil: { lt: now } }
+    : view === "onay" ? { status: "ACCEPTED" }
+    : view === "ret" ? { status: "REJECTED" }
+    : view === "donmemis" ? { status: "ACCEPTED", salesOrders: { none: {} } }
+    : {};
   const where: Prisma.QuoteWhereInput = {
-    ...(durum ? { status: durum } : {}),
-    ...(term ? { OR: [
-      ...(/^\d+$/.test(term) ? [{ quoteNo: Number(term) }] : []),
-      { subject: { contains: term, mode: "insensitive" } },
-      { customer: { name: { contains: term, mode: "insensitive" } } },
-      { manualCustomer: { path: ["name"], string_contains: term } },
-      ...(digits.length >= 3 ? [{ customer: { phone: { contains: digits } } }, { manualCustomer: { path: ["phone"], string_contains: digits } }] : []),
-    ] } : {}),
+    AND: [
+      viewWhere,
+      revs ? {} : { supersededAt: null },
+      term ? { OR: [
+        ...(/^\d+$/.test(term) ? [{ quoteNo: Number(term) }] : []),
+        { subject: { contains: term, mode: "insensitive" } },
+        { customer: { name: { contains: term, mode: "insensitive" } } },
+        { manualCustomer: { path: ["name"], string_contains: term } },
+        ...(digits.length >= 3 ? [{ customer: { phone: { contains: digits } } }, { manualCustomer: { path: ["phone"], string_contains: digits } }] : []),
+      ] } : {},
+    ],
   };
-  const qs = await db.quote.findMany({ where, include: quoteInclude, orderBy: { quoteNo: "desc" }, take: 200 });
+  const qs = await db.quote.findMany({ where, include: quoteInclude, orderBy: [{ quoteNo: "desc" }, { revisionNo: "desc" }], take: 200 });
+  const sum = qs.reduce((a, q) => a + quoteTotalTl(q), 0);
+  const href = (g: string) => `/teklifler?${new URLSearchParams({ ...(g ? { g } : {}), ...(term ? { q: term } : {}), ...(revs ? { rev: "1" } : {}) })}`;
   return (
     <>
       <PageHead title="Teklifler" sub="Logolu PDF fiyat teklifi hazırlayın, indirin veya müşteriye gönderin.">
         <Link className="btn primary" href="/teklifler/yeni">Yeni teklif</Link>
       </PageHead>
+      <div className="tabs">{Object.entries(VIEWS).map(([k, v]) => <Link key={k} href={href(k)} className={view === k ? "on" : ""}>{v}</Link>)}</div>
       <Card>
         <form className="inline filters">
+          {view ? <input type="hidden" name="g" value={view} /> : null}
           <input name="q" defaultValue={term} placeholder="Teklif no, müşteri, konu, telefon" style={{ minWidth: 260 }} />
-          <select name="durum" defaultValue={durum ?? ""}><option value="">Tüm durumlar</option>{Object.entries(QUOTE_STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+          <label className="inline small"><input type="checkbox" name="rev" value="1" defaultChecked={revs} /> Eski revizyonları da göster</label>
           <button>Süz</button>
-          {term || durum ? <Link href="/teklifler" className="btn">Temizle</Link> : null}
+          {term || view || revs ? <Link href="/teklifler" className="btn">Temizle</Link> : null}
         </form>
-        {!qs.length ? <Empty>{term || durum ? "Aramaya uyan teklif yok." : "Henüz teklif yok."}</Empty> : (
-          <Table head={["Teklif no", "Tarih", "Müşteri", "Konu", "Toplam", "Durum", ""]}>
-            {qs.map((q) => {
-              const p = quoteParty(q);
-              return (
-                <tr key={q.id}>
-                  <td><Link href={`/teklifler/${q.id}`}>#{q.quoteNo}</Link></td>
-                  <td>{q.createdAt.toLocaleDateString("tr-TR")}</td>
-                  <td>{p.name}{p.phoneShow ? <div className="small muted">{p.phoneShow}</div> : null}</td>
-                  <td>{q.subject ?? "—"}</td>
-                  <td className="r">{tl(totals(q).total)}</td>
-                  <td><span className={`badge ${QUOTE_BADGE[q.status]}`}>{QUOTE_STATUS[q.status]}</span></td>
-                  <td className="c"><a href={`/teklif-pdf/${q.id}/indir`} title="PDF indir"><FileDown size={16} /></a></td>
-                </tr>
-              );
-            })}
-          </Table>
+        {!qs.length ? <Empty>{term || view ? "Uyan teklif yok." : "Henüz teklif yok."}</Empty> : (
+          <>
+            <p className="small muted">{qs.length} teklif · TL karşılığı toplam {tl(sum)}</p>
+            <Table head={["Teklif no", "Tarih", "Müşteri", "Konu", "Toplam", "Geçerlilik", "Durum", ""]}>
+              {qs.map((q) => {
+                const p = quoteParty(q);
+                const exp = q.validUntil && q.validUntil < now && (q.status === "DRAFT" || q.status === "SENT");
+                return (
+                  <tr key={q.id}>
+                    <td><Link href={`/teklifler/${q.id}`}>#{quoteNoText(q)}</Link>{q.supersededAt ? <div className="small muted">eski revizyon</div> : null}</td>
+                    <td>{q.createdAt.toLocaleDateString("tr-TR")}</td>
+                    <td>{p.name}{p.phoneShow ? <div className="small muted">{p.phoneShow}</div> : null}</td>
+                    <td>{q.subject ?? "—"}</td>
+                    <td className="r">{money(totals(q).total, q.currency)}{q.currency !== "TRY" ? <div className="small muted">{tl(quoteTotalTl(q))}</div> : null}</td>
+                    <td>{q.validUntil ? q.validUntil.toLocaleDateString("tr-TR") : "—"}{exp ? <div><span className="badge b-warn">Süresi geçti</span></div> : null}</td>
+                    <td><span className={`badge ${QUOTE_BADGE[q.status]}`}>{QUOTE_STATUS[q.status]}</span></td>
+                    <td className="c"><a href={`/teklif-pdf/${q.id}/indir`} title="PDF indir"><FileDown size={16} /></a></td>
+                  </tr>
+                );
+              })}
+            </Table>
+          </>
         )}
       </Card>
     </>

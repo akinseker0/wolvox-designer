@@ -1,9 +1,10 @@
 import "server-only";
+import type { Prisma } from "@prisma/client";
 import { db } from "./db";
-import { n } from "./format";
-import { lineCalc } from "./quoteCalc";
+import { n, showPhone } from "./format";
+import { lineCalc, quoteCalc } from "./quoteCalc";
 import { companyInfo, quoteInclude, quoteParty, totals } from "./quoteData";
-import { renderPdf, money, type PdfSpec } from "./pdf";
+import { renderPdf, money, logoBuffer, type PdfSpec } from "./pdf";
 import { docBanks } from "./bank";
 import { invoiceView, type InvoiceLike } from "./invoiceView";
 import type { InvoiceLookFull } from "./invoiceDesign";
@@ -33,27 +34,71 @@ export async function invoicePdf(inv: InvoiceLike, override?: { look: InvoiceLoo
   return renderPdf(spec);
 }
 
+/** Teklif / sipariş ortak satır ve toplam blokları (belge para biriminde). */
+async function docBody(d: { pricesIncludeVat: boolean; currency: string; fxRate: Prisma.Decimal | null; showImages?: boolean; lines: { name: string; description: string | null; quantity: Prisma.Decimal; unit: string | null; unitPrice: Prisma.Decimal; vatRate: number; discountPct: Prisma.Decimal; productId: string | null }[] }, t: { subtotal: number; vat: number; discount: number; total: number }) {
+  const cur = d.currency;
+  const m = (v: number) => money(v, cur);
+  const imgs = new Map<string, Buffer>();
+  if (d.showImages) {
+    const ids = [...new Set(d.lines.map((l) => l.productId).filter((x): x is string => !!x))];
+    const ps = ids.length ? await db.product.findMany({ where: { id: { in: ids } }, select: { id: true, imageUrl: true } }) : [];
+    for (const p of ps) { const b = await logoBuffer(p.imageUrl); if (b) imgs.set(p.id, b); }
+  }
+  const withImg = d.showImages && imgs.size > 0;
+  const cols: PdfSpec["cols"] = [{ h: "#", w: 4 }, ...(withImg ? [{ h: "Görsel", w: 9, img: true }] : []), { h: "Ürün / hizmet", w: withImg ? 31 : 40 }, { h: "Adet", w: 10, align: "right" }, { h: `Birim fiyat (KDV ${d.pricesIncludeVat ? "dahil" : "hariç"})`, w: 16, align: "right" }, { h: "KDV", w: 7, align: "right" }, { h: "İnd.", w: 7, align: "right" }, { h: "Tutar", w: 16, align: "right" }];
+  const rows = d.lines.map((l, i) => {
+    const c = lineCalc({ name: l.name, quantity: n(l.quantity), unitPrice: n(l.unitPrice), vatRate: l.vatRate, discountPct: n(l.discountPct) }, d.pricesIncludeVat);
+    const cells = [String(i + 1), ...(withImg ? [""] : []), l.name, `${qty(n(l.quantity))} ${l.unit ?? ""}`.trim(), m(n(l.unitPrice)), `%${l.vatRate}`, n(l.discountPct) ? `%${qty(n(l.discountPct))}` : "", m(c.amount)];
+    return { cells, sub: l.description, image: l.productId ? imgs.get(l.productId) ?? null : null };
+  });
+  const fx = cur !== "TRY" && n(d.fxRate ?? 0) > 0 ? n(d.fxRate ?? 0) : 0;
+  const totals: PdfSpec["totals"] = [["Ara toplam (KDV hariç)", m(t.subtotal)], ["KDV", m(t.vat)], ...(t.discount ? [["Genel indirim", "−" + m(t.discount)] as [string, string]] : []), ["Genel toplam", m(t.total), true],
+    ...(fx ? [[`TL karşılığı (1 ${cur} = ${fx.toLocaleString("tr-TR", { maximumFractionDigits: 4 })} TL)`, money(t.total * fx)] as [string, string]] : [])];
+  return { cols, rows, totals };
+}
+
 export async function quotePdf(id: string): Promise<{ buf: Buffer; no: string } | null> {
   const q = await db.quote.findUnique({ where: { id }, include: quoteInclude });
   if (!q) return null;
   const p = quoteParty(q);
   const t = totals(q);
+  const no = `${q.quoteNo}${q.revisionNo ? `-R${q.revisionNo}` : ""}`;
+  const body = await docBody(q, t);
   const spec: PdfSpec = {
     title: "FİYAT TEKLİFİ",
     company: await companyBlock(),
-    meta: [["Teklif no", String(q.quoteNo)], ["Tarih", day(q.createdAt)], ...(q.validUntil ? [["Geçerlilik", day(q.validUntil)] as [string, string]] : [])],
+    meta: [["Teklif no", no], ["Tarih", day(q.revisionNo ? q.updatedAt : q.createdAt)], ...(q.validUntil ? [["Geçerlilik", day(q.validUntil)] as [string, string]] : []), ...(q.currency !== "TRY" ? [["Para birimi", q.currency] as [string, string]] : [])],
     toLabel: "Sayın",
     to: { name: p.name, lines: [p.address, p.phoneShow, p.tax ? `Vergi dairesi / no: ${p.tax}` : ""].filter(Boolean) },
     subject: q.subject,
-    cols: [{ h: "#", w: 4 }, { h: "Ürün / hizmet", w: 40 }, { h: "Adet", w: 10, align: "right" }, { h: `Birim fiyat (KDV ${q.pricesIncludeVat ? "dahil" : "hariç"})`, w: 16, align: "right" }, { h: "KDV", w: 7, align: "right" }, { h: "İnd.", w: 7, align: "right" }, { h: "Tutar", w: 16, align: "right" }],
-    rows: q.lines.map((l, i) => {
-      const c = lineCalc({ name: l.name, quantity: n(l.quantity), unitPrice: n(l.unitPrice), vatRate: l.vatRate, discountPct: n(l.discountPct) }, q.pricesIncludeVat);
-      return { cells: [String(i + 1), l.name, `${qty(n(l.quantity))} ${l.unit ?? ""}`.trim(), money(n(l.unitPrice)), `%${l.vatRate}`, n(l.discountPct) ? `%${qty(n(l.discountPct))}` : "", money(c.amount)], sub: l.description };
-    }),
-    totals: [["Ara toplam (KDV hariç)", money(t.subtotal)], ["KDV", money(t.vat)], ...(t.discount ? [["Genel indirim", "−" + money(t.discount)] as [string, string]] : []), ["Genel toplam", money(t.total), true]],
-    notesLabel: "Notlar ve koşullar",
+    ...body,
+    notesLabel: "Notlar",
     notes: q.notes,
+    sections: [{ label: "Ödeme koşulları", text: q.paymentTerms ?? "" }, { label: "Teslimat koşulları", text: q.deliveryTerms ?? "" }, { label: "Garanti koşulları", text: q.warrantyTerms ?? "" }],
     banks: await docBanks(),
   };
-  return { buf: await renderPdf(spec), no: String(q.quoteNo) };
+  return { buf: await renderPdf(spec), no };
+}
+
+/** Sipariş onay formu (müşteriye gönderilecek sipariş özeti). */
+export async function orderPdf(id: string): Promise<{ buf: Buffer; no: string } | null> {
+  const o = await db.salesOrder.findUnique({ where: { id }, include: { lines: { orderBy: { sort: "asc" } }, customer: { include: { addresses: { where: { isPrimary: true }, take: 1 } } } } });
+  if (!o) return null;
+  const t = quoteCalc(o.lines.map((l) => ({ name: l.name, quantity: n(l.quantity), unitPrice: n(l.unitPrice), vatRate: l.vatRate, discountPct: n(l.discountPct) })), o.pricesIncludeVat, n(o.generalDiscount));
+  const body = await docBody({ ...o, showImages: false }, t);
+  const c = o.customer;
+  const spec: PdfSpec = {
+    title: "SİPARİŞ FORMU",
+    banner: o.status === "IPTAL" ? "İPTAL EDİLDİ" : null,
+    company: await companyBlock(),
+    meta: [["Sipariş no", o.docNo], ["Tarih", day(o.date)], ...(o.deliveryDate ? [["Teslim tarihi", day(o.deliveryDate)] as [string, string]] : []), ...(o.currency !== "TRY" ? [["Para birimi", o.currency] as [string, string]] : [])],
+    toLabel: "Sayın",
+    to: { name: c.name, lines: [o.shipAddress ? `Sevk adresi: ${o.shipAddress}` : "", showPhone(c.phone), [c.taxOffice, c.taxNumber].filter(Boolean).length ? `Vergi dairesi / no: ${[c.taxOffice, c.taxNumber].filter(Boolean).join(" / ")}` : ""].filter(Boolean) },
+    ...body,
+    notesLabel: "Not",
+    notes: o.note,
+    sections: [{ label: "Ödeme koşulları", text: o.paymentTerms ?? "" }, { label: "Teslimat koşulları", text: o.deliveryTerms ?? "" }],
+    banks: await docBanks(),
+  };
+  return { buf: await renderPdf(spec), no: o.docNo };
 }

@@ -43,7 +43,7 @@ function cariType(fd: FormData): { isCustomer?: boolean; isSupplier?: boolean } 
 }
 
 /** [WOLVOX] CARI.VADE_GUN / ISKONTO_ORAN / DOVIZ_BIRIMI. Alan formda yoksa kayıttaki değer korunur. */
-function cariTerms(fd: FormData): { dueDays?: number | null; discountRate?: number | null; currency?: string; isEmployee?: boolean } {
+function cariTerms(fd: FormData): { dueDays?: number | null; discountRate?: number | null; currency?: string; isEmployee?: boolean; priceListId?: string | null } {
   if (!fd.has("currency")) return {};
   const due = optNum(fd, "dueDays"), disc = optNum(fd, "discountRate");
   const cur = str(fd, "currency");
@@ -52,6 +52,7 @@ function cariTerms(fd: FormData): { dueDays?: number | null; discountRate?: numb
     discountRate: disc == null ? null : Math.max(0, Math.min(100, disc)),
     currency: ["TRY", "USD", "EUR", "GBP"].includes(cur) ? cur : "TRY",
     isEmployee: bool(fd, "isEmployee"),
+    ...(fd.has("priceListId") ? { priceListId: str(fd, "priceListId") || null } : {}),
   };
 }
 
@@ -110,7 +111,7 @@ export async function updateCustomer(fd: FormData) {
     return (await tx.customerAddress.create({ data: { ...addr, customerId: id, isPrimary: true } })).id;
   });
   geocodeLater([addrId]);
-  const labels = { name: "Ad soyad", phone: "Telefon", phone2: "İkinci telefon", email: "E-posta", partnerId: "Müşteri grubu", taxNumber: "Vergi no", taxOffice: "Vergi dairesi", nationalId: "TC kimlik no", notesText: "Not", isCompany: "Kurumsal", companyTitle: "Firma unvanı", isCustomer: "Müşteri", isSupplier: "Tedarikçi", dueDays: "Vade (gün)", discountRate: "İskonto %", currency: "Döviz", isEmployee: "Personel carisi" };
+  const labels = { name: "Ad soyad", phone: "Telefon", phone2: "İkinci telefon", email: "E-posta", partnerId: "Müşteri grubu", taxNumber: "Vergi no", taxOffice: "Vergi dairesi", nationalId: "TC kimlik no", notesText: "Not", isCompany: "Kurumsal", companyTitle: "Firma unvanı", isCustomer: "Müşteri", isSupplier: "Tedarikçi", dueDays: "Vade (gün)", discountRate: "İskonto %", currency: "Döviz", isEmployee: "Personel carisi", priceListId: "Fiyat listesi" };
   await audit(me, "UPDATE", "Customer", { entityId: id, label: f.name, customerId: id, changes: diff(before as never, f, labels) });
   return done("Müşteri güncellendi", `/musteriler/${id}`);
 }
@@ -121,10 +122,10 @@ export async function updateCustomer(fd: FormData) {
 export async function deleteCustomer(fd: FormData) {
   const me = await requirePerm("customers.delete");
   const id = str(fd, "id");
-  const c = await db.customer.findUnique({ where: { id }, include: { _count: { select: { workOrders: true, sales: true, rentals: true, projects: true, quotes: true, invoices: true, paymentLinks: true, accountMovements: true, externalServices: true, cheques: true } } } });
+  const c = await db.customer.findUnique({ where: { id }, include: { _count: { select: { workOrders: true, sales: true, rentals: true, projects: true, quotes: true, invoices: true, paymentLinks: true, accountMovements: true, externalServices: true, cheques: true, salesOrders: true } } } });
   if (!c || c.deletedAt) return fail("Müşteri bulunamadı");
   const k = c._count;
-  const why = [k.workOrders && `${k.workOrders} iş emri`, k.sales && `${k.sales} satış`, k.rentals && `${k.rentals} kiralama`, k.projects && `${k.projects} proje`, k.quotes && `${k.quotes} teklif`, k.invoices && `${k.invoices} fatura`, k.paymentLinks && `${k.paymentLinks} ödeme linki`, k.accountMovements && `${k.accountMovements} cari hareket`, k.externalServices && `${k.externalServices} dış servis`, k.cheques && `${k.cheques} çek / senet`].filter(Boolean);
+  const why = [k.workOrders && `${k.workOrders} iş emri`, k.sales && `${k.sales} satış`, k.rentals && `${k.rentals} kiralama`, k.projects && `${k.projects} proje`, k.quotes && `${k.quotes} teklif`, k.invoices && `${k.invoices} fatura`, k.paymentLinks && `${k.paymentLinks} ödeme linki`, k.accountMovements && `${k.accountMovements} cari hareket`, k.externalServices && `${k.externalServices} dış servis`, k.cheques && `${k.cheques} çek / senet`, k.salesOrders && `${k.salesOrders} sipariş`].filter(Boolean);
   if (why.length) return fail(`Bu müşterinin ${why.join(", ")} kaydı var; silinemez (kasa, belge ve hakediş bütünlüğü).`);
   await attempt(async () => {
     await db.$transaction([
@@ -135,6 +136,7 @@ export async function deleteCustomer(fd: FormData) {
       db.clickToCall.updateMany({ where: { customerId: id }, data: { customerId: null } }),
       db.smsLog.updateMany({ where: { customerId: id }, data: { customerId: null } }),
       db.lead.updateMany({ where: { customerId: id }, data: { customerId: null } }),
+      db.priceList.deleteMany({ where: { customerId: id } }),
       db.customer.delete({ where: { id } }),
     ]);
   });

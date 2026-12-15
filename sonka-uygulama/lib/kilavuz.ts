@@ -145,16 +145,35 @@ export const GUIDE: GuideTopic[] = [
     ],
   },
   {
-    slug: "teklifler", title: "Teklifler", summary: "Teklif hazırlama, PDF ve durumlar", perms: ["quotes.manage"], routes: ["/teklifler"],
+    slug: "teklifler", title: "Teklif ve sipariş", summary: "Teklif, revizyon, fiyat listesi, satış siparişi, avans ve faturaya aktarma", perms: ["quotes.manage", "orders.manage", "pricelists.manage"], routes: ["/teklifler", "/siparisler", "/urunler/fiyat-listeleri"],
     sections: [
       { id: "yeni", title: "Teklif hazırlama", text: [
-        "1. Teklifler > Yeni teklif. Kayıtlı müşteriyi arayın ya da bilgileri elle yazın.",
-        "2. Konu ve geçerlilik tarihini girin, KDV dahil ya da hariç seçin.",
-        "3. Kayıtlı ürün ekleyin ya da satırı elle yazın; satır indirimi ve genel indirim girilebilir.",
-        "4. Kaydedin. PDF indir ile logolu teklif dosyası alınır.",
+        "1. Teklif ve Sipariş > Yeni teklif. Kayıtlı müşteriyi arayın ya da bilgileri elle yazın. Kayıtlı bir şablonla ya da eski bir teklifin kopyasıyla da başlayabilirsiniz.",
+        "2. Para birimini (TL, USD, EUR, GBP), geçerlilik tarihini, ödeme, teslim ve garanti şartlarını girin. Şartların varsayılanı Ayarlar > Genel'den gelir.",
+        "3. Ürün eklerken fiyat müşterinin fiyat listesinden gelir; liste yoksa ürün kartındaki fiyat ve satış iskontosu kullanılır.",
+        "4. Kaydedin. PDF'te istenirse ürün resimleri de görünür.",
       ] },
-      { id: "durum", title: "Durumlar", text: [
-        "Taslak, Gönderildi, Kabul edildi, Reddedildi. Teklif fiyatı ürün kartını değiştirmez.",
+      { id: "durum", title: "Durumlar ve revizyon", text: [
+        "Taslak, Gönderildi, Kabul edildi, Reddedildi. Reddedilen teklifte red nedeni yazılır. Teklif fiyatı ürün kartını değiştirmez.",
+        "Revizyon oluştur: aynı teklif numarasıyla R1, R2 diye yeni sürüm açılır; eski sürüm salt okunur kalır ve listede 'Eski revizyonlar' seçeneğiyle görünür.",
+        "Liste görünümleri: Açık, Süresi geçmiş, Onaylı, Reddedilen, Onaylı ama siparişe dönmemiş.",
+      ] },
+      { id: "gonder", title: "Gönderme", text: [
+        "WhatsApp ile gönder: telefon ve mesaj yazılır, belgenin indirme bağlantısıyla WhatsApp açılır, gönderim kaydı tutulur.",
+        "E-posta gönderimi için e-posta entegrasyonu gerekir; tanımlı değilse gönderilmez ve kayıt düşülür.",
+      ] },
+      { id: "fiyat-listesi", title: "Fiyat listeleri", text: [
+        "Ürünler > Fiyat listeleri. Liste genel, bir müşteri grubuna (partnere), müşteriye atanabilir ya da tek bir müşteriye özel olabilir. Başlangıç ve bitiş tarihi verilebilir.",
+        "Toplu doldur: kategori seçip ürün kartı fiyatına yüzde artış ya da indirim uygulanır.",
+        "Öncelik: müşteriye özel liste, müşteriye atanan liste, grup listesi, genel liste, ürün kartı.",
+      ] },
+      { id: "siparis", title: "Satış siparişi", text: [
+        "1. Kabul edilen teklifte 'Siparişe dönüştür' ya da Teklif ve Sipariş > Yeni sipariş.",
+        "2. Teslim tarihi, depo ve sevk adresi girilir. Kaydedince ürünler depoda ayrılır (rezervasyon).",
+        "3. Avans: sipariş ekranından tahsilat girilir, müşterinin carisine sipariş bağlantısıyla işlenir.",
+        "4. Fatura oluştur: kalan miktarlar faturaya gelir, parça parça faturalanabilir. Fatura kesilince sipariş Kısmi ya da Tamamlandı olur; fatura iptal edilirse miktarlar geri döner.",
+        "5. Üret: reçetesi olan satırdan üretim emri açılır ve siparişe bağlanır.",
+        "6. Kalan miktar satır bazında ya da tümüyle nedenle iptal edilebilir. Geciken siparişler ayrı sekmede listelenir.",
       ] },
     ],
   },

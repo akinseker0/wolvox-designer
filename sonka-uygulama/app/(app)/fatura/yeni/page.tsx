@@ -4,10 +4,11 @@ import { db } from "@/lib/db";
 import { PageHead, Card } from "@/components/ui";
 import { CustomerPick } from "@/components/customer-pick";
 import { n, isoDate } from "@/lib/format";
-import { turkcell, fromSources, buyerOf, asLines } from "@/lib/invoice";
+import { turkcell, fromSources, fromOrder, buyerOf, asLines } from "@/lib/invoice";
 import { saveInvoiceDraft } from "@/app/actions/invoices";
 import { InvoiceForm, type InvoiceInit, type ExportInit } from "../invoice-form";
 import { invoiceFormRefs } from "@/lib/invoiceRead";
+import { priceFor, convertPrice } from "@/lib/pricing";
 import { TaxOfficeList } from "@/components/tax-offices";
 import { FaturaNav, TurkcellWarn } from "../nav";
 
@@ -36,6 +37,11 @@ export default async function YeniFatura({ searchParams }: { searchParams: Promi
     const o = await db.invoice.findUnique({ where: { id: one("iade") } });
     if (!o || o.status !== "SENT" || o.type === "IADE") error = "İade edilecek fatura kesilmiş bir satış faturası olmalı.";
     else init = { customerId: o.customerId, buyerName: o.buyerName ?? "", buyerTaxNo: o.buyerTaxNo ?? "", buyerTaxOffice: o.buyerTaxOffice ?? "", buyerAddress: o.buyerAddress ?? "", type: "IADE", warehouseId: o.warehouseId, workOrderIds: [], lines: asLines(o.lines), currency: o.currency, fxRate: o.fxRate ? n(o.fxRate) : null, discountPct: o.discountPct ? n(o.discountPct) : null, discountAmount: o.discountAmount ? n(o.discountAmount) : null, refInvoiceId: o.id, refInvoiceNo: o.invoiceNo, refInvoiceDate: o.issuedAt ? isoDate(o.issuedAt) : null };
+  } else if (one("siparis")) {
+    const r = await fromOrder(one("siparis")!);
+    if ("error" in r) error = r.error ?? null;
+    else init = { customerId: r.customer.id, ...buyerOf(r.customer), type: "SATIS", workOrderIds: [], lines: r.lines, warehouseId: r.order.warehouseId,
+      currency: r.order.currency, fxRate: r.order.fxRate ? n(r.order.fxRate) : null, discountAmount: r.discountAmount, note: `Sipariş ${r.order.docNo}` };
   } else if (list(sp.is).length || list(sp.satis).length) {
     const r = await fromSources(list(sp.is), list(sp.satis));
     if ("error" in r) error = r.error ?? null;
@@ -43,6 +49,16 @@ export default async function YeniFatura({ searchParams }: { searchParams: Promi
   } else if (one("customerId")) {
     const c = await db.customer.findFirst({ where: { id: one("customerId"), deletedAt: null }, include: { addresses: { where: { isPrimary: true }, take: 1 } } });
     if (c) init = { customerId: c.id, ...buyerOf(c), type: "SATIS", workOrderIds: [], lines: [] };
+  }
+  // [MÜŞTERİ 8a] müşteri belliyse ürün fiyatı fiyat listesinden (TL, KDV hariç, iskonto düşülmüş)
+  if (init?.customerId && init.type !== "IADE") {
+    const pr = await priceFor(init.customerId, prods.map((p) => p.id));
+    for (const p of prods) {
+      const x = pr.get(p.id);
+      if (!x || x.source === "Ürün kartı" && !x.discountPct) continue;
+      const v = convertPrice(x, p.vatRate, { currency: "TRY", incl: false }, refs.rates);
+      if (v != null) p.price = Math.round(v * (1 - x.discountPct / 100) * 100) / 100;
+    }
   }
   return (
     <>

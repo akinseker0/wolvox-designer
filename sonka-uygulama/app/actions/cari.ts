@@ -64,7 +64,12 @@ export async function addCariMovement(fd: FormData) {
     const invoiceId = optStr(fd, "invoiceId");
     const inv = invoiceId ? await db.invoice.findFirst({ where: { id: invoiceId, customerId: c.id }, select: { id: true, invoiceNo: true, docNo: true } }) : null;
     if (invoiceId && !inv) throw new UserError("Fatura bu cariye ait değil");
-    const note = [inv ? `Fatura ${inv.invoiceNo ?? inv.docNo ?? ""}`.trim() : null, optStr(fd, "note")].filter(Boolean).join(" · ") || null;
+    // [MÜŞTERİ 8c.8] Sipariş avansı: tahsilat siparişe bağlanır (Wolvox SIPARIS avans)
+    const salesOrderId = optStr(fd, "salesOrderId");
+    const so = salesOrderId ? await db.salesOrder.findFirst({ where: { id: salesOrderId, customerId: c.id, cancelledAt: null }, select: { id: true, docNo: true } }) : null;
+    if (salesOrderId && !so) throw new UserError("Sipariş bu cariye ait değil ya da iptal edilmiş");
+    if (so && kind !== "CARI_TAHSILAT") throw new UserError("Siparişe yalnız tahsilat (avans) bağlanır");
+    const note = [so ? `Sipariş ${so.docNo} avansı` : null, inv ? `Fatura ${inv.invoiceNo ?? inv.docNo ?? ""}`.trim() : null, optStr(fd, "note")].filter(Boolean).join(" · ") || null;
     if ((kind === "BORC_DEKONTU" || kind === "ALACAK_DEKONTU") && !note) throw new UserError("Dekont için açıklama yazın");
     await db.$transaction(async (tx) => {
       let cashMovementId: string | null = null;
@@ -89,7 +94,7 @@ export async function addCariMovement(fd: FormData) {
       const no = await cariDocNo(tx, docNo);
       const m = await tx.accountMovement.create({
         data: {
-          customerId: c.id, date, dueDate, debit: side === "BORC" ? amount : 0, credit: side === "ALACAK" ? amount : 0, kind, auto: false, docNo: no, note, cashMovementId, userId: me.id,
+          customerId: c.id, date, dueDate, debit: side === "BORC" ? amount : 0, credit: side === "ALACAK" ? amount : 0, kind, auto: false, docNo: no, note, cashMovementId, userId: me.id, salesOrderId: so?.id ?? null,
           ...(fx ? { currency: fx.currency, fxRate: fx.rate, fxDebit: side === "BORC" ? fx.amount : 0, fxCredit: side === "ALACAK" ? fx.amount : 0 } : {}),
         },
       });
@@ -98,7 +103,8 @@ export async function addCariMovement(fd: FormData) {
     });
     await audit(me, "CREATE", "AccountMovement", { label: `${c.name} · ${CARI_KIND[kind]} ${tl(amount)}${fx ? ` (${fx.amount} ${fx.currency} × ${fx.rate})` : ""}`, customerId: c.id });
   });
-  return done("Cari hareket kaydedildi", `/musteriler/${customerId}/cari`);
+  const back = str(fd, "back");
+  return done("Cari hareket kaydedildi", /^\/siparisler\/[A-Za-z0-9_-]+$/.test(back) ? back : `/musteriler/${customerId}/cari`);
 }
 
 /** Elle girilmiş hareketi geri alır. Tahsilat / ödemeyse kasaya ters hareket (İADE) yazılır; kasa izi kalır, cari satırı silinir. */

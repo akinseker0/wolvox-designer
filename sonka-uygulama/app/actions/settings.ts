@@ -38,6 +38,7 @@ export async function saveCompany(fd: FormData) {
     companyName: name, companyPhones: phones, companyEmails: emails,
     companyWebsite: str(fd, "companyWebsite"), companyTaxOffice: str(fd, "companyTaxOffice"), companyTaxNumber: str(fd, "companyTaxNumber"),
     quoteValidDays: Math.max(1, Math.round(num(fd, "quoteValidDays") || 15)), quoteTerms: str(fd, "quoteTerms"),
+    quotePaymentTerms: str(fd, "quotePaymentTerms"), quoteDeliveryTerms: str(fd, "quoteDeliveryTerms"), quoteWarrantyTerms: str(fd, "quoteWarrantyTerms"),
     ...links, footerDeveloperName: str(fd, "footerDeveloperName"),
   };
   for (const [k, key] of Object.entries(CO_ADDR)) next[key] = (addr as Record<string, string | null>)[k] ?? "";

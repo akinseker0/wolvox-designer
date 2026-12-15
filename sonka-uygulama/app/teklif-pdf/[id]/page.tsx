@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { requirePerm } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { tl, n } from "@/lib/format";
+import { money, n } from "@/lib/format";
 import { lineCalc } from "@/lib/quoteCalc";
 import { quoteInclude, quoteParty, totals, companyInfo } from "@/lib/quoteData";
 import { docBanks } from "@/lib/bank";
@@ -18,6 +18,10 @@ export default async function TeklifPdf({ params, searchParams }: { params: Prom
   const t = totals(q);
   const co = await companyInfo();
   const banks = await docBanks();
+  const pids = q.showImages ? [...new Set(q.lines.map((l) => l.productId).filter((x): x is string => !!x))] : [];
+  const imgs = new Map((pids.length ? await db.product.findMany({ where: { id: { in: pids }, imageUrl: { not: null } }, select: { id: true, imageUrl: true } }) : []).map((p) => [p.id, p.imageUrl!]));
+  const withImg = imgs.size > 0;
+  const tl = (v: unknown) => money(n(v as number), q.currency);
   const qty = (v: number) => v.toLocaleString("tr-TR", { maximumFractionDigits: 3 });
   return (
     <div className="qpdf">
@@ -35,9 +39,10 @@ export default async function TeklifPdf({ params, searchParams }: { params: Prom
         </div>
         <div className="qpdf-meta">
           <h1>FİYAT TEKLİFİ</h1>
-          <div>Teklif no: <b>{q.quoteNo}</b></div>
+          <div>Teklif no: <b>{q.quoteNo}{q.revisionNo ? `-R${q.revisionNo}` : ""}</b></div>
           <div>Tarih: {q.createdAt.toLocaleDateString("tr-TR")}</div>
           {q.validUntil ? <div>Geçerlilik: {q.validUntil.toLocaleDateString("tr-TR")}</div> : null}
+          {q.currency !== "TRY" ? <div>Para birimi: {q.currency}</div> : null}
         </div>
       </header>
       <section className="qpdf-to">
@@ -49,13 +54,14 @@ export default async function TeklifPdf({ params, searchParams }: { params: Prom
       </section>
       {q.subject ? <h2 className="qpdf-subject">{q.subject}</h2> : null}
       <table className="qpdf-table">
-        <thead><tr><th>#</th><th>Ürün / hizmet</th><th className="r">Adet</th><th className="r">Birim fiyat{q.pricesIncludeVat ? " (KDV dahil)" : " (KDV hariç)"}</th><th className="r">KDV</th><th className="r">İnd.</th><th className="r">Tutar</th></tr></thead>
+        <thead><tr><th>#</th>{withImg ? <th>Görsel</th> : null}<th>Ürün / hizmet</th><th className="r">Adet</th><th className="r">Birim fiyat{q.pricesIncludeVat ? " (KDV dahil)" : " (KDV hariç)"}</th><th className="r">KDV</th><th className="r">İnd.</th><th className="r">Tutar</th></tr></thead>
         <tbody>
           {q.lines.map((l, i) => {
             const c = lineCalc({ name: l.name, quantity: n(l.quantity), unitPrice: n(l.unitPrice), vatRate: l.vatRate, discountPct: n(l.discountPct) }, q.pricesIncludeVat);
             return (
               <tr key={l.id}>
                 <td>{i + 1}</td>
+                {withImg ? <td>{l.productId && imgs.get(l.productId) ? <img src={imgs.get(l.productId)} alt="" className="qpdf-img" /> : null}</td> : null}
                 <td>{l.name}{l.description ? <div className="qpdf-desc">{l.description}</div> : null}</td>
                 <td className="r">{qty(n(l.quantity))} {l.unit ?? ""}</td>
                 <td className="r">{tl(l.unitPrice)}</td>
@@ -72,8 +78,10 @@ export default async function TeklifPdf({ params, searchParams }: { params: Prom
         <div><span>KDV</span><b>{tl(t.vat)}</b></div>
         {t.discount ? <div><span>Genel indirim</span><b>−{tl(t.discount)}</b></div> : null}
         <div className="grand"><span>Genel toplam</span><b>{tl(t.total)}</b></div>
+        {q.currency !== "TRY" && n(q.fxRate) > 0 ? <div><span>TL karşılığı</span><span>{money(t.total * n(q.fxRate))}</span></div> : null}
       </div>
-      {q.notes ? <section className="qpdf-notes"><div className="qpdf-label">Notlar ve koşullar</div>{q.notes}</section> : null}
+      {q.notes ? <section className="qpdf-notes"><div className="qpdf-label">Notlar</div>{q.notes}</section> : null}
+      {([["Ödeme koşulları", q.paymentTerms], ["Teslimat koşulları", q.deliveryTerms], ["Garanti koşulları", q.warrantyTerms]] as const).map(([k, v]) => v ? <section key={k} className="qpdf-notes"><div className="qpdf-label">{k}</div>{v}</section> : null)}
       {banks.length ? <section className="qpdf-notes"><div className="qpdf-label">Banka hesapları</div>{banks.map((b) => <div key={b}>{b}</div>)}</section> : null}
       <style>{`
         body { background: #f2f2f2; }
@@ -91,6 +99,7 @@ export default async function TeklifPdf({ params, searchParams }: { params: Prom
         .qpdf-table th, .qpdf-table td { border-bottom: 1px solid #e3e3e3; padding: 7px 6px; text-align: left; vertical-align: top; }
         .qpdf-table th { background: #f4f8fb; font-size: 12px; }
         .qpdf-table .r { text-align: right; white-space: nowrap; }
+        .qpdf-img { width: 56px; height: 56px; object-fit: contain; }
         .qpdf-desc { color: #666; font-size: 12px; }
         .qpdf-totals { margin: 12px 0 0 auto; width: 300px; }
         .qpdf-totals > div { display: flex; justify-content: space-between; padding: 3px 0; }

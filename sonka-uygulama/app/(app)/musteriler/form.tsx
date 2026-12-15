@@ -8,11 +8,12 @@ import type { Customer, CustomerAddress } from "@prisma/client";
 
 /** Yeni müşteri / düzenle formu (01-musteriler.md, canlı doğrulanan alanlar) */
 export async function CustomerForm({ action, c, back, phone, draft: d }: { action: (fd: FormData) => Promise<void>; c?: (Customer & { addresses: CustomerAddress[] }) | null; back?: string; phone?: string; draft?: Record<string, string> }) {
-  const [partners, products, companyCity, companyName] = await Promise.all([
+  const [partners, products, companyCity, companyName, priceLists] = await Promise.all([
     db.partner.findMany({ orderBy: { name: "asc" } }),
     db.product.findMany({ where: { deletedAt: null }, select: { name: true }, orderBy: { name: "asc" }, take: 500 }),
     getSetting<string>("companyCity", ""),
     getSetting<string>("companyName", "Firma"),
+    db.priceList.findMany({ where: { isActive: true, customerId: null }, select: { id: true, name: true, currency: true }, orderBy: { name: "asc" } }),
   ]);
   const prim = c?.addresses.find((a) => a.isPrimary) ?? null;
   // Hata dönüşünde (failKeep) yazılanlar öncelikli
@@ -63,6 +64,12 @@ export async function CustomerForm({ action, c, back, phone, draft: d }: { actio
           <F label="Döviz birimi">
             <select name="currency" defaultValue={v("currency", c?.currency ?? "TRY")}>
               <option value="TRY">TL</option><option value="USD">USD</option><option value="EUR">EUR</option><option value="GBP">GBP</option>
+            </select>
+          </F>
+          <F label="Fiyat listesi">
+            <select name="priceListId" defaultValue={v("priceListId", c?.priceListId ?? "")}>
+              <option value="">Yok (grup / genel liste ya da ürün kartı)</option>
+              {priceLists.map((l) => <option key={l.id} value={l.id}>{l.name}{l.currency !== "TRY" ? ` (${l.currency})` : ""}</option>)}
             </select>
           </F>
           <p className="small muted wide">Vade ve iskonto bu cariye kesilen fatura, teklif ve satışlara varsayılan olarak gelir. Dövizli cari için hareketler döviz cinsinden de izlenir.</p>
