@@ -403,6 +403,7 @@ model CustomerNote {
 model Category {
   id       String    @id @default(cuid())
   name     String
+  parentId String? // alt grup: üst grubun id'si
   products Product[]
 }
 
@@ -458,29 +459,43 @@ enum StockMoveKind {
 }
 
 model Product {
-  id               String           @id @default(cuid())
+  id               String             @id @default(cuid())
   name             String
-  code             String?          @unique // stok kodu
-  barcode          String?          @unique
+  code             String?            @unique // stok kodu
+  barcode          String?            @unique
   unitId           String?
-  unit             Unit?            @relation(fields: [unitId], references: [id])
+  unit             Unit?              @relation(fields: [unitId], references: [id])
   categoryId       String?
-  category         Category?        @relation(fields: [categoryId], references: [id])
+  category         Category?          @relation(fields: [categoryId], references: [id])
   brandId          String?
-  brand            Brand?           @relation(fields: [brandId], references: [id])
+  brand            Brand?             @relation(fields: [brandId], references: [id])
   shelf            String? // stok rafı
-  purchasePrice    Decimal?         @db.Decimal(14, 4)
-  purchaseCurrency Currency         @default(TRY) // USD ise TL alış kur değişince yeniden hesaplanır
-  salePrice        Decimal?         @db.Decimal(14, 2)
-  vatRate          Int              @default(20)
+  purchasePrice    Decimal?           @db.Decimal(14, 4)
+  purchaseCurrency Currency           @default(TRY) // USD ise TL alış kur değişince yeniden hesaplanır
+  salePrice        Decimal?           @db.Decimal(14, 2)
+  vatRate          Int                @default(20)
   // [WOLVOX] STOK.KDV_ISTISNA_KODU ve tevkifat kodu: faturaya eklenince satıra gelir (Ayarlar > Fatura tanımları)
   vatExemptionCode String?
   withholdingCode  String?
-  pricesIncludeVat Boolean          @default(true)
-  salesBonus       Decimal?         @db.Decimal(14, 2) // primli ürün: mağaza satışında satış primi
+  pricesIncludeVat Boolean            @default(true)
+  salesBonus       Decimal?           @db.Decimal(14, 2) // primli ürün: mağaza satışında satış primi
   imageUrl         String?
+  // [WOLVOX] STOK: kart türü (TICARI ticari mal, HAMMADDE, YARI_MAMUL, MAMUL, YEDEK_PARCA), ACIKLAMA1-4, MODELI,
+  // BIRIMI_2 + çarpan (1 ikinci birim = unit2Factor ana birim), SERINO_KULLAN (SERI | LOT), MIKTAR_MINIMUM / MAXIMUM
+  kind             String             @default("TICARI")
+  description      String?
+  model            String?
+  unit2Id          String?
+  unit2Factor      Decimal?           @db.Decimal(14, 4)
+  trackMode        String? // SERI | LOT; boşsa takip yok
+  minQty           Decimal?           @db.Decimal(14, 3)
+  maxQty           Decimal?           @db.Decimal(14, 3)
+  locations        ProductLocation[]
+  serials          StockSerial[]
+  reservations     StockReservation[]
+  priceLogs        ProductPriceLog[]
   deletedAt        DateTime? // kullanılmış ürün soft-delete
-  purchasePriceUsd Decimal?         @db.Decimal(14, 4) // [KOD]
+  purchasePriceUsd Decimal?           @db.Decimal(14, 4) // [KOD]
   stockLevels      StockLevel[] // [KOPYA]
   stockMovements   StockMovement[] // [KOPYA]
   saleLines        SaleLine[] // [KOPYA]
@@ -488,13 +503,15 @@ model Product {
   recipeLines      RecipeLine[]
   productions      Production[]
   productionLines  ProductionLine[]
-  createdAt        DateTime         @default(now()) // [KOPYA]
+  createdAt        DateTime           @default(now()) // [KOPYA]
 }
 
 // /urunler/hizmetler
 model Service {
   id                 String           @id @default(cuid())
   name               String
+  code               String? // hizmet kodu
+  unitName           String? // birim (saat, adet, gün...)
   defaultPrice       Decimal?         @db.Decimal(14, 2)
   maintenanceMonths  Int? // dolu ise iş bitince bitiş+N ay bakım hatırlatması açılır
   vatRate            Int              @default(20)
@@ -728,32 +745,32 @@ enum CurrencyCode {
 
 // /ayarlar/odeme — her hesap aynı zamanda bir banka bakiyesi (/finans/kasalar/banka/<id>)
 model BankAccount {
-  id            String           @id @default(cuid())
-  name          String // [KOD] ör. "<Banka> POS"
-  branch        String?
-  accountHolder String? // [KOD]
-  currency      CurrencyCode     @default(TRY)
-  accountNo     String?
-  iban          String?
-  showOnDocs    Boolean          @default(true) // [KOD]
-  isDefault     Boolean          @default(false)
-  notes         String? // [KOD]
-  posDevices    PosDevice[]
-  movements     CashMovement[]
-  cheques       Cheque[]
-  chequeBooks   ChequeBook[]
-  chequeMoves   ChequeMovement[]
+  id               String            @id @default(cuid())
+  name             String // [KOD] ör. "<Banka> POS"
+  branch           String?
+  accountHolder    String? // [KOD]
+  currency         CurrencyCode      @default(TRY)
+  accountNo        String?
+  iban             String?
+  showOnDocs       Boolean           @default(true) // [KOD]
+  isDefault        Boolean           @default(false)
+  notes            String? // [KOD]
+  posDevices       PosDevice[]
+  movements        CashMovement[]
+  cheques          Cheque[]
+  chequeBooks      ChequeBook[]
+  chequeMoves      ChequeMovement[]
   // Wolvox BANKA_HESAP: HESAP_TURU, VADELI, KREDI_LIMITI, ROTATIF_KRLIMITI
-  kind          String           @default("VADESIZ") // VADESIZ | VADELI | KMH | KREDI | KREDI_KARTI | POS
-  bankName      String? // banka (Wolvox BANKA_ADI); name hesabın görünen adı
-  parentId      String? // alt hesap: ana hesaba bağlı
-  parent        BankAccount?     @relation("BankSub", fields: [parentId], references: [id])
-  children      BankAccount[]    @relation("BankSub")
-  creditLimit   Decimal?         @db.Decimal(14, 2) // KMH / kredi kartı / kredi limiti
-  interestRate  Decimal?         @db.Decimal(7, 4) // vadeli / KMH yıllık faiz oranı (%)
-  openedAt      DateTime?
-  closedAt      DateTime? // kapanan hesap seçimlerde görünmez
-  loans         BankLoan[]
+  kind             String            @default("VADESIZ") // VADESIZ | VADELI | KMH | KREDI | KREDI_KARTI | POS
+  bankName         String? // banka (Wolvox BANKA_ADI); name hesabın görünen adı
+  parentId         String? // alt hesap: ana hesaba bağlı
+  parent           BankAccount?      @relation("BankSub", fields: [parentId], references: [id])
+  children         BankAccount[]     @relation("BankSub")
+  creditLimit      Decimal?          @db.Decimal(14, 2) // KMH / kredi kartı / kredi limiti
+  interestRate     Decimal?          @db.Decimal(7, 4) // vadeli / KMH yıllık faiz oranı (%)
+  openedAt         DateTime?
+  closedAt         DateTime? // kapanan hesap seçimlerde görünmez
+  loans            BankLoan[]
   // şirket kredi kartı (kind KREDI_KARTI): Wolvox KREDI_KARTI tanımı. Kart numarası asla saklanmaz, yalnız son 4 hane.
   statementDay     Int? // hesap kesim günü (1-28)
   dueDay           Int? // son ödeme günü (1-28)
@@ -1106,18 +1123,22 @@ enum StockOwner {
 }
 
 model Warehouse {
-  id              String           @id @default(cuid())
+  id              String            @id @default(cuid())
   type            WarehouseType
   name            String
   branchId        String?
-  branch          Branch?          @relation(fields: [branchId], references: [id])
-  vanOwnerId      String?          @unique
-  vanOwner        User?            @relation("VanOwner", fields: [vanOwnerId], references: [id])
-  partnerId       String?          @unique
-  partner         Partner?         @relation("PartnerWarehouse", fields: [partnerId], references: [id])
+  branch          Branch?           @relation(fields: [branchId], references: [id])
+  vanOwnerId      String?           @unique
+  vanOwner        User?             @relation("VanOwner", fields: [vanOwnerId], references: [id])
+  partnerId       String?           @unique
+  partner         Partner?          @relation("PartnerWarehouse", fields: [partnerId], references: [id])
   levels          StockLevel[]
   movements       StockMovement[] // [KOPYA]
-  isActive        Boolean          @default(true) // [KOPYA]
+  isActive        Boolean           @default(true) // [KOPYA]
+  purpose         String? // GENEL | HAMMADDE | MAMUL | YEDEK_PARCA | HURDA (depo amacı)
+  plate           String? // servis aracı deposunda araç plakası
+  locations       ProductLocation[]
+  counts          StockCount[]
   recipes         Recipe[]
   recipeLines     RecipeLine[]
   productions     Production[]
@@ -1162,6 +1183,7 @@ model StockMovement {
   amount         Decimal?      @db.Decimal(14, 2)
   date           DateTime?
   docLineId      String?
+  reason         String? // FIRE | HURDA (çıkışta fire / hurda nedeni)
 
   @@index([productId, createdAt])
 }
@@ -1664,21 +1686,21 @@ model TaxCode {
 }
 
 model InvoiceLine {
-  id          String  @id @default(cuid())
-  invoiceId   String
-  invoice     Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
-  lineNo      Int // SIRA_NO
-  productId   String? // BLSTKODU
-  name        String // STOK_ADI
-  unit        String? // BIRIMI
-  quantity    Decimal @db.Decimal(14, 3) // MIKTARI
-  unitPrice   Decimal @db.Decimal(14, 4) // KPB_FIYATI (KDV hariç)
-  vatRate     Int // KDV_ORANI
-  discountPct Decimal @default(0) @db.Decimal(6, 2) // ISK_ORANI
-  net         Decimal @db.Decimal(14, 2) // KPB_TOPLAM_TUTAR (indirimli, KDV hariç)
-  vat         Decimal @db.Decimal(14, 2) // KDV_TUTARI
-  gross       Decimal @db.Decimal(14, 2) // KPB_KDVLI_TUTAR
-  source      String? // WO:<id> | SALE:<id>
+  id                String   @id @default(cuid())
+  invoiceId         String
+  invoice           Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  lineNo            Int // SIRA_NO
+  productId         String? // BLSTKODU
+  name              String // STOK_ADI
+  unit              String? // BIRIMI
+  quantity          Decimal  @db.Decimal(14, 3) // MIKTARI
+  unitPrice         Decimal  @db.Decimal(14, 4) // KPB_FIYATI (KDV hariç)
+  vatRate           Int // KDV_ORANI
+  discountPct       Decimal  @default(0) @db.Decimal(6, 2) // ISK_ORANI
+  net               Decimal  @db.Decimal(14, 2) // KPB_TOPLAM_TUTAR (indirimli, KDV hariç)
+  vat               Decimal  @db.Decimal(14, 2) // KDV_TUTARI
+  gross             Decimal  @db.Decimal(14, 2) // KPB_KDVLI_TUTAR
+  source            String? // WO:<id> | SALE:<id>
   // [MÜŞTERİ 6] Wolvox FATURAHR.ISTISNA_KODU, TEVKIFAT_ORANI, MASRAF_MERKEZI. Tutarlar TL (dövizli faturada kurla çevrilmiş).
   exemptionCode     String?
   withholdingCode   String?
@@ -1856,7 +1878,7 @@ model PortalTestNumber {
 // genel kalıp; ekranlar sağlayıcı başına ayrı form. Gizli alanlar kaydedildikten sonra gösterilmez, şifreli saklanmalı.
 model IntegrationSetting {
   id        String  @id @default(cuid())
-  key       String  @unique // EFATURA | ODEAL_EFATURA | ODEAL_PAY | PAYTR | IYZICO | SMTP | GOOGLE_MAPS | AI
+  key       String  @unique // EFATURA | ODEAL_EFATURA | ODEAL_PAY | PAYTR | IYZICO | SMTP | GOOGLE_MAPS
   enabled   Boolean @default(false)
   testMode  Boolean @default(true) // Ödeal: Test (sandbox)/Canlı; PayTR "Test modu"; iyzico "Sandbox"
   isDefault Boolean @default(false) // online tahsilatta varsayılan sağlayıcı (yalnız biri)
@@ -2182,4 +2204,113 @@ model ChequeBook {
   active        Boolean     @default(true)
   createdAt     DateTime    @default(now())
   cheques       Cheque[]
+}
+
+// [WOLVOX] STOK_DEPO: ürünün depodaki yeri (koridor / raf / yer) ve depo bazında min / max
+model ProductLocation {
+  id          String    @id @default(cuid())
+  productId   String
+  product     Product   @relation(fields: [productId], references: [id])
+  warehouseId String
+  warehouse   Warehouse @relation(fields: [warehouseId], references: [id])
+  aisle       String?
+  rack        String?
+  bin         String?
+  minQty      Decimal?  @db.Decimal(14, 3)
+  maxQty      Decimal?  @db.Decimal(14, 3)
+
+  @@unique([productId, warehouseId])
+}
+
+// [WOLVOX] SERI_NO: seri ya da lot numarası. Hareketleri StockSerialMove'da (Wolvox SERI_NO satırı ISLEM_TURU + MIKTARI)
+model StockSerial {
+  id        String            @id @default(cuid())
+  productId String
+  product   Product           @relation(fields: [productId], references: [id])
+  code      String
+  kind      String // SERI | LOT
+  expiry    DateTime? // lotta son kullanma
+  note      String?
+  createdAt DateTime          @default(now())
+  moves     StockSerialMove[]
+
+  @@unique([productId, code])
+}
+
+model StockSerialMove {
+  id          String      @id @default(cuid())
+  serialId    String
+  serial      StockSerial @relation(fields: [serialId], references: [id], onDelete: Cascade)
+  movementId  String? // StockMovement
+  warehouseId String
+  quantity    Decimal     @db.Decimal(14, 3) // + giriş, − çıkış (seride 1)
+  createdAt   DateTime    @default(now())
+
+  @@index([serialId])
+  @@index([movementId])
+}
+
+// [WOLVOX] STOK_BLOKE: siparişe / projeye / teklife ayrılan stok. Eldeki stoktan düşmez; kullanılabilir = eldeki − aktif ayrılan
+model StockReservation {
+  id          String    @id @default(cuid())
+  productId   String
+  product     Product   @relation(fields: [productId], references: [id])
+  warehouseId String?
+  quantity    Decimal   @db.Decimal(14, 3)
+  refType     String? // Project | SalesOrder | Quote | Customer | null (elle)
+  refId       String?
+  refLabel    String?
+  customerId  String?
+  validUntil  DateTime? // geçerlilik (Wolvox GECERLILIK_TARIHI)
+  status      String    @default("ACTIVE") // ACTIVE | RELEASED (iptal) | USED (kullanıldı)
+  note        String?
+  userId      String?
+  createdAt   DateTime  @default(now())
+  closedAt    DateTime?
+
+  @@index([productId, status])
+  @@index([refType, refId])
+}
+
+// [WOLVOX] STOK_SAYIM / STOK_SAYIM_SONUC_DT: sayım fişi. Uygulanınca fark ADJUST hareketi olur
+model StockCount {
+  id          String           @id @default(cuid())
+  no          String?
+  warehouseId String
+  warehouse   Warehouse        @relation(fields: [warehouseId], references: [id])
+  date        DateTime
+  countedBy   String?
+  note        String?
+  status      String           @default("DRAFT") // DRAFT | APPLIED
+  userId      String?
+  appliedAt   DateTime?
+  createdAt   DateTime         @default(now())
+  lines       StockCountLine[]
+}
+
+model StockCountLine {
+  id         String     @id @default(cuid())
+  countId    String
+  count      StockCount @relation(fields: [countId], references: [id], onDelete: Cascade)
+  productId  String
+  systemQty  Decimal    @db.Decimal(14, 3) // MIKTARI_ENV (uygulama anında yeniden yazılır)
+  countedQty Decimal?   @db.Decimal(14, 3) // MIKTARI_SAYIM; boşsa sayılmadı
+  unitCost   Decimal?   @db.Decimal(14, 4) // BIRIM_FIYATI (ortalama maliyet)
+
+  @@unique([countId, productId])
+}
+
+// Kart fiyatı değişiklikleri (alış / satış fiyatı geçmişi)
+model ProductPriceLog {
+  id        String   @id @default(cuid())
+  productId String
+  product   Product  @relation(fields: [productId], references: [id])
+  field     String // PURCHASE | SALE
+  oldValue  Decimal? @db.Decimal(14, 4)
+  newValue  Decimal? @db.Decimal(14, 4)
+  currency  String   @default("TRY")
+  userId    String?
+  createdAt DateTime @default(now())
+
+  @@index([productId, createdAt])
 }

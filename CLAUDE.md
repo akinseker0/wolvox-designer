@@ -115,7 +115,7 @@ Test için açılan kayıtlar iş bitince silinir.
   gider. Testler yalnız sahte yanıtla (`npx tsx scripts/efatura-test.ts`). Alanlar kadir ERP'siyle karşılaştırıldı; kalan
   doğrulanmamış noktalar `sonka-uygulama/DURUM.md` Fatura bölümünde.
 - Gerçek SMS, santral, ödeme ve e-posta anahtarları kullanıcıda; kodda örnek veya sahte anahtar yok.
-- "Sisteme sor" yapay zeka yardımcısı: `@anthropic-ai/sdk` paketinin eklenmesi kullanıcı onayı bekliyor.
+- "Sisteme sor" yapay zeka yardımcısı kullanıcı isteğiyle kaldırıldı (2026-12-15); geri eklenmez.
 - Ağ kısıtı olan ortamlarda TCMB adresi engelli olabilir; başka kaynak aranmaz.
 
 ## 4. Wolvox tarafı

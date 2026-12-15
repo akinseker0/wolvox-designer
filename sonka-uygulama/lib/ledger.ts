@@ -18,13 +18,16 @@ export async function applyStock(
     owner?: StockOwner; ownerPartnerId?: string | null;
     /** Maliyetli hareket: birim maliyet (KDV hariç TL), belge tarihi, belge satırı. Tutar |miktar| × birim maliyetten yazılır. */
     unitCost?: number | null; date?: Date | null; docLineId?: string | null;
+    /** Çıkışta fire / hurda nedeni (FIRE | HURDA) */
+    reason?: string | null;
   },
-) {
-  if (!m.quantity) return;
+): Promise<string | null> {
+  if (!m.quantity) return null;
   const owner = m.owner ?? "FIRMA";
   const ownerPartnerId = m.ownerPartnerId ?? null;
-  await tx.stockMovement.create({
+  const mv = await tx.stockMovement.create({
     data: {
+      reason: m.reason ?? null,
       productId: m.productId, warehouseId: m.warehouseId, owner, ownerPartnerId, quantity: m.quantity, kind: m.kind,
       manual: m.manual ?? false, refType: m.refType ?? null, refId: m.refId ?? null, note: m.note ?? null, userId: m.userId ?? null,
       ...(m.unitCost != null ? { unitCost: m.unitCost, amount: Math.round(Math.abs(m.quantity) * m.unitCost * 100) / 100 } : {}),
@@ -34,6 +37,7 @@ export async function applyStock(
   const lvl = await tx.stockLevel.findFirst({ where: { productId: m.productId, warehouseId: m.warehouseId, owner, ownerPartnerId } });
   if (lvl) await tx.stockLevel.update({ where: { id: lvl.id }, data: { quantity: n(lvl.quantity) + m.quantity } });
   else await tx.stockLevel.create({ data: { productId: m.productId, warehouseId: m.warehouseId, owner, ownerPartnerId, quantity: m.quantity } });
+  return mv.id;
 }
 
 export async function vanWarehouseId(tx: Tx | typeof db, userId: string | null | undefined): Promise<string | null> {

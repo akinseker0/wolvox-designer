@@ -1,4 +1,4 @@
-// Kılavuz metinleri (17-musteri-portali-kilavuz.md): konu listesi, arama, konu sayfaları ve "Sisteme sor"un okuduğu tek kaynak.
+// Kılavuz metinleri (17-musteri-portali-kilavuz.md): konu listesi, arama, konu sayfaları.
 // perms: biri yeterli, boş = herkes. routes: bu konunun anlattığı sayfaların yol önekleri (kitap simgesi ?sayfa= ile eşler).
 // Satır biçimi: "- " madde, "1. " adım, gerisi paragraf.
 export type GuideSection = { id: string; title: string; text: string[] };
@@ -382,13 +382,13 @@ export const GUIDE: GuideTopic[] = [
     ],
   },
   {
-    slug: "odeme-entegrasyon", title: "Banka, POS ve entegrasyonlar", summary: "Banka hesapları, POS, SMS, ödeme, e-posta, haritalar ve yapay zeka", perms: ["settings.bankPos", "settings.integrations"], routes: ["/ayarlar/odeme", "/ayarlar/entegrasyonlar"],
+    slug: "odeme-entegrasyon", title: "Banka, POS ve entegrasyonlar", summary: "Banka hesapları, POS, SMS, ödeme, e-posta ve haritalar", perms: ["settings.bankPos", "settings.integrations"], routes: ["/ayarlar/odeme", "/ayarlar/entegrasyonlar"],
     sections: [
       { id: "banka", title: "Banka ve POS", text: [
         "Banka hesapları ve POS cihazları burada tanımlanır. Kartla tahsilat POS'un bağlı olduğu bankaya yazılır.",
       ] },
       { id: "entegrasyon", title: "Entegrasyonlar", text: [
-        "SMS sağlayıcıları, online tahsilat, e-posta, Google Haritalar ve yapay zeka yardımcısı Entegrasyonlar sayfasından açılır. Şifre ve anahtar alanları kaydedildikten sonra gösterilmez; değiştirmek için yeniden yazın.",
+        "SMS sağlayıcıları, online tahsilat, e-posta ve Google Haritalar Entegrasyonlar sayfasından açılır. Şifre ve anahtar alanları kaydedildikten sonra gösterilmez; değiştirmek için yeniden yazın.",
         "Google Haritalar açıksa adres formlarında Google adres önerisi çıkar; harita görünümü OpenStreetMap olarak kalır.",
       ] },
     ],
@@ -477,11 +477,6 @@ export function searchGuide(topics: GuideTopic[], q: string) {
     }
   }
   return hits;
-}
-
-/** "Sisteme sor" için düz metin (yalnız verilen konular). */
-export function guideText(topics: GuideTopic[]): string {
-  return topics.map((t) => [`# ${t.title} (/ayarlar/kilavuz/${t.slug})`, ...t.sections.map((s) => `## ${s.title} (#${s.id})\n${s.text.join("\n")}`)].join("\n\n")).join("\n\n");
 }
 
 /** ?sayfa= değeri: yalnız sitedeki bir yol. */

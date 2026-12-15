@@ -11,7 +11,7 @@ import { setDefaultPayProvider } from "@/app/actions/settings";
 
 /** Aktif bağlantıdan ilgili ekrana kısa yol (16-ayarlar.md satır 46) */
 const SHORTCUT: Record<string, [string, string]> = { SMS: ["/santral/sms", "SMS ekranı"], "Online tahsilat": ["/finans/alacaklar", "Ödeme linkleri"], Fatura: ["/fatura", "Faturalar"] };
-const ONE_SHORTCUT: Record<string, [string, string]> = { GOOGLE_MAPS: ["/is-emirleri/harita", "İş haritası"], AI: ["/ayarlar/kilavuz", "Kılavuz"] };
+const ONE_SHORTCUT: Record<string, [string, string]> = { GOOGLE_MAPS: ["/is-emirleri/harita", "İş haritası"] };
 const PROVIDER_LABEL: Record<string, string> = { ODEAL: "Ödeal", PAYTR: "PayTR", IYZICO: "iyzico" };
 
 export default async function Entegrasyonlar() {
@@ -28,7 +28,7 @@ export default async function Entegrasyonlar() {
   return (
     <>
       <PageHead title="Entegrasyonlar" sub="Gizli bilgiler kaydedildikten sonra ekranda gösterilmez; değiştirmek için yeniden yazılır." />
-      <Stub>SMS sağlayıcıları, santral ve online tahsilat gerçek istek gönderir; Google Haritalar adresten konum bulur. e-Fatura / e-Arşiv &quot;Entegratöre gönder&quot; seçiliyken BirFatura ya da EDM&apos;ye bağlanır. E-posta ve yapay zeka yardımcısı şimdilik bilgileri saklar, dış servise bağlanmaz.</Stub>
+      <Stub>SMS sağlayıcıları, santral ve online tahsilat gerçek istek gönderir; Google Haritalar adresten konum bulur. e-Fatura / e-Arşiv &quot;Entegratöre gönder&quot; seçiliyken BirFatura ya da EDM&apos;ye bağlanır. E-posta şimdilik bilgileri saklar, dış servise bağlanmaz.</Stub>
       {groups.map((g) => (
         <Card key={g} title={g}>
           <div className="cards">

@@ -46,7 +46,12 @@ const routes = readFileSync(new URL("./routes.txt", import.meta.url), "utf8").sp
   .map((r) => r.replace(/:(\w+)/g, (_, k) => ids[k] ?? "yok"));
 let bad = 0;
 for (const r of routes) {
-  const res = await fetch(base + r, { headers: { cookie: `sonka_session=${token}` }, redirect: "manual" });
+  // geliştirme sunucusu bellek eşiğinde kendini yeniden başlatabilir; bağlantı koparsa birkaç kez yeniden dene
+  let res;
+  for (let i = 0; ; i++) {
+    try { res = await fetch(base + r, { headers: { cookie: `sonka_session=${token}` }, redirect: "manual" }); break; }
+    catch (e) { if (i >= 4) throw e; await new Promise((ok) => setTimeout(ok, 5000)); }
+  }
   const body = res.status === 200 ? await res.text() : "";
   const err = /Application error: a server-side exception|Internal Server Error/.test(body);
   const denied = res.status === 307 && (res.headers.get("location") ?? "").startsWith("/yetkisiz");

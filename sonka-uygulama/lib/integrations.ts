@@ -71,9 +71,6 @@ export const INTEGRATIONS: IntDef[] = [
       { k: "username", label: "Kullanıcı adı" }, { k: "password", label: "Şifre", secret: true }, { k: "fromName", label: "Gönderen adı" }, { k: "fromEmail", label: "Gönderen e-posta", hint: "Boşsa kullanıcı adı kullanılır" }] },
   { key: "GOOGLE_MAPS", slug: "google-haritalar", label: "Google Haritalar", group: "Diğer", desc: "Adres önerisi ve otomatik konum. Kapalıyken adresler elle yazılır, konum OpenStreetMap ile bulunur.",
     fields: [{ k: "browserKey", label: "Tarayıcı anahtarı (Maps JavaScript + Places)", secret: true }, { k: "serverKey", label: "Sunucu anahtarı (Geocoding, isteğe bağlı)", secret: true }] },
-  { key: "AI", slug: "yapay-zeka", label: "Yapay zeka yardımcısı", group: "Diğer", desc: "Kılavuzdaki \"Sisteme sor\" kutusu. Yalnız kılavuz bölümleri ve soru gönderilir; hiçbir kayıt gönderilmez, işlem yapamaz.",
-    fields: [{ k: "apiKey", label: "API anahtarı", secret: true }, { k: "model", label: "Model", type: "select", options: [["fast", "Hızlı ve ucuz (önerilen)"], ["smart", "Daha akıllı (yaklaşık 20 kat pahalı)"]], def: "fast" },
-      { k: "dailyLimitPerUser", label: "Kullanıcı başına günlük soru sınırı", type: "number", def: "30" }, { k: "monthlyBudgetUsd", label: "Aylık harcama sınırı (dolar)", type: "number", def: "10" }] },
 ];
 
 export const SMS_KEYS = INTEGRATIONS.filter((i) => i.group === "SMS").map((i) => i.key);

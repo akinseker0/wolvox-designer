@@ -3,8 +3,6 @@ import { redirect } from "next/navigation";
 import { requireUser, can } from "@/lib/auth";
 import { PageHead, Card, Empty } from "@/components/ui";
 import { visibleTopics, searchGuide, topicForPath, safeReturnPath } from "@/lib/kilavuz";
-import { AskBox } from "./ask-box";
-import { aiStatus } from "@/lib/ai";
 
 export default async function Kilavuz({ searchParams }: { searchParams: Promise<{ q?: string; sayfa?: string; sor?: string }> }) {
   const u = await requireUser();
@@ -17,7 +15,6 @@ export default async function Kilavuz({ searchParams }: { searchParams: Promise<
   }
   const q = (sp.q ?? "").trim().slice(0, 100);
   const hits = q ? searchGuide(topics, q) : [];
-  const ai = await aiStatus();
   return (
     <>
       <PageHead title="Kılavuz" sub="Yetkili olduğunuz ekranların kullanım kılavuzu">
@@ -40,7 +37,7 @@ export default async function Kilavuz({ searchParams }: { searchParams: Promise<
                 </li>
               ))}
             </ul>
-          ) : <Empty>Sonuç yok. Başka bir kelimeyle deneyin ya da aşağıdaki &quot;Sisteme sor&quot; kutusuna sorun.</Empty>}
+          ) : <Empty>Sonuç yok. Başka bir kelimeyle deneyin.</Empty>}
         </Card>
       ) : null}
       <div className="cards">
@@ -48,9 +45,6 @@ export default async function Kilavuz({ searchParams }: { searchParams: Promise<
           <Link key={t.slug} href={`/ayarlar/kilavuz/${t.slug}`} className="card"><b>{t.title}</b><span className="muted small">{t.summary}</span></Link>
         ))}
       </div>
-      <Card title="Sisteme sor" id="sor">
-        <AskBox enabled={ai.enabled} reason={ai.reason} />
-      </Card>
     </>
   );
 }

@@ -1,7 +1,7 @@
 import { can, requirePerm } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { dt, n, parseDate, qty, parseDateEnd } from "@/lib/format";
-import { MOVE_KIND, stockRefs } from "@/lib/stockView";
+import { moveKindLabel, stockRefs } from "@/lib/stockView";
 import Link from "next/link";
 import { PageHead, Card, Stat, Table, Empty, SubTabs, stockTabs } from "@/components/ui";
 import { partnerStockReport } from "@/lib/partnerStock";
@@ -77,7 +77,7 @@ export default async function PartnerStok({ searchParams }: { searchParams: Prom
           <Card title="Hareketler">
             {moves.length === 0 ? <Empty>Hareket yok.</Empty> : (
               <Table head={["Tarih", "İşlem", "Ürün", "Miktar", "Depo", "Açıklama", "Yapan"]}>
-                {moves.map((m) => <tr key={m.id}><td>{dt(m.createdAt)}</td><td>{MOVE_KIND[m.kind]}</td><td>{m.product.name}</td><td className="r">{qty(m.quantity)}</td><td>{m.warehouse.name}</td><td className="small">{m.note}</td><td>{m.user?.name ?? "—"}</td></tr>)}
+                {moves.map((m) => <tr key={m.id}><td>{dt(m.createdAt)}</td><td>{moveKindLabel(m)}</td><td>{m.product.name}</td><td className="r">{qty(m.quantity)}</td><td>{m.warehouse.name}</td><td className="small">{m.note}</td><td>{m.user?.name ?? "—"}</td></tr>)}
               </Table>
             )}
           </Card>

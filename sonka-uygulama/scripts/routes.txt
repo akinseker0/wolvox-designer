@@ -72,6 +72,17 @@
 /stok/uretim/yeni
 /stok/partner
 /stok/eksi
+/stok/sayim
+/stok/rezervasyon
+/stok/rezervasyon?durum=tumu
+/stok/seri
+/stok/seri?q=a&durum=stokta
+/stok/raporlar
+/stok/raporlar?r=hareketsiz&gun=30
+/stok/raporlar?r=fire&bas=2026-01-01
+/stok/fiyat-gecmisi
+/stok/fiyat-gecmisi?q=a
+/stok/fiyat-gecmisi?u=:product
 /finans
 /finans/kasalar
 /finans/kasalar?donem=hafta
@@ -145,7 +156,6 @@
 /ayarlar/entegrasyonlar/netgsm
 /ayarlar/entegrasyonlar/paytr
 /ayarlar/entegrasyonlar/eposta
-/ayarlar/entegrasyonlar/yapay-zeka
 /ayarlar/islem-gecmisi
 /ayarlar/islem-gecmisi?islem=LOGIN&sayfa=1
 /ayarlar/islem-gecmisi?tur=User&q=admin&bas=2026-01-01&bit=2026-12-31

@@ -16,6 +16,7 @@ export const DOC_TYPES = {
   CEK_SENET_BORDRO: "Çek / senet bordrosu",
   EFATURA_NO: "e-Fatura numarası (GİB, EDM ile canlı gönderimde)",
   EARSIV_NO: "e-Arşiv numarası (GİB, EDM ile canlı gönderimde)",
+  STOK_SAYIM: "Stok sayım fişi",
 } as const;
 export type DocType = keyof typeof DOC_TYPES;
 export const isDocType = (v: string): v is DocType => v in DOC_TYPES;
@@ -35,6 +36,7 @@ export const DEFAULT_COUNTERS: { code: string; docType: DocType; name: string; p
   { code: "CSB", docType: "CEK_SENET_BORDRO", name: "Çek / senet bordrosu", prefix: "CSB", digits: 5 },
   // [KADİR] GİB fatura numarası: 3 harf seri + yıl + 9 hane = 16 karakter (ör. SNK2026000000001). Seri entegratörde tanımlı olanla aynı olmalı.
   // BirFatura numarayı kendisi verir; bu sayaçları yalnız EDM canlı gönderimi kullanır.
+  { code: "SY", docType: "STOK_SAYIM", name: "Stok sayım fişi", prefix: "SY", digits: 5 },
   { code: "EFT", docType: "EFATURA_NO", name: "e-Fatura (GİB) numarası", prefix: "EFT", digits: 9, yearly: true },
   { code: "ARS", docType: "EARSIV_NO", name: "e-Arşiv (GİB) numarası", prefix: "ARS", digits: 9, yearly: true },
 ];
