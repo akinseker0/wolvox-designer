@@ -8,6 +8,7 @@ import { showPhone } from "@/lib/format";
 import { saveQuote } from "@/app/actions/quotes";
 import { pickItems, quoteInclude, quoteToInit, docFormRefs, quoteNoText } from "@/lib/quoteData";
 import { QuoteForm } from "../../quote-form";
+import { projectChoices } from "@/lib/project";
 
 export default async function TeklifDuzenle({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
   await requirePerm("quotes.manage");
@@ -19,7 +20,7 @@ export default async function TeklifDuzenle({ params, searchParams }: { params: 
   const custId = sp.customerId ?? (sp.elle ? undefined : q.customerId ?? undefined);
   const c = custId ? await db.customer.findFirst({ where: { id: custId, deletedAt: null } }) : null;
   const path = `/teklifler/${id}/duzenle`;
-  const [items, refs] = await Promise.all([pickItems(c?.id), docFormRefs()]);
+  const [items, refs, projects] = await Promise.all([pickItems(c?.id), docFormRefs(), projectChoices(c?.id, q.projectId)]);
   return (
     <>
       <PageHead title={`Teklif #${quoteNoText(q)} düzenle`}><Link className="btn" href={`/teklifler/${id}`}>Teklife dön</Link></PageHead>
@@ -27,7 +28,7 @@ export default async function TeklifDuzenle({ params, searchParams }: { params: 
         action={saveQuote} items={items} vatRates={refs.vatRates} rates={refs.rates}
         customer={c ? { id: c.id, name: c.name, info: [c.customerNo ? `No ${c.customerNo}` : "", showPhone(c.phone)].filter(Boolean).join(" · ") } : null}
         picker={c ? <Link className="btn sm" href={`${path}?elle=1`}>Müşteriyi değiştir</Link> : <CustomerPick path={path} q={sp.mq} keep={{ elle: "1" }} />}
-        init={quoteToInit(q)}
+        init={quoteToInit(q)} projects={projects}
       />
     </>
   );

@@ -2,6 +2,7 @@
 import { useMemo, useState } from "react";
 import { invCalc, fracText, type InvLine } from "@/lib/invoiceCalc";
 import type { TaxDefs } from "@/lib/taxCodes";
+import { isLinkedSource } from "@/lib/linked-source";
 
 type Line = InvLine & { unit?: string | null };
 type P = { id: string; name: string; price: number; vatRate: number; exemptionCode?: string | null; withholdingCode?: string | null };
@@ -34,7 +35,7 @@ export function InvoiceForm({ action, init, products, warehouses, refs }: { acti
   const [fxRate, setFxRate] = useState<string>(init.fxRate ? String(init.fxRate) : "");
   const [discPct, setDiscPct] = useState<string>(init.discountPct ? String(init.discountPct) : "");
   const [discAmt, setDiscAmt] = useState<string>(init.discountAmount ? String(init.discountAmount) : "");
-  const fromSource = lines.some((l) => (l.source ?? "").startsWith("WO:") || (l.source ?? "").startsWith("SALE:"));
+  const fromSource = lines.some((l) => isLinkedSource(l.source));
   const set = (i: number, patch: Partial<Line>) => setLines((r) => r.map((x, k) => (k === i ? fix({ ...x, ...patch }) : x)));
   const changeCurrency = (c: string) => { setCurrency(c); setFxRate(c === "TRY" ? "" : String(refs.rates[c] ?? "")); };
   const changeType = (t: string) => {
@@ -90,7 +91,7 @@ export function InvoiceForm({ action, init, products, warehouses, refs }: { acti
           {refs.projects.length ? <label className="f">Proje<select name="projectId" defaultValue={init.projectId ?? ""}><option value="">—</option>{refs.projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label> : null}
           {refs.costCenters.length ? <label className="f">Masraf merkezi<select name="costCenterId" defaultValue={init.costCenterId ?? ""}><option value="">—</option>{refs.costCenters.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label> : null}
           <label className="f wide">Açıklama<input name="note" defaultValue={init.note ?? ""} placeholder="Cari ekstrede de görünür" /></label>
-          {fromSource ? <p className="small muted wide">İş emri ve satıştan gelen satırlar TL faturalanır.</p> : null}
+          {fromSource ? <p className="small muted wide">İş emri, satış ve projeden gelen satırlar TL faturalanır.</p> : null}
           {type === "IADE" ? (
             <>
               {init.refInvoiceId ? <input type="hidden" name="refInvoiceId" value={init.refInvoiceId} /> : null}

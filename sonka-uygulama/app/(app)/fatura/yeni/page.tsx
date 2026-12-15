@@ -12,6 +12,7 @@ import { invoiceFormRefs } from "@/lib/invoiceRead";
 import { priceFor, convertPrice } from "@/lib/pricing";
 import { TaxOfficeList } from "@/components/tax-offices";
 import { FaturaNav, TurkcellWarn } from "../nav";
+import { fromProject } from "@/lib/projectInvoice";
 
 const list = (v: string | string[] | undefined) => (Array.isArray(v) ? v : v ? [v] : []).flatMap((x) => x.split(",")).filter(Boolean);
 
@@ -50,6 +51,11 @@ export default async function YeniFatura({ searchParams }: { searchParams: Promi
     if ("error" in r) error = r.error ?? null;
     else init = { customerId: r.customer.id, ...buyerOf(r.customer), type: "SATIS", workOrderIds: [], lines: r.lines, warehouseId: r.order.warehouseId,
       currency: r.order.currency, fxRate: r.order.fxRate ? n(r.order.fxRate) : null, discountAmount: r.discountAmount, note: `Sipariş ${r.order.docNo}` };
+  } else if (one("proje")) {
+    // [MÜŞTERİ 11b.12] projeden fatura: faturalanmamış satılan ürün / işçilik geliri ya da onaylı hakediş; borç projeden yazıldığı için cariye tekrar yazılmaz
+    const r = await fromProject(one("proje")!, one("hakedis"));
+    if ("error" in r) error = r.error ?? null;
+    else init = { customerId: r.customer.id, ...buyerOf(r.customer), type: "SATIS", workOrderIds: [], lines: r.lines, projectId: r.project.id, note: r.note };
   } else if (list(sp.is).length || list(sp.satis).length) {
     const r = await fromSources(list(sp.is), list(sp.satis));
     if ("error" in r) error = r.error ?? null;
@@ -70,7 +76,7 @@ export default async function YeniFatura({ searchParams }: { searchParams: Promi
   }
   return (
     <>
-      <PageHead title={draftId ? "Taslak faturayı düzenle" : one("iade") ? "Yeni iade faturası" : "Satış faturası"} sub="Alıcı GİB e-Fatura listesindeyse e-Fatura, değilse e-Arşiv kesilir. Kesilince elle eklenen satırlar müşterinin cari hesabına borç yazar; iş emri ve satıştan gelen satırların borcu kendi kayıtlarından gelir.">
+      <PageHead title={draftId ? "Taslak faturayı düzenle" : one("iade") ? "Yeni iade faturası" : "Satış faturası"} sub="Alıcı GİB e-Fatura listesindeyse e-Fatura, değilse e-Arşiv kesilir. Kesilince elle eklenen satırlar müşterinin cari hesabına borç yazar; iş emri, satış ve projeden gelen satırların borcu kendi kayıtlarından gelir.">
         <Link className="btn" href="/fatura/taslaklar">Taslak faturalar</Link><Link className="btn" href="/fatura/giden">Kesilen faturalar</Link>
       </PageHead>
       <FaturaNav active="/fatura/yeni" />

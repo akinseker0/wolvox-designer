@@ -8,6 +8,7 @@ import { saveOrder } from "@/app/actions/orders";
 import { pickItems, docFormRefs, quoteDefaults, quoteInclude, quoteToInit } from "@/lib/quoteData";
 import { orderFormRefs, custInfo } from "@/lib/orderData";
 import { QuoteForm, type DocInit } from "../../teklifler/quote-form";
+import { projectChoices } from "@/lib/project";
 
 export default async function YeniSiparis({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   await requirePerm("orders.manage");
@@ -17,7 +18,7 @@ export default async function YeniSiparis({ searchParams }: { searchParams: Prom
   const src = err ? null : q;
   const custId = src?.customerId ?? (sp.elle ? undefined : sp.customerId);
   const c = custId ? await db.customer.findFirst({ where: { id: custId, deletedAt: null } }) : null;
-  const [items, refs, def, ofr] = await Promise.all([pickItems(c?.id), docFormRefs(), quoteDefaults(), orderFormRefs(c?.id ?? null)]);
+  const [items, refs, def, ofr, projects] = await Promise.all([pickItems(c?.id), docFormRefs(), quoteDefaults(), orderFormRefs(c?.id ?? null), projectChoices(c?.id, sp.proje ?? src?.projectId)]);
   const today = isoDate(new Date());
   const init: DocInit = src
     ? { ...quoteToInit(src, true), id: undefined, quoteId: src.id, date: today, deliveryDate: "", warehouseId: null, shipAddress: "" }
@@ -39,7 +40,7 @@ export default async function YeniSiparis({ searchParams }: { searchParams: Prom
           action={saveOrder} items={items} vatRates={refs.vatRates} rates={refs.rates} warehouses={ofr.warehouses} addresses={ofr.addresses}
           customer={{ id: c.id, name: c.name, info: custInfo(c) }}
           picker={src ? null : <Link className="btn sm" href="/siparisler/yeni?elle=1">Müşteriyi değiştir</Link>}
-          init={init}
+          init={{ ...init, projectId: sp.proje ?? src?.projectId ?? null }} projects={projects}
         />
       )}
     </>

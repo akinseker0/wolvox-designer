@@ -57,17 +57,17 @@ export const GROUPS: Group[] = [
     run: (tx) => deleteWorkOrders(tx),
   },
   {
-    key: "musteriler", title: "Müşteriler", desc: "Tüm müşteriler (partner müşterileri dahil); bağlı iş emirleri, satışlar, kiralamalar, projeler ve bakım hatırlatmaları da silinir", seq: ["customerNo", "orderNo", "saleNo", "contractNo"],
+    key: "musteriler", title: "Müşteriler", desc: "Tüm müşteriler (partner müşterileri dahil); bağlı iş emirleri, satışlar, kiralamalar, projeler, satın alma siparişleri ve bakım hatırlatmaları da silinir", seq: ["customerNo", "orderNo", "saleNo", "contractNo"],
     count: () => db.customer.count(),
     preview: async () => {
-      const [c, a, w, s, r, p, m, l, q, t, am, cs, so, wb, mc] = await Promise.all([
+      const [c, a, w, s, r, p, m, l, q, t, am, cs, so, wb, mc, po] = await Promise.all([
         db.customer.count(), db.customerAddress.count(), db.workOrder.count(), db.sale.count({ where: { customerId: { not: null } } }),
-        db.rentalContract.count(), db.project.count(), db.maintenanceReminder.count(), db.paymentLink.count(), db.quote.count({ where: { customerId: { not: null } } }), db.task.count({ where: { customerId: { not: null } } }), db.accountMovement.count(), db.cheque.count(), db.salesOrder.count(), db.waybill.count({ where: { customerId: { not: null } } }), db.maintenanceContract.count(),
+        db.rentalContract.count(), db.project.count(), db.maintenanceReminder.count(), db.paymentLink.count(), db.quote.count({ where: { customerId: { not: null } } }), db.task.count({ where: { customerId: { not: null } } }), db.accountMovement.count(), db.cheque.count(), db.salesOrder.count(), db.waybill.count({ where: { customerId: { not: null } } }), db.maintenanceContract.count(), db.purchaseOrder.count(),
       ]);
       return {
         deleted: [
           { label: "Müşteri", count: c }, { label: "Adres", count: a }, { label: "İş emri", count: w }, { label: "Müşterili satış", count: s },
-          { label: "Satış siparişi", count: so }, { label: "İrsaliye", count: wb }, { label: "Kiralama sözleşmesi", count: r }, { label: "Proje", count: p }, { label: "Bakım hatırlatması", count: m }, { label: "Bakım sözleşmesi", count: mc }, { label: "Ödeme bağlantısı", count: l }, { label: "Cari hareket", count: am }, { label: "Çek / senet", count: cs },
+          { label: "Satış siparişi", count: so }, { label: "İrsaliye", count: wb }, { label: "Kiralama sözleşmesi", count: r }, { label: "Proje", count: p }, { label: "Satın alma siparişi", count: po }, { label: "Bakım hatırlatması", count: m }, { label: "Bakım sözleşmesi", count: mc }, { label: "Ödeme bağlantısı", count: l }, { label: "Cari hareket", count: am }, { label: "Çek / senet", count: cs },
         ],
         kept: [`${q} teklif, ${t} görev, faturalar ve arama kayıtları kalır; müşteri bağlantıları kaldırılır.`, "Perakende (müşterisiz) satışlar kalır.", KEPT_MONEY, PHOTOS],
       };
@@ -83,6 +83,7 @@ export const GROUPS: Group[] = [
       await tx.customer.updateMany({ where: { priceListId: { not: null } }, data: { priceListId: null } });
       await tx.rentalContract.deleteMany({});
       await tx.project.deleteMany({});
+      await tx.purchaseOrder.deleteMany({}); // tedarikçi zorunlu; satırları cascade, alış faturaları kalır
       await tx.maintenanceReminder.deleteMany({});
       await tx.maintenanceContract.deleteMany({});
       await tx.paymentLink.deleteMany({});

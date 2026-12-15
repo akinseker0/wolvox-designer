@@ -11,6 +11,7 @@ import { invTotals, buyerOf } from "@/lib/invoice";
 import { writeInvoiceLines } from "@/lib/invoice-lines";
 import { checkWaybillLines } from "@/lib/waybill-core";
 import { PURCHASE_TYPES, PURCHASE_STOCK, isPurchaseType, postPurchaseCore, cancelPurchaseCore, duplicateSupplierNo, type PLine } from "@/lib/purchase";
+import { assertPOLines } from "@/lib/purchaseOrder";
 
 /** Çekirdekteki düz hataları kullanıcıya gösterilecek hataya çevirir. */
 async function core<T>(fn: () => Promise<T>): Promise<T> {
@@ -32,6 +33,7 @@ export async function savePurchase(fd: FormData) {
     if (!c) throw new UserError("Cari seçin");
     const wbErr = await checkWaybillLines(db, lines, { customerId: c.id, currency: head.currency, types: docType === "MASRAF" ? [] : [docType] });
     if (wbErr) throw new UserError(wbErr);
+    await assertPOLines(db, lines, c.id, head.currency, docType);
     const issuedAt = parseDate(str(fd, "issuedAt"));
     if (!issuedAt) throw new UserError("Belge tarihini seçin");
     if (issuedAt.getTime() > Date.now() + 86400000) throw new UserError("Belge tarihi ileri bir gün olamaz");

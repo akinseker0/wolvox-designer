@@ -9,17 +9,18 @@ import { Submit } from "@/components/client";
 import { createProduction } from "@/app/actions/production";
 import { UretimNav } from "../nav";
 
-type SP = { recete?: string; miktar?: string; fire?: string; depo?: string; tarih?: string; urun?: string; siparis?: string };
+type SP = { recete?: string; miktar?: string; fire?: string; depo?: string; tarih?: string; urun?: string; siparis?: string; proje?: string };
 const dec = (s?: string) => { const t = (s ?? "").trim(); if (!t) return null; const v = Number(t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : t); return Number.isFinite(v) ? v : NaN; };
 
 /** [WOLVOX] Üretim fişi (TK_BasitUretimF, "Maliyet Hesapla" → "Üretimi Oluştur"): önce hesap gösterilir, sonra kaydedilir. */
 export default async function YeniUretim({ searchParams }: { searchParams: Promise<SP> }) {
   await requirePerm("stock.manage");
   const sp = await searchParams;
-  const [recipes, warehouses, counter] = await Promise.all([
+  const [recipes, warehouses, counter, projects] = await Promise.all([
     db.recipe.findMany({ where: { active: true, product: { deletedAt: null }, lines: { some: {} } }, orderBy: { code: "asc" }, select: { id: true, code: true, name: true, warehouseId: true, baseQty: true, productId: true, product: { select: { name: true, unit: { select: { name: true } } } } } }),
     db.warehouse.findMany({ where: { isActive: true, type: { in: ["MERKEZ", "SUBE"] } }, orderBy: [{ type: "asc" }, { name: "asc" }], select: { id: true, name: true } }),
     counterFor(db, "URETIM"),
+    db.project.findMany({ where: { OR: [{ status: "DEVAM" }, ...(sp.proje ? [{ id: sp.proje }] : [])] }, select: { id: true, name: true, code: true }, orderBy: { startDate: "desc" } }),
   ]);
   // [MÜŞTERİ 8c.4] Siparişten üretim: sipariş satırının ürününün reçetesi seçili gelir
   const sol = sp.siparis ? await db.salesOrderLine.findUnique({ where: { id: sp.siparis }, include: { order: { select: { id: true, docNo: true } } } }) : null;
@@ -54,6 +55,7 @@ export default async function YeniUretim({ searchParams }: { searchParams: Promi
             <label className="f">Mamul firesi<input name="fire" inputMode="decimal" placeholder="0" defaultValue={sp.fire ?? ""} /><span className="small muted">Üretilip kullanılamayan mamul; stoğa girmez</span></label>
             <label className="f">Depo<select name="depo" defaultValue={sp.depo ?? ""}><option value="">Reçetedeki depo</option>{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select></label>
             <label className="f">Üretim tarihi<input type="date" name="tarih" defaultValue={tarih} /></label>
+            {projects.length ? <label className="f">Proje<select name="proje" defaultValue={sp.proje ?? ""}><option value="">Projeye bağlı değil</option>{projects.map((p) => <option key={p.id} value={p.id}>{p.code ? `${p.code} · ` : ""}{p.name}</option>)}</select></label> : null}
             <div className="f wide"><button>Maliyeti hesapla</button></div>
           </form>
         )}
@@ -88,6 +90,7 @@ export default async function YeniUretim({ searchParams }: { searchParams: Promi
             <input type="hidden" name="warehouseId" value={plan.warehouseId} />
             <input type="hidden" name="date" value={tarih} />
             {sol ? <input type="hidden" name="salesOrderLineId" value={sol.id} /> : null}
+            {sp.proje ? <input type="hidden" name="projectId" value={sp.proje} /> : null}
             <label className="f wide">Açıklama<input name="note" maxLength={100} /></label>
             {plan.shortCount ? <label className="f wide"><span><input type="checkbox" name="allowNegative" /> Yetersiz malzemeye rağmen üret (stok eksiye düşebilir)</span></label> : null}
             <div className="f wide"><Submit confirm="Üretim kaydedilsin mi? Malzemeler depodan çıkacak, mamul depoya girecek.">Üretimi oluştur</Submit></div>

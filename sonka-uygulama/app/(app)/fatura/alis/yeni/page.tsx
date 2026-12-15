@@ -10,6 +10,7 @@ import { PurchaseForm, type PurchaseInit } from "../purchase-form";
 import { FaturaNav } from "../../nav";
 import { invoiceFormRefs } from "@/lib/invoiceRead";
 import { fromWaybills } from "@/lib/waybill";
+import { fromPurchaseOrder } from "@/lib/purchaseOrder";
 
 export default async function YeniAlis({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   await requirePerm("purchase.manage");
@@ -42,6 +43,12 @@ export default async function YeniAlis({ searchParams }: { searchParams: Promise
     else if (r.type !== "ALIS" && r.type !== "ALIS_IADE") error = "Satış irsaliyeleri satış faturasına aktarılır.";
     else init = { docType: r.type, customerId: r.customer!.id, customerName: r.customer!.name, supplierInvoiceNo: "", issuedAt: isoDate(new Date()), dueDate: "", lines: r.lines as PLine[], warehouseId: r.warehouseId,
       currency: r.currency, fxRate: r.fxRate, note: `İrsaliye ${r.waybills.map((w) => [w.docNo, w.supplierDocNo].filter(Boolean).join(" / ")).join(", ")}` };
+  } else if (sp.siparis) {
+    // [MÜŞTERİ 11b.2] satın alma siparişinden alış faturası: gelmeyen kalan miktarlar
+    const r = await fromPurchaseOrder(sp.siparis);
+    if ("error" in r) error = r.error ?? null;
+    else init = { docType: "ALIS", customerId: r.supplier.id, customerName: r.supplier.name, supplierInvoiceNo: "", issuedAt: isoDate(new Date()), dueDate: "", lines: r.lines as PLine[], warehouseId: r.order.warehouseId,
+      note: `Satın alma siparişi ${r.order.docNo}`, projectId: r.order.projectId };
   } else if (sp.customerId) {
     const c = await db.customer.findFirst({ where: { id: sp.customerId, deletedAt: null }, select: { id: true, name: true } });
     if (c) init = { docType: tur, customerId: c.id, customerName: c.name, supplierInvoiceNo: "", issuedAt: isoDate(new Date()), dueDate: "", note: "", lines: [] };

@@ -13,8 +13,9 @@ const labelOf = (i: WbItem) => (i.code ? `${i.code} · ${i.name}` : i.name);
  * [MÜŞTERİ 9] İrsaliye satırları. Kaynak belge (sipariş / proje) varsa satırlar oradan gelir: yalnız miktar (ve seri) değişir,
  * satır eklenip çıkarılamaz. Yoksa ürün seçilerek satır eklenir. Satırlar gizli `lines` alanına JSON olarak yazılır.
  */
-export function WaybillForm({ action, items, init, fixed, showPrice, currency, children }: {
+export function WaybillForm({ action, items, init, fixed, showPrice, currency, children, submitLabel = "İrsaliyeyi kes", confirm = "İrsaliye kesilecek ve stok hemen güncellenecek. Devam edilsin mi?", serials = true }: {
   action: (fd: FormData) => void | Promise<void>; items: WbItem[]; init: WbLine[]; fixed: boolean; showPrice: boolean; currency: string; children: React.ReactNode;
+  submitLabel?: string; confirm?: string; serials?: boolean; // [MÜŞTERİ 11b.2] satın alma siparişi de bu satır düzenleyicisini kullanır
 }) {
   let k = 0;
   const [rows, setRows] = useState<Row[]>(() => init.map((l) => ({ ...l, key: k++, label: l.name })));
@@ -38,7 +39,7 @@ export function WaybillForm({ action, items, init, fixed, showPrice, currency, c
         <datalist id="wb-items">{items.map((i) => <option key={i.id} value={labelOf(i)} />)}</datalist>
         <div className="tbl-wrap">
           <table>
-            <thead><tr><th>Ürün</th><th className="r">Miktar</th><th>Birim</th>{showPrice ? <><th className="r">Birim fiyat (KDV hariç)</th><th className="r">İsk. %</th><th className="r">KDV %</th></> : null}<th>Seri / lot no</th><th /></tr></thead>
+            <thead><tr><th>Ürün</th><th className="r">Miktar</th><th>Birim</th>{showPrice ? <><th className="r">Birim fiyat (KDV hariç)</th><th className="r">İsk. %</th><th className="r">KDV %</th></> : null}{serials ? <th>Seri / lot no</th> : null}<th /></tr></thead>
             <tbody>
               {rows.map((r) => (
                 <tr key={r.key}>
@@ -55,7 +56,7 @@ export function WaybillForm({ action, items, init, fixed, showPrice, currency, c
                       <td className="r">{fixed ? r.vatRate : <input type="number" min="0" max="100" value={r.vatRate} onChange={(e) => set(r.key, { vatRate: Number(e.target.value) })} style={{ width: 60 }} />}</td>
                     </>
                   ) : null}
-                  <td>{r.track ? <input value={r.serials} onChange={(e) => set(r.key, { serials: e.target.value })} placeholder={r.track === "SERI" ? "Seri numaraları, virgülle" : "Lot no"} style={{ width: 200 }} /> : <span className="muted small">—</span>}</td>
+                  {serials ? <td>{r.track ? <input value={r.serials} onChange={(e) => set(r.key, { serials: e.target.value })} placeholder={r.track === "SERI" ? "Seri numaraları, virgülle" : "Lot no"} style={{ width: 200 }} /> : <span className="muted small">—</span>}</td> : null}
                   <td className="c">{fixed ? null : <button type="button" className="btn sm" onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))}>Çıkar</button>}</td>
                 </tr>
               ))}
@@ -65,7 +66,7 @@ export function WaybillForm({ action, items, init, fixed, showPrice, currency, c
         {fixed ? <p className="small muted">Göndermeyeceğiniz satırın miktarını 0 yapın.</p> : <button type="button" className="btn sm" onClick={add}>Satır ekle</button>}
         {showPrice ? <p className="r"><b>Ara toplam (KDV hariç): {money(total, currency)}</b></p> : null}
       </section>
-      <div className="row-actions"><Submit className="btn primary" confirm="İrsaliye kesilecek ve stok hemen güncellenecek. Devam edilsin mi?">İrsaliyeyi kes</Submit></div>
+      <div className="row-actions"><Submit className="btn primary" confirm={confirm}>{submitLabel}</Submit></div>
     </form>
   );
 }

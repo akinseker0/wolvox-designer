@@ -8,6 +8,7 @@ import { takeDocNo, type DocType } from "./doc-counter";
 import { writeInvoiceLines } from "./invoice-lines";
 import { syncCari } from "./cari-core";
 import { applyWaybillInvoiceCore, isWaybillSource } from "./waybill-core";
+import { assertPOLines, applyPOInvoice } from "./purchaseOrder";
 
 type Tx = Prisma.TransactionClient;
 type Client = Tx | PrismaClient;
@@ -52,6 +53,9 @@ export async function postPurchaseCore(tx: Tx, id: string, o: { userId: string |
   // irsaliyeden gelen satırların stoğu irsaliyede girdi / çıktı (kaynak WB:)
   const stocked = lines.filter((l) => l.productId && !isWaybillSource(l.source));
   await applyWaybillInvoiceCore(tx, lines, 1);
+  // [MÜŞTERİ 11b.2] satın alma siparişinden gelen satırlar siparişte "geldi" sayılır
+  await assertPOLines(tx, lines, inv.customerId, inv.currency, t);
+  await applyPOInvoice(tx, lines, 1);
   if (sign && stocked.length) {
     if (!inv.warehouseId) throw new Error("Stoklu ürün için depo seçin");
     // Hareket satırla eşleşir (Wolvox BLFHKODU); birim maliyet = satırın indirimli KDV hariç tutarı / miktarı
@@ -82,6 +86,7 @@ export async function cancelPurchaseCore(tx: Tx, id: string, o: { userId: string
   if (!inv || inv.status !== "SENT" || !isPurchaseType(inv.docType)) throw new Error("Yalnız işlenmiş alış belgesi iptal edilir");
   await tx.invoice.update({ where: { id }, data: { status: "CANCELLED", cancelledAt: new Date() } });
   await applyWaybillInvoiceCore(tx, asP(inv.lines), -1);
+  await applyPOInvoice(tx, asP(inv.lines), -1);
   // Her hareket aynı birim maliyetle ters kaydedilir; böylece ortalama maliyet de iptalden önceki haline döner.
   const moves = await tx.stockMovement.findMany({ where: { refType: "Invoice", refId: id, owner: "FIRMA" }, orderBy: { createdAt: "asc" } });
   for (const m of moves) {

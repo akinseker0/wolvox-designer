@@ -20,6 +20,8 @@ import { takeDocNo, thisYear } from "@/lib/doc-counter";
 import { syncCari } from "@/lib/cari-core";
 import { assertOrderLines, applyOrderInvoice } from "@/lib/order";
 import { assertWaybillSales, applyWaybillInvoice, isWaybillSource } from "@/lib/waybill";
+import { isLinkedSource } from "@/lib/linked-source";
+import { assertProjectLines, applyProjectInvoice } from "@/lib/projectInvoice";
 
 type Tx = Prisma.TransactionClient;
 
@@ -56,7 +58,7 @@ async function assertNotInvoiced(tx: Tx | typeof db, workOrderIds: string[], sal
  *  İş emri ve satış satırları stoktan zaten düşmüştür (araç / satış deposu), onlara dokunulmaz. */
 async function invoiceStock(tx: Tx, inv: { id: string; type: InvoiceType; warehouseId: string | null; lines: Prisma.JsonValue; invoiceNo: string | null }, userId: string) {
   // iş emri, mağaza satışı ve irsaliyeden gelen satırların stoğu kendi belgesinde hareket etti
-  const own = asLines(inv.lines).filter((l) => l.productId && !(l.source ?? "").startsWith("WO:") && !(l.source ?? "").startsWith("SALE:") && !isWaybillSource(l.source));
+  const own = asLines(inv.lines).filter((l) => l.productId && !isLinkedSource(l.source) && !isWaybillSource(l.source));
   if (!own.length) return;
   const wh = inv.warehouseId ?? (await mainWarehouseId(tx));
   if (!wh) throw new UserError("Stoklu ürün için depo seçin");
@@ -120,6 +122,7 @@ export async function saveInvoiceDraft(fd: FormData) {
     const sales = iade ? [] : saleIdsOf(lines);
     if (!iade) await assertNotInvoiced(db, workOrderIds, sales, optStr(fd, "id"));
     if (!iade) await assertOrderLines(db, lines, customerId, head.currency);
+    if (!iade) await assertProjectLines(db, lines, customerId, head.currency, optStr(fd, "id"));
     await assertWaybillSales(db, lines, customerId, head.currency, type);
     const t = invTotals(lines, head);
     const { rows: _rows, ...totals } = t;
@@ -222,6 +225,8 @@ export async function issueInvoice(fd: FormData) {
       if (!iade) {
         await assertOrderLines(tx, asLines(inv.lines), customerId, inv.currency);
         await applyOrderInvoice(tx, asLines(inv.lines), 1, me.id);
+        await assertProjectLines(tx, asLines(inv.lines), customerId, inv.currency, inv.id);
+        await applyProjectInvoice(tx, inv.id, asLines(inv.lines), 1);
       }
       await assertWaybillSales(tx, asLines(inv.lines), customerId, inv.currency, inv.type);
       await applyWaybillInvoice(tx, asLines(inv.lines), 1, me.id);
@@ -272,6 +277,7 @@ export async function cancelInvoice(fd: FormData) {
       if (inv.status === "SENT" && inv.type !== "IADE") {
         await flagSources(tx, inv, "PENDING", null, me.id, `Fatura ${inv.invoiceNo} iptal edildi; yeniden faturalanacak`);
         await applyOrderInvoice(tx, asLines(inv.lines), -1, me.id);
+        await applyProjectInvoice(tx, inv.id, asLines(inv.lines), -1);
       }
       if (inv.status === "SENT") await applyWaybillInvoice(tx, asLines(inv.lines), -1, me.id);
       await reverseInvoiceStock(tx, inv.id, inv.invoiceNo, me.id);

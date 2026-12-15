@@ -8,6 +8,7 @@ import { UserError } from "./action";
 import { taxDefs } from "./taxCodes";
 import { CURRENCIES, rateOf, allRates } from "./fx";
 import { asLines, type ILine } from "./invoice";
+import { isLinkedSource } from "./linked-source";
 
 export const INCOTERMS = ["EXW", "FCA", "FAS", "FOB", "CFR", "CIF", "CPT", "CIP", "DAP", "DPU", "DDP"] as const;
 /** UBL TransportModeCode (UN/ECE 19): 1 deniz, 2 demiryolu, 3 karayolu, 4 hava, 5 posta. */
@@ -70,7 +71,7 @@ export async function readInvHeader(fd: FormData, lines: ILine[], opts: { counte
   if (!(CURRENCIES as readonly string[]).includes(currency)) throw new UserError("Para birimini seçin");
   let fxRate: number | null = null;
   if (currency !== "TRY") {
-    if (lines.some((l) => (l.source ?? "").startsWith("WO:") || (l.source ?? "").startsWith("SALE:"))) throw new UserError("İş emri ve satış satırları TL faturalanır; dövizli fatura için bu satırları çıkarın");
+    if (lines.some((l) => isLinkedSource(l.source))) throw new UserError("İş emri, satış ve proje satırları TL faturalanır; dövizli fatura için bu satırları çıkarın");
     fxRate = Number(str(fd, "fxRate").replace(",", ".")) || (await rateOf(currency)) || 0;
     if (!(fxRate > 0) || fxRate > 100000) throw new UserError(`${currency} kurunu yazın (Ayarlar > Kurlar'da kur yok)`);
   }

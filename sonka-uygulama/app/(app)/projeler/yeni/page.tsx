@@ -11,6 +11,7 @@ export default async function YeniProje({ searchParams }: { searchParams: Promis
   await requirePerm("projects.manage");
   const sp = await searchParams;
   const c = sp.customerId ? await db.customer.findFirst({ where: { id: sp.customerId, deletedAt: null } }) : null;
+  const users = c ? await db.user.findMany({ where: { isActive: true }, select: { id: true, name: true }, orderBy: { name: "asc" } }) : [];
   return (
     <>
       <PageHead title="Yeni proje" sub="Ana müşteriyi seçin; ürün, işçilik, masraf ve tahsilat proje sayfasından eklenir."><Link className="btn" href="/projeler">Listeye dön</Link></PageHead>
@@ -27,6 +28,9 @@ export default async function YeniProje({ searchParams }: { searchParams: Promis
           <form action={createProject} className="form-grid">
             <input type="hidden" name="customerId" value={c.id} />
             <label className="f wide">Proje adı<input name="name" placeholder="Ör. Antalya otel tesisat işi" required /></label>
+            <label className="f">Proje kodu<input name="code" maxLength={30} placeholder="Boşsa sıradaki numara verilir" /></label>
+            <label className="f">Sorumlu<select name="managerId" defaultValue=""><option value="">Seçilmedi</option>{users.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</select></label>
+            <label className="f">Sözleşme bedeli (₺, KDV dahil)<input type="number" name="contractAmount" step="0.01" min="0" /></label>
             <label className="f">Başlangıç tarihi<input type="date" name="startDate" defaultValue={isoDate(new Date())} required /></label>
             <label className="f">Bitiş tarihi<input type="date" name="endDate" /></label>
             <label className="f wide">Proje detayları<textarea name="description" rows={4} placeholder="Yapılacak işler, adres, yetkili kişi, notlar…" /></label>

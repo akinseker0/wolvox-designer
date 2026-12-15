@@ -97,6 +97,7 @@ model User {
   id                   String              @id @default(cuid())
   branchId             String?
   branch               Branch?             @relation(fields: [branchId], references: [id])
+  managedProjects      Project[]           @relation("ProjectManager") // [MÜŞTERİ 11a.2]
   roleId               String
   role                 Role                @relation(fields: [roleId], references: [id])
   partnerId            String? // Partner rolündeki kullanıcı hangi partner firmaya bağlı
@@ -165,6 +166,7 @@ model Customer {
   id               String                @id @default(cuid())
   customerNo       Int?                  @unique // müşteri no; kartta boş ("—") olabilir
   name             String // ad soyad / unvan
+  purchaseOrders   PurchaseOrder[]       @relation("PurchaseOrderSupplier") // [MÜŞTERİ 11b.2]
   isCompany        Boolean               @default(false) // [KOD]
   partnerId        String? // null = kendi firmamızın müşterisi; dolu = partner müşterisi
   partner          Partner?              @relation(fields: [partnerId], references: [id])
@@ -382,16 +384,16 @@ enum GeoSource {
 }
 
 model CustomerDevice {
-  id         String      @id @default(cuid())
-  customerId String
-  customer   Customer    @relation(fields: [customerId], references: [id], onDelete: Cascade)
-  addressId  String? // nakilde yeni adrese taşınır
-  productId  String? // katalogdan seçildiyse
-  label      String // [KOD] cihaz adı (yeni müşteri formunda deviceName); serbest yazılabilir
-  serialNo   String? // elle veya "Otomatik üret"
-  saleId     String? // mağaza satışından otomatik eklendiyse
-  createdAt  DateTime    @default(now())
-  workOrders WorkOrder[] // [KOPYA]
+  id                String                      @id @default(cuid())
+  customerId        String
+  customer          Customer                    @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  addressId         String? // nakilde yeni adrese taşınır
+  productId         String? // katalogdan seçildiyse
+  label             String // [KOD] cihaz adı (yeni müşteri formunda deviceName); serbest yazılabilir
+  serialNo          String? // elle veya "Otomatik üret"
+  saleId            String? // mağaza satışından otomatik eklendiyse
+  createdAt         DateTime                    @default(now())
+  workOrders        WorkOrder[] // [KOPYA]
   // [MÜŞTERİ 10a] cihaz / su arıtma sistemi kartı (Wolvox CARI_SERVIS: MARKASI, MODELI; SERVIS_SERINO.GARANTI_TARIHI)
   kind              String                      @default("CIHAZ") // CIHAZ | ARITMA (su arıtma sistemi)
   brand             String?
@@ -601,75 +603,75 @@ enum InvoiceFlag {
 }
 
 model WorkOrder {
-  id                 String              @id @default(cuid())
-  orderNo            Int                 @unique // YYYY + 4 hane sıra (ör. 20260001)
-  customerId         String
-  customer           Customer            @relation(fields: [customerId], references: [id])
-  partnerId          String? // müşteri partner müşterisiyse kopyalanır → partner işi
-  partner            Partner?            @relation(fields: [partnerId], references: [id]) // [KOPYA]
-  addressId          String?
-  address            CustomerAddress?    @relation("WoAddress", fields: [addressId], references: [id]) // [KOPYA]
-  addressSnapshot    Json? // iş açıldığı andaki adres (adres silinse de görünür)
-  targetAddressId    String? // [KOD] nakil/devir: yeni montaj adresi
-  customerDeviceId   String? // [KOD]
-  customerDevice     CustomerDevice?     @relation(fields: [customerDeviceId], references: [id]) // [KOPYA]
-  serviceId          String
-  service            Service             @relation(fields: [serviceId], references: [id])
-  technicianId       String? // null = Merkez havuzu
-  technician         User?               @relation("WoTechnician", fields: [technicianId], references: [id]) // [KOPYA]
-  sellerId           String? // [KOD] iş başına prim alacak satıcı
-  seller             User?               @relation("WoSeller", fields: [sellerId], references: [id]) // [KOPYA]
-  createdById        String
-  createdBy          User                @relation("WoCreatedBy", fields: [createdById], references: [id]) // [KOPYA]
-  status             WorkOrderStatus     @default(CENTER)
-  scheduledAt        DateTime? // [KOD] planlanan tarih
-  description        String?
-  notes              String? // [KOD] düzenleme formunda notes
-  totalAmount        Decimal             @default(0) @db.Decimal(14, 2) // kalemlerin toplamı
-  invoiceStatus      InvoiceFlag         @default(NONE) // [KOD] etiket haritası NONE|PENDING|SENT|ISSUED; setInvoiceRequired ile PENDING
-  externalInvoiceNo  String?
-  rental             RentalContract?     @relation(fields: [rentalId], references: [id])
-  saleId             String? // mağaza satışından açılan montaj işi
-  rentalId           String? // kiralama sözleşmesinden açılan bakım işi
-  reminderId         String? // periyodik bakımdan dönüşen iş
-  doneAt             DateTime? // teknisyen "İşi bitir"
-  completedAt        DateTime? // yetkili hakediş tanımlayıp tamamladı (kilit)
-  cancelReason       String?
-  gpsLat             Float? // [KOD] işi bitirirken konum
-  gpsLng             Float? // [KOD]
-  items              WorkOrderItem[]
-  photos             WorkOrderPhoto[]
-  payments           Payment[]
-  earnings           Earning[]
-  history            WorkOrderEvent[]
-  createdAt          DateTime            @default(now())
-  gpsAccuracy        Float? // [KOD]
-  closeNote          String? // [KOD] completeWorkOrder
-  statusNote         String? // [KOD] setWorkOrderStatus (erteleme/iptal nedeni)
-  paymentPromiseDate DateTime? // [KOD] setPaymentPromise
-  layout             String? // [KOD] setWorkOrderLayout (klasik/yeni görünüm)
+  id                    String               @id @default(cuid())
+  orderNo               Int                  @unique // YYYY + 4 hane sıra (ör. 20260001)
+  customerId            String
+  customer              Customer             @relation(fields: [customerId], references: [id])
+  partnerId             String? // müşteri partner müşterisiyse kopyalanır → partner işi
+  partner               Partner?             @relation(fields: [partnerId], references: [id]) // [KOPYA]
+  addressId             String?
+  address               CustomerAddress?     @relation("WoAddress", fields: [addressId], references: [id]) // [KOPYA]
+  addressSnapshot       Json? // iş açıldığı andaki adres (adres silinse de görünür)
+  targetAddressId       String? // [KOD] nakil/devir: yeni montaj adresi
+  customerDeviceId      String? // [KOD]
+  customerDevice        CustomerDevice?      @relation(fields: [customerDeviceId], references: [id]) // [KOPYA]
+  serviceId             String
+  service               Service              @relation(fields: [serviceId], references: [id])
+  technicianId          String? // null = Merkez havuzu
+  technician            User?                @relation("WoTechnician", fields: [technicianId], references: [id]) // [KOPYA]
+  sellerId              String? // [KOD] iş başına prim alacak satıcı
+  seller                User?                @relation("WoSeller", fields: [sellerId], references: [id]) // [KOPYA]
+  createdById           String
+  createdBy             User                 @relation("WoCreatedBy", fields: [createdById], references: [id]) // [KOPYA]
+  status                WorkOrderStatus      @default(CENTER)
+  scheduledAt           DateTime? // [KOD] planlanan tarih
+  description           String?
+  notes                 String? // [KOD] düzenleme formunda notes
+  totalAmount           Decimal              @default(0) @db.Decimal(14, 2) // kalemlerin toplamı
+  invoiceStatus         InvoiceFlag          @default(NONE) // [KOD] etiket haritası NONE|PENDING|SENT|ISSUED; setInvoiceRequired ile PENDING
+  externalInvoiceNo     String?
+  rental                RentalContract?      @relation(fields: [rentalId], references: [id])
+  saleId                String? // mağaza satışından açılan montaj işi
+  rentalId              String? // kiralama sözleşmesinden açılan bakım işi
+  reminderId            String? // periyodik bakımdan dönüşen iş
+  doneAt                DateTime? // teknisyen "İşi bitir"
+  completedAt           DateTime? // yetkili hakediş tanımlayıp tamamladı (kilit)
+  cancelReason          String?
+  gpsLat                Float? // [KOD] işi bitirirken konum
+  gpsLng                Float? // [KOD]
+  items                 WorkOrderItem[]
+  photos                WorkOrderPhoto[]
+  payments              Payment[]
+  earnings              Earning[]
+  history               WorkOrderEvent[]
+  createdAt             DateTime             @default(now())
+  gpsAccuracy           Float? // [KOD]
+  closeNote             String? // [KOD] completeWorkOrder
+  statusNote            String? // [KOD] setWorkOrderStatus (erteleme/iptal nedeni)
+  paymentPromiseDate    DateTime? // [KOD] setPaymentPromise
+  layout                String? // [KOD] setWorkOrderLayout (klasik/yeni görünüm)
   // Ücret/pay alanları [KOD] updateWorkOrderFees: feeServiceId, feeAmount, feeName, companyShare (partner firma payı), sellerFee
-  feeServiceId       String?
-  feeAmount          Decimal?            @db.Decimal(14, 2)
-  feeName            String?
-  companyShare       Decimal?            @db.Decimal(14, 2)
-  sellerFee          Decimal?            @db.Decimal(14, 2)
-  remainderMethod    PaymentMethod? // [KOPYA] [KOD alan adı] İşi bitirirken kalan tutarın ödeme şekli (TRANSFER|CARD|OPEN)
-  partnerCollectedAt DateTime? // [KOPYA] markPartnerCollected
-  collectorId        String? // [KOPYA] Alacaklar: kalanı tahsil etmeye giden teknisyen (iş kapalıyken); tamamı alınınca boşalır
+  feeServiceId          String?
+  feeAmount             Decimal?             @db.Decimal(14, 2)
+  feeName               String?
+  companyShare          Decimal?             @db.Decimal(14, 2)
+  sellerFee             Decimal?             @db.Decimal(14, 2)
+  remainderMethod       PaymentMethod? // [KOPYA] [KOD alan adı] İşi bitirirken kalan tutarın ödeme şekli (TRANSFER|CARD|OPEN)
+  partnerCollectedAt    DateTime? // [KOPYA] markPartnerCollected
+  collectorId           String? // [KOPYA] Alacaklar: kalanı tahsil etmeye giden teknisyen (iş kapalıyken); tamamı alınınca boşalır
   // [WOLVOX] SERVIS atölye alanları: GELIS_TARIHI/PERSONEL/MUSTERI, TESLIM_TARIHI/PERSONEL/MUSTERI, MUSTERI_ARIZA, EK_PARCALAR, GARANTI_DURUMU
-  receivedAt         DateTime? // cihazın servise geldiği an
-  receivedById       String? // cihazı teslim alan personel
-  receivedBy         User?               @relation("WoReceivedBy", fields: [receivedById], references: [id])
-  receivedFrom       String? // cihazı getiren kişi
-  deliveredAt        DateTime? // cihazın müşteriye teslim edildiği an
-  deliveredById      String? // teslim eden personel
-  deliveredBy        User?               @relation("WoDeliveredBy", fields: [deliveredById], references: [id])
-  deliveredTo        String? // teslim alan kişi
-  faultText          String? // müşterinin bildirdiği arıza
-  accessories        String? // cihazla gelen ek parçalar (kablo, kutu...)
-  underWarranty      Boolean             @default(false) // Wolvox GARANTI_DURUMU sayısal; değerlerin anlamı doğrulanmadı, burada evet / hayır
-  externals          WorkOrderExternal[]
+  receivedAt            DateTime? // cihazın servise geldiği an
+  receivedById          String? // cihazı teslim alan personel
+  receivedBy            User?                @relation("WoReceivedBy", fields: [receivedById], references: [id])
+  receivedFrom          String? // cihazı getiren kişi
+  deliveredAt           DateTime? // cihazın müşteriye teslim edildiği an
+  deliveredById         String? // teslim eden personel
+  deliveredBy           User?                @relation("WoDeliveredBy", fields: [deliveredById], references: [id])
+  deliveredTo           String? // teslim alan kişi
+  faultText             String? // müşterinin bildirdiği arıza
+  accessories           String? // cihazla gelen ek parçalar (kablo, kutu...)
+  underWarranty         Boolean              @default(false) // Wolvox GARANTI_DURUMU sayısal; değerlerin anlamı doğrulanmadı, burada evet / hayır
+  externals             WorkOrderExternal[]
   // [MÜŞTERİ 10b] talep türü, öncelik (Wolvox TEKNIKDESTEK.ONCELIK), saatli randevu, başlama (SERVIS_FIS_ISLEMLERI.BSL_TARIHI), tespit, imza
   requestType           String               @default("TALEP") // TALEP | ARIZA | SIKAYET | BAKIM | KURULUM
   priority              WoPriority           @default(NORMAL)
@@ -685,7 +687,6 @@ model WorkOrder {
 
   @@index([priority])
   @@index([appointmentAt])
-
   @@index([receivedAt])
 }
 
@@ -1337,6 +1338,8 @@ model Quote {
   generalDiscount  Decimal      @default(0) @db.Decimal(14, 2)
   notes            String? // PDF altı notlar ve koşullar
   status           QuoteStatus  @default(DRAFT)
+  projectId        String? // [MÜŞTERİ 11b.1]
+  project          Project?     @relation(fields: [projectId], references: [id], onDelete: SetNull)
   lines            QuoteLine[]
   createdById      String? // [KOPYA]
   sentAt           DateTime? // [KOPYA] ilk e-posta gönderimi
@@ -1557,20 +1560,87 @@ enum ProjectItemType {
 }
 
 model Project {
-  id          String              @id @default(cuid())
-  customerId  String
-  customer    Customer            @relation(fields: [customerId], references: [id])
-  name        String
-  startDate   DateTime
-  endDate     DateTime?
-  description String? // [KOD]
-  status      ProjectStatus       @default(DEVAM)
-  code        String?             @unique // [KOPYA] proje kodu (ör. SNK-01)
-  createdById String? // [KOPYA]
-  createdAt   DateTime            @default(now()) // [KOPYA]
-  items       ProjectItem[]
-  collections ProjectCollection[]
-  waybills    Waybill[]
+  id             String                @id @default(cuid())
+  customerId     String
+  customer       Customer              @relation(fields: [customerId], references: [id])
+  name           String
+  startDate      DateTime
+  endDate        DateTime?
+  description    String? // [KOD]
+  status         ProjectStatus         @default(DEVAM)
+  code           String?               @unique // [KOPYA] proje kodu (ör. SNK-01); boşsa sayaçtan (PRJ)
+  createdById    String? // [KOPYA]
+  createdAt      DateTime              @default(now()) // [KOPYA]
+  items          ProjectItem[]
+  collections    ProjectCollection[]
+  waybills       Waybill[]
+  // [MÜŞTERİ 11a] sorumlu, sözleşme bedeli (KDV dahil), bütçe, aşamalar, hakedişler; bağlı belgeler
+  managerId      String?
+  manager        User?                 @relation("ProjectManager", fields: [managerId], references: [id])
+  contractAmount Decimal               @default(0) @db.Decimal(14, 2)
+  budgetLines    ProjectBudgetLine[]
+  phases         ProjectPhase[]
+  progressBills  ProjectProgressBill[]
+  quotes         Quote[]
+  productions    Production[]
+  purchaseOrders PurchaseOrder[]
+}
+
+/// [MÜŞTERİ 11a.7] Proje bütçesi: gider türüne göre planlanan tutar
+model ProjectBudgetLine {
+  id        String   @id @default(cuid())
+  projectId String
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  category  String // MALZEME | ISCILIK | MONTAJ | NAKLIYE | TASERON | DIGER
+  amount    Decimal  @db.Decimal(14, 2)
+  note      String?
+  createdAt DateTime @default(now())
+
+  @@index([projectId])
+}
+
+/// [MÜŞTERİ 11a.8] Proje aşaması
+model ProjectPhase {
+  id           String        @id @default(cuid())
+  projectId    String
+  project      Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  name         String
+  sort         Int           @default(0)
+  plannedStart DateTime?
+  plannedEnd   DateTime?
+  actualStart  DateTime?
+  actualEnd    DateTime?
+  status       String        @default("BEKLIYOR") // BEKLIYOR | DEVAM | TAMAM
+  percent      Int           @default(0)
+  note         String?
+  items        ProjectItem[]
+
+  @@index([projectId])
+}
+
+/// [MÜŞTERİ 11b.10] Proje hakedişi (teknisyen hakedişi Earning ile karışmasın). Cariye yazmaz: borç proje kalemlerinden doğar,
+/// hakediş dönemin yapılan işini, avans mahsubunu ve teminat kesintisini belgeler; tahsilatı ProjectCollection (HAKEDIS) ile bağlanır.
+model ProjectProgressBill {
+  id               String              @id @default(cuid())
+  billNo           String              @unique // HK00001
+  projectId        String
+  project          Project             @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  date             DateTime
+  periodStart      DateTime?
+  periodEnd        DateTime?
+  percent          Decimal?            @db.Decimal(6, 2) // sözleşme bedelinin yüzdesi (bilgi)
+  workAmount       Decimal             @db.Decimal(14, 2) // bu dönem yapılan iş (KDV dahil)
+  advanceDeduction Decimal             @default(0) @db.Decimal(14, 2) // avans mahsubu
+  retention        Decimal             @default(0) @db.Decimal(14, 2) // teminat kesintisi
+  otherDeduction   Decimal             @default(0) @db.Decimal(14, 2)
+  status           String              @default("TASLAK") // TASLAK | ONAYLI | IPTAL
+  invoiceId        String?
+  note             String?
+  createdById      String?
+  createdAt        DateTime            @default(now())
+  collections      ProjectCollection[]
+
+  @@index([projectId])
 }
 
 model ProjectItem {
@@ -1593,19 +1663,25 @@ model ProjectItem {
   paidFromBankId    String? // [KOPYA] "Nereden ödendi?" banka ise
   createdById       String? // [KOPYA]
   createdAt         DateTime        @default(now()) // [KOPYA]
+  phaseId           String? // [MÜŞTERİ 11a.8]
+  phase             ProjectPhase?   @relation(fields: [phaseId], references: [id], onDelete: SetNull)
+  expenseType       String? // [MÜŞTERİ 11b.6-8] masraf / taşeron türü: MALZEME | ISCILIK | MONTAJ | NAKLIYE | DIGER
 }
 
 model ProjectCollection {
-  id            String   @id @default(cuid())
-  projectId     String
-  project       Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  amount        Decimal  @db.Decimal(14, 2)
-  date          DateTime
-  cashboxId     String? // [KOPYA] "Nereye girdi?" kasa ya da banka
-  bankAccountId String? // [KOPYA]
-  note          String?
-  createdById   String? // [KOPYA]
-  createdAt     DateTime @default(now()) // [KOPYA]
+  id             String               @id @default(cuid())
+  projectId      String
+  project        Project              @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  amount         Decimal              @db.Decimal(14, 2)
+  date           DateTime
+  cashboxId      String? // [KOPYA] "Nereye girdi?" kasa ya da banka
+  bankAccountId  String? // [KOPYA]
+  note           String?
+  createdById    String? // [KOPYA]
+  createdAt      DateTime             @default(now()) // [KOPYA]
+  type           String               @default("DIGER") // [MÜŞTERİ 11b.11] AVANS | HAKEDIS | DIGER
+  progressBillId String?
+  progressBill   ProjectProgressBill? @relation(fields: [progressBillId], references: [id], onDelete: SetNull)
 }
 
 // ───────────────────────── Periyodik bakım, görev, potansiyel ─────────────────────────
@@ -1631,9 +1707,9 @@ model MaintenanceReminder {
   convertedWorkOrderId String?
   lastSmsAt            DateTime?
   deviceId             String? // [MÜŞTERİ 10b.24] cihaza bağlı hatırlatma
-  device               CustomerDevice?      @relation(fields: [deviceId], references: [id], onDelete: SetNull)
+  device               CustomerDevice?       @relation(fields: [deviceId], references: [id], onDelete: SetNull)
   contractId           String? // bakım sözleşmesinden
-  contract             MaintenanceContract? @relation(fields: [contractId], references: [id], onDelete: SetNull)
+  contract             MaintenanceContract?  @relation(fields: [contractId], references: [id], onDelete: SetNull)
   callNotes            MaintenanceCallNote[]
   createdAt            DateTime              @default(now()) // [KOPYA]
 }
@@ -2269,6 +2345,8 @@ model Production {
   cancelNote       String?
   lines            ProductionLine[]
   salesOrderLineId String? // [MÜŞTERİ 8c.4] siparişe bağlı üretim (Wolvox SIPARISHR_URETIM_DETAY)
+  projectId        String? // [MÜŞTERİ 11b.3]
+  project          Project?         @relation(fields: [projectId], references: [id], onDelete: SetNull)
 
   @@index([date])
   @@index([productId])
@@ -2669,4 +2747,44 @@ model MaintenanceContractDevice {
   device     CustomerDevice      @relation(fields: [deviceId], references: [id], onDelete: Cascade)
 
   @@unique([contractId, deviceId])
+}
+
+/// [MÜŞTERİ 11b.2] Satın alma siparişi (Wolvox SIPARIS / SIPARISHR, alış türü). Alış faturasına dönüşür: fatura satırı kaynağı "PO:<satırId>",
+/// faturalanan miktar satırda receivedQty; fatura iptalinde geri döner. Stok alış faturasıyla girer.
+model PurchaseOrder {
+  id           String              @id @default(cuid())
+  docNo        String              @unique // SAS00001
+  supplierId   String
+  supplier     Customer            @relation("PurchaseOrderSupplier", fields: [supplierId], references: [id])
+  date         DateTime
+  deliveryDate DateTime?
+  warehouseId  String?
+  projectId    String?
+  project      Project?            @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  status       String              @default("ACIK") // ACIK | KISMI | TAMAM | IPTAL
+  note         String?
+  cancelReason String?
+  createdById  String?
+  createdAt    DateTime            @default(now())
+  lines        PurchaseOrderLine[]
+
+  @@index([supplierId])
+  @@index([projectId])
+}
+
+model PurchaseOrderLine {
+  id          String        @id @default(cuid())
+  orderId     String
+  order       PurchaseOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  sort        Int           @default(0)
+  productId   String?
+  name        String
+  unit        String?
+  quantity    Decimal       @db.Decimal(14, 3)
+  unitPrice   Decimal       @db.Decimal(14, 4) // KDV hariç
+  vatRate     Int           @default(20)
+  discountPct Decimal       @default(0) @db.Decimal(6, 2)
+  receivedQty Decimal       @default(0) @db.Decimal(14, 3) // alış faturasıyla gelen
+
+  @@index([orderId])
 }

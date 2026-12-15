@@ -9,6 +9,7 @@ import { saveQuote, deleteQuoteTemplate } from "@/app/actions/quotes";
 import { pickItems, quoteDefaults, docFormRefs, quoteInclude, quoteToInit } from "@/lib/quoteData";
 import type { QLine } from "@/lib/quoteCalc";
 import { QuoteForm, type DocInit } from "../quote-form";
+import { projectChoices } from "@/lib/project";
 
 export default async function YeniTeklif({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   await requirePerm("quotes.manage");
@@ -21,8 +22,8 @@ export default async function YeniTeklif({ searchParams }: { searchParams: Promi
   ]);
   const custId = sp.customerId ?? (sp.elle ? undefined : src?.customerId ?? undefined);
   const c = custId ? await db.customer.findFirst({ where: { id: custId, deletedAt: null } }) : null;
-  const items = await pickItems(c?.id);
-  const keep: Record<string, string> = { ...(sp.sablon ? { sablon: sp.sablon } : {}), ...(sp.kopya ? { kopya: sp.kopya } : {}) };
+  const [items, projects] = await Promise.all([pickItems(c?.id), projectChoices(c?.id, sp.proje)]);
+  const keep: Record<string, string> = { ...(sp.sablon ? { sablon: sp.sablon } : {}), ...(sp.kopya ? { kopya: sp.kopya } : {}), ...(sp.proje ? { proje: sp.proje } : {}) };
   const path = `/teklifler/yeni${Object.keys(keep).length ? "?" + new URLSearchParams(keep) : ""}`;
   const base: DocInit = { subject: "", validUntil: def.validUntil, incl: true, status: "DRAFT", notes: def.notes, generalDiscount: 0, manual: null, lines: [],
     currency: "TRY", fxRate: null, paymentTerms: def.paymentTerms, deliveryTerms: def.deliveryTerms, warrantyTerms: def.warrantyTerms, showImages: false };
@@ -54,7 +55,7 @@ export default async function YeniTeklif({ searchParams }: { searchParams: Promi
         action={saveQuote} items={items} vatRates={refs.vatRates} rates={refs.rates}
         customer={c ? { id: c.id, name: c.name, info: [c.customerNo ? `No ${c.customerNo}` : "", showPhone(c.phone)].filter(Boolean).join(" · ") } : null}
         picker={c ? <Link className="btn sm" href={`${path}${path.includes("?") ? "&" : "?"}elle=1`}>Müşteriyi değiştir</Link> : <CustomerPick path="/teklifler/yeni" q={sp.mq} keep={{ ...keep, elle: "1" }} />}
-        init={init}
+        init={{ ...init, projectId: sp.proje ?? init.projectId ?? null }} projects={projects}
       />
     </>
   );

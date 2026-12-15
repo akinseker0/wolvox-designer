@@ -194,6 +194,11 @@
 /projeler
 /projeler?durum=DEVAM
 /projeler/yeni
+/projeler/rapor
+/projeler/rapor?durum=DEVAM
+/projeler/rapor/excel
+/fatura/yeni?proje=:project
+/satin-alma/yeni?proje=:project
 /projeler/:project
 /projeler/:project?ekle=EXPENSE
 /projeler/:project?ekle=PRODUCT_USE
@@ -281,3 +286,9 @@
 /is-emirleri/geciken
 /is-emirleri/yeni?customerId=:customer&tur=ARIZA
 /musteriler/cihaz/yok
+
+/satin-alma
+/satin-alma?durum=ACIK
+/satin-alma/yeni
+/satin-alma/yok
+/satin-alma/:po

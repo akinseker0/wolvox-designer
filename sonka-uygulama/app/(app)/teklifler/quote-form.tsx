@@ -13,15 +13,16 @@ export type DocInit = {
   currency: string; fxRate: number | null; paymentTerms: string; deliveryTerms: string; warrantyTerms: string; showImages: boolean;
   // sipariş
   deliveryDate?: string; warehouseId?: string | null; shipAddress?: string; quoteId?: string | null; date?: string;
+  projectId?: string | null; // [MÜŞTERİ 11b.1]
 };
 
 let seq = 1;
 
 /** Teklif ve satış siparişi formu (aynı satır / toplam hesabı: lib/quoteCalc.ts). */
-export function QuoteForm({ action, items, init, customer, picker, vatRates, rates, mode = "quote", warehouses = [], addresses = [] }: {
+export function QuoteForm({ action, items, init, customer, picker, vatRates, rates, mode = "quote", warehouses = [], addresses = [], projects = [] }: {
   action: (fd: FormData) => void; items: PickItem[]; customer: { id: string; name: string; info: string } | null; picker: React.ReactNode;
   init: DocInit; vatRates: number[]; rates: Record<string, number>; mode?: "quote" | "order";
-  warehouses?: { id: string; name: string }[]; addresses?: string[];
+  warehouses?: { id: string; name: string }[]; addresses?: string[]; projects?: { id: string; name: string }[];
 }) {
   const order = mode === "order";
   const [incl, setIncl] = useState(init.incl);
@@ -110,6 +111,7 @@ export function QuoteForm({ action, items, init, customer, picker, vatRates, rat
               <label className="f">Durum<select name="status" defaultValue={init.status}>{Object.entries(QUOTE_STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
             </>
           )}
+          {projects.length ? <label className="f">Proje<select name="projectId" defaultValue={init.projectId ?? ""}><option value="">Projeye bağlı değil</option>{projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label> : null}
           <div className="f">Fiyatlar
             <span className="seg">
               <button type="button" className={incl ? "on" : ""} onClick={() => setIncl(true)}>KDV dahil</button>

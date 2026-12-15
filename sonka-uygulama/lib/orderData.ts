@@ -18,7 +18,7 @@ export function orderToInit(o: FullOrder): DocInit {
     id: o.id, subject: "", validUntil: "", incl: o.pricesIncludeVat, status: "", notes: o.note ?? "", generalDiscount: n(o.generalDiscount), manual: null,
     lines: o.lines.map((l) => ({ productId: l.productId, name: l.name, description: l.description, quantity: n(l.quantity), unit: l.unit, unitPrice: n(l.unitPrice), vatRate: l.vatRate, discountPct: n(l.discountPct), label: l.productId ? l.name : "Özel satır" })),
     currency: o.currency, fxRate: o.fxRate == null ? null : n(o.fxRate), paymentTerms: o.paymentTerms ?? "", deliveryTerms: o.deliveryTerms ?? "", warrantyTerms: "", showImages: false,
-    date: isoDate(o.date), deliveryDate: o.deliveryDate ? isoDate(o.deliveryDate) : "", warehouseId: o.warehouseId, shipAddress: o.shipAddress ?? "", quoteId: o.quoteId,
+    date: isoDate(o.date), deliveryDate: o.deliveryDate ? isoDate(o.deliveryDate) : "", warehouseId: o.warehouseId, shipAddress: o.shipAddress ?? "", quoteId: o.quoteId, projectId: o.projectId,
   };
 }
 

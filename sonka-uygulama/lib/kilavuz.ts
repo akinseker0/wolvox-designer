@@ -281,16 +281,33 @@ export const GUIDE: GuideTopic[] = [
     ],
   },
   {
-    slug: "projeler", title: "Projeler", summary: "Proje kalemleri, tahsilat ve kâr", perms: ["projects.manage"], routes: ["/projeler"],
+    slug: "projeler", title: "Projeler", summary: "Proje kalemleri, bütçe, aşama, hakediş, tahsilat ve kâr", perms: ["projects.manage"], routes: ["/projeler"],
     sections: [
       { id: "yeni", title: "Proje açma", text: [
-        "Projeler > Yeni proje: ana müşteri, proje adı, başlangıç ve bitiş tarihi girilir.",
+        "Projeler > Yeni proje: ana müşteri, proje adı, kodu (boşsa sıradaki PRJ numarası), sorumlu, sözleşme bedeli, başlangıç ve bitiş tarihi girilir.",
       ] },
       { id: "kalem", title: "Kalemler", text: [
-        "- Satılan ürün: seçilen depodan düşer, gelir yazılır.",
-        "- Kullanılan ürün: ücretsiz, stoktan düşer.",
-        "- İşçilik, masraf ve taşeron: gider olarak yazılır.",
-        "Kâr = gelir − gider; kalan alacak = gelir − tahsilat.",
+        "- Satılan ürün: seçilen depodan düşer, gelir yazılır. Projeye ayrılmış stok varsa önce ondan düşer.",
+        "- Kullanılan ürün: ücretsiz, stoktan düşer; alış fiyatı malzeme gideri olur.",
+        "- İşçilik geliri: müşteriye yazılan işçilik.",
+        "- Masraf ve taşeron: gider olarak yazılır; türü (işçilik, montaj, nakliye, malzeme, diğer) seçilir.",
+        "Her kalem bir aşamaya bağlanabilir. Kâr = gelir − gider; kalan alacak = gelir − tahsilat.",
+      ] },
+      { id: "butce", title: "Bütçe ve aşamalar", text: [
+        "Bütçe kartında gider türü başına planlanan tutar girilir; gerçekleşen gider ve fark yan yana görünür.",
+        "Aşamalar (keşif, malzeme, montaj, devreye alma gibi) plan ve gerçek tarihleriyle, durum ve tamamlanma yüzdesiyle tutulur. Aşama tamamlandı yapılınca yüzde 100 olur.",
+      ] },
+      { id: "hakedis", title: "Hakediş, avans ve tahsilat", text: [
+        "Hakediş: dönemde yapılan iş (tutar ya da sözleşmenin yüzdesi), avans mahsubu, teminat ve diğer kesinti girilir; net tutar hesaplanır. Taslak hakediş onaylanınca faturası kesilebilir.",
+        "Hakediş cariye yazmaz; müşterinin borcu proje kalemlerinden doğar. Tahsilat türü avans, hakediş ya da diğer seçilir; avans bakiyesi = alınan avans − onaylı hakedişlerdeki mahsup.",
+      ] },
+      { id: "belge", title: "Projeden fatura ve bağlı belgeler", text: [
+        "\"Fatura kes\" faturalanmamış ürün ve işçilik kalemlerini satış faturasına getirir; hakedişte \"Fatura kes\" hakediş net tutarını getirir. Bu satırlar cariye ikinci kez yazılmaz ve stoğu tekrar düşmez. Faturalanmış kalem silinemez.",
+        "Teklif, satış siparişi, üretim fişi, satın alma siparişi ve masraf faturası projeye bağlanabilir; hepsi proje sayfasındaki \"Bağlı belgeler\"de listelenir. Projeye bağlanan masraf faturaları ve gelir-gider defterindeki proje giderleri maliyete eklenir.",
+        "Proje tamamlandı ya da iptal yapılınca projeye ayrılıp kullanılmayan stok serbest kalır. Proje dokümanları (sözleşme, çizim, fotoğraf) sayfanın altından yüklenir.",
+      ] },
+      { id: "rapor", title: "Proje raporu", text: [
+        "Projeler > Proje raporu: her projenin gider türüne göre maliyeti, bütçe kalanı, geliri, kârı, tahsilatı, kalan alacağı ve avans bakiyesi. Excel düğmesiyle indirilir.",
       ] },
     ],
   },
@@ -389,6 +406,11 @@ export const GUIDE: GuideTopic[] = [
         "Tedarikçiden gelen alış, alış iade ve masraf faturaları Fatura > Alış / masraf sekmesinden elle girilir. Önce cari seçilir, sonra satırlar yazılır ve taslak kaydedilir.",
         "\"İşle\" ile belge no Ayarlar > Belge numaraları'ndaki AF / AI / MF sayacından verilir. Alış faturası stoklu ürünleri seçilen depoya sokar ve carinin hesabına alacak yazar; alış iade depodan çıkarır ve borç yazar; masraf faturası stoğa dokunmaz.",
         "Alış faturasında isterseniz ürün kartındaki alış fiyatı faturadaki indirimli fiyatla güncellenir. İptal, stok hareketlerini ters kayıtla geri alır ve cari satırını siler.",
+      ] },
+      { id: "satinalma", title: "Satın alma siparişi", text: [
+        "Fatura > Satın alma siparişleri > Yeni: tedarikçi, depo, teslim tarihi, isterseniz proje ve satırlar (KDV hariç birim fiyat) girilir; SAS sayacından numara alır. Sipariş stoğa ve cariye dokunmaz.",
+        "Gelen mal için sipariş sayfasında \"Gelen malın alış faturası\" açılır; faturada kalan miktarlar gelir. Fatura işlenince siparişin teslim alınan miktarı artar, durum Kısmi ya da Tamamlandı olur; fatura iptal edilirse geri düşer.",
+        "Hiç mal gelmemiş sipariş düzenlenebilir ya da iptal edilebilir; kısmen gelmiş sipariş \"Kapat\" ile kalanı beklemeden tamamlanır.",
       ] },
       { id: "tasarim", title: "Fatura tasarımı", text: [
         "Ayarlar > Fatura tasarımı'nda şablon (klasik, çizgili tablo, sade), yazı boyutu, renk, logonun yeri ve boyutu, başlık ve firma bilgisinin altına not seçilir. Sağdaki önizleme kaydetmeden yenilenir; örnek, dövizli örnek ya da son kesilen faturayla bakılabilir.",

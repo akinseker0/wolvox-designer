@@ -12,6 +12,7 @@ import { taxDefs } from "@/lib/taxCodes";
 import { takeDocNo } from "@/lib/doc-counter";
 import { logSend } from "@/lib/docSend";
 import { refreshOrder, doneQty, remainingQty, ORDER_STATUS } from "@/lib/order";
+import { checkProject } from "@/lib/project";
 
 const r3 = (v: number) => Math.round(v * 1000) / 1000;
 
@@ -44,8 +45,9 @@ export async function saveOrder(fd: FormData) {
       if (!q || q.customerId !== c.id) throw new UserError("Teklif bu müşteriye ait değil");
       if (q.status !== "ACCEPTED") throw new UserError("Yalnız kabul edilen teklif siparişe dönüşür");
     }
+    const projectId = await checkProject(optStr(fd, "projectId"), c.id);
     const data = {
-      customerId: c.id, date, deliveryDate, currency: cur.currency, fxRate: cur.fxRate, pricesIncludeVat: incl, generalDiscount, warehouseId,
+      projectId, customerId: c.id, date, deliveryDate, currency: cur.currency, fxRate: cur.fxRate, pricesIncludeVat: incl, generalDiscount, warehouseId,
       shipAddress: optText(fd, "shipAddress", 500), paymentTerms: optText(fd, "paymentTerms"), deliveryTerms: optText(fd, "deliveryTerms"), note: optText(fd, "notes", 4000),
     };
     const lineRows = lines.map((l, i) => ({ sort: i, productId: l.productId, name: l.name, description: l.description, quantity: l.quantity, unit: l.unit, unitPrice: l.unitPrice, vatRate: l.vatRate, discountPct: l.discountPct }));

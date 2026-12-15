@@ -11,6 +11,7 @@ import { quoteCalc, QUOTE_STATUS } from "@/lib/quoteCalc";
 import { parseDocLines, readDocCurrency, optText } from "@/lib/docLines";
 import { taxDefs } from "@/lib/taxCodes";
 import { logSend } from "@/lib/docSend";
+import { checkProject } from "@/lib/project";
 
 const STATUSES = Object.keys(QUOTE_STATUS) as QuoteStatus[];
 const qLabel = (q: { quoteNo: number; revisionNo: number }) => `Teklif #${q.quoteNo}${q.revisionNo ? ` R${q.revisionNo}` : ""}`;
@@ -54,8 +55,9 @@ export async function saveQuote(fd: FormData) {
       manual = { name, phone: normPhone(str(fd, "mPhone")) ?? str(fd, "mPhone"), address: str(fd, "mAddress"), tax: str(fd, "mTax") };
     }
     const status = (STATUSES.includes(str(fd, "status") as QuoteStatus) ? str(fd, "status") : "DRAFT") as QuoteStatus;
+    const projectId = await checkProject(customerId ? optStr(fd, "projectId") : null, customerId ?? null);
     const data = {
-      customerId: customerId ?? null, manualCustomer: manual ?? undefined, subject: optStr(fd, "subject"), validUntil: parseDate(str(fd, "validUntil")) ?? null,
+      projectId, customerId: customerId ?? null, manualCustomer: manual ?? undefined, subject: optStr(fd, "subject"), validUntil: parseDate(str(fd, "validUntil")) ?? null,
       pricesIncludeVat: f.incl, generalDiscount: f.generalDiscount, status, currency: f.currency, fxRate: f.fxRate, showImages: str(fd, "showImages") === "on", ...f.terms,
     };
     if (id) {

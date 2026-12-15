@@ -7,6 +7,7 @@
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { tl } from "./format";
 import { chequeCariRows } from "./cheque";
+import { isLinkedSource } from "./linked-source";
 
 type Tx = Prisma.TransactionClient | PrismaClient;
 export type CariRef = "WorkOrder" | "Sale" | "RentalContract" | "Project" | "Invoice" | "Cheque" | "MaintenanceContract";
@@ -128,13 +129,13 @@ async function derive(tx: Tx, refType: CariRef, refId: string): Promise<Row[]> {
       const amt = r2(f.items.reduce((a, l) => a + pay(l), 0));
       if (amt > 0) rows.push({ customerId: f.customerId, date, dueDate: f.dueDate, credit: amt, kind: "SATIS_IADE", docNo, note: f.note, ...fx });
     } else {
-      const linked = (l: { source: string | null }) => !!l.source && (l.source.startsWith("WO:") || l.source.startsWith("SALE:"));
+      const linked = (l: { source: string | null }) => isLinkedSource(l.source); // proje kalemi ve hakedişin borcu projeden yazıldı
       const own = f.items.filter((l) => !linked(l));
       const amt = r2(own.reduce((a, l) => a + pay(l), 0));
       if (amt > 0) rows.push({ customerId: f.customerId, date, dueDate: f.dueDate, debit: amt, kind: "SATIS_FATURASI", docNo, note: f.note, ...fx });
       // İş emri / satış satırlarının borcu kendi belgesinden tam yazıldı; faturadaki genel iskonto payı ve tevkifat burada düşülür.
       const off = r2(f.items.filter(linked).reduce((a, l) => a + num(l.discountShare) * (1 + l.vatRate / 100) + num(l.withholdingAmount), 0));
-      if (off > 0.004) rows.push({ customerId: f.customerId, date, credit: off, kind: "FATURA_INDIRIM", docNo, note: "Faturadaki iskonto ve tevkifat (iş emri / satış satırları)" });
+      if (off > 0.004) rows.push({ customerId: f.customerId, date, credit: off, kind: "FATURA_INDIRIM", docNo, note: "Faturadaki iskonto ve tevkifat (iş emri / satış / proje satırları)" });
     }
   } else if (refType === "Cheque") {
     rows.push(...(await chequeCariRows(tx, refId)));

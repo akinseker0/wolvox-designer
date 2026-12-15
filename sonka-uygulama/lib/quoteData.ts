@@ -74,7 +74,7 @@ export function quoteToInit(q: FullQuote, copy = false): DocInit {
     ...(copy ? {} : { id: q.id }), subject: q.subject ?? "", validUntil: !copy && q.validUntil ? isoDate(q.validUntil) : "", incl: q.pricesIncludeVat, status: copy ? "DRAFT" : q.status,
     notes: q.notes ?? "", generalDiscount: n(q.generalDiscount), manual: (q.manualCustomer as Manual | null) ?? null,
     lines: toLines(q).map((l, i) => ({ ...l, label: l.productId ? q.lines[i].name : "Özel satır" })),
-    currency: q.currency, fxRate: q.fxRate == null ? null : n(q.fxRate), paymentTerms: q.paymentTerms ?? "", deliveryTerms: q.deliveryTerms ?? "", warrantyTerms: q.warrantyTerms ?? "", showImages: q.showImages,
+    currency: q.currency, fxRate: q.fxRate == null ? null : n(q.fxRate), paymentTerms: q.paymentTerms ?? "", deliveryTerms: q.deliveryTerms ?? "", warrantyTerms: q.warrantyTerms ?? "", showImages: q.showImages, projectId: q.projectId,
   };
 }
 
