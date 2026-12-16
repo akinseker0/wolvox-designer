@@ -12,17 +12,19 @@ import { DocWhatsApp } from "@/components/doc-whatsapp";
 import { setQuoteStatus, deleteQuote, mailQuote, reviseQuote, saveQuoteTemplate, logQuoteWhatsApp } from "@/app/actions/quotes";
 import { docShareToken, SEND_STATUS } from "@/lib/docSend";
 import { appBaseUrl } from "@/lib/pay/core";
+import { mailReady } from "@/lib/mail";
 
 export default async function Teklif({ params }: { params: Promise<{ id: string }> }) {
   const me = await requirePerm("quotes.manage");
   const { id } = await params;
   const q = await db.quote.findUnique({ where: { id }, include: quoteInclude });
   if (!q) notFound();
-  const [revs, logs, orders, co, base] = await Promise.all([
+  const [revs, logs, orders, co, base, mailOn] = await Promise.all([
     db.quote.findMany({ where: { quoteNo: q.quoteNo }, orderBy: { revisionNo: "asc" }, select: { id: true, revisionNo: true, status: true, createdAt: true, supersededAt: true } }),
     db.docSendLog.findMany({ where: { refType: "Quote", refId: q.id }, orderBy: { createdAt: "desc" }, take: 20 }),
     db.salesOrder.findMany({ where: { quoteId: q.id }, select: { id: true, docNo: true, status: true } }),
     companyInfo(), appBaseUrl(),
+    mailReady(),
   ]);
   const p = quoteParty(q);
   const t = totals(q);
@@ -83,12 +85,12 @@ export default async function Teklif({ params }: { params: Promise<{ id: string 
             <RevokeDocLinks kind="teklif" id={q.id} />
           </Card>
           <Card title="E-posta">
-            <p className="small muted">E-posta servisi henüz bağlı değil. İstek kaydedilir ama e-posta gitmez.</p>
+            {mailOn ? <p className="small muted">Teklif PDF ekiyle gönderilir; yanıtlar sizin e-posta adresinize gelir.</p> : <p className="small muted">E-posta (SMTP) bağlantısı kapalı; istek kaydedilir ama e-posta gitmez. Ayarlar &gt; Entegrasyonlar &gt; E-posta (SMTP) bölümünden açılır.</p>}
             <form action={mailQuote} className="form-grid">
               <input type="hidden" name="id" value={q.id} />
               <label className="f wide">Alıcı<input type="email" name="to" defaultValue={p.email ?? ""} required /></label>
               <label className="f wide">Mesaj<textarea name="message" rows={3} defaultValue={`Merhaba, ${no} numaralı teklifimiz ektedir.`} /></label>
-              <div className="wide"><button>Kaydet</button></div>
+              <div className="wide"><button>{mailOn ? "Gönder" : "Kaydet"}</button></div>
             </form>
           </Card>
           {logs.length ? (

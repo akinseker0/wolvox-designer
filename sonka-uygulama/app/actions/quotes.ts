@@ -11,6 +11,10 @@ import { quoteCalc, QUOTE_STATUS } from "@/lib/quoteCalc";
 import { parseDocLines, readDocCurrency, optText } from "@/lib/docLines";
 import { taxDefs } from "@/lib/taxCodes";
 import { logSend } from "@/lib/docSend";
+import { sendMail, mailReady } from "@/lib/mail";
+import { EMAIL_RE } from "@/lib/mailCore";
+import { quotePdf } from "@/lib/pdfDocs";
+import { companyInfo } from "@/lib/quoteData";
 import { checkProject } from "@/lib/project";
 
 const STATUSES = Object.keys(QUOTE_STATUS) as QuoteStatus[];
@@ -139,16 +143,36 @@ export async function deleteQuote(fd: FormData) {
   return done("Teklif silindi", "/teklifler");
 }
 
-/** E-posta: SMTP bağlantısı bu kopyada yok. Gönderim isteği kaydedilir, e-posta gitmez; kullanıcıya açıkça söylenir. */
+/** [MÜŞTERİ 8b.11] Teklifi PDF ekiyle e-postayla gönderir (Ayarlar > Entegrasyonlar > E-posta (SMTP)). Kapalıysa istek yalnız kaydedilir. */
 export async function mailQuote(fd: FormData) {
   const me = await requirePerm("quotes.manage");
   const q = await db.quote.findUnique({ where: { id: str(fd, "id") } });
   if (!q) return fail("Teklif bulunamadı");
-  const to = str(fd, "to").toLowerCase();
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) return fail("Alıcı e-posta adresi geçersiz");
-  await logSend("Quote", q.id, "EPOSTA", to, "KAYIT", optText(fd, "message", 1000), me.id);
-  await audit(me, "UPDATE", "Quote", { entityId: q.id, label: `${qLabel(q)} · e-posta isteği kaydedildi (gönderilmedi)`, customerId: q.customerId });
-  return fail("E-posta servisi henüz bağlı değil; istek kaydedildi ama e-posta gitmedi. PDF'i indirip kendiniz gönderin ya da WhatsApp'la paylaşın.");
+  const to = str(fd, "to").trim().toLowerCase();
+  if (!EMAIL_RE.test(to) || to.length > 200) return fail("Alıcı e-posta adresi geçersiz");
+  const message = optText(fd, "message", 2000);
+  if (!(await mailReady())) {
+    await logSend("Quote", q.id, "EPOSTA", to, "KAYIT", message, me.id);
+    await audit(me, "UPDATE", "Quote", { entityId: q.id, label: `${qLabel(q)} · e-posta isteği kaydedildi (gönderilmedi)`, customerId: q.customerId });
+    return fail("E-posta (SMTP) bağlantısı kapalı; istek kaydedildi ama e-posta gitmedi. Ayarlar > Entegrasyonlar > E-posta (SMTP) bölümünden açın.");
+  }
+  const pdf = await quotePdf(q.id);
+  if (!pdf) return fail("Teklif PDF'i hazırlanamadı");
+  const co = await companyInfo();
+  const r = await sendMail({
+    to, subject: `${co.name ? `${co.name} · ` : ""}Fiyat teklifi ${pdf.no}`,
+    text: message ?? `Merhaba, ${pdf.no} numaralı teklifimiz ektedir.`,
+    replyTo: me.email,
+    attachments: [{ filename: `teklif-${pdf.no}.pdf`, content: pdf.buf, contentType: "application/pdf" }],
+  });
+  if (!r.ok) {
+    await logSend("Quote", q.id, "EPOSTA", to, "HATA", r.error, me.id);
+    return fail(r.error);
+  }
+  await logSend("Quote", q.id, "EPOSTA", to, "GONDERILDI", message, me.id);
+  if (!q.supersededAt) await db.quote.update({ where: { id: q.id }, data: { sentAt: q.sentAt ?? new Date(), ...(q.status === "DRAFT" ? { status: "SENT" } : {}) } });
+  await audit(me, "UPDATE", "Quote", { entityId: q.id, label: `${qLabel(q)} · e-postayla gönderildi`, customerId: q.customerId });
+  return done(`Teklif ${to} adresine e-postayla gönderildi`);
 }
 
 /** WhatsApp'ta açıldı kaydı (wa.me). Taslak teklif "Gönderildi" olur. */

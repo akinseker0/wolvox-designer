@@ -28,7 +28,7 @@ export default async function Entegrasyonlar() {
   return (
     <>
       <PageHead title="Entegrasyonlar" sub="Gizli bilgiler kaydedildikten sonra ekranda gösterilmez; değiştirmek için yeniden yazılır." />
-      <Stub>SMS sağlayıcıları, santral ve online tahsilat gerçek istek gönderir; Google Haritalar adresten konum bulur. e-Fatura / e-Arşiv &quot;Entegratöre gönder&quot; seçiliyken BirFatura ya da EDM&apos;ye bağlanır. E-posta şimdilik bilgileri saklar, dış servise bağlanmaz.</Stub>
+      <Stub>SMS sağlayıcıları, santral ve online tahsilat gerçek istek gönderir; Google Haritalar adresten konum bulur. e-Fatura / e-Arşiv &quot;Entegratöre gönder&quot; seçiliyken BirFatura ya da EDM&apos;ye bağlanır. E-posta (SMTP) açıkken teklif PDF ekiyle e-postayla gönderilir.</Stub>
       {groups.map((g) => (
         <Card key={g} title={g}>
           <div className="cards">

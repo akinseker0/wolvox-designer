@@ -65,7 +65,7 @@ export const INTEGRATIONS: IntDef[] = [
   { key: "IYZICO", slug: "iyzico", label: "iyzico online tahsilat", group: "Online tahsilat", payment: true, testMode: "Sandbox (deneme ortamı)",
     desc: "Ödeme linki; sonuç iyzico'ya sorularak doğrulanır, alacak kendiliğinden düşer.",
     fields: [{ k: "apiKey", label: "API anahtarı" }, { k: "secretKey", label: "Güvenlik anahtarı (secret key)", secret: true }, BANK, { k: "linkValidityDays", label: "Link geçerlilik süresi (gün)", type: "number", def: "15" }] },
-  { key: "SMTP", slug: "eposta", label: "E-posta (SMTP)", group: "Diğer", desc: "Teklif ve servis formu e-postaları buradan gider.",
+  { key: "SMTP", slug: "eposta", label: "E-posta (SMTP)", group: "Diğer", desc: "Teklifler PDF ekiyle buradan e-postayla gider.",
     note: "Kurumsal posta genelde 465 / SSL; Gmail'de uygulama şifresi gerekir.",
     fields: [{ k: "host", label: "SMTP sunucusu" }, { k: "port", label: "Port", type: "number", def: "465" }, { k: "security", label: "Güvenlik", type: "select", options: [["SSL", "SSL (port 465)"], ["STARTTLS", "STARTTLS (port 587)"]], def: "SSL" },
       { k: "username", label: "Kullanıcı adı" }, { k: "password", label: "Şifre", secret: true }, { k: "fromName", label: "Gönderen adı" }, { k: "fromEmail", label: "Gönderen e-posta", hint: "Boşsa kullanıcı adı kullanılır" }] },

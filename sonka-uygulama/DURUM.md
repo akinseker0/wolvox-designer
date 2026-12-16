@@ -276,7 +276,9 @@ entegrasyon veya bazı işlemler henüz bağlı değil · **Yok** = henüz yazı
   - İkinci birim: üründe ikinci birim tanımlıysa satış ve alış faturası satırında ikinci birimle miktar girilir (ör. 2 kutu = 24 adet); sunucu çarpanı üründen denetler.
   - Satın alma siparişi satırları alış faturasında kilitlenir; fazla teslim reddedilir.
   - Test (yerel demo): 2 kutu (24 adet) seri izlenen ürün, 10+5 iskonto (%14,5) ve 3 taksitle alış faturası işlendi, cariye 3 × 820,80 ayrı vadeyle yazıldı, 24 seri depoya girdi; depoda olmayan seriyle satış reddedildi, iki seriyle satış tamamlandı, iptalde seriler geri geldi; sipariş faturası 2 taksitle kesildi, sipariş iadesi tüm faturalanan miktarı geri aldı, ikinci iade "iade edilebilecek miktar yok" dedi, iade iptalinde miktar sıfırlandı; kart harcaması bağlandı, olmayan numara reddedildi, bağ kaldırıldı; araçta olmayan seri iş emrine eklenemedi, araçtaki eklendi, aynı seri ikinci kez eklenemedi, kalem silinince geri geldi; takvim ve Excel açıldı, teknisyen alış Excel'ine giremedi; güvenlik (10) ve e-Fatura (24) testleri geçti.
-- Hesap gerektiren (açık): e-Fatura iptali ve e-İrsaliye entegratör hesabı / başvuru programı olmadan yazılmadı; teklifi e-postayla göndermek yeni paket (nodemailer) ve SMTP ayarı ister, onay bekliyor.
+- Teklif e-postası (8b.11, kullanıcı onayıyla nodemailer 10.6.7 eklendi): Ayarlar > Entegrasyonlar > E-posta (SMTP) açıkken teklif sayfasındaki "Gönder" teklifi PDF ekiyle yollar, yanıt adresi gönderen kullanıcının e-postası; taslak teklif "Gönderildi" olur, gönderim geçmişine yazılır. Kapalıyken istek yalnız kaydedilir. SMTP bağlantısı denetlenen IP'ye kurulur, TLS sertifikası sunucu adına göre doğrulanır, yerel ağ adresi reddedilir (geliştirmede ALLOW_PRIVATE_INTEGRATION_HOSTS=1); konu satırına satır sonu girmez (lib/mailCore.ts, lib/mail.ts).
+  - Test: yerel deneme SMTP sunucusuyla teklif PDF ekiyle gitti; yanlış şifre, sertifika uyuşmazlığı, geçersiz alıcı ve yerel ağ adresi reddedildi; kapalıyken yalnız kayıt düştü.
+- Hesap gerektiren (açık): e-Fatura iptali ve e-İrsaliye entegratör hesabı / başvuru programı olmadan yazılmadı.
 
 ## Mağaza satış (08)
 
