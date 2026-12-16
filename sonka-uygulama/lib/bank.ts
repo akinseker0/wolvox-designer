@@ -1,4 +1,5 @@
 import "server-only";
+import { actionAt } from "./actionTime";
 import { parseDesign, DEFAULT_ACCENT, type InvoiceLookFull } from "./invoiceDesign";
 import type { Prisma } from "@prisma/client";
 import { db } from "./db";
@@ -116,6 +117,9 @@ export function loanPlan(o: { principal: number; interest: number; tax: number; 
 export function moveDate(v: string | null | undefined): Date {
   const day = v ? new Date(`${v}T00:00:00+03:00`) : null;
   if (!day || Number.isNaN(+day)) return new Date();
+  // İnternetsiz yapılıp sonra gönderilen işlem: o günün tarihiyse telefondaki işlem anı yazılır
+  const at = actionAt();
+  if (at && v === at.toLocaleDateString("en-CA", { timeZone: "Europe/Istanbul" })) return at;
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Istanbul" });
   return v === today ? new Date() : new Date(+day + 12 * 3600_000);
 }

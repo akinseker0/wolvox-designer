@@ -1,4 +1,5 @@
 "use server";
+import { actionAt } from "@/lib/actionTime";
 import { withFloor } from "@/lib/numbering";
 import { splitAddressText } from "@/lib/addressText";
 import { geocodeAddress, geocodeLater } from "@/lib/geocode";
@@ -77,7 +78,7 @@ export async function createCustomer(fd: FormData) {
     const last = await tx.customer.findFirst({ where: { customerNo: { not: null } }, orderBy: { customerNo: "desc" }, select: { customerNo: true } });
     return tx.customer.create({
       data: {
-        ...f, customerNo: await withFloor(tx, "customerNo", (last?.customerNo ?? 0) + 1),
+        ...f, customerNo: await withFloor(tx, "customerNo", (last?.customerNo ?? 0) + 1), createdAt: actionAt(),
         addresses: addr.city && addr.district ? { create: { ...addr, isPrimary: true, ...(pin ?? { geoPrecision: "NONE" }) } } : undefined,
         devices: deviceName ? { create: { label: deviceName } } : undefined,
       },
@@ -168,7 +169,7 @@ export async function addCustomerNote(fd: FormData) {
   const text = str(fd, "text");
   if (!text) return fail("Not boş olamaz");
   if (!(await customerTouchable(me, { customerId }))) return fail("Bu müşteriye not ekleme yetkiniz yok");
-  const note = await db.customerNote.create({ data: { customerId, authorId: me.id, text } });
+  const note = await db.customerNote.create({ data: { customerId, authorId: me.id, text, createdAt: actionAt() } });
   await audit(me, "CREATE", "CustomerNote", { entityId: note.id, label: text.slice(0, 60), customerId });
   return done();
 }

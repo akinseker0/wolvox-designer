@@ -8,7 +8,7 @@ import { CHANGED, clearOfflineData, flush, getSnapshot, qAll, refreshSnapshot, u
 
 const STALE_MS = 10 * 60 * 1000;
 
-export function OfflineSync({ userId, offlineEnabled = true }: { userId: string; offlineEnabled?: boolean }) {
+export function OfflineSync({ userId, offlineEnabled = true, tech = false }: { userId: string; offlineEnabled?: boolean; tech?: boolean }) {
   const [online, setOnline] = useState(true);
   const [pending, setPending] = useState(0);
   const [failed, setFailed] = useState(0);
@@ -38,13 +38,13 @@ export function OfflineSync({ userId, offlineEnabled = true }: { userId: string;
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js").then(() => navigator.serviceWorker.ready).then((r) => {
         // İnternetsiz işlemler ekranı ve saha ekranı telefona kaydedilsin
-        if (navigator.onLine) r.active?.postMessage({ type: "warm", urls: ["/cevrimdisi"] });
+        if (navigator.onLine) r.active?.postMessage({ type: "warm", urls: tech ? ["/cevrimdisi", "/saha"] : ["/cevrimdisi"] });
       }).catch(() => {});
     }
     sync();
     const t = setInterval(() => { if (document.visibilityState === "visible") sync(); }, 30000);
     return () => { window.removeEventListener("online", onOn); window.removeEventListener("offline", onOff); window.removeEventListener(CHANGED, count); clearInterval(t); };
-  }, [userId, offlineEnabled]);
+  }, [userId, offlineEnabled, tech]);
 
   if (!offlineEnabled) return null;
   return (
