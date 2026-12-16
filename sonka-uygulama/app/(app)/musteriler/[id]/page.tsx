@@ -368,7 +368,7 @@ export default async function MusteriKarti({ params, searchParams }: { params: P
             <label className="f">Model<input name="model" /></label>
             <label className="f">Seri numarası<input name="serialNo" /></label>
             <label className="f">Kurulum tarihi<input type="date" name="installedAt" /></label>
-            <label className="f">Garanti süresi (ay)<input type="number" name="warrantyMonths" min={1} max={240} placeholder="Kurulumdan itibaren" /></label>
+            <label className="f">Garanti süresi (ay)<input type="number" name="warrantyMonths" list="dl-garanti" min={1} max={240} placeholder="Kurulumdan itibaren" /><datalist id="dl-garanti"><option value="12">1 yıl</option><option value="24">2 yıl</option><option value="36">3 yıl</option></datalist></label>
             <label className="f">Adres<select name="addressId" defaultValue={c.addresses[0]?.id ?? ""}><option value="">Belirtilmedi</option>{c.addresses.map((a) => <option key={a.id} value={a.id}>{a.isPrimary ? "Ana adres" : a.label ?? "Adres"}</option>)}</select></label>
             <div className="wide inline">
               <label className="chk"><input type="checkbox" name="autoSerial" /> Seri no otomatik üret</label>
