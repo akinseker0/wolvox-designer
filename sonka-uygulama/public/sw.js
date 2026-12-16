@@ -1,6 +1,6 @@
 // Servis çalışanı: saha ve İnternetsiz işlemler ekranlarının internetsiz açılması ve telefon bildirimleri (03-teknisyen-saha.md).
 // Bu sayfalar ve Next.js dosyaları ilk (internetli) açılışta önbelleğe alınır. Çıkışta önbellek silinir (components/offline-sync.tsx).
-const CACHE = "saha-v3";
+const CACHE = "saha-v4";
 const OFFLINE_PAGES = ["/saha", "/cevrimdisi"];
 const PRECACHE = ["/offline.html", "/icon-192.png", "/icon-512.png"];
 
@@ -23,7 +23,7 @@ self.addEventListener("fetch", (e) => {
   }
   // Saha ve İnternetsiz işlemler sayfaları: önce ağ, yoksa önbellek
   if (req.mode === "navigate" && OFFLINE_PAGES.includes(url.pathname)) {
-    e.respondWith(fetch(req).then((r) => { if (r.ok && !r.redirected) caches.open(CACHE).then((c) => c.put(url.pathname, r.clone())); return r; })
+    e.respondWith(fetch(req).then((r) => { if (r.ok && !r.redirected) { const copy = r.clone(); caches.open(CACHE).then((c) => c.put(url.pathname, copy)); } return r; })
       .catch(() => caches.match(url.pathname).then((r) => r || fallback())));
     return;
   }

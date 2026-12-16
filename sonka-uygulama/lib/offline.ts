@@ -1,4 +1,5 @@
 import "server-only";
+import { runAt } from "./actionTime";
 // İnternetsiz (çevrimdışı) işlemler: telefonda sıraya alınan işlem internet gelince buraya gelir.
 // Her tür, ekrandaki formun kullandığı sunucu işleminin aynısını çalıştırır; yetki, stok ve tutar kontrolleri,
 // belge numarası ve işlem geçmişi o işlemde yapılır. Burada yalnız şunlar var:
@@ -83,7 +84,11 @@ export async function runOfflineOp(me: CurrentUser, input: { clientId: string; k
   const def = OFFLINE_KINDS[input.kind];
   if (!def) return { status: "failed", message: "Bu işlem internetsiz yapılamaz" };
   if (!/^[A-Za-z0-9_-]{10,64}$/.test(input.clientId)) return { status: "failed", message: "İşlem kimliği geçersiz" };
-  const doneAt = input.doneAt && !Number.isNaN(Date.parse(input.doneAt)) ? new Date(input.doneAt) : null;
+  // İşlemin telefonda yapıldığı an: kayıtlar bu tarihle yazılır. İleri tarih kabul edilmez (şimdiki an kullanılır),
+  // 30 günden eski işlem gönderilmez (ekrandan girilmeli).
+  let doneAt = input.doneAt && !Number.isNaN(Date.parse(input.doneAt)) ? new Date(input.doneAt) : null;
+  if (doneAt && doneAt.getTime() > Date.now()) doneAt = null;
+  if (doneAt && Date.now() - doneAt.getTime() > 30 * 86400000) return { status: "failed", message: "30 günden eski işlem internetsiz gönderilemez; ilgili ekrandan girin" };
 
   // Sahiplen: yeni kayıt RUNNING; varsa durumuna göre
   try {
@@ -116,7 +121,7 @@ export async function runOfflineOp(me: CurrentUser, input: { clientId: string; k
 
   let res: OpResult;
   try {
-    await def.run(fd);
+    await runAt(doneAt, () => def.run(fd));
     res = { status: "done" };
   } catch (e) {
     const url = redirectUrl(e);

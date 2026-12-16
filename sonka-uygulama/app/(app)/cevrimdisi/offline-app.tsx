@@ -2,7 +2,7 @@
 // İnternetsiz işlemler ekranı. Okuma verisi telefondan (lib/offline-store.ts), kayıtlar sıraya alınır ve
 // internet gelince /api/cevrimdisi/gonder ile ekrandaki formların kullandığı sunucu işlemine gider (lib/offline.ts).
 // Yeni tür eklerken: lib/offline.ts OFFLINE_KINDS + burada form + lib/offline-store.ts KIND_LABEL.
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { CHANGED, enqueue, flush, getSnapshot, qAll, qDel, qPut, refreshSnapshot, sentList, type QItem, type SentItem, type Snapshot } from "@/lib/offline-store";
 
@@ -69,8 +69,12 @@ export function OfflineApp({ userId, userName, isTech, impersonating, iller }: {
     return [...extra, ...base];
   }, [snap, queue, sent]);
 
+  // Çift dokunuşta aynı işlem iki kez sıraya girmesin
+  const saving = useRef(false);
   const save: SaveFn = async (kind, summary, fields) => {
-    await enqueue(userId, kind, summary, fields, edit?.clientId);
+    if (saving.current) return;
+    saving.current = true;
+    try { await enqueue(userId, kind, summary, fields, edit?.clientId); } finally { saving.current = false; }
     setEdit(null);
     say(navigator.onLine ? "Kaydedildi, gönderiliyor…" : "Telefona kaydedildi; internet gelince gönderilecek");
     reload();
@@ -137,7 +141,7 @@ export function OfflineApp({ userId, userName, isTech, impersonating, iller }: {
           <div className="cd-tabs">{tabs.map((t) => <button key={t.k} className={`sm${cur === t.k ? " on" : ""}`} onClick={() => { setTab(t.k); setEdit(null); }}>{t.label}</button>)}</div>
           {edit ? <div className="flash err small">Düzeltiyorsunuz: {edit.label} · {edit.summary}. Kaydedince yeniden gönderilir. <button className="sm" onClick={() => setEdit(null)}>Vazgeç</button></div> : null}
           {cur === "sale" ? <SaleForm key={"s" + (edit?.clientId ?? "")} snap={snap} customers={customers} init={edit?.kind === "sale" ? edit.fields : undefined} save={save} /> : null}
-          {cur === "cariTahsilat" ? <CollectForms key={"c" + (edit?.clientId ?? "")} snap={snap} customers={customers} edit={edit} save={save} /> : null}
+          {cur === "cariTahsilat" ? <CollectForms key={"c" + (edit?.clientId ?? "")} snap={snap} customers={customers} edit={edit} queued={queue.filter((q) => q.kind === "woCollect").map((q) => q.fields.id)} save={save} /> : null}
           {cur === "customer" ? <CustomerForm key={"m" + (edit?.clientId ?? "")} customers={customers} iller={iller} init={edit?.kind === "customer" ? edit.fields : undefined} save={save} /> : null}
           {cur === "workOrder" ? <WorkOrderForm key={"w" + (edit?.clientId ?? "")} snap={snap} customers={customers} init={edit?.kind === "workOrder" ? edit.fields : undefined} save={save} /> : null}
           {cur === "customerNote" ? <NoteForm key={"n" + (edit?.clientId ?? "")} customers={customers} init={edit?.kind === "customerNote" ? edit.fields : undefined} save={save} /> : null}
@@ -312,14 +316,19 @@ function SaleForm({ snap, customers, init, save }: { snap: Snapshot; customers: 
 
 // ───────────────────────── Tahsilat ─────────────────────────
 
-function CollectForms({ snap, customers, edit, save }: { snap: Snapshot; customers: Cust[]; edit: QItem | null; save: SaveFn }) {
+function CollectForms({ snap, customers, edit, queued, save }: { snap: Snapshot; customers: Cust[]; edit: QItem | null; queued: string[]; save: SaveFn }) {
   return (
     <>
       {snap.allow.cariTahsilat ? <CariCollect snap={snap} customers={customers} init={edit?.kind === "cariTahsilat" ? edit.fields : undefined} save={save} /> : null}
       {snap.allow.woCollect && snap.collect.length ? (
         <div style={{ marginTop: 16 }}>
           <h3>Tahsilat bekleyen işler</h3>
-          {snap.collect.map((w) => <WoCollect key={w.id} w={w} snap={snap} init={edit?.kind === "woCollect" && edit.fields.id === w.id ? edit.fields : undefined} save={save} />)}
+          {snap.collect.map((w) => {
+            const init = edit?.kind === "woCollect" && edit.fields.id === w.id ? edit.fields : undefined;
+            return queued.includes(w.id) && !init
+              ? <div key={w.id} className="cd-q"><div><b>#{w.orderNo}</b> · {w.customer} <span className="badge b-POSTPONED">Tahsilat sırada</span></div></div>
+              : <WoCollect key={w.id} w={w} snap={snap} init={init} save={save} />;
+          })}
         </div>
       ) : null}
       {!snap.allow.cariTahsilat && !snap.collect.length ? <p className="muted">Size tahsilata gönderilmiş iş yok.</p> : null}
@@ -334,13 +343,14 @@ function CariCollect({ snap, customers, init, save }: { snap: Snapshot; customer
   return (
     <form className="form-grid" onSubmit={async (e) => {
       e.preventDefault(); setErr(null);
-      const f = new FormData(e.currentTarget);
+      const form = e.currentTarget;
+      const f = new FormData(form);
       const amount = r2(num(String(f.get("amount"))));
       if (!customerId) return setErr("Müşteri seçin");
       if (!(amount > 0)) return setErr("Tutar sıfırdan büyük olmalı");
       if (!source) return setErr("Kasa, banka ya da POS seçin");
       await save("cariTahsilat", `${custName(customers, customerId)} · ${tl(amount)}`, { customerId, amount: String(amount), source, installments: String(f.get("installments") ?? "1"), date: init?.date ?? today(), note: String(f.get("note") ?? "") });
-      e.currentTarget.reset(); setCustomerId("");
+      form.reset(); setCustomerId("");
     }}>
       <CustPick customers={customers} value={customerId} onChange={setCustomerId} />
       <label className="f">Tutar (₺)<input name="amount" inputMode="decimal" defaultValue={init?.amount} required /></label>
@@ -360,7 +370,8 @@ function WoCollect({ w, snap, init, save }: { w: Snapshot["collect"][number]; sn
   return (
     <form className="form-grid" style={{ borderBottom: "1px solid var(--line-2)", paddingBottom: 10, marginBottom: 10 }} onSubmit={async (e) => {
       e.preventDefault(); setErr(null);
-      const f = new FormData(e.currentTarget);
+      const form = e.currentTarget;
+      const f = new FormData(form);
       const amount = r2(num(String(f.get("amount"))));
       if (!(amount > 0)) return setErr("Tutar girin");
       if (amount - w.rem > 0.009) return setErr(`Kalan alacak ${tl(w.rem)}; daha fazlası alınamaz`);
@@ -389,7 +400,8 @@ function CustomerForm({ customers, iller, init, save }: { customers: Cust[]; ill
   return (
     <form className="form-grid" onSubmit={async (e) => {
       e.preventDefault(); setErr(null);
-      const f = new FormData(e.currentTarget);
+      const form = e.currentTarget;
+      const f = new FormData(form);
       const g = (k: string) => String(f.get(k) ?? "").trim();
       if (!g("name")) return setErr("Ad soyad / unvan zorunlu");
       if (!g("city") || !g("district")) return setErr("Adres için il ve ilçe zorunlu");
@@ -401,7 +413,7 @@ function CustomerForm({ customers, iller, init, save }: { customers: Cust[]; ill
       if (isCompany) fields.isCompany = "on";
       if (f.get("allowDuplicate") === "on") fields.allowDuplicate = "on";
       await save("customer", g("name"), fields);
-      e.currentTarget.reset(); setIsCompany(false); setDup(null);
+      form.reset(); setIsCompany(false); setDup(null);
     }}>
       <label className="f wide">Ad soyad / unvan<input name="name" defaultValue={v("name")} required /></label>
       <label className="f">Telefon<input name="phone" type="tel" defaultValue={v("phone")} /></label>
@@ -443,7 +455,8 @@ function WorkOrderForm({ snap, customers, init, save }: { snap: Snapshot; custom
   return (
     <form className="form-grid" onSubmit={async (e) => {
       e.preventDefault(); setErr(null);
-      const f = new FormData(e.currentTarget);
+      const form = e.currentTarget;
+      const f = new FormData(form);
       const g = (k: string) => String(f.get(k) ?? "").trim();
       if (!customerId) return setErr("Müşteri seçin");
       if (!serviceId) return setErr("Hizmet seçin");
@@ -454,7 +467,7 @@ function WorkOrderForm({ snap, customers, init, save }: { snap: Snapshot; custom
       if (f.get("addServiceItem") === "on") fields.addServiceItem = "on";
       if (f.get("underWarranty") === "on") fields.underWarranty = "on";
       await save("workOrder", `${c?.name ?? ""} · ${svc?.name ?? ""}`, fields);
-      e.currentTarget.reset(); setCustomerId(""); setServiceId("");
+      form.reset(); setCustomerId(""); setServiceId("");
     }}>
       <CustPick customers={customers} value={customerId} onChange={setCustomerId} />
       {c ? (c.pending || !c.addresses.length
@@ -487,11 +500,12 @@ function NoteForm({ customers, init, save }: { customers: Cust[]; init?: Fields;
   return (
     <form className="form-grid" onSubmit={async (e) => {
       e.preventDefault(); setErr(null);
-      const text = String(new FormData(e.currentTarget).get("text") ?? "").trim();
+      const form = e.currentTarget;
+      const text = String(new FormData(form).get("text") ?? "").trim();
       if (!customerId) return setErr("Müşteri seçin");
       if (!text) return setErr("Not boş olamaz");
       await save("customerNote", `${custName(customers, customerId)} · ${text.slice(0, 40)}`, { customerId, text });
-      e.currentTarget.reset(); setCustomerId("");
+      form.reset(); setCustomerId("");
     }}>
       <CustPick customers={customers} value={customerId} onChange={setCustomerId} />
       <label className="f wide">Not<textarea name="text" rows={3} defaultValue={init?.text} required /></label>
@@ -508,12 +522,13 @@ function TaskForm({ customers, init, save }: { customers: Cust[]; init?: Fields;
   return (
     <form className="form-grid" onSubmit={async (e) => {
       e.preventDefault(); setErr(null);
-      const f = new FormData(e.currentTarget);
+      const form = e.currentTarget;
+      const f = new FormData(form);
       const title = String(f.get("title") ?? "").trim(), dueAt = String(f.get("dueAt") ?? "");
       if (!title) return setErr("Ne yapılacağını yazın");
       if (!dueAt) return setErr("Ne zaman yapılacağını seçin");
       await save("task", title.slice(0, 60), { title, dueAt, customerId, note: String(f.get("note") ?? "") });
-      e.currentTarget.reset(); setCustomerId("");
+      form.reset(); setCustomerId("");
     }}>
       <label className="f wide">Ne yapılacak<input name="title" defaultValue={init?.title} required /></label>
       <label className="f">Ne zaman<input name="dueAt" type="datetime-local" defaultValue={init?.dueAt ?? tomorrow} required /></label>
@@ -544,7 +559,8 @@ function StockForm({ snap, init, save }: { snap: Snapshot; init?: Fields; save: 
   return (
     <form className="form-grid" onSubmit={async (e) => {
       e.preventDefault(); setErr(null);
-      const f = new FormData(e.currentTarget);
+      const form = e.currentTarget;
+      const f = new FormData(form);
       const g = (k: string) => String(f.get(k) ?? "").trim();
       const qty = num(g("quantity"));
       if (!p) return setErr("Ürün seçin");
@@ -555,7 +571,7 @@ function StockForm({ snap, init, save }: { snap: Snapshot; init?: Fields; save: 
       for (const k of ["toWarehouseId", "unitCost", "note", "serials"]) if (g(k)) fields[k] = g(k);
       const whName = (id: string) => snap.warehouses.find((w) => w.id === id)?.name ?? "";
       await save("stock", `${{ IN: "Giriş", OUT: "Çıkış", TRANSFER: "Transfer" }[op]} · ${p.name} × ${qty} · ${whName(wh)}${op === "TRANSFER" ? ` → ${whName(g("toWarehouseId"))}` : ""}`, fields);
-      e.currentTarget.reset(); setProductId("");
+      form.reset(); setProductId("");
     }}>
       <label className="f">İşlem<select value={op} onChange={(e) => setOp(e.target.value)}><option value="IN">Stok girişi</option><option value="OUT">Stok çıkışı</option><option value="TRANSFER">Depolar arası transfer</option></select></label>
       {p ? <div className="wide">Ürün: <b>{p.name}</b> {p.code ? <span className="small muted">{p.code}</span> : null} <button type="button" className="sm" onClick={() => setProductId("")}>Değiştir</button></div> : <>
