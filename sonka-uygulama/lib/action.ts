@@ -3,6 +3,7 @@ import { headers, cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { safeLocalPath } from "./safePath";
+import { UserError } from "./userError";
 
 /** Formun gönderildiği sayfanın yolu (hata/ok parametreleri temizlenmiş). */
 export async function backPath(fallback = "/"): Promise<string> {
@@ -63,8 +64,7 @@ export async function done(msg?: string, path?: string): Promise<never> {
   redirect(msg ? withParam(target, "ok", msg) : target);
 }
 
-/** Beklenen kullanıcı hatası: mesajı ekranda gösterilir. */
-export class UserError extends Error {}
+export { UserError };
 
 /** İşlem içinde atılan UserError'u ?hata= mesajına çevirir; diğer hatalarda genel mesaj verir. */
 export async function attempt<T>(fn: () => Promise<T>): Promise<T> {

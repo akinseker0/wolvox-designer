@@ -1,8 +1,7 @@
-import "server-only";
 import { Prisma } from "@prisma/client";
 import { db } from "./db";
 import { n } from "./format";
-import { UserError } from "./action";
+import { UserError } from "./userError";
 import type { InvLine } from "./invoiceCalc";
 
 /** [MÜŞTERİ 11b.2] Satın alma siparişi (Wolvox SIPARIS alış türü). Alış faturası satırı kaynağı "PO:<satırId>". */
