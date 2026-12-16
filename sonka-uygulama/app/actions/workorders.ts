@@ -92,6 +92,7 @@ export async function createWorkOrder(fd: FormData) {
           createdById: me.id, status: technicianId ? "ASSIGNED" : "CENTER", scheduledAt, description: optStr(fd, "description"),
           saleId: optStr(fd, "saleId"), rentalId: optStr(fd, "rentalId"), reminderId: optStr(fd, "reminderId"),
           ...extra,
+          createdAt: actionAt(),
         },
       });
       // Hizmetin varsayılan fiyatı ilk kalem olarak gelir (tahmin: Sonka'da kalemleri teknisyen ekliyor; fiyatlı hizmet kolaylık için eklenir)

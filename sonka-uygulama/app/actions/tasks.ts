@@ -1,5 +1,6 @@
 "use server";
 // Görevler (18-potansiyel-gorevler-profil.md: Görevlerim)
+import { actionAt } from "@/lib/actionTime";
 import { db } from "@/lib/db";
 import { can, requirePerm, type CurrentUser } from "@/lib/auth";
 import { audit } from "@/lib/audit";
@@ -30,7 +31,7 @@ export async function createTask(fd: FormData) {
   if (assignedToId !== me.id && !can(me, "tasks.all")) return fail("Başkasına görev atamak için yetki gerekir");
   if (assignedToId !== me.id && !(await isStaff(db, assignedToId, "sales"))) return fail("Görev yalnız kendinize ya da bir satış temsilcisine verilebilir");
   const customerId = optStr(fd, "customerId");
-  const t = await db.task.create({ data: { title, dueAt, assignedToId, createdById: me.id, customerId, note: optStr(fd, "note") } });
+  const t = await db.task.create({ data: { title, dueAt, assignedToId, createdById: me.id, customerId, note: optStr(fd, "note"), createdAt: actionAt() } });
   await audit(me, "CREATE", "Task", { entityId: t.id, label: title, customerId });
   return done("Görev eklendi");
 }

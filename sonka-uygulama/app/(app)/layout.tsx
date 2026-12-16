@@ -78,7 +78,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <kbd>Ctrl K</kbd>
           </form>
           <GuideLink />
-          <OfflineSync userId={u.id} offlineEnabled={!u.impersonatorId} />
+          <OfflineSync userId={u.id} offlineEnabled={!u.impersonatorId} tech={can(u, "staff.technician") && can(u, "workorders.own")} />
           {u.branchName ? <span className="hpill ghost"><MapPin size={13} /> {u.branchName}</span> : null}
           <Link href="/urunler/doviz-kuru" className="hpill rate" title="Dolar kuru">
             <b>$</b> {rate ? n(rate.usdTry).toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "—"}
