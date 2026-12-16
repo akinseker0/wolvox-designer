@@ -18,6 +18,7 @@ import { geocodeLater } from "@/lib/geocode";
 import { NetError } from "@/lib/net";
 import { cfgPlain } from "@/lib/integrationCfg";
 import { encrypt } from "@/lib/secret";
+import { FEATURES } from "@/lib/features";
 import { cfgOf, fillJson, pbxCall, PBX_CFG_FIELDS, resultCount, startBackfill, syncRange } from "@/lib/pbxApi";
 
 // ───────── Ayarlar ─────────
@@ -352,7 +353,7 @@ export async function sendSms(fd: FormData) {
     const rows = await db.customer.findMany({
       where: {
         deletedAt: null, phone: { startsWith: "5" },
-        ...(mode === "BULK" ? { partnerId: grup && grup !== "COMPANY" ? grup : null, ...(il || ilce ? { addresses: { some: { deletedAt: null, ...(il ? { city: il } : {}), ...(ilce ? { district: ilce } : {}) } } } : {}) } : {}),
+        ...(mode === "BULK" ? { ...(FEATURES.partner ? { partnerId: grup && grup !== "COMPANY" ? grup : null } : {}), ...(il || ilce ? { addresses: { some: { deletedAt: null, ...(il ? { city: il } : {}), ...(ilce ? { district: ilce } : {}) } } } : {}) } : {}),
       },
       distinct: ["phone"], select: { id: true, name: true, phone: true }, orderBy: { name: "asc" },
     });

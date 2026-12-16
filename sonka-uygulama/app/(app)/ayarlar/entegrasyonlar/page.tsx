@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { INTEGRATIONS, PAY_KEYS } from "@/lib/integrations";
 import { PageHead, Card, Badge, Stub } from "@/components/ui";
 import { pbxInfo } from "@/lib/pbx";
+import { FEATURES } from "@/lib/features";
 import { PAY_STATUS } from "@/lib/pay/core";
 import { tl } from "@/lib/format";
 import { Submit } from "@/components/client";
@@ -28,7 +29,7 @@ export default async function Entegrasyonlar() {
   return (
     <>
       <PageHead title="Entegrasyonlar" sub="Gizli bilgiler kaydedildikten sonra ekranda gösterilmez; değiştirmek için yeniden yazılır." />
-      <Stub>SMS sağlayıcıları, santral ve online tahsilat gerçek istek gönderir; Google Haritalar adresten konum bulur. e-Fatura / e-Arşiv &quot;Entegratöre gönder&quot; seçiliyken BirFatura ya da EDM&apos;ye bağlanır. E-posta (SMTP) açıkken teklif PDF ekiyle e-postayla gönderilir.</Stub>
+      <Stub>SMS sağlayıcıları ve online tahsilat gerçek istek gönderir; Google Haritalar adresten konum bulur. e-Fatura / e-Arşiv &quot;Entegratöre gönder&quot; seçiliyken BirFatura ya da EDM&apos;ye bağlanır. E-posta (SMTP) açıkken teklif PDF ekiyle e-postayla gönderilir.</Stub>
       {groups.map((g) => (
         <Card key={g} title={g}>
           <div className="cards">
@@ -73,7 +74,7 @@ export default async function Entegrasyonlar() {
               )}
             </div>
           ) : null}
-          {g === "Diğer" ? (
+          {g === "Diğer" && FEATURES.santral ? (
             <div className="cards" style={{ marginTop: 12 }}>
               <div className="card">
                 <div className="inline"><b>Santral (tıkla-ara)</b>{pbx.active ? <Badge kind="COMPLETED">Aktif</Badge> : <Badge kind="CANCELLED">Pasif</Badge>}</div>

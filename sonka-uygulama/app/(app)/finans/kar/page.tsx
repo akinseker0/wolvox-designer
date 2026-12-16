@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FEATURES } from "@/lib/features";
 import { can, requirePerm } from "@/lib/auth";
 import { d, qty, tl } from "@/lib/format";
 import { finTabs } from "@/lib/finance";
@@ -20,7 +21,7 @@ export default async function Kar({ searchParams }: { searchParams: Promise<{ ba
   );
   return (
     <>
-      <PageHead title="Kâr / Zarar" sub="Yapılan işler ve mağaza satışları. Partner işinde ciro = firma hakedişi, ürün partner malı olduğundan maliyet düşülmez. Kâr = ciro − ürün alış maliyeti − dış servis gideri − teknisyen hakedişi − satıcı primi. Garanti kapsamındaki parçanın maliyeti de düşülür. Tarih işin/satışın yapıldığı gün. Kira, fatura, personel maaşı, banka masrafı gibi işletme giderleri burada yoktur; onlar Gelir / gider raporundadır.">
+      <PageHead title="Kâr / Zarar" sub={"Yapılan işler ve mağaza satışları." + (FEATURES.partner ? " Partner işinde ciro = firma hakedişi, ürün partner malı olduğundan maliyet düşülmez." : "") + " Kâr = ciro − ürün alış maliyeti − dış servis gideri − teknisyen hakedişi − satıcı primi. Garanti kapsamındaki parçanın maliyeti de düşülür. Tarih işin/satışın yapıldığı gün. Kira, fatura, personel maaşı, banka masrafı gibi işletme giderleri burada yoktur; onlar Gelir / gider raporundadır."}>
         {can(u, "finance.export") ? <a className="btn" href={`/finans/kar/disa-aktar?bas=${r.bas}&bit=${r.bit}`}>Excel&apos;e aktar</a> : null}
       </PageHead>
       <SubTabs items={finTabs(u)} active="/finans/kar" />

@@ -1,4 +1,5 @@
 // 19-yetki-matrisi.md'deki 2 personel türü + 72 yetki. S = Satış, T = Teknisyen varsayılanında açık.
+import { FEATURES, permOff } from "./features";
 export type PermDef = { key: string; label: string; desc?: string; S?: boolean; T?: boolean };
 export type PermGroup = { title: string; perms: PermDef[] };
 
@@ -112,6 +113,10 @@ export const PERM_GROUPS: PermGroup[] = [
   ]},
 ];
 
+/** Rol ekranlarında gösterilen gruplar: kapalı modüllerin yetkileri (lib/features.ts) çıkarılır. */
+export const VISIBLE_PERM_GROUPS: PermGroup[] = PERM_GROUPS
+  .map((g) => ({ ...g, title: g.title === "Görevler, bakım, teklif, kiralama, proje" && !FEATURES.kiralama ? "Görevler, bakım, teklif, proje" : g.title, perms: g.perms.filter((p) => !permOff(p.key)) }))
+  .filter((g) => g.perms.length);
 export const ALL_PERMS: string[] = PERM_GROUPS.flatMap((g) => g.perms.map((p) => p.key));
 export const SALES_DEFAULT = PERM_GROUPS.flatMap((g) => g.perms.filter((p) => p.S).map((p) => p.key));
 export const TECH_DEFAULT = PERM_GROUPS.flatMap((g) => g.perms.filter((p) => p.T).map((p) => p.key));

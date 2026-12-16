@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FEATURES } from "@/lib/features";
 import { Prisma } from "@prisma/client";
 import { requirePerm, can } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -44,7 +45,7 @@ export default async function Maliyet({ searchParams }: { searchParams: Promise<
 
   return (
     <>
-      <PageHead title="Stok maliyeti" sub={until ? `${isoDate(until)} günü sonu itibarıyla firma stoğu ve maliyeti.` : "Firmanın depolarındaki stok, ağırlıklı ortalama maliyet ve stok değeri. Partner stoğu dahil değil."} />
+      <PageHead title="Stok maliyeti" sub={until ? `${isoDate(until)} günü sonu itibarıyla firma stoğu ve maliyeti.` : "Firmanın depolarındaki stok, ağırlıklı ortalama maliyet ve stok değeri." + (FEATURES.partner ? " Partner stoğu dahil değil." : "")} />
       <SubTabs items={stockTabs(can(u, "stock.manage"))} active="/stok/maliyet" />
       <div className="grid g3">
         <Stat label="Stok değeri (KDV hariç)" value={tl(total)} />

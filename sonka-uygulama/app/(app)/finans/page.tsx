@@ -4,6 +4,7 @@ import { requireUser, can } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { n, tl } from "@/lib/format";
 import { receivables } from "@/lib/ledger";
+import { FEATURES } from "@/lib/features";
 import { allBalances, CASHBOX_TYPE, finTabs, monthBounds, monthKey, pendingEarnings } from "@/lib/finance";
 import { PageHead, Card, Stat, Table, Empty, SubTabs } from "@/components/ui";
 
@@ -42,7 +43,7 @@ export default async function FinansOzet() {
         <Stat color="blue" label="Merkez kasa (nakit)" value={tl(sum("CENTER", "CASH"))} href="/finans/kasalar" />
         <Stat color="aqua" label="Bankalar (kart + havale)" value={tl(bankTotal)} href="/finans/kasalar" />
         <Stat color="green" label="Teknisyen nakit" value={tl(sum("TECHNICIAN", "CASH"))} href="/finans/gunluk-kasa" />
-        <Stat color="purple" label="Partner kasaları" value={tl(sum("PARTNER"))} href="/finans/kasalar" />
+        {FEATURES.partner ? <Stat color="purple" label="Partner kasaları" value={tl(sum("PARTNER"))} href="/finans/kasalar" /> : null}
         <Stat color="yellow" label="Müşteri alacakları" value={tl(rec.total)} href="/finans/alacaklar" />
         <Stat color="orange" label="Bekleyen hakediş" value={tl(pendTotal)} href="/finans/hakedisler?status=PENDING" />
       </div>

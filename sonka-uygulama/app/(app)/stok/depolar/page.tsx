@@ -7,11 +7,12 @@ import { WH_PURPOSE } from "@/lib/stockExtra";
 import { PageHead, Card, Table, SubTabs, STOCK_TABS } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { deleteWarehouse, saveWarehouse } from "@/app/actions/stock";
+import { FEATURES } from "@/lib/features";
 
 export default async function Depolar() {
   await requirePerm("stock.manage");
   const [whs, sums, vehicles] = await Promise.all([
-    db.warehouse.findMany({ where: { isActive: true }, orderBy: [{ type: "asc" }, { name: "asc" }], include: { vanOwner: { select: { name: true } }, partner: { select: { name: true } } } }),
+    db.warehouse.findMany({ where: { isActive: true, ...(FEATURES.partner ? {} : { type: { not: "PARTNER" as const } }) }, orderBy: [{ type: "asc" }, { name: "asc" }], include: { vanOwner: { select: { name: true } }, partner: { select: { name: true } } } }),
     db.stockLevel.groupBy({ by: ["warehouseId", "owner"], where: { NOT: { quantity: 0 } }, _sum: { quantity: true }, _count: true }),
     // [ÜST ÜSTE BİNME] Araç deposunun plakası Araçlar listesinden seçilir; aynı araç iki yerde farklı yazılmasın
     db.vehicle.findMany({ where: { isActive: true }, select: { plate: true, name: true }, orderBy: { plate: "asc" } }),
@@ -20,7 +21,7 @@ export default async function Depolar() {
   return (
     <>
       <datalist id="arac-plakalar">{vehicles.map((v) => <option key={v.plate} value={v.plate}>{v.name ?? ""}</option>)}</datalist>
-      <PageHead title="Depolar" sub="Merkez ve şube depoları burada açılır ve adlandırılır. Amaç (hammadde, mamul, yedek parça, hurda) seçilirse o türdeki ürünün işlemlerinde bu depo seçili gelir. Teknisyen araç depoları ve partner depoları kullanıcı / partner açılınca otomatik oluşur." />
+      <PageHead title="Depolar" sub={"Merkez ve şube depoları burada açılır ve adlandırılır. Amaç (hammadde, mamul, yedek parça, hurda) seçilirse o türdeki ürünün işlemlerinde bu depo seçili gelir. " + (FEATURES.partner ? "Teknisyen araç depoları ve partner depoları kullanıcı / partner açılınca otomatik oluşur." : "Teknisyen araç depoları kullanıcı açılınca otomatik oluşur.")} />
       <SubTabs items={STOCK_TABS} active="/stok/depolar" />
       <Card>
         <form action={saveWarehouse} className="inline" style={{ marginBottom: 10 }}>
@@ -28,7 +29,7 @@ export default async function Depolar() {
           <select name="purpose" defaultValue="GENEL">{Object.entries(WH_PURPOSE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
           <Submit className="primary">Depo ekle</Submit>
         </form>
-        <Table head={["Depo", "Tür", "Amaç", "Bağlı", "Çeşit ürün", "Firma malı", "Partner malı", ""]}>
+        <Table head={["Depo", "Tür", "Amaç", "Bağlı", "Çeşit ürün", ...(FEATURES.partner ? ["Firma malı", "Partner malı"] : ["Miktar"]), ""]}>
           {whs.map((w) => (
             <tr key={w.id}>
               <td><Link href={`/stok?depo=${w.id}`}>{w.name}</Link></td>
@@ -37,7 +38,7 @@ export default async function Depolar() {
               <td>{w.vanOwner?.name ?? w.partner?.name ?? "—"}</td>
               <td className="r">{s(w.id).reduce((a, x) => a + x._count, 0)}</td>
               <td className="r">{qty(s(w.id, "FIRMA").reduce((a, x) => a + n(x._sum.quantity), 0))}</td>
-              <td className="r">{qty(s(w.id, "PARTNER").reduce((a, x) => a + n(x._sum.quantity), 0))}</td>
+              {FEATURES.partner ? <td className="r">{qty(s(w.id, "PARTNER").reduce((a, x) => a + n(x._sum.quantity), 0))}</td> : null}
               <td className="actions">
                 <details><summary className="small">Düzenle</summary>
                   <form action={saveWarehouse} className="inline"><input type="hidden" name="id" value={w.id} /><input name="name" defaultValue={w.name} required />

@@ -8,6 +8,7 @@ import { n, num, optStr, parseDate, str, tl } from "@/lib/format";
 import { cashMove } from "@/lib/ledger";
 import { copyRecurring, duplicateFor, guessCategory } from "@/lib/incomeExpense";
 import { addDays, monthBounds, validMonth } from "@/lib/finance";
+import { FEATURES } from "@/lib/features";
 
 type Tx = Prisma.TransactionClient;
 type Src = { cashboxId?: string; bankAccountId?: string; method: PaymentMethod; label: string };
@@ -88,7 +89,7 @@ export async function closeCashPeriod(fd: FormData) {
     const to = addDays(new Date(`${str(fd, "to")}T00:00:00+03:00`), 1);
     const start = new Date(`${str(fd, "from")}T00:00:00+03:00`);
     const box = await db.cashbox.findUnique({ where: { id: cashboxId } });
-    if (!box || box.type === "TECHNICIAN") throw new UserError("Kasa kapatma merkez ve partner kasasında yapılır");
+    if (!box || box.type === "TECHNICIAN") throw new UserError(FEATURES.partner ? "Kasa kapatma merkez ve partner kasasında yapılır" : "Kasa kapatma merkez kasada yapılır");
     if (await db.cashPeriod.findFirst({ where: { cashboxId, from: start, to, undoneAt: null } })) throw new UserError("Bu dönem zaten kapatılmış");
     const r = await db.cashMovement.aggregate({ _sum: { amount: true }, where: { cashboxId, method: "CASH", createdAt: { lt: to } } });
     const counted = fd.get("counted") ? r2(num(fd, "counted")) : null;

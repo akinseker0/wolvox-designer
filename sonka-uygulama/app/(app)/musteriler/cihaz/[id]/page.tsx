@@ -60,7 +60,7 @@ export default async function CihazKarti({ params }: { params: Promise<{ id: str
               <F label="Devreye alma"><input type="date" name="commissionedAt" defaultValue={isoDate(dv.commissionedAt)} /></F>
               <F label="Garanti başlangıcı"><input type="date" name="warrantyStart" defaultValue={isoDate(dv.warrantyStart)} /></F>
               <F label="Garanti bitişi"><input type="date" name="warrantyEnd" defaultValue={isoDate(dv.warrantyEnd)} /></F>
-              <F label="ya da garanti süresi (ay)"><input type="number" name="warrantyMonths" min={1} max={240} placeholder="Bitiş boşsa hesaplanır" /></F>
+              <F label="ya da garanti süresi (ay)"><input type="number" name="warrantyMonths" list="dl-garanti" min={1} max={240} placeholder="Bitiş boşsa hesaplanır" /><datalist id="dl-garanti"><option value="12">1 yıl</option><option value="24">2 yıl</option><option value="36">3 yıl</option></datalist></F>
               <F label="Genel bakım periyodu (ay)"><input type="number" name="maintenanceMonths" min={1} max={120} defaultValue={dv.maintenanceMonths ?? ""} placeholder="Boşsa hizmetin periyodu" /></F>
               <F label="Kurulu olduğu adres" wide>
                 <select name="addressId" defaultValue={dv.addressId ?? ""}><option value="">Belirtilmedi</option>{dv.customer.addresses.map((a) => <option key={a.id} value={a.id}>{a.isPrimary ? "Ana adres" : a.label ?? "Adres"} · {addressLine(a)}</option>)}</select>

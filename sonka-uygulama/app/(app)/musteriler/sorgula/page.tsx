@@ -9,6 +9,7 @@ import { PageHead, Stat, Table, WoBadge } from "@/components/ui";
 import { Users, User, Building2, Wallet } from "lucide-react";
 import { Submit, LiveSearchInput } from "@/components/client";
 import { deleteCustomer } from "@/app/actions/customers";
+import { FEATURES } from "@/lib/features";
 
 const PAGE = 200;
 
@@ -30,7 +31,7 @@ export default async function MusteriListe({ searchParams }: { searchParams: Pro
     }),
     db.customer.count({ where: { deletedAt: null } }),
     db.customer.count({ where: { deletedAt: null, isCompany: true } }),
-    db.partner.findMany({ orderBy: { name: "asc" } }),
+    FEATURES.partner ? db.partner.findMany({ orderBy: { name: "asc" } }) : Promise.resolve([]),
     db.customerAddress.findMany({ where: { isPrimary: true, deletedAt: null }, distinct: ["district"], select: { district: true }, orderBy: { district: "asc" } }),
     can(u, "finance.receivables", "finance.summary") ? receivables() : Promise.resolve(null),
     getSettings(["companyName", "companyPhones"]),
@@ -59,13 +60,13 @@ export default async function MusteriListe({ searchParams }: { searchParams: Pro
       <form className="card inline" method="get">
         <LiveSearchInput name="q" defaultValue={f.q ?? ""} placeholder="Ad, telefon, müşteri no veya adres ara..." style={{ minWidth: 280 }} autoFocus={!!f.q} />
         <select name="ilce" defaultValue={f.ilce ?? ""}><option value="">İlçe</option>{districts.map((x) => <option key={x.district}>{x.district}</option>)}</select>
-        <select name="grup" defaultValue={f.grup ?? ""}><option value="">Müşteri grubu</option><option value="SELF">{company}</option>{partners.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+        {FEATURES.partner ? <select name="grup" defaultValue={f.grup ?? ""}><option value="">Müşteri grubu</option><option value="SELF">{company}</option>{partners.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select> : null}
         <select name="tur" defaultValue={f.tur ?? ""}><option value="">Müşteri türü</option><option value="B">Bireysel</option><option value="K">Kurumsal</option></select>
         <button className="primary">Ara</button>
         {hasFilter ? <Link className="btn" href="/musteriler/sorgula">Temizle</Link> : <button disabled type="button">Temizle</button>}
         {can(u, "customers.export") ? <a className="btn" href={`/musteriler/disa-aktar${qs ? "?" + qs : ""}`}>Excel ({count})</a> : null}
       </form>
-      <Table sort head={["", "ID", "Görünen ad", "Telefon", "İlçe", "Müşteri grubu", "İşlemler"]} foot={<>{count} kayıt{pages > 1 ? <> · Sayfa {page}/{pages} {page > 1 ? <Link href={`?${qs}${qs ? "&" : ""}sayfa=${page - 1}`}>‹ Önceki</Link> : null} {page < pages ? <Link href={`?${qs}${qs ? "&" : ""}sayfa=${page + 1}`}>Sonraki ›</Link> : null}</> : null}</>}>
+      <Table sort head={["", "ID", "Görünen ad", "Telefon", "İlçe", ...(FEATURES.partner ? ["Müşteri grubu"] : []), "İşlemler"]} foot={<>{count} kayıt{pages > 1 ? <> · Sayfa {page}/{pages} {page > 1 ? <Link href={`?${qs}${qs ? "&" : ""}sayfa=${page - 1}`}>‹ Önceki</Link> : null} {page < pages ? <Link href={`?${qs}${qs ? "&" : ""}sayfa=${page + 1}`}>Sonraki ›</Link> : null}</> : null}</>}>
         {rows.map((c) => {
           const wa = c.phone ? `https://wa.me/90${c.phone}?text=${encodeURIComponent(`Merhaba ${c.name}, ${company} olarak size ulaşmak istedik. Uygun olduğunuzda dönüş yapabilir misiniz?\n${sign}`)}` : null;
           return (
@@ -93,7 +94,7 @@ export default async function MusteriListe({ searchParams }: { searchParams: Pro
               <td><Link href={`/musteriler/${c.id}`}>{c.name}</Link>{c.isCompany ? <span className="badge" style={{ marginLeft: 6 }}>Kurumsal</span> : null}</td>
               <td>{c.phone ? <a href={`tel:0${c.phone}`}>{showPhone(c.phone)}</a> : "—"} {wa ? <a className="small" href={wa} target="_blank" rel="noreferrer">WhatsApp</a> : null}</td>
               <td>{c.addresses[0]?.district ?? "—"}</td>
-              <td>{c.partner?.name ?? company}</td>
+              {FEATURES.partner ? <td>{c.partner?.name ?? company}</td> : null}
               <td className="inline">
                 <Link className="btn sm" href={`/musteriler/${c.id}`}>Detay</Link>
                 {can(u, "customers.edit") ? <Link className="btn sm" href={`/musteriler/${c.id}/duzenle`}>Düzenle</Link> : null}

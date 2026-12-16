@@ -3,14 +3,14 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import {
   LayoutGrid, Users, ClipboardList, FileText, ShoppingCart, ListChecks, Phone, Crosshair, FolderKanban, KeyRound, CalendarClock,
-  Package, Warehouse, Receipt, Wallet, Handshake, Settings, MapPin, Star, Truck, ChevronRight, ChevronDown, type LucideIcon,
+  Package, Warehouse, Receipt, Wallet, Handshake, Settings, MapPin, Star, Truck, MessageSquare, ChevronRight, ChevronDown, type LucideIcon,
 } from "lucide-react";
 import type { MenuItem } from "@/lib/menu";
 
 const ICONS: Record<string, LucideIcon> = {
   home: LayoutGrid, saha: MapPin, customers: Users, workorders: ClipboardList, quotes: FileText, sales: ShoppingCart, tasks: ListChecks, pbx: Phone,
   tracking: Crosshair, projects: FolderKanban, rentals: KeyRound, maintenance: CalendarClock, catalog: Package, stock: Warehouse, invoice: Receipt, waybills: Truck,
-  finance: Wallet, earnings: Star, partners: Handshake, settings: Settings,
+  finance: Wallet, earnings: Star, partners: Handshake, sms: MessageSquare, settings: Settings,
 };
 /** Menü düzeninde seçilen simge (lib/menu.ts MENU_ICONS) */
 const BY_NAME: Record<string, LucideIcon> = {

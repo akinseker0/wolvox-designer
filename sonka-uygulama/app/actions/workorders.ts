@@ -19,6 +19,7 @@ import { readAddress } from "@/components/address";
 import { removeUpload, saveUpload } from "@/lib/upload";
 import { finishWork } from "@/lib/finishWork";
 import { issuedInvoiceFor } from "@/lib/invoice";
+import { FEATURES } from "@/lib/features";
 import { applyPartnerCollected } from "@/lib/partnerCollect";
 import { costTypeOf, inWarranty, PRIORITY, REQUEST_TYPE } from "@/lib/service-core";
 import { getSetting } from "@/lib/settings";
@@ -86,7 +87,7 @@ export async function createWorkOrder(fd: FormData) {
       const extra = await readServiceFields(tx, fd, customerId, deviceId, true);
       const wo = await tx.workOrder.create({
         data: {
-          orderNo: await nextOrderNo(tx), customerId, partnerId: customer.partnerId, addressId, addressSnapshot: snapshotOf(address as never),
+          orderNo: await nextOrderNo(tx), customerId, partnerId: FEATURES.partner ? customer.partnerId : null, addressId, addressSnapshot: snapshotOf(address as never),
           targetAddressId, customerDeviceId: deviceId, serviceId, technicianId, sellerId,
           createdById: me.id, status: technicianId ? "ASSIGNED" : "CENTER", scheduledAt, description: optStr(fd, "description"),
           saleId: optStr(fd, "saleId"), rentalId: optStr(fd, "rentalId"), reminderId: optStr(fd, "reminderId"),
@@ -243,7 +244,7 @@ export async function changeWorkOrderCustomer(fd: FormData) {
       await tx.workOrder.update({
         where: { id },
         data: {
-          customerId: to.id, partnerId: to.partnerId, addressId: address?.id ?? null, addressSnapshot: snapshotOf(address as never),
+          customerId: to.id, partnerId: FEATURES.partner ? to.partnerId : null, addressId: address?.id ?? null, addressSnapshot: snapshotOf(address as never),
           targetAddressId: null, customerDeviceId: null, ...(to.partnerId !== wo.partnerId ? { companyShare: null } : {}),
         },
       });
@@ -557,7 +558,7 @@ async function writeEarnings(tx: Tx, wo: { id: string; orderNo: number; technici
   const companyShare = optNum(fd, "companyShare");
   const sellerId = optStr(fd, "sellerId");
   const sellerFee = optNum(fd, "sellerFee") ?? 0;
-  if (wo.partnerId && (companyShare == null || companyShare < 0)) throw new UserError("Partner işinde partnerden alınacak payı girin");
+  if (FEATURES.partner && wo.partnerId && (companyShare == null || companyShare < 0)) throw new UserError("Partner işinde partnerden alınacak payı girin");
   if (techTotal > 0 && !wo.technicianId) throw new UserError("Teknisyen hakedişi için işte teknisyen olmalı");
   if (sellerFee > 0 && !sellerId) throw new UserError("Prim için satıcı seçin");
   if (sellerId && sellerId !== wo.sellerId) await mustStaff(tx, sellerId, "sales");
@@ -565,7 +566,7 @@ async function writeEarnings(tx: Tx, wo: { id: string; orderNo: number; technici
     await tx.earning.create({ data: { type: "IS_EMRI", userId: wo.technicianId, workOrderId: wo.id, amount: techTotal, note: lines.map((l) => l.label).join(", "), lines: { create: lines } } });
   }
   if (sellerFee > 0) await tx.earning.create({ data: { type: "SATICI_PRIMI", userId: sellerId, workOrderId: wo.id, amount: sellerFee, note: `Satıcı primi #${wo.orderNo}` } });
-  if (wo.partnerId && companyShare) await tx.earning.create({ data: { type: "FIRMA_PAYI", partnerId: wo.partnerId, workOrderId: wo.id, amount: companyShare, note: `Firma payı #${wo.orderNo}` } });
+  if (FEATURES.partner && wo.partnerId && companyShare) await tx.earning.create({ data: { type: "FIRMA_PAYI", partnerId: wo.partnerId, workOrderId: wo.id, amount: companyShare, note: `Firma payı #${wo.orderNo}` } });
   await tx.workOrder.update({
     where: { id: wo.id },
     data: { feeServiceId: lines[0]?.serviceId ?? null, feeAmount: techTotal || null, feeName: lines[0]?.label ?? null, companyShare, sellerId: sellerId ?? undefined, sellerFee: sellerFee || null },
@@ -718,7 +719,7 @@ export async function assignCollector(fd: FormData) {
     await db.$transaction(async (tx) => {
       for (const w of wos) {
         if (!["DONE", "COMPLETED"].includes(w.status)) throw new UserError(`#${w.orderNo} kapalı bir iş değil; açık işte teknisyen İş emirleri'nden atanır`);
-        if (w.partnerId && technicianId) throw new UserError(`#${w.orderNo} partner işi; kalanı partner tahsil eder`);
+        if (FEATURES.partner && w.partnerId && technicianId) throw new UserError(`#${w.orderNo} partner işi; kalanı partner tahsil eder`);
         const rem = n(w.totalAmount) - (await woPaid(tx, w.id));
         if (technicianId && rem <= 0.009) throw new UserError(`#${w.orderNo} işinde kalan alacak yok`);
         if (w.collectorId === (tech?.id ?? null)) continue;
@@ -849,7 +850,7 @@ const parseTrDate = (s: string) => {
 
 /** Toplu iş emri satırlarını çözer: hizmet, tarih, var olan müşteri, firma (partner) eşleşmesi. Önizleme ve kayıt aynı kuralı kullanır. */
 async function resolveBulkRows(rows: BulkRow[], firmMap: Record<string, string>) {
-  const [services, partners] = await Promise.all([db.service.findMany({ where: { active: true } }), db.partner.findMany({ select: { id: true, name: true } })]);
+  const [services, partners] = await Promise.all([db.service.findMany({ where: { active: true } }), FEATURES.partner ? db.partner.findMany({ select: { id: true, name: true } }) : Promise.resolve([] as { id: string; name: string }[])]);
   const phones = [...new Set(rows.map((r) => normPhone(r.tel)).filter((x): x is string => !!x))];
   const custs = phones.length ? await db.customer.findMany({ where: { deletedAt: null, OR: [{ phone: { in: phones } }, { phone2: { in: phones } }] }, select: { id: true, name: true, phone: true, phone2: true, partnerId: true } }) : [];
   const byPhone = new Map<string, (typeof custs)[number]>();
@@ -868,7 +869,8 @@ async function resolveBulkRows(rows: BulkRow[], firmMap: Record<string, string>)
     // Firma: boş ya da kendi firmamız → partnersiz; partner adıyla eşleşmezse eşleştirme ister
     const firm = (r.firma ?? "").trim();
     let partnerId: string | null = null, firmMatched = true;
-    if (firm && !existing) {
+    // Partner modülü kapalıyken firma sütunu yok sayılır: herkes kendi müşterimiz
+    if (FEATURES.partner && firm && !existing) {
       const mapped = firmMap[trKey(firm)];
       const p = partners.find((x) => trKey(x.name) === trKey(firm));
       if (mapped) partnerId = mapped === "SELF" ? null : mapped;
@@ -914,13 +916,13 @@ export async function createBulkWorkOrders(fd: FormData) {
   for (const x of res.rows) {
     await db.$transaction(async (tx) => {
       let customerId = x.existing?.id ?? (x.phone ? newByPhone.get(x.phone) : undefined) ?? null;
-      let partnerId = x.existing ? x.existing.partnerId : x.partnerId;
+      let partnerId = FEATURES.partner ? (x.existing ? x.existing.partnerId : x.partnerId) : null;
       if (!customerId) {
         const last = await tx.customer.aggregate({ _max: { customerNo: true } });
         const c = await tx.customer.create({
           data: { customerNo: await withFloor(tx, "customerNo", (last._max.customerNo ?? 0) + 1), name: x.r.ad.trim(), phone: x.phone, partnerId: x.partnerId, addresses: { create: { isPrimary: true, city: x.r.il.trim(), district: x.r.ilce.trim(), addressNote: x.r.adres?.trim() || null } } },
         });
-        customerId = c.id; partnerId = c.partnerId;
+        customerId = c.id; partnerId = FEATURES.partner ? c.partnerId : null;
         if (x.phone) newByPhone.set(x.phone, c.id);
         newCustomers++;
       }

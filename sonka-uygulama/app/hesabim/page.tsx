@@ -1,5 +1,6 @@
 // Müşteri portalı (17-musteri-portali-kilavuz.md): mobil öncelikli, personel menüsü yok.
 // Giriş kodu etkin SMS sağlayıcısıyla gider; deneme numaraları PORTAL_TEST_CODE ile girer. "Kartla öde" müşteriyi /odeme/<link> sayfasına götürür.
+import { FEATURES } from "@/lib/features";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { db } from "@/lib/db";
@@ -116,7 +117,7 @@ export default async function Portal({ searchParams }: { searchParams: SP }) {
   ]);
   const payable = Math.round((rec.woRows.filter((w) => !w.partnerId).reduce((a, w) => a + w.remaining, 0) + rec.saleRows.reduce((a, x) => a + x.remaining, 0)) * 100) / 100;
   const views = rentals.map((r) => ({ r, v: contractView(r) }));
-  const rentalMaint = views.filter((x) => x.v.maint).map((x) => ({ id: x.r.id, date: x.v.maint as Date, label: `Kiralık cihaz bakımı (sözleşme ${x.r.contractNo ?? "—"})` }));
+  const rentalMaint = (FEATURES.kiralama ? views : []).filter((x) => x.v.maint).map((x) => ({ id: x.r.id, date: x.v.maint as Date, label: `Kiralık cihaz bakımı (sözleşme ${x.r.contractNo ?? "—"})` }));
   const nextMaint = [...reminders.map((m) => ({ id: m.id, date: m.dueDate, label: m.note || "Periyodik bakım" })), ...rentalMaint].sort((a, b) => +a.date - +b.date);
 
   return (
@@ -130,7 +131,7 @@ export default async function Portal({ searchParams }: { searchParams: SP }) {
       )}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, margin: "0 0 10px" }}>
         <p style={{ margin: 0 }}>Merhaba <b>{c.name}</b></p>
-        <form action={portalCallMe}><input type="hidden" name="customerId" value={c.id} /><button>Beni arayın</button></form>
+        {FEATURES.santral ? <form action={portalCallMe}><input type="hidden" name="customerId" value={c.id} /><button>Beni arayın</button></form> : null}
       </div>
 
       <Section title="Sıradaki bakım" empty={!nextMaint.length}>
@@ -151,7 +152,7 @@ export default async function Portal({ searchParams }: { searchParams: SP }) {
         {rec.saleRows.map((s) => <Row key={s.id} left={`Mağaza satışı ${s.saleNo}`} right={tl(s.remaining)} />)}
       </Section>
 
-      {rentals.length > 0 && (
+      {FEATURES.kiralama && rentals.length > 0 && (
         <Section title="Kiralamalarım">
           {views.map(({ r, v }) => (
             <div key={r.id} style={{ borderTop: "1px solid #eef0f3", padding: "8px 0" }}>

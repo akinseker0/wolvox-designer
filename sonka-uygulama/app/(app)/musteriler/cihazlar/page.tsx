@@ -25,7 +25,7 @@ export default async function CihazRaporu({ searchParams }: { searchParams: Prom
       </div>
       <form className="inline" method="get" style={{ margin: "8px 0" }}>
         <input type="hidden" name="tur" value={f.tur} />
-        <label className="f">Önümüzdeki gün<select name="gun" defaultValue={String(f.gun)}>{[7, 15, 30, 60, 90, 180, 365].map((g) => <option key={g} value={g}>{g} gün</option>)}</select></label>
+        <label className="f">Önümüzdeki dönem<select name="gun" defaultValue={String(f.gun)}>{[7, 15, 30, 60, 90, 180, 365, 730].map((g) => <option key={g} value={g}>{g === 365 ? "1 yıl" : g === 730 ? "2 yıl" : `${g} gün`}</option>)}</select></label>
         <label className="chk"><input type="checkbox" name="gecmis" value="1" defaultChecked={f.gecmis} /> Geçmişleri de göster</label>
         <button className="btn">Listele</button>
       </form>

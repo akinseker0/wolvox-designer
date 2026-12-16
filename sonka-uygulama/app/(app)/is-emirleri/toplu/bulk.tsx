@@ -3,6 +3,7 @@ import { useState, useTransition } from "react";
 import { createBulkWorkOrders, previewBulkWorkOrders } from "@/app/actions/workorders";
 import { Submit } from "@/components/client";
 import { readTableFile } from "@/lib/sheetRead";
+import { FEATURES } from "@/lib/features";
 
 type Row = { ad: string; tel: string; il: string; ilce: string; adres: string; hizmet: string; tarih: string; aciklama: string; firma: string };
 type Preview = Awaited<ReturnType<typeof previewBulkWorkOrders>>;
@@ -50,7 +51,7 @@ export function BulkWo({ techs, users, meId, companyName }: { techs: { id: strin
       <input type="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={onFile} />
       {err ? <p className="msg err">{err}</p> : null}
       {pending ? <p className="small muted">Satırlar kontrol ediliyor…</p> : null}
-      {prev && firms.length ? (
+      {FEATURES.partner && prev && firms.length ? (
         <div className="card" style={{ background: "var(--warn-c)", color: "var(--on-warn-c)", margin: "10px 0" }}>
           <b>Firma eşleştirme</b>
           <p className="small muted">Bu firma adları tanımlı partnerlerle eşleşmedi. Her biri için bir partner ya da kendi müşterimiz seçin. Kayıtlı müşterilerde firma değişmez.</p>
@@ -69,7 +70,7 @@ export function BulkWo({ techs, users, meId, companyName }: { techs: { id: strin
         <>
           <p className="small">{rows.length} satır · {newCount} yeni müşteri açılacak{bad ? <> · <b style={{ color: "var(--bad)" }}>{bad} satırda sorun var</b></> : null}</p>
           <div style={{ maxHeight: 420, overflow: "auto", margin: "10px 0" }}>
-            <table><thead><tr><th>#</th><th>Adı Soyadı</th><th>Telefon</th><th>Müşteri</th><th>İlçe / il</th><th>Hizmet</th><th>Planlanan</th><th>Firma</th><th>Sorun</th></tr></thead>
+            <table><thead><tr><th>#</th><th>Adı Soyadı</th><th>Telefon</th><th>Müşteri</th><th>İlçe / il</th><th>Hizmet</th><th>Planlanan</th>{FEATURES.partner ? <th>Firma</th> : null}<th>Sorun</th></tr></thead>
               <tbody>{rows.slice(0, 500).map((r, i) => {
                 const p = prev.rows[i];
                 return (
@@ -79,7 +80,7 @@ export function BulkWo({ techs, users, meId, companyName }: { techs: { id: strin
                     <td>{r.ilce} / {r.il}</td>
                     <td>{p?.service ?? <span style={{ color: "var(--bad)" }}>{r.hizmet || "—"}</span>}</td>
                     <td>{p?.date ?? r.tarih}</td>
-                    <td style={r.firma && !p?.firmMatched ? { background: "var(--warn-c)" } : undefined}>{r.firma || "—"}</td>
+                    {FEATURES.partner ? <td style={r.firma && !p?.firmMatched ? { background: "var(--warn-c)" } : undefined}>{r.firma || "—"}</td> : null}
                     <td className="small">{p?.errors.join("; ")}</td>
                   </tr>
                 );
