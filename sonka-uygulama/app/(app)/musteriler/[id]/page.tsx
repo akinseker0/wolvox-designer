@@ -1,3 +1,4 @@
+import { FEATURES } from "@/lib/features";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePerm, can } from "@/lib/auth";
@@ -91,7 +92,7 @@ export default async function MusteriKarti({ params, searchParams }: { params: P
 
   return (
     <>
-      <PageHead title={c.name} sub={`Müşteri No ${c.customerNo ?? "—"} · ${group}`}>
+      <PageHead title={c.name} sub={FEATURES.partner ? `Müşteri No ${c.customerNo ?? "—"} · ${group}` : `Müşteri No ${c.customerNo ?? "—"}`}>
         {can(u, "audit.view") ? <Link className="btn" href={`/ayarlar/islem-gecmisi?musteri=${c.id}`}>İşlem geçmişi</Link> : null}
       </PageHead>
 
@@ -111,7 +112,7 @@ export default async function MusteriKarti({ params, searchParams }: { params: P
             <div>Vergi Dairesi</div><div>{c.taxOffice ?? "—"}</div>
             <div>Vergi No</div><div>{c.taxNumber ?? "—"}</div>
             <div>TC Kimlik No</div><div>{c.nationalId ?? "—"}</div>
-            <div>Müşteri grubu</div><div>{group}</div>
+            {FEATURES.partner ? <><div>Müşteri grubu</div><div>{group}</div></> : null}
             <div>Kayıt tarihi</div><div>{d(c.createdAt)}</div>
             <div>İl / İlçe</div><div>{prim ? `${prim.city} / ${prim.district}` : "—"}</div>
           </div>
@@ -205,14 +206,14 @@ export default async function MusteriKarti({ params, searchParams }: { params: P
 
       <Card title="İş emirleri" id="is-emirleri">
         {c.workOrders.length === 0 ? <Empty>Bu müşteriye iş emri açılmamış.</Empty> : (
-          <Table sort head={["İş emri no", "Kayıt tarihi", "Müşteri grubu", "Planlanan tarih", "Tutar", "Yapılan işlemler", "Durum", "Kalan alacak"]} foot={`${c.workOrders.length} kayıt`}>
+          <Table sort head={["İş emri no", "Kayıt tarihi", ...(FEATURES.partner ? ["Müşteri grubu"] : []), "Planlanan tarih", "Tutar", "Yapılan işlemler", "Durum", "Kalan alacak"]} foot={`${c.workOrders.length} kayıt`}>
             {c.workOrders.map((w) => {
               const paid = w.payments.reduce((s, p) => s + n(p.amount), 0);
               const rem = ["DONE", "COMPLETED"].includes(w.status) ? n(w.totalAmount) - paid : 0;
               return (
                 <tr key={w.id}>
                   <td><Link href={`/is-emirleri/${w.id}`}>#{w.orderNo}</Link></td>
-                  <td>{d(w.createdAt)}</td><td>{group}</td><td>{d(w.scheduledAt)}</td><td className="r">{tl(w.totalAmount)}</td>
+                  <td>{d(w.createdAt)}</td>{FEATURES.partner ? <td>{group}</td> : null}<td>{d(w.scheduledAt)}</td><td className="r">{tl(w.totalAmount)}</td>
                   <td>{[w.service.name, ...w.items.map((i) => i.name)].slice(0, 4).map((x, i) => <Badge key={i}>{x}</Badge>)}</td>
                   <td><WoBadge status={w.status} /></td><td className="r">{rem > 0 ? tl(rem) : "—"}</td>
                 </tr>
@@ -259,7 +260,7 @@ export default async function MusteriKarti({ params, searchParams }: { params: P
             </details>
           </div>
         )) : null}
-        {can(u, "maintenance.manage") && !c.partnerId ? (
+        {can(u, "maintenance.manage") && !(FEATURES.partner && c.partnerId) ? (
           <details style={{ marginTop: 10 }}><summary>{openReminder ? "Yeni bakım tarihi ekle (aynı adresteki açık hatırlatmanın yerine geçer)" : "Bakım hatırlatması ekle"}</summary>
           <form action={addReminder} className="inline">
             <input type="hidden" name="customerId" value={c.id} />
@@ -313,11 +314,13 @@ export default async function MusteriKarti({ params, searchParams }: { params: P
         {can(u, "tasks.own", "tasks.all") ? <div style={{ marginTop: 10 }}><TaskForm customerId={c.id} users={users} meId={u.id} canAll={can(u, "tasks.all")} /></div> : null}
       </Card>
 
+      {FEATURES.kiralama ? (
       <Card title="Kiralamalar" right={can(u, "rentals.manage") ? <Link className="btn sm" href={`/kiralama/yeni?customerId=${c.id}`}>Kiralama sözleşmesi ekle</Link> : null}>
         {c.rentals.length === 0 ? <Empty>Kiralama sözleşmesi yok.</Empty> : c.rentals.map((r) => (
           <div key={r.id}><Link href={`/kiralama/${r.id}`}>Sözleşme {r.contractNo ?? ""}</Link> · {d(r.startDate)} · {r.months} ay · {tl(r.monthlyAmount)}/ay · {r.status === "ACTIVE" ? "Aktif" : r.status === "ENDED" ? "Sona erdi" : "İptal"}</div>
         ))}
       </Card>
+      ) : null}
 
       {showCalls ? (
         <Card title="Arama kayıtları" id="aramalar" right={can(u, "pbx.recordings") ? <Link className="btn sm" href={`/santral/aramalar?q=${encodeURIComponent(c.phone ?? c.name)}`}>Tümü</Link> : null}>
@@ -368,7 +371,7 @@ export default async function MusteriKarti({ params, searchParams }: { params: P
             <label className="f">Model<input name="model" /></label>
             <label className="f">Seri numarası<input name="serialNo" /></label>
             <label className="f">Kurulum tarihi<input type="date" name="installedAt" /></label>
-            <label className="f">Garanti süresi (ay)<input type="number" name="warrantyMonths" min={1} max={240} placeholder="Kurulumdan itibaren" /></label>
+            <label className="f">Garanti süresi (ay)<input type="number" name="warrantyMonths" list="dl-garanti" min={1} max={240} placeholder="Kurulumdan itibaren" /><datalist id="dl-garanti"><option value="12">1 yıl</option><option value="24">2 yıl</option><option value="36">3 yıl</option></datalist></label>
             <label className="f">Adres<select name="addressId" defaultValue={c.addresses[0]?.id ?? ""}><option value="">Belirtilmedi</option>{c.addresses.map((a) => <option key={a.id} value={a.id}>{a.isPrimary ? "Ana adres" : a.label ?? "Adres"}</option>)}</select></label>
             <div className="wide inline">
               <label className="chk"><input type="checkbox" name="autoSerial" /> Seri no otomatik üret</label>

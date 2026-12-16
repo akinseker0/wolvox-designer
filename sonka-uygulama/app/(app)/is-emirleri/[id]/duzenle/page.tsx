@@ -9,6 +9,7 @@ import { QuickDate, Submit } from "@/components/client";
 import { AddressFields, addressLine } from "@/components/address";
 import { changeWorkOrderCustomer, reopenWorkOrder, updateWorkOrder } from "@/app/actions/workorders";
 import { inWarranty } from "@/lib/service-core";
+import { FEATURES } from "@/lib/features";
 import { ServiceFields } from "../../fields";
 
 export default async function IsEmriDuzenle({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ musteri?: string }> }) {
@@ -58,7 +59,7 @@ export default async function IsEmriDuzenle({ params, searchParams }: { params: 
       ) : null}
       <form action={updateWorkOrder} className="card">
         <input type="hidden" name="id" value={wo.id} />
-        <p><b>{c.name}</b> <span className="muted">{showPhone(c.phone)} · {c.partner?.name ?? "Kendi müşterimiz"} · {c.workOrders.length} açık iş emri</span>{closed ? <span className="small muted"> · kapanmış işte müşteri değiştirilemez</span> : null}</p>
+        <p><b>{c.name}</b> <span className="muted">{showPhone(c.phone)} · {FEATURES.partner ? <>{c.partner?.name ?? "Kendi müşterimiz"} · </> : null}{c.workOrders.length} açık iş emri</span>{closed ? <span className="small muted"> · kapanmış işte müşteri değiştirilemez</span> : null}</p>
         <h2>Gidilecek adres</h2>
         {c.addresses.map((a) => (
           <label key={a.id} className="chk" style={{ display: "flex" }}><input type="radio" name="addressId" value={a.id} defaultChecked={a.id === wo.addressId} /> <b>{a.isPrimary ? "Ana adres" : a.label ?? "Adres"}</b> {addressLine(a)}</label>
@@ -104,7 +105,7 @@ export default async function IsEmriDuzenle({ params, searchParams }: { params: 
                 <div className="tbl-wrap" style={{ marginTop: 10 }}><table>
                   <thead><tr><th>No</th><th>Müşteri</th><th>Telefon</th><th>Adres</th><th></th></tr></thead>
                   <tbody>{found.map((x) => (
-                    <tr key={x.id}><td>{x.customerNo ?? ""}</td><td>{x.name}{x.partner ? <span className="small muted"> · {x.partner.name}</span> : null}</td><td>{showPhone(x.phone)}</td><td>{addressLine(x.addresses[0])}</td>
+                    <tr key={x.id}><td>{x.customerNo ?? ""}</td><td>{x.name}{FEATURES.partner && x.partner ? <span className="small muted"> · {x.partner.name}</span> : null}</td><td>{showPhone(x.phone)}</td><td>{addressLine(x.addresses[0])}</td>
                       <td><form action={changeWorkOrderCustomer} className="inline"><input type="hidden" name="id" value={wo.id} /><input type="hidden" name="customerId" value={x.id} /><input name="reason" required minLength={3} placeholder="Sebep" style={{ width: 140 }} /><Submit className="sm" confirm={`İş ${x.name} müşterisine taşınsın mı?`}>Taşı</Submit></form></td></tr>
                   ))}</tbody>
                 </table></div>

@@ -1,20 +1,22 @@
 import Link from "next/link";
 import { requirePerm } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { PERM_GROUPS } from "@/lib/perms";
+import { VISIBLE_PERM_GROUPS as PERM_GROUPS } from "@/lib/perms";
 import { PageHead, Card, Table, F } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { copyRole, deleteRole, saveAllRolePerms, saveRole } from "@/app/actions/settings";
+import { FEATURES } from "@/lib/features";
 
 export default async function Roller() {
   await requirePerm("roles.manage");
-  const roles = await db.role.findMany({ orderBy: { name: "asc" }, include: { permissions: true, _count: { select: { users: true } } } });
+  // Partner modülü kapalıyken Partner rolü listelenmez (kayıt yerinde kalır)
+  const roles = (await db.role.findMany({ orderBy: { name: "asc" }, include: { permissions: true, _count: { select: { users: true } } } })).filter((r) => FEATURES.partner || r.code !== "PARTNER");
   const locked = (r: (typeof roles)[number]) => r.code === "SUPERADMIN" || r.code === "PARTNER";
   const editable = roles.filter((r) => !locked(r));
   const has = (r: (typeof roles)[number], p: string) => r.code === "SUPERADMIN" || r.permissions.some((x) => x.permission === p);
   return (
     <>
-      <PageHead title="Roller ve yetkiler" sub="Yetki değişiklikleri hemen uygulanır. Süperadmin kısıtlanamaz; Partner rolü yalnız partner ekranını görür." />
+      <PageHead title="Roller ve yetkiler" sub={"Yetki değişiklikleri hemen uygulanır. Süperadmin kısıtlanamaz" + (FEATURES.partner ? "; Partner rolü yalnız partner ekranını görür." : ".")} />
       <Card>
         <Table head={["Rol", "Kod", "Açıklama", "Kullanıcı", "Yetki", ""]} foot={`${roles.length} kayıt`}>
           {roles.map((r) => (
@@ -47,7 +49,7 @@ export default async function Roller() {
       <Card title="Yetki tablosu">
         <form action={saveAllRolePerms}>
           {editable.map((r) => <input key={r.id} type="hidden" name="role" value={r.id} />)}
-          <p className="small muted" style={{ marginTop: 0 }}>Kutuları işaretleyip en alttaki "Yetkileri kaydet" ile tüm rolleri birlikte kaydedin. Süperadmin her şeye erişir; Partner rolünün yetkileri değiştirilemez.</p>
+          <p className="small muted" style={{ marginTop: 0 }}>Kutuları işaretleyip en alttaki "Yetkileri kaydet" ile tüm rolleri birlikte kaydedin. Süperadmin her şeye erişir{FEATURES.partner ? "; Partner rolünün yetkileri değiştirilemez" : ""}.</p>
           <div className="tbl-wrap">
             <table>
               <thead><tr><th>Yetki</th>{roles.map((r) => <th key={r.id} className="c">{r.name}<div className="small muted" style={{ textTransform: "none" }}>{r._count.users} kişi{r.isSystem || r.isDefault ? " · varsayılan" : ""}</div></th>)}</tr></thead>

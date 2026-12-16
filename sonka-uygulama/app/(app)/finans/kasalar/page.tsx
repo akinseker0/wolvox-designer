@@ -6,6 +6,7 @@ import { allRates } from "@/lib/fx";
 import { BANK_KIND } from "@/lib/bank-labels";
 import { allBalances, finTabs, period, periodQs, rangeWhere } from "@/lib/finance";
 import { receivables } from "@/lib/ledger";
+import { FEATURES } from "@/lib/features";
 import { PageHead, Card, SubTabs } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { transferMoney } from "@/app/actions/bank";
@@ -27,7 +28,7 @@ export default async function Kasalar({ searchParams }: { searchParams: Promise<
     return { in: rows.filter((m) => n(m.amount) > 0).reduce((s, m) => s + n(m.amount), 0), out: rows.filter((m) => n(m.amount) < 0).reduce((s, m) => s - n(m.amount), 0) };
   };
   const rec = await receivables();
-  const partnerOpen = await db.workOrder.findMany({ where: { partnerId: { not: null }, status: { in: ["DONE", "COMPLETED"] } }, select: { partnerId: true, totalAmount: true, payments: { where: { reversedAt: null, method: { not: "OPEN" } }, select: { amount: true } } } });
+  const partnerOpen = !FEATURES.partner ? [] : await db.workOrder.findMany({ where: { partnerId: { not: null }, status: { in: ["DONE", "COMPLETED"] } }, select: { partnerId: true, totalAmount: true, payments: { where: { reversedAt: null, method: { not: "OPEN" } }, select: { amount: true } } } });
   const openOf = (partnerId: string) => partnerOpen.filter((w) => w.partnerId === partnerId).reduce((s, w) => s + Math.max(0, n(w.totalAmount) - w.payments.reduce((a, x) => a + n(x.amount), 0)), 0);
   const resmi = sp.resmi === "1" ? true : sp.resmi === "0" ? false : null;
   const centers = boxes.filter((b) => b.type === "CENTER" && (b.active || boxBal(b.id) !== 0) && (resmi == null || b.isOfficial === resmi));
@@ -40,7 +41,7 @@ export default async function Kasalar({ searchParams }: { searchParams: Promise<
   const bankTotal = [...byCur.entries()].reduce((s, [c, v]) => s + v * (c === "TRY" ? 1 : rates[c] ?? 0), 0);
   const link = (href: string) => (qs ? `${href}?${qs}` : href);
   const Flow = ({ f, c }: { f: { in: number; out: number }; c?: string }) => p.kind === "tumu" ? null : <div className="small muted">Dönemde giren {money(f.in, c)} · çıkan {money(f.out, c)}</div>;
-  const all = [...boxes.filter((b) => b.type !== "CENTER" || b.active).map((b) => ({ id: `box:${b.id}`, name: `${b.name} (TL)` })), ...banks.filter((b) => !b.closedAt).map((b) => ({ id: `bank:${b.id}`, name: `${b.name} (${b.currency})` }))];
+  const all = [...boxes.filter((b) => (b.type !== "CENTER" || b.active) && (FEATURES.partner || b.type !== "PARTNER")).map((b) => ({ id: `box:${b.id}`, name: `${b.name} (TL)` })), ...banks.filter((b) => !b.closedAt).map((b) => ({ id: `bank:${b.id}`, name: `${b.name} (${b.currency})` }))];
   const resmiLink = (v: string | null) => { const o = new URLSearchParams(qs); if (v) o.set("resmi", v); else o.delete("resmi"); const t = o.toString(); return t ? `/finans/kasalar?${t}` : "/finans/kasalar"; };
   return (
     <>
@@ -80,7 +81,7 @@ export default async function Kasalar({ searchParams }: { searchParams: Promise<
           </div>
         )}
       </Card>
-      <Card title="Partner kasaları">
+      {FEATURES.partner ? <Card title="Partner kasaları">
         <p className="small muted">Partner işinde tüm ödeme türleri partnere yazılır.</p>
         {boxes.filter((b) => b.type === "PARTNER").length === 0 ? <div className="small">Partner kasası yok.</div> : (
           <div className="cards">
@@ -93,7 +94,7 @@ export default async function Kasalar({ searchParams }: { searchParams: Promise<
             ))}
           </div>
         )}
-      </Card>
+      </Card> : null}
       <Card title="Teknisyen kasaları">
         <p className="small muted">Yalnızca müşteriden alınan nakit.</p>
         <div className="cards">
@@ -106,8 +107,8 @@ export default async function Kasalar({ searchParams }: { searchParams: Promise<
       </Card>
       <Card title="Kurallar">
         <ul className="small">
-          <li>İş yerinde alınan nakit teknisyenin (partner işinde partnerin) nakit kasasına düşer.</li>
-          <li>Kart ve havale firma işinde seçilen banka hesabına, partner işinde partner kasasına yazılır.</li>
+          <li>İş yerinde alınan nakit teknisyenin{FEATURES.partner ? " (partner işinde partnerin)" : ""} nakit kasasına düşer.</li>
+          <li>Kart ve havale {FEATURES.partner ? "firma işinde seçilen banka hesabına, partner işinde partner kasasına yazılır." : "seçilen banka hesabına yazılır."}</li>
           <li>Açık hesap para değil alacaktır; kasa bakiyesine katılmaz.</li>
         </ul>
       </Card>

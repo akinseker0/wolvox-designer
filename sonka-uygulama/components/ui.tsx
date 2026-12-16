@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Children, Fragment, isValidElement, type ReactNode } from "react";
+import { FEATURES, routeOff } from "@/lib/features";
 
 export function PageHead({ title, sub, children }: { title: ReactNode; sub?: ReactNode; children?: ReactNode }) {
   return (
@@ -85,6 +86,6 @@ export function SubTabs({ items, active }: { items: [string, string][]; active: 
   return <div className="tabs">{items.map(([href, label]) => <Link key={href} href={href} className={href === active ? "on" : ""}>{label}</Link>)}</div>;
 }
 export const CATALOG_TABS: [string, string][] = [["/urunler", "Ürün listesi"], ["/urunler/kategoriler", "Kategoriler"], ["/urunler/markalar", "Markalar"], ["/urunler/birimler", "Birimler"], ["/urunler/hizmetler", "Hizmetler"], ["/urunler/doviz-kuru", "Dolar kuru"]];
-export const STOCK_TABS: [string, string][] = [["/stok", "Stok durumu"], ["/stok/depolar", "Depolar"], ["/stok/toplu", "Toplu giriş / Excel"], ["/stok/hareketler", "Hareketler"], ["/stok/sayim", "Sayım"], ["/stok/rezervasyon", "Ayrılan stok"], ["/stok/seri", "Seri / lot"], ["/stok/raporlar", "Raporlar"], ["/stok/maliyet", "Maliyet"], ["/stok/uretim", "Üretim"], ["/stok/partner", "Partner stoğu"], ["/stok/eksi", "Eksi stok / ödünç"]];
+export const STOCK_TABS: [string, string][] = [["/stok", "Stok durumu"], ["/stok/depolar", "Depolar"], ["/stok/toplu", "Toplu giriş / Excel"], ["/stok/hareketler", "Hareketler"], ["/stok/sayim", "Sayım"], ["/stok/rezervasyon", "Ayrılan stok"], ["/stok/seri", "Seri / lot"], ["/stok/raporlar", "Raporlar"], ["/stok/maliyet", "Maliyet"], ["/stok/uretim", "Üretim"], ["/stok/partner", "Partner stoğu"], ["/stok/eksi", FEATURES.partner ? "Eksi stok / ödünç" : "Eksi stok"]].filter(([h]) => !routeOff(h)) as [string, string][];
 /** Stok sekmeleri: yalnız stock.manage olmayanlarda yönetim sayfaları gizlenir. */
 export const stockTabs = (manage: boolean): [string, string][] => STOCK_TABS.filter(([h]) => manage || !["/stok/depolar", "/stok/toplu", "/stok/eksi", "/stok/maliyet", "/stok/uretim", "/stok/sayim"].includes(h));

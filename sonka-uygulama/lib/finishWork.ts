@@ -10,6 +10,7 @@ import { canSee, EVENT, isOwnOpen, OPEN, scheduleMaintenance } from "./wo";
 import { saveUpload } from "./upload";
 import { audit } from "./audit";
 import { getSetting } from "./settings";
+import { FEATURES } from "./features";
 import { signatureFile } from "./signature";
 
 export const MAX_PHOTOS = 4; // varsayılan; Ayarlar'dan (woMaxPhotos) değişir
@@ -42,7 +43,7 @@ export async function finishWork(me: CurrentUser, fd: FormData): Promise<{ order
   const saleCash = Math.round((cash - woCash) * 100) / 100;
   const rest = Math.round((woDue - woCash) * 100) / 100;
   const rm = str(fd, "remainderMethod");
-  const partnerJob = !!wo.partnerId;
+  const partnerJob = FEATURES.partner && !!wo.partnerId;
   let remainderMethod: PaymentMethod | null = null;
   if (rest > 0.009) {
     // Partner işinde kalanı partner tahsil eder; seçilen şekil (havale/kart/açık hesap) bilgi olarak kalır

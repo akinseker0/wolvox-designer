@@ -172,15 +172,18 @@ if (arg.has("--derle") || !istemciGuncel) {
 yaz("• Tablolar hazırlanıyor");
 let r = await calistir("prisma db push", [bin("prisma", "build", "index.js"), "db", "push", "--skip-generate", "--accept-data-loss"]);
 if (r.kod !== 0) { console.error(r.cikti.slice(-2000)); await kapat(1); }
+// lib/ dosyalarının bir kısmı `import "server-only"` ile korunuyor; Next dışında bu paket hata verir. Örnek veri
+// betikleri sunucu tarafında çalıştığı için scripts/server-only-bos.cjs o paketi yalnız burada boş modüle yönlendirir.
+const sunucuKosulu = { NODE_OPTIONS: `${ortam.NODE_OPTIONS ?? ""} --require ${JSON.stringify(path.join(kok, "scripts", "server-only-bos.cjs"))}`.trim() };
 const yuklendi = path.join(demo, "veri-yuklendi");
 if (!existsSync(yuklendi)) {
   yaz("• Örnek veriler yükleniyor");
-  r = await calistir("prisma/seed.ts", [bin("tsx", "dist", "cli.mjs"), "prisma/seed.ts"]);
+  r = await calistir("prisma/seed.ts", [bin("tsx", "dist", "cli.mjs"), "prisma/seed.ts"], sunucuKosulu);
   if (r.kod !== 0) { console.error(r.cikti.slice(-2000)); await kapat(1); }
 }
 // Demo verisi her açılışta çalışır; her bölüm kendi kaydı varsa atlanır. Böylece sonradan eklenen modüllerin
 // (cari hesap, fatura, üretim...) örnekleri daha önce kurulmuş demo veritabanına da gelir.
-r = await calistir("prisma/demo-veri.ts", [bin("tsx", "dist", "cli.mjs"), "prisma/demo-veri.ts"]);
+r = await calistir("prisma/demo-veri.ts", [bin("tsx", "dist", "cli.mjs"), "prisma/demo-veri.ts"], sunucuKosulu);
 if (r.kod !== 0) { console.error(r.cikti.slice(-2000)); await kapat(1); }
 if (!existsSync(yuklendi)) writeFileSync(yuklendi, new Date().toISOString());
 

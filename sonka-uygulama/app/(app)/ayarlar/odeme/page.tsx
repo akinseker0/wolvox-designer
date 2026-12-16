@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FEATURES } from "@/lib/features";
 import { requirePerm } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { PageHead, Card, Table, Badge, F } from "@/components/ui";
@@ -43,7 +44,7 @@ export default async function BankaPos() {
         ) : <p className="muted">POS cihazı yok.</p>}
       </Card>
       <Card title="Kasalar">
-        <p className="small muted">Merkez kasaları. Tahsilat ana kasaya düşer; resmi / gayri resmi işareti kasa listesinde ve raporlarda süzgeç olur. Teknisyen ve partner kasaları kendiliğinden açılır.</p>
+        <p className="small muted">Merkez kasaları. Tahsilat ana kasaya düşer; resmi / gayri resmi işareti kasa listesinde ve raporlarda süzgeç olur. {FEATURES.partner ? "Teknisyen ve partner kasaları kendiliğinden açılır." : "Teknisyen kasaları kendiliğinden açılır."}</p>
         <Table head={["Kasa", "Şube", "Resmi", "Durum", ""]}>
           {boxes.map((b) => (
             <tr key={b.id}>

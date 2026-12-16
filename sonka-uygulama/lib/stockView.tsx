@@ -2,6 +2,7 @@ import "server-only";
 import { db } from "./db";
 import { getSetting } from "./settings";
 import { WH_PURPOSE } from "./stockExtra";
+import { FEATURES } from "./features";
 
 export const WH_TYPE: Record<string, string> = { MERKEZ: "Merkez", SUBE: "Şube", ARAC: "Teknisyen", PARTNER: "Partner" };
 export const MOVE_KIND: Record<string, string> = { IN: "Giriş", OUT: "Çıkış", TRANSFER: "Transfer", ADJUST: "Sayım düzeltme", LOAN: "Ödünç" };
@@ -11,8 +12,9 @@ export const moveKindLabel = (m: { kind: string; reason?: string | null }) => (m
 export async function stockRefs() {
   const [company, warehouses, partners] = await Promise.all([
     getSetting<string>("companyName", "Firma"),
-    db.warehouse.findMany({ where: { isActive: true }, orderBy: [{ type: "asc" }, { name: "asc" }], include: { vanOwner: { select: { name: true } }, partner: { select: { name: true } } } }),
-    db.partner.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    // Partner modülü kapalıyken partner depoları ve partner sahipliği seçeneklerde görünmez
+    db.warehouse.findMany({ where: { isActive: true, ...(FEATURES.partner ? {} : { type: { not: "PARTNER" as const } }) }, orderBy: [{ type: "asc" }, { name: "asc" }], include: { vanOwner: { select: { name: true } }, partner: { select: { name: true } } } }),
+    FEATURES.partner ? db.partner.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }) : Promise.resolve([] as { id: string; name: string }[]),
   ]);
   const ownerName = (owner: string, partnerId: string | null) => (owner === "FIRMA" ? `${company} malı` : `${partners.find((p) => p.id === partnerId)?.name ?? "Partner"} malı`);
   return { company, warehouses, partners, ownerName };

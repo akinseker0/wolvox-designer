@@ -23,7 +23,7 @@ export async function StockOps({ refs, product, open }: { refs: StockRefs; produ
       {product?.unit2Name ? (
         <label className="f">Birim<select name="unit" defaultValue="1"><option value="1">{product.unitName ?? "Ana birim"}</option><option value="2">{product.unit2Name} (× {product.unit2Factor?.toLocaleString("tr-TR")})</option></select></label>
       ) : null}
-      <label className="f">Stok sahibi<select name="owner" defaultValue="FIRMA"><OwnerOptions refs={refs} /></select></label>
+      {refs.partners.length ? <label className="f">Stok sahibi<select name="owner" defaultValue="FIRMA"><OwnerOptions refs={refs} /></select></label> : <input type="hidden" name="owner" value="FIRMA" />}
       {track === "SERI" ? <label className="f">Seri numaraları (virgül ya da satırla)<textarea name="serials" rows={2} required placeholder="SN001, SN002" /></label> : null}
       {track === "LOT" ? <label className="f">Lot / parti no<input name="serials" required style={{ width: 130 }} /></label> : null}
       {track === "LOT" && inbound ? <label className="f">Son kullanma (isteğe bağlı)<input type="date" name="expiry" /></label> : null}

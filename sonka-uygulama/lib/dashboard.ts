@@ -1,0 +1,88 @@
+import "server-only";
+// [MÜŞTERİ 2026-12-16] Ana sayfa dönem sekmeleri (Günlük / Haftalık / Aylık / Yıllık) ve kutuları.
+// Her kutunun dönemle ilişkisi:
+//  - Toplam alacak / borç: cari açık kalemlerden vadesi dönem sonuna kadar gelenler (geçmiş vadeler dahil; "bu döneme kadar tahsil / ödeme").
+//  - Çek / senet: açık evraktan vadesi dönem sonuna kadar gelenler (geçmiş vadeler dahil).
+//  - Yapılacak servis: planlanan tarihi dönem içinde olan açık işler.
+//  - Tamamlanan servis: bitiş tarihi dönem içinde olan işler.
+//  - Bekleyen / acil işler: planlanan tarihi dönem sonuna kadar olan ya da tarihsiz açık işler (gecikenler dahil).
+//  - Tahsilat: dönem içinde alınan tahsilatlar.
+import type { Prisma } from "@prisma/client";
+import { db } from "./db";
+import { dayStart, isoDate, n } from "./format";
+import { addDays } from "./finance";
+import { openItems } from "./cari-aging";
+import { OPEN_STATUSES, isOwn, remaining } from "./cheque";
+
+export const DONEM: [string, string][] = [["gun", "Günlük"], ["hafta", "Haftalık"], ["ay", "Aylık"], ["yil", "Yıllık"]];
+export type DashPeriod = { key: string; from: Date; to: Date; label: string };
+
+/** İstanbul saatine göre bugünü içeren gün / hafta (Pzt–Paz) / ay / yıl. to hariç. */
+export function dashPeriod(v?: string): DashPeriod {
+  const key = DONEM.some(([k]) => k === v) ? v! : "gun";
+  const today = dayStart();
+  const [y, m] = isoDate(today).split("-").map(Number);
+  const fmt = (x: Date) => new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", day: "2-digit", month: "2-digit", year: "numeric" }).format(x);
+  const p2 = (x: number) => String(x).padStart(2, "0");
+  if (key === "hafta") {
+    const wd = new Date(today.getTime() + 3 * 3600000).getUTCDay() || 7;
+    const from = addDays(today, -(wd - 1)), to = addDays(from, 7);
+    return { key, from, to, label: `${fmt(from)} – ${fmt(addDays(to, -1))}` };
+  }
+  if (key === "ay") {
+    const from = dayStart(`${y}-${p2(m)}-01`), to = dayStart(m === 12 ? `${y + 1}-01-01` : `${y}-${p2(m + 1)}-01`);
+    return { key, from, to, label: new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", month: "long", year: "numeric" }).format(from) };
+  }
+  if (key === "yil") return { key, from: dayStart(`${y}-01-01`), to: dayStart(`${y + 1}-01-01`), label: String(y) };
+  return { key, from: today, to: addDays(today, 1), label: fmt(today) };
+}
+
+const OPEN_WO = ["CENTER", "ASSIGNED", "POSTPONED"] as const;
+
+/** Kutu anahtarı → iş emri süzgeci (sayım ve liste aynı süzgeci kullanır) */
+export function woWhere(key: string, p: DashPeriod): Prisma.WorkOrderWhereInput | null {
+  const upToEnd: Prisma.WorkOrderWhereInput = { OR: [{ scheduledAt: null }, { scheduledAt: { lt: p.to } }] };
+  if (key === "servis") return { status: { in: [...OPEN_WO] }, scheduledAt: { gte: p.from, lt: p.to } };
+  if (key === "tamamlanan") return { status: { in: ["DONE", "COMPLETED"] }, doneAt: { gte: p.from, lt: p.to } };
+  if (key === "bekleyen") return { status: { in: [...OPEN_WO] }, ...upToEnd };
+  if (key === "acil") return { status: { in: [...OPEN_WO] }, priority: "ACIL", ...upToEnd };
+  return null;
+}
+
+export async function dashCounts(p: DashPeriod, show: { money: boolean; cheque: boolean; jobs: boolean }) {
+  const cnt = (k: string) => (show.jobs ? db.workOrder.count({ where: woWhere(k, p)! }) : Promise.resolve(0));
+  const [servis, tamamlanan, bekleyen, acil, items, cheques, paid] = await Promise.all([
+    cnt("servis"), cnt("tamamlanan"), cnt("bekleyen"), cnt("acil"),
+    show.money ? openItems(db) : Promise.resolve([]),
+    show.cheque ? db.cheque.findMany({ where: { status: { in: OPEN_STATUSES }, dueDate: { lt: p.to } }, select: { docType: true, amount: true, paidAmount: true } }) : Promise.resolve([]),
+    show.money ? db.payment.aggregate({ _sum: { amount: true }, _count: true, where: { reversedAt: null, method: { not: "OPEN" }, createdAt: { gte: p.from, lt: p.to } } }) : Promise.resolve(null),
+  ]);
+  const due = items.filter((i) => i.due < p.to);
+  const sum = (l: typeof items) => Math.round(l.reduce((s, i) => s + i.open, 0) * 100) / 100;
+  const inCh = cheques.filter((c) => !isOwn(c.docType)), outCh = cheques.filter((c) => isOwn(c.docType));
+  return {
+    servis, tamamlanan, bekleyen, acil,
+    alacak: { due: sum(due.filter((i) => i.open > 0)), all: sum(items.filter((i) => i.open > 0)), cnt: due.filter((i) => i.open > 0).length },
+    borc: { due: -sum(due.filter((i) => i.open < 0)), all: -sum(items.filter((i) => i.open < 0)), cnt: due.filter((i) => i.open < 0).length },
+    cek: { cnt: cheques.length, inSum: inCh.reduce((s, c) => s + remaining(c), 0), outSum: outCh.reduce((s, c) => s + remaining(c), 0) },
+    tahsilat: { sum: n(paid?._sum.amount), cnt: paid?._count ?? 0 },
+  };
+}
+
+/** Alacak / borç kutusunun listesi: vadesi dönem sonuna kadar gelen açık cari kalemler */
+export async function dashOpenItems(p: DashPeriod, yon: "alacak" | "borc") {
+  const rows = (await openItems(db)).filter((i) => i.due < p.to && (yon === "alacak" ? i.open > 0 : i.open < 0)).sort((a, b) => +a.due - +b.due);
+  const names = new Map((await db.customer.findMany({ where: { id: { in: [...new Set(rows.map((r) => r.customerId))] } }, select: { id: true, name: true } })).map((c) => [c.id, c.name]));
+  return { rows, names };
+}
+
+export function dashCheques(p: DashPeriod) {
+  return db.cheque.findMany({ where: { status: { in: OPEN_STATUSES }, dueDate: { lt: p.to } }, orderBy: { dueDate: "asc" }, take: 200, include: { customer: { select: { name: true } } } });
+}
+
+export function dashPayments(p: DashPeriod) {
+  return db.payment.findMany({
+    where: { reversedAt: null, method: { not: "OPEN" }, createdAt: { gte: p.from, lt: p.to } }, orderBy: { createdAt: "desc" }, take: 200,
+    select: { id: true, amount: true, method: true, createdAt: true, workOrder: { select: { id: true, orderNo: true, customer: { select: { name: true } } } }, sale: { select: { id: true, saleNo: true, customer: { select: { name: true } } } }, customerId: true },
+  });
+}

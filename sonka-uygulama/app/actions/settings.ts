@@ -16,6 +16,7 @@ import { INTEGRATIONS, PAY_KEYS, SMS_KEYS } from "@/lib/integrations";
 import { MENU, DEFAULT_ICON, validIcon, type MenuOverride } from "@/lib/menu";
 import { CO_ADDR, CO_KEYS } from "@/lib/company";
 import { DOC_TYPES, isDocType, thisYear } from "@/lib/doc-counter";
+import { FEATURES } from "@/lib/features";
 
 const all = (fd: FormData, k: string) => fd.getAll(k).map((v) => (typeof v === "string" ? v.trim() : ""));
 
@@ -192,6 +193,8 @@ export async function saveUser(fd: FormData) {
     if (!role) throw new UserError("Rol seçin");
     guardSuper(me, role.code);
     await guardRolePower(me, role.id);
+    // Partner modülü kapalıyken Partner rolü yeni kullanıcıya verilmez (eski partner kullanıcısı rolünü korur)
+    if (!FEATURES.partner && role.code === "PARTNER" && (!id || (await db.user.findUnique({ where: { id }, select: { roleId: true } }))?.roleId !== role.id)) throw new UserError("Rol seçin");
     const partnerId = role.code === "PARTNER" ? optStr(fd, "partnerId") : null;
     if (role.code === "PARTNER" && !partnerId) throw new UserError("Partner rolündeki kullanıcı için partner firma seçin");
     const branchId = optStr(fd, "branchId");

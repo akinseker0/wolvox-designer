@@ -1,4 +1,5 @@
 // Sol menü (00-genel-iskelet.md). perms: biri yeterli. Boş = herkes.
+import { FEATURES, routeOff } from "./features";
 export type MenuChild = { label: string; href: string; perms?: string[] };
 export type MenuItem = { key: string; label: string; href: string; perms: string[]; icon: string; children?: MenuChild[]; iconName?: string };
 
@@ -23,6 +24,8 @@ export const MENU: MenuItem[] = [
   { key: "hr", label: "Personel", href: "/personel", perms: ["hr.view", "hr.manage", "hr.salary"], icon: "♙" },
   { key: "earnings", label: "Hakedişler", href: "/finans/hakedisler", perms: ["earnings.all", "earnings.own"], icon: "★" },
   { key: "partners", label: "Partner Firmalar", href: "/ayarlar/partnerler", perms: ["partners.manage"], icon: "⚭" },
+  // Santral kaldırılınca SMS kendi menüsünde (sayfalar /santral/sms altında kalır)
+  ...(FEATURES.santral ? [] : [{ key: "sms", label: "SMS", href: "/santral/sms", perms: ["sms.send", "settings.integrations"], icon: "✉" }]),
   { key: "settings", label: "Ayarlar", href: "/ayarlar", perms: [], icon: "⚙" },
 ];
 
@@ -59,6 +62,7 @@ const CHILDREN: Record<string, MenuChild[]> = {
     { label: "Özet ve canlı", href: "/santral", perms: ["pbx.recordings", "pbx.clickToCall", "pbx.dialAny", "pbx.maintenanceCalls", "pbx.satisfactionCalls", "sms.send"] }, { label: "Aramalar", href: "/santral/aramalar", perms: ["pbx.recordings"] }, { label: "Geri aranacak", href: "/santral/geri-ara", perms: ["pbx.recordings", "pbx.clickToCall"] }, { label: "Numara ile ara", href: "/santral/ara", perms: ["pbx.dialAny"] },
     { label: "Bakım aramaları", href: "/santral/bakim-aramalari", perms: ["pbx.maintenanceCalls"] }, { label: "Memnuniyet aramaları", href: "/santral/memnuniyet", perms: ["pbx.satisfactionCalls"] }, { label: "Raporlar", href: "/santral/raporlar", perms: ["pbx.recordings"] }, { label: "SMS", href: "/santral/sms", perms: ["sms.send"] },
   ],
+  sms: [{ label: "SMS gönder", href: "/santral/sms", perms: ["sms.send"] }, { label: "Hazır metinler", href: "/santral/sms/sablonlar", perms: ["sms.send"] }, { label: "Geçmiş", href: "/santral/sms/gecmis", perms: ["sms.send"] }, { label: "Otomatik SMS", href: "/santral/sms/otomatik", perms: ["settings.integrations"] }, { label: "SMS ayarları", href: "/santral/sms/ayarlar", perms: ["settings.integrations"] }],
   settings: [
     { label: "Genel", href: "/ayarlar/genel", perms: ["settings.general", "users.manage"] }, { label: "Şubeler", href: "/ayarlar/subeler", perms: ["settings.general"] }, { label: "Fatura tanımları", href: "/ayarlar/fatura-tanimlari", perms: ["settings.general"] }, { label: "Fatura tasarımı", href: "/ayarlar/fatura-tasarimi", perms: ["settings.general"] }, { label: "Kullanıcılar", href: "/ayarlar/kullanicilar", perms: ["users.manage"] }, { label: "Roller", href: "/ayarlar/roller", perms: ["roles.manage"] },
     { label: "Menü düzeni", href: "/ayarlar/menu", perms: ["roles.manage"] }, { label: "Banka ve POS", href: "/ayarlar/odeme", perms: ["settings.bankPos"] }, { label: "Entegrasyonlar", href: "/ayarlar/entegrasyonlar", perms: ["settings.integrations"] }, { label: "İşlem geçmişi", href: "/ayarlar/islem-gecmisi", perms: ["audit.view"] },
@@ -76,9 +80,10 @@ export function menuFor(allowed: (perms: string[]) => boolean): MenuItem[] {
   const ok = (perms?: string[]) => !perms?.length || allowed(perms);
   const out: MenuItem[] = [];
   for (const m of MENU) {
-    if (!ok(m.perms)) continue;
+    if (routeOff(m.href) || !ok(m.perms)) continue;
     if (!m.children) { out.push(m); continue; }
-    const kids = m.children.filter((c) => ok(c.perms));
+    // Kaldırılan modüllerin alt bağlantıları (ör. Partner stoğu, Partner özeti) gösterilmez
+    const kids = m.children.filter((c) => !routeOff(c.href.split("?")[0]) && ok(c.perms));
     if (!kids.length) continue;
     if (m.key === "settings" && !allowed(SETTINGS_PERMS)) { out.push({ ...m, href: "/ayarlar/profil", children: kids }); continue; }
     if (kids.length === 1 && m.children.length > 1) { out.push({ ...m, label: kids[0].label, href: kids[0].href, children: undefined }); continue; }
@@ -99,7 +104,7 @@ export const MENU_ICONS: [string, string][] = [
 export const DEFAULT_ICON: Record<string, string> = {
   home: "LayoutGrid", saha: "MapPin", customers: "Users", workorders: "ClipboardList", quotes: "FileText", sales: "ShoppingCart", tasks: "ListChecks", pbx: "Phone",
   tracking: "Crosshair", projects: "FolderKanban", rentals: "KeyRound", maintenance: "CalendarClock", catalog: "Package", stock: "Warehouse", invoice: "Receipt",
-  finance: "Wallet", hr: "Users", earnings: "Star", partners: "Handshake", settings: "Settings",
+  finance: "Wallet", hr: "Users", earnings: "Star", partners: "Handshake", sms: "Phone", settings: "Settings",
 };
 const ICON_OK = new Set(MENU_ICONS.map(([n]) => n));
 export const validIcon = (n: string | undefined) => !!n && ICON_OK.has(n);
@@ -147,5 +152,5 @@ export function applyMenuLayout(items: MenuItem[], layout: MenuOverride[] | null
 /** Bir menünün alt bağlantıları sekme olarak (yalnız yetkili olunanlar). */
 export function tabsFor(key: string, allowed: (perms: string[]) => boolean): [string, string][] {
   const m = MENU.find((x) => x.key === key);
-  return (m?.children ?? []).filter((c) => !c.perms?.length || allowed(c.perms)).map((c) => [c.href, c.label]);
+  return (m?.children ?? []).filter((c) => !routeOff(c.href.split("?")[0]) && (!c.perms?.length || allowed(c.perms))).map((c) => [c.href, c.label]);
 }

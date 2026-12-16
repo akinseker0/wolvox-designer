@@ -12,6 +12,7 @@ import { Attachments } from "@/components/attachments";
 import { PRODUCT_KIND, reservedMap, serialBalances } from "@/lib/stockExtra";
 import { ProductForm } from "./product-form";
 import { StockOps } from "../stok/stock-ops";
+import { FEATURES } from "@/lib/features";
 
 type SP = { q?: string; grup?: string; tur?: string; id?: string; bas?: string; bit?: string; sayfa?: string };
 const PAGE = 500;
@@ -111,7 +112,7 @@ export default async function Urunler({ searchParams }: { searchParams: Promise<
                   const loc = sel.locations.find((x) => x.warehouseId === l.warehouseId);
                   const place = loc ? [loc.aisle && `Koridor ${loc.aisle}`, loc.rack && `Raf ${loc.rack}`, loc.bin && `Yer ${loc.bin}`].filter(Boolean).join(" · ") : "";
                   const low = loc?.minQty != null && l.owner === "FIRMA" && n(l.quantity) < n(loc.minQty);
-                  return <div key={l.id} className="row-between small"><span>{l.warehouse.name} · {refs!.ownerName(l.owner, l.ownerPartnerId)}{place ? <span className="muted"> · {place}</span> : null}{low ? <b style={{ color: "var(--bad)" }}> · min {qty(loc!.minQty!)}</b> : null}</span><b style={n(l.quantity) < 0 ? { color: "var(--bad)" } : undefined}>{qty(l.quantity)}</b></div>;
+                  return <div key={l.id} className="row-between small"><span>{l.warehouse.name}{FEATURES.partner ? <> · {refs!.ownerName(l.owner, l.ownerPartnerId)}</> : null}{place ? <span className="muted"> · {place}</span> : null}{low ? <b style={{ color: "var(--bad)" }}> · min {qty(loc!.minQty!)}</b> : null}</span><b style={n(l.quantity) < 0 ? { color: "var(--bad)" } : undefined}>{qty(l.quantity)}</b></div>;
                 })}
                 {can(u, "stock.manage") ? (
                   <details style={{ marginTop: 8 }}><summary className="small">Depo yeri (koridor / raf / yer) ve depo bazında min / max</summary>
@@ -158,9 +159,9 @@ export default async function Urunler({ searchParams }: { searchParams: Promise<
             <button>Göster</button>
           </form>
           {moves.length === 0 ? <Empty>Hareket yok.</Empty> : (
-            <Table head={["Tarih", "İşlem", "Miktar", "Açıklama", "Depo", "Sahibi", "Yapan", ""]}
-              foot={<tr><td colSpan={8} className="small">{refs!.company} malı giren: <b>{qty(firmaIn)}</b> · çıkan: <b>{qty(-firmaOut)}</b> · kalan (tüm depolar): <b>{qty(bal.get(sel.id) ?? 0)}</b></td></tr>}>
-              {moves.map((m) => <tr key={m.id}><td>{dt(m.createdAt)}</td><td>{moveKindLabel(m)}</td><td className="r">{qty(m.quantity)}</td><td className="small">{(() => { const r = src(m); return r ? <Link href={r.href}>{r.label}</Link> : null; })()} {m.note}</td><td>{m.warehouse.name}</td><td>{refs!.ownerName(m.owner, m.ownerPartnerId)}</td><td>{m.user?.name ?? "—"}</td>
+            <Table head={["Tarih", "İşlem", "Miktar", "Açıklama", "Depo", ...(FEATURES.partner ? ["Sahibi"] : []), "Yapan", ""]}
+              foot={<tr><td colSpan={FEATURES.partner ? 8 : 7} className="small">{FEATURES.partner ? `${refs!.company} malı giren` : "Giren"}: <b>{qty(firmaIn)}</b> · çıkan: <b>{qty(-firmaOut)}</b> · kalan (tüm depolar): <b>{qty(bal.get(sel.id) ?? 0)}</b></td></tr>}>
+              {moves.map((m) => <tr key={m.id}><td>{dt(m.createdAt)}</td><td>{moveKindLabel(m)}</td><td className="r">{qty(m.quantity)}</td><td className="small">{(() => { const r = src(m); return r ? <Link href={r.href}>{r.label}</Link> : null; })()} {m.note}</td><td>{m.warehouse.name}</td>{FEATURES.partner ? <td>{refs!.ownerName(m.owner, m.ownerPartnerId)}</td> : null}<td>{m.user?.name ?? "—"}</td>
                 <td>{delMove && m.manual && m.kind !== "LOAN" ? <form action={deleteMovement}><input type="hidden" name="id" value={m.id} /><Submit className="sm danger" confirm="Hareket silinsin mi? Miktar geri alınır.">Sil</Submit></form> : null}</td></tr>)}
             </Table>
           )}

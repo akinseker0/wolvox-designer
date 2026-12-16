@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { requirePerm, can } from "@/lib/auth";
 import { PageHead } from "@/components/ui";
+import { routeOff } from "@/lib/features";
 
 const ITEMS: [string, string, string, string[]][] = [
   ["/ayarlar/genel", "Genel ayarlar", "Firma adı, logo, telefonlar, adres, teklif bilgileri, giriş güvenliği", ["settings.general", "users.manage"]],
@@ -25,7 +26,7 @@ export default async function AyarlarIndex() {
     <>
       <PageHead title="Ayarlar" sub="Yetkiniz olan ayar bölümleri" />
       <div className="cards">
-        {ITEMS.filter((i) => can(u, ...i[3])).map(([href, t, d]) => (
+        {ITEMS.filter((i) => !routeOff(i[0]) && can(u, ...i[3])).map(([href, t, d]) => (
           <Link key={href} href={href} className="card"><b>{t}</b><span className="muted small">{d}</span></Link>
         ))}
         <Link href="/ayarlar/profil" className="card"><b>Profil</b><span className="muted small">Kendi şifreniz ve bildirimler</span></Link>

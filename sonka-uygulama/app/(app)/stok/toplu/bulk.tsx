@@ -19,7 +19,7 @@ export function BulkTable({ products, warehouses, owners, mainId }: { products: 
         <label className="f">İşlem<select name="op" value={op} onChange={(e) => setOp(e.target.value)}><option value="IN">Stok girişi</option><option value="OUT">Stok çıkışı (fire, sayım farkı)</option><option value="TRANSFER">Depolar arası transfer</option></select></label>
         <label className="f">{op === "TRANSFER" ? "Kaynak depo" : "Depo"}<select name="warehouseId" defaultValue={mainId}>{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select></label>
         {op === "TRANSFER" ? <label className="f">Hedef depo<select name="toWarehouseId" required defaultValue=""><option value="" disabled>Seçin</option>{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select></label> : null}
-        <label className="f">Stok sahibi<select name="owner" defaultValue="FIRMA">{owners.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></label>
+        {owners.length > 1 ? <label className="f">Stok sahibi<select name="owner" defaultValue="FIRMA">{owners.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></label> : <input type="hidden" name="owner" value="FIRMA" />}
         <label className="f">Açıklama<input name="note" placeholder="Örn. Ekim alımı, irsaliye no 1234" /></label>
       </div>
       <div className="tscroll"><table className="t" style={{ margin: "10px 0" }}>
@@ -90,21 +90,21 @@ export function BulkImport({ warehouses, owners, mainId, keys }: { warehouses: O
       <div className="inline" style={{ marginTop: 8 }}>
         <label className="f">Nasıl işlensin?<select name="mode" value={mode} onChange={(e) => setMode(e.target.value)}><option value="IN">Stok girişi (miktarı ekle)</option><option value="COUNT">Sayım (depodaki miktarı bu sayıya eşitle)</option></select></label>
         <label className="f">Depo (dosyada yoksa)<select name="warehouseId" defaultValue={mainId}>{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select></label>
-        <label className="f">Stok sahibi (dosyada Sahibi sütunu yoksa)<select name="owner" defaultValue="FIRMA">{owners.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></label>
+        {owners.length > 1 ? <label className="f">Stok sahibi (dosyada Sahibi sütunu yoksa)<select name="owner" defaultValue="FIRMA">{owners.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></label> : <input type="hidden" name="owner" value="FIRMA" />}
         <label className="small"><input type="checkbox" name="createMissing" checked={createMissing} onChange={(e) => setCreateMissing(e.target.checked)} /> Eşleşmeyenleri yeni stok kartı aç (birimi Adet)</label>
       </div>
       {rows.length ? (
         <>
           <p className="small" style={{ margin: "8px 0 0" }}>{rows.length - nNew} satır mevcut stok kartıyla eşleşti{nNew ? `, ${nNew} satır eşleşmedi: ${createMissing ? "bunlar için yeni stok kartı açılacak" : "bunlar atlanacak"}` : ""}.</p>
           <div style={{ maxHeight: 320, overflow: "auto", margin: "10px 0" }}>
-            <table className="t"><thead><tr><th>Durum</th><th>Stok</th><th>Miktar</th><th>Depo</th><th>Açıklama</th><th>Satış fiyatı</th><th>Sahibi</th></tr></thead>
-              <tbody>{rows.slice(0, 300).map((r, i) => <tr key={i}><td>{states[i] ? <span className="badge b-ok">Eşleşti</span> : createMissing ? <span className="badge b-warn">Yeni kart</span> : <span className="badge b-bad">Atlanacak</span>}</td><td>{r.name && r.name !== r.key ? `${r.key} · ${r.name}` : r.key}</td><td>{r.quantity}</td><td>{r.warehouse ?? "—"}</td><td>{r.note ?? ""}</td><td>{r.price ?? ""}</td><td>{r.owner ?? "—"}</td></tr>)}</tbody>
+            <table className="t"><thead><tr><th>Durum</th><th>Stok</th><th>Miktar</th><th>Depo</th><th>Açıklama</th><th>Satış fiyatı</th>{owners.length > 1 ? <th>Sahibi</th> : null}</tr></thead>
+              <tbody>{rows.slice(0, 300).map((r, i) => <tr key={i}><td>{states[i] ? <span className="badge b-ok">Eşleşti</span> : createMissing ? <span className="badge b-warn">Yeni kart</span> : <span className="badge b-bad">Atlanacak</span>}</td><td>{r.name && r.name !== r.key ? `${r.key} · ${r.name}` : r.key}</td><td>{r.quantity}</td><td>{r.warehouse ?? "—"}</td><td>{r.note ?? ""}</td><td>{r.price ?? ""}</td>{owners.length > 1 ? <td>{r.owner ?? "—"}</td> : null}</tr>)}</tbody>
             </table>
           </div>
           <input type="hidden" name="rows" value={JSON.stringify(rows)} />
           <Submit className="primary">{mode === "COUNT" ? "Sayımı işle" : "Stok girişini kaydet"} ({rows.length})</Submit>
         </>
-      ) : <p className="small muted">Zorunlu sütunlar: Stok adı (ya da Stok kodu / Barkod) ve Miktar. İsteğe bağlı: Depo, Açıklama, Satış fiyatı, Sahibi (Stok durumu Excel çıktısındaki gibi "Firma malı" ya da partner adı). Excel (.xlsx) ya da CSV dosyası yükleyebilirsiniz.</p>}
+      ) : <p className="small muted">Zorunlu sütunlar: Stok adı (ya da Stok kodu / Barkod) ve Miktar. İsteğe bağlı: Depo, Açıklama, Satış fiyatı{owners.length > 1 ? <>, Sahibi (Stok durumu Excel çıktısındaki gibi &quot;Firma malı&quot; ya da partner adı)</> : null}. Excel (.xlsx) ya da CSV dosyası yükleyebilirsiniz.</p>}
     </form>
   );
 }

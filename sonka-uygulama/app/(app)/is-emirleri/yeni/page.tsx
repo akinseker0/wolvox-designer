@@ -8,6 +8,7 @@ import { QuickDate, Submit } from "@/components/client";
 import { AddressFields, addressLine } from "@/components/address";
 import { createWorkOrder } from "@/app/actions/workorders";
 import { inWarranty } from "@/lib/service-core";
+import { FEATURES } from "@/lib/features";
 import { ServiceFields } from "../fields";
 
 type SP = { q?: string; customerId?: string; serviceId?: string; saleId?: string; rentalId?: string; reminderId?: string; sozlesme?: string; tur?: string; cihaz?: string };
@@ -49,7 +50,7 @@ export default async function YeniIsEmri({ searchParams }: { searchParams: Promi
       <Card title="Müşteri *">
         {c ? (
           <div className="inline">
-            <b>{c.name}</b> <span className="muted">{showPhone(c.phone)} · {c.partner?.name ?? "Kendi müşterimiz"} · {c.workOrders.length} açık iş emri</span>
+            <b>{c.name}</b> <span className="muted">{showPhone(c.phone)} · {FEATURES.partner ? <>{c.partner?.name ?? "Kendi müşterimiz"} · </> : null}{c.workOrders.length} açık iş emri</span>
             <Link className="btn sm" href="/is-emirleri/yeni">Değiştir</Link>
           </div>
         ) : (

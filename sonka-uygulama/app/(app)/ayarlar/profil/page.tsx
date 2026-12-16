@@ -15,7 +15,7 @@ export default async function ProfilPage() {
         <form action={saveProfile} className="form-grid">
           <F label="Ad"><input name="name" defaultValue={u.name} required /></F>
           <F label="E-posta"><input defaultValue={u.email} disabled /></F>
-          <F label="Telefon (santralden arama için cep)"><input name="phone" defaultValue={u.phone ? "0" + u.phone : ""} placeholder="05xxxxxxxxx" /></F>
+          <F label="Telefon (cep)"><input name="phone" defaultValue={u.phone ? "0" + u.phone : ""} placeholder="05xxxxxxxxx" /></F>
           <F label="Mevcut şifre (şifre değiştirecekseniz)"><PasswordInput name="current" autoComplete="current-password" /></F>
           <F label="Yeni şifre (boş bırakılırsa değişmez, en az 8 karakter)"><PasswordInput name="password" autoComplete="new-password" /></F>
           <F label="Yeni şifre (tekrar)"><PasswordInput name="passwordConfirm" autoComplete="new-password" /></F>

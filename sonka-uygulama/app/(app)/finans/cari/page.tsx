@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FEATURES } from "@/lib/features";
 import { requirePerm, can } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { tl } from "@/lib/format";
@@ -47,7 +48,7 @@ export default async function CariHesaplar({ searchParams }: { searchParams: Pro
           <Table head={["Cari", "Tür", "Telefon", <span key="b" className="r">Borç</span>, <span key="a" className="r">Alacak</span>, <span key="k" className="r">Bakiye</span>, <span key="i" className="r">İleri tarihli</span>, ""]}>
             {rows.map(({ c, b }) => (
               <tr key={c.id}>
-                <td><Link href={`/musteriler/${c.id}`}>{c.name}</Link>{c.partner ? <div className="small muted">Partner · {c.partner.name}</div> : null}</td>
+                <td><Link href={`/musteriler/${c.id}`}>{c.name}</Link>{FEATURES.partner && c.partner ? <div className="small muted">Partner · {c.partner.name}</div> : null}</td>
                 <td>{cariType(c)}</td>
                 <td>{c.phone ?? "—"}</td>
                 <td className="r">{tl(b.debit)}</td>

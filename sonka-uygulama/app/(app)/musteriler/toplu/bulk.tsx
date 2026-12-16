@@ -27,7 +27,8 @@ export function BulkImport({ groups }: { groups: { id: string; name: string }[] 
           </div>
           <input type="hidden" name="rows" value={JSON.stringify(rows)} />
           <div className="inline">
-            <label className="f">Müşteri grubu<select name="partnerId" required defaultValue="">{[<option key="" value="" disabled>Seçin</option>, ...groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)]}</select></label>
+            {/* Tek grup (partner yok ya da modül kapalı): seçim sorulmaz, kendi müşterimiz */}
+            {groups.length > 1 ? <label className="f">Müşteri grubu<select name="partnerId" required defaultValue="">{[<option key="" value="" disabled>Seçin</option>, ...groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)]}</select></label> : <input type="hidden" name="partnerId" value={groups[0]?.id ?? "SELF"} />}
             <Submit>{rows.length} müşteriyi ekle</Submit>
           </div>
         </>

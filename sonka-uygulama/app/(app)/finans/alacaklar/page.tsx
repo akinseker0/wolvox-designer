@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { d, isoDate, tl } from "@/lib/format";
 import { addDays, dayStart, finTabs } from "@/lib/finance";
 import { receivables } from "@/lib/ledger";
+import { FEATURES } from "@/lib/features";
 import { getSetting } from "@/lib/settings";
 import { companyInfo } from "@/lib/quoteData";
 import { defaultTlIban, fillDropEmpty } from "@/lib/bank";
@@ -17,7 +18,7 @@ import { cancelPaymentLink, createPaymentLink } from "@/app/actions/pay";
 import { enabledProviders, PAY_STATUS, PROVIDER_LABEL } from "@/lib/pay/core";
 
 type Cust = { id: string; name: string; phone: string | null; isCompany: boolean; partner: { name: string } | null } | null;
-const group = (c: Cust) => (!c ? "Perakende" : c.partner ? `Partner · ${c.partner.name}` : c.isCompany ? "Kurumsal" : "Bireysel");
+const group = (c: Cust) => (!c ? "Perakende" : FEATURES.partner && c.partner ? `Partner · ${c.partner.name}` : c.isCompany ? "Kurumsal" : "Bireysel");
 const waPhone = (p: string | null) => { const x = (p ?? "").replace(/\D/g, ""); return x.length === 10 ? `90${x}` : x.startsWith("0") ? `9${x}` : x; };
 
 export default async function Alacaklar({ searchParams }: { searchParams: Promise<{ tahsil?: string }> }) {
@@ -81,7 +82,7 @@ export default async function Alacaklar({ searchParams }: { searchParams: Promis
             </> : null}
             {canMark ? <button type="submit" formAction={bulkInvoicePending}>Fatura kesilecek işaretle</button> : null}
           </form>
-          <p className="small muted">Tahsilata gönderilen iş teknisyenin Saha ekranında &quot;Tahsilat bekleyenler&quot;de görünür; kalan alınınca atama kendiliğinden kalkar. Partner işlerinde kalanı partner tahsil eder.</p>
+          <p className="small muted">Tahsilata gönderilen iş teknisyenin Saha ekranında &quot;Tahsilat bekleyenler&quot;de görünür; kalan alınınca atama kendiliğinden kalkar.{FEATURES.partner ? " Partner işlerinde kalanı partner tahsil eder." : ""}</p>
         </Card>
       ) : null}
       <Card title="Müşteriler">
@@ -98,7 +99,7 @@ export default async function Alacaklar({ searchParams }: { searchParams: Promis
                 <td className={x.promise && x.promise < today ? "neg" : ""}>{x.promise ? d(x.promise) : "—"}</td>
                 <td className="inline">
                   {x.c!.phone ? <a className="btn sm" target="_blank" rel="noreferrer" href={`https://wa.me/${waPhone(x.c!.phone)}?text=${msg(x.c!.name, x.total, x.nos)}`}>WhatsApp</a> : null}
-                  {canLink && !x.c!.partner ? <form action={createPaymentLink} className="inline"><input type="hidden" name="customerId" value={x.c!.id} />{provSel}<Submit className="sm">Ödeme linki</Submit></form> : null}
+                  {canLink && !(FEATURES.partner && x.c!.partner) ? <form action={createPaymentLink} className="inline"><input type="hidden" name="customerId" value={x.c!.id} />{provSel}<Submit className="sm">Ödeme linki</Submit></form> : null}
                 </td>
               </tr>
             ))}
@@ -142,7 +143,7 @@ export default async function Alacaklar({ searchParams }: { searchParams: Promis
                     <form action={setPaymentPromise} className="inline"><input type="hidden" name="id" value={w.id} /><input type="date" name="date" defaultValue={isoDate(w.paymentPromiseDate)} style={{ width: 140 }} /><Submit className="sm">Kaydet</Submit></form>
                   ) : w.paymentPromiseDate ? d(w.paymentPromiseDate) : "—"}
                 </td>
-                <td className="inline">{canCollect ? <Link className="btn sm primary" href={`/finans/alacaklar?tahsil=${w.id}#tahsil`}>Tahsil et</Link> : null}{canLink && !w.customer.partner ? <form action={createPaymentLink} className="inline"><input type="hidden" name="workOrderId" value={w.id} />{provSel}<Submit className="sm">Link</Submit></form> : null}</td>
+                <td className="inline">{canCollect ? <Link className="btn sm primary" href={`/finans/alacaklar?tahsil=${w.id}#tahsil`}>Tahsil et</Link> : null}{canLink && !(FEATURES.partner && w.customer.partner) ? <form action={createPaymentLink} className="inline"><input type="hidden" name="workOrderId" value={w.id} />{provSel}<Submit className="sm">Link</Submit></form> : null}</td>
               </tr>
             ))}
           </Table>

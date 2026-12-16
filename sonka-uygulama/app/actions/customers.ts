@@ -14,9 +14,11 @@ import { attempt, done, fail, failKeep } from "@/lib/action";
 import { bool, normPhone, optNum, optStr, str, parseDate, num } from "@/lib/format";
 import { readAddress, readPlacePin } from "@/components/address";
 import { readDevice } from "@/lib/device";
+import { FEATURES } from "@/lib/features";
 
 function customerFields(fd: FormData) {
-  const group = str(fd, "partnerId");
+  // Partner modülü kapalıyken alan gelmeyebilir: kendi müşterimiz
+  const group = str(fd, "partnerId") || (FEATURES.partner ? "" : "SELF");
   const isCompany = bool(fd, "isCompany");
   return {
     name: str(fd, "name"),
@@ -68,7 +70,7 @@ export async function createCustomer(fd: FormData) {
   const me = await requirePerm("customers.edit");
   const f = customerFields(fd);
   if (!f.name) return failKeep("Ad soyad / unvan zorunlu", fd);
-  if (!str(fd, "partnerId")) return failKeep("Müşteri grubunu seçin", fd);
+  if (FEATURES.partner && !str(fd, "partnerId")) return failKeep("Müşteri grubunu seçin", fd);
   const dup = await findSimilarCustomers(f.phone);
   if (dup && !bool(fd, "allowDuplicate")) return failKeep(`Bu telefon "${dup.name}" müşterisinde kayıtlı. Yine de kaydetmek için "Aynı telefonla kaydet" kutusunu işaretleyin.`, fd);
   const addr = readAddress(fd);
@@ -300,7 +302,7 @@ export async function setPrimaryAddress(fd: FormData) {
 /** Toplu ekle: kayıtlı telefonlar atlanır (01-musteriler.md) */
 export async function bulkCreateCustomers(fd: FormData) {
   const me = await requirePerm("customers.edit");
-  const group = str(fd, "partnerId");
+  const group = str(fd, "partnerId") || (FEATURES.partner ? "" : "SELF");
   if (!group) return fail("Müşteri grubunu seçin");
   let rows: { firma: string; ad: string; tel: string; tel2: string; adres: string; ilce: string; il: string; aciklama: string }[] = [];
   try { rows = JSON.parse(str(fd, "rows")); } catch { return fail("Dosya okunamadı"); }

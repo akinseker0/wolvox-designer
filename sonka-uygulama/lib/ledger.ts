@@ -6,6 +6,7 @@ import { db } from "./db";
 import { n } from "./format";
 import { UserError } from "./action";
 import { syncCari } from "./cari-core";
+import { FEATURES } from "./features";
 
 type Tx = Prisma.TransactionClient;
 
@@ -113,7 +114,7 @@ export async function partnerCashboxId(tx: Tx | typeof db, partnerId: string): P
 export async function paymentTarget(
   tx: Tx, method: PaymentMethod, opts: { userId: string; isTechnician: boolean; posDeviceId?: string | null; bankId?: string | null; partnerId?: string | null },
 ): Promise<{ cashboxId?: string; bankAccountId?: string; collectedByPartner?: boolean }> {
-  if (opts.partnerId && (method === "CARD" || method === "TRANSFER")) {
+  if (FEATURES.partner && opts.partnerId && (method === "CARD" || method === "TRANSFER")) {
     return { cashboxId: await partnerCashboxId(tx, opts.partnerId), collectedByPartner: true };
   }
   if (method === "CASH" || method === "OTHER") {

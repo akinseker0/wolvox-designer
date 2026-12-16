@@ -14,6 +14,7 @@ import { moveSerials, parseCodes } from "@/lib/stockExtra";
 import { applyStock, cashMove, centerCashboxId, paymentTarget, salePaid, nextOrderNo, woEvent } from "@/lib/ledger";
 import { nextSaleNo, saleWarehouse, isDeviceCategory } from "@/lib/sale";
 import { addSaleItems, EVENT, isStaff, snapshotOf } from "@/lib/wo";
+import { FEATURES } from "@/lib/features";
 
 type InLine = { productId?: string | null; serviceId?: string | null; quantity: number; unitPrice: number; discount: number; addAsDevice?: boolean; serials?: string | null };
 type InPay = { method: PaymentMethod; amount: number; posDeviceId?: string | null; bankId?: string | null; installments?: number };
@@ -183,7 +184,7 @@ export async function openInstallWorkOrder(fd: FormData) {
     const wo = await db.$transaction(async (tx) => {
       const w = await tx.workOrder.create({
         data: {
-          orderNo: await nextOrderNo(tx), customerId: sale.customer!.id, partnerId: sale.customer!.partnerId, addressId: addr?.id ?? null, addressSnapshot: addr ? snapshotOf(addr as never) : undefined, serviceId: service.id, technicianId, sellerId: sale.sellerId, createdById: me.id,
+          orderNo: await nextOrderNo(tx), customerId: sale.customer!.id, partnerId: FEATURES.partner ? sale.customer!.partnerId : null, addressId: addr?.id ?? null, addressSnapshot: addr ? snapshotOf(addr as never) : undefined, serviceId: service.id, technicianId, sellerId: sale.sellerId, createdById: me.id,
           status: technicianId ? "ASSIGNED" : "CENTER", scheduledAt: parseDate(str(fd, "scheduledAt")) ?? null, customerDeviceId: device?.id ?? null, saleId: sale.id,
           description: `Satış #${sale.saleNo} montajı`,
         },

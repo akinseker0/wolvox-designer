@@ -9,6 +9,7 @@ import { SmsText } from "@/components/sms-text";
 import { saveAutoSms } from "@/app/actions/pbx";
 import { maintenanceDueToday } from "@/lib/sms/auto";
 import { SmsNav, SmsOff } from "../../nav";
+import { FEATURES } from "@/lib/features";
 
 const H = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => String(from + i).padStart(2, "0"));
 const D_MAINT = D_MAINT_SMS;
@@ -20,7 +21,7 @@ const D_WA = D_WA_REMINDER;
 export default async function OtomatikSms() {
   await requirePerm("settings.integrations");
   const [provider, rules, partners, maint, missed, sat, wa, tests] = await Promise.all([
-    smsProvider(), db.autoSmsRule.findMany(), db.partner.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    smsProvider(), db.autoSmsRule.findMany(), FEATURES.partner ? db.partner.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }) : Promise.resolve([]),
     db.maintenanceSmsSetting.findFirst(), db.missedCallSmsSetting.findFirst(), db.satisfactionSmsSetting.findFirst(),
     getSetting<string>("whatsappReminderTemplate", D_WA), db.portalTestNumber.findMany({ orderBy: { phone: "asc" } }),
   ]);
@@ -40,7 +41,8 @@ export default async function OtomatikSms() {
             return (
               <div key={e.key} className="wide card" style={{ margin: 0 }}>
                 <label className="inline"><input type="checkbox" name={`on_${e.key}`} defaultChecked={!!r?.enabled} /> <b>{e.label}</b></label>
-                <div className="inline small">Müşteri grubu: {groups.map(([k, l]) => <label key={k} className="inline"><input type="checkbox" name={`groups_${e.key}`} value={k} defaultChecked={r ? r.groups.includes(k) : true} /> {l}</label>)}</div>
+                {/* Partner modülü kapalıyken grup seçimi yok: kendi müşterilerimiz hep dahil, eski partner seçimleri korunur */}
+                {!FEATURES.partner ? ["COMPANY", ...(r?.groups ?? []).filter((g) => g.startsWith("PARTNER:"))].map((g) => <input key={g} type="hidden" name={`groups_${e.key}`} value={g} />) : <div className="inline small">Müşteri grubu: {groups.map(([k, l]) => <label key={k} className="inline"><input type="checkbox" name={`groups_${e.key}`} value={k} defaultChecked={r ? r.groups.includes(k) : true} /> {l}</label>)}</div>}
                 <SmsText name={`body_${e.key}`} defaultValue={r?.body ?? e.body} vars={AUTO_VARS} rows={2} />
               </div>
             );
@@ -60,6 +62,7 @@ export default async function OtomatikSms() {
           <div className="wide"><Submit className="primary">Kaydet</Submit></div>
         </form>
       </Card>
+      {FEATURES.santral ? (
       <Card title="Kaçan çağrı SMS'i">
         <form action={saveAutoSms} className="form-grid">
           <input type="hidden" name="section" value="missed" />
@@ -74,13 +77,14 @@ export default async function OtomatikSms() {
           <div className="wide"><Submit className="primary">Kaydet</Submit></div>
         </form>
       </Card>
+      ) : null}
       <Card title="Memnuniyet SMS'i">
         <form action={saveAutoSms} className="form-grid">
           <input type="hidden" name="section" value="satisfaction" />
           <label className="wide inline"><input type="checkbox" name="enabled" defaultChecked={!!sat?.enabled} /> İş tamamlanınca ertesi gün memnuniyet SMS'i gönderilsin</label>
           <F label="Gönderim saati"><select name="hour" defaultValue={String(sat?.delayHours ?? 11).padStart(2, "0")}>{H(8, 20).map((h) => <option key={h} value={h}>{h}:00</option>)}</select></F>
           <F label="Mesaj" wide><SmsText name="template" defaultValue={sat?.template ?? D_SAT} vars={[...BASIC_VARS, "{isno}"]} rows={2} /></F>
-          <p className="wide small muted">Partner müşterileri hariç, aynı müşteriye günde bir. SMS kapalı olsa da müşteri memnuniyet arama listesine düşer.</p>
+          <p className="wide small muted">{FEATURES.partner ? "Partner müşterileri hariç, aynı" : "Aynı"} müşteriye günde bir.</p>
           <div className="wide"><Submit className="primary">Kaydet</Submit></div>
         </form>
       </Card>

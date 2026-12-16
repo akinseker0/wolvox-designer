@@ -2,6 +2,7 @@ import Link from "next/link";
 import { SubTabs } from "@/components/ui";
 import { PBX_TABS, SMS_TABS } from "@/lib/pbx";
 import { can, getUser } from "@/lib/auth";
+import { FEATURES } from "@/lib/features";
 
 /** Sekmeyi açmak için gereken yetki (sayfanın kendi kontrolüyle aynı); listede olmayan herkese açık. */
 const TAB_PERMS: Record<string, string[]> = {
@@ -19,6 +20,7 @@ export async function PbxNav({ active }: { active: string }) {
   return <SubTabs items={await visible(PBX_TABS)} active={active} />;
 }
 export async function SmsNav({ active }: { active: string }) {
+  if (!FEATURES.santral) return <SubTabs items={await visible(SMS_TABS)} active={active} />;
   return <><PbxNav active="/santral/sms" /><SubTabs items={await visible(SMS_TABS)} active={active} /></>;
 }
 export function PbxOff({ admin }: { admin: boolean }) {

@@ -9,6 +9,7 @@ import { Submit } from "@/components/client";
 import { CustomerPick } from "@/components/customer-pick";
 import { SmsText } from "@/components/sms-text";
 import { sendSms } from "@/app/actions/pbx";
+import { FEATURES } from "@/lib/features";
 import { SmsNav, SmsOff } from "../nav";
 
 type SP = { mod?: string; mq?: string; customerId?: string; sablon?: string; grup?: string; il?: string; ilce?: string; liste?: string };
@@ -20,14 +21,15 @@ export default async function SmsGonder({ searchParams }: { searchParams: Promis
   const mode = sp.mod === "BULK" || sp.mod === "ALL" ? sp.mod : "MANUAL";
   const [templates, partners, picked] = await Promise.all([
     db.smsTemplate.findMany({ orderBy: { title: "asc" } }),
-    db.partner.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    FEATURES.partner ? db.partner.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }) : Promise.resolve([]),
     sp.customerId ? db.customer.findUnique({ where: { id: sp.customerId }, select: { id: true, name: true, phone: true } }) : null,
   ]);
   const tpl = templates.find((t) => t.id === sp.sablon);
   // Toplu: yalnız geçerli cep (5 ile başlayan 10 hane), numara başına bir kez
   const where: Prisma.CustomerWhereInput = {
     deletedAt: null, phone: { startsWith: "5" },
-    ...(mode === "BULK" ? { partnerId: sp.grup && sp.grup !== "COMPANY" ? sp.grup : null, ...(sp.il || sp.ilce ? { addresses: { some: { deletedAt: null, ...(sp.il ? { city: sp.il } : {}), ...(sp.ilce ? { district: sp.ilce } : {}) } } } : {}) } : {}),
+    // Partner modülü kapalıyken müşteri grubu süzgeci yok
+    ...(mode === "BULK" ? { ...(FEATURES.partner ? { partnerId: sp.grup && sp.grup !== "COMPANY" ? sp.grup : null } : {}), ...(sp.il || sp.ilce ? { addresses: { some: { deletedAt: null, ...(sp.il ? { city: sp.il } : {}), ...(sp.ilce ? { district: sp.ilce } : {}) } } } : {}) } : {}),
   };
   const listed = mode !== "MANUAL" && (sp.liste || mode === "ALL") ? await db.customer.findMany({ where, distinct: ["phone"], select: { name: true, phone: true }, orderBy: { name: "asc" } }) : null;
   const cities = mode === "BULK" ? await db.customerAddress.findMany({ where: { deletedAt: null }, distinct: ["city", "district"], select: { city: true, district: true }, orderBy: [{ city: "asc" }, { district: "asc" }] }) : [];
@@ -49,7 +51,7 @@ export default async function SmsGonder({ searchParams }: { searchParams: Promis
             <Card title="Alıcılar">
               <form className="form-grid">
                 <input type="hidden" name="mod" value="BULK" /><input type="hidden" name="liste" value="1" />
-                <F label="Müşteri grubu"><select name="grup" defaultValue={sp.grup ?? "COMPANY"}><option value="COMPANY">Kendi müşterilerimiz</option>{partners.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></F>
+                {FEATURES.partner ? <F label="Müşteri grubu"><select name="grup" defaultValue={sp.grup ?? "COMPANY"}><option value="COMPANY">Kendi müşterilerimiz</option>{partners.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></F> : null}
                 <F label="İl"><select name="il" defaultValue={sp.il ?? ""}><option value="">Tümü</option>{[...new Set(cities.map((c) => c.city))].map((c) => <option key={c} value={c}>{c}</option>)}</select></F>
                 <F label="İlçe"><select name="ilce" defaultValue={sp.ilce ?? ""}><option value="">Tümü</option>{cities.filter((c) => !sp.il || c.city === sp.il).map((c) => <option key={c.city + c.district} value={c.district}>{c.district}</option>)}</select></F>
                 <div className="wide"><button className="btn">Alıcıları listele</button></div>
