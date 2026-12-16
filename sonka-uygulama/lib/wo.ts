@@ -1,5 +1,5 @@
 import "server-only";
-import type { Prisma, WorkOrderStatus } from "@prisma/client";
+import type { Prisma, WoPriority, WorkOrderStatus } from "@prisma/client";
 import { db } from "./db";
 import { can, type CurrentUser } from "./auth";
 import { addMonths, isoDate, n, parseDate } from "./format";
@@ -8,9 +8,10 @@ import { UserError } from "./action";
 
 type Tx = Prisma.TransactionClient;
 
-export const LISTS: Record<string, { title: string; statuses: WorkOrderStatus[] | null }> = {
+export const LISTS: Record<string, { title: string; statuses: WorkOrderStatus[] | null; late?: boolean }> = {
   tum: { title: "Tüm iş emirleri", statuses: null },
   merkez: { title: "Merkez", statuses: ["CENTER"] },
+  geciken: { title: "Geciken", statuses: ["CENTER", "ASSIGNED", "POSTPONED"], late: true },
   atanan: { title: "Atanan", statuses: ["ASSIGNED"] },
   yapilan: { title: "Yapılan", statuses: ["DONE"] },
   tamamlanan: { title: "Tamamlanan", statuses: ["COMPLETED"] },
@@ -64,12 +65,18 @@ export function isOwnOpen(u: CurrentUser, wo: { technicianId: string | null; sta
   return wo.technicianId === u.id && OPEN.includes(wo.status) && can(u, "workorders.own");
 }
 
-export type WoFilter = { tarih?: string; bas?: string; bit?: string; ilce?: string; grup?: string; atanan?: string; hizmet?: string; q?: string };
+export type WoFilter = { tarih?: string; bas?: string; bit?: string; ilce?: string; grup?: string; atanan?: string; hizmet?: string; q?: string; oncelik?: string; tur?: string; sira?: string };
+
+/** [MÜŞTERİ 10c.4] Geciken: açık işin plan (ya da randevu) günü bugünden önce. */
+export function lateWhere(now = new Date()): Prisma.WorkOrderWhereInput {
+  const today = new Date(now); today.setHours(0, 0, 0, 0);
+  return { status: { in: OPEN }, OR: [{ scheduledAt: { lt: today } }, { scheduledAt: null, appointmentAt: { lt: today } }] };
+}
 
 export function filterWhere(f: WoFilter): Prisma.WorkOrderWhereInput {
   const and: Prisma.WorkOrderWhereInput[] = [];
   const from = parseDate(f.bas), to = parseDate(f.bit);
-  const field = f.tarih === "plan" ? "scheduledAt" : f.tarih === "kayit" ? "createdAt" : null;
+  const field = f.tarih === "plan" ? "scheduledAt" : f.tarih === "kayit" ? "createdAt" : f.tarih === "randevu" ? "appointmentAt" : null;
   if (field && (from || to)) and.push({ [field]: { ...(from ? { gte: from } : {}), ...(to ? { lt: new Date(to.getTime() + 86400000) } : {}) } });
   if (f.ilce) and.push({ address: { district: f.ilce } });
   if (f.grup === "SELF") and.push({ partnerId: null });
@@ -77,6 +84,8 @@ export function filterWhere(f: WoFilter): Prisma.WorkOrderWhereInput {
   if (f.atanan === "NONE") and.push({ technicianId: null });
   else if (f.atanan) and.push({ technicianId: f.atanan });
   if (f.hizmet) and.push({ serviceId: f.hizmet });
+  if (f.oncelik && ["ACIL", "YUKSEK", "NORMAL", "DUSUK"].includes(f.oncelik)) and.push({ priority: f.oncelik as WoPriority });
+  if (f.tur) and.push({ requestType: f.tur });
   const q = f.q?.trim();
   if (q) {
     const digits = q.replace(/\D/g, "");
@@ -169,6 +178,8 @@ export async function syncItemStock(tx: Tx, itemId: string, userId: string | nul
     }
   }
 
+  await syncItemSerials(tx, itemId, active ? van : null);
+
   // Ödünç: kalemin açık ödüncünü istenen miktara getir (kapatılmış ödünçe dokunulmaz)
   if (loanQty > 0 && wo.partnerId) {
     if (openLoan) await tx.partnerLoan.update({ where: { id: openLoan.id }, data: { quantity: loanQty, warehouseId: loanWh, partnerId: wo.partnerId } });
@@ -176,6 +187,49 @@ export async function syncItemStock(tx: Tx, itemId: string, userId: string | nul
   } else if (openLoan) {
     await tx.partnerLoan.delete({ where: { id: openLoan.id } });
   }
+}
+
+/** [MÜŞTERİ 7c.8] Kalemin seri / lot numaraları araç deposundan çıkar. Önce kalemin eski numara hareketleri silinir;
+ *  sonra yazılı numaralardan araçta bulunanlar çıkarılır (teknisyen değişince yeni araçta olmayan numara yalnız kalemde yazılı kalır).
+ *  Numaraların araçta olduğu kalemi kaydederken denetlenir (checkItemSerials). */
+async function syncItemSerials(tx: Tx, itemId: string, van: string | null) {
+  const moves = await tx.stockMovement.findMany({ where: { refType: "WorkOrderItem", refId: itemId }, select: { id: true, warehouseId: true, quantity: true }, orderBy: { createdAt: "desc" } });
+  if (moves.length) await tx.stockSerialMove.deleteMany({ where: { movementId: { in: moves.map((m) => m.id) } } });
+  if (!van) return;
+  const item = await tx.workOrderItem.findUnique({ where: { id: itemId }, select: { catalogId: true, serials: true, quantity: true } });
+  if (!item?.catalogId || !item.serials) return;
+  const p = await tx.product.findUnique({ where: { id: item.catalogId }, select: { trackMode: true } });
+  if (!p?.trackMode) return;
+  const codes = item.serials.split(/[\n,;]+/).map((x) => x.trim()).filter(Boolean);
+  const mv = moves.find((m) => m.warehouseId === van) ?? null;
+  const per = p.trackMode === "SERI" ? 1 : n(item.quantity);
+  const serials = await tx.stockSerial.findMany({ where: { productId: item.catalogId, code: { in: codes } }, select: { id: true } });
+  for (const s of serials) {
+    const here = await tx.stockSerialMove.aggregate({ where: { serialId: s.id, warehouseId: van }, _sum: { quantity: true } });
+    if (n(here._sum.quantity) + 1e-9 >= per) await tx.stockSerialMove.create({ data: { serialId: s.id, warehouseId: van, movementId: mv?.id ?? null, quantity: -per } });
+  }
+}
+
+/** Kalem kaydında seri / lot denetimi: seri sayısı = miktar, numaralar teknisyenin aracında. Hata metni döner. */
+export async function checkItemSerials(c: Tx | typeof db, o: { productId: string; technicianId: string | null; serials: string; quantity: number; itemId?: string | null }): Promise<string | null> {
+  const p = await c.product.findUnique({ where: { id: o.productId }, select: { trackMode: true } });
+  if (!p?.trackMode) return null;
+  const codes = o.serials.split(/[\n,;]+/).map((x) => x.trim()).filter(Boolean);
+  if (!codes.length) return p.trackMode === "SERI" ? "Bu ürün seri numarasıyla izleniyor; seri numaralarını yazın" : "Bu ürün lot numarasıyla izleniyor; lot numarasını yazın";
+  const dup = codes.find((x, i) => codes.indexOf(x) !== i);
+  if (dup) return `${dup} iki kez yazılmış`;
+  if (p.trackMode === "SERI" && codes.length !== o.quantity) return `Miktar ${o.quantity}, yazılan seri numarası ${codes.length}; ikisi aynı olmalı`;
+  if (p.trackMode === "LOT" && codes.length !== 1) return "Tek lot numarası yazın";
+  const van = await vanWarehouseId(c as Tx, o.technicianId);
+  if (!van) return null;
+  const own = o.itemId ? (await c.stockMovement.findMany({ where: { refType: "WorkOrderItem", refId: o.itemId }, select: { id: true } })).map((m) => m.id) : [];
+  const per = p.trackMode === "SERI" ? 1 : o.quantity;
+  for (const code of codes) {
+    const s = await c.stockSerial.findFirst({ where: { productId: o.productId, code }, select: { id: true } });
+    const here = s ? await c.stockSerialMove.aggregate({ where: { serialId: s.id, warehouseId: van, ...(own.length ? { OR: [{ movementId: null }, { movementId: { notIn: own } }] } : {}) }, _sum: { quantity: true } }) : null;
+    if (n(here?._sum.quantity) + 1e-9 < per) return p.trackMode === "SERI" ? `${code} seri numarası teknisyenin aracında yok` : `${code} lotundan araçta yeterli yok`;
+  }
+  return null;
 }
 
 export async function syncAllItems(tx: Tx, workOrderId: string, userId: string | null) {
@@ -187,7 +241,7 @@ export const EVENT: Record<string, string> = {
   CREATED: "Oluşturma", ASSIGNED: "Teknisyen atandı", CENTER: "Merkeze alındı", POSTPONED: "Ertelendi", CANCELLED: "İptal",
   DONE: "İş yapıldı", COMPLETED: "Tamamlandı", REOPENED: "Yeniden açıldı", EDITED: "Düzenlendi", CORRECTION: "Düzeltme",
   PAYMENT: "Tahsilat", EARNING_FIXED: "Hakediş düzeltildi", EARNING_REMOVED: "Hakediş silindi", RESCHEDULED: "Plan değişti",
-  PHOTO: "Fotoğraf", INVOICE: "Fatura", LOCATION: "Konum kaydedildi", PARTNER_COLLECTED: "Partner tahsil etti", ITEM: "Kalem", COLLECTOR: "Tahsilata gönderildi",
+  PHOTO: "Fotoğraf", STARTED: "İşe başlandı", SIGNED: "Müşteri imzaladı", SHARED: "Belge paylaşıldı", INVOICE: "Fatura", LOCATION: "Konum kaydedildi", PARTNER_COLLECTED: "Partner tahsil etti", ITEM: "Kalem", COLLECTOR: "Tahsilata gönderildi",
 };
 
 /** İş emrine adresin o anki kopyası (adres sonradan değişse de iş emrinde eski hali kalır) */
@@ -214,16 +268,66 @@ export async function addSaleItems(tx: Tx, workOrderId: string, saleId: string) 
  * eskisi bu işe "dönüştü" sayılır. Aynı iş için ikinci kez çağrılırsa bir şey yapmaz.
  */
 export async function scheduleMaintenance(tx: Tx, workOrderId: string) {
-  const wo = await tx.workOrder.findUnique({ where: { id: workOrderId }, include: { service: true, customer: { select: { partnerId: true } } } });
-  if (!wo || !wo.service.maintenanceMonths || wo.partnerId || wo.customer.partnerId) return;
+  const wo = await tx.workOrder.findUnique({ where: { id: workOrderId }, include: { service: true, customer: { select: { partnerId: true } }, customerDevice: { select: { id: true, maintenanceMonths: true, installedAt: true } } } });
+  if (!wo) return;
+  await afterDeviceWork(tx, wo);
+  if (wo.maintenanceContractId) return; // sözleşmeli işin sonraki bakımını sözleşme belirler (afterDeviceWork)
+  if (!wo.service.maintenanceMonths || wo.partnerId || wo.customer.partnerId) return;
   if (await tx.maintenanceReminder.count({ where: { sourceWorkOrderId: wo.id } })) return;
   const addressId = wo.targetAddressId ?? wo.addressId;
-  const dueDate = addMonths(wo.doneAt ?? new Date(), wo.service.maintenanceMonths);
-  await tx.maintenanceReminder.updateMany({ where: { customerId: wo.customerId, addressId, status: "OPEN" }, data: { status: "CONVERTED", convertedWorkOrderId: wo.id } });
-  await tx.maintenanceReminder.create({ data: { customerId: wo.customerId, addressId, dueDate, sourceWorkOrderId: wo.id } });
+  // [MÜŞTERİ 10a.9] cihazın kendi bakım periyodu varsa o kullanılır
+  const months = wo.customerDevice?.maintenanceMonths ?? wo.service.maintenanceMonths;
+  const dueDate = addMonths(wo.doneAt ?? new Date(), months);
+  const deviceId = wo.customerDeviceId;
+  // Aynı adreste (cihaz seçiliyse aynı cihazda) tek açık hatırlatma
+  await tx.maintenanceReminder.updateMany({ where: { customerId: wo.customerId, status: "OPEN", ...(deviceId ? { OR: [{ deviceId }, { addressId, deviceId: null }] } : { addressId }) }, data: { status: "CONVERTED", convertedWorkOrderId: wo.id } });
+  await tx.maintenanceReminder.create({ data: { customerId: wo.customerId, addressId, dueDate, sourceWorkOrderId: wo.id, deviceId, contractId: wo.maintenanceContractId } });
+}
+
+/**
+ * [MÜŞTERİ 10a.7, 10b.22] İş yapılınca cihaz kartı güncellenir: kurulum tarihi boşsa dolar (montaj / kurulum işi),
+ * işte kullanılan ürün cihazın bir bileşeniyse (ör. sediment filtre) son değişim ve sıradaki değişim tarihi ilerler,
+ * iş bir bakım sözleşmesindense sözleşmenin gelecek bakım tarihi ilerler. Aynı iş için tekrar çağrılırsa aynı sonucu verir.
+ */
+async function afterDeviceWork(tx: Tx, wo: { id: string; addressId: string | null; doneAt: Date | null; customerDeviceId: string | null; requestType: string; maintenanceContractId: string | null; service: { name: string }; customerDevice: { id: string; installedAt: Date | null } | null }) {
+  const at = wo.doneAt ?? new Date();
+  if (wo.customerDevice) {
+    if (!wo.customerDevice.installedAt && (wo.requestType === "KURULUM" || /montaj|kurulum/i.test(wo.service.name)))
+      await tx.customerDevice.update({ where: { id: wo.customerDevice.id }, data: { installedAt: at } });
+    const used = await tx.workOrderItem.findMany({ where: { workOrderId: wo.id, kind: "PRODUCT", catalogId: { not: null }, OR: [{ result: null }, { result: "DONE" }] }, select: { catalogId: true } });
+    const ids = [...new Set(used.map((u) => u.catalogId!))];
+    if (ids.length) {
+      for (const c of await tx.deviceComponent.findMany({ where: { deviceId: wo.customerDevice.id, active: true, productId: { in: ids } } })) {
+        if (c.lastWorkOrderId === wo.id) continue;
+        await tx.deviceComponent.update({ where: { id: c.id }, data: { lastChangedAt: at, lastWorkOrderId: wo.id, nextDueAt: c.periodMonths ? addMonths(at, c.periodMonths) : null } });
+      }
+    }
+  }
+  if (wo.maintenanceContractId) {
+    const k = await tx.maintenanceContract.findUnique({ where: { id: wo.maintenanceContractId }, select: { id: true, customerId: true, addressId: true, status: true, periodMonths: true, endDate: true } });
+    if (k?.status === "AKTIF" && !(await tx.maintenanceReminder.count({ where: { sourceWorkOrderId: wo.id, contractId: k.id } }))) {
+      const next = addMonths(at, k.periodMonths);
+      const due = k.endDate && next > k.endDate ? null : next;
+      await tx.maintenanceContract.update({ where: { id: k.id }, data: { nextDueAt: due } });
+      // sözleşmenin açık hatırlatması bu işle karşılandı; sıradaki bakım için yenisi açılır (Periyodik bakım listesinde görünür)
+      await tx.maintenanceReminder.updateMany({ where: { contractId: k.id, status: "OPEN" }, data: { status: "CONVERTED", convertedWorkOrderId: wo.id } });
+      if (due) await tx.maintenanceReminder.create({ data: { customerId: k.customerId, addressId: k.addressId ?? wo.addressId, dueDate: due, sourceWorkOrderId: wo.id, deviceId: wo.customerDeviceId, contractId: k.id, note: "Bakım sözleşmesi" } });
+    }
+  }
 }
 
 /** İş yeniden açılınca bu işin açtığı bakım hatırlatması kapanır (iş tekrar bitince yenisi açılır). */
 export async function undoMaintenance(tx: Tx, workOrderId: string, reason: string) {
+  const own = await tx.maintenanceReminder.findMany({ where: { sourceWorkOrderId: workOrderId, status: "OPEN", contractId: { not: null } }, select: { contractId: true } });
   await tx.maintenanceReminder.updateMany({ where: { sourceWorkOrderId: workOrderId, status: "OPEN" }, data: { status: "CANCELLED", closeReason: reason, sourceWorkOrderId: null } });
+  // bakım sözleşmesinin işiyse sözleşmenin gelecek bakım tarihi iş yapılmadan önceki tarihe döner ve açık hatırlatması yeniden açılır
+  for (const contractId of new Set(own.map((r) => r.contractId!))) {
+    const k = await tx.maintenanceContract.findUnique({ where: { id: contractId }, include: { devices: { select: { deviceId: true }, take: 1 } } });
+    if (!k || k.status !== "AKTIF") continue;
+    const before = await tx.maintenanceReminder.findFirst({ where: { contractId, convertedWorkOrderId: workOrderId }, orderBy: { dueDate: "desc" }, select: { dueDate: true } });
+    const due = before?.dueDate ?? k.nextDueAt;
+    await tx.maintenanceContract.update({ where: { id: k.id }, data: { nextDueAt: due } });
+    if (due && !(await tx.maintenanceReminder.count({ where: { contractId, status: "OPEN" } })))
+      await tx.maintenanceReminder.create({ data: { customerId: k.customerId, addressId: k.addressId, dueDate: due, contractId, deviceId: k.devices[0]?.deviceId ?? null, note: "Bakım sözleşmesi" } });
+  }
 }

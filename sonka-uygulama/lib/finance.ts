@@ -78,7 +78,7 @@ export async function balanceBefore(where: Prisma.CashMovementWhereInput, before
 export async function allBalances() {
   const [boxes, banks, byBox, byBank] = await Promise.all([
     db.cashbox.findMany({ include: { technician: { select: { name: true, isActive: true } }, partner: { select: { name: true } } }, orderBy: [{ type: "asc" }, { name: "asc" }] }),
-    db.bankAccount.findMany({ orderBy: { name: "asc" } }),
+    db.bankAccount.findMany({ where: { kind: { not: "KREDI_KARTI" } }, orderBy: { name: "asc" } }),
     db.cashMovement.groupBy({ by: ["cashboxId", "method"], _sum: { amount: true }, where: { cashboxId: { not: null } } }),
     db.cashMovement.groupBy({ by: ["bankAccountId"], _sum: { amount: true }, where: { bankAccountId: { not: null } } }),
   ]);

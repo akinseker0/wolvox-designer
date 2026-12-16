@@ -3,6 +3,7 @@
  *  Ara toplam = Σ KDV hariç; KDV = Σ satır KDV'si; Genel toplam = ara toplam + KDV − genel indirim. */
 export type QLine = { productId?: string | null; name: string; description?: string | null; quantity: number; unit?: string | null; unitPrice: number; vatRate: number; discountPct: number };
 export const VAT_RATES = [0, 1, 10, 20];
+export const DOC_CURRENCIES = ["TRY", "USD", "EUR", "GBP", "CHF"];
 export const QUOTE_STATUS: Record<string, string> = { DRAFT: "Taslak", SENT: "Gönderildi", ACCEPTED: "Kabul edildi", REJECTED: "Reddedildi" };
 export const QUOTE_BADGE: Record<string, string> = { DRAFT: "b-CENTER", SENT: "b-ASSIGNED", ACCEPTED: "b-COMPLETED", REJECTED: "b-CANCELLED" };
 
@@ -20,4 +21,16 @@ export function quoteCalc(lines: QLine[], incl: boolean, generalDiscount: number
   const subtotal = r2(rows.reduce((s, x) => s + x.net, 0));
   const vat = r2(rows.reduce((s, x) => s + x.vat, 0));
   return { rows, subtotal, vat, discount: r2(generalDiscount || 0), total: r2(subtotal + vat - (generalDiscount || 0)) };
+}
+
+/** Fiyatı belge para birimine ve KDV moduna çevirir (kurlar: 1 birim döviz = kaç TL). Kur yoksa null. */
+export function convertPrice(p: { price: number; currency: string; incl: boolean }, vatRate: number, to: { currency: string; incl: boolean }, rates: Record<string, number>) {
+  let v = p.price;
+  if (p.currency !== to.currency) {
+    const from = p.currency === "TRY" ? 1 : rates[p.currency] ?? 0, dest = to.currency === "TRY" ? 1 : rates[to.currency] ?? 0;
+    if (!(from > 0 && dest > 0)) return null;
+    v = (v * from) / dest;
+  }
+  if (p.incl !== to.incl) v = to.incl ? v * (1 + vatRate / 100) : v / (1 + vatRate / 100);
+  return Math.round(v * 100) / 100;
 }

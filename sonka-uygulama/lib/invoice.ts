@@ -1,17 +1,27 @@
 import "server-only";
 import { db } from "./db";
 import { n } from "./format";
-import { quoteCalc, type QLine } from "./quoteCalc";
+import { invCalc, type InvLine, type InvDiscount } from "./invoiceCalc";
 import { addressLine } from "@/components/address";
+import { remainingQty, returnableQty } from "./order";
 
 /** Fatura (12-fatura.md). */
 export const INVOICE_STATUS: Record<string, string> = { DRAFT: "Taslak", SENT: "Kesildi", ERROR: "Hatalı", CANCELLED: "İptal" };
 export const INVOICE_BADGE: Record<string, string> = { DRAFT: "b-CENTER", SENT: "b-COMPLETED", ERROR: "b-POSTPONED", CANCELLED: "b-CANCELLED" };
-export const INVOICE_TYPE: Record<string, string> = { SATIS: "Satış", IADE: "İade", ISTISNA: "İstisna", TEVKIFAT: "Tevkifat", IHRAC_KAYITLI: "İhraç kayıtlı" };
+export const INVOICE_TYPE: Record<string, string> = { SATIS: "Satış", IADE: "İade", ISTISNA: "İstisna", TEVKIFAT: "Tevkifat", IHRAC_KAYITLI: "İhraç kayıtlı", IHRACAT: "İhracat" };
 export const INVOICE_KIND: Record<string, string> = { EFATURA: "e-Fatura", EARSIV: "e-Arşiv" };
-export type ILine = QLine & { source?: string | null };
+export type ILine = InvLine & { unit?: string | null };
 
-export const invTotals = (lines: ILine[]) => quoteCalc(lines, false, 0);
+/** Fatura toplamları (belge para biriminde): subtotal iskontodan önce, net iskontolu matrah, payable = total − tevkifat. */
+export const invTotals = (lines: ILine[], d: InvDiscount = {}) => invCalc(lines, d);
+/** Kayıtlı faturanın iskonto alanları. */
+export const discOf = (inv: { discountPct?: unknown; discountAmount?: unknown }): InvDiscount => ({ discountPct: inv.discountPct == null ? null : Number(inv.discountPct), discountAmount: inv.discountAmount == null ? null : Number(inv.discountAmount) });
+/** Kayıtlı totals JSON'u (eski kayıtlarda yalnız subtotal / vat / total vardı). */
+export function totalsOf(v: unknown) {
+  const t = (v ?? {}) as Record<string, number | undefined>;
+  const total = Number(t.total ?? 0), withholding = Number(t.withholding ?? 0);
+  return { subtotal: Number(t.subtotal ?? 0), discount: Number(t.discount ?? 0), net: Number(t.net ?? t.subtotal ?? 0), vat: Number(t.vat ?? 0), withholding, total, payable: Number(t.payable ?? total - withholding) };
+}
 export const asLines = (v: unknown): ILine[] => (Array.isArray(v) ? (v as ILine[]) : []);
 
 /** e-Fatura / e-Arşiv bağlantısının durumu (Ayarlar > Entegrasyonlar > e-Fatura / e-Arşiv). Ayrıntı lib/einvoice/manager.ts.
@@ -63,4 +73,47 @@ export async function issuedInvoiceFor(q: { workOrderId?: string; saleId?: strin
   if (q.externalNo) or.push({ invoiceNo: q.externalNo });
   if (!or.length) return null;
   return db.invoice.findFirst({ where: { status: "SENT", OR: or }, select: { id: true, invoiceNo: true } });
+}
+
+/** [MÜŞTERİ 8c.9] Siparişten iade faturası: faturalanmış ve henüz iade edilmemiş miktar, sipariş fiyatıyla (KDV hariç),
+ *  kaynak "SOR:<satırId>". İade edilen fatura olarak siparişin son kesilmiş faturası önerilir (değiştirilebilir). */
+export async function fromOrderReturn(orderId: string) {
+  const o = await db.salesOrder.findUnique({ where: { id: orderId }, include: { lines: { orderBy: { sort: "asc" } }, customer: { include: { addresses: { where: { isPrimary: true }, take: 1 } } } } });
+  if (!o) return { error: "Sipariş bulunamadı" as const };
+  const lines: ILine[] = o.lines.filter((l) => returnableQty(l) > 0).map((l) => ({
+    productId: l.productId, name: l.name, description: l.description, quantity: returnableQty(l), unit: l.unit, vatRate: l.vatRate, discountPct: n(l.discountPct),
+    unitPrice: o.pricesIncludeVat ? net(n(l.unitPrice), l.vatRate) : n(l.unitPrice), source: `SOR:${l.id}`,
+  }));
+  if (!lines.length) return { error: "Siparişte iade edilebilecek faturalanmış miktar yok" as const };
+  const wbLines = await db.waybillLine.findMany({ where: { salesOrderLineId: { in: o.lines.map((l) => l.id) } }, select: { id: true } });
+  const srcs = [...o.lines.map((l) => `SO:${l.id}`), ...wbLines.map((w) => `WB:${w.id}`)];
+  const invs = await db.invoice.findMany({ where: { status: "SENT", type: { not: "IADE" }, direction: "GIDEN", items: { some: { source: { in: srcs } } } }, orderBy: { issuedAt: "desc" }, select: { id: true, invoiceNo: true, docNo: true, issuedAt: true } });
+  return { order: o, customer: o.customer, lines, refs: invs };
+}
+
+/** [MÜŞTERİ 8c.3] Siparişten fatura: faturalanmamış kalan miktarlar, KDV hariç fiyatla, kaynak "SO:<satırId>".
+ *  Siparişin genel indirimi faturalanan kısmın payı kadar KDV hariç tutar olarak aktarılır. */
+export async function fromOrder(orderId: string) {
+  const o = await db.salesOrder.findUnique({ where: { id: orderId }, include: { lines: { orderBy: { sort: "asc" } }, customer: { include: { addresses: { where: { isPrimary: true }, take: 1 } } } } });
+  if (!o) return { error: "Sipariş bulunamadı" as const };
+  if (o.cancelledAt) return { error: "Sipariş iptal edilmiş" as const };
+  // irsaliyeyle sevk edilenler irsaliyeden faturalanır; burada yalnız henüz sevk edilmemiş kalan gelir
+  const left = (l: (typeof o.lines)[number]) => remainingQty(l);
+  const lines: ILine[] = o.lines.filter((l) => left(l) > 0).map((l) => ({
+    productId: l.productId, name: l.name, description: l.description, quantity: left(l), unit: l.unit, vatRate: l.vatRate, discountPct: n(l.discountPct),
+    unitPrice: o.pricesIncludeVat ? net(n(l.unitPrice), l.vatRate) : n(l.unitPrice), source: `SO:${l.id}`,
+  }));
+  if (!lines.length) return { error: "Siparişte doğrudan faturalanacak (sevk edilmemiş) miktar kalmadı; irsaliyeyle gidenler Faturalanmamış irsaliyeler listesinden faturalanır" as const };
+  // genel indirim: siparişte KDV dahil toplamdan düşülüyor; faturada KDV hariç tutar olarak, faturalanan payı kadar
+  let discountAmount: number | null = null;
+  const gd = n(o.generalDiscount);
+  if (gd > 0) {
+    const gross = (ls: { quantity: number; unitPrice: number; vatRate: number; discountPct: number }[], incl: boolean) =>
+      ls.reduce((a, l) => { const b = l.quantity * l.unitPrice * (1 - l.discountPct / 100); return a + (incl ? b : b * (1 + l.vatRate / 100)); }, 0);
+    const all = gross(o.lines.map((l) => ({ quantity: n(l.quantity) - n(l.cancelledQty), unitPrice: n(l.unitPrice), vatRate: l.vatRate, discountPct: n(l.discountPct) })), o.pricesIncludeVat);
+    const part = gross(lines.map((l) => ({ quantity: l.quantity, unitPrice: l.unitPrice, vatRate: l.vatRate, discountPct: l.discountPct ?? 0 })), false);
+    const netPart = lines.reduce((a, l) => a + l.quantity * l.unitPrice * (1 - (l.discountPct ?? 0) / 100), 0);
+    if (all > 0 && part > 0) discountAmount = Math.round(gd * (part / all) * (netPart / part) * 100) / 100;
+  }
+  return { order: o, customer: o.customer, lines, discountAmount };
 }

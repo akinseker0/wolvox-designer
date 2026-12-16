@@ -40,6 +40,7 @@ async function main() {
   await servis();
   await uretim();
   await cekSenet();
+  await cariEk();
 }
 
 /** Temel demo: müşteriler, ürünler, stok, iş emirleri, satışlar, tahsilatlar, teklifler, bakım. İş emri varsa atlanır. */
@@ -639,4 +640,26 @@ async function cekSenet() {
   await giris("KENDI_SENEDI", ted1.id, gun(-10, 16), [{ serialNo: "KS-0001", due: 60, amount: 5000, placeOfIssue: "İstanbul", note: "Cihaz alımı vadeli" }]);
 
   console.log(`Çek / senet örnekleri: ${await db.cheque.count()} evrak, ${await db.chequeBordro.count()} bordro, 1 çek defteri`);
+}
+
+/** Müşteri istek listesi 1. bölüm: yetkili kişi, karta özel vade / iskonto, dövizli tedarikçi, EUR kuru. */
+async function cariEk() {
+  if (await db.customerContact.count()) { console.log("Cari ekleri zaten var, atlandı"); return; }
+  const ted1 = await db.customer.findFirst({ where: { name: "Akuamax Filtre Tedarik Ltd. Şti." } });
+  const ted2 = await db.customer.findFirst({ where: { name: "Saflık Yedek Parça" } });
+  if (ted1) {
+    await db.customer.update({ where: { id: ted1.id }, data: { dueDays: 45 } });
+    await db.customerContact.createMany({ data: [
+      { customerId: ted1.id, name: "Selin Aydın", title: "Satış sorumlusu", phone: "5550109011", email: "selin@example.com", isPrimary: true },
+      { customerId: ted1.id, name: "Kerem Uçar", title: "Muhasebe", phone: "5550109012", email: "muhasebe@example.com" },
+    ] });
+  }
+  if (ted2) await db.customer.update({ where: { id: ted2.id }, data: { dueDays: 30, discountRate: 5 } });
+  if (!(await db.currencyRate.count())) {
+    await db.currencyRate.createMany({ data: [
+      { currency: "EUR", rate: 51.85, buyRate: 51.6, source: "MANUAL", note: "Demo kuru" },
+      { currency: "GBP", rate: 60.4, buyRate: 60.1, source: "MANUAL", note: "Demo kuru" },
+    ] });
+  }
+  console.log("Cari ekleri: yetkili kişiler, karta özel vade / iskonto, EUR ve GBP kuru");
 }

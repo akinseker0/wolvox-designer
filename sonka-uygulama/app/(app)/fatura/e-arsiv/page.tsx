@@ -7,7 +7,7 @@ import { FaturaNav } from "../nav";
 
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   await requirePerm("invoice.view", "invoice.issue");
-  const { q, durum } = await searchParams;
+  const { q, durum, tip, bas, bit } = await searchParams;
   const tc = await turkcell();
   return (
     <>
@@ -15,7 +15,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         <Link className="btn" href="/fatura/gelen">Gelen faturalar</Link><Link className="btn primary" href="/fatura/yeni">Yeni fatura</Link>
       </PageHead>
       <FaturaNav active="/fatura/e-arsiv" />
-      <InvoiceList path="/fatura/e-arsiv" kind="EARSIV" q={q} durum={durum} />
+      <InvoiceList path="/fatura/e-arsiv" kind="EARSIV" q={q} durum={durum} tip={tip} bas={bas} bit={bit} />
     </>
   );
 }

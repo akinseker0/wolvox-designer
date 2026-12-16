@@ -13,18 +13,18 @@ export default async function YeniSatis({ searchParams }: { searchParams: Promis
   const sp = await searchParams;
   const wh = await saleWarehouse(me.id);
   const [products, services, levels, poses, banks, c] = await Promise.all([
-    db.product.findMany({ where: { deletedAt: null }, select: { id: true, name: true, code: true, barcode: true, salePrice: true, vatRate: true, pricesIncludeVat: true, category: { select: { name: true } } }, orderBy: { name: "asc" } }),
+    db.product.findMany({ where: { deletedAt: null }, select: { id: true, name: true, code: true, barcode: true, salePrice: true, vatRate: true, pricesIncludeVat: true, trackMode: true, category: { select: { name: true } } }, orderBy: { name: "asc" } }),
     db.service.findMany({ where: { active: true }, select: { id: true, name: true, defaultPrice: true }, orderBy: { name: "asc" } }),
     wh ? db.stockLevel.groupBy({ by: ["productId"], _sum: { quantity: true }, where: { warehouseId: wh.id } }) : Promise.resolve([]),
     db.posDevice.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
-    db.bankAccount.findMany({ where: { currency: "TRY" }, select: { id: true, name: true }, orderBy: [{ isDefault: "desc" }, { name: "asc" }] }),
+    db.bankAccount.findMany({ where: { kind: { not: "KREDI_KARTI" }, currency: "TRY" }, select: { id: true, name: true }, orderBy: [{ isDefault: "desc" }, { name: "asc" }] }),
     sp.customerId ? db.customer.findFirst({ where: { id: sp.customerId, deletedAt: null } }) : null,
   ]);
   const stock = new Map(levels.map((l) => [l.productId, n(l._sum.quantity)]));
   const items: PosItem[] = [
     ...products.map((p) => {
       const price = n(p.salePrice ?? 0);
-      return { id: p.id, kind: "P" as const, name: p.name, code: p.code, barcode: p.barcode, price: Math.round((p.pricesIncludeVat ? price : price * (1 + p.vatRate / 100)) * 100) / 100, isDevice: isDeviceCategory(p.category?.name), stock: stock.get(p.id) ?? 0 };
+      return { id: p.id, kind: "P" as const, name: p.name, code: p.code, barcode: p.barcode, price: Math.round((p.pricesIncludeVat ? price : price * (1 + p.vatRate / 100)) * 100) / 100, isDevice: isDeviceCategory(p.category?.name), stock: stock.get(p.id) ?? 0, track: p.trackMode };
     }),
     ...services.map((s) => ({ id: s.id, kind: "S" as const, name: s.name, code: null, barcode: null, price: n(s.defaultPrice ?? 0), isDevice: false, stock: null })),
   ];

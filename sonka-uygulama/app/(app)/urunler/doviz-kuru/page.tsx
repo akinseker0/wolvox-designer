@@ -4,7 +4,8 @@ import { db } from "@/lib/db";
 import { dt, n, tl } from "@/lib/format";
 import { PageHead, Card, Table, Empty, SubTabs, CATALOG_TABS } from "@/components/ui";
 import { Submit } from "@/components/client";
-import { fetchTcmbRate, saveManualRate } from "@/app/actions/catalog";
+import { fetchTcmbRate, saveManualRate, saveManualOtherRate } from "@/app/actions/catalog";
+import { CURRENCIES } from "@/lib/fx";
 import { getSetting } from "@/lib/settings";
 
 const istDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
@@ -14,10 +15,11 @@ const day = (d: Date) => new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Is
 
 export default async function DovizKuru() {
   const u = await requirePerm("catalog.manage", "fx.manual");
-  const [rates, usd, checkedAt] = await Promise.all([
+  const [rates, usd, checkedAt, others] = await Promise.all([
     db.exchangeRate.findMany({ orderBy: { createdAt: "desc" }, take: 400 }),
     db.product.findMany({ where: { deletedAt: null, purchaseCurrency: "USD" }, orderBy: { name: "asc" } }),
     getSetting<string | null>("fx.usd.checkedAt", null),
+    Promise.all(CURRENCIES.filter((c) => c !== "TRY" && c !== "USD").map((c) => db.currencyRate.findFirst({ where: { currency: c }, orderBy: { createdAt: "desc" } }).then((r) => [c, r] as const))),
   ]);
   const cur = rates[0];
   // Günde bir kayıt göster (günün son kuru)
@@ -53,6 +55,20 @@ export default async function DovizKuru() {
           </Card>
         ) : null}
       </div>
+      <Card title="Diğer dövizler (dövizli cari, fatura ve kasa için)">
+        <Table head={["Döviz", "Alış", "Satış", "Kaynak", "Kayıt"]}>
+          {others.map(([c, r]) => <tr key={c}><td>{c}</td><td className="r">{r?.buyRate != null ? fx4(r.buyRate) : "—"}</td><td className="r">{r ? fx4(r.rate) : "—"}</td><td>{r ? (r.source === "TCMB" ? r.note ?? "TCMB" : `Elle${r.note ? ` · ${r.note}` : ""}`) : "Kur yok"}</td><td>{r ? dt(r.createdAt) : ""}</td></tr>)}
+        </Table>
+        {can(u, "fx.manual") ? (
+          <form action={saveManualOtherRate} className="inline" style={{ marginTop: 8 }}>
+            <select name="currency">{CURRENCIES.filter((c) => c !== "TRY" && c !== "USD").map((c) => <option key={c} value={c}>{c}</option>)}</select>
+            <label className="f">Kur (TL)<input name="rate" inputMode="decimal" required /></label>
+            <label className="f">Not<input name="note" /></label>
+            <Submit>Kuru kaydet</Submit>
+          </form>
+        ) : null}
+        <p className="small muted">EUR, GBP ve CHF kurları TCMB&apos;den dolarla birlikte alınır.</p>
+      </Card>
       <div className="grid g2">
         <Card title="Günlük kur geçmişi">
           {daily.length === 0 ? <Empty>Kayıt yok.</Empty> : (

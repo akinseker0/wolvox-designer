@@ -8,6 +8,8 @@ import { PageHead, Card, F, Empty, WO_STATUS } from "@/components/ui";
 import { QuickDate, Submit } from "@/components/client";
 import { AddressFields, addressLine } from "@/components/address";
 import { changeWorkOrderCustomer, reopenWorkOrder, updateWorkOrder } from "@/app/actions/workorders";
+import { inWarranty } from "@/lib/service-core";
+import { ServiceFields } from "../../fields";
 
 export default async function IsEmriDuzenle({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ musteri?: string }> }) {
   const u = await requirePerm("workorders.edit");
@@ -19,7 +21,8 @@ export default async function IsEmriDuzenle({ params, searchParams }: { params: 
   });
   if (!wo) notFound();
   const closed = wo.status === "DONE" || wo.status === "COMPLETED";
-  const [services, techs, sel] = await Promise.all([db.service.findMany({ where: { active: true }, orderBy: { name: "asc" } }), technicians(), sellers([wo.sellerId])]);
+  const [services, techs, sel, contracts] = await Promise.all([db.service.findMany({ where: { active: true }, orderBy: { name: "asc" } }), technicians(), sellers([wo.sellerId]),
+    db.maintenanceContract.findMany({ where: { customerId: wo.customerId, OR: [{ status: "AKTIF" }, { id: wo.maintenanceContractId ?? "" }] }, orderBy: { contractNo: "asc" }, select: { id: true, contractNo: true, title: true } })]);
   const c = wo.customer;
   const open = ["CENTER", "ASSIGNED", "POSTPONED"].includes(wo.status);
   const movable = open && !wo.saleId && !wo.rentalId && !wo.reminderId && wo.payments.length === 0;
@@ -74,7 +77,7 @@ export default async function IsEmriDuzenle({ params, searchParams }: { params: 
           </details>
         ) : null}
         <div className="form-grid">
-          <F label="Cihaz"><select name="customerDeviceId" defaultValue={wo.customerDeviceId ?? ""}><option value="">{c.devices.length ? "Seçin" : "Müşteride kayıtlı cihaz yok"}</option>{c.devices.map((dv) => <option key={dv.id} value={dv.id}>{dv.label}{dv.serialNo ? ` · ${dv.serialNo}` : ""}</option>)}</select></F>
+          <F label="Cihaz"><select name="customerDeviceId" defaultValue={wo.customerDeviceId ?? ""}><option value="">{c.devices.length ? "Seçin" : "Müşteride kayıtlı cihaz yok"}</option>{c.devices.filter((dv) => dv.active || dv.id === wo.customerDeviceId).map((dv) => <option key={dv.id} value={dv.id}>{dv.label}{dv.serialNo ? ` · ${dv.serialNo}` : ""}{inWarranty(dv.warrantyEnd) ? " · garantili" : ""}</option>)}</select></F>
           <F label="Hizmet"><select name="serviceId" defaultValue={wo.serviceId}>{services.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></F>
           <F label="Teknisyen">
             {closed || !can(u, "workorders.assign") ? <input disabled value={techs.find((t) => t.id === wo.technicianId)?.name ?? "Atanmamış (merkez)"} /> : (
@@ -88,6 +91,7 @@ export default async function IsEmriDuzenle({ params, searchParams }: { params: 
           <F label="Notlar (iş kapatılırken yazılan notlar ve iç notlar)" wide><textarea name="notes" defaultValue={wo.notes ?? ""} /></F>
           <F label="Düzenleme sebebi *" wide><input name="reason" required minLength={3} maxLength={500} placeholder="Örn. müşteri adresi değişti" /></F>
         </div>
+        <ServiceFields wo={wo} contracts={contracts} />
         <div className="inline" style={{ marginTop: 12 }}><Submit className="primary">Kaydet</Submit><Link className="btn" href={`/is-emirleri/${wo.id}`}>Vazgeç</Link></div>
       </form>
       {open ? (

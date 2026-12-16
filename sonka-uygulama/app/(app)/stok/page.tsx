@@ -34,6 +34,14 @@ export default async function Stok({ searchParams }: { searchParams: Promise<SP>
     db.stockLevel.groupBy({ by: ["warehouseId", "owner", "ownerPartnerId"], where: { NOT: { quantity: 0 }, product: { deletedAt: null } }, _sum: { quantity: true }, _count: true }),
   ]);
   const whs = all ? refs.warehouses : [myVan!];
+  // depoya bağlı aktif ayırmalar ve depo bazında min (ürün kartındaki depo satırı)
+  const pIds = [...new Set(rows.map((l) => l.productId))];
+  const [resv, locs] = await Promise.all([
+    pIds.length ? db.stockReservation.groupBy({ by: ["productId", "warehouseId"], where: { productId: { in: pIds }, status: "ACTIVE", warehouseId: { not: null }, OR: [{ validUntil: null }, { validUntil: { gte: new Date() } }] }, _sum: { quantity: true } }) : [],
+    pIds.length ? db.productLocation.findMany({ where: { productId: { in: pIds } }, select: { productId: true, warehouseId: true, minQty: true, aisle: true, rack: true, bin: true } }) : [],
+  ]);
+  const resM = new Map(resv.map((r) => [`${r.productId}:${r.warehouseId}`, n(r._sum.quantity)]));
+  const locM = new Map(locs.map((x) => [`${x.productId}:${x.warehouseId}`, x]));
   const owners = new Map<string, { label: string; total: number; parts: { name: string; q: number }[] }>();
   for (const g of byWh) {
     const w = refs.warehouses.find((x) => x.id === g.warehouseId);
@@ -84,12 +92,19 @@ export default async function Stok({ searchParams }: { searchParams: Promise<SP>
           <button>Göster</button>
         </form>
         {rows.length === 0 ? <Empty>Kayıt yok.</Empty> : (
-          <Table head={["Ürün", "Kod", "Grup", "Depo", "Sahibi", "Miktar", ...(manage ? [""] : [])]} foot={<tr><td colSpan={7} className="small muted">{rows.length} kayıt</td></tr>}>
-            {rows.map((l) => (
+          <Table head={["Ürün", "Kod", "Grup", "Depo", "Sahibi", "Miktar", "Ayrılan", "Kullanılabilir", "Min", ...(manage ? [""] : [])]} foot={<tr><td colSpan={10} className="small muted">{rows.length} kayıt · Ayrılan: bu depo için ayrılan stok; depo seçilmeden ayrılan <Link href="/stok/rezervasyon">Ayrılan stok</Link> sekmesinde</td></tr>}>
+            {rows.map((l) => {
+              const k = `${l.productId}:${l.warehouseId}`; const firm = l.owner === "FIRMA";
+              const res = firm ? resM.get(k) ?? 0 : 0; const loc = locM.get(k); const free = n(l.quantity) - res;
+              const min = loc?.minQty == null ? null : n(loc.minQty);
+              return (
               <tr key={l.id}>
                 <td>{can(u, "catalog.manage") ? <Link href={`/urunler?id=${l.productId}`}>{l.product.name}</Link> : l.product.name}</td>
-                <td>{l.product.code ?? "—"}</td><td>{l.product.category?.name ?? "—"}</td><td>{l.warehouse.name}</td><td>{refs.ownerName(l.owner, l.ownerPartnerId)}</td>
+                <td>{l.product.code ?? "—"}</td><td>{l.product.category?.name ?? "—"}</td><td>{l.warehouse.name}{loc && (loc.aisle || loc.rack || loc.bin) ? <div className="small muted">{[loc.aisle, loc.rack, loc.bin].filter(Boolean).join("-")}</div> : null}</td><td>{refs.ownerName(l.owner, l.ownerPartnerId)}</td>
                 <td className="r" style={n(l.quantity) < 0 ? { color: "var(--bad)" } : undefined}>{qty(l.quantity)} {l.product.unit?.name ?? ""}</td>
+                <td className="r">{res ? qty(res) : "—"}</td>
+                <td className="r" style={free < 0 || (min != null && free < min) ? { color: "var(--bad)" } : undefined}>{firm ? qty(free) : "—"}</td>
+                <td className="r">{min == null ? "—" : qty(min)}</td>
                 {manage ? (
                   <td className="actions">
                     <details><summary className="small">Düzelt</summary>
@@ -99,7 +114,8 @@ export default async function Stok({ searchParams }: { searchParams: Promise<SP>
                   </td>
                 ) : null}
               </tr>
-            ))}
+              );
+            })}
           </Table>
         )}
       </Card>

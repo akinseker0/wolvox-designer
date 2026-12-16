@@ -11,6 +11,7 @@ import { Submit } from "@/components/client";
 import { closeCashPeriod, handoverCash, undoCashPeriod } from "@/app/actions/finance";
 import { PeriodNav } from "../../period-nav";
 import { MovementTable } from "../../movements";
+import { FisForm } from "@/components/fis-form";
 
 type SP = Record<string, string | undefined>;
 const METHODS: [string, string][] = [["", "Tümü"], ["CASH", "Nakit"], ["CARD", "Kart"], ["TRANSFER", "Havale"]];
@@ -28,12 +29,14 @@ export default async function KasaDetay({ params, searchParams }: { params: Prom
   const method = ["CASH", "CARD", "TRANSFER"].includes(sp.yontem ?? "") ? (sp.yontem as PaymentMethod) : undefined;
   const range = rangeWhere(p);
   const base = { cashboxId: id };
-  const [moves, start, totals, closed] = await Promise.all([
+  const [moves, start, totals, closed, reversals] = await Promise.all([
     db.cashMovement.findMany({ where: { ...base, createdAt: range, ...(method ? { method } : {}) }, include: { user: { select: { name: true } } }, orderBy: { createdAt: "desc" }, take: 1000 }),
     balanceBefore({ ...base, ...(method ? { method } : {}) }, p.from),
     db.cashMovement.groupBy({ by: ["method"], _sum: { amount: true }, where: { ...base, createdAt: range } }),
     box.type === "TECHNICIAN" ? Promise.resolve([]) : db.cashPeriod.findMany({ where: { cashboxId: id }, orderBy: { from: "desc" }, take: 30 }),
+    db.cashMovement.findMany({ where: { cashboxId: id, kind: "IADE", refType: { in: ["CashMovement", "AccountMovement"] } }, select: { refId: true } }),
   ]);
+  const reversed = new Set(reversals.map((r) => r.refId!).filter(Boolean));
   const all = await db.cashMovement.groupBy({ by: ["method"], _sum: { amount: true }, where: base });
   const bal = (m?: string) => all.filter((r) => !m || r.method === m).reduce((s, r) => s + n(r._sum.amount), 0);
   const inSum = moves.filter((m) => n(m.amount) > 0).reduce((s, m) => s + n(m.amount), 0);
@@ -54,7 +57,9 @@ export default async function KasaDetay({ params, searchParams }: { params: Prom
 
   return (
     <>
-      <PageHead title={box.name} sub={`${owner} · Kasada ${tl(bal())}`}>
+      <PageHead title={box.name} sub={`${owner}${box.type === "CENTER" ? ` · ${box.isOfficial ? "Resmi" : "Gayri resmi"} kasa` : ""} · Kasada ${tl(bal())}`}>
+        <a className="btn" href={`${path}/disa-aktar${qs ? `?${qs}` : ""}`}>Excel</a>
+        <a className="btn" href={`${path}/disa-aktar?${[qs, "bicim=pdf"].filter(Boolean).join("&")}`} target="_blank" rel="noreferrer">PDF</a>
         {can(u, "finance.allCash") ? <Link className="btn" href={qs ? `/finans/kasalar?${qs}` : "/finans/kasalar"}>Tüm kasalar</Link> : null}
       </PageHead>
       {can(u, "finance.allCash") ? <SubTabs items={finTabs(u)} active="/finans/kasalar" /> : null}
@@ -90,6 +95,13 @@ export default async function KasaDetay({ params, searchParams }: { params: Prom
           </div>
         </Card>
       )}
+
+      {box.type === "CENTER" && can(u, "finance.allCash") ? (
+        <details className="card">
+          <summary><b>Kasa fişi</b> <span className="small muted">nakit giriş / çıkış, masraf; masraf merkezi, proje, şube, personel seçimiyle</span></summary>
+          <div style={{ marginTop: 10 }}><FisForm target={`box:${id}`} kind="box" back={keep({})} currency="TRY" /></div>
+        </details>
+      ) : null}
 
       <PeriodNav path={path} p={p} extra={method ? `yontem=${method}` : ""} />
 
@@ -140,7 +152,7 @@ export default async function KasaDetay({ params, searchParams }: { params: Prom
       ) : null}
 
       <Card title="Hareketler" right={box.type !== "TECHNICIAN" ? <span className="pills">{METHODS.map(([k, l]) => <Link key={k} className={(method ?? "") === k ? "on" : ""} href={keep({ yontem: k || undefined, sira: sp.sira })}>{l}</Link>)}</span> : null}>
-        <MovementTable rows={moves} sort={sp.sira ?? "tarih_desc"} base={keep({ yontem: method, sira: undefined })} />
+        <MovementTable rows={moves} sort={sp.sira ?? "tarih_desc"} base={keep({ yontem: method, sira: undefined })} reversed={reversed} back={can(u, "finance.allCash") ? keep({ yontem: method, sira: sp.sira }) : undefined} />
       </Card>
     </>
   );

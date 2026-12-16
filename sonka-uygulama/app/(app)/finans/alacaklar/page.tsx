@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { InstallmentSelect } from "@/components/installments";
 import { can, requirePerm } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { d, isoDate, tl } from "@/lib/format";
@@ -25,7 +26,7 @@ export default async function Alacaklar({ searchParams }: { searchParams: Promis
   const [rec, posDevices, banks, company, payProviders, openLinks, techs] = await Promise.all([
     receivables(),
     db.posDevice.findMany({ orderBy: { name: "asc" } }),
-    db.bankAccount.findMany({ orderBy: { name: "asc" } }),
+    db.bankAccount.findMany({ where: { kind: { not: "KREDI_KARTI" } }, orderBy: { name: "asc" } }),
     getSetting<string>("companyName", "Firma"),
     enabledProviders(),
     db.paymentLink.findMany({ where: { status: { in: ["PENDING", "PAID"] }, OR: [{ status: "PENDING" }, { paidAt: { gte: new Date(Date.now() - 7 * 86400_000) } }] }, orderBy: { createdAt: "desc" }, take: 30, include: { customer: { select: { id: true, name: true } } } }),
@@ -157,7 +158,7 @@ export default async function Alacaklar({ searchParams }: { searchParams: Promis
               <input type="hidden" name="id" value={w.id} />
               <label className="f">Alınan tutar (kalan {tl(w.remaining)})<input name="amount" type="number" step="0.01" min="0.01" max={w.remaining} defaultValue={w.remaining} required /></label>
               <label className="f">Ödeme<select name="paymentMethod" defaultValue="CASH"><option value="CASH">Nakit</option><option value="CARD">Kredi kartı</option><option value="TRANSFER">Havale / EFT</option><option value="OTHER">Diğer (açıklamaya yazın)</option></select></label>
-              <label className="f">POS cihazı (kartta)<select name="posDeviceId" defaultValue=""><option value="">—</option>{posDevices.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+              <label className="f">POS cihazı (kartta)<select name="posDeviceId" defaultValue=""><option value="">—</option>{posDevices.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label><InstallmentSelect />
               <label className="f">Havale yapılan banka<select name="bankId" defaultValue=""><option value="">—</option>{banks.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
               <label className="f wide">Açıklama<input name="note" /></label>
               <div className="wide inline"><Submit className="primary">Tahsilatı kaydet</Submit><Link className="btn" href="/finans/alacaklar">Vazgeç</Link></div>

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { InstallmentSelect } from "@/components/installments";
 import { notFound } from "next/navigation";
 import { requirePerm, can } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -26,7 +27,7 @@ export default async function KiralamaDetay({ params, searchParams }: { params: 
   if (!c) notFound();
   const [poses, banks, services, techs, products] = await Promise.all([
     db.posDevice.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
-    db.bankAccount.findMany({ where: { currency: "TRY" }, select: { id: true, name: true }, orderBy: [{ isDefault: "desc" }, { name: "asc" }] }),
+    db.bankAccount.findMany({ where: { kind: { not: "KREDI_KARTI" }, currency: "TRY" }, select: { id: true, name: true }, orderBy: [{ isDefault: "desc" }, { name: "asc" }] }),
     db.service.findMany({ where: { active: true }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
     technicians(),
     db.product.findMany({ where: { deletedAt: null }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
@@ -128,6 +129,7 @@ export default async function KiralamaDetay({ params, searchParams }: { params: 
                 <label className="f">Tarih<input type="date" name="paidAt" defaultValue={isoDate(new Date())} /></label>
                 <label className="f">Ödeme<select name="method" defaultValue="CASH"><option value="CASH">Nakit (merkez kasa)</option>{poses.length ? <option value="CARD">Kredi kartı</option> : null}{banks.length ? <option value="TRANSFER">Havale / EFT</option> : null}</select></label>
                 {poses.length ? <label className="f">POS (kartta)<select name="posDeviceId">{poses.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label> : null}
+                {poses.length ? <InstallmentSelect /> : null}
                 {banks.length ? <label className="f">Banka (havalede)<select name="bankId">{banks.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label> : null}
                 <div className="wide"><Submit>Tahsilat al</Submit></div>
               </form>

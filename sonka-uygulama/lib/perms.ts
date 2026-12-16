@@ -55,6 +55,11 @@ export const PERM_GROUPS: PermGroup[] = [
     { key: "maintenance.export", label: "Periyodik bakım listesini Excel'e aktar" },
     { key: "quotes.manage", label: "Teklifler", desc: "Oluştur, düzenle, PDF, e-posta", S: true },
     { key: "quotes.delete", label: "Teklif sil" },
+    { key: "orders.manage", label: "Satış siparişleri", desc: "Sipariş aç, faturaya / üretime aktar, avans al, kalan miktarı iptal et", S: true },
+    { key: "orders.delete", label: "Satış siparişi sil" },
+    { key: "pricelists.manage", label: "Fiyat listeleri", desc: "Müşteriye / gruba özel fiyat ve iskonto listeleri" },
+    { key: "waybills.manage", label: "İrsaliye ve sevkiyat", desc: "Satış, alış, iade ve depolar arası irsaliye; teslim kaydı; araçlar", S: true },
+    { key: "waybills.cancel", label: "İrsaliye iptal", desc: "Stok hareketi ters kayıtla geri alınır" },
     { key: "rentals.manage", label: "Kiralama sözleşmeleri", desc: "Oluştur, düzenle, uzat", S: true },
     { key: "rentals.close", label: "Kiralama: bitir / sil / tahsilat" },
     { key: "projects.manage", label: "Projeler", desc: "Proje aç; ürün/işçilik/masraf/taşeron ekle; tahsilat al" },
@@ -87,6 +92,11 @@ export const PERM_GROUPS: PermGroup[] = [
     { key: "earnings.all", label: "Herkesin hakedişleri" },
     { key: "earnings.own", label: "Kendi hakedişleri", S: true, T: true },
     { key: "earnings.pay", label: "Hakediş öde / düzelt" },
+  ]},
+  { title: "Personel", perms: [
+    { key: "hr.view", label: "Personel kartları", desc: "Personel listesi, iletişim, departman, izin ve zimmet (maaş görünmez)" },
+    { key: "hr.manage", label: "Personel kartı düzenle", desc: "Personel ekle / düzenle, izin ve zimmet gir, özlük belgesi yükle" },
+    { key: "hr.salary", label: "Maaş ve personel ödemeleri", desc: "Maaş bilgisi, maaş tahakkuku, avans, prim, masraf, fazla mesai, ödeme ve personel maliyet raporu" },
   ]},
   { title: "Ayarlar", perms: [
     { key: "partners.manage", label: "Partner firmalar" },

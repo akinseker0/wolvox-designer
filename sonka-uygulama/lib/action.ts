@@ -58,7 +58,7 @@ export async function formDraft(): Promise<Record<string, string> | undefined> {
 
 /** Başarı: sayfayı tazeler, isteğe bağlı mesajla yönlendirir. */
 export async function done(msg?: string, path?: string): Promise<never> {
-  const target = path ?? (await backPath());
+  const target = safeLocalPath(path ?? (await backPath()), "/");
   revalidatePath("/", "layout");
   redirect(msg ? withParam(target, "ok", msg) : target);
 }

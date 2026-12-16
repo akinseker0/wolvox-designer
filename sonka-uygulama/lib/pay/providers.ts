@@ -36,7 +36,7 @@ export async function paytrStart(cfg: Cfg, testMode: boolean, a: { oid: string; 
     user_address: (a.buyer.address || a.buyer.city || "-").slice(0, 400), user_phone: a.buyer.phone.slice(0, 20),
     merchant_ok_url: a.okUrl, merchant_fail_url: a.failUrl, timeout_limit: "30", currency, test_mode: test, lang: "tr",
   });
-  const r = await send(base("https://www.paytr.com/odeme/api/get-token"), { method: "POST", body, headers: { "content-type": "application/x-www-form-urlencoded" }, timeoutMs: 15_000 });
+  const r = await send(base("https://www.paytr.com/odeme/api/get-token"), { method: "POST", body: body.toString(), headers: { "content-type": "application/x-www-form-urlencoded" }, timeoutMs: 15_000 });
   const j = r.json as { status?: string; token?: string; reason?: string } | null;
   if (j?.status !== "success" || !j.token || !/^[\w-]+$/.test(j.token)) throw new NetError(`PayTR ödeme sayfası açılamadı${j?.reason ? `: ${String(j.reason).slice(0, 150)}` : ""}`);
   return { providerRef: a.oid, kind: "iframe", url: `https://www.paytr.com/odeme/guvenli/${j.token}` };

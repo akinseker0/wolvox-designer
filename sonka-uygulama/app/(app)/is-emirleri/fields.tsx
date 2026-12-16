@@ -1,0 +1,33 @@
+// [MÜŞTERİ 10b.4-7] Yeni / düzenle formunda talep türü, öncelik, saatli randevu, bakım sözleşmesi, garanti.
+import { F } from "@/components/ui";
+import { hhmm, isoDate, localInput } from "@/lib/format";
+import { PRIORITY, REQUEST_TYPE } from "@/lib/service-core";
+
+type Contract = { id: string; contractNo: string; title: string | null };
+type Wo = { requestType: string; priority: string; appointmentAt: Date | null; appointmentEnd: Date | null; maintenanceContractId: string | null; underWarranty: boolean } | null;
+
+export function ServiceFields({ wo, contracts, defType, defContract, warrantyHint }: { wo?: Wo; contracts: Contract[]; defType?: string; defContract?: string | null; warrantyHint?: string | null }) {
+  return (
+    <div className="form-grid">
+      <F label="Talep türü">
+        <select name="requestType" defaultValue={wo?.requestType ?? defType ?? "TALEP"}>{Object.entries(REQUEST_TYPE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+      </F>
+      <F label="Öncelik">
+        <select name="priority" defaultValue={wo?.priority ?? "NORMAL"}>{Object.entries(PRIORITY).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+      </F>
+      <F label="Randevu başlangıcı (gün ve saat)"><input type="datetime-local" name="appointmentAt" defaultValue={localInput(wo?.appointmentAt)} /></F>
+      <F label="Randevu bitişi (saat)"><input type="time" name="appointmentEnd" defaultValue={hhmm(wo?.appointmentEnd)} /></F>
+      {contracts.length ? (
+        <F label="Bakım sözleşmesi">
+          <select name="maintenanceContractId" defaultValue={wo?.maintenanceContractId ?? defContract ?? ""}>
+            <option value="">Yok</option>
+            {contracts.map((k) => <option key={k.id} value={k.id}>{k.contractNo}{k.title ? ` · ${k.title}` : ""}</option>)}
+          </select>
+        </F>
+      ) : null}
+      <label className="chk wide"><input type="hidden" name="warrantyField" value="1" /><input type="checkbox" name="underWarranty" defaultChecked={wo ? wo.underWarranty : false} /> Garanti kapsamında{warrantyHint ? <span className="small muted"> · {warrantyHint}</span> : <span className="small muted"> · cihaz seçilirse ve garantisi sürüyorsa kendiliğinden işaretlenir</span>}</label>
+    </div>
+  );
+}
+
+export const appointmentDay = (a: Date | null | undefined) => (a ? isoDate(a) : null);

@@ -16,6 +16,16 @@ export const DOC_TYPES = {
   CEK_SENET_BORDRO: "Çek / senet bordrosu",
   EFATURA_NO: "e-Fatura numarası (GİB, EDM ile canlı gönderimde)",
   EARSIV_NO: "e-Arşiv numarası (GİB, EDM ile canlı gönderimde)",
+  STOK_SAYIM: "Stok sayım fişi",
+  SATIS_SIPARIS: "Satış siparişi",
+  SATIS_IRSALIYE: "Satış irsaliyesi",
+  ALIS_IRSALIYE: "Alış irsaliyesi",
+  IADE_IRSALIYE: "İade irsaliyesi (satış ve alış iadesi)",
+  SEVK_IRSALIYE: "Depolar arası sevk irsaliyesi",
+  BAKIM_SOZLESME: "Bakım sözleşmesi",
+  PROJE: "Proje kodu (boş bırakılırsa)",
+  ALIS_SIPARIS: "Satın alma siparişi",
+  PROJE_HAKEDIS: "Proje hakedişi",
 } as const;
 export type DocType = keyof typeof DOC_TYPES;
 export const isDocType = (v: string): v is DocType => v in DOC_TYPES;
@@ -35,6 +45,20 @@ export const DEFAULT_COUNTERS: { code: string; docType: DocType; name: string; p
   { code: "CSB", docType: "CEK_SENET_BORDRO", name: "Çek / senet bordrosu", prefix: "CSB", digits: 5 },
   // [KADİR] GİB fatura numarası: 3 harf seri + yıl + 9 hane = 16 karakter (ör. SNK2026000000001). Seri entegratörde tanımlı olanla aynı olmalı.
   // BirFatura numarayı kendisi verir; bu sayaçları yalnız EDM canlı gönderimi kullanır.
+  { code: "SY", docType: "STOK_SAYIM", name: "Stok sayım fişi", prefix: "SY", digits: 5 },
+  // Wolvox SIPARIS.EVRAK_NO
+  { code: "SP", docType: "SATIS_SIPARIS", name: "Satış siparişi", prefix: "SP", digits: 5 },
+  // Wolvox IRSALIYE.EVRAK_NO
+  { code: "SIR", docType: "SATIS_IRSALIYE", name: "Satış irsaliyesi", prefix: "SIR", digits: 5 },
+  { code: "AIR", docType: "ALIS_IRSALIYE", name: "Alış irsaliyesi", prefix: "AIR", digits: 5 },
+  { code: "IIR", docType: "IADE_IRSALIYE", name: "İade irsaliyesi", prefix: "IIR", digits: 5 },
+  { code: "TIR", docType: "SEVK_IRSALIYE", name: "Depolar arası sevk irsaliyesi", prefix: "TIR", digits: 5 },
+  // Wolvox SERVIS_SOZLESME.SOZLESME_NO
+  { code: "BS", docType: "BAKIM_SOZLESME", name: "Bakım sözleşmesi", prefix: "BS", digits: 5 },
+  { code: "PRJ", docType: "PROJE", name: "Proje", prefix: "PRJ", digits: 4 },
+  // Wolvox SIPARIS (alış siparişi)
+  { code: "SAS", docType: "ALIS_SIPARIS", name: "Satın alma siparişi", prefix: "SAS", digits: 5 },
+  { code: "HK", docType: "PROJE_HAKEDIS", name: "Proje hakedişi", prefix: "HK", digits: 5 },
   { code: "EFT", docType: "EFATURA_NO", name: "e-Fatura (GİB) numarası", prefix: "EFT", digits: 9, yearly: true },
   { code: "ARS", docType: "EARSIV_NO", name: "e-Arşiv (GİB) numarası", prefix: "ARS", digits: 9, yearly: true },
 ];

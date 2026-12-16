@@ -39,16 +39,25 @@ export type OutLine = {
   gross: number;
   exemptionCode?: string | null; // KDV %0 satırda muafiyet kodu
   exemptionReason?: string | null;
+  withholdingCode?: string | null; // GİB tevkifat kodu (601 ...)
+  withholdingName?: string | null;
+  withholdingRate?: number | null; // 0..1
+  withholding?: number; // tevkif edilen KDV
+  gtip?: string | null; // ihracatta gümrük tarife no
 };
+
+/** İhracat faturası (profil IHRACAT) teslim bilgisi. Doğrulanmadı: kap bilgisi istenmiyor, GİB test ortamında denenmeli. */
+export type ExportOut = { incoterm: string; transport: string; country: string; buyer: Party };
 
 export type OutInvoice = {
   uuid: string; // ETTN
   id: string | null; // GİB fatura no; null ise entegratör verir
   issueDate: Date;
   kind: EinvKind;
-  profile: "TEMEL" | "TICARI" | "EARSIVFATURA";
-  typeCode: "SATIS" | "IADE";
-  currency: "TRY";
+  profile: "TEMEL" | "TICARI" | "EARSIVFATURA" | "IHRACAT";
+  typeCode: "SATIS" | "IADE" | "TEVKIFAT" | "ISTISNA" | "IHRACKAYITLI";
+  currency: string; // TRY, USD, EUR ...
+  fxRate?: number | null; // 1 birim döviz = ? TL (TRY dışında)
   notes: string[];
   supplier: Party;
   customer: Party;
@@ -56,9 +65,14 @@ export type OutInvoice = {
   receiverAlias?: string | null; // alıcı posta kutusu (PK) etiketi, yalnız e-Fatura
   lines: OutLine[];
   taxes: { rate: number; base: number; amount: number; exemptionCode?: string | null; exemptionReason?: string | null }[];
-  totals: { lineExtension: number; allowance: number; lineDiscount: number; taxExclusive: number; vat: number; taxInclusive: number; payable: number };
+  totals: { lineExtension: number; allowance: number; lineDiscount: number; taxExclusive: number; vat: number; taxInclusive: number; withholding?: number; payable: number };
+  withholdings?: { code: string; name: string | null; rate: number; base: number; amount: number }[]; // tevkifat, koda göre
+  generalDiscount?: number; // satırlara dağıtılmış genel iskonto (bilgi)
+  payment?: { iban: string; currency: string; dueDate?: Date | null } | null;
+  export?: ExportOut | null;
   ref?: { id: string; date: Date } | null; // iade edilen fatura
   orderRef?: string | null; // iç belge no (sipariş / irsaliye bilgisi gibi gösterilir)
+  xslt?: { name: string; content: string } | null; // Ayarlar > Fatura tasarımı "faturaya göm" açıksa görüntüleme şablonu
 };
 
 export type SendResult = { uuid: string; invoiceNo: string | null; status?: string | null };

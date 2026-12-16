@@ -6,6 +6,7 @@ import { attempt, done, fail, UserError } from "@/lib/action";
 import { audit } from "@/lib/audit";
 import { n, num, optStr, parseDate, str, tl } from "@/lib/format";
 import { cashMove } from "@/lib/ledger";
+import { copyRecurring, duplicateFor, guessCategory } from "@/lib/incomeExpense";
 import { addDays, monthBounds, validMonth } from "@/lib/finance";
 
 type Tx = Prisma.TransactionClient;
@@ -46,7 +47,7 @@ export async function handoverCash(fd: FormData) {
     await db.$transaction(async (tx) => {
       const bal = await balanceOf(tx, { cashboxId: id }, "CASH");
       if (amount - bal > 0.009) throw new UserError(`Kasada ${tl(bal)} nakit var; daha fazlası teslim edilemez`);
-      const center = await tx.cashbox.findFirst({ where: { type: "CENTER" }, orderBy: { name: "asc" } });
+      const center = await tx.cashbox.findFirst({ where: { type: "CENTER", active: true }, orderBy: [{ isDefault: "desc" }, { name: "asc" }] });
       if (!center) throw new UserError("Merkez kasa yok");
       const note = optStr(fd, "note") ?? `${box.technician?.name ?? box.name} merkeze teslim`;
       await cashMove(tx, { cashboxId: id, amount: -amount, method: "CASH", kind: "TESLIM_CIKIS", refType: "Cashbox", refId: center.id, note, userId: me.id });
@@ -200,11 +201,13 @@ export async function deleteEarning(fd: FormData) {
 
 // ─────────────── Gelir / gider ───────────────
 
-async function settleLedger(tx: Tx, item: { id: string; kind: string; title: string; amount: unknown }, src: string, userId: string) {
+async function settleLedger(tx: Tx, item: { id: string; kind: string; title: string; amount: unknown; costCenterId?: string | null; projectId?: string | null; branchId?: string | null; staffUserId?: string | null }, src: string, userId: string) {
   if (src === "MARK") return null;
   const s = await source(tx, src);
   const amt = n(item.amount as never);
   await cashMove(tx, { ...s, amount: item.kind === "EXPENSE" ? -amt : amt, kind: item.kind === "EXPENSE" ? "GIDER" : "GELIR", refType: "LedgerItem", refId: item.id, note: item.title, userId });
+  // masraf merkezi, proje, şube, personel kasa hareketine de geçer
+  await tx.cashMovement.updateMany({ where: { refType: "LedgerItem", refId: item.id, kind: { in: ["GIDER", "GELIR"] } }, data: { costCenterId: item.costCenterId ?? null, projectId: item.projectId ?? null, branchId: item.branchId ?? null, staffUserId: item.staffUserId ?? null } });
   return src;
 }
 async function unsettleLedger(tx: Tx, id: string, userId: string) {
@@ -224,12 +227,37 @@ export async function saveLedgerItem(fd: FormData) {
   await attempt(async () => {
     if (!title) throw new UserError("Kalem adını yazın");
     if (!(amount > 0)) throw new UserError("Tutar girin");
-    const data = { kind, title, amount, note: optStr(fd, "note"), category: optStr(fd, "category"), period: validMonth(str(fd, "period")), dueDate: parseDate(str(fd, "dueDate")), recurring: fd.get("recurring") === "on" };
+    // [MÜŞTERİ 12a.1-2, 12b.5] Kategori (seçilmezse kalem adından tahmin), harcama tarihi ve araç
+    let categoryId = optStr(fd, "categoryId");
+    if (categoryId) {
+      const c = await db.ledgerCategory.findUnique({ where: { id: categoryId } });
+      if (!c || c.kind !== kind) throw new UserError("Kategori seçin");
+    } else categoryId = await guessCategory(kind, title);
+    const vehicleId = optStr(fd, "vehicleId");
+    if (vehicleId && !(await db.vehicle.findUnique({ where: { id: vehicleId }, select: { id: true } }))) throw new UserError("Araç bulunamadı");
+    const period0 = validMonth(str(fd, "period"));
+    // [ÜST ÜSTE BİNME] Aynı gider masraf faturası, banka / kasa fişi ya da personel kartından da girilmişse uyar
+    if (kind === "EXPENSE" && fd.get("notDuplicate") !== "on") {
+      const old = id ? await db.ledgerItem.findUnique({ where: { id }, select: { amount: true, period: true, categoryId: true } }) : null;
+      const changed = !old || Math.abs(n(old.amount) - amount) > 0.009 || old.period !== period0 || old.categoryId !== categoryId;
+      let dup = changed ? await duplicateFor({ id, title, amount, period: period0, categoryId }) : null;
+      const pid = optStr(fd, "projectId");
+      if (!dup && changed && pid) {
+        const items = await db.projectItem.findMany({ where: { projectId: pid, kind: { in: ["EXPENSE", "SUBCONTRACT"] } }, select: { title: true, quantity: true, unitPrice: true } });
+        const hit = items.find((i) => Math.abs(n(i.quantity) * n(i.unitPrice) - amount) <= 1);
+        if (hit) dup = `Seçilen projede aynı tutarda masraf / taşeron kalemi var: ${hit.title ?? ""}`;
+      }
+      if (dup) throw new UserError(`${dup}. Aynı giderse ikinci kez girmeyin; ayrı bir giderse "Ayrı bir gider, yine de kaydet" kutusunu işaretleyip tekrar kaydedin`);
+    }
+    const data = { kind, title, amount, note: optStr(fd, "note"), category: optStr(fd, "category"), period: validMonth(str(fd, "period")), dueDate: parseDate(str(fd, "dueDate")), date: parseDate(str(fd, "date")), categoryId, vehicleId, recurring: fd.get("recurring") === "on", costCenterId: optStr(fd, "costCenterId"), projectId: optStr(fd, "projectId"), branchId: optStr(fd, "branchId"), staffUserId: optStr(fd, "staffUserId") };
     await db.$transaction(async (tx) => {
       if (id) {
-        const old = await tx.ledgerItem.findUniqueOrThrow({ where: { id } });
+        const old = await tx.ledgerItem.findUniqueOrThrow({ where: { id }, include: { allocations: true } });
         if (old.paid && Math.abs(n(old.amount) - amount) > 0.009) throw new UserError("Ödenmiş kalemin tutarı değiştirilemez; önce ödemeyi geri alın");
+        if (old.kind !== kind && old.allocations.length) throw new UserError("Projelere dağıtılmış kalemin türü değiştirilemez");
         await tx.ledgerItem.update({ where: { id }, data });
+        // tutar değiştiyse proje payları yeniden hesaplanır
+        for (const a of old.allocations) await tx.ledgerAllocation.update({ where: { id: a.id }, data: { amount: r2((amount * n(a.pct)) / 100) } });
       } else {
         const item = await tx.ledgerItem.create({ data });
         if (fd.get("paid") === "on") {
@@ -249,6 +277,7 @@ export async function toggleLedgerPaid(fd: FormData) {
   const id = str(fd, "id");
   await attempt(async () => {
     const item = await db.ledgerItem.findUniqueOrThrow({ where: { id } });
+    if (item.source?.startsWith("card:")) throw new UserError("Bu gider kredi kartından ödendi; değiştirmek için Kredi kartları sayfasında hareketi geri alın");
     await db.$transaction(async (tx) => {
       if (item.paid) {
         await unsettleLedger(tx, id, me.id);
@@ -268,6 +297,7 @@ export async function deleteLedgerItem(fd: FormData) {
   const id = str(fd, "id");
   const item = await db.ledgerItem.findUnique({ where: { id } });
   if (!item) return fail("Kalem bulunamadı");
+  if (item.source?.startsWith("card:")) return fail("Bu gider kredi kartından ödendi; silmek için Kredi kartları sayfasında hareketi geri alın");
   await db.$transaction(async (tx) => {
     if (item.paid) await unsettleLedger(tx, id, me.id);
     await tx.ledgerItem.delete({ where: { id } });
@@ -276,21 +306,11 @@ export async function deleteLedgerItem(fd: FormData) {
   return done("Silindi");
 }
 
-/** Önceki ayın "her ay tekrarlanır" kalemlerini bu aya kopyala (aynı adlı kalem varsa atla) */
+/** Önceki ayın "her ay tekrarlanır" kalemlerini bu aya kopyala (aynı adlı kalem varsa atla); kategori, etiket, araç ve proje dağıtımı da gelir */
 export async function copyRecurringItems(fd: FormData) {
   const me = await requirePerm("finance.incomeExpense");
   const month = validMonth(str(fd, "month"));
-  const prev = monthBounds(month).prev;
-  const src = await db.ledgerItem.findMany({ where: { period: prev, recurring: true } });
-  const existing = new Set((await db.ledgerItem.findMany({ where: { period: month }, select: { title: true, kind: true } })).map((x) => `${x.kind}|${x.title}`));
-  let k = 0;
-  for (const x of src) {
-    if (existing.has(`${x.kind}|${x.title}`)) continue;
-    const due = x.dueDate ? new Date(x.dueDate) : null;
-    if (due) due.setMonth(due.getMonth() + 1);
-    await db.ledgerItem.create({ data: { kind: x.kind, title: x.title, amount: x.amount, note: x.note, category: x.category, period: month, dueDate: due, recurring: true } });
-    k++;
-  }
+  const k = await db.$transaction((tx) => copyRecurring(month, tx));
   await audit(me, "CREATE", "LedgerItem", { label: `${k} tekrarlanan kalem ${month} ayına aktarıldı` });
   return done(k ? `${k} kalem bu aya aktarıldı` : "Aktarılacak kalem yok");
 }

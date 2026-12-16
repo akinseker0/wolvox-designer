@@ -18,13 +18,16 @@ export async function applyStock(
     owner?: StockOwner; ownerPartnerId?: string | null;
     /** Maliyetli hareket: birim maliyet (KDV hariç TL), belge tarihi, belge satırı. Tutar |miktar| × birim maliyetten yazılır. */
     unitCost?: number | null; date?: Date | null; docLineId?: string | null;
+    /** Çıkışta fire / hurda nedeni (FIRE | HURDA) */
+    reason?: string | null;
   },
-) {
-  if (!m.quantity) return;
+): Promise<string | null> {
+  if (!m.quantity) return null;
   const owner = m.owner ?? "FIRMA";
   const ownerPartnerId = m.ownerPartnerId ?? null;
-  await tx.stockMovement.create({
+  const mv = await tx.stockMovement.create({
     data: {
+      reason: m.reason ?? null,
       productId: m.productId, warehouseId: m.warehouseId, owner, ownerPartnerId, quantity: m.quantity, kind: m.kind,
       manual: m.manual ?? false, refType: m.refType ?? null, refId: m.refId ?? null, note: m.note ?? null, userId: m.userId ?? null,
       ...(m.unitCost != null ? { unitCost: m.unitCost, amount: Math.round(Math.abs(m.quantity) * m.unitCost * 100) / 100 } : {}),
@@ -34,6 +37,7 @@ export async function applyStock(
   const lvl = await tx.stockLevel.findFirst({ where: { productId: m.productId, warehouseId: m.warehouseId, owner, ownerPartnerId } });
   if (lvl) await tx.stockLevel.update({ where: { id: lvl.id }, data: { quantity: n(lvl.quantity) + m.quantity } });
   else await tx.stockLevel.create({ data: { productId: m.productId, warehouseId: m.warehouseId, owner, ownerPartnerId, quantity: m.quantity } });
+  return mv.id;
 }
 
 export async function vanWarehouseId(tx: Tx | typeof db, userId: string | null | undefined): Promise<string | null> {
@@ -67,7 +71,7 @@ export async function cashMove(
 }
 
 export async function centerCashboxId(tx: Tx | typeof db): Promise<string> {
-  const c = await tx.cashbox.findFirst({ where: { type: "CENTER" }, orderBy: { name: "asc" }, select: { id: true } });
+  const c = await tx.cashbox.findFirst({ where: { type: "CENTER", active: true }, orderBy: [{ isDefault: "desc" }, { name: "asc" }], select: { id: true } });
   if (c) return c.id;
   return (await tx.cashbox.create({ data: { type: "CENTER", name: "Merkez kasa" } })).id;
 }
@@ -121,6 +125,8 @@ export async function paymentTarget(
   }
   if (method === "TRANSFER") {
     if (!opts.bankId) throw new UserError("Banka hesabı seçin");
+    const bank = await tx.bankAccount.findUnique({ where: { id: opts.bankId }, select: { kind: true } });
+    if (!bank || bank.kind === "KREDI_KARTI") throw new UserError("Havale için banka hesabı seçin");
     return { bankAccountId: opts.bankId };
   }
   throw new UserError("Açık hesap bir tahsilat değildir");

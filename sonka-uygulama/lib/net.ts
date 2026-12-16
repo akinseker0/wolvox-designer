@@ -2,7 +2,11 @@
 // yanıt gövdesini hata mesajına koymama (şifre, numara, kod sızmasın).
 import "server-only";
 import { lookup } from "node:dns/promises";
+import { lookup as dnsLookup, type LookupAddress, type LookupOptions } from "node:dns";
 import { isIP } from "node:net";
+import http from "node:http";
+import https from "node:https";
+import type { IncomingMessage } from "node:http";
 
 export class NetError extends Error {}
 
@@ -75,16 +79,63 @@ export async function assertPublicUrl(raw: string): Promise<URL> {
 
 export type NetRes = { status: number; text: string; json: unknown };
 
-/** İstek gönderir; yönlendirmeyi izlemez, 10 sn'de keser. */
-export async function send(url: string, init: RequestInit & { timeoutMs?: number } = {}): Promise<NetRes> {
-  await assertPublicUrl(url);
-  let res: Response;
+/** Bağlantı anında kullanılan DNS çözümü: dönen her adres yeniden denetlenir ve soket tam o adrese bağlanır.
+ *  Böylece adres denetimden sonra yerel ağa çevrilemez (DNS rebinding). */
+export function safeLookup(hostname: string, options: LookupOptions, cb: (err: NodeJS.ErrnoException | null, address: string | LookupAddress[], family?: number) => void) {
+  dnsLookup(hostname, { ...options, all: true }, (err, addrs) => {
+    if (err) return cb(err, "");
+    const list = addrs as unknown as LookupAddress[];
+    if (!list.length || list.some((a) => privateIp(a.address))) return cb(Object.assign(new NetError("Yerel ağ adresine istek gönderilmez"), { code: "EPRIVATE" }), "");
+    if (options.all) cb(null, list);
+    else cb(null, list[0].address, list[0].family);
+  });
+}
+
+export type PinnedRes = { status: number; headers: Headers; body: IncomingMessage; done: () => void };
+
+/** Dış adrese istek: adres denetlenir, bağlantı denetlenen adrese sabitlenir, yönlendirme izlenmez, süre dolunca kesilir.
+ *  Gövde okunduktan sonra done() çağrılır (zamanlayıcı kapanır). */
+export async function pinnedRequest(raw: string, init: { method?: string; headers?: Record<string, string>; body?: string; timeoutMs?: number } = {}): Promise<PinnedRes> {
+  const u = await assertPublicUrl(raw);
+  const lib = u.protocol === "https:" ? https : http;
+  const open = process.env.ALLOW_PRIVATE_INTEGRATION_HOSTS === "1";
+  return new Promise<PinnedRes>((resolve, reject) => {
+    const headers = { ...init.headers, ...(init.body != null ? { "content-length": String(Buffer.byteLength(init.body)) } : {}) };
+    const req = lib.request(u, { method: init.method ?? "GET", headers, ...(open ? {} : { lookup: safeLookup as never }) }, (res) => {
+      const headers = new Headers();
+      for (const [k, v] of Object.entries(res.headers)) if (v != null) headers.set(k, Array.isArray(v) ? v.join(", ") : v);
+      resolve({ status: res.statusCode ?? 0, headers, body: res, done: () => clearTimeout(timer) });
+    });
+    const timer = setTimeout(() => req.destroy(Object.assign(new Error("timeout"), { name: "TimeoutError" })), init.timeoutMs ?? 10_000);
+    req.on("error", (e: Error) => {
+      clearTimeout(timer);
+      reject(e instanceof NetError ? e : new NetError(e.name === "TimeoutError" ? "Sağlayıcı zamanında yanıt vermedi" : "Sağlayıcıya bağlanılamadı"));
+    });
+    if (init.body != null) req.write(init.body);
+    req.end();
+  });
+}
+
+/** Yanıt gövdesini en çok max bayta kadar okur. */
+async function readBody(r: PinnedRes, max: number): Promise<Buffer> {
+  const parts: Buffer[] = [];
+  let size = 0;
   try {
-    res = await fetch(url, { ...init, redirect: "manual", signal: AbortSignal.timeout(init.timeoutMs ?? 10_000), cache: "no-store" });
+    for await (const chunk of r.body) {
+      const b = chunk as Buffer;
+      if (size + b.length > max) { parts.push(b.subarray(0, max - size)); size = max; r.body.destroy(); break; }
+      parts.push(b); size += b.length;
+    }
   } catch (e) {
-    throw new NetError((e as Error)?.name === "TimeoutError" ? "Sağlayıcı zamanında yanıt vermedi" : "Sağlayıcıya bağlanılamadı");
-  }
-  const text = (await res.text().catch(() => "")).slice(0, 200_000);
+    if ((e as Error)?.name === "TimeoutError") throw new NetError("Sağlayıcı zamanında yanıt vermedi");
+  } finally { r.done(); }
+  return Buffer.concat(parts);
+}
+
+/** İstek gönderir; yönlendirmeyi izlemez, 10 sn'de keser. */
+export async function send(url: string, init: { method?: string; headers?: Record<string, string>; body?: string; timeoutMs?: number } = {}): Promise<NetRes> {
+  const res = await pinnedRequest(url, init);
+  const text = (await readBody(res, 2_000_000)).toString("utf8").slice(0, 200_000);
   let json: unknown = null;
   try { json = JSON.parse(text); } catch { /* düz metin */ }
   return { status: res.status, text, json };
@@ -100,13 +151,7 @@ export function base(real: string): string {
 
 /** İkili yanıt da okuyan istek (PDF, ZIP). send ile aynı korumalar; gövde 20 MB'ta kesilir. */
 export async function sendBytes(url: string, init: { method: "GET" | "POST"; headers?: Record<string, string>; body?: string; timeoutMs?: number }): Promise<{ status: number; bytes: Buffer; text: string }> {
-  await assertPublicUrl(url);
-  let res: Response;
-  try {
-    res = await fetch(url, { method: init.method, headers: init.headers, body: init.body, redirect: "manual", signal: AbortSignal.timeout(init.timeoutMs ?? 30_000), cache: "no-store" });
-  } catch (e) {
-    throw new NetError((e as Error)?.name === "TimeoutError" ? "Sağlayıcı zamanında yanıt vermedi" : "Sağlayıcıya bağlanılamadı");
-  }
-  const bytes = Buffer.from(await res.arrayBuffer().catch(() => new ArrayBuffer(0))).subarray(0, 20_000_000);
+  const res = await pinnedRequest(url, { ...init, timeoutMs: init.timeoutMs ?? 30_000 });
+  const bytes = await readBody(res, 20_000_000);
   return { status: res.status, bytes, text: bytes.subarray(0, 2_000_000).toString("utf8") };
 }

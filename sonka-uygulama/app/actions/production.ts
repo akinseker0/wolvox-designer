@@ -140,6 +140,16 @@ export async function createProduction(fd: FormData) {
     const r = await core(() => db.$transaction((tx) => postProductionCore(tx, {
       recipeId: str(fd, "recipeId"), quantity, scrapQty, warehouseId, date, note: optStr(fd, "note"), allowNegative: bool(fd, "allowNegative"), userId: me.id,
     })));
+    // [MÜŞTERİ 8c.4] siparişten açılan üretim sipariş satırına bağlanır (aynı ürün olmalı)
+    const solId = optStr(fd, "salesOrderLineId");
+    if (solId) {
+      const sol = await db.salesOrderLine.findUnique({ where: { id: solId }, select: { id: true, productId: true } });
+      const rec = await db.recipe.findUnique({ where: { id: str(fd, "recipeId") }, select: { productId: true } });
+      if (sol && rec && sol.productId === rec.productId) await db.production.update({ where: { id: r.id }, data: { salesOrderLineId: sol.id } });
+    }
+    // [MÜŞTERİ 11b.3] projeye bağlı üretim
+    const projectId = optStr(fd, "projectId");
+    if (projectId && (await db.project.findUnique({ where: { id: projectId }, select: { id: true } }))) await db.production.update({ where: { id: r.id }, data: { projectId } });
     await audit(me, "CREATE", "Production", { entityId: r.id, label: `Üretim ${r.docNo} · ${r.plan.recipe.productName} × ${r.plan.netQty}` });
     return r;
   });

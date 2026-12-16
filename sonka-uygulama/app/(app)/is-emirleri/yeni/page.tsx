@@ -7,8 +7,10 @@ import { PageHead, Card, F, Empty } from "@/components/ui";
 import { QuickDate, Submit } from "@/components/client";
 import { AddressFields, addressLine } from "@/components/address";
 import { createWorkOrder } from "@/app/actions/workorders";
+import { inWarranty } from "@/lib/service-core";
+import { ServiceFields } from "../fields";
 
-type SP = { q?: string; customerId?: string; serviceId?: string; saleId?: string; rentalId?: string; reminderId?: string };
+type SP = { q?: string; customerId?: string; serviceId?: string; saleId?: string; rentalId?: string; reminderId?: string; sozlesme?: string; tur?: string; cihaz?: string };
 
 export default async function YeniIsEmri({ searchParams }: { searchParams: Promise<SP> }) {
   const u = await requirePerm("workorders.create");
@@ -29,11 +31,14 @@ export default async function YeniIsEmri({ searchParams }: { searchParams: Promi
     where: { id: sp.customerId },
     include: { partner: true, addresses: { where: { deletedAt: null }, orderBy: { isPrimary: "desc" } }, devices: true, workOrders: { where: { status: { in: ["CENTER", "ASSIGNED", "POSTPONED"] } }, select: { id: true } } },
   }) : null;
-  const [services, techs, sel, reminder] = await Promise.all([
+  const [services, techs, sel, reminder, contracts] = await Promise.all([
     db.service.findMany({ where: { active: true }, orderBy: { name: "asc" } }),
     technicians(), sellers(),
     sp.reminderId ? db.maintenanceReminder.findUnique({ where: { id: sp.reminderId } }) : null,
+    c ? db.maintenanceContract.findMany({ where: { customerId: c.id, status: "AKTIF" }, orderBy: { contractNo: "asc" }, select: { id: true, contractNo: true, title: true } }) : [],
   ]);
+  const defDevice = sp.cihaz ?? reminder?.deviceId ?? "";
+  const warrantyDevs = c ? c.devices.filter((dv) => inWarranty(dv.warrantyEnd)).map((dv) => dv.label) : [];
   const defaultService = services.find((s) => s.id === sp.serviceId) ?? (reminder ? services.find((s) => s.maintenanceMonths) : undefined);
   const nakil = services.filter((s) => s.needsTargetAddress).map((s) => s.id);
   return (
@@ -86,9 +91,9 @@ export default async function YeniIsEmri({ searchParams }: { searchParams: Promi
               </select>
             </F>
             <F label="Cihaz">
-              <select name="customerDeviceId" defaultValue="">
+              <select name="customerDeviceId" defaultValue={defDevice}>
                 <option value="">{c.devices.length ? "Seçin" : "Müşteride kayıtlı cihaz yok"}</option>
-                {c.devices.map((dv) => <option key={dv.id} value={dv.id}>{dv.label}{dv.serialNo ? ` · ${dv.serialNo}` : ""}</option>)}
+                {c.devices.filter((dv) => dv.active || dv.id === defDevice).map((dv) => <option key={dv.id} value={dv.id}>{dv.label}{dv.serialNo ? ` · ${dv.serialNo}` : ""}{inWarranty(dv.warrantyEnd) ? " · garantili" : ""}</option>)}
               </select>
             </F>
             <F label="Teknisyen">
@@ -104,9 +109,10 @@ export default async function YeniIsEmri({ searchParams }: { searchParams: Promi
               </select>
             </F>
             <F label="Kayıt tarihi"><input disabled value={dt(new Date())} /></F>
-            <F label="Planlanan tarih *"><QuickDate name="scheduledAt" required defaultValue={reminder ? isoDate(reminder.dueDate) : isoDate(new Date(Date.now() + 86400000))} /></F>
+            <F label="Planlanan tarih (randevu girilirse onun günü)"><QuickDate name="scheduledAt" defaultValue={reminder ? isoDate(reminder.dueDate) : isoDate(new Date(Date.now() + 86400000))} /></F>
             <F label="Açıklama" wide><textarea name="description" placeholder="Arıza, istek, randevu notu" defaultValue={reminder?.note ?? ""} /></F>
           </div>
+          <ServiceFields contracts={contracts} defType={sp.tur ?? (reminder ? "BAKIM" : undefined)} defContract={sp.sozlesme ?? reminder?.contractId ?? null} warrantyHint={warrantyDevs.length ? `garantisi süren cihaz: ${warrantyDevs.join(", ")}` : null} />
           <label className="chk"><input type="checkbox" name="addServiceItem" defaultChecked /> Hizmetin tanımlı fiyatı varsa ilk kalem olarak ekle</label>
 
           {nakil.length ? (

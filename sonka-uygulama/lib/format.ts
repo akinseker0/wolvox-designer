@@ -96,3 +96,23 @@ export function parseDateEnd(s: string | null | undefined): Date | null {
   const d = parseDate(s);
   return d ? new Date(d.getTime() + 86400000 - 1) : null;
 }
+
+const CUR_SIGN: Record<string, string> = { TRY: "₺", USD: "$", EUR: "€", GBP: "£", CHF: "CHF " };
+/** Hesabın kendi para biriminde tutar (TRY → ₺) */
+export function money(v: Num, currency?: string | null): string {
+  const c = currency || "TRY";
+  if (c === "TRY") return tl(v);
+  return (CUR_SIGN[c] ?? c + " ") + n(v).toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+/** datetime-local alanı için İstanbul saatiyle "YYYY-MM-DDTHH:MM" */
+export function localInput(v: Date | null | undefined): string {
+  if (!v) return "";
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(v).map((x) => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
+}
+/** İstanbul saatiyle "HH:MM" */
+export function hhmm(v: Date | null | undefined): string {
+  if (!v) return "";
+  return new Intl.DateTimeFormat("tr-TR", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(v);
+}

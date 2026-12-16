@@ -1,6 +1,9 @@
-// Sonka faturasından sağlayıcıya gidecek ortak belge (OutInvoice). Tutarlar ekrandaki hesapla aynı (quoteCalc.lineCalc):
-// satır net = miktar × fiyat × (1 − ind%), KDV net üzerinden. Satır indirimi satırda gösterilir; belge düzeyinde indirim yok.
-import type { EinvKind, OutInvoice, OutLine, Party } from "./types";
+// Sonka faturasından sağlayıcıya gidecek ortak belge (OutInvoice). Tutarlar ekrandaki hesapla aynı (lib/invoiceCalc.ts invCalc):
+// satır tutarı = miktar × fiyat × (1 − ind%); genel iskonto satırlara KDV hariç tutarları oranında dağıtılır ve satır
+// indirimine eklenir (UBL'de satırın AllowanceCharge'ı); KDV iskontolu matrah üzerinden; tevkifat = KDV × oran;
+// ödenecek = KDV dahil toplam − tevkifat. Döviz faturasında tutarlar döviz cinsinden, kur PricingExchangeRate'te.
+import { invCalc } from "../invoiceCalc";
+import type { EinvKind, ExportOut, OutInvoice, OutLine, Party } from "./types";
 
 const r2 = (v: number) => Math.round(v * 100) / 100;
 
@@ -10,48 +13,82 @@ export type BuildInput = {
   issueDate: Date;
   kind: EinvKind;
   scenario: "TEMEL" | "TICARI";
-  type: "SATIS" | "IADE";
+  /** Sonka fatura tipi: SATIS, IADE, TEVKIFAT, ISTISNA, IHRAC_KAYITLI, IHRACAT */
+  type: string;
   supplier: Party;
   customer: Party;
   senderAlias?: string | null;
   receiverAlias?: string | null;
-  lines: { name: string; code?: string | null; barcode?: string | null; quantity: number; unitPrice: number; vatRate: number; discountPct: number; unitCode?: string | null; unitName?: string | null }[];
+  lines: {
+    name: string; code?: string | null; barcode?: string | null; quantity: number; unitPrice: number; vatRate: number; discountPct: number; unitCode?: string | null; unitName?: string | null;
+    exemptionCode?: string | null; exemptionReason?: string | null; withholdingCode?: string | null; withholdingName?: string | null; withholdingRate?: number | null; gtip?: string | null;
+  }[];
   notes?: (string | null | undefined)[];
   docNo?: string | null;
   ref?: { id: string; date: Date } | null;
-  zeroVat?: { code: string; reason: string } | null;
+  zeroVat?: { code: string; reason: string } | null; // satırda istisna kodu yoksa KDV %0 için
+  currency?: string | null;
+  fxRate?: number | null;
+  discountPct?: number | null;
+  discountAmount?: number | null;
+  payment?: { iban: string; currency: string; dueDate?: Date | null } | null;
+  export?: ExportOut | null;
 };
 
 /** Vergi no yoksa e-Arşivde GİB'in nihai tüketici için kullandığı 11111111111 yazılır. */
 export const ANON_TCKN = "11111111111";
 
+/** İhracat faturasında alıcı Gümrük (GTB); asıl yabancı alıcı BuyerCustomerParty'de. Doğrulanmadı: GİB kılavuzuna göre yazıldı. */
+export const GTB_PARTY: Party = { vknTckn: "1460415308", name: "Gümrük ve Ticaret Bakanlığı Gümrükler Genel Müdürlüğü- Bilgi İşlem Dairesi Başkanlığı", taxOffice: "Ulus", district: "Ulus", city: "Ankara", country: "Türkiye" };
+
+const TYPE_CODE: Record<string, OutInvoice["typeCode"]> = { SATIS: "SATIS", IADE: "IADE", TEVKIFAT: "TEVKIFAT", ISTISNA: "ISTISNA", IHRAC_KAYITLI: "IHRACKAYITLI", IHRACAT: "ISTISNA" };
+
 export function buildOut(p: BuildInput): OutInvoice {
   const zero = p.zeroVat ?? { code: "351", reason: "KDV - İstisna Olmayan Diğer" };
-  const lines: OutLine[] = p.lines.map((l) => {
+  const c = invCalc(p.lines.map((l) => ({ ...l, withholdingRate: l.withholdingCode ? l.withholdingRate ?? 0 : 0 })), { discountPct: p.discountPct, discountAmount: p.discountAmount });
+  const lines: OutLine[] = p.lines.map((l, i) => {
+    const r = c.rows[i];
     const gross0 = r2(l.quantity * l.unitPrice);
-    const net = r2(l.quantity * l.unitPrice * (1 - (l.discountPct || 0) / 100));
-    const vat = r2(net * l.vatRate / 100);
+    const exCode = l.vatRate === 0 ? l.exemptionCode || zero.code : null;
+    const exReason = l.vatRate === 0 ? (l.exemptionCode ? l.exemptionReason ?? null : zero.reason) : null;
     return {
       name: l.name, code: l.code ?? null, barcode: l.barcode ?? null, quantity: l.quantity, unitCode: l.unitCode || "C62", unitName: l.unitName || "Adet",
-      unitPrice: l.unitPrice, vatRate: l.vatRate, discountPct: l.discountPct || 0, discount: r2(gross0 - net), net, vat, gross: r2(net + vat),
-      ...(l.vatRate === 0 ? { exemptionCode: zero.code, exemptionReason: zero.reason } : {}),
+      unitPrice: l.unitPrice, vatRate: l.vatRate, discountPct: gross0 > 0 ? r2(((gross0 - r.net) / gross0) * 100) : 0, discount: r2(gross0 - r.net), net: r.net, vat: r.vat, gross: r.gross,
+      ...(exCode ? { exemptionCode: exCode, exemptionReason: exReason } : {}),
+      ...(l.withholdingCode && r.withholding > 0 ? { withholdingCode: l.withholdingCode, withholdingName: l.withholdingName ?? null, withholdingRate: l.withholdingRate ?? 0, withholding: r.withholding } : {}),
+      gtip: l.gtip ?? null,
     };
   });
-  const byRate = new Map<number, { base: number; amount: number }>();
-  for (const l of lines) { const t = byRate.get(l.vatRate) ?? { base: 0, amount: 0 }; t.base = r2(t.base + l.net); t.amount = r2(t.amount + l.vat); byRate.set(l.vatRate, t); }
-  const taxes = [...byRate.entries()].sort((a, b) => a[0] - b[0]).map(([rate, t]) => ({ rate, ...t, ...(rate === 0 ? { exemptionCode: zero.code, exemptionReason: zero.reason } : {}) }));
+  // KDV özeti: oran ve istisna koduna göre
+  const byKey = new Map<string, { rate: number; base: number; amount: number; exemptionCode?: string | null; exemptionReason?: string | null }>();
+  for (const l of lines) {
+    const k = `${l.vatRate}|${l.exemptionCode ?? ""}`;
+    const t = byKey.get(k) ?? { rate: l.vatRate, base: 0, amount: 0, ...(l.exemptionCode ? { exemptionCode: l.exemptionCode, exemptionReason: l.exemptionReason ?? null } : {}) };
+    t.base = r2(t.base + l.net); t.amount = r2(t.amount + l.vat); byKey.set(k, t);
+  }
+  const taxes = [...byKey.values()].sort((a, b) => a.rate - b.rate || String(a.exemptionCode).localeCompare(String(b.exemptionCode)));
+  const byWh = new Map<string, { code: string; name: string | null; rate: number; base: number; amount: number }>();
+  for (const l of lines) if (l.withholdingCode) {
+    const t = byWh.get(l.withholdingCode) ?? { code: l.withholdingCode, name: l.withholdingName ?? null, rate: l.withholdingRate ?? 0, base: 0, amount: 0 };
+    t.base = r2(t.base + l.vat); t.amount = r2(t.amount + (l.withholding ?? 0)); byWh.set(l.withholdingCode, t);
+  }
   const lineExtension = r2(lines.reduce((a, l) => a + l.net, 0));
   const vat = r2(lines.reduce((a, l) => a + l.vat, 0));
-  const customer = { ...p.customer, vknTckn: (p.customer.vknTckn || "").replace(/\D/g, "") || ANON_TCKN };
+  const withholding = r2(lines.reduce((a, l) => a + (l.withholding ?? 0), 0));
+  const exp = p.type === "IHRACAT" ? p.export ?? null : null;
+  // İhracatta alıcı GTB, yabancı alıcı export.buyer'da
+  const customer = exp ? GTB_PARTY : { ...p.customer, vknTckn: (p.customer.vknTckn || "").replace(/\D/g, "") || ANON_TCKN };
+  const currency = (p.currency || "TRY").toUpperCase();
   return {
     uuid: p.uuid, id: p.id, issueDate: p.issueDate, kind: p.kind,
-    profile: p.kind === "EARSIV" ? "EARSIVFATURA" : p.scenario,
-    typeCode: p.type, currency: "TRY",
+    profile: exp ? "IHRACAT" : p.kind === "EARSIV" ? "EARSIVFATURA" : p.scenario,
+    typeCode: TYPE_CODE[p.type] ?? "SATIS", currency, fxRate: currency === "TRY" ? null : p.fxRate ?? null,
     notes: [...(p.notes ?? []), p.docNo ? `Belge no: ${p.docNo}` : null].filter((x): x is string => !!x && !!x.trim()),
     supplier: p.supplier, customer, senderAlias: p.senderAlias ?? null, receiverAlias: p.kind === "EFATURA" ? p.receiverAlias ?? null : null,
-    lines, taxes,
-    totals: { lineExtension, allowance: 0, lineDiscount: r2(lines.reduce((a, l) => a + l.discount, 0)), taxExclusive: lineExtension, vat, taxInclusive: r2(lineExtension + vat), payable: r2(lineExtension + vat) },
+    lines, taxes, withholdings: [...byWh.values()], generalDiscount: c.discount,
+    totals: { lineExtension, allowance: 0, lineDiscount: r2(lines.reduce((a, l) => a + l.discount, 0)), taxExclusive: lineExtension, vat, taxInclusive: r2(lineExtension + vat), withholding, payable: r2(lineExtension + vat - withholding) },
     ref: p.ref ?? null, orderRef: p.docNo ?? null,
+    payment: p.payment ?? null, export: exp,
   };
 }
 

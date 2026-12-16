@@ -66,8 +66,12 @@ export default async function GenelAyarlar() {
                 <F label="Web sitesi"><input name="companyWebsite" defaultValue={v("companyWebsite")} /></F>
                 <F label="Vergi dairesi"><input name="companyTaxOffice" list="vergi-daireleri" autoComplete="off" defaultValue={v("companyTaxOffice")} /><TaxOfficeList /></F>
                 <F label="Vergi no"><input name="companyTaxNumber" defaultValue={v("companyTaxNumber")} /></F>
+                <F label="İş başına en çok fotoğraf (1–20)"><input type="number" min={1} max={20} name="woMaxPhotos" defaultValue={v("woMaxPhotos") || 4} /></F>
                 <F label="Teklif geçerlilik süresi (gün)"><input type="number" min={1} name="quoteValidDays" defaultValue={v("quoteValidDays") || 15} /></F>
-                <F label="Teklif koşulları (her teklifin altına)" wide><textarea name="quoteTerms" rows={4} defaultValue={v("quoteTerms")} /></F>
+                <F label="Teklif notları (her teklifin altına)" wide><textarea name="quoteTerms" rows={3} defaultValue={v("quoteTerms")} /></F>
+                <F label="Hazır ödeme koşulları (yeni teklif ve siparişe gelir)" wide><textarea name="quotePaymentTerms" rows={2} defaultValue={v("quotePaymentTerms")} /></F>
+                <F label="Hazır teslimat koşulları" wide><textarea name="quoteDeliveryTerms" rows={2} defaultValue={v("quoteDeliveryTerms")} /></F>
+                <F label="Hazır garanti koşulları" wide><textarea name="quoteWarrantyTerms" rows={2} defaultValue={v("quoteWarrantyTerms")} /></F>
               </div>
               <h3>Alt bilgi bağlantıları</h3>
               <p className="small muted">Her sayfanın altında görünür. Boş bırakılan bağlantı gösterilmez.</p>

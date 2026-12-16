@@ -4,30 +4,21 @@ import { Prisma, type QuoteStatus } from "@prisma/client";
 import { db } from "@/lib/db";
 import { assertQtys } from "@/lib/units";
 import { requirePerm } from "@/lib/auth";
-import { fail, done, attempt } from "@/lib/action";
+import { fail, done, attempt, UserError } from "@/lib/action";
 import { str, optStr, num, parseDate, normPhone } from "@/lib/format";
 import { audit } from "@/lib/audit";
-import { quoteCalc, VAT_RATES, QUOTE_STATUS, type QLine } from "@/lib/quoteCalc";
+import { quoteCalc, QUOTE_STATUS } from "@/lib/quoteCalc";
+import { parseDocLines, readDocCurrency, optText } from "@/lib/docLines";
+import { taxDefs } from "@/lib/taxCodes";
+import { logSend } from "@/lib/docSend";
+import { sendMail, mailReady } from "@/lib/mail";
+import { EMAIL_RE } from "@/lib/mailCore";
+import { quotePdf } from "@/lib/pdfDocs";
+import { companyInfo } from "@/lib/quoteData";
+import { checkProject } from "@/lib/project";
 
 const STATUSES = Object.keys(QUOTE_STATUS) as QuoteStatus[];
-
-function parseLines(raw: string): QLine[] | string {
-  let arr: unknown;
-  try { arr = JSON.parse(raw || "[]"); } catch { return "Satırlar okunamadı"; }
-  if (!Array.isArray(arr)) return "Satırlar okunamadı";
-  const out: QLine[] = [];
-  for (const x of arr as Record<string, unknown>[]) {
-    const name = String(x.name ?? "").trim();
-    if (!name) return "Her satırın ürün / hizmet adı olmalı";
-    const quantity = Number(x.quantity), unitPrice = Number(x.unitPrice), vatRate = Number(x.vatRate), discountPct = Number(x.discountPct || 0);
-    if (!(quantity > 0)) return `"${name}" için adet sıfırdan büyük olmalı`;
-    if (!(unitPrice >= 0)) return `"${name}" için birim fiyat geçersiz`;
-    if (!VAT_RATES.includes(vatRate)) return `"${name}" için KDV oranı geçersiz`;
-    if (!(discountPct >= 0 && discountPct <= 100)) return `"${name}" için indirim 0 ile 100 arasında olmalı`;
-    out.push({ productId: typeof x.productId === "string" && x.productId ? x.productId : null, name: name.slice(0, 200), description: String(x.description ?? "").trim().slice(0, 500) || null, quantity, unit: String(x.unit ?? "").trim().slice(0, 30) || null, unitPrice, vatRate, discountPct });
-  }
-  return out;
-}
+const qLabel = (q: { quoteNo: number; revisionNo: number }) => `Teklif #${q.quoteNo}${q.revisionNo ? ` R${q.revisionNo}` : ""}`;
 
 async function nextQuoteNo(): Promise<number> {
   const y = Number(new Intl.DateTimeFormat("en", { timeZone: "Europe/Istanbul", year: "numeric" }).format(new Date()));
@@ -35,79 +26,185 @@ async function nextQuoteNo(): Promise<number> {
   return withYearFloor(db, "quoteNo", last ? last.quoteNo + 1 : y * 10000 + 1, y);
 }
 
-export async function saveQuote(fd: FormData) {
-  const me = await requirePerm("quotes.manage");
-  const id = optStr(fd, "id");
-  const lines = parseLines(str(fd, "lines"));
-  if (typeof lines === "string") return fail(lines);
-  if (!lines.length) return fail("En az bir ürün veya hizmet satırı ekleyin");
-  await attempt(() => assertQtys(db, lines));
-  const customerId = optStr(fd, "customerId");
-  let manual: Record<string, string> | null = null;
-  if (customerId) {
-    if (!(await db.customer.findFirst({ where: { id: customerId, deletedAt: null } }))) return fail("Müşteri bulunamadı");
-  } else {
-    const name = str(fd, "mName");
-    if (!name) return fail("Kayıtlı müşteri seçin ya da müşteri / firma adını yazın");
-    manual = { name, phone: normPhone(str(fd, "mPhone")) ?? str(fd, "mPhone"), address: str(fd, "mAddress"), tax: str(fd, "mTax") };
-  }
-  const status = (STATUSES.includes(str(fd, "status") as QuoteStatus) ? str(fd, "status") : "DRAFT") as QuoteStatus;
+/** Formdan teklif alanları (yeni teklif, düzenleme ve şablon için ortak). */
+async function readQuoteForm(fd: FormData) {
+  const lines = parseDocLines(str(fd, "lines"), (await taxDefs()).vatRates);
+  if (typeof lines === "string") throw new UserError(lines);
+  if (!lines.length) throw new UserError("En az bir ürün veya hizmet satırı ekleyin");
+  await assertQtys(db, lines);
+  const cur = readDocCurrency(fd);
   const incl = str(fd, "vatMode") !== "EXCL";
   const generalDiscount = Math.max(0, num(fd, "generalDiscount") || 0);
   const calc = quoteCalc(lines, incl, generalDiscount);
-  if (calc.total < 0) return fail("Genel indirim, toplamdan büyük olamaz");
-  const data = {
-    customerId: customerId ?? null, manualCustomer: manual ?? undefined, subject: optStr(fd, "subject"), validUntil: parseDate(str(fd, "validUntil")) ?? null,
-    pricesIncludeVat: incl, generalDiscount, notes: optStr(fd, "notes"), status,
-  };
+  if (calc.total < 0) throw new UserError("Genel indirim, toplamdan büyük olamaz");
   const lineRows = lines.map((l, i) => ({ sort: i, productId: l.productId, name: l.name, description: l.description, quantity: l.quantity, unit: l.unit, unitPrice: l.unitPrice, vatRate: l.vatRate, discountPct: l.discountPct }));
-  let qid = id;
-  if (id) {
-    const old = await db.quote.findUnique({ where: { id } });
-    if (!old) return fail("Teklif bulunamadı");
-    await db.$transaction([
-      db.quoteLine.deleteMany({ where: { quoteId: id } }),
-      db.quote.update({ where: { id }, data: { ...data, manualCustomer: manual ?? (customerId ? Prisma.DbNull : undefined), lines: { create: lineRows } } }),
-    ]);
-    await audit(me, "UPDATE", "Quote", { entityId: id, label: `Teklif #${old.quoteNo}`, customerId });
-  } else {
+  return {
+    lines, lineRows, incl, generalDiscount, ...cur,
+    terms: { paymentTerms: optText(fd, "paymentTerms"), deliveryTerms: optText(fd, "deliveryTerms"), warrantyTerms: optText(fd, "warrantyTerms"), notes: optText(fd, "notes", 4000) },
+  };
+}
+
+export async function saveQuote(fd: FormData) {
+  const me = await requirePerm("quotes.manage");
+  const id = optStr(fd, "id");
+  const qid = await attempt(async () => {
+    const f = await readQuoteForm(fd);
+    const customerId = optStr(fd, "customerId");
+    let manual: Record<string, string> | null = null;
+    if (customerId) {
+      if (!(await db.customer.findFirst({ where: { id: customerId, deletedAt: null } }))) throw new UserError("Müşteri bulunamadı");
+    } else {
+      const name = str(fd, "mName");
+      if (!name) throw new UserError("Kayıtlı müşteri seçin ya da müşteri / firma adını yazın");
+      manual = { name, phone: normPhone(str(fd, "mPhone")) ?? str(fd, "mPhone"), address: str(fd, "mAddress"), tax: str(fd, "mTax") };
+    }
+    const status = (STATUSES.includes(str(fd, "status") as QuoteStatus) ? str(fd, "status") : "DRAFT") as QuoteStatus;
+    const projectId = await checkProject(customerId ? optStr(fd, "projectId") : null, customerId ?? null);
+    const data = {
+      projectId, customerId: customerId ?? null, manualCustomer: manual ?? undefined, subject: optStr(fd, "subject"), validUntil: parseDate(str(fd, "validUntil")) ?? null,
+      pricesIncludeVat: f.incl, generalDiscount: f.generalDiscount, status, currency: f.currency, fxRate: f.fxRate, showImages: str(fd, "showImages") === "on", ...f.terms,
+    };
+    if (id) {
+      const old = await db.quote.findUnique({ where: { id } });
+      if (!old) throw new UserError("Teklif bulunamadı");
+      if (old.supersededAt) throw new UserError("Bu teklifin yeni revizyonu var; eski revizyon değiştirilemez");
+      await db.$transaction([
+        db.quoteLine.deleteMany({ where: { quoteId: id } }),
+        db.quote.update({ where: { id }, data: { ...data, manualCustomer: manual ?? (customerId ? Prisma.DbNull : undefined), lines: { create: f.lineRows },
+          approvedAt: status === "ACCEPTED" ? old.approvedAt ?? new Date() : null, rejectReason: status === "REJECTED" ? old.rejectReason : null } }),
+      ]);
+      await audit(me, "UPDATE", "Quote", { entityId: id, label: qLabel(old), customerId });
+      return id;
+    }
     let created = null;
     for (let i = 0; i < 3 && !created; i++) {
-      try { created = await db.quote.create({ data: { ...data, quoteNo: await nextQuoteNo(), createdById: me.id, lines: { create: lineRows } } }); }
+      try { created = await db.quote.create({ data: { ...data, quoteNo: await nextQuoteNo(), createdById: me.id, approvedAt: status === "ACCEPTED" ? new Date() : null, lines: { create: f.lineRows } } }); }
       catch (e) { if ((e as { code?: string }).code !== "P2002") throw e; }
     }
-    if (!created) return fail("Teklif numarası alınamadı, tekrar deneyin");
-    qid = created.id;
-    await audit(me, "CREATE", "Quote", { entityId: created.id, label: `Teklif #${created.quoteNo}`, customerId });
-  }
+    if (!created) throw new UserError("Teklif numarası alınamadı, tekrar deneyin");
+    await audit(me, "CREATE", "Quote", { entityId: created.id, label: qLabel(created), customerId });
+    return created.id;
+  });
   return done(id ? "Teklif kaydedildi" : "Teklif oluşturuldu", `/teklifler/${qid}`);
 }
 
+/** Onay / ret kaydı (Wolvox ONAY_TARIHI). Ret için neden yazılır. */
 export async function setQuoteStatus(fd: FormData) {
   const me = await requirePerm("quotes.manage");
   const q = await db.quote.findUnique({ where: { id: str(fd, "id") } });
   const status = str(fd, "status") as QuoteStatus;
   if (!q || !STATUSES.includes(status)) return fail("Teklif bulunamadı");
-  if (q.status === status) return done();
-  await db.quote.update({ where: { id: q.id }, data: { status } });
-  await audit(me, "UPDATE", "Quote", { entityId: q.id, label: `Teklif #${q.quoteNo}`, customerId: q.customerId, changes: [{ field: "status", label: "Durum", before: QUOTE_STATUS[q.status], after: QUOTE_STATUS[status] }] });
+  if (q.supersededAt) return fail("Eski revizyonun durumu değiştirilemez; son revizyonu açın");
+  const reason = optText(fd, "reason", 500);
+  if (status === "REJECTED" && !reason) return fail("Ret nedenini yazın");
+  if (q.status === status && status !== "REJECTED") return done();
+  await db.quote.update({ where: { id: q.id }, data: { status, approvedAt: status === "ACCEPTED" ? new Date() : null, rejectReason: status === "REJECTED" ? reason : null } });
+  await audit(me, "UPDATE", "Quote", { entityId: q.id, label: qLabel(q), customerId: q.customerId, changes: [{ field: "status", label: "Durum", before: QUOTE_STATUS[q.status], after: QUOTE_STATUS[status] + (reason ? ` (${reason})` : "") }] });
   return done(`Durum: ${QUOTE_STATUS[status]}`);
+}
+
+/** Revizyon (8b.8): eski hali salt okunur kalır, kopyası aynı numara ve bir sonraki revizyon no ile taslak açılır. */
+export async function reviseQuote(fd: FormData) {
+  const me = await requirePerm("quotes.manage");
+  const nid = await attempt(async () => {
+    const q = await db.quote.findUnique({ where: { id: str(fd, "id") }, include: { lines: { orderBy: { sort: "asc" } } } });
+    if (!q) throw new UserError("Teklif bulunamadı");
+    if (q.supersededAt) throw new UserError("Bu revizyonun yenisi zaten var");
+    const max = await db.quote.aggregate({ where: { quoteNo: q.quoteNo }, _max: { revisionNo: true } });
+    const { id: _id, createdAt: _c, updatedAt: _u, lines, revisionNo: _r, approvedAt: _a, rejectReason: _rr, sentAt: _s, supersededAt: _ss, status: _st, manualCustomer, fxRate, ...rest } = q;
+    const n = await db.$transaction(async (tx) => {
+      const created = await tx.quote.create({ data: {
+        ...rest, manualCustomer: manualCustomer ?? undefined, fxRate, status: "DRAFT", revisionNo: (max._max.revisionNo ?? 0) + 1, rootQuoteId: q.rootQuoteId ?? q.id, createdById: me.id,
+        lines: { create: lines.map(({ id: _i, quoteId: _q, ...l }) => l) },
+      } });
+      await tx.quote.update({ where: { id: q.id }, data: { supersededAt: new Date() } });
+      return created;
+    });
+    await audit(me, "CREATE", "Quote", { entityId: n.id, label: `${qLabel(n)} (revizyon)`, customerId: q.customerId });
+    return n.id;
+  });
+  return done("Yeni revizyon açıldı; değişiklikleri yapıp kaydedin", `/teklifler/${nid}/duzenle`);
 }
 
 export async function deleteQuote(fd: FormData) {
   const me = await requirePerm("quotes.delete");
-  const q = await db.quote.findUnique({ where: { id: str(fd, "id") } });
+  const q = await db.quote.findUnique({ where: { id: str(fd, "id") }, include: { _count: { select: { salesOrders: true } } } });
   if (!q) return fail("Teklif bulunamadı");
-  await db.quote.delete({ where: { id: q.id } });
-  await audit(me, "DELETE", "Quote", { entityId: q.id, label: `Teklif #${q.quoteNo}`, customerId: q.customerId });
+  if (q._count.salesOrders) return fail("Bu tekliften sipariş açılmış; önce siparişi silin ya da iptal edin");
+  await db.$transaction(async (tx) => {
+    await tx.quote.delete({ where: { id: q.id } });
+    // silinen son revizyonsa bir önceki revizyon yeniden düzenlenebilir olur
+    if (q.revisionNo > 0) {
+      const prev = await tx.quote.findFirst({ where: { quoteNo: q.quoteNo }, orderBy: { revisionNo: "desc" } });
+      if (prev && prev.revisionNo < q.revisionNo) await tx.quote.update({ where: { id: prev.id }, data: { supersededAt: null } });
+    }
+  });
+  await audit(me, "DELETE", "Quote", { entityId: q.id, label: qLabel(q), customerId: q.customerId });
   return done("Teklif silindi", "/teklifler");
 }
 
-/** E-posta: bu kopyada dış servise bağlanmıyor; SMTP kurulu olsa da gönderim yapılmaz. */
+/** [MÜŞTERİ 8b.11] Teklifi PDF ekiyle e-postayla gönderir (Ayarlar > Entegrasyonlar > E-posta (SMTP)). Kapalıysa istek yalnız kaydedilir. */
 export async function mailQuote(fd: FormData) {
-  await requirePerm("quotes.manage");
-  const smtp = await db.integrationSetting.findFirst({ where: { key: "SMTP", enabled: true } });
-  void fd;
-  if (!smtp) return fail("E-posta gönderimi henüz kurulmadı");
-  return fail("Bu kopyada e-posta gönderimi henüz bağlı değil; PDF'i indirip kendiniz gönderebilirsiniz");
+  const me = await requirePerm("quotes.manage");
+  const q = await db.quote.findUnique({ where: { id: str(fd, "id") } });
+  if (!q) return fail("Teklif bulunamadı");
+  const to = str(fd, "to").trim().toLowerCase();
+  if (!EMAIL_RE.test(to) || to.length > 200) return fail("Alıcı e-posta adresi geçersiz");
+  const message = optText(fd, "message", 2000);
+  if (!(await mailReady())) {
+    await logSend("Quote", q.id, "EPOSTA", to, "KAYIT", message, me.id);
+    await audit(me, "UPDATE", "Quote", { entityId: q.id, label: `${qLabel(q)} · e-posta isteği kaydedildi (gönderilmedi)`, customerId: q.customerId });
+    return fail("E-posta (SMTP) bağlantısı kapalı; istek kaydedildi ama e-posta gitmedi. Ayarlar > Entegrasyonlar > E-posta (SMTP) bölümünden açın.");
+  }
+  const pdf = await quotePdf(q.id);
+  if (!pdf) return fail("Teklif PDF'i hazırlanamadı");
+  const co = await companyInfo();
+  const r = await sendMail({
+    to, subject: `${co.name ? `${co.name} · ` : ""}Fiyat teklifi ${pdf.no}`,
+    text: message ?? `Merhaba, ${pdf.no} numaralı teklifimiz ektedir.`,
+    replyTo: me.email,
+    attachments: [{ filename: `teklif-${pdf.no}.pdf`, content: pdf.buf, contentType: "application/pdf" }],
+  });
+  if (!r.ok) {
+    await logSend("Quote", q.id, "EPOSTA", to, "HATA", r.error, me.id);
+    return fail(r.error);
+  }
+  await logSend("Quote", q.id, "EPOSTA", to, "GONDERILDI", message, me.id);
+  if (!q.supersededAt) await db.quote.update({ where: { id: q.id }, data: { sentAt: q.sentAt ?? new Date(), ...(q.status === "DRAFT" ? { status: "SENT" } : {}) } });
+  await audit(me, "UPDATE", "Quote", { entityId: q.id, label: `${qLabel(q)} · e-postayla gönderildi`, customerId: q.customerId });
+  return done(`Teklif ${to} adresine e-postayla gönderildi`);
+}
+
+/** WhatsApp'ta açıldı kaydı (wa.me). Taslak teklif "Gönderildi" olur. */
+export async function logQuoteWhatsApp(id: string, to: string | null) {
+  const me = await requirePerm("quotes.manage");
+  const q = await db.quote.findUnique({ where: { id } });
+  if (!q) return;
+  await logSend("Quote", q.id, "WHATSAPP", to ? to.replace(/\D/g, "").slice(0, 15) : null, "GONDERILDI", "WhatsApp'ta hazır mesaj ve PDF bağlantısıyla açıldı", me.id);
+  if (!q.supersededAt) await db.quote.update({ where: { id: q.id }, data: { sentAt: q.sentAt ?? new Date(), ...(q.status === "DRAFT" ? { status: "SENT" } : {}) } });
+  await audit(me, "UPDATE", "Quote", { entityId: q.id, label: `${qLabel(q)} · WhatsApp'la paylaşıldı`, customerId: q.customerId });
+}
+
+/** 8a.4: Tekliften şablon. */
+export async function saveQuoteTemplate(fd: FormData) {
+  const me = await requirePerm("quotes.manage");
+  const name = str(fd, "name").slice(0, 120);
+  if (!name) return fail("Şablon adını yazın");
+  const q = await db.quote.findUnique({ where: { id: str(fd, "id") }, include: { lines: { orderBy: { sort: "asc" } } } });
+  if (!q) return fail("Teklif bulunamadı");
+  const t = await db.quoteTemplate.create({ data: {
+    name, subject: q.subject, currency: q.currency, pricesIncludeVat: q.pricesIncludeVat, notes: q.notes, paymentTerms: q.paymentTerms, deliveryTerms: q.deliveryTerms, warrantyTerms: q.warrantyTerms, createdById: me.id,
+    lines: q.lines.map((l) => ({ productId: l.productId, name: l.name, description: l.description, quantity: Number(l.quantity), unit: l.unit, unitPrice: Number(l.unitPrice), vatRate: l.vatRate, discountPct: Number(l.discountPct) })),
+  } });
+  await audit(me, "CREATE", "QuoteTemplate", { entityId: t.id, label: `Teklif şablonu · ${name}` });
+  return done(`"${name}" şablonu kaydedildi; yeni teklifte seçebilirsiniz`);
+}
+
+export async function deleteQuoteTemplate(fd: FormData) {
+  const me = await requirePerm("quotes.manage");
+  const t = await db.quoteTemplate.findUnique({ where: { id: str(fd, "id") } });
+  if (!t) return fail("Şablon bulunamadı");
+  await db.quoteTemplate.delete({ where: { id: t.id } });
+  await audit(me, "DELETE", "QuoteTemplate", { entityId: t.id, label: `Teklif şablonu · ${t.name}` });
+  return done("Şablon silindi");
 }

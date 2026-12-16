@@ -8,12 +8,13 @@ import { ACTIONS, DOC_TYPE, MOVE_KIND, NEEDS, STATUS, isOwn, wolvoxMapping, rema
 import { PageHead, Card, Table, Badge } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { deleteChequeAction, editChequeAction, moveChequeAction, undoChequeMove } from "@/app/actions/cheque";
+import { Attachments } from "@/components/attachments";
 import { CekSenetNav, statusBadge } from "../nav";
 
 const HINT: Partial<Record<MoveKind, string>> = {
   TAHSIL_KASA: "Kalan tutar kasaya giriş olarak yazılır.",
   TAKAS: "Para hareketi yazılmaz; tahsil edilince bankaya giriş yazılır.",
-  KREDI: "Banka kredisine verildi. Kredi hesabı muhasebesi burada tutulmaz (doğrulanmadı).",
+  KREDI: "Banka kullandırdığı krediye karşılık evrakı teminat olarak tutar; para hareketi yazılmaz. Vadesinde banka tahsil eder ya da evrakı iade eder. Kredinin kendisi Finans > Krediler'de izlenir.",
   CIRO: "Evrak satıcıya verilir; satıcının carisine borç yazılır (ona olan borcumuz düşer).",
   MUSTERIYE_IADE: "Evrak müşteriye geri verilir; müşterinin carisine borç yazılır. Karşılıksız çekte de bu kullanılır.",
   KISMI: "Kısmi ödeme kasaya / bankaya yazılır; kalan sıfırlanınca evrak kapanır.",
@@ -46,7 +47,7 @@ export default async function CekSenetKart({ params }: { params: Promise<{ id: s
     db.accountMovement.findMany({ where: { refType: "Cheque", refId: id }, orderBy: { date: "asc" }, include: { customer: { select: { id: true, name: true } } } }),
     db.cashMovement.findMany({ where: { refType: "Cheque", refId: id }, orderBy: { createdAt: "asc" }, include: { cashbox: { select: { name: true } }, bankAccount: { select: { name: true } } } }),
     manage ? db.cashbox.findMany({ where: { type: "CENTER" }, select: { id: true, name: true } }) : [],
-    manage ? db.bankAccount.findMany({ orderBy: [{ isDefault: "desc" }, { name: "asc" }], select: { id: true, name: true } }) : [],
+    manage ? db.bankAccount.findMany({ where: { kind: { not: "KREDI_KARTI" } }, orderBy: [{ isDefault: "desc" }, { name: "asc" }], select: { id: true, name: true } }) : [],
     manage && acts.includes("CIRO") ? db.customer.findMany({ where: { deletedAt: null, isSupplier: true, id: { not: c.customerId } }, orderBy: { name: "asc" }, take: 500, select: { id: true, name: true } }) : [],
   ]);
   const rest = remaining(c);
@@ -56,7 +57,7 @@ export default async function CekSenetKart({ params }: { params: Promise<{ id: s
   return (
     <>
       <PageHead
-        title={<>{DOC_TYPE[c.docType as keyof typeof DOC_TYPE]} {c.serialNo} <Badge kind={statusBadge(status)}>{STATUS[status] ?? status}</Badge>{c.protested ? <> <Badge kind="bad">Protestolu</Badge></> : null}</>}
+        title={<>{DOC_TYPE[c.docType as keyof typeof DOC_TYPE]} {c.serialNo} <Badge kind={statusBadge(status)}>{STATUS[status] ?? status}</Badge>{c.protested ? <> <Badge kind="bad">Protestolu</Badge></> : null}{c.isCollateral ? <> <Badge kind="info">Teminat evrakı</Badge></> : null}</>}
         sub={<>{c.customer.name} · vade {d(c.dueDate)} · {tl(c.amount)}{n(c.paidAmount) ? ` · kalan ${tl(rest)}` : ""}</>}
       />
       <CekSenetNav u={u} active="/finans/cek-senet" />
@@ -81,8 +82,9 @@ export default async function CekSenetKart({ params }: { params: Promise<{ id: s
             <span>Kefil</span><span>{c.guarantor ?? "—"}</span>
             {c.protested ? <><span>Protesto masrafı</span><span>{c.protestCost ? tl(c.protestCost) : "—"}</span></> : null}
             <span>Açıklama</span><span>{c.note ?? "—"}</span>
+            {c.isCollateral ? <><span>Teminat</span><span>Teminat evrakı: cari bakiyesine yazılmaz, tahsil / ödeme edildikçe borçtan düşer.</span></> : null}
             <span>Giriş bordrosu</span><span>{c.bordro ? <Link href={`/finans/cek-senet/bordro/${c.bordro.id}`}>{c.bordro.bordroNo}</Link> : "—"}</span>
-            <span>Wolvox karşılığı</span><span className="small muted">EVRAK_TURU {wv.evrakTuru} · EVRAK_DURUMU {wv.evrakDurumu}{wv.kesin ? " (doğrulandı)" : ` (doğrulanmadı${wv.not ? `: ${wv.not}` : ""})`}{wv.protestoOldu ? " · PROTESTO_OLDU 1" : ""}</span>
+            <span>Wolvox karşılığı</span><span className="small muted">EVRAK_TURU {wv.evrakTuru} · EVRAK_DURUMU {wv.evrakDurumu}{wv.kesin ? " (doğrulandı)" : ` (doğrulanmadı${wv.not ? `: ${wv.not}` : ""})`}{wv.protestoOldu ? " · PROTESTO_OLDU 1" : ""}{wv.teminatMi ? " · TEMINAT_MI 1" : ""}</span>
           </div>
         </Card>
         <Card title="Cari etkisi">
@@ -185,11 +187,13 @@ export default async function CekSenetKart({ params }: { params: Promise<{ id: s
             <label className="f">Kefil<input name="guarantor" defaultValue={c.guarantor ?? ""} /></label>
             <label className="f">Özel kod<input name="specialCode" defaultValue={c.specialCode ?? ""} /></label>
             <label className="f wide">Açıklama<input name="note" defaultValue={c.note ?? ""} maxLength={200} /></label>
+            <label className="f wide"><span><input type="checkbox" name="collateral" defaultChecked={c.isCollateral} /> Teminat evrakı (cari bakiyesine yazılmaz)</span></label>
             <div className="f wide"><Submit>Kaydet</Submit></div>
           </form>
           <p className="small muted">Wolvox'taki gibi yalnız işlem görmemiş, {own ? "ödenmemiş" : "portföydeki"} evrak düzeltilir.</p>
         </Card>
       ) : null}
+      <Attachments type="Cheque" id={c.id} user={u} title="Evrak görselleri (ön / arka yüz)" />
     </>
   );
 }

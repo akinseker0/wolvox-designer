@@ -69,7 +69,7 @@ export const WO_STATUS: Record<string, string> = {
 };
 export const INVOICE_FLAG: Record<string, string> = { NONE: "Yok", PENDING: "Kesilecek", SENT: "Cihazda", ISSUED: "Kesildi" };
 export const PAY_METHOD: Record<string, string> = { CASH: "Nakit", CARD: "Kredi kartı", TRANSFER: "Havale / EFT", OPEN: "Açık hesap", OTHER: "Diğer" };
-export const PHOTO_TYPE: Record<string, string> = { INSTALL: "Kurulum", MOUNT: "Montaj", FILTER: "Filtre değişimi", OTHER: "Diğer" };
+export const PHOTO_TYPE: Record<string, string> = { BEFORE: "İşlem öncesi", AFTER: "İşlem sonrası", INSTALL: "Kurulum", MOUNT: "Montaj", FILTER: "Filtre değişimi", OTHER: "Diğer" };
 
 export function WoBadge({ status }: { status: string }) {
   return <Badge kind={status}>{WO_STATUS[status] ?? status}</Badge>;
@@ -85,6 +85,6 @@ export function SubTabs({ items, active }: { items: [string, string][]; active: 
   return <div className="tabs">{items.map(([href, label]) => <Link key={href} href={href} className={href === active ? "on" : ""}>{label}</Link>)}</div>;
 }
 export const CATALOG_TABS: [string, string][] = [["/urunler", "Ürün listesi"], ["/urunler/kategoriler", "Kategoriler"], ["/urunler/markalar", "Markalar"], ["/urunler/birimler", "Birimler"], ["/urunler/hizmetler", "Hizmetler"], ["/urunler/doviz-kuru", "Dolar kuru"]];
-export const STOCK_TABS: [string, string][] = [["/stok", "Stok durumu"], ["/stok/depolar", "Depolar"], ["/stok/toplu", "Toplu giriş / Excel"], ["/stok/hareketler", "Hareketler"], ["/stok/maliyet", "Maliyet"], ["/stok/uretim", "Üretim"], ["/stok/partner", "Partner stoğu"], ["/stok/eksi", "Eksi stok / ödünç"]];
+export const STOCK_TABS: [string, string][] = [["/stok", "Stok durumu"], ["/stok/depolar", "Depolar"], ["/stok/toplu", "Toplu giriş / Excel"], ["/stok/hareketler", "Hareketler"], ["/stok/sayim", "Sayım"], ["/stok/rezervasyon", "Ayrılan stok"], ["/stok/seri", "Seri / lot"], ["/stok/raporlar", "Raporlar"], ["/stok/maliyet", "Maliyet"], ["/stok/uretim", "Üretim"], ["/stok/partner", "Partner stoğu"], ["/stok/eksi", "Eksi stok / ödünç"]];
 /** Stok sekmeleri: yalnız stock.manage olmayanlarda yönetim sayfaları gizlenir. */
-export const stockTabs = (manage: boolean): [string, string][] => STOCK_TABS.filter(([h]) => manage || !["/stok/depolar", "/stok/toplu", "/stok/eksi", "/stok/maliyet", "/stok/uretim"].includes(h));
+export const stockTabs = (manage: boolean): [string, string][] => STOCK_TABS.filter(([h]) => manage || !["/stok/depolar", "/stok/toplu", "/stok/eksi", "/stok/maliyet", "/stok/uretim", "/stok/sayim"].includes(h));

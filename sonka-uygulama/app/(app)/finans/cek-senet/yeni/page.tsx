@@ -22,7 +22,7 @@ export default async function YeniBordro({ searchParams }: { searchParams: Promi
   const own = isOwn(tur);
   const [cust, banks, books, counter] = await Promise.all([
     sp.customerId ? db.customer.findFirst({ where: { id: sp.customerId, deletedAt: null }, select: { id: true, name: true, isSupplier: true } }) : null,
-    db.bankAccount.findMany({ orderBy: [{ isDefault: "desc" }, { name: "asc" }], select: { id: true, name: true } }),
+    db.bankAccount.findMany({ where: { kind: { not: "KREDI_KARTI" } }, orderBy: [{ isDefault: "desc" }, { name: "asc" }], select: { id: true, name: true } }),
     tur === "KENDI_CEKI" ? db.chequeBook.findMany({ where: { active: true }, orderBy: { createdAt: "asc" }, include: { bankAccount: { select: { name: true } } } }) : [],
     counterFor(db, "CEK_SENET_BORDRO"),
   ]);
@@ -95,6 +95,7 @@ export default async function YeniBordro({ searchParams }: { searchParams: Promi
                   </>
                 ) : null}
                 <label className="f wide">Bordro açıklaması<input name="note" maxLength={200} /></label>
+                <label className="f wide"><span><input type="checkbox" name="collateral" /> Teminat evrakı (cari bakiyesine yazılmaz; tahsil ya da ödeme edildikçe borçtan düşer)</span></label>
               </div>
               <div className="tbl-wrap">
                 <table>

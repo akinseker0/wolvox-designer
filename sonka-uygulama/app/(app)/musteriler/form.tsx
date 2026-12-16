@@ -8,11 +8,12 @@ import type { Customer, CustomerAddress } from "@prisma/client";
 
 /** Yeni müşteri / düzenle formu (01-musteriler.md, canlı doğrulanan alanlar) */
 export async function CustomerForm({ action, c, back, phone, draft: d }: { action: (fd: FormData) => Promise<void>; c?: (Customer & { addresses: CustomerAddress[] }) | null; back?: string; phone?: string; draft?: Record<string, string> }) {
-  const [partners, products, companyCity, companyName] = await Promise.all([
+  const [partners, products, companyCity, companyName, priceLists] = await Promise.all([
     db.partner.findMany({ orderBy: { name: "asc" } }),
     db.product.findMany({ where: { deletedAt: null }, select: { name: true }, orderBy: { name: "asc" }, take: 500 }),
     getSetting<string>("companyCity", ""),
     getSetting<string>("companyName", "Firma"),
+    db.priceList.findMany({ where: { isActive: true, customerId: null }, select: { id: true, name: true, currency: true }, orderBy: { name: "asc" } }),
   ]);
   const prim = c?.addresses.find((a) => a.isPrimary) ?? null;
   // Hata dönüşünde (failKeep) yazılanlar öncelikli
@@ -41,6 +42,7 @@ export async function CustomerForm({ action, c, back, phone, draft: d }: { actio
               <option value="IKISI">Hem müşteri hem tedarikçi</option>
             </select>
           </F>
+          <label className="chk"><input type="checkbox" name="isEmployee" defaultChecked={ck("isEmployee", c?.isEmployee ?? false)} /> Personel carisi (avans, maaş, masraf takibi)</label>
           <F label="Telefon"><input name="phone" placeholder="05xxxxxxxxx" defaultValue={v("phone", c?.phone ? "0" + c.phone : phone ? "0" + phone.replace(/^0/, "") : "")} /></F>
           <F label="İkinci telefon"><input name="phone2" placeholder="05xxxxxxxxx" defaultValue={v("phone2", c?.phone2 ? "0" + c.phone2 : "")} /></F>
           <F label="E-posta"><input name="email" type="email" defaultValue={v("email", c?.email ?? "")} /></F>
@@ -53,6 +55,25 @@ export async function CustomerForm({ action, c, back, phone, draft: d }: { actio
       <fieldset>
         <legend>Adres</legend>
         <AddressFields a={addr} defaultCity={companyCity} />
+      </fieldset>
+      <fieldset>
+        <legend>Cari koşulları (isteğe bağlı)</legend>
+        <div className="form-grid">
+          <F label="Vade (gün)"><input name="dueDays" type="number" min="0" max="3650" step="1" placeholder="ör. 30" defaultValue={v("dueDays", c?.dueDays != null ? String(c.dueDays) : "")} /></F>
+          <F label="İskonto (%)"><input name="discountRate" type="number" min="0" max="100" step="0.01" defaultValue={v("discountRate", c?.discountRate != null ? String(c.discountRate) : "")} /></F>
+          <F label="Döviz birimi">
+            <select name="currency" defaultValue={v("currency", c?.currency ?? "TRY")}>
+              <option value="TRY">TL</option><option value="USD">USD</option><option value="EUR">EUR</option><option value="GBP">GBP</option>
+            </select>
+          </F>
+          <F label="Fiyat listesi">
+            <select name="priceListId" defaultValue={v("priceListId", c?.priceListId ?? "")}>
+              <option value="">Yok (grup / genel liste ya da ürün kartı)</option>
+              {priceLists.map((l) => <option key={l.id} value={l.id}>{l.name}{l.currency !== "TRY" ? ` (${l.currency})` : ""}</option>)}
+            </select>
+          </F>
+          <p className="small muted wide">Vade ve iskonto bu cariye kesilen fatura, teklif ve satışlara varsayılan olarak gelir. Dövizli cari için hareketler döviz cinsinden de izlenir.</p>
+        </div>
       </fieldset>
       <fieldset>
         <legend>Vergi / kimlik (isteğe bağlı)</legend>

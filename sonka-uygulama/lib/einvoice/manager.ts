@@ -11,6 +11,8 @@ import { asLines } from "@/lib/invoice";
 import { BirFaturaProvider } from "./birfatura";
 import { EdmProvider } from "./edm";
 import { buildOut, splitAddress } from "./build";
+import { designXslt } from "./xsltData";
+import { invoiceLookFull } from "@/lib/bank";
 import { EInvoiceError, safeMsg, type EInvoiceProvider, type EinvKind, type Http, type OutInvoice, type Party, type ProviderKey } from "./types";
 
 export type EinvMode = "KAPALI" | "PASIF" | "AKTIF";
@@ -113,17 +115,41 @@ export async function outFor(inv: Invoice, st: EinvState, supplier?: Party): Pro
   const ca = customer?.addresses[0];
   if (!addr.city && ca?.city) Object.assign(addr, { district: ca.district ?? null, city: ca.city });
   const kind = (inv.kind ?? "EARSIV") as EinvKind;
-  return buildOut({
+  // tevkifat ve istisna kodlarının adları (Ayarlar > Fatura tanımları)
+  const codes = [...new Set(lines.flatMap((l) => [l.withholdingCode, l.exemptionCode]).filter((x): x is string => !!x))];
+  const defs = codes.length ? await db.taxCode.findMany({ where: { code: { in: codes } }, select: { kind: true, code: true, name: true, rate: true } }) : [];
+  const def = (k: string, c: string | null | undefined) => (c ? defs.find((d) => d.kind === k && d.code === c) : undefined);
+  const currency = inv.currency || "TRY";
+  // ödeme: faturanın para birimindeki belgelerde gösterilen (varsayılan önce) banka hesabı
+  const bank = await db.bankAccount.findFirst({ where: { kind: { not: "KREDI_KARTI" }, currency: currency as never, iban: { not: null }, closedAt: null, OR: [{ isDefault: true }, { showOnDocs: true }] }, orderBy: [{ isDefault: "desc" }, { name: "asc" }] });
+  const ex = inv.type === "IHRACAT" && inv.exportInfo && typeof inv.exportInfo === "object" ? (inv.exportInfo as { incoterm?: string; transport?: string; country?: string; buyerTaxId?: string | null }) : null;
+  // Ayarlar > Fatura tasarımı "kesilen faturaya göm" açıksa görüntüleme şablonu UBL'e eklenir
+  const look = await invoiceLookFull();
+  const xslt = look.embedXslt ? { name: "sonka-fatura.xslt", content: await designXslt(look) } : null;
+  const out = buildOut({
     uuid: inv.uuid!, id: inv.invoiceNo, issueDate: inv.issuedAt ?? new Date(), kind,
-    scenario: (inv.scenario === "TICARI" ? "TICARI" : "TEMEL"), type: inv.type === "IADE" ? "IADE" : "SATIS",
+    scenario: (inv.scenario === "TICARI" ? "TICARI" : "TEMEL"), type: inv.type,
     supplier: supplier ?? (await companyParty()),
     customer: { vknTckn: (inv.buyerTaxNo ?? "").replace(/\D/g, ""), name: inv.buyerName ?? "", taxOffice: inv.buyerTaxOffice, ...addr, country: "Türkiye", email: customer?.email ?? null, phone: customer?.phone ?? null },
     senderAlias: null, receiverAlias: kind === "EFATURA" ? inv.receiverAlias : null,
-    lines: lines.map((l) => { const p = l.productId ? units.get(l.productId) : undefined; return { name: l.name, code: p?.code ?? null, barcode: p?.barcode ?? null, quantity: Number(l.quantity), unitPrice: Number(l.unitPrice), vatRate: Number(l.vatRate), discountPct: Number(l.discountPct) || 0, unitCode: p?.unit?.code ?? null, unitName: p?.unit?.name ?? null }; }),
+    lines: lines.map((l) => {
+      const p = l.productId ? units.get(l.productId) : undefined;
+      const w = def("TEVKIFAT", l.withholdingCode), e = def("ISTISNA", l.exemptionCode);
+      return {
+        name: l.name, code: p?.code ?? null, barcode: p?.barcode ?? null, quantity: Number(l.quantity), unitPrice: Number(l.unitPrice), vatRate: Number(l.vatRate), discountPct: Number(l.discountPct) || 0, unitCode: p?.unit?.code ?? null, unitName: p?.unit?.name ?? null,
+        exemptionCode: l.exemptionCode ?? null, exemptionReason: e?.name ?? null,
+        withholdingCode: l.withholdingCode ?? null, withholdingName: w?.name ?? null, withholdingRate: l.withholdingCode ? Number(l.withholdingRate ?? w?.rate ?? 0) : null, gtip: l.gtip ?? null,
+      };
+    }),
     notes: [inv.note], docNo: inv.docNo,
     ref: inv.type === "IADE" && inv.refInvoiceNo && inv.refInvoiceDate ? { id: inv.refInvoiceNo, date: inv.refInvoiceDate } : null,
     zeroVat: { code: st.zeroVatCode, reason: st.zeroVatCode === "351" ? "KDV - İstisna Olmayan Diğer" : "" },
-  });
+    currency, fxRate: currency === "TRY" ? null : Number(inv.fxRate) || null,
+    discountPct: inv.discountPct == null ? null : Number(inv.discountPct), discountAmount: inv.discountAmount == null ? null : Number(inv.discountAmount),
+    payment: bank?.iban ? { iban: bank.iban, currency, dueDate: inv.dueDate } : null,
+    export: ex ? { incoterm: ex.incoterm ?? "", transport: ex.transport ?? "", country: ex.country ?? "", buyer: { vknTckn: ex.buyerTaxId ?? "", name: inv.buyerName ?? "", street: addr.street, district: addr.district, city: addr.city, country: ex.country ?? "" } } : null,
+    });
+  return { ...out, xslt };
 }
 
 /** Kesilmiş faturayı entegratöre gönderir. Sonuç faturaya yazılır; hata fırlatmaz, durumu döner.
@@ -161,5 +187,31 @@ async function sent(inv: Invoice, invoiceNo: string | null, gibStatus: string | 
       if (saleIds.length) await tx.sale.updateMany({ where: { id: { in: saleIds }, externalInvoiceNo: was }, data: { externalInvoiceNo: invoiceNo } });
     }
   });
+  await archiveEinv(inv.id);
   return { ok: true, message: "Entegratöre gönderildi", invoiceNo };
+}
+
+/** Resmi belgenin kopyası: entegratördeki UBL XML ve PDF, UPLOAD_DIR/.einv-arsiv/<faturaId>.xml|pdf. Nokta ile başlayan klasör
+ *  /api/dosya'dan verilmez; yalnız yetkili kullanıcıya /fatura-pdf/<id>/entegrator ile açılır. Hata vermez (en iyi çaba):
+ *  entegratör belgeyi henüz hazırlamadıysa sonraki durum sorgusunda yeniden denenir. Başarılıysa xmlUrl = "arsiv". */
+export const EINV_ARCHIVE = ".einv-arsiv";
+export async function archiveEinv(invoiceId: string): Promise<boolean> {
+  const inv = await db.invoice.findUnique({ where: { id: invoiceId }, select: { id: true, uuid: true, kind: true, einvProvider: true, environment: true, direction: true, xmlUrl: true } });
+  if (!inv?.uuid || !inv.einvProvider || inv.einvProvider === "SIMULASYON" || inv.xmlUrl) return !!inv?.xmlUrl;
+  try {
+    const { mkdir, writeFile } = await import("node:fs/promises");
+    const path = await import("node:path");
+    const { UPLOAD_DIR } = await import("@/lib/upload");
+    const p = await einvProvider({ provider: inv.einvProvider as ProviderKey, testMode: inv.environment !== "LIVE" });
+    const dir = inv.direction === "GELEN" ? "IN" : "OUT";
+    const xml = await p.download(inv.uuid, (inv.kind ?? "EARSIV") as EinvKind, "xml", dir);
+    const pdf = await p.download(inv.uuid, (inv.kind ?? "EARSIV") as EinvKind, "pdf", dir).catch(() => null);
+    const folder = path.join(UPLOAD_DIR, EINV_ARCHIVE);
+    await mkdir(folder, { recursive: true });
+    const safe = inv.id.replace(/[^a-z0-9]/gi, "");
+    await writeFile(path.join(folder, `${safe}.xml`), xml.bytes);
+    if (pdf && pdf.bytes.subarray(0, 4).toString() === "%PDF") await writeFile(path.join(folder, `${safe}.pdf`), pdf.bytes);
+    await db.invoice.update({ where: { id: inv.id }, data: { xmlUrl: "arsiv" } });
+    return true;
+  } catch { return false; }
 }

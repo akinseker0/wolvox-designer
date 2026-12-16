@@ -1,7 +1,8 @@
 // Güvenlik yardımcılarının birim testleri (veritabanı ve ağ gerekmez):
 //   npx tsx --conditions=react-server scripts/guvenlik-test.ts
 import assert from "node:assert/strict";
-import { privateIp } from "../lib/net";
+import { privateIp, safeLookup, send } from "../lib/net";
+import { createServer } from "node:http";
 import { safeLocalPath } from "../lib/safePath";
 import { pickClientIp } from "../lib/rateLimit";
 import { unzippedSize } from "../lib/sheetReadServer";
@@ -51,4 +52,28 @@ t("zip bombası açılmadan fark edilir", () => {
   assert.equal(unzippedSize(Buffer.from("zip değil")), Infinity);
 });
 
-console.log(`\n${ok} test geçti`);
+void (async () => {
+// Bağlantı anındaki DNS denetimi (DNS rebinding): yerel adrese çözülen ad bağlantıda reddedilir
+const lk = (host: string) => new Promise<string>((res) => safeLookup(host, {}, (err, addr) => res(err ? `hata: ${err.message}` : String(addr))));
+{
+  const r = await lk("localhost");
+  assert.match(r, /^hata: Yerel ağ/, r);
+  ok++; console.log("✓ bağlantı anında yerel adrese çözülen ad reddedilir");
+}
+{
+  // send gövdeyi, uzunluğu ve durumu doğru taşır (yerel test sunucusu yalnız izinli geliştirme bayrağıyla)
+  const srv = createServer((req, res) => { let b = ""; req.on("data", (c) => (b += c)); req.on("end", () => { res.writeHead(201, { "content-type": "application/json" }); res.end(JSON.stringify({ len: req.headers["content-length"], body: b })); }); });
+  await new Promise<void>((r) => srv.listen(0, "127.0.0.1", r));
+  const port = (srv.address() as { port: number }).port;
+  process.env.ALLOW_PRIVATE_INTEGRATION_HOSTS = "1";
+  const r = await send(`http://127.0.0.1:${port}/x`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ş: "ğ" }) });
+  delete process.env.ALLOW_PRIVATE_INTEGRATION_HOSTS;
+  srv.close();
+  assert.equal(r.status, 201);
+  assert.deepEqual(r.json, { len: String(Buffer.byteLength(JSON.stringify({ ş: "ğ" }))), body: JSON.stringify({ ş: "ğ" }) });
+  await assert.rejects(send(`http://127.0.0.1:${port}/x`), /Yerel ağ/);
+  ok++; console.log("✓ dış istek gövdesi ve yerel adres engeli");
+}
+
+  console.log(`\n${ok} test geçti`);
+})().catch((e) => { console.error(e); process.exit(1); });

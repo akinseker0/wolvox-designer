@@ -1,8 +1,10 @@
 // UBL-TR 1.2 fatura XML'i (EDM'ye gönderilir; BirFatura'da iade gibi modelle gönderilemeyen faturalar için).
 // Öğe sırası UBL 2.1 Invoice şemasına göre. İmzayı entegratör atar; burada imza yeri (cac:Signature) bırakılır.
 // Doğrulanmadı: e-Arşiv "gönderim şekli" bilgisi (ELEKTRONIK/KAGIT) eklenmedi; EDM'de EARCHIVE başlığıyla gidiyor.
+// Doğrulanmadı (GİB test ortamında denenmeli): tevkifat (WithholdingTaxTotal), döviz kuru (PricingExchangeRate), ödeme (PaymentMeans)
+// ve ihracat profili (alıcı GTB, BuyerCustomerParty, satırda teslim şartı / GTİP / taşıma şekli; kap bilgisi yazılmıyor).
 import { esc } from "./xml";
-import type { OutInvoice, Party } from "./types";
+import type { OutInvoice, OutLine, Party } from "./types";
 
 const NS = [
   'xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"',
@@ -52,6 +54,27 @@ function taxCategory(t: { exemptionCode?: string | null; exemptionReason?: strin
   return `<cac:TaxCategory>${t.exemptionCode ? `<cbc:TaxExemptionReasonCode>${esc(t.exemptionCode)}</cbc:TaxExemptionReasonCode>${opt("TaxExemptionReason", t.exemptionReason)}` : ""}<cac:TaxScheme><cbc:Name>KDV</cbc:Name><cbc:TaxTypeCode>0015</cbc:TaxTypeCode></cac:TaxScheme></cac:TaxCategory>`;
 }
 
+function withholdingTotal(rows: { code: string; name?: string | null; rate: number; base: number; amount: number }[], cur: string) {
+  const total = Math.round(rows.reduce((a, r) => a + r.amount, 0) * 100) / 100;
+  return `<cac:WithholdingTaxTotal>${amt("TaxAmount", total, cur)}`
+    + rows.map((r) => `<cac:TaxSubtotal>${amt("TaxableAmount", r.base, cur)}${amt("TaxAmount", r.amount, cur)}<cbc:Percent>${Math.round(r.rate * 100)}</cbc:Percent><cac:TaxCategory><cac:TaxScheme>${opt("Name", r.name ?? "KDV Tevkifat")}<cbc:TaxTypeCode>${esc(r.code)}</cbc:TaxTypeCode></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal>`).join("")
+    + `</cac:WithholdingTaxTotal>`;
+}
+
+/** İhracatta asıl (yabancı) alıcı. */
+function exportBuyer(p: Party) {
+  return `<cac:BuyerCustomerParty><cac:Party><cac:PartyIdentification><cbc:ID schemeID="PARTYTYPE">EXPORT</cbc:ID></cac:PartyIdentification><cac:PartyName><cbc:Name>${esc(p.name)}</cbc:Name></cac:PartyName>`
+    + `<cac:PostalAddress>${opt("StreetName", p.street)}<cbc:CitySubdivisionName>${esc(p.district || p.city || "-")}</cbc:CitySubdivisionName><cbc:CityName>${esc(p.city || "-")}</cbc:CityName><cac:Country><cbc:Name>${esc(p.country || "-")}</cbc:Name></cac:Country></cac:PostalAddress>`
+    + `<cac:PartyLegalEntity><cbc:RegistrationName>${esc(p.name)}</cbc:RegistrationName>${p.vknTckn ? `<cbc:CompanyID>${esc(p.vknTckn)}</cbc:CompanyID>` : ""}</cac:PartyLegalEntity></cac:Party></cac:BuyerCustomerParty>`;
+}
+
+/** İhracat satırının teslim bilgisi: teslim şartı, GTİP, taşıma şekli. */
+function exportDelivery(l: OutLine, e: NonNullable<OutInvoice["export"]>) {
+  return `<cac:Delivery><cac:DeliveryAddress><cbc:CitySubdivisionName>${esc(e.buyer.district || e.buyer.city || "-")}</cbc:CitySubdivisionName><cbc:CityName>${esc(e.buyer.city || "-")}</cbc:CityName><cac:Country><cbc:Name>${esc(e.country)}</cbc:Name></cac:Country></cac:DeliveryAddress>`
+    + `<cac:DeliveryTerms><cbc:ID schemeID="INCOTERMS">${esc(e.incoterm)}</cbc:ID></cac:DeliveryTerms>`
+    + `<cac:Shipment><cbc:ID/><cac:GoodsItem>${opt("RequiredCustomsID", l.gtip)}</cac:GoodsItem><cac:ShipmentStage><cbc:TransportModeCode>${esc(e.transport)}</cbc:TransportModeCode></cac:ShipmentStage></cac:Shipment></cac:Delivery>`;
+}
+
 export function buildUbl(inv: OutInvoice): string {
   const cur = inv.currency;
   const { date, time } = trDateTime(inv.issueDate);
@@ -70,19 +93,30 @@ export function buildUbl(inv: OutInvoice): string {
   if (inv.typeCode === "IADE" && inv.ref) {
     out.push(`<cac:BillingReference><cac:InvoiceDocumentReference><cbc:ID>${esc(inv.ref.id)}</cbc:ID><cbc:IssueDate>${trDateTime(inv.ref.date).date}</cbc:IssueDate><cbc:DocumentTypeCode>IADE</cbc:DocumentTypeCode></cac:InvoiceDocumentReference></cac:BillingReference>`);
   }
+  // Görüntüleme şablonu (XSLT): UBL 2.1'de imzadan önce. Doğrulanmadı (entegratör doğrulayıcısında denenmeli).
+  if (inv.xslt) out.push(`<cac:AdditionalDocumentReference><cbc:ID>${esc(inv.uuid)}</cbc:ID><cbc:IssueDate>${date}</cbc:IssueDate><cbc:DocumentType>XSLT</cbc:DocumentType><cac:Attachment><cbc:EmbeddedDocumentBinaryObject characterSetCode="UTF-8" encodingCode="Base64" filename="${esc(inv.xslt.name)}" mimeCode="application/xml">${Buffer.from(inv.xslt.content, "utf8").toString("base64")}</cbc:EmbeddedDocumentBinaryObject></cac:Attachment></cac:AdditionalDocumentReference>`);
   out.push(`<cac:Signature><cbc:ID schemeID="VKN_TCKN">${esc(s.vknTckn)}</cbc:ID><cac:SignatoryParty><cac:PartyIdentification><cbc:ID schemeID="${s.vknTckn.length === 11 ? "TCKN" : "VKN"}">${esc(s.vknTckn)}</cbc:ID></cac:PartyIdentification>${address(s)}</cac:SignatoryParty><cac:DigitalSignatureAttachment><cac:ExternalReference><cbc:URI>#Signature_${esc(id || inv.uuid)}</cbc:URI></cac:ExternalReference></cac:DigitalSignatureAttachment></cac:Signature>`);
   out.push(`<cac:AccountingSupplierParty>${party(s)}</cac:AccountingSupplierParty>`);
   out.push(`<cac:AccountingCustomerParty>${party(inv.customer)}</cac:AccountingCustomerParty>`);
+  if (inv.export) out.push(exportBuyer(inv.export.buyer));
+  if (inv.payment?.iban) {
+    const due = inv.payment.dueDate ? `<cbc:PaymentDueDate>${trDateTime(inv.payment.dueDate).date}</cbc:PaymentDueDate>` : "";
+    out.push(`<cac:PaymentMeans><cbc:PaymentMeansCode>42</cbc:PaymentMeansCode>${due}<cac:PayeeFinancialAccount><cbc:ID>${esc(inv.payment.iban.replace(/\s+/g, ""))}</cbc:ID><cbc:CurrencyCode>${esc(inv.payment.currency)}</cbc:CurrencyCode></cac:PayeeFinancialAccount></cac:PaymentMeans>`);
+  }
+  if (cur !== "TRY" && inv.fxRate) out.push(`<cac:PricingExchangeRate><cbc:SourceCurrencyCode>${esc(cur)}</cbc:SourceCurrencyCode><cbc:TargetCurrencyCode>TRY</cbc:TargetCurrencyCode><cbc:CalculationRate>${Math.round(inv.fxRate * 10000) / 10000}</cbc:CalculationRate></cac:PricingExchangeRate>`);
   out.push(`<cac:TaxTotal>${amt("TaxAmount", inv.totals.vat, cur)}`);
   for (const t of inv.taxes) out.push(`<cac:TaxSubtotal>${amt("TaxableAmount", t.base, cur)}${amt("TaxAmount", t.amount, cur)}<cbc:Percent>${t.rate}</cbc:Percent>${taxCategory(t)}</cac:TaxSubtotal>`);
   out.push(`</cac:TaxTotal>`);
+  if (inv.withholdings?.length) out.push(withholdingTotal(inv.withholdings, cur));
   const T = inv.totals;
   out.push(`<cac:LegalMonetaryTotal>${amt("LineExtensionAmount", T.lineExtension, cur)}${amt("TaxExclusiveAmount", T.taxExclusive, cur)}${amt("TaxInclusiveAmount", T.taxInclusive, cur)}${amt("AllowanceTotalAmount", T.allowance, cur)}${amt("PayableAmount", T.payable, cur)}</cac:LegalMonetaryTotal>`);
   inv.lines.forEach((l, i) => {
     const base = Math.round((l.net + l.discount) * 100) / 100;
     out.push(`<cac:InvoiceLine><cbc:ID>${i + 1}</cbc:ID><cbc:InvoicedQuantity unitCode="${esc(l.unitCode)}">${q(l.quantity)}</cbc:InvoicedQuantity>${amt("LineExtensionAmount", l.net, cur)}`);
+    if (inv.export) out.push(exportDelivery(l, inv.export));
     if (l.discount > 0) out.push(`<cac:AllowanceCharge><cbc:ChargeIndicator>false</cbc:ChargeIndicator><cbc:MultiplierFactorNumeric>${Math.round(l.discountPct * 100) / 10000}</cbc:MultiplierFactorNumeric>${amt("Amount", l.discount, cur)}${amt("BaseAmount", base, cur)}</cac:AllowanceCharge>`);
     out.push(`<cac:TaxTotal>${amt("TaxAmount", l.vat, cur)}<cac:TaxSubtotal>${amt("TaxableAmount", l.net, cur)}${amt("TaxAmount", l.vat, cur)}<cbc:Percent>${l.vatRate}</cbc:Percent>${taxCategory(l)}</cac:TaxSubtotal></cac:TaxTotal>`);
+    if (l.withholdingCode && l.withholding) out.push(withholdingTotal([{ code: l.withholdingCode, name: l.withholdingName, rate: l.withholdingRate ?? 0, base: l.vat, amount: l.withholding }], cur));
     out.push(`<cac:Item><cbc:Name>${esc(l.name)}</cbc:Name>${l.code ? `<cac:SellersItemIdentification><cbc:ID>${esc(l.code)}</cbc:ID></cac:SellersItemIdentification>` : ""}</cac:Item>`);
     out.push(`<cac:Price><cbc:PriceAmount currencyID="${cur}">${(Math.round(l.unitPrice * 10000) / 10000).toFixed(4).replace(/0{1,2}$/, "")}</cbc:PriceAmount></cac:Price></cac:InvoiceLine>`);
   });

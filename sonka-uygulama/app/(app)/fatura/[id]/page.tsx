@@ -4,27 +4,42 @@ import { requirePerm, can } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { PageHead, Card, Table, Stub } from "@/components/ui";
 import { Submit } from "@/components/client";
+import { RevokeDocLinks } from "@/components/revoke-links";
 import { tl, n } from "@/lib/format";
-import { lineCalc } from "@/lib/quoteCalc";
-import { asLines, invTotals, turkcell, INVOICE_STATUS, INVOICE_BADGE, INVOICE_TYPE, INVOICE_KIND } from "@/lib/invoice";
+import { fracText } from "@/lib/invoiceCalc";
+import { splitDue } from "@/lib/duePlan";
+import { asLines, invTotals, discOf, totalsOf, turkcell, INVOICE_STATUS, INVOICE_BADGE, INVOICE_TYPE, INVOICE_KIND } from "@/lib/invoice";
 import { fmtDate } from "@/lib/rental";
-import { issueInvoice, cancelInvoice, deleteInvoiceDraft } from "@/app/actions/invoices";
+import { issueInvoice, cancelInvoice, deleteInvoiceDraft, makeKurFarki, saveObjection } from "@/app/actions/invoices";
+import { rateOf } from "@/lib/fx";
 import { resendInvoice, refreshInvoiceStatus } from "@/app/actions/efatura";
 import { EINV_STATUS, PROVIDER_LABEL, PROVIDER_TO } from "@/lib/einvoice/manager";
+import { DocWhatsApp } from "@/components/doc-whatsapp";
+import { docShareToken, SEND_STATUS } from "@/lib/docSend";
+import { appBaseUrl } from "@/lib/pay/core";
+import { logInvoiceWhatsApp } from "@/app/actions/invoices";
+import { getSetting } from "@/lib/settings";
 
 export default async function FaturaDetay({ params }: { params: Promise<{ id: string }> }) {
   const me = await requirePerm("invoice.view", "invoice.draft", "invoice.issue");
   const { id } = await params;
-  const inv = await db.invoice.findUnique({ where: { id }, include: { customer: { select: { id: true, name: true } } } });
+  const inv = await db.invoice.findUnique({ where: { id }, include: { customer: { select: { id: true, name: true, phone: true } } } });
   if (!inv) notFound();
   if (inv.docType) redirect(`/fatura/alis/${inv.id}`); // alış / masraf belgeleri kendi sayfasında
   const lines = asLines(inv.lines);
-  const t = invTotals(lines);
-  const [tc, gib, wh, wos] = await Promise.all([
+  const t = invTotals(lines, discOf(inv));
+  const fx = inv.currency !== "TRY";
+  const m = (v: number) => (fx ? v.toLocaleString("tr-TR", { style: "currency", currency: inv.currency, minimumFractionDigits: 2 }) : tl(v));
+  const [tc, gib, wh, wos, prj, cc, kf, kfOf, nowRate] = await Promise.all([
     turkcell(),
     inv.buyerTaxNo ? db.gibTaxpayer.findUnique({ where: { vkn: inv.buyerTaxNo } }) : null,
     inv.warehouseId ? db.warehouse.findUnique({ where: { id: inv.warehouseId }, select: { name: true } }) : null,
     db.workOrder.findMany({ where: { id: { in: inv.workOrderIds } }, select: { id: true, orderNo: true } }),
+    inv.projectId ? db.project.findUnique({ where: { id: inv.projectId }, select: { id: true, name: true } }) : null,
+    inv.costCenterId ? db.costCenter.findUnique({ where: { id: inv.costCenterId }, select: { name: true } }) : null,
+    fx ? db.invoice.findFirst({ where: { kurFarkiOfId: inv.id, status: { not: "CANCELLED" } }, select: { id: true, docType: true, docNo: true, invoiceNo: true } }) : null,
+    inv.kurFarkiOfId ? db.invoice.findUnique({ where: { id: inv.kurFarkiOfId }, select: { id: true, invoiceNo: true, docNo: true, docType: true } }) : null,
+    fx ? rateOf(inv.currency) : null,
   ]);
   const saleIds = [...new Set(lines.map((l) => l.source ?? "").filter((s) => s.startsWith("SALE:")).map((s) => s.slice(5)))];
   const sales = saleIds.length ? await db.sale.findMany({ where: { id: { in: saleIds } }, select: { id: true, saleNo: true } }) : [];
@@ -33,6 +48,13 @@ export default async function FaturaDetay({ params }: { params: Promise<{ id: st
   const kind = draft ? (gib?.isTaxpayer ? "EFATURA" : "EARSIV") : inv.kind;
   const sentOut = inv.direction === "GIDEN" && !!inv.einvProvider && inv.einvProvider !== "SIMULASYON";
   const issue = can(me, "invoice.issue");
+  // [MÜŞTERİ 10b.18] Kesilmiş faturayı WhatsApp'la paylaş (süreli, salt-okunur PDF bağlantısı; resmi e-Fatura belgesi entegratörden gider)
+  const shareable = inv.status === "SENT" && !!inv.invoiceNo && inv.direction === "GIDEN";
+  const [shareLink, shareLogs, company] = shareable ? await Promise.all([
+    appBaseUrl().then(async (b) => `${b}/belge/${await docShareToken("fatura", inv.id, 30)}`),
+    db.docSendLog.findMany({ where: { refType: "Invoice", refId: inv.id }, orderBy: { createdAt: "desc" }, take: 10 }),
+    getSetting<string>("companyName", "Firma"),
+  ]) : [null, [], ""];
   return (
     <>
       <PageHead title={draft ? "Taslak fatura" : `Fatura ${inv.invoiceNo ?? ""}`} sub={<>{inv.buyerName} · <span className={`badge ${INVOICE_BADGE[inv.status]}`}>{INVOICE_STATUS[inv.status]}</span>{inv.environment === "TEST" ? <> <span className="badge b-POSTPONED">TEST</span></> : null}{kind ? ` · ${INVOICE_KIND[kind]}` : ""}</>}>
@@ -53,9 +75,15 @@ export default async function FaturaDetay({ params }: { params: Promise<{ id: st
               <div>Depo: <b>{wh?.name ?? "—"}</b></div>
               <div>Belge no: <b>{inv.docNo ?? (draft ? "kesimde verilir" : "—")}</b></div>
               <div>Vade: <b>{inv.dueDate ? inv.dueDate.toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" }) : "—"}</b></div>
+              {inv.installmentCount > 1 ? <div style={{ gridColumn: "1 / -1" }}>Taksitler ({inv.installmentCount}, {inv.installmentMonths} ay arayla): {splitDue(t.payable, inv.dueDate, inv.installmentCount, inv.installmentMonths).map((p) => `${p.dueDate ? p.dueDate.toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" }) : "—"} ${m(p.amount)}`).join(" · ")}</div> : null}
+              {fx ? <div>Para birimi: <b>{inv.currency}</b> · kur <b>{n(inv.fxRate)}</b></div> : null}
+              {prj ? <div>Proje: <b><Link href={`/projeler/${prj.id}`}>{prj.name}</Link></b></div> : null}
+              {cc ? <div>Masraf merkezi: <b>{cc.name}</b></div> : null}
+              {inv.type === "IHRACAT" && inv.exportInfo ? <div style={{ gridColumn: "1 / -1" }}>İhracat: <b>{(inv.exportInfo as { incoterm?: string }).incoterm}</b> · {(inv.exportInfo as { country?: string }).country}</div> : null}
+              {kfOf ? <div style={{ gridColumn: "1 / -1" }}>Kur farkı faturası: <Link href={kfOf.docType ? `/fatura/alis/${kfOf.id}` : `/fatura/${kfOf.id}`}>{kfOf.invoiceNo ?? kfOf.docNo ?? "fatura"}</Link> için</div> : null}
               {inv.note ? <div style={{ gridColumn: "1 / -1" }}>Açıklama: <b>{inv.note}</b></div> : null}
               {inv.type === "IADE" ? <div style={{ gridColumn: "1 / -1" }}>İade edilen fatura: <b>{inv.refInvoiceId ? <Link href={`/fatura/${inv.refInvoiceId}`}>{inv.refInvoiceNo ?? "fatura"}</Link> : inv.refInvoiceNo ?? "—"}</b>{inv.refInvoiceDate ? ` · ${inv.refInvoiceDate.toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" })}` : ""}</div> : null}
-              {returns.length ? <div style={{ gridColumn: "1 / -1" }}>İade faturaları: {returns.map((r) => <Link key={r.id} href={`/fatura/${r.id}`} style={{ marginRight: 8 }}>{r.invoiceNo ?? "taslak"} ({tl(n((r.totals as { total?: number } | null)?.total ?? 0))})</Link>)}</div> : null}
+              {returns.length ? <div style={{ gridColumn: "1 / -1" }}>İade faturaları: {returns.map((r) => <Link key={r.id} href={`/fatura/${r.id}`} style={{ marginRight: 8 }}>{r.invoiceNo ?? "taslak"} ({m(totalsOf(r.totals).total)})</Link>)}</div> : null}
               {inv.issuedAt ? <div>Kesim: <b>{inv.issuedAt.toLocaleString("tr-TR")}</b></div> : null}
               {inv.uuid ? <div>ETTN: <b className="small">{inv.uuid}</b></div> : null}
               {wos.length || sales.length ? <div style={{ gridColumn: "1 / -1" }}>Bağlı kayıt: {wos.map((w) => <Link key={w.id} href={`/is-emirleri/${w.id}`} style={{ marginRight: 8 }}>İş #{w.orderNo}</Link>)}{sales.map((s) => <Link key={s.id} href={`/satis/${s.id}`} style={{ marginRight: 8 }}>Satış #{s.saleNo}</Link>)}</div> : null}
@@ -63,11 +91,15 @@ export default async function FaturaDetay({ params }: { params: Promise<{ id: st
           </Card>
           <Card title="Mal / hizmet">
             <Table head={["Mal / hizmet", "Miktar", "Birim fiyat", "KDV %", "İnd. %", "KDV", "Tutar"]} foot={<>
-              <tr><th colSpan={6} className="r">Ara toplam</th><th className="r">{tl(t.subtotal)}</th></tr>
-              <tr><th colSpan={6} className="r">KDV</th><th className="r">{tl(t.vat)}</th></tr>
-              <tr><th colSpan={6} className="r">Genel toplam</th><th className="r">{tl(t.total)}</th></tr>
+              <tr><th colSpan={6} className="r">Ara toplam</th><th className="r">{m(t.subtotal)}</th></tr>
+              {t.discount ? <tr><th colSpan={6} className="r">Genel iskonto</th><th className="r">−{m(t.discount)}</th></tr> : null}
+              <tr><th colSpan={6} className="r">KDV</th><th className="r">{m(t.vat)}</th></tr>
+              <tr><th colSpan={6} className="r">Genel toplam</th><th className="r">{m(t.total)}</th></tr>
+              {t.withholding ? <tr><th colSpan={6} className="r">Tevkifat (alıcı öder)</th><th className="r">−{m(t.withholding)}</th></tr> : null}
+              {t.withholding ? <tr><th colSpan={6} className="r">Ödenecek</th><th className="r">{m(t.payable)}</th></tr> : null}
+              {fx ? <tr><th colSpan={6} className="r">TL karşılığı</th><th className="r">{tl(t.payable * n(inv.fxRate))}</th></tr> : null}
             </>}>
-              {lines.map((l, i) => { const c = lineCalc(l, false); return <tr key={i}><td>{l.name}</td><td className="r">{l.quantity.toLocaleString("tr-TR")}</td><td className="r">{tl(l.unitPrice)}</td><td className="r">{l.vatRate}</td><td className="r">{l.discountPct || ""}</td><td className="r">{tl(c.vat)}</td><td className="r">{tl(c.gross)}</td></tr>; })}
+              {lines.map((l, i) => { const c = t.rows[i]; const extra = [l.exemptionCode ? `istisna ${l.exemptionCode}` : "", l.withholdingCode ? `tevkifat ${l.withholdingCode} (${fracText(l.withholdingRate)}) ${m(c.withholding)}` : "", l.gtip ? `GTİP ${l.gtip}` : "", l.serials ? `Seri / lot: ${l.serials.replace(/\s*[\n,;]+\s*/g, ", ")}` : ""].filter(Boolean).join(" · "); return <tr key={i}><td>{l.name}{extra ? <div className="small muted">{extra}</div> : null}</td><td className="r">{l.quantity.toLocaleString("tr-TR")}{l.qty2 && l.unit2 ? <div className="small muted">{l.qty2.toLocaleString("tr-TR")} {l.unit2}</div> : null}</td><td className="r">{m(l.unitPrice)}</td><td className="r">{l.vatRate}</td><td className="r">{l.discountText ? <span title={`%${(Math.round(l.discountPct * 100) / 100).toLocaleString("tr-TR")}`}>{l.discountText}</span> : l.discountPct ? (Math.round(l.discountPct * 100) / 100).toLocaleString("tr-TR") : ""}</td><td className="r">{m(c.vat)}</td><td className="r">{m(c.gross)}</td></tr>; })}
             </Table>
           </Card>
         </div>
@@ -138,12 +170,43 @@ export default async function FaturaDetay({ params }: { params: Promise<{ id: st
               </div>
               <div className="inline" style={{ marginTop: 8 }}>
                 {issue && inv.status === "SENT" && inv.einvStatus !== "GONDERILDI" ? <form action={resendInvoice}><input type="hidden" name="id" value={inv.id} /><Submit className="primary">Yeniden gönder</Submit></form> : null}
-                <form action={refreshInvoiceStatus}><input type="hidden" name="id" value={inv.id} /><Submit>Durumu sorgula</Submit></form>
+                {issue ? <form action={refreshInvoiceStatus}><input type="hidden" name="id" value={inv.id} /><Submit>Durumu sorgula</Submit></form> : null}
                 {inv.einvStatus === "GONDERILDI" ? <><a className="btn" href={`/fatura-pdf/${inv.id}/entegrator?tur=pdf`}>Resmi PDF</a><a className="btn" href={`/fatura-pdf/${inv.id}/entegrator?tur=xml`}>UBL XML</a></> : null}
               </div>
               {inv.einvStatus !== "GONDERILDI" ? <p className="small muted" style={{ marginTop: 6 }}>Yeniden gönderim aynı ETTN ile yapılır; önce entegratöre sorulur, fatura ulaşmışsa ikinci kez gönderilmez.</p> : null}
             </Card>
           ) : !draft && inv.status !== "CANCELLED" && inv.einvProvider === "SIMULASYON" ? <Stub>Bu fatura deneme kesimiyle kesildi; entegratöre gönderilmedi, resmi değildir.</Stub> : null}
+          {fx && inv.status === "SENT" && can(me, "invoice.draft", "invoice.issue") ? (
+            <Card title="Kur farkı">
+              {kf ? <p className="small">Kur farkı faturası açıldı: <Link href={kf.docType ? `/fatura/alis/${kf.id}` : `/fatura/${kf.id}`}>{kf.invoiceNo ?? kf.docNo ?? "taslak"}</Link></p> : (
+                <form action={makeKurFarki} className="form-grid">
+                  <input type="hidden" name="id" value={inv.id} />
+                  <label className="f">Tahsilat günü kuru (1 {inv.currency})<input name="rate" inputMode="decimal" defaultValue={nowRate ? String(nowRate) : ""} required /></label>
+                  <p className="small muted wide">Fatura kuru {n(inv.fxRate)}. Fark kur yükselişindeyse müşteriye satış faturası, düşüşteyse müşterinin keseceği fatura için masraf taslağı açılır (fark KDV dahil, %20).</p>
+                  <div className="wide"><Submit>Kur farkı taslağı aç</Submit></div>
+                </form>
+              )}
+            </Card>
+          ) : null}
+          {inv.status === "SENT" && issue ? (
+            <Card title="İtiraz">
+              {inv.objectionStatus ? <p className="small">Durum: <b>{{ ACIK: "Açık", KABUL: "Kabul edildi", RED: "Reddedildi" }[inv.objectionStatus] ?? inv.objectionStatus}</b>{inv.objectionAt ? ` · ${fmtDate(inv.objectionAt)}` : ""}{inv.objectionNote ? ` · ${inv.objectionNote}` : ""}</p> : null}
+              <form action={saveObjection} className="form-grid">
+                <input type="hidden" name="id" value={inv.id} />
+                <label className="f">Durum<select name="status" defaultValue={inv.objectionStatus ?? "ACIK"}><option value="ACIK">Açık</option><option value="KABUL">Kabul edildi</option><option value="RED">Reddedildi</option><option value="">İtiraz yok (kaldır)</option></select></label>
+                <label className="f wide">Açıklama<input name="note" defaultValue={inv.objectionNote ?? ""} placeholder="Alıcının itirazı ve sonucu" /></label>
+                <div className="wide"><Submit>İtirazı kaydet</Submit></div>
+              </form>
+            </Card>
+          ) : null}
+          {shareable && shareLink ? (
+            <Card title="WhatsApp ile paylaş">
+              <DocWhatsApp phone={inv.customer?.phone ?? null} text={`Merhaba ${inv.buyerName}, ${company} faturanız (${inv.invoiceNo}): ${shareLink}`} log={logInvoiceWhatsApp.bind(null, inv.id)} />
+              <p className="small muted">Bağlantı 30 gün geçerlidir; yalnız bu faturanın çıktısını gösterir.</p>
+              <RevokeDocLinks kind="fatura" id={inv.id} />
+              {shareLogs.length ? <div className="small">{shareLogs.map((l) => <div key={l.id}>{l.createdAt.toLocaleString("tr-TR", { timeZone: "Europe/Istanbul" })} · {l.to ?? "—"} · {SEND_STATUS[l.status] ?? l.status}</div>)}</div> : null}
+            </Card>
+          ) : null}
           {inv.status === "CANCELLED" && inv.cancelledAt ? <p className="small muted">İptal: {fmtDate(inv.cancelledAt)}</p> : null}
         </div>
       </div>

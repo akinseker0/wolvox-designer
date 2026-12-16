@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { InstallmentSelect } from "@/components/installments";
 import { notFound } from "next/navigation";
 import { requirePerm, can } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -11,6 +12,7 @@ import { setSaleInvoiceFlag } from "@/app/actions/invoices";
 import { issuedInvoiceFor } from "@/lib/invoice";
 import { saleInclude, salePaidSum, saleRest, lineName } from "@/lib/saleView";
 import { ClearCart } from "../pos";
+import { RefundForm, refundLeft } from "@/components/refund-form";
 
 export default async function Satis({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
   const me = await requirePerm("sales.pos");
@@ -23,7 +25,7 @@ export default async function Satis({ params, searchParams }: { params: Promise<
     db.invoice.findFirst({ where: { saleId: s.id, status: { not: "CANCELLED" } }, select: { id: true } }),
     db.customerDevice.count({ where: { saleId: s.id } }),
     db.posDevice.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
-    db.bankAccount.findMany({ where: { currency: "TRY" }, select: { id: true, name: true }, orderBy: [{ isDefault: "desc" }, { name: "asc" }] }),
+    db.bankAccount.findMany({ where: { kind: { not: "KREDI_KARTI" }, currency: "TRY" }, select: { id: true, name: true }, orderBy: [{ isDefault: "desc" }, { name: "asc" }] }),
     db.service.findMany({ where: { active: true }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
     technicians(),
   ]);
@@ -72,8 +74,8 @@ export default async function Satis({ params, searchParams }: { params: Promise<
         <div>
           <Card title="Ödemeler">
             {s.payments.length ? (
-              <Table head={["Tarih", "Ödeme", "Tutar"]}>
-                {s.payments.map((p) => <tr key={p.id}><td className="small">{p.createdAt.toLocaleString("tr-TR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</td><td>{PAY_METHOD[p.method]}</td><td className="r">{tl(p.amount)}</td></tr>)}
+              <Table head={["Tarih", "Ödeme", "Tutar", ""]}>
+                {s.payments.map((p) => <tr key={p.id}><td className="small">{p.createdAt.toLocaleString("tr-TR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</td><td>{PAY_METHOD[p.method]}{p.refundOfId ? <span className="small muted"> · {p.note}</span> : null}</td><td className={`r ${n(p.amount) < 0 ? "neg" : ""}`}>{tl(p.amount)}</td><td>{!s.cancelledAt && can(me, "sales.pos", "finance.receivables") ? <RefundForm p={p} left={refundLeft(s.payments).get(p.id) ?? 0} back={`/satis/${s.id}`} /> : null}</td></tr>)}
               </Table>
             ) : <p className="small muted">Ödeme alınmadı.</p>}
             <div className="pos-sum" style={{ marginTop: 8 }}>
@@ -87,6 +89,7 @@ export default async function Satis({ params, searchParams }: { params: Promise<
                 <label className="f">Tutar<input type="number" name="amount" step="0.01" min="0.01" max={rest} defaultValue={rest} required /></label>
                 <label className="f">Ödeme<select name="method" defaultValue="CASH"><option value="CASH">Nakit (merkez kasa)</option>{poses.length ? <option value="CARD">Kredi kartı</option> : null}{banks.length ? <option value="TRANSFER">Havale / EFT</option> : null}</select></label>
                 {poses.length ? <label className="f">POS (kartta)<select name="posDeviceId">{poses.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label> : null}
+                {poses.length ? <InstallmentSelect /> : null}
                 {banks.length ? <label className="f">Banka (havalede)<select name="bankId">{banks.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label> : null}
                 <div className="wide"><Submit>Tahsil et</Submit></div>
               </form>

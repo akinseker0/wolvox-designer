@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { clickToCall } from "@/app/actions/pbx";
+import { SignaturePad } from "@/components/signature-pad";
 
 // Saha (internetsiz) ekranı — 03-teknisyen-saha.md
 // İş listesi localStorage'da, kapatılan işler (fotoğraflarıyla) IndexedDB kuyruğunda durur; bağlantı gelince sırayla gönderilir.
@@ -8,7 +9,11 @@ import { clickToCall } from "@/app/actions/pbx";
 type Job = {
   id: string; orderNo: number; status: string; customer: string; phone: string | null; address: string; lat: number | null; lng: number | null;
   service: string; items: string[]; description: string | null; due: number; saleDue?: number; saleNo?: number | null; target: string | null; photos: number; partnerJob: boolean; scheduledAt: string | null;
+  priority?: string; requestType?: string; appointmentAt?: string | null; appointmentEnd?: string | null; startedAt?: string | null; fault?: string | null; device?: string | null;
 };
+const PRIO: Record<string, string> = { ACIL: "Acil", YUKSEK: "Yüksek öncelik", DUSUK: "Düşük öncelik" };
+const START_KEY = "saha.basla.v1";
+const hm = (iso: string) => new Date(iso).toLocaleTimeString("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit" });
 type QItem = {
   qid: string; jobId: string; orderNo: number; customer: string; createdAt: string; state: "pending" | "failed"; error?: string;
   fields: Record<string, string>; photos: Blob[];
@@ -49,7 +54,11 @@ function getPos(): Promise<GeolocationPosition | null> {
   });
 }
 
-export function SahaApp({ pbx = false }: { pbx?: boolean }) {
+export function SahaApp({ pbx = false, maxPhotos = 4 }: { pbx?: boolean; maxPhotos?: number }) {
+  // "İşe başladım": internetsizken de çalışsın diye an telefonda tutulur, işi bitirince birlikte gönderilir
+  const [started, setStarted] = useState<Record<string, string>>({});
+  useEffect(() => { try { setStarted(JSON.parse(localStorage.getItem(START_KEY) || "{}")); } catch { /* bozuk kayıt */ } }, []);
+  const markStart = (id: string) => { const next = { ...started, [id]: new Date().toISOString() }; setStarted(next); localStorage.setItem(START_KEY, JSON.stringify(next)); };
   const [online, setOnline] = useState(true);
   const [list, setList] = useState<{ at: string; jobs: Job[] } | null>(null);
   const [queue, setQueue] = useState<QItem[]>([]);
@@ -93,6 +102,7 @@ export function SahaApp({ pbx = false }: { pbx?: boolean }) {
         const r = await send(it);
         if (r === "ok") {
           await qDel(it.qid);
+          try { const m = JSON.parse(localStorage.getItem(START_KEY) || "{}"); delete m[it.jobId]; localStorage.setItem(START_KEY, JSON.stringify(m)); } catch { /* */ }
           setList((l) => { const n = l ? { ...l, jobs: l.jobs.filter((j) => j.id !== it.jobId) } : l; if (n) try { localStorage.setItem(LIST_KEY, JSON.stringify(n)); } catch { /* */ } return n; });
           say(`#${it.orderNo} ${it.customer} gönderildi`);
         } else if (r === "retry") break;
@@ -128,9 +138,13 @@ export function SahaApp({ pbx = false }: { pbx?: boolean }) {
     if (rest > 0.009 && !job.partnerJob && !rm) return say(`Kalan ${tl(rest)} için ödeme şeklini seçin`);
     const photos = (f.getAll("photo") as File[]).filter((x) => x && x.size > 0);
     if (job.photos + photos.length < 1) return say("İşi bitirmek için en az 1 fotoğraf çekin veya seçin");
-    if (job.photos + photos.length > 4) return say("En fazla 4 fotoğraf eklenebilir");
+    if (job.photos + photos.length > maxPhotos) return say(`En fazla ${maxPhotos} fotoğraf eklenebilir`);
+    const sig = String(f.get("signature") || "");
+    if (sig && String(f.get("signedName") || "").trim().length < 2) return say("İmzalayanın adını yazın");
     setBusy(true);
-    const fields: Record<string, string> = { id: job.id, collectedAmount: String(cash), remainderMethod: rm, closeNote: String(f.get("closeNote") || ""), photoType: String(f.get("photoType") || "OTHER") };
+    const fields: Record<string, string> = { id: job.id, collectedAmount: String(cash), remainderMethod: rm, closeNote: String(f.get("closeNote") || ""), photoType: String(f.get("photoType") || "OTHER"), diagnosis: String(f.get("diagnosis") || "") };
+    if (sig) Object.assign(fields, { signature: sig, signedName: String(f.get("signedName")).trim() });
+    if (started[job.id] && !job.startedAt) fields.startedAt = started[job.id];
     if (f.get("saveToCustomer") === "on") {
       const p = await getPos();
       if (p) Object.assign(fields, { gpsLat: String(p.coords.latitude), gpsLng: String(p.coords.longitude), gpsAccuracy: String(Math.round(p.coords.accuracy)), saveToCustomer: "on" });
@@ -165,7 +179,10 @@ export function SahaApp({ pbx = false }: { pbx?: boolean }) {
         <div key={j?.id ?? q!.qid} className="card saha-job">
           {j ? (
             <>
-              <div className="row-between"><b>{j.customer}</b><span className="small">#{j.orderNo}</span></div>
+              <div className="row-between"><b>{j.customer}</b><span className="small">{j.priority && PRIO[j.priority] ? <span className={`badge ${j.priority === "ACIL" ? "b-CANCELLED" : "b-POSTPONED"}`}>{PRIO[j.priority]}</span> : null} #{j.orderNo}</span></div>
+              {j.appointmentAt ? <div className="small"><b>Randevu:</b> {when(j.appointmentAt)}{j.appointmentEnd ? `–${hm(j.appointmentEnd)}` : ""}</div> : null}
+              {j.device ? <div className="small">Cihaz: {j.device}</div> : null}
+              {j.fault ? <div className="small">Bildirilen arıza: {j.fault}</div> : null}
               <div className="small">{j.service}{j.scheduledAt ? ` · Planlanan ${new Date(j.scheduledAt).toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" })}` : ""}{j.status === "POSTPONED" ? " · Ertelendi" : ""}</div>
               <div className="small">{j.address}</div>
               {j.target ? <div className="small"><b>Nakil, yeni adres:</b> {j.target}</div> : null}
@@ -192,6 +209,7 @@ export function SahaApp({ pbx = false }: { pbx?: boolean }) {
                 {j.phone ? <a className="btn sm" href={`tel:0${j.phone}`}>Ara</a> : null}
                 {pbx && online && j.phone ? <form action={clickToCall} style={{ display: "inline" }}><input type="hidden" name="number" value={j.phone} /><input type="hidden" name="workOrderId" value={j.id} /><button className="sm">Santralden ara</button></form> : null}
                 <a className="btn sm" href={navUrl(j)} target="_blank" rel="noreferrer">Yol tarifi</a>
+                {j.startedAt || started[j.id] ? <span className="small muted">Başladı {hm((j.startedAt || started[j.id])!)}</span> : <button className="sm" onClick={() => markStart(j.id)}>İşe başladım</button>}
                 <button className="sm primary" onClick={() => setOpen(open === j.id ? null : j.id)}>İŞİ BİTİR</button>
               </div>
               {open === j.id ? (
@@ -200,9 +218,11 @@ export function SahaApp({ pbx = false }: { pbx?: boolean }) {
                   {j.partnerJob ? <p className="small muted wide">Kalan tutarı partner tahsil eder.</p> : (
                     <label className="f">Kalan ödeme<select name="remainderMethod" defaultValue=""><option value="">Kalan yok</option><option value="TRANSFER">Havale</option><option value="CARD">Kredi kartı</option><option value="OPEN">Açık hesap</option></select></label>
                   )}
-                  <label className="f">Fotoğraf türü<select name="photoType" defaultValue="INSTALL"><option value="INSTALL">Kurulum</option><option value="MOUNT">Montaj</option><option value="FILTER">Filtre değişimi</option><option value="OTHER">Diğer</option></select></label>
+                  <label className="f">Fotoğraf türü<select name="photoType" defaultValue="INSTALL"><option value="BEFORE">İşlem öncesi</option><option value="AFTER">İşlem sonrası</option><option value="INSTALL">Kurulum</option><option value="MOUNT">Montaj</option><option value="FILTER">Filtre değişimi</option><option value="OTHER">Diğer</option></select></label>
                   <label className="f">Fotoğraf {j.photos ? `(işte ${j.photos} fotoğraf var)` : "(zorunlu)"}<input name="photo" type="file" accept="image/*" multiple required={!j.photos} /></label>
+                  <label className="f wide">Arıza tespiti<textarea name="diagnosis" rows={2} placeholder="Ne buldunuz?" /></label>
                   <label className="f wide">Not<textarea name="closeNote" rows={2} /></label>
+                  <div className="wide"><div className="small"><b>Müşteri imzası</b> (isteğe bağlı)</div><SignaturePad /><label className="f">İmzalayan ad soyad<input name="signedName" /></label></div>
                   <label className="f wide"><span><input type="checkbox" name="saveToCustomer" defaultChecked /> Müşterinin yanındayım, konumunu kaydet</span></label>
                   <div className="wide"><button className="primary" disabled={busy}>{online ? "İŞİ BİTİR" : "Kaydet (internet gelince gönderilir)"}</button></div>
                 </form>

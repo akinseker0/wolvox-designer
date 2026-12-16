@@ -2,7 +2,7 @@ import Link from "next/link";
 import { requirePerm, can } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { dt, qty, tl } from "@/lib/format";
-import { MOVE_KIND, moveSources, stockRefs } from "@/lib/stockView";
+import { MOVE_KIND, moveKindLabel, moveSources, stockRefs } from "@/lib/stockView";
 import { movementWhere, type MoveFilter } from "@/lib/stockQuery";
 import { PageHead, Card, Table, Empty, SubTabs, stockTabs } from "@/components/ui";
 import { Submit } from "@/components/client";
@@ -37,7 +37,7 @@ export default async function Hareketler({ searchParams }: { searchParams: Promi
         <form className="inline" action="/stok/hareketler" style={{ marginBottom: 8 }}>
           <input name="q" defaultValue={sp.q} placeholder="Ürün, kod, açıklama..." />
           <select name="depo" defaultValue={sp.depo ?? ""}><option value="">Tüm depolar</option>{refs.warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select>
-          <select name="islem" defaultValue={sp.islem ?? ""}><option value="">Tüm işlemler</option>{Object.entries(MOVE_KIND).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+          <select name="islem" defaultValue={sp.islem ?? ""}><option value="">Tüm işlemler</option>{Object.entries(MOVE_KIND).map(([k, v]) => <option key={k} value={k}>{v}</option>)}<option value="FIRE">Fire</option><option value="HURDA">Hurda</option></select>
           <label className="f">Başlangıç<input type="date" name="bas" defaultValue={sp.bas} /></label>
           <label className="f">Bitiş<input type="date" name="bit" defaultValue={sp.bit} /></label>
           <button>Göster</button>
@@ -48,7 +48,7 @@ export default async function Hareketler({ searchParams }: { searchParams: Promi
               const ref = src(m);
               return (
                 <tr key={m.id}>
-                  <td>{dt(m.createdAt)}</td><td>{MOVE_KIND[m.kind]}</td>
+                  <td>{dt(m.createdAt)}</td><td>{moveKindLabel(m)}</td>
                   <td><Link href={`/urunler?id=${m.productId}`}>{m.product.name}</Link></td>
                   <td className="r">{qty(m.quantity)}</td><td className="r">{m.unitCost != null ? tl(m.unitCost) : ""}</td><td className="r">{m.amount != null ? tl(m.amount) : ""}</td><td>{m.warehouse.name}</td><td>{refs.ownerName(m.owner, m.ownerPartnerId)}</td>
                   <td className="small">{ref ? <Link href={ref.href}>{ref.label}</Link> : null} {m.note}</td>

@@ -4,12 +4,14 @@ import { requirePerm, can } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { d, isoDate, tl } from "@/lib/format";
 import { getSetting } from "@/lib/settings";
-import { filterWhere, LISTS, technicians, visibleWhere, type WoFilter } from "@/lib/wo";
+import { filterWhere, lateWhere, LISTS, technicians, visibleWhere, type WoFilter } from "@/lib/wo";
+import { PRIORITY, PRIORITY_BADGE, REQUEST_TYPE } from "@/lib/service-core";
 import { PageHead, Badge, WoBadge, INVOICE_FLAG } from "@/components/ui";
 import { AutoSubmitDate, SelectAll, Submit, RememberWoList } from "@/components/client";
 import { assignWorkOrder, bulkAssignWorkOrders, rescheduleWorkOrder, setInvoiceRequired } from "@/app/actions/workorders";
 
 const PAGE = 100;
+const hm = (x: Date) => new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).format(x);
 
 export async function WoList({ listKey, searchParams }: { listKey: string; searchParams: Promise<WoFilter & { sayfa?: string }> }) {
   const u = await requirePerm("workorders.viewAll", "workorders.own");
@@ -19,22 +21,27 @@ export async function WoList({ listKey, searchParams }: { listKey: string; searc
   const page = Math.max(1, Number(f.sayfa) || 1);
   const vis = visibleWhere(u);
   const fw = filterWhere(f);
-  const where = { AND: [vis, fw, list.statuses ? { status: { in: list.statuses } } : {}] };
-  const [rows, count, counts, techs, services, partners, districts, company] = await Promise.all([
+  const where = { AND: [vis, fw, list.statuses ? { status: { in: list.statuses } } : {}, list.late ? lateWhere() : {}] };
+  const order = f.sira === "oncelik" ? [{ priority: "asc" as const }, { scheduledAt: "asc" as const }]
+    : f.sira === "randevu" ? [{ appointmentAt: "asc" as const }, { scheduledAt: "asc" as const }]
+    : listKey === "atanan" || listKey === "merkez" || listKey === "ertelenen" || listKey === "geciken" ? [{ scheduledAt: "asc" as const }] : [{ createdAt: "desc" as const }];
+  const [rows, rawCount, counts, lateCount, techs, services, partners, districts, company] = await Promise.all([
     db.workOrder.findMany({
       where, take: PAGE, skip: (page - 1) * PAGE,
-      orderBy: listKey === "atanan" || listKey === "merkez" || listKey === "ertelenen" ? [{ scheduledAt: "asc" }] : [{ createdAt: "desc" }],
+      orderBy: order,
       include: { customer: { select: { id: true, name: true, phone: true } }, service: { select: { name: true, needsTargetAddress: true } }, address: { select: { district: true } }, partner: { select: { name: true } }, technician: { select: { id: true, name: true } } },
     }),
     db.workOrder.count({ where }),
     db.workOrder.groupBy({ by: ["status"], where: { AND: [vis, fw] }, _count: true }),
+    db.workOrder.count({ where: { AND: [vis, fw, lateWhere()] } }),
     technicians(),
     db.service.findMany({ where: { active: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
     db.partner.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
     db.customerAddress.findMany({ where: { deletedAt: null }, distinct: ["district"], select: { district: true }, orderBy: { district: "asc" } }),
     getSetting<string>("companyName", "Firma"),
   ]);
-  const cnt = (k: string) => (k === "tum" ? counts.reduce((s, c) => s + c._count, 0) : counts.filter((c) => LISTS[k].statuses!.includes(c.status)).reduce((s, c) => s + c._count, 0));
+  const count = rawCount;
+  const cnt = (k: string) => (k === "geciken" ? lateCount : k === "tum" ? counts.reduce((s, c) => s + c._count, 0) : counts.filter((c) => LISTS[k].statuses!.includes(c.status)).reduce((s, c) => s + c._count, 0));
   const qs = new URLSearchParams(Object.entries(f).filter(([k, v]) => v && k !== "sayfa") as [string, string][]).toString();
   const assign = can(u, "workorders.assign");
   const plan = can(u, "workorders.edit", "workorders.assign");
@@ -47,6 +54,7 @@ export async function WoList({ listKey, searchParams }: { listKey: string; searc
       <RememberWoList />
       <PageHead title="İş emirleri" sub={list.title}>
         <Link className="btn" href={`/is-emirleri/harita${qs ? "?" + qs : ""}`}>Harita</Link>
+        <Link className="btn" href={`/is-emirleri/takvim${qs ? "?" + qs : ""}`}>Takvim</Link>
         {can(u, "workorders.create") ? <Link className="btn" href="/is-emirleri/toplu">Toplu ekle (Excel)</Link> : null}
         {can(u, "workorders.export") ? <a className="btn" href={`/is-emirleri/disa-aktar?liste=${listKey}${qs ? "&" + qs : ""}`}>Excel ({count})</a> : null}
         {can(u, "workorders.create") ? <Link className="btn primary" href="/is-emirleri/yeni">Yeni iş emri</Link> : null}
@@ -57,12 +65,15 @@ export async function WoList({ listKey, searchParams }: { listKey: string; searc
         ))}
       </div>
       <form className="card inline" method="get">
-        <select name="tarih" defaultValue={f.tarih ?? ""}><option value="">Tarih: hepsi</option><option value="kayit">Kayıt tarihi</option><option value="plan">Planlanan teslim</option></select>
+        <select name="tarih" defaultValue={f.tarih ?? ""}><option value="">Tarih: hepsi</option><option value="kayit">Kayıt tarihi</option><option value="plan">Planlanan teslim</option><option value="randevu">Randevu</option></select>
         <input type="date" name="bas" defaultValue={f.bas ?? ""} title="Başlangıç" />
         <input type="date" name="bit" defaultValue={f.bit ?? ""} title="Bitiş" />
         <select name="ilce" defaultValue={f.ilce ?? ""}><option value="">İlçe</option>{districts.map((x) => <option key={x.district}>{x.district}</option>)}</select>
         <select name="grup" defaultValue={f.grup ?? ""}><option value="">Müşteri grubu</option><option value="SELF">{company}</option>{partners.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
         {can(u, "workorders.viewAll") ? <select name="atanan" defaultValue={f.atanan ?? ""}><option value="">Atanan</option><option value="NONE">Atanmamış</option>{techs.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select> : null}
+        <select name="oncelik" defaultValue={f.oncelik ?? ""}><option value="">Öncelik</option>{Object.entries(PRIORITY).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+        <select name="tur" defaultValue={f.tur ?? ""}><option value="">Talep türü</option>{Object.entries(REQUEST_TYPE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+        <select name="sira" defaultValue={f.sira ?? ""}><option value="">Sıra: varsayılan</option><option value="oncelik">Önce acil olanlar</option><option value="randevu">Randevu saatine göre</option></select>
         <select name="hizmet" defaultValue={f.hizmet ?? ""}><option value="">Hizmet türü</option>{services.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
         <input name="q" defaultValue={f.q ?? ""} placeholder="Müşteri adı, tel, iş no, hizmet" style={{ minWidth: 220 }} />
         <button className="primary">Süz</button>
@@ -99,12 +110,12 @@ export async function WoList({ listKey, searchParams }: { listKey: string; searc
                   {bulk ? <td>{(assign && open) || (inv && billable) ? <input type="checkbox" name={assign && open ? "ids" : "is"} value={w.id} form="bulk" /> : null}</td> : null}
                   <td><Link href={`/is-emirleri/${w.id}`}>#{w.orderNo}</Link></td>
                   <td><Link href={`/musteriler/${w.customer.id}`}>{w.customer.name}</Link></td>
-                  <td>{w.service.name}{w.service.needsTargetAddress ? <> <Badge kind="CANCELLED">Nakil</Badge></> : null}</td>
+                  <td>{w.priority !== "NORMAL" ? <><Badge kind={PRIORITY_BADGE[w.priority] || undefined}>{PRIORITY[w.priority] ?? w.priority}</Badge> </> : null}{w.service.name}{w.requestType !== "TALEP" ? <span className="small muted"> · {REQUEST_TYPE[w.requestType] ?? ""}</span> : null}{w.service.needsTargetAddress ? <> <Badge kind="CANCELLED">Nakil</Badge></> : null}</td>
                   <td>{w.address?.district ?? "—"}</td>
                   <td>{w.partner?.name ?? company}</td>
                   <td>{plan && open ? (
                     <form action={rescheduleWorkOrder}><input type="hidden" name="id" value={w.id} /><AutoSubmitDate name="scheduledAt" defaultValue={isoDate(w.scheduledAt)} /></form>
-                  ) : d(w.scheduledAt)}</td>
+                  ) : d(w.scheduledAt)}{w.appointmentAt ? <div className="small muted">Randevu {hm(w.appointmentAt)}{w.appointmentEnd ? `–${hm(w.appointmentEnd)}` : ""}</div> : null}</td>
                   <td>{assign && open ? (
                     <form action={assignWorkOrder} className="inline">
                       <input type="hidden" name="id" value={w.id} />

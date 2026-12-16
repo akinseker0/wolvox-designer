@@ -43,7 +43,7 @@ export default async function KilavuzKonu({ params, searchParams }: { params: Pr
             {prev ? <Link href={`/ayarlar/kilavuz/${prev.slug}`}>‹ {prev.title}</Link> : <span />}
             {next ? <Link href={`/ayarlar/kilavuz/${next.slug}`}>{next.title} ›</Link> : <span />}
           </div>
-          <p className="muted small" style={{ marginTop: 12 }}>Aradığınızı bulamadınız mı? <Link href="/ayarlar/kilavuz?sor=1#sor">Sisteme sorun</Link>.</p>
+          <p className="muted small" style={{ marginTop: 12 }}>Aradığınızı bulamadınız mı? <Link href="/ayarlar/kilavuz">Kılavuzda arayın</Link>.</p>
         </div>
         <aside className="guide-toc">
           <b>Bu bölümde</b>

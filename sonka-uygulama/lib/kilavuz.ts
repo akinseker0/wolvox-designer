@@ -1,4 +1,4 @@
-// Kılavuz metinleri (17-musteri-portali-kilavuz.md): konu listesi, arama, konu sayfaları ve "Sisteme sor"un okuduğu tek kaynak.
+// Kılavuz metinleri (17-musteri-portali-kilavuz.md): konu listesi, arama, konu sayfaları.
 // perms: biri yeterli, boş = herkes. routes: bu konunun anlattığı sayfaların yol önekleri (kitap simgesi ?sayfa= ile eşler).
 // Satır biçimi: "- " madde, "1. " adım, gerisi paragraf.
 export type GuideSection = { id: string; title: string; text: string[] };
@@ -44,7 +44,7 @@ export const GUIDE: GuideTopic[] = [
     ],
   },
   {
-    slug: "musteriler", title: "Müşteriler", summary: "Müşteri arama, kayıt, kart, adresler, cihazlar ve harita", perms: ["customers.view"], routes: ["/musteriler"],
+    slug: "musteriler", title: "Müşteriler", summary: "Müşteri arama, kayıt, kart, adresler, cihazlar ve harita", perms: ["customers.view"], routes: ["/musteriler", "/musteriler/cihazlar"],
     sections: [
       { id: "arama", title: "Müşteri bulma", text: [
         "Müşteriler > Müşteriler sayfasında ad, telefon ya da adresle arayın; süzgeçlerle daraltın. Sonuçları Excel'e aktarabilirsiniz.",
@@ -60,6 +60,12 @@ export const GUIDE: GuideTopic[] = [
         "- Not ekle ile görüşme notu bırakın; not işlem geçmişine de düşer.",
         "- Adreslerden birini \"Ana adres\" yapabilir, haritada iğneyi elle düzeltebilirsiniz. \"Adresten bul\" konumu yeniden arar.",
         "- Cihaz eklerken seri no boş bırakılırsa otomatik verilir.",
+      ] },
+      { id: "cihaz", title: "Cihaz kartı ve filtre takibi", text: [
+        "Müşteri kartındaki Cihazlar kutusundan cihaz eklenir: tür (cihaz ya da su arıtma sistemi), marka, model, seri no, kurulum tarihi ve garanti süresi. 'Kartı aç' işaretliyse kayıttan sonra cihaz kartı açılır.",
+        "Cihaz kartında kapasite, özellikler, devreye alma tarihi, garanti başlangıcı ve bitişi, bakım periyodu, kurulu olduğu adres ve belgeler tutulur. Servis ve arıza geçmişi, bakım hatırlatmaları ve sözleşmeler kartta listelenir.",
+        "Parçalar (filtreler): her parçanın değişim periyodu ve son değişim tarihi girilir, sonraki değişim tarihi hesaplanır. 'Bugün değiştirildi' ile tarih ilerler. Üründe reçete varsa 'Ürün reçetesindeki parçaları ekle' tek seferde ekler. İşte o parçanın ürünü kullanılınca değişim tarihi kendiliğinden güncellenir.",
+        "Müşteriler > Cihaz ve garanti takibi: garantisi bitecek (ya da bitmiş) cihazlar ve değişimi yaklaşan filtreler, gün aralığıyla. Excel'e aktarılabilir.",
       ] },
       { id: "harita", title: "Müşteri haritası", text: [
         "Müşteriler > Müşteri haritası konumu bulunan müşterileri OpenStreetMap haritasında gösterir.",
@@ -105,6 +111,19 @@ export const GUIDE: GuideTopic[] = [
       { id: "atama", title: "Atama ve toplu işlemler", text: [
         "Listede satırdan plan tarihi ve teknisyen atanır. Birden çok iş seçip toplu atayabilir ya da merkeze alabilirsiniz. Atanan teknisyene telefonuna bildirim gider.",
       ] },
+      { id: "servis", title: "Talep türü, öncelik, randevu ve garanti", text: [
+        "Yeni iş emrinde talep türü (servis talebi, arıza, şikâyet, bakım, kurulum), öncelik (düşük, normal, yüksek, acil), randevu başlangıcı ve bitiş saati, bakım sözleşmesi ve garanti girilir. Randevu girilirse planlanan gün randevunun günü olur.",
+        "Cihaz seçilince garantisi devam ediyorsa yanında 'garantili' yazar. Müşteri kartından ya da cihaz kartından 'Arıza kaydı aç' / 'Bakım işi aç' ile cihaz ve tür dolu gelir.",
+        "İş Emirleri > Geciken: planlanan günü ya da randevusu geçmiş, açık işler.",
+        "İş ekranında 'İşe başla' başlama saatini yazar; iş bitince süre görünür. 'Tespit' kutusuna arızanın teşhisi yazılır, servis formunda çıkar.",
+      ] },
+      { id: "imza", title: "Müşteri imzası ve servis formu", text: [
+        "İş ekranındaki 'Müşteri imzası' kutusunda müşteri parmağıyla ya da fareyle imzalar, adı yazılır. İmza servis formunda ve PDF'te çıkar; yanlışsa silinip yeniden alınabilir.",
+        "'Servis formunu paylaş' kutusundan PDF indirilir ya da müşteriye WhatsApp ile 30 gün geçerli bir bağlantı gönderilir. Gönderimler kutunun altında listelenir.",
+        "Kalemler türüne göre (parça, işçilik, ulaşım, diğer) ara toplamla gösterilir. Hizmetin türü Ürünler > Hizmetler'de seçilir; hazır 'İşçilik' ve 'Ulaşım' hizmetleri vardır.",
+        "Garantili: kalemin yanındaki düğmeyle kalem garanti kapsamına alınır, müşteriye 0 TL yazılır, liste fiyatı saklanır; maliyeti Kâr / Zarar'da gider olarak düşülür.",
+        "İş başına en çok fotoğraf sayısı (önce / sonra) Ayarlar > Genel'den değiştirilir.",
+      ] },
       { id: "kalemler", title: "Kalemler ve stok", text: [
         "İşe eklenen ürün teknisyenin araç deposundan düşer. Teknisyen değişirse ürün eskisine döner, yenisinden düşer; kalem silinirse depoya geri girer.",
       ] },
@@ -145,16 +164,61 @@ export const GUIDE: GuideTopic[] = [
     ],
   },
   {
-    slug: "teklifler", title: "Teklifler", summary: "Teklif hazırlama, PDF ve durumlar", perms: ["quotes.manage"], routes: ["/teklifler"],
+    slug: "teklifler", title: "Teklif ve sipariş", summary: "Teklif, revizyon, fiyat listesi, satış siparişi, avans ve faturaya aktarma", perms: ["quotes.manage", "orders.manage", "pricelists.manage"], routes: ["/teklifler", "/siparisler", "/urunler/fiyat-listeleri"],
     sections: [
       { id: "yeni", title: "Teklif hazırlama", text: [
-        "1. Teklifler > Yeni teklif. Kayıtlı müşteriyi arayın ya da bilgileri elle yazın.",
-        "2. Konu ve geçerlilik tarihini girin, KDV dahil ya da hariç seçin.",
-        "3. Kayıtlı ürün ekleyin ya da satırı elle yazın; satır indirimi ve genel indirim girilebilir.",
-        "4. Kaydedin. PDF indir ile logolu teklif dosyası alınır.",
+        "1. Teklif ve Sipariş > Yeni teklif. Kayıtlı müşteriyi arayın ya da bilgileri elle yazın. Kayıtlı bir şablonla ya da eski bir teklifin kopyasıyla da başlayabilirsiniz.",
+        "2. Para birimini (TL, USD, EUR, GBP), geçerlilik tarihini, ödeme, teslim ve garanti şartlarını girin. Şartların varsayılanı Ayarlar > Genel'den gelir.",
+        "3. Ürün eklerken fiyat müşterinin fiyat listesinden gelir; liste yoksa ürün kartındaki fiyat ve satış iskontosu kullanılır.",
+        "4. Kaydedin. PDF'te istenirse ürün resimleri de görünür.",
       ] },
-      { id: "durum", title: "Durumlar", text: [
-        "Taslak, Gönderildi, Kabul edildi, Reddedildi. Teklif fiyatı ürün kartını değiştirmez.",
+      { id: "durum", title: "Durumlar ve revizyon", text: [
+        "Taslak, Gönderildi, Kabul edildi, Reddedildi. Reddedilen teklifte red nedeni yazılır. Teklif fiyatı ürün kartını değiştirmez.",
+        "Revizyon oluştur: aynı teklif numarasıyla R1, R2 diye yeni sürüm açılır; eski sürüm salt okunur kalır ve listede 'Eski revizyonlar' seçeneğiyle görünür.",
+        "Liste görünümleri: Açık, Süresi geçmiş, Onaylı, Reddedilen, Onaylı ama siparişe dönmemiş.",
+      ] },
+      { id: "gonder", title: "Gönderme", text: [
+        "WhatsApp ile gönder: telefon ve mesaj yazılır, belgenin indirme bağlantısıyla WhatsApp açılır, gönderim kaydı tutulur.",
+        "E-posta gönderimi için e-posta entegrasyonu gerekir; tanımlı değilse gönderilmez ve kayıt düşülür.",
+      ] },
+      { id: "fiyat-listesi", title: "Fiyat listeleri", text: [
+        "Ürünler > Fiyat listeleri. Liste genel, bir müşteri grubuna (partnere), müşteriye atanabilir ya da tek bir müşteriye özel olabilir. Başlangıç ve bitiş tarihi verilebilir.",
+        "Toplu doldur: kategori seçip ürün kartı fiyatına yüzde artış ya da indirim uygulanır.",
+        "Öncelik: müşteriye özel liste, müşteriye atanan liste, grup listesi, genel liste, ürün kartı.",
+      ] },
+      { id: "siparis", title: "Satış siparişi", text: [
+        "1. Kabul edilen teklifte 'Siparişe dönüştür' ya da Teklif ve Sipariş > Yeni sipariş.",
+        "2. Teslim tarihi, depo ve sevk adresi girilir. Kaydedince ürünler depoda ayrılır (rezervasyon).",
+        "3. Avans: sipariş ekranından tahsilat girilir, müşterinin carisine sipariş bağlantısıyla işlenir.",
+        "4. Fatura oluştur: kalan miktarlar faturaya gelir, parça parça faturalanabilir. Fatura kesilince sipariş Kısmi ya da Tamamlandı olur; fatura iptal edilirse miktarlar geri döner.",
+        "5. Üret: reçetesi olan satırdan üretim emri açılır ve siparişe bağlanır.",
+        "6. Kalan miktar satır bazında ya da tümüyle nedenle iptal edilebilir. Geciken siparişler ayrı sekmede listelenir.",
+        "7. İrsaliye kes: malı önce irsaliyeyle göndermek isterseniz sipariş ekranındaki düğmeyi kullanın. İrsaliyeyle giden miktarın faturası sonra irsaliyeden kesilir.",
+      ] },
+    ],
+  },
+  {
+    slug: "irsaliye", title: "İrsaliye ve sevkiyat", summary: "Satış, alış, iade ve depolar arası irsaliye, kısmi sevk, teslim kaydı, irsaliyeden fatura", perms: ["waybills.manage"], routes: ["/irsaliye", "/irsaliye/araclar"],
+    sections: [
+      { id: "kes", title: "İrsaliye kesme", text: [
+        "1. İrsaliye ve Sevkiyat > Yeni satış irsaliyesi (ya da alış, iade, depolar arası sevk). Cariyi seçin, depoyu ve satırları girin.",
+        "2. Siparişten: Sevk bekleyen siparişler sekmesinde 'İrsaliye kes'. Satırlar siparişin sevk edilmemiş kalanıyla gelir; göndermeyeceğiniz satırı 0 yapın. Kısmi sevk böyle yapılır.",
+        "3. Projeden: proje ekranında 'Sevk irsaliyesi'. Projede kullanılan ürünler belge olarak listelenir; stok projede düştüğü için irsaliye stoğa dokunmaz.",
+        "4. Kesince stok hemen hareket eder: satış ve alış iadesi depodan düşer, alış ve satış iadesi depoya girer, depolar arası sevk bir depodan çıkıp ötekine girer. Seri ya da lot takipli üründe numaralar yazılır.",
+        "5. Kesilen irsaliyenin satırları değişmez. Yanlışsa nedeniyle iptal edin; stok ve sipariş miktarları geri döner, sonra yeniden kesin.",
+      ] },
+      { id: "sevk", title: "Sevk bilgisi ve teslim", text: [
+        "Teslimat türü (kendi aracımız, kargo, nakliyeci, müşteri teslim aldı), plaka, dorse, sürücü, kargo firması ve takip numarası girilir. Kayıtlı araç seçilirse plaka ve sürücü araçtan dolar; araçlar İrsaliye ve Sevkiyat > Araçlar'da tutulur.",
+        "Teslim edildi: teslim tarihi ve teslim alan kişi yazılır, imzalı irsaliyenin fotoğrafı eklenebilir. Teslim bekleyenler ve teslim edilenler ayrı sekmelerdedir.",
+        "WhatsApp ile bildir: müşteriye malın yola çıktığı, kargo takip numarası ya da araç bilgisiyle yazılır.",
+      ] },
+      { id: "fatura", title: "İrsaliyeden fatura", text: [
+        "İrsaliye ekranında 'Fatura oluştur' ya da Faturalanmamış sekmesinde aynı carinin aynı türden irsaliyelerini işaretleyip 'Seçilenlerden fatura'.",
+        "Satış irsaliyesi satış faturasına, satış iadesi iade faturasına, alış irsaliyesi alış faturasına, alış iadesi alış iade faturasına aktarılır. Faturalanmış miktar irsaliyede görünür; parça parça faturalanabilir.",
+        "İrsaliyeden gelen satırlar stoğu tekrar hareket ettirmez. Faturası kesilmiş irsaliye iptal edilmez; önce faturayı iptal edin.",
+      ] },
+      { id: "e-irsaliye", title: "e-İrsaliye", text: [
+        "e-İrsaliye alanları hazırdır. Canlı gönderim entegratör hesabı bağlanınca açılacak; şimdilik 'e-İrsaliye (deneme)' resmi olmayan bir deneme numarası verir.",
       ] },
     ],
   },
@@ -217,16 +281,33 @@ export const GUIDE: GuideTopic[] = [
     ],
   },
   {
-    slug: "projeler", title: "Projeler", summary: "Proje kalemleri, tahsilat ve kâr", perms: ["projects.manage"], routes: ["/projeler"],
+    slug: "projeler", title: "Projeler", summary: "Proje kalemleri, bütçe, aşama, hakediş, tahsilat ve kâr", perms: ["projects.manage"], routes: ["/projeler"],
     sections: [
       { id: "yeni", title: "Proje açma", text: [
-        "Projeler > Yeni proje: ana müşteri, proje adı, başlangıç ve bitiş tarihi girilir.",
+        "Projeler > Yeni proje: ana müşteri, proje adı, kodu (boşsa sıradaki PRJ numarası), sorumlu, sözleşme bedeli, başlangıç ve bitiş tarihi girilir.",
       ] },
       { id: "kalem", title: "Kalemler", text: [
-        "- Satılan ürün: seçilen depodan düşer, gelir yazılır.",
-        "- Kullanılan ürün: ücretsiz, stoktan düşer.",
-        "- İşçilik, masraf ve taşeron: gider olarak yazılır.",
-        "Kâr = gelir − gider; kalan alacak = gelir − tahsilat.",
+        "- Satılan ürün: seçilen depodan düşer, gelir yazılır. Projeye ayrılmış stok varsa önce ondan düşer.",
+        "- Kullanılan ürün: ücretsiz, stoktan düşer; alış fiyatı malzeme gideri olur.",
+        "- İşçilik geliri: müşteriye yazılan işçilik.",
+        "- Masraf ve taşeron: gider olarak yazılır; türü (işçilik, montaj, nakliye, malzeme, diğer) seçilir.",
+        "Her kalem bir aşamaya bağlanabilir. Kâr = gelir − gider; kalan alacak = gelir − tahsilat.",
+      ] },
+      { id: "butce", title: "Bütçe ve aşamalar", text: [
+        "Bütçe kartında gider türü başına planlanan tutar girilir; gerçekleşen gider ve fark yan yana görünür.",
+        "Aşamalar (keşif, malzeme, montaj, devreye alma gibi) plan ve gerçek tarihleriyle, durum ve tamamlanma yüzdesiyle tutulur. Aşama tamamlandı yapılınca yüzde 100 olur.",
+      ] },
+      { id: "hakedis", title: "Hakediş, avans ve tahsilat", text: [
+        "Hakediş: dönemde yapılan iş (tutar ya da sözleşmenin yüzdesi), avans mahsubu, teminat ve diğer kesinti girilir; net tutar hesaplanır. Taslak hakediş onaylanınca faturası kesilebilir.",
+        "Hakediş cariye yazmaz; müşterinin borcu proje kalemlerinden doğar. Tahsilat türü avans, hakediş ya da diğer seçilir; avans bakiyesi = alınan avans − onaylı hakedişlerdeki mahsup.",
+      ] },
+      { id: "belge", title: "Projeden fatura ve bağlı belgeler", text: [
+        "\"Fatura kes\" faturalanmamış ürün ve işçilik kalemlerini satış faturasına getirir; hakedişte \"Fatura kes\" hakediş net tutarını getirir. Bu satırlar cariye ikinci kez yazılmaz ve stoğu tekrar düşmez. Faturalanmış kalem silinemez.",
+        "Teklif, satış siparişi, üretim fişi, satın alma siparişi ve masraf faturası projeye bağlanabilir; hepsi proje sayfasındaki \"Bağlı belgeler\"de listelenir. Projeye bağlanan masraf faturaları ve gelir-gider defterindeki proje giderleri maliyete eklenir.",
+        "Proje tamamlandı ya da iptal yapılınca projeye ayrılıp kullanılmayan stok serbest kalır. Proje dokümanları (sözleşme, çizim, fotoğraf) sayfanın altından yüklenir.",
+      ] },
+      { id: "rapor", title: "Proje raporu", text: [
+        "Projeler > Proje raporu: her projenin gider türüne göre maliyeti, bütçe kalanı, geliri, kârı, tahsilatı, kalan alacağı ve avans bakiyesi. Excel düğmesiyle indirilir.",
       ] },
     ],
   },
@@ -247,7 +328,7 @@ export const GUIDE: GuideTopic[] = [
     ],
   },
   {
-    slug: "periyodik-bakim", title: "Periyodik bakım", summary: "Bakım hatırlatmaları, arama ve iş emrine çevirme", perms: ["maintenance.manage"], routes: ["/periyodik-bakim"],
+    slug: "periyodik-bakim", title: "Periyodik bakım", summary: "Bakım hatırlatmaları, bakım sözleşmeleri, arama ve iş emrine çevirme", perms: ["maintenance.manage"], routes: ["/periyodik-bakim", "/periyodik-bakim/sozlesmeler"],
     sections: [
       { id: "liste", title: "Bakım listesi", text: [
         "Periyodik Bakım sayfasında gelen ve geçmiş bakımlar listelenir. Satırda tarihi değiştirebilir, WhatsApp bakım mesajı gönderebilirsiniz.",
@@ -255,6 +336,12 @@ export const GUIDE: GuideTopic[] = [
       { id: "islem", title: "Bakımı sonuçlandırma", text: [
         "Müşteri kartındaki bakım kutusundan görüşme notu, \"Tekrar ara\" görevi, iş emrine dönüştürme (iş Merkez'e düşer) ya da kapatma yapılır.",
         "Listeye SMS ile her numaraya bir mesaj gider.",
+      ] },
+      { id: "sozlesme", title: "Bakım sözleşmeleri", text: [
+        "Periyodik Bakım > Bakım sözleşmeleri > Yeni: müşteri, başlangıç ve bitiş, bakım periyodu (ay), sözleşme bedeli, hizmet, sorumlu ve teknisyen, adres ve kapsadığı cihazlar girilir. Numara BS ile başlar.",
+        "Sözleşme bedeli başlangıç tarihinde müşterinin carisine borç yazılır; iptal edilirse cari hareketi kalkar.",
+        "Sözleşme, sonraki bakım tarihi için bakım hatırlatması açar. 'Bakım işi aç' ile iş emri açılır (açık işi varken ikincisi açılmaz). İş bitince sonraki bakım tarihi periyot kadar ilerler, bitiş tarihini geçerse durur.",
+        "Durum: aktif, askıda, bitti, iptal (iptal için neden yazılır). İş açılmamış sözleşme silinebilir. Müşteri kartında Bakım sözleşmeleri kutusunda listelenir.",
       ] },
     ],
   },
@@ -320,6 +407,16 @@ export const GUIDE: GuideTopic[] = [
         "\"İşle\" ile belge no Ayarlar > Belge numaraları'ndaki AF / AI / MF sayacından verilir. Alış faturası stoklu ürünleri seçilen depoya sokar ve carinin hesabına alacak yazar; alış iade depodan çıkarır ve borç yazar; masraf faturası stoğa dokunmaz.",
         "Alış faturasında isterseniz ürün kartındaki alış fiyatı faturadaki indirimli fiyatla güncellenir. İptal, stok hareketlerini ters kayıtla geri alır ve cari satırını siler.",
       ] },
+      { id: "satinalma", title: "Satın alma siparişi", text: [
+        "Fatura > Satın alma siparişleri > Yeni: tedarikçi, depo, teslim tarihi, isterseniz proje ve satırlar (KDV hariç birim fiyat) girilir; SAS sayacından numara alır. Sipariş stoğa ve cariye dokunmaz.",
+        "Gelen mal için sipariş sayfasında \"Gelen malın alış faturası\" açılır; faturada kalan miktarlar gelir. Fatura işlenince siparişin teslim alınan miktarı artar, durum Kısmi ya da Tamamlandı olur; fatura iptal edilirse geri düşer.",
+        "Hiç mal gelmemiş sipariş düzenlenebilir ya da iptal edilebilir; kısmen gelmiş sipariş \"Kapat\" ile kalanı beklemeden tamamlanır.",
+      ] },
+      { id: "tasarim", title: "Fatura tasarımı", text: [
+        "Ayarlar > Fatura tasarımı'nda şablon (klasik, çizgili tablo, sade), yazı boyutu, renk, logonun yeri ve boyutu, başlık ve firma bilgisinin altına not seçilir. Sağdaki önizleme kaydetmeden yenilenir; örnek, dövizli örnek ya da son kesilen faturayla bakılabilir.",
+        "Tablodaki sıra no, ürün kodu, indirim, KDV oranı ve KDV tutarı sütunları; belge no, tip, ETTN, döviz kuru, son ödeme tarihi, \"Yalnız …\" satırı, not, banka hesapları ve teslim eden / teslim alan imza alanı ayrı ayrı açılıp kapanır. Tasarım faturanın PDF'ine ve yazdırma görünümüne uygulanır.",
+        "Resmi e-Fatura / e-Arşiv belgesini alıcı entegratörün şablonuyla görür. Aynı tasarımı resmi faturada kullanmak için XSLT dosyasını indirip entegratör portalına yükleyin ya da \"Kesilen faturaya bu tasarımı göm\" kutusunu işaretleyin. Bu yol entegratörle denenmedi; ilk faturayı test ortamında kesin.",
+      ] },
     ],
   },
   {
@@ -338,8 +435,56 @@ export const GUIDE: GuideTopic[] = [
       { id: "online", title: "Online tahsilat", text: [
         "Ödeme sağlayıcısı açıksa ödeme linki oluşturulur; kopyalanabilir, SMS ya da WhatsApp ile gönderilebilir. Müşteri linkte tutarı görüp kartla öder.",
       ] },
+      { id: "gelirgider", title: "Gelir / gider", text: [
+        "Kira, elektrik, yakıt, maaş gibi iş dışı giderler ve kira, faiz gibi diğer gelirler aylık listeye girilir. Kategori seçilmezse kalem adından tahmin edilir (örn. \"Ofis kirası\" Kira'ya düşer).",
+        "Her kalemde harcama tarihi, masraf merkezi, proje, şube, personel ve gider için araç seçilebilir. \"Her ay tekrarlanır\" kalemler ay başında yeni aya kendiliğinden açılır (Kategoriler sayfasından kapatılabilir) ya da \"Bu aya aktar\" ile elle aktarılır.",
+        "Kalem adına tıklayınca fiş / belge görseli eklenir ve gider bir ya da birkaç projeye oranla dağıtılır; her proje kendi payını maliyetinde görür. Toplam %100'ü geçemez.",
+      ] },
+      { id: "kategori", title: "Gelir / gider kategorileri", text: [
+        "Gelir / gider > Kategoriler: hazır gelir ve gider kategorileri gelir; ad, sıra ve etkinlik değiştirilir, yenisi eklenir. Kullanılan kategori silinmez, pasife alınır.",
+        "Masraf faturasındaki \"Gider kalemi\" bu kategorilerden seçilir; böylece masraf faturaları da raporda doğru kategoride görünür. Masraf merkezleri Ayarlar > Ödeme'de tanımlanır.",
+      ] },
+      { id: "butce", title: "Gider bütçesi", text: [
+        "Her gider kategorisine aylık bütçe girilir; yanında gerçekleşen, kalan ve kullanım yüzdesi görünür. \"Önceki aydan kopyala\" ya da \"yıl sonuna kadarki aylar\" seçeneğiyle hızlı doldurulur.",
+      ] },
       { id: "rapor", title: "Raporlar", text: [
-        "Gelir / Gider, Kâr / Zarar ve Teknisyen performansı sayfaları seçilen dönemin özetini verir.",
+        "Gelir / gider raporu: günlük (ayın günleri), aylık (yılın ayları) ya da yıllık (son 5 yıl). Kalemler ve işlenmiş masraf faturaları KDV dahil sayılır; personel kartlarındaki maaş tahakkuku, prim, fazla mesai, personel masrafı ve SGK da Personel kategorisinde gider olarak gelir.",
+        "Banka / kasa fişiyle girilen gider, banka masrafı, komisyon ve faiz, POS komisyonu, kredi faizi ve kredi kartı faiz / masrafı da rapora kendiliğinden girer. Aynı gideri gelir-gider listesine ayrıca yazmayın: aynı ay aynı tutarda başka kayıt varsa kayıt sırasında uyarı çıkar, gerçekten ayrı bir giderse \"Ayrı bir gider, yine de kaydet\" işaretlenir. Raporda ve ay sayfasında \"Olası çift kayıt\" uyarısı görünür.",
+        "Alt tablolar kategoriye ya da masraf merkezine göre kırılır; seçilen dönem önceki dönemle (önceki ay / önceki yıl) ve gider bütçesiyle yan yana gösterilir. Excel düğmesiyle indirilir.",
+        "Kâr / Zarar ve Teknisyen performansı sayfaları iş ve satış kârını verir.",
+      ] },
+    ],
+  },
+  {
+    slug: "personel", title: "Personel", summary: "Personel kartı, maaş, avans, izin, zimmet ve personel raporu", perms: ["hr.view", "hr.manage", "hr.salary"], routes: ["/personel"],
+    sections: [
+      { id: "kart", title: "Personel kartı", text: [
+        "Personel > Yeni personel: ad, soyad, sicil no, departman, görev, şube, iletişim, acil durum kişisi, işe giriş ve çıkış tarihi, banka ve IBAN, yıllık izin hakkı.",
+        "Personel sisteme giren bir kullanıcıysa kartta kullanıcı seçilir; o zaman iş ve satış hakedişleri de kartta ve personel raporunda görünür.",
+        "İşten çıkış tarihi girilip \"Çalışıyor\" işareti kaldırılınca personel listede ayrıldı olarak görünür; geçmiş kayıtları silinmez.",
+        "Özlük belgeleri (sözleşme, kimlik fotokopisi, sağlık raporu) kartın altındaki dosyalar bölümüne eklenir.",
+      ] },
+      { id: "maas", title: "Maaş, prim ve fazla mesai", text: [
+        "Maaş bölümüne net ya da brüt maaş ve geçerlilik tarihi girilir; zam yapılınca yeni tarihli satır eklenir, eskisi geçmişte kalır. Maaşın üstüne binen SGK işveren payı ve diğer işveren maliyeti aylık tutar olarak girilirse tahakkukta ayrı bir SGK satırı yazılır.",
+        "Personel > Maaş ve ödemeler > \"maaşlarını tahakkuk et\": seçilen ay için çalışan tüm personele maaş borcu yazılır; o ay tahakkuku olanlar atlanır.",
+        "Prim, ek ödeme, personel masrafı kartta \"Hak ekle\" ile; fazla mesai saat ve saat ücretiyle girilir, tutar kendiliğinden hesaplanır.",
+      ] },
+      { id: "odeme", title: "Ödeme ve avans", text: [
+        "Ödeme ve avans kasadan ya da bankadan çıkar ve kasa hareketine personel adıyla yazılır. Kart üstündeki \"ödenecek\" maaş + hak − ödeme, \"açık avans\" verilen avans − mahsup edilen avanstır.",
+        "Avans mahsubu, verilen avansı ödenecek tutardan düşer; açık avanstan fazla mahsup yapılamaz.",
+        "Yanlış girilen ödeme ya da avans silinince kasa hareketi düzeltme kaydıyla geri alınır.",
+      ] },
+      { id: "izin", title: "İzin takibi", text: [
+        "Kartta İzinler bölümünden yıllık, mazeret, raporlu ya da ücretsiz izin girilir. Gün boş bırakılırsa hafta içi günleri sayılır.",
+        "Yıllık izin, hak + devreden izinden fazla girilemez. Personel > İzinler sayfası yıl bazında hak, kullanılan ve kalanı ve bugün izinde olanları gösterir.",
+      ] },
+      { id: "zimmet", title: "Zimmet", text: [
+        "Kartta Zimmet bölümüne personele verilen araç, telefon, alet ya da cihaz seri no ile yazılır; aynı seri no başka personelde açıkken tekrar verilemez. Geri alınınca \"İade al\" düğmesine basılır.",
+      ] },
+      { id: "rapor", title: "Personel raporu", text: [
+        "Personel > Personel raporu: seçilen ayın personel başına maaş, prim, fazla mesai, masraf, SGK ve hakediş toplamı ile bugünkü açık avans ve ödenecek bakiyeleri. Excel ile indirilir.",
+        "Maaş ve ödemeler sayfası ayın tüm personel hareketlerini (ödeme geçmişi) personel ve türe göre süzer, Excel ile indirir.",
+        "Personel maliyeti gelir / gider raporuna kendiliğinden girer; maaşı ayrıca gelir-gider listesine yazmayın, iki kez sayılır.",
       ] },
     ],
   },
@@ -382,13 +527,13 @@ export const GUIDE: GuideTopic[] = [
     ],
   },
   {
-    slug: "odeme-entegrasyon", title: "Banka, POS ve entegrasyonlar", summary: "Banka hesapları, POS, SMS, ödeme, e-posta, haritalar ve yapay zeka", perms: ["settings.bankPos", "settings.integrations"], routes: ["/ayarlar/odeme", "/ayarlar/entegrasyonlar"],
+    slug: "odeme-entegrasyon", title: "Banka, POS ve entegrasyonlar", summary: "Banka hesapları, POS, SMS, ödeme, e-posta ve haritalar", perms: ["settings.bankPos", "settings.integrations"], routes: ["/ayarlar/odeme", "/ayarlar/entegrasyonlar"],
     sections: [
       { id: "banka", title: "Banka ve POS", text: [
         "Banka hesapları ve POS cihazları burada tanımlanır. Kartla tahsilat POS'un bağlı olduğu bankaya yazılır.",
       ] },
       { id: "entegrasyon", title: "Entegrasyonlar", text: [
-        "SMS sağlayıcıları, online tahsilat, e-posta, Google Haritalar ve yapay zeka yardımcısı Entegrasyonlar sayfasından açılır. Şifre ve anahtar alanları kaydedildikten sonra gösterilmez; değiştirmek için yeniden yazın.",
+        "SMS sağlayıcıları, online tahsilat, e-posta ve Google Haritalar Entegrasyonlar sayfasından açılır. Şifre ve anahtar alanları kaydedildikten sonra gösterilmez; değiştirmek için yeniden yazın.",
         "Google Haritalar açıksa adres formlarında Google adres önerisi çıkar; harita görünümü OpenStreetMap olarak kalır.",
       ] },
     ],
@@ -477,11 +622,6 @@ export function searchGuide(topics: GuideTopic[], q: string) {
     }
   }
   return hits;
-}
-
-/** "Sisteme sor" için düz metin (yalnız verilen konular). */
-export function guideText(topics: GuideTopic[]): string {
-  return topics.map((t) => [`# ${t.title} (/ayarlar/kilavuz/${t.slug})`, ...t.sections.map((s) => `## ${s.title} (#${s.id})\n${s.text.join("\n")}`)].join("\n\n")).join("\n\n");
 }
 
 /** ?sayfa= değeri: yalnız sitedeki bir yol. */

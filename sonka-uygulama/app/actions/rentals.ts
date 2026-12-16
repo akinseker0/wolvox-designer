@@ -1,4 +1,5 @@
 "use server";
+import { installmentsOf } from "@/lib/bank-labels";
 import { withFloor } from "@/lib/numbering";
 import { notifyAssigned } from "@/lib/push";
 import type { PaymentMethod, Prisma } from "@prisma/client";
@@ -192,7 +193,7 @@ export async function collectRental(fd: FormData) {
     }
     await db.$transaction(async (tx) => {
       const target = method === "CASH" ? { cashboxId: await centerCashboxId(tx) } : await paymentTarget(tx, method, { userId: me.id, isTechnician: false, posDeviceId: optStr(fd, "posDeviceId"), bankId: optStr(fd, "bankId") });
-      const p = await tx.rentalPayment.create({ data: { contractId: c.id, amount, paidAt, method, cashboxId: target.cashboxId ?? null, bankAccountId: target.bankAccountId ?? null, posDeviceId: method === "CARD" ? optStr(fd, "posDeviceId") : null, allocations: alloc, createdById: me.id } });
+      const p = await tx.rentalPayment.create({ data: { contractId: c.id, amount, paidAt, method, cashboxId: target.cashboxId ?? null, bankAccountId: target.bankAccountId ?? null, posDeviceId: method === "CARD" ? optStr(fd, "posDeviceId") : null, installments: method === "CARD" ? installmentsOf(fd.get("installments")) : 1, allocations: alloc, createdById: me.id } });
       for (const a of alloc) {
         const i = c.installments.find((x) => x.id === a.installmentId)!;
         const paid = r2(n(i.paid) + a.amount);
