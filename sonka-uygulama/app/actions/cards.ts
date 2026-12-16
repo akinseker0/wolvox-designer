@@ -101,6 +101,39 @@ export async function payCard(fd: FormData) {
   return done("Kart borcu ödendi", back);
 }
 
+/**
+ * [MÜŞTERİ 5b.5] Kart harcamasını / iadesini ilgili alış ya da masraf faturasıyla eşleştirir.
+ * Fatura, iç belge no ya da tedarikçinin fatura numarasıyla bulunur; taksitli harcamada bütün taksitler aynı faturaya bağlanır.
+ * Boş numara bağı kaldırır. Para ve borç değişmez, yalnız eşleştirme kaydı.
+ */
+export async function linkCardInvoice(fd: FormData) {
+  const me = await requirePerm("finance.allCash");
+  const back = optStr(fd, "back") ?? undefined;
+  let msg = "Fatura bağı kaldırıldı";
+  await attempt(async () => {
+    const t = await db.cardTransaction.findUnique({ where: { id: str(fd, "id") }, include: { bankAccount: { select: { name: true } } } });
+    if (!t) throw new UserError("Kart hareketi bulunamadı");
+    if (!["HARCAMA", "IADE"].includes(t.kind)) throw new UserError("Yalnız harcama ve iade faturaya bağlanır");
+    const ref = optStr(fd, "ref")?.trim() ?? null;
+    let invoiceId: string | null = null, label = "";
+    if (ref) {
+      const found = await db.invoice.findMany({
+        where: { docType: { in: ["ALIS", "ALIS_IADE", "MASRAF"] }, status: { not: "CANCELLED" }, OR: [{ docNo: ref }, { supplierInvoiceNo: ref }, { invoiceNo: ref }] },
+        select: { id: true, docNo: true, supplierInvoiceNo: true, buyerName: true }, take: 3,
+      });
+      if (!found.length) throw new UserError(`"${ref}" numaralı alış / masraf faturası bulunamadı`);
+      if (found.length > 1) throw new UserError(`"${ref}" numarası birden çok faturada var (${found.map((f) => f.docNo ?? f.supplierInvoiceNo).join(", ")}); iç belge numarasını yazın`);
+      invoiceId = found[0].id;
+      label = found[0].docNo ?? found[0].supplierInvoiceNo ?? ref;
+      msg = `Faturaya bağlandı: ${label}`;
+    }
+    const where = t.groupNo ? { groupNo: t.groupNo } : { id: t.id };
+    await db.cardTransaction.updateMany({ where, data: { invoiceId } });
+    await audit(me, "UPDATE", "CardTransaction", { entityId: t.bankAccountId, label: `${t.bankAccount.name}: ${t.merchant ?? CARD_TX_KIND[t.kind]} ${invoiceId ? `faturaya bağlandı (${label})` : "fatura bağı kaldırıldı"}` });
+  });
+  return done(msg, back);
+}
+
 /** Hareketi geri alır. Ödemede kasaya / bankaya ters hareket yazılır; taksitli harcamada bütün taksitler ve bağlı gider kaydı silinir. */
 export async function deleteCardTransaction(fd: FormData) {
   const me = await requirePerm("finance.allCash");

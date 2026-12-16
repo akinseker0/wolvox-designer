@@ -18,20 +18,21 @@ export default async function YeniAlis({ searchParams }: { searchParams: Promise
   const sp = await searchParams;
   const tur = isPurchaseType(sp.tur) ? sp.tur : "ALIS";
   const [products, warehouses, refs, cats] = await Promise.all([
-    db.product.findMany({ where: { deletedAt: null }, select: { id: true, name: true, purchasePrice: true, vatRate: true }, orderBy: { name: "asc" } }),
+    db.product.findMany({ where: { deletedAt: null }, select: { id: true, name: true, purchasePrice: true, vatRate: true, trackMode: true, unit2Id: true, unit2Factor: true }, orderBy: { name: "asc" } }),
     db.warehouse.findMany({ where: { isActive: true, vanOwnerId: null }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
     invoiceFormRefs(["ALIS_FATURASI", "ALIS_IADE", "MASRAF_FATURASI"]),
     ledgerCategories("EXPENSE"),
   ]);
   // [MÜŞTERİ 12a.2] Gider kalemi önerileri: tanımlı gider kategorileri (Gelir / gider > Kategoriler)
   const categories = [...new Set([...cats.map((c) => c.name), "Kur farkı"])];
-  const prods = products.map((p) => ({ id: p.id, name: p.name, vatRate: p.vatRate, price: Math.round(n(p.purchasePrice ?? 0) * 100) / 100 }));
+  const unitNames = new Map((await db.unit.findMany({ select: { id: true, name: true } })).map((u) => [u.id, u.name]));
+  const prods = products.map((p) => ({ id: p.id, name: p.name, vatRate: p.vatRate, trackMode: p.trackMode, unit2: p.unit2Id ? unitNames.get(p.unit2Id) ?? null : null, unit2Factor: p.unit2Factor != null ? Number(p.unit2Factor) : null, price: Math.round(n(p.purchasePrice ?? 0) * 100) / 100 }));
   let init: PurchaseInit | null = null;
   let error: string | null = null;
   if (sp.id) {
     const d = await db.invoice.findUnique({ where: { id: sp.id } });
     if (d && d.status === "DRAFT" && d.docType && d.customerId)
-      init = { id: d.id, docType: d.docType, customerId: sp.customerId ?? d.customerId, customerName: d.buyerName ?? "", supplierInvoiceNo: d.supplierInvoiceNo ?? "", issuedAt: d.issuedAt ? isoDate(d.issuedAt) : isoDate(new Date()), dueDate: d.dueDate ? isoDate(d.dueDate) : "", note: d.note ?? "", warehouseId: d.warehouseId, lines: (Array.isArray(d.lines) ? d.lines : []) as PLine[],
+      init = { id: d.id, docType: d.docType, customerId: sp.customerId ?? d.customerId, customerName: d.buyerName ?? "", supplierInvoiceNo: d.supplierInvoiceNo ?? "", issuedAt: d.issuedAt ? isoDate(d.issuedAt) : isoDate(new Date()), dueDate: d.dueDate ? isoDate(d.dueDate) : "", installmentCount: d.installmentCount, installmentMonths: d.installmentMonths, note: d.note ?? "", warehouseId: d.warehouseId, lines: (Array.isArray(d.lines) ? d.lines : []) as PLine[],
         currency: d.currency, fxRate: d.fxRate ? n(d.fxRate) : null, discountPct: d.discountPct ? n(d.discountPct) : null, discountAmount: d.discountAmount ? n(d.discountAmount) : null, projectId: d.projectId, costCenterId: d.costCenterId, counterId: d.counterId, expenseCategory: d.expenseCategory };
     else error = "Taslak bulunamadı ya da işlenmiş.";
     if (init && sp.customerId && sp.customerId !== d?.customerId) {

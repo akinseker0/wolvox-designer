@@ -3,7 +3,7 @@ import { db } from "./db";
 import { n } from "./format";
 import { invCalc, type InvLine, type InvDiscount } from "./invoiceCalc";
 import { addressLine } from "@/components/address";
-import { remainingQty } from "./order";
+import { remainingQty, returnableQty } from "./order";
 
 /** Fatura (12-fatura.md). */
 export const INVOICE_STATUS: Record<string, string> = { DRAFT: "Taslak", SENT: "Kesildi", ERROR: "Hatalı", CANCELLED: "İptal" };
@@ -73,6 +73,22 @@ export async function issuedInvoiceFor(q: { workOrderId?: string; saleId?: strin
   if (q.externalNo) or.push({ invoiceNo: q.externalNo });
   if (!or.length) return null;
   return db.invoice.findFirst({ where: { status: "SENT", OR: or }, select: { id: true, invoiceNo: true } });
+}
+
+/** [MÜŞTERİ 8c.9] Siparişten iade faturası: faturalanmış ve henüz iade edilmemiş miktar, sipariş fiyatıyla (KDV hariç),
+ *  kaynak "SOR:<satırId>". İade edilen fatura olarak siparişin son kesilmiş faturası önerilir (değiştirilebilir). */
+export async function fromOrderReturn(orderId: string) {
+  const o = await db.salesOrder.findUnique({ where: { id: orderId }, include: { lines: { orderBy: { sort: "asc" } }, customer: { include: { addresses: { where: { isPrimary: true }, take: 1 } } } } });
+  if (!o) return { error: "Sipariş bulunamadı" as const };
+  const lines: ILine[] = o.lines.filter((l) => returnableQty(l) > 0).map((l) => ({
+    productId: l.productId, name: l.name, description: l.description, quantity: returnableQty(l), unit: l.unit, vatRate: l.vatRate, discountPct: n(l.discountPct),
+    unitPrice: o.pricesIncludeVat ? net(n(l.unitPrice), l.vatRate) : n(l.unitPrice), source: `SOR:${l.id}`,
+  }));
+  if (!lines.length) return { error: "Siparişte iade edilebilecek faturalanmış miktar yok" as const };
+  const wbLines = await db.waybillLine.findMany({ where: { salesOrderLineId: { in: o.lines.map((l) => l.id) } }, select: { id: true } });
+  const srcs = [...o.lines.map((l) => `SO:${l.id}`), ...wbLines.map((w) => `WB:${w.id}`)];
+  const invs = await db.invoice.findMany({ where: { status: "SENT", type: { not: "IADE" }, direction: "GIDEN", items: { some: { source: { in: srcs } } } }, orderBy: { issuedAt: "desc" }, select: { id: true, invoiceNo: true, docNo: true, issuedAt: true } });
+  return { order: o, customer: o.customer, lines, refs: invs };
 }
 
 /** [MÜŞTERİ 8c.3] Siparişten fatura: faturalanmamış kalan miktarlar, KDV hariç fiyatla, kaynak "SO:<satırId>".

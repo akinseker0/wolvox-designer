@@ -1,5 +1,5 @@
 import "server-only";
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { db } from "./db";
 import { n } from "./format";
 import { UserError } from "./action";
@@ -47,9 +47,15 @@ export async function applyPOInvoice(tx: Tx, lines: InvLine[], sign: 1 | -1) {
   const m = qtys(lines);
   if (!m.size) return;
   const orders = new Set<string>();
+  // Satırlar işlem bitene dek kilitlenir: aynı sipariş iki faturaya aynı anda aktarılırsa ikincisi birincinin kaydını bekler,
+  // sonra güncel miktarla kontrol edilir; kalan aşılırsa işlem geri alınır.
+  const ids = [...m.keys()].sort();
+  await tx.$queryRaw`SELECT id FROM "PurchaseOrderLine" WHERE id IN (${Prisma.join(ids)}) ORDER BY id FOR UPDATE`;
   for (const [id, q] of m) {
     const l = await tx.purchaseOrderLine.update({ where: { id }, data: { receivedQty: { increment: sign * q } } });
     if (n(l.receivedQty) < -0.0005) throw new UserError(`${l.name}: gelen miktar eksiye düşüyor`);
+    if (sign > 0 && n(l.receivedQty) > n(l.quantity) + 0.0005)
+      throw new UserError(`${l.name}: siparişte gelecek ${Math.max(0, Math.round((n(l.quantity) - n(l.receivedQty) + q) * 1000) / 1000)} kalmıştı; satır bu arada başka bir faturaya girmiş, sayfayı yenileyin`);
     orders.add(l.orderId);
   }
   for (const oid of orders) {

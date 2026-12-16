@@ -9,7 +9,17 @@ import { QUOTE_STATUS, QUOTE_BADGE } from "@/lib/quoteCalc";
 import { quoteInclude, quoteParty, totals, quoteNoText, quoteTotalTl } from "@/lib/quoteData";
 
 /** Görünüm sekmeleri (8d.4-8d.6). Eski revizyonlar varsayılan olarak gizlidir. */
-const VIEWS: Record<string, string> = { "": "Tümü", acik: "Açık", sure: "Süresi geçmiş", onay: "Onaylı", ret: "Reddedilen", donmemis: "Onaylı, siparişe dönmemiş" };
+const VIEWS: Record<string, string> = { "": "Tümü", acik: "Açık", sure: "Süresi geçmiş", onay: "Onaylı", ret: "Reddedilen", donmemis: "Onaylı, siparişe dönmemiş", fatura: "Onaylı, faturalanmamış" };
+
+async function unbilledQuoteIds(ids: string[]) {
+  const orders = await db.salesOrder.findMany({ where: { quoteId: { in: ids }, cancelledAt: null }, select: { quoteId: true, lines: { select: { quantity: true, invoicedQty: true, cancelledQty: true } } } });
+  const billed = new Map<string, boolean>();
+  for (const o of orders) {
+    const open = o.lines.some((l) => Number(l.invoicedQty) < Number(l.quantity) - Number(l.cancelledQty) - 1e-9);
+    billed.set(o.quoteId!, (billed.get(o.quoteId!) ?? true) && !open);
+  }
+  return new Set(ids.filter((id) => billed.get(id) !== true));
+}
 
 export default async function Teklifler({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   await requirePerm("quotes.manage");
@@ -25,6 +35,7 @@ export default async function Teklifler({ searchParams }: { searchParams: Promis
     : view === "onay" ? { status: "ACCEPTED" }
     : view === "ret" ? { status: "REJECTED" }
     : view === "donmemis" ? { status: "ACCEPTED", salesOrders: { none: {} } }
+    : view === "fatura" ? { status: "ACCEPTED" }
     : {};
   const where: Prisma.QuoteWhereInput = {
     AND: [
@@ -39,7 +50,10 @@ export default async function Teklifler({ searchParams }: { searchParams: Promis
       ] } : {},
     ],
   };
-  const qs = await db.quote.findMany({ where, include: quoteInclude, orderBy: [{ quoteNo: "desc" }, { revisionNo: "desc" }], take: 200 });
+  const found = await db.quote.findMany({ where, include: quoteInclude, orderBy: [{ quoteNo: "desc" }, { revisionNo: "desc" }], take: view === "fatura" ? 1000 : 200 });
+  // [MÜŞTERİ 8d.6] Teklif yalnız siparişle faturalanır: siparişi yoksa ya da iptal edilmemiş siparişinde faturalanmamış miktar kaldıysa faturalanmamış sayılır.
+  const unbilled = view === "fatura" ? await unbilledQuoteIds(found.map((q) => q.id)) : null;
+  const qs = unbilled ? found.filter((q) => unbilled.has(q.id)).slice(0, 200) : found;
   const sum = qs.reduce((a, q) => a + quoteTotalTl(q), 0);
   const href = (g: string) => `/teklifler?${new URLSearchParams({ ...(g ? { g } : {}), ...(term ? { q: term } : {}), ...(revs ? { rev: "1" } : {}) })}`;
   return (

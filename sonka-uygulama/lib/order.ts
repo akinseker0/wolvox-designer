@@ -114,3 +114,47 @@ export async function bumpOrderLines(tx: Tx, m: Map<string, number>, sign: 1 | -
   }
   for (const o of orders) await refreshOrder(tx, o, userId);
 }
+
+// [MÜŞTERİ 8c.9] Sipariş iadesi: iade faturası satırı kaynağı "SOR:<siparişSatırıId>". Faturalanmış miktardan fazlası iade edilemez.
+// İade sipariş durumunu ve kalan miktarı değiştirmez (mal sevk edilip faturalanmıştı); siparişte "İade edilen" olarak görünür, stok faturadan girer.
+export const returnableQty = (l: { invoicedQty: unknown; returnedQty: unknown }) => Math.max(0, r3(n(l.invoicedQty as never) - n(l.returnedQty as never)));
+
+export function returnQtys(lines: ILine[]) {
+  const m = new Map<string, number>();
+  for (const l of lines) {
+    const s = l.source ?? "";
+    if (s.startsWith("SOR:")) m.set(s.slice(4), (m.get(s.slice(4)) ?? 0) + n(l.quantity));
+  }
+  return m;
+}
+
+/** Taslak / kesim kontrolü: aynı müşteri ve para birimi, iade edilen miktar faturalanmış ve henüz iade edilmemiş miktarı aşmıyor. */
+export async function assertOrderReturn(tx: Tx | DbLike, lines: ILine[], customerId: string | null, currency: string) {
+  const m = returnQtys(lines);
+  if (!m.size) return;
+  if (!customerId) throw new UserError("Siparişten gelen iade satırları için kayıtlı müşteri seçili olmalı");
+  const ols = await tx.salesOrderLine.findMany({ where: { id: { in: [...m.keys()] } }, include: { order: { select: { docNo: true, customerId: true, currency: true } } } });
+  if (ols.length !== m.size) throw new UserError("İade faturasındaki sipariş satırı bulunamadı; satırı silip siparişten yeniden aktarın");
+  for (const ol of ols) {
+    if (ol.order.customerId !== customerId) throw new UserError(`Sipariş ${ol.order.docNo} başka bir müşterinin`);
+    if (ol.order.currency !== currency) throw new UserError(`Sipariş ${ol.order.docNo} ${ol.order.currency} cinsinden; iade faturasını da ${ol.order.currency} kesin`);
+    const q = m.get(ol.id)!;
+    if (q > returnableQty(ol) + 0.0005) throw new UserError(`${ol.name}: siparişte iade edilebilecek ${returnableQty(ol)} var (faturalanan − iade edilen), iade faturasında ${q} yazıyor`);
+  }
+}
+
+/** İade faturası kesilince +1, iptalde −1. Satırlar kilitlenir, kesimde faturalanan aşılırsa işlem geri alınır. */
+export async function applyOrderReturn(tx: Tx, lines: ILine[], sign: 1 | -1) {
+  const m = returnQtys(lines);
+  if (!m.size) return;
+  const ids = [...m.keys()].sort();
+  await tx.$queryRaw`SELECT id FROM "SalesOrderLine" WHERE id IN (${Prisma.join(ids)}) ORDER BY id FOR UPDATE`;
+  for (const [id, q] of m) {
+    const ol = await tx.salesOrderLine.findUnique({ where: { id } });
+    if (!ol) continue;
+    const next = Math.max(0, r3(n(ol.returnedQty) + sign * q));
+    if (sign > 0 && next > n(ol.invoicedQty) + 0.0005)
+      throw new UserError(`${ol.name}: siparişte iade edilebilecek ${returnableQty(ol)} kaldı; satır bu arada başka bir iadeye girmiş, sayfayı yenileyin`);
+    await tx.salesOrderLine.update({ where: { id }, data: { returnedQty: next } });
+  }
+}

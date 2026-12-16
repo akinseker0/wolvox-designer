@@ -17,6 +17,9 @@ export type InvLine = QLine & {
   costCenterId?: string | null;
   projectId?: string | null;
   gtip?: string | null; // ihracatta gümrük tarife no
+  qty2?: number | null; // [MÜŞTERİ 7a.12] ikinci birimde miktar (quantity = qty2 × ürünün çarpanı)
+  unit2?: string | null; // ikinci birimin adı (ör. Koli)
+  discountText?: string | null; // [MÜŞTERİ 6b.11] yazılan iskonto ("10+5", "50 TL"); discountPct bunun eşdeğer yüzdesi
   serials?: string | null; // seri / lot izlenen üründe seri ya da lot numaraları (virgül / satır ayrılı)
 };
 export type InvDiscount = { discountPct?: number | null; discountAmount?: number | null };

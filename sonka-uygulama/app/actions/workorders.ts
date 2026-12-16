@@ -14,7 +14,7 @@ import { audit } from "@/lib/audit";
 import { attempt, done, fail, UserError } from "@/lib/action";
 import { addMonths, d, isoDate, n, normPhone, num, optNum, optStr, parseDate, str, tl } from "@/lib/format";
 import { cashMove, centerCashboxId, nextOrderNo, partnerCashboxId, paymentTarget, recalcWorkOrder, techCashboxId, woEvent, woPaid } from "@/lib/ledger";
-import { addSaleItems, scheduleMaintenance, undoMaintenance, canSee, EVENT, isOwnOpen, isStaff, mustStaff, OPEN, snapshotOf, syncAllItems, syncItemStock } from "@/lib/wo";
+import { addSaleItems, scheduleMaintenance, undoMaintenance, canSee, EVENT, isOwnOpen, isStaff, mustStaff, OPEN, snapshotOf, syncAllItems, syncItemStock, checkItemSerials } from "@/lib/wo";
 import { readAddress } from "@/components/address";
 import { removeUpload, saveUpload } from "@/lib/upload";
 import { finishWork } from "@/lib/finishWork";
@@ -398,8 +398,11 @@ export async function addWorkOrderItem(fd: FormData) {
     if (kind === "PRODUCT" && !wo.technicianId) throw new UserError("Ürün eklemek için önce teknisyen atayın (ürün teknisyenin aracından düşer)");
     if (kind === "PRODUCT") await assertQty(db, catalogId, quantity, cat.name);
     const price = optNum(fd, "unitPrice") ?? n("salePrice" in cat ? cat.salePrice : cat.defaultPrice);
+    // [MÜŞTERİ 7c.8] seri / lot izlenen parça: numara teknisyenin aracında olmalı
+    const serials = kind === "PRODUCT" ? (optStr(fd, "serials") ?? "").slice(0, 2000) : "";
+    if (kind === "PRODUCT") { const e = await checkItemSerials(db, { productId: catalogId, technicianId: wo.technicianId, serials, quantity }); if (e) throw new UserError(`${cat.name}: ${e}`); }
     const itemId = await db.$transaction(async (tx) => {
-      const item = await tx.workOrderItem.create({ data: { workOrderId: id, kind, catalogId, name: cat.name, quantity, unitPrice: price, unitCost: "purchasePrice" in cat ? cat.purchasePrice : null, costType: costTypeOf(kind, "kind" in cat ? cat.kind : null) } });
+      const item = await tx.workOrderItem.create({ data: { workOrderId: id, kind, catalogId, name: cat.name, quantity, unitPrice: price, unitCost: "purchasePrice" in cat ? cat.purchasePrice : null, costType: costTypeOf(kind, "kind" in cat ? cat.kind : null), serials: serials || null } });
       await syncItemStock(tx, item.id, me.id);
       await recalcWorkOrder(tx, id);
       const closed = wo.status === "DONE" || wo.status === "COMPLETED";
@@ -427,8 +430,10 @@ export async function updateWorkOrderItem(fd: FormData) {
     if (quantity <= 0) throw new UserError("Miktar sıfırdan büyük olmalı");
     if (unitPrice < 0 || (entered ?? 0) < 0) throw new UserError("Fiyat negatif olamaz");
     if (item.kind === "PRODUCT") await assertQty(db, item.catalogId, quantity, item.name);
+    const serials = item.kind === "PRODUCT" && fd.has("serials") ? (optStr(fd, "serials") ?? "").slice(0, 2000) : item.serials ?? "";
+    if (item.kind === "PRODUCT" && item.catalogId) { const e = await checkItemSerials(db, { productId: item.catalogId, technicianId: wo.technicianId, serials, quantity, itemId }); if (e) throw new UserError(`${item.name}: ${e}`); }
     await db.$transaction(async (tx) => {
-      await tx.workOrderItem.update({ where: { id: itemId }, data: item.warranty ? { quantity, ...(entered != null ? { listPrice: entered } : {}) } : { quantity, unitPrice } });
+      await tx.workOrderItem.update({ where: { id: itemId }, data: { ...(item.warranty ? { quantity, ...(entered != null ? { listPrice: entered } : {}) } : { quantity, unitPrice }), serials: serials || null } });
       await syncItemStock(tx, itemId, me.id);
       await recalcWorkOrder(tx, wo.id);
       const closed = wo.status === "DONE" || wo.status === "COMPLETED";

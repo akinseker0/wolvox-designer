@@ -9,11 +9,12 @@ import { requirePerm, requireUser, can } from "@/lib/auth";
 import { fail, done, attempt, UserError } from "@/lib/action";
 import { str, optStr, num, n, tl, parseDate } from "@/lib/format";
 import { audit } from "@/lib/audit";
+import { moveSerials, parseCodes } from "@/lib/stockExtra";
 import { applyStock, cashMove, centerCashboxId, paymentTarget, salePaid, nextOrderNo, woEvent } from "@/lib/ledger";
 import { nextSaleNo, saleWarehouse, isDeviceCategory } from "@/lib/sale";
 import { addSaleItems, EVENT, isStaff, snapshotOf } from "@/lib/wo";
 
-type InLine = { productId?: string | null; serviceId?: string | null; quantity: number; unitPrice: number; discount: number; addAsDevice?: boolean };
+type InLine = { productId?: string | null; serviceId?: string | null; quantity: number; unitPrice: number; discount: number; addAsDevice?: boolean; serials?: string | null };
 type InPay = { method: PaymentMethod; amount: number; posDeviceId?: string | null; bankId?: string | null; installments?: number };
 const r2 = (v: number) => Math.round(v * 100) / 100;
 
@@ -64,7 +65,7 @@ export async function completeSale(fd: FormData) {
       if (!(quantity > 0)) throw new UserError(`${name}: miktar sıfırdan büyük olmalı`);
       if (!(unitPrice >= 0)) throw new UserError(`${name}: birim fiyat geçersiz`);
       if (discount < 0 || discount > r2(quantity * unitPrice)) throw new UserError(`${name}: indirim satır tutarını aşamaz`);
-      return { p, s, name, quantity, unitPrice, discount, amount: r2(quantity * unitPrice - discount), addAsDevice: !!(l.addAsDevice && p && customer && isDeviceCategory(p.category?.name)) };
+      return { p, s, name, quantity, unitPrice, discount, serials: String(l.serials ?? ""), amount: r2(quantity * unitPrice - discount), addAsDevice: !!(l.addAsDevice && p && customer && isDeviceCategory(p.category?.name)) };
     });
     const total = r2(rows.reduce((a, x) => a + x.amount, 0));
     const paid = r2(pays.reduce((a, p) => a + p.amount, 0));
@@ -90,7 +91,12 @@ export async function completeSale(fd: FormData) {
       }
       if (!created) throw new UserError("Satış numarası alınamadı, tekrar deneyin");
       // Stok: merkez depodan düşer; yetmese de satılır (depo eksiye düşer)
-      for (const x of rows) if (x.p && wh) await applyStock(tx, { productId: x.p.id, warehouseId: wh.id, quantity: -x.quantity, kind: "OUT", refType: "Sale", refId: created.id, note: `Satış #${created.saleNo}`, userId: me.id });
+      for (const x of rows) if (x.p && wh) {
+        const mid = await applyStock(tx, { productId: x.p.id, warehouseId: wh.id, quantity: -x.quantity, kind: "OUT", refType: "Sale", refId: created.id, note: `Satış #${created.saleNo}`, userId: me.id });
+        // [MÜŞTERİ 7c.8] seri / lot izlenen ürün: numara satış deposundan çıkar
+        if (x.p.trackMode) await moveSerials(tx, { productId: x.p.id, trackMode: x.p.trackMode, codes: parseCodes(x.serials), qty: x.quantity, from: { warehouseId: wh.id, movementId: mid } })
+          .catch((e: Error) => { throw new UserError(`${x.name}: ${e.message}`); });
+      }
       for (const p of pays) await writePayment(tx, created.id, created.saleNo, p, me.id);
       for (const x of rows) if (x.addAsDevice && customer) {
         for (let k = 0; k < Math.max(1, Math.floor(x.quantity)); k++) await tx.customerDevice.create({ data: { customerId: customer.id, addressId: customer.addresses[0]?.id ?? null, productId: x.p!.id, label: x.name, saleId: created.id } });
@@ -135,6 +141,9 @@ export async function cancelSale(fd: FormData) {
     if (inv && str(fd, "invoiceAck") !== "on") throw new UserError("Bu satışın faturası var; faturanın ayrıca iptal / iade edileceğini onaylayın");
     const paidEarn = await db.earning.count({ where: { saleId: sale.id, status: "PAID" } });
     await db.$transaction(async (tx) => {
+      // seri / lot çıkışları geri alınır (numaralar depoya döner)
+      const outs = await tx.stockMovement.findMany({ where: { refType: "Sale", refId: sale.id }, select: { id: true } });
+      if (outs.length) await tx.stockSerialMove.deleteMany({ where: { movementId: { in: outs.map((m) => m.id) } } });
       for (const l of sale.lines) if (l.productId && sale.warehouseId) await applyStock(tx, { productId: l.productId, warehouseId: sale.warehouseId, quantity: n(l.quantity), kind: "IN", refType: "Sale", refId: sale.id, note: `Satış #${sale.saleNo} iptali`, userId: me.id });
       for (const p of sale.payments) {
         if (p.method === "OPEN") continue;

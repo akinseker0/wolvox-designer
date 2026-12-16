@@ -57,7 +57,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
     wo.targetAddressId ? db.customerAddress.findUnique({ where: { id: wo.targetAddressId } }) : null,
     db.workOrder.findMany({ where: { customerId: wo.customerId, id: { not: wo.id } }, orderBy: { createdAt: "desc" }, take: 10, include: { service: true } }),
     db.service.findMany({ where: { active: true }, orderBy: { name: "asc" } }),
-    db.product.findMany({ where: { deletedAt: null }, orderBy: { name: "asc" }, select: { id: true, name: true, salePrice: true, code: true }, take: 5000 }),
+    db.product.findMany({ where: { deletedAt: null }, orderBy: { name: "asc" }, select: { id: true, name: true, salePrice: true, code: true, trackMode: true }, take: 5000 }),
     technicians(), sellers([wo.sellerId, ...wo.earnings.filter((e) => e.type === "SATICI_PRIMI").map((e) => e.userId)]),
     db.posDevice.findMany({ orderBy: { name: "asc" } }),
     db.bankAccount.findMany({ where: { kind: { not: "KREDI_KARTI" } }, orderBy: { name: "asc" } }),
@@ -66,6 +66,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
     db.docSendLog.findMany({ where: { refType: "WorkOrder", refId: wo.id }, orderBy: { createdAt: "desc" }, take: 10 }),
     appBaseUrl(),
   ]);
+  const trackOf = new Map(products.map((p) => [p.id, p.trackMode]));
   const photoMax = Math.min(20, Math.max(1, Number(maxPhotos) || 4));
   const dev = wo.customerDevice;
   const wDays = warrantyDays(dev?.warrantyEnd);
@@ -268,7 +269,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
           <Table head={["Ürün / Hizmet", "Tür", "Birim fiyat", "Miktar", "Toplam", ""]} foot={<>{(["PARCA", "ISCILIK", "ULASIM", "DIGER"] as const).filter((k) => sub[k]).map((k) => <span key={k} className="small muted">{COST_TYPE[k]}: {tl(sub[k])} · </span>)}Genel toplam: <b>{tl(total)}</b></>}>
             {wo.items.map((i) => (
               <tr key={i.id}>
-                <td>{i.name}{i.fromSale ? <span className="small muted"> · satıştan</span> : null}{i.warranty ? <> <Badge kind="COMPLETED">Garantili{i.listPrice ? ` · liste ${tl(i.listPrice)}` : ""}</Badge></> : null}
+                <td>{i.name}{i.fromSale ? <span className="small muted"> · satıştan</span> : null}{i.serials ? <span className="small muted"> · No: {i.serials.split(/[\n,;]+/).map((x) => x.trim()).filter(Boolean).join(", ")}</span> : null}{i.warranty ? <> <Badge kind="COMPLETED">Garantili{i.listPrice ? ` · liste ${tl(i.listPrice)}` : ""}</Badge></> : null}
                   {itemsEditable && !i.fromSale ? <form action={setItemWarranty} style={{ display: "inline" }}><input type="hidden" name="id" value={i.id} /><input type="hidden" name="on" value={i.warranty ? "0" : "1"} /> <Submit className="sm">{i.warranty ? "Garantiyi kaldır" : "Garantili (ücretsiz)"}</Submit></form> : null}
                 </td>
                 <td>{COST_TYPE[i.costType ?? (i.kind === "PRODUCT" ? "PARCA" : "DIGER")]}</td>
@@ -280,6 +281,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
                         <input name="unitPrice" type="number" step="0.01" min="0" defaultValue={n(i.unitPrice)} style={{ width: 100 }} />
                         × <input name="quantity" type="number" step="0.001" min="0.001" defaultValue={n(i.quantity)} style={{ width: 70 }} />
                         = {tl(n(i.unitPrice) * n(i.quantity))}
+                        {i.kind === "PRODUCT" && trackOf.get(i.catalogId ?? "") ? <input name="serials" defaultValue={i.serials ?? ""} placeholder={trackOf.get(i.catalogId ?? "") === "SERI" ? "Seri no" : "Lot no"} style={{ width: 160 }} /> : null}
                         <Submit className="sm">Kaydet</Submit>
                       </form>
                     </td>
@@ -299,10 +301,11 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
             <select name="ref" required defaultValue="">
               <option value="" disabled>Ürün / Hizmet seçin</option>
               <optgroup label="Hizmetler">{services.map((s) => <option key={s.id} value={`SERVICE:${s.id}`}>{s.name}{s.defaultPrice ? ` · ${tl(s.defaultPrice)}` : ""}</option>)}</optgroup>
-              <optgroup label={wo.technicianId ? "Ürünler (teknisyenin aracından düşer)" : "Ürünler (önce teknisyen atayın)"}>{products.map((p) => <option key={p.id} value={`PRODUCT:${p.id}`} disabled={!wo.technicianId}>{p.name}{p.code ? ` (${p.code})` : ""}{p.salePrice ? ` · ${tl(p.salePrice)}` : ""}</option>)}</optgroup>
+              <optgroup label={wo.technicianId ? "Ürünler (teknisyenin aracından düşer)" : "Ürünler (önce teknisyen atayın)"}>{products.map((p) => <option key={p.id} value={`PRODUCT:${p.id}`} disabled={!wo.technicianId}>{p.name}{p.code ? ` (${p.code})` : ""}{p.salePrice ? ` · ${tl(p.salePrice)}` : ""}{p.trackMode ? " · seri / lot sorulur" : ""}</option>)}</optgroup>
             </select>
             <input name="unitPrice" type="number" step="0.01" min="0" placeholder="Birim fiyat (boş = katalog)" style={{ width: 170 }} />
             <input name="quantity" type="number" step="0.001" min="0.001" defaultValue={1} style={{ width: 70 }} />
+            <input name="serials" placeholder="Seri / lot no (izlenen üründe)" style={{ width: 200 }} />
             <Submit>Ürün / Hizmet ekle</Submit>
           </form>
         ) : null}

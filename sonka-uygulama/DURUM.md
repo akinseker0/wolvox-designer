@@ -265,7 +265,18 @@ entegrasyon veya bazı işlemler henüz bağlı değil · **Yok** = henüz yazı
   - Ekstre ve belge (teklif, sipariş, servis formu, fatura) bağlantıları "Gönderilen bağlantıları iptal et" ile süreleri dolmadan kapatılır. Şema değişmedi: kayıt başına sürüm Ayarlar tablosunda (`paylasim-surum:<kapsam>`, lib/share-revoke.ts), bağlantı sürümü taşır.
   - Dış adrese istek (SMS, santral, e-Fatura, sanal POS, ses kaydı) bağlantı anında çözülen adresi yeniden denetler ve o adrese bağlanır (`pinnedRequest`, lib/net.ts): adres denetimden sonra yerel ağa çevrilemez (DNS rebinding).
   - Test (yerel demo): bir belge satırı kilitliyken kesilen fatura bekledi, sonra "siparişte kalan 0" ile reddedildi ve hiçbir satırı yazılmadı; seri numarasız ve depoda olmayan seriyle fatura reddedildi, K6, K7 ile kesilen fatura stoktan 2 adet ve iki seriyi düştü, iptalde ikisi geri geldi; iptal edilen ekstre ve teklif bağlantısı açılmadı, yeni bağlantı açıldı; başkasının işini göremeyen teknisyen iş emri bağlantısını iptal edemedi; güvenlik birim testleri (10) geçti.
-- Bilinen (sonraya): alış faturasında seri / lot numarası sorulmuyor (alış irsaliyesinde soruluyor); satın alma siparişi satırlarında aynı anda iki alış faturası için satır kilidi yok.
+- Yarım kalan müşteri maddeleri (2026-12-16, şema adımı 0031):
+  - Alış faturaları Excel'e aktarılır (liste süzgeciyle aynı). Teklifler listesinde "Onaylı, faturalanmamış" görünümü.
+  - Satış siparişinden iade faturası ("İade faturası" düğmesi; satır kaynağı `SOR:`): faturalanmış ve iade edilmemiş miktar kadar, `returnedQty` iade faturası kesilince artar, iptalde düşer.
+  - Servis takvimi (İş emirleri > Takvim): ay görünümü, randevu yoksa plan tarihi; listedeki süzgeçler ve görme yetkisi geçerli.
+  - Kredi kartı harcaması alış / masraf faturasına bağlanır (kart ekstresinde "Fatura no" ile; belge no, tedarikçi fatura no ya da e-Fatura no). Alış faturası sayfasında "Kredi kartıyla ödendi" kutusu.
+  - Satır iskontosu yazıyla: `10`, `10+5` (zincir), `50 TL`, `10+50TL` (lib/discount.ts); eşdeğer yüzde sunucuda yeniden hesaplanır, anlaşılmayan yazı reddedilir.
+  - Taksitli vade: satış ve alış faturasında taksit sayısı (2–36) ve aralığı (1–12 ay). Cari hesaba her taksit kendi vadesiyle ayrı satır yazılır ("Taksit 1/3"), kuruş farkı son taksitte (lib/duePlan.ts).
+  - Seri / lot: alış faturasında (işlenince depoya girer, iadede çıkar; iptalde sonradan çıkan numara varsa durur), mağaza satışında (satış deposundan çıkar, satış iptalinde geri gelir) ve iş emri ürün kaleminde (teknisyenin aracında olmalı; kalem silinince geri gelir).
+  - İkinci birim: üründe ikinci birim tanımlıysa satış ve alış faturası satırında ikinci birimle miktar girilir (ör. 2 kutu = 24 adet); sunucu çarpanı üründen denetler.
+  - Satın alma siparişi satırları alış faturasında kilitlenir; fazla teslim reddedilir.
+  - Test (yerel demo): 2 kutu (24 adet) seri izlenen ürün, 10+5 iskonto (%14,5) ve 3 taksitle alış faturası işlendi, cariye 3 × 820,80 ayrı vadeyle yazıldı, 24 seri depoya girdi; depoda olmayan seriyle satış reddedildi, iki seriyle satış tamamlandı, iptalde seriler geri geldi; sipariş faturası 2 taksitle kesildi, sipariş iadesi tüm faturalanan miktarı geri aldı, ikinci iade "iade edilebilecek miktar yok" dedi, iade iptalinde miktar sıfırlandı; kart harcaması bağlandı, olmayan numara reddedildi, bağ kaldırıldı; araçta olmayan seri iş emrine eklenemedi, araçtaki eklendi, aynı seri ikinci kez eklenemedi, kalem silinince geri geldi; takvim ve Excel açıldı, teknisyen alış Excel'ine giremedi; güvenlik (10) ve e-Fatura (24) testleri geçti.
+- Hesap gerektiren (açık): e-Fatura iptali ve e-İrsaliye entegratör hesabı / başvuru programı olmadan yazılmadı; teklifi e-postayla göndermek yeni paket (nodemailer) ve SMTP ayarı ister, onay bekliyor.
 
 ## Mağaza satış (08)
 

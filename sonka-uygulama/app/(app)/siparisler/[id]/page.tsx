@@ -8,7 +8,7 @@ import { RevokeDocLinks } from "@/components/revoke-links";
 import { DocWhatsApp } from "@/components/doc-whatsapp";
 import { money, tl, n, qty, isoDate } from "@/lib/format";
 import { payoutSources } from "@/lib/finance";
-import { ORDER_STATUS, ORDER_BADGE, doneQty, remainingQty, toInvoiceQty } from "@/lib/order";
+import { ORDER_STATUS, ORDER_BADGE, doneQty, remainingQty, toInvoiceQty, returnableQty } from "@/lib/order";
 import { orderInclude, orderTotals } from "@/lib/orderData";
 import { companyInfo } from "@/lib/quoteData";
 import { docShareToken, SEND_STATUS } from "@/lib/docSend";
@@ -28,7 +28,7 @@ export default async function Siparis({ params }: { params: Promise<{ id: string
   const [advances, prods, invoices, logs, recipes, co, base, sources] = await Promise.all([
     db.accountMovement.findMany({ where: { salesOrderId: o.id }, orderBy: { date: "asc" }, select: { id: true, date: true, credit: true, debit: true, docNo: true } }),
     db.production.findMany({ where: { salesOrderLineId: { in: lineIds } }, select: { id: true, docNo: true, salesOrderLineId: true, netQty: true, cancelledAt: true } }),
-    db.invoiceLine.findMany({ where: { source: { in: [...lineIds.map((x) => `SO:${x}`), ...wbLineIds.map((x) => `WB:${x}`)] } }, select: { invoice: { select: { id: true, invoiceNo: true, docNo: true, status: true } } } }),
+    db.invoiceLine.findMany({ where: { source: { in: [...lineIds.map((x) => `SO:${x}`), ...lineIds.map((x) => `SOR:${x}`), ...wbLineIds.map((x) => `WB:${x}`)] } }, select: { invoice: { select: { id: true, invoiceNo: true, docNo: true, status: true, type: true } } } }),
     db.docSendLog.findMany({ where: { refType: "SalesOrder", refId: o.id }, orderBy: { createdAt: "desc" }, take: 20 }),
     db.recipe.findMany({ where: { productId: { in: o.lines.map((l) => l.productId).filter((x): x is string => !!x) }, active: true }, select: { productId: true } }),
     companyInfo(), appBaseUrl(),
@@ -39,6 +39,8 @@ export default async function Siparis({ params }: { params: Promise<{ id: string
   const hasRecipe = new Set(recipes.map((r) => r.productId));
   const invs = [...new Map(invoices.map((x) => [x.invoice.id, x.invoice])).values()];
   const canInvoice = !o.cancelledAt && o.lines.some((l) => toInvoiceQty(l) > 0) && can(me, "invoice.draft", "invoice.issue");
+  const canReturn = o.lines.some((l) => returnableQty(l) > 0) && can(me, "invoice.draft", "invoice.issue");
+  const anyReturn = o.lines.some((l) => n(l.returnedQty) > 0);
   const canShip = !o.cancelledAt && o.lines.some((l) => remainingQty(l) > 0) && can(me, "waybills.manage");
   const editable = !o.cancelledAt && o.lines.every((l) => doneQty(l) === 0 && n(l.cancelledQty) === 0);
   const link = `${base}/belge/${await docShareToken("siparis", o.id)}`;
@@ -50,6 +52,7 @@ export default async function Siparis({ params }: { params: Promise<{ id: string
         <a className="btn" href={`/siparis-pdf/${o.id}/indir`}>PDF indir</a>
         {editable ? <Link className="btn" href={`/siparisler/${o.id}/duzenle`}>Düzenle</Link> : null}
         {canShip ? <Link className="btn" href={`/irsaliye/yeni?siparis=${o.id}`}>İrsaliye kes</Link> : null}
+        {canReturn ? <Link className="btn" href={`/fatura/yeni?siparisIade=${o.id}`}>İade faturası</Link> : null}
         {canInvoice ? <Link className="btn primary" href={`/fatura/yeni?siparis=${o.id}`}>Fatura oluştur</Link> : null}
       </PageHead>
       <Card>
@@ -64,11 +67,11 @@ export default async function Siparis({ params }: { params: Promise<{ id: string
           <span>Alınan avans</span><b>{tl(adv)}</b>
           {o.cancelReason ? <><span>İptal nedeni</span><b>{o.cancelReason}</b></> : null}
           {wbs.length ? <><span>İrsaliyeler</span><b>{wbs.map((w) => <Link key={w.id} href={`/irsaliye/${w.id}`} style={{ marginRight: 6 }}>{w.docNo}{w.status === "IPTAL" ? " (iptal)" : ""}</Link>)}</b></> : null}
-          {invs.length ? <><span>Faturalar</span><b>{invs.map((i) => <Link key={i.id} href={`/fatura/${i.id}`} style={{ marginRight: 6 }}>{i.invoiceNo ?? i.docNo ?? "taslak"}{i.status === "DRAFT" ? " (taslak)" : i.status === "CANCELLED" ? " (iptal)" : ""}</Link>)}</b></> : null}
+          {invs.length ? <><span>Faturalar</span><b>{invs.map((i) => <Link key={i.id} href={`/fatura/${i.id}`} style={{ marginRight: 6 }}>{i.type === "IADE" ? "İade " : ""}{i.invoiceNo ?? i.docNo ?? "taslak"}{i.status === "DRAFT" ? " (taslak)" : i.status === "CANCELLED" ? " (iptal)" : ""}</Link>)}</b></> : null}
         </div>
       </Card>
       <Card title="Kalemler">
-        <Table head={["Ürün / hizmet", "Sipariş", "Sevk edilen", "Faturalanan", "İptal", "Sevk bekleyen", "Birim fiyat", ""]}>
+        <Table head={["Ürün / hizmet", "Sipariş", "Sevk edilen", "Faturalanan", ...(anyReturn ? ["İade edilen"] : []), "İptal", "Sevk bekleyen", "Birim fiyat", ""]}>
           {o.lines.map((l) => {
             const left = remainingQty(l);
             const ps = prods.filter((p) => p.salesOrderLineId === l.id && !p.cancelledAt);
@@ -78,6 +81,7 @@ export default async function Siparis({ params }: { params: Promise<{ id: string
                 <td className="r">{qty(n(l.quantity))} {l.unit ?? ""}</td>
                 <td className="r">{qty(doneQty(l))}{n(l.deliveredQty) > 0 ? <div className="small muted">{qty(n(l.deliveredQty))} irsaliyeyle</div> : null}</td>
                 <td className="r">{qty(n(l.invoicedQty))}</td>
+                {anyReturn ? <td className="r">{n(l.returnedQty) ? qty(n(l.returnedQty)) : "—"}</td> : null}
                 <td className="r">{n(l.cancelledQty) ? qty(n(l.cancelledQty)) : "—"}</td>
                 <td className="r"><b>{qty(left)}</b></td>
                 <td className="r">{money(n(l.unitPrice), o.currency)}</td>

@@ -1,5 +1,6 @@
 "use server";
 import { randomUUID } from "node:crypto";
+import { readDuePlan } from "@/lib/duePlan";
 import type { InvoiceFlag, InvoiceType, Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { assertQtys } from "@/lib/units";
@@ -19,7 +20,7 @@ import { einvState, einvProvider, companyParty, resolveKind, deliver, PROVIDER_L
 import { writeInvoiceLines } from "@/lib/invoice-lines";
 import { takeDocNo, thisYear } from "@/lib/doc-counter";
 import { syncCari } from "@/lib/cari-core";
-import { assertOrderLines, applyOrderInvoice } from "@/lib/order";
+import { assertOrderLines, applyOrderInvoice, assertOrderReturn, applyOrderReturn } from "@/lib/order";
 import { assertWaybillSales, applyWaybillInvoice, isWaybillSource } from "@/lib/waybill";
 import { isLinkedSource } from "@/lib/linked-source";
 import { assertProjectLines, applyProjectInvoice } from "@/lib/projectInvoice";
@@ -140,16 +141,20 @@ export async function saveInvoiceDraft(fd: FormData) {
     const sales = iade ? [] : saleIdsOf(lines);
     if (!iade) await assertNotInvoiced(db, workOrderIds, sales, optStr(fd, "id"));
     if (!iade) await assertOrderLines(db, lines, customerId, head.currency);
+    else await assertOrderReturn(db, lines, customerId, head.currency);
     if (!iade) await assertProjectLines(db, lines, customerId, head.currency, optStr(fd, "id"));
     await assertWaybillSales(db, lines, customerId, head.currency, type);
     const t = invTotals(lines, head);
     const { rows: _rows, ...totals } = t;
     const ref = iade ? await readRef(fd, t.total, optStr(fd, "id")) : { refInvoiceId: null, refInvoiceNo: null, refInvoiceDate: null };
+    const dueDate = parseDate(str(fd, "dueDate"));
+    const plan = readDuePlan(fd, dueDate);
+    if (typeof plan === "string") throw new UserError(plan);
     const data = {
       direction: "GIDEN", type, customerId, buyerName, buyerTaxNo: buyerTaxNo || null, buyerTaxOffice: optStr(fd, "buyerTaxOffice"), buyerAddress,
       warehouseId: optStr(fd, "warehouseId"), workOrderIds, saleId: sales[0] ?? null, ...ref,
       lines: lines as unknown as Prisma.InputJsonValue, totals,
-      dueDate: parseDate(str(fd, "dueDate")), note: optStr(fd, "note"), ...head,
+      dueDate, ...plan, note: optStr(fd, "note"), ...head,
     };
     const prevId = optStr(fd, "id");
     if (prevId) {
@@ -245,6 +250,9 @@ export async function issueInvoice(fd: FormData) {
         await applyOrderInvoice(tx, asLines(inv.lines), 1, me.id);
         await assertProjectLines(tx, asLines(inv.lines), customerId, inv.currency, inv.id);
         await applyProjectInvoice(tx, inv.id, asLines(inv.lines), 1);
+      } else {
+        await assertOrderReturn(tx, asLines(inv.lines), customerId, inv.currency);
+        await applyOrderReturn(tx, asLines(inv.lines), 1);
       }
       await assertWaybillSales(tx, asLines(inv.lines), customerId, inv.currency, inv.type);
       await applyWaybillInvoice(tx, asLines(inv.lines), 1, me.id);
@@ -298,6 +306,7 @@ export async function cancelInvoice(fd: FormData) {
         await applyOrderInvoice(tx, asLines(inv.lines), -1, me.id);
         await applyProjectInvoice(tx, inv.id, asLines(inv.lines), -1);
       }
+      if (inv.status === "SENT" && inv.type === "IADE") await applyOrderReturn(tx, asLines(inv.lines), -1);
       if (inv.status === "SENT") await applyWaybillInvoice(tx, asLines(inv.lines), -1, me.id);
       await reverseInvoiceStock(tx, inv.id, inv.invoiceNo, me.id);
       await syncCari(tx, "Invoice", inv.id);

@@ -1,5 +1,6 @@
 "use server";
 import type { Prisma } from "@prisma/client";
+import { readDuePlan } from "@/lib/duePlan";
 import { db } from "@/lib/db";
 import { assertQtys } from "@/lib/units";
 import { requirePerm } from "@/lib/auth";
@@ -49,10 +50,13 @@ export async function savePurchase(fd: FormData) {
     if (PURCHASE_STOCK[docType] && lines.some((l) => l.productId) && !warehouseId) throw new UserError("Stoklu ürün için depo seçin");
     const { rows: _rows, ...totals } = invTotals(lines, head);
     const b = buyerOf(c);
+    const dueDate = parseDate(str(fd, "dueDate"));
+    const plan = readDuePlan(fd, dueDate);
+    if (typeof plan === "string") throw new UserError(plan);
     const data = {
       direction: "GELEN", docType, type: docType === "ALIS_IADE" ? ("IADE" as const) : ("SATIS" as const), customerId: c.id,
       buyerName: b.buyerName, buyerTaxNo: b.buyerTaxNo || null, buyerTaxOffice: b.buyerTaxOffice || null, buyerAddress: b.buyerAddress || null,
-      supplierInvoiceNo, issuedAt, dueDate: parseDate(str(fd, "dueDate")), note: optStr(fd, "note"), warehouseId,
+      supplierInvoiceNo, issuedAt, dueDate, ...plan, note: optStr(fd, "note"), warehouseId,
       lines: lines as unknown as Prisma.InputJsonValue, totals, ...head, exportInfo: undefined, expenseCategory, ledgerCategoryId,
     };
     if (prevId) {

@@ -48,7 +48,7 @@ export default async function ServisFormu({ params }: { params: Promise<{ id: st
       <h3>YAPILAN İŞLEMLER VE KULLANILAN MALZEMELER</h3>
       <table className="items">
         <thead><tr><th>#</th><th>Ürün / Hizmet</th><th>Tür</th><th>Miktar</th><th>Birim fiyat</th><th>Tutar</th></tr></thead>
-        <tbody>{rows.map((i, k) => i ? <tr key={k}><td>{k + 1}</td><td>{i.name}{i.warranty ? " (garanti)" : ""}</td><td>{COST_TYPE[i.costType ?? (i.kind === "PRODUCT" ? "PARCA" : "DIGER")]}</td><td>{qty(i.quantity)}</td><td>{tl(i.unitPrice)}</td><td>{tl(n(i.unitPrice) * n(i.quantity))}</td></tr> : <tr key={k}><td>{k + 1}</td><td>&nbsp;</td><td></td><td></td><td></td><td></td></tr>)}</tbody>
+        <tbody>{rows.map((i, k) => i ? <tr key={k}><td>{k + 1}</td><td>{i.name}{i.warranty ? " (garanti)" : ""}{i.serials ? ` · No: ${i.serials.split(/[\n,;]+/).map((x: string) => x.trim()).filter(Boolean).join(", ")}` : ""}</td><td>{COST_TYPE[i.costType ?? (i.kind === "PRODUCT" ? "PARCA" : "DIGER")]}</td><td>{qty(i.quantity)}</td><td>{tl(i.unitPrice)}</td><td>{tl(n(i.unitPrice) * n(i.quantity))}</td></tr> : <tr key={k}><td>{k + 1}</td><td>&nbsp;</td><td></td><td></td><td></td><td></td></tr>)}</tbody>
         <tfoot>
           {(["PARCA", "ISCILIK", "ULASIM", "DIGER"] as const).filter((k) => sub[k]).map((k) => <tr key={k}><th colSpan={5}>{COST_TYPE[k]}</th><td>{tl(sub[k])}</td></tr>)}
           <tr><th colSpan={5}>TOPLAM</th><td>{tl(wo.totalAmount)}</td></tr>

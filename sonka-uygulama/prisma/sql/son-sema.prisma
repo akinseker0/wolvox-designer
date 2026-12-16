@@ -731,6 +731,7 @@ model WorkOrderItem {
   costType    String? // [MÜŞTERİ 10b.14] PARCA | ISCILIK | ULASIM | DIGER (eklendiği anda ürün / hizmet türünden)
   warranty    Boolean     @default(false) // garanti kapsamında: müşteriye 0, maliyet kârda gider
   listPrice   Decimal?    @db.Decimal(14, 2) // garantiye alınmadan önceki fiyat (garanti kalkınca geri gelir)
+  serials     String? // [MÜŞTERİ 7c.8] seri / lot izlenen üründe takılan parçanın numaraları (virgül / satır ayrılı)
 }
 
 /// [MÜŞTERİ 10b.5] Wolvox TEKNIKDESTEK.ONCELIK. Sıra önemli: küçükten büyüğe sıralamada önce Acil gelir.
@@ -1507,6 +1508,7 @@ model SalesOrderLine {
   invoicedQty       Decimal    @default(0) @db.Decimal(14, 3) // faturalanan (doğrudan + irsaliyeden)
   invoiceShippedQty Decimal    @default(0) @db.Decimal(14, 3) // [MÜŞTERİ 9b] irsaliyesiz doğrudan faturayla sevk edilen (stok faturadan düştü)
   cancelledQty      Decimal    @default(0) @db.Decimal(14, 3) // MIKTARI_IPTAL
+  returnedQty       Decimal    @default(0) @db.Decimal(14, 3) // [MÜŞTERİ 8c.9] iade faturasıyla geri gelen (fatura satırı kaynağı "SOR:<satırId>")
 
   @@index([orderId])
 }
@@ -1953,6 +1955,9 @@ model Invoice {
   // vade (VADE_TARIHI, cari harekete geçer), açıklama (ACIKLAMA). invoiceNo GİB / e-Fatura numarasıdır, docNo iç numaradır.
   docNo             String?
   dueDate           DateTime?
+  // [MÜŞTERİ 6b.13] taksitli vade: tutar installmentCount eşit taksite bölünür, ilki dueDate'te, sonrakiler installmentMonths ay arayla (lib/duePlan.ts)
+  installmentCount  Int             @default(1)
+  installmentMonths Int             @default(1)
   note              String?
   items             InvoiceLine[]
   // [WOLVOX] FATURA_DURUMU karşılığı: elle girilen alış belgeleri ALIS | ALIS_IADE | MASRAF (direction GELEN, e-Fatura'ya gitmez).

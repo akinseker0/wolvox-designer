@@ -16,6 +16,8 @@ export const TRANSPORT: Record<string, string> = { "1": "Deniz", "2": "Demiryolu
 
 export type ExportInfo = { incoterm: string; transport: string; country: string; buyerTaxId: string | null; gtb: boolean };
 
+import { isPlainPct, parseDiscount } from "./discount";
+
 export async function readInvLines(fd: FormData, opts: { masraf?: boolean; type?: string } = {}): Promise<ILine[]> {
   let raw: unknown;
   try { raw = JSON.parse(str(fd, "lines") || "[]"); } catch { throw new UserError("Satırlar okunamadı"); }
@@ -30,7 +32,28 @@ export async function readInvLines(fd: FormData, opts: { masraf?: boolean; type?
     exemptionCode: s(l.exemptionCode), withholdingCode: s(l.withholdingCode), withholdingRate: null,
     costCenterId: s(l.costCenterId), projectId: s(l.projectId), gtip: s(l.gtip),
     serials: opts.masraf ? null : s(l.serials)?.slice(0, 5000) ?? null,
+    discountText: s(l.discountText)?.slice(0, 40) ?? null,
+    qty2: Number(l.qty2) > 0 ? Number(l.qty2) : null, unit2: null,
   })).filter((l) => l.name || l.unitPrice);
+  // [MÜŞTERİ 7a.12] ikinci birimli satır: miktar = ikinci birim × ürün çarpanı olmalı; birim adı karttan yazılır
+  const p2ids = [...new Set(lines.filter((l) => l.qty2 && l.productId).map((l) => l.productId!))];
+  const p2 = p2ids.length ? await db.product.findMany({ where: { id: { in: p2ids } }, select: { id: true, unit2Id: true, unit2Factor: true } }) : [];
+  const u2 = p2.length ? new Map((await db.unit.findMany({ where: { id: { in: p2.map((x) => x.unit2Id).filter((x): x is string => !!x) } }, select: { id: true, name: true } })).map((u) => [u.id, u.name])) : new Map<string, string>();
+  for (const l of lines) {
+    if (!l.qty2) continue;
+    const p = p2.find((x) => x.id === l.productId);
+    const f = p?.unit2Factor ? Number(p.unit2Factor) : 0;
+    if (!p?.unit2Id || !f || Math.abs(l.qty2 * f - l.quantity) > 0.0005) { l.qty2 = null; continue; }
+    l.unit2 = u2.get(p.unit2Id) ?? null;
+  }
+  for (const l of lines) {
+    // [MÜŞTERİ 6b.11] tutar ya da zincir iskonto: yüzde sunucuda yeniden hesaplanır, istemcinin gönderdiği yüzdeye güvenilmez
+    if (!l.discountText) continue;
+    if (isPlainPct(l.discountText)) { l.discountText = null; continue; }
+    const pct = parseDiscount(l.discountText, (Number(l.quantity) || 0) * (Number(l.unitPrice) || 0));
+    if (pct == null) throw new UserError(`${l.name || "Satır"}: iskonto "${l.discountText}" anlaşılmadı (ör. 10, 10+5, 50 TL)`);
+    l.discountPct = pct;
+  }
   if (!lines.length) throw new UserError("En az bir satır ekleyin");
   for (const l of lines) {
     if (!l.name) throw new UserError("Her satırda mal / hizmet adı olmalı");

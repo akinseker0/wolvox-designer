@@ -7,6 +7,7 @@ import { Submit } from "@/components/client";
 import { RevokeDocLinks } from "@/components/revoke-links";
 import { tl, n } from "@/lib/format";
 import { fracText } from "@/lib/invoiceCalc";
+import { splitDue } from "@/lib/duePlan";
 import { asLines, invTotals, discOf, totalsOf, turkcell, INVOICE_STATUS, INVOICE_BADGE, INVOICE_TYPE, INVOICE_KIND } from "@/lib/invoice";
 import { fmtDate } from "@/lib/rental";
 import { issueInvoice, cancelInvoice, deleteInvoiceDraft, makeKurFarki, saveObjection } from "@/app/actions/invoices";
@@ -74,6 +75,7 @@ export default async function FaturaDetay({ params }: { params: Promise<{ id: st
               <div>Depo: <b>{wh?.name ?? "—"}</b></div>
               <div>Belge no: <b>{inv.docNo ?? (draft ? "kesimde verilir" : "—")}</b></div>
               <div>Vade: <b>{inv.dueDate ? inv.dueDate.toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" }) : "—"}</b></div>
+              {inv.installmentCount > 1 ? <div style={{ gridColumn: "1 / -1" }}>Taksitler ({inv.installmentCount}, {inv.installmentMonths} ay arayla): {splitDue(t.payable, inv.dueDate, inv.installmentCount, inv.installmentMonths).map((p) => `${p.dueDate ? p.dueDate.toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" }) : "—"} ${m(p.amount)}`).join(" · ")}</div> : null}
               {fx ? <div>Para birimi: <b>{inv.currency}</b> · kur <b>{n(inv.fxRate)}</b></div> : null}
               {prj ? <div>Proje: <b><Link href={`/projeler/${prj.id}`}>{prj.name}</Link></b></div> : null}
               {cc ? <div>Masraf merkezi: <b>{cc.name}</b></div> : null}
@@ -97,7 +99,7 @@ export default async function FaturaDetay({ params }: { params: Promise<{ id: st
               {t.withholding ? <tr><th colSpan={6} className="r">Ödenecek</th><th className="r">{m(t.payable)}</th></tr> : null}
               {fx ? <tr><th colSpan={6} className="r">TL karşılığı</th><th className="r">{tl(t.payable * n(inv.fxRate))}</th></tr> : null}
             </>}>
-              {lines.map((l, i) => { const c = t.rows[i]; const extra = [l.exemptionCode ? `istisna ${l.exemptionCode}` : "", l.withholdingCode ? `tevkifat ${l.withholdingCode} (${fracText(l.withholdingRate)}) ${m(c.withholding)}` : "", l.gtip ? `GTİP ${l.gtip}` : "", l.serials ? `Seri / lot: ${l.serials.replace(/\s*[\n,;]+\s*/g, ", ")}` : ""].filter(Boolean).join(" · "); return <tr key={i}><td>{l.name}{extra ? <div className="small muted">{extra}</div> : null}</td><td className="r">{l.quantity.toLocaleString("tr-TR")}</td><td className="r">{m(l.unitPrice)}</td><td className="r">{l.vatRate}</td><td className="r">{l.discountPct || ""}</td><td className="r">{m(c.vat)}</td><td className="r">{m(c.gross)}</td></tr>; })}
+              {lines.map((l, i) => { const c = t.rows[i]; const extra = [l.exemptionCode ? `istisna ${l.exemptionCode}` : "", l.withholdingCode ? `tevkifat ${l.withholdingCode} (${fracText(l.withholdingRate)}) ${m(c.withholding)}` : "", l.gtip ? `GTİP ${l.gtip}` : "", l.serials ? `Seri / lot: ${l.serials.replace(/\s*[\n,;]+\s*/g, ", ")}` : ""].filter(Boolean).join(" · "); return <tr key={i}><td>{l.name}{extra ? <div className="small muted">{extra}</div> : null}</td><td className="r">{l.quantity.toLocaleString("tr-TR")}{l.qty2 && l.unit2 ? <div className="small muted">{l.qty2.toLocaleString("tr-TR")} {l.unit2}</div> : null}</td><td className="r">{m(l.unitPrice)}</td><td className="r">{l.vatRate}</td><td className="r">{l.discountText ? <span title={`%${(Math.round(l.discountPct * 100) / 100).toLocaleString("tr-TR")}`}>{l.discountText}</span> : l.discountPct ? (Math.round(l.discountPct * 100) / 100).toLocaleString("tr-TR") : ""}</td><td className="r">{m(c.vat)}</td><td className="r">{m(c.gross)}</td></tr>; })}
             </Table>
           </Card>
         </div>

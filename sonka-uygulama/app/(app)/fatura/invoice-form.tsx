@@ -1,16 +1,17 @@
 "use client";
 import { useMemo, useState } from "react";
+import { DiscInput, discFix } from "@/components/disc-input";
 import { invCalc, fracText, type InvLine } from "@/lib/invoiceCalc";
 import type { TaxDefs } from "@/lib/taxCodes";
 import { isLinkedSource } from "@/lib/linked-source";
 
 type Line = InvLine & { unit?: string | null };
-type P = { id: string; name: string; price: number; vatRate: number; exemptionCode?: string | null; withholdingCode?: string | null; trackMode?: string | null };
+type P = { id: string; name: string; price: number; vatRate: number; exemptionCode?: string | null; withholdingCode?: string | null; trackMode?: string | null; unit2?: string | null; unit2Factor?: number | null };
 type Opt = { id: string; name: string };
 export type ExportInit = { incoterm?: string; transport?: string; country?: string; buyerTaxId?: string | null };
 export type InvoiceInit = {
   id?: string; customerId?: string | null; buyerName: string; buyerTaxNo: string; buyerTaxOffice: string; buyerAddress: string; type: string; warehouseId?: string | null; workOrderIds: string[]; lines: Line[];
-  refInvoiceId?: string | null; refInvoiceNo?: string | null; refInvoiceDate?: string | null; dueDate?: string | null; note?: string | null;
+  refInvoiceId?: string | null; refInvoiceNo?: string | null; refInvoiceDate?: string | null; dueDate?: string | null; installmentCount?: number; installmentMonths?: number; note?: string | null;
   currency?: string; fxRate?: number | null; discountPct?: number | null; discountAmount?: number | null; projectId?: string | null; costCenterId?: string | null; counterId?: string | null; exportInfo?: ExportInit | null;
 };
 export type InvoiceFormRefs = { defs: TaxDefs; rates: Record<string, number>; currencies: string[]; counters: { id: string; name: string; docType: string }[]; projects: Opt[]; costCenters: Opt[] };
@@ -26,7 +27,7 @@ export function InvoiceForm({ action, init, products, warehouses, refs }: { acti
   const { defs } = refs;
   const whRate = (code?: string | null) => defs.withholding.find((w) => w.code === code)?.rate ?? null;
   // KDV %0 değilse istisna kodu, KDV %0 ise tevkifat olmaz
-  const fix = (l: Line): Line => ({ ...l, exemptionCode: l.vatRate === 0 ? l.exemptionCode ?? null : null, withholdingCode: l.vatRate === 0 ? null : l.withholdingCode ?? null, withholdingRate: l.vatRate === 0 ? null : whRate(l.withholdingCode) });
+  const fix = (l: Line): Line => ({ ...l, exemptionCode: l.vatRate === 0 ? l.exemptionCode ?? null : null, withholdingCode: l.vatRate === 0 ? null : l.withholdingCode ?? null, withholdingRate: l.vatRate === 0 ? null : whRate(l.withholdingCode), ...discFix(l) });
   const empty: Line = { productId: null, name: "", quantity: 1, unitPrice: 0, vatRate: defs.vatRates.includes(20) ? 20 : defs.vatRates[defs.vatRates.length - 1] ?? 0, discountPct: 0 };
   const [lines, setLines] = useState<Line[]>(init.lines.length ? init.lines.map(fix) : [empty]);
   const [pick, setPick] = useState("");
@@ -37,6 +38,8 @@ export function InvoiceForm({ action, init, products, warehouses, refs }: { acti
   const [discAmt, setDiscAmt] = useState<string>(init.discountAmount ? String(init.discountAmount) : "");
   const fromSource = lines.some((l) => isLinkedSource(l.source));
   const set = (i: number, patch: Partial<Line>) => setLines((r) => r.map((x, k) => (k === i ? fix({ ...x, ...patch }) : x)));
+  // [MÜŞTERİ 7a.12] ürünün ikinci birimi; miktar elle değişince ikinci birim miktarı tutmazsa silinir
+  const u2 = (l: Line) => { const p = l.productId ? products.find((x) => x.id === l.productId) : null; return p?.unit2 && p.unit2Factor ? p : null; };
   const changeCurrency = (c: string) => { setCurrency(c); setFxRate(c === "TRY" ? "" : String(refs.rates[c] ?? "")); };
   const changeType = (t: string) => {
     setType(t);
@@ -85,7 +88,9 @@ export function InvoiceForm({ action, init, products, warehouses, refs }: { acti
           {currency !== "TRY" ? <label className="f">Kur (1 {currency} = ? TL)<input name="fxRate" inputMode="decimal" value={fxRate} onChange={(e) => setFxRate(e.target.value)} required placeholder="Kur yazın" /></label> : null}
           <label className="f">Stoktaki ürünler bu depodan düşer<select name="warehouseId" defaultValue={init.warehouseId ?? warehouses[0]?.id ?? ""}>{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select></label>
           {!hasProduct ? <p className="small muted">Faturada stoklu ürün yoksa depo kullanılmaz.</p> : null}
-          <label className="f">Vade tarihi<input type="date" name="dueDate" defaultValue={init.dueDate ?? ""} /></label>
+          <label className="f">Vade tarihi (ilk taksit)<input type="date" name="dueDate" defaultValue={init.dueDate ?? ""} /></label>
+          <label className="f">Taksit<select name="installmentCount" defaultValue={String(init.installmentCount ?? 1)}>{Array.from({ length: 36 }, (_, i) => i + 1).map((k) => <option key={k} value={k}>{k === 1 ? "Tek vade" : `${k} taksit`}</option>)}</select></label>
+          <label className="f">Taksit aralığı<select name="installmentMonths" defaultValue={String(init.installmentMonths ?? 1)}>{[1, 2, 3, 6, 12].map((k) => <option key={k} value={k}>{k} ay</option>)}</select></label>
           <label className="f">Genel iskonto %<input name="discountPct" type="number" step="0.01" min="0" max="100" value={discPct} onChange={(e) => { setDiscPct(e.target.value); if (e.target.value) setDiscAmt(""); }} /></label>
           <label className="f">ya da tutar ({currency})<input name="discountAmount" type="number" step="0.01" min="0" value={discAmt} onChange={(e) => { setDiscAmt(e.target.value); if (e.target.value) setDiscPct(""); }} /></label>
           {refs.projects.length ? <label className="f">Proje<select name="projectId" defaultValue={init.projectId ?? ""}><option value="">—</option>{refs.projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label> : null}
@@ -121,19 +126,19 @@ export function InvoiceForm({ action, init, products, warehouses, refs }: { acti
           <button type="button" className="btn" onClick={() => setLines((r) => [...r, fix({ ...empty, vatRate: ZERO_TYPES.includes(type) ? 0 : empty.vatRate, exemptionCode: ZERO_DEFAULT[type] ?? null })])}>Satır ekle</button>
         </div>
         <table className="table stack">
-          <thead><tr><th>Mal / hizmet</th><th style={{ width: 90 }}>Miktar</th><th style={{ width: 130 }}>Birim fiyat (KDV hariç)</th><th style={{ width: 80 }}>KDV %</th><th style={{ width: 80 }}>İnd. %</th><th className="r">KDV</th><th className="r">Tutar (KDV dahil)</th><th /></tr></thead>
+          <thead><tr><th>Mal / hizmet</th><th style={{ width: 90 }}>Miktar</th><th style={{ width: 130 }}>Birim fiyat (KDV hariç)</th><th style={{ width: 80 }}>KDV %</th><th style={{ width: 80 }}>İndirim</th><th className="r">KDV</th><th className="r">Tutar (KDV dahil)</th><th /></tr></thead>
           <tbody>
             {lines.map((l, i) => {
               // seri / lot izlenen ürün, stoğu bu faturadan düşüyorsa (iş emri, satış, irsaliye satırı değilse) numara ister
               const track = l.productId && !isLinkedSource(l.source) && !(l.source ?? "").startsWith("WB:") ? products.find((p) => p.id === l.productId)?.trackMode ?? null : null;
-              const extra = !!track || l.vatRate === 0 || type === "TEVKIFAT" || type === "IHRACAT" || refs.costCenters.length > 0 || refs.projects.length > 0;
+              const extra = !!track || !!u2(l) || l.vatRate === 0 || type === "TEVKIFAT" || type === "IHRACAT" || refs.costCenters.length > 0 || refs.projects.length > 0;
               return [
                 <tr key={`l${i}`}>
                   <td data-label="Mal / hizmet"><input value={l.name} onChange={(e) => set(i, { name: e.target.value })} placeholder="Mal / hizmet adı" /></td>
-                  <td data-label="Miktar"><input type="number" step="0.001" min="0" value={l.quantity} onChange={(e) => set(i, { quantity: Number(e.target.value) })} /></td>
+                  <td data-label="Miktar"><input type="number" step="0.001" min="0" value={l.quantity} onChange={(e) => set(i, { quantity: Number(e.target.value), qty2: null })} /></td>
                   <td data-label="Birim fiyat"><input type="number" step="any" min="0" value={l.unitPrice} onChange={(e) => set(i, { unitPrice: Number(e.target.value) })} /></td>
                   <td data-label="KDV %"><select value={l.vatRate} onChange={(e) => set(i, { vatRate: Number(e.target.value) })}>{defs.vatRates.map((v) => <option key={v} value={v}>{v}</option>)}</select></td>
-                  <td data-label="İnd. %"><input type="number" step="0.01" min="0" max="100" value={l.discountPct} onChange={(e) => set(i, { discountPct: Number(e.target.value) })} /></td>
+                  <td data-label="İnd. %"><DiscInput line={l} onChange={(p) => set(i, p)} /></td>
                   <td className="r" data-label="KDV">{cur(t.rows[i]?.vat ?? 0)}</td>
                   <td className="r" data-label="Tutar">{cur(t.rows[i]?.gross ?? 0)}</td>
                   <td>{lines.length > 1 ? <button type="button" className="btn sm" onClick={() => setLines((r) => r.filter((_, k) => k !== i))}>Sil</button> : null}</td>
@@ -142,6 +147,7 @@ export function InvoiceForm({ action, init, products, warehouses, refs }: { acti
                   <tr key={`x${i}`} className="sub-row">
                     <td colSpan={8}>
                       <div className="inline small" style={{ gap: 8, flexWrap: "wrap" }}>
+                        {u2(l) ? <label>{u2(l)!.unit2} <input type="number" step="any" min="0" value={l.qty2 ?? ""} onChange={(e) => { const v = Number(e.target.value); set(i, v > 0 ? { qty2: v, quantity: Math.round(v * u2(l)!.unit2Factor! * 1000) / 1000 } : { qty2: null }); }} style={{ width: 80 }} /> <span className="muted">× {u2(l)!.unit2Factor!.toLocaleString("tr-TR")} = {l.quantity.toLocaleString("tr-TR")}</span></label> : null}
                         {track ? <label>{track === "SERI" ? `Seri no (${l.quantity} adet)` : "Lot no"} <textarea value={l.serials ?? ""} onChange={(e) => set(i, { serials: e.target.value })} rows={track === "SERI" && l.quantity > 1 ? 2 : 1} placeholder={track === "SERI" ? "Virgül ya da satırla ayırın" : "Tek lot numarası"} style={{ width: 240, verticalAlign: "middle" }} /></label> : null}
                         {l.vatRate === 0 ? <label>İstisna kodu <select value={l.exemptionCode ?? ""} onChange={(e) => set(i, { exemptionCode: e.target.value || null })}><option value="">Seçin</option>{defs.exemptions.map((x) => <option key={x.code} value={x.code}>{x.code} {x.name}</option>)}</select></label> : null}
                         {type === "TEVKIFAT" && l.vatRate > 0 ? <label>Tevkifat <select value={l.withholdingCode ?? ""} onChange={(e) => set(i, { withholdingCode: e.target.value || null })}><option value="">Yok</option>{defs.withholding.map((x) => <option key={x.code} value={x.code}>{x.code} {x.name} ({fracText(x.rate)})</option>)}</select></label> : null}

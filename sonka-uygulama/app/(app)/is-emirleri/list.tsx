@@ -54,6 +54,7 @@ export async function WoList({ listKey, searchParams }: { listKey: string; searc
       <RememberWoList />
       <PageHead title="İş emirleri" sub={list.title}>
         <Link className="btn" href={`/is-emirleri/harita${qs ? "?" + qs : ""}`}>Harita</Link>
+        <Link className="btn" href={`/is-emirleri/takvim${qs ? "?" + qs : ""}`}>Takvim</Link>
         {can(u, "workorders.create") ? <Link className="btn" href="/is-emirleri/toplu">Toplu ekle (Excel)</Link> : null}
         {can(u, "workorders.export") ? <a className="btn" href={`/is-emirleri/disa-aktar?liste=${listKey}${qs ? "&" + qs : ""}`}>Excel ({count})</a> : null}
         {can(u, "workorders.create") ? <Link className="btn primary" href="/is-emirleri/yeni">Yeni iş emri</Link> : null}

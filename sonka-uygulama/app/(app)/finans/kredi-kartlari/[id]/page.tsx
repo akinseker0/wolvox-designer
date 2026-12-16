@@ -8,7 +8,7 @@ import { addMonth, CARD_TX_KIND, cardSummaries, dueOfMonth, statementDate } from
 import { INSTALLMENTS } from "@/lib/bank-labels";
 import { PageHead, Card, SubTabs, Table, Empty, F, Badge } from "@/components/ui";
 import { Submit } from "@/components/client";
-import { addCardTransaction, deleteCardTransaction, importCardStatement, payCard } from "@/app/actions/cards";
+import { addCardTransaction, deleteCardTransaction, importCardStatement, linkCardInvoice, payCard } from "@/app/actions/cards";
 
 type SP = Record<string, string | undefined>;
 
@@ -28,6 +28,8 @@ export default async function KrediKarti({ params, searchParams }: { params: Pro
     db.project.findMany({ orderBy: { startDate: "desc" }, take: 300, select: { id: true, name: true } }),
     card.cardHolderUserId ? db.user.findUnique({ where: { id: card.cardHolderUserId }, select: { name: true } }) : null,
   ]);
+  const invIds = [...new Set(rows.map((r) => r.invoiceId).filter((x): x is string => !!x))];
+  const invs = new Map((invIds.length ? await db.invoice.findMany({ where: { id: { in: invIds } }, select: { id: true, docNo: true, supplierInvoiceNo: true, status: true } }) : []).map((i) => [i.id, i]));
   const total = rows.reduce((t, r) => t + n(r.amount), 0);
   const back = `/finans/kredi-kartlari/${id}?ay=${ay}`;
   const closed = statementDate(card, ay).getTime() < Date.now();
@@ -50,7 +52,7 @@ export default async function KrediKarti({ params, searchParams }: { params: Pro
       <Card title={`${monthLabel(ay)} ekstresi`} right={<span className="pills"><Link href={`/finans/kredi-kartlari/${id}?ay=${addMonth(ay, -1)}`}>‹ Önceki</Link><Link href={`/finans/kredi-kartlari/${id}`}>Son ekstre</Link><Link href={`/finans/kredi-kartlari/${id}?ay=${addMonth(ay, 1)}`}>Sonraki ›</Link></span>}>
         <p className="small muted">Kesim {d(statementDate(card, ay))}{closed ? "" : " (henüz kesilmedi)"} · son ödeme {d(dueOfMonth(card, ay))}</p>
         {rows.length === 0 ? <Empty>Bu ekstrede hareket yok.</Empty> : (
-          <Table head={["Tarih", "İşlem", "İşyeri / açıklama", "Kategori", "Taksit", <span key="t" className="r">Tutar</span>, ""]} foot={`Dönem toplamı ${tl(total)} (borç +, ödeme ve iade −)`}>
+          <Table head={["Tarih", "İşlem", "İşyeri / açıklama", "Kategori", "Taksit", <span key="t" className="r">Tutar</span>, "Fatura", ""]} foot={`Dönem toplamı ${tl(total)} (borç +, ödeme ve iade −)`}>
             {rows.map((r) => (
               <tr key={r.id}>
                 <td>{d(r.date)}</td>
@@ -59,6 +61,21 @@ export default async function KrediKarti({ params, searchParams }: { params: Pro
                 <td>{r.category ?? "—"}</td>
                 <td>{r.installmentCount > 1 ? `${r.installmentNo} / ${r.installmentCount}` : "—"}</td>
                 <td className={`r ${n(r.amount) < 0 ? "pos" : ""}`}>{tl(r.amount)}</td>
+                <td>
+                  {r.kind === "HARCAMA" || r.kind === "IADE" ? (() => {
+                    const inv = r.invoiceId ? invs.get(r.invoiceId) : undefined;
+                    return (
+                      <form action={linkCardInvoice} className="inline">
+                        <input type="hidden" name="id" value={r.id} /><input type="hidden" name="back" value={back} />
+                        {inv ? (
+                          <><Link href={`/fatura/alis/${inv.id}`}>{inv.docNo ?? inv.supplierInvoiceNo ?? "Fatura"}</Link>{inv.status === "CANCELLED" ? <span className="small neg"> (iptal)</span> : null} <input type="hidden" name="ref" value="" /><Submit className="sm">Kaldır</Submit></>
+                        ) : (
+                          <><input name="ref" placeholder="Fatura no" style={{ width: 110 }} /> <Submit className="sm">Bağla</Submit></>
+                        )}
+                      </form>
+                    );
+                  })() : "—"}
+                </td>
                 <td>
                   <form action={deleteCardTransaction} className="inline"><input type="hidden" name="id" value={r.id} /><input type="hidden" name="back" value={back} />
                     <Submit className="sm danger" confirm={r.kind === "ODEME" ? "Ödeme geri alınsın mı? Tutar kasaya / bankaya geri yazılır." : r.installmentCount > 1 ? `Bu harcamanın ${r.installmentCount} taksidi${r.ledgerItemId ? " ve gider kaydı" : ""} silinsin mi?` : `Hareket silinsin mi?${r.ledgerItemId ? " Bağlı gider kaydı da silinir." : ""}`}>Geri al</Submit>

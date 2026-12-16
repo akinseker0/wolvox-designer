@@ -8,6 +8,7 @@ import type { Prisma, PrismaClient } from "@prisma/client";
 import { tl } from "./format";
 import { chequeCariRows } from "./cheque";
 import { isLinkedSource } from "./linked-source";
+import { splitDue } from "./duePlan";
 
 type Tx = Prisma.TransactionClient | PrismaClient;
 export type CariRef = "WorkOrder" | "Sale" | "RentalContract" | "Project" | "Invoice" | "Cheque" | "MaintenanceContract";
@@ -111,23 +112,30 @@ async function derive(tx: Tx, refType: CariRef, refId: string): Promise<Row[]> {
     // faturaya elle eklenen satırlar borçlandırır. İade faturası (iade edilen malın bedeli) tamamıyla alacak yazar.
     // Alış belgeleri (docType): alış ve masraf faturası tedarikçiyi alacaklandırır, alış iade borçlandırır; tutarın tamamı yazılır.
     // Tevkifatlı faturada cariye ödenecek tutar (KDV dahil − tevkifat) yazılır; dövizli faturada döviz tutarı ve kur da satıra geçer.
-    const f = await tx.invoice.findUnique({ where: { id: refId }, select: { customerId: true, direction: true, type: true, status: true, docType: true, docNo: true, invoiceNo: true, supplierInvoiceNo: true, issuedAt: true, createdAt: true, dueDate: true, note: true, currency: true, fxRate: true, items: { select: { gross: true, source: true, withholdingAmount: true, discountShare: true, vatRate: true } } } });
+    const f = await tx.invoice.findUnique({ where: { id: refId }, select: { customerId: true, direction: true, type: true, status: true, docType: true, docNo: true, invoiceNo: true, supplierInvoiceNo: true, issuedAt: true, createdAt: true, dueDate: true, installmentCount: true, installmentMonths: true, note: true, currency: true, fxRate: true, items: { select: { gross: true, source: true, withholdingAmount: true, discountShare: true, vatRate: true } } } });
     if (!f?.customerId || f.status !== "SENT") return rows;
     const date = f.issuedAt ?? f.createdAt;
     const fx = f.currency !== "TRY" ? { currency: f.currency, fxRate: num(f.fxRate) || null } : {};
     const pay = (l: { gross: unknown; withholdingAmount: unknown }) => num(l.gross) - num(l.withholdingAmount);
+    // [MÜŞTERİ 6b.13] taksitli vadede her taksit ayrı vadeyle yazılır
+    const push = (r: Row, amt: number, side: "debit" | "credit") => {
+      for (const p of splitDue(amt, f.dueDate, f.installmentCount, f.installmentMonths)) {
+        if (p.amount <= 0) continue;
+        rows.push({ ...r, dueDate: p.dueDate, [side]: p.amount, note: p.count > 1 ? [`Taksit ${p.no}/${p.count}`, r.note].filter(Boolean).join(" · ") : r.note });
+      }
+    };
     if (f.docType) {
       const amt = r2(f.items.reduce((a, l) => a + pay(l), 0));
       const kind = f.docType === "ALIS_IADE" ? "ALIS_IADE" : f.docType === "MASRAF" ? "MASRAF_FATURASI" : "ALIS_FATURASI";
       const note = [f.supplierInvoiceNo ? `Fatura no ${f.supplierInvoiceNo}` : null, f.note].filter(Boolean).join(" · ") || null;
-      if (amt > 0) rows.push({ customerId: f.customerId, date, dueDate: f.dueDate, ...(kind === "ALIS_IADE" ? { debit: amt } : { credit: amt }), kind, docNo: f.docNo ?? "Alış", note, ...fx });
+      if (amt > 0) push({ customerId: f.customerId, date, kind, docNo: f.docNo ?? "Alış", note, ...fx }, amt, kind === "ALIS_IADE" ? "debit" : "credit");
       return rows;
     }
     if (f.direction !== "GIDEN") return rows;
     const docNo = f.docNo ?? f.invoiceNo ?? "Fatura";
     if (f.type === "IADE") {
       const amt = r2(f.items.reduce((a, l) => a + pay(l), 0));
-      if (amt > 0) rows.push({ customerId: f.customerId, date, dueDate: f.dueDate, credit: amt, kind: "SATIS_IADE", docNo, note: f.note, ...fx });
+      if (amt > 0) push({ customerId: f.customerId, date, kind: "SATIS_IADE", docNo, note: f.note, ...fx }, amt, "credit");
     } else {
       // proje kalemi ve hakedişin borcu projeden yazıldı. Ancak gelir kalemi olmayan (yalnız hakedişle yürüyen) projede
       // borç hiçbir yerde doğmaz; o projenin hakediş faturası cariyi borçlandırır.
@@ -143,7 +151,7 @@ async function derive(tx: Tx, refType: CariRef, refId: string): Promise<Row[]> {
       const linked = (l: { source: string | null }) => isLinkedSource(l.source) && !ownHk.has(l.source ?? "");
       const own = f.items.filter((l) => !linked(l));
       const amt = r2(own.reduce((a, l) => a + pay(l), 0));
-      if (amt > 0) rows.push({ customerId: f.customerId, date, dueDate: f.dueDate, debit: amt, kind: "SATIS_FATURASI", docNo, note: f.note, ...fx });
+      if (amt > 0) push({ customerId: f.customerId, date, kind: "SATIS_FATURASI", docNo, note: f.note, ...fx }, amt, "debit");
       // İş emri / satış satırlarının borcu kendi belgesinden tam yazıldı; faturadaki genel iskonto payı ve tevkifat burada düşülür.
       const off = r2(f.items.filter(linked).reduce((a, l) => a + num(l.discountShare) * (1 + l.vatRate / 100) + num(l.withholdingAmount), 0));
       if (off > 0.004) rows.push({ customerId: f.customerId, date, credit: off, kind: "FATURA_INDIRIM", docNo, note: "Faturadaki iskonto ve tevkifat (iş emri / satış / proje satırları)" });

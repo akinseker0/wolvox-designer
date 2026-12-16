@@ -178,6 +178,8 @@ export async function syncItemStock(tx: Tx, itemId: string, userId: string | nul
     }
   }
 
+  await syncItemSerials(tx, itemId, active ? van : null);
+
   // Ödünç: kalemin açık ödüncünü istenen miktara getir (kapatılmış ödünçe dokunulmaz)
   if (loanQty > 0 && wo.partnerId) {
     if (openLoan) await tx.partnerLoan.update({ where: { id: openLoan.id }, data: { quantity: loanQty, warehouseId: loanWh, partnerId: wo.partnerId } });
@@ -185,6 +187,49 @@ export async function syncItemStock(tx: Tx, itemId: string, userId: string | nul
   } else if (openLoan) {
     await tx.partnerLoan.delete({ where: { id: openLoan.id } });
   }
+}
+
+/** [MÜŞTERİ 7c.8] Kalemin seri / lot numaraları araç deposundan çıkar. Önce kalemin eski numara hareketleri silinir;
+ *  sonra yazılı numaralardan araçta bulunanlar çıkarılır (teknisyen değişince yeni araçta olmayan numara yalnız kalemde yazılı kalır).
+ *  Numaraların araçta olduğu kalemi kaydederken denetlenir (checkItemSerials). */
+async function syncItemSerials(tx: Tx, itemId: string, van: string | null) {
+  const moves = await tx.stockMovement.findMany({ where: { refType: "WorkOrderItem", refId: itemId }, select: { id: true, warehouseId: true, quantity: true }, orderBy: { createdAt: "desc" } });
+  if (moves.length) await tx.stockSerialMove.deleteMany({ where: { movementId: { in: moves.map((m) => m.id) } } });
+  if (!van) return;
+  const item = await tx.workOrderItem.findUnique({ where: { id: itemId }, select: { catalogId: true, serials: true, quantity: true } });
+  if (!item?.catalogId || !item.serials) return;
+  const p = await tx.product.findUnique({ where: { id: item.catalogId }, select: { trackMode: true } });
+  if (!p?.trackMode) return;
+  const codes = item.serials.split(/[\n,;]+/).map((x) => x.trim()).filter(Boolean);
+  const mv = moves.find((m) => m.warehouseId === van) ?? null;
+  const per = p.trackMode === "SERI" ? 1 : n(item.quantity);
+  const serials = await tx.stockSerial.findMany({ where: { productId: item.catalogId, code: { in: codes } }, select: { id: true } });
+  for (const s of serials) {
+    const here = await tx.stockSerialMove.aggregate({ where: { serialId: s.id, warehouseId: van }, _sum: { quantity: true } });
+    if (n(here._sum.quantity) + 1e-9 >= per) await tx.stockSerialMove.create({ data: { serialId: s.id, warehouseId: van, movementId: mv?.id ?? null, quantity: -per } });
+  }
+}
+
+/** Kalem kaydında seri / lot denetimi: seri sayısı = miktar, numaralar teknisyenin aracında. Hata metni döner. */
+export async function checkItemSerials(c: Tx | typeof db, o: { productId: string; technicianId: string | null; serials: string; quantity: number; itemId?: string | null }): Promise<string | null> {
+  const p = await c.product.findUnique({ where: { id: o.productId }, select: { trackMode: true } });
+  if (!p?.trackMode) return null;
+  const codes = o.serials.split(/[\n,;]+/).map((x) => x.trim()).filter(Boolean);
+  if (!codes.length) return p.trackMode === "SERI" ? "Bu ürün seri numarasıyla izleniyor; seri numaralarını yazın" : "Bu ürün lot numarasıyla izleniyor; lot numarasını yazın";
+  const dup = codes.find((x, i) => codes.indexOf(x) !== i);
+  if (dup) return `${dup} iki kez yazılmış`;
+  if (p.trackMode === "SERI" && codes.length !== o.quantity) return `Miktar ${o.quantity}, yazılan seri numarası ${codes.length}; ikisi aynı olmalı`;
+  if (p.trackMode === "LOT" && codes.length !== 1) return "Tek lot numarası yazın";
+  const van = await vanWarehouseId(c as Tx, o.technicianId);
+  if (!van) return null;
+  const own = o.itemId ? (await c.stockMovement.findMany({ where: { refType: "WorkOrderItem", refId: o.itemId }, select: { id: true } })).map((m) => m.id) : [];
+  const per = p.trackMode === "SERI" ? 1 : o.quantity;
+  for (const code of codes) {
+    const s = await c.stockSerial.findFirst({ where: { productId: o.productId, code }, select: { id: true } });
+    const here = s ? await c.stockSerialMove.aggregate({ where: { serialId: s.id, warehouseId: van, ...(own.length ? { OR: [{ movementId: null }, { movementId: { notIn: own } }] } : {}) }, _sum: { quantity: true } }) : null;
+    if (n(here?._sum.quantity) + 1e-9 < per) return p.trackMode === "SERI" ? `${code} seri numarası teknisyenin aracında yok` : `${code} lotundan araçta yeterli yok`;
+  }
+  return null;
 }
 
 export async function syncAllItems(tx: Tx, workOrderId: string, userId: string | null) {
