@@ -1,3 +1,4 @@
+import { actionAt } from "./actionTime";
 import { withYearFloor } from "@/lib/numbering";
 import "server-only";
 import type { PaymentMethod, Prisma, StockMoveKind, StockOwner } from "@prisma/client";
@@ -31,7 +32,7 @@ export async function applyStock(
       productId: m.productId, warehouseId: m.warehouseId, owner, ownerPartnerId, quantity: m.quantity, kind: m.kind,
       manual: m.manual ?? false, refType: m.refType ?? null, refId: m.refId ?? null, note: m.note ?? null, userId: m.userId ?? null,
       ...(m.unitCost != null ? { unitCost: m.unitCost, amount: Math.round(Math.abs(m.quantity) * m.unitCost * 100) / 100 } : {}),
-      date: m.date ?? null, docLineId: m.docLineId ?? null,
+      date: m.date ?? null, docLineId: m.docLineId ?? null, createdAt: actionAt(),
     },
   });
   const lvl = await tx.stockLevel.findFirst({ where: { productId: m.productId, warehouseId: m.warehouseId, owner, ownerPartnerId } });
@@ -65,7 +66,7 @@ export async function cashMove(
   await tx.cashMovement.create({
     data: {
       cashboxId: m.cashboxId ?? null, bankAccountId: m.bankAccountId ?? null, amount: m.amount, method: m.method, kind: m.kind,
-      refType: m.refType ?? null, refId: m.refId ?? null, note: m.note ?? null, userId: m.userId ?? null,
+      refType: m.refType ?? null, refId: m.refId ?? null, note: m.note ?? null, userId: m.userId ?? null, createdAt: actionAt(),
     },
   });
 }

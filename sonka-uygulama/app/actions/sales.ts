@@ -1,4 +1,5 @@
 "use server";
+import { actionAt } from "@/lib/actionTime";
 import { installmentsOf } from "@/lib/bank-labels";
 import { notifyAssigned } from "@/lib/push";
 import { syncCari } from "@/lib/cari-core";
@@ -26,7 +27,7 @@ function parse<T>(raw: string, what: string): T[] {
 /** Ödemeyi yazar: Payment + kasa/banka hareketi. Nakit merkez kasaya, kart POS'un bankasına, havale seçilen bankaya. */
 async function writePayment(tx: Parameters<Parameters<typeof db.$transaction>[0]>[0], saleId: string, saleNo: number, p: InPay, userId: string, note?: string | null) {
   const target = p.method === "CASH" ? { cashboxId: await centerCashboxId(tx) } : await paymentTarget(tx, p.method, { userId, isTechnician: false, posDeviceId: p.posDeviceId, bankId: p.bankId });
-  await tx.payment.create({ data: { saleId, amount: p.amount, method: p.method, cashboxId: target.cashboxId ?? null, posDeviceId: p.method === "CARD" ? p.posDeviceId ?? null : null, installments: p.method === "CARD" ? installmentsOf(String(p.installments ?? 1)) : 1, bankAccountId: target.bankAccountId ?? null, note: note ?? null, createdById: userId } });
+  await tx.payment.create({ data: { saleId, amount: p.amount, method: p.method, cashboxId: target.cashboxId ?? null, posDeviceId: p.method === "CARD" ? p.posDeviceId ?? null : null, installments: p.method === "CARD" ? installmentsOf(String(p.installments ?? 1)) : 1, bankAccountId: target.bankAccountId ?? null, note: note ?? null, createdById: userId, createdAt: actionAt() } });
   await cashMove(tx, { ...target, amount: p.amount, method: p.method, kind: "TAHSILAT", refType: "Sale", refId: saleId, note: `Satış #${saleNo}`, userId });
   await syncCari(tx, "Sale", saleId);
 }
@@ -84,7 +85,7 @@ export async function completeSale(fd: FormData) {
         if (await tx.sale.findUnique({ where: { saleNo }, select: { id: true } })) continue;
         created = await tx.sale.create({
           data: {
-            saleNo, customerId: customer?.id ?? null, sellerId: me.id, total, discount: r2(rows.reduce((a, x) => a + x.discount, 0)), note: optStr(fd, "note"), warehouseId: wh?.id ?? null, sellerBonus: sellerBonus || null,
+            saleNo, customerId: customer?.id ?? null, sellerId: me.id, total, discount: r2(rows.reduce((a, x) => a + x.discount, 0)), note: optStr(fd, "note"), warehouseId: wh?.id ?? null, sellerBonus: sellerBonus || null, createdAt: actionAt(),
             lines: { create: rows.map((x) => ({ productId: x.p?.id ?? null, serviceId: x.s?.id ?? null, name: x.name, quantity: x.quantity, unitPrice: x.unitPrice, discount: x.discount, unitCost: x.p ? (x.p.purchasePrice != null ? n(x.p.purchasePrice) : null) : 0, addAsDevice: x.addAsDevice })) },
           },
         });
