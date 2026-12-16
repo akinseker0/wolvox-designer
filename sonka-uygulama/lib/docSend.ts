@@ -4,19 +4,22 @@ import "server-only";
 import { SignJWT, jwtVerify } from "jose";
 import { db } from "./db";
 import { authKey } from "./session";
+import { shareVersion, shareCurrent, docScope } from "./share-revoke";
 
 export type DocKind = "teklif" | "siparis" | "servis" | "fatura";
 const KINDS: DocKind[] = ["teklif", "siparis", "servis", "fatura"];
 
-/** Oturumsuz, süreli, salt-okunur belge (PDF) bağlantısı: /belge/<anahtar> */
+/** Oturumsuz, süreli, salt-okunur belge (PDF) bağlantısı: /belge/<anahtar>. "Bağlantıları iptal et" önceki anahtarları kapatır. */
 export async function docShareToken(kind: DocKind, id: string, days = 30) {
-  return new SignJWT({ kind: `belge:${kind}`, id }).setProtectedHeader({ alg: "HS256" }).setIssuedAt().setExpirationTime(`${days}d`).sign(authKey());
+  const v = await shareVersion(docScope(kind, id));
+  return new SignJWT({ kind: `belge:${kind}`, id, v }).setProtectedHeader({ alg: "HS256" }).setIssuedAt().setExpirationTime(`${days}d`).sign(authKey());
 }
 export async function readDocShareToken(t: string): Promise<{ kind: DocKind; id: string } | null> {
   try {
     const { payload } = await jwtVerify(t, authKey());
     const k = typeof payload.kind === "string" && payload.kind.startsWith("belge:") ? payload.kind.slice(6) : "";
-    return KINDS.includes(k as DocKind) && typeof payload.id === "string" ? { kind: k as DocKind, id: payload.id } : null;
+    if (!KINDS.includes(k as DocKind) || typeof payload.id !== "string") return null;
+    return (await shareCurrent(docScope(k, payload.id), payload.v)) ? { kind: k as DocKind, id: payload.id } : null;
   } catch { return null; }
 }
 

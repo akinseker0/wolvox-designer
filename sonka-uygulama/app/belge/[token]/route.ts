@@ -11,7 +11,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ token: 
   const { token } = await params;
   const t = await readDocShareToken(token);
   const r = !t ? null : t.kind === "teklif" ? await quotePdf(t.id) : t.kind === "siparis" ? await orderPdf(t.id) : t.kind === "servis" ? await servicePdf(t.id) : await faturaPdf(t.id);
-  if (!r) return new Response("Belge bağlantısının süresi dolmuş ya da bağlantı geçersiz. Yeni bağlantı için firmayla görüşün.", { status: 404, headers: { "content-type": "text/plain; charset=utf-8", "x-robots-tag": "noindex", "referrer-policy": "no-referrer" } });
+  if (!r) return new Response("Belge bağlantısının süresi dolmuş, bağlantı iptal edilmiş ya da geçersiz. Yeni bağlantı için firmayla görüşün.", { status: 404, headers: { "content-type": "text/plain; charset=utf-8", "x-robots-tag": "noindex", "referrer-policy": "no-referrer" } });
   const res = pdfResponse(r.buf, `${t!.kind}-${r.no}.pdf`, true);
   res.headers.set("x-robots-tag", "noindex");
   res.headers.set("referrer-policy", "no-referrer");

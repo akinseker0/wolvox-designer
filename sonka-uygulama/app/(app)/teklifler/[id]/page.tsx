@@ -7,6 +7,7 @@ import { money, tl, n } from "@/lib/format";
 import { QUOTE_STATUS, QUOTE_BADGE } from "@/lib/quoteCalc";
 import { quoteInclude, quoteParty, totals, companyInfo, quoteNoText } from "@/lib/quoteData";
 import { Submit } from "@/components/client";
+import { RevokeDocLinks } from "@/components/revoke-links";
 import { DocWhatsApp } from "@/components/doc-whatsapp";
 import { setQuoteStatus, deleteQuote, mailQuote, reviseQuote, saveQuoteTemplate, logQuoteWhatsApp } from "@/app/actions/quotes";
 import { docShareToken, SEND_STATUS } from "@/lib/docSend";
@@ -79,6 +80,7 @@ export default async function Teklif({ params }: { params: Promise<{ id: string 
           <Card title="WhatsApp">
             <p className="small">Mesajda teklifin PDF bağlantısı (30 gün geçerli) vardır. WhatsApp Business API bağlanınca doğrudan gönderilir; şimdilik WhatsApp açılır.</p>
             <DocWhatsApp phone={p.phone} text={wa} log={logQuoteWhatsApp.bind(null, q.id)} />
+            <RevokeDocLinks kind="teklif" id={q.id} />
           </Card>
           <Card title="E-posta">
             <p className="small muted">E-posta servisi henüz bağlı değil. İstek kaydedilir ama e-posta gitmez.</p>

@@ -8,6 +8,7 @@ import { fail, done, attempt, UserError } from "@/lib/action";
 import { str, optStr, n, parseDate } from "@/lib/format";
 import { audit } from "@/lib/audit";
 import { applyStock, mainWarehouseId, woEvent } from "@/lib/ledger";
+import { parseCodes, moveSerials, serialBalances } from "@/lib/stockExtra";
 import { EVENT } from "@/lib/wo";
 import { INVOICE_TYPE, asLines, invTotals, issuedInvoiceFor, totalsOf, buyerOf, type ILine } from "@/lib/invoice";
 import { readInvLines, readInvHeader } from "@/lib/invoiceRead";
@@ -54,8 +55,9 @@ async function assertNotInvoiced(tx: Tx | typeof db, workOrderIds: string[], sal
   if (other) throw new UserError(`Bu kayıt ${other.invoiceNo ?? "başka bir"} faturasında kesildi; önce o faturayı iptal edin`);
 }
 
-/** Fatura stok etkisi: elle eklenen stoklu satırlar seçilen depodan düşer (iadede geri girer).
- *  İş emri ve satış satırları stoktan zaten düşmüştür (araç / satış deposu), onlara dokunulmaz. */
+/** Fatura stok etkisi: elle eklenen stoklu satırlar (siparişten gelenler dahil) seçilen depodan düşer (iadede geri girer).
+ *  İş emri ve satış satırları stoktan zaten düşmüştür (araç / satış deposu), onlara dokunulmaz.
+ *  Seri / lot izlenen üründe satırdaki numaralar depodan çıkar (iadede girer). */
 async function invoiceStock(tx: Tx, inv: { id: string; type: InvoiceType; warehouseId: string | null; lines: Prisma.JsonValue; invoiceNo: string | null }, userId: string) {
   // iş emri, mağaza satışı ve irsaliyeden gelen satırların stoğu kendi belgesinde hareket etti
   const own = asLines(inv.lines).filter((l) => l.productId && !isLinkedSource(l.source) && !isWaybillSource(l.source));
@@ -63,12 +65,28 @@ async function invoiceStock(tx: Tx, inv: { id: string; type: InvoiceType; wareho
   const wh = inv.warehouseId ?? (await mainWarehouseId(tx));
   if (!wh) throw new UserError("Stoklu ürün için depo seçin");
   const sign = inv.type === "IADE" ? 1 : -1;
+  const modes = new Map((await tx.product.findMany({ where: { id: { in: own.map((l) => l.productId!) } }, select: { id: true, trackMode: true } })).map((p) => [p.id, p.trackMode]));
   for (const l of own) {
-    await applyStock(tx, { productId: l.productId!, warehouseId: wh, quantity: sign * n(l.quantity), kind: sign < 0 ? "OUT" : "IN", refType: "Invoice", refId: inv.id, note: `Fatura ${inv.invoiceNo ?? ""} · ${l.name}`, userId });
+    const q = n(l.quantity);
+    const mid = await applyStock(tx, { productId: l.productId!, warehouseId: wh, quantity: sign * q, kind: sign < 0 ? "OUT" : "IN", refType: "Invoice", refId: inv.id, note: `Fatura ${inv.invoiceNo ?? ""} · ${l.name}`, userId });
+    const mode = modes.get(l.productId!);
+    if (mode) {
+      const leg = { warehouseId: wh, movementId: mid };
+      await moveSerials(tx, { productId: l.productId!, trackMode: mode, codes: parseCodes(l.serials ?? ""), qty: q, ...(sign < 0 ? { from: leg } : { to: leg }) })
+        .catch((e: Error) => { throw new UserError(`${l.name}: ${e.message}`); });
+    }
   }
 }
 
+/** İptalde stok ve seri / lot hareketleri geri alınır. İade faturasıyla giren numara sonradan çıkmışsa iptal durur. */
 async function reverseInvoiceStock(tx: Tx, invId: string, invoiceNo: string | null, userId: string) {
+  const all = await tx.stockMovement.findMany({ where: { refType: "Invoice", refId: invId }, select: { id: true } });
+  const sm = all.length ? await tx.stockSerialMove.findMany({ where: { movementId: { in: all.map((m) => m.id) } }, include: { serial: { select: { productId: true, code: true } } } }) : [];
+  for (const x of sm.filter((y) => n(y.quantity) > 0)) {
+    const here = (await serialBalances(tx, x.serial.productId, [x.serial.code])).find((b) => b.serialId === x.serialId && b.warehouseId === x.warehouseId)?.qty ?? 0;
+    if (here + 1e-9 < n(x.quantity)) throw new UserError(`${x.serial.code} numaralı mal bu faturadan sonra depodan çıkmış; önce o çıkışı geri alın`);
+  }
+  if (sm.length) await tx.stockSerialMove.deleteMany({ where: { id: { in: sm.map((x) => x.id) } } });
   const moves = await tx.stockMovement.groupBy({ by: ["productId", "warehouseId", "owner", "ownerPartnerId"], where: { refType: "Invoice", refId: invId }, _sum: { quantity: true } });
   for (const m of moves) {
     const q = -n(m._sum.quantity);
@@ -273,7 +291,8 @@ export async function cancelInvoice(fd: FormData) {
     if (inv.status === "SENT" && inv.einvStatus === "GONDERILDI" && inv.environment === "LIVE" && str(fd, "portalAck") !== "on")
       throw new UserError(`Bu fatura ${PROVIDER_TO[inv.einvProvider ?? ""] ?? "entegratöre"} gönderildi. Önce entegratör portalından iptal edin, sonra "Portaldan iptal ettim" kutusunu işaretleyin`);
     await db.$transaction(async (tx) => {
-      await tx.invoice.update({ where: { id: inv.id }, data: { status: "CANCELLED", cancelledAt: new Date() } });
+      // iki kez basılırsa stok ve sayaçlar ikinci kez geri alınmasın
+      if (!(await tx.invoice.updateMany({ where: { id: inv.id, status: inv.status }, data: { status: "CANCELLED", cancelledAt: new Date() } })).count) throw new UserError("Fatura zaten iptal edilmiş");
       if (inv.status === "SENT" && inv.type !== "IADE") {
         await flagSources(tx, inv, "PENDING", null, me.id, `Fatura ${inv.invoiceNo} iptal edildi; yeniden faturalanacak`);
         await applyOrderInvoice(tx, asLines(inv.lines), -1, me.id);

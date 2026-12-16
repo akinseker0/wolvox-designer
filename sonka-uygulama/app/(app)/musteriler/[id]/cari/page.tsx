@@ -14,6 +14,7 @@ import { companyInfo } from "@/lib/quoteData";
 import { waPhone } from "@/lib/wa";
 import { PageHead, Card, Table, Empty, Stat, F, Badge } from "@/components/ui";
 import { Submit, TrackedLink } from "@/components/client";
+import { RevokeStatementLinks } from "@/components/revoke-links";
 import { RefundForm, refundLeft } from "@/components/refund-form";
 import {
   addCariMovement, deleteCariMovement, resyncCustomerCari, addKurFarki, createReconciliation, deleteReconciliation,
@@ -188,6 +189,7 @@ export default async function CariEkstre({ params, searchParams }: { params: Pro
             <a className="btn" href={shareUrl} target="_blank" rel="noreferrer">Bağlantıyı aç</a>
           </div>
           <p className="small muted">WhatsApp, telefondaki ya da bilgisayardaki WhatsApp&apos;ı hazır mesajla açar; gönderme düğmesine siz basarsınız.</p>
+          <RevokeStatementLinks customerId={c.id} />
         </Card>
 
         <Card title="Mutabakat">

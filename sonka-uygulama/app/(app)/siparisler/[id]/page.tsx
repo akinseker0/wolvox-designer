@@ -4,6 +4,7 @@ import { requirePerm, can } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { PageHead, Card, Table } from "@/components/ui";
 import { Submit } from "@/components/client";
+import { RevokeDocLinks } from "@/components/revoke-links";
 import { DocWhatsApp } from "@/components/doc-whatsapp";
 import { money, tl, n, qty, isoDate } from "@/lib/format";
 import { payoutSources } from "@/lib/finance";
@@ -118,6 +119,7 @@ export default async function Siparis({ params }: { params: Promise<{ id: string
           ) : null}
           <Card title="WhatsApp">
             <DocWhatsApp phone={o.customer.phone} text={wa} log={logOrderWhatsApp.bind(null, o.id)} />
+            <RevokeDocLinks kind="siparis" id={o.id} />
           </Card>
           {logs.length ? (
             <Card title="Gönderim geçmişi">

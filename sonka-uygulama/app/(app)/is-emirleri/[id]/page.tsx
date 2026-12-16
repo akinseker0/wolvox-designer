@@ -10,6 +10,7 @@ import { getSetting } from "@/lib/settings";
 import { canSee, isOwnOpen, OPEN, technicians, sellers } from "@/lib/wo";
 import { PageHead, Card, Table, WoBadge, Empty, Badge, PAY_METHOD, PHOTO_TYPE, INVOICE_FLAG } from "@/components/ui";
 import { GpsFields, Submit, BackToWoList, SelectSearch, AddRowButton } from "@/components/client";
+import { RevokeDocLinks } from "@/components/revoke-links";
 import { addressLine } from "@/components/address";
 import { MapView, type MapPoint } from "@/components/map";
 import { PbxCall } from "@/components/pbxCall";
@@ -353,6 +354,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
           </div>
           <DocWhatsApp phone={wo.customer.phone} text={shareText} log={logWorkOrderWhatsApp.bind(null, wo.id)} />
           <p className="small muted">Bağlantı 30 gün geçerlidir; giriş istemez, yalnız bu servis formunu gösterir.</p>
+          <RevokeDocLinks kind="servis" id={wo.id} />
           {sendLogs.length ? <div className="small" style={{ marginTop: 6 }}>{sendLogs.map((l) => <div key={l.id}>{dt(l.createdAt)} · {l.channel === "WHATSAPP" ? "WhatsApp" : "E-posta"} · {l.to ?? "—"} · {SEND_STATUS[l.status] ?? l.status}</div>)}</div> : null}
         </Card>
       </div>

@@ -1,6 +1,7 @@
 // Cari ekstre verisi: ekran, Excel, PDF ve paylaşılan ekstre bağlantısı aynı hesabı kullanır.
 import "server-only";
 import { SignJWT, jwtVerify } from "jose";
+import { shareVersion, shareCurrent, statementScope } from "./share-revoke";
 import { db } from "./db";
 import { authKey } from "./session";
 import { d, n, tl } from "./format";
@@ -80,14 +81,16 @@ export async function statementPdf(s: Statement, title = "CARİ HESAP EKSTRESİ"
 }
 const bal = (v: number) => (Math.abs(v) < 0.005 ? money(0) : `${money(Math.abs(v))} ${v > 0 ? "(B)" : "(A)"}`);
 
-/** Salt-okunur ekstre bağlantısı için imzalı anahtar (14 gün). */
+/** Salt-okunur ekstre bağlantısı için imzalı anahtar (14 gün). "Bağlantıları iptal et" önceki anahtarları kapatır. */
 export async function statementToken(customerId: string, days = 14) {
-  return new SignJWT({ kind: "ekstre", cid: customerId }).setProtectedHeader({ alg: "HS256" }).setIssuedAt().setExpirationTime(`${days}d`).sign(authKey());
+  const v = await shareVersion(statementScope(customerId));
+  return new SignJWT({ kind: "ekstre", cid: customerId, v }).setProtectedHeader({ alg: "HS256" }).setIssuedAt().setExpirationTime(`${days}d`).sign(authKey());
 }
 export async function readStatementToken(t: string): Promise<string | null> {
   try {
     const { payload } = await jwtVerify(t, authKey());
-    return payload.kind === "ekstre" && typeof payload.cid === "string" ? payload.cid : null;
+    if (payload.kind !== "ekstre" || typeof payload.cid !== "string") return null;
+    return (await shareCurrent(statementScope(payload.cid), payload.v)) ? payload.cid : null;
   } catch { return null; }
 }
 

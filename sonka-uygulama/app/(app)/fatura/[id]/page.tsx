@@ -4,6 +4,7 @@ import { requirePerm, can } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { PageHead, Card, Table, Stub } from "@/components/ui";
 import { Submit } from "@/components/client";
+import { RevokeDocLinks } from "@/components/revoke-links";
 import { tl, n } from "@/lib/format";
 import { fracText } from "@/lib/invoiceCalc";
 import { asLines, invTotals, discOf, totalsOf, turkcell, INVOICE_STATUS, INVOICE_BADGE, INVOICE_TYPE, INVOICE_KIND } from "@/lib/invoice";
@@ -96,7 +97,7 @@ export default async function FaturaDetay({ params }: { params: Promise<{ id: st
               {t.withholding ? <tr><th colSpan={6} className="r">Ödenecek</th><th className="r">{m(t.payable)}</th></tr> : null}
               {fx ? <tr><th colSpan={6} className="r">TL karşılığı</th><th className="r">{tl(t.payable * n(inv.fxRate))}</th></tr> : null}
             </>}>
-              {lines.map((l, i) => { const c = t.rows[i]; const extra = [l.exemptionCode ? `istisna ${l.exemptionCode}` : "", l.withholdingCode ? `tevkifat ${l.withholdingCode} (${fracText(l.withholdingRate)}) ${m(c.withholding)}` : "", l.gtip ? `GTİP ${l.gtip}` : ""].filter(Boolean).join(" · "); return <tr key={i}><td>{l.name}{extra ? <div className="small muted">{extra}</div> : null}</td><td className="r">{l.quantity.toLocaleString("tr-TR")}</td><td className="r">{m(l.unitPrice)}</td><td className="r">{l.vatRate}</td><td className="r">{l.discountPct || ""}</td><td className="r">{m(c.vat)}</td><td className="r">{m(c.gross)}</td></tr>; })}
+              {lines.map((l, i) => { const c = t.rows[i]; const extra = [l.exemptionCode ? `istisna ${l.exemptionCode}` : "", l.withholdingCode ? `tevkifat ${l.withholdingCode} (${fracText(l.withholdingRate)}) ${m(c.withholding)}` : "", l.gtip ? `GTİP ${l.gtip}` : "", l.serials ? `Seri / lot: ${l.serials.replace(/\s*[\n,;]+\s*/g, ", ")}` : ""].filter(Boolean).join(" · "); return <tr key={i}><td>{l.name}{extra ? <div className="small muted">{extra}</div> : null}</td><td className="r">{l.quantity.toLocaleString("tr-TR")}</td><td className="r">{m(l.unitPrice)}</td><td className="r">{l.vatRate}</td><td className="r">{l.discountPct || ""}</td><td className="r">{m(c.vat)}</td><td className="r">{m(c.gross)}</td></tr>; })}
             </Table>
           </Card>
         </div>
@@ -200,6 +201,7 @@ export default async function FaturaDetay({ params }: { params: Promise<{ id: st
             <Card title="WhatsApp ile paylaş">
               <DocWhatsApp phone={inv.customer?.phone ?? null} text={`Merhaba ${inv.buyerName}, ${company} faturanız (${inv.invoiceNo}): ${shareLink}`} log={logInvoiceWhatsApp.bind(null, inv.id)} />
               <p className="small muted">Bağlantı 30 gün geçerlidir; yalnız bu faturanın çıktısını gösterir.</p>
+              <RevokeDocLinks kind="fatura" id={inv.id} />
               {shareLogs.length ? <div className="small">{shareLogs.map((l) => <div key={l.id}>{l.createdAt.toLocaleString("tr-TR", { timeZone: "Europe/Istanbul" })} · {l.to ?? "—"} · {SEND_STATUS[l.status] ?? l.status}</div>)}</div> : null}
             </Card>
           ) : null}

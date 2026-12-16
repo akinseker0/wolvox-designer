@@ -4,7 +4,7 @@
 // Sevk edilen = deliveredQty + invoiceShippedQty. Kalan = miktar − iptal − sevk edilen.
 // invoicedQty faturalanan toplamdır (doğrudan fatura + irsaliyeden kesilen fatura).
 import "server-only";
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { UserError } from "./action";
 import { n } from "./format";
 import type { ILine } from "./invoice";
@@ -88,13 +88,27 @@ export async function applyOrderInvoice(tx: Tx, lines: ILine[], sign: 1 | -1, us
 /** Sipariş satırı sayaçlarını değiştirir (irsaliye: delivered; irsaliyeden fatura: invoiced). */
 export async function bumpOrderLines(tx: Tx, m: Map<string, number>, sign: 1 | -1, what: { delivered?: boolean; invoiced?: boolean; shippedByInvoice?: boolean }, userId?: string | null) {
   const orders = new Set<string>();
+  // Satırlar işlem bitene dek kilitlenir: iki kullanıcı aynı anda aynı siparişi sevk eder ya da faturalarsa ikincisi
+  // birincinin kaydını bekler, sonra güncel miktarla kontrol edilir (kalan aşılırsa işlemi geri alınır).
+  const ids = [...m.keys()].sort();
+  if (ids.length) await tx.$queryRaw`SELECT id FROM "SalesOrderLine" WHERE id IN (${Prisma.join(ids)}) ORDER BY id FOR UPDATE`;
   for (const [id, q] of m) {
     const ol = await tx.salesOrderLine.findUnique({ where: { id } });
     if (!ol) continue;
     const data: Prisma.SalesOrderLineUpdateInput = {};
-    if (what.delivered) data.deliveredQty = Math.max(0, r3(n(ol.deliveredQty) + sign * q));
-    if (what.invoiced) data.invoicedQty = Math.max(0, r3(n(ol.invoicedQty) + sign * q));
-    if (what.shippedByInvoice) data.invoiceShippedQty = Math.max(0, r3(n(ol.invoiceShippedQty) + sign * q));
+    const delivered = what.delivered ? Math.max(0, r3(n(ol.deliveredQty) + sign * q)) : n(ol.deliveredQty);
+    const invoiced = what.invoiced ? Math.max(0, r3(n(ol.invoicedQty) + sign * q)) : n(ol.invoicedQty);
+    const byInvoice = what.shippedByInvoice ? Math.max(0, r3(n(ol.invoiceShippedQty) + sign * q)) : n(ol.invoiceShippedQty);
+    if (sign > 0) {
+      const open = r3(n(ol.quantity) - n(ol.cancelledQty));
+      if ((what.delivered || what.shippedByInvoice) && delivered + byInvoice > open + 0.0005)
+        throw new UserError(`${ol.name}: siparişte kalan ${remainingQty(ol)}; satır bu arada başka bir belgeyle sevk edilmiş ya da faturalanmış, sayfayı yenileyin`);
+      if (what.invoiced && invoiced > open + 0.0005)
+        throw new UserError(`${ol.name}: siparişte faturalanmamış ${notInvoicedQty(ol)} kaldı; satır bu arada başka bir faturaya girmiş, sayfayı yenileyin`);
+    }
+    if (what.delivered) data.deliveredQty = delivered;
+    if (what.invoiced) data.invoicedQty = invoiced;
+    if (what.shippedByInvoice) data.invoiceShippedQty = byInvoice;
     await tx.salesOrderLine.update({ where: { id }, data });
     orders.add(ol.orderId);
   }

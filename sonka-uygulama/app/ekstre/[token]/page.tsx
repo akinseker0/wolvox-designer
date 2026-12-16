@@ -18,7 +18,7 @@ export default async function PublicEkstre({ params }: { params: Promise<{ token
   const cid = await readStatementToken(token);
   const s = cid ? await cariStatement(cid) : null;
   const head = <header style={{ marginBottom: 12 }}><h2 style={{ margin: 0 }}>{co.name}</h2>{co.phones[0] && <div style={MUTED}>{co.phones[0]}</div>}</header>;
-  if (!s) return <main style={WRAP}>{head}<div className="warnbox">Ekstre bağlantısının süresi dolmuş ya da bağlantı geçersiz. Yeni bağlantı için firmayla görüşün.</div></main>;
+  if (!s) return <main style={WRAP}>{head}<div className="warnbox">Ekstre bağlantısının süresi dolmuş, bağlantı iptal edilmiş ya da geçersiz. Yeni bağlantı için firmayla görüşün.</div></main>;
   return (
     <main style={WRAP}>
       {head}

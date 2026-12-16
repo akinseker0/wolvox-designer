@@ -17,6 +17,7 @@ export type InvLine = QLine & {
   costCenterId?: string | null;
   projectId?: string | null;
   gtip?: string | null; // ihracatta gümrük tarife no
+  serials?: string | null; // seri / lot izlenen üründe seri ya da lot numaraları (virgül / satır ayrılı)
 };
 export type InvDiscount = { discountPct?: number | null; discountAmount?: number | null };
 

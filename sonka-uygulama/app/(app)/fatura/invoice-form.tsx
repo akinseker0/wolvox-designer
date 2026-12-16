@@ -5,7 +5,7 @@ import type { TaxDefs } from "@/lib/taxCodes";
 import { isLinkedSource } from "@/lib/linked-source";
 
 type Line = InvLine & { unit?: string | null };
-type P = { id: string; name: string; price: number; vatRate: number; exemptionCode?: string | null; withholdingCode?: string | null };
+type P = { id: string; name: string; price: number; vatRate: number; exemptionCode?: string | null; withholdingCode?: string | null; trackMode?: string | null };
 type Opt = { id: string; name: string };
 export type ExportInit = { incoterm?: string; transport?: string; country?: string; buyerTaxId?: string | null };
 export type InvoiceInit = {
@@ -124,7 +124,9 @@ export function InvoiceForm({ action, init, products, warehouses, refs }: { acti
           <thead><tr><th>Mal / hizmet</th><th style={{ width: 90 }}>Miktar</th><th style={{ width: 130 }}>Birim fiyat (KDV hariç)</th><th style={{ width: 80 }}>KDV %</th><th style={{ width: 80 }}>İnd. %</th><th className="r">KDV</th><th className="r">Tutar (KDV dahil)</th><th /></tr></thead>
           <tbody>
             {lines.map((l, i) => {
-              const extra = l.vatRate === 0 || type === "TEVKIFAT" || type === "IHRACAT" || refs.costCenters.length > 0 || refs.projects.length > 0;
+              // seri / lot izlenen ürün, stoğu bu faturadan düşüyorsa (iş emri, satış, irsaliye satırı değilse) numara ister
+              const track = l.productId && !isLinkedSource(l.source) && !(l.source ?? "").startsWith("WB:") ? products.find((p) => p.id === l.productId)?.trackMode ?? null : null;
+              const extra = !!track || l.vatRate === 0 || type === "TEVKIFAT" || type === "IHRACAT" || refs.costCenters.length > 0 || refs.projects.length > 0;
               return [
                 <tr key={`l${i}`}>
                   <td data-label="Mal / hizmet"><input value={l.name} onChange={(e) => set(i, { name: e.target.value })} placeholder="Mal / hizmet adı" /></td>
@@ -140,6 +142,7 @@ export function InvoiceForm({ action, init, products, warehouses, refs }: { acti
                   <tr key={`x${i}`} className="sub-row">
                     <td colSpan={8}>
                       <div className="inline small" style={{ gap: 8, flexWrap: "wrap" }}>
+                        {track ? <label>{track === "SERI" ? `Seri no (${l.quantity} adet)` : "Lot no"} <textarea value={l.serials ?? ""} onChange={(e) => set(i, { serials: e.target.value })} rows={track === "SERI" && l.quantity > 1 ? 2 : 1} placeholder={track === "SERI" ? "Virgül ya da satırla ayırın" : "Tek lot numarası"} style={{ width: 240, verticalAlign: "middle" }} /></label> : null}
                         {l.vatRate === 0 ? <label>İstisna kodu <select value={l.exemptionCode ?? ""} onChange={(e) => set(i, { exemptionCode: e.target.value || null })}><option value="">Seçin</option>{defs.exemptions.map((x) => <option key={x.code} value={x.code}>{x.code} {x.name}</option>)}</select></label> : null}
                         {type === "TEVKIFAT" && l.vatRate > 0 ? <label>Tevkifat <select value={l.withholdingCode ?? ""} onChange={(e) => set(i, { withholdingCode: e.target.value || null })}><option value="">Yok</option>{defs.withholding.map((x) => <option key={x.code} value={x.code}>{x.code} {x.name} ({fracText(x.rate)})</option>)}</select></label> : null}
                         {(t.rows[i]?.withholding ?? 0) > 0 ? <span className="muted">Tevkifat {cur(t.rows[i].withholding)}</span> : null}

@@ -22,11 +22,11 @@ export default async function YeniFatura({ searchParams }: { searchParams: Promi
   const one = (k: string) => (Array.isArray(sp[k]) ? sp[k]![0] : (sp[k] as string | undefined));
   const [tc, products, warehouses, refs] = await Promise.all([
     turkcell(),
-    db.product.findMany({ where: { deletedAt: null }, select: { id: true, name: true, salePrice: true, vatRate: true, pricesIncludeVat: true, vatExemptionCode: true, withholdingCode: true }, orderBy: { name: "asc" } }),
+    db.product.findMany({ where: { deletedAt: null }, select: { id: true, name: true, salePrice: true, vatRate: true, pricesIncludeVat: true, vatExemptionCode: true, withholdingCode: true, trackMode: true }, orderBy: { name: "asc" } }),
     db.warehouse.findMany({ where: { isActive: true }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
     invoiceFormRefs(["SATIS_FATURASI", "SATIS_IADE"]),
   ]);
-  const prods = products.map((p) => { const s = n(p.salePrice ?? 0); return { id: p.id, name: p.name, vatRate: p.vatRate, exemptionCode: p.vatExemptionCode, withholdingCode: p.withholdingCode, price: Math.round((p.pricesIncludeVat ? s / (1 + p.vatRate / 100) : s) * 100) / 100 }; });
+  const prods = products.map((p) => { const s = n(p.salePrice ?? 0); return { id: p.id, name: p.name, vatRate: p.vatRate, exemptionCode: p.vatExemptionCode, withholdingCode: p.withholdingCode, trackMode: p.trackMode, price: Math.round((p.pricesIncludeVat ? s / (1 + p.vatRate / 100) : s) * 100) / 100 }; });
   let init: InvoiceInit | null = null;
   let error: string | null = null;
   const draftId = one("id");

@@ -29,6 +29,7 @@ export async function readInvLines(fd: FormData, opts: { masraf?: boolean; type?
     source: s(l.source), unit: s(l.unit),
     exemptionCode: s(l.exemptionCode), withholdingCode: s(l.withholdingCode), withholdingRate: null,
     costCenterId: s(l.costCenterId), projectId: s(l.projectId), gtip: s(l.gtip),
+    serials: opts.masraf ? null : s(l.serials)?.slice(0, 5000) ?? null,
   })).filter((l) => l.name || l.unitPrice);
   if (!lines.length) throw new UserError("En az bir satır ekleyin");
   for (const l of lines) {
