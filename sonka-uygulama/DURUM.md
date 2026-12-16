@@ -30,13 +30,32 @@ entegrasyon veya bazı işlemler henüz bağlı değil · **Yok** = henüz yazı
 | İş emri haritası | Çalışıyor | Açık işler + son 90 günde kapananlar, renk = durum. |
 | Teknisyene telefon bildirimi | Çalışıyor | Web Push. Profil ayarlarında "Bildirimleri aç" ile her cihaz ayrı abone olur; iş atanınca (tekil, toplu, satıştan, kiralamadan) teknisyene bildirim gider, kendine atayana gitmez. Anahtarlar ilk kullanımda kendiliğinden üretilir, ücretli servis gerekmez. iPhone'da site ana ekrana eklenmeli. |
 
+## Kaldırılan bölümler (müşteri isteği, 2026-12-16)
+
+Cihaz kiralama, santral ve partner firmalar `lib/features.ts` anahtarlarıyla kapatıldı: menü, sekme, yetki listesi, ekranlardaki alanlar ve sütunlar gizli; adreslerine gidilirse ana sayfaya döner (API 404). Kod ve veritabanı tabloları yerinde duruyor, anahtar `true` yapılınca geri gelir. SMS (müşteri portalı doğrulama kodu, otomatik SMS) santralden ayrılıp kendi "SMS" menüsüne taşındı; adresler `/santral/sms/...` olarak kaldı. Eski partner kayıtları kendi işimiz gibi görünür; grup kapsamlı fiyat listesi düzenlenince kapsamı düşer. Cihaz takibinde "Önümüzdeki dönem" seçeneklerine 1 yıl ve 2 yıl, garanti süresine 1/2/3 yıl hazır seçenekleri eklendi.
+
 ## Ana sayfa (00)
 
 | Parça | Durum | Not |
 |---|---|---|
-| Operasyon Merkezi (finans özeti yetkisi) | Çalışıyor | Kısayollar, grup (firma/partner) sekmeleri, sayaçlar, alacak listesi, son iş emirleri + satırda atama, 1 ay içinde bakım, kasa özeti, son stok hareketleri, bugünkü görevler. Sayaç düzeni çıkarım. |
+| Operasyon Merkezi (finans özeti yetkisi) | Çalışıyor | Kısayollar, Günlük / Haftalık / Aylık / Yıllık sekmeleri (müşteri isteği, 2026-12-16), dönem kutuları (aşağıda), kutuya tıklayınca aynı süzgeçle liste, son iş emirleri + satırda atama, 1 ay içinde bakım, kasa özeti, son stok hareketleri, bugünkü görevler. |
 | Teknisyen ana sayfası | Çalışıyor | Kendi açık işleri kart olarak: Ara, WhatsApp "yola çıktım", Yol tarifi, Nakil rozeti, alınacak tutar. "Saha modu" bağlantısı sonraki bölümde. |
 | Diğer roller | Çalışıyor | Karşılama, müşteri sorgula, bugünkü görevler. |
+
+### Dönem kutuları (lib/dashboard.ts)
+
+Dönem İstanbul saatiyle bugünü içeren gün, hafta (Pazartesi–Pazar), ay ya da yıl. Bakiye niteliğindeki kutular dönemin sonuna kadar vadesi gelenleri (geçmiş vadeler dahil) gösterir; olay sayan kutular yalnız dönem içini sayar.
+
+| Kutu | Dönemle ilişkisi | Tıklanınca |
+|---|---|---|
+| Toplam alacak | Cari açık kalemlerden vadesi dönem sonuna kadar gelen alacak; etikette bütün açık alacak da yazar. Yetki: cari görüntüleme. | Kalem listesi + Vade takibi bağlantısı |
+| Toplam borç | Aynı hesap, borç yönü. | Kalem listesi + Vade takibi |
+| Çek / senet | Açık evraktan vadesi dönem sonuna kadar gelenler; tutar alınacak (müşteri evrakı), etikette ödenecek (kendi evrakımız). | Evrak listesi + Çek / senet sayfası |
+| Tahsilat | Dönem içinde alınan tahsilatların toplamı (geri alınanlar ve açık hesap hariç, iadeler düşülür). | Tahsilat listesi |
+| Yapılacak servis | Planlanan tarihi dönem içinde olan açık işler (merkezde, atanan, ertelenen). | İş listesi |
+| Tamamlanan servis | Bitiş tarihi dönem içinde olan işler (yapılan + tamamlanan). | İş listesi |
+| Bekleyen işler | Planlanan tarihi dönem sonuna kadar olan ya da tarihsiz açık işler (gecikenler dahil). | İş listesi, önce öncelik |
+| Acil işler | Bekleyen işlerden önceliği Acil olanlar. | İş listesi |
 
 ## Görevlerim (18)
 
