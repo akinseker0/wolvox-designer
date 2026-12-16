@@ -5,11 +5,12 @@ import type { CurrentUser } from "@/lib/auth";
 import { Card, F } from "@/components/ui";
 import { Submit, PasswordInput } from "@/components/client";
 import { saveUser } from "@/app/actions/settings";
+import { FEATURES } from "@/lib/features";
 
 export async function UserForm({ u, me }: { u?: User | null; me: CurrentUser }) {
   const [roles, partners, branches] = await Promise.all([
     db.role.findMany({ orderBy: { name: "asc" } }),
-    db.partner.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    FEATURES.partner ? db.partner.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }) : Promise.resolve([]),
     db.branch.findMany({ orderBy: [{ isMain: "desc" }, { name: "asc" }], select: { id: true, name: true, isMain: true } }),
   ]);
   const tech = roles.find((r) => r.code === "TECHNICIAN");
@@ -22,10 +23,11 @@ export async function UserForm({ u, me }: { u?: User | null; me: CurrentUser }) 
         <div className="form-grid">
           <F label="Ad *"><input name="name" defaultValue={u?.name ?? ""} required /></F>
           <F label="E-posta (giriş adı) *"><input type="email" name="email" defaultValue={u?.email ?? ""} required autoComplete="off" /></F>
-          <F label="Telefon (cep, santral tıkla-ara için)"><input name="phone" defaultValue={u?.phone ?? ""} /></F>
+          <F label="Telefon (cep)"><input name="phone" defaultValue={u?.phone ?? ""} /></F>
           <F label="Rol *">
             <select name="roleId" defaultValue={u?.roleId ?? tech?.id ?? ""} required disabled={u?.id === me.id}>
-              {roles.filter((r) => r.code !== "SUPERADMIN" || me.isSuper).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+              {/* Partner modülü kapalıyken Partner rolü listede yok (o roldeki eski kullanıcının rolü değişmesin diye yalnız onda kalır) */}
+              {roles.filter((r) => (r.code !== "SUPERADMIN" || me.isSuper) && (FEATURES.partner || r.code !== "PARTNER" || u?.roleId === r.id)).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
             </select>
             {u?.id === me.id ? <input type="hidden" name="roleId" value={u.roleId} /> : null}
           </F>
@@ -35,7 +37,7 @@ export async function UserForm({ u, me }: { u?: User | null; me: CurrentUser }) 
               <F label="Şifre (tekrar) *"><PasswordInput name="passwordConfirm" minLength={8} required autoComplete="new-password" /></F>
             </>
           ) : null}
-          {partnerRole ? (
+          {!FEATURES.partner ? (u?.partnerId ? <input type="hidden" name="partnerId" value={u.partnerId} /> : null) : partnerRole ? (
             <div className="partner-field">
               {/* Yalnız Partner rolü seçiliyken görünür (16-ayarlar.md satır 89); sunucu da başka rolde değeri yok sayar. */}
               <style>{`.partner-field{display:none} form:has(select[name="roleId"] option[value="${partnerRole.id}"]:checked) .partner-field{display:contents}`}</style>
@@ -48,7 +50,7 @@ export async function UserForm({ u, me }: { u?: User | null; me: CurrentUser }) 
             <select name="branchId" defaultValue={u ? u.branchId ?? "" : main?.id ?? ""}><option value="">Yok</option>{branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select>
           </F>
         </div>
-        <p className="small muted">Partner rolündeki kullanıcı yalnız kendi firmasının ekranını görür. Saha personeli yetkili rolde kasa ve araç deposu kendiliğinden açılır.</p>
+        <p className="small muted">{FEATURES.partner ? "Partner rolündeki kullanıcı yalnız kendi firmasının ekranını görür. " : ""}Saha personeli yetkili rolde kasa ve araç deposu kendiliğinden açılır.</p>
         <div className="actions"><Link className="btn" href="/ayarlar/kullanicilar">Vazgeç</Link><Submit className="primary">Kullanıcıyı kaydet</Submit></div>
       </Card>
     </form>

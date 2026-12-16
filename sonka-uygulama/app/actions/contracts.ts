@@ -11,6 +11,7 @@ import { takeDocNo } from "@/lib/doc-counter";
 import { nextOrderNo, woEvent } from "@/lib/ledger";
 import { EVENT, mustStaff, snapshotOf } from "@/lib/wo";
 import { CONTRACT_STATUS } from "@/lib/service-core";
+import { FEATURES } from "@/lib/features";
 
 type Tx = Prisma.TransactionClient;
 const page = (id: string) => `/periyodik-bakim/sozlesmeler/${id}`;
@@ -143,7 +144,7 @@ export async function createContractWorkOrder(fd: FormData) {
       const scheduledAt = parseDate(str(fd, "scheduledAt")) ?? (k.nextDueAt && k.nextDueAt > new Date() ? k.nextDueAt : dayStart());
       const w = await tx.workOrder.create({
         data: {
-          orderNo: await nextOrderNo(tx), customerId: k.customerId, partnerId: k.customer.partnerId, addressId, addressSnapshot: snapshotOf(address as never),
+          orderNo: await nextOrderNo(tx), customerId: k.customerId, partnerId: FEATURES.partner ? k.customer.partnerId : null, addressId, addressSnapshot: snapshotOf(address as never),
           customerDeviceId: k.devices[0]?.deviceId ?? null, serviceId, technicianId: k.technicianId, createdById: me.id,
           status: k.technicianId ? "ASSIGNED" : "CENTER", scheduledAt, requestType: "BAKIM", maintenanceContractId: k.id,
           description: `Bakım sözleşmesi ${k.contractNo}${k.title ? ` · ${k.title}` : ""}`,

@@ -11,6 +11,7 @@ import { EVENT, snapshotOf } from "@/lib/wo";
 import { maintSmsTargets, MAINT_SMS_MAX, type MaintFilter } from "@/lib/maintQuery";
 import { activeSms, deliverSms, type Outgoing } from "@/lib/sms/deliver";
 import { basicVars } from "@/lib/sms/render";
+import { FEATURES } from "@/lib/features";
 
 const RESULTS: MaintenanceCallResult[] = ["ULASILAMADI", "DUSUNECEK", "ISTEMIYOR", "ALACAK"];
 
@@ -30,7 +31,7 @@ export async function addReminder(fd: FormData) {
   if (!dueDate) return fail("Bakım tarihini seçin");
   const c = await db.customer.findUnique({ where: { id: customerId } });
   if (!c || c.deletedAt) return fail("Müşteri bulunamadı");
-  if (c.partnerId) return fail("Partner müşterileri için periyodik bakım tutulmaz");
+  if (FEATURES.partner && c.partnerId) return fail("Partner müşterileri için periyodik bakım tutulmaz");
   const addressId = optStr(fd, "addressId");
   const r = await db.$transaction(async (tx) => {
     await tx.maintenanceReminder.updateMany({ where: { customerId, addressId, status: "OPEN" }, data: { status: "CANCELLED", closeReason: "Yeni hatırlatmayla değiştirildi" } });
@@ -110,7 +111,7 @@ export async function convertReminder(fd: FormData) {
       const address = r.addressId ? await tx.customerAddress.findUnique({ where: { id: r.addressId } }) : await tx.customerAddress.findFirst({ where: { customerId: r.customerId, deletedAt: null }, orderBy: { isPrimary: "desc" } });
       const wo = await tx.workOrder.create({
         data: {
-          orderNo: await nextOrderNo(tx), customerId: r.customerId, partnerId: r.customer.partnerId, addressId: address?.id ?? null, addressSnapshot: snapshotOf(address as never),
+          orderNo: await nextOrderNo(tx), customerId: r.customerId, partnerId: FEATURES.partner ? r.customer.partnerId : null, addressId: address?.id ?? null, addressSnapshot: snapshotOf(address as never),
           serviceId, createdById: me.id, sellerId: me.id, status: "CENTER", scheduledAt, description: optStr(fd, "description"), reminderId: r.id,
         },
       });

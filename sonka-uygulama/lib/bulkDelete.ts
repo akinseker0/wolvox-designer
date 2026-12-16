@@ -5,6 +5,7 @@ import type { Prisma } from "@prisma/client";
 import { db } from "./db";
 import type { SeqKey } from "./numbering";
 import { dropCari } from "./cari-core";
+import { FEATURES } from "./features";
 
 type Tx = Prisma.TransactionClient;
 /** Satış siparişleri: ayırmalar, gönderim kayıtları, avans ve üretim bağlantıları. Faturalar kalır. */
@@ -57,7 +58,7 @@ export const GROUPS: Group[] = [
     run: (tx) => deleteWorkOrders(tx),
   },
   {
-    key: "musteriler", title: "Müşteriler", desc: "Tüm müşteriler (partner müşterileri dahil); bağlı iş emirleri, satışlar, kiralamalar, projeler, satın alma siparişleri ve bakım hatırlatmaları da silinir", seq: ["customerNo", "orderNo", "saleNo", "contractNo"],
+    key: "musteriler", title: "Müşteriler", desc: `Tüm müşteriler${FEATURES.partner ? " (partner müşterileri dahil)" : ""}; bağlı iş emirleri, satışlar, kiralamalar, projeler, satın alma siparişleri ve bakım hatırlatmaları da silinir`, seq: ["customerNo", "orderNo", "saleNo", "contractNo"],
     count: () => db.customer.count(),
     preview: async () => {
       const [c, a, w, s, r, p, m, l, q, t, am, cs, so, wb, mc, po] = await Promise.all([
@@ -110,12 +111,12 @@ export const GROUPS: Group[] = [
     run: (tx) => deleteSales(tx),
   },
   {
-    key: "urunler", title: "Ürünler", desc: "Ürün kataloğu; ürünlerin stok seviyeleri, stok hareketleri, partner ödünçleri, reçeteler ve üretim fişleri de silinir", seq: [],
+    key: "urunler", title: "Ürünler", desc: `Ürün kataloğu; ürünlerin stok seviyeleri, stok hareketleri, ${FEATURES.partner ? "partner ödünçleri, " : ""}reçeteler ve üretim fişleri de silinir`, seq: [],
     count: () => db.product.count(),
     preview: async () => {
       const [p, lv, mv, ln, rc, pr] = await Promise.all([db.product.count(), db.stockLevel.count(), db.stockMovement.count(), db.partnerLoan.count(), db.recipe.count(), db.production.count()]);
       return {
-        deleted: [{ label: "Ürün", count: p }, { label: "Stok seviyesi", count: lv }, { label: "Stok hareketi", count: mv }, { label: "Partner ödüncü", count: ln }, { label: "Reçete", count: rc }, { label: "Üretim fişi", count: pr }],
+        deleted: [{ label: "Ürün", count: p }, { label: "Stok seviyesi", count: lv }, { label: "Stok hareketi", count: mv }, { label: FEATURES.partner ? "Partner ödüncü" : "Ödünç kaydı", count: ln }, { label: "Reçete", count: rc }, { label: "Üretim fişi", count: pr }],
         kept: ["Satış, teklif, sipariş, irsaliye, iş emri ve proje satırları adlarıyla kalır; ürün bağlantıları kaldırılır.", "Kasa ve banka hareketleri değişmez."],
       };
     },

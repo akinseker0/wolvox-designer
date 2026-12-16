@@ -2,6 +2,7 @@ import "server-only";
 import { db } from "./db";
 import { n } from "./format";
 import { addressLine } from "@/components/address";
+import { FEATURES } from "@/lib/features";
 
 /** Saha ekranının telefona kaydettiği iş listesi: yalnız teknisyene atanmış açık işler. */
 export type SahaJob = {
@@ -30,7 +31,7 @@ export async function sahaJobs(userId: string): Promise<SahaJob[]> {
       lat: w.address?.lat ?? null, lng: w.address?.lng ?? null, service: w.service.name,
       items: w.items.filter((i) => i.result !== "CANCELLED").map((i) => `${i.name} × ${n(i.quantity).toLocaleString("tr-TR")}`),
       description: w.description, due: Math.round((woDue + saleDue) * 100) / 100, saleDue, saleNo: saleDue > 0 ? sale!.saleNo : null,
-      target: t ? addressLine(t) : null, photos: w._count.photos, partnerJob: !!w.partnerId, scheduledAt: w.scheduledAt?.toISOString() ?? null,
+      target: t ? addressLine(t) : null, photos: w._count.photos, partnerJob: FEATURES.partner && !!w.partnerId, scheduledAt: w.scheduledAt?.toISOString() ?? null,
       priority: w.priority, requestType: w.requestType, appointmentAt: w.appointmentAt?.toISOString() ?? null, appointmentEnd: w.appointmentEnd?.toISOString() ?? null,
       startedAt: w.startedAt?.toISOString() ?? null, fault: w.faultText, device: w.customerDevice ? `${w.customerDevice.label}${w.customerDevice.serialNo ? " · " + w.customerDevice.serialNo : ""}` : null,
     };

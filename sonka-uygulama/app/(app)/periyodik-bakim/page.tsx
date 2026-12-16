@@ -128,7 +128,7 @@ export default async function PeriyodikBakim({ searchParams }: { searchParams: P
               <label className="small"><input type="checkbox" name="confirm" /> {smsCount} kişiye gönderileceğini onaylıyorum</label>
               <Submit>{smsCount} kişiye gönder</Submit>
             </form>
-            <p className="small muted">Metin Santral → SMS → Otomatik SMS'teki periyodik bakım metninden gelir. {"{bakimtarihi}"} her müşterinin kendi bakım tarihiyle dolar. Aynı numaraya bir kez gider.</p>
+            <p className="small muted">Metin SMS → Otomatik SMS'teki periyodik bakım metninden gelir. {"{bakimtarihi}"} her müşterinin kendi bakım tarihiyle dolar. Aynı numaraya bir kez gider.</p>
           </details>
         ) : null}
       </Card>

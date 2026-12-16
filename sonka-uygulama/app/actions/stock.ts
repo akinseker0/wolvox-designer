@@ -9,6 +9,7 @@ import { n, num, optNum, optStr, parseDateEnd, str } from "@/lib/format";
 import { applyStock } from "@/lib/ledger";
 import { assertQty, assertQtys } from "@/lib/units";
 import { getSetting } from "@/lib/settings";
+import { FEATURES } from "@/lib/features";
 import { WH_PURPOSE, SCRAP_REASON, moveSerials, parseCodes, reservedMap, toBaseQty } from "@/lib/stockExtra";
 import { averageCosts } from "@/lib/stock-cost";
 import { ensureCounters, takeDocNo } from "@/lib/doc-counter";
@@ -17,7 +18,7 @@ type Tx = Prisma.TransactionClient;
 
 /** "Kendi stoğumuz" = FIRMA, "partner:<id>" = partner malı */
 function ownerOf(v: string): { owner: StockOwner; ownerPartnerId: string | null } {
-  return v.startsWith("partner:") ? { owner: "PARTNER", ownerPartnerId: v.slice(8) } : { owner: "FIRMA", ownerPartnerId: null };
+  return FEATURES.partner && v.startsWith("partner:") ? { owner: "PARTNER", ownerPartnerId: v.slice(8) } : { owner: "FIRMA", ownerPartnerId: null };
 }
 
 async function product(tx: Tx, id: string) {
@@ -172,6 +173,8 @@ async function ownerResolver(tx: Tx) {
   const company = (await getSetting<string>("companyName", "Firma")).toLocaleLowerCase("tr");
   const partners = await tx.partner.findMany({ select: { id: true, name: true } });
   return (raw?: string): { owner: StockOwner; ownerPartnerId: string | null } | null | "unknown" => {
+    // Partner modülü kapalıyken Sahibi sütunu yok sayılır: formdaki sahip (kendi stoğumuz) kullanılır
+    if (!FEATURES.partner) return null;
     const t = (raw ?? "").trim().replace(/\s+malı$/i, "").toLocaleLowerCase("tr");
     if (!t) return null;
     if (t === company || t === "firma") return { owner: "FIRMA", ownerPartnerId: null };

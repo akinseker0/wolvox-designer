@@ -8,6 +8,7 @@ import { db } from "./db";
 import { getSetting, setSetting } from "./settings";
 import { updateFromTcmb } from "./fx";
 import { syncRange } from "./pbxApi";
+import { FEATURES } from "./features";
 import { istNow, processAutoSms, runMaintenanceSms, runMissedCallSms, runSatisfactionSms } from "./sms/auto";
 import { expireLinks } from "./pay/core";
 import { audit } from "./audit";
@@ -46,6 +47,7 @@ export async function runDueJobs(now = new Date()): Promise<Result> {
 
     // Santral arama kayıtları: 5 dakikada bir (son çekimden 10 dk geriye örtüşerek; kayıtlar externalId ile tekil)
     await safe(out, "santral", async () => {
+      if (!FEATURES.santral) return null;
       const s = await db.pbxSetting.findFirst();
       if (!s?.isActive) return null;
       if (s.lastSyncAt && now.getTime() - s.lastSyncAt.getTime() < 4.5 * 60_000) return null;

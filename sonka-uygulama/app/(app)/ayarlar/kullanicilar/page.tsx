@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FEATURES } from "@/lib/features";
 import { requirePerm } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { tl } from "@/lib/format";
@@ -34,7 +35,7 @@ export default async function Kullanicilar({ searchParams }: { searchParams: Pro
             const self = u.id === me.id;
             return (
               <tr key={u.id}>
-                <td><b>{u.name}</b>{u.partner ? <div className="small muted">{u.partner.name}</div> : null}</td>
+                <td><b>{u.name}</b>{FEATURES.partner && u.partner ? <div className="small muted">{u.partner.name}</div> : null}</td>
                 <td>{u.email}</td>
                 <td>{u.role.name}</td>
                 <td>{u.branch?.name ?? "—"}</td>

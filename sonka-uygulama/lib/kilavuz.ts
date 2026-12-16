@@ -1,6 +1,7 @@
 // Kılavuz metinleri (17-musteri-portali-kilavuz.md): konu listesi, arama, konu sayfaları.
 // perms: biri yeterli, boş = herkes. routes: bu konunun anlattığı sayfaların yol önekleri (kitap simgesi ?sayfa= ile eşler).
 // Satır biçimi: "- " madde, "1. " adım, gerisi paragraf.
+import { routeOff } from "./features";
 export type GuideSection = { id: string; title: string; text: string[] };
 export type GuideTopic = { slug: string; title: string; summary: string; perms: string[]; routes: string[]; sections: GuideSection[] };
 
@@ -596,7 +597,7 @@ const trLower = (s: string) => s.toLocaleLowerCase("tr-TR");
 
 /** Kullanıcının görebileceği konular (sıra korunur). */
 export function visibleTopics(canAny: (perms: string[]) => boolean): GuideTopic[] {
-  return GUIDE.filter((t) => !t.perms.length || canAny(t.perms));
+  return GUIDE.filter((t) => !t.routes.some((r) => routeOff(r)) && (!t.perms.length || canAny(t.perms)));
 }
 
 /** Açık sayfanın yoluna en uzun önekle eşleşen konu. */

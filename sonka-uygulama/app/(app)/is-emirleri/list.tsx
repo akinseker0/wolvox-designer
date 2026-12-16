@@ -4,6 +4,7 @@ import { requirePerm, can } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { d, isoDate, tl } from "@/lib/format";
 import { getSetting } from "@/lib/settings";
+import { FEATURES } from "@/lib/features";
 import { filterWhere, lateWhere, LISTS, technicians, visibleWhere, type WoFilter } from "@/lib/wo";
 import { PRIORITY, PRIORITY_BADGE, REQUEST_TYPE } from "@/lib/service-core";
 import { PageHead, Badge, WoBadge, INVOICE_FLAG } from "@/components/ui";
@@ -36,7 +37,7 @@ export async function WoList({ listKey, searchParams }: { listKey: string; searc
     db.workOrder.count({ where: { AND: [vis, fw, lateWhere()] } }),
     technicians(),
     db.service.findMany({ where: { active: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
-    db.partner.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    FEATURES.partner ? db.partner.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }) : Promise.resolve([]),
     db.customerAddress.findMany({ where: { deletedAt: null }, distinct: ["district"], select: { district: true }, orderBy: { district: "asc" } }),
     getSetting<string>("companyName", "Firma"),
   ]);
@@ -69,7 +70,7 @@ export async function WoList({ listKey, searchParams }: { listKey: string; searc
         <input type="date" name="bas" defaultValue={f.bas ?? ""} title="Başlangıç" />
         <input type="date" name="bit" defaultValue={f.bit ?? ""} title="Bitiş" />
         <select name="ilce" defaultValue={f.ilce ?? ""}><option value="">İlçe</option>{districts.map((x) => <option key={x.district}>{x.district}</option>)}</select>
-        <select name="grup" defaultValue={f.grup ?? ""}><option value="">Müşteri grubu</option><option value="SELF">{company}</option>{partners.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+        {FEATURES.partner ? <select name="grup" defaultValue={f.grup ?? ""}><option value="">Müşteri grubu</option><option value="SELF">{company}</option>{partners.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select> : null}
         {can(u, "workorders.viewAll") ? <select name="atanan" defaultValue={f.atanan ?? ""}><option value="">Atanan</option><option value="NONE">Atanmamış</option>{techs.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select> : null}
         <select name="oncelik" defaultValue={f.oncelik ?? ""}><option value="">Öncelik</option>{Object.entries(PRIORITY).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
         <select name="tur" defaultValue={f.tur ?? ""}><option value="">Talep türü</option>{Object.entries(REQUEST_TYPE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
@@ -98,11 +99,11 @@ export async function WoList({ listKey, searchParams }: { listKey: string; searc
           <thead>
             <tr>
               {bulk ? <th><SelectAll form="bulk" /></th> : null}
-              <th>İş no</th><th>Müşteri</th><th>Hizmet</th><th>İlçe</th><th>Firma</th><th>Plan</th><th>Teknisyen</th><th>Durum</th><th className="r">Tutar</th><th>Fatura</th><th></th>
+              <th>İş no</th><th>Müşteri</th><th>Hizmet</th><th>İlçe</th>{FEATURES.partner ? <th>Firma</th> : null}<th>Plan</th><th>Teknisyen</th><th>Durum</th><th className="r">Tutar</th><th>Fatura</th><th></th>
             </tr>
           </thead>
           <tbody>
-            {rows.length === 0 ? <tr><td colSpan={12} className="empty">Bu listede iş yok.</td></tr> : rows.map((w) => {
+            {rows.length === 0 ? <tr><td colSpan={FEATURES.partner ? 12 : 11} className="empty">Bu listede iş yok.</td></tr> : rows.map((w) => {
               const open = ["CENTER", "ASSIGNED", "POSTPONED"].includes(w.status);
               const billable = (w.status === "DONE" || w.status === "COMPLETED") && (w.invoiceStatus === "NONE" || w.invoiceStatus === "PENDING");
               return (
@@ -112,7 +113,7 @@ export async function WoList({ listKey, searchParams }: { listKey: string; searc
                   <td><Link href={`/musteriler/${w.customer.id}`}>{w.customer.name}</Link></td>
                   <td>{w.priority !== "NORMAL" ? <><Badge kind={PRIORITY_BADGE[w.priority] || undefined}>{PRIORITY[w.priority] ?? w.priority}</Badge> </> : null}{w.service.name}{w.requestType !== "TALEP" ? <span className="small muted"> · {REQUEST_TYPE[w.requestType] ?? ""}</span> : null}{w.service.needsTargetAddress ? <> <Badge kind="CANCELLED">Nakil</Badge></> : null}</td>
                   <td>{w.address?.district ?? "—"}</td>
-                  <td>{w.partner?.name ?? company}</td>
+                  {FEATURES.partner ? <td>{w.partner?.name ?? company}</td> : null}
                   <td>{plan && open ? (
                     <form action={rescheduleWorkOrder}><input type="hidden" name="id" value={w.id} /><AutoSubmitDate name="scheduledAt" defaultValue={isoDate(w.scheduledAt)} /></form>
                   ) : d(w.scheduledAt)}{w.appointmentAt ? <div className="small muted">Randevu {hm(w.appointmentAt)}{w.appointmentEnd ? `–${hm(w.appointmentEnd)}` : ""}</div> : null}</td>

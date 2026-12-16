@@ -2,6 +2,7 @@ import "server-only";
 import { db } from "./db";
 import { n } from "./format";
 import { costTotals } from "./service-core";
+import { FEATURES } from "./features";
 
 const r2 = (x: number) => Math.round(x * 100) / 100;
 export type ProfitRow = { id: string; kind: "WO" | "SALE"; no: number; at: Date; customer: string; group: string; service: string; revenue: number; cost: number; earning: number; bonus: number; net: number };
@@ -44,7 +45,7 @@ export async function profit(from: Date, to: Date) {
   let warrantyCost = 0, externalCost = 0;
   for (const w of wos) {
     const sum = (t: string) => w.earnings.filter((e) => e.type === t).reduce((s, e) => s + n(e.amount), 0);
-    const isPartner = !!w.partnerId;
+    const isPartner = FEATURES.partner && !!w.partnerId;
     let cost = 0;
     for (const it of w.items) {
       if (it.kind !== "PRODUCT" || it.fromSale || it.result === "CANCELLED" || it.result === "NOT_DONE") continue;
@@ -63,7 +64,7 @@ export async function profit(from: Date, to: Date) {
     }
     const revenue = isPartner ? sum("FIRMA_PAYI") : n(w.totalAmount);
     const earning = sum("IS_EMRI"), bonus = sum("SATICI_PRIMI") + sum("SATIS_PRIMI");
-    rows.push({ id: w.id, kind: "WO", no: w.orderNo, at: w.doneAt!, customer: w.customer.name, group: w.partner ? `Partner · ${w.partner.name}` : w.customer.isCompany ? "Kurumsal" : "Bireysel", service: w.service.name, revenue: r2(revenue), cost: r2(cost), earning: r2(earning), bonus: r2(bonus), net: r2(revenue - cost - earning - bonus) });
+    rows.push({ id: w.id, kind: "WO", no: w.orderNo, at: w.doneAt!, customer: w.customer.name, group: isPartner && w.partner ? `Partner · ${w.partner.name}` : w.customer.isCompany ? "Kurumsal" : "Bireysel", service: w.service.name, revenue: r2(revenue), cost: r2(cost), earning: r2(earning), bonus: r2(bonus), net: r2(revenue - cost - earning - bonus) });
   }
   for (const s of sales) {
     let cost = 0;

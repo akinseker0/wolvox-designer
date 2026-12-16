@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FEATURES } from "@/lib/features";
 import { requirePerm, can } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { dt, qty, tl } from "@/lib/format";
@@ -43,14 +44,14 @@ export default async function Hareketler({ searchParams }: { searchParams: Promi
           <button>Göster</button>
         </form>
         {rows.length === 0 ? <Empty>Hareket yok.</Empty> : (
-          <Table head={["Tarih", "İşlem", "Ürün", "Miktar", "Birim maliyet", "Tutar", "Depo", "Sahibi", "Açıklama", "Yapan", ""]} foot={<tr><td colSpan={11} className="small muted">{count} hareket{pages > 1 ? <> · sayfa {page} / {pages} {page > 1 ? <Link href={pageHref(page - 1)}>← Önceki</Link> : null} {page < pages ? <Link href={pageHref(page + 1)}>Sonraki →</Link> : null}</> : null}</td></tr>}>
+          <Table head={["Tarih", "İşlem", "Ürün", "Miktar", "Birim maliyet", "Tutar", "Depo", ...(FEATURES.partner ? ["Sahibi"] : []), "Açıklama", "Yapan", ""]} foot={<tr><td colSpan={FEATURES.partner ? 11 : 10} className="small muted">{count} hareket{pages > 1 ? <> · sayfa {page} / {pages} {page > 1 ? <Link href={pageHref(page - 1)}>← Önceki</Link> : null} {page < pages ? <Link href={pageHref(page + 1)}>Sonraki →</Link> : null}</> : null}</td></tr>}>
             {rows.map((m) => {
               const ref = src(m);
               return (
                 <tr key={m.id}>
                   <td>{dt(m.createdAt)}</td><td>{moveKindLabel(m)}</td>
                   <td><Link href={`/urunler?id=${m.productId}`}>{m.product.name}</Link></td>
-                  <td className="r">{qty(m.quantity)}</td><td className="r">{m.unitCost != null ? tl(m.unitCost) : ""}</td><td className="r">{m.amount != null ? tl(m.amount) : ""}</td><td>{m.warehouse.name}</td><td>{refs.ownerName(m.owner, m.ownerPartnerId)}</td>
+                  <td className="r">{qty(m.quantity)}</td><td className="r">{m.unitCost != null ? tl(m.unitCost) : ""}</td><td className="r">{m.amount != null ? tl(m.amount) : ""}</td><td>{m.warehouse.name}</td>{FEATURES.partner ? <td>{refs.ownerName(m.owner, m.ownerPartnerId)}</td> : null}
                   <td className="small">{ref ? <Link href={ref.href}>{ref.label}</Link> : null} {m.note}</td>
                   <td>{m.user?.name ?? "—"}</td>
                   <td>{manage && m.manual && m.kind !== "LOAN" ? <form action={deleteMovement}><input type="hidden" name="id" value={m.id} /><Submit className="sm danger" confirm="Hareket silinsin mi? Miktar geri alınır.">Sil</Submit></form> : null}</td>

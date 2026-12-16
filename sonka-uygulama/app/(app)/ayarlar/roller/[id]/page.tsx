@@ -2,15 +2,16 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePerm } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { PERM_GROUPS } from "@/lib/perms";
+import { VISIBLE_PERM_GROUPS as PERM_GROUPS } from "@/lib/perms";
 import { PageHead, Card, F, Stub } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { resetRole, saveRole, saveRolePerms } from "@/app/actions/settings";
+import { FEATURES } from "@/lib/features";
 
 export default async function RolYetkileri({ params }: { params: Promise<{ id: string }> }) {
   const me = await requirePerm("roles.manage");
   const r = await db.role.findUnique({ where: { id: (await params).id }, include: { permissions: true, _count: { select: { users: true } } } });
-  if (!r) notFound();
+  if (!r || (!FEATURES.partner && r.code === "PARTNER")) notFound();
   const set = new Set(r.permissions.map((p) => p.permission));
   const fixed = r.code === "SUPERADMIN" || r.code === "PARTNER";
   return (

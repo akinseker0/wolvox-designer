@@ -4,12 +4,13 @@ import { F } from "@/components/ui";
 import { TaxOfficeList } from "@/components/tax-offices";
 import { Submit, DuplicateWarning } from "@/components/client";
 import { getSetting } from "@/lib/settings";
+import { FEATURES } from "@/lib/features";
 import type { Customer, CustomerAddress } from "@prisma/client";
 
 /** Yeni müşteri / düzenle formu (01-musteriler.md, canlı doğrulanan alanlar) */
 export async function CustomerForm({ action, c, back, phone, draft: d }: { action: (fd: FormData) => Promise<void>; c?: (Customer & { addresses: CustomerAddress[] }) | null; back?: string; phone?: string; draft?: Record<string, string> }) {
   const [partners, products, companyCity, companyName, priceLists] = await Promise.all([
-    db.partner.findMany({ orderBy: { name: "asc" } }),
+    FEATURES.partner ? db.partner.findMany({ orderBy: { name: "asc" } }) : Promise.resolve([]),
     db.product.findMany({ where: { deletedAt: null }, select: { name: true }, orderBy: { name: "asc" }, take: 500 }),
     getSetting<string>("companyCity", ""),
     getSetting<string>("companyName", "Firma"),
@@ -28,13 +29,15 @@ export async function CustomerForm({ action, c, back, phone, draft: d }: { actio
         <legend>Müşteri</legend>
         <div className="form-grid">
           <F label="Ad soyad / unvan *"><input name="name" required defaultValue={v("name", c?.name ?? "")} /></F>
-          <F label="Müşteri grubu *">
-            <select name="partnerId" required defaultValue={v("partnerId", c ? (c.partnerId ?? "SELF") : "")}>
-              <option value="">Seçin</option>
-              <option value="SELF">{companyName} (kendi müşterimiz)</option>
-              {partners.map((p) => <option key={p.id} value={p.id}>{p.name} (partner)</option>)}
-            </select>
-          </F>
+          {FEATURES.partner ? (
+            <F label="Müşteri grubu *">
+              <select name="partnerId" required defaultValue={v("partnerId", c ? (c.partnerId ?? "SELF") : "")}>
+                <option value="">Seçin</option>
+                <option value="SELF">{companyName} (kendi müşterimiz)</option>
+                {partners.map((p) => <option key={p.id} value={p.id}>{p.name} (partner)</option>)}
+              </select>
+            </F>
+          ) : <input type="hidden" name="partnerId" value={c?.partnerId ?? "SELF"} />}
           <F label="Cari türü">
             <select name="cariType" defaultValue={v("cariType", !c ? "MUSTERI" : c.isSupplier ? (c.isCustomer ? "IKISI" : "TEDARIKCI") : "MUSTERI")}>
               <option value="MUSTERI">Müşteri</option>
@@ -68,7 +71,7 @@ export async function CustomerForm({ action, c, back, phone, draft: d }: { actio
           </F>
           <F label="Fiyat listesi">
             <select name="priceListId" defaultValue={v("priceListId", c?.priceListId ?? "")}>
-              <option value="">Yok (grup / genel liste ya da ürün kartı)</option>
+              <option value="">{FEATURES.partner ? "Yok (grup / genel liste ya da ürün kartı)" : "Yok (genel liste ya da ürün kartı)"}</option>
               {priceLists.map((l) => <option key={l.id} value={l.id}>{l.name}{l.currency !== "TRY" ? ` (${l.currency})` : ""}</option>)}
             </select>
           </F>

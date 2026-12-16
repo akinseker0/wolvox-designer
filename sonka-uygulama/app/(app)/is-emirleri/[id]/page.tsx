@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import { issuedInvoiceFor } from "@/lib/invoice";
 import { d, dt, isoDate, n, qty, showPhone, tl } from "@/lib/format";
 import { getSetting } from "@/lib/settings";
+import { FEATURES } from "@/lib/features";
 import { canSee, isOwnOpen, OPEN, technicians, sellers } from "@/lib/wo";
 import { PageHead, Card, Table, WoBadge, Empty, Badge, PAY_METHOD, PHOTO_TYPE, INVOICE_FLAG } from "@/components/ui";
 import { GpsFields, Submit, BackToWoList, SelectSearch, AddRowButton } from "@/components/client";
@@ -89,7 +90,9 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
   const saleDue = linkedSale && !linkedSale.cancelledAt ? Math.max(0, Math.round((n(linkedSale.total) - linkedSale.payments.reduce((a, p) => a + n(p.amount), 0)) * 100) / 100) : 0;
   const finishMax = Math.round((remaining + saleDue) * 100) / 100;
   const einv = wo.invoiceStatus === "NONE" ? null : await issuedInvoiceFor({ workOrderId: wo.id });
-  const payProviders = can(u, "finance.payLink") && !wo.partnerId && !wo.customer.partnerId ? await enabledProviders() : [];
+  // Partner modülü kapalıyken eski partner kayıtları da kendi işimiz gibi davranır
+  const pw = FEATURES.partner && !!wo.partnerId;
+  const payProviders = can(u, "finance.payLink") && !pw && !(FEATURES.partner && wo.customer.partnerId) ? await enabledProviders() : [];
   const payLinkOn = payProviders.length > 0;
   const itemsEditable = wo.status !== "CANCELLED" && (wo.status !== "COMPLETED" || u.isSuper) && (can(u, "workorders.items") || own);
   const step = wo.status === "COMPLETED" ? 3 : wo.status === "DONE" ? 2 : 1;
@@ -124,7 +127,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
       <div className="grid g2">
         <Card title="Müşteri bilgileri">
           <div className="kv">
-            <div>Müşteri</div><div><b>{wo.customer.name}</b> · {wo.partner?.name ?? company}</div>
+            <div>Müşteri</div><div><b>{wo.customer.name}</b>{FEATURES.partner ? <> · {wo.partner?.name ?? company}</> : null}</div>
             <div>Telefon</div><div>{wo.customer.phone ? <a href={`tel:0${wo.customer.phone}`}>{showPhone(wo.customer.phone)}</a> : "—"}</div>
             <div>Adres</div><div>{addressLine(addr as never)}{addr && "addressNote" in addr && addr.addressNote ? <div className="small muted">{String(addr.addressNote)}</div> : null}</div>
             {target ? <><div>Yeni montaj adresi</div><div><Badge kind="CANCELLED">Nakil</Badge> {addressLine(target)} · <a target="_blank" rel="noreferrer" href={target.lat && target.lng ? `https://www.google.com/maps/dir/?api=1&destination=${target.lat},${target.lng}` : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addressLine(target))}`}>Yeni adrese yol tarifi</a></div></> : null}
@@ -193,7 +196,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
             <input type="hidden" name="id" value={wo.id} />
             <label className="f">Alınan nakit tutar (en çok {tl(finishMax)}{saleDue ? `, ${tl(saleDue)} satış #${linkedSale!.saleNo} borcu dahil` : ""})<input name="collectedAmount" type="number" step="0.01" min="0" max={finishMax} defaultValue={finishMax || 0} /></label>
             <label className="f">Kalan ödeme
-              {wo.partnerId ? <input disabled value="Partner işinde kalanı partner tahsil eder" /> : (
+              {pw ? <input disabled value="Partner işinde kalanı partner tahsil eder" /> : (
                 <select name="remainderMethod" defaultValue=""><option value="">Kalan yoksa boş bırakın</option><option value="TRANSFER">Havale</option><option value="CARD">Kredi kartı</option><option value="OPEN">Açık hesap</option></select>
               )}
             </label>
@@ -206,7 +209,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
 
       {wo.status === "DONE" && can(u, "workorders.complete") ? (
         <Card title="Tamamla — teknisyen hakedişi">
-          <FeeForm action={completeWorkOrder} woId={wo.id} services={services} sellers={sel} defaultServiceId={wo.serviceId} defaultSellerId={wo.sellerId} partner={!!wo.partnerId} submit="Tamamlandı olarak işaretle" />
+          <FeeForm action={completeWorkOrder} woId={wo.id} services={services} sellers={sel} defaultServiceId={wo.serviceId} defaultSellerId={wo.sellerId} partner={pw} submit="Tamamlandı olarak işaretle" />
         </Card>
       ) : null}
 
@@ -368,12 +371,12 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
           {earnTech.flatMap((e) => e.lines).map((l) => <div key={l.id}>{l.label} <b>{tl(l.amount)}</b></div>)}
           <div>Toplam hakediş: <b>{tl(earnTech.reduce((s, e) => s + n(e.amount), 0))}</b>{earnTech.some((e) => e.status === "PAID") ? <> <Badge kind="COMPLETED">Ödendi</Badge></> : null}</div>
           {earnSeller ? <div>Satıcı primi ({earnSeller.user?.name}): <b>{tl(earnSeller.amount)}</b></div> : null}
-          {earnFirm ? <div>Partnerden alınacak pay: <b>{tl(earnFirm.amount)}</b></div> : null}
+          {FEATURES.partner && earnFirm ? <div>Partnerden alınacak pay: <b>{tl(earnFirm.amount)}</b></div> : null}
           {can(u, "workorders.fixEarnings") && !anyPaidEarning ? (
             <div className="inline" style={{ marginTop: 8 }}>
               <details><summary className="btn sm">Düzelt</summary>
                 <FeeForm action={updateWorkOrderFees} woId={wo.id} services={services} sellers={sel} defaultServiceId={wo.serviceId} defaultSellerId={earnSeller?.userId ?? wo.sellerId}
-                  partner={!!wo.partnerId} submit="Düzeltmeyi kaydet" initial={earnTech.flatMap((e) => e.lines).map((l) => ({ serviceId: l.serviceId, label: l.label, amount: n(l.amount) }))} sellerFee={earnSeller ? n(earnSeller.amount) : undefined} companyShare={earnFirm ? n(earnFirm.amount) : undefined} />
+                  partner={pw} submit="Düzeltmeyi kaydet" initial={earnTech.flatMap((e) => e.lines).map((l) => ({ serviceId: l.serviceId, label: l.label, amount: n(l.amount) }))} sellerFee={earnSeller ? n(earnSeller.amount) : undefined} companyShare={earnFirm ? n(earnFirm.amount) : undefined} />
               </details>
               <form action={removeWorkOrderFees}><input type="hidden" name="id" value={wo.id} /><Submit className="sm danger" confirm="Hakediş silinsin mi? İş Yapıldı durumuna döner.">Sil</Submit></form>
             </div>
@@ -395,7 +398,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
               {canRefund ? <> <RefundForm p={p} left={refundLeft(wo.payments).get(p.id) ?? 0} back={`/is-emirleri/${wo.id}`} online={!!p.note?.toLowerCase().includes("online")} /></> : null}
             </div>
           ))}
-          {wo.partnerId && (remaining > 0 || wo.partnerCollectedAt) ? (
+          {pw && (remaining > 0 || wo.partnerCollectedAt) ? (
             <form action={markPartnerCollected} className="inline" style={{ marginTop: 8 }}>
               <input type="hidden" name="id" value={wo.id} />
               <span className="small">{wo.partnerCollectedAt ? `Partner tahsil etti · ${d(wo.partnerCollectedAt)}` : "Partner işi: kart, havale ve açık hesap partner kasasına yazılır; kalanı partner tahsil eder."}</span>
@@ -412,7 +415,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
               <input type="hidden" name="id" value={wo.id} />
               <label className="f">Alınan tutar<input name="amount" type="number" step="0.01" min="0.01" max={remaining} defaultValue={remaining} required /></label>
               <label className="f">Ödeme<select name="paymentMethod" defaultValue="CASH"><option value="CASH">Nakit</option><option value="CARD">Kredi kartı</option><option value="TRANSFER">Havale / EFT</option><option value="OTHER">Diğer (açıklamaya yazın)</option></select></label>
-              {wo.partnerId ? (
+              {pw ? (
                 <span className="small muted wide">Kart ve havale partner kasasına yazılır; nakit kasanıza düşer ve partnere borç olarak görünür.</span>
               ) : (
                 <>
@@ -424,7 +427,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
               <div className="wide inline"><Submit className="primary">Tahsilatı kaydet</Submit></div>
             </form>
           ) : null}
-          {remaining > 0 && payLinkOn && !wo.partnerId && ["DONE", "COMPLETED"].includes(wo.status) ? (
+          {remaining > 0 && payLinkOn && !pw && ["DONE", "COMPLETED"].includes(wo.status) ? (
             <form action={createPaymentLink} className="inline" style={{ marginTop: 8 }}>
               <input type="hidden" name="workOrderId" value={wo.id} />
               {payProviders.length > 1 ? <select name="provider" defaultValue={(payProviders.find((p) => p.isDefault) ?? payProviders[0]).provider} style={{ width: "auto" }}>{payProviders.map((p) => <option key={p.provider} value={p.provider}>{p.label}</option>)}</select> : null}

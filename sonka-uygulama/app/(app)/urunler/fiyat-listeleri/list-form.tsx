@@ -3,14 +3,15 @@ import { db } from "@/lib/db";
 import { isoDate } from "@/lib/format";
 import { DOC_CURRENCIES } from "@/lib/quoteCalc";
 import { savePriceList } from "@/app/actions/pricelists";
+import { FEATURES } from "@/lib/features";
 
 /** Liste başlığı: kapsam (genel / grup / müşteri), para birimi, KDV, tarih aralığı. */
 export async function PriceListForm({ l, customerId }: { l?: PriceList | null; customerId?: string }) {
   const [partners, cust] = await Promise.all([
-    db.partner.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    FEATURES.partner ? db.partner.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }) : Promise.resolve([]),
     (l?.customerId ?? customerId) ? db.customer.findFirst({ where: { id: (l?.customerId ?? customerId)!, deletedAt: null }, select: { id: true, name: true } }) : null,
   ]);
-  const scope = l?.customerId || (!l && cust) ? "musteri" : l?.partnerId ? "grup" : l?.isGeneral ? "genel" : "bagli";
+  const scope = l?.customerId || (!l && cust) ? "musteri" : FEATURES.partner && l?.partnerId ? "grup" : l?.isGeneral ? "genel" : "bagli";
   return (
     <form action={savePriceList} className="form-grid">
       {l ? <input type="hidden" name="id" value={l.id} /> : null}
@@ -18,12 +19,12 @@ export async function PriceListForm({ l, customerId }: { l?: PriceList | null; c
       <label className="f">Kimler için
         <select name="scope" defaultValue={scope}>
           <option value="bagli">Kartına bu liste bağlanan müşteriler</option>
-          <option value="grup">Bir müşteri grubu</option>
+          {FEATURES.partner ? <option value="grup">Bir müşteri grubu</option> : null}
           <option value="musteri">Tek müşteri</option>
           <option value="genel">Herkes (genel liste)</option>
         </select>
       </label>
-      <label className="f">Müşteri grubu (grup seçildiyse)<select name="partnerId" defaultValue={l?.partnerId ?? ""}><option value="">Seçin</option>{partners.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+      {FEATURES.partner ? <label className="f">Müşteri grubu (grup seçildiyse)<select name="partnerId" defaultValue={l?.partnerId ?? ""}><option value="">Seçin</option>{partners.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label> : null}
       <label className="f">Müşteri (tek müşteri seçildiyse)
         {cust ? <><input type="hidden" name="customerId" value={cust.id} /><span>{cust.name}</span></> : <span className="small muted">Müşteri kartındaki “Özel fiyat listesi” bağlantısından açın</span>}
       </label>

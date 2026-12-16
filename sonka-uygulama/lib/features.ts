@@ -1,0 +1,41 @@
+// Müşterinin istemediği modüller (2026-12-16 revizesi): cihaz kiralama, santral, partner firmalar.
+// Kapalı modülün menüsü, sayfaları (middleware yönlendirir), yetkileri ve ekranlardaki bağlantıları gizlenir.
+// Veritabanı tabloları ve eski kayıtlar yerinde kalır; modülü geri açmak için ilgili değeri true yapmak yeterli.
+export const FEATURES = {
+  /** Cihaz kiralama sözleşmeleri, taksitler (/kiralama) */
+  kiralama: false,
+  /** Santral: tıkla-ara, arama kayıtları, geri arama, bakım ve memnuniyet aramaları (/santral). SMS bu anahtardan bağımsızdır. */
+  santral: false,
+  /** Partner firmalar: partner müşterileri, partner kasası ve deposu, partner ekranı (/ortak), partner ekstresi */
+  partner: false,
+} as const;
+
+export type Feature = keyof typeof FEATURES;
+export const featureOn = (f: Feature) => FEATURES[f];
+
+/** Kapalı modüllerin yolları. SMS sayfaları (/santral/sms) santral kapalıyken de açık kalır. */
+const OFF_ROUTES: [Feature, RegExp][] = [
+  ["kiralama", /^\/kiralama(\/|$)/],
+  ["santral", /^\/santral(?!\/sms(\/|$))(\/|$)/],
+  ["santral", /^\/api\/santral(\/|$)/],
+  ["partner", /^\/ayarlar\/partnerler(\/|$)/],
+  ["partner", /^\/stok\/partner(\/|$)/],
+  ["partner", /^\/finans\/partner-ozet(\/|$)/],
+  ["partner", /^\/ortak(\/|$)/],
+  ["partner", /^\/partner-ekstre(\/|$)/],
+];
+
+/** Yol kapalı bir modüle mi ait */
+export function routeOff(pathname: string): boolean {
+  return OFF_ROUTES.some(([f, r]) => !FEATURES[f] && r.test(pathname));
+}
+
+/** Kapalı modüllerin yetki anahtarları: rol ekranında gösterilmez, menüde sayılmaz. */
+const OFF_PERMS: [Feature, RegExp][] = [
+  ["kiralama", /^rentals\./],
+  ["santral", /^pbx\./],
+  ["partner", /^partners\./],
+];
+export function permOff(key: string): boolean {
+  return OFF_PERMS.some(([f, r]) => !FEATURES[f] && r.test(key));
+}

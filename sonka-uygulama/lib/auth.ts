@@ -1,4 +1,5 @@
 import "server-only";
+import { permOff } from "./features";
 import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -47,8 +48,11 @@ export const getUser = cache(async (): Promise<CurrentUser | null> => {
 
 export function can(u: CurrentUser | null, ...anyOf: string[]): boolean {
   if (!u) return false;
+  // Kapalı modülün yetkisi (lib/features.ts) süperadmin dahil kimseye açılmaz
+  const live = anyOf.filter((p) => !permOff(p));
+  if (anyOf.length && !live.length) return false;
   if (u.isSuper) return true;
-  return anyOf.some((p) => u.perms.has(p));
+  return live.some((p) => u.perms.has(p));
 }
 
 export async function requireUser(): Promise<CurrentUser> {

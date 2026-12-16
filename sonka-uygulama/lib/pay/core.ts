@@ -13,6 +13,7 @@ import { syncCari } from "../cari-core";
 import { EVENT } from "../wo";
 import { audit } from "../audit";
 import { UserError } from "../action";
+import { FEATURES } from "../features";
 import { companyInfo } from "../quoteData";
 import * as P from "./providers";
 
@@ -51,7 +52,7 @@ export type ScopeItem = { kind: "wo" | "sale"; id: string; label: string; remain
 /** Linkin kapsadığı açık alacaklar (eskiden yeniye). Partner işleri dahil değil. */
 export async function linkScope(tx: Tx | typeof db, l: { customerId: string; workOrderId: string | null }): Promise<ScopeItem[]> {
   const wos = await tx.workOrder.findMany({
-    where: { customerId: l.customerId, ...(l.workOrderId ? { id: l.workOrderId } : {}), status: { in: ["DONE", "COMPLETED"] }, partnerId: null, partnerCollectedAt: null },
+    where: { customerId: l.customerId, ...(l.workOrderId ? { id: l.workOrderId } : {}), status: { in: ["DONE", "COMPLETED"] }, ...(FEATURES.partner ? { partnerId: null } : {}), partnerCollectedAt: null },
     select: { id: true, orderNo: true, totalAmount: true, doneAt: true, createdAt: true, service: { select: { name: true } }, payments: { where: { reversedAt: null, method: { not: "OPEN" } }, select: { amount: true } } },
   });
   const items: ScopeItem[] = wos.map((w) => ({
@@ -70,11 +71,11 @@ export const scopeTotal = (items: ScopeItem[]) => r2(items.reduce((s, i) => s + 
 export async function createLink(a: { customerId: string; workOrderId?: string | null; provider?: PaymentProvider | null; createdById?: string | null }): Promise<PaymentLink> {
   const customer = await db.customer.findUnique({ where: { id: a.customerId }, select: { id: true, partnerId: true } });
   if (!customer) throw new UserError("Müşteri bulunamadı");
-  if (customer.partnerId) throw new UserError("Partner müşterilerinde ödeme linki yok; kalanı partner tahsil eder");
+  if (FEATURES.partner && customer.partnerId) throw new UserError("Partner müşterilerinde ödeme linki yok; kalanı partner tahsil eder");
   if (a.workOrderId) {
     const wo = await db.workOrder.findUnique({ where: { id: a.workOrderId }, select: { customerId: true, partnerId: true } });
     if (!wo || wo.customerId !== a.customerId) throw new UserError("İş emri bulunamadı");
-    if (wo.partnerId) throw new UserError("Partner işlerinde ödeme linki yok");
+    if (FEATURES.partner && wo.partnerId) throw new UserError("Partner işlerinde ödeme linki yok");
   }
   const enabled = await enabledProviders();
   if (!enabled.length) throw new UserError("Açık online tahsilat sağlayıcısı yok (Ayarlar → Entegrasyonlar)");

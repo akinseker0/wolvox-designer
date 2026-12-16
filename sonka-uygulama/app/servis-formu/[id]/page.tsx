@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { d, n, qty, showPhone, tl } from "@/lib/format";
 import { companyInfo } from "@/lib/quoteData";
 import { canSee } from "@/lib/wo";
+import { FEATURES } from "@/lib/features";
 import { addressLine } from "@/components/address";
 import { PrintButton } from "./print";
 import { COST_TYPE, PRIORITY, REQUEST_TYPE, costTotals } from "@/lib/service-core";
@@ -36,7 +37,7 @@ export default async function ServisFormu({ params }: { params: Promise<{ id: st
         <tr><th>Cihaz</th><td>{dev ? `${[dev.label, dev.brand, dev.model].filter(Boolean).join(" ")}${dev.serialNo ? " · " + dev.serialNo : ""}${dev.warrantyEnd ? ` · garanti ${d(dev.warrantyEnd)}` : ""}` : ""}</td><th>Hizmet</th><td>{wo.service.name}</td></tr>
         <tr><th>Talep türü</th><td>{REQUEST_TYPE[wo.requestType] ?? wo.requestType} · {PRIORITY[wo.priority]} öncelik</td><th>Randevu</th><td>{wo.appointmentAt ? `${d(wo.appointmentAt)} ${hm(wo.appointmentAt)}${wo.appointmentEnd ? `–${hm(wo.appointmentEnd)}` : ""}` : ""}</td></tr>
         <tr><th>Başlama</th><td>{wo.startedAt ? `${d(wo.startedAt)} ${hm(wo.startedAt)}` : ""}</td><th>Bitiş</th><td>{wo.doneAt ? `${d(wo.doneAt)} ${hm(wo.doneAt)}` : ""}</td></tr>
-        <tr><th>Müşteri grubu</th><td>{wo.partner?.name ?? co.name}</td><th>Teknisyen</th><td>{wo.technician?.name ?? ""}</td></tr>
+        {FEATURES.partner ? <tr><th>Müşteri grubu</th><td>{wo.partner?.name ?? co.name}</td><th>Teknisyen</th><td>{wo.technician?.name ?? ""}</td></tr> : <tr><th>Teknisyen</th><td colSpan={3}>{wo.technician?.name ?? ""}</td></tr>}
         {wo.diagnosis ? <tr><th>Tespit</th><td colSpan={3}>{wo.diagnosis}</td></tr> : null}
         {wo.receivedAt || wo.faultText || wo.accessories || wo.underWarranty ? <>
           <tr><th>Geliş</th><td>{d(wo.receivedAt)}{wo.receivedFrom ? ` · ${wo.receivedFrom}` : ""}</td><th>Garanti</th><td>{wo.underWarranty ? "Garanti kapsamında" : "Garanti dışı"}</td></tr>

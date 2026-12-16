@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requirePerm } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { getSetting } from "@/lib/settings";
+import { FEATURES } from "@/lib/features";
 import { PageHead, Card } from "@/components/ui";
 import { BulkImport } from "./bulk";
 
@@ -9,7 +10,7 @@ export default async function TopluEkle() {
   await requirePerm("customers.edit");
   const [company, partners] = await Promise.all([
     getSetting<string>("companyName", "Firma"),
-    db.partner.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    FEATURES.partner ? db.partner.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }) : Promise.resolve([]),
   ]);
   return (
     <>

@@ -1,3 +1,4 @@
+import { FEATURES } from "@/lib/features";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { requirePerm, can } from "@/lib/auth";
@@ -35,7 +36,7 @@ export default async function PotansiyelFirma({ params }: { params: Promise<{ id
             {phones.map((p) => (
               <F key={p} label="Telefon">
                 <span className="inline">{showPhone(p)} <a className="btn sm" href={`tel:0${p}`}>Telefondan ara</a> <a className="btn sm" target="_blank" rel="noreferrer" href={`https://wa.me/90${p}`}>WhatsApp</a>
-                  {active ? <form action={clickToCall}><input type="hidden" name="number" value={p} /><Submit className="sm">Santralden ara</Submit></form> : null}</span>
+                  {FEATURES.santral && active ? <form action={clickToCall}><input type="hidden" name="number" value={p} /><Submit className="sm">Santralden ara</Submit></form> : null}</span>
               </F>
             ))}
             {l.category ? <F label="Kategori"><span>{l.category}</span></F> : null}
