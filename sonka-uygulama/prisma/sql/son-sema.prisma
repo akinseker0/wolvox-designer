@@ -2957,3 +2957,21 @@ model AssetAssignment {
 
   @@index([employeeId])
 }
+
+// İnternetsiz (çevrimdışı) işlem kaydı: telefonda yapılıp internet gelince gönderilen her işlem bir kez işlensin diye.
+// clientId telefonda üretilir; aynı işlem tekrar gelirse ilk sonucu döner (çift kayıt olmaz). lib/offline.ts
+model OfflineOp {
+  id        String   @id @default(cuid())
+  clientId  String   @unique
+  userId    String
+  kind      String // customer | customerNote | workOrder | sale | cariTahsilat | woCollect | stock | task
+  status    String // RUNNING | DONE | FAILED
+  message   String?
+  entityId  String? // oluşan kaydın kimliği (ör. telefonda açılan müşteri, sonraki işlemlerde bununla eşlenir)
+  path      String? // oluşan kaydın sayfası
+  doneAt    DateTime? // telefonda işlemin yapıldığı an
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, createdAt])
+}
