@@ -140,6 +140,29 @@ entegrasyon veya bazı işlemler henüz bağlı değil · **Yok** = henüz yazı
 - **Taslak / eksik:** Simgeler gerçek logo değil. Bu ekranda ürün ekleme yok (belgedeki gibi). Oturum süresi dolmuşsa sıradaki işler "Oturum kapanmış" uyarısıyla bekler, yeniden giriş gerekir. Ekran gerçek telefonda denenmedi; API ve sayfa sunucuda denendi.
 - **Tahmin:** Sıranın otomatik gönderim aralığı (30 sn), sunucu hatasında (5xx) bekleyip yeniden deneme, iş kuralı hatasında (422) "Gönderilemedi" olarak durdurma bizim kararımız.
 
+## İnternetsiz işlemler (müşteri isteği, 2026-12-16)
+
+İnternet çekmeyen yerde işlem yapılır, telefonda saklanır, internet gelince kendiliğinden kaydedilir. Ekran: **İnternetsiz işlemler** (`/cevrimdisi`); üst çubukta "İnternet yok", "N sırada", "N gönderilemedi" düğmesi her sayfadan buraya götürür. Teknisyenin iş kapatma ekranı `/saha` aynen kaldı.
+
+| İşlem | Durum | Not |
+|---|---|---|
+| Mağaza satışı (sepet, nakit/kart/havale, taksit, seri no, müşteriye cihaz ekleme) | Çalışıyor | Satış numarası ve stok düşümü gönderildiğinde yapılır. Stok yetmese de satış kaydedilir, depo eksiye düşer (mağaza satışıyla aynı kural). Perakende müşteriye borç bırakılamaz. |
+| Cari tahsilat (kasa, banka, POS) | Çalışıyor | Tarih işlemin yapıldığı gün. |
+| İş emri tahsilatı | Çalışıyor | Kullanıcıya tahsilata verilmiş işler telefona alınır; kalan alacak sınırı sunucuda yeniden bakılır. |
+| Yeni müşteri | Çalışıyor | Müşteri numarası gönderildiğinde verilir. Aynı telefon uyarısı telefondaki listeyle yapılır, sunucu da yeniden bakar. |
+| Yeni iş emri | Çalışıyor | Kayıtlı adres ve cihaz seçilir; telefonda açılan müşteride ana adres kullanılır. Nakil işinin yeni adresi internetsiz eklenemez. Teknisyene bildirim gönderildiğinde gider. |
+| Müşteri notu, görev, stok giriş/çıkış/transfer | Çalışıyor | |
+| Telefonda açılan müşteriye satış, tahsilat, iş emri, not | Çalışıyor | Önce müşteri gönderilir, bağlı işlemler sonra; müşteri gönderilemezse bağlı olanlar "Bekliyor" kalır. |
+
+- **Nasıl çalışır:** Okuma verisi (müşteriler, adresler, cihazlar, ürünler, fiyatlar, stok, kasa/banka/POS, teknisyenler) `GET /api/cevrimdisi/veri` ile telefona (IndexedDB) alınır; yalnız kullanıcının rolünün görebildiği kadar (müşteri görme yetkisi olmayana yalnız kendi işlerinin müşterileri). İnternet varken 10 dakikada bir, bağlantı gelince ve "Verileri güncelle" ile tazelenir.
+- Kayıtlar telefonda sıraya girer ve `POST /api/cevrimdisi/gonder` ile ekrandaki formların kullandığı aynı sunucu işlemine gider (`lib/offline.ts`): yetki, stok, belge numarası, kayıt geçmişi oradaki gibi gönderim anında yapılır. Her kaydın telefonda üretilen bir kimliği var (`OfflineOp` tablosu); internet kopup aynı kayıt yeniden gönderilirse ikinci kez kaydedilmez. Aynı anda üç kez gönderme denemesinde tek kayıt açıldığı denendi.
+- Gönderilemeyen kayıt sebebiyle "Gönderilemedi" görünür; Düzelt (form dolu açılır, aynı kimlikle yeniden gönderilir), Tekrar dene, Sil.
+- Çıkışta gönderilmemiş kayıt varsa uyarı verilir; çıkışta telefondaki veriler, sıra ve önbellek silinir. Başka kullanıcı olarak görüntülerken internetsiz işlem kapalı.
+- Servis çalışanı (`public/sw.js`, önbellek `saha-v3`): `/saha` ve `/cevrimdisi` internet yokken telefondaki kopyadan açılır; internet yokken başka bir sayfa açılmak istenirse `/cevrimdisi`'ye yönlenir.
+- **İnternetsiz yapılamayanlar ve sebebi:** e-Fatura / e-Arşiv gönderimi, SMS, e-posta, online ödeme linki, TCMB kuru (dış servise bağlanır); raporlar, Excel, PDF ve yazdırma (sunucudaki güncel veriden üretilir); mevcut kaydı düzeltme ve silme (başkası aynı anda değiştirmiş olabilir, çakışma riski); toplu içe aktarma. Cihaz kiralama, santral ve partner firmalar kaldırılacağı için bu işe katılmadı.
+- **Denendi:** Yerel demoda yönetici ve teknisyen hesabıyla API: 7 işlem türü, telefonda açılan müşteriye iş emri/satış/tahsilat/not, aynı kaydın yeniden ve aynı anda gönderilmesi, hatalı kaydı düzeltip yeniden gönderme, yetkisiz işlemin reddi. **Doğrulanmadı:** gerçek telefonda interneti kapatıp deneme (bu ortamda tarayıcı yok).
+- **Tahmin / bizim kararımız:** Veri tazeleme aralığı (10 dk), gönderim aralığı (30 sn), 10 dakikadan uzun yarıda kalan gönderimin kendiliğinden yeniden denenmemesi (çift kayıt riskine karşı), telefona en çok 30.000 müşteri alınması.
+
 ## Canlı takip (05)
 
 - **Yapıldı:** `/canli-takip` (yetki: canlı teknisyen takibi). Solda saha personeli listesi: ad, "Son konum n dk önce" / "Henüz konum gelmedi", "Bugün yapılan/toplam iş", tazelik noktası (yeşil son 10 dk, turuncu son 1 saat, gri daha eski). Sağda "x/y teknisyenin konumu var", gösterge ve harita (Leaflet + OpenStreetMap, anahtar gerekmez). Teknisyen seçilince bugünkü güzergâh mor çizgi, bugünkü işler mavi (bekleyen) ve yeşil (yapılan) noktalar, Ara, Konuma git (Google Haritalar), iş numarasından iş emrine geçiş; tekrar tıklayınca seçim kalkar. Sayfa 30 saniyede bir yenilenir.

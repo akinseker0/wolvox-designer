@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { MapPin, Palette, LogOut, PanelLeft, Search } from "lucide-react";
+import { MapPin, Palette, PanelLeft, Search } from "lucide-react";
 import { GuideLink } from "@/components/guide-link";
 import { requireUser, can } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -15,6 +15,7 @@ import { CommandPalette, type PaletteItem } from "@/components/command-palette";
 import { SideNav } from "@/components/sidenav";
 import { LocationReporter } from "@/components/location-reporter";
 import { LiveCall } from "@/components/live-call";
+import { OfflineSync, OfflineBanner, LogoutButton } from "@/components/offline-sync";
 import { logout, setUiSkin, stopImpersonating } from "../actions/auth";
 
 export const dynamic = "force-dynamic";
@@ -76,6 +77,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <kbd>Ctrl K</kbd>
           </form>
           <GuideLink />
+          <OfflineSync userId={u.id} offlineEnabled={!u.impersonatorId} />
           {u.branchName ? <span className="hpill ghost"><MapPin size={13} /> {u.branchName}</span> : null}
           <Link href="/urunler/doviz-kuru" className="hpill rate" title="Dolar kuru">
             <b>$</b> {rate ? n(rate.usdTry).toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "—"}
@@ -92,10 +94,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <span className="app-avatar">{initial}</span>
             <span><b>{u.name}</b><small className="app-role">{u.roleName}</small></span>
           </Link>
-          <form action={logout}><button className="hb" title="Çıkış" aria-label="Çıkış"><LogOut size={17} /></button></form>
+          <LogoutButton action={logout} />
         </header>
         <Suspense><OpenTabs /></Suspense>
         <main className="content">
+          <OfflineBanner />
           <Suspense><Flash /></Suspense>
           {children}
         </main>
