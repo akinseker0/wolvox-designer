@@ -8,6 +8,49 @@ import { addressLine } from "@/components/address";
 import { saleWarehouse, isDeviceCategory } from "./sale";
 import { technicians } from "./wo";
 import { payoutSources } from "./finance";
+import { OPEN } from "./wo";
+import { getSetting } from "./settings";
+import { FEATURES } from "./features";
+import { MAX_PHOTOS } from "./finishWork";
+
+/** Telefona kaydedilen iş emri (internetsiz iş emirleri listesi ve detayı). */
+export type OfflineJob = {
+  id: string; orderNo: number; status: string; customerId: string; customer: string; phone: string | null; address: string; lat: number | null; lng: number | null;
+  service: string; items: string[]; description: string | null; due: number; saleDue: number; saleNo: number | null; target: string | null; photos: number; partnerJob: boolean; scheduledAt: string | null;
+  priority: string; requestType: string; appointmentAt: string | null; appointmentEnd: string | null; startedAt: string | null; fault: string | null; device: string | null;
+  technician: string | null; mine: boolean;
+};
+
+const MAX_JOBS = 1500;
+
+/** Açık iş emirleri: herkesi gören için tümü (en çok 1500), teknisyen için kendine atanmış açık işler. */
+async function offlineJobs(me: CurrentUser, all: boolean): Promise<OfflineJob[]> {
+  const wos = await db.workOrder.findMany({
+    where: all ? { status: { in: OPEN } } : { technicianId: me.id, status: { in: ["ASSIGNED", "POSTPONED"] } },
+    orderBy: [{ scheduledAt: "asc" }, { priority: "asc" }, { appointmentAt: "asc" }, { orderNo: "asc" }], take: MAX_JOBS,
+    include: { customer: true, address: true, service: true, items: true, technician: { select: { name: true } }, customerDevice: { select: { label: true, serialNo: true } }, payments: { where: { reversedAt: null, method: { not: "OPEN" } } }, _count: { select: { photos: true } } },
+  });
+  const saleIds = wos.map((w) => w.saleId).filter((x): x is string => !!x);
+  const sales = saleIds.length ? await db.sale.findMany({ where: { id: { in: saleIds } }, select: { id: true, saleNo: true, total: true, cancelledAt: true, payments: { where: { reversedAt: null, method: { not: "OPEN" } }, select: { amount: true } } } }) : [];
+  const targetIds = wos.map((w) => w.targetAddressId).filter((x): x is string => !!x);
+  const targets = targetIds.length ? await db.customerAddress.findMany({ where: { id: { in: targetIds } } }) : [];
+  return wos.map((w) => {
+    const t = targets.find((x) => x.id === w.targetAddressId);
+    const sale = sales.find((x) => x.id === w.saleId);
+    const saleDue = sale && !sale.cancelledAt ? Math.max(0, Math.round((n(sale.total) - sale.payments.reduce((a, p) => a + n(p.amount), 0)) * 100) / 100) : 0;
+    const woDue = Math.max(0, Math.round((n(w.totalAmount) - w.payments.reduce((s, p) => s + n(p.amount), 0)) * 100) / 100);
+    return {
+      id: w.id, orderNo: w.orderNo, status: w.status, customerId: w.customerId, customer: w.customer.name, phone: w.customer.phone, address: addressLine(w.address),
+      lat: w.address?.lat ?? null, lng: w.address?.lng ?? null, service: w.service.name,
+      items: w.items.filter((i) => i.result !== "CANCELLED").map((i) => `${i.name} × ${n(i.quantity).toLocaleString("tr-TR")}`),
+      description: w.description, due: Math.round((woDue + saleDue) * 100) / 100, saleDue, saleNo: saleDue > 0 ? sale!.saleNo : null,
+      target: t ? addressLine(t) : null, photos: w._count.photos, partnerJob: FEATURES.partner && !!w.partnerId, scheduledAt: w.scheduledAt?.toISOString() ?? null,
+      priority: w.priority, requestType: w.requestType, appointmentAt: w.appointmentAt?.toISOString() ?? null, appointmentEnd: w.appointmentEnd?.toISOString() ?? null,
+      startedAt: w.startedAt?.toISOString() ?? null, fault: w.faultText, device: w.customerDevice ? `${w.customerDevice.label}${w.customerDevice.serialNo ? " · " + w.customerDevice.serialNo : ""}` : null,
+      technician: w.technician?.name ?? null, mine: w.technicianId === me.id && w.status !== "CENTER",
+    };
+  });
+}
 
 const MAX_CUSTOMERS = 30000;
 const MAX_PRODUCTS = 20000;
@@ -25,9 +68,20 @@ export async function offlineSnapshot(me: CurrentUser) {
     stock: can(me, "stock.manage"),
     task: can(me, "tasks.own", "tasks.all"),
     woCollect: can(me, "workorders.own", "workorders.collect", "finance.receivables"),
+    // İşi bitir: kendine atanmış açık iş (sunucuda finishWork yine kontrol eder)
+    woFinish: can(me, "workorders.own"),
+    taskDone: can(me, "tasks.own", "tasks.all"),
+  };
+  // Yalnız okuma (internetsiz liste ekranları)
+  const see = {
+    jobs: can(me, "workorders.viewAll", "workorders.own"),
+    allJobs: can(me, "workorders.viewAll"),
+    customers: can(me, "customers.view"),
+    stock: can(me, "stock.viewAll", "stock.manage", "stock.ownVan"),
+    allStock: can(me, "stock.viewAll", "stock.manage"),
   };
   const seeAllCustomers = can(me, "customers.view");
-  const needProducts = allow.sale || allow.stock;
+  const needProducts = allow.sale || allow.stock || see.stock;
 
   // Müşteriler: listeyi görebilen herkes için tümü; göremeyen (ör. teknisyen) yalnız kendi açık işlerinin müşterileri
   const custWhere = seeAllCustomers
@@ -36,7 +90,8 @@ export async function offlineSnapshot(me: CurrentUser) {
   const wantCustomers = seeAllCustomers || allow.customerNote;
 
   const wh = allow.sale ? await saleWarehouse(me.id) : null;
-  const [customers, products, services, saleLevels, levels, warehouses, poses, banks, sources, techs, collect] = await Promise.all([
+  const van = see.stock && !see.allStock ? await db.warehouse.findFirst({ where: { vanOwnerId: me.id }, select: { id: true, name: true } }) : null;
+  const [customers, products, services, saleLevels, levels, warehouses, poses, banks, sources, techs, collect, jobs, tasks, vanLevels, maxPhotos] = await Promise.all([
     wantCustomers
       ? db.customer.findMany({
           where: custWhere, take: MAX_CUSTOMERS, orderBy: { name: "asc" },
@@ -52,27 +107,34 @@ export async function offlineSnapshot(me: CurrentUser) {
       : Promise.resolve([]),
     allow.sale || allow.workOrder ? db.service.findMany({ where: { active: true }, select: { id: true, name: true, defaultPrice: true, needsTargetAddress: true }, orderBy: { name: "asc" } }) : Promise.resolve([]),
     wh ? db.stockLevel.groupBy({ by: ["productId"], _sum: { quantity: true }, where: { warehouseId: wh.id } }) : Promise.resolve([]),
-    allow.stock ? db.stockLevel.groupBy({ by: ["productId", "warehouseId"], _sum: { quantity: true }, where: { owner: "FIRMA" } }) : Promise.resolve([]),
-    allow.stock ? db.warehouse.findMany({ where: { isActive: true, type: { not: "PROJE" } }, select: { id: true, name: true }, orderBy: { name: "asc" } }) : Promise.resolve([]),
+    allow.stock || see.allStock ? db.stockLevel.groupBy({ by: ["productId", "warehouseId"], _sum: { quantity: true }, where: { owner: "FIRMA" } }) : Promise.resolve([]),
+    allow.stock || see.allStock ? db.warehouse.findMany({ where: { isActive: true, type: { not: "PROJE" } }, select: { id: true, name: true }, orderBy: { name: "asc" } }) : Promise.resolve([]),
     allow.sale || allow.cariTahsilat || allow.woCollect ? db.posDevice.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }) : Promise.resolve([]),
     allow.sale || allow.woCollect ? db.bankAccount.findMany({ where: { kind: { not: "KREDI_KARTI" }, currency: "TRY" }, select: { id: true, name: true }, orderBy: [{ isDefault: "desc" }, { name: "asc" }] }) : Promise.resolve([]),
     allow.cariTahsilat ? payoutSources() : Promise.resolve([]),
     allow.assign ? technicians() : Promise.resolve([]),
-    // Tahsilata gönderilmiş kapalı işler (saha ekranındaki "Tahsilat bekleyenler")
+    // Tahsilata gönderilmiş kapalı işler ("Tahsilat bekleyenler")
     allow.woCollect
       ? db.workOrder.findMany({
           where: { collectorId: me.id, status: { in: ["DONE", "COMPLETED"] } }, orderBy: { orderNo: "asc" },
           select: { id: true, orderNo: true, totalAmount: true, customer: { select: { name: true, phone: true } }, payments: { where: { reversedAt: null, method: { not: "OPEN" } }, select: { amount: true } } },
         })
       : Promise.resolve([]),
+    see.jobs ? offlineJobs(me, see.allJobs) : Promise.resolve([]),
+    allow.taskDone
+      ? db.task.findMany({ where: { assignedToId: me.id, status: "OPEN" }, orderBy: { dueAt: "asc" }, take: 300, select: { id: true, title: true, dueAt: true, note: true, customer: { select: { id: true, name: true, phone: true } } } })
+      : Promise.resolve([]),
+    van ? db.stockLevel.groupBy({ by: ["productId"], _sum: { quantity: true }, where: { warehouseId: van.id } }) : Promise.resolve([]),
+    allow.woFinish ? getSetting<number>("woMaxPhotos", MAX_PHOTOS) : Promise.resolve(MAX_PHOTOS),
   ]);
 
   const saleStock = new Map(saleLevels.map((l) => [l.productId, n(l._sum.quantity)]));
   return {
-    v: 1,
+    v: 2,
     at: new Date().toISOString(),
     user: { id: me.id, name: me.name },
     allow,
+    see,
     customers: customers.map((c) => ({
       id: c.id, name: c.name, phone: c.phone, phone2: c.phone2, no: c.customerNo,
       addresses: c.addresses.sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary)).map((a) => ({ id: a.id, line: (a.label ? a.label + ": " : "") + addressLine(a) })),
@@ -98,5 +160,10 @@ export async function offlineSnapshot(me: CurrentUser) {
     collect: collect
       .map((w) => ({ id: w.id, orderNo: w.orderNo, customer: w.customer.name, phone: w.customer.phone, rem: Math.round((n(w.totalAmount) - w.payments.reduce((a, p) => a + n(p.amount), 0)) * 100) / 100 }))
       .filter((w) => w.rem > 0.009),
+    jobs,
+    jobsCut: jobs.length >= MAX_JOBS,
+    tasks: tasks.map((t) => ({ id: t.id, title: t.title, dueAt: t.dueAt.toISOString(), note: t.note, customer: t.customer })),
+    van: van ? { name: van.name, levels: vanLevels.map((l) => ({ p: l.productId, q: n(l._sum.quantity) })) } : null,
+    maxPhotos: Math.min(20, Math.max(1, Math.floor(Number(maxPhotos)) || MAX_PHOTOS)),
   };
 }

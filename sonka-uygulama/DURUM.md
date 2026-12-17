@@ -57,7 +57,7 @@ Cihaz kiralama, santral ve partner firmalar `lib/features.ts` anahtarlarıyla ka
 | Parça | Durum | Not |
 |---|---|---|
 | Operasyon Merkezi (finans özeti yetkisi) | Çalışıyor | Kısayollar, Günlük / Haftalık / Aylık / Yıllık sekmeleri (müşteri isteği, 2026-12-16), dönem kutuları (aşağıda), kutuya tıklayınca aynı süzgeçle liste, son iş emirleri + satırda atama, 1 ay içinde bakım, kasa özeti, son stok hareketleri, bugünkü görevler. |
-| Teknisyen ana sayfası | Çalışıyor | Kendi açık işleri kart olarak: Ara, WhatsApp "yola çıktım", Yol tarifi, Nakil rozeti, alınacak tutar. "Saha modu" bağlantısı sonraki bölümde. |
+| Teknisyen ana sayfası | Çalışıyor | Kendi açık işleri kart olarak: Ara, WhatsApp "yola çıktım", Yol tarifi, Nakil rozeti, alınacak tutar. İnternetsiz de açılır (bkz. İnternetsiz işlemler). |
 | Diğer roller | Çalışıyor | Karşılama, müşteri sorgula, bugünkü görevler. |
 
 ### Dönem kutuları (lib/dashboard.ts)
@@ -179,7 +179,7 @@ Dönem İstanbul saatiyle bugünü içeren gün, hafta (Pazartesi–Pazar), ay y
 
 ## İnternetsiz işlemler (müşteri isteği, 2026-12-16)
 
-İnternet çekmeyen yerde işlem yapılır, telefonda saklanır, internet gelince kendiliğinden kaydedilir. Ekran: **İnternetsiz işlemler** (`/cevrimdisi`); üst çubukta "İnternet yok", "N sırada", "N gönderilemedi" düğmesi her sayfadan buraya götürür. Teknisyenin iş kapatma ekranı `/saha` aynen kaldı.
+İnternet çekmeyen yerde işlem yapılır, telefonda saklanır, internet gelince kendiliğinden kaydedilir. Ayrı bir ekran yok: internet yokken programın kendi sayfaları telefondaki son bilgilerle açılır. Bekleyen kayıtlar **Bekleyen işlemler** (`/cevrimdisi`) ekranında; üst çubukta "İnternet yok", "N bekliyor", "N gönderilemedi" düğmesi her sayfadan buraya götürür.
 
 | İşlem | Durum | Not |
 |---|---|---|
@@ -194,14 +194,21 @@ Dönem İstanbul saatiyle bugünü içeren gün, hafta (Pazartesi–Pazar), ay y
 - **Nasıl çalışır:** Okuma verisi (müşteriler, adresler, cihazlar, ürünler, fiyatlar, stok, kasa/banka/POS, teknisyenler) `GET /api/cevrimdisi/veri` ile telefona (IndexedDB) alınır; yalnız kullanıcının rolünün görebildiği kadar (müşteri görme yetkisi olmayana yalnız kendi işlerinin müşterileri). İnternet varken 10 dakikada bir, bağlantı gelince ve "Verileri güncelle" ile tazelenir.
 - Kayıtlar telefonda sıraya girer ve `POST /api/cevrimdisi/gonder` ile ekrandaki formların kullandığı aynı sunucu işlemine gider (`lib/offline.ts`): yetki, stok, belge numarası, kayıt geçmişi oradaki gibi gönderim anında yapılır. Her kaydın telefonda üretilen bir kimliği var (`OfflineOp` tablosu); internet kopup aynı kayıt yeniden gönderilirse ikinci kez kaydedilmez. Aynı anda üç kez gönderme denemesinde tek kayıt açıldığı denendi.
 - Satış, ödeme, kasa/banka ve stok hareketi, iş emri tahsilatı, cari tahsilat, yeni müşteri, iş emri, müşteri notu ve görev, gönderim anıyla değil işlemin telefonda yapıldığı anla yazılır (`lib/actionTime.ts`). İleri tarih kabul edilmez; 30 günden eski işlem gönderilmez.
-- Teknisyende `/saha` da girişten hemen sonra telefona kaydedilir; ilk açılıştan sonra internetsiz açılır.
+- Telefona kaydedilen sayfa kabuğu girişten hemen sonra hazırlanır; ilk açılıştan sonra internetsiz açılır.
 - Gönderilemeyen kayıt sebebiyle "Gönderilemedi" görünür; Düzelt (form dolu açılır, aynı kimlikle yeniden gönderilir), Tekrar dene, Sil.
 - Çıkışta gönderilmemiş kayıt varsa uyarı verilir; çıkışta telefondaki veriler, sıra ve önbellek silinir. Başka kullanıcı olarak görüntülerken internetsiz işlem kapalı.
-- Servis çalışanı (`public/sw.js`, önbellek `saha-v4`): `/saha` ve `/cevrimdisi` internet yokken telefondaki kopyadan açılır; internet yokken başka bir sayfa açılmak istenirse `/cevrimdisi`'ye yönlenir.
+- Servis çalışanı (`public/sw.js`, önbellek `sonka-v5`): program sayfaları önce ağdan açılır; ağ yoksa aynı adreste telefondaki kabuk (`/cevrimdisi` kopyası) açılır ve adrese göre ekranı seçer.
 - **İnternetsiz yapılamayanlar ve sebebi:** e-Fatura / e-Arşiv gönderimi, SMS, e-posta, online ödeme linki, TCMB kuru (dış servise bağlanır); raporlar, Excel, PDF ve yazdırma (sunucudaki güncel veriden üretilir); mevcut kaydı düzeltme ve silme (başkası aynı anda değiştirmiş olabilir, çakışma riski); toplu içe aktarma. Cihaz kiralama, santral ve partner firmalar kaldırılacağı için bu işe katılmadı.
-- **Bilgisayarda gerçek Chrome ile internet kapatılarak denendi (2026-12-16):** bulunan üç hata düzeltildi: kaydettikten sonra formun temizlenmemesi (ikinci basışta tahsilat iki kez sıraya giriyordu; artık form temizlenir, çift dokunuş engellenir, sıradaki iş emri tahsilatı "Tahsilat sırada" görünür), `/saha` ve `/cevrimdisi` sayfasının internetsiz yeniden yüklenince açılmaması (servis çalışanı sayfayı önbelleğe geç kopyalıyordu), satış ve stok hareketinin gönderim tarihiyle yazılması.
+- **Bilgisayarda gerçek Chrome ile internet kapatılarak denendi (2026-12-16):** bulunan üç hata düzeltildi: kaydettikten sonra formun temizlenmemesi (ikinci basışta tahsilat iki kez sıraya giriyordu; artık form temizlenir, çift dokunuş engellenir, sıradaki iş emri tahsilatı "Tahsilat sırada" görünür), eski saha ekranı ve `/cevrimdisi` sayfasının internetsiz yeniden yüklenince açılmaması (servis çalışanı sayfayı önbelleğe geç kopyalıyordu), satış ve stok hareketinin gönderim tarihiyle yazılması.
 - **Denendi:** Yerel demoda yönetici ve teknisyen hesabıyla API: 7 işlem türü, telefonda açılan müşteriye iş emri/satış/tahsilat/not, aynı kaydın yeniden ve aynı anda gönderilmesi, hatalı kaydı düzeltip yeniden gönderme, yetkisiz işlemin reddi. **Doğrulanmadı:** gerçek telefonda interneti kapatıp deneme (bu ortamda tarayıcı yok).
 - **Tahmin / bizim kararımız:** Veri tazeleme aralığı (10 dk), gönderim aralığı (30 sn), 10 dakikadan uzun yarıda kalan gönderimin kendiliğinden yeniden denenmemesi (çift kayıt riskine karşı), telefona en çok 30.000 müşteri alınması.
+
+### Saha ekranı kaldırıldı, internetsiz çalışma normal ekranlarda (müşteri isteği, 2026-12-17)
+- Ayrı Saha ekranı (`/saha`), menüdeki yeri ve `/api/saha/*` uçları kaldırıldı. Eski bağlantılar ve bildirimler ana sayfaya gider. Tahsilat bekleyenler kartı teknisyen ana sayfasına taşındı.
+- İnternet yokken telefondaki son bilgilerle açılan ekranlar: ana sayfa (açık işler), iş emirleri listesi (kendi işleri; tümünü görme yetkisi olana tüm açık işler) ve iş emri detayı (Ara, Yol tarifi, İşe başladım, **İşi bitir**: fotoğraf, imza, nakit, kalan ödeme, konum), müşteriler listesi, müşteri kartı (not, tahsilat, iş emri, satış, görev), yeni müşteri, görevlerim ve görev tamamlama, stok (depo toplamları, araç deposu), satış, yeni iş emri. Üstte "Telefondaki veriler: saat" yazar.
+- Raporlar, muhasebe, kasa/banka bakiyeleri, faturalar ve ayarlar internetsiz açılmaz: "Bu ekran internet ister" ve telefondaki verilerin saati gösterilir.
+- İş bitirme fotoğraflarla birlikte telefonda sıraya girer, `POST /api/cevrimdisi/gonder` çok parçalı istekle gider; bitirme, imza ve nakit tahsilat zamanı telefonda bitirildiği andır. Aynı iş ikinci kez gelirse "zaten bitti" döner. Eski saha sırasında kalan kayıtlar ilk açılışta yeni sıraya taşınır.
+- **Denendi:** demoda yönetici, teknisyen ve satış hesabıyla veri alma (görme yetkisine göre iş, müşteri, stok), teknisyenle fotoğraflı ve imzalı internetsiz iş bitirme ve ikinci gönderim, görev tamamlama, fotoğrafsız bitirmenin ve yetkisiz bitirmenin reddi. **Doğrulanmadı:** gerçek tarayıcıda interneti kapatıp sayfaların açılması (bu ortamda tarayıcı yok).
 
 ## Canlı takip (05)
 
@@ -457,7 +464,7 @@ Depo boş bir klasöre yeniden indirildi; boş veritabanı → `db push` → `SE
 - İş emri düzenlemede "Düzenleme sebebi" zorunlu; geçmişe ve işlem kaydına yazılır.
 - Servis formu başlığında firma adresi ve telefonları (Ayarlar > Genel'deki alanlardan).
 - İş emri listesinde yapılmış ve faturası kesilmemiş işler de seçilebilir; "Seçilenleri faturalandır" seçilen işlerle fatura taslağı açar (farklı müşteriler birleşmez).
-- Teknisyen (yalnız kendi işleri yetkisi) yalnız kendi açık işlerini görür; bugün bitirdiği işin servis formunu yazdırabilir. İşi bitirince saha ekranına döner.
+- Teknisyen (yalnız kendi işleri yetkisi) yalnız kendi açık işlerini görür; bugün bitirdiği işin servis formunu yazdırabilir. İşi bitirince ana sayfasına döner.
 - Toplu iş emri: dosya yüklenince her satır kontrol edilir (kayıtlı / yeni müşteri, tanımsız hizmet, okunamayan tarih); yeni "Firma" sütunu partnerle eşleşmezse sarı "Firma eşleştirme" ile seçilir; sorunlu satır varken oluşturma kapalı. Atanan teknisyene bildirim gider.
 - Fotoğraf kutusu telefonda kamera ya da galeriden seçime izin verir.
 - İşi Bitir'de bağlı satışın kalan borcu da alınabilir: nakit önce işe, artanı satışa yazılır.
@@ -483,7 +490,7 @@ Depo boş bir klasöre yeniden indirildi; boş veritabanı → `db push` → `SE
 ## Orta grup finans
 - Ödeme türüne "Diğer" eklendi (açıklama zorunlu; nakit gibi teknisyen ya da merkez kasasına yazılır). Sunucuda `prisma/sql/0005_diger-odeme.sql` çalıştırılmalı.
 - Alacaklar: "Açık ödeme linkleri" bölümü gerçek linkleri listeler, bekleyen linkte "İptal" var.
-- Alacaklar: müşteri ve iş satırlarında seçim; seçilenleri teknisyene "Tahsilata gönder" (bildirim gider, teknisyen /saha'da "Tahsilat bekleyenler" listesinde görür ve tahsilatı kendisi alır; tamamı ödenince atama kalkar) ve "Fatura kesilecek işaretle". Sunucuda `prisma/sql/0006_tahsilat-teknisyeni.sql` çalıştırılmalı.
+- Alacaklar: müşteri ve iş satırlarında seçim; seçilenleri teknisyene "Tahsilata gönder" (bildirim gider, teknisyen ana sayfasında "Tahsilat bekleyenler" listesinde görür ve tahsilatı kendisi alır; tamamı ödenince atama kalkar) ve "Fatura kesilecek işaretle". Sunucuda `prisma/sql/0006_tahsilat-teknisyeni.sql` çalıştırılmalı.
 - Hakedişler: `/finans/hakedisler/yukle` Excel/CSV yükleme. Sütunlar Excel'e aktar çıktısıyla aynı; satırlar Bekliyor olarak eklenir, "Ödendi" satırlar atlanır (ödeme kasa/banka hareketiyle yapılır), aynı kayıt tekrar eklenmez, bir satırda hata varsa dosyanın hiçbiri kaydedilmez. Örnek dosya: `/finans/hakedisler/yukle/ornek`.
 
 ## Orta grup partner ekranı

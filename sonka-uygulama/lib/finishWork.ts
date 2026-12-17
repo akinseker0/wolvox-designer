@@ -12,13 +12,14 @@ import { audit } from "./audit";
 import { getSetting } from "./settings";
 import { FEATURES } from "./features";
 import { signatureFile } from "./signature";
+import { actionAt } from "./actionTime"; // internetsiz bitirmede telefonda bitirildiği an
 
 export const MAX_PHOTOS = 4; // varsayılan; Ayarlar'dan (woMaxPhotos) değişir
 
 /**
  * İşi bitir (03-teknisyen-saha.md): nakit teknisyen kasasına, kalan için ödeme şekli, konum, nakil.
- * İş detayındaki form ve saha (internetsiz) ekranının gönderimi aynı kuralları kullanır.
- * Formda "photo" dosyaları varsa önce onlar eklenir (saha ekranı fotoğrafı kapatmayla birlikte yollar).
+ * İş detayındaki form ve internetsiz iş bitirme (lib/offline.ts, woFinish) aynı kuralları kullanır.
+ * Formda "photo" dosyaları varsa önce onlar eklenir (internetsiz bitirmede fotoğraf kapatmayla birlikte gelir).
  */
 export async function finishWork(me: CurrentUser, fd: FormData): Promise<{ orderNo: number }> {
   const id = str(fd, "id");
@@ -64,29 +65,29 @@ export async function finishWork(me: CurrentUser, fd: FormData): Promise<{ order
     }
     await db.$transaction((tx) => woEvent(tx, id, me.id, EVENT.PHOTO, `${files.length} fotoğraf eklendi`));
   }
-  // [MÜŞTERİ 10b.17] işi bitirirken alınan müşteri imzası (saha ekranında internetsiz sıraya girer)
+  // [MÜŞTERİ 10b.17] işi bitirirken alınan müşteri imzası (internetsizken telefonda sıraya girer)
   const sigRaw = str(fd, "signature");
   const signedName = str(fd, "signedName").trim().slice(0, 120);
   if (sigRaw && signedName.length < 2) throw new UserError("İmzalayanın adını yazın");
-  const sig = sigRaw ? { signatureUrl: await signatureFile(sigRaw), signedName, signedAt: new Date() } : {};
-  // [10b.8] saha ekranında "İşe başladım" internetsizken telefonda tutulur, kapatmayla gelir
+  const sig = sigRaw ? { signatureUrl: await signatureFile(sigRaw), signedName, signedAt: actionAt() ?? new Date() } : {};
+  // [10b.8] "İşe başladım" internetsizken telefonda tutulur, kapatmayla gelir
   const st = str(fd, "startedAt") ? new Date(str(fd, "startedAt")) : null;
   const startedAt = !wo.startedAt && st && !isNaN(+st) && st <= new Date() && Date.now() - +st < 7 * 86400000 ? st : undefined;
   const gpsLat = optNum(fd, "gpsLat"), gpsLng = optNum(fd, "gpsLng"), gpsAccuracy = optNum(fd, "gpsAccuracy");
   await db.$transaction(async (tx) => {
     const cashboxId = cash > 0 ? (wo.technicianId ? await techCashboxId(tx, wo.technicianId) : await centerCashboxId(tx)) : null;
     if (woCash > 0) {
-      await tx.payment.create({ data: { workOrderId: id, amount: woCash, method: "CASH", cashboxId, createdById: me.id, note: `${wo.orderNo} tahsilat (nakit)` } });
+      await tx.payment.create({ data: { workOrderId: id, amount: woCash, method: "CASH", cashboxId, createdById: me.id, note: `${wo.orderNo} tahsilat (nakit)`, createdAt: actionAt() } });
       await cashMove(tx, { cashboxId: cashboxId!, amount: woCash, method: "CASH", kind: "TAHSILAT", refType: "WorkOrder", refId: id, note: `#${wo.orderNo} tahsilat (nakit)`, userId: me.id });
     }
     if (saleCash > 0 && sale) {
-      await tx.payment.create({ data: { saleId: sale.id, amount: saleCash, method: "CASH", cashboxId, createdById: me.id, note: `Satış #${sale.saleNo} · iş #${wo.orderNo} montajında nakit` } });
+      await tx.payment.create({ data: { saleId: sale.id, amount: saleCash, method: "CASH", cashboxId, createdById: me.id, note: `Satış #${sale.saleNo} · iş #${wo.orderNo} montajında nakit`, createdAt: actionAt() } });
       await cashMove(tx, { cashboxId: cashboxId!, amount: saleCash, method: "CASH", kind: "TAHSILAT", refType: "Sale", refId: sale.id, note: `Satış #${sale.saleNo} tahsilat (iş #${wo.orderNo})`, userId: me.id });
       await syncCari(tx, "Sale", sale.id);
     }
     await tx.workOrder.update({
       where: { id },
-      data: { status: "DONE", doneAt: new Date(), remainderMethod, closeNote: optStr(fd, "closeNote"), ...(optStr(fd, "diagnosis") ? { diagnosis: optStr(fd, "diagnosis")!.slice(0, 4000) } : {}), ...sig, ...(startedAt ? { startedAt } : {}), gpsLat, gpsLng, gpsAccuracy, technicianId: wo.technicianId ?? (can(me, "staff.technician") ? me.id : null) },
+      data: { status: "DONE", doneAt: actionAt() ?? new Date(), remainderMethod, closeNote: optStr(fd, "closeNote"), ...(optStr(fd, "diagnosis") ? { diagnosis: optStr(fd, "diagnosis")!.slice(0, 4000) } : {}), ...sig, ...(startedAt ? { startedAt } : {}), gpsLat, gpsLng, gpsAccuracy, technicianId: wo.technicianId ?? (can(me, "staff.technician") ? me.id : null) },
     });
     if (gpsLat && gpsLng && fd.get("saveToCustomer") === "on" && wo.addressId) {
       await tx.customerAddress.update({ where: { id: wo.addressId }, data: { lat: gpsLat, lng: gpsLng, geoPrecision: "EXACT", geoSource: "TECHNICIAN" } });

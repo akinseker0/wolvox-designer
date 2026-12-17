@@ -1,40 +1,79 @@
 "use client";
-// İnternetsiz işlemler ekranı. Okuma verisi telefondan (lib/offline-store.ts), kayıtlar sıraya alınır ve
+// İnternetsiz çalışma: normal ekranların telefondaki karşılığı. İnternet yokken servis çalışanı (public/sw.js)
+// açılmak istenen her sayfa için bu ekranı aynı adresle açar; burada adrese göre (ör. /is-emirleri/123) ilgili
+// görünüm telefondaki son verilerle gösterilir. Okuma verisi lib/offline-store.ts'den, kayıtlar sıraya alınır ve
 // internet gelince /api/cevrimdisi/gonder ile ekrandaki formların kullandığı sunucu işlemine gider (lib/offline.ts).
+// İnternetliyken yalnız /cevrimdisi (bekleyen işlemler) bu ekranla açılır; diğer adresler normal sayfadır.
 // Yeni tür eklerken: lib/offline.ts OFFLINE_KINDS + burada form + lib/offline-store.ts KIND_LABEL.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
 import { CHANGED, enqueue, flush, getSnapshot, qAll, qDel, qPut, refreshSnapshot, sentList, type QItem, type SentItem, type Snapshot } from "@/lib/offline-store";
+import { SignaturePad } from "@/components/signature-pad";
 
 type Cust = Snapshot["customers"][number] & { pending?: boolean };
+type Job = Snapshot["jobs"][number];
 type Fields = Record<string, string>;
-type SaveFn = (kind: string, summary: string, fields: Fields) => Promise<void>;
+type SaveFn = (kind: string, summary: string, fields: Fields, files?: Blob[]) => Promise<void>;
 
 const tl = (v: number) => "₺" + v.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const when = (iso: string) => new Date(iso).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+const hm = (iso: string) => new Date(iso).toLocaleTimeString("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit" });
+const day = (iso: string) => new Date(iso).toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" });
 const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Istanbul" });
 const num = (v: string | undefined) => { const x = Number(String(v ?? "").replace(",", ".")); return Number.isFinite(x) ? x : 0; };
 const r2 = (v: number) => Math.round(v * 100) / 100;
 const digits = (s: string | null | undefined) => (s ?? "").replace(/\D/g, "").replace(/^(90|0)/, "");
 const fold = (s: string) => s.toLocaleLowerCase("tr").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ı/g, "i");
+const PRIO: Record<string, string> = { ACIL: "Acil", YUKSEK: "Yüksek öncelik", DUSUK: "Düşük öncelik" };
+const STATUS: Record<string, string> = { CENTER: "Merkezde", ASSIGNED: "Atandı", POSTPONED: "Ertelendi" };
+const START_KEY = "saha.basla.v1"; // "İşe başladım" anı (internetsizken telefonda tutulur, işi bitirince gönderilir)
+const navUrl = (j: Job) => (j.lat && j.lng ? `https://www.google.com/maps/dir/?api=1&destination=${j.lat},${j.lng}` : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(j.address)}`);
 
-const TABS = [
-  { k: "sale", label: "Satış" },
-  { k: "cariTahsilat", label: "Tahsilat" },
-  { k: "customer", label: "Yeni müşteri" },
-  { k: "workOrder", label: "İş emri" },
-  { k: "customerNote", label: "Müşteri notu" },
-  { k: "task", label: "Görev" },
-  { k: "stock", label: "Stok hareketi" },
-] as const;
+// ───────────────────────── Adres → görünüm ─────────────────────────
 
-export function OfflineApp({ userId, userName, isTech, impersonating, iller }: { userId: string; userName: string; isTech: boolean; impersonating: boolean; iller: readonly string[] }) {
+type View =
+  | { k: "queue" } | { k: "home" } | { k: "jobs" } | { k: "job"; id: string } | { k: "woNew" }
+  | { k: "customers" } | { k: "customer"; id: string; tab?: string } | { k: "custNew" }
+  | { k: "tasks" } | { k: "stock" } | { k: "sale" } | { k: "collect" } | { k: "net" };
+
+const ID = "([A-Za-z0-9_-]{8,})";
+function route(path: string, ekran: string | null): View {
+  const p = path.replace(/\/+$/, "") || "/";
+  if (p === "/cevrimdisi") return ekran === "tahsilat" ? { k: "collect" } : { k: "queue" };
+  if (p === "/" || p === "/saha") return { k: "home" }; // /saha: kaldırılan eski saha ekranının adresi
+  if (p === "/is-emirleri/yeni") return { k: "woNew" };
+  if (/^\/is-emirleri(\/(tum|atanan|merkez|ertelenen|geciken|yapilan|tamamlanan|iptal|atolye|harita|takvim))?$/.test(p)) return { k: "jobs" };
+  let m = p.match(new RegExp(`^/is-emirleri/${ID}(/.*)?$`));
+  if (m) return { k: "job", id: m[1] };
+  if (p === "/musteriler/yeni") return { k: "custNew" };
+  if (p === "/musteriler" || p === "/musteriler/sorgula") return { k: "customers" };
+  m = p.match(new RegExp(`^/musteriler/${ID}(/cari)?(/.*)?$`));
+  if (m) return { k: "customer", id: m[1], tab: m[2] ? "tahsilat" : undefined };
+  if (p.startsWith("/gorevler")) return { k: "tasks" };
+  if (p === "/stok" || p === "/stok/hareketler" || p === "/urunler") return { k: "stock" };
+  if (p === "/satis" || p === "/satis/yeni") return { k: "sale" };
+  return { k: "net" };
+}
+const TITLE: Record<View["k"], string> = {
+  queue: "Bekleyen işlemler", home: "Ana sayfa", jobs: "İş emirleri", job: "İş emri", woNew: "Yeni iş emri", customers: "Müşteriler", customer: "Müşteri",
+  custNew: "Yeni müşteri", tasks: "Görevler", stock: "Stok", sale: "Yeni satış", collect: "Tahsilat", net: "Bu ekran internet ister",
+};
+
+function Head({ title, sub, children }: { title: string; sub?: React.ReactNode; children?: React.ReactNode }) {
+  return (
+    <div className="page-head">
+      <div className="grow"><h1>{title}</h1>{sub ? <div className="muted">{sub}</div> : null}</div>
+      {children ? <div className="actions">{children}</div> : null}
+    </div>
+  );
+}
+
+export function OfflineApp({ userId, userName, impersonating, iller }: { userId: string; userName: string; impersonating: boolean; iller: readonly string[] }) {
+  const [view, setView] = useState<View | null>(null);
   const [snap, setSnap] = useState<Snapshot | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [queue, setQueue] = useState<QItem[]>([]);
   const [sent, setSent] = useState<SentItem[]>([]);
   const [online, setOnline] = useState(true);
-  const [tab, setTab] = useState<string>("");
   const [edit, setEdit] = useState<QItem | null>(null);
   const [toast, setToast] = useState<{ ok: boolean; m: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -43,23 +82,24 @@ export function OfflineApp({ userId, userName, isTech, impersonating, iller }: {
   const reload = useCallback(async () => {
     try { setQueue((await qAll()).filter((q) => q.userId === userId)); } catch { /* */ }
     setSent(sentList());
-    try { const s = await getSnapshot(); setSnap(s && s.user.id === userId ? s : null); } catch { /* */ }
+    try { const s = await getSnapshot(); setSnap(s && s.user.id === userId && s.v === 2 ? s : null); } catch { /* */ }
     setLoaded(true);
   }, [userId]);
 
   useEffect(() => {
+    // Adres sunucuda bilinmez (sayfa telefondan açılır): görünüm tarayıcıda seçilir
+    const v = route(location.pathname, new URLSearchParams(location.search).get("ekran"));
+    setView(v);
     reload();
     setOnline(navigator.onLine);
-    const a = () => setOnline(true), b = () => setOnline(false);
+    // İnternet gelince normal sayfa açılır (bekleyenler ekranı hariç)
+    const a = () => { setOnline(true); if (location.pathname.replace(/\/+$/, "") !== "/cevrimdisi") location.reload(); };
+    const b = () => setOnline(false);
     window.addEventListener("online", a); window.addEventListener("offline", b); window.addEventListener(CHANGED, reload);
     return () => { window.removeEventListener("online", a); window.removeEventListener("offline", b); window.removeEventListener(CHANGED, reload); };
   }, [reload]);
 
-  const allow = snap?.allow;
-  const tabs = TABS.filter((t) => allow?.[t.k as keyof NonNullable<typeof allow>]);
-  const cur = tab && tabs.some((t) => t.k === tab) ? tab : tabs[0]?.k ?? "";
-
-  // Seçicilerde telefonda açılan (henüz gönderilmemiş) ve az önce gönderilen müşteriler de görünür
+  // Telefonda açılan (henüz gönderilmemiş) ve az önce gönderilen müşteriler de görünür
   const customers: Cust[] = useMemo(() => {
     const base = snap?.customers ?? [];
     const known = new Set(base.map((c) => c.id));
@@ -71,10 +111,10 @@ export function OfflineApp({ userId, userName, isTech, impersonating, iller }: {
 
   // Çift dokunuşta aynı işlem iki kez sıraya girmesin
   const saving = useRef(false);
-  const save: SaveFn = async (kind, summary, fields) => {
+  const save: SaveFn = async (kind, summary, fields, files) => {
     if (saving.current) return;
     saving.current = true;
-    try { await enqueue(userId, kind, summary, fields, edit?.clientId); } finally { saving.current = false; }
+    try { await enqueue(userId, kind, summary, fields, edit?.clientId, files ?? (edit?.kind === kind ? edit.files : undefined)); } finally { saving.current = false; }
     setEdit(null);
     say(navigator.onLine ? "Kaydedildi, gönderiliyor…" : "Telefona kaydedildi; internet gelince gönderilecek");
     reload();
@@ -91,81 +131,471 @@ export function OfflineApp({ userId, userName, isTech, impersonating, iller }: {
     } finally { setBusy(false); reload(); }
   }
 
-  if (impersonating) return <div className="card">Başka kullanıcı olarak görüntülerken internetsiz işlem yapılmaz.</div>;
-  const pend = queue.filter((q) => q.state !== "failed"), failed = queue.filter((q) => q.state === "failed");
+  if (!view) return <div data-cevrimdisi="" />; // ilk çizim sunucudakiyle aynı kalsın
+  const title = TITLE[view.k];
+  if (impersonating) return <><Head title={title} /><div className="card">Başka kullanıcı olarak görüntülerken internetsiz işlem yapılmaz.</div></>;
 
-  return (
-    <div className="saha">
-      <div className="card saha-bar">
-        <span className={`badge ${online ? "b-COMPLETED" : "b-CANCELLED"}`}>{online ? "İnternet var" : "İnternet yok, işlem yapmaya devam edebilirsiniz"}</span>
-        <span className="small">{snap ? `Veriler: ${when(snap.at)}` : "Veriler telefona henüz kaydedilmedi"}</span>
-        <button className="sm" onClick={syncNow} disabled={!online || busy}>{busy ? "Güncelleniyor…" : "Verileri güncelle ve gönder"}</button>
-        {pend.length ? <span className="small warn">{pend.length} işlem sırada</span> : null}
-        {failed.length ? <span className="small" style={{ color: "var(--bad)" }}>{failed.length} işlem gönderilemedi</span> : null}
-        {isTech ? <Link className="btn sm" href="/saha">Saha ekranı (işlerim)</Link> : null}
-      </div>
-      {toast ? <div className={`flash ${toast.ok ? "ok" : "err"}`} role="status">{toast.m}</div> : null}
+  const isQueue = view.k === "queue";
+  const sub = snap ? <>Telefondaki veriler: {when(snap.at)}{online ? "" : " · internet yok"}</> : null;
+  const allow = snap?.allow;
+  const queuedFinish = (id: string) => queue.find((q) => q.kind === "woFinish" && q.fields.id === id);
 
-      {queue.length ? (
-        <div className="card">
-          <h3 style={{ marginTop: 0 }}>Telefonda bekleyenler</h3>
-          {queue.map((q) => (
-            <div key={q.clientId} className="cd-q">
-              <div>
-                <b>{q.label}</b> · {q.summary} <span className="small muted">{when(q.createdAt)}</span>
-                <div className="small">
-                  {q.state === "failed" ? <><span className="badge b-CANCELLED">Gönderilemedi</span> {q.error}</>
-                    : q.state === "waiting" ? <><span className="badge b-POSTPONED">Bekliyor</span> {q.error}</>
-                    : <><span className="badge b-POSTPONED">Sırada</span> İnternet gelince gönderilecek.</>}
-                </div>
-              </div>
-              <div className="actions">
-                {q.state === "failed" ? <button className="sm" onClick={async () => { await qPut({ ...q, state: "pending", error: undefined }); if (navigator.onLine) await flush(userId); reload(); }}>Tekrar dene</button> : null}
-                {q.state !== "pending" || !online ? <button className="sm" onClick={() => { setEdit(q); setTab(q.kind === "woCollect" ? "cariTahsilat" : q.kind); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Düzelt</button> : null}
-                <button className="sm danger" onClick={async () => { if (confirm("Bu işlem telefondan silinsin mi? Gönderilmemiş bilgiler kaybolur.")) { await qDel(q.clientId); reload(); } }}>Sil</button>
-              </div>
-            </div>
-          ))}
-        </div>
-      ) : null}
-
-      {!loaded ? null : !snap ? (
-        <div className="card empty">
-          İnternetsiz çalışmak için verilerin (müşteriler, ürünler, fiyatlar, stok) telefona bir kez kaydedilmesi gerekir.
-          {online ? <div style={{ marginTop: 8 }}><button className="primary" onClick={syncNow} disabled={busy}>Verileri telefona kaydet</button></div> : " İnternet varken bu sayfayı açın."}
-        </div>
-      ) : !tabs.length ? (
-        <div className="card empty">Rolünüzde internetsiz yapılabilen bir işlem yetkisi yok.</div>
-      ) : (
-        <div className="card">
-          <div className="cd-tabs">{tabs.map((t) => <button key={t.k} className={`sm${cur === t.k ? " on" : ""}`} onClick={() => { setTab(t.k); setEdit(null); }}>{t.label}</button>)}</div>
-          {edit ? <div className="flash err small">Düzeltiyorsunuz: {edit.label} · {edit.summary}. Kaydedince yeniden gönderilir. <button className="sm" onClick={() => setEdit(null)}>Vazgeç</button></div> : null}
-          {cur === "sale" ? <SaleForm key={"s" + (edit?.clientId ?? "")} snap={snap} customers={customers} init={edit?.kind === "sale" ? edit.fields : undefined} save={save} /> : null}
-          {cur === "cariTahsilat" ? <CollectForms key={"c" + (edit?.clientId ?? "")} snap={snap} customers={customers} edit={edit} queued={queue.filter((q) => q.kind === "woCollect").map((q) => q.fields.id)} save={save} /> : null}
-          {cur === "customer" ? <CustomerForm key={"m" + (edit?.clientId ?? "")} customers={customers} iller={iller} init={edit?.kind === "customer" ? edit.fields : undefined} save={save} /> : null}
-          {cur === "workOrder" ? <WorkOrderForm key={"w" + (edit?.clientId ?? "")} snap={snap} customers={customers} init={edit?.kind === "workOrder" ? edit.fields : undefined} save={save} /> : null}
-          {cur === "customerNote" ? <NoteForm key={"n" + (edit?.clientId ?? "")} customers={customers} init={edit?.kind === "customerNote" ? edit.fields : undefined} save={save} /> : null}
-          {cur === "task" ? <TaskForm key={"t" + (edit?.clientId ?? "")} customers={customers} init={edit?.kind === "task" ? edit.fields : undefined} save={save} /> : null}
-          {cur === "stock" ? <StockForm key={"k" + (edit?.clientId ?? "")} snap={snap} init={edit?.kind === "stock" ? edit.fields : undefined} save={save} /> : null}
-        </div>
-      )}
-
-      {sent.length ? (
-        <div className="card">
-          <h3 style={{ marginTop: 0 }}>Son gönderilenler</h3>
-          {sent.slice(0, 10).map((s) => (
-            <div key={s.clientId} className="cd-q"><div><span className="badge b-COMPLETED">Kaydedildi</span> <b>{s.label}</b> · {s.summary} <span className="small muted">{when(s.at)}</span></div>
-              {s.path && s.entityId && online ? <Link className="btn sm" href={s.path}>Aç</Link> : null}</div>
-          ))}
-        </div>
-      ) : null}
-      {snap?.customersCut ? <p className="small muted">Müşteri sayısı çok olduğu için telefona ilk {snap.customers.length.toLocaleString("tr-TR")} müşteri kaydedildi.</p> : null}
-      <p className="small muted">
-        {userName} · İnternet gerektirenler: e-Fatura / e-Arşiv gönderimi, SMS, e-posta, online ödeme linki, Excel ve PDF, raporlar.
-        Bunları kayıt gönderildikten sonra ilgili ekrandan yapın.
-      </p>
+  let body: React.ReactNode = null;
+  if (!loaded) body = null;
+  else if (!snap) body = (
+    <div className="card empty">
+      İnternetsiz çalışmak için verilerin (işler, müşteriler, ürünler, stok) telefona bir kez kaydedilmesi gerekir.
+      {online ? <div style={{ marginTop: 8 }}><button className="primary" onClick={syncNow} disabled={busy}>Verileri telefona kaydet</button></div> : " İnternet varken uygulamayı bir kez açın; veriler kendiliğinden kaydedilir."}
     </div>
   );
+  else if (view.k === "net") body = <NeedsNet snap={snap} online={online} />;
+  else if (view.k === "home") body = <HomeView snap={snap} queue={queue} />;
+  else if (view.k === "jobs") body = <JobsView snap={snap} queuedFinish={queuedFinish} />;
+  else if (view.k === "job") body = <JobView key={view.id} snap={snap} id={view.id} queued={queuedFinish(view.id)} customers={customers} save={save} />;
+  else if (view.k === "woNew") body = allow?.workOrder ? <div className="card"><WorkOrderForm snap={snap} customers={customers} save={save} /></div> : <NoPerm />;
+  else if (view.k === "customers") body = <CustomersView customers={customers} snap={snap} />;
+  else if (view.k === "customer") body = <CustomerView key={view.id} id={view.id} tab={view.tab} snap={snap} customers={customers} queue={queue} save={save} />;
+  else if (view.k === "custNew") body = allow?.customer ? <div className="card"><CustomerForm customers={customers} iller={iller} save={save} /></div> : <NoPerm />;
+  else if (view.k === "tasks") body = <TasksView snap={snap} customers={customers} queue={queue} save={save} />;
+  else if (view.k === "stock") body = <StockView snap={snap} save={save} />;
+  else if (view.k === "sale") body = allow?.sale ? <div className="card"><SaleForm snap={snap} customers={customers} save={save} /></div> : <NoPerm />;
+  else if (view.k === "collect") body = allow?.cariTahsilat || allow?.woCollect ? <div className="card"><CollectForms snap={snap} customers={customers} edit={null} queued={queue.filter((q) => q.kind === "woCollect").map((q) => q.fields.id)} save={save} /></div> : <NoPerm />;
+
+  const pend = queue.filter((q) => q.state !== "failed"), failed = queue.filter((q) => q.state === "failed");
+  return (
+    <div className="saha" data-cevrimdisi="">
+      <Head title={title} sub={isQueue ? "İnternet yokken yaptığınız işlemler telefonda durur; internet gelince sırayla kaydedilir." : sub}>
+        {isQueue ? <button className="sm" onClick={syncNow} disabled={!online || busy}>{busy ? "Güncelleniyor…" : "Verileri güncelle ve gönder"}</button> : null}
+        {!isQueue && online && !loaded ? null : !isQueue && online ? <button className="sm" onClick={() => location.reload()}>Sayfayı yeniden aç</button> : null}
+      </Head>
+      {toast ? <div className={`flash ${toast.ok ? "ok" : "err"}`} role="status">{toast.m}</div> : null}
+      {!isQueue && online && loaded ? <div className="flash err small">Sunucuya ulaşılamadı; telefondaki son verilerle açıldı. İnternet düzelince &quot;Sayfayı yeniden aç&quot;a basın.</div> : null}
+
+      {isQueue ? (
+        <>
+          {snap ? <p className="small muted">Telefondaki veriler: {when(snap.at)} · {pend.length} işlem sırada{failed.length ? `, ${failed.length} gönderilemedi` : ""}</p> : null}
+          {queue.length ? (
+            <div className="card">
+              {queue.map((q) => (
+                <div key={q.clientId}>
+                  <div className="cd-q">
+                    <div>
+                      <b>{q.label}</b> · {q.summary} <span className="small muted">{when(q.createdAt)}</span>{q.files?.length ? <span className="small muted"> · {q.files.length} fotoğraf</span> : null}
+                      <div className="small">
+                        {q.state === "failed" ? <><span className="badge b-CANCELLED">Gönderilemedi</span> {q.error}</>
+                          : q.state === "waiting" ? <><span className="badge b-POSTPONED">Bekliyor</span> {q.error}</>
+                          : <><span className="badge b-POSTPONED">Sırada</span> İnternet gelince gönderilecek.</>}
+                      </div>
+                    </div>
+                    <div className="actions">
+                      {q.state === "failed" ? <button className="sm" onClick={async () => { await qPut({ ...q, state: "pending", error: undefined }); if (navigator.onLine) await flush(userId); reload(); }}>Tekrar dene</button> : null}
+                      {(q.state !== "pending" || !online) && EDITABLE.includes(q.kind) ? <button className="sm" onClick={() => setEdit(edit?.clientId === q.clientId ? null : q)}>{edit?.clientId === q.clientId ? "Vazgeç" : "Düzelt"}</button> : null}
+                      <button className="sm danger" onClick={async () => { if (confirm("Bu işlem telefondan silinsin mi? Gönderilmemiş bilgiler kaybolur.")) { await qDel(q.clientId); reload(); } }}>Sil</button>
+                    </div>
+                  </div>
+                  {edit?.clientId === q.clientId && snap ? (
+                    <div className="card" style={{ marginTop: 8 }}>
+                      <div className="small muted">Düzeltip kaydedince yeniden gönderilir.</div>
+                      <EditForm q={q} snap={snap} customers={customers} iller={iller} save={save} />
+                    </div>
+                  ) : null}
+                </div>
+              ))}
+            </div>
+          ) : <div className="card empty">Telefonda bekleyen işlem yok.</div>}
+          {sent.length ? (
+            <div className="card">
+              <h3 style={{ marginTop: 0 }}>Son gönderilenler</h3>
+              {sent.slice(0, 10).map((s) => (
+                <div key={s.clientId} className="cd-q"><div><span className="badge b-COMPLETED">Kaydedildi</span> <b>{s.label}</b> · {s.summary} <span className="small muted">{when(s.at)}</span></div>
+                  {s.path && s.entityId && online ? <a className="btn sm" href={s.path}>Aç</a> : null}</div>
+              ))}
+            </div>
+          ) : null}
+          {snap ? <OfflineLinks snap={snap} /> : null}
+        </>
+      ) : body}
+      {snap?.customersCut ? <p className="small muted">Müşteri sayısı çok olduğu için telefona ilk {snap.customers.length.toLocaleString("tr-TR")} müşteri kaydedildi.</p> : null}
+      {snap?.jobsCut ? <p className="small muted">Telefona ilk {snap.jobs.length.toLocaleString("tr-TR")} açık iş kaydedildi.</p> : null}
+      <p className="small muted">{userName} · İnternet gerektirenler: raporlar ve muhasebe toplamları, e-Fatura / e-Arşiv, SMS, e-posta, online ödeme linki, Excel ve PDF. Bunları internet gelince ilgili ekrandan yapın.</p>
+    </div>
+  );
+}
+
+const EDITABLE = ["sale", "cariTahsilat", "woCollect", "customer", "workOrder", "customerNote", "task", "stock", "woFinish", "taskDone"];
+
+function NoPerm() { return <div className="card empty">Rolünüzde bu işlem için yetki yok.</div>; }
+
+/** İnternetsiz açılabilen ekranlar (menünün telefondaki karşılığı). */
+function OfflineLinks({ snap }: { snap: Snapshot }) {
+  const a = snap.allow, s = snap.see;
+  const links: [string, string][] = [
+    ...(s.jobs ? [["/is-emirleri/tum", s.allJobs ? "İş emirleri" : "İşlerim"] as [string, string]] : []),
+    ...(a.workOrder ? [["/is-emirleri/yeni", "Yeni iş emri"] as [string, string]] : []),
+    ...(s.customers || snap.customers.length ? [["/musteriler/sorgula", "Müşteriler"] as [string, string]] : []),
+    ...(a.customer ? [["/musteriler/yeni", "Yeni müşteri"] as [string, string]] : []),
+    ...(a.cariTahsilat || (a.woCollect && snap.collect.length) ? [["/cevrimdisi?ekran=tahsilat", "Tahsilat"] as [string, string]] : []),
+    ...(a.sale ? [["/satis/yeni", "Yeni satış"] as [string, string]] : []),
+    ...(a.task ? [["/gorevler", "Görevler"] as [string, string]] : []),
+    ...(s.stock || a.stock ? [["/stok", "Stok"] as [string, string]] : []),
+    ["/cevrimdisi", "Bekleyen işlemler"],
+  ];
+  return <div className="actions" style={{ flexWrap: "wrap" }}>{links.map(([h, l]) => <a key={h} className="btn sm" href={h}>{l}</a>)}</div>;
+}
+
+function NeedsNet({ snap, online }: { snap: Snapshot; online: boolean }) {
+  return (
+    <div className="card">
+      <p>{online ? "Sunucuya ulaşılamadığı için bu ekran açılamadı." : "İnternet yok."} Raporlar, muhasebe toplamları ve kasa bakiyeleri gibi güncel veri isteyen ekranlar internetsiz açılmaz; eski rakam yanıltır.</p>
+      <p className="small muted">İnternetsiz şunları yapabilirsiniz (telefondaki veriler: {when(snap.at)}):</p>
+      <OfflineLinks snap={snap} />
+    </div>
+  );
+}
+
+// ───────────────────────── Ana sayfa ─────────────────────────
+
+function HomeView({ snap, queue }: { snap: Snapshot; queue: QItem[] }) {
+  const mine = snap.jobs.filter((j) => j.mine);
+  const late = snap.tasks.filter((t) => Date.parse(t.dueAt) < Date.now());
+  return (
+    <>
+      <div className="card"><OfflineLinks snap={snap} /></div>
+      {snap.see.jobs ? (
+        <div className="card">
+          <h3 style={{ marginTop: 0 }}>{mine.length ? `Atanan işlerim (${mine.length})` : `Açık işler (${snap.jobs.length})`}</h3>
+          {(mine.length ? mine : snap.jobs).slice(0, 8).map((j) => <JobRow key={j.id} j={j} queued={!!queue.find((q) => q.kind === "woFinish" && q.fields.id === j.id)} showTech={!mine.length} />)}
+          {!snap.jobs.length ? <p className="muted">Açık iş yok.</p> : null}
+        </div>
+      ) : null}
+      {snap.allow.taskDone && snap.tasks.length ? <div className="card"><h3 style={{ marginTop: 0 }}>Görevlerim ({snap.tasks.length}{late.length ? `, ${late.length} geciken` : ""})</h3><a className="btn sm" href="/gorevler">Görevleri aç</a></div> : null}
+      {snap.allow.woCollect && snap.collect.length ? <div className="card"><h3 style={{ marginTop: 0 }}>Tahsilat bekleyen işler ({snap.collect.length})</h3><a className="btn sm" href="/cevrimdisi?ekran=tahsilat">Tahsilata git</a></div> : null}
+    </>
+  );
+}
+
+// ───────────────────────── İş emirleri ─────────────────────────
+
+function JobRow({ j, queued, showTech }: { j: Job; queued: boolean; showTech?: boolean }) {
+  return (
+    <a href={`/is-emirleri/${j.id}`} className="cd-q" style={{ color: "inherit", textDecoration: "none" }}>
+      <div>
+        <b>#{j.orderNo} {j.customer}</b> <span className="small muted">{j.service}</span>
+        {j.priority && PRIO[j.priority] ? <> <span className={`badge ${j.priority === "ACIL" ? "b-CANCELLED" : "b-POSTPONED"}`}>{PRIO[j.priority]}</span></> : null}
+        {queued ? <> <span className="badge b-POSTPONED">Bitirme sırada</span></> : null}
+        <div className="small">{j.address}</div>
+        <div className="small muted">
+          {STATUS[j.status] ?? j.status}{j.scheduledAt ? ` · Planlanan ${day(j.scheduledAt)}` : ""}{j.appointmentAt ? ` · Randevu ${when(j.appointmentAt)}` : ""}{showTech && j.technician ? ` · ${j.technician}` : ""}
+        </div>
+      </div>
+      <div className="small">Alınacak <b>{tl(j.due)}</b></div>
+    </a>
+  );
+}
+
+function JobsView({ snap, queuedFinish }: { snap: Snapshot; queuedFinish: (id: string) => QItem | undefined }) {
+  const [q, setQ] = useState("");
+  const [only, setOnly] = useState<"mine" | "all">(snap.jobs.some((j) => j.mine) ? "mine" : "all");
+  const list = useMemo(() => {
+    const f = fold(q.trim()), d = digits(q);
+    return snap.jobs.filter((j) => (only === "all" || j.mine) && (!f || fold(j.customer).includes(f) || String(j.orderNo) === q.trim() || (d.length >= 3 && digits(j.phone).includes(d)) || fold(j.address).includes(f)));
+  }, [q, only, snap.jobs]);
+  if (!snap.see.jobs) return <NoPerm />;
+  return (
+    <div className="card">
+      <div className="inline" style={{ gap: 8, flexWrap: "wrap", marginBottom: 8 }}>
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Müşteri, iş no, telefon, adres" style={{ minWidth: 220 }} />
+        {snap.see.allJobs && snap.jobs.some((j) => j.mine) ? <select value={only} onChange={(e) => setOnly(e.target.value as "mine" | "all")}><option value="mine">Bana atananlar</option><option value="all">Tüm açık işler</option></select> : null}
+        {snap.allow.workOrder ? <a className="btn sm" href="/is-emirleri/yeni">Yeni iş emri</a> : null}
+      </div>
+      <p className="small muted">Açık işler (merkezde, atanmış, ertelenmiş). Kapanmış işler internetsiz listelenmez.</p>
+      {list.length ? list.map((j) => <JobRow key={j.id} j={j} queued={!!queuedFinish(j.id)} showTech={snap.see.allJobs} />) : <p className="muted">İş bulunamadı.</p>}
+    </div>
+  );
+}
+
+function JobView({ snap, id, queued, customers, save }: { snap: Snapshot; id: string; queued?: QItem; customers: Cust[]; save: SaveFn }) {
+  const j = snap.jobs.find((x) => x.id === id);
+  const col = snap.collect.find((x) => x.id === id);
+  const [open, setOpen] = useState(false);
+  const [started, setStarted] = useState<string | null>(null);
+  useEffect(() => { try { setStarted((JSON.parse(localStorage.getItem(START_KEY) || "{}") as Record<string, string>)[id] ?? null); } catch { /* */ } }, [id]);
+  const markStart = () => {
+    const at = new Date().toISOString();
+    try { const m = JSON.parse(localStorage.getItem(START_KEY) || "{}"); m[id] = at; localStorage.setItem(START_KEY, JSON.stringify(m)); } catch { /* */ }
+    setStarted(at);
+  };
+  if (!j && col) return <div className="card"><WoCollect w={col} snap={snap} save={save} /></div>;
+  if (!j) return <div className="card empty">Bu iş emri telefonda yok. Telefona yalnız açık işler kaydedilir; kapanmış işler internet gelince açılır.</div>;
+  const c = customers.find((x) => x.id === j.customerId);
+  return (
+    <div className="card saha-job">
+      <div className="row-between"><b>#{j.orderNo} · {j.customer}</b><span className="small">{j.priority && PRIO[j.priority] ? <span className={`badge ${j.priority === "ACIL" ? "b-CANCELLED" : "b-POSTPONED"}`}>{PRIO[j.priority]}</span> : null} {STATUS[j.status] ?? j.status}</span></div>
+      {j.appointmentAt ? <div className="small"><b>Randevu:</b> {when(j.appointmentAt)}{j.appointmentEnd ? `–${hm(j.appointmentEnd)}` : ""}</div> : null}
+      {j.device ? <div className="small">Cihaz: {j.device}</div> : null}
+      {j.fault ? <div className="small">Bildirilen arıza: {j.fault}</div> : null}
+      <div className="small">{j.service}{j.scheduledAt ? ` · Planlanan ${day(j.scheduledAt)}` : ""}{j.technician ? ` · ${j.technician}` : ""}</div>
+      <div className="small">{j.address}</div>
+      {j.target ? <div className="small"><b>Nakil, yeni adres:</b> {j.target}</div> : null}
+      {j.items.length ? <div className="small">{j.items.join(", ")}</div> : null}
+      {j.description ? <div className="small muted">{j.description}</div> : null}
+      <div>Alınacak: <b>{tl(j.due)}</b>{j.saleDue ? <span className="small muted"> · {tl(j.saleDue)} satış #{j.saleNo} borcu dahil</span> : null}{j.partnerJob ? <span className="small muted"> · partner işi</span> : null} <span className="small muted">(son güncellemedeki tutar)</span></div>
+      {queued ? (
+        <div className="small"><span className={`badge ${queued.state === "failed" ? "b-CANCELLED" : "b-POSTPONED"}`}>{queued.state === "failed" ? "Gönderilemedi" : "Bitirme sırada"}</span> {queued.state === "failed" ? <>{queued.error} · <a href="/cevrimdisi">Bekleyen işlemlerde düzeltin</a></> : "İnternet gelince gönderilecek."}</div>
+      ) : (
+        <>
+          <div className="actions" style={{ marginTop: 8 }}>
+            {j.phone ? <a className="btn sm" href={`tel:0${j.phone}`}>Ara</a> : null}
+            <a className="btn sm" href={navUrl(j)} target="_blank" rel="noreferrer">Yol tarifi</a>
+            {c ? <a className="btn sm" href={`/musteriler/${c.id}`}>Müşteri</a> : null}
+            {j.mine && snap.allow.woFinish ? (j.startedAt || started ? <span className="small muted">Başladı {hm((j.startedAt || started)!)}</span> : <button className="sm" onClick={markStart}>İşe başladım</button>) : null}
+            {j.mine && snap.allow.woFinish ? <button className="sm primary" onClick={() => setOpen(!open)}>İŞİ BİTİR</button> : null}
+          </div>
+          {open ? <FinishForm j={j} maxPhotos={snap.maxPhotos} started={started} save={save} onDone={() => setOpen(false)} /> : null}
+        </>
+      )}
+    </div>
+  );
+}
+
+function getPos(): Promise<GeolocationPosition | null> {
+  return new Promise((res) => {
+    if (!("geolocation" in navigator)) return res(null);
+    navigator.geolocation.getCurrentPosition(res, () => res(null), { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
+  });
+}
+
+/** İşi bitir: nakit, kalan ödeme şekli, fotoğraf, arıza tespiti, imza, konum. Sunucuda iş detayındaki "İşi bitir" ile aynı kurallar (lib/finishWork.ts). */
+function FinishForm({ j, maxPhotos, started, save, onDone, init, initFiles }: { j: Job; maxPhotos: number; started: string | null; save: SaveFn; onDone?: () => void; init?: Fields; initFiles?: Blob[] }) {
+  const { setErr, Err } = useErr();
+  const [busy, setBusy] = useState(false);
+  return (
+    <form className="form-grid saha-form" onSubmit={async (e) => {
+      e.preventDefault(); setErr(null);
+      const f = new FormData(e.currentTarget);
+      const cash = num(String(f.get("collectedAmount") || "0"));
+      if (cash < 0) return setErr("Tutar negatif olamaz");
+      if (cash - j.due > 0.009) return setErr(`Alınan nakit, alınacak tutardan (${tl(j.due)}) fazla olamaz`);
+      // nakit önce işe, artanı bağlı satışa; kalan ödeme şekli yalnız işin kalanı için sorulur
+      const rest = r2(j.due - (j.saleDue ?? 0) - cash);
+      const rm = String(f.get("remainderMethod") || "");
+      if (rest > 0.009 && !j.partnerJob && !rm) return setErr(`Kalan ${tl(rest)} için ödeme şeklini seçin`);
+      const picked = (f.getAll("photo") as File[]).filter((x) => x && x.size > 0);
+      const photos: Blob[] = picked.length ? picked : initFiles ?? [];
+      if (j.photos + photos.length < 1) return setErr("İşi bitirmek için en az 1 fotoğraf çekin veya seçin");
+      if (j.photos + photos.length > maxPhotos) return setErr(`En fazla ${maxPhotos} fotoğraf eklenebilir`);
+      const sig = String(f.get("signature") || "");
+      if (sig && String(f.get("signedName") || "").trim().length < 2) return setErr("İmzalayanın adını yazın");
+      setBusy(true);
+      try {
+        const fields: Fields = { id: j.id, collectedAmount: String(cash), remainderMethod: rm, closeNote: String(f.get("closeNote") || ""), photoType: String(f.get("photoType") || "OTHER"), diagnosis: String(f.get("diagnosis") || "") };
+        if (sig) Object.assign(fields, { signature: sig, signedName: String(f.get("signedName")).trim() });
+        else if (init?.signature) Object.assign(fields, { signature: init.signature, signedName: init.signedName ?? "" });
+        if (started && !j.startedAt) fields.startedAt = started;
+        else if (init?.startedAt) fields.startedAt = init.startedAt;
+        if (f.get("saveToCustomer") === "on") {
+          const p = await getPos();
+          if (p) Object.assign(fields, { gpsLat: String(p.coords.latitude), gpsLng: String(p.coords.longitude), gpsAccuracy: String(Math.round(p.coords.accuracy)), saveToCustomer: "on" });
+          else if (init?.gpsLat) for (const k of ["gpsLat", "gpsLng", "gpsAccuracy", "saveToCustomer"]) fields[k] = init[k] ?? "";
+        }
+        await save("woFinish", `#${j.orderNo} ${j.customer}${cash ? ` · ${tl(cash)} nakit` : ""}`, fields, photos);
+        onDone?.();
+      } finally { setBusy(false); }
+    }}>
+      <label className="f">Alınan nakit (en çok {tl(j.due)})<input name="collectedAmount" type="number" step="0.01" min={0} max={j.due} defaultValue={init?.collectedAmount ?? j.due} inputMode="decimal" /></label>
+      {j.partnerJob ? <p className="small muted wide">Kalan tutarı partner tahsil eder.</p> : (
+        <label className="f">Kalan ödeme<select name="remainderMethod" defaultValue={init?.remainderMethod ?? ""}><option value="">Kalan yok</option><option value="TRANSFER">Havale</option><option value="CARD">Kredi kartı</option><option value="OPEN">Açık hesap</option></select></label>
+      )}
+      <label className="f">Fotoğraf türü<select name="photoType" defaultValue={init?.photoType ?? "INSTALL"}><option value="BEFORE">İşlem öncesi</option><option value="AFTER">İşlem sonrası</option><option value="INSTALL">Kurulum</option><option value="MOUNT">Montaj</option><option value="FILTER">Filtre değişimi</option><option value="OTHER">Diğer</option></select></label>
+      <label className="f">Fotoğraf {initFiles?.length ? `(telefonda ${initFiles.length} fotoğraf var; yenisini seçerseniz yerine geçer)` : j.photos ? `(işte ${j.photos} fotoğraf var)` : "(zorunlu)"}<input name="photo" type="file" accept="image/*" multiple required={!j.photos && !initFiles?.length} /></label>
+      <label className="f wide">Arıza tespiti<textarea name="diagnosis" rows={2} placeholder="Ne buldunuz?" defaultValue={init?.diagnosis} /></label>
+      <label className="f wide">Not<textarea name="closeNote" rows={2} defaultValue={init?.closeNote} /></label>
+      <div className="wide"><div className="small"><b>Müşteri imzası</b> (isteğe bağlı){init?.signature ? " · telefonda kayıtlı imza var" : ""}</div><SignaturePad /><label className="f">İmzalayan ad soyad<input name="signedName" defaultValue={init?.signedName} /></label></div>
+      <label className="f wide"><span><input type="checkbox" name="saveToCustomer" defaultChecked={init ? init.saveToCustomer === "on" : true} /> Müşterinin yanındayım, konumunu kaydet</span></label>
+      <Err />
+      <div className="wide"><button className="primary" disabled={busy}>{typeof navigator !== "undefined" && navigator.onLine ? "İŞİ BİTİR" : "Kaydet (internet gelince gönderilir)"}</button></div>
+    </form>
+  );
+}
+
+// ───────────────────────── Müşteriler ─────────────────────────
+
+function CustomersView({ customers, snap }: { customers: Cust[]; snap: Snapshot }) {
+  const [q, setQ] = useState("");
+  const hits = useMemo(() => {
+    const t = q.trim();
+    if (t.length < 2) return customers.filter((c) => c.pending).slice(0, 30);
+    const f = fold(t), d = digits(t);
+    return customers.filter((c) => fold(c.name).includes(f) || (d.length >= 3 && (digits(c.phone).includes(d) || digits(c.phone2).includes(d))) || (c.no != null && String(c.no) === t)).slice(0, 50);
+  }, [q, customers]);
+  return (
+    <div className="card">
+      <div className="inline" style={{ gap: 8, flexWrap: "wrap", marginBottom: 8 }}>
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ad, telefon ya da müşteri no" style={{ minWidth: 240 }} autoFocus />
+        {snap.allow.customer ? <a className="btn sm" href="/musteriler/yeni">Yeni müşteri</a> : null}
+      </div>
+      {!snap.see.customers ? <p className="small muted">Telefonda yalnız açık işlerinizin müşterileri var.</p> : null}
+      {hits.map((c) => c.pending
+        ? <div key={c.id} className="cd-q"><div><b>{c.name}</b> <span className="badge b-POSTPONED">telefonda açıldı</span> <span className="small muted">{c.phone ?? ""}</span></div></div>
+        : <a key={c.id} href={`/musteriler/${c.id}`} className="cd-q" style={{ color: "inherit", textDecoration: "none" }}><div><b>{c.name}</b> <span className="small muted">{[c.no ? `No ${c.no}` : "", c.phone ?? ""].filter(Boolean).join(" · ")}</span><div className="small muted">{c.addresses[0]?.line ?? ""}</div></div></a>)}
+      {q.trim().length >= 2 && !hits.length ? <p className="muted">Bulunamadı.</p> : q.trim().length < 2 ? <p className="small muted">Aramak için en az 2 harf ya da 3 rakam yazın.</p> : null}
+    </div>
+  );
+}
+
+function CustomerView({ id, tab: tab0, snap, customers, queue, save }: { id: string; tab?: string; snap: Snapshot; customers: Cust[]; queue: QItem[]; save: SaveFn }) {
+  const c = customers.find((x) => x.id === id);
+  const a = snap.allow;
+  const tabs = [
+    ...(a.customerNote ? [{ k: "not", l: "Not ekle" }] : []),
+    ...(a.cariTahsilat ? [{ k: "tahsilat", l: "Tahsilat" }] : []),
+    ...(a.workOrder ? [{ k: "is", l: "İş emri aç" }] : []),
+    ...(a.sale ? [{ k: "satis", l: "Satış" }] : []),
+    ...(a.task ? [{ k: "gorev", l: "Görev" }] : []),
+  ];
+  const [tab, setTab] = useState<string>(tab0 && tabs.some((t) => t.k === tab0) ? tab0 : "");
+  if (!c) return <div className="card empty">Bu müşteri telefonda yok.{snap.see.customers ? "" : " Telefona yalnız açık işlerinizin müşterileri kaydedilir."}</div>;
+  const jobs = snap.jobs.filter((j) => j.customerId === c.id);
+  const init = { customerId: c.id };
+  const mine = queue.filter((q) => q.fields.customerId === c.id);
+  return (
+    <>
+      <div className="card">
+        <div className="row-between"><b>{c.name}</b><span className="small muted">{c.no ? `Müşteri no ${c.no}` : ""}</span></div>
+        <div className="small">{[c.phone, c.phone2].filter(Boolean).map((p) => <a key={p} href={`tel:0${p}`} style={{ marginRight: 10 }}>{p}</a>)}</div>
+        {c.addresses.map((ad) => <div key={ad.id} className="small">{ad.line}</div>)}
+        {c.devices.length ? <div className="small muted">Cihazlar: {c.devices.map((d) => d.label).join(", ")}</div> : null}
+        {jobs.length ? <div style={{ marginTop: 8 }}><div className="small"><b>Açık işler</b></div>{jobs.map((j) => <JobRow key={j.id} j={j} queued={!!queue.find((q) => q.kind === "woFinish" && q.fields.id === j.id)} showTech />)}</div> : null}
+        {mine.length ? <div className="small" style={{ marginTop: 8 }}><b>Telefonda bekleyen:</b> {mine.map((q) => `${q.label} (${q.summary})`).join(", ")}</div> : null}
+        <p className="small muted" style={{ marginBottom: 0 }}>Cari bakiye ve geçmiş hareketler internet ister.</p>
+      </div>
+      {tabs.length ? (
+        <div className="card">
+          <div className="cd-tabs">{tabs.map((t) => <button key={t.k} className={`sm${tab === t.k ? " on" : ""}`} onClick={() => setTab(tab === t.k ? "" : t.k)}>{t.l}</button>)}</div>
+          {tab === "not" ? <NoteForm customers={customers} init={init} save={save} /> : null}
+          {tab === "tahsilat" ? <CariCollect snap={snap} customers={customers} init={init} save={save} /> : null}
+          {tab === "is" ? <WorkOrderForm snap={snap} customers={customers} init={init} save={save} /> : null}
+          {tab === "satis" ? <SaleForm snap={snap} customers={customers} init={init} save={save} /> : null}
+          {tab === "gorev" ? <TaskForm customers={customers} init={init} save={save} /> : null}
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+// ───────────────────────── Görevler ─────────────────────────
+
+function TasksView({ snap, customers, queue, save }: { snap: Snapshot; customers: Cust[]; queue: QItem[]; save: SaveFn }) {
+  const [doneFor, setDoneFor] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  const queuedDone = new Set(queue.filter((q) => q.kind === "taskDone").map((q) => q.fields.id));
+  const added = queue.filter((q) => q.kind === "task");
+  const now = Date.now();
+  if (!snap.allow.taskDone) return <NoPerm />;
+  return (
+    <>
+      <div className="card">
+        <div className="row-between"><h3 style={{ margin: 0 }}>Açık görevlerim ({snap.tasks.length})</h3>{snap.allow.task ? <button className="sm" onClick={() => setAdding(!adding)}>{adding ? "Vazgeç" : "Yeni görev"}</button> : null}</div>
+        {adding ? <TaskForm customers={customers} save={async (k, s, f) => { await save(k, s, f); setAdding(false); }} /> : null}
+        {added.map((q) => <div key={q.clientId} className="cd-q"><div><b>{q.fields.title}</b> <span className="badge b-POSTPONED">telefonda eklendi</span> <span className="small muted">{q.fields.dueAt?.replace("T", " ")}</span></div></div>)}
+        {snap.tasks.map((t) => (
+          <div key={t.id}>
+            <div className="cd-q">
+              <div>
+                <b>{t.title}</b> <span className="small muted">{when(t.dueAt)}</span>{Date.parse(t.dueAt) < now ? <> <span className="badge b-CANCELLED">Gecikti</span></> : null}
+                {t.customer ? <div className="small"><a href={`/musteriler/${t.customer.id}`}>{t.customer.name}</a> {t.customer.phone ? <a href={`tel:0${t.customer.phone}`}>{t.customer.phone}</a> : null}</div> : null}
+                {t.note ? <div className="small muted">{t.note}</div> : null}
+              </div>
+              {queuedDone.has(t.id) ? <span className="badge b-POSTPONED">Tamamlama sırada</span> : <button className="sm" onClick={() => setDoneFor(doneFor === t.id ? null : t.id)}>Tamamlandı</button>}
+            </div>
+            {doneFor === t.id ? <TaskDoneForm t={t} save={async (k, s, f) => { await save(k, s, f); setDoneFor(null); }} /> : null}
+          </div>
+        ))}
+        {!snap.tasks.length && !added.length ? <p className="muted">Açık görev yok.</p> : null}
+      </div>
+      <p className="small muted">Hatırlatmalar ve tamamlanmış görevler internet ister.</p>
+    </>
+  );
+}
+
+const TASK_RESULTS: [string, string][] = [["", "Sonuç seçmeden"], ["GORUSULDU", "Görüşüldü"], ["ULASILAMADI", "Ulaşılamadı"], ["MESGUL", "Meşgul"], ["DUSUNECEK", "Düşünecek"], ["OLUMLU", "Olumlu"], ["OLUMSUZ", "Olumsuz"]];
+function TaskDoneForm({ t, save, init }: { t: { id: string; title: string }; save: SaveFn; init?: Fields }) {
+  return (
+    <form className="form-grid" onSubmit={async (e) => {
+      e.preventDefault();
+      const f = new FormData(e.currentTarget);
+      await save("taskDone", t.title.slice(0, 60), { id: t.id, result: String(f.get("result") ?? ""), note: String(f.get("note") ?? "") });
+    }}>
+      <label className="f">Sonuç<select name="result" defaultValue={init?.result ?? ""}>{TASK_RESULTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+      <label className="f wide">Not<input name="note" defaultValue={init?.note} /></label>
+      <div className="wide"><button className="primary">Görevi tamamla</button></div>
+    </form>
+  );
+}
+
+// ───────────────────────── Stok ─────────────────────────
+
+function StockView({ snap, save }: { snap: Snapshot; save: SaveFn }) {
+  const [q, setQ] = useState("");
+  const [move, setMove] = useState(false);
+  const total = useMemo(() => { const m = new Map<string, number>(); for (const l of snap.levels) m.set(l.p, (m.get(l.p) ?? 0) + l.q); return m; }, [snap.levels]);
+  const van = useMemo(() => new Map((snap.van?.levels ?? []).map((l) => [l.p, l.q])), [snap.van]);
+  const hits = useMemo(() => {
+    const t = q.trim(); const f = fold(t);
+    return (t ? snap.products.filter((x) => x.barcode === t || x.code === t || fold(x.name).includes(f)) : snap.products).slice(0, 60);
+  }, [q, snap.products]);
+  const whName = (id: string) => snap.warehouses.find((w) => w.id === id)?.name ?? "";
+  if (!snap.see.stock && !snap.allow.stock && !snap.allow.sale) return <NoPerm />;
+  return (
+    <>
+      <div className="card">
+        <div className="inline" style={{ gap: 8, flexWrap: "wrap", marginBottom: 8 }}>
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ürün adı, stok kodu ya da barkod" style={{ minWidth: 240 }} />
+          {snap.allow.stock ? <button className="sm" onClick={() => setMove(!move)}>{move ? "Vazgeç" : "Stok hareketi"}</button> : null}
+        </div>
+        {move ? <StockForm snap={snap} save={async (k, s, f) => { await save(k, s, f); setMove(false); }} /> : null}
+        <p className="small muted">Miktarlar telefondaki son verilerdir ({when(snap.at)}); arada yapılan satış ve hareketler görünmez.{snap.van ? ` Araç deposu: ${snap.van.name}.` : ""}</p>
+        <div className="table-wrap"><table className="table">
+          <thead><tr><th>Ürün</th><th>Kod</th>{snap.levels.length ? <th className="num">Toplam</th> : null}{snap.van ? <th className="num">Aracımda</th> : null}{snap.saleWarehouse ? <th className="num">{snap.saleWarehouse.name}</th> : null}<th className="num">Fiyat</th></tr></thead>
+          <tbody>{hits.map((p) => (
+            <tr key={p.id}>
+              <td>{p.name}{snap.levels.length ? <div className="small muted">{snap.levels.filter((l) => l.p === p.id && l.q).map((l) => `${whName(l.w)}: ${l.q.toLocaleString("tr-TR")}`).join(" · ")}</div> : null}</td>
+              <td className="small">{p.code ?? ""}</td>
+              {snap.levels.length ? <td className="num">{(total.get(p.id) ?? 0).toLocaleString("tr-TR")}</td> : null}
+              {snap.van ? <td className="num">{(van.get(p.id) ?? 0).toLocaleString("tr-TR")}</td> : null}
+              {snap.saleWarehouse ? <td className="num">{(p.saleStock ?? 0).toLocaleString("tr-TR")}</td> : null}
+              <td className="num">{tl(p.price)}</td>
+            </tr>
+          ))}</tbody>
+        </table></div>
+      </div>
+    </>
+  );
+}
+
+// ───────────────────────── Bekleyen işlemi düzelt ─────────────────────────
+
+function EditForm({ q, snap, customers, iller, save }: { q: QItem; snap: Snapshot; customers: Cust[]; iller: readonly string[]; save: SaveFn }) {
+  const f = q.fields;
+  switch (q.kind) {
+    case "sale": return <SaleForm snap={snap} customers={customers} init={f} save={save} />;
+    case "cariTahsilat": return <CariCollect snap={snap} customers={customers} init={f} save={save} />;
+    case "woCollect": {
+      const w = snap.collect.find((x) => x.id === f.id);
+      return w ? <WoCollect w={w} snap={snap} init={f} save={save} /> : <p className="small muted">Bu iş artık telefondaki tahsilat listesinde yok; silip ekrandan girin.</p>;
+    }
+    case "customer": return <CustomerForm customers={customers} iller={iller} init={f} save={save} />;
+    case "workOrder": return <WorkOrderForm snap={snap} customers={customers} init={f} save={save} />;
+    case "customerNote": return <NoteForm customers={customers} init={f} save={save} />;
+    case "task": return <TaskForm customers={customers} init={f} save={save} />;
+    case "stock": return <StockForm snap={snap} init={f} save={save} />;
+    case "taskDone": return <TaskDoneForm t={{ id: f.id, title: q.summary }} init={f} save={save} />;
+    case "woFinish": {
+      const j = snap.jobs.find((x) => x.id === f.id);
+      return j ? <FinishForm j={j} maxPhotos={snap.maxPhotos} started={null} init={f} initFiles={q.files} save={save} /> : <p className="small muted">Bu iş artık telefondaki açık işlerde yok (başka biri kapatmış ya da iş değişmiş olabilir). İnternet gelince iş emrinden kontrol edin; gerekirse bu kaydı silin.</p>;
+    }
+    default: return null;
+  }
 }
 
 // ───────────────────────── Ortak parçalar ─────────────────────────
@@ -187,7 +617,7 @@ function CustPick({ customers, value, onChange, optional }: { customers: Cust[];
     <div className="wide">
       <label className="f">Müşteri {optional ? <span className="small muted">({optional})</span> : null}<input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ad, telefon ya da müşteri no yazın" /></label>
       {hits.length ? <div className="cd-list">{hits.map((c) => <button type="button" key={c.id} onClick={() => { onChange(c.id); setQ(""); }}><b>{c.name}</b> <span className="small muted">{[c.no ? `No ${c.no}` : "", c.phone ?? ""].filter(Boolean).join(" · ")}</span>{c.pending ? <span className="badge b-POSTPONED"> telefonda açıldı</span> : null}</button>)}</div>
-        : q.trim().length >= 2 ? <div className="small muted">Bulunamadı. Yeni müşteriyse "Yeni müşteri" sekmesinden ekleyin.</div> : null}
+        : q.trim().length >= 2 ? <div className="small muted">Bulunamadı. Yeni müşteriyse önce Müşteriler › Yeni müşteri ile ekleyin.</div> : null}
     </div>
   );
 }

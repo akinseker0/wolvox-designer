@@ -1,16 +1,11 @@
-import { requireUser, can } from "@/lib/auth";
-import { PageHead } from "@/components/ui";
+import { requireUser } from "@/lib/auth";
 import { ILLER } from "@/lib/iller";
 import { OfflineApp } from "./offline-app";
 
-// İnternetsiz işlemler: veriler telefondan okunur, işlemler sıraya alınır ve internet gelince kaydedilir.
-// Sayfa telefona kaydedilir (public/sw.js) ve internet yokken de açılır; bu yüzden burada veritabanı okunmaz.
+// İnternetsiz çalışma ekranı. İnternetliyken "Bekleyen işlemler" olarak açılır. İnternet yokken servis çalışanı
+// (public/sw.js) bu sayfanın telefondaki kopyasını açılmak istenen her adresle açar; OfflineApp adrese göre
+// iş emirleri, müşteriler, görevler, stok vb. görünümü telefondaki verilerle gösterir. Burada veritabanı okunmaz.
 export default async function Cevrimdisi() {
   const me = await requireUser();
-  return (
-    <>
-      <PageHead title="İnternetsiz işlemler" sub="İnternet olmasa da işlem yapın; telefonda saklanır ve internet gelince kendiliğinden kaydedilir." />
-      <OfflineApp userId={me.id} userName={me.name} isTech={can(me, "staff.technician") && can(me, "workorders.own")} impersonating={!!me.impersonatorId} iller={ILLER} />
-    </>
-  );
+  return <OfflineApp userId={me.id} userName={me.name} impersonating={!!me.impersonatorId} iller={ILLER} />;
 }

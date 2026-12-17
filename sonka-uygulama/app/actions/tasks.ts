@@ -56,7 +56,7 @@ export async function logTaskCall(fd: FormData) {
   const reminder = t.maintenanceReminderId ? await db.maintenanceReminder.findUnique({ where: { id: t.maintenanceReminderId } }) : null;
   await db.$transaction([
     db.taskActivity.create({ data: { taskId: t.id, userId: me.id, result, note, postponedTo } }),
-    db.task.update({ where: { id: t.id }, data: action === "finish" ? { status: "DONE", completedAt: new Date() } : postponedTo ? { dueAt: postponedTo } : {} }),
+    db.task.update({ where: { id: t.id }, data: action === "finish" ? { status: "DONE", completedAt: actionAt() ?? new Date() } : postponedTo ? { dueAt: postponedTo } : {} }),
     ...(reminder?.status === "OPEN" && mResult ? [db.maintenanceCallNote.create({ data: { reminderId: reminder.id, userId: me.id, result: mResult, note, callbackTaskId: postponedTo ? t.id : null } })] : []),
   ]);
   return done(action === "finish" ? "Görev tamamlandı" : postponedTo ? "Görev ertelendi" : "Görüşme kaydedildi");
