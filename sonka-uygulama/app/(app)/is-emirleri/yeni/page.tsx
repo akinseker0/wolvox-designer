@@ -69,7 +69,7 @@ export default async function YeniIsEmri({ searchParams }: { searchParams: Promi
         )}
       </Card>
       {c ? (
-        <form action={createWorkOrder} className="card">
+        <form action={createWorkOrder} className="card" data-offline="workOrder" data-offline-summary={c.name}>
           <input type="hidden" name="customerId" value={c.id} />
           {sp.saleId ? <input type="hidden" name="saleId" value={sp.saleId} /> : null}
           {sp.rentalId ? <input type="hidden" name="rentalId" value={sp.rentalId} /> : null}

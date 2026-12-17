@@ -1,5 +1,5 @@
 "use client";
-import { usePathname } from "next/navigation";
+import { useRenderPathname } from "@/lib/ssr-url";
 import { useState } from "react";
 import {
   LayoutGrid, Users, ClipboardList, FileText, ShoppingCart, ListChecks, Phone, Crosshair, FolderKanban, KeyRound, CalendarClock,
@@ -23,7 +23,7 @@ function section(href: string) { return "/" + href.split("/")[1]; }
 
 /** Sol menü: etkin bölüm koyu zemin + sol çizgi; alt menülü bölümler açılır */
 export function SideNav({ items, counts, brand }: { items: (MenuItem & { favorite?: boolean })[]; counts: Record<string, number>; brand: string }) {
-  const p = usePathname();
+  const p = useRenderPathname();
   // En uzun eşleşen yol kazanır (ör. /ayarlar/partnerler "Partner Firmalar", /ayarlar/genel "Ayarlar")
   const score = (m: MenuItem) => {
     if (m.href === "/") return p === "/" ? 1 : 0;

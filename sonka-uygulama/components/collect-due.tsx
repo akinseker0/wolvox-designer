@@ -19,7 +19,7 @@ export async function CollectDueCard({ userId }: { userId: string }) {
   return (
     <Card title={`Tahsilat bekleyenler (${rows.length})`}>
       {rows.map((w) => (
-        <form key={w.id} action={collectReceivable} className="form-grid" style={{ borderBottom: "1px solid var(--line, #eee)", paddingBottom: 10, marginBottom: 10 }}>
+        <form key={w.id} action={collectReceivable} data-offline="woCollect" data-offline-summary={`#${w.orderNo} ${w.customer.name}`} className="form-grid" style={{ borderBottom: "1px solid var(--line, #eee)", paddingBottom: 10, marginBottom: 10 }}>
           <input type="hidden" name="id" value={w.id} />
           <div className="wide"><Link href={`/is-emirleri/${w.id}`}><b>#{w.orderNo}</b></Link> · {w.customer.name}{w.customer.phone ? <> · <a href={`tel:0${w.customer.phone}`}>{showPhone(w.customer.phone)}</a></> : null} · kalan <b>{tl(w.rem)}</b></div>
           <label className="f">Alınan tutar<input name="amount" type="number" step="0.01" min="0.01" max={w.rem} defaultValue={w.rem} required /></label>

@@ -34,19 +34,19 @@ export async function StockOps({ refs, product, open }: { refs: StockRefs; produ
   return (
     <div>
       <details open={open}><summary><b>Stok girişi</b></summary>
-        <form action={stockOperation} className="inline"><input type="hidden" name="op" value="IN" /><ProductField />
+        <form action={stockOperation} className="inline" data-offline="stock"><input type="hidden" name="op" value="IN" /><ProductField />
           <label className="f">Depo<select name="warehouseId" defaultValue={defWh}><WarehouseOptions refs={refs} /></select></label><Common inbound />
           <label className="f">Birim maliyet (KDV hariç, isteğe bağlı)<input name="unitCost" inputMode="decimal" placeholder="Ortalama maliyete girer" style={{ width: 150 }} /></label>
           <Submit className="primary">Stok girişi kaydet</Submit></form>
       </details>
       <details><summary><b>Stok çıkışı</b> (fire / hurda dahil)</summary>
-        <form action={stockOperation} className="inline"><input type="hidden" name="op" value="OUT" /><ProductField />
+        <form action={stockOperation} className="inline" data-offline="stock"><input type="hidden" name="op" value="OUT" /><ProductField />
           <label className="f">Depo<select name="warehouseId" defaultValue={defWh}><WarehouseOptions refs={refs} /></select></label><Common />
           <label className="f">Çıkış nedeni<select name="reason" defaultValue=""><option value="">Normal çıkış</option>{Object.entries(SCRAP_REASON).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
           <Submit>Stok çıkışı kaydet</Submit></form>
       </details>
       <details><summary><b>Transfer</b> (depolar arası, teknisyen aracına mal verme)</summary>
-        <form action={stockOperation} className="inline"><input type="hidden" name="op" value="TRANSFER" /><ProductField />
+        <form action={stockOperation} className="inline" data-offline="stock"><input type="hidden" name="op" value="TRANSFER" /><ProductField />
           <label className="f">Kaynak depo<select name="warehouseId" defaultValue={defWh}><WarehouseOptions refs={refs} /></select></label>
           <label className="f">Hedef depo<select name="toWarehouseId" required defaultValue=""><option value="" disabled>Seçin</option><WarehouseOptions refs={refs} /></select></label><Common />
           <Submit>Transfere gönder</Submit></form>

@@ -225,6 +225,15 @@ Dönem İstanbul saatiyle bugünü içeren gün, hafta (Pazartesi–Pazar), ay y
 - Gider ve bütçe türlerinden "Taşeron" çıktı. Eski taşeron kalemi silinmez, "Masraf" olarak görünür; türü boşsa "Diğer" sayılır. Eski "Taşeron" bütçe satırı da "Diğer" sayılır.
 - Eski "İşçilik geliri" kalemi silinmez, "İşçilik geliri (eski kayıt)" diye görünür ve gelir / cari borç olarak sayılmaya devam eder; ama "Fatura kes" artık yalnız satılan ürünü getirir, eski işçilik kalemi faturaya gelmez. Gerekirse kalem silinip masraf ya da satılan ürün olarak yeniden girilir.
 - Proje sayfasında "Satılan ürün olarak ekle" ile gelen ürün artık ürün kutusunda seçili görünür (form ürün değişince yeniden kurulur).
+### Ekran açıkken internet giderse (müşteri sorusu, 2026-12-17)
+- Normal sayfadaki kayıt formları (`data-offline` işaretli: İşi bitir, fotoğraf yükleme, iş emri ve alacak tahsilatı, müşteri notu, görev ekleme ve görüşme/tamamlama, yeni müşteri, yeni iş emri, satış, stok giriş/çıkış/transfer, cari tahsilat) artık her zaman telefondaki sıradan gönderilir (`components/offline-forms.tsx`). İnternet varsa hemen gider ve sonuç aynı sayfada görünür; yoksa ya da gönderim yarıda koparsa kayıt telefonda kalır, internet gelince aynı kimlikle gönderilir, sunucu ikinci kez kaydetmez. Yazılanlar ve seçilen fotoğraflar kaybolmaz.
+- İşaretsiz formlar internet yokken gönderilmez: "İnternet yok; bu işlem internet ister" yazar, yazılanlar sayfada kalır.
+- İnternet gidince sayfada yazılmış bir şey yoksa aynı adresin internetsiz görünümüne geçilir; internet yokken menüye ya da bir bağlantıya basınca sayfa telefondaki kopyadan açılır. Şerit hemen "İnternet yok" der.
+- Gönderilen iş bitirme, görev tamamlama, tahsilat ve fotoğraf telefondaki verilere hemen işlenir (internet yine koparsa aynı iş ikinci kez görünmesin). Sunucu da tamamlanmış görevin yeniden tamamlanmasını reddeder.
+- İnternetsiz ekranda internet gelince önce bekleyenler gönderilir ve veriler tazelenir, sonra sayfa yenilenir; tazeleme olmazsa (sahte "online" olayı) yenilenmez.
+- İnternetsiz açılan sayfada yan menü, kılavuz bağlantısı ve bildirim yazısı ilk çizimde sunucudaki adresi kullanır (`lib/ssr-url.ts`), React #418 uyarısı için.
+- **Denendi (API):** canlı formun türleri (fotoğraf, işi bitir, görev görüşmesi, yeni müşteri dönüş adresiyle), aynı kaydın ikinci gönderimi, tamamlanmış görevin reddi. **Doğrulanmadı:** tarayıcıda internetliyken açıp kesme senaryosu (bu ortamda tarayıcı çalıştırılamadı).
+
 
 ## Canlı takip (05)
 

@@ -192,7 +192,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
       {open && (own || can(u, "workorders.complete")) ? (
         <Card title="İŞİ BİTİR">
           {wo.photos.length === 0 ? <div className="warnbox">İşi bitirmek için en az 1 fotoğraf ekleyin (aşağıda Fotoğraflar).</div> : null}
-          <form action={markWorkDone} className="form-grid">
+          <form action={markWorkDone} className="form-grid" data-offline="woDone" data-offline-summary={`#${wo.orderNo} ${wo.customer.name}`} data-offline-next={can(u, "workorders.viewAll") ? undefined : "/"}>
             <input type="hidden" name="id" value={wo.id} />
             <label className="f">Alınan nakit tutar (en çok {tl(finishMax)}{saleDue ? `, ${tl(saleDue)} satış #${linkedSale!.saleNo} borcu dahil` : ""})<input name="collectedAmount" type="number" step="0.01" min="0" max={finishMax} defaultValue={finishMax || 0} /></label>
             <label className="f">Kalan ödeme
@@ -326,7 +326,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
           ))}
         </div>
         {wo.photos.length < photoMax && !["CANCELLED", "COMPLETED"].includes(wo.status) && (own || can(u, "workorders.edit")) ? (
-          <form action={uploadWorkOrderPhoto} className="inline" style={{ marginTop: 10 }}>
+          <form action={uploadWorkOrderPhoto} className="inline" style={{ marginTop: 10 }} data-offline="woPhoto" data-offline-summary={`#${wo.orderNo} ${wo.customer.name}`}>
             <input type="hidden" name="workOrderId" value={wo.id} />
             <label className="f">Fotoğraf türü<select name="type" defaultValue={wo.service.maintenanceMonths ? "FILTER" : "INSTALL"}>{Object.entries(PHOTO_TYPE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
             <input type="file" name="photo" accept="image/*" multiple required />
@@ -411,7 +411,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
             </form>
           ) : null}
           {remaining > 0 && !wo.partnerCollectedAt && (can(u, "workorders.collect", "finance.receivables") || wo.technicianId === u.id) ? (
-            <form action={collectReceivable} className="form-grid" style={{ marginTop: 10 }}>
+            <form action={collectReceivable} className="form-grid" style={{ marginTop: 10 }} data-offline="woCollect" data-offline-summary={`#${wo.orderNo} ${wo.customer.name}`}>
               <input type="hidden" name="id" value={wo.id} />
               <label className="f">Alınan tutar<input name="amount" type="number" step="0.01" min="0.01" max={remaining} defaultValue={remaining} required /></label>
               <label className="f">Ödeme<select name="paymentMethod" defaultValue="CASH"><option value="CASH">Nakit</option><option value="CARD">Kredi kartı</option><option value="TRANSFER">Havale / EFT</option><option value="OTHER">Diğer (açıklamaya yazın)</option></select></label>
@@ -446,7 +446,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
 
       <div className="grid g2">
         <Card title="Müşteri notları">
-          <form action={addCustomerNote} className="inline" style={{ marginBottom: 8 }}>
+          <form action={addCustomerNote} className="inline" style={{ marginBottom: 8 }} data-offline="customerNote" data-offline-summary={wo.customer.name}>
             <input type="hidden" name="customerId" value={wo.customerId} />
             <input name="text" required placeholder="Bu müşteri hakkında kısa not (ör. çok titiz, randevuya mutlaka önceden arayın)" style={{ minWidth: 300 }} />
             <Submit>Not ekle</Submit>

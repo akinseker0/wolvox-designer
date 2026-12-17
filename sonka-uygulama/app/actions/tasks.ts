@@ -44,6 +44,8 @@ export async function logTaskCall(fd: FormData) {
   const result = RESULTS.includes(r) ? (r as TaskCallResult) : null;
   const note = optStr(fd, "note");
   const action = str(fd, "do"); // finish | note | p1 | p2 | p7 | plus1
+  // İnternetsiz telefonda eski liste yüzünden ikinci kez tamamlanmasın
+  if (action === "finish" && t.status !== "OPEN") return fail("Bu görev zaten tamamlanmış");
   if (action === "note" && !result && !note) return fail("Görüşme sonucunu seçin ya da not yazın");
   let postponedTo: Date | null = null;
   if (action.startsWith("p") || action === "plus1") {

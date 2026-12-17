@@ -7,6 +7,8 @@ export type QState = "pending" | "failed" | "waiting";
 export type QItem = {
   clientId: string; userId: string; kind: string; label: string; summary: string; createdAt: string;
   state: QState; error?: string; fields: Record<string, string>;
+  /** Normal ekrandaki formdan gönderildi: sonucu o formda gösterilir, "Gönderilenler" listesine yazılmaz */
+  live?: boolean;
   /** Fotoğraflar (iş bitirme); IndexedDB'de dosya olarak durur */
   files?: Blob[];
 };
@@ -15,7 +17,7 @@ export type SentItem = { clientId: string; kind: string; label: string; summary:
 export const KIND_LABEL: Record<string, string> = {
   customer: "Yeni müşteri", customerNote: "Müşteri notu", workOrder: "Yeni iş emri", sale: "Satış",
   cariTahsilat: "Tahsilat", woCollect: "İş tahsilatı", stock: "Stok hareketi", task: "Görev",
-  woFinish: "İş bitirme", taskDone: "Görev tamamlama",
+  woFinish: "İş bitirme", taskDone: "Görev tamamlama", taskCall: "Görev görüşmesi", woPhoto: "İş emri fotoğrafı", woDone: "İş bitirme",
 };
 
 const DB = "sonka-cevrimdisi", Q = "kuyruk", D = "veri";
@@ -57,20 +59,21 @@ export function sentList(): SentItem[] { try { return JSON.parse(localStorage.ge
 function addSent(s: SentItem) { try { localStorage.setItem(SENT_KEY, JSON.stringify([s, ...sentList()].slice(0, 30))); } catch { /* dolu */ } }
 
 /** İşlemi telefona kaydeder; internet varsa hemen gönderir. */
-export async function enqueue(userId: string, kind: string, summary: string, fields: Record<string, string>, clientId?: string, files?: Blob[]) {
-  const it: QItem = { clientId: clientId ?? newClientId(), userId, kind, label: KIND_LABEL[kind] ?? kind, summary, createdAt: new Date().toISOString(), state: "pending", fields, ...(files?.length ? { files } : {}) };
+export async function enqueue(userId: string, kind: string, summary: string, fields: Record<string, string>, clientId?: string, files?: Blob[], live?: boolean) {
+  const it: QItem = { clientId: clientId ?? newClientId(), userId, kind, label: KIND_LABEL[kind] ?? kind, summary, createdAt: new Date().toISOString(), state: "pending", fields, ...(files?.length ? { files } : {}), ...(live ? { live } : {}) };
   if (clientId) { const old = (await qAll()).find((x) => x.clientId === clientId); if (old) it.createdAt = old.createdAt; }
   await qPut(it);
-  if (navigator.onLine) flush(userId);
+  if (navigator.onLine && !live) flush(userId);
   return it;
 }
 
 let flushing = false;
-export type FlushNote = { sent: number; failed: number; auth?: boolean };
+export type SendResult = { status?: string; message?: string; path?: string; entityId?: string };
+export type FlushNote = { sent: number; failed: number; auth?: boolean; results: Record<string, SendResult> };
 
 /** Sıradakileri eklenme sırasıyla gönderir. Telefonda açılan müşteriye bağlı işlem, müşteri gönderilene kadar bekler. */
 export async function flush(userId: string): Promise<FlushNote> {
-  const note: FlushNote = { sent: 0, failed: 0 };
+  const note: FlushNote = { sent: 0, failed: 0, results: {} };
   if (flushing || !navigator.onLine || !userId) return note;
   flushing = true;
   try {
@@ -91,11 +94,13 @@ export async function flush(userId: string): Promise<FlushNote> {
           r = await fetch("/api/cevrimdisi/gonder", { method: "POST", body: fd, cache: "no-store" });
         } else r = await fetch("/api/cevrimdisi/gonder", { method: "POST", headers: { "content-type": "application/json" }, body: op, cache: "no-store" });
       } catch { break; } // bağlantı yine koptu
-      const body = (await r.json().catch(() => ({}))) as { status?: string; message?: string; path?: string; entityId?: string };
+      const body = (await r.json().catch(() => ({}))) as SendResult;
+      note.results[it.clientId] = body;
       if (body.status === "done") {
         await qDel(it.clientId);
         open.delete(it.clientId);
-        addSent({ clientId: it.clientId, kind: it.kind, label: it.label, summary: it.summary, at: new Date().toISOString(), path: body.path, entityId: body.entityId });
+        await patchSnapshot(it).catch(() => {});
+        if (!it.live) addSent({ clientId: it.clientId, kind: it.kind, label: it.label, summary: it.summary, at: new Date().toISOString(), path: body.path, entityId: body.entityId });
         note.sent++;
       } else if (body.status === "failed") {
         await qPut({ ...it, state: "failed", error: body.message || `Sunucu ${r.status} döndü` });
@@ -109,6 +114,46 @@ export async function flush(userId: string): Promise<FlushNote> {
     changed();
   }
   return note;
+}
+
+/**
+ * Normal ekrandaki formun kaydı: önce sıradaki eski işlemler, sonra bu kayıt gönderilir (aynı kimlikle; internet
+ * yarıda koparsa sunucu ikinci kez kaydetmez). Sonuç yoksa (internet yok, sunucuya ulaşılamadı) kayıt sırada kalır.
+ */
+/**
+ * Gönderilen işlemi telefondaki verilere hemen işler (bir sonraki tazelemeyi beklemeden): tamamlanan görev,
+ * bitirilen iş listeden düşer; tahsilat kalan alacaktan düşer. İnternet hemen yine koparsa aynı iş ikinci kez
+ * yapılmasın diye.
+ */
+async function patchSnapshot(it: QItem) {
+  const s = await getSnapshot();
+  if (!s || s.user.id !== it.userId) return;
+  const f = it.fields;
+  const r2 = (x: number) => Math.round(x * 100) / 100;
+  let ch = false;
+  if (it.kind === "taskDone" || (it.kind === "taskCall" && f.do === "finish")) {
+    const rest = s.tasks.filter((t) => t.id !== f.id);
+    ch = rest.length !== s.tasks.length;
+    s.tasks = rest;
+  } else if (it.kind === "woFinish" || it.kind === "woDone") {
+    const rest = s.jobs.filter((j) => j.id !== f.id);
+    ch = rest.length !== s.jobs.length;
+    s.jobs = rest;
+  } else if (it.kind === "woCollect") {
+    const c = s.collect.find((x) => x.id === f.id);
+    if (c) { c.rem = r2(c.rem - (Number(f.amount) || 0)); s.collect = s.collect.filter((x) => x.rem > 0.009); ch = true; }
+  } else if (it.kind === "woPhoto") {
+    const j = s.jobs.find((x) => x.id === f.workOrderId);
+    if (j) { j.photos += it.files?.length ?? 0; ch = true; }
+  }
+  if (ch) await putSnapshot(s);
+}
+
+export async function sendLive(userId: string, clientId: string): Promise<SendResult | null> {
+  for (let i = 0; flushing && i < 150; i++) await new Promise((r) => setTimeout(r, 200));
+  if (!navigator.onLine) return null;
+  const note = await flush(userId);
+  return note.results[clientId] ?? null;
 }
 
 /**
