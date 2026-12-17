@@ -1,6 +1,7 @@
+import { FEATURES } from "./features";
 // Entegrasyon tanımları (16-ayarlar.md "Canlı doğrulama"). Gizli alanlar kaydedildikten sonra ekrana geri yazılmaz.
 export type IntField = { k: string; label: string; secret?: boolean; type?: "text" | "number" | "select" | "bank"; options?: [string, string][]; def?: string; hint?: string };
-export type IntDef = { key: string; slug: string; label: string; group: string; desc: string; fields: IntField[]; testMode?: string; payment?: boolean; note?: string };
+export type IntDef = { key: string; slug: string; label: string; group: string; desc: string; fields: IntField[]; testMode?: string; payment?: boolean; note?: string; pos?: boolean };
 
 const BANK: IntField = { k: "bankAccountId", label: "Tahsilatın yazılacağı banka hesabı", type: "bank" };
 const smsFields: IntField[] = [
@@ -15,7 +16,7 @@ const tplFields: IntField[] = [
   { k: "okPattern", label: "Başarılı yanıt kalıbı", hint: "Başarılı gönderimde yanıtta geçen metin ya da düzenli ifade (belgeden)" },
 ];
 
-export const INTEGRATIONS: IntDef[] = [
+const ALL_INTEGRATIONS: IntDef[] = [
   { key: "OZTEKCELL", slug: "oztek", label: "Öztekcell SMS", group: "SMS", desc: "Tek kişiye, toplu ve periyodik bakım SMS'leri. Aynı anda tek SMS sağlayıcısı aktif olur.", fields: tplFields },
   { key: "NETGSM", slug: "netgsm", label: "NetGSM SMS", group: "SMS", desc: "SMS gönderimi. Aynı anda tek SMS sağlayıcısı aktif olur.",
     fields: [{ k: "username", label: "Kullanıcı adı (abone no)", hint: "NetGSM panelindeki API kullanıcısı; panelde API erişimi ve sunucu IP izni açık olmalı" }, { k: "password", label: "API şifresi", secret: true }, { k: "header", label: "Gönderici başlığı (SMS başlığı)", hint: "Hesapta onaylı 3–11 karakter" }] },
@@ -50,7 +51,7 @@ export const INTEGRATIONS: IntDef[] = [
       { k: "edmSoapAction", label: "EDM: SOAPAction öneki", def: "http://tempuri.org/EFaturaEDMPort/", hint: "Doğrulanmadı; EDM'nin WSDL'indeki soapAction değerlerinin başı" },
       { k: "edmPortalUrl", label: "EDM: portal adresi", def: "https://portal2.edmbilisim.com.tr", hint: "e-Arşiv iptali portaldan yapılır" },
     ] },
-  { key: "ODEAL_EFATURA", slug: "odeal", label: "Ödeal e-Fatura", group: "Fatura", desc: "Tamamlanan iş Ödeal POS'a sepet olarak gider; cihazda onaylanınca fatura kesilir, fatura no iş emrine işlenir.",
+  { key: "ODEAL_EFATURA", slug: "odeal", label: "Ödeal e-Fatura", group: "Fatura", pos: true, desc: "Tamamlanan iş Ödeal POS'a sepet olarak gider; cihazda onaylanınca fatura kesilir, fatura no iş emrine işlenir.",
     note: "Kapalıyken iş emirlerinden Ödeal'a gönderilemez; fatura no elle girilebilir.",
     fields: [{ k: "apiUrl", label: "API adresi" }, { k: "deviceCode", label: "Cihaz kodu", hint: "Ödeal POS uygulamasında cihaza verilen kod, ör. OFIS-POS" }, { k: "merchantKey", label: "İş yeri anahtarı (merchant key)", secret: true }, { k: "secretKey", label: "Gizli anahtar (secret key)", secret: true }] },
   { key: "ODEAL_PAY", slug: "odeal-tahsilat", label: "Ödeal online tahsilat", group: "Online tahsilat", payment: true, testMode: "Test (sandbox)",
@@ -77,6 +78,9 @@ export const INTEGRATIONS: IntDef[] = [
   { key: "GOOGLE_MAPS", slug: "google-haritalar", label: "Google Haritalar", group: "Diğer", desc: "Adres önerisi ve otomatik konum. Kapalıyken adresler elle yazılır, konum OpenStreetMap ile bulunur.",
     fields: [{ k: "browserKey", label: "Tarayıcı anahtarı (Maps JavaScript + Places)", secret: true }, { k: "serverKey", label: "Sunucu anahtarı (Geocoding, isteğe bağlı)", secret: true }] },
 ];
+
+/** Kapalı bağlantılar listede görünmez, açılamaz (sanal POS / online tahsilat ve Ödeal POS: FEATURES.sanalPos). Eski ayar kayıtları silinmez. */
+export const INTEGRATIONS: IntDef[] = ALL_INTEGRATIONS.filter((i) => FEATURES.sanalPos || !(i.payment || i.pos));
 
 export const SMS_KEYS = INTEGRATIONS.filter((i) => i.group === "SMS").map((i) => i.key);
 export const PAY_KEYS = INTEGRATIONS.filter((i) => i.payment).map((i) => i.key);

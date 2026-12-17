@@ -113,7 +113,7 @@ export default async function Portal({ searchParams }: { searchParams: SP }) {
     db.invoice.findMany({ where: { customerId: c.id, direction: "GIDEN", status: "SENT" }, orderBy: { createdAt: "desc" }, take: 20, select: { id: true, invoiceNo: true, issuedAt: true, createdAt: true, totals: true, currency: true } }),
     db.customerDevice.findMany({ where: { customerId: c.id }, orderBy: { createdAt: "asc" }, select: { id: true, label: true, serialNo: true, createdAt: true } }),
     receivables({ customerId: c.id }),
-    db.integrationSetting.count({ where: { key: { in: ["ODEAL_PAY", "PAYTR", "IYZICO"] }, enabled: true } }),
+    FEATURES.sanalPos ? db.integrationSetting.count({ where: { key: { in: ["ODEAL_PAY", "PAYTR", "IYZICO"] }, enabled: true } }) : 0,
   ]);
   const payable = Math.round((rec.woRows.filter((w) => !w.partnerId).reduce((a, w) => a + w.remaining, 0) + rec.saleRows.reduce((a, x) => a + x.remaining, 0)) * 100) / 100;
   const views = rentals.map((r) => ({ r, v: contractView(r) }));

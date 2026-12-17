@@ -30,6 +30,16 @@ entegrasyon veya bazı işlemler henüz bağlı değil · **Yok** = henüz yazı
 | İş emri haritası | Çalışıyor | Açık işler + son 90 günde kapananlar, renk = durum. |
 | Teknisyene telefon bildirimi | Çalışıyor | Web Push. Profil ayarlarında "Bildirimleri aç" ile her cihaz ayrı abone olur; iş atanınca (tekil, toplu, satıştan, kiralamadan) teknisyene bildirim gider, kendine atayana gitmez. Anahtarlar ilk kullanımda kendiliğinden üretilir, ücretli servis gerekmez. iPhone'da site ana ekrana eklenmeli. |
 
+## Müşteri revizyonu 2 (2026-12-17)
+
+- **Sol menü sadeleşti.** Muhasebeyle ilgili her şey (cari, alacaklar, çek/senet, satış ve alış faturaları, e-Fatura/e-Arşiv, satın alma siparişleri, kasa, banka, kredi, gelir/gider, raporlar) tek "Muhasebe" menüsünde; alt menü başlıklarla gruplu ("Cari ve tahsilat", "Faturalar", "Kasa ve banka", "Gelir, gider ve raporlar"). Firma menü sırasını değiştirdiyse başlıklar gösterilmez.
+- **Ürünler ve hizmetler Stok'a katıldı.** Stok alt menüsü: "Stok ve depolar", "Ürün ve hizmet kartları" (ürün, hizmet, kategori, marka, birim, fiyat listeleri, dolar kuru), "Rapor, maliyet ve üretim". Adresler değişmedi.
+- **Periyodik bakım → Teknik servis ve bakım** (menü, sayfa başlıkları, yetki adı, kılavuz). Müşteri kartındaki bakım kutusu ve hizmetteki "Periyodik bakım (ay)" alanı terim olarak kaldı.
+- **Banka ve sanal POS bağlantısı yok** (`FEATURES.sanalPos=false`): online tahsilat (Ödeal, PayTR, iyzico), ödeme linki, Ödeal e-Fatura entegrasyonu ve müşteri hesabındaki "Kartla öde" gizli; adresleri ana sayfaya döner, API 404. Dekontlar tahsilat olarak elle girilir. Elle dosya ile banka ekstresi içe aktarma ve fiziki POS cihazı tanımı (bağlantı değil) duruyor.
+- **Hakedişler Personel menüsünde** (sayfa adresi `/finans/hakedisler`, Personel sekmeleriyle açılır).
+- **Ana sayfa "İş adedi"** kutusu: seçili dönemde açılan, iptal edilmemiş iş emri sayısı; tıklanınca liste.
+- **Personel kartı:** fotoğraf (jpg/png/webp, yalnız personel yetkisi olanlar görür, önbelleğe alınmaz), çalışma şekli, öğrenim durumu, ehliyet sınıfı, kıdem (işe başlangıçtan hesaplanır); T.C. kimlik no (geçerlilik denetimi), doğum tarihi ve yeri, SGK sicil no, kan grubu. Kimlik ve özlük alanlarını yalnız "personel yönetimi" yetkisi olanlar görür ve düzenler. Şema değişikliği yalnız sütun ekleme (`0034_personel-kart.sql`).
+
 ## Kaldırılan bölümler (müşteri isteği, 2026-12-16)
 
 Cihaz kiralama, santral ve partner firmalar `lib/features.ts` anahtarlarıyla kapatıldı: menü, sekme, yetki listesi, ekranlardaki alanlar ve sütunlar gizli; adreslerine gidilirse ana sayfaya döner (API 404). Kod ve veritabanı tabloları yerinde duruyor, anahtar `true` yapılınca geri gelir. SMS (müşteri portalı doğrulama kodu, otomatik SMS) santralden ayrılıp kendi "SMS" menüsüne taşındı; adresler `/santral/sms/...` olarak kaldı. Eski partner kayıtları kendi işimiz gibi görünür; grup kapsamlı fiyat listesi düzenlenince kapsamı düşer. Cihaz takibinde "Önümüzdeki dönem" seçeneklerine 1 yıl ve 2 yıl, garanti süresine 1/2/3 yıl hazır seçenekleri eklendi.

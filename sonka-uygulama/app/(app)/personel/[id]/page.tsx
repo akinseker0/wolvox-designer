@@ -8,9 +8,20 @@ import { ACCRUAL_TYPES, balances, fullName, hrTabs, LEAVE_TYPES, leaveStatus, MO
 import { PageHead, Card, SubTabs, Stat, Table, Empty } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { Attachments } from "@/components/attachments";
-import { addAsset, addLeave, addMovement, addSalary, deleteAsset, deleteEmployee, deleteLeave, deleteMovement, deleteSalary, returnAsset } from "@/app/actions/hr";
+import { addAsset, addLeave, addMovement, addSalary, deleteAsset, deleteEmployee, deleteLeave, deleteMovement, deleteSalary, returnAsset, setEmployeePhoto } from "@/app/actions/hr";
 import { EmployeeForm } from "../form";
 import { employeeFormRefs } from "../refs";
+import { EDUCATION_LEVELS, EMPLOYMENT_TYPES } from "@/lib/hrLabels";
+
+/** Kıdem: işe girişten bugüne (ya da çıkışa) yıl ve ay */
+function tenure(from: Date, to: Date | null): string {
+  const end = to ?? new Date();
+  let m = (end.getFullYear() - from.getFullYear()) * 12 + end.getMonth() - from.getMonth();
+  if (end.getDate() < from.getDate()) m--;
+  if (m < 0) return "—";
+  const y = Math.floor(m / 12), r = m % 12;
+  return [y ? `${y} yıl` : "", r ? `${r} ay` : "", !y && !r ? "1 aydan az" : ""].filter(Boolean).join(" ");
+}
 
 /** [MÜŞTERİ 13] Personel kartı: bilgiler, maaş, personel carisi (avans, prim, masraf, mesai, ödeme), hakedişler, izin, zimmet, özlük belgeleri */
 export default async function PersonelKart({ params }: { params: Promise<{ id: string }> }) {
@@ -54,6 +65,17 @@ export default async function PersonelKart({ params }: { params: Promise<{ id: s
       </div>
 
       <Card title="Bilgiler">
+        <div className="inline" style={{ alignItems: "flex-start", gap: 14, marginBottom: 10, flexWrap: "wrap" }}>
+          {e.photoUrl ? <img src={e.photoUrl} alt={fullName(e)} style={{ width: 96, height: 96, objectFit: "cover", borderRadius: 8, border: "1px solid var(--border)" }} />
+            : <div className="muted small" style={{ width: 96, height: 96, borderRadius: 8, border: "1px dashed var(--border)", display: "grid", placeItems: "center", textAlign: "center" }}>Fotoğraf yok</div>}
+          {manage ? (
+            <div className="small">
+              <form action={setEmployeePhoto} className="inline"><input type="hidden" name="id" value={e.id} /><input type="file" name="file" accept="image/jpeg,image/png,image/webp,image/heic" required /><Submit className="sm">{e.photoUrl ? "Fotoğrafı değiştir" : "Fotoğraf ekle"}</Submit></form>
+              {e.photoUrl ? <form action={setEmployeePhoto} style={{ marginTop: 6 }}><input type="hidden" name="id" value={e.id} /><input type="hidden" name="remove" value="1" /><Submit className="sm danger" confirm="Fotoğraf kaldırılsın mı?">Fotoğrafı kaldır</Submit></form> : null}
+              <p className="muted" style={{ marginTop: 6 }}>JPG, PNG ya da WEBP; en çok 8 MB.</p>
+            </div>
+          ) : null}
+        </div>
         <div className="grid g3 small">
           <div>Cep: <b>{e.mobile ? showPhone(e.mobile) : "—"}</b></div>
           <div>Ev / sabit: <b>{e.phone ? showPhone(e.phone) : "—"}</b></div>
@@ -63,6 +85,16 @@ export default async function PersonelKart({ params }: { params: Promise<{ id: s
           <div>Giriş hesabı: {e.user ? <b>{e.user.name}</b> : "yok"}</div>
           <div>İşe giriş: <b>{e.startDate ? d(e.startDate) : "—"}</b></div>
           <div>İşten çıkış: <b>{e.endDate ? d(e.endDate) : "—"}</b></div>
+          <div>Çalışma şekli: <b>{e.employmentType ? EMPLOYMENT_TYPES[e.employmentType] ?? e.employmentType : "—"}</b></div>
+          <div>Öğrenim: <b>{e.educationLevel ? EDUCATION_LEVELS[e.educationLevel] ?? e.educationLevel : "—"}</b></div>
+          <div>Ehliyet: <b>{e.driverLicense ?? "—"}</b></div>
+          {e.startDate ? <div>Kıdem: <b>{tenure(e.startDate, e.endDate)}</b></div> : null}
+          {manage ? <>
+            <div>T.C. kimlik no: <b>{e.tcNo ?? "—"}</b></div>
+            <div>Doğum: <b>{e.birthDate ? d(e.birthDate) : "—"}</b>{e.birthPlace ? ` · ${e.birthPlace}` : ""}</div>
+            <div>SGK sicil no: <b>{e.sgkNo ?? "—"}</b></div>
+            <div>Kan grubu: <b>{e.bloodType ?? "—"}</b></div>
+          </> : null}
           {money || manage ? <div>Banka: <b>{[e.bankName, e.iban].filter(Boolean).join(" · ") || "—"}</b></div> : null}
           {e.note ? <div>Not: {e.note}</div> : null}
         </div>

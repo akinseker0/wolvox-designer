@@ -636,3 +636,7 @@ body.skin-RENKLI .btn.primary:hover, body.skin-RENKLI button.primary:hover { fil
 .cd-line { display: grid; grid-template-columns: 1fr 80px 100px 90px auto; gap: 6px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line-2); }
 @media (max-width: 700px) { .cd-line { grid-template-columns: 1fr 1fr 1fr; } .cd-line > :first-child { grid-column: 1 / -1; } }
 .cd-q { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; padding: 8px 0; border-bottom: 1px solid var(--line-2); flex-wrap: wrap; }
+/* Açılır menüde ara başlık (Muhasebe, Stok gibi uzun menülerde) */
+.sub .sub-head { font-size: 10.5px; font-weight: 600; letter-spacing: .4px; text-transform: uppercase; color: var(--faint); padding: 8px 8px 2px; }
+.sub .sub-head:first-child { padding-top: 2px; }
+body.skin-RENKLI .sub .sub-head { color: rgba(224, 241, 255, .55); }

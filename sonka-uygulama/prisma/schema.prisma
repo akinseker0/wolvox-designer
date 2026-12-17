@@ -2887,6 +2887,16 @@ model Employee {
   endDate         DateTime? // işten çıkış
   bankName        String?
   iban            String?
+  // 2026-12-17 revizesi: personel fotoğrafı ve özlük bilgileri. Kimlik ve sağlık bilgisi yalnız hr.manage yetkisiyle görünür / değişir.
+  photoUrl        String? // /api/dosya/personel-foto/<ad>
+  tcNo            String? // T.C. kimlik no
+  birthDate       DateTime?
+  birthPlace      String?
+  sgkNo           String? // SGK sicil no
+  bloodType       String? // kan grubu (acil durum için)
+  educationLevel  String? // İLK, ORTA, LISE, ONLISANS, LISANS, YUKSEK
+  driverLicense   String? // ehliyet sınıfı (ör. B, C)
+  employmentType  String? // TAM, YARI, STAJ, SOZLESMELI
   annualLeaveDays Decimal            @default(14) @db.Decimal(5, 1) // yıllık izin hakkı (gün, elle)
   leaveCarryOver  Decimal            @default(0) @db.Decimal(5, 1) // önceki yıllardan devreden izin
   note            String?

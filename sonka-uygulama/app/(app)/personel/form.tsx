@@ -1,11 +1,13 @@
 import { isoDate, n } from "@/lib/format";
 import { Submit } from "@/components/client";
 import { saveEmployee } from "@/app/actions/hr";
+import { BLOOD_TYPES, EDUCATION_LEVELS, EMPLOYMENT_TYPES } from "@/lib/hrLabels";
 
 type E = {
   id: string; code: string | null; firstName: string; lastName: string; userId: string | null; departmentId: string | null; title: string | null; branchId: string | null;
   phone: string | null; mobile: string | null; email: string | null; address: string | null; emergencyName: string | null; emergencyPhone: string | null;
-  startDate: Date | null; endDate: Date | null; bankName: string | null; iban: string | null; annualLeaveDays: unknown; leaveCarryOver: unknown; note: string | null; active: boolean;
+  startDate: Date | null; endDate: Date | null; tcNo: string | null; birthDate: Date | null; birthPlace: string | null; sgkNo: string | null; bloodType: string | null;
+  educationLevel: string | null; driverLicense: string | null; employmentType: string | null; bankName: string | null; iban: string | null; annualLeaveDays: unknown; leaveCarryOver: unknown; note: string | null; active: boolean;
 };
 
 /** [MÜŞTERİ 13a.1-6] Personel kartı formu (yeni ve düzenle) */
@@ -28,6 +30,15 @@ export function EmployeeForm({ e, departments, users, branches, money = false }:
       <label className="f">Acil durum telefonu<input name="emergencyPhone" type="tel" defaultValue={e?.emergencyPhone ?? ""} /></label>
       <label className="f">İşe giriş tarihi<input name="startDate" type="date" defaultValue={isoDate(e?.startDate)} /></label>
       <label className="f">İşten çıkış tarihi<input name="endDate" type="date" defaultValue={isoDate(e?.endDate)} /></label>
+      <label className="f">Çalışma şekli<select name="employmentType" defaultValue={e?.employmentType ?? ""}><option value="">—</option>{Object.entries(EMPLOYMENT_TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+      <label className="f">Öğrenim durumu<select name="educationLevel" defaultValue={e?.educationLevel ?? ""}><option value="">—</option>{Object.entries(EDUCATION_LEVELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+      <label className="f">Ehliyet sınıfı<input name="driverLicense" maxLength={20} defaultValue={e?.driverLicense ?? ""} placeholder="Örn. B" /></label>
+      <p className="small muted wide" style={{ marginBottom: 0 }}><b>Kimlik ve özlük bilgileri</b> · yalnız personel yönetimi yetkisi olanlar görür.</p>
+      <label className="f">T.C. kimlik no<input name="tcNo" inputMode="numeric" maxLength={11} pattern="\d{11}" defaultValue={e?.tcNo ?? ""} /></label>
+      <label className="f">Doğum tarihi<input name="birthDate" type="date" defaultValue={isoDate(e?.birthDate)} /></label>
+      <label className="f">Doğum yeri<input name="birthPlace" maxLength={60} defaultValue={e?.birthPlace ?? ""} /></label>
+      <label className="f">SGK sicil no<input name="sgkNo" maxLength={30} defaultValue={e?.sgkNo ?? ""} /></label>
+      <label className="f">Kan grubu<select name="bloodType" defaultValue={e?.bloodType ?? ""}><option value="">—</option>{BLOOD_TYPES.map((b) => <option key={b} value={b}>{b}</option>)}</select></label>
       {money ? <>
         <label className="f">Banka<input name="bankName" maxLength={80} defaultValue={e?.bankName ?? ""} /></label>
         <label className="f">IBAN<input name="iban" maxLength={34} defaultValue={e?.iban ?? ""} placeholder="TR.." /></label>

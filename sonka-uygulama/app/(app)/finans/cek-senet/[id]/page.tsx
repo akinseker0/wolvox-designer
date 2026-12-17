@@ -14,7 +14,7 @@ import { CekSenetNav, statusBadge } from "../nav";
 const HINT: Partial<Record<MoveKind, string>> = {
   TAHSIL_KASA: "Kalan tutar kasaya giriş olarak yazılır.",
   TAKAS: "Para hareketi yazılmaz; tahsil edilince bankaya giriş yazılır.",
-  KREDI: "Banka kullandırdığı krediye karşılık evrakı teminat olarak tutar; para hareketi yazılmaz. Vadesinde banka tahsil eder ya da evrakı iade eder. Kredinin kendisi Finans > Krediler'de izlenir.",
+  KREDI: "Banka kullandırdığı krediye karşılık evrakı teminat olarak tutar; para hareketi yazılmaz. Vadesinde banka tahsil eder ya da evrakı iade eder. Kredinin kendisi Muhasebe > Krediler'de izlenir.",
   CIRO: "Evrak satıcıya verilir; satıcının carisine borç yazılır (ona olan borcumuz düşer).",
   MUSTERIYE_IADE: "Evrak müşteriye geri verilir; müşterinin carisine borç yazılır. Karşılıksız çekte de bu kullanılır.",
   KISMI: "Kısmi ödeme kasaya / bankaya yazılır; kalan sıfırlanınca evrak kapanır.",

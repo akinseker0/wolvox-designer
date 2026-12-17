@@ -12,7 +12,7 @@ const ACTION: Record<AuditAction, [string, string]> = {
 const TYPE: Record<string, string> = {
   Setting: "Ayar", BankAccount: "Banka hesabı", Earning: "Hakediş / prim", WorkOrder: "İş emri", WorkOrderPhoto: "İş emri fotoğrafı", CashMovement: "Kasa hareketi",
   CashPeriod: "Kasa dönemi", Customer: "Müşteri", CustomerAddress: "Müşteri adresi", CustomerDevice: "Müşteri cihazı", CustomerNote: "Müşteri notu", User: "Kullanıcı",
-  Product: "Ürün", Service: "Hizmet", StockLevel: "Stok bakiyesi", StockMovement: "Stok hareketi", Branch: "Şube", Task: "Görev", MaintenanceReminder: "Periyodik bakım",
+  Product: "Ürün", Service: "Hizmet", StockLevel: "Stok bakiyesi", StockMovement: "Stok hareketi", Branch: "Şube", Task: "Görev", MaintenanceReminder: "Bakım hatırlatması",
   LedgerItem: "Gelir / gider", Payment: "Tahsilat", Warehouse: "Depo", ExchangeRate: "Dolar kuru", Partner: "Partner", PartnerSettlement: "Partner ödeşmesi",
   PartnerLoan: "Partner ödünç", Role: "Rol", PosDevice: "POS cihazı", IntegrationSetting: "Entegrasyon", Backup: "Yedek", Invoice: "Fatura", LeadList: "Müşteri adayı listesi",
   PaymentLink: "Ödeme bağlantısı", PbxSetting: "Santral ayarı", Call: "Santral araması", Project: "Proje", ProjectCollection: "Proje tahsilatı", ProjectItem: "Proje kalemi", Quote: "Teklif", RentalContract: "Kira sözleşmesi",

@@ -47,7 +47,7 @@ export default async function Sozlesme({ params }: { params: Promise<{ id: strin
               <Submit className="primary">Bakım işi aç</Submit>
             </form>
           )}
-          {k.reminders.length ? <p className="small muted" style={{ marginTop: 8 }}>Periyodik bakım listesinde {d(k.reminders[0].dueDate)} tarihli hatırlatma var.</p> : null}
+          {k.reminders.length ? <p className="small muted" style={{ marginTop: 8 }}>Bakım hatırlatmalarında {d(k.reminders[0].dueDate)} tarihli hatırlatma var.</p> : null}
           <h3 style={{ marginTop: 12 }}>İşler</h3>
           {k.workOrders.length === 0 ? <Empty>Bu sözleşmeden iş açılmadı.</Empty> : (
             <Table head={["İş", "Plan", "Bitiş", "Teknisyen", "Durum"]}>

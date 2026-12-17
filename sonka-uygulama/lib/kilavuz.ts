@@ -1,7 +1,7 @@
 // Kılavuz metinleri (17-musteri-portali-kilavuz.md): konu listesi, arama, konu sayfaları.
 // perms: biri yeterli, boş = herkes. routes: bu konunun anlattığı sayfaların yol önekleri (kitap simgesi ?sayfa= ile eşler).
 // Satır biçimi: "- " madde, "1. " adım, gerisi paragraf.
-import { routeOff } from "./features";
+import { FEATURES, routeOff } from "./features";
 export type GuideSection = { id: string; title: string; text: string[] };
 export type GuideTopic = { slug: string; title: string; summary: string; perms: string[]; routes: string[]; sections: GuideSection[] };
 
@@ -121,7 +121,7 @@ export const GUIDE: GuideTopic[] = [
       { id: "imza", title: "Müşteri imzası ve servis formu", text: [
         "İş ekranındaki 'Müşteri imzası' kutusunda müşteri parmağıyla ya da fareyle imzalar, adı yazılır. İmza servis formunda ve PDF'te çıkar; yanlışsa silinip yeniden alınabilir.",
         "'Servis formunu paylaş' kutusundan PDF indirilir ya da müşteriye WhatsApp ile 30 gün geçerli bir bağlantı gönderilir. Gönderimler kutunun altında listelenir.",
-        "Kalemler türüne göre (parça, işçilik, ulaşım, diğer) ara toplamla gösterilir. Hizmetin türü Ürünler > Hizmetler'de seçilir; hazır 'İşçilik' ve 'Ulaşım' hizmetleri vardır.",
+        "Kalemler türüne göre (parça, işçilik, ulaşım, diğer) ara toplamla gösterilir. Hizmetin türü Stok > Hizmetler'de seçilir; hazır 'İşçilik' ve 'Ulaşım' hizmetleri vardır.",
         "Garantili: kalemin yanındaki düğmeyle kalem garanti kapsamına alınır, müşteriye 0 TL yazılır, liste fiyatı saklanır; maliyeti Kâr / Zarar'da gider olarak düşülür.",
         "İş başına en çok fotoğraf sayısı (önce / sonra) Ayarlar > Genel'den değiştirilir.",
       ] },
@@ -137,7 +137,7 @@ export const GUIDE: GuideTopic[] = [
         "Yapıldı durumundaki işte hizmet satırları, satıcı primi ve partner işinde partner payı yazılır; iş Tamamlanan olur. Hizmette bakım periyodu varsa müşteriye bakım hatırlatması açılır.",
       ] },
       { id: "tahsilat", title: "Tahsilat ve ödeme sözü", text: [
-        "Nakit kasaya, kart POS'un bankasına, havale seçilen bankaya yazılır. Borcu olan işte ödeme sözü tarihi girilebilir; online tahsilat açıksa ödeme linki gönderilebilir.",
+        "Nakit kasaya, kart POS'un bankasına, havale seçilen bankaya yazılır. Borcu olan işte ödeme sözü tarihi girilebilir; " + (FEATURES.sanalPos ? "online tahsilat açıksa ödeme linki gönderilebilir." : "banka dekontları elle girilir."),
       ] },
       { id: "atolye", title: "Atölye servisi ve dış servis", text: [
         "Cihaz servise getirildiyse iş emrinin Atölye servisi bölümünden geliş tarihi, getiren kişi, müşterinin bildirdiği arıza, ek parçalar ve garanti kaydedilir; servis formunda da görünür.",
@@ -183,7 +183,7 @@ export const GUIDE: GuideTopic[] = [
         "E-posta gönderimi için e-posta entegrasyonu gerekir; tanımlı değilse gönderilmez ve kayıt düşülür.",
       ] },
       { id: "fiyat-listesi", title: "Fiyat listeleri", text: [
-        "Ürünler > Fiyat listeleri. Liste genel, bir müşteri grubuna (partnere), müşteriye atanabilir ya da tek bir müşteriye özel olabilir. Başlangıç ve bitiş tarihi verilebilir.",
+        "Stok > Fiyat listeleri. Liste genel, bir müşteri grubuna (partnere), müşteriye atanabilir ya da tek bir müşteriye özel olabilir. Başlangıç ve bitiş tarihi verilebilir.",
         "Toplu doldur: kategori seçip ürün kartı fiyatına yüzde artış ya da indirim uygulanır.",
         "Öncelik: müşteriye özel liste, müşteriye atanan liste, grup listesi, genel liste, ürün kartı.",
       ] },
@@ -329,17 +329,17 @@ export const GUIDE: GuideTopic[] = [
     ],
   },
   {
-    slug: "periyodik-bakim", title: "Periyodik bakım", summary: "Bakım hatırlatmaları, bakım sözleşmeleri, arama ve iş emrine çevirme", perms: ["maintenance.manage"], routes: ["/periyodik-bakim", "/periyodik-bakim/sozlesmeler"],
+    slug: "periyodik-bakim", title: "Teknik servis ve bakım", summary: "Bakım hatırlatmaları, bakım sözleşmeleri, arama ve iş emrine çevirme", perms: ["maintenance.manage"], routes: ["/periyodik-bakim", "/periyodik-bakim/sozlesmeler"],
     sections: [
       { id: "liste", title: "Bakım listesi", text: [
-        "Periyodik Bakım sayfasında gelen ve geçmiş bakımlar listelenir. Satırda tarihi değiştirebilir, WhatsApp bakım mesajı gönderebilirsiniz.",
+        "Teknik Servis ve Bakım sayfasında gelen ve geçmiş bakımlar listelenir. Satırda tarihi değiştirebilir, WhatsApp bakım mesajı gönderebilirsiniz.",
       ] },
       { id: "islem", title: "Bakımı sonuçlandırma", text: [
         "Müşteri kartındaki bakım kutusundan görüşme notu, \"Tekrar ara\" görevi, iş emrine dönüştürme (iş Merkez'e düşer) ya da kapatma yapılır.",
         "Listeye SMS ile her numaraya bir mesaj gider.",
       ] },
       { id: "sozlesme", title: "Bakım sözleşmeleri", text: [
-        "Periyodik Bakım > Bakım sözleşmeleri > Yeni: müşteri, başlangıç ve bitiş, bakım periyodu (ay), sözleşme bedeli, hizmet, sorumlu ve teknisyen, adres ve kapsadığı cihazlar girilir. Numara BS ile başlar.",
+        "Teknik Servis ve Bakım > Bakım sözleşmeleri > Yeni: müşteri, başlangıç ve bitiş, bakım periyodu (ay), sözleşme bedeli, hizmet, sorumlu ve teknisyen, adres ve kapsadığı cihazlar girilir. Numara BS ile başlar.",
         "Sözleşme bedeli başlangıç tarihinde müşterinin carisine borç yazılır; iptal edilirse cari hareketi kalkar.",
         "Sözleşme, sonraki bakım tarihi için bakım hatırlatması açar. 'Bakım işi aç' ile iş emri açılır (açık işi varken ikincisi açılmaz). İş bitince sonraki bakım tarihi periyot kadar ilerler, bitiş tarihini geçerse durur.",
         "Durum: aktif, askıda, bitti, iptal (iptal için neden yazılır). İş açılmamış sözleşme silinebilir. Müşteri kartında Bakım sözleşmeleri kutusunda listelenir.",
@@ -404,12 +404,12 @@ export const GUIDE: GuideTopic[] = [
         "e-Fatura bağlantısı henüz kurulmadı; test ortamında kesim yalnız taklit edilir.",
       ] },
       { id: "alis", title: "Alış ve masraf faturaları", text: [
-        "Tedarikçiden gelen alış, alış iade ve masraf faturaları Fatura > Alış / masraf sekmesinden elle girilir. Önce cari seçilir, sonra satırlar yazılır ve taslak kaydedilir.",
+        "Tedarikçiden gelen alış, alış iade ve masraf faturaları Muhasebe > Alış faturaları sayfasından elle girilir. Önce cari seçilir, sonra satırlar yazılır ve taslak kaydedilir.",
         "\"İşle\" ile belge no Ayarlar > Belge numaraları'ndaki AF / AI / MF sayacından verilir. Alış faturası stoklu ürünleri seçilen depoya sokar ve carinin hesabına alacak yazar; alış iade depodan çıkarır ve borç yazar; masraf faturası stoğa dokunmaz.",
         "Alış faturasında isterseniz ürün kartındaki alış fiyatı faturadaki indirimli fiyatla güncellenir. İptal, stok hareketlerini ters kayıtla geri alır ve cari satırını siler.",
       ] },
       { id: "satinalma", title: "Satın alma siparişi", text: [
-        "Fatura > Satın alma siparişleri > Yeni: tedarikçi, depo, teslim tarihi, isterseniz proje ve satırlar (KDV hariç birim fiyat) girilir; SAS sayacından numara alır. Sipariş stoğa ve cariye dokunmaz.",
+        "Muhasebe > Satın alma siparişleri > Yeni: tedarikçi, depo, teslim tarihi, isterseniz proje ve satırlar (KDV hariç birim fiyat) girilir; SAS sayacından numara alır. Sipariş stoğa ve cariye dokunmaz.",
         "Gelen mal için sipariş sayfasında \"Gelen malın alış faturası\" açılır; faturada kalan miktarlar gelir. Fatura işlenince siparişin teslim alınan miktarı artar, durum Kısmi ya da Tamamlandı olur; fatura iptal edilirse geri düşer.",
         "Hiç mal gelmemiş sipariş düzenlenebilir ya da iptal edilebilir; kısmen gelmiş sipariş \"Kapat\" ile kalanı beklemeden tamamlanır.",
       ] },
@@ -421,21 +421,23 @@ export const GUIDE: GuideTopic[] = [
     ],
   },
   {
-    slug: "finans", title: "Finans", summary: "Kasalar, alacaklar, hakedişler, gelir / gider ve online tahsilat", perms: ["finance.summary", "finance.allCash", "finance.ownCash", "finance.receivables", "finance.reports", "finance.incomeExpense", "earnings.all", "earnings.own"], routes: ["/finans"],
+    slug: "finans", title: "Muhasebe", summary: "Kasalar, alacaklar, faturalar, çek / senet, gelir / gider", perms: ["finance.summary", "finance.allCash", "finance.ownCash", "finance.receivables", "finance.reports", "finance.incomeExpense", "earnings.all", "earnings.own"], routes: ["/finans"],
     sections: [
       { id: "kasa", title: "Kasalar", text: [
         "Para her zaman bir kasa hareketiyle değişir; bakiye hareketlerin toplamıdır. Kasalar sayfasında dönem seçip hareketleri görür, kasalar arasında transfer yaparsınız.",
         "Teknisyen kasası \"Merkeze teslim\" ile boşaltılır. Kasa kapatma geri alınabilir.",
       ] },
       { id: "alacak", title: "Alacaklar", text: [
-        "Müşteri ve iş bazında borçlar listelenir. Buradan tahsil edebilir, ödeme sözü girebilir, WhatsApp hatırlatması ya da ödeme linki gönderebilirsiniz.",
+        "Müşteri ve iş bazında borçlar listelenir. Buradan tahsil edebilir, ödeme sözü girebilir, WhatsApp hatırlatması" + (FEATURES.sanalPos ? " ya da ödeme linki" : "") + " gönderebilirsiniz.",
       ] },
       { id: "hakedis", title: "Hakedişler", text: [
         "Ay, durum ve personele göre süzülür. Toplu ödeme yalnız ekranda listelenen bekleyen hakedişleri öder.",
       ] },
-      { id: "online", title: "Online tahsilat", text: [
+      ...(FEATURES.sanalPos ? [{ id: "online", title: "Online tahsilat", text: [
         "Ödeme sağlayıcısı açıksa ödeme linki oluşturulur; kopyalanabilir, SMS ya da WhatsApp ile gönderilebilir. Müşteri linkte tutarı görüp kartla öder.",
-      ] },
+      ] }] : [{ id: "dekont", title: "Banka dekontları", text: [
+        "Banka ve sanal POS bağlantısı yoktur. Havale / EFT dekontu tahsilatta \"Havale\" seçilip banka hesabıyla elle girilir; diğer banka hareketleri Kasalar sayfasındaki banka fişiyle ya da internet şubesinden alınan ekstrenin aktarımıyla yazılır.",
+      ] }]),
       { id: "gelirgider", title: "Gelir / gider", text: [
         "Kira, elektrik, yakıt, maaş gibi iş dışı giderler ve kira, faiz gibi diğer gelirler aylık listeye girilir. Kategori seçilmezse kalem adından tahmin edilir (örn. \"Ofis kirası\" Kira'ya düşer).",
         "Her kalemde harcama tarihi, masraf merkezi, proje, şube, personel ve gider için araç seçilebilir. \"Her ay tekrarlanır\" kalemler ay başında yeni aya kendiliğinden açılır (Kategoriler sayfasından kapatılabilir) ya da \"Bu aya aktar\" ile elle aktarılır.",
@@ -534,7 +536,7 @@ export const GUIDE: GuideTopic[] = [
         "Banka hesapları ve POS cihazları burada tanımlanır. Kartla tahsilat POS'un bağlı olduğu bankaya yazılır.",
       ] },
       { id: "entegrasyon", title: "Entegrasyonlar", text: [
-        "SMS sağlayıcıları, online tahsilat, e-posta ve Google Haritalar Entegrasyonlar sayfasından açılır. Şifre ve anahtar alanları kaydedildikten sonra gösterilmez; değiştirmek için yeniden yazın.",
+        "SMS sağlayıcıları, e-Fatura, e-posta ve Google Haritalar Entegrasyonlar sayfasından açılır. Şifre ve anahtar alanları kaydedildikten sonra gösterilmez; değiştirmek için yeniden yazın.",
         "Google Haritalar açıksa adres formlarında Google adres önerisi çıkar; harita görünümü OpenStreetMap olarak kalır.",
       ] },
     ],

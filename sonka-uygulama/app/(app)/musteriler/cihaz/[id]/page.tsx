@@ -155,7 +155,7 @@ export default async function CihazKarti({ params }: { params: Promise<{ id: str
         <div>
           <Card title="Bakım hatırlatmaları">
             {dv.reminders.length === 0 ? <Empty>Açık hatırlatma yok.</Empty> : dv.reminders.map((r) => (
-              <div key={r.id} className="small">{d(r.dueDate)} · {r.note ?? "Periyodik bakım"} · <Link href="/periyodik-bakim">Periyodik bakım</Link></div>
+              <div key={r.id} className="small">{d(r.dueDate)} · {r.note ?? "Periyodik bakım"} · <Link href="/periyodik-bakim">Teknik servis ve bakım</Link></div>
             ))}
           </Card>
           <Card title="Bakım sözleşmeleri">

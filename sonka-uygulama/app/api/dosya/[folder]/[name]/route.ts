@@ -15,9 +15,10 @@ const OPEN_FOLDERS = new Set(["logo", "urun"]);
 const FOLDER_VIEW: Record<string, string[]> = {
   ...Object.fromEntries(Object.values(ATTACH).filter((a) => a.folder !== "urun").map((a) => [a.folder, a.view])),
   irsaliye: ["waybills.manage", "waybills.cancel", "shipments.view", "shipments.manage"],
+  "personel-foto": ["hr.view", "hr.manage", "hr.salary"],
 };
 // Kişisel / mali belgeler tarayıcıda saklanmaz
-const NO_STORE = new Set(["personel", "cari", "cek", "gider", "banka", "imza"]);
+const NO_STORE = new Set(["personel", "personel-foto", "cari", "cek", "gider", "banka", "imza"]);
 
 /** İş emri fotoğrafı, imzası ya da eki: yalnız o işi görebilen kullanıcıya. */
 async function workOrderAllowed(u: CurrentUser, url: string, folder: string) {

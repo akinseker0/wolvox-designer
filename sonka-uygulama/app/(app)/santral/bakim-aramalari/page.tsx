@@ -87,7 +87,7 @@ export default async function BakimAramalari({ searchParams }: { searchParams: P
           </Table>
         )}
       </Card>
-      {can(u, "maintenance.manage") ? <p className="small muted">Tüm hatırlatmalar: <Link href="/periyodik-bakim">Periyodik bakım</Link> · bugün {isoDate(today)}</p> : null}
+      {can(u, "maintenance.manage") ? <p className="small muted">Tüm hatırlatmalar: <Link href="/periyodik-bakim">Teknik servis ve bakım</Link> · bugün {isoDate(today)}</p> : null}
     </>
   );
 }

@@ -22,8 +22,8 @@ export default async function Sozlesmeler({ searchParams }: { searchParams: Prom
   const nm = (id: string | null) => users.find((x) => x.id === id)?.name ?? "—";
   return (
     <>
-      <PageHead title="Bakım sözleşmeleri" sub="Sözleşme bedeli başlangıç tarihinde müşterinin carisine borç yazılır; sonraki bakım tarihi Periyodik bakım listesine düşer.">
-        <Link className="btn" href="/periyodik-bakim">Periyodik bakım</Link>
+      <PageHead title="Bakım sözleşmeleri" sub="Sözleşme bedeli başlangıç tarihinde müşterinin carisine borç yazılır; sonraki bakım tarihi Teknik servis ve bakım listesine düşer.">
+        <Link className="btn" href="/periyodik-bakim">Bakım hatırlatmaları</Link>
         <Link className="btn primary" href="/periyodik-bakim/sozlesmeler/yeni">Yeni sözleşme</Link>
       </PageHead>
       <form className="inline" method="get" style={{ marginBottom: 10 }}>
