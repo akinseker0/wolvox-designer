@@ -9,8 +9,10 @@ import { UserError } from "./action";
 
 type Tx = Prisma.TransactionClient;
 
-export const LISTS: Record<string, { title: string; statuses: WorkOrderStatus[] | null; late?: boolean }> = {
+export const LISTS: Record<string, { title: string; statuses: WorkOrderStatus[] | null; late?: boolean; acil?: boolean }> = {
   tum: { title: "Tüm iş emirleri", statuses: null },
+  // [Müşteri isteği, 2026-12-17] Acil işaretli açık işler tek yerde
+  acil: { title: "Acil işler", statuses: ["CENTER", "ASSIGNED", "POSTPONED"], acil: true },
   merkez: { title: "Merkez", statuses: ["CENTER"] },
   geciken: { title: "Geciken", statuses: ["CENTER", "ASSIGNED", "POSTPONED"], late: true },
   atanan: { title: "Atanan", statuses: ["ASSIGNED"] },

@@ -13,7 +13,7 @@ export async function GET(req: NextRequest) {
   const sp = Object.fromEntries(req.nextUrl.searchParams.entries());
   const list = LISTS[sp.liste ?? "tum"] ?? LISTS.tum;
   const rows = await db.workOrder.findMany({
-    where: { AND: [visibleWhere(u), filterWhere(sp), list.statuses ? { status: { in: list.statuses } } : {}, list.late ? lateWhere() : {}] },
+    where: { AND: [visibleWhere(u), filterWhere(sp), list.statuses ? { status: { in: list.statuses } } : {}, list.late ? lateWhere() : {}, list.acil ? { priority: "ACIL" as const } : {}] },
     orderBy: { createdAt: "desc" }, take: 20000,
     include: { customer: true, service: true, address: true, technician: true, partner: true, payments: { where: { reversedAt: null, method: { not: "OPEN" } } } },
   });

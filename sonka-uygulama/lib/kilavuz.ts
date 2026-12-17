@@ -114,6 +114,7 @@ export const GUIDE: GuideTopic[] = [
       ] },
       { id: "servis", title: "Talep türü, öncelik, randevu ve garanti", text: [
         "Yeni iş emrinde talep türü (servis talebi, arıza, şikâyet, bakım, kurulum), öncelik (formun en üstünde Normal / Acil; Acil seçilince kırmızı olur), randevu başlangıcı ve bitiş saati, bakım sözleşmesi ve garanti girilir. Randevu girilirse planlanan gün randevunun günü olur.",
+        "Acil işler İş Emirleri > Acil işler sekmesinde toplanır; ana sayfadaki \"Acil işler\" kutusu da tarihine bakmadan tüm acil işleri gösterir. Açık bir iş listede, ana sayfadaki iş listelerinde ya da iş sayfasında \"Acil yap\" ile acil yapılır, \"Acil değil\" ile geri alınır.",
         "Cihaz seçilince garantisi devam ediyorsa yanında 'garantili' yazar. Müşteri kartından ya da cihaz kartından 'Arıza kaydı aç' / 'Bakım işi aç' ile cihaz ve tür dolu gelir.",
         "İş Emirleri > Geciken: planlanan günü ya da randevusu geçmiş, açık işler.",
         "İş ekranında 'İşe başla' başlama saatini yazar; iş bitince süre görünür. 'Tespit' kutusuna arızanın teşhisi yazılır, servis formunda çıkar.",

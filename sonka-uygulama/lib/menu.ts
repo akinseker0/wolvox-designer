@@ -31,7 +31,7 @@ export const MENU: MenuItem[] = [
 const CHILDREN: Record<string, MenuChild[]> = {
   customers: [{ label: "Müşteriler", href: "/musteriler/sorgula", perms: ["customers.view"] }, { label: "Müşteri haritası", href: "/musteriler/harita", perms: ["customers.view"] }, { label: "Cihaz ve garanti takibi", href: "/musteriler/cihazlar", perms: ["customers.view"] }, { label: "Potansiyel müşteriler", href: "/musteriler/potansiyel", perms: ["leads.callOwn", "leads.manage"] }, { label: "Yeni müşteri", href: "/musteriler/yeni", perms: ["customers.edit"] }],
   workorders: [
-    { label: "Tümü", href: "/is-emirleri/tum" }, { label: "Merkez", href: "/is-emirleri/merkez" }, { label: "Atanan", href: "/is-emirleri/atanan" },
+    { label: "Tümü", href: "/is-emirleri/tum" }, { label: "Acil işler", href: "/is-emirleri/acil" }, { label: "Merkez", href: "/is-emirleri/merkez" }, { label: "Atanan", href: "/is-emirleri/atanan" },
     { label: "Yapıldı", href: "/is-emirleri/yapilan" }, { label: "Tamamlanan", href: "/is-emirleri/tamamlanan" }, { label: "Ertelenen", href: "/is-emirleri/ertelenen" }, { label: "Geciken", href: "/is-emirleri/geciken" }, { label: "İptal", href: "/is-emirleri/iptal" },
     { label: "Atölye / dış servis", href: "/is-emirleri/atolye", perms: ["workorders.viewAll"] },
   ],

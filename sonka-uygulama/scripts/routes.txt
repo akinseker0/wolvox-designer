@@ -303,6 +303,7 @@
 /periyodik-bakim/sozlesmeler/yeni?customerId=:customer
 /periyodik-bakim/sozlesmeler/yok
 /is-emirleri/geciken
+/is-emirleri/acil
 /is-emirleri/yeni?customerId=:customer&tur=ARIZA
 /musteriler/cihaz/yok
 

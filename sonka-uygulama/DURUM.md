@@ -237,6 +237,12 @@ Dönem İstanbul saatiyle bugünü içeren gün, hafta (Pazartesi–Pazar), ay y
 - Departmana bağlı başka iş yoktu (izin onayı, hakediş, görev ataması departman kullanmıyor).
 - **Denendi (tarayıcı):** personel listesi, yeni personel, izinler, rapor ve Excel, kılavuz, kart düzenleyip kaydetme; konsolda hata yok.
 
+### Acil işler tek yerde (müşteri isteği, 2026-12-17)
+- Müşteri: "bekleyen işlerde mesela acil olarak işaretle olsa acil işlerde görünebilse sonra çünkü acil işi bulamadım".
+- İş Emirleri menüsünde ve liste sekmelerinde **Acil işler** (`/is-emirleri/acil`): acil işaretli açık işler (merkez, atanan, ertelenen), planlanan tarihe göre sıralı, sayısıyla. Excel çıktısı da aynı süzgeci kullanır. Yeni alan yok; mevcut `priority = ACIL`.
+- Ana sayfadaki "Acil işler" kutusu artık dönemden bağımsız tüm açık acil işleri sayar (önce yalnız dönem sonuna kadar planlananları sayıyordu; ileri tarihli acil iş görünmüyordu). Kutunun listesindeki "Tümü" Acil işler sekmesine gider.
+- Ana sayfadaki iş listelerinde (Bekleyen işler, Acil işler, Yapılacak servisler…) açık işin Öncelik sütununda "Acil yap" / "Acil değil" düğmesi.
+
 ### Tablolarda kolonlar ortalı (müşteri isteği, 2026-12-17)
 - Müşteri: "tüm gridleride kolonları ortala". Ekrandaki tüm tablolarda başlıklar ve hücreler (tutarlar, düğmeler, rozetler dahil) ortalı; tek kural `app/globals.css` içinde (`.main :is(th, td)`).
 - Basılan belgeler (fatura ve teklif PDF'i, servis formu, satış fişi: `.qpdf`, `.sf`, `.fis`) ve Excel çıktıları değişmedi. Telefonda satır kartına dönen formlar (`table.stack`: fatura, alış faturası, satış satırları) ve yetki tablosu telefonda eski sola hizalı görünümünde.
