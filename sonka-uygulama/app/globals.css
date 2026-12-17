@@ -220,6 +220,12 @@ td.r { font-family: var(--font-mono); font-size: 13px; font-variant-numeric: tab
    Basılan belgeler (fatura / teklif PDF'i, servis formu, satış fişi) ve telefondaki kart görünümü eski hizasında kalır. */
 .main :is(th, td):not(:is(.qpdf, .sf, .fis) *) { text-align: center; }
 .main td:not(:is(.qpdf, .sf, .fis) *) .actions { justify-content: center; }
+/* Tablo satırında düzenleme: açılır liste içeriğine göre değil sütuna göre genişler, satır formu hücreyi doldurur;
+   böylece her satırda kutular aynı yerde başlar ve aynı boyda olur (genişliği elle verilmiş kutulara dokunulmaz). */
+.main td:not(:is(.qpdf, .sf, .fis) *) > form.inline:has(> :is(input:not([type=hidden]):not([type=checkbox]):not([type=radio]), select)) { display: flex; width: 100%; flex-wrap: nowrap; }
+.main td:not(:is(.qpdf, .sf, .fis) *) > form.inline > select:not([style*="width"]) { flex: 1 1 0; min-width: 140px; }
+.main td:not(:is(.qpdf, .sf, .fis) *) > form.inline > input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([style*="width"]) { flex: 1 1 0; min-width: 120px; }
+.main td:not(:is(.qpdf, .sf, .fis) *) > select:not([style*="width"]) { width: 100%; min-width: 120px; }
 .tbl-wrap { overflow-x: auto; margin: 0 -20px; border-top: 1px solid var(--line); }
 .card > .tbl-wrap:last-child { margin-bottom: -20px; border-radius: 0 0 var(--card-r) var(--card-r); }
 .tbl-foot { padding: 10px 16px; color: var(--muted); font-size: 12.5px; border-top: 1px solid var(--line-2); }
@@ -558,6 +564,8 @@ table[data-sort] > thead th[aria-sort="descending"]::after { content: " ▼"; fo
   table.stack td:empty, table:has(td form.inline :is(input:not([type=hidden]), select)) td:empty { display: none; }
   table.stack td input:not([type=checkbox]), table.stack td select, table:has(td form.inline :is(input:not([type=hidden]), select)) td input:not([type=checkbox]), table:has(td form.inline :is(input:not([type=hidden]), select)) td select { width: 100% !important; }
   table.stack td .qty { width: 100%; } table.stack td .qty input { flex: 1; width: auto !important; }
+  table:has(td form.inline :is(input:not([type=hidden]), select)) td form.inline { flex-wrap: wrap !important; }
+  table:has(td form.inline :is(input:not([type=hidden]), select)) td form.inline > :is(input:not([type=hidden]):not([type=checkbox]):not([type=radio]), select) { flex: 1 1 100% !important; min-width: 0 !important; }
   table.stack tbody tr:hover td, table:has(td form.inline :is(input:not([type=hidden]), select)) tbody tr:hover td { background: transparent; }
 }
 
