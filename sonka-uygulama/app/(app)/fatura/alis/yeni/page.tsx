@@ -12,6 +12,7 @@ import { invoiceFormRefs } from "@/lib/invoiceRead";
 import { fromWaybills } from "@/lib/waybill";
 import { fromPurchaseOrder } from "@/lib/purchaseOrder";
 import { ledgerCategories } from "@/lib/incomeExpense";
+import { supplierPrices } from "@/lib/pricing";
 
 export default async function YeniAlis({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   await requirePerm("purchase.manage");
@@ -59,6 +60,9 @@ export default async function YeniAlis({ searchParams }: { searchParams: Promise
     if (c) init = { docType: tur, customerId: c.id, customerName: c.name, supplierInvoiceNo: "", issuedAt: isoDate(new Date()), dueDate: "", note: "", lines: [], projectId: proj?.id ?? null, warehouseId: proj ? warehouses.find((w) => w.projectId === proj.id)?.id ?? null : null };
     else error = "Cari bulunamadı.";
   }
+  // [MÜŞTERİ REVİZE 2026-12-17] tedarikçinin geçerli fiyat listesindeki ürünler o fiyat ve iskontoyla eklenir
+  const sPrices = init && init.docType !== "MASRAF" ? await supplierPrices(init.customerId, refs.rates) : new Map();
+  const formProds = sPrices.size ? prods.map((p) => { const x = sPrices.get(p.id); return x ? { ...p, price: Math.round(x.price * 100) / 100, disc: x.disc, src: x.src } : p; }) : prods;
   const pickPath = "/fatura/alis/yeni";
   const keep = { tur, id: sp.id, proje: sp.proje };
   return (
@@ -77,7 +81,7 @@ export default async function YeniAlis({ searchParams }: { searchParams: Promise
       {init && (sp.degistir || sp.mq) ? (
         <Card title="Cariyi değiştir"><CustomerPick path={pickPath} q={sp.mq} keep={keep} /></Card>
       ) : null}
-      {init ? <PurchaseForm action={savePurchase} init={init} products={prods} warehouses={warehouses} refs={refs} categories={categories} changeHref={`${pickPath}?${new URLSearchParams(Object.entries({ ...keep, degistir: "1" }).filter(([, v]) => v) as [string, string][]).toString()}`} /> : null}
+      {init ? <PurchaseForm action={savePurchase} init={init} products={formProds} warehouses={warehouses} refs={refs} categories={categories} changeHref={`${pickPath}?${new URLSearchParams(Object.entries({ ...keep, degistir: "1" }).filter(([, v]) => v) as [string, string][]).toString()}`} /> : null}
     </>
   );
 }

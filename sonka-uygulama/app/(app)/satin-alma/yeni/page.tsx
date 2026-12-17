@@ -5,6 +5,8 @@ import { PageHead, Card, F } from "@/components/ui";
 import { CustomerPick } from "@/components/customer-pick";
 import { isoDate, n } from "@/lib/format";
 import { savePurchaseOrder } from "@/app/actions/purchaseOrders";
+import { supplierPrices } from "@/lib/pricing";
+import { allRates } from "@/lib/fx";
 import { WaybillForm, type WbItem, type WbLine } from "../../irsaliye/waybill-form";
 
 /** [MÜŞTERİ 11b.2] Yeni / düzenlenen satın alma siparişi. Fiyatlar KDV hariç; ürün seçilince son alış fiyatı gelir. */
@@ -20,7 +22,10 @@ export default async function YeniSatinAlma({ searchParams }: { searchParams: Pr
     db.warehouse.findMany({ where: { isActive: true }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
     db.project.findMany({ where: { OR: [{ status: "DEVAM" }, ...(sp.proje ?? prev?.projectId ? [{ id: (sp.proje ?? prev?.projectId)! }] : [])] }, select: { id: true, name: true, code: true }, orderBy: { startDate: "desc" } }),
   ]);
-  const items: WbItem[] = ps.map((p) => ({ id: p.id, name: p.name, code: p.code, unit: p.unit?.name ?? "adet", price: n(p.purchasePrice ?? 0), vatRate: p.vatRate, track: null }));
+  // [MÜŞTERİ REVİZE 2026-12-17] tedarikçinin geçerli fiyat listesindeki ürünler liste fiyatı ve iskontosuyla gelir (TL, KDV hariç)
+  const sPrices = c ? await supplierPrices(c.id, await allRates()) : new Map();
+  const items: WbItem[] = ps.map((p) => { const x = sPrices.get(p.id); return { id: p.id, name: p.name, code: p.code, unit: p.unit?.name ?? "adet", price: x ? Math.round(x.price * 100) / 100 : n(p.purchasePrice ?? 0), vatRate: p.vatRate, track: null, ...(x ? { disc: x.disc } : {}) }; });
+  const listNames = [...new Set([...sPrices.values()].map((x) => x.src))];
   const init: WbLine[] = prev ? prev.lines.map((l) => ({ productId: l.productId, name: l.name, quantity: n(l.quantity), unit: l.unit, unitPrice: n(l.unitPrice), vatRate: l.vatRate, discountPct: n(l.discountPct), serials: "" })) : [];
   const keep: Record<string, string> = { ...(sp.proje ? { proje: sp.proje } : {}), ...(sp.id ? { id: sp.id } : {}) };
   return (
@@ -35,6 +40,7 @@ export default async function YeniSatinAlma({ searchParams }: { searchParams: Pr
           {prev ? <input type="hidden" name="id" value={prev.id} /> : null}
           <input type="hidden" name="supplierId" value={c.id} />
           <Card title={`Tedarikçi · ${c.name}`}>
+            {listNames.length ? <p className="small muted">Fiyatlar tedarikçinin fiyat listesinden geliyor ({listNames.join(", ")}); listede olmayan ürünlerde son alış fiyatı gelir. Satırda değiştirilebilir.</p> : null}
             <p className="small"><Link href={`/satin-alma/yeni${Object.keys(keep).length ? `?${new URLSearchParams(keep)}` : ""}`}>Tedarikçiyi değiştir</Link></p>
             <div className="form-grid">
               <F label="Sipariş tarihi"><input type="date" name="date" required defaultValue={isoDate(prev?.date ?? new Date())} /></F>

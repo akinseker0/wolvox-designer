@@ -5,7 +5,7 @@ import { invCalc, fracText, type InvLine } from "@/lib/invoiceCalc";
 import type { InvoiceFormRefs } from "../invoice-form";
 
 type Line = InvLine;
-type P = { id: string; name: string; price: number; vatRate: number; trackMode?: string | null; unit2?: string | null; unit2Factor?: number | null };
+type P = { id: string; name: string; price: number; vatRate: number; trackMode?: string | null; unit2?: string | null; unit2Factor?: number | null; disc?: number; src?: string };
 export type PurchaseInit = { id?: string; docType: string; customerId: string; customerName: string; supplierInvoiceNo: string; issuedAt: string; dueDate: string; installmentCount?: number; installmentMonths?: number; note: string; warehouseId?: string | null; lines: Line[];
   currency?: string; fxRate?: number | null; discountPct?: number | null; discountAmount?: number | null; projectId?: string | null; costCenterId?: string | null; counterId?: string | null; expenseCategory?: string | null };
 
@@ -41,7 +41,7 @@ export function PurchaseForm({ action, init, products, warehouses, changeHref, r
   const addProduct = (id: string) => {
     const p = products.find((x) => x.id === id);
     if (!p) return;
-    setLines((r) => [...r.filter((x) => x.name || x.unitPrice), fix({ productId: p.id, name: p.name, quantity: 1, unitPrice: currency === "TRY" || !rate ? p.price : Math.round((p.price / rate) * 100) / 100, vatRate: p.vatRate, discountPct: 0 })]);
+    setLines((r) => [...r.filter((x) => x.name || x.unitPrice), fix({ productId: p.id, name: p.name, quantity: 1, unitPrice: currency === "TRY" || !rate ? p.price : Math.round((p.price / rate) * 100) / 100, vatRate: p.vatRate, discountPct: p.disc ?? 0 })]);
     setPick("");
   };
   const sent = masraf ? lines.map((l) => ({ ...l, productId: null })) : lines;
@@ -82,9 +82,10 @@ export function PurchaseForm({ action, init, products, warehouses, changeHref, r
           {!masraf ? (
             <select value={pick} onChange={(e) => addProduct(e.target.value)} style={{ minWidth: 280 }}>
               <option value="">Ürün seç…</option>
-              {products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              {products.map((p) => <option key={p.id} value={p.id}>{p.name}{p.src ? ` · ${p.src}` : ""}</option>)}
             </select>
           ) : null}
+          {!masraf && products.some((p) => p.src) ? <span className="small muted">Adının yanında liste adı olan ürünlerin fiyatı tedarikçinin fiyat listesinden gelir; değiştirilebilir.</span> : null}
           <button type="button" className="btn" onClick={() => setLines((r) => [...r, { ...empty }])}>Satır ekle</button>
         </div>
         <table className="table stack">
