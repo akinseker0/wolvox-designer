@@ -748,7 +748,7 @@ export async function assignCollector(fd: FormData) {
   });
   if (technicianId && n_) notifyCollector(technicianId, ids, me.id);
   await audit(me, "UPDATE", "WorkOrder", { label: technicianId ? "Tahsilata teknisyen gönderildi" : "Tahsilat ataması geri alındı", count: n_ });
-  return done(technicianId ? `${n_} iş tahsilata gönderildi` : `${n_} işte tahsilat ataması kaldırıldı`);
+  return done(technicianId ? `${n_} işte parayı alacak kişi kaydedildi` : `${n_} işte parayı merkez (ofis) alacak`);
 }
 
 /** Alacaklar: seçilen işleri toplu "Faturalanacak" işaretle (kesilmiş / elle faturalanmış olana dokunulmaz). */

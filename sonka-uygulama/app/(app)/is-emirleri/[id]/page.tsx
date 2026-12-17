@@ -21,7 +21,7 @@ import { CustomerNoteRow } from "@/components/customer-note";
 import { createPaymentLink } from "@/app/actions/pay";
 import { enabledProviders } from "@/lib/pay/core";
 import {
-  addWorkOrderItem, assignWorkOrder, collectReceivable, completeWorkOrder, deleteWorkOrder, deleteWorkOrderPhoto, markPartnerCollected,
+  addWorkOrderItem, assignCollector, assignWorkOrder, collectReceivable, completeWorkOrder, deleteWorkOrder, deleteWorkOrderPhoto, markPartnerCollected,
   markWorkDone, removeWorkOrderFees, removeWorkOrderItem, reopenWorkOrder, returnWorkOrderToCenter, saveWorkOrderLocation, setInvoiceRequired,
   setPaymentPromise, setWorkOrderLayout, setWorkOrderStatus, updateWorkOrderFees, updateWorkOrderItem, uploadWorkOrderPhoto,
   startWork, saveDiagnosis, saveSignature, clearSignature, setItemWarranty, logWorkOrderWhatsApp, setWorkOrderPriority } from "@/app/actions/workorders";
@@ -89,6 +89,11 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
   const saleDue = linkedSale && !linkedSale.cancelledAt ? Math.max(0, Math.round((n(linkedSale.total) - linkedSale.payments.reduce((a, p) => a + n(p.amount), 0)) * 100) / 100) : 0;
   const finishMax = Math.round((remaining + saleDue) * 100) / 100;
   const einv = wo.invoiceStatus === "NONE" ? null : await issuedInvoiceFor({ workOrderId: wo.id });
+  // [Müşteri isteği, 2026-12-17] Biten işte "Fatura kes" doğrudan taslağı açar (varsa mevcut taslağı)
+  const canInvDraft = closed && !einv && wo.invoiceStatus !== "ISSUED" && total > 0 && can(u, "invoice.draft", "invoice.issue");
+  const invDraft = canInvDraft ? await db.invoice.findFirst({ where: { status: "DRAFT", docType: null, workOrderIds: { has: wo.id } }, select: { id: true } }) : null;
+  const invHref = invDraft ? `/fatura/${invDraft.id}` : `/fatura/yeni?is=${wo.id}`;
+  const canCollectHere = remaining > 0 && !wo.partnerCollectedAt && (can(u, "workorders.collect", "finance.receivables") || wo.technicianId === u.id);
   // Partner modülü kapalıyken eski partner kayıtları da kendi işimiz gibi davranır
   const pw = FEATURES.partner && !!wo.partnerId;
   const payProviders = can(u, "finance.payLink") && !pw && !(FEATURES.partner && wo.customer.partnerId) ? await enabledProviders() : [];
@@ -111,6 +116,8 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
       <PageHead title={<>{isAcil(wo.priority) ? <><Badge kind="CANCELLED">Acil</Badge> </> : null}{wo.service.name} <span className="muted">#{wo.orderNo}</span></>} sub={<>Kayıt {dt(wo.createdAt)} · Atanan {wo.technician?.name ?? "Merkez"} · <WoBadge status={wo.status} /></>}>
         <BackToWoList>İş emirleri</BackToWoList>
         {can(u, "audit.view") ? <Link className="btn" href={`/ayarlar/islem-gecmisi?is=${wo.id}`}>İşlem geçmişi</Link> : null}
+        {canInvDraft ? <Link className="btn primary" href={invHref}>{invDraft ? "Fatura taslağını aç" : "Fatura kes"}</Link> : null}
+        {closed && canCollectHere ? <Link className="btn primary" href="#tahsilat">Tahsilat al</Link> : null}
         <Link className="btn" href={`/servis-formu/${wo.id}`} target="_blank">Servis formu</Link>
         {can(u, "workorders.edit") && open ? <form action={setWorkOrderPriority}><input type="hidden" name="id" value={wo.id} /><input type="hidden" name="priority" value={isAcil(wo.priority) ? "NORMAL" : "ACIL"} /><Submit className={isAcil(wo.priority) ? undefined : "danger"}>{isAcil(wo.priority) ? "Acil değil" : "Acil yap"}</Submit></form> : null}
         {can(u, "workorders.edit") ? <Link className="btn" href={`/is-emirleri/${wo.id}/duzenle`}>Düzenle</Link> : null}
@@ -386,7 +393,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
 
       {/* ───── Müşteriden alınacak ───── */}
       {closed ? (
-        <Card title="Müşteriden alınacak">
+        <Card title="Müşteriden alınacak" id="tahsilat">
           <div className="grid g3">
             <div className="stat"><div className="v">{tl(total)}</div><div className="l">İş tutarı</div></div>
             <div className="stat"><div className="v">{tl(paid)}</div><div className="l">Tahsil edilen</div></div>
@@ -410,7 +417,17 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
               ) : null}
             </form>
           ) : null}
-          {remaining > 0 && !wo.partnerCollectedAt && (can(u, "workorders.collect", "finance.receivables") || wo.technicianId === u.id) ? (
+          {remaining > 0 && !pw && can(u, "finance.receivables") ? (
+            <form action={assignCollector} className="inline" style={{ marginTop: 10 }}>
+              <input type="hidden" name="ids" value={wo.id} />
+              <label className="inline">Parayı kim alacak
+                <select name="collectorId" defaultValue={wo.collectorId ?? ""} style={{ width: "auto" }}><option value="">Merkez (ofis)</option>{techs.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
+              </label>
+              <Submit className="sm">Kaydet</Submit>
+              <span className="small muted">Seçilen teknisyen işi ana sayfasındaki &quot;Tahsilat bekleyenler&quot;de görür.</span>
+            </form>
+          ) : remaining > 0 && wo.collectorId ? <div className="small muted" style={{ marginTop: 8 }}>Parayı alacak: {techs.find((t) => t.id === wo.collectorId)?.name ?? "Teknisyen"}</div> : null}
+          {canCollectHere ? (
             <form action={collectReceivable} className="form-grid" style={{ marginTop: 10 }} data-offline="woCollect" data-offline-summary={`#${wo.orderNo} ${wo.customer.name}`}>
               <input type="hidden" name="id" value={wo.id} />
               <label className="f">Alınan tutar<input name="amount" type="number" step="0.01" min="0.01" max={remaining} defaultValue={remaining} required /></label>
@@ -467,12 +484,12 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
           <p className="small">Kesilmiş e-Fatura: <Link href={`/fatura/${einv.id}`}>{einv.invoiceNo ?? "fatura"}</Link>. Fatura durumunu değiştirmek için önce faturayı iptal edin.</p>
         ) : can(u, "invoice.mark", "invoice.manual", "invoice.issue") ? (
           <div className="inline">
-            {wo.invoiceStatus !== "PENDING" ? <form action={setInvoiceRequired}><input type="hidden" name="id" value={wo.id} /><input type="hidden" name="flag" value="PENDING" /><Submit className="sm">Faturalanacak olarak işaretle</Submit></form> : null}
+            {canInvDraft ? <Link className="btn sm primary" href={invHref}>{invDraft ? "Fatura taslağını aç" : "Fatura kes"}</Link> : null}
             {wo.invoiceStatus !== "NONE" ? <form action={setInvoiceRequired}><input type="hidden" name="id" value={wo.id} /><input type="hidden" name="flag" value="NONE" /><Submit className="sm">Bu iş faturalanmayacak</Submit></form> : null}
             {can(u, "invoice.manual", "invoice.issue") ? (
               <form action={setInvoiceRequired} className="inline"><input type="hidden" name="id" value={wo.id} /><input type="hidden" name="flag" value="ISSUED" /><input name="externalInvoiceNo" placeholder="Harici fatura no" defaultValue={wo.externalInvoiceNo ?? ""} /><Submit className="sm">Faturalandı</Submit></form>
             ) : null}
-            {can(u, "invoice.issue") && wo.invoiceStatus !== "ISSUED" ? <Link className="btn sm" href={`/fatura/yeni?is=${wo.id}`}>e-Fatura kes</Link> : null}
+            {!closed && can(u, "invoice.issue") && wo.invoiceStatus !== "ISSUED" ? <Link className="btn sm" href={`/fatura/yeni?is=${wo.id}`}>e-Fatura kes</Link> : null}
           </div>
         ) : null}
       </Card>

@@ -87,7 +87,8 @@ export async function finishWork(me: CurrentUser, fd: FormData): Promise<{ order
     }
     await tx.workOrder.update({
       where: { id },
-      data: { status: "DONE", doneAt: actionAt() ?? new Date(), remainderMethod, closeNote: optStr(fd, "closeNote"), ...(optStr(fd, "diagnosis") ? { diagnosis: optStr(fd, "diagnosis")!.slice(0, 4000) } : {}), ...sig, ...(startedAt ? { startedAt } : {}), gpsLat, gpsLng, gpsAccuracy, technicianId: wo.technicianId ?? (can(me, "staff.technician") ? me.id : null) },
+      // [Bekleyenler, 2026-12-17] Biten iş faturası kesilene kadar "Faturası kesilmeyenler"de durur (ayrı işaretleme adımı yok)
+      data: { status: "DONE", doneAt: actionAt() ?? new Date(), remainderMethod, ...(wo.invoiceStatus === "NONE" && total > 0 ? { invoiceStatus: "PENDING" as const } : {}), closeNote: optStr(fd, "closeNote"), ...(optStr(fd, "diagnosis") ? { diagnosis: optStr(fd, "diagnosis")!.slice(0, 4000) } : {}), ...sig, ...(startedAt ? { startedAt } : {}), gpsLat, gpsLng, gpsAccuracy, technicianId: wo.technicianId ?? (can(me, "staff.technician") ? me.id : null) },
     });
     if (gpsLat && gpsLng && fd.get("saveToCustomer") === "on" && wo.addressId) {
       await tx.customerAddress.update({ where: { id: wo.addressId }, data: { lat: gpsLat, lng: gpsLng, geoPrecision: "EXACT", geoSource: "TECHNICIAN" } });

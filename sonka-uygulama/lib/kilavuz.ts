@@ -416,10 +416,12 @@ export const GUIDE: GuideTopic[] = [
     ],
   },
   {
-    slug: "fatura", title: "Fatura", summary: "Fatura kesilecekler, e-Fatura / e-Arşiv taslakları, alış ve masraf faturaları", perms: ["invoice.mark", "invoice.view", "invoice.draft", "invoice.issue", "purchase.manage"], routes: ["/fatura"],
+    slug: "fatura", title: "Fatura", summary: "Bekleyenler (faturası kesilmeyen, tahsilatı bekleyen), e-Fatura / e-Arşiv taslakları, alış ve masraf faturaları", perms: ["invoice.mark", "invoice.view", "invoice.draft", "invoice.issue", "purchase.manage"], routes: ["/fatura", "/finans/bekleyenler"],
     sections: [
-      { id: "kesilecek", title: "Fatura kesilecekler", text: [
-        "İş emrinde \"Faturalanacak olarak işaretle\" ya da satışta \"Fatura kesilecek\" seçilenler bu listeye düşer. Satırdan \"Fatura kes\" ya da \"Faturalanmayacak\" seçilir; aynı müşterinin işleri birleştirilebilir.",
+      { id: "kesilecek", title: "Bekleyenler", text: [
+        "Muhasebe > Bekleyenler iki sekmedir. \"Faturası kesilmeyenler\": tutarı olan her biten iş ve müşterisi seçili her mağaza satışı kendiliğinden buraya düşer. Satırdan \"Fatura kes\" ya da \"Faturalanmayacak\" seçilir; aynı müşterinin işleri seçilip tek faturada birleştirilebilir.",
+        "Biten işin sayfasında üstteki \"Fatura kes\" düğmesi fatura taslağını doğrudan açar; taslak varsa onu açar. Mağaza satışında da \"Fatura kes\" doğrudan taslağı açar.",
+        "\"Tahsilatı bekleyenler\": kalanı olan işler ve satışlar. \"Parayı kim alacak\" ile teknisyen seçilir; seçilen teknisyen işi ana sayfasındaki \"Tahsilat bekleyenler\"de görür ve internet yokken de tahsilatı kaydedebilir. Aynı seçim iş sayfasındaki \"Müşteriden alınacak\" kartında da vardır. \"Tahsilat al\" iş sayfasındaki tahsilat formuna gider.",
       ] },
       { id: "taslak", title: "Taslak ve kesim", text: [
         "Taslakta alıcı bilgilerini ve tutarları kontrol edin, onay kutusunu işaretleyip faturayı kesin.",

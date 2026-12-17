@@ -97,13 +97,13 @@ export default async function Satis({ params, searchParams }: { params: Promise<
           </Card>
           {!s.cancelledAt && einv ? (
             <Card title="Fatura" right={<span className="small">Kesildi · {einv.invoiceNo ?? ""}</span>}><p className="small">Kesilmiş e-Fatura: <Link href={`/fatura/${einv.id}`}>{einv.invoiceNo ?? "fatura"}</Link>. Fatura durumunu değiştirmek için önce faturayı iptal edin.</p></Card>
-          ) : !s.cancelledAt && can(me, "invoice.mark", "invoice.manual", "invoice.issue") ? (
-            <Card title="Fatura" right={<span className="small">{s.invoiceStatus === "PENDING" ? "Kesilecek" : s.invoiceStatus === "ISSUED" ? `Kesildi · ${s.externalInvoiceNo ?? ""}` : "Faturalanmayacak"}</span>}>
+          ) : !s.cancelledAt && can(me, "invoice.mark", "invoice.manual", "invoice.draft", "invoice.issue") ? (
+            <Card title="Fatura" right={<span className="small">{s.invoiceStatus === "PENDING" ? "Kesilmedi" : s.invoiceStatus === "ISSUED" ? `Kesildi · ${s.externalInvoiceNo ?? ""}` : "Faturalanmayacak"}</span>}>
               <div className="inline">
-                {s.invoiceStatus !== "PENDING" && s.invoiceStatus !== "ISSUED" ? <form action={setSaleInvoiceFlag}><input type="hidden" name="id" value={s.id} /><input type="hidden" name="flag" value="PENDING" /><Submit className="sm">Fatura kesilecek</Submit></form> : null}
-                {s.invoiceStatus === "PENDING" ? <form action={setSaleInvoiceFlag}><input type="hidden" name="id" value={s.id} /><input type="hidden" name="flag" value="NONE" /><Submit className="sm">Faturalanmayacak</Submit></form> : null}
+                {/* [Müşteri isteği, 2026-12-17] "Fatura kesilecek" işaretleme adımı kalktı; doğrudan "Fatura kes" */}
+                {s.invoiceStatus !== "ISSUED" && can(me, "invoice.draft", "invoice.issue") ? <Link className="btn sm primary" href={`/fatura/yeni?satis=${s.id}`}>Fatura kes</Link> : null}
+                {s.invoiceStatus === "PENDING" && can(me, "invoice.mark", "invoice.manual", "invoice.issue") ? <form action={setSaleInvoiceFlag}><input type="hidden" name="id" value={s.id} /><input type="hidden" name="flag" value="NONE" /><Submit className="sm">Faturalanmayacak</Submit></form> : null}
                 {s.invoiceStatus !== "ISSUED" && can(me, "invoice.manual", "invoice.issue") ? <form action={setSaleInvoiceFlag} className="inline"><input type="hidden" name="id" value={s.id} /><input type="hidden" name="flag" value="ISSUED" /><input name="externalInvoiceNo" placeholder="Elle fatura no" /><Submit className="sm">Faturalandı</Submit></form> : null}
-                {s.invoiceStatus === "PENDING" && can(me, "invoice.draft", "invoice.issue") ? <Link className="btn sm" href={`/fatura/yeni?satis=${s.id}`}>Fatura kes</Link> : null}
               </div>
             </Card>
           ) : null}

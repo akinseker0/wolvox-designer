@@ -11,7 +11,7 @@ const KEYWORDS: Record<string, string[]> = {
   "/finans/kasalar": ["kasa", "nakit"],
   "/finans/alacaklar": ["alacak", "borç", "tahsilat"],
   "/teklifler": ["teklif", "pdf"],
-  "/fatura/kesilecek": ["fatura", "e-fatura", "e-arşiv"],
+  "/finans/bekleyenler": ["fatura", "e-fatura", "e-arşiv", "bekleyen", "tahsilat", "fatura kes"],
   "/stok": ["stok", "depo", "envanter"],
   "/finans/hakedisler": ["hakediş", "prim", "maaş"],
   "/santral/sms": ["sms", "mesaj"],

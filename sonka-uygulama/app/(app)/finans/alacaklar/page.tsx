@@ -12,7 +12,7 @@ import { defaultTlIban, fillDropEmpty } from "@/lib/bank";
 import { D_WA_REMINDER } from "@/lib/pbx";
 import { PageHead, Card, SubTabs, Stat, Table, Empty } from "@/components/ui";
 import { Submit } from "@/components/client";
-import { assignCollector, bulkInvoicePending, collectReceivable, setPaymentPromise } from "@/app/actions/workorders";
+import { collectReceivable, setPaymentPromise } from "@/app/actions/workorders";
 import { technicians } from "@/lib/wo";
 import { cancelPaymentLink, createPaymentLink } from "@/app/actions/pay";
 import { enabledProviders, PAY_STATUS, PROVIDER_LABEL } from "@/lib/pay/core";
@@ -58,9 +58,7 @@ export default async function Alacaklar({ searchParams }: { searchParams: Promis
   }
   const custs = [...byCust.values()].sort((a, b) => b.total - a.total);
   const canCollect = can(u, "workorders.collect", "finance.receivables");
-  const canMark = can(u, "invoice.mark", "invoice.manual", "invoice.issue");
   const techName = new Map(techs.map((t) => [t.id, t.name]));
-  const sel = (ids: string[]) => (ids.length ? <input type="checkbox" name="ids" value={ids.join(",")} form="alacak-toplu" aria-label="Seç" /> : null);
   // Santral → SMS → Otomatik SMS'teki alacak hatırlatma şablonu; IBAN yoksa {iban} geçen satır çıkar (15 satır 69, 131)
   const msg = (name: string, amt: number, nos: string[]) => encodeURIComponent(fillDropEmpty(waTpl, { musteri: name, tutar: tl(amt), isno: nos.join(", "), iban: iban ?? "", firma: co.name || company, firmatel: co.phones[0] ?? "" }));
   return (
@@ -73,24 +71,12 @@ export default async function Alacaklar({ searchParams }: { searchParams: Promis
         <Stat color="green" label={`7 gün içinde ödeyecek · ${soon.length} iş`} value={tl(sum(soon))} />
       </div>
 
-      {canCollect || canMark ? (
-        <Card title="Seçilenler" right={<span className="small muted">Müşteri satırı seçilirse o müşterinin kalanı olan tüm işleri seçilmiş olur</span>}>
-          <form id="alacak-toplu" action={assignCollector} className="inline">
-            {canCollect ? <>
-              <label className="f">Tahsilata gidecek teknisyen<select name="collectorId" defaultValue=""><option value="">— (atamayı kaldır)</option>{techs.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
-              <Submit className="primary">Tahsilata gönder</Submit>
-            </> : null}
-            {canMark ? <button type="submit" formAction={bulkInvoicePending}>Fatura kesilecek işaretle</button> : null}
-          </form>
-          <p className="small muted">Tahsilata gönderilen iş teknisyenin ana sayfasında &quot;Tahsilat bekleyenler&quot;de görünür; kalan alınınca atama kendiliğinden kalkar.{FEATURES.partner ? " Partner işlerinde kalanı partner tahsil eder." : ""}</p>
-        </Card>
-      ) : null}
+      <p className="small muted" style={{ marginBottom: 10 }}>Parayı kim alacağını seçmek ve faturası kesilmeyen işler için <Link href="/finans/bekleyenler">Bekleyenler</Link> sayfasına bakın.</p>
       <Card title="Müşteriler">
         {custs.length === 0 ? <Empty>Açık alacak yok.</Empty> : (
-          <Table head={["Seç", "Müşteri", "Telefon", "Müşteri grubu", <span key="i" className="r">İş emri</span>, <span key="k" className="r">Kalan alacak</span>, "Ödeme sözü", ""]}>
+          <Table head={["Müşteri", "Telefon", "Müşteri grubu", <span key="i" className="r">İş emri</span>, <span key="k" className="r">Kalan alacak</span>, "Ödeme sözü", ""]}>
             {custs.map((x) => (
               <tr key={x.c!.id}>
-                <td>{sel(x.woIds)}</td>
                 <td><Link href={`/musteriler/${x.c!.id}`}>{x.c!.name}</Link></td>
                 <td>{x.c!.phone ?? "—"}</td>
                 <td>{group(x.c)}</td>
@@ -126,11 +112,10 @@ export default async function Alacaklar({ searchParams }: { searchParams: Promis
       ) : null}
       <Card title="İş emirleri">
         {rec.woRows.length === 0 ? <Empty>Kalanı olan iş yok.</Empty> : (
-          <Table head={["Seç", "No", "Tarih", "Müşteri", "Telefon", "Müşteri grubu", <span key="t" className="r">İşlem tutarı</span>, <span key="a" className="r">Alınan</span>, <span key="k" className="r">Kalan</span>, "Ödeme sözü", "İşlem"]}>
+          <Table head={["No", "Tarih", "Müşteri", "Telefon", "Müşteri grubu", <span key="t" className="r">İşlem tutarı</span>, <span key="a" className="r">Alınan</span>, <span key="k" className="r">Kalan</span>, "Ödeme sözü", "İşlem"]}>
             {rec.woRows.map((w) => (
               <tr key={w.id}>
-                <td>{sel([w.id])}</td>
-                <td><Link href={`/is-emirleri/${w.id}`}>{w.orderNo}</Link>{w.collectorId ? <div className="small muted">Tahsilatta: {techName.get(w.collectorId) ?? "teknisyen"}</div> : null}{w.invoiceStatus === "PENDING" ? <div className="small muted">Faturalanacak</div> : null}</td>
+                <td><Link href={`/is-emirleri/${w.id}`}>{w.orderNo}</Link>{w.collectorId ? <div className="small muted">Tahsilatta: {techName.get(w.collectorId) ?? "teknisyen"}</div> : null}{w.invoiceStatus === "PENDING" ? <div className="small muted">Faturası kesilmedi</div> : null}</td>
                 <td>{d(w.doneAt)}</td>
                 <td><Link href={`/musteriler/${w.customer.id}`}>{w.customer.name}</Link>{w.service ? <div className="small muted">{w.service.name}</div> : null}</td>
                 <td>{w.customer.phone ?? "—"}</td>

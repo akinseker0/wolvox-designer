@@ -9,7 +9,7 @@ import { filterWhere, lateWhere, LISTS, technicians, visibleWhere, type WoFilter
 import { PRIORITY_CHOICES, REQUEST_TYPE, isAcil } from "@/lib/service-core";
 import { PageHead, Badge, WoBadge, INVOICE_FLAG } from "@/components/ui";
 import { AutoSubmitDate, SelectAll, Submit, RememberWoList } from "@/components/client";
-import { assignWorkOrder, bulkAssignWorkOrders, rescheduleWorkOrder, setInvoiceRequired, setWorkOrderPriority } from "@/app/actions/workorders";
+import { assignWorkOrder, bulkAssignWorkOrders, rescheduleWorkOrder, setWorkOrderPriority } from "@/app/actions/workorders";
 
 const PAGE = 100;
 const hm = (x: Date) => new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).format(x);
@@ -48,7 +48,8 @@ export async function WoList({ listKey, searchParams }: { listKey: string; searc
   const plan = can(u, "workorders.edit", "workorders.assign");
   const canPrio = can(u, "workorders.edit");
   const inv = can(u, "invoice.draft", "invoice.issue");
-  const markInv = can(u, "invoice.mark", "invoice.manual", "invoice.issue");
+  // [Müşteri isteği, 2026-12-17] "+ Fatura" işaretleme yerine biten işte doğrudan "Fatura kes"
+  const canDraftInv = can(u, "invoice.draft", "invoice.issue");
   const bulk = assign || inv;
   const pages = Math.ceil(count / PAGE);
   return (
@@ -127,9 +128,9 @@ export async function WoList({ listKey, searchParams }: { listKey: string; searc
                   ) : w.technician?.name ?? "—"}</td>
                   <td><WoBadge status={w.status} /></td>
                   <td className="r">{tl(w.totalAmount)}</td>
-                  <td>{w.invoiceStatus === "NONE" ? (markInv && w.status !== "CANCELLED" ? (
-                    <form action={setInvoiceRequired} className="inline"><input type="hidden" name="id" value={w.id} /><input type="hidden" name="flag" value="PENDING" /><Submit className="sm">+ Fatura</Submit></form>
-                  ) : <span className="muted small">—</span>) : <Badge kind={w.invoiceStatus === "ISSUED" ? "COMPLETED" : "POSTPONED"}>{INVOICE_FLAG[w.invoiceStatus]}</Badge>}</td>
+                  <td>{canDraftInv && w.invoiceStatus !== "ISSUED" && (w.status === "DONE" || w.status === "COMPLETED") && Number(w.totalAmount) > 0 ? (
+                    <Link className="btn sm" href={`/fatura/yeni?is=${w.id}`}>Fatura kes</Link>
+                  ) : w.invoiceStatus === "NONE" ? <span className="muted small">—</span> : <Badge kind={w.invoiceStatus === "ISSUED" ? "COMPLETED" : "POSTPONED"}>{INVOICE_FLAG[w.invoiceStatus]}</Badge>}</td>
                   <td><div className="inline">{canPrio && open ? (
                     <form action={setWorkOrderPriority} className="inline"><input type="hidden" name="id" value={w.id} /><input type="hidden" name="priority" value={isAcil(w.priority) ? "NORMAL" : "ACIL"} /><Submit className={isAcil(w.priority) ? "sm" : "sm danger"}>{isAcil(w.priority) ? "Acil değil" : "Acil yap"}</Submit></form>
                   ) : null}<Link className="btn sm" href={`/is-emirleri/${w.id}`}>Detay</Link></div></td>
