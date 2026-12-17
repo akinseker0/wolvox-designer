@@ -14,7 +14,7 @@ export default async function YeniProje({ searchParams }: { searchParams: Promis
   const users = c ? await db.user.findMany({ where: { isActive: true }, select: { id: true, name: true }, orderBy: { name: "asc" } }) : [];
   return (
     <>
-      <PageHead title="Yeni proje" sub="Ana müşteriyi seçin; ürün, işçilik, masraf ve tahsilat proje sayfasından eklenir."><Link className="btn" href="/projeler">Listeye dön</Link></PageHead>
+      <PageHead title="Yeni proje" sub="Ana müşteriyi seçin; ürün, masraf ve tahsilat proje sayfasından eklenir."><Link className="btn" href="/projeler">Listeye dön</Link></PageHead>
       <Card title="Ana müşteri">
         {c ? (
           <div className="row-between">

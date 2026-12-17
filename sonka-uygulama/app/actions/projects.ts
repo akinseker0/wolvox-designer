@@ -7,7 +7,7 @@ import { done, attempt, UserError } from "@/lib/action";
 import { str, optStr, num, n, tl, parseDate, dayStart } from "@/lib/format";
 import { audit } from "@/lib/audit";
 import { applyStock, cashMove } from "@/lib/ledger";
-import { ITEM_KIND, isExpense, PROJECT_STATUS, EXPENSE_TYPE, COST_CAT, PHASE_STATUS, COLLECTION_TYPE, BILL_STATUS, billNet, advanceBalance } from "@/lib/project";
+import { ITEM_KIND, canAddKind, isExpense, PROJECT_STATUS, EXPENSE_TYPE, COST_CAT, PHASE_STATUS, COLLECTION_TYPE, BILL_STATUS, billNet, advanceBalance } from "@/lib/project";
 import { takeDocNo } from "@/lib/doc-counter";
 import { syncCari } from "@/lib/cari-core";
 import { ensureProjectWarehouse, closeProjectWarehouseIfEmpty, projectStock, projectUnitCost } from "@/lib/project-stock";
@@ -146,7 +146,7 @@ export async function addProjectItem(fd: FormData) {
     const p = await db.project.findUnique({ where: { id: str(fd, "projectId") } });
     if (!p) throw new UserError("Proje bulunamadı");
     const kind = str(fd, "kind");
-    if (!ITEM_KIND[kind]) throw new UserError("Kalem türü geçersiz");
+    if (!canAddKind(kind)) throw new UserError("Kalem türü geçersiz");
     const qty = num(fd, "quantity") || 1;
     if (!(qty > 0)) throw new UserError("Miktar sıfırdan büyük olmalı");
     const qtyProduct = optStr(fd, "productId");
@@ -181,7 +181,6 @@ export async function addProjectItem(fd: FormData) {
       if (!title) throw new UserError("Açıklama girin");
       if (!(amount > 0)) throw new UserError("Tutarı girin");
       const supplier = optStr(fd, "supplier");
-      if (kind === "SUBCONTRACT" && !supplier) throw new UserError("Taşeron firma ya da kişi adını girin");
       data = { projectId: p.id, kind: kind as ProjectItemType, title, supplier, quantity: qty, unitPrice: r2(amount), date, note, createdById: me.id };
     }
     const paid = isExpense(kind) && str(fd, "paid") === "on";
@@ -476,8 +475,8 @@ export async function transferToProject(fd: FormData) {
       const b = await applyStock(tx, { productId: prod.id, warehouseId: to, quantity: q, kind: "TRANSFER", refType: "ProjectTransfer", refId: p.id, note: note ?? `Projeye aktarıldı ← ${from.name}`, userId: me.id });
       if (prod.trackMode) await moveSerials(tx, { productId: prod.id, trackMode: prod.trackMode, codes, qty: q, from: { warehouseId: from.id, movementId: a }, to: { warehouseId: to, movementId: b } });
     });
-    await audit(me, "UPDATE", "Project", { entityId: p.id, label: `Proje: ${p.name} · ${prod.name} × ${q} proje deposuna aktarıldı (${from.name})`, customerId: p.customerId });
-    return `${prod.name} × ${q.toLocaleString("tr-TR")} proje deposuna aktarıldı`;
+    await audit(me, "UPDATE", "Project", { entityId: p.id, label: `Proje: ${p.name} · ${prod.name} × ${q} sahaya gönderildi (${from.name})`, customerId: p.customerId });
+    return `${prod.name} × ${q.toLocaleString("tr-TR")} sahaya gönderildi`;
   });
   return done(msg);
 }
@@ -507,7 +506,7 @@ export async function returnFromProject(fd: FormData) {
       await closeProjectWarehouseIfEmpty(tx, p.id);
     });
     await audit(me, "UPDATE", "Project", { entityId: p.id, label: `Proje: ${p.name} · ${prod.name} × ${q} ${to.name} deposuna geri gönderildi`, customerId: p.customerId });
-    return `${prod.name} × ${q.toLocaleString("tr-TR")} geri gönderildi (${to.name})`;
+    return `${prod.name} × ${q.toLocaleString("tr-TR")} depoya iade edildi (${to.name})`;
   });
   return done(msg);
 }
@@ -527,7 +526,7 @@ export async function consumeProjectStock(fd: FormData) {
     await db.$transaction(async (tx) => {
       for (const r of rows) {
         const unitCost = await projectUnitCost(tx, r.productId, date, r.avg);
-        const it = await tx.projectItem.create({ data: { projectId: p.id, kind: "PRODUCT_USE", productId: r.productId, warehouseId: wh.id, title: r.name, quantity: r.qty, unitPrice: 0, unitCost, date, note: "Proje deposunda kalan, kullanıldı sayıldı", createdById: me.id } });
+        const it = await tx.projectItem.create({ data: { projectId: p.id, kind: "PRODUCT_USE", productId: r.productId, warehouseId: wh.id, title: r.name, quantity: r.qty, unitPrice: 0, unitCost, date, note: "Projede bekleyen, kullanıldı sayıldı", createdById: me.id } });
         await applyStock(tx, { productId: r.productId, warehouseId: wh.id, quantity: -r.qty, kind: "OUT", refType: "ProjectItem", refId: it.id, note: `Proje: ${p.name} · kalan kullanıldı`, userId: me.id });
       }
       await closeProjectWarehouseIfEmpty(tx, p.id);
@@ -552,4 +551,35 @@ export async function setTargetMargin(fd: FormData) {
     await audit(me, "UPDATE", "Project", { entityId: p.id, label: `Proje: ${p.name} · hedef kâr oranı ${v == null ? "silindi" : `%${r2(v)}`}`, customerId: p.customerId });
   });
   return done("Kâr oranı kaydedildi");
+}
+
+/** [MÜŞTERİ 2026-12-17] Malzeme iadesi: projeye çıkılmış (kullanılan ürün) maldan artan kısım seçilen depoya döner, maliyetten düşer.
+ *  Kalemin miktarı azalır; hepsi dönerse kalem silinir. Sevk irsaliyesine yazılmış miktarın altına inilmez. Seri / lot izlenen üründe kalem silinip yeniden girilir. */
+export async function returnProjectItem(fd: FormData) {
+  const me = await requirePerm("projects.manage");
+  const msg = await attempt(async () => {
+    const it = await db.projectItem.findUnique({ where: { id: str(fd, "id") }, include: { project: true } });
+    if (!it || it.kind !== "PRODUCT_USE" || !it.productId) throw new UserError("İade edilecek malzeme kalemi bulunamadı");
+    const prod = await db.product.findUnique({ where: { id: it.productId }, select: { trackMode: true } });
+    if (prod?.trackMode) throw new UserError("Seri / lot izlenen üründe iade için kalemi silip gerekirse yeniden girin");
+    const q = num(fd, "quantity");
+    if (!(q > 0)) throw new UserError("İade miktarı sıfırdan büyük olmalı");
+    const have = n(it.quantity);
+    if (q > have + 0.0005) throw new UserError(`Bu kalemde ${have.toLocaleString("tr-TR")} var; en çok o kadar iade edilir`);
+    const to = await db.warehouse.findFirst({ where: { id: str(fd, "toWarehouseId"), isActive: true } });
+    if (!to) throw new UserError("İadenin gireceği depoyu seçin");
+    if (to.type === "PROJE" && to.projectId !== it.projectId) throw new UserError("Başka projenin deposuna iade edilmez");
+    const shipped = n((await db.waybillLine.aggregate({ where: { projectItemId: it.id, waybill: { cancelledAt: null } }, _sum: { quantity: true } }))._sum.quantity);
+    const left = Math.round((have - q) * 1000) / 1000;
+    if (left < shipped - 0.0005) throw new UserError(`Bu malzemenin ${shipped.toLocaleString("tr-TR")} adedi sevk irsaliyesinde; en çok ${Math.max(0, have - shipped).toLocaleString("tr-TR")} iade edilir`);
+    await db.$transaction(async (tx) => {
+      await applyStock(tx, { productId: it.productId!, warehouseId: to.id, quantity: q, kind: "IN", refType: "ProjectItem", refId: it.id, unitCost: it.unitCost != null ? n(it.unitCost) : null, note: `Proje: ${it.project.name} · malzeme iadesi`, userId: me.id });
+      if (left <= 0.0005) await tx.projectItem.delete({ where: { id: it.id } });
+      else await tx.projectItem.update({ where: { id: it.id }, data: { quantity: left } });
+      await syncCari(tx, "Project", it.projectId);
+    });
+    await audit(me, "UPDATE", "Project", { entityId: it.projectId, label: `Proje: ${it.project.name} · ${it.title} × ${q} iade (${to.name})`, customerId: it.project.customerId });
+    return `${it.title} × ${q.toLocaleString("tr-TR")} iade edildi (${to.type === "PROJE" ? "projede bekleyen" : to.name})`;
+  });
+  return done(msg);
 }

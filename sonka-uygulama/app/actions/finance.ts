@@ -279,7 +279,7 @@ export async function saveLedgerItem(fd: FormData) {
       if (!dup && changed && pid) {
         const items = await db.projectItem.findMany({ where: { projectId: pid, kind: { in: ["EXPENSE", "SUBCONTRACT"] } }, select: { title: true, quantity: true, unitPrice: true } });
         const hit = items.find((i) => Math.abs(n(i.quantity) * n(i.unitPrice) - amount) <= 1);
-        if (hit) dup = `Seçilen projede aynı tutarda masraf / taşeron kalemi var: ${hit.title ?? ""}`;
+        if (hit) dup = `Seçilen projede aynı tutarda masraf kalemi var: ${hit.title ?? ""}`;
       }
       if (dup) throw new UserError(`${dup}. Aynı giderse ikinci kez girmeyin; ayrı bir giderse "Ayrı bir gider, yine de kaydet" kutusunu işaretleyip tekrar kaydedin`);
     }

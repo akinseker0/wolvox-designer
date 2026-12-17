@@ -63,7 +63,7 @@ export default async function YeniFatura({ searchParams }: { searchParams: Promi
     else init = { customerId: r.customer.id, ...buyerOf(r.customer), type: "SATIS", workOrderIds: [], lines: r.lines, warehouseId: r.order.warehouseId,
       currency: r.order.currency, fxRate: r.order.fxRate ? n(r.order.fxRate) : null, discountAmount: r.discountAmount, note: `Sipariş ${r.order.docNo}` };
   } else if (one("proje")) {
-    // [MÜŞTERİ 11b.12] projeden fatura: faturalanmamış satılan ürün / işçilik geliri ya da onaylı hakediş; borç projeden yazıldığı için cariye tekrar yazılmaz
+    // [MÜŞTERİ 11b.12] projeden fatura: faturalanmamış satılan ürün ya da onaylı hakediş; borç projeden yazıldığı için cariye tekrar yazılmaz
     const r = await fromProject(one("proje")!, one("hakedis"));
     if ("error" in r) error = r.error ?? null;
     else init = { customerId: r.customer.id, ...buyerOf(r.customer), type: "SATIS", workOrderIds: [], lines: r.lines, projectId: r.project.id, note: r.note };
