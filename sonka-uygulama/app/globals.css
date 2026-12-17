@@ -456,7 +456,6 @@ table[data-sort] > thead th[aria-sort="descending"]::after { content: " ▼"; fo
 .pw-eye { position: absolute; right: 3px; top: 50%; transform: translateY(-50%); height: calc(100% - 6px); padding: 0 8px; font-size: 11px; background: transparent; border: 0; color: var(--muted); cursor: pointer; }
 .pw-eye:hover { color: var(--text); background: transparent; text-decoration: underline; }
 /* İş emri "eski görünüm": kartlar tek sütunda alt alta */
-.wo-view.klasik .grid.g2, .wo-view.klasik .grid.g3 { grid-template-columns: 1fr; }
 
 /* Yazdırılabilir satış fişi: her temada kâğıt gibi beyaz */
 /* Belgeler (fatura ve teklif PDF'i, servis formu, satış fişi): uygulama görünümünden etkilenmez */

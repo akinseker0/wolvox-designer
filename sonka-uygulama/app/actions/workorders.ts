@@ -525,7 +525,17 @@ export async function deleteWorkOrderPhoto(fd: FormData) {
 
 export async function markWorkDone(fd: FormData) {
   const me = await requireUser();
+  // [Sadeleştirme 4/7, 2026-12-17] "Bitirince tamamla" işaretliyse (tamamlama yetkisi olan) iş tek adımda Tamamlandı olur
+  const andComplete = fd.get("complete") === "on" && can(me, "workorders.complete");
   await attempt(() => finishWork(me, fd));
+  if (andComplete) {
+    // İş bitmiş olarak kalır; tamamlama hatası (ör. hakediş için satıcı seçilmemiş) Tamamla kartında düzeltilir
+    await attempt(async () => {
+      try { await completeOne(me, str(fd, "id"), fd); }
+      catch (e) { if (e instanceof UserError) throw new UserError(`İş bitirildi ama tamamlanamadı: ${e.message}`); throw e; }
+    });
+    return done("İş bitirildi ve tamamlandı");
+  }
   // Teknisyen biten işi artık göremez (yalnız açık işler): ana sayfaya (atanan işler) döner
   return done("İş bitirildi", can(me, "workorders.viewAll") || me.partnerId ? undefined : "/");
 }
@@ -594,19 +604,22 @@ async function writeEarnings(tx: Tx, wo: { id: string; orderNo: number; technici
 export async function completeWorkOrder(fd: FormData) {
   const me = await requirePerm("workorders.complete");
   const id = str(fd, "id");
-  await attempt(async () => {
-    const wo = await loadWo(id);
-    if (wo.status !== "DONE") throw new UserError("Yalnız yapılmış (teknisyenin bitirdiği) iş tamamlanır");
-    await db.$transaction(async (tx) => {
-      const summary = await writeEarnings(tx, wo, fd);
-      await tx.workOrder.update({ where: { id }, data: { status: "COMPLETED", completedAt: new Date(), closeNote: optStr(fd, "closeNote") ?? wo.closeNote } });
-      // Periyodik bakım hatırlatması iş bitince açılır; eski işler için burada da denenir (aynı iş için tek kayıt)
-      await scheduleMaintenance(tx, id);
-      await woEvent(tx, id, me.id, EVENT.COMPLETED, summary || null);
-    });
-    await audit(me, "UPDATE", "WorkOrder", { entityId: id, label: `#${wo.orderNo} tamamlandı`, customerId: wo.customerId });
-  });
+  await attempt(() => completeOne(me, id, fd));
   return done("İş tamamlandı");
+}
+
+/** Yapıldı → Tamamlandı: hakediş yazılır (Tamamla kartı ve "İşi bitir + tamamla" aynı kuralı kullanır) */
+async function completeOne(me: CurrentUser, id: string, fd: FormData) {
+  const wo = await loadWo(id);
+  if (wo.status !== "DONE") throw new UserError("Yalnız yapılmış (teknisyenin bitirdiği) iş tamamlanır");
+  await db.$transaction(async (tx) => {
+    const summary = await writeEarnings(tx, wo, fd);
+    await tx.workOrder.update({ where: { id }, data: { status: "COMPLETED", completedAt: new Date(), closeNote: optStr(fd, "closeNote") ?? wo.closeNote } });
+    // Periyodik bakım hatırlatması iş bitince açılır; eski işler için burada da denenir (aynı iş için tek kayıt)
+    await scheduleMaintenance(tx, id);
+    await woEvent(tx, id, me.id, EVENT.COMPLETED, summary || null);
+  });
+  await audit(me, "UPDATE", "WorkOrder", { entityId: id, label: `#${wo.orderNo} tamamlandı`, customerId: wo.customerId });
 }
 
 /** Hakediş düzelt: ödenmemiş hakedişleri yeniden yazar */
