@@ -40,7 +40,7 @@ export const GUIDE: GuideTopic[] = [
       ] },
       { id: "teknisyen", title: "Teknisyen ana sayfası", text: [
         "Saha personeli kendi açık işlerini kart olarak görür: Ara, WhatsApp ile \"yola çıktım\" mesajı, Yol tarifi ve alınacak tutar.",
-        "İnternetin zayıf olduğu yerlerde Saha ekranını kullanın (bkz. Saha ekranı).",
+        "İnternetin olmadığı yerlerde de aynı ekranlar açılır (bkz. İnternetsiz çalışma).",
       ] },
     ],
   },
@@ -151,16 +151,19 @@ export const GUIDE: GuideTopic[] = [
     ],
   },
   {
-    slug: "saha", title: "Saha ekranı (internetsiz)", summary: "Telefonda internet yokken iş kapatma", perms: ["staff.technician"], routes: ["/saha"],
+    slug: "internetsiz", title: "İnternetsiz çalışma", summary: "İnternet yokken iş emri, tahsilat, müşteri ve görev işlemleri", perms: [], routes: ["/cevrimdisi"],
     sections: [
       { id: "nasil", title: "Nasıl çalışır?", text: [
-        "Saha ekranı iş listenizi telefona kaydeder; internet yokken de açılır ve işleri kapatabilirsiniz.",
-        "Kapattığınız iş fotoğraflarıyla telefonda sıraya girer, internet gelince kendiliğinden gönderilir.",
+        "Program bir kez internetle açıldıktan sonra iş emirleri, müşteriler, görevler ve stok bilgisi telefona kaydedilir.",
+        "İnternet yokken menüden iş emirleri, iş emri detayı, müşteriler, müşteri kartı, görevler, stok, satış ve yeni iş emri telefondaki son bilgilerle açılır. Üstte \"Telefondaki veriler\" saatini görürsünüz.",
+        "İşi bitirme (fotoğraf, imza, nakit), tahsilat, yeni müşteri, not, görev tamamlama ve satış telefonda sıraya girer; internet gelince sırayla kendiliğinden gönderilir. Kayıt, işlemi telefonda yaptığınız saatle yazılır.",
+        "Raporlar, muhasebe toplamları ve kasa bakiyeleri güncel bilgi istediği için internetsiz açılmaz; \"Bu ekran internet ister\" yazar.",
       ] },
-      { id: "sira", title: "Sıradaki işler", text: [
-        "- \"Sırada\": henüz gönderilmedi.",
-        "- \"Gönderilemedi\": sebebi yazar; düzeltip \"Tekrar dene\"ye basın.",
-        "- Oturumunuz kapandıysa yeniden giriş yapın; sıradaki işler kaybolmaz.",
+      { id: "sira", title: "Bekleyen işlemler", text: [
+        "Üstte \"İnternet yok\", \"N bekliyor\" veya \"N gönderilemedi\" yazısına basınca Bekleyen işlemler ekranı açılır.",
+        "- \"Gönderilemedi\": sebebi yazar; \"Düzelt\" ile formu açıp düzeltin ya da \"Tekrar dene\"ye basın. \"Sil\" kaydı telefondan siler.",
+        "- Yetki ve stok kontrolleri gönderim anında sunucuda yapılır.",
+        "- Oturumunuz kapandıysa yeniden giriş yapın; bekleyen işlemler kaybolmaz.",
       ] },
     ],
   },

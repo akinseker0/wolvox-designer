@@ -1,8 +1,13 @@
-// Servis çalışanı: saha ve İnternetsiz işlemler ekranlarının internetsiz açılması ve telefon bildirimleri (03-teknisyen-saha.md).
-// Bu sayfalar ve Next.js dosyaları ilk (internetli) açılışta önbelleğe alınır. Çıkışta önbellek silinir (components/offline-sync.tsx).
-const CACHE = "saha-v4";
-const OFFLINE_PAGES = ["/saha", "/cevrimdisi"];
+// Servis çalışanı: uygulamanın internetsiz açılması ve telefon bildirimleri.
+// İnternet yokken açılmak istenen her sayfa, telefona kaydedilmiş internetsiz ekranla (/cevrimdisi) AYNI adresle açılır;
+// o ekran adrese bakıp (ör. /is-emirleri/123, /musteriler/sorgula) telefondaki verilerle ilgili görünümü gösterir
+// (app/(app)/cevrimdisi/offline-app.tsx). İnternet varken sayfalar her zamanki gibi sunucudan gelir, önbelleğe alınmaz.
+// Ekran ve Next.js dosyaları internetliyken önbelleğe alınır. Çıkışta önbellek silinir (components/offline-sync.tsx).
+const CACHE = "sonka-v5";
+const SHELL = "/cevrimdisi";
 const PRECACHE = ["/offline.html", "/icon-192.png", "/icon-512.png"];
+// Uygulama ekranları (app/(app) altındaki sayfalar). Giriş, PDF, müşteri ödeme sayfası gibi diğer adresler internetsiz ekrana çevrilmez.
+const APP = /^\/($|(ara|ayarlar|canli-takip|finans|fatura|gorevler|irsaliye|is-emirleri|kiralama|musteriler|periyodik-bakim|personel|projeler|santral|satin-alma|satis|siparisler|stok|teklifler|urunler|saha)(\/|$))/;
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(PRECACHE)).catch(() => {}).then(() => self.skipWaiting()));
@@ -21,41 +26,37 @@ self.addEventListener("fetch", (e) => {
     e.respondWith(caches.open(CACHE).then(async (c) => (await c.match(req)) || fetch(req).then((r) => { if (r.ok) c.put(req, r.clone()); return r; })));
     return;
   }
-  // Saha ve İnternetsiz işlemler sayfaları: önce ağ, yoksa önbellek
-  if (req.mode === "navigate" && OFFLINE_PAGES.includes(url.pathname)) {
-    e.respondWith(fetch(req).then((r) => { if (r.ok && !r.redirected) { const copy = r.clone(); caches.open(CACHE).then((c) => c.put(url.pathname, copy)); } return r; })
-      .catch(() => caches.match(url.pathname).then((r) => r || fallback())));
+  if (req.mode !== "navigate") return;
+  // İnternetsiz ekranın kendisi: önce ağ (kopyası tazelenir), yoksa önbellek
+  if (url.pathname === SHELL) {
+    e.respondWith(fetch(req).then((r) => { if (r.ok && !r.redirected) { const copy = r.clone(); caches.open(CACHE).then((c) => c.put(SHELL, copy)); } return r; })
+      .catch(() => caches.match(SHELL).then((r) => r || fallback())));
     return;
   }
-  // Başka bir sayfa internetsiz açılmak istenirse İnternetsiz işlemler (yoksa saha) ekranına gönderilir
-  if (req.mode === "navigate") {
-    e.respondWith(fetch(req).catch(async () => {
-      for (const p of ["/cevrimdisi", "/saha"]) if (await caches.match(p)) return Response.redirect(new URL(p, self.location.origin).href, 302);
-      return fallback();
-    }));
-  }
+  // Diğer sayfalar: önce ağ; ağ yoksa internetsiz ekran aynı adresle açılır
+  e.respondWith(fetch(req).catch(async () => {
+    if (!APP.test(url.pathname)) return fallback();
+    return (await caches.match(SHELL)) || fallback();
+  }));
 });
 
 function fallback() {
   return caches.match("/offline.html").then((r) => r || new Response("<meta charset=utf-8><p>İnternet yok. İnternet varken uygulamayı bir kez açın; sonra internetsiz de çalışır.</p>", { headers: { "content-type": "text/html; charset=utf-8" } }));
 }
 
-// Sayfa "warm" isteği gönderince (internet varken) internetsiz sayfalar ve kullandıkları dosyalar önbelleğe alınır
+// Sayfa "warm" isteği gönderince (internet varken) internetsiz ekran ve kullandığı dosyalar önbelleğe alınır
 self.addEventListener("message", (e) => {
   const d = e.data || {};
-  if (d.type !== "warm" || !Array.isArray(d.urls)) return;
+  if (d.type !== "warm") return;
   e.waitUntil(caches.open(CACHE).then(async (c) => {
-    for (const p of d.urls) {
-      if (!OFFLINE_PAGES.includes(p)) continue;
-      try {
-        const r = await fetch(p, { credentials: "same-origin", redirect: "follow" });
-        if (!r.ok || r.redirected) continue;
-        const html = await r.clone().text();
-        await c.put(p, r);
-        const assets = [...new Set([...html.matchAll(/\/_next\/static\/[^"'\s)\\]+/g)].map((m) => m[0]))];
-        await Promise.all(assets.map((a) => c.match(a).then((hit) => hit || fetch(a).then((x) => (x.ok ? c.put(a, x) : null)).catch(() => null))));
-      } catch { /* internet gitti */ }
-    }
+    try {
+      const r = await fetch(SHELL, { credentials: "same-origin", redirect: "follow" });
+      if (!r.ok || r.redirected) return;
+      const html = await r.clone().text();
+      await c.put(SHELL, r);
+      const assets = [...new Set([...html.matchAll(/\/_next\/static\/[^"'\s)\\]+/g)].map((m) => m[0]))];
+      await Promise.all(assets.map((a) => c.match(a).then((hit) => hit || fetch(a).then((x) => (x.ok ? c.put(a, x) : null)).catch(() => null))));
+    } catch { /* internet gitti */ }
   }));
 });
 

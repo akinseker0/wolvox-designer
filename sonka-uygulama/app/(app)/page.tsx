@@ -17,6 +17,7 @@ import { addressLine } from "@/components/address";
 import { assignWorkOrder } from "@/app/actions/workorders";
 import { ChequeDueCard } from "@/components/cheque-due";
 import { CardDueCard } from "@/components/card-due";
+import { CollectDueCard } from "@/components/collect-due";
 
 /** Ana sayfa rol bazlı (00-genel-iskelet.md): finans gören → Operasyon Merkezi; teknisyen → kendi açık işleri; diğer → karşılama. */
 export default async function Home({ searchParams }: { searchParams: Promise<{ grup?: string; liste?: string; donem?: string }> }) {
@@ -71,9 +72,8 @@ async function TechHome({ u }: { u: CurrentUser }) {
   const targets = targetIds.length ? await db.customerAddress.findMany({ where: { id: { in: targetIds } } }) : [];
   return (
     <>
-      <PageHead title="Atanan işler" sub={`${wos.length} açık iş`}>
+      <PageHead title="Atanan işler" sub={`${wos.length} açık iş · internet olmasa da bu ekranlar telefondaki son verilerle açılır`}>
         <Link className="btn" href="/is-emirleri/harita">Haritada gör</Link>
-        <Link className="btn primary" href="/saha">Saha modu (internetsiz)</Link>
       </PageHead>
       {wos.length === 0 ? <Card><Empty>Size atanmış açık iş yok.</Empty></Card> : (
         <div className="cards">
@@ -104,6 +104,7 @@ async function TechHome({ u }: { u: CurrentUser }) {
           })}
         </div>
       )}
+      <CollectDueCard userId={u.id} />
       <TodayTasks u={u} />
     </>
   );

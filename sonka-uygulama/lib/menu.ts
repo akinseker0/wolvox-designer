@@ -6,7 +6,6 @@ export type MenuItem = { key: string; label: string; href: string; perms: string
 
 export const MENU: MenuItem[] = [
   { key: "home", label: "Ana sayfa", href: "/", perms: [], icon: "⌂" },
-  { key: "saha", label: "Saha (internetsiz)", href: "/saha", perms: ["staff.technician"], icon: "⚑" },
   { key: "customers", label: "Müşteriler", href: "/musteriler/sorgula", perms: ["customers.view"], icon: "☺" },
   { key: "workorders", label: "İş Emirleri", href: "/is-emirleri/tum", perms: ["workorders.viewAll", "workorders.own"], icon: "✎" },
   { key: "quotes", label: "Teklif ve Sipariş", href: "/teklifler", perms: ["quotes.manage", "orders.manage"], icon: "❝" },

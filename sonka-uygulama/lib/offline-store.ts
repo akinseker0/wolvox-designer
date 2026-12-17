@@ -7,12 +7,15 @@ export type QState = "pending" | "failed" | "waiting";
 export type QItem = {
   clientId: string; userId: string; kind: string; label: string; summary: string; createdAt: string;
   state: QState; error?: string; fields: Record<string, string>;
+  /** Fotoğraflar (iş bitirme); IndexedDB'de dosya olarak durur */
+  files?: Blob[];
 };
 export type SentItem = { clientId: string; kind: string; label: string; summary: string; at: string; path?: string; entityId?: string };
 
 export const KIND_LABEL: Record<string, string> = {
   customer: "Yeni müşteri", customerNote: "Müşteri notu", workOrder: "Yeni iş emri", sale: "Satış",
   cariTahsilat: "Tahsilat", woCollect: "İş tahsilatı", stock: "Stok hareketi", task: "Görev",
+  woFinish: "İş bitirme", taskDone: "Görev tamamlama",
 };
 
 const DB = "sonka-cevrimdisi", Q = "kuyruk", D = "veri";
@@ -54,8 +57,8 @@ export function sentList(): SentItem[] { try { return JSON.parse(localStorage.ge
 function addSent(s: SentItem) { try { localStorage.setItem(SENT_KEY, JSON.stringify([s, ...sentList()].slice(0, 30))); } catch { /* dolu */ } }
 
 /** İşlemi telefona kaydeder; internet varsa hemen gönderir. */
-export async function enqueue(userId: string, kind: string, summary: string, fields: Record<string, string>, clientId?: string) {
-  const it: QItem = { clientId: clientId ?? newClientId(), userId, kind, label: KIND_LABEL[kind] ?? kind, summary, createdAt: new Date().toISOString(), state: "pending", fields };
+export async function enqueue(userId: string, kind: string, summary: string, fields: Record<string, string>, clientId?: string, files?: Blob[]) {
+  const it: QItem = { clientId: clientId ?? newClientId(), userId, kind, label: KIND_LABEL[kind] ?? kind, summary, createdAt: new Date().toISOString(), state: "pending", fields, ...(files?.length ? { files } : {}) };
   if (clientId) { const old = (await qAll()).find((x) => x.clientId === clientId); if (old) it.createdAt = old.createdAt; }
   await qPut(it);
   if (navigator.onLine) flush(userId);
@@ -71,6 +74,7 @@ export async function flush(userId: string): Promise<FlushNote> {
   if (flushing || !navigator.onLine || !userId) return note;
   flushing = true;
   try {
+    await migrateOldQueue(userId);
     const items = await qAll();
     const open = new Set(items.map((i) => i.clientId));
     for (const it of items) {
@@ -79,7 +83,13 @@ export async function flush(userId: string): Promise<FlushNote> {
       if (dep) { if (it.state !== "waiting") await qPut({ ...it, state: "waiting", error: "Bağlı müşteri kaydı gönderilince gönderilecek" }); continue; }
       let r: Response;
       try {
-        r = await fetch("/api/cevrimdisi/gonder", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ clientId: it.clientId, kind: it.kind, fields: it.fields, doneAt: it.createdAt }), cache: "no-store" });
+        const op = JSON.stringify({ clientId: it.clientId, kind: it.kind, fields: it.fields, doneAt: it.createdAt });
+        if (it.files?.length) {
+          const fd = new FormData();
+          fd.append("op", op);
+          it.files.forEach((b, i) => fd.append("file", b, `foto-${i + 1}.jpg`));
+          r = await fetch("/api/cevrimdisi/gonder", { method: "POST", body: fd, cache: "no-store" });
+        } else r = await fetch("/api/cevrimdisi/gonder", { method: "POST", headers: { "content-type": "application/json" }, body: op, cache: "no-store" });
       } catch { break; } // bağlantı yine koptu
       const body = (await r.json().catch(() => ({}))) as { status?: string; message?: string; path?: string; entityId?: string };
       if (body.status === "done") {
@@ -99,6 +109,35 @@ export async function flush(userId: string): Promise<FlushNote> {
     changed();
   }
   return note;
+}
+
+/**
+ * Eski "Saha" ekranının telefondaki iş bitirme sırası (IndexedDB "saha") yeni sıraya taşınır; kaybolmasın diye.
+ * Saha ekranı kaldırıldı (2026-12-17); bu taşıma bir kez çalışır, eski veritabanı silinir.
+ */
+async function migrateOldQueue(userId: string) {
+  type Old = { qid: string; jobId: string; orderNo: number; customer: string; createdAt: string; fields: Record<string, string>; photos: Blob[] };
+  try {
+    if (localStorage.getItem("sonka.saha.tasindi") === "1") return;
+    const old = await new Promise<Old[] | null>((res) => {
+      const r = indexedDB.open("saha");
+      r.onupgradeneeded = () => { r.transaction?.abort(); res(null); };
+      r.onerror = () => res(null);
+      r.onsuccess = () => {
+        const d = r.result;
+        if (!d.objectStoreNames.contains("kuyruk")) { d.close(); return res([]); }
+        const q = d.transaction("kuyruk").objectStore("kuyruk").getAll();
+        q.onsuccess = () => { res(q.result as Old[]); d.close(); };
+        q.onerror = () => { res(null); d.close(); };
+      };
+    });
+    if (old === null) { localStorage.setItem("sonka.saha.tasindi", "1"); return; }
+    for (const o of old) {
+      await qPut({ clientId: newClientId(), userId, kind: "woFinish", label: KIND_LABEL.woFinish, summary: `#${o.orderNo} ${o.customer}`, createdAt: o.createdAt, state: "pending", fields: o.fields, files: o.photos?.length ? o.photos : undefined });
+    }
+    await new Promise<void>((res) => { const r = indexedDB.deleteDatabase("saha"); r.onsuccess = r.onerror = r.onblocked = () => res(); });
+    localStorage.setItem("sonka.saha.tasindi", "1");
+  } catch { /* bir sonraki gönderimde yine denenir */ }
 }
 
 /** Okuma verisini sunucudan alır ve telefona yazar. */
@@ -121,7 +160,7 @@ export async function clearOfflineData() {
   try { if ("caches" in window) for (const k of await caches.keys()) await caches.delete(k); } catch { /* */ }
 }
 
-/** Çıkıştan önce: telefonda gönderilmemiş kaç işlem var (çevrimdışı sıra + saha kuyruğu). */
+/** Çıkıştan önce: telefonda gönderilmemiş kaç işlem var (sıra + taşınmamış eski saha kuyruğu). */
 export async function unsentCount(): Promise<number> {
   let c = 0;
   try { c += (await qAll()).length; } catch { /* */ }

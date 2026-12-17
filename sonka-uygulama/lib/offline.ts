@@ -14,9 +14,20 @@ import { createWorkOrder, collectReceivable } from "@/app/actions/workorders";
 import { completeSale } from "@/app/actions/sales";
 import { addCariMovement } from "@/app/actions/cari";
 import { stockOperation } from "@/app/actions/stock";
-import { createTask } from "@/app/actions/tasks";
+import { createTask, logTaskCall } from "@/app/actions/tasks";
+import { finishWork } from "./finishWork";
+import { UserError } from "./action";
 
-type Action = (fd: FormData) => Promise<unknown>;
+type Action = (fd: FormData, me: CurrentUser) => Promise<unknown>;
+
+/** İşi bitir (fotoğraflarla). İş bu kullanıcı tarafından zaten kapatılmışsa (ör. internetliyken ekrandan) başarılı sayılır, ikinci kez yazılmaz. */
+async function finishOffline(fd: FormData, me: CurrentUser) {
+  const id = String(fd.get("id") ?? "");
+  const wo = await db.workOrder.findUnique({ where: { id }, select: { status: true, technicianId: true, orderNo: true } });
+  if (wo && wo.technicianId === me.id && ["DONE", "COMPLETED"].includes(wo.status)) return { already: true, path: `/is-emirleri/${id}` };
+  await finishWork(me, fd);
+  return { path: `/is-emirleri/${id}` };
+}
 
 /** Çevrimdışı yapılabilen işlemler. Yeni tür eklerken istemcideki formu da ekleyin (app/(app)/cevrimdisi). */
 export const OFFLINE_KINDS: Record<string, { label: string; run: Action; fixed?: Record<string, string> }> = {
@@ -28,7 +39,12 @@ export const OFFLINE_KINDS: Record<string, { label: string; run: Action; fixed?:
   woCollect: { label: "İş tahsilatı", run: collectReceivable },
   stock: { label: "Stok hareketi", run: stockOperation },
   task: { label: "Görev", run: createTask },
+  woFinish: { label: "İş bitirme", run: finishOffline },
+  taskDone: { label: "Görev tamamlama", run: logTaskCall, fixed: { do: "finish" } },
 };
+
+/** Fotoğraf gibi dosya alabilen türler ve en çok dosya sayısı. */
+export const OFFLINE_FILES: Record<string, { field: string; max: number }> = { woFinish: { field: "photo", max: 20 } };
 
 export type OpResult =
   | { status: "done"; message?: string; path?: string; entityId?: string; already?: boolean }
@@ -80,7 +96,7 @@ async function resolveRefs(me: CurrentUser, fields: Record<string, string>): Pro
 }
 
 /** İşlemi bir kez çalıştırır. Aynı clientId ile tekrar gelirse ilk sonucu döner. */
-export async function runOfflineOp(me: CurrentUser, input: { clientId: string; kind: string; fields: Record<string, string>; doneAt?: string | null }): Promise<OpResult> {
+export async function runOfflineOp(me: CurrentUser, input: { clientId: string; kind: string; fields: Record<string, string>; doneAt?: string | null; files?: File[] }): Promise<OpResult> {
   const def = OFFLINE_KINDS[input.kind];
   if (!def) return { status: "failed", message: "Bu işlem internetsiz yapılamaz" };
   if (!/^[A-Za-z0-9_-]{10,64}$/.test(input.clientId)) return { status: "failed", message: "İşlem kimliği geçersiz" };
@@ -109,7 +125,7 @@ export async function runOfflineOp(me: CurrentUser, input: { clientId: string; k
   }
 
   const fields: Record<string, string> = {};
-  for (const [k, v] of Object.entries(input.fields ?? {})) if (typeof v === "string" && !k.startsWith("$ACTION") && k !== "back") fields[k] = v.slice(0, 20000);
+  for (const [k, v] of Object.entries(input.fields ?? {})) if (typeof v === "string" && !k.startsWith("$ACTION") && k !== "back") fields[k] = v.slice(0, k === "signature" ? 1500000 : 20000); // imza resim olarak gelir
   Object.assign(fields, def.fixed ?? {});
   const wait = await resolveRefs(me, fields);
   if (wait) {
@@ -118,14 +134,17 @@ export async function runOfflineOp(me: CurrentUser, input: { clientId: string; k
   }
   const fd = new FormData();
   for (const [k, v] of Object.entries(fields)) fd.append(k, v);
+  const fdef = OFFLINE_FILES[input.kind];
+  if (fdef) for (const f of (input.files ?? []).slice(0, fdef.max)) fd.append(fdef.field, f);
 
   let res: OpResult;
   try {
-    await runAt(doneAt, () => def.run(fd));
-    res = { status: "done" };
+    const out = (await runAt(doneAt, () => def.run(fd, me))) as { path?: string } | undefined;
+    res = { status: "done", path: out?.path, entityId: out?.path?.match(ENTITY)?.[2] };
   } catch (e) {
     const url = redirectUrl(e);
     if (url) res = toResult(url);
+    else if (e instanceof UserError) res = { status: "failed", message: e.message };
     else if (isNextControl(e)) res = { status: "failed", message: "Kayıt bulunamadı" };
     else {
       console.error("çevrimdışı işlem", input.kind, e);

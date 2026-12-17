@@ -511,8 +511,8 @@ export async function deleteWorkOrderPhoto(fd: FormData) {
 export async function markWorkDone(fd: FormData) {
   const me = await requireUser();
   await attempt(() => finishWork(me, fd));
-  // Teknisyen biten işi artık göremez (yalnız açık işler): saha ekranına döner
-  return done("İş bitirildi", can(me, "workorders.viewAll") || me.partnerId ? undefined : "/saha");
+  // Teknisyen biten işi artık göremez (yalnız açık işler): ana sayfaya (atanan işler) döner
+  return done("İş bitirildi", can(me, "workorders.viewAll") || me.partnerId ? undefined : "/");
 }
 
 /** "Buradayım, konumu kaydet" — telefon konumu müşteri adresine yazılır */
@@ -706,7 +706,7 @@ export async function setPaymentPromise(fd: FormData) {
 }
 
 /** Fatura kutusu: Faturalanacak / harici kesildi (numara) / faturalanmayacak */
-/** Alacaklar: seçilen kapalı işlerin kalanını tahsil etmeye teknisyen gönder (boş = geri al). Teknisyen bu işleri Saha'da görür. */
+/** Alacaklar: seçilen kapalı işlerin kalanını tahsil etmeye teknisyen gönder (boş = geri al). Teknisyen bu işleri ana sayfasında görür. */
 export async function assignCollector(fd: FormData) {
   const me = await requirePerm("finance.receivables");
   const ids = [...new Set(fd.getAll("ids").flatMap((v) => String(v).split(",")).map((x) => x.trim()).filter(Boolean))];

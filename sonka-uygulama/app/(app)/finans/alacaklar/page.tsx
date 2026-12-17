@@ -82,7 +82,7 @@ export default async function Alacaklar({ searchParams }: { searchParams: Promis
             </> : null}
             {canMark ? <button type="submit" formAction={bulkInvoicePending}>Fatura kesilecek işaretle</button> : null}
           </form>
-          <p className="small muted">Tahsilata gönderilen iş teknisyenin Saha ekranında &quot;Tahsilat bekleyenler&quot;de görünür; kalan alınınca atama kendiliğinden kalkar.{FEATURES.partner ? " Partner işlerinde kalanı partner tahsil eder." : ""}</p>
+          <p className="small muted">Tahsilata gönderilen iş teknisyenin ana sayfasında &quot;Tahsilat bekleyenler&quot;de görünür; kalan alınınca atama kendiliğinden kalkar.{FEATURES.partner ? " Partner işlerinde kalanı partner tahsil eder." : ""}</p>
         </Card>
       ) : null}
       <Card title="Müşteriler">
