@@ -50,7 +50,7 @@ export async function UserForm({ u, me }: { u?: User | null; me: CurrentUser }) 
             <select name="branchId" defaultValue={u ? u.branchId ?? "" : main?.id ?? ""}><option value="">Yok</option>{branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select>
           </F>
         </div>
-        <p className="small muted">{FEATURES.partner ? "Partner rolündeki kullanıcı yalnız kendi firmasının ekranını görür. " : ""}Saha personeli yetkili rolde kasa ve araç deposu kendiliğinden açılır.</p>
+        <p className="small muted">{FEATURES.partner ? "Partner rolündeki kullanıcı yalnız kendi firmasının ekranını görür. " : ""}Saha personeli yetkili rolde kasa kendiliğinden açılır.</p>
         <div className="actions"><Link className="btn" href="/ayarlar/kullanicilar">Vazgeç</Link><Submit className="primary">Kullanıcıyı kaydet</Submit></div>
       </Card>
     </form>

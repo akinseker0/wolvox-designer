@@ -4,7 +4,7 @@ import { userHasPermWhere } from "./perms";
 import { db } from "./db";
 import { can, type CurrentUser } from "./auth";
 import { addMonths, isoDate, n, parseDate } from "./format";
-import { applyStock, mainWarehouseId, vanWarehouseId } from "./ledger";
+import { applyStock, mainWarehouseId, workWarehouseId } from "./ledger";
 import { UserError } from "./action";
 
 type Tx = Prisma.TransactionClient;
@@ -106,8 +106,10 @@ export function filterWhere(f: WoFilter): Prisma.WorkOrderWhereInput {
 }
 
 /**
- * Bir ürün kaleminin stok etkisini istenen duruma getirir: ürün, işin teknisyeninin araç deposundan düşer.
- * Teknisyen değişince eskisine geri döner, yenisinden düşer; kalem silinince/iptal edilince geri döner.
+ * Bir ürün kaleminin stok etkisini istenen duruma getirir: ürün, işin deposundan düşer (teknisyenin şubesinin deposu,
+ * yoksa merkez depo; lib/ledger.ts workWarehouseId). Kalem silinince/iptal edilince aynı depoya geri döner.
+ * Eskiden teknisyen araç deposundan düşen kalemlerin hareketleri, kişisel depolar kaldırıldıktan sonra işin deposunda
+ * yapılmış sayılır (stokları bir kerelik oraya taşındı, lib/veriDuzelt.ts); böylece kalem değişince fark doğru depoya işlenir.
  * Partner işinde önce araçtaki partner malı kullanılır; yetmeyen kısım firma malından alınır ve
  * partnerde "Otomatik stok transferi" açıksa aynı miktar partner deposundaki partner malından merkez depoya
  * firma malı olarak geçer, kapalıysa partnere ödünç (PartnerLoan) yazılır. Firma malı da yetmezse
@@ -130,7 +132,19 @@ export async function syncItemStock(tx: Tx, itemId: string, userId: string | nul
   const openLoan = await tx.partnerLoan.findFirst({ where: { workOrderItemId: itemId, closedAt: null } });
 
   const active = !opts.remove && wo.status !== "CANCELLED" && item.result !== "CANCELLED";
-  const van = active ? await vanWarehouseId(tx, wo.technicianId) : null;
+  const depot = await workWarehouseId(tx, wo.technicianId);
+  // Kaldırılan kişisel (araç) depolarındaki eski hareketler işin deposunda sayılır
+  if (depot) {
+    const old = await tx.warehouse.findMany({ where: { type: "ARAC", id: { in: [...current.keys()].map((k) => parse(k).warehouseId) } }, select: { id: true } });
+    for (const w of old) for (const ks of [...current.keys()]) {
+      const k = parse(ks);
+      if (k.warehouseId !== w.id) continue;
+      const to = key({ ...k, warehouseId: depot });
+      current.set(to, (current.get(to) ?? 0) + (current.get(ks) ?? 0));
+      current.delete(ks);
+    }
+  }
+  const van = active ? depot : null;
   const qty = n(item.quantity);
   const wanted = new Map<string, number>();
   let loanQty = 0;
@@ -193,10 +207,10 @@ export async function syncItemStock(tx: Tx, itemId: string, userId: string | nul
   }
 }
 
-/** [MÜŞTERİ 7c.8] Kalemin seri / lot numaraları araç deposundan çıkar. Önce kalemin eski numara hareketleri silinir;
- *  sonra yazılı numaralardan araçta bulunanlar çıkarılır (teknisyen değişince yeni araçta olmayan numara yalnız kalemde yazılı kalır).
- *  Numaraların araçta olduğu kalemi kaydederken denetlenir (checkItemSerials). */
+/** [MÜŞTERİ 7c.8] Kalemin seri / lot numaraları işin deposundan çıkar. Önce kalemin eski numara hareketleri silinir;
+ *  sonra yazılı numaralardan depoda bulunanlar çıkarılır. Numaraların depoda olduğu kalemi kaydederken denetlenir (checkItemSerials). */
 async function syncItemSerials(tx: Tx, itemId: string, van: string | null) {
+  // van: işin deposu (eski adıyla kaldı)
   const moves = await tx.stockMovement.findMany({ where: { refType: "WorkOrderItem", refId: itemId }, select: { id: true, warehouseId: true, quantity: true }, orderBy: { createdAt: "desc" } });
   if (moves.length) await tx.stockSerialMove.deleteMany({ where: { movementId: { in: moves.map((m) => m.id) } } });
   if (!van) return;
@@ -214,7 +228,7 @@ async function syncItemSerials(tx: Tx, itemId: string, van: string | null) {
   }
 }
 
-/** Kalem kaydında seri / lot denetimi: seri sayısı = miktar, numaralar teknisyenin aracında. Hata metni döner. */
+/** Kalem kaydında seri / lot denetimi: seri sayısı = miktar, numaralar işin deposunda. Hata metni döner. */
 export async function checkItemSerials(c: Tx | typeof db, o: { productId: string; technicianId: string | null; serials: string; quantity: number; itemId?: string | null }): Promise<string | null> {
   const p = await c.product.findUnique({ where: { id: o.productId }, select: { trackMode: true } });
   if (!p?.trackMode) return null;
@@ -224,14 +238,14 @@ export async function checkItemSerials(c: Tx | typeof db, o: { productId: string
   if (dup) return `${dup} iki kez yazılmış`;
   if (p.trackMode === "SERI" && codes.length !== o.quantity) return `Miktar ${o.quantity}, yazılan seri numarası ${codes.length}; ikisi aynı olmalı`;
   if (p.trackMode === "LOT" && codes.length !== 1) return "Tek lot numarası yazın";
-  const van = await vanWarehouseId(c as Tx, o.technicianId);
+  const van = await workWarehouseId(c as Tx, o.technicianId);
   if (!van) return null;
   const own = o.itemId ? (await c.stockMovement.findMany({ where: { refType: "WorkOrderItem", refId: o.itemId }, select: { id: true } })).map((m) => m.id) : [];
   const per = p.trackMode === "SERI" ? 1 : o.quantity;
   for (const code of codes) {
     const s = await c.stockSerial.findFirst({ where: { productId: o.productId, code }, select: { id: true } });
     const here = s ? await c.stockSerialMove.aggregate({ where: { serialId: s.id, warehouseId: van, ...(own.length ? { OR: [{ movementId: null }, { movementId: { notIn: own } }] } : {}) }, _sum: { quantity: true } }) : null;
-    if (n(here?._sum.quantity) + 1e-9 < per) return p.trackMode === "SERI" ? `${code} seri numarası teknisyenin aracında yok` : `${code} lotundan araçta yeterli yok`;
+    if (n(here?._sum.quantity) + 1e-9 < per) return p.trackMode === "SERI" ? `${code} seri numarası depoda yok` : `${code} lotundan depoda yeterli yok`;
   }
   return null;
 }

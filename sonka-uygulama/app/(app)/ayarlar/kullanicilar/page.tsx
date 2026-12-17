@@ -16,14 +16,14 @@ export default async function Kullanicilar({ searchParams }: { searchParams: Pro
     db.user.findMany({
       where: sp.pasif ? {} : { isActive: true },
       orderBy: [{ isActive: "desc" }, { name: "asc" }],
-      include: { role: true, branch: { select: { name: true } }, partner: { select: { name: true } }, cashbox: true, vanWarehouse: { select: { name: true } }, _count: { select: { permOverrides: true } } },
+      include: { role: true, branch: { select: { name: true } }, partner: { select: { name: true } }, cashbox: true, _count: { select: { permOverrides: true } } },
     }),
     cashboxBalances(),
   ]);
   const passive = await db.user.count({ where: { isActive: false } });
   return (
     <>
-      <PageHead title="Kullanıcılar" sub="Teknisyen (saha personeli) açılınca kasası ve araç deposu kendiliğinden oluşur.">
+      <PageHead title="Kullanıcılar" sub="Teknisyen (saha personeli) açılınca kasası kendiliğinden oluşur.">
         {passive ? <Link className="btn" href={sp.pasif ? "/ayarlar/kullanicilar" : "/ayarlar/kullanicilar?pasif=1"}>{sp.pasif ? "Yalnız aktifler" : `Pasifleri de göster (${passive})`}</Link> : null}
         <Link className="btn primary" href="/ayarlar/kullanicilar/yeni">Yeni kullanıcı</Link>
       </PageHead>
@@ -39,7 +39,7 @@ export default async function Kullanicilar({ searchParams }: { searchParams: Pro
                 <td>{u.email}</td>
                 <td>{u.role.name}{u._count.permOverrides && !isSuper ? <div className="small muted"><a href={`/ayarlar/kullanicilar/${u.id}#yetkiler`}>+ kişiye özel yetki</a></div> : null}</td>
                 <td>{u.branch?.name ?? "—"}</td>
-                <td className="small">{u.cashbox ? `${u.cashbox.name} (${tl(bal.get(u.cashbox.id) ?? 0)})` : "—"}{u.vanWarehouse ? ` · ${u.vanWarehouse.name}` : ""}</td>
+                <td className="small">{u.cashbox ? `${u.cashbox.name} (${tl(bal.get(u.cashbox.id) ?? 0)})` : "—"}</td>
                 <td>
                   {self || locked ? <Badge kind={u.isActive ? "COMPLETED" : "CANCELLED"}>{u.isActive ? "Aktif" : "Pasif"}</Badge> : (
                     <form action={toggleUserActive}><input type="hidden" name="id" value={u.id} />

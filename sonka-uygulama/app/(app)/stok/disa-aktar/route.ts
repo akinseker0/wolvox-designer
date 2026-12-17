@@ -10,8 +10,8 @@ import { stockRefs } from "@/lib/stockView";
 export async function GET(req: Request) {
   const u = await getUser();
   if (!u || !can(u, "stock.export") || !can(u, "stock.viewAll", "stock.manage", "stock.ownVan")) return NextResponse.json({ error: "Yetki yok" }, { status: 403 });
-  // Tüm depoları göremeyen kullanıcı (sayfadaki gibi) yalnız kendi araç deposunu aktarır
-  const own = can(u, "stock.viewAll", "stock.manage") ? {} : { warehouse: { vanOwnerId: u.id } };
+  // Kişiye ait depo yok: stok görebilen herkes tüm depoları aktarır (sayfadaki gibi)
+  const own = {};
   const sp = new URL(req.url).searchParams;
   const refs = await stockRefs();
   const rows = await db.stockLevel.findMany({

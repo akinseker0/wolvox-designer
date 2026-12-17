@@ -111,7 +111,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
 
   const itemsCard = (
   <Card title="İş kalemleri">
-    {closed ? <div className="warnbox small">Kapanmış işte kalem ekleme/düzeltme/kaldırma "düzeltme" olarak iş geçmişine yazılır; tutar farkı müşteri alacağına yansır, ürünler teknisyenin aracından düşer/geri döner; teknisyen hakedişi değişmez.</div> : null}
+    {closed ? <div className="warnbox small">Kapanmış işte kalem ekleme/düzeltme/kaldırma "düzeltme" olarak iş geçmişine yazılır; tutar farkı müşteri alacağına yansır, ürünler depodan düşer/geri döner; teknisyen hakedişi değişmez.</div> : null}
     {wo.items.length === 0 ? <Empty>Kalem yok.</Empty> : (
       <Table head={["Ürün / Hizmet", "Tür", "Birim fiyat", "Miktar", "Toplam", ""]} foot={<>{(["PARCA", "ISCILIK", "ULASIM", "DIGER"] as const).filter((k) => sub[k]).map((k) => <span key={k} className="small muted">{COST_TYPE[k]}: {tl(sub[k])} · </span>)}Genel toplam: <b>{tl(total)}</b></>}>
         {wo.items.map((i) => (
@@ -148,7 +148,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
         <select name="ref" required defaultValue="">
           <option value="" disabled>Ürün / Hizmet seçin</option>
           <optgroup label="Hizmetler">{services.map((s) => <option key={s.id} value={`SERVICE:${s.id}`}>{s.name}{s.defaultPrice ? ` · ${tl(s.defaultPrice)}` : ""}</option>)}</optgroup>
-          <optgroup label={wo.technicianId ? "Ürünler (teknisyenin aracından düşer)" : "Ürünler (önce teknisyen atayın)"}>{products.map((p) => <option key={p.id} value={`PRODUCT:${p.id}`} disabled={!wo.technicianId}>{p.name}{p.code ? ` (${p.code})` : ""}{p.salePrice ? ` · ${tl(p.salePrice)}` : ""}{p.trackMode ? " · seri / lot sorulur" : ""}</option>)}</optgroup>
+          <optgroup label="Ürünler (depodan düşer)">{products.map((p) => <option key={p.id} value={`PRODUCT:${p.id}`}>{p.name}{p.code ? ` (${p.code})` : ""}{p.salePrice ? ` · ${tl(p.salePrice)}` : ""}{p.trackMode ? " · seri / lot sorulur" : ""}</option>)}</optgroup>
         </select>
         <input name="unitPrice" type="number" step="0.01" min="0" placeholder="Birim fiyat (boş = katalog)" style={{ width: 170 }} />
         <input name="quantity" type="number" step="0.001" min="0.001" defaultValue={1} style={{ width: 70 }} />
@@ -423,7 +423,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
                 <ul className="small">
                   <li>Geri alınacak tahsilatlar: {wo.payments.filter((p) => !p.reversedAt && p.method !== "OPEN").map((p) => `${tl(p.amount)} ${PAY_METHOD[p.method]}`).join(", ") || "yok"}</li>
                   <li>Kaldırılacak hakediş: {wo.earnings.map((e) => tl(e.amount)).join(", ") || "yok"}</li>
-                  <li>Araçtan düşülen parçalar kalemlerde kalır; iş {wo.technicianId ? "Atanan" : "Merkez"} durumuna döner.</li>
+                  <li>Depodan düşülen parçalar kalemlerde kalır; iş {wo.technicianId ? "Atanan" : "Merkez"} durumuna döner.</li>
                 </ul>
                 <form action={reopenWorkOrder} className="inline"><input type="hidden" name="id" value={wo.id} /><input name="reason" required placeholder="Sebep (örn. fiyat yanlış girilmiş)" style={{ minWidth: 300 }} /><Submit className="danger" confirm="İş yeniden açılsın mı?">İşi yeniden aç</Submit></form>
               </>

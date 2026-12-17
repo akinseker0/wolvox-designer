@@ -127,7 +127,7 @@ export const GUIDE: GuideTopic[] = [
         "İş başına en çok fotoğraf sayısı (önce / sonra) Ayarlar > Genel'den değiştirilir.",
       ] },
       { id: "kalemler", title: "Kalemler ve stok", text: [
-        "İşe eklenen ürün teknisyenin araç deposundan düşer. Teknisyen değişirse ürün eskisine döner, yenisinden düşer; kalem silinirse depoya geri girer.",
+        "İşe eklenen ürün depodan düşer: teknisyenin şubesinin deposu, yoksa merkez depo. Kişiye ait depo yoktur. Kalem silinirse ürün aynı depoya geri girer.",
       ] },
       { id: "bitir", title: "İşi bitirme (teknisyen)", text: [
         "- En az 1, en çok 4 fotoğraf gerekir.",
@@ -395,7 +395,7 @@ export const GUIDE: GuideTopic[] = [
         "Toplu giriş / Excel sayfasında tabloyu doldurun ya da dosya yükleyin. Örnek dosyayı indirip kullanabilirsiniz.",
       ] },
       ...(FEATURES.partner ? [{ id: "partner", title: "Partner malı ve emanet", text: [
-        "Partner işinde önce araçtaki partner malı kullanılır. Eksik kalırsa açık emanet oluşur; Partner stoğu sayfasından kapatılır.",
+        "Partner işinde önce depodaki partner malı kullanılır. Eksik kalırsa açık emanet oluşur; Partner stoğu sayfasından kapatılır.",
       ] }] : []),
       { id: "eksi", title: "Eksi stok", text: [
         "Eksi stok sayfasında giriş, başka depodan alma, emanet ya da sıfırlama ile giderilir; açıklama zorunludur.",
@@ -411,8 +411,8 @@ export const GUIDE: GuideTopic[] = [
         "Üretimi oluştur ile malzemeler depodan çıkar, fire düşüldükten sonraki net mamul birim maliyetiyle depoya girer ve ortalama maliyetine katılır. Malzeme yetmiyorsa üretim durur; kutu işaretlenirse stok eksiye düşebilir.",
         "Üretim fişi silinmez; İptal stok hareketlerini aynı maliyetle ters yazar. Üretim yapılmış reçete silinemez, kullanımdan kaldırılır.",
       ] },
-      { id: "teknisyen", title: "Teknisyen deposu", text: [
-        "Teknisyen yalnız kendi aracındaki stoğu salt okunur görür.",
+      { id: "teknisyen", title: "Depolar ve teknisyen", text: [
+        "Kişiye (teknisyene, çalışana) ait depo yoktur; yalnız depolar ve proje depoları vardır. Stok yönetimi yetkisi olmayan teknisyen depoların stoğunu salt okunur görür.",
       ] },
     ],
   },

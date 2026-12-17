@@ -71,7 +71,6 @@ async function main() {
       where: { email: "teknisyen@ornek.local" }, update: {},
       create: { name: "Demo Teknisyen", email: "teknisyen@ornek.local", passwordHash: pw, roleId: techRole.id, branchId: branch.id },
     });
-    if (!(await db.warehouse.findUnique({ where: { vanOwnerId: tech.id } }))) await db.warehouse.create({ data: { type: "ARAC", name: `${tech.name} aracı`, vanOwnerId: tech.id, branchId: branch.id } });
     if (!(await db.cashbox.findUnique({ where: { technicianId: tech.id } }))) await db.cashbox.create({ data: { type: "TECHNICIAN", name: `${tech.name} kasası`, technicianId: tech.id } });
     const salesRole = await db.role.findUniqueOrThrow({ where: { code: "SALES" } });
     await db.user.upsert({ where: { email: "satis@ornek.local" }, update: {}, create: { name: "Demo Satış", email: "satis@ornek.local", passwordHash: pw, roleId: salesRole.id, branchId: branch.id } });

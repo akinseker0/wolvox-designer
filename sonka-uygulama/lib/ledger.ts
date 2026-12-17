@@ -42,10 +42,17 @@ export async function applyStock(
   return mv.id;
 }
 
-export async function vanWarehouseId(tx: Tx | typeof db, userId: string | null | undefined): Promise<string | null> {
-  if (!userId) return null;
-  const w = await tx.warehouse.findUnique({ where: { vanOwnerId: userId }, select: { id: true } });
-  return w?.id ?? null;
+/**
+ * [MÜŞTERİ 2026-12-17] Kişiye (teknisyene) ait depo yok: işte kullanılan malzeme, işin teknisyeninin şubesindeki
+ * depodan (önce merkez, sonra şube deposu) düşer; şube deposu yoksa ya da teknisyen yoksa merkez depodan.
+ */
+export async function workWarehouseId(tx: Tx | typeof db, userId: string | null | undefined): Promise<string | null> {
+  const u = userId ? await tx.user.findUnique({ where: { id: userId }, select: { branchId: true } }) : null;
+  if (u?.branchId) {
+    const w = await tx.warehouse.findFirst({ where: { branchId: u.branchId, isActive: true, type: { in: ["MERKEZ", "SUBE"] } }, orderBy: [{ type: "asc" }, { name: "asc" }], select: { id: true } });
+    if (w) return w.id;
+  }
+  return mainWarehouseId(tx);
 }
 
 export async function mainWarehouseId(tx: Tx | typeof db): Promise<string | null> {

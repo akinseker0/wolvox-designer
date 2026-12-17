@@ -49,7 +49,7 @@ export default async function IsEmriDuzenle({ params, searchParams }: { params: 
           <ul className="small">
             <li>Tahsilat ilgili kasadan geri alınır ({wo.payments.filter((p) => p.method !== "OPEN").map((p) => tl(p.amount)).join(", ") || "tahsilat yok"}).</li>
             <li>Ödenmemiş teknisyen hakedişi (ve satıcı primi) kaldırılır.</li>
-            <li>Araçtan düşülen parçalar kalemlerde kalır; kalem değişirse stok farkı işlenir.</li>
+            <li>Depodan düşülen parçalar kalemlerde kalır; kalem değişirse stok farkı işlenir.</li>
             <li>Yapılanlar iş geçmişine yazılır.</li>
           </ul>
           {can(u, "workorders.complete") && (wo.status === "DONE" || u.isSuper) ? (

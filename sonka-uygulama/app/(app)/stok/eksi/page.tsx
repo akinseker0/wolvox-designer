@@ -22,7 +22,7 @@ export default async function Eksi() {
       <PageHead title={FEATURES.partner ? "Eksi stok / ödünç" : "Eksi stok"} sub="Teknisyen sistemde kaydı olmayan ürünü kullanınca deposunda eksi görünür." />
       <SubTabs items={STOCK_TABS} active="/stok/eksi" />
       <Card title="Nasıl kapatılır?">
-        <p className="small">Çoğunlukla mal gelmiş ama girilmemiştir: satırdaki kutuya adedi yazıp <b>Stok girişi yap</b>; eksi kendiliğinden kapanır. İpucu: kullanılan + araçta duran adedi yazın (1 takıldı, 3 araçta → 4). {FEATURES.partner ? "Teknisyen firma malını taktıysa veya başka depodan alındıysa" : "Ürün başka depodan alındıysa ya da nereden geldiği bilinmiyorsa"} <b>Başka bir durum mu?</b> bölümünü açın.</p>
+        <p className="small">Çoğunlukla mal gelmiş ama girilmemiştir: satırdaki kutuya adedi yazıp <b>Stok girişi yap</b>; eksi kendiliğinden kapanır. İpucu: kullanılan + depoda duran adedi yazın (1 takıldı, 3 depoda → 4). {FEATURES.partner ? "Teknisyen firma malını taktıysa veya başka depodan alındıysa" : "Ürün başka depodan alındıysa ya da nereden geldiği bilinmiyorsa"} <b>Başka bir durum mu?</b> bölümünü açın.</p>
       </Card>
       <Card title={`Eksi satırlar (${neg.length})`}>
         {neg.length === 0 ? <Empty>Eksi stok yok.</Empty> : neg.map((l) => {

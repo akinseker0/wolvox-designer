@@ -6,7 +6,7 @@ export type PermGroup = { title: string; perms: PermDef[] };
 
 export const PERM_GROUPS: PermGroup[] = [
   { title: "Personel türü", perms: [
-    { key: "staff.technician", label: "Saha personeli (teknisyen)", desc: "İş emri atanabilir; araç deposu ve kasası açılır; canlı takipte ve teknisyen listelerinde görünür", T: true },
+    { key: "staff.technician", label: "Saha personeli (teknisyen)", desc: "İş emri atanabilir; kasası açılır; canlı takipte ve teknisyen listelerinde görünür", T: true },
     { key: "staff.sales", label: "Satış temsilcisi", desc: "İş emrinde satıcı, görev sorumlusu ve potansiyel müşteri dağıtımında seçilebilir", S: true },
   ]},
   { title: "Müşteriler", perms: [
@@ -76,7 +76,7 @@ export const PERM_GROUPS: PermGroup[] = [
     { key: "stock.viewAll", label: "Tüm stok ve depolar" },
     { key: "stock.export", label: "Stok listelerini Excel'e aktar" },
     { key: "stock.manage", label: "Stok hareketi / depo yönetimi", desc: "Giriş, transfer, sayım, toplu giriş" },
-    { key: "stock.ownVan", label: "Kendi araç deposu", T: true },
+    { key: "stock.ownVan", label: "Stok durumunu görür (işlem yapmaz)", T: true },
   ]},
   { title: "Muhasebe", perms: [
     { key: "finance.summary", label: "Finans özeti ve ana sayfa rakamları" },
