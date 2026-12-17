@@ -13,6 +13,7 @@ export default async function RolYetkileri({ params }: { params: Promise<{ id: s
   const r = await db.role.findUnique({ where: { id: (await params).id }, include: { permissions: true, _count: { select: { users: true } } } });
   if (!r || (!FEATURES.partner && r.code === "PARTNER")) notFound();
   const set = new Set(r.permissions.map((p) => p.permission));
+  const overridden = await db.user.count({ where: { roleId: r.id, permOverrides: { some: {} } } });
   const fixed = r.code === "SUPERADMIN" || r.code === "PARTNER";
   return (
     <>
@@ -34,18 +35,22 @@ export default async function RolYetkileri({ params }: { params: Promise<{ id: s
       ) : (
         <form action={saveRolePerms}>
           <input type="hidden" name="id" value={r.id} />
-          {PERM_GROUPS.map((g) => (
-            <Card key={g.title} title={g.title}>
-              <div className="perm-grid">
-                {g.perms.map((p) => (
-                  <label key={p.key} className="perm">
-                    <input type="checkbox" name="perm" value={p.key} defaultChecked={set.has(p.key)} />
-                    <span><b>{p.label}</b>{p.desc ? <small className="muted"> {p.desc}</small> : null}</span>
-                  </label>
-                ))}
-              </div>
-            </Card>
-          ))}
+          <Card title="Yetkiler" right={<span className="small muted">{PERM_GROUPS.flatMap((g) => g.perms).filter((p) => set.has(p.key)).length} yetki açık</span>}>
+            <p className="small muted">Modül başlığına tıklayınca yetkileri açılır. Bu roldeki herkes için geçerlidir; tek bir kişiye yetki vermek ya da almak için Kullanıcılar &gt; kişi &gt; Yetkiler.{overridden ? ` Bu roldeki ${overridden} kullanıcıda kişiye özel değişiklik var.` : ""}</p>
+            {PERM_GROUPS.map((g) => (
+              <details key={g.title} className="perm-group">
+                <summary>{g.title} <span className="small muted">· {g.perms.filter((p) => set.has(p.key)).length} / {g.perms.length} açık</span></summary>
+                <div className="perm-grid">
+                  {g.perms.map((p) => (
+                    <label key={p.key} className="perm">
+                      <input type="checkbox" name="perm" value={p.key} defaultChecked={set.has(p.key)} />
+                      <span><b>{p.label}</b>{p.desc ? <small className="muted"> {p.desc}</small> : null}</span>
+                    </label>
+                  ))}
+                </div>
+              </details>
+            ))}
+          </Card>
           <div className="actions" style={{ marginBottom: 14 }}><Submit className="primary">Yetkileri kaydet</Submit></div>
         </form>
       )}

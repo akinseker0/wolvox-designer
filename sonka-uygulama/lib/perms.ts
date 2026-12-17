@@ -1,4 +1,5 @@
 // 19-yetki-matrisi.md'deki 2 personel türü + 72 yetki. S = Satış, T = Teknisyen varsayılanında açık.
+import type { Prisma } from "@prisma/client";
 import { FEATURES, permOff } from "./features";
 export type PermDef = { key: string; label: string; desc?: string; S?: boolean; T?: boolean };
 export type PermGroup = { title: string; perms: PermDef[] };
@@ -120,3 +121,18 @@ export const VISIBLE_PERM_GROUPS: PermGroup[] = PERM_GROUPS
 export const ALL_PERMS: string[] = PERM_GROUPS.flatMap((g) => g.perms.map((p) => p.key));
 export const SALES_DEFAULT = PERM_GROUPS.flatMap((g) => g.perms.filter((p) => p.S).map((p) => p.key));
 export const TECH_DEFAULT = PERM_GROUPS.flatMap((g) => g.perms.filter((p) => p.T).map((p) => p.key));
+
+/** [MÜŞTERİ REVİZE 2026-12-17] Kişiye özel yetki. Etkin yetki = rolün yetkileri + kişiye verilenler − kişiden alınanlar. */
+export type PermOverride = { permission: string; granted: boolean };
+export function effectivePerms(rolePerms: Iterable<string>, overrides: PermOverride[] = []): Set<string> {
+  const out = new Set(rolePerms);
+  for (const o of overrides) { if (o.granted) out.add(o.permission); else out.delete(o.permission); }
+  return out;
+}
+/** Bu yetkiye (rolden ya da kişiye özel) sahip kullanıcılar için sorgu koşulu. Süperadmin ayrıca eklenmelidir. */
+export const userHasPermWhere = (perm: string): Prisma.UserWhereInput => ({
+  OR: [
+    { role: { permissions: { some: { permission: perm } } }, permOverrides: { none: { permission: perm, granted: false } } },
+    { permOverrides: { some: { permission: perm, granted: true } } },
+  ],
+});

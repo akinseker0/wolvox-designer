@@ -4,7 +4,7 @@ import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { db } from "./db";
-import { ALL_PERMS } from "./perms";
+import { ALL_PERMS, effectivePerms } from "./perms";
 import { SESSION_COOKIE, readSession, signSession, type SessionData } from "./session";
 
 export type CurrentUser = {
@@ -30,13 +30,14 @@ export const getUser = cache(async (): Promise<CurrentUser | null> => {
   if (!s) return null;
   const u = await db.user.findUnique({
     where: { id: s.uid },
-    include: { role: { include: { permissions: true } }, branch: true },
+    include: { role: { include: { permissions: true } }, branch: true, permOverrides: true },
   });
   if (!u || !u.isActive) return null;
   // Şifre değiştiyse eski oturumlar (başka cihazlar) kapanır
   if (u.sessionsValidAfter && (s.iat ?? 0) * 1000 < +u.sessionsValidAfter) return null;
   const isSuper = u.role.code === "SUPERADMIN";
-  const perms = new Set<string>(isSuper ? ALL_PERMS : u.role.permissions.map((p) => p.permission));
+  // Süperadmin her yetkiye sahiptir; kişiye özel alınan yetki ona uygulanmaz (kendini kilitleyemez)
+  const perms = isSuper ? new Set<string>(ALL_PERMS) : effectivePerms(u.role.permissions.map((p) => p.permission), u.permOverrides);
   let impersonatorName: string | undefined;
   if (s.imp) impersonatorName = (await db.user.findUnique({ where: { id: s.imp }, select: { name: true } }))?.name;
   return {

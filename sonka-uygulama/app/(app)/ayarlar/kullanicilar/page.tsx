@@ -16,7 +16,7 @@ export default async function Kullanicilar({ searchParams }: { searchParams: Pro
     db.user.findMany({
       where: sp.pasif ? {} : { isActive: true },
       orderBy: [{ isActive: "desc" }, { name: "asc" }],
-      include: { role: true, branch: { select: { name: true } }, partner: { select: { name: true } }, cashbox: true, vanWarehouse: { select: { name: true } } },
+      include: { role: true, branch: { select: { name: true } }, partner: { select: { name: true } }, cashbox: true, vanWarehouse: { select: { name: true } }, _count: { select: { permOverrides: true } } },
     }),
     cashboxBalances(),
   ]);
@@ -37,7 +37,7 @@ export default async function Kullanicilar({ searchParams }: { searchParams: Pro
               <tr key={u.id}>
                 <td><b>{u.name}</b>{FEATURES.partner && u.partner ? <div className="small muted">{u.partner.name}</div> : null}</td>
                 <td>{u.email}</td>
-                <td>{u.role.name}</td>
+                <td>{u.role.name}{u._count.permOverrides && !isSuper ? <div className="small muted"><a href={`/ayarlar/kullanicilar/${u.id}#yetkiler`}>+ kişiye özel yetki</a></div> : null}</td>
                 <td>{u.branch?.name ?? "—"}</td>
                 <td className="small">{u.cashbox ? `${u.cashbox.name} (${tl(bal.get(u.cashbox.id) ?? 0)})` : "—"}{u.vanWarehouse ? ` · ${u.vanWarehouse.name}` : ""}</td>
                 <td>

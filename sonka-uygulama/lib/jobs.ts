@@ -4,6 +4,7 @@
 //  1) Sunucu süreci ayaktayken uygulama içi sayaç (instrumentation.ts, dakikada bir).
 //  2) cPanel Cron Jobs: 5 dakikada bir `scripts/zamanlayici.sh` -> /api/zamanlayici (README).
 import "server-only";
+import { userHasPermWhere } from "./perms";
 import { db } from "./db";
 import { getSetting, setSetting } from "./settings";
 import { updateFromTcmb } from "./fx";
@@ -94,7 +95,7 @@ export async function runDueJobs(now = new Date()): Promise<Result> {
       await setSetting("cards.dueNotifiedDay", t.day);
       const due = (await cardSummaries({ open: true })).filter((c) => c.lastLeft > 0.009 && c.lastDue.getTime() < now.getTime() + 3 * 86400000);
       if (!due.length) return null;
-      const users = await db.user.findMany({ where: { isActive: true, OR: [{ role: { code: "SUPERADMIN" } }, { role: { permissions: { some: { permission: "finance.allCash" } } } }] }, select: { id: true } });
+      const users = await db.user.findMany({ where: { isActive: true, OR: [{ role: { code: "SUPERADMIN" } }, userHasPermWhere("finance.allCash")] }, select: { id: true } });
       const holders = (await db.bankAccount.findMany({ where: { id: { in: due.map((c) => c.id) }, cardHolderUserId: { not: null } }, select: { cardHolderUserId: true } })).map((b) => b.cardHolderUserId!);
       const body = due.map((c) => `${c.name}: ${c.lastLeft.toLocaleString("tr-TR", { minimumFractionDigits: 2 })} ₺, son ödeme ${c.lastDue.toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" })}${c.overdue ? " (gecikti)" : ""}`).join(" · ");
       let sent = 0;
