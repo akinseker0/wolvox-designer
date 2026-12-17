@@ -59,3 +59,28 @@ export async function priceFor(customerId: string | null | undefined, productIds
   }
   return out;
 }
+
+// [MÜŞTERİ REVİZE 2026-12-17] Alış fiyatı tedarikçinin fiyat listesinden: alış faturası ve satın alma siparişinde ürün eklenince
+// birim fiyat buradan gelir (elle değiştirilebilir). Geçerli (tarih aralığında, "Geçerli" durumlu) listelerden en yeni başlangıçlı olan önce.
+// Fiyat TL'ye çevrilir (liste dövizse güncel kurla) ve KDV hariç verilir; iskonto ayrı döner.
+export type SupplierPrice = { price: number; disc: number; src: string };
+
+export async function supplierPrices(supplierId: string | null | undefined, rates: Record<string, number | null | undefined>, at = new Date()): Promise<Map<string, SupplierPrice>> {
+  const out = new Map<string, SupplierPrice>();
+  if (!supplierId) return out;
+  const lists = await db.priceList.findMany({
+    where: { supplierId, isActive: true, AND: [{ OR: [{ startsAt: null }, { startsAt: { lte: at } }] }, { OR: [{ endsAt: null }, { endsAt: { gte: at } }] }] },
+    orderBy: [{ startsAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
+    select: { id: true, name: true, currency: true, pricesIncludeVat: true, lines: { select: { productId: true, price: true, discountPct: true, product: { select: { vatRate: true } } } } },
+  });
+  for (const l of lists) {
+    const rate = l.currency === "TRY" ? 1 : Number(rates[l.currency] ?? 0);
+    if (!(rate > 0)) continue;
+    for (const ln of l.lines) {
+      if (out.has(ln.productId)) continue;
+      const excl = l.pricesIncludeVat ? n(ln.price) / (1 + ln.product.vatRate / 100) : n(ln.price);
+      out.set(ln.productId, { price: Math.round(excl * rate * 10000) / 10000, disc: n(ln.discountPct), src: l.name });
+    }
+  }
+  return out;
+}

@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { money } from "@/lib/format";
 import { Submit } from "@/components/client";
 
-export type WbItem = { id: string; name: string; code: string | null; unit: string | null; price: number; vatRate: number; track: string | null };
+export type WbItem = { id: string; name: string; code: string | null; unit: string | null; price: number; vatRate: number; track: string | null; disc?: number };
 export type WbLine = { productId: string | null; name: string; quantity: number; unit: string | null; unitPrice: number; vatRate: number; discountPct: number; serials: string; max?: number; salesOrderLineId?: string | null; projectItemId?: string | null; track?: string | null };
 type Row = WbLine & { key: number; label: string };
 
@@ -25,7 +25,7 @@ export function WaybillForm({ action, items, init, fixed, showPrice, currency, c
   const pick = (key: number, label: string) => {
     const it = byLabel.get(label.trim().toLocaleLowerCase("tr-TR"));
     if (!it) return set(key, { label, name: label, productId: null, track: null });
-    set(key, { label, productId: it.id, name: it.name, unit: it.unit, unitPrice: it.price, vatRate: it.vatRate, track: it.track });
+    set(key, { label, productId: it.id, name: it.name, unit: it.unit, unitPrice: it.price, vatRate: it.vatRate, track: it.track, ...(it.disc != null ? { discountPct: it.disc } : {}) });
   };
   const add = () => { setRows((rs) => [...rs, { key: seq, label: "", productId: null, name: "", quantity: 1, unit: "adet", unitPrice: 0, vatRate: 20, discountPct: 0, serials: "", track: null }]); setSeq(seq + 1); };
   const payload = JSON.stringify(rows.filter((r) => r.name.trim() && r.quantity > 0).map(({ key: _k, label: _l, max: _m, track: _t, ...r }) => r));

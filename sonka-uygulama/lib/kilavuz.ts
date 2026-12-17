@@ -187,6 +187,7 @@ export const GUIDE: GuideTopic[] = [
         "Toplu doldur: kategori seçip ürün kartı fiyatına yüzde artış ya da indirim uygulanır.",
         "Öncelik: müşteriye özel liste, müşteriye atanan liste, grup listesi, genel liste, ürün kartı.",
         "Tedarikçi fiyat listeleri: Fiyat listeleri > Tedarikçi fiyat listeleri sekmesi. Cari kartında Tedarikçi işaretli firma seçilir. Ürün tek tek eklenir ya da kart alış fiyatından yüzdeyle doldurulur. Tedarikçinin gönderdiği PDF ya da Excel listesi Dosyalar kutusuna eklenir. Bu listeler satış fiyatını etkilemez.",
+        "Alış faturası ve satın alma siparişinde o tedarikçinin bugün geçerli listesindeki ürünler, liste fiyatı ve iskontosuyla kendiliğinden gelir. Fiyatı satırda değiştirebilirsiniz. Listede olmayan ürünlerde kartın alış fiyatı gelir.",
         "Her listenin sayfasında Excel'e aktar ve PDF düğmeleri vardır; PDF yazdırılabilir ya da gönderilebilir.",
       ] },
       { id: "siparis", title: "Satış siparişi", text: [
