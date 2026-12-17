@@ -168,7 +168,7 @@ export async function addProjectItem(fd: FormData) {
       if (wh.type === "PROJE" && wh.projectId !== p.id) throw new UserError(`${wh.name} başka bir projenin deposu`);
       if (wh.projectId === p.id) {
         const have = n((await db.stockLevel.aggregate({ where: { warehouseId: wh.id, productId: prod.id, owner: "FIRMA" }, _sum: { quantity: true } }))._sum.quantity);
-        if (qty > have + 0.0005) throw new UserError(`Proje deposunda ${prod.name} ${have.toLocaleString("tr-TR")} var; önce projeye stok aktarın ya da başka depo seçin`);
+        if (qty > have + 0.0005) throw new UserError(`Projede bekleyen ${prod.name} ${have.toLocaleString("tr-TR")}; fazlası için \"Hangi depodan düşsün?\" kutusunda başka depo seçin`);
       }
       const price = kind === "PRODUCT_SALE" ? (str(fd, "unitPrice") ? num(fd, "unitPrice") : n(prod.salePrice ?? 0)) : 0;
       if (price < 0) throw new UserError("Fiyat eksi olamaz");

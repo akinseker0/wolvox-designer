@@ -218,6 +218,14 @@ Dönem İstanbul saatiyle bugünü içeren gün, hafta (Pazartesi–Pazar), ay y
 - Proje deposu arka planda kaldı (veri ve kod duruyor). Aktarım formu ("Projeye stok aktar") ekrandan kalktı. Projede mal bekliyorsa (eski aktarım, projeye bağlı alış faturası, projeye üretilen ürün) yalnız o zaman "Projede bekleyen malzeme" kartı çıkar: kullanılır, depoya iade edilir ya da hepsi kullanıldı sayılır.
 - Projeye üretim (`lib/production.ts`): malzeme projede yeterince bekliyorsa oradan, yoksa reçete satırının / reçetenin deposundan, o da yoksa merkez depodan çıkar; mamul projenin deposuna girer ve satılınca ya da kullanılınca gider olur. Çift maliyet yok. Mevcut kayıtlara dokunulmadı.
 
+### Proje sayfası sadeleşti (müşteri onayı, 2026-12-17)
+- Proje sayfası: üstte tek satır özet (gelir, maliyet, kâr, tahsil edilen, kalan alacak); altında **Malzeme ve masraf** (malzeme çıkışı, iade, masraf, projede bekleyen malzeme), **Satış** (satılan ürünler, hedef kâr oranı, projede üretim, "Fatura kes") ve **Tahsilat** (ödeme, avans; mahsup edilmemiş avans başlıkta). Proje hakedişleri, proje bilgileri ve bağlı belgeler (teklif, sipariş, irsaliye düğmeleriyle) altta kapalı.
+- Satılan ürün eklerken ürün seçilince birim maliyet ve hedef kâr oranına göre önerilen fiyat (KDV dahil) görünür; "Önerilen fiyatı yaz" kutuya yazar (`components/project-sale-fields.tsx`). Maliyet: projede bekliyorsa oradaki ortalama, yoksa genel ağırlıklı ortalama alış maliyeti, yoksa kart alış fiyatı.
+- Ekrandan kalkanlar: Aşamalar, gider türüne göre bütçe tablosu, projeye ayrılan stok kartı, ayrı "Maliyet ve fiyat" kartı. Veriler silinmedi (demoda 2 aşama ve aşamaya bağlı 2 kalem duruyor, yalnız görünmüyor); işlemler (`savePhase`, `addBudgetLine` vb.) kodda duruyor.
+- Yeni proje formu: müşteri, proje adı, başlangıç tarihi, isteğe bağlı sözleşme bedeli; kod, sorumlu, bitiş, detaylar "Diğer bilgiler" altında kapalı.
+- Proje raporu ve Excel'i: bütçe, bütçe kalan ve tamamlanma yüzdesi sütunları kalktı; gider türü kırılımı duruyor.
+- **Denendi (tarayıcı):** bölümler, özet, kapalı hakediş, önerilen fiyat ve kutuya yazma, satış / malzeme çıkışı / masraf ekleme ve silme, yeni proje açma ve silme, rapor, Excel, kılavuz; konsolda hata yok.
+
 ### Projede işçilik geliri ve taşeron kalktı (müşteri isteği, 2026-12-17)
 
 - Müşteri: "masrafta zaten işçilik var işçilik geliri ekstradan olmasın taşeron da olmasın".

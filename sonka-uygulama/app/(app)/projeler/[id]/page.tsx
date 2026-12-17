@@ -5,14 +5,16 @@ import { db } from "@/lib/db";
 import { PageHead, Card, Table, Stat } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { Attachments } from "@/components/attachments";
+import { ProjectSaleFields } from "@/components/project-sale-fields";
 import { tl, n, qty, isoDate, showPhone } from "@/lib/format";
 import { CASHBOX_TYPE } from "@/lib/finance";
 import {
-  ITEM_KIND, ADD_KINDS, canAddKind, PROJECT_STATUS, PROJECT_BADGE, projectTotals, itemIncome, itemCost, isExpense, COST_CAT, EXPENSE_TYPE, PHASE_STATUS, PHASE_BADGE,
-  COLLECTION_TYPE, BILL_STATUS, BILL_BADGE, costByCat, costCat, billNet, advanceBalance,
+  ITEM_KIND, PROJECT_STATUS, PROJECT_BADGE, projectTotals, itemIncome, itemCost, isExpense, COST_CAT, EXPENSE_TYPE,
+  COLLECTION_TYPE, BILL_STATUS, BILL_BADGE, costCat, billNet, advanceBalance,
 } from "@/lib/project";
 import { projectExtras } from "@/lib/projectCosts";
 import { ensureProjectWarehouse, projectStock } from "@/lib/project-stock";
+import { averageCosts } from "@/lib/stock-cost";
 import { PURCHASE_TYPES } from "@/lib/purchase";
 import { fmtDate } from "@/lib/rental";
 import { QUOTE_STATUS } from "@/lib/quoteCalc";
@@ -22,9 +24,13 @@ import { PO_STATUS, poTotal } from "@/lib/purchaseOrder";
 import { INVOICE_STATUS, totalsOf } from "@/lib/invoice";
 import {
   addProjectItem, setProjectItemPaid, deleteProjectItem, addProjectCollection, deleteProjectCollection, updateProject, deleteProject,
-  addBudgetLine, deleteBudgetLine, savePhase, deletePhase, setItemPhase, createProgressBill, setProgressBillStatus, deleteProgressBill,
-  returnFromProject, consumeProjectStock, setTargetMargin, returnProjectItem,
+  createProgressBill, setProgressBillStatus, deleteProgressBill, returnFromProject, consumeProjectStock, setTargetMargin, returnProjectItem,
 } from "@/app/actions/projects";
+
+// [MÜŞTERİ proje sayfası sade, 2026-12-17] Sayfa 4 bölüm: üstte özet; Malzeme ve masraf; Satış (üretim ve Fatura kes dahil); Tahsilat.
+// Aşamalar, gider türüne göre bütçe tablosu, projeye ayrılan stok ve ayrı "Maliyet ve fiyat" kartı ekrandan kalktı (veriler silinmedi).
+// Proje hakedişleri altta kapalı durur. Proje bilgileri ve bağlı belgeler de altta kapalı.
+const MAT_KINDS = ["PRODUCT_USE", "EXPENSE"] as const;
 
 export default async function Proje({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
   const me = await requirePerm("projects.manage", "projects.delete");
@@ -36,8 +42,6 @@ export default async function Proje({ params, searchParams }: { params: Promise<
       customer: true, manager: { select: { id: true, name: true } },
       items: { orderBy: [{ date: "asc" }, { createdAt: "asc" }] },
       collections: { orderBy: { date: "asc" }, include: { progressBill: { select: { billNo: true } } } },
-      budgetLines: { orderBy: { createdAt: "asc" } },
-      phases: { orderBy: [{ sort: "asc" }, { plannedStart: "asc" }] },
       progressBills: { orderBy: { date: "asc" }, include: { collections: { select: { amount: true } } } },
       quotes: { where: { supersededAt: null }, orderBy: { createdAt: "desc" }, select: { id: true, quoteNo: true, revisionNo: true, subject: true, status: true, createdAt: true } },
       productions: { orderBy: { date: "desc" }, select: { id: true, docNo: true, date: true, netQty: true, cancelledAt: true, totalCost: true, unitCost: true, warehouseId: true, recipe: { select: { code: true } }, product: { select: { id: true, name: true, vatRate: true, unit: { select: { name: true } } } } } },
@@ -48,8 +52,8 @@ export default async function Proje({ params, searchParams }: { params: Promise<
   if (!p) notFound();
   // [MÜŞTERİ proje deposu] devam eden eski projelerin deposu ilk açılışta oluşur
   const pw = p.status === "DEVAM" ? { id: await ensureProjectWarehouse(db, p) } : await db.warehouse.findUnique({ where: { projectId: p.id }, select: { id: true } });
-  const [products, warehouses, cashboxes, banks, users, orders, invoices, extras, reservations, invoicedLines, pStock, purchases] = await Promise.all([
-    db.product.findMany({ where: { deletedAt: null }, select: { id: true, name: true, salePrice: true }, orderBy: { name: "asc" } }),
+  const [products, warehouses, cashboxes, banks, users, orders, invoices, extras, invoicedLines, pStock, purchases, avgs] = await Promise.all([
+    db.product.findMany({ where: { deletedAt: null }, select: { id: true, name: true, salePrice: true, purchasePrice: true, vatRate: true }, orderBy: { name: "asc" } }),
     db.warehouse.findMany({ where: { isActive: true, OR: [{ projectId: null }, { projectId: p.id }] }, select: { id: true, name: true, projectId: true }, orderBy: [{ type: "asc" }, { name: "asc" }] }),
     db.cashbox.findMany({ select: { id: true, name: true, type: true }, orderBy: [{ type: "asc" }, { name: "asc" }] }),
     db.bankAccount.findMany({ where: { kind: { not: "KREDI_KARTI" } }, select: { id: true, name: true }, orderBy: [{ isDefault: "desc" }, { name: "asc" }] }),
@@ -57,41 +61,36 @@ export default async function Proje({ params, searchParams }: { params: Promise<
     db.salesOrder.findMany({ where: { projectId: p.id }, orderBy: { date: "desc" }, include: { lines: true } }),
     db.invoice.findMany({ where: { projectId: p.id, direction: "GIDEN" }, orderBy: { createdAt: "desc" }, select: { id: true, docNo: true, invoiceNo: true, status: true, issuedAt: true, createdAt: true, totals: true, type: true } }),
     projectExtras([p.id]),
-    db.stockReservation.findMany({ where: { refType: "Project", refId: p.id }, orderBy: [{ status: "asc" }, { createdAt: "desc" }], take: 50, include: { product: { select: { name: true } } } }),
     db.invoiceLine.findMany({ where: { source: { in: p.items.map((i) => `PRJ:${i.id}`) }, invoice: { status: { in: ["SENT", "ERROR"] } } }, select: { source: true, invoice: { select: { id: true, docNo: true, invoiceNo: true } } } }),
     projectStock(db, pw?.id),
     // projeye bağlı alış / alış iade faturaları (belgede ya da satırda proje seçili)
     db.invoice.findMany({ where: { direction: "GELEN", docType: { in: ["ALIS", "ALIS_IADE"] }, status: { not: "CANCELLED" }, OR: [{ projectId: p.id }, { items: { some: { projectId: p.id } } }] }, orderBy: { createdAt: "desc" }, select: { id: true, docNo: true, docType: true, status: true, issuedAt: true, createdAt: true, totals: true, buyerName: true, warehouseId: true } }),
+    averageCosts(db),
   ]);
   const projWh = warehouses.find((w) => w.projectId === p.id) ?? null;
   const otherWhs = warehouses.filter((w) => !w.projectId);
   const stockValue = pStock.reduce((a, r) => a + r.value, 0);
-  const isProd = (k: string) => k === "PRODUCT_SALE" || k === "PRODUCT_USE";
-  const phaseCost = [...p.phases.map((x) => ({ id: x.id as string | null, name: x.name })), { id: null, name: "Aşamasız" }]
-    .map((x) => { const its = p.items.filter((i) => (i.phaseId ?? null) === x.id); return { name: x.name, mat: its.filter((i) => isProd(i.kind)).reduce((a, i) => a + itemCost(i), 0), other: its.filter((i) => !isProd(i.kind)).reduce((a, i) => a + itemCost(i), 0) }; })
-    .filter((x) => x.mat || x.other || x.name !== "Aşamasız");
   const extraCost = extras.reduce((a, e) => a + e.amount, 0);
   const base = projectTotals(p);
   const t = { ...base, cost: base.cost + extraCost, profit: base.profit - extraCost };
-  const byCat = costByCat(p.items, extras);
-  const budget: Record<string, number> = Object.fromEntries(Object.keys(COST_CAT).map((k) => [k, 0]));
-  for (const b of p.budgetLines) { const c = COST_CAT[b.category] ? b.category : "DIGER"; budget[c] = (budget[c] ?? 0) + n(b.amount); }
-  const budgetTotal = Object.values(budget).reduce((a, v) => a + v, 0);
-  if (extraCost) phaseCost.push({ name: "Masraf faturası ve gelir-gider defteri", mat: 0, other: extraCost });
-  const costBasis = t.cost + stockValue;
   const margin = p.targetMargin != null ? n(p.targetMargin) : null;
   const advance = advanceBalance(p.collections, p.progressBills);
-  const progress = p.phases.length ? Math.round(p.phases.reduce((a, x) => a + x.percent, 0) / p.phases.length) : null;
   const invOf = new Map(invoicedLines.map((l) => [l.source, l.invoice]));
   const manage = can(me, "projects.manage"), del = can(me, "projects.delete");
   const open = p.status === "DEVAM";
-  const kind = sp.ekle && canAddKind(sp.ekle) ? sp.ekle : "PRODUCT_SALE";
+  const matKind = sp.ekle && (MAT_KINDS as readonly string[]).includes(sp.ekle) ? sp.ekle : "PRODUCT_USE";
   // [MÜŞTERİ projede üretim] üretim satırından "Satılan ürün olarak ekle": ürün ve önerilen fiyat (KDV dahil) form varsayılanı olur
-  const preProduct = (kind === "PRODUCT_SALE" || kind === "PRODUCT_USE") && sp.urun && products.some((x) => x.id === sp.urun) ? sp.urun : null;
-  const prePrice = kind === "PRODUCT_SALE" && preProduct && sp.fiyat && Number.isFinite(Number(sp.fiyat)) && Number(sp.fiyat) >= 0 ? Math.round(Number(sp.fiyat) * 100) / 100 : null;
+  const preProduct = sp.ekle === "PRODUCT_SALE" && sp.urun && products.some((x) => x.id === sp.urun) ? sp.urun : null;
+  const prePrice = preProduct && sp.fiyat && Number.isFinite(Number(sp.fiyat)) && Number(sp.fiyat) >= 0 ? Math.round(Number(sp.fiyat) * 100) / 100 : null;
+  const matPre = sp.ekle === "PRODUCT_USE" && sp.urun && products.some((x) => x.id === sp.urun) ? sp.urun : null;
   const activeProds = p.productions.filter((x) => !x.cancelledAt);
+  // Satılan ürün eklerken önerilen fiyat: projede bekliyorsa oradaki ortalama maliyet, yoksa genel ortalama alış maliyeti, yoksa kart alış fiyatı
+  const inProj = new Map(pStock.filter((r) => r.qty > 0).map((r) => [r.productId, r]));
+  const saleProducts = products.map((x) => ({
+    id: x.id, name: x.name, salePrice: x.salePrice != null ? n(x.salePrice) : null, vat: x.vatRate, inProject: inProj.has(x.id),
+    cost: inProj.get(x.id)?.avg ?? avgs.get(x.id)?.avg ?? (x.purchasePrice != null && n(x.purchasePrice) > 0 ? n(x.purchasePrice) : null),
+  }));
   const suggest = (unitCost: number, vat: number) => (margin == null ? null : { net: unitCost * (1 + margin / 100), gross: unitCost * (1 + margin / 100) * (1 + vat / 100) });
-  const phaseName = (pid: string | null) => p.phases.find((x) => x.id === pid)?.name;
   const srcName = (cb: string | null, bk: string | null) => (cb ? cashboxes.find((x) => x.id === cb)?.name : banks.find((x) => x.id === bk)?.name) ?? "—";
   const Sources = ({ name = "source", optional = false }: { name?: string; optional?: boolean }) => (
     <select name={name} required={!optional} defaultValue="">
@@ -100,12 +99,14 @@ export default async function Proje({ params, searchParams }: { params: Promise<
       {banks.length ? <optgroup label="Bankalar">{banks.map((x) => <option key={x.id} value={`B:${x.id}`}>{x.name}</option>)}</optgroup> : null}
     </select>
   );
-  const PhaseSelect = ({ value }: { value?: string | null }) => (
-    <select name="phaseId" defaultValue={value ?? ""}><option value="">Aşamasız</option>{p.phases.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
-  );
   const today = isoDate(new Date());
   const q = `customerId=${p.customerId}&proje=${p.id}`;
   const approved = p.progressBills.filter((b) => b.status === "ONAYLI");
+  const saleItems = p.items.filter((i) => itemIncome(i) || i.kind === "PRODUCT_SALE");
+  const matItems = p.items.filter((i) => !saleItems.includes(i));
+  const matCost = matItems.reduce((a, i) => a + itemCost(i), 0);
+  const saleIncome = saleItems.reduce((a, i) => a + itemIncome(i), 0);
+  const saleCost = saleItems.reduce((a, i) => a + itemCost(i), 0);
   const docs: { kind: string; no: React.ReactNode; date: Date | null; amount: number | null; status: string }[] = [
     ...p.quotes.map((x) => ({ kind: "Teklif", no: <Link href={`/teklifler/${x.id}`}>#{x.quoteNo}{x.revisionNo ? `-R${x.revisionNo}` : ""}{x.subject ? ` · ${x.subject}` : ""}</Link>, date: x.createdAt, amount: null, status: QUOTE_STATUS[x.status] ?? x.status })),
     ...orders.map((x) => ({ kind: "Satış siparişi", no: <Link href={`/siparisler/${x.id}`}>{x.docNo}</Link>, date: x.date, amount: null, status: ORDER_STATUS[orderStatusOf(x)] })),
@@ -116,264 +117,218 @@ export default async function Proje({ params, searchParams }: { params: Promise<
     ...purchases.map((x) => ({ kind: (PURCHASE_TYPES as Record<string, string>)[x.docType ?? "ALIS"] ?? "Alış faturası", no: <Link href={`/fatura/alis/${x.id}`}>{x.docNo ?? "Taslak"} · {x.buyerName ?? ""}{x.warehouseId && x.warehouseId === pw?.id ? " · projeye" : ""}</Link>, date: x.issuedAt ?? x.createdAt, amount: totalsOf(x.totals).total, status: INVOICE_STATUS[x.status] })),
     ...extras.map((x, i) => ({ kind: "Projeye yazılan gider", no: <Link key={i} href={x.href}>{x.label}</Link>, date: x.date, amount: x.amount, status: "Gider" })),
   ].sort((a, b) => (b.date?.getTime() ?? 0) - (a.date?.getTime() ?? 0));
+
+  /** Kalem satırı (Malzeme ve masraf ile Satış listelerinde aynı) */
+  const ItemRow = ({ i }: { i: (typeof p.items)[number] }) => {
+    const inv = invOf.get(`PRJ:${i.id}`);
+    const inc = itemIncome(i), cost = itemCost(i);
+    return (
+      <tr>
+        <td className="small">{fmtDate(i.date)}</td>
+        <td>{ITEM_KIND[i.kind].label}{isExpense(i.kind) ? <div className="small muted">{COST_CAT[costCat(i) ?? "DIGER"]}</div> : null}</td>
+        <td>{i.title}{i.supplier ? <span className="small muted"> · {i.supplier}</span> : null}{i.note ? <div className="small muted">{i.note}</div> : null}</td>
+        <td className="r">{n(i.quantity).toLocaleString("tr-TR")}</td>
+        <td className="r">{tl(i.kind === "PRODUCT_USE" ? i.unitCost ?? 0 : i.unitPrice)}</td>
+        <td className="r">{inc ? tl(inc) : cost ? tl(cost) : "—"}{inc && cost ? <div className="small muted">maliyet {tl(cost)}</div> : null}</td>
+        <td className="small">
+          {inc ? (inv ? <Link href={`/fatura/${inv.id}`}>Faturalandı · {inv.docNo ?? inv.invoiceNo}</Link> : <span className="muted">Faturalanmadı</span>) : null}
+          {!isExpense(i.kind) ? null : i.paid ? (
+            <>Ödendi ({srcName(i.paidFromCashboxId, i.paidFromBankId)}){manage ? <form action={setProjectItemPaid} className="inline"><input type="hidden" name="id" value={i.id} /><input type="hidden" name="paid" value="0" /><Submit className="sm" confirm="Ödeme geri alınsın mı? Para kasaya / bankaya geri girer.">Geri al</Submit></form> : null}</>
+          ) : manage ? (
+            <details><summary className="neg">Ödenmedi · öde</summary>
+              <form action={setProjectItemPaid} className="inline"><input type="hidden" name="id" value={i.id} /><input type="hidden" name="paid" value="1" /><Sources /><Submit className="sm">Ödendi</Submit></form>
+            </details>
+          ) : <span className="neg">Ödenmedi</span>}
+        </td>
+        <td>{manage && i.kind === "PRODUCT_USE" && i.productId ? (
+          <details><summary className="small">İade</summary>
+            <form action={returnProjectItem} className="inline">
+              <input type="hidden" name="id" value={i.id} />
+              <input type="number" name="quantity" step="0.001" min="0.001" max={n(i.quantity)} defaultValue={n(i.quantity)} style={{ width: 80 }} required aria-label="İade miktarı" />
+              <select name="toWarehouseId" required defaultValue={i.warehouseId && otherWhs.some((w) => w.id === i.warehouseId) ? i.warehouseId : otherWhs[0]?.id} aria-label="İadenin gireceği depo">{otherWhs.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
+              <Submit className="sm">İade et</Submit>
+            </form>
+          </details>
+        ) : null}{del && !inv ? <form action={deleteProjectItem}><input type="hidden" name="id" value={i.id} /><Submit className="sm danger" confirm="Kalem silinsin mi? Ürün depoya döner, ödendiyse para kasaya / bankaya geri girer.">Sil</Submit></form> : null}</td>
+      </tr>
+    );
+  };
+  const itemHead = ["Tarih", "Tür", "Açıklama", "Miktar", "Birim", "Tutar", "Ödeme / fatura", ""];
+  const closedNote = !open ? <p className="small muted">Proje {PROJECT_STATUS[p.status].toLocaleLowerCase("tr-TR")}; eklemek için Proje bilgilerinden durumu Devam ediyor yapın.</p> : null;
+
   return (
     <>
       <PageHead title={<>{p.code ? `${p.code} · ` : ""}{p.name}</>} sub={<><Link href={`/musteriler/${p.customer.id}`}>{p.customer.name}</Link> · {showPhone(p.customer.phone)} · {fmtDate(p.startDate)}{p.endDate ? ` – ${fmtDate(p.endDate)}` : ""}{p.manager ? ` · Sorumlu: ${p.manager.name}` : ""} · <span className={`badge ${PROJECT_BADGE[p.status]}`}>{PROJECT_STATUS[p.status]}</span></>}>
-        {can(me, "invoice.draft", "invoice.issue") && p.status !== "IPTAL" ? <Link className="btn" href={`/fatura/yeni?proje=${p.id}`}>Fatura kes</Link> : null}
-        {can(me, "quotes.manage") && open ? <Link className="btn" href={`/teklifler/yeni?${q}`}>Teklif</Link> : null}
-        {can(me, "orders.manage") && open ? <Link className="btn" href={`/siparisler/yeni?${q}`}>Satış siparişi</Link> : null}
-        {can(me, "purchase.manage") && open ? <Link className="btn" href={`/satin-alma/yeni?proje=${p.id}`}>Satın alma</Link> : null}
-        {can(me, "stock.manage") && open ? <Link className="btn" href={`/stok/uretim/yeni?proje=${p.id}`}>Üretim</Link> : null}
-        {can(me, "purchase.manage") && open ? <Link className="btn" href={`/fatura/alis/yeni?proje=${p.id}`}>Alış faturası</Link> : null}
         {manage && open ? <Link className="btn" href={`/projeler/${p.id}?ekle=PRODUCT_USE#kalem-ekle`}>Malzeme çıkışı</Link> : null}
-        {can(me, "waybills.manage") && p.items.some((i) => (i.kind === "PRODUCT_SALE" || i.kind === "PRODUCT_USE") && i.productId) ? <Link className="btn" href={`/irsaliye/yeni?proje=${p.id}`}>Sevk irsaliyesi</Link> : null}
+        {can(me, "invoice.draft", "invoice.issue") && p.status !== "IPTAL" ? <Link className="btn" href={`/fatura/yeni?proje=${p.id}`}>Fatura kes</Link> : null}
         <Link className="btn" href="/projeler">Projeler</Link>
       </PageHead>
-      <div className="grid g4" style={{ marginBottom: 14 }}>
+
+      <div className="grid g5" style={{ marginBottom: 14 }}>
         <Stat label={n(p.contractAmount) > 0 ? `Gelir (sözleşme ${tl(p.contractAmount)})` : "Gelir"} value={tl(t.income)} color="blue" />
-        <Stat label={extraCost ? `Gider (masraf faturası ve defter ${tl(extraCost)} dahil)` : "Gider"} value={tl(t.cost)} color="orange" />
+        <Stat label={extraCost ? `Maliyet (masraf faturası ve defter ${tl(extraCost)} dahil)` : "Maliyet"} value={tl(t.cost)} color="orange" />
         <Stat label="Kâr" value={tl(t.profit)} color={t.profit < 0 ? "red" : "green"} />
-        {t.rest < -0.009 ? <Stat label={`Fazla tahsilat (tahsil edilen ${tl(t.collected)}, avans dahil)`} value={tl(-t.rest)} color="green" /> : <Stat label={`Kalan alacak (tahsil edilen ${tl(t.collected)})`} value={tl(t.rest)} color="red" />}
+        <Stat label="Tahsil edilen" value={tl(t.collected)} color="green" />
+        {t.rest < -0.009 ? <Stat label="Fazla tahsilat" value={tl(-t.rest)} color="green" /> : <Stat label="Kalan alacak" value={tl(t.rest)} color="red" />}
       </div>
-      {progress != null || advance || budgetTotal ? (
-        <div className="grid g3" style={{ marginBottom: 14 }}>
-          {progress != null ? <Stat label={`Tamamlanma (${p.phases.length} aşama ortalaması)`} value={`%${progress}`} color={progress >= 100 ? "green" : "blue"} /> : null}
-          {budgetTotal ? <Stat label={`Bütçe ${tl(budgetTotal)} · kalan`} value={tl(budgetTotal - t.cost)} color={budgetTotal - t.cost < 0 ? "red" : "green"} /> : null}
-          {advance || p.collections.some((c) => c.type === "AVANS") ? <Stat label="Avans bakiyesi (mahsup edilmemiş)" value={tl(advance)} color="orange" /> : null}
-        </div>
-      ) : null}
-      <Card title="Kalemler">
-        {p.items.length ? (
-          <Table head={["Tarih", "Tür", "Açıklama", "Aşama", "Miktar", "Birim", "Gelir", "Gider", "Ödeme / fatura", ""]} foot={<tr><th colSpan={6} className="r">Toplam</th><th className="r">{tl(base.income)}</th><th className="r">{tl(base.cost)}</th><th colSpan={2} /></tr>}>
-            {p.items.map((i) => {
-              const inv = invOf.get(`PRJ:${i.id}`);
-              return (
-                <tr key={i.id}>
-                  <td className="small">{fmtDate(i.date)}</td>
-                  <td>{ITEM_KIND[i.kind].label}{isExpense(i.kind) ? <div className="small muted">{COST_CAT[costCat(i) ?? "DIGER"]}</div> : null}</td>
-                  <td>{i.title}{i.supplier ? <span className="small muted"> · {i.supplier}</span> : null}{i.note ? <div className="small muted">{i.note}</div> : null}</td>
-                  <td className="small">
-                    {manage && p.phases.length ? (
-                      <form action={setItemPhase} className="inline"><input type="hidden" name="id" value={i.id} /><PhaseSelect value={i.phaseId} /><Submit className="sm">Kaydet</Submit></form>
-                    ) : phaseName(i.phaseId) ?? "—"}
-                  </td>
-                  <td className="r">{n(i.quantity).toLocaleString("tr-TR")}</td>
-                  <td className="r">{tl(i.kind === "PRODUCT_USE" ? i.unitCost ?? 0 : i.unitPrice)}</td>
-                  <td className="r">{itemIncome(i) ? tl(itemIncome(i)) : "—"}</td>
-                  <td className="r">{itemCost(i) ? tl(itemCost(i)) : "—"}</td>
-                  <td className="small">
-                    {itemIncome(i) ? (inv ? <Link href={`/fatura/${inv.id}`}>Faturalandı · {inv.docNo ?? inv.invoiceNo}</Link> : <span className="muted">Faturalanmadı</span>) : null}
-                    {!isExpense(i.kind) ? null : i.paid ? (
-                      <>Ödendi ({srcName(i.paidFromCashboxId, i.paidFromBankId)}){manage ? <form action={setProjectItemPaid} className="inline"><input type="hidden" name="id" value={i.id} /><input type="hidden" name="paid" value="0" /><Submit className="sm" confirm="Ödeme geri alınsın mı? Para kasaya / bankaya geri girer.">Geri al</Submit></form> : null}</>
-                    ) : manage ? (
-                      <details><summary className="neg">Ödenmedi · öde</summary>
-                        <form action={setProjectItemPaid} className="inline"><input type="hidden" name="id" value={i.id} /><input type="hidden" name="paid" value="1" /><Sources /><Submit className="sm">Ödendi</Submit></form>
-                      </details>
-                    ) : <span className="neg">Ödenmedi</span>}
-                  </td>
-                  <td>{manage && i.kind === "PRODUCT_USE" && i.productId ? (
-                    <details><summary className="small">İade</summary>
-                      <form action={returnProjectItem} className="inline">
-                        <input type="hidden" name="id" value={i.id} />
-                        <input type="number" name="quantity" step="0.001" min="0.001" max={n(i.quantity)} defaultValue={n(i.quantity)} style={{ width: 80 }} required aria-label="İade miktarı" />
-                        <select name="toWarehouseId" required defaultValue={i.warehouseId && otherWhs.some((w) => w.id === i.warehouseId) ? i.warehouseId : otherWhs[0]?.id} aria-label="İadenin gireceği depo">{otherWhs.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
-                        <Submit className="sm">İade et</Submit>
-                      </form>
-                    </details>
-                  ) : null}{del && !inv ? <form action={deleteProjectItem}><input type="hidden" name="id" value={i.id} /><Submit className="sm danger" confirm="Kalem silinsin mi? Ürün depoya döner, ödendiyse para kasaya / bankaya geri girer.">Sil</Submit></form> : null}</td>
-                </tr>
-              );
-            })}
+
+      <Card title="Malzeme ve masraf" id="malzeme" right={can(me, "purchase.manage") && open ? <span className="actions"><Link className="btn sm" href={`/fatura/alis/yeni?proje=${p.id}`}>Alış faturası</Link><Link className="btn sm" href={`/satin-alma/yeni?proje=${p.id}`}>Satın alma</Link></span> : null}>
+        {matItems.length ? (
+          <Table head={itemHead} foot={<tr><th colSpan={5} className="r">Toplam maliyet</th><th className="r">{tl(matCost)}</th><th colSpan={2} /></tr>}>
+            {matItems.map((i) => <ItemRow key={i.id} i={i} />)}
           </Table>
-        ) : <p className="small muted">Henüz kalem yok.</p>}
+        ) : <p className="small muted">Henüz malzeme çıkışı ya da masraf yok.</p>}
+        {extraCost ? <p className="small muted">Bunlara ek olarak projeye bağlanan masraf faturaları ve gelir-gider defteri {tl(extraCost)}; ayrıntısı Bağlı belgelerde.</p> : null}
         {manage && open ? (
           <div style={{ marginTop: 12 }} id="kalem-ekle">
-            <div className="seg">{ADD_KINDS.map((k) => [k, ITEM_KIND[k]] as const).map(([k, v]) => <Link key={k} className={k === kind ? "on" : ""} href={`/projeler/${p.id}?ekle=${k}`}>{v.label}</Link>)}</div>
-            <form key={`${kind}-${preProduct ?? ""}-${prePrice ?? ""}`} action={addProjectItem} className="form-grid" style={{ marginTop: 8 }}>
+            <div className="seg">{MAT_KINDS.map((k) => <Link key={k} className={k === matKind ? "on" : ""} href={`/projeler/${p.id}?ekle=${k}#kalem-ekle`}>{k === "PRODUCT_USE" ? "Malzeme çıkışı" : "Masraf"}</Link>)}</div>
+            <form key={`${matKind}-${matPre ?? ""}`} action={addProjectItem} className="form-grid" style={{ marginTop: 8 }}>
               <input type="hidden" name="projectId" value={p.id} />
-              <input type="hidden" name="kind" value={kind} />
-              {kind === "PRODUCT_SALE" || kind === "PRODUCT_USE" ? (
+              <input type="hidden" name="kind" value={matKind} />
+              {matKind === "PRODUCT_USE" ? (
                 <>
-                  <label className="f">Ürün<select name="productId" required defaultValue={preProduct ?? ""}><option value="" disabled>Seçin</option>{products.map((x) => <option key={x.id} value={x.id}>{x.name}{kind === "PRODUCT_SALE" && x.salePrice ? ` · ${tl(x.salePrice)}` : ""}</option>)}</select></label>
-                  <label className="f">Hangi depodan düşsün?<select name="warehouseId" required defaultValue={projWh && preProduct && pStock.some((r) => r.productId === preProduct) ? projWh.id : otherWhs[0]?.id}>{otherWhs.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}{projWh && pStock.length ? <option value={projWh.id}>Projede bekleyen malzeme</option> : null}</select></label>
+                  <label className="f">Ürün<select name="productId" required defaultValue={matPre ?? ""}><option value="" disabled>Seçin</option>{products.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
+                  <label className="f">Hangi depodan düşsün?<select name="warehouseId" required defaultValue={projWh && matPre && inProj.has(matPre) ? projWh.id : otherWhs[0]?.id}>{otherWhs.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}{projWh && inProj.size ? <option value={projWh.id}>Projede bekleyen malzeme</option> : null}</select></label>
                   <label className="f">Adet<input type="number" name="quantity" step="0.001" min="0.001" defaultValue={1} required /></label>
-                  {kind === "PRODUCT_SALE" ? <label className="f">Birim satış fiyatı (₺, KDV dahil)<input type="number" name="unitPrice" step="0.01" min="0" placeholder="Boşsa ürünün satış fiyatı" defaultValue={prePrice ?? undefined} />{prePrice != null ? <span className="small muted">Üretim maliyeti ve hedef kâr oranından önerildi</span> : null}</label> : <p className="small muted">Malzeme seçilen depodan düşer ve o tarihe kadarki ortalama alış maliyetiyle (KDV hariç) hemen projenin gideri olur. Artan malzeme kalem satırındaki İade ile depoya döner.</p>}
+                  <p className="small muted">Malzeme seçilen depodan düşer ve o tarihe kadarki ortalama alış maliyetiyle (KDV hariç) projenin maliyeti olur. Artan malzeme satırdaki İade ile depoya döner.</p>
                 </>
               ) : (
                 <>
-                  {isExpense(kind) ? <label className="f">Gider türü<select name="expenseType" defaultValue="DIGER">{Object.entries(EXPENSE_TYPE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label> : null}
+                  <label className="f">Gider türü<select name="expenseType" defaultValue="DIGER">{Object.entries(EXPENSE_TYPE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
                   <label className="f">Açıklama<input name="title" required placeholder="İşçilik, konaklama, yol, nakliye…" /></label>
                   <label className="f">Miktar<input type="number" name="quantity" step="0.001" min="0.001" defaultValue={1} /></label>
                   <label className="f">Tutar (₺)<input type="number" name="unitPrice" step="0.01" min="0.01" required /></label>
                 </>
               )}
-              {p.phases.length ? <label className="f">Aşama<PhaseSelect /></label> : null}
               <label className="f">Tarih<input type="date" name="date" defaultValue={today} /></label>
               <label className="f">Not<input name="note" /></label>
-              {isExpense(kind) ? (
+              {matKind === "EXPENSE" ? (
                 <>
                   <label className="f"><span><input type="checkbox" name="paid" /> Ödendi (kasadan / bankadan düşsün)</span></label>
                   <label className="f">Nereden ödendi? (yalnız &quot;Ödendi&quot; işaretliyse)<Sources optional /></label>
                 </>
               ) : null}
-              <div className="wide"><Submit>{ITEM_KIND[kind].add}</Submit></div>
+              <div className="wide"><Submit>{ITEM_KIND[matKind].add}</Submit></div>
             </form>
           </div>
-        ) : !open ? <p className="small muted">Proje {PROJECT_STATUS[p.status].toLocaleLowerCase("tr-TR")}; kalem eklemek için durumu Devam ediyor yapın.</p> : null}
-      </Card>
-      {pStock.length ? <Card title="Projede bekleyen malzeme" id="proje-deposu">
-        <p className="small muted">Projeye ayrılmış, henüz kullanılmamış mal (eski aktarımlar, projeye bağlı alış faturası ya da projeye üretilen ürün). Gider sayılmaz; Malzeme çıkışında &quot;Projede bekleyen malzeme&quot; seçilince kullanılır, artan depoya iade edilir.</p>
+        ) : closedNote}
         {pStock.length ? (
-          <Table head={["Ürün", "Miktar", "Ort. maliyet (KDV hariç)", "Değer", ""]} foot={<tr><th colSpan={3} className="r">Depoda bekleyen</th><th className="r">{tl(stockValue)}</th><th /></tr>}>
-            {pStock.map((r) => (
-              <tr key={r.productId}>
-                <td><Link href={`/urunler?id=${r.productId}`}>{r.name}</Link>{r.code ? <div className="small muted">{r.code}</div> : null}</td>
-                <td className="r">{qty(r.qty)} {r.unit ?? ""}</td>
-                <td className="r">{r.avg != null ? tl(r.avg) : "—"}</td>
-                <td className="r">{tl(r.value)}</td>
-                <td>{manage && r.qty > 0 ? (
-                  <details><summary className="small">Depoya iade</summary>
-                    <form action={returnFromProject} className="inline">
-                      <input type="hidden" name="projectId" value={p.id} /><input type="hidden" name="productId" value={r.productId} />
-                      <select name="toWarehouseId" required>{otherWhs.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
-                      <input type="number" name="quantity" step="0.001" min="0.001" max={r.qty} defaultValue={r.qty} style={{ width: 90 }} required />
-                      {r.trackMode ? <input name="serials" placeholder={r.trackMode === "SERI" ? "Seri no (virgülle)" : "Lot no"} /> : null}
-                      <Submit className="sm">İade et</Submit>
-                    </form>
-                  </details>
-                ) : null}</td>
-              </tr>
-            ))}
-          </Table>
-        ) : null}
-        {manage && pStock.some((r) => r.qty > 0) && p.status !== "IPTAL" ? (
-          <form action={consumeProjectStock} style={{ marginTop: 10 }}>
-            <input type="hidden" name="projectId" value={p.id} />
-            <Submit className="sm" confirm={`Projede bekleyen ${pStock.length} ürün kullanıldı sayılsın mı? Her biri ortalama maliyetle gider yazılır (toplam ${tl(stockValue)}).`}>Kalanın hepsini projede kullanıldı say</Submit>
-            {!open ? <span className="small muted"> Proje kapandı; bekleyeni kullanıldı sayın ya da depoya iade edin.</span> : null}
-          </form>
-        ) : null}
-      </Card> : null}
-      <Card title="Projede üretim" id="uretim" right={can(me, "stock.manage") && open ? <span className="actions"><Link className="btn sm" href={`/stok/uretim/yeni?proje=${p.id}`}>Projede üret</Link><Link className="btn sm" href="/stok/uretim/receteler">Reçeteler</Link></span> : null}>
-        <p className="small muted">Birkaç malzemeden tek ürün yapılıyorsa ürünün reçetesini açın, sonra burada üretin. Üretimde malzemeler reçetedeki depodan (projede bekliyorsa oradan) çıkar. Üretilen ürün projede bekler; maliyeti malzeme, reçetedeki hizmet ve diğer maliyetlerin toplamıdır. Faturaya yalnız üretilen ürün yazılır; satılınca bu maliyet gider sayılır, malzemeler ayrıca sayılmaz.</p>
-        {p.productions.length ? (
-          <Table head={["Fiş", "Tarih", "Üretilen ürün", "Net miktar", "Toplam maliyet", "Birim maliyet", margin != null ? `Önerilen birim fiyat (%${margin} kâr)` : "Önerilen fiyat", ""]}
-            foot={activeProds.length > 1 ? <tr><th colSpan={4} className="r">Toplam</th><th className="r">{tl(activeProds.reduce((a, x) => a + n(x.totalCost), 0))}</th><th colSpan={3} /></tr> : undefined}>
-            {p.productions.map((x) => {
-              const sg = suggest(n(x.unitCost), x.product.vatRate);
-              const inProj = x.warehouseId === pw?.id;
-              return (
-                <tr key={x.id}>
-                  <td><Link href={`/stok/uretim/${x.id}`}>{x.docNo}</Link>{x.cancelledAt ? <div><span className="badge b-CANCELLED">İptal</span></div> : null}{!inProj ? <div className="small muted">proje deposu dışında</div> : null}</td>
-                  <td className="small">{fmtDate(x.date)}</td>
-                  <td>{x.product.name}<div className="small muted">{x.recipe.code}</div></td>
-                  <td className="r">{qty(x.netQty)} {x.product.unit?.name ?? ""}</td>
-                  <td className="r">{tl(x.totalCost)}</td>
-                  <td className="r">{tl(x.unitCost)}</td>
-                  <td className="r">{x.cancelledAt ? "—" : sg ? <>{tl(sg.net)} <span className="small muted">KDV hariç</span><div><b>{tl(sg.gross)}</b> <span className="small muted">KDV dahil (%{x.product.vatRate})</span></div></> : <span className="small muted">kâr oranı yok</span>}</td>
-                  <td>{manage && open && !x.cancelledAt && inProj ? <Link className="btn sm" href={`/projeler/${p.id}?ekle=PRODUCT_SALE&urun=${x.product.id}${sg ? `&fiyat=${sg.gross.toFixed(2)}` : ""}#kalem-ekle`}>Satılan ürün olarak ekle</Link> : null}</td>
-                </tr>
-              );
-            })}
-          </Table>
-        ) : <p className="small muted">Bu projede üretim yok.</p>}
-        {margin == null && p.productions.length ? <p className="small muted">Önerilen fiyat için aşağıda hedef kâr oranını girin.</p> : null}
-      </Card>
-      <Card title="Maliyet ve fiyat" id="maliyet">
-        <Table head={["Aşama", "Malzeme", "Masraf", "Toplam"]} foot={<tr><th>Harcanan</th><th className="r">{tl(phaseCost.reduce((a, x) => a + x.mat, 0))}</th><th className="r">{tl(phaseCost.reduce((a, x) => a + x.other, 0))}</th><th className="r">{tl(t.cost)}</th></tr>}>
-          {phaseCost.map((x) => <tr key={x.name}><td>{x.name}</td><td className="r">{x.mat ? tl(x.mat) : "—"}</td><td className="r">{x.other ? tl(x.other) : "—"}</td><td className="r">{tl(x.mat + x.other)}</td></tr>)}
-        </Table>
-        <div className="grid g3" style={{ marginTop: 10 }}>
-          <Stat label="Harcanan maliyet" value={tl(t.cost)} color="orange" />
-          <Stat label="Projede bekleyen malzeme" value={tl(stockValue)} color="blue" />
-          <Stat label="Toplam (harcanan + bekleyen)" value={tl(costBasis)} color="orange" />
-        </div>
-        <form action={setTargetMargin} className="inline" style={{ marginTop: 10 }}>
-          <input type="hidden" name="projectId" value={p.id} />
-          <label className="f">Hedef kâr oranı (maliyetin üstüne %)<input type="number" name="targetMargin" step="0.01" min="0" max="1000" defaultValue={margin ?? ""} style={{ width: 110 }} disabled={!manage} /></label>
-          {manage ? <Submit className="sm">Kaydet</Submit> : null}
-        </form>
-        {margin != null ? (
-          <Table head={["Neye göre", "Maliyet", `Önerilen fiyat (%${margin} kâr)`]}>
-            <tr><td>Şu ana kadarki maliyet ve depoda bekleyen</td><td className="r">{tl(costBasis)}</td><td className="r"><b>{tl(costBasis * (1 + margin / 100))}</b></td></tr>
-            {budgetTotal ? <tr><td>Bütçe (planlanan toplam gider)</td><td className="r">{tl(budgetTotal)}</td><td className="r"><b>{tl(budgetTotal * (1 + margin / 100))}</b></td></tr> : null}
-          </Table>
-        ) : <p className="small muted">Hedef kâr oranı girilince maliyete göre önerilen fiyat çıkar.</p>}
-        <p className="small muted">Malzeme ortalama alış maliyetiyle (KDV hariç), giderler girildiği tutarla sayılır; önerilen fiyat bu tabandadır. Şu anki gelir {tl(t.income)}{n(p.contractAmount) > 0 ? `, sözleşme bedeli ${tl(p.contractAmount)} (KDV dahil)` : ""}.</p>
-      </Card>
-      <div className="grid g2">
-        <Card title="Gider türüne göre ve bütçe" id="butce">
-          <Table head={["Tür", "Bütçe", "Gerçekleşen", "Fark"]} foot={<tr><th>Toplam</th><th className="r">{tl(budgetTotal)}</th><th className="r">{tl(t.cost)}</th><th className={`r ${budgetTotal && budgetTotal - t.cost < 0 ? "neg" : ""}`}>{budgetTotal ? tl(budgetTotal - t.cost) : "—"}</th></tr>}>
-            {Object.entries(COST_CAT).filter(([k]) => budget[k] || byCat[k]).map(([k, v]) => (
-              <tr key={k}><td>{v}</td><td className="r">{budget[k] ? tl(budget[k]) : "—"}</td><td className="r">{tl(byCat[k])}</td><td className={`r ${budget[k] && budget[k] - byCat[k] < 0 ? "neg" : ""}`}>{budget[k] ? tl(budget[k] - byCat[k]) : "—"}</td></tr>
-            ))}
-          </Table>
-          {p.budgetLines.length ? (
-            <details style={{ marginTop: 8 }}><summary className="small">Bütçe satırları ({p.budgetLines.length})</summary>
-              <Table head={["Tür", "Tutar", "Not", ""]}>
-                {p.budgetLines.map((b) => <tr key={b.id}><td>{COST_CAT[b.category] ?? "Diğer"}</td><td className="r">{tl(b.amount)}</td><td className="small">{b.note ?? ""}</td><td>{manage ? <form action={deleteBudgetLine}><input type="hidden" name="id" value={b.id} /><Submit className="sm danger" confirm="Bütçe satırı silinsin mi?">Sil</Submit></form> : null}</td></tr>)}
-              </Table>
-            </details>
-          ) : null}
-          {manage ? (
-            <form action={addBudgetLine} className="form-grid" style={{ marginTop: 10 }}>
-              <input type="hidden" name="projectId" value={p.id} />
-              <label className="f">Gider türü<select name="category" required>{Object.entries(COST_CAT).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
-              <label className="f">Planlanan tutar (₺)<input type="number" name="amount" step="0.01" min="0.01" required /></label>
-              <label className="f wide">Not<input name="note" /></label>
-              <div className="wide"><Submit>Bütçeye ekle</Submit></div>
-            </form>
-          ) : null}
-        </Card>
-        <Card title="Aşamalar" id="asamalar">
-          {p.phases.length ? (
-            <Table head={["Aşama", "Plan", "Gerçek", "Durum", "%", "Kalem gideri", ""]}>
-              {p.phases.map((x) => (
-                <tr key={x.id}>
-                  <td>{x.name}{x.note ? <div className="small muted">{x.note}</div> : null}</td>
-                  <td className="small">{x.plannedStart ? fmtDate(x.plannedStart) : "—"} – {x.plannedEnd ? fmtDate(x.plannedEnd) : "—"}</td>
-                  <td className={`small ${x.status !== "TAMAM" && x.plannedEnd && x.plannedEnd < new Date(today) ? "neg" : ""}`}>{x.actualStart ? fmtDate(x.actualStart) : "—"} – {x.actualEnd ? fmtDate(x.actualEnd) : "—"}</td>
-                  <td><span className={`badge ${PHASE_BADGE[x.status]}`}>{PHASE_STATUS[x.status]}</span></td>
-                  <td className="r">{x.percent}</td>
-                  <td className="r">{tl(p.items.filter((i) => i.phaseId === x.id).reduce((a, i) => a + itemCost(i), 0))}</td>
-                  <td>
-                    {manage ? (
-                      <details><summary className="small">Düzenle</summary>
-                        <form action={savePhase} className="form-grid">
-                          <input type="hidden" name="id" value={x.id} />
-                          <label className="f wide">Ad<input name="name" defaultValue={x.name} required /></label>
-                          <label className="f">Sıra<input type="number" name="sort" defaultValue={x.sort} /></label>
-                          <label className="f">Durum<select name="status" defaultValue={x.status}>{Object.entries(PHASE_STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
-                          <label className="f">Tamamlanma %<input type="number" name="percent" min="0" max="100" defaultValue={x.percent} /></label>
-                          <label className="f">Plan başlangıç<input type="date" name="plannedStart" defaultValue={x.plannedStart ? isoDate(x.plannedStart) : ""} /></label>
-                          <label className="f">Plan bitiş<input type="date" name="plannedEnd" defaultValue={x.plannedEnd ? isoDate(x.plannedEnd) : ""} /></label>
-                          <label className="f">Gerçek başlangıç<input type="date" name="actualStart" defaultValue={x.actualStart ? isoDate(x.actualStart) : ""} /></label>
-                          <label className="f">Gerçek bitiş<input type="date" name="actualEnd" defaultValue={x.actualEnd ? isoDate(x.actualEnd) : ""} /></label>
-                          <label className="f wide">Not<input name="note" defaultValue={x.note ?? ""} /></label>
-                          <div className="wide actions"><Submit>Kaydet</Submit></div>
-                        </form>
-                        <form action={deletePhase}><input type="hidden" name="id" value={x.id} /><Submit className="sm danger" confirm="Aşama silinsin mi? Bağlı kalemler aşamasız kalır.">Aşamayı sil</Submit></form>
-                      </details>
-                    ) : null}
-                  </td>
+          <div id="proje-deposu" style={{ marginTop: 16 }}>
+            <h3 style={{ margin: "0 0 4px" }}>Projede bekleyen malzeme</h3>
+            <p className="small muted">Projeye ayrılmış, henüz kullanılmamış mal (eski aktarımlar, projeye bağlı alış faturası ya da projeye üretilen ürün). Maliyet sayılmaz; Malzeme çıkışında &quot;Projede bekleyen malzeme&quot; seçilince kullanılır, artan depoya iade edilir.</p>
+            <Table head={["Ürün", "Miktar", "Ort. maliyet (KDV hariç)", "Değer", ""]} foot={<tr><th colSpan={3} className="r">Bekleyen</th><th className="r">{tl(stockValue)}</th><th /></tr>}>
+              {pStock.map((r) => (
+                <tr key={r.productId}>
+                  <td><Link href={`/urunler?id=${r.productId}`}>{r.name}</Link>{r.code ? <div className="small muted">{r.code}</div> : null}</td>
+                  <td className="r">{qty(r.qty)} {r.unit ?? ""}</td>
+                  <td className="r">{r.avg != null ? tl(r.avg) : "—"}</td>
+                  <td className="r">{tl(r.value)}</td>
+                  <td>{manage && r.qty > 0 ? (
+                    <details><summary className="small">Depoya iade</summary>
+                      <form action={returnFromProject} className="inline">
+                        <input type="hidden" name="projectId" value={p.id} /><input type="hidden" name="productId" value={r.productId} />
+                        <select name="toWarehouseId" required>{otherWhs.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
+                        <input type="number" name="quantity" step="0.001" min="0.001" max={r.qty} defaultValue={r.qty} style={{ width: 90 }} required />
+                        {r.trackMode ? <input name="serials" placeholder={r.trackMode === "SERI" ? "Seri no (virgülle)" : "Lot no"} /> : null}
+                        <Submit className="sm">İade et</Submit>
+                      </form>
+                    </details>
+                  ) : null}</td>
                 </tr>
               ))}
             </Table>
-          ) : <p className="small muted">Aşama yok. Örneğin keşif, malzeme, montaj, devreye alma.</p>}
-          {manage ? (
-            <form action={savePhase} className="form-grid" style={{ marginTop: 10 }}>
+            {manage && pStock.some((r) => r.qty > 0) && p.status !== "IPTAL" ? (
+              <form action={consumeProjectStock} style={{ marginTop: 10 }}>
+                <input type="hidden" name="projectId" value={p.id} />
+                <Submit className="sm" confirm={`Projede bekleyen ${pStock.length} ürün kullanıldı sayılsın mı? Her biri ortalama maliyetle maliyete yazılır (toplam ${tl(stockValue)}).`}>Kalanın hepsini projede kullanıldı say</Submit>
+                {!open ? <span className="small muted"> Proje kapandı; bekleyeni kullanıldı sayın ya da depoya iade edin.</span> : null}
+              </form>
+            ) : null}
+          </div>
+        ) : null}
+      </Card>
+
+      <Card title="Satış" id="satis" right={can(me, "invoice.draft", "invoice.issue") && p.status !== "IPTAL" ? <Link className="btn sm primary" href={`/fatura/yeni?proje=${p.id}`}>Fatura kes</Link> : null}>
+        {saleItems.length ? (
+          <Table head={itemHead} foot={<tr><th colSpan={5} className="r">Toplam satış</th><th className="r">{tl(saleIncome)}{saleCost ? <div className="small muted">maliyet {tl(saleCost)}</div> : null}</th><th colSpan={2} /></tr>}>
+            {saleItems.map((i) => <ItemRow key={i.id} i={i} />)}
+          </Table>
+        ) : <p className="small muted">Henüz satılan ürün yok.</p>}
+        {manage && open ? (
+          <div style={{ marginTop: 12 }} id="satis-ekle">
+            <form action={setTargetMargin} className="inline" style={{ marginBottom: 8 }}>
               <input type="hidden" name="projectId" value={p.id} />
-              <label className="f wide">Aşama adı<input name="name" required placeholder="Montaj" /></label>
-              <label className="f">Plan başlangıç<input type="date" name="plannedStart" /></label>
-              <label className="f">Plan bitiş<input type="date" name="plannedEnd" /></label>
-              <label className="f">Durum<select name="status" defaultValue="BEKLIYOR">{Object.entries(PHASE_STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
-              <label className="f">Tamamlanma %<input type="number" name="percent" min="0" max="100" defaultValue={0} /></label>
-              <div className="wide"><Submit>Aşama ekle</Submit></div>
+              <label className="f">Hedef kâr oranı (maliyetin üstüne %)<input type="number" name="targetMargin" step="0.01" min="0" max="1000" defaultValue={margin ?? ""} style={{ width: 110 }} /></label>
+              <Submit className="sm">Kaydet</Submit>
             </form>
-          ) : null}
-        </Card>
-      </div>
-      <Card title="Proje hakedişleri" id="hakedis" right={<span className="small muted">Hakediş cariye yazmaz; borç proje kalemlerinden doğar. Hakediş dönemin işini, avans mahsubunu ve teminatı belgeler.</span>}>
+            <form key={`sale-${preProduct ?? ""}-${prePrice ?? ""}`} action={addProjectItem} className="form-grid">
+              <input type="hidden" name="projectId" value={p.id} />
+              <input type="hidden" name="kind" value="PRODUCT_SALE" />
+              <ProjectSaleFields products={saleProducts} margin={margin} warehouses={otherWhs.map((w) => ({ id: w.id, name: w.name }))} projectWh={projWh?.id ?? null} preProduct={preProduct} prePrice={prePrice} />
+              <label className="f">Tarih<input type="date" name="date" defaultValue={today} /></label>
+              <label className="f">Not<input name="note" /></label>
+              <div className="wide"><Submit>{ITEM_KIND.PRODUCT_SALE.add}</Submit></div>
+            </form>
+          </div>
+        ) : closedNote}
+        <div id="uretim" style={{ marginTop: 16 }}>
+          <div className="row-between">
+            <h3 style={{ margin: "0 0 4px" }}>Birkaç malzemeden ürün (üretim)</h3>
+            {can(me, "stock.manage") && open ? <span className="actions"><Link className="btn sm" href={`/stok/uretim/yeni?proje=${p.id}`}>Projede üret</Link><Link className="btn sm" href="/stok/uretim/receteler">Reçeteler</Link></span> : null}
+          </div>
+          <p className="small muted">Ürünün reçetesini açın, sonra burada üretin. Malzemeler depodan çıkar, ürün projede bekler; maliyeti malzemelerin toplamıdır. Faturaya yalnız ürün yazılır, satılınca bu maliyet sayılır.</p>
+          {p.productions.length ? (
+            <Table head={["Fiş", "Tarih", "Üretilen ürün", "Net miktar", "Toplam maliyet", "Birim maliyet", margin != null ? `Önerilen birim fiyat (%${margin} kâr)` : "Önerilen fiyat", ""]}
+              foot={activeProds.length > 1 ? <tr><th colSpan={4} className="r">Toplam</th><th className="r">{tl(activeProds.reduce((a, x) => a + n(x.totalCost), 0))}</th><th colSpan={3} /></tr> : undefined}>
+              {p.productions.map((x) => {
+                const sg = suggest(n(x.unitCost), x.product.vatRate);
+                const inPw = x.warehouseId === pw?.id;
+                return (
+                  <tr key={x.id}>
+                    <td><Link href={`/stok/uretim/${x.id}`}>{x.docNo}</Link>{x.cancelledAt ? <div><span className="badge b-CANCELLED">İptal</span></div> : null}{!inPw ? <div className="small muted">projede beklemiyor</div> : null}</td>
+                    <td className="small">{fmtDate(x.date)}</td>
+                    <td>{x.product.name}<div className="small muted">{x.recipe.code}</div></td>
+                    <td className="r">{qty(x.netQty)} {x.product.unit?.name ?? ""}</td>
+                    <td className="r">{tl(x.totalCost)}</td>
+                    <td className="r">{tl(x.unitCost)}</td>
+                    <td className="r">{x.cancelledAt ? "—" : sg ? <>{tl(sg.net)} <span className="small muted">KDV hariç</span><div><b>{tl(sg.gross)}</b> <span className="small muted">KDV dahil (%{x.product.vatRate})</span></div></> : <span className="small muted">kâr oranı yok</span>}</td>
+                    <td>{manage && open && !x.cancelledAt && inPw ? <Link className="btn sm" href={`/projeler/${p.id}?ekle=PRODUCT_SALE&urun=${x.product.id}${sg ? `&fiyat=${sg.gross.toFixed(2)}` : ""}#satis-ekle`}>Satılan ürün olarak ekle</Link> : null}</td>
+                  </tr>
+                );
+              })}
+            </Table>
+          ) : <p className="small muted">Bu projede üretim yok.</p>}
+        </div>
+      </Card>
+
+      <Card title="Tahsilat" id="tahsilat" right={advance || p.collections.some((c) => c.type === "AVANS") ? <span className="small">Mahsup edilmemiş avans: <b>{tl(advance)}</b></span> : null}>
+        {p.collections.length ? (
+          <Table head={["Tarih", "Tür", "Nereye girdi", "Not", "Tutar", ""]} foot={<tr><th colSpan={4} className="r">Toplam</th><th className="r">{tl(t.collected)}</th><th /></tr>}>
+            {p.collections.map((c) => (
+              <tr key={c.id}>
+                <td className="small">{fmtDate(c.date)}</td><td>{COLLECTION_TYPE[c.type] ?? c.type}{c.progressBill ? <div className="small muted">{c.progressBill.billNo}</div> : null}</td><td>{srcName(c.cashboxId, c.bankAccountId)}</td><td>{c.note ?? ""}</td><td className="r">{tl(c.amount)}</td>
+                <td>{del ? <form action={deleteProjectCollection}><input type="hidden" name="id" value={c.id} /><Submit className="sm danger" confirm="Tahsilat silinsin mi? Tutar kasadan / bankadan düşülür.">Sil</Submit></form> : null}</td>
+              </tr>
+            ))}
+          </Table>
+        ) : <p className="small muted">Tahsilat yok.</p>}
+        {manage ? (
+          <form action={addProjectCollection} className="form-grid" style={{ marginTop: 10 }}>
+            <input type="hidden" name="projectId" value={p.id} />
+            <label className="f">Tür<select name="type" defaultValue="DIGER">{Object.entries(COLLECTION_TYPE).filter(([k]) => k !== "HAKEDIS" || approved.length).map(([k, v]) => <option key={k} value={k}>{k === "DIGER" ? "Ödeme" : v}</option>)}</select></label>
+            {approved.length ? <label className="f">Hakediş (hakediş tahsilatında)<select name="progressBillId" defaultValue=""><option value="">Seçilmedi</option>{approved.map((b) => <option key={b.id} value={b.id}>{b.billNo} · net {tl(billNet(b))}</option>)}</select></label> : null}
+            <label className="f">Tutar (₺)<input type="number" name="amount" step="0.01" min="0.01" required /></label>
+            <label className="f">Tarih<input type="date" name="date" defaultValue={today} /></label>
+            <label className="f">Nereye girdi?<Sources /></label>
+            <label className="f">Not<input name="note" /></label>
+            <div className="wide"><Submit>Tahsilat ekle</Submit></div>
+          </form>
+        ) : null}
+      </Card>
+
+      <details className="card" id="hakedis" open={sp.ac === "hakedis" || undefined}>
+        <summary><b>Proje hakedişleri</b> <span className="small muted">({p.progressBills.length}) · büyük işlerde parça parça fatura kesmek için</span></summary>
+        <p className="small muted" style={{ marginTop: 8 }}>Hakediş cariye yazmaz; borç satılan ürünlerden doğar. Hakediş dönemin işini, avans mahsubunu ve teminatı belgeler.</p>
         {p.progressBills.length ? (
           <Table head={["No", "Tarih / dönem", "Yapılan iş", "Avans mahsubu", "Teminat", "Diğer kesinti", "Net", "Tahsil edilen", "Durum", ""]}>
             {p.progressBills.map((b) => {
@@ -416,65 +371,41 @@ export default async function Proje({ params, searchParams }: { params: Promise<
             <div className="wide"><Submit>Hakediş yaz</Submit></div>
           </form>
         ) : null}
-      </Card>
-      <div className="grid g2">
-        <Card title="Tahsilatlar">
-          {p.collections.length ? (
-            <Table head={["Tarih", "Tür", "Nereye girdi", "Not", "Tutar", ""]} foot={<tr><th colSpan={4} className="r">Toplam</th><th className="r">{tl(t.collected)}</th><th /></tr>}>
-              {p.collections.map((c) => (
-                <tr key={c.id}>
-                  <td className="small">{fmtDate(c.date)}</td><td>{COLLECTION_TYPE[c.type] ?? c.type}{c.progressBill ? <div className="small muted">{c.progressBill.billNo}</div> : null}</td><td>{srcName(c.cashboxId, c.bankAccountId)}</td><td>{c.note ?? ""}</td><td className="r">{tl(c.amount)}</td>
-                  <td>{del ? <form action={deleteProjectCollection}><input type="hidden" name="id" value={c.id} /><Submit className="sm danger" confirm="Tahsilat silinsin mi? Tutar kasadan / bankadan düşülür.">Sil</Submit></form> : null}</td>
-                </tr>
-              ))}
-            </Table>
-          ) : <p className="small muted">Tahsilat yok.</p>}
-          {manage ? (
-            <form action={addProjectCollection} className="form-grid" style={{ marginTop: 10 }}>
-              <input type="hidden" name="projectId" value={p.id} />
-              <label className="f">Tür<select name="type" defaultValue="DIGER">{Object.entries(COLLECTION_TYPE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
-              {approved.length ? <label className="f">Hakediş (hakediş tahsilatında)<select name="progressBillId" defaultValue=""><option value="">Seçilmedi</option>{approved.map((b) => <option key={b.id} value={b.id}>{b.billNo} · net {tl(billNet(b))}</option>)}</select></label> : null}
-              <label className="f">Tutar (₺)<input type="number" name="amount" step="0.01" min="0.01" required /></label>
-              <label className="f">Tarih<input type="date" name="date" defaultValue={today} /></label>
-              <label className="f">Nereye girdi?<Sources /></label>
-              <label className="f">Not<input name="note" /></label>
-              <div className="wide"><Submit>Tahsilat ekle</Submit></div>
-            </form>
-          ) : null}
-        </Card>
-        <Card title="Proje bilgileri ve detaylar">
-          <form action={updateProject} className="form-grid">
-            <input type="hidden" name="id" value={p.id} />
-            <label className="f wide">Proje adı<input name="name" defaultValue={p.name} required disabled={!manage} /></label>
-            <label className="f">Proje kodu<input name="code" defaultValue={p.code ?? ""} maxLength={30} disabled={!manage} /></label>
-            <label className="f">Sorumlu<select name="managerId" defaultValue={p.managerId ?? ""} disabled={!manage}><option value="">Seçilmedi</option>{users.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</select></label>
-            <label className="f">Sözleşme bedeli (₺, KDV dahil)<input type="number" name="contractAmount" step="0.01" min="0" defaultValue={n(p.contractAmount) || ""} disabled={!manage} /></label>
-            <label className="f">Başlangıç tarihi<input type="date" name="startDate" defaultValue={isoDate(p.startDate)} required disabled={!manage} /></label>
-            <label className="f">Bitiş tarihi<input type="date" name="endDate" defaultValue={p.endDate ? isoDate(p.endDate) : ""} disabled={!manage} /></label>
-            <label className="f">Durum<select name="status" defaultValue={p.status} disabled={!manage}>{Object.entries(PROJECT_STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
-            <label className="f wide">Proje detayları<textarea name="description" rows={4} defaultValue={p.description ?? ""} disabled={!manage} /></label>
-            {manage ? <div className="wide"><Submit>Kaydet</Submit></div> : null}
-          </form>
-          <p className="small muted">Proje tamamlandı ya da iptal yapılınca projeye ayrılıp kullanılmayan stok serbest kalır.</p>
-          {del && !p.items.length && !p.collections.length && !p.progressBills.length ? (
-            <form action={deleteProject} style={{ marginTop: 10 }}><input type="hidden" name="id" value={p.id} /><Submit className="danger" confirm="Proje silinsin mi?">Projeyi sil</Submit></form>
-          ) : null}
-        </Card>
-      </div>
-      <Card title={`Bağlı belgeler (${docs.length})`} id="belgeler">
+      </details>
+
+      <details className="card" id="bilgiler">
+        <summary><b>Proje bilgileri</b> <span className="small muted">ad, kod, sorumlu, tarih, durum, detaylar</span></summary>
+        <form action={updateProject} className="form-grid" style={{ marginTop: 10 }}>
+          <input type="hidden" name="id" value={p.id} />
+          <label className="f wide">Proje adı<input name="name" defaultValue={p.name} required disabled={!manage} /></label>
+          <label className="f">Proje kodu<input name="code" defaultValue={p.code ?? ""} maxLength={30} disabled={!manage} /></label>
+          <label className="f">Sorumlu<select name="managerId" defaultValue={p.managerId ?? ""} disabled={!manage}><option value="">Seçilmedi</option>{users.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</select></label>
+          <label className="f">Sözleşme bedeli (₺, KDV dahil)<input type="number" name="contractAmount" step="0.01" min="0" defaultValue={n(p.contractAmount) || ""} disabled={!manage} /></label>
+          <label className="f">Başlangıç tarihi<input type="date" name="startDate" defaultValue={isoDate(p.startDate)} required disabled={!manage} /></label>
+          <label className="f">Bitiş tarihi<input type="date" name="endDate" defaultValue={p.endDate ? isoDate(p.endDate) : ""} disabled={!manage} /></label>
+          <label className="f">Durum<select name="status" defaultValue={p.status} disabled={!manage}>{Object.entries(PROJECT_STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+          <label className="f wide">Proje detayları<textarea name="description" rows={4} defaultValue={p.description ?? ""} disabled={!manage} /></label>
+          {manage ? <div className="wide"><Submit>Kaydet</Submit></div> : null}
+        </form>
+        {del && !p.items.length && !p.collections.length && !p.progressBills.length ? (
+          <form action={deleteProject} style={{ marginTop: 10 }}><input type="hidden" name="id" value={p.id} /><Submit className="danger" confirm="Proje silinsin mi?">Projeyi sil</Submit></form>
+        ) : null}
+      </details>
+
+      <details className="card" id="belgeler">
+        <summary><b>Bağlı belgeler</b> <span className="small muted">({docs.length}) teklif, sipariş, fatura, irsaliye, üretim</span></summary>
+        <div className="actions" style={{ margin: "10px 0" }}>
+          {can(me, "quotes.manage") && open ? <Link className="btn sm" href={`/teklifler/yeni?${q}`}>Teklif</Link> : null}
+          {can(me, "orders.manage") && open ? <Link className="btn sm" href={`/siparisler/yeni?${q}`}>Satış siparişi</Link> : null}
+          {can(me, "waybills.manage") && p.items.some((i) => (i.kind === "PRODUCT_SALE" || i.kind === "PRODUCT_USE") && i.productId) ? <Link className="btn sm" href={`/irsaliye/yeni?proje=${p.id}`}>Sevk irsaliyesi</Link> : null}
+        </div>
         {docs.length ? (
           <Table head={["Tür", "Belge", "Tarih", "Tutar", "Durum"]}>
             {docs.map((d, i) => <tr key={i}><td className="small">{d.kind}</td><td>{d.no}</td><td className="small">{d.date ? fmtDate(d.date) : "—"}</td><td className="r">{d.amount != null ? tl(d.amount) : ""}</td><td className="small">{d.status}</td></tr>)}
           </Table>
-        ) : <p className="small muted">Projeye bağlı teklif, sipariş, fatura, üretim, irsaliye ya da gider yok. Yukarıdaki düğmelerle proje seçili açılır.</p>}
-      </Card>
-      {reservations.length ? (
-        <Card title="Projeye ayrılan stok" id="rezervasyon">
-          <Table head={["Ürün", "Miktar", "Durum", "Tarih"]}>
-            {reservations.map((r) => <tr key={r.id}><td>{r.product.name}</td><td className="r">{qty(r.quantity)}</td><td className="small">{r.status === "ACTIVE" ? "Ayrıldı" : r.status === "USED" ? "Projede kullanıldı" : "Serbest bırakıldı"}</td><td className="small">{fmtDate(r.closedAt ?? r.createdAt)}</td></tr>)}
-          </Table>
-        </Card>
-      ) : null}
+        ) : <p className="small muted">Projeye bağlı belge yok.</p>}
+      </details>
+
       <Attachments type="Project" id={p.id} user={me} title="Proje dokümanları" />
     </>
   );

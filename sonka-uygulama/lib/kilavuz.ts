@@ -293,44 +293,44 @@ export const GUIDE: GuideTopic[] = [
     ],
   },
   {
-    slug: "projeler", title: "Projeler", summary: "Proje kalemleri, bütçe, aşama, hakediş, tahsilat ve kâr", perms: ["projects.manage"], routes: ["/projeler"],
+    slug: "projeler", title: "Projeler", summary: "Malzeme, masraf, satış, tahsilat ve kâr", perms: ["projects.manage"], routes: ["/projeler"],
     sections: [
       { id: "yeni", title: "Proje açma", text: [
-        "Projeler > Yeni proje: ana müşteri, proje adı, kodu (boşsa sıradaki PRJ numarası), sorumlu, sözleşme bedeli, başlangıç ve bitiş tarihi girilir.",
+        "Projeler > Yeni proje: müşteri, proje adı, başlangıç tarihi ve isteğe bağlı sözleşme bedeli girilir. Proje kodu (boşsa sıradaki PRJ numarası), sorumlu, bitiş tarihi ve detaylar \"Diğer bilgiler\" altındadır.",
       ] },
-      { id: "kalem", title: "Kalemler", text: [
-        "- Satılan ürün: seçilen depodan düşer, gelir yazılır. Projeye ayrılmış stok varsa önce ondan düşer.",
-        "- Malzeme çıkışı: projede kullanılan malzeme. Depo, ürün ve miktar seçilir; malzeme o depodan düşer ve ortalama alış maliyetiyle (KDV hariç) hemen projenin gideri olur. Üst taraftaki \"Malzeme çıkışı\" düğmesi bu formu açar.",
-        "- İade: artan malzeme, kalem satırındaki İade ile seçilen depoya geri döner; iade edilen miktar maliyetten düşer.",
-        "- Masraf: gider olarak yazılır; türü (işçilik, montaj, nakliye, malzeme, diğer) seçilir. İşçilik ve dışarıya yaptırılan iş de masraf olarak girilir.",
-        "Projenin geliri satılan ürünlerden (ya da hakedişten) gelir; ayrıca işçilik geliri kalemi yoktur.",
-        "Her kalem bir aşamaya bağlanabilir. Kâr = gelir − gider; kalan alacak = gelir − tahsilat.",
+      { id: "sayfa", title: "Proje sayfası", text: [
+        "Üstte tek satır özet: gelir, maliyet, kâr, tahsil edilen ve kalan alacak. Kâr = gelir − maliyet; kalan alacak = gelir − tahsilat.",
+        "Altında üç bölüm: Malzeme ve masraf, Satış, Tahsilat. Proje hakedişleri, proje bilgileri ve bağlı belgeler en altta kapalı durur; başlığa basınca açılır.",
+      ] },
+      { id: "kalem", title: "Malzeme ve masraf", text: [
+        "- Malzeme çıkışı: projede kullanılan malzeme. Depo, ürün ve miktar seçilir; malzeme o depodan düşer ve ortalama alış maliyetiyle (KDV hariç) hemen projenin maliyeti olur. Üstteki \"Malzeme çıkışı\" düğmesi bu formu açar.",
+        "- İade: artan malzeme, satırdaki İade ile seçilen depoya geri döner; iade edilen miktar maliyetten düşer.",
+        "- Masraf: türü (işçilik, montaj, nakliye, malzeme, diğer) seçilir. İşçilik ve dışarıya yaptırılan iş de masraf olarak girilir.",
+        "Projeye bağlı alış faturası ve satın alma bu bölümün düğmeleriyle açılır.",
       ] },
       { id: "bekleyen", title: "Projede bekleyen malzeme", text: [
-        "Projeye bağlı alış faturasıyla alınan mal, projeye üretilen ürün ve eski aktarımlarla projeye ayrılmış mal projede bekler; gider sayılmaz. Proje sayfasında yalnız böyle mal varken \"Projede bekleyen malzeme\" kartı görünür.",
-        "Bu mal kullanılınca Malzeme çıkışında depo olarak \"Projede bekleyen malzeme\" seçilir. Artanı \"Depoya iade\" ile geri döner; proje bitince kalanın hepsi tek düğmeyle kullanıldı sayılabilir. Gider yalnız kullanılınca yazılır, böylece iki kez sayılmaz.",
+        "Projeye bağlı alış faturasıyla alınan mal, projeye üretilen ürün ve eski aktarımlarla projeye ayrılmış mal projede bekler; maliyet sayılmaz. Yalnız böyle mal varken Malzeme ve masraf bölümünde görünür.",
+        "Bu mal kullanılınca Malzeme çıkışında depo olarak \"Projede bekleyen malzeme\" seçilir. Artanı \"Depoya iade\" ile geri döner; proje bitince kalanın hepsi tek düğmeyle kullanıldı sayılabilir.",
+      ] },
+      { id: "satis", title: "Satış ve önerilen fiyat", text: [
+        "Satış bölümünde satılan ürün eklenir: ürün seçilen depodan düşer, gelir yazılır. Ürün seçilince birim maliyeti ve hedef kâr oranı girildiyse önerilen satış fiyatı (KDV dahil) hemen altında görünür; \"Önerilen fiyatı yaz\" fiyatı kutuya yazar. Fiyat boş kalırsa ürünün satış fiyatı alınır.",
+        "Hedef kâr oranı (maliyetin üstüne %) aynı bölümde kaydedilir.",
       ] },
       { id: "proje-uretim", title: "Projede üretim", text: [
-        "Birkaç malzemeden tek ürün yapılıp yalnız o ürün faturalanacaksa: önce Stok > Üretim > Reçeteler'de ürünün reçetesi açılır (malzemeler, işçilik hizmeti, diğer maliyetler).",
-        "Proje sayfasında Projede üretim > Projede üret ile reçete ve miktar seçilir, depo olarak \"Projeye üret\" gelir; Maliyeti hesapla ile toplam ve birim maliyet görülür.",
-        "Üretimi oluştur ile malzemeler reçetedeki depodan (yoksa merkez depodan; projede bekliyorsa oradan) çıkar, üretilen ürün toplam maliyetle projede bekler. Malzemeler gider sayılmaz; ürün satılınca ya da kullanılınca maliyeti gider olur.",
-        "Hedef kâr oranı girildiyse üretim satırında önerilen birim fiyat (KDV hariç ve dahil) çıkar. \"Satılan ürün olarak ekle\" ürünü ve bu fiyatı kalem formuna getirir; fiyat değiştirilebilir. Faturaya yalnız üretilen ürün yazılır.",
+        "Birkaç malzemeden tek ürün yapılıp yalnız o ürün faturalanacaksa: önce Stok > Üretim > Reçeteler'de ürünün reçetesi açılır.",
+        "Satış bölümündeki \"Projede üret\" ile reçete ve miktar seçilir. Malzemeler depodan (projede bekliyorsa oradan) çıkar, ürün toplam maliyetle projede bekler. Malzemeler ayrıca maliyet sayılmaz; ürün satılınca maliyeti sayılır.",
+        "Üretim satırında önerilen birim fiyat çıkar; \"Satılan ürün olarak ekle\" ürünü ve bu fiyatı satış formuna getirir. Faturaya yalnız üretilen ürün yazılır.",
       ] },
-      { id: "butce", title: "Bütçe ve aşamalar", text: [
-        "Bütçe kartında gider türü başına planlanan tutar girilir; gerçekleşen gider ve fark yan yana görünür.",
-        "Aşamalar (keşif, malzeme, montaj, devreye alma gibi) plan ve gerçek tarihleriyle, durum ve tamamlanma yüzdesiyle tutulur. Aşama tamamlandı yapılınca yüzde 100 olur.",
+      { id: "hakedis", title: "Tahsilat, avans ve hakediş", text: [
+        "Tahsilat bölümünde ödeme ya da avans girilir; mahsup edilmemiş avans bölüm başlığında görünür.",
+        "Proje hakedişleri büyük işlerde parça parça fatura kesmek içindir ve en altta kapalı durur. Hakedişte dönemde yapılan iş, avans mahsubu, teminat ve diğer kesinti girilir; onaylanınca faturası kesilebilir. Hakediş cariye yazmaz.",
       ] },
-      { id: "hakedis", title: "Hakediş, avans ve tahsilat", text: [
-        "Hakediş: dönemde yapılan iş (tutar ya da sözleşmenin yüzdesi), avans mahsubu, teminat ve diğer kesinti girilir; net tutar hesaplanır. Taslak hakediş onaylanınca faturası kesilebilir.",
-        "Hakediş cariye yazmaz; müşterinin borcu proje kalemlerinden doğar. Tahsilat türü avans, hakediş ya da diğer seçilir; avans bakiyesi = alınan avans − onaylı hakedişlerdeki mahsup.",
-      ] },
-      { id: "belge", title: "Projeden fatura ve bağlı belgeler", text: [
-        "\"Fatura kes\" faturalanmamış satılan ürün kalemlerini satış faturasına getirir; hakedişte \"Fatura kes\" hakediş net tutarını getirir. Bu satırlar cariye ikinci kez yazılmaz ve stoğu tekrar düşmez. Faturalanmış kalem silinemez.",
-        "Teklif, satış siparişi, üretim fişi, satın alma siparişi ve masraf faturası projeye bağlanabilir; hepsi proje sayfasındaki \"Bağlı belgeler\"de listelenir. Projeye bağlanan masraf faturaları ve gelir-gider defterindeki proje giderleri maliyete eklenir.",
-        "Proje tamamlandı ya da iptal yapılınca projeye ayrılıp kullanılmayan stok serbest kalır. Proje dokümanları (sözleşme, çizim, fotoğraf) sayfanın altından yüklenir.",
+      { id: "belge", title: "Fatura ve bağlı belgeler", text: [
+        "\"Fatura kes\" faturalanmamış satılan ürünleri satış faturasına getirir. Bu satırlar cariye ikinci kez yazılmaz ve stoğu tekrar düşmez. Faturalanmış kalem silinemez.",
+        "Teklif, satış siparişi, irsaliye, üretim fişi, satın alma ve masraf faturaları en alttaki \"Bağlı belgeler\"de listelenir. Projeye bağlanan masraf faturaları ve gelir-gider defterindeki proje giderleri maliyete eklenir.",
       ] },
       { id: "rapor", title: "Proje raporu", text: [
-        "Projeler > Proje raporu: her projenin gider türüne göre maliyeti, bütçe kalanı, geliri, kârı, tahsilatı, kalan alacağı ve avans bakiyesi. Excel düğmesiyle indirilir.",
+        "Projeler > Proje raporu: her projenin gider türüne göre maliyeti, geliri, kârı, tahsilatı, kalan alacağı ve avans bakiyesi. Excel düğmesiyle indirilir.",
       ] },
     ],
   },
