@@ -32,6 +32,8 @@ export type PlanLine = {
 export type Plan = {
   recipe: { id: string; code: string; name: string; productId: string; productName: string; baseQty: number; otherCosts: number; active: boolean };
   quantity: number; scrapQty: number; netQty: number; factor: number; warehouseId: string; date: Date;
+  /** Üretim deposu bir proje deposuysa o proje: malzemelerin hepsi bu depodan çıkar, mamul bu depoya girer. */
+  projectId: string | null;
   lines: PlanLine[]; materialCost: number; otherCost: number; totalCost: number; unitCost: number; shortCount: number;
 };
 
@@ -54,12 +56,16 @@ export async function planProduction(db: Client, o: { recipeId: string; quantity
   const warehouseId = o.warehouseId || recipe.warehouseId;
   if (!warehouseId) throw new ProductionError("Üretim deposu seçilmeli");
   const date = o.date ?? new Date();
+  // [MÜŞTERİ projede üretim] Proje deposunda üretim: reçete satırındaki depo yok sayılır, malzemeler projenin deposundan çıkar.
+  const mainWh = await db.warehouse.findUnique({ where: { id: warehouseId }, select: { type: true, projectId: true } });
+  const projectId = mainWh?.type === "PROJE" ? mainWh.projectId : null;
+  const lineWh = (w: string | null) => (projectId ? warehouseId : w ?? warehouseId);
   const baseQty = num(recipe.baseQty) || 1;
   const factor = quantity / baseQty;
 
   const productIds = recipe.lines.map((l) => l.productId).filter((x): x is string => !!x);
   const costs = await averageCosts(db, { productIds, until: date });
-  const whIds = [...new Set(recipe.lines.map((l) => l.warehouseId ?? warehouseId))];
+  const whIds = [...new Set(recipe.lines.map((l) => lineWh(l.warehouseId)))];
   const levels = productIds.length
     ? await db.stockLevel.findMany({ where: { productId: { in: productIds }, warehouseId: { in: whIds }, owner: "FIRMA" }, select: { productId: true, warehouseId: true, quantity: true } })
     : [];
@@ -71,7 +77,7 @@ export async function planProduction(db: Client, o: { recipeId: string; quantity
     const perBase = num(l.quantity), scrapPerBase = num(l.scrapQty);
     const q = r3((perBase + scrapPerBase) * (l.fixedQty ? 1 : factor));
     const s = r3(scrapPerBase * (l.fixedQty ? 1 : factor));
-    const wh = l.productId ? l.warehouseId ?? warehouseId : null;
+    const wh = l.productId ? lineWh(l.warehouseId) : null;
     let unitCost = 0, costSource: PlanLine["costSource"] = "NONE";
     if (l.productId) {
       const avg = costs.get(l.productId)?.avg;
@@ -99,7 +105,7 @@ export async function planProduction(db: Client, o: { recipeId: string; quantity
   const netQty = r3(quantity - scrapQty);
   return {
     recipe: { id: recipe.id, code: recipe.code, name: recipe.name, productId: recipe.productId, productName: recipe.product.name, baseQty, otherCosts: num(recipe.otherCosts), active: recipe.active && !recipe.product.deletedAt },
-    quantity, scrapQty, netQty, factor, warehouseId, date, lines,
+    quantity, scrapQty, netQty, factor, warehouseId, date, projectId, lines,
     materialCost, otherCost, totalCost, unitCost: r4(totalCost / netQty), shortCount: lines.filter((l) => l.short).length,
   };
 }
@@ -119,8 +125,10 @@ async function stockMove(tx: Tx, m: { productId: string; warehouseId: string; qu
 }
 
 /** Üretim fişi: belge no, satırlar, malzeme çıkışı (birim maliyetle), net mamul girişi (birim üretim maliyetiyle). */
-export async function postProductionCore(tx: Tx, o: { recipeId: string; quantity: number; scrapQty?: number; warehouseId?: string | null; date?: Date | null; note?: string | null; allowNegative?: boolean; userId: string | null }) {
+export async function postProductionCore(tx: Tx, o: { recipeId: string; quantity: number; scrapQty?: number; warehouseId?: string | null; date?: Date | null; note?: string | null; allowNegative?: boolean; userId: string | null; projectId?: string | null }) {
   const plan = await planProduction(tx, o);
+  if (plan.projectId && o.projectId && o.projectId !== plan.projectId) throw new ProductionError("Seçilen depo başka bir projenin deposu");
+  const projectId = plan.projectId ?? o.projectId ?? null;
   if (!plan.recipe.active) throw new ProductionError("Reçete ya da mamul kullanımda değil");
   if (!plan.lines.length) throw new ProductionError("Reçetede satır yok");
   if (plan.lines.some((l) => l.productId === plan.recipe.productId)) throw new ProductionError("Mamul kendi reçetesinde malzeme olamaz");
@@ -135,7 +143,7 @@ export async function postProductionCore(tx: Tx, o: { recipeId: string; quantity
       docNo, recipeId: plan.recipe.id, productId: plan.recipe.productId, warehouseId: plan.warehouseId, date: plan.date,
       quantity: plan.quantity, scrapQty: plan.scrapQty, netQty: plan.netQty,
       materialCost: plan.materialCost, otherCost: plan.otherCost, totalCost: plan.totalCost, unitCost: plan.unitCost,
-      note: o.note ?? null, createdById: o.userId,
+      note: o.note ?? null, createdById: o.userId, projectId,
     },
   });
   const note = `Üretim ${docNo} · ${plan.recipe.productName}`;

@@ -16,12 +16,16 @@ const dec = (s?: string) => { const t = (s ?? "").trim(); if (!t) return null; c
 export default async function YeniUretim({ searchParams }: { searchParams: Promise<SP> }) {
   await requirePerm("stock.manage");
   const sp = await searchParams;
-  const [recipes, warehouses, counter, projects] = await Promise.all([
+  const [recipes, baseWhs, counter, projects, projWh] = await Promise.all([
     db.recipe.findMany({ where: { active: true, product: { deletedAt: null }, lines: { some: {} } }, orderBy: { code: "asc" }, select: { id: true, code: true, name: true, warehouseId: true, baseQty: true, productId: true, product: { select: { name: true, unit: { select: { name: true } } } } } }),
     db.warehouse.findMany({ where: { isActive: true, type: { in: ["MERKEZ", "SUBE"] } }, orderBy: [{ type: "asc" }, { name: "asc" }], select: { id: true, name: true } }),
     counterFor(db, "URETIM"),
     db.project.findMany({ where: { OR: [{ status: "DEVAM" }, ...(sp.proje ? [{ id: sp.proje }] : [])] }, select: { id: true, name: true, code: true }, orderBy: { startDate: "desc" } }),
+    // [MÜŞTERİ projede üretim] proje seçiliyse projenin deposunda üretilebilir: malzemeler oradan çıkar, mamul oraya girer
+    sp.proje ? db.warehouse.findFirst({ where: { projectId: sp.proje, isActive: true, type: "PROJE", project: { status: "DEVAM" } }, select: { id: true, name: true } }) : null,
   ]);
+  const warehouses = projWh ? [projWh, ...baseWhs] : baseWhs;
+  const depo = sp.depo ?? projWh?.id ?? "";
   // [MÜŞTERİ 8c.4] Siparişten üretim: sipariş satırının ürününün reçetesi seçili gelir
   const sol = sp.siparis ? await db.salesOrderLine.findUnique({ where: { id: sp.siparis }, include: { order: { select: { id: true, docNo: true } } } }) : null;
   const urun = sp.urun ?? sol?.productId ?? undefined;
@@ -35,7 +39,7 @@ export default async function YeniUretim({ searchParams }: { searchParams: Promi
       if (Number.isNaN(quantity) || Number.isNaN(scrap)) throw new ProductionError("Miktarı sayı olarak yazın");
       const date = parseDate(tarih);
       if (!date) throw new ProductionError("Üretim tarihi geçerli değil");
-      plan = await planProduction(db, { recipeId: recipe.id, quantity, scrapQty: scrap, warehouseId: sp.depo || null, date });
+      plan = await planProduction(db, { recipeId: recipe.id, quantity, scrapQty: scrap, warehouseId: depo || null, date });
     } catch (e) {
       if (e instanceof ProductionError) err = e.message; else throw e;
     }
@@ -53,7 +57,7 @@ export default async function YeniUretim({ searchParams }: { searchParams: Promi
             <label className="f wide">Reçete<select name="recete" required defaultValue={recipe?.id ?? ""}><option value="" disabled>Seçin</option>{recipes.map((r) => <option key={r.id} value={r.id}>{r.code} · {r.product.name} ({qty(r.baseQty)} {r.product.unit?.name ?? "birim"} için)</option>)}</select></label>
             <label className="f">Üretim miktarı<input name="miktar" inputMode="decimal" required defaultValue={sp.miktar ?? ""} /></label>
             <label className="f">Mamul firesi<input name="fire" inputMode="decimal" placeholder="0" defaultValue={sp.fire ?? ""} /><span className="small muted">Üretilip kullanılamayan mamul; stoğa girmez</span></label>
-            <label className="f">Depo<select name="depo" defaultValue={sp.depo ?? ""}><option value="">Reçetedeki depo</option>{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select></label>
+            <label className="f">Depo<select name="depo" defaultValue={depo}><option value="">Reçetedeki depo</option>{warehouses.map((w) => <option key={w.id} value={w.id}>{w.id === projWh?.id ? `Proje deposu (${w.name})` : w.name}</option>)}</select>{projWh ? <span className="small muted">Proje deposunda üretimde malzemelerin hepsi proje deposundan çıkar, mamul proje deposuna girer.</span> : null}</label>
             <label className="f">Üretim tarihi<input type="date" name="tarih" defaultValue={tarih} /></label>
             {projects.length ? <label className="f">Proje<select name="proje" defaultValue={sp.proje ?? ""}><option value="">Projeye bağlı değil</option>{projects.map((p) => <option key={p.id} value={p.id}>{p.code ? `${p.code} · ` : ""}{p.name}</option>)}</select></label> : null}
             <div className="f wide"><button>Maliyeti hesapla</button></div>

@@ -17,7 +17,7 @@ export default async function Uretim({ params }: { params: Promise<{ id: string 
     where: { id },
     include: {
       product: { select: { id: true, name: true, code: true, unit: { select: { name: true } } } }, recipe: { select: { id: true, code: true, name: true } }, warehouse: { select: { name: true } },
-      createdBy: { select: { name: true } }, cancelledBy: { select: { name: true } },
+      createdBy: { select: { name: true } }, cancelledBy: { select: { name: true } }, project: { select: { id: true, code: true, name: true } },
       lines: { orderBy: { lineNo: "asc" }, include: { warehouse: { select: { name: true } }, product: { select: { unit: { select: { name: true } } } } } },
     },
   });
@@ -33,6 +33,7 @@ export default async function Uretim({ params }: { params: Promise<{ id: string 
           <div className="kv">
             <span>Mamul</span><b>{p.product.name}{p.product.code ? ` · ${p.product.code}` : ""}</b>
             <span>Depo</span><b>{p.warehouse.name}</b>
+            {p.project ? <><span>Proje</span><b><Link href={`/projeler/${p.project.id}#uretim`}>{p.project.code ? `${p.project.code} · ` : ""}{p.project.name}</Link></b></> : null}
             <span>Üretim miktarı</span><b>{qty(p.quantity)} {unit}</b>
             <span>Mamul firesi</span><b>{n(p.scrapQty) ? `${qty(p.scrapQty)} ${unit}` : "—"}</b>
             <span>Net üretilen</span><b>{qty(p.netQty)} {unit}</b>

@@ -20,11 +20,13 @@ export async function backPath(fallback = "/"): Promise<string> {
 }
 
 function withParam(path: string, k: string, v: string) {
-  const [p, q = ""] = path.split("?");
+  const hi = path.indexOf("#");
+  const hash = hi >= 0 ? path.slice(hi) : "";
+  const [p, q = ""] = (hi >= 0 ? path.slice(0, hi) : path).split("?");
   const sp = new URLSearchParams(q);
   sp.delete("hata"); sp.delete("ok");
   sp.set(k, v);
-  return `${p}?${sp.toString()}`;
+  return `${p}?${sp.toString()}${hash}`;
 }
 
 /** Hata mesajıyla geldiği sayfaya döner. */
