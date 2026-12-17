@@ -35,7 +35,7 @@ export default async function GorevDetay({ params }: { params: Promise<{ id: str
       <PageHead title={t.title} sub={`${dt(t.dueAt)} · ${t.assignedTo.name} · ${TASK_SOURCE[t.source]}`}>
         {t.status === "DONE" ? <Badge kind="COMPLETED">Tamamlandı</Badge> : t.status === "CANCELLED" ? <Badge kind="CANCELLED">Silindi</Badge> : null}
         {t.customer ? <Link className="btn" href={`/musteriler/${t.customer.id}`}>Müşteri kartı</Link> : null}
-        <Link className="btn" href="/gorevler">Görevlerim</Link>
+        <Link className="btn" href="/gorevler">Görevler ve hatırlatmalar</Link>
       </PageHead>
 
       <div className="grid g2">

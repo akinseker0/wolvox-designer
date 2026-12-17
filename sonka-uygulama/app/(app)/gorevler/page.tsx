@@ -7,6 +7,8 @@ import { PageHead, Card, Empty } from "@/components/ui";
 import { CustomerPick } from "@/components/customer-pick";
 import { TaskForm } from "./task-form";
 import { TaskCard, TASK_RESULT, TASK_SOURCE } from "./task-card";
+import { QuickDateTime, Submit } from "@/components/client";
+import { createReminder, deleteReminder, finishReminder, snoozeReminder } from "@/app/actions/reminders";
 
 type SP = TaskFilter & { mq?: string; customerId?: string; yeni?: string };
 const include = { customer: true, assignedTo: true, activities: { orderBy: { createdAt: "desc" as const }, take: 1 } };
@@ -25,6 +27,17 @@ export default async function Gorevler({ searchParams }: { searchParams: Promise
     Promise.all(TASK_TABS.map((t) => (t.counted ? db.task.count({ where: { ...base, ...tabWhere(t.key) } }) : Promise.resolve(null)))),
     sp.customerId ? db.customer.findUnique({ where: { id: sp.customerId }, select: { id: true, name: true } }) : null,
   ]);
+  // hatırlatmalar: benim (herkesi gören "Herkes" ya da bir kişi seçince onlarınki)
+  const remUser = all && sp.kim && sp.kim !== "me" ? (sp.kim === "all" ? undefined : sp.kim) : u.id;
+  const [reminders, doneReminders] = await Promise.all([
+    db.reminder.findMany({ where: { status: "OPEN", ...(remUser ? { userId: remUser } : {}) }, orderBy: { remindAt: "asc" }, take: 100, include: { user: { select: { name: true } } } }),
+    db.reminder.findMany({ where: { status: "DONE", ...(remUser ? { userId: remUser } : {}) }, orderBy: { doneAt: "desc" }, take: 10, include: { user: { select: { name: true } } } }),
+  ]);
+  const remCustomers = await db.customer.findMany({ where: { id: { in: reminders.map((r) => r.customerId).filter((x): x is string => !!x) } }, select: { id: true, name: true } });
+  const custName = new Map(remCustomers.map((c) => [c.id, c.name]));
+  const fmt = (x: Date) => x.toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  const inHour = (() => { const t = new Date(Date.now() + 3600_000); const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Istanbul", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(t).map((x) => [x.type, x.value])); return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`; })();
+  const nowMs = Date.now();
   const keep = { durum: sp.durum, kim: sp.kim, q: sp.q, kaynak: sp.kaynak, sonuc: sp.sonuc, bas: sp.bas, bit: sp.bit };
   const qs = (k: string) => {
     const p = new URLSearchParams(Object.entries({ ...keep, durum: k }).filter(([, v]) => v) as [string, string][]);
@@ -56,7 +69,7 @@ export default async function Gorevler({ searchParams }: { searchParams: Promise
 
   return (
     <>
-      <PageHead title="Görevlerim" sub="Kimi, ne zaman, ne için arayacağınızı takip edin. Periyodik bakımdan açılan arama görevleri de burada.">
+      <PageHead title="Görevler ve hatırlatmalar" sub="Kimi, ne zaman, ne için arayacağınızı takip edin; hatırlatma ekleyin, zamanı gelince ekranda uyarı çıkar. Bakımdan açılan arama görevleri de burada.">
         {can(u, "tasks.export") ? <a className="btn" href={`/gorevler/disa-aktar${exportQs ? "?" + exportQs : ""}`}>Excel</a> : null}
       </PageHead>
 
@@ -67,6 +80,50 @@ export default async function Gorevler({ searchParams }: { searchParams: Promise
         {customer ? <p className="small">Seçilen müşteri: <b>{customer.name}</b> · <Link href="/gorevler?yeni=1">Kaldır</Link></p> : null}
         <div style={{ marginTop: 8 }}><TaskForm customerId={customer?.id} users={assignees} meId={u.id} canAll={all} /></div>
       </details>
+
+      <details className="card" id="hatirlatma">
+        <summary><b>Yeni hatırlatma</b></summary>
+        <p className="small muted">Tarih ve saat gelince, uygulama açıksa ekranın sağ üstünde uyarı çıkar (izin verildiyse tarayıcı bildirimi de). &quot;Tamam&quot; ile kapanır, ertelenebilir.</p>
+        <form action={createReminder} className="inline" style={{ flexWrap: "wrap" }}>
+          {customer ? <input type="hidden" name="customerId" value={customer.id} /> : null}
+          <label className="f">Neyi hatırlatalım<input name="title" required maxLength={200} placeholder="Teklifi gönder" /></label>
+          <label className="f">Ne zaman<QuickDateTime name="remindAt" defaultValue={inHour} /></label>
+          {all ? (
+            <label className="f">Kime
+              <select name="userId" defaultValue={u.id}>{users.map((x) => <option key={x.id} value={x.id}>{x.id === u.id ? `${x.name} (ben)` : x.name}</option>)}</select>
+            </label>
+          ) : null}
+          <label className="f">Not<input name="note" maxLength={500} /></label>
+          <Submit>Hatırlatma ekle</Submit>
+        </form>
+        {customer ? <p className="small">Hatırlatma <b>{customer.name}</b> müşterisine bağlanır.</p> : null}
+      </details>
+
+      {reminders.length || doneReminders.length ? (
+        <Card title={`Hatırlatmalar (${reminders.length})`}>
+          {reminders.length === 0 ? <Empty>Açık hatırlatma yok.</Empty> : (
+            <div className="cards">
+              {reminders.map((r) => (
+                <div key={r.id} className="card" style={{ margin: 0 }}>
+                  <div><b>{r.title}</b>{r.remindAt.getTime() <= nowMs ? <span className="badge b-POSTPONED" style={{ marginLeft: 6 }}>Zamanı geldi</span> : null}</div>
+                  <div className="small muted">{fmt(r.remindAt)}{remUser !== u.id || r.userId !== u.id ? ` · ${r.user.name}` : ""}{r.customerId ? <> · <Link href={`/musteriler/${r.customerId}`}>{custName.get(r.customerId) ?? "müşteri"}</Link></> : null}</div>
+                  {r.note ? <div className="small">{r.note}</div> : null}
+                  <div className="inline" style={{ marginTop: 6, flexWrap: "wrap" }}>
+                    <form action={finishReminder}><input type="hidden" name="id" value={r.id} /><Submit className="sm primary">Tamam</Submit></form>
+                    <form action={snoozeReminder}><input type="hidden" name="id" value={r.id} /><input type="hidden" name="min" value="60" /><Submit className="sm">1 saat ertele</Submit></form>
+                    <form action={deleteReminder}><input type="hidden" name="id" value={r.id} /><Submit className="sm danger" confirm="Hatırlatma silinsin mi?">Sil</Submit></form>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+          {doneReminders.length ? (
+            <details style={{ marginTop: 8 }}><summary className="small">Son kapatılanlar</summary>
+              <div className="small">{doneReminders.map((r) => <div key={r.id}>{r.title} · {fmt(r.remindAt)}{r.doneAt ? ` · kapatıldı ${fmt(r.doneAt)}` : ""}</div>)}</div>
+            </details>
+          ) : null}
+        </Card>
+      ) : null}
 
       <div className="tabs">
         {TASK_TABS.map((t, i) => (

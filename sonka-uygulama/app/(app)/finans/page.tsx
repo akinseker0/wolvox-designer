@@ -34,7 +34,7 @@ export default async function FinansOzet() {
   const pendTotal = pend.reduce((s, p) => s + n(p._sum.amount), 0);
   return (
     <>
-      <PageHead title="Finans" sub="Kasa, tahsilat ve hakediş kontrolü.">
+      <PageHead title="Muhasebe" sub="Kasa, tahsilat ve hakediş kontrolü.">
         <Link className="btn" href="/finans/kasalar">Kasa detayı</Link>
         {can(u, "finance.receivables", "workorders.collect") ? <Link className="btn primary" href="/finans/alacaklar">Tahsilat al</Link> : null}
       </PageHead>
