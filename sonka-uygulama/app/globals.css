@@ -663,3 +663,15 @@ body.skin-RENKLI .sub .sub-head { color: rgba(224, 241, 255, .55); }
 .perm-table td:first-child { width: 60%; }
 .nowrap { white-space: nowrap; }
 @media (max-width: 640px) { .perm-table td { display: block; width: auto !important; padding: 2px 4px; text-align: left !important; } .perm-table tr { display: block; padding: 6px 0; border-bottom: 1px dashed var(--line-2); } }
+
+/* Müşteri seçme: yazdıkça çıkan sonuçlar */
+.live-pick { min-width: 0; }
+.live-hits { margin-top: 6px; max-width: 560px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--panel); }
+.live-hit { display: block; padding: 9px 12px; color: var(--text); border-top: 1px solid var(--line); }
+.live-hit:first-child { border-top: 0; }
+.live-hit:hover, .live-hit:focus { background: var(--panel-2); text-decoration: none; outline: none; }
+/* Yeni iş emri: adres alanları yalnız "Yeni adres gir" seçilince görünür */
+@supports selector(:has(*)) {
+  form:has(input[name="addressId"]) .wo-addr-new { display: none; }
+  form:has(input[name="addressId"][value="NEW"]:checked) .wo-addr-new { display: block; }
+}
