@@ -22,11 +22,12 @@ export async function WoList({ listKey, searchParams }: { listKey: string; searc
   const page = Math.max(1, Number(f.sayfa) || 1);
   const vis = visibleWhere(u);
   const fw = filterWhere(f);
-  const where = { AND: [vis, fw, list.statuses ? { status: { in: list.statuses } } : {}, list.late ? lateWhere() : {}] };
+  const where = { AND: [vis, fw, list.statuses ? { status: { in: list.statuses } } : {}, list.late ? lateWhere() : {}, list.acil ? { priority: "ACIL" as const } : {}] };
   const order = f.sira === "oncelik" ? [{ priority: "asc" as const }, { scheduledAt: "asc" as const }]
     : f.sira === "randevu" ? [{ appointmentAt: "asc" as const }, { scheduledAt: "asc" as const }]
+    : listKey === "acil" ? [{ scheduledAt: "asc" as const }, { createdAt: "asc" as const }]
     : listKey === "atanan" || listKey === "merkez" || listKey === "ertelenen" || listKey === "geciken" ? [{ priority: "asc" as const }, { scheduledAt: "asc" as const }] : [{ createdAt: "desc" as const }];
-  const [rows, rawCount, counts, lateCount, techs, services, partners, districts, company] = await Promise.all([
+  const [rows, rawCount, counts, lateCount, acilCount, techs, services, partners, districts, company] = await Promise.all([
     db.workOrder.findMany({
       where, take: PAGE, skip: (page - 1) * PAGE,
       orderBy: order,
@@ -35,6 +36,7 @@ export async function WoList({ listKey, searchParams }: { listKey: string; searc
     db.workOrder.count({ where }),
     db.workOrder.groupBy({ by: ["status"], where: { AND: [vis, fw] }, _count: true }),
     db.workOrder.count({ where: { AND: [vis, fw, lateWhere()] } }),
+    db.workOrder.count({ where: { AND: [vis, fw, { status: { in: LISTS.acil.statuses! }, priority: "ACIL" }] } }),
     technicians(),
     db.service.findMany({ where: { active: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
     FEATURES.partner ? db.partner.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }) : Promise.resolve([]),
@@ -42,7 +44,7 @@ export async function WoList({ listKey, searchParams }: { listKey: string; searc
     getSetting<string>("companyName", "Firma"),
   ]);
   const count = rawCount;
-  const cnt = (k: string) => (k === "geciken" ? lateCount : k === "tum" ? counts.reduce((s, c) => s + c._count, 0) : counts.filter((c) => LISTS[k].statuses!.includes(c.status)).reduce((s, c) => s + c._count, 0));
+  const cnt = (k: string) => (k === "geciken" ? lateCount : k === "acil" ? acilCount : k === "tum" ? counts.reduce((s, c) => s + c._count, 0) : counts.filter((c) => LISTS[k].statuses!.includes(c.status)).reduce((s, c) => s + c._count, 0));
   const qs = new URLSearchParams(Object.entries(f).filter(([k, v]) => v && k !== "sayfa") as [string, string][]).toString();
   const assign = can(u, "workorders.assign");
   const plan = can(u, "workorders.edit", "workorders.assign");

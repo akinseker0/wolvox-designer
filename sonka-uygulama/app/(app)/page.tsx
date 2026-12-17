@@ -14,7 +14,7 @@ import { DOC_TYPE, STATUS, isOwn, remaining } from "@/lib/cheque";
 import { isAcil } from "@/lib/service-core";
 import { Submit } from "@/components/client";
 import { addressLine } from "@/components/address";
-import { assignWorkOrder } from "@/app/actions/workorders";
+import { assignWorkOrder, setWorkOrderPriority } from "@/app/actions/workorders";
 import { ChequeDueCard } from "@/components/cheque-due";
 import { CardDueCard } from "@/components/card-due";
 import { CollectDueCard } from "@/components/collect-due";
@@ -242,14 +242,18 @@ async function Operasyon({ u, grup: grupParam, liste, donem }: { u: CurrentUser;
       </div>
 
       {detail ?? (
-        <Card title={woTitle} right={<span className="actions">{liste ? <Link className="btn sm" href={`/?donem=${p.key}`}>Kapat</Link> : null}{!dashWo && can(u, "workorders.export") ? <a className="btn sm" href={excelHref}>Excel</a> : null}<Link className="btn sm" href={dashWo ? (liste === "tamamlanan" ? "/is-emirleri/tamamlanan" : "/is-emirleri/tum?sira=oncelik") : "/is-emirleri/tum"}>Tümü</Link></span>}>
+        <Card title={woTitle} right={<span className="actions">{liste ? <Link className="btn sm" href={`/?donem=${p.key}`}>Kapat</Link> : null}{!dashWo && can(u, "workorders.export") ? <a className="btn sm" href={excelHref}>Excel</a> : null}<Link className="btn sm" href={dashWo ? (liste === "acil" ? "/is-emirleri/acil" : liste === "tamamlanan" ? "/is-emirleri/tamamlanan" : "/is-emirleri/tum?sira=oncelik") : "/is-emirleri/tum"}>Tümü</Link></span>}>
           {last.length === 0 ? <Empty>{dashWo ? "Bu dönem için iş yok." : "Henüz iş emri yok."}</Empty> : (
             <Table head={["İş no", "Müşteri", "Hizmet", "İlçe", ...(groupCol ? ["Grup"] : []), "Öncelik", liste === "tamamlanan" ? "Bitiş" : "Planlanan", "Teknisyen", "Durum", "Tutar", ""]}>
               {last.map((w) => (
                 <tr key={w.id}>
                   <td><Link href={`/is-emirleri/${w.id}`}>#{w.orderNo}</Link></td>
                   <td>{w.customer.name}</td><td>{w.service.name}</td><td>{w.address?.district ?? "—"}</td>{groupCol ? <td>{w.partner?.name ?? company}</td> : null}
-                  <td>{isAcil(w.priority) ? <Badge kind="CANCELLED">Acil</Badge> : "—"}</td>
+                  <td>{can(u, "workorders.edit") && ["CENTER", "ASSIGNED", "POSTPONED"].includes(w.status) ? (
+                    <form action={setWorkOrderPriority} className="inline"><input type="hidden" name="id" value={w.id} /><input type="hidden" name="priority" value={isAcil(w.priority) ? "NORMAL" : "ACIL"} />
+                      {isAcil(w.priority) ? <Badge kind="CANCELLED">Acil</Badge> : null}<Submit className={isAcil(w.priority) ? "sm" : "sm danger"}>{isAcil(w.priority) ? "Acil değil" : "Acil yap"}</Submit>
+                    </form>
+                  ) : isAcil(w.priority) ? <Badge kind="CANCELLED">Acil</Badge> : "—"}</td>
                   <td>{liste === "tamamlanan" ? d(w.doneAt) : d(w.scheduledAt)}</td>
                   <td>{can(u, "workorders.assign") && ["CENTER", "ASSIGNED", "POSTPONED"].includes(w.status) ? (
                     <form action={assignWorkOrder} className="inline">

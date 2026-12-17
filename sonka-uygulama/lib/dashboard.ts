@@ -5,7 +5,8 @@ import "server-only";
 //  - Çek / senet: açık evraktan vadesi dönem sonuna kadar gelenler (geçmiş vadeler dahil).
 //  - Yapılacak servis: planlanan tarihi dönem içinde olan açık işler.
 //  - Tamamlanan servis: bitiş tarihi dönem içinde olan işler.
-//  - Bekleyen / acil işler: planlanan tarihi dönem sonuna kadar olan ya da tarihsiz açık işler (gecikenler dahil).
+//  - Bekleyen işler: planlanan tarihi dönem sonuna kadar olan ya da tarihsiz açık işler (gecikenler dahil).
+//  - Acil işler: acil işaretli tüm açık işler, tarihine bakılmaz.
 //  - Tahsilat: dönem içinde alınan tahsilatlar.
 import type { Prisma } from "@prisma/client";
 import { db } from "./db";
@@ -47,7 +48,8 @@ export function woWhere(key: string, p: DashPeriod): Prisma.WorkOrderWhereInput 
   if (key === "servis") return { status: { in: [...OPEN_WO] }, scheduledAt: { gte: p.from, lt: p.to } };
   if (key === "tamamlanan") return { status: { in: ["DONE", "COMPLETED"] }, doneAt: { gte: p.from, lt: p.to } };
   if (key === "bekleyen") return { status: { in: [...OPEN_WO] }, ...upToEnd };
-  if (key === "acil") return { status: { in: [...OPEN_WO] }, priority: "ACIL", ...upToEnd };
+  // [Müşteri isteği, 2026-12-17] Acil işler tarihine bakılmadan hep görünür
+  if (key === "acil") return { status: { in: [...OPEN_WO] }, priority: "ACIL" };
   return null;
 }
 
