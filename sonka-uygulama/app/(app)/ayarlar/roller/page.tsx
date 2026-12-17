@@ -23,7 +23,7 @@ export default async function Roller() {
             <tr key={r.id}>
               <td><Link href={`/ayarlar/roller/${r.id}`}><b>{r.name}</b></Link></td>
               <td className="small muted">{r.code}</td>
-              <td className="small">{r.description ?? "—"}</td>
+              <td className="small">{(FEATURES.partner ? r.description : r.description?.replace(" ve partner yönetimi", " yönetimi")) ?? "—"}</td>
               <td className="r">{r._count.users}</td>
               <td className="r">{r.code === "SUPERADMIN" ? "Tümü" : r.permissions.length}</td>
               <td className="actions">

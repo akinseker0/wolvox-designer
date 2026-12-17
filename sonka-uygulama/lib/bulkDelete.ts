@@ -58,7 +58,7 @@ export const GROUPS: Group[] = [
     run: (tx) => deleteWorkOrders(tx),
   },
   {
-    key: "musteriler", title: "Müşteriler", desc: `Tüm müşteriler${FEATURES.partner ? " (partner müşterileri dahil)" : ""}; bağlı iş emirleri, satışlar, kiralamalar, projeler, satın alma siparişleri ve bakım hatırlatmaları da silinir`, seq: ["customerNo", "orderNo", "saleNo", "contractNo"],
+    key: "musteriler", title: "Müşteriler", desc: `Tüm müşteriler${FEATURES.partner ? " (partner müşterileri dahil)" : ""}; bağlı iş emirleri, satışlar, ${FEATURES.kiralama ? "kiralamalar, " : ""}projeler, satın alma siparişleri ve bakım hatırlatmaları da silinir`, seq: ["customerNo", "orderNo", "saleNo", "contractNo"],
     count: () => db.customer.count(),
     preview: async () => {
       const [c, a, w, s, r, p, m, l, q, t, am, cs, so, wb, mc, po] = await Promise.all([

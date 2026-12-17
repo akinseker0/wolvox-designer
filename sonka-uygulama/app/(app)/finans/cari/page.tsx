@@ -66,7 +66,7 @@ export default async function CariHesaplar({ searchParams }: { searchParams: Pro
           {check ? (
             check.bad ? <div className="warnbox">{check.checked} belgeden {check.bad} tanesinin cari satırları belgeyle tutmuyor. Aşağıdaki düğmeyle yeniden yazın.</div>
               : <p>{check.checked} belge kontrol edildi; hepsinin cari satırları belgeyle tutuyor.</p>
-          ) : <p className="small muted">İş emri, satış, kiralama ve proje satırları belge değiştikçe yazılır. Kontrol, kayıtlı satırları belgelerden yeniden hesaplananla karşılaştırır.</p>}
+          ) : <p className="small muted">İş emri, satış, {FEATURES.kiralama ? "kiralama, " : ""}proje satırları belge değiştikçe yazılır. Kontrol, kayıtlı satırları belgelerden yeniden hesaplananla karşılaştırır.</p>}
           <div className="actions">
             <Link className="btn" href={link({ kontrol: "1" })}>Kontrol et</Link>
             <form action={rebuildCari}><Submit confirm="Belgeden gelen bütün cari satırları belgelerden yeniden yazılsın mı? Elle girilen hareketlere dokunulmaz.">Belgelerden yeniden yaz</Submit></form>

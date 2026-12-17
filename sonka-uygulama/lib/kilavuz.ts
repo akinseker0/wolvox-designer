@@ -87,7 +87,7 @@ export const GUIDE: GuideTopic[] = [
         "Aranacaklar sekmesine dünden kalan ulaşılamayanlar ve tekrar arama saati gelenler de girer.",
       ] },
       { id: "sonuc", title: "Arama sonucunu kaydetme", text: [
-        "1. Firmayı açın, telefondan ya da santralden arayın.",
+        "1. Firmayı açın, " + (FEATURES.santral ? "telefondan ya da santralden arayın." : "telefondan arayın."),
         "2. Sonucu seçin: Ulaşılamadı, Tekrar ara (tarih), Randevu oluştur (tarih), Müşteri olarak kaydet, İlgilenmiyor ya da Yanlış numara.",
         "3. Görüşme notunu yazıp \"Kaydet ve sıradakine geç\"e basın.",
       ] },
@@ -134,7 +134,7 @@ export const GUIDE: GuideTopic[] = [
         "- Kalan tutar için Havale, Kart ya da Açık hesap seçilir.",
       ] },
       { id: "tamamla", title: "Tamamlama ve hakediş", text: [
-        "Yapıldı durumundaki işte hizmet satırları, satıcı primi ve partner işinde partner payı yazılır; iş Tamamlanan olur. Hizmette bakım periyodu varsa müşteriye bakım hatırlatması açılır.",
+        "Yapıldı durumundaki işte hizmet satırları" + (FEATURES.partner ? ", satıcı primi ve partner işinde partner payı" : " ve satıcı primi") + " yazılır; iş Tamamlanan olur. Hizmette bakım periyodu varsa müşteriye bakım hatırlatması açılır.",
       ] },
       { id: "tahsilat", title: "Tahsilat ve ödeme sözü", text: [
         "Nakit kasaya, kart POS'un bankasına, havale seçilen bankaya yazılır. Borcu olan işte ödeme sözü tarihi girilebilir; " + (FEATURES.sanalPos ? "online tahsilat açıksa ödeme linki gönderilebilir." : "banka dekontları elle girilir."),
@@ -183,7 +183,7 @@ export const GUIDE: GuideTopic[] = [
         "E-posta gönderimi için e-posta entegrasyonu gerekir; tanımlı değilse gönderilmez ve kayıt düşülür.",
       ] },
       { id: "fiyat-listesi", title: "Fiyat listeleri", text: [
-        "Stok > Fiyat listeleri. Liste genel, bir müşteri grubuna (partnere), müşteriye atanabilir ya da tek bir müşteriye özel olabilir. Başlangıç ve bitiş tarihi verilebilir.",
+        "Stok > Fiyat listeleri. Liste genel, bir müşteri grubuna" + (FEATURES.partner ? " (partnere)" : "") + ", müşteriye atanabilir ya da tek bir müşteriye özel olabilir. Başlangıç ve bitiş tarihi verilebilir.",
         "Toplu doldur: kategori seçip ürün kartı fiyatına yüzde artış ya da indirim uygulanır.",
         "Öncelik: müşteriye özel liste, müşteriye atanan liste, grup listesi, genel liste, ürün kartı.",
         "Tedarikçi fiyat listeleri: Fiyat listeleri > Tedarikçi fiyat listeleri sekmesi. Cari kartında Tedarikçi işaretli firma seçilir. Ürün tek tek eklenir ya da kart alış fiyatından yüzdeyle doldurulur. Tedarikçinin gönderdiği PDF ya da Excel listesi Dosyalar kutusuna eklenir. Bu listeler satış fiyatını etkilemez.",
@@ -376,7 +376,7 @@ export const GUIDE: GuideTopic[] = [
     ],
   },
   {
-    slug: "stok", title: "Stok ve depolar", summary: "Giriş, çıkış, transfer, sayım, partner malı, eksi stok, stok maliyeti ve üretim", perms: ["stock.viewAll", "stock.ownVan", "stock.manage"], routes: ["/stok"],
+    slug: "stok", title: "Stok ve depolar", summary: "Giriş, çıkış, transfer, sayım, " + (FEATURES.partner ? "partner malı, " : "") + "eksi stok, stok maliyeti ve üretim", perms: ["stock.viewAll", "stock.ownVan", "stock.manage"], routes: ["/stok"],
     sections: [
       { id: "hareket", title: "Giriş, çıkış ve transfer", text: [
         "Stok her zaman bir hareketle değişir. Giriş, çıkış ve depolar arası transfer Stok sayfasından yapılır; aynı depoya transfer yapılamaz.",
@@ -385,9 +385,9 @@ export const GUIDE: GuideTopic[] = [
       { id: "toplu", title: "Toplu giriş ve sayım", text: [
         "Toplu giriş / Excel sayfasında tabloyu doldurun ya da dosya yükleyin. Örnek dosyayı indirip kullanabilirsiniz.",
       ] },
-      { id: "partner", title: "Partner malı ve emanet", text: [
+      ...(FEATURES.partner ? [{ id: "partner", title: "Partner malı ve emanet", text: [
         "Partner işinde önce araçtaki partner malı kullanılır. Eksik kalırsa açık emanet oluşur; Partner stoğu sayfasından kapatılır.",
-      ] },
+      ] }] : []),
       { id: "eksi", title: "Eksi stok", text: [
         "Eksi stok sayfasında giriş, başka depodan alma, emanet ya da sıfırlama ile giderilir; açıklama zorunludur.",
       ] },
@@ -536,7 +536,7 @@ export const GUIDE: GuideTopic[] = [
       ] },
       { id: "rol", title: "Roller ve yetki tablosu", text: [
         "Roller sayfasında her rolün yetkileri seçilir. Yetki tablosunda tüm rolleri yan yana işaretleyip \"Yetkileri kaydet\" ile tek seferde kaydedebilirsiniz.",
-        "Süperadmin ve Partner rolleri kilitlidir. Kendi rolünüzün yetkilerini değiştirirken uyarı çıkar.",
+        (FEATURES.partner ? "Süperadmin ve Partner rolleri kilitlidir." : "Süperadmin rolü kilitlidir.") + " Kendi rolünüzün yetkilerini değiştirirken uyarı çıkar.",
         "Rolde \"Satış temsilcisi\" işaretli kişiler satıcı ve görev listelerinde, \"Saha personeli\" işaretli kişiler teknisyen listelerinde çıkar.",
       ] },
       { id: "menu", title: "Menü düzeni", text: [
@@ -587,7 +587,7 @@ export const GUIDE: GuideTopic[] = [
         "Unutulursa sunucuda scripts/veri-silme-sifresi-sifirla.mjs ile kaldırılır ve yenisi belirlenir.",
       ] },
       { id: "silme", title: "Toplu veri silme", text: [
-        "Silinebilen gruplar: iş emirleri, müşteriler (bağlı iş emirleri, satışlar, kiralamalar, projeler ve bakım hatırlatmalarıyla), satışlar, ürünler (stok kayıtlarıyla), teklifler, kasa ve banka hareketleri, SMS geçmişi.",
+        "Silinebilen gruplar: iş emirleri, müşteriler (bağlı iş emirleri, satışlar, " + (FEATURES.kiralama ? "kiralamalar, " : "") + "projeler ve bakım hatırlatmalarıyla), satışlar, ürünler (stok kayıtlarıyla), teklifler, kasa ve banka hareketleri, SMS geçmişi.",
         "1. Ayarlar > Toplu veri silme sayfasında gruptaki \"Tamamen sil\"e basın.",
         "2. Önizlemede neyin silineceğini ve neyin kalacağını okuyun.",
         "3. Veri silme şifresini yazın, isterseniz \"Numaraları baştan başlat\"ı işaretleyin, onay kutusunu işaretleyip \"Evet, kalıcı olarak sil\"e basın.",
@@ -601,7 +601,7 @@ export const GUIDE: GuideTopic[] = [
     sections: [
       { id: "sifre", title: "Şifre değiştirme", text: [
         "Ayarlar > Profil sayfasında mevcut şifrenizi ve yeni şifreyi iki kez yazın. Şifre alanları boş bırakılırsa şifre değişmez.",
-        "Telefon alanına cep numaranızı yazarsanız santralden tıklayarak arama bu numaraya gelir.",
+        ...(FEATURES.santral ? ["Telefon alanına cep numaranızı yazarsanız santralden tıklayarak arama bu numaraya gelir."] : []),
       ] },
       { id: "bildirim", title: "Telefon bildirimleri", text: [
         "\"Bildirimleri aç\" ile bu cihaz bildirim alır; her cihaz ayrı açılır. iPhone'da önce siteyi ana ekrana ekleyin.",
