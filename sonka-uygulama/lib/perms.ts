@@ -88,7 +88,7 @@ export const PERM_GROUPS: PermGroup[] = [
     { key: "ceksenet.view", label: "Çek / senet", desc: "Portföy, bankadaki ve ödenecek çek / senetler, bordrolar" },
     { key: "ceksenet.manage", label: "Çek / senet işlemi", desc: "Müşteriden çek / senet al, satıcıya kendi çekimizi ver, ciro, takas, tahsil, ödeme, iade, protesto" },
     { key: "finance.payLink", label: "Online ödeme linki gönder" },
-    { key: "finance.reports", label: "Raporlar", desc: `Günlük kasa, kâr/zarar, ${FEATURES.partner ? "partner özeti, " : ""}teknisyen performansı` },
+    { key: "finance.reports", label: "Raporlar", desc: `Günlük kasa, kâr/zarar${FEATURES.partner ? ", partner özeti" : ""}` },
     { key: "finance.incomeExpense", label: "Gelir / gider tablosu" },
     { key: "finance.export", label: "Finans raporlarını Excel'e aktar" },
     { key: "earnings.all", label: "Herkesin hakedişleri" },
