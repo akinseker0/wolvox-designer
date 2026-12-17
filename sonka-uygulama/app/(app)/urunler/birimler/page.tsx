@@ -28,8 +28,8 @@ export default async function Birimler() {
                 <form action={saveUnit} className="inline">
                   <input type="hidden" name="id" value={x.id} />
                   <input name="name" defaultValue={x.name} required style={{ width: 140 }} />
-                  <select name="decimals" defaultValue={String(x.decimals)}>{DEC.map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
-                  <span className="small muted">{x._count.products} ürün</span>
+                  <select name="decimals" defaultValue={String(x.decimals)} style={{ width: 190 }}>{DEC.map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+                  <span className="small muted" style={{ minWidth: 64, textAlign: "right" }}>{x._count.products} ürün</span>
                   <label className="small"><input type="checkbox" name="isActive" defaultChecked={x.isActive} /> Aktif</label>
                   <Submit className="sm">Kaydet</Submit>
                 </form>
