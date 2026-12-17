@@ -70,7 +70,7 @@ export function SideNav({ items, counts, brand }: { items: (MenuItem & { favorit
                   {m.children!.map((c, j, all) => (
                     <div key={c.href} style={{ display: "contents" }}>
                       {c.group && all.some((x) => x.group !== c.group) && (j === 0 || all[j - 1].group !== c.group) ? <span className="sub-head">{c.group}</span> : null}
-                      <a href={c.href} className={p === c.href.split("?")[0] ? "on" : ""}><span className="dot" />{c.label}</a>
+                      <a href={c.href} className={p === c.href.split("?")[0] ? "on" : ""}><span className="dot" />{c.label}{counts[c.href] ? <span className="nc">{counts[c.href]}</span> : null}</a>
                     </div>
                   ))}
                 </div>

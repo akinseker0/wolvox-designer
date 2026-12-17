@@ -172,7 +172,7 @@ export const GUIDE: GuideTopic[] = [
     slug: "teklifler", title: "Teklif ve sipariş", summary: "Teklif, revizyon, fiyat listesi, satış siparişi, avans ve faturaya aktarma", perms: ["quotes.manage", "orders.manage", "pricelists.manage"], routes: ["/teklifler", "/siparisler", "/urunler/fiyat-listeleri"],
     sections: [
       { id: "yeni", title: "Teklif hazırlama", text: [
-        "1. Teklif ve Sipariş > Yeni teklif. Kayıtlı müşteriyi arayın ya da bilgileri elle yazın. Kayıtlı bir şablonla ya da eski bir teklifin kopyasıyla da başlayabilirsiniz.",
+        "1. Satış > Teklifler > Yeni teklif. Kayıtlı müşteriyi arayın ya da bilgileri elle yazın. Kayıtlı bir şablonla ya da eski bir teklifin kopyasıyla da başlayabilirsiniz.",
         "2. Para birimini (TL, USD, EUR, GBP), geçerlilik tarihini, ödeme, teslim ve garanti şartlarını girin. Şartların varsayılanı Ayarlar > Genel'den gelir.",
         "3. Ürün eklerken fiyat müşterinin fiyat listesinden gelir; liste yoksa ürün kartındaki fiyat ve satış iskontosu kullanılır.",
         "4. Kaydedin. PDF'te istenirse ürün resimleri de görünür.",
@@ -195,7 +195,7 @@ export const GUIDE: GuideTopic[] = [
         "Her listenin sayfasında Excel'e aktar ve PDF düğmeleri vardır; PDF yazdırılabilir ya da gönderilebilir.",
       ] },
       { id: "siparis", title: "Satış siparişi", text: [
-        "1. Kabul edilen teklifte 'Siparişe dönüştür' ya da Teklif ve Sipariş > Yeni sipariş.",
+        "1. Kabul edilen teklifte 'Siparişe dönüştür' ya da Satış > Satış siparişleri > Yeni sipariş.",
         "2. Teslim tarihi, depo ve sevk adresi girilir. Kaydedince ürünler depoda ayrılır (rezervasyon).",
         "3. Avans: sipariş ekranından tahsilat girilir, müşterinin carisine sipariş bağlantısıyla işlenir.",
         "4. Fatura oluştur: kalan miktarlar faturaya gelir, parça parça faturalanabilir. Fatura kesilince sipariş Kısmi ya da Tamamlandı olur; fatura iptal edilirse miktarlar geri döner.",
@@ -209,14 +209,14 @@ export const GUIDE: GuideTopic[] = [
     slug: "irsaliye", title: "İrsaliye ve sevkiyat", summary: "Satış, alış, iade ve depolar arası irsaliye, kısmi sevk, teslim kaydı, irsaliyeden fatura", perms: ["waybills.manage"], routes: ["/irsaliye", "/irsaliye/araclar"],
     sections: [
       { id: "kes", title: "İrsaliye kesme", text: [
-        "1. İrsaliye ve Sevkiyat > Yeni satış irsaliyesi (ya da alış, iade, depolar arası sevk). Cariyi seçin, depoyu ve satırları girin.",
+        "1. Satış > İrsaliyeler > Satış irsaliyesi (ya da alış, iade, depolar arası sevk). Cariyi seçin, depoyu ve satırları girin.",
         "2. Siparişten: Sevk bekleyen siparişler sekmesinde 'İrsaliye kes'. Satırlar siparişin sevk edilmemiş kalanıyla gelir; göndermeyeceğiniz satırı 0 yapın. Kısmi sevk böyle yapılır.",
         "3. Projeden: proje ekranında 'Sevk irsaliyesi'. Projede kullanılan ürünler belge olarak listelenir; stok projede düştüğü için irsaliye stoğa dokunmaz.",
         "4. Kesince stok hemen hareket eder: satış ve alış iadesi depodan düşer, alış ve satış iadesi depoya girer, depolar arası sevk bir depodan çıkıp ötekine girer. Seri ya da lot takipli üründe numaralar yazılır.",
         "5. Kesilen irsaliyenin satırları değişmez. Yanlışsa nedeniyle iptal edin; stok ve sipariş miktarları geri döner, sonra yeniden kesin.",
       ] },
       { id: "sevk", title: "Sevk bilgisi ve teslim", text: [
-        "Teslimat türü (kendi aracımız, kargo, nakliyeci, müşteri teslim aldı), plaka, dorse, sürücü, kargo firması ve takip numarası girilir. Kayıtlı araç seçilirse plaka ve sürücü araçtan dolar; araçlar İrsaliye ve Sevkiyat > Araçlar'da tutulur.",
+        "Teslimat türü (kendi aracımız, kargo, nakliyeci, müşteri teslim aldı), plaka, dorse, sürücü, kargo firması ve takip numarası girilir. Kayıtlı araç seçilirse plaka ve sürücü araçtan dolar; araçlar Satış > İrsaliyeler > Araçlar'da tutulur.",
         "Teslim edildi: teslim tarihi ve teslim alan kişi yazılır, imzalı irsaliyenin fotoğrafı eklenebilir. Teslim bekleyenler ve teslim edilenler ayrı sekmelerdedir.",
         "WhatsApp ile bildir: müşteriye malın yola çıktığı, kargo takip numarası ya da araç bilgisiyle yazılır.",
       ] },
@@ -355,14 +355,14 @@ export const GUIDE: GuideTopic[] = [
     slug: "periyodik-bakim", title: "Teknik servis ve bakım", summary: "Bakım hatırlatmaları, bakım sözleşmeleri, arama ve iş emrine çevirme", perms: ["maintenance.manage"], routes: ["/periyodik-bakim", "/periyodik-bakim/sozlesmeler"],
     sections: [
       { id: "liste", title: "Bakım listesi", text: [
-        "Teknik Servis ve Bakım sayfasında gelen ve geçmiş bakımlar listelenir. Satırda tarihi değiştirebilir, WhatsApp bakım mesajı gönderebilirsiniz.",
+        "İş Emirleri > Bakım hatırlatmaları sayfasında gelen ve geçmiş bakımlar listelenir. Satırda tarihi değiştirebilir, WhatsApp bakım mesajı gönderebilirsiniz.",
       ] },
       { id: "islem", title: "Bakımı sonuçlandırma", text: [
         "Müşteri kartındaki bakım kutusundan görüşme notu, \"Tekrar ara\" görevi, iş emrine dönüştürme (iş Merkez'e düşer) ya da kapatma yapılır.",
         "Listeye SMS ile her numaraya bir mesaj gider.",
       ] },
       { id: "sozlesme", title: "Bakım sözleşmeleri", text: [
-        "Teknik Servis ve Bakım > Bakım sözleşmeleri > Yeni: müşteri, başlangıç ve bitiş, bakım periyodu (ay), sözleşme bedeli, hizmet, sorumlu ve teknisyen, adres ve kapsadığı cihazlar girilir. Numara BS ile başlar.",
+        "İş Emirleri > Bakım sözleşmeleri > Yeni: müşteri, başlangıç ve bitiş, bakım periyodu (ay), sözleşme bedeli, hizmet, sorumlu ve teknisyen, adres ve kapsadığı cihazlar girilir. Numara BS ile başlar.",
         "Sözleşme bedeli başlangıç tarihinde müşterinin carisine borç yazılır; iptal edilirse cari hareketi kalkar.",
         "Sözleşme, sonraki bakım tarihi için bakım hatırlatması açar. 'Bakım işi aç' ile iş emri açılır (açık işi varken ikincisi açılmaz). İş bitince sonraki bakım tarihi periyot kadar ilerler, bitiş tarihini geçerse durur.",
         "Durum: aktif, askıda, bitti, iptal (iptal için neden yazılır). İş açılmamış sözleşme silinebilir. Müşteri kartında Bakım sözleşmeleri kutusunda listelenir.",
@@ -557,6 +557,7 @@ export const GUIDE: GuideTopic[] = [
       ] },
       { id: "menu", title: "Menü düzeni", text: [
         "Sol menünün sırası, adları, favorileri ve gizlenenleri firma geneli için ayarlanır. Görünürlüğü yine yetkiler belirler.",
+        "Menü sade tutulur: teklif, sipariş, irsaliye ve mağaza satışı Satış'ta; bakım, görevler ve canlı takip İş Emirleri'nde; SMS Müşteriler'dedir. Az kullanılan alt sayfalar (ör. Krediler, Sayım, Kategoriler) menüde değil, sayfanın üstündeki sekmelerdedir; Menü düzeninde \"(sekmede)\" yazan alt menünün \"Gizle\" işareti kaldırılırsa menüde de görünür.",
       ] },
     ],
   },

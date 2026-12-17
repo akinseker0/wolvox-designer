@@ -237,6 +237,14 @@ Dönem İstanbul saatiyle bugünü içeren gün, hafta (Pazartesi–Pazar), ay y
 - Departmana bağlı başka iş yoktu (izin onayı, hakediş, görev ataması departman kullanmıyor).
 - **Denendi (tarayıcı):** personel listesi, yeni personel, izinler, rapor ve Excel, kılavuz, kart düzenleyip kaydetme; konsolda hata yok.
 
+### Sade menü: 15 ana başlık 9'a indi (sadeleştirme 1/7, kullanıcı onayı, 2026-12-17)
+- Kullanıcı: "bence program hala kullanımı zor ve karışık" → sadeleştirme planı → "Hepsini yap".
+- Ana başlıklar: Ana sayfa, İş Emirleri, Müşteriler, Satış, Projeler, Stok, Muhasebe, Personel, Ayarlar. Yöneticide toplam menü maddesi yaklaşık 114'ten 48'e indi.
+- Teklif, sipariş, irsaliye ve mağaza satışı **Satış**'ta; bakım hatırlatmaları ve sözleşmeleri ("Teknik servis ve bakım" ara başlığı), görevler ve hatırlatmalar, canlı takip **İş Emirleri**'nde; SMS gönder **Müşteriler**'de. Ayarlar ve Projeler tek bağlantı (sayfalarında kartlar / düğmeler var).
+- Az kullanılan alt sayfalar silinmedi: `lib/menu.ts` içinde `tabOnly`; sol menüde görünmez, sayfaların sekmelerinde (Muhasebe, Stok, Personel, fatura, SMS) ve düğmelerinde durur. Ayarlar > Menü düzeninde "(sekmede)" yazanların "Gizle" işareti kaldırılırsa menüye gelir.
+- Görevlerin sayı rozeti İş Emirleri altındaki "Görevler ve hatırlatmalar" satırında. Eski Menü düzeni kayıtlarında kaldırılan başlıklar (Teklif ve Sipariş, İrsaliye, Satışlar, Görevler, Canlı Takip, Teknik Servis ve Bakım, SMS) yok sayılır.
+- **Denendi (tarayıcı):** yönetici, teknisyen ve satış hesabında menü; 12 sekmedeki sayfa açılıyor ve doğru başlık seçili; Muhasebe sekmeleri tam; Menü düzeninden Krediler menüye açıldı; sayfa hatası yok.
+
 ### Eski biten işler "Faturası kesilmeyenler"de (kullanıcı isteği, 2026-12-17)
 - Kullanıcı: "Eskileri de ekle". Bekleyenler sayfası kurulmadan önce biten, tutarı olan ve faturası kesilmemiş işler listede görünmüyordu (kural yalnız yeni bitenleri işaretliyordu).
 - `lib/veriDuzelt.ts`: sunucu açılınca bir kez çalışır (`instrumentation-node.ts`), `Setting` tablosuna `veri.eskiFaturaBekleyenler` anahtarını yazar ve bir daha çalışmaz. Biten/tamamlanan, tutarı 0'dan büyük, fatura durumu "yok" olan işleri ve müşterisi seçili, iptal edilmemiş satışları "kesilecek" yapar. Hiçbir şey silinmez.

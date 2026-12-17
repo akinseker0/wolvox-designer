@@ -69,7 +69,7 @@ export default async function MenuDuzeni() {
                             <input type="hidden" name={`kid_${m.key}`} value={c.href} />
                             <input type="number" name={`kidOrder_${m.key}_${c.href}`} defaultValue={j + 1} min={1} style={{ width: 50 }} aria-label="Sıra" />
                             <input name={`kidLabel_${m.key}_${c.href}`} defaultValue={k?.label ?? ""} placeholder={c.label} style={{ width: 150 }} aria-label="Görünen ad" />
-                            <label className="inline"><input type="checkbox" name={`kidHidden_${m.key}_${c.href}`} defaultChecked={!!k?.hidden} /> Gizle</label>
+                            <label className="inline"><input type="checkbox" name={`kidHidden_${m.key}_${c.href}`} defaultChecked={k?.hidden ?? !!c.tabOnly} /> Gizle{c.tabOnly ? <span className="small muted"> (sekmede)</span> : null}</label>
                           </div>
                         ))}
                       </details>

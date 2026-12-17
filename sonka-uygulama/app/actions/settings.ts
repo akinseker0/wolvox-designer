@@ -452,7 +452,7 @@ export async function saveMenuLayout(fd: FormData) {
     const icon = str(fd, `icon_${key}`);
     const parent = key === "settings" || key === "home" ? "" : str(fd, `parent_${key}`);
     const kids = all(fd, `kid_${key}`).filter((h) => m.children?.some((c) => c.href === h)).map((href, j) => ({
-      href, order: Number(fd.get(`kidOrder_${key}_${href}`)) || j + 1, label: str(fd, `kidLabel_${key}_${href}`) || undefined, hidden: bool(fd, `kidHidden_${key}_${href}`) || undefined,
+      href, order: Number(fd.get(`kidOrder_${key}_${href}`)) || j + 1, label: str(fd, `kidLabel_${key}_${href}`) || undefined, hidden: bool(fd, `kidHidden_${key}_${href}`) ? true : m.children?.find((c) => c.href === href)?.tabOnly ? false : undefined,
     }));
     return {
       key, order: Number(fd.get(`order_${key}`)) || i + 1, label: str(fd, `label_${key}`) || undefined,
