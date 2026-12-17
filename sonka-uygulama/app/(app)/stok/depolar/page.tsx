@@ -11,17 +11,14 @@ import { FEATURES } from "@/lib/features";
 
 export default async function Depolar() {
   await requirePerm("stock.manage");
-  const [whs, sums, vehicles] = await Promise.all([
+  const [whs, sums] = await Promise.all([
     db.warehouse.findMany({ where: { isActive: true, ...(FEATURES.partner ? {} : { type: { not: "PARTNER" as const } }) }, orderBy: [{ type: "asc" }, { name: "asc" }], include: { vanOwner: { select: { name: true } }, partner: { select: { name: true } }, project: { select: { id: true, name: true } } } }),
     db.stockLevel.groupBy({ by: ["warehouseId", "owner"], where: { NOT: { quantity: 0 } }, _sum: { quantity: true }, _count: true }),
-    // [ÜST ÜSTE BİNME] Araç deposunun plakası Araçlar listesinden seçilir; aynı araç iki yerde farklı yazılmasın
-    db.vehicle.findMany({ where: { isActive: true }, select: { plate: true, name: true }, orderBy: { plate: "asc" } }),
   ]);
   const s = (w: string, o?: "FIRMA" | "PARTNER") => sums.filter((x) => x.warehouseId === w && (!o || x.owner === o));
   return (
     <>
-      <datalist id="arac-plakalar">{vehicles.map((v) => <option key={v.plate} value={v.plate}>{v.name ?? ""}</option>)}</datalist>
-      <PageHead title="Depolar" sub={"Merkez ve şube depoları burada açılır ve adlandırılır. Amaç (hammadde, mamul, yedek parça, hurda) seçilirse o türdeki ürünün işlemlerinde bu depo seçili gelir. " + (FEATURES.partner ? "Teknisyen araç depoları ve partner depoları kullanıcı / partner açılınca otomatik oluşur." : "Teknisyen araç depoları kullanıcı açılınca otomatik oluşur.")} />
+      <PageHead title="Depolar" sub={"Depolar burada açılır ve adlandırılır; kişiye ait depo yoktur. Amaç (hammadde, mamul, yedek parça, hurda) seçilirse o türdeki ürünün işlemlerinde bu depo seçili gelir. İş emrinde kullanılan malzeme teknisyenin şubesinin deposundan, yoksa merkez depodan düşer. Proje depoları proje açılınca oluşur." + (FEATURES.partner ? " Partner depoları partner açılınca otomatik oluşur." : "")} />
       <SubTabs items={STOCK_TABS} active="/stok/depolar" />
       <Card>
         <form action={saveWarehouse} className="inline" style={{ marginBottom: 10 }}>
@@ -43,7 +40,6 @@ export default async function Depolar() {
                 {w.type === "PROJE" ? null : <details><summary className="small">Düzenle</summary>
                   <form action={saveWarehouse} className="inline"><input type="hidden" name="id" value={w.id} /><input name="name" defaultValue={w.name} required />
                     <select name="purpose" defaultValue={w.purpose ?? "GENEL"}>{Object.entries(WH_PURPOSE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
-                    {w.type === "ARAC" ? <input name="plate" list="arac-plakalar" placeholder="Araç plakası" maxLength={20} defaultValue={w.plate ?? ""} style={{ width: 110 }} /> : null}
                     <Submit className="sm">Kaydet</Submit></form>
                 </details>}
                 {w.type === "MERKEZ" || w.type === "SUBE" ? <form action={deleteWarehouse}><input type="hidden" name="id" value={w.id} /><Submit className="sm danger" confirm="Depo silinsin mi?">Sil</Submit></form> : null}

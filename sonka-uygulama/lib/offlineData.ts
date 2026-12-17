@@ -78,7 +78,7 @@ export async function offlineSnapshot(me: CurrentUser) {
     allJobs: can(me, "workorders.viewAll"),
     customers: can(me, "customers.view"),
     stock: can(me, "stock.viewAll", "stock.manage", "stock.ownVan"),
-    allStock: can(me, "stock.viewAll", "stock.manage"),
+    allStock: can(me, "stock.viewAll", "stock.manage", "stock.ownVan"), // kişiye ait depo yok: stok gören herkes depoların hepsini görür
   };
   const seeAllCustomers = can(me, "customers.view");
   const needProducts = allow.sale || allow.stock || see.stock;
@@ -90,7 +90,7 @@ export async function offlineSnapshot(me: CurrentUser) {
   const wantCustomers = seeAllCustomers || allow.customerNote;
 
   const wh = allow.sale ? await saleWarehouse(me.id) : null;
-  const van = see.stock && !see.allStock ? await db.warehouse.findFirst({ where: { vanOwnerId: me.id }, select: { id: true, name: true } }) : null;
+  const van = null as { id: string; name: string } | null; // kişiye ait (araç) depo yok
   const [customers, products, services, saleLevels, levels, warehouses, poses, banks, sources, techs, collect, jobs, tasks, vanLevels, maxPhotos] = await Promise.all([
     wantCustomers
       ? db.customer.findMany({

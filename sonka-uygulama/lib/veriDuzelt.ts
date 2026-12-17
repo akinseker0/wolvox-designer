@@ -1,8 +1,10 @@
 import { db } from "./db";
+import { n } from "./format";
+import { applyStock, workWarehouseId } from "./ledger";
 
 /**
  * Bir kerelik veri düzeltmeleri. Sunucu açılınca çalışır; her biri Setting tablosuna anahtar yazar, bir daha çalışmaz.
- * Yalnız veri ekler/işaretler, hiçbir şeyi silmez.
+ * Yalnız veri ekler/işaretler (hareket ekler, depoyu pasif yapar), hiçbir şeyi silmez.
  */
 const ESKI_FATURALAR = "veri.eskiFaturaBekleyenler";
 
@@ -30,9 +32,56 @@ export async function eskiFaturaBekleyenleri() {
   if (isler || satislar) console.log(`[veri] Eski biten ${isler} iş ve ${satislar} satış "Faturası kesilmeyenler" listesine alındı.`);
 }
 
+const KISISEL_DEPO = "veri.kisiselDepoKaldir";
+
+/**
+ * [MÜŞTERİ 2026-12-17] Teknisyenlere / çalışanlara ait (araç) depolar kaldırıldı; yalnız depolar ve proje depoları var.
+ * Her kişisel depodaki stok, o kişinin şubesinin deposuna (yoksa merkez depoya) transfer hareketiyle taşınır
+ * (firma ve partner malı ayrı ayrı; seri / lot numaralarının bakiyesi de), depoya bağlı ayırmalar o depoya geçer
+ * ve kişisel depo pasif yapılır. Hareket geçmişi silinmez; eski hareketler eski depo adıyla görünür.
+ * İşlerdeki eski kalemler değişirse fark işin deposuna işlenir (lib/wo.ts syncItemStock).
+ */
+export async function kisiselDepolariKaldir() {
+  if (await db.setting.findUnique({ where: { key: KISISEL_DEPO }, select: { key: true } })) return;
+  const vans = await db.warehouse.findMany({ where: { type: "ARAC", isActive: true }, select: { id: true, name: true, vanOwnerId: true } });
+  const ozet: { depo: string; hedef: string; satir: number }[] = [];
+  for (const w of vans) {
+    const r = await db.$transaction(async (tx) => {
+      const target = await workWarehouseId(tx, w.vanOwnerId);
+      if (!target || target === w.id) return null;
+      const hedef = (await tx.warehouse.findUnique({ where: { id: target }, select: { name: true } }))?.name ?? "Merkez depo";
+      const note = `Kişisel depo kaldırıldı: ${w.name} → ${hedef}`;
+      const levels = await tx.stockLevel.findMany({ where: { warehouseId: w.id, NOT: { quantity: 0 } } });
+      for (const l of levels) {
+        const q = n(l.quantity);
+        await applyStock(tx, { productId: l.productId, warehouseId: w.id, quantity: -q, kind: "TRANSFER", owner: l.owner, ownerPartnerId: l.ownerPartnerId, note });
+        await applyStock(tx, { productId: l.productId, warehouseId: target, quantity: q, kind: "TRANSFER", owner: l.owner, ownerPartnerId: l.ownerPartnerId, note });
+      }
+      const ser = await tx.stockSerialMove.groupBy({ by: ["serialId"], where: { warehouseId: w.id }, _sum: { quantity: true } });
+      for (const s of ser) {
+        const q = n(s._sum.quantity);
+        if (Math.abs(q) < 1e-9) continue;
+        await tx.stockSerialMove.create({ data: { serialId: s.serialId, warehouseId: w.id, quantity: -q } });
+        await tx.stockSerialMove.create({ data: { serialId: s.serialId, warehouseId: target, quantity: q } });
+      }
+      await tx.stockReservation.updateMany({ where: { warehouseId: w.id }, data: { warehouseId: target } });
+      await tx.warehouse.update({ where: { id: w.id }, data: { isActive: false } });
+      return { depo: w.name, hedef, satir: levels.length };
+    });
+    if (r) ozet.push(r);
+  }
+  await db.setting.create({ data: { key: KISISEL_DEPO, value: { tarih: new Date().toISOString(), depolar: ozet } } });
+  for (const o of ozet) console.log(`[veri] Kişisel depo kaldırıldı: ${o.depo} → ${o.hedef} (${o.satir} stok satırı taşındı)`);
+}
+
 export async function veriDuzelt() {
   try {
     await eskiFaturaBekleyenleri();
+  } catch (e) {
+    console.error("[veri] Bir kerelik düzeltme yapılamadı:", e instanceof Error ? e.message : e);
+  }
+  try {
+    await kisiselDepolariKaldir();
   } catch (e) {
     console.error("[veri] Bir kerelik düzeltme yapılamadı:", e instanceof Error ? e.message : e);
   }

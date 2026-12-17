@@ -373,7 +373,7 @@ export async function setWorkOrderStatus(fd: FormData) {
         await tx.workOrder.update({ where: { id }, data: { status: "CANCELLED", statusNote, cancelReason: statusNote } });
         // Bakımdan dönüşen iş iptal edilirse hatırlatma yeniden açılır (müşteri bakım listesine döner)
         await tx.maintenanceReminder.updateMany({ where: { convertedWorkOrderId: id }, data: { status: "OPEN", convertedWorkOrderId: null } });
-        await syncAllItems(tx, id, me.id); // araçtan düşen ürünler geri döner (tahmin)
+        await syncAllItems(tx, id, me.id); // depodan düşen ürünler geri döner (tahmin)
         await woEvent(tx, id, me.id, EVENT.CANCELLED, statusNote);
       });
     } else if (status === "ASSIGNED" || status === "CENTER") {
@@ -413,10 +413,9 @@ export async function addWorkOrderItem(fd: FormData) {
       ? await db.product.findUnique({ where: { id: catalogId }, select: { name: true, salePrice: true, purchasePrice: true } })
       : await db.service.findUnique({ where: { id: catalogId }, select: { name: true, defaultPrice: true, kind: true } });
     if (!cat) throw new UserError("Ürün / hizmet seçin");
-    if (kind === "PRODUCT" && !wo.technicianId) throw new UserError("Ürün eklemek için önce teknisyen atayın (ürün teknisyenin aracından düşer)");
     if (kind === "PRODUCT") await assertQty(db, catalogId, quantity, cat.name);
     const price = optNum(fd, "unitPrice") ?? n("salePrice" in cat ? cat.salePrice : cat.defaultPrice);
-    // [MÜŞTERİ 7c.8] seri / lot izlenen parça: numara teknisyenin aracında olmalı
+    // [MÜŞTERİ 7c.8] seri / lot izlenen parça: numara işin deposunda olmalı
     const serials = kind === "PRODUCT" ? (optStr(fd, "serials") ?? "").slice(0, 2000) : "";
     if (kind === "PRODUCT") { const e = await checkItemSerials(db, { productId: catalogId, technicianId: wo.technicianId, serials, quantity }); if (e) throw new UserError(`${cat.name}: ${e}`); }
     const itemId = await db.$transaction(async (tx) => {

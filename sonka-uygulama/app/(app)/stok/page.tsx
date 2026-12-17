@@ -15,17 +15,14 @@ type SP = { q?: string; depo?: string; eksi?: string; urun?: string; islem?: str
 export default async function Stok({ searchParams }: { searchParams: Promise<SP> }) {
   const u = await requirePerm("stock.viewAll", "stock.ownVan", "stock.manage");
   const sp = await searchParams;
-  const all = can(u, "stock.viewAll", "stock.manage");
+  // Kişiye ait depo yok (müşteri isteği): stok görebilen herkes depoların hepsini görür; işlem yalnız stok yönetimiyle
+  const all = true;
   const manage = can(u, "stock.manage");
   const refs = await stockRefs();
-  const myVan = refs.warehouses.find((w) => w.vanOwnerId === u.id);
-  if (!all && !myVan) {
-    return <><PageHead title="Stok" /><Card><Empty>Size bağlı araç deposu yok.</Empty></Card></>;
-  }
   // Stok girişi / çıkışı / transfer tek yerde: bu sayfada (ürün kartından gelince ürün seçili gelir)
   const opProduct = manage && sp.urun ? await db.product.findFirst({ where: { id: sp.urun, deletedAt: null }, include: { unit: true } }) : null;
   const opUnit2 = opProduct?.unit2Id ? await db.unit.findUnique({ where: { id: opProduct.unit2Id } }) : null;
-  const depo = all ? sp.depo : myVan!.id;
+  const depo = sp.depo;
   const q = sp.q?.trim();
   const where: Prisma.StockLevelWhereInput = {
     product: { deletedAt: null, ...(q ? { OR: [{ name: { contains: q, mode: "insensitive" } }, { code: { contains: q, mode: "insensitive" } }, { barcode: { contains: q } }] } : {}) },
@@ -34,11 +31,11 @@ export default async function Stok({ searchParams }: { searchParams: Promise<SP>
   };
   const [rows, negCount, loans, byWh] = await Promise.all([
     db.stockLevel.findMany({ where, include: { product: { include: { category: true, unit: true } }, warehouse: true }, orderBy: [{ product: { name: "asc" } }], take: 1000 }),
-    all ? db.stockLevel.count({ where: { quantity: { lt: 0 } } }) : 0,
+    manage ? db.stockLevel.count({ where: { quantity: { lt: 0 } } }) : 0,
     all && FEATURES.partner ? db.partnerLoan.count({ where: { closedAt: null } }) : 0,
     db.stockLevel.groupBy({ by: ["warehouseId", "owner", "ownerPartnerId"], where: { NOT: { quantity: 0 }, product: { deletedAt: null } }, _sum: { quantity: true }, _count: true }),
   ]);
-  const whs = all ? refs.warehouses : [myVan!];
+  const whs = refs.warehouses;
   // depoya bağlı aktif ayırmalar ve depo bazında min (ürün kartındaki depo satırı)
   const pIds = [...new Set(rows.map((l) => l.productId))];
   const [resv, locs] = await Promise.all([
@@ -50,7 +47,7 @@ export default async function Stok({ searchParams }: { searchParams: Promise<SP>
   const owners = new Map<string, { label: string; total: number; parts: { name: string; q: number }[] }>();
   for (const g of byWh) {
     const w = refs.warehouses.find((x) => x.id === g.warehouseId);
-    if (!w || (!all && w.id !== myVan!.id)) continue;
+    if (!w) continue;
     const key = g.owner + (g.ownerPartnerId ?? "");
     const o = owners.get(key) ?? { label: refs.ownerName(g.owner, g.ownerPartnerId), total: 0, parts: [] };
     o.total += n(g._sum.quantity); o.parts.push({ name: w.name, q: n(g._sum.quantity) });
@@ -60,10 +57,10 @@ export default async function Stok({ searchParams }: { searchParams: Promise<SP>
 
   return (
     <>
-      <PageHead title={all ? "Stok durumu" : `Stok · ${myVan!.name}`} sub={all ? "Depolardaki ürün miktarları. Düzelt ile sayım düzeltmesi, Sil ile kaldırma; fark harekete yazılır." : "Aracınızdaki ürünler (salt okunur)."}>
+      <PageHead title="Stok durumu" sub={manage ? "Depolardaki ürün miktarları. Düzelt ile sayım düzeltmesi, Sil ile kaldırma; fark harekete yazılır." : "Depolardaki ürün miktarları (salt okunur)."}>
         {can(u, "stock.export") ? <a className="btn" href={`/stok/disa-aktar${exportQs ? "?" + exportQs : ""}`}>Excel&apos;e aktar</a> : null}
       </PageHead>
-      {all ? <SubTabs items={stockTabs(can(u, "stock.manage"))} active="/stok" /> : null}
+      {can(u, "stock.viewAll", "stock.manage") ? <SubTabs items={stockTabs(can(u, "stock.manage"))} active="/stok" /> : null}
       {manage ? (
         <div id="stok-islem">
           <Card title={opProduct ? `Stok girişi, çıkışı, transfer · ${opProduct.name}` : "Stok girişi, çıkışı, transfer"} right={opProduct ? <Link className="small" href="/stok">Başka ürün</Link> : undefined}>

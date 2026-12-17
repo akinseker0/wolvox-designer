@@ -146,12 +146,11 @@ export async function deleteBranch(fd: FormData) {
 
 /* ───────────── Kullanıcılar ───────────── */
 
-/** Teknisyen (saha personeli) yetkili roldeki kullanıcıya kasa ve araç deposu açar; varsa dokunmaz. */
+/** Teknisyen (saha personeli) yetkili roldeki kullanıcıya kasa açar; varsa dokunmaz. Kişiye ait depo açılmaz (müşteri isteği). */
 async function ensureStaffBoxes(userId: string) {
   const u = await db.user.findUniqueOrThrow({ where: { id: userId }, include: { role: { include: { permissions: true } }, permOverrides: true, cashbox: true, vanWarehouse: true } });
   if (!effectivePerms(u.role.permissions.map((p) => p.permission), u.permOverrides).has("staff.technician")) return;
   if (!u.cashbox) await db.cashbox.create({ data: { type: "TECHNICIAN", name: `${u.name} Kasası`, technicianId: u.id } });
-  if (!u.vanWarehouse) await db.warehouse.create({ data: { type: "ARAC", name: `${u.name} Araç Deposu`, vanOwnerId: u.id, branchId: u.branchId } });
 }
 
 async function superCount() {

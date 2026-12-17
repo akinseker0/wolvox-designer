@@ -66,10 +66,9 @@ async function temel() {
   const pw = await bcrypt.hash("demo12345", 10);
   const t1 = await db.user.findUniqueOrThrow({ where: { email: "teknisyen@ornek.local" } });
   const t2 = await db.user.upsert({ where: { email: "teknisyen2@ornek.local" }, update: {}, create: { name: "Demo Teknisyen 2", email: "teknisyen2@ornek.local", passwordHash: pw, roleId: techRole.id, branchId: branch.id } });
-  const arac: Record<string, string> = {};
+  // Kişiye (teknisyene) ait depo yok (müşteri isteği, 2026-12-17): işte kullanılan malzeme merkez depodan düşer
   const kasa: Record<string, string> = {};
   for (const t of [t1, t2]) {
-    arac[t.id] = (await db.warehouse.findUnique({ where: { vanOwnerId: t.id } }))?.id ?? (await db.warehouse.create({ data: { type: "ARAC", name: `${t.name} aracı`, vanOwnerId: t.id, branchId: branch.id } })).id;
     kasa[t.id] = (await db.cashbox.findUnique({ where: { technicianId: t.id } }))?.id ?? (await db.cashbox.create({ data: { type: "TECHNICIAN", name: `${t.name} kasası`, technicianId: t.id } })).id;
   }
   const banka = (await db.bankAccount.findFirst()) ?? (await db.bankAccount.create({ data: { name: "Örnek Banka vadesiz hesap", isDefault: true } }));
@@ -95,11 +94,6 @@ async function temel() {
   }
   const eski = await db.product.findFirst({ where: { code: "FLT-001" } });
   if (eski) { urun["FLT-001"] = { id: eski.id, name: eski.name, salePrice: Number(eski.salePrice ?? 500), purchasePrice: Number(eski.purchasePrice ?? 200) }; await stok(eski.id, merkezDepo.id, 30, "IN", gun(-40), { manual: true, note: "Açılış stoğu", userId: admin.id, unitCost: urun["FLT-001"].purchasePrice }); }
-  // Teknisyen araçlarına filtre aktarımı
-  for (const t of [t1, t2]) for (const code of ["FLT-SED", "FLT-KRB"]) {
-    await stok(urun[code].id, merkezDepo.id, -10, "TRANSFER", gun(-30), { manual: true, note: `${t.name} aracına`, userId: admin.id });
-    await stok(urun[code].id, arac[t.id], 10, "TRANSFER", gun(-30), { manual: true, note: "Merkez depodan", userId: admin.id });
-  }
 
   // Müşteriler (uydurma)
   const ilceler: [string, string][] = [["Kadıköy", "Caferağa Mah."], ["Üsküdar", "Altunizade Mah."], ["Ataşehir", "Atatürk Mah."], ["Maltepe", "Bağlarbaşı Mah."], ["Kartal", "Yalı Mah."], ["Beşiktaş", "Sinanpaşa Mah."]];
@@ -184,9 +178,8 @@ async function temel() {
       const item = await db.workOrderItem.create({ data: { workOrderId: wo.id, kind: "PRODUCT", catalogId: p.id, name: p.name, quantity: miktar, unitPrice: p.salePrice, unitCost: p.purchasePrice, result: doneAt ? "DONE" : null } });
       toplam += p.salePrice * miktar;
       if (doneAt) {
-        // Bitmiş işte kullanılan ürün stoktan düşer: filtreler teknisyen aracından, diğerleri merkez depodan
-        const depo = t.tech && (k === "FLT-SED" || k === "FLT-KRB") ? arac[t.tech] : merkezDepo.id;
-        await stok(p.id, depo, -miktar, "OUT", doneAt, { refType: "WorkOrderItem", refId: item.id, userId: t.tech ?? null });
+        // Bitmiş işte kullanılan ürün merkez depodan düşer
+        await stok(p.id, merkezDepo.id, -miktar, "OUT", doneAt, { refType: "WorkOrderItem", refId: item.id, userId: t.tech ?? null });
       }
     }
     if (toplam) await db.workOrder.update({ where: { id: wo.id }, data: { totalAmount: toplam } });
