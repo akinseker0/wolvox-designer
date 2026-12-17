@@ -23,7 +23,7 @@ const num = (v: string | undefined) => { const x = Number(String(v ?? "").replac
 const r2 = (v: number) => Math.round(v * 100) / 100;
 const digits = (s: string | null | undefined) => (s ?? "").replace(/\D/g, "").replace(/^(90|0)/, "");
 const fold = (s: string) => s.toLocaleLowerCase("tr").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ı/g, "i");
-const PRIO: Record<string, string> = { ACIL: "Acil", YUKSEK: "Yüksek öncelik", DUSUK: "Düşük öncelik" };
+const PRIO: Record<string, string> = { ACIL: "Acil" };
 const STATUS: Record<string, string> = { CENTER: "Merkezde", ASSIGNED: "Atandı", POSTPONED: "Ertelendi" };
 const START_KEY = "saha.basla.v1"; // "İşe başladım" anı (internetsizken telefonda tutulur, işi bitirince gönderilir)
 const navUrl = (j: Job) => (j.lat && j.lng ? `https://www.google.com/maps/dir/?api=1&destination=${j.lat},${j.lng}` : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(j.address)}`);
@@ -917,6 +917,10 @@ function WorkOrderForm({ snap, customers, init, save }: { snap: Snapshot; custom
       await save("workOrder", `${c?.name ?? ""} · ${svc?.name ?? ""}`, fields);
       form.reset(); setCustomerId(""); setServiceId("");
     }}>
+      <div className="acil-secim wide" role="radiogroup" aria-label="Öncelik">
+        <label className="acil-n"><input type="radio" name="priority" value="NORMAL" defaultChecked={v("priority") !== "ACIL"} /> Normal</label>
+        <label className="acil-a"><input type="radio" name="priority" value="ACIL" defaultChecked={v("priority") === "ACIL"} /> Acil</label>
+      </div>
       <CustPick customers={customers} value={customerId} onChange={setCustomerId} />
       {c ? (c.pending || !c.addresses.length
         ? <><input type="hidden" name="addressId" value="@primary" /><p className="small muted wide">Adres: müşterinin ana adresi.</p></>
@@ -929,7 +933,7 @@ function WorkOrderForm({ snap, customers, init, save }: { snap: Snapshot; custom
       <label className="f">Planlanan tarih<input name="scheduledAt" type="date" defaultValue={v("scheduledAt") || today()} required /></label>
       <label className="f">Randevu (isteğe bağlı)<input name="appointmentAt" type="datetime-local" defaultValue={v("appointmentAt")} /></label>
       {snap.allow.assign ? <label className="f">Teknisyen<select name="technicianId" defaultValue={v("technicianId")}><option value="">Merkeze (atanmamış)</option>{snap.technicians.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label> : null}
-      <label className="f">Öncelik<select name="priority" defaultValue={v("priority") || "NORMAL"}><option value="DUSUK">Düşük</option><option value="NORMAL">Normal</option><option value="YUKSEK">Yüksek</option><option value="ACIL">Acil</option></select></label>
+      
       <label className="f wide">Açıklama<textarea name="description" rows={2} defaultValue={v("description")} /></label>
       {svc && svc.price > 0 ? <label className="f wide"><span><input type="checkbox" name="addServiceItem" defaultChecked={init ? init.addServiceItem === "on" : true} /> Hizmet fiyatını ({tl(svc.price)}) ilk kalem yap</span></label> : null}
       <label className="f wide"><span><input type="checkbox" name="underWarranty" defaultChecked={init?.underWarranty === "on"} /> Garanti kapsamında</span></label>

@@ -10,7 +10,7 @@ import { AddressFields, addressLine } from "@/components/address";
 import { changeWorkOrderCustomer, reopenWorkOrder, updateWorkOrder } from "@/app/actions/workorders";
 import { inWarranty } from "@/lib/service-core";
 import { FEATURES } from "@/lib/features";
-import { ServiceFields } from "../../fields";
+import { AcilToggle, ServiceFields } from "../../fields";
 
 export default async function IsEmriDuzenle({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ musteri?: string }> }) {
   const u = await requirePerm("workorders.edit");
@@ -59,6 +59,7 @@ export default async function IsEmriDuzenle({ params, searchParams }: { params: 
       ) : null}
       <form action={updateWorkOrder} className="card">
         <input type="hidden" name="id" value={wo.id} />
+        <AcilToggle priority={wo.priority} />
         <p><b>{c.name}</b> <span className="muted">{showPhone(c.phone)} · {FEATURES.partner ? <>{c.partner?.name ?? "Kendi müşterimiz"} · </> : null}{c.workOrders.length} açık iş emri</span>{closed ? <span className="small muted"> · kapanmış işte müşteri değiştirilemez</span> : null}</p>
         <h2>Gidilecek adres</h2>
         {c.addresses.map((a) => (

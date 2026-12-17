@@ -7,7 +7,7 @@ import { canSee } from "@/lib/wo";
 import { FEATURES } from "@/lib/features";
 import { addressLine } from "@/components/address";
 import { PrintButton } from "./print";
-import { COST_TYPE, PRIORITY, REQUEST_TYPE, costTotals } from "@/lib/service-core";
+import { COST_TYPE, REQUEST_TYPE, costTotals } from "@/lib/service-core";
 
 /** Yazdırılabilir servis formu (02-is-emirleri.md: /servis-formu/<id>) */
 export default async function ServisFormu({ params }: { params: Promise<{ id: string }> }) {
@@ -35,7 +35,7 @@ export default async function ServisFormu({ params }: { params: Promise<{ id: st
         <tr><th>Müşteri</th><td>{wo.customer.name}</td><th>Telefon</th><td>{showPhone(wo.customer.phone)}</td></tr>
         <tr><th>Adres</th><td colSpan={3}>{addressLine(wo.address ?? (wo.addressSnapshot as never))}</td></tr>
         <tr><th>Cihaz</th><td>{dev ? `${[dev.label, dev.brand, dev.model].filter(Boolean).join(" ")}${dev.serialNo ? " · " + dev.serialNo : ""}${dev.warrantyEnd ? ` · garanti ${d(dev.warrantyEnd)}` : ""}` : ""}</td><th>Hizmet</th><td>{wo.service.name}</td></tr>
-        <tr><th>Talep türü</th><td>{REQUEST_TYPE[wo.requestType] ?? wo.requestType} · {PRIORITY[wo.priority]} öncelik</td><th>Randevu</th><td>{wo.appointmentAt ? `${d(wo.appointmentAt)} ${hm(wo.appointmentAt)}${wo.appointmentEnd ? `–${hm(wo.appointmentEnd)}` : ""}` : ""}</td></tr>
+        <tr><th>Talep türü</th><td>{REQUEST_TYPE[wo.requestType] ?? wo.requestType}{wo.priority === "ACIL" ? " · Acil" : ""}</td><th>Randevu</th><td>{wo.appointmentAt ? `${d(wo.appointmentAt)} ${hm(wo.appointmentAt)}${wo.appointmentEnd ? `–${hm(wo.appointmentEnd)}` : ""}` : ""}</td></tr>
         <tr><th>Başlama</th><td>{wo.startedAt ? `${d(wo.startedAt)} ${hm(wo.startedAt)}` : ""}</td><th>Bitiş</th><td>{wo.doneAt ? `${d(wo.doneAt)} ${hm(wo.doneAt)}` : ""}</td></tr>
         {FEATURES.partner ? <tr><th>Müşteri grubu</th><td>{wo.partner?.name ?? co.name}</td><th>Teknisyen</th><td>{wo.technician?.name ?? ""}</td></tr> : <tr><th>Teknisyen</th><td colSpan={3}>{wo.technician?.name ?? ""}</td></tr>}
         {wo.diagnosis ? <tr><th>Tespit</th><td colSpan={3}>{wo.diagnosis}</td></tr> : null}

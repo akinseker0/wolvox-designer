@@ -318,6 +318,21 @@ export async function bulkAssignWorkOrders(fd: FormData) {
   return done(`${changed} iş ${technicianId ? "atandı" : "merkeze alındı"}`);
 }
 
+/** Tek tıkla Acil yap / Acil değil (müşteri isteği, 2026-12-17). Değişiklik işlem geçmişine yazılır. */
+export async function setWorkOrderPriority(fd: FormData) {
+  const me = await requirePerm("workorders.edit");
+  const id = str(fd, "id");
+  const to: WoPriority = str(fd, "priority") === "ACIL" ? "ACIL" : "NORMAL";
+  const wo = await attempt(async () => {
+    const w = await guardSee(me, id);
+    if (w.priority === to || (to === "NORMAL" && w.priority !== "ACIL")) return null;
+    await db.workOrder.update({ where: { id }, data: { priority: to } });
+    return w;
+  });
+  if (wo) await audit(me, "UPDATE", "WorkOrder", { entityId: id, label: `#${wo.orderNo} · ${to === "ACIL" ? "acil yapıldı" : "acil kaldırıldı"}`, customerId: wo.customerId, changes: [{ field: "priority", label: "Öncelik", before: PRIORITY[wo.priority] ?? wo.priority, after: PRIORITY[to] }] });
+  return done(to === "ACIL" ? "İş acil yapıldı" : "Acil kaldırıldı");
+}
+
 /** Listede plan tarihi değişince otomatik kaydeder */
 export async function rescheduleWorkOrder(fd: FormData) {
   const me = await requirePerm("workorders.edit", "workorders.assign");

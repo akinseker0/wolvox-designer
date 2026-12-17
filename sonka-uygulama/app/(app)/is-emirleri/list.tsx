@@ -6,10 +6,10 @@ import { d, isoDate, tl } from "@/lib/format";
 import { getSetting } from "@/lib/settings";
 import { FEATURES } from "@/lib/features";
 import { filterWhere, lateWhere, LISTS, technicians, visibleWhere, type WoFilter } from "@/lib/wo";
-import { PRIORITY, PRIORITY_BADGE, REQUEST_TYPE } from "@/lib/service-core";
+import { PRIORITY_CHOICES, REQUEST_TYPE, isAcil } from "@/lib/service-core";
 import { PageHead, Badge, WoBadge, INVOICE_FLAG } from "@/components/ui";
 import { AutoSubmitDate, SelectAll, Submit, RememberWoList } from "@/components/client";
-import { assignWorkOrder, bulkAssignWorkOrders, rescheduleWorkOrder, setInvoiceRequired } from "@/app/actions/workorders";
+import { assignWorkOrder, bulkAssignWorkOrders, rescheduleWorkOrder, setInvoiceRequired, setWorkOrderPriority } from "@/app/actions/workorders";
 
 const PAGE = 100;
 const hm = (x: Date) => new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).format(x);
@@ -25,7 +25,7 @@ export async function WoList({ listKey, searchParams }: { listKey: string; searc
   const where = { AND: [vis, fw, list.statuses ? { status: { in: list.statuses } } : {}, list.late ? lateWhere() : {}] };
   const order = f.sira === "oncelik" ? [{ priority: "asc" as const }, { scheduledAt: "asc" as const }]
     : f.sira === "randevu" ? [{ appointmentAt: "asc" as const }, { scheduledAt: "asc" as const }]
-    : listKey === "atanan" || listKey === "merkez" || listKey === "ertelenen" || listKey === "geciken" ? [{ scheduledAt: "asc" as const }] : [{ createdAt: "desc" as const }];
+    : listKey === "atanan" || listKey === "merkez" || listKey === "ertelenen" || listKey === "geciken" ? [{ priority: "asc" as const }, { scheduledAt: "asc" as const }] : [{ createdAt: "desc" as const }];
   const [rows, rawCount, counts, lateCount, techs, services, partners, districts, company] = await Promise.all([
     db.workOrder.findMany({
       where, take: PAGE, skip: (page - 1) * PAGE,
@@ -46,6 +46,7 @@ export async function WoList({ listKey, searchParams }: { listKey: string; searc
   const qs = new URLSearchParams(Object.entries(f).filter(([k, v]) => v && k !== "sayfa") as [string, string][]).toString();
   const assign = can(u, "workorders.assign");
   const plan = can(u, "workorders.edit", "workorders.assign");
+  const canPrio = can(u, "workorders.edit");
   const inv = can(u, "invoice.draft", "invoice.issue");
   const markInv = can(u, "invoice.mark", "invoice.manual", "invoice.issue");
   const bulk = assign || inv;
@@ -72,7 +73,7 @@ export async function WoList({ listKey, searchParams }: { listKey: string; searc
         <select name="ilce" defaultValue={f.ilce ?? ""}><option value="">İlçe</option>{districts.map((x) => <option key={x.district}>{x.district}</option>)}</select>
         {FEATURES.partner ? <select name="grup" defaultValue={f.grup ?? ""}><option value="">Müşteri grubu</option><option value="SELF">{company}</option>{partners.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select> : null}
         {can(u, "workorders.viewAll") ? <select name="atanan" defaultValue={f.atanan ?? ""}><option value="">Atanan</option><option value="NONE">Atanmamış</option>{techs.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select> : null}
-        <select name="oncelik" defaultValue={f.oncelik ?? ""}><option value="">Öncelik</option>{Object.entries(PRIORITY).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+        <select name="oncelik" defaultValue={f.oncelik ?? ""}><option value="">Öncelik</option>{Object.entries(PRIORITY_CHOICES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
         <select name="tur" defaultValue={f.tur ?? ""}><option value="">Talep türü</option>{Object.entries(REQUEST_TYPE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
         <select name="sira" defaultValue={f.sira ?? ""}><option value="">Sıra: varsayılan</option><option value="oncelik">Önce acil olanlar</option><option value="randevu">Randevu saatine göre</option></select>
         <select name="hizmet" defaultValue={f.hizmet ?? ""}><option value="">Hizmet türü</option>{services.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
@@ -111,7 +112,7 @@ export async function WoList({ listKey, searchParams }: { listKey: string; searc
                   {bulk ? <td>{(assign && open) || (inv && billable) ? <input type="checkbox" name={assign && open ? "ids" : "is"} value={w.id} form="bulk" /> : null}</td> : null}
                   <td><Link href={`/is-emirleri/${w.id}`}>#{w.orderNo}</Link></td>
                   <td><Link href={`/musteriler/${w.customer.id}`}>{w.customer.name}</Link></td>
-                  <td>{w.priority !== "NORMAL" ? <><Badge kind={PRIORITY_BADGE[w.priority] || undefined}>{PRIORITY[w.priority] ?? w.priority}</Badge> </> : null}{w.service.name}{w.requestType !== "TALEP" ? <span className="small muted"> · {REQUEST_TYPE[w.requestType] ?? ""}</span> : null}{w.service.needsTargetAddress ? <> <Badge kind="CANCELLED">Nakil</Badge></> : null}</td>
+                  <td>{isAcil(w.priority) ? <><Badge kind="CANCELLED">Acil</Badge> </> : null}{w.service.name}{w.requestType !== "TALEP" ? <span className="small muted"> · {REQUEST_TYPE[w.requestType] ?? ""}</span> : null}{w.service.needsTargetAddress ? <> <Badge kind="CANCELLED">Nakil</Badge></> : null}</td>
                   <td>{w.address?.district ?? "—"}</td>
                   {FEATURES.partner ? <td>{w.partner?.name ?? company}</td> : null}
                   <td>{plan && open ? (
@@ -129,7 +130,9 @@ export async function WoList({ listKey, searchParams }: { listKey: string; searc
                   <td>{w.invoiceStatus === "NONE" ? (markInv && w.status !== "CANCELLED" ? (
                     <form action={setInvoiceRequired} className="inline"><input type="hidden" name="id" value={w.id} /><input type="hidden" name="flag" value="PENDING" /><Submit className="sm">+ Fatura</Submit></form>
                   ) : <span className="muted small">—</span>) : <Badge kind={w.invoiceStatus === "ISSUED" ? "COMPLETED" : "POSTPONED"}>{INVOICE_FLAG[w.invoiceStatus]}</Badge>}</td>
-                  <td><Link className="btn sm" href={`/is-emirleri/${w.id}`}>Detay</Link></td>
+                  <td><div className="inline">{canPrio && open ? (
+                    <form action={setWorkOrderPriority} className="inline"><input type="hidden" name="id" value={w.id} /><input type="hidden" name="priority" value={isAcil(w.priority) ? "NORMAL" : "ACIL"} /><Submit className={isAcil(w.priority) ? "sm" : "sm danger"}>{isAcil(w.priority) ? "Acil değil" : "Acil yap"}</Submit></form>
+                  ) : null}<Link className="btn sm" href={`/is-emirleri/${w.id}`}>Detay</Link></div></td>
                 </tr>
               );
             })}

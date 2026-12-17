@@ -9,7 +9,7 @@ import { AddressFields, addressLine } from "@/components/address";
 import { createWorkOrder } from "@/app/actions/workorders";
 import { inWarranty } from "@/lib/service-core";
 import { FEATURES } from "@/lib/features";
-import { ServiceFields } from "../fields";
+import { AcilToggle, ServiceFields } from "../fields";
 
 type SP = { q?: string; customerId?: string; serviceId?: string; saleId?: string; rentalId?: string; reminderId?: string; sozlesme?: string; tur?: string; cihaz?: string };
 
@@ -71,6 +71,7 @@ export default async function YeniIsEmri({ searchParams }: { searchParams: Promi
       {c ? (
         <form action={createWorkOrder} className="card" data-offline="workOrder" data-offline-summary={c.name}>
           <input type="hidden" name="customerId" value={c.id} />
+          <AcilToggle />
           {sp.saleId ? <input type="hidden" name="saleId" value={sp.saleId} /> : null}
           {sp.rentalId ? <input type="hidden" name="rentalId" value={sp.rentalId} /> : null}
           {reminder ? <input type="hidden" name="reminderId" value={reminder.id} /> : null}

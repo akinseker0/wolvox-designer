@@ -11,7 +11,7 @@ import { Wrench, CircleCheck, HandCoins, Banknote, Wallet, FileText, CalendarClo
 import { FEATURES } from "@/lib/features";
 import { DONEM, dashPeriod, dashCounts, woWhere, dashOpenItems, dashCheques, dashPayments } from "@/lib/dashboard";
 import { DOC_TYPE, STATUS, isOwn, remaining } from "@/lib/cheque";
-import { PRIORITY, PRIORITY_BADGE } from "@/lib/service-core";
+import { isAcil } from "@/lib/service-core";
 import { Submit } from "@/components/client";
 import { addressLine } from "@/components/address";
 import { assignWorkOrder } from "@/app/actions/workorders";
@@ -249,7 +249,7 @@ async function Operasyon({ u, grup: grupParam, liste, donem }: { u: CurrentUser;
                 <tr key={w.id}>
                   <td><Link href={`/is-emirleri/${w.id}`}>#{w.orderNo}</Link></td>
                   <td>{w.customer.name}</td><td>{w.service.name}</td><td>{w.address?.district ?? "—"}</td>{groupCol ? <td>{w.partner?.name ?? company}</td> : null}
-                  <td>{w.priority === "NORMAL" ? "—" : <Badge kind={PRIORITY_BADGE[w.priority]}>{PRIORITY[w.priority]}</Badge>}</td>
+                  <td>{isAcil(w.priority) ? <Badge kind="CANCELLED">Acil</Badge> : "—"}</td>
                   <td>{liste === "tamamlanan" ? d(w.doneAt) : d(w.scheduledAt)}</td>
                   <td>{can(u, "workorders.assign") && ["CENTER", "ASSIGNED", "POSTPONED"].includes(w.status) ? (
                     <form action={assignWorkOrder} className="inline">
