@@ -11,7 +11,6 @@ import { deleteMovement, saveLocation } from "@/app/actions/stock";
 import { Attachments } from "@/components/attachments";
 import { PRODUCT_KIND, reservedMap, serialBalances } from "@/lib/stockExtra";
 import { ProductForm } from "./product-form";
-import { StockOps } from "../stok/stock-ops";
 import { FEATURES } from "@/lib/features";
 
 type SP = { q?: string; grup?: string; tur?: string; id?: string; bas?: string; bit?: string; sayfa?: string };
@@ -106,7 +105,7 @@ export default async function Urunler({ searchParams }: { searchParams: Promise<
                 <ProductForm p={sel} rate={r} />
                 {can(u, "catalog.delete") ? <form action={deleteProduct} style={{ marginTop: 8 }}><input type="hidden" name="id" value={sel.id} /><Submit className="sm danger" confirm="Ürün silinsin mi?">Sil</Submit></form> : null}
               </Card>
-              {can(u, "stock.manage") ? <Card title="Stok işlemleri"><StockOps refs={refs!} product={{ id: sel.id, kind: sel.kind, trackMode: sel.trackMode, unitName: sel.unit?.name ?? null, unit2Name: unit2?.name ?? null, unit2Factor: sel.unit2Factor != null ? n(sel.unit2Factor) : null }} /></Card> : null}
+              {can(u, "stock.manage") ? <p className="actions"><Link className="btn" href={`/stok?urun=${sel.id}&islem=IN#stok-islem`}>Stok girişi</Link><Link className="btn" href={`/stok?urun=${sel.id}&islem=OUT#stok-islem`}>Stok çıkışı</Link><Link className="btn" href={`/stok?urun=${sel.id}&islem=TRANSFER#stok-islem`}>Transfer</Link></p> : null}
               <Card title="Depolardaki miktar">
                 {sel.stockLevels.length === 0 ? <Empty>Hiçbir depoda kayıt yok.</Empty> : sel.stockLevels.map((l) => {
                   const loc = sel.locations.find((x) => x.warehouseId === l.warehouseId);

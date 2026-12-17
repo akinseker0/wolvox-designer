@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { requirePerm } from "@/lib/auth";
+import { requirePerm, can } from "@/lib/auth";
+import { einvState, PROVIDER_TO } from "@/lib/einvoice/manager";
 import { db } from "@/lib/db";
 import { PageHead, Card } from "@/components/ui";
 import { CustomerPick } from "@/components/customer-pick";
@@ -17,9 +18,12 @@ import { fromProject } from "@/lib/projectInvoice";
 const list = (v: string | string[] | undefined) => (Array.isArray(v) ? v : v ? [v] : []).flatMap((x) => x.split(",")).filter(Boolean);
 
 export default async function YeniFatura({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  await requirePerm("invoice.draft", "invoice.issue");
+  const me = await requirePerm("invoice.draft", "invoice.issue");
   const sp = await searchParams;
   const one = (k: string) => (Array.isArray(sp[k]) ? sp[k]![0] : (sp[k] as string | undefined));
+  const est = can(me, "invoice.issue") ? await einvState() : null;
+  // Kesme yetkisi varsa formda "Faturayı kes" de çıkar (taslak isteğe bağlı)
+  const issueNote = est?.active ? (est.mode === "AKTIF" ? `Faturayı kes: kaydedilir, alıcının mükellefiyeti ${PROVIDER_TO[est.provider]} sorulur (e-Fatura ya da e-Arşiv) ve gönderilir. Ortam: ${est.env === "LIVE" ? "CANLI (resmi fatura)" : "test ortamı (resmi değil)"}.` : "Faturayı kes: kaydedilir ve hemen kesilir. Deneme kesimi: entegratöre gitmez, resmi değildir; cari ve stok kaydı yapılır.") : null;
   const [tc, products, warehouses, refs] = await Promise.all([
     turkcell(),
     db.product.findMany({ where: { deletedAt: null }, select: { id: true, name: true, salePrice: true, vatRate: true, pricesIncludeVat: true, vatExemptionCode: true, withholdingCode: true, trackMode: true, unit2Id: true, unit2Factor: true }, orderBy: { name: "asc" } }),
@@ -101,7 +105,7 @@ export default async function YeniFatura({ searchParams }: { searchParams: Promi
         </Card>
       ) : null}
       {init || one("elle") ? (
-        <><InvoiceForm action={saveInvoiceDraft} init={init ?? { buyerName: "", buyerTaxNo: "", buyerTaxOffice: "", buyerAddress: "", type: "SATIS", workOrderIds: [], lines: [] }} products={prods} warehouses={warehouses} refs={refs} />
+        <><InvoiceForm action={saveInvoiceDraft} init={init ?? { buyerName: "", buyerTaxNo: "", buyerTaxOffice: "", buyerAddress: "", type: "SATIS", workOrderIds: [], lines: [] }} products={prods} warehouses={warehouses} refs={refs} issue={issueNote} />
         <TaxOfficeList /></>
       ) : null}
     </>

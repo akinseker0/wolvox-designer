@@ -7,11 +7,12 @@ import { stockOperation } from "@/app/actions/stock";
 type P = { id: string; kind: string; trackMode: string | null; unitName: string | null; unit2Name: string | null; unit2Factor: number | null };
 
 /** Stok girişi / Stok çıkışı (fire / hurda dahil) / Transfer. product verilirse ürün seçimi gizlenir (ürün kartı); ikinci birim ve seri / lot alanı karta göre çıkar. */
-export async function StockOps({ refs, product, open }: { refs: StockRefs; product?: P; open?: boolean }) {
+export async function StockOps({ refs, product, open }: { refs: StockRefs; product?: P; open?: string }) {
   const products = product ? [] : await db.product.findMany({ where: { deletedAt: null }, orderBy: { name: "asc" }, select: { id: true, name: true, code: true }, take: 2000 });
   const mainId = refs.warehouses.find((w) => w.type === "MERKEZ")?.id;
   // kart türüne uyan amaçlı depo varsa o seçili gelir (hammadde → hammadde deposu)
-  const purposeId = product ? refs.warehouses.find((w) => w.purpose && w.purpose === KIND_PURPOSE[product.kind])?.id : undefined;
+  // (proje depoları amaçlı depo sayılmaz: ürün kartından gelen çıkış proje deposundan düşmesin)
+  const purposeId = product ? refs.warehouses.find((w) => w.type !== "PROJE" && w.purpose && w.purpose === KIND_PURPOSE[product.kind])?.id : undefined;
   const defWh = purposeId ?? mainId;
   const ProductField = () => product ? <input type="hidden" name="productId" value={product.id} /> : (
     <label className="f">Ürün<select name="productId" required defaultValue=""><option value="" disabled>Seçin</option>{products.map((p) => <option key={p.id} value={p.id}>{p.code ? `${p.code} · ` : ""}{p.name}</option>)}</select></label>
@@ -33,19 +34,19 @@ export async function StockOps({ refs, product, open }: { refs: StockRefs; produ
   );
   return (
     <div>
-      <details open={open}><summary><b>Stok girişi</b></summary>
+      <details open={open === "IN"}><summary><b>Stok girişi</b></summary>
         <form action={stockOperation} className="inline" data-offline="stock"><input type="hidden" name="op" value="IN" /><ProductField />
           <label className="f">Depo<select name="warehouseId" defaultValue={defWh}><WarehouseOptions refs={refs} /></select></label><Common inbound />
           <label className="f">Birim maliyet (KDV hariç, isteğe bağlı)<input name="unitCost" inputMode="decimal" placeholder="Ortalama maliyete girer" style={{ width: 150 }} /></label>
           <Submit className="primary">Stok girişi kaydet</Submit></form>
       </details>
-      <details><summary><b>Stok çıkışı</b> (fire / hurda dahil)</summary>
+      <details open={open === "OUT"}><summary><b>Stok çıkışı</b> (fire / hurda dahil)</summary>
         <form action={stockOperation} className="inline" data-offline="stock"><input type="hidden" name="op" value="OUT" /><ProductField />
           <label className="f">Depo<select name="warehouseId" defaultValue={defWh}><WarehouseOptions refs={refs} /></select></label><Common />
           <label className="f">Çıkış nedeni<select name="reason" defaultValue=""><option value="">Normal çıkış</option>{Object.entries(SCRAP_REASON).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
           <Submit>Stok çıkışı kaydet</Submit></form>
       </details>
-      <details><summary><b>Transfer</b> (depolar arası, teknisyen aracına mal verme)</summary>
+      <details open={open === "TRANSFER"}><summary><b>Transfer</b> (depolar arası, teknisyen aracına mal verme)</summary>
         <form action={stockOperation} className="inline" data-offline="stock"><input type="hidden" name="op" value="TRANSFER" /><ProductField />
           <label className="f">Kaynak depo<select name="warehouseId" defaultValue={defWh}><WarehouseOptions refs={refs} /></select></label>
           <label className="f">Hedef depo<select name="toWarehouseId" required defaultValue=""><option value="" disabled>Seçin</option><WarehouseOptions refs={refs} /></select></label><Common />

@@ -23,7 +23,8 @@ const INCOTERMS = ["EXW", "FCA", "FAS", "FOB", "CFR", "CIF", "CPT", "CIP", "DAP"
 const TRANSPORT: [string, string][] = [["1", "Deniz"], ["2", "Demiryolu"], ["3", "Karayolu"], ["4", "Hava"], ["5", "Posta / kargo"]];
 const money = (v: number, c = "TRY") => v.toLocaleString("tr-TR", { style: "currency", currency: c, minimumFractionDigits: 2 });
 
-export function InvoiceForm({ action, init, products, warehouses, refs }: { action: (fd: FormData) => void; init: InvoiceInit; products: P[]; warehouses: Opt[]; refs: InvoiceFormRefs }) {
+export function InvoiceForm({ action, init, products, warehouses, refs, issue }: { action: (fd: FormData) => void; init: InvoiceInit; products: P[]; warehouses: Opt[]; refs: InvoiceFormRefs; issue?: string | null }) {
+  const [ack, setAck] = useState(false);
   const { defs } = refs;
   const whRate = (code?: string | null) => defs.withholding.find((w) => w.code === code)?.rate ?? null;
   // KDV %0 değilse istisna kodu, KDV %0 ise tevkifat olmaz
@@ -174,7 +175,13 @@ export function InvoiceForm({ action, init, products, warehouses, refs }: { acti
           {currency !== "TRY" && rate ? <div className="row-between small muted"><span>TL karşılığı</span><span>{money(t.payable * rate)}</span></div> : null}
         </div>
       </section>
-      <div className="actions"><button className="btn primary">Taslak olarak kaydet</button></div>
+      {issue ? (
+        <section className="card">
+          <p className="small muted" style={{ marginTop: 0 }}>{issue}</p>
+          <label className="f"><span><input type="checkbox" name="ack" checked={ack} onChange={(e) => setAck(e.target.checked)} /> Alıcı bilgilerini ve tutarları kontrol ettim</span></label>
+          <div className="actions"><button className="btn" name="go" value="taslak">Taslak olarak kaydet</button><button className="btn primary" name="go" value="kes" disabled={!ack} title={ack ? undefined : "Önce kontrol kutusunu işaretleyin"}>Faturayı kes</button></div>
+        </section>
+      ) : <div className="actions"><button className="btn primary">Taslak olarak kaydet</button></div>}
     </form>
   );
 }
