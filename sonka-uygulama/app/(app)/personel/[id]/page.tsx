@@ -31,7 +31,7 @@ export default async function PersonelKart({ params }: { params: Promise<{ id: s
   const e = await db.employee.findUnique({
     where: { id },
     include: {
-      department: true, user: { select: { id: true, name: true, email: true } },
+      user: { select: { id: true, name: true, email: true } },
       salaries: { orderBy: { validFrom: "desc" } }, leaves: { orderBy: { startDate: "desc" } }, assets: { orderBy: { givenAt: "desc" } },
       movements: { orderBy: [{ date: "desc" }, { createdAt: "desc" }], take: 300 },
     },
@@ -53,7 +53,7 @@ export default async function PersonelKart({ params }: { params: Promise<{ id: s
 
   return (
     <>
-      <PageHead title={fullName(e)} sub={[e.code ? `Sicil ${e.code}` : null, e.department?.name, e.title, e.active ? "Çalışıyor" : `Ayrıldı${e.endDate ? ` · ${d(e.endDate)}` : ""}`].filter(Boolean).join(" · ")}>
+      <PageHead title={fullName(e)} sub={[e.code ? `Sicil ${e.code}` : null, e.title, e.active ? "Çalışıyor" : `Ayrıldı${e.endDate ? ` · ${d(e.endDate)}` : ""}`].filter(Boolean).join(" · ")}>
         <Link className="btn" href="/personel">Personel listesi</Link>
       </PageHead>
       <SubTabs items={hrTabs(u)} active="/personel" />

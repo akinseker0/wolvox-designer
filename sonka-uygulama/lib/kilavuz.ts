@@ -485,7 +485,7 @@ export const GUIDE: GuideTopic[] = [
     slug: "personel", title: "Personel", summary: "Personel kartı, maaş, avans, izin, zimmet ve personel raporu", perms: ["hr.view", "hr.manage", "hr.salary"], routes: ["/personel"],
     sections: [
       { id: "kart", title: "Personel kartı", text: [
-        "Personel > Yeni personel: ad, soyad, sicil no, departman, görev, şube, iletişim, acil durum kişisi, işe giriş ve çıkış tarihi, banka ve IBAN, yıllık izin hakkı.",
+        "Personel > Yeni personel: ad, soyad, sicil no, görev, şube, iletişim, acil durum kişisi, işe giriş ve çıkış tarihi, banka ve IBAN, yıllık izin hakkı.",
         "Personel sisteme giren bir kullanıcıysa kartta kullanıcı seçilir; o zaman iş ve satış hakedişleri de kartta ve personel raporunda görünür.",
         "İşten çıkış tarihi girilip \"Çalışıyor\" işareti kaldırılınca personel listede ayrıldı olarak görünür; geçmiş kayıtları silinmez.",
         "Özlük belgeleri (sözleşme, kimlik fotokopisi, sağlık raporu) kartın altındaki dosyalar bölümüne eklenir.",

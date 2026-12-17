@@ -80,7 +80,7 @@ export function leaveStatus(e: { annualLeaveDays: unknown; leaveCarryOver: unkno
 export async function personnelCost(month: string) {
   const b = monthBounds(month);
   const [emps, moves] = await Promise.all([
-    db.employee.findMany({ select: { id: true, firstName: true, lastName: true, userId: true, active: true, department: { select: { name: true } } }, orderBy: [{ firstName: "asc" }, { lastName: "asc" }] }),
+    db.employee.findMany({ select: { id: true, firstName: true, lastName: true, userId: true, active: true }, orderBy: [{ firstName: "asc" }, { lastName: "asc" }] }),
     db.employeeMovement.groupBy({ by: ["employeeId", "type"], _sum: { amount: true }, where: { period: month } }),
   ]);
   const userIds = emps.map((e) => e.userId).filter((x): x is string => !!x);
@@ -88,7 +88,7 @@ export async function personnelCost(month: string) {
   const earnBy = new Map(earn.map((e) => [e.userId!, n(e._sum.amount)]));
   const rows = emps.map((e) => {
     const get = (t: string) => n(moves.find((m) => m.employeeId === e.id && m.type === t)?._sum.amount);
-    const r = { id: e.id, name: fullName(e), department: e.department?.name ?? null, active: e.active, salary: get("MAAS_TAHAKKUK"), prim: get("PRIM") + get("EK_ODEME"), overtime: get("FAZLA_MESAI"), expense: get("MASRAF"), sgk: get("SGK"), earnings: e.userId ? earnBy.get(e.userId) ?? 0 : 0, total: 0 };
+    const r = { id: e.id, name: fullName(e), active: e.active, salary: get("MAAS_TAHAKKUK"), prim: get("PRIM") + get("EK_ODEME"), overtime: get("FAZLA_MESAI"), expense: get("MASRAF"), sgk: get("SGK"), earnings: e.userId ? earnBy.get(e.userId) ?? 0 : 0, total: 0 };
     r.total = r2(r.salary + r.prim + r.overtime + r.expense + r.sgk + r.earnings);
     return r;
   }).filter((r) => r.active || r.total);

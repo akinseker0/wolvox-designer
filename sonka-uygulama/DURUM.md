@@ -218,6 +218,12 @@ Dönem İstanbul saatiyle bugünü içeren gün, hafta (Pazartesi–Pazar), ay y
 - Proje deposu arka planda kaldı (veri ve kod duruyor). Aktarım formu ("Projeye stok aktar") ekrandan kalktı. Projede mal bekliyorsa (eski aktarım, projeye bağlı alış faturası, projeye üretilen ürün) yalnız o zaman "Projede bekleyen malzeme" kartı çıkar: kullanılır, depoya iade edilir ya da hepsi kullanıldı sayılır.
 - Projeye üretim (`lib/production.ts`): malzeme projede yeterince bekliyorsa oradan, yoksa reçete satırının / reçetenin deposundan, o da yoksa merkez depodan çıkar; mamul projenin deposuna girer ve satılınca ya da kullanılınca gider olur. Çift maliyet yok. Mevcut kayıtlara dokunulmadı.
 
+### Personelde departmanlar kalktı (müşteri isteği, 2026-12-17)
+- Menüdeki "Departmanlar" ve sayfası kalktı (eski adres personel listesine gider). Personel kartındaki departman alanı, listedeki departman filtresi ve sütunu, izin ve personel maliyeti raporundaki (ekran ve Excel) departman bilgisi, yetki açıklaması ve kılavuzdaki geçiş kaldırıldı.
+- Veri silinmedi: `Department` tablosu ve kartlardaki `departmentId` duruyor; kart kaydedilirken eski departman bilgisine dokunulmaz. Demoda departman kaydı yok.
+- Departmana bağlı başka iş yoktu (izin onayı, hakediş, görev ataması departman kullanmıyor).
+- **Denendi (tarayıcı):** personel listesi, yeni personel, izinler, rapor ve Excel, kılavuz, kart düzenleyip kaydetme; konsolda hata yok.
+
 ### Proje sayfası sadeleşti (müşteri onayı, 2026-12-17)
 - Proje sayfası: üstte tek satır özet (gelir, maliyet, kâr, tahsil edilen, kalan alacak); altında **Malzeme ve masraf** (malzeme çıkışı, iade, masraf, projede bekleyen malzeme), **Satış** (satılan ürünler, hedef kâr oranı, projede üretim, "Fatura kes") ve **Tahsilat** (ödeme, avans; mahsup edilmemiş avans başlıkta). Proje hakedişleri, proje bilgileri ve bağlı belgeler (teklif, sipariş, irsaliye düğmeleriyle) altta kapalı.
 - Satılan ürün eklerken ürün seçilince birim maliyet ve hedef kâr oranına göre önerilen fiyat (KDV dahil) görünür; "Önerilen fiyatı yaz" kutuya yazar (`components/project-sale-fields.tsx`). Maliyet: projede bekliyorsa oradaki ortalama, yoksa genel ağırlıklı ortalama alış maliyeti, yoksa kart alış fiyatı.
