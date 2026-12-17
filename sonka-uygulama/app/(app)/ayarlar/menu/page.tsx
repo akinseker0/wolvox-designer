@@ -1,10 +1,14 @@
 import { requirePerm } from "@/lib/auth";
 import { getSetting } from "@/lib/settings";
-import { MENU, MENU_ICONS, DEFAULT_ICON, type MenuOverride } from "@/lib/menu";
+import { MENU as ALL_MENU, MENU_ICONS, DEFAULT_ICON, type MenuOverride } from "@/lib/menu";
 import { PageHead, Card } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { resetMenuLayout, saveMenuLayout } from "@/app/actions/settings";
 import { DragRows } from "./drag";
+import { routeOff } from "@/lib/features";
+
+// Kapatılan modüller (kiralama, santral, partner) menü düzeninde de görünmez
+const MENU = ALL_MENU.filter((m) => !routeOff(m.href)).map((m) => (m.children ? { ...m, children: m.children.filter((c) => !routeOff(c.href.split("?")[0])) } : m));
 
 export default async function MenuDuzeni() {
   await requirePerm("roles.manage");
