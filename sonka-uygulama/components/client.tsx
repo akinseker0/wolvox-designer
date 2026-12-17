@@ -2,10 +2,11 @@
 import { useSearchParams, usePathname } from "next/navigation";
 import { useFormStatus } from "react-dom";
 import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
+import { useRenderSearchParams } from "@/lib/ssr-url";
 
 /** ?hata= / ?ok= parametrelerini gösterir (sunucu işlemleri buraya yönlendirir). */
 export function Flash() {
-  const sp = useSearchParams();
+  const sp = useRenderSearchParams();
   const err = sp.get("hata");
   const ok = sp.get("ok");
   if (!err && !ok) return null;

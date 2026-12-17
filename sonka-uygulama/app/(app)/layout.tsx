@@ -18,6 +18,7 @@ import { LocationReporter } from "@/components/location-reporter";
 import { ReminderPopup } from "@/components/reminder-popup";
 import { LiveCall } from "@/components/live-call";
 import { OfflineSync, OfflineBanner, LogoutButton } from "@/components/offline-sync";
+import { OfflineForms } from "@/components/offline-forms";
 import { logout, setUiSkin, stopImpersonating } from "../actions/auth";
 
 export const dynamic = "force-dynamic";
@@ -103,6 +104,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <Suspense><OpenTabs /></Suspense>
         <main className="content">
           <OfflineBanner userId={u.id} enabled={!u.impersonatorId} />
+          <OfflineForms userId={u.id} enabled={!u.impersonatorId} />
           <Suspense><Flash /></Suspense>
           {children}
         </main>

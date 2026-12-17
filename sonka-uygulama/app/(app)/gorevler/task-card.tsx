@@ -12,7 +12,7 @@ export const TASK_SOURCE: Record<string, string> = { MANUAL: "Elle eklenen", MAI
 /** "Görüşmeyi kaydet": sonuç + not, Kaydet ve bitir ya da ertele */
 export function CallForm({ id }: { id: string }) {
   return (
-    <form action={logTaskCall} className="inline">
+    <form action={logTaskCall} className="inline" data-offline="taskCall">
       <input type="hidden" name="id" value={id} />
       <select name="result" defaultValue="" aria-label="Görüşme nasıl geçti?">
         <option value="">Görüşme nasıl geçti?</option>
@@ -53,7 +53,7 @@ export function TaskCard({ t, showAssignee, late }: { t: T; showAssignee?: boole
       {t.status === "OPEN" ? (
         <div className="actions" style={{ marginTop: 6 }}>
           <CallForm id={t.id} />
-          <form action={logTaskCall}><input type="hidden" name="id" value={t.id} /><Submit name="do" value="plus1" className="sm">+1 gün</Submit></form>
+          <form action={logTaskCall} data-offline="taskCall" data-offline-summary={t.title}><input type="hidden" name="id" value={t.id} /><Submit name="do" value="plus1" className="sm">+1 gün</Submit></form>
           <form action={deleteTask}><input type="hidden" name="id" value={t.id} /><Submit className="sm" confirm="Görev silinsin mi?">Sil</Submit></form>
         </div>
       ) : (

@@ -195,7 +195,7 @@ export default async function MusteriKarti({ params, searchParams }: { params: P
       <Attachments type="Customer" id={c.id} user={u} title="Belgeler, sözleşmeler ve görseller" />
 
       <Card title="Müşteri notları">
-        <form action={addCustomerNote} className="inline" style={{ marginBottom: 8 }}>
+        <form action={addCustomerNote} className="inline" style={{ marginBottom: 8 }} data-offline="customerNote" data-offline-summary={c.name}>
           <input type="hidden" name="customerId" value={c.id} />
           <input name="text" required placeholder="ör. çok titiz, randevuya mutlaka önceden arayın" style={{ minWidth: 360 }} />
           <Submit>Not ekle</Submit>

@@ -1,6 +1,6 @@
 "use client";
-import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useRenderPathname } from "@/lib/ssr-url";
+import { useEffect, useState } from "react";
 import {
   LayoutGrid, Users, ClipboardList, FileText, ShoppingCart, ListChecks, Phone, Crosshair, FolderKanban, KeyRound, CalendarClock,
   Package, Warehouse, Receipt, Wallet, Handshake, Settings, MapPin, Star, Truck, MessageSquare, ChevronRight, ChevronDown, type LucideIcon,
@@ -23,7 +23,7 @@ function section(href: string) { return "/" + href.split("/")[1]; }
 
 /** Sol menü: etkin bölüm koyu zemin + sol çizgi; alt menülü bölümler açılır */
 export function SideNav({ items, counts, brand }: { items: (MenuItem & { favorite?: boolean })[]; counts: Record<string, number>; brand: string }) {
-  const p = usePathname();
+  const p = useRenderPathname();
   // En uzun eşleşen yol kazanır (ör. /ayarlar/partnerler "Partner Firmalar", /ayarlar/genel "Ayarlar")
   const score = (m: MenuItem) => {
     if (m.href === "/") return p === "/" ? 1 : 0;
@@ -33,7 +33,10 @@ export function SideNav({ items, counts, brand }: { items: (MenuItem & { favorit
   };
   const best = Math.max(0, ...items.map(score));
   const isActive = (m: MenuItem) => best > 0 && score(m) === best;
-  const [open, setOpen] = useState<string | null>(() => items.find((m) => m.children && isActive(m))?.key ?? null);
+  const activeKey = items.find((m) => m.children && isActive(m))?.key ?? null;
+  const [open, setOpen] = useState<string | null>(activeKey);
+  // Etkin bölüm değişince (ör. internetsiz ekranda ilk çizimden sonra gerçek adres) onun alt menüsü açılır
+  useEffect(() => { if (activeKey) setOpen(activeKey); }, [activeKey]);
   return (
     <aside className="app-sidebar noprint">
       <a href="/" className="brand">

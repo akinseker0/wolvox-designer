@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { CloudOff, RefreshCw, LogOut } from "lucide-react";
+import { OFFLINE_FLASH } from "./offline-forms";
 import { CHANGED, clearOfflineData, flush, getSnapshot, qAll, refreshSnapshot, unsentCount } from "@/lib/offline-store";
 
 const STALE_MS = 10 * 60 * 1000;
@@ -38,9 +39,9 @@ export function OfflineSync({ userId, offlineEnabled = true }: { userId: string;
       if (busy.current || !navigator.onLine) return;
       busy.current = true;
       try {
-        await flush(userId);
+        const sent = (await flush(userId)).sent;
         const s = await getSnapshot().catch(() => null);
-        if (force || !s || s.user.id !== userId || s.v !== 2 || Date.now() - Date.parse(s.at) > STALE_MS) await refreshSnapshot();
+        if (force || sent || !s || s.user.id !== userId || s.v !== 2 || Date.now() - Date.parse(s.at) > STALE_MS) await refreshSnapshot();
       } finally { busy.current = false; }
     };
     const onOn = () => sync(true);
@@ -74,19 +75,28 @@ export function OfflineBanner({ userId, enabled = true }: { userId: string; enab
   // Bu sayfa internetsiz ekran mı (servis çalışanı açtıysa)? O zaman "internetsiz aç" düğmesi gerekmez.
   const [shell, setShell] = useState(false);
   useEffect(() => { setShell(!!document.querySelector("[data-cevrimdisi]")); }, [online]);
+  // Normal sayfada form internet yokken sıraya alındıysa (components/offline-forms.tsx) bir kez söylenir
+  const [note, setNote] = useState<string | null>(null);
+  useEffect(() => {
+    try { const m = sessionStorage.getItem(OFFLINE_FLASH); if (m) { sessionStorage.removeItem(OFFLINE_FLASH); setNote(m); } } catch { /* */ }
+  }, []);
   if (!enabled) return null;
+  const noteEl = note ? <div className="flash ok noprint" role="status">{note}</div> : null;
   if (online) {
-    if (!failed) return null;
-    return <div className="flash err noprint" role="status">{failed} işlem gönderilemedi. <Link href="/cevrimdisi"><b>Bekleyen işlemler</b></Link> ekranından düzeltip yeniden gönderin.</div>;
+    if (!failed) return noteEl;
+    return <>{noteEl}<div className="flash err noprint" role="status">{failed} işlem gönderilemedi. <Link href="/cevrimdisi"><b>Bekleyen işlemler</b></Link> ekranından düzeltip yeniden gönderin.</div></>;
   }
   return (
-    <div className="flash err noprint" role="status">
-      <b>İnternet yok{pending ? `, ${pending} işlem bekliyor` : ""}.</b>{" "}
-      {shell
-        ? "Ekranlar telefondaki son verilerle açılıyor; yaptığınız işlemler internet gelince sırayla kaydedilir."
-        : <>Bu sayfadaki bilgiler eski olabilir ve buradan kayıt yapılamaz. <button className="sm" onClick={() => location.reload()}>İnternetsiz aç</button></>}
-      {failed ? <> · <a href="/cevrimdisi">{failed} işlem gönderilemedi</a></> : null}
-    </div>
+    <>
+      {noteEl}
+      <div className="flash err noprint" role="status">
+        <b>İnternet yok{pending ? `, ${pending} işlem bekliyor` : ""}.</b>{" "}
+        {shell
+          ? "Ekranlar telefondaki son verilerle açılıyor; yaptığınız işlemler internet gelince sırayla kaydedilir."
+          : <>İş bitirme, tahsilat, not ve görev kayıtları telefonda sıraya alınır; yazdıklarınız kaybolmaz. <button className="sm" onClick={() => location.reload()}>İnternetsiz aç</button></>}
+        {failed ? <> · <a href="/cevrimdisi">{failed} işlem gönderilemedi</a></> : null}
+      </div>
+    </>
   );
 }
 

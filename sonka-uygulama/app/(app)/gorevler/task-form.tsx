@@ -12,7 +12,7 @@ function tomorrow10() {
 /** Müşteri kartındaki ve Görevlerim'deki "Görev ekle" formu */
 export function TaskForm({ customerId, users, meId, canAll = true }: { customerId?: string; users: { id: string; name: string }[]; meId: string; canAll?: boolean }) {
   return (
-    <form action={createTask} className="inline">
+    <form action={createTask} className="inline" data-offline="task">
       {customerId ? <input type="hidden" name="customerId" value={customerId} /> : null}
       <label className="f">Ne yapılacak<input name="title" list="dl-gorev" required placeholder="Müşteriyi tekrar ara" /></label>
       <label className="f">Ne zaman<QuickDateTime name="dueAt" defaultValue={tomorrow10()} /></label>

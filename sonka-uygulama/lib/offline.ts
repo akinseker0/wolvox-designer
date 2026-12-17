@@ -10,7 +10,7 @@ import { Prisma } from "@prisma/client";
 import { db } from "./db";
 import type { CurrentUser } from "./auth";
 import { createCustomer, addCustomerNote } from "@/app/actions/customers";
-import { createWorkOrder, collectReceivable } from "@/app/actions/workorders";
+import { createWorkOrder, collectReceivable, markWorkDone, uploadWorkOrderPhoto } from "@/app/actions/workorders";
 import { completeSale } from "@/app/actions/sales";
 import { addCariMovement } from "@/app/actions/cari";
 import { stockOperation } from "@/app/actions/stock";
@@ -41,10 +41,14 @@ export const OFFLINE_KINDS: Record<string, { label: string; run: Action; fixed?:
   task: { label: "Görev", run: createTask },
   woFinish: { label: "İş bitirme", run: finishOffline },
   taskDone: { label: "Görev tamamlama", run: logTaskCall, fixed: { do: "finish" } },
+  // Normal ekrandaki formlar (components/offline-forms.tsx): aynı sunucu işlemi, aynı alanlar
+  taskCall: { label: "Görev görüşmesi", run: logTaskCall },
+  woDone: { label: "İş bitirme", run: markWorkDone },
+  woPhoto: { label: "İş emri fotoğrafı", run: uploadWorkOrderPhoto },
 };
 
 /** Fotoğraf gibi dosya alabilen türler ve en çok dosya sayısı. */
-export const OFFLINE_FILES: Record<string, { field: string; max: number }> = { woFinish: { field: "photo", max: 20 } };
+export const OFFLINE_FILES: Record<string, { field: string; max: number }> = { woFinish: { field: "photo", max: 20 }, woDone: { field: "photo", max: 20 }, woPhoto: { field: "photo", max: 20 } };
 
 export type OpResult =
   | { status: "done"; message?: string; path?: string; entityId?: string; already?: boolean }
@@ -75,7 +79,10 @@ function toResult(url: string): OpResult {
   if (u.pathname === "/yetkisiz") return { status: "failed", message: "Bu işlem için yetkiniz yok" };
   if (u.pathname === "/login") return { status: "auth", message: "Oturum kapanmış; yeniden giriş yapın" };
   const m = u.pathname.match(ENTITY);
-  return { status: "done", message: u.searchParams.get("ok") ?? undefined, path: u.pathname, entityId: m?.[2] };
+  const ok = u.searchParams.get("ok") ?? undefined;
+  u.searchParams.delete("ok");
+  const q = u.searchParams.toString();
+  return { status: "done", message: ok, path: u.pathname + (q ? `?${q}` : ""), entityId: m?.[2] };
 }
 
 /** "tmp:<clientId>" değerlerini bu kullanıcının gönderilmiş işleminin oluşturduğu kayda çevirir. */
@@ -125,7 +132,7 @@ export async function runOfflineOp(me: CurrentUser, input: { clientId: string; k
   }
 
   const fields: Record<string, string> = {};
-  for (const [k, v] of Object.entries(input.fields ?? {})) if (typeof v === "string" && !k.startsWith("$ACTION") && k !== "back") fields[k] = v.slice(0, k === "signature" ? 1500000 : 20000); // imza resim olarak gelir
+  for (const [k, v] of Object.entries(input.fields ?? {})) if (typeof v === "string" && !k.startsWith("$ACTION") && !(k === "back" && /\/\/|:/.test(v))) fields[k] = v.slice(0, k === "signature" ? 1500000 : 20000); // imza resim olarak gelir
   Object.assign(fields, def.fixed ?? {});
   const wait = await resolveRefs(me, fields);
   if (wait) {

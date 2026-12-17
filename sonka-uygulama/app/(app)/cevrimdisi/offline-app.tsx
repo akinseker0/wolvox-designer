@@ -67,7 +67,7 @@ function Head({ title, sub, children }: { title: string; sub?: React.ReactNode; 
   );
 }
 
-export function OfflineApp({ userId, userName, impersonating, iller }: { userId: string; userName: string; impersonating: boolean; iller: readonly string[] }) {
+export function OfflineApp({ ssr, userId, userName, impersonating, iller }: { ssr: string; userId: string; userName: string; impersonating: boolean; iller: readonly string[] }) {
   const [view, setView] = useState<View | null>(null);
   const [snap, setSnap] = useState<Snapshot | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -92,12 +92,24 @@ export function OfflineApp({ userId, userName, impersonating, iller }: { userId:
     setView(v);
     reload();
     setOnline(navigator.onLine);
-    // İnternet gelince normal sayfa açılır (bekleyenler ekranı hariç)
-    const a = () => { setOnline(true); if (location.pathname.replace(/\/+$/, "") !== "/cevrimdisi") location.reload(); };
+    // İnternet gelince: önce bekleyenler gönderilir ve telefondaki veriler tazelenir, sonra normal sayfa açılır
+    // (bekleyenler ekranı hariç). Tazeleme olmazsa (sahte "online", sunucuya ulaşılamıyor) sayfa yenilenmez.
+    let going = false;
+    const a = async () => {
+      setOnline(navigator.onLine);
+      if (going || !navigator.onLine) return;
+      going = true;
+      try {
+        await flush(userId).catch(() => null);
+        const s = await refreshSnapshot().catch(() => null);
+        if (s && navigator.onLine && location.pathname.replace(/\/+$/, "") !== "/cevrimdisi") location.reload();
+        else reload();
+      } finally { going = false; }
+    };
     const b = () => setOnline(false);
     window.addEventListener("online", a); window.addEventListener("offline", b); window.addEventListener(CHANGED, reload);
     return () => { window.removeEventListener("online", a); window.removeEventListener("offline", b); window.removeEventListener(CHANGED, reload); };
-  }, [reload]);
+  }, [reload, userId]);
 
   // Telefonda açılan (henüz gönderilmemiş) ve az önce gönderilen müşteriler de görünür
   const customers: Cust[] = useMemo(() => {
@@ -131,14 +143,14 @@ export function OfflineApp({ userId, userName, impersonating, iller }: { userId:
     } finally { setBusy(false); reload(); }
   }
 
-  if (!view) return <div data-cevrimdisi="" />; // ilk çizim sunucudakiyle aynı kalsın
+  if (!view) return <div data-cevrimdisi="" data-ssr={ssr} />; // ilk çizim sunucudakiyle aynı kalsın
   const title = TITLE[view.k];
   if (impersonating) return <><Head title={title} /><div className="card">Başka kullanıcı olarak görüntülerken internetsiz işlem yapılmaz.</div></>;
 
   const isQueue = view.k === "queue";
   const sub = snap ? <>Telefondaki veriler: {when(snap.at)}{online ? "" : " · internet yok"}</> : null;
   const allow = snap?.allow;
-  const queuedFinish = (id: string) => queue.find((q) => q.kind === "woFinish" && q.fields.id === id);
+  const queuedFinish = (id: string) => queue.find((q) => FINISH_KINDS.includes(q.kind) && q.fields.id === id);
 
   let body: React.ReactNode = null;
   if (!loaded) body = null;
@@ -151,7 +163,7 @@ export function OfflineApp({ userId, userName, impersonating, iller }: { userId:
   else if (view.k === "net") body = <NeedsNet snap={snap} online={online} />;
   else if (view.k === "home") body = <HomeView snap={snap} queue={queue} />;
   else if (view.k === "jobs") body = <JobsView snap={snap} queuedFinish={queuedFinish} />;
-  else if (view.k === "job") body = <JobView key={view.id} snap={snap} id={view.id} queued={queuedFinish(view.id)} customers={customers} save={save} />;
+  else if (view.k === "job") body = <JobView key={view.id} snap={snap} id={view.id} queued={queuedFinish(view.id)} photosQueued={queuedPhotos(queue, view.id)} customers={customers} save={save} />;
   else if (view.k === "woNew") body = allow?.workOrder ? <div className="card"><WorkOrderForm snap={snap} customers={customers} save={save} /></div> : <NoPerm />;
   else if (view.k === "customers") body = <CustomersView customers={customers} snap={snap} />;
   else if (view.k === "customer") body = <CustomerView key={view.id} id={view.id} tab={view.tab} snap={snap} customers={customers} queue={queue} save={save} />;
@@ -163,7 +175,7 @@ export function OfflineApp({ userId, userName, impersonating, iller }: { userId:
 
   const pend = queue.filter((q) => q.state !== "failed"), failed = queue.filter((q) => q.state === "failed");
   return (
-    <div className="saha" data-cevrimdisi="">
+    <div className="saha" data-cevrimdisi="" data-ssr={ssr}>
       <Head title={title} sub={isQueue ? "İnternet yokken yaptığınız işlemler telefonda durur; internet gelince sırayla kaydedilir." : sub}>
         {isQueue ? <button className="sm" onClick={syncNow} disabled={!online || busy}>{busy ? "Güncelleniyor…" : "Verileri güncelle ve gönder"}</button> : null}
         {!isQueue && online && !loaded ? null : !isQueue && online ? <button className="sm" onClick={() => location.reload()}>Sayfayı yeniden aç</button> : null}
@@ -222,6 +234,11 @@ export function OfflineApp({ userId, userName, impersonating, iller }: { userId:
   );
 }
 
+/** İş bitirme: internetsiz ekrandan (woFinish) ya da normal iş emri sayfasındaki formdan (woDone) sıraya giren */
+const FINISH_KINDS = ["woFinish", "woDone"];
+/** Normal iş emri sayfasından sıraya giren fotoğraflar (woPhoto): bitirmede "en az 1 fotoğraf" sayısına katılır */
+const queuedPhotos = (queue: QItem[], id: string) => queue.filter((q) => q.kind === "woPhoto" && q.fields.workOrderId === id).reduce((a, q) => a + (q.files?.length ?? 0), 0);
+
 const EDITABLE = ["sale", "cariTahsilat", "woCollect", "customer", "workOrder", "customerNote", "task", "stock", "woFinish", "taskDone"];
 
 function NoPerm() { return <div className="card empty">Rolünüzde bu işlem için yetki yok.</div>; }
@@ -264,7 +281,7 @@ function HomeView({ snap, queue }: { snap: Snapshot; queue: QItem[] }) {
       {snap.see.jobs ? (
         <div className="card">
           <h3 style={{ marginTop: 0 }}>{mine.length ? `Atanan işlerim (${mine.length})` : `Açık işler (${snap.jobs.length})`}</h3>
-          {(mine.length ? mine : snap.jobs).slice(0, 8).map((j) => <JobRow key={j.id} j={j} queued={!!queue.find((q) => q.kind === "woFinish" && q.fields.id === j.id)} showTech={!mine.length} />)}
+          {(mine.length ? mine : snap.jobs).slice(0, 8).map((j) => <JobRow key={j.id} j={j} queued={!!queue.find((q) => FINISH_KINDS.includes(q.kind) && q.fields.id === j.id)} showTech={!mine.length} />)}
           {!snap.jobs.length ? <p className="muted">Açık iş yok.</p> : null}
         </div>
       ) : null}
@@ -314,8 +331,9 @@ function JobsView({ snap, queuedFinish }: { snap: Snapshot; queuedFinish: (id: s
   );
 }
 
-function JobView({ snap, id, queued, customers, save }: { snap: Snapshot; id: string; queued?: QItem; customers: Cust[]; save: SaveFn }) {
-  const j = snap.jobs.find((x) => x.id === id);
+function JobView({ snap, id, queued, photosQueued = 0, customers, save }: { snap: Snapshot; id: string; queued?: QItem; photosQueued?: number; customers: Cust[]; save: SaveFn }) {
+  const j0 = snap.jobs.find((x) => x.id === id);
+  const j = j0 && photosQueued ? { ...j0, photos: j0.photos + photosQueued } : j0;
   const col = snap.collect.find((x) => x.id === id);
   const [open, setOpen] = useState(false);
   const [started, setStarted] = useState<string | null>(null);
@@ -465,7 +483,7 @@ function CustomerView({ id, tab: tab0, snap, customers, queue, save }: { id: str
         <div className="small">{[c.phone, c.phone2].filter(Boolean).map((p) => <a key={p} href={`tel:0${p}`} style={{ marginRight: 10 }}>{p}</a>)}</div>
         {c.addresses.map((ad) => <div key={ad.id} className="small">{ad.line}</div>)}
         {c.devices.length ? <div className="small muted">Cihazlar: {c.devices.map((d) => d.label).join(", ")}</div> : null}
-        {jobs.length ? <div style={{ marginTop: 8 }}><div className="small"><b>Açık işler</b></div>{jobs.map((j) => <JobRow key={j.id} j={j} queued={!!queue.find((q) => q.kind === "woFinish" && q.fields.id === j.id)} showTech />)}</div> : null}
+        {jobs.length ? <div style={{ marginTop: 8 }}><div className="small"><b>Açık işler</b></div>{jobs.map((j) => <JobRow key={j.id} j={j} queued={!!queue.find((q) => FINISH_KINDS.includes(q.kind) && q.fields.id === j.id)} showTech />)}</div> : null}
         {mine.length ? <div className="small" style={{ marginTop: 8 }}><b>Telefonda bekleyen:</b> {mine.map((q) => `${q.label} (${q.summary})`).join(", ")}</div> : null}
         <p className="small muted" style={{ marginBottom: 0 }}>Cari bakiye ve geçmiş hareketler internet ister.</p>
       </div>

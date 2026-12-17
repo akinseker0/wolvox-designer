@@ -109,7 +109,7 @@ export default async function CariEkstre({ params, searchParams }: { params: Pro
       {manage ? (
         <div className="grid g2">
           <Card title="Tahsilat / ödeme">
-            <form action={addCariMovement} className="form-grid">
+            <form action={addCariMovement} className="form-grid" data-offline="cariTahsilat" data-offline-if="kind=CARI_TAHSILAT;currency=TRY|" data-offline-summary={c.name}>
               <input type="hidden" name="customerId" value={c.id} />
               <F label="İşlem">
                 <select name="kind" defaultValue={c.isSupplier && !c.isCustomer ? "CARI_ODEME" : "CARI_TAHSILAT"}>

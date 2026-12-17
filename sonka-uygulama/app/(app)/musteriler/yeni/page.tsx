@@ -10,7 +10,7 @@ export default async function YeniMusteri({ searchParams }: { searchParams: Prom
   return (
     <>
       <PageHead title="Yeni müşteri" sub="Aynı telefon başka müşteride kayıtlıysa uyarı verilir." />
-      <CustomerForm action={createCustomer} back={sp.back} phone={sp.phone?.replace(/\D/g, "")} draft={sp.hata ? await formDraft() : undefined} />
+      <CustomerForm action={createCustomer} offline="customer" back={sp.back} phone={sp.phone?.replace(/\D/g, "")} draft={sp.hata ? await formDraft() : undefined} />
     </>
   );
 }

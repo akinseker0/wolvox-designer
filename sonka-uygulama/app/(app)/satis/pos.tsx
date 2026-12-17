@@ -62,7 +62,7 @@ export function SalePos({ action, items, poses, banks, customer }: {
   const blocked = !lines.length ? "Sepet boş" : paid - total > 0.009 ? "Alınan tutar toplamdan fazla" : !customer && rest > 0.009 ? "Perakende müşteriye borç bırakılamaz" : null;
 
   return (
-    <form action={action} className="pos-grid" onSubmit={(e) => { if (blocked) { e.preventDefault(); setMsg(blocked); } }}>
+    <form action={action} className="pos-grid" data-offline="sale" data-offline-block={blocked ?? undefined} data-offline-summary={customer?.name ?? "Perakende satış"} onSubmit={(e) => { if (blocked) { e.preventDefault(); setMsg(blocked); } }}>
       <input type="hidden" name="lines" value={lineJson} />
       <input type="hidden" name="payments" value={payJson} />
       {customer ? <input type="hidden" name="customerId" value={customer.id} /> : null}
