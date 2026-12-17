@@ -53,7 +53,7 @@ export async function offlineSnapshot(me: CurrentUser) {
     allow.sale || allow.workOrder ? db.service.findMany({ where: { active: true }, select: { id: true, name: true, defaultPrice: true, needsTargetAddress: true }, orderBy: { name: "asc" } }) : Promise.resolve([]),
     wh ? db.stockLevel.groupBy({ by: ["productId"], _sum: { quantity: true }, where: { warehouseId: wh.id } }) : Promise.resolve([]),
     allow.stock ? db.stockLevel.groupBy({ by: ["productId", "warehouseId"], _sum: { quantity: true }, where: { owner: "FIRMA" } }) : Promise.resolve([]),
-    allow.stock ? db.warehouse.findMany({ where: { isActive: true }, select: { id: true, name: true }, orderBy: { name: "asc" } }) : Promise.resolve([]),
+    allow.stock ? db.warehouse.findMany({ where: { isActive: true, type: { not: "PROJE" } }, select: { id: true, name: true }, orderBy: { name: "asc" } }) : Promise.resolve([]),
     allow.sale || allow.cariTahsilat || allow.woCollect ? db.posDevice.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }) : Promise.resolve([]),
     allow.sale || allow.woCollect ? db.bankAccount.findMany({ where: { kind: { not: "KREDI_KARTI" }, currency: "TRY" }, select: { id: true, name: true }, orderBy: [{ isDefault: "desc" }, { name: "asc" }] }) : Promise.resolve([]),
     allow.cariTahsilat ? payoutSources() : Promise.resolve([]),

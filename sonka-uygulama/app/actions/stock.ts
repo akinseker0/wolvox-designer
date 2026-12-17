@@ -154,6 +154,7 @@ export async function deleteWarehouse(fd: FormData) {
   const w = await db.warehouse.findUnique({ where: { id: str(fd, "id") } });
   if (!w) return fail("Depo bulunamadı");
   if (w.type === "ARAC" || w.type === "PARTNER") return fail("Araç ve partner depoları otomatik; silinemez");
+  if (w.type === "PROJE") return fail("Proje deposu projeyle birlikte açılır ve kapanır; silinemez");
   if (w.type === "MERKEZ" && (await db.warehouse.count({ where: { type: "MERKEZ", isActive: true } })) <= 1) return fail("Tek merkez depo silinemez");
   const stock = await db.stockLevel.findFirst({ where: { warehouseId: w.id, NOT: { quantity: 0 } } });
   if (stock) return fail("İçinde stok olan depo silinemez");

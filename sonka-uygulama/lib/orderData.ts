@@ -25,7 +25,7 @@ export function orderToInit(o: FullOrder): DocInit {
 /** Form yan verileri: depolar ve müşterinin adresleri (sevk adresi önerisi). */
 export async function orderFormRefs(customerId: string | null) {
   const [warehouses, addrs] = await Promise.all([
-    db.warehouse.findMany({ where: { isActive: true }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    db.warehouse.findMany({ where: { isActive: true, type: { not: "PROJE" } }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
     customerId ? db.customerAddress.findMany({ where: { customerId }, orderBy: { isPrimary: "desc" } }) : [],
   ]);
   return { warehouses, addresses: addrs.map((a) => addressLine(a)).filter((x) => x !== "—") };

@@ -19,7 +19,7 @@ export default async function YeniAlis({ searchParams }: { searchParams: Promise
   const tur = isPurchaseType(sp.tur) ? sp.tur : "ALIS";
   const [products, warehouses, refs, cats] = await Promise.all([
     db.product.findMany({ where: { deletedAt: null }, select: { id: true, name: true, purchasePrice: true, vatRate: true, trackMode: true, unit2Id: true, unit2Factor: true }, orderBy: { name: "asc" } }),
-    db.warehouse.findMany({ where: { isActive: true, vanOwnerId: null }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    db.warehouse.findMany({ where: { isActive: true, vanOwnerId: null }, select: { id: true, name: true, projectId: true }, orderBy: [{ type: "asc" }, { name: "asc" }] }),
     invoiceFormRefs(["ALIS_FATURASI", "ALIS_IADE", "MASRAF_FATURASI"]),
     ledgerCategories("EXPENSE"),
   ]);
@@ -54,11 +54,13 @@ export default async function YeniAlis({ searchParams }: { searchParams: Promise
       note: `Satın alma siparişi ${r.order.docNo}`, projectId: r.order.projectId };
   } else if (sp.customerId) {
     const c = await db.customer.findFirst({ where: { id: sp.customerId, deletedAt: null }, select: { id: true, name: true } });
-    if (c) init = { docType: tur, customerId: c.id, customerName: c.name, supplierInvoiceNo: "", issuedAt: isoDate(new Date()), dueDate: "", note: "", lines: [] };
+    // [MÜŞTERİ proje deposu] projeden açılınca proje ve deposu seçili gelir
+    const proj = sp.proje ? await db.project.findFirst({ where: { id: sp.proje, status: "DEVAM" }, select: { id: true } }) : null;
+    if (c) init = { docType: tur, customerId: c.id, customerName: c.name, supplierInvoiceNo: "", issuedAt: isoDate(new Date()), dueDate: "", note: "", lines: [], projectId: proj?.id ?? null, warehouseId: proj ? warehouses.find((w) => w.projectId === proj.id)?.id ?? null : null };
     else error = "Cari bulunamadı.";
   }
   const pickPath = "/fatura/alis/yeni";
-  const keep = { tur, id: sp.id };
+  const keep = { tur, id: sp.id, proje: sp.proje };
   return (
     <>
       <PageHead title={sp.id ? "Alış belgesini düzenle" : `Yeni ${PURCHASE_TYPES[tur].toLocaleLowerCase("tr-TR")}`} sub="Taslak olarak kaydedilir; stok ve cari hesap 'İşle' ile yazılır.">

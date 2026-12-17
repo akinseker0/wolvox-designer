@@ -14,7 +14,7 @@ const money = (v: number, c = "TRY") => v.toLocaleString("tr-TR", { style: "curr
 const COUNTER: Record<string, string> = { ALIS: "ALIS_FATURASI", ALIS_IADE: "ALIS_IADE", MASRAF: "MASRAF_FATURASI" };
 
 /** Alış / alış iade / masraf faturası formu. Satır düzeni satış faturası formuyla aynı; fiyatlar ürün kartındaki alış fiyatından gelir. */
-export function PurchaseForm({ action, init, products, warehouses, changeHref, refs, categories }: { action: (fd: FormData) => void; init: PurchaseInit; products: P[]; warehouses: { id: string; name: string }[]; changeHref: string; refs: InvoiceFormRefs; categories: string[] }) {
+export function PurchaseForm({ action, init, products, warehouses, changeHref, refs, categories }: { action: (fd: FormData) => void; init: PurchaseInit; products: P[]; warehouses: { id: string; name: string; projectId?: string | null }[]; changeHref: string; refs: InvoiceFormRefs; categories: string[] }) {
   const { defs } = refs;
   const whRate = (code?: string | null) => defs.withholding.find((w) => w.code === code)?.rate ?? null;
   const fix = (l: Line): Line => ({ ...l, exemptionCode: l.vatRate === 0 ? l.exemptionCode ?? null : null, withholdingCode: l.vatRate === 0 ? null : l.withholdingCode ?? null, withholdingRate: l.vatRate === 0 ? null : whRate(l.withholdingCode), ...discFix(l) });
@@ -28,6 +28,10 @@ export function PurchaseForm({ action, init, products, warehouses, changeHref, r
   const cur = (v: number) => money(v, currency);
   const [pick, setPick] = useState("");
   const [docType, setDocType] = useState(init.docType);
+  // [MÜŞTERİ proje deposu] proje seçilince o projenin deposu önerilir
+  const plainWh = warehouses.find((w) => !w.projectId)?.id ?? warehouses[0]?.id ?? "";
+  const [wh, setWh] = useState(init.warehouseId ?? (init.projectId ? warehouses.find((w) => w.projectId === init.projectId)?.id : null) ?? plainWh);
+  const onProject = (pid: string) => { const w = warehouses.find((x) => x.projectId && x.projectId === pid); if (w) setWh(w.id); else if (warehouses.find((x) => x.id === wh)?.projectId) setWh(plainWh); };
   const masraf = docType === "MASRAF";
   const set = (i: number, patch: Partial<Line>) => setLines((r) => r.map((x, k) => (k === i ? fix({ ...x, ...patch }) : x)));
   // [MÜŞTERİ 7a.12] ürünün ikinci birimi; miktar elle değişince ikinci birim miktarı tutmazsa silinir
@@ -63,10 +67,10 @@ export function PurchaseForm({ action, init, products, warehouses, changeHref, r
           <label className="f">Genel iskonto %<input name="discountPct" type="number" step="0.01" min="0" max="100" value={discPct} onChange={(e) => { setDiscPct(e.target.value); if (e.target.value) setDiscAmt(""); }} /></label>
           <label className="f">ya da tutar ({currency})<input name="discountAmount" type="number" step="0.01" min="0" value={discAmt} onChange={(e) => { setDiscAmt(e.target.value); if (e.target.value) setDiscPct(""); }} /></label>
           {masraf ? <label className="f">Gider kalemi<input name="expenseCategory" list="gider-kalemleri" defaultValue={init.expenseCategory ?? ""} placeholder="Listeden gider kategorisi seçin" /><datalist id="gider-kalemleri">{categories.map((c) => <option key={c} value={c} />)}</datalist></label> : null}
-          {refs.projects.length ? <label className="f">Proje<select name="projectId" defaultValue={init.projectId ?? ""}><option value="">—</option>{refs.projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label> : null}
+          {refs.projects.length ? <label className="f">Proje<select name="projectId" defaultValue={init.projectId ?? ""} onChange={(e) => onProject(e.target.value)}><option value="">—</option>{refs.projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label> : null}
           {refs.costCenters.length ? <label className="f">Masraf merkezi<select name="costCenterId" defaultValue={init.costCenterId ?? ""}><option value="">—</option>{refs.costCenters.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label> : null}
           {!masraf ? (
-            <label className="f">{docType === "ALIS_IADE" ? "Stoktaki ürünler bu depodan çıkar" : "Stoktaki ürünler bu depoya girer"}<select name="warehouseId" defaultValue={init.warehouseId ?? warehouses[0]?.id ?? ""}>{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select></label>
+            <label className="f">{docType === "ALIS_IADE" ? "Stoktaki ürünler bu depodan çıkar" : "Stoktaki ürünler bu depoya girer"}<select name="warehouseId" value={wh} onChange={(e) => setWh(e.target.value)}>{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select></label>
           ) : null}
           <label className="f wide">Açıklama<input name="note" defaultValue={init.note} placeholder="Cari ekstrede de görünür" /></label>
           {masraf ? <p className="small muted wide">Masraf faturası stoğa dokunmaz; tutar carinin hesabına alacak yazılır.</p> : !hasProduct ? <p className="small muted wide">Faturada stoklu ürün yoksa depo kullanılmaz.</p> : null}

@@ -11,6 +11,7 @@ import { readInvLines, readInvHeader } from "@/lib/invoiceRead";
 import { invTotals, buyerOf } from "@/lib/invoice";
 import { writeInvoiceLines } from "@/lib/invoice-lines";
 import { checkWaybillLines } from "@/lib/waybill-core";
+import { purchaseProjectOf } from "@/lib/project-stock";
 import { PURCHASE_TYPES, PURCHASE_STOCK, isPurchaseType, postPurchaseCore, cancelPurchaseCore, duplicateSupplierNo, type PLine } from "@/lib/purchase";
 import { assertPOLines } from "@/lib/purchaseOrder";
 
@@ -48,6 +49,8 @@ export async function savePurchase(fd: FormData) {
     }
     const warehouseId = PURCHASE_STOCK[docType] && lines.some((l) => l.productId) ? optStr(fd, "warehouseId") : null;
     if (PURCHASE_STOCK[docType] && lines.some((l) => l.productId) && !warehouseId) throw new UserError("Stoklu ürün için depo seçin");
+    // [MÜŞTERİ proje deposu] proje deposuna alış: belge o projeye bağlanır; başka projenin deposu seçilemez
+    const projectId = await purchaseProjectOf(db, warehouseId, head.projectId ?? null);
     const { rows: _rows, ...totals } = invTotals(lines, head);
     const b = buyerOf(c);
     const dueDate = parseDate(str(fd, "dueDate"));
@@ -57,7 +60,7 @@ export async function savePurchase(fd: FormData) {
       direction: "GELEN", docType, type: docType === "ALIS_IADE" ? ("IADE" as const) : ("SATIS" as const), customerId: c.id,
       buyerName: b.buyerName, buyerTaxNo: b.buyerTaxNo || null, buyerTaxOffice: b.buyerTaxOffice || null, buyerAddress: b.buyerAddress || null,
       supplierInvoiceNo, issuedAt, dueDate, ...plan, note: optStr(fd, "note"), warehouseId,
-      lines: lines as unknown as Prisma.InputJsonValue, totals, ...head, exportInfo: undefined, expenseCategory, ledgerCategoryId,
+      lines: lines as unknown as Prisma.InputJsonValue, totals, ...head, projectId, exportInfo: undefined, expenseCategory, ledgerCategoryId,
     };
     if (prevId) {
       const prev = await db.invoice.findUnique({ where: { id: prevId } });

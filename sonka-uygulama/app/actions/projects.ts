@@ -10,6 +10,8 @@ import { applyStock, cashMove } from "@/lib/ledger";
 import { ITEM_KIND, isExpense, PROJECT_STATUS, EXPENSE_TYPE, COST_CAT, PHASE_STATUS, COLLECTION_TYPE, BILL_STATUS, billNet, advanceBalance } from "@/lib/project";
 import { takeDocNo } from "@/lib/doc-counter";
 import { syncCari } from "@/lib/cari-core";
+import { ensureProjectWarehouse, closeProjectWarehouseIfEmpty, projectStock, projectUnitCost } from "@/lib/project-stock";
+import { moveSerials, parseCodes } from "@/lib/stockExtra";
 
 type Tx = Prisma.TransactionClient;
 const r2 = (v: number) => Math.round(v * 100) / 100;
@@ -70,7 +72,9 @@ export async function createProject(fd: FormData) {
     const card = await cardFields(fd);
     const p = await db.$transaction(async (tx) => {
       const code = card.code ?? (await takeDocNo(tx, "PROJE", { taken: async (no) => !!(await tx.project.findFirst({ where: { code: no }, select: { id: true } })) }));
-      return tx.project.create({ data: { customerId: c.id, name, startDate, endDate, description: optStr(fd, "description"), createdById: me.id, ...card, code } });
+      const pr = await tx.project.create({ data: { customerId: c.id, name, startDate, endDate, description: optStr(fd, "description"), createdById: me.id, ...card, code } });
+      await ensureProjectWarehouse(tx, pr);
+      return pr;
     });
     await audit(me, "CREATE", "Project", { entityId: p.id, label: `Proje: ${name}`, customerId: c.id });
     return p.id;
@@ -90,10 +94,13 @@ export async function updateProject(fd: FormData) {
     if (endDate && endDate < startDate) throw new UserError("Bitiş tarihi başlangıçtan önce olamaz");
     if (!PROJECT_STATUS[status]) throw new UserError("Durum seçin");
     const card = await cardFields(fd, p.id);
-    let released = 0;
+    let released = 0, stockLeft = false;
     await db.$transaction(async (tx) => {
-      await tx.project.update({ where: { id: p.id }, data: { name, startDate, endDate, status: status as never, description: optStr(fd, "description"), managerId: card.managerId, contractAmount: card.contractAmount, ...(card.code ? { code: card.code } : {}) } });
+      const up = await tx.project.update({ where: { id: p.id }, data: { name, startDate, endDate, status: status as never, description: optStr(fd, "description"), managerId: card.managerId, contractAmount: card.contractAmount, ...(card.code ? { code: card.code } : {}) } });
       if (status !== "DEVAM") released = await releaseReservations(tx, p.id);
+      // proje deposu: devam eden projede açık; kapanınca boşsa listelerden kalkar
+      const whId = await ensureProjectWarehouse(tx, up);
+      if (status !== "DEVAM" && !(await closeProjectWarehouseIfEmpty(tx, p.id))) stockLeft = !!(await tx.stockLevel.findFirst({ where: { warehouseId: whId, NOT: { quantity: 0 } }, select: { id: true } }));
       await syncCari(tx, "Project", p.id);
     });
     const changes = [
@@ -104,8 +111,12 @@ export async function updateProject(fd: FormData) {
       ...((p.managerId ?? null) !== card.managerId ? [{ field: "managerId", label: "Sorumlu", before: p.managerId ?? "", after: card.managerId ?? "" }] : []),
     ];
     await audit(me, "UPDATE", "Project", { entityId: p.id, label: `Proje: ${name}`, customerId: p.customerId, changes });
-    return released;
-  }).then((released) => (released ? `Kaydedildi; projeye ayrılan ${released} stok kaydı serbest bırakıldı` : "Kaydedildi"));
+    return { released, stockLeft };
+  }).then(({ released, stockLeft }) => [
+    "Kaydedildi",
+    released ? `projeye ayrılan ${released} stok kaydı serbest bırakıldı` : "",
+    stockLeft ? "proje deposunda mal kaldı; Proje deposu bölümünden kullanıldı sayın ya da depoya geri gönderin" : "",
+  ].filter(Boolean).join("; "));
   return done(msg);
 }
 
@@ -116,8 +127,11 @@ export async function deleteProject(fd: FormData) {
     if (!p) throw new UserError("Proje bulunamadı");
     if (p._count.ledgerAllocations) throw new UserError(`Bu projeye ${p._count.ledgerAllocations} gider dağıtılmış; önce Gelir / gider kaleminden dağıtımı değiştirin`);
     if (p._count.items || p._count.collections || p._count.progressBills) throw new UserError("Kalemi, tahsilatı ya da hakedişi olan proje silinmez; önce onları silin");
+    const wh = await db.warehouse.findUnique({ where: { projectId: p.id }, select: { id: true, _count: { select: { movements: true } } } });
+    if (wh?._count.movements) throw new UserError("Proje deposunda stok hareketi var; proje silinmez, durumunu İptal yapın");
     await db.$transaction(async (tx) => {
       await releaseReservations(tx, p.id);
+      if (wh) { await tx.stockLevel.deleteMany({ where: { warehouseId: wh.id } }); await tx.productLocation.deleteMany({ where: { warehouseId: wh.id } }); await tx.warehouse.delete({ where: { id: wh.id } }); }
       await tx.project.delete({ where: { id: p.id } });
       await syncCari(tx, "Project", p.id);
     });
@@ -150,9 +164,17 @@ export async function addProjectItem(fd: FormData) {
       if (!prod) throw new UserError("Ürün seçin");
       const wh = await db.warehouse.findUnique({ where: { id: str(fd, "warehouseId") } });
       if (!wh) throw new UserError("Hangi depodan düşeceğini seçin");
+      // [MÜŞTERİ proje deposu] başka projenin deposundan düşülmez; kendi deposunda olandan fazlası kullanılmaz
+      if (wh.type === "PROJE" && wh.projectId !== p.id) throw new UserError(`${wh.name} başka bir projenin deposu`);
+      if (wh.projectId === p.id) {
+        const have = n((await db.stockLevel.aggregate({ where: { warehouseId: wh.id, productId: prod.id, owner: "FIRMA" }, _sum: { quantity: true } }))._sum.quantity);
+        if (qty > have + 0.0005) throw new UserError(`Proje deposunda ${prod.name} ${have.toLocaleString("tr-TR")} var; önce projeye stok aktarın ya da başka depo seçin`);
+      }
       const price = kind === "PRODUCT_SALE" ? (str(fd, "unitPrice") ? num(fd, "unitPrice") : n(prod.salePrice ?? 0)) : 0;
       if (price < 0) throw new UserError("Fiyat eksi olamaz");
-      data = { projectId: p.id, kind: kind as ProjectItemType, productId: prod.id, warehouseId: wh.id, title: prod.name, quantity: qty, unitPrice: r2(price), unitCost: n(prod.purchasePrice ?? 0), date, note, createdById: me.id };
+      // gider: o tarihe kadarki ortalama alış maliyeti (KDV hariç), yoksa kartındaki alış fiyatı
+      const unitCost = await projectUnitCost(db, prod.id, date, prod.purchasePrice);
+      data = { projectId: p.id, kind: kind as ProjectItemType, productId: prod.id, warehouseId: wh.id, title: prod.name, quantity: qty, unitPrice: r2(price), unitCost, date, note, createdById: me.id };
     } else {
       const title = str(fd, "title");
       const amount = num(fd, "unitPrice");
@@ -424,4 +446,110 @@ export async function deleteProgressBill(fd: FormData) {
     await audit(me, "DELETE", "ProjectProgressBill", { entityId: b.id, label: `Proje: ${b.project.name} · hakediş ${b.billNo}`, customerId: b.project.customerId });
   });
   return done("Hakediş silindi");
+}
+
+// ───────── [MÜŞTERİ proje deposu] projeye stok aktarma, geri gönderme, kalanı kullanıldı sayma, hedef kâr oranı ─────────
+
+/** Depodan proje deposuna transfer (Wolvox Depo Transferi): projeye ayrılan mal fiziken projeye geçer, başka işte kullanılmaz. */
+export async function transferToProject(fd: FormData) {
+  const me = await requirePerm("projects.manage");
+  const msg = await attempt(async () => {
+    const p = await db.project.findUnique({ where: { id: str(fd, "projectId") } });
+    if (!p) throw new UserError("Proje bulunamadı");
+    if (p.status !== "DEVAM") throw new UserError("Kapanmış projeye stok aktarılmaz; önce durumu Devam ediyor yapın");
+    const q = num(fd, "quantity");
+    if (!(q > 0)) throw new UserError("Miktar sıfırdan büyük olmalı");
+    const prod = await db.product.findFirst({ where: { id: str(fd, "productId"), deletedAt: null } });
+    if (!prod) throw new UserError("Ürün seçin");
+    await assertQty(db, prod.id, q, prod.name);
+    const from = await db.warehouse.findFirst({ where: { id: str(fd, "fromWarehouseId"), isActive: true } });
+    if (!from) throw new UserError("Hangi depodan aktarılacağını seçin");
+    if (from.type === "PROJE") throw new UserError("Proje deposundan başka projeye doğrudan aktarılmaz; önce ana depoya geri gönderin");
+    const codes = parseCodes(str(fd, "serials"));
+    if (!prod.trackMode && codes.length) throw new UserError("Bu ürün seri / lot ile izlenmiyor; numaraları silin");
+    const have = n((await db.stockLevel.aggregate({ where: { warehouseId: from.id, productId: prod.id, owner: "FIRMA" }, _sum: { quantity: true } }))._sum.quantity);
+    if (q > have + 0.0005) throw new UserError(`${from.name} içinde ${prod.name} ${have.toLocaleString("tr-TR")} var`);
+    await db.$transaction(async (tx) => {
+      const to = await ensureProjectWarehouse(tx, p);
+      const note = optStr(fd, "note");
+      const a = await applyStock(tx, { productId: prod.id, warehouseId: from.id, quantity: -q, kind: "TRANSFER", refType: "ProjectTransfer", refId: p.id, note: note ?? `Projeye aktarıldı → ${p.code ?? p.name}`, userId: me.id });
+      const b = await applyStock(tx, { productId: prod.id, warehouseId: to, quantity: q, kind: "TRANSFER", refType: "ProjectTransfer", refId: p.id, note: note ?? `Projeye aktarıldı ← ${from.name}`, userId: me.id });
+      if (prod.trackMode) await moveSerials(tx, { productId: prod.id, trackMode: prod.trackMode, codes, qty: q, from: { warehouseId: from.id, movementId: a }, to: { warehouseId: to, movementId: b } });
+    });
+    await audit(me, "UPDATE", "Project", { entityId: p.id, label: `Proje: ${p.name} · ${prod.name} × ${q} proje deposuna aktarıldı (${from.name})`, customerId: p.customerId });
+    return `${prod.name} × ${q.toLocaleString("tr-TR")} proje deposuna aktarıldı`;
+  });
+  return done(msg);
+}
+
+/** Proje deposundan bir depoya geri gönderme (kullanılmayan mal). */
+export async function returnFromProject(fd: FormData) {
+  const me = await requirePerm("projects.manage");
+  const msg = await attempt(async () => {
+    const p = await db.project.findUnique({ where: { id: str(fd, "projectId") } });
+    if (!p) throw new UserError("Proje bulunamadı");
+    const wh = await db.warehouse.findUnique({ where: { projectId: p.id } });
+    if (!wh) throw new UserError("Projenin deposu yok");
+    const q = num(fd, "quantity");
+    if (!(q > 0)) throw new UserError("Miktar sıfırdan büyük olmalı");
+    const prod = await db.product.findFirst({ where: { id: str(fd, "productId") } });
+    if (!prod) throw new UserError("Ürün seçin");
+    const to = await db.warehouse.findFirst({ where: { id: str(fd, "toWarehouseId"), isActive: true } });
+    if (!to || to.type === "PROJE") throw new UserError("Geri gönderilecek depoyu seçin");
+    const have = n((await db.stockLevel.aggregate({ where: { warehouseId: wh.id, productId: prod.id, owner: "FIRMA" }, _sum: { quantity: true } }))._sum.quantity);
+    if (q > have + 0.0005) throw new UserError(`Proje deposunda ${prod.name} ${have.toLocaleString("tr-TR")} var`);
+    const codes = parseCodes(str(fd, "serials"));
+    if (!prod.trackMode && codes.length) throw new UserError("Bu ürün seri / lot ile izlenmiyor; numaraları silin");
+    await db.$transaction(async (tx) => {
+      const a = await applyStock(tx, { productId: prod.id, warehouseId: wh.id, quantity: -q, kind: "TRANSFER", refType: "ProjectTransfer", refId: p.id, note: `Projeden geri gönderildi → ${to.name}`, userId: me.id });
+      const b = await applyStock(tx, { productId: prod.id, warehouseId: to.id, quantity: q, kind: "TRANSFER", refType: "ProjectTransfer", refId: p.id, note: `Projeden geri geldi ← ${p.code ?? p.name}`, userId: me.id });
+      if (prod.trackMode) await moveSerials(tx, { productId: prod.id, trackMode: prod.trackMode, codes, qty: q, from: { warehouseId: wh.id, movementId: a }, to: { warehouseId: to.id, movementId: b } });
+      await closeProjectWarehouseIfEmpty(tx, p.id);
+    });
+    await audit(me, "UPDATE", "Project", { entityId: p.id, label: `Proje: ${p.name} · ${prod.name} × ${q} ${to.name} deposuna geri gönderildi`, customerId: p.customerId });
+    return `${prod.name} × ${q.toLocaleString("tr-TR")} geri gönderildi (${to.name})`;
+  });
+  return done(msg);
+}
+
+/** Proje deposunda kalanın tamamı projede kullanıldı sayılır: her ürün için ortalama maliyetle "Projede kullanılan ürün" kalemi yazılır.
+ *  Proje kapandıktan sonra da yapılabilir (kapanışta depoyu boşaltmak için). */
+export async function consumeProjectStock(fd: FormData) {
+  const me = await requirePerm("projects.manage");
+  const msg = await attempt(async () => {
+    const p = await db.project.findUnique({ where: { id: str(fd, "projectId") } });
+    if (!p) throw new UserError("Proje bulunamadı");
+    if (p.status === "IPTAL") throw new UserError("İptal edilen projede kalan mal kullanıldı sayılmaz; depoya geri gönderin");
+    const wh = await db.warehouse.findUnique({ where: { projectId: p.id }, select: { id: true } });
+    const rows = (await projectStock(db, wh?.id)).filter((r) => r.qty > 0);
+    if (!wh || !rows.length) throw new UserError("Proje deposunda mal yok");
+    const date = new Date();
+    await db.$transaction(async (tx) => {
+      for (const r of rows) {
+        const unitCost = await projectUnitCost(tx, r.productId, date, r.avg);
+        const it = await tx.projectItem.create({ data: { projectId: p.id, kind: "PRODUCT_USE", productId: r.productId, warehouseId: wh.id, title: r.name, quantity: r.qty, unitPrice: 0, unitCost, date, note: "Proje deposunda kalan, kullanıldı sayıldı", createdById: me.id } });
+        await applyStock(tx, { productId: r.productId, warehouseId: wh.id, quantity: -r.qty, kind: "OUT", refType: "ProjectItem", refId: it.id, note: `Proje: ${p.name} · kalan kullanıldı`, userId: me.id });
+      }
+      await closeProjectWarehouseIfEmpty(tx, p.id);
+      await syncCari(tx, "Project", p.id);
+    });
+    await audit(me, "UPDATE", "Project", { entityId: p.id, label: `Proje: ${p.name} · proje deposunda kalan ${rows.length} ürün kullanıldı sayıldı`, customerId: p.customerId });
+    return `${rows.length} ürün projede kullanıldı sayıldı`;
+  });
+  return done(msg);
+}
+
+/** Fiyat önerisi için hedef kâr oranı (% maliyetin üstüne). Boş bırakılırsa silinir. */
+export async function setTargetMargin(fd: FormData) {
+  const me = await requirePerm("projects.manage");
+  await attempt(async () => {
+    const p = await db.project.findUnique({ where: { id: str(fd, "projectId") } });
+    if (!p) throw new UserError("Proje bulunamadı");
+    const raw = str(fd, "targetMargin").replace(",", ".");
+    const v = raw ? Number(raw) : null;
+    if (v != null && !(v >= 0 && v <= 1000)) throw new UserError("Kâr oranı 0 ile 1000 arasında bir yüzde olmalı");
+    await db.project.update({ where: { id: p.id }, data: { targetMargin: v == null ? null : r2(v) } });
+    await audit(me, "UPDATE", "Project", { entityId: p.id, label: `Proje: ${p.name} · hedef kâr oranı ${v == null ? "silindi" : `%${r2(v)}`}`, customerId: p.customerId });
+  });
+  return done("Kâr oranı kaydedildi");
 }

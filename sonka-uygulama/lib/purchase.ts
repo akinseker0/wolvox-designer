@@ -98,6 +98,9 @@ export async function postPurchaseCore(tx: Tx, id: string, o: { userId: string |
   await applyPOInvoice(tx, lines, 1);
   if (sign && stocked.length) {
     if (!inv.warehouseId) throw new Error("Stoklu ürün için depo seçin");
+    // [MÜŞTERİ proje deposu] kapanmış projenin deposuna mal girilmez / çıkmaz
+    const pw = await tx.warehouse.findUnique({ where: { id: inv.warehouseId }, select: { type: true, name: true, project: { select: { status: true } } } });
+    if (pw?.type === "PROJE" && pw.project?.status !== "DEVAM") throw new Error(`${pw.name} kapanmış bir projenin deposu; taslakta başka depo seçin`);
     // Hareket satırla eşleşir (Wolvox BLFHKODU); birim maliyet = satırın indirimli KDV hariç tutarı / miktarı
     const rows = await tx.invoiceLine.findMany({ where: { invoiceId: id, productId: { not: null } }, select: { id: true, lineNo: true, productId: true, quantity: true, net: true, source: true }, orderBy: { lineNo: "asc" } });
     const modes = new Map((await tx.product.findMany({ where: { id: { in: rows.map((r) => r.productId!) } }, select: { id: true, trackMode: true } })).map((p) => [p.id, p.trackMode]));
