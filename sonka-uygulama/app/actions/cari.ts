@@ -38,7 +38,7 @@ async function fxInput(fd: FormData): Promise<{ currency: string; amount: number
   if (!(amount > 0)) throw new UserError(`${currency} tutarını yazın`);
   let rate = num(fd, "fxRate");
   if (!(rate > 0)) rate = (await rateOf(currency)) ?? 0;
-  if (!(rate > 0)) throw new UserError(`${currency} kuru yok; kuru yazın ya da Ürünler > Döviz kurları'ndan alın`);
+  if (!(rate > 0)) throw new UserError(`${currency} kuru yok; kuru yazın ya da Stok > Dolar kuru sayfasından alın`);
   return { currency, amount, rate, tl: r2(amount * rate) };
 }
 

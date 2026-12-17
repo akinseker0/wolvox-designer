@@ -7,6 +7,8 @@ import { audit } from "@/lib/audit";
 import { n, normPhone, num, optStr, parseDate, str, tl } from "@/lib/format";
 import { cashMove } from "@/lib/ledger";
 import { monthBounds, monthKey, validMonth } from "@/lib/finance";
+import { BLOOD_TYPES, EDUCATION_LEVELS, EMPLOYMENT_TYPES, tcValid } from "@/lib/hrLabels";
+import { removeUpload, saveUpload } from "@/lib/upload";
 import { balances, fullName, LEAVE_TYPES, MOVE_TYPES, salaryAt, leaveStatus, trYear, workDays } from "@/lib/hr";
 
 type Tx = Prisma.TransactionClient;
@@ -24,6 +26,8 @@ async function source(tx: Tx, v: string): Promise<{ cashboxId?: string; bankAcco
   }
   throw new UserError("Kasa veya banka seçin");
 }
+
+const pick = (v: string | null, allowed: string[]) => (v && allowed.includes(v) ? v : null);
 
 function cleanIban(v: string | null) {
   if (!v) return null;
@@ -61,6 +65,8 @@ export async function saveEmployee(fd: FormData) {
       phone: normPhone(optStr(fd, "phone")) ?? optStr(fd, "phone"), mobile: normPhone(optStr(fd, "mobile")) ?? optStr(fd, "mobile"), email: mail,
       address: optStr(fd, "address")?.slice(0, 300) ?? null, emergencyName: optStr(fd, "emergencyName")?.slice(0, 80) ?? null,
       emergencyPhone: normPhone(optStr(fd, "emergencyPhone")) ?? optStr(fd, "emergencyPhone"), startDate, endDate,
+      employmentType: pick(optStr(fd, "employmentType"), Object.keys(EMPLOYMENT_TYPES)), educationLevel: pick(optStr(fd, "educationLevel"), Object.keys(EDUCATION_LEVELS)),
+      driverLicense: optStr(fd, "driverLicense")?.slice(0, 20) ?? null,
       annualLeaveDays: leave, leaveCarryOver: carry, note: optStr(fd, "note")?.slice(0, 500) ?? null,
       active: id ? fd.get("active") === "on" && !endDate : !endDate,
     };
@@ -68,7 +74,13 @@ export async function saveEmployee(fd: FormData) {
     const before = id ? await db.employee.findUnique({ where: { id }, select: { bankName: true, iban: true } }) : null;
     if (id && !before) throw new UserError("Personel bulunamadı");
     const bank = can(me, "hr.salary") ? { bankName: optStr(fd, "bankName")?.slice(0, 80) ?? null, iban: cleanIban(optStr(fd, "iban")) } : { bankName: before?.bankName ?? null, iban: before?.iban ?? null };
-    const e = id ? await db.employee.update({ where: { id }, data: { ...data, ...bank } }) : await db.employee.create({ data: { ...data, ...bank } });
+    // Kimlik ve özlük bilgileri (T.C. no, doğum, SGK, kan grubu) yalnız hr.manage ile; bu işlem zaten hr.manage ister
+    const tcNo = optStr(fd, "tcNo")?.replace(/\s+/g, "") ?? null;
+    if (tcNo && !tcValid(tcNo)) throw new UserError("T.C. kimlik numarası geçersiz");
+    const birthDate = parseDate(str(fd, "birthDate"));
+    if (birthDate && (birthDate > new Date() || birthDate.getFullYear() < 1920)) throw new UserError("Doğum tarihini kontrol edin");
+    const ident = { tcNo, birthDate, birthPlace: optStr(fd, "birthPlace")?.slice(0, 60) ?? null, sgkNo: optStr(fd, "sgkNo")?.slice(0, 30) ?? null, bloodType: pick(optStr(fd, "bloodType"), BLOOD_TYPES) };
+    const e = id ? await db.employee.update({ where: { id }, data: { ...data, ...ident, ...bank } }) : await db.employee.create({ data: { ...data, ...ident, ...bank } });
     const mask = (v: string | null | undefined) => (v ? `…${v.slice(-4)}` : "boş");
     const changes = (before?.iban ?? null) !== bank.iban || (before?.bankName ?? null) !== bank.bankName
       ? [{ field: "iban", label: "Banka / IBAN", before: `${before?.bankName ?? ""} ${mask(before?.iban)}`.trim(), after: `${bank.bankName ?? ""} ${mask(bank.iban)}`.trim() }] : [];
@@ -76,6 +88,25 @@ export async function saveEmployee(fd: FormData) {
     return e.id;
   });
   return done("Kaydedildi", `/personel/${saved}`);
+}
+
+/** Personel fotoğrafı: yükle ya da kaldır (remove=1). Görme: personel görme yetkisi; değiştirme: hr.manage. */
+export async function setEmployeePhoto(fd: FormData) {
+  const me = await requirePerm("hr.manage");
+  const e = await db.employee.findUnique({ where: { id: str(fd, "id") } });
+  if (!e) return fail("Personel bulunamadı");
+  if (fd.get("remove") === "1") {
+    if (e.photoUrl) await removeUpload(e.photoUrl);
+    await db.employee.update({ where: { id: e.id }, data: { photoUrl: null } });
+    await audit(me, "UPDATE", "Employee", { entityId: e.id, label: `${fullName(e)} · fotoğraf kaldırıldı` });
+    return done("Fotoğraf kaldırıldı");
+  }
+  let url: string;
+  try { url = await saveUpload(fd.get("file") as File, "personel-foto"); } catch (x) { return fail((x as Error).message); }
+  if (e.photoUrl) await removeUpload(e.photoUrl);
+  await db.employee.update({ where: { id: e.id }, data: { photoUrl: url } });
+  await audit(me, "UPDATE", "Employee", { entityId: e.id, label: `${fullName(e)} · fotoğraf` });
+  return done("Fotoğraf eklendi");
 }
 
 export async function deleteEmployee(fd: FormData) {

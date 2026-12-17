@@ -1,4 +1,4 @@
-// Müşterinin istemediği modüller (2026-12-16 revizesi): cihaz kiralama, santral, partner firmalar.
+// Müşterinin istemediği modüller (2026-12-16 revizesi): cihaz kiralama, santral, partner firmalar; 2026-12-17: banka ve sanal POS bağlantıları.
 // Kapalı modülün menüsü, sayfaları (middleware yönlendirir), yetkileri ve ekranlardaki bağlantıları gizlenir.
 // Veritabanı tabloları ve eski kayıtlar yerinde kalır; modülü geri açmak için ilgili değeri true yapmak yeterli.
 export const FEATURES = {
@@ -8,6 +8,9 @@ export const FEATURES = {
   santral: false,
   /** Partner firmalar: partner müşterileri, partner kasası ve deposu, partner ekranı (/ortak), partner ekstresi */
   partner: false,
+  /** Banka ve sanal POS bağlantıları (2026-12-17 revizesi): online tahsilat (Ödeal, PayTR, iyzico), ödeme linki,
+   *  portalda "Kartla öde", Ödeal POS e-Fatura. Kapalıyken banka hareketleri ve dekontlar elle girilir (kasa / banka fişi, ekstre aktarımı). */
+  sanalPos: false,
 } as const;
 
 export type Feature = keyof typeof FEATURES;
@@ -23,6 +26,10 @@ const OFF_ROUTES: [Feature, RegExp][] = [
   ["partner", /^\/finans\/partner-ozet(\/|$)/],
   ["partner", /^\/ortak(\/|$)/],
   ["partner", /^\/partner-ekstre(\/|$)/],
+  ["sanalPos", /^\/odeme(\/|$)/],
+  ["sanalPos", /^\/api\/odeme(\/|$)/],
+  ["sanalPos", /^\/api\/odeal(\/|$)/],
+  ["sanalPos", /^\/finans\/odeme-linki(\/|$)/],
 ];
 
 /** Yol kapalı bir modüle mi ait */
@@ -35,6 +42,7 @@ const OFF_PERMS: [Feature, RegExp][] = [
   ["kiralama", /^rentals\./],
   ["santral", /^pbx\./],
   ["partner", /^partners\./],
+  ["sanalPos", /^finance\.payLink$/],
 ];
 export function permOff(key: string): boolean {
   return OFF_PERMS.some(([f, r]) => !FEATURES[f] && r.test(key));

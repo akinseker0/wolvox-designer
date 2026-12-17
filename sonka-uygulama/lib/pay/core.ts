@@ -24,6 +24,7 @@ export const PAY_STATUS: Record<string, string> = { PENDING: "Bekliyor", PAID: "
 const r2 = (x: number) => Math.round(x * 100) / 100;
 
 export async function enabledProviders() {
+  if (!FEATURES.sanalPos) return [];
   const rows = await db.integrationSetting.findMany({ where: { key: { in: Object.values(PROVIDER_KEY) }, enabled: true } });
   return (Object.keys(PROVIDER_KEY) as PaymentProvider[])
     .map((p) => ({ provider: p, row: rows.find((r) => r.key === PROVIDER_KEY[p]) }))
@@ -69,6 +70,7 @@ export const scopeTotal = (items: ScopeItem[]) => r2(items.reduce((s, i) => s + 
 
 /** Ödeme linki oluşturur (personel ekranı ya da müşteri portalı). Tutar o anki alacaktır. */
 export async function createLink(a: { customerId: string; workOrderId?: string | null; provider?: PaymentProvider | null; createdById?: string | null }): Promise<PaymentLink> {
+  if (!FEATURES.sanalPos) throw new UserError("Online tahsilat kullanılmıyor; tahsilatı elle girin");
   const customer = await db.customer.findUnique({ where: { id: a.customerId }, select: { id: true, partnerId: true } });
   if (!customer) throw new UserError("Müşteri bulunamadı");
   if (FEATURES.partner && customer.partnerId) throw new UserError("Partner müşterilerinde ödeme linki yok; kalanı partner tahsil eder");

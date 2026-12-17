@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requirePerm, can } from "@/lib/auth";
 import { PageHead } from "@/components/ui";
-import { routeOff } from "@/lib/features";
+import { FEATURES, routeOff } from "@/lib/features";
 
 const ITEMS: [string, string, string, string[]][] = [
   ["/ayarlar/genel", "Genel ayarlar", "Firma adı, logo, telefonlar, adres, teklif bilgileri, giriş güvenliği", ["settings.general", "users.manage"]],
@@ -13,7 +13,7 @@ const ITEMS: [string, string, string, string[]][] = [
   ["/ayarlar/roller", "Roller ve yetkiler", "Rol başına yetkiler ve yetki tablosu", ["roles.manage"]],
   ["/ayarlar/menu", "Menü düzeni", "Sol menünün sırası, adları, favoriler ve gizlenenler", ["roles.manage"]],
   ["/ayarlar/odeme", "Banka ve POS", "Banka hesapları ve POS cihazları", ["settings.bankPos"]],
-  ["/ayarlar/entegrasyonlar", "Entegrasyonlar", "SMS, e-Fatura, online tahsilat, e-posta, haritalar", ["settings.integrations"]],
+  ["/ayarlar/entegrasyonlar", "Entegrasyonlar", FEATURES.sanalPos ? "SMS, e-Fatura, online tahsilat, e-posta, haritalar" : "SMS, e-Fatura, e-posta, haritalar", ["settings.integrations"]],
   ["/ayarlar/partnerler", "Partner firmalar", "Partner ekle; kasa ve depo kendiliğinden açılır", ["partners.manage"]],
   ["/ayarlar/islem-gecmisi", "İşlem geçmişi", "Kim, ne zaman, neyi değiştirdi", ["audit.view"]],
   ["/ayarlar/yedekleme", "Yedekleme", "Yedek alma ve geri yükleme", ["backup.create", "backup.restore"]],

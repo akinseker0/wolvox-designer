@@ -78,7 +78,7 @@ export default async function PeriyodikBakim({ searchParams }: { searchParams: P
 
   return (
     <>
-      <PageHead title="Periyodik bakım" sub="Montaj, nakil ve periyodik bakım işlerinden ve bakım sözleşmelerinden sonra otomatik açılır. Yalnız kendi müşterilerimiz. Görüşme notunu müşteri sayfasındaki hatırlatmaya yazın.">
+      <PageHead title="Teknik servis ve bakım" sub="Montaj, nakil ve periyodik bakım işlerinden ve bakım sözleşmelerinden sonra otomatik açılır. Yalnız kendi müşterilerimiz. Görüşme notunu müşteri sayfasındaki hatırlatmaya yazın.">
         <Link className="btn" href="/periyodik-bakim/sozlesmeler">Bakım sözleşmeleri</Link>
         <Link className="btn" href="/musteriler/cihazlar?tur=filtre">Filtre değişimi</Link>
         {can(u, "maintenance.export") ? <a className="btn" href={`/periyodik-bakim/disa-aktar${exportQs ? "?" + exportQs : ""}`}>Excel&apos;e aktar</a> : null}

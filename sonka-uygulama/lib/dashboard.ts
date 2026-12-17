@@ -42,6 +42,8 @@ const OPEN_WO = ["CENTER", "ASSIGNED", "POSTPONED"] as const;
 /** Kutu anahtarı → iş emri süzgeci (sayım ve liste aynı süzgeci kullanır) */
 export function woWhere(key: string, p: DashPeriod): Prisma.WorkOrderWhereInput | null {
   const upToEnd: Prisma.WorkOrderWhereInput = { OR: [{ scheduledAt: null }, { scheduledAt: { lt: p.to } }] };
+  // "İş adedi": dönemde açılan işler (iptal edilenler hariç)
+  if (key === "is") return { status: { not: "CANCELLED" }, createdAt: { gte: p.from, lt: p.to } };
   if (key === "servis") return { status: { in: [...OPEN_WO] }, scheduledAt: { gte: p.from, lt: p.to } };
   if (key === "tamamlanan") return { status: { in: ["DONE", "COMPLETED"] }, doneAt: { gte: p.from, lt: p.to } };
   if (key === "bekleyen") return { status: { in: [...OPEN_WO] }, ...upToEnd };
@@ -51,8 +53,8 @@ export function woWhere(key: string, p: DashPeriod): Prisma.WorkOrderWhereInput 
 
 export async function dashCounts(p: DashPeriod, show: { money: boolean; cheque: boolean; jobs: boolean }) {
   const cnt = (k: string) => (show.jobs ? db.workOrder.count({ where: woWhere(k, p)! }) : Promise.resolve(0));
-  const [servis, tamamlanan, bekleyen, acil, items, cheques, paid] = await Promise.all([
-    cnt("servis"), cnt("tamamlanan"), cnt("bekleyen"), cnt("acil"),
+  const [is, servis, tamamlanan, bekleyen, acil, items, cheques, paid] = await Promise.all([
+    cnt("is"), cnt("servis"), cnt("tamamlanan"), cnt("bekleyen"), cnt("acil"),
     show.money ? openItems(db) : Promise.resolve([]),
     show.cheque ? db.cheque.findMany({ where: { status: { in: OPEN_STATUSES }, dueDate: { lt: p.to } }, select: { docType: true, amount: true, paidAmount: true } }) : Promise.resolve([]),
     show.money ? db.payment.aggregate({ _sum: { amount: true }, _count: true, where: { reversedAt: null, method: { not: "OPEN" }, createdAt: { gte: p.from, lt: p.to } } }) : Promise.resolve(null),
@@ -61,7 +63,7 @@ export async function dashCounts(p: DashPeriod, show: { money: boolean; cheque: 
   const sum = (l: typeof items) => Math.round(l.reduce((s, i) => s + i.open, 0) * 100) / 100;
   const inCh = cheques.filter((c) => !isOwn(c.docType)), outCh = cheques.filter((c) => isOwn(c.docType));
   return {
-    servis, tamamlanan, bekleyen, acil,
+    is, servis, tamamlanan, bekleyen, acil,
     alacak: { due: sum(due.filter((i) => i.open > 0)), all: sum(items.filter((i) => i.open > 0)), cnt: due.filter((i) => i.open > 0).length },
     borc: { due: -sum(due.filter((i) => i.open < 0)), all: -sum(items.filter((i) => i.open < 0)), cnt: due.filter((i) => i.open < 0).length },
     cek: { cnt: cheques.length, inSum: inCh.reduce((s, c) => s + remaining(c), 0), outSum: outCh.reduce((s, c) => s + remaining(c), 0) },

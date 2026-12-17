@@ -7,7 +7,7 @@ import { d, dt, n, qty, showPhone, tl, dayStart, dayEnd } from "@/lib/format";
 import { getSetting } from "@/lib/settings";
 import { technicians } from "@/lib/wo";
 import { PageHead, Card, Stat, Table, WoBadge, Empty, Badge } from "@/components/ui";
-import { Wrench, CircleCheck, HandCoins, Banknote, Wallet, FileText, CalendarClock, Siren } from "lucide-react";
+import { Wrench, CircleCheck, HandCoins, Banknote, Wallet, FileText, CalendarClock, Siren, ClipboardList } from "lucide-react";
 import { FEATURES } from "@/lib/features";
 import { DONEM, dashPeriod, dashCounts, woWhere, dashOpenItems, dashCheques, dashPayments } from "@/lib/dashboard";
 import { DOC_TYPE, STATUS, isOwn, remaining } from "@/lib/cheque";
@@ -112,7 +112,7 @@ async function TechHome({ u }: { u: CurrentUser }) {
 const PAY_LABEL: Record<string, string> = { CASH: "Nakit", CARD: "Kredi kartı", TRANSFER: "Havale / EFT", OTHER: "Diğer" };
 const LIST_TITLE: Record<string, string> = {
   alacak: "Vadesi gelen alacaklar", borc: "Vadesi gelen borçlar", cek: "Vadesi gelen çek / senet", tahsilat: "Tahsilatlar",
-  servis: "Yapılacak servisler", tamamlanan: "Tamamlanan servisler", bekleyen: "Bekleyen işler", acil: "Acil işler",
+  is: "Açılan işler", servis: "Yapılacak servisler", tamamlanan: "Tamamlanan servisler", bekleyen: "Bekleyen işler", acil: "Acil işler",
 };
 
 async function Operasyon({ u, grup: grupParam, liste, donem }: { u: CurrentUser; grup?: string; liste?: string; donem?: string }) {
@@ -134,7 +134,7 @@ async function Operasyon({ u, grup: grupParam, liste, donem }: { u: CurrentUser;
     db.cashbox.findMany({ select: { id: true, type: true, partnerId: true } }),
     db.workOrder.findMany({
       where: dashWo ? { ...gw, ...dashWo } : { ...gw, ...(liste && statusOf[liste] ? { status: { in: statusOf[liste] } } : {}) },
-      orderBy: dashWo ? (liste === "tamamlanan" ? [{ doneAt: "desc" }] : [{ priority: "asc" }, { scheduledAt: "asc" }]) : { createdAt: "desc" },
+      orderBy: dashWo ? (liste === "tamamlanan" ? [{ doneAt: "desc" }] : liste === "is" ? [{ createdAt: "desc" }] : [{ priority: "asc" }, { scheduledAt: "asc" }]) : { createdAt: "desc" },
       take: dashWo ? 100 : 15,
       include: { customer: true, service: true, address: true, technician: true, partner: true },
     }),
@@ -208,7 +208,7 @@ async function Operasyon({ u, grup: grupParam, liste, donem }: { u: CurrentUser;
     );
   }
 
-  const woTitle = dashWo ? `${LIST_TITLE[liste!]} · ${liste === "servis" || liste === "tamamlanan" ? p.label : `planlanan ${until} (tarihsizler dahil)`}` : "Son iş emirleri";
+  const woTitle = dashWo ? `${LIST_TITLE[liste!]} · ${liste === "servis" || liste === "tamamlanan" || liste === "is" ? p.label : `planlanan ${until} (tarihsizler dahil)`}` : "Son iş emirleri";
   return (
     <>
       <PageHead title="Operasyon Merkezi" sub={`Hoş geldiniz, ${u.name}`}>
@@ -233,6 +233,7 @@ async function Operasyon({ u, grup: grupParam, liste, donem }: { u: CurrentUser;
         {show.money ? <Stat color="orange" icon={<Wallet />} label={`Toplam borç · vadesi ${until} (tüm açık: ${tl(k.borc.all)})`} value={tl(k.borc.due)} href={q("borc")} /> : null}
         {show.cheque ? <Stat color="purple" icon={<FileText />} label={`Çek / senet · ${k.cek.cnt} evrak · ödenecek ${tl(k.cek.outSum)}`} value={tl(k.cek.inSum)} href={q("cek")} /> : null}
         {show.money ? <Stat color="green" icon={<Banknote />} label={`Tahsilat · ${k.tahsilat.cnt} işlem`} value={tl(k.tahsilat.sum)} href={q("tahsilat")} /> : null}
+        {show.jobs ? <Stat color="purple" icon={<ClipboardList />} label="İş adedi · açılan" value={k.is} href={q("is")} /> : null}
         {show.jobs ? <Stat color="blue" icon={<CalendarClock />} label="Yapılacak servis" value={k.servis} href={q("servis")} /> : null}
         {show.jobs ? <Stat color="aqua" icon={<CircleCheck />} label="Tamamlanan servis" value={k.tamamlanan} href={q("tamamlanan")} /> : null}
         {show.jobs ? <Stat color="yellow" icon={<Wrench />} label="Bekleyen işler" value={k.bekleyen} href={q("bekleyen")} /> : null}
@@ -269,7 +270,7 @@ async function Operasyon({ u, grup: grupParam, liste, donem }: { u: CurrentUser;
       {can(u, "ceksenet.view", "ceksenet.manage") ? <ChequeDueCard /> : null}
       {can(u, "finance.allCash") ? <CardDueCard /> : null}
       <div className="grid g2">
-        <Card title="Periyodik bakım · 1 ay içinde" right={<Link className="btn sm" href="/periyodik-bakim">Tümü</Link>}>
+        <Card title="Teknik servis ve bakım · 1 ay içinde" right={<Link className="btn sm" href="/periyodik-bakim">Tümü</Link>}>
           {reminders.length === 0 ? <Empty>Bir ay içinde bakımı gelen müşteri yok.</Empty> : (
             <Table head={["Tarih", "Ad Soyad", "Telefon", "İl", "İlçe", ...(groupCol ? ["Grup"] : []), "Açıklama", "Son işlem"]}>
               {reminders.map((r) => { const a = r.address ?? r.customer.addresses[0]; return <tr key={r.id}><td>{d(r.dueDate)}</td><td><Link href={`/musteriler/${r.customerId}`}>{r.customer.name}</Link></td><td>{showPhone(r.customer.phone)}</td><td>{a?.city ?? "—"}</td><td>{a?.district ?? "—"}</td>{groupCol ? <td>{r.customer.partner?.name ?? company}</td> : null}<td className="small">{r.note ?? ""}</td><td>{r.customer.workOrders[0]?.service.name ?? "—"}</td></tr>; })}
