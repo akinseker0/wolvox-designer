@@ -200,6 +200,39 @@ export async function deleteEarning(fd: FormData) {
   return done("Hakediş silindi");
 }
 
+// [MÜŞTERİ REVİZE 2026-12-17] Satış faturasına elle hakediş: personel + tutar. O kişinin hakedişlerinde "Satış primi" olarak
+// bekler, ödemesi Hakedişler sayfasından yapılır. Taslak silinince / fatura iptal edilince bekleyen hakediş de silinir.
+export async function addInvoiceEarning(fd: FormData) {
+  const me = await requirePerm("earnings.pay");
+  const invoiceId = str(fd, "invoiceId"), userId = str(fd, "userId");
+  const amount = r2(num(fd, "amount"));
+  await attempt(async () => {
+    if (!userId) throw new UserError("Personel seçin");
+    if (!(amount > 0)) throw new UserError("Tutar girin");
+    const inv = await db.invoice.findUnique({ where: { id: invoiceId }, select: { id: true, status: true, docType: true, direction: true, invoiceNo: true, buyerName: true, customerId: true } });
+    if (!inv || inv.docType || inv.direction !== "GIDEN" || !["DRAFT", "SENT"].includes(inv.status)) throw new UserError("Hakediş yalnız taslak ya da kesilmiş satış faturasına eklenir");
+    const u = await db.user.findFirst({ where: { id: userId, isActive: true }, select: { id: true, name: true } });
+    if (!u) throw new UserError("Personel bulunamadı");
+    const note = optStr(fd, "note")?.slice(0, 200) ?? `Fatura ${inv.invoiceNo ?? "taslağı"} · ${inv.buyerName ?? ""}`.trim();
+    const e = await db.earning.create({ data: { type: "SATIS_PRIMI", userId: u.id, invoiceId: inv.id, amount, note } });
+    await audit(me, "CREATE", "Earning", { entityId: e.id, label: `Faturaya hakediş · ${u.name} · ${tl(amount)}`, customerId: inv.customerId });
+  });
+  return done("Hakediş eklendi");
+}
+
+export async function removeInvoiceEarning(fd: FormData) {
+  const me = await requirePerm("earnings.pay");
+  const id = str(fd, "id");
+  await attempt(async () => {
+    const e = await db.earning.findUnique({ where: { id }, include: { user: { select: { name: true } } } });
+    if (!e?.invoiceId) throw new UserError("Hakediş bulunamadı");
+    if (e.status !== "PENDING") throw new UserError("Ödenmiş hakediş silinmez; önce Hakedişler sayfasından ödemeyi geri alın");
+    await db.earning.delete({ where: { id } });
+    await audit(me, "DELETE", "Earning", { entityId: id, label: `Faturadan hakediş silindi · ${e.user?.name ?? ""} · ${tl(e.amount)}` });
+  });
+  return done("Hakediş silindi");
+}
+
 // ─────────────── Gelir / gider ───────────────
 
 async function settleLedger(tx: Tx, item: { id: string; kind: string; title: string; amount: unknown; costCenterId?: string | null; projectId?: string | null; branchId?: string | null; staffUserId?: string | null }, src: string, userId: string) {

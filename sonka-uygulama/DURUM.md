@@ -40,6 +40,8 @@ entegrasyon veya bazı işlemler henüz bağlı değil · **Yok** = henüz yazı
 - **Ana sayfa "İş adedi"** kutusu: seçili dönemde açılan, iptal edilmemiş iş emri sayısı; tıklanınca liste.
 - **Personel kartı:** fotoğraf (jpg/png/webp, yalnız personel yetkisi olanlar görür, önbelleğe alınmaz), çalışma şekli, öğrenim durumu, ehliyet sınıfı, kıdem (işe başlangıçtan hesaplanır); T.C. kimlik no (geçerlilik denetimi), doğum tarihi ve yeri, SGK sicil no, kan grubu. Kimlik ve özlük alanlarını yalnız "personel yönetimi" yetkisi olanlar görür ve düzenler. Şema değişikliği yalnız sütun ekleme (`0034_personel-kart.sql`).
 
+- **Satış faturasına elle hakediş:** fatura sayfasında "Personel hakedişi" kutusu (hakediş ödeme yetkisi gerekir): personel + tutar + açıklama. Kayıt o kişinin Hakedişler listesinde "Satış primi" olarak bekler, fatura bağlantısıyla görünür; ödemesi Hakedişler'den yapılır. Taslak silinir ya da fatura iptal edilirse bekleyen hakediş silinir, ödenmiş olan kalır. Şema: `Earning.invoiceId` (`0035_fatura-hakedis.sql`, yalnız sütun + dizin).
+
 ## Kaldırılan bölümler (müşteri isteği, 2026-12-16)
 
 Cihaz kiralama, santral ve partner firmalar `lib/features.ts` anahtarlarıyla kapatıldı: menü, sekme, yetki listesi, ekranlardaki alanlar ve sütunlar gizli; adreslerine gidilirse ana sayfaya döner (API 404). Kod ve veritabanı tabloları yerinde duruyor, anahtar `true` yapılınca geri gelir. SMS (müşteri portalı doğrulama kodu, otomatik SMS) santralden ayrılıp kendi "SMS" menüsüne taşındı; adresler `/santral/sms/...` olarak kaldı. Eski partner kayıtları kendi işimiz gibi görünür; grup kapsamlı fiyat listesi düzenlenince kapsamı düşer. Cihaz takibinde "Önümüzdeki dönem" seçeneklerine 1 yıl ve 2 yıl, garanti süresine 1/2/3 yıl hazır seçenekleri eklendi.

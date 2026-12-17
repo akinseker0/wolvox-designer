@@ -179,7 +179,8 @@ export async function deleteInvoiceDraft(fd: FormData) {
   await attempt(async () => {
     const inv = await db.invoice.findUnique({ where: { id: str(fd, "id") } });
     if (!inv || inv.status !== "DRAFT") throw new UserError("Yalnız taslak silinir");
-    await db.invoice.delete({ where: { id: inv.id } });
+    if (await db.earning.findFirst({ where: { invoiceId: inv.id, status: "PAID" }, select: { id: true } })) throw new UserError("Bu taslağa eklenmiş hakedişlerden ödenmiş olan var; önce ödemeyi geri alın");
+    await db.$transaction([db.earning.deleteMany({ where: { invoiceId: inv.id, status: "PENDING" } }), db.invoice.delete({ where: { id: inv.id } })]);
     await audit(me, "DELETE", "Invoice", { entityId: inv.id, label: `Taslak fatura · ${inv.buyerName ?? ""}`, customerId: inv.customerId });
   });
   return done("Taslak silindi", "/fatura/taslaklar");
@@ -310,6 +311,8 @@ export async function cancelInvoice(fd: FormData) {
       if (inv.status === "SENT") await applyWaybillInvoice(tx, asLines(inv.lines), -1, me.id);
       await reverseInvoiceStock(tx, inv.id, inv.invoiceNo, me.id);
       await syncCari(tx, "Invoice", inv.id);
+      // elle eklenen bekleyen hakedişler faturayla düşer; ödenmiş olan kalır (Hakedişler sayfasından geri alınır)
+      await tx.earning.deleteMany({ where: { invoiceId: inv.id, status: "PENDING" } });
     });
     await audit(me, "UPDATE", "Invoice", { entityId: inv.id, label: `Fatura iptal · ${inv.invoiceNo ?? ""}`, customerId: inv.customerId });
   });

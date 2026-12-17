@@ -19,6 +19,7 @@ import { docShareToken, SEND_STATUS } from "@/lib/docSend";
 import { appBaseUrl } from "@/lib/pay/core";
 import { logInvoiceWhatsApp } from "@/app/actions/invoices";
 import { getSetting } from "@/lib/settings";
+import { addInvoiceEarning, removeInvoiceEarning } from "@/app/actions/finance";
 
 export default async function FaturaDetay({ params }: { params: Promise<{ id: string }> }) {
   const me = await requirePerm("invoice.view", "invoice.draft", "invoice.issue");
@@ -45,6 +46,13 @@ export default async function FaturaDetay({ params }: { params: Promise<{ id: st
   const sales = saleIds.length ? await db.sale.findMany({ where: { id: { in: saleIds } }, select: { id: true, saleNo: true } }) : [];
   const returns = inv.type !== "IADE" ? await db.invoice.findMany({ where: { refInvoiceId: inv.id, type: "IADE", status: { not: "CANCELLED" } }, select: { id: true, invoiceNo: true, status: true, totals: true }, orderBy: { createdAt: "asc" } }) : [];
   const draft = inv.status === "DRAFT";
+  // [MÜŞTERİ REVİZE 2026-12-17] satış faturasına elle personel hakedişi
+  const seeEarn = inv.direction === "GIDEN" && can(me, "earnings.all", "earnings.pay");
+  const editEarn = seeEarn && can(me, "earnings.pay") && (inv.status === "DRAFT" || inv.status === "SENT");
+  const [earns, staff] = await Promise.all([
+    seeEarn ? db.earning.findMany({ where: { invoiceId: inv.id }, include: { user: { select: { name: true } } }, orderBy: { createdAt: "asc" } }) : [],
+    editEarn ? db.user.findMany({ where: { isActive: true }, select: { id: true, name: true }, orderBy: { name: "asc" } }) : [],
+  ]);
   const kind = draft ? (gib?.isTaxpayer ? "EFATURA" : "EARSIV") : inv.kind;
   const sentOut = inv.direction === "GIDEN" && !!inv.einvProvider && inv.einvProvider !== "SIMULASYON";
   const issue = can(me, "invoice.issue");
@@ -205,6 +213,31 @@ export default async function FaturaDetay({ params }: { params: Promise<{ id: st
               <p className="small muted">Bağlantı 30 gün geçerlidir; yalnız bu faturanın çıktısını gösterir.</p>
               <RevokeDocLinks kind="fatura" id={inv.id} />
               {shareLogs.length ? <div className="small">{shareLogs.map((l) => <div key={l.id}>{l.createdAt.toLocaleString("tr-TR", { timeZone: "Europe/Istanbul" })} · {l.to ?? "—"} · {SEND_STATUS[l.status] ?? l.status}</div>)}</div> : null}
+            </Card>
+          ) : null}
+          {seeEarn && (earns.length || editEarn) ? (
+            <Card title="Personel hakedişi">
+              {earns.length ? (
+                <div className="small" style={{ marginBottom: 8 }}>
+                  {earns.map((e) => (
+                    <div key={e.id} className="inline" style={{ justifyContent: "space-between", marginBottom: 4 }}>
+                      <span><b>{e.user?.name ?? "—"}</b> · {tl(e.amount)} · {e.status === "PAID" ? "ödendi" : "bekliyor"}{e.note ? <span className="muted"> · {e.note}</span> : null}</span>
+                      {editEarn && e.status === "PENDING" ? <form action={removeInvoiceEarning}><input type="hidden" name="id" value={e.id} /><Submit className="sm danger" confirm="Hakediş silinsin mi?">Sil</Submit></form> : null}
+                    </div>
+                  ))}
+                  <div>Toplam: <b>{tl(earns.reduce((a, e) => a + n(e.amount), 0))}</b> · <Link href="/finans/hakedisler">Hakedişler</Link></div>
+                </div>
+              ) : null}
+              {editEarn ? (
+                <form action={addInvoiceEarning} className="form-grid">
+                  <input type="hidden" name="invoiceId" value={inv.id} />
+                  <label className="f">Personel<select name="userId" required defaultValue=""><option value="" disabled>Seçin</option>{staff.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</select></label>
+                  <label className="f">Tutar (TL)<input name="amount" inputMode="decimal" required /></label>
+                  <label className="f wide">Açıklama<input name="note" maxLength={200} placeholder="Boş bırakılırsa fatura no ve alıcı yazılır" /></label>
+                  <div className="wide"><Submit>Hakediş ekle</Submit></div>
+                  <p className="small muted wide">Hakediş o kişinin Hakedişler listesinde bekler, ödemesi oradan yapılır. Taslak silinir ya da fatura iptal edilirse bekleyen hakediş de silinir.</p>
+                </form>
+              ) : null}
             </Card>
           ) : null}
           {inv.status === "CANCELLED" && inv.cancelledAt ? <p className="small muted">İptal: {fmtDate(inv.cancelledAt)}</p> : null}

@@ -23,5 +23,9 @@ export async function earningList(month: string, status: string | undefined, use
   const saleIds = [...new Set(rows.map((r) => r.saleId).filter((x): x is string => !!x))];
   const sales = saleIds.length ? await db.sale.findMany({ where: { id: { in: saleIds } }, select: { id: true, saleNo: true, customer: { select: { name: true } } } }) : [];
   const byId = new Map(sales.map((x) => [x.id, { id: x.id, saleNo: x.saleNo, customer: x.customer?.name ?? "Perakende müşteri" }]));
-  return rows.map((r) => ({ ...r, sale: r.saleId ? byId.get(r.saleId) ?? null : null }));
+  // Satış faturasına elle eklenen hakedişlerde fatura
+  const invIds = [...new Set(rows.map((r) => r.invoiceId).filter((x): x is string => !!x))];
+  const invs = invIds.length ? await db.invoice.findMany({ where: { id: { in: invIds } }, select: { id: true, invoiceNo: true, buyerName: true, status: true } }) : [];
+  const invById = new Map(invs.map((x) => [x.id, x]));
+  return rows.map((r) => ({ ...r, sale: r.saleId ? byId.get(r.saleId) ?? null : null, invoice: r.invoiceId ? invById.get(r.invoiceId) ?? null : null }));
 }
