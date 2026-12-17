@@ -237,6 +237,12 @@ Dönem İstanbul saatiyle bugünü içeren gün, hafta (Pazartesi–Pazar), ay y
 - Departmana bağlı başka iş yoktu (izin onayı, hakediş, görev ataması departman kullanmıyor).
 - **Denendi (tarayıcı):** personel listesi, yeni personel, izinler, rapor ve Excel, kılavuz, kart düzenleyip kaydetme; konsolda hata yok.
 
+### Tablolarda kolonlar ortalı (müşteri isteği, 2026-12-17)
+- Müşteri: "tüm gridleride kolonları ortala". Ekrandaki tüm tablolarda başlıklar ve hücreler (tutarlar, düğmeler, rozetler dahil) ortalı; tek kural `app/globals.css` içinde (`.main :is(th, td)`).
+- Basılan belgeler (fatura ve teklif PDF'i, servis formu, satış fişi: `.qpdf`, `.sf`, `.fis`) ve Excel çıktıları değişmedi. Telefonda satır kartına dönen formlar (`table.stack`: fatura, alış faturası, satış satırları) ve yetki tablosu telefonda eski sola hizalı görünümünde.
+- Servis ve çek / senet takviminde gün başlıklarındaki sola hizalama kaldırıldı, hücrelerle aynı ortalı.
+- **Denendi (tarayıcı):** iş emirleri, müşteriler, alacaklar, bekleyenler, stok, ürünler, personel, satış faturası, takvim (bilgisayar), satış faturası ve iş emirleri (telefon), servis formu; konsolda hata yok.
+
 ### Fatura ve tahsilat akışı sadeleşti (müşteri onayı, 2026-12-17)
 - Muhasebe > **Bekleyenler** (`/finans/bekleyenler`), iki sekme: **Faturası kesilmeyenler** (eski "Fatura kesilecekler"; satırdan "Fatura kes" ya da taslağı varsa "Taslağı aç", "Faturalanmayacak", aynı müşterinin işlerini seçip tek fatura) ve **Tahsilatı bekleyenler** (kalanı olan işler ve satışlar; satırda "Parayı kim alacak" teknisyen seçimi ve "Tahsilat al").
 - "Fatura kesilecek işaretle" adımı ekrandan kalktı: tutarı olan her biten iş (`lib/finishWork.ts`) ve müşterisi seçili her mağaza satışı (`app/actions/sales.ts`) kendiliğinden Faturası kesilmeyenler'e düşer. Perakende satış ve tutarsız iş düşmez. Eski PENDING kayıtlar listede görünür; veri silinmedi. Bu değişiklikten önce bitmiş ve işaretlenmemiş işler listeye kendiliğinden girmez; iş sayfasındaki "Fatura kes" ile kesilebilir.
