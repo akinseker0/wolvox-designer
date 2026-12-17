@@ -66,7 +66,7 @@ export default async function ServisTakvimi({ searchParams }: { searchParams: Pr
         </div>
         <div style={{ overflowX: "auto" }}>
           <table style={{ width: "100%", borderCollapse: "separate", borderSpacing: 4, tableLayout: "fixed", minWidth: 700 }}>
-            <thead><tr>{DAYS.map((x) => <th key={x} className="small muted" style={{ textAlign: "left" }}>{x}</th>)}</tr></thead>
+            <thead><tr>{DAYS.map((x) => <th key={x} className="small muted">{x}</th>)}</tr></thead>
             <tbody>
               {weeks.map((w, i) => (
                 <tr key={i}>

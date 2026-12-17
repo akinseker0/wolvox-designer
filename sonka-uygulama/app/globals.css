@@ -216,6 +216,10 @@ tbody tr:hover td { background: var(--panel-2); }
 .app-shell tfoot td, .main tfoot td { background: var(--panel-2); border-top: 1px solid var(--line); border-bottom: 0; font-weight: 600; }
 td.r, th.r { text-align: right; }
 td.r { font-family: var(--font-mono); font-size: 13px; font-variant-numeric: tabular-nums; }
+/* [Müşteri isteği, 2026-12-17] "tüm gridlerde kolonları ortala": ekrandaki tüm tablolarda başlık ve hücreler ortalı.
+   Basılan belgeler (fatura / teklif PDF'i, servis formu, satış fişi) ve telefondaki kart görünümü eski hizasında kalır. */
+.main :is(th, td):not(:is(.qpdf, .sf, .fis) *) { text-align: center; }
+.main td:not(:is(.qpdf, .sf, .fis) *) .actions { justify-content: center; }
 .tbl-wrap { overflow-x: auto; margin: 0 -20px; border-top: 1px solid var(--line); }
 .card > .tbl-wrap:last-child { margin-bottom: -20px; border-radius: 0 0 var(--card-r) var(--card-r); }
 .tbl-foot { padding: 10px 16px; color: var(--muted); font-size: 12.5px; border-top: 1px solid var(--line-2); }
@@ -540,7 +544,8 @@ table[data-sort] > thead th[aria-sort="descending"]::after { content: " ▼"; fo
   table.stack, table.stack tbody, table.stack tr { display: block; width: 100%; }
   table.stack thead { display: none; }
   table.stack tr { border: 1px solid var(--line); border-radius: var(--card-r); padding: 6px 10px; margin-bottom: 10px; background: var(--panel); }
-  table.stack td { display: block; height: auto; padding: 5px 0; border: 0; }
+  table.stack td { display: block; height: auto; padding: 5px 0; border: 0; text-align: left !important; }
+  table.stack td .actions { justify-content: flex-start !important; }
   table.stack td[data-label] { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 8px; align-items: center; }
   table.stack td[data-label]::before { content: attr(data-label); font-family: var(--font-body); font-size: 12px; font-weight: 500; color: var(--muted); text-align: left; }
   table.stack td:empty { display: none; }
@@ -657,4 +662,4 @@ body.skin-RENKLI .sub .sub-head { color: rgba(224, 241, 255, .55); }
 .perm-table td { vertical-align: top; padding: 6px 8px; }
 .perm-table td:first-child { width: 60%; }
 .nowrap { white-space: nowrap; }
-@media (max-width: 640px) { .perm-table td { display: block; width: auto !important; padding: 2px 4px; } .perm-table tr { display: block; padding: 6px 0; border-bottom: 1px dashed var(--line-2); } }
+@media (max-width: 640px) { .perm-table td { display: block; width: auto !important; padding: 2px 4px; text-align: left !important; } .perm-table tr { display: block; padding: 6px 0; border-bottom: 1px dashed var(--line-2); } }

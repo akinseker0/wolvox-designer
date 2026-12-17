@@ -61,7 +61,7 @@ export default async function VadeTakvimi({ searchParams }: { searchParams: Prom
       <Card title={`${MONTHS[m - 1]} ${y}`}>
         <div style={{ overflowX: "auto" }}>
           <table style={{ width: "100%", borderCollapse: "separate", borderSpacing: 4, tableLayout: "fixed", minWidth: 640 }}>
-            <thead><tr>{DAYS.map((x) => <th key={x} className="small muted" style={{ textAlign: "left" }}>{x}</th>)}<th className="small muted" style={{ textAlign: "right" }}>Hafta</th></tr></thead>
+            <thead><tr>{DAYS.map((x) => <th key={x} className="small muted">{x}</th>)}<th className="small muted">Hafta</th></tr></thead>
             <tbody>
               {weeks.map((w, i) => {
                 const ws = w.reduce((a, day) => { const x = day ? byDay.get(day) : undefined; return { inSum: a.inSum + (x?.inSum ?? 0), outSum: a.outSum + (x?.outSum ?? 0) }; }, { inSum: 0, outSum: 0 });
