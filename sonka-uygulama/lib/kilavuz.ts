@@ -186,6 +186,8 @@ export const GUIDE: GuideTopic[] = [
         "Stok > Fiyat listeleri. Liste genel, bir müşteri grubuna (partnere), müşteriye atanabilir ya da tek bir müşteriye özel olabilir. Başlangıç ve bitiş tarihi verilebilir.",
         "Toplu doldur: kategori seçip ürün kartı fiyatına yüzde artış ya da indirim uygulanır.",
         "Öncelik: müşteriye özel liste, müşteriye atanan liste, grup listesi, genel liste, ürün kartı.",
+        "Tedarikçi fiyat listeleri: Fiyat listeleri > Tedarikçi fiyat listeleri sekmesi. Cari kartında Tedarikçi işaretli firma seçilir. Ürün tek tek eklenir ya da kart alış fiyatından yüzdeyle doldurulur. Tedarikçinin gönderdiği PDF ya da Excel listesi Dosyalar kutusuna eklenir. Bu listeler satış fiyatını etkilemez.",
+        "Her listenin sayfasında Excel'e aktar ve PDF düğmeleri vardır; PDF yazdırılabilir ya da gönderilebilir.",
       ] },
       { id: "siparis", title: "Satış siparişi", text: [
         "1. Kabul edilen teklifte 'Siparişe dönüştür' ya da Teklif ve Sipariş > Yeni sipariş.",

@@ -21,6 +21,8 @@ export const ATTACH: Record<string, AttachEntity> = {
     kinds: [["TESLIM", "Teslim belgesi"], ["GORSEL", "Görsel"], ["DIGER", "Diğer"]] },
   BankTxn: { label: "Banka / kart fişi", view: ["finance.reports"], edit: ["finance.reports"], folder: "banka", href: () => `/finans/kasalar`,
     kinds: [["DEKONT", "Dekont"], ["EKSTRE", "Ekstre"], ["DIGER", "Diğer"]] },
+  PriceList: { label: "Fiyat listesi", view: ["pricelists.manage", "catalog.manage"], edit: ["pricelists.manage", "catalog.manage"], folder: "fiyat-listesi", href: (id) => `/urunler/fiyat-listeleri/${id}`,
+    kinds: [["LISTE", "Tedarikçi fiyat listesi"], ["DIGER", "Diğer"]] },
   WorkOrder: { label: "İş emri", view: ["workorders.edit", "workorders.own"], edit: ["workorders.edit", "workorders.items"], folder: "is-emri-ek", href: (id) => `/is-emirleri/${id}`,
     kinds: [["FORM", "Servis formu"], ["BELGE", "Belge"], ["DIGER", "Diğer"]] },
 };

@@ -28,7 +28,7 @@ export async function listsFor(c: Cust, at = new Date()) {
     ...(c?.partnerId ? [{ partnerId: c.partnerId }] : []),
   ];
   const lists = await db.priceList.findMany({
-    where: { isActive: true, OR: or, AND: [{ OR: [{ startsAt: null }, { startsAt: { lte: at } }] }, { OR: [{ endsAt: null }, { endsAt: { gte: at } }] }] },
+    where: { isActive: true, supplierId: null, OR: or, AND: [{ OR: [{ startsAt: null }, { startsAt: { lte: at } }] }, { OR: [{ endsAt: null }, { endsAt: { gte: at } }] }] },
     select: { id: true, name: true, currency: true, pricesIncludeVat: true, customerId: true, partnerId: true, isGeneral: true },
   });
   const rank = (l: (typeof lists)[number]) => (c && l.customerId === c.id ? 0 : c?.priceListId === l.id ? 1 : c?.partnerId && l.partnerId === c.partnerId ? 2 : 3);

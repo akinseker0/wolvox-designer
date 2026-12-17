@@ -127,6 +127,7 @@ export default async function MusteriKarti({ params, searchParams }: { params: P
             <div>Vade / iskonto</div><div>{c.dueDays != null ? `${c.dueDays} gün` : "—"} · {c.discountRate != null && n(c.discountRate) ? `%${n(c.discountRate)}` : "iskonto yok"}</div>
             <div>Döviz</div><div>{c.currency === "TRY" ? "TL" : c.currency}</div>
             <div>Fiyat listesi</div><div>{priceLists.length ? priceLists.map((l, i) => <span key={l.id}>{i ? ", " : ""}{can(u, "pricelists.manage", "catalog.manage") ? <Link href={`/urunler/fiyat-listeleri/${l.id}`}>{l.name}</Link> : l.name}</span>) : "Ürün kartı fiyatı"}{can(u, "pricelists.manage", "catalog.manage") && !priceLists.some((l) => l.customerId === c.id) ? <> · <Link className="small" href={`/urunler/fiyat-listeleri?customerId=${c.id}`}>Özel fiyat listesi</Link></> : null}</div>
+            {c.isSupplier && can(u, "pricelists.manage", "catalog.manage") ? <><div>Tedarikçi fiyat listesi</div><div><Link href={`/urunler/fiyat-listeleri?tur=tedarikci&supplierId=${c.id}`}>Bu tedarikçinin listeleri</Link></div></> : null}
             <div>Cihaz sayısı</div><div>{c.devices.length}</div>
             <div>Notlar</div><div>{c.notesText ?? "—"}</div>
           </div>
