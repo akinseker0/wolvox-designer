@@ -85,7 +85,8 @@ export function filterWhere(f: WoFilter): Prisma.WorkOrderWhereInput {
   if (f.atanan === "NONE") and.push({ technicianId: null });
   else if (f.atanan) and.push({ technicianId: f.atanan });
   if (f.hizmet) and.push({ serviceId: f.hizmet });
-  if (f.oncelik && ["ACIL", "YUKSEK", "NORMAL", "DUSUK"].includes(f.oncelik)) and.push({ priority: f.oncelik as WoPriority });
+  if (f.oncelik === "ACIL") and.push({ priority: "ACIL" });
+  else if (f.oncelik === "NORMAL") and.push({ priority: { not: "ACIL" } });
   if (f.tur) and.push({ requestType: f.tur });
   const q = f.q?.trim();
   if (q) {

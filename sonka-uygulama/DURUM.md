@@ -218,6 +218,14 @@ Dönem İstanbul saatiyle bugünü içeren gün, hafta (Pazartesi–Pazar), ay y
 - Proje deposu arka planda kaldı (veri ve kod duruyor). Aktarım formu ("Projeye stok aktar") ekrandan kalktı. Projede mal bekliyorsa (eski aktarım, projeye bağlı alış faturası, projeye üretilen ürün) yalnız o zaman "Projede bekleyen malzeme" kartı çıkar: kullanılır, depoya iade edilir ya da hepsi kullanıldı sayılır.
 - Projeye üretim (`lib/production.ts`): malzeme projede yeterince bekliyorsa oradan, yoksa reçete satırının / reçetenin deposundan, o da yoksa merkez depodan çıkar; mamul projenin deposuna girer ve satılınca ya da kullanılınca gider olur. Çift maliyet yok. Mevcut kayıtlara dokunulmadı.
 
+### İş emri önceliği yalnız Acil / Normal (müşteri onayı, 2026-12-17)
+- Yeni ve düzenle formunun (internetsiz form dahil) en üstünde "Normal / Acil" seçimi var; Acil seçilince kırmızı olur. Öncelik listesi (Düşük / Normal / Yüksek / Acil) kalktı.
+- Liste ve iş detayında tek tıkla "Acil yap" / "Acil değil" (yetki: iş emri düzenleme); değişiklik işlem geçmişine yazılır. Acil işler kırmızı "Acil" etiketiyle görünür; Merkez, Atanan, Ertelenen ve Geciken listelerinde acil işler en üstte.
+- Liste süzgecinde öncelik: Normal / Acil. Ana sayfadaki "Acil işler" kutusu ve süzgeci aynen çalışıyor.
+- Eski YUKSEK / DUSUK kayıtlar silinmedi, enum duruyor; ekranda, servis formunda, PDF ve Excel'de "Normal" görünür, formda Normal seçili kaydedilince eski değer korunur. Demoda böyle kayıt yok.
+- Ek düzeltme: proje sayfasındaki üretim satırında "Satılan ürün olarak ekle" ürün kutusunu boş bırakıyordu (sayfa yenilenmeden geçişte form eski hâlini tutuyordu); artık ürün ve fiyat birlikte gelir.
+- **Denendi (tarayıcı):** düzenleyip Acil kaydetme, detayda ve listede Acil yap / Acil değil, sıra, süzgeç, eski YUKSEK kaydın korunması, ana sayfa kutusu, işlem geçmişi, yeni iş emri formu, internetsiz yeni iş emri formu, proje sayfasında ürün ve fiyatın gelmesi; konsolda hata yok.
+
 ### Personelde departmanlar kalktı (müşteri isteği, 2026-12-17)
 - Menüdeki "Departmanlar" ve sayfası kalktı (eski adres personel listesine gider). Personel kartındaki departman alanı, listedeki departman filtresi ve sütunu, izin ve personel maliyeti raporundaki (ekran ve Excel) departman bilgisi, yetki açıklaması ve kılavuzdaki geçiş kaldırıldı.
 - Veri silinmedi: `Department` tablosu ve kartlardaki `departmentId` duruyor; kart kaydedilirken eski departman bilgisine dokunulmaz. Demoda departman kaydı yok.

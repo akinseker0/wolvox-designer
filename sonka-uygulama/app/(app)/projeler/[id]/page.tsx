@@ -264,7 +264,7 @@ export default async function Proje({ params, searchParams }: { params: Promise<
             <form key={`sale-${preProduct ?? ""}-${prePrice ?? ""}`} action={addProjectItem} className="form-grid">
               <input type="hidden" name="projectId" value={p.id} />
               <input type="hidden" name="kind" value="PRODUCT_SALE" />
-              <ProjectSaleFields products={saleProducts} margin={margin} warehouses={otherWhs.map((w) => ({ id: w.id, name: w.name }))} projectWh={projWh?.id ?? null} preProduct={preProduct} prePrice={prePrice} />
+              <ProjectSaleFields key={`${preProduct ?? ""}-${prePrice ?? ""}`} products={saleProducts} margin={margin} warehouses={otherWhs.map((w) => ({ id: w.id, name: w.name }))} projectWh={projWh?.id ?? null} preProduct={preProduct} prePrice={prePrice} />
               <label className="f">Tarih<input type="date" name="date" defaultValue={today} /></label>
               <label className="f">Not<input name="note" /></label>
               <div className="wide"><Submit>{ITEM_KIND.PRODUCT_SALE.add}</Submit></div>

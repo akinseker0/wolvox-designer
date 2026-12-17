@@ -1,10 +1,14 @@
 // [MÜŞTERİ 10] Servis tarafının ortak etiketleri (istemci bileşenleri de kullanır; "server-only" yok).
 export const DEVICE_KIND: Record<string, string> = { CIHAZ: "Cihaz", ARITMA: "Su arıtma sistemi" };
 export const REQUEST_TYPE: Record<string, string> = { TALEP: "Servis talebi", ARIZA: "Arıza", SIKAYET: "Müşteri şikâyeti", BAKIM: "Bakım", KURULUM: "Kurulum" };
-/** Wolvox TEKNIKDESTEK.ONCELIK; sıra: büyük sayı önce */
-export const PRIORITY: Record<string, string> = { ACIL: "Acil", YUKSEK: "Yüksek", NORMAL: "Normal", DUSUK: "Düşük" };
-export const PRIORITY_RANK: Record<string, number> = { ACIL: 4, YUKSEK: 3, NORMAL: 2, DUSUK: 1 };
-export const PRIORITY_BADGE: Record<string, string> = { ACIL: "CANCELLED", YUKSEK: "POSTPONED", NORMAL: "", DUSUK: "" };
+/**
+ * Öncelik ekranda yalnız Acil / Normal (müşteri isteği, 2026-12-17). Eski YUKSEK / DUSUK kayıtlar silinmedi,
+ * "Normal" görünür; formda Normal seçili kalınca eski değer korunur.
+ */
+export const PRIORITY: Record<string, string> = { ACIL: "Acil", YUKSEK: "Normal", NORMAL: "Normal", DUSUK: "Normal" };
+export const PRIORITY_CHOICES: Record<string, string> = { NORMAL: "Normal", ACIL: "Acil" };
+export const PRIORITY_BADGE: Record<string, string> = { ACIL: "CANCELLED", YUKSEK: "", NORMAL: "", DUSUK: "" };
+export const isAcil = (p: string | null | undefined) => p === "ACIL";
 export const SERVICE_KIND: Record<string, string> = { ISCILIK: "İşçilik", ULASIM: "Ulaşım", DIGER: "Diğer hizmet" };
 export const COST_TYPE: Record<string, string> = { PARCA: "Parça", ISCILIK: "İşçilik", ULASIM: "Ulaşım", DIGER: "Diğer" };
 export const CONTRACT_STATUS: Record<string, string> = { AKTIF: "Aktif", ASKIDA: "Askıda", BITTI: "Bitti", IPTAL: "İptal" };

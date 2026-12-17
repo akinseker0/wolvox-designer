@@ -24,9 +24,8 @@ import {
   addWorkOrderItem, assignWorkOrder, collectReceivable, completeWorkOrder, deleteWorkOrder, deleteWorkOrderPhoto, markPartnerCollected,
   markWorkDone, removeWorkOrderFees, removeWorkOrderItem, reopenWorkOrder, returnWorkOrderToCenter, saveWorkOrderLocation, setInvoiceRequired,
   setPaymentPromise, setWorkOrderLayout, setWorkOrderStatus, updateWorkOrderFees, updateWorkOrderItem, uploadWorkOrderPhoto,
-  startWork, saveDiagnosis, saveSignature, clearSignature, setItemWarranty, logWorkOrderWhatsApp,
-} from "@/app/actions/workorders";
-import { COST_TYPE, PRIORITY, PRIORITY_BADGE, REQUEST_TYPE, costTotals, warrantyDays } from "@/lib/service-core";
+  startWork, saveDiagnosis, saveSignature, clearSignature, setItemWarranty, logWorkOrderWhatsApp, setWorkOrderPriority } from "@/app/actions/workorders";
+import { COST_TYPE, REQUEST_TYPE, costTotals, isAcil, warrantyDays } from "@/lib/service-core";
 import { SignaturePad } from "@/components/signature-pad";
 import { DocWhatsApp } from "@/components/doc-whatsapp";
 import { docShareToken, SEND_STATUS } from "@/lib/docSend";
@@ -109,10 +108,11 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
 
   return (
     <>
-      <PageHead title={<>{wo.service.name} <span className="muted">#{wo.orderNo}</span></>} sub={<>Kayıt {dt(wo.createdAt)} · Atanan {wo.technician?.name ?? "Merkez"} · <WoBadge status={wo.status} /></>}>
+      <PageHead title={<>{isAcil(wo.priority) ? <><Badge kind="CANCELLED">Acil</Badge> </> : null}{wo.service.name} <span className="muted">#{wo.orderNo}</span></>} sub={<>Kayıt {dt(wo.createdAt)} · Atanan {wo.technician?.name ?? "Merkez"} · <WoBadge status={wo.status} /></>}>
         <BackToWoList>İş emirleri</BackToWoList>
         {can(u, "audit.view") ? <Link className="btn" href={`/ayarlar/islem-gecmisi?is=${wo.id}`}>İşlem geçmişi</Link> : null}
         <Link className="btn" href={`/servis-formu/${wo.id}`} target="_blank">Servis formu</Link>
+        {can(u, "workorders.edit") && open ? <form action={setWorkOrderPriority}><input type="hidden" name="id" value={wo.id} /><input type="hidden" name="priority" value={isAcil(wo.priority) ? "NORMAL" : "ACIL"} /><Submit className={isAcil(wo.priority) ? undefined : "danger"}>{isAcil(wo.priority) ? "Acil değil" : "Acil yap"}</Submit></form> : null}
         {can(u, "workorders.edit") ? <Link className="btn" href={`/is-emirleri/${wo.id}/duzenle`}>Düzenle</Link> : null}
         <form action={setWorkOrderLayout}><input type="hidden" name="layout" value={classic ? "yeni" : "klasik"} /><Submit>{classic ? "Yeni görünüme geç" : "Eski görünüme dön"}</Submit></form>
       </PageHead>
@@ -152,7 +152,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
 
         <Card title="İş detayları">
           <div className="kv">
-            <div>Talep türü</div><div>{REQUEST_TYPE[wo.requestType] ?? wo.requestType} · <Badge kind={PRIORITY_BADGE[wo.priority] || undefined}>{PRIORITY[wo.priority]} öncelik</Badge>{wo.underWarranty ? <> <Badge kind="COMPLETED">Garanti kapsamında</Badge></> : null}</div>
+            <div>Talep türü</div><div>{REQUEST_TYPE[wo.requestType] ?? wo.requestType}{isAcil(wo.priority) ? <> · <Badge kind="CANCELLED">Acil</Badge></> : null}{wo.underWarranty ? <> <Badge kind="COMPLETED">Garanti kapsamında</Badge></> : null}</div>
             <div>İş açıklaması</div><div>{wo.description ?? "—"}</div>
             {wo.faultText ? <><div>Bildirilen arıza</div><div>{wo.faultText}</div></> : null}
             {wo.maintenanceContract ? <><div>Bakım sözleşmesi</div><div>{can(u, "maintenance.manage") ? <Link href={`/periyodik-bakim/sozlesmeler/${wo.maintenanceContract.id}`}>{wo.maintenanceContract.contractNo}</Link> : wo.maintenanceContract.contractNo}{wo.maintenanceContract.title ? ` · ${wo.maintenanceContract.title}` : ""}{Number(wo.maintenanceContract.amount) > 0 ? <div className="small muted">Sözleşme bedeli cariye sözleşmeden yazılır; sözleşmeye dahil bakım için bu işe ayrıca ücret girmeyin, yalnız sözleşme dışı parça / işçiliği ekleyin.</div> : null}</div></> : null}
