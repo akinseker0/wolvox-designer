@@ -23,7 +23,7 @@ export default async function YeniFatura({ searchParams }: { searchParams: Promi
   const [tc, products, warehouses, refs] = await Promise.all([
     turkcell(),
     db.product.findMany({ where: { deletedAt: null }, select: { id: true, name: true, salePrice: true, vatRate: true, pricesIncludeVat: true, vatExemptionCode: true, withholdingCode: true, trackMode: true, unit2Id: true, unit2Factor: true }, orderBy: { name: "asc" } }),
-    db.warehouse.findMany({ where: { isActive: true }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    db.warehouse.findMany({ where: { isActive: true, type: { not: "PROJE" } }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
     invoiceFormRefs(["SATIS_FATURASI", "SATIS_IADE"]),
   ]);
   const unitNames = new Map((await db.unit.findMany({ select: { id: true, name: true } })).map((u) => [u.id, u.name]));

@@ -19,11 +19,11 @@ export default async function Rezervasyon({ searchParams }: { searchParams: Prom
   const sp = await searchParams;
   const status = sp.durum === "kapali" ? { not: "ACTIVE" } : sp.durum === "tumu" ? undefined : "ACTIVE";
   const where: Prisma.StockReservationWhereInput = { ...(status ? { status } : {}), ...(sp.urun ? { productId: sp.urun } : {}) };
-  const [refs, rows, products, projects, cust] = await Promise.all([
+  const [refs, rows, products, proj, cust] = await Promise.all([
     stockRefs(),
     db.stockReservation.findMany({ where, orderBy: { createdAt: "desc" }, take: 500 }),
     manage ? db.product.findMany({ where: { deletedAt: null }, orderBy: { name: "asc" }, select: { id: true, name: true, code: true }, take: 3000 }) : [],
-    manage ? db.project.findMany({ where: { status: "DEVAM" }, orderBy: { name: "asc" }, select: { id: true, name: true } }) : [],
+    sp.proje ? db.project.findUnique({ where: { id: sp.proje }, select: { id: true, name: true } }) : null,
     sp.customerId ? db.customer.findFirst({ where: { id: sp.customerId, deletedAt: null }, select: { id: true, name: true } }) : null,
   ]);
   const pIds = [...new Set(rows.map((r) => r.productId))];
@@ -39,7 +39,7 @@ export default async function Rezervasyon({ searchParams }: { searchParams: Prom
   const tab = (v: string, label: string) => <Link className={`btn sm${(sp.durum ?? "") === v ? " primary" : ""}`} href={`/stok/rezervasyon?${new URLSearchParams({ ...(v ? { durum: v } : {}), ...(sp.urun ? { urun: sp.urun } : {}) })}`}>{label}</Link>;
   return (
     <>
-      <PageHead title="Ayrılan stok" sub="Bir proje ya da müşteri için ayrılan miktar eldeki stoktan düşülerek kullanılabilir stok bulunur. Süresi geçen ayırma kendiliğinden sayılmaz." />
+      <PageHead title="Ayrılan stok" sub="Bir müşteri için ayrılan miktar eldeki stoktan düşülerek kullanılabilir stok bulunur. Süresi geçen ayırma kendiliğinden sayılmaz." />
       <SubTabs items={stockTabs(manage)} active="/stok/rezervasyon" />
       {manage ? (
         <Card title="Stok ayır">
@@ -49,15 +49,13 @@ export default async function Rezervasyon({ searchParams }: { searchParams: Prom
             <label className="f">Miktar<input name="quantity" inputMode="decimal" required style={{ width: 90 }} /></label>
             {cust ? (
               <><input type="hidden" name="refType" value="Customer" /><input type="hidden" name="refId" value={cust.id} /><span className="f">Cari<b>{cust.name}</b> <Link className="small" href={`/stok/rezervasyon${sp.urun ? `?urun=${sp.urun}` : ""}`}>değiştir</Link></span></>
-            ) : (
-              <><input type="hidden" name="refType" value="Project" />
-              <label className="f">Proje<select name="refId" defaultValue={sp.proje ?? ""}><option value="">Proje seçin</option>{projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label></>
-            )}
+            ) : null}
             <label className="f">Geçerlilik<input type="date" name="validUntil" min={isoDate(now)} /></label>
             <label className="f">Not<input name="note" maxLength={200} /></label>
             <Submit className="primary">Ayır</Submit>
           </form>
-          {!cust ? <details style={{ marginTop: 8 }}><summary className="small">Proje yerine bir müşteri için ayır</summary><CustomerPick path="/stok/rezervasyon" q={sp.mq} keep={{ urun: sp.urun }} /></details> : null}
+          {!cust ? <details style={{ marginTop: 8 }} open={!!sp.mq}><summary className="small">Bir müşteri için ayır</summary><CustomerPick path="/stok/rezervasyon" q={sp.mq} keep={{ urun: sp.urun }} /></details> : null}
+          <p className="small muted" style={{ marginTop: 8 }}>Projeye stok ayırmak için malı projenin deposuna aktarın: {proj ? <Link href={`/projeler/${proj.id}#proje-deposu`}>{proj.name} · Proje deposu</Link> : "projenin sayfasında Proje deposu bölümü"}. Aktarılan mal başka işte kullanılmaz.</p>
         </Card>
       ) : null}
       <Card right={<span className="inline">{tab("", "Açık")}{tab("kapali", "Kapanan")}{tab("tumu", "Tümü")}{sp.urun ? <Link className="btn sm" href="/stok/rezervasyon">Tüm ürünler</Link> : null}</span>}>

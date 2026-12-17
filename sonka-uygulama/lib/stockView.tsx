@@ -4,7 +4,7 @@ import { getSetting } from "./settings";
 import { WH_PURPOSE } from "./stockExtra";
 import { FEATURES } from "./features";
 
-export const WH_TYPE: Record<string, string> = { MERKEZ: "Merkez", SUBE: "Şube", ARAC: "Teknisyen", PARTNER: "Partner" };
+export const WH_TYPE: Record<string, string> = { MERKEZ: "Merkez", SUBE: "Şube", ARAC: "Teknisyen", PARTNER: "Partner", PROJE: "Proje" };
 export const MOVE_KIND: Record<string, string> = { IN: "Giriş", OUT: "Çıkış", TRANSFER: "Transfer", ADJUST: "Sayım düzeltme", LOAN: "Ödünç" };
 /** Hareket türü adı; fire / hurda çıkışı nedeniyle yazılır */
 export const moveKindLabel = (m: { kind: string; reason?: string | null }) => (m.reason === "FIRE" ? "Fire" : m.reason === "HURDA" ? "Hurda" : MOVE_KIND[m.kind] ?? m.kind);

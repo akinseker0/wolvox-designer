@@ -12,7 +12,7 @@ import { FEATURES } from "@/lib/features";
 export default async function Depolar() {
   await requirePerm("stock.manage");
   const [whs, sums, vehicles] = await Promise.all([
-    db.warehouse.findMany({ where: { isActive: true, ...(FEATURES.partner ? {} : { type: { not: "PARTNER" as const } }) }, orderBy: [{ type: "asc" }, { name: "asc" }], include: { vanOwner: { select: { name: true } }, partner: { select: { name: true } } } }),
+    db.warehouse.findMany({ where: { isActive: true, ...(FEATURES.partner ? {} : { type: { not: "PARTNER" as const } }) }, orderBy: [{ type: "asc" }, { name: "asc" }], include: { vanOwner: { select: { name: true } }, partner: { select: { name: true } }, project: { select: { id: true, name: true } } } }),
     db.stockLevel.groupBy({ by: ["warehouseId", "owner"], where: { NOT: { quantity: 0 } }, _sum: { quantity: true }, _count: true }),
     // [ÜST ÜSTE BİNME] Araç deposunun plakası Araçlar listesinden seçilir; aynı araç iki yerde farklı yazılmasın
     db.vehicle.findMany({ where: { isActive: true }, select: { plate: true, name: true }, orderBy: { plate: "asc" } }),
@@ -35,17 +35,17 @@ export default async function Depolar() {
               <td><Link href={`/stok?depo=${w.id}`}>{w.name}</Link></td>
               <td>{WH_TYPE[w.type]}</td>
               <td>{WH_PURPOSE[w.purpose ?? "GENEL"]}{w.plate ? <div className="small muted">{w.plate}</div> : null}</td>
-              <td>{w.vanOwner?.name ?? w.partner?.name ?? "—"}</td>
+              <td>{w.project ? <Link href={`/projeler/${w.project.id}#proje-deposu`}>{w.project.name}</Link> : w.vanOwner?.name ?? w.partner?.name ?? "—"}</td>
               <td className="r">{s(w.id).reduce((a, x) => a + x._count, 0)}</td>
               <td className="r">{qty(s(w.id, "FIRMA").reduce((a, x) => a + n(x._sum.quantity), 0))}</td>
               {FEATURES.partner ? <td className="r">{qty(s(w.id, "PARTNER").reduce((a, x) => a + n(x._sum.quantity), 0))}</td> : null}
               <td className="actions">
-                <details><summary className="small">Düzenle</summary>
+                {w.type === "PROJE" ? null : <details><summary className="small">Düzenle</summary>
                   <form action={saveWarehouse} className="inline"><input type="hidden" name="id" value={w.id} /><input name="name" defaultValue={w.name} required />
                     <select name="purpose" defaultValue={w.purpose ?? "GENEL"}>{Object.entries(WH_PURPOSE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
                     {w.type === "ARAC" ? <input name="plate" list="arac-plakalar" placeholder="Araç plakası" maxLength={20} defaultValue={w.plate ?? ""} style={{ width: 110 }} /> : null}
                     <Submit className="sm">Kaydet</Submit></form>
-                </details>
+                </details>}
                 {w.type === "MERKEZ" || w.type === "SUBE" ? <form action={deleteWarehouse}><input type="hidden" name="id" value={w.id} /><Submit className="sm danger" confirm="Depo silinsin mi?">Sil</Submit></form> : null}
               </td>
             </tr>

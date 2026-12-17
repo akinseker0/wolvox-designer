@@ -1240,6 +1240,7 @@ enum WarehouseType {
   SUBE
   ARAC
   PARTNER
+  PROJE // [MÜŞTERİ proje deposu] her projenin kendi deposu
 }
 
 enum StockOwner {
@@ -1262,6 +1263,9 @@ model Warehouse {
   isActive        Boolean           @default(true) // [KOPYA]
   purpose         String? // GENEL | HAMMADDE | MAMUL | YEDEK_PARCA | HURDA (depo amacı)
   plate           String? // servis aracı deposunda araç plakası
+  /// [MÜŞTERİ proje deposu] PROJE türü depo: projeye ayrılan stok buraya transferle girer, projede kullanılınca buradan çıkar
+  projectId       String?           @unique
+  project         Project?          @relation("ProjectWarehouse", fields: [projectId], references: [id], onDelete: SetNull)
   locations       ProductLocation[]
   counts          StockCount[]
   recipes         Recipe[]
@@ -1635,6 +1639,9 @@ model Project {
   productions       Production[]
   purchaseOrders    PurchaseOrder[]
   ledgerAllocations LedgerAllocation[]
+  /// [MÜŞTERİ proje deposu] projenin deposu ve fiyat önerisi için hedef kâr oranı (%)
+  warehouse         Warehouse?            @relation("ProjectWarehouse")
+  targetMargin      Decimal?              @db.Decimal(6, 2)
 }
 
 /// [MÜŞTERİ 11a.7] Proje bütçesi: gider türüne göre planlanan tutar
