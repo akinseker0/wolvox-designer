@@ -1113,6 +1113,7 @@ model Earning {
   workOrderId String?
   workOrder   WorkOrder?    @relation(fields: [workOrderId], references: [id])
   saleId      String?
+  invoiceId   String? // satış faturasına elle eklenen hakediş (ilişki değil; saleId gibi ayrıca okunur)
   lines       EarningLine[] // işlem geçmişinde ayrı "Hakediş satırı" kaydı görünüyor
   amount      Decimal       @db.Decimal(14, 2)
   status      EarningStatus @default(PENDING)
@@ -1121,6 +1122,8 @@ model Earning {
   note        String? // [KOPYA] "Hizmet · <ad>" / özel alan açıklaması
   history     Json? // düzeltme/geri alma sebepleri
   createdAt   DateTime      @default(now())
+
+  @@index([invoiceId])
 }
 
 model EarningLine {

@@ -75,7 +75,7 @@ export default async function Hakedisler({ searchParams }: { searchParams: Promi
         <Card>
           <Table head={["Tarih", "Müşteri", "Hizmet", <span key="t" className="r">Tutar</span>, "Durum"]}>
             {rows.map((e) => (
-              <tr key={e.id}><td>{d(e.createdAt)}</td><td>{e.workOrder?.customer.name ?? "—"}</td><td>{what(e)}</td><td className="r">{tl(e.amount)}</td><td>{e.status === "PAID" ? <Badge kind="ok">Ödendi · {d(e.paidAt)}</Badge> : <Badge kind="warn">Bekliyor</Badge>}</td></tr>
+              <tr key={e.id}><td>{d(e.createdAt)}</td><td>{e.workOrder?.customer.name ?? e.sale?.customer ?? (e.invoice ? `${e.invoice.buyerName ?? ""} · Fatura ${e.invoice.invoiceNo ?? "taslağı"}` : "—")}</td><td>{what(e)}</td><td className="r">{tl(e.amount)}</td><td>{e.status === "PAID" ? <Badge kind="ok">Ödendi · {d(e.paidAt)}</Badge> : <Badge kind="warn">Bekliyor</Badge>}</td></tr>
             ))}
           </Table>
         </Card>
@@ -98,7 +98,7 @@ export default async function Hakedisler({ searchParams }: { searchParams: Promi
                   <tr key={e.id}>
                     <td>{d(e.createdAt)}</td>
                     <td>{EARNING_TYPE[e.type]}</td>
-                    <td>{e.workOrder ? <>{e.workOrder.customer.name} · <Link href={`/is-emirleri/${e.workOrder.id}`}>{e.workOrder.orderNo}</Link></> : e.sale ? <>{e.sale.customer} · <Link href={`/satis/${e.sale.id}`}>Satış #{e.sale.saleNo}</Link></> : "—"}<div className="small muted">{what(e)}</div></td>
+                    <td>{e.workOrder ? <>{e.workOrder.customer.name} · <Link href={`/is-emirleri/${e.workOrder.id}`}>{e.workOrder.orderNo}</Link></> : e.sale ? <>{e.sale.customer} · <Link href={`/satis/${e.sale.id}`}>Satış #{e.sale.saleNo}</Link></> : e.invoice ? <>{e.invoice.buyerName} · <Link href={`/fatura/${e.invoice.id}`}>Fatura {e.invoice.invoiceNo ?? "taslağı"}</Link></> : "—"}<div className="small muted">{what(e)}</div></td>
                     <td className="r">{tl(e.amount)}</td>
                     <td>{e.status === "PAID" ? <Badge kind="ok">Ödendi · {d(e.paidAt)}</Badge> : <Badge kind="warn">Bekliyor</Badge>}</td>
                     <td>

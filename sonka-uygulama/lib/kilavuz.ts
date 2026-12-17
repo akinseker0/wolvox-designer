@@ -432,6 +432,7 @@ export const GUIDE: GuideTopic[] = [
       ] },
       { id: "hakedis", title: "Hakedişler", text: [
         "Ay, durum ve personele göre süzülür. Toplu ödeme yalnız ekranda listelenen bekleyen hakedişleri öder.",
+        "Satış faturasına elle hakediş: fatura sayfasındaki \"Personel hakedişi\" kutusunda personel ve tutar girilir; hakediş o kişinin listesinde \"Satış primi\" olarak bekler. Taslak silinir ya da fatura iptal edilirse bekleyen hakediş de silinir; ödenmiş olan kalır.",
       ] },
       ...(FEATURES.sanalPos ? [{ id: "online", title: "Online tahsilat", text: [
         "Ödeme sağlayıcısı açıksa ödeme linki oluşturulur; kopyalanabilir, SMS ya da WhatsApp ile gönderilebilir. Müşteri linkte tutarı görüp kartla öder.",
