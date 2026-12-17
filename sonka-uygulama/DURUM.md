@@ -237,6 +237,12 @@ Dönem İstanbul saatiyle bugünü içeren gün, hafta (Pazartesi–Pazar), ay y
 - Departmana bağlı başka iş yoktu (izin onayı, hakediş, görev ataması departman kullanmıyor).
 - **Denendi (tarayıcı):** personel listesi, yeni personel, izinler, rapor ve Excel, kılavuz, kart düzenleyip kaydetme; konsolda hata yok.
 
+### Eski biten işler "Faturası kesilmeyenler"de (kullanıcı isteği, 2026-12-17)
+- Kullanıcı: "Eskileri de ekle". Bekleyenler sayfası kurulmadan önce biten, tutarı olan ve faturası kesilmemiş işler listede görünmüyordu (kural yalnız yeni bitenleri işaretliyordu).
+- `lib/veriDuzelt.ts`: sunucu açılınca bir kez çalışır (`instrumentation-node.ts`), `Setting` tablosuna `veri.eskiFaturaBekleyenler` anahtarını yazar ve bir daha çalışmaz. Biten/tamamlanan, tutarı 0'dan büyük, fatura durumu "yok" olan işleri ve müşterisi seçili, iptal edilmemiş satışları "kesilecek" yapar. Hiçbir şey silinmez.
+- Atlananlar: kesilmiş (gönderilmiş) faturası olanlar; fatura durumuna daha önce elle dokunulanlar (iş geçmişinde "Fatura" olayı, satışta fatura durumu kaydı; ör. "Faturalanmayacak" denenler).
+- **Denendi:** demoda 7 eski iş listeye girdi, tutarı 0 olan ve faturası kesilmiş iş girmedi; "Faturalanmayacak" geçmişi ve kesilmiş faturası olan iş atlandı. Demoda satış kaydı olmadığı için satış kısmı yalnız hatasız çalıştığı kadar denendi (doğrulanmadı).
+
 ### Acil işler tek yerde (müşteri isteği, 2026-12-17)
 - Müşteri: "bekleyen işlerde mesela acil olarak işaretle olsa acil işlerde görünebilse sonra çünkü acil işi bulamadım".
 - İş Emirleri menüsünde ve liste sekmelerinde **Acil işler** (`/is-emirleri/acil`): acil işaretli açık işler (merkez, atanan, ertelenen), planlanan tarihe göre sıralı, sayısıyla. Excel çıktısı da aynı süzgeci kullanır. Yeni alan yok; mevcut `priority = ACIL`.

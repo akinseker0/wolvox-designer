@@ -1,4 +1,5 @@
 import { startScheduler } from "./lib/jobs";
+import { veriDuzelt } from "./lib/veriDuzelt";
 
 /** Canlıda açık kalmaması gereken geliştirme ayarları için sunucu açılışında uyarı (cPanel kurulumu bunları hiç kabul etmez). */
 function warnDevFlags() {
@@ -10,6 +11,8 @@ function warnDevFlags() {
 
 export function startNodeJobs() {
   warnDevFlags();
+  // Bir kerelik veri düzeltmeleri (ör. eski biten işleri "Faturası kesilmeyenler"e almak); her ortamda, bir kez
+  void veriDuzelt();
   // Geliştirmede kapalı; istenirse .env'e ZAMANLAYICI="acik" yazılır
   if (process.env.NODE_ENV !== "production" && process.env.ZAMANLAYICI !== "acik") return;
   startScheduler();
