@@ -257,6 +257,11 @@ legend { font-weight: 600; font-size: 13px; padding: 0 6px; color: var(--text); 
 button:disabled { opacity: .55; cursor: not-allowed; }
 .btn.sm, button.sm { height: 30px; padding: 0 12px; font-size: 12.5px; }
 .inline { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+/* Yan yana kutu ve düğmeler aynı hizada: üstünde etiket olan kutu varsa hepsi alttan hizalanır (kutu, açılır liste ve düğme
+   aynı çizgide); kutu yanındaki küçük düğme kutuyla aynı boyda. Kart başlığındaki küçük düğmelere dokunulmaz. */
+.inline:has(> label.f) { align-items: flex-end; }
+.inline:has(> label.f) > label:not(.f) { min-height: 36px; display: inline-flex; align-items: center; gap: 6px; }
+.inline:has(> :is(input:not([type=hidden]):not([type=checkbox]):not([type=radio]), select, label.f)) > :is(button, .btn).sm { height: 36px; }
 
 /* Rozetler (durum): kapsayıcı zemin + koyu yazı, tasarımdaki durum rozeti */
 .badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: var(--r-sm); font-size: 12px; font-weight: 500; line-height: 16px; letter-spacing: .2px; background: var(--neutral-c); color: var(--on-neutral-c); white-space: nowrap; }
@@ -520,7 +525,10 @@ table[data-sort] > thead th[aria-sort="descending"]::after { content: " ▼"; fo
   .btn, button { height: 40px; } .btn.sm, button.sm { height: 34px; }
   .seg button, .seg a { height: auto; padding: 7px 12px; }
   .open-tabs .ot { height: 34px; } .open-tabs .ot button { width: 24px; height: 24px; }
-  .inline > input, .inline > select { flex: 1 1 180px; }
+  .inline > input, .inline > select, .inline > label.f { flex: 1 1 180px; }
+  .inline > label.f > :is(input, select) { width: 100%; }
+  .inline:has(> label.f) > label:not(.f) { min-height: 40px; }
+  .inline:has(> :is(input:not([type=hidden]):not([type=checkbox]):not([type=radio]), select, label.f)) > :is(button, .btn).sm { height: 40px; }
   .quote-add { flex-wrap: wrap; } .quote-search { max-width: none; flex-basis: 100%; }
   .quote-totals { min-width: 0; width: 100%; }
   .quote-bar { flex-wrap: wrap; padding: 10px 12px; }
@@ -540,17 +548,17 @@ table[data-sort] > thead th[aria-sort="descending"]::after { content: " ▼"; fo
 }
 /* Satır formları (fatura, alış faturası, kasa, kiralama ürünleri, hakediş): telefonda her satır alt alta bir kart */
 @media (max-width: 640px) {
-  table.stack, table.stack tbody, table.stack tr { display: block; width: 100%; }
-  table.stack thead { display: none; }
-  table.stack tr { border: 1px solid var(--line); border-radius: var(--card-r); padding: 6px 10px; margin-bottom: 10px; background: var(--panel); }
-  table.stack td { display: block; height: auto; padding: 5px 0; border: 0; text-align: left !important; }
-  table.stack td .actions { justify-content: flex-start !important; }
-  table.stack td[data-label] { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 8px; align-items: center; }
-  table.stack td[data-label]::before { content: attr(data-label); font-family: var(--font-body); font-size: 12px; font-weight: 500; color: var(--muted); text-align: left; }
-  table.stack td:empty { display: none; }
-  table.stack td input:not([type=checkbox]), table.stack td select { width: 100% !important; }
+  table.stack, table.stack tbody, table.stack tr, table:has(td form.inline :is(input:not([type=hidden]), select)), table:has(td form.inline :is(input:not([type=hidden]), select)) tbody, table:has(td form.inline :is(input:not([type=hidden]), select)) tr { display: block; width: 100%; }
+  table.stack thead, table:has(td form.inline :is(input:not([type=hidden]), select)) thead { display: none; }
+  table.stack tr, table:has(td form.inline :is(input:not([type=hidden]), select)) tr { border: 1px solid var(--line); border-radius: var(--card-r); padding: 6px 10px; margin-bottom: 10px; background: var(--panel); }
+  table.stack td, table:has(td form.inline :is(input:not([type=hidden]), select)) td { display: block; height: auto; padding: 5px 0; border: 0; text-align: left !important; }
+  table.stack td .actions, table:has(td form.inline :is(input:not([type=hidden]), select)) td .actions { justify-content: flex-start !important; }
+  table.stack td[data-label], table:has(td form.inline :is(input:not([type=hidden]), select)) td[data-label] { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 8px; align-items: center; }
+  table.stack td[data-label]::before, table:has(td form.inline :is(input:not([type=hidden]), select)) td[data-label]::before { content: attr(data-label); font-family: var(--font-body); font-size: 12px; font-weight: 500; color: var(--muted); text-align: left; }
+  table.stack td:empty, table:has(td form.inline :is(input:not([type=hidden]), select)) td:empty { display: none; }
+  table.stack td input:not([type=checkbox]), table.stack td select, table:has(td form.inline :is(input:not([type=hidden]), select)) td input:not([type=checkbox]), table:has(td form.inline :is(input:not([type=hidden]), select)) td select { width: 100% !important; }
   table.stack td .qty { width: 100%; } table.stack td .qty input { flex: 1; width: auto !important; }
-  table.stack tbody tr:hover td { background: transparent; }
+  table.stack tbody tr:hover td, table:has(td form.inline :is(input:not([type=hidden]), select)) tbody tr:hover td { background: transparent; }
 }
 
 /* ── Renkli temaya özgü: koyu mavi menü, renkli simge kutuları, dolu sayaçlar ── */
