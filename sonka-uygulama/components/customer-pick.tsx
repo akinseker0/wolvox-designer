@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { normPhone, showPhone } from "@/lib/format";
+import { LiveCustomerSearch } from "./customer-live";
 
 /** "Müşteri ara (ad, telefon veya müşteri no) → Seç" adımı; seçilince ?customerId=... ile aynı sayfaya döner. */
 export async function CustomerPick({ path, q, keep = {}, where = {}, qName = "mq" }: { path: string; q?: string; keep?: Record<string, string | undefined>; where?: Prisma.CustomerWhereInput; qName?: string }) {
@@ -26,11 +27,16 @@ export async function CustomerPick({ path, q, keep = {}, where = {}, qName = "mq
   };
   return (
     <div>
-      <form className="inline" action={path}>
-        {kept.map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
-        <input name={qName} defaultValue={term} placeholder="Ad, telefon veya müşteri no" minLength={2} required style={{ minWidth: 280 }} />
-        <button>Ara</button>
-      </form>
+      {Object.keys(where).length === 0 ? (
+        // Yazdıkça eşleşenler çıkar; özel filtreli seçimlerde (ör. yalnız kendi müşterilerimiz) eski arama kalır
+        <LiveCustomerSearch path={path} qName={qName} defaultValue={term} keep={kept as [string, string][]} />
+      ) : (
+        <form className="inline" action={path}>
+          {kept.map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
+          <input name={qName} defaultValue={term} placeholder="Ad, telefon veya müşteri no" minLength={2} required style={{ minWidth: 280 }} />
+          <button>Ara</button>
+        </form>
+      )}
       {term.length >= 2 ? (found.length === 0 ? <p className="muted small">Eşleşen müşteri yok.</p> : (
         <div style={{ marginTop: 6 }}>
           {found.map((c) => (

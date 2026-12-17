@@ -237,6 +237,13 @@ Dönem İstanbul saatiyle bugünü içeren gün, hafta (Pazartesi–Pazar), ay y
 - Departmana bağlı başka iş yoktu (izin onayı, hakediş, görev ataması departman kullanmıyor).
 - **Denendi (tarayıcı):** personel listesi, yeni personel, izinler, rapor ve Excel, kılavuz, kart düzenleyip kaydetme; konsolda hata yok.
 
+### Yeni iş emri sade: müşteri yazdıkça seçilir, form kısaldı (sadeleştirme 2/7, kullanıcı onayı, 2026-12-17)
+- Müşteri kutusuna ad, telefon veya müşteri no yazınca eşleşenler hemen altta çıkar; birine tıklayınca form açılır ("Ara" düğmesine basmak gerekmez). Yeni iş emri: sayfayı aç, müşteriye tıkla, hizmeti seçip "İş emri oluştur" = 3 tık, tek ekran.
+- Aynı kutu (`components/customer-live.tsx`, `CustomerPick` içinden) yeni satış, teklif, sipariş, irsaliye, fatura, proje, çek/senet, görev gibi müşteri seçilen tüm formlarda. Özel süzgeçli seçimde (Periyodik bakım: yalnız kendi müşterilerimiz) eski arama kaldı. Enter ya da "Ara" eskisi gibi çalışır (internetsiz de).
+- Sonuçlar `/api/musteri-sec`'ten gelir: oturum ve müşteri seçilen bir sayfayı açma yetkisi gerekir; yalnız ad, no, telefon ve ilçe döner. Satıştan, bakım hatırlatmasından ya da sözleşmeden gelinen bağlantıdaki bilgiler (hizmet, tür, sözleşme, cihaz) müşteri seçilirken ve "Değiştir"de korunur.
+- Formda görünenler: Acil/Normal, gidilecek adres, Hizmet, Teknisyen, Planlanan tarih, Cihaz, Açıklama. Yeni adres alanları yalnız "Yeni adres gir" seçilince açılır (müşterinin adresi yoksa açık gelir). Satıcı, talep türü, randevu saati, sözleşme, garanti ve "hizmet fiyatını ilk kalem ekle" kapalı **Diğer bilgiler** bölümünde; bakım/sözleşme/garanti bağlantısıyla gelinince açık gelir. Kullanılmayan "Kayıt tarihi" kutusu kaldırıldı. Alanların hiçbiri silinmedi, kayıt eskisi gibi.
+- **Denendi (tarayıcı):** "Ayş" yazınca Ayşe Demir çıktı, tıklayınca form açıldı, iş emri oluştu; görünen alan 41'den 9'a indi; Yeni adres seçince adres alanları açıldı; bakımdan gelen bağlantıda bilgiler korundu ve Diğer açık geldi; Enter ile eski arama; proje, satış, teklif, fatura formlarında canlı arama; oturumsuz istek 401, yetkisi olmayan hesap 403; sayfa hatası yok.
+
 ### Sade menü: 15 ana başlık 9'a indi (sadeleştirme 1/7, kullanıcı onayı, 2026-12-17)
 - Kullanıcı: "bence program hala kullanımı zor ve karışık" → sadeleştirme planı → "Hepsini yap".
 - Ana başlıklar: Ana sayfa, İş Emirleri, Müşteriler, Satış, Projeler, Stok, Muhasebe, Personel, Ayarlar. Yöneticide toplam menü maddesi yaklaşık 114'ten 48'e indi.
