@@ -218,6 +218,11 @@ Dönem İstanbul saatiyle bugünü içeren gün, hafta (Pazartesi–Pazar), ay y
 - Proje deposu arka planda kaldı (veri ve kod duruyor). Aktarım formu ("Projeye stok aktar") ekrandan kalktı. Projede mal bekliyorsa (eski aktarım, projeye bağlı alış faturası, projeye üretilen ürün) yalnız o zaman "Projede bekleyen malzeme" kartı çıkar: kullanılır, depoya iade edilir ya da hepsi kullanıldı sayılır.
 - Projeye üretim (`lib/production.ts`): malzeme projede yeterince bekliyorsa oradan, yoksa reçete satırının / reçetenin deposundan, o da yoksa merkez depodan çıkar; mamul projenin deposuna girer ve satılınca ya da kullanılınca gider olur. Çift maliyet yok. Mevcut kayıtlara dokunulmadı.
 
+### Teknisyen performansı raporu kalktı (müşteri isteği, 2026-12-17)
+- Muhasebe menüsündeki "Teknisyen performansı" ve sayfası kalktı; eski adres Kâr / Zarar sayfasına gider. Yetki açıklaması ve kılavuz güncellendi. Raporun Excel / PDF çıktısı ve ana sayfada kutusu yoktu.
+- "Raporlar" yetkisi duruyor, çünkü aynı yetki günlük kasa ve kâr / zarar için de kullanılıyor. Veri silinmedi (rapor yalnız iş emirlerinden hesaplanıyordu).
+- **Denendi (tarayıcı):** menüde yok, eski adres Kâr / Zarar'a gidiyor, kılavuz açılıyor.
+
 ### İş emri önceliği yalnız Acil / Normal (müşteri onayı, 2026-12-17)
 - Yeni ve düzenle formunun (internetsiz form dahil) en üstünde "Normal / Acil" seçimi var; Acil seçilince kırmızı olur. Öncelik listesi (Düşük / Normal / Yüksek / Acil) kalktı.
 - Liste ve iş detayında tek tıkla "Acil yap" / "Acil değil" (yetki: iş emri düzenleme); değişiklik işlem geçmişine yazılır. Acil işler kırmızı "Acil" etiketiyle görünür; Merkez, Atanan, Ertelenen ve Geciken listelerinde acil işler en üstte.
