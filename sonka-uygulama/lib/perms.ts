@@ -96,7 +96,7 @@ export const PERM_GROUPS: PermGroup[] = [
     { key: "earnings.pay", label: "Hakediş öde / düzelt" },
   ]},
   { title: "Personel", perms: [
-    { key: "hr.view", label: "Personel kartları", desc: "Personel listesi, iletişim, departman, izin ve zimmet (maaş görünmez)" },
+    { key: "hr.view", label: "Personel kartları", desc: "Personel listesi, iletişim, izin ve zimmet (maaş görünmez)" },
     { key: "hr.manage", label: "Personel kartı düzenle", desc: "Personel ekle / düzenle, izin ve zimmet gir, özlük belgesi yükle" },
     { key: "hr.salary", label: "Maaş ve personel ödemeleri", desc: "Maaş bilgisi, maaş tahakkuku, avans, prim, masraf, fazla mesai, ödeme ve personel maliyet raporu" },
   ]},

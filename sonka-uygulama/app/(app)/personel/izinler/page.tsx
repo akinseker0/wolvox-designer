@@ -11,7 +11,7 @@ export default async function Izinler({ searchParams }: { searchParams: Promise<
   const sp = await searchParams;
   const year = /^\d{4}$/.test(sp.yil ?? "") ? Number(sp.yil) : trYear();
   const from = new Date(`${year}-01-01T00:00:00+03:00`), to = new Date(`${year + 1}-01-01T00:00:00+03:00`);
-  const emps = await db.employee.findMany({ where: { OR: [{ active: true }, { leaves: { some: { startDate: { gte: from, lt: to } } } }] }, include: { leaves: { where: { startDate: { gte: from, lt: to } }, orderBy: { startDate: "asc" } }, department: { select: { name: true } } }, orderBy: [{ firstName: "asc" }, { lastName: "asc" }] });
+  const emps = await db.employee.findMany({ where: { OR: [{ active: true }, { leaves: { some: { startDate: { gte: from, lt: to } } } }] }, include: { leaves: { where: { startDate: { gte: from, lt: to } }, orderBy: { startDate: "asc" } } }, orderBy: [{ firstName: "asc" }, { lastName: "asc" }] });
   const all = emps.flatMap((e) => e.leaves.map((l) => ({ ...l, name: fullName(e), employeeId: e.id }))).sort((a, b) => +b.startDate - +a.startDate);
   const now = new Date();
   const onLeave = all.filter((l) => l.startDate <= now && l.endDate >= new Date(now.getTime() - 86400000));
@@ -27,7 +27,7 @@ export default async function Izinler({ searchParams }: { searchParams: Promise<
           <Table head={["Personel", <span key="h" className="r">Yıllık hak</span>, <span key="k" className="r">Kullanılan</span>, <span key="l" className="r">Kalan</span>, <span key="m" className="r">Mazeret</span>, <span key="r" className="r">Raporlu</span>, <span key="u" className="r">Ücretsiz</span>]}>
             {emps.map((e) => {
               const st = leaveStatus(e, e.leaves, year);
-              return <tr key={e.id}><td><Link href={`/personel/${e.id}`}>{fullName(e)}</Link>{e.department ? <span className="small muted"> · {e.department.name}</span> : null}</td><td className="r">{st.right}</td><td className="r">{st.used}</td><td className={`r ${st.left < 0 ? "neg" : ""}`}><b>{st.left}</b></td><td className="r">{sumType(e.leaves.map((l) => ({ ...l, name: "", employeeId: "" })), "MAZERET") || "—"}</td><td className="r">{sumType(e.leaves.map((l) => ({ ...l, name: "", employeeId: "" })), "RAPOR") || "—"}</td><td className="r">{sumType(e.leaves.map((l) => ({ ...l, name: "", employeeId: "" })), "UCRETSIZ") || "—"}</td></tr>;
+              return <tr key={e.id}><td><Link href={`/personel/${e.id}`}>{fullName(e)}</Link></td><td className="r">{st.right}</td><td className="r">{st.used}</td><td className={`r ${st.left < 0 ? "neg" : ""}`}><b>{st.left}</b></td><td className="r">{sumType(e.leaves.map((l) => ({ ...l, name: "", employeeId: "" })), "MAZERET") || "—"}</td><td className="r">{sumType(e.leaves.map((l) => ({ ...l, name: "", employeeId: "" })), "RAPOR") || "—"}</td><td className="r">{sumType(e.leaves.map((l) => ({ ...l, name: "", employeeId: "" })), "UCRETSIZ") || "—"}</td></tr>;
             })}
           </Table>
         )}

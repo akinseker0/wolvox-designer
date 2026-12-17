@@ -146,7 +146,6 @@
 /personel/odemeler/excel
 /personel/rapor
 /personel/rapor/excel
-/personel/departmanlar
 /finans/kar
 /finans/kar?bas=2026-01-01&bit=2026-12-31
 /finans/kar/disa-aktar?bas=2026-01-01&bit=2026-12-31

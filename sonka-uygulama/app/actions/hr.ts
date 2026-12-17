@@ -51,8 +51,6 @@ export async function saveEmployee(fd: FormData) {
       const other = await db.employee.findFirst({ where: { userId, ...(id ? { id: { not: id } } : {}) } });
       if (other) throw new UserError(`Bu giriş hesabı ${fullName(other)} kartına bağlı`);
     }
-    const departmentId = optStr(fd, "departmentId");
-    if (departmentId && !(await db.department.findUnique({ where: { id: departmentId } }))) throw new UserError("Departman bulunamadı");
     const branchId = optStr(fd, "branchId");
     const startDate = parseDate(str(fd, "startDate")), endDate = parseDate(str(fd, "endDate"));
     if (startDate && endDate && endDate < startDate) throw new UserError("Çıkış tarihi giriş tarihinden önce olamaz");
@@ -61,7 +59,7 @@ export async function saveEmployee(fd: FormData) {
     const mail = optStr(fd, "email");
     if (mail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) throw new UserError("E-posta adresini kontrol edin");
     const data = {
-      firstName, lastName, code, userId, departmentId, branchId, title: optStr(fd, "title")?.slice(0, 80) ?? null,
+      firstName, lastName, code, userId, branchId, title: optStr(fd, "title")?.slice(0, 80) ?? null,
       phone: normPhone(optStr(fd, "phone")) ?? optStr(fd, "phone"), mobile: normPhone(optStr(fd, "mobile")) ?? optStr(fd, "mobile"), email: mail,
       address: optStr(fd, "address")?.slice(0, 300) ?? null, emergencyName: optStr(fd, "emergencyName")?.slice(0, 80) ?? null,
       emergencyPhone: normPhone(optStr(fd, "emergencyPhone")) ?? optStr(fd, "emergencyPhone"), startDate, endDate,
@@ -121,30 +119,7 @@ export async function deleteEmployee(fd: FormData) {
   return done("Silindi", "/personel");
 }
 
-// ─────────── Departman ───────────
-export async function saveDepartment(fd: FormData) {
-  const me = await requirePerm("hr.manage");
-  const id = optStr(fd, "id"), name = str(fd, "name").slice(0, 60);
-  await attempt(async () => {
-    if (!name) throw new UserError("Departman adını yazın");
-    if (await db.department.findFirst({ where: { name: { equals: name, mode: "insensitive" }, ...(id ? { id: { not: id } } : {}) } })) throw new UserError(`"${name}" zaten var`);
-    const data = { name, sort: Math.max(0, Math.min(999, Math.round(num(fd, "sort") || 0))), active: id ? fd.get("active") === "on" : true };
-    if (id) await db.department.update({ where: { id }, data }); else await db.department.create({ data });
-    await audit(me, id ? "UPDATE" : "CREATE", "Department", { entityId: id ?? undefined, label: `Departman: ${name}` });
-  });
-  return done("Kaydedildi", "/personel/departmanlar");
-}
-
-export async function deleteDepartment(fd: FormData) {
-  const me = await requirePerm("hr.manage");
-  const id = str(fd, "id");
-  const d = await db.department.findUnique({ where: { id }, include: { _count: { select: { employees: true } } } });
-  if (!d) return fail("Departman bulunamadı", "/personel/departmanlar");
-  if (d._count.employees) return fail(`Bu departmanda ${d._count.employees} personel var; pasife alın`, "/personel/departmanlar");
-  await db.department.delete({ where: { id } });
-  await audit(me, "DELETE", "Department", { entityId: id, label: `Departman silindi: ${d.name}` });
-  return done("Silindi", "/personel/departmanlar");
-}
+// Departmanlar müşteri isteğiyle kalktı (2026-12-17); tablo ve eski kayıtlar duruyor.
 
 // ─────────── [MÜŞTERİ 13a.5] Maaş ───────────
 export async function addSalary(fd: FormData) {

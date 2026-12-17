@@ -8,6 +8,6 @@ export async function GET(req: Request) {
   await requirePerm("hr.salary");
   const month = validMonth(new URL(req.url).searchParams.get("ay"));
   const rows = await personnelCost(month);
-  return sheetResponse(`personel-maliyeti-${month}`, ["Personel", "Departman", "Maaş", "Prim / ek ödeme", "Fazla mesai", "Masraf", "SGK / işveren", "Hakediş", "Toplam"],
-    rows.map((r) => [r.name, r.department, r.salary, r.prim, r.overtime, r.expense, r.sgk, r.earnings, r.total]));
+  return sheetResponse(`personel-maliyeti-${month}`, ["Personel", "Maaş", "Prim / ek ödeme", "Fazla mesai", "Masraf", "SGK / işveren", "Hakediş", "Toplam"],
+    rows.map((r) => [r.name, r.salary, r.prim, r.overtime, r.expense, r.sgk, r.earnings, r.total]));
 }

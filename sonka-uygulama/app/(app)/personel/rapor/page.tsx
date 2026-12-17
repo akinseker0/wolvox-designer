@@ -28,7 +28,7 @@ export default async function PersonelRapor({ searchParams }: { searchParams: Pr
         {rows.length === 0 ? <Empty>Personel yok.</Empty> : (
           <Table head={["Personel", <span key="1" className="r">Maaş</span>, <span key="2" className="r">Prim / ek</span>, <span key="3" className="r">Fazla mesai</span>, <span key="4" className="r">Masraf</span>, <span key="5" className="r">SGK / işveren</span>, <span key="6" className="r">Hakediş</span>, <span key="7" className="r">Toplam</span>]}
             foot={<tr><td><b>Toplam</b></td><td className="r">{tl(tot("salary"))}</td><td className="r">{tl(tot("prim"))}</td><td className="r">{tl(tot("overtime"))}</td><td className="r">{tl(tot("expense"))}</td><td className="r">{tl(tot("sgk"))}</td><td className="r">{tl(tot("earnings"))}</td><td className="r"><b>{tl(tot("total"))}</b></td></tr>}>
-            {rows.map((r) => <tr key={r.id}><td><Link href={`/personel/${r.id}`}>{r.name}</Link>{r.department ? <span className="small muted"> · {r.department}</span> : null}</td><td className="r">{tl(r.salary)}</td><td className="r">{tl(r.prim)}</td><td className="r">{tl(r.overtime)}</td><td className="r">{tl(r.expense)}</td><td className="r">{tl(r.sgk)}</td><td className="r">{tl(r.earnings)}</td><td className="r"><b>{tl(r.total)}</b></td></tr>)}
+            {rows.map((r) => <tr key={r.id}><td><Link href={`/personel/${r.id}`}>{r.name}</Link></td><td className="r">{tl(r.salary)}</td><td className="r">{tl(r.prim)}</td><td className="r">{tl(r.overtime)}</td><td className="r">{tl(r.expense)}</td><td className="r">{tl(r.sgk)}</td><td className="r">{tl(r.earnings)}</td><td className="r"><b>{tl(r.total)}</b></td></tr>)}
           </Table>
         )}
       </Card>

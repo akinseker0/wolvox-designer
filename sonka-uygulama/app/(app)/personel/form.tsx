@@ -4,21 +4,20 @@ import { saveEmployee } from "@/app/actions/hr";
 import { BLOOD_TYPES, EDUCATION_LEVELS, EMPLOYMENT_TYPES } from "@/lib/hrLabels";
 
 type E = {
-  id: string; code: string | null; firstName: string; lastName: string; userId: string | null; departmentId: string | null; title: string | null; branchId: string | null;
+  id: string; code: string | null; firstName: string; lastName: string; userId: string | null; title: string | null; branchId: string | null;
   phone: string | null; mobile: string | null; email: string | null; address: string | null; emergencyName: string | null; emergencyPhone: string | null;
   startDate: Date | null; endDate: Date | null; tcNo: string | null; birthDate: Date | null; birthPlace: string | null; sgkNo: string | null; bloodType: string | null;
   educationLevel: string | null; driverLicense: string | null; employmentType: string | null; bankName: string | null; iban: string | null; annualLeaveDays: unknown; leaveCarryOver: unknown; note: string | null; active: boolean;
 };
 
 /** [MÜŞTERİ 13a.1-6] Personel kartı formu (yeni ve düzenle) */
-export function EmployeeForm({ e, departments, users, branches, money = false }: { e?: E; money?: boolean; departments: { id: string; name: string }[]; users: { id: string; name: string; email: string }[]; branches: { id: string; name: string }[] }) {
+export function EmployeeForm({ e, users, branches, money = false }: { e?: E; money?: boolean; users: { id: string; name: string; email: string }[]; branches: { id: string; name: string }[] }) {
   return (
     <form action={saveEmployee} className="form-grid">
       {e ? <input type="hidden" name="id" value={e.id} /> : null}
       <label className="f">Ad<input name="firstName" required maxLength={60} defaultValue={e?.firstName} /></label>
       <label className="f">Soyad<input name="lastName" required maxLength={60} defaultValue={e?.lastName} /></label>
       <label className="f">Sicil no<input name="code" maxLength={30} defaultValue={e?.code ?? ""} /></label>
-      <label className="f">Departman<select name="departmentId" defaultValue={e?.departmentId ?? ""}><option value="">—</option>{departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
       <label className="f">Görev / unvan<input name="title" maxLength={80} defaultValue={e?.title ?? ""} placeholder="Örn. Servis teknisyeni" /></label>
       {branches.length > 1 ? <label className="f">Şube<select name="branchId" defaultValue={e?.branchId ?? ""}><option value="">—</option>{branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label> : null}
       <label className="f">Giriş hesabı<select name="userId" defaultValue={e?.userId ?? ""}><option value="">Girişi yok</option>{users.map((u) => <option key={u.id} value={u.id}>{u.name} ({u.email})</option>)}</select></label>
