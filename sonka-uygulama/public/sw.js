@@ -54,7 +54,8 @@ self.addEventListener("message", (e) => {
       if (!r.ok || r.redirected) return;
       const html = await r.clone().text();
       await c.put(SHELL, r);
-      const assets = [...new Set([...html.matchAll(/\/_next\/static\/[^"'\s)\\]+/g)].map((m) => m[0]))];
+      // Adreslerde "(app)" gibi parantez olur; uzantıya kadar alınır. Sayfa verisinde "/_next/" öneki olmayabilir.
+      const assets = [...new Set([...html.matchAll(/(?:\/_next\/)?static\/(?:chunks|css|media)\/[^"'\s\\]+?\.(?:js|css|woff2?)/g)].map((m) => "/_next/" + m[0].replace(/^\/_next\//, "")))];
       await Promise.all(assets.map((a) => c.match(a).then((hit) => hit || fetch(a).then((x) => (x.ok ? c.put(a, x) : null)).catch(() => null))));
     } catch { /* internet gitti */ }
   }));

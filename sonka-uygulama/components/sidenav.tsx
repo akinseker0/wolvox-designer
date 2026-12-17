@@ -1,6 +1,6 @@
 "use client";
 import { useRenderPathname } from "@/lib/ssr-url";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   LayoutGrid, Users, ClipboardList, FileText, ShoppingCart, ListChecks, Phone, Crosshair, FolderKanban, KeyRound, CalendarClock,
   Package, Warehouse, Receipt, Wallet, Handshake, Settings, MapPin, Star, Truck, MessageSquare, ChevronRight, ChevronDown, type LucideIcon,
@@ -33,7 +33,10 @@ export function SideNav({ items, counts, brand }: { items: (MenuItem & { favorit
   };
   const best = Math.max(0, ...items.map(score));
   const isActive = (m: MenuItem) => best > 0 && score(m) === best;
-  const [open, setOpen] = useState<string | null>(() => items.find((m) => m.children && isActive(m))?.key ?? null);
+  const activeKey = items.find((m) => m.children && isActive(m))?.key ?? null;
+  const [open, setOpen] = useState<string | null>(activeKey);
+  // Etkin bölüm değişince (ör. internetsiz ekranda ilk çizimden sonra gerçek adres) onun alt menüsü açılır
+  useEffect(() => { if (activeKey) setOpen(activeKey); }, [activeKey]);
   return (
     <aside className="app-sidebar noprint">
       <a href="/" className="brand">

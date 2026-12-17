@@ -2,11 +2,10 @@
 // İnternetsiz açılan sayfa (public/sw.js), sunucunun /cevrimdisi için çizdiği kopyadır ama başka bir adresle açılır.
 // Adrese göre çizilen parçalar (yan menü, kılavuz bağlantısı, ?ok=/?hata= yazısı) ilk çizimde sunucudaki adresi
 // kullanmazsa React "sunucu ile tarayıcı çizimi uyuşmuyor" (#418) hatası verir. Bu kancalar ilk çizimde kopyanın
-// adresini (data-ssr), sonra gerçek adresi döner.
-import { useEffect, useState } from "react";
+// adresini (data-ssr), sonra gerçek adresi döner. "İlk çizim" React'in kendi bilgisinden alınır
+// (useSyncExternalStore sunucu değeri yalnız ilk çizimde kullanılır); böylece sonradan çizilen parçalar da doğru çalışır.
+import { useSyncExternalStore } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
-
-let hydrated = false;
 
 function ssrUrl(): URL | null {
   if (typeof document === "undefined") return null;
@@ -14,10 +13,10 @@ function ssrUrl(): URL | null {
   return v ? new URL(v, location.origin) : null;
 }
 
+const noSub = () => () => {};
+/** Sunucudan gelen HTML'e bağlanırken (ilk çizim) true, sonra false. */
 function useFirstRender() {
-  const [first, setFirst] = useState(!hydrated);
-  useEffect(() => { hydrated = true; setFirst(false); }, []);
-  return first;
+  return useSyncExternalStore(noSub, () => false, () => true);
 }
 
 export function useRenderPathname(): string {
