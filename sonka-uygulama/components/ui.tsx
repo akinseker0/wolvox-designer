@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Children, Fragment, isValidElement, type ReactNode } from "react";
+import { Children, Fragment, cloneElement, isValidElement, type ReactNode } from "react";
 import { FEATURES, routeOff } from "@/lib/features";
 
 export function PageHead({ title, sub, children }: { title: ReactNode; sub?: ReactNode; children?: ReactNode }) {
@@ -49,11 +49,20 @@ export function Table({ head, children, foot, sort }: { head: ReactNode[]; child
   // <></> içinde birden çok <tr> verilmesi de satır sayılır (ör. ara toplam / KDV / genel toplam).
   const isRow = (n: ReactNode) => isValidElement(n) && n.type === "tr";
   const rowFoot = isRow(foot) || (isValidElement<{ children?: ReactNode }>(foot) && foot.type === Fragment && Children.toArray(foot.props.children).every(isRow));
+  // Hücrelere sütun adı (data-label): telefonda satır kart olarak gösterilince (table.stack, satırda düzenleme kutusu olan
+  // tablolar) her değerin yanında sütun adı yazar. Birleşik hücreli (colSpan) satırlara dokunulmaz.
+  const labels = head.map((h) => (typeof h === "string" ? h : ""));
+  const labelRow = (row: ReactNode) => {
+    if (!isValidElement<{ children?: ReactNode }>(row) || row.type !== "tr") return row;
+    const cells = Children.toArray(row.props.children);
+    if (cells.some((c) => isValidElement<{ colSpan?: number }>(c) && c.props.colSpan)) return row;
+    return cloneElement(row, undefined, cells.map((c, i) => (isValidElement<Record<string, unknown>>(c) && c.type === "td" && labels[i] && c.props["data-label"] == null ? cloneElement(c, { "data-label": labels[i] }) : c)));
+  };
   return (
     <div className="tbl-wrap">
       <table data-sort={sort ? "" : undefined}>
         <thead><tr>{head.map((h, i) => <th key={i}>{h}</th>)}</tr></thead>
-        <tbody>{children}</tbody>
+        <tbody>{Children.map(children, labelRow)}</tbody>
         {rowFoot ? <tfoot>{foot}</tfoot> : null}
       </table>
       {foot != null && !rowFoot ? <div className="tbl-foot">{foot}</div> : null}
