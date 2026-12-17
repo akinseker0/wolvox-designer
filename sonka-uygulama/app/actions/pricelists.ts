@@ -6,6 +6,7 @@ import { fail, done, attempt, UserError } from "@/lib/action";
 import { str, optStr, num, optNum, parseDate, parseDateEnd } from "@/lib/format";
 import { audit } from "@/lib/audit";
 import { DOC_CURRENCIES } from "@/lib/quoteCalc";
+import { removeUpload } from "@/lib/upload";
 
 const perm = () => requirePerm("pricelists.manage", "catalog.manage");
 const pct = (v: number | null) => (v == null ? 0 : Math.max(0, Math.min(100, Math.round(v * 100) / 100)));
@@ -21,6 +22,14 @@ export async function savePriceList(fd: FormData) {
     const scope = str(fd, "scope");
     const customerId = scope === "musteri" ? optStr(fd, "customerId") : null;
     const partnerId = scope === "grup" ? optStr(fd, "partnerId") : null;
+    // tedarikçi listesi: tedarikçinin alış fiyatları; satış fiyatı çözümüne girmez. Satış listesi tedarikçiye, tedarikçi listesi satışa çevrilmez.
+    const supplierId = scope === "tedarikci" ? optStr(fd, "supplierId") : null;
+    if (scope === "tedarikci" && !supplierId) throw new UserError("Tedarikçiyi seçin");
+    if (supplierId && !(await db.customer.findFirst({ where: { id: supplierId, deletedAt: null, isSupplier: true } }))) throw new UserError("Tedarikçi bulunamadı (cari kartında Tedarikçi işaretli olmalı)");
+    if (id) {
+      const prev = await db.priceList.findUnique({ where: { id }, select: { supplierId: true } });
+      if (prev && !!prev.supplierId !== !!supplierId) throw new UserError(prev.supplierId ? "Tedarikçi listesi satış listesine çevrilemez; yeni liste açın" : "Satış listesi tedarikçi listesine çevrilemez; yeni liste açın");
+    }
     if (scope === "musteri" && !customerId) throw new UserError("Müşteriyi seçin");
     if (scope === "grup" && !partnerId) throw new UserError("Müşteri grubunu seçin");
     if (customerId && !(await db.customer.findFirst({ where: { id: customerId, deletedAt: null } }))) throw new UserError("Müşteri bulunamadı");
@@ -28,7 +37,7 @@ export async function savePriceList(fd: FormData) {
     const startsAt = parseDate(str(fd, "startsAt")) ?? null;
     const endsAt = parseDateEnd(str(fd, "endsAt")) ?? null; // bitiş günü dahil
     if (startsAt && endsAt && endsAt < startsAt) throw new UserError("Bitiş tarihi başlangıçtan önce olamaz");
-    const data = { name, currency, pricesIncludeVat: str(fd, "vatMode") === "INCL", customerId, partnerId, isGeneral: scope === "genel", startsAt, endsAt, isActive: str(fd, "isActive") !== "off", note: optStr(fd, "note") };
+    const data = { name, currency, pricesIncludeVat: str(fd, "vatMode") === "INCL", customerId, partnerId, supplierId, isGeneral: scope === "genel", startsAt, endsAt, isActive: str(fd, "isActive") !== "off", note: optStr(fd, "note") };
     if (id) {
       const old = await db.priceList.findUnique({ where: { id } });
       if (!old) throw new UserError("Liste bulunamadı");
@@ -47,9 +56,11 @@ export async function deletePriceList(fd: FormData) {
   const me = await perm();
   const l = await db.priceList.findUnique({ where: { id: str(fd, "id") } });
   if (!l) return fail("Liste bulunamadı");
-  await db.$transaction([db.customer.updateMany({ where: { priceListId: l.id }, data: { priceListId: null } }), db.priceList.delete({ where: { id: l.id } })]);
+  const files = await db.attachment.findMany({ where: { entityType: "PriceList", entityId: l.id }, select: { url: true } });
+  await db.$transaction([db.customer.updateMany({ where: { priceListId: l.id }, data: { priceListId: null } }), db.attachment.deleteMany({ where: { entityType: "PriceList", entityId: l.id } }), db.priceList.delete({ where: { id: l.id } })]);
+  for (const f of files) await removeUpload(f.url).catch(() => undefined);
   await audit(me, "DELETE", "PriceList", { entityId: l.id, label: `Fiyat listesi · ${l.name}` });
-  return done("Liste silindi", "/urunler/fiyat-listeleri");
+  return done("Liste silindi", l.supplierId ? "/urunler/fiyat-listeleri?tur=tedarikci" : "/urunler/fiyat-listeleri");
 }
 
 /** Tek ürün ekle / güncelle. */
@@ -85,7 +96,10 @@ export async function fillPriceList(fd: FormData) {
   if (change < -100 || change > 1000) return fail("Yüzde değişim -100 ile 1000 arasında olmalı");
   const categoryId = optStr(fd, "categoryId");
   const overwrite = str(fd, "overwrite") === "on";
-  const ps = await db.product.findMany({ where: { deletedAt: null, salePrice: { not: null }, ...(categoryId ? { categoryId } : {}) }, select: { id: true, salePrice: true, pricesIncludeVat: true, vatRate: true } });
+  // tedarikçi listesinde kaynak ürün kartındaki alış fiyatı (KDV hariç kabul edilir; döviz alışlı kartlar atlanır)
+  const buy = !!l.supplierId;
+  const ps = (await db.product.findMany({ where: { deletedAt: null, ...(buy ? { purchasePrice: { not: null }, purchaseCurrency: "TRY" } : { salePrice: { not: null } }), ...(categoryId ? { categoryId } : {}) }, select: { id: true, salePrice: true, purchasePrice: true, pricesIncludeVat: true, vatRate: true } }))
+    .map((p) => (buy ? { ...p, salePrice: p.purchasePrice, pricesIncludeVat: false } : p));
   const have = new Set((await db.priceListLine.findMany({ where: { priceListId: l.id }, select: { productId: true } })).map((x) => x.productId));
   let count = 0;
   await db.$transaction(async (tx) => {
@@ -111,8 +125,9 @@ export async function assignPriceList(fd: FormData) {
   if (!c) return fail("Müşteri bulunamadı");
   const listId = optStr(fd, "priceListId");
   if (listId) {
-    const l = await db.priceList.findUnique({ where: { id: listId }, select: { customerId: true, partnerId: true } });
+    const l = await db.priceList.findUnique({ where: { id: listId }, select: { customerId: true, partnerId: true, supplierId: true } });
     if (!l) return fail("Liste bulunamadı");
+    if (l.supplierId) return fail("Tedarikçi fiyat listesi müşteriye bağlanmaz");
     // başka müşteriye ya da başka partnere özel liste bu müşteriye bağlanmaz
     if ((l.customerId && l.customerId !== c.id) || (l.partnerId && l.partnerId !== c.partnerId)) return fail("Bu liste başka bir müşteriye ya da partnere özel");
   }

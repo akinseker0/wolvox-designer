@@ -9,7 +9,7 @@ import { removeUpload, saveUpload } from "@/lib/upload";
 import { ATTACH } from "@/lib/attachments";
 
 // Ek yalnız var olan ve kullanıcının görebildiği kayda eklenir / silinir
-const MODEL: Record<string, string> = { Customer: "customer", Cheque: "cheque", CustomerDevice: "customerDevice", LedgerItem: "ledgerItem", Project: "project", Product: "product", Employee: "employee", Shipment: "waybill" };
+const MODEL: Record<string, string> = { Customer: "customer", Cheque: "cheque", CustomerDevice: "customerDevice", LedgerItem: "ledgerItem", Project: "project", Product: "product", Employee: "employee", Shipment: "waybill", PriceList: "priceList" };
 async function assertEntity(me: CurrentUser, type: string, id: string) {
   if (type === "WorkOrder") {
     const wo = await db.workOrder.findUnique({ where: { id }, select: { technicianId: true, partnerId: true, status: true, doneAt: true, collectorId: true } });

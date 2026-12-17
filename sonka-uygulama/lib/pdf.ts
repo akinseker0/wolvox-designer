@@ -228,7 +228,8 @@ export async function renderPdf(spec: PdfSpec): Promise<Buffer> {
 }
 
 export function pdfResponse(buf: Buffer, filename: string, inline = false) {
-  const name = filename.replace(/[^\w.-]+/g, "-");
+  const tr: Record<string, string> = { ç: "c", Ç: "C", ğ: "g", Ğ: "G", ı: "i", İ: "I", ö: "o", Ö: "O", ş: "s", Ş: "S", ü: "u", Ü: "U" };
+  const name = filename.replace(/[çÇğĞıİöÖşŞüÜ]/g, (ch) => tr[ch] ?? ch).replace(/[^\w.-]+/g, "-");
   return new Response(new Uint8Array(buf), {
     headers: {
       "content-type": "application/pdf",

@@ -39,7 +39,7 @@ export function LocationReporter() {
   }, [show, warn]);
   if (!show) return null;
   return (
-    <div ref={box} className="msg err noprint" role="alert" style={{ position: "fixed", left: 12, right: 12, bottom: 12, zIndex: 60, margin: 0, display: "flex", gap: 10, alignItems: "flex-start" }}>
+    <div ref={box} className="flash err noprint" role="alert" style={{ boxShadow: "0 4px 16px rgba(0,0,0,.25)", position: "fixed", left: 12, right: 12, bottom: 12, zIndex: 60, margin: 0, display: "flex", gap: 10, alignItems: "flex-start" }}>
       <span style={{ flex: 1 }}>{warn}</span>
       <button type="button" className="sm" aria-label="Uyarıyı kapat" onClick={() => setClosed(true)}>Kapat</button>
     </div>

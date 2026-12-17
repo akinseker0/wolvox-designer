@@ -14,7 +14,7 @@ export async function CustomerForm({ action, c, back, phone, draft: d }: { actio
     db.product.findMany({ where: { deletedAt: null }, select: { name: true }, orderBy: { name: "asc" }, take: 500 }),
     getSetting<string>("companyCity", ""),
     getSetting<string>("companyName", "Firma"),
-    db.priceList.findMany({ where: { isActive: true, customerId: null }, select: { id: true, name: true, currency: true }, orderBy: { name: "asc" } }),
+    db.priceList.findMany({ where: { isActive: true, customerId: null, supplierId: null }, select: { id: true, name: true, currency: true }, orderBy: { name: "asc" } }),
   ]);
   const prim = c?.addresses.find((a) => a.isPrimary) ?? null;
   // Hata dönüşünde (failKeep) yazılanlar öncelikli

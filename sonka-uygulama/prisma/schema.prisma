@@ -1446,12 +1446,15 @@ model PriceList {
   customerId       String? // yalnız bu müşteri
   partnerId        String? // müşteri grubu (Customer.partnerId)
   isGeneral        Boolean         @default(false) // herkese (müşteriye özel liste yoksa)
+  supplierId       String? // [MÜŞTERİ REVİZE 2026-12-17] doluysa tedarikçinin alış fiyat listesi; satış fiyatına karışmaz
   startsAt         DateTime?
   endsAt           DateTime?
   isActive         Boolean         @default(true)
   note             String?
   lines            PriceListLine[]
   createdAt        DateTime        @default(now())
+
+  @@index([supplierId])
 }
 
 model PriceListLine {

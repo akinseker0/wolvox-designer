@@ -49,7 +49,7 @@ export function BulkWo({ techs, users, meId, companyName }: { techs: { id: strin
   return (
     <form action={createBulkWorkOrders}>
       <input type="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={onFile} />
-      {err ? <p className="msg err">{err}</p> : null}
+      {err ? <p className="flash err">{err}</p> : null}
       {pending ? <p className="small muted">Satırlar kontrol ediliyor…</p> : null}
       {FEATURES.partner && prev && firms.length ? (
         <div className="card" style={{ background: "var(--warn-c)", color: "var(--on-warn-c)", margin: "10px 0" }}>
