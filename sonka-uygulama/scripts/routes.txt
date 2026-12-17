@@ -222,7 +222,7 @@
 /projeler/:project?ekle=EXPENSE
 /projeler/:project?ekle=PRODUCT_USE
 /fatura
-/fatura/kesilecek
+/finans/bekleyenler
 /fatura/yeni
 /fatura/yeni?elle=1
 /fatura/taslaklar

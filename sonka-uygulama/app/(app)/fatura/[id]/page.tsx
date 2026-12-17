@@ -157,7 +157,7 @@ export default async function FaturaDetay({ params }: { params: Promise<{ id: st
                     <div className="wide"><Submit className="danger" confirm="İptal olarak işaretlensin mi?">İptal olarak işaretle</Submit></div>
                   </>
                 )}
-                <p className="small muted wide">Bağlı iş emirleri ve satışlar yeniden &quot;Fatura kesilecekler&quot; listesine döner.</p>
+                <p className="small muted wide">Bağlı iş emirleri ve satışlar yeniden Bekleyenler sayfasındaki &quot;Faturası kesilmeyenler&quot; listesine döner.</p>
               </form>
             </Card>
           ) : null}

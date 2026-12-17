@@ -174,7 +174,7 @@ export default async function Proje({ params, searchParams }: { params: Promise<
 
       <Card title="Malzeme ve masraf" id="malzeme" right={can(me, "purchase.manage") && open ? <span className="actions"><Link className="btn sm" href={`/fatura/alis/yeni?proje=${p.id}`}>Alış faturası</Link><Link className="btn sm" href={`/satin-alma/yeni?proje=${p.id}`}>Satın alma</Link></span> : null}>
         {matItems.length ? (
-          <Table head={itemHead} foot={<tr><th colSpan={5} className="r">Toplam maliyet</th><th className="r">{tl(matCost)}</th><th colSpan={2} /></tr>}>
+          <Table head={itemHead} foot={<tr><th colSpan={5} className="r">Malzeme ve masraf toplamı</th><th className="r">{tl(matCost)}</th><th colSpan={2} /></tr>}>
             {matItems.map((i) => <ItemRow key={i.id} i={i} />)}
           </Table>
         ) : <p className="small muted">Henüz malzeme çıkışı ya da masraf yok.</p>}

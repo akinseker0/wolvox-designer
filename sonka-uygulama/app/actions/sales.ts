@@ -86,7 +86,7 @@ export async function completeSale(fd: FormData) {
         if (await tx.sale.findUnique({ where: { saleNo }, select: { id: true } })) continue;
         created = await tx.sale.create({
           data: {
-            saleNo, customerId: customer?.id ?? null, sellerId: me.id, total, discount: r2(rows.reduce((a, x) => a + x.discount, 0)), note: optStr(fd, "note"), warehouseId: wh?.id ?? null, sellerBonus: sellerBonus || null, createdAt: actionAt(),
+            saleNo, customerId: customer?.id ?? null, sellerId: me.id, total, ...(customer && total > 0 ? { invoiceStatus: "PENDING" as const } : {}), discount: r2(rows.reduce((a, x) => a + x.discount, 0)), note: optStr(fd, "note"), warehouseId: wh?.id ?? null, sellerBonus: sellerBonus || null, createdAt: actionAt(),
             lines: { create: rows.map((x) => ({ productId: x.p?.id ?? null, serviceId: x.s?.id ?? null, name: x.name, quantity: x.quantity, unitPrice: x.unitPrice, discount: x.discount, unitCost: x.p ? (x.p.purchasePrice != null ? n(x.p.purchasePrice) : null) : 0, addAsDevice: x.addAsDevice })) },
           },
         });
