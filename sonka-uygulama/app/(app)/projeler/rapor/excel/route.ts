@@ -11,6 +11,6 @@ export async function GET(req: Request) {
   const cats = Object.keys(COST_CAT);
   const r2 = (v: number) => Math.round(v * 100) / 100;
   return sheetResponse(`proje-raporu-${isoDate(new Date())}`,
-    ["Proje kodu", "Proje", "Müşteri", "Sorumlu", "Durum", "Başlangıç", "Bitiş", "Tamamlanma %", "Sözleşme bedeli", ...cats.map((k) => `Gider: ${COST_CAT[k]}`), "Toplam gider", "Bütçe", "Bütçe kalan", "Gelir", "Kâr", "Onaylı hakediş (net)", "Tahsil edilen", "Kalan alacak", "Avans bakiyesi"],
-    rows.map((r) => [r.code, r.name, r.customer.name, r.manager, PROJECT_STATUS[r.status], isoDate(r.startDate), r.endDate ? isoDate(r.endDate) : null, r.progress, r2(r.contract), ...cats.map((k) => r2(r.cat[k])), r2(r.cost), r2(r.budget), r.budgetLeft != null ? r2(r.budgetLeft) : null, r2(r.income), r2(r.profit), r2(r.billed), r2(r.collected), r2(r.rest), r2(r.advance)]));
+    ["Proje kodu", "Proje", "Müşteri", "Sorumlu", "Durum", "Başlangıç", "Bitiş", "Sözleşme bedeli", ...cats.map((k) => `Gider: ${COST_CAT[k]}`), "Toplam gider", "Gelir", "Kâr", "Onaylı hakediş (net)", "Tahsil edilen", "Kalan alacak", "Avans bakiyesi"],
+    rows.map((r) => [r.code, r.name, r.customer.name, r.manager, PROJECT_STATUS[r.status], isoDate(r.startDate), r.endDate ? isoDate(r.endDate) : null, r2(r.contract), ...cats.map((k) => r2(r.cat[k])), r2(r.cost), r2(r.income), r2(r.profit), r2(r.billed), r2(r.collected), r2(r.rest), r2(r.advance)]));
 }
