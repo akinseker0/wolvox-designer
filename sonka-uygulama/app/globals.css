@@ -643,3 +643,11 @@ body.skin-RENKLI .sub .sub-head { color: rgba(224, 241, 255, .55); }
 
 /* [MÜŞTERİ REVİZE 2026-12-17] zamanı gelen hatırlatma penceresi */
 .reminder-pop { position: fixed; top: 72px; right: 16px; z-index: 70; width: min(360px, calc(100vw - 32px)); max-height: 70vh; overflow-y: auto; margin: 0; box-shadow: 0 8px 24px rgba(0, 0, 0, .18); }
+/* [MÜŞTERİ REVİZE 2026-12-17] yetki ekranları: modül grupları açılır kapanır */
+.perm-group { border-bottom: 1px solid var(--line-2); padding: 8px 0; }
+.perm-group > summary { padding: 4px 0; }
+.perm-group[open] > summary { margin-bottom: 6px; }
+.perm-table td { vertical-align: top; padding: 6px 8px; }
+.perm-table td:first-child { width: 60%; }
+.nowrap { white-space: nowrap; }
+@media (max-width: 640px) { .perm-table td { display: block; width: auto !important; padding: 2px 4px; } .perm-table tr { display: block; padding: 6px 0; border-bottom: 1px dashed var(--line-2); } }

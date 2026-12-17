@@ -86,6 +86,17 @@ model RolePermission {
   @@id([roleId, permission])
 }
 
+// [MÜŞTERİ REVİZE 2026-12-17] Kişiye özel yetki: rolden gelenin üstüne tek tek verme (granted=true) ya da geri alma (granted=false)
+model UserPermission {
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  permission String
+  granted    Boolean
+  createdAt  DateTime @default(now())
+
+  @@id([userId, permission])
+}
+
 // işlem geçmişinde "uiSkin: modern → klasik"
 enum UiSkin {
   KLASIK
@@ -100,6 +111,7 @@ model User {
   managedProjects      Project[]           @relation("ProjectManager") // [MÜŞTERİ 11a.2]
   roleId               String
   role                 Role                @relation(fields: [roleId], references: [id])
+  permOverrides        UserPermission[]
   partnerId            String? // Partner rolündeki kullanıcı hangi partner firmaya bağlı
   partner              Partner?            @relation(fields: [partnerId], references: [id])
   name                 String
@@ -3004,8 +3016,8 @@ model AssetAssignment {
 // İnternetsiz (çevrimdışı) işlem kaydı: telefonda yapılıp internet gelince gönderilen her işlem bir kez işlensin diye.
 // clientId telefonda üretilir; aynı işlem tekrar gelirse ilk sonucu döner (çift kayıt olmaz). lib/offline.ts
 model OfflineOp {
-  id        String   @id @default(cuid())
-  clientId  String   @unique
+  id        String    @id @default(cuid())
+  clientId  String    @unique
   userId    String
   kind      String // customer | customerNote | workOrder | sale | cariTahsilat | woCollect | stock | task
   status    String // RUNNING | DONE | FAILED
@@ -3013,8 +3025,8 @@ model OfflineOp {
   entityId  String? // oluşan kaydın kimliği (ör. telefonda açılan müşteri, sonraki işlemlerde bununla eşlenir)
   path      String? // oluşan kaydın sayfası
   doneAt    DateTime? // telefonda işlemin yapıldığı an
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
 
   @@index([userId, createdAt])
 }

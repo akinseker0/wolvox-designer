@@ -11,7 +11,7 @@ import { attempt, done, fail, UserError } from "@/lib/action";
 import { getSettings, setSetting } from "@/lib/settings";
 import { readAddress } from "@/components/address";
 import { saveUpload, removeUpload } from "@/lib/upload";
-import { ALL_PERMS, SALES_DEFAULT, TECH_DEFAULT } from "@/lib/perms";
+import { ALL_PERMS, SALES_DEFAULT, TECH_DEFAULT, VISIBLE_PERM_GROUPS, effectivePerms } from "@/lib/perms";
 import { INTEGRATIONS, PAY_KEYS, SMS_KEYS } from "@/lib/integrations";
 import { MENU, DEFAULT_ICON, validIcon, type MenuOverride } from "@/lib/menu";
 import { CO_ADDR, CO_KEYS } from "@/lib/company";
@@ -83,7 +83,7 @@ export async function saveLoginSecurity(fd: FormData) {
   let changed = 0;
   for (const u of users) {
     if (u.role.code === "SUPERADMIN" && !me.isSuper) continue;
-    if (u.id !== me.id && !(await guardRolePower(me, u.roleId).then(() => true, () => false))) continue;
+    if (u.id !== me.id && !(await guardUserPower(me, u.id).then(() => true, () => false))) continue;
     const sms = smsReady && !!u.phone && bool(fd, `sms_${u.id}`);
     const totp = bool(fd, `totp_${u.id}`);
     if (sms === u.smsOtpEnabled && totp === u.totpEnabled) continue;
@@ -101,7 +101,7 @@ export async function resetUserTotp(fd: FormData) {
   const u = await db.user.findUnique({ where: { id }, include: { role: true } });
   if (!u) return fail("Kullanıcı bulunamadı");
   if (u.role.code === "SUPERADMIN" && !me.isSuper) return fail("Süperadmin hesabını yalnız süperadmin değiştirebilir");
-  if (u.id !== me.id) { try { await guardRolePower(me, u.roleId); } catch (e) { return fail((e as Error).message); } }
+  if (u.id !== me.id) { try { await guardUserPower(me, u.id); } catch (e) { return fail((e as Error).message); } }
   if (!u.totpEnabled) return fail("Bu kullanıcıda doğrulama uygulaması açık değil");
   await db.user.update({ where: { id }, data: { totpSecret: null, totpConfirmed: false, totpLastStep: null } });
   await audit(me, "UPDATE", "User", { entityId: id, label: `${u.name}: doğrulama uygulaması sıfırlandı` });
@@ -148,8 +148,8 @@ export async function deleteBranch(fd: FormData) {
 
 /** Teknisyen (saha personeli) yetkili roldeki kullanıcıya kasa ve araç deposu açar; varsa dokunmaz. */
 async function ensureStaffBoxes(userId: string) {
-  const u = await db.user.findUniqueOrThrow({ where: { id: userId }, include: { role: { include: { permissions: true } }, cashbox: true, vanWarehouse: true } });
-  if (!u.role.permissions.some((p) => p.permission === "staff.technician")) return;
+  const u = await db.user.findUniqueOrThrow({ where: { id: userId }, include: { role: { include: { permissions: true } }, permOverrides: true, cashbox: true, vanWarehouse: true } });
+  if (!effectivePerms(u.role.permissions.map((p) => p.permission), u.permOverrides).has("staff.technician")) return;
   if (!u.cashbox) await db.cashbox.create({ data: { type: "TECHNICIAN", name: `${u.name} Kasası`, technicianId: u.id } });
   if (!u.vanWarehouse) await db.warehouse.create({ data: { type: "ARAC", name: `${u.name} Araç Deposu`, vanOwnerId: u.id, branchId: u.branchId } });
 }
@@ -173,6 +173,24 @@ async function guardRolePower(me: CurrentUser, roleId: string) {
   if (!r) return;
   guardSuper(me, r.code);
   assertSubset(me, r.permissions.map((p) => p.permission), "Bu roldeki kullanıcıları yalnız bu yetkilerin hepsine sahip biri ya da süperadmin değiştirebilir");
+}
+
+/** Var olan kullanıcıya dokunma koruması: rolünün ve kişiye özel yetkilerinin hepsi sizde olmalı (süperadmin hariç). */
+async function guardUserPower(me: CurrentUser, userId: string) {
+  if (me.isSuper) return;
+  const u = await db.user.findUnique({ where: { id: userId }, include: { role: { include: { permissions: true } }, permOverrides: true } });
+  if (!u) return;
+  guardSuper(me, u.role.code);
+  assertSubset(me, effectivePerms(u.role.permissions.map((p) => p.permission), u.permOverrides), "Bu kullanıcıyı yalnız onun yetkilerinin hepsine sahip biri ya da süperadmin değiştirebilir");
+}
+
+/** Rol değişince artık bir şey değiştirmeyen kişiye özel kayıtları siler (rolde zaten olanı verme, rolde olmayanı alma). */
+async function pruneOverrides(userId: string) {
+  const u = await db.user.findUnique({ where: { id: userId }, include: { role: { include: { permissions: true } }, permOverrides: true } });
+  if (!u) return;
+  const rp = new Set(u.role.permissions.map((p) => p.permission));
+  const dead = u.permOverrides.filter((o) => o.granted === rp.has(o.permission)).map((o) => o.permission);
+  if (dead.length) await db.userPermission.deleteMany({ where: { userId, permission: { in: dead } } });
 }
 
 function assertSubset(me: CurrentUser, perms: Iterable<string>, msg: string) {
@@ -206,11 +224,12 @@ export async function saveUser(fd: FormData) {
       const old = await db.user.findUnique({ where: { id }, include: { role: true } });
       if (!old) throw new UserError("Kullanıcı bulunamadı");
       guardSuper(me, old.role.code);
-      if (old.id !== me.id) await guardRolePower(me, old.roleId);
+      if (old.id !== me.id) await guardUserPower(me, old.id);
       if (old.id === me.id && old.roleId !== role.id) throw new UserError("Kendi rolünüzü değiştiremezsiniz");
       if (old.role.code === "SUPERADMIN" && role.code !== "SUPERADMIN" && old.isActive && (await superCount()) <= 1) throw new UserError("Son süperadminin rolü değiştirilemez");
       await db.user.update({ where: { id }, data });
       await audit(me, "UPDATE", "User", { entityId: id, label: name, changes: diff(old as unknown as Record<string, unknown>, data, { name: "Ad", email: "E-posta", phone: "Telefon", roleId: "Rol", partnerId: "Partner firma", branchId: "Şube" }) });
+      if (old.roleId !== role.id) await pruneOverrides(id);
       await ensureStaffBoxes(id);
       return done("Kullanıcı kaydedildi", "/ayarlar/kullanicilar");
     }
@@ -230,7 +249,7 @@ export async function setUserPassword(fd: FormData) {
     const u = await db.user.findUnique({ where: { id: str(fd, "id") }, include: { role: true } });
     if (!u) throw new UserError("Kullanıcı bulunamadı");
     guardSuper(me, u.role.code);
-    if (u.id !== me.id) await guardRolePower(me, u.roleId);
+    if (u.id !== me.id) await guardUserPower(me, u.id);
     const p1 = str(fd, "password"), p2 = str(fd, "passwordConfirm");
     if (p1.length < 8) throw new UserError("Şifre en az 8 karakter olmalı");
     if (p1 !== p2) throw new UserError("Şifreler aynı değil");
@@ -248,7 +267,7 @@ export async function toggleUserActive(fd: FormData) {
     if (!u) throw new UserError("Kullanıcı bulunamadı");
     if (u.id === me.id) throw new UserError("Kendi hesabınızı pasif yapamazsınız");
     guardSuper(me, u.role.code);
-    await guardRolePower(me, u.roleId);
+    await guardUserPower(me, u.id);
     if (u.isActive && u.role.code === "SUPERADMIN" && (await superCount()) <= 1) throw new UserError("Son süperadmin pasif yapılamaz");
     await db.user.update({ where: { id: u.id }, data: { isActive: !u.isActive } });
     await audit(me, "UPDATE", "User", { entityId: u.id, label: u.name, changes: [{ field: "isActive", label: "Durum", before: u.isActive ? "Aktif" : "Pasif", after: u.isActive ? "Pasif" : "Aktif" }] });
@@ -264,7 +283,7 @@ export async function deleteUser(fd: FormData) {
     if (!u) throw new UserError("Kullanıcı bulunamadı");
     if (u.id === me.id) throw new UserError("Kendi hesabınızı silemezsiniz");
     guardSuper(me, u.role.code);
-    await guardRolePower(me, u.roleId);
+    await guardUserPower(me, u.id);
     if (u.role.code === "SUPERADMIN" && u.isActive && (await superCount()) <= 1) throw new UserError("Son süperadmin silinemez");
     try {
       await db.$transaction(async (tx) => {
@@ -703,4 +722,44 @@ export async function saveDocCounter(fd: FormData) {
     });
   });
   return done("Sayaç kaydedildi", "/ayarlar/belge-numaralari");
+}
+
+/**
+ * [MÜŞTERİ REVİZE 2026-12-17] Kişiye özel yetki: her yetki için "rolden" (kayıt yok), "ver" ya da "al".
+ * Yalnız kullanıcı yönetimi yetkisiyle; süperadmine ve kendi hesabınıza uygulanmaz. Süperadmin olmayan yönetici
+ * yalnız kendisinde olan yetkileri verip alabilir. Değişiklik işlem geçmişine yazılır.
+ */
+export async function saveUserPerms(fd: FormData) {
+  const me = await requirePerm("users.manage");
+  return attempt(async () => {
+    const u = await db.user.findUnique({ where: { id: str(fd, "id") }, include: { role: { include: { permissions: true } }, permOverrides: true } });
+    if (!u) throw new UserError("Kullanıcı bulunamadı");
+    if (u.id === me.id) throw new UserError("Kendi yetkilerinizi değiştiremezsiniz; başka bir yönetici değiştirebilir");
+    if (u.role.code === "SUPERADMIN") throw new UserError("Süperadmin her yetkiye sahiptir; kişiye özel yetki uygulanmaz");
+    if (u.role.code === "PARTNER") throw new UserError("Partner rolündeki kullanıcıya kişiye özel yetki verilmez");
+    await guardUserPower(me, u.id);
+    const rp = new Set(u.role.permissions.map((p) => p.permission));
+    const before = new Map(u.permOverrides.map((o) => [o.permission, o.granted]));
+    const visible = VISIBLE_PERM_GROUPS.flatMap((g) => g.perms.map((p) => p.key));
+    const after = new Map<string, boolean>();
+    // Ekranda görünmeyen (kapalı modül) kayıtlar olduğu gibi kalır
+    for (const [k, v] of before) if (!visible.includes(k)) after.set(k, v);
+    for (const k of visible) {
+      const c = str(fd, `p_${k}`);
+      if (c === "ver" && !rp.has(k)) after.set(k, true);
+      else if (c === "al" && rp.has(k)) after.set(k, false);
+    }
+    const touched = [...new Set([...before.keys(), ...after.keys()])].filter((k) => before.get(k) !== after.get(k));
+    if (!touched.length) return done("Değişiklik yok");
+    assertSubset(me, touched, "Yalnız sizde olan yetkileri verip alabilirsiniz");
+    const label = new Map(VISIBLE_PERM_GROUPS.flatMap((g) => g.perms.map((p) => [p.key, p.label] as const)));
+    const word = (v: boolean | undefined) => (v === undefined ? "Rolden" : v ? "Kişiye verildi" : "Kişiden alındı");
+    await db.$transaction([
+      db.userPermission.deleteMany({ where: { userId: u.id, permission: { in: touched } } }),
+      db.userPermission.createMany({ data: touched.filter((k) => after.has(k)).map((k) => ({ userId: u.id, permission: k, granted: after.get(k)! })) }),
+    ]);
+    await audit(me, "UPDATE", "User", { entityId: u.id, label: `${u.name}: kişiye özel yetkiler`, changes: touched.map((k) => ({ field: `perm.${k}`, label: label.get(k) ?? k, before: word(before.get(k)), after: word(after.get(k)) })) });
+    await ensureStaffBoxes(u.id);
+    return done(`${u.name} için ${touched.length} yetki değişti`, `/ayarlar/kullanicilar/${u.id}#yetkiler`);
+  });
 }

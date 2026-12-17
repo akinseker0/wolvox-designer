@@ -1,5 +1,6 @@
 import "server-only";
 import type { Prisma, WoPriority, WorkOrderStatus } from "@prisma/client";
+import { userHasPermWhere } from "./perms";
 import { db } from "./db";
 import { can, type CurrentUser } from "./auth";
 import { addMonths, isoDate, n, parseDate } from "./format";
@@ -22,11 +23,11 @@ export const OPEN: WorkOrderStatus[] = ["CENTER", "ASSIGNED", "POSTPONED"];
 
 export const staffWhere = (perm: "staff.technician" | "staff.sales"): Prisma.UserWhereInput => ({
   isActive: true,
-  role: { permissions: { some: { permission: perm } } },
+  ...userHasPermWhere(perm),
 });
 export const technicians = () => db.user.findMany({ where: staffWhere("staff.technician"), select: { id: true, name: true }, orderBy: { name: "asc" } });
 /** Satış temsilcisi seçilebilecekler: staff.sales yetkili aktif kullanıcılar (süperadmin her yetkiye sahip olduğu için dahil). */
-const SALES_WHERE: Prisma.UserWhereInput = { isActive: true, OR: [{ role: { permissions: { some: { permission: "staff.sales" } } } }, { role: { code: "SUPERADMIN" } }] };
+const SALES_WHERE: Prisma.UserWhereInput = { isActive: true, OR: [userHasPermWhere("staff.sales"), { role: { code: "SUPERADMIN" } }] };
 /** keep: o kayıtta zaten seçili kişi (yetkisi sonradan kalkmış olsa da listede görünsün, kayıt bozulmasın) */
 export const sellers = (keep: (string | null | undefined)[] = []) => {
   const ids = keep.filter((x): x is string => !!x);

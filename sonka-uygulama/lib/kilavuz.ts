@@ -529,7 +529,7 @@ export const GUIDE: GuideTopic[] = [
     ],
   },
   {
-    slug: "kullanicilar", title: "Kullanıcılar, roller ve menü", summary: "Kullanıcı açma, rol yetkileri, yetki tablosu ve menü düzeni", perms: ["users.manage", "roles.manage"], routes: ["/ayarlar/kullanicilar", "/ayarlar/roller", "/ayarlar/menu"],
+    slug: "kullanicilar", title: "Kullanıcılar, roller ve menü", summary: "Kullanıcı açma, rol yetkileri, kişiye özel yetki, yetki tablosu ve menü düzeni", perms: ["users.manage", "roles.manage"], routes: ["/ayarlar/kullanicilar", "/ayarlar/roller", "/ayarlar/menu"],
     sections: [
       { id: "kullanici", title: "Kullanıcı açma", text: [
         "Kullanıcılar sayfasında ad, e-posta, rol, şube ve şifre girilir. Pasif kullanıcı giriş yapamaz; kaydı olan kullanıcı silinmez, pasife alınır.",
@@ -538,6 +538,11 @@ export const GUIDE: GuideTopic[] = [
         "Roller sayfasında her rolün yetkileri seçilir. Yetki tablosunda tüm rolleri yan yana işaretleyip \"Yetkileri kaydet\" ile tek seferde kaydedebilirsiniz.",
         (FEATURES.partner ? "Süperadmin ve Partner rolleri kilitlidir." : "Süperadmin rolü kilitlidir.") + " Kendi rolünüzün yetkilerini değiştirirken uyarı çıkar.",
         "Rolde \"Satış temsilcisi\" işaretli kişiler satıcı ve görev listelerinde, \"Saha personeli\" işaretli kişiler teknisyen listelerinde çıkar.",
+      ] },
+      { id: "kisi-yetki", title: "Kişiye özel yetki", text: [
+        "Kullanıcılar > kişiyi açın > Yetkiler. Yetkiler önce rolden gelir; bir kişiye rolünde olmayan yetkiyi \"Ver\", rolünde olanı \"Al\" ile değiştirebilirsiniz. Aynı roldeki diğer kişiler etkilenmez.",
+        "Her satırda yetkinin açık mı kapalı mı olduğu ve rolden mi, kişiye özel mi geldiği görünür. Modül başlığına tıklayınca o modülün yetkileri açılır.",
+        "Yalnız kullanıcı yönetimi yetkisi olan değiştirebilir; kendi yetkilerinizi değiştiremezsiniz. Süperadmin olmayan yönetici yalnız kendisinde olan yetkileri verip alabilir. Süperadmin her yetkiye sahiptir, ona kişiye özel yetki uygulanmaz. Her değişiklik işlem geçmişine yazılır.",
       ] },
       { id: "menu", title: "Menü düzeni", text: [
         "Sol menünün sırası, adları, favorileri ve gizlenenleri firma geneli için ayarlanır. Görünürlüğü yine yetkiler belirler.",
