@@ -4,11 +4,17 @@ import { n } from "./format";
 /** Projeler (06-projeler.md): kalem türleri ve gelir / gider / kâr hesabı. */
 export const ITEM_KIND: Record<string, { label: string; add: string; income: boolean }> = {
   PRODUCT_SALE: { label: "Satılan ürün", add: "Satılan ürünü ekle", income: true },
-  LABOR: { label: "İşçilik geliri", add: "İşçilik geliri ekle", income: true },
   PRODUCT_USE: { label: "Kullanılan ürün", add: "Kullanılan ürünü ekle", income: false },
   EXPENSE: { label: "Masraf", add: "Masraf ekle", income: false },
-  SUBCONTRACT: { label: "Taşeron", add: "Taşeron ekle", income: false },
+  // [MÜŞTERİ 2026-12-17] "masrafta zaten işçilik var, işçilik geliri ekstradan olmasın, taşeron da olmasın":
+  // bu iki tür artık eklenemez (ADD_KINDS'ta yok). Eski kayıtlar silinmez: taşeron masraf olarak gösterilir,
+  // eski işçilik geliri gelir sayılmaya devam eder (cari borcu zaten yazılmış) ama faturaya getirilmez.
+  LABOR: { label: "İşçilik geliri (eski kayıt)", add: "", income: true },
+  SUBCONTRACT: { label: "Masraf", add: "", income: false },
 };
+/** Projeye eklenebilen kalem türleri. */
+export const ADD_KINDS = ["PRODUCT_SALE", "PRODUCT_USE", "EXPENSE"] as const;
+export const canAddKind = (k: string) => (ADD_KINDS as readonly string[]).includes(k);
 export const PROJECT_STATUS: Record<string, string> = { DEVAM: "Devam ediyor", TAMAMLANDI: "Tamamlandı", IPTAL: "İptal" };
 export const PROJECT_BADGE: Record<string, string> = { DEVAM: "b-ASSIGNED", TAMAMLANDI: "b-COMPLETED", IPTAL: "b-CANCELLED" };
 
@@ -29,9 +35,9 @@ export function projectTotals(p: { items: Item[]; collections: { amount: Prisma.
 }
 
 // ───────── [MÜŞTERİ 11a.7, 11a.8, 11b.6-11] bütçe, aşama, gider türü, hakediş ─────────
-/** Gider türleri: bütçe satırı kategorisi ve masraf / taşeron kaleminin türü aynı listeden. */
-export const COST_CAT: Record<string, string> = { MALZEME: "Malzeme", ISCILIK: "İşçilik", MONTAJ: "Montaj", NAKLIYE: "Nakliye", TASERON: "Taşeron", DIGER: "Diğer" };
-/** Masraf ve taşeron kaleminde seçilebilen türler (taşeronda boşsa "Taşeron" sayılır). */
+/** Gider türleri: bütçe satırı kategorisi ve masraf kaleminin türü aynı listeden. Eski "TASERON" bütçe satırı "Diğer" sayılır. */
+export const COST_CAT: Record<string, string> = { MALZEME: "Malzeme", ISCILIK: "İşçilik", MONTAJ: "Montaj", NAKLIYE: "Nakliye", DIGER: "Diğer" };
+/** Masraf kaleminde seçilebilen türler (eski taşeron kaleminde tür boşsa "Diğer" sayılır). */
 export const EXPENSE_TYPE: Record<string, string> = { ISCILIK: "İşçilik", MONTAJ: "Montaj", NAKLIYE: "Nakliye", MALZEME: "Malzeme", DIGER: "Diğer" };
 export const PHASE_STATUS: Record<string, string> = { BEKLIYOR: "Bekliyor", DEVAM: "Devam ediyor", TAMAM: "Tamamlandı" };
 export const PHASE_BADGE: Record<string, string> = { BEKLIYOR: "b-CENTER", DEVAM: "b-ASSIGNED", TAMAM: "b-COMPLETED" };
@@ -42,8 +48,7 @@ export const BILL_BADGE: Record<string, string> = { TASLAK: "b-warn", ONAYLI: "b
 /** Kalemin gider türü (rapor ve bütçe karşılaştırması için). Gelir kalemleri (işçilik geliri) gider değildir. */
 export function costCat(i: { kind: string; expenseType?: string | null }): string | null {
   if (i.kind === "PRODUCT_SALE" || i.kind === "PRODUCT_USE") return "MALZEME";
-  if (i.kind === "SUBCONTRACT") return i.expenseType && EXPENSE_TYPE[i.expenseType] ? i.expenseType : "TASERON";
-  if (i.kind === "EXPENSE") return i.expenseType && EXPENSE_TYPE[i.expenseType] ? i.expenseType : "DIGER";
+  if (i.kind === "EXPENSE" || i.kind === "SUBCONTRACT") return i.expenseType && EXPENSE_TYPE[i.expenseType] ? i.expenseType : "DIGER";
   return null;
 }
 

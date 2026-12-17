@@ -7,7 +7,7 @@ import { done, attempt, UserError } from "@/lib/action";
 import { str, optStr, num, n, tl, parseDate, dayStart } from "@/lib/format";
 import { audit } from "@/lib/audit";
 import { applyStock, cashMove } from "@/lib/ledger";
-import { ITEM_KIND, isExpense, PROJECT_STATUS, EXPENSE_TYPE, COST_CAT, PHASE_STATUS, COLLECTION_TYPE, BILL_STATUS, billNet, advanceBalance } from "@/lib/project";
+import { ITEM_KIND, canAddKind, isExpense, PROJECT_STATUS, EXPENSE_TYPE, COST_CAT, PHASE_STATUS, COLLECTION_TYPE, BILL_STATUS, billNet, advanceBalance } from "@/lib/project";
 import { takeDocNo } from "@/lib/doc-counter";
 import { syncCari } from "@/lib/cari-core";
 import { ensureProjectWarehouse, closeProjectWarehouseIfEmpty, projectStock, projectUnitCost } from "@/lib/project-stock";
@@ -146,7 +146,7 @@ export async function addProjectItem(fd: FormData) {
     const p = await db.project.findUnique({ where: { id: str(fd, "projectId") } });
     if (!p) throw new UserError("Proje bulunamadı");
     const kind = str(fd, "kind");
-    if (!ITEM_KIND[kind]) throw new UserError("Kalem türü geçersiz");
+    if (!canAddKind(kind)) throw new UserError("Kalem türü geçersiz");
     const qty = num(fd, "quantity") || 1;
     if (!(qty > 0)) throw new UserError("Miktar sıfırdan büyük olmalı");
     const qtyProduct = optStr(fd, "productId");
@@ -181,7 +181,6 @@ export async function addProjectItem(fd: FormData) {
       if (!title) throw new UserError("Açıklama girin");
       if (!(amount > 0)) throw new UserError("Tutarı girin");
       const supplier = optStr(fd, "supplier");
-      if (kind === "SUBCONTRACT" && !supplier) throw new UserError("Taşeron firma ya da kişi adını girin");
       data = { projectId: p.id, kind: kind as ProjectItemType, title, supplier, quantity: qty, unitPrice: r2(amount), date, note, createdById: me.id };
     }
     const paid = isExpense(kind) && str(fd, "paid") === "on";

@@ -30,7 +30,7 @@ export async function assertProjectLines(tx: DbLike, lines: ILine[], customerId:
     const its = await tx.projectItem.findMany({ where: { id: { in: itemIds } }, select: { id: true, kind: true, projectId: true, title: true, project: { select: { customerId: true, name: true, status: true } } } });
     if (its.length !== itemIds.length) throw new UserError("Faturadaki proje kalemi bulunamadı; satırı silip projeden yeniden aktarın");
     for (const i of its) {
-      if (i.kind !== "PRODUCT_SALE" && i.kind !== "LABOR") throw new UserError(`${i.title}: yalnız satılan ürün ve işçilik geliri faturalanır`);
+      if (i.kind !== "PRODUCT_SALE") throw new UserError(`${i.title}: projeden yalnız satılan ürün faturalanır`);
       if (i.project.customerId !== customerId) throw new UserError(`Proje ${i.project.name} başka bir müşterinin`);
       if (i.project.status === "IPTAL") throw new UserError(`Proje ${i.project.name} iptal edilmiş`);
       projects.add(i.projectId);
@@ -76,10 +76,10 @@ export async function applyProjectInvoice(tx: Tx, invoiceId: string, lines: ILin
   else await tx.projectProgressBill.updateMany({ where: { id: { in: billIds }, invoiceId }, data: { invoiceId: null } });
 }
 
-/** Projeden fatura: hakediş verilirse tek satır (net hakediş tutarı), yoksa faturalanmamış satılan ürün ve işçilik geliri kalemleri.
+/** Projeden fatura: hakediş verilirse tek satır (net hakediş tutarı), yoksa faturalanmamış satılan ürün kalemleri (işçilik geliri 2026-12-17 itibarıyla faturaya gelmez).
  *  Proje fiyatları KDV dahil tutulur; faturaya KDV hariç aktarılır. */
 export async function fromProject(projectId: string, billId?: string | null) {
-  const p = await db.project.findUnique({ where: { id: projectId }, include: { customer: { include: { addresses: { where: { isPrimary: true }, take: 1 } } }, items: { where: { kind: { in: ["PRODUCT_SALE", "LABOR"] } }, orderBy: [{ date: "asc" }, { createdAt: "asc" }] } } });
+  const p = await db.project.findUnique({ where: { id: projectId }, include: { customer: { include: { addresses: { where: { isPrimary: true }, take: 1 } } }, items: { where: { kind: "PRODUCT_SALE" }, orderBy: [{ date: "asc" }, { createdAt: "asc" }] } } });
   if (!p) return { error: "Proje bulunamadı" as const };
   if (p.status === "IPTAL") return { error: "Proje iptal edilmiş" as const };
   if (billId) {
@@ -96,12 +96,12 @@ export async function fromProject(projectId: string, billId?: string | null) {
   if ((await billingMode(db, projectId)) === "HK") return { error: "Bu proje hakedişle faturalanıyor; kalemleri ayrıca faturalanamaz" as const };
   const done = new Set((await db.invoiceLine.findMany({ where: { source: { in: p.items.map((i) => `PRJ:${i.id}`) }, invoice: { status: { in: ["SENT", "ERROR"] } } }, select: { source: true } })).map((l) => l.source));
   const left = p.items.filter((i) => !done.has(`PRJ:${i.id}`) && n(i.unitPrice) > 0);
-  if (!left.length) return { error: "Projede faturalanmamış satılan ürün ya da işçilik geliri kalmadı" as const };
+  if (!left.length) return { error: "Projede faturalanmamış satılan ürün kalmadı" as const };
   const vats = new Map((await db.product.findMany({ where: { id: { in: left.map((i) => i.productId).filter((x): x is string => !!x) } }, select: { id: true, vatRate: true, unit: { select: { name: true } } } })).map((x) => [x.id, x]));
   const lines: ILine[] = left.map((i) => {
     const pr = i.productId ? vats.get(i.productId) : undefined;
     const vat = pr?.vatRate ?? 20;
-    return { productId: i.productId, name: i.title ?? "", quantity: n(i.quantity), unit: pr?.unit?.name ?? (i.kind === "LABOR" ? "Saat" : "Adet"), unitPrice: net(n(i.unitPrice), vat), vatRate: vat, discountPct: 0, source: `PRJ:${i.id}` };
+    return { productId: i.productId, name: i.title ?? "", quantity: n(i.quantity), unit: pr?.unit?.name ?? "Adet", unitPrice: net(n(i.unitPrice), vat), vatRate: vat, discountPct: 0, source: `PRJ:${i.id}` };
   });
   return { project: p, customer: p.customer, lines, note: `Proje ${p.code ?? p.name}` };
 }

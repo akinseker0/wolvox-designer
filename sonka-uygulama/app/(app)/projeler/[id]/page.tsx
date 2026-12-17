@@ -8,7 +8,7 @@ import { Attachments } from "@/components/attachments";
 import { tl, n, qty, isoDate, showPhone } from "@/lib/format";
 import { CASHBOX_TYPE } from "@/lib/finance";
 import {
-  ITEM_KIND, PROJECT_STATUS, PROJECT_BADGE, projectTotals, itemIncome, itemCost, isExpense, COST_CAT, EXPENSE_TYPE, PHASE_STATUS, PHASE_BADGE,
+  ITEM_KIND, ADD_KINDS, canAddKind, PROJECT_STATUS, PROJECT_BADGE, projectTotals, itemIncome, itemCost, isExpense, COST_CAT, EXPENSE_TYPE, PHASE_STATUS, PHASE_BADGE,
   COLLECTION_TYPE, BILL_STATUS, BILL_BADGE, costByCat, costCat, billNet, advanceBalance,
 } from "@/lib/project";
 import { projectExtras } from "@/lib/projectCosts";
@@ -75,7 +75,7 @@ export default async function Proje({ params, searchParams }: { params: Promise<
   const t = { ...base, cost: base.cost + extraCost, profit: base.profit - extraCost };
   const byCat = costByCat(p.items, extras);
   const budget: Record<string, number> = Object.fromEntries(Object.keys(COST_CAT).map((k) => [k, 0]));
-  for (const b of p.budgetLines) budget[b.category] = (budget[b.category] ?? 0) + n(b.amount);
+  for (const b of p.budgetLines) { const c = COST_CAT[b.category] ? b.category : "DIGER"; budget[c] = (budget[c] ?? 0) + n(b.amount); }
   const budgetTotal = Object.values(budget).reduce((a, v) => a + v, 0);
   if (extraCost) phaseCost.push({ name: "Masraf faturası ve gelir-gider defteri", mat: 0, other: extraCost });
   const costBasis = t.cost + stockValue;
@@ -85,7 +85,7 @@ export default async function Proje({ params, searchParams }: { params: Promise<
   const invOf = new Map(invoicedLines.map((l) => [l.source, l.invoice]));
   const manage = can(me, "projects.manage"), del = can(me, "projects.delete");
   const open = p.status === "DEVAM";
-  const kind = sp.ekle && ITEM_KIND[sp.ekle] ? sp.ekle : "PRODUCT_SALE";
+  const kind = sp.ekle && canAddKind(sp.ekle) ? sp.ekle : "PRODUCT_SALE";
   // [MÜŞTERİ projede üretim] üretim satırından "Satılan ürün olarak ekle": ürün ve önerilen fiyat (KDV dahil) form varsayılanı olur
   const preProduct = (kind === "PRODUCT_SALE" || kind === "PRODUCT_USE") && sp.urun && products.some((x) => x.id === sp.urun) ? sp.urun : null;
   const prePrice = kind === "PRODUCT_SALE" && preProduct && sp.fiyat && Number.isFinite(Number(sp.fiyat)) && Number(sp.fiyat) >= 0 ? Math.round(Number(sp.fiyat) * 100) / 100 : null;
@@ -179,8 +179,8 @@ export default async function Proje({ params, searchParams }: { params: Promise<
         ) : <p className="small muted">Henüz kalem yok.</p>}
         {manage && open ? (
           <div style={{ marginTop: 12 }} id="kalem-ekle">
-            <div className="seg">{Object.entries(ITEM_KIND).map(([k, v]) => <Link key={k} className={k === kind ? "on" : ""} href={`/projeler/${p.id}?ekle=${k}`}>{v.label}</Link>)}</div>
-            <form action={addProjectItem} className="form-grid" style={{ marginTop: 8 }}>
+            <div className="seg">{ADD_KINDS.map((k) => [k, ITEM_KIND[k]] as const).map(([k, v]) => <Link key={k} className={k === kind ? "on" : ""} href={`/projeler/${p.id}?ekle=${k}`}>{v.label}</Link>)}</div>
+            <form key={`${kind}-${preProduct ?? ""}-${prePrice ?? ""}`} action={addProjectItem} className="form-grid" style={{ marginTop: 8 }}>
               <input type="hidden" name="projectId" value={p.id} />
               <input type="hidden" name="kind" value={kind} />
               {kind === "PRODUCT_SALE" || kind === "PRODUCT_USE" ? (
@@ -192,11 +192,10 @@ export default async function Proje({ params, searchParams }: { params: Promise<
                 </>
               ) : (
                 <>
-                  {kind === "SUBCONTRACT" ? <label className="f">Taşeron firma / kişi<input name="supplier" required /></label> : null}
-                  {isExpense(kind) ? <label className="f">Gider türü<select name="expenseType" defaultValue={kind === "SUBCONTRACT" ? "" : "DIGER"}>{kind === "SUBCONTRACT" ? <option value="">Taşeron</option> : null}{Object.entries(EXPENSE_TYPE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label> : null}
-                  <label className="f">Açıklama<input name="title" required placeholder={kind === "EXPENSE" ? "Konaklama, yol, nakliye…" : kind === "LABOR" ? "Montaj işçiliği" : "Yapılan iş"} /></label>
+                  {isExpense(kind) ? <label className="f">Gider türü<select name="expenseType" defaultValue="DIGER">{Object.entries(EXPENSE_TYPE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label> : null}
+                  <label className="f">Açıklama<input name="title" required placeholder="İşçilik, konaklama, yol, nakliye…" /></label>
                   <label className="f">Miktar<input type="number" name="quantity" step="0.001" min="0.001" defaultValue={1} /></label>
-                  <label className="f">Tutar (₺{kind === "LABOR" ? ", KDV dahil" : ""})<input type="number" name="unitPrice" step="0.01" min="0.01" required /></label>
+                  <label className="f">Tutar (₺)<input type="number" name="unitPrice" step="0.01" min="0.01" required /></label>
                 </>
               )}
               {p.phases.length ? <label className="f">Aşama<PhaseSelect /></label> : null}
@@ -283,7 +282,7 @@ export default async function Proje({ params, searchParams }: { params: Promise<
         {margin == null && p.productions.length ? <p className="small muted">Önerilen fiyat için aşağıda hedef kâr oranını girin.</p> : null}
       </Card>
       <Card title="Maliyet ve fiyat" id="maliyet">
-        <Table head={["Aşama", "Malzeme", "İşçilik, masraf, taşeron", "Toplam"]} foot={<tr><th>Harcanan</th><th className="r">{tl(phaseCost.reduce((a, x) => a + x.mat, 0))}</th><th className="r">{tl(phaseCost.reduce((a, x) => a + x.other, 0))}</th><th className="r">{tl(t.cost)}</th></tr>}>
+        <Table head={["Aşama", "Malzeme", "Masraf", "Toplam"]} foot={<tr><th>Harcanan</th><th className="r">{tl(phaseCost.reduce((a, x) => a + x.mat, 0))}</th><th className="r">{tl(phaseCost.reduce((a, x) => a + x.other, 0))}</th><th className="r">{tl(t.cost)}</th></tr>}>
           {phaseCost.map((x) => <tr key={x.name}><td>{x.name}</td><td className="r">{x.mat ? tl(x.mat) : "—"}</td><td className="r">{x.other ? tl(x.other) : "—"}</td><td className="r">{tl(x.mat + x.other)}</td></tr>)}
         </Table>
         <div className="grid g3" style={{ marginTop: 10 }}>
@@ -314,7 +313,7 @@ export default async function Proje({ params, searchParams }: { params: Promise<
           {p.budgetLines.length ? (
             <details style={{ marginTop: 8 }}><summary className="small">Bütçe satırları ({p.budgetLines.length})</summary>
               <Table head={["Tür", "Tutar", "Not", ""]}>
-                {p.budgetLines.map((b) => <tr key={b.id}><td>{COST_CAT[b.category] ?? b.category}</td><td className="r">{tl(b.amount)}</td><td className="small">{b.note ?? ""}</td><td>{manage ? <form action={deleteBudgetLine}><input type="hidden" name="id" value={b.id} /><Submit className="sm danger" confirm="Bütçe satırı silinsin mi?">Sil</Submit></form> : null}</td></tr>)}
+                {p.budgetLines.map((b) => <tr key={b.id}><td>{COST_CAT[b.category] ?? "Diğer"}</td><td className="r">{tl(b.amount)}</td><td className="small">{b.note ?? ""}</td><td>{manage ? <form action={deleteBudgetLine}><input type="hidden" name="id" value={b.id} /><Submit className="sm danger" confirm="Bütçe satırı silinsin mi?">Sil</Submit></form> : null}</td></tr>)}
               </Table>
             </details>
           ) : null}

@@ -301,8 +301,8 @@ export const GUIDE: GuideTopic[] = [
       { id: "kalem", title: "Kalemler", text: [
         "- Satılan ürün: seçilen depodan düşer, gelir yazılır. Projeye ayrılmış stok varsa önce ondan düşer.",
         "- Kullanılan ürün: ücretsiz, stoktan düşer; alış fiyatı malzeme gideri olur.",
-        "- İşçilik geliri: müşteriye yazılan işçilik.",
-        "- Masraf ve taşeron: gider olarak yazılır; türü (işçilik, montaj, nakliye, malzeme, diğer) seçilir.",
+        "- Masraf: gider olarak yazılır; türü (işçilik, montaj, nakliye, malzeme, diğer) seçilir. İşçilik ve dışarıya yaptırılan iş de masraf olarak girilir.",
+        "Projenin geliri satılan ürünlerden (ya da hakedişten) gelir; ayrıca işçilik geliri kalemi yoktur.",
         "Her kalem bir aşamaya bağlanabilir. Kâr = gelir − gider; kalan alacak = gelir − tahsilat.",
       ] },
       { id: "proje-uretim", title: "Projede üretim", text: [
@@ -320,7 +320,7 @@ export const GUIDE: GuideTopic[] = [
         "Hakediş cariye yazmaz; müşterinin borcu proje kalemlerinden doğar. Tahsilat türü avans, hakediş ya da diğer seçilir; avans bakiyesi = alınan avans − onaylı hakedişlerdeki mahsup.",
       ] },
       { id: "belge", title: "Projeden fatura ve bağlı belgeler", text: [
-        "\"Fatura kes\" faturalanmamış ürün ve işçilik kalemlerini satış faturasına getirir; hakedişte \"Fatura kes\" hakediş net tutarını getirir. Bu satırlar cariye ikinci kez yazılmaz ve stoğu tekrar düşmez. Faturalanmış kalem silinemez.",
+        "\"Fatura kes\" faturalanmamış satılan ürün kalemlerini satış faturasına getirir; hakedişte \"Fatura kes\" hakediş net tutarını getirir. Bu satırlar cariye ikinci kez yazılmaz ve stoğu tekrar düşmez. Faturalanmış kalem silinemez.",
         "Teklif, satış siparişi, üretim fişi, satın alma siparişi ve masraf faturası projeye bağlanabilir; hepsi proje sayfasındaki \"Bağlı belgeler\"de listelenir. Projeye bağlanan masraf faturaları ve gelir-gider defterindeki proje giderleri maliyete eklenir.",
         "Proje tamamlandı ya da iptal yapılınca projeye ayrılıp kullanılmayan stok serbest kalır. Proje dokümanları (sözleşme, çizim, fotoğraf) sayfanın altından yüklenir.",
       ] },
