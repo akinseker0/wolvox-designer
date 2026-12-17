@@ -117,6 +117,18 @@ export async function runDueJobs(now = new Date()): Promise<Result> {
     // Süresi dolan ödeme linkleri
     await safe(out, "odemeLinki", async () => { await expireLinks(); return null; });
 
+    // [MÜŞTERİ REVİZE 2026-12-17] Zamanı gelen hatırlatmalar: telefon bildirimi (Web Push), her hatırlatma için bir kez
+    await safe(out, "hatirlatma", async () => {
+      const due = await db.reminder.findMany({ where: { status: "OPEN", notifiedAt: null, remindAt: { lte: now } }, take: 200, select: { id: true, userId: true, title: true } });
+      let sent = 0;
+      for (const r of due) {
+        // önce işaretle: gönderim yavaşsa bir sonraki tur aynı hatırlatmayı ikinci kez göndermesin
+        if (!(await db.reminder.updateMany({ where: { id: r.id, notifiedAt: null }, data: { notifiedAt: now } })).count) continue;
+        sent += await sendPush(r.userId, { title: "Hatırlatma", body: r.title, url: "/gorevler", tag: `hat-${r.id}` }).catch(() => 0);
+      }
+      return due.length ? `${due.length} hatırlatma, ${sent} bildirim` : null;
+    });
+
     await setSetting("jobs.lastRunAt", now.toISOString());
   } finally {
     busy = false;

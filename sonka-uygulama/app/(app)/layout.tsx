@@ -15,6 +15,7 @@ import { Flash, OpenTabs, MenuToggle, MobileNavBackdrop, TableSorter, SkinBody, 
 import { CommandPalette, type PaletteItem } from "@/components/command-palette";
 import { SideNav } from "@/components/sidenav";
 import { LocationReporter } from "@/components/location-reporter";
+import { ReminderPopup } from "@/components/reminder-popup";
 import { LiveCall } from "@/components/live-call";
 import { OfflineSync, OfflineBanner, LogoutButton } from "@/components/offline-sync";
 import { logout, setUiSkin, stopImpersonating } from "../actions/auth";
@@ -33,7 +34,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     getSetting<string>("companyName", "Teknik Servis"),
     getSetting<MenuOverride[] | null>("menu.layout", null),
     can(u, "pbx.recordings", "pbx.clickToCall") ? db.pbxSetting.count({ where: { isActive: true, webhookSecret: { not: null } } }) : Promise.resolve(0),
-    can(u, "tasks.own", "tasks.all") ? db.task.count({ where: { assignedToId: u.id, status: "OPEN", dueAt: { lte: dayEnd() } } }) : Promise.resolve(0),
+    // bugünkü / geciken görevler + zamanı gelmiş hatırlatmalar
+    can(u, "tasks.own", "tasks.all") ? Promise.all([db.task.count({ where: { assignedToId: u.id, status: "OPEN", dueAt: { lte: dayEnd() } } }), db.reminder.count({ where: { userId: u.id, status: "OPEN", remindAt: { lte: new Date() } } })]).then(([a, b]) => a + b) : Promise.resolve(0),
     getSettings(["footerSupportUrl", "footerDeveloperName", "footerDeveloperUrl"]),
   ]);
   const safeUrl = (x: unknown) => (typeof x === "string" && /^https?:\/\//i.test(x) ? x : "");
@@ -45,7 +47,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const quick: PaletteItem[] = [
     ...(can(u, "customers.edit") ? [{ href: "/musteriler/yeni", label: "Yeni müşteri" }] : []),
     ...(can(u, "workorders.create") ? [{ href: "/is-emirleri/yeni", label: "İş emri oluştur" }] : []),
-    ...(can(u, "tasks.own", "tasks.all") ? [{ href: "/gorevler", label: "Görevlerim" }] : []),
+    ...(can(u, "tasks.own", "tasks.all") ? [{ href: "/gorevler", label: "Görevler ve hatırlatmalar" }] : []),
     ...(can(u, "quotes.manage") ? [{ href: "/teklifler/yeni", label: "Yeni teklif" }] : []),
     ...(can(u, "sales.pos") ? [{ href: "/satis/yeni", label: "Yeni satış" }] : []),
     ...(can(u, "customers.view") ? [{ href: "/musteriler/sorgula", label: "Müşteri sorgula" }] : []),
@@ -60,6 +62,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <CommandPalette quick={quick} modules={modules} />
       <TableSorter />
       {can(u, "staff.technician") && !u.impersonatorId ? <LocationReporter /> : null}
+      {can(u, "tasks.own", "tasks.all") && !u.impersonatorId ? <ReminderPopup /> : null}
       {pbxOn ? <LiveCall /> : null}
       <MobileNavBackdrop />
       <Suspense><SideNav items={menu} counts={{ workorders: openCount, tasks: taskCount, pbx: lateCallbacks }} brand={brand} /></Suspense>

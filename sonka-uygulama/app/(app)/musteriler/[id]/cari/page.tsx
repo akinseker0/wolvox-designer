@@ -236,7 +236,7 @@ export default async function CariEkstre({ params, searchParams }: { params: Pro
               })}
             </Table>
           )}
-          <p className="small muted">Cari, bağlantıdan &quot;Mutabıkız / Mutabık değiliz&quot; diye yanıt verir; yanıt burada ve Finans &gt; Cari hesaplar &gt; Mutabakatlar&apos;da görünür.</p>
+          <p className="small muted">Cari, bağlantıdan &quot;Mutabıkız / Mutabık değiliz&quot; diye yanıt verir; yanıt burada ve Muhasebe &gt; Cari hesaplar &gt; Mutabakatlar&apos;da görünür.</p>
         </Card>
       </div>
 

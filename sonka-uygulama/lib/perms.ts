@@ -77,7 +77,7 @@ export const PERM_GROUPS: PermGroup[] = [
     { key: "stock.manage", label: "Stok hareketi / depo yönetimi", desc: "Giriş, transfer, sayım, toplu giriş" },
     { key: "stock.ownVan", label: "Kendi araç deposu", T: true },
   ]},
-  { title: "Finans", perms: [
+  { title: "Muhasebe", perms: [
     { key: "finance.summary", label: "Finans özeti ve ana sayfa rakamları" },
     { key: "finance.allCash", label: "Tüm kasalar ve bankalar" },
     { key: "finance.ownCash", label: "Kendi kasası", T: true },

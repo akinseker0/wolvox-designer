@@ -124,7 +124,7 @@ code, kbd, .mono { font-family: var(--font-mono); }
 .nav-link:hover { color: var(--text); background: var(--side-hover); }
 .nav-link[data-active] { background: var(--side-active); color: var(--side-active-text); border-color: var(--side-active-line); }
 .nav-link .ni { display: inline-grid; place-items: center; width: 18px; height: 18px; flex: none; }
-.nav-link .nl { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nav-link .nl { flex: 1; min-width: 0; white-space: normal; overflow-wrap: anywhere; } /* uzun adlar ("Görevler ve Hatırlatmalar") kesilmez, iki satıra iner */
 .nav-link .nc { background: var(--accent-2); color: var(--on-accent-2); font-size: 11px; line-height: 14px; font-weight: 600; padding: 2px 6px; border-radius: var(--r-sm); font-variant-numeric: tabular-nums; }
 .nav-link .nc.nc-red { background: var(--bad-c); color: var(--on-bad-c); }
 .nav-link .nv { opacity: .6; flex: none; }
@@ -640,3 +640,6 @@ body.skin-RENKLI .btn.primary:hover, body.skin-RENKLI button.primary:hover { fil
 .sub .sub-head { font-size: 10.5px; font-weight: 600; letter-spacing: .4px; text-transform: uppercase; color: var(--faint); padding: 8px 8px 2px; }
 .sub .sub-head:first-child { padding-top: 2px; }
 body.skin-RENKLI .sub .sub-head { color: rgba(224, 241, 255, .55); }
+
+/* [MÜŞTERİ REVİZE 2026-12-17] zamanı gelen hatırlatma penceresi */
+.reminder-pop { position: fixed; top: 72px; right: 16px; z-index: 70; width: min(360px, calc(100vw - 32px)); max-height: 70vh; overflow-y: auto; margin: 0; box-shadow: 0 8px 24px rgba(0, 0, 0, .18); }

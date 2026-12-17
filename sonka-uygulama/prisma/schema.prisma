@@ -129,6 +129,7 @@ model User {
   externalServices     WorkOrderExternal[]
   earnings             Earning[]
   assignedTasks        Task[]              @relation("TaskAssignee")
+  reminders            Reminder[]          @relation("ReminderFor")
   createdTasks         Task[]              @relation("TaskCreator")
   customerNotes        CustomerNote[]
   woEvents             WorkOrderEvent[]
@@ -1835,6 +1836,25 @@ model Task {
   completedAt           DateTime?
   activities            TaskActivity[]
   createdAt             DateTime       @default(now())
+}
+
+// [MÜŞTERİ REVİZE 2026-12-17] Hatırlatma: tarih + saat gelince kişiye uygulama içinde bildirim (açık sayfada açılır pencere,
+// izin verilmişse tarayıcı bildirimi; zamanlayıcı açıksa telefon bildirimi). "Tamam" ile kapanır, ertelenebilir.
+model Reminder {
+  id          String    @id @default(cuid())
+  title       String
+  note        String?
+  remindAt    DateTime
+  userId      String // kime
+  user        User      @relation("ReminderFor", fields: [userId], references: [id])
+  createdById String
+  customerId  String?
+  status      String    @default("OPEN") // OPEN | DONE
+  notifiedAt  DateTime? // telefon bildirimi gönderildi (zamanlayıcı)
+  doneAt      DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([userId, status, remindAt])
 }
 
 // "Görüşmeyi kaydet" ve geçmiş

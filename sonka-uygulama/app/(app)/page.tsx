@@ -32,7 +32,7 @@ async function TodayTasks({ u }: { u: CurrentUser }) {
   const start = dayStart(), end = dayEnd();
   const tasks = await db.task.findMany({ where: { assignedToId: u.id, status: "OPEN", dueAt: { lte: end } }, orderBy: { dueAt: "asc" }, take: 10, include: { customer: true } });
   return (
-    <Card title="Bugünkü görevlerim" right={<Link className="btn sm" href="/gorevler">Görevlerim</Link>}>
+    <Card title="Bugünkü görevlerim" right={<Link className="btn sm" href="/gorevler">Görevler ve hatırlatmalar</Link>}>
       {tasks.length === 0 ? <Empty>Bugün için görev yok.</Empty> : tasks.map((t) => (
         <div key={t.id} className="small">
           {dt(t.dueAt)} · <b>{t.title}</b>

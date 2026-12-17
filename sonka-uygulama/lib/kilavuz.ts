@@ -237,10 +237,15 @@ export const GUIDE: GuideTopic[] = [
     ],
   },
   {
-    slug: "gorevler", title: "Görevlerim", summary: "Görev açma, erteleme, görüşme kaydı ve bitirme", perms: ["tasks.own", "tasks.all"], routes: ["/gorevler"],
+    slug: "gorevler", title: "Görevler ve hatırlatmalar", summary: "Görev açma, erteleme, görüşme kaydı, bitirme ve hatırlatmalar", perms: ["tasks.own", "tasks.all"], routes: ["/gorevler"],
     sections: [
       { id: "liste", title: "Görev listesi", text: [
-        "Yapılacaklar Gecikenler, Bugün ve Yaklaşanlar olarak ayrılır. Menüdeki sayı bugünkü ve geciken açık görevlerinizi gösterir.",
+        "Yapılacaklar Gecikenler, Bugün ve Yaklaşanlar olarak ayrılır. Menüdeki sayı bugünkü ve geciken açık görevlerinizle zamanı gelmiş hatırlatmalarınızı gösterir.",
+      ] },
+      { id: "hatirlatma", title: "Hatırlatmalar", text: [
+        "\"Yeni hatırlatma\" ile ne hatırlatılacağı, tarih ve saat girilir; herkesin görevlerini yöneten kişi başkasına da hatırlatma ekleyebilir. Müşteri seçiliyken eklenen hatırlatma o müşteriye bağlanır.",
+        "Zamanı gelince uygulama açıksa ekranın sağ üstünde uyarı çıkar; tarayıcı bildirimine izin verildiyse bildirim de gelir. Telefon bildirimi açık olan cihazlara, zamanlayıcı çalışıyorsa bildirim gönderilir.",
+        "Uyarıdaki \"Tamam\" hatırlatmayı kapatır; 10 dakika, 1 saat ya da yarın için ertelenebilir.",
       ] },
       { id: "yeni", title: "Yeni görev", text: [
         "Görevi müşteri arayarak ya da müşterisiz açabilirsiniz. Görev kendinize ya da bir satış temsilcisine verilebilir.",

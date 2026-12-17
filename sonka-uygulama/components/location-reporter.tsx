@@ -1,11 +1,13 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 /** Teknisyen uygulaması açıkken konumu gönderir: dakikada bir, hareket hâlinde (≥ 2 m/sn) 20 saniyede bir.
  *  Sekme gizliyken veya telefon kilitliyken göndermez; canlı takip son bilinen yeri gösterir.
  *  Konum izni kapalıysa ya da konum alınamıyorsa teknisyene uyarı gösterir (03-teknisyen-saha.md). */
 export function LocationReporter() {
   const [warn, setWarn] = useState<string | null>(null);
+  const [closed, setClosed] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!("geolocation" in navigator)) { setWarn("Bu tarayıcı konum vermiyor; canlı takipte yeriniz görünmez."); return; }
     let lastSent = 0;
@@ -25,6 +27,21 @@ export function LocationReporter() {
     const t = setInterval(() => { if (latest) send(latest); }, 20_000);
     return () => { navigator.geolocation.clearWatch(id); clearInterval(t); };
   }, []);
-  if (!warn) return null;
-  return <div className="msg err noprint" role="alert" style={{ position: "fixed", left: 12, right: 12, bottom: 12, zIndex: 60, margin: 0 }}>{warn}</div>;
+  // uyarı sabit durur; sayfanın son satırları altında kalmasın diye gövdeye yüksekliği kadar alt boşluk verilir
+  const show = !!warn && !closed;
+  useEffect(() => {
+    if (!show || !box.current) return;
+    const set = () => { document.body.style.paddingBottom = `${(box.current?.offsetHeight ?? 0) + 24}px`; };
+    set();
+    const ro = new ResizeObserver(set);
+    ro.observe(box.current);
+    return () => { ro.disconnect(); document.body.style.paddingBottom = ""; };
+  }, [show, warn]);
+  if (!show) return null;
+  return (
+    <div ref={box} className="msg err noprint" role="alert" style={{ position: "fixed", left: 12, right: 12, bottom: 12, zIndex: 60, margin: 0, display: "flex", gap: 10, alignItems: "flex-start" }}>
+      <span style={{ flex: 1 }}>{warn}</span>
+      <button type="button" className="sm" aria-label="Uyarıyı kapat" onClick={() => setClosed(true)}>Kapat</button>
+    </div>
+  );
 }
