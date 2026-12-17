@@ -1,70 +1,91 @@
 // Sol menü (00-genel-iskelet.md). perms: biri yeterli. Boş = herkes.
 import { FEATURES, routeOff } from "./features";
 /** group: açılır menüde bu bağlantıdan önce küçük bir ara başlık (grup değişince gösterilir). */
-export type MenuChild = { label: string; href: string; perms?: string[]; group?: string };
+/** tabOnly: sol menüde görünmez; sayfanın sekmelerinde ve Menü düzeninde kalır (Menü düzeninde "Gizle" kaldırılınca menüye gelir). */
+export type MenuChild = { label: string; href: string; perms?: string[]; group?: string; tabOnly?: boolean };
 export type MenuItem = { key: string; label: string; href: string; perms: string[]; icon: string; children?: MenuChild[]; iconName?: string };
 
+// 2026-12-17 sadeleştirmesi: 15 ana başlık 9'a indi. Teklif, sipariş, irsaliye ve mağaza satışı "Satış"ta; bakım, görevler ve
+// canlı takip "İş Emirleri"nde; SMS "Müşteriler"de. Az kullanılan alt sayfalar sol menüde değil, sayfaların sekmelerinde (tabOnly).
+const WO = ["workorders.viewAll", "workorders.own"];
+const T = true;
 export const MENU: MenuItem[] = [
   { key: "home", label: "Ana sayfa", href: "/", perms: [], icon: "⌂" },
-  { key: "customers", label: "Müşteriler", href: "/musteriler/sorgula", perms: ["customers.view"], icon: "☺" },
-  { key: "workorders", label: "İş Emirleri", href: "/is-emirleri/tum", perms: ["workorders.viewAll", "workorders.own"], icon: "✎" },
-  { key: "quotes", label: "Teklif ve Sipariş", href: "/teklifler", perms: ["quotes.manage", "orders.manage"], icon: "❝" },
-  { key: "waybills", label: "İrsaliye ve Sevkiyat", href: "/irsaliye", perms: ["waybills.manage"], icon: "⇄" },
-  { key: "sales", label: "Satışlar", href: "/satis/yeni", perms: ["sales.pos"], icon: "🛒" },
-  { key: "tasks", label: "Görevler ve Hatırlatmalar", href: "/gorevler", perms: ["tasks.own", "tasks.all"], icon: "☑" },
-  { key: "pbx", label: "Santral", href: "/santral", perms: ["pbx.clickToCall", "pbx.dialAny", "pbx.maintenanceCalls", "pbx.satisfactionCalls", "pbx.recordings", "sms.send"], icon: "☎" },
-  { key: "tracking", label: "Canlı Takip", href: "/canli-takip", perms: ["tracking.live"], icon: "◎" },
+  { key: "workorders", label: "İş Emirleri", href: "/is-emirleri/tum", perms: [...WO, "workorders.create", "maintenance.manage", "tasks.own", "tasks.all", "tracking.live"], icon: "✎" },
+  { key: "customers", label: "Müşteriler", href: "/musteriler/sorgula", perms: ["customers.view", "customers.edit", "leads.callOwn", "leads.manage", "sms.send", "settings.integrations"], icon: "☺" },
+  { key: "sales", label: "Satış", href: "/satis/yeni", perms: ["sales.pos", "quotes.manage", "orders.manage", "waybills.manage"], icon: "🛒" },
+  { key: "pbx", label: "Santral", href: "/santral", perms: ["pbx.clickToCall", "pbx.dialAny", "pbx.maintenanceCalls", "pbx.satisfactionCalls", "pbx.recordings"], icon: "☎" },
   { key: "projects", label: "Projeler", href: "/projeler", perms: ["projects.manage"], icon: "▦" },
   { key: "rentals", label: "Cihaz Kiralama", href: "/kiralama", perms: ["rentals.manage", "rentals.close"], icon: "⟳" },
-  { key: "maintenance", label: "Teknik Servis ve Bakım", href: "/periyodik-bakim", perms: ["maintenance.manage"], icon: "⏲" },
   // 2026-12-17 revizesi: ürün ve hizmet kartları Stok menüsünde; fatura, finans ve hakedişler tek "Muhasebe" menüsünde.
   { key: "stock", label: "Stok", href: "/stok", perms: ["stock.viewAll", "stock.ownVan", "stock.manage", "catalog.manage", "pricelists.manage", "fx.manual"], icon: "▣" },
   { key: "finance", label: "Muhasebe", href: "/finans", perms: ["finance.summary", "finance.allCash", "finance.ownCash", "finance.receivables", "cari.view", "ceksenet.view", "finance.reports", "finance.incomeExpense", "invoice.mark", "invoice.view", "invoice.draft", "invoice.issue", "purchase.manage"], icon: "₺" },
   { key: "hr", label: "Personel", href: "/personel", perms: ["hr.view", "hr.manage", "hr.salary", "earnings.all", "earnings.own"], icon: "♙" },
   { key: "partners", label: "Partner Firmalar", href: "/ayarlar/partnerler", perms: ["partners.manage"], icon: "⚭" },
-  // Santral kaldırılınca SMS kendi menüsünde (sayfalar /santral/sms altında kalır)
-  ...(FEATURES.santral ? [] : [{ key: "sms", label: "SMS", href: "/santral/sms", perms: ["sms.send", "settings.integrations"], icon: "✉" }]),
   { key: "settings", label: "Ayarlar", href: "/ayarlar", perms: [], icon: "⚙" },
 ];
 
-/** Açılır alt menüler (canlı sitede ok işaretli bölümler) */
+/** Açılır alt menüler. tabOnly olanlar menüde görünmez; sekmelerde ve sayfa düğmelerinde kalır. */
 const CHILDREN: Record<string, MenuChild[]> = {
-  customers: [{ label: "Müşteriler", href: "/musteriler/sorgula", perms: ["customers.view"] }, { label: "Müşteri haritası", href: "/musteriler/harita", perms: ["customers.view"] }, { label: "Cihaz ve garanti takibi", href: "/musteriler/cihazlar", perms: ["customers.view"] }, { label: "Potansiyel müşteriler", href: "/musteriler/potansiyel", perms: ["leads.callOwn", "leads.manage"] }, { label: "Yeni müşteri", href: "/musteriler/yeni", perms: ["customers.edit"] }],
   workorders: [
-    { label: "Tümü", href: "/is-emirleri/tum" }, { label: "Acil işler", href: "/is-emirleri/acil" }, { label: "Merkez", href: "/is-emirleri/merkez" }, { label: "Atanan", href: "/is-emirleri/atanan" },
-    { label: "Yapıldı", href: "/is-emirleri/yapilan" }, { label: "Tamamlanan", href: "/is-emirleri/tamamlanan" }, { label: "Ertelenen", href: "/is-emirleri/ertelenen" }, { label: "Geciken", href: "/is-emirleri/geciken" }, { label: "İptal", href: "/is-emirleri/iptal" },
-    { label: "Atölye / dış servis", href: "/is-emirleri/atolye", perms: ["workorders.viewAll"] },
+    { label: "Yeni iş emri", href: "/is-emirleri/yeni", perms: ["workorders.create"] }, { label: "İş emirleri", href: "/is-emirleri/tum", perms: WO }, { label: "Acil işler", href: "/is-emirleri/acil", perms: WO },
+    { label: "Merkez", href: "/is-emirleri/merkez", perms: WO, tabOnly: T }, { label: "Atanan", href: "/is-emirleri/atanan", perms: WO, tabOnly: T }, { label: "Yapıldı", href: "/is-emirleri/yapilan", perms: WO, tabOnly: T },
+    { label: "Tamamlanan", href: "/is-emirleri/tamamlanan", perms: WO, tabOnly: T }, { label: "Ertelenen", href: "/is-emirleri/ertelenen", perms: WO, tabOnly: T }, { label: "Geciken", href: "/is-emirleri/geciken", perms: WO, tabOnly: T },
+    { label: "İptal", href: "/is-emirleri/iptal", perms: WO, tabOnly: T }, { label: "Atölye / dış servis", href: "/is-emirleri/atolye", perms: ["workorders.viewAll"], tabOnly: T },
+    { label: "Bakım hatırlatmaları", href: "/periyodik-bakim", perms: ["maintenance.manage"], group: "Teknik servis ve bakım" }, { label: "Bakım sözleşmeleri", href: "/periyodik-bakim/sozlesmeler", perms: ["maintenance.manage"] },
+    { label: "Yeni bakım sözleşmesi", href: "/periyodik-bakim/sozlesmeler/yeni", perms: ["maintenance.manage"], tabOnly: T },
+    { label: "Görevler ve hatırlatmalar", href: "/gorevler", perms: ["tasks.own", "tasks.all"], group: "Diğer" }, { label: "Canlı takip", href: "/canli-takip", perms: ["tracking.live"] },
   ],
-  quotes: [{ label: "Teklifler", href: "/teklifler", perms: ["quotes.manage"] }, { label: "Yeni teklif", href: "/teklifler/yeni", perms: ["quotes.manage"] }, { label: "Satış siparişleri", href: "/siparisler", perms: ["orders.manage"] }, { label: "Yeni sipariş", href: "/siparisler/yeni", perms: ["orders.manage"] }],
-  waybills: [{ label: "İrsaliyeler", href: "/irsaliye" }, { label: "Sevk bekleyen siparişler", href: "/irsaliye?g=bekleyen" }, { label: "Faturalanmamış", href: "/irsaliye?g=faturasiz" }, { label: "Yeni satış irsaliyesi", href: "/irsaliye/yeni?tur=SATIS" }, { label: "Yeni alış irsaliyesi", href: "/irsaliye/yeni?tur=ALIS" }, { label: "Depolar arası sevk", href: "/irsaliye/yeni?tur=TRANSFER" }, { label: "Araçlar", href: "/irsaliye/araclar" }],
-  sales: [{ label: "Yeni satış", href: "/satis/yeni" }, { label: "Satışlar", href: "/satis" }],
-  hr: [{ label: "Personel listesi", href: "/personel", perms: ["hr.view", "hr.manage", "hr.salary"] }, { label: "Yeni personel", href: "/personel/yeni", perms: ["hr.manage"] }, { label: "İzinler", href: "/personel/izinler", perms: ["hr.view", "hr.manage", "hr.salary"] }, { label: "Maaş ve ödemeler", href: "/personel/odemeler", perms: ["hr.salary"] }, { label: "Personel raporu", href: "/personel/rapor", perms: ["hr.salary"] }, { label: "Hakedişler", href: "/finans/hakedisler", perms: ["earnings.all", "earnings.own"] }],
-  projects: [{ label: "Projeler", href: "/projeler" }, { label: "Yeni proje", href: "/projeler/yeni", perms: ["projects.manage"] }, { label: "Proje raporu", href: "/projeler/rapor" }],
-  maintenance: [{ label: "Bakım hatırlatmaları", href: "/periyodik-bakim" }, { label: "Bakım sözleşmeleri", href: "/periyodik-bakim/sozlesmeler" }, { label: "Yeni bakım sözleşmesi", href: "/periyodik-bakim/sozlesmeler/yeni" }],
+  customers: [
+    { label: "Müşteriler", href: "/musteriler/sorgula", perms: ["customers.view"] }, { label: "Yeni müşteri", href: "/musteriler/yeni", perms: ["customers.edit"] }, { label: "Cihaz ve garanti takibi", href: "/musteriler/cihazlar", perms: ["customers.view"] },
+    { label: "Potansiyel müşteriler", href: "/musteriler/potansiyel", perms: ["leads.callOwn", "leads.manage"] }, { label: "Müşteri haritası", href: "/musteriler/harita", perms: ["customers.view"], tabOnly: T },
+    { label: "SMS gönder", href: "/santral/sms", perms: ["sms.send"] }, { label: "Hazır SMS metinleri", href: "/santral/sms/sablonlar", perms: ["sms.send"], tabOnly: T }, { label: "SMS geçmişi", href: "/santral/sms/gecmis", perms: ["sms.send"], tabOnly: T },
+    { label: "Otomatik SMS", href: "/santral/sms/otomatik", perms: ["settings.integrations"], tabOnly: T }, { label: "SMS ayarları", href: "/santral/sms/ayarlar", perms: ["settings.integrations"], tabOnly: T },
+  ],
+  sales: [
+    { label: "Yeni satış", href: "/satis/yeni", perms: ["sales.pos"] }, { label: "Satışlar", href: "/satis", perms: ["sales.pos"] }, { label: "Teklifler", href: "/teklifler", perms: ["quotes.manage"] },
+    { label: "Yeni teklif", href: "/teklifler/yeni", perms: ["quotes.manage"], tabOnly: T }, { label: "Satış siparişleri", href: "/siparisler", perms: ["orders.manage"] }, { label: "Yeni sipariş", href: "/siparisler/yeni", perms: ["orders.manage"], tabOnly: T },
+    { label: "İrsaliyeler", href: "/irsaliye", perms: ["waybills.manage"] }, { label: "İrsaliye araçları", href: "/irsaliye/araclar", perms: ["waybills.manage"], tabOnly: T },
+  ],
+  hr: [
+    { label: "Personel listesi", href: "/personel", perms: ["hr.view", "hr.manage", "hr.salary"] }, { label: "Yeni personel", href: "/personel/yeni", perms: ["hr.manage"], tabOnly: T }, { label: "İzinler", href: "/personel/izinler", perms: ["hr.view", "hr.manage", "hr.salary"] },
+    { label: "Maaş ve ödemeler", href: "/personel/odemeler", perms: ["hr.salary"] }, { label: "Personel raporu", href: "/personel/rapor", perms: ["hr.salary"], tabOnly: T }, { label: "Hakedişler", href: "/finans/hakedisler", perms: ["earnings.all", "earnings.own"] },
+  ],
+  // Proje listesinde "Yeni proje" ve "Proje raporu" düğmeleri var; menüde tek bağlantı
+  projects: [{ label: "Projeler", href: "/projeler", tabOnly: T }, { label: "Yeni proje", href: "/projeler/yeni", perms: ["projects.manage"], tabOnly: T }, { label: "Proje raporu", href: "/projeler/rapor", tabOnly: T }],
   rentals: [{ label: "Sözleşmeler", href: "/kiralama" }, { label: "Taksitler", href: "/kiralama/taksitler" }, { label: "Yeni sözleşme", href: "/kiralama/yeni", perms: ["rentals.manage"] }],
   stock: [
-    { label: "Stok durumu", href: "/stok", perms: ["stock.viewAll", "stock.ownVan", "stock.manage"], group: "Stok ve depolar" }, { label: "Depolar", href: "/stok/depolar", perms: ["stock.manage"] }, { label: "Hareketler", href: "/stok/hareketler", perms: ["stock.viewAll", "stock.manage"] }, { label: "Toplu giriş / Excel", href: "/stok/toplu", perms: ["stock.manage"] }, { label: "Sayım", href: "/stok/sayim", perms: ["stock.manage"] }, { label: "Ayrılan stok", href: "/stok/rezervasyon", perms: ["stock.viewAll", "stock.manage"] }, { label: "Seri / lot", href: "/stok/seri", perms: ["stock.viewAll", "stock.manage"] }, { label: "Eksi stok / ödünç", href: "/stok/eksi", perms: ["stock.manage"] }, { label: "Partner stoğu", href: "/stok/partner", perms: ["stock.viewAll", "stock.manage"] },
-    { label: "Ürün listesi", href: "/urunler", perms: ["catalog.manage"], group: "Ürün ve hizmet kartları" }, { label: "Hizmetler", href: "/urunler/hizmetler", perms: ["catalog.manage"] }, { label: "Kategoriler", href: "/urunler/kategoriler", perms: ["catalog.manage"] }, { label: "Markalar", href: "/urunler/markalar", perms: ["catalog.manage"] }, { label: "Birimler", href: "/urunler/birimler", perms: ["catalog.manage"] }, { label: "Fiyat listeleri", href: "/urunler/fiyat-listeleri", perms: ["pricelists.manage", "catalog.manage"] }, { label: "Dolar kuru", href: "/urunler/doviz-kuru", perms: ["catalog.manage", "fx.manual"] },
-    { label: "Stok raporları", href: "/stok/raporlar", perms: ["stock.viewAll", "stock.manage"], group: "Rapor, maliyet ve üretim" }, { label: "Stok maliyeti", href: "/stok/maliyet", perms: ["stock.manage", "finance.reports"] }, { label: "Üretim / reçeteler", href: "/stok/uretim", perms: ["stock.manage"] },
+    { label: "Stok durumu", href: "/stok", perms: ["stock.viewAll", "stock.ownVan", "stock.manage"], group: "Stok ve depolar" }, { label: "Hareketler", href: "/stok/hareketler", perms: ["stock.viewAll", "stock.manage"] },
+    { label: "Depolar", href: "/stok/depolar", perms: ["stock.manage"], tabOnly: T }, { label: "Toplu giriş / Excel", href: "/stok/toplu", perms: ["stock.manage"], tabOnly: T }, { label: "Sayım", href: "/stok/sayim", perms: ["stock.manage"], tabOnly: T },
+    { label: "Ayrılan stok", href: "/stok/rezervasyon", perms: ["stock.viewAll", "stock.manage"], tabOnly: T }, { label: "Seri / lot", href: "/stok/seri", perms: ["stock.viewAll", "stock.manage"], tabOnly: T }, { label: "Eksi stok / ödünç", href: "/stok/eksi", perms: ["stock.manage"], tabOnly: T },
+    { label: "Partner stoğu", href: "/stok/partner", perms: ["stock.viewAll", "stock.manage"], tabOnly: T },
+    { label: "Ürün listesi", href: "/urunler", perms: ["catalog.manage"], group: "Ürün ve hizmet kartları" }, { label: "Hizmetler", href: "/urunler/hizmetler", perms: ["catalog.manage"] }, { label: "Fiyat listeleri", href: "/urunler/fiyat-listeleri", perms: ["pricelists.manage", "catalog.manage"] },
+    { label: "Kategoriler", href: "/urunler/kategoriler", perms: ["catalog.manage"], tabOnly: T }, { label: "Markalar", href: "/urunler/markalar", perms: ["catalog.manage"], tabOnly: T }, { label: "Birimler", href: "/urunler/birimler", perms: ["catalog.manage"], tabOnly: T },
+    { label: "Dolar kuru", href: "/urunler/doviz-kuru", perms: ["catalog.manage", "fx.manual"], tabOnly: T },
+    { label: "Stok raporları", href: "/stok/raporlar", perms: ["stock.viewAll", "stock.manage"], group: "Rapor, maliyet ve üretim" }, { label: "Stok maliyeti", href: "/stok/maliyet", perms: ["stock.manage", "finance.reports"], tabOnly: T }, { label: "Üretim / reçeteler", href: "/stok/uretim", perms: ["stock.manage"] },
   ],
   finance: [
-    { label: "Özet", href: "/finans", perms: ["finance.summary", "finance.allCash", "finance.ownCash", "finance.receivables"], group: "Cari ve tahsilat" }, { label: "Bekleyenler", href: "/finans/bekleyenler", perms: ["invoice.mark", "invoice.view", "invoice.draft", "invoice.issue", "finance.receivables", "workorders.collect"] }, { label: "Alacaklar", href: "/finans/alacaklar", perms: ["finance.receivables"] }, { label: "Cari hesaplar", href: "/finans/cari", perms: ["cari.view"] }, { label: "Çek / senet", href: "/finans/cek-senet", perms: ["ceksenet.view", "ceksenet.manage"] },
-    { label: "Taslaklar", href: "/fatura/taslaklar", perms: ["invoice.draft", "invoice.issue"], group: "Faturalar" }, { label: "Giden", href: "/fatura/giden", perms: ["invoice.view", "invoice.issue"] },
-    { label: "Gelen", href: "/fatura/gelen", perms: ["invoice.view", "invoice.issue"] }, { label: "e-Arşiv", href: "/fatura/e-arsiv", perms: ["invoice.view", "invoice.issue"] }, { label: "Diğer", href: "/fatura/diger", perms: ["invoice.view", "invoice.manual", "invoice.issue"] },
-    { label: "Satış faturası", href: "/fatura/yeni", perms: ["invoice.draft", "invoice.issue"] }, { label: "Alış faturaları", href: "/fatura/alis", perms: ["purchase.manage"] }, { label: "Satın alma siparişleri", href: "/satin-alma", perms: ["purchase.manage"] },
-    { label: "Kasalar", href: "/finans/kasalar", perms: ["finance.allCash"], group: "Kasa ve banka" }, { label: "Günlük kasa", href: "/finans/gunluk-kasa", perms: ["finance.reports", "finance.allCash"] }, { label: "Krediler", href: "/finans/krediler", perms: ["finance.allCash"] }, { label: "Kredi kartları", href: "/finans/kredi-kartlari", perms: ["finance.allCash"] }, { label: "POS raporu", href: "/finans/pos", perms: ["finance.allCash"] }, { label: "Banka masrafları", href: "/finans/banka-masraf", perms: ["finance.allCash"] },
-    { label: "Gelir / Gider", href: "/finans/gelir-gider", perms: ["finance.incomeExpense"], group: "Gelir, gider ve raporlar" }, { label: "Gelir / gider raporu", href: "/finans/gelir-gider/rapor", perms: ["finance.incomeExpense"] }, { label: "Gider bütçesi", href: "/finans/gelir-gider/butce", perms: ["finance.incomeExpense"] }, { label: "Kâr / Zarar", href: "/finans/kar", perms: ["finance.reports"] },
-    { label: "Partner özeti", href: "/finans/partner-ozet", perms: ["finance.reports"] },
+    { label: "Özet", href: "/finans", perms: ["finance.summary", "finance.allCash", "finance.ownCash", "finance.receivables"], group: "Cari ve tahsilat" }, { label: "Bekleyenler", href: "/finans/bekleyenler", perms: ["invoice.mark", "invoice.view", "invoice.draft", "invoice.issue", "finance.receivables", "workorders.collect"] },
+    { label: "Alacaklar", href: "/finans/alacaklar", perms: ["finance.receivables"] }, { label: "Cari hesaplar", href: "/finans/cari", perms: ["cari.view"] }, { label: "Çek / senet", href: "/finans/cek-senet", perms: ["ceksenet.view", "ceksenet.manage"] },
+    { label: "Satış faturası", href: "/fatura/yeni", perms: ["invoice.draft", "invoice.issue"], group: "Faturalar" }, { label: "Kesilen faturalar", href: "/fatura/giden", perms: ["invoice.view", "invoice.issue"] }, { label: "Gelen faturalar", href: "/fatura/gelen", perms: ["invoice.view", "invoice.issue"] },
+    { label: "Alış faturaları", href: "/fatura/alis", perms: ["purchase.manage"] }, { label: "Taslaklar", href: "/fatura/taslaklar", perms: ["invoice.draft", "invoice.issue"], tabOnly: T }, { label: "e-Arşiv", href: "/fatura/e-arsiv", perms: ["invoice.view", "invoice.issue"], tabOnly: T },
+    { label: "Diğer", href: "/fatura/diger", perms: ["invoice.view", "invoice.manual", "invoice.issue"], tabOnly: T }, { label: "Satın alma siparişleri", href: "/satin-alma", perms: ["purchase.manage"], tabOnly: T },
+    { label: "Kasalar", href: "/finans/kasalar", perms: ["finance.allCash"], group: "Kasa, gelir ve gider" }, { label: "Gelir / Gider", href: "/finans/gelir-gider", perms: ["finance.incomeExpense"] }, { label: "Günlük kasa", href: "/finans/gunluk-kasa", perms: ["finance.reports", "finance.allCash"], tabOnly: T },
+    { label: "Krediler", href: "/finans/krediler", perms: ["finance.allCash"], tabOnly: T }, { label: "Kredi kartları", href: "/finans/kredi-kartlari", perms: ["finance.allCash"], tabOnly: T }, { label: "POS raporu", href: "/finans/pos", perms: ["finance.allCash"], tabOnly: T },
+    { label: "Banka masrafları", href: "/finans/banka-masraf", perms: ["finance.allCash"], tabOnly: T }, { label: "Gelir / gider raporu", href: "/finans/gelir-gider/rapor", perms: ["finance.incomeExpense"], tabOnly: T }, { label: "Gider bütçesi", href: "/finans/gelir-gider/butce", perms: ["finance.incomeExpense"], tabOnly: T },
+    { label: "Kâr / Zarar", href: "/finans/kar", perms: ["finance.reports"], tabOnly: T }, { label: "Partner özeti", href: "/finans/partner-ozet", perms: ["finance.reports"], tabOnly: T },
   ],
   pbx: [
     { label: "Özet ve canlı", href: "/santral", perms: ["pbx.recordings", "pbx.clickToCall", "pbx.dialAny", "pbx.maintenanceCalls", "pbx.satisfactionCalls", "sms.send"] }, { label: "Aramalar", href: "/santral/aramalar", perms: ["pbx.recordings"] }, { label: "Geri aranacak", href: "/santral/geri-ara", perms: ["pbx.recordings", "pbx.clickToCall"] }, { label: "Numara ile ara", href: "/santral/ara", perms: ["pbx.dialAny"] },
-    { label: "Bakım aramaları", href: "/santral/bakim-aramalari", perms: ["pbx.maintenanceCalls"] }, { label: "Memnuniyet aramaları", href: "/santral/memnuniyet", perms: ["pbx.satisfactionCalls"] }, { label: "Raporlar", href: "/santral/raporlar", perms: ["pbx.recordings"] }, { label: "SMS", href: "/santral/sms", perms: ["sms.send"] },
+    { label: "Bakım aramaları", href: "/santral/bakim-aramalari", perms: ["pbx.maintenanceCalls"] }, { label: "Memnuniyet aramaları", href: "/santral/memnuniyet", perms: ["pbx.satisfactionCalls"] }, { label: "Raporlar", href: "/santral/raporlar", perms: ["pbx.recordings"] },
   ],
-  sms: [{ label: "SMS gönder", href: "/santral/sms", perms: ["sms.send"] }, { label: "Hazır metinler", href: "/santral/sms/sablonlar", perms: ["sms.send"] }, { label: "Geçmiş", href: "/santral/sms/gecmis", perms: ["sms.send"] }, { label: "Otomatik SMS", href: "/santral/sms/otomatik", perms: ["settings.integrations"] }, { label: "SMS ayarları", href: "/santral/sms/ayarlar", perms: ["settings.integrations"] }],
+  // Ayarlar sayfası her bölümü kart olarak listeler; menüde tek bağlantı
   settings: [
-    { label: "Genel", href: "/ayarlar/genel", perms: ["settings.general", "users.manage"] }, { label: "Şubeler", href: "/ayarlar/subeler", perms: ["settings.general"] }, { label: "Fatura tanımları", href: "/ayarlar/fatura-tanimlari", perms: ["settings.general"] }, { label: "Fatura tasarımı", href: "/ayarlar/fatura-tasarimi", perms: ["settings.general"] }, { label: "Kullanıcılar", href: "/ayarlar/kullanicilar", perms: ["users.manage"] }, { label: "Roller", href: "/ayarlar/roller", perms: ["roles.manage"] },
-    { label: "Menü düzeni", href: "/ayarlar/menu", perms: ["roles.manage"] }, { label: "Banka ve POS", href: "/ayarlar/odeme", perms: ["settings.bankPos"] }, { label: "Entegrasyonlar", href: "/ayarlar/entegrasyonlar", perms: ["settings.integrations"] }, { label: "İşlem geçmişi", href: "/ayarlar/islem-gecmisi", perms: ["audit.view"] },
-    { label: "Yedekleme", href: "/ayarlar/yedekleme", perms: ["backup.create", "backup.restore"] }, { label: "Veri silme", href: "/ayarlar/veri-silme", perms: ["data.bulkDelete"] }, { label: "Profil", href: "/ayarlar/profil" },
+    { label: "Genel", href: "/ayarlar/genel", perms: ["settings.general", "users.manage"], tabOnly: T }, { label: "Şubeler", href: "/ayarlar/subeler", perms: ["settings.general"], tabOnly: T }, { label: "Fatura tanımları", href: "/ayarlar/fatura-tanimlari", perms: ["settings.general"], tabOnly: T },
+    { label: "Fatura tasarımı", href: "/ayarlar/fatura-tasarimi", perms: ["settings.general"], tabOnly: T }, { label: "Kullanıcılar", href: "/ayarlar/kullanicilar", perms: ["users.manage"], tabOnly: T }, { label: "Roller", href: "/ayarlar/roller", perms: ["roles.manage"], tabOnly: T },
+    { label: "Menü düzeni", href: "/ayarlar/menu", perms: ["roles.manage"], tabOnly: T }, { label: "Banka ve POS", href: "/ayarlar/odeme", perms: ["settings.bankPos"], tabOnly: T }, { label: "Entegrasyonlar", href: "/ayarlar/entegrasyonlar", perms: ["settings.integrations"], tabOnly: T },
+    { label: "İşlem geçmişi", href: "/ayarlar/islem-gecmisi", perms: ["audit.view"], tabOnly: T }, { label: "Yedekleme", href: "/ayarlar/yedekleme", perms: ["backup.create", "backup.restore"], tabOnly: T }, { label: "Veri silme", href: "/ayarlar/veri-silme", perms: ["data.bulkDelete"], tabOnly: T },
+    { label: "Profil", href: "/ayarlar/profil", tabOnly: T },
   ],
 };
 // Grup başı yetkiyle süzülse de başlık kalsın: her alt bağlantı kendi grubunu taşır
@@ -76,16 +97,21 @@ const SETTINGS_PERMS = ["settings.general", "users.manage", "roles.manage", "set
 
 /** Kullanıcının göreceği menü: üst menü ve alt bağlantılar yetkiye göre süzülür.
  *  Tek alt bağlantı kalırsa açılır menü yerine o bağlantı gösterilir (ör. teknisyende "Stok durumu", "Hakedişler"). */
-export function menuFor(allowed: (perms: string[]) => boolean): MenuItem[] {
+export function menuFor(allowed: (perms: string[]) => boolean, layout?: MenuOverride[] | null): MenuItem[] {
   const ok = (perms?: string[]) => !perms?.length || allowed(perms);
+  // Menü düzeninde "Gizle" işareti kaldırılan sekme bağlantıları menüde de görünür
+  const shown = new Set((layout ?? []).flatMap((o) => (o.kids ?? []).filter((k) => k.hidden === false).map((k) => `${o.key} ${k.href}`)));
   const out: MenuItem[] = [];
   for (const m of MENU) {
     if (routeOff(m.href) || !ok(m.perms)) continue;
     if (!m.children) { out.push(m); continue; }
     // Kaldırılan modüllerin alt bağlantıları (ör. Partner stoğu, Partner özeti) gösterilmez
-    const kids = m.children.filter((c) => !routeOff(c.href.split("?")[0]) && ok(c.perms));
-    if (!kids.length) continue;
-    if (m.key === "settings" && !allowed(SETTINGS_PERMS)) { out.push({ ...m, href: "/ayarlar/profil", children: kids }); continue; }
+    const all = m.children.filter((c) => !routeOff(c.href.split("?")[0]) && ok(c.perms));
+    if (!all.length) continue;
+    if (m.key === "settings" && !allowed(SETTINGS_PERMS)) { out.push({ ...m, href: "/ayarlar/profil", children: undefined }); continue; }
+    const kids = all.filter((c) => !c.tabOnly || shown.has(`${m.key} ${c.href}`));
+    // Alt bağlantıların hepsi sekmede: menüde tek bağlantı (ör. Ayarlar, Projeler)
+    if (!kids.length) { out.push({ ...m, href: all.some((c) => c.href === m.href) || m.key === "settings" ? m.href : all[0].href, children: undefined }); continue; }
     if (kids.length === 1 && m.children.length > 1) { out.push({ ...m, label: kids[0].label, href: kids[0].href, children: undefined }); continue; }
     const parentOk = kids.some((c) => c.href === m.href);
     out.push({ ...m, href: parentOk ? m.href : kids[0].href, children: kids });

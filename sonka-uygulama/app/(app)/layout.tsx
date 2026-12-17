@@ -44,7 +44,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const devName = typeof foot.footerDeveloperName === "string" ? foot.footerDeveloperName : "";
   const lateCallbacks = can(u, "pbx.recordings", "pbx.clickToCall") && (await db.pbxSetting.count({ where: { isActive: true } })) ? await lateCallbackCount() : 0;
   const openCount = counts.reduce((s, c) => s + c._count, 0);
-  const menu = applyMenuLayout(menuFor((p) => can(u, ...p)), layout);
+  const menu = applyMenuLayout(menuFor((p) => can(u, ...p), layout), layout);
   const quick: PaletteItem[] = [
     ...(can(u, "customers.edit") ? [{ href: "/musteriler/yeni", label: "Yeni müşteri" }] : []),
     ...(can(u, "workorders.create") ? [{ href: "/is-emirleri/yeni", label: "İş emri oluştur" }] : []),
@@ -66,7 +66,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       {can(u, "tasks.own", "tasks.all") && !u.impersonatorId ? <ReminderPopup /> : null}
       {pbxOn ? <LiveCall /> : null}
       <MobileNavBackdrop />
-      <Suspense><SideNav items={menu} counts={{ workorders: openCount, tasks: taskCount, pbx: lateCallbacks }} brand={brand} /></Suspense>
+      <Suspense><SideNav items={menu} counts={{ workorders: openCount, tasks: taskCount, "/gorevler": taskCount, pbx: lateCallbacks }} brand={brand} /></Suspense>
       <div className="main">
         {u.impersonatorId ? (
           <div className="imp">
