@@ -171,7 +171,16 @@ export async function saveInvoiceDraft(fd: FormData) {
     await audit(me, "CREATE", "Invoice", { entityId: inv.id, label: `Taslak fatura · ${buyerName}`, customerId });
     return inv.id;
   });
-  return done("Taslak kaydedildi", `/fatura/${id}`);
+  // "Faturayı kes": taslak kaydedilir ve aynı adımda kesilir. Kesilemezse taslak kalır, sebebi yazar.
+  if (str(fd, "go") !== "kes") return done("Taslak kaydedildi", `/fatura/${id}`);
+  if (!can(me, "invoice.issue")) return fail("Taslak kaydedildi; faturayı kesme yetkisi olan kişi keser.", `/fatura/${id}`);
+  if (str(fd, "ack") !== "on") return fail("Taslak kaydedildi. Kesmek için 'Alıcı bilgilerini ve tutarları kontrol ettim' kutusunu işaretleyin.", `/fatura/${id}`);
+  const r = await attempt(async () => {
+    try { return await issueOne(me, id); }
+    catch (e) { if (e instanceof UserError) throw new UserError(`Taslak kaydedildi ama fatura kesilemedi: ${e.message}`); throw e; }
+  });
+  if (!r.ok) return fail(r.msg, `/fatura/${id}`);
+  return done(r.msg, `/fatura/${id}`);
 }
 
 export async function deleteInvoiceDraft(fd: FormData) {
@@ -204,7 +213,15 @@ export async function issueInvoice(fd: FormData) {
   const me = await requirePerm("invoice.issue");
   const id = str(fd, "id");
   if (str(fd, "ack") !== "on") return fail("Önce 'Alıcı bilgilerini ve tutarları kontrol ettim' kutusunu işaretleyin");
-  const r = await attempt(async () => {
+  const r = await attempt(() => issueOne(me, id));
+  if (!r.ok) return fail(r.msg, `/fatura/${id}`);
+  return done(r.msg, `/fatura/${id}`);
+}
+
+type Me = Awaited<ReturnType<typeof requirePerm>>;
+
+async function issueOne(me: Me, id: string): Promise<{ msg: string; ok: boolean }> {
+  {
     const inv = await db.invoice.findUnique({ where: { id } });
     if (!inv || inv.status !== "DRAFT") throw new UserError("Yalnız taslak fatura kesilir");
     const st = await einvState();
@@ -271,9 +288,7 @@ export async function issueInvoice(fd: FormData) {
     return d.ok
       ? { msg: `${kind === "EFATURA" ? "e-Fatura" : "e-Arşiv"} kesildi ve ${PROVIDER_TO[st.provider]} gönderildi${d.invoiceNo ? `: ${d.invoiceNo}` : ""}${st.env === "TEST" ? " (test ortamı)" : ""}.${note}`, ok: true }
       : { msg: `Fatura Sonka'da kesildi ama ${PROVIDER_TO[st.provider]} gönderilemedi: ${d.message.replace(/[.\s]*$/, ".")} Faturadaki "Yeniden gönder" ile deneyin.${note}`, ok: false };
-  });
-  if (!r.ok) return fail(r.msg, `/fatura/${id}`);
-  return done(r.msg, `/fatura/${id}`);
+  }
 }
 
 /** İhracat faturası alıcı yerine Ticaret Bakanlığı'na (GTB) gider. VKN ve posta kutusu etiketi GİB ihracat kılavuzundaki

@@ -8,7 +8,6 @@ import { movementWhere, type MoveFilter } from "@/lib/stockQuery";
 import { PageHead, Card, Table, Empty, SubTabs, stockTabs } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { deleteMovement } from "@/app/actions/stock";
-import { StockOps } from "../stock-ops";
 
 const PAGE = 500;
 
@@ -33,7 +32,7 @@ export default async function Hareketler({ searchParams }: { searchParams: Promi
         {can(u, "stock.export") ? <a className="btn" href={`/stok/hareketler/disa-aktar${exportQs ? "?" + exportQs : ""}`}>Excel&apos;e aktar</a> : null}
       </PageHead>
       <SubTabs items={stockTabs(can(u, "stock.manage"))} active="/stok/hareketler" />
-      {manage ? <Card title="Tek ürün stok girişi / transfer"><StockOps refs={refs} /></Card> : null}
+      {manage ? <p className="small muted">Stok girişi, çıkışı ve transfer: <Link href="/stok#stok-islem">Stok</Link> sayfasında.</p> : null}
       <Card>
         <form className="inline" action="/stok/hareketler" style={{ marginBottom: 8 }}>
           <input name="q" defaultValue={sp.q} placeholder="Ürün, kod, açıklama..." />

@@ -8,8 +8,9 @@ import { PageHead, Card, Table, Empty, SubTabs, stockTabs } from "@/components/u
 import { Submit } from "@/components/client";
 import { adjustLevel, deleteLevel } from "@/app/actions/stock";
 import { FEATURES } from "@/lib/features";
+import { StockOps } from "./stock-ops";
 
-type SP = { q?: string; depo?: string; eksi?: string };
+type SP = { q?: string; depo?: string; eksi?: string; urun?: string; islem?: string };
 
 export default async function Stok({ searchParams }: { searchParams: Promise<SP> }) {
   const u = await requirePerm("stock.viewAll", "stock.ownVan", "stock.manage");
@@ -21,6 +22,9 @@ export default async function Stok({ searchParams }: { searchParams: Promise<SP>
   if (!all && !myVan) {
     return <><PageHead title="Stok" /><Card><Empty>Size bağlı araç deposu yok.</Empty></Card></>;
   }
+  // Stok girişi / çıkışı / transfer tek yerde: bu sayfada (ürün kartından gelince ürün seçili gelir)
+  const opProduct = manage && sp.urun ? await db.product.findFirst({ where: { id: sp.urun, deletedAt: null }, include: { unit: true } }) : null;
+  const opUnit2 = opProduct?.unit2Id ? await db.unit.findUnique({ where: { id: opProduct.unit2Id } }) : null;
   const depo = all ? sp.depo : myVan!.id;
   const q = sp.q?.trim();
   const where: Prisma.StockLevelWhereInput = {
@@ -60,6 +64,13 @@ export default async function Stok({ searchParams }: { searchParams: Promise<SP>
         {can(u, "stock.export") ? <a className="btn" href={`/stok/disa-aktar${exportQs ? "?" + exportQs : ""}`}>Excel&apos;e aktar</a> : null}
       </PageHead>
       {all ? <SubTabs items={stockTabs(can(u, "stock.manage"))} active="/stok" /> : null}
+      {manage ? (
+        <div id="stok-islem">
+          <Card title={opProduct ? `Stok girişi, çıkışı, transfer · ${opProduct.name}` : "Stok girişi, çıkışı, transfer"} right={opProduct ? <Link className="small" href="/stok">Başka ürün</Link> : undefined}>
+            <StockOps refs={refs} open={sp.islem ?? (opProduct ? "OUT" : undefined)} product={opProduct ? { id: opProduct.id, kind: opProduct.kind, trackMode: opProduct.trackMode, unitName: opProduct.unit?.name ?? null, unit2Name: opUnit2?.name ?? null, unit2Factor: opProduct.unit2Factor != null ? n(opProduct.unit2Factor) : null } : undefined} />
+          </Card>
+        </div>
+      ) : null}
       {all && (negCount || loans) ? (
         <div className="card" style={{ borderColor: "var(--bad)", color: "var(--bad)" }}>
           {negCount ? <>{negCount} eksi stok satırı var · </> : null}{loans ? <>{loans} açık ödünç var · </> : null}
