@@ -40,7 +40,7 @@ export default async function Proje({ params, searchParams }: { params: Promise<
       phases: { orderBy: [{ sort: "asc" }, { plannedStart: "asc" }] },
       progressBills: { orderBy: { date: "asc" }, include: { collections: { select: { amount: true } } } },
       quotes: { where: { supersededAt: null }, orderBy: { createdAt: "desc" }, select: { id: true, quoteNo: true, revisionNo: true, subject: true, status: true, createdAt: true } },
-      productions: { orderBy: { date: "desc" }, select: { id: true, docNo: true, date: true, netQty: true, cancelledAt: true, product: { select: { name: true } } } },
+      productions: { orderBy: { date: "desc" }, select: { id: true, docNo: true, date: true, netQty: true, cancelledAt: true, totalCost: true, unitCost: true, warehouseId: true, recipe: { select: { code: true } }, product: { select: { id: true, name: true, vatRate: true, unit: { select: { name: true } } } } } },
       waybills: { orderBy: { date: "desc" }, select: { id: true, docNo: true, date: true, type: true, status: true } },
       purchaseOrders: { orderBy: { date: "desc" }, include: { supplier: { select: { name: true } }, lines: true } },
     },
@@ -86,6 +86,11 @@ export default async function Proje({ params, searchParams }: { params: Promise<
   const manage = can(me, "projects.manage"), del = can(me, "projects.delete");
   const open = p.status === "DEVAM";
   const kind = sp.ekle && ITEM_KIND[sp.ekle] ? sp.ekle : "PRODUCT_SALE";
+  // [MÜŞTERİ projede üretim] üretim satırından "Satılan ürün olarak ekle": ürün ve önerilen fiyat (KDV dahil) form varsayılanı olur
+  const preProduct = (kind === "PRODUCT_SALE" || kind === "PRODUCT_USE") && sp.urun && products.some((x) => x.id === sp.urun) ? sp.urun : null;
+  const prePrice = kind === "PRODUCT_SALE" && preProduct && sp.fiyat && Number.isFinite(Number(sp.fiyat)) && Number(sp.fiyat) >= 0 ? Math.round(Number(sp.fiyat) * 100) / 100 : null;
+  const activeProds = p.productions.filter((x) => !x.cancelledAt);
+  const suggest = (unitCost: number, vat: number) => (margin == null ? null : { net: unitCost * (1 + margin / 100), gross: unitCost * (1 + margin / 100) * (1 + vat / 100) });
   const phaseName = (pid: string | null) => p.phases.find((x) => x.id === pid)?.name;
   const srcName = (cb: string | null, bk: string | null) => (cb ? cashboxes.find((x) => x.id === cb)?.name : banks.find((x) => x.id === bk)?.name) ?? "—";
   const Sources = ({ name = "source", optional = false }: { name?: string; optional?: boolean }) => (
@@ -173,17 +178,17 @@ export default async function Proje({ params, searchParams }: { params: Promise<
           </Table>
         ) : <p className="small muted">Henüz kalem yok.</p>}
         {manage && open ? (
-          <div style={{ marginTop: 12 }}>
+          <div style={{ marginTop: 12 }} id="kalem-ekle">
             <div className="seg">{Object.entries(ITEM_KIND).map(([k, v]) => <Link key={k} className={k === kind ? "on" : ""} href={`/projeler/${p.id}?ekle=${k}`}>{v.label}</Link>)}</div>
             <form action={addProjectItem} className="form-grid" style={{ marginTop: 8 }}>
               <input type="hidden" name="projectId" value={p.id} />
               <input type="hidden" name="kind" value={kind} />
               {kind === "PRODUCT_SALE" || kind === "PRODUCT_USE" ? (
                 <>
-                  <label className="f">Ürün<select name="productId" required defaultValue=""><option value="" disabled>Seçin</option>{products.map((x) => <option key={x.id} value={x.id}>{x.name}{kind === "PRODUCT_SALE" && x.salePrice ? ` · ${tl(x.salePrice)}` : ""}</option>)}</select></label>
-                  <label className="f">Hangi depodan düşsün?<select name="warehouseId" required defaultValue={projWh && pStock.length ? projWh.id : otherWhs[0]?.id}>{projWh ? <option value={projWh.id}>Proje deposu ({projWh.name})</option> : null}{otherWhs.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
+                  <label className="f">Ürün<select name="productId" required defaultValue={preProduct ?? ""}><option value="" disabled>Seçin</option>{products.map((x) => <option key={x.id} value={x.id}>{x.name}{kind === "PRODUCT_SALE" && x.salePrice ? ` · ${tl(x.salePrice)}` : ""}</option>)}</select></label>
+                  <label className="f">Hangi depodan düşsün?<select name="warehouseId" required defaultValue={projWh && (preProduct ? pStock.some((r) => r.productId === preProduct) : pStock.length) ? projWh.id : otherWhs[0]?.id}>{projWh ? <option value={projWh.id}>Proje deposu ({projWh.name})</option> : null}{otherWhs.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
                   <label className="f">Adet<input type="number" name="quantity" step="0.001" min="0.001" defaultValue={1} required /></label>
-                  {kind === "PRODUCT_SALE" ? <label className="f">Birim satış fiyatı (₺, KDV dahil)<input type="number" name="unitPrice" step="0.01" min="0" placeholder="Boşsa ürünün satış fiyatı" /></label> : <p className="small muted">Ücretlendirilmez; ürünün o tarihe kadarki ortalama alış maliyeti (KDV hariç) gider yazılır.</p>}
+                  {kind === "PRODUCT_SALE" ? <label className="f">Birim satış fiyatı (₺, KDV dahil)<input type="number" name="unitPrice" step="0.01" min="0" placeholder="Boşsa ürünün satış fiyatı" defaultValue={prePrice ?? undefined} />{prePrice != null ? <span className="small muted">Üretim maliyeti ve hedef kâr oranından önerildi</span> : null}</label> : <p className="small muted">Ücretlendirilmez; ürünün o tarihe kadarki ortalama alış maliyeti (KDV hariç) gider yazılır.</p>}
                 </>
               ) : (
                 <>
@@ -251,6 +256,31 @@ export default async function Proje({ params, searchParams }: { params: Promise<
             {!open ? <span className="small muted"> Proje kapandı; depoda kalanı kullanıldı sayın ya da depoya geri gönderin.</span> : null}
           </form>
         ) : null}
+      </Card>
+      <Card title="Projede üretim" id="uretim" right={can(me, "stock.manage") && open ? <span className="actions"><Link className="btn sm" href={`/stok/uretim/yeni?proje=${p.id}`}>Projede üret</Link><Link className="btn sm" href="/stok/uretim/receteler">Reçeteler</Link></span> : null}>
+        <p className="small muted">Birkaç malzemeden tek ürün yapılıyorsa ürünün reçetesini açın, sonra burada üretin. Malzemelerin hepsi proje deposundan çıkar, üretilen ürün proje deposuna malzeme, reçetedeki hizmet ve diğer maliyetlerin toplamıyla girer. Faturaya yalnız üretilen ürün yazılır; satılınca bu maliyet gider sayılır, malzemeler ayrıca sayılmaz.</p>
+        {p.productions.length ? (
+          <Table head={["Fiş", "Tarih", "Üretilen ürün", "Net miktar", "Toplam maliyet", "Birim maliyet", margin != null ? `Önerilen birim fiyat (%${margin} kâr)` : "Önerilen fiyat", ""]}
+            foot={activeProds.length > 1 ? <tr><th colSpan={4} className="r">Toplam</th><th className="r">{tl(activeProds.reduce((a, x) => a + n(x.totalCost), 0))}</th><th colSpan={3} /></tr> : undefined}>
+            {p.productions.map((x) => {
+              const sg = suggest(n(x.unitCost), x.product.vatRate);
+              const inProj = x.warehouseId === pw?.id;
+              return (
+                <tr key={x.id}>
+                  <td><Link href={`/stok/uretim/${x.id}`}>{x.docNo}</Link>{x.cancelledAt ? <div><span className="badge b-CANCELLED">İptal</span></div> : null}{!inProj ? <div className="small muted">proje deposu dışında</div> : null}</td>
+                  <td className="small">{fmtDate(x.date)}</td>
+                  <td>{x.product.name}<div className="small muted">{x.recipe.code}</div></td>
+                  <td className="r">{qty(x.netQty)} {x.product.unit?.name ?? ""}</td>
+                  <td className="r">{tl(x.totalCost)}</td>
+                  <td className="r">{tl(x.unitCost)}</td>
+                  <td className="r">{x.cancelledAt ? "—" : sg ? <>{tl(sg.net)} <span className="small muted">KDV hariç</span><div><b>{tl(sg.gross)}</b> <span className="small muted">KDV dahil (%{x.product.vatRate})</span></div></> : <span className="small muted">kâr oranı yok</span>}</td>
+                  <td>{manage && open && !x.cancelledAt && inProj ? <Link className="btn sm" href={`/projeler/${p.id}?ekle=PRODUCT_SALE&urun=${x.product.id}${sg ? `&fiyat=${sg.gross.toFixed(2)}` : ""}#kalem-ekle`}>Satılan ürün olarak ekle</Link> : null}</td>
+                </tr>
+              );
+            })}
+          </Table>
+        ) : <p className="small muted">Bu projede üretim yok.</p>}
+        {margin == null && p.productions.length ? <p className="small muted">Önerilen fiyat için aşağıda hedef kâr oranını girin.</p> : null}
       </Card>
       <Card title="Maliyet ve fiyat" id="maliyet">
         <Table head={["Aşama", "Malzeme", "İşçilik, masraf, taşeron", "Toplam"]} foot={<tr><th>Harcanan</th><th className="r">{tl(phaseCost.reduce((a, x) => a + x.mat, 0))}</th><th className="r">{tl(phaseCost.reduce((a, x) => a + x.other, 0))}</th><th className="r">{tl(t.cost)}</th></tr>}>

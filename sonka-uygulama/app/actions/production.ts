@@ -136,9 +136,19 @@ export async function createProduction(fd: FormData) {
     const date = rawDate ? parseDate(rawDate) : new Date();
     if (!date) throw new UserError("Üretim tarihi geçerli bir tarih olmalı");
     if (date.getTime() > Date.now() + 86400000) throw new UserError("Üretim tarihi ileri bir tarih olamaz");
-    const warehouseId = await warehouseOrNull(optStr(fd, "warehouseId"));
+    // [MÜŞTERİ projede üretim] proje seçiliyse projenin deposu da seçilebilir; proje devam ediyor olmalı
+    let projectId = optStr(fd, "projectId");
+    if (projectId) {
+      const pr = await db.project.findUnique({ where: { id: projectId }, select: { status: true } });
+      if (!pr) projectId = null;
+      else if (pr.status !== "DEVAM") throw new UserError("Proje devam etmiyor; üretim yalnız devam eden projeye bağlanır");
+    }
+    const rawWh = optStr(fd, "warehouseId");
+    const projWh = rawWh ? await db.warehouse.findFirst({ where: { id: rawWh, isActive: true, type: "PROJE" }, select: { id: true, projectId: true } }) : null;
+    if (projWh && !projectId) projectId = projWh.projectId;
+    const warehouseId = projWh ? projWh.id : await warehouseOrNull(rawWh);
     const r = await core(() => db.$transaction((tx) => postProductionCore(tx, {
-      recipeId: str(fd, "recipeId"), quantity, scrapQty, warehouseId, date, note: optStr(fd, "note"), allowNegative: bool(fd, "allowNegative"), userId: me.id,
+      recipeId: str(fd, "recipeId"), quantity, scrapQty, warehouseId, date, note: optStr(fd, "note"), allowNegative: bool(fd, "allowNegative"), userId: me.id, projectId,
     })));
     // [MÜŞTERİ 8c.4] siparişten açılan üretim sipariş satırına bağlanır (aynı ürün olmalı)
     const solId = optStr(fd, "salesOrderLineId");
@@ -147,13 +157,10 @@ export async function createProduction(fd: FormData) {
       const rec = await db.recipe.findUnique({ where: { id: str(fd, "recipeId") }, select: { productId: true } });
       if (sol && rec && sol.productId === rec.productId) await db.production.update({ where: { id: r.id }, data: { salesOrderLineId: sol.id } });
     }
-    // [MÜŞTERİ 11b.3] projeye bağlı üretim
-    const projectId = optStr(fd, "projectId");
-    if (projectId && (await db.project.findUnique({ where: { id: projectId }, select: { id: true } }))) await db.production.update({ where: { id: r.id }, data: { projectId } });
     await audit(me, "CREATE", "Production", { entityId: r.id, label: `Üretim ${r.docNo} · ${r.plan.recipe.productName} × ${r.plan.netQty}` });
     return r;
   });
-  return done(`Üretim fişi ${res.docNo} kaydedildi`, `/stok/uretim/${res.id}`);
+  return done(`Üretim fişi ${res.docNo} kaydedildi`, res.plan.projectId ? `/projeler/${res.plan.projectId}#uretim` : `/stok/uretim/${res.id}`);
 }
 
 export async function cancelProduction(fd: FormData) {

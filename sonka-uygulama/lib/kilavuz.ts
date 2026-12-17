@@ -301,6 +301,12 @@ export const GUIDE: GuideTopic[] = [
         "- Masraf ve taşeron: gider olarak yazılır; türü (işçilik, montaj, nakliye, malzeme, diğer) seçilir.",
         "Her kalem bir aşamaya bağlanabilir. Kâr = gelir − gider; kalan alacak = gelir − tahsilat.",
       ] },
+      { id: "proje-uretim", title: "Projede üretim", text: [
+        "Birkaç malzemeden tek ürün yapılıp yalnız o ürün faturalanacaksa: önce Stok > Üretim > Reçeteler'de ürünün reçetesi açılır (malzemeler, işçilik hizmeti, diğer maliyetler).",
+        "Malzemeler proje deposuna aktarılır. Proje sayfasında Projede üretim > Projede üret ile reçete ve miktar seçilir, depo olarak proje deposu gelir; Maliyeti hesapla ile toplam ve birim maliyet görülür.",
+        "Üretimi oluştur ile malzemelerin hepsi proje deposundan çıkar, üretilen ürün proje deposuna toplam maliyetle girer. Malzemeler gider sayılmaz; ürün satılınca ya da kullanılınca maliyeti gider olur.",
+        "Hedef kâr oranı girildiyse üretim satırında önerilen birim fiyat (KDV hariç ve dahil) çıkar. \"Satılan ürün olarak ekle\" ürünü ve bu fiyatı kalem formuna getirir; fiyat değiştirilebilir. Faturaya yalnız üretilen ürün yazılır.",
+      ] },
       { id: "butce", title: "Bütçe ve aşamalar", text: [
         "Bütçe kartında gider türü başına planlanan tutar girilir; gerçekleşen gider ve fark yan yana görünür.",
         "Aşamalar (keşif, malzeme, montaj, devreye alma gibi) plan ve gerçek tarihleriyle, durum ve tamamlanma yüzdesiyle tutulur. Aşama tamamlandı yapılınca yüzde 100 olur.",
