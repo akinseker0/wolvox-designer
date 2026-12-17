@@ -300,15 +300,20 @@ export const GUIDE: GuideTopic[] = [
       ] },
       { id: "kalem", title: "Kalemler", text: [
         "- Satılan ürün: seçilen depodan düşer, gelir yazılır. Projeye ayrılmış stok varsa önce ondan düşer.",
-        "- Kullanılan ürün: ücretsiz, stoktan düşer; alış fiyatı malzeme gideri olur.",
+        "- Malzeme çıkışı: projede kullanılan malzeme. Depo, ürün ve miktar seçilir; malzeme o depodan düşer ve ortalama alış maliyetiyle (KDV hariç) hemen projenin gideri olur. Üst taraftaki \"Malzeme çıkışı\" düğmesi bu formu açar.",
+        "- İade: artan malzeme, kalem satırındaki İade ile seçilen depoya geri döner; iade edilen miktar maliyetten düşer.",
         "- Masraf: gider olarak yazılır; türü (işçilik, montaj, nakliye, malzeme, diğer) seçilir. İşçilik ve dışarıya yaptırılan iş de masraf olarak girilir.",
         "Projenin geliri satılan ürünlerden (ya da hakedişten) gelir; ayrıca işçilik geliri kalemi yoktur.",
         "Her kalem bir aşamaya bağlanabilir. Kâr = gelir − gider; kalan alacak = gelir − tahsilat.",
       ] },
+      { id: "bekleyen", title: "Projede bekleyen malzeme", text: [
+        "Projeye bağlı alış faturasıyla alınan mal, projeye üretilen ürün ve eski aktarımlarla projeye ayrılmış mal projede bekler; gider sayılmaz. Proje sayfasında yalnız böyle mal varken \"Projede bekleyen malzeme\" kartı görünür.",
+        "Bu mal kullanılınca Malzeme çıkışında depo olarak \"Projede bekleyen malzeme\" seçilir. Artanı \"Depoya iade\" ile geri döner; proje bitince kalanın hepsi tek düğmeyle kullanıldı sayılabilir. Gider yalnız kullanılınca yazılır, böylece iki kez sayılmaz.",
+      ] },
       { id: "proje-uretim", title: "Projede üretim", text: [
         "Birkaç malzemeden tek ürün yapılıp yalnız o ürün faturalanacaksa: önce Stok > Üretim > Reçeteler'de ürünün reçetesi açılır (malzemeler, işçilik hizmeti, diğer maliyetler).",
-        "Malzemeler proje deposuna aktarılır. Proje sayfasında Projede üretim > Projede üret ile reçete ve miktar seçilir, depo olarak proje deposu gelir; Maliyeti hesapla ile toplam ve birim maliyet görülür.",
-        "Üretimi oluştur ile malzemelerin hepsi proje deposundan çıkar, üretilen ürün proje deposuna toplam maliyetle girer. Malzemeler gider sayılmaz; ürün satılınca ya da kullanılınca maliyeti gider olur.",
+        "Proje sayfasında Projede üretim > Projede üret ile reçete ve miktar seçilir, depo olarak \"Projeye üret\" gelir; Maliyeti hesapla ile toplam ve birim maliyet görülür.",
+        "Üretimi oluştur ile malzemeler reçetedeki depodan (yoksa merkez depodan; projede bekliyorsa oradan) çıkar, üretilen ürün toplam maliyetle projede bekler. Malzemeler gider sayılmaz; ürün satılınca ya da kullanılınca maliyeti gider olur.",
         "Hedef kâr oranı girildiyse üretim satırında önerilen birim fiyat (KDV hariç ve dahil) çıkar. \"Satılan ürün olarak ekle\" ürünü ve bu fiyatı kalem formuna getirir; fiyat değiştirilebilir. Faturaya yalnız üretilen ürün yazılır.",
       ] },
       { id: "butce", title: "Bütçe ve aşamalar", text: [

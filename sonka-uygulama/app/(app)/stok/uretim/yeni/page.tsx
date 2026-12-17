@@ -57,7 +57,7 @@ export default async function YeniUretim({ searchParams }: { searchParams: Promi
             <label className="f wide">Reçete<select name="recete" required defaultValue={recipe?.id ?? ""}><option value="" disabled>Seçin</option>{recipes.map((r) => <option key={r.id} value={r.id}>{r.code} · {r.product.name} ({qty(r.baseQty)} {r.product.unit?.name ?? "birim"} için)</option>)}</select></label>
             <label className="f">Üretim miktarı<input name="miktar" inputMode="decimal" required defaultValue={sp.miktar ?? ""} /></label>
             <label className="f">Mamul firesi<input name="fire" inputMode="decimal" placeholder="0" defaultValue={sp.fire ?? ""} /><span className="small muted">Üretilip kullanılamayan mamul; stoğa girmez</span></label>
-            <label className="f">Depo<select name="depo" defaultValue={depo}><option value="">Reçetedeki depo</option>{warehouses.map((w) => <option key={w.id} value={w.id}>{w.id === projWh?.id ? `Proje deposu (${w.name})` : w.name}</option>)}</select>{projWh ? <span className="small muted">Proje deposunda üretimde malzemelerin hepsi proje deposundan çıkar, mamul proje deposuna girer.</span> : null}</label>
+            <label className="f">Depo<select name="depo" defaultValue={depo}><option value="">Reçetedeki depo</option>{warehouses.map((w) => <option key={w.id} value={w.id}>{w.id === projWh?.id ? "Projeye üret" : w.name}</option>)}</select>{projWh ? <span className="small muted">Projeye üretimde malzemeler reçetedeki depodan (yoksa merkez depodan) çıkar; üretilen ürün projede bekler, satılınca ya da kullanılınca maliyeti projeye yazılır.</span> : null}</label>
             <label className="f">Üretim tarihi<input type="date" name="tarih" defaultValue={tarih} /></label>
             {projects.length ? <label className="f">Proje<select name="proje" defaultValue={sp.proje ?? ""}><option value="">Projeye bağlı değil</option>{projects.map((p) => <option key={p.id} value={p.id}>{p.code ? `${p.code} · ` : ""}{p.name}</option>)}</select></label> : null}
             <div className="f wide"><button>Maliyeti hesapla</button></div>
@@ -84,7 +84,7 @@ export default async function YeniUretim({ searchParams }: { searchParams: Promi
             <span>Malzeme ve hizmet</span><b>{tl(plan.materialCost)}</b>
             <span>Diğer maliyetler</span><b>{tl(plan.otherCost)}</b>
             <span>Toplam maliyet</span><b>{tl(plan.totalCost)}</b>
-            <span>Net üretilen</span><b>{qty(plan.netQty)} ({whName(plan.warehouseId)} deposuna girer)</b>
+            <span>Net üretilen</span><b>{qty(plan.netQty)} ({plan.projectId ? "projede bekler" : `${whName(plan.warehouseId)} deposuna girer`})</b>
             <span>Birim maliyet</span><b>{tl(plan.unitCost)}</b>
           </div>
           <form action={createProduction} className="form-grid" style={{ marginTop: 12 }}>

@@ -59,13 +59,23 @@ export async function planProduction(db: Client, o: { recipeId: string; quantity
   // [MÜŞTERİ projede üretim] Proje deposunda üretim: reçete satırındaki depo yok sayılır, malzemeler projenin deposundan çıkar.
   const mainWh = await db.warehouse.findUnique({ where: { id: warehouseId }, select: { type: true, projectId: true } });
   const projectId = mainWh?.type === "PROJE" ? mainWh.projectId : null;
-  const lineWh = (w: string | null) => (projectId ? warehouseId : w ?? warehouseId);
   const baseQty = num(recipe.baseQty) || 1;
   const factor = quantity / baseQty;
 
   const productIds = recipe.lines.map((l) => l.productId).filter((x): x is string => !!x);
+  // [MÜŞTERİ 2026-12-17] Proje deposu ekranda görünmez: projeye üretimde malzeme, projede (eski aktarımlarla) yeterince bekliyorsa
+  // oradan, yoksa reçete satırının / reçetenin deposundan, o da yoksa merkez depodan çıkar. Mamul projenin deposuna girer.
+  let lineWh = (w: string | null, _p?: string | null, _q?: number) => w ?? warehouseId;
+  if (projectId) {
+    const fallback = recipe.warehouseId && recipe.warehouseId !== warehouseId ? recipe.warehouseId
+      : (await db.warehouse.findFirst({ where: { isActive: true, type: { in: ["MERKEZ", "SUBE"] } }, orderBy: [{ type: "asc" }, { name: "asc" }], select: { id: true } }))?.id ?? warehouseId;
+    const inProj = new Map<string, number>();
+    if (productIds.length) for (const x of await db.stockLevel.findMany({ where: { productId: { in: productIds }, warehouseId, owner: "FIRMA" }, select: { productId: true, quantity: true } })) inProj.set(x.productId, (inProj.get(x.productId) ?? 0) + num(x.quantity));
+    lineWh = (w, pid, q) => (pid && q != null && (inProj.get(pid) ?? 0) >= q - 0.0005 ? warehouseId : w && w !== warehouseId ? w : fallback);
+  }
   const costs = await averageCosts(db, { productIds, until: date });
-  const whIds = [...new Set(recipe.lines.map((l) => lineWh(l.warehouseId)))];
+  const qtyOf = (l: (typeof recipe.lines)[number]) => r3((num(l.quantity) + num(l.scrapQty)) * (l.fixedQty ? 1 : factor));
+  const whIds = [...new Set(recipe.lines.map((l) => lineWh(l.warehouseId, l.productId, qtyOf(l))))];
   const levels = productIds.length
     ? await db.stockLevel.findMany({ where: { productId: { in: productIds }, warehouseId: { in: whIds }, owner: "FIRMA" }, select: { productId: true, warehouseId: true, quantity: true } })
     : [];
@@ -77,7 +87,7 @@ export async function planProduction(db: Client, o: { recipeId: string; quantity
     const perBase = num(l.quantity), scrapPerBase = num(l.scrapQty);
     const q = r3((perBase + scrapPerBase) * (l.fixedQty ? 1 : factor));
     const s = r3(scrapPerBase * (l.fixedQty ? 1 : factor));
-    const wh = l.productId ? lineWh(l.warehouseId) : null;
+    const wh = l.productId ? lineWh(l.warehouseId, l.productId, q) : null;
     let unitCost = 0, costSource: PlanLine["costSource"] = "NONE";
     if (l.productId) {
       const avg = costs.get(l.productId)?.avg;

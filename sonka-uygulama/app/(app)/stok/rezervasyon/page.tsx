@@ -55,7 +55,7 @@ export default async function Rezervasyon({ searchParams }: { searchParams: Prom
             <Submit className="primary">Ayır</Submit>
           </form>
           {!cust ? <details style={{ marginTop: 8 }} open={!!sp.mq}><summary className="small">Bir müşteri için ayır</summary><CustomerPick path="/stok/rezervasyon" q={sp.mq} keep={{ urun: sp.urun }} /></details> : null}
-          <p className="small muted" style={{ marginTop: 8 }}>Projeye stok ayırmak için malı projenin deposuna aktarın: {proj ? <Link href={`/projeler/${proj.id}#proje-deposu`}>{proj.name} · Proje deposu</Link> : "projenin sayfasında Proje deposu bölümü"}. Aktarılan mal başka işte kullanılmaz.</p>
+          <p className="small muted" style={{ marginTop: 8 }}>Projede kullanılacak mal {proj ? <Link href={`/projeler/${proj.id}?ekle=PRODUCT_USE#kalem-ekle`}>{proj.name} · Malzeme çıkışı</Link> : "proje sayfasındaki Malzeme çıkışı"} ile depodan doğrudan projeye yazılır.</p>
         </Card>
       ) : null}
       <Card right={<span className="inline">{tab("", "Açık")}{tab("kapali", "Kapanan")}{tab("tumu", "Tümü")}{sp.urun ? <Link className="btn sm" href="/stok/rezervasyon">Tüm ürünler</Link> : null}</span>}>

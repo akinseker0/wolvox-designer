@@ -210,6 +210,14 @@ Dönem İstanbul saatiyle bugünü içeren gün, hafta (Pazartesi–Pazar), ay y
 - İş bitirme fotoğraflarla birlikte telefonda sıraya girer, `POST /api/cevrimdisi/gonder` çok parçalı istekle gider; bitirme, imza ve nakit tahsilat zamanı telefonda bitirildiği andır. Aynı iş ikinci kez gelirse "zaten bitti" döner. Eski saha sırasında kalan kayıtlar ilk açılışta yeni sıraya taşınır.
 - **Denendi:** demoda yönetici, teknisyen ve satış hesabıyla veri alma (görme yetkisine göre iş, müşteri, stok), teknisyenle fotoğraflı ve imzalı internetsiz iş bitirme ve ikinci gönderim, görev tamamlama, fotoğrafsız bitirmenin ve yetkisiz bitirmenin reddi. **Doğrulanmadı:** gerçek tarayıcıda interneti kapatıp sayfaların açılması (bu ortamda tarayıcı yok).
 
+### Projede malzeme akışı sadeleşti (müşteri onayı, 2026-12-17)
+
+- Müşteri önce tek adımlı çıkış + iade önerisine "tamam böyle yap", sonra "sahaya gönder de değil" dedi: projede yalnız Malzeme çıkışı ve İade var, proje deposu ekranda görünmez.
+- Proje sayfasının üstünde "Malzeme çıkışı" düğmesi: depo (varsayılan merkez), ürün, miktar seçilir; mal o depodan düşer ve ortalama alış maliyetiyle hemen projenin gideri olur. Bu, eski "Kullanılan ürün" kalemidir (`PRODUCT_USE`), yalnız adı değişti.
+- "İade": malzeme çıkışı satırındaki İade ile artan miktar seçilen depoya döner, kalemin miktarı ve maliyeti düşer; hepsi dönerse kalem silinir (`returnProjectItem`). Sevk irsaliyesine yazılmış miktarın altına inilmez. Seri / lot izlenen üründe iade yerine kalem silinir.
+- Proje deposu arka planda kaldı (veri ve kod duruyor). Aktarım formu ("Projeye stok aktar") ekrandan kalktı. Projede mal bekliyorsa (eski aktarım, projeye bağlı alış faturası, projeye üretilen ürün) yalnız o zaman "Projede bekleyen malzeme" kartı çıkar: kullanılır, depoya iade edilir ya da hepsi kullanıldı sayılır.
+- Projeye üretim (`lib/production.ts`): malzeme projede yeterince bekliyorsa oradan, yoksa reçete satırının / reçetenin deposundan, o da yoksa merkez depodan çıkar; mamul projenin deposuna girer ve satılınca ya da kullanılınca gider olur. Çift maliyet yok. Mevcut kayıtlara dokunulmadı.
+
 ### Projede işçilik geliri ve taşeron kalktı (müşteri isteği, 2026-12-17)
 
 - Müşteri: "masrafta zaten işçilik var işçilik geliri ekstradan olmasın taşeron da olmasın".

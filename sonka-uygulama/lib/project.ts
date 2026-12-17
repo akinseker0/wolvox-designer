@@ -4,7 +4,7 @@ import { n } from "./format";
 /** Projeler (06-projeler.md): kalem türleri ve gelir / gider / kâr hesabı. */
 export const ITEM_KIND: Record<string, { label: string; add: string; income: boolean }> = {
   PRODUCT_SALE: { label: "Satılan ürün", add: "Satılan ürünü ekle", income: true },
-  PRODUCT_USE: { label: "Kullanılan ürün", add: "Kullanılan ürünü ekle", income: false },
+  PRODUCT_USE: { label: "Malzeme çıkışı", add: "Malzeme çıkışını kaydet", income: false },
   EXPENSE: { label: "Masraf", add: "Masraf ekle", income: false },
   // [MÜŞTERİ 2026-12-17] "masrafta zaten işçilik var, işçilik geliri ekstradan olmasın, taşeron da olmasın":
   // bu iki tür artık eklenemez (ADD_KINDS'ta yok). Eski kayıtlar silinmez: taşeron masraf olarak gösterilir,
