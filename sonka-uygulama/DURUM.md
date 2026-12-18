@@ -974,3 +974,10 @@ Müşteri geri bildirimi: fiyatın yanındaki ikinci kutunun iskonto olduğu anl
 - Kişiye özel yetkiler (Ver/Al) personel kartının altında "Yetkiler" bölümünde, yalnız Süperadmin görür. Kullanıcı sayfasında yetki tablosu yok; personel kartına "Yetkileri aç" bağlantısı var. Personel kartındaki giriş hesabı adı kullanıcı sayfasına bağlantı.
 - Rol ve kişi yetkisi kaydeden işlemler (`saveRole`, `saveRolePerms`, `saveAllRolePerms`, `copyRole`, `resetRole`, `deleteRole`, `saveUserPerms`) artık yalnız Süperadmin'e açık (`requireSuper`). Kullanıcının rolünü seçmek Ayarlar > Kullanıcılar'da kaldı (users.manage).
 - Denendi: yönetici menü, sekme, sayfa, eski adres, kartta yetki verme; yetkileri verilmiş satış hesabı Yetkiler sayfasını ve kart bölümünü göremiyor; telefonda taşma yok; genel denemeler temiz.
+
+## Satış faturası örnek verisi (2026-12-18)
+- Demoya 6 kesilmiş satış faturası eklendi (`prisma/demo-veri.ts` > `satisFaturalari`): Örnek Kafe (kurumsal fiyat listesinden, havaleyle tamamı tahsil), Burak Çelik (peşinat nakit, kalanın vadesi gelmedi), Emre Aydın (tahsil yok, vadesi geçti), Deniz Öztürk (yeni, vadesi gelmedi), Saflık Yedek Parça (bayi EUR listesinden euro fatura), Kaan Polat (3 taksit, ilk taksit tahsil).
+- Hepsi deneme kesimi gibi: TST numarası, e-Arşiv, test ortamı, sağlayıcı SİMÜLASYON; entegratöre gitmez, resmi değil. Belge no satış sayacından (SF...).
+- Uygulamanın "Faturayı kes" izini bırakır: ürün satırları merkez depodan stok çıkışı (Invoice hareketi), cariye borç (taksitli faturada taksit başına vade), tahsilatlar Cari > Tahsilat gibi kasa / banka hareketi ve faturaya not.
+- Bir kez eklenir (`demo.satisFaturaOrnekleri` ayarı); var olan kayıtlara dokunmaz, sonraki açılışlarda çift kayıt yapmaz. Bulut demosunda iki açılışla denendi: 9 giden fatura kaldı.
+- Denendi: Satış faturaları listesi, 6 fatura sayfası (euro ve taksitli dahil), Cari > Vade takibi (vadesi geçenlerde yalnız Emre Aydın; yaklaşanlarda Burak, Deniz, Kaan), 4 carinin ekstresi, telefonda taşma yok; fatura kesme testi (fs) 15/15, sonraki gerçek kesim TST...010 numarasını aldı (çakışma yok).
