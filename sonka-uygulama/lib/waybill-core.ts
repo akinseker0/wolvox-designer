@@ -84,3 +84,14 @@ export async function applyWaybillInvoiceCore(tx: Tx, lines: { source?: string |
   }
   return orderLines;
 }
+
+/** Faturaya aktarılan irsaliyeler (VUK md. 230/5: faturada irsaliye no ve teslim tarihi). No: e-İrsaliye no varsa o, yoksa belge no;
+ *  tarih: sevk tarihi, yoksa irsaliye tarihi. Fatura satırlarının "WB:" kaynağından bulunur. */
+export async function despatchRefs(tx: Pick<Tx, "waybillLine">, lines: { source?: string | null }[]): Promise<{ id: string; date: Date }[]> {
+  const ids = [...new Set(lines.map((l) => l.source ?? "").filter((s) => s.startsWith("WB:")).map((s) => s.slice(3)))];
+  if (!ids.length) return [];
+  const ws = await tx.waybillLine.findMany({ where: { id: { in: ids } }, select: { waybill: { select: { id: true, docNo: true, einvNo: true, date: true, shipDate: true } } } });
+  const m = new Map<string, { id: string; date: Date }>();
+  for (const { waybill: w } of ws) if (!m.has(w.id)) m.set(w.id, { id: w.einvNo || w.docNo, date: w.shipDate ?? w.date });
+  return [...m.values()].sort((a, b) => +a.date - +b.date || a.id.localeCompare(b.id));
+}

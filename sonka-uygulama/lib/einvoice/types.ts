@@ -21,6 +21,9 @@ export type Party = {
   phone?: string | null;
   email?: string | null;
   website?: string | null;
+  /** TTK md. 39/2: MERSİS no ve ticaret sicil no (satıcıda, girildiyse). */
+  mersisNo?: string | null;
+  tradeRegistryNo?: string | null;
 };
 
 export type OutLine = {
@@ -71,6 +74,8 @@ export type OutInvoice = {
   payment?: { iban: string; currency: string; dueDate?: Date | null } | null;
   export?: ExportOut | null;
   ref?: { id: string; date: Date } | null; // iade edilen fatura
+  /** VUK md. 230/5: faturaya aktarılan irsaliyeler (no ve sevk tarihi). */
+  despatch?: { id: string; date: Date }[];
   orderRef?: string | null; // iç belge no (sipariş / irsaliye bilgisi gibi gösterilir)
   xslt?: { name: string; content: string } | null; // Ayarlar > Fatura tasarımı "faturaya göm" açıksa görüntüleme şablonu
 };

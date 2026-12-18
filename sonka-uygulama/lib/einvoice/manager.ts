@@ -8,6 +8,7 @@ import { getSettings } from "@/lib/settings";
 import { CO_ADDR } from "@/lib/company";
 import { base, sendBytes, NetError } from "@/lib/net";
 import { asLines } from "@/lib/invoice";
+import { despatchRefs } from "@/lib/waybill-core";
 import { BirFaturaProvider } from "./birfatura";
 import { EdmProvider } from "./edm";
 import { buildOut, splitAddress } from "./build";
@@ -75,7 +76,7 @@ export async function einvProvider(opts: { provider?: ProviderKey; testMode?: bo
 
 /** Satıcı (kendi firmamız): Ayarlar > Genel. e-Fatura için unvan, VKN/TCKN, vergi dairesi, il ve ilçe gerekir. */
 export async function companyParty(): Promise<Party> {
-  const keys = ["companyName", "companyTaxNumber", "companyTaxOffice", "companyPhones", "companyEmails", "companyWebsite", ...Object.values(CO_ADDR)];
+  const keys = ["companyName", "companyTaxNumber", "companyTaxOffice", "companyMersisNo", "companyTradeRegistryNo", "companyPhones", "companyEmails", "companyWebsite", ...Object.values(CO_ADDR)];
   const c = await getSettings(keys);
   const vkn = s(c.companyTaxNumber).replace(/\D/g, "");
   const missing = [!s(c.companyName) && "firma unvanı", !/^\d{10,11}$/.test(vkn) && "vergi no (10 hane) ya da TC kimlik no (11 hane)", !s(c.companyTaxOffice) && "vergi dairesi", !s(c[CO_ADDR.city]) && "il", !s(c[CO_ADDR.district]) && "ilçe"].filter(Boolean);
@@ -83,7 +84,7 @@ export async function companyParty(): Promise<Party> {
   const street = [s(c[CO_ADDR.neighborhood]), s(c[CO_ADDR.avenue]) && `${s(c[CO_ADDR.avenue])} Cad.`, s(c[CO_ADDR.street]) && `${s(c[CO_ADDR.street])} Sok.`, s(c[CO_ADDR.apartmentName])].filter(Boolean).join(" ");
   const phone = ((c.companyPhones as { number?: string }[] | undefined) ?? []).map((p) => s(p.number)).find(Boolean) ?? null;
   const email = ((c.companyEmails as { email?: string }[] | undefined) ?? []).map((p) => s(p.email)).find(Boolean) ?? null;
-  return { vknTckn: vkn, name: s(c.companyName), taxOffice: s(c.companyTaxOffice), street: street || null, buildingNo: s(c[CO_ADDR.buildingNo]) || null, district: s(c[CO_ADDR.district]), city: s(c[CO_ADDR.city]), country: "Türkiye", phone, email, website: s(c.companyWebsite) || null };
+  return { vknTckn: vkn, name: s(c.companyName), taxOffice: s(c.companyTaxOffice), street: street || null, buildingNo: s(c[CO_ADDR.buildingNo]) || null, district: s(c[CO_ADDR.district]), city: s(c[CO_ADDR.city]), country: "Türkiye", phone, email, website: s(c.companyWebsite) || null, mersisNo: s(c.companyMersisNo).replace(/\D/g, "") || null, tradeRegistryNo: s(c.companyTradeRegistryNo) || null };
 }
 
 /** Alıcı e-Fatura mükellefi mi? Entegratöre sorar, sonucu GibTaxpayer'a yazar. Sorgu başarısızsa önbellekteki sonuca bakar;
@@ -143,6 +144,7 @@ export async function outFor(inv: Invoice, st: EinvState, supplier?: Party): Pro
     }),
     notes: [inv.note], docNo: inv.docNo,
     ref: inv.type === "IADE" && inv.refInvoiceNo && inv.refInvoiceDate ? { id: inv.refInvoiceNo, date: inv.refInvoiceDate } : null,
+    despatch: await despatchRefs(db, lines),
     zeroVat: { code: st.zeroVatCode, reason: st.zeroVatCode === "351" ? "KDV - İstisna Olmayan Diğer" : "" },
     currency, fxRate: currency === "TRY" ? null : Number(inv.fxRate) || null,
     discountPct: inv.discountPct == null ? null : Number(inv.discountPct), discountAmount: inv.discountAmount == null ? null : Number(inv.discountAmount),

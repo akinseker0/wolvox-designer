@@ -18,7 +18,7 @@ export async function companyBlock() {
   const co = await companyInfo();
   return {
     name: co.name, logo: co.logo,
-    lines: [co.address, co.phones.join(" · "), [...co.emails, co.website].filter(Boolean).join(" · "), co.tax ? `Vergi dairesi / no: ${co.tax}` : ""].filter(Boolean),
+    lines: [co.address, co.phones.join(" · "), [...co.emails, co.website].filter(Boolean).join(" · "), co.tax ? `Vergi dairesi / no: ${co.tax}` : "", co.legal].filter(Boolean),
   };
 }
 

@@ -26,6 +26,7 @@ export type BuildInput = {
   notes?: (string | null | undefined)[];
   docNo?: string | null;
   ref?: { id: string; date: Date } | null;
+  despatch?: { id: string; date: Date }[];
   zeroVat?: { code: string; reason: string } | null; // satırda istisna kodu yoksa KDV %0 için
   currency?: string | null;
   fxRate?: number | null;
@@ -87,7 +88,7 @@ export function buildOut(p: BuildInput): OutInvoice {
     supplier: p.supplier, customer, senderAlias: p.senderAlias ?? null, receiverAlias: p.kind === "EFATURA" ? p.receiverAlias ?? null : null,
     lines, taxes, withholdings: [...byWh.values()], generalDiscount: c.discount,
     totals: { lineExtension, allowance: 0, lineDiscount: r2(lines.reduce((a, l) => a + l.discount, 0)), taxExclusive: lineExtension, vat, taxInclusive: r2(lineExtension + vat), withholding, payable: r2(lineExtension + vat - withholding) },
-    ref: p.ref ?? null, orderRef: p.docNo ?? null,
+    ref: p.ref ?? null, orderRef: p.docNo ?? null, despatch: p.despatch ?? [],
     payment: p.payment ?? null, export: exp,
   };
 }
