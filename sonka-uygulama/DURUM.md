@@ -954,3 +954,9 @@ Müşteri geri bildirimi: fiyatın yanındaki ikinci kutunun iskonto olduğu anl
 - Telefonda bu satırlar diğer satır formları gibi kart olarak alt alta gelir, her kutunun yanında sütun adı yazar (`globals.css`: kutusu `form=` ile bağlı tablolar da kart düzenine alındı).
 - Liste tablolarında Durum tarihe de bakar: kapalıysa "Kapalı" / "Eski", bitiş tarihi geçmişse "Süresi doldu", başlangıcı gelecekteyse "Henüz başlamadı", yoksa "Kullanımda" / "Geçerli". Fiyat hesabı zaten yalnız açık ve tarihi içindeki listeyi kullanıyordu; değişmedi.
 - Demo testi (masaüstü 1366, telefon 390; 17 deneme): durumlar, kutuların başlık altında olması, Kaydet, aramadan ürün ekleme, Çıkar, telefonda kart düzeni ve taşma yok. Önceki fiyat listesi denemeleri (17) ve fatura / stok testleri (fs.mjs) yeniden geçti. typecheck temiz. Deneme kayıtları silindi.
+
+## Telefonda dosya yükleme satırı (2026-12-18)
+- Müşteri isteği: telefonda fiyat listesinin altındaki dosya yükleme satırı kartın dışına taşıyor, "Yükle" düğmesi yarım görünüyordu.
+- Neden: dosya seçme kutusu kendi doğal genişliğiyle (yaklaşık 400 px) `.inline` satırını kartın dışına itiyordu.
+- Düzeltme (`app/globals.css`, telefon bölümü): `.inline > input[type=file]` tam satır alır ve karta sığar; telefonda `.inline` en fazla kart genişliğinde. Personel kartındaki fotoğraf bloğuna `minWidth: 0` eklendi.
+- Denendi (390 ve 360 px): fiyat listesi detayı, müşteri, proje, personel (belge ve fotoğraf), iş emri, banka hesabı, ürün, genel ayarlar (logo), toplu yükleme sayfaları (potansiyel müşteri, hakediş, stok, iş emri, müşteri), yedekleme. Hiçbirinde taşma yok. Kredi kartı sayfası örnek kayıt olmadığı için denenmedi (doğrulanmadı).
