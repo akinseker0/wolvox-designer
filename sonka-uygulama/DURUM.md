@@ -905,6 +905,29 @@ Müşteri isteği: teknisyenlerin ya da çalışanların ayrı deposu olmasın; 
 - Eski iş kalemi araçtan düşülmüşse, kalem değişince ya da silinince stok araca değil yeni depoya döner (`syncItemStock` eski araç anahtarını depoya çevirir). Seri izlenen ve araçtan düşülmüş eski bir kalemin düzenlenmesi denenmedi (doğrulanmadı; demoda böyle kalem yok).
 - Demo testi (masaüstü 1366 ve telefon 390): 2 araç deposundaki 36 adet Merkez depoya geçti, ürün toplamları değişmedi; stok girişi, Merkez → Proje transferi; teknisyensiz işe ürün ekle (Merkez −2), kaldır (geri), teknisyen ata (stok yerinde), işi bitir ve tamamla; araçtan düşülmüş eski kalemi kaldır (Merkez +1) ve miktarını artır (Merkez −1), araç depoları 0 kaldı; teknisyen telefonda stok sayfasını salt okunur, tüm depolarla gördü; kullanıcılar, depolar, eksi stok, hareketler, internetsiz sayfa açılıyor. typecheck temiz.
 
+## Takvim (2026-12-18)
+
+Müşteri isteği: sol menüye Takvim; borç, alacak, çek, bakım günü gibi kayıtlar takvim üzerinde. Kullanıcının kadir ERP'sindeki takvim örnek alındı (ay / hafta / gün, ay-yıl seçimi, Bugün, güne tıklayınca o günün kayıtları, hatırlatma ekle / tamamlandı, hatırlatmayı sürükleyerek taşıma, alınacak çek yeşil / ödenecek kırmızı).
+
+- Sol menüde "Ana sayfa"nın altında **Takvim** (`/takvim`). Görünme yetkisi: kaynaklardan herhangi birinin yetkisi.
+- Kayıtlar ayrı tabloda tutulmaz, `lib/takvim.ts` her açılışta mevcut verilerden toplar (şema değişikliği yok). Kişi yalnız yetkisi olan katmanları görür:
+  - **Servis** (workorders.viewAll / own): randevusu ya da planlanan günü olan işler, iptaller hariç; servis takvimiyle aynı kural. Teknisyen yalnız kendi açık işlerini görür. Acil işler kırmızı, yapılanlar üstü çizili.
+  - **Bakım** (maintenance.manage): açık bakım hatırlatmaları ve etkin sözleşmelerin gelecek bakım günü.
+  - **Alacak / Borç** (cari.view): cari açık kalemlerin vadesi (FIFO ile kapanmamış tutar).
+  - **Çek / senet** (ceksenet.view / manage): açık evrakların vadesi; alınacak yeşil, ödenecek kırmızı.
+  - **Kredi kartı** (finance.allCash): ödenmemiş ekstrenin son ödeme günü.
+  - **Görev / Hatırlatma** (tasks.own / all): kişinin kendi görevleri ve hatırlatmaları (kapananlar üstü çizili).
+- Görünümler: Ay (7 sütun; telefonda hücrede renkli noktalar), Hafta, Gün. Önceki / sonraki, Bugün, ay ve yıl seçimi. Renkli düğmelerle katman gizlenir; seçim tarayıcıda (localStorage `takvim.gizli`) saklanır.
+- Güne tıklayınca sağda (dar ekranda altta) o günün kayıtları; kayda tıklayınca ilgili sayfa. Seçili gün adres satırına yazılır (`?g=ay&t=yyyy-mm-dd`), işlemden dönünce aynı gün açık kalır.
+- Hatırlatmalar "Görevler ve hatırlatmalar"daki kayıtların kendisi: takvimden o güne hatırlatma eklenir (`createReminder`), "Tamamlandı" ile kapanır (`finishReminder`), açık hatırlatma başka güne sürüklenir ya da telefonda "Taşı" ile taşınır (yeni `moveReminder`: saat aynı kalır, telefon bildirimi yeniden gönderilsin diye `notifiedAt` sıfırlanır, işlem geçmişine yazılır).
+- Kılavuz: Görevler ve hatırlatmalar > Takvim.
+
+Deneme (bulut demosu, yönetici masaüstü 1366 ve telefon 390 / 360, teknisyen ve satış telefonda; 24 deneme geçti):
+- Menüde Takvim; ay ızgarası; güne tıklayınca panel; katman gizleme; hatırlatma ekleme (22 Aralık 14:30), sürükleyip 24 Aralığa taşıma (saat 14:30 kaldı), Tamamlandı; olaya tıklayınca iş emri açıldı; hafta ve gün görünümü; ay ve yıl seçimi, Bugün, sonraki ay.
+- Telefonda yatay taşma yok (390 ve 360), hücrede noktalar, dokununca gün paneli, hatırlatma ekleme ve "Taşı" ile başka güne geçirme.
+- Teknisyen yalnız "Servis" katmanını ve kendi işlerini görür, hatırlatma formu yok (rolünde görev yetkisi yok). Satış: Servis, Bakım, Görev, Hatırlatma.
+- Fatura / stok denemeleri (fs.mjs) ve bildirim zili denemeleri yeniden geçti; `npm run typecheck` temiz. Deneme kayıtları silindi (veritabanı deneme öncesine döndürüldü).
+
 ## Bildirim zili (2026-12-18)
 Müşteri isteği: sağ üstte bir zil; bakım zamanı yaklaşanlar, o günün borç ve alacakları gibi bildirimler.
 - Sağ üstte, kullanıcı adının solunda zil (`components/notif-bell.tsx`). Liste `lib/bildirim.ts` içinde her istekte mevcut kayıtlardan hesaplanır (yeni tablo yok, şema değişmedi); `/api/bildirimler` verir. Sayfa açılınca ve 5 dakikada bir yenilenir.
