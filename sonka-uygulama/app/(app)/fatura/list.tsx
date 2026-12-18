@@ -8,9 +8,10 @@ import { fmtDate } from "@/lib/rental";
 const OBJ: Record<string, string> = { ACIK: "İtiraz açık", KABUL: "İtiraz kabul", RED: "İtiraz red" };
 
 /** Giden e-Fatura / e-Arşiv listesi (kind boşsa ikisi birlikte): arama, durum, tip, tarih aralığı, Excel. */
-export async function InvoiceList({ path, ...p }: { path: string } & InvListParams) {
+export async function InvoiceList({ path, kindSelect, ...p }: { path: string; kindSelect?: boolean } & InvListParams) {
   const rows = await invoiceListQuery(p);
-  const keep = { q: p.q, bas: p.bas, bit: p.bit, tip: p.tip };
+  // kindSelect: e-Fatura ve e-Arşiv birlikte listelenir, tür süzgeci formda seçilir (adreste kind)
+  const keep = { q: p.q, bas: p.bas, bit: p.bit, tip: p.tip, ...(kindSelect ? { kind: p.kind } : {}) };
   const tabs: [string, string][] = [[`${path}?${qs({ ...keep })}`, "Tümü"], [`${path}?${qs({ ...keep, durum: "SENT" })}`, "Kesilen"], [`${path}?${qs({ ...keep, durum: "ERROR" })}`, "Hatalı"], [`${path}?${qs({ ...keep, durum: "CANCELLED" })}`, "İptal"]];
   const tip: [string, string][] = [["", "Her tip"], ["IADE", "İadeler"], ["ITIRAZ", "İtirazlı"], ["DOVIZ", "Dövizli"]];
   const sumTl = rows.filter((r) => r.status === "SENT").reduce((a, r) => a + totalsOf(r.totals).total * (r.currency === "TRY" ? 1 : n(r.fxRate)) * (r.type === "IADE" ? -1 : 1), 0);
@@ -24,6 +25,7 @@ export async function InvoiceList({ path, ...p }: { path: string } & InvListPara
         {p.durum ? <input type="hidden" name="durum" value={p.durum} /> : null}
         <label className="small">Başlangıç <input type="date" name="bas" defaultValue={p.bas} /></label>
         <label className="small">Bitiş <input type="date" name="bit" defaultValue={p.bit} /></label>
+        {kindSelect ? <select name="kind" defaultValue={p.kind ?? ""} aria-label="Fatura türü"><option value="">e-Fatura ve e-Arşiv</option><option value="EFATURA">Yalnız e-Fatura</option><option value="EARSIV">Yalnız e-Arşiv</option></select> : null}
         <select name="tip" defaultValue={p.tip ?? ""}>{tip.map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
         <input name="q" defaultValue={p.q} placeholder="Alıcı, fatura no, vergi / TC no" /><button>Ara</button>
       </form>

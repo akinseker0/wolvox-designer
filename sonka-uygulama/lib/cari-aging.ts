@@ -14,9 +14,12 @@ export type MoveLite = { id: string; customerId: string; date: Date; dueDate: Da
 /** open > 0: cari bize borçlu (alacağımız); open < 0: biz cariye borçluyuz. */
 export type OpenItem = { id: string; customerId: string; date: Date; due: Date; open: number; amount: number; kind: string; docNo: string | null; note: string | null };
 
-/** Bir carinin hareketlerinden her satırın kapanmamış tutarını hesaplar. Dönüş: id → açık tutar (işaretli). */
+/** Bir carinin hareketlerinden her satırın kapanmamış tutarını hesaplar. Dönüş: id → açık tutar (işaretli).
+ *  Aynı tarihli satırlar vadeye göre sıralanır (vadesiz satırın vadesi tarihidir): taksitli faturanın taksitleri
+ *  aynı gün aynı anda yazılır, ödeme önce vadesi en yakın taksidi kapatmalı. */
 export function fifo(rows: MoveLite[]): Map<string, number> {
-  const sorted = [...rows].sort((a, b) => +a.date - +b.date);
+  const due = (r: MoveLite) => +(r.dueDate ?? r.date);
+  const sorted = [...rows].sort((a, b) => +a.date - +b.date || due(a) - due(b));
   const queue: { id: string; left: number }[] = []; // hepsi aynı işaretli
   for (const r of sorted) {
     let s = r2(num(r.debit) - num(r.credit));

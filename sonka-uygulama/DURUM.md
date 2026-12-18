@@ -981,3 +981,8 @@ Müşteri geri bildirimi: fiyatın yanındaki ikinci kutunun iskonto olduğu anl
 - Uygulamanın "Faturayı kes" izini bırakır: ürün satırları merkez depodan stok çıkışı (Invoice hareketi), cariye borç (taksitli faturada taksit başına vade), tahsilatlar Cari > Tahsilat gibi kasa / banka hareketi ve faturaya not.
 - Bir kez eklenir (`demo.satisFaturaOrnekleri` ayarı); var olan kayıtlara dokunmaz, sonraki açılışlarda çift kayıt yapmaz. Bulut demosunda iki açılışla denendi: 9 giden fatura kaldı.
 - Denendi: Satış faturaları listesi, 6 fatura sayfası (euro ve taksitli dahil), Cari > Vade takibi (vadesi geçenlerde yalnız Emre Aydın; yaklaşanlarda Burak, Deniz, Kaan), 4 carinin ekstresi, telefonda taşma yok; fatura kesme testi (fs) 15/15, sonraki gerçek kesim TST...010 numarasını aldı (çakışma yok).
+
+## Taksit kapama sırası ve Kesilen faturalar listesi (2026-12-18)
+- Cari kapama (`lib/cari-aging.ts` > `fifo`): aynı tarihli satırlar artık vadeye göre sıralanır (vadesiz satırın vadesi tarihidir). Taksitli faturanın taksitleri aynı gün aynı anda yazıldığı için ödeme rastgele bir taksidi kapatıyordu; şimdi önce vadesi en yakın taksit kapanır. Vade takibi, yaşlandırma, cari ekstre (açık / kapalı), takvim, bildirimler ve ana sayfa aynı hesabı kullanır.
+- Menüdeki "Kesilen faturalar" (ve Yeni fatura / Gelen faturalar sayfalarındaki düğme) yalnız e-Faturaları gösteren sayfa yerine Satış faturaları listesini açar: e-Fatura ve e-Arşiv birlikte, "Yalnız e-Fatura / Yalnız e-Arşiv" süzgeciyle; süzgeç sekmelerde korunur. Giden e-Faturalar ve Giden e-Arşivler sayfaları yerinde.
+- Denendi: Kaan Polat'ın ödenen 1. taksidi kapandı, 2. ve 3. taksit açık (vadesi geçenlerde Kaan yok); tür süzgeci ve sekmeler; telefonda taşma yok; fatura kesme testi (fs) 15/15.
