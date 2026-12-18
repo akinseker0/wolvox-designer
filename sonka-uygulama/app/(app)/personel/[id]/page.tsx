@@ -12,6 +12,7 @@ import { addAsset, addLeave, addMovement, addSalary, deleteAsset, deleteEmployee
 import { EmployeeForm } from "../form";
 import { employeeFormRefs } from "../refs";
 import { EDUCATION_LEVELS, EMPLOYMENT_TYPES } from "@/lib/hrLabels";
+import { UserPermsCard } from "@/app/(app)/ayarlar/kullanicilar/perms-card";
 
 /** Kıdem: işe girişten bugüne (ya da çıkışa) yıl ve ay */
 function tenure(from: Date, to: Date | null): string {
@@ -82,7 +83,7 @@ export default async function PersonelKart({ params }: { params: Promise<{ id: s
           <div>E-posta: <b>{e.email ?? "—"}</b></div>
           <div>Adres: {e.address ?? "—"}</div>
           <div>Acil durum: <b>{e.emergencyName ?? "—"}</b>{e.emergencyPhone ? ` · ${showPhone(e.emergencyPhone)}` : ""}</div>
-          <div>Giriş hesabı: {e.user ? <b>{e.user.name}</b> : "yok"}</div>
+          <div>Giriş hesabı: {e.user ? (can(u, "users.manage") ? <Link href={`/ayarlar/kullanicilar/${e.user.id}`}><b>{e.user.name}</b></Link> : <b>{e.user.name}</b>) : "yok"}</div>
           <div>İşe giriş: <b>{e.startDate ? d(e.startDate) : "—"}</b></div>
           <div>İşten çıkış: <b>{e.endDate ? d(e.endDate) : "—"}</b></div>
           <div>Çalışma şekli: <b>{e.employmentType ? EMPLOYMENT_TYPES[e.employmentType] ?? e.employmentType : "—"}</b></div>
@@ -244,6 +245,9 @@ export default async function PersonelKart({ params }: { params: Promise<{ id: s
       </Card>
 
       <Attachments type="Employee" id={e.id} user={u} title="Özlük belgeleri" />
+
+      {/* [MÜŞTERİ 2026-12-18] kişinin yetkileri personel kartında; yalnız yönetici (Süperadmin) görür */}
+      {u.isSuper ? (e.userId ? <UserPermsCard userId={e.userId} me={u} /> : <Card title="Yetkiler" id="yetkiler"><p className="small muted">Bu personelin giriş hesabı yok; yetki, kart bir giriş hesabına bağlanınca verilir.</p></Card>) : null}
     </>
   );
 }

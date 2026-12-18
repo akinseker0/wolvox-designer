@@ -27,7 +27,7 @@ export async function UserPermsCard({ userId, me }: { userId: string; me: Curren
       <Card title="Yetkiler" id="yetkiler" right={<span className="small muted">Rol: <b>{u.role.name}</b>{total ? ` · ${total} kişiye özel` : ""}</span>}>
         <p className="small muted">
           Yetkiler önce rolden gelir. Bu kişiye rolünde olmayan bir yetkiyi <b>Ver</b>, rolünde olan bir yetkiyi <b>Al</b> ile değiştirebilirsiniz; diğer kullanıcılar etkilenmez.
-          Rolün kendisini değiştirmek için Ayarlar &gt; Roller.
+          Rolün yetkilerini değiştirmek için Personel &gt; Yetkiler; kişinin rolünü değiştirmek için giriş hesabı.
           {self ? " Kendi yetkilerinizi buradan değiştiremezsiniz; başka bir yönetici değiştirebilir." : ""}
         </p>
         {VISIBLE_PERM_GROUPS.map((g) => {

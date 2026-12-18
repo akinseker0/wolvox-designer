@@ -3,7 +3,7 @@ import { cfgSealed } from "@/lib/integrationCfg";
 import bcrypt from "bcryptjs";
 import { Prisma, type CurrencyCode } from "@prisma/client";
 import { db } from "@/lib/db";
-import { requirePerm, sessionCutoff, setSession, type CurrentUser } from "@/lib/auth";
+import { requirePerm, requireSuper, sessionCutoff, setSession, type CurrentUser } from "@/lib/auth";
 import { audit, diff } from "@/lib/audit";
 import { bool, num, optNum, optStr, parseDate, str, normPhone } from "@/lib/format";
 import { BANK_KIND } from "@/lib/bank-labels";
@@ -317,7 +317,7 @@ function roleCode(name: string) {
 }
 
 export async function saveRole(fd: FormData) {
-  const me = await requirePerm("roles.manage");
+  const me = await requireSuper();
   return attempt(async () => {
     const id = optStr(fd, "id");
     const name = str(fd, "name");
@@ -344,7 +344,7 @@ export async function saveRole(fd: FormData) {
     if (typed && (await db.role.findUnique({ where: { code: typed } }))) throw new UserError("Bu kodla bir rol zaten var");
     const r = await db.role.create({ data: { code: typed ?? roleCode(name), name, description, permissions: { create: perms.map((permission) => ({ permission })) } } });
     await audit(me, "CREATE", "Role", { entityId: r.id, label: name });
-    return done("Rol eklendi", `/ayarlar/roller/${r.id}`);
+    return done("Rol eklendi", `/personel/yetkiler/${r.id}`);
   });
 }
 
@@ -367,7 +367,7 @@ const ownRoleNote = (me: CurrentUser, roleId: string, add: string[]) =>
   roleId === me.roleId && add.length ? " Kendi rolünüze yetki verdiniz; bu yetkiler sizde de hemen açıldı." : "";
 
 export async function saveRolePerms(fd: FormData) {
-  const me = await requirePerm("roles.manage");
+  const me = await requireSuper();
   return attempt(async () => {
     const r = await db.role.findUnique({ where: { id: str(fd, "id") }, include: { permissions: true } });
     if (!r) throw new UserError("Rol bulunamadı");
@@ -383,7 +383,7 @@ export async function saveRolePerms(fd: FormData) {
 
 /** Yetki tablosu: tüm rollerin işaretleri tek "Yetkileri kaydet" ile birlikte kaydedilir (19-yetki-matrisi.md satır 6). */
 export async function saveAllRolePerms(fd: FormData) {
-  const me = await requirePerm("roles.manage");
+  const me = await requireSuper();
   return attempt(async () => {
     const ids = [...new Set(fd.getAll("role").map(String))];
     if (!ids.length) throw new UserError("Kaydedilecek rol yok");
@@ -403,7 +403,7 @@ export async function saveAllRolePerms(fd: FormData) {
 }
 
 export async function copyRole(fd: FormData) {
-  const me = await requirePerm("roles.manage");
+  const me = await requireSuper();
   return attempt(async () => {
     const src = await db.role.findUnique({ where: { id: str(fd, "id") }, include: { permissions: true } });
     if (!src) throw new UserError("Rol bulunamadı");
@@ -412,12 +412,12 @@ export async function copyRole(fd: FormData) {
     const name = `${src.name} (kopya)`;
     const r = await db.role.create({ data: { code: roleCode(name), name, description: src.description, permissions: { create: src.permissions.map((p) => ({ permission: p.permission })) } } });
     await audit(me, "CREATE", "Role", { entityId: r.id, label: name });
-    return done("Rol kopyalandı", `/ayarlar/roller/${r.id}`);
+    return done("Rol kopyalandı", `/personel/yetkiler/${r.id}`);
   });
 }
 
 export async function resetRole(fd: FormData) {
-  const me = await requirePerm("roles.manage");
+  const me = await requireSuper();
   return attempt(async () => {
     const r = await db.role.findUnique({ where: { id: str(fd, "id") } });
     if (!r) throw new UserError("Rol bulunamadı");
@@ -434,7 +434,7 @@ export async function resetRole(fd: FormData) {
 }
 
 export async function deleteRole(fd: FormData) {
-  const me = await requirePerm("roles.manage");
+  const me = await requireSuper();
   return attempt(async () => {
     const r = await db.role.findUnique({ where: { id: str(fd, "id") }, include: { _count: { select: { users: true } } } });
     if (!r) throw new UserError("Rol bulunamadı");
@@ -442,7 +442,7 @@ export async function deleteRole(fd: FormData) {
     if (r._count.users) throw new UserError("Bu rolde kullanıcı var; önce kullanıcıları başka role alın");
     await db.role.delete({ where: { id: r.id } });
     await audit(me, "DELETE", "Role", { entityId: r.id, label: r.name });
-    return done("Rol silindi", "/ayarlar/roller");
+    return done("Rol silindi", "/personel/yetkiler");
   });
 }
 
@@ -734,9 +734,9 @@ export async function saveDocCounter(fd: FormData) {
  * yalnız kendisinde olan yetkileri verip alabilir. Değişiklik işlem geçmişine yazılır.
  */
 export async function saveUserPerms(fd: FormData) {
-  const me = await requirePerm("users.manage");
+  const me = await requireSuper();
   return attempt(async () => {
-    const u = await db.user.findUnique({ where: { id: str(fd, "id") }, include: { role: { include: { permissions: true } }, permOverrides: true } });
+    const u = await db.user.findUnique({ where: { id: str(fd, "id") }, include: { role: { include: { permissions: true } }, permOverrides: true, employee: { select: { id: true } } } });
     if (!u) throw new UserError("Kullanıcı bulunamadı");
     if (u.id === me.id) throw new UserError("Kendi yetkilerinizi değiştiremezsiniz; başka bir yönetici değiştirebilir");
     if (u.role.code === "SUPERADMIN") throw new UserError("Süperadmin her yetkiye sahiptir; kişiye özel yetki uygulanmaz");
@@ -764,6 +764,6 @@ export async function saveUserPerms(fd: FormData) {
     ]);
     await audit(me, "UPDATE", "User", { entityId: u.id, label: `${u.name}: kişiye özel yetkiler`, changes: touched.map((k) => ({ field: `perm.${k}`, label: label.get(k) ?? k, before: word(before.get(k)), after: word(after.get(k)) })) });
     await ensureStaffBoxes(u.id);
-    return done(`${u.name} için ${touched.length} yetki değişti`, `/ayarlar/kullanicilar/${u.id}#yetkiler`);
+    return done(`${u.name} için ${touched.length} yetki değişti`, u.employee ? `/personel/${u.employee.id}#yetkiler` : `/ayarlar/kullanicilar/${u.id}`);
   });
 }
