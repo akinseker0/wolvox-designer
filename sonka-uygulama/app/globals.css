@@ -552,21 +552,22 @@ table[data-sort] > thead th[aria-sort="descending"]::after { content: " ▼"; fo
   .ql-main, .ql-nums { grid-template-columns: 1fr 1fr; }
   .ql-main > :first-child { grid-column: 1 / -1; }
 }
-/* Satır formları (fatura, alış faturası, kasa, kiralama ürünleri, hakediş): telefonda her satır alt alta bir kart */
+/* Satır formları (fatura, alış faturası, kasa, kiralama ürünleri, hakediş, fiyat listesi satırları): telefonda her satır alt alta bir kart.
+   Kutusu form= ile satır sonundaki forma bağlı tablolar (fiyat listesi) de sayılır. */
 @media (max-width: 640px) {
-  table.stack, table.stack tbody, table.stack tr, table:has(td form.inline :is(input:not([type=hidden]), select)), table:has(td form.inline :is(input:not([type=hidden]), select)) tbody, table:has(td form.inline :is(input:not([type=hidden]), select)) tr { display: block; width: 100%; }
-  table.stack thead, table:has(td form.inline :is(input:not([type=hidden]), select)) thead { display: none; }
-  table.stack tr, table:has(td form.inline :is(input:not([type=hidden]), select)) tr { border: 1px solid var(--line); border-radius: var(--card-r); padding: 6px 10px; margin-bottom: 10px; background: var(--panel); }
-  table.stack td, table:has(td form.inline :is(input:not([type=hidden]), select)) td { display: block; height: auto; padding: 5px 0; border: 0; text-align: left !important; }
-  table.stack td .actions, table:has(td form.inline :is(input:not([type=hidden]), select)) td .actions { justify-content: flex-start !important; }
-  table.stack td[data-label], table:has(td form.inline :is(input:not([type=hidden]), select)) td[data-label] { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 8px; align-items: center; }
-  table.stack td[data-label]::before, table:has(td form.inline :is(input:not([type=hidden]), select)) td[data-label]::before { content: attr(data-label); font-family: var(--font-body); font-size: 12px; font-weight: 500; color: var(--muted); text-align: left; }
-  table.stack td:empty, table:has(td form.inline :is(input:not([type=hidden]), select)) td:empty { display: none; }
-  table.stack td input:not([type=checkbox]), table.stack td select, table:has(td form.inline :is(input:not([type=hidden]), select)) td input:not([type=checkbox]), table:has(td form.inline :is(input:not([type=hidden]), select)) td select { width: 100% !important; }
+  table.stack, table.stack tbody, table.stack tr, table:is(:has(td form.inline :is(input:not([type=hidden]), select)), :has(td input[form]:not([type=hidden]))), table:is(:has(td form.inline :is(input:not([type=hidden]), select)), :has(td input[form]:not([type=hidden]))) tbody, table:is(:has(td form.inline :is(input:not([type=hidden]), select)), :has(td input[form]:not([type=hidden]))) tr { display: block; width: 100%; }
+  table.stack thead, table:is(:has(td form.inline :is(input:not([type=hidden]), select)), :has(td input[form]:not([type=hidden]))) thead { display: none; }
+  table.stack tr, table:is(:has(td form.inline :is(input:not([type=hidden]), select)), :has(td input[form]:not([type=hidden]))) tr { border: 1px solid var(--line); border-radius: var(--card-r); padding: 6px 10px; margin-bottom: 10px; background: var(--panel); }
+  table.stack td, table:is(:has(td form.inline :is(input:not([type=hidden]), select)), :has(td input[form]:not([type=hidden]))) td { display: block; height: auto; padding: 5px 0; border: 0; text-align: left !important; }
+  table.stack td .actions, table:is(:has(td form.inline :is(input:not([type=hidden]), select)), :has(td input[form]:not([type=hidden]))) td .actions { justify-content: flex-start !important; }
+  table.stack td[data-label], table:is(:has(td form.inline :is(input:not([type=hidden]), select)), :has(td input[form]:not([type=hidden]))) td[data-label] { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 8px; align-items: center; }
+  table.stack td[data-label]::before, table:is(:has(td form.inline :is(input:not([type=hidden]), select)), :has(td input[form]:not([type=hidden]))) td[data-label]::before { content: attr(data-label); font-family: var(--font-body); font-size: 12px; font-weight: 500; color: var(--muted); text-align: left; }
+  table.stack td:empty, table:is(:has(td form.inline :is(input:not([type=hidden]), select)), :has(td input[form]:not([type=hidden]))) td:empty { display: none; }
+  table.stack td input:not([type=checkbox]), table.stack td select, table:is(:has(td form.inline :is(input:not([type=hidden]), select)), :has(td input[form]:not([type=hidden]))) td input:not([type=checkbox]), table:is(:has(td form.inline :is(input:not([type=hidden]), select)), :has(td input[form]:not([type=hidden]))) td select { width: 100% !important; }
   table.stack td .qty { width: 100%; } table.stack td .qty input { flex: 1; width: auto !important; }
-  table:has(td form.inline :is(input:not([type=hidden]), select)) td form.inline { flex-wrap: wrap !important; }
-  table:has(td form.inline :is(input:not([type=hidden]), select)) td form.inline > :is(input:not([type=hidden]):not([type=checkbox]):not([type=radio]), select) { flex: 1 1 100% !important; min-width: 0 !important; }
-  table.stack tbody tr:hover td, table:has(td form.inline :is(input:not([type=hidden]), select)) tbody tr:hover td { background: transparent; }
+  table:is(:has(td form.inline :is(input:not([type=hidden]), select)), :has(td input[form]:not([type=hidden]))) td form.inline { flex-wrap: wrap !important; }
+  table:is(:has(td form.inline :is(input:not([type=hidden]), select)), :has(td input[form]:not([type=hidden]))) td form.inline > :is(input:not([type=hidden]):not([type=checkbox]):not([type=radio]), select) { flex: 1 1 100% !important; min-width: 0 !important; }
+  table.stack tbody tr:hover td, table:is(:has(td form.inline :is(input:not([type=hidden]), select)), :has(td input[form]:not([type=hidden]))) tbody tr:hover td { background: transparent; }
 }
 
 /* ── Renkli temaya özgü: koyu mavi menü, renkli simge kutuları, dolu sayaçlar ── */

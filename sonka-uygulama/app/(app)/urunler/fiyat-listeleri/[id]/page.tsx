@@ -49,11 +49,12 @@ export default async function FiyatListesi({ params, searchParams }: { params: P
                 <tr key={p.id}>
                   <td>{p.name}{p.code ? <div className="small muted">{p.code}</div> : null}</td>
                   <td>{cardPrice(p)}</td>
-                  <td colSpan={3}>
-                    <form action={setPriceListLine} className="inline">
+                  {/* [MÜŞTERİ 2026-12-18] fiyat ve iskonto kutuları kendi başlıklarının altında; form satır sonunda, kutular form= ile bağlı */}
+                  <td><span className="inline"><input form={`ekle-${p.id}`} name="price" type="number" step="0.01" min="0" required defaultValue={x ? String(n(x.price)) : ""} placeholder="Fiyat" style={{ width: 110 }} /><span className="small muted">{cur === "TRY" ? "TL" : cur}</span></span></td>
+                  <td><input form={`ekle-${p.id}`} name="discountPct" type="number" step="0.01" min="0" max="100" defaultValue={x && n(x.discountPct) ? String(n(x.discountPct)) : ""} placeholder="İsk. %" style={{ width: 80 }} /></td>
+                  <td className="c">
+                    <form id={`ekle-${p.id}`} action={setPriceListLine}>
                       <input type="hidden" name="priceListId" value={l.id} /><input type="hidden" name="productId" value={p.id} />
-                      <input name="price" type="number" step="0.01" min="0" required defaultValue={x ? String(n(x.price)) : ""} style={{ width: 110 }} />
-                      <input name="discountPct" type="number" step="0.01" min="0" max="100" defaultValue={x && n(x.discountPct) ? String(n(x.discountPct)) : ""} style={{ width: 80 }} />
                       <button className="sm">{x ? "Güncelle" : "Ekle"}</button>
                     </form>
                   </td>
@@ -70,16 +71,17 @@ export default async function FiyatListesi({ params, searchParams }: { params: P
               <tr key={x.id}>
                 <td>{x.product.name}{x.product.code ? <div className="small muted">{x.product.code}</div> : null}</td>
                 <td>{buy ? cardPrice(x.product) : x.product.salePrice != null ? money(n(x.product.salePrice)) : "—"}</td>
-                <td colSpan={2}>
-                  <form action={setPriceListLine} className="inline">
-                    <input type="hidden" name="priceListId" value={l.id} /><input type="hidden" name="productId" value={x.productId} />
-                    <input name="price" type="number" step="0.01" min="0" required defaultValue={String(n(x.price))} style={{ width: 110 }} />
-                    <span className="small muted">{cur === "TRY" ? "TL" : cur}</span>
-                    <input name="discountPct" type="number" step="0.01" min="0" max="100" defaultValue={n(x.discountPct) ? String(n(x.discountPct)) : ""} style={{ width: 80 }} />
-                    <button className="sm">Kaydet</button>
-                  </form>
+                <td><span className="inline"><input form={`satir-${x.id}`} name="price" type="number" step="0.01" min="0" required defaultValue={String(n(x.price))} placeholder="Fiyat" style={{ width: 110 }} /><span className="small muted">{cur === "TRY" ? "TL" : cur}</span></span></td>
+                <td><input form={`satir-${x.id}`} name="discountPct" type="number" step="0.01" min="0" max="100" defaultValue={n(x.discountPct) ? String(n(x.discountPct)) : ""} placeholder="İsk. %" style={{ width: 80 }} /></td>
+                <td className="c">
+                  <span className="inline" style={{ justifyContent: "center" }}>
+                    <form id={`satir-${x.id}`} action={setPriceListLine}>
+                      <input type="hidden" name="priceListId" value={l.id} /><input type="hidden" name="productId" value={x.productId} />
+                      <button className="sm">Kaydet</button>
+                    </form>
+                    <form action={removePriceListLine}><input type="hidden" name="id" value={x.id} /><Submit className="sm">Çıkar</Submit></form>
+                  </span>
                 </td>
-                <td className="c"><form action={removePriceListLine}><input type="hidden" name="id" value={x.id} /><Submit className="sm">Çıkar</Submit></form></td>
               </tr>
             ))}
           </Table>
