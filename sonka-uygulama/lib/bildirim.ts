@@ -2,7 +2,7 @@ import "server-only";
 import { db } from "./db";
 import { can, type CurrentUser } from "./auth";
 import { d, tl, dayStart, dayEnd } from "./format";
-import { openItems } from "./cari-aging";
+import { openItemsAllCached } from "./cari-aging";
 import { OPEN_STATUSES, isOwn, remaining } from "./cheque";
 import { cardSummaries } from "./cards";
 import { getSetting, setSetting } from "./settings";
@@ -60,7 +60,7 @@ export async function bildirimler(u: CurrentUser): Promise<Bildirim[]> {
   // 2) Bugün vadesi gelen alacak ve borçlar (cari açık kalemler); vadesi geçenler tek satırda
   if (can(u, "cari.view")) {
     jobs.push((async () => {
-      const items = (await openItems(db)).filter((i) => i.due <= end);
+      const items = (await openItemsAllCached(db)).filter((i) => i.due <= end);
       const names = new Map((await db.customer.findMany({ where: { id: { in: [...new Set(items.filter((i) => i.due >= start).map((i) => i.customerId))] } }, select: { id: true, name: true } })).map((c) => [c.id, c.name]));
       for (const yon of ["alacak", "borc"] as const) {
         const mine = items.filter((i) => (yon === "alacak" ? i.open > 0 : i.open < 0));

@@ -34,6 +34,8 @@ export async function saveCompany(fd: FormData) {
   if (emails.some((e) => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e.email))) return fail("E-posta adreslerinden biri geçersiz");
   const mersis = str(fd, "companyMersisNo").replace(/\s+/g, "");
   if (mersis && !/^\d{16}$/.test(mersis)) return fail("MERSİS no 16 haneli rakam olmalı");
+  const ticSicil = str(fd, "companyTradeRegistryNo").replace(/\s+/g, " ").trim();
+  if (ticSicil && !/^[0-9A-Za-zÇĞİÖŞÜçğıöşü./ -]{1,30}$/.test(ticSicil)) return fail("Ticaret sicil no en çok 30 karakter olmalı; rakam, harf, nokta, eğik çizgi ve tire kullanılabilir");
   const addr = readAddress(fd, "co_");
   // Alt bilgi bağlantıları yalnız http(s) adresi olabilir (javascript: gibi adresler engellenir)
   const links = { footerSupportUrl: str(fd, "footerSupportUrl"), footerDeveloperUrl: str(fd, "footerDeveloperUrl") };
@@ -41,7 +43,7 @@ export async function saveCompany(fd: FormData) {
   const next: Record<string, unknown> = {
     companyName: name, companyPhones: phones, companyEmails: emails,
     companyWebsite: str(fd, "companyWebsite"), companyTaxOffice: str(fd, "companyTaxOffice"), companyTaxNumber: str(fd, "companyTaxNumber"),
-    companyMersisNo: mersis, companyTradeRegistryNo: str(fd, "companyTradeRegistryNo"),
+    companyMersisNo: mersis, companyTradeRegistryNo: ticSicil,
     quoteValidDays: Math.max(1, Math.round(num(fd, "quoteValidDays") || 15)), quoteTerms: str(fd, "quoteTerms"),
     quotePaymentTerms: str(fd, "quotePaymentTerms"), quoteDeliveryTerms: str(fd, "quoteDeliveryTerms"), quoteWarrantyTerms: str(fd, "quoteWarrantyTerms"),
     ...links, footerDeveloperName: str(fd, "footerDeveloperName"),

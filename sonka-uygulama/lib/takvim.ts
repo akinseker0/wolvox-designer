@@ -2,7 +2,7 @@ import "server-only";
 import { db } from "./db";
 import { can, type CurrentUser } from "./auth";
 import { tl, isoDate } from "./format";
-import { openItems } from "./cari-aging";
+import { openItemsAllCached } from "./cari-aging";
 import { OPEN_STATUSES, isOwn, remaining } from "./cheque";
 import { cardSummaries } from "./cards";
 import { visibleWhere } from "./wo";
@@ -87,7 +87,7 @@ export async function takvimOlaylari(u: CurrentUser, from: Date, to: Date): Prom
 
   // Alacak ve borç: cari açık kalemlerin vadesi (FIFO ile kapanmamış tutar)
   if (ks.has("alacak")) jobs.push((async () => {
-    const items = (await openItems(db)).filter((i) => i.due >= from && i.due < to);
+    const items = (await openItemsAllCached(db)).filter((i) => i.due >= from && i.due < to);
     const names = new Map((await db.customer.findMany({ where: { id: { in: [...new Set(items.map((i) => i.customerId))] } }, select: { id: true, name: true } })).map((c) => [c.id, c.name]));
     for (const i of items.slice(0, MAX)) {
       const alacak = i.open > 0;

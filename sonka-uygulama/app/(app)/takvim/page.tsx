@@ -19,7 +19,7 @@ export default async function Takvim({ searchParams }: { searchParams: Promise<{
   const sp = await searchParams;
   const view: View = sp.g === "hafta" || sp.g === "gun" ? sp.g : "ay";
   const today = isoDate(new Date());
-  const t = /^\d{4}-\d{2}-\d{2}$/.test(sp.t ?? "") && !Number.isNaN(Date.parse(sp.t!)) ? sp.t! : today;
+  const t = /^\d{4}-\d{2}-\d{2}$/.test(sp.t ?? "") && !Number.isNaN(Date.parse(sp.t!)) && new Date(`${sp.t}T00:00:00Z`).toISOString().slice(0, 10) === sp.t ? sp.t! : today;
 
   let first: string, last: string, prev: string, next: string; // gösterilen günler [first, last]
   if (view === "ay") {
