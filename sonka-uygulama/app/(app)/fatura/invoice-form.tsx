@@ -4,6 +4,7 @@ import { DiscInput, discFix } from "@/components/disc-input";
 import { invCalc, fracText, type InvLine } from "@/lib/invoiceCalc";
 import type { TaxDefs } from "@/lib/taxCodes";
 import { isLinkedSource } from "@/lib/linked-source";
+import { PAY_METHODS, PAY_DATE_REQUIRED, EARSIV_ELEKTRONIK, INTERNET_IBARE, type SaleInfo } from "@/lib/saleInfo";
 
 type Line = InvLine & { unit?: string | null };
 type P = { id: string; name: string; price: number; vatRate: number; exemptionCode?: string | null; withholdingCode?: string | null; trackMode?: string | null; unit2?: string | null; unit2Factor?: number | null };
@@ -12,9 +13,9 @@ export type ExportInit = { incoterm?: string; transport?: string; country?: stri
 export type InvoiceInit = {
   id?: string; customerId?: string | null; buyerName: string; buyerTaxNo: string; buyerTaxOffice: string; buyerAddress: string; type: string; warehouseId?: string | null; workOrderIds: string[]; lines: Line[];
   refInvoiceId?: string | null; refInvoiceNo?: string | null; refInvoiceDate?: string | null; dueDate?: string | null; installmentCount?: number; installmentMonths?: number; note?: string | null;
-  currency?: string; fxRate?: number | null; discountPct?: number | null; discountAmount?: number | null; projectId?: string | null; costCenterId?: string | null; counterId?: string | null; exportInfo?: ExportInit | null;
+  currency?: string; fxRate?: number | null; discountPct?: number | null; discountAmount?: number | null; projectId?: string | null; costCenterId?: string | null; counterId?: string | null; exportInfo?: ExportInit | null; saleInfo?: SaleInfo | null;
 };
-export type InvoiceFormRefs = { defs: TaxDefs; rates: Record<string, number>; currencies: string[]; counters: { id: string; name: string; docType: string }[]; projects: Opt[]; costCenters: Opt[] };
+export type InvoiceFormRefs = { defs: TaxDefs; rates: Record<string, number>; currencies: string[]; counters: { id: string; name: string; docType: string }[]; projects: Opt[]; costCenters: Opt[]; website?: string };
 
 const TYPES: [string, string][] = [["SATIS", "Satış"], ["IADE", "İade"], ["ISTISNA", "İstisna"], ["TEVKIFAT", "Tevkifat"], ["IHRAC_KAYITLI", "İhraç kayıtlı"], ["IHRACAT", "İhracat"]];
 const ZERO_DEFAULT: Record<string, string> = { IHRAC_KAYITLI: "701", IHRACAT: "301" };
@@ -37,6 +38,11 @@ export function InvoiceForm({ action, init, products, warehouses, refs, issue }:
   const [fxRate, setFxRate] = useState<string>(init.fxRate ? String(init.fxRate) : "");
   const [discPct, setDiscPct] = useState<string>(init.discountPct ? String(init.discountPct) : "");
   const [discAmt, setDiscAmt] = useState<string>(init.discountAmount ? String(init.discountAmount) : "");
+  // [GİB] e-Arşiv gönderim şekli ve internet satışı (lib/saleInfo.ts); normal faturada boş kalır
+  const si = init.saleInfo ?? null;
+  const [internet, setInternet] = useState(!!si?.internet);
+  const [sendMethod, setSendMethod] = useState<string>(si?.send ?? "");
+  const [payMethod, setPayMethod] = useState(si?.internet?.payMethod ?? "");
   const fromSource = lines.some((l) => isLinkedSource(l.source));
   const set = (i: number, patch: Partial<Line>) => setLines((r) => r.map((x, k) => (k === i ? fix({ ...x, ...patch }) : x)));
   // [MÜŞTERİ 7a.12] ürünün ikinci birimi; miktar elle değişince ikinci birim miktarı tutmazsa silinir
@@ -113,6 +119,29 @@ export function InvoiceForm({ action, init, products, warehouses, refs, issue }:
               <label className="f">Alıcı ülkesi *<input name="country" defaultValue={ex.country ?? ""} required /></label>
               <label className="f">Alıcının yurt dışı vergi no<input name="buyerTaxId" defaultValue={ex.buyerTaxId ?? ""} /></label>
               <p className="small muted wide">İhracat e-Faturası alıcıya değil Ticaret Bakanlığı'na gider; satırlarda GTİP ve istisna kodu olmalı.</p>
+            </>
+          ) : null}
+          {type !== "IHRACAT" ? (
+            <>
+              <label className="f">e-Arşiv gönderim şekli
+                {internet ? <><input type="hidden" name="sendMethod" value="ELEKTRONIK" /><select value="ELEKTRONIK" disabled aria-label="e-Arşiv gönderim şekli"><option value="ELEKTRONIK">Elektronik (e-posta)</option></select></>
+                  : <select name="sendMethod" value={sendMethod} onChange={(e) => setSendMethod(e.target.value)}><option value="">Belirtilmedi</option><option value="KAGIT">Kâğıt</option><option value="ELEKTRONIK">Elektronik (e-posta)</option></select>}
+              </label>
+              {type !== "IADE" ? <label className="chk" style={{ alignSelf: "end" }}><input type="checkbox" name="internetSale" value="1" checked={internet} onChange={(e) => setInternet(e.target.checked)} /> İnternet satışı</label> : null}
+              {internet || sendMethod === "ELEKTRONIK" ? <p className="small muted wide">Alıcı e-Fatura kullanıcısı değilse (e-Arşiv) faturaya “{EARSIV_ELEKTRONIK}” yazılır. Fatura alıcının e-posta adresine gider; müşteri kartında e-posta olmalı.</p> : null}
+              {internet && type !== "IADE" ? (
+                <>
+                  <p className="small muted wide">İnternet satışında GİB'in istediği bilgiler (509 sıra no.lu VUK Genel Tebliği); faturaya “{INTERNET_IBARE}” ve iade bölümü yazılır.</p>
+                  <label className="f">Satışın yapıldığı web adresi *<input name="isWeb" defaultValue={si?.internet?.web ?? refs.website ?? ""} placeholder="www.ornek.com" required /></label>
+                  <label className="f">Ödeme şekli *<select name="isPayMethod" value={payMethod} onChange={(e) => setPayMethod(e.target.value)} required><option value="">Seçin</option>{PAY_METHODS.map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+                  {payMethod === "DIGER" ? <label className="f">Nasıl ödendi *<input name="isPayOther" defaultValue={si?.internet?.payOther ?? ""} required /></label> : null}
+                  <label className="f">Ödeme aracısı{payMethod === "ODEMEARACISI" ? " *" : ""}<input name="isPayAgent" defaultValue={si?.internet?.payAgent ?? ""} placeholder="Pazar yeri ya da ödeme platformu" required={payMethod === "ODEMEARACISI"} /></label>
+                  <label className="f">Ödeme tarihi{PAY_DATE_REQUIRED.includes(payMethod) ? " *" : ""}<input type="date" name="isPayDate" defaultValue={si?.internet?.payDate ?? ""} required={PAY_DATE_REQUIRED.includes(payMethod)} /></label>
+                  <label className="f">Gönderim / hizmet tarihi *<input type="date" name="isShipDate" defaultValue={si?.internet?.shipDate ?? ""} required /></label>
+                  <label className="f">Gönderiyi taşıyan (kargo firması){hasProduct ? " *" : ""}<input name="isCarrierName" defaultValue={si?.internet?.carrierName ?? ""} placeholder="Kendiniz teslim ettiyseniz firmanız" required={hasProduct} /></label>
+                  <label className="f">Taşıyanın vergi no / TC kimlik no{hasProduct ? " *" : ""}<input name="isCarrierTaxNo" defaultValue={si?.internet?.carrierTaxNo ?? ""} inputMode="numeric" required={hasProduct} /></label>
+                </>
+              ) : null}
             </>
           ) : null}
         </div>

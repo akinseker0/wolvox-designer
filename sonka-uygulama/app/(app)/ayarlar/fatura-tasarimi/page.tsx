@@ -5,18 +5,21 @@ import { invoiceLookFull } from "@/lib/bank";
 import { DESIGN_COLS, DESIGN_FIELDS, DESIGN_LOGO, DESIGN_LOGO_SIZE, DESIGN_SIZES, DESIGN_TEMPLATES } from "@/lib/invoiceDesign";
 import { PageHead, Card } from "@/components/ui";
 import { Submit } from "@/components/client";
-import { saveInvoiceDesign } from "@/app/actions/invoices";
+import { saveInvoiceDesign, saveCustomXslt } from "@/app/actions/invoices";
+import { customXslt } from "@/lib/einvoice/xsltData";
 import { PreviewFrame } from "./preview";
+import { XsltEditor } from "./xslt-editor";
 
 export const metadata = { title: "Fatura tasarımı" };
 
 /** Müşteri isteği 6a.5 ve 6a.6: fatura çıktısını uygulamadan tasarlama. Sağdaki önizleme kaydetmeden yenilenir. */
 export default async function FaturaTasarimi() {
   await requirePerm("settings.general");
-  const [look, banks, hasInvoice] = await Promise.all([
+  const [look, banks, hasInvoice, custom] = await Promise.all([
     invoiceLookFull(),
     db.bankAccount.findMany({ where: { kind: { not: "KREDI_KARTI" }, iban: { not: null }, closedAt: null }, orderBy: { name: "asc" }, select: { id: true, name: true, currency: true } }),
     db.invoice.count({ where: { direction: "GIDEN" } }),
+    customXslt(),
   ]);
   const opts = (o: Record<string, string>) => Object.entries(o).map(([k, v]) => <option key={k} value={k}>{v}</option>);
   return (
@@ -52,7 +55,8 @@ export default async function FaturaTasarimi() {
                 şablon olarak yükleyin ya da kutuyu işaretleyin (fatura, tasarımla birlikte UBL olarak gönderilir). Entegratörle denenmedi; ilk faturayı test ortamında kesin.
               </span>
               <span className="small" style={{ display: "block", marginTop: 4 }}>
-                <Link href="/ayarlar/fatura-tasarimi/xslt">Kayıtlı tasarımın XSLT dosyasını indir</Link> · <a href="/ayarlar/fatura-tasarimi/ubl" target="_blank" rel="noreferrer">Örnek e-Faturayı bu şablonla aç</a>
+                <a href="/ayarlar/fatura-tasarimi/xslt?indir=1">XSLT dosyasını indir</a> · <a href="#xslt-kod">XSLT kod ekranı ve önizleme</a>
+                {custom ? <span className="muted" style={{ display: "block" }}>Kod ekranında kaydedilmiş bir XSLT var: e-Fatura / e-Arşiv görünümü o koddan çıkar, buradaki ayarlar yalnız PDF'i ve yazdırma görünümünü değiştirir.</span> : null}
               </span>
             </fieldset>
             <div className="actions wide"><Submit className="primary">Kaydet</Submit> <Link href="/ayarlar/fatura-tanimlari" className="btn">Fatura tanımları</Link></div>
@@ -60,6 +64,16 @@ export default async function FaturaTasarimi() {
         </Card>
         <Card title="Önizleme">
           <PreviewFrame form="tasarim" base="/ayarlar/fatura-tasarimi/onizleme" />
+        </Card>
+      </div>
+      <div id="xslt-kod" style={{ marginTop: 16 }}>
+        <Card title="XSLT kod ekranı (e-Fatura / e-Arşiv görünümü)">
+          <p className="small muted" style={{ marginTop: 0 }}>
+            Alıcının gördüğü e-Fatura / e-Arşiv görünümünü buradan kodla değiştirebilirsiniz. Önizleme, yazdıkça örnek faturaya uygulanır (kaydetmeden).
+            Satıcı bilgisi Ayarlar &gt; Genel&apos;den gelir. Karekod, ETTN, fatura no, tarih, taraflar, satırlar, KDV, ödenecek tutar ve notlar kalmalı; eksikse uyarı çıkar.
+            Başka dosya ya da adres okuyan yapılar (document(), xsl:include, DOCTYPE) kullanılamaz.
+          </p>
+          <XsltEditor key={custom ? custom.length : 0} saved={custom} action={saveCustomXslt} />
         </Card>
       </div>
     </>

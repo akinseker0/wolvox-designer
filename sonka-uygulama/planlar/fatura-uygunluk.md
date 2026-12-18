@@ -31,11 +31,19 @@ Bu çalışma ortamından mevzuat.gov.tr, gib.gov.tr ve ebelge.gib.gov.tr açıl
 | Ticaret sicil no | TTK 39/2 | **Eklendi** (seçmeli; TICARETSICILNO). Şema kodu doğrulanmadı |
 | İnternet sitesi | TTK 39/2 (yalnız bağımsız denetime tabi sermaye şirketleri) | Var (girildiyse) |
 | e-Arşiv: "e-Arşiv Fatura" başlığı | — | Var; GİB logosu zorunluluğu okunan kaynaklarda bulunamadı (doğrulanmadı) |
-| e-Arşiv: "e-Arşiv izni kapsamında elektronik ortamda iletilmiştir" | e-Arşiv Başvuru Kılavuzu §5.1.3–5.1.4 | Yok; gönderim şekli bilgisi UBL'de yok (doğrulanmadı) |
-| e-Arşiv internet satışı: web adresi, ödeme şekli/tarihi, gönderim tarihi, taşıyıcı | 509 IV.2.4.5 | Yok; firma internetten satış yapmıyorsa gerekmez |
+| e-Arşiv: "e-Arşiv izni kapsamında elektronik ortamda iletilmiştir" | e-Arşiv Başvuru Kılavuzu §5.1.3–5.1.4 | **Eklendi**: faturada "e-Arşiv gönderim şekli" (Kâğıt / Elektronik) seçilir; e-Arşiv ve Elektronik ise UBL notuna, PDF altına ve şablona yazılır. Gönderim şeklinin UBL'deki entegratör alanı doğrulanmadı (EDM'de yalnız not) |
+| e-Arşiv: düzenleme saati (saat:dakika) | e-Arşiv Başvuru Kılavuzu §5.1.3 | **Eklendi**: e-Arşivde tarih yanında saat:dakika (PDF ve şablon) |
+| e-Arşiv internet satışı: web adresi, ödeme şekli/tarihi, gönderim tarihi, taşıyıcı, "Bu satış internet üzerinden yapılmıştır." ibaresi, iade bölümü | 509 IV.2.4.5; Elektronik Arşiv Kılavuzu 3.3.2.13; Başvuru Kılavuzu §5.1.4 | **Eklendi (seçmeli)**: faturada "İnternet satışı" kutusu; işaretlenmezse fatura eskisi gibi. İşaretlenince alanlar zorunlu, ibare ve iade bölümü PDF'e ve şablona yazılır. UBL'de: ibare ve özet not (cbc:Note), web adresi satıcının WebsiteURI'si, taşıyan ve gönderim tarihi cac:Delivery (CarrierParty, ActualDespatchDate), ödeme cac:PaymentMeans (kod 48/42/10/ZZZ, ödeme tarihi). Bu eşleme ve kodlar entegratörle doğrulanmadı; EDM başlığında INTERNETSALES işaretlenir |
 | UBL-TR şema / şematron | GİB paketi | Denenmedi (paket indirilemedi) |
 
+## XSLT kod ekranı (2026-12-18)
+- Ayarlar > Fatura tasarımı altında: şablonu kodla değiştirme, yanında örnek faturaya uygulanmış önizleme (e-Arşiv, internet satışı, e-Fatura örnekleri; satıcı Ayarlar > Genel'den).
+- Kaydedilen kod, tasarım ayarlarından üretilen şablonun yerine geçer (indirilen dosya ve "faturaya göm" seçeneği bu kodu kullanır). "Varsayılana dön" kaydı siler.
+- Karekod, ETTN, fatura no, tarih, taraflar, satırlar, KDV, ödenecek tutar ve notlar şablonda yoksa uyarı verir (kayıt engellenmez). Varsayılan şablonda hepsi var.
+
 ## Eklenenlerin yeri
+- İnternet satışı / gönderim şekli: `lib/saleInfo.ts` (alanlar, ibareler, kaynak notları), `lib/invoiceRead.ts` readSaleInfo (denetim), `app/(app)/fatura/invoice-form.tsx`, `lib/einvoice/build.ts` saleNotes, `lib/einvoice/ubl.ts` internetDelivery / internetPayment, `lib/einvoice/xslt.ts`, `lib/invoiceView.ts`.
+- XSLT kod ekranı: `app/(app)/ayarlar/fatura-tasarimi/xslt-editor.tsx`, denetim `lib/einvoice/xsltCheck.ts`, önizleme motoru `lib/einvoice/xsltEngine.ts`.
 - MERSİS / sicil no: `app/(app)/ayarlar/genel`, `lib/company.ts`, `lib/einvoice/manager.ts` (companyParty), `lib/einvoice/ubl.ts`, `lib/quoteData.ts` (PDF'ler).
 - İrsaliye: `lib/waybill-core.ts` despatchRefs (fatura satırının "WB:" kaynağı), `lib/einvoice/manager.ts` outFor, `lib/invoiceView.ts`.
 - Karekod: `lib/einvoice/xslt.ts`; betik `lib/einvoice/qrcodeJs.ts`, `scripts/karekod-paket.mjs` ile mevcut qrcode paketinden üretilir.

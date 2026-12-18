@@ -29,7 +29,7 @@ export async function invoicePdf(inv: InvoiceLike, override?: { look: InvoiceLoo
   const spec: PdfSpec = {
     title: v.title, banner: v.banner, company: v.company, meta: v.meta, toLabel: "Sayın", to: v.to,
     cols: v.cols.map(({ h, w, align }) => ({ h, w, align })), rows: v.rows, totals: v.totals,
-    notes: v.notes, notesLabel: "Not", banks: v.banks, banksLabel: "Ödeme", footer: v.footer, accent: v.look.accent,
+    notes: v.notes, notesLabel: "Not", sections: v.sections, banks: v.banks, banksLabel: "Ödeme", footer: v.footer, accent: v.look.accent,
     template: v.template, scale: v.scale, logoPos: v.look.logo === "sag" ? "sag" : "sol", logoBox: v.logoBox,
     headerNote: v.headerNote, words: v.words, signatures: v.signatures,
   };

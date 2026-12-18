@@ -999,3 +999,20 @@ Müşteri geri bildirimi: fiyatın yanındaki ikinci kutunun iskonto olduğu anl
 - Eklenen: Sonka XSLT şablonunda GİB karekodu (Karekod Standardı Kılavuzu v1.0 anahtarları); qrcode paketinin tarayıcı sürümü şablona gömülür (scripts/karekod-paket.mjs).
 - Yapılamayan: UBL-TR şema/şematron doğrulaması (GİB sitesi bu ortamdan açılmadı).
 - Test: birim (irsaliye listesi, UBL sırası, MERSİS), şablon lxml ile uygulanıp tarayıcıda karekod matrisi sunucudaki qrcode ile birebir; demoda ayar kaydı, hatalı MERSİS reddi, fatura PDF'i ve yazdırma sayfası; fatura kesme 15/15; typecheck.
+
+## İnternet satışı ve e-Arşiv ibareleri (2026-12-18)
+- Müşteri internetten satış yapıp yapmadığını bilmiyor; "iki şekilde de" istendi. Satış faturasında **İnternet satışı** kutusu (iade faturasında yok, ihracatta yok). İşaretlenmezse fatura eskisi gibi.
+- İşaretlenince zorunlu: satışın yapıldığı web adresi, ödeme şekli (kart, EFT/havale, kapıda, ödeme aracısı, diğer), kart / havale / aracıda ödeme tarihi, gönderim / ifa tarihi; malda taşıyanın adı ve VKN/TCKN. Faturaya "Bu satış internet üzerinden yapılmıştır." ibaresi, bu bilgiler ve **İade bölümü** yazılır (PDF, yazdırma, XSLT şablonu, UBL notu). Kaynak: 509 VUK Tebliği IV.2.4.5, GİB Elektronik Arşiv Kılavuzu 3.3.2.13, e-Arşiv Başvuru Kılavuzu §5.1.
+- **e-Arşiv gönderim şekli** (Belirtilmedi / Kâğıt / Elektronik): e-Arşiv faturada Elektronik seçilince "e-Arşiv izni kapsamında elektronik ortamda iletilmiştir." yazısı eklenir. e-Arşivde tarih yanında saat:dakika yazılır.
+- Şema: `Invoice.saleInfo` (JSONB, ekleme; `prisma/sql/0039_internet-satisi.sql`).
+- **Doğrulanmadı:** UBL'deki alan eşlemesi (Delivery/CarrierParty, PaymentMeans kodları) ve EDM / BirFatura'nın internet satışı alanlarını nasıl beklediği; entegratör testinde bakılmalı.
+- **Denendi (demo, tarayıcı):** alanların açılıp kapanması, sunucu denetimleri (web adresi, ödeme tarihi, taşıyan vergi no), taslak kaydı ve yeniden açma, deneme kesimi, PDF'te ibare / iade bölümü / e-Arşiv yazısı / saat, normal faturanın değişmemesi; birim testinde UBL öğe sırası ve normal faturanın birebir aynı kalması.
+
+## Fatura tasarımı: XSLT kod ekranı ve önizleme (2026-12-18)
+- Ayarlar > Fatura tasarımı > **XSLT kod ekranı** (yalnız Genel ayar yetkisi): solda şablon kodu, sağda yazdıkça örnek faturaya uygulanan önizleme (e-Arşiv, internet satışı, e-Fatura örneği). Kaydet, İndir, Varsayılanı yükle (düzenleyiciye), Varsayılana dön (kaydı siler). XML hatası satır numarasıyla gösterilir ("Satıra git"); hata varken kaydedilmez. Eksik zorunlu alan (karekod, ETTN, no, tarih, taraflar, satırlar, KDV, ödenecek, notlar) uyarı verir.
+- Kaydedilen kod tasarım ayarlarından üretilen şablonun yerine geçer: indirilen dosya ve "faturaya göm" bunu kullanır; görünüm ayarları o zaman yalnız PDF'i değiştirir.
+- Önizleme motoru: Chrome ve Chromium tabanlı tarayıcılar (Edge, Opera) yerleşik XSLT'yi kaldırdığı için her tarayıcıda **xslt-polyfill** (npm 1.0.38, sabit sürüm; BSD-3-Clause; libxslt'in WebAssembly derlemesi) kullanılır. Eski "Örnek e-Faturayı bu şablonla aç" bağlantısı kaldırıldı (Chrome'da "desteklemiyor" diyordu).
+- Güvenlik: kod güvenilmeyen girdi sayılır. DOCTYPE/ENTITY, xsl:import/include, document(), unparsed-text, result-document ve uzantı betikleri hem tarayıcıda hem sunucuda reddedilir (`lib/einvoice/xsltCheck.ts`). Motor ayrı çerçevede kendi CSP'siyle (ağ yok, yalnız WebAssembly izni) çalışır; çıktı sandbox'lı iç çerçevede (ayrı köken) ve ağsız CSP ile çizilir. Demoda denendi: çıktıdaki betik çereze, üst sayfaya ve ağa ulaşamadı; karekod betiği çalıştı.
+- Örnek görünümdeki satıcı artık Ayarlar > Genel'den (önceden eksik bilgi varsa "Firma adı / 1111111111" yazıyordu); eksik alanlar "-" olur ve örnekte not olarak listelenir.
+- **Denendi:** Chromium (Chrome, Edge ve Opera aynı motor). **Doğrulanmadı:** Firefox ve Safari (bu ortamda yok); aynı WebAssembly motoru ve standart tarayıcı işlevleri kullanıldığı için çalışması beklenir, Firefox 102 / Safari 16 ve sonrası gerekir.
+

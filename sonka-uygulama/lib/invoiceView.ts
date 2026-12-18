@@ -5,13 +5,14 @@ import { n } from "./format";
 import { asLines, invTotals, discOf, INVOICE_KIND, INVOICE_TYPE } from "./invoice";
 import { companyInfo } from "./quoteData";
 import { despatchRefs } from "./waybill-core";
+import { asSaleInfo, internetRows, EARSIV_ELEKTRONIK, INTERNET_IBARE, RETURN_SECTION } from "./saleInfo";
 import { invoiceBankLines, invoiceLookFull } from "./bank";
 import { DESIGN_TEMPLATES, FONT_SCALE, LOGO_BOX, tutarYaziyla, type InvoiceLookFull } from "./invoiceDesign";
 
 // Faturanın çıktı modeli: PDF (lib/pdfDocs) ve yazdırma sayfası (app/fatura-pdf/[id]) aynı modelden çizilir,
 // böylece Ayarlar > Fatura tasarımı ikisine de aynı uygulanır. Resmi e-Fatura / e-Arşiv görünümü entegratörün (ya da gömülen XSLT'nin).
 
-export type InvoiceLike = Pick<Invoice, "kind" | "type" | "status" | "environment" | "invoiceNo" | "docNo" | "uuid" | "issuedAt" | "createdAt" | "dueDate" | "currency" | "fxRate" | "buyerName" | "buyerAddress" | "buyerTaxNo" | "buyerTaxOffice" | "note" | "lines" | "discountPct" | "discountAmount" | "refInvoiceNo" | "refInvoiceDate">;
+export type InvoiceLike = Pick<Invoice, "kind" | "type" | "status" | "environment" | "invoiceNo" | "docNo" | "uuid" | "issuedAt" | "createdAt" | "dueDate" | "currency" | "fxRate" | "buyerName" | "buyerAddress" | "buyerTaxNo" | "buyerTaxOffice" | "note" | "lines" | "discountPct" | "discountAmount" | "refInvoiceNo" | "refInvoiceDate" | "saleInfo">;
 
 export type ViewCol = { key: string; h: string; w: number; align?: "left" | "right" };
 export type InvoiceView = {
@@ -31,6 +32,8 @@ export type InvoiceView = {
   words: string | null;
   notes: string | null;
   banks: string[];
+  /** notlardan sonra başlıklı bölümler (internet satışı bilgisi, iade bölümü) */
+  sections: { label: string; text: string }[];
   footer: string;
   signatures: string[];
 };
@@ -79,7 +82,9 @@ export async function invoiceView(inv: InvoiceLike, override?: { look: InvoiceLo
 
   const meta: [string, string][] = [["Fatura no", inv.invoiceNo ?? "—"]];
   if (f.belgeNo && inv.docNo) meta.push(["Belge no", inv.docNo]);
-  meta.push(["Tarih", day(inv.issuedAt ?? inv.createdAt)]);
+  // e-Arşiv Başvuru Kılavuzu 5.1.3: e-Arşiv faturada saat ve dakika da yazılır
+  const hm = inv.kind === "EARSIV" && inv.issuedAt ? ` ${inv.issuedAt.toLocaleTimeString("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit" })}` : "";
+  meta.push(["Tarih", day(inv.issuedAt ?? inv.createdAt) + hm]);
   if (f.vade && inv.dueDate) meta.push(["Son ödeme", day(inv.dueDate)]);
   if (f.tip) meta.push(["Tip", INVOICE_TYPE[inv.type] ?? inv.type]);
   if (inv.type === "IADE" && inv.refInvoiceNo) meta.push(["İade edilen fatura", `${inv.refInvoiceNo}${inv.refInvoiceDate ? ` · ${day(inv.refInvoiceDate)}` : ""}`]);
@@ -87,6 +92,15 @@ export async function invoiceView(inv: InvoiceLike, override?: { look: InvoiceLo
   // VUK md. 230/5: irsaliyeden kesilen faturada irsaliye no ve sevk tarihi
   for (const d of await despatchRefs(db, lines)) meta.push(["İrsaliye", `${d.id} · ${day(d.date)}`]);
   if (f.ettn && inv.uuid) meta.push(["ETTN", inv.uuid]);
+
+  // [GİB] internet satışı (509 Tebliğ IV.2.4.5) ve iade bölümü (e-Arşiv Başvuru Kılavuzu 5.1.4); elektronik iletilen e-Arşivde ibare
+  const si = asSaleInfo(inv.saleInfo);
+  const sections: { label: string; text: string }[] = [];
+  if (si?.internet && inv.type !== "IHRACAT") {
+    sections.push({ label: "İnternet satışı", text: [INTERNET_IBARE, ...internetRows(si.internet).map(([k, v]) => `${k}: ${v}`)].join("\n") });
+    sections.push({ label: "İade bölümü", text: RETURN_SECTION });
+  }
+  const eArsivLine = inv.kind === "EARSIV" && si?.send === "ELEKTRONIK" ? EARSIV_ELEKTRONIK : null;
 
   const totals: [string, string, boolean?][] = [["Ara toplam", m(t.subtotal)]];
   if (t.discount) totals.push(["Genel iskonto", "−" + m(t.discount)]);
@@ -112,7 +126,8 @@ export async function invoiceView(inv: InvoiceLike, override?: { look: InvoiceLo
     words: f.yaziyla ? tutarYaziyla(t.withholding ? t.payable : t.total, cur) : null,
     notes: f.not ? inv.note : null,
     banks,
-    footer: look.footer || DEFAULT_FOOTER,
+    sections,
+    footer: [eArsivLine, look.footer || DEFAULT_FOOTER].filter(Boolean).join("\n"),
     signatures: f.imza ? ["Teslim eden", "Teslim alan"] : [],
   };
 }
@@ -130,6 +145,6 @@ export function sampleInvoice(currency = "TRY"): InvoiceLike {
       { name: "Yedek filtre seti", quantity: 2, unit: "Set", unitPrice: 750, vatRate: 20, discountPct: 0 },
       { name: "Kurulum hizmeti", quantity: 1, unit: "Saat", unitPrice: 600, vatRate: 20, discountPct: 0 },
     ] as never,
-    discountPct: null, discountAmount: null, refInvoiceNo: null, refInvoiceDate: null,
+    discountPct: null, discountAmount: null, refInvoiceNo: null, refInvoiceDate: null, saleInfo: null,
   };
 }

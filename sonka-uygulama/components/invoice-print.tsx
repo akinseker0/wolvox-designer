@@ -39,9 +39,10 @@ export function InvoicePrint({ v }: { v: InvoiceView }) {
       </div>
       {v.words ? <div className="qpdf-words">{v.words}</div> : null}
       {v.notes ? <section className="qpdf-notes"><div className="qpdf-label">Not</div>{v.notes}</section> : null}
+      {v.sections.map((x) => <section key={x.label} className="qpdf-notes"><div className="qpdf-label">{x.label}</div>{x.text}</section>)}
       {v.banks.length ? <section className="qpdf-notes"><div className="qpdf-label">Ödeme</div>{v.banks.join("\n")}</section> : null}
       {v.signatures.length ? <div className="qpdf-sign">{v.signatures.map((x) => <div key={x}><b>{x}</b><span>Ad soyad / imza</span></div>)}</div> : null}
-      <p className="qpdf-desc" style={{ marginTop: 18, textAlign: "center" }}>{v.footer}</p>
+      <p className="qpdf-desc" style={{ marginTop: 18, textAlign: "center", whiteSpace: "pre-line" }}>{v.footer}</p>
       <style>{`
         .qpdf-test { text-align: center; font-weight: 700; color: #c0392b; border: 2px dashed #c0392b; padding: 4px; margin-bottom: 12px; letter-spacing: 1px; }
         body { background: #f2f2f2; }

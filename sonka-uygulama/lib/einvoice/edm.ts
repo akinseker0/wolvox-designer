@@ -107,7 +107,7 @@ export class EdmProvider implements EInvoiceProvider {
     const head = `<HEADER><SENDER>${esc(this.cfg.companyVkn)}</SENDER><RECEIVER>${esc(inv.customer.vknTckn)}</RECEIVER>`
       + (this.cfg.senderAlias ? `<FROM>${esc(this.cfg.senderAlias)}</FROM>` : "")
       + (!earsiv ? `<TO>${esc(inv.receiverAlias!)}</TO>` : "")
-      + `<INTERNETSALES>false</INTERNETSALES><EARCHIVE>${earsiv}</EARCHIVE><EARCHIVE_REPORT_SENDDATE>0001-01-01</EARCHIVE_REPORT_SENDDATE><CANCEL_EARCHIVE_REPORT_SENDDATE>0001-01-01</CANCEL_EARCHIVE_REPORT_SENDDATE></HEADER>`;
+      + `<INTERNETSALES>${!!inv.internet}</INTERNETSALES><EARCHIVE>${earsiv}</EARCHIVE><EARCHIVE_REPORT_SENDDATE>0001-01-01</EARCHIVE_REPORT_SENDDATE><CANCEL_EARCHIVE_REPORT_SENDDATE>0001-01-01</CANCEL_EARCHIVE_REPORT_SENDDATE></HEADER>`;
     const receiver = earsiv ? "" : `<RECEIVER xmlns="" vkn="${esc(inv.customer.vknTckn)}" alias="${esc(inv.receiverAlias!)}"/>`;
     const xml = await this.call("SendInvoice", `${receiver}<INVOICE xmlns="" TRXID="0" UUID="${esc(inv.uuid)}"${inv.id ? ` ID="${esc(inv.id)}"` : ""}>${head}<CONTENT>${content}</CONTENT></INVOICE>`, 60_000);
     const b = blocks(xml, "INVOICE")[0];
