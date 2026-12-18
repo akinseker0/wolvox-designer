@@ -12,6 +12,7 @@ import { cariDocNo, ensureCounters, takeDocNo } from "../lib/doc-counter";
 import { backfillInvoiceLines, writeInvoiceLines } from "../lib/invoice-lines";
 import { syncCari } from "../lib/cari-core";
 import { quoteCalc } from "../lib/quoteCalc";
+import { invCalc } from "../lib/invoiceCalc";
 import { postPurchaseCore } from "../lib/purchase";
 import { backfillPurchaseCosts } from "../lib/stock-cost";
 import { cancelProductionCore, planProduction, postProductionCore } from "../lib/production";
@@ -42,6 +43,7 @@ async function main() {
   await cekSenet();
   await cariEk();
   await fiyatListeleri();
+  await satisFaturalari();
 }
 
 /** Temel demo: müşteriler, ürünler, stok, iş emirleri, satışlar, tahsilatlar, teklifler, bakım. İş emri varsa atlanır. */
@@ -713,4 +715,112 @@ async function fiyatListeleri() {
     eklenen++;
   }
   console.log(eklenen ? `Fiyat listesi örnekleri: ${eklenen} liste eklendi` : "Fiyat listesi örnekleri zaten var, atlandı");
+}
+
+/**
+ * Satış faturası örnekleri: tahsilat ve vade durumları farklı, stoklu ürün satırlı kesilmiş faturalar.
+ * Hepsi uygulamadaki deneme kesimi gibidir (TST numarası, e-Arşiv, test ortamı, entegratöre gitmez, resmi değil).
+ * Uygulamanın "Faturayı kes" adımıyla aynı izi bırakır: belge no satış sayacından, ürün satırları merkez depodan stok
+ * çıkışı (Invoice hareketi), cariye borç (syncCari); tahsilatlar cari tahsilat gibi kasa / banka hareketiyle yazılır.
+ *   1. Örnek Kafe: kurumsal fiyat listesinden, havaleyle tamamı tahsil edildi
+ *   2. Burak Çelik: kısmen nakit tahsil edildi, kalanının vadesi gelmedi
+ *   3. Emre Aydın: hiç tahsil edilmedi, vadesi geçti
+ *   4. Deniz Öztürk: yeni kesildi, vadesi gelmedi
+ *   5. Saflık Yedek Parça: bayi EUR listesinden euro fatura, vadesi gelmedi
+ *   6. Kaan Polat: 3 taksitli, ilk taksit tahsil edildi (vadesi geçti), diğerleri ileride
+ * Bir kez eklenir (Ayarlar anahtarı); var olan kayıtlara dokunmaz, ikinci açılışta çift kayıt yapmaz.
+ */
+async function satisFaturalari() {
+  const KEY = "demo.satisFaturaOrnekleri";
+  if (await db.setting.findUnique({ where: { key: KEY } })) { console.log("Satış faturası örnekleri zaten var, atlandı"); return; }
+  const admin = await db.user.findFirst({ where: { role: { code: "SUPERADMIN" } }, orderBy: { createdAt: "asc" } });
+  const depo = await db.warehouse.findFirst({ where: { type: "MERKEZ", isActive: true }, orderBy: { name: "asc" } });
+  const kasa = await db.cashbox.findFirst({ where: { type: "CENTER" } });
+  const banka = await db.bankAccount.findFirst({ where: { currency: "TRY" }, orderBy: { name: "asc" } });
+  if (!admin || !depo || !kasa) { console.log("Satış faturası örnekleri: yönetici, merkez depo ya da kasa yok, atlandı"); return; }
+  const urun = new Map((await db.product.findMany({ where: { deletedAt: null } })).map((p) => [p.code, p]));
+  const musteri = async (ad: string) => db.customer.findFirst({ where: { name: ad, deletedAt: null } });
+  const liste = async (ad: string) => {
+    const pl = await db.priceList.findFirst({ where: { name: ad }, include: { lines: { include: { product: { select: { code: true } } } } } });
+    return { incVat: !!pl?.pricesIncludeVat, fiyat: new Map((pl?.lines ?? []).map((l) => [l.product.code ?? "", { price: Number(l.price), disc: Number(l.discountPct) }])) };
+  };
+  const r4 = (x: number) => Math.round(x * 10000) / 10000;
+  type L = { productId: string | null; name: string; quantity: number; unitPrice: number; vatRate: number; discountPct: number };
+  /** Ürün satırı: fiyat verilen listeden (KDV dahilse KDV hariç çevrilir), yoksa kartın satış fiyatından (KDV dahil). */
+  const satir = (code: string, qty: number, l?: { incVat: boolean; fiyat: Map<string, { price: number; disc: number }> }): L | null => {
+    const p = urun.get(code);
+    if (!p) return null;
+    const kdv = p.vatRate ?? 20, f = l?.fiyat.get(code);
+    const price = f ? (l!.incVat ? f.price / (1 + kdv / 100) : f.price) : Number(p.salePrice) / (1 + kdv / 100);
+    return { productId: p.id, name: p.name, quantity: qty, unitPrice: r4(price), vatRate: kdv, discountPct: f?.disc ?? 0 };
+  };
+  const yil = new Date().getFullYear();
+  const son = await db.invoice.findFirst({ where: { environment: "TEST", invoiceNo: { startsWith: `TST${yil}` } }, orderBy: { invoiceNo: "desc" }, select: { invoiceNo: true } });
+  let tst = Number(son?.invoiceNo?.slice(7)) || 0;
+
+  type Kes = { musteri: string; satirlar: (L | null)[]; tarih: Date; vade: Date; not: string; doviz?: { currency: string; fxRate: number }; taksit?: number };
+  const kes = async (o: Kes) => {
+    const c = await musteri(o.musteri);
+    const lines = o.satirlar.filter((x): x is L => !!x);
+    if (!c || !lines.length) return null;
+    const adres = await db.customerAddress.findFirst({ where: { customerId: c.id, isPrimary: true } });
+    const t = invCalc(lines);
+    const { rows: _rows, ...totals } = t;
+    const tl = Math.round(t.total * (o.doviz?.fxRate ?? 1) * 100) / 100;
+    const f = await db.$transaction(async (tx) => {
+      const docNo = await takeDocNo(tx, "SATIS_FATURASI");
+      const invoiceNo = `TST${yil}${String(++tst).padStart(9, "0")}`;
+      const inv = await tx.invoice.create({
+        data: {
+          direction: "GIDEN", type: "SATIS", status: "SENT", kind: "EARSIV", environment: "TEST", einvProvider: "SIMULASYON", uuid: randomUUID(),
+          invoiceNo, docNo, issuedAt: o.tarih, createdAt: o.tarih, dueDate: o.vade, installmentCount: o.taksit ?? 1, installmentMonths: 1, note: o.not,
+          customerId: c.id, buyerName: c.name, buyerTaxNo: c.taxNumber ?? c.nationalId ?? null, buyerTaxOffice: c.taxOffice,
+          buyerAddress: adres ? [adres.neighborhood, adres.street, adres.district, adres.city].filter(Boolean).join(", ") || "Adres yok" : "Adres yok",
+          warehouseId: depo.id, currency: o.doviz?.currency ?? "TRY", fxRate: o.doviz?.fxRate ?? null,
+          lines, totals, createdById: admin.id,
+        },
+      });
+      await writeInvoiceLines(tx, inv.id, lines);
+      await syncCari(tx, "Invoice", inv.id);
+      return inv;
+    });
+    // Faturayı kes adımındaki gibi ürün satırları merkez depodan düşer
+    for (const l of lines) if (l.productId) await stok(l.productId, depo.id, -l.quantity, "OUT", o.tarih, { refType: "Invoice", refId: f.id, note: `Fatura ${f.invoiceNo} · ${l.name}`, userId: admin.id });
+    return { f, c, tl };
+  };
+  /** Faturaya bağlı cari tahsilat: kasa / banka girişi ve carinin alacak satırı (Cari > Tahsilat ile aynı). */
+  const tahsil = async (x: { f: { invoiceNo: string | null }; c: { id: string; name: string } }, tutar: number, tarih: Date, yol: "CASH" | "TRANSFER", aciklama: string) => {
+    const hedef = yol === "TRANSFER" && banka ? { bankAccountId: banka.id } : { cashboxId: kasa.id };
+    const note = `Fatura ${x.f.invoiceNo} · ${aciklama}`;
+    const cm = await db.cashMovement.create({ data: { ...hedef, amount: tutar, method: "cashboxId" in hedef ? "CASH" : "TRANSFER", kind: "TAHSILAT", refType: "AccountMovement", note: `Cari tahsilat · ${x.c.name} · ${note}`, userId: admin.id, createdAt: tarih, customerId: x.c.id } });
+    const m = await db.accountMovement.create({ data: { customerId: x.c.id, date: tarih, debit: 0, credit: tutar, kind: "CARI_TAHSILAT", auto: false, docNo: await cariDocNo(db, null), note, cashMovementId: cm.id, userId: admin.id, createdAt: tarih } });
+    await db.cashMovement.update({ where: { id: cm.id }, data: { refId: m.id } });
+  };
+
+  let n = 0;
+  const kafe = await liste("Örnek Kafe kurumsal fiyatları");
+  const a = await kes({ musteri: "Örnek Kafe Ltd. Şti.", tarih: gun(-26, 11), vade: gun(-11), not: "Şube mutfakları için arıtma cihazı (kurumsal fiyat listesi)",
+    satirlar: [satir("ARC-PMP", 2, kafe), satir("KIT-005", 1, kafe), satir("SET-003", 2, kafe)] });
+  if (a) { n++; await tahsil(a, a.tl, gun(-13, 15), "TRANSFER", "havale ile tamamı"); }
+  const b = await kes({ musteri: "Burak Çelik", tarih: gun(-6, 14), vade: gun(24), not: "Ev tipi arıtma ve montaj",
+    satirlar: [satir("ARC-005", 1), satir("TNK-012", 1)] });
+  if (b) { n++; await tahsil(b, 5000, gun(-6, 15), "CASH", "peşinat, kalanı vadede"); }
+  const c = await kes({ musteri: "Emre Aydın", tarih: gun(-45, 10), vade: gun(-15), not: "Yıllık filtre ve membran değişimi",
+    satirlar: [satir("MBR-075", 1), satir("SET-003", 1), satir("FLT-SED", 2)] });
+  if (c) n++;
+  const d = await kes({ musteri: "Deniz Öztürk", tarih: gun(-2, 16), vade: gun(28), not: "Yedek filtre siparişi",
+    satirlar: [satir("FLT-SED", 3), satir("FLT-KRB", 2), satir("MBR-075", 1)] });
+  if (d) n++;
+  const kur = await db.currencyRate.findFirst({ where: { currency: "EUR" }, orderBy: { createdAt: "desc" } });
+  if (kur) {
+    const bayi = await liste("Bayi fiyat listesi (EUR)");
+    const e = await kes({ musteri: "Saflık Yedek Parça", tarih: gun(-9, 10), vade: gun(21), not: "Bayi siparişi (bayi fiyat listesi, euro)", doviz: { currency: "EUR", fxRate: Number(kur.rate) },
+      satirlar: [satir("ARC-005", 3, bayi), satir("MBR-075", 6, bayi), satir("FLT-KRB", 10, bayi)] });
+    if (e) n++;
+  }
+  const f = await kes({ musteri: "Kaan Polat", tarih: gun(-36, 12), vade: gun(-6), taksit: 3, not: "Pompalı arıtma, 3 taksit",
+    satirlar: [satir("ARC-PMP", 1), satir("FLT-SED", 1)] });
+  if (f) { n++; await tahsil(f, Math.floor((f.tl / 3) * 100) / 100, gun(-7, 11), "CASH", "1. taksit"); } // ilk taksit tutarı lib/duePlan.ts splitDue gibi aşağı yuvarlanır
+  await db.setting.create({ data: { key: KEY, value: new Date().toISOString() } });
+  console.log(`Satış faturası örnekleri: ${n} fatura (tahsil edilmiş, kısmen tahsil, vadesi geçmiş, vadesi gelmemiş, euro, taksitli)`);
 }
