@@ -69,7 +69,7 @@ export default async function PersonelKart({ params }: { params: Promise<{ id: s
           {e.photoUrl ? <img src={e.photoUrl} alt={fullName(e)} style={{ width: 96, height: 96, objectFit: "cover", borderRadius: 8, border: "1px solid var(--border)" }} />
             : <div className="muted small" style={{ width: 96, height: 96, borderRadius: 8, border: "1px dashed var(--border)", display: "grid", placeItems: "center", textAlign: "center" }}>Fotoğraf yok</div>}
           {manage ? (
-            <div className="small">
+            <div className="small" style={{ flex: "1 1 220px", minWidth: 0 }}>
               <form action={setEmployeePhoto} className="inline"><input type="hidden" name="id" value={e.id} /><input type="file" name="file" accept="image/jpeg,image/png,image/webp,image/heic" required /><Submit className="sm">{e.photoUrl ? "Fotoğrafı değiştir" : "Fotoğraf ekle"}</Submit></form>
               {e.photoUrl ? <form action={setEmployeePhoto} style={{ marginTop: 6 }}><input type="hidden" name="id" value={e.id} /><input type="hidden" name="remove" value="1" /><Submit className="sm danger" confirm="Fotoğraf kaldırılsın mı?">Fotoğrafı kaldır</Submit></form> : null}
               <p className="muted" style={{ marginTop: 6 }}>JPG, PNG ya da WEBP; en çok 8 MB.</p>

@@ -533,6 +533,9 @@ table[data-sort] > thead th[aria-sort="descending"]::after { content: " ▼"; fo
   .open-tabs .ot { height: 34px; } .open-tabs .ot button { width: 24px; height: 24px; }
   .inline > input, .inline > select, .inline > label.f { flex: 1 1 180px; }
   .inline > label.f > :is(input, select) { width: 100%; }
+  /* [MÜŞTERİ 2026-12-18] dosya seçme kutusu kendi genişliğiyle satırı kartın dışına itiyordu (Yükle düğmesi kesik): tam satır, karta sığar */
+  .inline > input[type=file] { flex: 1 1 100%; min-width: 0; max-width: 100%; }
+  .inline { max-width: 100%; }
   .inline:has(> label.f) > label:not(.f) { min-height: 40px; }
   .inline:has(> :is(input:not([type=hidden]):not([type=checkbox]):not([type=radio]), select, label.f)) > :is(button, .btn).sm { height: 40px; }
   .quote-add { flex-wrap: wrap; } .quote-search { max-width: none; flex-basis: 100%; }
