@@ -254,6 +254,10 @@ export const GUIDE: GuideTopic[] = [
         "Zamanı gelince uygulama açıksa ekranın sağ üstünde uyarı çıkar; tarayıcı bildirimine izin verildiyse bildirim de gelir. Telefon bildirimi açık olan cihazlara, zamanlayıcı çalışıyorsa bildirim gönderilir.",
         "Uyarıdaki \"Tamam\" hatırlatmayı kapatır; 10 dakika, 1 saat ya da yarın için ertelenebilir.",
       ] },
+      { id: "zil", title: "Bildirim zili", text: [
+        "Sağ üstteki zil, yetkinize göre şunları listeler: bakım zamanı 7 gün içinde gelen ya da geçen müşteriler ve bakım sözleşmeleri, bugün vadesi gelen alacak ve borçlar, bugün vadeli çek / senetler, vadesi geçmiş alacak, borç ve evrakların toplamı, son ödemesi 3 gün içinde olan kredi kartları, bugünkü ve geciken görevleriniz, zamanı gelen hatırlatmalarınız ve açık acil işler.",
+        "Zilin üstündeki sayı yeni bildirimleri gösterir; zili açınca sıfırlanır. Kayıt kapanana kadar (bakım yapılınca, tahsilat alınınca, görev bitince) bildirim listede kalır. Bir bildirime tıklayınca ilgili sayfa açılır.",
+      ] },
       { id: "yeni", title: "Yeni görev", text: [
         "Görevi müşteri arayarak ya da müşterisiz açabilirsiniz. Görev kendinize ya da bir satış temsilcisine verilebilir.",
       ] },
