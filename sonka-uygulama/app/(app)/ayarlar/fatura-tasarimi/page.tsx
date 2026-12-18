@@ -5,26 +5,49 @@ import { invoiceLookFull } from "@/lib/bank";
 import { DESIGN_COLS, DESIGN_FIELDS, DESIGN_LOGO, DESIGN_LOGO_SIZE, DESIGN_SIZES, DESIGN_TEMPLATES } from "@/lib/invoiceDesign";
 import { PageHead, Card } from "@/components/ui";
 import { Submit } from "@/components/client";
-import { saveInvoiceDesign, saveCustomXslt } from "@/app/actions/invoices";
-import { customXslt } from "@/lib/einvoice/xsltData";
+import { saveInvoiceDesign, saveXsltDesign, xsltDesignOp } from "@/app/actions/invoices";
+import { designText, listDesigns } from "@/lib/einvoice/xsltData";
+import { xsltAccess, XSLT_PERM_MSG, XSLT_PHONE_MSG } from "@/lib/einvoice/xsltAccess";
 import { PreviewFrame } from "./preview";
 import { XsltEditor } from "./xslt-editor";
 
 export const metadata = { title: "Fatura tasarımı" };
 
 /** Müşteri isteği 6a.5 ve 6a.6: fatura çıktısını uygulamadan tasarlama. Sağdaki önizleme kaydetmeden yenilenir. */
-export default async function FaturaTasarimi() {
-  await requirePerm("settings.general");
-  const [look, banks, hasInvoice, custom] = await Promise.all([
+export default async function FaturaTasarimi({ searchParams }: { searchParams: Promise<{ tasarim?: string; mod?: string }> }) {
+  const me = await requirePerm("settings.general");
+  const sp = await searchParams;
+  const [look, banks, hasInvoice, access, { designs, activeId }] = await Promise.all([
     invoiceLookFull(),
     db.bankAccount.findMany({ where: { kind: { not: "KREDI_KARTI" }, iban: { not: null }, closedAt: null }, orderBy: { name: "asc" }, select: { id: true, name: true, currency: true } }),
     db.invoice.count({ where: { direction: "GIDEN" } }),
-    customXslt(),
+    xsltAccess(me),
+    listDesigns(),
   ]);
+  const active = designs.find((d) => d.id === activeId) ?? null;
+  // [MÜŞTERİ 2026-12-18] İki çalışma şekli: "Hazır şablon kullan" (yalnız Görünüm seçenekleri) ya da "XSLT tasarım" (yalnız kod ekranı
+  // ve kayıtlı tasarımlar). Ekran, faturada kullanılanın türüyle açılır; ?mod= ya da ?tasarim= ile değişir.
+  const mode: "hazir" | "xslt" = sp.mod === "hazir" || sp.mod === "xslt" ? sp.mod : sp.tasarim ? "xslt" : active ? "xslt" : "hazir";
+  // [MÜŞTERİ 2026-12-18] Kod yalnız XSLT yetkisi olana ve bilgisayardan gelene gönderilir.
+  // Açık tasarım: ?tasarim=<id>, ?tasarim=varsayilan, yoksa faturada kullanılan.
+  const open = access !== "ok" || mode !== "xslt" || sp.tasarim === "varsayilan" ? null : (designs.find((d) => d.id === sp.tasarim) ?? active);
+  const openText = open ? await designText(open.id) : null;
   const opts = (o: Record<string, string>) => Object.entries(o).map(([k, v]) => <option key={k} value={k}>{v}</option>);
   return (
     <>
-      <PageHead title="Fatura tasarımı" sub="Sonka'nın fatura PDF'i ve yazdırma görünümü bu ayarlarla çıkar. Sağdaki önizleme kaydetmeden yenilenir." />
+      <PageHead title="Fatura tasarımı" sub="Faturanın görünümünü hazır şablonun seçenekleriyle ya da kendi XSLT kodunuzla belirleyin. Önizleme kaydetmeden yenilenir." />
+      <div className="xslt-modes" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginBottom: 12 }}>
+        <Link href="/ayarlar/fatura-tasarimi?mod=hazir" className={mode === "hazir" ? "btn primary" : "btn"} aria-current={mode === "hazir" ? "page" : undefined}>Hazır şablon kullan</Link>
+        <Link href="/ayarlar/fatura-tasarimi?mod=xslt" className={mode === "xslt" ? "btn primary" : "btn"} aria-current={mode === "xslt" ? "page" : undefined}>XSLT tasarım</Link>
+        <span className="small muted">Faturada kullanılan: <b>{active ? `XSLT tasarım "${active.name}"` : "Hazır şablon"}</b></span>
+      </div>
+      {mode === "hazir" ? (<>
+      {active ? (
+        <div className="flash" style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+          <span>Faturada şu an &quot;{active.name}&quot; XSLT tasarımı kullanılıyor. Buradaki seçenekler yalnız Sonka&apos;nın PDF&apos;ini ve yazdırma görünümünü değiştirir.</span>
+          {access === "ok" ? <form action={xsltDesignOp}><input type="hidden" name="tasarimId" value="varsayilan" /><Submit className="btn small" name="op" value="aktif">Faturada hazır şablonu kullan</Submit></form> : null}
+        </div>
+      ) : null}
       <div className="grid g2" style={{ alignItems: "start" }}>
         <Card title="Görünüm">
           <form id="tasarim" action={saveInvoiceDesign} className="form-grid">
@@ -49,14 +72,13 @@ export default async function FaturaTasarimi() {
             <label className="f wide">Alt not<input name="footer" maxLength={300} defaultValue={look.footer} placeholder="Boşsa: bilgilendirme amaçlı olduğu yazılır" /></label>
             <label className="f">Önizlemede<select name="ornek" defaultValue="ornek"><option value="ornek">Örnek fatura</option><option value="doviz">Örnek dövizli fatura</option>{hasInvoice ? <option value="son">Son kesilen fatura</option> : null}</select></label>
             <fieldset className="f wide"><legend>e-Fatura / e-Arşiv görünümü (XSLT)</legend>
-              <label className="small" style={{ display: "block" }}><input type="checkbox" name="embedXslt" value="1" defaultChecked={look.embedXslt} /> Kesilen faturaya bu tasarımı göm</label>
+              <label className="small" style={{ display: "block" }}><input type="checkbox" name="embedXslt" value="1" defaultChecked={look.embedXslt} /> Kesilen faturaya, faturada kullanılan tasarımı (XSLT) göm</label>
               <span className="small muted" style={{ display: "block" }}>
                 Resmi faturayı alıcı, entegratörün şablonuyla görür. Bu tasarımı resmi faturada kullanmak için XSLT dosyasını indirip entegratör portalına
                 şablon olarak yükleyin ya da kutuyu işaretleyin (fatura, tasarımla birlikte UBL olarak gönderilir). Entegratörle denenmedi; ilk faturayı test ortamında kesin.
               </span>
               <span className="small" style={{ display: "block", marginTop: 4 }}>
-                <a href="/ayarlar/fatura-tasarimi/xslt?indir=1">XSLT dosyasını indir</a> · <a href="#xslt-kod">XSLT kod ekranı ve önizleme</a>
-                {custom ? <span className="muted" style={{ display: "block" }}>Kod ekranında kaydedilmiş bir XSLT var: e-Fatura / e-Arşiv görünümü o koddan çıkar, buradaki ayarlar yalnız PDF'i ve yazdırma görünümünü değiştirir.</span> : null}
+                {access === "ok" ? <a href="/ayarlar/fatura-tasarimi/xslt?indir=1">Faturada kullanılan XSLT dosyasını indir</a> : null}
               </span>
             </fieldset>
             <div className="actions wide"><Submit className="primary">Kaydet</Submit> <Link href="/ayarlar/fatura-tanimlari" className="btn">Fatura tanımları</Link></div>
@@ -66,16 +88,36 @@ export default async function FaturaTasarimi() {
           <PreviewFrame form="tasarim" base="/ayarlar/fatura-tasarimi/onizleme" />
         </Card>
       </div>
-      <div id="xslt-kod" style={{ marginTop: 16 }}>
-        <Card title="XSLT kod ekranı (e-Fatura / e-Arşiv görünümü)">
+      </>) : (
+      <div id="xslt-kod">
+        <Card title="XSLT tasarım (e-Fatura / e-Arşiv görünümü)">
           <p className="small muted" style={{ marginTop: 0 }}>
-            Alıcının gördüğü e-Fatura / e-Arşiv görünümünü buradan kodla değiştirebilirsiniz. Önizleme, yazdıkça örnek faturaya uygulanır (kaydetmeden).
-            Satıcı bilgisi Ayarlar &gt; Genel&apos;den gelir. Karekod, ETTN, fatura no, tarih, taraflar, satırlar, KDV, ödenecek tutar ve notlar kalmalı; eksikse uyarı çıkar.
+            Alıcının gördüğü e-Fatura / e-Arşiv görünümünü buradan kodla değiştirebilirsiniz. Birden fazla tasarım kaydedip &quot;Tasarımlar&quot;dan faturada kullanılacak olanı seçebilirsiniz.
+            Önizleme, yazdıkça örnek faturaya uygulanır (kaydetmeden).
+            Hazır şablonun seçenekleri (renk, logo, sütunlar…) XSLT tasarımına uygulanmaz; bunları kodda kendiniz yazarsınız.
+            &quot;Yeni tasarım&quot; hazır şablonun kodundan başlar. Satıcı bilgisi Ayarlar &gt; Genel&apos;den gelir. Karekod, ETTN, fatura no, tarih, taraflar, satırlar, KDV, ödenecek tutar ve notlar kalmalı; eksikse uyarı çıkar.
             Başka dosya ya da adres okuyan yapılar (document(), xsl:include, DOCTYPE) kullanılamaz.
           </p>
-          <XsltEditor key={custom ? custom.length : 0} saved={custom} action={saveCustomXslt} />
+          {access === "ok" ? (
+            <XsltEditor
+              key={`${open?.id ?? "varsayilan"}-${open?.updatedAt ?? ""}`}
+              saved={openText}
+              designs={designs}
+              activeId={activeId}
+              openId={open?.id ?? null}
+              openName={open?.name ?? "Hazır şablonun kodu"}
+              saveAction={saveXsltDesign}
+              opAction={xsltDesignOp}
+            />
+          ) : (
+            <p className="flash">{access === "telefon" ? XSLT_PHONE_MSG : XSLT_PERM_MSG} Faturada şu an {active ? <>&quot;{active.name}&quot; XSLT tasarımı</> : "hazır şablon"} kullanılıyor.</p>
+          )}
+          <p className="small muted">
+            Kesilen faturaya şablonu gömme: {look.embedXslt ? "açık" : "kapalı"} (&quot;Hazır şablon kullan&quot; ekranındaki kutudan değişir; faturada kullanılan tasarım gömülür).
+          </p>
         </Card>
       </div>
+      )}
     </>
   );
 }

@@ -1,6 +1,8 @@
 "use client";
 // Fatura tasarımı > XSLT kod ekranı: solda şablon kodu, sağda örnek faturaya uygulanmış hâli (kaydetmeden yenilenir).
 // Önizleme ayrı bir çerçevede (motor) çizilir: lib/einvoice/xsltEngine.ts. Bu bileşen yalnız metni ve örnek faturayı oraya yollar.
+// [MÜŞTERİ 2026-12-18] Birden fazla tasarım kaydedilir ("Tasarımlar" düğmesi); biri faturada kullanılır. Telefonda kod gösterilmez.
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Submit } from "@/components/client";
 import { checkXslt, lineOf } from "@/lib/einvoice/xsltCheck";
@@ -16,10 +18,69 @@ function parserText(s: string | null): string {
   return (s ?? "").replace(/This page contains the following errors:|Below is a rendering of the page up to the first error\.?/g, "").replace(/\s+/g, " ").trim();
 }
 
+export type DesignRow = { id: string; name: string; updatedAt: string };
+type Act = (fd: FormData) => Promise<void>;
+const PHONE_MQ = "(max-width: 760px) and (pointer: coarse)";
+const fmtDate = (iso: string) => { try { return new Date(iso).toLocaleString("tr-TR", { dateStyle: "short", timeStyle: "short" }); } catch { return ""; } };
+
+/** Telefon boyutunda dokunmatik ekran: kod gösterilmez (sunucu da telefonu ayrıca engeller). */
+function usePhone(): boolean {
+  const [phone, setPhone] = useState(false);
+  useEffect(() => {
+    const m = window.matchMedia(PHONE_MQ);
+    const on = () => setPhone(m.matches);
+    on();
+    m.addEventListener("change", on);
+    return () => m.removeEventListener("change", on);
+  }, []);
+  return phone;
+}
+
+/** "Tasarımlar" listesi: aç, faturada kullan, adını değiştir, sil. Hazır şablon silinemez. */
+function DesignList({ designs, activeId, openId, opAction, leave }: { designs: DesignRow[]; activeId: string | null; openId: string | null; opAction: Act; leave: (e: React.MouseEvent) => void }) {
+  const rename = (e: React.MouseEvent<HTMLButtonElement>, d: DesignRow) => {
+    const name = window.prompt("Tasarımın yeni adı", d.name)?.trim();
+    const f = e.currentTarget.form;
+    if (!name || name === d.name || !f) return;
+    (f.elements.namedItem("ad") as HTMLInputElement).value = name;
+    (f.elements.namedItem("islem") as HTMLInputElement).value = "ad";
+    f.requestSubmit();
+  };
+  const row = (id: string, name: string, sub: string, isActive: boolean, own: boolean) => (
+    <li key={id} className="xslt-design" style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", padding: "6px 0", borderBottom: "1px solid var(--line, #eee)" }}>
+      <span style={{ flex: "1 1 200px" }}>
+        <b>{name}</b>{isActive ? <span className="badge" style={{ marginLeft: 6 }}>Faturada kullanılıyor</span> : null}{(own ? id : null) === openId || (!own && openId === null) ? <span className="small muted" style={{ marginLeft: 6 }}>(açık)</span> : null}
+        <span className="small muted" style={{ display: "block" }}>{sub}</span>
+      </span>
+      <Link className="btn small" href={`${BASE}?tasarim=${id}#xslt-kod`} onClick={leave}>Aç</Link>
+      <form action={opAction} style={{ display: "contents" }}>
+        <input type="hidden" name="tasarimId" value={id} />
+        <input type="hidden" name="islem" defaultValue="" />
+        <input type="hidden" name="ad" defaultValue="" />
+        {!isActive ? <Submit className="btn small" name="op" value="aktif">Faturada kullan</Submit> : null}
+        {own ? <button type="button" className="btn small" onClick={(e) => rename(e, { id, name, updatedAt: "" })}>Adını değiştir</button> : null}
+        {own ? <Submit className="btn small danger" name="op" value="sil" confirm={`"${name}" tasarımı silinsin mi?${isActive ? " Faturada yine hazır şablon kullanılır." : ""}`}>Sil</Submit> : null}
+      </form>
+    </li>
+  );
+  return (
+    <ul className="xslt-designs" style={{ listStyle: "none", padding: 0, margin: "0 0 12px" }}>
+      {row("varsayilan", "Hazır şablon", "\"Hazır şablon kullan\" ekranındaki seçeneklerle üretilir; silinemez", activeId === null, false)}
+      {designs.map((d) => row(d.id, d.name, `Son kayıt ${fmtDate(d.updatedAt)}`, d.id === activeId, true))}
+    </ul>
+  );
+}
+
 type Msg = { type: "hazir" } | { type: "motor-hata"; error: string } | { type: "sonuc"; id: number; ok: boolean; error?: string; ms?: number; text?: string; karekod?: boolean };
 
-export function XsltEditor({ saved, action }: { saved: string | null; action: (fd: FormData) => Promise<void> }) {
+export function XsltEditor({ saved, designs, activeId, openId, openName, saveAction, opAction }: {
+  saved: string | null; designs: DesignRow[]; activeId: string | null; openId: string | null; openName: string; saveAction: Act; opAction: Act;
+}) {
+  const phone = usePhone();
   const [text, setText] = useState<string>(saved ?? "");
+  const [base, setBase] = useState<string>(saved ?? "");
+  const [showList, setShowList] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
   const [loading, setLoading] = useState(!saved);
   const [sample, setSample] = useState("earsiv");
   const [xml, setXml] = useState<string | null>(null);
@@ -37,19 +98,21 @@ export function XsltEditor({ saved, action }: { saved: string | null; action: (f
     try {
       const r = await fetch(`${BASE}/xslt?varsayilan=1`, { cache: "no-store" });
       if (!r.ok) throw new Error(String(r.status));
-      setText(await r.text());
+      const t = await r.text();
+      setText(t);
+      if (!saved) setBase(t);
     } catch {
-      setErrors(["Varsayılan şablon yüklenemedi; sayfayı yenileyin"]);
+      setErrors(["Hazır şablonun kodu yüklenemedi; sayfayı yenileyin"]);
     } finally {
       setLoading(false);
     }
-  }, []);
-  useEffect(() => { if (!saved) void loadDefault(); }, [saved, loadDefault]);
+  }, [saved]);
+  useEffect(() => { if (!saved && !phone) void loadDefault(); }, [saved, phone, loadDefault]);
 
   useEffect(() => {
     let off = false;
     setXml(null);
-    fetch(`${BASE}/ubl?ornek=${sample}`, { cache: "no-store" }).then((r) => (r.ok ? r.text() : Promise.reject(r.status))).then((x) => { if (!off) setXml(x); }, () => { if (!off) setErrors(["Örnek fatura yüklenemedi; sayfayı yenileyin"]); });
+    fetch(`${BASE}/ubl?ornek=${sample}`, { cache: "no-store", headers: { "x-sonka-onizleme": "1" } }).then((r) => (r.ok ? r.text() : Promise.reject(r.status))).then((x) => { if (!off) setXml(x); }, () => { if (!off) setErrors(["Örnek fatura yüklenemedi; sayfayı yenileyin"]); });
     return () => { off = true; };
   }, [sample]);
 
@@ -116,10 +179,38 @@ export function XsltEditor({ saved, action }: { saved: string | null; action: (f
 
   const lines = text ? lineOf(text, text.length) : 1;
   const blocked = loading || errors.length > 0;
+  const dirty = !loading && text !== base;
+  const leave = (e: React.MouseEvent) => { if (dirty && !window.confirm("Kaydedilmemiş değişiklikler kaybolacak. Devam edilsin mi?")) e.preventDefault(); };
+
+  // Kaydet / Farklı kaydet: ad sorulur, uyarı varsa onay alınır, form gönderilir
+  const submit = (mod: "kaydet" | "farkli") => {
+    const f = form.current;
+    if (!f || blocked) return;
+    let name = "";
+    if (mod === "farkli") {
+      name = window.prompt("Yeni tasarımın adı", openId ? `${openName} (kopya)` : `Tasarım ${designs.length + 1}`)?.trim() ?? "";
+      if (!name) return;
+    }
+    if (warnings.length && !window.confirm("Şablonda uyarılar var. Yine de kaydedilsin mi?")) return;
+    (f.elements.namedItem("mod") as HTMLInputElement).value = mod;
+    (f.elements.namedItem("ad") as HTMLInputElement).value = name;
+    f.requestSubmit();
+  };
+
+  if (phone) return <p className="flash">XSLT kodu ve fatura tasarımları telefondan açılmaz ve değiştirilemez; bilgisayardan açın.</p>;
   return (
     <div className="xslt-ed">
+      <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginBottom: 8 }}>
+        <button type="button" className="btn" aria-expanded={showList} onClick={() => setShowList((v) => !v)}>Tasarımlar ({designs.length + 1})</button>
+        <span>Açık: <b>{openName}</b>{(openId ?? null) === activeId ? <span className="badge" style={{ marginLeft: 6 }}>Faturada kullanılıyor</span> : null}{dirty ? <span className="small muted" style={{ marginLeft: 6 }}>· kaydedilmedi</span> : null}</span>
+        <Link className="btn small" href={`${BASE}?tasarim=varsayilan#xslt-kod`} onClick={leave} style={{ marginLeft: "auto" }}>Yeni tasarım</Link>
+      </div>
+      {showList ? <DesignList designs={designs} activeId={activeId} openId={openId} opAction={opAction} leave={leave} /> : null}
       <div className="grid g2" style={{ alignItems: "start" }}>
-        <form action={action}>
+        <form ref={form} action={saveAction}>
+          <input type="hidden" name="tasarimId" value={openId ?? ""} />
+          <input type="hidden" name="mod" defaultValue="kaydet" />
+          <input type="hidden" name="ad" defaultValue="" />
           <textarea
             ref={area}
             name="xslt"
@@ -131,16 +222,17 @@ export function XsltEditor({ saved, action }: { saved: string | null; action: (f
             aria-label="XSLT kodu"
             style={{ width: "100%", height: 640, fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace", fontSize: 12.5, lineHeight: "18px", whiteSpace: "pre", tabSize: 2 }}
           />
-          <div className="small muted" style={{ margin: "4px 0 8px" }}>{lines} satır · {Math.round(text.length / 1000)} KB{saved ? " · kayıtlı şablon" : " · tasarım ayarlarından üretilen şablon"}</div>
+          <div className="small muted" style={{ margin: "4px 0 8px" }}>{lines} satır · {Math.round(text.length / 1000)} KB{openId ? " · kayıtlı tasarım" : " · hazır şablonun kodu"}</div>
           {errors.length ? (
             <div className="flash err" role="alert">{errors.map((e) => <div key={e}>{e} {/(satır|line(?: number)?)\s*\d+/i.test(e) ? <button type="button" className="btn small" onClick={() => goLine(e)}>Satıra git</button> : null}</div>)}</div>
           ) : null}
           {warnings.length ? <div className="flash" style={{ background: "var(--warn-bg, #fff7e6)", color: "inherit" }}>{warnings.map((w) => <div key={w}>Uyarı: {w}</div>)}</div> : null}
+          {!openId || openId !== activeId ? <label className="small" style={{ display: "block", margin: "0 0 8px" }}><input type="checkbox" name="aktif" value="1" defaultChecked={!openId && activeId === null && designs.length === 0} /> Kaydedince faturada bu tasarımı kullan</label> : null}
           <div className="actions" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-            {blocked ? <button type="button" className="primary" disabled title="Önce hataları düzeltin">XSLT'yi kaydet</button> : <Submit className="primary" confirm={warnings.length ? "Şablonda uyarılar var. Yine de kaydedilsin mi?" : undefined}>XSLT'yi kaydet</Submit>}
+            {openId ? <button type="button" className="primary" disabled={blocked} title={blocked ? "Önce hataları düzeltin" : undefined} onClick={() => submit("kaydet")}>Kaydet</button> : null}
+            <button type="button" className={openId ? "btn" : "primary"} disabled={blocked} title={blocked ? "Önce hataları düzeltin" : undefined} onClick={() => submit("farkli")}>{openId ? "Farklı kaydet" : "Yeni tasarım olarak kaydet"}</button>
             <button type="button" className="btn" onClick={download} disabled={loading}>İndir</button>
-            <button type="button" className="btn" onClick={() => { if (window.confirm("Düzenleyicideki kod, tasarım ayarlarından üretilen şablonla değiştirilsin mi? Kaydetmeden kalıcı olmaz.")) void loadDefault(); }}>Varsayılanı yükle</button>
-            {saved ? <Submit name="sifirla" value="1" confirm="Kayıtlı XSLT silinsin ve fatura görünümü yine tasarım ayarlarından üretilsin mi?">Varsayılana dön</Submit> : null}
+            <button type="button" className="btn" onClick={() => { if (window.confirm("Düzenleyicideki kod, hazır şablonun koduyla değiştirilsin mi? Kaydetmeden kalıcı olmaz.")) void loadDefault(); }}>Hazır şablonun kodunu yükle</button>
           </div>
         </form>
         <div>

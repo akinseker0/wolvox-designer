@@ -10,6 +10,10 @@ export const runtime = "nodejs";
  *  ?ornek=internet internet satışı e-Arşiv, ?ornek=efatura e-Fatura örneği verir. Gönderilmez, kaydedilmez. */
 export async function GET(req: Request) {
   await requirePerm("settings.general");
+  // Adres tarayıcıda doğrudan açılırsa (eski "Örnek e-Faturayı bu şablonla aç" bağlantısı, yer imi) ham XML ağacı yerine
+  // XSLT tasarım ekranına gönder. Kod ekranının kendi isteği x-sonka-onizleme başlığını gönderir (sayfa geçişinde bu başlık olmaz;
+  // Sec-Fetch-Dest'e bakılmaz, çünkü internetsiz çalışma servis çalışanı sayfa isteklerini yeniden gönderince o başlık değişir).
+  if (req.headers.get("x-sonka-onizleme") !== "1") return new Response(null, { status: 303, headers: { location: "/ayarlar/fatura-tasarimi?mod=xslt#xslt-kod" } });
   const ornek = new URL(req.url).searchParams.get("ornek");
   const { party: supplier, missing } = await companyPartyLoose();
   const today = new Date();
