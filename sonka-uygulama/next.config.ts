@@ -49,6 +49,9 @@ const nextConfig: NextConfig = {
       { source: "/:path*", headers: securityHeaders },
       // sonra gelen aynı başlığı ezer
       { source: "/teklif-pdf/:path*", headers: [{ key: "Content-Security-Policy", value: cspSameOrigin }, { key: "X-Frame-Options", value: "SAMEORIGIN" }] },
+      // Önizleme yalnızca PDF döndürür; tarayıcının PDF görüntüleyicisi object-src 'none' ile takılmasın diye
+      // bu yanıtta yalnızca çerçeve kuralı kalır (HTML sayfası değil, betik çalıştırmaz).
+      { source: "/ayarlar/fatura-tasarimi/onizleme", headers: [{ key: "Content-Security-Policy", value: "frame-ancestors 'self'" }, { key: "X-Frame-Options", value: "SAMEORIGIN" }] },
     ];
   },
 };
