@@ -46,8 +46,10 @@ export function effectiveDue(r: { date: Date; dueDate: Date | null }, dueDays?: 
 export async function openItems(tx: Tx, opts: { customerIds?: string[]; where?: Prisma.CustomerWhereInput } = {}): Promise<OpenItem[]> {
   const customers = await tx.customer.findMany({ where: { deletedAt: null, ...(opts.customerIds ? { id: { in: opts.customerIds } } : {}), ...(opts.where ?? {}) }, select: { id: true, dueDays: true } });
   const dueDays = new Map(customers.map((c) => [c.id, c.dueDays]));
+  // Bütün cariler istenince uzun bir IN (...) listesi yerine ilişki süzgeci (on binlerce caride parametre sınırına takılmaz)
+  const all = !opts.customerIds && !opts.where;
   const moves = await tx.accountMovement.findMany({
-    where: { customerId: { in: customers.map((c) => c.id) } },
+    where: all ? { customer: { deletedAt: null } } : { customerId: { in: customers.map((c) => c.id) } },
     select: { id: true, customerId: true, date: true, dueDate: true, debit: true, credit: true, kind: true, docNo: true, note: true },
     orderBy: [{ date: "asc" }, { createdAt: "asc" }],
   });
@@ -63,6 +65,18 @@ export async function openItems(tx: Tx, opts: { customerIds?: string[]; where?: 
     }
   }
   return out;
+}
+
+/** [DENETİM 2026-12-18] Zil ve takvim, her açılışta bütün carilerin açık kalemlerini yeniden hesaplıyordu (zil her 5 dakikada
+ *  ve her kullanıcıda). Bütün carilerin açık kalemleri burada 60 saniye saklanır; bu iki ekran için bu kadar gecikme yeterli. */
+let openAllCache: { at: number; p: Promise<OpenItem[]> } | null = null;
+export function openItemsAllCached(tx: Tx, ttlMs = 60_000): Promise<OpenItem[]> {
+  const now = Date.now();
+  if (openAllCache && now - openAllCache.at < ttlMs) return openAllCache.p;
+  const p = openItems(tx);
+  openAllCache = { at: now, p };
+  p.catch(() => { if (openAllCache?.p === p) openAllCache = null; });
+  return p;
 }
 
 export const AGE_BUCKETS = [

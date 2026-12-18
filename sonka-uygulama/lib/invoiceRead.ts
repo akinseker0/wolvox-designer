@@ -124,8 +124,20 @@ export async function readInvHeader(fd: FormData, lines: ILine[], opts: { counte
   };
 }
 
+/** İnternet satışı web adresi: http(s) ya da şemasız alan adı (www.ornek.com); javascript: gibi şemalar reddedilir. */
+function webOk(web: string) {
+  if (/\s/.test(web)) return false;
+  if (/^[a-z][a-z0-9+.-]*:/i.test(web) && !/^https?:\/\//i.test(web)) return false;
+  try {
+    const u = new URL(/^https?:\/\//i.test(web) ? web : `https://${web}`);
+    return (u.protocol === "https:" || u.protocol === "http:") && /^[^.]+(\.[^.]+)+$/.test(u.hostname) && !u.username && !u.password;
+  } catch { return false; }
+}
+
 const isoDay = (v: string, label: string) => {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(v) || Number.isNaN(new Date(`${v}T12:00:00Z`).getTime())) throw new UserError(`${label} geçerli bir tarih olmalı`);
+  // 2026-02-31 gibi olmayan günler de reddedilir (Date bunu 3 Mart'a çevirir; UBL'de geçersiz tarih olur)
+  const d = new Date(`${v}T12:00:00Z`);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v) || Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== v) throw new UserError(`${label} geçerli bir tarih olmalı`);
   return v;
 };
 
@@ -139,7 +151,7 @@ export function readSaleInfo(fd: FormData, lines: ILine[], type: string): SaleIn
   if (!internetOn) return send ? { send, internet: null } : null;
   const web = str(fd, "isWeb").slice(0, 200);
   if (!web) throw new UserError("İnternet satışında satışın yapıldığı web adresini yazın");
-  if (!/^(https?:\/\/)?[^\s/.]+(\.[^\s/.]+)+(\/\S*)?$/i.test(web)) throw new UserError("Web adresi www.ornek.com biçiminde olmalı");
+  if (!webOk(web)) throw new UserError("Web adresi www.ornek.com biçiminde olmalı");
   const payMethod = str(fd, "isPayMethod");
   if (!PAY_LABEL[payMethod]) throw new UserError("İnternet satışında ödeme şeklini seçin");
   const payOther = optStr(fd, "isPayOther")?.slice(0, 100) ?? null;

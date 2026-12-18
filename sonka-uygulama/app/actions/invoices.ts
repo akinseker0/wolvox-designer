@@ -15,7 +15,8 @@ import { INVOICE_TYPE, asLines, invTotals, issuedInvoiceFor, totalsOf, buyerOf, 
 import { readInvLines, readInvHeader } from "@/lib/invoiceRead";
 import { setSetting } from "@/lib/settings";
 import { lookFromParams, DESIGN_TEMPLATES } from "@/lib/invoiceDesign";
-import { checkXslt } from "@/lib/einvoice/xsltCheck";
+import { invoiceLookFull } from "@/lib/bank";
+import { checkXslt, xsltBytes } from "@/lib/einvoice/xsltCheck";
 import { XSLT_ACTIVE_KEY, XSLT_DESIGNS_KEY, XSLT_DESIGN_MAX, listDesigns, newDesignId, xsltDesignKey, type XsltDesign } from "@/lib/einvoice/xsltData";
 import { xsltAccess, XSLT_PHONE_MSG } from "@/lib/einvoice/xsltAccess";
 import { redirect } from "next/navigation";
@@ -367,6 +368,10 @@ export async function saveInvoiceDesign(fd: FormData) {
   const banks = fd.getAll("banks").map(String).filter(Boolean);
   if (banks.length && (await db.bankAccount.count({ where: { id: { in: banks }, kind: { not: "KREDI_KARTI" } } })) !== banks.length) return fail("Seçilen banka hesabı bulunamadı");
   const { accent: acc, logo, footer, ...design } = look;
+  // [DENETİM 2026-12-18] Faturada XSLT tasarımı kullanılırken onu faturaya gömmeyi açıp kapatmak XSLT yetkisi ister
+  // (yetkisi olmayan biri, başkasının yazdığı kodu her faturaya gömdüremez). Yetkisizse eski değer korunur.
+  const { activeId } = await listDesigns();
+  if (activeId && (await xsltAccess(me)) !== "ok") design.embedXslt = (await invoiceLookFull()).embedXslt;
   await attempt(async () => {
     await setSetting("invoice.pdfAccent", acc);
     await setSetting("invoice.pdfLogo", logo);
@@ -397,7 +402,8 @@ async function writeDesignList(designs: XsltDesign[]) {
  *  aktif işaretliyse kaydedilen tasarım faturada kullanılır. Sunucu da denetler (dış dosya / adres okuyan yapılar reddedilir). */
 export async function saveXsltDesign(fd: FormData) {
   const me = await xsltUser();
-  const text = String(fd.get("xslt") ?? "").replace(/\r\n/g, "\n");
+  // Denetlenen metnin kendisi saklanır (önceden kırpılmadan saklanıyordu; boşlukla şişirilip sınır aşılabiliyordu)
+  const text = String(fd.get("xslt") ?? "").replace(/\r\n/g, "\n").trim();
   const { errors } = checkXslt(text);
   if (errors.length) return fail(`XSLT kaydedilmedi: ${errors[0]}`);
   const { designs, activeId } = await listDesigns();
@@ -411,7 +417,7 @@ export async function saveXsltDesign(fd: FormData) {
     await setSetting(xsltDesignKey(target.id), text);
     await writeDesignList(asNew ? [...designs, target] : designs.map((d) => (d.id === target.id ? target : d)));
     if (makeActive && activeId !== target.id) await setSetting(XSLT_ACTIVE_KEY, target.id);
-    await audit(me, "UPDATE", "Setting", { label: `Fatura tasarımı (XSLT) ${asNew ? "yeni kaydedildi" : "güncellendi"}: ${target.name} (${Math.round(text.length / 1000)} KB)${makeActive ? ", faturada kullanılıyor" : ""}` });
+    await audit(me, "UPDATE", "Setting", { label: `Fatura tasarımı (XSLT) ${asNew ? "yeni kaydedildi" : "güncellendi"}: ${target.name} (${Math.round(xsltBytes(text) / 1000)} KB)${makeActive ? ", faturada kullanılıyor" : ""}` });
   });
   return done(`"${target.name}" kaydedildi${makeActive || activeId === target.id ? " ve faturada kullanılıyor" : ""}`, `${XSLT_PAGE}?tasarim=${target.id}#xslt-kod`);
 }

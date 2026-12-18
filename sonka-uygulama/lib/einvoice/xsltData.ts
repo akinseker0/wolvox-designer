@@ -1,4 +1,5 @@
 import "server-only";
+import { checkXslt } from "./xsltCheck";
 import { companyInfo } from "../quoteData";
 import { invoiceBankLines, invoiceLookFull } from "../bank";
 import { logoBuffer } from "../pdf";
@@ -74,7 +75,9 @@ export async function customXslt(): Promise<string | null> {
 export async function designXslt(given?: InvoiceLookFull, opts: { varsayilan?: boolean } = {}): Promise<string> {
   if (!opts.varsayilan) {
     const c = await customXslt();
-    if (c) return c;
+    // [DENETİM 2026-12-18] Denetim sıkılaştı: eski sürümde kaydedilmiş ama artık geçmeyen bir tasarım faturaya gömülmez,
+    // indirilmez; yerine hazır şablon kullanılır (tasarım kod ekranında hatasıyla açılır, düzeltilip kaydedilebilir).
+    if (c && !checkXslt(c).errors.length) return c;
   }
   const look = given ?? (await invoiceLookFull());
   const co = await companyInfo();

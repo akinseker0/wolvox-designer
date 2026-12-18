@@ -72,7 +72,7 @@ export default async function FaturaTasarimi({ searchParams }: { searchParams: P
             <label className="f wide">Alt not<input name="footer" maxLength={300} defaultValue={look.footer} placeholder="Boşsa: bilgilendirme amaçlı olduğu yazılır" /></label>
             <label className="f">Önizlemede<select name="ornek" defaultValue="ornek"><option value="ornek">Örnek fatura</option><option value="doviz">Örnek dövizli fatura</option>{hasInvoice ? <option value="son">Son kesilen fatura</option> : null}</select></label>
             <fieldset className="f wide"><legend>e-Fatura / e-Arşiv görünümü (XSLT)</legend>
-              <label className="small" style={{ display: "block" }}><input type="checkbox" name="embedXslt" value="1" defaultChecked={look.embedXslt} /> Kesilen faturaya, faturada kullanılan tasarımı (XSLT) göm</label>
+              <label className="small" style={{ display: "block" }}><input type="checkbox" name="embedXslt" value="1" defaultChecked={look.embedXslt} disabled={!!activeId && access !== "ok"} /> Kesilen faturaya, faturada kullanılan tasarımı (XSLT) göm{activeId && access !== "ok" ? " (faturada XSLT tasarımı kullanıldığı için XSLT yetkisiyle değişir)" : ""}</label>
               <span className="small muted" style={{ display: "block" }}>
                 Resmi faturayı alıcı, entegratörün şablonuyla görür. Bu tasarımı resmi faturada kullanmak için XSLT dosyasını indirip entegratör portalına
                 şablon olarak yükleyin ya da kutuyu işaretleyin (fatura, tasarımla birlikte UBL olarak gönderilir). Entegratörle denenmedi; ilk faturayı test ortamında kesin.
