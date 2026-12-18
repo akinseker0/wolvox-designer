@@ -65,6 +65,8 @@ export async function companyInfo() {
     phones: ((s.companyPhones as { number: string }[] | undefined) ?? []).map((p) => showPhone(p.number)).filter(Boolean),
     emails: ((s.companyEmails as { email: string }[] | undefined) ?? []).map((e) => e.email).filter(Boolean),
     website: (s.companyWebsite as string | undefined) ?? "", tax: [s.companyTaxOffice, s.companyTaxNumber].filter(Boolean).join(" / "),
+    // TTK md. 39/2: ticari belgelerde MERSİS no (ve ticaret sicil no)
+    legal: [s.companyMersisNo ? `MERSİS no: ${s.companyMersisNo}` : "", s.companyTradeRegistryNo ? `Ticaret sicil no: ${s.companyTradeRegistryNo}` : ""].filter(Boolean).join(" · "),
   };
 }
 

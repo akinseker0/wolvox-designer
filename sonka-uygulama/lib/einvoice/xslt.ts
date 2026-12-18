@@ -4,11 +4,29 @@
 //  2) "Kesilen faturaya göm" açıksa UBL'de AdditionalDocumentReference (DocumentType XSLT) olarak gider.
 // Doğrulanmadı: GİB / entegratör doğrulayıcısında denenmedi. Sabit metinler (başlık, üst not, alt not, banka satırları) şablona yazılır;
 // tutarlar, taraflar, satırlar ve notlar faturadan okunur. "Yalnız …" satırı ve imza alanı yalnız Sonka PDF'inde.
+// Karekod (509 sıra no VUK Genel Tebliği; GİB Karekod Standardı Kılavuzu v1.0 §2.1-2.2) faturadan okunan alanlarla tarayıcıda çizilir
+// (gömülü qrcode betiği). Doğrulanmadı: entegratör görüntüleyicisi betik çalıştırmıyorsa karekod çıkmaz; entegratör testinde bakılmalı.
 import { esc } from "./xml";
 import type { InvoiceLookFull } from "../invoiceDesign";
+import { QRCODE_JS } from "./qrcodeJs";
 
 const FONT_PX: Record<InvoiceLookFull["size"], number> = { kucuk: 11.5, normal: 12.5, buyuk: 14 };
 const LOGO_PX: Record<InvoiceLookFull["logoSize"], number> = { kucuk: 50, normal: 70, buyuk: 95 };
+
+/** Karekod içeriği: GİB Karekod Standardı Kılavuzu v1.0 §2.1 (e-Fatura) ve §2.2 (e-Arşiv) anahtarları, aynı sırayla; tutarlar noktalı, 2 hane.
+ *  Oran başına "kdvmatrah(20)" / "hesaplanankdv(20)" çifti (kılavuzdaki örnekteki gibi). */
+const KAREKOD = `<script><![CDATA[${QRCODE_JS}]]></script>
+<script>(function(){var v=[
+["vkntckn","<xsl:value-of select="cac:AccountingSupplierParty/cac:Party/cac:PartyIdentification/cbc:ID[@schemeID='VKN' or @schemeID='TCKN']"/>"],
+["avkntckn","<xsl:value-of select="cac:AccountingCustomerParty/cac:Party/cac:PartyIdentification/cbc:ID[@schemeID='VKN' or @schemeID='TCKN']"/>"],
+["senaryo","<xsl:value-of select="cbc:ProfileID"/>"],["tip","<xsl:value-of select="cbc:InvoiceTypeCode"/>"],["tarih","<xsl:value-of select="cbc:IssueDate"/>"],
+["no","<xsl:value-of select="cbc:ID"/>"],["ettn","<xsl:value-of select="cbc:UUID"/>"],["parabirimi","<xsl:value-of select="cbc:DocumentCurrencyCode"/>"],
+["malhizmettoplam","<xsl:value-of select="format-number(cac:LegalMonetaryTotal/cbc:LineExtensionAmount,'0.00')"/>"],
+<xsl:for-each select="cac:TaxTotal/cac:TaxSubtotal">["kdvmatrah(<xsl:value-of select="cbc:Percent"/>)","<xsl:value-of select="format-number(cbc:TaxableAmount,'0.00')"/>"],["hesaplanankdv(<xsl:value-of select="cbc:Percent"/>)","<xsl:value-of select="format-number(cbc:TaxAmount,'0.00')"/>"],
+</xsl:for-each>["vergidahil","<xsl:value-of select="format-number(cac:LegalMonetaryTotal/cbc:TaxInclusiveAmount,'0.00')"/>"],
+["odenecek","<xsl:value-of select="format-number(cac:LegalMonetaryTotal/cbc:PayableAmount,'0.00')"/>"]];
+var o={};for(var i=0;i&lt;v.length;i++)o[v[i][0]]=v[i][1];var el=document.getElementById("karekod");el.setAttribute("data-karekod",JSON.stringify(o));
+try{QRCode.toString(JSON.stringify(o),{type:"svg",errorCorrectionLevel:"M",margin:1},function(e,svg){if(!e)el.innerHTML=svg;});}catch(e){}})();</script>`;
 
 /** Tasarımdan XSLT metni. logo: data:image/png;base64,... ya da null. banks: faturada yazılacak banka satırları. */
 export function buildXslt(look: InvoiceLookFull, opts: { logo: string | null; banks: string[] }): string {
@@ -37,6 +55,7 @@ export function buildXslt(look: InvoiceLookFull, opts: { logo: string | null; ba
     f.vade ? `<xsl:if test="cac:PaymentMeans/cbc:PaymentDueDate"><div>Son ödeme: <b><xsl:value-of select="concat(substring(cac:PaymentMeans/cbc:PaymentDueDate,9,2),'.',substring(cac:PaymentMeans/cbc:PaymentDueDate,6,2),'.',substring(cac:PaymentMeans/cbc:PaymentDueDate,1,4))"/></b></div></xsl:if>` : "",
     f.tip ? `<div>Senaryo: <b><xsl:value-of select="cbc:ProfileID"/></b> · Tip: <b><xsl:value-of select="cbc:InvoiceTypeCode"/></b></div>` : "",
     f.kur ? `<xsl:if test="cac:PricingExchangeRate"><div>Döviz kuru: 1 <xsl:value-of select="cbc:DocumentCurrencyCode"/> = <xsl:value-of select="format-number(cac:PricingExchangeRate/cbc:CalculationRate, '#.##0,0000', 'tr')"/> TL</div></xsl:if>` : "",
+    `<xsl:for-each select="cac:DespatchDocumentReference"><div>İrsaliye: <b><xsl:value-of select="cbc:ID"/></b> · <xsl:value-of select="concat(substring(cbc:IssueDate,9,2),'.',substring(cbc:IssueDate,6,2),'.',substring(cbc:IssueDate,1,4))"/></div></xsl:for-each>`,
     f.ettn ? `<div class="small">ETTN: <xsl:value-of select="cbc:UUID"/></div>` : "",
   ].join("");
   const title = look.title ? esc(look.title.toLocaleUpperCase("tr")) : `<xsl:choose><xsl:when test="cbc:ProfileID='EARSIVFATURA'">E-ARŞİV FATURA</xsl:when><xsl:otherwise>E-FATURA</xsl:otherwise></xsl:choose>`;
@@ -61,6 +80,8 @@ export function buildXslt(look: InvoiceLookFull, opts: { logo: string | null; ba
  <div><xsl:value-of select="$p/cac:PostalAddress/cbc:StreetName"/>&#160;<xsl:value-of select="$p/cac:PostalAddress/cbc:BuildingNumber"/>&#160;<xsl:value-of select="$p/cac:PostalAddress/cbc:CitySubdivisionName"/> / <xsl:value-of select="$p/cac:PostalAddress/cbc:CityName"/></div>
  <xsl:if test="$p/cac:Contact/cbc:Telephone or $p/cac:Contact/cbc:ElectronicMail"><div><xsl:value-of select="$p/cac:Contact/cbc:Telephone"/>&#160;<xsl:value-of select="$p/cac:Contact/cbc:ElectronicMail"/></div></xsl:if>
  <div>Vergi dairesi: <xsl:value-of select="$p/cac:PartyTaxScheme/cac:TaxScheme/cbc:Name"/> · <xsl:value-of select="$p/cac:PartyIdentification/cbc:ID[@schemeID='VKN' or @schemeID='TCKN']/@schemeID"/>: <xsl:value-of select="$p/cac:PartyIdentification/cbc:ID[@schemeID='VKN' or @schemeID='TCKN']"/></div>
+ <xsl:if test="$p/cac:PartyIdentification/cbc:ID[@schemeID='MERSISNO' or @schemeID='TICARETSICILNO']"><div><xsl:if test="$p/cac:PartyIdentification/cbc:ID[@schemeID='MERSISNO']">MERSİS no: <xsl:value-of select="$p/cac:PartyIdentification/cbc:ID[@schemeID='MERSISNO']"/></xsl:if><xsl:if test="$p/cac:PartyIdentification/cbc:ID[@schemeID='MERSISNO'] and $p/cac:PartyIdentification/cbc:ID[@schemeID='TICARETSICILNO']"> · </xsl:if><xsl:if test="$p/cac:PartyIdentification/cbc:ID[@schemeID='TICARETSICILNO']">Ticaret sicil no: <xsl:value-of select="$p/cac:PartyIdentification/cbc:ID[@schemeID='TICARETSICILNO']"/></xsl:if></div></xsl:if>
+ <xsl:if test="$p/cbc:WebsiteURI"><div><xsl:value-of select="$p/cbc:WebsiteURI"/></div></xsl:if>
 </xsl:template>
 <xsl:template match="/"><xsl:apply-templates select="inv:Invoice"/></xsl:template>
 <xsl:template match="inv:Invoice">
@@ -70,11 +91,11 @@ export function buildXslt(look: InvoiceLookFull, opts: { logo: string | null; ba
 h1{color:${acc};font-size:1.4em;margin:0 0 6px}.hnote{color:${acc};margin-top:4px}.to{margin:16px 0 8px}.small{font-size:.85em}
 table{width:100%;border-collapse:collapse;margin-top:8px}td,th{padding:6px;text-align:left;vertical-align:top}.r{text-align:right;white-space:nowrap}${tableCss}
 .sub{color:#666;font-size:.9em}.tot{margin:10px 0 0 auto;width:320px}.tot div{display:flex;justify-content:space-between;padding:3px 0}.grand{border-top:2px solid ${acc};font-weight:bold;font-size:1.1em;padding-top:6px}
-.notes{margin-top:20px;border-top:1px solid #e3e3e3;padding-top:8px;white-space:pre-wrap}.lbl{color:#777;font-size:.85em;text-transform:uppercase}.foot{margin-top:18px;text-align:center;color:#777;font-size:.85em}</style></head>
+.notes{margin-top:20px;border-top:1px solid #e3e3e3;padding-top:8px;white-space:pre-wrap}.lbl{color:#777;font-size:.85em;text-transform:uppercase}.foot{margin-top:18px;text-align:center;color:#777;font-size:.85em}.kk{margin:8px 0 0 auto;width:150px;height:150px}.kk svg{width:150px;height:150px}</style></head>
 <body><div class="page">
 <div class="head">
  <div class="co">${look.logo === "sol" ? logoImg : ""}<div><xsl:call-template name="taraf"><xsl:with-param name="p" select="cac:AccountingSupplierParty/cac:Party"/></xsl:call-template>${look.headerNote ? `<div class="hnote">${esc(look.headerNote)}</div>` : ""}</div></div>
- <div class="meta">${look.logo === "sag" ? `<div>${logoImg}</div>` : ""}<h1>${title}</h1>${meta}</div>
+ <div class="meta">${look.logo === "sag" ? `<div>${logoImg}</div>` : ""}<h1>${title}</h1>${meta}<div id="karekod" class="kk"></div></div>
 </div>
 <div class="to"><div class="lbl">Sayın</div><xsl:call-template name="taraf"><xsl:with-param name="p" select="cac:AccountingCustomerParty/cac:Party"/></xsl:call-template></div>
 <table><thead><tr>${head}</tr></thead><tbody><xsl:for-each select="cac:InvoiceLine"><tr>${cells}</tr></xsl:for-each></tbody></table>
@@ -88,7 +109,8 @@ table{width:100%;border-collapse:collapse;margin-top:8px}td,th{padding:6px;text-
 ${f.not ? `<xsl:if test="cbc:Note"><div class="notes"><div class="lbl">Not</div><xsl:for-each select="cbc:Note"><div><xsl:value-of select="."/></div></xsl:for-each></div></xsl:if>` : ""}
 ${f.banka && opts.banks.length ? `<div class="notes"><div class="lbl">Ödeme</div>${opts.banks.map((b) => `<div>${esc(b)}</div>`).join("")}</div>` : ""}
 ${look.footer ? `<div class="foot">${esc(look.footer)}</div>` : ""}
-</div></body></html>
+</div>
+${KAREKOD}</body></html>
 </xsl:template>
 </xsl:stylesheet>
 `;

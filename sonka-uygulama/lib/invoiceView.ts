@@ -4,6 +4,7 @@ import { db } from "./db";
 import { n } from "./format";
 import { asLines, invTotals, discOf, INVOICE_KIND, INVOICE_TYPE } from "./invoice";
 import { companyInfo } from "./quoteData";
+import { despatchRefs } from "./waybill-core";
 import { invoiceBankLines, invoiceLookFull } from "./bank";
 import { DESIGN_TEMPLATES, FONT_SCALE, LOGO_BOX, tutarYaziyla, type InvoiceLookFull } from "./invoiceDesign";
 
@@ -83,6 +84,8 @@ export async function invoiceView(inv: InvoiceLike, override?: { look: InvoiceLo
   if (f.tip) meta.push(["Tip", INVOICE_TYPE[inv.type] ?? inv.type]);
   if (inv.type === "IADE" && inv.refInvoiceNo) meta.push(["İade edilen fatura", `${inv.refInvoiceNo}${inv.refInvoiceDate ? ` · ${day(inv.refInvoiceDate)}` : ""}`]);
   if (f.kur && fx) meta.push(["Döviz kuru", `1 ${cur} = ${fx.toLocaleString("tr-TR", { maximumFractionDigits: 4 })} TL`]);
+  // VUK md. 230/5: irsaliyeden kesilen faturada irsaliye no ve sevk tarihi
+  for (const d of await despatchRefs(db, lines)) meta.push(["İrsaliye", `${d.id} · ${day(d.date)}`]);
   if (f.ettn && inv.uuid) meta.push(["ETTN", inv.uuid]);
 
   const totals: [string, string, boolean?][] = [["Ara toplam", m(t.subtotal)]];
@@ -97,7 +100,7 @@ export async function invoiceView(inv: InvoiceLike, override?: { look: InvoiceLo
     banner: inv.status === "DRAFT" ? "TASLAK · ÖNİZLEME" : inv.status === "CANCELLED" ? "İPTAL EDİLDİ" : inv.environment === "TEST" ? "TEST · RESMİ DEĞİL" : null,
     company: {
       name: co.name, logo: look.logo === "yok" ? null : co.logo,
-      lines: [co.address, co.phones.join(" · "), [...co.emails, co.website].filter(Boolean).join(" · "), co.tax ? `Vergi dairesi / no: ${co.tax}` : ""].filter(Boolean),
+      lines: [co.address, co.phones.join(" · "), [...co.emails, co.website].filter(Boolean).join(" · "), co.tax ? `Vergi dairesi / no: ${co.tax}` : "", co.legal].filter(Boolean),
     },
     headerNote: look.headerNote || null,
     meta,

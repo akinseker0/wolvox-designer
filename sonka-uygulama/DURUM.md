@@ -991,3 +991,11 @@ Müşteri geri bildirimi: fiyatın yanındaki ikinci kutunun iskonto olduğu anl
 - Sorun: Ayarlar > Fatura tasarımı'ndaki sağdaki önizleme boş kalıyordu. Yerelde de bulutta da aynıydı. Sebep, tüm sayfalara konan güvenlik başlıklarının (X-Frame-Options: DENY, frame-ancestors 'none') önizleme PDF'inin sayfa içindeki çerçevede gösterilmesini yasaklaması.
 - Düzeltme (next.config.ts): `/ayarlar/fatura-tasarimi/onizleme` yanıtı yalnız aynı siteden çerçevelenebilir (SAMEORIGIN, `frame-ancestors 'self'`). Yanıt yalnız PDF olduğundan, tarayıcının PDF görüntüleyicisi takılmasın diye bu yanıtın CSP'sinde yalnız çerçeve kuralı kalır. Diğer sayfalar DENY olarak kalır.
 - Test: başlıklar doğru, PDF geçerli (sayfaya çevrilip bakıldı). Bu ortamdaki test tarayıcısında PDF görüntüleyici olmadığından PDF'in çerçevede çizildiği burada görülemedi; gerçek Chrome'da bakılmalı (doğrulanmadı).
+
+## Fatura uygunluk kontrolü (2026-12-18)
+- Ayrıntı ve kaynaklar: planlar/fatura-uygunluk.md. Kesin onay entegratör test ortamı ve mali müşavirden gelir.
+- Eklenen: Ayarlar > Genel'de MERSİS no (16 hane) ve ticaret sicil no; UBL'de satıcı PartyIdentification (MERSISNO, TICARETSICILNO; şema kodları doğrulanmadı), fatura/teklif PDF'lerinde firma bilgisinde.
+- Eklenen: irsaliyeden kesilen faturada irsaliye no (e-İrsaliye no varsa o) ve sevk tarihi; UBL DespatchDocumentReference, PDF ve XSLT.
+- Eklenen: Sonka XSLT şablonunda GİB karekodu (Karekod Standardı Kılavuzu v1.0 anahtarları); qrcode paketinin tarayıcı sürümü şablona gömülür (scripts/karekod-paket.mjs).
+- Yapılamayan: UBL-TR şema/şematron doğrulaması (GİB sitesi bu ortamdan açılmadı).
+- Test: birim (irsaliye listesi, UBL sırası, MERSİS), şablon lxml ile uygulanıp tarayıcıda karekod matrisi sunucudaki qrcode ile birebir; demoda ayar kaydı, hatalı MERSİS reddi, fatura PDF'i ve yazdırma sayfası; fatura kesme 15/15; typecheck.

@@ -42,6 +42,9 @@ function party(p: Party) {
   const nm = splitName(p.name);
   return `<cac:Party>${opt("WebsiteURI", p.website)}`
     + `<cac:PartyIdentification><cbc:ID schemeID="${person ? "TCKN" : "VKN"}">${esc(p.vknTckn)}</cbc:ID></cac:PartyIdentification>`
+    // TTK md. 39/2. Doğrulanmadı: şema kodları (MERSISNO, TICARETSICILNO) GİB kod listesinden denetlenmeli.
+    + (p.mersisNo ? `<cac:PartyIdentification><cbc:ID schemeID="MERSISNO">${esc(p.mersisNo)}</cbc:ID></cac:PartyIdentification>` : "")
+    + (p.tradeRegistryNo ? `<cac:PartyIdentification><cbc:ID schemeID="TICARETSICILNO">${esc(p.tradeRegistryNo)}</cbc:ID></cac:PartyIdentification>` : "")
     + (person ? "" : `<cac:PartyName><cbc:Name>${esc(p.name)}</cbc:Name></cac:PartyName>`)
     + address(p)
     + `<cac:PartyTaxScheme><cac:TaxScheme><cbc:Name>${esc(p.taxOffice || "")}</cbc:Name></cac:TaxScheme></cac:PartyTaxScheme>`
@@ -93,6 +96,8 @@ export function buildUbl(inv: OutInvoice): string {
   if (inv.typeCode === "IADE" && inv.ref) {
     out.push(`<cac:BillingReference><cac:InvoiceDocumentReference><cbc:ID>${esc(inv.ref.id)}</cbc:ID><cbc:IssueDate>${trDateTime(inv.ref.date).date}</cbc:IssueDate><cbc:DocumentTypeCode>IADE</cbc:DocumentTypeCode></cac:InvoiceDocumentReference></cac:BillingReference>`);
   }
+  // VUK md. 230/5: irsaliye no ve tarihi (UBL 2.1 sırası: BillingReference'tan sonra, AdditionalDocumentReference'tan önce)
+  for (const d of inv.despatch ?? []) out.push(`<cac:DespatchDocumentReference><cbc:ID>${esc(d.id)}</cbc:ID><cbc:IssueDate>${trDateTime(d.date).date}</cbc:IssueDate></cac:DespatchDocumentReference>`);
   // Görüntüleme şablonu (XSLT): UBL 2.1'de imzadan önce. Doğrulanmadı (entegratör doğrulayıcısında denenmeli).
   if (inv.xslt) out.push(`<cac:AdditionalDocumentReference><cbc:ID>${esc(inv.uuid)}</cbc:ID><cbc:IssueDate>${date}</cbc:IssueDate><cbc:DocumentType>XSLT</cbc:DocumentType><cac:Attachment><cbc:EmbeddedDocumentBinaryObject characterSetCode="UTF-8" encodingCode="Base64" filename="${esc(inv.xslt.name)}" mimeCode="application/xml">${Buffer.from(inv.xslt.content, "utf8").toString("base64")}</cbc:EmbeddedDocumentBinaryObject></cac:Attachment></cac:AdditionalDocumentReference>`);
   out.push(`<cac:Signature><cbc:ID schemeID="VKN_TCKN">${esc(s.vknTckn)}</cbc:ID><cac:SignatoryParty><cac:PartyIdentification><cbc:ID schemeID="${s.vknTckn.length === 11 ? "TCKN" : "VKN"}">${esc(s.vknTckn)}</cbc:ID></cac:PartyIdentification>${address(s)}</cac:SignatoryParty><cac:DigitalSignatureAttachment><cac:ExternalReference><cbc:URI>#Signature_${esc(id || inv.uuid)}</cbc:URI></cac:ExternalReference></cac:DigitalSignatureAttachment></cac:Signature>`);
