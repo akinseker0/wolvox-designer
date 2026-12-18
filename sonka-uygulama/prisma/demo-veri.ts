@@ -41,6 +41,7 @@ async function main() {
   await uretim();
   await cekSenet();
   await cariEk();
+  await fiyatListeleri();
 }
 
 /** Temel demo: müşteriler, ürünler, stok, iş emirleri, satışlar, tahsilatlar, teklifler, bakım. İş emri varsa atlanır. */
@@ -655,4 +656,61 @@ async function cariEk() {
     ] });
   }
   console.log("Cari ekleri: yetkili kişiler, karta özel vade / iskonto, EUR ve GBP kuru");
+}
+
+/**
+ * Fiyat listesi örnekleri: tedarikçi alış listeleri (TL ve EUR, biri süresi geçmiş) ve satış listeleri.
+ * Her liste adına göre bir kez eklenir; satırlar ürün koduyla bulunur, olmayan ürün atlanır.
+ * Kurulu demolarda bir sonraki açılışta eksik liste eklenir, var olan veri değişmez, çift kayıt olmaz.
+ */
+async function fiyatListeleri() {
+  const ted1 = await db.customer.findFirst({ where: { name: "Akuamax Filtre Tedarik Ltd. Şti." }, select: { id: true } });
+  const ted2 = await db.customer.findFirst({ where: { name: "Saflık Yedek Parça" }, select: { id: true } });
+  const kafe = await db.customer.findFirst({ where: { name: "Örnek Kafe Ltd. Şti." }, select: { id: true } });
+  type Satir = [kod: string, fiyat: number, iskonto?: number];
+  const listeler: { name: string; currency?: string; pricesIncludeVat?: boolean; supplierId?: string; customerId?: string; startsAt?: Date; endsAt?: Date; isActive?: boolean; note: string; satirlar: Satir[] }[] = [];
+  if (ted1) {
+    listeler.push({
+      name: "Akuamax güncel alış listesi", supplierId: ted1.id, startsAt: gun(-60, 0), endsAt: gun(300, 23),
+      note: "Demo örnek: alış faturası ve siparişte birim fiyat buradan gelir",
+      satirlar: [["ARC-005", 3950], ["ARC-PMP", 5950], ["FLT-001", 195], ["FLT-SED", 82], ["FLT-KRB", 112], ["MBR-075", 385], ["TNK-012", 575], ["MSL-001", 172]],
+    }, {
+      name: "Akuamax önceki dönem alış listesi", supplierId: ted1.id, startsAt: gun(-425, 0), endsAt: gun(-61, 23),
+      note: "Demo örnek: süresi geçmiş liste, fiyatlara karışmaz",
+      satirlar: [["ARC-005", 3600], ["ARC-PMP", 5400], ["FLT-SED", 74], ["FLT-KRB", 98], ["MBR-075", 340], ["TNK-012", 520]],
+    });
+  }
+  if (ted2) {
+    listeler.push({
+      name: "Saflık yedek parça EUR listesi", currency: "EUR", supplierId: ted2.id, startsAt: gun(-30, 0),
+      note: "Demo örnek: euro fiyatlar güncel kurla TL'ye çevrilir",
+      satirlar: [["MBR-075", 7.4], ["TNK-012", 11.2, 5], ["FLT-SED", 1.55], ["FLT-KRB", 2.1], ["MSL-001", 3.3, 5], ["FLT-001", 3.6]],
+    });
+  }
+  if (kafe) {
+    listeler.push({
+      name: "Örnek Kafe kurumsal fiyatları", customerId: kafe.id, startsAt: gun(-30, 0), pricesIncludeVat: true,
+      note: "Demo örnek: yalnız bu müşteriye satışta kullanılır, fiyatlar ürün kartı gibi KDV dahil",
+      satirlar: [["ARC-005", 8100, 5], ["ARC-PMP", 10900, 5], ["SET-003", 750], ["MBR-075", 900], ["KIT-005", 2750]],
+    });
+  }
+  listeler.push({
+    name: "Bayi fiyat listesi (EUR)", currency: "EUR",
+    note: "Demo örnek: müşteri kartından bağlanabilir, euro fiyatlar KDV hariç",
+    satirlar: [["ARC-005", 120, 10], ["ARC-PMP", 165, 10], ["SET-003", 11], ["FLT-SED", 3.6], ["FLT-KRB", 4.6], ["MBR-075", 13.5], ["TNK-012", 17]],
+  });
+
+  const urunler = new Map((await db.product.findMany({ where: { code: { in: [...new Set(listeler.flatMap((l) => l.satirlar.map((x) => x[0])))] } }, select: { id: true, code: true } })).map((u) => [u.code!, u.id]));
+  let eklenen = 0;
+  for (const l of listeler) {
+    if (await db.priceList.findFirst({ where: { name: l.name }, select: { id: true } })) continue;
+    const lines = l.satirlar.filter(([kod]) => urunler.has(kod)).map(([kod, price, discountPct]) => ({ productId: urunler.get(kod)!, price, discountPct: discountPct ?? 0 }));
+    if (!lines.length) continue;
+    await db.priceList.create({ data: {
+      name: l.name, currency: l.currency ?? "TRY", pricesIncludeVat: l.pricesIncludeVat ?? false, supplierId: l.supplierId ?? null, customerId: l.customerId ?? null,
+      startsAt: l.startsAt ?? null, endsAt: l.endsAt ?? null, isActive: l.isActive ?? true, note: l.note, lines: { create: lines },
+    } });
+    eklenen++;
+  }
+  console.log(eklenen ? `Fiyat listesi örnekleri: ${eklenen} liste eklendi` : "Fiyat listesi örnekleri zaten var, atlandı");
 }

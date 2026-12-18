@@ -936,3 +936,14 @@ Müşteri isteği: sağ üstte bir zil; bakım zamanı yaklaşanlar, o günün b
 - Telefonda zil kullanıcı simgesinin solunda; liste ekran genişliğinde açılır. Üst satır taşmasın diye telefonda görünüm seçicisinin simgesi gizlendi, 400 px altında düğmeler biraz daraldı.
 - Demo testi (masaüstü 1366, telefon 390 ve 360; yönetici ve teknisyen): zil ve sayı, açınca sayının sıfırlanması ve yenileyince geri gelmemesi, Esc ile kapanma, bildirime tıklayınca sayfanın açılması, listenin ekrandan taşmaması; bugün vadeli çek, bugün vadesi gelen alacak, bugünkü bakım, görev ve acil iş için deneme kayıtlarıyla doğru satırlar çıktı; teknisyen yalnız kendisine atanmış acil işi gördü. Fatura ve stok testleri (fs.mjs) yeniden geçti. typecheck temiz.
 - Kılavuz: Görevler ve hatırlatmalar > Bildirim zili.
+
+## Fiyat listesi örnek verisi (2026-12-18)
+Müşteri isteği: fiyat listelerine örnek veri.
+- `prisma/demo-veri.ts` içinde yeni `fiyatListeleri()` bölümü. Demo her açılışta çalıştığı için kurulu demolara da bir sonraki açılışta gelir. Her liste adına göre bir kez eklenir; aynı adda liste varsa dokunulmaz, tekrar açılışta çift kayıt olmaz. Satırlar ürün koduyla bulunur, olmayan ürün atlanır. Şema değişmedi, var olan veri değişmez.
+- Tedarikçi (alış) listeleri, KDV hariç:
+  - Akuamax güncel alış listesi (TL, 8 ürün, geçerlilik bugünden 60 gün önce başlar, yaklaşık 10 ay sonra biter).
+  - Akuamax önceki dönem alış listesi (TL, 6 ürün, süresi geçmiş; fiyatlara karışmaz, geçmiş için örnek).
+  - Saflık yedek parça EUR listesi (EUR, 6 ürün, iki üründe %5 iskonto; güncel kurla TL'ye çevrilir).
+- Satış listeleri: Örnek Kafe kurumsal fiyatları (yalnız Örnek Kafe; KDV dahil, cihazlarda %5 iskonto) ve Bayi fiyat listesi (EUR, KDV hariç, müşteri kartından bağlanabilir; hiçbir müşteriye bağlı gelmez). Genel liste eklenmedi, diğer müşterilerin satış fiyatı değişmez.
+- Döviz örneği EUR seçildi: bulut demosunda USD kuru yok (TCMB çekilemiyor), EUR kuru demo verisinde var. Kuru olmayan dövizli liste alışta uygulanmaz.
+- Demo testi (masaüstü 1366, telefon 390; 17 deneme geçti): iki sekmede doğru listeler, EUR liste detayı, PDF ve Excel dışa aktarma; Akuamax'tan alış faturasında membran 385 TL ve cihaz 3.950 TL (süresi geçmiş liste değil), Saflık'tan basınç tankı 11,20 EUR → 580,72 TL ve %5 iskonto; satın alma siparişinde aynı fiyatlar ve liste notu; Örnek Kafe'ye satışta kurumsal fiyat, diğer müşteride ürün kartı fiyatı; telefonda taşma yok. Fatura ve stok testleri (fs.mjs) yeniden geçti. typecheck temiz.
