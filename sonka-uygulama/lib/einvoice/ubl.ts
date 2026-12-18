@@ -1,10 +1,15 @@
 // UBL-TR 1.2 fatura XML'i (EDM'ye gönderilir; BirFatura'da iade gibi modelle gönderilemeyen faturalar için).
 // Öğe sırası UBL 2.1 Invoice şemasına göre. İmzayı entegratör atar; burada imza yeri (cac:Signature) bırakılır.
-// Doğrulanmadı: e-Arşiv "gönderim şekli" bilgisi (ELEKTRONIK/KAGIT) eklenmedi; EDM'de EARCHIVE başlığıyla gidiyor.
+// Doğrulanmadı: e-Arşiv "gönderim şekli" (ELEKTRONIK/KAGIT) UBL'de ayrı alan olarak yazılmıyor; e-Arşiv raporunu entegratör hazırlar.
+// Elektronik iletimde "e-Arşiv izni kapsamında..." ibaresi ve internet satışı bilgileri notlara da yazılır (build.ts saleNotes).
+// İnternet satışı (509 Tebliğ IV.2.4.5): web adresi satıcının WebsiteURI'sinde, taşıyan Delivery/CarrierParty'de, gönderim tarihi
+// Delivery/Despatch/ActualDespatchDate'te, ödeme şekli / tarihi / aracısı PaymentMeans'te. Doğrulanmadı: entegratörlerin internet
+// satışı alanlarını bu öğelerden okuduğu test ortamında denenmeli (EDM'de ayrıca INTERNETSALES başlığı true gider).
 // Doğrulanmadı (GİB test ortamında denenmeli): tevkifat (WithholdingTaxTotal), döviz kuru (PricingExchangeRate), ödeme (PaymentMeans)
 // ve ihracat profili (alıcı GTB, BuyerCustomerParty, satırda teslim şartı / GTİP / taşıma şekli; kap bilgisi yazılmıyor).
 import { esc } from "./xml";
 import type { OutInvoice, OutLine, Party } from "./types";
+import { payMeansCode, payText, type InternetSale } from "../saleInfo";
 
 const NS = [
   'xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"',
@@ -64,6 +69,24 @@ function withholdingTotal(rows: { code: string; name?: string | null; rate: numb
     + `</cac:WithholdingTaxTotal>`;
 }
 
+/** İnternet satışında taşıyan ve gönderim tarihi (UBL 2.1 Delivery sırası: CarrierParty, Despatch). */
+function internetDelivery(i: InternetSale) {
+  const carrier = i.carrierName && i.carrierTaxNo
+    ? `<cac:CarrierParty><cac:PartyIdentification><cbc:ID schemeID="${i.carrierTaxNo.length === 11 ? "TCKN" : "VKN"}">${esc(i.carrierTaxNo)}</cbc:ID></cac:PartyIdentification>`
+      + (i.carrierTaxNo.length === 11 ? "" : `<cac:PartyName><cbc:Name>${esc(i.carrierName)}</cbc:Name></cac:PartyName>`)
+      + `<cac:PostalAddress><cbc:CitySubdivisionName>-</cbc:CitySubdivisionName><cbc:CityName>-</cbc:CityName><cac:Country><cbc:Name>Türkiye</cbc:Name></cac:Country></cac:PostalAddress>`
+      + (i.carrierTaxNo.length === 11 ? `<cac:Person><cbc:FirstName>${esc(splitName(i.carrierName).first)}</cbc:FirstName><cbc:FamilyName>${esc(splitName(i.carrierName).family)}</cbc:FamilyName></cac:Person>` : "")
+      + `</cac:CarrierParty>`
+    : "";
+  return `<cac:Delivery>${carrier}<cac:Despatch><cbc:ActualDespatchDate>${esc(i.shipDate)}</cbc:ActualDespatchDate></cac:Despatch></cac:Delivery>`;
+}
+
+/** İnternet satışında ödeme şekli, tarihi ve aracısı. */
+function internetPayment(i: InternetSale) {
+  return `<cac:PaymentMeans><cbc:PaymentMeansCode>${payMeansCode(i.payMethod)}</cbc:PaymentMeansCode>${i.payDate ? `<cbc:PaymentDueDate>${esc(i.payDate)}</cbc:PaymentDueDate>` : ""}`
+    + `<cbc:InstructionNote>${esc(`İnternet satışı ödeme şekli: ${i.payMethod}${i.payMethod === "DIGER" || i.payAgent ? ` (${payText(i)})` : ""}`)}</cbc:InstructionNote></cac:PaymentMeans>`;
+}
+
 /** İhracatta asıl (yabancı) alıcı. */
 function exportBuyer(p: Party) {
   return `<cac:BuyerCustomerParty><cac:Party><cac:PartyIdentification><cbc:ID schemeID="PARTYTYPE">EXPORT</cbc:ID></cac:PartyIdentification><cac:PartyName><cbc:Name>${esc(p.name)}</cbc:Name></cac:PartyName>`
@@ -104,6 +127,8 @@ export function buildUbl(inv: OutInvoice): string {
   out.push(`<cac:AccountingSupplierParty>${party(s)}</cac:AccountingSupplierParty>`);
   out.push(`<cac:AccountingCustomerParty>${party(inv.customer)}</cac:AccountingCustomerParty>`);
   if (inv.export) out.push(exportBuyer(inv.export.buyer));
+  if (inv.internet) out.push(internetDelivery(inv.internet));
+  if (inv.internet) out.push(internetPayment(inv.internet));
   if (inv.payment?.iban) {
     const due = inv.payment.dueDate ? `<cbc:PaymentDueDate>${trDateTime(inv.payment.dueDate).date}</cbc:PaymentDueDate>` : "";
     out.push(`<cac:PaymentMeans><cbc:PaymentMeansCode>42</cbc:PaymentMeansCode>${due}<cac:PayeeFinancialAccount><cbc:ID>${esc(inv.payment.iban.replace(/\s+/g, ""))}</cbc:ID><cbc:CurrencyCode>${esc(inv.payment.currency)}</cbc:CurrencyCode></cac:PayeeFinancialAccount></cac:PaymentMeans>`);

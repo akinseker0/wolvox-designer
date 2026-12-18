@@ -4,6 +4,7 @@
 // ödenecek = KDV dahil toplam − tevkifat. Döviz faturasında tutarlar döviz cinsinden, kur PricingExchangeRate'te.
 import { invCalc } from "../invoiceCalc";
 import type { EinvKind, ExportOut, OutInvoice, OutLine, Party } from "./types";
+import { EARSIV_ELEKTRONIK, INTERNET_IBARE, internetRows, type SaleInfo } from "../saleInfo";
 
 const r2 = (v: number) => Math.round(v * 100) / 100;
 
@@ -34,6 +35,7 @@ export type BuildInput = {
   discountAmount?: number | null;
   payment?: { iban: string; currency: string; dueDate?: Date | null } | null;
   export?: ExportOut | null;
+  saleInfo?: SaleInfo | null;
 };
 
 /** Vergi no yoksa e-Arşivde GİB'in nihai tüketici için kullandığı 11111111111 yazılır. */
@@ -80,17 +82,29 @@ export function buildOut(p: BuildInput): OutInvoice {
   // İhracatta alıcı GTB, yabancı alıcı export.buyer'da
   const customer = exp ? GTB_PARTY : { ...p.customer, vknTckn: (p.customer.vknTckn || "").replace(/\D/g, "") || ANON_TCKN };
   const currency = (p.currency || "TRY").toUpperCase();
+  const internet = exp ? null : p.saleInfo?.internet ?? null;
   return {
     uuid: p.uuid, id: p.id, issueDate: p.issueDate, kind: p.kind,
     profile: exp ? "IHRACAT" : p.kind === "EARSIV" ? "EARSIVFATURA" : p.scenario,
     typeCode: TYPE_CODE[p.type] ?? "SATIS", currency, fxRate: currency === "TRY" ? null : p.fxRate ?? null,
-    notes: [...(p.notes ?? []), p.docNo ? `Belge no: ${p.docNo}` : null].filter((x): x is string => !!x && !!x.trim()),
-    supplier: p.supplier, customer, senderAlias: p.senderAlias ?? null, receiverAlias: p.kind === "EFATURA" ? p.receiverAlias ?? null : null,
+    notes: [...(p.notes ?? []), p.docNo ? `Belge no: ${p.docNo}` : null, ...(exp ? [] : saleNotes(p.saleInfo, p.kind))].filter((x): x is string => !!x && !!x.trim()),
+    supplier: internet ? { ...p.supplier, website: internet.web } : p.supplier, customer, senderAlias: p.senderAlias ?? null, receiverAlias: p.kind === "EFATURA" ? p.receiverAlias ?? null : null,
     lines, taxes, withholdings: [...byWh.values()], generalDiscount: c.discount,
     totals: { lineExtension, allowance: 0, lineDiscount: r2(lines.reduce((a, l) => a + l.discount, 0)), taxExclusive: lineExtension, vat, taxInclusive: r2(lineExtension + vat), withholding, payable: r2(lineExtension + vat - withholding) },
     ref: p.ref ?? null, orderRef: p.docNo ?? null, despatch: p.despatch ?? [],
     payment: p.payment ?? null, export: exp,
+    internet, sendMethod: exp ? null : p.saleInfo?.send ?? null,
   };
+}
+
+/** İnternet satışı ve elektronik iletim ibareleri faturanın notlarına da yazılır; böylece entegratörün kendi görünümünde de
+ *  çıkar (doğrulanmadı: entegratör bu ibareleri kendisi de ekliyorsa iki kez görünebilir, test ortamında bakılmalı). */
+export function saleNotes(si: SaleInfo | null | undefined, kind: EinvKind): string[] {
+  if (!si) return [];
+  const out: string[] = [];
+  if (si.internet) out.push(INTERNET_IBARE, internetRows(si.internet).map(([k, v]) => `${k}: ${v}`).join(" · "));
+  if (kind === "EARSIV" && si.send === "ELEKTRONIK") out.push(EARSIV_ELEKTRONIK);
+  return out;
 }
 
 /** Faturada tek metin olarak saklanan alıcı adresinden il / ilçe: adres "..., İlçe / İl" biçiminde yazılıyor. */

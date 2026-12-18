@@ -15,6 +15,8 @@ import { INVOICE_TYPE, asLines, invTotals, issuedInvoiceFor, totalsOf, buyerOf, 
 import { readInvLines, readInvHeader } from "@/lib/invoiceRead";
 import { setSetting } from "@/lib/settings";
 import { lookFromParams, DESIGN_TEMPLATES } from "@/lib/invoiceDesign";
+import { checkXslt } from "@/lib/einvoice/xsltCheck";
+import { XSLT_CUSTOM_KEY } from "@/lib/einvoice/xsltData";
 import { rateOf } from "@/lib/fx";
 import { einvState, einvProvider, companyParty, resolveKind, deliver, PROVIDER_LABEL, PROVIDER_TO } from "@/lib/einvoice/manager";
 import { writeInvoiceLines } from "@/lib/invoice-lines";
@@ -128,7 +130,7 @@ export async function saveInvoiceDraft(fd: FormData) {
     if (!INVOICE_TYPE[type]) throw new UserError("Fatura tipini seçin");
     const lines = await readInvLines(fd, { type });
     await assertQtys(db, lines);
-    const head = await readInvHeader(fd, lines, { counterTypes: type === "IADE" ? ["SATIS_IADE"] : ["SATIS_FATURASI"], type });
+    const head = await readInvHeader(fd, lines, { counterTypes: type === "IADE" ? ["SATIS_IADE"] : ["SATIS_FATURASI"], type, sales: true });
     const buyerName = str(fd, "buyerName"), buyerTaxNo = str(fd, "buyerTaxNo").replace(/\D/g, ""), buyerAddress = str(fd, "buyerAddress");
     if (!buyerName) throw new UserError("Alıcı adını / unvanını girin");
     if (buyerTaxNo && buyerTaxNo.length !== 10 && buyerTaxNo.length !== 11) throw new UserError("Vergi no 10, TC kimlik no 11 hane olmalı");
@@ -372,6 +374,27 @@ export async function saveInvoiceDesign(fd: FormData) {
     await audit(me, "UPDATE", "Setting", { label: `Fatura tasarımı · ${DESIGN_TEMPLATES[design.template]}${design.embedXslt ? " · XSLT faturaya gömülür" : ""}` });
   });
   return done("Fatura tasarımı kaydedildi");
+}
+
+/** Ayarlar > Fatura tasarımı > XSLT kod ekranı: kullanıcının yazdığı şablonu kaydeder ya da (sifirla) tasarımdan üretilene döner.
+ *  Önizleme tarayıcıda denetlenir; burada yasak yapılar yeniden denetlenir (lib/einvoice/xsltCheck.ts). */
+export async function saveCustomXslt(fd: FormData) {
+  const me = await requirePerm("settings.general");
+  if (fd.get("sifirla")) {
+    await attempt(async () => {
+      await db.setting.deleteMany({ where: { key: XSLT_CUSTOM_KEY } });
+      await audit(me, "UPDATE", "Setting", { label: "Fatura XSLT'si tasarım ayarlarından üretilene döndürüldü" });
+    });
+    return done("XSLT varsayılana döndü: fatura görünümü yine tasarım ayarlarından üretilecek");
+  }
+  const text = String(fd.get("xslt") ?? "").replace(/\r\n/g, "\n");
+  const { errors } = checkXslt(text);
+  if (errors.length) return fail(`XSLT kaydedilmedi: ${errors[0]}`);
+  await attempt(async () => {
+    await setSetting(XSLT_CUSTOM_KEY, text);
+    await audit(me, "UPDATE", "Setting", { label: `Fatura XSLT'si kod ekranından kaydedildi (${Math.round(text.length / 1000)} KB)` });
+  });
+  return done("XSLT kaydedildi");
 }
 
 /** Kur farkı faturası (Wolvox: dövizli faturada tahsilat / ödeme kuru farklıysa). Fark TL'dir:

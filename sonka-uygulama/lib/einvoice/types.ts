@@ -5,6 +5,8 @@
 // iki sağlayıcı (BirFatura REST/JSON, EDM SOAP), alıcı e-Fatura mükellefiyse e-Fatura, değilse e-Arşiv.
 // Kod kopyalanmadı; iş akışı ve alan anlamları alındı.
 
+import type { InternetSale } from "../saleInfo";
+
 export type EinvKind = "EFATURA" | "EARSIV";
 export type ProviderKey = "BIRFATURA" | "EDM";
 
@@ -76,6 +78,10 @@ export type OutInvoice = {
   ref?: { id: string; date: Date } | null; // iade edilen fatura
   /** VUK md. 230/5: faturaya aktarılan irsaliyeler (no ve sevk tarihi). */
   despatch?: { id: string; date: Date }[];
+  /** 509 Tebliğ IV.2.4.5 internet satışı bilgileri (lib/saleInfo.ts); normal faturada yok. */
+  internet?: InternetSale | null;
+  /** e-Arşiv gönderim şekli (Elektronik Arşiv Kılavuzu 3.3.2.2). */
+  sendMethod?: "ELEKTRONIK" | "KAGIT" | null;
   orderRef?: string | null; // iç belge no (sipariş / irsaliye bilgisi gibi gösterilir)
   xslt?: { name: string; content: string } | null; // Ayarlar > Fatura tasarımı "faturaya göm" açıksa görüntüleme şablonu
 };

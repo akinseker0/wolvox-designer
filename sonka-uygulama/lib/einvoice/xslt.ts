@@ -8,6 +8,10 @@
 // (gömülü qrcode betiği). Doğrulanmadı: entegratör görüntüleyicisi betik çalıştırmıyorsa karekod çıkmaz; entegratör testinde bakılmalı.
 import { esc } from "./xml";
 import type { InvoiceLookFull } from "../invoiceDesign";
+import { EARSIV_ELEKTRONIK, INTERNET_IBARE, RETURN_SECTION } from "../saleInfo";
+
+// Notlar kapalı olsa da yasal ibareler (internet satışı, elektronik iletim) ve internet satışı bilgileri yazılır.
+const LEGAL_NOTE = `cbc:Note[.='${INTERNET_IBARE}' or .='${EARSIV_ELEKTRONIK}' or starts-with(.,'Satışın yapıldığı web adresi:')]`;
 import { QRCODE_JS } from "./qrcodeJs";
 
 const FONT_PX: Record<InvoiceLookFull["size"], number> = { kucuk: 11.5, normal: 12.5, buyuk: 14 };
@@ -51,8 +55,8 @@ export function buildXslt(look: InvoiceLookFull, opts: { logo: string | null; ba
   ].join("");
   const meta = [
     `<div>Fatura no: <b><xsl:value-of select="cbc:ID"/></b></div>`,
-    `<div>Tarih: <b><xsl:value-of select="concat(substring(cbc:IssueDate,9,2),'.',substring(cbc:IssueDate,6,2),'.',substring(cbc:IssueDate,1,4))"/></b></div>`,
-    f.vade ? `<xsl:if test="cac:PaymentMeans/cbc:PaymentDueDate"><div>Son ödeme: <b><xsl:value-of select="concat(substring(cac:PaymentMeans/cbc:PaymentDueDate,9,2),'.',substring(cac:PaymentMeans/cbc:PaymentDueDate,6,2),'.',substring(cac:PaymentMeans/cbc:PaymentDueDate,1,4))"/></b></div></xsl:if>` : "",
+    `<div>Tarih: <b><xsl:value-of select="concat(substring(cbc:IssueDate,9,2),'.',substring(cbc:IssueDate,6,2),'.',substring(cbc:IssueDate,1,4))"/><xsl:if test="cbc:ProfileID='EARSIVFATURA' and cbc:IssueTime"><xsl:text> </xsl:text><xsl:value-of select="substring(cbc:IssueTime,1,5)"/></xsl:if></b></div>`, // e-Arşiv Başvuru Kılavuzu 5.1.3: saat ve dakika
+    f.vade ? `<xsl:if test="cac:PaymentMeans[cac:PayeeFinancialAccount]/cbc:PaymentDueDate"><div>Son ödeme: <b><xsl:value-of select="concat(substring(cac:PaymentMeans[cac:PayeeFinancialAccount]/cbc:PaymentDueDate,9,2),'.',substring(cac:PaymentMeans[cac:PayeeFinancialAccount]/cbc:PaymentDueDate,6,2),'.',substring(cac:PaymentMeans[cac:PayeeFinancialAccount]/cbc:PaymentDueDate,1,4))"/></b></div></xsl:if>` : "",
     f.tip ? `<div>Senaryo: <b><xsl:value-of select="cbc:ProfileID"/></b> · Tip: <b><xsl:value-of select="cbc:InvoiceTypeCode"/></b></div>` : "",
     f.kur ? `<xsl:if test="cac:PricingExchangeRate"><div>Döviz kuru: 1 <xsl:value-of select="cbc:DocumentCurrencyCode"/> = <xsl:value-of select="format-number(cac:PricingExchangeRate/cbc:CalculationRate, '#.##0,0000', 'tr')"/> TL</div></xsl:if>` : "",
     `<xsl:for-each select="cac:DespatchDocumentReference"><div>İrsaliye: <b><xsl:value-of select="cbc:ID"/></b> · <xsl:value-of select="concat(substring(cbc:IssueDate,9,2),'.',substring(cbc:IssueDate,6,2),'.',substring(cbc:IssueDate,1,4))"/></div></xsl:for-each>`,
@@ -106,7 +110,8 @@ table{width:100%;border-collapse:collapse;margin-top:8px}td,th{padding:6px;text-
  <xsl:if test="cac:WithholdingTaxTotal"><div><span>Tevkif edilen KDV</span><b>−<xsl:call-template name="para"><xsl:with-param name="v" select="cac:WithholdingTaxTotal/cbc:TaxAmount"/></xsl:call-template></b></div></xsl:if>
  <div class="grand"><span>Ödenecek tutar</span><span><xsl:call-template name="para"><xsl:with-param name="v" select="cac:LegalMonetaryTotal/cbc:PayableAmount"/></xsl:call-template></span></div>
 </div>
-${f.not ? `<xsl:if test="cbc:Note"><div class="notes"><div class="lbl">Not</div><xsl:for-each select="cbc:Note"><div><xsl:value-of select="."/></div></xsl:for-each></div></xsl:if>` : ""}
+${f.not ? `<xsl:if test="cbc:Note"><div class="notes"><div class="lbl">Not</div><xsl:for-each select="cbc:Note"><div><xsl:value-of select="."/></div></xsl:for-each></div></xsl:if>` : `<xsl:if test="${LEGAL_NOTE}"><div class="notes"><xsl:for-each select="${LEGAL_NOTE}"><div><xsl:value-of select="."/></div></xsl:for-each></div></xsl:if>`}
+<xsl:if test="cbc:Note[.='${INTERNET_IBARE}']"><div class="notes"><div class="lbl">İade bölümü</div><div>${RETURN_SECTION.split("\n").map(esc).join("</div><div>")}</div></div></xsl:if>
 ${f.banka && opts.banks.length ? `<div class="notes"><div class="lbl">Ödeme</div>${opts.banks.map((b) => `<div>${esc(b)}</div>`).join("")}</div>` : ""}
 ${look.footer ? `<div class="foot">${esc(look.footer)}</div>` : ""}
 </div>

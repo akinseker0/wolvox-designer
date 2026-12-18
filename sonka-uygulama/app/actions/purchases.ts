@@ -60,7 +60,7 @@ export async function savePurchase(fd: FormData) {
       direction: "GELEN", docType, type: docType === "ALIS_IADE" ? ("IADE" as const) : ("SATIS" as const), customerId: c.id,
       buyerName: b.buyerName, buyerTaxNo: b.buyerTaxNo || null, buyerTaxOffice: b.buyerTaxOffice || null, buyerAddress: b.buyerAddress || null,
       supplierInvoiceNo, issuedAt, dueDate, ...plan, note: optStr(fd, "note"), warehouseId,
-      lines: lines as unknown as Prisma.InputJsonValue, totals, ...head, projectId, exportInfo: undefined, expenseCategory, ledgerCategoryId,
+      lines: lines as unknown as Prisma.InputJsonValue, totals, ...head, projectId, exportInfo: undefined, saleInfo: undefined, expenseCategory, ledgerCategoryId,
     };
     if (prevId) {
       const prev = await db.invoice.findUnique({ where: { id: prevId } });

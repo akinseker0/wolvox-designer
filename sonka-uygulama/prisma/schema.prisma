@@ -2033,6 +2033,8 @@ model Invoice {
   expenseCategory   String? // alış / masraf faturasında gider kalemi (gelir-gider kategorisi)
   counterId         String? // belge seri / sayacı (Ayarlar > Belge numaraları); boşsa varsayılan
   exportInfo        Json? // ihracat: { incoterm, transport, country, buyerTaxId, gtip satırda }
+  // [GİB] e-Arşiv gönderim şekli ve internet satışı bilgisi (lib/saleInfo.ts): { send: ELEKTRONIK|KAGIT, internet: {...} | null }
+  saleInfo          Json?
   kurFarkiOfId      String? // bu fatura şu dövizli faturanın kur farkı faturasıdır
   objectionAt       DateTime? // alıcının itirazı (e-Arşiv / e-Fatura red sonrası)
   objectionNote     String?

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { asSaleInfo, internetRows } from "@/lib/saleInfo";
 import { notFound, redirect } from "next/navigation";
 import { requirePerm, can } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -87,6 +88,7 @@ export default async function FaturaDetay({ params }: { params: Promise<{ id: st
               {fx ? <div>Para birimi: <b>{inv.currency}</b> · kur <b>{n(inv.fxRate)}</b></div> : null}
               {prj ? <div>Proje: <b><Link href={`/projeler/${prj.id}`}>{prj.name}</Link></b></div> : null}
               {cc ? <div>Masraf merkezi: <b>{cc.name}</b></div> : null}
+              {(() => { const si = asSaleInfo(inv.saleInfo); if (!si) return null; return <div style={{ gridColumn: "1 / -1" }}>{si.internet ? <>İnternet satışı: <b>{si.internet.web}</b> · {internetRows(si.internet).slice(1).map(([k, v]) => `${k}: ${v}`).join(" · ")}</> : <>e-Arşiv gönderim şekli: <b>{si.send === "ELEKTRONIK" ? "Elektronik" : "Kâğıt"}</b></>}</div>; })()}
               {inv.type === "IHRACAT" && inv.exportInfo ? <div style={{ gridColumn: "1 / -1" }}>İhracat: <b>{(inv.exportInfo as { incoterm?: string }).incoterm}</b> · {(inv.exportInfo as { country?: string }).country}</div> : null}
               {kfOf ? <div style={{ gridColumn: "1 / -1" }}>Kur farkı faturası: <Link href={kfOf.docType ? `/fatura/alis/${kfOf.id}` : `/fatura/${kfOf.id}`}>{kfOf.invoiceNo ?? kfOf.docNo ?? "fatura"}</Link> için</div> : null}
               {inv.note ? <div style={{ gridColumn: "1 / -1" }}>Açıklama: <b>{inv.note}</b></div> : null}

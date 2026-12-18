@@ -9,6 +9,7 @@ import { taxDefs } from "./taxCodes";
 import { CURRENCIES, rateOf, allRates } from "./fx";
 import { asLines, type ILine } from "./invoice";
 import { isLinkedSource } from "./linked-source";
+import { PAY_LABEL, PAY_DATE_REQUIRED, type SaleInfo } from "./saleInfo";
 
 export const INCOTERMS = ["EXW", "FCA", "FAS", "FOB", "CFR", "CIF", "CPT", "CIP", "DAP", "DPU", "DDP"] as const;
 /** UBL TransportModeCode (UN/ECE 19): 1 deniz, 2 demiryolu, 3 karayolu, 4 hava, 5 posta. */
@@ -90,7 +91,7 @@ export async function readInvLines(fd: FormData, opts: { masraf?: boolean; type?
 }
 
 /** Başlık: para birimi ve kur, genel iskonto, proje, masraf merkezi, seri (sayaç), ihracat bilgisi. */
-export async function readInvHeader(fd: FormData, lines: ILine[], opts: { counterTypes: string[]; type?: string }) {
+export async function readInvHeader(fd: FormData, lines: ILine[], opts: { counterTypes: string[]; type?: string; sales?: boolean }) {
   const currency = str(fd, "currency") || "TRY";
   if (!(CURRENCIES as readonly string[]).includes(currency)) throw new UserError("Para birimini seçin");
   let fxRate: number | null = null;
@@ -115,10 +116,51 @@ export async function readInvHeader(fd: FormData, lines: ILine[], opts: { counte
     if (!e.country) throw new UserError("Alıcı ülkesini yazın");
     exportInfo = e as unknown as Prisma.InputJsonValue;
   }
+  const si = opts.sales ? readSaleInfo(fd, lines, opts.type ?? "SATIS") : null;
   return {
     currency, fxRate, discountPct: pct || null, discountAmount: amt || null,
     projectId, costCenterId, counterId, exportInfo,
+    saleInfo: si ? (si as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
   };
+}
+
+const isoDay = (v: string, label: string) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v) || Number.isNaN(new Date(`${v}T12:00:00Z`).getTime())) throw new UserError(`${label} geçerli bir tarih olmalı`);
+  return v;
+};
+
+/** e-Arşiv gönderim şekli ve internet satışı (lib/saleInfo.ts). Normal faturada ikisi de boştur, hiçbir şey istenmez.
+ *  İnternet satışında GİB'in istediği alanlar zorunlu olur ve fatura elektronik iletilir. */
+export function readSaleInfo(fd: FormData, lines: ILine[], type: string): SaleInfo | null {
+  if (type === "IHRACAT") return null;
+  const sendRaw = str(fd, "sendMethod");
+  let send: SaleInfo["send"] = sendRaw === "ELEKTRONIK" || sendRaw === "KAGIT" ? sendRaw : null;
+  const internetOn = type !== "IADE" && str(fd, "internetSale") === "1";
+  if (!internetOn) return send ? { send, internet: null } : null;
+  const web = str(fd, "isWeb").slice(0, 200);
+  if (!web) throw new UserError("İnternet satışında satışın yapıldığı web adresini yazın");
+  if (!/^(https?:\/\/)?[^\s/.]+(\.[^\s/.]+)+(\/\S*)?$/i.test(web)) throw new UserError("Web adresi www.ornek.com biçiminde olmalı");
+  const payMethod = str(fd, "isPayMethod");
+  if (!PAY_LABEL[payMethod]) throw new UserError("İnternet satışında ödeme şeklini seçin");
+  const payOther = optStr(fd, "isPayOther")?.slice(0, 100) ?? null;
+  if (payMethod === "DIGER" && !payOther) throw new UserError("Ödeme şekli \"Diğer\" seçilince nasıl ödendiğini yazın");
+  const payAgent = optStr(fd, "isPayAgent")?.slice(0, 100) ?? null;
+  if (payMethod === "ODEMEARACISI" && !payAgent) throw new UserError("Ödeme aracısının (pazar yeri, ödeme platformu) adını yazın");
+  const payDateRaw = str(fd, "isPayDate");
+  if (!payDateRaw && PAY_DATE_REQUIRED.includes(payMethod)) throw new UserError("Bu ödeme şeklinde ödeme tarihi zorunlu");
+  const payDate = payDateRaw ? isoDay(payDateRaw, "Ödeme tarihi") : null;
+  const shipRaw = str(fd, "isShipDate");
+  if (!shipRaw) throw new UserError("Malın gönderildiği ya da hizmetin verildiği tarihi yazın");
+  const shipDate = isoDay(shipRaw, "Gönderim tarihi");
+  const carrierName = optStr(fd, "isCarrierName")?.slice(0, 150) ?? null;
+  const carrierTaxNo = str(fd, "isCarrierTaxNo").replace(/\D/g, "") || null;
+  // 509 Tebliğ IV.2.4.5: mal satışında taşıyanın adı / unvanı ve VKN / TCKN
+  const goods = lines.some((l) => !!l.productId);
+  if (goods && (!carrierName || !carrierTaxNo)) throw new UserError("Mal satışında gönderiyi taşıyanın unvanını ve vergi no / TC kimlik no'sunu yazın (kendiniz teslim ettiyseniz kendi firmanız)");
+  if (carrierTaxNo && carrierTaxNo.length !== 10 && carrierTaxNo.length !== 11) throw new UserError("Taşıyanın vergi no'su 10, TC kimlik no'su 11 hane olmalı");
+  if ((carrierName && !carrierTaxNo) || (!carrierName && carrierTaxNo)) throw new UserError("Taşıyanın unvanını ve vergi no'sunu birlikte yazın");
+  send = "ELEKTRONIK"; // internet satışında fatura elektronik iletilir (509 Tebliğ IV.2.4.5)
+  return { send, internet: { web, payMethod, payOther: payMethod === "DIGER" ? payOther : null, payAgent, payDate, shipDate, carrierName, carrierTaxNo } };
 }
 
 /** Fatura formlarının seçim listeleri. */

@@ -10,6 +10,8 @@ import { fromWaybills } from "@/lib/waybill";
 import { saveInvoiceDraft } from "@/app/actions/invoices";
 import { InvoiceForm, type InvoiceInit, type ExportInit } from "../invoice-form";
 import { invoiceFormRefs } from "@/lib/invoiceRead";
+import { asSaleInfo } from "@/lib/saleInfo";
+import { companyInfo } from "@/lib/quoteData";
 import { priceFor, convertPrice } from "@/lib/pricing";
 import { TaxOfficeList } from "@/components/tax-offices";
 import { FaturaNav, TurkcellWarn } from "../nav";
@@ -28,7 +30,7 @@ export default async function YeniFatura({ searchParams }: { searchParams: Promi
     turkcell(),
     db.product.findMany({ where: { deletedAt: null }, select: { id: true, name: true, salePrice: true, vatRate: true, pricesIncludeVat: true, vatExemptionCode: true, withholdingCode: true, trackMode: true, unit2Id: true, unit2Factor: true }, orderBy: { name: "asc" } }),
     db.warehouse.findMany({ where: { isActive: true, type: { not: "PROJE" } }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
-    invoiceFormRefs(["SATIS_FATURASI", "SATIS_IADE"]),
+    invoiceFormRefs(["SATIS_FATURASI", "SATIS_IADE"]).then(async (r) => ({ ...r, website: (await companyInfo()).website })),
   ]);
   const unitNames = new Map((await db.unit.findMany({ select: { id: true, name: true } })).map((u) => [u.id, u.name]));
   const prods = products.map((p) => { const s = n(p.salePrice ?? 0); return { id: p.id, name: p.name, vatRate: p.vatRate, exemptionCode: p.vatExemptionCode, withholdingCode: p.withholdingCode, trackMode: p.trackMode, unit2: p.unit2Id ? unitNames.get(p.unit2Id) ?? null : null, unit2Factor: p.unit2Factor != null ? Number(p.unit2Factor) : null, price: Math.round((p.pricesIncludeVat ? s / (1 + p.vatRate / 100) : s) * 100) / 100 }; });
@@ -38,7 +40,7 @@ export default async function YeniFatura({ searchParams }: { searchParams: Promi
   if (draftId) {
     const d = await db.invoice.findUnique({ where: { id: draftId } });
     if (d && d.status === "DRAFT") init = { id: d.id, customerId: d.customerId, buyerName: d.buyerName ?? "", buyerTaxNo: d.buyerTaxNo ?? "", buyerTaxOffice: d.buyerTaxOffice ?? "", buyerAddress: d.buyerAddress ?? "", type: d.type, warehouseId: d.warehouseId, workOrderIds: d.workOrderIds, lines: asLines(d.lines), refInvoiceId: d.refInvoiceId, refInvoiceNo: d.refInvoiceNo, refInvoiceDate: d.refInvoiceDate ? isoDate(d.refInvoiceDate) : null, dueDate: d.dueDate ? isoDate(d.dueDate) : null, installmentCount: d.installmentCount, installmentMonths: d.installmentMonths, note: d.note,
-      currency: d.currency, fxRate: d.fxRate ? n(d.fxRate) : null, discountPct: d.discountPct ? n(d.discountPct) : null, discountAmount: d.discountAmount ? n(d.discountAmount) : null, projectId: d.projectId, costCenterId: d.costCenterId, counterId: d.counterId, exportInfo: (d.exportInfo as ExportInit | null) ?? null };
+      currency: d.currency, fxRate: d.fxRate ? n(d.fxRate) : null, discountPct: d.discountPct ? n(d.discountPct) : null, discountAmount: d.discountAmount ? n(d.discountAmount) : null, projectId: d.projectId, costCenterId: d.costCenterId, counterId: d.counterId, exportInfo: (d.exportInfo as ExportInit | null) ?? null, saleInfo: asSaleInfo(d.saleInfo) };
     else error = "Taslak bulunamadı ya da kesilmiş.";
   } else if (one("iade")) {
     const o = await db.invoice.findUnique({ where: { id: one("iade") } });
