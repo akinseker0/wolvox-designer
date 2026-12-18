@@ -16,6 +16,7 @@ import { CommandPalette, type PaletteItem } from "@/components/command-palette";
 import { SideNav } from "@/components/sidenav";
 import { LocationReporter } from "@/components/location-reporter";
 import { ReminderPopup } from "@/components/reminder-popup";
+import { NotifBell } from "@/components/notif-bell";
 import { LiveCall } from "@/components/live-call";
 import { OfflineSync, OfflineBanner, LogoutButton } from "@/components/offline-sync";
 import { OfflineForms } from "@/components/offline-forms";
@@ -95,6 +96,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
               <option value="RENKLI">Renkli</option>
             </SkinSelect>
           </form>
+          <NotifBell />
           <Link href="/ayarlar/profil" className="app-user">
             <span className="app-avatar">{initial}</span>
             <span><b>{u.name}</b><small className="app-role">{u.roleName}</small></span>
