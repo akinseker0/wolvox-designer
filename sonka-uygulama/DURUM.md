@@ -967,3 +967,10 @@ Müşteri geri bildirimi: fiyatın yanındaki ikinci kutunun iskonto olduğu anl
 - Kullanıcı eklenince ve rolü değişince çalışır (`app/actions/settings.ts`).
 - Var olan kurulumlar: `lib/veriDuzelt.ts` sunucu açılışında bir kez (Setting `veri.girisPersonelKarti`) mevcut hesaplara kart açar. Demo böylece iki teknisyen ve satış kartıyla gelir.
 - Denendi: açılışta 3 kart açıldı, yönetici kartsız; yeni teknisyen hesabına kart açıldı; aynı adlı girişsiz karta yeni kart açılmadan bağlandı; genel denemeler temiz.
+
+## Yetkiler Personel'de, yalnız yönetici (2026-12-18)
+- Müşteri isteği: "yetki personel içinde olsun ve sadece yöneticiye görünür olsun". Hangi yetkilerin olacağını müşteri sonra planlayacak; yetki anahtarları ve rol/kişi mantığı değişmedi.
+- Roller sayfası `ayarlar/roller` → `personel/yetkiler` taşındı (Personel menüsünde "Yetkiler", yalnız Süperadmin görür; menüde `SUPER_ONLY` sözde yetkisi). Eski adres yeni sayfaya yönlenir; Ayarlar'dan Roller kaldırıldı.
+- Kişiye özel yetkiler (Ver/Al) personel kartının altında "Yetkiler" bölümünde, yalnız Süperadmin görür. Kullanıcı sayfasında yetki tablosu yok; personel kartına "Yetkileri aç" bağlantısı var. Personel kartındaki giriş hesabı adı kullanıcı sayfasına bağlantı.
+- Rol ve kişi yetkisi kaydeden işlemler (`saveRole`, `saveRolePerms`, `saveAllRolePerms`, `copyRole`, `resetRole`, `deleteRole`, `saveUserPerms`) artık yalnız Süperadmin'e açık (`requireSuper`). Kullanıcının rolünü seçmek Ayarlar > Kullanıcılar'da kaldı (users.manage).
+- Denendi: yönetici menü, sekme, sayfa, eski adres, kartta yetki verme; yetkileri verilmiş satış hesabı Yetkiler sayfasını ve kart bölümünü göremiyor; telefonda taşma yok; genel denemeler temiz.

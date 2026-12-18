@@ -62,6 +62,13 @@ export async function requireUser(): Promise<CurrentUser> {
   return u;
 }
 
+/** [MÜŞTERİ 2026-12-18] Yetki ayarları (roller, kişiye özel yetkiler) yalnız yöneticiye (Süperadmin) görünür ve değişir. */
+export async function requireSuper(): Promise<CurrentUser> {
+  const u = await requireUser();
+  if (!u.isSuper) redirect("/yetkisiz");
+  return u;
+}
+
 /** Sayfa/işlem koruması: yetkilerden biri yoksa yetkisiz sayfasına gönderir. */
 export async function requirePerm(...anyOf: string[]): Promise<CurrentUser> {
   const u = await requireUser();

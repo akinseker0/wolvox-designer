@@ -9,6 +9,8 @@ export type MenuItem = { key: string; label: string; href: string; perms: string
 // canlı takip "İş Emirleri"nde; SMS "Müşteriler"de. Az kullanılan alt sayfalar sol menüde değil, sayfaların sekmelerinde (tabOnly).
 const WO = ["workorders.viewAll", "workorders.own"];
 const T = true;
+/** Hiçbir role verilemeyen sözde yetki: yalnız Süperadmin (her şeye yetkili) geçer. */
+export const SUPER_ONLY = "yonetici.yalniz";
 export const MENU: MenuItem[] = [
   { key: "home", label: "Ana sayfa", href: "/", perms: [], icon: "⌂" },
   // 2026-12-18 revizesi: borç, alacak, çek, bakım günü, servis randevusu, görev ve hatırlatmalar tek takvimde
@@ -52,6 +54,8 @@ const CHILDREN: Record<string, MenuChild[]> = {
   hr: [
     { label: "Personel listesi", href: "/personel", perms: ["hr.view", "hr.manage", "hr.salary"] }, { label: "Yeni personel", href: "/personel/yeni", perms: ["hr.manage"], tabOnly: T }, { label: "İzinler", href: "/personel/izinler", perms: ["hr.view", "hr.manage", "hr.salary"] },
     { label: "Maaş ve ödemeler", href: "/personel/odemeler", perms: ["hr.salary"] }, { label: "Personel raporu", href: "/personel/rapor", perms: ["hr.salary"], tabOnly: T }, { label: "Hakedişler", href: "/finans/hakedisler", perms: ["earnings.all", "earnings.own"] },
+    // [MÜŞTERİ 2026-12-18] roller ve yetkiler Personel'de, yalnız yönetici (Süperadmin) görür
+    { label: "Yetkiler", href: "/personel/yetkiler", perms: [SUPER_ONLY] },
   ],
   // Proje listesinde "Yeni proje" ve "Proje raporu" düğmeleri var; menüde tek bağlantı
   projects: [{ label: "Projeler", href: "/projeler", tabOnly: T }, { label: "Yeni proje", href: "/projeler/yeni", perms: ["projects.manage"], tabOnly: T }, { label: "Proje raporu", href: "/projeler/rapor", tabOnly: T }],
@@ -84,7 +88,7 @@ const CHILDREN: Record<string, MenuChild[]> = {
   // Ayarlar sayfası her bölümü kart olarak listeler; menüde tek bağlantı
   settings: [
     { label: "Genel", href: "/ayarlar/genel", perms: ["settings.general", "users.manage"], tabOnly: T }, { label: "Şubeler", href: "/ayarlar/subeler", perms: ["settings.general"], tabOnly: T }, { label: "Fatura tanımları", href: "/ayarlar/fatura-tanimlari", perms: ["settings.general"], tabOnly: T },
-    { label: "Fatura tasarımı", href: "/ayarlar/fatura-tasarimi", perms: ["settings.general"], tabOnly: T }, { label: "Kullanıcılar", href: "/ayarlar/kullanicilar", perms: ["users.manage"], tabOnly: T }, { label: "Roller", href: "/ayarlar/roller", perms: ["roles.manage"], tabOnly: T },
+    { label: "Fatura tasarımı", href: "/ayarlar/fatura-tasarimi", perms: ["settings.general"], tabOnly: T }, { label: "Kullanıcılar", href: "/ayarlar/kullanicilar", perms: ["users.manage"], tabOnly: T },
     { label: "Menü düzeni", href: "/ayarlar/menu", perms: ["roles.manage"], tabOnly: T }, { label: "Banka ve POS", href: "/ayarlar/odeme", perms: ["settings.bankPos"], tabOnly: T }, { label: "Entegrasyonlar", href: "/ayarlar/entegrasyonlar", perms: ["settings.integrations"], tabOnly: T },
     { label: "İşlem geçmişi", href: "/ayarlar/islem-gecmisi", perms: ["audit.view"], tabOnly: T }, { label: "Yedekleme", href: "/ayarlar/yedekleme", perms: ["backup.create", "backup.restore"], tabOnly: T }, { label: "Veri silme", href: "/ayarlar/veri-silme", perms: ["data.bulkDelete"], tabOnly: T },
     { label: "Profil", href: "/ayarlar/profil", tabOnly: T },
