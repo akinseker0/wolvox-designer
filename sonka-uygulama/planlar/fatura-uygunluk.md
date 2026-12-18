@@ -38,12 +38,13 @@ Bu çalışma ortamından mevzuat.gov.tr, gib.gov.tr ve ebelge.gib.gov.tr açıl
 
 ## XSLT kod ekranı (2026-12-18)
 - Ayarlar > Fatura tasarımı altında: şablonu kodla değiştirme, yanında örnek faturaya uygulanmış önizleme (e-Arşiv, internet satışı, e-Fatura örnekleri; satıcı Ayarlar > Genel'den).
-- Kaydedilen kod, tasarım ayarlarından üretilen şablonun yerine geçer (indirilen dosya ve "faturaya göm" seçeneği bu kodu kullanır). "Varsayılana dön" kaydı siler.
+- İki ekran: "Hazır şablon kullan" (seçenekler) ve "XSLT tasarım" (kod). Birden fazla XSLT tasarımı kaydedilir; "Tasarımlar"dan biri faturada kullanılır (indirilen dosya ve "faturaya göm" onu kullanır). Hiçbiri seçili değilse hazır şablon kullanılır.
+- XSLT kodu ayrı yetkiye bağlı (`invoice.xslt`) ve telefondan açılmaz.
 - Karekod, ETTN, fatura no, tarih, taraflar, satırlar, KDV, ödenecek tutar ve notlar şablonda yoksa uyarı verir (kayıt engellenmez). Varsayılan şablonda hepsi var.
 
 ## Eklenenlerin yeri
 - İnternet satışı / gönderim şekli: `lib/saleInfo.ts` (alanlar, ibareler, kaynak notları), `lib/invoiceRead.ts` readSaleInfo (denetim), `app/(app)/fatura/invoice-form.tsx`, `lib/einvoice/build.ts` saleNotes, `lib/einvoice/ubl.ts` internetDelivery / internetPayment, `lib/einvoice/xslt.ts`, `lib/invoiceView.ts`.
-- XSLT kod ekranı: `app/(app)/ayarlar/fatura-tasarimi/xslt-editor.tsx`, denetim `lib/einvoice/xsltCheck.ts`, önizleme motoru `lib/einvoice/xsltEngine.ts`.
+- XSLT kod ekranı: `app/(app)/ayarlar/fatura-tasarimi/xslt-editor.tsx`, denetim `lib/einvoice/xsltCheck.ts`, önizleme motoru `lib/einvoice/xsltEngine.ts`, kayıtlı tasarımlar `lib/einvoice/xsltData.ts`, yetki ve telefon denetimi `lib/einvoice/xsltAccess.ts`, `lib/phone.ts`.
 - MERSİS / sicil no: `app/(app)/ayarlar/genel`, `lib/company.ts`, `lib/einvoice/manager.ts` (companyParty), `lib/einvoice/ubl.ts`, `lib/quoteData.ts` (PDF'ler).
 - İrsaliye: `lib/waybill-core.ts` despatchRefs (fatura satırının "WB:" kaynağı), `lib/einvoice/manager.ts` outFor, `lib/invoiceView.ts`.
 - Karekod: `lib/einvoice/xslt.ts`; betik `lib/einvoice/qrcodeJs.ts`, `scripts/karekod-paket.mjs` ile mevcut qrcode paketinden üretilir.

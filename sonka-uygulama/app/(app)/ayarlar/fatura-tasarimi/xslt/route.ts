@@ -1,14 +1,22 @@
-import { requirePerm } from "@/lib/auth";
-import { designXslt } from "@/lib/einvoice/xsltData";
+import { getUser } from "@/lib/auth";
+import { designText, designXslt } from "@/lib/einvoice/xsltData";
+import { xsltAccess, XSLT_PERM_MSG, XSLT_PHONE_MSG } from "@/lib/einvoice/xsltAccess";
 
 export const runtime = "nodejs";
 
-/** Fatura XSLT dosyası (entegratör portalına yüklemek için): kod ekranında kaydedilen şablon, yoksa tasarımdan üretilen.
- *  ?varsayilan=1 tasarım ayarlarından üretilen şablonu verir (kod ekranında "Varsayılanı yükle"). ?indir=1 dosya olarak indirir. */
+/** Fatura XSLT dosyası (entegratör portalına yüklemek için): faturada kullanılan tasarım, yoksa tasarım ayarlarından üretilen.
+ *  ?varsayilan=1 tasarım ayarlarından üretilen şablonu verir (kod ekranında "Varsayılanı yükle"). ?tasarim=<id> kayıtlı bir tasarımı verir.
+ *  ?indir=1 dosya olarak indirir. XSLT yetkisi gerekir; telefondan verilmez. */
 export async function GET(req: Request) {
-  await requirePerm("settings.general");
+  const u = await getUser();
+  if (!u) return new Response(null, { status: 307, headers: { location: "/login" } });
+  const a = await xsltAccess(u);
+  if (a !== "ok") return new Response(a === "telefon" ? XSLT_PHONE_MSG : XSLT_PERM_MSG, { status: 403, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "private, no-store" } });
   const q = new URL(req.url).searchParams;
-  return new Response(await designXslt(undefined, { varsayilan: q.has("varsayilan") }), {
+  const id = q.get("tasarim");
+  const text = id ? await designText(id) : await designXslt(undefined, { varsayilan: q.has("varsayilan") });
+  if (text === null) return new Response("Tasarım bulunamadı", { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } });
+  return new Response(text, {
     headers: {
       // text/plain: tarayıcı bu adresi doğrudan açarsa şablonu çalıştırmaz, yalnız metni gösterir
       "content-type": q.has("indir") ? "application/xml; charset=utf-8" : "text/plain; charset=utf-8",

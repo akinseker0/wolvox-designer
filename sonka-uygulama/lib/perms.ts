@@ -103,6 +103,7 @@ export const PERM_GROUPS: PermGroup[] = [
   { title: "Ayarlar", perms: [
     { key: "partners.manage", label: "Partner firmalar" },
     { key: "settings.general", label: "Genel ayarlar ve şubeler" },
+    { key: "invoice.xslt", label: "Fatura XSLT kodu ve tasarımları", desc: "Fatura tasarımında XSLT kodunu görme, değiştirme, indirme ve kayıtlı tasarımları yönetme. Genel ayarlar yetkisiyle birlikte gerekir; telefondan açılmaz" },
     { key: "users.manage", label: "Kullanıcılar", desc: "Süperadmin hesaplarına dokunamaz" },
     { key: "settings.bankPos", label: "Banka hesapları ve POS cihazları" },
     { key: "settings.integrations", label: "Entegrasyonlar" },
