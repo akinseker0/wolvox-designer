@@ -960,3 +960,10 @@ Müşteri geri bildirimi: fiyatın yanındaki ikinci kutunun iskonto olduğu anl
 - Neden: dosya seçme kutusu kendi doğal genişliğiyle (yaklaşık 400 px) `.inline` satırını kartın dışına itiyordu.
 - Düzeltme (`app/globals.css`, telefon bölümü): `.inline > input[type=file]` tam satır alır ve karta sığar; telefonda `.inline` en fazla kart genişliğinde. Personel kartındaki fotoğraf bloğuna `minWidth: 0` eklendi.
 - Denendi (390 ve 360 px): fiyat listesi detayı, müşteri, proje, personel (belge ve fotoğraf), iş emri, banka hesabı, ürün, genel ayarlar (logo), toplu yükleme sayfaları (potansiyel müşteri, hakediş, stok, iş emri, müşteri), yedekleme. Hiçbirinde taşma yok. Kredi kartı sayfası örnek kayıt olmadığı için denenmedi (doğrulanmadı).
+
+## Giriş hesaplarına otomatik personel kartı (2026-12-18)
+- Müşteri sorusu: programda iki teknisyen girişi varken personel listesi boştu. Giriş hesabı (Ayarlar > Kullanıcılar) ile personel kartı (Personel) ayrı kayıt; kart elle açılıp "Giriş hesabı" kutusuyla bağlanıyordu.
+- Müşteri seçimi "Otomatik kart": `lib/personelKarti.ts` yeni giriş hesabına bağlı personel kartı açar (ad soyad, rol adı unvan olarak, şube, cep, e-posta). Süperadmin ve Partner hesaplarına açılmaz. Hesabın kartı varsa dokunmaz; girişi olmayan aynı adlı tek bir kart varsa yeni kart açmaz, onu bağlar.
+- Kullanıcı eklenince ve rolü değişince çalışır (`app/actions/settings.ts`).
+- Var olan kurulumlar: `lib/veriDuzelt.ts` sunucu açılışında bir kez (Setting `veri.girisPersonelKarti`) mevcut hesaplara kart açar. Demo böylece iki teknisyen ve satış kartıyla gelir.
+- Denendi: açılışta 3 kart açıldı, yönetici kartsız; yeni teknisyen hesabına kart açıldı; aynı adlı girişsiz karta yeni kart açılmadan bağlandı; genel denemeler temiz.

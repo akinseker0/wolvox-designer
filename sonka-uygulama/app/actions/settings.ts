@@ -17,6 +17,7 @@ import { MENU, DEFAULT_ICON, validIcon, type MenuOverride } from "@/lib/menu";
 import { CO_ADDR, CO_KEYS } from "@/lib/company";
 import { DOC_TYPES, isDocType, thisYear } from "@/lib/doc-counter";
 import { FEATURES } from "@/lib/features";
+import { kullaniciPersonelKarti } from "@/lib/personelKarti";
 
 const all = (fd: FormData, k: string) => fd.getAll(k).map((v) => (typeof v === "string" ? v.trim() : ""));
 
@@ -230,6 +231,8 @@ export async function saveUser(fd: FormData) {
       await audit(me, "UPDATE", "User", { entityId: id, label: name, changes: diff(old as unknown as Record<string, unknown>, data, { name: "Ad", email: "E-posta", phone: "Telefon", roleId: "Rol", partnerId: "Partner firma", branchId: "Şube" }) });
       if (old.roleId !== role.id) await pruneOverrides(id);
       await ensureStaffBoxes(id);
+      // Rolü yönetici / partnerden çalışan rolüne geçen hesaba personel kartı (kartı varsa dokunmaz)
+      if (old.roleId !== role.id) await kullaniciPersonelKarti(id);
       return done("Kullanıcı kaydedildi", "/ayarlar/kullanicilar");
     }
     const p1 = str(fd, "password"), p2 = str(fd, "passwordConfirm");
@@ -238,6 +241,8 @@ export async function saveUser(fd: FormData) {
     const u = await db.user.create({ data: { ...data, passwordHash: await bcrypt.hash(p1, 10) } });
     await audit(me, "CREATE", "User", { entityId: u.id, label: name });
     await ensureStaffBoxes(u.id);
+    // [MÜŞTERİ 2026-12-18] yeni girişe bağlı personel kartı (yönetici ve partner hariç)
+    await kullaniciPersonelKarti(u.id);
     return done("Kullanıcı eklendi", "/ayarlar/kullanicilar");
   });
 }

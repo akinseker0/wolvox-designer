@@ -1,6 +1,7 @@
 import { db } from "./db";
 import { n } from "./format";
 import { applyStock, workWarehouseId } from "./ledger";
+import { kullaniciPersonelKarti } from "./personelKarti";
 
 /**
  * Bir kerelik veri düzeltmeleri. Sunucu açılınca çalışır; her biri Setting tablosuna anahtar yazar, bir daha çalışmaz.
@@ -74,6 +75,21 @@ export async function kisiselDepolariKaldir() {
   for (const o of ozet) console.log(`[veri] Kişisel depo kaldırıldı: ${o.depo} → ${o.hedef} (${o.satir} stok satırı taşındı)`);
 }
 
+const PERSONEL_KARTI = "veri.girisPersonelKarti";
+
+/** [MÜŞTERİ 2026-12-18] Var olan giriş hesaplarına (yönetici ve partner hariç) bir kez bağlı personel kartı açar. Kartı olan hesaba dokunmaz. */
+export async function girisHesaplarinaPersonelKarti() {
+  if (await db.setting.findUnique({ where: { key: PERSONEL_KARTI }, select: { key: true } })) return;
+  const users = await db.user.findMany({ select: { id: true, name: true }, orderBy: { createdAt: "asc" } });
+  const ozet: { ad: string; sonuc: string }[] = [];
+  for (const u of users) {
+    const r = await kullaniciPersonelKarti(u.id);
+    if (r === "acildi" || r === "baglandi") ozet.push({ ad: u.name, sonuc: r });
+  }
+  await db.setting.create({ data: { key: PERSONEL_KARTI, value: { tarih: new Date().toISOString(), kartlar: ozet } } });
+  for (const o of ozet) console.log(`[veri] ${o.ad}: personel kartı ${o.sonuc === "acildi" ? "açıldı" : "girişe bağlandı"}`);
+}
+
 export async function veriDuzelt() {
   try {
     await eskiFaturaBekleyenleri();
@@ -82,6 +98,11 @@ export async function veriDuzelt() {
   }
   try {
     await kisiselDepolariKaldir();
+  } catch (e) {
+    console.error("[veri] Bir kerelik düzeltme yapılamadı:", e instanceof Error ? e.message : e);
+  }
+  try {
+    await girisHesaplarinaPersonelKarti();
   } catch (e) {
     console.error("[veri] Bir kerelik düzeltme yapılamadı:", e instanceof Error ? e.message : e);
   }
