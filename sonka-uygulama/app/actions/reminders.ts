@@ -55,3 +55,18 @@ export async function deleteReminder(fd: FormData) {
   await audit(me, "DELETE", "Reminder", { entityId: r.id, label: `Hatırlatma silindi · ${r.title}` });
   return done("Hatırlatma silindi");
 }
+
+/** [MÜŞTERİ REVİZE 2026-12-18] Takvimde taşı: açık hatırlatma başka güne sürüklenince saati aynı kalır, günü değişir. */
+export async function moveReminder(fd: FormData) {
+  const me = await requirePerm("tasks.own", "tasks.all");
+  const r = await own(me, str(fd, "id"));
+  if (r.status !== "OPEN") return fail("Kapanmış hatırlatma taşınamaz");
+  const day = str(fd, "day");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return fail("Gün seçin");
+  const time = r.remindAt.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul" });
+  const at = parseDate(`${day}T${time}`);
+  if (!at) return fail("Gün geçersiz");
+  await db.reminder.update({ where: { id: r.id }, data: { remindAt: at, notifiedAt: null } });
+  await audit(me, "UPDATE", "Reminder", { entityId: r.id, label: `Hatırlatma taşındı · ${r.title} → ${day.split("-").reverse().join(".")}` });
+  return done("Hatırlatma taşındı");
+}

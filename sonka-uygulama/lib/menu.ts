@@ -11,6 +11,8 @@ const WO = ["workorders.viewAll", "workorders.own"];
 const T = true;
 export const MENU: MenuItem[] = [
   { key: "home", label: "Ana sayfa", href: "/", perms: [], icon: "⌂" },
+  // 2026-12-18 revizesi: borç, alacak, çek, bakım günü, servis randevusu, görev ve hatırlatmalar tek takvimde
+  { key: "calendar", label: "Takvim", href: "/takvim", perms: [...WO, "maintenance.manage", "cari.view", "ceksenet.view", "ceksenet.manage", "finance.allCash", "tasks.own", "tasks.all"], icon: "▤" },
   { key: "workorders", label: "İş Emirleri", href: "/is-emirleri/tum", perms: [...WO, "workorders.create", "maintenance.manage", "tasks.own", "tasks.all", "tracking.live"], icon: "✎" },
   { key: "customers", label: "Müşteriler", href: "/musteriler/sorgula", perms: ["customers.view", "customers.edit", "leads.callOwn", "leads.manage", "sms.send", "settings.integrations"], icon: "☺" },
   { key: "sales", label: "Satış", href: "/satis/yeni", perms: ["sales.pos", "quotes.manage", "orders.manage", "waybills.manage"], icon: "🛒" },
@@ -130,7 +132,7 @@ export const MENU_ICONS: [string, string][] = [
 export const DEFAULT_ICON: Record<string, string> = {
   home: "LayoutGrid", saha: "MapPin", customers: "Users", workorders: "ClipboardList", quotes: "FileText", sales: "ShoppingCart", tasks: "ListChecks", pbx: "Phone",
   tracking: "Crosshair", projects: "FolderKanban", rentals: "KeyRound", maintenance: "CalendarClock", catalog: "Package", stock: "Warehouse", invoice: "Receipt",
-  finance: "Wallet", hr: "Users", earnings: "Star", partners: "Handshake", sms: "Phone", settings: "Settings",
+  finance: "Wallet", hr: "Users", calendar: "CalendarClock", earnings: "Star", partners: "Handshake", sms: "Phone", settings: "Settings",
 };
 const ICON_OK = new Set(MENU_ICONS.map(([n]) => n));
 export const validIcon = (n: string | undefined) => !!n && ICON_OK.has(n);
