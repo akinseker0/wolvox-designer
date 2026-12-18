@@ -71,9 +71,41 @@ Yani tam motorda TsTabSheet, TASRXDBGrid, TAsAdQuery, TDataSource `var` ile kull
 ## 4. Örnek ve canlı durum
 `scripts/uretec/doviz_fiyat_ozelraporgen.py` → `doviz_fiyat_ozelrapor.asspack`
 
-- 2026-12-15: paket içe aktarıldı, rapor Wolvox'ta **açıldı** [CANLI, kullanıcı bildirimi].
-- Deneme ortamında veri yoktu. Şunlar hâlâ **[BEKLİYOR]**: dolu liste, sütun başlığıyla sıralama, "Seç" işareti,
-  "Seçilenleri Güncelle" ile yazma, Yazdır, MSSQL.
+- 2026-12-15: ilk sürüm içe aktarıldı, rapor Wolvox'ta **açıldı** [CANLI, kullanıcı bildirimi].
+- 2026-12-17: kurallar değişti (SURUMU 2). SQL, Firebird test kopyasında örnek veriyle sınandı. Bu sürüm Wolvox'ta
+  **[BEKLİYOR]**: açılış, dolu liste, sıralama, "Seç", "Seçilenleri Güncelle", Yazdır. MSSQL'de yalnız söz dizimi denetlendi.
+- Aynı raporun Stok Kartları düğmesiyle açılan hali: `doviz_fiyat_rapor_gridgen.py`. Kodu buradan alır; kural değişince
+  ikisini de üret (bkz. `ozel-rapor-grid-yollari.md` §B).
+
+Kurallar:
+- Son N günde (varsayılan 180) satılan her aktif stok tek satırdır. TL satış, satış günü kuruyla ana dövize çevrilir:
+  önce `FATURA_KUR`, yoksa `DOVIZ_HAREKET`'te o güne kadarki son kur. Kur yoksa Açıklama'da yazar.
+- Yeni döviz = en yüksek satış, yalnız karttakinden büyükse. Yeni TL = yeni döviz x `DOVIZ.SATIS_FIYATI`; hiç düşürülmez.
+- Döviz ve TL satırı tek UPDATE ile yazılır. Siteye göndermeyi Web Entegrasyon yapar.
+
+Öğrenilenler:
+- Döviz kodu her tabloda simgedir (`$`): `DOVIZ_HAREKET.DOVIZ_BIRIMI = DOVIZ.DOVIZ_SIMGESI` [STATİK + demo DB].
+- `KDV_DURUMU` 1 = Dahil, 0/NULL = Hariç. Hesabı satırın (`FATURAHR`) değeri belirler; dahilse
+  `KPB_KDV_HARICFY = KPB_FIYATI / (1 + KDV/100)` (`DmGenelU.GenelFaturaHareketIslemleri`) [STATİK].
+- `STOK_FIYAT`'ta KDV işareti yoktur. Kart fiyatının esası `AYAR.SF_KDV_DURUMU` **varsayıldı**.
+- `KPB_FIYATI` temel birim fiyatıdır; seçilen birimin fiyatı `KPB_FIYATI_2`'dir [STATİK].
+- Firebird 2.5: `MIN(BLKODU)` bütün birincil anahtarı gezebilir, `MIN(BLKODU + 0)` yaz. Satır başına kur araması yerine
+  gün + döviz tablosu kur (INNER JOIN -> MERGE). `BIGINT / 10000.0` ondalığı keser, önce `DOUBLE PRECISION`'a çevir.
+- Paket güncelleme: içe aktarma `PAKET_KODU`'nu arar, `SURUMU`'nu karşılaştırır, "Evet" denince eskisini silip yenisini yazar
+  (`TF_ScriptF.PaketYukle`) [STATİK]. Bu yüzden kod sabit kalmalı, her teslimde `SURUMU` artmalı.
+
+### Saf Script örneği: İskonto Girişi
+`iskonto_giris_safscript.pas` (kaynak) → `iskonto_giris_ozelraporgen.py` → `iskonto_giris_ozelrapor.asspack`
+
+- Ekranını kendi kuran hazır bir `.pas`, kodu değişmeden paketlenir: `var` ve yordamlar `GENELSCRIPT`'e aynen gider,
+  ana `begin..end.` bloğu `procedure IskontoGirisAc` olur, `OnStart` yalnız onu çağırır. `CompBaseName = 'TSafScript'`.
+- Dayanak [STATİK]: `ScriptRaporOpen` tür 2'de `TSafScript.Create` → `TAsScript.Execute` çağırır. Script Filtre de aynı
+  `Execute`'u kullanır; ikisinde de `CompBaseName`, sınıfın kendi adıdır.
+- Aynı kod elle yapıştırılmış haliyle 2026-11-25'te çalıştı [CANLI]. Paket hali 2026-12-16'da müşteride açıldı [CANLI,
+  kullanıcı bildirimi]; iki liste de boştu. Ekle/Sil ve yetki uyarısı paket halinde **[BEKLİYOR]**.
+- Bilinen eksik: Ekle, aynı cari grubundaki eski tanımı `CARI_BLKODU`, il ve alt gruba bakmadan kullanır; aynı ürün grubunun
+  satırını silip yalnız `ISKONTO_1` ile yazar. `iskonto_kisit_enforce` de `CARI_BLKODU` ve `BLSTKODU`'ya bakmaz.
+- `iskonto_kisit_ozelrapor.asspack` kullanılmaz: `CompBaseName` yanlış (rapor adı yazılmış), form açmıyor.
 
 ## 5. Nasıl yapıldı
 1. **Ekranın gerçeği okundu.** werp.exe içindeki form kaynağından (DFM) editörün sekmeleri ve `TF_SqlRaporFormPSF`

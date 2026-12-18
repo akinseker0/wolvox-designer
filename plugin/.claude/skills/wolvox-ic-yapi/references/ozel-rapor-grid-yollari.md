@@ -169,6 +169,15 @@ native grid'i barındırır.
   OnShow'da dinamik SQL; script'ten DB yazma (MERT testinde). Tam kontrol.
 - Sınırı: üretim/bakım daha ağır; bağımsız ekran (menü/kısayol gerektirir);
   salt listeleme için fazla.
+- Örnek: `doviz_fiyat_rapor_gridgen.py` (2026-12-17, SURUMU 2; Wolvox'ta **[BEKLİYOR]**). Kuralları ve SQL'i
+  `doviz_fiyat_ozelraporgen.py`'den alır; kural değişince iki paket birlikte üretilir.
+- Dikkat edilecekler [STATİK]:
+  - `Add_ASRXDBGrid` ve `AsRaporQueryLoad` yalnız özel rapor penceresinde kayıtlıdır, form paketinde derlenmez. Grid DFM'de durur.
+  - `{$CompFinder,FORM,ad,TSinif}` yerinde `ad:TSinif;` olur, `var` bloğunun içine yazılır. Değişken `AsFormCreate` dönünce hazırdır.
+  - `AsFormCreate` her çağrıda yeni form yaratır. `ShowModal` dönünce sorgu, listeler ve form `Free` + `nil` yapılır.
+  - `QueryCreate` ile açılan sorguyu `Free` et; sahibi programdır, kendiliğinden kapanmaz.
+  - Formun `OnShow`'unu bağlama: `TAsDesignerForm.FormShow` Wolvox ayarlarını (grid dahil) yükler. Hazırlığı `ShowModal`'dan önce yap.
+  - Her paketin kendi script nesnesi vardır (`TPSPaket.Create`); iki paketteki aynı adlar çakışmaz.
 
 ### C. Saf/Full Script runtime TForm + TListBox
 - Kurulum: Full Script'e yapıştır / küçük paket.
