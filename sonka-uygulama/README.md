@@ -114,7 +114,7 @@ fotoğraf ve belgeler, içerik listesi ve her parçanın özeti. Şifre yanlış
   yedeği yükleyin. Dosyanın içine bakmak için: `node scripts/yedek-ac.mjs sonka-XXXX.sonkayedek` (tabloları JSON, dosyaları
   klasör olarak çıkarır). Eski biçimli (`SONKAYEDEK1`, pg_dump içeren) yedekler aynı betikle `.dump`'a açılır ve `pg_restore` ile yüklenir.
 - **Veri silme şifresi** unutulursa: `node --env-file=.env scripts/veri-silme-sifresi-sifirla.mjs`, sonra uygulamadan yenisi belirlenir.
-- Testler: `npx tsx --require ./scripts/server-only-bos.cjs scripts/yedek-test.ts` (S3 imza örnekleri, sahte S3 / WebDAV).
+- Testler: `npx tsx --conditions=react-server scripts/yedek-test.ts` (S3 imza örnekleri, sahte S3 / WebDAV).
 
 ## Veri görüntüleyici (yalnız süper yönetici)
 

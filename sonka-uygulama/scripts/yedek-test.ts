@@ -1,5 +1,5 @@
 // Yedeğin sunucu dışı kopyası için testler: AWS imza örnekleri ve sahte S3 / WebDAV sunucularıyla yükleme, listeleme, silme.
-// Gerçek bir depolama hizmetine istek gitmez. Çalıştırma: npx tsx scripts/yedek-test.ts
+// Gerçek bir depolama hizmetine istek gitmez. Çalıştırma: npx tsx --conditions=react-server scripts/yedek-test.ts
 import assert from "node:assert/strict";
 import http from "node:http";
 import { mkdtemp, writeFile } from "node:fs/promises";
