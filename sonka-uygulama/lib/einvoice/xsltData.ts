@@ -6,6 +6,7 @@ import { logoBuffer } from "../pdf";
 import { getSetting } from "../settings";
 import type { InvoiceLookFull } from "../invoiceDesign";
 import { buildXslt } from "./xslt";
+import { buildDespatchXslt } from "./despatchXslt";
 import { randomBytes } from "node:crypto";
 import { db } from "../db";
 import type { Prisma } from "@prisma/client";
@@ -15,10 +16,9 @@ import type { Prisma } from "@prisma/client";
  *  Saklama (Setting tablosu): invoice.xsltDesigns = [{id, name, updatedAt}] liste, invoice.xsltDesign.<id> = şablon metni,
  *  invoice.xsltActive = etkin tasarımın id'si (yoksa null). Eski tek şablon (invoice.xsltCustom) ilk açılışta tasarıma taşınır. */
 export const XSLT_CUSTOM_KEY = "invoice.xsltCustom";
-export const XSLT_DESIGNS_KEY = "invoice.xsltDesigns";
-export const XSLT_ACTIVE_KEY = "invoice.xsltActive";
 export const XSLT_DESIGN_MAX = 20;
-export const xsltDesignKey = (id: string) => `invoice.xsltDesign.${id}`;
+export { type XsltDoc, isXsltDoc, designsKey, activeKey, xsltDesignKey, XSLT_DESIGNS_KEY, XSLT_ACTIVE_KEY, DESPATCH_EMBED_KEY } from "./xsltKeys";
+import { type XsltDoc, designsKey, activeKey, xsltDesignKey, DESPATCH_EMBED_KEY, XSLT_DESIGNS_KEY, XSLT_ACTIVE_KEY } from "./xsltKeys";
 /** updatedBy: son kaydedenin adı (eski kayıtlarda yok). */
 export type XsltDesign = { id: string; name: string; updatedAt: string; updatedBy?: string };
 
@@ -31,12 +31,12 @@ function asList(v: unknown): XsltDesign[] {
 }
 
 /** Kayıtlı tasarımlar (eski tek şablon varsa önce tasarıma taşınır). */
-export async function listDesigns(): Promise<{ designs: XsltDesign[]; activeId: string | null }> {
-  const rows = await db.setting.findMany({ where: { key: { in: [XSLT_DESIGNS_KEY, XSLT_ACTIVE_KEY, XSLT_CUSTOM_KEY] } } });
+export async function listDesigns(doc: XsltDoc = "fatura"): Promise<{ designs: XsltDesign[]; activeId: string | null }> {
+  const rows = await db.setting.findMany({ where: { key: { in: [designsKey(doc), activeKey(doc), XSLT_CUSTOM_KEY] } } });
   const get = (k: string) => rows.find((r) => r.key === k)?.value;
-  let designs = asList(get(XSLT_DESIGNS_KEY));
-  let activeId = typeof get(XSLT_ACTIVE_KEY) === "string" ? (get(XSLT_ACTIVE_KEY) as string) : null;
-  const legacy = get(XSLT_CUSTOM_KEY);
+  let designs = asList(get(designsKey(doc)));
+  let activeId = typeof get(activeKey(doc)) === "string" ? (get(activeKey(doc)) as string) : null;
+  const legacy = doc === "fatura" ? get(XSLT_CUSTOM_KEY) : null;
   if (typeof legacy === "string" && legacy.trim() && designs.length < XSLT_DESIGN_MAX) {
     const d: XsltDesign = { id: newDesignId(), name: "Kayıtlı tasarım", updatedAt: new Date().toISOString() };
     designs = [...designs, d];
@@ -56,15 +56,16 @@ export async function listDesigns(): Promise<{ designs: XsltDesign[]; activeId: 
 /** [MADDE 4 2026-12-21] Tasarım listesini değiştiren işlemler sırayla çalışır: liste satırı kilitlenir, liste kilidin içinde
  *  yeniden okunur. Önceden iki kişi aynı anda kaydedince ikisi de eski listeyi okuyup üzerine yazıyor, birinin tasarımı listeden
  *  düşüyordu (ya da silinen tasarım geri geliyordu). */
-export async function withDesignList<T>(fn: (tx: Prisma.TransactionClient, designs: XsltDesign[], activeId: string | null) => Promise<T>): Promise<T> {
-  await listDesigns(); // eski tek şablon varsa önce taşınır
+export async function withDesignList<T>(fn: (tx: Prisma.TransactionClient, designs: XsltDesign[], activeId: string | null) => Promise<T>, doc: XsltDoc = "fatura"): Promise<T> {
+  await listDesigns(doc); // eski tek şablon varsa önce taşınır
+  const dk = designsKey(doc), ak = activeKey(doc);
   return db.$transaction(async (tx) => {
-    await tx.setting.upsert({ where: { key: XSLT_DESIGNS_KEY }, update: {}, create: { key: XSLT_DESIGNS_KEY, value: [] } });
-    await tx.$queryRaw`SELECT key FROM "Setting" WHERE key = ${XSLT_DESIGNS_KEY} FOR UPDATE`;
-    const rows = await tx.setting.findMany({ where: { key: { in: [XSLT_DESIGNS_KEY, XSLT_ACTIVE_KEY] } } });
+    await tx.setting.upsert({ where: { key: dk }, update: {}, create: { key: dk, value: [] } });
+    await tx.$queryRaw`SELECT key FROM "Setting" WHERE key = ${dk} FOR UPDATE`;
+    const rows = await tx.setting.findMany({ where: { key: { in: [dk, ak] } } });
     const get = (k: string) => rows.find((r) => r.key === k)?.value;
-    const designs = asList(get(XSLT_DESIGNS_KEY));
-    const a = get(XSLT_ACTIVE_KEY);
+    const designs = asList(get(dk));
+    const a = get(ak);
     const activeId = typeof a === "string" && designs.some((d) => d.id === a) ? a : null;
     return fn(tx, designs, activeId);
   }, { timeout: 15000 });
@@ -76,32 +77,33 @@ export async function txSet(tx: Prisma.TransactionClient, key: string, value: un
 }
 
 /** Bir tasarımın şablon metni. */
-export async function designText(id: string): Promise<string | null> {
+export async function designText(id: string, doc: XsltDoc = "fatura"): Promise<string | null> {
   if (!validId(id)) return null;
-  const v = await getSetting<unknown>(xsltDesignKey(id), null);
+  const v = await getSetting<unknown>(xsltDesignKey(id, doc), null);
   return typeof v === "string" && v.trim() ? v : null;
 }
 
 /** Faturada kullanılan kayıtlı şablon: etkin tasarım (yoksa null, yani varsayılan üretilir). */
-export async function customXslt(): Promise<string | null> {
-  const rows = await db.setting.findMany({ where: { key: { in: [XSLT_DESIGNS_KEY, XSLT_ACTIVE_KEY, XSLT_CUSTOM_KEY] } } });
+export async function customXslt(doc: XsltDoc = "fatura"): Promise<string | null> {
+  const rows = await db.setting.findMany({ where: { key: { in: [designsKey(doc), activeKey(doc), XSLT_CUSTOM_KEY] } } });
   const get = (k: string) => rows.find((r) => r.key === k)?.value;
-  const legacy = get(XSLT_CUSTOM_KEY);
+  const legacy = doc === "fatura" ? get(XSLT_CUSTOM_KEY) : null;
   // Henüz taşınmamış eski tek şablon
   if (typeof legacy === "string" && legacy.trim()) return legacy;
-  const activeId = get(XSLT_ACTIVE_KEY);
-  if (!validId(activeId) || !asList(get(XSLT_DESIGNS_KEY)).some((d) => d.id === activeId)) return null;
-  return designText(activeId);
+  const activeId = get(activeKey(doc));
+  if (!validId(activeId) || !asList(get(designsKey(doc))).some((d) => d.id === activeId)) return null;
+  return designText(activeId, doc);
 }
 
 /** Fatura XSLT'si: kod ekranında kaydedilmiş şablon varsa o; yoksa (ya da varsayilan istenirse) kayıtlı / verilen tasarımdan üretilen.
  *  Üretilen şablonda firma logosu png / jpg ise gömülür. */
-export async function designXslt(given?: InvoiceLookFull, opts: { varsayilan?: boolean } = {}): Promise<string> {
+export async function designXslt(given?: InvoiceLookFull, opts: { varsayilan?: boolean; doc?: XsltDoc } = {}): Promise<string> {
+  const doc = opts.doc ?? "fatura";
   if (!opts.varsayilan) {
-    const c = await customXslt();
+    const c = await customXslt(doc);
     // [DENETİM 2026-12-18] Denetim sıkılaştı: eski sürümde kaydedilmiş ama artık geçmeyen bir tasarım faturaya gömülmez,
     // indirilmez; yerine hazır şablon kullanılır (tasarım kod ekranında hatasıyla açılır, düzeltilip kaydedilebilir).
-    if (c && !checkXslt(c).errors.length) return c;
+    if (c && !checkXslt(c, doc).errors.length) return c;
   }
   const look = given ?? (await invoiceLookFull());
   const co = await companyInfo();
@@ -109,6 +111,12 @@ export async function designXslt(given?: InvoiceLookFull, opts: { varsayilan?: b
   const mime = co.logo && /\.png$/i.test(co.logo) ? "image/png" : "image/jpeg";
   // 300 KB'tan büyük logo XSLT'yi ve faturayı şişirir; gömülmez
   const logo = buf && buf.length <= 300_000 ? `data:${mime};base64,${buf.toString("base64")}` : null;
+  if (doc === "irsaliye") return buildDespatchXslt(look, { logo });
   const banks = look.fields.banka ? await invoiceBankLines(look.bankIds) : [];
   return buildXslt(look, { logo, banks });
+}
+
+/** e-İrsaliyeye görüntüleme şablonu gömülsün mü. */
+export async function despatchEmbed(): Promise<boolean> {
+  return (await getSetting<unknown>(DESPATCH_EMBED_KEY, false)) === true;
 }

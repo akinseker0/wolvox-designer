@@ -36,6 +36,8 @@ export type OutDespatch = {
   carrier?: { taxNo: string; name: string } | null;
   trackingNo?: string | null;
   lines: DespatchLineOut[];
+  /** Ayarlar > Fatura tasarımı > e-İrsaliye "göm" açıksa görüntüleme şablonu (XSLT). */
+  xslt?: { name: string; content: string } | null;
 };
 
 const NS = [
@@ -108,6 +110,8 @@ export function buildDespatchUbl(d: OutDespatch): string {
   for (const n of d.notes) if (n.trim()) out.push(`<cbc:Note>${esc(n.trim().slice(0, 500))}</cbc:Note>`);
   out.push(`<cbc:LineCountNumeric>${d.lines.length}</cbc:LineCountNumeric>`);
   if (d.order) out.push(`<cac:OrderReference><cbc:ID>${esc(d.order.id)}</cbc:ID><cbc:IssueDate>${trDateTime(d.order.date).date}</cbc:IssueDate></cac:OrderReference>`);
+  // Görüntüleme şablonu (UBL 2.1 sırası: OrderReference'tan sonra, Signature'dan önce). Doğrulanmadı (entegratör doğrulayıcısında denenmeli).
+  if (d.xslt) out.push(`<cac:AdditionalDocumentReference><cbc:ID>${esc(d.uuid)}</cbc:ID><cbc:IssueDate>${date}</cbc:IssueDate><cbc:DocumentType>XSLT</cbc:DocumentType><cac:Attachment><cbc:EmbeddedDocumentBinaryObject characterSetCode="UTF-8" encodingCode="Base64" filename="${esc(d.xslt.name)}" mimeCode="application/xml">${Buffer.from(d.xslt.content, "utf8").toString("base64")}</cbc:EmbeddedDocumentBinaryObject></cac:Attachment></cac:AdditionalDocumentReference>`);
   out.push(`<cac:Signature><cbc:ID schemeID="VKN_TCKN">${esc(s.vknTckn)}</cbc:ID><cac:SignatoryParty><cac:PartyIdentification><cbc:ID schemeID="${s.vknTckn.length === 11 ? "TCKN" : "VKN"}">${esc(s.vknTckn)}</cbc:ID></cac:PartyIdentification><cac:PostalAddress>${address(s)}</cac:PostalAddress></cac:SignatoryParty><cac:DigitalSignatureAttachment><cac:ExternalReference><cbc:URI>#Signature_${esc(id || d.uuid)}</cbc:URI></cac:ExternalReference></cac:DigitalSignatureAttachment></cac:Signature>`);
   out.push(`<cac:DespatchSupplierParty>${party(s)}<cac:DespatchContact><cbc:Name>${esc(s.name)}</cbc:Name></cac:DespatchContact></cac:DespatchSupplierParty>`);
   out.push(`<cac:DeliveryCustomerParty>${party(d.customer)}</cac:DeliveryCustomerParty>`);

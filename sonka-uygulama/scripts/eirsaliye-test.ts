@@ -7,6 +7,10 @@ import { EdmProvider } from "../lib/einvoice/edm";
 import { unzipFirst } from "../lib/einvoice/zip";
 import { EInvoiceError, type Http } from "../lib/einvoice/types";
 import { blocks, text, textAt } from "../lib/einvoice/xml";
+import { checkXslt } from "../lib/einvoice/xsltCheck";
+import { buildDespatchXslt } from "../lib/einvoice/despatchXslt";
+import { lookFromParams } from "../lib/invoiceDesign";
+import { activeKey, designsKey, xsltDesignKey, XSLT_ACTIVE_KEY, XSLT_DESIGNS_KEY } from "../lib/einvoice/xsltKeys";
 
 let passed = 0;
 const t = async (name: string, fn: () => unknown) => { await fn(); passed++; console.log("✓", name); };
@@ -188,6 +192,62 @@ async function main() {
   });
 
   await t("GİB varsayılan posta kutusu sabit", () => assert.equal(GIB_DESPATCH_PK, "urn:mail:irsaliyepk@gib.gov.tr"));
+
+  // ---- e-İrsaliye tasarımı (XSLT) ----
+  const look = { ...lookFromParams(() => null, () => false), bankIds: [] };
+
+  await t("Hazır e-İrsaliye şablonu: denetimden hatasız ve uyarısız geçer, fatura alanı aramaz", () => {
+    const x = buildDespatchXslt(look, { logo: null });
+    assert.deepEqual(checkXslt(x, "irsaliye"), { errors: [], warnings: [] });
+    assert.match(x, /xmlns:des="urn:oasis:names:specification:ubl:schema:xsd:DespatchAdvice-2"/);
+    assert.doesNotMatch(x, /PayableAmount|TaxTotal|InvoiceLine/);
+  });
+
+  await t("Hazır şablon: renk ve logo kaçışlı, geçersiz renk varsayılana döner", () => {
+    const x = buildDespatchXslt({ ...look, accent: "red;}</style><script>" as string, logo: "sol" as typeof look.logo }, { logo: 'data:image/png;base64,AAA"><script>' });
+    assert.doesNotMatch(x, /<script>/);
+    assert.doesNotMatch(x, /red;\}/);
+    assert.deepEqual(checkXslt(x, "irsaliye").errors, []);
+  });
+
+  await t("İrsaliye şablonu denetimi: irsaliye alanları aranır, karekod ve fatura alanları aranmaz", () => {
+    const bos = `<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:template match="/"><html/></xsl:template></xsl:stylesheet>`;
+    const w = checkXslt(bos, "irsaliye").warnings.join(" | ");
+    assert.match(w, /DespatchLine/);
+    assert.match(w, /DeliveredQuantity/);
+    assert.match(w, /DespatchSupplierParty/);
+    assert.doesNotMatch(w, /karekod|PayableAmount|TaxTotal|InvoiceLine/);
+    const wf = checkXslt(bos, "fatura").warnings.join(" | ");
+    assert.match(wf, /PayableAmount/);
+    assert.doesNotMatch(wf, /DespatchLine/);
+  });
+
+  await t("İrsaliye şablonu denetimi: güvenlik kuralları fatura ile aynı", () => {
+    const bad = [
+      `<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:template match="/"><xsl:value-of select="document('file:///etc/passwd')"/></xsl:template></xsl:stylesheet>`,
+      `<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:include href="x.xslt"/></xsl:stylesheet>`,
+      `<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform" xmlns:ms="urn:schemas-microsoft-com:xslt"><ms:script>x</ms:script></xsl:stylesheet>`,
+      `<!DOCTYPE x [<!ENTITY e SYSTEM "file:///etc/passwd">]><xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"/>`,
+    ];
+    for (const b of bad) assert.ok(checkXslt(b, "irsaliye").errors.length > 0, b.slice(0, 80));
+  });
+
+  await t("e-İrsaliye tasarımları fatura tasarımlarından ayrı kayıtta durur", () => {
+    assert.equal(designsKey("fatura"), XSLT_DESIGNS_KEY);
+    assert.equal(activeKey("fatura"), XSLT_ACTIVE_KEY);
+    assert.notEqual(designsKey("irsaliye"), designsKey("fatura"));
+    assert.notEqual(activeKey("irsaliye"), activeKey("fatura"));
+    assert.notEqual(xsltDesignKey("abc", "irsaliye"), xsltDesignKey("abc", "fatura"));
+  });
+
+  await t("Şablon e-İrsaliyeye gömülür: OrderReference'tan sonra, Signature'dan önce", () => {
+    const x = buildDespatchUbl({ ...doc, xslt: { name: "sonka-irsaliye.xslt", content: "<x>ş</x>" } });
+    const i = x.indexOf("<cac:AdditionalDocumentReference>");
+    assert.ok(i > x.indexOf("<cac:OrderReference>") && i < x.indexOf("<cac:Signature>"));
+    assert.match(x, /<cbc:DocumentType>XSLT<\/cbc:DocumentType>/);
+    assert.ok(x.includes(`>${Buffer.from("<x>ş</x>", "utf8").toString("base64")}</cbc:EmbeddedDocumentBinaryObject>`));
+    assert.doesNotMatch(buildDespatchUbl(doc), /AdditionalDocumentReference/);
+  });
 
   console.log(`\n${passed} test geçti`);
 }
