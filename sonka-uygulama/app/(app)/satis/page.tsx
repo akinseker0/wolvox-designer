@@ -3,7 +3,7 @@ import type { Prisma } from "@prisma/client";
 import { requirePerm } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { PageHead, Card, Table, Empty, Stat, SubTabs } from "@/components/ui";
-import { tl, n } from "@/lib/format";
+import { dt, n, tl } from "@/lib/format";
 import { dayStart, addDays } from "@/lib/finance";
 import { saleInclude, saleRest, lineName } from "@/lib/saleView";
 
@@ -41,7 +41,7 @@ export default async function Satislar({ searchParams }: { searchParams: Promise
               return (
                 <tr key={s.id}>
                   <td><Link href={`/satis/${s.id}`}>{s.saleNo}</Link></td>
-                  <td>{s.createdAt.toLocaleString("tr-TR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })}</td>
+                  <td>{dt(s.createdAt)}</td>
                   <td>{s.customer ? <Link href={`/musteriler/${s.customer.id}`}>{s.customer.name}</Link> : <span className="muted">Perakende</span>}</td>
                   <td className="small">{s.lines.map(lineName).join(", ")}</td>
                   <td>{s.seller.name}</td>

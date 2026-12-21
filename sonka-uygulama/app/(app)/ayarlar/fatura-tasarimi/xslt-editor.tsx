@@ -9,6 +9,7 @@ import { useAppDialog, type Ask } from "@/components/app-dialog";
 import { useRouter } from "next/navigation";
 import { checkXslt, lineOf } from "@/lib/einvoice/xsltCheck";
 import { FIRMA_LOGO, fillLogo } from "@/lib/einvoice/xsltKeys";
+import { nbsp } from "@/lib/format";
 
 const BASE = "/ayarlar/fatura-tasarimi";
 export type Belge = "fatura" | "earsiv" | "irsaliye" | "servis";
@@ -65,7 +66,7 @@ async function imageToDataUri(file: File): Promise<string> {
 }
 const logoTag = (src: string) => `<img src="${src}" alt="Logo" style="max-height:70px;max-width:180px"/>`;
 
-const fmtDate = (iso: string) => { try { return new Date(iso).toLocaleString("tr-TR", { dateStyle: "short", timeStyle: "short" }); } catch { return ""; } };
+const fmtDate = (iso: string) => { try { return nbsp(new Date(iso).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", dateStyle: "short", timeStyle: "short" })); } catch { return ""; } };
 
 /** Telefon boyutunda dokunmatik ekran: kod gösterilmez (sunucu da telefonu ayrıca engeller). */
 function usePhone(): boolean {

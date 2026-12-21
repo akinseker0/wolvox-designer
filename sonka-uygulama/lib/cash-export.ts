@@ -1,7 +1,7 @@
 import "server-only";
 import type { Prisma } from "@prisma/client";
 import { db } from "./db";
-import { d, dt, isoDate, money as moneyCur, n } from "./format";
+import { d, dtText as dt, isoDate, money as moneyCur, n } from "./format";
 import { sheetResponse } from "./csv";
 import { renderPdf, pdfResponse } from "./pdf";
 import { companyBlock } from "./pdfDocs";

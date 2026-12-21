@@ -9,9 +9,10 @@ import { deletePasswordInfo } from "@/lib/deletePassword";
 import { RestoreBox } from "./restore-box";
 import { Submit, PasswordInput } from "@/components/client";
 import { runBackupNow, saveBackupOffsite, saveBackupSchedule, testBackupOffsite } from "@/app/actions/backup";
+import { nbsp } from "@/lib/format";
 
 const size = (b: number) => (b > 1073741824 ? `${(b / 1073741824).toFixed(1)} GB` : b > 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
-const when = (d: Date | string) => new Date(d).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", dateStyle: "short", timeStyle: "short" });
+const when = (d: Date | string) => nbsp(new Date(d).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", dateStyle: "short", timeStyle: "short" }));
 const KIND: Record<string, string> = { gece: "Gece yedeği", "geri-yukleme-oncesi": "Geri yükleme öncesi", "silme-oncesi": "Toplu silme öncesi" };
 const kindOf = (n: string) => Object.entries(KIND).find(([k]) => n.startsWith(`sonka-${k}-`))?.[1] ?? "Diğer";
 const pwOf = (n: string) => (n.startsWith("sonka-gece-") ? "gece yedeği şifresi" : "veri silme şifresi");

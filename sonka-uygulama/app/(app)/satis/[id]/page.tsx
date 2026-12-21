@@ -5,7 +5,7 @@ import { requirePerm, can } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { PageHead, Card, Table, PAY_METHOD } from "@/components/ui";
 import { Submit } from "@/components/client";
-import { tl, n } from "@/lib/format";
+import { n, nbsp, tl } from "@/lib/format";
 import { technicians } from "@/lib/wo";
 import { collectSale, cancelSale, openInstallWorkOrder } from "@/app/actions/sales";
 import { setSaleInvoiceFlag } from "@/app/actions/invoices";
@@ -75,7 +75,7 @@ export default async function Satis({ params, searchParams }: { params: Promise<
           <Card title="Ödemeler">
             {s.payments.length ? (
               <Table head={["Tarih", "Ödeme", "Tutar", ""]}>
-                {s.payments.map((p) => <tr key={p.id}><td className="small">{p.createdAt.toLocaleString("tr-TR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</td><td>{PAY_METHOD[p.method]}{p.refundOfId ? <span className="small muted"> · {p.note}</span> : null}</td><td className={`r ${n(p.amount) < 0 ? "neg" : ""}`}>{tl(p.amount)}</td><td>{!s.cancelledAt && can(me, "sales.pos", "finance.receivables") ? <RefundForm p={p} left={refundLeft(s.payments).get(p.id) ?? 0} back={`/satis/${s.id}`} /> : null}</td></tr>)}
+                {s.payments.map((p) => <tr key={p.id}><td className="small">{nbsp(p.createdAt.toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }))}</td><td>{PAY_METHOD[p.method]}{p.refundOfId ? <span className="small muted"> · {p.note}</span> : null}</td><td className={`r ${n(p.amount) < 0 ? "neg" : ""}`}>{tl(p.amount)}</td><td>{!s.cancelledAt && can(me, "sales.pos", "finance.receivables") ? <RefundForm p={p} left={refundLeft(s.payments).get(p.id) ?? 0} back={`/satis/${s.id}`} /> : null}</td></tr>)}
               </Table>
             ) : <p className="small muted">Ödeme alınmadı.</p>}
             <div className="pos-sum" style={{ marginTop: 8 }}>

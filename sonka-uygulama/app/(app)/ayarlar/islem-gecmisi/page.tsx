@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { AuditAction, Prisma } from "@prisma/client";
 import { requirePerm } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { parseDate } from "@/lib/format";
+import { nbsp, parseDate } from "@/lib/format";
 import { PageHead, Card, Badge, Empty } from "@/components/ui";
 
 const ACTION: Record<AuditAction, [string, string]> = {
@@ -29,7 +29,7 @@ function device(ua: string | null) {
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
 const show = (v: unknown) => {
   if (v == null || v === "") return "—";
-  if (typeof v === "string" && ISO.test(v)) { const t = new Date(v); return /T21:00:00(\.0+)?Z$/.test(v) ? t.toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" }) : t.toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", dateStyle: "short", timeStyle: "short" }); }
+  if (typeof v === "string" && ISO.test(v)) { const t = new Date(v); return /T21:00:00(\.0+)?Z$/.test(v) ? t.toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" }) : nbsp(t.toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", dateStyle: "short", timeStyle: "short" })); }
   return typeof v === "object" ? JSON.stringify(v) : String(v);
 };
 

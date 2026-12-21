@@ -170,8 +170,8 @@ export async function servicePdf(id: string): Promise<{ buf: Buffer; no: string 
   const info = [
     `Talep türü: ${REQUEST_TYPE[wo.requestType] ?? wo.requestType} · Öncelik: ${PRIORITY[wo.priority] ?? wo.priority} · Hizmet: ${wo.service.name}`,
     dev ? `Cihaz: ${[dev.label, dev.brand, dev.model].filter(Boolean).join(" ")}${dev.serialNo ? `, seri no ${dev.serialNo}` : ""}${dev.warrantyEnd ? `, garanti bitişi ${day(dev.warrantyEnd)}` : ""}` : "",
-    wo.appointmentAt ? `Randevu: ${day(wo.appointmentAt)} ${hm(wo.appointmentAt)}${wo.appointmentEnd ? `–${hm(wo.appointmentEnd)}` : ""}` : "",
-    wo.startedAt || wo.doneAt ? `Başlama: ${wo.startedAt ? `${day(wo.startedAt)} ${hm(wo.startedAt)}` : "—"} · Bitiş: ${wo.doneAt ? `${day(wo.doneAt)} ${hm(wo.doneAt)}` : "—"}` : "",
+    wo.appointmentAt ? `Randevu: ${day(wo.appointmentAt)}\u00a0${hm(wo.appointmentAt)}${wo.appointmentEnd ? `–${hm(wo.appointmentEnd)}` : ""}` : "",
+    wo.startedAt || wo.doneAt ? `Başlama: ${wo.startedAt ? `${day(wo.startedAt)}\u00a0${hm(wo.startedAt)}` : "—"} · Bitiş: ${wo.doneAt ? `${day(wo.doneAt)}\u00a0${hm(wo.doneAt)}` : "—"}` : "",
     `Garanti: ${wo.underWarranty ? "Garanti kapsamında" : "Garanti dışı"}`,
   ].filter(Boolean).join("\n");
   const spec: PdfSpec = {

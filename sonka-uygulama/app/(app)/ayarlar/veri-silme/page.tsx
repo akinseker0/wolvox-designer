@@ -5,8 +5,9 @@ import { GROUPS, groupByKey } from "@/lib/bulkDelete";
 import { bulkDelete, setDeletePassword } from "@/app/actions/dataDelete";
 import { PageHead, Card, Table } from "@/components/ui";
 import { Submit, PasswordInput } from "@/components/client";
+import { nbsp } from "@/lib/format";
 
-const when = (iso: string) => new Date(iso).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", dateStyle: "short", timeStyle: "short" });
+const when = (iso: string) => nbsp(new Date(iso).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", dateStyle: "short", timeStyle: "short" }));
 
 export default async function VeriSilme({ searchParams }: { searchParams: Promise<{ grup?: string }> }) {
   await requirePerm("data.bulkDelete");

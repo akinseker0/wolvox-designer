@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePerm, can } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { d, isoDate, tl } from "@/lib/format";
+import { d, isoDate, nbsp, tl } from "@/lib/format";
 import { getSetting } from "@/lib/settings";
 import { FEATURES } from "@/lib/features";
 import { filterWhere, lateWhere, LISTS, technicians, visibleWhere, type WoFilter } from "@/lib/wo";
@@ -12,7 +12,7 @@ import { AutoSubmitDate, SelectAll, Submit, RememberWoList } from "@/components/
 import { assignWorkOrder, bulkAssignWorkOrders, rescheduleWorkOrder, setWorkOrderPriority } from "@/app/actions/workorders";
 
 const PAGE = 100;
-const hm = (x: Date) => new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).format(x);
+const hm = (x: Date) => nbsp(new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).format(x));
 
 export async function WoList({ listKey, searchParams }: { listKey: string; searchParams: Promise<WoFilter & { sayfa?: string }> }) {
   const u = await requirePerm("workorders.viewAll", "workorders.own");

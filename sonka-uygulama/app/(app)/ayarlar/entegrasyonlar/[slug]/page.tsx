@@ -8,7 +8,7 @@ import { Submit, PasswordInput } from "@/components/client";
 import { saveIntegration } from "@/app/actions/settings";
 import { checkSmsProvider, testSms } from "@/app/actions/pbx";
 import { LOG_PROVIDER } from "@/lib/sms/deliver";
-import { showPhone } from "@/lib/format";
+import { nbsp, showPhone } from "@/lib/format";
 import { testPaymentProvider } from "@/app/actions/pay";
 import { testMapsKey } from "@/app/actions/maps";
 import { testEinvoice } from "@/app/actions/efatura";
@@ -75,7 +75,7 @@ export default async function EntegrasyonDuzenle({ params }: { params: Promise<{
         <Card title="Son gönderimler">
           {smsLogs.length === 0 ? <p className="small muted">Bu sağlayıcıdan gönderim yok.</p> : (
             <div className="tbl-wrap"><table><thead><tr><th>Zaman</th><th>Tür</th><th>Numara</th><th>Durum</th></tr></thead>
-              <tbody>{smsLogs.map((l) => <tr key={l.id}><td>{l.createdAt.toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", dateStyle: "short", timeStyle: "short" })}</td><td>{l.kind}</td><td>{showPhone(l.to)}</td><td>{l.status}{l.error ? <div className="small muted">{l.error}</div> : null}</td></tr>)}</tbody>
+              <tbody>{smsLogs.map((l) => <tr key={l.id}><td>{nbsp(l.createdAt.toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", dateStyle: "short", timeStyle: "short" }))}</td><td>{l.kind}</td><td>{showPhone(l.to)}</td><td>{l.status}{l.error ? <div className="small muted">{l.error}</div> : null}</td></tr>)}</tbody>
             </table></div>
           )}
           <p className="small muted"><Link href="/santral/sms/gecmis">Tüm SMS geçmişi</Link></p>
@@ -102,7 +102,7 @@ export default async function EntegrasyonDuzenle({ params }: { params: Promise<{
               <div className="tscroll"><table className="table"><thead><tr><th>Zaman</th><th>Müşteri</th><th className="r">Tutar</th><th>Durum</th><th>Not</th></tr></thead><tbody>
                 {recent.map((a) => (
                   <tr key={a.id}>
-                    <td><Link href={`/finans/odeme-linki/${a.link.id}`}>{a.createdAt.toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", dateStyle: "short", timeStyle: "short" })}</Link></td>
+                    <td><Link href={`/finans/odeme-linki/${a.link.id}`}>{nbsp(a.createdAt.toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", dateStyle: "short", timeStyle: "short" }))}</Link></td>
                     <td>{a.link.customer.name}</td><td className="r">{tl(a.amount)}</td>
                     <td>{PAY_STATUS[a.status]}{a.testMode ? " · TEST" : ""}</td><td className="small">{a.failReason ?? a.providerPaymentNo ?? ""}</td>
                   </tr>
