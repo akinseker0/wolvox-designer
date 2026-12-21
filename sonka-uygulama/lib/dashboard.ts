@@ -17,10 +17,21 @@ import { openItems } from "./cari-aging";
 import { OPEN_STATUSES, isOwn, remaining } from "./cheque";
 
 export const DONEM: [string, string][] = [["gun", "Günlük"], ["hafta", "Haftalık"], ["ay", "Aylık"], ["yil", "Yıllık"]];
-export type DashPeriod = { key: string; from: Date; to: Date; label: string };
+/** bas / bit: yalnız "aralik" döneminde (iki tarih arası, YYYY-MM-DD) */
+export type DashPeriod = { key: string; from: Date; to: Date; label: string; bas?: string; bit?: string };
 
-/** İstanbul saatine göre bugünü içeren gün / hafta (Pzt–Paz) / ay / yıl. to hariç. */
-export function dashPeriod(v?: string): DashPeriod {
+/** İstanbul saatine göre bugünü içeren gün / hafta (Pzt–Paz) / ay / yıl. to hariç.
+ *  [Müşteri isteği, 2026-12-21] "aralik": seçilen iki tarih arası (iki gün dahil); tarihler geçersiz, ters ya da 5 yıldan uzunsa v'deki döneme döner. */
+export function dashPeriod(v?: string, bas?: string, bit?: string): DashPeriod {
+  const isDay = (x?: string) => !!x && /^\d{4}-\d{2}-\d{2}$/.test(x) && !Number.isNaN(Date.parse(x));
+  // İki tarih de verildiyse dönem sekmesi ne olursa olsun aralık geçerlidir (ana sayfadaki tarih formu)
+  if (isDay(bas) && isDay(bit) && bas! <= bit!) {
+    const from = dayStart(bas!), to = addDays(dayStart(bit!), 1);
+    if (+to - +from <= 5 * 366 * 86400000) {
+      const f = (x: string) => x.split("-").reverse().join(".");
+      return { key: "aralik", from, to, label: bas === bit ? f(bas!) : `${f(bas!)} – ${f(bit!)}`, bas, bit };
+    }
+  }
   const key = DONEM.some(([k]) => k === v) ? v! : "gun";
   const today = dayStart();
   const [y, m] = isoDate(today).split("-").map(Number);
@@ -41,8 +52,13 @@ export function dashPeriod(v?: string): DashPeriod {
 
 const OPEN_WO = ["CENTER", "ASSIGNED", "POSTPONED"] as const;
 
-/** Kutu anahtarı → iş emri süzgeci (sayım ve liste aynı süzgeci kullanır) */
-export function woWhere(key: string, p: DashPeriod): Prisma.WorkOrderWhereInput | null {
+/** Kutu anahtarı → iş emri süzgeci (sayım ve liste aynı süzgeci kullanır); personel verilirse yalnız o kişinin (teknisyen ya da satıcı) işleri */
+export function woWhere(key: string, p: DashPeriod, personel?: string): Prisma.WorkOrderWhereInput | null {
+  const w = woBase(key, p);
+  if (!w || !personel) return w;
+  return { AND: [w, personel === "NONE" ? { technicianId: null } : { OR: [{ technicianId: personel }, { sellerId: personel }] }] };
+}
+function woBase(key: string, p: DashPeriod): Prisma.WorkOrderWhereInput | null {
   // "İş adedi": dönemde açılan işler (iptal edilenler hariç)
   if (key === "is") return { status: { not: "CANCELLED" }, createdAt: { gte: p.from, lt: p.to } };
   if (key === "servis") return { status: { in: [...OPEN_WO] }, scheduledAt: { gte: p.from, lt: p.to } };
@@ -53,8 +69,8 @@ export function woWhere(key: string, p: DashPeriod): Prisma.WorkOrderWhereInput 
   return null;
 }
 
-export async function dashCounts(p: DashPeriod, show: { money: boolean; cheque: boolean; jobs: boolean }) {
-  const cnt = (k: string) => (show.jobs ? db.workOrder.count({ where: woWhere(k, p)! }) : Promise.resolve(0));
+export async function dashCounts(p: DashPeriod, show: { money: boolean; cheque: boolean; jobs: boolean }, personel?: string) {
+  const cnt = (k: string) => (show.jobs ? db.workOrder.count({ where: woWhere(k, p, personel)! }) : Promise.resolve(0));
   const [is, servis, tamamlanan, bekleyen, acil, items, cheques, paid] = await Promise.all([
     cnt("is"), cnt("servis"), cnt("tamamlanan"), cnt("bekleyen"), cnt("acil"),
     show.money ? openItems(db) : Promise.resolve([]),

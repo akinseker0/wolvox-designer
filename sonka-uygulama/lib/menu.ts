@@ -24,7 +24,7 @@ export const MENU: MenuItem[] = [
   // 2026-12-17 revizesi: ürün ve hizmet kartları Stok menüsünde; fatura, finans ve hakedişler tek "Muhasebe" menüsünde.
   { key: "stock", label: "Stok", href: "/stok", perms: ["stock.viewAll", "stock.ownVan", "stock.manage", "catalog.manage", "pricelists.manage", "fx.manual"], icon: "▣" },
   { key: "finance", label: "Muhasebe", href: "/finans", perms: ["finance.summary", "finance.allCash", "finance.ownCash", "finance.receivables", "cari.view", "ceksenet.view", "finance.reports", "finance.incomeExpense", "invoice.mark", "invoice.view", "invoice.draft", "invoice.issue", "purchase.manage"], icon: "₺" },
-  { key: "hr", label: "Personel", href: "/personel", perms: ["hr.view", "hr.manage", "hr.salary", "earnings.all", "earnings.own"], icon: "♙" },
+  { key: "hr", label: "Personel", href: "/personel", perms: ["hr.view", "hr.manage", "hr.salary", "earnings.all", "earnings.own", "workorders.viewAll"], icon: "♙" },
   { key: "partners", label: "Partner Firmalar", href: "/ayarlar/partnerler", perms: ["partners.manage"], icon: "⚭" },
   { key: "settings", label: "Ayarlar", href: "/ayarlar", perms: [], icon: "⚙" },
 ];
@@ -54,6 +54,8 @@ const CHILDREN: Record<string, MenuChild[]> = {
   hr: [
     { label: "Personel listesi", href: "/personel", perms: ["hr.view", "hr.manage", "hr.salary"] }, { label: "Yeni personel", href: "/personel/yeni", perms: ["hr.manage"], tabOnly: T }, { label: "İzinler", href: "/personel/izinler", perms: ["hr.view", "hr.manage", "hr.salary"] },
     { label: "Maaş ve ödemeler", href: "/personel/odemeler", perms: ["hr.salary"] }, { label: "Personel raporu", href: "/personel/rapor", perms: ["hr.salary"], tabOnly: T }, { label: "Hakedişler", href: "/finans/hakedisler", perms: ["earnings.all", "earnings.own"] },
+    // [MÜŞTERİ 2026-12-21] personel başına iş sayıları
+    { label: "İş yükü raporu", href: "/personel/is-yuku", perms: ["workorders.viewAll"] },
     // [MÜŞTERİ 2026-12-18] roller ve yetkiler Personel'de, yalnız yönetici (Süperadmin) görür
     { label: "Yetkiler", href: "/personel/yetkiler", perms: [SUPER_ONLY] },
   ],
@@ -79,7 +81,7 @@ const CHILDREN: Record<string, MenuChild[]> = {
     { label: "Kasalar", href: "/finans/kasalar", perms: ["finance.allCash"], group: "Kasa, gelir ve gider" }, { label: "Gelir / Gider", href: "/finans/gelir-gider", perms: ["finance.incomeExpense"] }, { label: "Günlük kasa", href: "/finans/gunluk-kasa", perms: ["finance.reports", "finance.allCash"], tabOnly: T },
     { label: "Krediler", href: "/finans/krediler", perms: ["finance.allCash"], tabOnly: T }, { label: "Kredi kartları", href: "/finans/kredi-kartlari", perms: ["finance.allCash"], tabOnly: T }, { label: "POS raporu", href: "/finans/pos", perms: ["finance.allCash"], tabOnly: T },
     { label: "Banka masrafları", href: "/finans/banka-masraf", perms: ["finance.allCash"], tabOnly: T }, { label: "Gelir / gider raporu", href: "/finans/gelir-gider/rapor", perms: ["finance.incomeExpense"], tabOnly: T }, { label: "Gider bütçesi", href: "/finans/gelir-gider/butce", perms: ["finance.incomeExpense"], tabOnly: T },
-    { label: "Satış raporları", href: "/finans/satis-raporu", perms: ["reports.sales"], group: "Raporlar" }, { label: "Kâr / Zarar", href: "/finans/kar", perms: ["finance.reports"], tabOnly: T }, { label: "Partner özeti", href: "/finans/partner-ozet", perms: ["finance.reports"], tabOnly: T },
+    { label: "Satış raporları", href: "/finans/satis-raporu", perms: ["reports.sales"], group: "Raporlar" }, { label: "Çek / senet raporu", href: "/finans/cek-senet/rapor", perms: ["ceksenet.view", "ceksenet.manage"] }, { label: "Kâr / Zarar", href: "/finans/kar", perms: ["finance.reports"], tabOnly: T }, { label: "Partner özeti", href: "/finans/partner-ozet", perms: ["finance.reports"], tabOnly: T },
   ],
   pbx: [
     { label: "Özet ve canlı", href: "/santral", perms: ["pbx.recordings", "pbx.clickToCall", "pbx.dialAny", "pbx.maintenanceCalls", "pbx.satisfactionCalls", "sms.send"] }, { label: "Aramalar", href: "/santral/aramalar", perms: ["pbx.recordings"] }, { label: "Geri aranacak", href: "/santral/geri-ara", perms: ["pbx.recordings", "pbx.clickToCall"] }, { label: "Numara ile ara", href: "/santral/ara", perms: ["pbx.dialAny"] },

@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { d, isoDate, nbsp, tl } from "@/lib/format";
 import { getSetting } from "@/lib/settings";
 import { FEATURES } from "@/lib/features";
-import { filterWhere, lateWhere, LISTS, technicians, visibleWhere, type WoFilter } from "@/lib/wo";
+import { filterWhere, lateWhere, LISTS, technicians, visibleWhere, woStaff, type WoFilter } from "@/lib/wo";
 import { PRIORITY_CHOICES, REQUEST_TYPE, isAcil } from "@/lib/service-core";
 import { PageHead, Badge, WoBadge, INVOICE_FLAG } from "@/components/ui";
 import { AutoSubmitDate, SelectAll, Submit, RememberWoList } from "@/components/client";
@@ -27,7 +27,7 @@ export async function WoList({ listKey, searchParams }: { listKey: string; searc
     : f.sira === "randevu" ? [{ appointmentAt: "asc" as const }, { scheduledAt: "asc" as const }]
     : listKey === "acil" ? [{ scheduledAt: "asc" as const }, { createdAt: "asc" as const }]
     : listKey === "atanan" || listKey === "merkez" || listKey === "ertelenen" || listKey === "geciken" ? [{ priority: "asc" as const }, { scheduledAt: "asc" as const }] : [{ createdAt: "desc" as const }];
-  const [rows, rawCount, counts, lateCount, acilCount, techs, services, partners, districts, company] = await Promise.all([
+  const [rows, rawCount, counts, lateCount, acilCount, techs, services, partners, districts, company, staff] = await Promise.all([
     db.workOrder.findMany({
       where, take: PAGE, skip: (page - 1) * PAGE,
       orderBy: order,
@@ -42,6 +42,7 @@ export async function WoList({ listKey, searchParams }: { listKey: string; searc
     FEATURES.partner ? db.partner.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }) : Promise.resolve([]),
     db.customerAddress.findMany({ where: { deletedAt: null }, distinct: ["district"], select: { district: true }, orderBy: { district: "asc" } }),
     getSetting<string>("companyName", "Firma"),
+    can(u, "workorders.viewAll") ? woStaff() : Promise.resolve([] as { id: string; name: string; isActive: boolean }[]),
   ]);
   const count = rawCount;
   const cnt = (k: string) => (k === "geciken" ? lateCount : k === "acil" ? acilCount : k === "tum" ? counts.reduce((s, c) => s + c._count, 0) : counts.filter((c) => LISTS[k].statuses!.includes(c.status)).reduce((s, c) => s + c._count, 0));
@@ -75,7 +76,7 @@ export async function WoList({ listKey, searchParams }: { listKey: string; searc
         <input type="date" name="bit" defaultValue={f.bit ?? ""} title="Bitiş" />
         <select name="ilce" defaultValue={f.ilce ?? ""}><option value="">İlçe</option>{districts.map((x) => <option key={x.district}>{x.district}</option>)}</select>
         {FEATURES.partner ? <select name="grup" defaultValue={f.grup ?? ""}><option value="">Müşteri grubu</option><option value="SELF">{company}</option>{partners.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select> : null}
-        {can(u, "workorders.viewAll") ? <select name="atanan" defaultValue={f.atanan ?? ""}><option value="">Atanan</option><option value="NONE">Atanmamış</option>{techs.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select> : null}
+        {can(u, "workorders.viewAll") ? <select name="personel" defaultValue={f.personel ?? (f.atanan === "NONE" ? "NONE" : f.atanan) ?? ""} title="İşte teknisyen ya da satıcı olarak yer alan personel"><option value="">Personel: hepsi</option><option value="NONE">Atanmamış (merkez)</option>{staff.map((t) => <option key={t.id} value={t.id}>{t.name}{t.isActive ? "" : " (ayrıldı)"}</option>)}</select> : null}
         <select name="oncelik" defaultValue={f.oncelik ?? ""}><option value="">Öncelik</option>{Object.entries(PRIORITY_CHOICES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
         <select name="tur" defaultValue={f.tur ?? ""}><option value="">Talep türü</option>{Object.entries(REQUEST_TYPE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
         <select name="sira" defaultValue={f.sira ?? ""}><option value="">Sıra: varsayılan</option><option value="oncelik">Önce acil olanlar</option><option value="randevu">Randevu saatine göre</option></select>
