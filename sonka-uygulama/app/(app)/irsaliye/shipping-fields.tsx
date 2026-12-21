@@ -3,7 +3,7 @@ import { isoDate } from "@/lib/format";
 import { DELIVERY_METHOD } from "@/lib/waybill-core";
 
 type V = { id: string; plate: string; name: string | null; driverName: string | null };
-type W = { deliveryMethod: string | null; vehicleId: string | null; plate: string | null; trailerPlate: string | null; driverName: string | null; driverPhone: string | null; cargoCompany: string | null; cargoTrackNo: string | null; shipDate: Date | null; shipAddress: string | null; note: string | null; supplierDocNo?: string | null };
+type W = { deliveryMethod: string | null; vehicleId: string | null; plate: string | null; trailerPlate: string | null; driverName: string | null; driverPhone: string | null; driverTckn?: string | null; carrierTaxNo?: string | null; carrierName?: string | null; cargoCompany: string | null; cargoTrackNo: string | null; shipDate: Date | null; shipAddress: string | null; note: string | null; supplierDocNo?: string | null };
 
 /** [MÜŞTERİ 9b] Sevk bilgisi: teslimat türü, araç / plaka / sürücü ya da kargo firması ve takip no. Araç seçilirse boş alanlar araçtan dolar. */
 export function ShippingFields({ vehicles, w, addresses = [], supplierDoc }: { vehicles: V[]; w?: W | null; addresses?: string[]; supplierDoc?: boolean }) {
@@ -25,7 +25,10 @@ export function ShippingFields({ vehicles, w, addresses = [], supplierDoc }: { v
       <F label="Dorse plakası"><input name="trailerPlate" defaultValue={w?.trailerPlate ?? ""} maxLength={20} /></F>
       <F label="Sürücü"><input name="driverName" defaultValue={w?.driverName ?? ""} maxLength={120} /></F>
       <F label="Sürücü telefonu"><input name="driverPhone" defaultValue={w?.driverPhone ?? ""} maxLength={30} inputMode="tel" /></F>
+      <F label="Sürücü TC kimlik no (e-İrsaliye)"><input name="driverTckn" placeholder="Araçtan gelir" defaultValue={w?.driverTckn ?? ""} maxLength={11} inputMode="numeric" pattern="\d{11}" /></F>
       <F label="Kargo / nakliye firması"><input name="cargoCompany" defaultValue={w?.cargoCompany ?? ""} maxLength={80} /></F>
+      <F label="Taşıyıcı firma unvanı (e-İrsaliye, kargo / nakliyecide)"><input name="carrierName" defaultValue={w?.carrierName ?? ""} maxLength={200} /></F>
+      <F label="Taşıyıcı firma vergi no"><input name="carrierTaxNo" placeholder="10 hane (şahıs firmasında TC kimlik no)" defaultValue={w?.carrierTaxNo ?? ""} maxLength={11} inputMode="numeric" pattern="\d{10,11}" /></F>
       <F label="Kargo takip no"><input name="cargoTrackNo" defaultValue={w?.cargoTrackNo ?? ""} maxLength={80} /></F>
       {supplierDoc ? <F label="Tedarikçinin irsaliye no"><input name="supplierDocNo" defaultValue={w?.supplierDocNo ?? ""} maxLength={60} /></F> : null}
       <F label="Sevk adresi" wide>

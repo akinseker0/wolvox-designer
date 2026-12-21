@@ -4,7 +4,8 @@
 // Satış faturası JSON modelle gider (UBL'i BirFatura üretir); iade UBL olarak zip içinde SendDocument ile gider.
 // Uç, canlı adres ve model alan adları kullanıcının kendi ERP'si (kadir) ile karşılaştırıldı ve uyumlu (2026-12-12).
 // Test sunucusu adresi bilinmiyor: ayarda boşsa test ortamında gönderim yapılmaz. Canlıya çıkmadan bir faturayla denenmeli.
-import { EInvoiceError, safeMsg, type EInvoiceProvider, type EinvKind, type Http, type IncomingDoc, type OutInvoice } from "./types";
+import { EInvoiceError, safeMsg, type DespatchProvider, type EInvoiceProvider, type EinvKind, type Http, type IncomingDoc, type OutInvoice } from "./types";
+import { buildDespatchUbl, type OutDespatch } from "./despatch";
 import { buildUbl, trDateTime } from "./ubl";
 import { isZip, unzipFirst, zipOne } from "./zip";
 
@@ -27,7 +28,7 @@ const r2 = (v: number) => Math.round(v * 100) / 100;
 
 const r4 = (n: number) => Math.round(n * 10000) / 10000;
 
-export class BirFaturaProvider implements EInvoiceProvider {
+export class BirFaturaProvider implements EInvoiceProvider, DespatchProvider {
   readonly key = "BIRFATURA" as const;
   readonly label = "BirFatura";
   constructor(private cfg: BirFaturaConfig, private http: Http) {}
@@ -134,13 +135,13 @@ export class BirFaturaProvider implements EInvoiceProvider {
     return { uuid, invoiceNo, status: null };
   }
 
-  async status(uuid: string) {
-    const r = await this.call("GetOutBoxDocumentStatusesWithUUIDs", { Uuids: [uuid] });
+  async status(uuid: string, _kind?: EinvKind, systemType?: "EIRSALIYE") {
+    const r = await this.call("GetOutBoxDocumentStatusesWithUUIDs", { Uuids: [uuid], ...(systemType ? { systemType } : {}) });
     const rec = asArray(r)[0];
     if (!rec) return { state: "UNKNOWN" as const, text: "BirFatura bu ETTN'yi bulamadı" };
     const st = String(pick(rec, "status", "statusCode", "state") ?? "").toUpperCase();
     const desc = safeMsg(pick(rec, "statusDescription", "description", "message") ?? st);
-    const state = st.includes("SUCCEED") || st.includes("SUCCESS") ? "OK" : st.includes("FAIL") || st.includes("ERROR") || st.includes("RED") ? "FAIL" : "WAIT";
+    const state = st.includes("SUCCEED") || st.includes("SUCCESS") ? "OK" : /FAIL|ERROR|REJECT|\bRED\b/.test(st) ? "FAIL" : "WAIT";
     return { state: state as "OK" | "WAIT" | "FAIL", text: desc || st, invoiceNo: str(pick(rec, "documentNo", "invoiceNo")) };
   }
 
@@ -151,7 +152,7 @@ export class BirFaturaProvider implements EInvoiceProvider {
     return isZip(b) ? unzipFirst(b).data : b;
   }
 
-  async download(uuid: string, kind: EinvKind, format: "pdf" | "xml", direction: "OUT" | "IN") {
+  async download(uuid: string, kind: EinvKind | "EIRSALIYE", format: "pdf" | "xml", direction: "OUT" | "IN") {
     if (format === "pdf" && direction === "OUT") {
       const r = await this.call("GetPDFLinkByUUID", { uuids: [uuid], systemType: kind });
       const link = str(pick(asArray(r)[0], "pdfLink", "link", "url"));
@@ -188,6 +189,36 @@ export class BirFaturaProvider implements EInvoiceProvider {
         status: str(pick(x, "status", "statusDescription")),
       };
     }).filter((x) => x.uuid);
+  }
+  // ───────── e-İrsaliye ─────────
+  // DOĞRULANMADI: BirFatura'nın e-İrsaliyeyi aynı OutEBelgeV2 uçlarında systemTypeCodes "EIRSALIYE" ile kabul ettiği ve GetUserPK'nın
+  // e-İrsaliye posta kutularını belge türüyle ayırdığı varsayıldı. Canlıya çıkmadan BirFatura test hesabıyla bir irsaliyeyle denenmeli.
+
+  async lookupDespatchUser(vkn: string) {
+    const r = await this.call("GetUserPK", { kn: vkn, documentType: "DESPATCHADVICE" });
+    const list = asArray(r);
+    const typeOf = (x: unknown) => (x && typeof x === "object" ? pick(x, "documentType", "type", "aliasType", "systemType") : undefined);
+    const typed = list.filter((x) => typeOf(x) != null);
+    // Belge türü yazılmadıysa (fatura ve irsaliye etiketleri karışık olabilir) karar verilmez: etiket elle girilmeli.
+    if (list.length && !typed.length) throw new EInvoiceError("BirFatura e-İrsaliye posta kutusunu fatura kutusundan ayırmadı; alıcının e-İrsaliye etiketini irsaliyeye elle yazın");
+    const pk = typed.filter((x) => /DESPATCH|IRSALIYE/i.test(String(typeOf(x))));
+    const aliases = pk.map((x) => str(pick(x, "identifier", "alias", "pk"))).filter((x): x is string => !!x);
+    const title = list.length ? str(pick(list[0], "title", "name", "unvan")) : null;
+    return { isUser: aliases.length > 0, aliases, title };
+  }
+
+  async sendDespatch(d: OutDespatch) {
+    const xml = Buffer.from(buildDespatchUbl(d), "utf8");
+    const r = await this.call("SendDocument", { documentBytes: zipOne(`${d.uuid}.xml`, xml).toString("base64"), systemTypeCodes: "EIRSALIYE", isDocumentNoAuto: !d.id, receiverTag: d.receiverAlias }, 60_000);
+    return { uuid: str(pick(r, "ettn", "uuid", "documentUUID")) || d.uuid, invoiceNo: str(pick(r, "despatchNo", "documentNo", "invoiceNo", "id")) || d.id, status: null };
+  }
+
+  async despatchStatus(uuid: string) {
+    return this.status(uuid, undefined, "EIRSALIYE");
+  }
+
+  async downloadDespatch(uuid: string, format: "pdf" | "xml") {
+    return this.download(uuid, "EIRSALIYE", format, "OUT");
   }
 }
 
