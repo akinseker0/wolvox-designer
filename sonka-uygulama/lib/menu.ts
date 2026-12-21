@@ -61,7 +61,7 @@ const CHILDREN: Record<string, MenuChild[]> = {
   projects: [{ label: "Projeler", href: "/projeler", tabOnly: T }, { label: "Yeni proje", href: "/projeler/yeni", perms: ["projects.manage"], tabOnly: T }, { label: "Proje raporu", href: "/projeler/rapor", tabOnly: T }],
   rentals: [{ label: "Sözleşmeler", href: "/kiralama" }, { label: "Taksitler", href: "/kiralama/taksitler" }, { label: "Yeni sözleşme", href: "/kiralama/yeni", perms: ["rentals.manage"] }],
   stock: [
-    { label: "Stok durumu", href: "/stok", perms: ["stock.viewAll", "stock.ownVan", "stock.manage"], group: "Stok ve depolar" }, { label: "Hareketler", href: "/stok/hareketler", perms: ["stock.viewAll", "stock.manage"] },
+    { label: "Stok durumu", href: "/stok", perms: ["stock.viewAll", "stock.ownVan", "stock.manage"], group: "Stok ve depolar" }, { label: "Stok hareketleri", href: "/stok/hareketler", perms: ["stock.viewAll", "stock.manage"] }, { label: "Depo hareketleri", href: "/stok/depo-hareketleri", perms: ["stock.viewAll", "stock.manage"] },
     { label: "Depolar", href: "/stok/depolar", perms: ["stock.manage"], tabOnly: T }, { label: "Toplu giriş / Excel", href: "/stok/toplu", perms: ["stock.manage"], tabOnly: T }, { label: "Sayım", href: "/stok/sayim", perms: ["stock.manage"], tabOnly: T },
     { label: "Ayrılan stok", href: "/stok/rezervasyon", perms: ["stock.viewAll", "stock.manage"], tabOnly: T }, { label: "Seri / lot", href: "/stok/seri", perms: ["stock.viewAll", "stock.manage"], tabOnly: T }, { label: "Eksi stok / ödünç", href: "/stok/eksi", perms: ["stock.manage"], tabOnly: T },
     { label: "Partner stoğu", href: "/stok/partner", perms: ["stock.viewAll", "stock.manage"], tabOnly: T },

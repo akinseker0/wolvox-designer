@@ -128,7 +128,9 @@ Dönem İstanbul saatiyle bugünü içeren gün, hafta (Pazartesi–Pazar), ay y
 |---|---|---|
 | Stok listesi, sahip özeti, depo kartları, filtre, satırda düzeltme ve silme | Çalışıyor | Teknisyen yalnız kendi aracını salt okunur görür. |
 | Stok girişi, çıkışı, depolar arası transfer (firma veya partner malı) | Çalışıyor | Aynı depoya transfer engelli. |
-| Hareketler listesi, elle yapılan hareketi silme | Çalışıyor | Transferin iki ayağı birlikte silinir. |
+| Stok hareketleri listesi, elle yapılan hareketi silme | Çalışıyor | Menüdeki adı 2026-12-21'de "Hareketler"den "Stok hareketleri" oldu. Transferin iki ayağı birlikte silinir. |
+| Depo hareketleri (Wolvox depo hareket raporu) | Çalışıyor | Stok > Depo hareketleri (`/stok/depo-hareketleri`, `lib/depoReport.ts`, 2026-12-21): depo seçilir; tarih aralığı, yön (giren / çıkan), işlem türü ve ürün süzgeci. Üstte ürün bazında özet (başlangıç tarihi verilince devir, giren, çıkan, kalan); altta hareketler, giren ve çıkan ayrı sütunda, belge sütununda fatura, iş emri, satış, üretim, sayım, proje aktarımı, irsaliye ya da "Elle". Kapatılmış depolar da seçilebilir. Excel'e aktar (`stock.export`). Yetki Stok hareketleriyle aynı (`stock.viewAll`, `stock.manage`). İşlem ya da yön süzülünce devir ve kalan gösterilmez. |
+| Stok kartı düzeni | Çalışıyor | 2026-12-21: ürün seçiliyken liste solda dar (kod, ad, bakiye) ve kaydırınca yanında kalır; kart sağda. "Depolardaki miktar" tablo oldu (depo, miktar, min / max); kapatılmış depoda 0 kalan kayıt gösterilmez. 1100 pikselin altında liste üstte. |
 | Depolar: ekle, adını değiştir, sil | Çalışıyor | Yeni depo şube deposu olarak açılır; araç ve partner depoları burada silinmez. |
 | Toplu stok (tablo) ve dosyadan yükleme (giriş veya sayım), örnek dosya | Çalışıyor | Excel (.xlsx) ya da CSV. Eşleşmeyen satır için yeni kart açma seçeneği var. |
 | Partner malı stoğu, emanet kapatma | Çalışıyor | Emanet kaydında tarih, depo ve (iş emrinden geldiyse) kalem tutulur. |
