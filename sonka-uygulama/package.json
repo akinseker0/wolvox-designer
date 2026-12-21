@@ -13,7 +13,7 @@
     "db:migrate": "prisma migrate dev",
     "db:seed": "tsx prisma/seed.ts",
     "db:reset": "prisma db push --force-reset && tsx prisma/seed.ts",
-    "postinstall": "prisma generate",
+    "postinstall": "prisma generate && node scripts/tarayici-kur.mjs",
     "db:adim": "node scripts/db-adim.mjs",
     "paket": "node scripts/paket.mjs"
   },

@@ -154,8 +154,10 @@ Servis fişinde XSLT tasarımı kullanılıyorsa "PDF indir" ve WhatsApp bağlan
 yüz MB (yaklaşık, doğrulanmadı); `%USERPROFILE%\.cache\puppeteer` (Linux'ta `~/.cache/puppeteer`) altına. Tam Chrome indirilmez (`.puppeteerrc.cjs`). İndirme başarısız olursa kurulum durmaz.
 Tarayıcı yoksa ya da açılamazsa PDF yerine aynı tasarımla "Yazdır / PDF kaydet" sayfası açılır.
 
-- **Demo:** `demo-baslat.bat` paketleri yalnız ilk açılışta kurar. Var olan demoda tasarımlı PDF için bir kez `npm install` çalıştırın;
-  çalıştırılmazsa yazdırma sayfası açılır.
+- Tarayıcıyı `scripts/tarayici-kur.mjs` indirir: `npm install` sonunda (postinstall) ve demo her açılışta (yalnız eksikse) çalışır;
+  npm'in betik politikası puppeteer'ın kendi kurulum betiğini atlasa da tarayıcı gelir. Elle: `node scripts/tarayici-kur.mjs`.
+- **Demo:** `demo-baslat.bat` paketleri yalnız ilk açılışta kurar. Var olan demoda puppeteer paketi için bir kez `npm install`
+  çalıştırın; tarayıcıyı demo kendisi indirir. Paket yoksa yazdırma sayfası açılır. puppeteer 26 Node.js 22.12 ve üstünü ister.
 - **cPanel:** paket bilgisayarda (Windows) hazırlandığından içindeki tarayıcı Linux sunucuda çalışmaz. Sunucuda Chromium varsa
   `.env`'e `PDF_CHROME_PATH` yazın (SSH varsa `npx puppeteer browsers install chrome-headless-shell` ile de kurulabilir; paylaşımlı
   sunucularda gerekli sistem kütüphaneleri eksik olabilir). Yoksa yazdırma sayfası kullanılır.

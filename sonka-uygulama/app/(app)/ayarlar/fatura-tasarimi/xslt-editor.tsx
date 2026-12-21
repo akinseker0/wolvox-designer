@@ -5,6 +5,8 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Submit } from "@/components/client";
+import { useAppDialog, type Ask } from "@/components/app-dialog";
+import { useRouter } from "next/navigation";
 import { checkXslt, lineOf } from "@/lib/einvoice/xsltCheck";
 import { FIRMA_LOGO, fillLogo } from "@/lib/einvoice/xsltKeys";
 
@@ -79,14 +81,22 @@ function usePhone(): boolean {
 }
 
 /** "Tasarımlar" listesi: aç, faturada kullan, adını değiştir, sil. Hazır şablon silinemez. */
-function DesignList({ designs, activeId, openId, opAction, leave, belge }: { designs: DesignRow[]; activeId: string | null; openId: string | null; opAction: Act; leave: (e: React.MouseEvent) => void; belge: Belge }) {
+function DesignList({ designs, activeId, openId, opAction, leave, belge, ask }: { designs: DesignRow[]; activeId: string | null; openId: string | null; opAction: Act; leave: (e: React.MouseEvent<HTMLAnchorElement>) => void; belge: Belge; ask: Ask }) {
   const T = TXT[belge];
-  const rename = (e: React.MouseEvent<HTMLButtonElement>, d: DesignRow) => {
-    const name = window.prompt("Tasarımın yeni adı", d.name)?.trim();
+  // [2026-12-21] Ad sorma ve silme onayı uygulamanın kendi penceresiyle (tarayıcının prompt / confirm penceresi yerine)
+  const rename = async (e: React.MouseEvent<HTMLButtonElement>, d: DesignRow) => {
     const f = e.currentTarget.form;
+    const name = await ask.prompt({ title: "Tasarımın adını değiştir", label: "Yeni ad", value: d.name, ok: "Kaydet" });
     if (!name || name === d.name || !f) return;
     (f.elements.namedItem("ad") as HTMLInputElement).value = name;
     (f.elements.namedItem("islem") as HTMLInputElement).value = "ad";
+    f.requestSubmit();
+  };
+  const remove = async (e: React.MouseEvent<HTMLButtonElement>, name: string, isActive: boolean) => {
+    const f = e.currentTarget.form;
+    const ok = await ask.confirm({ title: `"${name}" tasarımı silinsin mi?`, text: isActive ? `${T.On} yine ${T.base.toLocaleLowerCase("tr-TR")} kullanılır.` : "Silinen tasarım geri gelmez.", ok: "Sil", danger: true });
+    if (!ok || !f) return;
+    (f.elements.namedItem("islem") as HTMLInputElement).value = "sil";
     f.requestSubmit();
   };
   const row = (id: string, name: string, sub: string, isActive: boolean, own: boolean) => (
@@ -102,8 +112,8 @@ function DesignList({ designs, activeId, openId, opAction, leave, belge }: { des
         <input type="hidden" name="islem" defaultValue="" />
         <input type="hidden" name="ad" defaultValue="" />
         {!isActive ? <Submit className="btn small" name="op" value="aktif">{T.On} kullan</Submit> : null}
-        {own ? <button type="button" className="btn small" onClick={(e) => rename(e, { id, name, updatedAt: "" })}>Adını değiştir</button> : null}
-        {own ? <Submit className="btn small danger" name="op" value="sil" confirm={`"${name}" tasarımı silinsin mi?${isActive ? ` ${T.On} yine ${T.base.toLocaleLowerCase("tr-TR")} kullanılır.` : ""}`}>Sil</Submit> : null}
+        {own ? <button type="button" className="btn small" onClick={(e) => void rename(e, { id, name, updatedAt: "" })}>Adını değiştir</button> : null}
+        {own ? <button type="button" className="btn small danger" onClick={(e) => void remove(e, name, isActive)}>Sil</button> : null}
       </form>
     </li>
   );
@@ -123,6 +133,8 @@ export function XsltEditor({ saved, designs, activeId, openId, openName, openVer
   const T = TXT[belge];
   const backupKey = belge === "fatura" ? BACKUP : `${BACKUP}.${belge}`;
   const phone = usePhone();
+  const [dialog, ask] = useAppDialog();
+  const router = useRouter();
   const [text, setText] = useState<string>(saved ?? "");
   const [base, setBase] = useState<string>(saved ?? "");
   const [showList, setShowList] = useState(false);
@@ -255,18 +267,23 @@ export function XsltEditor({ saved, designs, activeId, openId, openName, openVer
   const lines = text ? lineOf(text, text.length) : 1;
   const blocked = loading || errors.length > 0;
   const dirty = !loading && text !== base;
-  const leave = (e: React.MouseEvent) => { if (dirty && !window.confirm("Kaydedilmemiş değişiklikler kaybolacak. Devam edilsin mi?")) e.preventDefault(); };
+  const leave = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    if (!dirty) return;
+    e.preventDefault();
+    const href = e.currentTarget.getAttribute("href") ?? BASE;
+    void ask.confirm({ title: "Kaydedilmemiş değişiklikler kaybolacak", text: "Devam edilsin mi?", ok: "Devam et", danger: true }).then((ok) => { if (ok) router.push(href); });
+  };
 
   // Kaydet / Farklı kaydet: ad sorulur, uyarı varsa onay alınır, form gönderilir
-  const submit = (mod: "kaydet" | "farkli") => {
+  const submit = async (mod: "kaydet" | "farkli") => {
     const f = form.current;
     if (!f || blocked) return;
     let name = "";
     if (mod === "farkli") {
-      name = window.prompt("Yeni tasarımın adı", openId ? `${openName} (kopya)` : `Tasarım ${designs.length + 1}`)?.trim() ?? "";
+      name = (await ask.prompt({ title: openId ? "Farklı kaydet" : "Yeni tasarım olarak kaydet", label: "Yeni tasarımın adı", value: openId ? `${openName} (kopya)` : `Tasarım ${designs.length + 1}`, ok: "Kaydet" })) ?? "";
       if (!name) return;
     }
-    if (warnings.length && !window.confirm("Şablonda uyarılar var. Yine de kaydedilsin mi?")) return;
+    if (warnings.length && !(await ask.confirm({ title: "Şablonda uyarılar var", text: <>{warnings.map((w) => <div key={w}>{w}</div>)}<div style={{ marginTop: 6 }}>Yine de kaydedilsin mi?</div></>, ok: "Kaydet" }))) return;
     (f.elements.namedItem("mod") as HTMLInputElement).value = mod;
     (f.elements.namedItem("ad") as HTMLInputElement).value = name;
     try { sessionStorage.setItem(backupKey, JSON.stringify({ id: openId ?? null, text })); } catch { /* yer yoksa yedeksiz gönderilir */ }
@@ -281,7 +298,8 @@ export function XsltEditor({ saved, designs, activeId, openId, openName, openVer
         <span>Açık: <b>{openName}</b>{(openId ?? null) === activeId ? <span className="badge" style={{ marginLeft: 6 }}>{T.On} kullanılıyor</span> : null}{dirty ? <span className="small muted" style={{ marginLeft: 6 }}>· kaydedilmedi</span> : null}</span>
         <Link className="btn small" href={`${BASE}?${T.q}tasarim=varsayilan#xslt-kod`} onClick={leave} style={{ marginLeft: "auto" }}>Yeni tasarım</Link>
       </div>
-      {showList ? <DesignList designs={designs} activeId={activeId} openId={openId} opAction={opAction} leave={leave} belge={belge} /> : null}
+      {showList ? <DesignList designs={designs} activeId={activeId} openId={openId} opAction={opAction} leave={leave} belge={belge} ask={ask} /> : null}
+      {dialog}
       <div className="grid g2" style={{ alignItems: "start" }}>
         <form ref={form} action={saveAction}>
           <input type="hidden" name="belge" value={belge} />
@@ -308,13 +326,13 @@ export function XsltEditor({ saved, designs, activeId, openId, openName, openVer
           {warnings.length ? <div className="flash" style={{ background: "var(--warn-bg, #fff7e6)", color: "inherit" }}>{warnings.map((w) => <div key={w}>Uyarı: {w}</div>)}</div> : null}
           {!openId || openId !== activeId ? <label className="small" style={{ display: "block", margin: "0 0 8px" }}><input type="checkbox" name="aktif" value="1" defaultChecked={!openId && activeId === null && designs.length === 0} /> Kaydedince {T.on} bu tasarımı kullan</label> : null}
           <div className="actions" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-            {openId ? <button type="button" className="primary" disabled={blocked} title={blocked ? "Önce hataları düzeltin" : undefined} onClick={() => submit("kaydet")}>Kaydet</button> : null}
-            <button type="button" className={openId ? "btn" : "primary"} disabled={blocked} title={blocked ? "Önce hataları düzeltin" : undefined} onClick={() => submit("farkli")}>{openId ? "Farklı kaydet" : "Yeni tasarım olarak kaydet"}</button>
+            {openId ? <button type="button" className="primary" disabled={blocked} title={blocked ? "Önce hataları düzeltin" : undefined} onClick={() => void submit("kaydet")}>Kaydet</button> : null}
+            <button type="button" className={openId ? "btn" : "primary"} disabled={blocked} title={blocked ? "Önce hataları düzeltin" : undefined} onClick={() => void submit("farkli")}>{openId ? "Farklı kaydet" : "Yeni tasarım olarak kaydet"}</button>
             <button type="button" className="btn" onClick={download} disabled={loading}>İndir</button>
             <button type="button" className="btn" disabled={loading} title="Resmi seçin; imlecin olduğu yere gömülü resim satırı yazılır" onClick={() => fileInput.current?.click()}>Logo ekle</button>
             <input ref={fileInput} type="file" accept="image/png,image/jpeg,image/svg+xml" hidden onChange={onLogoFile} />
             <button type="button" className="btn" disabled={loading} title={`İmlecin olduğu yere ${FIRMA_LOGO} yazılır; belge çizilirken ve gönderilirken Ayarlar > Genel'deki güncel firma logosu konur`} onClick={() => insertAtCursor(logoTag(FIRMA_LOGO))}>Firma logosunu ekle</button>
-            <button type="button" className="btn" onClick={() => { if (window.confirm(`Düzenleyicideki kod, ${belge === "earsiv" ? "faturanın tasarımının" : "hazır şablonun"} koduyla değiştirilsin mi? Kaydetmeden kalıcı olmaz.`)) void loadDefault(); }}>{belge === "earsiv" ? "Faturanın tasarımını yükle" : "Hazır şablonun kodunu yükle"}</button>
+            <button type="button" className="btn" onClick={() => void ask.confirm({ title: `Düzenleyicideki kod, ${belge === "earsiv" ? "faturanın tasarımının" : "hazır şablonun"} koduyla değiştirilsin mi?`, text: "Kaydetmeden kalıcı olmaz.", ok: "Değiştir" }).then((ok) => { if (ok) void loadDefault(); })}>{belge === "earsiv" ? "Faturanın tasarımını yükle" : "Hazır şablonun kodunu yükle"}</button>
           </div>
         </form>
         <div>

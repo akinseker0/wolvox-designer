@@ -28,6 +28,8 @@ if (!existsSync(path.join(kok, "node_modules", "next"))) dur("Paketler kurulu de
 let EmbeddedPostgres;
 try { EmbeddedPostgres = (await import("embedded-postgres")).default; }
 catch { dur("Gömülü veritabanı paketi bulunamadı. Bu klasörde `npm install` çalıştırın."); }
+// [2026-12-21] Servis fişi PDF'i için tarayıcı (yoksa bir kez indirir; olmazsa PDF yerine yazdırma sayfası, demo yine açılır)
+spawnSync(process.execPath, [path.join(kok, "scripts", "tarayici-kur.mjs")], { cwd: kok, stdio: "inherit", timeout: 11 * 60_000 });
 if (/[^\x20-\x7e]/.test(kok)) yaz(`Uyarı: klasör yolunda Türkçe veya özel karakter var (${kok}).\nVeritabanı açılmazsa klasörü C:\\sonka gibi sade bir yola taşıyıp tekrar deneyin.\n`);
 
 mkdirSync(demo, { recursive: true });
