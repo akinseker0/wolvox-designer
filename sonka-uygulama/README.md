@@ -147,6 +147,19 @@ Hosting paketinde **Setup Node.js App** ve **PostgreSQL** veritabanı olmalı (M
 
 Geliştirirken şema (`prisma/schema.prisma`) değişirse `npm run db:adim -- kisa-ad` sunucu için SQL adımını yazar; `npm run paket` adım eksikse durur.
 
+## Servis fişi PDF'i (tasarımla)
+
+Servis fişinde XSLT tasarımı kullanılıyorsa "PDF indir" ve WhatsApp bağlantısı PDF'i o tasarımla üretir (puppeteer, isteğe bağlı paket).
+`npm install` ilk kurulumda yalnız küçük tarayıcıyı (chrome-headless-shell) indirir; boyut yaklaşık 100 MB indirme, açılınca birkaç
+yüz MB (yaklaşık, doğrulanmadı); `%USERPROFILE%\.cache\puppeteer` (Linux'ta `~/.cache/puppeteer`) altına. Tam Chrome indirilmez (`.puppeteerrc.cjs`). İndirme başarısız olursa kurulum durmaz.
+Tarayıcı yoksa ya da açılamazsa PDF yerine aynı tasarımla "Yazdır / PDF kaydet" sayfası açılır.
+
+- **Demo:** `demo-baslat.bat` paketleri yalnız ilk açılışta kurar. Var olan demoda tasarımlı PDF için bir kez `npm install` çalıştırın;
+  çalıştırılmazsa yazdırma sayfası açılır.
+- **cPanel:** paket bilgisayarda (Windows) hazırlandığından içindeki tarayıcı Linux sunucuda çalışmaz. Sunucuda Chromium varsa
+  `.env`'e `PDF_CHROME_PATH` yazın (SSH varsa `npx puppeteer browsers install chrome-headless-shell` ile de kurulabilir; paylaşımlı
+  sunucularda gerekli sistem kütüphaneleri eksik olabilir). Yoksa yazdırma sayfası kullanılır.
+
 ## Durum
 
 Ayrıntılı tablo: [`DURUM.md`](./DURUM.md) — hangi ekran çalışıyor, hangisi taslak (stub), hangi davranış çıkarım.

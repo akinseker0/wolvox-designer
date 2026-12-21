@@ -144,14 +144,14 @@ export function buildServiceXslt(): string {
 <!-- Sonka servis fişi: hazır şablon. Veri: ServisFisi XML'i (alanlar tasarım ekranında listelenir). -->
 <xsl:template match="/"><xsl:apply-templates select="ServisFisi"/></xsl:template>
 <xsl:template match="ServisFisi">
-<html><head><meta charset="UTF-8"/><title>Servis formu <xsl:value-of select="FisNo"/></title>
+<html lang="tr"><head><meta charset="UTF-8"/><title>Servis formu <xsl:value-of select="FisNo"/></title>
 <style>body{margin:0;background:#fff;color:#000;font-family:Arial,Helvetica,sans-serif}.sf{max-width:800px;margin:20px auto;padding:24px;font-size:13px}
 header{display:flex;justify-content:space-between;border-bottom:2px solid #000;padding-bottom:8px;margin-bottom:12px}.co{display:flex;gap:12px;align-items:flex-start}
 h1{margin:0;font-size:20px}h2{margin:0}h3{font-size:14px;margin:14px 0 6px}.banner{border:2px solid #b00;color:#b00;font-weight:700;text-align:center;padding:4px;margin-bottom:10px}
 table{width:100%;border-collapse:collapse;margin-bottom:12px}th,td{border:1px solid #000;padding:5px 6px;text-align:left;vertical-align:top}th{background:#f8fafc;font-size:12px;text-transform:uppercase}
 .items td:nth-child(n+3),tfoot td{text-align:right}.box{border:1px solid #000;min-height:60px;padding:6px;margin-bottom:10px;white-space:pre-wrap}.small{font-size:11px}
 .sign{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:24px}.sign&gt;div{border:1px solid #000;padding:8px;min-height:110px;display:flex;flex-direction:column;gap:10px}
-@media print{.sf{margin:0;padding:0}@page{size:A4;margin:12mm}}</style></head>
+@media print{.sf{margin:0;padding:0;font-size:12px}th,td{padding:3px 5px}.box{min-height:40px}.sign{margin-top:14px}.sign&gt;div{min-height:90px;gap:6px}@page{size:A4;margin:10mm}}</style></head>
 <body><div class="sf">
 <xsl:if test="Iptal='evet'"><div class="banner">İPTAL EDİLDİ</div></xsl:if>
 <header>

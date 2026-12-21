@@ -49,6 +49,8 @@ window.addEventListener("message",function(ev){
    var pr=new XSLTProcessor();pr.importStylesheet(xs);
    var r=pr.transformToDocument(xm);
    if(!r||!r.documentElement)return post({type:"sonuc",id:d.id,ok:false,error:"Şablon boş çıktı verdi"});
+   // [2026-12-21] Dil verilmemişse Türkçe: büyük harfe çevirmede "i" → "İ" olsun
+   if(r.documentElement.localName==="html"&&!r.documentElement.hasAttribute("lang"))r.documentElement.setAttribute("lang","tr");
    var html=r.documentElement.outerHTML;
    out.srcdoc="<!DOCTYPE html>"+GUARD+html;out.hidden=false;msg.hidden=true;
    post({type:"sonuc",id:d.id,ok:true,ms:Math.round(performance.now()-t0),text:(r.documentElement.textContent||"").slice(0,200000),karekod:!!(r.getElementById&&r.getElementById("karekod"))});

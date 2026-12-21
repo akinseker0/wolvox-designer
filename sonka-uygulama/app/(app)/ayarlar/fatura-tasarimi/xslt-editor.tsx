@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Submit } from "@/components/client";
 import { checkXslt, lineOf } from "@/lib/einvoice/xsltCheck";
+import { FIRMA_LOGO, fillLogo } from "@/lib/einvoice/xsltKeys";
 
 const BASE = "/ayarlar/fatura-tasarimi";
 export type Belge = "fatura" | "earsiv" | "irsaliye" | "servis";
@@ -36,6 +37,32 @@ export type DesignRow = { id: string; name: string; updatedAt: string; updatedBy
 const BACKUP = "sonka.xslt.taslak"; // belgeye göre sonuna .irsaliye eklenir
 type Act = (fd: FormData) => Promise<void>;
 const PHONE_MQ = "(max-width: 760px) and (pointer: coarse)";
+/** [2026-12-21] "Logo ekle": seçilen resim data: adresine çevrilir (png / jpg 600 px'e küçültülür; svg olduğu gibi, en çok 200 KB). */
+const LOGO_MAX_PX = 600, LOGO_MAX_BYTES = 400_000;
+async function imageToDataUri(file: File): Promise<string> {
+  const read = (f: Blob) => new Promise<string>((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = () => rej(new Error("Dosya okunamadı")); r.readAsDataURL(f); });
+  if (file.type === "image/svg+xml") {
+    if (file.size > 200_000) throw new Error("SVG en çok 200 KB olabilir");
+    return read(file);
+  }
+  if (file.type !== "image/png" && file.type !== "image/jpeg") throw new Error("Logo PNG, JPG ya da SVG olmalı");
+  if (file.size > 10_000_000) throw new Error("Resim çok büyük (en çok 10 MB)");
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("Resim açılamadı")); i.src = url; });
+    const k = Math.min(1, LOGO_MAX_PX / Math.max(img.naturalWidth, img.naturalHeight));
+    if (k === 1 && file.size <= LOGO_MAX_BYTES * 0.7) return read(file);
+    const c = document.createElement("canvas");
+    c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+    c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
+    let out = c.toDataURL(file.type === "image/png" ? "image/png" : "image/jpeg", 0.85);
+    if (out.length > LOGO_MAX_BYTES) out = c.toDataURL("image/jpeg", 0.75);
+    if (out.length > LOGO_MAX_BYTES) throw new Error("Logo küçültüldükten sonra da çok büyük; daha küçük bir resim seçin");
+    return out;
+  } finally { URL.revokeObjectURL(url); }
+}
+const logoTag = (src: string) => `<img src="${src}" alt="Logo" style="max-height:70px;max-width:180px"/>`;
+
 const fmtDate = (iso: string) => { try { return new Date(iso).toLocaleString("tr-TR", { dateStyle: "short", timeStyle: "short" }); } catch { return ""; } };
 
 /** Telefon boyutunda dokunmatik ekran: kod gösterilmez (sunucu da telefonu ayrıca engeller). */
@@ -90,8 +117,8 @@ function DesignList({ designs, activeId, openId, opAction, leave, belge }: { des
 
 type Msg = { type: "hazir" } | { type: "motor-hata"; error: string } | { type: "sonuc"; id: number; ok: boolean; error?: string; ms?: number; text?: string; karekod?: boolean };
 
-export function XsltEditor({ saved, designs, activeId, openId, openName, openVersion, saveAction, opAction, belge = "fatura" }: {
-  saved: string | null; designs: DesignRow[]; activeId: string | null; openId: string | null; openName: string; openVersion: string; saveAction: Act; opAction: Act; belge?: Belge;
+export function XsltEditor({ saved, designs, activeId, openId, openName, openVersion, saveAction, opAction, belge = "fatura", firmaLogo = null }: {
+  saved: string | null; designs: DesignRow[]; activeId: string | null; openId: string | null; openName: string; openVersion: string; saveAction: Act; opAction: Act; belge?: Belge; firmaLogo?: string | null;
 }) {
   const T = TXT[belge];
   const backupKey = belge === "fatura" ? BACKUP : `${BACKUP}.${belge}`;
@@ -183,10 +210,27 @@ export function XsltEditor({ saved, designs, activeId, openId, openName, openVer
       if (pe) { setErrors([`XML hatası: ${parserText(pe.textContent)}`]); setInfo(""); return; }
       if (!ready || !xml) return;
       seq.current += 1;
-      frame.current?.contentWindow?.postMessage({ type: "xslt", id: seq.current, xslt: text, xml }, location.origin);
+      // Firma logosu yer tutucusu önizlemede güncel logoyla doldurulur (kayıtta yer tutucu kalır)
+      frame.current?.contentWindow?.postMessage({ type: "xslt", id: seq.current, xslt: fillLogo(text, firmaLogo), xml }, location.origin);
     }, 500);
     return () => clearTimeout(t);
-  }, [text, xml, ready, loading, belge]);
+  }, [text, xml, ready, loading, belge, firmaLogo]);
+
+  // İmlecin olduğu yere yazar (seçili metin varsa yerine)
+  const insertAtCursor = (s: string) => {
+    const el = area.current;
+    const a = el ? el.selectionStart : text.length, b = el ? el.selectionEnd : text.length;
+    setText(text.slice(0, a) + s + text.slice(b));
+    requestAnimationFrame(() => { if (el) { el.focus(); el.setSelectionRange(a + s.length, a + s.length); } });
+  };
+  const fileInput = useRef<HTMLInputElement>(null);
+  const onLogoFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0];
+    e.target.value = "";
+    if (!f) return;
+    try { insertAtCursor(logoTag(await imageToDataUri(f))); setInfo("Logo eklendi"); }
+    catch (err) { setErrors([err instanceof Error ? err.message : "Logo eklenemedi"]); }
+  };
 
   // Hata metnindeki satır numarasına git
   const goLine = (msg: string) => {
@@ -267,6 +311,9 @@ export function XsltEditor({ saved, designs, activeId, openId, openName, openVer
             {openId ? <button type="button" className="primary" disabled={blocked} title={blocked ? "Önce hataları düzeltin" : undefined} onClick={() => submit("kaydet")}>Kaydet</button> : null}
             <button type="button" className={openId ? "btn" : "primary"} disabled={blocked} title={blocked ? "Önce hataları düzeltin" : undefined} onClick={() => submit("farkli")}>{openId ? "Farklı kaydet" : "Yeni tasarım olarak kaydet"}</button>
             <button type="button" className="btn" onClick={download} disabled={loading}>İndir</button>
+            <button type="button" className="btn" disabled={loading} title="Resmi seçin; imlecin olduğu yere gömülü resim satırı yazılır" onClick={() => fileInput.current?.click()}>Logo ekle</button>
+            <input ref={fileInput} type="file" accept="image/png,image/jpeg,image/svg+xml" hidden onChange={onLogoFile} />
+            <button type="button" className="btn" disabled={loading} title={`İmlecin olduğu yere ${FIRMA_LOGO} yazılır; belge çizilirken ve gönderilirken Ayarlar > Genel'deki güncel firma logosu konur`} onClick={() => insertAtCursor(logoTag(FIRMA_LOGO))}>Firma logosunu ekle</button>
             <button type="button" className="btn" onClick={() => { if (window.confirm(`Düzenleyicideki kod, ${belge === "earsiv" ? "faturanın tasarımının" : "hazır şablonun"} koduyla değiştirilsin mi? Kaydetmeden kalıcı olmaz.`)) void loadDefault(); }}>{belge === "earsiv" ? "Faturanın tasarımını yükle" : "Hazır şablonun kodunu yükle"}</button>
           </div>
         </form>

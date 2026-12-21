@@ -39,6 +39,12 @@ globalThis.fetch = undefined; globalThis.XMLHttpRequest = undefined;
 
 export class XsltRenderError extends Error {}
 
+/** [2026-12-21] Belge dil bilgisi vermiyorsa Türkçe işaretlenir: büyük harfe çevirmede (text-transform: uppercase) "i" → "İ"
+ *  olsun ("MÜŞTERİ", "BİRİM FİYAT"); dil yoksa tarayıcı "I" yazar. */
+export function withTrLang(html: string): string {
+  return html.replace(/<html\b([^>]*)>/i, (m, attrs: string) => (/\blang\s*=/i.test(attrs) ? m : `<html lang="tr"${attrs}>`));
+}
+
 /** XML'i XSLT tasarımıyla HTML'e çevirir. Tasarım güvenlik denetiminden geçmezse ya da süre dolarsa XsltRenderError. */
 export async function renderXslt(xml: string, xslt: string, doc: "servis" = "servis"): Promise<string> {
   const c = checkXslt(xslt, doc);
@@ -53,7 +59,7 @@ export async function renderXslt(xml: string, xslt: string, doc: "servis" = "ser
     });
     if (!r.ok || !r.html) throw new XsltRenderError(`Tasarım çalıştırılamadı: ${r.error ?? "boş çıktı"}`);
     if (r.html.length > MAX_OUT) throw new XsltRenderError("Tasarımın çıktısı çok büyük");
-    return r.html;
+    return withTrLang(r.html);
   } finally {
     void w.terminate();
   }

@@ -3,6 +3,7 @@
 // önizleme motoruna (ayrı, korumalı çerçeve) yollar.
 // Kod gösterilmez; şablon adresi XSLT yetkisi ister (sayfa bu bileşeni yalnız yetkiliye gösterir).
 import { useEffect, useRef, useState } from "react";
+import { fillLogo } from "@/lib/einvoice/xsltKeys";
 
 const BASE = "/ayarlar/fatura-tasarimi";
 type Msg = { type: "hazir" } | { type: "motor-hata"; error: string } | { type: "sonuc"; id: number; ok: boolean; error?: string };
@@ -13,7 +14,7 @@ const SAMPLES: Record<"earsiv" | "irsaliye" | "servis", [string, string][]> = {
   servis: [["saha", "Servis fişi, saha işi"], ["atolye", "Servis fişi, atölyeye gelen cihaz"]],
 };
 
-export function XsltView({ belge }: { belge: "earsiv" | "irsaliye" | "servis" }) {
+export function XsltView({ belge, firmaLogo = null }: { belge: "earsiv" | "irsaliye" | "servis"; firmaLogo?: string | null }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const [ready, setReady] = useState(false);
   const [data, setData] = useState<{ xslt: string; xml: string } | null>(null);
@@ -41,8 +42,8 @@ export function XsltView({ belge }: { belge: "earsiv" | "irsaliye" | "servis" })
     return () => window.removeEventListener("message", on);
   }, []);
   useEffect(() => {
-    if (ready && data) frame.current?.contentWindow?.postMessage({ type: "xslt", id: 1, xslt: data.xslt, xml: data.xml }, location.origin);
-  }, [ready, data]);
+    if (ready && data) frame.current?.contentWindow?.postMessage({ type: "xslt", id: 1, xslt: fillLogo(data.xslt, firmaLogo), xml: data.xml }, location.origin);
+  }, [ready, data, firmaLogo]);
   return (
     <div>
       <label className="small" style={{ display: "block", marginBottom: 6 }}>Örnek <select value={sample} onChange={(e) => setSample(e.target.value)}>{SAMPLES[belge].map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>

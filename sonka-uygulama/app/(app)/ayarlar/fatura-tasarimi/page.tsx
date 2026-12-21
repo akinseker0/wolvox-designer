@@ -6,7 +6,7 @@ import { DESIGN_COLS, DESIGN_FIELDS, DESIGN_LOGO, DESIGN_LOGO_SIZE, DESIGN_SIZES
 import { PageHead, Card } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { saveInvoiceDesign, saveXsltDesign, xsltDesignOp, saveDespatchEmbed } from "@/app/actions/invoices";
-import { designText, listDesigns, despatchEmbed, isXsltDoc, type XsltDoc } from "@/lib/einvoice/xsltData";
+import { designText, listDesigns, despatchEmbed, isXsltDoc, companyLogoData, type XsltDoc } from "@/lib/einvoice/xsltData";
 import { SERVICE_XML_FIELDS } from "@/lib/serviceDoc";
 import { XsltView } from "./xslt-view";
 import { xsltAccess, XSLT_PERM_MSG, XSLT_PHONE_MSG } from "@/lib/einvoice/xsltAccess";
@@ -42,6 +42,8 @@ export default async function FaturaTasarimi({ searchParams }: { searchParams: P
   // Açık tasarım: ?tasarim=<id>, ?tasarim=varsayilan, yoksa faturada kullanılan.
   const open = access !== "ok" || mode !== "xslt" || sp.tasarim === "varsayilan" ? null : (designs.find((d) => d.id === sp.tasarim) ?? active);
   const openText = open ? await designText(open.id, belge) : null;
+  // [2026-12-21] Önizlemede "sonka:firma-logo" yer tutucusunun yerine konan güncel firma logosu (yalnız XSLT yetkilisine)
+  const firmaLogo = access === "ok" ? await companyLogoData() : null;
   const opts = (o: Record<string, string>) => Object.entries(o).map(([k, v]) => <option key={k} value={k}>{v}</option>);
   return (
     <>
@@ -81,7 +83,7 @@ export default async function FaturaTasarimi({ searchParams }: { searchParams: P
           )}
         </Card>
         <Card title="Önizleme">
-          {access === "ok" ? <XsltView belge={belge} /> : <p className="small muted">{access === "telefon" ? XSLT_PHONE_MSG : "Önizleme XSLT yetkisiyle görülür. Yönetici, Personel > Yetkiler'den verebilir."}</p>}
+          {access === "ok" ? <XsltView belge={belge} firmaLogo={firmaLogo} /> : <p className="small muted">{access === "telefon" ? XSLT_PHONE_MSG : "Önizleme XSLT yetkisiyle görülür. Yönetici, Personel > Yetkiler'den verebilir."}</p>}
         </Card>
       </div>
       ) : irs && mode === "hazir" ? (
@@ -110,7 +112,7 @@ export default async function FaturaTasarimi({ searchParams }: { searchParams: P
           </form>
         </Card>
         <Card title="Önizleme">
-          {access === "ok" ? <XsltView belge="irsaliye" /> : <p className="small muted">{access === "telefon" ? XSLT_PHONE_MSG : "e-İrsaliye şablonunun önizlemesi XSLT yetkisiyle görülür. Yönetici, Personel > Yetkiler'den verebilir."}</p>}
+          {access === "ok" ? <XsltView belge="irsaliye" firmaLogo={firmaLogo} /> : <p className="small muted">{access === "telefon" ? XSLT_PHONE_MSG : "e-İrsaliye şablonunun önizlemesi XSLT yetkisiyle görülür. Yönetici, Personel > Yetkiler'den verebilir."}</p>}
         </Card>
       </div>
       ) : mode === "hazir" ? (<>
@@ -211,6 +213,7 @@ export default async function FaturaTasarimi({ searchParams }: { searchParams: P
               openVersion={open?.updatedAt ?? ""}
               saveAction={saveXsltDesign}
               opAction={xsltDesignOp}
+              firmaLogo={firmaLogo}
             />
           ) : (
             <p className="flash">{access === "telefon" ? XSLT_PHONE_MSG : XSLT_PERM_MSG} {onTxt} şu an {active ? <>&quot;{active.name}&quot; XSLT tasarımı</> : baseTxt} kullanılıyor.</p>

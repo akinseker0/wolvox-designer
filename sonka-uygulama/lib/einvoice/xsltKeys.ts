@@ -13,3 +13,9 @@ export const XSLT_DESIGNS_KEY = designsKey("fatura");
 export const XSLT_ACTIVE_KEY = activeKey("fatura");
 /** e-İrsaliyeye görüntüleme şablonu (XSLT) gömülsün mü (Hazır şablon ekranındaki kutu). */
 export const DESPATCH_EMBED_KEY = "despatch.embedXslt";
+
+/** [2026-12-21] Kod ekranındaki "Firma logosunu ekle" bu adresi yazar; çizimde, gönderimde ve indirmede Ayarlar > Genel'deki
+ *  güncel firma logosuyla (data: adresi) değiştirilir. Logo yoksa saydam 1x1 görsel konur. */
+export const FIRMA_LOGO = "sonka:firma-logo";
+export const EMPTY_IMG = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
+export const fillLogo = (text: string, logo: string | null) => (text.includes(FIRMA_LOGO) ? text.split(FIRMA_LOGO).join(logo || EMPTY_IMG) : text);

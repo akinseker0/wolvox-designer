@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { canSee } from "@/lib/wo";
 import { servicePdf } from "@/lib/pdfDocs";
 import { pdfResponse } from "@/lib/pdf";
-import { activeServiceXslt } from "@/lib/serviceDocData";
+import { serviceDesignPdf } from "@/lib/serviceDocData";
 
 export const runtime = "nodejs";
 
@@ -13,10 +13,15 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const { id } = await params;
   const wo = await db.workOrder.findUnique({ where: { id } });
   if (!wo || !canSee(me, wo, { printForm: true })) return new Response("İş emri bulunamadı", { status: 404 });
-  // [2026-12-21] Servis fişinde XSLT tasarımı kullanılıyorsa PDF tarayıcıda o tasarımla alınır (servis formu açılır, yazdırma penceresi
-  // gelir); ?hazir=1 hazır şablonun PDF'ini indirir.
+  // [2026-12-21] Servis fişinde XSLT tasarımı kullanılıyorsa PDF o tasarımla üretilir; sunucuda tarayıcı yoksa servis formu açılır ve
+  // yazdırma penceresi gelir. ?hazir=1 hazır şablonun PDF'ini indirir.
   const sp = new URL(req.url).searchParams;
-  if (!sp.has("hazir") && (await activeServiceXslt())) return new Response(null, { status: 303, headers: { location: `/servis-formu/${id}?yazdir=1` } });
+  if (!sp.has("hazir")) {
+    // [2026-12-21] Tasarımla doğrudan PDF (puppeteer); üretilemezse yazdırma sayfası
+    const d = await serviceDesignPdf(id);
+    if (d === null) return new Response(null, { status: 303, headers: { location: `/servis-formu/${id}?yazdir=1` } });
+    if (d !== "tasarim-yok") return pdfResponse(d.buf, `servis-formu-${d.no}.pdf`, sp.has("goster"));
+  }
   const r = await servicePdf(id);
   if (!r) return new Response("İş emri bulunamadı", { status: 404 });
   return pdfResponse(r.buf, `servis-formu-${r.no}.pdf`, sp.has("goster"));

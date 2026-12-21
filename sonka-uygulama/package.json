@@ -55,5 +55,8 @@
     "effect": "^3.22.6",
     "minimatch": "^11.0.12",
     "deepmerge-ts": "^8.0.2"
+  },
+  "optionalDependencies": {
+    "puppeteer": "26.3.0"
   }
 }

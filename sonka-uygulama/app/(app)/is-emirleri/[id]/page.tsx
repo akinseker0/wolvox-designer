@@ -479,15 +479,16 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
           <Card title="Servis formunu paylaş">
             <div className="actions" style={{ marginBottom: 8 }}>
               {xsltForm ? (
-                // [2026-12-21] Servis fişinde XSLT tasarımı kullanılıyor: form sunucuda o tasarımla çizilir, PDF tarayıcının yazdırmasıyla alınır
-                <><a className="btn" href={`/servis-formu/${wo.id}?yazdir=1`} target="_blank" rel="noreferrer">PDF al (tasarımla)</a>
+                // [2026-12-21] Servis fişinde XSLT tasarımı kullanılıyor: PDF o tasarımla (sunucuda tarayıcı yoksa yazdırma sayfası açılır)
+                <><a className="btn" href={`/servis-pdf/${wo.id}/indir`}>PDF indir (tasarımla)</a>
+                <a className="btn" href={`/servis-pdf/${wo.id}/indir?goster=1`} target="_blank" rel="noreferrer">PDF'i aç</a>
                 <a className="btn" href={`/servis-pdf/${wo.id}/indir?hazir=1`}>Hazır şablonla PDF indir</a></>
               ) : <>
                 <a className="btn" href={`/servis-pdf/${wo.id}/indir`}>PDF indir</a>
                 <a className="btn" href={`/servis-pdf/${wo.id}/indir?goster=1`} target="_blank" rel="noreferrer">PDF'i aç</a>
               </>}
             </div>
-            {xsltForm ? <p className="small muted">WhatsApp ile paylaşılan bağlantı servis formunu tasarımla açar; müşteri sayfadaki düğmeyle yazdırıp PDF kaydedebilir.</p> : null}
+            {xsltForm ? <p className="small muted">WhatsApp ile paylaşılan bağlantı da servis formunu tasarımla verir.</p> : null}
             <DocWhatsApp phone={wo.customer.phone} text={shareText} log={logWorkOrderWhatsApp.bind(null, wo.id)} />
             <p className="small muted">Bağlantı 30 gün geçerlidir; giriş istemez, yalnız bu servis formunu gösterir.</p>
             <RevokeDocLinks kind="servis" id={wo.id} />
