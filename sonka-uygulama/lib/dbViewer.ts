@@ -52,7 +52,7 @@ const MASK = "•••• gizli";
 function maskJson(v: unknown): unknown {
   if (typeof v === "string") return v.startsWith("enc:") ? MASK : v;
   if (Array.isArray(v)) return v.map(maskJson);
-  if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, /pass|secret|token|key|cred|sifre|parola/i.test(k) && x ? MASK : maskJson(x)]));
+  if (v && typeof v === "object" && !(v instanceof NumLit)) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, /pass|secret|token|key|cred|sifre|parola/i.test(k) && x ? MASK : maskJson(x)]));
   return v;
 }
 
@@ -162,9 +162,12 @@ export type QueryResult = { cols: string[]; rows: (string | null)[][]; truncated
 export const MAX_ROWS = 500;
 const TIMEOUT_S = 10;
 
+/** Sayının yazıldığı hâli: tabloda olduğu gibi gösterilir (büyük sayılar yuvarlanmasın); iç içe JSON'da sayı olarak kalır. */
+class NumLit { constructor(readonly src: string) {} toJSON() { return Number(this.src); } }
+
 function cell(v: unknown): string | null {
   if (v == null) return null;
-  const x = typeof v === "object" ? JSON.stringify(maskJson(v)) : String(v);
+  const x = v instanceof NumLit ? v.src : typeof v === "object" ? JSON.stringify(maskJson(v)) : String(v);
   if (x.startsWith("enc:")) return MASK;
   return x.length > 1000 ? `${x.slice(0, 1000)}…` : x;
 }
@@ -172,7 +175,7 @@ function cell(v: unknown): string | null {
 /** Satır JSON'u: sayılar yazıldığı gibi (büyük sayılarda yuvarlama olmasın) metin olarak alınır. */
 function parseRow(text: string): Record<string, unknown> {
   return JSON.parse(text, function (this: unknown, _k: string, v: unknown, ctx?: { source?: string }) {
-    return typeof v === "number" && ctx?.source ? ctx.source : v;
+    return typeof v === "number" && ctx?.source ? new NumLit(ctx.source) : v;
   } as (k: string, v: unknown) => unknown);
 }
 
