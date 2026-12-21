@@ -528,6 +528,8 @@ table[data-sort] > thead th[aria-sort="descending"]::after { content: " ▼"; fo
   .kv { grid-template-columns: minmax(96px, 38%) minmax(0, 1fr); }
   .tabs, .seg, .pills { max-width: 100%; overflow-x: auto; }
   .tabs { flex-wrap: nowrap; width: auto; } .tabs a { flex: none; padding: 7px 12px; }
+  /* iki kademeli sekmeler telefonda alt satıra iner (her bölümde en çok 6 kısa sekme); seçili olan hep görünür */
+  .tabgroups .tabs { flex-wrap: wrap; overflow: visible; } .tabgroups .tabs.grp a { padding: 6px 11px; }
   .seg { width: auto; }
 
   /* Dokunmatik: düğme ve kutular parmakla rahat basılır; 16 piksel yazı iPhone'un odaklanınca yakınlaştırmasını önler */
