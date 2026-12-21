@@ -17,8 +17,8 @@
   Urun grubu "(Tum Urunler)" secilirse DUZ (flat) tanim: STOK_GRUBU=0, oran
   master'da; detay yok. Aksi halde grup bazli: STOK_GRUBU=1, oran detayda.
 
-  KURULUM: tamamini Saf Script tasarimcisinda "Full Script"e yapistir ->
-  Hazirla (Ctrl+F9) -> Kaydet.
+  KURULUM: iskonto_giris_ozelrapor.asspack'i ice aktar (bu dosyadan
+  iskonto_giris_ozelraporgen.py uretir; burasi degisince yeniden calistir).
   =========================================================================== }
 
 var
