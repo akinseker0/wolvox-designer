@@ -109,7 +109,7 @@ export default async function Stok({ searchParams }: { searchParams: Promise<SP>
               return (
               <tr key={l.id}>
                 <td>{can(u, "catalog.manage") ? <Link href={`/urunler?id=${l.productId}`}>{l.product.name}</Link> : l.product.name}</td>
-                <td>{l.product.code ?? "—"}</td><td>{l.product.category?.name ?? "—"}</td><td>{l.warehouse.name}{loc && (loc.aisle || loc.rack || loc.bin) ? <div className="small muted">{[loc.aisle, loc.rack, loc.bin].filter(Boolean).join("-")}</div> : null}</td>{FEATURES.partner ? <td>{refs.ownerName(l.owner, l.ownerPartnerId)}</td> : null}
+                <td>{l.product.code ?? "—"}</td><td>{l.product.category?.name ?? "—"}</td><td>{l.warehouse.name}</td>{FEATURES.partner ? <td>{refs.ownerName(l.owner, l.ownerPartnerId)}</td> : null}
                 <td className="r" style={n(l.quantity) < 0 ? { color: "var(--bad)" } : undefined}>{qty(l.quantity)} {l.product.unit?.name ?? ""}</td>
                 <td className="r">{res ? qty(res) : "—"}</td>
                 <td className="r" style={free < 0 || (min != null && free < min) ? { color: "var(--bad)" } : undefined}>{firm ? qty(free) : "—"}</td>

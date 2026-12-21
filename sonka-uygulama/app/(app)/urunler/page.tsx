@@ -6,9 +6,8 @@ import { dt, n, parseDate, qty, tl, parseDateEnd } from "@/lib/format";
 import { moveKindLabel, moveSources, stockRefs } from "@/lib/stockView";
 import { PageHead, Card, Table, Empty, SubTabs, CATALOG_TABS } from "@/components/ui";
 import { Submit } from "@/components/client";
-import { deleteProduct, uploadProductImage } from "@/app/actions/catalog";
+import { deleteProduct } from "@/app/actions/catalog";
 import { deleteMovement, saveLocation } from "@/app/actions/stock";
-import { Attachments } from "@/components/attachments";
 import { PRODUCT_KIND, reservedMap, serialBalances } from "@/lib/stockExtra";
 import { ProductForm } from "./product-form";
 import { FEATURES } from "@/lib/features";
@@ -98,10 +97,6 @@ export default async function Urunler({ searchParams }: { searchParams: Promise<
                   {sel.trackMode ? <> · <Link href={`/stok/seri?urun=${sel.id}`}>Seri / lot</Link></> : null}
                   {can(u, "stock.manage") ? <> · <Link href={`/stok/rezervasyon?urun=${sel.id}`}>Stok ayır</Link></> : null}
                 </div>
-                <div className="row-between" style={{ marginBottom: 8 }}>
-                  {sel.imageUrl ? <img src={sel.imageUrl} alt="" style={{ maxHeight: 90, borderRadius: 6 }} /> : <span className="muted small">Resim yok</span>}
-                  <form action={uploadProductImage} className="inline"><input type="hidden" name="id" value={sel.id} /><input type="file" name="file" accept="image/*" required /><Submit className="sm">Resim ekle</Submit></form>
-                </div>
                 <ProductForm p={sel} rate={r} />
                 {can(u, "catalog.delete") ? <form action={deleteProduct} style={{ marginTop: 8 }}><input type="hidden" name="id" value={sel.id} /><Submit className="sm danger" confirm="Ürün silinsin mi?">Sil</Submit></form> : null}
               </Card>
@@ -109,21 +104,17 @@ export default async function Urunler({ searchParams }: { searchParams: Promise<
               <Card title="Depolardaki miktar">
                 {sel.stockLevels.length === 0 ? <Empty>Hiçbir depoda kayıt yok.</Empty> : sel.stockLevels.map((l) => {
                   const loc = sel.locations.find((x) => x.warehouseId === l.warehouseId);
-                  const place = loc ? [loc.aisle && `Koridor ${loc.aisle}`, loc.rack && `Raf ${loc.rack}`, loc.bin && `Yer ${loc.bin}`].filter(Boolean).join(" · ") : "";
                   const low = loc?.minQty != null && l.owner === "FIRMA" && n(l.quantity) < n(loc.minQty);
-                  return <div key={l.id} className="row-between small"><span>{l.warehouse.name}{FEATURES.partner ? <> · {refs!.ownerName(l.owner, l.ownerPartnerId)}</> : null}{place ? <span className="muted"> · {place}</span> : null}{low ? <b style={{ color: "var(--bad)" }}> · min {qty(loc!.minQty!)}</b> : null}</span><b style={n(l.quantity) < 0 ? { color: "var(--bad)" } : undefined}>{qty(l.quantity)}</b></div>;
+                  return <div key={l.id} className="row-between small"><span>{l.warehouse.name}{FEATURES.partner ? <> · {refs!.ownerName(l.owner, l.ownerPartnerId)}</> : null}{low ? <b style={{ color: "var(--bad)" }}> · min {qty(loc!.minQty!)}</b> : null}</span><b style={n(l.quantity) < 0 ? { color: "var(--bad)" } : undefined}>{qty(l.quantity)}</b></div>;
                 })}
                 {can(u, "stock.manage") ? (
-                  <details style={{ marginTop: 8 }}><summary className="small">Depo yeri (koridor / raf / yer) ve depo bazında min / max</summary>
+                  <details style={{ marginTop: 8 }}><summary className="small">Depo bazında min / max</summary>
                     {refs!.warehouses.filter((w) => w.type !== "PARTNER").map((w) => {
                       const loc = sel.locations.find((x) => x.warehouseId === w.id);
                       return (
                         <form key={w.id} action={saveLocation} className="inline" style={{ marginTop: 4 }}>
                           <input type="hidden" name="productId" value={sel.id} /><input type="hidden" name="warehouseId" value={w.id} />
                           <span className="small" style={{ minWidth: 120 }}>{w.name}</span>
-                          <input name="aisle" placeholder="Koridor" maxLength={10} defaultValue={loc?.aisle ?? ""} style={{ width: 70 }} />
-                          <input name="rack" placeholder="Raf" maxLength={10} defaultValue={loc?.rack ?? ""} style={{ width: 60 }} />
-                          <input name="bin" placeholder="Yer" maxLength={10} defaultValue={loc?.bin ?? ""} style={{ width: 60 }} />
                           <input name="minQty" placeholder="Min" inputMode="decimal" defaultValue={loc?.minQty != null ? String(n(loc.minQty)) : ""} style={{ width: 60 }} />
                           <input name="maxQty" placeholder="Max" inputMode="decimal" defaultValue={loc?.maxQty != null ? String(n(loc.maxQty)) : ""} style={{ width: 60 }} />
                           <Submit className="sm">Kaydet</Submit>
@@ -143,7 +134,7 @@ export default async function Urunler({ searchParams }: { searchParams: Promise<
                   )}
                 </Card>
               ) : null}
-              <Attachments type="Product" id={sel.id} user={u} title="Teknik doküman ve görseller" />
+              {/* [MÜŞTERİ 2026-12-21] Ürün resmi, teknik doküman ve görsel bölümleri kaldırıldı; kayıtlı dosyalar silinmedi */}
             </>
           )}
         </div>
