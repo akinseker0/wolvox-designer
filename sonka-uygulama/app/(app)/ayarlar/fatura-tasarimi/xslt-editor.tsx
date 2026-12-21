@@ -18,7 +18,9 @@ function parserText(s: string | null): string {
   return (s ?? "").replace(/This page contains the following errors:|Below is a rendering of the page up to the first error\.?/g, "").replace(/\s+/g, " ").trim();
 }
 
-export type DesignRow = { id: string; name: string; updatedAt: string };
+export type DesignRow = { id: string; name: string; updatedAt: string; updatedBy?: string };
+// Kaydet gönderilmeden önce kod burada saklanır; sunucu reddedip sayfa yenilenirse düzenleyiciye geri konur (kod kaybolmaz).
+const BACKUP = "sonka.xslt.taslak";
 type Act = (fd: FormData) => Promise<void>;
 const PHONE_MQ = "(max-width: 760px) and (pointer: coarse)";
 const fmtDate = (iso: string) => { try { return new Date(iso).toLocaleString("tr-TR", { dateStyle: "short", timeStyle: "short" }); } catch { return ""; } };
@@ -66,15 +68,15 @@ function DesignList({ designs, activeId, openId, opAction, leave }: { designs: D
   return (
     <ul className="xslt-designs" style={{ listStyle: "none", padding: 0, margin: "0 0 12px" }}>
       {row("varsayilan", "Hazır şablon", "\"Hazır şablon kullan\" ekranındaki seçeneklerle üretilir; silinemez", activeId === null, false)}
-      {designs.map((d) => row(d.id, d.name, `Son kayıt ${fmtDate(d.updatedAt)}`, d.id === activeId, true))}
+      {designs.map((d) => row(d.id, d.name, `Son kayıt ${fmtDate(d.updatedAt)}${d.updatedBy ? ` · ${d.updatedBy}` : ""}`, d.id === activeId, true))}
     </ul>
   );
 }
 
 type Msg = { type: "hazir" } | { type: "motor-hata"; error: string } | { type: "sonuc"; id: number; ok: boolean; error?: string; ms?: number; text?: string; karekod?: boolean };
 
-export function XsltEditor({ saved, designs, activeId, openId, openName, saveAction, opAction }: {
-  saved: string | null; designs: DesignRow[]; activeId: string | null; openId: string | null; openName: string; saveAction: Act; opAction: Act;
+export function XsltEditor({ saved, designs, activeId, openId, openName, openVersion, saveAction, opAction }: {
+  saved: string | null; designs: DesignRow[]; activeId: string | null; openId: string | null; openName: string; openVersion: string; saveAction: Act; opAction: Act;
 }) {
   const phone = usePhone();
   const [text, setText] = useState<string>(saved ?? "");
@@ -109,6 +111,16 @@ export function XsltEditor({ saved, designs, activeId, openId, openName, saveAct
   }, [saved]);
   useEffect(() => { if (!saved && !phone) void loadDefault(); }, [saved, phone, loadDefault]);
 
+  // [MADDE 4] Kayıt sunucuda reddedildiyse (sayfa ?hata ile döner) gönderilen kod geri yüklenir
+  const restored = useRef(false);
+  useEffect(() => {
+    if (loading || restored.current) return;
+    restored.current = true;
+    let b: { id?: string | null; text?: string } | null = null;
+    try { b = JSON.parse(sessionStorage.getItem(BACKUP) ?? "null"); sessionStorage.removeItem(BACKUP); } catch { b = null; }
+    if (b && typeof b.text === "string" && (b.id ?? null) === (openId ?? null) && new URLSearchParams(location.search).has("hata")) setText(b.text);
+  }, [loading, openId]);
+
   useEffect(() => {
     let off = false;
     setXml(null);
@@ -137,6 +149,8 @@ export function XsltEditor({ saved, designs, activeId, openId, openName, saveAct
       }
     };
     window.addEventListener("message", on);
+    // [MADDE 4] Çerçeve bu dinleyiciden önce hazır olduysa "hazir" mesajı kaçmıştır: sor (Safari'de önizleme hiç başlamıyordu)
+    frame.current?.contentWindow?.postMessage({ type: "hazirmi" }, location.origin);
     return () => window.removeEventListener("message", on);
   }, [sample]);
 
@@ -194,6 +208,7 @@ export function XsltEditor({ saved, designs, activeId, openId, openName, saveAct
     if (warnings.length && !window.confirm("Şablonda uyarılar var. Yine de kaydedilsin mi?")) return;
     (f.elements.namedItem("mod") as HTMLInputElement).value = mod;
     (f.elements.namedItem("ad") as HTMLInputElement).value = name;
+    try { sessionStorage.setItem(BACKUP, JSON.stringify({ id: openId ?? null, text })); } catch { /* yer yoksa yedeksiz gönderilir */ }
     f.requestSubmit();
   };
 
@@ -209,6 +224,8 @@ export function XsltEditor({ saved, designs, activeId, openId, openName, saveAct
       <div className="grid g2" style={{ alignItems: "start" }}>
         <form ref={form} action={saveAction}>
           <input type="hidden" name="tasarimId" value={openId ?? ""} />
+          <input type="hidden" name="surum" value={openVersion} />
+          <input type="hidden" name="acikAd" value={openId ? openName : ""} />
           <input type="hidden" name="mod" defaultValue="kaydet" />
           <input type="hidden" name="ad" defaultValue="" />
           <textarea
@@ -240,7 +257,7 @@ export function XsltEditor({ saved, designs, activeId, openId, openName, saveAct
             <label className="small">Örnek <select value={sample} onChange={(e) => setSample(e.target.value)}>{Object.entries(SAMPLES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
             <span className="small muted">{info}</span>
           </div>
-          <iframe ref={frame} src={`${BASE}/motor`} title="XSLT önizlemesi" style={{ width: "100%", height: 640, border: "1px solid var(--line, #ddd)", background: "#fff" }} />
+          <iframe ref={frame} src={`${BASE}/motor`} onLoad={() => frame.current?.contentWindow?.postMessage({ type: "hazirmi" }, location.origin)} title="XSLT önizlemesi" style={{ width: "100%", height: 640, border: "1px solid var(--line, #ddd)", background: "#fff" }} />
         </div>
       </div>
     </div>
