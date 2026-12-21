@@ -59,6 +59,11 @@ if (!ayar) {
   ayar = { dbSifre: r(18), authSecret: r(48), dataKey: r(48), yoneticiEposta: "demo@sonka.local", yoneticiSifre: `Demo-${r(6)}` };
   writeFileSync(ayarDosyasi, JSON.stringify(ayar, null, 2));
 }
+// Veri görüntüleyicinin sorgu ekranı için yalnız okuma yetkili ayrı veritabanı kullanıcısının şifresi (eski demolara sonradan eklenir)
+if (!ayar.okumaSifre) {
+  ayar.okumaSifre = randomBytes(18).toString("base64url");
+  writeFileSync(ayarDosyasi, JSON.stringify(ayar, null, 2));
+}
 
 let pgPort = await bosPort(54329);
 const appPort = await bosPort(Number(process.env.PORT) || 3000);
@@ -127,6 +132,9 @@ const ortam = {
   DATABASE_URL: `postgresql://postgres:${encodeURIComponent(ayar.dbSifre)}@127.0.0.1:${pgPort}/${veritabani}?schema=public`,
   AUTH_SECRET: ayar.authSecret, DATA_KEY: ayar.dataKey,
   UPLOAD_DIR: path.join(demo, "dosyalar"), APP_URL: adres,
+  // Yedekler demo klasöründe; sorgu ekranı yalnız okuma yetkili kullanıcıyla bağlanır (uygulama ilk açılışta kurar)
+  BACKUP_DIR: process.env.BACKUP_DIR || path.join(demo, "yedekler"),
+  READONLY_DATABASE_URL: `postgresql://sonka_okuma:${encodeURIComponent(ayar.okumaSifre)}@127.0.0.1:${pgPort}/${veritabani}?schema=public`,
   SEED_ADMIN_EMAIL: ayar.yoneticiEposta, SEED_ADMIN_PASSWORD: ayar.yoneticiSifre, SEED_DEMO: "1",
   // Demo dışarıya SMS / santral isteği göndermesin: zamanlayıcıda yalnız dolar kuru (TCMB) açık, adres konum araması kapalı
   ZAMANLAYICI: "kur", GEOCODE_DISABLED: "1",
