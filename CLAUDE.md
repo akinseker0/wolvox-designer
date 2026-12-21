@@ -120,7 +120,7 @@ Test için açılan kayıtlar iş bitince silinir.
   Görünüm (XSLT) tasarımları faturadan ayrı: Ayarlar > Fatura tasarımı > e-İrsaliye, anahtarlar `despatch.*` (`lib/einvoice/xsltKeys.ts`),
   hazır şablon `lib/einvoice/despatchXslt.ts`; `checkXslt(text, "irsaliye")` aynı güvenlik denetimi, farklı uyarılar.
   Aynı ekranda e-Arşiv (`earsiv.*`, seçilmezse faturanınki) ve servis fişi (`service.*`; iş emrinden `lib/serviceDoc.ts` XML'i,
-  tarayıcıda `/servis-formu-motor` ile çizilir; sunucu PDF'i hazır şablonla kalır) tasarımları var.
+  sunucuda `lib/xsltServer.ts` ile, iş parçacığında ve süre sınırıyla çizilir; çıktı CSP sandbox'lı yollarda açılır) tasarımları var.
 - Gerçek SMS, santral, ödeme ve e-posta anahtarları kullanıcıda; kodda örnek veya sahte anahtar yok.
 - "Sisteme sor" yapay zeka yardımcısı kullanıcı isteğiyle kaldırıldı (2026-12-15); geri eklenmez.
 - Ağ kısıtı olan ortamlarda TCMB adresi engelli olabilir; başka kaynak aranmaz.

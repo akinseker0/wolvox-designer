@@ -11,6 +11,7 @@ import { WO_STATUS } from "@/components/ui";
 import { buildServiceXml, sampleServiceData, type ServiceXmlData } from "./serviceDoc";
 import { customXslt } from "./einvoice/xsltData";
 import { checkXslt } from "./einvoice/xsltCheck";
+import { renderXslt } from "./xsltServer";
 
 const TZ = "Europe/Istanbul";
 const hm = (v: Date) => v.toLocaleTimeString("tr-TR", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hour12: false });
@@ -99,4 +100,14 @@ export async function sampleServiceXml(kind: string): Promise<string> {
 export async function activeServiceXslt(): Promise<string | null> {
   const c = await customXslt("servis");
   return c && !checkXslt(c, "servis").errors.length ? c : null;
+}
+
+/** [2026-12-21] Servis fişinde XSLT tasarımı kullanılıyorsa iş emrinin tasarımla, sunucuda çizilmiş HTML'i (kod tarayıcıya gitmez).
+ *  Tasarım yoksa null (hazır şablon: sabit form / sunucu PDF'i). Çizim hatası XsltRenderError olarak fırlar. */
+export async function serviceDesignHtml(id: string): Promise<{ html: string; no: string } | null> {
+  const xslt = await activeServiceXslt();
+  if (!xslt) return null;
+  const doc = await serviceXmlFor(id);
+  if (!doc) return null;
+  return { html: await renderXslt(doc.xml, xslt), no: doc.no };
 }

@@ -462,7 +462,7 @@ export const GUIDE: GuideTopic[] = [
         "Tablodaki sıra no, ürün kodu, indirim, KDV oranı ve KDV tutarı sütunları; belge no, tip, ETTN, döviz kuru, son ödeme tarihi, \"Yalnız …\" satırı, not, banka hesapları ve teslim eden / teslim alan imza alanı ayrı ayrı açılıp kapanır. Tasarım faturanın PDF'ine ve yazdırma görünümüne uygulanır.",
         "Resmi e-Fatura / e-Arşiv belgesini alıcı entegratörün şablonuyla görür. Aynı tasarımı resmi faturada kullanmak için XSLT dosyasını indirip entegratör portalına yükleyin ya da \"Kesilen faturaya bu tasarımı göm\" kutusunu işaretleyin. Bu yol entegratörle denenmedi; ilk faturayı test ortamında kesin.",
         "Sayfanın üstündeki sekmelerle Fatura, e-Arşiv, e-İrsaliye ve Servis fişi ayrı ayrı tasarlanır; her birinin kendi XSLT tasarımları ve \"... kullan\" seçimi vardır. e-Arşivde tasarım seçilmezse faturada kullanılan tasarım geçerlidir.",
-        "Servis fişinde XSLT tasarımı kullanılıyorsa iş emrindeki \"Servis formu\" o tasarımla açılır; \"Yazdır / PDF kaydet\" yalnız formu basar, PDF için yazdırma penceresinde \"PDF olarak kaydet\" seçilir. \"Hazır görünümle aç\" sabit formu gösterir. WhatsApp ile paylaşılan bağlantı ve \"Hazır şablonla PDF indir\" hazır şablonla kalır.",
+        "Servis fişinde XSLT tasarımı kullanılıyorsa iş emrindeki \"Servis formu\", \"PDF al\" ve WhatsApp ile paylaşılan bağlantı formu o tasarımla açar (tasarım sunucuda çizilir, kodu tarayıcıya gitmez). \"Yazdır / PDF kaydet\" yalnız formu basar; PDF için yazdırma penceresinde \"PDF olarak kaydet\" seçilir. \"Hazır görünümle aç\" ve \"Hazır şablonla PDF indir\" hazır şablonu verir.",
       ] },
     ],
   },

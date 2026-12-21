@@ -8,7 +8,7 @@ import { FEATURES } from "@/lib/features";
 import { addressLine } from "@/components/address";
 import { PrintButton } from "./print";
 import { COST_TYPE, REQUEST_TYPE, costTotals } from "@/lib/service-core";
-import { activeServiceXslt, serviceXmlFor } from "@/lib/serviceDocData";
+import { activeServiceXslt } from "@/lib/serviceDocData";
 import { XsltPrint } from "./xslt-print";
 
 /** Yazdırılabilir servis formu (02-is-emirleri.md: /servis-formu/<id>) */
@@ -21,12 +21,8 @@ export default async function ServisFormu({ params, searchParams }: { params: Pr
     include: { customer: true, address: true, customerDevice: true, service: true, technician: true, partner: true, items: true, payments: { where: { reversedAt: null, method: { not: "OPEN" } } } },
   });
   if (!wo || !canSee(u, wo, { printForm: true })) notFound();
-  // [2026-12-21] Servis fişinde XSLT tasarımı kullanılıyorsa form o tasarımla çizilir (?hazir=1 sabit formu açar)
-  const xslt = sp.hazir ? null : await activeServiceXslt();
-  if (xslt) {
-    const doc = await serviceXmlFor(wo.id);
-    if (doc) return <XsltPrint xslt={xslt} xml={doc.xml} auto={!!sp.yazdir} hazirHref={`/servis-formu/${wo.id}?hazir=1`} />;
-  }
+  // [2026-12-21] Servis fişinde XSLT tasarımı kullanılıyorsa form o tasarımla, sunucuda çizilir (?hazir=1 sabit formu açar)
+  if (!sp.hazir && (await activeServiceXslt())) return <XsltPrint src={`/servis-formu/${wo.id}/belge`} auto={!!sp.yazdir} hazirHref={`/servis-formu/${wo.id}?hazir=1`} />;
   const co = await companyInfo();
   const paid = wo.payments.reduce((s, p) => s + n(p.amount), 0);
   const sub = costTotals(wo.items);
