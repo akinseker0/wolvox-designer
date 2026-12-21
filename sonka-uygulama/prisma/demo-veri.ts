@@ -44,6 +44,29 @@ async function main() {
   await cariEk();
   await fiyatListeleri();
   await satisFaturalari();
+  await musteriGruplari();
+}
+
+/**
+ * [WOLVOX] Cari grup tanımları örneği (grup › ara grup) ve müşterilere dağıtım, özel kod 1'e bölge.
+ * Grup yoksa bir kez eklenir; kurulu demolarda grubu boş müşterilere dağıtılır, elle verilmiş gruba dokunulmaz.
+ */
+async function musteriGruplari() {
+  if (await db.customerGroup.count()) { console.log("Müşteri grupları zaten var, atlandı"); return; }
+  const ev = await db.customerGroup.create({ data: { name: "Ev", level: 1, sortNo: 1, note: "Konut müşterileri" } });
+  const isyeri = await db.customerGroup.create({ data: { name: "İşyeri", level: 1, sortNo: 2, note: "Ofis, mağaza, restoran" } });
+  const bayi = await db.customerGroup.create({ data: { name: "Bayi", level: 1, sortNo: 3 } });
+  const kurum = await db.customerGroup.create({ data: { name: "Kurum", level: 1, sortNo: 4, note: "Okul, hastane, belediye" } });
+  const restoran = await db.customerGroup.create({ data: { name: "Restoran / kafe", level: 2, parentId: isyeri.id } });
+  const ofis = await db.customerGroup.create({ data: { name: "Ofis", level: 2, parentId: isyeri.id } });
+  void bayi; void kurum;
+  const list = await db.customer.findMany({ where: { deletedAt: null, isCustomer: true, groupId: null }, orderBy: { customerNo: "asc" }, select: { id: true, isCompany: true } });
+  const bolge = ["Anadolu", "Avrupa", "Merkez"];
+  for (const [i, c] of list.entries()) {
+    const g = c.isCompany ? (i % 2 ? { groupId: isyeri.id, midGroupId: restoran.id } : { groupId: isyeri.id, midGroupId: ofis.id }) : { groupId: ev.id };
+    await db.customer.update({ where: { id: c.id }, data: { ...g, specialCode1: bolge[i % 3] } });
+  }
+  console.log(`Müşteri grupları: Ev, İşyeri (Restoran / kafe, Ofis), Bayi, Kurum; ${list.length} müşteriye grup ve bölge kodu`);
 }
 
 /** Temel demo: müşteriler, ürünler, stok, iş emirleri, satışlar, tahsilatlar, teklifler, bakım. İş emri varsa atlanır. */

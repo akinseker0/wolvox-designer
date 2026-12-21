@@ -7,6 +7,8 @@ import { db } from "@/lib/db";
 import { sellers } from "@/lib/wo";
 import { receivables } from "@/lib/ledger";
 import { cariText, customerBalance } from "@/lib/cari-core";
+import { cariStatement } from "@/lib/cari-statement";
+import { docHref } from "@/lib/cariMovements";
 import { addMonths, d, dt, isoDate, n, showPhone, tl } from "@/lib/format";
 import { getSetting } from "@/lib/settings";
 import { PageHead, Card, Table, WoBadge, Empty, Badge, F } from "@/components/ui";
@@ -54,6 +56,7 @@ export default async function MusteriKarti({ params, searchParams }: { params: P
       invoices: { orderBy: { createdAt: "desc" } },
       maintContracts: { orderBy: { startDate: "desc" }, include: { _count: { select: { devices: true } } } },
       contacts: { orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }] },
+      group: { select: { name: true } }, midGroup: { select: { name: true } }, subGroup: { select: { name: true } },
     },
   });
   if (!c || c.deletedAt) notFound();
@@ -66,6 +69,9 @@ export default async function MusteriKarti({ params, searchParams }: { params: P
     can(u, "cari.view") ? customerBalance(db, id) : null,
     listsFor({ id: c.id, partnerId: c.partnerId, priceListId: c.priceListId, discountRate: c.discountRate }),
   ]);
+  // [WOLVOX] cari kartındaki hareketler: son hareketler yürüyen bakiyeyle (tamamı Cari ekstre'de)
+  const stmt = cari ? await cariStatement(id) : null;
+  const lastMoves = stmt ? stmt.lines.slice(-10).reverse() : [];
   const prim = c.addresses.find((a) => a.isPrimary) ?? c.addresses[0];
   const lastWo = c.workOrders[0];
   const openReminder = c.reminders.find((r) => r.status === "OPEN");
@@ -113,6 +119,8 @@ export default async function MusteriKarti({ params, searchParams }: { params: P
             <div>Vergi No</div><div>{c.taxNumber ?? "—"}</div>
             <div>TC Kimlik No</div><div>{c.nationalId ?? "—"}</div>
             {FEATURES.partner ? <><div>Müşteri grubu</div><div>{group}</div></> : null}
+            <div>Grup</div><div>{[c.group?.name, c.midGroup?.name, c.subGroup?.name].filter(Boolean).join(" › ") || "—"}</div>
+            {c.specialCode1 || c.specialCode2 || c.specialCode3 ? <><div>Özel kodlar</div><div>{[c.specialCode1, c.specialCode2, c.specialCode3].map((x, i) => x ? `${i + 1}: ${x}` : null).filter(Boolean).join(" · ")}</div></> : null}
             <div>Kayıt tarihi</div><div>{d(c.createdAt)}</div>
             <div>İl / İlçe</div><div>{prim ? `${prim.city} / ${prim.district}` : "—"}</div>
           </div>
@@ -137,6 +145,7 @@ export default async function MusteriKarti({ params, searchParams }: { params: P
           {can(u, "workorders.create") ? <Link className="btn primary" href={`/is-emirleri/yeni?customerId=${c.id}`}>Yeni İş Emri</Link> : null}
           {can(u, "sales.pos") && !c.deletedAt ? <Link className="btn" href={`/satis/yeni?customerId=${c.id}`}>Satış yap</Link> : null}
           {cari ? <Link className="btn" href={`/musteriler/${c.id}/cari`}>Cari ekstre</Link> : null}
+          {stmt ? <a className="btn" href="#cari">Cari hareketler</a> : null}
           <a className="btn" href="#is-emirleri">İş Emirleri</a>
           <a className="btn" href="#periyodik-bakim">Periyodik Bakım</a>
           <a className="btn" href="#gorevler">Görevler</a>
@@ -147,6 +156,35 @@ export default async function MusteriKarti({ params, searchParams }: { params: P
           {smsOn ? <a className="btn" href="#sms">SMS gönder</a> : null}
         </div>
       </Card>
+
+      {stmt ? (
+        <Card title="Cari hareketler" id="cari" right={<span className="inline"><Link className="btn sm" href={`/musteriler/${c.id}/cari`}>Ekstrenin tamamı</Link><a className="btn sm" href={`/musteriler/${c.id}/cari/disa-aktar`}>Excel</a><a className="btn sm" href={`/musteriler/${c.id}/cari/disa-aktar?bicim=pdf`} target="_blank" rel="noreferrer">PDF</a></span>}>
+          <div className="grid g3" style={{ marginBottom: 10 }}>
+            <div className="stat"><div className="l">Borç toplamı</div><div>{tl(stmt.totDebit)}</div></div>
+            <div className="stat"><div className="l">Alacak toplamı</div><div>{tl(stmt.totCredit)}</div></div>
+            <div className="stat"><div className="l">Bakiye</div><div><b>{cariText(stmt.balance)}</b>{stmt.future ? <span className="small muted"> · ileri tarihli {cariText(stmt.future)}</span> : null}</div></div>
+          </div>
+          {lastMoves.length === 0 ? <Empty>Bu carinin hareketi yok.</Empty> : (
+            <Table head={["Tarih", "Tür", "Belge", "Açıklama", <span key="b" className="r">Borç</span>, <span key="a" className="r">Alacak</span>, <span key="k" className="r">Bakiye</span>]}>
+              {lastMoves.map((r) => {
+                const h = docHref(r);
+                return (
+                  <tr key={r.id} className={r.date > stmt.now ? "muted" : ""}>
+                    <td>{d(r.date)}</td>
+                    <td>{r.kindLabel}</td>
+                    <td>{h ? <Link href={h}>{r.docNo ?? "Belge"}</Link> : r.docNo ?? "—"}</td>
+                    <td>{r.note ?? ""}</td>
+                    <td className="r">{r.debit ? tl(r.debit) : ""}</td>
+                    <td className="r">{r.credit ? tl(r.credit) : ""}</td>
+                    <td className="r">{cariText(r.run)}</td>
+                  </tr>
+                );
+              })}
+            </Table>
+          )}
+          <p className="small muted">Son {lastMoves.length} hareket, yeniden eskiye. (B) cari bize borçlu, (A) biz cariye borçluyuz. Tarih aralığıyla süzme, yazdırma, tahsilat ve mutabakat Cari ekstre sayfasında.</p>
+        </Card>
+      ) : null}
 
       {smsOn ? (
         <Card title="SMS gönder" id="sms">

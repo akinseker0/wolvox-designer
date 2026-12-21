@@ -31,6 +31,7 @@ export type PdfSpec = {
   banksLabel?: string;
   footer?: string | null;
   accent?: string | null; // başlık ve çizgi rengi (#rrggbb); boşsa mavi
+  landscape?: boolean; // yatay sayfa (çok sütunlu raporlar)
   // Fatura tasarımı (lib/invoiceDesign.ts); verilmezse eski görünüm
   template?: "klasik" | "cizgili" | "sade";
   scale?: number; // yazı boyutu çarpanı
@@ -56,7 +57,7 @@ export async function renderPdf(spec: PdfSpec): Promise<Buffer> {
     readFile(path.join(FONT_DIR, "Geist-Bold.ttf")),
     logoBuffer(spec.company.logo),
   ]);
-  const doc = new PDFDocument({ size: "A4", margin: 42, font: path.join(FONT_DIR, "Geist-Regular.ttf"), info: { Title: spec.title, Producer: spec.company.name } });
+  const doc = new PDFDocument({ size: "A4", layout: spec.landscape ? "landscape" : "portrait", margin: 42, font: path.join(FONT_DIR, "Geist-Regular.ttf"), info: { Title: spec.title, Producer: spec.company.name } });
   doc.registerFont("R", regular);
   doc.registerFont("B", bold);
   const chunks: Buffer[] = [];

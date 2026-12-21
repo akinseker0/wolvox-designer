@@ -72,7 +72,17 @@ export const GUIDE: GuideTopic[] = [
         "Müşteriler > Müşteri haritası konumu bulunan müşterileri OpenStreetMap haritasında gösterir.",
       ] },
       { id: "toplu", title: "Toplu müşteri ekleme", text: [
-        "Excel (.xlsx) ya da CSV dosyası yükleyerek çok müşteri ekleyebilirsiniz. Kayıtlı telefonlar atlanır.",
+        "Excel (.xlsx) ya da CSV dosyası yükleyerek çok müşteri ekleyebilirsiniz. Kayıtlı telefonlar atlanır. Son dört sütun (Grup, Özel kod 1-3) isteğe bağlıdır; grup, tanımdaki adla ya da \"Bayi › İstanbul\" yoluyla yazılır.",
+      ] },
+      { id: "gruplar", title: "Müşteri grupları ve özel kodlar", text: [
+        "Müşteriler > Müşteri grupları sayfasında grup, ara grup ve alt grup tanımlanır (ör. Ev, İşyeri › Restoran / kafe, Bayi › İstanbul). Kullanılan ya da altında grup olan grup silinmez; adı değişince bütün kartlarda değişir.",
+        "Müşteri formundaki \"Grup ve özel kodlar\" bölümünde grup seçilir; üç özel kod serbest yazılır (bölge, kaynak, temsilci gibi), daha önce yazılanlar öneri olarak gelir.",
+        "Müşteri listesinde grup ve özel kodla süzülür; üst grup seçilince altındaki gruplardaki müşteriler de gelir. Süzgeç varken \"Süzülen müşterilere grup / özel kod ver\" ile hepsine tek seferde grup ya da kod verilir (Müşteri grup tanımları yetkisi gerekir).",
+        "Toplu SMS'te ve Satış raporlarında da müşteri grubu ve özel kodla süzülür.",
+      ] },
+      { id: "cari", title: "Cari hareketler", text: [
+        "Cari hesap yetkisi olanlar müşteri kartında \"Cari hareketler\" kutusunda borç, alacak, bakiye ve son 10 hareketi yürüyen bakiyeyle görür; Excel ve PDF düğmeleri ekstrenin tamamını indirir.",
+        "\"Ekstrenin tamamı\" tarih aralığıyla süzme, açık / kapalı hareketler, tahsilat, dekont ve mutabakat sayfasını açar.",
       ] },
       { id: "silme", title: "Müşteri silme", text: [
         "İşi ya da satışı olan müşteri silinemez; önce bağlı kayıtları kontrol edin.",
@@ -490,6 +500,17 @@ export const GUIDE: GuideTopic[] = [
         "Banka / kasa fişiyle girilen gider, banka masrafı, komisyon ve faiz, POS komisyonu, kredi faizi ve kredi kartı faiz / masrafı da rapora kendiliğinden girer. Aynı gideri gelir-gider listesine ayrıca yazmayın: aynı ay aynı tutarda başka kayıt varsa kayıt sırasında uyarı çıkar, gerçekten ayrı bir giderse \"Ayrı bir gider, yine de kaydet\" işaretlenir. Raporda ve ay sayfasında \"Olası çift kayıt\" uyarısı görünür.",
         "Alt tablolar kategoriye ya da masraf merkezine göre kırılır; seçilen dönem önceki dönemle (önceki ay / önceki yıl) ve gider bütçesiyle yan yana gösterilir. Excel düğmesiyle indirilir.",
         "Kâr / Zarar sayfası iş ve satış kârını verir.",
+      ] },
+      { id: "satis-raporu", title: "Satış raporları", text: [
+        "Muhasebe > Satış raporları, Wolvox'taki gibi yalnız kesilen satış faturalarından hesaplanır; iade faturaları düşülür. Faturası kesilmemiş iş emri, mağaza satışı ve proje kalemi rapora girmez (onlar Muhasebe > Bekleyenler'de görünür).",
+        "Sekmeler: Özet (fatura satırının kaynağı: iş emrinden, mağaza satışından, projeden ya da doğrudan fatura), Ürün ve hizmet, Kategori, Marka, Müşteri, Müşteri grubu (grup, ara grup ya da alt grup), Aylık analiz (ürün, müşteri, grup ya da kategori satırlarıyla, en çok 24 ay) ve Satırlar. Bir satıra tıklayınca o ürünün ya da müşterinin fatura satırları açılır.",
+        "Tutarlar faturadaki KDV hariç tutardır (fatura geneli iskonto düşülmüş); KDV dahil tutar yanında yazar.",
+        "Maliyet, brüt kâr ve kâr oranı yalnız \"Satış raporlarında maliyet ve kâr\" yetkisi olanlara görünür. Maliyet alış maliyetidir (KDV hariç): iş emrinden ya da satıştan aktarılan satırda o belgedeki alış fiyatı, diğerlerinde ürünün ortalama maliyeti. Brüt kâra hakediş, prim ve işletme giderleri dahil değildir.",
+        "Excel ve PDF düğmeleri ekrandaki sekmeyi ve süzgeçleri indirir (Finans raporlarını Excel'e aktar yetkisi gerekir).",
+      ] },
+      { id: "cari-hareket", title: "Cari hareket raporu", text: [
+        "Muhasebe > Cari hesaplar > Hareketler: bütün carilerin hareketleri tarih aralığı, cari türü, işlem türü, borç / alacak, müşteri grubu, özel kod, cari adı ve belge numarasıyla süzülür; işlem türüne göre toplam da görünür.",
+        "Aylık analiz sekmesi cari başına ay ay borç, alacak ya da net hareketi verir. İkisi de Excel ve PDF olarak indirilir.",
       ] },
     ],
   },
