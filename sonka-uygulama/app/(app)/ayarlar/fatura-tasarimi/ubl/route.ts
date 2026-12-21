@@ -4,6 +4,7 @@ import { buildUbl } from "@/lib/einvoice/ubl";
 import { companyPartyLoose } from "@/lib/einvoice/manager";
 import type { SaleInfo } from "@/lib/saleInfo";
 import { buildDespatchUbl } from "@/lib/einvoice/despatch";
+import { sampleServiceXml } from "@/lib/serviceDocData";
 
 export const runtime = "nodejs";
 
@@ -19,6 +20,8 @@ export async function GET(req: Request) {
   const ornek = q.get("ornek");
   const { party: supplier, missing } = await companyPartyLoose();
   const today = new Date();
+  // [2026-12-21] Servis fişi örneği (?belge=servis): ?ornek=atolye atölyeye gelen cihaz, diğerleri saha işi
+  if (q.get("belge") === "servis") return new Response(await sampleServiceXml(ornek === "atolye" ? "atolye" : "saha"), { headers: { "content-type": "application/xml; charset=utf-8", "cache-control": "private, no-store" } });
   // [2026-12-21] e-İrsaliye örneği (?belge=irsaliye): ?ornek=kargo taşıyıcı firmalı, diğerleri kendi aracımızla
   if (q.get("belge") === "irsaliye") {
     const kargo = ornek === "kargo";

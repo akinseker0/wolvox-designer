@@ -119,6 +119,8 @@ Test için açılan kayıtlar iş bitince silinir.
   Testler yalnız sahte yanıtla (`npx tsx scripts/eirsaliye-test.ts`); doğrulanmamış noktalar DURUM.md "e-İrsaliye" bölümünde.
   Görünüm (XSLT) tasarımları faturadan ayrı: Ayarlar > Fatura tasarımı > e-İrsaliye, anahtarlar `despatch.*` (`lib/einvoice/xsltKeys.ts`),
   hazır şablon `lib/einvoice/despatchXslt.ts`; `checkXslt(text, "irsaliye")` aynı güvenlik denetimi, farklı uyarılar.
+  Aynı ekranda e-Arşiv (`earsiv.*`, seçilmezse faturanınki) ve servis fişi (`service.*`; iş emrinden `lib/serviceDoc.ts` XML'i,
+  tarayıcıda `/servis-formu-motor` ile çizilir; sunucu PDF'i hazır şablonla kalır) tasarımları var.
 - Gerçek SMS, santral, ödeme ve e-posta anahtarları kullanıcıda; kodda örnek veya sahte anahtar yok.
 - "Sisteme sor" yapay zeka yardımcısı kullanıcı isteğiyle kaldırıldı (2026-12-15); geri eklenmez.
 - Ağ kısıtı olan ortamlarda TCMB adresi engelli olabilir; başka kaynak aranmaz.

@@ -30,6 +30,7 @@ import { SignaturePad } from "@/components/signature-pad";
 import { DocWhatsApp } from "@/components/doc-whatsapp";
 import { docShareToken, SEND_STATUS } from "@/lib/docSend";
 import { appBaseUrl } from "@/lib/pay/core";
+import { activeServiceXslt } from "@/lib/serviceDocData";
 
 type Addr = { city?: string | null; district?: string | null; lat?: number | null; lng?: number | null } & Record<string, unknown>;
 
@@ -50,7 +51,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
   });
   if (!wo || !canSee(u, wo)) notFound();
   const canDial = can(u, "pbx.clickToCall") && (await db.pbxSetting.count({ where: { isActive: true } })) > 0;
-  const [company, target, others, services, products, techs, sel, posDevices, banks, uploaderNames, maxPhotos, sendLogs, base] = await Promise.all([
+  const [company, target, others, services, products, techs, sel, posDevices, banks, uploaderNames, maxPhotos, sendLogs, base, xsltForm] = await Promise.all([
     getSetting<string>("companyName", "Firma"),
     wo.targetAddressId ? db.customerAddress.findUnique({ where: { id: wo.targetAddressId } }) : null,
     db.workOrder.findMany({ where: { customerId: wo.customerId, id: { not: wo.id } }, orderBy: { createdAt: "desc" }, take: 10, include: { service: true } }),
@@ -63,6 +64,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
     getSetting<number>("woMaxPhotos", 4),
     db.docSendLog.findMany({ where: { refType: "WorkOrder", refId: wo.id }, orderBy: { createdAt: "desc" }, take: 10 }),
     appBaseUrl(),
+    activeServiceXslt().then((x) => !!x),
   ]);
   const trackOf = new Map(products.map((p) => [p.id, p.trackMode]));
   const photoMax = Math.min(20, Math.max(1, Number(maxPhotos) || 4));
@@ -476,9 +478,16 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
           </Card>
           <Card title="Servis formunu paylaş">
             <div className="actions" style={{ marginBottom: 8 }}>
-              <a className="btn" href={`/servis-pdf/${wo.id}/indir`}>PDF indir</a>
-              <a className="btn" href={`/servis-pdf/${wo.id}/indir?goster=1`} target="_blank" rel="noreferrer">PDF'i aç</a>
+              {xsltForm ? (
+                // [2026-12-21] Servis fişinde XSLT tasarımı kullanılıyor: PDF tarayıcıda o tasarımla alınır (sunucu PDF'i hazır şablonla kalır)
+                <><a className="btn" href={`/servis-formu/${wo.id}?yazdir=1`} target="_blank" rel="noreferrer">PDF al (tasarımla)</a>
+                <a className="btn" href={`/servis-pdf/${wo.id}/indir`}>Hazır şablonla PDF indir</a></>
+              ) : <>
+                <a className="btn" href={`/servis-pdf/${wo.id}/indir`}>PDF indir</a>
+                <a className="btn" href={`/servis-pdf/${wo.id}/indir?goster=1`} target="_blank" rel="noreferrer">PDF'i aç</a>
+              </>}
             </div>
+            {xsltForm ? <p className="small muted">WhatsApp ile paylaşılan bağlantı, servis formunu hazır şablonla açar.</p> : null}
             <DocWhatsApp phone={wo.customer.phone} text={shareText} log={logWorkOrderWhatsApp.bind(null, wo.id)} />
             <p className="small muted">Bağlantı 30 gün geçerlidir; giriş istemez, yalnız bu servis formunu gösterir.</p>
             <RevokeDocLinks kind="servis" id={wo.id} />

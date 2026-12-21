@@ -370,8 +370,9 @@ export async function saveInvoiceDesign(fd: FormData) {
   const { accent: acc, logo, footer, ...design } = look;
   // [DENETİM 2026-12-18] Faturada XSLT tasarımı kullanılırken onu faturaya gömmeyi açıp kapatmak XSLT yetkisi ister
   // (yetkisi olmayan biri, başkasının yazdığı kodu her faturaya gömdüremez). Yetkisizse eski değer korunur.
-  const { activeId } = await listDesigns();
-  if (activeId && (await xsltAccess(me)) !== "ok") design.embedXslt = (await invoiceLookFull()).embedXslt;
+  // [2026-12-21] e-Arşivde ayrı XSLT tasarımı seçildiyse o da bu kutuyla gömülür
+  const [{ activeId }, { activeId: earsivId }] = await Promise.all([listDesigns(), listDesigns("earsiv")]);
+  if ((activeId || earsivId) && (await xsltAccess(me)) !== "ok") design.embedXslt = (await invoiceLookFull()).embedXslt;
   await attempt(async () => {
     await setSetting("invoice.pdfAccent", acc);
     await setSetting("invoice.pdfLogo", logo);
@@ -394,7 +395,13 @@ async function xsltUser() {
 const XSLT_PAGE = "/ayarlar/fatura-tasarimi";
 /** [2026-12-21] Belge türü: fatura ya da e-İrsaliye (ayrı tasarım listesi). Sayfa yolu ve metinler buna göre. */
 const docOf = (fd: FormData): XsltDoc => (isXsltDoc(fd.get("belge")) ? (fd.get("belge") as XsltDoc) : "fatura");
-const DOC_TXT: Record<XsltDoc, { on: string; label: string; q: string }> = { fatura: { on: "faturada", label: "Fatura tasarımı", q: "" }, irsaliye: { on: "e-İrsaliyede", label: "e-İrsaliye tasarımı", q: "belge=irsaliye&" } };
+/** base: tasarım seçilmediğinde kullanılan (e-Arşivde faturanınki). */
+const DOC_TXT: Record<XsltDoc, { on: string; label: string; q: string; base: string }> = {
+  fatura: { on: "faturada", label: "Fatura tasarımı", q: "", base: "hazır şablon" },
+  earsiv: { on: "e-Arşivde", label: "e-Arşiv tasarımı", q: "belge=earsiv&", base: "faturanın tasarımı" },
+  irsaliye: { on: "e-İrsaliyede", label: "e-İrsaliye tasarımı", q: "belge=irsaliye&", base: "hazır şablon" },
+  servis: { on: "servis fişinde", label: "Servis fişi tasarımı", q: "belge=servis&", base: "hazır şablon" },
+};
 const designName = (v: FormDataEntryValue | null) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, 60);
 
 /** [MÜŞTERİ 2026-12-18] Kod ekranındaki şablonu kaydet: açık tasarımın üzerine (mod=kaydet) ya da yeni tasarım olarak (mod=farkli).
@@ -447,7 +454,7 @@ export async function saveXsltDesign(fd: FormData) {
 export async function xsltDesignOp(fd: FormData) {
   const me = await xsltUser();
   const doc = docOf(fd), T = DOC_TXT[doc];
-  // "faturada" → "Faturada"; "e-İrsaliyede" küçük harfle başlar (marka yazımı), olduğu gibi kalır
+  // "faturada" → "Faturada"; "e-İrsaliyede", "e-Arşivde" küçük harfle başlar (marka yazımı), olduğu gibi kalır
   const On = T.on.startsWith("e-") ? T.on : T.on.charAt(0).toLocaleUpperCase("tr-TR") + T.on.slice(1);
   // Düğmeler op gönderir; "Adını değiştir" formu düğmesiz gönderildiği için islem alanını kullanır
   const op = String(fd.get("op") ?? fd.get("islem") ?? "");
@@ -458,7 +465,7 @@ export async function xsltDesignOp(fd: FormData) {
   const r = await attempt(() => withDesignList(async (tx, designs, activeId) => {
     if (op === "aktif" && id === "varsayilan") {
       await txSet(tx, activeKey(doc), null);
-      return { label: `${On} hazır şablon kullanılıyor (XSLT tasarımı bırakıldı)`, msg: `${On} hazır şablon kullanılıyor`, kind: "UPDATE" as const };
+      return { label: `${On} ${T.base} kullanılıyor (XSLT tasarımı bırakıldı)`, msg: `${On} ${T.base} kullanılıyor`, kind: "UPDATE" as const };
     }
     const d = designs.find((x) => x.id === id);
     if (!d) throw new UserError("Tasarım bulunamadı (başka biri silmiş olabilir); sayfayı yenileyin");
@@ -474,8 +481,8 @@ export async function xsltDesignOp(fd: FormData) {
     await tx.setting.deleteMany({ where: { key: xsltDesignKey(d.id, doc) } });
     if (activeId === d.id) await txSet(tx, activeKey(doc), null);
     return {
-      label: `${T.label}: XSLT tasarımı silindi: ${d.name}${activeId === d.id ? ` (${T.on} hazır şablona dönüldü)` : ""}`,
-      msg: `"${d.name}" silindi${activeId === d.id ? `; ${T.on} hazır şablon kullanılıyor` : ""}`,
+      label: `${T.label}: XSLT tasarımı silindi: ${d.name}${activeId === d.id ? ` (${T.on} ${T.base} kullanılıyor)` : ""}`,
+      msg: `"${d.name}" silindi${activeId === d.id ? `; ${T.on} ${T.base} kullanılıyor` : ""}`,
       kind: "DELETE" as const, path: `${XSLT_PAGE}?${T.q}mod=xslt#xslt-kod`,
     };
   }, doc));

@@ -44,7 +44,7 @@ const nextConfig: NextConfig = {
   experimental: { serverActions: { bodySizeLimit: "8mb" } }, // iş emri fotoğrafları
   // pdfkit kendi yazı tipi dosyalarını diskten okur; paketlenmeden node_modules'tan yüklenmeli.
   serverExternalPackages: ["pdfkit", "web-push"],
-  outputFileTracingIncludes: { "/**": ["./lib/fonts/**", "./data/adres/**"], "/ayarlar/fatura-tasarimi/motor-js": ["./node_modules/xslt-polyfill/xslt-polyfill.min.js"] },
+  outputFileTracingIncludes: { "/**": ["./lib/fonts/**", "./data/adres/**"], "/ayarlar/fatura-tasarimi/motor-js": ["./node_modules/xslt-polyfill/xslt-polyfill.min.js"], "/servis-formu-motor/js": ["./node_modules/xslt-polyfill/xslt-polyfill.min.js"] },
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
@@ -55,6 +55,8 @@ const nextConfig: NextConfig = {
       { source: "/ayarlar/fatura-tasarimi/onizleme", headers: [{ key: "Content-Security-Policy", value: "frame-ancestors 'self'" }, { key: "X-Frame-Options", value: "SAMEORIGIN" }] },
       // XSLT önizleme motoru: dış bağlantı yok, WebAssembly (xslt-polyfill) için 'wasm-unsafe-eval' (lib/einvoice/xsltEngine.ts)
       { source: "/ayarlar/fatura-tasarimi/motor", headers: [{ key: "Content-Security-Policy", value: ENGINE_CSP }, { key: "X-Frame-Options", value: "SAMEORIGIN" }] },
+      // [2026-12-21] Servis formu yazdırma motoru: aynı kural
+      { source: "/servis-formu-motor", headers: [{ key: "Content-Security-Policy", value: ENGINE_CSP }, { key: "X-Frame-Options", value: "SAMEORIGIN" }] },
     ];
   },
 };
