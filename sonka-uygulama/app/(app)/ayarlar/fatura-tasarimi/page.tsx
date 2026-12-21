@@ -106,6 +106,7 @@ export default async function FaturaTasarimi({ searchParams }: { searchParams: P
               activeId={activeId}
               openId={open?.id ?? null}
               openName={open?.name ?? "Hazır şablonun kodu"}
+              openVersion={open?.updatedAt ?? ""}
               saveAction={saveXsltDesign}
               opAction={xsltDesignOp}
             />

@@ -8,6 +8,7 @@ import type { InvoiceLookFull } from "../invoiceDesign";
 import { buildXslt } from "./xslt";
 import { randomBytes } from "node:crypto";
 import { db } from "../db";
+import type { Prisma } from "@prisma/client";
 
 /** [MÜŞTERİ 2026-12-18] Kod ekranında birden fazla tasarım (XSLT şablonu) kaydedilir; biri "etkin" olur ve faturada o kullanılır.
  *  Hiçbiri etkin değilse tasarım ayarlarından üretilen varsayılan şablon kullanılır. Varsayılan her zaman vardır, silinemez.
@@ -18,7 +19,8 @@ export const XSLT_DESIGNS_KEY = "invoice.xsltDesigns";
 export const XSLT_ACTIVE_KEY = "invoice.xsltActive";
 export const XSLT_DESIGN_MAX = 20;
 export const xsltDesignKey = (id: string) => `invoice.xsltDesign.${id}`;
-export type XsltDesign = { id: string; name: string; updatedAt: string };
+/** updatedBy: son kaydedenin adı (eski kayıtlarda yok). */
+export type XsltDesign = { id: string; name: string; updatedAt: string; updatedBy?: string };
 
 const validId = (id: unknown): id is string => typeof id === "string" && /^[a-f0-9]{12}$/.test(id);
 export const newDesignId = () => randomBytes(6).toString("hex");
@@ -49,6 +51,28 @@ export async function listDesigns(): Promise<{ designs: XsltDesign[]; activeId: 
   }
   if (activeId && !designs.some((d) => d.id === activeId)) activeId = null;
   return { designs, activeId };
+}
+
+/** [MADDE 4 2026-12-21] Tasarım listesini değiştiren işlemler sırayla çalışır: liste satırı kilitlenir, liste kilidin içinde
+ *  yeniden okunur. Önceden iki kişi aynı anda kaydedince ikisi de eski listeyi okuyup üzerine yazıyor, birinin tasarımı listeden
+ *  düşüyordu (ya da silinen tasarım geri geliyordu). */
+export async function withDesignList<T>(fn: (tx: Prisma.TransactionClient, designs: XsltDesign[], activeId: string | null) => Promise<T>): Promise<T> {
+  await listDesigns(); // eski tek şablon varsa önce taşınır
+  return db.$transaction(async (tx) => {
+    await tx.setting.upsert({ where: { key: XSLT_DESIGNS_KEY }, update: {}, create: { key: XSLT_DESIGNS_KEY, value: [] } });
+    await tx.$queryRaw`SELECT key FROM "Setting" WHERE key = ${XSLT_DESIGNS_KEY} FOR UPDATE`;
+    const rows = await tx.setting.findMany({ where: { key: { in: [XSLT_DESIGNS_KEY, XSLT_ACTIVE_KEY] } } });
+    const get = (k: string) => rows.find((r) => r.key === k)?.value;
+    const designs = asList(get(XSLT_DESIGNS_KEY));
+    const a = get(XSLT_ACTIVE_KEY);
+    const activeId = typeof a === "string" && designs.some((d) => d.id === a) ? a : null;
+    return fn(tx, designs, activeId);
+  }, { timeout: 15000 });
+}
+
+/** Kilit içinde ayar yazar. */
+export async function txSet(tx: Prisma.TransactionClient, key: string, value: unknown) {
+  await tx.setting.upsert({ where: { key }, update: { value: value as never }, create: { key, value: value as never } });
 }
 
 /** Bir tasarımın şablon metni. */
