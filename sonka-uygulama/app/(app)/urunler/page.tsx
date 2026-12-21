@@ -55,6 +55,17 @@ export default async function Urunler({ searchParams }: { searchParams: Promise<
   const firmaIn = moves.filter((m) => m.owner === "FIRMA" && n(m.quantity) > 0).reduce((s, m) => s + n(m.quantity), 0);
   const firmaOut = moves.filter((m) => m.owner === "FIRMA" && n(m.quantity) < 0).reduce((s, m) => s + n(m.quantity), 0);
   const keep = new URLSearchParams(Object.entries({ q: sp.q, grup: sp.grup, tur: sp.tur }).filter(([, v]) => v) as [string, string][]);
+  // [MÜŞTERİ 2026-12-21] Depolardaki miktar tablosu: kullanımdaki depolar (miktarı 0 olsa da, min / max için) + miktarı olan her depo.
+  // Kapatılmış depoda 0 kalan eski kayıtlar gösterilmez.
+  const whRows = sel && refs ? (() => {
+    const rows: { key: string; whId: string; name: string; owner: string; ownerPartnerId: string | null; qty: number }[] = [];
+    for (const l of sel.stockLevels) {
+      if (!l.warehouse.isActive && n(l.quantity) === 0) continue;
+      rows.push({ key: l.id, whId: l.warehouseId, name: l.warehouse.name, owner: l.owner, ownerPartnerId: l.ownerPartnerId, qty: n(l.quantity) });
+    }
+    for (const w of refs.warehouses) if (w.type !== "PARTNER" && !rows.some((r) => r.whId === w.id)) rows.push({ key: w.id, whId: w.id, name: w.name, owner: "FIRMA", ownerPartnerId: null, qty: 0 });
+    return rows;
+  })() : [];
   const link = (id: string) => { const k = new URLSearchParams(keep); if (page > 1) k.set("sayfa", String(page)); k.set("id", id); return `/urunler?${k}`; };
   const pageHref = (p: number) => { const k = new URLSearchParams(keep); k.set("sayfa", String(p)); return `/urunler?${k}`; };
 
@@ -65,7 +76,8 @@ export default async function Urunler({ searchParams }: { searchParams: Promise<
         <Link className="btn primary" href="/urunler/yeni">Yeni stok kartı</Link>
       </PageHead>
       <SubTabs items={CATALOG_TABS} active="/urunler" />
-      <div className="grid g2" style={{ alignItems: "start" }}>
+      <div className={sel ? "stok-kart" : "grid g2"} style={{ alignItems: "start" }}>
+        <div className={sel ? "sk-list" : undefined}>
         <Card>
           <form className="inline" action="/urunler" style={{ marginBottom: 8 }}>
             <input name="q" defaultValue={sp.q} placeholder="Stok adı, kodu veya barkod ara..." />
@@ -74,19 +86,21 @@ export default async function Urunler({ searchParams }: { searchParams: Promise<
             <button>Ara</button>
           </form>
           {products.length === 0 ? <Empty>Stok kartı yok. Yeni stok kartı ile başlayın.</Empty> : (
-            <Table head={["Kod", "Grup", "Stok adı", "Tür", "Satış F.", "Bakiye"]} foot={pages > 1 ? <tr><td colSpan={6} className="small muted">{found} kart · sayfa {page} / {pages} {page > 1 ? <Link href={pageHref(page - 1)}>← Önceki</Link> : null} {page < pages ? <Link href={pageHref(page + 1)}>Sonraki →</Link> : null}</td></tr> : undefined}>
+            <Table head={sel ? ["Kod", "Stok adı", "Bakiye"] : ["Kod", "Grup", "Stok adı", "Tür", "Satış F.", "Bakiye"]} foot={pages > 1 ? <tr><td colSpan={sel ? 3 : 6} className="small muted">{found} kart · sayfa {page} / {pages} {page > 1 ? <Link href={pageHref(page - 1)}>← Önceki</Link> : null} {page < pages ? <Link href={pageHref(page + 1)}>Sonraki →</Link> : null}</td></tr> : undefined}>
               {products.map((p) => (
                 <tr key={p.id} style={p.id === sel?.id ? { background: "var(--hl, #eef4ff)" } : undefined}>
+                  {sel ? <><td>{p.code ?? "—"}</td><td><Link href={link(p.id)}>{p.name}</Link><div className="small muted">{[p.category?.name, PRODUCT_KIND[p.kind] ?? p.kind, p.salePrice != null ? tl(p.salePrice) : null].filter(Boolean).join(" · ")}</div></td></> : <>
                   <td>{p.code ?? "—"}</td><td>{p.category?.name ?? "—"}</td><td><Link href={link(p.id)}>{p.name}</Link></td>
                   <td className="small">{PRODUCT_KIND[p.kind] ?? p.kind}</td>
-                  <td className="r">{p.salePrice != null ? tl(p.salePrice) : "—"}</td>
+                  <td className="r">{p.salePrice != null ? tl(p.salePrice) : "—"}</td></>}
                   <td className="r" style={(bal.get(p.id) ?? 0) < 0 || (p.minQty != null && (bal.get(p.id) ?? 0) < n(p.minQty)) ? { color: "var(--bad)" } : undefined}>{qty(bal.get(p.id) ?? 0)}</td>
                 </tr>
               ))}
             </Table>
           )}
         </Card>
-        <div>
+        </div>
+        <div className={sel ? "sk-detail" : undefined}>
           {!sel ? <Card><Empty>Düzenlemek için soldan bir stok kartı seçin.</Empty></Card> : (
             <>
               <Card title={sel.name} right={<span className="small">{qty(bal.get(sel.id) ?? 0)} {sel.unit?.name ?? ""} · {refs!.company} malı{reserved ? <> · ayrılan {qty(reserved)} · kullanılabilir <b>{qty((bal.get(sel.id) ?? 0) - reserved)}</b></> : null}</span>}>
@@ -111,28 +125,30 @@ export default async function Urunler({ searchParams }: { searchParams: Promise<
                 {can(u, "catalog.delete") ? <form action={deleteProduct} style={{ marginTop: 8 }}><input type="hidden" name="id" value={sel.id} /><Submit className="sm danger" confirm="Ürün silinsin mi?">Sil</Submit></form> : null}
               </Card>
               {can(u, "stock.manage") ? <p className="actions"><Link className="btn" href={`/stok?urun=${sel.id}&islem=IN#stok-islem`}>Stok girişi</Link><Link className="btn" href={`/stok?urun=${sel.id}&islem=OUT#stok-islem`}>Stok çıkışı</Link><Link className="btn" href={`/stok?urun=${sel.id}&islem=TRANSFER#stok-islem`}>Transfer</Link></p> : null}
-              <Card title="Depolardaki miktar">
-                {sel.stockLevels.length === 0 ? <Empty>Hiçbir depoda kayıt yok.</Empty> : sel.stockLevels.map((l) => {
-                  const loc = sel.locations.find((x) => x.warehouseId === l.warehouseId);
-                  const low = loc?.minQty != null && l.owner === "FIRMA" && n(l.quantity) < n(loc.minQty);
-                  return <div key={l.id} className="row-between small"><span>{l.warehouse.name}{FEATURES.partner ? <> · {refs!.ownerName(l.owner, l.ownerPartnerId)}</> : null}{low ? <b style={{ color: "var(--bad)" }}> · min {qty(loc!.minQty!)}</b> : null}</span><b style={n(l.quantity) < 0 ? { color: "var(--bad)" } : undefined}>{qty(l.quantity)}</b></div>;
-                })}
-                {can(u, "stock.manage") ? (
-                  <details style={{ marginTop: 8 }}><summary className="small">Depo bazında min / max</summary>
-                    {refs!.warehouses.filter((w) => w.type !== "PARTNER").map((w) => {
-                      const loc = sel.locations.find((x) => x.warehouseId === w.id);
+              <Card title="Depolardaki miktar" right={<span className="small muted">Toplam {qty(bal.get(sel.id) ?? 0)} {sel.unit?.name ?? ""}</span>}>
+                {whRows.length === 0 ? <Empty>Hiçbir depoda kayıt yok.</Empty> : (
+                  <Table head={["Depo", ...(FEATURES.partner ? ["Sahibi"] : []), "Miktar", "Min / max"]}>
+                    {whRows.map((w) => {
+                      const loc = sel.locations.find((x) => x.warehouseId === w.whId);
+                      const low = loc?.minQty != null && w.owner === "FIRMA" && w.qty < n(loc.minQty);
                       return (
-                        <form key={w.id} action={saveLocation} className="inline" style={{ marginTop: 4 }}>
-                          <input type="hidden" name="productId" value={sel.id} /><input type="hidden" name="warehouseId" value={w.id} />
-                          <span className="small" style={{ minWidth: 120 }}>{w.name}</span>
-                          <input name="minQty" placeholder="Min" inputMode="decimal" defaultValue={loc?.minQty != null ? String(n(loc.minQty)) : ""} style={{ width: 60 }} />
-                          <input name="maxQty" placeholder="Max" inputMode="decimal" defaultValue={loc?.maxQty != null ? String(n(loc.maxQty)) : ""} style={{ width: 60 }} />
-                          <Submit className="sm">Kaydet</Submit>
-                        </form>
+                        <tr key={w.key}>
+                          <td>{w.name}</td>
+                          {FEATURES.partner ? <td>{refs!.ownerName(w.owner as never, w.ownerPartnerId)}</td> : null}
+                          <td className="r"><b style={w.qty < 0 || low ? { color: "var(--bad)" } : undefined}>{qty(w.qty)}</b> {sel.unit?.name ?? ""}{low ? <div className="small" style={{ color: "var(--bad)" }}>min {qty(loc!.minQty!)} altında</div> : null}</td>
+                          <td>{can(u, "stock.manage") && w.owner === "FIRMA" && refs!.warehouses.some((x) => x.id === w.whId && x.type !== "PARTNER") ? (
+                            <form action={saveLocation} className="inline">
+                              <input type="hidden" name="productId" value={sel.id} /><input type="hidden" name="warehouseId" value={w.whId} />
+                              <input name="minQty" placeholder="Min" aria-label={`${w.name} min`} inputMode="decimal" defaultValue={loc?.minQty != null ? String(n(loc.minQty)) : ""} style={{ width: 64 }} />
+                              <input name="maxQty" placeholder="Max" aria-label={`${w.name} max`} inputMode="decimal" defaultValue={loc?.maxQty != null ? String(n(loc.maxQty)) : ""} style={{ width: 64 }} />
+                              <Submit className="sm">Kaydet</Submit>
+                            </form>
+                          ) : <span className="small muted">{loc?.minQty != null || loc?.maxQty != null ? `${loc?.minQty != null ? qty(loc.minQty) : "—"} / ${loc?.maxQty != null ? qty(loc.maxQty) : "—"}` : "—"}</span>}</td>
+                        </tr>
                       );
                     })}
-                  </details>
-                ) : null}
+                  </Table>
+                )}
               </Card>
               {sel.trackMode ? (
                 <Card title={`Stoktaki ${sel.trackMode === "SERI" ? "seri numaraları" : "lotlar"} (${serialRows.length})`}>
@@ -145,28 +161,26 @@ export default async function Urunler({ searchParams }: { searchParams: Promise<
                 </Card>
               ) : null}
               {/* [MÜŞTERİ 2026-12-21] Teknik doküman ve görseller bölümü kaldırıldı; kayıtlı dosyalar silinmedi */}
+              <Card title={`Stok hareketleri · ${sel.name}`}>
+                <form className="inline" action="/urunler" style={{ marginBottom: 8 }}>
+                  {[...keep.entries()].map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
+                  <input type="hidden" name="id" value={sel.id} />
+                  <label className="f">Başlangıç<input type="date" name="bas" defaultValue={sp.bas} /></label>
+                  <label className="f">Bitiş<input type="date" name="bit" defaultValue={sp.bit} /></label>
+                  <button>Göster</button>
+                </form>
+                {moves.length === 0 ? <Empty>Hareket yok.</Empty> : (
+                  <Table head={["Tarih", "İşlem", "Miktar", "Açıklama", "Depo", ...(FEATURES.partner ? ["Sahibi"] : []), "Yapan", ""]}
+                    foot={<tr><td colSpan={FEATURES.partner ? 8 : 7} className="small">{FEATURES.partner ? `${refs!.company} malı giren` : "Giren"}: <b>{qty(firmaIn)}</b> · çıkan: <b>{qty(-firmaOut)}</b> · kalan (tüm depolar): <b>{qty(bal.get(sel.id) ?? 0)}</b></td></tr>}>
+                    {moves.map((m) => <tr key={m.id}><td>{dt(m.createdAt)}</td><td>{moveKindLabel(m)}</td><td className="r">{qty(m.quantity)}</td><td className="small">{(() => { const r = src(m); return r ? <Link href={r.href}>{r.label}</Link> : null; })()} {m.note}</td><td>{m.warehouse.name}</td>{FEATURES.partner ? <td>{refs!.ownerName(m.owner, m.ownerPartnerId)}</td> : null}<td>{m.user?.name ?? "—"}</td>
+                      <td>{delMove && m.manual && m.kind !== "LOAN" ? <form action={deleteMovement}><input type="hidden" name="id" value={m.id} /><Submit className="sm danger" confirm="Hareket silinsin mi? Miktar geri alınır.">Sil</Submit></form> : null}</td></tr>)}
+                  </Table>
+                )}
+              </Card>
             </>
           )}
         </div>
       </div>
-      {sel ? (
-        <Card title={`Stok hareketleri · ${sel.name}`}>
-          <form className="inline" action="/urunler" style={{ marginBottom: 8 }}>
-            {[...keep.entries()].map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
-            <input type="hidden" name="id" value={sel.id} />
-            <label className="f">Başlangıç<input type="date" name="bas" defaultValue={sp.bas} /></label>
-            <label className="f">Bitiş<input type="date" name="bit" defaultValue={sp.bit} /></label>
-            <button>Göster</button>
-          </form>
-          {moves.length === 0 ? <Empty>Hareket yok.</Empty> : (
-            <Table head={["Tarih", "İşlem", "Miktar", "Açıklama", "Depo", ...(FEATURES.partner ? ["Sahibi"] : []), "Yapan", ""]}
-              foot={<tr><td colSpan={FEATURES.partner ? 8 : 7} className="small">{FEATURES.partner ? `${refs!.company} malı giren` : "Giren"}: <b>{qty(firmaIn)}</b> · çıkan: <b>{qty(-firmaOut)}</b> · kalan (tüm depolar): <b>{qty(bal.get(sel.id) ?? 0)}</b></td></tr>}>
-              {moves.map((m) => <tr key={m.id}><td>{dt(m.createdAt)}</td><td>{moveKindLabel(m)}</td><td className="r">{qty(m.quantity)}</td><td className="small">{(() => { const r = src(m); return r ? <Link href={r.href}>{r.label}</Link> : null; })()} {m.note}</td><td>{m.warehouse.name}</td>{FEATURES.partner ? <td>{refs!.ownerName(m.owner, m.ownerPartnerId)}</td> : null}<td>{m.user?.name ?? "—"}</td>
-                <td>{delMove && m.manual && m.kind !== "LOAN" ? <form action={deleteMovement}><input type="hidden" name="id" value={m.id} /><Submit className="sm danger" confirm="Hareket silinsin mi? Miktar geri alınır.">Sil</Submit></form> : null}</td></tr>)}
-            </Table>
-          )}
-        </Card>
-      ) : null}
     </>
   );
 }
