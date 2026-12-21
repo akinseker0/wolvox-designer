@@ -40,7 +40,7 @@ export function buildDespatchXslt(look: InvoiceLookFull, opts: { logo: string | 
 </xsl:template>
 <xsl:template match="/"><xsl:apply-templates select="des:DespatchAdvice"/></xsl:template>
 <xsl:template match="des:DespatchAdvice">
-<html><head><meta charset="UTF-8"/><title>e-İrsaliye <xsl:value-of select="cbc:ID"/></title>
+<html lang="tr"><head><meta charset="UTF-8"/><title>e-İrsaliye <xsl:value-of select="cbc:ID"/></title>
 <style>body{font-family:Arial,Helvetica,sans-serif;color:#222;font-size:${FONT_PX[look.size]}px;background:#fff}.page{max-width:794px;margin:0 auto;padding:28px}
 .head{display:flex;justify-content:space-between;gap:20px;border-bottom:2px solid ${acc};padding-bottom:12px}.co{display:flex;gap:12px}.meta{text-align:right}
 h1{color:${acc};font-size:1.4em;margin:0 0 6px}.hnote{color:${acc};margin-top:4px}.to{margin:16px 0 8px}.small{font-size:.85em}

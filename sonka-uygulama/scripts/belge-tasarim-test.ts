@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import path from "node:path";
 import { checkXslt } from "../lib/einvoice/xsltCheck";
-import { activeKey, designsKey, xsltDesignKey, isXsltDoc, XSLT_DOCS, XSLT_ACTIVE_KEY, XSLT_DESIGNS_KEY, DESPATCH_EMBED_KEY } from "../lib/einvoice/xsltKeys";
+import { activeKey, designsKey, xsltDesignKey, isXsltDoc, XSLT_DOCS, XSLT_ACTIVE_KEY, XSLT_DESIGNS_KEY, DESPATCH_EMBED_KEY, FIRMA_LOGO, EMPTY_IMG, fillLogo } from "../lib/einvoice/xsltKeys";
 import { buildServiceXml, buildServiceXslt, sampleServiceData, xmlText, SERVICE_XML_ROOT } from "../lib/serviceDoc";
 
 let passed = 0;
@@ -20,6 +20,22 @@ t("Belge türleri ayrı anahtarlarda (fatura anahtarları değişmedi)", () => {
   assert.equal(new Set(all).size, all.length);
   assert.ok(!all.includes(DESPATCH_EMBED_KEY));
   assert.ok(isXsltDoc("earsiv") && isXsltDoc("servis") && !isXsltDoc("teklif") && !isXsltDoc(null) && !isXsltDoc("__proto__"));
+});
+
+t("Hazır şablonlar belgeyi Türkçe işaretler (büyük harfte İ)", () => {
+  assert.match(buildServiceXslt(), /<html lang="tr">/);
+});
+
+t("Logo: gömülü resim ve firma logosu yer tutucusu denetimden geçer, doğru doldurulur", () => {
+  const svg = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnLz4=";
+  const png = "data:image/png;base64,iVBORw0KGgo=";
+  const x = buildServiceXslt().replace("<h1>", `<img src="${png}" alt="Logo"/><img src="${svg}"/><img src="${FIRMA_LOGO}" alt="Logo"/><h1>`);
+  for (const d of ["fatura", "earsiv", "irsaliye", "servis"] as const) assert.deepEqual(checkXslt(x, d).errors, [], d);
+  assert.ok(fillLogo(x, png).includes(`<img src="${png}" alt="Logo"/><h1>`) && !fillLogo(x, png).includes(FIRMA_LOGO));
+  assert.ok(fillLogo(x, null).includes(EMPTY_IMG));
+  assert.equal(fillLogo("abc", png), "abc");
+  // dış adresli resim yine yasak değil ama sandbox / CSP engeller; dış belge okuyan yapılar ise denetimde reddedilir
+  assert.ok(checkXslt(x.replace("<h1>", "<xsl:copy-of select=\"document('http://x')\"/><h1>"), "servis").errors.length > 0);
 });
 
 t("Hazır servis fişi şablonu denetimden uyarısız geçer", () => {

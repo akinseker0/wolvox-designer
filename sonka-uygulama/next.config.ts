@@ -44,7 +44,7 @@ const nextConfig: NextConfig = {
   outputFileTracingRoot: path.join(__dirname),
   experimental: { serverActions: { bodySizeLimit: "8mb" } }, // iş emri fotoğrafları
   // pdfkit kendi yazı tipi dosyalarını diskten okur; paketlenmeden node_modules'tan yüklenmeli.
-  serverExternalPackages: ["pdfkit", "web-push"],
+  serverExternalPackages: ["pdfkit", "web-push", "puppeteer"],
   outputFileTracingIncludes: { "/**": ["./lib/fonts/**", "./data/adres/**"], "/ayarlar/fatura-tasarimi/motor-js": ["./node_modules/xslt-polyfill/xslt-polyfill.min.js"], "/servis-formu/[id]/belge": ["./node_modules/xslt-polyfill/dist/xslt-wasm.js"], "/belge/[token]/tasarim": ["./node_modules/xslt-polyfill/dist/xslt-wasm.js"] },
   async headers() {
     return [

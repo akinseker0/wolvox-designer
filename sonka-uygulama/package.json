@@ -13,7 +13,7 @@
     "db:migrate": "prisma migrate dev",
     "db:seed": "tsx prisma/seed.ts",
     "db:reset": "prisma db push --force-reset && tsx prisma/seed.ts",
-    "postinstall": "prisma generate",
+    "postinstall": "prisma generate && node scripts/tarayici-kur.mjs",
     "db:adim": "node scripts/db-adim.mjs",
     "paket": "node scripts/paket.mjs"
   },
@@ -55,5 +55,8 @@
     "effect": "^3.22.6",
     "minimatch": "^11.0.12",
     "deepmerge-ts": "^8.0.2"
+  },
+  "optionalDependencies": {
+    "puppeteer": "26.3.0"
   }
 }

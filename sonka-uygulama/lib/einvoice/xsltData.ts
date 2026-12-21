@@ -19,7 +19,8 @@ import type { Prisma } from "@prisma/client";
 export const XSLT_CUSTOM_KEY = "invoice.xsltCustom";
 export const XSLT_DESIGN_MAX = 20;
 export { type XsltDoc, isXsltDoc, designsKey, activeKey, xsltDesignKey, XSLT_DESIGNS_KEY, XSLT_ACTIVE_KEY, DESPATCH_EMBED_KEY } from "./xsltKeys";
-import { type XsltDoc, designsKey, activeKey, xsltDesignKey, DESPATCH_EMBED_KEY, XSLT_DESIGNS_KEY, XSLT_ACTIVE_KEY } from "./xsltKeys";
+import { type XsltDoc, designsKey, activeKey, xsltDesignKey, DESPATCH_EMBED_KEY, XSLT_DESIGNS_KEY, XSLT_ACTIVE_KEY, fillLogo } from "./xsltKeys";
+export { FIRMA_LOGO, fillLogo } from "./xsltKeys";
 /** updatedBy: son kaydedenin adı (eski kayıtlarda yok). */
 export type XsltDesign = { id: string; name: string; updatedAt: string; updatedBy?: string };
 
@@ -98,27 +99,33 @@ export async function customXslt(doc: XsltDoc = "fatura"): Promise<string | null
 
 /** Fatura XSLT'si: kod ekranında kaydedilmiş şablon varsa o; yoksa (ya da varsayilan istenirse) kayıtlı / verilen tasarımdan üretilen.
  *  Üretilen şablonda firma logosu png / jpg ise gömülür. */
-export async function designXslt(given?: InvoiceLookFull, opts: { varsayilan?: boolean; doc?: XsltDoc } = {}): Promise<string> {
+/** ham: firma logosu yer tutucusu doldurulmaz (kod ekranına giden metin). */
+export async function designXslt(given?: InvoiceLookFull, opts: { varsayilan?: boolean; doc?: XsltDoc; ham?: boolean } = {}): Promise<string> {
   const doc = opts.doc ?? "fatura";
   if (!opts.varsayilan) {
     const c = await customXslt(doc);
     // [DENETİM 2026-12-18] Denetim sıkılaştı: eski sürümde kaydedilmiş ama artık geçmeyen bir tasarım faturaya gömülmez,
     // indirilmez; yerine hazır şablon kullanılır (tasarım kod ekranında hatasıyla açılır, düzeltilip kaydedilebilir).
-    if (c && !checkXslt(c, doc).errors.length) return c;
+    // [2026-12-21] "sonka:firma-logo" yer tutucusu güncel firma logosuyla doldurulur (gönderim, indirme, çizim)
+    if (c && !checkXslt(c, doc).errors.length) return opts.ham ? c : fillLogo(c, await companyLogoData());
   }
   // [2026-12-21] e-Arşivin "hazır şablonu" faturada kullanılan tasarımdır (faturanın XSLT tasarımı ya da hazır fatura şablonu)
-  if (doc === "earsiv") return designXslt(given, { doc: "fatura" });
+  if (doc === "earsiv") return designXslt(given, { doc: "fatura", ham: opts.ham });
   // [2026-12-21] Servis fişinin hazır şablonu sabit servis formunun görünümü; logo XML'den (Firma/Logo) gelir
   if (doc === "servis") return buildServiceXslt();
   const look = given ?? (await invoiceLookFull());
-  const co = await companyInfo();
-  const buf = look.logo !== "yok" ? await logoBuffer(co.logo) : null;
-  const mime = co.logo && /\.png$/i.test(co.logo) ? "image/png" : "image/jpeg";
-  // 300 KB'tan büyük logo XSLT'yi ve faturayı şişirir; gömülmez
-  const logo = buf && buf.length <= 300_000 ? `data:${mime};base64,${buf.toString("base64")}` : null;
+  const logo = look.logo !== "yok" ? await companyLogoData() : null;
   if (doc === "irsaliye") return buildDespatchXslt(look, { logo });
   const banks = look.fields.banka ? await invoiceBankLines(look.bankIds) : [];
   return buildXslt(look, { logo, banks });
+}
+
+/** Ayarlar > Genel'deki firma logosu (png / jpg) data: adresi olarak. 300 KB'tan büyük logo XSLT'yi ve belgeyi şişirir; gömülmez. */
+export async function companyLogoData(): Promise<string | null> {
+  const co = await companyInfo();
+  const buf = await logoBuffer(co.logo);
+  if (!buf || buf.length > 300_000) return null;
+  return `data:${co.logo && /\.png$/i.test(co.logo) ? "image/png" : "image/jpeg"};base64,${buf.toString("base64")}`;
 }
 
 /** e-İrsaliyeye görüntüleme şablonu gömülsün mü. */

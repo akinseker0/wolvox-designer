@@ -36,6 +36,14 @@ const BAD_FN_RE = new RegExp(`(?<![\\w.:$@/-])(${BAD_FN.map((f) => f.replace(/-/
 /** Önekli işlev çağrısı (pfx:ad( ). Eksen adları (child::) iki nokta üst üste kullandığı için eşleşmez. */
 const PFX_CALL_RE = /(?<![\w.:-])([^\s(),/[\]@$|=<>!*+'"{}:]+):([\w.-]+)\s*\(/g;
 
+/** [2026-12-21] Dış adresten içerik yükleme (resim, stil, betik, yazı tipi): belge açılınca alıcının görüntüleyicisi o adrese gider.
+ *  Resimler gömülü (data:) olmalı; kod ekranındaki "Logo ekle" / "Firma logosunu ekle" bunu yazar. Tıklanan bağlantı (<a href>) serbest. */
+const EXT_URL = /^\s*(?:https?:|ftp:|file:|\/\/|\\\\)/i;
+const LOAD_ATTR = new Set(["src", "srcset", "poster", "data", "background", "lowsrc", "dynsrc", "codebase", "archive", "manifest", "formaction", "action"]);
+const LOAD_HREF_EL = new Set(["link", "script", "use", "image", "feimage", "base"]);
+const CSS_EXT = /(?:url\(\s*['"]?\s*(?:https?:|ftp:|file:|\/\/)|@import\s+(?:url\(\s*)?['"]?\s*(?:https?:|ftp:|file:|\/\/))/i;
+const EXT_MSG = "Dış adresten resim / stil / betik yüklenemez; resmi \"Logo ekle\" ile gömün (data: adresi)";
+
 const BAD_ATTR: Record<string, string> = {
   "extension-element-prefixes": "extension-element-prefixes kullanılamaz (uzantı öğelerini açar)",
   "expand-text": "expand-text kullanılamaz (metin içinde ifade çalıştırır)",
@@ -186,6 +194,11 @@ export function checkXslt(text: string, doc: "fatura" | "earsiv" | "irsaliye" | 
       const an = ac > 0 ? at.name.slice(ac + 1) : at.name;
       const anUri = ac > 0 ? ns.get(at.name.slice(0, ac)) : undefined;
       if (BAD_ATTR[an] && (isXsl ? ac < 0 || anUri === XSL : anUri === XSL)) add(BAD_ATTR[an], lt);
+      if (!isXsl) {
+        const lan = an.toLowerCase();
+        if ((LOAD_ATTR.has(lan) || (lan === "href" && LOAD_HREF_EL.has(lname))) && EXT_URL.test(at.value)) add(EXT_MSG, lt);
+        if (lan === "style" && CSS_EXT.test(at.value)) add(EXT_MSG, lt);
+      }
       // XSL öğelerinde öznitelik bütünüyle ifade sayılır; diğer öğelerde yalnız {…} parçaları
       const exprs = isXsl ? [at.value] : avtParts(at.value);
       for (const raw of exprs) {
@@ -206,6 +219,11 @@ export function checkXslt(text: string, doc: "fatura" | "earsiv" | "irsaliye" | 
     else if (!stack.length) break;
   }
   if (!errors.length && stack.length) add(`XML okunamadı: <${stack[stack.length - 1].name}> kapanmamış`, t.length);
+  // Stil metni (<style>) ve xsl:attribute ile üretilen yükleme öznitelikleri
+  const css = CSS_EXT.exec(t);
+  if (css) add(EXT_MSG, css.index);
+  const genAttr = /<xsl:attribute\s+name\s*=\s*["'](?:src|srcset|poster|data|background|href)["'][^>]*>\s*(?:<xsl:text>\s*)?(?:https?:|ftp:|file:|\/\/)/i.exec(t);
+  if (genAttr) add(EXT_MSG, genAttr.index);
   if (rootUri !== XSL || !xslRoot) {
     if (!t.includes(XSL)) errors.unshift(`XSLT ad alanı (${XSL}) yok; dosya bir XSLT şablonu değil`);
     else errors.unshift("Kök öğe xsl:stylesheet ya da xsl:transform olmalı");

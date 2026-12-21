@@ -9,9 +9,10 @@ import { tutarYaziyla } from "./invoiceDesign";
 import { addressLine } from "@/components/address";
 import { WO_STATUS } from "@/components/ui";
 import { buildServiceXml, sampleServiceData, type ServiceXmlData } from "./serviceDoc";
-import { customXslt } from "./einvoice/xsltData";
+import { customXslt, companyLogoData, fillLogo } from "./einvoice/xsltData";
 import { checkXslt } from "./einvoice/xsltCheck";
 import { renderXslt } from "./xsltServer";
+import { htmlToPdf } from "./pdfBrowser";
 
 const TZ = "Europe/Istanbul";
 const hm = (v: Date) => v.toLocaleTimeString("tr-TR", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hour12: false });
@@ -99,7 +100,7 @@ export async function sampleServiceXml(kind: string): Promise<string> {
 /** Servis fişinde kullanılan XSLT tasarımı (yoksa ya da güncel denetimden geçmiyorsa null: sabit servis formu kullanılır). */
 export async function activeServiceXslt(): Promise<string | null> {
   const c = await customXslt("servis");
-  return c && !checkXslt(c, "servis").errors.length ? c : null;
+  return c && !checkXslt(c, "servis").errors.length ? fillLogo(c, await companyLogoData()) : null;
 }
 
 /** [2026-12-21] Servis fişinde XSLT tasarımı kullanılıyorsa iş emrinin tasarımla, sunucuda çizilmiş HTML'i (kod tarayıcıya gitmez).
@@ -110,4 +111,15 @@ export async function serviceDesignHtml(id: string): Promise<{ html: string; no:
   const doc = await serviceXmlFor(id);
   if (!doc) return null;
   return { html: await renderXslt(doc.xml, xslt), no: doc.no };
+}
+
+/** [2026-12-21] Servis fişinin seçili XSLT tasarımıyla PDF dosyası (puppeteer, lib/pdfBrowser.ts).
+ *  "tasarim-yok": servis fişinde tasarım kullanılmıyor (hazır şablonun PDF'i verilir). null: tasarım var ama PDF üretilemedi
+ *  (tarayıcı yok / çizim hatası / süre); çağıran "Yazdır / PDF kaydet" sayfasına düşer. */
+export async function serviceDesignPdf(id: string): Promise<{ buf: Buffer; no: string } | "tasarim-yok" | null> {
+  if (!(await activeServiceXslt())) return "tasarim-yok";
+  const h = await serviceDesignHtml(id).catch(() => null);
+  if (!h) return null;
+  const buf = await htmlToPdf(h.html);
+  return buf ? { buf, no: h.no } : null;
 }

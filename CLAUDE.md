@@ -121,6 +121,8 @@ Test için açılan kayıtlar iş bitince silinir.
   hazır şablon `lib/einvoice/despatchXslt.ts`; `checkXslt(text, "irsaliye")` aynı güvenlik denetimi, farklı uyarılar.
   Aynı ekranda e-Arşiv (`earsiv.*`, seçilmezse faturanınki) ve servis fişi (`service.*`; iş emrinden `lib/serviceDoc.ts` XML'i,
   sunucuda `lib/xsltServer.ts` ile, iş parçacığında ve süre sınırıyla çizilir; çıktı CSP sandbox'lı yollarda açılır) tasarımları var.
+  Tasarımlı servis PDF'i `lib/pdfBrowser.ts` (puppeteer, isteğe bağlı; tarayıcı yoksa yazdırma sayfası). Kodda `sonka:firma-logo`
+  yer tutucusu güncel firma logosuyla doldurulur (`fillLogo`); dış adresten içerik yükleme `checkXslt`'te hata.
 - Gerçek SMS, santral, ödeme ve e-posta anahtarları kullanıcıda; kodda örnek veya sahte anahtar yok.
 - "Sisteme sor" yapay zeka yardımcısı kullanıcı isteğiyle kaldırıldı (2026-12-15); geri eklenmez.
 - Ağ kısıtı olan ortamlarda TCMB adresi engelli olabilir; başka kaynak aranmaz.
