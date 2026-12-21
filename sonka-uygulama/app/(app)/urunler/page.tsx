@@ -6,7 +6,7 @@ import { dt, n, parseDate, qty, tl, parseDateEnd } from "@/lib/format";
 import { moveKindLabel, moveSources, stockRefs } from "@/lib/stockView";
 import { PageHead, Card, Table, Empty, SubTabs, CATALOG_TABS } from "@/components/ui";
 import { Submit } from "@/components/client";
-import { deleteProduct } from "@/app/actions/catalog";
+import { deleteProduct, removeProductImage, uploadProductImage } from "@/app/actions/catalog";
 import { deleteMovement, saveLocation } from "@/app/actions/stock";
 import { PRODUCT_KIND, reservedMap, serialBalances } from "@/lib/stockExtra";
 import { ProductForm } from "./product-form";
@@ -97,6 +97,16 @@ export default async function Urunler({ searchParams }: { searchParams: Promise<
                   {sel.trackMode ? <> · <Link href={`/stok/seri?urun=${sel.id}`}>Seri / lot</Link></> : null}
                   {can(u, "stock.manage") ? <> · <Link href={`/stok/rezervasyon?urun=${sel.id}`}>Stok ayır</Link></> : null}
                 </div>
+                {/* [MÜŞTERİ 2026-12-21] Ürün resmi kalır (teklifte de görünür); teknik doküman bölümü kapalı */}
+                <div className="row-between" style={{ marginBottom: 8, gap: 8, flexWrap: "wrap" }}>
+                  {sel.imageUrl ? <img src={sel.imageUrl} alt={`${sel.name} resmi`} style={{ maxHeight: 90, borderRadius: 6 }} /> : <span className="muted small">Ürün resmi yok</span>}
+                  {can(u, "catalog.manage") ? (
+                    <span className="inline">
+                      <form action={uploadProductImage} className="inline"><input type="hidden" name="id" value={sel.id} /><input type="file" name="file" accept="image/*" required aria-label="Ürün resmi" /><Submit className="sm">{sel.imageUrl ? "Resmi değiştir" : "Resim ekle"}</Submit></form>
+                      {sel.imageUrl ? <form action={removeProductImage}><input type="hidden" name="id" value={sel.id} /><Submit className="sm danger" confirm="Ürün resmi kaldırılsın mı? Tekliflerde de görünmez.">Resmi kaldır</Submit></form> : null}
+                    </span>
+                  ) : null}
+                </div>
                 <ProductForm p={sel} rate={r} />
                 {can(u, "catalog.delete") ? <form action={deleteProduct} style={{ marginTop: 8 }}><input type="hidden" name="id" value={sel.id} /><Submit className="sm danger" confirm="Ürün silinsin mi?">Sil</Submit></form> : null}
               </Card>
@@ -134,7 +144,7 @@ export default async function Urunler({ searchParams }: { searchParams: Promise<
                   )}
                 </Card>
               ) : null}
-              {/* [MÜŞTERİ 2026-12-21] Ürün resmi, teknik doküman ve görsel bölümleri kaldırıldı; kayıtlı dosyalar silinmedi */}
+              {/* [MÜŞTERİ 2026-12-21] Teknik doküman ve görseller bölümü kaldırıldı; kayıtlı dosyalar silinmedi */}
             </>
           )}
         </div>
