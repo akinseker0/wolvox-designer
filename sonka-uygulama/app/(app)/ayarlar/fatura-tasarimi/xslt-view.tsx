@@ -1,16 +1,23 @@
 "use client";
-// [2026-12-21] Hazır e-İrsaliye şablonunun önizlemesi: şablonu ve örnek e-İrsaliyeyi alır, önizleme motoruna (ayrı, korumalı çerçeve) yollar.
+// [2026-12-21] Hazır şablonun önizlemesi (e-İrsaliye, servis fişi; e-Arşivde faturanın tasarımı): şablonu ve örnek belgeyi alır,
+// önizleme motoruna (ayrı, korumalı çerçeve) yollar.
 // Kod gösterilmez; şablon adresi XSLT yetkisi ister (sayfa bu bileşeni yalnız yetkiliye gösterir).
 import { useEffect, useRef, useState } from "react";
 
 const BASE = "/ayarlar/fatura-tasarimi";
 type Msg = { type: "hazir" } | { type: "motor-hata"; error: string } | { type: "sonuc"; id: number; ok: boolean; error?: string };
 
-export function XsltView({ belge }: { belge: "irsaliye" }) {
+const SAMPLES: Record<"earsiv" | "irsaliye" | "servis", [string, string][]> = {
+  earsiv: [["earsiv", "e-Arşiv fatura"], ["internet", "e-Arşiv, internet satışı"]],
+  irsaliye: [["arac", "e-İrsaliye, kendi aracımızla"], ["kargo", "e-İrsaliye, kargo ile"]],
+  servis: [["saha", "Servis fişi, saha işi"], ["atolye", "Servis fişi, atölyeye gelen cihaz"]],
+};
+
+export function XsltView({ belge }: { belge: "earsiv" | "irsaliye" | "servis" }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const [ready, setReady] = useState(false);
   const [data, setData] = useState<{ xslt: string; xml: string } | null>(null);
-  const [sample, setSample] = useState("arac");
+  const [sample, setSample] = useState(SAMPLES[belge][0][0]);
   const [err, setErr] = useState("");
   useEffect(() => {
     let off = false;
@@ -38,9 +45,9 @@ export function XsltView({ belge }: { belge: "irsaliye" }) {
   }, [ready, data]);
   return (
     <div>
-      <label className="small" style={{ display: "block", marginBottom: 6 }}>Örnek <select value={sample} onChange={(e) => setSample(e.target.value)}><option value="arac">e-İrsaliye, kendi aracımızla</option><option value="kargo">e-İrsaliye, kargo ile</option></select></label>
+      <label className="small" style={{ display: "block", marginBottom: 6 }}>Örnek <select value={sample} onChange={(e) => setSample(e.target.value)}>{SAMPLES[belge].map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
       {err ? <p className="flash err">{err}</p> : null}
-      <iframe ref={frame} src={`${BASE}/motor`} onLoad={() => frame.current?.contentWindow?.postMessage({ type: "hazirmi" }, location.origin)} title="e-İrsaliye önizlemesi" style={{ width: "100%", height: 640, border: "1px solid var(--line, #ddd)", background: "#fff" }} />
+      <iframe ref={frame} src={`${BASE}/motor`} onLoad={() => frame.current?.contentWindow?.postMessage({ type: "hazirmi" }, location.origin)} title="Belge önizlemesi" style={{ width: "100%", height: 640, border: "1px solid var(--line, #ddd)", background: "#fff" }} />
     </div>
   );
 }

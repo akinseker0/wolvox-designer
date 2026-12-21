@@ -104,8 +104,18 @@ const REQUIRED_DESPATCH: [RegExp, string][] = [
   [/Shipment/, "taşıma bilgisi (cac:Shipment: araç, sürücü ya da taşıyıcı)"],
 ];
 
-/** doc: "fatura" (Invoice) ya da "irsaliye" (DespatchAdvice). Güvenlik denetimi ikisinde aynı; yalnız uyarılar belgeye göre. */
-export function checkXslt(text: string, doc: "fatura" | "irsaliye" = "fatura"): XsltCheck {
+/** [2026-12-21] Servis fişinde görünmesi gereken alanlar (Sonka ServisFisi XML'i, lib/serviceDoc.ts). */
+const REQUIRED_SERVICE: [RegExp, string][] = [
+  [/ServisFisi/, "servis fişi kökü (ServisFisi)"],
+  [/FisNo/, "fiş numarası (FisNo)"],
+  [/Musteri\b/, "müşteri bilgisi (Musteri)"],
+  [/Satir\b/, "yapılan işlemler ve malzemeler (Satirlar/Satir)"],
+  [/Toplamlar/, "toplamlar (Toplamlar)"],
+];
+
+/** doc: "fatura" ve "earsiv" (Invoice), "irsaliye" (DespatchAdvice), "servis" (Sonka servis fişi). Güvenlik denetimi hepsinde aynı;
+ *  yalnız uyarılar belgeye göre. */
+export function checkXslt(text: string, doc: "fatura" | "earsiv" | "irsaliye" | "servis" = "fatura"): XsltCheck {
   const errors: string[] = [];
   const warnings: string[] = [];
   const t = text.trim();
@@ -201,8 +211,8 @@ export function checkXslt(text: string, doc: "fatura" | "irsaliye" = "fatura"): 
     else errors.unshift("Kök öğe xsl:stylesheet ya da xsl:transform olmalı");
   }
 
-  for (const [re, what] of doc === "irsaliye" ? REQUIRED_DESPATCH : REQUIRED) if (!re.test(t)) warnings.push(`Şablonda ${what} görünmüyor`);
-  if (doc === "fatura" && !/id=["']karekod["']/.test(t)) warnings.push("Karekod alanı (id=\"karekod\") yok: GİB e-Arşiv faturada karekod ister");
+  for (const [re, what] of doc === "irsaliye" ? REQUIRED_DESPATCH : doc === "servis" ? REQUIRED_SERVICE : REQUIRED) if (!re.test(t)) warnings.push(`Şablonda ${what} görünmüyor`);
+  if ((doc === "fatura" || doc === "earsiv") && !/id=["']karekod["']/.test(t)) warnings.push("Karekod alanı (id=\"karekod\") yok: GİB e-Arşiv faturada karekod ister");
   return { errors, warnings };
 }
 

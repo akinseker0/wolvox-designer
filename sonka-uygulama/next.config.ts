@@ -1,6 +1,7 @@
 import path from "node:path";
 import type { NextConfig } from "next";
 import { ENGINE_CSP } from "./lib/einvoice/xsltEngine";
+import { RENDERED_CSP } from "./lib/renderedCsp";
 
 const dev = process.env.NODE_ENV !== "production";
 
@@ -44,7 +45,7 @@ const nextConfig: NextConfig = {
   experimental: { serverActions: { bodySizeLimit: "8mb" } }, // iş emri fotoğrafları
   // pdfkit kendi yazı tipi dosyalarını diskten okur; paketlenmeden node_modules'tan yüklenmeli.
   serverExternalPackages: ["pdfkit", "web-push"],
-  outputFileTracingIncludes: { "/**": ["./lib/fonts/**", "./data/adres/**"], "/ayarlar/fatura-tasarimi/motor-js": ["./node_modules/xslt-polyfill/xslt-polyfill.min.js"] },
+  outputFileTracingIncludes: { "/**": ["./lib/fonts/**", "./data/adres/**"], "/ayarlar/fatura-tasarimi/motor-js": ["./node_modules/xslt-polyfill/xslt-polyfill.min.js"], "/servis-formu/[id]/belge": ["./node_modules/xslt-polyfill/dist/xslt-wasm.js"], "/belge/[token]/tasarim": ["./node_modules/xslt-polyfill/dist/xslt-wasm.js"] },
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
@@ -55,6 +56,9 @@ const nextConfig: NextConfig = {
       { source: "/ayarlar/fatura-tasarimi/onizleme", headers: [{ key: "Content-Security-Policy", value: "frame-ancestors 'self'" }, { key: "X-Frame-Options", value: "SAMEORIGIN" }] },
       // XSLT önizleme motoru: dış bağlantı yok, WebAssembly (xslt-polyfill) için 'wasm-unsafe-eval' (lib/einvoice/xsltEngine.ts)
       { source: "/ayarlar/fatura-tasarimi/motor", headers: [{ key: "Content-Security-Policy", value: ENGINE_CSP }, { key: "X-Frame-Options", value: "SAMEORIGIN" }] },
+      // [2026-12-21] Sunucuda XSLT tasarımıyla çizilmiş servis formu: korumalı alan (lib/xsltServer.ts), yalnız aynı siteden çerçevelenir
+      { source: "/servis-formu/:id/belge", headers: [{ key: "Content-Security-Policy", value: RENDERED_CSP }, { key: "X-Frame-Options", value: "SAMEORIGIN" }] },
+      { source: "/belge/:token/tasarim", headers: [{ key: "Content-Security-Policy", value: RENDERED_CSP }] },
     ];
   },
 };

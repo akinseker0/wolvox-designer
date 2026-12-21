@@ -7,6 +7,7 @@ import { getSetting } from "../settings";
 import type { InvoiceLookFull } from "../invoiceDesign";
 import { buildXslt } from "./xslt";
 import { buildDespatchXslt } from "./despatchXslt";
+import { buildServiceXslt } from "../serviceDoc";
 import { randomBytes } from "node:crypto";
 import { db } from "../db";
 import type { Prisma } from "@prisma/client";
@@ -105,6 +106,10 @@ export async function designXslt(given?: InvoiceLookFull, opts: { varsayilan?: b
     // indirilmez; yerine hazır şablon kullanılır (tasarım kod ekranında hatasıyla açılır, düzeltilip kaydedilebilir).
     if (c && !checkXslt(c, doc).errors.length) return c;
   }
+  // [2026-12-21] e-Arşivin "hazır şablonu" faturada kullanılan tasarımdır (faturanın XSLT tasarımı ya da hazır fatura şablonu)
+  if (doc === "earsiv") return designXslt(given, { doc: "fatura" });
+  // [2026-12-21] Servis fişinin hazır şablonu sabit servis formunun görünümü; logo XML'den (Firma/Logo) gelir
+  if (doc === "servis") return buildServiceXslt();
   const look = given ?? (await invoiceLookFull());
   const co = await companyInfo();
   const buf = look.logo !== "yok" ? await logoBuffer(co.logo) : null;

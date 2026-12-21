@@ -8,17 +8,21 @@ import { Submit } from "@/components/client";
 import { checkXslt, lineOf } from "@/lib/einvoice/xsltCheck";
 
 const BASE = "/ayarlar/fatura-tasarimi";
-export type Belge = "fatura" | "irsaliye";
+export type Belge = "fatura" | "earsiv" | "irsaliye" | "servis";
 const SAMPLES: Record<Belge, Record<string, string>> = {
   fatura: { earsiv: "e-Arşiv fatura", internet: "e-Arşiv, internet satışı", efatura: "e-Fatura" },
+  earsiv: { earsiv: "e-Arşiv fatura", internet: "e-Arşiv, internet satışı" },
   irsaliye: { arac: "e-İrsaliye, kendi aracımızla", kargo: "e-İrsaliye, kargo ile" },
+  servis: { saha: "Servis fişi, saha işi", atolye: "Servis fişi, atölyeye gelen cihaz" },
 };
-// Önizlemede görünmesi beklenen örnek değerler (ubl/route.ts ile aynı)
-const SAMPLE_NO: Record<string, string> = { earsiv: "ORN2026000000123", internet: "ORN2026000000123", efatura: "ORN2026000000124", arac: "ORN2026000000125", kargo: "ORN2026000000125" };
-/** Belgeye göre metinler ve adres eki. */
-const TXT: Record<Belge, { on: string; On: string; q: string; doc: string; noun: string }> = {
-  fatura: { on: "faturada", On: "Faturada", q: "", doc: "fatura", noun: "fatura" },
-  irsaliye: { on: "e-İrsaliyede", On: "e-İrsaliyede", q: "belge=irsaliye&", doc: "irsaliye", noun: "irsaliye" },
+// Önizlemede görünmesi beklenen örnek değerler (ubl/route.ts ve lib/serviceDoc.ts ile aynı)
+const SAMPLE_NO: Record<string, string> = { earsiv: "ORN2026000000123", internet: "ORN2026000000123", efatura: "ORN2026000000124", arac: "ORN2026000000125", kargo: "ORN2026000000125", saha: "20260123", atolye: "20260124" };
+/** Belgeye göre metinler ve adres eki. base: tasarım seçilmezse kullanılan (e-Arşivde faturanınki). */
+const TXT: Record<Belge, { on: string; On: string; q: string; doc: string; noun: string; base: string }> = {
+  fatura: { on: "faturada", On: "Faturada", q: "", doc: "fatura", noun: "fatura", base: "Hazır şablon" },
+  earsiv: { on: "e-Arşivde", On: "e-Arşivde", q: "belge=earsiv&", doc: "earsiv", noun: "fatura", base: "Faturanın tasarımı" },
+  irsaliye: { on: "e-İrsaliyede", On: "e-İrsaliyede", q: "belge=irsaliye&", doc: "irsaliye", noun: "irsaliye", base: "Hazır şablon" },
+  servis: { on: "servis fişinde", On: "Servis fişinde", q: "belge=servis&", doc: "servis", noun: "servis fişi", base: "Hazır şablon" },
 };
 const SAMPLE_ETTN = "00000000-0000-4000-8000-000000000000";
 
@@ -72,13 +76,13 @@ function DesignList({ designs, activeId, openId, opAction, leave, belge }: { des
         <input type="hidden" name="ad" defaultValue="" />
         {!isActive ? <Submit className="btn small" name="op" value="aktif">{T.On} kullan</Submit> : null}
         {own ? <button type="button" className="btn small" onClick={(e) => rename(e, { id, name, updatedAt: "" })}>Adını değiştir</button> : null}
-        {own ? <Submit className="btn small danger" name="op" value="sil" confirm={`"${name}" tasarımı silinsin mi?${isActive ? ` ${T.On} yine hazır şablon kullanılır.` : ""}`}>Sil</Submit> : null}
+        {own ? <Submit className="btn small danger" name="op" value="sil" confirm={`"${name}" tasarımı silinsin mi?${isActive ? ` ${T.On} yine ${T.base.toLocaleLowerCase("tr-TR")} kullanılır.` : ""}`}>Sil</Submit> : null}
       </form>
     </li>
   );
   return (
     <ul className="xslt-designs" style={{ listStyle: "none", padding: 0, margin: "0 0 12px" }}>
-      {row("varsayilan", "Hazır şablon", "\"Hazır şablon kullan\" ekranındaki seçeneklerle üretilir; silinemez", activeId === null, false)}
+      {row("varsayilan", T.base, belge === "earsiv" ? "Faturada kullanılan tasarım (XSLT tasarımı ya da hazır şablon); silinemez" : belge === "fatura" ? "\"Hazır şablon kullan\" ekranındaki seçeneklerle üretilir; silinemez" : "Sonka'nın hazır şablonu; silinemez", activeId === null, false)}
       {designs.map((d) => row(d.id, d.name, `Son kayıt ${fmtDate(d.updatedAt)}${d.updatedBy ? ` · ${d.updatedBy}` : ""}`, d.id === activeId, true))}
     </ul>
   );
@@ -97,7 +101,7 @@ export function XsltEditor({ saved, designs, activeId, openId, openName, openVer
   const [showList, setShowList] = useState(false);
   const form = useRef<HTMLFormElement>(null);
   const [loading, setLoading] = useState(!saved);
-  const [sample, setSample] = useState(belge === "irsaliye" ? "arac" : "earsiv");
+  const [sample, setSample] = useState(Object.keys(SAMPLES[belge])[0]);
   const [xml, setXml] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
@@ -117,11 +121,11 @@ export function XsltEditor({ saved, designs, activeId, openId, openName, openVer
       setText(t);
       if (!saved) setBase(t);
     } catch {
-      setErrors(["Hazır şablonun kodu yüklenemedi; sayfayı yenileyin"]);
+      setErrors([`${T.base} kodu yüklenemedi; sayfayı yenileyin`]);
     } finally {
       setLoading(false);
     }
-  }, [saved, T.q]);
+  }, [saved, T.q, T.base]);
   useEffect(() => { if (!saved && !phone) void loadDefault(); }, [saved, phone, loadDefault]);
 
   // [MADDE 4] Kayıt sunucuda reddedildiyse (sayfa ?hata ile döner) gönderilen kod geri yüklenir
@@ -154,8 +158,8 @@ export function XsltEditor({ saved, designs, activeId, openId, openName, openVer
         const out = m.text ?? "";
         const extra = [
           !out.includes(SAMPLE_NO[sample]) && `Çıktıda ${T.noun} numarası görünmüyor`,
-          !out.includes(SAMPLE_ETTN) && "Çıktıda ETTN görünmüyor",
-          belge === "fatura" && !m.karekod && "Çıktıda karekod alanı (id=\"karekod\") yok",
+          belge !== "servis" && !out.includes(SAMPLE_ETTN) && "Çıktıda ETTN görünmüyor",
+          (belge === "fatura" || belge === "earsiv") && !m.karekod && "Çıktıda karekod alanı (id=\"karekod\") yok",
         ].filter((x): x is string => !!x);
         setWarnings((w) => [...w.filter((x) => !x.startsWith("Çıktıda")), ...extra]);
         setInfo(`Önizleme ${m.ms} ms`);
@@ -253,7 +257,7 @@ export function XsltEditor({ saved, designs, activeId, openId, openName, openVer
             aria-label="XSLT kodu"
             style={{ width: "100%", height: 640, fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace", fontSize: 12.5, lineHeight: "18px", whiteSpace: "pre", tabSize: 2 }}
           />
-          <div className="small muted" style={{ margin: "4px 0 8px" }}>{lines} satır · {Math.round(text.length / 1000)} KB{openId ? " · kayıtlı tasarım" : " · hazır şablonun kodu"}</div>
+          <div className="small muted" style={{ margin: "4px 0 8px" }}>{lines} satır · {Math.round(text.length / 1000)} KB{openId ? " · kayıtlı tasarım" : ` · ${T.base.toLocaleLowerCase("tr-TR")} kodu`}</div>
           {errors.length ? (
             <div className="flash err" role="alert">{errors.map((e) => <div key={e}>{e} {/(satır|line(?: number)?)\s*\d+/i.test(e) ? <button type="button" className="btn small" onClick={() => goLine(e)}>Satıra git</button> : null}</div>)}</div>
           ) : null}
@@ -263,7 +267,7 @@ export function XsltEditor({ saved, designs, activeId, openId, openName, openVer
             {openId ? <button type="button" className="primary" disabled={blocked} title={blocked ? "Önce hataları düzeltin" : undefined} onClick={() => submit("kaydet")}>Kaydet</button> : null}
             <button type="button" className={openId ? "btn" : "primary"} disabled={blocked} title={blocked ? "Önce hataları düzeltin" : undefined} onClick={() => submit("farkli")}>{openId ? "Farklı kaydet" : "Yeni tasarım olarak kaydet"}</button>
             <button type="button" className="btn" onClick={download} disabled={loading}>İndir</button>
-            <button type="button" className="btn" onClick={() => { if (window.confirm("Düzenleyicideki kod, hazır şablonun koduyla değiştirilsin mi? Kaydetmeden kalıcı olmaz.")) void loadDefault(); }}>Hazır şablonun kodunu yükle</button>
+            <button type="button" className="btn" onClick={() => { if (window.confirm(`Düzenleyicideki kod, ${belge === "earsiv" ? "faturanın tasarımının" : "hazır şablonun"} koduyla değiştirilsin mi? Kaydetmeden kalıcı olmaz.`)) void loadDefault(); }}>{belge === "earsiv" ? "Faturanın tasarımını yükle" : "Hazır şablonun kodunu yükle"}</button>
           </div>
         </form>
         <div>

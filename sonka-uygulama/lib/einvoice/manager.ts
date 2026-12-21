@@ -134,7 +134,8 @@ export async function outFor(inv: Invoice, st: EinvState, supplier?: Party): Pro
   const ex = inv.type === "IHRACAT" && inv.exportInfo && typeof inv.exportInfo === "object" ? (inv.exportInfo as { incoterm?: string; transport?: string; country?: string; buyerTaxId?: string | null }) : null;
   // Ayarlar > Fatura tasarımı "kesilen faturaya göm" açıksa görüntüleme şablonu UBL'e eklenir
   const look = await invoiceLookFull();
-  const xslt = look.embedXslt ? { name: "sonka-fatura.xslt", content: await designXslt(look) } : null;
+  // [2026-12-21] e-Arşivde ayrı XSLT tasarımı seçildiyse o gömülür; seçilmediyse faturanınki (designXslt içinde)
+  const xslt = look.embedXslt ? { name: kind === "EARSIV" ? "sonka-earsiv.xslt" : "sonka-fatura.xslt", content: await designXslt(look, { doc: kind === "EARSIV" ? "earsiv" : "fatura" }) } : null;
   const out = buildOut({
     uuid: inv.uuid!, id: inv.invoiceNo, issueDate: inv.issuedAt ?? new Date(), kind,
     scenario: (inv.scenario === "TICARI" ? "TICARI" : "TEMEL"), type: inv.type,
