@@ -11,7 +11,11 @@ export function NewRecipeButton({ available }: { available: boolean }) {
         const card = document.getElementById("yeni-recete");
         if (!card) return;
         e.preventDefault();
-        card.scrollIntoView({ behavior: "smooth", block: "start" });
+        // [MÜŞTERİ 2026-12-21] Form zaten tamamen görünüyorsa sayfa kaydırılmaz; değilse başlığı üst çubuğun altında kalacak
+        // şekilde kaydırılır (globals.css: .card[id] scroll-margin-top). Önceden üst çubuğun altına giriyor ya da gereksiz kayıyordu.
+        const r = card.getBoundingClientRect();
+        const top = parseFloat(getComputedStyle(card).scrollMarginTop) || 0;
+        if (r.top < top || r.bottom > innerHeight) card.scrollIntoView({ behavior: "smooth", block: r.height + top > innerHeight ? "start" : "nearest" });
         history.replaceState(null, "", "#yeni-recete");
         card.querySelector<HTMLElement>("input:not([type=hidden]), select")?.focus({ preventScroll: true });
       }}

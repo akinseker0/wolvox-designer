@@ -440,6 +440,9 @@ td.c, th.c { text-align: center; }
 .guide-text ol, .guide-text ul { margin: 0 0 8px 20px; padding: 0; line-height: 1.55; }
 .guide-hits { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
 .guide-main .card { scroll-margin-top: 72px; }
+/* Bağlantıyla gidilen kart (#yeni-recete gibi) üst çubuğun altında kalmasın */
+.main .card[id] { scroll-margin-top: 72px; }
+@media (max-width: 760px) { .main .card[id] { scroll-margin-top: 116px; } }
 @media (max-width: 860px) { .guide-layout { grid-template-columns: 1fr; } .guide-toc { position: static; order: -1; } }
 
 /* Onay penceresi (yedekten geri yükleme) */
