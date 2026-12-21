@@ -28,7 +28,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     try {
       // Firma bilgisi eksikse "-" ile doldurulur (kontrol amaçlı); gönderimde eksik bilgi ayrıca durdurur.
       const { party } = await companyPartyLoose();
-      const out = await despatchOutFor(w, { id: w.einvNo, uuid: w.einvUuid ?? "00000000-0000-0000-0000-000000000000", alias: w.einvAlias ?? GIB_DESPATCH_PK, supplier: party, issueDate: w.einvSentAt ?? new Date() });
+      const out = await despatchOutFor(w, { id: w.einvNo, uuid: w.einvUuid ?? "00000000-0000-0000-0000-000000000000", alias: w.einvAlias ?? GIB_DESPATCH_PK, supplier: party, issueDate: w.einvSentAt ?? new Date(), noXslt: true });
+      // [DENETİM 2026-12-21] noXslt: bu adres yalnız irsaliye yetkisi ister; gömülü XSLT kodu XSLT yetkisi ve bilgisayar ister
       return file(new TextEncoder().encode(buildDespatchUbl(out)), "application/xml; charset=utf-8", `${base}-ubl.xml`);
     } catch (e) {
       return err(e instanceof EInvoiceError ? e.message : "UBL hazırlanamadı", 422);

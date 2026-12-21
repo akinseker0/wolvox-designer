@@ -8,9 +8,18 @@ import { Submit } from "@/components/client";
 import { checkXslt, lineOf } from "@/lib/einvoice/xsltCheck";
 
 const BASE = "/ayarlar/fatura-tasarimi";
-const SAMPLES: Record<string, string> = { earsiv: "e-Arşiv fatura", internet: "e-Arşiv, internet satışı", efatura: "e-Fatura" };
+export type Belge = "fatura" | "irsaliye";
+const SAMPLES: Record<Belge, Record<string, string>> = {
+  fatura: { earsiv: "e-Arşiv fatura", internet: "e-Arşiv, internet satışı", efatura: "e-Fatura" },
+  irsaliye: { arac: "e-İrsaliye, kendi aracımızla", kargo: "e-İrsaliye, kargo ile" },
+};
 // Önizlemede görünmesi beklenen örnek değerler (ubl/route.ts ile aynı)
-const SAMPLE_NO: Record<string, string> = { earsiv: "ORN2026000000123", internet: "ORN2026000000123", efatura: "ORN2026000000124" };
+const SAMPLE_NO: Record<string, string> = { earsiv: "ORN2026000000123", internet: "ORN2026000000123", efatura: "ORN2026000000124", arac: "ORN2026000000125", kargo: "ORN2026000000125" };
+/** Belgeye göre metinler ve adres eki. */
+const TXT: Record<Belge, { on: string; On: string; q: string; doc: string; noun: string }> = {
+  fatura: { on: "faturada", On: "Faturada", q: "", doc: "fatura", noun: "fatura" },
+  irsaliye: { on: "e-İrsaliyede", On: "e-İrsaliyede", q: "belge=irsaliye&", doc: "irsaliye", noun: "irsaliye" },
+};
 const SAMPLE_ETTN = "00000000-0000-4000-8000-000000000000";
 
 /** Tarayıcının XML hata metninden kalıp cümleleri ayıklar (Chrome / Firefox / Safari). */
@@ -20,7 +29,7 @@ function parserText(s: string | null): string {
 
 export type DesignRow = { id: string; name: string; updatedAt: string; updatedBy?: string };
 // Kaydet gönderilmeden önce kod burada saklanır; sunucu reddedip sayfa yenilenirse düzenleyiciye geri konur (kod kaybolmaz).
-const BACKUP = "sonka.xslt.taslak";
+const BACKUP = "sonka.xslt.taslak"; // belgeye göre sonuna .irsaliye eklenir
 type Act = (fd: FormData) => Promise<void>;
 const PHONE_MQ = "(max-width: 760px) and (pointer: coarse)";
 const fmtDate = (iso: string) => { try { return new Date(iso).toLocaleString("tr-TR", { dateStyle: "short", timeStyle: "short" }); } catch { return ""; } };
@@ -39,7 +48,8 @@ function usePhone(): boolean {
 }
 
 /** "Tasarımlar" listesi: aç, faturada kullan, adını değiştir, sil. Hazır şablon silinemez. */
-function DesignList({ designs, activeId, openId, opAction, leave }: { designs: DesignRow[]; activeId: string | null; openId: string | null; opAction: Act; leave: (e: React.MouseEvent) => void }) {
+function DesignList({ designs, activeId, openId, opAction, leave, belge }: { designs: DesignRow[]; activeId: string | null; openId: string | null; opAction: Act; leave: (e: React.MouseEvent) => void; belge: Belge }) {
+  const T = TXT[belge];
   const rename = (e: React.MouseEvent<HTMLButtonElement>, d: DesignRow) => {
     const name = window.prompt("Tasarımın yeni adı", d.name)?.trim();
     const f = e.currentTarget.form;
@@ -51,17 +61,18 @@ function DesignList({ designs, activeId, openId, opAction, leave }: { designs: D
   const row = (id: string, name: string, sub: string, isActive: boolean, own: boolean) => (
     <li key={id} className="xslt-design" style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", padding: "6px 0", borderBottom: "1px solid var(--line, #eee)" }}>
       <span style={{ flex: "1 1 200px" }}>
-        <b>{name}</b>{isActive ? <span className="badge" style={{ marginLeft: 6 }}>Faturada kullanılıyor</span> : null}{(own ? id : null) === openId || (!own && openId === null) ? <span className="small muted" style={{ marginLeft: 6 }}>(açık)</span> : null}
+        <b>{name}</b>{isActive ? <span className="badge" style={{ marginLeft: 6 }}>{T.On} kullanılıyor</span> : null}{(own ? id : null) === openId || (!own && openId === null) ? <span className="small muted" style={{ marginLeft: 6 }}>(açık)</span> : null}
         <span className="small muted" style={{ display: "block" }}>{sub}</span>
       </span>
-      <Link className="btn small" href={`${BASE}?tasarim=${id}#xslt-kod`} onClick={leave}>Aç</Link>
+      <Link className="btn small" href={`${BASE}?${T.q}tasarim=${id}#xslt-kod`} onClick={leave}>Aç</Link>
       <form action={opAction} style={{ display: "contents" }}>
+        <input type="hidden" name="belge" value={belge} />
         <input type="hidden" name="tasarimId" value={id} />
         <input type="hidden" name="islem" defaultValue="" />
         <input type="hidden" name="ad" defaultValue="" />
-        {!isActive ? <Submit className="btn small" name="op" value="aktif">Faturada kullan</Submit> : null}
+        {!isActive ? <Submit className="btn small" name="op" value="aktif">{T.On} kullan</Submit> : null}
         {own ? <button type="button" className="btn small" onClick={(e) => rename(e, { id, name, updatedAt: "" })}>Adını değiştir</button> : null}
-        {own ? <Submit className="btn small danger" name="op" value="sil" confirm={`"${name}" tasarımı silinsin mi?${isActive ? " Faturada yine hazır şablon kullanılır." : ""}`}>Sil</Submit> : null}
+        {own ? <Submit className="btn small danger" name="op" value="sil" confirm={`"${name}" tasarımı silinsin mi?${isActive ? ` ${T.On} yine hazır şablon kullanılır.` : ""}`}>Sil</Submit> : null}
       </form>
     </li>
   );
@@ -75,16 +86,18 @@ function DesignList({ designs, activeId, openId, opAction, leave }: { designs: D
 
 type Msg = { type: "hazir" } | { type: "motor-hata"; error: string } | { type: "sonuc"; id: number; ok: boolean; error?: string; ms?: number; text?: string; karekod?: boolean };
 
-export function XsltEditor({ saved, designs, activeId, openId, openName, openVersion, saveAction, opAction }: {
-  saved: string | null; designs: DesignRow[]; activeId: string | null; openId: string | null; openName: string; openVersion: string; saveAction: Act; opAction: Act;
+export function XsltEditor({ saved, designs, activeId, openId, openName, openVersion, saveAction, opAction, belge = "fatura" }: {
+  saved: string | null; designs: DesignRow[]; activeId: string | null; openId: string | null; openName: string; openVersion: string; saveAction: Act; opAction: Act; belge?: Belge;
 }) {
+  const T = TXT[belge];
+  const backupKey = belge === "fatura" ? BACKUP : `${BACKUP}.${belge}`;
   const phone = usePhone();
   const [text, setText] = useState<string>(saved ?? "");
   const [base, setBase] = useState<string>(saved ?? "");
   const [showList, setShowList] = useState(false);
   const form = useRef<HTMLFormElement>(null);
   const [loading, setLoading] = useState(!saved);
-  const [sample, setSample] = useState("earsiv");
+  const [sample, setSample] = useState(belge === "irsaliye" ? "arac" : "earsiv");
   const [xml, setXml] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
@@ -98,7 +111,7 @@ export function XsltEditor({ saved, designs, activeId, openId, openName, openVer
   const loadDefault = useCallback(async () => {
     setLoading(true);
     try {
-      const r = await fetch(`${BASE}/xslt?varsayilan=1`, { cache: "no-store" });
+      const r = await fetch(`${BASE}/xslt?${T.q}varsayilan=1`, { cache: "no-store" });
       if (!r.ok) throw new Error(String(r.status));
       const t = await r.text();
       setText(t);
@@ -108,7 +121,7 @@ export function XsltEditor({ saved, designs, activeId, openId, openName, openVer
     } finally {
       setLoading(false);
     }
-  }, [saved]);
+  }, [saved, T.q]);
   useEffect(() => { if (!saved && !phone) void loadDefault(); }, [saved, phone, loadDefault]);
 
   // [MADDE 4] Kayıt sunucuda reddedildiyse (sayfa ?hata ile döner) gönderilen kod geri yüklenir
@@ -117,16 +130,16 @@ export function XsltEditor({ saved, designs, activeId, openId, openName, openVer
     if (loading || restored.current) return;
     restored.current = true;
     let b: { id?: string | null; text?: string } | null = null;
-    try { b = JSON.parse(sessionStorage.getItem(BACKUP) ?? "null"); sessionStorage.removeItem(BACKUP); } catch { b = null; }
+    try { b = JSON.parse(sessionStorage.getItem(backupKey) ?? "null"); sessionStorage.removeItem(backupKey); } catch { b = null; }
     if (b && typeof b.text === "string" && (b.id ?? null) === (openId ?? null) && new URLSearchParams(location.search).has("hata")) setText(b.text);
-  }, [loading, openId]);
+  }, [loading, openId, backupKey]);
 
   useEffect(() => {
     let off = false;
     setXml(null);
-    fetch(`${BASE}/ubl?ornek=${sample}`, { cache: "no-store", headers: { "x-sonka-onizleme": "1" } }).then((r) => (r.ok ? r.text() : Promise.reject(r.status))).then((x) => { if (!off) setXml(x); }, () => { if (!off) setErrors(["Örnek fatura yüklenemedi; sayfayı yenileyin"]); });
+    fetch(`${BASE}/ubl?${T.q}ornek=${sample}`, { cache: "no-store", headers: { "x-sonka-onizleme": "1" } }).then((r) => (r.ok ? r.text() : Promise.reject(r.status))).then((x) => { if (!off) setXml(x); }, () => { if (!off) setErrors([`Örnek ${T.noun} yüklenemedi; sayfayı yenileyin`]); });
     return () => { off = true; };
-  }, [sample]);
+  }, [sample, T.q, T.noun]);
 
   // Motordan gelen sonuçlar
   useEffect(() => {
@@ -140,9 +153,9 @@ export function XsltEditor({ saved, designs, activeId, openId, openName, openVer
         setErrors([]);
         const out = m.text ?? "";
         const extra = [
-          !out.includes(SAMPLE_NO[sample]) && "Çıktıda fatura numarası görünmüyor",
+          !out.includes(SAMPLE_NO[sample]) && `Çıktıda ${T.noun} numarası görünmüyor`,
           !out.includes(SAMPLE_ETTN) && "Çıktıda ETTN görünmüyor",
-          !m.karekod && "Çıktıda karekod alanı (id=\"karekod\") yok",
+          belge === "fatura" && !m.karekod && "Çıktıda karekod alanı (id=\"karekod\") yok",
         ].filter((x): x is string => !!x);
         setWarnings((w) => [...w.filter((x) => !x.startsWith("Çıktıda")), ...extra]);
         setInfo(`Önizleme ${m.ms} ms`);
@@ -152,13 +165,13 @@ export function XsltEditor({ saved, designs, activeId, openId, openName, openVer
     // [MADDE 4] Çerçeve bu dinleyiciden önce hazır olduysa "hazir" mesajı kaçmıştır: sor (Safari'de önizleme hiç başlamıyordu)
     frame.current?.contentWindow?.postMessage({ type: "hazirmi" }, location.origin);
     return () => window.removeEventListener("message", on);
-  }, [sample]);
+  }, [sample, belge, T.noun]);
 
   // Her değişiklikte (yarım saniye sonra) denetle ve önizlemeyi yenile
   useEffect(() => {
     if (loading) return;
     const t = setTimeout(() => {
-      const c = checkXslt(text);
+      const c = checkXslt(text, belge);
       setWarnings(c.warnings);
       if (c.errors.length) { setErrors(c.errors); setInfo(""); return; }
       const parsed = new DOMParser().parseFromString(text, "application/xml");
@@ -169,7 +182,7 @@ export function XsltEditor({ saved, designs, activeId, openId, openName, openVer
       frame.current?.contentWindow?.postMessage({ type: "xslt", id: seq.current, xslt: text, xml }, location.origin);
     }, 500);
     return () => clearTimeout(t);
-  }, [text, xml, ready, loading]);
+  }, [text, xml, ready, loading, belge]);
 
   // Hata metnindeki satır numarasına git
   const goLine = (msg: string) => {
@@ -187,7 +200,7 @@ export function XsltEditor({ saved, designs, activeId, openId, openName, openVer
   const download = () => {
     const url = URL.createObjectURL(new Blob([text], { type: "application/xml" }));
     const a = document.createElement("a");
-    a.href = url; a.download = "sonka-fatura.xslt"; a.click();
+    a.href = url; a.download = `sonka-${T.doc}.xslt`; a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
@@ -208,7 +221,7 @@ export function XsltEditor({ saved, designs, activeId, openId, openName, openVer
     if (warnings.length && !window.confirm("Şablonda uyarılar var. Yine de kaydedilsin mi?")) return;
     (f.elements.namedItem("mod") as HTMLInputElement).value = mod;
     (f.elements.namedItem("ad") as HTMLInputElement).value = name;
-    try { sessionStorage.setItem(BACKUP, JSON.stringify({ id: openId ?? null, text })); } catch { /* yer yoksa yedeksiz gönderilir */ }
+    try { sessionStorage.setItem(backupKey, JSON.stringify({ id: openId ?? null, text })); } catch { /* yer yoksa yedeksiz gönderilir */ }
     f.requestSubmit();
   };
 
@@ -217,12 +230,13 @@ export function XsltEditor({ saved, designs, activeId, openId, openName, openVer
     <div className="xslt-ed">
       <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginBottom: 8 }}>
         <button type="button" className="btn" aria-expanded={showList} onClick={() => setShowList((v) => !v)}>Tasarımlar ({designs.length + 1})</button>
-        <span>Açık: <b>{openName}</b>{(openId ?? null) === activeId ? <span className="badge" style={{ marginLeft: 6 }}>Faturada kullanılıyor</span> : null}{dirty ? <span className="small muted" style={{ marginLeft: 6 }}>· kaydedilmedi</span> : null}</span>
-        <Link className="btn small" href={`${BASE}?tasarim=varsayilan#xslt-kod`} onClick={leave} style={{ marginLeft: "auto" }}>Yeni tasarım</Link>
+        <span>Açık: <b>{openName}</b>{(openId ?? null) === activeId ? <span className="badge" style={{ marginLeft: 6 }}>{T.On} kullanılıyor</span> : null}{dirty ? <span className="small muted" style={{ marginLeft: 6 }}>· kaydedilmedi</span> : null}</span>
+        <Link className="btn small" href={`${BASE}?${T.q}tasarim=varsayilan#xslt-kod`} onClick={leave} style={{ marginLeft: "auto" }}>Yeni tasarım</Link>
       </div>
-      {showList ? <DesignList designs={designs} activeId={activeId} openId={openId} opAction={opAction} leave={leave} /> : null}
+      {showList ? <DesignList designs={designs} activeId={activeId} openId={openId} opAction={opAction} leave={leave} belge={belge} /> : null}
       <div className="grid g2" style={{ alignItems: "start" }}>
         <form ref={form} action={saveAction}>
+          <input type="hidden" name="belge" value={belge} />
           <input type="hidden" name="tasarimId" value={openId ?? ""} />
           <input type="hidden" name="surum" value={openVersion} />
           <input type="hidden" name="acikAd" value={openId ? openName : ""} />
@@ -244,7 +258,7 @@ export function XsltEditor({ saved, designs, activeId, openId, openName, openVer
             <div className="flash err" role="alert">{errors.map((e) => <div key={e}>{e} {/(satır|line(?: number)?)\s*\d+/i.test(e) ? <button type="button" className="btn small" onClick={() => goLine(e)}>Satıra git</button> : null}</div>)}</div>
           ) : null}
           {warnings.length ? <div className="flash" style={{ background: "var(--warn-bg, #fff7e6)", color: "inherit" }}>{warnings.map((w) => <div key={w}>Uyarı: {w}</div>)}</div> : null}
-          {!openId || openId !== activeId ? <label className="small" style={{ display: "block", margin: "0 0 8px" }}><input type="checkbox" name="aktif" value="1" defaultChecked={!openId && activeId === null && designs.length === 0} /> Kaydedince faturada bu tasarımı kullan</label> : null}
+          {!openId || openId !== activeId ? <label className="small" style={{ display: "block", margin: "0 0 8px" }}><input type="checkbox" name="aktif" value="1" defaultChecked={!openId && activeId === null && designs.length === 0} /> Kaydedince {T.on} bu tasarımı kullan</label> : null}
           <div className="actions" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
             {openId ? <button type="button" className="primary" disabled={blocked} title={blocked ? "Önce hataları düzeltin" : undefined} onClick={() => submit("kaydet")}>Kaydet</button> : null}
             <button type="button" className={openId ? "btn" : "primary"} disabled={blocked} title={blocked ? "Önce hataları düzeltin" : undefined} onClick={() => submit("farkli")}>{openId ? "Farklı kaydet" : "Yeni tasarım olarak kaydet"}</button>
@@ -254,7 +268,7 @@ export function XsltEditor({ saved, designs, activeId, openId, openName, openVer
         </form>
         <div>
           <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 6 }}>
-            <label className="small">Örnek <select value={sample} onChange={(e) => setSample(e.target.value)}>{Object.entries(SAMPLES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+            <label className="small">Örnek <select value={sample} onChange={(e) => setSample(e.target.value)}>{Object.entries(SAMPLES[belge]).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
             <span className="small muted">{info}</span>
           </div>
           <iframe ref={frame} src={`${BASE}/motor`} onLoad={() => frame.current?.contentWindow?.postMessage({ type: "hazirmi" }, location.origin)} title="XSLT önizlemesi" style={{ width: "100%", height: 640, border: "1px solid var(--line, #ddd)", background: "#fff" }} />

@@ -91,7 +91,21 @@ export function xsltBytes(s: string) {
   return new TextEncoder().encode(s).length;
 }
 
-export function checkXslt(text: string): XsltCheck {
+/** e-İrsaliyede görünmesi gereken alanlar (DespatchAdvice). */
+const REQUIRED_DESPATCH: [RegExp, string][] = [
+  [/cbc:ID\b/, "irsaliye numarası (cbc:ID)"],
+  [/cbc:UUID\b/, "ETTN (cbc:UUID)"],
+  [/cbc:IssueDate\b/, "düzenleme tarihi (cbc:IssueDate)"],
+  [/DespatchSupplierParty/, "gönderici bilgisi (cac:DespatchSupplierParty)"],
+  [/DeliveryCustomerParty/, "alıcı bilgisi (cac:DeliveryCustomerParty)"],
+  [/DespatchLine/, "irsaliye satırları (cac:DespatchLine)"],
+  [/DeliveredQuantity/, "sevk edilen miktar (cbc:DeliveredQuantity)"],
+  [/ActualDespatchDate/, "fiili sevk tarihi (cbc:ActualDespatchDate)"],
+  [/Shipment/, "taşıma bilgisi (cac:Shipment: araç, sürücü ya da taşıyıcı)"],
+];
+
+/** doc: "fatura" (Invoice) ya da "irsaliye" (DespatchAdvice). Güvenlik denetimi ikisinde aynı; yalnız uyarılar belgeye göre. */
+export function checkXslt(text: string, doc: "fatura" | "irsaliye" = "fatura"): XsltCheck {
   const errors: string[] = [];
   const warnings: string[] = [];
   const t = text.trim();
@@ -187,8 +201,8 @@ export function checkXslt(text: string): XsltCheck {
     else errors.unshift("Kök öğe xsl:stylesheet ya da xsl:transform olmalı");
   }
 
-  for (const [re, what] of REQUIRED) if (!re.test(t)) warnings.push(`Şablonda ${what} görünmüyor`);
-  if (!/id=["']karekod["']/.test(t)) warnings.push("Karekod alanı (id=\"karekod\") yok: GİB e-Arşiv faturada karekod ister");
+  for (const [re, what] of doc === "irsaliye" ? REQUIRED_DESPATCH : REQUIRED) if (!re.test(t)) warnings.push(`Şablonda ${what} görünmüyor`);
+  if (doc === "fatura" && !/id=["']karekod["']/.test(t)) warnings.push("Karekod alanı (id=\"karekod\") yok: GİB e-Arşiv faturada karekod ister");
   return { errors, warnings };
 }
 

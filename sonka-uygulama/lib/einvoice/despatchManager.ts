@@ -13,6 +13,7 @@ import { EdmProvider, EDM_DESPATCH_LIVE, EDM_DESPATCH_TEST, EDM_DESPATCH_SOAP_AC
 import { splitAddress } from "./build";
 import { companyParty, einvState, EINV_KEY, EINV_ARCHIVE } from "./manager";
 import { GIB_DESPATCH_PK, despatchProblems, type OutDespatch } from "./despatch";
+import { designXslt, despatchEmbed } from "./xsltData";
 import { EInvoiceError, safeMsg, type DespatchProvider, type Http, type Party, type ProviderKey } from "./types";
 
 const s = (v: unknown) => (typeof v === "string" ? v.trim() : v == null ? "" : String(v));
@@ -74,7 +75,7 @@ export async function resolveDespatchAlias(p: DespatchProvider, taxNo: string): 
 type WaybillFull = Waybill & { lines: { name: string; quantity: Prisma.Decimal | number; productId: string | null; serials: string | null; salesOrderLineId: string | null }[] };
 
 /** İrsaliyeden entegratöre gidecek e-İrsaliye belgesi. supplier verilmezse Ayarlar > Genel'den (eksikse hata). */
-export async function despatchOutFor(w: WaybillFull, opts: { id: string | null; uuid: string; alias: string; supplier?: Party; issueDate?: Date }): Promise<OutDespatch> {
+export async function despatchOutFor(w: WaybillFull, opts: { id: string | null; uuid: string; alias: string; supplier?: Party; issueDate?: Date; noXslt?: boolean }): Promise<OutDespatch> {
   const cust = w.customerId ? await db.customer.findUnique({ where: { id: w.customerId }, select: { name: true, taxNumber: true, nationalId: true, taxOffice: true, email: true, phone: true, addresses: { where: { deletedAt: null }, orderBy: { isPrimary: "desc" }, take: 1, select: { district: true, city: true, neighborhood: true, avenue: true, street: true, buildingNo: true } } } }) : null;
   if (!cust) throw new EInvoiceError("İrsaliyenin müşterisi bulunamadı");
   const ca = cust.addresses[0];
@@ -98,6 +99,8 @@ export async function despatchOutFor(w: WaybillFull, opts: { id: string | null; 
     plate: w.plate, trailerPlate: w.trailerPlate,
     carrier: w.carrierTaxNo && w.carrierName ? { taxNo: w.carrierTaxNo, name: w.carrierName } : null,
     trackingNo: w.cargoTrackNo,
+    // Ayarlar > Fatura tasarımı > e-İrsaliye: "göm" açıksa e-İrsaliyede kullanılan tasarım UBL'e eklenir
+    xslt: !opts.noXslt && (await despatchEmbed()) ? { name: "sonka-irsaliye.xslt", content: await designXslt(undefined, { doc: "irsaliye" }).catch(() => { throw new EInvoiceError("e-İrsaliyeye gömülecek tasarım (XSLT) hazırlanamadı; Ayarlar > Fatura tasarımı > e-İrsaliye'yi kontrol edin ya da gömmeyi kapatın"); }) } : null,
     lines: w.lines.map((l) => {
       const p = l.productId ? prods.get(l.productId) : undefined;
       return { name: l.name, code: p?.code ?? null, quantity: n(l.quantity), unitCode: p?.unit?.code || "C62", serials: l.serials };
@@ -110,7 +113,7 @@ export async function despatchCheck(w: WaybillFull): Promise<string[]> {
   const sup = await companyParty().catch((e: Error) => e);
   const probs: string[] = [];
   if (sup instanceof Error) probs.push(sup.message);
-  const out = await despatchOutFor(w, { id: null, uuid: "00000000-0000-0000-0000-000000000000", alias: "-", supplier: sup instanceof Error ? { vknTckn: "-", name: "-" } : sup }).catch((e: Error) => e);
+  const out = await despatchOutFor(w, { id: null, uuid: "00000000-0000-0000-0000-000000000000", alias: "-", noXslt: true, supplier: sup instanceof Error ? { vknTckn: "-", name: "-" } : sup }).catch((e: Error) => e);
   if (out instanceof Error) return [...probs, out.message];
   return [...probs, ...despatchProblems(out).map((x) => `Eksik: ${x}`)];
 }
