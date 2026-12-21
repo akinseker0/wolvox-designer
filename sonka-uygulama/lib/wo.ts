@@ -9,8 +9,12 @@ import { UserError } from "./action";
 
 type Tx = Prisma.TransactionClient;
 
-export const LISTS: Record<string, { title: string; statuses: WorkOrderStatus[] | null; late?: boolean; acil?: boolean }> = {
+export const LISTS: Record<string, { title: string; statuses: WorkOrderStatus[] | null; late?: boolean; acil?: boolean; hidden?: boolean }> = {
   tum: { title: "Tüm iş emirleri", statuses: null },
+  // [Müşteri isteği, 2026-12-21] Ana sayfadaki iki ana grup: açılan iş "Bekleyen"de, biten iş "Tamamlanan işler"de.
+  // Sekme çubuğunda görünmezler (hidden); ana sayfadaki "Tümü" ve Excel buraya gelir.
+  bekleyen: { title: "Bekleyen işler (Merkez, Atanan, Ertelenen)", statuses: ["CENTER", "ASSIGNED", "POSTPONED"], hidden: true },
+  biten: { title: "Tamamlanan işler (Yapıldı ve Tamamlanan)", statuses: ["DONE", "COMPLETED"], hidden: true },
   // [Müşteri isteği, 2026-12-17] Acil işaretli açık işler tek yerde
   acil: { title: "Acil işler", statuses: ["CENTER", "ASSIGNED", "POSTPONED"], acil: true },
   merkez: { title: "Merkez", statuses: ["CENTER"] },

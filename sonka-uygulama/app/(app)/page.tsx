@@ -7,7 +7,7 @@ import { d, dt, n, qty, showPhone, tl, dayStart, dayEnd } from "@/lib/format";
 import { getSetting } from "@/lib/settings";
 import { technicians } from "@/lib/wo";
 import { PageHead, Card, Stat, Table, WoBadge, Empty, Badge } from "@/components/ui";
-import { Wrench, CircleCheck, HandCoins, Banknote, Wallet, FileText, CalendarClock, Siren, ClipboardList } from "lucide-react";
+import { Wrench, CircleCheck, HandCoins, Banknote, Wallet, FileText, CalendarClock, Siren } from "lucide-react";
 import { FEATURES } from "@/lib/features";
 import { DONEM, dashPeriod, dashCounts, woWhere, dashOpenItems, dashCheques, dashPayments } from "@/lib/dashboard";
 import { DOC_TYPE, STATUS, isOwn, remaining } from "@/lib/cheque";
@@ -113,7 +113,7 @@ async function TechHome({ u }: { u: CurrentUser }) {
 const PAY_LABEL: Record<string, string> = { CASH: "Nakit", CARD: "Kredi kartı", TRANSFER: "Havale / EFT", OTHER: "Diğer" };
 const LIST_TITLE: Record<string, string> = {
   alacak: "Vadesi gelen alacaklar", borc: "Vadesi gelen borçlar", cek: "Vadesi gelen çek / senet", tahsilat: "Tahsilatlar",
-  is: "Açılan işler", servis: "Yapılacak servisler", tamamlanan: "Tamamlanan servisler", bekleyen: "Bekleyen işler", acil: "Acil işler",
+  is: "Açılan işler", servis: "Yapılacak servisler", tamamlanan: "Tamamlanan işler", bekleyen: "Bekleyen işler", acil: "Acil işler",
 };
 
 async function Operasyon({ u, grup: grupParam, liste, donem }: { u: CurrentUser; grup?: string; liste?: string; donem?: string }) {
@@ -124,7 +124,9 @@ async function Operasyon({ u, grup: grupParam, liste, donem }: { u: CurrentUser;
   const gw = grup === "firma" ? { partnerId: null } : grup ? { partnerId: grup } : {};
   const in30 = new Date(Date.now() + 30 * 86400000);
   const statusOf: Record<string, ("CENTER" | "ASSIGNED" | "POSTPONED" | "DONE")[]> = { merkez: ["CENTER"], atanan: ["ASSIGNED", "POSTPONED"], yapilan: ["DONE"] };
-  const dashWo = liste && show.jobs ? woWhere(liste, p) : null;
+  // Liste seçilmemişse iş kartı bekleyen işleri gösterir: yeni açılan iş en üstte
+  const woKey = show.jobs ? (liste && woWhere(liste, p) ? liste : !liste ? "bekleyen" : null) : null;
+  const dashWo = woKey ? woWhere(woKey, p) : null;
   const q = (l: string) => `/?donem=${p.key}&liste=${l}${grup ? "&grup=" + grup : ""}`;
   const [company, partners, k, recAll, bal, cashboxes, last, techs, reminders, moves] = await Promise.all([
     getSetting<string>("companyName", "Firma"),
@@ -135,7 +137,7 @@ async function Operasyon({ u, grup: grupParam, liste, donem }: { u: CurrentUser;
     db.cashbox.findMany({ select: { id: true, type: true, partnerId: true } }),
     db.workOrder.findMany({
       where: dashWo ? { ...gw, ...dashWo } : { ...gw, ...(liste && statusOf[liste] ? { status: { in: statusOf[liste] } } : {}) },
-      orderBy: dashWo ? (liste === "tamamlanan" ? [{ doneAt: "desc" }] : liste === "is" ? [{ createdAt: "desc" }] : [{ priority: "asc" }, { scheduledAt: "asc" }]) : { createdAt: "desc" },
+      orderBy: dashWo ? (woKey === "tamamlanan" ? [{ doneAt: "desc" }, { completedAt: "desc" }] : woKey === "is" || woKey === "bekleyen" ? [{ createdAt: "desc" }] : [{ priority: "asc" }, { scheduledAt: "asc" }]) : { createdAt: "desc" },
       take: dashWo ? 100 : 15,
       include: { customer: true, service: true, address: true, technician: true, partner: true },
     }),
@@ -209,7 +211,9 @@ async function Operasyon({ u, grup: grupParam, liste, donem }: { u: CurrentUser;
     );
   }
 
-  const woTitle = dashWo ? `${LIST_TITLE[liste!]} · ${liste === "servis" || liste === "tamamlanan" || liste === "is" ? p.label : `planlanan ${until} (tarihsizler dahil)`}` : "Son iş emirleri";
+  const woTitle = dashWo ? (woKey === "bekleyen" ? "Bekleyen işler · bütün açık işler, son açılan üstte" : woKey === "acil" ? "Acil işler · bütün açık acil işler" : `${LIST_TITLE[woKey!]} · ${p.label}`) : "Son iş emirleri";
+  const woAll = woKey === "acil" ? "/is-emirleri/acil" : woKey === "tamamlanan" ? "/is-emirleri/biten" : woKey === "bekleyen" ? "/is-emirleri/bekleyen" : "/is-emirleri/tum?sira=oncelik";
+  const woExcel = woKey === "bekleyen" || woKey === "acil" ? `/is-emirleri/disa-aktar?liste=${woKey}` : !dashWo ? excelHref : null;
   return (
     <>
       <PageHead title="Operasyon Merkezi" sub={`Hoş geldiniz, ${u.name}`}>
@@ -234,17 +238,16 @@ async function Operasyon({ u, grup: grupParam, liste, donem }: { u: CurrentUser;
         {show.money ? <Stat color="orange" icon={<Wallet />} label={`Toplam borç · vadesi ${until} (tüm açık: ${tl(k.borc.all)})`} value={tl(k.borc.due)} href={q("borc")} /> : null}
         {show.cheque ? <Stat color="purple" icon={<FileText />} label={`Çek / senet · ${k.cek.cnt} evrak · ödenecek ${tl(k.cek.outSum)}`} value={tl(k.cek.inSum)} href={q("cek")} /> : null}
         {show.money ? <Stat color="green" icon={<Banknote />} label={`Tahsilat · ${k.tahsilat.cnt} işlem`} value={tl(k.tahsilat.sum)} href={q("tahsilat")} /> : null}
-        {show.jobs ? <Stat color="purple" icon={<ClipboardList />} label="İş adedi · açılan" value={k.is} href={q("is")} /> : null}
-        {show.jobs ? <Stat color="blue" icon={<CalendarClock />} label="Yapılacak servis" value={k.servis} href={q("servis")} /> : null}
-        {show.jobs ? <Stat color="aqua" icon={<CircleCheck />} label="Tamamlanan servis" value={k.tamamlanan} href={q("tamamlanan")} /> : null}
-        {show.jobs ? <Stat color="yellow" icon={<Wrench />} label="Bekleyen işler" value={k.bekleyen} href={q("bekleyen")} /> : null}
+        {show.jobs ? <Stat color="yellow" icon={<Wrench />} label={`Bekleyen işler · ${p.key === "gun" ? "bugün" : "bu dönem"} açılan ${k.is}`} value={k.bekleyen} href={q("bekleyen")} /> : null}
+        {show.jobs ? <Stat color="blue" icon={<CalendarClock />} label="Yapılacak servis · bu dönem planlı" value={k.servis} href={q("servis")} /> : null}
         {show.jobs ? <Stat color="red" icon={<Siren />} label="Acil işler" value={k.acil} href={q("acil")} /> : null}
+        {show.jobs ? <Stat color="aqua" icon={<CircleCheck />} label={`Tamamlanan işler · ${p.key === "gun" ? "bugün" : "bu dönem"} biten`} value={k.tamamlanan} href={q("tamamlanan")} /> : null}
       </div>
 
       {detail ?? (
-        <Card title={woTitle} right={<span className="actions">{liste ? <Link className="btn sm" href={`/?donem=${p.key}`}>Kapat</Link> : null}{!dashWo && can(u, "workorders.export") ? <a className="btn sm" href={excelHref}>Excel</a> : null}<Link className="btn sm" href={dashWo ? (liste === "acil" ? "/is-emirleri/acil" : liste === "tamamlanan" ? "/is-emirleri/tamamlanan" : "/is-emirleri/tum?sira=oncelik") : "/is-emirleri/tum"}>Tümü</Link></span>}>
-          {last.length === 0 ? <Empty>{dashWo ? "Bu dönem için iş yok." : "Henüz iş emri yok."}</Empty> : (
-            <Table head={["İş no", "Müşteri", "Hizmet", "İlçe", ...(groupCol ? ["Grup"] : []), "Öncelik", liste === "tamamlanan" ? "Bitiş" : "Planlanan", "Teknisyen", "Durum", "Tutar", ""]}>
+        <Card title={woTitle} right={<span className="actions">{liste && liste !== "bekleyen" ? <Link className="btn sm" href={`/?donem=${p.key}`}>Bekleyenlere dön</Link> : null}{woExcel && can(u, "workorders.export") ? <a className="btn sm" href={woExcel}>Excel</a> : null}<Link className="btn sm" href={dashWo ? woAll : "/is-emirleri/tum"}>Tümü</Link></span>}>
+          {last.length === 0 ? <Empty>{woKey === "bekleyen" ? "Bekleyen iş yok." : woKey === "acil" ? "Acil iş yok." : dashWo ? "Bu dönem için iş yok." : "Henüz iş emri yok."}</Empty> : (
+            <Table head={["İş no", "Müşteri", "Hizmet", "İlçe", ...(groupCol ? ["Grup"] : []), "Öncelik", woKey === "tamamlanan" ? "Bitiş" : "Planlanan", "Teknisyen", "Durum", "Tutar", ""]}>
               {last.map((w) => (
                 <tr key={w.id}>
                   <td><Link href={`/is-emirleri/${w.id}`}>#{w.orderNo}</Link></td>
@@ -254,7 +257,7 @@ async function Operasyon({ u, grup: grupParam, liste, donem }: { u: CurrentUser;
                       {isAcil(w.priority) ? <Badge kind="CANCELLED">Acil</Badge> : null}<Submit className={isAcil(w.priority) ? "sm" : "sm danger"}>{isAcil(w.priority) ? "Acil değil" : "Acil yap"}</Submit>
                     </form>
                   ) : isAcil(w.priority) ? <Badge kind="CANCELLED">Acil</Badge> : "—"}</td>
-                  <td>{liste === "tamamlanan" ? d(w.doneAt) : d(w.scheduledAt)}</td>
+                  <td>{woKey === "tamamlanan" ? d(w.doneAt ?? w.completedAt) : d(w.scheduledAt)}</td>
                   <td>{can(u, "workorders.assign") && ["CENTER", "ASSIGNED", "POSTPONED"].includes(w.status) ? (
                     <form action={assignWorkOrder} className="inline">
                       <input type="hidden" name="id" value={w.id} />

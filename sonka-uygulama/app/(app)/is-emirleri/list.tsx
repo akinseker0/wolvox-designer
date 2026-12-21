@@ -65,7 +65,7 @@ export async function WoList({ listKey, searchParams }: { listKey: string; searc
         {can(u, "workorders.create") ? <Link className="btn primary" href="/is-emirleri/yeni">Yeni iş emri</Link> : null}
       </PageHead>
       <div className="tabs">
-        {Object.entries(LISTS).map(([k, l]) => (
+        {Object.entries(LISTS).filter(([k, l]) => !l.hidden || k === listKey).map(([k, l]) => (
           <Link key={k} href={`/is-emirleri/${k}${qs ? "?" + qs : ""}`} className={k === listKey ? "on" : ""}>{l.title.replace("Tüm iş emirleri", "Tümü")} <span className="count">{cnt(k)}</span></Link>
         ))}
       </div>

@@ -3,10 +3,11 @@ import "server-only";
 // Her kutunun dönemle ilişkisi:
 //  - Toplam alacak / borç: cari açık kalemlerden vadesi dönem sonuna kadar gelenler (geçmiş vadeler dahil; "bu döneme kadar tahsil / ödeme").
 //  - Çek / senet: açık evraktan vadesi dönem sonuna kadar gelenler (geçmiş vadeler dahil).
+//  [Müşteri isteği, 2026-12-21] İş kutuları sadeleşti; açılan iş hemen "Bekleyen"e, biten iş "Tamamlanan"a düşer:
+//  - Bekleyen işler: bütün açık işler (Merkez, Atanan, Ertelenen), tarihe bakılmaz. Dönemde açılan iş sayısı kutunun altında yazar.
 //  - Yapılacak servis: planlanan tarihi dönem içinde olan açık işler.
-//  - Tamamlanan servis: bitiş tarihi dönem içinde olan işler.
-//  - Bekleyen işler: planlanan tarihi dönem sonuna kadar olan ya da tarihsiz açık işler (gecikenler dahil).
 //  - Acil işler: acil işaretli tüm açık işler, tarihine bakılmaz.
+//  - Tamamlanan işler: dönem içinde biten işler (Yapıldı ve Tamamlanan); bitiş tarihi yoksa kapanış tarihi sayılır.
 //  - Tahsilat: dönem içinde alınan tahsilatlar.
 import type { Prisma } from "@prisma/client";
 import { db } from "./db";
@@ -42,12 +43,11 @@ const OPEN_WO = ["CENTER", "ASSIGNED", "POSTPONED"] as const;
 
 /** Kutu anahtarı → iş emri süzgeci (sayım ve liste aynı süzgeci kullanır) */
 export function woWhere(key: string, p: DashPeriod): Prisma.WorkOrderWhereInput | null {
-  const upToEnd: Prisma.WorkOrderWhereInput = { OR: [{ scheduledAt: null }, { scheduledAt: { lt: p.to } }] };
   // "İş adedi": dönemde açılan işler (iptal edilenler hariç)
   if (key === "is") return { status: { not: "CANCELLED" }, createdAt: { gte: p.from, lt: p.to } };
   if (key === "servis") return { status: { in: [...OPEN_WO] }, scheduledAt: { gte: p.from, lt: p.to } };
-  if (key === "tamamlanan") return { status: { in: ["DONE", "COMPLETED"] }, doneAt: { gte: p.from, lt: p.to } };
-  if (key === "bekleyen") return { status: { in: [...OPEN_WO] }, ...upToEnd };
+  if (key === "tamamlanan") return { status: { in: ["DONE", "COMPLETED"] }, OR: [{ doneAt: { gte: p.from, lt: p.to } }, { doneAt: null, completedAt: { gte: p.from, lt: p.to } }] };
+  if (key === "bekleyen") return { status: { in: [...OPEN_WO] } };
   // [Müşteri isteği, 2026-12-17] Acil işler tarihine bakılmadan hep görünür
   if (key === "acil") return { status: { in: [...OPEN_WO] }, priority: "ACIL" };
   return null;
