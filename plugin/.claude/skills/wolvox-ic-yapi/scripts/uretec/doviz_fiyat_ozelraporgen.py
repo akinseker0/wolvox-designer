@@ -19,7 +19,7 @@ Paket ice aktarilinca rapor "Ozel Raporlar" listesinde cikar ve Wolvox'un KENDI 
 - Grid: Add_ASRXDBGrid(DataSource, Parent, Alanlar, Basliklar, Genislikler) raporun kendi fonksiyonu.
 
 === KURALLAR (2026-12-17) ===
-- Liste: son N gunde satilan her aktif stok, stok basina tek satir. Satis dovizi yoksa KPB_FIYATI / satis gunu kuru
+- Liste: son N gunde SATILAN (satis faturasi 1,3 + satis irsaliyesi 1,4) her aktif stok, stok basina tek satir. Satis dovizi yoksa KPB_FIYATI / satis gunu kuru
   (once FATURA_KUR, sonra DOVIZ_HAREKET). Yeni doviz yalniz yukselir; yeni TL = yeni doviz x DOVIZ.SATIS_FIYATI.
 - Doviz kodu her tabloda SIMGEDIR ('$'): werp H.DOVIZ_BIRIMI=D.DOVIZ_SIMGESI diye eslestirir.
 - KDV_DURUMU 1=Dahil, 0/NULL=Haric; hesabi SATIRIN (FATURAHR) degeri belirler (DmGenelU.GenelFaturaHareketIslemleri).
@@ -41,7 +41,7 @@ FORM = "TF_SqlRaporFormPSF"
 # Wolvox ice aktarirken ayni PAKET_KODU'nu arar, SURUMU'nu karsilastirir ve onayla eskisini silip yenisini yazar
 # (TF_ScriptF.PaketYukle). Kod DEGISMEMELI, yoksa musteride ikinci rapor olusur. Her teslimde SURUMU artir (metin: 1-9).
 PAKET_KODU = "{FDC8FBC9-3BDE-4BBE-B134-85E339915F36}"
-SURUMU = "3"
+SURUMU = "4"
 
 GENEL = r"""
 var
@@ -163,28 +163,40 @@ begin
     'AND H2.TARIHI < DATEADD(DAY, 1, A.GUN)' + alt + '))';
 end;
 
-{ Son N günün satış satırları. DC = ürünün ana dövizi (simge), DBLK = karttaki döviz fiyatı satırı. }
-function SatirSql(fn: Integer; esik, yarin: string): string;
+{ Son N günün satış satırları: satış faturaları (1,3) ve satış irsaliyeleri (1,4).
+  İrsaliye satırlarında HRK ve FTK eksi işaretlidir; kaynak böyle ayrılır, BLKODU'lar çakışmaz.
+  Faturalanan irsaliye iki kez gelir ama en yüksek fiyat alındığı için sonuç değişmez.
+  DC = ürünün ana dövizi (simge), DBLK = karttaki döviz fiyatı satırı. }
+function SatirTekSql(fn: Integer; esik, yarin, bas, hr, bag, durum, isaret: string): string;
 var kart: string;
 begin
   kart := 'WHERE X.BLSTKODU = S.BLKODU AND X.ALIS_SATIS = 2 AND X.KPB_MI <> 1 AND X.FIYAT_NO = ' + IntToStr(fn) + ' AND X.HESAP <> ''''';
-  Result := 'SELECT FH.BLKODU HRK, S.BLKODU BLS, F.BLKODU FTK, CAST(F.TARIHI AS DATE) GUN, D.BLKODU DBLK, ' +
+  Result := 'SELECT ' + isaret + 'FH.BLKODU HRK, S.BLKODU BLS, ' + isaret + 'F.BLKODU FTK, CAST(F.TARIHI AS DATE) GUN, D.BLKODU DBLK, ' +
     'COALESCE(D.HESAP, NULLIF(S.DOVIZ_BIRIMI, '''')) DC, COALESCE(Z.DOVIZ_SIMGESI, ''-'') KDC, FH.DOVIZ_BIRIMI HD, COALESCE(FH.KPB_FIYATI, 0) KPB, COALESCE(FH.DVZ_FIYATI, 0) DVZ, ' +
     'COALESCE(FH.KDV_DURUMU, F.KDV_DURUMU, 0) KDVD, COALESCE(FH.KDV_ORANI, 0) KDVO ' +
-    'FROM FATURA F JOIN FATURAHR FH ON FH.BLFTKODU = F.BLKODU JOIN STOK S ON S.BLKODU = FH.BLSTKODU ' +
+    'FROM ' + bas + ' F JOIN ' + hr + ' FH ON FH.' + bag + ' = F.BLKODU JOIN STOK S ON S.BLKODU = FH.BLSTKODU ' +
     'LEFT JOIN STOK_FIYAT D ON D.BLSTKODU = S.BLKODU AND D.ALIS_SATIS = 2 AND D.KPB_MI <> 1 AND D.FIYAT_NO = ' + IntToStr(fn) + ' AND D.HESAP <> '''' ' +
     'LEFT JOIN DOVIZ Z ON Z.DOVIZ_SIMGESI = COALESCE(D.HESAP, NULLIF(S.DOVIZ_BIRIMI, '''')) ' +
-    'WHERE F.FATURA_DURUMU IN (1,3) AND COALESCE(F.SILINDI,0) = 0 AND COALESCE(F.IPTAL,0) = 0 ' +
+    'WHERE ' + durum + ' AND COALESCE(F.SILINDI,0) = 0 AND COALESCE(F.IPTAL,0) = 0 ' +
     'AND F.TARIHI >= ' + esik + ' AND F.TARIHI < ' + yarin + ' AND S.AKTIF = 1 ' +
     'AND (D.BLKODU IS NULL OR D.BLKODU = COALESCE((SELECT MIN(X.BLKODU + 0) FROM STOK_FIYAT X ' + kart + ' AND X.HESAP = S.DOVIZ_BIRIMI), ' +
     '(SELECT MIN(X.BLKODU + 0) FROM STOK_FIYAT X ' + kart + ')))';
 end;
 
-{ Satış günü + döviz başına en son kur. Satır satır aramak, kur girişi seyrekse dakikalar sürüyordu. }
+function SatirSql(fn: Integer; esik, yarin: string): string;
+begin
+  Result := SatirTekSql(fn, esik, yarin, 'FATURA', 'FATURAHR', 'BLFTKODU', 'F.FATURA_DURUMU IN (1,3)', '') +
+    ' UNION ALL ' +
+    SatirTekSql(fn, esik, yarin, 'IRSALIYE', 'IRSALIYEHR', 'BLIRKODU', 'F.IRSALIYE_DURUMU IN (1,4)', '-');
+end;
+
+{ Satış günü + döviz başına en son kur. Satır satır aramak, kur girişi seyrekse dakikalar sürüyordu.
+  Günler fatura ve irsaliye tarihlerinden gelir; yalnız irsaliye kesilen gün de kur alır. }
 function GunKurSql(esik, yarin: string): string;
 begin
   Result := 'SELECT V.GUN, V.DC, MAX(V.HKUR) HKUR FROM (SELECT A.GUN, A.DC, CASE WHEN A.DC <> ''-'' THEN COALESCE(' + KurSql(7) + ', ' + KurSql(60) + ', ' + KurSql(400) + ', ' + KurSql(0) + ') END HKUR ' +
-    'FROM (SELECT G.GUN, H.DC FROM (SELECT DISTINCT CAST(F.TARIHI AS DATE) GUN FROM FATURA F WHERE F.TARIHI >= ' + esik + ' AND F.TARIHI < ' + yarin + ') G ' +
+    'FROM (SELECT G.GUN, H.DC FROM (SELECT CAST(F.TARIHI AS DATE) GUN FROM FATURA F WHERE F.TARIHI >= ' + esik + ' AND F.TARIHI < ' + yarin +
+    ' UNION SELECT CAST(I.TARIHI AS DATE) GUN FROM IRSALIYE I WHERE I.TARIHI >= ' + esik + ' AND I.TARIHI < ' + yarin + ') G ' +
     'CROSS JOIN (SELECT DV.DOVIZ_SIMGESI DC FROM DOVIZ DV UNION SELECT COALESCE(MIN(''-''), ''-'') DC FROM DOVIZ DV) H) A) V GROUP BY V.GUN, V.DC';
 end;
 
@@ -196,7 +208,8 @@ begin
     'MAX(B.KDVD) KDVD, MAX(B.KDVO) KDVO, MAX(B.YOL) YOL, MAX(B.KUR) KUR FROM (' +
     'SELECT A.HRK, A.BLS, A.DBLK, A.DC, A.GUN, A.KPB, A.DVZ, A.KDVD, A.KDVO, ' +
     'CASE WHEN A.KPB <= 0 THEN 0 WHEN A.DVZ > 0 AND A.HD = A.DC THEN 1 WHEN A.DVZ > 0 AND A.HD <> A.DC THEN 3 ELSE 2 END YOL, ' +
-    'COALESCE((SELECT MAX(K.DOVIZ_SATIS) FROM FATURA_KUR K WHERE K.BLFTKODU = A.FTK AND K.DOVIZ_BIRIMI = A.DC AND K.DOVIZ_SATIS > 0), DK.HKUR) KUR ' +
+    'COALESCE(CASE WHEN A.FTK > 0 THEN (SELECT MAX(K.DOVIZ_SATIS) FROM FATURA_KUR K WHERE K.BLFTKODU = A.FTK AND K.DOVIZ_BIRIMI = A.DC AND K.DOVIZ_SATIS > 0) ' +
+    'ELSE (SELECT MAX(K.DOVIZ_SATIS) FROM IRSALIYE_KUR K WHERE K.BLIRKODU = 0 - A.FTK AND K.DOVIZ_BIRIMI = A.DC AND K.DOVIZ_SATIS > 0) END, DK.HKUR) KUR ' +
     'FROM (' + satir + ') A JOIN (' + gunkur + ') DK ON DK.GUN = A.GUN AND DK.DC = A.KDC) B GROUP BY B.HRK';
 end;
 
