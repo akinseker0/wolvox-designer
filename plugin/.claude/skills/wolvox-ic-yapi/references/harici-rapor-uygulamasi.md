@@ -25,9 +25,13 @@ Wolvox'un **veritabanına doğrudan bağlanan**, Wolvox'a hiç dokunmayan **bağ
   `EXTRACT(MONTH FROM x)` (FB) vs `MONTH(x)` (MSSQL) — lehçeye göre üret.
 - **Yıl-bazlı DB:** Wolvox her yılı AYRI veritabanında tutar (`...\Database_FB\<SIRKET>\<YIL>\WOLVOX.FDB`).
   "Geçen yıl" karşılaştırması için önceki yılın DB'sine ayrıca bağlan (FB: yoldaki yılı −1; MSSQL: ayrı connstr).
-- **Otomatik tespit (örneklerdeki desen):** `find_wolvox_root` (C:..Z: `\AKINSOFT\Wolvox9`) → `SIRKET.FDB`'den
+- **Otomatik tespit:** `find_wolvox_root` (C:..Z: `\AKINSOFT\Wolvox9`) → `SIRKET.FDB`'den
   `SELECT ... FROM SIRKET WHERE AKTIF=1` → şirket seç → `SIRKET_YIL`'den en güncel yıl → gerçek `WOLVOX.FDB`
   yolu (`VERIYOLU` sunucuysa onu kullan). Bulamazsa manuel ayar (yerel dosya / sunucu IP+port) diyaloğu.
+- **IP SORMADAN otomatik bağlan (müşteriye exe atma deseni):** Wolvox'un kendi `SettingSR_<host>.ini`'sini
+  okuyup **aynı sunucuya** bağlan — önce UZAK (VPN), sonra YEREL. Firebird portu **3050** (ini'deki 3055 değil),
+  çok şirkette `VARSAYILAN_SIRKET_BLKODU` ile sessiz seçim, ekranda VPN uyarıları.
+  **Tam yöntem + fonksiyon sözleşmeleri:** `references/notlar/wolvox-otomatik-baglanti.md`.
 
 ## Veri kaynağı = Wolvox'un KENDİ sorguları
 Raporun SQL'ini uydurma; Wolvox'un ilgili formunun sorgusunu temel al:

@@ -21,3 +21,9 @@ aktivite/fırsat/randevu kayıtları `CRM_*` tablolarında. Caller ID ile gelen 
 ## Pratik
 "Müşteri aktivite/fırsat takibi" → `K_AktiviteU`/`K_FirsatU`; "riskli cari uyarısı" → `karaListeLimitMesaj`;
 "proje/kampanya satış toplamı" → `ProjeSatisBelgeFaturaToplam`.
+
+## Salt-okunur satış/müşteri-ürün analizi (SQL)
+CRM'in müşteri/ürün analiz **raporlarını** (karlılık, en çok satılan, çapraz satış, bölge,
+pazarlamacı, müşteri↔ürün) FATURAHR×FATURA×STOK×CARI join'iyle salt-okunur üretme bilgisi
+(join, alan haritası, FATURA_TIPI süzgeci, maliyet taşınabilirliği) ayrı belgede:
+`../../notlar/crm-satis-analiz-sorgulari.md`.

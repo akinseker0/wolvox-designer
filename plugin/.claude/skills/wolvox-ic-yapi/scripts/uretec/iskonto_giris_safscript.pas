@@ -17,8 +17,8 @@
   Urun grubu "(Tum Urunler)" secilirse DUZ (flat) tanim: STOK_GRUBU=0, oran
   master'da; detay yok. Aksi halde grup bazli: STOK_GRUBU=1, oran detayda.
 
-  KURULUM: tamamini Saf Script tasarimcisinda "Full Script"e yapistir ->
-  Hazirla (Ctrl+F9) -> Kaydet.
+  KURULUM: iskonto_giris_ozelrapor.asspack'i ice aktar (bu dosyadan
+  iskonto_giris_ozelraporgen.py uretir; burasi degisince yeniden calistir).
   =========================================================================== }
 
 var
@@ -167,6 +167,10 @@ end;
 procedure TanimEkleClick(Sender: TObject);
 var cg, sg, isk: string; masBL, detBL: Integer;
 begin
+  { YETKI KAPISI: iskonto kisitlama tanimi yetkisi olmayan kullanici tanim YAPAMAZ (uretimdeki
+    "butonun kodunda YetkiKontrol" deseni). Native dugum WO_STS_YNT_TNM_DGR_TNM_ISK_KST_TNM. }
+  if not YetkiKontrol('WO_STS_YNT_TNM_DGR_TNM_ISK_KST_TNM', True) then
+  begin ShowMessage('Iskonto tanimlama yetkiniz yok. Yoneticinizle gorusun.'); Exit; end;
   cg := tCari.Text; if cg = '(Tum Cariler)' then cg := '';
   sg := tStok.Text; if sg = '(Tum Urunler)' then sg := '';
   isk := Num(tIsk.Text);
@@ -199,6 +203,8 @@ end;
 procedure TanimSilClick(Sender: TObject);
 var tag, bl, mbl: string;
 begin
+  if not YetkiKontrol('WO_STS_YNT_TNM_DGR_TNM_ISK_KST_TNM', True) then
+  begin ShowMessage('Iskonto tanimlama yetkiniz yok. Yoneticinizle gorusun.'); Exit; end;
   if tList.ItemIndex < 0 then begin ShowMessage('Silmek icin listeden bir satir secin.'); Exit; end;
   tag := tListBL[tList.ItemIndex];
   bl := Copy(tag, 3, Length(tag));
@@ -225,6 +231,8 @@ end;
 procedure KisitEkleClick(Sender: TObject);
 var cg, sg, oran, persAd, persBLs, wpers: string; masBL, detBL, yont: Integer;
 begin
+  if not YetkiKontrol('WO_STS_YNT_TNM_DGR_TNM_ISK_KST_TNM', True) then
+  begin ShowMessage('Iskonto kisitlama yetkiniz yok. Yoneticinizle gorusun.'); Exit; end;
   persAd := kPers.Text;
   if persAd = '(Tum Satiscilar)' then begin persAd := ''; persBLs := 'NULL'; end
   else begin persBLs := gPersBL.Values[persAd]; if persBLs = '' then persBLs := 'NULL'; end;
@@ -282,6 +290,8 @@ end;
 procedure KisitSilClick(Sender: TObject);
 var tag, bl, mbl: string;
 begin
+  if not YetkiKontrol('WO_STS_YNT_TNM_DGR_TNM_ISK_KST_TNM', True) then
+  begin ShowMessage('Iskonto kisitlama yetkiniz yok. Yoneticinizle gorusun.'); Exit; end;
   if kList.ItemIndex < 0 then begin ShowMessage('Silmek icin listeden bir satir secin.'); Exit; end;
   tag := kListBL[kList.ItemIndex];
   bl := Copy(tag, 3, Length(tag));
