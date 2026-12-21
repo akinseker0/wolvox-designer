@@ -7,6 +7,8 @@ import { companyInfo, quoteInclude, quoteParty, totals } from "./quoteData";
 import { renderPdf, money, logoBuffer, type PdfSpec } from "./pdf";
 import { docBanks } from "./bank";
 import { invoiceView, type InvoiceLike } from "./invoiceView";
+import { invoiceLookFull } from "./bank";
+import { FONT_SCALE, LOGO_BOX } from "./invoiceDesign";
 import type { InvoiceLookFull } from "./invoiceDesign";
 import { COST_TYPE, PRIORITY, REQUEST_TYPE, costTotals } from "./service-core";
 import { addressLine } from "@/components/address";
@@ -105,10 +107,12 @@ export async function orderPdf(id: string): Promise<{ buf: Buffer; no: string } 
   return { buf: await renderPdf(spec), no: o.docNo };
 }
 
-/** [MÜŞTERİ 9a.4] İrsaliye çıktısı (sevk irsaliyesi). Resmi e-İrsaliye değildir; resmi belge entegratörden gelir. */
+/** [MÜŞTERİ 9a.4] İrsaliye çıktısı (sevk irsaliyesi). Görünüm (şablon, renk, logo, yazı boyutu) Ayarlar > Fatura tasarımı'ndan.
+ *  Resmi e-İrsaliye değildir; resmi belge entegratörden gelir ("e-İrsaliye PDF"). e-İrsaliye kesildiyse no ve ETTN yazılır. */
 export async function waybillPdf(id: string): Promise<{ buf: Buffer; no: string } | null> {
   const w = await db.waybill.findUnique({ where: { id }, include: { lines: { orderBy: { sort: "asc" } }, customer: true, warehouse: { select: { name: true } }, toWarehouse: { select: { name: true } }, salesOrder: { select: { docNo: true } } } });
   if (!w) return null;
+  const look = await invoiceLookFull();
   const TITLE: Record<string, string> = { SATIS: "SEVK İRSALİYESİ", ALIS: "ALIŞ İRSALİYESİ", SATIS_IADE: "İADE İRSALİYESİ (GELEN)", ALIS_IADE: "İADE İRSALİYESİ", TRANSFER: "DEPOLAR ARASI SEVK İRSALİYESİ" };
   const METHOD: Record<string, string> = { KENDI_ARAC: "Kendi aracımız", KARGO: "Kargo", NAKLIYECI: "Nakliyeci", MUSTERI: "Müşteri teslim aldı" };
   const c = w.customer;
@@ -116,13 +120,22 @@ export async function waybillPdf(id: string): Promise<{ buf: Buffer; no: string 
     w.deliveryMethod ? METHOD[w.deliveryMethod] ?? w.deliveryMethod : "",
     w.plate ? `Plaka: ${w.plate}${w.trailerPlate ? ` / dorse ${w.trailerPlate}` : ""}` : "",
     w.driverName ? `Sürücü: ${w.driverName}${w.driverPhone ? ` (${showPhone(w.driverPhone)})` : ""}` : "",
+    w.carrierName ? `Taşıyıcı: ${w.carrierName}${w.carrierTaxNo ? ` (VKN ${w.carrierTaxNo})` : ""}` : "",
     w.cargoCompany ? `Kargo: ${w.cargoCompany}${w.cargoTrackNo ? `, takip no ${w.cargoTrackNo}` : ""}` : "",
   ].filter(Boolean).join(" · ");
+  // Resmi başlık ve GİB numarası yalnız entegratöre ulaşmışsa; deneme kaydı ayrıca işaretlenir.
+  const einv = w.einvNo && (w.einvStatus === "GONDERILDI" || w.einvStatus === "DENEME") ? w.einvStatus : null;
+  const co = await companyBlock();
   const spec: PdfSpec = {
-    title: TITLE[w.type] ?? "İRSALİYE",
-    banner: w.cancelledAt ? "İPTAL EDİLDİ" : null,
-    company: await companyBlock(),
-    meta: [["İrsaliye no", w.docNo], ["Düzenleme tarihi", day(w.date)], ...(w.shipDate ? [["Sevk tarihi", day(w.shipDate)] as [string, string]] : []), ...(w.salesOrder ? [["Sipariş no", w.salesOrder.docNo] as [string, string]] : []), ...(w.supplierDocNo ? [["Tedarikçi irsaliye no", w.supplierDocNo] as [string, string]] : [])],
+    title: einv && einv !== "DENEME" ? "e-İRSALİYE" : TITLE[w.type] ?? "İRSALİYE",
+    banner: w.cancelledAt ? "İPTAL EDİLDİ" : einv === "DENEME" || (einv && w.einvEnv === "TEST") ? "e-İRSALİYE DENEME · RESMİ DEĞİL" : w.einvStatus === "BEKLIYOR" || w.einvStatus === "HATA" ? "e-İRSALİYE GÖNDERİLMEDİ" : null,
+    company: { ...co, logo: look.logo === "yok" ? null : co.logo },
+    meta: [
+      ...(einv ? [["e-İrsaliye no", w.einvNo!] as [string, string]] : []),
+      ["İrsaliye no", w.docNo], ["Düzenleme tarihi", day(w.einvSentAt ?? w.date)], ...(w.shipDate ? [["Sevk tarihi", day(w.shipDate)] as [string, string]] : []),
+      ...(w.salesOrder ? [["Sipariş no", w.salesOrder.docNo] as [string, string]] : []), ...(w.supplierDocNo ? [["Tedarikçi irsaliye no", w.supplierDocNo] as [string, string]] : []),
+      ...(einv && w.einvUuid ? [["ETTN", w.einvUuid] as [string, string]] : []),
+    ],
     toLabel: c ? "Sayın" : "Depo",
     to: c
       ? { name: c.name, lines: [w.shipAddress ? `Sevk adresi: ${w.shipAddress}` : "", showPhone(c.phone), [c.taxOffice, c.taxNumber ?? c.nationalId].filter(Boolean).length ? `Vergi dairesi / no: ${[c.taxOffice, c.taxNumber ?? c.nationalId].filter(Boolean).join(" / ")}` : ""].filter(Boolean) }
@@ -134,8 +147,9 @@ export async function waybillPdf(id: string): Promise<{ buf: Buffer; no: string 
     notes: w.note,
     sections: ship ? [{ label: "Sevk bilgisi", text: ship }] : [],
     signatures: ["Teslim eden", "Teslim alan"],
+    accent: look.accent, template: look.template, scale: FONT_SCALE[look.size], logoPos: look.logo === "sag" ? "sag" : "sol", logoBox: LOGO_BOX[look.logoSize],
   };
-  return { buf: await renderPdf(spec), no: w.docNo };
+  return { buf: await renderPdf(spec), no: w.einvNo && einv !== "DENEME" ? w.einvNo : w.docNo };
 }
 
 /** [MÜŞTERİ 10b.18] Servis formu PDF'i: WhatsApp ile paylaşılan süreli bağlantı ve indirme için.

@@ -117,6 +117,16 @@ export interface EInvoiceProvider {
   listIncoming(from: Date, to: Date): Promise<IncomingDoc[]>;
 }
 
+/** e-İrsaliye işlemleri (BirFatura ve EDM). EDM'de e-İrsaliye ayrı bir SOAP servisidir (EIrsaliyeEDM.svc). */
+export interface DespatchProvider {
+  readonly key: ProviderKey;
+  /** Alıcı e-İrsaliye kayıtlı kullanıcısı mı? e-İrsaliye posta kutusu (PK) etiketleri. */
+  lookupDespatchUser(vknTckn: string): Promise<{ isUser: boolean; aliases: string[]; title: string | null }>;
+  sendDespatch(d: import("./despatch").OutDespatch): Promise<SendResult>;
+  despatchStatus(uuid: string): Promise<StatusResult>;
+  downloadDespatch(uuid: string, format: "pdf" | "xml"): Promise<FileResult>;
+}
+
 /** Sağlayıcıya giden istek. manager.ts bunu lib/net.ts ile kurar (zaman aşımı, yerel ağ engeli, sahte sunucu yönlendirmesi). */
 export type Http = (url: string, init: { method: "GET" | "POST"; headers?: Record<string, string>; body?: string; timeoutMs?: number }) => Promise<{ status: number; bytes: Buffer; text: string }>;
 

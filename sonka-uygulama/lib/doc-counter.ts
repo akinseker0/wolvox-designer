@@ -16,6 +16,7 @@ export const DOC_TYPES = {
   CEK_SENET_BORDRO: "Çek / senet bordrosu",
   EFATURA_NO: "e-Fatura numarası (GİB, EDM ile canlı gönderimde)",
   EARSIV_NO: "e-Arşiv numarası (GİB, EDM ile canlı gönderimde)",
+  EIRSALIYE_NO: "e-İrsaliye numarası (GİB, EDM ile canlı gönderimde)",
   STOK_SAYIM: "Stok sayım fişi",
   SATIS_SIPARIS: "Satış siparişi",
   SATIS_IRSALIYE: "Satış irsaliyesi",
@@ -61,6 +62,7 @@ export const DEFAULT_COUNTERS: { code: string; docType: DocType; name: string; p
   { code: "HK", docType: "PROJE_HAKEDIS", name: "Proje hakedişi", prefix: "HK", digits: 5 },
   { code: "EFT", docType: "EFATURA_NO", name: "e-Fatura (GİB) numarası", prefix: "EFT", digits: 9, yearly: true },
   { code: "ARS", docType: "EARSIV_NO", name: "e-Arşiv (GİB) numarası", prefix: "ARS", digits: 9, yearly: true },
+  { code: "IRS", docType: "EIRSALIYE_NO", name: "e-İrsaliye (GİB) numarası", prefix: "IRS", digits: 9, yearly: true },
 ];
 
 export async function ensureCounters(tx: Client) {

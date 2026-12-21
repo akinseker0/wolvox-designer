@@ -114,6 +114,9 @@ Test için açılan kayıtlar iş bitince silinir.
   bilgileri kullanıcıda; canlı servise istek yalnız kullanıcı ayarları girip "Bağlantıyı test et" ya da "Faturayı kes" dediğinde
   gider. Testler yalnız sahte yanıtla (`npx tsx scripts/efatura-test.ts`). Alanlar kadir ERP'siyle karşılaştırıldı; kalan
   doğrulanmamış noktalar `sonka-uygulama/DURUM.md` Fatura bölümünde.
+- **e-İrsaliye:** aynı bağlantı ayarında (`EFATURA`, "e-İrsaliye" alanları). `lib/einvoice/despatch.ts` (UBL DespatchAdvice),
+  `despatchManager.ts`; EDM'de ayrı servis (`EIrsaliyeEDM.svc`, Wolvox'taki EIrsaliyeServis_EDM). Yetki `waybills.edespatch`.
+  Testler yalnız sahte yanıtla (`npx tsx scripts/eirsaliye-test.ts`); doğrulanmamış noktalar DURUM.md "e-İrsaliye" bölümünde.
 - Gerçek SMS, santral, ödeme ve e-posta anahtarları kullanıcıda; kodda örnek veya sahte anahtar yok.
 - "Sisteme sor" yapay zeka yardımcısı kullanıcı isteğiyle kaldırıldı (2026-12-15); geri eklenmez.
 - Ağ kısıtı olan ortamlarda TCMB adresi engelli olabilir; başka kaynak aranmaz.
