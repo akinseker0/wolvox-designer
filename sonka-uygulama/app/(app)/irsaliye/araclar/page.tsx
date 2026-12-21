@@ -25,6 +25,7 @@ export default async function Araclar({ searchParams }: { searchParams: Promise<
           <F label="Araç adı"><input name="name" maxLength={80} defaultValue={ed?.name ?? ""} placeholder="Ör. Beyaz kamyonet" /></F>
           <F label="Sürücü"><input name="driverName" maxLength={120} defaultValue={ed?.driverName ?? ""} /></F>
           <F label="Sürücü telefonu"><input name="driverPhone" maxLength={30} inputMode="tel" defaultValue={ed?.driverPhone ?? ""} /></F>
+          <F label="Sürücü TC kimlik no (e-İrsaliye)"><input name="driverTckn" maxLength={11} inputMode="numeric" pattern="\d{11}" defaultValue={ed?.driverTckn ?? ""} /></F>
           <F label="Durum"><select name="isActive" defaultValue={ed && !ed.isActive ? "off" : "on"}><option value="on">Kullanımda</option><option value="off">Pasif</option></select></F>
           <F label="Not" wide><input name="note" maxLength={500} defaultValue={ed?.note ?? ""} /></F>
           <div className="wide"><Submit className="primary">{ed ? "Kaydet" : "Ekle"}</Submit>{ed ? <> <Link className="btn" href="/irsaliye/araclar">Vazgeç</Link></> : null}</div>

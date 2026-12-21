@@ -12,7 +12,12 @@ import { takeDocNo } from "@/lib/doc-counter";
 import { bumpOrderLines } from "@/lib/order";
 import { parseCodes, moveSerials, serialBalances } from "@/lib/stockExtra";
 import { saveUpload, removeUpload } from "@/lib/upload";
-import { einvState } from "@/lib/einvoice/manager";
+import { randomUUID } from "node:crypto";
+import { PROVIDER_TO } from "@/lib/einvoice/manager";
+import { despatchState, despatchProvider, resolveDespatchAlias, despatchCheck, deliverDespatch, archiveDespatch } from "@/lib/einvoice/despatchManager";
+import { tcknValid } from "@/lib/einvoice/despatch";
+import { EInvoiceError, safeMsg } from "@/lib/einvoice/types";
+import { thisYear } from "@/lib/doc-counter";
 import { CURRENCIES } from "@/lib/fx";
 import { logSend } from "@/lib/docSend";
 import { WAYBILL_COUNTER, WAYBILL_STOCK, WAYBILL_TYPE, DELIVERY_METHOD, isWaybillType, orderToWaybillLines, projectToWaybillLines, type WaybillType } from "@/lib/waybill";
@@ -39,10 +44,15 @@ async function shipping(fd: FormData) {
   const method = str(fd, "deliveryMethod");
   if (method && !(method in DELIVERY_METHOD)) throw new UserError("Teslimat türünü seçin");
   const driverPhone = opt(fd, "driverPhone", 30) ?? v?.driverPhone ?? null;
+  const driverTckn = (opt(fd, "driverTckn", 20) ?? v?.driverTckn ?? "").replace(/\D/g, "") || null;
+  if (driverTckn && !tcknValid(driverTckn)) throw new UserError("Sürücü TC kimlik no geçersiz");
+  const carrierTaxNo = (opt(fd, "carrierTaxNo", 20) ?? "").replace(/\D/g, "") || null;
+  if (carrierTaxNo && carrierTaxNo.length !== 10 && !tcknValid(carrierTaxNo)) throw new UserError("Taşıyıcı firmanın vergi no'su 10 hane (şahıs firmasında 11 haneli TC kimlik no) olmalı");
   return {
     deliveryMethod: method || null, vehicleId: v?.id ?? null,
     plate: (opt(fd, "plate", 20) ?? v?.plate ?? null)?.toLocaleUpperCase("tr-TR") ?? null, trailerPlate: (opt(fd, "trailerPlate", 20) ?? v?.trailerPlate ?? null)?.toLocaleUpperCase("tr-TR") ?? null,
     driverName: opt(fd, "driverName", 120) ?? v?.driverName ?? null, driverPhone: driverPhone ? normPhone(driverPhone) ?? driverPhone : null,
+    driverTckn, carrierTaxNo, carrierName: opt(fd, "carrierName", 200),
     cargoCompany: opt(fd, "cargoCompany", 80), cargoTrackNo: opt(fd, "cargoTrackNo", 80),
     shipDate: parseDate(str(fd, "shipDate")) ?? null, shipAddress: opt(fd, "shipAddress", 500), note: opt(fd, "note", 2000),
   };
@@ -179,6 +189,7 @@ export async function updateWaybillShipping(fd: FormData) {
   const me = await requirePerm("waybills.manage");
   const w = await db.waybill.findUnique({ where: { id: str(fd, "id") } });
   if (!w || w.cancelledAt) return fail("İrsaliye bulunamadı ya da iptal edilmiş");
+  if (w.einvStatus === "GONDERILDI") return fail("e-İrsaliye olarak gönderildi; sevk bilgisi resmi belgede değişmez");
   await attempt(async () => {
     const ship = await shipping(fd);
     if (ship.shipDate && ship.shipDate < new Date(w.date.getTime() - 86400000)) throw new UserError("Sevk tarihi irsaliye tarihinden önce olamaz");
@@ -246,6 +257,13 @@ export async function cancelWaybill(fd: FormData) {
   if (!reason) return fail("İptal nedenini yazın");
   if (w.lines.some((l) => n(l.invoicedQty) > 0)) return fail("Bu irsaliyeden fatura kesilmiş; önce faturayı iptal edin");
   if (w.einvStatus === "GONDERILDI") return fail("e-İrsaliye olarak gönderilmiş; önce entegratör portalından iptal edin");
+  if (w.einvStatus === "BEKLIYOR") return fail("e-İrsaliye gönderimi sürüyor; önce \"Durum sor\" ile sonucunu öğrenin");
+  // HATA: yanıt kaybolmuş ama belge entegratöre ulaşmış olabilir; entegratör bilmiyor ya da reddettiyse iptal edilir.
+  if (w.einvStatus === "HATA" && w.einvUuid && w.einvProvider && w.einvProvider !== "SIMULASYON") {
+    const q = await despatchProvider({ provider: w.einvProvider as "BIRFATURA" | "EDM", testMode: w.einvEnv !== "LIVE" }).then((p) => p.despatchStatus(w.einvUuid!)).catch(() => null);
+    if (!q) return fail("Entegratöre e-İrsaliyenin durumu sorulamadı; belge ulaşmış olabileceği için iptal edilmedi. Biraz sonra yeniden deneyin.");
+    if (q.state !== "UNKNOWN" && q.state !== "FAIL") return fail("e-İrsaliye entegratöre ulaşmış; önce \"Durum sor\" ile güncelleyin ve entegratör portalından iptal edin");
+  }
   const moves = await db.stockMovement.findMany({ where: { refType: "Waybill", refId: w.id } });
   const sm = await db.stockSerialMove.findMany({ where: { movementId: { in: moves.map((m) => m.id) } } });
   if (sm.length) {
@@ -276,23 +294,125 @@ export async function cancelWaybill(fd: FormData) {
   return done("İrsaliye iptal edildi; stok geri alındı", `/irsaliye/${w.id}`);
 }
 
-/** e-İrsaliye: canlı gönderim bağlanmadı (entegratör uçları doğrulanmadı). Deneme modunda (PASİF) resmi olmayan numara verir. */
+// ───────── e-İrsaliye ─────────
+// Wolvox'taki gibi: irsaliye kesildikten sonra "e-İrsaliye gönder". Kesim "Deneme" ise Sonka içi deneme kaydı (TST numarası, resmi değil);
+// "Entegratöre gönder" ise alıcının e-İrsaliye posta kutusu sorulur, numara ve ETTN verilir, UBL entegratöre gider. Gönderim hatası irsaliyeyi
+// geri almaz; "Yeniden gönder" aynı ETTN ile dener. Satış ve alış iade irsaliyesi gönderilir (gelen mal için e-İrsaliyeyi gönderen düzenler).
+
+const plainErr = (e: unknown) => (e instanceof EInvoiceError || e instanceof UserError ? e.message : "Entegratörle bağlantıda beklenmeyen bir hata oldu");
+
+/** Deneme / test numarası: önek + yıl + 9 hane (GİB biçiminde, resmi değil). İşlem içinde kilitle alınır ki aynı anda iki irsaliye
+ *  aynı numarayı almasın. */
+async function despatchTestNo(tx: Tx, prefix: string) {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('sonka-eirsaliye-test-no'))`;
+  const year = thisYear();
+  const last = await tx.waybill.findFirst({ where: { einvNo: { startsWith: `${prefix}${year}` } }, orderBy: { einvNo: "desc" }, select: { einvNo: true } });
+  const next = (Number(last?.einvNo?.slice(prefix.length + 4)) || 0) + 1;
+  return `${prefix}${year}${String(next).padStart(9, "0")}`;
+}
+
 export async function sendEDespatch(fd: FormData) {
-  const me = await requirePerm("waybills.manage");
+  const me = await requirePerm("waybills.edespatch");
+  const w = await db.waybill.findUnique({ where: { id: str(fd, "id") }, include: { lines: { orderBy: { sort: "asc" } } } });
+  if (!w || w.cancelledAt) return fail("İrsaliye bulunamadı ya da iptal edilmiş");
+  if (w.type !== "SATIS" && w.type !== "ALIS_IADE") return fail("Yalnız satış ve alış iade irsaliyesi e-İrsaliye olarak gönderilir");
+  // RED: entegratör / GİB reddetti; yeni ETTN ve numarayla yeniden düzenlenebilir.
+  if (w.einvStatus && w.einvStatus !== "DENEME" && w.einvStatus !== "RED") return fail("Bu irsaliye için e-İrsaliye kaydı zaten var");
+  const st = await despatchState();
+  if (!st.enabled) return fail("e-İrsaliye kapalı (Ayarlar > Entegrasyonlar > e-Fatura / e-Arşiv)");
+  const where = `/irsaliye/${w.id}`;
+  const manualAlias = opt(fd, "alias", 200);
+  if (manualAlias && !/^urn:mail:[^\s<>"']+@[^\s<>"']+$/i.test(manualAlias)) return fail("Posta kutusu etiketi urn:mail:...@... biçiminde olmalı", where);
+  const probs = await despatchCheck(w);
+  if (probs.length) return fail(probs.join(" · "), where);
+
+  if (st.mode !== "AKTIF") {
+    if (w.einvStatus === "DENEME") return fail("Bu irsaliye için deneme kaydı zaten var", where);
+    const no = await db.$transaction(async (tx) => {
+      const x = await despatchTestNo(tx, "TST");
+      const c = await tx.waybill.updateMany({ where: { id: w.id, OR: [{ einvStatus: null }, { einvStatus: "RED" }] }, data: { einvStatus: "DENEME", einvProvider: "SIMULASYON", einvEnv: "TEST", einvNo: x, einvUuid: randomUUID(), einvSentAt: new Date(), einvError: null, einvAlias: manualAlias, einvGibStatus: null, einvArchived: false } });
+      return c.count ? x : null;
+    });
+    if (!no) return fail("Bu irsaliye için e-İrsaliye kaydı zaten var", where);
+    await audit(me, "UPDATE", "Waybill", { entityId: w.id, label: `İrsaliye ${w.docNo} e-İrsaliye deneme · ${no}`, customerId: w.customerId });
+    return done(`e-İrsaliye deneme kaydı: ${no} (resmi değil, entegratöre gitmedi)`, where);
+  }
+  // Deneme kaydı olan irsaliye canlıya geçince resmi olarak gönderilebilir (deneme kaydının yerine geçer).
+  const r = await attempt(async () => {
+    const p = await despatchProvider().catch((e) => { throw new UserError(plainErr(e)); });
+    const cust = await db.customer.findUnique({ where: { id: w.customerId ?? "" }, select: { taxNumber: true, nationalId: true } });
+    const vkn = (cust?.taxNumber || cust?.nationalId || "").replace(/\D/g, "");
+    let alias = manualAlias, isUser = true, cached = false;
+    if (!alias) ({ alias, isUser, cached } = await resolveDespatchAlias(p, vkn).catch((e) => { throw new UserError(plainErr(e)); }));
+    // GİB numarası: EDM canlıda Sonka verir (Belge numaraları > e-İrsaliye numarası); EDM testte TST benzeri IRT; BirFatura kendisi verir.
+    let no: string | null = null;
+    const claimed = await db.$transaction(async (tx) => {
+      if (st.provider === "EDM" && st.env === "TEST") no = await despatchTestNo(tx, "IRT");
+      if (st.provider === "EDM" && st.env === "LIVE") {
+        no = await takeDocNo(tx, "EIRSALIYE_NO", { taken: async (x) => !!(await tx.waybill.findFirst({ where: { einvNo: x }, select: { id: true } })) });
+        if (!no || !/^[A-Z0-9]{3}\d{13}$/.test(no)) throw new UserError("e-İrsaliye numara sayacı GİB biçiminde değil (3 harf seri + yıl + 9 hane); Ayarlar > Belge numaraları'ndan düzeltin");
+      }
+      // iki kez basılırsa ikinci kez kayıt açılmasın
+      const c = await tx.waybill.updateMany({ where: { id: w.id, OR: [{ einvStatus: null }, { einvStatus: "DENEME" }, { einvStatus: "RED" }] }, data: { einvStatus: "BEKLIYOR", einvProvider: st.provider, einvEnv: st.env, einvNo: no, einvUuid: randomUUID(), einvSentAt: new Date(), einvAlias: alias, einvError: null, einvGibStatus: null, einvArchived: false } });
+      // başka bir istek önce davrandıysa alınan GİB numarası da geri dönsün (işlem geri alınır)
+      if (!c.count) throw new UserError("Bu irsaliye için e-İrsaliye kaydı zaten var");
+      return c.count;
+    });
+    if (!claimed) throw new UserError("Bu irsaliye için e-İrsaliye kaydı zaten var");
+    const d = await deliverDespatch(w.id);
+    await audit(me, "UPDATE", "Waybill", { entityId: w.id, label: d.ok ? `e-İrsaliye gönderildi · ${d.no ?? ""}` : `e-İrsaliye gönderilemedi · ${safeMsg(d.message, 120)}`, customerId: w.customerId });
+    const note = `${isUser ? "" : " Alıcı e-İrsaliye kullanıcısı değil: belge GİB'e gitti, malla birlikte kâğıt çıktısı verin."}${cached ? " Alıcı sorgusu yapılamadı, önceki sonuç kullanıldı." : ""}`;
+    return d.ok
+      ? { ok: true, msg: `e-İrsaliye ${PROVIDER_TO[st.provider]} gönderildi${d.no ? `: ${d.no}` : ""}${st.env === "TEST" ? " (test ortamı)" : ""}.${note}` }
+      : { ok: false, msg: `e-İrsaliye ${PROVIDER_TO[st.provider]} gönderilemedi: ${d.message.replace(/[.\s]*$/, ".")} "Yeniden gönder" ile deneyin.` };
+  });
+  return r.ok ? done(r.msg, where) : fail(r.msg, where);
+}
+
+/** Gönderilemeyen e-İrsaliyeyi aynı ETTN ile yeniden gönderir (önce entegratöre sorar, gitmişse yeniden yollamaz). */
+export async function resendEDespatch(fd: FormData) {
+  const me = await requirePerm("waybills.edespatch");
   const w = await db.waybill.findUnique({ where: { id: str(fd, "id") } });
   if (!w || w.cancelledAt) return fail("İrsaliye bulunamadı ya da iptal edilmiş");
-  if (w.type === "ALIS" || w.type === "SATIS_IADE") return fail("Gelen mal için e-İrsaliyeyi gönderen taraf düzenler");
-  if (w.einvStatus) return fail("Bu irsaliye için e-İrsaliye kaydı zaten var");
-  const st = await einvState();
-  if (st.mode === "KAPALI") return fail("e-Belge bağlantısı kapalı (Ayarlar > Entegrasyonlar > e-Fatura / e-Arşiv)");
-  if (st.mode === "AKTIF") {
-    await db.waybill.update({ where: { id: w.id }, data: { einvError: "Canlı e-İrsaliye gönderimi henüz bağlanmadı" } });
-    return fail("Canlı e-İrsaliye gönderimi henüz bağlanmadı; irsaliye entegratör portalından düzenlenmeli");
-  }
-  const no = `TST${new Date().getFullYear()}${String(Date.now()).slice(-9)}`;
-  await db.waybill.update({ where: { id: w.id }, data: { einvStatus: "DENEME", einvNo: no, einvUuid: crypto.randomUUID(), einvSentAt: new Date(), einvError: null } });
-  await audit(me, "UPDATE", "Waybill", { entityId: w.id, label: `İrsaliye ${w.docNo} e-İrsaliye deneme · ${no}`, customerId: w.customerId });
-  return done(`e-İrsaliye deneme kaydı: ${no} (resmi değil)`, `/irsaliye/${w.id}`);
+  const where = `/irsaliye/${w.id}`;
+  if (w.einvStatus !== "HATA") return fail(w.einvStatus === "BEKLIYOR" ? "Gönderim sürüyor; birazdan \"Durum sor\" ile bakın" : "Bu irsaliye yeniden gönderilecek durumda değil", where);
+  // iki kez basılırsa ikinci istek göndermesin
+  if (!(await db.waybill.updateMany({ where: { id: w.id, einvStatus: "HATA" }, data: { einvStatus: "BEKLIYOR" } })).count) return fail("Gönderim sürüyor; birazdan \"Durum sor\" ile bakın", where);
+  const d = await deliverDespatch(w.id, { retry: true });
+  await audit(me, "UPDATE", "Waybill", { entityId: w.id, label: d.ok ? `e-İrsaliye yeniden gönderildi · ${d.no ?? ""}` : "e-İrsaliye yeniden gönderilemedi", customerId: w.customerId });
+  return d.ok ? done(`Gönderildi${d.no ? `: ${d.no}` : ""}`, where) : fail(`Gönderilemedi: ${d.message}`, where);
+}
+
+/** Entegratöre e-İrsaliyenin GİB / alıcı durumunu sorar; sonucu irsaliyeye yazar. */
+export async function refreshDespatchStatus(fd: FormData) {
+  await requirePerm("waybills.edespatch");
+  const id = str(fd, "id");
+  const msg = await attempt(async () => {
+    const w = await db.waybill.findUnique({ where: { id } });
+    if (!w?.einvUuid || !w.einvProvider || w.einvProvider === "SIMULASYON") throw new UserError("Bu irsaliye entegratöre gönderilmedi");
+    if (w.cancelledAt) throw new UserError("İrsaliye iptal edilmiş");
+    try {
+      const p = await despatchProvider({ provider: w.einvProvider as "BIRFATURA" | "EDM", testMode: w.einvEnv !== "LIVE" });
+      const q = await p.despatchStatus(w.einvUuid);
+      // Reddedildi / başarısız: yeni ETTN ile yeniden düzenlenebilir ya da irsaliye iptal edilebilir.
+      if (q.state === "FAIL") {
+        await db.waybill.update({ where: { id }, data: { einvStatus: "RED", einvGibStatus: safeMsg(q.text, 200) } });
+        return `Durum: ${q.text || "Başarısız"}. e-İrsaliye reddedildi; düzeltip yeniden gönderebilir ya da irsaliyeyi iptal edebilirsiniz.`;
+      }
+      // Gönderim yarıda kaldıysa (entegratör bilmiyor) yeniden gönderilebilsin.
+      if (q.state === "UNKNOWN" && w.einvStatus === "BEKLIYOR") {
+        await db.waybill.updateMany({ where: { id, einvStatus: "BEKLIYOR" }, data: { einvStatus: "HATA", einvError: "Entegratör belgeyi bulamadı; yeniden gönderin" } });
+        return "Entegratör bu belgeyi bulamadı; \"Yeniden gönder\" ile gönderebilirsiniz.";
+      }
+      const data: { einvGibStatus: string; einvNo?: string; einvStatus?: string; einvError?: null } = { einvGibStatus: safeMsg(q.text, 200) };
+      if (q.invoiceNo && !w.einvNo) data.einvNo = q.invoiceNo;
+      if (w.einvStatus !== "GONDERILDI" && (q.state === "OK" || q.state === "WAIT")) Object.assign(data, { einvStatus: "GONDERILDI", einvError: null });
+      await db.waybill.update({ where: { id }, data });
+      if (q.state === "OK") await archiveDespatch(id);
+      return `Durum: ${q.text || { OK: "Başarılı", WAIT: "İşleniyor", FAIL: "Başarısız", UNKNOWN: "Bilinmiyor" }[q.state]}`;
+    } catch (e) { throw new UserError(`Durum sorulamadı: ${plainErr(e)}`); }
+  });
+  return done(msg, `/irsaliye/${id}`);
 }
 
 // ───────── Araçlar ─────────
@@ -304,7 +424,9 @@ export async function saveVehicle(fd: FormData) {
   const dup = await db.vehicle.findFirst({ where: { plate, ...(id ? { id: { not: id } } : {}) }, select: { id: true } });
   if (dup) return fail(`${plate} plakalı araç zaten kayıtlı`);
   const phone = opt(fd, "driverPhone", 30);
-  const data = { plate, trailerPlate: opt(fd, "trailerPlate", 20)?.toLocaleUpperCase("tr-TR") ?? null, name: opt(fd, "name", 80), driverName: opt(fd, "driverName", 120), driverPhone: phone ? normPhone(phone) ?? phone : null, note: opt(fd, "note", 500), isActive: str(fd, "isActive") !== "off" };
+  const driverTckn = (opt(fd, "driverTckn", 20) ?? "").replace(/\D/g, "") || null;
+  if (driverTckn && !tcknValid(driverTckn)) return fail("Sürücü TC kimlik no geçersiz");
+  const data = { plate, driverTckn, trailerPlate: opt(fd, "trailerPlate", 20)?.toLocaleUpperCase("tr-TR") ?? null, name: opt(fd, "name", 80), driverName: opt(fd, "driverName", 120), driverPhone: phone ? normPhone(phone) ?? phone : null, note: opt(fd, "note", 500), isActive: str(fd, "isActive") !== "off" };
   const v = id ? await db.vehicle.update({ where: { id }, data }) : await db.vehicle.create({ data });
   await audit(me, id ? "UPDATE" : "CREATE", "Vehicle", { entityId: v.id, label: `Araç ${plate}` });
   return done(id ? "Araç kaydedildi" : "Araç eklendi", "/irsaliye/araclar");

@@ -2273,12 +2273,15 @@ model IntegrationSetting {
 
 // GİB e-Fatura mükellef listesi (gece yenilenir) — e-Fatura / e-Arşiv otomatik seçimi
 model GibTaxpayer {
-  vkn        String   @id
-  title      String
-  alias      String?
+  vkn            String   @id
+  title          String
+  alias          String?
   // [KADİR] entegratör sorgusunun önbelleği: false = e-Fatura mükellefi değil (e-Arşiv kesilir). Ağ hatasında bu kayda bakılır.
-  isTaxpayer Boolean  @default(true)
-  updatedAt  DateTime @updatedAt
+  isTaxpayer     Boolean  @default(true)
+  // e-İrsaliye kayıtlı kullanıcısı mı (ayrı GİB listesi). null: sorgulanmadı.
+  despatchAlias  String?
+  isDespatchUser Boolean?
+  updatedAt      DateTime @updatedAt
 }
 
 // Kılavuz "Sisteme sor" — /ayarlar/entegrasyonlar/yapay-zeka "Sorulan sorular"
@@ -2717,6 +2720,7 @@ model Vehicle {
   name         String?
   driverName   String?
   driverPhone  String?
+  driverTckn   String? // e-İrsaliye: sürücü TC kimlik no
   isActive     Boolean      @default(true)
   note         String?
   createdAt    DateTime     @default(now())
@@ -2748,7 +2752,10 @@ model Waybill {
   trailerPlate   String? // DORSE_PLAKA
   driverName     String? // SOFOR_ADI_SOYADI
   driverPhone    String?
+  driverTckn     String? // SOFOR_TC_KIMLIK_NO (e-İrsaliye sürücü)
   cargoCompany   String? // KARGO_FIRMASI
+  carrierTaxNo   String? // KARGO_VERGI_NO / EIRSALIYE_TFIRMA_VKN (e-İrsaliye taşıyıcı firma)
+  carrierName    String? // KARGO_TICARI_UNVANI / EIRSALIYE_TFIRMA_TICARI_UNVANI
   cargoTrackNo   String? // KARGO_NO
   deliveredAt    DateTime?
   receivedBy     String?
@@ -2761,12 +2768,18 @@ model Waybill {
   currency       String         @default("TRY")
   fxRate         Decimal?       @db.Decimal(14, 6)
   note           String?
-  // e-İrsaliye (Wolvox EIRSALIYE_DURUM / _GUID / _IRSALIYENO / _GOND_TARIHI); canlı gönderim bağlanmadı
+  // e-İrsaliye (Wolvox EIRSALIYE_DURUM / _GUID / _IRSALIYENO / _GOND_TARIHI / _GIB_DURUM / _POSTA_KUTUSU).
+  // einvStatus: DENEME (Sonka içi, resmi değil) | BEKLIYOR | GONDERILDI | HATA. einvProvider: BIRFATURA | EDM | SIMULASYON.
   einvStatus     String?
   einvUuid       String?
   einvNo         String?
   einvSentAt     DateTime?
   einvError      String?
+  einvProvider   String?
+  einvEnv        String? // TEST | LIVE
+  einvAlias      String? // alıcının e-İrsaliye posta kutusu etiketi
+  einvGibStatus  String?
+  einvArchived   Boolean        @default(false)
   cancelReason   String?
   cancelledAt    DateTime?
   createdById    String?

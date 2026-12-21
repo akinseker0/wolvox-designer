@@ -4,7 +4,8 @@
 // Kaynak: docs.edmbilisim.com.tr örnek zarfları. DOĞRULANMADI: SOAPAction değerleri (ayardan değiştirilebilir),
 // istek içindeki bazı öğelerin sırası. Canlıya çıkmadan EDM test hesabıyla denenmeli.
 import { randomUUID } from "node:crypto";
-import { EInvoiceError, safeMsg, type EInvoiceProvider, type EinvKind, type Http, type IncomingDoc, type OutInvoice } from "./types";
+import { EInvoiceError, safeMsg, type DespatchProvider, type EInvoiceProvider, type EinvKind, type Http, type IncomingDoc, type OutInvoice } from "./types";
+import { buildDespatchUbl, type OutDespatch } from "./despatch";
 import { buildUbl, trDateTime } from "./ubl";
 import { blocks, esc, text } from "./xml";
 
@@ -13,13 +14,18 @@ export type EdmConfig = { url: string; username: string; password: string; soapA
 export const EDM_TEST = "https://test.edmbilisim.com.tr/EFaturaEDM21ea/EFaturaEDM.svc";
 export const EDM_LIVE = "https://portal2.edmbilisim.com.tr/EFaturaEDM/EFaturaEDM.svc";
 export const EDM_SOAP_ACTION = "http://tempuri.org/EFaturaEDMPort/"; // doğrulanmadı: WCF varsayılan biçimi
+// e-İrsaliye ayrı servis (Wolvox'un kendi EDM bağlantısındaki adresler: .../EFaturaEDM/EIrsaliyeEDM.svc, port adı EIrsaliyeEDMPort).
+// DOĞRULANMADI: test ortamı adresi ve SOAPAction değerleri; ayardan değiştirilebilir.
+export const EDM_DESPATCH_LIVE = "https://portal2.edmbilisim.com.tr/EFaturaEDM/EIrsaliyeEDM.svc";
+export const EDM_DESPATCH_TEST = "https://test.edmbilisim.com.tr/EFaturaEDM21ea/EIrsaliyeEDM.svc";
+export const EDM_DESPATCH_SOAP_ACTION = "http://tempuri.org/EIrsaliyeEDMPort/";
 
 // Oturum yaklaşık 20 dk geçerli; 15 dk saklanır. Anahtar adres + kullanıcı adı (şifre tutulmaz).
 const sessions = new Map<string, { id: string; until: number }>();
 
 const nowTr = () => { const t = trDateTime(new Date()); return `${t.date}T${t.time}+03:00`; };
 
-export class EdmProvider implements EInvoiceProvider {
+export class EdmProvider implements EInvoiceProvider, DespatchProvider {
   readonly key = "EDM" as const;
   readonly label = "EDM Bilişim";
   constructor(private cfg: EdmConfig, private http: Http) {}
@@ -156,5 +162,43 @@ export class EdmProvider implements EInvoiceProvider {
         status: text(h, "STATUS"),
       };
     }).filter((x) => x.uuid);
+  }
+  // ───────── e-İrsaliye (EIrsaliyeEDM servisi; bu sınıf o servisin adresi ve SOAPAction önekiyle kurulur) ─────────
+  // İstek biçimi e-Fatura servisindekinin karşılığı (Wolvox'taki EIrsaliyeServis_EDM tipleri: DESPATCH, HEADER, CONTENT,
+  // DESPATCH_SEARCH_KEY, DESPATCH_STATUS; işlemler SendDespatch, GetDespatchStatus, GetDespatch, CheckUser). DOĞRULANMADI: öğe sırası
+  // ve adları EDM'nin WSDL'iyle karşılaştırılmadı; canlıya çıkmadan EDM test hesabıyla denenmeli.
+
+  async lookupDespatchUser(vkn: string) {
+    const xml = await this.call("CheckUser", `<USER xmlns=""><IDENTIFIER>${esc(vkn)}</IDENTIFIER></USER>`);
+    const users = blocks(xml, "USER").map((b) => ({ alias: text(b.inner, "ALIAS"), unit: text(b.inner, "UNIT"), title: text(b.inner, "TITLE"), docType: text(b.inner, "DOCUMENTTYPE") }));
+    const pk = users.filter((u) => u.alias && (u.unit ? u.unit.toUpperCase() === "PK" : /pk@/i.test(u.alias)) && (!u.docType || /DESPATCH|IRSALIYE/i.test(u.docType)));
+    return { isUser: pk.length > 0, aliases: [...new Set(pk.map((u) => u.alias!))], title: users[0]?.title ?? null };
+  }
+
+  async sendDespatch(d: OutDespatch) {
+    if (!this.cfg.senderAlias) throw new EInvoiceError("e-İrsaliye için gönderici birim etiketi (GB) girilmemiş");
+    const content = Buffer.from(buildDespatchUbl(d), "utf8").toString("base64");
+    const head = `<HEADER><SENDER>${esc(this.cfg.companyVkn)}</SENDER><RECEIVER>${esc(d.customer.vknTckn)}</RECEIVER><FROM>${esc(this.cfg.senderAlias)}</FROM><TO>${esc(d.receiverAlias)}</TO></HEADER>`;
+    const xml = await this.call("SendDespatch", `<RECEIVER xmlns="" vkn="${esc(d.customer.vknTckn)}" alias="${esc(d.receiverAlias)}"/><DESPATCH xmlns="" TRXID="0" UUID="${esc(d.uuid)}"${d.id ? ` ID="${esc(d.id)}"` : ""}>${head}<CONTENT>${content}</CONTENT></DESPATCH>`, 60_000);
+    const b = blocks(xml, "DESPATCH")[0];
+    return { uuid: b?.attrs.UUID || d.uuid, invoiceNo: b?.attrs.ID || d.id, status: b ? text(b.inner, "STATUS") : null };
+  }
+
+  async despatchStatus(uuid: string) {
+    const xml = await this.call("GetDespatchStatus", `<DESPATCH xmlns="" TRXID="0" UUID="${esc(uuid)}"/>`);
+    const b = blocks(xml, "DESPATCH_STATUS")[0];
+    if (!b) return { state: "UNKNOWN" as const, text: "EDM bu ETTN'yi bulamadı" };
+    const st = (text(b.inner, "STATUS") ?? "").replace(/\s+/g, "").toUpperCase();
+    const desc = safeMsg([text(b.inner, "STATUS_DESCRIPTION"), text(b.inner, "RESPONSE_DESCRIPTION")].filter(Boolean).join(" · ")) || st;
+    const state = /REJECT|FAIL|CANCEL|ERROR/.test(st) ? "FAIL" : /SUCCEED|ACCEPTED/.test(st) ? "OK" : "WAIT";
+    return { state: state as "OK" | "WAIT" | "FAIL", text: desc, invoiceNo: b.attrs.ID || null };
+  }
+
+  async downloadDespatch(uuid: string, format: "pdf" | "xml") {
+    const xml = await this.call("GetDespatch", `<DESPATCH_SEARCH_KEY xmlns=""><UUID>${esc(uuid)}</UUID><DIRECTION>OUT</DIRECTION></DESPATCH_SEARCH_KEY><HEADER_ONLY xmlns="">N</HEADER_ONLY><DESPATCH_CONTENT_TYPE xmlns="">${format.toUpperCase()}</DESPATCH_CONTENT_TYPE>`, 60_000);
+    const d = blocks(xml, "DESPATCH")[0];
+    const c = d ? text(d.inner, "CONTENT") : null;
+    if (!c) throw new EInvoiceError("EDM dosyayı göndermedi");
+    return { bytes: Buffer.from(c.replace(/\s+/g, ""), "base64"), contentType: format === "pdf" ? "application/pdf" : "application/xml", fileName: `${d?.attrs.ID || uuid}.${format}` };
   }
 }
