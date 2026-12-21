@@ -5,16 +5,19 @@ import { TaxOfficeList } from "@/components/tax-offices";
 import { Submit, DuplicateWarning } from "@/components/client";
 import { getSetting } from "@/lib/settings";
 import { FEATURES } from "@/lib/features";
+import { loadGroupOptions, specialCodeValues, deepestGroupId, SPECIAL_CODE_LABELS, MAX_CODE } from "@/lib/customerGroups";
 import type { Customer, CustomerAddress } from "@prisma/client";
 
 /** Yeni müşteri / düzenle formu (01-musteriler.md, canlı doğrulanan alanlar) */
 export async function CustomerForm({ action, c, back, phone, draft: d, offline }: { action: (fd: FormData) => Promise<void>; c?: (Customer & { addresses: CustomerAddress[] }) | null; back?: string; phone?: string; draft?: Record<string, string>; offline?: string }) {
-  const [partners, products, companyCity, companyName, priceLists] = await Promise.all([
+  const [partners, products, companyCity, companyName, priceLists, groups, codes] = await Promise.all([
     FEATURES.partner ? db.partner.findMany({ orderBy: { name: "asc" } }) : Promise.resolve([]),
     db.product.findMany({ where: { deletedAt: null }, select: { name: true }, orderBy: { name: "asc" }, take: 500 }),
     getSetting<string>("companyCity", ""),
     getSetting<string>("companyName", "Firma"),
     db.priceList.findMany({ where: { isActive: true, customerId: null, supplierId: null }, select: { id: true, name: true, currency: true }, orderBy: { name: "asc" } }),
+    loadGroupOptions(db),
+    specialCodeValues(db),
   ]);
   const prim = c?.addresses.find((a) => a.isPrimary) ?? null;
   // Hata dönüşünde (failKeep) yazılanlar öncelikli
@@ -58,6 +61,27 @@ export async function CustomerForm({ action, c, back, phone, draft: d, offline }
       <fieldset>
         <legend>Adres</legend>
         <AddressFields a={addr} defaultCity={companyCity} />
+      </fieldset>
+      <fieldset>
+        <legend>Grup ve özel kodlar (isteğe bağlı)</legend>
+        <div className="form-grid">
+          <F label="Müşteri grubu">
+            <select name="customerGroupId" defaultValue={v("customerGroupId", c ? deepestGroupId(c) : "")}>
+              <option value="">Grupsuz</option>
+              {groups.map((g) => <option key={g.id} value={g.id}>{g.path}</option>)}
+            </select>
+          </F>
+          {SPECIAL_CODE_LABELS.map((label, i) => {
+            const k = (["specialCode1", "specialCode2", "specialCode3"] as const)[i];
+            return (
+              <F key={k} label={label}>
+                <input name={k} maxLength={MAX_CODE} list={`dl-${k}`} autoComplete="off" defaultValue={v(k, c?.[k] ?? "")} />
+                <datalist id={`dl-${k}`}>{codes[i].map((x) => <option key={x} value={x} />)}</datalist>
+              </F>
+            );
+          })}
+          <p className="small muted wide">Grup listesi Müşteriler &gt; Müşteri grupları ekranında tanımlanır (ör. Ev, İşyeri, Bayi; altında bölge). Özel kodlar serbest yazılır; daha önce yazılanlar öneri olarak gelir. Müşteri listesinde ve raporlarda bunlarla süzülür.</p>
+        </div>
       </fieldset>
       <fieldset>
         <legend>Cari koşulları (isteğe bağlı)</legend>

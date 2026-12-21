@@ -42,7 +42,7 @@ const CHILDREN: Record<string, MenuChild[]> = {
   ],
   customers: [
     { label: "Müşteriler", href: "/musteriler/sorgula", perms: ["customers.view"] }, { label: "Yeni müşteri", href: "/musteriler/yeni", perms: ["customers.edit"] }, { label: "Cihaz ve garanti takibi", href: "/musteriler/cihazlar", perms: ["customers.view"] },
-    { label: "Potansiyel müşteriler", href: "/musteriler/potansiyel", perms: ["leads.callOwn", "leads.manage"] }, { label: "Müşteri haritası", href: "/musteriler/harita", perms: ["customers.view"], tabOnly: T },
+    { label: "Müşteri grupları", href: "/musteriler/gruplar", perms: ["customers.groups"] }, { label: "Potansiyel müşteriler", href: "/musteriler/potansiyel", perms: ["leads.callOwn", "leads.manage"] }, { label: "Müşteri haritası", href: "/musteriler/harita", perms: ["customers.view"], tabOnly: T },
     { label: "SMS gönder", href: "/santral/sms", perms: ["sms.send"] }, { label: "Hazır SMS metinleri", href: "/santral/sms/sablonlar", perms: ["sms.send"], tabOnly: T }, { label: "SMS geçmişi", href: "/santral/sms/gecmis", perms: ["sms.send"], tabOnly: T },
     { label: "Otomatik SMS", href: "/santral/sms/otomatik", perms: ["settings.integrations"], tabOnly: T }, { label: "SMS ayarları", href: "/santral/sms/ayarlar", perms: ["settings.integrations"], tabOnly: T },
   ],
@@ -79,7 +79,7 @@ const CHILDREN: Record<string, MenuChild[]> = {
     { label: "Kasalar", href: "/finans/kasalar", perms: ["finance.allCash"], group: "Kasa, gelir ve gider" }, { label: "Gelir / Gider", href: "/finans/gelir-gider", perms: ["finance.incomeExpense"] }, { label: "Günlük kasa", href: "/finans/gunluk-kasa", perms: ["finance.reports", "finance.allCash"], tabOnly: T },
     { label: "Krediler", href: "/finans/krediler", perms: ["finance.allCash"], tabOnly: T }, { label: "Kredi kartları", href: "/finans/kredi-kartlari", perms: ["finance.allCash"], tabOnly: T }, { label: "POS raporu", href: "/finans/pos", perms: ["finance.allCash"], tabOnly: T },
     { label: "Banka masrafları", href: "/finans/banka-masraf", perms: ["finance.allCash"], tabOnly: T }, { label: "Gelir / gider raporu", href: "/finans/gelir-gider/rapor", perms: ["finance.incomeExpense"], tabOnly: T }, { label: "Gider bütçesi", href: "/finans/gelir-gider/butce", perms: ["finance.incomeExpense"], tabOnly: T },
-    { label: "Kâr / Zarar", href: "/finans/kar", perms: ["finance.reports"], tabOnly: T }, { label: "Partner özeti", href: "/finans/partner-ozet", perms: ["finance.reports"], tabOnly: T },
+    { label: "Satış raporları", href: "/finans/satis-raporu", perms: ["reports.sales"] }, { label: "Kâr / Zarar", href: "/finans/kar", perms: ["finance.reports"], tabOnly: T }, { label: "Partner özeti", href: "/finans/partner-ozet", perms: ["finance.reports"], tabOnly: T },
   ],
   pbx: [
     { label: "Özet ve canlı", href: "/santral", perms: ["pbx.recordings", "pbx.clickToCall", "pbx.dialAny", "pbx.maintenanceCalls", "pbx.satisfactionCalls", "sms.send"] }, { label: "Aramalar", href: "/santral/aramalar", perms: ["pbx.recordings"] }, { label: "Geri aranacak", href: "/santral/geri-ara", perms: ["pbx.recordings", "pbx.clickToCall"] }, { label: "Numara ile ara", href: "/santral/ara", perms: ["pbx.dialAny"] },

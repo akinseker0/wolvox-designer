@@ -54,6 +54,7 @@ export default async function MusteriKarti({ params, searchParams }: { params: P
       invoices: { orderBy: { createdAt: "desc" } },
       maintContracts: { orderBy: { startDate: "desc" }, include: { _count: { select: { devices: true } } } },
       contacts: { orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }] },
+      group: { select: { name: true } }, midGroup: { select: { name: true } }, subGroup: { select: { name: true } },
     },
   });
   if (!c || c.deletedAt) notFound();
@@ -113,6 +114,8 @@ export default async function MusteriKarti({ params, searchParams }: { params: P
             <div>Vergi No</div><div>{c.taxNumber ?? "—"}</div>
             <div>TC Kimlik No</div><div>{c.nationalId ?? "—"}</div>
             {FEATURES.partner ? <><div>Müşteri grubu</div><div>{group}</div></> : null}
+            <div>Grup</div><div>{[c.group?.name, c.midGroup?.name, c.subGroup?.name].filter(Boolean).join(" › ") || "—"}</div>
+            {c.specialCode1 || c.specialCode2 || c.specialCode3 ? <><div>Özel kodlar</div><div>{[c.specialCode1, c.specialCode2, c.specialCode3].map((x, i) => x ? `${i + 1}: ${x}` : null).filter(Boolean).join(" · ")}</div></> : null}
             <div>Kayıt tarihi</div><div>{d(c.createdAt)}</div>
             <div>İl / İlçe</div><div>{prim ? `${prim.city} / ${prim.district}` : "—"}</div>
           </div>

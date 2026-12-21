@@ -1,4 +1,5 @@
 "use server";
+import { customerWhere } from "@/lib/customerQuery";
 // Santral, çağrı merkezi listeleri ve SMS (15-santral-sms.md)
 import type { CallTopic } from "@prisma/client";
 import { db } from "@/lib/db";
@@ -354,6 +355,7 @@ export async function sendSms(fd: FormData) {
       where: {
         deletedAt: null, phone: { startsWith: "5" },
         ...(mode === "BULK" ? { ...(FEATURES.partner ? { partnerId: grup && grup !== "COMPANY" ? grup : null } : {}), ...(il || ilce ? { addresses: { some: { deletedAt: null, ...(il ? { city: il } : {}), ...(ilce ? { district: ilce } : {}) } } } : {}) } : {}),
+        ...(mode === "BULK" ? { AND: [customerWhere({ mgrup: str(fd, "mgrup"), ok1: str(fd, "ok1"), ok2: str(fd, "ok2"), ok3: str(fd, "ok3") })] } : {}),
       },
       distinct: ["phone"], select: { id: true, name: true, phone: true }, orderBy: { name: "asc" },
     });

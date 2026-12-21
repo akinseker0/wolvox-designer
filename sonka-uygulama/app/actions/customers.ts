@@ -15,6 +15,7 @@ import { bool, normPhone, optNum, optStr, str, parseDate, num } from "@/lib/form
 import { readAddress, readPlacePin } from "@/components/address";
 import { readDevice } from "@/lib/device";
 import { FEATURES } from "@/lib/features";
+import { resolveGroup, cleanCode, loadGroupOptions } from "@/lib/customerGroups";
 
 function customerFields(fd: FormData) {
   // Partner modülü kapalıyken alan gelmeyebilir: kendi müşterimiz
@@ -60,6 +61,14 @@ function cariTerms(fd: FormData): { dueDays?: number | null; discountRate?: numb
   };
 }
 
+/** [WOLVOX] CARI.GRUBU / ARA_GRUBU / ALT_GRUBU ve OZEL_KODU1-3. Alan formda yoksa kayıttaki değer korunur. */
+async function groupFields(fd: FormData) {
+  if (!fd.has("customerGroupId")) return {};
+  const g = await resolveGroup(db, str(fd, "customerGroupId") || null);
+  if (!g) return null;
+  return { ...g, specialCode1: cleanCode(optStr(fd, "specialCode1")), specialCode2: cleanCode(optStr(fd, "specialCode2")), specialCode3: cleanCode(optStr(fd, "specialCode3")) };
+}
+
 /** Aynı telefonda başka müşteri var mı (Sonka'da kırmızı uyarı) */
 async function findSimilarCustomers(phone: string | null, exceptId?: string) {
   if (!phone) return null;
@@ -68,7 +77,9 @@ async function findSimilarCustomers(phone: string | null, exceptId?: string) {
 
 export async function createCustomer(fd: FormData) {
   const me = await requirePerm("customers.edit");
-  const f = customerFields(fd);
+  const g = await groupFields(fd);
+  if (!g) return failKeep("Seçilen müşteri grubu bulunamadı; listeyi yenileyip yeniden seçin", fd);
+  const f = { ...customerFields(fd), ...g };
   if (!f.name) return failKeep("Ad soyad / unvan zorunlu", fd);
   if (FEATURES.partner && !str(fd, "partnerId")) return failKeep("Müşteri grubunu seçin", fd);
   const dup = await findSimilarCustomers(f.phone);
@@ -98,7 +109,9 @@ export async function updateCustomer(fd: FormData) {
   const me = await requirePerm("customers.edit");
   const id = str(fd, "id");
   const before = await db.customer.findUniqueOrThrow({ where: { id }, include: { addresses: { where: { isPrimary: true } } } });
-  const f = customerFields(fd);
+  const g = await groupFields(fd);
+  if (!g) return failKeep("Seçilen müşteri grubu bulunamadı; listeyi yenileyip yeniden seçin", fd);
+  const f = { ...customerFields(fd), ...g };
   if (!f.name) return failKeep("Ad soyad / unvan zorunlu", fd);
   const dup = await findSimilarCustomers(f.phone, id);
   if (dup && !bool(fd, "allowDuplicate")) return failKeep(`Bu telefon "${dup.name}" müşterisinde kayıtlı. Yine de kaydetmek için "Aynı telefonla kaydet" kutusunu işaretleyin.`, fd);
@@ -115,8 +128,15 @@ export async function updateCustomer(fd: FormData) {
     return (await tx.customerAddress.create({ data: { ...addr, customerId: id, isPrimary: true } })).id;
   });
   geocodeLater([addrId]);
-  const labels = { name: "Ad soyad", phone: "Telefon", phone2: "İkinci telefon", email: "E-posta", partnerId: "Müşteri grubu", taxNumber: "Vergi no", taxOffice: "Vergi dairesi", nationalId: "TC kimlik no", notesText: "Not", isCompany: "Kurumsal", companyTitle: "Firma unvanı", isCustomer: "Müşteri", isSupplier: "Tedarikçi", dueDays: "Vade (gün)", discountRate: "İskonto %", currency: "Döviz", isEmployee: "Personel carisi", priceListId: "Fiyat listesi" };
-  await audit(me, "UPDATE", "Customer", { entityId: id, label: f.name, customerId: id, changes: diff(before as never, f, labels) });
+  const labels = { name: "Ad soyad", phone: "Telefon", phone2: "İkinci telefon", email: "E-posta", partnerId: "Müşteri grubu", taxNumber: "Vergi no", taxOffice: "Vergi dairesi", nationalId: "TC kimlik no", notesText: "Not", isCompany: "Kurumsal", companyTitle: "Firma unvanı", isCustomer: "Müşteri", isSupplier: "Tedarikçi", dueDays: "Vade (gün)", discountRate: "İskonto %", currency: "Döviz", isEmployee: "Personel carisi", priceListId: "Fiyat listesi", groupId: "Grup", midGroupId: "Ara grup", subGroupId: "Alt grup", specialCode1: "Özel kod 1", specialCode2: "Özel kod 2", specialCode3: "Özel kod 3" };
+  // grup alanları kimlik yerine adla yazılsın
+  const changes = diff(before as never, f, labels);
+  const gIds = changes.filter((x) => /GroupId$/.test(x.field)).flatMap((x) => [x.before, x.after]).filter((x): x is string => !!x);
+  if (gIds.length) {
+    const names = new Map((await db.customerGroup.findMany({ where: { id: { in: gIds } }, select: { id: true, name: true } })).map((x) => [x.id, x.name]));
+    for (const x of changes) if (/GroupId$/.test(x.field)) { x.before = x.before ? names.get(String(x.before)) ?? x.before : null; x.after = x.after ? names.get(String(x.after)) ?? x.after : null; }
+  }
+  await audit(me, "UPDATE", "Customer", { entityId: id, label: f.name, customerId: id, changes });
   return done("Müşteri güncellendi", `/musteriler/${id}`);
 }
 
@@ -304,7 +324,7 @@ export async function bulkCreateCustomers(fd: FormData) {
   const me = await requirePerm("customers.edit");
   const group = str(fd, "partnerId") || (FEATURES.partner ? "" : "SELF");
   if (!group) return fail("Müşteri grubunu seçin");
-  let rows: { firma: string; ad: string; tel: string; tel2: string; adres: string; ilce: string; il: string; aciklama: string }[] = [];
+  let rows: { firma: string; ad: string; tel: string; tel2: string; adres: string; ilce: string; il: string; aciklama: string; grup?: string; ok1?: string; ok2?: string; ok3?: string }[] = [];
   try { rows = JSON.parse(str(fd, "rows")); } catch { return fail("Dosya okunamadı"); }
   if (!Array.isArray(rows) || rows.length === 0) return fail("Eklenecek satır yok");
   if (rows.length > 5000) return fail("Bir seferde en çok 5000 satır eklenebilir");
@@ -312,6 +332,20 @@ export async function bulkCreateCustomers(fd: FormData) {
   const existing = new Set(
     (await db.customer.findMany({ where: { deletedAt: null }, select: { phone: true, phone2: true } })).flatMap((c) => [c.phone, c.phone2]).filter(Boolean) as string[],
   );
+  // [WOLVOX] Excel'den cari aktarımında grup ve özel kod sütunları (TK_ExcelCariF): grup tanımdaki adla ya da "Üst › Alt" yoluyla eşleşir
+  const gOpts = await loadGroupOptions(db);
+  const gKey = (x: string) => x.toLocaleLowerCase("tr").split(/\s*[›>/\\]\s*/).map((p) => p.trim()).filter(Boolean).join("›");
+  const byPath = new Map(gOpts.map((g) => [gKey(g.path), g.id]));
+  const byName = new Map<string, string | null>();
+  for (const g of gOpts) { const k = gKey(g.name); byName.set(k, byName.has(k) ? null : g.id); } // aynı ad iki yerde varsa yalnız yolla eşleşir
+  const defaultGroup = str(fd, "defaultGroupId") || null;
+  const groupCache = new Map<string, Awaited<ReturnType<typeof resolveGroup>>>();
+  const groupOf = async (id: string | null) => {
+    if (!id) return { groupId: null, midGroupId: null, subGroupId: null };
+    if (!groupCache.has(id)) groupCache.set(id, await resolveGroup(db, id));
+    return groupCache.get(id) ?? { groupId: null, midGroupId: null, subGroupId: null };
+  };
+  let unknownGroup = 0;
   const last = await db.customer.aggregate({ _max: { customerNo: true } });
   let no = (await withFloor(db, "customerNo", (last._max.customerNo ?? 0) + 1)) - 1;
   let added = 0, skipped = 0;
@@ -323,9 +357,13 @@ export async function bulkCreateCustomers(fd: FormData) {
     if ((phone && existing.has(phone)) || (phone2 && existing.has(phone2))) { skipped++; continue; }
     const firma = String(r.firma || "").trim();
     const city = String(r.il || "").trim(), district = String(r.ilce || "").trim();
+    const gText = String(r.grup ?? "").trim();
+    let gId: string | null = defaultGroup;
+    if (gText) { gId = byPath.get(gKey(gText)) ?? byName.get(gKey(gText)) ?? null; if (!gId) unknownGroup++; }
     const created = await db.customer.create({
       data: {
         customerNo: ++no, name, partnerId, phone, phone2, notesText: r.aciklama?.trim() || null,
+        ...(await groupOf(gId)), specialCode1: cleanCode(String(r.ok1 ?? "")), specialCode2: cleanCode(String(r.ok2 ?? "")), specialCode3: cleanCode(String(r.ok3 ?? "")),
         isCompany: !!firma && !!r.ad, companyTitle: firma && r.ad ? firma : null,
         addresses: { create: { isPrimary: true, city: city || "—", district: district || "—", ...splitAddressText(String(r.adres || "").trim()) } },
       },
@@ -337,7 +375,7 @@ export async function bulkCreateCustomers(fd: FormData) {
   }
   await audit(me, "BULK_CREATE", "Customer", { label: "Toplu müşteri ekleme", count: added });
   geocodeLater(toGeocode);
-  return done(`${added} müşteri eklendi${skipped ? `, ${skipped} satır atlandı` : ""}`, "/musteriler/sorgula");
+  return done(`${added} müşteri eklendi${skipped ? `, ${skipped} satır atlandı` : ""}${unknownGroup ? `; ${unknownGroup} satırın grubu tanımlı olmadığı için boş kaldı` : ""}`, "/musteriler/sorgula");
 }
 
 /** Numara ile ara: kayıtsız numarada hızlı kayıt (15 "/santral/ara"). Ad zorunlu; il ve ilçe girilirse adres açılır,

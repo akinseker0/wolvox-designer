@@ -228,6 +228,42 @@ model Customer {
   priceListId      String?
   salesOrders      SalesOrder[]
   waybills         Waybill[]
+  // [WOLVOX] CARI.GRUBU / ARA_GRUBU / ALT_GRUBU: grup tanımlarından seçilen üç kademe (grup › ara grup › alt grup).
+  // Wolvox adı metin olarak tutar; burada tanıma bağlanır, tanımın adı değişince kartlar da değişir.
+  groupId          String?
+  group            CustomerGroup?        @relation("CustomerGroup1", fields: [groupId], references: [id], onDelete: SetNull)
+  midGroupId       String?
+  midGroup         CustomerGroup?        @relation("CustomerGroup2", fields: [midGroupId], references: [id], onDelete: SetNull)
+  subGroupId       String?
+  subGroup         CustomerGroup?        @relation("CustomerGroup3", fields: [subGroupId], references: [id], onDelete: SetNull)
+  // [WOLVOX] CARI.OZEL_KODU1-3: serbest metin özel kodlar (bölge, kaynak, temsilci vb.), listede süzme için
+  specialCode1     String?
+  specialCode2     String?
+  specialCode3     String?
+
+  @@index([groupId])
+  @@index([midGroupId])
+  @@index([subGroupId])
+  @@index([specialCode1])
+}
+
+// [WOLVOX] GRUP / GRUP_ARA / GRUP_ALT (MODUL='CARI'), menü "Cari Grup Tanımları". Üç kademe: level 1 grup, 2 ara grup, 3 alt grup.
+// Wolvox alt kademeyi üst grubun adıyla (UST_GRUP_ADI) bağlar; burada parentId ile bağlanır.
+model CustomerGroup {
+  id         String          @id @default(cuid())
+  name       String
+  level      Int             @default(1)
+  parentId   String?
+  parent     CustomerGroup?  @relation("CustomerGroupTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children   CustomerGroup[] @relation("CustomerGroupTree")
+  note       String? // ACIKLAMA
+  sortNo     Int             @default(0) // SIRA_NO
+  createdAt  DateTime        @default(now())
+  customers1 Customer[]      @relation("CustomerGroup1")
+  customers2 Customer[]      @relation("CustomerGroup2")
+  customers3 Customer[]      @relation("CustomerGroup3")
+
+  @@index([parentId])
 }
 
 // [WOLVOX] CARI_YETKILI: carideki yetkili kişiler
