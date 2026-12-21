@@ -11,7 +11,7 @@ export const TABS: [string, string][] = [
   ["ozet", "Özet"], ["urun", "Ürün ve hizmet"], ["kategori", "Kategori"], ["marka", "Marka"], ["musteri", "Müşteri"],
   ["grup", "Müşteri grubu"], ["aylik", "Aylık analiz"], ["satirlar", "Satırlar"],
 ];
-export const FILTER_KEYS = ["bas", "bit", "kaynak", "mgrup", "ok1", "ok2", "ok3", "kat", "marka", "tur", "q", "musteri", "urun", "seviye", "satir", "olcu"] as const;
+export const FILTER_KEYS = ["bas", "bit", "kaynak", "belge", "mgrup", "ok1", "ok2", "ok3", "kat", "marka", "tur", "q", "musteri", "urun", "seviye", "satir", "olcu"] as const;
 export type SP = Partial<Record<(typeof FILTER_KEYS)[number] | "tab", string>>;
 
 /** Tablo tanımı: sayısal hücreler sayı, metin hücreler metin; sayfa ve dışa aktarma aynı tanımdan çizer. */
@@ -30,7 +30,7 @@ export function filterOf(sp: SP) {
   const r = dateRange(sp.bas, sp.bit);
   const kaynak = sp.kaynak && sp.kaynak in SOURCE_LABEL ? (sp.kaynak as SalesSource) : null;
   const f: SalesFilter = {
-    from: r.from, to: r.to, kaynak, mgrup: sp.mgrup, ok1: sp.ok1, ok2: sp.ok2, ok3: sp.ok3, kat: sp.kat, marka: sp.marka,
+    from: r.from, to: r.to, kaynak, belge: sp.belge === "SATIS" || sp.belge === "IADE" ? sp.belge : null, mgrup: sp.mgrup, ok1: sp.ok1, ok2: sp.ok2, ok3: sp.ok3, kat: sp.kat, marka: sp.marka,
     tur: sp.tur === "URUN" || sp.tur === "HIZMET" ? sp.tur : null, q: sp.q, musteri: sp.musteri, urun: sp.urun,
   };
   return { f, r };
@@ -47,7 +47,7 @@ export async function buildReport(sp: SP, profit: boolean) {
   const money = (h: string): Col => ({ h, num: "tl" });
   // Miktar yalnız ürün sekmelerinde: müşteri, grup ve kaynakta farklı birimler (adet, metre, saat) toplanmasın
   const withQty = tab === "urun" || tab === "kategori" || tab === "marka";
-  const aggCols = (first: string, docs = "Belge"): Col[] => [
+  const aggCols = (first: string, docs = "Fatura"): Col[] => [
     { h: first }, { h: docs, num: "int" }, ...(withQty ? [{ h: "Miktar", num: "qty" } as Col] : []), money("Satış (KDV hariç)"), money("KDV dahil"),
     ...(profit ? [money("Maliyet"), money("Brüt kâr"), { h: "Kâr %", num: "pct" } as Col] : []), { h: "Pay %", num: "pct" },
   ];
@@ -59,7 +59,7 @@ export async function buildReport(sp: SP, profit: boolean) {
   const agg = (title: string, first: string, rows: Agg[], note?: string): Report => ({ title, cols: aggCols(first), rows: rows.map(aggRow), foot: aggFoot(rows), note });
 
   let rep: Report;
-  if (tab === "urun") rep = agg("Ürün ve hizmete göre satış", "Ürün / hizmet", byProduct(data), "Miktar iade faturalarında eksi sayılır. Ürün adına tıklayınca o ürünün satış satırları açılır.");
+  if (tab === "urun") rep = agg("Ürün ve hizmete göre satış", "Ürün / hizmet", byProduct(data), "Miktar iade faturalarında eksi sayılır. Ürün adına tıklayınca o ürünün fatura satırları açılır.");
   else if (tab === "kategori") rep = agg("Kategoriye göre satış", "Kategori", byCategory(data));
   else if (tab === "marka") rep = agg("Markaya göre satış (yalnız ürünler)", "Marka", byBrand(data));
   else if (tab === "musteri") rep = agg("Müşteriye göre satış", "Müşteri", byCustomer(data));
@@ -88,8 +88,8 @@ export async function buildReport(sp: SP, profit: boolean) {
     const MAX = 3000;
     const lines = data.lines;
     rep = {
-      title: "Satış satırları",
-      cols: [{ h: "Tarih" }, { h: "Kaynak" }, { h: "Belge" }, { h: "Müşteri" }, { h: "Ürün / hizmet" }, { h: "Miktar", num: "qty" }, money("Satış (KDV hariç)"), money("KDV dahil"), ...(profit ? [money("Maliyet"), money("Brüt kâr")] : [])],
+      title: "Fatura satırları",
+      cols: [{ h: "Tarih" }, { h: "Kaynak" }, { h: "Fatura" }, { h: "Müşteri" }, { h: "Ürün / hizmet" }, { h: "Miktar", num: "qty" }, money("Satış (KDV hariç)"), money("KDV dahil"), ...(profit ? [money("Maliyet"), money("Brüt kâr")] : [])],
       rows: lines.slice(0, MAX).map((l) => ({
         cells: [d(l.date), SOURCE_LABEL[l.source] + (l.isReturn ? " (iade)" : ""), l.docNo, l.customerName, l.itemName, Math.round(l.qty * 1000) / 1000, Math.round(l.net * 100) / 100, Math.round(l.gross * 100) / 100, ...(profit ? [l.costKnown ? Math.round(l.cost * 100) / 100 : null, l.costKnown ? Math.round((l.net - l.cost) * 100) / 100 : null] : [])],
         href: l.href,
@@ -98,7 +98,7 @@ export async function buildReport(sp: SP, profit: boolean) {
       note: lines.length > MAX ? `İlk ${MAX} satır gösteriliyor; hepsi için süzgeci daraltın ya da Excel'e aktarın.` : undefined,
     };
   } else {
-    rep = agg("Kaynağa göre satış", "Kaynak", bySource(data), "İş emri, mağaza satışı ve proje fiyatları KDV dahil girildiği için KDV hariç tutar ürün ya da hizmetin KDV oranıyla hesaplanır. Faturalanan iş emri, satış ve proje satırları faturada ikinci kez sayılmaz.");
+    rep = agg("Faturadaki satırların kaynağına göre", "Kaynak", bySource(data), "Yalnız kesilen satış ve iade faturaları sayılır; faturası kesilmemiş iş, mağaza satışı ve proje kalemi burada yoktur (Muhasebe > Bekleyenler'de görünür).");
   }
   return { tab, rep, totals: t, data, range: r, f, lines: data.lines };
 }

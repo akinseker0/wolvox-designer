@@ -30,7 +30,7 @@ export async function GET(req: Request) {
       cols: rep.cols.map((c, i) => ({ h: c.h, w: i === 0 && first ? (many ? 18 : 30) : tab === "satirlar" && (i === 3 || i === 4) ? 16 : 10, align: c.num ? "right" as const : "left" as const })),
       rows: rep.rows.map((r) => ({ cells: r.cells.map((v, i) => fmt(v, rep.cols[i]).replace(/₺/g, "") ), sub: r.sub ?? null })),
       totals: [["Satış (KDV hariç)", money(t.net)], ["KDV", money(t.vat)], ...(profit ? [["Alış maliyeti", money(t.cost)] as [string, string], ["Brüt kâr", money(t.profit)] as [string, string]] : []), ["Satış (KDV dahil)", money(t.gross), true]],
-      footer: "Satış tutarları KDV hariçtir. İş emri, mağaza satışı, proje satışı ve kesilen satış faturaları; iadeler düşülür.",
+      footer: "Kesilen satış faturalarından; iade faturaları düşülür. Tutarlar KDV hariç.",
     });
     return pdfResponse(buf, `${base}.pdf`, true);
   }

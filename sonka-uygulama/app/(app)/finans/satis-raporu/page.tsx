@@ -24,12 +24,12 @@ export default async function SatisRaporu({ searchParams }: { searchParams: Prom
   const base = { ...sp, bas: range.bas, bit: range.bit };
   const href = (over: Record<string, string | undefined>) => `/finans/satis-raporu?${qsOf(base, over)}`;
   const drillHref = (dr: Record<string, string>) => href({ ...dr, tab: "satirlar" });
-  const pickedCustomer = sp.musteri && sp.musteri !== "PERAKENDE" ? data.customer.get(sp.musteri)?.name ?? "Seçili müşteri" : sp.musteri === "PERAKENDE" ? "Perakende" : null;
+  const pickedCustomer = sp.musteri && sp.musteri !== "CARISIZ" ? data.customer.get(sp.musteri)?.name ?? "Seçili müşteri" : sp.musteri === "CARISIZ" ? "Carisiz faturalar" : null;
   const pickedItem = sp.urun ? data.lines.find((l) => l.itemKey === sp.urun)?.itemName ?? "Seçili ürün" : null;
   const exp = (bicim?: string) => `/finans/satis-raporu/disa-aktar?${qsOf(base, { tab, bicim })}`;
   return (
     <>
-      <PageHead title="Satış raporları" sub={`${range.bas.split("-").reverse().join(".")} – ${range.bit.split("-").reverse().join(".")} · Yapılan işler, mağaza satışları, proje satışları ve kesilen satış faturaları; iadeler düşülür.`}>
+      <PageHead title="Satış raporları" sub={`${range.bas.split("-").reverse().join(".")} – ${range.bit.split("-").reverse().join(".")} · Kesilen satış faturalarından; iade faturaları düşülür. Faturası kesilmemiş işler ve satışlar sayılmaz.`}>
         {canExport ? <a className="btn" href={exp()}>Excel</a> : null}
         {canExport ? <a className="btn" href={exp("pdf")} target="_blank" rel="noreferrer">PDF</a> : null}
       </PageHead>
@@ -41,6 +41,7 @@ export default async function SatisRaporu({ searchParams }: { searchParams: Prom
           {sp.urun ? <input type="hidden" name="urun" value={sp.urun} /> : null}
           <label className="f">Başlangıç<input type="date" name="bas" defaultValue={range.bas} /></label>
           <label className="f">Bitiş<input type="date" name="bit" defaultValue={range.bit} /></label>
+          <label className="f">Fatura<select name="belge" defaultValue={sp.belge ?? ""}><option value="">Satış ve iade</option><option value="SATIS">Yalnız satış</option><option value="IADE">Yalnız iade</option></select></label>
           <label className="f">Kaynak<select name="kaynak" defaultValue={sp.kaynak ?? ""}><option value="">Hepsi</option>{Object.entries(SOURCE_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
           {data.groups.length ? <label className="f">Müşteri grubu<select name="mgrup" defaultValue={sp.mgrup ?? ""}><option value="">Hepsi</option><option value="-">Grupsuz</option>{data.groups.map((g) => <option key={g.id} value={g.id}>{g.path}</option>)}</select></label> : null}
           <label className="f">Tür<select name="tur" defaultValue={sp.tur ?? ""}><option value="">Ürün ve hizmet</option><option value="URUN">Yalnız ürün</option><option value="HIZMET">Yalnız hizmet</option></select></label>
@@ -66,12 +67,12 @@ export default async function SatisRaporu({ searchParams }: { searchParams: Prom
       </Card>
 
       <div className={`grid ${profit ? "g4" : "g3"}`} style={{ marginBottom: 14 }}>
-        <Stat color="blue" label={`Satış (KDV hariç) · ${t.docs} belge`} value={tl(t.net)} />
+        <Stat color="blue" label={`Satış (KDV hariç) · ${t.docs} fatura`} value={tl(t.net)} />
         <Stat color="aqua" label={`KDV dahil · KDV ${tl(t.vat)}`} value={tl(t.gross)} />
         {profit ? <Stat color="orange" label="Alış maliyeti" value={tl(t.cost)} /> : null}
         {profit ? <Stat color={t.profit < 0 ? "red" : "green"} label={`Brüt kâr · kâr oranı %${t.rate.toLocaleString("tr-TR")}`} value={tl(t.profit)} /> : <Stat color="purple" label="İadeler (KDV hariç)" value={tl(Math.abs(t.returns))} />}
       </div>
-      {profit && t.missing ? <div className="warnbox">{t.missing} satırda ürünün alış maliyeti bilinmiyor; bu satırların maliyeti 0 sayıldı. Ürün kartına alış fiyatı girilince yeni satışlarda maliyet görünür.</div> : null}
+      {profit && t.missing ? <div className="warnbox">{t.missing} satırda ürünün alış maliyeti bilinmiyor; bu satırların maliyeti 0 sayıldı. Ürün kartına alış fiyatı girilince ya da alış faturası işlenince maliyet görünür.</div> : null}
 
       <div className="tabs">{TABS.map(([k, l]) => <Link key={k} href={href({ tab: k })} className={tab === k ? "on" : ""}>{l}</Link>)}</div>
 
@@ -97,7 +98,7 @@ export default async function SatisRaporu({ searchParams }: { searchParams: Prom
           </Table>
         )}
         {rep.note && !(tab === "aylik" && rep.rows.length === 0) ? <p className="small muted">{rep.note}</p> : null}
-        <p className="small muted">Satış tutarları KDV hariçtir. {profit ? "Maliyet alış maliyetidir (KDV hariç); hizmetlerin maliyeti 0 sayılır. Brüt kâra teknisyen hakedişi, prim ve işletme giderleri dahil değildir; onlar Kâr / Zarar ve Gelir / gider raporundadır." : ""} Bir satıra tıklayınca o ürünün ya da müşterinin satış satırları açılır.</p>
+        <p className="small muted">Satış tutarları KDV hariçtir. {profit ? "Maliyet alış maliyetidir (KDV hariç); hizmetlerin maliyeti 0 sayılır. Brüt kâra teknisyen hakedişi, prim ve işletme giderleri dahil değildir; onlar Kâr / Zarar ve Gelir / gider raporundadır." : ""} Bir satıra tıklayınca o ürünün ya da müşterinin fatura satırları açılır.</p>
       </Card>
     </>
   );

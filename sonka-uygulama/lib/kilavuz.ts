@@ -502,10 +502,10 @@ export const GUIDE: GuideTopic[] = [
         "Kâr / Zarar sayfası iş ve satış kârını verir.",
       ] },
       { id: "satis-raporu", title: "Satış raporları", text: [
-        "Muhasebe > Satış raporları: seçilen tarih aralığında yapılan işler, mağaza satışları, proje satışları ve kesilen satış faturaları. Faturalanan iş, satış ve proje satırları faturada ikinci kez sayılmaz; iade faturaları düşülür.",
-        "Sekmeler: Özet (kaynağa göre), Ürün ve hizmet, Kategori, Marka, Müşteri, Müşteri grubu (grup, ara grup ya da alt grup), Aylık analiz (ürün, müşteri, grup ya da kategori satırlarıyla, en çok 24 ay) ve Satırlar. Bir satıra tıklayınca o ürünün ya da müşterinin satış satırları açılır.",
-        "Tutarlar KDV hariçtir; KDV dahil tutar yanında yazar. İş emri, satış ve proje fiyatları KDV dahil girildiği için KDV hariç tutar ürün ya da hizmetin KDV oranıyla bulunur.",
-        "Maliyet, brüt kâr ve kâr oranı yalnız \"Satış raporlarında maliyet ve kâr\" yetkisi olanlara görünür. Maliyet alış maliyetidir (KDV hariç): iş ve satışta kalem eklenirken kopyalanan alış fiyatı, faturada ürünün ortalama maliyeti. Brüt kâra hakediş, prim ve işletme giderleri dahil değildir.",
+        "Muhasebe > Satış raporları, Wolvox'taki gibi yalnız kesilen satış faturalarından hesaplanır; iade faturaları düşülür. Faturası kesilmemiş iş emri, mağaza satışı ve proje kalemi rapora girmez (onlar Muhasebe > Bekleyenler'de görünür).",
+        "Sekmeler: Özet (fatura satırının kaynağı: iş emrinden, mağaza satışından, projeden ya da doğrudan fatura), Ürün ve hizmet, Kategori, Marka, Müşteri, Müşteri grubu (grup, ara grup ya da alt grup), Aylık analiz (ürün, müşteri, grup ya da kategori satırlarıyla, en çok 24 ay) ve Satırlar. Bir satıra tıklayınca o ürünün ya da müşterinin fatura satırları açılır.",
+        "Tutarlar faturadaki KDV hariç tutardır (fatura geneli iskonto düşülmüş); KDV dahil tutar yanında yazar.",
+        "Maliyet, brüt kâr ve kâr oranı yalnız \"Satış raporlarında maliyet ve kâr\" yetkisi olanlara görünür. Maliyet alış maliyetidir (KDV hariç): iş emrinden ya da satıştan aktarılan satırda o belgedeki alış fiyatı, diğerlerinde ürünün ortalama maliyeti. Brüt kâra hakediş, prim ve işletme giderleri dahil değildir.",
         "Excel ve PDF düğmeleri ekrandaki sekmeyi ve süzgeçleri indirir (Finans raporlarını Excel'e aktar yetkisi gerekir).",
       ] },
       { id: "cari-hareket", title: "Cari hareket raporu", text: [

@@ -2,29 +2,25 @@ import "server-only";
 // [WOLVOX] Satış analizleri: Stok Bazlı Fatura Raporu, Stok Kâr / Zarar Raporu, Cari Hareket Analizi (Aylık),
 // Stok Hareket Analizi (Aylık), En Çok Satış Yapılan Müşteri / Ürün Grupları.
 //
-// Wolvox bu raporları kesilmiş satış faturalarından (FATURA / FATURAHR, FATURA_DURUMU satış ve satış iade) alır.
-// Sonka'da satış dört belgeden doğar; cari hesaptaki kuralla aynı (lib/cari-core.ts), hiçbiri iki kez sayılmaz:
-//   - İş emri: Yapıldı / Tamamlandı işin kalemleri (iptal edilen, yapılmayan ve satıştan gelen montaj kalemleri hariç), tarih = yapıldığı gün
-//   - Mağaza satışı: iptal edilmemiş satışın satırları, satış geneli indirim satırlara dağıtılır
-//   - Proje: iptal edilmemiş projenin satılan ürün ve işçilik geliri kalemleri, tarih = kalemin tarihi
-//   - Satış faturası: kesilmiş (SENT) giden faturanın kendi satırları; iş emri, satış, proje ve hakediş satırları kendi belgesinde sayıldığı için atlanır.
-//     İade faturası eksi yazılır. Alış ve masraf faturaları satış değildir.
-// Tutarlar TL. İş emri, satış ve proje fiyatları KDV dahil tutulduğundan KDV hariç tutar ürün / hizmet KDV oranıyla bulunur (faturaya aktarımdaki kuralla aynı).
-// Maliyet KDV hariç alış maliyetidir: iş emri ve satışta kalem eklenirken kopyalanan alış fiyatı, projede kalemin birim maliyeti,
-// faturada ürünün dönem sonuna kadarki ağırlıklı ortalama maliyeti (lib/stock-cost.ts), o da yoksa kart alış fiyatı (TL).
-// Hizmetin maliyeti 0 sayılır. Partner işleri (partner modülü açıkken) satış raporuna girmez; onların cirosu firma payıdır.
+// Wolvox'taki gibi yalnız kesilmiş satış faturalarından hesaplanır (FATURA / FATURAHR, FATURA_DURUMU satış ve satış iade;
+// kullanıcı kararı 2026-12-21). Faturası kesilmemiş iş emri, mağaza satışı ve proje kalemi rapora girmez.
+//   - Fatura: giden, kesilmiş (SENT), iptal edilmemiş satış faturası; alış ve masraf faturaları (docType) satış değildir. Tarih = kesim tarihi.
+//   - Satırların hepsi sayılır (iş emrinden, mağaza satışından, projeden, siparişten aktarılan satırlar da); "kaynak" satırın nereden geldiğidir.
+//   - İade faturası eksi yazılır. Tutar satırın KDV hariç tutarından fatura geneli iskonto payı düşülerek alınır; TL.
+// Maliyet KDV hariç alış maliyetidir: iş emrinden ya da mağaza satışından gelen satırda o belgedeki aynı ürünün kalemine kopyalanan
+// alış fiyatı, projeden gelende proje kaleminin birim maliyeti; diğerlerinde ürünün dönem sonuna kadarki ağırlıklı ortalama
+// maliyeti (lib/stock-cost.ts), o da yoksa kart alış fiyatı (TL). Hizmetin maliyeti 0 sayılır.
 import { db } from "./db";
 import { n } from "./format";
-import { FEATURES } from "./features";
-import { isLinkedSource } from "./linked-source";
 import { averageCosts } from "./stock-cost";
 import { groupOptions, groupNodes, type GroupOption } from "./customerGroups";
 
 const r2 = (x: number) => Math.round(x * 100) / 100;
-const net = (gross: number, vat: number) => gross / (1 + vat / 100);
 
+/** Fatura satırının geldiği yer (InvoiceLine.source öneki). */
 export type SalesSource = "IS" | "SATIS" | "PROJE" | "FATURA";
-export const SOURCE_LABEL: Record<SalesSource, string> = { IS: "İş emri", SATIS: "Mağaza satışı", PROJE: "Proje", FATURA: "Satış faturası" };
+export const SOURCE_LABEL: Record<SalesSource, string> = { IS: "İş emrinden", SATIS: "Mağaza satışından", PROJE: "Projeden", FATURA: "Doğrudan fatura" };
+const sourceOf = (src: string | null): SalesSource => (src?.startsWith("WO:") ? "IS" : src?.startsWith("SALE:") ? "SATIS" : src?.startsWith("PRJ:") || src?.startsWith("HK:") ? "PROJE" : "FATURA");
 
 export type SalesLine = {
   date: Date; source: SalesSource; docId: string; docNo: string; href: string; isReturn: boolean;
@@ -36,122 +32,71 @@ export type SalesLine = {
 export type SalesFilter = {
   from: Date; to: Date;
   kaynak?: string | null; // SalesSource ya da boş
+  belge?: string | null; // SATIS | IADE
   mgrup?: string | null; ok1?: string | null; ok2?: string | null; ok3?: string | null;
   kat?: string | null; marka?: string | null; tur?: string | null; // tur: URUN | HIZMET
   q?: string | null; // ürün / hizmet adı ya da kodu
-  musteri?: string | null; // müşteri kimliği, "PERAKENDE" perakende satışlar
+  musteri?: string | null; // müşteri kimliği
   urun?: string | null; // itemKey
 };
 
-type ProductInfo = { id: string; name: string; code: string | null; vatRate: number; categoryId: string | null; brandId: string | null; category: string | null; brand: string | null; unit: string | null; purchasePrice: number | null };
+type ProductInfo = { id: string; name: string; code: string | null; categoryId: string | null; brandId: string | null; category: string | null; brand: string | null; unit: string | null; purchasePrice: number | null };
 type CustomerInfo = { id: string; name: string; customerNo: number | null; groupId: string | null; midGroupId: string | null; subGroupId: string | null; specialCode1: string | null; specialCode2: string | null; specialCode3: string | null };
 
-/** Dönemdeki bütün satış satırları + ürün ve müşteri bilgileri. Süzgeçler satırlara uygulanır. */
+/** Dönemde kesilen satış ve iade faturalarının satırları + ürün ve müşteri bilgileri. Süzgeçler satırlara uygulanır. */
 export async function salesLines(f: SalesFilter) {
-  const want = (s: SalesSource) => !f.kaynak || f.kaynak === s;
   const range = { gte: f.from, lt: f.to };
-  const [wos, sales, projects, invoices] = await Promise.all([
-    want("IS") ? db.workOrder.findMany({
-      where: { status: { in: ["DONE", "COMPLETED"] }, doneAt: range, ...(FEATURES.partner ? { partnerId: null } : {}) },
-      select: { id: true, orderNo: true, doneAt: true, customerId: true, items: { select: { kind: true, catalogId: true, name: true, quantity: true, unitPrice: true, unitCost: true, fromSale: true, result: true } } },
-    }) : [],
-    want("SATIS") ? db.sale.findMany({
-      where: { cancelledAt: null, createdAt: range },
-      select: { id: true, saleNo: true, createdAt: true, customerId: true, total: true, lines: { select: { productId: true, serviceId: true, name: true, quantity: true, unitPrice: true, unitCost: true, discount: true } } },
-    }) : [],
-    want("PROJE") ? db.projectItem.findMany({
-      where: { kind: { in: ["PRODUCT_SALE", "LABOR"] }, date: range, project: { status: { not: "IPTAL" } } },
-      select: { id: true, kind: true, productId: true, title: true, quantity: true, unitPrice: true, unitCost: true, date: true, project: { select: { id: true, code: true, name: true, customerId: true } } },
-    }) : [],
-    want("FATURA") ? db.invoice.findMany({
-      where: { direction: "GIDEN", docType: null, status: "SENT", cancelledAt: null, OR: [{ issuedAt: range }, { issuedAt: null, createdAt: range }] },
-      select: { id: true, type: true, docNo: true, invoiceNo: true, issuedAt: true, createdAt: true, customerId: true, buyerName: true, items: { select: { productId: true, name: true, quantity: true, net: true, vatRate: true, discountShare: true, source: true } } },
-    }) : [],
+  const invoices = await db.invoice.findMany({
+    where: {
+      direction: "GIDEN", docType: null, status: "SENT", cancelledAt: null, OR: [{ issuedAt: range }, { issuedAt: null, createdAt: range }],
+      ...(f.belge === "IADE" ? { type: "IADE" } : f.belge === "SATIS" ? { type: { not: "IADE" } } : {}),
+    },
+    select: { id: true, type: true, docNo: true, invoiceNo: true, issuedAt: true, createdAt: true, customerId: true, buyerName: true, items: { orderBy: { lineNo: "asc" }, select: { productId: true, name: true, quantity: true, net: true, vatRate: true, discountShare: true, source: true } } },
+  });
+
+  // Belgeden gelen satırın maliyeti: o belgedeki aynı ürünün kalemine yazılan alış fiyatı
+  const ids = (p: string) => [...new Set(invoices.flatMap((v) => v.items.map((l) => l.source)).filter((s): s is string => !!s?.startsWith(p)).map((s) => s.slice(p.length)))];
+  const [woItems, saleLines, prjItems] = await Promise.all([
+    ids("WO:").length ? db.workOrderItem.findMany({ where: { workOrderId: { in: ids("WO:") }, kind: "PRODUCT", unitCost: { not: null } }, select: { workOrderId: true, catalogId: true, unitCost: true } }) : [],
+    ids("SALE:").length ? db.saleLine.findMany({ where: { saleId: { in: ids("SALE:") }, productId: { not: null }, unitCost: { not: null } }, select: { saleId: true, productId: true, unitCost: true } }) : [],
+    ids("PRJ:").length ? db.projectItem.findMany({ where: { id: { in: ids("PRJ:") }, unitCost: { not: null } }, select: { id: true, unitCost: true } }) : [],
   ]);
+  const docCost = new Map<string, number>();
+  for (const i of woItems) if (i.catalogId) docCost.set(`WO:${i.workOrderId}|${i.catalogId}`, n(i.unitCost));
+  for (const l of saleLines) docCost.set(`SALE:${l.saleId}|${l.productId}`, n(l.unitCost));
+  for (const i of prjItems) docCost.set(`PRJ:${i.id}`, n(i.unitCost));
 
-  // Hakediş satırı: gelir kalemi olmayan projede borç faturadan doğar (lib/cari-core.ts); orada satış da faturadır
-  const hkIds = [...new Set(invoices.flatMap((v) => v.items.map((l) => l.source)).filter((s): s is string => !!s?.startsWith("HK:")).map((s) => s.slice(3)))];
-  const ownHk = new Set<string>();
-  if (hkIds.length) {
-    const bills = await db.projectProgressBill.findMany({ where: { id: { in: hkIds } }, select: { id: true, projectId: true } });
-    const withIncome = new Set((await db.projectItem.groupBy({ by: ["projectId"], where: { projectId: { in: [...new Set(bills.map((b) => b.projectId))] }, kind: { in: ["PRODUCT_SALE", "LABOR"] }, unitPrice: { gt: 0 } } })).map((x) => x.projectId));
-    for (const b of bills) if (!withIncome.has(b.projectId)) ownHk.add(`HK:${b.id}`);
-  }
-  const ownLine = (src: string | null) => !isLinkedSource(src) || ownHk.has(src ?? "");
-
-  // ürün, hizmet ve müşteri bilgileri
-  const prodIds = new Set<string>(), svcIds = new Set<string>(), custIds = new Set<string>();
-  for (const w of wos) { if (w.customerId) custIds.add(w.customerId); for (const i of w.items) if (i.catalogId) (i.kind === "PRODUCT" ? prodIds : svcIds).add(i.catalogId); }
-  for (const s of sales) { if (s.customerId) custIds.add(s.customerId); for (const l of s.lines) { if (l.productId) prodIds.add(l.productId); if (l.serviceId) svcIds.add(l.serviceId); } }
-  for (const p of projects) { custIds.add(p.project.customerId); if (p.productId) prodIds.add(p.productId); }
+  const prodIds = new Set<string>(), custIds = new Set<string>();
   for (const v of invoices) { if (v.customerId) custIds.add(v.customerId); for (const l of v.items) if (l.productId) prodIds.add(l.productId); }
-  const [prods, svcs, custs, avg, nodes] = await Promise.all([
-    prodIds.size ? db.product.findMany({ where: { id: { in: [...prodIds] } }, select: { id: true, name: true, code: true, vatRate: true, categoryId: true, brandId: true, purchasePrice: true, purchaseCurrency: true, category: { select: { name: true } }, brand: { select: { name: true } }, unit: { select: { name: true } } } }) : [],
-    svcIds.size ? db.service.findMany({ where: { id: { in: [...svcIds] } }, select: { id: true, name: true, code: true, vatRate: true, unitName: true } }) : [],
+  const [prods, custs, avg, nodes] = await Promise.all([
+    prodIds.size ? db.product.findMany({ where: { id: { in: [...prodIds] } }, select: { id: true, name: true, code: true, categoryId: true, brandId: true, purchasePrice: true, purchaseCurrency: true, category: { select: { name: true } }, brand: { select: { name: true } }, unit: { select: { name: true } } } }) : [],
     custIds.size ? db.customer.findMany({ where: { id: { in: [...custIds] } }, select: { id: true, name: true, customerNo: true, groupId: true, midGroupId: true, subGroupId: true, specialCode1: true, specialCode2: true, specialCode3: true } }) : [],
-    invoices.length && prodIds.size ? averageCosts(db, { productIds: [...prodIds], until: f.to }) : Promise.resolve(new Map<string, { avg: number | null }>()),
+    prodIds.size ? averageCosts(db, { productIds: [...prodIds], until: f.to }) : Promise.resolve(new Map<string, { avg: number | null }>()),
     groupNodes(db),
   ]);
-  const product = new Map<string, ProductInfo>(prods.map((p) => [p.id, { id: p.id, name: p.name, code: p.code, vatRate: p.vatRate, categoryId: p.categoryId, brandId: p.brandId, category: p.category?.name ?? null, brand: p.brand?.name ?? null, unit: p.unit?.name ?? null, purchasePrice: p.purchasePrice != null && p.purchaseCurrency === "TRY" ? n(p.purchasePrice) : null }]));
-  const service = new Map(svcs.map((x) => [x.id, x]));
+  const product = new Map<string, ProductInfo>(prods.map((p) => [p.id, { id: p.id, name: p.name, code: p.code, categoryId: p.categoryId, brandId: p.brandId, category: p.category?.name ?? null, brand: p.brand?.name ?? null, unit: p.unit?.name ?? null, purchasePrice: p.purchasePrice != null && p.purchaseCurrency === "TRY" ? n(p.purchasePrice) : null }]));
   const customer = new Map<string, CustomerInfo>(custs.map((c) => [c.id, c]));
-  const cName = (id: string | null, fb = "Perakende") => (id ? customer.get(id)?.name ?? "—" : fb);
-  const vatOf = (productId: string | null, serviceId: string | null) => (productId ? product.get(productId)?.vatRate : serviceId ? service.get(serviceId)?.vatRate : undefined) ?? 20;
-  const key = (productId: string | null, serviceId: string | null, name: string) => (productId ? `P:${productId}` : serviceId ? `S:${serviceId}` : `N:${name.trim().toLocaleLowerCase("tr")}`);
-  const itemName = (productId: string | null, serviceId: string | null, name: string | null) => (productId ? product.get(productId)?.name : serviceId ? service.get(serviceId)?.name : undefined) ?? name ?? "—";
 
   const out: SalesLine[] = [];
-  for (const w of wos) {
-    for (const i of w.items) {
-      if (i.fromSale || i.result === "CANCELLED" || i.result === "NOT_DONE") continue;
-      const pid = i.kind === "PRODUCT" ? i.catalogId : null, sid = i.kind === "SERVICE" ? i.catalogId : null;
-      const q = n(i.quantity), gross = n(i.unitPrice) * q;
-      const isProd = i.kind === "PRODUCT";
-      out.push({
-        date: w.doneAt!, source: "IS", docId: w.id, docNo: `İş #${w.orderNo}`, href: `/is-emirleri/${w.id}`, isReturn: false,
-        customerId: w.customerId, customerName: cName(w.customerId),
-        productId: pid, itemKey: key(pid, sid, i.name), itemName: itemName(pid, sid, i.name), itemKind: isProd ? "URUN" : "HIZMET",
-        qty: q, gross, net: net(gross, vatOf(pid, sid)), cost: isProd && i.unitCost != null ? n(i.unitCost) * q : 0, costKnown: !isProd || i.unitCost != null,
-      });
-    }
-  }
-  for (const s of sales) {
-    const lineGross = s.lines.map((l) => n(l.unitPrice) * n(l.quantity) - n(l.discount));
-    const sum = lineGross.reduce((a, b) => a + b, 0);
-    const factor = sum > 0.004 ? n(s.total) / sum : 1; // satış geneli indirim satırlara oranla dağıtılır
-    s.lines.forEach((l, k) => {
-      const q = n(l.quantity), gross = lineGross[k] * factor;
-      out.push({
-        date: s.createdAt, source: "SATIS", docId: s.id, docNo: `Satış #${s.saleNo}`, href: `/satis/${s.id}`, isReturn: false,
-        customerId: s.customerId, customerName: cName(s.customerId),
-        productId: l.productId, itemKey: key(l.productId, l.serviceId, l.name ?? ""), itemName: itemName(l.productId, l.serviceId, l.name), itemKind: l.productId ? "URUN" : "HIZMET",
-        qty: q, gross, net: net(gross, vatOf(l.productId, l.serviceId)), cost: l.productId && l.unitCost != null ? n(l.unitCost) * q : 0, costKnown: !l.productId || l.unitCost != null,
-      });
-    });
-  }
-  for (const p of projects) {
-    const q = n(p.quantity), gross = q * n(p.unitPrice);
-    const isProd = p.kind === "PRODUCT_SALE";
-    const name = p.title ?? (p.kind === "LABOR" ? "İşçilik" : "Ürün");
-    out.push({
-      date: p.date, source: "PROJE", docId: p.project.id, docNo: `Proje ${p.project.code ?? p.project.name}`, href: `/projeler/${p.project.id}`, isReturn: false,
-      customerId: p.project.customerId, customerName: cName(p.project.customerId),
-      productId: p.productId, itemKey: key(p.productId, null, name), itemName: itemName(p.productId, null, name), itemKind: p.productId ? "URUN" : "HIZMET",
-      qty: q, gross, net: net(gross, vatOf(p.productId, null)), cost: isProd && p.unitCost != null ? n(p.unitCost) * q : 0, costKnown: !isProd || p.unitCost != null,
-    });
-  }
   for (const v of invoices) {
     const ret = v.type === "IADE", sign = ret ? -1 : 1;
     const date = v.issuedAt ?? v.createdAt;
+    const cName = v.customerId ? customer.get(v.customerId)?.name ?? v.buyerName ?? "—" : v.buyerName ?? "—";
     for (const l of v.items) {
-      if (!ownLine(l.source)) continue;
       const q = n(l.quantity), lnet = n(l.net) - n(l.discountShare);
-      const unitCost = l.productId ? avg.get(l.productId)?.avg ?? product.get(l.productId)?.purchasePrice ?? null : null;
+      const pid = l.productId;
+      let unitCost: number | null = null;
+      if (pid) {
+        const src = l.source ?? "";
+        unitCost = (src.startsWith("WO:") || src.startsWith("SALE:") ? docCost.get(`${src}|${pid}`) : src.startsWith("PRJ:") ? docCost.get(src) : undefined)
+          ?? avg.get(pid)?.avg ?? product.get(pid)?.purchasePrice ?? null;
+      }
+      const name = (pid ? product.get(pid)?.name : undefined) ?? l.name;
       out.push({
-        date, source: "FATURA", docId: v.id, docNo: v.docNo ?? v.invoiceNo ?? "Fatura", href: `/fatura/${v.id}`, isReturn: ret,
-        customerId: v.customerId, customerName: cName(v.customerId, v.buyerName ?? "—"),
-        productId: l.productId, itemKey: key(l.productId, null, l.name), itemName: itemName(l.productId, null, l.name), itemKind: l.productId ? "URUN" : "HIZMET",
-        qty: sign * q, net: sign * lnet, gross: sign * lnet * (1 + l.vatRate / 100), cost: sign * (unitCost ?? 0) * q, costKnown: !l.productId || unitCost != null,
+        date, source: sourceOf(l.source), docId: v.id, docNo: v.docNo ?? v.invoiceNo ?? "Fatura", href: `/fatura/${v.id}`, isReturn: ret,
+        customerId: v.customerId, customerName: cName,
+        productId: pid, itemKey: pid ? `P:${pid}` : `N:${l.name.trim().toLocaleLowerCase("tr")}`, itemName: name, itemKind: pid ? "URUN" : "HIZMET",
+        qty: sign * q, net: sign * lnet, gross: sign * lnet * (1 + l.vatRate / 100), cost: sign * (unitCost ?? 0) * q, costKnown: !pid || unitCost != null,
       });
     }
   }
@@ -162,7 +107,8 @@ export async function salesLines(f: SalesFilter) {
   const code = (v: string | null | undefined, want?: string | null) => !want?.trim() || (want.trim() === "-" ? !v : (v ?? "").toLocaleLowerCase("tr") === want.trim().toLocaleLowerCase("tr"));
   const lines = out.filter((l) => {
     const c = l.customerId ? customer.get(l.customerId) : undefined;
-    if (f.musteri) { if (f.musteri === "PERAKENDE" ? !!l.customerId : l.customerId !== f.musteri) return false; }
+    if (f.kaynak && l.source !== f.kaynak) return false;
+    if (f.musteri) { if (f.musteri === "CARISIZ" ? !!l.customerId : l.customerId !== f.musteri) return false; }
     if (f.urun && l.itemKey !== f.urun) return false;
     if (f.mgrup) {
       if (f.mgrup === "-") { if (c && (c.groupId || c.midGroupId || c.subGroupId)) return false; }
@@ -208,9 +154,9 @@ export function byBrand(d: SalesData) {
 }
 export function byCustomer(d: SalesData) {
   const path = (c?: CustomerInfo) => (c ? d.groups.find((g) => g.id === (c.subGroupId ?? c.midGroupId ?? c.groupId))?.path ?? "" : "");
-  return aggregate(d.lines, (l) => l.customerId ?? (l.source === "FATURA" ? `F:${l.customerName}` : "PERAKENDE"), (l, k) => {
+  return aggregate(d.lines, (l) => l.customerId ?? `F:${l.customerName}`, (l) => {
     const c = l.customerId ? d.customer.get(l.customerId) : undefined;
-    return { name: c ? c.name : k === "PERAKENDE" ? "Perakende (müşterisiz satış)" : l.customerName, sub: [c?.customerNo ? `No ${c.customerNo}` : null, path(c), c?.specialCode1].filter(Boolean).join(" · "), href: c ? `/musteriler/${c.id}` : undefined, drill: c ? { musteri: c.id } : k === "PERAKENDE" ? { musteri: "PERAKENDE" } : undefined };
+    return { name: c ? c.name : l.customerName, sub: c ? [c.customerNo ? `No ${c.customerNo}` : null, path(c), c.specialCode1].filter(Boolean).join(" · ") : "Carisiz fatura (alıcı adı)", href: c ? `/musteriler/${c.id}` : undefined, drill: c ? { musteri: c.id } : { musteri: "CARISIZ" } };
   });
 }
 /** Müşteri grubuna göre (Wolvox: En çok satış yapılan müşteri grupları). level 1 grup, 2 ara grup, 3 alt grup. */
@@ -218,7 +164,7 @@ export function byGroup(d: SalesData, level: 1 | 2 | 3) {
   const field = level === 1 ? "groupId" : level === 2 ? "midGroupId" : "subGroupId";
   return aggregate(d.lines, (l) => (l.customerId ? d.customer.get(l.customerId)?.[field] ?? "-" : "-"), (_l, k) => {
     const g = d.groups.find((x) => x.id === k);
-    return { name: g ? g.path : level === 1 ? "Grupsuz müşteriler ve perakende" : "Bu kademede grubu olmayanlar", drill: g ? { mgrup: g.id } : undefined };
+    return { name: g ? g.path : level === 1 ? "Grupsuz müşteriler ve carisiz faturalar" : "Bu kademede grubu olmayanlar", drill: g ? { mgrup: g.id } : undefined };
   });
 }
 export function bySource(d: SalesData) {
@@ -248,7 +194,7 @@ export function monthly(d: SalesData, rows: "urun" | "musteri" | "grup" | "kateg
   const idx = new Map(months.map((m, i) => [m, i]));
   const keyOf = (l: SalesLine) => {
     if (rows === "urun") return l.itemKey;
-    if (rows === "musteri") return l.customerId ?? (l.source === "FATURA" ? `F:${l.customerName}` : "PERAKENDE");
+    if (rows === "musteri") return l.customerId ?? `F:${l.customerName}`;
     if (rows === "grup") return (l.customerId ? d.customer.get(l.customerId)?.groupId : null) ?? "-";
     return l.productId ? d.product.get(l.productId)?.categoryId ?? "-" : "H";
   };
