@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { db } from "./db";
 import { ALL_PERMS, effectivePerms } from "./perms";
 import { SESSION_COOKIE, readSession, signSession, type SessionData } from "./session";
+import { cookieSecure } from "./cookieSecure";
 
 export type CurrentUser = {
   id: string;
@@ -79,7 +80,7 @@ export async function requirePerm(...anyOf: string[]): Promise<CurrentUser> {
 export async function setSession(data: SessionData) {
   const jar = await cookies();
   jar.set(SESSION_COOKIE, await signSession(data), {
-    httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 60 * 60 * 12,
+    httpOnly: true, sameSite: "lax", secure: await cookieSecure(), path: "/", maxAge: 60 * 60 * 12,
   });
 }
 

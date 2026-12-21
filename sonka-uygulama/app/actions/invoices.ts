@@ -17,7 +17,7 @@ import { setSetting } from "@/lib/settings";
 import { lookFromParams, DESIGN_TEMPLATES } from "@/lib/invoiceDesign";
 import { invoiceLookFull } from "@/lib/bank";
 import { checkXslt, xsltBytes } from "@/lib/einvoice/xsltCheck";
-import { XSLT_ACTIVE_KEY, XSLT_DESIGNS_KEY, XSLT_DESIGN_MAX, listDesigns, newDesignId, xsltDesignKey, type XsltDesign } from "@/lib/einvoice/xsltData";
+import { XSLT_ACTIVE_KEY, XSLT_DESIGNS_KEY, XSLT_DESIGN_MAX, listDesigns, newDesignId, txSet, withDesignList, xsltDesignKey, type XsltDesign } from "@/lib/einvoice/xsltData";
 import { xsltAccess, XSLT_PHONE_MSG } from "@/lib/einvoice/xsltAccess";
 import { redirect } from "next/navigation";
 import { rateOf } from "@/lib/fx";
@@ -394,76 +394,86 @@ async function xsltUser() {
 const XSLT_PAGE = "/ayarlar/fatura-tasarimi";
 const designName = (v: FormDataEntryValue | null) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, 60);
 
-async function writeDesignList(designs: XsltDesign[]) {
-  await setSetting(XSLT_DESIGNS_KEY, designs);
-}
-
 /** [MÜŞTERİ 2026-12-18] Kod ekranındaki şablonu kaydet: açık tasarımın üzerine (mod=kaydet) ya da yeni tasarım olarak (mod=farkli).
- *  aktif işaretliyse kaydedilen tasarım faturada kullanılır. Sunucu da denetler (dış dosya / adres okuyan yapılar reddedilir). */
+ *  aktif işaretliyse kaydedilen tasarım faturada kullanılır. Sunucu da denetler (dış dosya / adres okuyan yapılar reddedilir).
+ *  [MADDE 4 2026-12-21] Aynı anda kayıt: liste kilitli okunur. Düzenleyici açtığı sürümü (surum) gönderir; o arada başkası aynı
+ *  tasarımı kaydettiyse üzerine yazılmaz, bu kişinin hâli "(sizin değişikliğiniz)" adıyla ayrı tasarım olarak saklanır.
+ *  Açılan tasarım o arada silindiyse yeni tasarım olarak kaydedilir. */
 export async function saveXsltDesign(fd: FormData) {
   const me = await xsltUser();
   // Denetlenen metnin kendisi saklanır (önceden kırpılmadan saklanıyordu; boşlukla şişirilip sınır aşılabiliyordu)
   const text = String(fd.get("xslt") ?? "").replace(/\r\n/g, "\n").trim();
   const { errors } = checkXslt(text);
   if (errors.length) return fail(`XSLT kaydedilmedi: ${errors[0]}`);
-  const { designs, activeId } = await listDesigns();
-  const open = designs.find((d) => d.id === String(fd.get("tasarimId") ?? ""));
-  const asNew = fd.get("mod") === "farkli" || !open;
-  if (asNew && designs.length >= XSLT_DESIGN_MAX) return fail(`En fazla ${XSLT_DESIGN_MAX} tasarım kaydedilebilir; önce kullanmadığınız bir tasarımı silin`);
-  const now = new Date().toISOString();
-  const target: XsltDesign = asNew ? { id: newDesignId(), name: designName(fd.get("ad")) || `Tasarım ${designs.length + 1}`, updatedAt: now } : { ...open!, updatedAt: now };
+  const openId = String(fd.get("tasarimId") ?? "");
+  const seenVersion = String(fd.get("surum") ?? "");
   const makeActive = !!fd.get("aktif");
-  await attempt(async () => {
-    await setSetting(xsltDesignKey(target.id), text);
-    await writeDesignList(asNew ? [...designs, target] : designs.map((d) => (d.id === target.id ? target : d)));
-    if (makeActive && activeId !== target.id) await setSetting(XSLT_ACTIVE_KEY, target.id);
-    await audit(me, "UPDATE", "Setting", { label: `Fatura tasarımı (XSLT) ${asNew ? "yeni kaydedildi" : "güncellendi"}: ${target.name} (${Math.round(xsltBytes(text) / 1000)} KB)${makeActive ? ", faturada kullanılıyor" : ""}` });
-  });
-  return done(`"${target.name}" kaydedildi${makeActive || activeId === target.id ? " ve faturada kullanılıyor" : ""}`, `${XSLT_PAGE}?tasarim=${target.id}#xslt-kod`);
+  const r = await attempt(() => withDesignList(async (tx, designs, activeId) => {
+    const open = designs.find((d) => d.id === openId);
+    const wantNew = fd.get("mod") === "farkli";
+    const gone = !wantNew && !!openId && !open;
+    const clash = !wantNew && !!open && !!seenVersion && open.updatedAt !== seenVersion;
+    const asNew = wantNew || !open || clash;
+    if (asNew && designs.length >= XSLT_DESIGN_MAX) {
+      throw new UserError(clash
+        ? `Bu tasarımı siz açtıktan sonra ${open!.updatedBy ?? "başka biri"} kaydetti; sizin hâlinizi ayrı saklamak için yer yok (en fazla ${XSLT_DESIGN_MAX} tasarım). Kodunuz düzenleyicide duruyor: İndir ile saklayıp kullanmadığınız bir tasarımı silin.`
+        : `En fazla ${XSLT_DESIGN_MAX} tasarım kaydedilebilir; önce kullanmadığınız bir tasarımı silin`);
+    }
+    const now = new Date().toISOString();
+    const name = clash ? `${open!.name} (sizin değişikliğiniz)`.slice(0, 60)
+      : gone ? designName(fd.get("acikAd")) || `Tasarım ${designs.length + 1}`
+      : designName(fd.get("ad")) || `Tasarım ${designs.length + 1}`;
+    const target: XsltDesign = asNew ? { id: newDesignId(), name, updatedAt: now, updatedBy: me.name } : { ...open!, updatedAt: now, updatedBy: me.name };
+    await txSet(tx, xsltDesignKey(target.id), text);
+    await txSet(tx, XSLT_DESIGNS_KEY, asNew ? [...designs, target] : designs.map((d) => (d.id === target.id ? target : d)));
+    if (makeActive && activeId !== target.id) await txSet(tx, XSLT_ACTIVE_KEY, target.id);
+    return { target, asNew, clash, gone, other: open?.updatedBy, active: makeActive || activeId === target.id };
+  }));
+  const { target, asNew, clash, gone, other, active } = r;
+  await audit(me, "UPDATE", "Setting", { label: `Fatura tasarımı (XSLT) ${asNew ? "yeni kaydedildi" : "güncellendi"}: ${target.name} (${Math.round(xsltBytes(text) / 1000)} KB)${active ? ", faturada kullanılıyor" : ""}${clash ? ", aynı anda değişiklik nedeniyle ayrı kaydedildi" : ""}` });
+  const msg = clash
+    ? `Bu tasarımı siz açtıktan sonra ${other ?? "başka biri"} kaydetti. Onun hâli korunuyor; sizinki "${target.name}" adıyla ayrı kaydedildi. Tasarımlar'dan karşılaştırıp istemediğinizi silebilirsiniz`
+    : gone ? `Açtığınız tasarım siz düzenlerken silinmiş; kodunuz "${target.name}" adıyla yeni tasarım olarak kaydedildi`
+    : `"${target.name}" kaydedildi`;
+  return done(`${msg}${active ? (clash || gone ? "; faturada bu kullanılıyor" : " ve faturada kullanılıyor") : ""}`, `${XSLT_PAGE}?tasarim=${target.id}#xslt-kod`);
 }
 
-/** [MÜŞTERİ 2026-12-18] Tasarımlar listesi: faturada kullan (aktif; id "varsayilan" = hazır şablon), adını değiştir (ad), sil (sil). Hazır şablon silinemez. */
+/** [MÜŞTERİ 2026-12-18] Tasarımlar listesi: faturada kullan (aktif; id "varsayilan" = hazır şablon), adını değiştir (ad), sil (sil). Hazır şablon silinemez.
+ *  [MADDE 4 2026-12-21] Liste kilitli okunur, aynı anda yapılan işlemler birbirini ezmez. */
 export async function xsltDesignOp(fd: FormData) {
   const me = await xsltUser();
   // Düğmeler op gönderir; "Adını değiştir" formu düğmesiz gönderildiği için islem alanını kullanır
   const op = String(fd.get("op") ?? fd.get("islem") ?? "");
   const id = String(fd.get("tasarimId") ?? "");
-  const { designs, activeId } = await listDesigns();
-  if (op === "aktif" && id === "varsayilan") {
-    await attempt(async () => {
-      await setSetting(XSLT_ACTIVE_KEY, null);
-      await audit(me, "UPDATE", "Setting", { label: "Faturada hazır şablon kullanılıyor (XSLT tasarımı bırakıldı)" });
-    });
-    return done("Faturada hazır şablon kullanılıyor");
-  }
-  const d = designs.find((x) => x.id === id);
-  if (!d) return fail("Tasarım bulunamadı; sayfayı yenileyin");
-  if (op === "aktif") {
-    await attempt(async () => {
-      await setSetting(XSLT_ACTIVE_KEY, d.id);
-      await audit(me, "UPDATE", "Setting", { label: `Faturada kullanılan XSLT tasarımı: ${d.name}` });
-    });
-    return done(`Faturada "${d.name}" kullanılıyor`);
-  }
-  if (op === "ad") {
-    const name = designName(fd.get("ad"));
-    if (!name) return fail("Tasarım adı boş olamaz");
-    await attempt(async () => {
-      await writeDesignList(designs.map((x) => (x.id === d.id ? { ...x, name } : x)));
-      await audit(me, "UPDATE", "Setting", { label: `XSLT tasarımının adı değişti: ${d.name} → ${name}` });
-    });
-    return done(`Tasarımın adı "${name}" oldu`);
-  }
-  if (op === "sil") {
-    await attempt(async () => {
-      await writeDesignList(designs.filter((x) => x.id !== d.id));
-      await db.setting.deleteMany({ where: { key: xsltDesignKey(d.id) } });
-      if (activeId === d.id) await setSetting(XSLT_ACTIVE_KEY, null);
-      await audit(me, "DELETE", "Setting", { label: `XSLT tasarımı silindi: ${d.name}${activeId === d.id ? " (faturada hazır şablona dönüldü)" : ""}` });
-    });
-    return done(`"${d.name}" silindi${activeId === d.id ? "; faturada hazır şablon kullanılıyor" : ""}`, `${XSLT_PAGE}?mod=xslt#xslt-kod`);
-  }
-  return fail("Geçersiz işlem");
+  if (!["aktif", "ad", "sil"].includes(op)) return fail("Geçersiz işlem");
+  const name = designName(fd.get("ad"));
+  if (op === "ad" && !name) return fail("Tasarım adı boş olamaz");
+  const r = await attempt(() => withDesignList(async (tx, designs, activeId) => {
+    if (op === "aktif" && id === "varsayilan") {
+      await txSet(tx, XSLT_ACTIVE_KEY, null);
+      return { label: "Faturada hazır şablon kullanılıyor (XSLT tasarımı bırakıldı)", msg: "Faturada hazır şablon kullanılıyor", kind: "UPDATE" as const };
+    }
+    const d = designs.find((x) => x.id === id);
+    if (!d) throw new UserError("Tasarım bulunamadı (başka biri silmiş olabilir); sayfayı yenileyin");
+    if (op === "aktif") {
+      await txSet(tx, XSLT_ACTIVE_KEY, d.id);
+      return { label: `Faturada kullanılan XSLT tasarımı: ${d.name}`, msg: `Faturada "${d.name}" kullanılıyor`, kind: "UPDATE" as const };
+    }
+    if (op === "ad") {
+      await txSet(tx, XSLT_DESIGNS_KEY, designs.map((x) => (x.id === d.id ? { ...x, name } : x)));
+      return { label: `XSLT tasarımının adı değişti: ${d.name} → ${name}`, msg: `Tasarımın adı "${name}" oldu`, kind: "UPDATE" as const };
+    }
+    await txSet(tx, XSLT_DESIGNS_KEY, designs.filter((x) => x.id !== d.id));
+    await tx.setting.deleteMany({ where: { key: xsltDesignKey(d.id) } });
+    if (activeId === d.id) await txSet(tx, XSLT_ACTIVE_KEY, null);
+    return {
+      label: `XSLT tasarımı silindi: ${d.name}${activeId === d.id ? " (faturada hazır şablona dönüldü)" : ""}`,
+      msg: `"${d.name}" silindi${activeId === d.id ? "; faturada hazır şablon kullanılıyor" : ""}`,
+      kind: "DELETE" as const, path: `${XSLT_PAGE}?mod=xslt#xslt-kod`,
+    };
+  }));
+  await audit(me, r.kind, "Setting", { label: r.label });
+  return done(r.msg, "path" in r ? r.path : undefined);
 }
 
 /** Kur farkı faturası (Wolvox: dövizli faturada tahsilat / ödeme kuru farklıysa). Fark TL'dir:
