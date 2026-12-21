@@ -2,9 +2,11 @@
 // Anahtar .env'deki ZAMANLAYICI_ANAHTARI; başlıkta "x-zamanlayici-anahtari" olarak gelir. Anahtar tanımlı değilse kapalıdır.
 import { timingSafeEqual } from "node:crypto";
 import { runDueJobs } from "@/lib/jobs";
+import { runNightlyBackup } from "@/lib/backupJob";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
+export const maxDuration = 1800;
 
 function ok(req: Request) {
   const key = process.env.ZAMANLAYICI_ANAHTARI ?? "";
@@ -15,6 +17,11 @@ function ok(req: Request) {
 
 async function handle(req: Request) {
   if (!ok(req)) return new Response("Yetki yok", { status: 403 });
+  // ?is=yedek: gece yedeğini hemen al (scripts/yedek.sh). Ayarlardaki şifre ve dış kopya hedefi kullanılır.
+  if (new URL(req.url).searchParams.get("is") === "yedek") {
+    const b = await runNightlyBackup();
+    return Response.json(b.ok ? { ok: true, dosya: b.file, disKopya: b.offsite?.message ?? null } : { ok: false, hata: b.error }, { status: b.ok ? 200 : 500 });
+  }
   const r = await runDueJobs();
   return Response.json({ ok: true, ...r });
 }

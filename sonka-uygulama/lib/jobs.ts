@@ -16,6 +16,7 @@ import { audit } from "./audit";
 import { cardSummaries } from "./cards";
 import { sendPush } from "./push";
 import { copyRecurring } from "./incomeExpense";
+import { backupDue, runNightlyBackup } from "./backupJob";
 
 /** Otomatik işler İşlem geçmişine "Sistem (otomatik)" olarak yazılır (16-ayarlar.md satır 158). */
 const sysLog = (entityType: string, label: string, count?: number) => audit(null, "UPDATE", entityType, { label, count, isSystem: true }).catch(() => undefined);
@@ -25,11 +26,12 @@ let busy = false;
 
 const iso = (v: unknown) => (typeof v === "string" ? new Date(v) : null);
 
-/** ZAMANLAYICI=kur: yalnız dolar kuru işi çalışır (demo: dışarıya SMS / santral isteği gitmesin, kur gelsin). */
+/** ZAMANLAYICI=kur: yalnız dolar kuru ve gece yedeği çalışır (demo: dışarıya SMS / santral isteği gitmesin, kur gelsin). */
 const onlyKur = () => process.env.ZAMANLAYICI === "kur";
+const DEMO_JOBS = new Set(["kur", "geceYedegi"]);
 
 async function safe(out: Result, name: string, fn: () => Promise<string | null>) {
-  if (onlyKur() && name !== "kur") return;
+  if (onlyKur() && !DEMO_JOBS.has(name)) return;
   try {
     const r = await fn();
     if (r) out[name] = r;
@@ -128,6 +130,13 @@ export async function runDueJobs(now = new Date()): Promise<Result> {
         sent += await sendPush(r.userId, { title: "Hatırlatma", body: r.title, url: "/gorevler", tag: `hat-${r.id}` }).catch(() => 0);
       }
       return due.length ? `${due.length} hatırlatma, ${sent} bildirim` : null;
+    });
+
+    // Gece yedeği: Ayarlar → Yedekleme'de açıksa seçilen saatten sonra günde bir (en sonda; uzun sürebilir)
+    await safe(out, "geceYedegi", async () => {
+      if (!(await backupDue(now))) return null;
+      const r = await runNightlyBackup(now);
+      return r.ok ? `yedek alındı: ${r.file}${r.offsite ? ` (${r.offsite.ok ? "dış kopya tamam" : "dış kopya alınamadı"})` : ""}` : `hata: ${r.error}`;
     });
 
     await setSetting("jobs.lastRunAt", now.toISOString());

@@ -2306,6 +2306,7 @@ enum AuditAction {
   LOGIN
   LOGOUT
   LOGIN_FAILED
+  VIEW // [KOPYA] görüntüleme kaydı (veri görüntüleyici, sorgu ekranı)
 }
 
 // /ayarlar/islem-gecmisi — değiştirilemez, silinemez (yalnız ekleme)

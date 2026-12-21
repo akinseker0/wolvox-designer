@@ -92,20 +92,45 @@ Santral arama kayıtları 5 dakikada bir çekilir, dolar kuru her gün 10:00 ve 
 
 ## Yedekleme ve geri yükleme
 
-- **Uygulamadan:** Ayarlar → Yedekleme → bir şifre yazıp "Yedek al". Tüm veritabanı şifreli bir `.sonkayedek` dosyası olarak iner. Şifreyi kaybederseniz dosya açılamaz.
-- **Sunucuda her gece:** cPanel → Cron Jobs'a şu satırı ekleyin (yol kendi klasörünüz):
-  `15 3 * * * cd $HOME/sonka-uygulama && bash scripts/yedek.sh >> $HOME/sonka-yedek/yedek.log 2>&1`
-  Veritabanı ve yüklenen dosyalar `BACKUP_DIR`'a (boşsa `~/sonka-yedek`) yazılır, 14 günden eskiler silinir; `.env`'de `BACKUP_PASSWORD` doluysa şifrelenir. Ara sıra bir yedeği bilgisayarınıza indirin; sunucu giderse yedekler de gider.
-- **Uygulamadan geri yükleme:** Ayarlar → Yedekleme → Yedekten geri yükle (yetki `backup.restore`). Dosya incelenir, veri silme şifresi ve "GERİ YÜKLE" onayı istenir, önce şimdiki hâlin yedeği `BACKUP_DIR`'a alınır, sonra tek işlemde yüklenir. Sunucuda `pg_restore` gerekir (yolu farklıysa `.env`'de `PG_RESTORE_PATH`). Uygulamanın eski bir sürümünden alınmış yedekler uygulamadan yüklenmez; aşağıdaki sunucu adımları kullanılır.
+Yedeği uygulamanın kendisi alır ve yükler; sunucuda `pg_dump` / `pg_restore` gerekmez (demo, cPanel ve Supabase / Neon gibi
+hazır PostgreSQL hizmetlerinde aynı çalışır). Yedek tek bir şifreli `.sonkayedek` dosyasıdır: bütün tablolar, istenirse
+fotoğraf ve belgeler, içerik listesi ve her parçanın özeti. Şifre yanlışsa ya da dosya bozuksa açılmaz.
+
+- **Gece yedeği:** Ayarlar → Yedekleme → Gece yedeği: aç, saati, kaç gün saklanacağını ve yedek şifresini seç. Zamanlayıcı
+  (aşağıdaki cron satırı ya da uygulamanın kendi sayacı) seçilen saatten sonra günde bir yedeği `BACKUP_DIR`'a alır, süresi
+  dolan yedekleri siler (en yeni 3 gece yedeği her durumda kalır). Alınamazsa süper yöneticilere bildirim gider, sayfada uyarı çıkar.
+  İsteyen ayrıca `scripts/yedek.sh` ile hemen yedek aldırabilir (aynı ayarlarla).
+- **Sunucu dışı kopya:** aynı sayfada süper yönetici bir hedef girer: S3 uyumlu depolama (Amazon S3, Cloudflare R2,
+  Backblaze B2, Wasabi) ya da WebDAV (Nextcloud, Yandex Disk, ağ diski). Her gece yedeği oraya da kopyalanır, hedefte de aynı
+  saklama süresi uygulanır (yalnız `sonka-gece-*` dosyaları silinir). "Bağlantıyı dene" küçük bir dosya yazıp siler.
+- **Bilgisayara:** "Yedeği indir" şu anki hâli indirir; "Sunucudaki yedekler" listesinden de indirilebilir.
+- **Geri yükleme** (yetki `backup.restore`): sunucudaki yedeklerden seç ya da dosya yükle, şifreyi yaz, "Dosyayı incele":
+  tarih, alan kişi, şimdiki ve yedekteki kayıt sayıları, sürüm uyumu görünür, hiçbir şey değişmez. "Bu yedeği geri yükle" →
+  veri silme şifresi + "GERİ YÜKLE": önce şimdiki hâlin yedeği alınır (alınamazsa durur), veri tek işlemde yüklenir (hata olursa
+  hiçbir şey değişmez; yabancı anahtarlar yükleme sonunda yeniden denetlenir), sonra fotoğraf ve belgeler kopyalanır. Yedekleme
+  ayarları ve veritabanı paneli bağlantısı şimdiki hâliyle kalır. Daha eski sürümden alınmış yedek yüklenir (sonradan eklenen
+  alanlar varsayılan değerle dolar); daha yeni sürümün yedeği reddedilir.
+- **Uygulama hiç açılmıyorsa:** yeni bir kurulum yapın (boş veritabanı + `kurulum`), ilk yöneticiyle girin, Ayarlar → Yedekleme'den
+  yedeği yükleyin. Dosyanın içine bakmak için: `node scripts/yedek-ac.mjs sonka-XXXX.sonkayedek` (tabloları JSON, dosyaları
+  klasör olarak çıkarır). Eski biçimli (`SONKAYEDEK1`, pg_dump içeren) yedekler aynı betikle `.dump`'a açılır ve `pg_restore` ile yüklenir.
 - **Veri silme şifresi** unutulursa: `node --env-file=.env scripts/veri-silme-sifresi-sifirla.mjs`, sonra uygulamadan yenisi belirlenir.
-- **Sunucuda geri yükleme** (uygulama kapalıyken, boş ya da silinebilecek bir veritabanına):
-  ```sh
-  node scripts/yedek-ac.mjs sonka-XXXX.sonkayedek                     # şifreyi sorar, .dump çıkarır
-  # gece yedeği şifreliyse: openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in X.dump.enc -out X.dump
-  pg_restore --clean --if-exists --no-owner -d "$DATABASE_URL_SCHEMASIZ" X.dump
-  tar -xzf sonka-dosyalar-XXXX.tar.gz -C <UPLOAD_DIR'in bir üst klasörü>
-  ```
-  `pg_restore` adresinde `?schema=public` kısmı olmamalı.
+- Testler: `npx tsx --conditions=react-server scripts/yedek-test.ts` (S3 imza örnekleri, sahte S3 / WebDAV).
+
+## Veri görüntüleyici (yalnız süper yönetici)
+
+Ayarlar → Veri görüntüleyici: tablolar ve kayıtlar yalnız okuma; arama, sıralama, sayfalama. Şifre özetleri, doğrulama kodları,
+anahtarlar, entegratör ve santral yapılandırmaları gösterilmez. Her açılış ve her sorgu İşlem geçmişine "Görüntüledi" olarak yazılır.
+Aynı sayfada canlıda kullanılan veritabanı hizmetinin (Supabase, Neon) web paneli adresi girilirse Ayarlar'da bir bağlantı çıkar.
+
+**Sorgu ekranı** ayrı, yalnız okuma yetkili bir veritabanı kullanıcısıyla çalışır; bu kullanıcının gizli sütunlarda okuma izni
+hiç yoktur, her sorgu salt okunur işlemde, 10 saniye ve 500 satır sınırıyla ve kendi bağlantısıyla çalışır. Kurulum:
+
+1. `.env`'e ekleyin (kullanıcı adı ve 12+ karakterlik şifre sizin seçiminiz, uygulamanın kendi kullanıcısından farklı olmalı):
+   `READONLY_DATABASE_URL="postgresql://sonka_okuma:GUCLU_SIFRE@localhost:5432/veritabani?schema=public"`
+2. Uygulamanın veritabanı kullanıcısının rol açma izni varsa (Supabase'de `postgres`, demo) kullanıcıyı uygulama kendisi açar.
+   Yoksa (cPanel) bir kez veritabanı yöneticisiyle çalıştırın: `CREATE ROLE sonka_okuma LOGIN PASSWORD 'GUCLU_SIFRE' NOINHERIT;`
+3. Sorgu ekranı ilk açılışta izinleri kurar (yalnız gizli olmayan sütunlara SELECT) ve şema değişince yeniler. Kullanıcı süper
+   kullanıcıysa, rol açabiliyorsa ya da başka rollere üyeyse ekran açılmaz.
 
 ## cPanel'e yükleme (kısa)
 
@@ -117,7 +142,7 @@ Hosting paketinde **Setup Node.js App** ve **PostgreSQL** veritabanı olmalı (M
 4. File Manager → `sonka` klasörüne zip'i yükleyip Extract. `.env.example`'ı `.env` adıyla kopyalayıp doldurun:
    `DATABASE_URL="postgresql://kullanici:sifre@localhost:5432/veritabani?schema=public"` (şifrede @ : / # gibi işaret varsa % kodlu yazın), `AUTH_SECRET`, `DATA_KEY` (ikisi de 32+ karakter rastgele), `APP_URL="https://alanadiniz"`, ilk giriş için `SEED_ADMIN_EMAIL` ve en az 10 karakterlik `SEED_ADMIN_PASSWORD`.
 5. Setup Node.js App → **Run JS script** → `kurulum` (ya da Terminal'de sayfanın üstündeki `source …` komutundan sonra `npm run kurulum`). Tabloları kurar, ilk yöneticiyi açar. Sonra **Restart**.
-6. SSL: cPanel → SSL/TLS Status → AutoSSL. Gece yedeği: yukarıdaki cron satırı (`cd $HOME/sonka && bash scripts/yedek.sh …`).
+6. SSL: cPanel → SSL/TLS Status → AutoSSL. Gece yedeği: Ayarlar → Yedekleme'den açılır (zamanlayıcı cron satırı yeterli).
 7. **Güncelleme:** yeni paketteki `uygulama` klasörünü ve `app.js`'i eskisinin yerine koyun (`.env` ve `dosyalar` klasörü kalsın), `kurulum`u tekrar çalıştırın, Restart. Yüklenen fotoğraf ve belgeler `sonka/dosyalar` altında durur.
 
 Geliştirirken şema (`prisma/schema.prisma`) değişirse `npm run db:adim -- kisa-ad` sunucu için SQL adımını yazar; `npm run paket` adım eksikse durur.
