@@ -7,14 +7,14 @@ import { PageHead, Card, Badge, Empty } from "@/components/ui";
 
 const ACTION: Record<AuditAction, [string, string]> = {
   CREATE: ["Ekledi", "COMPLETED"], UPDATE: ["Değiştirdi", "ASSIGNED"], DELETE: ["Sildi", "CANCELLED"], BULK_CREATE: ["Toplu ekledi", "COMPLETED"],
-  LOGIN: ["Giriş", "DONE"], LOGOUT: ["Çıkış", "DONE"], LOGIN_FAILED: ["Hatalı giriş", "CANCELLED"],
+  LOGIN: ["Giriş", "DONE"], LOGOUT: ["Çıkış", "DONE"], LOGIN_FAILED: ["Hatalı giriş", "CANCELLED"], VIEW: ["Görüntüledi", "DONE"],
 };
 const TYPE: Record<string, string> = {
   Setting: "Ayar", BankAccount: "Banka hesabı", Earning: "Hakediş / prim", WorkOrder: "İş emri", WorkOrderPhoto: "İş emri fotoğrafı", CashMovement: "Kasa hareketi",
   CashPeriod: "Kasa dönemi", Customer: "Müşteri", CustomerAddress: "Müşteri adresi", CustomerDevice: "Müşteri cihazı", CustomerNote: "Müşteri notu", User: "Kullanıcı",
   Product: "Ürün", Service: "Hizmet", StockLevel: "Stok bakiyesi", StockMovement: "Stok hareketi", Branch: "Şube", Task: "Görev", MaintenanceReminder: "Bakım hatırlatması",
   LedgerItem: "Gelir / gider", Payment: "Tahsilat", Warehouse: "Depo", ExchangeRate: "Dolar kuru", Partner: "Partner", PartnerSettlement: "Partner ödeşmesi",
-  PartnerLoan: "Partner ödünç", Role: "Rol", PosDevice: "POS cihazı", IntegrationSetting: "Entegrasyon", Backup: "Yedek", Invoice: "Fatura", LeadList: "Müşteri adayı listesi",
+  PartnerLoan: "Partner ödünç", Role: "Rol", PosDevice: "POS cihazı", IntegrationSetting: "Entegrasyon", Backup: "Yedek", DataViewer: "Veri görüntüleyici", DataQuery: "Veri sorgusu", Invoice: "Fatura", LeadList: "Müşteri adayı listesi",
   PaymentLink: "Ödeme bağlantısı", PbxSetting: "Santral ayarı", Call: "Santral araması", Project: "Proje", ProjectCollection: "Proje tahsilatı", ProjectItem: "Proje kalemi", Quote: "Teklif", RentalContract: "Kira sözleşmesi",
   RentalPayment: "Kira ödemesi", Sale: "Satış", SmsLog: "SMS", SmsTemplate: "SMS şablonu", Unit: "Birim", WorkOrderItem: "İş emri kalemi", Category: "Kategori", Brand: "Marka",
 };
@@ -70,7 +70,7 @@ export default async function IslemGecmisi({ searchParams }: { searchParams: Pro
       <Card>
         <form className="inline" method="get">
           <select name="kim" defaultValue={sp.kim ?? ""}><option value="">Kim: herkes</option><option value="sistem">Sistem (otomatik)</option>{users.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
-          <select name="islem" defaultValue={sp.islem ?? ""}><option value="">İşlem: tümü</option><option value="CREATE">Ekleme</option><option value="UPDATE">Değişiklik</option><option value="DELETE">Silme</option><option value="BULK_CREATE">Toplu ekleme</option><option value="LOGIN">Giriş / çıkış</option><option value="LOGIN_FAILED">Hatalı giriş</option></select>
+          <select name="islem" defaultValue={sp.islem ?? ""}><option value="">İşlem: tümü</option><option value="CREATE">Ekleme</option><option value="UPDATE">Değişiklik</option><option value="DELETE">Silme</option><option value="BULK_CREATE">Toplu ekleme</option><option value="LOGIN">Giriş / çıkış</option><option value="LOGIN_FAILED">Hatalı giriş</option><option value="VIEW">Görüntüleme</option></select>
           <select name="tur" defaultValue={sp.tur ?? ""}><option value="">Kayıt türü: tümü</option>{types.map((t) => <option key={t.entityType} value={t.entityType}>{TYPE[t.entityType] ?? t.entityType}</option>)}</select>
           <input type="date" name="bas" defaultValue={sp.bas ?? ""} aria-label="Başlangıç" />
           <input type="date" name="bit" defaultValue={sp.bit ?? ""} aria-label="Bitiş" />

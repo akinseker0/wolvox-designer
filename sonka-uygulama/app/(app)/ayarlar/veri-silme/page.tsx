@@ -2,7 +2,6 @@ import Link from "next/link";
 import { requirePerm } from "@/lib/auth";
 import { deletePasswordInfo } from "@/lib/deletePassword";
 import { GROUPS, groupByKey } from "@/lib/bulkDelete";
-import { pgDumpReady } from "@/lib/backup";
 import { bulkDelete, setDeletePassword } from "@/app/actions/dataDelete";
 import { PageHead, Card, Table } from "@/components/ui";
 import { Submit, PasswordInput } from "@/components/client";
@@ -12,7 +11,7 @@ const when = (iso: string) => new Date(iso).toLocaleString("tr-TR", { timeZone: 
 export default async function VeriSilme({ searchParams }: { searchParams: Promise<{ grup?: string }> }) {
   await requirePerm("data.bulkDelete");
   const sp = await searchParams;
-  const [pw, counts, dumpReady] = await Promise.all([deletePasswordInfo(), Promise.all(GROUPS.map((g) => g.count())), pgDumpReady()]);
+  const [pw, counts] = await Promise.all([deletePasswordInfo(), Promise.all(GROUPS.map((g) => g.count()))]);
   const g = groupByKey(sp.grup);
   const preview = g ? await g.preview() : null;
 
@@ -28,7 +27,6 @@ export default async function VeriSilme({ searchParams }: { searchParams: Promis
           </Table>
           <ul className="small muted">{preview.kept.map((k) => <li key={k}>{k}</li>)}</ul>
           {!pw ? <div className="warnbox">Silmek için önce aşağıdan veri silme şifresi belirleyin.</div>
-            : dumpReady !== true ? <div className="warnbox">Silmeden önce yedek alınması gerekiyor, ama yedek alınamıyor: {dumpReady}</div>
             : (
               <form action={bulkDelete} className="form-grid">
                 <input type="hidden" name="group" value={g.key} />
