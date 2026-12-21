@@ -151,7 +151,7 @@ h1{margin:0;font-size:20px}h2{margin:0}h3{font-size:14px;margin:14px 0 6px}.bann
 table{width:100%;border-collapse:collapse;margin-bottom:12px}th,td{border:1px solid #000;padding:5px 6px;text-align:left;vertical-align:top}th{background:#f8fafc;font-size:12px;text-transform:uppercase}
 .items td:nth-child(n+3),tfoot td{text-align:right}.box{border:1px solid #000;min-height:60px;padding:6px;margin-bottom:10px;white-space:pre-wrap}.small{font-size:11px}
 .sign{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:24px}.sign&gt;div{border:1px solid #000;padding:8px;min-height:110px;display:flex;flex-direction:column;gap:10px}
-@media print{.sf{margin:0;padding:0;font-size:12px}th,td{padding:3px 5px}.box{min-height:40px}.sign{margin-top:14px}.sign&gt;div{min-height:90px;gap:6px}@page{size:A4;margin:10mm}}</style></head>
+@media print{.sf{margin:0;padding:0 1px;font-size:12px}th,td{padding:3px 5px}.box{min-height:40px}.sign{margin-top:14px}.sign&gt;div{min-height:90px;gap:6px}@page{size:A4;margin:10mm}}</style></head>
 <body><div class="sf">
 <xsl:if test="Iptal='evet'"><div class="banner">İPTAL EDİLDİ</div></xsl:if>
 <header>
