@@ -6,7 +6,7 @@ import { PageHead, Card, Badge, Stub } from "@/components/ui";
 import { pbxInfo } from "@/lib/pbx";
 import { FEATURES } from "@/lib/features";
 import { PAY_STATUS } from "@/lib/pay/core";
-import { tl } from "@/lib/format";
+import { nbsp, tl } from "@/lib/format";
 import { Submit } from "@/components/client";
 import { setDefaultPayProvider } from "@/app/actions/settings";
 
@@ -65,7 +65,7 @@ export default async function Entegrasyonlar() {
                 <div className="tscroll"><table className="table"><thead><tr><th>Zaman</th><th>Müşteri</th><th>Sağlayıcı</th><th className="r">Tutar</th><th>Durum</th><th>Ödeme no</th></tr></thead><tbody>
                   {payments.map((a) => (
                     <tr key={a.id}>
-                      <td><Link href={`/finans/odeme-linki/${a.link.id}`}>{a.createdAt.toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", dateStyle: "short", timeStyle: "short" })}</Link></td>
+                      <td><Link href={`/finans/odeme-linki/${a.link.id}`}>{nbsp(a.createdAt.toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", dateStyle: "short", timeStyle: "short" }))}</Link></td>
                       <td>{a.link.customer.name}</td><td>{PROVIDER_LABEL[a.provider] ?? a.provider}</td><td className="r">{tl(a.amount)}</td>
                       <td>{PAY_STATUS[a.status]}{a.testMode ? " · TEST" : ""}</td><td className="small">{a.providerPaymentNo ?? a.failReason ?? ""}</td>
                     </tr>

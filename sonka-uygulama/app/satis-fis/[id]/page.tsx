@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { requirePerm } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { tl, n } from "@/lib/format";
+import { dt, n, tl } from "@/lib/format";
 import { PAY_METHOD } from "@/components/ui";
 import { companyInfo } from "@/lib/quoteData";
 import { saleInclude, salePaidSum, saleRest, lineName } from "@/lib/saleView";
@@ -20,7 +20,7 @@ export default async function SatisFis({ params }: { params: Promise<{ id: strin
       <div className="c"><b>{co.name}</b>{co.address ? <div>{co.address}</div> : null}{co.phones[0] ? <div>{co.phones[0]}</div> : null}</div>
       <hr />
       <div>Satış no: {s.saleNo}</div>
-      <div>{s.createdAt.toLocaleString("tr-TR")}</div>
+      <div>{dt(s.createdAt)}</div>
       <div>Müşteri: {s.customer?.name ?? "Perakende"}</div>
       {s.cancelledAt ? <div><b>İPTAL EDİLDİ</b></div> : null}
       <hr />

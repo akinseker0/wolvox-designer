@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { finishReminder, snoozeReminder } from "@/app/actions/reminders";
+import { nbsp } from "@/lib/format";
 
 type Item = { id: string; title: string; note: string | null; remindAt: string; customerId: string | null };
 
@@ -35,7 +36,7 @@ export function ReminderPopup() {
     return () => { alive = false; clearInterval(t); document.removeEventListener("visibilitychange", vis); };
   }, []);
   if (!items.length || hidden) return null;
-  const when = (s: string) => new Date(s).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+  const when = (s: string) => nbsp(new Date(s).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }));
   return (
     <div className="card noprint reminder-pop" role="alert">
       <div className="inline" style={{ justifyContent: "space-between", marginBottom: 6 }}>

@@ -28,7 +28,6 @@ export async function ProductForm({ p, rate }: { p?: Product | null; rate: numbe
         <label className="f">Kart türü<select name="kind" defaultValue={p?.kind ?? "TICARI"}>{Object.entries(PRODUCT_KIND).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
         <label className="f">Stok kodu<input name="code" defaultValue={p?.code ?? ""} /></label>
         <BarcodeField defaultValue={p?.barcode ?? ""} />
-        <label className="f">Stok rafı<input name="shelf" placeholder="Örn. A-3" defaultValue={p?.shelf ?? ""} /></label>
         <label className="f">Grubu<select name="categoryId" defaultValue={p?.categoryId ?? ""}><option value="">Yok</option>{cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
         <label className="f">ya da yeni grup<input name="newCategory" maxLength={80} placeholder="Yazarsanız grup açılır ve seçilir" /></label>
         <label className="f">Marka<select name="brandId" defaultValue={p?.brandId ?? ""}><option value="">Yok</option>{brands.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>

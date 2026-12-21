@@ -53,7 +53,9 @@ async function productData(fd: FormData) {
     kind, description: optStr(fd, "description")?.slice(0, 2000) ?? null, model: optStr(fd, "model")?.slice(0, 50) ?? null,
     unit2Id, unit2Factor, trackMode, minQty, maxQty,
     name, code: optStr(fd, "code"), barcode: optStr(fd, "barcode"), unitId: optStr(fd, "unitId"), categoryId,
-    brandId: optStr(fd, "brandId"), shelf: optStr(fd, "shelf"), purchaseCurrency: currency as "USD" | "TRY", purchasePrice, purchasePriceUsd,
+    brandId: optStr(fd, "brandId"),
+    // [MÜŞTERİ 2026-12-21] Stok rafı formdan kalktı; alan gelmezse kayıtlı değer korunur (silinmez, istenirse geri açılır)
+    ...(fd.has("shelf") ? { shelf: optStr(fd, "shelf") } : {}), purchaseCurrency: currency as "USD" | "TRY", purchasePrice, purchasePriceUsd,
     salePrice: optNum(fd, "salePrice"), vatRate: vat,
     ...(fd.has("saleDiscountPct") ? { saleDiscountPct: ((d) => (d == null ? null : Math.max(0, Math.min(100, d))))(optNum(fd, "saleDiscountPct")) } : {}), pricesIncludeVat: str(fd, "pricesIncludeVat") !== "0",
     vatExemptionCode, withholdingCode, salesBonus: optNum(fd, "salesBonus"),

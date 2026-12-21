@@ -2,14 +2,14 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { can, requirePerm } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { d, showPhone, tl } from "@/lib/format";
+import { d, nbsp, showPhone, tl } from "@/lib/format";
 import { appBaseUrl, linkByToken, linkScope, PAY_STATUS, PROVIDER_LABEL, scopeTotal } from "@/lib/pay/core";
 import { getSetting } from "@/lib/settings";
 import { PageHead, Card, Table, Empty, Badge } from "@/components/ui";
 import { CopyButton, Submit, TrackedLink } from "@/components/client";
 import { cancelPaymentLink, checkPaymentLink, markPaymentLinkShared, sendPaymentLinkSms } from "@/app/actions/pay";
 
-const dt = (x: Date | null) => (x ? x.toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", dateStyle: "short", timeStyle: "short" }) : "—");
+const dt = (x: Date | null) => (x ? nbsp(x.toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", dateStyle: "short", timeStyle: "short" })) : "—");
 const waPhone = (p: string) => { const x = p.replace(/\D/g, "").replace(/^0+/, ""); return x.length === 10 ? `90${x}` : x; };
 
 export default async function PayLinkPage({ params }: { params: Promise<{ id: string }> }) {

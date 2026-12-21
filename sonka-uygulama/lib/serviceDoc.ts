@@ -132,7 +132,7 @@ export function sampleServiceData(kind: string, firma: ServiceXmlData["firma"], 
 }
 
 // ---- Hazır şablon (XSLT 1.0): sabit servis formunun görünümü ----
-const DT = (x: string) => `<xsl:if test="string(${x})"><xsl:value-of select="concat(substring(${x},9,2),'.',substring(${x},6,2),'.',substring(${x},1,4))"/><xsl:if test="string-length(${x}) &gt; 10"><xsl:value-of select="concat(' ',substring(${x},12,5))"/></xsl:if></xsl:if>`;
+const DT = (x: string) => `<xsl:if test="string(${x})"><xsl:value-of select="concat(substring(${x},9,2),'.',substring(${x},6,2),'.',substring(${x},1,4))"/><xsl:if test="string-length(${x}) &gt; 10"><xsl:value-of select="concat('&#160;',substring(${x},12,5))"/></xsl:if></xsl:if>`;
 const TL = (x: string) => `<xsl:value-of select="concat('₺',format-number(${x},'#.##0,00','tr'))"/>`;
 
 /** Sonka'nın hazır servis formu (Firma/Logo varsa başlığa konur). */

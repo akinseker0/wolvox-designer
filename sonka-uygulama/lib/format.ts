@@ -17,9 +17,19 @@ export function d(v: Date | string | null | undefined): string {
   if (!v) return "—";
   return new Date(v).toLocaleDateString("tr-TR", { timeZone: TZ, day: "2-digit", month: "2-digit", year: "numeric" });
 }
+/** Tarih ve saat (gg.aa.yyyy ss:dd). [MÜŞTERİ 2026-12-21] Aradaki boşluk bölünmez boşluk: tablolarda saat alt satıra kaymaz,
+ *  her yerde tarih ve saat yan yana durur. SMS ve Excel gibi düz metin için dtText. */
 export function dt(v: Date | string | null | undefined): string {
   if (!v) return "—";
+  return nbsp(dtText(v));
+}
+export function dtText(v: Date | string | null | undefined): string {
+  if (!v) return "—";
   return new Date(v).toLocaleString("tr-TR", { timeZone: TZ, day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+}
+/** Tarih ile saat arasındaki boşluğu bölünmez yapar ("17.12 11:47" → tek satır). */
+export function nbsp(s: string): string {
+  return s.replace(/[ ,]+(?=\d{1,2}:\d{2})/g, "\u00a0");
 }
 /** <input type="date"> için yyyy-mm-dd (İstanbul saatiyle) */
 export function isoDate(v: Date | string | null | undefined): string {

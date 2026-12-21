@@ -370,7 +370,7 @@ export async function cancelLoan(fd: FormData) {
   return done("Ödünç geri alındı");
 }
 
-// ───────── Depo yeri (koridor / raf / yer) ve depo bazında min / max ─────────
+// ───────── Depo bazında min / max (koridor / raf / yer alanları ekrandan kalktı, kayıtlı değerler korunur) ─────────
 export async function saveLocation(fd: FormData) {
   const me = await requirePerm("stock.manage", "catalog.manage");
   const productId = str(fd, "productId");
@@ -384,11 +384,15 @@ export async function saveLocation(fd: FormData) {
     await warehouse(db as unknown as Tx, warehouseId);
     return null;
   });
-  const data = { aisle: t("aisle"), rack: t("rack"), bin: t("bin"), minQty, maxQty };
-  if (Object.values(data).every((v) => v == null)) await db.productLocation.deleteMany({ where: { productId, warehouseId } });
+  // [MÜŞTERİ 2026-12-21] Koridor / raf / yer formdan kalktı: gönderilmeyen alan değişmez (eski değerler silinmez)
+  const place = Object.fromEntries((["aisle", "rack", "bin"] as const).filter((k) => fd.has(k)).map((k) => [k, t(k)]));
+  const data = { ...place, minQty, maxQty };
+  const old = await db.productLocation.findUnique({ where: { productId_warehouseId: { productId, warehouseId } } });
+  const merged = { aisle: old?.aisle ?? null, rack: old?.rack ?? null, bin: old?.bin ?? null, ...data };
+  if (Object.values(merged).every((v) => v == null)) await db.productLocation.deleteMany({ where: { productId, warehouseId } });
   else await db.productLocation.upsert({ where: { productId_warehouseId: { productId, warehouseId } }, create: { productId, warehouseId, ...data }, update: data });
-  await audit(me, "UPDATE", "ProductLocation", { entityId: productId, label: `${data.aisle ?? ""}/${data.rack ?? ""}/${data.bin ?? ""}` });
-  return done("Depo yeri kaydedildi");
+  await audit(me, "UPDATE", "ProductLocation", { entityId: productId, label: `min ${minQty ?? "-"} / max ${maxQty ?? "-"}` });
+  return done("Min / max kaydedildi");
 }
 
 // ───────── Ayrılan stok (Wolvox STOK_BLOKE) ─────────

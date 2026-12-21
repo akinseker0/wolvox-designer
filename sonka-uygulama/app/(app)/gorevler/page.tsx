@@ -9,6 +9,7 @@ import { TaskForm } from "./task-form";
 import { TaskCard, TASK_RESULT, TASK_SOURCE } from "./task-card";
 import { QuickDateTime, Submit } from "@/components/client";
 import { createReminder, deleteReminder, finishReminder, snoozeReminder } from "@/app/actions/reminders";
+import { dt } from "@/lib/format";
 
 type SP = TaskFilter & { mq?: string; customerId?: string; yeni?: string };
 const include = { customer: true, assignedTo: true, activities: { orderBy: { createdAt: "desc" as const }, take: 1 } };
@@ -35,7 +36,7 @@ export default async function Gorevler({ searchParams }: { searchParams: Promise
   ]);
   const remCustomers = await db.customer.findMany({ where: { id: { in: reminders.map((r) => r.customerId).filter((x): x is string => !!x) } }, select: { id: true, name: true } });
   const custName = new Map(remCustomers.map((c) => [c.id, c.name]));
-  const fmt = (x: Date) => x.toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  const fmt = (x: Date) => dt(x);
   const inHour = (() => { const t = new Date(Date.now() + 3600_000); const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Istanbul", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(t).map((x) => [x.type, x.value])); return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`; })();
   const nowMs = Date.now();
   const keep = { durum: sp.durum, kim: sp.kim, q: sp.q, kaynak: sp.kaynak, sonuc: sp.sonuc, bas: sp.bas, bit: sp.bit };

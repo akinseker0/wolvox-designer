@@ -14,7 +14,7 @@ export default async function SayimFisi({ params, searchParams }: { params: Prom
   const sp = await searchParams;
   const c = await db.stockCount.findUnique({ where: { id }, include: { warehouse: true, lines: true } });
   if (!c) notFound();
-  const prods = await db.product.findMany({ where: { id: { in: c.lines.map((l) => l.productId) } }, select: { id: true, name: true, code: true, trackMode: true, unit: { select: { name: true } }, locations: { where: { warehouseId: c.warehouseId } } } });
+  const prods = await db.product.findMany({ where: { id: { in: c.lines.map((l) => l.productId) } }, select: { id: true, name: true, code: true, trackMode: true, unit: { select: { name: true } } } });
   const pm = new Map(prods.map((p) => [p.id, p]));
   const draft = c.status === "DRAFT";
   // taslakta sistem miktarı canlı okunur (uygulanınca o anki miktar yazılır)
@@ -26,9 +26,8 @@ export default async function SayimFisi({ params, searchParams }: { params: Prom
     const cnt = l.countedQty == null ? null : n(l.countedQty);
     const diff = cnt == null ? null : Math.round((cnt - sys) * 1000) / 1000;
     const cost = l.unitCost == null ? null : n(l.unitCost);
-    const loc = p?.locations[0];
-    return { l, p, sys, cnt, diff, value: diff != null && cost != null ? Math.round(diff * cost * 100) / 100 : null, place: loc ? [loc.aisle, loc.rack, loc.bin].filter(Boolean).join("-") : "" };
-  }).sort((a, b) => (a.place || "~").localeCompare(b.place || "~") || (a.p?.name ?? "").localeCompare(b.p?.name ?? "", "tr"));
+    return { l, p, sys, cnt, diff, value: diff != null && cost != null ? Math.round(diff * cost * 100) / 100 : null };
+  }).sort((a, b) => (a.p?.name ?? "").localeCompare(b.p?.name ?? "", "tr"));
   const shown = sp.f === "fark" ? rows.filter((r) => r.diff) : sp.f === "sayilmadi" ? rows.filter((r) => r.cnt == null) : rows;
   const plus = rows.reduce((s, r) => s + (r.value && r.value > 0 ? r.value : 0), 0), minus = rows.reduce((s, r) => s + (r.value && r.value < 0 ? r.value : 0), 0);
   const tab = (f: string, label: string) => <Link className={`btn sm${(sp.f ?? "") === f ? " primary" : ""}`} href={`/stok/sayim/${c.id}${f ? `?f=${f}` : ""}`}>{label}</Link>;
@@ -49,10 +48,10 @@ export default async function SayimFisi({ params, searchParams }: { params: Prom
         {shown.length === 0 ? <Empty>Satır yok.</Empty> : (
           <form action={saveCountLines}>
             <input type="hidden" name="id" value={c.id} />
-            <Table head={["Yer", "Kod", "Ürün", "Sistem", "Sayılan", "Fark", "Fark tutarı"]}>
+            <Table head={["Kod", "Ürün", "Sistem", "Sayılan", "Fark", "Fark tutarı"]}>
               {shown.map((r) => (
                 <tr key={r.l.id}>
-                  <td className="small">{r.place || "—"}</td><td>{r.p?.code ?? "—"}</td><td>{r.p?.name ?? "?"}{r.p?.trackMode ? <div className="small muted">{r.p.trackMode === "LOT" ? "Lot" : "Seri"} izlenir: fark uygulanırken işlenmez, numarasıyla girin</div> : null}</td>
+                  <td>{r.p?.code ?? "—"}</td><td>{r.p?.name ?? "?"}{r.p?.trackMode ? <div className="small muted">{r.p.trackMode === "LOT" ? "Lot" : "Seri"} izlenir: fark uygulanırken işlenmez, numarasıyla girin</div> : null}</td>
                   <td className="r">{qty(r.sys)} {r.p?.unit?.name ?? ""}</td>
                   <td className="r">{draft ? <input name={`q_${r.l.id}`} inputMode="decimal" defaultValue={r.cnt == null ? "" : String(r.cnt)} style={{ width: 90 }} /> : r.cnt == null ? "—" : qty(r.cnt)}</td>
                   <td className="r" style={r.diff ? { color: r.diff < 0 ? "var(--bad)" : "var(--ok, green)" } : undefined}>{r.diff == null ? "—" : qty(r.diff)}</td>

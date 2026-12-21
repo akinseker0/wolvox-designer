@@ -3,7 +3,7 @@
 // ve kurala göre SMS gider. Zamanlayıcı (lib/jobs.ts) aynı işi 5 dakikada bir yedek olarak tekrarlar.
 import "server-only";
 import { db } from "@/lib/db";
-import { d, dt, n, normPhone, tl } from "@/lib/format";
+import { d, dtText, n, normPhone, tl } from "@/lib/format";
 import { activeSms, deliverSms, type Outgoing } from "@/lib/sms/deliver";
 import { basicVars } from "@/lib/sms/render";
 import { EVENT } from "@/lib/wo";
@@ -75,7 +75,7 @@ export async function processAutoSms(): Promise<number> {
         const data = (ev.data ?? {}) as { amount?: number };
         const text = render(rule.body, wo.customer.name, {
           isno: String(wo.orderNo),
-          tarih: wo.scheduledAt ? (dt(wo.scheduledAt).endsWith("00:00") ? d(wo.scheduledAt) : dt(wo.scheduledAt)) : "",
+          tarih: wo.scheduledAt ? (dtText(wo.scheduledAt).endsWith("00:00") ? d(wo.scheduledAt) : dtText(wo.scheduledAt)) : "",
           teknisyen: wo.technician?.name ?? "",
           hizmet: wo.service?.name ?? "",
           tutar: tl(wo.totalAmount),
