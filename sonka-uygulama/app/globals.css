@@ -807,3 +807,15 @@ body.skin-RENKLI .sub .sub-head { color: rgba(224, 241, 255, .55); }
   .cal-week { grid-template-columns: minmax(0, 1fr); }
   .cal-col { min-height: 0; }
 }
+
+/* [MÜŞTERİ 2026-12-21] Stok kartı: solda dar ürün listesi (kaydırınca yanında kalır), sağda kartın ayrıntısı. Liste kısa kalıp altında
+   büyük boşluk oluşmasın diye liste yapışkan ve kendi içinde kayar; dar ekranda ikisi alt alta. */
+.stok-kart { display: grid; grid-template-columns: minmax(280px, 360px) minmax(0, 1fr); gap: 16px; align-items: start; }
+.stok-kart .sk-list { position: sticky; top: 72px; }
+.stok-kart .sk-list > .card { margin-bottom: 0; max-height: calc(100vh - 88px); overflow: auto; }
+.stok-kart .sk-detail { min-width: 0; }
+@media (max-width: 1100px) {
+  .stok-kart { grid-template-columns: minmax(0, 1fr); }
+  .stok-kart .sk-list { position: static; }
+  .stok-kart .sk-list > .card { max-height: 420px; }
+}
