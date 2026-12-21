@@ -132,7 +132,19 @@ export async function uploadProductImage(fd: FormData) {
   if (p.imageUrl) await removeUpload(p.imageUrl);
   await db.product.update({ where: { id: p.id }, data: { imageUrl: url } });
   await audit(me, "UPDATE", "Product", { entityId: p.id, label: `${p.name} · resim`, changes: [{ field: "imageUrl", label: "Resim", before: p.imageUrl ? "Var" : "Yok", after: "Yeni resim" }] });
-  return done("Resim eklendi");
+  return done(p.imageUrl ? "Resim değiştirildi" : "Resim eklendi");
+}
+
+/** [MÜŞTERİ 2026-12-21] Ürün resmini kaldır (dosya silinir; teklifte de görünmez). */
+export async function removeProductImage(fd: FormData) {
+  const me = await requirePerm("catalog.manage");
+  const p = await db.product.findUnique({ where: { id: str(fd, "id") } });
+  if (!p) return fail("Ürün bulunamadı");
+  if (!p.imageUrl) return done();
+  await db.product.update({ where: { id: p.id }, data: { imageUrl: null } });
+  await removeUpload(p.imageUrl);
+  await audit(me, "UPDATE", "Product", { entityId: p.id, label: `${p.name} · resim kaldırıldı`, changes: [{ field: "imageUrl", label: "Resim", before: "Var", after: "Yok" }] });
+  return done("Resim kaldırıldı");
 }
 
 /** "Barkod oluştur": 200 ile başlayan, kontrol haneli EAN-13 (mağaza içi önek; çıkarım) */
