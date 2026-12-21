@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FIN_TAB_GROUPS } from "@/lib/menu";
 import { requirePerm } from "@/lib/auth";
 import { d, tl } from "@/lib/format";
 import { finTabs } from "@/lib/finance";
@@ -17,7 +18,7 @@ export default async function VadeTakibi({ searchParams }: { searchParams: Promi
   return (
     <>
       <PageHead title="Vade takibi" sub="Kapanmamış (açık) cari kalemlerin vadesi. Vade boşsa kart vadesi, o da yoksa belge tarihi esas alınır." />
-      <SubTabs items={finTabs(u)} active="/finans/cari" />
+      <SubTabs items={finTabs(u)} groups={FIN_TAB_GROUPS} active="/finans/cari" />
       <CariTabs active="/finans/cari/vade" />
       <div className="grid g3" style={{ marginBottom: 14 }}>
         <Stat color={yon === "alacak" ? "red" : "orange"} label={`${durum === "gecen" ? "Vadesi geçen" : durum === "yaklasan" ? `${gun} gün içinde vadesi dolan` : "Açık"} ${yon === "alacak" ? "alacak" : "borç"}`} value={tl(total)} />

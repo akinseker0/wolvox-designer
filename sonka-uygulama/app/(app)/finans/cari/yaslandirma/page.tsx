@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FIN_TAB_GROUPS } from "@/lib/menu";
 import { requirePerm } from "@/lib/auth";
 import { tl } from "@/lib/format";
 import { finTabs } from "@/lib/finance";
@@ -17,7 +18,7 @@ export default async function Yaslandirma({ searchParams }: { searchParams: Prom
   return (
     <>
       <PageHead title="Cari yaşlandırma" sub="Kapanmamış kalemler, vadesinden bugüne geçen güne göre. Vade boşsa kart vadesi, o da yoksa belge tarihi esas alınır." />
-      <SubTabs items={finTabs(u)} active="/finans/cari" />
+      <SubTabs items={finTabs(u)} groups={FIN_TAB_GROUPS} active="/finans/cari" />
       <CariTabs active="/finans/cari/yaslandirma" />
       <Card title={side === "alacak" ? "Alacak yaşlandırma (cariler bize borçlu)" : "Borç yaşlandırma (biz carilere borçluyuz)"} right={
         <form className="inline" method="get">

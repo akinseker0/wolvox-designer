@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FIN_TAB_GROUPS } from "@/lib/menu";
 import { requirePerm } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { getSetting } from "@/lib/settings";
@@ -47,7 +48,7 @@ export default async function GelirGiderKategoriler() {
   return (
     <>
       <PageHead title="Gelir / gider kategorileri" sub="Kalemler ve masraf faturaları bu kategorilere bağlanır; rapor ve bütçe bunlara göre çıkar. Kullanılan kategori silinmez, pasife alınır." />
-      <SubTabs items={finTabs(u)} active="/finans/gelir-gider" />
+      <SubTabs items={finTabs(u)} groups={FIN_TAB_GROUPS} active="/finans/gelir-gider" />
       <div className="inline" style={{ marginBottom: 12 }}>
         <Link className="btn sm" href="/finans/gelir-gider">Gelir / gider</Link>
         <Link className="btn sm" href="/finans/gelir-gider/butce">Bütçe</Link>

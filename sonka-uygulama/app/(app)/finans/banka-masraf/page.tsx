@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FIN_TAB_GROUPS } from "@/lib/menu";
 import { requirePerm } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { dt, money } from "@/lib/format";
@@ -23,7 +24,7 @@ export default async function BankaMasraf({ searchParams }: { searchParams: Prom
       <PageHead title="Banka masrafları" sub="Banka fişindeki masraf, havale / EFT komisyonu, POS komisyonu, kredi faizi ve faiz gelirleri. Eksi tutar gider, artı tutar gelirdir.">
         <a className="btn" href={`${path}/disa-aktar?${[qs, sp.banka ? `banka=${sp.banka}` : ""].filter(Boolean).join("&")}`}>Excel</a>
       </PageHead>
-      <SubTabs items={finTabs(u)} active="/finans/banka-masraf" />
+      <SubTabs items={finTabs(u)} groups={FIN_TAB_GROUPS} active="/finans/banka-masraf" />
       <PeriodNav path={path} p={p} extra={sp.banka ? `banka=${sp.banka}` : ""} />
       <div className="pills" style={{ marginBottom: 10 }}>
         <Link className={!sp.banka ? "on" : ""} href={`${path}?${qs}`}>Tüm bankalar</Link>

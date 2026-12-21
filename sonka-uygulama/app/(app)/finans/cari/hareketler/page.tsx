@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FIN_TAB_GROUPS } from "@/lib/menu";
 import { requirePerm } from "@/lib/auth";
 import { d, tl } from "@/lib/format";
 import { finTabs } from "@/lib/finance";
@@ -30,7 +31,7 @@ export default async function CariHareketleri({ searchParams }: { searchParams: 
         <a className="btn" href={`/finans/cari/hareketler/disa-aktar?${qs()}`}>Excel</a>
         <a className="btn" href={`/finans/cari/hareketler/disa-aktar?${qs({ bicim: "pdf" })}`} target="_blank" rel="noreferrer">PDF</a>
       </PageHead>
-      <SubTabs items={finTabs(u)} active="/finans/cari" />
+      <SubTabs items={finTabs(u)} groups={FIN_TAB_GROUPS} active="/finans/cari" />
       <CariTabs active="/finans/cari/hareketler" />
       <Card>
         <form className="inline" method="get">

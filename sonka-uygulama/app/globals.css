@@ -295,6 +295,12 @@ details > summary { cursor: pointer; font-weight: 600; }
 .tabs a:hover { text-decoration: none; color: var(--text); }
 .tabs a.on { background: var(--panel); color: var(--text); border-color: var(--line); }
 .tabs .count { display: inline-block; min-width: 18px; padding: 0 5px; border-radius: var(--r-sm); background: var(--accent-2); color: var(--on-accent-2); font-size: 11px; text-align: center; margin-left: 4px; }
+/* İki kademeli sekmeler (Muhasebe): üstte bölüm, altında bölümün sayfaları */
+.tabgroups { margin-bottom: 24px; }
+.tabgroups .tabs { margin-bottom: 0; }
+.tabgroups .tabs.grp { background: transparent; border: 0; padding: 0; gap: 6px; margin-bottom: 8px; }
+.tabgroups .tabs.grp a { padding: 6px 14px; border: 1px solid var(--line); background: var(--panel-2); color: var(--muted); font-size: 13px; font-weight: 600; }
+.tabgroups .tabs.grp a.on { background: var(--panel); color: var(--text); border-color: var(--accent); }
 .pills { display: inline-flex; gap: 4px; background: var(--panel-2); padding: 4px; border-radius: var(--r); border: 1px solid var(--line); }
 .pills a { padding: 3px 10px; border-radius: var(--r-sm); border: 1px solid transparent; color: var(--muted); font-size: 12.5px; font-weight: 500; }
 .pills a:hover { color: var(--text); text-decoration: none; }
@@ -522,6 +528,8 @@ table[data-sort] > thead th[aria-sort="descending"]::after { content: " ▼"; fo
   .kv { grid-template-columns: minmax(96px, 38%) minmax(0, 1fr); }
   .tabs, .seg, .pills { max-width: 100%; overflow-x: auto; }
   .tabs { flex-wrap: nowrap; width: auto; } .tabs a { flex: none; padding: 7px 12px; }
+  /* iki kademeli sekmeler telefonda alt satıra iner (her bölümde en çok 6 kısa sekme); seçili olan hep görünür */
+  .tabgroups .tabs { flex-wrap: wrap; overflow: visible; } .tabgroups .tabs.grp a { padding: 6px 11px; }
   .seg { width: auto; }
 
   /* Dokunmatik: düğme ve kutular parmakla rahat basılır; 16 piksel yazı iPhone'un odaklanınca yakınlaştırmasını önler */

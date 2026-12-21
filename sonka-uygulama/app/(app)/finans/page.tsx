@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FIN_TAB_GROUPS } from "@/lib/menu";
 import { redirect } from "next/navigation";
 import { requireUser, can } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -38,7 +39,7 @@ export default async function FinansOzet() {
         <Link className="btn" href="/finans/kasalar">Kasa detayı</Link>
         {can(u, "finance.receivables", "workorders.collect") ? <Link className="btn primary" href="/finans/alacaklar">Tahsilat al</Link> : null}
       </PageHead>
-      <SubTabs items={finTabs(u)} active="/finans" />
+      <SubTabs items={finTabs(u)} groups={FIN_TAB_GROUPS} active="/finans" />
       <div className="grid g3" style={{ marginBottom: 8 }}>
         <Stat color="blue" label="Merkez kasa (nakit)" value={tl(sum("CENTER", "CASH"))} href="/finans/kasalar" />
         <Stat color="aqua" label="Bankalar (kart + havale)" value={tl(bankTotal)} href="/finans/kasalar" />

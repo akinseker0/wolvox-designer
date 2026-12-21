@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FIN_TAB_GROUPS } from "@/lib/menu";
 import { requirePerm } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { d, isoDate, n, tl } from "@/lib/format";
@@ -112,7 +113,7 @@ export default async function GelirGider({ searchParams }: { searchParams: Promi
   return (
     <>
       <PageHead title="Gelir / Gider" sub="İşlerden ve satışlardan net kâra bu ayın proje kârı ve iş dışı gelirler eklenir; kira, elektrik, su, Bağ-Kur, fatura, ek maaş gibi giderler düşülür. Ödenmemiş gider borç, tahsil edilmemiş gelir alacak görünür." />
-      <SubTabs items={finTabs(u)} active="/finans/gelir-gider" />
+      <SubTabs items={finTabs(u)} groups={FIN_TAB_GROUPS} active="/finans/gelir-gider" />
       <datalist id="sug-EXPENSE">{EXP_SUGGEST.map((s) => <option key={s} value={s} />)}</datalist>
       <datalist id="sug-INCOME">{INC_SUGGEST.map((s) => <option key={s} value={s} />)}</datalist>
       <div className="inline" style={{ marginBottom: 12, flexWrap: "wrap" }}>

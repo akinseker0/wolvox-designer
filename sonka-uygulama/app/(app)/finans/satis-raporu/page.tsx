@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FIN_TAB_GROUPS } from "@/lib/menu";
 import { requirePerm, can } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { tl } from "@/lib/format";
@@ -33,7 +34,7 @@ export default async function SatisRaporu({ searchParams }: { searchParams: Prom
         {canExport ? <a className="btn" href={exp()}>Excel</a> : null}
         {canExport ? <a className="btn" href={exp("pdf")} target="_blank" rel="noreferrer">PDF</a> : null}
       </PageHead>
-      <SubTabs items={finTabs(u)} active="/finans/satis-raporu" />
+      <SubTabs items={finTabs(u)} groups={FIN_TAB_GROUPS} active="/finans/satis-raporu" />
       <Card>
         <form className="inline" method="get">
           <input type="hidden" name="tab" value={tab} />

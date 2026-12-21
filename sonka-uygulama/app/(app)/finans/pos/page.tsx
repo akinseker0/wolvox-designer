@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FIN_TAB_GROUPS } from "@/lib/menu";
 import { requirePerm } from "@/lib/auth";
 import { d, isoDate, tl } from "@/lib/format";
 import { finTabs, periodQs } from "@/lib/finance";
@@ -24,7 +25,7 @@ export default async function PosRaporu({ searchParams }: { searchParams: Promis
       <PageHead title="POS raporu" sub="Kartla alınan tahsilatlar POS'un bankasına brüt yazılır. Komisyon ve valör Ayarlar → Banka ve POS'taki oranlardan hesaplanır; komisyon bankaya buradan gider olarak işlenir.">
         <a className="btn" href={`${path}/disa-aktar?${[qs, posId ? `pos=${posId}` : ""].filter(Boolean).join("&")}`}>Excel</a>
       </PageHead>
-      <SubTabs items={finTabs(u)} active="/finans/pos" />
+      <SubTabs items={finTabs(u)} groups={FIN_TAB_GROUPS} active="/finans/pos" />
       <PeriodNav path={path} p={p} extra={posId ? `pos=${posId}` : ""} />
       <div className="pills" style={{ marginBottom: 10 }}>
         <Link className={!posId ? "on" : ""} href={`${path}?${qs}`}>Tüm POS</Link>
