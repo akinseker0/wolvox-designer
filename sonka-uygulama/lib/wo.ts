@@ -31,6 +31,11 @@ export const staffWhere = (perm: "staff.technician" | "staff.sales"): Prisma.Use
   isActive: true,
   ...userHasPermWhere(perm),
 });
+/** Personel süzgecinin seçenekleri: aktif teknisyen ve satıcılar, ayrıca bir işte teknisyen ya da satıcı olarak geçen herkes (ayrılmış olsa da eski işleri bulunsun) */
+export const woStaff = () => db.user.findMany({
+  where: { OR: [staffWhere("staff.technician"), staffWhere("staff.sales"), { techWorkOrders: { some: {} } }, { sellerWorkOrders: { some: {} } }] },
+  select: { id: true, name: true, isActive: true }, orderBy: [{ isActive: "desc" }, { name: "asc" }],
+});
 export const technicians = () => db.user.findMany({ where: staffWhere("staff.technician"), select: { id: true, name: true }, orderBy: { name: "asc" } });
 /** Satış temsilcisi seçilebilecekler: staff.sales yetkili aktif kullanıcılar (süperadmin her yetkiye sahip olduğu için dahil). */
 const SALES_WHERE: Prisma.UserWhereInput = { isActive: true, OR: [userHasPermWhere("staff.sales"), { role: { code: "SUPERADMIN" } }] };
@@ -72,7 +77,7 @@ export function isOwnOpen(u: CurrentUser, wo: { technicianId: string | null; sta
   return wo.technicianId === u.id && OPEN.includes(wo.status) && can(u, "workorders.own");
 }
 
-export type WoFilter = { tarih?: string; bas?: string; bit?: string; ilce?: string; grup?: string; atanan?: string; hizmet?: string; q?: string; oncelik?: string; tur?: string; sira?: string };
+export type WoFilter = { tarih?: string; bas?: string; bit?: string; ilce?: string; grup?: string; atanan?: string; personel?: string; hizmet?: string; q?: string; oncelik?: string; tur?: string; sira?: string };
 
 /** [MÜŞTERİ 10c.4] Geciken: açık işin plan (ya da randevu) günü bugünden önce. */
 export function lateWhere(now = new Date()): Prisma.WorkOrderWhereInput {
@@ -90,6 +95,9 @@ export function filterWhere(f: WoFilter): Prisma.WorkOrderWhereInput {
   else if (f.grup) and.push({ partnerId: f.grup });
   if (f.atanan === "NONE") and.push({ technicianId: null });
   else if (f.atanan) and.push({ technicianId: f.atanan });
+  // [Müşteri isteği, 2026-12-21] Personel süzgeci: işte teknisyen ya da satıcı olarak yer alan kişi; NONE = teknisyeni atanmamış (merkez)
+  if (f.personel === "NONE") and.push({ technicianId: null });
+  else if (f.personel) and.push({ OR: [{ technicianId: f.personel }, { sellerId: f.personel }] });
   if (f.hizmet) and.push({ serviceId: f.hizmet });
   if (f.oncelik === "ACIL") and.push({ priority: "ACIL" });
   else if (f.oncelik === "NORMAL") and.push({ priority: { not: "ACIL" } });

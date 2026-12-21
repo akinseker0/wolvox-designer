@@ -3,7 +3,7 @@ import { FIN_TAB_GROUPS } from "@/lib/menu";
 import { finTabs } from "@/lib/finance";
 import type { CurrentUser } from "@/lib/auth";
 
-const ITEMS: [string, string][] = [["/finans/cek-senet", "Evraklar"], ["/finans/cek-senet/yeni", "Yeni giriş bordrosu"], ["/finans/cek-senet/takvim", "Vade takvimi"], ["/finans/cek-senet/bordrolar", "Bordrolar"], ["/finans/cek-senet/defterler", "Çek defterleri"]];
+const ITEMS: [string, string][] = [["/finans/cek-senet", "Evraklar"], ["/finans/cek-senet/yeni", "Yeni giriş bordrosu"], ["/finans/cek-senet/takvim", "Vade takvimi"], ["/finans/cek-senet/bordrolar", "Bordrolar"], ["/finans/cek-senet/defterler", "Çek defterleri"], ["/finans/cek-senet/rapor", "Çek / senet raporu"]];
 
 /** Finans sekmeleri + çek/senet alt sekmeleri. */
 export function CekSenetNav({ u, active }: { u: CurrentUser; active: string }) {
