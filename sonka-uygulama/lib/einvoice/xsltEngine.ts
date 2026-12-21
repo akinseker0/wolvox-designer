@@ -34,7 +34,10 @@ function perr(d){var e=d.getElementsByTagName("parsererror")[0];return e?(e.text
 var ready=window.xsltPolyfillReady?window.xsltPolyfillReady():Promise.resolve();
 window.addEventListener("message",function(ev){
  if(ev.origin!==location.origin||ev.source!==parent)return;
- var d=ev.data;if(!d||d.type!=="xslt")return;
+ var d=ev.data;
+ // [MADDE 4] Üst sayfa dinlemeye geç başlarsa (çerçeve önbellekten hızlı açılınca) ilk "hazir" kaçıyordu: sorulunca yeniden söylenir
+ if(d&&d.type==="hazirmi"){ready.then(function(){post({type:"hazir"});},function(err){post({type:"motor-hata",error:String(err&&err.message||err)});});return;}
+ if(!d||d.type!=="xslt")return;
  ready.then(function(){
   var t0=performance.now();
   try{

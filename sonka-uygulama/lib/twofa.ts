@@ -6,6 +6,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import * as OTPAuth from "otpauth";
 import { decrypt, encrypt } from "./secret";
 import { db } from "./db";
+import { cookieSecure } from "./cookieSecure";
 
 // Girişte ikinci adım: şifre doğruysa kısa ömürlü "bekleyen giriş" çerezi verilir, oturum ancak kod doğrulanınca açılır.
 export const PENDING_COOKIE = "sonka_2fa";
@@ -13,7 +14,7 @@ const key = authKey;
 
 export async function setPending(uid: string, next: string) {
   const t = await new SignJWT({ p: uid, next }).setProtectedHeader({ alg: "HS256" }).setIssuedAt().setExpirationTime("10m").sign(key());
-  (await cookies()).set(PENDING_COOKIE, t, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/login", maxAge: 600 });
+  (await cookies()).set(PENDING_COOKIE, t, { httpOnly: true, sameSite: "lax", secure: await cookieSecure(), path: "/login", maxAge: 600 });
 }
 export async function getPending(): Promise<{ uid: string; next: string } | null> {
   const t = (await cookies()).get(PENDING_COOKIE)?.value;
