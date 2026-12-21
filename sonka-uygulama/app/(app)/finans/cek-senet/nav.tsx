@@ -1,4 +1,5 @@
 import { SubTabs } from "@/components/ui";
+import { FIN_TAB_GROUPS } from "@/lib/menu";
 import { finTabs } from "@/lib/finance";
 import type { CurrentUser } from "@/lib/auth";
 
@@ -8,7 +9,7 @@ const ITEMS: [string, string][] = [["/finans/cek-senet", "Evraklar"], ["/finans/
 export function CekSenetNav({ u, active }: { u: CurrentUser; active: string }) {
   return (
     <>
-      <SubTabs items={finTabs(u)} active="/finans/cek-senet" />
+      <SubTabs items={finTabs(u)} groups={FIN_TAB_GROUPS} active="/finans/cek-senet" />
       <SubTabs items={ITEMS} active={active} />
     </>
   );

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FIN_TAB_GROUPS } from "@/lib/menu";
 import { requirePerm } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { d, n, tl } from "@/lib/format";
@@ -30,7 +31,7 @@ export default async function KrediKartlari({ searchParams }: { searchParams: Pr
       <PageHead title="Kredi kartları" sub="Firmanın kredi kartları: harcama, taksit, iade ve borç ödemesi. Kart numarası tutulmaz, yalnız son 4 hane görünür.">
         {cards.length ? <a className="btn" href={`/finans/kredi-kartlari/disa-aktar?${periodQs({ ...sp, donem: sp.donem ?? "ay" })}`}>Excel</a> : null}
       </PageHead>
-      <SubTabs items={finTabs(u)} active="/finans/kredi-kartlari" />
+      <SubTabs items={finTabs(u)} groups={FIN_TAB_GROUPS} active="/finans/kredi-kartlari" />
       {cards.length === 0 ? (
         <Card><Empty>Kredi kartı tanımlı değil. Ayarlar → Banka ve POS bölümünde yeni banka hesabı açıp türünü “Kredi kartı” seçin; kesim ve son ödeme gününü yazın.</Empty></Card>
       ) : (

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FIN_TAB_GROUPS } from "@/lib/menu";
 import { notFound } from "next/navigation";
 import { requirePerm } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -30,7 +31,7 @@ export default async function GelirGiderKalem({ params }: { params: Promise<{ id
       <PageHead title={x.title} sub={`${LEDGER_KIND[x.kind]} · ${monthLabel(x.period)} · ${tl(x.amount)}`}>
         <Link className="btn" href={`/finans/gelir-gider?ay=${x.period}`}>Aya dön</Link>
       </PageHead>
-      <SubTabs items={finTabs(u)} active="/finans/gelir-gider" />
+      <SubTabs items={finTabs(u)} groups={FIN_TAB_GROUPS} active="/finans/gelir-gider" />
       <Card title="Bilgiler">
         <div className="grid g3 small">
           <div>Kategori: <b>{x.ledgerCategory?.name ?? "Kategorisiz"}</b></div>

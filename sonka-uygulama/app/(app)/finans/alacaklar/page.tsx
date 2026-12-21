@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FIN_TAB_GROUPS } from "@/lib/menu";
 import { InstallmentSelect } from "@/components/installments";
 import { can, requirePerm } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -64,7 +65,7 @@ export default async function Alacaklar({ searchParams }: { searchParams: Promis
   return (
     <>
       <PageHead title="Müşteri alacakları" sub="Teknisyen işi kapatırken kalem toplamından az aldıysa kalan tutar burada durur." />
-      <SubTabs items={finTabs(u)} active="/finans/alacaklar" />
+      <SubTabs items={finTabs(u)} groups={FIN_TAB_GROUPS} active="/finans/alacaklar" />
       <div className="grid g3" style={{ marginBottom: 14 }}>
         <Stat color="red" label="Toplam müşteri alacağı" value={tl(rec.total)} />
         <Stat color="orange" label={`Ödeme sözü geçmiş · ${late.length} iş`} value={tl(sum(late))} />

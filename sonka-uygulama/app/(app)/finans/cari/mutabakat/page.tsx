@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FIN_TAB_GROUPS } from "@/lib/menu";
 import { requirePerm } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { d, dt } from "@/lib/format";
@@ -18,7 +19,7 @@ export default async function Mutabakatlar({ searchParams }: { searchParams: Pro
   return (
     <>
       <PageHead title="Cari mutabakatlar" sub="Mektubu carinin ekstre sayfasından hazırlayın; bağlantıyı WhatsApp ya da e-postayla gönderin, yanıt buraya düşer." />
-      <SubTabs items={finTabs(u)} active="/finans/cari" />
+      <SubTabs items={finTabs(u)} groups={FIN_TAB_GROUPS} active="/finans/cari" />
       <CariTabs active="/finans/cari/mutabakat" />
       <Card title="Mutabakatlar" right={
         <form className="inline" method="get">

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FIN_TAB_GROUPS } from "@/lib/menu";
 import { notFound } from "next/navigation";
 import { requirePerm } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -24,7 +25,7 @@ export default async function KrediDetay({ params }: { params: Promise<{ id: str
       <PageHead title={l.name} sub={`${l.bankAccount.name}${l.loanNo ? ` · ${l.loanNo}` : ""} · kullanım ${d(l.startDate)}${l.annualRate != null ? ` · yıllık %${n(l.annualRate)}` : ""}`}>
         <Link className="btn" href="/finans/krediler">Tüm krediler</Link>
       </PageHead>
-      <SubTabs items={finTabs(u)} active="/finans/krediler" />
+      <SubTabs items={finTabs(u)} groups={FIN_TAB_GROUPS} active="/finans/krediler" />
       <div className="grid g4" style={{ marginBottom: 14 }}>
         <div className="stat"><div className="v">{tl(l.principal)}</div><div className="l">Anapara</div></div>
         <div className="stat"><div className="v">{tl(n(l.interest) + n(l.tax) + n(l.fee))}</div><div className="l">Faiz, vergi ve masraf</div></div>

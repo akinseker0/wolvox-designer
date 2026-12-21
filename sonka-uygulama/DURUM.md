@@ -30,6 +30,11 @@ entegrasyon veya bazı işlemler henüz bağlı değil · **Yok** = henüz yazı
 | İş emri haritası | Çalışıyor | Açık işler + son 90 günde kapananlar, renk = durum. |
 | Teknisyene telefon bildirimi | Çalışıyor | Web Push. Profil ayarlarında "Bildirimleri aç" ile her cihaz ayrı abone olur; iş atanınca (tekil, toplu, satıştan, kiralamadan) teknisyene bildirim gider, kendine atayana gitmez. Anahtarlar ilk kullanımda kendiliğinden üretilir, ücretli servis gerekmez. iPhone'da site ana ekrana eklenmeli. |
 
+## Muhasebe sekmeleri (müşteri revizesi, 2026-12-21)
+
+- Muhasebe sayfalarının üstündeki 16 sekme iki kademeye ayrıldı: üstte bölüm (Genel; Cari ve tahsilat; Kasa ve banka; Gelir ve gider; Raporlar), altında o bölümün sayfaları (`FIN_TAB_GROUPS`, `lib/menu.ts`; `SubTabs` `groups`). Yetkiye göre boş kalan bölüm gizlenir; telefonda iki satır da yana kayar. Sol menüde Satış raporları "Raporlar" başlığına alındı.
+- Hata: Gelir / gider raporu ve Gider bütçesi sayfasında etkin sekme "Gelir / Gider" görünüyordu. Sayfalar kendi adresini veriyor; `SubTabs` birebir eşleşme yoksa adresi en uzun eşleşen sekmeyi seçer (`activeTab`, bütün sekme çubuklarında).
+
 ## Wolvox eklemeleri: müşteri grubu, satış raporları, cari hareketler (2026-12-21)
 
 - **Müşteri grubu ve özel kodlar** (Wolvox `CARI.GRUBU / ARA_GRUBU / ALT_GRUBU`, `OZEL_KODU1-3`, tanımlar `GRUP / GRUP_ARA / GRUP_ALT` MODUL='CARI'): Müşteriler > Müşteri grupları ekranında üç kademe tanım (grup › ara grup › alt grup; ad 35, özel kod 20 karakter, Wolvox alan boyları). Kartta en alttaki seçilir, üst kademeler kendiliğinden yazılır; Wolvox adı metin tutar, burada tanıma bağlı (ad değişince kartlar da değişir). Kullanılan ya da altında grup olan tanım silinmez. Müşteri listesinde grup (üst grup altındakileri de getirir, "Grupsuz" seçeneği) ve özel kod (tam eşleşme, "-" boş olanlar) süzgeci; süzülen müşterilere toplu grup / özel kod verme (sayı değiştiyse reddedilir, süzgeçsiz toplu değişiklik yok). Excel'den toplu eklemede Grup ve Özel kod 1-3 sütunları, Excel'e aktarmada aynı sütunlar. Toplu SMS'te grup ve özel kod 1 süzgeci. Yetki `customers.groups` (tanım ve toplu atama; kartta grup seçmek `customers.edit`). Şema: `CustomerGroup` + `Customer` sütunları (`0042_musteri-grubu.sql`, yalnız yeni tablo, sütun ve dizin).

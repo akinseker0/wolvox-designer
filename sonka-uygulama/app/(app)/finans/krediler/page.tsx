@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FIN_TAB_GROUPS } from "@/lib/menu";
 import { requirePerm } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { d, isoDate, tl } from "@/lib/format";
@@ -27,7 +28,7 @@ export default async function Krediler({ searchParams }: { searchParams: Promise
       <PageHead title="Krediler" sub="Bankadan kullanılan krediler ve taksitleri. Kullanımda para seçilen hesaba girer, taksit ödemesinde anapara ve faiz ayrı satırla çıkar.">
         <a className="btn" href={`/finans/krediler/disa-aktar${sp.durum ? `?durum=${sp.durum}` : ""}`}>Excel</a>
       </PageHead>
-      <SubTabs items={finTabs(u)} active="/finans/krediler" />
+      <SubTabs items={finTabs(u)} groups={FIN_TAB_GROUPS} active="/finans/krediler" />
       <div className="grid g3" style={{ marginBottom: 14 }}>
         <div className="stat"><div className="v">{tl(totLeft)}</div><div className="l">Kalan anapara</div></div>
         <div className="stat"><div className="v">{tl(totLeftAll)}</div><div className="l">Kalan toplam borç (faiz ve vergi dahil)</div></div>

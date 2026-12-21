@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FIN_TAB_GROUPS } from "@/lib/menu";
 import { notFound, redirect } from "next/navigation";
 import type { PaymentMethod } from "@prisma/client";
 import { can, requireUser } from "@/lib/auth";
@@ -62,7 +63,7 @@ export default async function KasaDetay({ params, searchParams }: { params: Prom
         <a className="btn" href={`${path}/disa-aktar?${[qs, "bicim=pdf"].filter(Boolean).join("&")}`} target="_blank" rel="noreferrer">PDF</a>
         {can(u, "finance.allCash") ? <Link className="btn" href={qs ? `/finans/kasalar?${qs}` : "/finans/kasalar"}>Tüm kasalar</Link> : null}
       </PageHead>
-      {can(u, "finance.allCash") ? <SubTabs items={finTabs(u)} active="/finans/kasalar" /> : null}
+      {can(u, "finance.allCash") ? <SubTabs items={finTabs(u)} groups={FIN_TAB_GROUPS} active="/finans/kasalar" /> : null}
 
       {box.type === "TECHNICIAN" ? (
         <Card title="Nakit">

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FIN_TAB_GROUPS } from "@/lib/menu";
 import { can, requirePerm } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { d, tl } from "@/lib/format";
@@ -34,7 +35,7 @@ export default async function Bekleyenler({ searchParams }: { searchParams: Prom
   return (
     <>
       <PageHead title="Bekleyenler" sub="Faturası kesilmemiş ve parası alınmamış işler. Biten iş faturası kesilene, parası alınana kadar burada durur." />
-      <SubTabs items={finTabs(u)} active="/finans/bekleyenler" />
+      <SubTabs items={finTabs(u)} groups={FIN_TAB_GROUPS} active="/finans/bekleyenler" />
       <SubTabs items={tabs} active={`/finans/bekleyenler?sekme=${tab}`} />
       {tab === "fatura" ? <FaturaBekleyenler me={u} q={sp.q} /> : rec ? <TahsilatBekleyenler canAssign={can(u, "finance.receivables")} rec={rec} /> : null}
     </>

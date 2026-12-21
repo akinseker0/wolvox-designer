@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FIN_TAB_GROUPS } from "@/lib/menu";
 import { notFound } from "next/navigation";
 import { requirePerm } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -43,7 +44,7 @@ export default async function KrediKarti({ params, searchParams }: { params: Pro
         <a className="btn" href={`/finans/kredi-kartlari/${id}/disa-aktar?ay=${ay}&bicim=pdf`} target="_blank">PDF</a>
         <Link className="btn" href={`/ayarlar/odeme/banka/${id}`}>Kart ayarları</Link>
       </PageHead>
-      <SubTabs items={finTabs(u)} active="/finans/kredi-kartlari" />
+      <SubTabs items={finTabs(u)} groups={FIN_TAB_GROUPS} active="/finans/kredi-kartlari" />
       <div className="grid g3" style={{ marginBottom: 14 }}>
         <div className="stat"><div className="v">{tl(s.debt)}</div><div className="l">Toplam borç{s.limit ? ` · limit ${tl(s.limit)}` : ""}</div></div>
         <div className="stat"><div className="v">{s.available != null ? tl(s.available) : "—"}</div><div className="l">Kullanılabilir limit</div></div>

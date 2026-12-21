@@ -90,9 +90,34 @@ export function Stub({ children }: { children: ReactNode }) {
   return <div className="warnbox"><b>Kopyada taslak:</b> {children}</div>;
 }
 
-/** Modül alt sekmeleri (ör. Ürünler: Kategoriler, Markalar...) */
-export function SubTabs({ items, active }: { items: [string, string][]; active: string }) {
-  return <div className="tabs">{items.map(([href, label]) => <Link key={href} href={href} className={href === active ? "on" : ""}>{label}</Link>)}</div>;
+/** Etkin sekme: önce birebir eşleşen, yoksa adresi en uzun eşleşen (ör. /finans/gelir-gider/rapor için "Gelir / gider raporu",
+ *  /finans/gelir-gider/kategoriler için "Gelir / Gider"). Sorgu kısmı (?...) yalnız birebir eşleşmede sayılır. */
+export function activeTab(items: [string, string][], active: string): string | null {
+  if (items.some(([h]) => h === active)) return active;
+  const path = active.split("?")[0];
+  let best: string | null = null, len = -1;
+  for (const [h] of items) {
+    const hp = h.split("?")[0];
+    if ((path === hp || path.startsWith(hp.endsWith("/") ? hp : hp + "/")) && hp.length > len) { best = h; len = hp.length; }
+  }
+  return best;
+}
+
+/** Modül alt sekmeleri (ör. Ürünler: Kategoriler, Markalar...). groups verilirse iki kademe: üstte grup, altında o grubun sekmeleri. */
+export function SubTabs({ items, active, groups }: { items: [string, string][]; active: string; groups?: { label: string; hrefs: string[] }[] }) {
+  const on = activeTab(items, active);
+  if (!groups) return <div className="tabs">{items.map(([href, label]) => <Link key={href} href={href} className={href === on ? "on" : ""}>{label}</Link>)}</div>;
+  // her sekme kendi grubuna; listede olmayan son gruba düşer; boş grup gizlenir
+  const last = groups.length - 1;
+  const rows = groups.map((g, i) => ({ label: g.label, items: items.filter(([h]) => { const k = groups.findIndex((x) => x.hrefs.includes(h.split("?")[0])); return k === i || (k < 0 && i === last); }) })).filter((g) => g.items.length);
+  const cur = rows.find((g) => g.items.some(([h]) => h === on)) ?? rows[0];
+  if (!cur) return null;
+  return (
+    <div className="tabgroups">
+      {rows.length > 1 ? <div className="tabs grp" role="tablist" aria-label="Bölümler">{rows.map((g) => <Link key={g.label} href={g.items[0][0]} className={g === cur ? "on" : ""}>{g.label}</Link>)}</div> : null}
+      <div className="tabs">{cur.items.map(([href, label]) => <Link key={href} href={href} className={href === on ? "on" : ""}>{label}</Link>)}</div>
+    </div>
+  );
 }
 export const CATALOG_TABS: [string, string][] = [["/urunler", "Ürün listesi"], ["/urunler/kategoriler", "Kategoriler"], ["/urunler/markalar", "Markalar"], ["/urunler/birimler", "Birimler"], ["/urunler/hizmetler", "Hizmetler"], ["/urunler/doviz-kuru", "Dolar kuru"]];
 export const STOCK_TABS: [string, string][] = [["/stok", "Stok durumu"], ["/stok/depolar", "Depolar"], ["/stok/toplu", "Toplu giriş / Excel"], ["/stok/hareketler", "Hareketler"], ["/stok/sayim", "Sayım"], ["/stok/rezervasyon", "Ayrılan stok"], ["/stok/seri", "Seri / lot"], ["/stok/raporlar", "Raporlar"], ["/stok/maliyet", "Maliyet"], ["/stok/uretim", "Üretim"], ["/stok/partner", "Partner stoğu"], ["/stok/eksi", FEATURES.partner ? "Eksi stok / ödünç" : "Eksi stok"]].filter(([h]) => !routeOff(h)) as [string, string][];

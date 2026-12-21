@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FIN_TAB_GROUPS } from "@/lib/menu";
 import { FEATURES } from "@/lib/features";
 import { requirePerm, can } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -26,7 +27,7 @@ export default async function CariHesaplar({ searchParams }: { searchParams: Pro
   return (
     <>
       <PageHead title="Cari hesaplar" sub="Müşteri ve tedarikçi bakiyeleri. (B) cari bize borçlu, (A) biz cariye borçluyuz." />
-      <SubTabs items={finTabs(u)} active="/finans/cari" />
+      <SubTabs items={finTabs(u)} groups={FIN_TAB_GROUPS} active="/finans/cari" />
       <CariTabs active="/finans/cari" />
       <div className="grid g3" style={{ marginBottom: 14 }}>
         <Stat color="red" label="Carilerden alacağımız" value={tl(receivable)} />

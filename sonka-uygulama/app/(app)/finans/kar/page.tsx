@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FIN_TAB_GROUPS } from "@/lib/menu";
 import { FEATURES } from "@/lib/features";
 import { can, requirePerm } from "@/lib/auth";
 import { d, qty, tl } from "@/lib/format";
@@ -24,7 +25,7 @@ export default async function Kar({ searchParams }: { searchParams: Promise<{ ba
       <PageHead title="Kâr / Zarar" sub={"Yapılan işler ve mağaza satışları." + (FEATURES.partner ? " Partner işinde ciro = firma hakedişi, ürün partner malı olduğundan maliyet düşülmez." : "") + " Kâr = ciro − ürün alış maliyeti − dış servis gideri − teknisyen hakedişi − satıcı primi. Garanti kapsamındaki parçanın maliyeti de düşülür. Tarih işin/satışın yapıldığı gün. Kira, fatura, personel maaşı, banka masrafı gibi işletme giderleri burada yoktur; onlar Gelir / gider raporundadır."}>
         {can(u, "finance.export") ? <a className="btn" href={`/finans/kar/disa-aktar?bas=${r.bas}&bit=${r.bit}`}>Excel&apos;e aktar</a> : null}
       </PageHead>
-      <SubTabs items={finTabs(u)} active="/finans/kar" />
+      <SubTabs items={finTabs(u)} groups={FIN_TAB_GROUPS} active="/finans/kar" />
       <Card>
         <form className="inline" action="/finans/kar">
           <label className="f">Başlangıç<input type="date" name="bas" defaultValue={r.bas} /></label>

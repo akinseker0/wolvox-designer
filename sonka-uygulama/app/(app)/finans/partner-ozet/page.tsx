@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FIN_TAB_GROUPS } from "@/lib/menu";
 import { can, requirePerm } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { d, tl } from "@/lib/format";
@@ -23,7 +24,7 @@ export default async function PartnerOzet({ searchParams }: { searchParams: Prom
   return (
     <>
       <PageHead title="Partner hesap özeti" sub="Partner işleri, firma hakedişi ve cari hareketler." />
-      <SubTabs items={finTabs(u)} active="/finans/partner-ozet" />
+      <SubTabs items={finTabs(u)} groups={FIN_TAB_GROUPS} active="/finans/partner-ozet" />
       <Card>
         <form className="inline" action="/finans/partner-ozet">
           <label className="f">Partner<select name="partner" defaultValue={pid ?? ""}>{partners.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>

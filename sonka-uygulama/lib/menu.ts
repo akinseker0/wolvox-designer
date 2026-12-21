@@ -79,7 +79,7 @@ const CHILDREN: Record<string, MenuChild[]> = {
     { label: "Kasalar", href: "/finans/kasalar", perms: ["finance.allCash"], group: "Kasa, gelir ve gider" }, { label: "Gelir / Gider", href: "/finans/gelir-gider", perms: ["finance.incomeExpense"] }, { label: "Günlük kasa", href: "/finans/gunluk-kasa", perms: ["finance.reports", "finance.allCash"], tabOnly: T },
     { label: "Krediler", href: "/finans/krediler", perms: ["finance.allCash"], tabOnly: T }, { label: "Kredi kartları", href: "/finans/kredi-kartlari", perms: ["finance.allCash"], tabOnly: T }, { label: "POS raporu", href: "/finans/pos", perms: ["finance.allCash"], tabOnly: T },
     { label: "Banka masrafları", href: "/finans/banka-masraf", perms: ["finance.allCash"], tabOnly: T }, { label: "Gelir / gider raporu", href: "/finans/gelir-gider/rapor", perms: ["finance.incomeExpense"], tabOnly: T }, { label: "Gider bütçesi", href: "/finans/gelir-gider/butce", perms: ["finance.incomeExpense"], tabOnly: T },
-    { label: "Satış raporları", href: "/finans/satis-raporu", perms: ["reports.sales"] }, { label: "Kâr / Zarar", href: "/finans/kar", perms: ["finance.reports"], tabOnly: T }, { label: "Partner özeti", href: "/finans/partner-ozet", perms: ["finance.reports"], tabOnly: T },
+    { label: "Satış raporları", href: "/finans/satis-raporu", perms: ["reports.sales"], group: "Raporlar" }, { label: "Kâr / Zarar", href: "/finans/kar", perms: ["finance.reports"], tabOnly: T }, { label: "Partner özeti", href: "/finans/partner-ozet", perms: ["finance.reports"], tabOnly: T },
   ],
   pbx: [
     { label: "Özet ve canlı", href: "/santral", perms: ["pbx.recordings", "pbx.clickToCall", "pbx.dialAny", "pbx.maintenanceCalls", "pbx.satisfactionCalls", "sms.send"] }, { label: "Aramalar", href: "/santral/aramalar", perms: ["pbx.recordings"] }, { label: "Geri aranacak", href: "/santral/geri-ara", perms: ["pbx.recordings", "pbx.clickToCall"] }, { label: "Numara ile ara", href: "/santral/ara", perms: ["pbx.dialAny"] },
@@ -187,6 +187,16 @@ export function applyMenuLayout(items: MenuItem[], layout: MenuOverride[] | null
 }
 
 /** Sekme olarak gösterilen alt bağlantılar menüden farklı olduğunda (Muhasebe menüsü faturaları da kapsar; finans sayfalarının sekmeleri yalnız finans). */
+/** Muhasebe sekmeleri iki kademede: üstte grup, altında grubun sekmeleri (müşteri revizesi 2026-12-21).
+ *  Burada olmayan bir sekme son gruba (Raporlar) düşer; yetkiye göre boş kalan grup gösterilmez. */
+export const FIN_TAB_GROUPS: { label: string; hrefs: string[] }[] = [
+  { label: "Genel", hrefs: ["/finans", "/finans/bekleyenler"] },
+  { label: "Cari ve tahsilat", hrefs: ["/finans/alacaklar", "/finans/cari", "/finans/cek-senet"] },
+  { label: "Kasa ve banka", hrefs: ["/finans/kasalar", "/finans/gunluk-kasa", "/finans/krediler", "/finans/kredi-kartlari", "/finans/pos", "/finans/banka-masraf"] },
+  { label: "Gelir ve gider", hrefs: ["/finans/gelir-gider", "/finans/gelir-gider/rapor", "/finans/gelir-gider/butce"] },
+  { label: "Raporlar", hrefs: ["/finans/satis-raporu", "/finans/kar", "/finans/partner-ozet"] },
+];
+
 const TABS: Record<string, MenuChild[]> = {
   finance: CHILDREN.finance.filter((c) => c.href.startsWith("/finans")),
 };

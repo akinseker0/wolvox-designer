@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FIN_TAB_GROUPS } from "@/lib/menu";
 import { notFound, redirect } from "next/navigation";
 import { requirePerm } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -54,7 +55,7 @@ export default async function BankaHareket({ params, searchParams }: { params: P
         <a className="btn" href={exp("pdf")} target="_blank" rel="noreferrer">PDF</a>
         <Link className="btn" href={qs ? `/finans/kasalar?${qs}` : "/finans/kasalar"}>Tüm kasalar</Link>
       </PageHead>
-      <SubTabs items={finTabs(u)} active="/finans/kasalar" />
+      <SubTabs items={finTabs(u)} groups={FIN_TAB_GROUPS} active="/finans/kasalar" />
       <div className="grid g4" style={{ marginBottom: 14 }}>
         <div className="stat"><div className="v">{money(bal, cur)}</div><div className="l">İzlenen bakiye{cur !== "TRY" ? (rate ? ` · ${tl(bal * rate)}` : " · kur yok") : ""}</div></div>
         <div className="stat"><div className="v pos">{money(inSum, cur)}</div><div className="l">Dönemde giren</div></div>

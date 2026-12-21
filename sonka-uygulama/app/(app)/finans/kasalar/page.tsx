@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FIN_TAB_GROUPS } from "@/lib/menu";
 import { requirePerm } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { isoDate, money, n, tl } from "@/lib/format";
@@ -46,7 +47,7 @@ export default async function Kasalar({ searchParams }: { searchParams: Promise<
   return (
     <>
       <PageHead title="Kasalar" sub="Nakit, kart ve havale ayrı durur. Dönem seçerek kasaları takip edin; kasa kapatma kasa detayındadır." />
-      <SubTabs items={finTabs(u)} active="/finans/kasalar" />
+      <SubTabs items={finTabs(u)} groups={FIN_TAB_GROUPS} active="/finans/kasalar" />
       <PeriodNav path="/finans/kasalar" p={p} />
       <div className="pills" style={{ marginBottom: 10 }}>
         <Link className={resmi == null ? "on" : ""} href={resmiLink(null)}>Tüm kasalar</Link>

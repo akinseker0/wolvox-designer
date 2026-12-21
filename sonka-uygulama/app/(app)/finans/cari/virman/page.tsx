@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FIN_TAB_GROUPS } from "@/lib/menu";
 import { requirePerm, can } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { d, isoDate, tl } from "@/lib/format";
@@ -22,7 +23,7 @@ export default async function Virman() {
   return (
     <>
       <PageHead title="Cari virman" sub="Bir carinin borcunu ya da alacağını başka bir cariye aktarır. İki satır aynı belge numarasıyla yazılır, birlikte geri alınır." />
-      <SubTabs items={finTabs(u)} active="/finans/cari" />
+      <SubTabs items={finTabs(u)} groups={FIN_TAB_GROUPS} active="/finans/cari" />
       <CariTabs active="/finans/cari/virman" />
       {manage ? (
         <Card title="Yeni virman">
