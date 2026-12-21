@@ -1,0 +1,22 @@
+"use client";
+// [MÜŞTERİ 2026-12-21] "Yeni reçete" bulunamıyordu (form sayfanın altında, telefonda listenin altında kalıyordu):
+// başlıktaki düğme forma kaydırır ve ilk alana (mamul arama) odaklanır.
+export function NewRecipeButton({ available }: { available: boolean }) {
+  if (!available) return <button type="button" className="btn" disabled title="Bütün ürünlerin reçetesi var">Yeni reçete: reçetesi olmayan ürün kalmadı</button>;
+  return (
+    <a
+      className="btn primary"
+      href="#yeni-recete"
+      onClick={(e) => {
+        const card = document.getElementById("yeni-recete");
+        if (!card) return;
+        e.preventDefault();
+        card.scrollIntoView({ behavior: "smooth", block: "start" });
+        history.replaceState(null, "", "#yeni-recete");
+        card.querySelector<HTMLElement>("input:not([type=hidden]), select")?.focus({ preventScroll: true });
+      }}
+    >
+      Yeni reçete
+    </a>
+  );
+}

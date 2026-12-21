@@ -6,6 +6,7 @@ import { PageHead, Card, Table, Empty, Badge } from "@/components/ui";
 import { Submit, SelectSearch } from "@/components/client";
 import { saveRecipe } from "@/app/actions/production";
 import { UretimNav } from "../nav";
+import { NewRecipeButton } from "./new-button";
 
 /** [WOLVOX] Reçete listesi (TF_BasitUretimRctF) ve yeni reçete. Her mamulün tek reçetesi olur. */
 export default async function Receteler({ searchParams }: { searchParams: Promise<{ q?: string; tum?: string }> }) {
@@ -23,7 +24,7 @@ export default async function Receteler({ searchParams }: { searchParams: Promis
   ]);
   return (
     <>
-      <PageHead title="Reçeteler" sub="Bir mamulü üretmek için gereken malzeme, hizmet (işçilik) ve diğer maliyetler." />
+      <PageHead title="Reçeteler" sub="Bir mamulü üretmek için gereken malzeme, hizmet (işçilik) ve diğer maliyetler."><NewRecipeButton available={products.length > 0} /></PageHead>
       <UretimNav active="/stok/uretim/receteler" />
       <div className="grid g2">
         <Card title="Reçeteler">
@@ -32,7 +33,7 @@ export default async function Receteler({ searchParams }: { searchParams: Promis
             <label className="small"><input type="checkbox" name="tum" value="1" defaultChecked={!!sp.tum} /> Kullanımda olmayanlar da</label>
             <button>Listele</button>
           </form>
-          {!rows.length ? <Empty>Reçete yok. Sağdaki formdan ilk reçeteyi açın.</Empty> : (
+          {!rows.length ? <Empty>Henüz reçete yok. Üstteki &quot;Yeni reçete&quot; düğmesiyle ilk reçeteyi oluşturun.</Empty> : (
             <Table head={["Üretim kodu", "Mamul", "Reçete miktarı", "Satır", "Diğer maliyet", "Depo", "Üretim", ""]}>
               {rows.map((r) => (
                 <tr key={r.id}>
@@ -49,7 +50,7 @@ export default async function Receteler({ searchParams }: { searchParams: Promis
             </Table>
           )}
         </Card>
-        <Card title="Yeni reçete">
+        <Card title="Yeni reçete" id="yeni-recete">
           <form action={saveRecipe} className="form-grid">
             <label className="f wide">Mamul (üretilecek ürün)
               <span className="inline"><SelectSearch placeholder="Ürün ara" width={120} />
@@ -62,9 +63,9 @@ export default async function Receteler({ searchParams }: { searchParams: Promis
             <label className="f">Diğer maliyetler (₺, KDV hariç)<input name="otherCosts" inputMode="decimal" placeholder="0" /><span className="small muted">Reçete miktarı başına; enerji, ambalaj gibi</span></label>
             <label className="f">Depo<select name="warehouseId" defaultValue=""><option value="">Üretimde seçilir</option>{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select></label>
             <label className="f wide">Açıklama<input name="note" maxLength={200} /></label>
-            <div className="f wide"><Submit>Reçeteyi aç</Submit></div>
+            <div className="f wide"><Submit>Reçeteyi oluştur</Submit></div>
           </form>
-          {!products.length ? <p className="small muted">Reçetesi olmayan ürün kalmadı.</p> : null}
+          {!products.length ? <p className="small muted">Reçetesi olmayan ürün kalmadı; yeni reçete için önce Ürünler'den yeni ürün açın.</p> : <p className="small muted">Reçeteyi oluşturduktan sonra açılan sayfada malzeme ve hizmet satırlarını eklersiniz.</p>}
         </Card>
       </div>
     </>
