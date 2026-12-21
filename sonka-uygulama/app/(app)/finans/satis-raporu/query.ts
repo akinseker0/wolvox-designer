@@ -45,25 +45,27 @@ export async function buildReport(sp: SP, profit: boolean) {
   const t = totals(data.lines);
   const tab = TABS.some(([k]) => k === sp.tab) ? sp.tab! : "ozet";
   const money = (h: string): Col => ({ h, num: "tl" });
+  // Miktar yalnız ürün sekmelerinde: müşteri, grup ve kaynakta farklı birimler (adet, metre, saat) toplanmasın
+  const withQty = tab === "urun" || tab === "kategori" || tab === "marka";
   const aggCols = (first: string, docs = "Belge"): Col[] => [
-    { h: first }, { h: docs, num: "int" }, { h: "Miktar", num: "qty" }, money("Satış (KDV hariç)"), money("KDV dahil"),
+    { h: first }, { h: docs, num: "int" }, ...(withQty ? [{ h: "Miktar", num: "qty" } as Col] : []), money("Satış (KDV hariç)"), money("KDV dahil"),
     ...(profit ? [money("Maliyet"), money("Brüt kâr"), { h: "Kâr %", num: "pct" } as Col] : []), { h: "Pay %", num: "pct" },
   ];
   const aggRow = (a: Agg): Row => ({
-    cells: [a.name, a.docs, a.qty, a.net, a.gross, ...(profit ? [a.cost, Math.round((a.net - a.cost) * 100) / 100, marginPct(a)] : []), pctOf(a.net, t.net)],
+    cells: [a.name, a.docs, ...(withQty ? [a.qty] : []), a.net, a.gross, ...(profit ? [a.cost, Math.round((a.net - a.cost) * 100) / 100, marginPct(a)] : []), pctOf(a.net, t.net)],
     href: a.href, drill: a.drill, sub: [a.sub, profit && a.missing ? `${a.missing} satırda maliyet yok` : null].filter(Boolean).join(" · ") || undefined,
   });
-  const aggFoot = (rows: Agg[]) => ["Toplam", null, null, t.net, t.gross, ...(profit ? [t.cost, t.profit, t.rate] : []), rows.length ? 100 : null];
+  const aggFoot = (rows: Agg[]) => ["Toplam", null, ...(withQty ? [null] : []), t.net, t.gross, ...(profit ? [t.cost, t.profit, t.rate] : []), rows.length ? 100 : null];
   const agg = (title: string, first: string, rows: Agg[], note?: string): Report => ({ title, cols: aggCols(first), rows: rows.map(aggRow), foot: aggFoot(rows), note });
 
   let rep: Report;
-  if (tab === "urun") rep = agg("Ürün ve hizmete göre satış", "Ürün / hizmet", byProduct(data), "Wolvox'taki stok bazlı fatura ve stok kâr / zarar raporunun karşılığı. Miktar iade faturalarında eksi sayılır.");
+  if (tab === "urun") rep = agg("Ürün ve hizmete göre satış", "Ürün / hizmet", byProduct(data), "Miktar iade faturalarında eksi sayılır. Ürün adına tıklayınca o ürünün satış satırları açılır.");
   else if (tab === "kategori") rep = agg("Kategoriye göre satış", "Kategori", byCategory(data));
   else if (tab === "marka") rep = agg("Markaya göre satış (yalnız ürünler)", "Marka", byBrand(data));
   else if (tab === "musteri") rep = agg("Müşteriye göre satış", "Müşteri", byCustomer(data));
   else if (tab === "grup") {
     const lv = sp.seviye === "2" ? 2 : sp.seviye === "3" ? 3 : 1;
-    rep = agg(`Müşteri grubuna göre satış (${lv === 1 ? "grup" : lv === 2 ? "ara grup" : "alt grup"})`, "Müşteri grubu", byGroup(data, lv), "Wolvox'taki en çok satış yapılan müşteri grupları raporunun karşılığı.");
+    rep = agg(`Müşteri grubuna göre satış (${lv === 1 ? "grup" : lv === 2 ? "ara grup" : "alt grup"})`, "Müşteri grubu", byGroup(data, lv), "Müşteri grupları Müşteriler > Müşteri grupları ekranında tanımlanır; perakende ve grupsuz müşteriler ayrı satırdadır.");
   } else if (tab === "aylik") {
     const months = monthKeys(f.from, f.to);
     const rowsBy = sp.satir === "musteri" || sp.satir === "grup" || sp.satir === "kategori" ? sp.satir : "urun";
@@ -79,7 +81,7 @@ export async function buildReport(sp: SP, profit: boolean) {
         cols: [{ h: firstH }, ...months.map((k) => ({ h: monthLabel(k), num: kind })), { h: "Toplam", num: kind }],
         rows: m.rows.map((x) => ({ cells: [x.name, ...x.cells.map((v) => v || null), x.total], drill: x.drill, sub: x.sub || undefined })),
         foot: ["Toplam", ...m.totals, m.total],
-        note: measure === "qty" ? "Miktarlar farklı birimlerde olabilir (adet, metre, saat); satır toplamı aynı ürün ya da hizmet içindir." : "Wolvox'taki cari ve stok hareket analizi (aylık) raporlarının karşılığı.",
+        note: measure === "qty" ? "Miktarlar farklı birimlerde olabilir (adet, metre, saat); satır toplamı aynı ürün ya da hizmet içindir." : "Her ay o ayın satışıdır; boş hücre o ay satış olmadığını gösterir.",
       };
     }
   } else if (tab === "satirlar") {

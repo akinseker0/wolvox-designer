@@ -131,10 +131,10 @@ export async function updateCustomer(fd: FormData) {
   const labels = { name: "Ad soyad", phone: "Telefon", phone2: "İkinci telefon", email: "E-posta", partnerId: "Müşteri grubu", taxNumber: "Vergi no", taxOffice: "Vergi dairesi", nationalId: "TC kimlik no", notesText: "Not", isCompany: "Kurumsal", companyTitle: "Firma unvanı", isCustomer: "Müşteri", isSupplier: "Tedarikçi", dueDays: "Vade (gün)", discountRate: "İskonto %", currency: "Döviz", isEmployee: "Personel carisi", priceListId: "Fiyat listesi", groupId: "Grup", midGroupId: "Ara grup", subGroupId: "Alt grup", specialCode1: "Özel kod 1", specialCode2: "Özel kod 2", specialCode3: "Özel kod 3" };
   // grup alanları kimlik yerine adla yazılsın
   const changes = diff(before as never, f, labels);
-  const gIds = changes.filter((x) => /GroupId$/.test(x.field)).flatMap((x) => [x.before, x.after]).filter((x): x is string => !!x);
+  const gIds = changes.filter((x) => /groupId$/i.test(x.field)).flatMap((x) => [x.before, x.after]).filter((x): x is string => !!x);
   if (gIds.length) {
     const names = new Map((await db.customerGroup.findMany({ where: { id: { in: gIds } }, select: { id: true, name: true } })).map((x) => [x.id, x.name]));
-    for (const x of changes) if (/GroupId$/.test(x.field)) { x.before = x.before ? names.get(String(x.before)) ?? x.before : null; x.after = x.after ? names.get(String(x.after)) ?? x.after : null; }
+    for (const x of changes) if (/groupId$/i.test(x.field)) { x.before = x.before ? names.get(String(x.before)) ?? x.before : null; x.after = x.after ? names.get(String(x.after)) ?? x.after : null; }
   }
   await audit(me, "UPDATE", "Customer", { entityId: id, label: f.name, customerId: id, changes });
   return done("Müşteri güncellendi", `/musteriler/${id}`);
