@@ -12,7 +12,7 @@ import { FEATURES } from "@/lib/features";
 import { DONEM, dashPeriod, dashCounts, woWhere, dashOpenItems, dashCheques, dashPayments } from "@/lib/dashboard";
 import { DOC_TYPE, STATUS, isOwn, remaining } from "@/lib/cheque";
 import { isAcil } from "@/lib/service-core";
-import { Submit } from "@/components/client";
+import { Submit, AutoSubmitSelect } from "@/components/client";
 import { addressLine } from "@/components/address";
 import { assignWorkOrder, setWorkOrderPriority } from "@/app/actions/workorders";
 import { ChequeDueCard } from "@/components/cheque-due";
@@ -20,10 +20,10 @@ import { CardDueCard } from "@/components/card-due";
 import { CollectDueCard } from "@/components/collect-due";
 
 /** Ana sayfa rol bazlı (00-genel-iskelet.md): finans gören → Operasyon Merkezi; teknisyen → kendi açık işleri; diğer → karşılama. */
-export default async function Home({ searchParams }: { searchParams: Promise<{ grup?: string; liste?: string; donem?: string; bas?: string; bit?: string; personel?: string }> }) {
+export default async function Home({ searchParams }: { searchParams: Promise<{ grup?: string; liste?: string; donem?: string; bas?: string; bit?: string; yil?: string; personel?: string }> }) {
   const u = await requireUser();
   const sp = await searchParams;
-  if (can(u, "finance.summary")) return <Operasyon u={u} grup={sp.grup} liste={sp.liste} donem={sp.donem} bas={sp.bas} bit={sp.bit} personel={sp.personel} />;
+  if (can(u, "finance.summary")) return <Operasyon u={u} grup={sp.grup} liste={sp.liste} donem={sp.donem} bas={sp.bas} bit={sp.bit} yil={sp.yil} personel={sp.personel} />;
   if (can(u, "staff.technician") && can(u, "workorders.own")) return <TechHome u={u} />;
   return <Welcome u={u} />;
 }
@@ -116,10 +116,10 @@ const LIST_TITLE: Record<string, string> = {
   is: "Açılan işler", servis: "Yapılacak servisler", tamamlanan: "Tamamlanan işler", bekleyen: "Bekleyen işler", acil: "Acil işler",
 };
 
-async function Operasyon({ u, grup: grupParam, liste, donem, bas, bit, personel: personelParam }: { u: CurrentUser; grup?: string; liste?: string; donem?: string; bas?: string; bit?: string; personel?: string }) {
+async function Operasyon({ u, grup: grupParam, liste, donem, bas, bit, yil, personel: personelParam }: { u: CurrentUser; grup?: string; liste?: string; donem?: string; bas?: string; bit?: string; yil?: string; personel?: string }) {
   // Partner firmalar kapalıyken grup süzgeci yok sayılır (lib/features.ts)
   const grup = FEATURES.partner ? grupParam : undefined;
-  const p = dashPeriod(donem, bas, bit);
+  const p = dashPeriod(donem, bas, bit, yil);
   const show = { money: can(u, "cari.view"), cheque: can(u, "ceksenet.view", "ceksenet.manage"), jobs: can(u, "workorders.viewAll") };
   const gw = grup === "firma" ? { partnerId: null } : grup ? { partnerId: grup } : {};
   const in30 = new Date(Date.now() + 30 * 86400000);
@@ -135,6 +135,7 @@ async function Operasyon({ u, grup: grupParam, liste, donem, bas, bit, personel:
     const dk = o.donem ?? p.key;
     sp.set("donem", dk);
     if (dk === "aralik" && p.bas && p.bit) { sp.set("bas", p.bas); sp.set("bit", p.bit); }
+    if (dk === "yil" && p.yil) sp.set("yil", String(p.yil));
     const g = o.grup === null ? undefined : o.grup ?? grup;
     if (g) sp.set("grup", g);
     if (o.liste) sp.set("liste", o.liste);
@@ -142,6 +143,11 @@ async function Operasyon({ u, grup: grupParam, liste, donem, bas, bit, personel:
     return `/?${sp.toString()}`;
   };
   const q = (l: string) => home({ liste: l });
+  const thisYear = Number(new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul", year: "numeric" }).format(new Date()));
+  const years = Array.from({ length: 6 }, (_, i) => thisYear - i);
+  if (p.yil && !years.includes(p.yil)) years.push(p.yil);
+  const keep: Record<string, string | undefined> = { grup, liste, personel };
+  const hidden = (names: string[]) => names.filter((k) => keep[k]).map((k) => <input key={k} type="hidden" name={k} value={keep[k]} />);
   const [company, partners, k, recAll, bal, cashboxes, last, techs, staff, reminders, moves] = await Promise.all([
     getSetting<string>("companyName", "Firma"),
     FEATURES.partner ? db.partner.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }) : Promise.resolve([]),
@@ -248,21 +254,39 @@ async function Operasyon({ u, grup: grupParam, liste, donem, bas, bit, personel:
           {partners.map((x) => <Link key={x.id} href={home({ grup: x.id })} className={grup === x.id ? "on" : ""}>{x.name}</Link>)}
         </div>
       ) : null}
-      <div className="tabs">
-        {DONEM.map(([key, label]) => <Link key={key} href={home({ donem: key, liste })} className={p.key === key ? "on" : ""}>{label}</Link>)}
-        <span className="small muted" style={{ alignSelf: "center", marginLeft: 8 }}>{p.label}</span>
+      {/* [Müşteri isteği, 2026-12-22] Dönem sekmeleri, yıl seçimi, iki tarih arası ve personel tek satırda */}
+      <div className="dash-donem">
+        <div className="tabs">
+          {DONEM.map(([key, label]) => <Link key={key} href={home({ donem: key, liste })} className={p.key === key ? "on" : ""}>{label}</Link>)}
+          <form action="/" method="get" className="dash-yil">
+            <input type="hidden" name="donem" value="yil" />
+            {hidden(["grup", "liste", "personel"])}
+            <AutoSubmitSelect name="yil" defaultValue={String(p.key === "yil" ? p.yil ?? thisYear : thisYear)} aria-label="Yıl" title="Yıllık için yıl">{years.map((x) => <option key={x} value={x}>{x}</option>)}</AutoSubmitSelect>
+            <noscript><button className="sm">Seç</button></noscript>
+          </form>
+        </div>
+        <form action="/" method="get" className="dash-aralik">
+          <input type="hidden" name="donem" value="aralik" />
+          {hidden(["grup", "liste", "personel"])}
+          <span className="small muted">Tarih aralığı</span>
+          <input type="date" name="bas" defaultValue={p.bas ?? ""} aria-label="Başlangıç" required />
+          <span className="muted">–</span>
+          <input type="date" name="bit" defaultValue={p.bit ?? ""} aria-label="Bitiş" required />
+          <button className="sm">Göster</button>
+          {p.key === "aralik" ? <Link className="btn sm" href={home({ donem: "gun" })}>Temizle</Link> : null}
+        </form>
+        {show.jobs ? (
+          <form action="/" method="get" className="dash-personel">
+            <input type="hidden" name="donem" value={p.key} />
+            {p.key === "aralik" ? <><input type="hidden" name="bas" value={p.bas} /><input type="hidden" name="bit" value={p.bit} /></> : null}
+            {p.key === "yil" && p.yil ? <input type="hidden" name="yil" value={p.yil} /> : null}
+            {hidden(["grup", "liste"])}
+            <AutoSubmitSelect name="personel" defaultValue={personel ?? ""} aria-label="Personel" title="Yalnız iş kutularını ve iş listesini süzer"><option value="">Personel: hepsi</option><option value="NONE">Atanmamış (merkez)</option>{staff.map((x) => <option key={x.id} value={x.id}>{x.name}{x.isActive ? "" : " (ayrıldı)"}</option>)}</AutoSubmitSelect>
+            <noscript><button className="sm">Seç</button></noscript>
+          </form>
+        ) : null}
+        <span className="small muted dash-label">{p.label}</span>
       </div>
-      <form className="card inline dash-filter" action="/" method="get">
-        <input type="hidden" name="donem" value={p.key === "aralik" ? "gun" : p.key} />
-        {grup ? <input type="hidden" name="grup" value={grup} /> : null}
-        {liste ? <input type="hidden" name="liste" value={liste} /> : null}
-        <label className="f">Başlangıç<input type="date" name="bas" defaultValue={p.bas ?? ""} /></label>
-        <label className="f">Bitiş<input type="date" name="bit" defaultValue={p.bit ?? ""} /></label>
-        {show.jobs ? <label className="f">Personel<select name="personel" defaultValue={personel ?? ""}><option value="">Hepsi</option><option value="NONE">Atanmamış (merkez)</option>{staff.map((x) => <option key={x.id} value={x.id}>{x.name}{x.isActive ? "" : " (ayrıldı)"}</option>)}</select></label> : null}
-        <button>Göster</button>
-        {p.key === "aralik" || personel ? <Link className="btn" href={`/?donem=${p.key === "aralik" ? "gun" : p.key}${grup ? "&grup=" + grup : ""}`}>Temizle</Link> : null}
-        <span className="small muted">İki tarih seçilirse kutular o aralığa göre hesaplanır; personel yalnız iş kutularını ve listeyi süzer.</span>
-      </form>
       <div className="grid g4" style={{ marginBottom: 14 }}>
         {show.money ? <Stat color="red" icon={<HandCoins />} label={`Toplam alacak · vadesi ${until} (tüm açık: ${tl(k.alacak.all)})`} value={tl(k.alacak.due)} href={q("alacak")} /> : null}
         {show.money ? <Stat color="orange" icon={<Wallet />} label={`Toplam borç · vadesi ${until} (tüm açık: ${tl(k.borc.all)})`} value={tl(k.borc.due)} href={q("borc")} /> : null}

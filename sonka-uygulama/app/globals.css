@@ -819,3 +819,16 @@ body.skin-RENKLI .sub .sub-head { color: rgba(224, 241, 255, .55); }
   .stok-kart .sk-list { position: static; }
   .stok-kart .sk-list > .card { max-height: 420px; }
 }
+/* Ana sayfa dönem satırı: sekmeler + yıl, tarih aralığı, personel (2026-12-22) */
+.dash-donem { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 24px; }
+.dash-donem .tabs { margin-bottom: 0; align-items: center; }
+.dash-donem form { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; }
+.dash-donem .dash-yil select { height: 28px; padding: 0 24px 0 8px; font-size: 12.5px; }
+.dash-donem input[type=date] { width: auto; min-width: 0; }
+.dash-donem .dash-aralik { background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--r); padding: 4px 8px; }
+.dash-donem .dash-personel select { min-width: 170px; }
+@media (max-width: 640px) {
+  .dash-donem .dash-aralik { width: 100%; }
+  .dash-donem .dash-aralik input[type=date] { flex: 1 1 120px; }
+  .dash-donem .dash-personel, .dash-donem .dash-personel select { width: 100%; }
+}
