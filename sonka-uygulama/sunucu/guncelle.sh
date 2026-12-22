@@ -9,7 +9,8 @@ KUL=sonka; EV=/opt/sonka; VERI=/var/lib/sonka
 KAYNAK="$EV/kaynak"; APP="$KAYNAK/sonka-uygulama"
 [ "$(id -u)" -eq 0 ] || { echo "root olarak çalıştırın"; exit 1; }
 [ -d "$KAYNAK/.git" ] || { echo "Kurulum bulunamadı ($KAYNAK). Önce sunucu/kur.sh"; exit 1; }
-olarak() { sudo -u "$KUL" -H env HOME="$EV" "$@"; }
+# Kurulumu yapan oturumda vekil sunucu ayarı varsa (kurumsal ağ) paket indirmeleri için aynen geçir
+olarak() { local e=(HOME="$EV"); for v in HTTPS_PROXY https_proxy HTTP_PROXY http_proxy NO_PROXY no_proxy NODE_EXTRA_CA_CERTS; do [ -n "${!v:-}" ] && e+=("$v=${!v}"); done; sudo -u "$KUL" -H env "${e[@]}" "$@"; }
 
 STAMP="$(date +%Y%m%d-%H%M)"
 echo "==> Veritabanı kopyası: $VERI/pg-yedek/guncelleme-$STAMP.dump"

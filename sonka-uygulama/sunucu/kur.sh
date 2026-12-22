@@ -44,7 +44,8 @@ EPOSTA="$(echo "$EPOSTA" | tr 'A-Z' 'a-z')"
 [[ "$EPOSTA" =~ ^[^@[:space:]]+@[^@[:space:]]+\.[a-z]{2,}$ ]] || hata "E-posta geçersiz: $EPOSTA"
 if [ -n "$PG_IP" ]; then [[ "$PG_IP" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]] || hata "--pgadmin-ip geçersiz: $PG_IP"; fi
 rastgele() { openssl rand -base64 64 | tr -dc 'A-Za-z0-9' | head -c "$1"; }
-olarak() { sudo -u "$KUL" -H env HOME="$EV" "$@"; }
+# Kurulumu yapan oturumda vekil sunucu ayarı varsa (kurumsal ağ) paket indirmeleri için aynen geçir
+olarak() { local e=(HOME="$EV"); for v in HTTPS_PROXY https_proxy HTTP_PROXY http_proxy NO_PROXY no_proxy NODE_EXTRA_CA_CERTS; do [ -n "${!v:-}" ] && e+=("$v=${!v}"); done; sudo -u "$KUL" -H env "${e[@]}" "$@"; }
 
 adim "Sistem paketleri (birkaç dakika sürebilir)"
 export DEBIAN_FRONTEND=noninteractive
