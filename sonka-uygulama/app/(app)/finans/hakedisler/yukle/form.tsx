@@ -16,8 +16,8 @@ export function EarningImport() {
     const head = (all[0] ?? []).map((h) => h.toLocaleLowerCase("tr").trim());
     const hasHead = head.some((h) => /personel|tutar/.test(h));
     const idx = (re: RegExp, def: number) => { const i = head.findIndex((h) => re.test(h)); return hasHead ? i : def; };
-    const iDate = idx(/^tarih/, -1), iPerson = idx(/personel|ad soyad/, 0), iType = idx(/^tür/, -1), iNo = idx(/iş no/, -1);
-    const iNote = idx(/hizmet|açıklama/, -1), iAmount = idx(/tutar/, 1), iStatus = idx(/durum/, -1);
+    const iDate = idx(/^tarih/, -1), iPerson = idx(/personel|ad soyad/, 0), iType = idx(/^tür/, -1), iNo = idx(/iş no|servis no/, -1);
+    const iNote = idx(/hizmet|servis türü|açıklama/, -1), iAmount = idx(/tutar/, 1), iStatus = idx(/durum/, -1);
     const at = (r: string[], i: number) => (i >= 0 ? (r[i] ?? "").trim() || undefined : undefined);
     const body = hasHead ? all.slice(1) : all;
     setRows(body.map((r) => ({ date: at(r, iDate), person: at(r, iPerson), type: at(r, iType), orderNo: at(r, iNo), note: at(r, iNote), amount: trNum(at(r, iAmount)), status: at(r, iStatus) }))

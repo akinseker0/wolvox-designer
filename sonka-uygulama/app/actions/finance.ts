@@ -392,7 +392,7 @@ export async function importEarnings(fd: FormData) {
     const findUser = (s: string) => users.filter((u) => low(u.name) === low(s) || (u.email && low(u.email) === low(s)));
     const typeOf = (s: string | undefined): "IS_EMRI" | "SATICI_PRIMI" | "SATIS_PRIMI" | null => {
       const t = low(s ?? "");
-      if (!t || t.startsWith("iş")) return "IS_EMRI";
+      if (!t || t.startsWith("iş") || t.startsWith("servis")) return "IS_EMRI";
       if (t.includes("satıcı")) return "SATICI_PRIMI";
       if (t.includes("satış")) return "SATIS_PRIMI";
       return null;
