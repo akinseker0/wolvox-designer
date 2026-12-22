@@ -82,7 +82,8 @@ else echo "gerek yok"; fi
 
 adim "Kullanıcı ve klasörler"
 id "$KUL" >/dev/null 2>&1 || useradd --system --home-dir "$EV" --create-home --shell /bin/bash "$KUL"
-install -d -o "$KUL" -g "$KUL" -m 750 "$EV" "$VERI" "$VERI/dosyalar" "$VERI/yedek" "$LOG"
+install -d -o "$KUL" -g "$KUL" -m 750 "$EV" "$VERI/dosyalar" "$VERI/yedek" "$LOG"
+install -d -o "$KUL" -g "$KUL" -m 711 "$VERI"   # postgres da pg-yedek klasörüne yazabilsin
 install -d -o postgres -g postgres -m 750 "$VERI/pg-yedek"
 install -d -m 700 /etc/sonka
 

@@ -132,6 +132,27 @@ hiç yoktur, her sorgu salt okunur işlemde, 10 saniye ve 500 satır sınırıyl
 3. Sorgu ekranı ilk açılışta izinleri kurar (yalnız gizli olmayan sütunlara SELECT) ve şema değişince yeniler. Kullanıcı süper
    kullanıcıysa, rol açabiliyorsa ya da başka rollere üyeyse ekran açılmaz.
 
+## Kendi sunucunuza kurulum (Türkiye'de sanal sunucu)
+
+Önerilen sunucu: 2 işlemci, 4 GB RAM, en az 40 GB SSD, **Ubuntu 24.04** (ya da 22.04), Türkiye lokasyonlu, root erişimi.
+
+1. Alan adının DNS ayarında bir **A kaydı** açın: `sonka.firmaniz.com` → sunucunun IP adresi.
+2. Sunucuya bağlanın (`ssh root@SUNUCU_IP`) ve çalıştırın:
+   ```sh
+   curl -fsSL https://raw.githubusercontent.com/akinseker0/wolvox-designer/main/sonka-uygulama/sunucu/kur.sh -o kur.sh
+   bash kur.sh --alan-adi sonka.firmaniz.com --eposta siz@firmaniz.com
+   ```
+   Betik (10-15 dakika): sistem paketleri, Node.js 22, PostgreSQL (yalnız sunucunun içinden erişilir), Sonka (`/opt/sonka`),
+   web sunucusu, Let's Encrypt SSL, güvenlik duvarı (yalnız SSH, 80, 443), otomatik güvenlik güncellemeleri, PDF tarayıcısı,
+   her gece iki yedek (uygulamanın yedeği 03:00 ve veritabanı kopyası 03:30, 14 gün; `/var/lib/sonka`). Demo verisi yok.
+3. Giriş bilgileri `/root/sonka-bilgiler.txt` dosyasındadır (ilk yönetici şifresi, pgAdmin bilgileri, `DATA_KEY`). `DATA_KEY`'i
+   sunucu dışında da saklayın: yedekler onsuz açılmaz. Sunucu dışı kopya için Ayarlar → Yedekleme'de bir hedef girin.
+4. **pgAdmin:** PostgreSQL internete kapalıdır. pgAdmin'de sunucu eklerken Connection: host `localhost`, port 5432, kullanıcı
+   `sonka_okuma` (yalnız okuma; gizli sütunlar kapalı); SSH Tunnel sekmesi: tünel açık, host sunucu IP'si, kullanıcı `root`.
+   Tünel istemezseniz `bash kur.sh ... --pgadmin-ip SIZIN_IP` yalnız o IP'ye (SSL zorunlu) açar.
+5. **Güncelleme:** `bash /opt/sonka/kaynak/sonka-uygulama/sunucu/guncelle.sh` (önce veritabanı kopyası alır; derleme sırasında
+   birkaç dakika kapalıdır). Betiği tekrar çalıştırmak da güvenlidir; DNS sonradan hazır olursa SSL'i o zaman alır.
+
 ## cPanel'e yükleme (kısa)
 
 Hosting paketinde **Setup Node.js App** ve **PostgreSQL** veritabanı olmalı (MySQL yetmez). Node.js 20 ya da 22 seçin.
