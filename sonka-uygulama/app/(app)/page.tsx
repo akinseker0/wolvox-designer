@@ -18,19 +18,14 @@ import { assignWorkOrder, setWorkOrderPriority } from "@/app/actions/workorders"
 import { ChequeDueCard } from "@/components/cheque-due";
 import { CardDueCard } from "@/components/card-due";
 import { CollectDueCard } from "@/components/collect-due";
-import { SorKutusu } from "@/components/sor-kutusu";
-import { izinliKatalog } from "@/lib/sor";
 
 /** Ana sayfa rol bazlı (00-genel-iskelet.md): finans gören → Operasyon Merkezi; teknisyen → kendi açık işleri; diğer → karşılama. */
 export default async function Home({ searchParams }: { searchParams: Promise<{ grup?: string; liste?: string; donem?: string; bas?: string; bit?: string; yil?: string; personel?: string }> }) {
   const u = await requireUser();
   const sp = await searchParams;
-  // [MÜŞTERİ İSTEĞİ 2026-12-22] "Bir şey sor" kutusu: herkes yalnız yetkisi olan soruları görür
-  const katalog = izinliKatalog(u);
-  const sorKutusu = katalog.length ? <SorKutusu katalog={katalog} /> : null;
-  if (can(u, "finance.summary")) return <>{sorKutusu}<Operasyon u={u} grup={sp.grup} liste={sp.liste} donem={sp.donem} bas={sp.bas} bit={sp.bit} yil={sp.yil} personel={sp.personel} /></>;
-  if (can(u, "staff.technician") && can(u, "workorders.own")) return <>{sorKutusu}<TechHome u={u} /></>;
-  return <>{sorKutusu}<Welcome u={u} /></>;
+  if (can(u, "finance.summary")) return <Operasyon u={u} grup={sp.grup} liste={sp.liste} donem={sp.donem} bas={sp.bas} bit={sp.bit} yil={sp.yil} personel={sp.personel} />;
+  if (can(u, "staff.technician") && can(u, "workorders.own")) return <TechHome u={u} />;
+  return <Welcome u={u} />;
 }
 
 async function TodayTasks({ u }: { u: CurrentUser }) {

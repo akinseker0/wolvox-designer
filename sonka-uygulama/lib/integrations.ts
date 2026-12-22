@@ -82,7 +82,7 @@ const ALL_INTEGRATIONS: IntDef[] = [
       { k: "token", label: "Erişim anahtarı (token)", secret: true }, { k: "template", label: "Onaylı mesaj şablonu adı" }] },
   // [MÜŞTERİ İSTEĞİ 2026-12-22] "Bir şey sor" kutusunun yapay zeka katmanı (lib/sor/). Kapalıyken kutu yalnız hazır eşleşmeyle cevap verir.
   { key: "YAPAY_ZEKA", slug: "yapay-zeka", label: "Yapay zeka (Bir şey sor)", group: "Yapay zeka",
-    desc: "Ana sayfadaki \"Bir şey sor\" kutusunun anlayamadığı soruyu yapay zekaya sorgu seçtirir. Rakamları her zaman program hesaplar; yapay zekaya yalnız soru metni ve sorgu listesi gider, firmanın rakamları ve kayıtları gitmez.",
+    desc: "Sağ alttaki \"Bir şey sor\" baloncuğunun anlayamadığı soruyu yapay zekaya sorgu seçtirir. Rakamları her zaman program hesaplar; yapay zekaya yalnız soru metni ve sorgu listesi gider, firmanın rakamları ve kayıtları gitmez.",
     note: "Birden çok servisin anahtarını girin: soru aynı anda iki servise gider, önce cevap veren kullanılır; cevap vermeyen atlanır. Gemini ve Groq'un ücretsiz kullanım hakkı vardır (sınırları servisin kendi sayfasında yazar). Model adları değişebilir, servisin güncel adını yazın.",
     fields: [
       { k: "geminiKey", label: "Google Gemini: API anahtarı", secret: true, hint: "Google AI Studio'dan alınır" },

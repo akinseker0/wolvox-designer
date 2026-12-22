@@ -20,6 +20,8 @@ import { NotifBell } from "@/components/notif-bell";
 import { LiveCall } from "@/components/live-call";
 import { OfflineSync, OfflineBanner, LogoutButton } from "@/components/offline-sync";
 import { OfflineForms } from "@/components/offline-forms";
+import { SorBaloncuk } from "@/components/sor-kutusu";
+import { izinliKatalog } from "@/lib/sor";
 import { logout, setUiSkin, stopImpersonating } from "../actions/auth";
 
 export const dynamic = "force-dynamic";
@@ -46,6 +48,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const lateCallbacks = can(u, "pbx.recordings", "pbx.clickToCall") && (await db.pbxSetting.count({ where: { isActive: true } })) ? await lateCallbackCount() : 0;
   const openCount = counts.reduce((s, c) => s + c._count, 0);
   const menu = applyMenuLayout(menuFor((p) => can(u, ...p), layout), layout);
+  const sorKatalog = izinliKatalog(u);
   const quick: PaletteItem[] = [
     ...(can(u, "customers.edit") ? [{ href: "/musteriler/yeni", label: "Yeni müşteri" }] : []),
     ...(can(u, "workorders.create") ? [{ href: "/is-emirleri/yeni", label: "Servis oluştur" }] : []),
@@ -67,6 +70,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       {can(u, "tasks.own", "tasks.all") && !u.impersonatorId ? <ReminderPopup /> : null}
       {pbxOn ? <LiveCall /> : null}
       <MobileNavBackdrop />
+      {/* [MÜŞTERİ İSTEĞİ 2026-12-22] "Bir şey sor" baloncuğu her sayfada sağ altta; herkes yalnız yetkisi olan soruları sorar */}
+      {sorKatalog.length ? <SorBaloncuk katalog={sorKatalog} /> : null}
       <Suspense><SideNav items={menu} counts={{ workorders: openCount, tasks: taskCount, calendar: taskCount, pbx: lateCallbacks }} brand={brand} /></Suspense>
       <div className="main">
         {u.impersonatorId ? (

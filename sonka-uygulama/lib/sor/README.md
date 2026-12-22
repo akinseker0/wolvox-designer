@@ -1,6 +1,6 @@
 # Bir şey sor (soru-cevap modülü)
 
-[Müşteri isteği 2026-12-22] Ana sayfadaki tek kutu: "bugünün hasılatı ne", "kaç bekleyen servis var" gibi sorulara cevap verir.
+[Müşteri isteği 2026-12-22] Her sayfada sağ altta sohbet baloncuğu (2026-12-22 önce ana sayfada kutuydu, müşteri isteğiyle baloncuğa taşındı): "bugünün hasılatı ne", "kaç bekleyen servis var" gibi sorulara cevap verir.
 Rakamları her zaman program hesaplar; yapay zeka yalnız hangi hazır sorgunun ve hangi tarihin istendiğini seçer.
 
 ## Nasıl çalışır
@@ -28,7 +28,7 @@ Herkes yalnız yetkisi olan soruları sorabilir (katalogdaki `yetki`). Her soru 
 | `sorgular.ts` | Evet | Her sorgunun hesabı (programın kendi ekranlarıyla aynı hesaplar) |
 | `index.ts` | Kısmen | Akış (yerel → yapay zeka → öneri), yetki, kayıt; ayarlar `lib/integrationCfg.ts`'ten |
 
-Ekran: `components/sor-kutusu.tsx`, sunucu işlemi: `app/actions/sor.ts`, ayar: `lib/integrations.ts` (YAPAY_ZEKA).
+Ekran: `components/sor-kutusu.tsx` (SorBaloncuk, app/(app)/layout.tsx içinde), sunucu işlemi: `app/actions/sor.ts`, ayar: `lib/integrations.ts` (YAPAY_ZEKA).
 
 ## Başka projeye taşımak
 
