@@ -126,3 +126,9 @@ export function hhmm(v: Date | null | undefined): string {
   if (!v) return "";
   return new Intl.DateTimeFormat("tr-TR", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(v);
 }
+
+/** Garanti / süre: 24 → "2 yıl", 18 → "18 ay" */
+export function monthsText(m: number | null | undefined): string {
+  if (!m) return "";
+  return m % 12 === 0 ? `${m / 12} yıl` : `${m} ay`;
+}

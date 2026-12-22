@@ -585,10 +585,12 @@ model Product {
   trackMode        String? // SERI | LOT; boşsa takip yok
   minQty           Decimal?           @db.Decimal(14, 3)
   maxQty           Decimal?           @db.Decimal(14, 3)
-  // [MÜŞTERİ 2026-12-22] Garantili ürün ve garantinin bittiği gün (stok kartı). [KOD] Wolvox stok kartında karşılığı yok;
-  // Wolvox garantiyi seri no başına tutar (SERINO / SERVIS_SERINO.GARANTI_TARIHI).
+  // [MÜŞTERİ 2026-12-22] Garantili ürün ve garanti süresi (ay; ekranda ay ya da yıl). Satışta müşteri cihazı açılırsa
+  // cihazın garantisi satış tarihinden bu süreyle hesaplanır. [KOD] Wolvox stok kartında karşılığı yok; Wolvox garantiyi
+  // seri no başına tutar (SERINO / SERVIS_SERINO.GARANTI_TARIHI).
   warranty         Boolean            @default(false)
-  warrantyUntil    DateTime?
+  warrantyMonths   Int?
+  warrantyUntil    DateTime? // kullanılmıyor: ilk sürümde bitiş tarihiydi, müşteri süre istedi (2026-12-22); şema yalnız eklemeli olduğu için kaldı
   locations        ProductLocation[]
   serials          StockSerial[]
   reservations     StockReservation[]

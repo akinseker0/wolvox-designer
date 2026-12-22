@@ -8,7 +8,7 @@ import { db } from "@/lib/db";
 import { assertQtys } from "@/lib/units";
 import { requirePerm, requireUser, can } from "@/lib/auth";
 import { fail, done, attempt, UserError } from "@/lib/action";
-import { str, optStr, num, n, tl, parseDate } from "@/lib/format";
+import { str, optStr, num, n, tl, parseDate, addMonths } from "@/lib/format";
 import { audit } from "@/lib/audit";
 import { moveSerials, parseCodes } from "@/lib/stockExtra";
 import { applyStock, cashMove, centerCashboxId, paymentTarget, salePaid, nextOrderNo, woEvent } from "@/lib/ledger";
@@ -67,7 +67,7 @@ export async function completeSale(fd: FormData) {
       if (!(quantity > 0)) throw new UserError(`${name}: miktar sıfırdan büyük olmalı`);
       if (!(unitPrice >= 0)) throw new UserError(`${name}: birim fiyat geçersiz`);
       if (discount < 0 || discount > r2(quantity * unitPrice)) throw new UserError(`${name}: indirim satır tutarını aşamaz`);
-      return { p, s, name, quantity, unitPrice, discount, serials: String(l.serials ?? ""), amount: r2(quantity * unitPrice - discount), addAsDevice: !!(l.addAsDevice && p && customer && isDeviceCategory(p.category?.name)) };
+      return { p, s, name, quantity, unitPrice, discount, serials: String(l.serials ?? ""), amount: r2(quantity * unitPrice - discount), addAsDevice: !!(l.addAsDevice && p && customer && (isDeviceCategory(p.category?.name) || (p.warranty && !!p.warrantyMonths))) };
     });
     const total = r2(rows.reduce((a, x) => a + x.amount, 0));
     const paid = r2(pays.reduce((a, p) => a + p.amount, 0));
@@ -101,7 +101,10 @@ export async function completeSale(fd: FormData) {
       }
       for (const p of pays) await writePayment(tx, created.id, created.saleNo, p, me.id);
       for (const x of rows) if (x.addAsDevice && customer) {
-        for (let k = 0; k < Math.max(1, Math.floor(x.quantity)); k++) await tx.customerDevice.create({ data: { customerId: customer.id, addressId: customer.addresses[0]?.id ?? null, productId: x.p!.id, label: x.name, saleId: created.id } });
+        // [MÜŞTERİ 2026-12-22] Garantili ürün: cihazın garantisi satış tarihinden stok kartındaki süreyle başlar
+        const wStart = x.p?.warranty && x.p.warrantyMonths ? created.createdAt : null;
+        const wData = wStart ? { warrantyStart: wStart, warrantyEnd: addMonths(wStart, x.p!.warrantyMonths!) } : {};
+        for (let k = 0; k < Math.max(1, Math.floor(x.quantity)); k++) await tx.customerDevice.create({ data: { customerId: customer.id, addressId: customer.addresses[0]?.id ?? null, productId: x.p!.id, label: x.name, saleId: created.id, ...wData } });
       }
       if (sellerBonus) await tx.earning.create({ data: { type: "SATICI_PRIMI", userId: me.id, saleId: created.id, amount: sellerBonus, note: `Satış #${created.saleNo} · satıcı primi` } });
       if (productBonus) await tx.earning.create({ data: { type: "SATIS_PRIMI", userId: me.id, saleId: created.id, amount: productBonus, note: `Satış #${created.saleNo} · primli ürün` } });

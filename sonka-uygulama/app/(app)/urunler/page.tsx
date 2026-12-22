@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { Prisma } from "@prisma/client";
 import { requirePerm, can } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { d, dayStart, dt, n, parseDate, qty, tl, parseDateEnd } from "@/lib/format";
+import { dt, monthsText, n, parseDate, qty, tl, parseDateEnd } from "@/lib/format";
 import { moveKindLabel, moveSources, stockRefs } from "@/lib/stockView";
 import { PageHead, Card, Table, Empty, SubTabs, CATALOG_TABS } from "@/components/ui";
 import { Submit } from "@/components/client";
@@ -89,7 +89,7 @@ export default async function Urunler({ searchParams }: { searchParams: Promise<
             <Table head={sel ? ["Kod", "Stok adı", "Bakiye"] : ["Kod", "Grup", "Stok adı", "Tür", "Satış F.", "Bakiye"]} foot={pages > 1 ? <tr><td colSpan={sel ? 3 : 6} className="small muted">{found} kart · sayfa {page} / {pages} {page > 1 ? <Link href={pageHref(page - 1)}>← Önceki</Link> : null} {page < pages ? <Link href={pageHref(page + 1)}>Sonraki →</Link> : null}</td></tr> : undefined}>
               {products.map((p) => (
                 <tr key={p.id} style={p.id === sel?.id ? { background: "var(--hl, #eef4ff)" } : undefined}>
-                  {sel ? <><td>{p.code ?? "—"}</td><td><Link href={link(p.id)}>{p.name}</Link><div className="small muted">{[p.category?.name, PRODUCT_KIND[p.kind] ?? p.kind, p.salePrice != null ? tl(p.salePrice) : null, p.warranty ? "garantili" : null].filter(Boolean).join(" · ")}</div></td></> : <>
+                  {sel ? <><td>{p.code ?? "—"}</td><td><Link href={link(p.id)}>{p.name}</Link><div className="small muted">{[p.category?.name, PRODUCT_KIND[p.kind] ?? p.kind, p.salePrice != null ? tl(p.salePrice) : null, p.warranty ? `garantili${p.warrantyMonths ? " " + monthsText(p.warrantyMonths) : ""}` : null].filter(Boolean).join(" · ")}</div></td></> : <>
                   <td>{p.code ?? "—"}</td><td>{p.category?.name ?? "—"}</td><td><Link href={link(p.id)}>{p.name}</Link></td>
                   <td className="small">{PRODUCT_KIND[p.kind] ?? p.kind}</td>
                   <td className="r">{p.salePrice != null ? tl(p.salePrice) : "—"}</td></>}
@@ -107,7 +107,7 @@ export default async function Urunler({ searchParams }: { searchParams: Promise<
                 <div className="small" style={{ marginBottom: 6 }}>
                   {PRODUCT_KIND[sel.kind]}{unit2 && sel.unit2Factor ? <> · 1 {unit2.name} = {qty(sel.unit2Factor)} {sel.unit?.name ?? ""}</> : null}
                   {sel.minQty != null && (bal.get(sel.id) ?? 0) < n(sel.minQty) ? <b style={{ color: "var(--bad)" }}> · Kritik: minimum {qty(sel.minQty)}</b> : null}
-                  {sel.warranty ? <> · {sel.warrantyUntil && sel.warrantyUntil < dayStart() ? <b style={{ color: "var(--bad)" }}>Garantisi {d(sel.warrantyUntil)} tarihinde bitti</b> : <b>Garantili{sel.warrantyUntil ? ` · ${d(sel.warrantyUntil)} tarihine kadar` : ""}</b>}</> : null}
+                  {sel.warranty ? <> · <b>Garantili{sel.warrantyMonths ? ` · ${monthsText(sel.warrantyMonths)}` : ""}</b></> : null}
                   {" · "}<Link href={`/stok/fiyat-gecmisi?u=${sel.id}`}>Fiyat geçmişi</Link>
                   {sel.trackMode ? <> · <Link href={`/stok/seri?urun=${sel.id}`}>Seri / lot</Link></> : null}
                   {can(u, "stock.manage") ? <> · <Link href={`/stok/rezervasyon?urun=${sel.id}`}>Stok ayır</Link></> : null}

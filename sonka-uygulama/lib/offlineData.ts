@@ -103,7 +103,7 @@ export async function offlineSnapshot(me: CurrentUser) {
         })
       : Promise.resolve([]),
     needProducts
-      ? db.product.findMany({ where: { deletedAt: null }, take: MAX_PRODUCTS, orderBy: { name: "asc" }, select: { id: true, name: true, code: true, barcode: true, salePrice: true, vatRate: true, pricesIncludeVat: true, trackMode: true, category: { select: { name: true } }, unit: { select: { name: true } } } })
+      ? db.product.findMany({ where: { deletedAt: null }, take: MAX_PRODUCTS, orderBy: { name: "asc" }, select: { id: true, name: true, code: true, barcode: true, salePrice: true, vatRate: true, pricesIncludeVat: true, trackMode: true, warranty: true, warrantyMonths: true, category: { select: { name: true } }, unit: { select: { name: true } } } })
       : Promise.resolve([]),
     allow.sale || allow.workOrder ? db.service.findMany({ where: { active: true }, select: { id: true, name: true, defaultPrice: true, needsTargetAddress: true }, orderBy: { name: "asc" } }) : Promise.resolve([]),
     wh ? db.stockLevel.groupBy({ by: ["productId"], _sum: { quantity: true }, where: { warehouseId: wh.id } }) : Promise.resolve([]),
@@ -144,7 +144,7 @@ export async function offlineSnapshot(me: CurrentUser) {
     products: products.map((p) => {
       const price = n(p.salePrice ?? 0);
       return {
-        id: p.id, name: p.name, code: p.code, barcode: p.barcode, unit: p.unit?.name ?? null, track: p.trackMode ?? null, isDevice: isDeviceCategory(p.category?.name),
+        id: p.id, name: p.name, code: p.code, barcode: p.barcode, unit: p.unit?.name ?? null, track: p.trackMode ?? null, isDevice: isDeviceCategory(p.category?.name) || (p.warranty && !!p.warrantyMonths),
         price: Math.round((p.pricesIncludeVat ? price : price * (1 + p.vatRate / 100)) * 100) / 100,
         saleStock: wh ? saleStock.get(p.id) ?? 0 : null,
       };

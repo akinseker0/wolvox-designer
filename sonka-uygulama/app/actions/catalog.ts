@@ -7,7 +7,7 @@ import { setSetting } from "@/lib/settings";
 import { requirePerm } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { attempt, done, fail, UserError } from "@/lib/action";
-import { bool, n, num, optNum, optStr, parseDate, str } from "@/lib/format";
+import { bool, n, num, optNum, optStr, str } from "@/lib/format";
 import { removeUpload, saveUpload } from "@/lib/upload";
 import { taxDefs } from "@/lib/taxCodes";
 import { PRODUCT_KIND, TRACK_MODE } from "@/lib/stockExtra";
@@ -49,13 +49,18 @@ async function productData(fd: FormData) {
   if ((minQty ?? 0) < 0 || (maxQty ?? 0) < 0) throw new UserError("Min / max eksi olamaz");
   if (minQty != null && maxQty != null && maxQty < minQty) throw new UserError("Maksimum stok, minimumdan küçük olamaz");
   const trackMode = TRACK_MODE[str(fd, "trackMode")] ? str(fd, "trackMode") : null;
-  // [MÜŞTERİ 2026-12-22] Garanti: yalnız stok kartı formundan gelirse (warrantyForm) yazılır; işaretliyse bitiş tarihi zorunlu
-  let warrantyData: { warranty: boolean; warrantyUntil: Date | null } | null = null;
+  // [MÜŞTERİ 2026-12-22] Garanti: yalnız stok kartı formundan gelirse (warrantyForm) yazılır; işaretliyse süre zorunlu (ay ya da yıl, en çok 20 yıl)
+  let warrantyData: { warranty: boolean; warrantyMonths: number | null } | null = null;
   if (fd.has("warrantyForm")) {
     const on = str(fd, "warranty") === "1";
-    const until = on ? parseDate(str(fd, "warrantyUntil")) : null;
-    if (on && !until) throw new UserError("Garantili işaretliyse garanti bitiş tarihini seçin");
-    warrantyData = { warranty: on, warrantyUntil: until };
+    let months: number | null = null;
+    if (on) {
+      const amount = optNum(fd, "warrantyAmount");
+      if (amount == null || !Number.isInteger(amount) || amount < 1) throw new UserError("Garantili işaretliyse garanti süresini tam sayı olarak yazın");
+      months = str(fd, "warrantyUnit") === "ay" ? amount : amount * 12;
+      if (months > 240) throw new UserError("Garanti süresi en çok 20 yıl olabilir");
+    }
+    warrantyData = { warranty: on, warrantyMonths: months };
   }
   return {
     ...(warrantyData ?? {}),
