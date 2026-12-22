@@ -4,6 +4,7 @@ import { db } from "./db";
 import { UserError } from "./action";
 import { addMonths, optNum, optStr, parseDate, str } from "./format";
 import { DEVICE_KIND } from "./service-core";
+import { FEATURES } from "./features";
 
 /** Formdaki kart alanları. Garanti: bitiş tarihi ya da başlangıç + süre (ay). */
 export async function readDevice(fd: FormData, customerId: string) {
@@ -22,9 +23,11 @@ export async function readDevice(fd: FormData, customerId: string) {
   };
   const installedAt = date("installedAt", "Kurulum tarihi");
   const commissionedAt = date("commissionedAt", "Devreye alma tarihi");
-  const warrantyStart = date("warrantyStart", "Garanti başlangıcı") ?? (fd.has("warrantyStart") ? null : undefined);
-  let warrantyEnd = date("warrantyEnd", "Garanti bitişi");
-  const wm = months("warrantyMonths", 240);
+  // Cihazda garanti kapalıyken (FEATURES.cihazGaranti) garanti alanları okunmaz ve kayıtlı değerler değişmez
+  const g = FEATURES.cihazGaranti;
+  const warrantyStart = g ? date("warrantyStart", "Garanti başlangıcı") ?? (fd.has("warrantyStart") ? null : undefined) : undefined;
+  let warrantyEnd = g ? date("warrantyEnd", "Garanti bitişi") : undefined;
+  const wm = g ? months("warrantyMonths", 240) : null;
   if (!warrantyEnd && wm) {
     const from = warrantyStart ?? installedAt ?? commissionedAt;
     if (!from) throw new UserError("Garanti süresinden bitişi hesaplamak için garanti başlangıcı ya da kurulum tarihi girin");
@@ -36,7 +39,7 @@ export async function readDevice(fd: FormData, customerId: string) {
   return {
     kind: kind in DEVICE_KIND ? kind : "CIHAZ",
     brand: optStr(fd, "brand"), model: optStr(fd, "model"), capacity: optStr(fd, "capacity"), specs: optStr(fd, "specs"),
-    installedAt, commissionedAt, warrantyStart: warrantyStart ?? null, warrantyEnd, addressId,
+    installedAt, commissionedAt, ...(g ? { warrantyStart: warrantyStart ?? null, warrantyEnd } : {}), addressId,
     maintenanceMonths: months("maintenanceMonths", 120), note: optStr(fd, "note"),
   };
 }

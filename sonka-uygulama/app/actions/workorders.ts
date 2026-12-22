@@ -145,7 +145,7 @@ async function readServiceFields(tx: Tx, fd: FormData, customerId: string, devic
     priority: (priority in PRIORITY ? priority : "NORMAL") as WoPriority,
     appointmentAt, appointmentEnd, maintenanceContractId: contractId,
   };
-  if (fd.has("warrantyField")) {
+  if (FEATURES.cihazGaranti && fd.has("warrantyField")) {
     let w = fd.get("underWarranty") === "on";
     if (isNew && !w && deviceId) w = inWarranty((await tx.customerDevice.findUnique({ where: { id: deviceId }, select: { warrantyEnd: true } }))?.warrantyEnd);
     data.underWarranty = w;

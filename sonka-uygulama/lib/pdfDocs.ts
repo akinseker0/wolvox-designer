@@ -1,4 +1,5 @@
 import "server-only";
+import { FEATURES } from "./features";
 import type { Prisma } from "@prisma/client";
 import { db } from "./db";
 import { n, showPhone } from "./format";
@@ -165,14 +166,14 @@ export async function servicePdf(id: string): Promise<{ buf: Buffer; no: string 
   const sub = costTotals(wo.items);
   const dev = wo.customerDevice;
   const rows = wo.items.map((i, k) => ({
-    cells: [String(k + 1), `${i.name}${i.warranty ? " (garanti)" : ""}`, COST_TYPE[i.costType ?? (i.kind === "PRODUCT" ? "PARCA" : "DIGER")] ?? "", qty(n(i.quantity)), money(n(i.unitPrice)), money(n(i.unitPrice) * n(i.quantity))],
+    cells: [String(k + 1), `${i.name}${FEATURES.cihazGaranti && i.warranty ? " (garanti)" : ""}`, COST_TYPE[i.costType ?? (i.kind === "PRODUCT" ? "PARCA" : "DIGER")] ?? "", qty(n(i.quantity)), money(n(i.unitPrice)), money(n(i.unitPrice) * n(i.quantity))],
   }));
   const info = [
     `Talep türü: ${REQUEST_TYPE[wo.requestType] ?? wo.requestType} · Öncelik: ${PRIORITY[wo.priority] ?? wo.priority} · Hizmet: ${wo.service.name}`,
-    dev ? `Cihaz: ${[dev.label, dev.brand, dev.model].filter(Boolean).join(" ")}${dev.serialNo ? `, seri no ${dev.serialNo}` : ""}${dev.warrantyEnd ? `, garanti bitişi ${day(dev.warrantyEnd)}` : ""}` : "",
+    dev ? `Cihaz: ${[dev.label, dev.brand, dev.model].filter(Boolean).join(" ")}${dev.serialNo ? `, seri no ${dev.serialNo}` : ""}${FEATURES.cihazGaranti && dev.warrantyEnd ? `, garanti bitişi ${day(dev.warrantyEnd)}` : ""}` : "",
     wo.appointmentAt ? `Randevu: ${day(wo.appointmentAt)}\u00a0${hm(wo.appointmentAt)}${wo.appointmentEnd ? `–${hm(wo.appointmentEnd)}` : ""}` : "",
     wo.startedAt || wo.doneAt ? `Başlama: ${wo.startedAt ? `${day(wo.startedAt)}\u00a0${hm(wo.startedAt)}` : "—"} · Bitiş: ${wo.doneAt ? `${day(wo.doneAt)}\u00a0${hm(wo.doneAt)}` : "—"}` : "",
-    `Garanti: ${wo.underWarranty ? "Garanti kapsamında" : "Garanti dışı"}`,
+    FEATURES.cihazGaranti ? `Garanti: ${wo.underWarranty ? "Garanti kapsamında" : "Garanti dışı"}` : "",
   ].filter(Boolean).join("\n");
   const spec: PdfSpec = {
     title: "SERVİS FORMU",

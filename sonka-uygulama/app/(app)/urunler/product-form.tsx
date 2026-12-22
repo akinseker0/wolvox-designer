@@ -25,6 +25,7 @@ export async function ProductForm({ p, rate }: { p?: Product | null; rate: numbe
     <>
       <form action={p ? updateProduct : createProduct} className="grid g2">
         {p ? <input type="hidden" name="id" value={p.id} /> : null}
+        {p ? null : <div style={{ gridColumn: "1 / -1" }}><WarrantyField defaultOn={false} defaultMonths={null} /></div>}
         <label className="f">Stok adı<input name="name" required defaultValue={p?.name} /></label>
         <label className="f">Kart türü<select name="kind" defaultValue={p?.kind ?? "TICARI"}>{Object.entries(PRODUCT_KIND).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
         <label className="f">Stok kodu<input name="code" defaultValue={p?.code ?? ""} /></label>
@@ -55,7 +56,6 @@ export async function ProductForm({ p, rate }: { p?: Product | null; rate: numbe
             <input name="maxQty" inputMode="decimal" placeholder="Max" defaultValue={p?.maxQty != null ? String(n(p.maxQty)) : ""} />
           </span>
         </label>
-        <WarrantyField defaultOn={!!p?.warranty} defaultMonths={p?.warrantyMonths ?? null} />
         <label className="f">KDV oranı<select name="vatRate" defaultValue={String(p?.vatRate ?? 20)}>{defs.vatRates.map((v) => <option key={v} value={v}>%{v}</option>)}</select></label>
         <label className="f">KDV istisna kodu (KDV %0 ise)<select name="vatExemptionCode" defaultValue={p?.vatExemptionCode ?? ""}><option value="">—</option>{defs.exemptions.map((x) => <option key={x.code} value={x.code}>{x.code} {x.name}</option>)}</select></label>
         <label className="f">Tevkifat kodu (tevkifatlı faturada gelir)<select name="withholdingCode" defaultValue={p?.withholdingCode ?? ""}><option value="">—</option>{defs.withholding.map((x) => <option key={x.code} value={x.code}>{x.code} {x.name} ({fracText(x.rate)})</option>)}</select></label>

@@ -1,5 +1,6 @@
 // [MÜŞTERİ 10a] Cihaz / su arıtma sistemi kartı: bilgiler, garanti, filtre aşamaları ve değişim tarihleri, arıza geçmişi, bakım sözleşmeleri, dosyalar.
 import Link from "next/link";
+import { FEATURES } from "@/lib/features";
 import { notFound } from "next/navigation";
 import { requirePerm, can } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -39,7 +40,7 @@ export default async function CihazKarti({ params }: { params: Promise<{ id: str
   return (
     <>
       <PageHead title={<>{dv.label} <span className="muted">{DEVICE_KIND[dv.kind] ?? dv.kind}</span></>}
-        sub={<><Link href={`/musteriler/${dv.customer.id}#cihazlar`}>{dv.customer.name}</Link>{dv.serialNo ? ` · seri no ${dv.serialNo}` : ""}{wd != null ? <> · <Badge kind={wd >= 0 ? "COMPLETED" : undefined}>{wd >= 0 ? `Garantide, ${wd} gün kaldı` : `Garanti ${d(dv.warrantyEnd)} tarihinde bitti`}</Badge></> : null}{!dv.active ? <> · <Badge>Pasif</Badge></> : null}</>}>
+        sub={<><Link href={`/musteriler/${dv.customer.id}#cihazlar`}>{dv.customer.name}</Link>{dv.serialNo ? ` · seri no ${dv.serialNo}` : ""}{FEATURES.cihazGaranti && wd != null ? <> · <Badge kind={wd >= 0 ? "COMPLETED" : undefined}>{wd >= 0 ? `Garantide, ${wd} gün kaldı` : `Garanti ${d(dv.warrantyEnd)} tarihinde bitti`}</Badge></> : null}{!dv.active ? <> · <Badge>Pasif</Badge></> : null}</>}>
         <Link className="btn" href={`/musteriler/${dv.customer.id}#cihazlar`}>Müşteri</Link>
         {can(u, "workorders.create") ? <Link className="btn primary" href={`/is-emirleri/yeni?customerId=${dv.customer.id}&cihaz=${dv.id}&tur=ARIZA`}>Arıza kaydı aç</Link> : null}
         {can(u, "workorders.create") ? <Link className="btn" href={`/is-emirleri/yeni?customerId=${dv.customer.id}&cihaz=${dv.id}&tur=BAKIM`}>Bakım işi aç</Link> : null}
@@ -58,9 +59,11 @@ export default async function CihazKarti({ params }: { params: Promise<{ id: str
               <F label="Kapasite"><input name="capacity" defaultValue={dv.capacity ?? ""} placeholder="Ör. 400 GPD, 5 aşamalı" /></F>
               <F label="Kurulum tarihi"><input type="date" name="installedAt" defaultValue={isoDate(dv.installedAt)} /></F>
               <F label="Devreye alma"><input type="date" name="commissionedAt" defaultValue={isoDate(dv.commissionedAt)} /></F>
+              {FEATURES.cihazGaranti ? <>
               <F label="Garanti başlangıcı"><input type="date" name="warrantyStart" defaultValue={isoDate(dv.warrantyStart)} /></F>
               <F label="Garanti bitişi"><input type="date" name="warrantyEnd" defaultValue={isoDate(dv.warrantyEnd)} /></F>
               <F label="ya da garanti süresi (ay)"><input type="number" name="warrantyMonths" list="dl-garanti" min={1} max={240} placeholder="Bitiş boşsa hesaplanır" /><datalist id="dl-garanti"><option value="12">1 yıl</option><option value="24">2 yıl</option><option value="36">3 yıl</option></datalist></F>
+              </> : null}
               <F label="Genel bakım periyodu (ay)"><input type="number" name="maintenanceMonths" min={1} max={120} defaultValue={dv.maintenanceMonths ?? ""} placeholder="Boşsa hizmetin periyodu" /></F>
               <F label="Kurulu olduğu adres" wide>
                 <select name="addressId" defaultValue={dv.addressId ?? ""}><option value="">Belirtilmedi</option>{dv.customer.addresses.map((a) => <option key={a.id} value={a.id}>{a.isPrimary ? "Ana adres" : a.label ?? "Adres"} · {addressLine(a)}</option>)}</select>
@@ -75,7 +78,7 @@ export default async function CihazKarti({ params }: { params: Promise<{ id: str
               <div>Marka / model</div><div>{[dv.brand, dv.model].filter(Boolean).join(" ") || "—"}</div>
               <div>Kapasite</div><div>{dv.capacity ?? "—"}</div>
               <div>Kurulum</div><div>{d(dv.installedAt)}</div>
-              <div>Garanti</div><div>{d(dv.warrantyStart)} – {d(dv.warrantyEnd)}</div>
+              {FEATURES.cihazGaranti ? <><div>Garanti</div><div>{d(dv.warrantyStart)} – {d(dv.warrantyEnd)}</div></> : null}
               <div>Adres</div><div>{addr ? addressLine(addr) : "—"}</div>
               <div>Teknik özellikler</div><div>{dv.specs ?? "—"}</div>
             </div>
@@ -142,7 +145,7 @@ export default async function CihazKarti({ params }: { params: Promise<{ id: str
               {dv.workOrders.map((w) => (
                 <tr key={w.id}>
                   <td><Link href={`/is-emirleri/${w.id}`}>#{w.orderNo}</Link> {w.service.name}</td>
-                  <td>{REQUEST_TYPE[w.requestType] ?? w.requestType}{w.underWarranty ? " · garantili" : ""}</td>
+                  <td>{REQUEST_TYPE[w.requestType] ?? w.requestType}{FEATURES.cihazGaranti && w.underWarranty ? " · garantili" : ""}</td>
                   <td>{d(w.doneAt ?? w.createdAt)}</td>
                   <td className="small">{[w.faultText, w.diagnosis].filter(Boolean).join(" → ") || w.description || "—"}</td>
                   <td><WoBadge status={w.status} /></td>
@@ -169,7 +172,7 @@ export default async function CihazKarti({ params }: { params: Promise<{ id: str
         </div>
       </div>
 
-      <Attachments type="CustomerDevice" id={dv.id} user={u} title="Teknik dokümanlar, garanti belgeleri ve görseller" />
+      <Attachments type="CustomerDevice" id={dv.id} user={u} title={FEATURES.cihazGaranti ? "Teknik dokümanlar, garanti belgeleri ve görseller" : "Teknik dokümanlar ve görseller"} />
 
       {can(u, "customers.deleteSub") ? (
         <details className="card">

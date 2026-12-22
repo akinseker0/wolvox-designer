@@ -41,7 +41,7 @@ const CHILDREN: Record<string, MenuChild[]> = {
     { label: "Görevler ve hatırlatmalar", href: "/gorevler", perms: ["tasks.own", "tasks.all"], group: "Diğer" }, { label: "Canlı takip", href: "/canli-takip", perms: ["tracking.live"] },
   ],
   customers: [
-    { label: "Müşteriler", href: "/musteriler/sorgula", perms: ["customers.view"] }, { label: "Yeni müşteri", href: "/musteriler/yeni", perms: ["customers.edit"] }, { label: "Cihaz ve garanti takibi", href: "/musteriler/cihazlar", perms: ["customers.view"] },
+    { label: "Müşteriler", href: "/musteriler/sorgula", perms: ["customers.view"] }, { label: "Yeni müşteri", href: "/musteriler/yeni", perms: ["customers.edit"] }, { label: FEATURES.cihazGaranti ? "Cihaz ve garanti takibi" : "Filtre değişim takibi", href: "/musteriler/cihazlar", perms: ["customers.view"] },
     { label: "Müşteri grupları", href: "/musteriler/gruplar", perms: ["customers.groups"] }, { label: "Potansiyel müşteriler", href: "/musteriler/potansiyel", perms: ["leads.callOwn", "leads.manage"] }, { label: "Müşteri haritası", href: "/musteriler/harita", perms: ["customers.view"], tabOnly: T },
     { label: "SMS gönder", href: "/santral/sms", perms: ["sms.send"] }, { label: "Hazır SMS metinleri", href: "/santral/sms/sablonlar", perms: ["sms.send"], tabOnly: T }, { label: "SMS geçmişi", href: "/santral/sms/gecmis", perms: ["sms.send"], tabOnly: T },
     { label: "Otomatik SMS", href: "/santral/sms/otomatik", perms: ["settings.integrations"], tabOnly: T }, { label: "SMS ayarları", href: "/santral/sms/ayarlar", perms: ["settings.integrations"], tabOnly: T },

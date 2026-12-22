@@ -1,4 +1,5 @@
 import "server-only";
+import { FEATURES } from "./features";
 // [MÜŞTERİ 10a.3, 10b.22] Garantisi biten / bitecek cihazlar ve değişimi yaklaşan filtreler raporu (ekran ve Excel ortak).
 import { db } from "./db";
 
@@ -6,7 +7,7 @@ export type DevRepFilter = { tur: "garanti" | "filtre"; gun: number; gecmis: boo
 
 export function readDevRep(sp: Record<string, string | undefined>): DevRepFilter {
   const g = Number(sp.gun);
-  return { tur: sp.tur === "filtre" ? "filtre" : "garanti", gun: Number.isInteger(g) && g >= 0 && g <= 730 ? g : 30, gecmis: sp.gecmis === "1" };
+  return { tur: sp.tur === "filtre" || !FEATURES.cihazGaranti ? "filtre" : "garanti", gun: Number.isInteger(g) && g >= 0 && g <= 730 ? g : 30, gecmis: sp.gecmis === "1" };
 }
 
 const today = () => new Date(new Date().setHours(0, 0, 0, 0));

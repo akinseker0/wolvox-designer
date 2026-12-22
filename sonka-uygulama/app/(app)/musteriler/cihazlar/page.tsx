@@ -1,5 +1,6 @@
 // [MÜŞTERİ 10a.3, 10b.22] Garantisi biten cihazlar ve değişimi yaklaşan filtreler.
 import Link from "next/link";
+import { FEATURES } from "@/lib/features";
 import { requirePerm, can } from "@/lib/auth";
 import { d, showPhone } from "@/lib/format";
 import { PageHead, Card, Table, Empty, Badge } from "@/components/ui";
@@ -15,12 +16,12 @@ export default async function CihazRaporu({ searchParams }: { searchParams: Prom
   const [w, c] = f.tur === "garanti" ? [await warrantyRows(f), []] : [[], await filterRows(f)];
   return (
     <>
-      <PageHead title="Cihaz takibi" sub="Garantisi bitecek cihazlar ve değişim zamanı gelen filtreler">
+      <PageHead title="Cihaz takibi" sub={FEATURES.cihazGaranti ? "Garantisi bitecek cihazlar ve değişim zamanı gelen filtreler" : "Değişim zamanı gelen filtreler"}>
         <Link className="btn" href="/musteriler">Müşteriler</Link>
         {can(u, "customers.export") ? <a className="btn" href={`/musteriler/cihazlar/disa-aktar?${qs({})}`}>Excel</a> : null}
       </PageHead>
       <div className="tabs">
-        <Link className={f.tur === "garanti" ? "on" : ""} href={`?${qs({ tur: "garanti" })}`}>Garanti bitişi</Link>
+        {FEATURES.cihazGaranti ? <Link className={f.tur === "garanti" ? "on" : ""} href={`?${qs({ tur: "garanti" })}`}>Garanti bitişi</Link> : null}
         <Link className={f.tur === "filtre" ? "on" : ""} href={`?${qs({ tur: "filtre" })}`}>Filtre değişimi</Link>
       </div>
       <form className="inline" method="get" style={{ margin: "8px 0" }}>
