@@ -127,7 +127,7 @@ export async function runDueJobs(now = new Date()): Promise<Result> {
       for (const r of due) {
         // önce işaretle: gönderim yavaşsa bir sonraki tur aynı hatırlatmayı ikinci kez göndermesin
         if (!(await db.reminder.updateMany({ where: { id: r.id, notifiedAt: null }, data: { notifiedAt: now } })).count) continue;
-        sent += await sendPush(r.userId, { title: "Hatırlatma", body: r.title, url: "/gorevler", tag: `hat-${r.id}` }).catch(() => 0);
+        sent += await sendPush(r.userId, { title: "Hatırlatma", body: r.title, url: "/takvim", tag: `hat-${r.id}` }).catch(() => 0);
       }
       return due.length ? `${due.length} hatırlatma, ${sent} bildirim` : null;
     });

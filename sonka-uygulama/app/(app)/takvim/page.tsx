@@ -2,6 +2,7 @@ import { requirePerm, can } from "@/lib/auth";
 import { dayStart, isoDate } from "@/lib/format";
 import { KATMANLAR, katmanlar, takvimOlaylari } from "@/lib/takvim";
 import { PageHead } from "@/components/ui";
+import { sellers } from "@/lib/wo";
 import { Calendar, type View } from "./calendar";
 
 // [MÜŞTERİ REVİZE 2026-12-18] Takvim: ay, hafta ve gün görünümü. Kayıtlar lib/takvim.ts'te yetkiye göre toplanır.
@@ -39,13 +40,16 @@ export default async function Takvim({ searchParams }: { searchParams: Promise<{
   for (let x = first; x <= last; x = add(x, 1)) days.push(x);
   const events = await takvimOlaylari(u, dayStart(first), dayStart(add(last, 1)));
   const mine = new Set(katmanlar(u));
+  const canTask = can(u, "tasks.own", "tasks.all");
+  // Görev kime verilebilir: kendine; herkesin görevini yöneten satış temsilcilerine de (Görevler sayfasıyla aynı)
+  const people = canTask ? (can(u, "tasks.all") ? await sellers([u.id]) : [{ id: u.id, name: u.name }]) : [];
   return (
     <>
       <PageHead title="Takvim" sub="Servis randevuları, bakım günleri, alacak ve borç vadeleri, çek / senetler, kart son ödemeleri, görevler ve hatırlatmalar. Bir güne tıklayınca o günün kayıtları açılır." />
       <Calendar
         view={view} anchor={t} today={today} days={days} prev={prev} next={next}
         events={events} layers={KATMANLAR.filter((k) => mine.has(k.key))}
-        canRemind={can(u, "tasks.own", "tasks.all")}
+        canRemind={canTask} people={people} meId={u.id}
       />
     </>
   );

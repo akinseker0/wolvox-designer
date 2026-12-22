@@ -118,7 +118,7 @@ export async function takvimOlaylari(u: CurrentUser, from: Date, to: Date): Prom
       db.reminder.findMany({ where: { userId: u.id, remindAt: range }, orderBy: { remindAt: "asc" }, take: MAX, select: { id: true, title: true, note: true, remindAt: true, status: true } }),
     ]);
     for (const t of tasks) out.push({ id: `gorev:${t.id}`, layer: "gorev", day: isoDate(t.dueAt), time: timeOf(t.dueAt), title: t.title, detail: t.customer?.name ?? "", href: `/gorevler/${t.id}`, color: "purple", done: t.status === "DONE" });
-    for (const r of rems) out.push({ id: `hatirlatma:${r.id}`, layer: "hatirlatma", day: isoDate(r.remindAt), time: hm(r.remindAt), title: r.title, detail: r.note ?? "", href: "/gorevler#hatirlatma", color: "yellow", done: r.status === "DONE", reminderId: r.status === "OPEN" ? r.id : undefined });
+    for (const r of rems) out.push({ id: `hatirlatma:${r.id}`, layer: "hatirlatma", day: isoDate(r.remindAt), time: hm(r.remindAt), title: r.title, detail: r.note ?? "", href: `/takvim?g=gun&t=${isoDate(r.remindAt)}`, color: "yellow", done: r.status === "DONE", reminderId: r.status === "OPEN" ? r.id : undefined });
   })());
 
   await Promise.all(jobs);

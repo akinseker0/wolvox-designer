@@ -91,5 +91,5 @@ export async function deleteTask(fd: FormData) {
   // Silme yumuşak: "Silinen" sekmesinde görünür, yeniden açılabilir
   await db.task.update({ where: { id: t.id }, data: { status: "CANCELLED" } });
   await audit(me, "DELETE", "Task", { entityId: t.id, label: t.title, customerId: t.customerId });
-  return done("Görev silindi", "/gorevler");
+  return done("Görev silindi", "/takvim");
 }

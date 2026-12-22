@@ -257,7 +257,7 @@ export const GUIDE: GuideTopic[] = [
     slug: "gorevler", title: "Görevler ve hatırlatmalar", summary: "Görev açma, erteleme, görüşme kaydı, bitirme ve hatırlatmalar", perms: ["tasks.own", "tasks.all"], routes: ["/gorevler", "/takvim"],
     sections: [
       { id: "liste", title: "Görev listesi", text: [
-        "Yapılacaklar Gecikenler, Bugün ve Yaklaşanlar olarak ayrılır. Menüdeki sayı bugünkü ve geciken açık görevlerinizle zamanı gelmiş hatırlatmalarınızı gösterir.",
+        "Görev ve hatırlatmalar Takvim'den eklenir ve orada görünür: güne tıklayıp \"Bu güne ekle\" ile Hatırlatma ya da Görev seçilir. Görev listesi ayrıca açılır: Yapılacaklar Gecikenler, Bugün ve Yaklaşanlar olarak ayrılır. Takvim'deki sayı bugünkü ve geciken açık görevlerinizle zamanı gelmiş hatırlatmalarınızı gösterir.",
       ] },
       { id: "hatirlatma", title: "Hatırlatmalar", text: [
         "\"Yeni hatırlatma\" ile ne hatırlatılacağı, tarih ve saat girilir; herkesin görevlerini yöneten kişi başkasına da hatırlatma ekleyebilir. Müşteri seçiliyken eklenen hatırlatma o müşteriye bağlanır.",
@@ -271,7 +271,7 @@ export const GUIDE: GuideTopic[] = [
       { id: "takvim", title: "Takvim", text: [
         "Sol menüdeki Takvim; servis randevularını ve planlanan servisleri, bakım günlerini, alacak ve borç vadelerini, alınacak (yeşil) ve ödenecek (kırmızı) çek / senetleri, kredi kartı son ödeme günlerini, görevlerinizi ve hatırlatmalarınızı ay, hafta ya da gün olarak gösterir. Her kişi yalnız yetkisi olan kayıtları görür.",
         "Üstteki renkli düğmelerle bir türü gizleyip açabilirsiniz; seçim bu cihazda hatırlanır. Ay ve yıl seçilebilir, \"Bugün\" bu güne döner.",
-        "Bir güne tıklayınca o günün kayıtları açılır; kayda tıklayınca ilgili sayfaya gidilir. Oradan o güne hatırlatma eklenir, açık hatırlatma \"Tamamlandı\" ile kapatılır. Açık hatırlatma başka bir güne sürüklenerek (telefonda \"Taşı\" ile) taşınır; saati aynı kalır.",
+        "Bir güne tıklayınca o günün kayıtları açılır; kayda tıklayınca ilgili sayfaya gidilir. Oradan \"Bu güne ekle\" ile o güne hatırlatma ya da görev eklenir, açık hatırlatma \"Tamamlandı\" ile kapatılır. Açık hatırlatma başka bir güne sürüklenerek (telefonda \"Taşı\" ile) taşınır; saati aynı kalır.",
       ] },
       { id: "yeni", title: "Yeni görev", text: [
         "Görevi müşteri arayarak ya da müşterisiz açabilirsiniz. Görev kendinize ya da bir satış temsilcisine verilebilir.",
