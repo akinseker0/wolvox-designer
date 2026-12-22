@@ -618,22 +618,22 @@ export const GUIDE: GuideTopic[] = [
     ],
   },
   {
-    slug: "yedekleme", title: "Yedekleme ve veri silme", summary: "Şifreli yedek alma, gece yedeği ve toplu silme", perms: ["backup.create", "backup.restore", "data.bulkDelete"], routes: ["/ayarlar/yedekleme", "/ayarlar/veri-silme"],
+    slug: "yedekleme", title: "Veritabanı, yedek ve veri silme", summary: "Otomatik yedek, dışa ve içe aktarma, toplu silme", perms: ["backup.create", "backup.restore", "data.bulkDelete"], routes: ["/ayarlar/yedekleme", "/ayarlar/veri-silme"],
     sections: [
       { id: "yedek", title: "Yedek alma", text: [
-        "\"Yedek al\" tüm veritabanını belirlediğiniz şifreyle şifreleyip indirir. Şifreyi kaybederseniz yedek açılamaz; güvenli bir yerde saklayın.",
-        "Sunucuda her gece ayrıca yedek alınır; sayfa son gece yedeğini gösterir.",
+        "Ayarlar > Veritabanı ve yedek. Şifre sorulmaz.",
+        "Otomatik yedek her gece kendiliğinden alınır ve sunucuda saklanır. \"Şimdi yedek al\" ile istediğiniz an bir yedek daha alınır.",
+        "\"Dışa aktar\" şu anki hâli fotoğraf ve belgelerle tek dosya olarak bilgisayarınıza indirir. Dosya bu sistemin anahtarıyla şifrelidir; bu sistemde şifresiz açılır.",
       ] },
-      { id: "geri", title: "Yedekten geri yükleme", text: [
-        "Yedekteki veriler şimdiki verilerin yerine geçer; yedekten sonra girilen her şey silinir. Yetki: Yedekten geri yükleme.",
-        "1. Ayarlar > Yedekleme > Yedekten geri yükle bölümünde .sonkayedek dosyasını seçin ve yedek şifresini yazın.",
-        "2. \"Dosyayı incele\" ile yedeğin alındığı zamanı, alan kişiyi ve kayıt sayılarını görün.",
-        "3. \"Bu yedeği geri yükle\" deyin; açılan pencerede veri silme şifresini yazın ve kutuya GERİ YÜKLE yazıp \"Geri yükle\"ye basın.",
-        "Yüklemeden önce şimdiki hâlin yedeği sunucuya otomatik alınır (adı \"geri-yukleme-oncesi\" ile başlar, veri silme şifresiyle açılır). Yükleme tek işlemde yapılır: hata olursa veritabanı değişmez.",
-        "Uygulamanın eski bir sürümünden alınmış yedek uygulamadan yüklenmez; sunucuda README adımlarıyla yüklenir.",
+      { id: "geri", title: "İçe aktarma (yedekten geri dönme)", text: [
+        "Seçilen yedek şimdiki verilerin yerine geçer; yedekten sonra girilen her şey silinir. Yetki: Yedekten geri yükleme.",
+        "1. İçe aktar bölümünde sunucudaki bir yedeği seçin ya da bilgisayardan .sonkayedek dosyasını seçin.",
+        "2. \"İçe aktar\"a basın ve \"Emin misiniz?\" sorusuna Tamam deyin.",
+        "Yüklemeden önce şimdiki hâlin yedeği kendiliğinden alınır (listede \"İçe aktarmadan önce\"). Yükleme tek işlemde yapılır: hata olursa veritabanı değişmez.",
+        "Eskiden elle şifreyle alınmış bir dosyada şifre sorulur. Uygulamanın eski bir sürümünden alınmış yedek uygulamadan yüklenmez; sunucuda README adımlarıyla yüklenir.",
       ] },
       { id: "sifre", title: "Veri silme şifresi", text: [
-        "Toplu silme ve geri yükleme, giriş şifresinden ayrı bir firma veri silme şifresi ister. Ayarlar > Toplu veri silme > Veri silme şifresi bölümünde giriş şifrenizle belirlenir; değiştirmek için mevcut şifre de gerekir.",
+        "Toplu silme, giriş şifresinden ayrı bir firma veri silme şifresi ister. Ayarlar > Toplu veri silme > Veri silme şifresi bölümünde giriş şifrenizle belirlenir; değiştirmek için mevcut şifre de gerekir.",
         "Unutulursa sunucuda scripts/veri-silme-sifresi-sifirla.mjs ile kaldırılır ve yenisi belirlenir.",
       ] },
       { id: "silme", title: "Toplu veri silme", text: [

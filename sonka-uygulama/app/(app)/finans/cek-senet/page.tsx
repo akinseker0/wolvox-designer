@@ -107,7 +107,7 @@ export default async function CekSenet({ searchParams }: { searchParams: Promise
                   <td><Link href={`/finans/cek-senet/${c.id}`}>{c.serialNo}</Link><div className="small muted">{c.portfolioNo}</div></td>
                   <td><Link href={`/musteriler/${c.customer.id}/cari`}>{c.customer.name}</Link>{c.endorsee ? <div className="small muted">Ciro: {c.endorsee.name}</div> : null}</td>
                   <td className="small">{isOwn(c.docType) ? (c.bankAccount?.name ?? "—") : [c.debtorName, c.drawerBank].filter(Boolean).join(" · ") || "—"}{!isOwn(c.docType) && c.bankAccount ? <div className="muted">Verilen banka: {c.bankAccount.name}</div> : null}</td>
-                  <td><Badge kind={statusBadge(c.status)}>{STATUS[c.status as ChequeStatus] ?? c.status}</Badge>{c.protested ? <> <Badge kind="bad">Protestolu</Badge></> : null}{c.isCollateral ? <> <Badge kind="info">Teminat</Badge></> : null}</td>
+                  <td><Badge kind={statusBadge(c.status)}>{STATUS[c.status as ChequeStatus] ?? c.status}</Badge>{c.protested ? <> <Badge kind="bad">Protestolu</Badge></> : null}{c.isCollateral ? <> <Badge kind="info">Teminat</Badge></> : null}{c.isOpening ? <> <Badge kind="info">Açılış</Badge></> : null}</td>
                   <td className="r">{tl(c.amount)}</td>
                   <td className="r">{n(c.paidAmount) ? tl(remaining(c)) : "—"}</td>
                 </tr>

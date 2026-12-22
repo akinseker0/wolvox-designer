@@ -283,6 +283,7 @@ button:disabled { opacity: .55; cursor: not-allowed; }
 .flash { padding: 10px 14px; border-radius: var(--r); margin-bottom: 16px; font-size: 13.5px; border: 1px solid transparent; }
 .flash.err { background: var(--bad-c); color: var(--on-bad-c); border-color: color-mix(in srgb, var(--bad) 35%, transparent); }
 .flash.ok { background: var(--ok-c); color: var(--on-ok-c); border-color: color-mix(in srgb, var(--ok) 35%, transparent); }
+.flash.warn { background: var(--warn-c); color: var(--on-warn-c); border-color: color-mix(in srgb, var(--warn) 35%, transparent); }
 .warnbox { background: var(--warn-c); color: var(--on-warn-c); border: 1px solid color-mix(in srgb, var(--warn) 35%, transparent); border-radius: var(--r); padding: 10px 14px; margin-bottom: 16px; font-size: 13.5px; }
 .warnbox a { color: inherit; text-decoration: underline; }
 .kv { display: grid; grid-template-columns: 150px 1fr; gap: 6px 12px; font-size: 13.5px; }

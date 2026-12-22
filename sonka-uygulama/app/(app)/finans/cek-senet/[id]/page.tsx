@@ -57,7 +57,7 @@ export default async function CekSenetKart({ params }: { params: Promise<{ id: s
   return (
     <>
       <PageHead
-        title={<>{DOC_TYPE[c.docType as keyof typeof DOC_TYPE]} {c.serialNo} <Badge kind={statusBadge(status)}>{STATUS[status] ?? status}</Badge>{c.protested ? <> <Badge kind="bad">Protestolu</Badge></> : null}{c.isCollateral ? <> <Badge kind="info">Teminat evrakı</Badge></> : null}</>}
+        title={<>{DOC_TYPE[c.docType as keyof typeof DOC_TYPE]} {c.serialNo} <Badge kind={statusBadge(status)}>{STATUS[status] ?? status}</Badge>{c.protested ? <> <Badge kind="bad">Protestolu</Badge></> : null}{c.isCollateral ? <> <Badge kind="info">Teminat evrakı</Badge></> : null}{c.isOpening ? <> <Badge kind="info">Açılış</Badge></> : null}</>}
         sub={<>{c.customer.name} · vade {d(c.dueDate)} · {tl(c.amount)}{n(c.paidAmount) ? ` · kalan ${tl(rest)}` : ""}</>}
       />
       <CekSenetNav u={u} active="/finans/cek-senet" />
@@ -83,6 +83,7 @@ export default async function CekSenetKart({ params }: { params: Promise<{ id: s
             {c.protested ? <><span>Protesto masrafı</span><span>{c.protestCost ? tl(c.protestCost) : "—"}</span></> : null}
             <span>Açıklama</span><span>{c.note ?? "—"}</span>
             {c.isCollateral ? <><span>Teminat</span><span>Teminat evrakı: cari bakiyesine yazılmaz, tahsil / ödeme edildikçe borçtan düşer.</span></> : null}
+            {c.isOpening ? <><span>Açılış</span><span>Önceki programdan devreden evrak: girişi cariye yazılmadı (tutarı açılış bakiyesinde); ciro, iade ve protesto cariye yazılır.</span></> : null}
             <span>Giriş bordrosu</span><span>{c.bordro ? <Link href={`/finans/cek-senet/bordro/${c.bordro.id}`}>{c.bordro.bordroNo}</Link> : "—"}</span>
             <span>Wolvox karşılığı</span><span className="small muted">EVRAK_TURU {wv.evrakTuru} · EVRAK_DURUMU {wv.evrakDurumu}{wv.kesin ? " (doğrulandı)" : ` (doğrulanmadı${wv.not ? `: ${wv.not}` : ""})`}{wv.protestoOldu ? " · PROTESTO_OLDU 1" : ""}{wv.teminatMi ? " · TEMINAT_MI 1" : ""}</span>
           </div>
@@ -188,6 +189,7 @@ export default async function CekSenetKart({ params }: { params: Promise<{ id: s
             <label className="f">Özel kod<input name="specialCode" defaultValue={c.specialCode ?? ""} /></label>
             <label className="f wide">Açıklama<input name="note" defaultValue={c.note ?? ""} maxLength={200} /></label>
             <label className="f wide"><span><input type="checkbox" name="collateral" defaultChecked={c.isCollateral} /> Teminat evrakı (cari bakiyesine yazılmaz)</span></label>
+            <label className="f wide"><span><input type="checkbox" name="opening" defaultChecked={c.isOpening} /> Açılış evrakı (önceki programdan devreden; cariye tekrar yazılmaz)</span></label>
             <div className="f wide"><Submit>Kaydet</Submit></div>
           </form>
           <p className="small muted">Wolvox'taki gibi yalnız işlem görmemiş, {own ? "ödenmemiş" : "portföydeki"} evrak düzeltilir.</p>

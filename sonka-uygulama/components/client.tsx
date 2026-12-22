@@ -9,8 +9,9 @@ export function Flash() {
   const sp = useRenderSearchParams();
   const err = sp.get("hata");
   const ok = sp.get("ok");
-  if (!err && !ok) return null;
-  return <div className={`flash ${err ? "err" : "ok"}`}>{err ?? ok}</div>;
+  const warn = err ? null : sp.get("uyari");
+  if (!err && !ok && !warn) return null;
+  return <>{err || ok ? <div className={`flash ${err ? "err" : "ok"}`}>{err ?? ok}</div> : null}{warn ? <div className="flash warn">{warn}</div> : null}</>;
 }
 
 /** Gönder düğmesi: bekleme durumu + isteğe bağlı onay sorusu. */

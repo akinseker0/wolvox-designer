@@ -50,7 +50,7 @@ export async function enterChequeBordro(fd: FormData) {
       items.push({ serialNo: serial[i], dueDate, amount, drawerBank: bank[i], drawerBranch: branch[i], drawerAccount: acc[i], placeOfIssue: place[i], debtorName: debtor[i], guarantor: guar[i], note: note[i] });
     }
     const r = await core(() => db.$transaction((tx) => enterBordro(tx, {
-      docType, customerId: str(fd, "customerId"), date, note: optStr(fd, "note"), bankAccountId: optStr(fd, "bankAccountId"), chequeBookId: optStr(fd, "chequeBookId"), items, userId: me.id, collateral: bool(fd, "collateral"),
+      docType, customerId: str(fd, "customerId"), date, note: optStr(fd, "note"), bankAccountId: optStr(fd, "bankAccountId"), chequeBookId: optStr(fd, "chequeBookId"), items, userId: me.id, collateral: bool(fd, "collateral"), opening: bool(fd, "opening"),
     }), { timeout: 30000 }));
     const total = items.reduce((a, x) => a + x.amount, 0);
     const c = await db.customer.findUnique({ where: { id: str(fd, "customerId") }, select: { id: true, name: true } });
@@ -138,7 +138,7 @@ export async function editChequeAction(fd: FormData) {
     await core(() => db.$transaction((tx) => editCheque(tx, id, {
       serialNo: str(fd, "serialNo"), issueDate: parseDate(str(fd, "issueDate")), dueDate, amount,
       drawerBank: str(fd, "drawerBank"), drawerBranch: str(fd, "drawerBranch"), drawerAccount: str(fd, "drawerAccount"), placeOfIssue: str(fd, "placeOfIssue"),
-      debtorName: str(fd, "debtorName"), guarantor: str(fd, "guarantor"), note: str(fd, "note"), specialCode: str(fd, "specialCode"), isCollateral: bool(fd, "collateral"),
+      debtorName: str(fd, "debtorName"), guarantor: str(fd, "guarantor"), note: str(fd, "note"), specialCode: str(fd, "specialCode"), isCollateral: bool(fd, "collateral"), isOpening: bool(fd, "opening"),
     })));
     const c = await db.cheque.findUnique({ where: { id }, select: { serialNo: true, customerId: true } });
     await audit(me, "UPDATE", "Cheque", { entityId: id, label: `${c?.serialNo} · evrak bilgileri düzeltildi`, customerId: c?.customerId });

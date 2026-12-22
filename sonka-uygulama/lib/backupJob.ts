@@ -2,10 +2,11 @@
 // Şifre ve dış hedef anahtarları veritabanında DATA_KEY ile şifreli durur (lib/secret.ts); .env'de BACKUP_PASSWORD
 // varsa o kullanılır. Şifre kaybolursa yedekler açılamaz: ekranda bunu açıkça söyleriz.
 import "server-only";
+import { createHmac } from "node:crypto";
 import { db } from "./db";
 import { decrypt, encrypt } from "./secret";
 import { getSetting, setSetting } from "./settings";
-import { pruneServerBackups, saveServerBackupFull } from "./backup";
+import { BackupError, openBackup, pruneServerBackups, saveServerBackupFull, type Opened } from "./backup";
 import { offsiteLabel, offsitePrune, offsiteUpload, type OffsiteCfg } from "./offsite";
 import { istNow } from "./sms/auto";
 import { audit } from "./audit";
@@ -23,14 +24,34 @@ export type LastRun = { at: string; ok: boolean; file?: string; size?: number; r
 
 export async function getSchedule(): Promise<Schedule> {
   const s = await getSetting<Partial<Schedule> | null>(K_SCHEDULE, null);
-  return { enabled: s?.enabled ?? false, hour: Number.isInteger(s?.hour) ? s!.hour! : 3, keepDays: s?.keepDays && s.keepDays > 0 ? s.keepDays : 14, files: s?.files ?? true, password: s?.password ?? "" };
+  // [2026-12-22] Kullanıcı isteği: yedek kendiliğinden alınsın; ayar hiç kaydedilmemişse gece yedeği açıktır.
+  return { enabled: s?.enabled ?? true, hour: Number.isInteger(s?.hour) ? s!.hour! : 3, keepDays: s?.keepDays && s.keepDays > 0 ? s.keepDays : 14, files: s?.files ?? true, password: s?.password ?? "" };
 }
 export const envPassword = () => process.env.BACKUP_PASSWORD ?? "";
-/** Gece yedeğinin şifresi: .env'deki BACKUP_PASSWORD, yoksa ayarlardaki (çözülmüş). */
-export async function schedulePassword(s?: Schedule): Promise<string> {
+
+/** [2026-12-22] Şifresiz yedek (kullanıcı isteği): dosyalar yine şifrelenir ama anahtar kullanıcıya sorulmaz; sunucudaki
+ *  DATA_KEY'den türetilir. Yedek bu sunucuda (ya da aynı DATA_KEY'li sunucuda) kendiliğinden açılır. Sunucu taşınırken
+ *  .env'deki DATA_KEY de taşınmalı (entegrasyon şifreleri için zaten gerekli). */
+export function autoBackupKey(): string {
+  const base = process.env.DATA_KEY || process.env.AUTH_SECRET || "";
+  if (base.length < 32) throw new Error("DATA_KEY (ya da AUTH_SECRET) en az 32 karakter olmalı (.env)");
+  return createHmac("sha256", base).update("sonka-yedek|v1").digest("base64url");
+}
+
+/** Yedeği açarken sırayla denenen anahtarlar: yazılan şifre, otomatik anahtar, .env şifresi, eski gece yedeği şifresi. */
+export async function knownBackupKeys(typed?: string): Promise<string[]> {
+  const out: string[] = [];
+  if (typed) out.push(typed);
+  try { out.push(autoBackupKey()); } catch { /* anahtar yok */ }
+  if (envPassword().length >= 8) out.push(envPassword());
+  try { const p = decrypt((await getSchedule()).password); if (p) out.push(p); } catch { /* yok */ }
+  return [...new Set(out)];
+}
+
+/** Gece yedeğinin şifresi: .env'deki BACKUP_PASSWORD, yoksa otomatik anahtar (kullanıcıya şifre sorulmaz). */
+export async function schedulePassword(_s?: Schedule): Promise<string> {
   if (envPassword().length >= 8) return envPassword();
-  const x = s ?? (await getSchedule());
-  try { return decrypt(x.password); } catch { return ""; }
+  return autoBackupKey();
 }
 export async function saveSchedule(s: Omit<Schedule, "password"> & { password?: string }) {
   const cur = await getSchedule();
@@ -108,4 +129,16 @@ export async function runNightlyBackup(now = new Date(), by = "Sistem (gece yede
     for (const a of admins) await sendPush(a.id, { title: "Yedekleme sorunu", body: r.ok ? `Dış kopya alınamadı: ${r.offsite?.message}` : `Gece yedeği alınamadı: ${r.error}`, url: "/ayarlar/yedekleme", tag: "yedek-sorun" }).catch(() => 0);
   }
   return r;
+}
+
+/** Bilinen anahtarlar açamadı: eski usulle (elle şifreyle) alınmış yedek; ekran şifre ister. */
+export class NeedPassword extends Error {}
+
+/** Yedeği bilinen anahtarlarla açar (kullanıcıya şifre sormadan). Hiçbiri açmazsa NeedPassword. */
+export async function openBackupAuto(file: string, typed?: string): Promise<Opened> {
+  for (const k of await knownBackupKeys(typed)) {
+    try { return await openBackup(file, k); }
+    catch (e) { if (e instanceof BackupError && e.message === "Yedek şifresi yanlış") continue; throw e; }
+  }
+  throw new NeedPassword(typed ? "Yazılan şifre bu yedeği açmadı" : "Bu yedek eski usulle bir şifreyle alınmış; açmak için o şifreyi yazın");
 }
