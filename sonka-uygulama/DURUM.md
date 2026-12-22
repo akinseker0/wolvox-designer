@@ -101,7 +101,7 @@ Dönem İstanbul saatiyle bugünü içeren gün, hafta (Pazartesi–Pazar), ay y
 
 ## Bir şey sor (müşteri isteği, 2026-12-22)
 
-Ana sayfanın üstünde tek soru kutusu: 28 hazır sorgu (hasılat, kâr, tahsilat, gider, satış ve alış faturaları, mağaza satışı, alacak, vadesi geçmiş alacak, borç, çek / senet, kasa, banka, açılan / bekleyen / acil / biten / atanan / atanmamış servis, periyodik bakım, personel iş durumu, en çok satan, kritik stok, stok değeri, yeni müşteri, müşteri sayısı, teklif, görevlerim). **Çalışıyor** (yerel eşleşme ve hesaplar demoda denendi; ciro kâr / zarar sayfasıyla, tahsilat ve bekleyen servis veritabanıyla aynı çıktı). Yapay zeka katmanı **Taslak**: sahte anahtarla denendi (servis hata verince 10 sn'den kısa sürede öneri geliyor), gerçek anahtarla denenmedi. Ayrıntı: lib/sor/README.md.
+Her sayfada sağ altta "Bir şey sor" sohbet baloncuğu (önce ana sayfada kutuydu, 2026-12-22 baloncuğa taşındı): 28 hazır sorgu (hasılat, kâr, tahsilat, gider, satış ve alış faturaları, mağaza satışı, alacak, vadesi geçmiş alacak, borç, çek / senet, kasa, banka, açılan / bekleyen / acil / biten / atanan / atanmamış servis, periyodik bakım, personel iş durumu, en çok satan, kritik stok, stok değeri, yeni müşteri, müşteri sayısı, teklif, görevlerim). **Çalışıyor** (yerel eşleşme ve hesaplar demoda denendi; ciro kâr / zarar sayfasıyla, tahsilat ve bekleyen servis veritabanıyla aynı çıktı). Yapay zeka katmanı **Taslak**: sahte anahtarla denendi (servis hata verince 10 sn'den kısa sürede öneri geliyor), gerçek anahtarla denenmedi. Ayrıntı: lib/sor/README.md.
 
 ## Görevlerim (18)
 
