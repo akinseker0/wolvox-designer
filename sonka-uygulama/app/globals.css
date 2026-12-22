@@ -864,3 +864,6 @@ body.skin-RENKLI .sub .sub-head { color: rgba(224, 241, 255, .55); }
 .main td .actions.item-acts { justify-content: flex-end; flex-wrap: nowrap; }
 .item-acts details[open] { flex: 1 1 100%; }
 .main td .actions.item-acts:has(details[open]) { flex-wrap: wrap; }
+/* Düğme kuralı (müşteri isteği, 2026-12-22): sayfanın ana işi tek renkte (koyu) ve hep sağ üstte, sayfa başındaki düğmelerin en sonunda */
+.page-head > .actions > .primary, .page-head > .actions > form:has(.primary) { order: 99; }
+.empty-add { margin-top: 12px; display: flex; justify-content: center; }

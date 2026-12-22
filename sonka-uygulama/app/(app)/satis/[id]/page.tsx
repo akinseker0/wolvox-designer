@@ -39,7 +39,7 @@ export default async function Satis({ params, searchParams }: { params: Promise<
       <PageHead title={`Satış #${s.saleNo}`} sub={<>{s.customer ? <Link href={`/musteriler/${s.customer.id}`}>{s.customer.name}</Link> : "Perakende müşteri"} · {s.createdAt.toLocaleString("tr-TR")} · Satıcı: {s.seller.name}{s.cancelledAt ? <> · <span className="badge b-CANCELLED">İptal edildi</span></> : null}</>}>
         <a className="btn" href={`/satis-fis/${s.id}`} target="_blank" rel="noreferrer">Fiş yazdır</a>
         {wo ? <Link className="btn" href={`/is-emirleri/${wo.id}`}>Montaj işi #{wo.orderNo}</Link> : null}
-        <Link className="btn primary" href="/satis/yeni">Yeni satış</Link>
+        <Link className="btn primary" href="/satis/yeni">Satış yap</Link>
       </PageHead>
       {s.cancelledAt ? <div className="flash err">İptal: {s.cancelReason} ({s.cancelledAt.toLocaleString("tr-TR")}). Ürünler depoya döndü, alınan para iade kaydıyla düşüldü.</div> : null}
       <div className="quote-view qv-side">

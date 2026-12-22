@@ -35,7 +35,7 @@ export default async function Krediler({ searchParams }: { searchParams: Promise
         <div className="stat"><div className="v">{tl(in30)}</div><div className="l">30 gün içinde ödenecek (gecikenler dahil)</div></div>
       </div>
       <Card title="Kredi raporu" right={<span className="pills">{tab("", "Açık")}{tab("kapali", "Kapanan")}{tab("tumu", "Tümü")}</span>}>
-        {rows.length === 0 ? <Empty>Kredi yok.</Empty> : (
+        {rows.length === 0 ? <Empty>{sp.durum ? "Kredi yok." : "Henüz kredi yok. Bankadan çekilen krediler ve taksitleri yukarıdaki formdan eklenir."}</Empty> : (
           <Table head={["Kredi", "Banka", "Kullanım", <span key="a" className="r">Anapara</span>, "Taksit", <span key="o" className="r">Ödenen</span>, <span key="k" className="r">Kalan</span>, "Sıradaki taksit"]} foot={`${rows.length} kredi`}>
             {rows.map(({ l, paidCount, paidTotal, leftTotal, overdue, next }) => (
               <tr key={l.id}>

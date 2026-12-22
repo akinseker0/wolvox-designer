@@ -26,7 +26,7 @@ export default async function Projeler({ searchParams }: { searchParams: Promise
   const sum = list.reduce((a, { t }) => ({ income: a.income + t.income, cost: a.cost + t.cost, profit: a.profit + t.profit, rest: a.rest + t.rest }), { income: 0, cost: 0, profit: 0, rest: 0 });
   return (
     <>
-      <PageHead title="Projeler" sub="Büyük işlerin gelir, gider, kâr ve kalan alacak takibi."><Link className="btn" href="/projeler/rapor">Proje raporu</Link><Link className="btn primary" href="/projeler/yeni">Yeni proje</Link></PageHead>
+      <PageHead title="Projeler" sub="Büyük işlerin gelir, gider, kâr ve kalan alacak takibi."><Link className="btn" href="/projeler/rapor">Proje raporu</Link><Link className="btn primary" href="/projeler/yeni">Proje aç</Link></PageHead>
       <div className="grid g4" style={{ marginBottom: 14 }}>
         <Stat label="Toplam gelir" value={tl(sum.income)} color="blue" />
         <Stat label="Toplam gider" value={tl(sum.cost)} color="orange" />
@@ -39,7 +39,7 @@ export default async function Projeler({ searchParams }: { searchParams: Promise
           <select name="durum" defaultValue={durum ?? ""}><option value="">Tüm durumlar</option>{Object.entries(PROJECT_STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
           <button>Ara</button>
         </form>
-        {!list.length ? <Empty>Proje yok.</Empty> : (
+        {!list.length ? <Empty add={!term && !durum ? { href: "/projeler/yeni", label: "İlk projeyi aç" } : null}>{!term && !durum ? "Henüz proje yok. Malzemesi, masrafı ve satışı olan büyük işler proje olarak takip edilir." : "Proje yok."}</Empty> : (
           <Table head={["Proje", "Müşteri", "Başlangıç", "Durum", "Gelir", "Gider", "Kâr", "Kalan alacak"]}>
             {list.map(({ p, t }) => (
               <tr key={p.id}>

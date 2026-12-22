@@ -24,10 +24,10 @@ export default async function BankaPos() {
   return (
     <>
       <PageHead title="Banka ve POS" sub="Kart çekiminde POS ve banka, havale / EFT'de alıcı banka buradan seçilir. Her banka hesabı aynı zamanda bir kasa gibi bakiye tutar." />
-      <Card title="Bankalar" right={<Link className="btn primary" href="/ayarlar/odeme/banka/yeni">Yeni banka</Link>}>
+      <Card title="Bankalar" right={<Link className="btn primary" href="/ayarlar/odeme/banka/yeni">Banka ekle</Link>}>
         <BankTable banks={banks} canEdit />
       </Card>
-      <Card title="POS cihazları" right={banks.length ? <Link className="btn primary" href="/ayarlar/odeme/pos/yeni">Yeni POS</Link> : <span className="small muted">Önce banka hesabı ekleyin</span>}>
+      <Card title="POS cihazları" right={banks.length ? <Link className="btn primary" href="/ayarlar/odeme/pos/yeni">POS ekle</Link> : <span className="small muted">Önce banka hesabı ekleyin</span>}>
         {pos.length ? (
           <Table head={["POS", "Banka", "Terminal no", "Komisyon", "Valör", ""]} foot={`${pos.length} kayıt`}>
             {pos.map((p) => (

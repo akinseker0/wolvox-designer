@@ -16,7 +16,7 @@ export default async function Sablonlar() {
     <>
       <PageHead title="Hazır metinler" sub="Tek kişiye, toplu ve periyodik bakım SMS'lerinde seçilebilen metinler. {bakimtarihi} yalnız periyodik bakım listesinden gönderimde dolar." />
       <SmsNav active="/santral/sms/sablonlar" />
-      {rows.length === 0 ? <Empty>Henüz hazır metin yok.</Empty> : rows.map((t) => (
+      {rows.length === 0 ? <Empty>Henüz hazır metin yok. Sık gönderdiğiniz SMS metinlerini aşağıdan ekleyin.</Empty> : rows.map((t) => (
         <Card key={t.id}>
           <form action={saveSmsTemplate} className="form-grid">
             <input type="hidden" name="id" value={t.id} />

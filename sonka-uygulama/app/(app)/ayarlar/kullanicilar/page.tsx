@@ -25,7 +25,7 @@ export default async function Kullanicilar({ searchParams }: { searchParams: Pro
     <>
       <PageHead title="Kullanıcılar" sub="Teknisyen (saha personeli) açılınca kasası kendiliğinden oluşur.">
         {passive ? <Link className="btn" href={sp.pasif ? "/ayarlar/kullanicilar" : "/ayarlar/kullanicilar?pasif=1"}>{sp.pasif ? "Yalnız aktifler" : `Pasifleri de göster (${passive})`}</Link> : null}
-        <Link className="btn primary" href="/ayarlar/kullanicilar/yeni">Yeni kullanıcı</Link>
+        <Link className="btn primary" href="/ayarlar/kullanicilar/yeni">Kullanıcı ekle</Link>
       </PageHead>
       <Card>
         <Table head={["Ad", "E-posta", "Rol", "Şube", "Kasa / depo", "Durum", ""]} foot={`${users.length} kayıt`}>

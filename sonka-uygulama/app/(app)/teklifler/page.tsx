@@ -59,7 +59,7 @@ export default async function Teklifler({ searchParams }: { searchParams: Promis
   return (
     <>
       <PageHead title="Teklifler" sub="Logolu PDF fiyat teklifi hazırlayın, indirin veya müşteriye gönderin.">
-        <Link className="btn primary" href="/teklifler/yeni">Yeni teklif</Link>
+        <Link className="btn primary" href="/teklifler/yeni">Teklif hazırla</Link>
       </PageHead>
       <div className="tabs">{Object.entries(VIEWS).map(([k, v]) => <Link key={k} href={href(k)} className={view === k ? "on" : ""}>{v}</Link>)}</div>
       <Card>
@@ -70,7 +70,7 @@ export default async function Teklifler({ searchParams }: { searchParams: Promis
           <button>Süz</button>
           {term || view || revs ? <Link href="/teklifler" className="btn">Temizle</Link> : null}
         </form>
-        {!qs.length ? <Empty>{term || view ? "Uyan teklif yok." : "Henüz teklif yok."}</Empty> : (
+        {!qs.length ? <Empty add={term || view ? null : { href: "/teklifler/yeni", label: "İlk teklifi hazırla" }}>{term || view ? "Uyan teklif yok." : "Henüz teklif yok. Müşteriye verdiğiniz fiyat teklifleri burada listelenir."}</Empty> : (
           <>
             <p className="small muted">{qs.length} teklif · TL karşılığı toplam {tl(sum)}</p>
             <Table head={["Teklif no", "Tarih", "Müşteri", "Konu", "Toplam", "Geçerlilik", "Durum", ""]}>

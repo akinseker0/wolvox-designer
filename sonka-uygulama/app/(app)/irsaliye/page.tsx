@@ -27,7 +27,7 @@ export default async function Irsaliyeler({ searchParams }: { searchParams: Prom
       <Link className="btn" href="/irsaliye/araclar">Araçlar</Link>
       <Link className="btn" href="/irsaliye/yeni?tur=TRANSFER">Depolar arası sevk</Link>
       <Link className="btn" href="/irsaliye/yeni?tur=ALIS">Alış irsaliyesi</Link>
-      <Link className="btn primary" href="/irsaliye/yeni?tur=SATIS">Satış irsaliyesi</Link>
+      <Link className="btn primary" href="/irsaliye/yeni?tur=SATIS">Satış irsaliyesi kes</Link>
     </PageHead>
   );
   const tabs = <div className="tabs">{Object.entries(VIEWS).map(([k, v]) => <Link key={k} href={href(k)} className={view === k ? "on" : ""}>{v}</Link>)}</div>;

@@ -27,14 +27,14 @@ export default async function Satislar({ searchParams }: { searchParams: Promise
   const openTotal = open.reduce((a, s) => a + saleRest(s), 0);
   return (
     <>
-      <PageHead title="Satışlar" sub="Mağazadan yapılan satışlar."><Link className="btn primary" href="/satis/yeni">Yeni satış</Link></PageHead>
+      <PageHead title="Satışlar" sub="Mağazadan yapılan satışlar."><Link className="btn primary" href="/satis/yeni">Satış yap</Link></PageHead>
       <div className="grid g3" style={{ marginBottom: 14 }}>
         <Stat label={`Bugünkü satış (${todays._count})`} value={tl(n(todays._sum.total))} color="green" />
         <Stat label="Müşterilerde kalan bakiye" value={tl(openTotal)} color="orange" href="/satis?f=borclu" />
       </div>
       <Card>
         <SubTabs items={TABS} active={f ? `/satis?f=${f}` : "/satis"} />
-        {!list.length ? <Empty>Satış yok.</Empty> : (
+        {!list.length ? <Empty add={!f ? { href: "/satis/yeni", label: "İlk satışı yap" } : null}>{!f ? "Henüz satış yok. Mağazadan yapılan satışlar burada listelenir." : "Satış yok."}</Empty> : (
           <Table head={["Satış no", "Tarih", "Müşteri", "Ürünler", "Satıcı", "Toplam", "Kalan", ""]}>
             {list.map((s) => {
               const rest = saleRest(s);

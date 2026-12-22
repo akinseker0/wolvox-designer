@@ -26,7 +26,7 @@ export default async function Personel({ searchParams }: { searchParams: Promise
 
   return (
     <>
-      <PageHead title="Personel" sub="Personel kartları giriş hesabından ayrıdır; girişi olan personel kartına bağlanır.">{can(u, "hr.manage") ? <Link className="btn primary" href="/personel/yeni">Yeni personel</Link> : null}</PageHead>
+      <PageHead title="Personel" sub="Personel kartları giriş hesabından ayrıdır; girişi olan personel kartına bağlanır.">{can(u, "hr.manage") ? <Link className="btn primary" href="/personel/yeni">Personel ekle</Link> : null}</PageHead>
       <SubTabs items={hrTabs(u)} active="/personel" />
       <form className="inline" style={{ marginBottom: 12, flexWrap: "wrap" }}>
         <input name="q" defaultValue={q} placeholder="Ad, sicil, görev, cep" />
@@ -42,7 +42,7 @@ export default async function Personel({ searchParams }: { searchParams: Promise
         </div>
       ) : null}
       <Card>
-        {list.length === 0 ? <Empty>Personel yok.</Empty> : (
+        {list.length === 0 ? <Empty add={!q && durum === "aktif" ? { href: "/personel/yeni", label: "İlk personeli ekle" } : null}>{!q && durum === "aktif" ? "Henüz personel yok. Çalışanların bilgileri, izinleri ve ödemeleri burada tutulur." : "Personel yok."}</Empty> : (
           <Table head={["Ad soyad", "Görev", "Cep", "İşe giriş", "Kalan izin", "Zimmet", ...(money ? [<span key="o" className="r">Ödenecek</span>, <span key="a" className="r">Avans</span>] : [])]}>
             {list.map((e) => {
               const b = bal.get(e.id) ?? { owed: 0, advance: 0 };

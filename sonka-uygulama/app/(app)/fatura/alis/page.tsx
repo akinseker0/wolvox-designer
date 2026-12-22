@@ -24,7 +24,7 @@ export default async function AlisListe({ searchParams }: { searchParams: Promis
     <>
       <PageHead title="Alış ve masraf faturaları" sub="Tedarikçiden gelen alış, alış iade ve masraf faturaları. İşlenen belge stoğa ve carinin hesabına yazılır.">
         <a className="btn" href={`/fatura/alis/disa-aktar?${new URLSearchParams(Object.entries(sp).filter(([, x]) => x) as [string, string][]).toString()}`}>Excel</a>
-        <Link className="btn primary" href={`/fatura/alis/yeni${tur ? `?tur=${tur}` : ""}`}>Yeni alış belgesi</Link>
+        <Link className="btn primary" href={`/fatura/alis/yeni${tur ? `?tur=${tur}` : ""}`}>Alış belgesi ekle</Link>
       </PageHead>
       <FaturaNav active="/fatura/alis" />
       <div className="grid g3" style={{ marginBottom: 14 }}>
@@ -44,7 +44,7 @@ export default async function AlisListe({ searchParams }: { searchParams: Promis
             <button>Listele</button>
           </form>
         </div>
-        {!rows.length ? <Empty>Henüz alış belgesi yok.</Empty> : (
+        {!rows.length ? <Empty add={!tur && !durum && !term ? { href: "/fatura/alis/yeni", label: "İlk alış belgesini ekle" } : null}>Henüz alış belgesi yok. Tedarikçiden gelen faturalar ve masraf belgeleri burada listelenir.</Empty> : (
           <Table head={["Tarih", "Belge no", "Tür", "Cari", "Fatura no", "Vade", "Tutar", "Durum"]}>
             {rows.map((r) => (
               <tr key={r.id}>

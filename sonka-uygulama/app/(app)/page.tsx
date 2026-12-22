@@ -52,8 +52,8 @@ function Welcome({ u }: { u: CurrentUser }) {
       <Card title="Müşteri sorgula">
         <form action="/ara" className="inline">
           <input name="q" placeholder="Ad, telefon veya müşteri no" minLength={2} style={{ minWidth: 320 }} />
-          <button className="primary">Ara</button>
-          {can(u, "customers.edit") ? <Link className="btn" href="/musteriler/yeni">Yeni müşteri</Link> : null}
+          <button>Ara</button>
+          {can(u, "customers.edit") ? <Link className="btn" href="/musteriler/yeni">Müşteri ekle</Link> : null}
           {can(u, "workorders.create") ? <Link className="btn" href="/is-emirleri/yeni">Yeni iş emri</Link> : null}
         </form>
       </Card>
@@ -241,9 +241,9 @@ async function Operasyon({ u, grup: grupParam, liste, donem, bas, bit, yil, pers
   return (
     <>
       <PageHead title="Operasyon Merkezi" sub={`Hoş geldiniz, ${u.name}`}>
-        {can(u, "customers.edit") ? <Link className="btn" href="/musteriler/yeni">Yeni müşteri</Link> : null}
+        {can(u, "customers.edit") ? <Link className="btn" href="/musteriler/yeni">Müşteri ekle</Link> : null}
         {can(u, "finance.receivables") ? <Link className="btn" href="/finans/alacaklar">Tahsilat al</Link> : null}
-        {can(u, "stock.manage") ? <Link className="btn" href="/stok">Stok transfer</Link> : null}
+        {can(u, "stock.manage") ? <Link className="btn" href="/stok">Stok transferi yap</Link> : null}
         {can(u, "workorders.create") ? <Link className="btn primary" href="/is-emirleri/yeni">Yeni iş emri</Link> : null}
       </PageHead>
       {partners.length ? (
