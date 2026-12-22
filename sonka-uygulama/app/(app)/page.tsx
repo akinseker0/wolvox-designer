@@ -233,7 +233,7 @@ async function Operasyon({ u, grup: grupParam, liste, donem, bas, bit, yil, pers
     );
   }
 
-  const woTitle = dashWo ? (woKey === "bekleyen" ? "Bekleyen işler · bütün açık işler, son açılan üstte" : woKey === "acil" ? "Acil işler · bütün açık acil işler" : `${LIST_TITLE[woKey!]} · ${p.label}`) : "Son iş emirleri";
+  const woTitle = dashWo ? (`${LIST_TITLE[woKey!]} · ${p.label}`) : "Son iş emirleri";
   const pq = personel ? `personel=${personel}` : "";
   const woAll = (woKey === "acil" ? "/is-emirleri/acil" : woKey === "tamamlanan" ? "/is-emirleri/biten" : woKey === "bekleyen" ? "/is-emirleri/bekleyen" : "/is-emirleri/tum?sira=oncelik") + (pq ? (woKey === "servis" || woKey === "is" ? "&" : "?") + pq : "");
   const woExcel = woKey === "bekleyen" || woKey === "acil" ? `/is-emirleri/disa-aktar?liste=${woKey}${pq ? "&" + pq : ""}` : !dashWo ? excelHref : null;
@@ -292,9 +292,9 @@ async function Operasyon({ u, grup: grupParam, liste, donem, bas, bit, yil, pers
         {show.money ? <Stat color="orange" icon={<Wallet />} label={`Toplam borç · vadesi ${until} (tüm açık: ${tl(k.borc.all)})`} value={tl(k.borc.due)} href={q("borc")} /> : null}
         {show.cheque ? <Stat color="purple" icon={<FileText />} label={`Çek / senet · ${k.cek.cnt} evrak · ödenecek ${tl(k.cek.outSum)}`} value={tl(k.cek.inSum)} href={q("cek")} /> : null}
         {show.money ? <Stat color="green" icon={<Banknote />} label={`Tahsilat · ${k.tahsilat.cnt} işlem`} value={tl(k.tahsilat.sum)} href={q("tahsilat")} /> : null}
-        {show.jobs ? <Stat color="yellow" icon={<Wrench />} label={`Bekleyen işler · ${when} açılan ${k.is}`} value={k.bekleyen} href={q("bekleyen")} /> : null}
+        {show.jobs ? <Stat color="yellow" icon={<Wrench />} label={`Bekleyen işler · ${when} açılan`} value={k.bekleyen} href={q("bekleyen")} /> : null}
         {show.jobs ? <Stat color="blue" icon={<CalendarClock />} label={`Yapılacak servis · ${when === "bugün" ? "bugün" : when} planlı`} value={k.servis} href={q("servis")} /> : null}
-        {show.jobs ? <Stat color="red" icon={<Siren />} label="Acil işler" value={k.acil} href={q("acil")} /> : null}
+        {show.jobs ? <Stat color="red" icon={<Siren />} label={`Acil işler · ${when} açılan`} value={k.acil} href={q("acil")} /> : null}
         {show.jobs ? <Stat color="aqua" icon={<CircleCheck />} label={`Tamamlanan işler · ${when} biten`} value={k.tamamlanan} href={q("tamamlanan")} /> : null}
       </div>
 
@@ -331,8 +331,8 @@ async function Operasyon({ u, grup: grupParam, liste, donem, bas, bit, yil, pers
 
       {can(u, "ceksenet.view", "ceksenet.manage") ? <ChequeDueCard /> : null}
       {can(u, "finance.allCash") ? <CardDueCard /> : null}
-      <div className="grid g2">
-        <Card title="Teknik servis ve bakım · 1 ay içinde" right={<Link className="btn sm" href="/periyodik-bakim">Tümü</Link>}>
+      {/* [2026-12-22] Bakım tablosu ve kasa özeti tam genişlikte (yarım sütunda tablo sıkışıp hizası bozuluyordu) */}
+      <Card title="Teknik servis ve bakım · 1 ay içinde" right={<Link className="btn sm" href="/periyodik-bakim">Tümü</Link>}>
           {reminders.length === 0 ? <Empty>Bir ay içinde bakımı gelen müşteri yok.</Empty> : (
             <Table head={["Tarih", "Ad Soyad", "Telefon", "İl", "İlçe", ...(groupCol ? ["Grup"] : []), "Açıklama", "Son işlem"]}>
               {reminders.map((r) => { const a = r.address ?? r.customer.addresses[0]; return <tr key={r.id}><td>{d(r.dueDate)}</td><td><Link href={`/musteriler/${r.customerId}`}>{r.customer.name}</Link></td><td>{showPhone(r.customer.phone)}</td><td>{a?.city ?? "—"}</td><td>{a?.district ?? "—"}</td>{groupCol ? <td>{r.customer.partner?.name ?? company}</td> : null}<td className="small">{r.note ?? ""}</td><td>{r.customer.workOrders[0]?.service.name ?? "—"}</td></tr>; })}
@@ -350,7 +350,6 @@ async function Operasyon({ u, grup: grupParam, liste, donem, bas, bit, yil, pers
             <div key={m.id} className="small">{m.product.name} · {n(m.quantity) >= 0 ? "Giriş" : "Çıkış"} · {m.warehouse.name} · {dt(m.createdAt)} · <b>{qty(m.quantity)}</b></div>
           ))}
         </Card>
-      </div>
       <TodayTasks u={u} />
     </>
   );
