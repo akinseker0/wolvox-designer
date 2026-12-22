@@ -235,6 +235,7 @@ EOF
 chmod 644 /etc/cron.d/sonka
 
 adim "Web sunucusu (nginx)"
+IPV6_DINLE=""; [ -s /proc/net/if_inet6 ] && IPV6_DINLE="  listen [::]:80;"
 if grep -qs 'managed by Certbot' /etc/nginx/sites-available/sonka; then
   echo "SSL'li nginx ayarı korunuyor"
 else
@@ -242,7 +243,7 @@ cat > /etc/nginx/sites-available/sonka <<EOF
 map \$http_upgrade \$sonka_baglanti { default upgrade; '' close; }
 server {
   listen 80;
-  listen [::]:80;
+$IPV6_DINLE
   server_name $ALAN;
   server_tokens off;
   client_max_body_size 1100m;   # yedek dosyası yükleme (en çok 1 GB)
