@@ -40,7 +40,7 @@ export default async function YeniIsEmri({ searchParams }: { searchParams: Promi
     c ? db.maintenanceContract.findMany({ where: { customerId: c.id, status: "AKTIF" }, orderBy: { contractNo: "asc" }, select: { id: true, contractNo: true, title: true } }) : [],
   ]);
   const defDevice = sp.cihaz ?? reminder?.deviceId ?? "";
-  const warrantyDevs = c ? c.devices.filter((dv) => inWarranty(dv.warrantyEnd)).map((dv) => dv.label) : [];
+  const warrantyDevs = c && FEATURES.cihazGaranti ? c.devices.filter((dv) => inWarranty(dv.warrantyEnd)).map((dv) => dv.label) : [];
   const defaultService = services.find((s) => s.id === sp.serviceId) ?? (reminder ? services.find((s) => s.maintenanceMonths) : undefined);
   const nakil = services.filter((s) => s.needsTargetAddress).map((s) => s.id);
   // Müşteri seçilirken satıştan, bakımdan, sözleşmeden gelen bilgiler kaybolmasın
@@ -105,13 +105,13 @@ export default async function YeniIsEmri({ searchParams }: { searchParams: Promi
             <F label="Cihaz">
               <select name="customerDeviceId" defaultValue={defDevice}>
                 <option value="">{c.devices.length ? "Seçin" : "Müşteride kayıtlı cihaz yok"}</option>
-                {c.devices.filter((dv) => dv.active || dv.id === defDevice).map((dv) => <option key={dv.id} value={dv.id}>{dv.label}{dv.serialNo ? ` · ${dv.serialNo}` : ""}{inWarranty(dv.warrantyEnd) ? " · garantili" : ""}</option>)}
+                {c.devices.filter((dv) => dv.active || dv.id === defDevice).map((dv) => <option key={dv.id} value={dv.id}>{dv.label}{dv.serialNo ? ` · ${dv.serialNo}` : ""}{FEATURES.cihazGaranti && inWarranty(dv.warrantyEnd) ? " · garantili" : ""}</option>)}
               </select>
             </F>
             <F label="Açıklama" wide><textarea name="description" placeholder="Arıza, istek, randevu notu" defaultValue={reminder?.note ?? ""} /></F>
           </div>
           <details style={{ marginTop: 8 }} open={moreOpen}>
-            <summary className="small">Diğer bilgiler (talep türü, randevu saati, garanti, satıcı)</summary>
+            <summary className="small">Diğer bilgiler (talep türü, randevu saati{FEATURES.cihazGaranti ? ", garanti" : ""}, satıcı)</summary>
             <div className="form-grid">
               <F label="Satıcı (iş başına prim alacak kişi)">
                 <select name="sellerId" defaultValue={sel.some((s) => s.id === u.id) ? u.id : "NONE"}>

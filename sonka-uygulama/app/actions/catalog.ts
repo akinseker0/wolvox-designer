@@ -49,19 +49,8 @@ async function productData(fd: FormData) {
   if ((minQty ?? 0) < 0 || (maxQty ?? 0) < 0) throw new UserError("Min / max eksi olamaz");
   if (minQty != null && maxQty != null && maxQty < minQty) throw new UserError("Maksimum stok, minimumdan küçük olamaz");
   const trackMode = TRACK_MODE[str(fd, "trackMode")] ? str(fd, "trackMode") : null;
-  // [MÜŞTERİ 2026-12-22] Garanti: yalnız stok kartı formundan gelirse (warrantyForm) yazılır; işaretliyse süre zorunlu (ay ya da yıl, en çok 20 yıl)
-  let warrantyData: { warranty: boolean; warrantyMonths: number | null } | null = null;
-  if (fd.has("warrantyForm")) {
-    const on = str(fd, "warranty") === "1";
-    let months: number | null = null;
-    if (on) {
-      const amount = optNum(fd, "warrantyAmount");
-      if (amount == null || !Number.isInteger(amount) || amount < 1) throw new UserError("Garantili işaretliyse garanti süresini tam sayı olarak yazın");
-      months = str(fd, "warrantyUnit") === "ay" ? amount : amount * 12;
-      if (months > 240) throw new UserError("Garanti süresi en çok 20 yıl olabilir");
-    }
-    warrantyData = { warranty: on, warrantyMonths: months };
-  }
+  // Garanti yalnız yeni ürün formundan gelirse (warrantyForm) yazılır; açık kartta kendi küçük formu var (saveProductWarranty)
+  const warrantyData = fd.has("warrantyForm") ? readWarranty(fd) : null;
   return {
     ...(warrantyData ?? {}),
     kind, description: optStr(fd, "description")?.slice(0, 2000) ?? null, model: optStr(fd, "model")?.slice(0, 50) ?? null,
@@ -74,6 +63,30 @@ async function productData(fd: FormData) {
     ...(fd.has("saleDiscountPct") ? { saleDiscountPct: ((d) => (d == null ? null : Math.max(0, Math.min(100, d))))(optNum(fd, "saleDiscountPct")) } : {}), pricesIncludeVat: str(fd, "pricesIncludeVat") !== "0",
     vatExemptionCode, withholdingCode, salesBonus: optNum(fd, "salesBonus"),
   };
+}
+
+/** [MÜŞTERİ 2026-12-22] Garantili ürün + süre (ay ya da yıl; tarih yok). İşaretliyse süre zorunlu, en çok 20 yıl. */
+function readWarranty(fd: FormData): { warranty: boolean; warrantyMonths: number | null } {
+  const on = str(fd, "warranty") === "1";
+  if (!on) return { warranty: false, warrantyMonths: null };
+  const amount = optNum(fd, "warrantyAmount");
+  if (amount == null || !Number.isInteger(amount) || amount < 1) throw new UserError("Garantili işaretliyse garanti süresini tam sayı olarak yazın");
+  const months = str(fd, "warrantyUnit") === "ay" ? amount : amount * 12;
+  if (months > 240) throw new UserError("Garanti süresi en çok 20 yıl olabilir");
+  return { warranty: true, warrantyMonths: months };
+}
+
+/** Stok kartının üstündeki "Garantili ürün" formu */
+export async function saveProductWarranty(fd: FormData) {
+  const me = await requirePerm("catalog.manage");
+  const id = str(fd, "id");
+  await attempt(async () => {
+    const data = readWarranty(fd);
+    const p = await db.product.update({ where: { id }, data, select: { name: true } });
+    await audit(me, "UPDATE", "Product", { entityId: id, label: `${p.name} · garanti ${data.warranty ? data.warrantyMonths + " ay" : "yok"}` });
+    return null;
+  });
+  return done(str(fd, "warranty") === "1" ? "Garanti kaydedildi" : "Garanti kaldırıldı");
 }
 
 async function uniqueGuard(code: string | null, barcode: string | null, id?: string) {

@@ -11,7 +11,7 @@ import { can, requirePerm, type CurrentUser } from "@/lib/auth";
 import { OPEN } from "@/lib/wo";
 import { audit, diff } from "@/lib/audit";
 import { attempt, done, fail, failKeep } from "@/lib/action";
-import { addMonths, bool, dayStart, normPhone, optNum, optStr, str, parseDate, num } from "@/lib/format";
+import { bool, normPhone, optNum, optStr, str, parseDate, num } from "@/lib/format";
 import { readAddress, readPlacePin } from "@/components/address";
 import { readDevice } from "@/lib/device";
 import { FEATURES } from "@/lib/features";
@@ -229,14 +229,8 @@ export async function addCustomerDevice(fd: FormData) {
   if (bool(fd, "autoSerial") || serialNo === "OTOMATIK") serialNo = generateDeviceSerial();
   if (!(await db.customer.count({ where: { id: customerId, deletedAt: null } }))) return fail("Müşteri bulunamadı");
   return attempt(async () => {
-    const product = await db.product.findFirst({ where: { name: label, deletedAt: null }, select: { id: true, warranty: true, warrantyMonths: true } });
-    const data = await readDevice(fd, customerId);
-    // [MÜŞTERİ 2026-12-22] Garantili ürünse ve formda garanti yazılmadıysa: kurulumdan (yoksa bugünden) stok kartındaki süre kadar
-    if (product?.warranty && product.warrantyMonths && !data.warrantyEnd) {
-      const start = data.warrantyStart ?? data.installedAt ?? data.commissionedAt ?? dayStart();
-      Object.assign(data, { warrantyStart: start, warrantyEnd: addMonths(start, product.warrantyMonths) });
-    }
-    const dev = await db.customerDevice.create({ data: { customerId, label, serialNo, productId: product?.id ?? null, ...data } });
+    const product = await db.product.findFirst({ where: { name: label, deletedAt: null }, select: { id: true } });
+    const dev = await db.customerDevice.create({ data: { customerId, label, serialNo, productId: product?.id ?? null, ...(await readDevice(fd, customerId)) } });
     await audit(me, "CREATE", "CustomerDevice", { entityId: dev.id, label, customerId });
     return done("Cihaz eklendi", fd.get("openCard") === "on" ? `/musteriler/cihaz/${dev.id}` : undefined);
   });

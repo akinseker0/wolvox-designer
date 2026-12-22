@@ -1,6 +1,7 @@
 // [WOLVOX] Atölye servisi: servis kabulü (SERVIS GELIS_*, MUSTERI_ARIZA, EK_PARCALAR, GARANTI_DURUMU), müşteriye teslim (TESLIM_*)
 // ve dış servis (SERVIS_DISSRV). İş emri sayfasının bir bölümü; kayıt yoksa kapalı gelir, saha işlerini kalabalıklaştırmaz.
 import Link from "next/link";
+import { FEATURES } from "@/lib/features";
 import { can, type CurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { d, dt, n, tl } from "@/lib/format";
@@ -41,13 +42,13 @@ export async function ServiceSection({ wo, u }: { wo: Wo; u: CurrentUser }) {
   const body = (
     <>
       <div className="grid g2">
-        <Card title={<>Servis kabulü {wo.underWarranty ? <Badge kind="DONE">Garantili</Badge> : null}</>}>
+        <Card title={<>Servis kabulü {FEATURES.cihazGaranti && wo.underWarranty ? <Badge kind="DONE">Garantili</Badge> : null}</>}>
           <div className="kv">
             <div>Geliş</div><div>{wo.receivedAt ? `${dt(wo.receivedAt)}${wo.receivedBy ? ` · teslim alan ${wo.receivedBy.name}` : ""}` : "—"}</div>
             <div>Getiren</div><div>{wo.receivedFrom ?? "—"}</div>
             <div>Müşterinin bildirdiği arıza</div><div style={{ whiteSpace: "pre-wrap" }}>{wo.faultText ?? "—"}</div>
             <div>Ek parçalar</div><div style={{ whiteSpace: "pre-wrap" }}>{wo.accessories ?? "—"}</div>
-            <div>Garanti</div><div>{wo.underWarranty ? "Garanti kapsamında" : "Garanti dışı"}</div>
+            {FEATURES.cihazGaranti ? <><div>Garanti</div><div>{wo.underWarranty ? "Garanti kapsamında" : "Garanti dışı"}</div></> : null}
           </div>
           {edit ? (
             <details style={{ marginTop: 8 }}><summary className="small">{wo.receivedAt ? "Kabul bilgilerini düzelt" : "Cihazın gelişini kaydet"}</summary>
@@ -58,7 +59,7 @@ export async function ServiceSection({ wo, u }: { wo: Wo; u: CurrentUser }) {
                 <label className="f">Getiren kişi<input name="receivedFrom" defaultValue={wo.receivedFrom ?? ""} placeholder="Müşterinin kendisi ya da getiren" /></label>
                 <label className="f wide">Müşterinin bildirdiği arıza<textarea name="faultText" defaultValue={wo.faultText ?? ""} /></label>
                 <label className="f wide">Ek parçalar (cihazla gelenler)<input name="accessories" defaultValue={wo.accessories ?? ""} placeholder="Örn. adaptör, hortum, kutu" /></label>
-                <label className="f wide"><span><input type="checkbox" name="underWarranty" defaultChecked={wo.underWarranty} /> Garanti kapsamında</span></label>
+                {FEATURES.cihazGaranti ? <label className="f wide"><span><input type="checkbox" name="underWarranty" defaultChecked={wo.underWarranty} /> Garanti kapsamında</span></label> : null}
                 <div className="wide"><Submit className="primary">Kaydet</Submit></div>
               </form>
             </details>

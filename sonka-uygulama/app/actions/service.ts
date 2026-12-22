@@ -4,6 +4,7 @@
 // Teslim: teslim anı, teslim alan kişi, teslim eden personel.
 // Dış servis: tedarikçi carisi, gidiş / dönüş tarihi ve evrak no, ücret (tedarikçiye alacak) ve müşteriye yansıtılacak ücret (iş emrine kalem).
 import type { Prisma } from "@prisma/client";
+import { FEATURES } from "@/lib/features";
 import { db } from "@/lib/db";
 import { requirePerm, type CurrentUser } from "@/lib/auth";
 import { audit } from "@/lib/audit";
@@ -52,7 +53,7 @@ export async function saveServiceIntake(fd: FormData) {
       receivedFrom: receivedAt ? optStr(fd, "receivedFrom") : null,
       faultText: optStr(fd, "faultText"),
       accessories: optStr(fd, "accessories"),
-      underWarranty: bool(fd, "underWarranty"),
+      underWarranty: FEATURES.cihazGaranti ? bool(fd, "underWarranty") : undefined,
     };
     if (wo.deliveredAt && receivedAt && receivedAt > wo.deliveredAt) throw new UserError("Geliş tarihi teslim tarihinden sonra olamaz");
     await db.$transaction(async (tx) => {

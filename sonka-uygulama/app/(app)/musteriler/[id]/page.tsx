@@ -383,7 +383,7 @@ export default async function MusteriKarti({ params, searchParams }: { params: P
 
       <Card title="Cihazlar" id="cihazlar">
         {c.devices.length === 0 ? <Empty>Cihaz yok</Empty> : (
-          <Table head={["Cihaz", "Marka / model", "Seri no", "Kurulum", "Garanti", "Sonraki filtre", ""]}>
+          <Table head={["Cihaz", "Marka / model", "Seri no", "Kurulum", ...(FEATURES.cihazGaranti ? ["Garanti"] : []), "Sonraki filtre", ""]}>
             {c.devices.map((dv) => {
               const wd = warrantyDays(dv.warrantyEnd);
               const nx = dv.components.filter((k) => k.active && k.nextDueAt).sort((a, b) => +a.nextDueAt! - +b.nextDueAt!)[0];
@@ -393,7 +393,7 @@ export default async function MusteriKarti({ params, searchParams }: { params: P
                   <td>{[dv.brand, dv.model].filter(Boolean).join(" ") || "—"}</td>
                   <td>{dv.serialNo ?? "—"}</td>
                   <td>{d(dv.installedAt)}{dv.saleId ? <span className="small muted"> · satıştan</span> : null}</td>
-                  <td>{wd == null ? "—" : <Badge kind={wd >= 0 ? "COMPLETED" : undefined}>{wd >= 0 ? `${wd} gün` : "bitti"}</Badge>}</td>
+                  {FEATURES.cihazGaranti ? <td>{wd == null ? "—" : <Badge kind={wd >= 0 ? "COMPLETED" : undefined}>{wd >= 0 ? `${wd} gün` : "bitti"}</Badge>}</td> : null}
                   <td>{nx ? `${d(nx.nextDueAt)} · ${nx.name}` : "—"}</td>
                   <td><Link className="btn sm" href={`/musteriler/cihaz/${dv.id}`}>Kart</Link></td>
                 </tr>
@@ -410,7 +410,7 @@ export default async function MusteriKarti({ params, searchParams }: { params: P
             <label className="f">Model<input name="model" /></label>
             <label className="f">Seri numarası<input name="serialNo" /></label>
             <label className="f">Kurulum tarihi<input type="date" name="installedAt" /></label>
-            <label className="f">Garanti süresi (ay)<input type="number" name="warrantyMonths" list="dl-garanti" min={1} max={240} placeholder="Kurulumdan itibaren" /><datalist id="dl-garanti"><option value="12">1 yıl</option><option value="24">2 yıl</option><option value="36">3 yıl</option></datalist></label>
+            {FEATURES.cihazGaranti ? <label className="f">Garanti süresi (ay)<input type="number" name="warrantyMonths" list="dl-garanti" min={1} max={240} placeholder="Kurulumdan itibaren" /><datalist id="dl-garanti"><option value="12">1 yıl</option><option value="24">2 yıl</option><option value="36">3 yıl</option></datalist></label> : null}
             <label className="f">Adres<select name="addressId" defaultValue={c.addresses[0]?.id ?? ""}><option value="">Belirtilmedi</option>{c.addresses.map((a) => <option key={a.id} value={a.id}>{a.isPrimary ? "Ana adres" : a.label ?? "Adres"}</option>)}</select></label>
             <div className="wide inline">
               <label className="chk"><input type="checkbox" name="autoSerial" /> Seri no otomatik üret</label>

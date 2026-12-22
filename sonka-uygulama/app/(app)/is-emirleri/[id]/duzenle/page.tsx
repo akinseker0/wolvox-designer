@@ -79,7 +79,7 @@ export default async function IsEmriDuzenle({ params, searchParams }: { params: 
           </details>
         ) : null}
         <div className="form-grid">
-          <F label="Cihaz"><select name="customerDeviceId" defaultValue={wo.customerDeviceId ?? ""}><option value="">{c.devices.length ? "Seçin" : "Müşteride kayıtlı cihaz yok"}</option>{c.devices.filter((dv) => dv.active || dv.id === wo.customerDeviceId).map((dv) => <option key={dv.id} value={dv.id}>{dv.label}{dv.serialNo ? ` · ${dv.serialNo}` : ""}{inWarranty(dv.warrantyEnd) ? " · garantili" : ""}</option>)}</select></F>
+          <F label="Cihaz"><select name="customerDeviceId" defaultValue={wo.customerDeviceId ?? ""}><option value="">{c.devices.length ? "Seçin" : "Müşteride kayıtlı cihaz yok"}</option>{c.devices.filter((dv) => dv.active || dv.id === wo.customerDeviceId).map((dv) => <option key={dv.id} value={dv.id}>{dv.label}{dv.serialNo ? ` · ${dv.serialNo}` : ""}{FEATURES.cihazGaranti && inWarranty(dv.warrantyEnd) ? " · garantili" : ""}</option>)}</select></F>
           <F label="Hizmet"><select name="serviceId" defaultValue={wo.serviceId}>{services.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></F>
           <F label="Teknisyen">
             {closed || !can(u, "workorders.assign") ? <input disabled value={techs.find((t) => t.id === wo.technicianId)?.name ?? "Atanmamış (merkez)"} /> : (

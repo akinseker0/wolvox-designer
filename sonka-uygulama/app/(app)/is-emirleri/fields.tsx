@@ -1,5 +1,6 @@
 // [MÜŞTERİ 10b.4-7] Yeni / düzenle formunda talep türü, öncelik, saatli randevu, bakım sözleşmesi, garanti.
 import { F } from "@/components/ui";
+import { FEATURES } from "@/lib/features";
 import { hhmm, isoDate, localInput } from "@/lib/format";
 import { REQUEST_TYPE } from "@/lib/service-core";
 
@@ -22,7 +23,7 @@ export function ServiceFields({ wo, contracts, defType, defContract, warrantyHin
           </select>
         </F>
       ) : null}
-      <label className="chk wide"><input type="hidden" name="warrantyField" value="1" /><input type="checkbox" name="underWarranty" defaultChecked={wo ? wo.underWarranty : false} /> Garanti kapsamında{warrantyHint ? <span className="small muted"> · {warrantyHint}</span> : <span className="small muted"> · cihaz seçilirse ve garantisi sürüyorsa kendiliğinden işaretlenir</span>}</label>
+      {FEATURES.cihazGaranti ? <label className="chk wide"><input type="hidden" name="warrantyField" value="1" /><input type="checkbox" name="underWarranty" defaultChecked={wo ? wo.underWarranty : false} /> Garanti kapsamında{warrantyHint ? <span className="small muted"> · {warrantyHint}</span> : <span className="small muted"> · cihaz seçilirse ve garantisi sürüyorsa kendiliğinden işaretlenir</span>}</label> : null}
     </div>
   );
 }

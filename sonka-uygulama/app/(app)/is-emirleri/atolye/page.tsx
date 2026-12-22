@@ -1,5 +1,6 @@
 // [WOLVOX] Atölye servisi listesi: serviste bekleyen cihazlar, dış serviste olanlar, teslim edilenler (SERVIS / SERVIS_DISSRV).
 import Link from "next/link";
+import { FEATURES } from "@/lib/features";
 import type { Prisma } from "@prisma/client";
 import { requirePerm } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -57,7 +58,7 @@ export default async function Atolye({ searchParams }: { searchParams: Promise<S
       <Table head={tab === "teslim" ? ["İş", "Müşteri", "Cihaz", "Geliş", "Teslim", "Teslim alan", "Tutar"] : ["İş", "Müşteri", "Cihaz", "Arıza", "Geliş", "Bekleyen gün", "Teknisyen"]}>
         {rows.map((w) => (
           <tr key={w.id}>
-            <td><Link href={`/is-emirleri/${w.id}`}>#{w.orderNo}</Link> <WoBadge status={w.status} />{w.underWarranty ? <> <Badge kind="DONE">Garantili</Badge></> : null}{w.externals.length ? <> <Badge kind="POSTPONED">Dış serviste</Badge></> : null}</td>
+            <td><Link href={`/is-emirleri/${w.id}`}>#{w.orderNo}</Link> <WoBadge status={w.status} />{FEATURES.cihazGaranti && w.underWarranty ? <> <Badge kind="DONE">Garantili</Badge></> : null}{w.externals.length ? <> <Badge kind="POSTPONED">Dış serviste</Badge></> : null}</td>
             <td>{w.customer.name}</td>
             <td className="small">{w.customerDevice ? `${w.customerDevice.label}${w.customerDevice.serialNo ? " · " + w.customerDevice.serialNo : ""}` : w.service.name}</td>
             {tab === "teslim" ? (

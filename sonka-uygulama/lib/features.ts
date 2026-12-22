@@ -11,6 +11,10 @@ export const FEATURES = {
   /** Banka ve sanal POS bağlantıları (2026-12-17 revizesi): online tahsilat (Ödeal, PayTR, iyzico), ödeme linki,
    *  portalda "Kartla öde", Ödeal POS e-Fatura. Kapalıyken banka hareketleri ve dekontlar elle girilir (kasa / banka fişi, ekstre aktarımı). */
   sanalPos: false,
+  /** Cihaz ve iş emrinde garanti (2026-12-22 revizesi): cihaz kartındaki garanti başlangıç / bitiş, iş emrinde "Garanti kapsamında",
+   *  kalem garantisi, "Garantide" rozetleri, servis formundaki garanti satırı. Kapalıyken garanti yalnız stok kartında (Garantili ürün + süre).
+   *  Kayıtlı değerler yerinde kalır, formlar onları silmez. */
+  cihazGaranti: false,
 } as const;
 
 export type Feature = keyof typeof FEATURES;

@@ -1,4 +1,5 @@
 import "server-only";
+import { FEATURES } from "./features";
 // [2026-12-21] Servis fişi XML'inin verisi (iş emrinden) ve servis fişinde kullanılan tasarım. Saf kısım lib/serviceDoc.ts'te.
 import { db } from "./db";
 import { n, isoDate, showPhone } from "./format";
@@ -64,14 +65,14 @@ export async function serviceXmlFor(id: string): Promise<{ xml: string; no: stri
       adres: addr ? addressLine(addr as never) : "", ilce: addr?.district ?? "", il: addr?.city ?? "",
       vergiDairesi: wo.customer.taxOffice ?? "", vergiNo: wo.customer.taxNumber ?? wo.customer.nationalId ?? "",
     },
-    cihaz: dev ? { urunAdi: dev.label, marka: dev.brand ?? "", model: dev.model ?? "", seriNo: dev.serialNo ?? "", garantiBitis: day(dev.warrantyEnd) } : null,
+    cihaz: dev ? { urunAdi: dev.label, marka: dev.brand ?? "", model: dev.model ?? "", seriNo: dev.serialNo ?? "", garantiBitis: FEATURES.cihazGaranti ? day(dev.warrantyEnd) : "" } : null,
     teknisyen: wo.technician?.name ?? "",
     musteriGrubu: wo.partner?.name ?? "",
     randevu: { baslangic: stamp(wo.appointmentAt), bitis: stamp(wo.appointmentEnd) },
     calisma: { baslama: stamp(wo.startedAt), bitis: stamp(wo.doneAt) },
     gelis: { tarih: day(wo.receivedAt), getiren: wo.receivedFrom ?? "", personel: wo.receivedBy?.name ?? "" },
     teslim: { tarih: day(wo.deliveredAt), teslimAlan: wo.deliveredTo ?? "", personel: wo.deliveredBy?.name ?? "" },
-    garanti: wo.underWarranty,
+    garanti: FEATURES.cihazGaranti && wo.underWarranty,
     musteriAriza: wo.faultText ?? "",
     tespit: wo.diagnosis ?? "",
     ekParcalar: wo.accessories ?? "",
@@ -81,7 +82,7 @@ export async function serviceXmlFor(id: string): Promise<{ xml: string; no: stri
       const k = i.costType ?? (i.kind === "PRODUCT" ? "PARCA" : "DIGER");
       return {
         ad: i.name, turKod: k, tur: COST_TYPE[k] ?? k, miktar: n(i.quantity), birimFiyat: n(i.unitPrice), tutar: Math.round(n(i.unitPrice) * n(i.quantity) * 100) / 100,
-        garanti: i.warranty, seriNolar: (i.serials ?? "").split(/[\n,;]+/).map((x) => x.trim()).filter(Boolean),
+        garanti: FEATURES.cihazGaranti && i.warranty, seriNolar: (i.serials ?? "").split(/[\n,;]+/).map((x) => x.trim()).filter(Boolean),
       };
     }),
     toplamlar: { parca: sub.PARCA, iscilik: sub.ISCILIK, ulasim: sub.ULASIM, diger: sub.DIGER, genel: total, tahsil: paid, kalan: Math.round((total - paid) * 100) / 100, yaziIle: tutarYaziyla(total) },

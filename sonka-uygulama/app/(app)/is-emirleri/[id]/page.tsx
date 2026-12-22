@@ -118,8 +118,8 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
       <Table head={["Ürün / Hizmet", "Tür", "Birim fiyat", "Miktar", "Toplam", ""]} foot={<>{(["PARCA", "ISCILIK", "ULASIM", "DIGER"] as const).filter((k) => sub[k]).map((k) => <span key={k} className="small muted">{COST_TYPE[k]}: {tl(sub[k])} · </span>)}Genel toplam: <b>{tl(total)}</b></>}>
         {wo.items.map((i) => (
           <tr key={i.id}>
-            <td>{i.name}{i.fromSale ? <span className="small muted"> · satıştan</span> : null}{i.serials ? <span className="small muted"> · No: {i.serials.split(/[\n,;]+/).map((x) => x.trim()).filter(Boolean).join(", ")}</span> : null}{i.warranty ? <> <Badge kind="COMPLETED">Garantili{i.listPrice ? ` · liste ${tl(i.listPrice)}` : ""}</Badge></> : null}
-              {itemsEditable && !i.fromSale ? <form action={setItemWarranty} style={{ display: "inline" }}><input type="hidden" name="id" value={i.id} /><input type="hidden" name="on" value={i.warranty ? "0" : "1"} /> <Submit className="sm">{i.warranty ? "Garantiyi kaldır" : "Garantili (ücretsiz)"}</Submit></form> : null}
+            <td>{i.name}{i.fromSale ? <span className="small muted"> · satıştan</span> : null}{i.serials ? <span className="small muted"> · No: {i.serials.split(/[\n,;]+/).map((x) => x.trim()).filter(Boolean).join(", ")}</span> : null}{FEATURES.cihazGaranti && i.warranty ? <> <Badge kind="COMPLETED">Garantili{i.listPrice ? ` · liste ${tl(i.listPrice)}` : ""}</Badge></> : null}
+              {FEATURES.cihazGaranti && itemsEditable && !i.fromSale ? <form action={setItemWarranty} style={{ display: "inline" }}><input type="hidden" name="id" value={i.id} /><input type="hidden" name="on" value={i.warranty ? "0" : "1"} /> <Submit className="sm">{i.warranty ? "Garantiyi kaldır" : "Garantili (ücretsiz)"}</Submit></form> : null}
             </td>
             <td>{COST_TYPE[i.costType ?? (i.kind === "PRODUCT" ? "PARCA" : "DIGER")]}</td>
             {itemsEditable && !i.fromSale ? (
@@ -206,7 +206,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
             {target ? <><div>Yeni montaj adresi</div><div><Badge kind="CANCELLED">Nakil</Badge> {addressLine(target)} · <a target="_blank" rel="noreferrer" href={target.lat && target.lng ? `https://www.google.com/maps/dir/?api=1&destination=${target.lat},${target.lng}` : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addressLine(target))}`}>Yeni adrese yol tarifi</a></div></> : null}
             <div>İş</div><div>{REQUEST_TYPE[wo.requestType] ?? wo.requestType} · {wo.description ?? "açıklama yok"}{wo.faultText ? <div className="small muted">Arıza: {wo.faultText}</div> : null}</div>
             <div>Planlanan</div><div>{d(wo.scheduledAt)}{wo.appointmentAt ? ` · randevu ${hm(wo.appointmentAt)}${wo.appointmentEnd ? `–${hm(wo.appointmentEnd)}` : ""}` : ""} · <b>{tl(total)}</b>{closed ? <span className="small muted"> · kalan {tl(remaining)}</span> : null}</div>
-            <div>Cihaz</div><div>{dev ? <>{can(u, "customers.view") ? <Link href={`/musteriler/cihaz/${dev.id}`}>{dev.label}</Link> : dev.label}{[dev.brand, dev.model].filter(Boolean).length ? ` · ${[dev.brand, dev.model].filter(Boolean).join(" ")}` : ""}{dev.serialNo ? ` · ${dev.serialNo}` : ""}{wDays != null ? <> <Badge kind={wDays >= 0 ? "COMPLETED" : undefined}>{wDays >= 0 ? `Garantide · ${wDays} gün` : `Garanti bitti · ${d(dev.warrantyEnd)}`}</Badge></> : null}</> : "—"}</div>
+            <div>Cihaz</div><div>{dev ? <>{can(u, "customers.view") ? <Link href={`/musteriler/cihaz/${dev.id}`}>{dev.label}</Link> : dev.label}{[dev.brand, dev.model].filter(Boolean).length ? ` · ${[dev.brand, dev.model].filter(Boolean).join(" ")}` : ""}{dev.serialNo ? ` · ${dev.serialNo}` : ""}{FEATURES.cihazGaranti && wDays != null ? <> <Badge kind={wDays >= 0 ? "COMPLETED" : undefined}>{wDays >= 0 ? `Garantide · ${wDays} gün` : `Garanti bitti · ${d(dev.warrantyEnd)}`}</Badge></> : null}</> : "—"}</div>
           </div>
           <div className="actions" style={{ marginTop: 10 }}>
             <a className="btn" target="_blank" rel="noreferrer" href={mapUrl}>{addr?.lat ? "Yol tarifi" : "Haritada aç"}</a>
@@ -361,7 +361,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
         <div style={{ marginTop: 12 }}>
           <Card title="İş detayları">
             <div className="kv">
-              <div>Talep türü</div><div>{REQUEST_TYPE[wo.requestType] ?? wo.requestType}{isAcil(wo.priority) ? <> · <Badge kind="CANCELLED">Acil</Badge></> : null}{wo.underWarranty ? <> <Badge kind="COMPLETED">Garanti kapsamında</Badge></> : null}</div>
+              <div>Talep türü</div><div>{REQUEST_TYPE[wo.requestType] ?? wo.requestType}{isAcil(wo.priority) ? <> · <Badge kind="CANCELLED">Acil</Badge></> : null}{FEATURES.cihazGaranti && wo.underWarranty ? <> <Badge kind="COMPLETED">Garanti kapsamında</Badge></> : null}</div>
               <div>İş açıklaması</div><div>{wo.description ?? "—"}</div>
               {wo.faultText ? <><div>Bildirilen arıza</div><div>{wo.faultText}</div></> : null}
               {wo.maintenanceContract ? <><div>Bakım sözleşmesi</div><div>{can(u, "maintenance.manage") ? <Link href={`/periyodik-bakim/sozlesmeler/${wo.maintenanceContract.id}`}>{wo.maintenanceContract.contractNo}</Link> : wo.maintenanceContract.contractNo}{wo.maintenanceContract.title ? ` · ${wo.maintenanceContract.title}` : ""}{Number(wo.maintenanceContract.amount) > 0 ? <div className="small muted">Sözleşme bedeli cariye sözleşmeden yazılır; sözleşmeye dahil bakım için bu işe ayrıca ücret girmeyin, yalnız sözleşme dışı parça / işçiliği ekleyin.</div> : null}</div></> : null}

@@ -6,7 +6,8 @@ import { dt, monthsText, n, parseDate, qty, tl, parseDateEnd } from "@/lib/forma
 import { moveKindLabel, moveSources, stockRefs } from "@/lib/stockView";
 import { PageHead, Card, Table, Empty, SubTabs, CATALOG_TABS } from "@/components/ui";
 import { Submit } from "@/components/client";
-import { deleteProduct, removeProductImage, uploadProductImage } from "@/app/actions/catalog";
+import { deleteProduct, removeProductImage, saveProductWarranty, uploadProductImage } from "@/app/actions/catalog";
+import { WarrantyField } from "./warranty-field";
 import { deleteMovement, saveLocation } from "@/app/actions/stock";
 import { PRODUCT_KIND, reservedMap, serialBalances } from "@/lib/stockExtra";
 import { ProductForm } from "./product-form";
@@ -107,11 +108,17 @@ export default async function Urunler({ searchParams }: { searchParams: Promise<
                 <div className="small" style={{ marginBottom: 6 }}>
                   {PRODUCT_KIND[sel.kind]}{unit2 && sel.unit2Factor ? <> · 1 {unit2.name} = {qty(sel.unit2Factor)} {sel.unit?.name ?? ""}</> : null}
                   {sel.minQty != null && (bal.get(sel.id) ?? 0) < n(sel.minQty) ? <b style={{ color: "var(--bad)" }}> · Kritik: minimum {qty(sel.minQty)}</b> : null}
-                  {sel.warranty ? <> · <b>Garantili{sel.warrantyMonths ? ` · ${monthsText(sel.warrantyMonths)}` : ""}</b></> : null}
                   {" · "}<Link href={`/stok/fiyat-gecmisi?u=${sel.id}`}>Fiyat geçmişi</Link>
                   {sel.trackMode ? <> · <Link href={`/stok/seri?urun=${sel.id}`}>Seri / lot</Link></> : null}
                   {can(u, "stock.manage") ? <> · <Link href={`/stok/rezervasyon?urun=${sel.id}`}>Stok ayır</Link></> : null}
                 </div>
+                {/* [MÜŞTERİ 2026-12-22] Garantili ürün ve garanti süresi kartın üstünde, kendi Kaydet düğmesiyle */}
+                {can(u, "catalog.manage") ? (
+                  <form action={saveProductWarranty} className="warranty-card" key={`${sel.id}-${sel.warranty}-${sel.warrantyMonths}`}>
+                    <input type="hidden" name="id" value={sel.id} />
+                    <WarrantyField defaultOn={sel.warranty} defaultMonths={sel.warrantyMonths} save={<Submit className="sm primary">Kaydet</Submit>} />
+                  </form>
+                ) : sel.warranty ? <p className="small"><b>Garantili ürün{sel.warrantyMonths ? ` · ${monthsText(sel.warrantyMonths)}` : ""}</b></p> : null}
                 {/* [MÜŞTERİ 2026-12-21] Ürün resmi kalır (teklifte de görünür); teknik doküman bölümü kapalı */}
                 <div className="row-between" style={{ marginBottom: 8, gap: 8, flexWrap: "wrap" }}>
                   {sel.imageUrl ? <img src={sel.imageUrl} alt={`${sel.name} resmi`} style={{ maxHeight: 90, borderRadius: 6 }} /> : <span className="muted small">Ürün resmi yok</span>}
