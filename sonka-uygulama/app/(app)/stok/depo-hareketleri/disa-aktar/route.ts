@@ -16,6 +16,6 @@ export async function GET(req: Request) {
   if (!depo) return NextResponse.json({ error: "Depo seçin" }, { status: 400 });
   const rows = await db.stockMovement.findMany({ where: depoWhere({ ...sp, depo: depo.id }), orderBy: { createdAt: "desc" }, take: 20000, include: { product: { select: { name: true, code: true, unit: { select: { name: true } } } }, user: { select: { name: true } } } });
   const src = await moveSources(rows);
-  return sheetResponse("depo-hareketleri.csv", ["Depo", "Tarih", "İşlem", "Belge", "Stok kodu", "Stok adı", "Giren", "Çıkan", "Birim", "Açıklama", "Yapan"],
+  return sheetResponse("depo-hareketleri.csv", ["Depo", "Tarih", "İşlem", "Belge", "Stok kodu", "Ürün adı", "Giren", "Çıkan", "Birim", "Açıklama", "Yapan"],
     rows.map((m) => { const q = Number(m.quantity); return [depo.name, dtText(m.createdAt), moveKindLabel(m), src(m)?.label ?? (m.manual ? "Elle" : ""), m.product.code, m.product.name, q > 0 ? n(q) : null, q < 0 ? n(-q) : null, m.product.unit?.name, m.note, m.user?.name]; }));
 }

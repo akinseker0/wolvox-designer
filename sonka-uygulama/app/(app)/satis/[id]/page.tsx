@@ -38,7 +38,7 @@ export default async function Satis({ params, searchParams }: { params: Promise<
       {sp.ok === "Satış tamamlandı" ? <ClearCart /> : null}
       <PageHead title={`Satış #${s.saleNo}`} sub={<>{s.customer ? <Link href={`/musteriler/${s.customer.id}`}>{s.customer.name}</Link> : "Perakende müşteri"} · {s.createdAt.toLocaleString("tr-TR")} · Satıcı: {s.seller.name}{s.cancelledAt ? <> · <span className="badge b-CANCELLED">İptal edildi</span></> : null}</>}>
         <a className="btn" href={`/satis-fis/${s.id}`} target="_blank" rel="noreferrer">Fiş yazdır</a>
-        {wo ? <Link className="btn" href={`/is-emirleri/${wo.id}`}>Montaj işi #{wo.orderNo}</Link> : null}
+        {wo ? <Link className="btn" href={`/is-emirleri/${wo.id}`}>Montaj servisi #{wo.orderNo}</Link> : null}
         <Link className="btn primary" href="/satis/yeni">Satış yap</Link>
       </PageHead>
       {s.cancelledAt ? <div className="flash err">İptal: {s.cancelReason} ({s.cancelledAt.toLocaleString("tr-TR")}). Ürünler depoya döndü, alınan para iade kaydıyla düşüldü.</div> : null}
@@ -60,13 +60,13 @@ export default async function Satis({ params, searchParams }: { params: Promise<
             {devices ? <p className="small muted">{devices} cihaz müşteri kartına eklendi.</p> : null}
           </Card>
           {!s.cancelledAt && s.customer && !wo && can(me, "workorders.create") ? (
-            <Card title="Montaj iş emri aç">
+            <Card title="Montaj servis aç">
               <form action={openInstallWorkOrder} className="form-grid">
                 <input type="hidden" name="id" value={s.id} />
                 <label className="f">Hizmet<select name="serviceId" defaultValue={montaj?.id}>{services.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
-                <label className="f">Teknisyen<select name="technicianId" defaultValue=""><option value="">Merkez (atanmadı)</option>{techs.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
+                <label className="f">Personel<select name="technicianId" defaultValue=""><option value="">Atanmamış</option>{techs.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
                 <label className="f">Planlanan tarih<input type="date" name="scheduledAt" /></label>
-                <div className="wide"><Submit>Montaj iş emri aç</Submit></div>
+                <div className="wide"><Submit>Montaj servis aç</Submit></div>
               </form>
             </Card>
           ) : null}
@@ -109,7 +109,7 @@ export default async function Satis({ params, searchParams }: { params: Promise<
           ) : null}
           {!s.cancelledAt && can(me, "sales.cancel") ? (
             <Card title="Satışı iptal et">
-              {wo ? <p className="small">Bu satışın montaj işi var; önce <Link href={`/is-emirleri/${wo.id}`}>#{wo.orderNo}</Link> iptal edilmeli.</p> : (
+              {wo ? <p className="small">Bu satışın montaj servisi var; önce <Link href={`/is-emirleri/${wo.id}`}>#{wo.orderNo}</Link> iptal edilmeli.</p> : (
                 <form action={cancelSale} className="form-grid">
                   <input type="hidden" name="id" value={s.id} />
                   <label className="f wide">İptal nedeni<input name="reason" required /></label>

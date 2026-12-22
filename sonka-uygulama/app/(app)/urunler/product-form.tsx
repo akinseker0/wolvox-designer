@@ -10,7 +10,7 @@ import { taxDefs } from "@/lib/taxCodes";
 import { fracText } from "@/lib/invoiceCalc";
 import { PRODUCT_KIND, TRACK_MODE } from "@/lib/stockExtra";
 
-/** Yeni stok kartı ve sağ paneldeki "Stok bilgileri" formu */
+/** Yeni ürün kartı ve sağ paneldeki "Stok bilgileri" formu */
 export async function ProductForm({ p, rate }: { p?: Product | null; rate: number | null }) {
   const defs = await taxDefs();
   const [units, cats, brands] = await Promise.all([
@@ -26,7 +26,7 @@ export async function ProductForm({ p, rate }: { p?: Product | null; rate: numbe
       <form action={p ? updateProduct : createProduct} className="grid g2">
         {p ? <input type="hidden" name="id" value={p.id} /> : null}
         {p ? null : <div style={{ gridColumn: "1 / -1" }}><WarrantyField defaultOn={false} defaultMonths={null} /></div>}
-        <label className="f">Stok adı<input name="name" required defaultValue={p?.name} /></label>
+        <label className="f">Ürün adı<input name="name" required defaultValue={p?.name} /></label>
         <label className="f">Kart türü<select name="kind" defaultValue={p?.kind ?? "TICARI"}>{Object.entries(PRODUCT_KIND).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
         <label className="f">Stok kodu<input name="code" defaultValue={p?.code ?? ""} /></label>
         <BarcodeField defaultValue={p?.barcode ?? ""} />

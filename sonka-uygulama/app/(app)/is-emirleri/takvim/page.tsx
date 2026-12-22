@@ -53,7 +53,7 @@ export default async function ServisTakvimi({ searchParams }: { searchParams: Pr
   const cellStyle = { border: "1px solid var(--line, #e3e7ee)", borderRadius: 6, padding: 6, minHeight: 90, verticalAlign: "top" as const };
   return (
     <>
-      <PageHead title="Servis takvimi" sub={`${MONTHS[m - 1]} ${y}: ${rows.length} iş. Gün, randevu varsa randevu saatine, yoksa planlanan tarihe göre.`}>
+      <PageHead title="Servis takvimi" sub={`${MONTHS[m - 1]} ${y}: ${rows.length} servis. Gün, randevu varsa randevu saatine, yoksa planlanan tarihe göre.`}>
         <Link className="btn" href={nav(prevAy)}>‹ {MONTHS[(m + 10) % 12]}</Link>
         <Link className="btn" href={nav(now.slice(0, 7))}>Bu ay</Link>
         <Link className="btn" href={nav(nextAy)}>{MONTHS[m % 12]} ›</Link>
@@ -75,7 +75,7 @@ export default async function ServisTakvimi({ searchParams }: { searchParams: Pr
                     const list0 = byDay.get(day) ?? [];
                     return (
                       <td key={j} style={{ ...cellStyle, ...(day === now ? { outline: "2px solid var(--accent, #3b82f6)" } : {}) }}>
-                        <div className="small"><b>{Number(day.slice(8))}</b>{list0.length ? <span className="muted"> · {list0.length} iş</span> : null}</div>
+                        <div className="small"><b>{Number(day.slice(8))}</b>{list0.length ? <span className="muted"> · {list0.length} servis</span> : null}</div>
                         <div style={{ maxHeight: 180, overflowY: "auto" }}>{list0.map((x) => (
                           <Link key={x.id} href={`/is-emirleri/${x.id}`} className="small" style={{ display: "block", textDecoration: "none", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }} title={`#${x.orderNo} · ${x.customer.name} · ${x.service.name} · ${x.technician?.name ?? "Merkez"} · ${WO_STATUS[x.status]}`}>
                             <span style={{ color: COLOR[x.status] }}>●</span> {x.appointmentAt ? `${hm(x.appointmentAt)}${x.appointmentEnd ? "–" + hm(x.appointmentEnd) : ""} ` : ""}{x.customer.name}
@@ -89,7 +89,7 @@ export default async function ServisTakvimi({ searchParams }: { searchParams: Pr
             </tbody>
           </table>
         </div>
-        <p className="small muted">Bir işe tıklayınca iş emri açılır. Liste sayfasındaki süzgeçler (atanan, hizmet, ilçe…) adres satırında verilirse takvime de uygulanır.</p>
+        <p className="small muted">Bir servise tıklayınca servis açılır. Liste sayfasındaki süzgeçler (atanan, hizmet, ilçe…) adres satırında verilirse takvime de uygulanır.</p>
       </Card>
     </>
   );

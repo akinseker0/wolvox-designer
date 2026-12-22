@@ -36,9 +36,9 @@ export function PartnerBulk({ services }: { services: string[] }) {
           </div>
           {bad ? <p className="small" style={{ color: "var(--bad)" }}>{bad} satırda hizmet adı tanınmadı. Hizmet adları: {services.join(", ")}</p> : null}
           <input type="hidden" name="rows" value={JSON.stringify(rows)} />
-          {bad ? <button className="primary" disabled>{rows.length} işi ekle</button> : <Submit className="primary">{rows.length} işi ekle</Submit>}
+          {bad ? <button className="primary" disabled>{rows.length} servisi ekle</button> : <Submit className="primary">{rows.length} servisi ekle</Submit>}
         </>
-      ) : <p className="small muted">Sütunlar: Ad soyad, Telefon, İl, İlçe, Adres, Hizmet, Tarih (gg.aa.yyyy, boşsa bugün), Açıklama. Telefon sizin bir müşterinizle eşleşirse iş o müşteriye açılır; eşleşmezse yeni müşteri açılır (ad, il ve ilçe gerekir). Bir satırda sorun varsa dosyanın hiçbiri kaydedilmez.</p>}
+      ) : <p className="small muted">Sütunlar: Ad soyad, Telefon, İl, İlçe, Adres, Hizmet, Tarih (gg.aa.yyyy, boşsa bugün), Açıklama. Telefon sizin bir müşterinizle eşleşirse servis o müşteriye açılır; eşleşmezse yeni müşteri açılır (ad, il ve ilçe gerekir). Bir satırda sorun varsa dosyanın hiçbiri kaydedilmez.</p>}
     </form>
   );
 }

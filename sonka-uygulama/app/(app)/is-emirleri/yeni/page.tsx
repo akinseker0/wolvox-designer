@@ -48,13 +48,13 @@ export default async function YeniIsEmri({ searchParams }: { searchParams: Promi
   const moreOpen = !!(reminder || sp.tur || sp.sozlesme || warrantyDevs.length);
   return (
     <>
-      <PageHead title="Yeni iş emri" sub="Müşterinin adını yazıp seçin, hizmeti seçip oluşturun. Teknisyen seçilmezse iş merkezde bekler; kalemleri teknisyen yerinde ekler.">
-        <Link className="btn" href="/is-emirleri/tum">İş emirleri</Link>
+      <PageHead title="Servis aç" sub="Müşterinin adını yazıp seçin, servis türünü seçip oluşturun. Personel seçilmezse servis atanmamış olarak bekler; kalemleri personel yerinde ekler.">
+        <Link className="btn" href="/is-emirleri/tum">Servisler</Link>
       </PageHead>
       <Card title="Müşteri *">
         {c ? (
           <div className="inline">
-            <b>{c.name}</b> <span className="muted">{showPhone(c.phone)} · {FEATURES.partner ? <>{c.partner?.name ?? "Kendi müşterimiz"} · </> : null}{c.workOrders.length} açık iş emri</span>
+            <b>{c.name}</b> <span className="muted">{showPhone(c.phone)} · {FEATURES.partner ? <>{c.partner?.name ?? "Kendi müşterimiz"} · </> : null}{c.workOrders.length} açık servis</span>
             <Link className="btn sm" href={`/is-emirleri/yeni?${new URLSearchParams(keep).toString()}`}>Değiştir</Link>
           </div>
         ) : (
@@ -89,13 +89,13 @@ export default async function YeniIsEmri({ searchParams }: { searchParams: Promi
           <div className="wo-addr-new" style={{ margin: "6px 0 12px" }}><AddressFields /></div>
 
           <div className="form-grid">
-            <F label="Hizmet *">
+            <F label="Servis türü *">
               <select name="serviceId" required defaultValue={defaultService?.id ?? ""}>
                 <option value="">Seçin</option>
                 {services.map((s) => <option key={s.id} value={s.id}>{s.name}{s.needsTargetAddress ? " (nakil / devir)" : ""}</option>)}
               </select>
             </F>
-            <F label="Teknisyen">
+            <F label="Personel">
               <select name="technicianId" defaultValue="" disabled={!can(u, "workorders.assign")}>
                 <option value="">Atanmamış (merkez)</option>
                 {techs.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
@@ -113,7 +113,7 @@ export default async function YeniIsEmri({ searchParams }: { searchParams: Promi
           <details style={{ marginTop: 8 }} open={moreOpen}>
             <summary className="small">Diğer bilgiler (talep türü, randevu saati{FEATURES.cihazGaranti ? ", garanti" : ""}, satıcı)</summary>
             <div className="form-grid">
-              <F label="Satıcı (iş başına prim alacak kişi)">
+              <F label="Satıcı (servis başına prim alacak kişi)">
                 <select name="sellerId" defaultValue={sel.some((s) => s.id === u.id) ? u.id : "NONE"}>
                   <option value="NONE">Yok</option>
                   {sel.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
@@ -135,7 +135,7 @@ export default async function YeniIsEmri({ searchParams }: { searchParams: Promi
               <AddressFields prefix="t_" />
             </details>
           ) : null}
-          <div style={{ marginTop: 14 }}><Submit className="primary">İş emri oluştur</Submit></div>
+          <div style={{ marginTop: 14 }}><Submit className="primary">Servis oluştur</Submit></div>
         </form>
       ) : null}
     </>

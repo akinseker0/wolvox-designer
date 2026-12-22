@@ -24,11 +24,11 @@ export const MAX_PHOTOS = 4; // varsayılan; Ayarlar'dan (woMaxPhotos) değişir
 export async function finishWork(me: CurrentUser, fd: FormData): Promise<{ orderNo: number }> {
   const id = str(fd, "id");
   const wo = await db.workOrder.findUnique({ where: { id }, include: { service: true, customer: true } });
-  if (!wo) throw new UserError("İş emri bulunamadı");
-  if (!canSee(me, wo)) throw new UserError("Bu iş emrini görme yetkiniz yok");
-  if (!OPEN.includes(wo.status)) throw new UserError("Bu iş zaten kapatılmış");
+  if (!wo) throw new UserError("Servis bulunamadı");
+  if (!canSee(me, wo)) throw new UserError("Bu servisi görme yetkiniz yok");
+  if (!OPEN.includes(wo.status)) throw new UserError("Bu servis zaten kapatılmış");
   // Başkasının işini kapatmak "İşi tamamla" yetkisidir: kapatan, alınan nakdi atanmış teknisyenin kasasına yazar
-  if (!isOwnOpen(me, wo) && !can(me, "workorders.complete")) throw new UserError("Bu işi bitirme yetkiniz yok");
+  if (!isOwnOpen(me, wo) && !can(me, "workorders.complete")) throw new UserError("Bu servisi bitirme yetkiniz yok");
   const total = n(wo.totalAmount);
   const paid = await woPaid(db, id);
   const woDue = Math.max(0, Math.round((total - paid) * 100) / 100);
@@ -39,7 +39,7 @@ export async function finishWork(me: CurrentUser, fd: FormData): Promise<{ order
   const cash = num(fd, "collectedAmount");
   if (cash < 0) throw new UserError("Tutar negatif olamaz");
   if (cash - due > 0.009) throw new UserError(`Alınan nakit, alınacak tutardan (${tl(due)}) fazla olamaz`);
-  // Nakit önce iş emrine, artanı satışa yazılır; satıştan kalan borç satışın açık bakiyesi olarak durur
+  // Nakit önce servise, artanı satışa yazılır; satıştan kalan borç satışın açık bakiyesi olarak durur
   const woCash = Math.min(cash, woDue);
   const saleCash = Math.round((cash - woCash) * 100) / 100;
   const rest = Math.round((woDue - woCash) * 100) / 100;
@@ -54,7 +54,7 @@ export async function finishWork(me: CurrentUser, fd: FormData): Promise<{ order
   }
   const files = fd.getAll("photo").filter((f): f is File => typeof f !== "string" && f.size > 0);
   const existing = await db.workOrderPhoto.count({ where: { workOrderId: id } });
-  if (existing + files.length < 1) throw new UserError("İşi bitirmek için en az 1 fotoğraf ekleyin");
+  if (existing + files.length < 1) throw new UserError("Servisi bitirmek için en az 1 fotoğraf ekleyin");
   const maxPhotos = Math.min(20, Math.max(1, Math.floor(Number(await getSetting<number>("woMaxPhotos", MAX_PHOTOS)) || MAX_PHOTOS)));
   if (existing + files.length > maxPhotos) throw new UserError(`En fazla ${maxPhotos} fotoğraf eklenebilir`);
   if (files.length) {
@@ -81,8 +81,8 @@ export async function finishWork(me: CurrentUser, fd: FormData): Promise<{ order
       await cashMove(tx, { cashboxId: cashboxId!, amount: woCash, method: "CASH", kind: "TAHSILAT", refType: "WorkOrder", refId: id, note: `#${wo.orderNo} tahsilat (nakit)`, userId: me.id });
     }
     if (saleCash > 0 && sale) {
-      await tx.payment.create({ data: { saleId: sale.id, amount: saleCash, method: "CASH", cashboxId, createdById: me.id, note: `Satış #${sale.saleNo} · iş #${wo.orderNo} montajında nakit`, createdAt: actionAt() } });
-      await cashMove(tx, { cashboxId: cashboxId!, amount: saleCash, method: "CASH", kind: "TAHSILAT", refType: "Sale", refId: sale.id, note: `Satış #${sale.saleNo} tahsilat (iş #${wo.orderNo})`, userId: me.id });
+      await tx.payment.create({ data: { saleId: sale.id, amount: saleCash, method: "CASH", cashboxId, createdById: me.id, note: `Satış #${sale.saleNo} · servis #${wo.orderNo} montajında nakit`, createdAt: actionAt() } });
+      await cashMove(tx, { cashboxId: cashboxId!, amount: saleCash, method: "CASH", kind: "TAHSILAT", refType: "Sale", refId: sale.id, note: `Satış #${sale.saleNo} tahsilat (servis #${wo.orderNo})`, userId: me.id });
       await syncCari(tx, "Sale", sale.id);
     }
     await tx.workOrder.update({
@@ -103,6 +103,6 @@ export async function finishWork(me: CurrentUser, fd: FormData): Promise<{ order
     if (sigRaw) await woEvent(tx, id, me.id, EVENT.SIGNED, signedName);
     await woEvent(tx, id, me.id, EVENT.DONE, parts.filter(Boolean).join(" · ") || null);
   });
-  await audit(me, "UPDATE", "WorkOrder", { entityId: id, label: `#${wo.orderNo} iş bitirildi`, customerId: wo.customerId, changes: [{ field: "status", label: "Durum", before: wo.status, after: "DONE" }, ...(cash > 0 ? [{ field: "cash", label: "Alınan nakit", before: null, after: tl(cash) }] : [])] });
+  await audit(me, "UPDATE", "WorkOrder", { entityId: id, label: `#${wo.orderNo} servis bitirildi`, customerId: wo.customerId, changes: [{ field: "status", label: "Durum", before: wo.status, after: "DONE" }, ...(cash > 0 ? [{ field: "cash", label: "Alınan nakit", before: null, after: tl(cash) }] : [])] });
   return { orderNo: wo.orderNo };
 }

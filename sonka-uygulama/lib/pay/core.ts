@@ -57,7 +57,7 @@ export async function linkScope(tx: Tx | typeof db, l: { customerId: string; wor
     select: { id: true, orderNo: true, totalAmount: true, doneAt: true, createdAt: true, service: { select: { name: true } }, payments: { where: { reversedAt: null, method: { not: "OPEN" } }, select: { amount: true } } },
   });
   const items: ScopeItem[] = wos.map((w) => ({
-    kind: "wo" as const, id: w.id, label: `${w.service?.name ?? "Servis"} (iş ${w.orderNo})`, date: w.doneAt ?? w.createdAt,
+    kind: "wo" as const, id: w.id, label: `${w.service?.name ?? "Servis"} (servis ${w.orderNo})`, date: w.doneAt ?? w.createdAt,
     remaining: r2(n(w.totalAmount) - w.payments.reduce((s, p) => s + n(p.amount), 0)),
   }));
   if (!l.workOrderId) {
@@ -76,7 +76,7 @@ export async function createLink(a: { customerId: string; workOrderId?: string |
   if (FEATURES.partner && customer.partnerId) throw new UserError("Partner müşterilerinde ödeme linki yok; kalanı partner tahsil eder");
   if (a.workOrderId) {
     const wo = await db.workOrder.findUnique({ where: { id: a.workOrderId }, select: { customerId: true, partnerId: true } });
-    if (!wo || wo.customerId !== a.customerId) throw new UserError("İş emri bulunamadı");
+    if (!wo || wo.customerId !== a.customerId) throw new UserError("Servis bulunamadı");
     if (FEATURES.partner && wo.partnerId) throw new UserError("Partner işlerinde ödeme linki yok");
   }
   const enabled = await enabledProviders();

@@ -1,6 +1,6 @@
 import { SubTabs } from "@/components/ui";
 
-const ITEMS: [string, string][] = [["/finans/bekleyenler", "Faturası kesilmeyenler"], ["/fatura/taslaklar", "Taslaklar"], ["/fatura/satislar", "Satış faturaları"], ["/fatura/giden", "Giden e-Faturalar"], ["/fatura/e-arsiv", "Giden e-Arşivler"], ["/fatura/gelen", "Gelen faturalar"], ["/fatura/diger", "Elle / Ödeal"], ["/fatura/yeni", "Satış faturası"], ["/fatura/alis", "Alış / masraf"], ["/fatura/kdv-raporu", "KDV raporu"]];
+const ITEMS: [string, string][] = [["/finans/bekleyenler", "Faturası kesilmeyenler"], ["/fatura/taslaklar", "Taslaklar"], ["/fatura/satislar", "Satış faturaları"], ["/fatura/giden", "Giden e-Faturalar"], ["/fatura/e-arsiv", "Giden e-Arşivler"], ["/fatura/gelen", "e-Fatura ile gelenler"], ["/fatura/diger", "Elle / Ödeal"], ["/fatura/yeni", "Satış faturası"], ["/fatura/alis", "Alış / masraf"], ["/fatura/kdv-raporu", "KDV raporu"]];
 export function FaturaNav({ active }: { active: string }) {
   return <SubTabs items={ITEMS} active={active} />;
 }

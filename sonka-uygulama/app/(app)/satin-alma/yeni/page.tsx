@@ -31,7 +31,7 @@ export default async function YeniSatinAlma({ searchParams }: { searchParams: Pr
   return (
     <>
       <PageHead title={prev ? `Sipariş ${prev.docNo} düzenle` : "Yeni satın alma siparişi"} sub="Tedarikçiden istenen ürünler. Kaydetmek stok ve cariyi değiştirmez; mal gelince alış faturası siparişten girilir.">
-        <Link className="btn" href={prev ? `/satin-alma/${prev.id}` : "/satin-alma"}>{prev ? "Siparişe dön" : "Siparişler"}</Link>
+        <Link className="btn" href={prev ? `/satin-alma/${prev.id}` : "/satin-alma"}>{prev ? "Siparişe dön" : "Satın alma siparişleri"}</Link>
       </PageHead>
       {!editable ? <div className="flash err">Malı gelmeye başlamış ya da kapanmış sipariş değiştirilemez.</div> : !c ? (
         <Card title="Tedarikçi (cari)"><CustomerPick path="/satin-alma/yeni" q={sp.mq} keep={keep} /></Card>

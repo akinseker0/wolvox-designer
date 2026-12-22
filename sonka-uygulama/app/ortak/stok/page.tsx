@@ -15,7 +15,7 @@ export default async function OrtakStok() {
   const inMyWh = levels.filter((l) => !(l.owner === "PARTNER" && l.ownerPartnerId === partner.id));
   return (
     <>
-      <PageHead title="Stok" sub="Firmada ve teknisyen araçlarında duran sizin malınız. Eksi miktar, firmanın sizin malınızdan fazla kullandığını gösterir." />
+      <PageHead title="Stok" sub="Firmada ve personel araçlarında duran sizin malınız. Eksi miktar, firmanın sizin malınızdan fazla kullandığını gösterir." />
       <Card title="Sizin malınız">
         {mine.length ? (
           <Table head={["Ürün", "Kod", "Depo", "Miktar"]}>

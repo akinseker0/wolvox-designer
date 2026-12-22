@@ -140,7 +140,7 @@ export async function updateCustomer(fd: FormData) {
   return done("Müşteri güncellendi", `/musteriler/${id}`);
 }
 
-/** İş emri, satış, kiralama, proje, teklif, fatura veya ödeme linki olan müşteri silinemez (para ve belge bütünlüğü).
+/** Servis, satış, kiralama, proje, teklif, fatura veya ödeme linki olan müşteri silinemez (para ve belge bütünlüğü).
  *  Cihaz, adres, not, bakım hatırlatması, görev ve arama listesi kayıtları birlikte silinir; santral aramaları ve SMS geçmişi
  *  numarayla kalır, yalnız müşteri bağı kaldırılır. */
 export async function deleteCustomer(fd: FormData) {
@@ -149,7 +149,7 @@ export async function deleteCustomer(fd: FormData) {
   const c = await db.customer.findUnique({ where: { id }, include: { _count: { select: { workOrders: true, sales: true, rentals: true, projects: true, quotes: true, invoices: true, paymentLinks: true, accountMovements: true, externalServices: true, cheques: true, salesOrders: true, waybills: true, maintContracts: true, purchaseOrders: true } } } });
   if (!c || c.deletedAt) return fail("Müşteri bulunamadı");
   const k = c._count;
-  const why = [k.workOrders && `${k.workOrders} iş emri`, k.sales && `${k.sales} satış`, k.rentals && `${k.rentals} kiralama`, k.projects && `${k.projects} proje`, k.quotes && `${k.quotes} teklif`, k.invoices && `${k.invoices} fatura`, k.paymentLinks && `${k.paymentLinks} ödeme linki`, k.accountMovements && `${k.accountMovements} cari hareket`, k.externalServices && `${k.externalServices} dış servis`, k.cheques && `${k.cheques} çek / senet`, k.salesOrders && `${k.salesOrders} sipariş`, k.waybills && `${k.waybills} irsaliye`, k.maintContracts && `${k.maintContracts} bakım sözleşmesi`, k.purchaseOrders && `${k.purchaseOrders} satın alma siparişi`].filter(Boolean);
+  const why = [k.workOrders && `${k.workOrders} servis`, k.sales && `${k.sales} satış`, k.rentals && `${k.rentals} kiralama`, k.projects && `${k.projects} proje`, k.quotes && `${k.quotes} teklif`, k.invoices && `${k.invoices} fatura`, k.paymentLinks && `${k.paymentLinks} ödeme linki`, k.accountMovements && `${k.accountMovements} cari hareket`, k.externalServices && `${k.externalServices} dış servis`, k.cheques && `${k.cheques} çek / senet`, k.salesOrders && `${k.salesOrders} sipariş`, k.waybills && `${k.waybills} irsaliye`, k.maintContracts && `${k.maintContracts} bakım sözleşmesi`, k.purchaseOrders && `${k.purchaseOrders} satın alma siparişi`].filter(Boolean);
   if (why.length) return fail(`Bu müşterinin ${why.join(", ")} kaydı var; silinemez (kasa, belge ve hakediş bütünlüğü).`);
   await attempt(async () => {
     await db.$transaction([
@@ -379,7 +379,7 @@ export async function bulkCreateCustomers(fd: FormData) {
 }
 
 /** Numara ile ara: kayıtsız numarada hızlı kayıt (15 "/santral/ara"). Ad zorunlu; il ve ilçe girilirse adres açılır,
- *  girilmezse adres metni nota eklenir. Kayıttan sonra aynı sayfaya döner; orada "Müşteri kartı" ve "İş emri aç" çıkar. */
+ *  girilmezse adres metni nota eklenir. Kayıttan sonra aynı sayfaya döner; orada "Müşteri kartı" ve "Servis aç" çıkar. */
 export async function quickCreateCustomer(fd: FormData) {
   const me = await requirePerm("customers.edit");
   const name = str(fd, "name");

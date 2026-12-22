@@ -22,8 +22,8 @@ export default async function Sozlesmeler({ searchParams }: { searchParams: Prom
   const nm = (id: string | null) => users.find((x) => x.id === id)?.name ?? "—";
   return (
     <>
-      <PageHead title="Bakım sözleşmeleri" sub="Sözleşme bedeli başlangıç tarihinde müşterinin carisine borç yazılır; sonraki bakım tarihi Teknik servis ve bakım listesine düşer.">
-        <Link className="btn" href="/periyodik-bakim">Bakım hatırlatmaları</Link>
+      <PageHead title="Bakım sözleşmeleri" sub="Sözleşme bedeli başlangıç tarihinde müşterinin hesabına borç yazılır; sonraki bakım tarihi Periyodik servis bakım listesine düşer.">
+        <Link className="btn" href="/periyodik-bakim">Periyodik servis bakım</Link>
         <Link className="btn primary" href="/periyodik-bakim/sozlesmeler/yeni">Bakım sözleşmesi ekle</Link>
       </PageHead>
       <form className="inline" method="get" style={{ marginBottom: 10 }}>
@@ -33,7 +33,7 @@ export default async function Sozlesmeler({ searchParams }: { searchParams: Prom
       </form>
       <Card>
         {rows.length === 0 ? <Empty add={!q && !sp.durum ? { href: "/periyodik-bakim/sozlesmeler/yeni", label: "İlk bakım sözleşmesini ekle" } : null}>{!q && !sp.durum ? "Henüz bakım sözleşmesi yok. Müşteriyle yapılan düzenli bakım anlaşmaları burada listelenir." : "Sözleşme yok."}</Empty> : (
-          <Table head={["No", "Müşteri", "Konu", "Dönem", "Periyot", "Sonraki bakım", "Bedel", "Teknisyen", "Durum"]}>
+          <Table head={["No", "Müşteri", "Konu", "Dönem", "Periyot", "Sonraki bakım", "Bedel", "Personel", "Durum"]}>
             {rows.map((r) => (
               <tr key={r.id}>
                 <td><Link href={`/periyodik-bakim/sozlesmeler/${r.id}`}>{r.contractNo}</Link></td>

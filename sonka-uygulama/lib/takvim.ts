@@ -33,7 +33,7 @@ export type Olay = {
   href: string;
   color: "aqua" | "blue" | "green" | "red" | "orange" | "yellow" | "purple";
   done?: boolean; // kapanmış görev / hatırlatma (üstü çizili)
-  urgent?: boolean; // acil iş
+  urgent?: boolean; // acil servis
   reminderId?: string; // açık hatırlatma: takvimde taşınır / kapatılır
 };
 
@@ -71,7 +71,7 @@ export async function takvimOlaylari(u: CurrentUser, from: Date, to: Date): Prom
     for (const w of rows) {
       const at = (w.appointmentAt ?? w.scheduledAt)!;
       const closed = w.status === "DONE" || w.status === "COMPLETED";
-      out.push({ id: `servis:${w.id}`, layer: "servis", day: isoDate(at), time: w.appointmentAt ? hm(w.appointmentAt) : undefined, title: `${w.priority === "ACIL" ? "Acil · " : ""}${w.customer.name}`, detail: `#${w.orderNo} · ${w.service.name} · ${w.technician?.name ?? "Teknisyen atanmadı"}`, href: `/is-emirleri/${w.id}`, color: w.priority === "ACIL" && !closed ? "red" : "aqua", done: closed, urgent: w.priority === "ACIL" });
+      out.push({ id: `servis:${w.id}`, layer: "servis", day: isoDate(at), time: w.appointmentAt ? hm(w.appointmentAt) : undefined, title: `${w.priority === "ACIL" ? "Acil · " : ""}${w.customer.name}`, detail: `#${w.orderNo} · ${w.service.name} · ${w.technician?.name ?? "Personel atanmadı"}`, href: `/is-emirleri/${w.id}`, color: w.priority === "ACIL" && !closed ? "red" : "aqua", done: closed, urgent: w.priority === "ACIL" });
     }
   })());
 

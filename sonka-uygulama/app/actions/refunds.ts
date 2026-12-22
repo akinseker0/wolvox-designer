@@ -28,7 +28,7 @@ export async function refundPayment(fd: FormData) {
     if (!(amount > 0)) throw new UserError("İade tutarını girin");
     const reason = optStr(fd, "reason");
     if (!reason) throw new UserError("İade sebebini yazın");
-    const label = p.workOrder ? `İş #${p.workOrder.orderNo}` : p.sale ? `Satış #${p.sale.saleNo}` : "Cari tahsilat";
+    const label = p.workOrder ? `Servis #${p.workOrder.orderNo}` : p.sale ? `Satış #${p.sale.saleNo}` : "Cari tahsilat";
     await db.$transaction(async (tx) => {
       const prev = await tx.payment.aggregate({ _sum: { amount: true }, where: { refundOfId: p.id, reversedAt: null } });
       const left = r2(n(p.amount) + n(prev._sum.amount));

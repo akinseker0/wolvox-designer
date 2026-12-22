@@ -28,7 +28,7 @@ export default async function Hareketler({ searchParams }: { searchParams: Promi
   const exportQs = new URLSearchParams(Object.entries(f).filter(([, v]) => v) as [string, string][]).toString();
   return (
     <>
-      <PageHead title="Stok hareketleri" sub="Giriş, çıkış ve transferlerin tamamı. Elle yapılmış hareket silinebilir; iş emrine bağlı hareket iş emrinden düzeltilir.">
+      <PageHead title="Stok hareketleri" sub="Giriş, çıkış ve transferlerin tamamı. Elle yapılmış hareket silinebilir; servise bağlı hareket servisten düzeltilir.">
         {can(u, "stock.export") ? <a className="btn" href={`/stok/hareketler/disa-aktar${exportQs ? "?" + exportQs : ""}`}>Excel&apos;e aktar</a> : null}
       </PageHead>
       <SubTabs items={stockTabs(can(u, "stock.manage"))} active="/stok/hareketler" />

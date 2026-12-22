@@ -58,16 +58,16 @@ export async function WoList({ listKey, searchParams }: { listKey: string; searc
   return (
     <>
       <RememberWoList />
-      <PageHead title="İş emirleri" sub={list.title}>
+      <PageHead title="Servisler" sub={list.title}>
         <Link className="btn" href={`/is-emirleri/harita${qs ? "?" + qs : ""}`}>Harita</Link>
         <Link className="btn" href={`/is-emirleri/takvim${qs ? "?" + qs : ""}`}>Takvim</Link>
         {can(u, "workorders.create") ? <Link className="btn" href="/is-emirleri/toplu">Toplu ekle (Excel)</Link> : null}
         {can(u, "workorders.export") ? <a className="btn" href={`/is-emirleri/disa-aktar?liste=${listKey}${qs ? "&" + qs : ""}`}>Excel ({count})</a> : null}
-        {can(u, "workorders.create") ? <Link className="btn primary" href="/is-emirleri/yeni">Yeni iş emri</Link> : null}
+        {can(u, "workorders.create") ? <Link className="btn primary" href="/is-emirleri/yeni">Servis aç</Link> : null}
       </PageHead>
       <div className="tabs">
         {Object.entries(LISTS).filter(([k, l]) => !l.hidden || k === listKey).map(([k, l]) => (
-          <Link key={k} href={`/is-emirleri/${k}${qs ? "?" + qs : ""}`} className={k === listKey ? "on" : ""}>{l.title.replace("Tüm iş emirleri", "Tümü")} <span className="count">{cnt(k)}</span></Link>
+          <Link key={k} href={`/is-emirleri/${k}${qs ? "?" + qs : ""}`} className={k === listKey ? "on" : ""}>{l.title.replace("Tüm servisler", "Tümü")} <span className="count">{cnt(k)}</span></Link>
         ))}
       </div>
       <form className="card inline" method="get">
@@ -76,12 +76,12 @@ export async function WoList({ listKey, searchParams }: { listKey: string; searc
         <input type="date" name="bit" defaultValue={f.bit ?? ""} title="Bitiş" />
         <select name="ilce" defaultValue={f.ilce ?? ""}><option value="">İlçe</option>{districts.map((x) => <option key={x.district}>{x.district}</option>)}</select>
         {FEATURES.partner ? <select name="grup" defaultValue={f.grup ?? ""}><option value="">Müşteri grubu</option><option value="SELF">{company}</option>{partners.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select> : null}
-        {can(u, "workorders.viewAll") ? <select name="personel" defaultValue={f.personel ?? (f.atanan === "NONE" ? "NONE" : f.atanan) ?? ""} title="İşte teknisyen ya da satıcı olarak yer alan personel"><option value="">Personel: hepsi</option><option value="NONE">Atanmamış (merkez)</option>{staff.map((t) => <option key={t.id} value={t.id}>{t.name}{t.isActive ? "" : " (ayrıldı)"}</option>)}</select> : null}
+        {can(u, "workorders.viewAll") ? <select name="personel" defaultValue={f.personel ?? (f.atanan === "NONE" ? "NONE" : f.atanan) ?? ""} title="Serviste personel ya da satıcı olarak yer alan personel"><option value="">Personel: hepsi</option><option value="NONE">Atanmamış (merkez)</option>{staff.map((t) => <option key={t.id} value={t.id}>{t.name}{t.isActive ? "" : " (ayrıldı)"}</option>)}</select> : null}
         <select name="oncelik" defaultValue={f.oncelik ?? ""}><option value="">Öncelik</option>{Object.entries(PRIORITY_CHOICES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
         <select name="tur" defaultValue={f.tur ?? ""}><option value="">Talep türü</option>{Object.entries(REQUEST_TYPE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
         <select name="sira" defaultValue={f.sira ?? ""}><option value="">Sıra: varsayılan</option><option value="oncelik">Önce acil olanlar</option><option value="randevu">Randevu saatine göre</option></select>
-        <select name="hizmet" defaultValue={f.hizmet ?? ""}><option value="">Hizmet türü</option>{services.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
-        <input name="q" defaultValue={f.q ?? ""} placeholder="Müşteri adı, tel, iş no, hizmet" style={{ minWidth: 220 }} />
+        <select name="hizmet" defaultValue={f.hizmet ?? ""}><option value="">Servis türü</option>{services.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
+        <input name="q" defaultValue={f.q ?? ""} placeholder="Müşteri adı, tel, servis no, servis türü" style={{ minWidth: 220 }} />
         <button>Süz</button>
         <Link className="btn" href={`/is-emirleri/${listKey}`}>Temizle</Link>
       </form>
@@ -90,11 +90,11 @@ export async function WoList({ listKey, searchParams }: { listKey: string; searc
         <form id="bulk" action={bulkAssignWorkOrders} className="card inline small">
           <b>Seçilenler:</b>
           {assign ? <>
-            <select name="technicianId" defaultValue=""><option value="">Teknisyen seçin</option>{techs.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
+            <select name="technicianId" defaultValue=""><option value="">Personel seçin</option>{techs.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
             <Submit className="sm" name="mode" value="assign">Seçilenleri ata</Submit>
             <Submit className="sm" name="mode" value="center">Merkez havuzu / Merkeze geri al</Submit>
           </> : null}
-          {/* Seçilen yapılmış işler aynı müşterinin ise tek fatura taslağı açılır (/fatura/yeni?is=…) */}
+          {/* Seçilen yapılmış servisler aynı müşterinin ise tek fatura taslağı açılır (/fatura/yeni?is=…) */}
           {inv ? <button className="btn sm" formAction="/fatura/yeni" formMethod="get" formNoValidate>Seçilenleri faturalandır</button> : null}
         </form>
       ) : null}
@@ -104,11 +104,11 @@ export async function WoList({ listKey, searchParams }: { listKey: string; searc
           <thead>
             <tr>
               {bulk ? <th><SelectAll form="bulk" /></th> : null}
-              <th>İş no</th><th>Müşteri</th><th>Hizmet</th><th>İlçe</th>{FEATURES.partner ? <th>Firma</th> : null}<th>Plan</th><th>Teknisyen</th><th>Durum</th><th className="r">Tutar</th><th>Fatura</th><th></th>
+              <th>Servis no</th><th>Müşteri</th><th>Servis türü</th><th>İlçe</th>{FEATURES.partner ? <th>Firma</th> : null}<th>Plan</th><th>Personel</th><th>Durum</th><th className="r">Tutar</th><th>Fatura</th><th></th>
             </tr>
           </thead>
           <tbody>
-            {rows.length === 0 ? <tr><td colSpan={FEATURES.partner ? 12 : 11} className="empty">{listKey === "tum" && !qs ? <>Henüz iş emri yok. Müşteriye yapılacak her servis bir iş emri olarak açılır.<div className="empty-add"><Link className="btn" href="/is-emirleri/yeni">İlk iş emrini aç</Link></div></> : "Bu listede iş yok."}</td></tr> : rows.map((w) => {
+            {rows.length === 0 ? <tr><td colSpan={FEATURES.partner ? 12 : 11} className="empty">{listKey === "tum" && !qs ? <>Henüz servis yok. Arıza, bakım ya da kurulum gibi her ziyaret bir servis olarak açılır.<div className="empty-add"><Link className="btn" href="/is-emirleri/yeni">İlk servisi aç</Link></div></> : "Bu listede servis yok."}</td></tr> : rows.map((w) => {
               const open = ["CENTER", "ASSIGNED", "POSTPONED"].includes(w.status);
               const billable = (w.status === "DONE" || w.status === "COMPLETED") && (w.invoiceStatus === "NONE" || w.invoiceStatus === "PENDING");
               return (

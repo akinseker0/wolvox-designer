@@ -98,12 +98,12 @@ export default async function MusteriListe({ searchParams }: { searchParams: Pro
                 <details>
                   <summary className="small">Son işlemler</summary>
                   <div style={{ minWidth: 420 }}>
-                    {c.workOrders.length === 0 ? <div className="muted small">İş emri yok</div> : c.workOrders.map((w) => (
+                    {c.workOrders.length === 0 ? <div className="muted small">Servis yok</div> : c.workOrders.map((w) => (
                       <div key={w.id} className="small" style={{ marginBottom: 3 }}>
                         {d(w.createdAt)} · <Link href={`/is-emirleri/${w.id}`}>#{w.orderNo}</Link> · {w.service.name} · {w.technician?.name ?? "—"} · <WoBadge status={w.status} /> · {tl(w.totalAmount)}
                         {w.closeNote ? <div className="muted">Yapılan işlem: {w.closeNote}</div> : null}
                         {w.statusNote ? <div className="muted">{w.status === "CANCELLED" ? "İptal nedeni" : w.status === "POSTPONED" ? "Erteleme nedeni" : "Durum notu"}: {w.statusNote}</div> : null}
-                        {w.notes ? <div className="muted">İş notu: {w.notes}</div> : null}
+                        {w.notes ? <div className="muted">Servis notu: {w.notes}</div> : null}
                       </div>
                     ))}
                     {c.notes.map((n) => <div key={n.id} className="small muted">Müşteri notu: {n.text}</div>)}

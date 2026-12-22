@@ -20,7 +20,7 @@ const FOLDER_VIEW: Record<string, string[]> = {
 // Kişisel / mali belgeler tarayıcıda saklanmaz
 const NO_STORE = new Set(["personel", "personel-foto", "cari", "cek", "gider", "banka", "imza"]);
 
-/** İş emri fotoğrafı, imzası ya da eki: yalnız o işi görebilen kullanıcıya. */
+/** Servis fotoğrafı, imzası ya da eki: yalnız o işi görebilen kullanıcıya. */
 async function workOrderAllowed(u: CurrentUser, url: string, folder: string) {
   let woId: string | null = null;
   if (folder === "is-emri") woId = (await db.workOrderPhoto.findFirst({ where: { url }, select: { workOrderId: true } }))?.workOrderId ?? null;

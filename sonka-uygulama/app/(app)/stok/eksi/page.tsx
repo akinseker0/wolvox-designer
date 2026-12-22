@@ -19,10 +19,10 @@ export default async function Eksi() {
   const prod = loans.length ? await db.product.findMany({ where: { id: { in: loans.map((l) => l.productId) } }, select: { id: true, name: true } }) : [];
   return (
     <>
-      <PageHead title={FEATURES.partner ? "Eksi stok / ödünç" : "Eksi stok"} sub="Teknisyen sistemde kaydı olmayan ürünü kullanınca deposunda eksi görünür." />
+      <PageHead title={FEATURES.partner ? "Eksi stok / ödünç" : "Eksi stok"} sub="Personel sistemde kaydı olmayan ürünü kullanınca deposunda eksi görünür." />
       <SubTabs items={STOCK_TABS} active="/stok/eksi" />
       <Card title="Nasıl kapatılır?">
-        <p className="small">Çoğunlukla mal gelmiş ama girilmemiştir: satırdaki kutuya adedi yazıp <b>Stok girişi yap</b>; eksi kendiliğinden kapanır. İpucu: kullanılan + depoda duran adedi yazın (1 takıldı, 3 depoda → 4). {FEATURES.partner ? "Teknisyen firma malını taktıysa veya başka depodan alındıysa" : "Ürün başka depodan alındıysa ya da nereden geldiği bilinmiyorsa"} <b>Başka bir durum mu?</b> bölümünü açın.</p>
+        <p className="small">Çoğunlukla mal gelmiş ama girilmemiştir: satırdaki kutuya adedi yazıp <b>Stok girişi yap</b>; eksi kendiliğinden kapanır. İpucu: kullanılan + depoda duran adedi yazın (1 takıldı, 3 depoda → 4). {FEATURES.partner ? "Personel firma malını taktıysa veya başka depodan alındıysa" : "Ürün başka depodan alındıysa ya da nereden geldiği bilinmiyorsa"} <b>Başka bir durum mu?</b> bölümünü açın.</p>
       </Card>
       <Card title={`Eksi satırlar (${neg.length})`}>
         {neg.length === 0 ? <Empty>Eksi stok yok.</Empty> : neg.map((l) => {
@@ -61,7 +61,7 @@ export default async function Eksi() {
         <p className="small muted">Partner kendi malını gönderince önce partner adına stok girişi yapın, sonra ödüncü kapatın: o depodaki partner malından ödünç kadarı firma stoğuna geçer.</p>
         {loans.length === 0 ? <Empty>Açık ödünç yok.</Empty> : loans.map((l) => (
           <div key={l.id} className="row-between small" style={{ marginBottom: 6 }}>
-            <span><b>{prod.find((p) => p.id === l.productId)?.name ?? "Ürün"}</b> · {qty(l.quantity)} · {refs.partners.find((p) => p.id === l.partnerId)?.name ?? "Partner"}{l.warehouseId ? ` · ${refs.warehouses.find((w) => w.id === l.warehouseId)?.name ?? "Depo"} deposundan` : ""} · açılış {d(l.createdAt)}{l.workOrderId && wos.get(l.workOrderId) ? <> · <Link href={`/is-emirleri/${l.workOrderId}`}>İş #{wos.get(l.workOrderId)}</Link></> : null}</span>
+            <span><b>{prod.find((p) => p.id === l.productId)?.name ?? "Ürün"}</b> · {qty(l.quantity)} · {refs.partners.find((p) => p.id === l.partnerId)?.name ?? "Partner"}{l.warehouseId ? ` · ${refs.warehouses.find((w) => w.id === l.warehouseId)?.name ?? "Depo"} deposundan` : ""} · açılış {d(l.createdAt)}{l.workOrderId && wos.get(l.workOrderId) ? <> · <Link href={`/is-emirleri/${l.workOrderId}`}>Servis #{wos.get(l.workOrderId)}</Link></> : null}</span>
             <span className="inline">
               <form action={closeLoan} className="inline"><input type="hidden" name="id" value={l.id} /><select name="warehouseId" required defaultValue={l.warehouseId ?? ""}><option value="" disabled>Depo</option><WarehouseOptions refs={refs} /></select><Submit className="sm">Ödüncü kapat</Submit></form>
               {!l.workOrderItemId ? <form action={cancelLoan} className="inline"><input type="hidden" name="id" value={l.id} /><input type="hidden" name="ack" value="on" /><Submit className="sm danger" confirm="Ödünç geri alınsın mı? İki stok hareketi birlikte silinir.">Geri al</Submit></form> : null}

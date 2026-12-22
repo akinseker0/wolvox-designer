@@ -63,7 +63,7 @@ export default async function PeriyodikBakim({ searchParams }: { searchParams: P
           <tr key={r.id}>
             <td>{r.status === "OPEN" && canEdit ? (
               <form action={changeReminderDate}><input type="hidden" name="id" value={r.id} /><AutoSubmitDate name="dueDate" defaultValue={isoDate(r.dueDate)} style={r.dueDate < today ? { color: "var(--bad)" } : undefined} /></form>
-            ) : <>{d(r.dueDate)} <span className="small muted">{r.status === "CONVERTED" ? "İş emrine dönüştü" : r.status === "CANCELLED" ? "Kapatıldı" : ""}</span></>}</td>
+            ) : <>{d(r.dueDate)} <span className="small muted">{r.status === "CONVERTED" ? "Servise dönüştü" : r.status === "CANCELLED" ? "Kapatıldı" : ""}</span></>}</td>
             <td><Link href={`/musteriler/${r.customerId}`}>{r.customer.name}</Link></td>
             <td>{showPhone(r.customer.phone)}{r.customer.phone ? <> <a className="small" target="_blank" rel="noreferrer" href={`https://wa.me/90${r.customer.phone}?text=${encodeURIComponent(msg)}`}>WhatsApp</a>{canSms && /^5\d{9}$/.test(r.customer.phone) ? <> <Link className="small" href={`/musteriler/${r.customerId}?sms=${r.id}#sms`}>SMS</Link></> : null}</> : null}</td>
             <td>{a?.city ?? "—"}</td><td>{a?.district ?? "—"}</td><td>{company}</td>
@@ -78,7 +78,7 @@ export default async function PeriyodikBakim({ searchParams }: { searchParams: P
 
   return (
     <>
-      <PageHead title="Teknik servis ve bakım" sub="Montaj, nakil ve periyodik bakım işlerinden ve bakım sözleşmelerinden sonra otomatik açılır. Yalnız kendi müşterilerimiz. Görüşme notunu müşteri sayfasındaki hatırlatmaya yazın.">
+      <PageHead title="Periyodik servis" sub="Montaj, nakil ve periyodik bakım işlerinden ve bakım sözleşmelerinden sonra otomatik açılır. Yalnız kendi müşterilerimiz. Görüşme notunu müşteri sayfasındaki hatırlatmaya yazın.">
         <Link className="btn" href="/periyodik-bakim/sozlesmeler">Bakım sözleşmeleri</Link>
         <Link className="btn" href="/musteriler/cihazlar?tur=filtre">Filtre değişimi</Link>
         {can(u, "maintenance.export") ? <a className="btn" href={`/periyodik-bakim/disa-aktar${exportQs ? "?" + exportQs : ""}`}>Excel&apos;e aktar</a> : null}

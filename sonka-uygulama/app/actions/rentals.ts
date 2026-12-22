@@ -157,7 +157,7 @@ export async function deleteRental(fd: FormData) {
     const c = await db.rentalContract.findUnique({ where: { id: str(fd, "id") }, include: { _count: { select: { payments: { where: { reversedAt: null } }, workOrders: true } } } });
     if (!c) throw new UserError("Sözleşme bulunamadı");
     if (c._count.payments) throw new UserError("Tahsilatı olan sözleşme silinmez; sona erdirin ya da iptal edin");
-    if (c._count.workOrders) throw new UserError("Bakım iş emri açılmış sözleşme silinmez; sona erdirin ya da iptal edin");
+    if (c._count.workOrders) throw new UserError("Bakım servis açılmış sözleşme silinmez; sona erdirin ya da iptal edin");
     await db.$transaction(async (tx) => {
       await tx.rentalContract.delete({ where: { id: c.id } });
       await syncCari(tx, "RentalContract", c.id);
@@ -231,14 +231,14 @@ export async function deleteRentalPayment(fd: FormData) {
 
 export async function openRentalMaintenance(fd: FormData) {
   const me = await requireUser();
-  if (!can(me, "workorders.create") || !can(me, "rentals.manage")) return fail("İş emri açma yetkiniz yok");
+  if (!can(me, "workorders.create") || !can(me, "rentals.manage")) return fail("Servis açma yetkiniz yok");
   const woId = await attempt(async () => {
     const c = await db.rentalContract.findUnique({ where: { id: str(fd, "id") }, include: { customer: { include: { addresses: { where: { isPrimary: true }, take: 1 } } } } });
     if (!c || c.status !== "ACTIVE") throw new UserError("Yalnız aktif sözleşmeye bakım açılır");
     const service = await db.service.findFirst({ where: { id: str(fd, "serviceId"), active: true } });
     if (!service) throw new UserError("Hizmet seçin");
     const technicianId = optStr(fd, "technicianId");
-    if (technicianId && !can(me, "workorders.assign")) throw new UserError("Teknisyen atama yetkiniz yok");
+    if (technicianId && !can(me, "workorders.assign")) throw new UserError("Personel atama yetkiniz yok");
     if (technicianId) await mustStaff(db, technicianId, "technician");
     const addr = c.customer.addresses[0] ?? null;
     const items = parseItems(c.items);
@@ -253,9 +253,9 @@ export async function openRentalMaintenance(fd: FormData) {
       await woEvent(tx, w.id, me.id, EVENT.CREATED, `Kiralama #${c.contractNo} bakımı`);
       return w;
     });
-    await audit(me, "CREATE", "WorkOrder", { entityId: wo.id, label: `İş emri #${wo.orderNo}`, customerId: c.customerId });
+    await audit(me, "CREATE", "WorkOrder", { entityId: wo.id, label: `Servis #${wo.orderNo}`, customerId: c.customerId });
     notifyAssigned(technicianId, [wo.id], me.id);
     return wo.id;
   });
-  return done("Bakım iş emri açıldı", `/is-emirleri/${woId}`);
+  return done("Bakım servis açıldı", `/is-emirleri/${woId}`);
 }

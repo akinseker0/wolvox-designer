@@ -16,13 +16,13 @@ export default async function Kar({ searchParams }: { searchParams: Promise<{ ba
   const p = await profit(r.from, r.to);
   const rate = p.revenue > 0 ? Math.round((p.net / p.revenue) * 1000) / 10 : 0;
   const GroupTable = ({ rows }: { rows: typeof p.byGroup }) => rows.length === 0 ? <Empty>Kayıt yok.</Empty> : (
-    <Table head={["", <span key="1" className="r">İş</span>, <span key="2" className="r">Ciro</span>, <span key="3" className="r">Maliyet</span>, <span key="4" className="r">Hakediş + prim</span>, <span key="5" className="r">Net kâr</span>]}>
+    <Table head={["", <span key="1" className="r">Servis</span>, <span key="2" className="r">Ciro</span>, <span key="3" className="r">Maliyet</span>, <span key="4" className="r">Hakediş + prim</span>, <span key="5" className="r">Net kâr</span>]}>
       {rows.map((g) => <tr key={g.name}><td>{g.name}</td><td className="r">{g.count}</td><td className="r">{tl(g.revenue)}</td><td className="r">{tl(g.cost)}</td><td className="r">{tl(g.pay)}</td><td className={`r ${g.net < 0 ? "neg" : ""}`}><b>{tl(g.net)}</b></td></tr>)}
     </Table>
   );
   return (
     <>
-      <PageHead title="Kâr / Zarar" sub={"Yapılan işler ve mağaza satışları." + (FEATURES.partner ? " Partner işinde ciro = firma hakedişi, ürün partner malı olduğundan maliyet düşülmez." : "") + " Kâr = ciro − ürün alış maliyeti − dış servis gideri − teknisyen hakedişi − satıcı primi. Garanti kapsamındaki parçanın maliyeti de düşülür. Tarih işin/satışın yapıldığı gün. Kira, fatura, personel maaşı, banka masrafı gibi işletme giderleri burada yoktur; onlar Gelir / gider raporundadır."}>
+      <PageHead title="Kâr / Zarar" sub={"Yapılan servisler ve mağaza satışları." + (FEATURES.partner ? " Partner servisinde ciro = firma hakedişi, ürün partner malı olduğundan maliyet düşülmez." : "") + " Kâr = ciro − ürün alış maliyeti − dış servis gideri − personel hakedişi − satıcı primi. Garanti kapsamındaki parçanın maliyeti de düşülür. Tarih servisin/satışın yapıldığı gün. Kira, fatura, personel maaşı, banka masrafı gibi işletme giderleri burada yoktur; onlar Gelir / gider raporundadır."}>
         {can(u, "finance.export") ? <a className="btn" href={`/finans/kar/disa-aktar?bas=${r.bas}&bit=${r.bit}`}>Excel&apos;e aktar</a> : null}
       </PageHead>
       <SubTabs items={finTabs(u)} groups={FIN_TAB_GROUPS} active="/finans/kar" />
@@ -35,10 +35,10 @@ export default async function Kar({ searchParams }: { searchParams: Promise<{ ba
       </Card>
       {p.missingCost ? <div className="warnbox">Alış fiyatı girilmemiş ürün var ({p.missingCost} satır); bu satırların maliyeti 0 sayıldı.</div> : null}
       <div className="grid g3" style={{ marginBottom: 14 }}>
-        <Stat color="blue" label={`Ciro · ${p.woCount} iş, ${p.saleCount} satış`} value={tl(p.revenue)} />
+        <Stat color="blue" label={`Ciro · ${p.woCount} servis, ${p.saleCount} satış`} value={tl(p.revenue)} />
         <Stat color="orange" label="Ürün alış maliyeti + dış servis" value={tl(p.cost)} />
         <Stat color="aqua" label="Brüt kâr" value={tl(p.gross)} />
-        <Stat color="purple" label="Teknisyen hakedişi" value={tl(p.earning)} />
+        <Stat color="purple" label="Personel hakedişi" value={tl(p.earning)} />
         <Stat color="yellow" label="Satıcı primi" value={tl(p.bonus)} />
         <Stat color={p.net < 0 ? "red" : "green"} label={`Net kâr · kâr oranı %${rate.toLocaleString("tr-TR")}`} value={tl(p.net)} />
       </div>
@@ -59,9 +59,9 @@ export default async function Kar({ searchParams }: { searchParams: Promise<{ ba
           </Table>
         )}
       </Card>
-      <Card title="İşler ve satışlar">
-        {p.rows.length === 0 ? <Empty>Bu aralıkta iş veya satış yok.</Empty> : (
-          <Table head={["Tarih", "İş / satış", "Müşteri", "Hizmet", <span key="1" className="r">Ciro</span>, <span key="2" className="r">Maliyet</span>, <span key="3" className="r">Hakediş</span>, <span key="4" className="r">Prim</span>, <span key="5" className="r">Net</span>]}>
+      <Card title="Servisler ve satışlar">
+        {p.rows.length === 0 ? <Empty>Bu aralıkta servis veya satış yok.</Empty> : (
+          <Table head={["Tarih", "Servis / satış", "Müşteri", "Hizmet", <span key="1" className="r">Ciro</span>, <span key="2" className="r">Maliyet</span>, <span key="3" className="r">Hakediş</span>, <span key="4" className="r">Prim</span>, <span key="5" className="r">Net</span>]}>
             {p.rows.map((x) => (
               <tr key={x.kind + x.id}>
                 <td>{d(x.at)}</td>

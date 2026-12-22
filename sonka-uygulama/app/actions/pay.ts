@@ -35,7 +35,7 @@ export async function startPayment(fd: FormData) {
   redirect(target);
 }
 
-/** Personel: müşteri ya da iş emri için ödeme linki oluşturur ve link ekranına gider. */
+/** Personel: müşteri ya da servis için ödeme linki oluşturur ve link ekranına gider. */
 export async function createPaymentLink(fd: FormData) {
   const me = await requirePerm("finance.payLink");
   if (!(await allow(`pay:link:${me.id}`, 40, 3600_000))) return fail("Bir saatte çok fazla link oluşturuldu; biraz sonra deneyin");

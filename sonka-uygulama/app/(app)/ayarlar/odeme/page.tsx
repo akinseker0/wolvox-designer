@@ -44,7 +44,7 @@ export default async function BankaPos() {
         ) : <p className="muted">POS cihazı yok.</p>}
       </Card>
       <Card title="Kasalar">
-        <p className="small muted">Merkez kasaları. Tahsilat ana kasaya düşer; resmi / gayri resmi işareti kasa listesinde ve raporlarda süzgeç olur. {FEATURES.partner ? "Teknisyen ve partner kasaları kendiliğinden açılır." : "Teknisyen kasaları kendiliğinden açılır."}</p>
+        <p className="small muted">Merkez kasaları. Tahsilat ana kasaya düşer; resmi / gayri resmi işareti kasa listesinde ve raporlarda süzgeç olur. {FEATURES.partner ? "Personel ve partner kasaları kendiliğinden açılır." : "Personel kasaları kendiliğinden açılır."}</p>
         <Table head={["Kasa", "Şube", "Resmi", "Durum", ""]}>
           {boxes.map((b) => (
             <tr key={b.id}>

@@ -49,16 +49,16 @@ const PHOTOS = "Fotoğraf dosyaları sunucuda kalır; yedekten geri yüklenirse 
 
 export const GROUPS: Group[] = [
   {
-    key: "isemirleri", title: "İş emirleri", desc: "Tüm iş emirleri, kalemleri, fotoğraf kayıtları ve iş geçmişi", seq: ["orderNo"],
+    key: "isemirleri", title: "Servisler", desc: "Tüm servisler, kalemleri, fotoğraf kayıtları ve servis geçmişi", seq: ["orderNo"],
     count: () => db.workOrder.count(),
     preview: async () => {
       const [w, i, p, e] = await Promise.all([db.workOrder.count(), db.workOrderItem.count(), db.workOrderPhoto.count(), db.workOrderEvent.count()]);
-      return { deleted: [{ label: "İş emri", count: w }, { label: "İş kalemi", count: i }, { label: "Fotoğraf kaydı", count: p }, { label: "İş geçmişi olayı", count: e }], kept: [KEPT_MONEY, PHOTOS] };
+      return { deleted: [{ label: "Servis", count: w }, { label: "Servis kalemi", count: i }, { label: "Fotoğraf kaydı", count: p }, { label: "Servis geçmişi olayı", count: e }], kept: [KEPT_MONEY, PHOTOS] };
     },
     run: (tx) => deleteWorkOrders(tx),
   },
   {
-    key: "musteriler", title: "Müşteriler", desc: `Tüm müşteriler${FEATURES.partner ? " (partner müşterileri dahil)" : ""}; bağlı iş emirleri, satışlar, ${FEATURES.kiralama ? "kiralamalar, " : ""}projeler, satın alma siparişleri ve bakım hatırlatmaları da silinir`, seq: ["customerNo", "orderNo", "saleNo", "contractNo"],
+    key: "musteriler", title: "Müşteriler", desc: `Tüm müşteriler${FEATURES.partner ? " (partner müşterileri dahil)" : ""}; bağlı servisler, satışlar, ${FEATURES.kiralama ? "kiralamalar, " : ""}projeler, satın alma siparişleri ve bakım hatırlatmaları da silinir`, seq: ["customerNo", "orderNo", "saleNo", "contractNo"],
     count: () => db.customer.count(),
     preview: async () => {
       const [c, a, w, s, r, p, m, l, q, t, am, cs, so, wb, mc, po] = await Promise.all([
@@ -67,7 +67,7 @@ export const GROUPS: Group[] = [
       ]);
       return {
         deleted: [
-          { label: "Müşteri", count: c }, { label: "Adres", count: a }, { label: "İş emri", count: w }, { label: "Müşterili satış", count: s },
+          { label: "Müşteri", count: c }, { label: "Adres", count: a }, { label: "Servis", count: w }, { label: "Müşterili satış", count: s },
           { label: "Satış siparişi", count: so }, { label: "İrsaliye", count: wb }, { label: "Kiralama sözleşmesi", count: r }, { label: "Proje", count: p }, { label: "Satın alma siparişi", count: po }, { label: "Bakım hatırlatması", count: m }, { label: "Bakım sözleşmesi", count: mc }, { label: "Ödeme bağlantısı", count: l }, { label: "Cari hareket", count: am }, { label: "Çek / senet", count: cs },
         ],
         kept: [`${q} teklif, ${t} görev, faturalar ve arama kayıtları kalır; müşteri bağlantıları kaldırılır.`, "Perakende (müşterisiz) satışlar kalır.", KEPT_MONEY, PHOTOS],
@@ -117,7 +117,7 @@ export const GROUPS: Group[] = [
       const [p, lv, mv, ln, rc, pr] = await Promise.all([db.product.count(), db.stockLevel.count(), db.stockMovement.count(), db.partnerLoan.count(), db.recipe.count(), db.production.count()]);
       return {
         deleted: [{ label: "Ürün", count: p }, { label: "Stok seviyesi", count: lv }, { label: "Stok hareketi", count: mv }, { label: FEATURES.partner ? "Partner ödüncü" : "Ödünç kaydı", count: ln }, { label: "Reçete", count: rc }, { label: "Üretim fişi", count: pr }],
-        kept: ["Satış, teklif, sipariş, irsaliye, iş emri ve proje satırları adlarıyla kalır; ürün bağlantıları kaldırılır.", "Kasa ve banka hareketleri değişmez."],
+        kept: ["Satış, teklif, sipariş, irsaliye, servis ve proje satırları adlarıyla kalır; ürün bağlantıları kaldırılır.", "Kasa ve banka hareketleri değişmez."],
       };
     },
     run: async (tx) => {
@@ -140,7 +140,7 @@ export const GROUPS: Group[] = [
     count: () => db.quote.count(),
     preview: async () => {
       const [q, l] = await Promise.all([db.quote.count(), db.quoteLine.count()]);
-      return { deleted: [{ label: "Teklif", count: q }, { label: "Teklif satırı", count: l }], kept: ["Tekliften oluşmuş satışlar ve iş emirleri kalır."] };
+      return { deleted: [{ label: "Teklif", count: q }, { label: "Teklif satırı", count: l }], kept: ["Tekliften oluşmuş satışlar ve servisler kalır."] };
     },
     run: async (tx) => {
       await tx.salesOrder.updateMany({ where: { quoteId: { not: null } }, data: { quoteId: null } });
@@ -165,7 +165,7 @@ export const GROUPS: Group[] = [
       const [m, p] = await Promise.all([db.cashMovement.count(), db.cashPeriod.count()]);
       return {
         deleted: [{ label: "Kasa / banka hareketi", count: m }, { label: "Kasa dönemi", count: p }],
-        kept: ["Kasalar, banka hesapları ve POS cihazları kalır; bakiyeleri sıfır olur.", "İş emri ve satışlardaki tahsilat kayıtları ile hakedişler kalır."],
+        kept: ["Kasalar, banka hesapları ve POS cihazları kalır; bakiyeleri sıfır olur.", "Servis ve satışlardaki tahsilat kayıtları ile hakedişler kalır."],
       };
     },
     run: async (tx) => { await tx.cashPeriod.deleteMany({}); return (await tx.cashMovement.deleteMany({})).count; },

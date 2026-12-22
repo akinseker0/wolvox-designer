@@ -42,18 +42,18 @@ export async function FaturaBekleyenler({ me, q }: { me: CurrentUser; q?: string
       <TurkcellWarn tc={tc} />
       <Card>
         <div className="row-between">
-          <form className="inline" action="/finans/bekleyenler"><input type="hidden" name="sekme" value="fatura" /><input name="q" defaultValue={q} placeholder="İş no, müşteri, iş…" /><button>Ara</button></form>
-          <span className="small muted">{wos.length + sales.length} iş · {tl(total)}</span>
+          <form className="inline" action="/finans/bekleyenler"><input type="hidden" name="sekme" value="fatura" /><input name="q" defaultValue={q} placeholder="Servis no, müşteri, servis…" /><button>Ara</button></form>
+          <span className="small muted">{wos.length + sales.length} servis · {tl(total)}</span>
         </div>
-        {!wos.length && !sales.length ? <Empty>Faturası kesilmemiş iş ya da satış yok. Biten iş ve müşterili mağaza satışı, faturası kesilene kadar burada durur.</Empty> : (
+        {!wos.length && !sales.length ? <Empty>Faturası kesilmemiş servis ya da satış yok. Biten servis ve müşterili mağaza satışı, faturası kesilene kadar burada durur.</Empty> : (
           <>
             <form id="sec" action="/fatura/yeni" />
-            <Table head={["İş emri / satış", "Müşteri", "İş", "Durum", "Tutar", "Ekleyen", "", ""]}>
+            <Table head={["Servis / satış", "Müşteri", "Servis", "Durum", "Tutar", "Ekleyen", "", ""]}>
               {wos.map((w) => {
                 const d = draftFor(`WO:${w.id}`);
                 return (
                   <tr key={w.id}>
-                    <td><Link href={`/is-emirleri/${w.id}`}>İş #{w.orderNo}</Link></td>
+                    <td><Link href={`/is-emirleri/${w.id}`}>Servis #{w.orderNo}</Link></td>
                     <td><Link href={`/musteriler/${w.customer.id}`}>{w.customer.name}</Link></td>
                     <td>{w.service.name}</td>
                     <td><WoBadge status={w.status} /></td>
@@ -86,7 +86,7 @@ export async function FaturaBekleyenler({ me, q }: { me: CurrentUser; q?: string
                 );
               })}
             </Table>
-            {canDraft ? <div className="actions" style={{ marginTop: 8 }}><button className="btn" form="sec">Seçilenleri faturalandır</button><SelectionSummary form="sec" /><span className="small muted">Yalnız aynı müşterinin işleri birleşir.</span></div> : null}
+            {canDraft ? <div className="actions" style={{ marginTop: 8 }}><button className="btn" form="sec">Seçilenleri faturalandır</button><SelectionSummary form="sec" /><span className="small muted">Yalnız aynı müşterinin servisleri birleşir.</span></div> : null}
           </>
         )}
       </Card>

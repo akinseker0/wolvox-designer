@@ -38,7 +38,7 @@ export default async function CihazRaporu({ searchParams }: { searchParams: Prom
         )) : (c.length === 0 ? <Empty>Bu aralıkta değişimi gelen filtre yok.</Empty> : (
           <Table head={["Değişim tarihi", "Müşteri", "Telefon", "Cihaz", "Parça", ""]}>
             {c.map((x) => <tr key={x.id}><td>{d(x.nextDueAt)} {badge(left(x.nextDueAt))}</td><td><Link href={`/musteriler/${x.device.customer.id}`}>{x.device.customer.name}</Link></td><td>{showPhone(x.device.customer.phone)}</td><td><Link href={`/musteriler/cihaz/${x.device.id}`}>{x.device.label}</Link></td><td>{x.name}{x.periodMonths ? <span className="small muted"> · {x.periodMonths} ayda bir</span> : null}</td>
-              <td>{can(u, "workorders.create") ? <Link className="btn sm" href={`/is-emirleri/yeni?customerId=${x.device.customer.id}&cihaz=${x.device.id}&tur=BAKIM`}>İş aç</Link> : null}</td></tr>)}
+              <td>{can(u, "workorders.create") ? <Link className="btn sm" href={`/is-emirleri/yeni?customerId=${x.device.customer.id}&cihaz=${x.device.id}&tur=BAKIM`}>Servis aç</Link> : null}</td></tr>)}
           </Table>
         ))}
       </Card>

@@ -30,7 +30,7 @@ export default async function SatisRaporu({ searchParams }: { searchParams: Prom
   const exp = (bicim?: string) => `/finans/satis-raporu/disa-aktar?${qsOf(base, { tab, bicim })}`;
   return (
     <>
-      <PageHead title="Satış raporları" sub={`${range.bas.split("-").reverse().join(".")} – ${range.bit.split("-").reverse().join(".")} · Kesilen satış faturalarından; iade faturaları düşülür. Faturası kesilmemiş işler ve satışlar sayılmaz.`}>
+      <PageHead title="Satış raporları" sub={`${range.bas.split("-").reverse().join(".")} – ${range.bit.split("-").reverse().join(".")} · Kesilen satış faturalarından; iade faturaları düşülür. Faturası kesilmemiş servisler ve satışlar sayılmaz.`}>
         {canExport ? <a className="btn" href={exp()}>Excel</a> : null}
         {canExport ? <a className="btn" href={exp("pdf")} target="_blank" rel="noreferrer">PDF</a> : null}
       </PageHead>
@@ -99,7 +99,7 @@ export default async function SatisRaporu({ searchParams }: { searchParams: Prom
           </Table>
         )}
         {rep.note && !(tab === "aylik" && rep.rows.length === 0) ? <p className="small muted">{rep.note}</p> : null}
-        <p className="small muted">Satış tutarları KDV hariçtir. {profit ? "Maliyet alış maliyetidir (KDV hariç); hizmetlerin maliyeti 0 sayılır. Brüt kâra teknisyen hakedişi, prim ve işletme giderleri dahil değildir; onlar Kâr / Zarar ve Gelir / gider raporundadır." : ""} Bir satıra tıklayınca o ürünün ya da müşterinin fatura satırları açılır.</p>
+        <p className="small muted">Satış tutarları KDV hariçtir. {profit ? "Maliyet alış maliyetidir (KDV hariç); hizmetlerin maliyeti 0 sayılır. Brüt kâra personel hakedişi, prim ve işletme giderleri dahil değildir; onlar Kâr / Zarar ve Gelir / gider raporundadır." : ""} Bir satıra tıklayınca o ürünün ya da müşterinin fatura satırları açılır.</p>
       </Card>
     </>
   );

@@ -1,6 +1,6 @@
 "use server";
 // Cari hesap elle hareketleri (Wolvox: Cari > Açılış fişi, Borç / Alacak dekontu, Tahsilat / Tediye).
-// Belgeden gelen satırlar (iş emri, satış, kiralama, proje) burada değil, belge kaydedilince lib/cari-core.ts'te yazılır.
+// Belgeden gelen satırlar (servis, satış, kiralama, proje) burada değil, belge kaydedilince lib/cari-core.ts'te yazılır.
 import type { PaymentMethod, Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
@@ -114,7 +114,7 @@ export async function deleteCariMovement(fd: FormData) {
   await attempt(async () => {
     const m = await db.accountMovement.findUnique({ where: { id: str(fd, "id") }, include: { customer: { select: { name: true } } } });
     if (!m) throw new UserError("Hareket bulunamadı");
-    if (m.auto) throw new UserError("Belgeden gelen hareket buradan silinmez; belgeyi (iş emri, satış, kiralama, proje) düzeltin");
+    if (m.auto) throw new UserError("Belgeden gelen hareket buradan silinmez; belgeyi (servis, satış, kiralama, proje) düzeltin");
     customerId = m.customerId;
     await db.$transaction(async (tx) => {
       // cari tahsilat iadesi: iade satırı ve kasadan çıkan para birlikte geri alınır

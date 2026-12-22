@@ -48,7 +48,7 @@ export default async function Siparis({ params }: { params: Promise<{ id: string
   return (
     <>
       <PageHead title={`Sipariş ${o.docNo}`} sub={<><Link href={`/musteriler/${o.customer.id}`}>{o.customer.name}</Link> · <b>{money(t.total, o.currency)}</b>{o.currency !== "TRY" && o.fxRate ? ` (${tl(t.total * n(o.fxRate))})` : ""} · <span className={`badge ${ORDER_BADGE[o.status] ?? ""}`}>{ORDER_STATUS[o.status] ?? o.status}</span></>}>
-        <Link className="btn" href="/siparisler">Siparişler</Link>
+        <Link className="btn" href="/siparisler">Satış siparişleri</Link>
         <a className="btn" href={`/siparis-pdf/${o.id}/indir`}>PDF indir</a>
         {editable ? <Link className="btn" href={`/siparisler/${o.id}/duzenle`}>Düzenle</Link> : null}
         {canShip ? <Link className="btn" href={`/irsaliye/yeni?siparis=${o.id}`}>İrsaliye kes</Link> : null}

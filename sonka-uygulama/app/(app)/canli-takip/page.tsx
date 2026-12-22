@@ -10,7 +10,7 @@ export default async function CanliTakip() {
   const techs = await trackingData();
   return (
     <>
-      <PageHead title="Canlı Takip" sub="Teknisyenlerin son konumu ve bugünkü güzergâhı. Sayfa 30 saniyede bir kendiliğinden yenilenir." />
+      <PageHead title="Canlı Takip" sub="Personelin son konumu ve bugünkü güzergâhı. Sayfa 30 saniyede bir kendiliğinden yenilenir." />
       <TrackingView techs={techs} now={new Date().toISOString()} />
     </>
   );

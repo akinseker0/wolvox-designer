@@ -12,7 +12,7 @@ import { setDefaultPayProvider } from "@/app/actions/settings";
 
 /** Aktif bağlantıdan ilgili ekrana kısa yol (16-ayarlar.md satır 46) */
 const SHORTCUT: Record<string, [string, string]> = { SMS: ["/santral/sms", "SMS ekranı"], "Online tahsilat": ["/finans/alacaklar", "Ödeme linkleri"], Fatura: ["/fatura", "Faturalar"] };
-const ONE_SHORTCUT: Record<string, [string, string]> = { GOOGLE_MAPS: ["/is-emirleri/harita", "İş haritası"] };
+const ONE_SHORTCUT: Record<string, [string, string]> = { GOOGLE_MAPS: ["/is-emirleri/harita", "Servis haritası"] };
 const PROVIDER_LABEL: Record<string, string> = { ODEAL: "Ödeal", PAYTR: "PayTR", IYZICO: "iyzico" };
 
 export default async function Entegrasyonlar() {

@@ -93,8 +93,8 @@ export default async function YeniFatura({ searchParams }: { searchParams: Promi
   }
   return (
     <>
-      <PageHead title={draftId ? "Taslak faturayı düzenle" : one("iade") || one("siparisIade") ? "Yeni iade faturası" : "Satış faturası"} sub="Alıcı GİB e-Fatura listesindeyse e-Fatura, değilse e-Arşiv kesilir. Kesilince elle eklenen satırlar müşterinin cari hesabına borç yazar; iş emri, satış ve projeden gelen satırların borcu kendi kayıtlarından gelir.">
-        <Link className="btn" href="/fatura/taslaklar">Taslak faturalar</Link><Link className="btn" href="/fatura/satislar">Kesilen faturalar</Link>
+      <PageHead title={draftId ? "Taslak faturayı düzenle" : one("iade") || one("siparisIade") ? "Yeni iade faturası" : "Satış faturası"} sub="Alıcı GİB e-Fatura listesindeyse e-Fatura, değilse e-Arşiv kesilir. Kesilince elle eklenen satırlar müşterinin cari hesabına borç yazar; servis, satış ve projeden gelen satırların borcu kendi kayıtlarından gelir.">
+        <Link className="btn" href="/fatura/taslaklar">Taslak faturalar</Link><Link className="btn" href="/fatura/satislar">Satış faturaları</Link>
       </PageHead>
       <FaturaNav active="/fatura/yeni" />
       <TurkcellWarn tc={tc} />

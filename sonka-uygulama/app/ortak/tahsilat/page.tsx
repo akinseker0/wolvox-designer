@@ -11,10 +11,10 @@ export default async function OrtakTahsilat() {
   const total = due.reduce((s, w) => s + w.remaining, 0);
   return (
     <>
-      <PageHead title="Tahsilat" sub="Yapılan işlerde müşteriden kalan tutar size aittir. Ödemeyi aldığınızda satırda ödeme şeklini seçip Ödeme alındı deyin." />
+      <PageHead title="Tahsilat" sub="Yapılan servislerde müşteriden kalan tutar size aittir. Ödemeyi aldığınızda satırda ödeme şeklini seçip Ödeme alındı deyin." />
       <Card title={`Tahsil etmeniz gerekenler (${due.length}) · ${tl(total)}`}>
         {due.length ? (
-          <Table head={["İş no", "Tarih", "Müşteri", "Hizmet", "Tutar", "Alınan", "Kalan", "Ödeme alındı"]}>
+          <Table head={["Servis no", "Tarih", "Müşteri", "Servis türü", "Tutar", "Alınan", "Kalan", "Ödeme alındı"]}>
             {due.map((w) => (
               <tr key={w.id}>
                 <td><Link href={`/ortak/isler/${w.id}`}>{w.orderNo}</Link></td><td>{d(w.doneAt)}</td><td>{w.customer.name}{w.customer.phone ? <div className="small muted">{w.customer.phone}</div> : null}</td><td>{w.service.name}</td>
@@ -29,7 +29,7 @@ export default async function OrtakTahsilat() {
               </tr>
             ))}
           </Table>
-        ) : <Empty>Tahsil etmeniz gereken iş yok.</Empty>}
+        ) : <Empty>Tahsil etmeniz gereken servis yok.</Empty>}
       </Card>
     </>
   );

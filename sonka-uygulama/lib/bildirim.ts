@@ -14,7 +14,7 @@ import { getSetting, setSetting } from "./settings";
 
 export type Bildirim = {
   key: string; // okundu takibi için; tarih ya da tutar değişince yeni bildirim sayılır
-  group: string; // Bakım, Alacak, Borç, Çek / senet, Kredi kartı, Görev, Hatırlatma, Acil iş
+  group: string; // Bakım, Alacak, Borç, Çek / senet, Kredi kartı, Görev, Hatırlatma, Acil servis
   title: string;
   detail: string;
   href: string;
@@ -113,7 +113,7 @@ export async function bildirimler(u: CurrentUser): Promise<Bildirim[]> {
     jobs.push((async () => {
       const all = can(u, "workorders.viewAll");
       const rows = await db.workOrder.findMany({ where: { priority: "ACIL", status: { in: ["CENTER", "ASSIGNED", "POSTPONED"] }, ...(all ? {} : { technicianId: u.id }) }, orderBy: { createdAt: "asc" }, take: MAX_EACH, select: { id: true, orderNo: true, createdAt: true, technicianId: true, technician: { select: { name: true } }, customer: { select: { name: true } } } });
-      for (const w of rows) out.push({ key: `acil:${w.id}:${w.technicianId ?? "-"}`, group: "Acil iş", title: `Acil iş #${w.orderNo}: ${w.customer.name}`, detail: !w.technicianId ? "Teknisyen atanmadı" : w.technicianId === u.id ? "Size atandı" : `Teknisyen: ${w.technician?.name ?? ""}`, href: `/is-emirleri/${w.id}`, tone: "red", at: w.createdAt.toISOString() });
+      for (const w of rows) out.push({ key: `acil:${w.id}:${w.technicianId ?? "-"}`, group: "Acil servis", title: `Acil servis #${w.orderNo}: ${w.customer.name}`, detail: !w.technicianId ? "Personel atanmadı" : w.technicianId === u.id ? "Size atandı" : `Personel: ${w.technician?.name ?? ""}`, href: `/is-emirleri/${w.id}`, tone: "red", at: w.createdAt.toISOString() });
     })());
   }
 

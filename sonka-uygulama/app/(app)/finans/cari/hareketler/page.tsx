@@ -27,7 +27,7 @@ export default async function CariHareketleri({ searchParams }: { searchParams: 
   const qs = (o: Record<string, string | undefined> = {}) => new URLSearchParams(Object.fromEntries(Object.entries({ ...params, ...o }).filter(([, v]) => v)) as Record<string, string>).toString();
   return (
     <>
-      <PageHead title="Cari hareketleri" sub="Bütün carilerin hareketleri: faturalar, iş emirleri, satışlar, tahsilat ve ödemeler, çek / senet, dekontlar. Tek carinin yürüyen bakiyeli dökümü için müşteri kartındaki Cari ekstre kullanılır.">
+      <PageHead title="Cari hareketleri" sub="Bütün carilerin hareketleri: faturalar, servisler, satışlar, tahsilat ve ödemeler, çek / senet, dekontlar. Tek carinin yürüyen bakiyeli dökümü için müşteri kartındaki Cari ekstre kullanılır.">
         <a className="btn" href={`/finans/cari/hareketler/disa-aktar?${qs()}`}>Excel</a>
         <a className="btn" href={`/finans/cari/hareketler/disa-aktar?${qs({ bicim: "pdf" })}`} target="_blank" rel="noreferrer">PDF</a>
       </PageHead>
@@ -90,7 +90,7 @@ export default async function CariHareketleri({ searchParams }: { searchParams: 
                 })}
               </Table>
             )}
-            <p className="small muted">Borç: cari bize borçlandı (satış, iş emri, satış faturası, ödeme). Alacak: cari alacaklandı (tahsilat, alış faturası, iade).</p>
+            <p className="small muted">Borç: cari bize borçlandı (satış, servis, satış faturası, ödeme). Alacak: cari alacaklandı (tahsilat, alış faturası, iade).</p>
           </Card>
         </>
       ) : month ? (

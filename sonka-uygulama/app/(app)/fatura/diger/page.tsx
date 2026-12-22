@@ -14,17 +14,17 @@ export default async function Diger() {
   ]);
   return (
     <>
-      <PageHead title="Elle / Ödeal ile kesilenler" sub="e-Fatura entegratörü dışında faturalanan işler: fatura no elle girilenler ve Ödeal POS cihazında kesilenler." />
+      <PageHead title="Elle / Ödeal ile kesilenler" sub="e-Fatura entegratörü dışında faturalanan servisler: fatura no elle girilenler ve Ödeal POS cihazında kesilenler." />
       <FaturaNav active="/fatura/diger" />
       {waiting.length ? (
         <Card title="Ödeal onayı bekleyenler">
-          <Table head={["İş emri", "Müşteri", "Tutar"]}>{waiting.map((w) => <tr key={w.id}><td><Link href={`/is-emirleri/${w.id}`}>#{w.orderNo}</Link></td><td>{w.customer.name}</td><td className="r">{tl(w.totalAmount)}</td></tr>)}</Table>
+          <Table head={["Servis", "Müşteri", "Tutar"]}>{waiting.map((w) => <tr key={w.id}><td><Link href={`/is-emirleri/${w.id}`}>#{w.orderNo}</Link></td><td>{w.customer.name}</td><td className="r">{tl(w.totalAmount)}</td></tr>)}</Table>
         </Card>
       ) : null}
       <Card>
-        {!wos.length && !sales.length ? <Empty>Elle ya da Ödeal ile faturalanmış iş yok.</Empty> : (
-          <Table head={["İş emri / satış", "Müşteri", "Fatura no", "Tutar"]}>
-            {wos.map((w) => <tr key={w.id}><td><Link href={`/is-emirleri/${w.id}`}>İş #{w.orderNo}</Link></td><td><Link href={`/musteriler/${w.customer.id}`}>{w.customer.name}</Link></td><td>{w.externalInvoiceNo}</td><td className="r">{tl(w.totalAmount)}</td></tr>)}
+        {!wos.length && !sales.length ? <Empty>Elle ya da Ödeal ile faturalanmış servis yok.</Empty> : (
+          <Table head={["Servis / satış", "Müşteri", "Fatura no", "Tutar"]}>
+            {wos.map((w) => <tr key={w.id}><td><Link href={`/is-emirleri/${w.id}`}>Servis #{w.orderNo}</Link></td><td><Link href={`/musteriler/${w.customer.id}`}>{w.customer.name}</Link></td><td>{w.externalInvoiceNo}</td><td className="r">{tl(w.totalAmount)}</td></tr>)}
             {sales.map((s) => <tr key={s.id}><td><Link href={`/satis/${s.id}`}>Satış #{s.saleNo}</Link></td><td>{s.customer?.name ?? "Perakende"}</td><td>{s.externalInvoiceNo}</td><td className="r">{tl(s.total)}</td></tr>)}
           </Table>
         )}

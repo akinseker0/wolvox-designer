@@ -1,4 +1,4 @@
-// [2026-12-21] Servis fişi tasarımı (XSLT). Servis fişi e-belge değil; iş emrinden bu dosyadaki düz XML üretilir ve
+// [2026-12-21] Servis fişi tasarımı (XSLT). Servis fişi e-belge değil; servisten bu dosyadaki düz XML üretilir ve
 // Ayarlar > Fatura tasarımı > Servis fişi'nde kaydedilen XSLT tasarımı bu XML'e uygulanır (önizleme, yazdırma, tarayıcıdan PDF).
 // Alanlar Wolvox'un servis fişi rapor veri kümelerinden alındı (scripts/arpview/arp_fields.json: SERVISFIS 57 hazır tasarımda,
 // HRKSERVISHRK, SERVISFISISLEMLER, SERVISOZEL). Her öğenin Wolvox karşılığı aşağıdaki SERVICE_XML_FIELDS listesinde.
@@ -42,16 +42,16 @@ export const SERVICE_XML_FIELDS: [string, string][] = [
   ["Firma/Unvan, Adres, Telefon, Eposta, Web, Vergi, Yasal, Logo", "Ayarlar > Genel'deki firma bilgisi; Logo data: adresi (png / jpg, 300 KB'a kadar)"],
   ["FisNo", "servis fişi no (Wolvox SERVIS_NO)"],
   ["Tarih, KayitTarihi", "fiş tarihi (bitiş, plan ya da kayıt) ve kayıt tarihi"],
-  ["Durum (@kod), Iptal", "iş emri durumu; iptal edildiyse Iptal = evet"],
+  ["Durum (@kod), Iptal", "servis durumu; iptal edildiyse Iptal = evet"],
   ["Hizmet, TalepTuru, Oncelik", "hizmet adı, talep türü, öncelik"],
   ["Musteri/Unvan, Telefon, Telefon2, Eposta, Adres, Ilce, Il, VergiDairesi, VergiNo", "TICARI_UNVANI, ADRESI, ILCESI, ILI, VERGI_DAIRESI, VERGI_NO"],
   ["Cihaz/UrunAdi, Marka, Model, SeriNo, GarantiBitis", "URUN_ADI, MARKASI, MODELI, SERI_NO"],
   ["Teknisyen, MusteriGrubu", "atanan teknisyen, müşteri grubu (partner)"],
-  ["Randevu/Baslangic, Bitis · Calisma/Baslama, Bitis", "randevu saati; işin başlama ve bitişi (SERVISFISISLEMLER BSL / BTS)"],
+  ["Randevu/Baslangic, Bitis · Calisma/Baslama, Bitis", "randevu saati; servisin başlama ve bitişi (SERVISFISISLEMLER BSL / BTS)"],
   ["Gelis/Tarih, Getiren, Personel", "GELIS_TARIHI, GELIS_MUSTERI, GELIS_PERSONEL"],
   ["Teslim/Tarih, TeslimAlan, Personel", "TESLIM_TARIHI, TESLIM_MUSTERI, TESLIM_PERSONEL"],
   ["Garanti", "garanti kapsamında mı (evet / hayir)"],
-  ["MusteriAriza, Tespit, EkParcalar, Aciklama, TeknisyenNotu", "MUSTERI_ARIZA, teknisyenin tespiti, EK_PARCALAR, iş açıklaması, kapanış notu"],
+  ["MusteriAriza, Tespit, EkParcalar, Aciklama, TeknisyenNotu", "MUSTERI_ARIZA, teknisyenin tespiti, EK_PARCALAR, servis açıklaması, kapanış notu"],
   ["Satirlar/Satir: SiraNo, Ad, Tur (@kod), Miktar, BirimFiyat, Tutar, Garanti, SeriNolar/SeriNo", "yapılan işlemler ve malzemeler (HRKSERVISHRK)"],
   ["Toplamlar/Parca, Iscilik, Ulasim, Diger, Genel, Tahsil, Kalan, YaziIle", "TOPLAM_PARCA_KPB, TOPLAM_ISCILIK_KPB, TOPLAM_GENEL_KPB, YAZI_ILE_KPB"],
   ["Imza/Ad, Tarih, Resim", "müşterinin ekranda attığı imza (Resim data: adresi)"],
@@ -66,7 +66,7 @@ const yn = (b: boolean) => (b ? "evet" : "hayir");
 /** Yalnız png / jpg data: adresi geçer (görüntüleyicide başka adrese istek gitmesin). */
 const dataImg = (v: string | null) => (v && /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(v) ? v : "");
 
-/** İş emrinden üretilen servis fişi XML'i. */
+/** Servisten üretilen servis fişi XML'i. */
 export function buildServiceXml(x: ServiceXmlData): string {
   const e = (tag: string, v: unknown, attrs = "") => `<${tag}${attrs}>${xmlText(v)}</${tag}>`;
   const f = x.firma, m = x.musteri, c = x.cihaz, t = x.toplamlar;

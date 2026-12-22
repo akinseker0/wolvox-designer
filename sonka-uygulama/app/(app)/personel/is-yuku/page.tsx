@@ -19,7 +19,7 @@ export default async function IsYuku({ searchParams }: { searchParams: Promise<{
   const num = (v: number, href: string) => (v ? <Link href={href}>{v}</Link> : <span className="muted">0</span>);
   return (
     <>
-      <PageHead title="İş yükü raporu" sub="Her personelin bugün ve bu hafta planlı işi, açık ve geciken işi, seçilen tarih aralığında bitirdiği iş. İşi yapan teknisyene göre sayılır.">
+      <PageHead title="İş yükü raporu" sub="Her personelin bugün ve bu hafta planlı servisi, açık ve geciken servisi, seçilen tarih aralığında bitirdiği servis. Servisi yapan personele göre sayılır.">
         {can(u, "workorders.export") ? <a className="btn" href={`/personel/is-yuku/excel?bas=${r.bas}&bit=${r.bit}`}>Excel&apos;e aktar</a> : null}
       </PageHead>
       <SubTabs items={hrTabs(u)} active="/personel/is-yuku" />
@@ -30,14 +30,14 @@ export default async function IsYuku({ searchParams }: { searchParams: Promise<{
         <span className="small muted">Tarih aralığı yalnız &quot;Aralıkta biten&quot; sütununu etkiler; diğerleri bugüne göredir.</span>
       </form>
       <div className="grid g4" style={{ marginBottom: 14 }}>
-        <Stat color="blue" label="Bugün planlı iş" value={sum("bugun")} />
-        <Stat color="purple" label={`Bu hafta planlı iş (${week.label})`} value={sum("hafta")} />
-        <Stat color="yellow" label={`Açık iş · ${sum("geciken")} geciken`} value={sum("acik")} href="/is-emirleri/bekleyen" />
-        <Stat color="aqua" label={`Biten iş · ${fmt(r.bas)} – ${fmt(r.bit)}`} value={sum("biten")} />
+        <Stat color="blue" label="Bugün planlı servis" value={sum("bugun")} />
+        <Stat color="purple" label={`Bu hafta planlı servis (${week.label})`} value={sum("hafta")} />
+        <Stat color="yellow" label={`Açık servis · ${sum("geciken")} geciken`} value={sum("acik")} href="/is-emirleri/bekleyen" />
+        <Stat color="aqua" label={`Biten servis · ${fmt(r.bas)} – ${fmt(r.bit)}`} value={sum("biten")} />
       </div>
       <Card title="Personel bazında">
-        {all.length === 0 ? <Empty>Teknisyen yok.</Empty> : (
-          <Table head={["Personel", "Bugün planlı", "Bugün biten", "Bu hafta planlı", "Açık iş", "Geciken", "Aralıkta biten", "Günlük ortalama"]}
+        {all.length === 0 ? <Empty>Personel yok.</Empty> : (
+          <Table head={["Personel", "Bugün planlı", "Bugün biten", "Bu hafta planlı", "Açık servis", "Geciken", "Aralıkta biten", "Günlük ortalama"]}
             foot={<tr><td><b>Toplam</b></td><td className="r">{sum("bugun")}</td><td className="r">{sum("bugunBiten")}</td><td className="r">{sum("hafta")}</td><td className="r">{sum("acik")}</td><td className="r">{sum("geciken")}</td><td className="r">{sum("biten")}</td><td className="r">{avg(sum("biten"))}</td></tr>}>
             {all.map((x) => (
               <tr key={x.id ?? "merkez"}>
@@ -53,7 +53,7 @@ export default async function IsYuku({ searchParams }: { searchParams: Promise<{
             ))}
           </Table>
         )}
-        <p className="small muted">Bugün ve hafta planlanan tarihe göre (iptal hariç); biten iş Yapıldı ya da Tamamlanan durumundaki iştir ve bitiş tarihine göre sayılır. Günlük ortalama = aralıkta biten ÷ {r.days} gün.</p>
+        <p className="small muted">Bugün ve hafta planlanan tarihe göre (iptal hariç); biten servis Bitti ya da Kapandı durumundaki servistir ve bitiş tarihine göre sayılır. Günlük ortalama = aralıkta biten ÷ {r.days} gün.</p>
       </Card>
     </>
   );

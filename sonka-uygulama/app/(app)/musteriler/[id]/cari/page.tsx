@@ -24,7 +24,7 @@ import {
 
 const DOC_HREF: Record<string, string> = { WorkOrder: "/is-emirleri/", Sale: "/satis/", RentalContract: "/kiralama/", Project: "/projeler/", Invoice: "/fatura/", Cheque: "/finans/cek-senet/" };
 
-/** Cari ekstre (Wolvox: Cari hesap ekstresi). Devreden bakiye + dönem hareketleri + yürüyen bakiye + açık / kapalı durumu. */
+/** Hesap ekstresi (Wolvox: Cari hesap ekstresi). Devreden bakiye + dönem hareketleri + yürüyen bakiye + açık / kapalı durumu. */
 export default async function CariEkstre({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ bas?: string; bit?: string; durum?: string }> }) {
   const u = await requirePerm("cari.view");
   const { id } = await params;
@@ -103,7 +103,7 @@ export default async function CariEkstre({ params, searchParams }: { params: Pro
             <tr><td colSpan={5}><b>Dönem toplamı</b></td><td className="r"><b>{tl(s.pDebit)}</b></td><td className="r"><b>{tl(s.pCredit)}</b></td><td className="r"><b>{durum ? "" : cariText(s.end)}</b></td><td /><td /></tr>
           </Table>
         )}
-        <p className="small muted">İş emri, satış, fatura, {FEATURES.kiralama ? "kiralama, " : ""}çek ve proje satırları belgeden gelir; belge değişince kendiliğinden güncellenir. &quot;Açık&quot; satırlar henüz ödemeyle kapanmamış tutardır (eskiden yeniye kapatılır).</p>
+        <p className="small muted">Servis, satış, fatura, {FEATURES.kiralama ? "kiralama, " : ""}çek ve proje satırları belgeden gelir; belge değişince kendiliğinden güncellenir. &quot;Açık&quot; satırlar henüz ödemeyle kapanmamış tutardır (eskiden yeniye kapatılır).</p>
       </Card>
 
       {manage ? (
@@ -128,7 +128,7 @@ export default async function CariEkstre({ params, searchParams }: { params: Pro
               <F label="Belge no"><input name="docNo" placeholder="Boş bırakılırsa sayaçtan verilir" /></F>
               <F label="Açıklama" wide><input name="note" /></F>
               <div className="wide"><Submit className="primary">Kaydet</Submit></div>
-              <p className="small muted wide">TL işlemde &quot;Tutar&quot;, dövizli işlemde döviz tutarı ve kur yazılır (TL karşılığı = döviz × kur). Belgeye bağlı tahsilatı (iş emri, satış, {FEATURES.kiralama ? "kiralama, " : ""}proje) kendi ekranından alın. Kaydettikten sonra satırdaki &quot;Makbuz&quot; ile makbuz yazdırılır.</p>
+              <p className="small muted wide">TL işlemde &quot;Tutar&quot;, dövizli işlemde döviz tutarı ve kur yazılır (TL karşılığı = döviz × kur). Belgeye bağlı tahsilatı (servis, satış, {FEATURES.kiralama ? "kiralama, " : ""}proje) kendi ekranından alın. Kaydettikten sonra satırdaki &quot;Makbuz&quot; ile makbuz yazdırılır.</p>
             </form>
           </Card>
           <Card title="Açılış bakiyesi / dekont">

@@ -37,7 +37,7 @@ export default async function BelgeNumaralari({ searchParams }: { searchParams: 
       {edit || sp.yeni ? <CounterForm c={edit} /> : null}
       <Card title="Nasıl çalışır">
         <p className="small">Yeni belge kaydedilirken belge türünün varsayılan sayacından numara alınır ve sayaç bir artar. İki kullanıcı aynı anda kaydetse de aynı numarayı almaz. Daha önce kullanılmış bir numaraya denk gelirse o numara atlanır.</p>
-        <p className="small muted">Cari harekette Belge no alanı boş bırakılırsa numara buradan verilir. Fatura, alış ve üretim fişleri sonraki adımlarda bu sayaçlara bağlanacak.</p>
+        <p className="small muted">Hesap hareketinde Belge no alanı boş bırakılırsa numara buradan verilir. Fatura, alış ve üretim fişleri sonraki adımlarda bu sayaçlara bağlanacak.</p>
       </Card>
     </>
   );

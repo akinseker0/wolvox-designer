@@ -1,5 +1,5 @@
-// Otomatik SMS (15-santral-sms.md, /santral/sms/otomatik): iş emri olayları, periyodik bakım, kaçan çağrı, memnuniyet.
-// İş emri olayları iş geçmişine (WorkOrderEvent) yazılır; işlem bitince (işlem geri alınırsa olay da yoktur) burada okunur
+// Otomatik SMS (15-santral-sms.md, /santral/sms/otomatik): servis olayları, periyodik bakım, kaçan çağrı, memnuniyet.
+// Servis olayları iş geçmişine (WorkOrderEvent) yazılır; işlem bitince (işlem geri alınırsa olay da yoktur) burada okunur
 // ve kurala göre SMS gider. Zamanlayıcı (lib/jobs.ts) aynı işi 5 dakikada bir yedek olarak tekrarlar.
 import "server-only";
 import { db } from "@/lib/db";
@@ -40,7 +40,7 @@ export function kickAutoSms() {
     .catch(() => setTimeout(run, 1500));
 }
 
-/** Son 1 saatteki işlenmemiş iş emri olaylarına kural uygular. Olay önce sahiplenilir (iki kez SMS gitmez). */
+/** Son 1 saatteki işlenmemiş servis olaylarına kural uygular. Olay önce sahiplenilir (iki kez SMS gitmez). */
 export async function processAutoSms(): Promise<number> {
   if (running) { again = true; return 0; }
   running = true;
@@ -76,7 +76,7 @@ export async function processAutoSms(): Promise<number> {
         const text = render(rule.body, wo.customer.name, {
           isno: String(wo.orderNo),
           tarih: wo.scheduledAt ? (dtText(wo.scheduledAt).endsWith("00:00") ? d(wo.scheduledAt) : dtText(wo.scheduledAt)) : "",
-          teknisyen: wo.technician?.name ?? "",
+          personel: wo.technician?.name ?? "",
           hizmet: wo.service?.name ?? "",
           tutar: tl(wo.totalAmount),
           odenen: tl(paid),

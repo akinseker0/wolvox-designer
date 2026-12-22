@@ -34,7 +34,7 @@ export default async function Atolye({ searchParams }: { searchParams: Promise<S
       include: { supplier: { select: { id: true, name: true } }, workOrder: { include: woInclude } },
     });
     table = rows.length === 0 ? <Empty>Dış serviste cihaz yok.</Empty> : (
-      <Table head={["İş", "Müşteri", "Cihaz", "Dış servis firması", "Gidiş", "Bekleyen gün", "Ücreti"]}>
+      <Table head={["Servis", "Müşteri", "Cihaz", "Dış servis firması", "Gidiş", "Bekleyen gün", "Ücreti"]}>
         {rows.map((x) => (
           <tr key={x.id}>
             <td><Link href={`/is-emirleri/${x.workOrderId}`}>#{x.workOrder.orderNo}</Link> <WoBadge status={x.workOrder.status} /></td>
@@ -55,7 +55,7 @@ export default async function Atolye({ searchParams }: { searchParams: Promise<S
       include: { ...woInclude, externals: { where: { returnedAt: null }, select: { supplier: { select: { name: true } } } } },
     });
     table = rows.length === 0 ? <Empty>{tab === "teslim" ? "Teslim edilen cihaz yok." : "Serviste bekleyen cihaz yok."}</Empty> : (
-      <Table head={tab === "teslim" ? ["İş", "Müşteri", "Cihaz", "Geliş", "Teslim", "Teslim alan", "Tutar"] : ["İş", "Müşteri", "Cihaz", "Arıza", "Geliş", "Bekleyen gün", "Teknisyen"]}>
+      <Table head={tab === "teslim" ? ["Servis", "Müşteri", "Cihaz", "Geliş", "Teslim", "Teslim alan", "Tutar"] : ["Servis", "Müşteri", "Cihaz", "Arıza", "Geliş", "Bekleyen gün", "Personel"]}>
         {rows.map((w) => (
           <tr key={w.id}>
             <td><Link href={`/is-emirleri/${w.id}`}>#{w.orderNo}</Link> <WoBadge status={w.status} />{FEATURES.cihazGaranti && w.underWarranty ? <> <Badge kind="DONE">Garantili</Badge></> : null}{w.externals.length ? <> <Badge kind="POSTPONED">Dış serviste</Badge></> : null}</td>
@@ -74,7 +74,7 @@ export default async function Atolye({ searchParams }: { searchParams: Promise<S
 
   return (
     <>
-      <PageHead title="Atölye servisi" sub="Servise getirilen cihazlar: kabul, dış servis ve teslim. Kayıtlar iş emrinin Atölye servisi bölümünden girilir." />
+      <PageHead title="Atölye servisi" sub="Servise getirilen cihazlar: kabul, dış servis ve teslim. Kayıtlar servisin Atölye servisi bölümünden girilir." />
       <div className="grid g3">
         <Stat label="Serviste bekleyen" value={String(shopCount)} href="/is-emirleri/atolye" />
         <Stat label="Dış serviste" value={String(awayCount)} href="/is-emirleri/atolye?sekme=dis" color="orange" />
@@ -86,7 +86,7 @@ export default async function Atolye({ searchParams }: { searchParams: Promise<S
       <Card>
         <form className="inline" action="/is-emirleri/atolye" style={{ marginBottom: 8 }}>
           {tab !== "serviste" ? <input type="hidden" name="sekme" value={tab} /> : null}
-          <input name="q" defaultValue={sp.q} placeholder="Müşteri, iş no, cihaz, seri no, arıza" style={{ minWidth: 240 }} />
+          <input name="q" defaultValue={sp.q} placeholder="Müşteri, servis no, cihaz, seri no, arıza" style={{ minWidth: 240 }} />
           {tab === "dis" ? <select name="firma" defaultValue={sp.firma ?? ""}><option value="">Tüm firmalar</option>{suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select> : null}
           <button>Süz</button>
         </form>

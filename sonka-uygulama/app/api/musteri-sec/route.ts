@@ -1,4 +1,4 @@
-// Müşteri seçme kutusunun anlık sonuçları (yeni iş emri, satış, teklif, proje... formlarında yazdıkça çıkar).
+// Müşteri seçme kutusunun anlık sonuçları (yeni servis, satış, teklif, proje... formlarında yazdıkça çıkar).
 // Müşteri seçme adımı olan bir sayfayı açabilen herkes kullanabilir; yalnız ad, no, telefon ve ilçe döner.
 import { getUser, can } from "@/lib/auth";
 import { db } from "@/lib/db";

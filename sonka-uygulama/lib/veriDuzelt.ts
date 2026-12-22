@@ -30,7 +30,7 @@ export async function eskiFaturaBekleyenleri() {
         AND NOT EXISTS (SELECT 1 FROM "Invoice" i WHERE i.status = 'SENT' AND i."saleId" = s.id)`,
   ]);
   await db.setting.create({ data: { key: ESKI_FATURALAR, value: { tarih: new Date().toISOString(), is: isler, satis: satislar } } });
-  if (isler || satislar) console.log(`[veri] Eski biten ${isler} iş ve ${satislar} satış "Faturası kesilmeyenler" listesine alındı.`);
+  if (isler || satislar) console.log(`[veri] Eski biten ${isler} servis ve ${satislar} satış "Faturası kesilmeyenler" listesine alındı.`);
 }
 
 const KISISEL_DEPO = "veri.kisiselDepoKaldir";

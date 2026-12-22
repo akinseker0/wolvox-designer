@@ -2,7 +2,7 @@
 //
 // Ağırlıklı ortalama maliyet = maliyetli hareketlerin Σ(miktar × birim maliyet) / Σ miktar.
 // Maliyetli hareket: firma malı, birim maliyeti yazılmış, transfer olmayan hareket (alış girişi, alış iadesi çıkışı, maliyet girilen elle giriş, bunların iptali).
-// Satış / iş emri çıkışlarında birim maliyet yok, ortalamayı değiştirmez. Wolvox'un maliyet yöntemi (ortalama / FIFO) programın içinde,
+// Satış / servis çıkışlarında birim maliyet yok, ortalamayı değiştirmez. Wolvox'un maliyet yöntemi (ortalama / FIFO) programın içinde,
 // sorgularda yok; burada ağırlıklı ortalama kullanıldı (doğrulanmadı).
 import { Prisma, type PrismaClient } from "@prisma/client";
 

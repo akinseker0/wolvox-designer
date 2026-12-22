@@ -79,7 +79,7 @@ export async function updateDeviceComponent(fd: FormData) {
   });
 }
 
-/** Bugün değiştirildi (iş emri olmadan yerinde değişim): son değişim bugün, sonraki = bugün + periyot. */
+/** Bugün değiştirildi (servis olmadan yerinde değişim): son değişim bugün, sonraki = bugün + periyot. */
 export async function markComponentChanged(fd: FormData) {
   const me = await requirePerm("customers.edit");
   const id = str(fd, "id");

@@ -82,19 +82,19 @@ export default async function KiralamaDetay({ params, searchParams }: { params: 
               ))}
             </Table>
           </Card>
-          <Card title="Bakım iş emirleri">
+          <Card title="Bakım servisler">
             {c.workOrders.length ? (
-              <Table head={["İş emri", "Durum", "Teknisyen", "Tarih"]}>
+              <Table head={["Servis", "Durum", "Personel", "Tarih"]}>
                 {c.workOrders.map((w) => <tr key={w.id}><td><Link href={`/is-emirleri/${w.id}`}>#{w.orderNo}</Link></td><td><WoBadge status={w.status} /></td><td>{w.technician?.name ?? "—"}</td><td className="small">{fmtDate(w.doneAt ?? w.scheduledAt)}</td></tr>)}
               </Table>
-            ) : <p className="small muted">Bakım iş emri açılmadı.</p>}
+            ) : <p className="small muted">Bakım servis açılmadı.</p>}
             {c.status === "ACTIVE" && manage && can(me, "workorders.create") ? (
               <form action={openRentalMaintenance} className="form-grid" style={{ marginTop: 10 }}>
                 <input type="hidden" name="id" value={c.id} />
                 <label className="f">Hizmet<select name="serviceId" defaultValue={bakim?.id}>{services.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
-                <label className="f">Teknisyen<select name="technicianId" defaultValue=""><option value="">Merkez (atanmadı)</option>{techs.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
+                <label className="f">Personel<select name="technicianId" defaultValue=""><option value="">Atanmamış</option>{techs.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
                 <label className="f">Planlanan tarih<input type="date" name="scheduledAt" defaultValue={v.maint ? isoDate(v.maint) : ""} /></label>
-                <div className="wide"><Submit>Bakım iş emri aç</Submit></div>
+                <div className="wide"><Submit>Bakım servis aç</Submit></div>
               </form>
             ) : null}
           </Card>

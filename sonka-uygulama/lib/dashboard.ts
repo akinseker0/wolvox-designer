@@ -6,10 +6,10 @@ import "server-only";
 //    kalemlerin toplamı ayrıca "vadesi geçmiş" diye kutunun başlığında yazar (dönemden bağımsız).
 //  - Çek / senet: açık evraktan vadesi seçili dönemin içinde olanlar.
 //  [Müşteri isteği, 2026-12-21] İş kutuları sadeleşti; açılan iş hemen "Bekleyen"e, biten iş "Tamamlanan"a düşer:
-//  - Bekleyen işler: seçili dönemde açılmış ve henüz bitmemiş işler (Merkez, Atanan, Ertelenen); açılış tarihine göre (2026-12-22).
-//  - Yapılacak servis: planlanan tarihi dönem içinde olan açık işler.
-//  - Acil işler: seçili dönemde açılmış, acil işaretli ve henüz bitmemiş işler.
-//  - Tamamlanan işler: dönem içinde biten işler (Yapıldı ve Tamamlanan); bitiş tarihi yoksa kapanış tarihi sayılır.
+//  - Bekleyen servisler: henüz bitmemiş (Atanmamış, Atanan, Ertelenen) ve seçili dönemde planlanmış ya da açılmış servisler.
+//    [Müşteri isteği, 2026-12-22] Eski "Bekleyen işler" ve "Yapılacak servis" kutuları tek kutu oldu; eski ?liste=servis adresi buna gider.
+//  - Acil servis işleri: seçili dönemde açılmış, acil işaretli ve henüz bitmemiş işler.
+//  - Biten servisler: dönem içinde biten işler (Yapıldı ve Tamamlanan); bitiş tarihi yoksa kapanış tarihi sayılır.
 //  - Tahsilat: dönem içinde alınan tahsilatlar.
 import type { Prisma } from "@prisma/client";
 import { db } from "./db";
@@ -59,7 +59,7 @@ export function dashPeriod(v?: string, bas?: string, bit?: string, yilParam?: st
 
 const OPEN_WO = ["CENTER", "ASSIGNED", "POSTPONED"] as const;
 
-/** Kutu anahtarı → iş emri süzgeci (sayım ve liste aynı süzgeci kullanır); personel verilirse yalnız o kişinin (teknisyen ya da satıcı) işleri */
+/** Kutu anahtarı → servis süzgeci (sayım ve liste aynı süzgeci kullanır); personel verilirse yalnız o kişinin (teknisyen ya da satıcı) işleri */
 export function woWhere(key: string, p: DashPeriod, personel?: string): Prisma.WorkOrderWhereInput | null {
   const w = woBase(key, p);
   if (!w || !personel) return w;
@@ -68,33 +68,43 @@ export function woWhere(key: string, p: DashPeriod, personel?: string): Prisma.W
 function woBase(key: string, p: DashPeriod): Prisma.WorkOrderWhereInput | null {
   // "İş adedi": dönemde açılan işler (iptal edilenler hariç)
   if (key === "is") return { status: { not: "CANCELLED" }, createdAt: { gte: p.from, lt: p.to } };
-  if (key === "servis") return { status: { in: [...OPEN_WO] }, scheduledAt: { gte: p.from, lt: p.to } };
+
   if (key === "tamamlanan") return { status: { in: ["DONE", "COMPLETED"] }, OR: [{ doneAt: { gte: p.from, lt: p.to } }, { doneAt: null, completedAt: { gte: p.from, lt: p.to } }] };
-  if (key === "bekleyen") return { status: { in: [...OPEN_WO] }, createdAt: { gte: p.from, lt: p.to } };
+  if (key === "bekleyen" || key === "servis") return { status: { in: [...OPEN_WO] }, OR: [{ scheduledAt: { gte: p.from, lt: p.to } }, { createdAt: { gte: p.from, lt: p.to } }] };
+  // [Müşteri isteği, 2026-12-22] Atanan servis işleri: personele atanmış, henüz bitmemiş ve seçili dönemde planlanmış ya da açılmış servisler
+  if (key === "atanan") return { status: "ASSIGNED", technicianId: { not: null }, OR: [{ scheduledAt: { gte: p.from, lt: p.to } }, { createdAt: { gte: p.from, lt: p.to } }] };
   // [Müşteri isteği, 2026-12-22] Bekleyen ve acil işler de seçili dönemde açılanlara göre (önce tarihe bakılmıyordu)
   if (key === "acil") return { status: { in: [...OPEN_WO] }, priority: "ACIL", createdAt: { gte: p.from, lt: p.to } };
   return null;
 }
 
-export async function dashCounts(p: DashPeriod, show: { money: boolean; cheque: boolean; jobs: boolean }, personel?: string) {
+export async function dashCounts(p: DashPeriod, show: { money: boolean; cheque: boolean; jobs: boolean; bakim?: boolean }, personel?: string) {
   const cnt = (k: string) => (show.jobs ? db.workOrder.count({ where: woWhere(k, p, personel)! }) : Promise.resolve(0));
-  const [is, servis, tamamlanan, bekleyen, acil, items, cheques, paid] = await Promise.all([
+  const [is, servis, tamamlanan, bekleyen, acil, items, cheques, paid, bakim, atanan] = await Promise.all([
     cnt("is"), cnt("servis"), cnt("tamamlanan"), cnt("bekleyen"), cnt("acil"),
     show.money ? openItems(db) : Promise.resolve([]),
     show.cheque ? db.cheque.findMany({ where: { status: { in: OPEN_STATUSES }, dueDate: { gte: p.from, lt: p.to } }, select: { docType: true, amount: true, paidAmount: true } }) : Promise.resolve([]),
     show.money ? db.payment.aggregate({ _sum: { amount: true }, _count: true, where: { reversedAt: null, method: { not: "OPEN" }, createdAt: { gte: p.from, lt: p.to } } }) : Promise.resolve(null),
+    show.bakim ? db.maintenanceReminder.count({ where: bakimWhere(p) }) : Promise.resolve(0),
+    cnt("atanan"),
   ]);
   const due = items.filter((i) => i.due >= p.from && i.due < p.to);
   const late = items.filter((i) => i.due < dayStart());
   const sum = (l: typeof items) => Math.round(l.reduce((s, i) => s + i.open, 0) * 100) / 100;
   const inCh = cheques.filter((c) => !isOwn(c.docType)), outCh = cheques.filter((c) => isOwn(c.docType));
   return {
-    is, servis, tamamlanan, bekleyen, acil,
+    is, servis, tamamlanan, bekleyen, acil, bakim, atanan,
     alacak: { due: sum(due.filter((i) => i.open > 0)), late: sum(late.filter((i) => i.open > 0)), cnt: due.filter((i) => i.open > 0).length },
     borc: { due: 0 - sum(due.filter((i) => i.open < 0)), late: 0 - sum(late.filter((i) => i.open < 0)), cnt: due.filter((i) => i.open < 0).length },
     cek: { cnt: cheques.length, inSum: inCh.reduce((s, c) => s + remaining(c), 0), outSum: outCh.reduce((s, c) => s + remaining(c), 0) },
     tahsilat: { sum: n(paid?._sum.amount), cnt: paid?._count ?? 0 },
   };
+}
+
+/** [Müşteri isteği, 2026-12-22] Periyodik servis bakım kutusu: periyodu girilmiş servis / bakımlardan (açık bakım hatırlatması)
+ *  bakım tarihi seçili dönemin içinde olanlar. Kutu ve tıklayınca açılan liste aynı süzgeci kullanır. */
+export function bakimWhere(p: DashPeriod): Prisma.MaintenanceReminderWhereInput {
+  return { status: "OPEN", dueDate: { gte: p.from, lt: p.to }, customer: { deletedAt: null } };
 }
 
 /** Alacak / borç kutusunun listesi: vadesi seçili dönemin içinde olan açık cari kalemler */

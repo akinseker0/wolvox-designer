@@ -135,8 +135,8 @@ export async function createContractWorkOrder(fd: FormData) {
     const wo = await db.$transaction(async (tx) => {
       const k = await tx.maintenanceContract.findUnique({ where: { id }, include: { customer: { select: { partnerId: true, deletedAt: true, addresses: { where: { deletedAt: null, isPrimary: true }, take: 1 } } }, devices: { select: { deviceId: true }, take: 1 } } });
       if (!k || k.customer.deletedAt) throw new UserError("Sözleşme bulunamadı");
-      if (k.status !== "AKTIF") throw new UserError("Yalnız aktif sözleşmeden iş açılır");
-      if (await tx.workOrder.count({ where: { maintenanceContractId: id, status: { in: ["CENTER", "ASSIGNED", "POSTPONED"] } } })) throw new UserError("Bu sözleşmenin açık bir bakım işi zaten var");
+      if (k.status !== "AKTIF") throw new UserError("Yalnız aktif sözleşmeden servis açılır");
+      if (await tx.workOrder.count({ where: { maintenanceContractId: id, status: { in: ["CENTER", "ASSIGNED", "POSTPONED"] } } })) throw new UserError("Bu sözleşmenin açık bir bakım servisi zaten var");
       const serviceId = k.serviceId ?? (await tx.service.findFirst({ where: { active: true, maintenanceMonths: { not: null } }, orderBy: { name: "asc" }, select: { id: true } }))?.id ?? (await tx.service.findFirst({ where: { active: true }, orderBy: { name: "asc" }, select: { id: true } }))?.id;
       if (!serviceId) throw new UserError("Sözleşmeye bakım hizmeti seçin");
       const addressId = k.addressId ?? k.customer.addresses[0]?.id ?? null;
@@ -153,8 +153,8 @@ export async function createContractWorkOrder(fd: FormData) {
       await woEvent(tx, w.id, me.id, EVENT.CREATED, `Sözleşme ${k.contractNo} bakımı · plan ${isoDate(scheduledAt)}`);
       return w;
     });
-    await audit(me, "CREATE", "WorkOrder", { entityId: wo.id, label: `İş #${wo.orderNo} · sözleşme bakımı`, customerId: wo.customerId });
-    return done(`Bakım işi #${wo.orderNo} açıldı`, `/is-emirleri/${wo.id}`);
+    await audit(me, "CREATE", "WorkOrder", { entityId: wo.id, label: `Servis #${wo.orderNo} · sözleşme bakımı`, customerId: wo.customerId });
+    return done(`Bakım servisi #${wo.orderNo} açıldı`, `/is-emirleri/${wo.id}`);
   });
 }
 
@@ -163,7 +163,7 @@ export async function deleteContract(fd: FormData) {
   const id = str(fd, "id");
   const k = await db.maintenanceContract.findUnique({ where: { id }, include: { _count: { select: { workOrders: true } } } });
   if (!k) return fail("Sözleşme bulunamadı");
-  if (k._count.workOrders) return fail("Sözleşmeden iş açılmış; silmek yerine iptal edin");
+  if (k._count.workOrders) return fail("Sözleşmeden servis açılmış; silmek yerine iptal edin");
   await db.$transaction(async (tx) => {
     await tx.maintenanceReminder.updateMany({ where: { contractId: id, status: "OPEN" }, data: { status: "CANCELLED", closeReason: "Sözleşme silindi" } });
     await tx.maintenanceContract.delete({ where: { id } });

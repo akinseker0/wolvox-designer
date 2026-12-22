@@ -5,7 +5,7 @@ type Res = { cols: string[]; rows: (string | null)[][]; truncated: boolean; ms: 
 
 const EXAMPLES = [
   ["Son 20 müşteri", 'SELECT "name", "phone", "createdAt" FROM "Customer" ORDER BY "createdAt" DESC LIMIT 20'],
-  ["Duruma göre iş emri sayısı", 'SELECT "status", count(*) AS adet FROM "WorkOrder" GROUP BY "status" ORDER BY adet DESC'],
+  ["Duruma göre servis sayısı", 'SELECT "status", count(*) AS adet FROM "WorkOrder" GROUP BY "status" ORDER BY adet DESC'],
   ["Bu ayın kasa hareketleri", `SELECT "kind", sum("amount") AS toplam FROM "CashMovement" WHERE "createdAt" >= date_trunc('month', now()) GROUP BY "kind"`],
 ];
 

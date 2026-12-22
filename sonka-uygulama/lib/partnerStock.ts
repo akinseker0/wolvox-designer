@@ -9,7 +9,7 @@ const r3 = (v: number) => Math.round(v * 1000) / 1000;
 
 /** Partner malı raporu: her depo / teknisyen aracı için alınan, verilen, işte kullanılan, elde duran ve açık ödünç (borç).
  *  Alınan: işe bağlı olmayan girişler (stok girişi, transferle gelen, ödünçle eksiyi kapatan); verilen: işe bağlı olmayan çıkışlar
- *  (transferle giden, stok çıkışı, ödünç kapatmada firmaya geçen); işte kullanılan: iş emri kalemlerinin net düşümü. */
+ *  (transferle giden, stok çıkışı, ödünç kapatmada firmaya geçen); işte kullanılan: servis kalemlerinin net düşümü. */
 export async function partnerStockReport(partnerId: string) {
   const own = { owner: "PARTNER" as const, ownerPartnerId: partnerId };
   const [moves, plain, loans] = await Promise.all([

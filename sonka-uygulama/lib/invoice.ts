@@ -28,10 +28,10 @@ export const asLines = (v: unknown): ILine[] => (Array.isArray(v) ? (v as ILine[
  *  Eski adı turkcell; sayfalar değişmesin diye takma ad olarak duruyor. */
 export { einvState, einvState as turkcell } from "./einvoice/manager";
 
-/** KDV dahil fiyatı KDV hariçe çevirir (iş emri ve satış fiyatları KDV dahil tutuluyor). */
+/** KDV dahil fiyatı KDV hariçe çevirir (servis ve satış fiyatları KDV dahil tutuluyor). */
 const net = (gross: number, vat: number) => Math.round((gross / (1 + vat / 100)) * 10000) / 10000;
 
-/** Seçilen iş emirleri ve satışlardan alıcı ve fatura satırları; hepsi aynı müşteriye ait olmalı. */
+/** Seçilen servisler ve satışlardan alıcı ve fatura satırları; hepsi aynı müşteriye ait olmalı. */
 export async function fromSources(woIds: string[], saleIds: string[]) {
   const [wos, sales] = await Promise.all([
     woIds.length ? db.workOrder.findMany({ where: { id: { in: woIds } }, include: { items: true, service: true } }) : [],
@@ -39,7 +39,7 @@ export async function fromSources(woIds: string[], saleIds: string[]) {
   ]);
   const custIds = [...new Set([...wos.map((w) => w.customerId), ...sales.map((s) => s.customerId)])];
   // Perakende (müşterisiz) satış tek başına faturalanabilir; alıcı elle yazılır. Müşterili kayıtla karışamaz.
-  if (custIds.length > 1) return { error: "Yalnız aynı müşterinin işleri ve satışları tek faturada birleşir" as const };
+  if (custIds.length > 1) return { error: "Yalnız aynı müşterinin servisleri ve satışları tek faturada birleşir" as const };
   const prodIds = wos.flatMap((w) => w.items.filter((i) => i.kind === "PRODUCT" && i.catalogId).map((i) => i.catalogId!));
   const prods = new Map((await db.product.findMany({ where: { id: { in: prodIds } }, select: { id: true, vatRate: true } })).map((p) => [p.id, p.vatRate]));
   const svcIds = [...wos.flatMap((w) => w.items.filter((i) => i.kind === "SERVICE" && i.catalogId).map((i) => i.catalogId!)), ...sales.flatMap((x) => x.lines.filter((l) => l.serviceId).map((l) => l.serviceId!))];
@@ -65,7 +65,7 @@ export function buyerOf(c: { name: string; taxNumber: string | null; nationalId:
   return { buyerName: c.name, buyerTaxNo: c.taxNumber ?? c.nationalId ?? "", buyerTaxOffice: c.taxOffice ?? "", buyerAddress: a === "—" ? "" : a };
 }
 
-/** Bu iş emri ya da satış için kesilmiş (iptal edilmemiş) e-Fatura. Birleşik faturada satış, fatura numarasından da bulunur. */
+/** Bu servis ya da satış için kesilmiş (iptal edilmemiş) e-Fatura. Birleşik faturada satış, fatura numarasından da bulunur. */
 export async function issuedInvoiceFor(q: { workOrderId?: string; saleId?: string; externalNo?: string | null }) {
   const or: { workOrderIds?: { has: string }; saleId?: string; invoiceNo?: string }[] = [];
   if (q.workOrderId) or.push({ workOrderIds: { has: q.workOrderId } });

@@ -72,22 +72,22 @@ export default async function Urunler({ searchParams }: { searchParams: Promise<
 
   return (
     <>
-      <PageHead title={`Stok kartları (${total})`}>
+      <PageHead title={`Ürün kartları (${total})`}>
         <Link className="btn" href="/urunler/doviz-kuru">Dolar kuru: {r ? `${r.toLocaleString("tr-TR", { minimumFractionDigits: 4 })} ₺` : "—"}</Link>
-        <Link className="btn primary" href="/urunler/yeni">Yeni stok kartı</Link>
+        <Link className="btn primary" href="/urunler/yeni">Ürün ekle</Link>
       </PageHead>
       <SubTabs items={CATALOG_TABS} active="/urunler" />
       <div className={sel ? "stok-kart" : "grid g2"} style={{ alignItems: "start" }}>
         <div className={sel ? "sk-list" : undefined}>
         <Card>
           <form className="inline" action="/urunler" style={{ marginBottom: 8 }}>
-            <input name="q" defaultValue={sp.q} placeholder="Stok adı, kodu veya barkod ara..." />
+            <input name="q" defaultValue={sp.q} placeholder="Ürün adı, kodu veya barkod ara..." />
             <select name="grup" defaultValue={sp.grup ?? ""}><option value="">Tüm gruplar</option>{cats.map((c) => <option key={c.id} value={c.id}>{c.parentId ? `  ↳ ${c.name}` : c.name}</option>)}</select>
             <select name="tur" defaultValue={sp.tur ?? ""}><option value="">Tüm türler</option>{Object.entries(PRODUCT_KIND).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
             <button>Ara</button>
           </form>
-          {products.length === 0 ? <Empty add={!sp.q && !sp.grup && !sp.tur ? { href: "/urunler/yeni", label: "İlk stok kartını ekle" } : null}>{!sp.q && !sp.grup && !sp.tur ? "Henüz stok kartı yok. Sattığınız ve kullandığınız ürünler burada listelenir." : "Aramaya uyan stok kartı yok."}</Empty> : (
-            <Table head={sel ? ["Kod", "Stok adı", "Bakiye"] : ["Kod", "Grup", "Stok adı", "Tür", "Satış F.", "Bakiye"]} foot={pages > 1 ? <tr><td colSpan={sel ? 3 : 6} className="small muted">{found} kart · sayfa {page} / {pages} {page > 1 ? <Link href={pageHref(page - 1)}>← Önceki</Link> : null} {page < pages ? <Link href={pageHref(page + 1)}>Sonraki →</Link> : null}</td></tr> : undefined}>
+          {products.length === 0 ? <Empty add={!sp.q && !sp.grup && !sp.tur ? { href: "/urunler/yeni", label: "İlk ürünü ekle" } : null}>{!sp.q && !sp.grup && !sp.tur ? "Henüz ürün yok. Sattığınız ve kullandığınız ürünler burada listelenir." : "Aramaya uyan ürün yok."}</Empty> : (
+            <Table head={sel ? ["Kod", "Ürün adı", "Bakiye"] : ["Kod", "Grup", "Ürün adı", "Tür", "Satış F.", "Bakiye"]} foot={pages > 1 ? <tr><td colSpan={sel ? 3 : 6} className="small muted">{found} kart · sayfa {page} / {pages} {page > 1 ? <Link href={pageHref(page - 1)}>← Önceki</Link> : null} {page < pages ? <Link href={pageHref(page + 1)}>Sonraki →</Link> : null}</td></tr> : undefined}>
               {products.map((p) => (
                 <tr key={p.id} style={p.id === sel?.id ? { background: "var(--hl, #eef4ff)" } : undefined}>
                   {sel ? <><td>{p.code ?? "—"}</td><td><Link href={link(p.id)}>{p.name}</Link><div className="small muted">{[p.category?.name, PRODUCT_KIND[p.kind] ?? p.kind, p.salePrice != null ? tl(p.salePrice) : null, p.warranty ? `garantili${p.warrantyMonths ? " " + monthsText(p.warrantyMonths) : ""}` : null].filter(Boolean).join(" · ")}</div></td></> : <>
@@ -102,7 +102,7 @@ export default async function Urunler({ searchParams }: { searchParams: Promise<
         </Card>
         </div>
         <div className={sel ? "sk-detail" : undefined}>
-          {!sel ? <Card><Empty>Düzenlemek için soldan bir stok kartı seçin.</Empty></Card> : (
+          {!sel ? <Card><Empty>Düzenlemek için soldan bir ürün kartı seçin.</Empty></Card> : (
             <>
               <Card title={sel.name} right={<span className="small">{qty(bal.get(sel.id) ?? 0)} {sel.unit?.name ?? ""} · {refs!.company} malı{reserved ? <> · ayrılan {qty(reserved)} · kullanılabilir <b>{qty((bal.get(sel.id) ?? 0) - reserved)}</b></> : null}</span>}>
                 <div className="small" style={{ marginBottom: 6 }}>

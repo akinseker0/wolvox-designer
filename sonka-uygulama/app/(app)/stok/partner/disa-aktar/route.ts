@@ -17,5 +17,5 @@ export async function GET(req: Request) {
     out.push(["", "", "", "", "", "", ""]);
     for (const d of debt) out.push(["BORÇ", d.product, "", "", "", "", d.quantity, d.jobs.map((j) => `#${j.orderNo}`).join(" ")]);
   }
-  return sheetResponse("partner-stogu.csv", ["Depo / teknisyen", "Ürün", "Alınan", "Verilen", "İşte kullanılan", "Elde duran", "Borç", "Kullanıldığı işler"], out);
+  return sheetResponse("partner-stogu.csv", ["Depo / personel", "Ürün", "Alınan", "Verilen", "Serviste kullanılan", "Elde duran", "Borç", "Kullanıldığı servisler"], out);
 }

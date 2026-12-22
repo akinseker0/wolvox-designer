@@ -4,7 +4,7 @@ import { getSetting } from "./settings";
 import { WH_PURPOSE } from "./stockExtra";
 import { FEATURES } from "./features";
 
-export const WH_TYPE: Record<string, string> = { MERKEZ: "Merkez", SUBE: "Şube", ARAC: "Teknisyen", PARTNER: "Partner", PROJE: "Proje" };
+export const WH_TYPE: Record<string, string> = { MERKEZ: "Merkez", SUBE: "Şube", ARAC: "Personel", PARTNER: "Partner", PROJE: "Proje" };
 export const MOVE_KIND: Record<string, string> = { IN: "Giriş", OUT: "Çıkış", TRANSFER: "Transfer", ADJUST: "Sayım düzeltme", LOAN: "Ödünç" };
 /** Hareket türü adı; fire / hurda çıkışı nedeniyle yazılır */
 export const moveKindLabel = (m: { kind: string; reason?: string | null }) => (m.reason === "FIRE" ? "Fire" : m.reason === "HURDA" ? "Hurda" : MOVE_KIND[m.kind] ?? m.kind);
@@ -35,7 +35,7 @@ export function OwnerOptions({ refs }: { refs: StockRefs }) {
   );
 }
 
-/** Stok hareketinin kaynak kaydına bağlantı: iş emri kalemi, satış, proje kalemi, fatura. */
+/** Stok hareketinin kaynak kaydına bağlantı: servis kalemi, satış, proje kalemi, fatura. */
 export async function moveSources(rows: { id: string; refType: string | null; refId: string | null }[]) {
   const ids = (t: string) => [...new Set(rows.filter((m) => m.refType === t && m.refId).map((m) => m.refId!))];
   const [items, sales, pItems, invs, prods, counts, projs, wbs] = await Promise.all([
@@ -49,7 +49,7 @@ export async function moveSources(rows: { id: string; refType: string | null; re
     ids("Waybill").length ? db.waybill.findMany({ where: { id: { in: ids("Waybill") } }, select: { id: true, docNo: true } }) : [],
   ]);
   const map = new Map<string, { href: string; label: string }>();
-  for (const i of items) map.set(`WorkOrderItem:${i.id}`, { href: `/is-emirleri/${i.workOrder.id}`, label: `İş #${i.workOrder.orderNo}` });
+  for (const i of items) map.set(`WorkOrderItem:${i.id}`, { href: `/is-emirleri/${i.workOrder.id}`, label: `Servis #${i.workOrder.orderNo}` });
   for (const s of sales) map.set(`Sale:${s.id}`, { href: `/satis/${s.id}`, label: `Satış #${s.saleNo}` });
   for (const p of pItems) map.set(`ProjectItem:${p.id}`, { href: `/projeler/${p.project.id}`, label: `Proje: ${p.project.name}` });
   for (const v of invs) map.set(`Invoice:${v.id}`, v.docType ? { href: `/fatura/alis/${v.id}`, label: `Alış ${v.docNo ?? ""}` } : { href: `/fatura/${v.id}`, label: `Fatura ${v.invoiceNo ?? "taslak"}` });

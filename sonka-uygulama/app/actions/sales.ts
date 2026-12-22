@@ -137,7 +137,7 @@ export async function cancelSale(fd: FormData) {
     const reason = str(fd, "reason");
     if (!reason) throw new UserError("İptal nedenini yazın");
     const wo = await db.workOrder.findFirst({ where: { saleId: sale.id, status: { not: "CANCELLED" } }, select: { orderNo: true } });
-    if (wo) throw new UserError(`Önce montaj işini (#${wo.orderNo}) iptal edin`);
+    if (wo) throw new UserError(`Önce montaj servisini (#${wo.orderNo}) iptal edin`);
     // Fatura işareti: Sonka'da e-Fatura / e-Arşiv olarak kesilmiş (birleşik faturalar dahil) ya da elle fatura no girilmiş satış
     const inv = sale.invoiceStatus === "ISSUED" || sale.invoiceStatus === "SENT" || !!(await db.invoice.findFirst({ where: { saleId: sale.id, status: { not: "CANCELLED" } }, select: { id: true } }));
     if (inv && str(fd, "invoiceAck") !== "on") throw new UserError("Bu satışın faturası var; faturanın ayrıca iptal / iade edileceğini onaylayın");
@@ -164,21 +164,21 @@ export async function cancelSale(fd: FormData) {
   return done("Satış iptal edildi");
 }
 
-/** Satıştan montaj iş emri: müşteri, ana adres ve satıştan eklenen cihazla. */
+/** Satıştan montaj servis: müşteri, ana adres ve satıştan eklenen cihazla. */
 export async function openInstallWorkOrder(fd: FormData) {
   const me = await requireUser();
-  if (!can(me, "workorders.create")) return fail("İş emri açma yetkiniz yok");
+  if (!can(me, "workorders.create")) return fail("Servis açma yetkiniz yok");
   const woId = await attempt(async () => {
     const sale = await db.sale.findUnique({ where: { id: str(fd, "id") }, include: { customer: { include: { addresses: { where: { isPrimary: true }, take: 1 } } } } });
     if (!sale || sale.cancelledAt) throw new UserError("Satış bulunamadı veya iptal edilmiş");
-    if (!sale.customer) throw new UserError("Perakende satıştan montaj işi açılamaz; müşteri gerekli");
+    if (!sale.customer) throw new UserError("Perakende satıştan montaj servisi açılamaz; müşteri gerekli");
     const existing = await db.workOrder.findFirst({ where: { saleId: sale.id, status: { not: "CANCELLED" } }, select: { id: true } });
     if (existing) return existing.id;
     const service = await db.service.findFirst({ where: { id: str(fd, "serviceId"), active: true } });
     if (!service) throw new UserError("Hizmet seçin");
     const technicianId = optStr(fd, "technicianId");
-    if (technicianId && !can(me, "workorders.assign")) throw new UserError("Teknisyen atama yetkiniz yok");
-    if (technicianId && !(await isStaff(db, technicianId, "technician"))) throw new UserError("Seçilen kişi teknisyen değil veya pasif");
+    if (technicianId && !can(me, "workorders.assign")) throw new UserError("Personel atama yetkiniz yok");
+    if (technicianId && !(await isStaff(db, technicianId, "technician"))) throw new UserError("Seçilen kişi personel değil veya pasif");
     const device = await db.customerDevice.findFirst({ where: { saleId: sale.id }, select: { id: true } });
     const addr = sale.customer.addresses[0] ?? null;
     const wo = await db.$transaction(async (tx) => {
@@ -193,9 +193,9 @@ export async function openInstallWorkOrder(fd: FormData) {
       await woEvent(tx, w.id, me.id, EVENT.CREATED, `Satış #${sale.saleNo} üzerinden açıldı`);
       return w;
     });
-    await audit(me, "CREATE", "WorkOrder", { entityId: wo.id, label: `İş emri #${wo.orderNo}`, customerId: sale.customer.id });
+    await audit(me, "CREATE", "WorkOrder", { entityId: wo.id, label: `Servis #${wo.orderNo}`, customerId: sale.customer.id });
     notifyAssigned(technicianId, [wo.id], me.id);
     return wo.id;
   });
-  return done("Montaj iş emri açıldı", `/is-emirleri/${woId}`);
+  return done("Montaj servis açıldı", `/is-emirleri/${woId}`);
 }

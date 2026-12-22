@@ -76,7 +76,7 @@ export default async function KasaDetay({ params, searchParams }: { params: Prom
               <Submit className="primary" confirm="Nakit merkez kasaya geçsin mi?">Teslim et</Submit>
             </form>
           </div>
-          <p className="small muted">Teknisyen kasasında yalnızca sahada alınan nakit durur. Teslim edilen tutar merkez nakit kasasına geçer.</p>
+          <p className="small muted">Personel kasasında yalnızca sahada alınan nakit durur. Teslim edilen tutar merkez nakit kasasına geçer.</p>
         </Card>
       ) : (
         <Card title="Bakiye">

@@ -7,7 +7,7 @@ import { Table } from "@/components/ui";
 import { cariStatement, readStatementToken } from "@/lib/cari-statement";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Cari ekstre", robots: { index: false, follow: false }, referrer: "no-referrer" };
+export const metadata: Metadata = { title: "Hesap ekstresi", robots: { index: false, follow: false }, referrer: "no-referrer" };
 
 const WRAP: React.CSSProperties = { maxWidth: 820, margin: "0 auto", padding: "18px 12px 40px" };
 const MUTED: React.CSSProperties = { color: "#6b7785", fontSize: 12.75 };

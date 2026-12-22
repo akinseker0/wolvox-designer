@@ -10,7 +10,7 @@ export type ProfitRow = { id: string; kind: "WO" | "SALE"; no: number; at: Date;
 /**
  * Kâr / zarar (13-finans.md): ciro − ürün alış maliyeti − teknisyen hakedişi − satıcı primi.
  * Partner işinde ciro = firma hakedişi (FIRMA_PAYI), partner malı ürün maliyeti düşülmez.
- * İş emrinde dış servis (WorkOrderExternal) gideri de maliyettir; garanti kalemi müşteriye 0, maliyeti gider.
+ * Serviste dış servis (WorkOrderExternal) gideri de maliyettir; garanti kalemi müşteriye 0, maliyeti gider.
  * Satıştan açılan montaj işinde ürün (fromSale) cirosu ve maliyeti satışta sayılır.
  */
 export async function profit(from: Date, to: Date) {

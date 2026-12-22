@@ -32,7 +32,7 @@ export default async function PayLinkPage({ params }: { params: Promise<{ id: st
   const now = l.status === "PENDING" ? scopeTotal(items) : null;
   return (
     <>
-      <PageHead title="Online ödeme linki" sub={<>{l.customer.name}{wo ? <> · iş emri <Link href={`/is-emirleri/${wo.id}`}>{wo.orderNo}</Link></> : " · tüm açık alacak"}</>}>
+      <PageHead title="Online ödeme linki" sub={<>{l.customer.name}{wo ? <> · servis <Link href={`/is-emirleri/${wo.id}`}>{wo.orderNo}</Link></> : " · tüm açık alacak"}</>}>
         <Link className="btn" href="/finans/alacaklar">Alacaklar</Link>
       </PageHead>
       <div className="grid g2">

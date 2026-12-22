@@ -16,7 +16,7 @@ export default async function PersonelRapor({ searchParams }: { searchParams: Pr
   const open = emps.map((e) => ({ ...e, ...(bal.get(e.id) ?? { owed: 0, advance: 0 }) })).filter((e) => Math.abs(e.owed) > 0.009 || e.advance > 0.009).sort((a, z) => z.advance - a.advance || z.owed - a.owed);
   return (
     <>
-      <PageHead title="Personel raporu" sub="Maliyet, o aya yazılan maaş, prim, ek ödeme, fazla mesai, personel masrafı, SGK / işveren maliyeti ve o ay oluşan iş / satış hakedişlerinden oluşur."><Link className="btn" href={`/personel/rapor/excel?ay=${month}`}>Excel</Link></PageHead>
+      <PageHead title="Personel raporu" sub="Maliyet, o aya yazılan maaş, prim, ek ödeme, fazla mesai, personel masrafı, SGK / işveren maliyeti ve o ay oluşan servis / satış hakedişlerinden oluşur."><Link className="btn" href={`/personel/rapor/excel?ay=${month}`}>Excel</Link></PageHead>
       <SubTabs items={hrTabs(u)} active="/personel/rapor" />
       <div className="inline" style={{ marginBottom: 12 }}><Link className="btn sm" href={`/personel/rapor?ay=${b.prev}`}>‹</Link><b>{monthLabel(month)}</b><Link className="btn sm" href={`/personel/rapor?ay=${b.next}`}>›</Link></div>
       <div className="grid g3" style={{ marginBottom: 14 }}>

@@ -102,14 +102,14 @@ export function InvoiceForm({ action, init, products, warehouses, refs, issue }:
           <label className="f">ya da tutar ({currency})<input name="discountAmount" type="number" step="0.01" min="0" value={discAmt} onChange={(e) => { setDiscAmt(e.target.value); if (e.target.value) setDiscPct(""); }} /></label>
           {refs.projects.length ? <label className="f">Proje<select name="projectId" defaultValue={init.projectId ?? ""}><option value="">—</option>{refs.projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label> : null}
           {refs.costCenters.length ? <label className="f">Masraf merkezi<select name="costCenterId" defaultValue={init.costCenterId ?? ""}><option value="">—</option>{refs.costCenters.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label> : null}
-          <label className="f wide">Açıklama<input name="note" defaultValue={init.note ?? ""} placeholder="Cari ekstrede de görünür" /></label>
-          {fromSource ? <p className="small muted wide">İş emri, satış ve projeden gelen satırlar TL faturalanır.</p> : null}
+          <label className="f wide">Açıklama<input name="note" defaultValue={init.note ?? ""} placeholder="Hesap ekstresinde de görünür" /></label>
+          {fromSource ? <p className="small muted wide">Servis, satış ve projeden gelen satırlar TL faturalanır.</p> : null}
           {type === "IADE" ? (
             <>
               {init.refInvoiceId ? <input type="hidden" name="refInvoiceId" value={init.refInvoiceId} /> : null}
               <label className="f">İade edilen fatura no *<input name="refInvoiceNo" defaultValue={init.refInvoiceNo ?? ""} required readOnly={!!init.refInvoiceId} /></label>
               <label className="f">İade edilen fatura tarihi *<input type="date" name="refInvoiceDate" defaultValue={init.refInvoiceDate ?? ""} required readOnly={!!init.refInvoiceId} /></label>
-              <p className="small muted wide">İade faturası iş emrini ya da satışı faturalandı işaretinden çıkarmaz. Elle eklenen stoklu ürünler seçilen depoya geri girer; iş emri ve satıştan gelen satırlar stoğa dokunmaz.</p>
+              <p className="small muted wide">İade faturası servisi ya da satışı faturalandı işaretinden çıkarmaz. Elle eklenen stoklu ürünler seçilen depoya geri girer; servis ve satıştan gelen satırlar stoğa dokunmaz.</p>
             </>
           ) : null}
           {type === "IHRACAT" ? (
@@ -159,7 +159,7 @@ export function InvoiceForm({ action, init, products, warehouses, refs, issue }:
           <thead><tr><th>Mal / hizmet</th><th style={{ width: 90 }}>Miktar</th><th style={{ width: 130 }}>Birim fiyat (KDV hariç)</th><th style={{ width: 80 }}>KDV %</th><th style={{ width: 80 }}>İndirim</th><th className="r">KDV</th><th className="r">Tutar (KDV dahil)</th><th /></tr></thead>
           <tbody>
             {lines.map((l, i) => {
-              // seri / lot izlenen ürün, stoğu bu faturadan düşüyorsa (iş emri, satış, irsaliye satırı değilse) numara ister
+              // seri / lot izlenen ürün, stoğu bu faturadan düşüyorsa (servis, satış, irsaliye satırı değilse) numara ister
               const track = l.productId && !isLinkedSource(l.source) && !(l.source ?? "").startsWith("WB:") ? products.find((p) => p.id === l.productId)?.trackMode ?? null : null;
               const extra = !!track || !!u2(l) || l.vatRate === 0 || type === "TEVKIFAT" || type === "IHRACAT" || refs.costCenters.length > 0 || refs.projects.length > 0;
               return [

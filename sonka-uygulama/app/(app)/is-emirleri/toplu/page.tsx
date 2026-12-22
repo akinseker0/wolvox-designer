@@ -12,8 +12,8 @@ export default async function TopluIsEmri() {
   const [techs, users, services, companyName] = await Promise.all([technicians(), sellers(), db.service.findMany({ where: { active: true }, select: { name: true } }), getSetting<string>("companyName", "Firma")]);
   return (
     <>
-      <PageHead title="Toplu iş emri ekle" sub="Müşteri telefondan tanınır, yoksa açılır.">
-        <Link className="btn" href="/is-emirleri/tum">İş emirleri</Link>
+      <PageHead title="Toplu servis ekle" sub="Müşteri telefondan tanınır, yoksa açılır.">
+        <Link className="btn" href="/is-emirleri/tum">Servisler</Link>
         <Link className="btn" href="/is-emirleri/toplu/ornek">Örnek dosya</Link>
       </PageHead>
       <Card>

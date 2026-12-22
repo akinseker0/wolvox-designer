@@ -10,7 +10,7 @@ const ITEMS: [string, string, string, string[]][] = [
   ["/ayarlar/belge-numaralari", "Belge numaraları", "Fatura, cari hareket ve üretim fişi numaralarının biçimi ve sıradaki değeri", ["settings.general"]],
   ["/ayarlar/fatura-tanimlari", "Fatura tanımları", "KDV oranları, tevkifat ve istisna kodları", ["settings.general"]],
   ["/ayarlar/fatura-tasarimi", "Fatura tasarımı", "Fatura çıktısının şablonu, yazı boyutu, logo, sütunları, banka hesapları; e-Fatura, e-Arşiv, e-İrsaliye ve servis fişi görünümü (XSLT)", ["settings.general"]],
-  ["/ayarlar/kullanicilar", "Kullanıcılar", "Kullanıcı ekle, rol ve şube ver, şifre değiştir, aktif / pasif", ["users.manage"]],
+  ["/ayarlar/kullanicilar", "Personel girişleri", "Personel girişi ekle, rol ve şube ver, şifre değiştir, aktif / pasif", ["users.manage"]],
   ["/ayarlar/menu", "Menü düzeni", "Sol menünün sırası, adları, favoriler ve gizlenenler", ["roles.manage"]],
   ["/ayarlar/odeme", "Banka ve POS", "Banka hesapları ve POS cihazları", ["settings.bankPos"]],
   ["/ayarlar/entegrasyonlar", "Entegrasyonlar", FEATURES.sanalPos ? "SMS, e-Fatura, online tahsilat, e-posta, haritalar" : "SMS, e-Fatura, e-posta, haritalar", ["settings.integrations"]],

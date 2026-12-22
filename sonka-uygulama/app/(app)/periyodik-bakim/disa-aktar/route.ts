@@ -5,7 +5,7 @@ import { sheetResponse } from "@/lib/csv";
 import { d, showPhone } from "@/lib/format";
 import { MAINT_RESULT, maintInclude, maintWhereExact } from "@/lib/maintQuery";
 
-const STATUS: Record<string, string> = { OPEN: "Açık", CONVERTED: "İş emrine dönüştü", CANCELLED: "Kapatıldı" };
+const STATUS: Record<string, string> = { OPEN: "Açık", CONVERTED: "Servise dönüştü", CANCELLED: "Kapatıldı" };
 
 export async function GET(req: Request) {
   const u = await getUser();

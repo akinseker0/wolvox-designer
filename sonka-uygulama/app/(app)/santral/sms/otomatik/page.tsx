@@ -81,7 +81,7 @@ export default async function OtomatikSms() {
       <Card title="Memnuniyet SMS'i">
         <form action={saveAutoSms} className="form-grid">
           <input type="hidden" name="section" value="satisfaction" />
-          <label className="wide inline"><input type="checkbox" name="enabled" defaultChecked={!!sat?.enabled} /> İş tamamlanınca ertesi gün memnuniyet SMS'i gönderilsin</label>
+          <label className="wide inline"><input type="checkbox" name="enabled" defaultChecked={!!sat?.enabled} /> Servis tamamlanınca ertesi gün memnuniyet SMS'i gönderilsin</label>
           <F label="Gönderim saati"><select name="hour" defaultValue={String(sat?.delayHours ?? 11).padStart(2, "0")}>{H(8, 20).map((h) => <option key={h} value={h}>{h}:00</option>)}</select></F>
           <F label="Mesaj" wide><SmsText name="template" defaultValue={sat?.template ?? D_SAT} vars={[...BASIC_VARS, "{isno}"]} rows={2} /></F>
           <p className="wide small muted">{FEATURES.partner ? "Partner müşterileri hariç, aynı" : "Aynı"} müşteriye günde bir.</p>

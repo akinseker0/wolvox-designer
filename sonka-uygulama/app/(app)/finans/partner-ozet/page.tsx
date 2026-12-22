@@ -20,10 +20,10 @@ export default async function PartnerOzet({ searchParams }: { searchParams: Prom
   const [sources, company] = await Promise.all([payoutSources(), getSetting<string>("companyName", "Firma")]);
   const balText = (v: number) => (Math.abs(v) < 0.005 ? "Hesap kapalı (borç / alacak yok)" : v > 0 ? `Borcumuz ${tl(v)}` : `Alacağımız ${tl(-v)}`);
   const mail = st ? `mailto:${st.partner.email ?? ""}?subject=${encodeURIComponent(`${company} · ${monthLabel(month)} hesap özeti`)}&body=${encodeURIComponent(
-    `Merhaba,\n\n${monthLabel(month)} hesap özeti:\nİş sayısı: ${st.jobs.length}\nToplam iş tutarı: ${tl(st.totals.total)}\nTahsil edilen: ${tl(st.totals.us + st.totals.them)}\nKalan alacak: ${tl(st.totals.remaining)}\nFirma hakedişi: ${tl(st.totals.share)}\nGüncel bakiye: ${balText(st.balance)}\n\n${company}`)}` : "";
+    `Merhaba,\n\n${monthLabel(month)} hesap özeti:\nİş sayısı: ${st.jobs.length}\nToplam servis tutarı: ${tl(st.totals.total)}\nTahsil edilen: ${tl(st.totals.us + st.totals.them)}\nKalan alacak: ${tl(st.totals.remaining)}\nFirma hakedişi: ${tl(st.totals.share)}\nGüncel bakiye: ${balText(st.balance)}\n\n${company}`)}` : "";
   return (
     <>
-      <PageHead title="Partner hesap özeti" sub="Partner işleri, firma hakedişi ve cari hareketler." />
+      <PageHead title="Partner hesap özeti" sub="Partner servisleri, firma hakedişi ve cari hareketler." />
       <SubTabs items={finTabs(u)} groups={FIN_TAB_GROUPS} active="/finans/partner-ozet" />
       <Card>
         <form className="inline" action="/finans/partner-ozet">
@@ -42,19 +42,19 @@ export default async function PartnerOzet({ searchParams }: { searchParams: Prom
       </Card>
       {!st ? <Card><Empty>Partner tanımlı değil.</Empty></Card> : (
         <>
-          <div className="warnbox" style={{ fontSize: 15 }}><b>{balText(st.balance)}</b> <span className="small muted">· Teknisyenimizin partner işlerinde aldığı tahsilat (+), firma hakedişi (−), ödeşmeler (±).</span></div>
+          <div className="warnbox" style={{ fontSize: 15 }}><b>{balText(st.balance)}</b> <span className="small muted">· Personelimizin partner işlerinde aldığı tahsilat (+), firma hakedişi (−), ödeşmeler (±).</span></div>
           <div className="grid g3" style={{ marginBottom: 14 }}>
-            <Stat color="blue" label="İş sayısı" value={String(st.jobs.length)} />
-            <Stat color="orange" label="Toplam iş tutarı" value={tl(st.totals.total)} />
+            <Stat color="blue" label="Servis sayısı" value={String(st.jobs.length)} />
+            <Stat color="orange" label="Toplam servis tutarı" value={tl(st.totals.total)} />
             <Stat color="red" label="Müşterilerden kalan alacak" value={tl(st.totals.remaining)} />
             <Stat color="purple" label="Firma hakedişi" value={tl(st.totals.share)} />
             <Stat color="green" label="Bizim tahsil ettiğimiz" value={tl(st.totals.us)} />
             <Stat color="aqua" label="Partnerin tahsil ettiği" value={tl(st.totals.them)} />
           </div>
           <p className="small muted">{monthLabel(month)}: müşterilerden tahsil edilen {tl(st.totals.us + st.totals.them)}</p>
-          <Card title="İşler">
-            {st.jobs.length === 0 ? <Empty>Bu ay partner işi yok.</Empty> : (
-              <Table head={["Tarih", "İş", "Müşteri", "İlçe", "Hizmet / işlemler", <span key="1" className="r">Tutar</span>, <span key="2" className="r">Biz aldık</span>, <span key="3" className="r">Partner aldı</span>, <span key="4" className="r">Kalan</span>, <span key="5" className="r">Firma hakedişi</span>]}>
+          <Card title="Servisler">
+            {st.jobs.length === 0 ? <Empty>Bu ay partner servisi yok.</Empty> : (
+              <Table head={["Tarih", "Servis", "Müşteri", "İlçe", "Hizmet / işlemler", <span key="1" className="r">Tutar</span>, <span key="2" className="r">Biz aldık</span>, <span key="3" className="r">Partner aldı</span>, <span key="4" className="r">Kalan</span>, <span key="5" className="r">Firma hakedişi</span>]}>
                 {st.jobs.map((j) => (
                   <tr key={j.id}>
                     <td>{d(j.doneAt)}</td><td><Link href={`/is-emirleri/${j.id}`}>{j.orderNo}</Link></td><td>{j.customer}</td><td>{j.district}</td><td>{j.what}</td>

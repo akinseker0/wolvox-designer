@@ -139,7 +139,7 @@ export default async function Portal({ searchParams }: { searchParams: SP }) {
       </Section>
 
       <Section title="Planlanan servis" empty={!planned.length}>
-        {planned.map((w) => <Row key={w.id} left={w.service.name} right={fmtDate(w.scheduledAt)} sub={`İş no ${w.orderNo}`} />)}
+        {planned.map((w) => <Row key={w.id} left={w.service.name} right={fmtDate(w.scheduledAt)} sub={`Servis no ${w.orderNo}`} />)}
       </Section>
 
       <Section title="Açık bakiye">
@@ -148,7 +148,7 @@ export default async function Portal({ searchParams }: { searchParams: SP }) {
           {payable > 0.009 && payOn > 0 && !c.partnerId && <form action={portalPay}><input type="hidden" name="customerId" value={c.id} /><button className="primary">Kartla öde</button></form>}
         </div>
         {rec.total > 0.009 && (c.partnerId || payable < rec.total - 0.009) ? <p style={{ fontSize: 13, color: "#667" }}>{payable > 0.009 && !c.partnerId ? `Kartla ödenebilecek tutar ${tl(payable)}; kalanı servisi yapan firma tahsil eder.` : "Bu bakiyeyi servisi yapan firma tahsil eder."}</p> : null}
-        {rec.woRows.map((w) => <Row key={w.id} left={`${w.service.name} (iş ${w.orderNo})`} right={tl(w.remaining)} />)}
+        {rec.woRows.map((w) => <Row key={w.id} left={`${w.service.name} (servis ${w.orderNo})`} right={tl(w.remaining)} />)}
         {rec.saleRows.map((s) => <Row key={s.id} left={`Mağaza satışı ${s.saleNo}`} right={tl(s.remaining)} />)}
       </Section>
 
@@ -167,8 +167,8 @@ export default async function Portal({ searchParams }: { searchParams: SP }) {
         </Section>
       )}
 
-      <Section title="Yapılan işler" empty={!done.length}>
-        {done.map((w) => <Row key={w.id} left={w.service.name} right={tl(w.totalAmount)} sub={[`${fmtDate(w.doneAt)} · iş ${w.orderNo}`, w.items.length ? `Parçalar: ${w.items.map((i) => `${i.name} × ${qty(i.quantity)}`).join(", ")}` : ""].filter(Boolean).join(" — ")} />)}
+      <Section title="Yapılan servisler" empty={!done.length}>
+        {done.map((w) => <Row key={w.id} left={w.service.name} right={tl(w.totalAmount)} sub={[`${fmtDate(w.doneAt)} · servis ${w.orderNo}`, w.items.length ? `Parçalar: ${w.items.map((i) => `${i.name} × ${qty(i.quantity)}`).join(", ")}` : ""].filter(Boolean).join(" — ")} />)}
       </Section>
 
       <Section title="Mağaza alışverişlerim" empty={!sales.length}>

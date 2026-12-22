@@ -269,7 +269,7 @@ export async function importStock(fd: FormData) {
     return { created, skipped, done_ };
   }, { timeout: 120000 }));
   await audit(me, "CREATE", "StockMovement", { label: `Excel ${mode}: ${result.done_} satır` });
-  return done(`${result.done_} satır işlendi${result.created ? `, ${result.created} yeni stok kartı açıldı` : ""}${result.skipped ? `, ${result.skipped} satır eşleşmedi` : ""}`);
+  return done(`${result.done_} satır işlendi${result.created ? `, ${result.created} yeni ürün kartı açıldı` : ""}${result.skipped ? `, ${result.skipped} satır eşleşmedi` : ""}`);
 }
 
 // ───────── Eksi stok / ödünç ─────────
@@ -299,7 +299,7 @@ export async function resolveNegative(fd: FormData) {
       } else if (how === "LOAN") {
         if (lvl.owner !== "PARTNER" || !lvl.ownerPartnerId) throw new UserError("Ödünç yalnız partner adına eksi satırlarda seçilebilir");
         const from = await warehouse(tx, str(fd, "fromWarehouseId"));
-        // Eksiyi doğuran son iş emri kalemi: ödünç o işe bağlanır (borç tablosunda "kullanıldığı iş")
+        // Eksiyi doğuran son servis kalemi: ödünç o işe bağlanır (borç tablosunda "kullanıldığı iş")
         const used = await tx.stockMovement.findFirst({ where: { productId: lvl.productId, warehouseId: lvl.warehouseId, owner: "PARTNER", ownerPartnerId: lvl.ownerPartnerId, refType: "WorkOrderItem", quantity: { lt: 0 } }, orderBy: { createdAt: "desc" }, select: { refId: true } });
         const item = used?.refId ? await tx.workOrderItem.findUnique({ where: { id: used.refId }, select: { workOrderId: true } }) : null;
         const loan = await tx.partnerLoan.create({ data: { partnerId: lvl.ownerPartnerId, productId: lvl.productId, quantity: missing, warehouseId: from.id, workOrderId: item?.workOrderId ?? null } });
@@ -341,12 +341,12 @@ export async function closeLoan(fd: FormData) {
 }
 
 /** "Ödüncü geri al": elle açılmış (iş kalemine bağlı olmayan) açık ödüncün iki stok bacağı birlikte geri alınır, kayıt silinir.
- *  İş emri kaleminden doğan ödünç kalemle birlikte düzelir; burada geri alınmaz. */
+ *  Servis kaleminden doğan ödünç kalemle birlikte düzelir; burada geri alınmaz. */
 export async function cancelLoan(fd: FormData) {
   const me = await requirePerm("stock.manage");
   const loan = await db.partnerLoan.findUnique({ where: { id: str(fd, "id") } });
   if (!loan || loan.closedAt) return fail("Açık ödünç bulunamadı");
-  if (loan.workOrderItemId) return fail("Bu ödünç iş emri kaleminden doğdu; iş emrindeki ürünü düzeltin");
+  if (loan.workOrderItemId) return fail("Bu ödünç servis kaleminden doğdu; servisteki ürünü düzeltin");
   if (str(fd, "ack") !== "on") return fail("Önce onay kutusunu işaretleyin");
   await attempt(async () => {
     await db.$transaction(async (tx) => {

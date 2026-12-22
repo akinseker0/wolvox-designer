@@ -77,7 +77,7 @@ export function F({ label, children, wide }: { label: string; children: ReactNod
 }
 
 export const WO_STATUS: Record<string, string> = {
-  CENTER: "Merkez", ASSIGNED: "Atanan", DONE: "Yapıldı", COMPLETED: "Tamamlanan", CANCELLED: "İptal", POSTPONED: "Ertelenen",
+  CENTER: "Atanmamış", ASSIGNED: "Atanan", DONE: "Bitti", COMPLETED: "Kapandı", CANCELLED: "İptal", POSTPONED: "Ertelenen",
 };
 export const INVOICE_FLAG: Record<string, string> = { NONE: "Yok", PENDING: "Kesilecek", SENT: "Cihazda", ISSUED: "Kesildi" };
 export const PAY_METHOD: Record<string, string> = { CASH: "Nakit", CARD: "Kredi kartı", TRANSFER: "Havale / EFT", OPEN: "Açık hesap", OTHER: "Diğer" };

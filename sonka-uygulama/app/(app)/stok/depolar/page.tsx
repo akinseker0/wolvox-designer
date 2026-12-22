@@ -18,7 +18,7 @@ export default async function Depolar() {
   const s = (w: string, o?: "FIRMA" | "PARTNER") => sums.filter((x) => x.warehouseId === w && (!o || x.owner === o));
   return (
     <>
-      <PageHead title="Depolar" sub={"Depolar burada açılır ve adlandırılır; kişiye ait depo yoktur. Amaç (hammadde, mamul, yedek parça, hurda) seçilirse o türdeki ürünün işlemlerinde bu depo seçili gelir. İş emrinde kullanılan malzeme teknisyenin şubesinin deposundan, yoksa merkez depodan düşer. Proje depoları proje açılınca oluşur." + (FEATURES.partner ? " Partner depoları partner açılınca otomatik oluşur." : "")} />
+      <PageHead title="Depolar" sub={"Depolar burada açılır ve adlandırılır; kişiye ait depo yoktur. Amaç (hammadde, mamul, yedek parça, hurda) seçilirse o türdeki ürünün işlemlerinde bu depo seçili gelir. Serviste kullanılan malzeme personelin şubesinin deposundan, yoksa merkez depodan düşer. Proje depoları proje açılınca oluşur." + (FEATURES.partner ? " Partner depoları partner açılınca otomatik oluşur." : "")} />
       <SubTabs items={STOCK_TABS} active="/stok/depolar" />
       <Card>
         <form action={saveWarehouse} className="inline" style={{ marginBottom: 10 }}>

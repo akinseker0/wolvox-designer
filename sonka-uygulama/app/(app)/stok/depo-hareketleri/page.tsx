@@ -8,7 +8,7 @@ import { PageHead, Card, Table, Empty, SubTabs, stockTabs } from "@/components/u
 
 const PAGE = 500;
 
-/** [WOLVOX] Depo hareket raporu: bir depoya giren ve çıkan her hareket (giriş, çıkış, transfer, fatura, iş emri, satış, üretim, sayım) */
+/** [WOLVOX] Depo hareket raporu: bir depoya giren ve çıkan her hareket (giriş, çıkış, transfer, fatura, servis, satış, üretim, sayım) */
 export default async function DepoHareketleri({ searchParams }: { searchParams: Promise<DepoFilter & { sayfa?: string }> }) {
   const u = await requirePerm("stock.viewAll", "stock.manage");
   const sp = await searchParams;
@@ -34,7 +34,7 @@ export default async function DepoHareketleri({ searchParams }: { searchParams: 
   const totOut = summary.reduce((a, r) => a + r.cikan, 0);
   return (
     <>
-      <PageHead title="Depo hareketleri" sub="Seçilen depoya giren ve depodan çıkan bütün hareketler: giriş, çıkış, transfer, fatura, iş emri, satış, üretim ve sayım.">
+      <PageHead title="Depo hareketleri" sub="Seçilen depoya giren ve depodan çıkan bütün hareketler: giriş, çıkış, transfer, fatura, servis, satış, üretim ve sayım.">
         {can(u, "stock.export") && depo ? <a className="btn" href={`/stok/depo-hareketleri/disa-aktar?${qs()}`}>Excel&apos;e aktar</a> : null}
       </PageHead>
       <SubTabs items={stockTabs(can(u, "stock.manage"))} active="/stok/depo-hareketleri" />
@@ -53,7 +53,7 @@ export default async function DepoHareketleri({ searchParams }: { searchParams: 
           </Card>
           <Card title={`${depo.name}: ürün bazında özet`} right={<span className="small muted">{summary.length} ürün · giren {qty(totIn)} · çıkan {qty(totOut)}</span>}>
             {summary.length === 0 ? <Empty>Bu süzgeçle hareket yok.</Empty> : (
-              <Table head={["Stok kodu", "Stok adı", "Birim", ...(balance && f.bas ? ["Devir"] : []), "Giren", "Çıkan", ...(balance ? ["Kalan"] : []), "Hareket"]}>
+              <Table head={["Stok kodu", "Ürün adı", "Birim", ...(balance && f.bas ? ["Devir"] : []), "Giren", "Çıkan", ...(balance ? ["Kalan"] : []), "Hareket"]}>
                 {summary.map((r) => (
                   <tr key={r.p.id}>
                     <td>{r.p.code ?? "—"}</td>
@@ -71,7 +71,7 @@ export default async function DepoHareketleri({ searchParams }: { searchParams: 
           </Card>
           <Card title="Hareketler">
             {rows.length === 0 ? <Empty>Hareket yok.</Empty> : (
-              <Table head={["Tarih", "İşlem", "Belge", "Stok kodu", "Stok adı", "Giren", "Çıkan", "Birim", "Açıklama", "Yapan"]} foot={<tr><td colSpan={10} className="small muted">{count} hareket{pages > 1 ? <> · sayfa {page} / {pages} {page > 1 ? <Link href={`/stok/depo-hareketleri?${qs({ sayfa: String(page - 1) })}`}>← Önceki</Link> : null} {page < pages ? <Link href={`/stok/depo-hareketleri?${qs({ sayfa: String(page + 1) })}`}>Sonraki →</Link> : null}</> : null}</td></tr>}>
+              <Table head={["Tarih", "İşlem", "Belge", "Stok kodu", "Ürün adı", "Giren", "Çıkan", "Birim", "Açıklama", "Yapan"]} foot={<tr><td colSpan={10} className="small muted">{count} hareket{pages > 1 ? <> · sayfa {page} / {pages} {page > 1 ? <Link href={`/stok/depo-hareketleri?${qs({ sayfa: String(page - 1) })}`}>← Önceki</Link> : null} {page < pages ? <Link href={`/stok/depo-hareketleri?${qs({ sayfa: String(page + 1) })}`}>Sonraki →</Link> : null}</> : null}</td></tr>}>
                 {rows.map((m) => {
                   const ref = src(m);
                   const q = Number(m.quantity);

@@ -128,7 +128,7 @@ export default async function GelirGider({ searchParams }: { searchParams: Promi
         </div>
       ) : null}
       <div className="grid g3" style={{ marginBottom: 14 }}>
-        <Stat color="blue" label={`İşlerden kâr · ${p.woCount + p.saleCount} iş / satış${ongoing ? " · bugüne kadar" : ""}`} value={tl(p.net)} />
+        <Stat color="blue" label={`Servislerden kâr · ${p.woCount + p.saleCount} servis / satış${ongoing ? " · bugüne kadar" : ""}`} value={tl(p.net)} />
         <Stat color="aqua" label={`+ Projelerden kâr · ${projectCount} proje`} value={tl(projectProfit)} />
         <Stat color="green" label="+ Diğer gelirler" value={tl(sum(inc))} />
         <Stat color="red" label="− Giderler" value={tl(sum(exp))} />

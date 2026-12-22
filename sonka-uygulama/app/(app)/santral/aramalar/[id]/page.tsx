@@ -30,7 +30,7 @@ export default async function Arama({ params }: { params: Promise<{ id: string }
           <F label="Kim açtı"><span>{name(c.answeredByUserId)}</span></F>
           <F label="Çalma süresi"><span>{fmtDur(c.ringSeconds)}</span></F>
           <F label="Konuşma süresi"><span>{fmtDur(c.talkSeconds)}</span></F>
-          {c.customer ? <div className="wide"><Link className="btn" href={`/is-emirleri/yeni?customerId=${c.customer.id}`}>Yeni iş emri</Link></div> : null}
+          {c.customer ? <div className="wide"><Link className="btn" href={`/is-emirleri/yeni?customerId=${c.customer.id}`}>Servis aç</Link></div> : null}
         </div>
       </Card>
       <Card title="Ses kaydı">

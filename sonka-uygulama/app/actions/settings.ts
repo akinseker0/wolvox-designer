@@ -304,7 +304,7 @@ export async function deleteUser(fd: FormData) {
       if (e instanceof Prisma.PrismaClientKnownRequestError && (e.code === "P2003" || e.code === "P2014")) {
         await db.user.update({ where: { id: u.id }, data: { isActive: false } });
         await audit(me, "UPDATE", "User", { entityId: u.id, label: u.name, changes: [{ field: "isActive", label: "Durum", before: u.isActive ? "Aktif" : "Pasif", after: "Pasif" }] });
-        return done(`${u.name} kayıtlı işleri veya hareketleri olduğu için silinmedi, pasif yapıldı`);
+        return done(`${u.name} kayıtlı servisleri veya hareketleri olduğu için silinmedi, pasif yapıldı`);
       }
       throw e;
     }
@@ -681,7 +681,7 @@ export async function deletePartner(fd: FormData) {
     const c = p._count;
     const [earn, loans] = await Promise.all([db.earning.count({ where: { partnerId: p.id } }), db.partnerLoan.count({ where: { partnerId: p.id } })]);
     if (earn || loans || c.customers || c.users || c.workOrders || c.settlements || p.cashbox?._count.movements || p.warehouse?._count.levels || p.warehouse?._count.movements)
-      throw new UserError("Bu partnerin müşterisi, kullanıcısı, işi, kasa veya stok hareketi var; silinemez");
+      throw new UserError("Bu partnerin müşterisi, kullanıcısı, servisi, kasa veya stok hareketi var; silinemez");
     await db.$transaction(async (tx) => {
       if (p.cashbox) await tx.cashbox.delete({ where: { id: p.cashbox.id } });
       if (p.warehouse) await tx.warehouse.delete({ where: { id: p.warehouse.id } });

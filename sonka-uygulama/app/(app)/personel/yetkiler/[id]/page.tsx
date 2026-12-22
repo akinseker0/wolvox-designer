@@ -30,7 +30,7 @@ export default async function RolYetkileri({ params }: { params: Promise<{ id: s
       ) : null}
       {fixed ? (
         <Card><p>{r.code === "SUPERADMIN" ? "Süperadmin her şeye erişir; yetkileri kısıtlanamaz." : "Partner rolü yalnız kendi firmasının partner ekranını görür; yetki listesi kullanılmaz."}</p>
-          {r.code === "PARTNER" ? <Stub>Partner ekranı (Özet, Tahsilat, İşler, Müşteriler, Cari hesap, Stok) kopyada henüz yok; partner kullanıcısı giriş yapınca boş ana sayfa görür.</Stub> : null}
+          {r.code === "PARTNER" ? <Stub>Partner ekranı (Özet, Tahsilat, Servisler, Müşteriler, Cari hesap, Stok) kopyada henüz yok; partner kullanıcısı giriş yapınca boş ana sayfa görür.</Stub> : null}
         </Card>
       ) : (
         <form action={saveRolePerms}>

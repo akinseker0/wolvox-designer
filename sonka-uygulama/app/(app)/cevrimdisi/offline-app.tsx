@@ -24,8 +24,8 @@ const r2 = (v: number) => Math.round(v * 100) / 100;
 const digits = (s: string | null | undefined) => (s ?? "").replace(/\D/g, "").replace(/^(90|0)/, "");
 const fold = (s: string) => s.toLocaleLowerCase("tr").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ı/g, "i");
 const PRIO: Record<string, string> = { ACIL: "Acil" };
-const STATUS: Record<string, string> = { CENTER: "Merkezde", ASSIGNED: "Atandı", POSTPONED: "Ertelendi" };
-const START_KEY = "saha.basla.v1"; // "İşe başladım" anı (internetsizken telefonda tutulur, işi bitirince gönderilir)
+const STATUS: Record<string, string> = { CENTER: "Atanmamış", ASSIGNED: "Atandı", POSTPONED: "Ertelendi" };
+const START_KEY = "saha.basla.v1"; // "İşe başladım" anı (internetsizken telefonda tutulur, servisi bitirince gönderilir)
 const navUrl = (j: Job) => (j.lat && j.lng ? `https://www.google.com/maps/dir/?api=1&destination=${j.lat},${j.lng}` : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(j.address)}`);
 
 // ───────────────────────── Adres → görünüm ─────────────────────────
@@ -54,7 +54,7 @@ function route(path: string, ekran: string | null): View {
   return { k: "net" };
 }
 const TITLE: Record<View["k"], string> = {
-  queue: "Bekleyen işlemler", home: "Ana sayfa", jobs: "İş emirleri", job: "İş emri", woNew: "Yeni iş emri", customers: "Müşteriler", customer: "Müşteri",
+  queue: "Bekleyen işlemler", home: "Ana sayfa", jobs: "Servisler", job: "Servis", woNew: "Servis aç", customers: "Müşteriler", customer: "Müşteri",
   custNew: "Yeni müşteri", tasks: "Görevler", stock: "Stok", sale: "Yeni satış", collect: "Tahsilat", net: "Bu ekran internet ister",
 };
 
@@ -156,7 +156,7 @@ export function OfflineApp({ ssr, userId, userName, impersonating, iller }: { ss
   if (!loaded) body = null;
   else if (!snap) body = (
     <div className="card empty">
-      İnternetsiz çalışmak için verilerin (işler, müşteriler, ürünler, stok) telefona bir kez kaydedilmesi gerekir.
+      İnternetsiz çalışmak için verilerin (servisler, müşteriler, ürünler, stok) telefona bir kez kaydedilmesi gerekir.
       {online ? <div style={{ marginTop: 8 }}><button className="primary" onClick={syncNow} disabled={busy}>Verileri telefona kaydet</button></div> : " İnternet varken uygulamayı bir kez açın; veriler kendiliğinden kaydedilir."}
     </div>
   );
@@ -228,15 +228,15 @@ export function OfflineApp({ ssr, userId, userName, impersonating, iller }: { ss
         </>
       ) : body}
       {snap?.customersCut ? <p className="small muted">Müşteri sayısı çok olduğu için telefona ilk {snap.customers.length.toLocaleString("tr-TR")} müşteri kaydedildi.</p> : null}
-      {snap?.jobsCut ? <p className="small muted">Telefona ilk {snap.jobs.length.toLocaleString("tr-TR")} açık iş kaydedildi.</p> : null}
+      {snap?.jobsCut ? <p className="small muted">Telefona ilk {snap.jobs.length.toLocaleString("tr-TR")} açık servis kaydedildi.</p> : null}
       <p className="small muted">{userName} · İnternet gerektirenler: raporlar ve muhasebe toplamları, e-Fatura / e-Arşiv, SMS, e-posta, online ödeme linki, Excel ve PDF. Bunları internet gelince ilgili ekrandan yapın.</p>
     </div>
   );
 }
 
-/** İş bitirme: internetsiz ekrandan (woFinish) ya da normal iş emri sayfasındaki formdan (woDone) sıraya giren */
+/** İş bitirme: internetsiz ekrandan (woFinish) ya da normal servis sayfasındaki formdan (woDone) sıraya giren */
 const FINISH_KINDS = ["woFinish", "woDone"];
-/** Normal iş emri sayfasından sıraya giren fotoğraflar (woPhoto): bitirmede "en az 1 fotoğraf" sayısına katılır */
+/** Normal servis sayfasından sıraya giren fotoğraflar (woPhoto): bitirmede "en az 1 fotoğraf" sayısına katılır */
 const queuedPhotos = (queue: QItem[], id: string) => queue.filter((q) => q.kind === "woPhoto" && q.fields.workOrderId === id).reduce((a, q) => a + (q.files?.length ?? 0), 0);
 
 const EDITABLE = ["sale", "cariTahsilat", "woCollect", "customer", "workOrder", "customerNote", "task", "stock", "woFinish", "taskDone"];
@@ -247,8 +247,8 @@ function NoPerm() { return <div className="card empty">Rolünüzde bu işlem iç
 function OfflineLinks({ snap }: { snap: Snapshot }) {
   const a = snap.allow, s = snap.see;
   const links: [string, string][] = [
-    ...(s.jobs ? [["/is-emirleri/tum", s.allJobs ? "İş emirleri" : "İşlerim"] as [string, string]] : []),
-    ...(a.workOrder ? [["/is-emirleri/yeni", "Yeni iş emri"] as [string, string]] : []),
+    ...(s.jobs ? [["/is-emirleri/tum", s.allJobs ? "Servisler" : "İşlerim"] as [string, string]] : []),
+    ...(a.workOrder ? [["/is-emirleri/yeni", "Servis aç"] as [string, string]] : []),
     ...(s.customers || snap.customers.length ? [["/musteriler/sorgula", "Müşteriler"] as [string, string]] : []),
     ...(a.customer ? [["/musteriler/yeni", "Yeni müşteri"] as [string, string]] : []),
     ...(a.cariTahsilat || (a.woCollect && snap.collect.length) ? [["/cevrimdisi?ekran=tahsilat", "Tahsilat"] as [string, string]] : []),
@@ -280,18 +280,18 @@ function HomeView({ snap, queue }: { snap: Snapshot; queue: QItem[] }) {
       <div className="card"><OfflineLinks snap={snap} /></div>
       {snap.see.jobs ? (
         <div className="card">
-          <h3 style={{ marginTop: 0 }}>{mine.length ? `Atanan işlerim (${mine.length})` : `Açık işler (${snap.jobs.length})`}</h3>
+          <h3 style={{ marginTop: 0 }}>{mine.length ? `Atanan işlerim (${mine.length})` : `Açık servisler (${snap.jobs.length})`}</h3>
           {(mine.length ? mine : snap.jobs).slice(0, 8).map((j) => <JobRow key={j.id} j={j} queued={!!queue.find((q) => FINISH_KINDS.includes(q.kind) && q.fields.id === j.id)} showTech={!mine.length} />)}
-          {!snap.jobs.length ? <p className="muted">Açık iş yok.</p> : null}
+          {!snap.jobs.length ? <p className="muted">Açık servis yok.</p> : null}
         </div>
       ) : null}
       {snap.allow.taskDone && snap.tasks.length ? <div className="card"><h3 style={{ marginTop: 0 }}>Görevlerim ({snap.tasks.length}{late.length ? `, ${late.length} geciken` : ""})</h3><a className="btn sm" href="/gorevler">Görevleri aç</a></div> : null}
-      {snap.allow.woCollect && snap.collect.length ? <div className="card"><h3 style={{ marginTop: 0 }}>Tahsilat bekleyen işler ({snap.collect.length})</h3><a className="btn sm" href="/cevrimdisi?ekran=tahsilat">Tahsilata git</a></div> : null}
+      {snap.allow.woCollect && snap.collect.length ? <div className="card"><h3 style={{ marginTop: 0 }}>Tahsilat bekleyen servisler ({snap.collect.length})</h3><a className="btn sm" href="/cevrimdisi?ekran=tahsilat">Tahsilata git</a></div> : null}
     </>
   );
 }
 
-// ───────────────────────── İş emirleri ─────────────────────────
+// ───────────────────────── Servisler ─────────────────────────
 
 function JobRow({ j, queued, showTech }: { j: Job; queued: boolean; showTech?: boolean }) {
   return (
@@ -321,12 +321,12 @@ function JobsView({ snap, queuedFinish }: { snap: Snapshot; queuedFinish: (id: s
   return (
     <div className="card">
       <div className="inline" style={{ gap: 8, flexWrap: "wrap", marginBottom: 8 }}>
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Müşteri, iş no, telefon, adres" style={{ minWidth: 220 }} />
-        {snap.see.allJobs && snap.jobs.some((j) => j.mine) ? <select value={only} onChange={(e) => setOnly(e.target.value as "mine" | "all")}><option value="mine">Bana atananlar</option><option value="all">Tüm açık işler</option></select> : null}
-        {snap.allow.workOrder ? <a className="btn sm" href="/is-emirleri/yeni">Yeni iş emri</a> : null}
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Müşteri, servis no, telefon, adres" style={{ minWidth: 220 }} />
+        {snap.see.allJobs && snap.jobs.some((j) => j.mine) ? <select value={only} onChange={(e) => setOnly(e.target.value as "mine" | "all")}><option value="mine">Bana atananlar</option><option value="all">Tüm açık servisler</option></select> : null}
+        {snap.allow.workOrder ? <a className="btn sm" href="/is-emirleri/yeni">Servis aç</a> : null}
       </div>
-      <p className="small muted">Açık işler (merkezde, atanmış, ertelenmiş). Kapanmış işler internetsiz listelenmez.</p>
-      {list.length ? list.map((j) => <JobRow key={j.id} j={j} queued={!!queuedFinish(j.id)} showTech={snap.see.allJobs} />) : <p className="muted">İş bulunamadı.</p>}
+      <p className="small muted">Açık servisler (atanmamış, atanmış, ertelenmiş). Kapanmış servisler internetsiz listelenmez.</p>
+      {list.length ? list.map((j) => <JobRow key={j.id} j={j} queued={!!queuedFinish(j.id)} showTech={snap.see.allJobs} />) : <p className="muted">Servis bulunamadı.</p>}
     </div>
   );
 }
@@ -344,7 +344,7 @@ function JobView({ snap, id, queued, photosQueued = 0, customers, save }: { snap
     setStarted(at);
   };
   if (!j && col) return <div className="card"><WoCollect w={col} snap={snap} save={save} /></div>;
-  if (!j) return <div className="card empty">Bu iş emri telefonda yok. Telefona yalnız açık işler kaydedilir; kapanmış işler internet gelince açılır.</div>;
+  if (!j) return <div className="card empty">Bu servis telefonda yok. Telefona yalnız açık servisler kaydedilir; kapanmış servisler internet gelince açılır.</div>;
   const c = customers.find((x) => x.id === j.customerId);
   return (
     <div className="card saha-job">
@@ -357,7 +357,7 @@ function JobView({ snap, id, queued, photosQueued = 0, customers, save }: { snap
       {j.target ? <div className="small"><b>Nakil, yeni adres:</b> {j.target}</div> : null}
       {j.items.length ? <div className="small">{j.items.join(", ")}</div> : null}
       {j.description ? <div className="small muted">{j.description}</div> : null}
-      <div>Alınacak: <b>{tl(j.due)}</b>{j.saleDue ? <span className="small muted"> · {tl(j.saleDue)} satış #{j.saleNo} borcu dahil</span> : null}{j.partnerJob ? <span className="small muted"> · partner işi</span> : null} <span className="small muted">(son güncellemedeki tutar)</span></div>
+      <div>Alınacak: <b>{tl(j.due)}</b>{j.saleDue ? <span className="small muted"> · {tl(j.saleDue)} satış #{j.saleNo} borcu dahil</span> : null}{j.partnerJob ? <span className="small muted"> · partner servisi</span> : null} <span className="small muted">(son güncellemedeki tutar)</span></div>
       {queued ? (
         <div className="small"><span className={`badge ${queued.state === "failed" ? "b-CANCELLED" : "b-POSTPONED"}`}>{queued.state === "failed" ? "Gönderilemedi" : "Bitirme sırada"}</span> {queued.state === "failed" ? <>{queued.error} · <a href="/cevrimdisi">Bekleyen işlemlerde düzeltin</a></> : "İnternet gelince gönderilecek."}</div>
       ) : (
@@ -400,7 +400,7 @@ function FinishForm({ j, maxPhotos, started, save, onDone, init, initFiles }: { 
       if (rest > 0.009 && !j.partnerJob && !rm) return setErr(`Kalan ${tl(rest)} için ödeme şeklini seçin`);
       const picked = (f.getAll("photo") as File[]).filter((x) => x && x.size > 0);
       const photos: Blob[] = picked.length ? picked : initFiles ?? [];
-      if (j.photos + photos.length < 1) return setErr("İşi bitirmek için en az 1 fotoğraf çekin veya seçin");
+      if (j.photos + photos.length < 1) return setErr("Servisi bitirmek için en az 1 fotoğraf çekin veya seçin");
       if (j.photos + photos.length > maxPhotos) return setErr(`En fazla ${maxPhotos} fotoğraf eklenebilir`);
       const sig = String(f.get("signature") || "");
       if (sig && String(f.get("signedName") || "").trim().length < 2) return setErr("İmzalayanın adını yazın");
@@ -425,7 +425,7 @@ function FinishForm({ j, maxPhotos, started, save, onDone, init, initFiles }: { 
         <label className="f">Kalan ödeme<select name="remainderMethod" defaultValue={init?.remainderMethod ?? ""}><option value="">Kalan yok</option><option value="TRANSFER">Havale</option><option value="CARD">Kredi kartı</option><option value="OPEN">Açık hesap</option></select></label>
       )}
       <label className="f">Fotoğraf türü<select name="photoType" defaultValue={init?.photoType ?? "INSTALL"}><option value="BEFORE">İşlem öncesi</option><option value="AFTER">İşlem sonrası</option><option value="INSTALL">Kurulum</option><option value="MOUNT">Montaj</option><option value="FILTER">Filtre değişimi</option><option value="OTHER">Diğer</option></select></label>
-      <label className="f">Fotoğraf {initFiles?.length ? `(telefonda ${initFiles.length} fotoğraf var; yenisini seçerseniz yerine geçer)` : j.photos ? `(işte ${j.photos} fotoğraf var)` : "(zorunlu)"}<input name="photo" type="file" accept="image/*" multiple required={!j.photos && !initFiles?.length} /></label>
+      <label className="f">Fotoğraf {initFiles?.length ? `(telefonda ${initFiles.length} fotoğraf var; yenisini seçerseniz yerine geçer)` : j.photos ? `(serviste ${j.photos} fotoğraf var)` : "(zorunlu)"}<input name="photo" type="file" accept="image/*" multiple required={!j.photos && !initFiles?.length} /></label>
       <label className="f wide">Arıza tespiti<textarea name="diagnosis" rows={2} placeholder="Ne buldunuz?" defaultValue={init?.diagnosis} /></label>
       <label className="f wide">Not<textarea name="closeNote" rows={2} defaultValue={init?.closeNote} /></label>
       <div className="wide"><div className="small"><b>Müşteri imzası</b> (isteğe bağlı){init?.signature ? " · telefonda kayıtlı imza var" : ""}</div><SignaturePad /><label className="f">İmzalayan ad soyad<input name="signedName" defaultValue={init?.signedName} /></label></div>
@@ -467,7 +467,7 @@ function CustomerView({ id, tab: tab0, snap, customers, queue, save }: { id: str
   const tabs = [
     ...(a.customerNote ? [{ k: "not", l: "Not ekle" }] : []),
     ...(a.cariTahsilat ? [{ k: "tahsilat", l: "Tahsilat" }] : []),
-    ...(a.workOrder ? [{ k: "is", l: "İş emri aç" }] : []),
+    ...(a.workOrder ? [{ k: "is", l: "Servis aç" }] : []),
     ...(a.sale ? [{ k: "satis", l: "Satış" }] : []),
     ...(a.task ? [{ k: "gorev", l: "Görev" }] : []),
   ];
@@ -483,9 +483,9 @@ function CustomerView({ id, tab: tab0, snap, customers, queue, save }: { id: str
         <div className="small">{[c.phone, c.phone2].filter(Boolean).map((p) => <a key={p} href={`tel:0${p}`} style={{ marginRight: 10 }}>{p}</a>)}</div>
         {c.addresses.map((ad) => <div key={ad.id} className="small">{ad.line}</div>)}
         {c.devices.length ? <div className="small muted">Cihazlar: {c.devices.map((d) => d.label).join(", ")}</div> : null}
-        {jobs.length ? <div style={{ marginTop: 8 }}><div className="small"><b>Açık işler</b></div>{jobs.map((j) => <JobRow key={j.id} j={j} queued={!!queue.find((q) => FINISH_KINDS.includes(q.kind) && q.fields.id === j.id)} showTech />)}</div> : null}
+        {jobs.length ? <div style={{ marginTop: 8 }}><div className="small"><b>Açık servisler</b></div>{jobs.map((j) => <JobRow key={j.id} j={j} queued={!!queue.find((q) => FINISH_KINDS.includes(q.kind) && q.fields.id === j.id)} showTech />)}</div> : null}
         {mine.length ? <div className="small" style={{ marginTop: 8 }}><b>Telefonda bekleyen:</b> {mine.map((q) => `${q.label} (${q.summary})`).join(", ")}</div> : null}
-        <p className="small muted" style={{ marginBottom: 0 }}>Cari bakiye ve geçmiş hareketler internet ister.</p>
+        <p className="small muted" style={{ marginBottom: 0 }}>Bakiye ve geçmiş hareketler internet ister.</p>
       </div>
       {tabs.length ? (
         <div className="card">
@@ -600,7 +600,7 @@ function EditForm({ q, snap, customers, iller, save }: { q: QItem; snap: Snapsho
     case "cariTahsilat": return <CariCollect snap={snap} customers={customers} init={f} save={save} />;
     case "woCollect": {
       const w = snap.collect.find((x) => x.id === f.id);
-      return w ? <WoCollect w={w} snap={snap} init={f} save={save} /> : <p className="small muted">Bu iş artık telefondaki tahsilat listesinde yok; silip ekrandan girin.</p>;
+      return w ? <WoCollect w={w} snap={snap} init={f} save={save} /> : <p className="small muted">Bu servis artık telefondaki tahsilat listesinde yok; silip ekrandan girin.</p>;
     }
     case "customer": return <CustomerForm customers={customers} iller={iller} init={f} save={save} />;
     case "workOrder": return <WorkOrderForm snap={snap} customers={customers} init={f} save={save} />;
@@ -610,7 +610,7 @@ function EditForm({ q, snap, customers, iller, save }: { q: QItem; snap: Snapsho
     case "taskDone": return <TaskDoneForm t={{ id: f.id, title: q.summary }} init={f} save={save} />;
     case "woFinish": {
       const j = snap.jobs.find((x) => x.id === f.id);
-      return j ? <FinishForm j={j} maxPhotos={snap.maxPhotos} started={null} init={f} initFiles={q.files} save={save} /> : <p className="small muted">Bu iş artık telefondaki açık işlerde yok (başka biri kapatmış ya da iş değişmiş olabilir). İnternet gelince iş emrinden kontrol edin; gerekirse bu kaydı silin.</p>;
+      return j ? <FinishForm j={j} maxPhotos={snap.maxPhotos} started={null} init={f} initFiles={q.files} save={save} /> : <p className="small muted">Bu servis artık telefondaki açık servislerde yok (başka biri kapatmış ya da servis değişmiş olabilir). İnternet gelince servisten kontrol edin; gerekirse bu kaydı silin.</p>;
     }
     default: return null;
   }
@@ -770,7 +770,7 @@ function CollectForms({ snap, customers, edit, queued, save }: { snap: Snapshot;
       {snap.allow.cariTahsilat ? <CariCollect snap={snap} customers={customers} init={edit?.kind === "cariTahsilat" ? edit.fields : undefined} save={save} /> : null}
       {snap.allow.woCollect && snap.collect.length ? (
         <div style={{ marginTop: 16 }}>
-          <h3>Tahsilat bekleyen işler</h3>
+          <h3>Tahsilat bekleyen servisler</h3>
           {snap.collect.map((w) => {
             const init = edit?.kind === "woCollect" && edit.fields.id === w.id ? edit.fields : undefined;
             return queued.includes(w.id) && !init
@@ -779,7 +779,7 @@ function CollectForms({ snap, customers, edit, queued, save }: { snap: Snapshot;
           })}
         </div>
       ) : null}
-      {!snap.allow.cariTahsilat && !snap.collect.length ? <p className="muted">Size tahsilata gönderilmiş iş yok.</p> : null}
+      {!snap.allow.cariTahsilat && !snap.collect.length ? <p className="muted">Size tahsilata gönderilmiş servis yok.</p> : null}
     </>
   );
 }
@@ -884,14 +884,14 @@ function CustomerForm({ customers, iller, init, save }: { customers: Cust[]; ill
       <label className="f">Cihaz (isteğe bağlı)<input name="deviceName" defaultValue={v("deviceName")} placeholder="ör. su arıtma cihazı" /></label>
       <label className="f wide">Not<textarea name="notes" rows={2} defaultValue={v("notes")} /></label>
       {dup || init?.allowDuplicate ? <label className="f wide"><span><input type="checkbox" name="allowDuplicate" defaultChecked={!!init?.allowDuplicate} /> Aynı telefonla kaydet</span></label> : null}
-      <p className="small muted wide">Müşteri numarası gönderildiğinde verilir. Bu müşteriye internetsiz satış, tahsilat, iş emri ve not girebilirsiniz; müşteri önce gönderilir.</p>
+      <p className="small muted wide">Müşteri numarası gönderildiğinde verilir. Bu müşteriye internetsiz satış, tahsilat, servis ve not girebilirsiniz; müşteri önce gönderilir.</p>
       <Err />
       <div className="wide"><button className="primary">Müşteriyi kaydet</button></div>
     </form>
   );
 }
 
-// ───────────────────────── İş emri ─────────────────────────
+// ───────────────────────── Servis ─────────────────────────
 
 function WorkOrderForm({ snap, customers, init, save }: { snap: Snapshot; customers: Cust[]; init?: Fields; save: SaveFn }) {
   const [customerId, setCustomerId] = useState(init?.customerId ?? "");
@@ -929,17 +929,17 @@ function WorkOrderForm({ snap, customers, init, save }: { snap: Snapshot; custom
       <label className="f">Hizmet<select value={serviceId} onChange={(e) => setServiceId(e.target.value)} required><option value="">Seçin</option>{snap.services.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
       {svc?.needsTarget ? (c && !c.pending && c.addresses.length > 1
         ? <label className="f wide">Yeni montaj adresi<select name="targetAddressId" defaultValue={v("targetAddressId")}><option value="">Seçin</option>{c.addresses.map((a) => <option key={a.id} value={a.id}>{a.line}</option>)}</select></label>
-        : <p className="small warn wide">Nakil işinin yeni adresi internetsiz eklenemez; müşteride kayıtlı ikinci adres yoksa bu işi internet gelince açın.</p>) : null}
+        : <p className="small warn wide">Nakil servisinin yeni adresi internetsiz eklenemez; müşteride kayıtlı ikinci adres yoksa bu servisi internet gelince açın.</p>) : null}
       <label className="f">Planlanan tarih<input name="scheduledAt" type="date" defaultValue={v("scheduledAt") || today()} required /></label>
       <label className="f">Randevu (isteğe bağlı)<input name="appointmentAt" type="datetime-local" defaultValue={v("appointmentAt")} /></label>
-      {snap.allow.assign ? <label className="f">Teknisyen<select name="technicianId" defaultValue={v("technicianId")}><option value="">Merkeze (atanmamış)</option>{snap.technicians.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label> : null}
+      {snap.allow.assign ? <label className="f">Personel<select name="technicianId" defaultValue={v("technicianId")}><option value="">Merkeze (atanmamış)</option>{snap.technicians.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label> : null}
       
       <label className="f wide">Açıklama<textarea name="description" rows={2} defaultValue={v("description")} /></label>
       {svc && svc.price > 0 ? <label className="f wide"><span><input type="checkbox" name="addServiceItem" defaultChecked={init ? init.addServiceItem === "on" : true} /> Hizmet fiyatını ({tl(svc.price)}) ilk kalem yap</span></label> : null}
       <label className="f wide"><span><input type="checkbox" name="underWarranty" defaultChecked={init?.underWarranty === "on"} /> Garanti kapsamında</span></label>
-      <p className="small muted wide">İş emri numarası gönderildiğinde verilir; teknisyene bildirim de o an gider.</p>
+      <p className="small muted wide">Servis numarası gönderildiğinde verilir; personele bildirim de o an gider.</p>
       <Err />
-      <div className="wide"><button className="primary">İş emrini kaydet</button></div>
+      <div className="wide"><button className="primary">Servisi kaydet</button></div>
     </form>
   );
 }

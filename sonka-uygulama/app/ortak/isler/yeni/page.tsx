@@ -18,7 +18,7 @@ export default async function OrtakYeniIs({ searchParams }: { searchParams: Prom
   const addresses = customer ? await db.customerAddress.findMany({ where: { customerId: customer.id, deletedAt: null }, orderBy: { isPrimary: "desc" } }) : [];
   return (
     <>
-      <PageHead title="Yeni iş" sub="İş merkeze düşer, teknisyeni firma atar." />
+      <PageHead title="Yeni servis" sub="Servis merkeze düşer, personeli firma atar." />
       <Card title="1. Müşteri" right={<Link className="btn sm" href="/ortak/musteriler?yeni=1&back=wo">Yeni müşteri</Link>}>
         {customers.length ? (
           <form action="/ortak/isler/yeni" className="inline">
@@ -28,16 +28,16 @@ export default async function OrtakYeniIs({ searchParams }: { searchParams: Prom
         ) : <Empty>Henüz müşteriniz yok. Önce yeni müşteri ekleyin.</Empty>}
       </Card>
       {customer ? (
-        <Card title="2. İş bilgileri">
+        <Card title="2. Servis bilgileri">
           <form action={partnerCreateWorkOrder}>
             <input type="hidden" name="customerId" value={customer.id} />
             <div className="form-grid">
               <F label="Adres">{addresses.length ? <select name="addressId" defaultValue={addresses[0].id}>{addresses.map((a) => <option key={a.id} value={a.id}>{a.label ? `${a.label}: ` : ""}{addressLine(a)}</option>)}</select> : <span className="small muted">Müşterinin adresi yok</span>}</F>
-              <F label="Hizmet"><select name="serviceId" required defaultValue=""><option value="" disabled>Seçin</option>{services.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></F>
+              <F label="Servis türü"><select name="serviceId" required defaultValue=""><option value="" disabled>Seçin</option>{services.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></F>
               <F label="İstenen tarih"><QuickDate name="scheduledAt" defaultValue={isoDate(new Date())} required /></F>
               <F label="Açıklama" wide><textarea name="description" placeholder="Arıza, cihaz, müşterinin uygun saati vb." /></F>
             </div>
-            <div className="actions"><Submit className="primary">İşi kaydet</Submit></div>
+            <div className="actions"><Submit className="primary">Servisi kaydet</Submit></div>
           </form>
         </Card>
       ) : null}

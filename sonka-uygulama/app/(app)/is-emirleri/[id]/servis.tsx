@@ -1,5 +1,5 @@
 // [WOLVOX] Atölye servisi: servis kabulü (SERVIS GELIS_*, MUSTERI_ARIZA, EK_PARCALAR, GARANTI_DURUMU), müşteriye teslim (TESLIM_*)
-// ve dış servis (SERVIS_DISSRV). İş emri sayfasının bir bölümü; kayıt yoksa kapalı gelir, saha işlerini kalabalıklaştırmaz.
+// ve dış servis (SERVIS_DISSRV). Servis sayfasının bir bölümü; kayıt yoksa kapalı gelir, saha işlerini kalabalıklaştırmaz.
 import Link from "next/link";
 import { FEATURES } from "@/lib/features";
 import { can, type CurrentUser } from "@/lib/auth";
@@ -33,7 +33,7 @@ export async function ServiceSection({ wo, u }: { wo: Wo; u: CurrentUser }) {
   const now = local(new Date());
   const SupplierSelect = ({ value }: { value?: string }) => (
     <label className="f">Dış servis firması
-      <span className="inline"><SelectSearch placeholder="Cari ara" width={110} />
+      <span className="inline"><SelectSearch placeholder="Tedarikçi ara" width={110} />
         <select name="supplierId" required defaultValue={value ?? ""}><option value="" disabled>Seçin</option>{suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
       </span>
     </label>
@@ -116,7 +116,7 @@ export async function ServiceSection({ wo, u }: { wo: Wo; u: CurrentUser }) {
                           <label className="f wide">Açıklama<input name="note" defaultValue={x.note ?? ""} /></label>
                           <div className="wide"><Submit className="primary">Kaydet</Submit></div>
                         </form>
-                        <form action={deleteExternal} style={{ marginTop: 6 }}><input type="hidden" name="id" value={x.id} /><Submit className="sm danger" confirm="Dış servis kaydı silinsin mi? Firmanın carisindeki satır ve işe yansıtılan kalem de silinir.">Sil</Submit></form>
+                        <form action={deleteExternal} style={{ marginTop: 6 }}><input type="hidden" name="id" value={x.id} /><Submit className="sm danger" confirm="Dış servis kaydı silinsin mi? Firmanın hesabındaki satır ve servise yansıtılan kalem de silinir.">Sil</Submit></form>
                       </details>
                     ) : null}
                   </td>
@@ -124,7 +124,7 @@ export async function ServiceSection({ wo, u }: { wo: Wo; u: CurrentUser }) {
               );
             })}
           </Table>
-        ) : <p className="small muted">Bu iş dış servise gönderilmedi.</p>}
+        ) : <p className="small muted">Bu servis dış servise gönderilmedi.</p>}
         {edit && !wo.deliveredAt && wo.status !== "CANCELLED" ? (
           <details style={{ marginTop: 8 }}><summary><b>Dış servise gönder</b></summary>
             {suppliers.length ? (
@@ -141,7 +141,7 @@ export async function ServiceSection({ wo, u }: { wo: Wo; u: CurrentUser }) {
             ) : <p className="small muted">Önce dış servis firmasını cari olarak ekleyin ve &quot;Tedarikçi&quot; işaretleyin.</p>}
           </details>
         ) : null}
-        <p className="small muted" style={{ marginTop: 8 }}>Ücreti firmanın cari hesabına alacak olarak yazılır. Müşteriye yansıtılacak tutar bu işe &quot;Dış servis&quot; kalemi olarak eklenir.</p>
+        <p className="small muted" style={{ marginTop: 8 }}>Ücreti firmanın cari hesabına alacak olarak yazılır. Müşteriye yansıtılacak tutar bu servise &quot;Dış servis&quot; kalemi olarak eklenir.</p>
       </Card>
     </>
   );

@@ -27,22 +27,22 @@ export default async function OrtakIs({ params }: { params: Promise<{ id: string
   const remaining = Math.max(0, Math.round((n(wo.totalAmount) - paid) * 100) / 100);
   return (
     <>
-      <PageHead title={<>İş {wo.orderNo} <WoBadge status={wo.status} /></>} sub={`${wo.customer.name} · ${wo.service.name}`}><Link className="btn" href="/ortak/isler">İşlere dön</Link></PageHead>
+      <PageHead title={<>Servis {wo.orderNo} <WoBadge status={wo.status} /></>} sub={`${wo.customer.name} · ${wo.service.name}`}><Link className="btn" href="/ortak/isler">Servislere dön</Link></PageHead>
       <div className="g2">
         <Card title="Bilgiler">
           <div className="kv">
             <div>Müşteri</div><div>{wo.customer.name}{wo.customer.phone ? ` · ${wo.customer.phone}` : ""}</div>
             <div>Adres</div><div>{addressLine(wo.address ?? (wo.addressSnapshot as never))}</div>
-            <div>Hizmet</div><div>{wo.service.name}</div>
+            <div>Servis türü</div><div>{wo.service.name}</div>
             <div>Planlanan</div><div>{d(wo.scheduledAt)}</div>
-            <div>Teknisyen</div><div>{wo.technician?.name ?? "Merkez (firma atayacak)"}</div>
+            <div>Personel</div><div>{wo.technician?.name ?? "Atanmamış (firma atayacak)"}</div>
             {wo.doneAt ? <><div>Yapıldı</div><div>{dt(wo.doneAt)}</div></> : null}
             {wo.description ? <><div>Açıklama</div><div>{wo.description}</div></> : null}
           </div>
         </Card>
         <Card title="Tutar">
           <div className="kv">
-            <div>İş tutarı</div><div>{tl(wo.totalAmount)}</div>
+            <div>Servis tutarı</div><div>{tl(wo.totalAmount)}</div>
             <div>Alınan</div><div>{tl(paid)}</div>
             <div>Kalan</div><div><b>{tl(remaining)}</b>{remaining > 0 && ["DONE", "COMPLETED"].includes(wo.status) && !wo.partnerCollectedAt ? <> · <Link href="/ortak/tahsilat">Tahsilata git</Link></> : null}</div>
           </div>
@@ -60,7 +60,7 @@ export default async function OrtakIs({ params }: { params: Promise<{ id: string
           </Table>
         ) : <Empty>Henüz kalem yok.</Empty>}
       </Card>
-      <Card title="İş geçmişi">
+      <Card title="Servis geçmişi">
         <Table head={["Tarih", "İşlem", "Açıklama", "Kişi"]}>
           {wo.history.map((e) => <tr key={e.id}><td>{dt(e.createdAt)}</td><td>{e.type}</td><td>{HIDE_NOTE.has(e.type) ? "" : e.description ?? ""}</td><td>{e.user?.name ?? ""}</td></tr>)}
         </Table>

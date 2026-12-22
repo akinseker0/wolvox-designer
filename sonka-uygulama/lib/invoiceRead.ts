@@ -96,7 +96,7 @@ export async function readInvHeader(fd: FormData, lines: ILine[], opts: { counte
   if (!(CURRENCIES as readonly string[]).includes(currency)) throw new UserError("Para birimini seçin");
   let fxRate: number | null = null;
   if (currency !== "TRY") {
-    if (lines.some((l) => isLinkedSource(l.source))) throw new UserError("İş emri, satış ve proje satırları TL faturalanır; dövizli fatura için bu satırları çıkarın");
+    if (lines.some((l) => isLinkedSource(l.source))) throw new UserError("Servis, satış ve proje satırları TL faturalanır; dövizli fatura için bu satırları çıkarın");
     fxRate = Number(str(fd, "fxRate").replace(",", ".")) || (await rateOf(currency)) || 0;
     if (!(fxRate > 0) || fxRate > 100000) throw new UserError(`${currency} kurunu yazın (Ayarlar > Kurlar'da kur yok)`);
   }

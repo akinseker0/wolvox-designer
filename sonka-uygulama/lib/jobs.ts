@@ -82,7 +82,7 @@ export async function runDueJobs(now = new Date()): Promise<Result> {
       return "rate" in r ? `kur ${r.rate}` : `TCMB kuru alınamadı: ${r.error}`;
     });
 
-    // İş emri olaylarının otomatik SMS'leri (işlem anında da çalışır; burada kaçan olur ise yakalanır)
+    // Servis olaylarının otomatik SMS'leri (işlem anında da çalışır; burada kaçan olur ise yakalanır)
     await safe(out, "isSms", async () => { const n = await processAutoSms(); return n ? `${n} SMS` : null; });
 
     // Periyodik bakım ve memnuniyet SMS'i: seçilen saatten sonra günde bir (işaretler içeride)

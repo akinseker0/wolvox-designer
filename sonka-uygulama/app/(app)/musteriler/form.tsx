@@ -41,7 +41,7 @@ export async function CustomerForm({ action, c, back, phone, draft: d, offline }
               </select>
             </F>
           ) : <input type="hidden" name="partnerId" value={c?.partnerId ?? "SELF"} />}
-          <F label="Cari türü">
+          <F label="Kayıt türü">
             <select name="cariType" defaultValue={v("cariType", !c ? "MUSTERI" : c.isSupplier ? (c.isCustomer ? "IKISI" : "TEDARIKCI") : "MUSTERI")}>
               <option value="MUSTERI">Müşteri</option>
               <option value="TEDARIKCI">Tedarikçi</option>
@@ -84,7 +84,7 @@ export async function CustomerForm({ action, c, back, phone, draft: d, offline }
         </div>
       </fieldset>
       <fieldset>
-        <legend>Cari koşulları (isteğe bağlı)</legend>
+        <legend>Ödeme koşulları (isteğe bağlı)</legend>
         <div className="form-grid">
           <F label="Vade (gün)"><input name="dueDays" type="number" min="0" max="3650" step="1" placeholder="ör. 30" defaultValue={v("dueDays", c?.dueDays != null ? String(c.dueDays) : "")} /></F>
           <F label="İskonto (%)"><input name="discountRate" type="number" min="0" max="100" step="0.01" defaultValue={v("discountRate", c?.discountRate != null ? String(c.discountRate) : "")} /></F>

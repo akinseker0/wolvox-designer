@@ -43,7 +43,7 @@ export default async function CihazKarti({ params }: { params: Promise<{ id: str
         sub={<><Link href={`/musteriler/${dv.customer.id}#cihazlar`}>{dv.customer.name}</Link>{dv.serialNo ? ` · seri no ${dv.serialNo}` : ""}{FEATURES.cihazGaranti && wd != null ? <> · <Badge kind={wd >= 0 ? "COMPLETED" : undefined}>{wd >= 0 ? `Garantide, ${wd} gün kaldı` : `Garanti ${d(dv.warrantyEnd)} tarihinde bitti`}</Badge></> : null}{!dv.active ? <> · <Badge>Pasif</Badge></> : null}</>}>
         <Link className="btn" href={`/musteriler/${dv.customer.id}#cihazlar`}>Müşteri</Link>
         {can(u, "workorders.create") ? <Link className="btn primary" href={`/is-emirleri/yeni?customerId=${dv.customer.id}&cihaz=${dv.id}&tur=ARIZA`}>Arıza kaydı aç</Link> : null}
-        {can(u, "workorders.create") ? <Link className="btn" href={`/is-emirleri/yeni?customerId=${dv.customer.id}&cihaz=${dv.id}&tur=BAKIM`}>Bakım işi aç</Link> : null}
+        {can(u, "workorders.create") ? <Link className="btn" href={`/is-emirleri/yeni?customerId=${dv.customer.id}&cihaz=${dv.id}&tur=BAKIM`}>Bakım servisi aç</Link> : null}
       </PageHead>
 
       <div className="grid g2">
@@ -70,7 +70,7 @@ export default async function CihazKarti({ params }: { params: Promise<{ id: str
               </F>
               <F label="Teknik özellikler" wide><textarea name="specs" defaultValue={dv.specs ?? ""} /></F>
               <F label="Not" wide><textarea name="note" defaultValue={dv.note ?? ""} /></F>
-              <label className="chk wide"><input type="checkbox" name="active" defaultChecked={dv.active} /> Kullanımda (pasif cihaz yeni işlerde listelenmez)</label>
+              <label className="chk wide"><input type="checkbox" name="active" defaultChecked={dv.active} /> Kullanımda (pasif cihaz yeni servislerde listelenmez)</label>
               <div className="wide inline"><Submit className="primary">Kaydet</Submit></div>
             </form>
           ) : (
@@ -87,7 +87,7 @@ export default async function CihazKarti({ params }: { params: Promise<{ id: str
           {dv.saleId ? <p className="small muted">Satıştan eklendi.</p> : null}
         </Card>
 
-        <Card title="Filtreler ve değişen parçalar" right={<span className="small muted">Bu ürünler bir işte kullanılınca son değişim kendiliğinden güncellenir</span>}>
+        <Card title="Filtreler ve değişen parçalar" right={<span className="small muted">Bu ürünler bir serviste kullanılınca son değişim kendiliğinden güncellenir</span>}>
           {dv.components.length === 0 ? <Empty>Parça tanımlı değil.</Empty> : (
             <Table head={["Parça", "Periyot", "Son değişim", "Sonraki", ""]}>
               {dv.components.map((c) => {
@@ -96,7 +96,7 @@ export default async function CihazKarti({ params }: { params: Promise<{ id: str
                   <tr key={c.id} style={{ opacity: c.active ? 1 : 0.55 }}>
                     <td>{c.name}{!c.active ? " (pasif)" : ""}</td>
                     <td>{c.periodMonths ? `${c.periodMonths} ay` : "—"}</td>
-                    <td>{d(c.lastChangedAt)}{c.lastWorkOrderId ? <> · <Link href={`/is-emirleri/${c.lastWorkOrderId}`}>iş</Link></> : null}</td>
+                    <td>{d(c.lastChangedAt)}{c.lastWorkOrderId ? <> · <Link href={`/is-emirleri/${c.lastWorkOrderId}`}>servis</Link></> : null}</td>
                     <td>{c.nextDueAt ? <>{d(c.nextDueAt)} {left != null && c.active ? <Badge kind={left < 0 ? "CANCELLED" : left <= 30 ? "POSTPONED" : undefined}>{left < 0 ? `${-left} gün geçti` : `${left} gün`}</Badge> : null}</> : "—"}</td>
                     <td>
                       {edit ? (
@@ -140,8 +140,8 @@ export default async function CihazKarti({ params }: { params: Promise<{ id: str
 
       <div className="grid g2">
         <Card title={`Servis ve arıza geçmişi (${dv.workOrders.length})`}>
-          {dv.workOrders.length === 0 ? <Empty>Bu cihaza iş açılmamış.</Empty> : (
-            <Table head={["İş", "Tür", "Tarih", "Arıza / tespit", "Durum"]}>
+          {dv.workOrders.length === 0 ? <Empty>Bu cihaza servis açılmamış.</Empty> : (
+            <Table head={["Servis", "Tür", "Tarih", "Arıza / tespit", "Durum"]}>
               {dv.workOrders.map((w) => (
                 <tr key={w.id}>
                   <td><Link href={`/is-emirleri/${w.id}`}>#{w.orderNo}</Link> {w.service.name}</td>
@@ -156,9 +156,9 @@ export default async function CihazKarti({ params }: { params: Promise<{ id: str
           {repairs.length ? <p className="small muted" style={{ marginTop: 6 }}>{repairs.length} arıza kaydı.</p> : null}
         </Card>
         <div>
-          <Card title="Bakım hatırlatmaları">
+          <Card title="Periyodik servis bakım">
             {dv.reminders.length === 0 ? <Empty>Açık hatırlatma yok.</Empty> : dv.reminders.map((r) => (
-              <div key={r.id} className="small">{d(r.dueDate)} · {r.note ?? "Periyodik bakım"} · <Link href="/periyodik-bakim">Teknik servis ve bakım</Link></div>
+              <div key={r.id} className="small">{d(r.dueDate)} · {r.note ?? "Periyodik bakım"} · <Link href="/periyodik-bakim">Periyodik servis bakım</Link></div>
             ))}
           </Card>
           <Card title="Bakım sözleşmeleri">
@@ -177,7 +177,7 @@ export default async function CihazKarti({ params }: { params: Promise<{ id: str
       {can(u, "customers.deleteSub") ? (
         <details className="card">
           <summary><b>Cihazı sil</b></summary>
-          <p className="small">Cihaz silinirse işler cihazsız kalır; parçaları ve sözleşme bağlantısı silinir. Kullanılmayan cihazı silmek yerine pasif yapabilirsiniz.</p>
+          <p className="small">Cihaz silinirse servisler cihazsız kalır; parçaları ve sözleşme bağlantısı silinir. Kullanılmayan cihazı silmek yerine pasif yapabilirsiniz.</p>
           <form action={deleteCustomerDevice}><input type="hidden" name="id" value={dv.id} /><Submit className="danger" confirm="Cihaz kalıcı olarak silinsin mi?">Cihazı sil</Submit></form>
         </details>
       ) : null}

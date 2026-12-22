@@ -14,7 +14,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const me = await requireUser();
   const { id } = await params;
   const wo = await db.workOrder.findUnique({ where: { id } });
-  if (!wo || !canSee(me, wo, { printForm: true })) return text("İş emri bulunamadı", 404);
+  if (!wo || !canSee(me, wo, { printForm: true })) return text("Servis bulunamadı", 404);
   try {
     const r = await serviceDesignHtml(id);
     if (!r) return text("Servis fişinde XSLT tasarımı kullanılmıyor", 404);

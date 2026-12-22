@@ -43,12 +43,12 @@ export default async function FinansOzet() {
       <div className="grid g3" style={{ marginBottom: 8 }}>
         <Stat color="blue" label="Merkez kasa (nakit)" value={tl(sum("CENTER", "CASH"))} href="/finans/kasalar" />
         <Stat color="aqua" label="Bankalar (kart + havale)" value={tl(bankTotal)} href="/finans/kasalar" />
-        <Stat color="green" label="Teknisyen nakit" value={tl(sum("TECHNICIAN", "CASH"))} href="/finans/gunluk-kasa" />
+        <Stat color="green" label="Personel nakit" value={tl(sum("TECHNICIAN", "CASH"))} href="/finans/gunluk-kasa" />
         {FEATURES.partner ? <Stat color="purple" label="Partner kasaları" value={tl(sum("PARTNER"))} href="/finans/kasalar" /> : null}
         <Stat color="yellow" label="Müşteri alacakları" value={tl(rec.total)} href="/finans/alacaklar" />
         <Stat color="orange" label="Bekleyen hakediş" value={tl(pendTotal)} href="/finans/hakedisler?status=PENDING" />
       </div>
-      <p className="small muted">Bu ay ödenen hakediş: {tl(paidThisMonth._sum.amount)} · Açık iş: {openJobs}. Açık hesap kasa bakiyesine dahil değildir.</p>
+      <p className="small muted">Bu ay ödenen hakediş: {tl(paidThisMonth._sum.amount)} · Açık servis: {openJobs}. Açık hesap kasa bakiyesine dahil değildir.</p>
       <div className="grid g2">
         <Card title="Kasalar">
           <Table head={["Kasa", "Tür", "Bakiye"]}>
@@ -66,7 +66,7 @@ export default async function FinansOzet() {
           </Card>
           <Card title="Müşteri alacakları" right={<Link className="small" href="/finans/alacaklar">Tümü</Link>}>
             {rec.woRows.length === 0 ? <Empty>Alacak yok.</Empty> : (
-              <Table head={["Müşteri", "İş emri", "Kalan"]}>
+              <Table head={["Müşteri", "Servis", "Kalan"]}>
                 {[...rec.woRows].sort((a, b) => b.remaining - a.remaining).slice(0, 10).map((w) => (
                   <tr key={w.id}><td><Link href={`/musteriler/${w.customer.id}`}>{w.customer.name}</Link></td><td><Link href={`/is-emirleri/${w.id}`}>#{w.orderNo}</Link></td><td className="r">{tl(w.remaining)}</td></tr>
                 ))}
