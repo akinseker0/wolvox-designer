@@ -38,7 +38,7 @@ const CHILDREN: Record<string, MenuChild[]> = {
     { label: "İptal", href: "/is-emirleri/iptal", perms: WO, tabOnly: T }, { label: "Atölye / dış servis", href: "/is-emirleri/atolye", perms: ["workorders.viewAll"], tabOnly: T },
     { label: "Periyodik servis", href: "/periyodik-bakim", perms: ["maintenance.manage"], group: "Bakım hizmeti" }, { label: "Bakım sözleşmeleri", href: "/periyodik-bakim/sozlesmeler", perms: ["maintenance.manage"] },
     { label: "Yeni bakım sözleşmesi", href: "/periyodik-bakim/sozlesmeler/yeni", perms: ["maintenance.manage"], tabOnly: T },
-    { label: "Görevler ve hatırlatmalar", href: "/gorevler", perms: ["tasks.own", "tasks.all"], group: "Diğer" }, { label: "Canlı takip", href: "/canli-takip", perms: ["tracking.live"] },
+    { label: "Canlı takip", href: "/canli-takip", perms: ["tracking.live"] },
   ],
   customers: [
     { label: "Müşteriler", href: "/musteriler/sorgula", perms: ["customers.view"] }, { label: "Yeni müşteri", href: "/musteriler/yeni", perms: ["customers.edit"] }, { label: FEATURES.cihazGaranti ? "Cihaz ve garanti takibi" : "Filtre değişim takibi", href: "/musteriler/cihazlar", perms: ["customers.view"] },

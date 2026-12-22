@@ -49,7 +49,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const quick: PaletteItem[] = [
     ...(can(u, "customers.edit") ? [{ href: "/musteriler/yeni", label: "Yeni müşteri" }] : []),
     ...(can(u, "workorders.create") ? [{ href: "/is-emirleri/yeni", label: "Servis oluştur" }] : []),
-    ...(can(u, "tasks.own", "tasks.all") ? [{ href: "/gorevler", label: "Görevler ve hatırlatmalar" }] : []),
+    ...(can(u, "tasks.own", "tasks.all") ? [{ href: "/takvim", label: "Takvim: görev ve hatırlatma" }] : []),
     ...(can(u, "quotes.manage") ? [{ href: "/teklifler/yeni", label: "Yeni teklif" }] : []),
     ...(can(u, "sales.pos") ? [{ href: "/satis/yeni", label: "Yeni satış" }] : []),
     ...(can(u, "customers.view") ? [{ href: "/musteriler/sorgula", label: "Müşteri sorgula" }] : []),
@@ -67,7 +67,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       {can(u, "tasks.own", "tasks.all") && !u.impersonatorId ? <ReminderPopup /> : null}
       {pbxOn ? <LiveCall /> : null}
       <MobileNavBackdrop />
-      <Suspense><SideNav items={menu} counts={{ workorders: openCount, tasks: taskCount, "/gorevler": taskCount, pbx: lateCallbacks }} brand={brand} /></Suspense>
+      <Suspense><SideNav items={menu} counts={{ workorders: openCount, tasks: taskCount, calendar: taskCount, pbx: lateCallbacks }} brand={brand} /></Suspense>
       <div className="main">
         {u.impersonatorId ? (
           <div className="imp">

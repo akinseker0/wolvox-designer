@@ -101,6 +101,8 @@ Dönem İstanbul saatiyle bugünü içeren gün, hafta (Pazartesi–Pazar), ay y
 
 ## Görevlerim (18)
 
+**Müşteri revizesi 2026-12-22:** Görev ve hatırlatmalar takvimin parçası. Menüdeki ayrı "Görevler ve hatırlatmalar" girişi kaldırıldı; Takvim'de güne tıklayıp "Bu güne ekle" ile Hatırlatma ya da Görev eklenir (yönetici görevi başkasına da verebilir). Kayıtlar silinmedi, takvimde görünür; görev sayacı artık Takvim'in yanında. Görev detay sayfası (/gorevler/…) ve liste adresi çalışmaya devam eder, menüde yok.
+
 | Parça | Durum | Not |
 |---|---|---|
 | Sekmeler, kişi seçimi, arama, gelişmiş filtre | Çalışıyor | Yapılacaklar görünümü Gecikenler / Bugün / Yaklaşanlar bölümleriyle. |
@@ -109,7 +111,7 @@ Dönem İstanbul saatiyle bugünü içeren gün, hafta (Pazartesi–Pazar), ay y
 | Görev detayı, düzenleme, görüşme geçmişi | Çalışıyor | |
 | Excel | Çalışıyor | .xlsx |
 | Bakım görevinin sonucu bakım kaydına | Çalışıyor | Eşleme çıkarım: Olumlu → Alacak, Olumsuz → İstemiyor, Meşgul/Düşünecek → Düşünecek; "Görüşüldü" işlenmez. |
-| Menüde görev sayacı | Çalışıyor | Bugün ve geciken açık görevler (Türkiye saatine göre). |
+| Menüde görev sayacı | Çalışıyor | Takvim'in yanında; bugün ve geciken açık görevler (Türkiye saatine göre). |
 
 ## Periyodik bakım (04)
 

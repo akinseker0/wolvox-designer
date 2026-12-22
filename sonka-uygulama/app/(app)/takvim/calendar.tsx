@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { Submit } from "@/components/client";
 import { createReminder, finishReminder, moveReminder } from "@/app/actions/reminders";
+import { createTask } from "@/app/actions/tasks";
 import type { Katman, Olay } from "@/lib/takvim";
 
 export type View = "ay" | "hafta" | "gun";
@@ -18,8 +19,8 @@ const wd = (iso: string) => { const [y, m, d] = iso.split("-").map(Number); retu
 const longDay = (iso: string) => `${Number(iso.slice(8))} ${MONTHS[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)} ${LONG_DAYS[wd(iso)]}`;
 const shortDay = (iso: string) => `${Number(iso.slice(8))} ${MONTHS[Number(iso.slice(5, 7)) - 1].slice(0, 3)}`;
 
-export function Calendar({ view, anchor, today, days, prev, next, events, layers, canRemind }: {
-  view: View; anchor: string; today: string; days: string[]; prev: string; next: string; events: Olay[]; layers: Layer[]; canRemind: boolean;
+export function Calendar({ view, anchor, today, days, prev, next, events, layers, canRemind, people = [], meId = "" }: {
+  view: View; anchor: string; today: string; days: string[]; prev: string; next: string; events: Olay[]; layers: Layer[]; canRemind: boolean; people?: { id: string; name: string }[]; meId?: string;
 }) {
   const router = useRouter();
   const [hidden, setHidden] = useState<Katman[]>([]);
@@ -108,7 +109,7 @@ export function Calendar({ view, anchor, today, days, prev, next, events, layers
           ))}
         </ul>
       )}
-      {canRemind ? <ReminderForm day={sel} /> : null}
+      {canRemind ? <AddForm day={sel} people={people} meId={meId} /> : null}
     </section>
   );
 
@@ -177,18 +178,29 @@ export function Calendar({ view, anchor, today, days, prev, next, events, layers
   );
 }
 
-/** Seçili güne hatırlatma: Görevler ve hatırlatmalar sayfasındaki kayıtla aynı */
-function ReminderForm({ day }: { day: string }) {
+/** [MÜŞTERİ REVİZE 2026-12-22] Görev ve hatırlatma takvimden eklenir: seçili güne biri seçilip eklenir */
+function AddForm({ day, people, meId }: { day: string; people: { id: string; name: string }[]; meId: string }) {
+  const [kind, setKind] = useState<"hatirlatma" | "gorev">("hatirlatma");
   const [time, setTime] = useState("09:00");
+  const gorev = kind === "gorev";
   return (
     <details className="cal-add">
-      <summary><b>Bu güne hatırlatma ekle</b></summary>
-      <form action={createReminder} className="inline" style={{ flexWrap: "wrap" }}>
-        <input type="hidden" name="remindAt" value={`${day}T${time}`} />
-        <label className="f">Neyi hatırlatalım<input name="title" required maxLength={200} placeholder="Tahsilat için ara" /></label>
+      <summary><b>Bu güne ekle</b></summary>
+      <div className="seg" role="radiogroup" aria-label="Ne eklenecek" style={{ margin: "8px 0", display: "flex" }}>
+        <button type="button" role="radio" aria-checked={!gorev} className={!gorev ? "on" : ""} onClick={() => setKind("hatirlatma")}>Hatırlatma</button>
+        <button type="button" role="radio" aria-checked={gorev} className={gorev ? "on" : ""} onClick={() => setKind("gorev")}>Görev</button>
+      </div>
+      <form key={kind} action={gorev ? createTask : createReminder} className="inline" style={{ flexWrap: "wrap" }}>
+        <input type="hidden" name={gorev ? "dueAt" : "remindAt"} value={`${day}T${time}`} />
+        <label className="f">{gorev ? "Ne yapılacak" : "Neyi hatırlatalım"}<input name="title" required maxLength={200} placeholder={gorev ? "Müşteriyi tekrar ara" : "Tahsilat için ara"} /></label>
         <label className="f">Saat<input type="time" value={time} required onChange={(e) => setTime(e.target.value || "09:00")} /></label>
+        {gorev && people.length > 1 ? (
+          <label className="f">Kime
+            <select name="assignedToId" defaultValue={meId}>{people.map((x) => <option key={x.id} value={x.id}>{x.id === meId ? `${x.name} (ben)` : x.name}</option>)}</select>
+          </label>
+        ) : null}
         <label className="f">Not<input name="note" maxLength={500} /></label>
-        <Submit className="primary">Ekle</Submit>
+        <Submit className="primary">{gorev ? "Görevi ekle" : "Hatırlatmayı ekle"}</Submit>
       </form>
     </details>
   );
