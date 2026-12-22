@@ -8,6 +8,7 @@ import { allow } from "@/lib/rateLimit";
 import { checkDeletePassword, deletePasswordInfo, saveDeletePassword } from "@/lib/deletePassword";
 import { groupByKey, keepOrResetNumbers } from "@/lib/bulkDelete";
 import { saveServerBackup } from "@/lib/backup";
+import { schedulePassword } from "@/lib/backupJob";
 
 const PAGE = "/ayarlar/veri-silme";
 const s = (fd: FormData, k: string) => String(fd.get(k) ?? "");
@@ -43,7 +44,7 @@ export async function bulkDelete(fd: FormData) {
   const reset = fd.get("resetNumbers") === "on";
   // Silmeden önce sunucuya yedek; alınamazsa hiçbir şey silinmez
   let backup: string;
-  try { backup = await saveServerBackup("silme-oncesi", s(fd, "deletePassword"), me.name); }
+  try { backup = await saveServerBackup("silme-oncesi", await schedulePassword(), me.name); } // otomatik anahtarla: İçe aktar şifresiz açar
   catch (e) { return fail(`${(e as Error).message}. Hiçbir kayıt silinmedi.`, back); }
   let count = 0;
   try {
@@ -55,5 +56,5 @@ export async function bulkDelete(fd: FormData) {
     return fail(`Silme yapılamadı, hiçbir kayıt değişmedi: ${(e as Error).message.split("\n")[0].slice(0, 200)}`, back);
   }
   await audit(me, "DELETE", "BulkDelete", { label: `Toplu silme: ${g.title}${reset ? " · numaralar baştan" : ""} · önceki yedek ${backup}`, count });
-  return done(`${g.title}: ${count} kayıt silindi. Silmeden önceki yedek sunucuda: ${backup} (veri silme şifresiyle açılır)`, PAGE);
+  return done(`${g.title}: ${count} kayıt silindi. Silmeden önceki yedek sunucuda: ${backup} (Veritabanı ve yedek > İçe aktar ile geri dönülebilir)`, PAGE);
 }

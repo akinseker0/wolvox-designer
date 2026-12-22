@@ -9,7 +9,8 @@ import { Submit } from "@/components/client";
 import { AddressFields } from "@/components/address";
 import { CO_KEYS } from "@/lib/company";
 import { BankTable } from "@/components/settings";
-import { removeLogo, resetUserTotp, saveCompany, saveLoginSecurity, saveLogo } from "@/app/actions/settings";
+import { removeLogo, resetUserTotp, saveCompany, saveLoginSecurity, saveLogo, saveNegStock } from "@/app/actions/settings";
+import { negBlocked } from "@/lib/negStock";
 import { RepeatRows } from "./rows";
 import { SMS_KEYS } from "@/lib/integrations";
 
@@ -20,12 +21,13 @@ const PHONE_TYPES: [string, string][] = [["LANDLINE", "Sabit hat"], ["MOBILE", "
 export default async function GenelAyarlar() {
   const u = await requirePerm("settings.general", "users.manage");
   const general = can(u, "settings.general");
-  const [s, logo, users, smsReady, banks] = await Promise.all([
+  const [s, logo, users, smsReady, banks, negBlock] = await Promise.all([
     getSettings(CO_KEYS),
     db.setting.findUnique({ where: { key: "companyLogoKey" } }),
     can(u, "users.manage") ? db.user.findMany({ where: { isActive: true }, include: { role: true }, orderBy: { name: "asc" } }) : Promise.resolve([]),
     db.integrationSetting.count({ where: { key: { in: SMS_KEYS }, enabled: true } }),
     db.bankAccount.findMany({ orderBy: [{ isDefault: "desc" }, { name: "asc" }], include: { _count: { select: { posDevices: true } } } }),
+    negBlocked(),
   ]);
   const v = (k: string) => (s[k] as string | number | undefined) ?? "";
   const phones = (s.companyPhones as Phone[] | undefined) ?? [];
@@ -86,6 +88,16 @@ export default async function GenelAyarlar() {
             </Card>
           </form>
         </>
+      ) : null}
+
+      {general ? (
+        <Card title="Eksi stok">
+          <form action={saveNegStock}>
+            <p className="small muted" style={{ marginTop: 0 }}>Bir satış, fatura ya da stok çıkışı depodaki miktarı eksiye düşürürse her zaman uyarı çıkar. Kutu işaretliyse işlem hiç yapılmaz. Teknisyenin işte kullandığı malzeme işi durdurmaz, yalnız uyarı verir.</p>
+            <label className="f"><span><input type="checkbox" name="block" defaultChecked={negBlock} /> Stok eksiye düşecekse işlemi durdur</span></label>
+            <Submit className="primary">Kaydet</Submit>
+          </form>
+        </Card>
       ) : null}
 
       {can(u, "users.manage") ? (

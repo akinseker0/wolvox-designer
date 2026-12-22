@@ -96,6 +96,7 @@ export default async function YeniBordro({ searchParams }: { searchParams: Promi
                 ) : null}
                 <label className="f wide">Bordro açıklaması<input name="note" maxLength={200} /></label>
                 <label className="f wide"><span><input type="checkbox" name="collateral" /> Teminat evrakı (cari bakiyesine yazılmaz; tahsil ya da ödeme edildikçe borçtan düşer)</span></label>
+                <label className="f wide"><span><input type="checkbox" name="opening" /> Açılış evrakı: önceki programdan devreden çek / senet (tutarı carinin açılış bakiyesinde olduğu için cariye tekrar yazılmaz)</span></label>
               </div>
               <div className="tbl-wrap">
                 <table>

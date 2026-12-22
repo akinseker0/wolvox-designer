@@ -18,6 +18,7 @@ import { CO_ADDR, CO_KEYS } from "@/lib/company";
 import { DOC_TYPES, isDocType, thisYear } from "@/lib/doc-counter";
 import { FEATURES } from "@/lib/features";
 import { kullaniciPersonelKarti } from "@/lib/personelKarti";
+import { setNegBlocked } from "@/lib/negStock";
 
 const all = (fd: FormData, k: string) => fd.getAll(k).map((v) => (typeof v === "string" ? v.trim() : ""));
 
@@ -771,4 +772,13 @@ export async function saveUserPerms(fd: FormData) {
     await ensureStaffBoxes(u.id);
     return done(`${u.name} için ${touched.length} yetki değişti`, u.employee ? `/personel/${u.employee.id}#yetkiler` : `/ayarlar/kullanicilar/${u.id}`);
   });
+}
+
+/** [2026-12-22] Eksi stok: kapalıysa (varsayılan) işlem yapılır ve uyarı verilir; açıksa stok eksiye düşecekse çıkış durur (iş emri hariç). */
+export async function saveNegStock(fd: FormData) {
+  const me = await requirePerm("settings.general");
+  const v = bool(fd, "block");
+  await setNegBlocked(v);
+  await audit(me, "UPDATE", "Setting", { label: `Eksi stok: ${v ? "engelle" : "yalnız uyar"}` });
+  return done(v ? "Stok eksiye düşecekse işlem durdurulacak" : "Stok eksiye düşerse yalnız uyarı verilecek");
 }

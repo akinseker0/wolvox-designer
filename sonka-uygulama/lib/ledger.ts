@@ -7,6 +7,7 @@ import { n } from "./format";
 import { UserError } from "./action";
 import { syncCari } from "./cari-core";
 import { FEATURES } from "./features";
+import { negBlocked, noteNegative } from "./negStock";
 
 type Tx = Prisma.TransactionClient;
 
@@ -37,9 +38,25 @@ export async function applyStock(
     },
   });
   const lvl = await tx.stockLevel.findFirst({ where: { productId: m.productId, warehouseId: m.warehouseId, owner, ownerPartnerId } });
-  if (lvl) await tx.stockLevel.update({ where: { id: lvl.id }, data: { quantity: n(lvl.quantity) + m.quantity } });
+  const before = lvl ? n(lvl.quantity) : 0;
+  if (m.quantity < 0 && before + m.quantity < -0.0005) await negativeStock(tx, m, before, owner);
+  if (lvl) await tx.stockLevel.update({ where: { id: lvl.id }, data: { quantity: before + m.quantity } });
   else await tx.stockLevel.create({ data: { productId: m.productId, warehouseId: m.warehouseId, owner, ownerPartnerId, quantity: m.quantity } });
   return mv.id;
+}
+
+/** Çıkış depoyu eksiye düşürüyor: ayarda engel açıksa durur (iş emri hariç), değilse uyarı bırakır. */
+async function negativeStock(tx: Tx, m: { productId: string; warehouseId: string; quantity: number; kind: StockMoveKind; refType?: string | null }, before: number, owner: StockOwner) {
+  const [p, w] = await Promise.all([
+    tx.product.findUnique({ where: { id: m.productId }, select: { name: true } }),
+    tx.warehouse.findUnique({ where: { id: m.warehouseId }, select: { name: true } }),
+  ]);
+  const q = (x: number) => String(Math.round(x * 1000) / 1000).replace(".", ",");
+  const who = owner === "PARTNER" ? " (partner malı)" : "";
+  const fromWork = (m.refType ?? "").startsWith("WorkOrder");
+  if (!fromWork && (m.kind === "OUT" || m.kind === "TRANSFER") && (await negBlocked()))
+    throw new UserError(`${p?.name ?? "Ürün"}: yeterli stok yok${who} (${w?.name ?? "depo"}: stokta ${q(Math.max(before, 0))}, çıkan ${q(-m.quantity)})`);
+  await noteNegative(`${p?.name ?? "Ürün"} (${w?.name ?? "depo"}: ${q(before + m.quantity)})${who}`);
 }
 
 /**

@@ -191,7 +191,7 @@ export function bookNo(b: { prefix: string; digits: number; nextNo: number; endN
 export type ChequeInput = {
   serialNo?: string | null; issueDate?: Date | null; dueDate: Date; amount: number;
   drawerBank?: string | null; drawerBranch?: string | null; drawerAccount?: string | null; placeOfIssue?: string | null;
-  debtorName?: string | null; guarantor?: string | null; note?: string | null; specialCode?: string | null; isCollateral?: boolean;
+  debtorName?: string | null; guarantor?: string | null; note?: string | null; specialCode?: string | null; isCollateral?: boolean; isOpening?: boolean;
 };
 
 /** Wolvox'taki "bu evrak no daha önce kaydedilmiş" denetimi: aynı türde, aynı bankada aynı numara. */
@@ -204,7 +204,7 @@ async function duplicate(tx: Client, docType: ChequeDocType, serialNo: string, d
  *  Kendi çekimizde banka hesabı zorunlu; numarası boşsa seçilen çek defterinden alınır. */
 export async function enterBordro(tx: Tx, o: {
   docType: ChequeDocType; customerId: string; date: Date; note?: string | null; bankAccountId?: string | null; chequeBookId?: string | null;
-  items: ChequeInput[]; userId?: string | null; collateral?: boolean;
+  items: ChequeInput[]; userId?: string | null; collateral?: boolean; opening?: boolean;
 }) {
   if (!o.items.length) throw new ChequeError("En az bir evrak girin");
   const own = isOwn(o.docType);
@@ -254,10 +254,10 @@ export async function enterBordro(tx: Tx, o: {
         issueDate: it.issueDate ?? o.date, dueDate: it.dueDate, amount, drawerBank, drawerBranch: own ? null : it.drawerBranch?.trim() || null,
         drawerAccount: own ? null : it.drawerAccount?.trim() || null, placeOfIssue: it.placeOfIssue?.trim() || null,
         debtorName: it.debtorName?.trim() || (own ? null : cust.name), guarantor: it.guarantor?.trim() || null,
-        isCollateral: !!o.collateral, bankAccountId: bank?.id ?? null, chequeBookId: book?.id ?? null, note: it.note?.trim() || null, specialCode: it.specialCode?.trim() || null, createdById: o.userId ?? null,
+        isCollateral: !!o.collateral, isOpening: !!o.opening, bankAccountId: bank?.id ?? null, chequeBookId: book?.id ?? null, note: it.note?.trim() || null, specialCode: it.specialCode?.trim() || null, createdById: o.userId ?? null,
       },
     });
-    await tx.chequeMovement.create({ data: { chequeId: c.id, date: o.date, kind: "GIRIS", fromStatus: null, toStatus: status, customerId: cust.id, amount, bordroId: bordro.id, note: `${own ? (o.docType === "KENDI_CEKI" ? "Çek kesildi -> Satıcıya" : "Senet verildi -> Satıcıya") : "Müşteriden -> Portföye"}${o.collateral ? " (teminat)" : ""}`, userId: o.userId ?? null } });
+    await tx.chequeMovement.create({ data: { chequeId: c.id, date: o.date, kind: "GIRIS", fromStatus: null, toStatus: status, customerId: cust.id, amount, bordroId: bordro.id, note: `${own ? (o.docType === "KENDI_CEKI" ? "Çek kesildi -> Satıcıya" : "Senet verildi -> Satıcıya") : "Müşteriden -> Portföye"}${o.collateral ? " (teminat)" : ""}${o.opening ? " (açılış)" : ""}`, userId: o.userId ?? null } });
     await syncCari(tx, "Cheque", c.id);
     ids.push(c.id);
   }
@@ -415,6 +415,7 @@ export async function editCheque(tx: Tx, chequeId: string, it: ChequeInput) {
       drawerAccount: own ? null : it.drawerAccount?.trim() || null, placeOfIssue: it.placeOfIssue?.trim() || null, debtorName: it.debtorName?.trim() || null,
       guarantor: it.guarantor?.trim() || null, note: it.note?.trim() || null, specialCode: it.specialCode?.trim() || null,
       ...(it.isCollateral != null ? { isCollateral: it.isCollateral } : {}),
+      ...(it.isOpening != null ? { isOpening: it.isOpening } : {}),
     },
   });
   await tx.chequeMovement.updateMany({ where: { chequeId: c.id, kind: "GIRIS" }, data: { amount } });
@@ -452,6 +453,8 @@ export async function chequeCariRows(tx: Client, chequeId: string): Promise<Cheq
         rows.push({ ...base, customerId: c.customerId, debit: amt, kind: "PROTESTO_MASRAFI", note: what });
       continue;
     }
+    // Açılış (devir) evrakı (Wolvox CEK_SENET.DEVIR): tutarı carinin açılış bakiyesinde, giriş ikinci kez yazılmaz
+    if (m.kind === "GIRIS" && c.isOpening) continue;
     if (m.kind === "GIRIS")
       rows.push({ ...base, customerId: c.customerId, dueDate: c.dueDate, ...(own ? { debit: amt } : { credit: amt }), kind: c.docType, note: `${what} · vade ${isoDate(c.dueDate).split("-").reverse().join(".")}` });
     else if (m.kind === "CIRO" && m.customerId && amt > 0)

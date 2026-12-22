@@ -55,7 +55,7 @@ export default async function VeriSilme({ searchParams }: { searchParams: Promis
 
       <Card title="Veri silme şifresi" id="sifre">
         <p className="small muted">
-          {pw ? `Belirlendi: ${when(pw.setAt)} · ${pw.setBy}.` : "Henüz belirlenmedi."} Bu şifre toplu silme ve yedekten geri yükleme için istenir; giriş şifresinden farklı olmalı.
+          {pw ? `Belirlendi: ${when(pw.setAt)} · ${pw.setBy}.` : "Henüz belirlenmedi."} Bu şifre toplu silme için istenir; giriş şifresinden farklı olmalı.
           Silmeden önce alınan otomatik yedekler de bu şifreyle şifrelenir. Unutulursa sunucuda <code>node --env-file=.env scripts/veri-silme-sifresi-sifirla.mjs</code> ile kaldırılır.
         </p>
         <form action={setDeletePassword} className="form-grid">

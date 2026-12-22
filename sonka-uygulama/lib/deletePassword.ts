@@ -1,4 +1,4 @@
-// Firma veri silme şifresi: giriş şifresinden ayrı; toplu silme ve yedekten geri yükleme ister.
+// Firma veri silme şifresi: giriş şifresinden ayrı; toplu silme ister (yedekten içe aktarma 2026-12-22'den beri şifre istemez).
 // Setting "security.deletePassword" içinde yalnız scrypt özeti saklanır.
 import "server-only";
 import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";

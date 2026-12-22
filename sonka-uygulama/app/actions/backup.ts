@@ -4,7 +4,7 @@ import { requirePerm, requireSuper } from "@/lib/auth";
 import { done, fail } from "@/lib/action";
 import { audit } from "@/lib/audit";
 import { allow } from "@/lib/rateLimit";
-import { envPassword, getOffsite, getSchedule, runNightlyBackup, saveOffsite, saveSchedule } from "@/lib/backupJob";
+import { getOffsite, runNightlyBackup, saveOffsite, saveSchedule } from "@/lib/backupJob";
 import { offsiteLabel, offsiteTest, type OffsiteCfg } from "@/lib/offsite";
 import { assertPublicUrl } from "@/lib/net";
 
@@ -16,17 +16,11 @@ export async function saveBackupSchedule(fd: FormData) {
   const hour = Number(s(fd, "hour")), keepDays = Number(s(fd, "keepDays"));
   if (!Number.isInteger(hour) || hour < 0 || hour > 23) return fail("Saat 0 ile 23 arasında olmalı", PAGE);
   if (!Number.isInteger(keepDays) || keepDays < 1 || keepDays > 365) return fail("Saklama süresi 1 ile 365 gün arasında olmalı", PAGE);
-  const p1 = String(fd.get("password") ?? ""), p2 = String(fd.get("passwordConfirm") ?? "");
-  const cur = await getSchedule();
-  if (p1 || p2) {
-    if (p1.length < 8) return fail("Gece yedeği şifresi en az 8 karakter olmalı", PAGE);
-    if (p1 !== p2) return fail("Gece yedeği şifreleri aynı değil", PAGE);
-  }
+  // [2026-12-22] Şifre sorulmaz: gece yedeği sunucunun otomatik anahtarıyla şifrelenir (lib/backupJob.ts autoBackupKey)
   const enabled = fd.get("enabled") === "on";
-  if (enabled && !p1 && !cur.password && envPassword().length < 8) return fail("Gece yedeğini açmak için bir yedek şifresi belirleyin", PAGE);
-  await saveSchedule({ enabled, hour, keepDays, files: fd.get("files") === "on", password: p1 || undefined });
-  await audit(me, "UPDATE", "Setting", { label: `Gece yedeği ${enabled ? `açık, saat ${String(hour).padStart(2, "0")}:00, ${keepDays} gün saklanır` : "kapalı"}${p1 ? " · yedek şifresi değişti" : ""}` });
-  return done("Gece yedeği ayarları kaydedildi", PAGE);
+  await saveSchedule({ enabled, hour, keepDays, files: fd.get("files") === "on" });
+  await audit(me, "UPDATE", "Setting", { label: `Otomatik yedek ${enabled ? `açık, saat ${String(hour).padStart(2, "0")}:00, ${keepDays} gün saklanır` : "kapalı"}` });
+  return done("Otomatik yedek ayarı kaydedildi", PAGE);
 }
 
 function readOffsite(fd: FormData): OffsiteCfg {

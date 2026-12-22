@@ -3,6 +3,7 @@ import { headers, cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { safeLocalPath } from "./safePath";
+import { takeNegative } from "./negStock";
 
 /** Formun gönderildiği sayfanın yolu (hata/ok parametreleri temizlenmiş). */
 export async function backPath(fallback = "/"): Promise<string> {
@@ -24,13 +25,14 @@ function withParam(path: string, k: string, v: string) {
   const hash = hi >= 0 ? path.slice(hi) : "";
   const [p, q = ""] = (hi >= 0 ? path.slice(0, hi) : path).split("?");
   const sp = new URLSearchParams(q);
-  sp.delete("hata"); sp.delete("ok");
+  sp.delete("hata"); sp.delete("ok"); sp.delete("uyari");
   sp.set(k, v);
   return `${p}?${sp.toString()}${hash}`;
 }
 
 /** Hata mesajıyla geldiği sayfaya döner. */
 export async function fail(msg: string, path?: string): Promise<never> {
+  await takeNegative(); // işlem geri alındı; eksi stok uyarısı geçersiz
   redirect(withParam(path ?? (await backPath()), "hata", msg));
 }
 
@@ -62,7 +64,11 @@ export async function formDraft(): Promise<Record<string, string> | undefined> {
 export async function done(msg?: string, path?: string): Promise<never> {
   const target = safeLocalPath(path ?? (await backPath()), "/");
   revalidatePath("/", "layout");
-  redirect(msg ? withParam(target, "ok", msg) : target);
+  // eksi stok uyarısı (lib/negStock.ts) başarı mesajının altında ayrı gösterilir
+  const warn = await takeNegative();
+  let to = msg ? withParam(target, "ok", msg) : target;
+  if (warn) { const hi = to.indexOf("#"); const base = hi >= 0 ? to.slice(0, hi) : to; to = `${base}${base.includes("?") ? "&" : "?"}uyari=${encodeURIComponent(`Stok eksiye düştü: ${warn}`.slice(0, 600))}${hi >= 0 ? to.slice(hi) : ""}`; }
+  redirect(to);
 }
 
 /** Beklenen kullanıcı hatası: mesajı ekranda gösterilir. */

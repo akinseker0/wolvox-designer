@@ -30,6 +30,18 @@ entegrasyon veya bazı işlemler henüz bağlı değil · **Yok** = henüz yazı
 | İş emri haritası | Çalışıyor | Açık işler + son 90 günde kapananlar, renk = durum. |
 | Teknisyene telefon bildirimi | Çalışıyor | Web Push. Profil ayarlarında "Bildirimleri aç" ile her cihaz ayrı abone olur; iş atanınca (tekil, toplu, satıştan, kiralamadan) teknisyene bildirim gider, kendine atayana gitmez. Anahtarlar ilk kullanımda kendiliğinden üretilir, ücretli servis gerekmez. iPhone'da site ana ekrana eklenmeli. |
 
+## Canlıya çıkış öncesi temel düzeltmeler (2026-12-22)
+
+Kaynak: `/mnt/project-files/sonka/denetim/canliya-cikis-temel-eksikler-2026-12-22.md` (proje klasöründe, depoda değil). Kullanıcı 4, 5 ve yedeklemeyi seçti.
+
+- **Açılış çek / senedi (madde 4):** Çek / senet girişinde ve evrak düzeltmede "Açılış evrakı" kutusu (`Cheque.isOpening`, Wolvox `CEK_SENET.DEVIR`; adım `0046_cek-acilis.sql`, yalnız sütun). İşaretli evrakın girişi cariye yazılmaz, çünkü tutarı carinin açılış bakiyesinde; ciro, müşteriye iade, protesto gibi sonraki işlemler yazılır (`chequeCariRows`). Listede ve kartta "Açılış" rozeti.
+- **Eksi stok (madde 5):** Bir çıkış depoyu eksiye düşürünce `applyStock` (`lib/ledger.ts`) uyarı bırakır; `done()` bunu başarı mesajının altında sarı kutuda gösterir (`?uyari=`, `lib/negStock.ts`, kısa ömürlü çerez; işlem hata verirse `fail()` siler). Ayarlar > Genel > Eksi stok: "Stok eksiye düşecekse işlemi durdur" (varsayılan kapalı, `stok.eksiEngelle`). Açıkken satış, fatura, irsaliye, elle çıkış ve transfer durur; iş emri malzemesi durmaz, yalnız uyarır. Alış iade faturası (`lib/purchase.ts` kendi hareketini yazar) şimdilik uyarmaz.
+- **Veritabanı ve yedek (sadeleşti):** Ayarlar > "Veritabanı ve yedek" (eski Yedekleme sayfası) tek yerde: Veritabanını aç (veri görüntüleyici), Sorgu ekranı, varsa veritabanı paneli bağlantısı; Şimdi yedek al; Dışa aktar (bilgisayara indir); İçe aktar (tek "Emin misiniz?" onayı, önce otomatik yedek); sunucudaki yedekler; sunucu dışı kopya kapalı bölümde. Ayarlar ana sayfasındaki ayrı Veri görüntüleyici ve panel kartları kaldırıldı.
+  - Şifre sorulmaz (kullanıcı isteği). Dosyalar yine şifrelenir; anahtar `.env`'deki DATA_KEY'den türetilir (`autoBackupKey`, `lib/backupJob.ts`). Sunucu taşınırken DATA_KEY de taşınmalı. `.env`'de BACKUP_PASSWORD varsa o kullanılır.
+  - Otomatik yedek ayar hiç kaydedilmemişse açık (her gece 03:00, 14 gün). Zamanlayıcı çalışmalı.
+  - İçe aktarmada dosya bilinen anahtarlarla sırayla denenir (otomatik anahtar, BACKUP_PASSWORD, eski gece yedeği şifresi); hiçbiri açmazsa yalnız o zaman şifre sorulur (eski usul dosyalar). Veri silme şifresi ve "GERİ YÜKLE" yazma kalktı.
+  - Toplu silme öncesi yedek de otomatik anahtarla alınır; silme işleminin kendisi veri silme şifresini istemeye devam eder.
+
 ## Muhasebe sekmeleri (müşteri revizesi, 2026-12-21)
 
 - Muhasebe sayfalarının üstündeki 16 sekme iki kademeye ayrıldı: üstte bölüm (Genel; Cari ve tahsilat; Kasa ve banka; Gelir ve gider; Raporlar), altında o bölümün sayfaları (`FIN_TAB_GROUPS`, `lib/menu.ts`; `SubTabs` `groups`). Yetkiye göre boş kalan bölüm gizlenir; telefonda iki satır da yana kayar. Sol menüde Satış raporları "Raporlar" başlığına alındı.
