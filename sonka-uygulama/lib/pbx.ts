@@ -24,13 +24,13 @@ export const smsKind = (k: string) => SMS_KIND[k] ?? (k.startsWith("AUTO") ? "Ot
 
 export const AUTO_EVENTS: { key: string; label: string; body: string }[] = [
   { key: "WORK_ORDER_CREATED", label: "Servis kaydı açıldığında", body: "Sayın {musteri}, {isno} numaralı servis kaydınız alınmıştır. Planlanan tarih: {tarih}. {firma}" },
-  { key: "TECHNICIAN_ASSIGNED", label: "Teknisyen atandığında", body: "Sayın {musteri}, {tarih} tarihli servisiniz için teknisyenimiz {teknisyen} görevlendirilmiştir. {firma}" },
+  { key: "TECHNICIAN_ASSIGNED", label: "Personel atandığında", body: "Sayın {musteri}, {tarih} tarihli servisiniz için personelimiz {personel} görevlendirilmiştir. {firma}" },
   { key: "WORK_POSTPONED", label: "Servis ertelendiğinde", body: "Sayın {musteri}, {isno} numaralı servisiniz {tarih} tarihine ertelenmiştir. {firma}" },
   { key: "WORK_DONE", label: "İşlem tamamlandığında", body: "Sayın {musteri}, servisiniz tamamlandı. Tutar: {tutar}, ödenen: {odenen}, kalan: {kalan}. Servis kayıtlarınız: {hesabim} {firma}" },
   { key: "PAYMENT_RECEIVED", label: "Ödeme alındığında", body: "Sayın {musteri}, {tahsilat} tutarındaki ödemeniz alınmıştır. Kalan borcunuz: {kalan}. {firma}" },
   { key: "WORK_CANCELLED", label: "Servis iptal edildiğinde", body: "Sayın {musteri}, {isno} numaralı servis kaydınız iptal edilmiştir. {firma}" },
 ];
-export const AUTO_VARS = ["{musteri}", "{firma}", "{isno}", "{tarih}", "{teknisyen}", "{hizmet}", "{tutar}", "{odenen}", "{kalan}", "{tahsilat}", "{hesabim}"];
+export const AUTO_VARS = ["{musteri}", "{firma}", "{isno}", "{tarih}", "{personel}", "{hizmet}", "{tutar}", "{odenen}", "{kalan}", "{tahsilat}", "{hesabim}"];
 export const BASIC_VARS = ["{musteri}", "{firma}", "{firmatel}", "{hesabim}"];
 export const MAINT_OFFSETS: [number, string][] = [[-30, "1 ay kala"], [-15, "15 gün kala"], [-7, "1 hafta kala"], [-3, "3 gün kala"], [-1, "1 gün kala"], [0, "Bakım günü"], [7, "1 hafta geçince"]];
 

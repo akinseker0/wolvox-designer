@@ -10,13 +10,13 @@ const ACTION: Record<AuditAction, [string, string]> = {
   LOGIN: ["Giriş", "DONE"], LOGOUT: ["Çıkış", "DONE"], LOGIN_FAILED: ["Hatalı giriş", "CANCELLED"], VIEW: ["Görüntüledi", "DONE"],
 };
 const TYPE: Record<string, string> = {
-  Setting: "Ayar", BankAccount: "Banka hesabı", Earning: "Hakediş / prim", WorkOrder: "İş emri", WorkOrderPhoto: "İş emri fotoğrafı", CashMovement: "Kasa hareketi",
+  Setting: "Ayar", BankAccount: "Banka hesabı", Earning: "Hakediş / prim", WorkOrder: "Servis", WorkOrderPhoto: "Servis fotoğrafı", CashMovement: "Kasa hareketi",
   CashPeriod: "Kasa dönemi", Customer: "Müşteri", CustomerAddress: "Müşteri adresi", CustomerDevice: "Müşteri cihazı", CustomerNote: "Müşteri notu", User: "Kullanıcı",
   Product: "Ürün", Service: "Hizmet", StockLevel: "Stok bakiyesi", StockMovement: "Stok hareketi", Branch: "Şube", Task: "Görev", MaintenanceReminder: "Bakım hatırlatması",
   LedgerItem: "Gelir / gider", Payment: "Tahsilat", Warehouse: "Depo", ExchangeRate: "Dolar kuru", Partner: "Partner", PartnerSettlement: "Partner ödeşmesi",
   PartnerLoan: "Partner ödünç", Role: "Rol", PosDevice: "POS cihazı", IntegrationSetting: "Entegrasyon", Backup: "Yedek", DataViewer: "Veri görüntüleyici", DataQuery: "Veri sorgusu", Invoice: "Fatura", LeadList: "Müşteri adayı listesi",
   PaymentLink: "Ödeme bağlantısı", PbxSetting: "Santral ayarı", Call: "Santral araması", Project: "Proje", ProjectCollection: "Proje tahsilatı", ProjectItem: "Proje kalemi", Quote: "Teklif", RentalContract: "Kira sözleşmesi",
-  RentalPayment: "Kira ödemesi", Sale: "Satış", SmsLog: "SMS", SmsTemplate: "SMS şablonu", Unit: "Birim", WorkOrderItem: "İş emri kalemi", Category: "Kategori", Brand: "Marka",
+  RentalPayment: "Kira ödemesi", Sale: "Satış", SmsLog: "SMS", SmsTemplate: "SMS şablonu", Unit: "Birim", WorkOrderItem: "Servis kalemi", Category: "Kategori", Brand: "Marka",
 };
 const PAGE = 100;
 
@@ -74,7 +74,7 @@ export default async function IslemGecmisi({ searchParams }: { searchParams: Pro
           <select name="tur" defaultValue={sp.tur ?? ""}><option value="">Kayıt türü: tümü</option>{types.map((t) => <option key={t.entityType} value={t.entityType}>{TYPE[t.entityType] ?? t.entityType}</option>)}</select>
           <input type="date" name="bas" defaultValue={sp.bas ?? ""} aria-label="Başlangıç" />
           <input type="date" name="bit" defaultValue={sp.bit ?? ""} aria-label="Bitiş" />
-          <input name="q" defaultValue={sp.q ?? ""} placeholder="İş no, müşteri, IP..." />
+          <input name="q" defaultValue={sp.q ?? ""} placeholder="Servis no, müşteri, IP..." />
           {sp.musteri ? <input type="hidden" name="musteri" value={sp.musteri} /> : null}
           {sp.is ? <input type="hidden" name="is" value={sp.is} /> : null}
           {sp.kayit ? <input type="hidden" name="kayit" value={sp.kayit} /> : null}

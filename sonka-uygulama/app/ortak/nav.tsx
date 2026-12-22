@@ -1,7 +1,7 @@
 "use client";
 import { usePathname } from "next/navigation";
 
-const ITEMS: [string, string][] = [["/ortak", "Özet"], ["/ortak/tahsilat", "Tahsilat"], ["/ortak/isler", "İşler"], ["/ortak/isler/yeni", "Yeni iş"], ["/ortak/musteriler", "Müşteriler"], ["/ortak/cari", "Cari hesap"], ["/ortak/stok", "Stok"], ["/ortak/toplu", "Toplu ekle"]];
+const ITEMS: [string, string][] = [["/ortak", "Özet"], ["/ortak/tahsilat", "Tahsilat"], ["/ortak/isler", "Servisler"], ["/ortak/isler/yeni", "Yeni servis"], ["/ortak/musteriler", "Müşteriler"], ["/ortak/cari", "Cari hesap"], ["/ortak/stok", "Stok"], ["/ortak/toplu", "Toplu ekle"]];
 
 export function OrtakNav() {
   const p = usePathname();

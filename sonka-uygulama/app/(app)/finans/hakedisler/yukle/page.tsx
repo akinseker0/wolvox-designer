@@ -7,7 +7,7 @@ export default async function HakedisYukle() {
   await requirePerm("earnings.pay");
   return (
     <>
-      <PageHead title="Hakedişleri Excel'den yükle" sub="Dosyadaki her satır Bekliyor durumunda hakediş olarak eklenir. Ödeme sonra Hakedişler ekranından yapılır.">
+      <PageHead title="Personel hakedişlerini Excel'den yükle" sub="Dosyadaki her satır Bekliyor durumunda hakediş olarak eklenir. Ödeme sonra Hakedişler ekranından yapılır.">
         <Link className="btn" href="/finans/hakedisler">Hakedişlere dön</Link>
       </PageHead>
       <Card title="Dosya seçin">

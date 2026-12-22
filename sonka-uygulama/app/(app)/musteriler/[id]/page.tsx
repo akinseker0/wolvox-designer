@@ -127,11 +127,11 @@ export default async function MusteriKarti({ params, searchParams }: { params: P
           <div className="kv">
             <div>Adres</div><div>{addressLine(prim)}</div>
             <div>Adres tarifi</div><div>{prim?.addressNote ?? "—"}</div>
-            <div>Toplam iş emri</div><div>{c.workOrders.length}</div>
-            <div>Son iş emri</div><div>{lastWo ? d(lastWo.createdAt) : "—"}</div>
+            <div>Toplam servis</div><div>{c.workOrders.length}</div>
+            <div>Son servis</div><div>{lastWo ? d(lastWo.createdAt) : "—"}</div>
             <div>Kalan alacak</div><div>{tl(rec.total)}</div>
-            {cari ? <><div>Cari bakiye</div><div><Link href={`/musteriler/${c.id}/cari`}>{cariText(cari.balance)}</Link>{cari.future ? <span className="small muted"> · ileri tarihli {tl(cari.future)}</span> : null}</div></> : null}
-            <div>Cari türü</div><div>{[c.isCustomer ? "Müşteri" : null, c.isSupplier ? "Tedarikçi" : null, c.isEmployee ? "Personel" : null].filter(Boolean).join(", ") || "—"}</div>
+            {cari ? <><div>Bakiye</div><div><Link href={`/musteriler/${c.id}/cari`}>{cariText(cari.balance)}</Link>{cari.future ? <span className="small muted"> · ileri tarihli {tl(cari.future)}</span> : null}</div></> : null}
+            <div>Kayıt türü</div><div>{[c.isCustomer ? "Müşteri" : null, c.isSupplier ? "Tedarikçi" : null, c.isEmployee ? "Personel" : null].filter(Boolean).join(", ") || "—"}</div>
             <div>Vade / iskonto</div><div>{c.dueDays != null ? `${c.dueDays} gün` : "—"} · {c.discountRate != null && n(c.discountRate) ? `%${n(c.discountRate)}` : "iskonto yok"}</div>
             <div>Döviz</div><div>{c.currency === "TRY" ? "TL" : c.currency}</div>
             <div>Fiyat listesi</div><div>{priceLists.length ? priceLists.map((l, i) => <span key={l.id}>{i ? ", " : ""}{can(u, "pricelists.manage", "catalog.manage") ? <Link href={`/urunler/fiyat-listeleri/${l.id}`}>{l.name}</Link> : l.name}</span>) : "Ürün kartı fiyatı"}{can(u, "pricelists.manage", "catalog.manage") && !priceLists.some((l) => l.customerId === c.id) ? <> · <Link className="small" href={`/urunler/fiyat-listeleri?customerId=${c.id}`}>Özel fiyat listesi</Link></> : null}</div>
@@ -142,11 +142,11 @@ export default async function MusteriKarti({ params, searchParams }: { params: P
         </div>
         <div className="actions" style={{ marginTop: 12 }}>
           {can(u, "customers.edit") ? <Link className="btn" href={`/musteriler/${c.id}/duzenle`}>Müşteriyi Düzenle</Link> : null}
-          {can(u, "workorders.create") ? <Link className="btn primary" href={`/is-emirleri/yeni?customerId=${c.id}`}>Yeni İş Emri</Link> : null}
+          {can(u, "workorders.create") ? <Link className="btn primary" href={`/is-emirleri/yeni?customerId=${c.id}`}>Servis aç</Link> : null}
           {can(u, "sales.pos") && !c.deletedAt ? <Link className="btn" href={`/satis/yeni?customerId=${c.id}`}>Satış yap</Link> : null}
-          {cari ? <Link className="btn" href={`/musteriler/${c.id}/cari`}>Cari ekstre</Link> : null}
-          {stmt ? <a className="btn" href="#cari">Cari hareketler</a> : null}
-          <a className="btn" href="#is-emirleri">İş Emirleri</a>
+          {cari ? <Link className="btn" href={`/musteriler/${c.id}/cari`}>Hesap ekstresi</Link> : null}
+          {stmt ? <a className="btn" href="#cari">Hesap hareketleri</a> : null}
+          <a className="btn" href="#is-emirleri">Servisler</a>
           <a className="btn" href="#periyodik-bakim">Periyodik Bakım</a>
           <a className="btn" href="#gorevler">Görevler</a>
           <a className="btn" href="#cihazlar">Cihazlar</a>
@@ -158,7 +158,7 @@ export default async function MusteriKarti({ params, searchParams }: { params: P
       </Card>
 
       {stmt ? (
-        <Card title="Cari hareketler" id="cari" right={<span className="inline"><Link className="btn sm" href={`/musteriler/${c.id}/cari`}>Ekstrenin tamamı</Link><a className="btn sm" href={`/musteriler/${c.id}/cari/disa-aktar`}>Excel</a><a className="btn sm" href={`/musteriler/${c.id}/cari/disa-aktar?bicim=pdf`} target="_blank" rel="noreferrer">PDF</a></span>}>
+        <Card title="Hesap hareketleri" id="cari" right={<span className="inline"><Link className="btn sm" href={`/musteriler/${c.id}/cari`}>Ekstrenin tamamı</Link><a className="btn sm" href={`/musteriler/${c.id}/cari/disa-aktar`}>Excel</a><a className="btn sm" href={`/musteriler/${c.id}/cari/disa-aktar?bicim=pdf`} target="_blank" rel="noreferrer">PDF</a></span>}>
           <div className="grid g3" style={{ marginBottom: 10 }}>
             <div className="stat"><div className="l">Borç toplamı</div><div>{tl(stmt.totDebit)}</div></div>
             <div className="stat"><div className="l">Alacak toplamı</div><div>{tl(stmt.totCredit)}</div></div>
@@ -182,7 +182,7 @@ export default async function MusteriKarti({ params, searchParams }: { params: P
               })}
             </Table>
           )}
-          <p className="small muted">Son {lastMoves.length} hareket, yeniden eskiye. (B) cari bize borçlu, (A) biz cariye borçluyuz. Tarih aralığıyla süzme, yazdırma, tahsilat ve mutabakat Cari ekstre sayfasında.</p>
+          <p className="small muted">Son {lastMoves.length} hareket, yeniden eskiye. (B) cari bize borçlu, (A) biz cariye borçluyuz. Tarih aralığıyla süzme, yazdırma, tahsilat ve mutabakat Hesap ekstresi sayfasında.</p>
         </Card>
       ) : null}
 
@@ -243,9 +243,9 @@ export default async function MusteriKarti({ params, searchParams }: { params: P
         ))}
       </Card>
 
-      <Card title="İş emirleri" id="is-emirleri">
-        {c.workOrders.length === 0 ? <Empty>Bu müşteriye iş emri açılmamış.</Empty> : (
-          <Table sort head={["İş emri no", "Kayıt tarihi", ...(FEATURES.partner ? ["Müşteri grubu"] : []), "Planlanan tarih", "Tutar", "Yapılan işlemler", "Durum", "Kalan alacak"]} foot={`${c.workOrders.length} kayıt`}>
+      <Card title="Servisler" id="is-emirleri">
+        {c.workOrders.length === 0 ? <Empty>Bu müşteriye servis açılmamış.</Empty> : (
+          <Table sort head={["Servis no", "Kayıt tarihi", ...(FEATURES.partner ? ["Müşteri grubu"] : []), "Planlanan tarih", "Tutar", "Yapılan işlemler", "Durum", "Kalan alacak"]} foot={`${c.workOrders.length} kayıt`}>
             {c.workOrders.map((w) => {
               const paid = w.payments.reduce((s, p) => s + n(p.amount), 0);
               const rem = ["DONE", "COMPLETED"].includes(w.status) ? n(w.totalAmount) - paid : 0;
@@ -264,10 +264,10 @@ export default async function MusteriKarti({ params, searchParams }: { params: P
 
       <Card title="Periyodik bakım" id="periyodik-bakim">
         <div className="grid g4">
-          <div className="stat"><div className="l">Son bakım</div><div>{lastMaint ? <>{d(lastMaint.doneAt ?? lastMaint.createdAt)} <Link className="small" href={`/is-emirleri/${lastMaint.id}`}>#{lastMaint.orderNo}</Link></> : "Bakım işi yapılmamış"}</div></div>
+          <div className="stat"><div className="l">Son bakım</div><div>{lastMaint ? <>{d(lastMaint.doneAt ?? lastMaint.createdAt)} <Link className="small" href={`/is-emirleri/${lastMaint.id}`}>#{lastMaint.orderNo}</Link></> : "Bakım servisi yapılmamış"}</div></div>
           <div className="stat"><div className="l">Sonraki bakım</div><div>{openReminder ? d(openReminder.dueDate) : "Planlanmamış"}</div></div>
           <div className="stat"><div className="l">Bakım periyodu</div><div>{period ? `${period} ay — hizmet ayarından gelir` : "—"}</div></div>
-          <div className="stat"><div className="l">Toplam bakım</div><div>{c.reminders.length} · {converted} hatırlatma işe dönüştü</div></div>
+          <div className="stat"><div className="l">Toplam bakım</div><div>{c.reminders.length} · {converted} hatırlatma servise dönüştü</div></div>
         </div>
         {can(u, "maintenance.manage") ? c.reminders.filter((r) => r.status === "OPEN").map((r) => (
           <div key={r.id} className="card" style={{ marginTop: 10 }}>
@@ -282,13 +282,13 @@ export default async function MusteriKarti({ params, searchParams }: { params: P
                 <Submit>Notu kaydet</Submit>
               </form>
             </details>
-            <details><summary>Müşteri alacak · iş emrine dönüştür</summary>
+            <details><summary>Müşteri alacak · servise dönüştür</summary>
               <form action={convertReminder} className="inline">
                 <input type="hidden" name="id" value={r.id} />
                 <label className="f">Planlanan tarih<input type="date" name="scheduledAt" required defaultValue={isoDate(new Date(Date.now() + 86400000))} /></label>
-                <label className="f">Hizmet<select name="serviceId" required defaultValue={services.find((x) => x.maintenanceMonths)?.id}>{services.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
+                <label className="f">Servis türü<select name="serviceId" required defaultValue={services.find((x) => x.maintenanceMonths)?.id}>{services.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
                 <label className="f">Açıklama<input name="description" defaultValue="Periyodik bakım" /></label>
-                <Submit className="primary">İş emrine dönüştür</Submit>
+                <Submit className="primary">Servise dönüştür</Submit>
               </form>
             </details>
             <details><summary>Tarihi değiştir</summary>
@@ -432,7 +432,7 @@ export default async function MusteriKarti({ params, searchParams }: { params: P
               {can(u, "customers.edit") ? <form action={locateAddress}><input type="hidden" name="id" value={a.id} /><Submit className="sm">Adresten bul</Submit></form> : null}
               {a.lat && a.lng ? <a className="small" target="_blank" rel="noreferrer" href={`https://www.google.com/maps/dir/?api=1&destination=${a.lat},${a.lng}`}>Yol tarifi</a> : null}
               {!a.isPrimary && can(u, "customers.edit") ? <form action={setPrimaryAddress}><input type="hidden" name="id" value={a.id} /><Submit className="sm">Ana adres yap</Submit></form> : null}
-              {!a.isPrimary && can(u, "customers.deleteSub") ? <form action={removeCustomerAddress}><input type="hidden" name="id" value={a.id} /><Submit className="sm danger" confirm="Adres silinsin mi? Eski işlerde görünmeye devam eder.">Sil</Submit></form> : null}
+              {!a.isPrimary && can(u, "customers.deleteSub") ? <form action={removeCustomerAddress}><input type="hidden" name="id" value={a.id} /><Submit className="sm danger" confirm="Adres silinsin mi? Eski servislerde görünmeye devam eder.">Sil</Submit></form> : null}
             </div>
             {can(u, "customers.edit") ? (
               <form action={saveAddressPin} className="inline small" style={{ marginTop: 6 }}>

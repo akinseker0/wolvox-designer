@@ -4,7 +4,7 @@ import { syncCari } from "@/lib/cari-core";
 import { withFloor } from "@/lib/numbering";
 import { geocodeLater } from "@/lib/geocode";
 import { notifyAssigned, notifyCollector } from "@/lib/push";
-// İş emri işlemleri (02-is-emirleri.md, 03-teknisyen-saha.md, 23-arayuz-kodu-bulgulari.md: wo-detail, wo-items, wo-assign)
+// Servis işlemleri (02-is-emirleri.md, 03-teknisyen-saha.md, 23-arayuz-kodu-bulgulari.md: wo-detail, wo-items, wo-assign)
 import { redirect } from "next/navigation";
 import type { InvoiceFlag, PaymentMethod, PhotoType, Prisma, WoPriority, WorkOrderStatus } from "@prisma/client";
 import { db } from "@/lib/db";
@@ -31,13 +31,13 @@ const PHOTO_TYPES = ["INSTALL", "MOUNT", "FILTER", "OTHER", "BEFORE", "AFTER"];
 
 async function loadWo(id: string) {
   const wo = await db.workOrder.findUnique({ where: { id }, include: { service: true, customer: true } });
-  if (!wo) throw new UserError("İş emri bulunamadı");
+  if (!wo) throw new UserError("Servis bulunamadı");
   return wo;
 }
 
 async function guardSee(me: CurrentUser, id: string) {
   const wo = await loadWo(id);
-  if (!canSee(me, wo)) throw new UserError("Bu iş emrini görme yetkiniz yok");
+  if (!canSee(me, wo)) throw new UserError("Bu servisi görme yetkiniz yok");
   return wo;
 }
 
@@ -77,7 +77,7 @@ export async function createWorkOrder(fd: FormData) {
       if (service.needsTargetAddress && !targetAddressId) throw new UserError("Nakil / devir için yeni montaj adresini seçin");
       const address = addressId ? await tx.customerAddress.findUnique({ where: { id: addressId } }) : null;
       const technicianId = optStr(fd, "technicianId");
-      if (technicianId && !can(me, "workorders.assign")) throw new UserError("Teknisyen atama yetkiniz yok");
+      if (technicianId && !can(me, "workorders.assign")) throw new UserError("Personel atama yetkiniz yok");
       if (technicianId) await mustStaff(tx, technicianId, "technician");
       const sellerRaw = str(fd, "sellerId");
       const sellerId = sellerRaw === "NONE" ? null : sellerRaw ? await mustStaff(tx, sellerRaw, "sales") : (await isStaff(tx, me.id, "sales")) ? me.id : null;
@@ -114,7 +114,7 @@ export async function createWorkOrder(fd: FormData) {
   });
   await audit(me, "CREATE", "WorkOrder", { entityId: id, customerId });
   notifyAssigned(assignedTo, [id], me.id);
-  return done("İş emri oluşturuldu", `/is-emirleri/${id}`);
+  return done("Servis oluşturuldu", `/is-emirleri/${id}`);
 }
 
 /**
@@ -221,23 +221,23 @@ export async function updateWorkOrder(fd: FormData) {
     await audit(me, "UPDATE", "WorkOrder", { entityId: id, label: `#${wo.orderNo}`, customerId: wo.customerId, changes: [{ field: "reason", label: "Sebep", before: null, after: reason.slice(0, 500) }] });
   });
   notifyAssigned(assignedTo, [id], me.id);
-  return done("İş emri kaydedildi", `/is-emirleri/${id}`);
+  return done("Servis kaydedildi", `/is-emirleri/${id}`);
 }
 
-/** Açık iş emrini başka müşteriye taşır (yanlış müşteriye açılmış iş). Adres yeni müşterinin ana adresi olur. */
+/** Açık servisi başka müşteriye taşır (yanlış müşteriye açılmış iş). Adres yeni müşterinin ana adresi olur. */
 export async function changeWorkOrderCustomer(fd: FormData) {
   const me = await requirePerm("workorders.edit");
   const id = str(fd, "id");
   const customerId = str(fd, "customerId");
   await attempt(async () => {
     const wo = await loadWo(id);
-    if (!OPEN.includes(wo.status)) throw new UserError("Kapanmış ya da iptal edilmiş işte müşteri değiştirilemez");
-    if (customerId === wo.customerId) throw new UserError("İş zaten bu müşteride");
+    if (!OPEN.includes(wo.status)) throw new UserError("Kapanmış ya da iptal edilmiş serviste müşteri değiştirilemez");
+    if (customerId === wo.customerId) throw new UserError("Servis zaten bu müşteride");
     const reason = str(fd, "reason").trim();
     if (reason.length < 3) throw new UserError("Değiştirme sebebini yazın");
-    if (wo.saleId || wo.rentalId || wo.reminderId) throw new UserError("Satıştan, kiralamadan ya da periyodik bakımdan açılan işin müşterisi değiştirilemez; işi iptal edip yenisini açın");
+    if (wo.saleId || wo.rentalId || wo.reminderId) throw new UserError("Satıştan, kiralamadan ya da periyodik bakımdan açılan servisin müşterisi değiştirilemez; servisi iptal edip yenisini açın");
     const paid = await db.payment.count({ where: { workOrderId: id, reversedAt: null } });
-    if (paid) throw new UserError("Bu işte tahsilat var; müşteri değiştirmeden önce tahsilatı geri alın");
+    if (paid) throw new UserError("Bu serviste tahsilat var; müşteri değiştirmeden önce tahsilatı geri alın");
     const to = await db.customer.findFirst({ where: { id: customerId, deletedAt: null }, include: { addresses: { where: { deletedAt: null }, orderBy: { isPrimary: "desc" }, take: 1 } } });
     if (!to) throw new UserError("Müşteri bulunamadı");
     const address = to.addresses[0] ?? null;
@@ -253,15 +253,15 @@ export async function changeWorkOrderCustomer(fd: FormData) {
     });
     await audit(me, "UPDATE", "WorkOrder", { entityId: id, label: `#${wo.orderNo}`, customerId: to.id, changes: [{ field: "customerId", label: "Müşteri", before: wo.customer.name, after: to.name }, { field: "reason", label: "Sebep", before: null, after: reason.slice(0, 500) }] });
   });
-  return done("İş emri yeni müşteriye taşındı", `/is-emirleri/${id}/duzenle`);
+  return done("Servis yeni müşteriye taşındı", `/is-emirleri/${id}/duzenle`);
 }
 
 // ───────────────────────── Atama / plan / durum ─────────────────────────
 
 async function assignOne(tx: Tx, me: CurrentUser, id: string, technicianId: string | null) {
   const wo = await tx.workOrder.findUnique({ where: { id } });
-  if (!wo) throw new UserError("İş emri bulunamadı");
-  if (!OPEN.includes(wo.status)) throw new UserError(`#${wo.orderNo} açık bir iş değil; atama yalnız açık işlerde yapılır`);
+  if (!wo) throw new UserError("Servis bulunamadı");
+  if (!OPEN.includes(wo.status)) throw new UserError(`#${wo.orderNo} açık bir servis değil; atama yalnız açık servislerde yapılır`);
   if (wo.technicianId === technicianId) return false;
   if (technicianId) await mustStaff(tx, technicianId, "technician");
   await tx.workOrder.update({ where: { id }, data: { technicianId, status: wo.status === "POSTPONED" ? "POSTPONED" : technicianId ? "ASSIGNED" : "CENTER" } });
@@ -279,14 +279,14 @@ export async function assignWorkOrder(fd: FormData) {
   await attempt(async () => {
     const wo = await guardSee(me, id);
     const handOver = isOwnOpen(me, wo) && !!technicianId;
-    if (!can(me, "workorders.assign") && !handOver) throw new UserError("Teknisyen atama yetkiniz yok");
+    if (!can(me, "workorders.assign") && !handOver) throw new UserError("Personel atama yetkiniz yok");
     if (await db.$transaction((tx) => assignOne(tx, me, id, technicianId))) {
       notifyAssigned(technicianId, [id], me.id);
       const t = technicianId ? await db.user.findUnique({ where: { id: technicianId }, select: { name: true } }) : null;
-      await audit(me, "UPDATE", "WorkOrder", { entityId: id, label: `#${wo.orderNo} · ${t ? "teknisyen atandı" : "merkeze alındı"}`, customerId: wo.customerId, changes: [{ field: "technicianId", label: "Teknisyen", before: wo.technicianId ? "Atanmış" : "Merkez", after: t?.name ?? "Merkez" }] });
+      await audit(me, "UPDATE", "WorkOrder", { entityId: id, label: `#${wo.orderNo} · ${t ? "personel atandı" : "merkeze alındı"}`, customerId: wo.customerId, changes: [{ field: "technicianId", label: "Personel", before: wo.technicianId ? "Atanmış" : "Merkez", after: t?.name ?? "Merkez" }] });
     }
   });
-  return done(technicianId ? "Teknisyen atandı" : "İş merkeze alındı");
+  return done(technicianId ? "Personel atandı" : "Servis merkeze alındı");
 }
 
 export async function returnWorkOrderToCenter(fd: FormData) {
@@ -296,17 +296,17 @@ export async function returnWorkOrderToCenter(fd: FormData) {
     const changed = await db.$transaction((tx) => assignOne(tx, me, id, null));
     return changed ? db.workOrder.findUnique({ where: { id }, select: { orderNo: true, customerId: true } }) : null;
   });
-  if (wo) await audit(me, "UPDATE", "WorkOrder", { entityId: id, label: `#${wo.orderNo} · merkeze alındı`, customerId: wo.customerId, changes: [{ field: "technicianId", label: "Teknisyen", before: "Atanmış", after: "Merkez" }] });
-  return done("İş merkez havuzuna alındı");
+  if (wo) await audit(me, "UPDATE", "WorkOrder", { entityId: id, label: `#${wo.orderNo} · merkeze alındı`, customerId: wo.customerId, changes: [{ field: "technicianId", label: "Personel", before: "Atanmış", after: "Merkez" }] });
+  return done("Servis merkez havuzuna alındı");
 }
 
 export async function bulkAssignWorkOrders(fd: FormData) {
   const me = await requirePerm("workorders.assign");
   const ids = fd.getAll("ids").map(String).filter(Boolean);
-  if (!ids.length) return fail("Önce iş seçin");
+  if (!ids.length) return fail("Önce servis seçin");
   const mode = str(fd, "mode");
   const technicianId = mode === "center" ? null : optStr(fd, "technicianId");
-  if (mode !== "center" && !technicianId) return fail("Teknisyen seçin");
+  if (mode !== "center" && !technicianId) return fail("Personel seçin");
   const moved: string[] = [];
   const changed = await attempt(() => db.$transaction(async (tx) => {
     let c = 0;
@@ -315,7 +315,7 @@ export async function bulkAssignWorkOrders(fd: FormData) {
   }));
   notifyAssigned(technicianId, moved, me.id);
   await audit(me, "UPDATE", "WorkOrder", { label: technicianId ? "Toplu atama" : "Toplu merkeze alma", count: changed });
-  return done(`${changed} iş ${technicianId ? "atandı" : "merkeze alındı"}`);
+  return done(`${changed} servis ${technicianId ? "atandı" : "merkeze alındı"}`);
 }
 
 /** Tek tıkla Acil yap / Acil değil (müşteri isteği, 2026-12-17). Değişiklik işlem geçmişine yazılır. */
@@ -330,7 +330,7 @@ export async function setWorkOrderPriority(fd: FormData) {
     return w;
   });
   if (wo) await audit(me, "UPDATE", "WorkOrder", { entityId: id, label: `#${wo.orderNo} · ${to === "ACIL" ? "acil yapıldı" : "acil kaldırıldı"}`, customerId: wo.customerId, changes: [{ field: "priority", label: "Öncelik", before: PRIORITY[wo.priority] ?? wo.priority, after: PRIORITY[to] }] });
-  return done(to === "ACIL" ? "İş acil yapıldı" : "Acil kaldırıldı");
+  return done(to === "ACIL" ? "Servis acil yapıldı" : "Acil kaldırıldı");
 }
 
 /** Listede plan tarihi değişince otomatik kaydeder */
@@ -357,10 +357,10 @@ export async function setWorkOrderStatus(fd: FormData) {
   const statusNote = optStr(fd, "statusNote");
   await attempt(async () => {
     const wo = await guardSee(me, id);
-    if (!OPEN.includes(wo.status)) throw new UserError("Yalnız açık işler ertelenir veya iptal edilir");
+    if (!OPEN.includes(wo.status)) throw new UserError("Yalnız açık servisler ertelenir veya iptal edilir");
     if (!statusNote) throw new UserError(status === "CANCELLED" ? "İptal sebebini yazın" : "Erteleme nedenini yazın");
     if (status === "POSTPONED") {
-      if (!can(me, "workorders.assign") && !isOwnOpen(me, wo)) throw new UserError("Bu işi erteleme yetkiniz yok");
+      if (!can(me, "workorders.assign") && !isOwnOpen(me, wo)) throw new UserError("Bu servisi erteleme yetkiniz yok");
       const scheduledAt = parseDate(str(fd, "scheduledAt"));
       if (!scheduledAt) throw new UserError("Yeni planlanan tarihi seçin");
       await db.$transaction(async (tx) => {
@@ -378,7 +378,7 @@ export async function setWorkOrderStatus(fd: FormData) {
       });
     } else if (status === "ASSIGNED" || status === "CENTER") {
       // Ertelenmiş işi tekrar aktif yap (ertelemeyle aynı yetki: atama yetkisi ya da kendi açık işi)
-      if (!can(me, "workorders.assign") && !isOwnOpen(me, wo)) throw new UserError("Bu işi tekrar aktif yapma yetkiniz yok");
+      if (!can(me, "workorders.assign") && !isOwnOpen(me, wo)) throw new UserError("Bu servisi tekrar aktif yapma yetkiniz yok");
       await db.$transaction(async (tx) => {
         await tx.workOrder.update({ where: { id }, data: { status: wo.technicianId ? "ASSIGNED" : "CENTER", statusNote: null } });
         await woEvent(tx, id, me.id, wo.technicianId ? EVENT.ASSIGNED : EVENT.CENTER, "Erteleme kaldırıldı");
@@ -386,15 +386,15 @@ export async function setWorkOrderStatus(fd: FormData) {
     } else throw new UserError("Geçersiz durum");
     await audit(me, "UPDATE", "WorkOrder", { entityId: id, label: `#${wo.orderNo} · ${status}`, customerId: wo.customerId });
   });
-  return done(status === "CANCELLED" ? "İş iptal edildi" : status === "POSTPONED" ? "İş ertelendi" : "İş tekrar aktif");
+  return done(status === "CANCELLED" ? "Servis iptal edildi" : status === "POSTPONED" ? "Servis ertelendi" : "Servis tekrar aktif");
 }
 
 // ───────────────────────── Kalemler ─────────────────────────
 
 async function guardItems(me: CurrentUser, wo: Awaited<ReturnType<typeof loadWo>>) {
-  if (!canSee(me, wo)) throw new UserError("Bu iş emrini görme yetkiniz yok");
-  if (wo.status === "CANCELLED") throw new UserError("İptal edilmiş işte kalem değişmez");
-  if (wo.status === "COMPLETED" && !me.isSuper) throw new UserError("Tamamlanan işte kalem değiştirmek için işi yeniden açın");
+  if (!canSee(me, wo)) throw new UserError("Bu servisi görme yetkiniz yok");
+  if (wo.status === "CANCELLED") throw new UserError("İptal edilmiş serviste kalem değişmez");
+  if (wo.status === "COMPLETED" && !me.isSuper) throw new UserError("Kapanmış serviste kalem değiştirmek için servisi yeniden açın");
   if (!can(me, "workorders.items") && !isOwnOpen(me, wo)) throw new UserError("Kalem değiştirme yetkiniz yok");
 }
 
@@ -437,7 +437,7 @@ export async function updateWorkOrderItem(fd: FormData) {
   await attempt(async () => {
     const item = await db.workOrderItem.findUnique({ where: { id: itemId } });
     if (!item) throw new UserError("Kalem bulunamadı");
-    if (item.fromSale) throw new UserError("Satıştan gelen ürün iş içinde değiştirilemez");
+    if (item.fromSale) throw new UserError("Satıştan gelen ürün servis içinde değiştirilemez");
     const wo = await loadWo(item.workOrderId);
     await guardItems(me, wo);
     const quantity = num(fd, "quantity");
@@ -467,7 +467,7 @@ export async function removeWorkOrderItem(fd: FormData) {
   await attempt(async () => {
     const item = await db.workOrderItem.findUnique({ where: { id: itemId } });
     if (!item) throw new UserError("Kalem bulunamadı");
-    if (item.fromSale) throw new UserError("Satıştan gelen ürün iş içinde kaldırılamaz");
+    if (item.fromSale) throw new UserError("Satıştan gelen ürün servis içinde kaldırılamaz");
     const wo = await loadWo(item.workOrderId);
     await guardItems(me, wo);
     await db.$transaction(async (tx) => {
@@ -489,7 +489,7 @@ export async function uploadWorkOrderPhoto(fd: FormData) {
   const id = str(fd, "workOrderId");
   await attempt(async () => {
     const wo = await guardSee(me, id);
-    if (wo.status === "CANCELLED" || wo.status === "COMPLETED") throw new UserError("Bu işe fotoğraf eklenemez");
+    if (wo.status === "CANCELLED" || wo.status === "COMPLETED") throw new UserError("Bu servise fotoğraf eklenemez");
     if (!can(me, "workorders.edit") && !isOwnOpen(me, wo)) throw new UserError("Fotoğraf ekleme yetkiniz yok");
     const count = await db.workOrderPhoto.count({ where: { workOrderId: id } });
     const files = fd.getAll("photo").filter((f): f is File => typeof f !== "string" && f.size > 0);
@@ -513,7 +513,7 @@ export async function deleteWorkOrderPhoto(fd: FormData) {
   if (!photo) return fail("Fotoğraf bulunamadı");
   const own = isOwnOpen(me, photo.workOrder) && photo.uploadedById === me.id;
   if (!own && !can(me, "workorders.deletePhoto")) return fail("Fotoğraf silme yetkiniz yok");
-  if (photo.workOrder.status === "COMPLETED" && !me.isSuper) return fail("Tamamlanan işin fotoğrafı silinemez");
+  if (photo.workOrder.status === "COMPLETED" && !me.isSuper) return fail("Kapanmış servisin fotoğrafı silinemez");
   await db.workOrderPhoto.delete({ where: { id: photo.id } });
   await removeUpload(photo.url);
   await audit(me, "DELETE", "WorkOrderPhoto", { entityId: photo.id, label: `#${photo.workOrder.orderNo} fotoğraf`, customerId: photo.workOrder.customerId });
@@ -531,12 +531,12 @@ export async function markWorkDone(fd: FormData) {
     // İş bitmiş olarak kalır; tamamlama hatası (ör. hakediş için satıcı seçilmemiş) Tamamla kartında düzeltilir
     await attempt(async () => {
       try { await completeOne(me, str(fd, "id"), fd); }
-      catch (e) { if (e instanceof UserError) throw new UserError(`İş bitirildi ama tamamlanamadı: ${e.message}`); throw e; }
+      catch (e) { if (e instanceof UserError) throw new UserError(`Servis bitirildi ama tamamlanamadı: ${e.message}`); throw e; }
     });
-    return done("İş bitirildi ve tamamlandı");
+    return done("Servis bitirildi ve tamamlandı");
   }
   // Teknisyen biten işi artık göremez (yalnız açık işler): ana sayfaya (atanan işler) döner
-  return done("İş bitirildi", can(me, "workorders.viewAll") || me.partnerId ? undefined : "/");
+  return done("Servis bitirildi", can(me, "workorders.viewAll") || me.partnerId ? undefined : "/");
 }
 
 /** "Buradayım, konumu kaydet" — telefon konumu müşteri adresine yazılır */
@@ -547,13 +547,13 @@ export async function saveWorkOrderLocation(fd: FormData) {
   if (!lat || !lng) return fail("Konum alınamadı; telefonda konum iznini açın");
   await attempt(async () => {
     const wo = await guardSee(me, id);
-    if (!isOwnOpen(me, wo) && !can(me, "customers.edit")) throw new UserError("Bu işin konumunu kaydetme yetkiniz yok");
-    if (!wo.addressId) throw new UserError("İşte adres yok");
+    if (!isOwnOpen(me, wo) && !can(me, "customers.edit")) throw new UserError("Bu servisin konumunu kaydetme yetkiniz yok");
+    if (!wo.addressId) throw new UserError("Serviste adres yok");
     await db.$transaction(async (tx) => {
       await tx.customerAddress.update({ where: { id: wo.addressId! }, data: { lat, lng, geoPrecision: "EXACT", geoSource: "TECHNICIAN" } });
       await woEvent(tx, id, me.id, EVENT.LOCATION, null);
     });
-    await audit(me, "UPDATE", "CustomerAddress", { entityId: wo.addressId, label: `#${wo.orderNo} · teknisyen konumu`, customerId: wo.customerId });
+    await audit(me, "UPDATE", "CustomerAddress", { entityId: wo.addressId, label: `#${wo.orderNo} · personel konumu`, customerId: wo.customerId });
   });
   return done("Konum kaydedildi");
 }
@@ -583,8 +583,8 @@ async function writeEarnings(tx: Tx, wo: { id: string; orderNo: number; technici
   const companyShare = optNum(fd, "companyShare");
   const sellerId = optStr(fd, "sellerId");
   const sellerFee = optNum(fd, "sellerFee") ?? 0;
-  if (FEATURES.partner && wo.partnerId && (companyShare == null || companyShare < 0)) throw new UserError("Partner işinde partnerden alınacak payı girin");
-  if (techTotal > 0 && !wo.technicianId) throw new UserError("Teknisyen hakedişi için işte teknisyen olmalı");
+  if (FEATURES.partner && wo.partnerId && (companyShare == null || companyShare < 0)) throw new UserError("Partner servisinde partnerden alınacak payı girin");
+  if (techTotal > 0 && !wo.technicianId) throw new UserError("Personel hakedişi için serviste personel olmalı");
   if (sellerFee > 0 && !sellerId) throw new UserError("Prim için satıcı seçin");
   if (sellerId && sellerId !== wo.sellerId) await mustStaff(tx, sellerId, "sales");
   if (techTotal > 0) {
@@ -597,20 +597,20 @@ async function writeEarnings(tx: Tx, wo: { id: string; orderNo: number; technici
     data: { feeServiceId: lines[0]?.serviceId ?? null, feeAmount: techTotal || null, feeName: lines[0]?.label ?? null, companyShare, sellerId: sellerId ?? undefined, sellerFee: sellerFee || null },
   });
   const sellerName = sellerId ? (await tx.user.findUnique({ where: { id: sellerId }, select: { name: true } }))?.name : null;
-  return [techTotal > 0 ? `Teknisyen hakedişi ${tl(techTotal)} (${lines.map((l) => l.label.replace("Hizmet · ", "")).join(", ")})` : null, sellerFee > 0 ? `Satıcı primi ${tl(sellerFee)} (${sellerName})` : null, wo.partnerId && companyShare ? `Firma payı ${tl(companyShare)}` : null].filter(Boolean).join(" · ");
+  return [techTotal > 0 ? `Personel hakedişi ${tl(techTotal)} (${lines.map((l) => l.label.replace("Hizmet · ", "")).join(", ")})` : null, sellerFee > 0 ? `Satıcı primi ${tl(sellerFee)} (${sellerName})` : null, wo.partnerId && companyShare ? `Firma payı ${tl(companyShare)}` : null].filter(Boolean).join(" · ");
 }
 
 export async function completeWorkOrder(fd: FormData) {
   const me = await requirePerm("workorders.complete");
   const id = str(fd, "id");
   await attempt(() => completeOne(me, id, fd));
-  return done("İş tamamlandı");
+  return done("Servis tamamlandı");
 }
 
 /** Yapıldı → Tamamlandı: hakediş yazılır (Tamamla kartı ve "İşi bitir + tamamla" aynı kuralı kullanır) */
 async function completeOne(me: CurrentUser, id: string, fd: FormData) {
   const wo = await loadWo(id);
-  if (wo.status !== "DONE") throw new UserError("Yalnız yapılmış (teknisyenin bitirdiği) iş tamamlanır");
+  if (wo.status !== "DONE") throw new UserError("Yalnız yapılmış (personelin bitirdiği) servis tamamlanır");
   await db.$transaction(async (tx) => {
     const summary = await writeEarnings(tx, wo, fd);
     await tx.workOrder.update({ where: { id }, data: { status: "COMPLETED", completedAt: new Date(), closeNote: optStr(fd, "closeNote") ?? wo.closeNote } });
@@ -627,7 +627,7 @@ export async function updateWorkOrderFees(fd: FormData) {
   const id = str(fd, "id");
   await attempt(async () => {
     const wo = await loadWo(id);
-    if (wo.status !== "COMPLETED") throw new UserError("Hakediş yalnız tamamlanmış işte düzeltilir");
+    if (wo.status !== "COMPLETED") throw new UserError("Hakediş yalnız tamamlanmış serviste düzeltilir");
     if (await db.earning.count({ where: { workOrderId: id, status: "PAID" } })) throw new UserError("Ödenmiş hakediş düzeltilemez; önce ödemeyi geri alın");
     await db.$transaction(async (tx) => {
       await tx.earning.deleteMany({ where: { workOrderId: id } });
@@ -649,11 +649,11 @@ export async function removeWorkOrderFees(fd: FormData) {
     await db.$transaction(async (tx) => {
       await tx.earning.deleteMany({ where: { workOrderId: id } });
       await tx.workOrder.update({ where: { id }, data: { status: "DONE", completedAt: null, feeAmount: null, feeName: null, feeServiceId: null, companyShare: null, sellerFee: null } });
-      await woEvent(tx, id, me.id, EVENT.EARNING_REMOVED, "İş Yapıldı durumuna döndü");
+      await woEvent(tx, id, me.id, EVENT.EARNING_REMOVED, "Servis Bitti durumuna döndü");
     });
     await audit(me, "DELETE", "Earning", { entityId: id, label: `#${wo.orderNo} hakediş silindi`, customerId: wo.customerId });
   });
-  return done("Hakediş silindi; iş Yapıldı durumunda");
+  return done("Hakediş silindi; servis Bitti durumunda");
 }
 
 // ───────────────────────── Tahsilat ─────────────────────────
@@ -666,7 +666,7 @@ export async function collectReceivable(fd: FormData) {
   await attempt(async () => {
     const wo = await guardSee(me, id);
     if (!can(me, "workorders.collect", "finance.receivables") && !((wo.technicianId === me.id || wo.collectorId === me.id) && can(me, "workorders.own"))) throw new UserError("Tahsilat yetkiniz yok");
-    if (!["DONE", "COMPLETED"].includes(wo.status)) throw new UserError("Tahsilat yapılmış işte alınır; açık işte nakit 'İşi bitir' ile girilir");
+    if (!["DONE", "COMPLETED"].includes(wo.status)) throw new UserError("Tahsilat yapılmış serviste alınır; açık serviste nakit 'Servisi bitir' ile girilir");
     if (!(amount > 0)) throw new UserError("Tutar girin");
     if (!["CASH", "CARD", "TRANSFER", "OTHER"].includes(method)) throw new UserError("Ödeme şeklini seçin");
     if (method === "OTHER" && !optStr(fd, "note")) throw new UserError("Diğer ödemede ne ile ödendiğini açıklamaya yazın (ör. çek, mahsup)");
@@ -695,9 +695,9 @@ export async function markPartnerCollected(fd: FormData) {
   const id = str(fd, "id");
   await attempt(async () => {
     const wo = await loadWo(id);
-    if (!wo.partnerId) throw new UserError("Bu bir partner işi değil");
+    if (!wo.partnerId) throw new UserError("Bu bir partner servisi değil");
     const partnerId = wo.partnerId;
-    if (!["DONE", "COMPLETED"].includes(wo.status)) throw new UserError("Yalnız yapılmış işte işaretlenir");
+    if (!["DONE", "COMPLETED"].includes(wo.status)) throw new UserError("Yalnız yapılmış serviste işaretlenir");
     await db.$transaction(async (tx) => {
       if (wo.partnerCollectedAt) {
         const pays = await tx.payment.findMany({ where: { workOrderId: id, reversedAt: null, collectedByPartner: true, note: { startsWith: "Partner tahsil etti" } } });
@@ -737,19 +737,19 @@ export async function setPaymentPromise(fd: FormData) {
 export async function assignCollector(fd: FormData) {
   const me = await requirePerm("finance.receivables");
   const ids = [...new Set(fd.getAll("ids").flatMap((v) => String(v).split(",")).map((x) => x.trim()).filter(Boolean))];
-  if (!ids.length) return fail("Önce iş seçin");
+  if (!ids.length) return fail("Önce servis seçin");
   const technicianId = optStr(fd, "collectorId");
   const n_ = await attempt(async () => {
     const tech = technicianId ? await db.user.findFirst({ where: { id: technicianId, isActive: true }, select: { id: true, name: true } }) : null;
-    if (technicianId && !tech) throw new UserError("Teknisyen bulunamadı");
+    if (technicianId && !tech) throw new UserError("Personel bulunamadı");
     const wos = await db.workOrder.findMany({ where: { id: { in: ids } }, select: { id: true, orderNo: true, status: true, partnerId: true, totalAmount: true, collectorId: true } });
     let c = 0;
     await db.$transaction(async (tx) => {
       for (const w of wos) {
-        if (!["DONE", "COMPLETED"].includes(w.status)) throw new UserError(`#${w.orderNo} kapalı bir iş değil; açık işte teknisyen İş emirleri'nden atanır`);
-        if (FEATURES.partner && w.partnerId && technicianId) throw new UserError(`#${w.orderNo} partner işi; kalanı partner tahsil eder`);
+        if (!["DONE", "COMPLETED"].includes(w.status)) throw new UserError(`#${w.orderNo} kapalı bir servis değil; açık serviste personel Servisler'den atanır`);
+        if (FEATURES.partner && w.partnerId && technicianId) throw new UserError(`#${w.orderNo} partner servisi; kalanı partner tahsil eder`);
         const rem = n(w.totalAmount) - (await woPaid(tx, w.id));
-        if (technicianId && rem <= 0.009) throw new UserError(`#${w.orderNo} işinde kalan alacak yok`);
+        if (technicianId && rem <= 0.009) throw new UserError(`#${w.orderNo} servisinde kalan alacak yok`);
         if (w.collectorId === (tech?.id ?? null)) continue;
         await tx.workOrder.update({ where: { id: w.id }, data: { collectorId: tech?.id ?? null } });
         await woEvent(tx, w.id, me.id, EVENT.COLLECTOR, tech ? `${tech.name} · kalan ${tl(rem)}` : "Geri alındı");
@@ -759,15 +759,15 @@ export async function assignCollector(fd: FormData) {
     return c;
   });
   if (technicianId && n_) notifyCollector(technicianId, ids, me.id);
-  await audit(me, "UPDATE", "WorkOrder", { label: technicianId ? "Tahsilata teknisyen gönderildi" : "Tahsilat ataması geri alındı", count: n_ });
-  return done(technicianId ? `${n_} işte parayı alacak kişi kaydedildi` : `${n_} işte parayı merkez (ofis) alacak`);
+  await audit(me, "UPDATE", "WorkOrder", { label: technicianId ? "Tahsilata personel gönderildi" : "Tahsilat ataması geri alındı", count: n_ });
+  return done(technicianId ? `${n_} serviste parayı alacak kişi kaydedildi` : `${n_} serviste parayı merkez (ofis) alacak`);
 }
 
 /** Alacaklar: seçilen işleri toplu "Faturalanacak" işaretle (kesilmiş / elle faturalanmış olana dokunulmaz). */
 export async function bulkInvoicePending(fd: FormData) {
   const me = await requirePerm("invoice.mark", "invoice.manual", "invoice.issue");
   const ids = [...new Set(fd.getAll("ids").flatMap((v) => String(v).split(",")).map((x) => x.trim()).filter(Boolean))];
-  if (!ids.length) return fail("Önce iş seçin");
+  if (!ids.length) return fail("Önce servis seçin");
   const c = await attempt(() => db.$transaction(async (tx) => {
     const wos = await tx.workOrder.findMany({ where: { id: { in: ids }, invoiceStatus: "NONE" }, select: { id: true } });
     for (const w of wos) {
@@ -777,7 +777,7 @@ export async function bulkInvoicePending(fd: FormData) {
     return wos.length;
   }));
   await audit(me, "UPDATE", "WorkOrder", { label: "Toplu faturalanacak işareti", count: c });
-  return done(c ? `${c} iş faturalanacak olarak işaretlendi` : "Seçilenlerin hepsi zaten işaretli ya da faturalı");
+  return done(c ? `${c} servis faturalanacak olarak işaretlendi` : "Seçilenlerin hepsi zaten işaretli ya da faturalı");
 }
 
 export async function setInvoiceRequired(fd: FormData) {
@@ -790,7 +790,7 @@ export async function setInvoiceRequired(fd: FormData) {
   // "Faturalanacak işaretle" invoice.mark ile; elle "Faturalandı" / Ödeal cihazı fatura kesme yetkisi ister
   if ((flag === "ISSUED" || flag === "SENT") && !can(me, "invoice.manual", "invoice.issue")) return fail("Elle fatura girme yetkiniz yok");
   const einv = await issuedInvoiceFor({ workOrderId: id });
-  if (einv) return fail(`Bu işin kesilmiş faturası var (${einv.invoiceNo ?? "e-Fatura"}); fatura durumunu değiştirmek için önce faturayı iptal edin`);
+  if (einv) return fail(`Bu servisin kesilmiş faturası var (${einv.invoiceNo ?? "e-Fatura"}); fatura durumunu değiştirmek için önce faturayı iptal edin`);
   const prev = await db.$transaction(async (tx) => {
     const wo = await tx.workOrder.findUniqueOrThrow({ where: { id }, select: { orderNo: true, customerId: true, invoiceStatus: true } });
     await tx.workOrder.update({ where: { id }, data: { invoiceStatus: flag, externalInvoiceNo } });
@@ -810,9 +810,9 @@ export async function reopenWorkOrder(fd: FormData) {
   if (!reason) return fail("Yeniden açma sebebini yazın");
   await attempt(async () => {
     const wo = await loadWo(id);
-    if (!["DONE", "COMPLETED"].includes(wo.status)) throw new UserError("Yalnız kapanmış iş yeniden açılır");
-    if (wo.status === "COMPLETED" && !me.isSuper) throw new UserError("Tamamlanan işi yalnız süper admin yeniden açabilir");
-    if (await db.earning.count({ where: { workOrderId: id, status: "PAID" } })) throw new UserError("Hakedişi ödenmiş iş yeniden açılamaz");
+    if (!["DONE", "COMPLETED"].includes(wo.status)) throw new UserError("Yalnız kapanmış servis yeniden açılır");
+    if (wo.status === "COMPLETED" && !me.isSuper) throw new UserError("Kapanmış servisi yalnız süper admin yeniden açabilir");
+    if (await db.earning.count({ where: { workOrderId: id, status: "PAID" } })) throw new UserError("Hakedişi ödenmiş servis yeniden açılamaz");
     await db.$transaction(async (tx) => {
       const pays = await tx.payment.findMany({ where: { workOrderId: id, reversedAt: null, method: { not: "OPEN" } } });
       for (const p of pays) {
@@ -820,13 +820,13 @@ export async function reopenWorkOrder(fd: FormData) {
         if (p.cashboxId || p.bankAccountId) await cashMove(tx, { cashboxId: p.cashboxId, bankAccountId: p.bankAccountId, amount: -n(p.amount), method: p.method, kind: "IADE", refType: "WorkOrder", refId: id, note: `#${wo.orderNo} yeniden açıldı · tahsilat geri alındı`, userId: me.id });
       }
       const removed = await tx.earning.deleteMany({ where: { workOrderId: id, status: "PENDING" } });
-      await undoMaintenance(tx, id, `İş #${wo.orderNo} yeniden açıldı`);
+      await undoMaintenance(tx, id, `Servis #${wo.orderNo} yeniden açıldı`);
       await tx.workOrder.update({ where: { id }, data: { status: wo.technicianId ? "ASSIGNED" : "CENTER", doneAt: null, completedAt: null, remainderMethod: null, partnerCollectedAt: null, feeAmount: null, feeName: null, feeServiceId: null, companyShare: null, sellerFee: null } });
       await woEvent(tx, id, me.id, EVENT.REOPENED, `${reason} · ${pays.length} tahsilat geri alındı · ${removed.count} hakediş kaldırıldı`);
     });
     await audit(me, "UPDATE", "WorkOrder", { entityId: id, label: `#${wo.orderNo} yeniden açıldı`, customerId: wo.customerId });
   });
-  return done("İş yeniden açıldı");
+  return done("Servis yeniden açıldı");
 }
 
 export async function deleteWorkOrder(fd: FormData) {
@@ -836,17 +836,17 @@ export async function deleteWorkOrder(fd: FormData) {
   if (!reason) return fail("Silme sebebini yazın");
   const wo = await attempt(async () => {
     const wo = await loadWo(id);
-    if (["DONE", "COMPLETED"].includes(wo.status)) throw new UserError("Yapılmış iş doğrudan silinemez; önce yeniden açıp tahsilatı geri alın");
-    if (await db.earning.count({ where: { workOrderId: id, status: "PAID" } })) throw new UserError("Hakedişi ödenmiş iş silinemez");
-    if (await db.payment.count({ where: { workOrderId: id, reversedAt: null, method: { not: "OPEN" } } })) throw new UserError("Tahsilatı olan iş silinemez");
-    if (await db.workOrderExternal.count({ where: { workOrderId: id } })) throw new UserError("Dış servis kaydı olan iş silinemez; önce dış servis kaydını silin (firmanın carisi değişir)");
+    if (["DONE", "COMPLETED"].includes(wo.status)) throw new UserError("Yapılmış servis doğrudan silinemez; önce yeniden açıp tahsilatı geri alın");
+    if (await db.earning.count({ where: { workOrderId: id, status: "PAID" } })) throw new UserError("Hakedişi ödenmiş servis silinemez");
+    if (await db.payment.count({ where: { workOrderId: id, reversedAt: null, method: { not: "OPEN" } } })) throw new UserError("Tahsilatı olan servis silinemez");
+    if (await db.workOrderExternal.count({ where: { workOrderId: id } })) throw new UserError("Dış servis kaydı olan servis silinemez; önce dış servis kaydını silin (firmanın carisi değişir)");
     const photos = await db.workOrderPhoto.findMany({ where: { workOrderId: id } });
     await db.$transaction(async (tx) => {
       const items = await tx.workOrderItem.findMany({ where: { workOrderId: id, kind: "PRODUCT" } });
       for (const i of items) await syncItemStock(tx, i.id, me.id, { remove: true });
       await tx.earning.deleteMany({ where: { workOrderId: id } });
       await tx.payment.deleteMany({ where: { workOrderId: id } });
-      await undoMaintenance(tx, id, `İş #${wo.orderNo} silindi`);
+      await undoMaintenance(tx, id, `Servis #${wo.orderNo} silindi`);
       await tx.maintenanceReminder.updateMany({ where: { convertedWorkOrderId: id }, data: { status: "OPEN", convertedWorkOrderId: null } });
       await tx.workOrder.delete({ where: { id } });
       await syncCari(tx, "WorkOrder", id);
@@ -868,7 +868,7 @@ export async function setWorkOrderLayout(fd: FormData) {
   return done();
 }
 
-/** Toplu iş emri: müşteri telefondan tanınır, yoksa açılır */
+/** Toplu servis: müşteri telefondan tanınır, yoksa açılır */
 type BulkRow = { ad: string; tel: string; il: string; ilce: string; adres: string; hizmet: string; tarih: string; aciklama: string; firma?: string };
 const trKey = (s: string) => s.trim().toLocaleLowerCase("tr");
 const parseTrDate = (s: string) => {
@@ -876,7 +876,7 @@ const parseTrDate = (s: string) => {
   return m ? parseDate(`${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`) : parseDate(s.trim());
 };
 
-/** Toplu iş emri satırlarını çözer: hizmet, tarih, var olan müşteri, firma (partner) eşleşmesi. Önizleme ve kayıt aynı kuralı kullanır. */
+/** Toplu servis satırlarını çözer: hizmet, tarih, var olan müşteri, firma (partner) eşleşmesi. Önizleme ve kayıt aynı kuralı kullanır. */
 async function resolveBulkRows(rows: BulkRow[], firmMap: Record<string, string>) {
   const [services, partners] = await Promise.all([db.service.findMany({ where: { active: true } }), FEATURES.partner ? db.partner.findMany({ select: { id: true, name: true } }) : Promise.resolve([] as { id: string; name: string }[])]);
   const phones = [...new Set(rows.map((r) => normPhone(r.tel)).filter((x): x is string => !!x))];
@@ -930,9 +930,9 @@ export async function createBulkWorkOrders(fd: FormData) {
   if (!Array.isArray(rows) || !rows.length) return fail("Eklenecek satır yok");
   if (rows.length > 2000) return fail("Bir seferde en çok 2000 satır");
   const technicianId = optStr(fd, "technicianId");
-  if (technicianId && !can(me, "workorders.assign")) return fail("Teknisyen atama yetkiniz yok");
+  if (technicianId && !can(me, "workorders.assign")) return fail("Personel atama yetkiniz yok");
   const sellerRaw = str(fd, "sellerId");
-  if (technicianId && !(await isStaff(db, technicianId, "technician"))) return fail("Seçilen kişi teknisyen değil veya pasif");
+  if (technicianId && !(await isStaff(db, technicianId, "technician"))) return fail("Seçilen kişi personel değil veya pasif");
   if (sellerRaw && sellerRaw !== "NONE" && !(await isStaff(db, sellerRaw, "sales"))) return fail("Seçilen kişi satış temsilcisi değil veya pasif");
   const sellerId = sellerRaw === "NONE" ? null : sellerRaw || ((await isStaff(db, me.id, "sales")) ? me.id : null);
   const res = await resolveBulkRows(rows, firmMap);
@@ -964,9 +964,9 @@ export async function createBulkWorkOrders(fd: FormData) {
     });
     created++;
   }
-  await audit(me, "BULK_CREATE", "WorkOrder", { label: "Toplu iş emri", count: created });
+  await audit(me, "BULK_CREATE", "WorkOrder", { label: "Toplu servis", count: created });
   notifyAssigned(technicianId, ids, me.id);
-  return done(`${created} iş emri oluşturuldu (${newCustomers} yeni müşteri)`, "/is-emirleri/tum");
+  return done(`${created} servis oluşturuldu (${newCustomers} yeni müşteri)`, "/is-emirleri/tum");
 }
 
 // ───────────────────────── [MÜŞTERİ 10b] servis alanları ─────────────────────────
@@ -983,10 +983,10 @@ export async function startWork(fd: FormData) {
   const id = str(fd, "id");
   await attempt(async () => {
     const wo = await guardSee(me, id);
-    if (!OPEN.includes(wo.status)) throw new UserError("Bu iş açık değil");
-    if (!isOwnOpen(me, wo) && !can(me, "workorders.edit")) throw new UserError("Bu işi başlatma yetkiniz yok");
+    if (!OPEN.includes(wo.status)) throw new UserError("Bu servis açık değil");
+    if (!isOwnOpen(me, wo) && !can(me, "workorders.edit")) throw new UserError("Bu servisi başlatma yetkiniz yok");
     const undo = fd.get("undo") === "1";
-    if (!undo && wo.startedAt) throw new UserError("İş zaten başlatılmış");
+    if (!undo && wo.startedAt) throw new UserError("Servis zaten başlatılmış");
     await db.$transaction(async (tx) => {
       await tx.workOrder.update({ where: { id }, data: { startedAt: undo ? null : new Date() } });
       await woEvent(tx, id, me.id, undo ? EVENT.EDITED : EVENT.STARTED, undo ? "Başlama kaydı geri alındı" : null);
@@ -1002,7 +1002,7 @@ export async function saveDiagnosis(fd: FormData) {
   const id = str(fd, "id");
   await attempt(async () => {
     const wo = await guardSee(me, id);
-    if (wo.status === "CANCELLED" || (wo.status === "COMPLETED" && !me.isSuper)) throw new UserError("Bu işte tespit değiştirilemez");
+    if (wo.status === "CANCELLED" || (wo.status === "COMPLETED" && !me.isSuper)) throw new UserError("Bu serviste tespit değiştirilemez");
     if (!isOwnOpen(me, wo) && !can(me, "workorders.edit")) throw new UserError("Tespit yazma yetkiniz yok");
     const diagnosis = optStr(fd, "diagnosis")?.slice(0, 4000) ?? null;
     if (diagnosis === wo.diagnosis) return;
@@ -1021,7 +1021,7 @@ export async function saveSignature(fd: FormData) {
   const id = str(fd, "id");
   await attempt(async () => {
     const wo = await guardSee(me, id);
-    if (wo.status === "CANCELLED" || (wo.status === "COMPLETED" && !me.isSuper)) throw new UserError("Bu işe imza alınamaz");
+    if (wo.status === "CANCELLED" || (wo.status === "COMPLETED" && !me.isSuper)) throw new UserError("Bu servise imza alınamaz");
     if (!isOwnOpen(me, wo) && !can(me, "workorders.edit") && !(wo.technicianId === me.id && wo.status === "DONE")) throw new UserError("İmza alma yetkiniz yok");
     const name = str(fd, "signedName").trim().slice(0, 120);
     if (name.length < 2) throw new UserError("İmzalayanın adını yazın");
@@ -1043,8 +1043,8 @@ export async function clearSignature(fd: FormData) {
   await attempt(async () => {
     const wo = await guardSee(me, id);
     if (!wo.signatureUrl) return;
-    if (wo.status === "COMPLETED" && !me.isSuper) throw new UserError("Tamamlanan işin imzası silinemez");
-    if (wo.status === "DONE" && !can(me, "workorders.complete")) throw new UserError("Yapılmış işin imzasını yalnız tamamlama yetkisi olan siler");
+    if (wo.status === "COMPLETED" && !me.isSuper) throw new UserError("Kapanmış servisin imzası silinemez");
+    if (wo.status === "DONE" && !can(me, "workorders.complete")) throw new UserError("Yapılmış servisin imzasını yalnız tamamlama yetkisi olan siler");
     await db.$transaction(async (tx) => {
       await tx.workOrder.update({ where: { id }, data: { signatureUrl: null, signedName: null, signedAt: null } });
       await woEvent(tx, id, me.id, EVENT.EDITED, "Müşteri imzası silindi");
@@ -1066,7 +1066,7 @@ export async function setItemWarranty(fd: FormData) {
   await attempt(async () => {
     const item = await db.workOrderItem.findUnique({ where: { id: itemId } });
     if (!item) throw new UserError("Kalem bulunamadı");
-    if (item.fromSale) throw new UserError("Satıştan gelen ürün iş içinde değiştirilemez");
+    if (item.fromSale) throw new UserError("Satıştan gelen ürün servis içinde değiştirilemez");
     if (item.warranty === on) return;
     const wo = await loadWo(item.workOrderId);
     await guardItems(me, wo);
@@ -1089,5 +1089,5 @@ export async function logWorkOrderWhatsApp(id: string, to: string | null) {
   const num = to ? to.replace(/\D/g, "").slice(0, 15) : null;
   await db.docSendLog.create({ data: { refType: "WorkOrder", refId: wo.id, channel: "WHATSAPP", to: num, status: "GONDERILDI", note: "WhatsApp'ta servis formu bağlantısıyla açıldı", userId: me.id } });
   await db.$transaction((tx) => woEvent(tx, wo.id, me.id, EVENT.SHARED, "Servis formu WhatsApp'la paylaşıldı"));
-  await audit(me, "UPDATE", "WorkOrder", { entityId: wo.id, label: `İş emri ${wo.orderNo} · servis formu WhatsApp'la paylaşıldı`, customerId: wo.customerId });
+  await audit(me, "UPDATE", "WorkOrder", { entityId: wo.id, label: `Servis ${wo.orderNo} · servis formu WhatsApp'la paylaşıldı`, customerId: wo.customerId });
 }

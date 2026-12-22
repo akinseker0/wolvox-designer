@@ -37,7 +37,7 @@ export default async function Partnerler() {
                     <F label="Telefon"><input name="phone" defaultValue={p.phone ?? ""} /></F>
                     <F label="E-posta (hesap özeti için)"><input type="email" name="email" defaultValue={p.email ?? ""} /></F>
                     <F label="Not" wide><textarea name="notes" defaultValue={p.notes ?? ""} /></F>
-                    <label className="f wide"><span><input type="checkbox" name="autoStockTransfer" defaultChecked={p.autoStockTransfer} /> Otomatik stok transferi: partner işinde bizim ürünümüz kullanılınca aynı ürün partner deposundan merkez depoya geçer</span></label>
+                    <label className="f wide"><span><input type="checkbox" name="autoStockTransfer" defaultChecked={p.autoStockTransfer} /> Otomatik stok transferi: partner servisinde bizim ürünümüz kullanılınca aynı ürün partner deposundan merkez depoya geçer</span></label>
                     <div className="wide"><Submit className="primary sm">Partneri kaydet</Submit></div>
                   </form>
                 </details>

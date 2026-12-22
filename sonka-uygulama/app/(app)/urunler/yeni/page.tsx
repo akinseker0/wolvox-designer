@@ -10,7 +10,7 @@ export default async function YeniUrun() {
   const rate = await db.exchangeRate.findFirst({ orderBy: { createdAt: "desc" } });
   return (
     <>
-      <PageHead title="Yeni stok kartı"><Link className="btn" href="/urunler">Ürün listesine dön</Link></PageHead>
+      <PageHead title="Ürün ekle"><Link className="btn" href="/urunler">Ürün listesine dön</Link></PageHead>
       <Card><ProductForm rate={rate ? n(rate.usdTry) : null} /></Card>
     </>
   );

@@ -14,16 +14,16 @@ export default async function Programdan() {
   ]);
   return (
     <>
-      <PageHead title="Programdan aramalar" sub="“Santralden ara” ile başlatılan aramalar: kim, kimi, hangi işten aradı, başlatılabildi mi." />
+      <PageHead title="Programdan aramalar" sub="“Santralden ara” ile başlatılan aramalar: kim, kimi, hangi servisten aradı, başlatılabildi mi." />
       <PbxNav active="/santral/programdan" />
       <Card>
         {rows.length === 0 ? <Empty>Henüz santralden arama yapılmadı.</Empty> : (
-          <Table head={["Tarih", "Arayan", "Numara", "Müşteri", "İş", "Durum"]}>
+          <Table head={["Tarih", "Arayan", "Numara", "Müşteri", "Servis", "Durum"]}>
             {rows.map((r) => (
               <tr key={r.id}>
                 <td>{dt(r.createdAt)}</td><td>{users.find((u) => u.id === r.userId)?.name ?? "—"}</td><td>{showPhone(r.number)}</td>
                 <td>{r.customerId ? <Link href={`/musteriler/${r.customerId}`}>{customers.find((c) => c.id === r.customerId)?.name ?? "—"}</Link> : "—"}</td>
-                <td>{r.workOrderId ? <Link href={`/is-emirleri/${r.workOrderId}`}>İş emri</Link> : "—"}</td>
+                <td>{r.workOrderId ? <Link href={`/is-emirleri/${r.workOrderId}`}>Servis</Link> : "—"}</td>
                 <td className="small">{r.startedOk ? "Başlatıldı" : <span style={{ color: "var(--bad)" }}>Başlatılamadı: {r.error}</span>}</td>
               </tr>
             ))}

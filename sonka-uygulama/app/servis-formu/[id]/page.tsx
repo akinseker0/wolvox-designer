@@ -42,7 +42,7 @@ export default async function ServisFormu({ params, searchParams }: { params: Pr
         <tr><th>Cihaz</th><td>{dev ? `${[dev.label, dev.brand, dev.model].filter(Boolean).join(" ")}${dev.serialNo ? " · " + dev.serialNo : ""}${FEATURES.cihazGaranti && dev.warrantyEnd ? ` · garanti ${d(dev.warrantyEnd)}` : ""}` : ""}</td><th>Hizmet</th><td>{wo.service.name}</td></tr>
         <tr><th>Talep türü</th><td>{REQUEST_TYPE[wo.requestType] ?? wo.requestType}{wo.priority === "ACIL" ? " · Acil" : ""}</td><th>Randevu</th><td>{wo.appointmentAt ? `${d(wo.appointmentAt)} ${hm(wo.appointmentAt)}${wo.appointmentEnd ? `–${hm(wo.appointmentEnd)}` : ""}` : ""}</td></tr>
         <tr><th>Başlama</th><td>{wo.startedAt ? `${d(wo.startedAt)} ${hm(wo.startedAt)}` : ""}</td><th>Bitiş</th><td>{wo.doneAt ? `${d(wo.doneAt)} ${hm(wo.doneAt)}` : ""}</td></tr>
-        {FEATURES.partner ? <tr><th>Müşteri grubu</th><td>{wo.partner?.name ?? co.name}</td><th>Teknisyen</th><td>{wo.technician?.name ?? ""}</td></tr> : <tr><th>Teknisyen</th><td colSpan={3}>{wo.technician?.name ?? ""}</td></tr>}
+        {FEATURES.partner ? <tr><th>Müşteri grubu</th><td>{wo.partner?.name ?? co.name}</td><th>Personel</th><td>{wo.technician?.name ?? ""}</td></tr> : <tr><th>Personel</th><td colSpan={3}>{wo.technician?.name ?? ""}</td></tr>}
         {wo.diagnosis ? <tr><th>Tespit</th><td colSpan={3}>{wo.diagnosis}</td></tr> : null}
         {wo.receivedAt || wo.faultText || wo.accessories || (FEATURES.cihazGaranti && wo.underWarranty) ? <>
           <tr><th>Geliş</th><td>{d(wo.receivedAt)}{wo.receivedFrom ? ` · ${wo.receivedFrom}` : ""}</td>{FEATURES.cihazGaranti ? <><th>Garanti</th><td>{wo.underWarranty ? "Garanti kapsamında" : "Garanti dışı"}</td></> : <><th></th><td></td></>}</tr>
@@ -62,10 +62,10 @@ export default async function ServisFormu({ params, searchParams }: { params: Pr
           <tr><th colSpan={5}>Kalan</th><td>{tl(n(wo.totalAmount) - paid)}</td></tr>
         </tfoot>
       </table>
-      <div className="box"><b>Teknisyen notu:</b> {wo.closeNote ?? ""}</div>
+      <div className="box"><b>Personel notu:</b> {wo.closeNote ?? ""}</div>
       <p className="small">Yukarıda belirtilen işlemler yapılmış, cihaz çalışır durumda teslim edilmiştir. Müşteri, cihazı kontrol ederek teslim almıştır.</p>
       <div className="sign">
-        <div><b>TESLİM EDEN (Teknisyen)</b><div>Ad Soyad: {wo.technician?.name ?? ""}</div><div>Tarih:</div><div>İmza:</div></div>
+        <div><b>TESLİM EDEN (Personel)</b><div>Ad Soyad: {wo.technician?.name ?? ""}</div><div>Tarih:</div><div>İmza:</div></div>
         <div><b>TESLİM ALAN (Müşteri)</b><div>Ad Soyad: {wo.signedName ?? ""}</div><div>Tarih: {wo.signedAt ? `${d(wo.signedAt)} ${hm(wo.signedAt)}` : ""}</div><div>İmza: {wo.signatureUrl ? <img src={wo.signatureUrl} alt="Müşteri imzası" style={{ maxHeight: 70, verticalAlign: "middle" }} /> : null}</div></div>
       </div>
     </div>

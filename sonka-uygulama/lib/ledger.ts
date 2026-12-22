@@ -141,9 +141,9 @@ export async function paymentTarget(
   throw new UserError("Açık hesap bir tahsilat değildir");
 }
 
-// ─────────────── İş emri yardımcıları ───────────────
+// ─────────────── Servis yardımcıları ───────────────
 
-/** İş no: YYYY + 4 hane sıra (20260001) */
+/** Servis no: YYYY + 4 hane sıra (20260001) */
 export async function nextOrderNo(tx: Tx): Promise<number> {
   const y = Number(new Intl.DateTimeFormat("en", { timeZone: "Europe/Istanbul", year: "numeric" }).format(new Date()));
   const last = await tx.workOrder.findFirst({ where: { orderNo: { gte: y * 10000, lt: (y + 1) * 10000 } }, orderBy: { orderNo: "desc" }, select: { orderNo: true } });
@@ -151,12 +151,12 @@ export async function nextOrderNo(tx: Tx): Promise<number> {
 }
 
 /** Otomatik SMS kuralı olan iş geçmişi olayları (lib/sms/auto EVENT_AUTO ile aynı) */
-const AUTO_SMS_TYPES = new Set(["Oluşturma", "Teknisyen atandı", "Ertelendi", "İş yapıldı", "Tahsilat", "İptal"]);
+const AUTO_SMS_TYPES = new Set(["Oluşturma", "Personel atandı", "Ertelendi", "İş yapıldı", "Tahsilat", "İptal"]);
 
 export async function woEvent(tx: Tx, workOrderId: string, userId: string | null, type: string, description?: string | null, data?: Prisma.InputJsonValue) {
   const wo = await tx.workOrder.findUnique({ where: { id: workOrderId }, select: { scheduledAt: true } });
   await tx.workOrderEvent.create({ data: { workOrderId, userId, type, description: description ?? null, plannedAt: wo?.scheduledAt ?? null, data } });
-  // İş emrindeki her değişiklik (durum, kalem, tahsilat, müşteri) olayla biter; cari satırları burada yeniden yazılır
+  // Servisteki her değişiklik (durum, kalem, tahsilat, müşteri) olayla biter; cari satırları burada yeniden yazılır
   await syncCari(tx, "WorkOrder", workOrderId);
   // İşlem kaydedildikten sonra otomatik SMS kuralı işlenir (geri alınan işlemin olayı hiç görünmez)
   if (AUTO_SMS_TYPES.has(type)) void import("./sms/auto").then((m) => m.kickAutoSms()).catch(() => undefined);

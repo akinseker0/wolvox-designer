@@ -11,7 +11,7 @@ type Msg = { type: "hazir" } | { type: "motor-hata"; error: string } | { type: "
 const SAMPLES: Record<"earsiv" | "irsaliye" | "servis", [string, string][]> = {
   earsiv: [["earsiv", "e-Arşiv fatura"], ["internet", "e-Arşiv, internet satışı"]],
   irsaliye: [["arac", "e-İrsaliye, kendi aracımızla"], ["kargo", "e-İrsaliye, kargo ile"]],
-  servis: [["saha", "Servis fişi, saha işi"], ["atolye", "Servis fişi, atölyeye gelen cihaz"]],
+  servis: [["saha", "Servis fişi, saha servisi"], ["atolye", "Servis fişi, atölyeye gelen cihaz"]],
 };
 
 export function XsltView({ belge, firmaLogo = null }: { belge: "earsiv" | "irsaliye" | "servis"; firmaLogo?: string | null }) {

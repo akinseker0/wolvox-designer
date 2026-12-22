@@ -156,7 +156,7 @@ export default async function PersonelKart({ params }: { params: Promise<{ id: s
                 <label className="f">Tarih<input name="date" type="date" defaultValue={today} /></label>
                 <label className="f">Dönem (ay)<input name="period" type="month" defaultValue={month} /></label>
                 <label className="f wide">Açıklama<input name="note" maxLength={200} /></label>
-                <p className="small muted wide">İş ve satış primleri Hakedişler&apos;den kendiliğinden gelir; burada tekrar girmeyin. Fişi masraf faturası olarak işlenen harcamayı da burada masraf diye yazmayın. Buraya yazılan maaş ve SGK gelir / gider raporuna girer; gelir-gider listesine ayrıca yazmayın.</p>
+                <p className="small muted wide">Servis ve satış primleri Hakedişler&apos;den kendiliğinden gelir; burada tekrar girmeyin. Fişi masraf faturası olarak işlenen harcamayı da burada masraf diye yazmayın. Buraya yazılan maaş ve SGK gelir / gider raporuna girer; gelir-gider listesine ayrıca yazmayın.</p>
                 <div className="wide"><Submit className="primary">Ekle</Submit></div>
               </form>
             </details>
@@ -188,7 +188,7 @@ export default async function PersonelKart({ params }: { params: Promise<{ id: s
       ) : null}
 
       {money && e.userId ? (
-        <Card title="İş ve satış hakedişleri" right={<Link className="small" href={`/finans/hakedisler?personel=${e.userId}`}>Tümü</Link>}>
+        <Card title="Servis ve satış hakedişleri" right={<Link className="small" href={`/finans/hakedisler?personel=${e.userId}`}>Tümü</Link>}>
           {earnings.length === 0 ? <Empty>Hakediş yok.</Empty> : (
             <Table head={["Tarih", "Tür", <span key="a" className="r">Tutar</span>, "Durum", "Not"]}>
               {earnings.map((x) => <tr key={x.id}><td>{d(x.createdAt)}</td><td className="small">{x.type}</td><td className="r">{tl(x.amount)}</td><td>{x.status === "PAID" ? `Ödendi${x.paidAt ? ` · ${d(x.paidAt)}` : ""}` : "Bekliyor"}</td><td className="small">{x.note}</td></tr>)}

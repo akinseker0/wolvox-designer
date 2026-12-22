@@ -17,7 +17,7 @@ const SAMPLES: Record<Belge, Record<string, string>> = {
   fatura: { earsiv: "e-Arşiv fatura", internet: "e-Arşiv, internet satışı", efatura: "e-Fatura" },
   earsiv: { earsiv: "e-Arşiv fatura", internet: "e-Arşiv, internet satışı" },
   irsaliye: { arac: "e-İrsaliye, kendi aracımızla", kargo: "e-İrsaliye, kargo ile" },
-  servis: { saha: "Servis fişi, saha işi", atolye: "Servis fişi, atölyeye gelen cihaz" },
+  servis: { saha: "Servis fişi, saha servisi", atolye: "Servis fişi, atölyeye gelen cihaz" },
 };
 // Önizlemede görünmesi beklenen örnek değerler (ubl/route.ts ve lib/serviceDoc.ts ile aynı)
 const SAMPLE_NO: Record<string, string> = { earsiv: "ORN2026000000123", internet: "ORN2026000000123", efatura: "ORN2026000000124", arac: "ORN2026000000125", kargo: "ORN2026000000125", saha: "20260123", atolye: "20260124" };

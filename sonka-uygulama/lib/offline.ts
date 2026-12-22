@@ -33,18 +33,18 @@ async function finishOffline(fd: FormData, me: CurrentUser) {
 export const OFFLINE_KINDS: Record<string, { label: string; run: Action; fixed?: Record<string, string> }> = {
   customer: { label: "Yeni müşteri", run: createCustomer },
   customerNote: { label: "Müşteri notu", run: addCustomerNote },
-  workOrder: { label: "Yeni iş emri", run: createWorkOrder },
+  workOrder: { label: "Servis aç", run: createWorkOrder },
   sale: { label: "Satış", run: completeSale },
   cariTahsilat: { label: "Tahsilat", run: addCariMovement, fixed: { kind: "CARI_TAHSILAT", currency: "TRY" } },
-  woCollect: { label: "İş tahsilatı", run: collectReceivable },
+  woCollect: { label: "Servis tahsilatı", run: collectReceivable },
   stock: { label: "Stok hareketi", run: stockOperation },
   task: { label: "Görev", run: createTask },
-  woFinish: { label: "İş bitirme", run: finishOffline },
+  woFinish: { label: "Servis bitirme", run: finishOffline },
   taskDone: { label: "Görev tamamlama", run: logTaskCall, fixed: { do: "finish" } },
   // Normal ekrandaki formlar (components/offline-forms.tsx): aynı sunucu işlemi, aynı alanlar
   taskCall: { label: "Görev görüşmesi", run: logTaskCall },
-  woDone: { label: "İş bitirme", run: markWorkDone },
-  woPhoto: { label: "İş emri fotoğrafı", run: uploadWorkOrderPhoto },
+  woDone: { label: "Servis bitirme", run: markWorkDone },
+  woPhoto: { label: "Servis fotoğrafı", run: uploadWorkOrderPhoto },
 };
 
 /** Fotoğraf gibi dosya alabilen türler ve en çok dosya sayısı. */

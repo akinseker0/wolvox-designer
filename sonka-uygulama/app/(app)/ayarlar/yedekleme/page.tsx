@@ -32,7 +32,7 @@ export default async function Yedekleme() {
   const s3 = off.type === "s3" ? off : null, dav = off.type === "webdav" ? off : null;
   return (
     <>
-      <PageHead title="Yedekleme" sub="Bütün veriler (müşteriler, iş emirleri, faturalar, kasa, ayarlar) ve istenirse fotoğraf ile belgeler tek bir şifreli dosyaya alınır." />
+      <PageHead title="Yedekleme" sub="Bütün veriler (müşteriler, servisler, faturalar, kasa, ayarlar) ve istenirse fotoğraf ile belgeler tek bir şifreli dosyaya alınır." />
 
       <Card title="Nasıl çalışır">
         <ul className="small">

@@ -32,10 +32,10 @@ import { assertProjectLines, applyProjectInvoice } from "@/lib/projectInvoice";
 
 type Tx = Prisma.TransactionClient;
 
-/** Bağlı kayıtlar: iş emirleri workOrderIds'te, satışlar satır kaynağında (SALE:<id>). */
+/** Bağlı kayıtlar: servisler workOrderIds'te, satışlar satır kaynağında (SALE:<id>). */
 const saleIdsOf = (lines: ILine[]) => [...new Set(lines.map((l) => l.source).filter((s): s is string => !!s && s.startsWith("SALE:")).map((s) => s.slice(5)))];
 
-/** Çift faturayı önler: bağlı iş emri / satış başka bir kesilmiş faturada ya da elle "Faturalandı" işaretliyse durur. */
+/** Çift faturayı önler: bağlı servis / satış başka bir kesilmiş faturada ya da elle "Faturalandı" işaretliyse durur. */
 async function assertNotInvoiced(tx: Tx | typeof db, workOrderIds: string[], saleIds: string[], exceptId?: string | null) {
   if (saleIds.length) {
     const gone = await tx.sale.findFirst({ where: { id: { in: saleIds }, cancelledAt: { not: null } }, select: { saleNo: true } });
@@ -43,11 +43,11 @@ async function assertNotInvoiced(tx: Tx | typeof db, workOrderIds: string[], sal
   }
   if (workOrderIds.length) {
     const gone = await tx.workOrder.findFirst({ where: { id: { in: workOrderIds }, status: "CANCELLED" }, select: { orderNo: true } });
-    if (gone) throw new UserError(`İş #${gone.orderNo} iptal edilmiş; bu işi faturadan çıkarın`);
+    if (gone) throw new UserError(`Servis #${gone.orderNo} iptal edilmiş; bu servisi faturadan çıkarın`);
   }
   if (workOrderIds.length) {
     const done = await tx.workOrder.findMany({ where: { id: { in: workOrderIds }, invoiceStatus: "ISSUED" }, select: { orderNo: true, externalInvoiceNo: true } });
-    if (done.length) throw new UserError(`İş #${done[0].orderNo} zaten faturalandı${done[0].externalInvoiceNo ? ` (${done[0].externalInvoiceNo})` : ""}; önce o faturayı iptal edin`);
+    if (done.length) throw new UserError(`Servis #${done[0].orderNo} zaten faturalandı${done[0].externalInvoiceNo ? ` (${done[0].externalInvoiceNo})` : ""}; önce o faturayı iptal edin`);
   }
   if (saleIds.length) {
     const done = await tx.sale.findMany({ where: { id: { in: saleIds }, invoiceStatus: "ISSUED" }, select: { saleNo: true, externalInvoiceNo: true } });
@@ -62,10 +62,10 @@ async function assertNotInvoiced(tx: Tx | typeof db, workOrderIds: string[], sal
 }
 
 /** Fatura stok etkisi: elle eklenen stoklu satırlar (siparişten gelenler dahil) seçilen depodan düşer (iadede geri girer).
- *  İş emri ve satış satırları stoktan zaten düşmüştür (araç / satış deposu), onlara dokunulmaz.
+ *  Servis ve satış satırları stoktan zaten düşmüştür (araç / satış deposu), onlara dokunulmaz.
  *  Seri / lot izlenen üründe satırdaki numaralar depodan çıkar (iadede girer). */
 async function invoiceStock(tx: Tx, inv: { id: string; type: InvoiceType; warehouseId: string | null; lines: Prisma.JsonValue; invoiceNo: string | null }, userId: string) {
-  // iş emri, mağaza satışı ve irsaliyeden gelen satırların stoğu kendi belgesinde hareket etti
+  // servis, mağaza satışı ve irsaliyeden gelen satırların stoğu kendi belgesinde hareket etti
   const own = asLines(inv.lines).filter((l) => l.productId && !isLinkedSource(l.source) && !isWaybillSource(l.source));
   if (!own.length) return;
   const wh = inv.warehouseId ?? (await mainWarehouseId(tx));

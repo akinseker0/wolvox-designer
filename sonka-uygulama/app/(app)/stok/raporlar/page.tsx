@@ -68,7 +68,7 @@ export default async function StokRaporlari({ searchParams }: { searchParams: Pr
     const lv = await db.stockLevel.groupBy({ by: ["productId"], where: { owner: "FIRMA", product: { deletedAt: null }, ...(sp.depo ? { warehouseId: sp.depo } : {}) }, _sum: { quantity: true } });
     const stocked = lv.filter((l) => n(l._sum.quantity) > 0);
     const ids = stocked.map((l) => l.productId);
-    // son çıkış: satış, fatura, iş emri, üretim tüketimi, fire (transfer ve sayım düzeltmesi sayılmaz)
+    // son çıkış: satış, fatura, servis, üretim tüketimi, fire (transfer ve sayım düzeltmesi sayılmaz)
     const last = ids.length ? await db.stockMovement.groupBy({ by: ["productId"], where: { productId: { in: ids }, owner: "FIRMA", quantity: { lt: 0 }, kind: { notIn: ["TRANSFER", "ADJUST"] }, ...(sp.depo ? { warehouseId: sp.depo } : {}) }, _max: { createdAt: true } }) : [];
     const lm = new Map(last.map((l) => [l.productId, l._max.createdAt]));
     const idle = stocked.filter((l) => { const t = lm.get(l.productId); return !t || t < since; });

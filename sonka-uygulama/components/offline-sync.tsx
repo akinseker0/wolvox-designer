@@ -93,7 +93,7 @@ export function OfflineBanner({ userId, enabled = true }: { userId: string; enab
         <b>İnternet yok{pending ? `, ${pending} işlem bekliyor` : ""}.</b>{" "}
         {shell
           ? "Ekranlar telefondaki son verilerle açılıyor; yaptığınız işlemler internet gelince sırayla kaydedilir."
-          : <>İş bitirme, tahsilat, not ve görev kayıtları telefonda sıraya alınır; yazdıklarınız kaybolmaz. <button className="sm" onClick={() => location.reload()}>İnternetsiz aç</button></>}
+          : <>Servis bitirme, tahsilat, not ve görev kayıtları telefonda sıraya alınır; yazdıklarınız kaybolmaz. <button className="sm" onClick={() => location.reload()}>İnternetsiz aç</button></>}
         {failed ? <> · <a href="/cevrimdisi">{failed} işlem gönderilemedi</a></> : null}
       </div>
     </>

@@ -8,7 +8,7 @@ export default async function OrtakToplu() {
   const services = await db.service.findMany({ where: { active: true }, orderBy: { name: "asc" }, select: { name: true } });
   return (
     <>
-      <PageHead title="Toplu ekle (Excel)" sub="Birden çok işi tek dosyayla ekleyin. İşler merkeze düşer, teknisyeni firma atar." />
+      <PageHead title="Toplu ekle (Excel)" sub="Birden çok servisi tek dosyayla ekleyin. Servisler merkeze düşer, personeli firma atar." />
       <Card title="Dosya seçin"><PartnerBulk services={services.map((s) => s.name)} /></Card>
     </>
   );

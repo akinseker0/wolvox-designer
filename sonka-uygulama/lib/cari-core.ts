@@ -24,8 +24,8 @@ export const CARI_KIND: Record<string, string> = {
   CARI_ODEME: "Ödeme",
   VIRMAN: "Virman",
   KUR_FARKI: "Kur farkı dekontu",
-  IS_EMRI: "İş emri",
-  IS_EMRI_TAHSILAT: "İş emri tahsilatı",
+  IS_EMRI: "Servis",
+  IS_EMRI_TAHSILAT: "Servis tahsilatı",
   SATIS: "Satış",
   SATIS_TAHSILAT: "Satış tahsilatı",
   TAHSILAT_IADE: "Tahsilat iadesi",
@@ -68,7 +68,7 @@ async function derive(tx: Tx, refType: CariRef, refId: string): Promise<Row[]> {
   if (refType === "WorkOrder") {
     const w = await tx.workOrder.findUnique({ where: { id: refId }, select: { customerId: true, orderNo: true, status: true, totalAmount: true, doneAt: true, completedAt: true, createdAt: true } });
     if (!w) return rows;
-    const docNo = `İş #${w.orderNo}`;
+    const docNo = `Servis #${w.orderNo}`;
     // Borç, iş yapıldığında doğar (alacaklar listesiyle aynı kural: Yapıldı / Tamamlandı)
     if ((w.status === "DONE" || w.status === "COMPLETED") && num(w.totalAmount) > 0)
       rows.push({ customerId: w.customerId, date: w.doneAt ?? w.completedAt ?? w.createdAt, debit: num(w.totalAmount), kind: "IS_EMRI", docNo });
@@ -108,7 +108,7 @@ async function derive(tx: Tx, refType: CariRef, refId: string): Promise<Row[]> {
     for (const c of p.collections) rows.push({ customerId: p.customerId, date: c.date, credit: num(c.amount), kind: "PROJE_TAHSILAT", sourceId: c.id, docNo, note: c.note });
   } else if (refType === "Invoice") {
     // Wolvox: satış faturası cariye borç, satış iade alacak yazar (CARIHRK_ISLE). Kesilmiş (SENT) faturada geçerlidir; iptalde silinir.
-    // İş emri ve mağaza satışından gelen satırların borcu kendi belgelerinden zaten yazıldığı için faturada tekrar yazılmaz;
+    // Servis ve mağaza satışından gelen satırların borcu kendi belgelerinden zaten yazıldığı için faturada tekrar yazılmaz;
     // faturaya elle eklenen satırlar borçlandırır. İade faturası (iade edilen malın bedeli) tamamıyla alacak yazar.
     // Alış belgeleri (docType): alış ve masraf faturası tedarikçiyi alacaklandırır, alış iade borçlandırır; tutarın tamamı yazılır.
     // Tevkifatlı faturada cariye ödenecek tutar (KDV dahil − tevkifat) yazılır; dövizli faturada döviz tutarı ve kur da satıra geçer.
@@ -152,9 +152,9 @@ async function derive(tx: Tx, refType: CariRef, refId: string): Promise<Row[]> {
       const own = f.items.filter((l) => !linked(l));
       const amt = r2(own.reduce((a, l) => a + pay(l), 0));
       if (amt > 0) push({ customerId: f.customerId, date, kind: "SATIS_FATURASI", docNo, note: f.note, ...fx }, amt, "debit");
-      // İş emri / satış satırlarının borcu kendi belgesinden tam yazıldı; faturadaki genel iskonto payı ve tevkifat burada düşülür.
+      // Servis / satış satırlarının borcu kendi belgesinden tam yazıldı; faturadaki genel iskonto payı ve tevkifat burada düşülür.
       const off = r2(f.items.filter(linked).reduce((a, l) => a + num(l.discountShare) * (1 + l.vatRate / 100) + num(l.withholdingAmount), 0));
-      if (off > 0.004) rows.push({ customerId: f.customerId, date, credit: off, kind: "FATURA_INDIRIM", docNo, note: "Faturadaki iskonto ve tevkifat (iş emri / satış / proje satırları)" });
+      if (off > 0.004) rows.push({ customerId: f.customerId, date, credit: off, kind: "FATURA_INDIRIM", docNo, note: "Faturadaki iskonto ve tevkifat (servis / satış / proje satırları)" });
     }
   } else if (refType === "Cheque") {
     rows.push(...(await chequeCariRows(tx, refId)));

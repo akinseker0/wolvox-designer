@@ -6,7 +6,7 @@ import { db } from "./db";
 export type MaintFilter = { durum?: string; bas?: string; bit?: string; ilce?: string; not?: string; plan?: string; q?: string };
 
 export const MAINT_DURUM: Record<string, string> = {
-  "": "Açık (tümü)", GECMIS: "Zamanı geçmiş", AY: "1 ay içinde", SONRA: "1 aydan sonra", DONUSEN: "İş emrine dönüşen", KAPALI: "Kapatılan", TUMU: "Tümü (kapananlar dahil)",
+  "": "Açık (tümü)", GECMIS: "Zamanı geçmiş", AY: "1 ay içinde", SONRA: "1 aydan sonra", DONUSEN: "Servise dönüşen", KAPALI: "Kapatılan", TUMU: "Tümü (kapananlar dahil)",
 };
 export const MAINT_RESULT: Record<string, string> = { ULASILAMADI: "Ulaşılamadı", DUSUNECEK: "Düşünecek / tekrar aranacak", ISTEMIYOR: "İstemiyor", ALACAK: "Alacak" };
 

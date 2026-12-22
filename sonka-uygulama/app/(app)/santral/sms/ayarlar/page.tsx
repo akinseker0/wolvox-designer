@@ -20,7 +20,7 @@ export default async function SmsAyarlar() {
   const active = rows.find((r) => r.enabled);
   return (
     <>
-      <PageHead title="SMS ayarları" sub="Aynı anda tek sağlayıcı aktif. Tek kişi, toplu, periyodik bakım, otomatik iş bildirimi, ödeme linki ve giriş kodu SMS'lerinin hepsi bu sağlayıcıdan gider." />
+      <PageHead title="SMS ayarları" sub="Aynı anda tek sağlayıcı aktif. Tek kişi, toplu, periyodik bakım, otomatik servis bildirimi, ödeme linki ve giriş kodu SMS'lerinin hepsi bu sağlayıcıdan gider." />
       <SmsNav active="/santral/sms/ayarlar" />
       <Card title={`Şu an: ${active ? defs.find((d) => d.key === active.key)?.label : "hiçbiri (SMS gönderilmiyor)"}`}>
         <form action={chooseSmsProvider} style={{ display: "flex", flexDirection: "column", gap: 8 }}>

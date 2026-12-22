@@ -12,7 +12,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const me = await requireUser();
   const { id } = await params;
   const wo = await db.workOrder.findUnique({ where: { id } });
-  if (!wo || !canSee(me, wo, { printForm: true })) return new Response("İş emri bulunamadı", { status: 404 });
+  if (!wo || !canSee(me, wo, { printForm: true })) return new Response("Servis bulunamadı", { status: 404 });
   // [2026-12-21] Servis fişinde XSLT tasarımı kullanılıyorsa PDF o tasarımla üretilir; sunucuda tarayıcı yoksa servis formu açılır ve
   // yazdırma penceresi gelir. ?hazir=1 hazır şablonun PDF'ini indirir.
   const sp = new URL(req.url).searchParams;
@@ -23,6 +23,6 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     if (d !== "tasarim-yok") return pdfResponse(d.buf, `servis-formu-${d.no}.pdf`, sp.has("goster"));
   }
   const r = await servicePdf(id);
-  if (!r) return new Response("İş emri bulunamadı", { status: 404 });
+  if (!r) return new Response("Servis bulunamadı", { status: 404 });
   return pdfResponse(r.buf, `servis-formu-${r.no}.pdf`, sp.has("goster"));
 }

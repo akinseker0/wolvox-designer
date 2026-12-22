@@ -10,18 +10,18 @@ import { UserError } from "./action";
 type Tx = Prisma.TransactionClient;
 
 export const LISTS: Record<string, { title: string; statuses: WorkOrderStatus[] | null; late?: boolean; acil?: boolean; hidden?: boolean }> = {
-  tum: { title: "Tüm iş emirleri", statuses: null },
-  // [Müşteri isteği, 2026-12-21] Ana sayfadaki iki ana grup: açılan iş "Bekleyen"de, biten iş "Tamamlanan işler"de.
+  tum: { title: "Tüm servisler", statuses: null },
+  // [Müşteri isteği, 2026-12-21] Ana sayfadaki iki ana grup: açılan iş "Bekleyen"de, biten iş "Biten servisler"de.
   // Sekme çubuğunda görünmezler (hidden); ana sayfadaki "Tümü" ve Excel buraya gelir.
-  bekleyen: { title: "Bekleyen işler (Merkez, Atanan, Ertelenen)", statuses: ["CENTER", "ASSIGNED", "POSTPONED"], hidden: true },
-  biten: { title: "Tamamlanan işler (Yapıldı ve Tamamlanan)", statuses: ["DONE", "COMPLETED"], hidden: true },
+  bekleyen: { title: "Bekleyen servisler (Atanmamış, Atanan, Ertelenen)", statuses: ["CENTER", "ASSIGNED", "POSTPONED"], hidden: true },
+  biten: { title: "Biten servisler (Bitti ve Kapandı)", statuses: ["DONE", "COMPLETED"], hidden: true },
   // [Müşteri isteği, 2026-12-17] Acil işaretli açık işler tek yerde
-  acil: { title: "Acil işler", statuses: ["CENTER", "ASSIGNED", "POSTPONED"], acil: true },
-  merkez: { title: "Merkez", statuses: ["CENTER"] },
+  acil: { title: "Acil servis işleri", statuses: ["CENTER", "ASSIGNED", "POSTPONED"], acil: true },
+  merkez: { title: "Atanmamış", statuses: ["CENTER"] },
   geciken: { title: "Geciken", statuses: ["CENTER", "ASSIGNED", "POSTPONED"], late: true },
   atanan: { title: "Atanan", statuses: ["ASSIGNED"] },
-  yapilan: { title: "Yapılan", statuses: ["DONE"] },
-  tamamlanan: { title: "Tamamlanan", statuses: ["COMPLETED"] },
+  yapilan: { title: "Bitti", statuses: ["DONE"] },
+  tamamlanan: { title: "Kapandı", statuses: ["COMPLETED"] },
   ertelenen: { title: "Ertelenen", statuses: ["POSTPONED"] },
   iptal: { title: "İptal", statuses: ["CANCELLED"] },
 };
@@ -50,7 +50,7 @@ export async function isStaff(tx: Reader, id: string, kind: "sales" | "technicia
 }
 /** Sunucu doğrulaması: form değeri elle değiştirilse bile prim/iş yalnız uygun kişiye yazılır. */
 export async function mustStaff(tx: Reader, id: string, kind: "sales" | "technician") {
-  if (!(await isStaff(tx, id, kind))) throw new UserError(kind === "sales" ? "Seçilen kişi satış temsilcisi değil veya pasif" : "Seçilen kişi teknisyen değil veya pasif");
+  if (!(await isStaff(tx, id, kind))) throw new UserError(kind === "sales" ? "Seçilen kişi satış temsilcisi değil veya pasif" : "Seçilen kişi personel değil veya pasif");
   return id;
 }
 
@@ -202,7 +202,7 @@ export async function syncItemStock(tx: Tx, itemId: string, userId: string | nul
         productId, warehouseId: k.warehouseId, quantity: delta, kind: isVan || !van ? (delta < 0 ? "OUT" : "IN") : "TRANSFER",
         owner: k.owner, ownerPartnerId: k.ownerPartnerId,
         refType: "WorkOrderItem", refId: itemId,
-        note: `İş emri #${wo.orderNo} · ${item.name}${k.owner === "PARTNER" && !isVan ? " · otomatik stok transferi" : ""}${k.owner === "FIRMA" && !isVan ? " · partnerden firmaya geçti" : ""}`,
+        note: `Servis #${wo.orderNo} · ${item.name}${k.owner === "PARTNER" && !isVan ? " · otomatik stok transferi" : ""}${k.owner === "FIRMA" && !isVan ? " · partnerden firmaya geçti" : ""}`,
         userId,
       });
     }
@@ -268,13 +268,13 @@ export async function syncAllItems(tx: Tx, workOrderId: string, userId: string |
 }
 
 export const EVENT: Record<string, string> = {
-  CREATED: "Oluşturma", ASSIGNED: "Teknisyen atandı", CENTER: "Merkeze alındı", POSTPONED: "Ertelendi", CANCELLED: "İptal",
+  CREATED: "Oluşturma", ASSIGNED: "Personel atandı", CENTER: "Merkeze alındı", POSTPONED: "Ertelendi", CANCELLED: "İptal",
   DONE: "İş yapıldı", COMPLETED: "Tamamlandı", REOPENED: "Yeniden açıldı", EDITED: "Düzenlendi", CORRECTION: "Düzeltme",
   PAYMENT: "Tahsilat", EARNING_FIXED: "Hakediş düzeltildi", EARNING_REMOVED: "Hakediş silindi", RESCHEDULED: "Plan değişti",
   PHOTO: "Fotoğraf", STARTED: "İşe başlandı", SIGNED: "Müşteri imzaladı", SHARED: "Belge paylaşıldı", INVOICE: "Fatura", LOCATION: "Konum kaydedildi", PARTNER_COLLECTED: "Partner tahsil etti", ITEM: "Kalem", COLLECTOR: "Parayı alacak seçildi",
 };
 
-/** İş emrine adresin o anki kopyası (adres sonradan değişse de iş emrinde eski hali kalır) */
+/** Servise adresin o anki kopyası (adres sonradan değişse de serviste eski hali kalır) */
 export function snapshotOf(a: Record<string, unknown> | null) {
   if (!a) return undefined;
   const { city, district, neighborhood, avenue, street, apartmentName, buildingNo, floor, apartmentNo, addressNote, lat, lng, label } = a;
@@ -301,7 +301,7 @@ export async function scheduleMaintenance(tx: Tx, workOrderId: string) {
   const wo = await tx.workOrder.findUnique({ where: { id: workOrderId }, include: { service: true, customer: { select: { partnerId: true } }, customerDevice: { select: { id: true, maintenanceMonths: true, installedAt: true } } } });
   if (!wo) return;
   await afterDeviceWork(tx, wo);
-  if (wo.maintenanceContractId) return; // sözleşmeli işin sonraki bakımını sözleşme belirler (afterDeviceWork)
+  if (wo.maintenanceContractId) return; // sözleşmeli servisin sonraki bakımını sözleşme belirler (afterDeviceWork)
   if (!wo.service.maintenanceMonths || wo.partnerId || wo.customer.partnerId) return;
   if (await tx.maintenanceReminder.count({ where: { sourceWorkOrderId: wo.id } })) return;
   const addressId = wo.targetAddressId ?? wo.addressId;

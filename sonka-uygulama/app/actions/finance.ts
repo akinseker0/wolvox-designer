@@ -42,7 +42,7 @@ export async function handoverCash(fd: FormData) {
   const amount = r2(num(fd, "amount"));
   await attempt(async () => {
     const box = await db.cashbox.findUnique({ where: { id }, include: { technician: { select: { name: true } } } });
-    if (!box || box.type !== "TECHNICIAN") throw new UserError("Teknisyen kasası bulunamadı");
+    if (!box || box.type !== "TECHNICIAN") throw new UserError("Personel kasası bulunamadı");
     if (!can(me, "finance.allCash") && !(box.technicianId === me.id && can(me, "finance.ownCash"))) throw new UserError("Bu kasa için yetkiniz yok");
     if (!(amount > 0)) throw new UserError("Tutar girin");
     await db.$transaction(async (tx) => {
@@ -411,12 +411,12 @@ export async function importEarnings(fd: FormData) {
       const amount = r2(Number(r.amount));
       if (!(amount > 0)) { errs.push(`${line}: tutar sıfırdan büyük olmalı`); continue; }
       const type = typeOf(r.type);
-      if (!type) { errs.push(`${line}: tür "${r.type}" tanınmadı (İş emri, Satıcı primi ya da Satış primi)`); continue; }
+      if (!type) { errs.push(`${line}: tür "${r.type}" tanınmadı (Servis, Satıcı primi ya da Satış primi)`); continue; }
       let workOrderId: string | null = null;
       const no = (r.orderNo ?? "").replace(/\D/g, "");
       if (no) {
         const wo = await tx.workOrder.findUnique({ where: { orderNo: Number(no) }, select: { id: true } });
-        if (!wo) { errs.push(`${line}: ${no} numaralı iş emri yok`); continue; }
+        if (!wo) { errs.push(`${line}: ${no} numaralı servis yok`); continue; }
         workOrderId = wo.id;
       }
       let createdAt: Date | undefined;

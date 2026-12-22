@@ -11,7 +11,7 @@ export default async function Birimler() {
   const units = await db.unit.findMany({ orderBy: { name: "asc" }, include: { _count: { select: { products: true } } } });
   return (
     <>
-      <PageHead title="Birimler" sub="Ürünlerin ölçü birimi ve miktarın kaç ondalıkla yazılacağı. Ondalık seçilirse iş emri, satış ve stokta kesirli miktar yazılabilir." />
+      <PageHead title="Birimler" sub="Ürünlerin ölçü birimi ve miktarın kaç ondalıkla yazılacağı. Ondalık seçilirse servis, satış ve stokta kesirli miktar yazılabilir." />
       <SubTabs items={CATALOG_TABS} active="/urunler/birimler" />
       <Card title="Yeni birim">
         <form action={saveUnit} className="inline">

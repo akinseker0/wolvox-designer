@@ -1,6 +1,6 @@
 import "server-only";
 import { FEATURES } from "./features";
-// [2026-12-21] Servis fişi XML'inin verisi (iş emrinden) ve servis fişinde kullanılan tasarım. Saf kısım lib/serviceDoc.ts'te.
+// [2026-12-21] Servis fişi XML'inin verisi (servisten) ve servis fişinde kullanılan tasarım. Saf kısım lib/serviceDoc.ts'te.
 import { db } from "./db";
 import { n, isoDate, showPhone } from "./format";
 import { companyInfo } from "./quoteData";
@@ -34,7 +34,7 @@ export async function serviceFirma(): Promise<ServiceXmlData["firma"]> {
   return { unvan: co.name, adres: co.address, telefonlar: co.phones, epostalar: co.emails, web: co.website, vergi: co.tax, yasal: co.legal, logo: await dataUri(co.logo) };
 }
 
-/** İş emrinin servis fişi XML'i. Yetki denetimi çağıranda (canSee). */
+/** Servisin servis fişi XML'i. Yetki denetimi çağıranda (canSee). */
 export async function serviceXmlFor(id: string): Promise<{ xml: string; no: string } | null> {
   const wo = await db.workOrder.findUnique({
     where: { id },
@@ -104,7 +104,7 @@ export async function activeServiceXslt(): Promise<string | null> {
   return c && !checkXslt(c, "servis").errors.length ? fillLogo(c, await companyLogoData()) : null;
 }
 
-/** [2026-12-21] Servis fişinde XSLT tasarımı kullanılıyorsa iş emrinin tasarımla, sunucuda çizilmiş HTML'i (kod tarayıcıya gitmez).
+/** [2026-12-21] Servis fişinde XSLT tasarımı kullanılıyorsa servisin tasarımla, sunucuda çizilmiş HTML'i (kod tarayıcıya gitmez).
  *  Tasarım yoksa null (hazır şablon: sabit form / sunucu PDF'i). Çizim hatası XsltRenderError olarak fırlar. */
 export async function serviceDesignHtml(id: string): Promise<{ html: string; no: string } | null> {
   const xslt = await activeServiceXslt();

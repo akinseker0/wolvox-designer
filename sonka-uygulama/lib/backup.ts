@@ -49,7 +49,7 @@ export type Manifest = {
 };
 
 export const INFO_TABLES: [string, string][] = [
-  ["Customer", "Müşteri"], ["WorkOrder", "İş emri"], ["Invoice", "Fatura"], ["Sale", "Satış"], ["Quote", "Teklif"],
+  ["Customer", "Müşteri"], ["WorkOrder", "Servis"], ["Invoice", "Fatura"], ["Sale", "Satış"], ["Quote", "Teklif"],
   ["Product", "Ürün"], ["CashMovement", "Kasa / banka hareketi"], ["User", "Kullanıcı"],
 ];
 

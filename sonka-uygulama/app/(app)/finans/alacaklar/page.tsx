@@ -64,18 +64,18 @@ export default async function Alacaklar({ searchParams }: { searchParams: Promis
   const msg = (name: string, amt: number, nos: string[]) => encodeURIComponent(fillDropEmpty(waTpl, { musteri: name, tutar: tl(amt), isno: nos.join(", "), iban: iban ?? "", firma: co.name || company, firmatel: co.phones[0] ?? "" }));
   return (
     <>
-      <PageHead title="Müşteri alacakları" sub="Teknisyen işi kapatırken kalem toplamından az aldıysa kalan tutar burada durur." />
+      <PageHead title="Müşteri alacakları" sub="Personel servisi kapatırken kalem toplamından az aldıysa kalan tutar burada durur." />
       <SubTabs items={finTabs(u)} groups={FIN_TAB_GROUPS} active="/finans/alacaklar" />
       <div className="grid g3" style={{ marginBottom: 14 }}>
         <Stat color="red" label="Toplam müşteri alacağı" value={tl(rec.total)} />
-        <Stat color="orange" label={`Ödeme sözü geçmiş · ${late.length} iş`} value={tl(sum(late))} />
-        <Stat color="green" label={`7 gün içinde ödeyecek · ${soon.length} iş`} value={tl(sum(soon))} />
+        <Stat color="orange" label={`Ödeme sözü geçmiş · ${late.length} servis`} value={tl(sum(late))} />
+        <Stat color="green" label={`7 gün içinde ödeyecek · ${soon.length} servis`} value={tl(sum(soon))} />
       </div>
 
-      <p className="small muted" style={{ marginBottom: 10 }}>Parayı kim alacağını seçmek ve faturası kesilmeyen işler için <Link href="/finans/bekleyenler">Bekleyenler</Link> sayfasına bakın.</p>
+      <p className="small muted" style={{ marginBottom: 10 }}>Parayı kim alacağını seçmek ve faturası kesilmeyen servisler için <Link href="/finans/bekleyenler">Bekleyenler</Link> sayfasına bakın.</p>
       <Card title="Müşteriler">
         {custs.length === 0 ? <Empty>Açık alacak yok.</Empty> : (
-          <Table head={["Müşteri", "Telefon", "Müşteri grubu", <span key="i" className="r">İş emri</span>, <span key="k" className="r">Kalan alacak</span>, "Ödeme sözü", ""]}>
+          <Table head={["Müşteri", "Telefon", "Müşteri grubu", <span key="i" className="r">Servis</span>, <span key="k" className="r">Kalan alacak</span>, "Ödeme sözü", ""]}>
             {custs.map((x) => (
               <tr key={x.c!.id}>
                 <td><Link href={`/musteriler/${x.c!.id}`}>{x.c!.name}</Link></td>
@@ -111,12 +111,12 @@ export default async function Alacaklar({ searchParams }: { searchParams: Promis
           </Table>
         </Card>
       ) : null}
-      <Card title="İş emirleri">
-        {rec.woRows.length === 0 ? <Empty>Kalanı olan iş yok.</Empty> : (
+      <Card title="Servisler">
+        {rec.woRows.length === 0 ? <Empty>Kalanı olan servis yok.</Empty> : (
           <Table head={["No", "Tarih", "Müşteri", "Telefon", "Müşteri grubu", <span key="t" className="r">İşlem tutarı</span>, <span key="a" className="r">Alınan</span>, <span key="k" className="r">Kalan</span>, "Ödeme sözü", "İşlem"]}>
             {rec.woRows.map((w) => (
               <tr key={w.id}>
-                <td><Link href={`/is-emirleri/${w.id}`}>{w.orderNo}</Link>{w.collectorId ? <div className="small muted">Tahsilatta: {techName.get(w.collectorId) ?? "teknisyen"}</div> : null}{w.invoiceStatus === "PENDING" ? <div className="small muted">Faturası kesilmedi</div> : null}</td>
+                <td><Link href={`/is-emirleri/${w.id}`}>{w.orderNo}</Link>{w.collectorId ? <div className="small muted">Tahsilatta: {techName.get(w.collectorId) ?? "personel"}</div> : null}{w.invoiceStatus === "PENDING" ? <div className="small muted">Faturası kesilmedi</div> : null}</td>
                 <td>{d(w.doneAt)}</td>
                 <td><Link href={`/musteriler/${w.customer.id}`}>{w.customer.name}</Link>{w.service ? <div className="small muted">{w.service.name}</div> : null}</td>
                 <td>{w.customer.phone ?? "—"}</td>

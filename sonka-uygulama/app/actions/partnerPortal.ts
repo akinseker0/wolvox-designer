@@ -76,8 +76,8 @@ export async function partnerCreateWorkOrder(fd: FormData) {
     await woEvent(tx, wo.id, me.id, EVENT.CREATED, [`Partner açtı: ${partner.name}`, description].filter(Boolean).join(" · "));
     return wo.id;
   }));
-  await audit(me, "CREATE", "WorkOrder", { entityId: id, customerId, label: `Partner iş emri (${partner.name})` });
-  return done("İş kaydedildi, firma teknisyen atayacak", `/ortak/isler/${id}`);
+  await audit(me, "CREATE", "WorkOrder", { entityId: id, customerId, label: `Partner servis (${partner.name})` });
+  return done("Servis kaydedildi, firma personel atayacak", `/ortak/isler/${id}`);
 }
 
 /** "Ödeme alındı": müşterinin kalan borcunu partner tahsil etti */
@@ -89,9 +89,9 @@ export async function partnerMarkCollected(fd: FormData) {
   await attempt(async () => {
     await db.$transaction(async (tx) => {
       const wo = await tx.workOrder.findFirst({ where: { id, partnerId: partner.id } });
-      if (!wo) throw new UserError("İş bulunamadı");
-      if (!["DONE", "COMPLETED"].includes(wo.status)) throw new UserError("Yalnız yapılmış işte ödeme alınır");
-      if (wo.partnerCollectedAt) throw new UserError("Bu işin ödemesi zaten alındı olarak işaretli");
+      if (!wo) throw new UserError("Servis bulunamadı");
+      if (!["DONE", "COMPLETED"].includes(wo.status)) throw new UserError("Yalnız yapılmış serviste ödeme alınır");
+      if (wo.partnerCollectedAt) throw new UserError("Bu servisin ödemesi zaten alındı olarak işaretli");
       const rem = await applyPartnerCollected(tx, { ...wo, partnerId: partner.id }, pm as PaymentMethod, me.id, `İşaretleyen: ${me.name}`);
       await audit(me, "UPDATE", "WorkOrder", { entityId: id, customerId: wo.customerId, label: `#${wo.orderNo} partner ödeme aldı (${rem.toFixed(2)} TL)` });
     });
@@ -146,6 +146,6 @@ export async function partnerBulkWorkOrders(fd: FormData) {
       created++;
     }
   }, { timeout: 120000 }));
-  await audit(me, "BULK_CREATE", "WorkOrder", { label: `Partner toplu iş (${partner.name})`, count: created });
-  return done(`${created} iş eklendi (${newCustomers} yeni müşteri), firma teknisyen atayacak`, "/ortak/isler");
+  await audit(me, "BULK_CREATE", "WorkOrder", { label: `Partner toplu servis (${partner.name})`, count: created });
+  return done(`${created} servis eklendi (${newCustomers} yeni müşteri), firma personel atayacak`, "/ortak/isler");
 }

@@ -296,7 +296,7 @@ export async function maintenanceCallResult(fd: FormData) {
     return null;
   });
   if (err) return err;
-  return done(result === "ALACAK" ? "İş emri açıldı ve kaydedildi" : "Kaydedildi", next ? "/santral/bakim-aramalari?ac=sira" : "/santral/bakim-aramalari");
+  return done(result === "ALACAK" ? "Servis açıldı ve kaydedildi" : "Kaydedildi", next ? "/santral/bakim-aramalari?ac=sira" : "/santral/bakim-aramalari");
 }
 
 // ───────── Memnuniyet aramaları ─────────

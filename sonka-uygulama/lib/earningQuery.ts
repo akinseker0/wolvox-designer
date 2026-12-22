@@ -3,7 +3,7 @@ import type { Prisma } from "@prisma/client";
 import { db } from "./db";
 import { monthBounds } from "./finance";
 
-export const EARNING_TYPE: Record<string, string> = { IS_EMRI: "İş emri", SATICI_PRIMI: "Satış (satıcı primi)", SATIS_PRIMI: "Satış primi", FIRMA_PAYI: "Firma payı" };
+export const EARNING_TYPE: Record<string, string> = { IS_EMRI: "Servis", SATICI_PRIMI: "Satış (satıcı primi)", SATIS_PRIMI: "Satış primi", FIRMA_PAYI: "Firma payı" };
 
 /** Hakediş listesi: ay + durum + personel (FIRMA_PAYI partner özetinde görünür) */
 export async function earningList(month: string, status: string | undefined, userId: string | undefined) {

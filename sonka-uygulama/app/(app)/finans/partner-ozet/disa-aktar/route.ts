@@ -12,6 +12,6 @@ export async function GET(req: Request) {
   const month = validMonth(q.get("ay"));
   const st = await partnerStatement(q.get("partner") ?? "", month);
   if (!st) return new Response("Partner bulunamadı", { status: 404 });
-  return sheetResponse(`partner-ozet-${month}.csv`, ["Tarih", "İş", "Müşteri", "İlçe", "Hizmet / işlemler", "Tutar", "Biz aldık", "Partner aldı", "Kalan", "Firma hakedişi"],
+  return sheetResponse(`partner-ozet-${month}.csv`, ["Tarih", "Servis", "Müşteri", "İlçe", "Hizmet / işlemler", "Tutar", "Biz aldık", "Partner aldı", "Kalan", "Firma hakedişi"],
     st.jobs.map((j) => [d(j.doneAt), j.orderNo, j.customer, j.district, j.what, f(j.total), f(j.us), f(j.them), f(j.remaining), f(j.share)]));
 }

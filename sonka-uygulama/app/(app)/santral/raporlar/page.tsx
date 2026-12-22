@@ -51,7 +51,7 @@ export default async function Raporlar({ searchParams }: { searchParams: Promise
   const back = returns.filter((r) => r.sec !== null).map((r) => r.sec!) .sort((a, b) => a - b);
   const median = back.length ? (back.length % 2 ? back[(back.length - 1) / 2] : (back[back.length / 2 - 1] + back[back.length / 2]) / 2) : 0;
 
-  // Personel performansı: görüştüğü müşterilerden kaçında 7 gün içinde iş emri ya da satış açıldı
+  // Personel performansı: görüştüğü müşterilerden kaçında 7 gün içinde servis ya da satış açıldı
   const talkedCust = talked.filter((c) => c.customerId && c.answeredByUserId);
   const custIds = [...new Set(talkedCust.map((c) => c.customerId!))];
   const [wos, sales] = custIds.length ? await Promise.all([
@@ -112,9 +112,9 @@ export default async function Raporlar({ searchParams }: { searchParams: Promise
             </Table>
           ) : <Empty>Bu aralıkta kaçan çağrı yok.</Empty>}
         </Card>
-        <Card title="Personel performansı" right={<span className="small muted">7 gün içinde iş emri ya da satış</span>}>
+        <Card title="Personel performansı" right={<span className="small muted">7 gün içinde servis ya da satış</span>}>
           {perf.length ? (
-            <Table head={["Personel", "Görüştüğü müşteri", "İşe / satışa dönen", "Dönüşüm", "Kaçan çağrıya dönüş", "Ort. dönüş"]}>
+            <Table head={["Personel", "Görüştüğü müşteri", "Servise / satışa dönen", "Dönüşüm", "Kaçan çağrıya dönüş", "Ort. dönüş"]}>
               {perf.map((x) => <tr key={x.u.id}><td>{x.u.name}</td><td>{x.custs}</td><td>{x.conv}</td><td>{pct(x.conv, x.custs)}</td><td>{x.rets}</td><td>{x.avg !== null ? human(x.avg) : "—"}</td></tr>)}
             </Table>
           ) : <Empty>Kayıt yok. Personel adları santralden "kim açtı" bilgisi gelince dolar.</Empty>}

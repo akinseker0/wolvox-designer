@@ -76,7 +76,7 @@ function readWarranty(fd: FormData): { warranty: boolean; warrantyMonths: number
   return { warranty: true, warrantyMonths: months };
 }
 
-/** Stok kartının üstündeki "Garantili ürün" formu */
+/** Ürün kartının üstündeki "Garantili ürün" formu */
 export async function saveProductWarranty(fd: FormData) {
   const me = await requirePerm("catalog.manage");
   const id = str(fd, "id");
@@ -277,7 +277,7 @@ export async function saveService(fd: FormData) {
   return done("Hizmet kaydedildi", "/urunler/hizmetler");
 }
 
-/** İş emrinde kullanılmış hizmet pasif yapılır (geçmiş korunur) */
+/** Serviste kullanılmış hizmet pasif yapılır (geçmiş korunur) */
 export async function deleteService(fd: FormData) {
   const me = await requirePerm("catalog.delete");
   const s = await db.service.findUnique({ where: { id: str(fd, "id") } });

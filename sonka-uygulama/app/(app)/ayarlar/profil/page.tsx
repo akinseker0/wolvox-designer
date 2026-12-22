@@ -23,7 +23,7 @@ export default async function ProfilPage() {
         </form>
       </Card>
       <Card title="Telefon bildirimleri">
-        <p className="small">Size iş atandığında bu cihaza bildirim gelir. Her telefon için ayrı açılır.</p>
+        <p className="small">Size servis atandığında bu cihaza bildirim gelir. Her telefon için ayrı açılır.</p>
         <PushToggle />
       </Card>
     </>

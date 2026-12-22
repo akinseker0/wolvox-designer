@@ -23,9 +23,9 @@ export default async function Kullanicilar({ searchParams }: { searchParams: Pro
   const passive = await db.user.count({ where: { isActive: false } });
   return (
     <>
-      <PageHead title="Kullanıcılar" sub="Teknisyen (saha personeli) açılınca kasası kendiliğinden oluşur.">
+      <PageHead title="Personel girişleri" sub="Personel (saha personeli) açılınca kasası kendiliğinden oluşur.">
         {passive ? <Link className="btn" href={sp.pasif ? "/ayarlar/kullanicilar" : "/ayarlar/kullanicilar?pasif=1"}>{sp.pasif ? "Yalnız aktifler" : `Pasifleri de göster (${passive})`}</Link> : null}
-        <Link className="btn primary" href="/ayarlar/kullanicilar/yeni">Kullanıcı ekle</Link>
+        <Link className="btn primary" href="/ayarlar/kullanicilar/yeni">Personel girişi ekle</Link>
       </PageHead>
       <Card>
         <Table head={["Ad", "E-posta", "Rol", "Şube", "Kasa / depo", "Durum", ""]} foot={`${users.length} kayıt`}>
@@ -60,7 +60,7 @@ export default async function Kullanicilar({ searchParams }: { searchParams: Pro
                       </form>
                     </details>
                   ) : null}
-                  {!self && !isSuper ? <form action={deleteUser}><input type="hidden" name="id" value={u.id} /><Submit className="sm danger" confirm={`${u.name} silinsin mi? İşi veya hareketi varsa silinmez, pasif yapılır.`}>Sil</Submit></form> : null}
+                  {!self && !isSuper ? <form action={deleteUser}><input type="hidden" name="id" value={u.id} /><Submit className="sm danger" confirm={`${u.name} silinsin mi? Servisi veya hareketi varsa silinmez, pasif yapılır.`}>Sil</Submit></form> : null}
                 </td>
               </tr>
             );

@@ -30,7 +30,7 @@ export default async function NumaraIleAra({ searchParams }: { searchParams: Pro
             {known ? (
               <div>
                 <p>Bu numara kayıtlı: <Link href={`/musteriler/${known.id}`}><b>{known.name}</b></Link>{sp.yeni ? " (yeni kaydedildi)" : null}</p>
-                {sp.yeni ? <div className="row" style={{ gap: 8, marginBottom: 8 }}><Link className="btn" href={`/musteriler/${known.id}`}>Müşteri kartı</Link>{can(u, "workorders.create") ? <Link className="btn" href={`/is-emirleri/yeni?customerId=${known.id}`}>İş emri aç</Link> : null}</div> : null}
+                {sp.yeni ? <div className="row" style={{ gap: 8, marginBottom: 8 }}><Link className="btn" href={`/musteriler/${known.id}`}>Müşteri kartı</Link>{can(u, "workorders.create") ? <Link className="btn" href={`/is-emirleri/yeni?customerId=${known.id}`}>Servis aç</Link> : null}</div> : null}
               </div>
             ) : (
               <div>

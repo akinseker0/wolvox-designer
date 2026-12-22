@@ -339,7 +339,7 @@ export async function saveCashbox(fd: FormData) {
     if (id) {
       const b = await tx.cashbox.findUnique({ where: { id } });
       if (!b) throw new UserError("Kasa bulunamadı");
-      if (b.type !== "CENTER") throw new UserError(FEATURES.partner ? "Teknisyen ve partner kasaları kendiliğinden açılır; yalnız adı değişir" : "Teknisyen kasaları kendiliğinden açılır; yalnız adı değişir");
+      if (b.type !== "CENTER") throw new UserError(FEATURES.partner ? "Personel ve partner kasaları kendiliğinden açılır; yalnız adı değişir" : "Personel kasaları kendiliğinden açılır; yalnız adı değişir");
     }
     if (data.isDefault) await tx.cashbox.updateMany({ where: { type: "CENTER", isDefault: true, ...(id ? { NOT: { id } } : {}) }, data: { isDefault: false } });
     if (!data.active && data.isDefault) throw new UserError("Ana kasa pasif yapılamaz");

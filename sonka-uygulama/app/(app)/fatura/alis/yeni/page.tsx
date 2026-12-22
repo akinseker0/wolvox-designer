@@ -58,7 +58,7 @@ export default async function YeniAlis({ searchParams }: { searchParams: Promise
     // [MÜŞTERİ proje deposu] projeden açılınca proje ve deposu seçili gelir
     const proj = sp.proje ? await db.project.findFirst({ where: { id: sp.proje, status: "DEVAM" }, select: { id: true } }) : null;
     if (c) init = { docType: tur, customerId: c.id, customerName: c.name, supplierInvoiceNo: "", issuedAt: isoDate(new Date()), dueDate: "", note: "", lines: [], projectId: proj?.id ?? null, warehouseId: proj ? warehouses.find((w) => w.projectId === proj.id)?.id ?? null : null };
-    else error = "Cari bulunamadı.";
+    else error = "Tedarikçi bulunamadı.";
   }
   // [MÜŞTERİ REVİZE 2026-12-17] tedarikçinin geçerli fiyat listesindeki ürünler o fiyat ve iskontoyla eklenir
   const sPrices = init && init.docType !== "MASRAF" ? await supplierPrices(init.customerId, refs.rates) : new Map();
@@ -73,7 +73,7 @@ export default async function YeniAlis({ searchParams }: { searchParams: Promise
       <FaturaNav active="/fatura/alis" />
       {error ? <div className="flash err">{error}</div> : null}
       {!init && !error ? (
-        <Card title="Cari">
+        <Card title="Tedarikçi">
           <p className="small muted">Faturayı kesen tedarikçiyi ya da masrafın carisini arayın. Kayıtlı değilse önce <Link href="/musteriler/yeni">yeni cari</Link> açın (türü Tedarikçi).</p>
           <CustomerPick path={pickPath} q={sp.mq} keep={keep} />
         </Card>

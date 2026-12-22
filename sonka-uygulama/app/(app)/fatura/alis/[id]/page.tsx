@@ -42,14 +42,14 @@ export default async function AlisDetay({ params }: { params: Promise<{ id: stri
     <>
       <PageHead title={`${PURCHASE_TYPES[t]} ${inv.docNo ?? "(taslak)"}`} sub={<>{inv.buyerName} · <span className={`badge ${INVOICE_BADGE[inv.status]}`}>{PURCHASE_STATUS[inv.status] ?? inv.status}</span></>}>
         {draft ? <Link className="btn" href={`/fatura/alis/yeni?id=${inv.id}`}>Düzenle</Link> : null}
-        {inv.customerId ? <Link className="btn" href={`/musteriler/${inv.customerId}/cari`}>Cari ekstre</Link> : null}
+        {inv.customerId ? <Link className="btn" href={`/musteriler/${inv.customerId}/cari`}>Hesap ekstresi</Link> : null}
         <Link className="btn" href="/fatura/alis">Listeye dön</Link>
       </PageHead>
       <div className="quote-view qv-side">
         <div>
           <Card title="Belge">
             <div className="grid g2 small">
-              <div>Cari: <b>{inv.customerId ? <Link href={`/musteriler/${inv.customerId}`}>{inv.buyerName}</Link> : inv.buyerName}</b></div>
+              <div>Tedarikçi: <b>{inv.customerId ? <Link href={`/musteriler/${inv.customerId}`}>{inv.buyerName}</Link> : inv.buyerName}</b></div>
               <div>Vergi / TC no: <b>{inv.buyerTaxNo ?? "—"}</b>{inv.buyerTaxOffice ? ` · ${inv.buyerTaxOffice}` : ""}</div>
               <div>Belge türü: <b>{PURCHASE_TYPES[t]}</b></div>
               <div>Belge no: <b>{inv.docNo ?? "işlenince verilir"}</b></div>

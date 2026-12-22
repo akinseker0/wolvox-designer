@@ -73,8 +73,8 @@ function CallCard({ c, perm, onClose }: { c: Live; perm: { canCustomer: boolean;
         <>
           <a href={`/musteriler/${cu.id}`}><b>{cu.name}</b></a>
           <div className="small">
-            {cu.lastWo ? <>Son iş: <a href={`/is-emirleri/${cu.lastWo.id}`}>#{cu.lastWo.orderNo}</a> {cu.lastWo.service ?? ""} · {cu.lastWo.status} · {day(cu.lastWo.at)}<br /></> : <>Daha önce iş açılmamış<br /></>}
-            Açık iş emri: <b>{cu.openCount}</b> · Borç: <b className={cu.debt > 0 ? "neg" : undefined}>{tl(cu.debt)}</b>
+            {cu.lastWo ? <>Son servis: <a href={`/is-emirleri/${cu.lastWo.id}`}>#{cu.lastWo.orderNo}</a> {cu.lastWo.service ?? ""} · {cu.lastWo.status} · {day(cu.lastWo.at)}<br /></> : <>Daha önce servis açılmamış<br /></>}
+            Açık servis: <b>{cu.openCount}</b> · Borç: <b className={cu.debt > 0 ? "neg" : undefined}>{tl(cu.debt)}</b>
           </div>
           {cu.cardNote ? <div className="small live-call-note">Kart notu: {cu.cardNote}</div> : null}
           {cu.lastNote ? <div className="small muted live-call-note">Son not: {cu.lastNote}</div> : null}
@@ -85,7 +85,7 @@ function CallCard({ c, perm, onClose }: { c: Live; perm: { canCustomer: boolean;
       {c.topic || c.note ? <div className="small">Not: {c.topic ? TOPICS.find((t) => t[0] === c.topic)?.[1] : ""}{c.topic && c.note ? " · " : ""}{c.note}</div> : null}
       {msg ? <div className={`small ${msg.error ? "neg" : "pos"}`}>{msg.error ?? msg.ok}</div> : null}
       <div className="actions" style={{ marginTop: 4 }}>
-        {cu && perm.canWo ? <a className="btn sm primary" href={`/is-emirleri/yeni?customerId=${cu.id}`}>Yeni iş emri</a> : null}
+        {cu && perm.canWo ? <a className="btn sm primary" href={`/is-emirleri/yeni?customerId=${cu.id}`}>Servis aç</a> : null}
         {!cu && !c.owners.length && perm.canCustomer ? <button className="sm" onClick={() => setMode(mode === "customer" ? "" : "customer")}>Yeni müşteri olarak kaydet</button> : null}
         <button className="sm" onClick={() => setMode(mode === "note" ? "" : "note")}>Konu / not yaz</button>
         <a className="btn sm" href={`/santral/aramalar/${c.id}`}>Arama</a>

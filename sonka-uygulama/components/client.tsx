@@ -338,7 +338,7 @@ export function PasswordInput(props: Omit<React.InputHTMLAttributes<HTMLInputEle
   );
 }
 
-/** İş emri listesinin adresini (süzgeçleriyle) hatırlar; detaydaki "İş emirleri" düğmesi oraya döner. */
+/** Servis listesinin adresini (süzgeçleriyle) hatırlar; detaydaki "Servisler" düğmesi oraya döner. */
 export function RememberWoList() {
   useEffect(() => { try { sessionStorage.setItem("sonka_wo_list", location.pathname + location.search); } catch {} }, []);
   return null;

@@ -1,4 +1,4 @@
-// Genel arama (00-genel.md "Genel arama"): müşteri + iş emri + sayfalar. /ara sayfası ve Ctrl K penceresi ortak kullanır.
+// Genel arama (00-genel.md "Genel arama"): müşteri + servis + sayfalar. /ara sayfası ve Ctrl K penceresi ortak kullanır.
 import type { Prisma } from "@prisma/client";
 import { db } from "./db";
 import { can, type CurrentUser } from "./auth";

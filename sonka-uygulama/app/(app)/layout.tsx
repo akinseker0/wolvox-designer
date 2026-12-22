@@ -48,7 +48,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const menu = applyMenuLayout(menuFor((p) => can(u, ...p), layout), layout);
   const quick: PaletteItem[] = [
     ...(can(u, "customers.edit") ? [{ href: "/musteriler/yeni", label: "Yeni müşteri" }] : []),
-    ...(can(u, "workorders.create") ? [{ href: "/is-emirleri/yeni", label: "İş emri oluştur" }] : []),
+    ...(can(u, "workorders.create") ? [{ href: "/is-emirleri/yeni", label: "Servis oluştur" }] : []),
     ...(can(u, "tasks.own", "tasks.all") ? [{ href: "/gorevler", label: "Görevler ve hatırlatmalar" }] : []),
     ...(can(u, "quotes.manage") ? [{ href: "/teklifler/yeni", label: "Yeni teklif" }] : []),
     ...(can(u, "sales.pos") ? [{ href: "/satis/yeni", label: "Yeni satış" }] : []),
@@ -79,7 +79,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <MenuToggle><PanelLeft size={18} /></MenuToggle>
           <form className="app-search" action="/ara" method="get">
             <Search size={15} className="si" />
-            <input id="genel-arama" name="q" placeholder="Müşteri, iş emri veya işlem ara..." minLength={2} />
+            <input id="genel-arama" name="q" placeholder="Müşteri, servis veya işlem ara..." minLength={2} />
             <kbd>Ctrl K</kbd>
           </form>
           <GuideLink />

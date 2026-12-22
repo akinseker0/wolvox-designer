@@ -48,7 +48,7 @@ type Imp = { key: string; name?: string; code?: string; barcode?: string; quanti
 export type ProdKey = { n: string; c: string | null; b: string | null };
 const num = (s: string | undefined) => trNum(s);
 
-/** "Excel ile yükle": .xlsx ya da CSV (Stok adı/kodu/barkod; Miktar; Depo; Açıklama; Satış fiyatı) */
+/** "Excel ile yükle": .xlsx ya da CSV (Ürün adı/kodu/barkod; Miktar; Depo; Açıklama; Satış fiyatı) */
 export function BulkImport({ warehouses, owners, mainId, keys }: { warehouses: Opt[]; owners: Opt[]; mainId?: string; keys: ProdKey[] }) {
   const [rows, setRows] = useState<Imp[]>([]);
   const [mode, setMode] = useState("IN");
@@ -91,11 +91,11 @@ export function BulkImport({ warehouses, owners, mainId, keys }: { warehouses: O
         <label className="f">Nasıl işlensin?<select name="mode" value={mode} onChange={(e) => setMode(e.target.value)}><option value="IN">Stok girişi (miktarı ekle)</option><option value="COUNT">Sayım (depodaki miktarı bu sayıya eşitle)</option></select></label>
         <label className="f">Depo (dosyada yoksa)<select name="warehouseId" defaultValue={mainId}>{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select></label>
         {owners.length > 1 ? <label className="f">Stok sahibi (dosyada Sahibi sütunu yoksa)<select name="owner" defaultValue="FIRMA">{owners.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></label> : <input type="hidden" name="owner" value="FIRMA" />}
-        <label className="small"><input type="checkbox" name="createMissing" checked={createMissing} onChange={(e) => setCreateMissing(e.target.checked)} /> Eşleşmeyenleri yeni stok kartı aç (birimi Adet)</label>
+        <label className="small"><input type="checkbox" name="createMissing" checked={createMissing} onChange={(e) => setCreateMissing(e.target.checked)} /> Eşleşmeyenleri yeni ürün kartı aç (birimi Adet)</label>
       </div>
       {rows.length ? (
         <>
-          <p className="small" style={{ margin: "8px 0 0" }}>{rows.length - nNew} satır mevcut stok kartıyla eşleşti{nNew ? `, ${nNew} satır eşleşmedi: ${createMissing ? "bunlar için yeni stok kartı açılacak" : "bunlar atlanacak"}` : ""}.</p>
+          <p className="small" style={{ margin: "8px 0 0" }}>{rows.length - nNew} satır mevcut ürün kartıyla eşleşti{nNew ? `, ${nNew} satır eşleşmedi: ${createMissing ? "bunlar için yeni ürün kartı açılacak" : "bunlar atlanacak"}` : ""}.</p>
           <div style={{ maxHeight: 320, overflow: "auto", margin: "10px 0" }}>
             <table className="t"><thead><tr><th>Durum</th><th>Stok</th><th>Miktar</th><th>Depo</th><th>Açıklama</th><th>Satış fiyatı</th>{owners.length > 1 ? <th>Sahibi</th> : null}</tr></thead>
               <tbody>{rows.slice(0, 300).map((r, i) => <tr key={i}><td>{states[i] ? <span className="badge b-ok">Eşleşti</span> : createMissing ? <span className="badge b-warn">Yeni kart</span> : <span className="badge b-bad">Atlanacak</span>}</td><td>{r.name && r.name !== r.key ? `${r.key} · ${r.name}` : r.key}</td><td>{r.quantity}</td><td>{r.warehouse ?? "—"}</td><td>{r.note ?? ""}</td><td>{r.price ?? ""}</td>{owners.length > 1 ? <td>{r.owner ?? "—"}</td> : null}</tr>)}</tbody>
@@ -104,7 +104,7 @@ export function BulkImport({ warehouses, owners, mainId, keys }: { warehouses: O
           <input type="hidden" name="rows" value={JSON.stringify(rows)} />
           <Submit className="primary">{mode === "COUNT" ? "Sayımı işle" : "Stok girişini kaydet"} ({rows.length})</Submit>
         </>
-      ) : <p className="small muted">Zorunlu sütunlar: Stok adı (ya da Stok kodu / Barkod) ve Miktar. İsteğe bağlı: Depo, Açıklama, Satış fiyatı{owners.length > 1 ? <>, Sahibi (Stok durumu Excel çıktısındaki gibi &quot;Firma malı&quot; ya da partner adı)</> : null}. Excel (.xlsx) ya da CSV dosyası yükleyebilirsiniz.</p>}
+      ) : <p className="small muted">Zorunlu sütunlar: Ürün adı (ya da Stok kodu / Barkod) ve Miktar. İsteğe bağlı: Depo, Açıklama, Satış fiyatı{owners.length > 1 ? <>, Sahibi (Stok durumu Excel çıktısındaki gibi &quot;Firma malı&quot; ya da partner adı)</> : null}. Excel (.xlsx) ya da CSV dosyası yükleyebilirsiniz.</p>}
     </form>
   );
 }

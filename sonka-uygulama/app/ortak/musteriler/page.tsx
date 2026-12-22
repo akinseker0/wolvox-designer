@@ -37,8 +37,8 @@ export default async function OrtakMusteriler({ searchParams }: { searchParams: 
       ) : null}
       <Card title={`${rows.length}${rows.length === 300 ? "+" : ""} müşteri`} right={<form className="inline" action="/ortak/musteriler"><input name="q" defaultValue={q} placeholder="Ad ya da telefon" /><button>Ara</button></form>}>
         {rows.length ? (
-          <Table head={["No", "Müşteri", "Telefon", "Adres", "İş", ""]}>
-            {rows.map((c) => <tr key={c.id}><td>{c.customerNo}</td><td>{c.name}</td><td>{c.phone ?? ""}</td><td>{addressLine(c.addresses[0])}</td><td>{c._count.workOrders}</td><td><Link className="btn sm" href={`/ortak/isler/yeni?customerId=${c.id}`}>Yeni iş</Link></td></tr>)}
+          <Table head={["No", "Müşteri", "Telefon", "Adres", "Servis", ""]}>
+            {rows.map((c) => <tr key={c.id}><td>{c.customerNo}</td><td>{c.name}</td><td>{c.phone ?? ""}</td><td>{addressLine(c.addresses[0])}</td><td>{c._count.workOrders}</td><td><Link className="btn sm" href={`/ortak/isler/yeni?customerId=${c.id}`}>Yeni servis</Link></td></tr>)}
           </Table>
         ) : <Empty>Müşteri bulunamadı.</Empty>}
       </Card>

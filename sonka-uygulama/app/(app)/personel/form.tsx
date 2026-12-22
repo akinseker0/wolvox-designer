@@ -18,7 +18,7 @@ export function EmployeeForm({ e, users, branches, money = false }: { e?: E; mon
       <label className="f">Ad<input name="firstName" required maxLength={60} defaultValue={e?.firstName} /></label>
       <label className="f">Soyad<input name="lastName" required maxLength={60} defaultValue={e?.lastName} /></label>
       <label className="f">Sicil no<input name="code" maxLength={30} defaultValue={e?.code ?? ""} /></label>
-      <label className="f">Görev / unvan<input name="title" maxLength={80} defaultValue={e?.title ?? ""} placeholder="Örn. Servis teknisyeni" /></label>
+      <label className="f">Görev / unvan<input name="title" maxLength={80} defaultValue={e?.title ?? ""} placeholder="Örn. Servis personeli" /></label>
       {branches.length > 1 ? <label className="f">Şube<select name="branchId" defaultValue={e?.branchId ?? ""}><option value="">—</option>{branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label> : null}
       <label className="f">Giriş hesabı<select name="userId" defaultValue={e?.userId ?? ""}><option value="">Girişi yok</option>{users.map((u) => <option key={u.id} value={u.id}>{u.name} ({u.email})</option>)}</select></label>
       <label className="f">Cep telefonu<input name="mobile" type="tel" defaultValue={e?.mobile ?? ""} /></label>

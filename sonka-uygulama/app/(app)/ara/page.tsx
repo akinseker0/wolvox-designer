@@ -4,7 +4,7 @@ import { d, showPhone } from "@/lib/format";
 import { searchAll } from "@/lib/search";
 import { PageHead, Card, WoBadge, Empty } from "@/components/ui";
 
-// Detaylı arama (00-genel-iskelet.md): müşteri + iş emri, en çok 12'şer; teknisyen yalnız kendi işlerinde arar.
+// Detaylı arama (00-genel-iskelet.md): müşteri + servis, en çok 12'şer; teknisyen yalnız kendi işlerinde arar.
 export default async function AraPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const u = await requireUser();
   const q = ((await searchParams).q ?? "").trim();
@@ -24,7 +24,7 @@ export default async function AraPage({ searchParams }: { searchParams: Promise<
             </div>
           ))}
         </Card>
-        <Card title="İş emirleri">
+        <Card title="Servisler">
           {wos.length === 0 ? <Empty>Kayıt bulunamadı.</Empty> : wos.map((w) => (
             <div key={w.id} style={{ padding: "6px 0", borderBottom: "1px solid var(--line)" }}>
               <Link href={`/is-emirleri/${w.id}`}><b>#{w.orderNo}</b></Link> {w.customer.name} · {w.service.name} · {d(w.createdAt)} <WoBadge status={w.status} />

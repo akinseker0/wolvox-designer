@@ -15,9 +15,9 @@ export type QItem = {
 export type SentItem = { clientId: string; kind: string; label: string; summary: string; at: string; path?: string; entityId?: string };
 
 export const KIND_LABEL: Record<string, string> = {
-  customer: "Yeni müşteri", customerNote: "Müşteri notu", workOrder: "Yeni iş emri", sale: "Satış",
-  cariTahsilat: "Tahsilat", woCollect: "İş tahsilatı", stock: "Stok hareketi", task: "Görev",
-  woFinish: "İş bitirme", taskDone: "Görev tamamlama", taskCall: "Görev görüşmesi", woPhoto: "İş emri fotoğrafı", woDone: "İş bitirme",
+  customer: "Yeni müşteri", customerNote: "Müşteri notu", workOrder: "Servis aç", sale: "Satış",
+  cariTahsilat: "Tahsilat", woCollect: "Servis tahsilatı", stock: "Stok hareketi", task: "Görev",
+  woFinish: "Servis bitirme", taskDone: "Görev tamamlama", taskCall: "Görev görüşmesi", woPhoto: "Servis fotoğrafı", woDone: "Servis bitirme",
 };
 
 const DB = "sonka-cevrimdisi", Q = "kuyruk", D = "veri";

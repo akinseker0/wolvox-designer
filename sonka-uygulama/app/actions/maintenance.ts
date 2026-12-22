@@ -98,7 +98,7 @@ export async function closeReminder(fd: FormData) {
   return done("Hatırlatma kapatıldı");
 }
 
-/** "Müşteri alacak · iş emrine dönüştür": iş Merkez'e düşer, hatırlatma "İş emrine dönüştü" */
+/** "Müşteri alacak · servise dönüştür": iş Merkez'e düşer, hatırlatma "Servise dönüştü" */
 export async function convertReminder(fd: FormData) {
   const me = await requirePerm("maintenance.manage");
   const serviceId = str(fd, "serviceId");
@@ -122,8 +122,8 @@ export async function convertReminder(fd: FormData) {
     });
   });
   if (typeof id !== "string") return id;
-  await audit(me, "CREATE", "WorkOrder", { entityId: id, label: "Periyodik bakımdan iş emri" });
-  return done("İş emri oluşturuldu ve merkeze düştü", `/is-emirleri/${id}`);
+  await audit(me, "CREATE", "WorkOrder", { entityId: id, label: "Periyodik bakımdan servis" });
+  return done("Servis oluşturuldu ve merkeze düştü", `/is-emirleri/${id}`);
 }
 
 /** Toplu bakım SMS'i: sayfadaki süzgeçle aynı liste (süzgeçsizken 30 gün içindekiler); numara başına bir SMS. */

@@ -58,7 +58,7 @@ export function TrackingView({ techs, now: nowIso }: { techs: TrackTech[]; now: 
       for (const j of t.jobs) {
         if (j.lat == null || j.lng == null) continue;
         l.circleMarker([j.lat, j.lng], { radius: 7, color: "#fff", weight: 2, fillColor: j.done ? C.done : C.todo, fillOpacity: 1 })
-          .bindPopup(`<b>#${j.orderNo}</b> ${esc(j.customer)}<br>${j.done ? "Yapıldı" : "Bekliyor"}<br><a href="/is-emirleri/${j.id}">İş emrini aç</a>`).addTo(g);
+          .bindPopup(`<b>#${j.orderNo}</b> ${esc(j.customer)}<br>${j.done ? "Bitti" : "Bekliyor"}<br><a href="/is-emirleri/${j.id}">Servisi aç</a>`).addTo(g);
         pts.push([j.lat, j.lng]);
       }
     }
@@ -93,7 +93,7 @@ export function TrackingView({ techs, now: nowIso }: { techs: TrackTech[]; now: 
               <span className="dot" style={{ background: f === "none" ? "transparent" : C[f], borderColor: f === "none" ? C.old : C[f] }} />
               <span>
                 <b>{t.name}</b>
-                <span className="small">{t.last ? `Son konum ${ago(t.last.at, now)}` : "Henüz konum gelmedi"} · Bugün {t.doneCount}/{t.jobs.length} iş</span>
+                <span className="small">{t.last ? `Son konum ${ago(t.last.at, now)}` : "Henüz konum gelmedi"} · Bugün {t.doneCount}/{t.jobs.length} servis</span>
               </span>
             </button>
           );
@@ -101,7 +101,7 @@ export function TrackingView({ techs, now: nowIso }: { techs: TrackTech[]; now: 
       </aside>
       <section className="card track-map">
         <div className="row-between small">
-          <span>{withLoc}/{techs.length} teknisyenin konumu var</span>
+          <span>{withLoc}/{techs.length} personelin konumu var</span>
           <span className="legend">
             <span><i style={{ background: C.live }} /> Canlı (son 10 dk)</span>
             <span><i style={{ background: C.hour }} /> Son 1 saat</span>
@@ -116,11 +116,11 @@ export function TrackingView({ techs, now: nowIso }: { techs: TrackTech[]; now: 
             <span className="small"><i className="sw" style={{ background: C.route }} /> Bugünkü güzergâh · <i className="sw r" style={{ background: C.todo }} /> Bekleyen · <i className="sw r" style={{ background: C.done }} /> Yapılan</span>
             {st.jobs.length ? (
               <span className="small">{st.jobs.map((j, i) => <span key={j.id}>{i ? ", " : ""}<Link href={`/is-emirleri/${j.id}`}>#{j.orderNo}</Link>{j.done ? " ✓" : ""}{j.lat == null ? " (konumsuz)" : ""}</span>)}</span>
-            ) : <span className="small muted">Bugün işi yok</span>}
+            ) : <span className="small muted">Bugün servisi yok</span>}
           </div>
         ) : null}
         <div ref={box} className="track-canvas" />
-        <p className="small muted">Konum, teknisyenin uygulaması açıkken dakikada bir (hareket hâlindeyken daha sık) gelir. Uygulama kapalı veya telefon kilitliyse gönderilmez; son bilinen yer ve saati gösterilir.</p>
+        <p className="small muted">Konum, personelin uygulaması açıkken dakikada bir (hareket hâlindeyken daha sık) gelir. Uygulama kapalı veya telefon kilitliyse gönderilmez; son bilinen yer ve saati gösterilir.</p>
       </section>
     </div>
   );

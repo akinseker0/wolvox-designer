@@ -36,11 +36,11 @@ export default async function Gelen({ searchParams }: { searchParams: Promise<Re
   const live = tc.mode === "AKTIF";
   return (
     <>
-      <PageHead title="Gelen e-Faturalar" sub={`Firmanıza ${live ? PROVIDER_LABEL[tc.provider] : "entegratör"} üzerinden gelen e-Faturalar.`}>
+      <PageHead title="e-Fatura ile gelen alış faturaları" sub={`Firmanıza ${live ? PROVIDER_LABEL[tc.provider] : "entegratör"} üzerinden gelen e-Faturalar.`}>
         {live && can(me, "invoice.issue", "purchase.manage") ? (
           <form action={fetchIncoming} className="inline"><input type="hidden" name="bas" value={bas} /><input type="hidden" name="bit" value={bit} /><Submit>{PROVIDER_FROM[tc.provider]} yenile</Submit></form>
         ) : null}
-        <Link className="btn" href="/fatura/satislar">Kesilen faturalar</Link>
+        <Link className="btn" href="/fatura/satislar">Satış faturaları</Link>
       </PageHead>
       <FaturaNav active="/fatura/gelen" />
       <Card>
@@ -81,7 +81,7 @@ export default async function Gelen({ searchParams }: { searchParams: Promise<Re
           </Table>
         )}
       </Card>
-      {!live ? <Stub>Gelen faturalar, e-Fatura / e-Arşiv ayarında &quot;Entegratöre gönder&quot; seçiliyken entegratörden tarih aralığıyla çekilir.</Stub> : null}
+      {!live ? <Stub>e-Fatura ile gelenler, e-Fatura / e-Arşiv ayarında &quot;Entegratöre gönder&quot; seçiliyken entegratörden tarih aralığıyla çekilir.</Stub> : null}
     </>
   );
 }

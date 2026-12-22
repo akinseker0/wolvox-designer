@@ -55,7 +55,7 @@ export function PurchaseForm({ action, init, products, warehouses, changeHref, r
         <div className="page-head" style={{ marginBottom: 8 }}><div className="grow"><h2 style={{ margin: 0 }}>Belge bilgileri</h2></div></div>
         <div className="form-grid">
           <label className="f">Belge türü<select name="docType" value={docType} onChange={(e) => setDocType(e.target.value)}>{TYPES.map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
-          <label className="f">Cari<span className="inline" style={{ fontWeight: 400 }}><b>{init.customerName}</b><a className="btn sm" href={changeHref}>Değiştir</a></span></label>
+          <label className="f">Tedarikçi<span className="inline" style={{ fontWeight: 400 }}><b>{init.customerName}</b><a className="btn sm" href={changeHref}>Değiştir</a></span></label>
           <label className="f">Belge tarihi *<input type="date" name="issuedAt" defaultValue={init.issuedAt} required /></label>
           <label className="f">{masraf ? "Fatura no" : "Tedarikçinin fatura no"}<input name="supplierInvoiceNo" defaultValue={init.supplierInvoiceNo} placeholder="Kağıt ya da e-Fatura üzerindeki no" /></label>
           <label className="f">Vade tarihi (ilk taksit)<input type="date" name="dueDate" defaultValue={init.dueDate} /></label>
@@ -72,7 +72,7 @@ export function PurchaseForm({ action, init, products, warehouses, changeHref, r
           {!masraf ? (
             <label className="f">{docType === "ALIS_IADE" ? "Stoktaki ürünler bu depodan çıkar" : "Stoktaki ürünler bu depoya girer"}<select name="warehouseId" value={wh} onChange={(e) => setWh(e.target.value)}>{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select></label>
           ) : null}
-          <label className="f wide">Açıklama<input name="note" defaultValue={init.note} placeholder="Cari ekstrede de görünür" /></label>
+          <label className="f wide">Açıklama<input name="note" defaultValue={init.note} placeholder="Hesap ekstresinde de görünür" /></label>
           {masraf ? <p className="small muted wide">Masraf faturası stoğa dokunmaz; tutar carinin hesabına alacak yazılır.</p> : !hasProduct ? <p className="small muted wide">Faturada stoklu ürün yoksa depo kullanılmaz.</p> : null}
         </div>
       </section>

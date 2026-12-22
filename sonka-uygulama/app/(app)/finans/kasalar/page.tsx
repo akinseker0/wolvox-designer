@@ -83,7 +83,7 @@ export default async function Kasalar({ searchParams }: { searchParams: Promise<
         )}
       </Card>
       {FEATURES.partner ? <Card title="Partner kasaları">
-        <p className="small muted">Partner işinde tüm ödeme türleri partnere yazılır.</p>
+        <p className="small muted">Partner servisinde tüm ödeme türleri partnere yazılır.</p>
         {boxes.filter((b) => b.type === "PARTNER").length === 0 ? <div className="small">Partner kasası yok.</div> : (
           <div className="cards">
             {boxes.filter((b) => b.type === "PARTNER").map((b) => (
@@ -96,7 +96,7 @@ export default async function Kasalar({ searchParams }: { searchParams: Promise<
           </div>
         )}
       </Card> : null}
-      <Card title="Teknisyen kasaları">
+      <Card title="Personel kasaları">
         <p className="small muted">Yalnızca müşteriden alınan nakit.</p>
         <div className="cards">
           {boxes.filter((b) => b.type === "TECHNICIAN").map((b) => (
@@ -108,8 +108,8 @@ export default async function Kasalar({ searchParams }: { searchParams: Promise<
       </Card>
       <Card title="Kurallar">
         <ul className="small">
-          <li>İş yerinde alınan nakit teknisyenin{FEATURES.partner ? " (partner işinde partnerin)" : ""} nakit kasasına düşer.</li>
-          <li>Kart ve havale {FEATURES.partner ? "firma işinde seçilen banka hesabına, partner işinde partner kasasına yazılır." : "seçilen banka hesabına yazılır."}</li>
+          <li>İş yerinde alınan nakit personelin{FEATURES.partner ? " (partner servisinde partnerin)" : ""} nakit kasasına düşer.</li>
+          <li>Kart ve havale {FEATURES.partner ? "firma servisinde seçilen banka hesabına, partner servisinde partner kasasına yazılır." : "seçilen banka hesabına yazılır."}</li>
           <li>Açık hesap para değil alacaktır; kasa bakiyesine katılmaz.</li>
         </ul>
       </Card>

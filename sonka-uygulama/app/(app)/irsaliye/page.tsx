@@ -129,7 +129,7 @@ export default async function Irsaliyeler({ searchParams }: { searchParams: Prom
         {!ws.length ? <Empty>Bu görünümde irsaliye yok.</Empty> : (
           <form action="/irsaliye/faturala">
             {view === "faturasiz" ? <p className="small muted">Aynı türden ve aynı carinin irsaliyelerini işaretleyip tek faturaya aktarabilirsiniz. <button className="btn sm primary">Seçilenlerden fatura</button></p> : null}
-            <Table head={[view === "faturasiz" ? "" : null, "İrsaliye no", "Tarih", "Tür", "Cari / depo", "Durum", "Fatura", ""].filter((x) => x !== null) as string[]}>
+            <Table head={[view === "faturasiz" ? "" : null, "İrsaliye no", "Tarih", "Tür", "Müşteri / tedarikçi / depo", "Durum", "Fatura", ""].filter((x) => x !== null) as string[]}>
               {ws.map((w) => {
                 const st = waybillInvoiceState(w);
                 return (

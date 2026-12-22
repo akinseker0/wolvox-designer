@@ -13,7 +13,7 @@ import { getSetting } from "./settings";
 import { FEATURES } from "./features";
 import { MAX_PHOTOS } from "./finishWork";
 
-/** Telefona kaydedilen iş emri (internetsiz iş emirleri listesi ve detayı). */
+/** Telefona kaydedilen servis (internetsiz servisler listesi ve detayı). */
 export type OfflineJob = {
   id: string; orderNo: number; status: string; customerId: string; customer: string; phone: string | null; address: string; lat: number | null; lng: number | null;
   service: string; items: string[]; description: string | null; due: number; saleDue: number; saleNo: number | null; target: string | null; photos: number; partnerJob: boolean; scheduledAt: string | null;
@@ -23,7 +23,7 @@ export type OfflineJob = {
 
 const MAX_JOBS = 1500;
 
-/** Açık iş emirleri: herkesi gören için tümü (en çok 1500), teknisyen için kendine atanmış açık işler. */
+/** Açık servisler: herkesi gören için tümü (en çok 1500), teknisyen için kendine atanmış açık işler. */
 async function offlineJobs(me: CurrentUser, all: boolean): Promise<OfflineJob[]> {
   const wos = await db.workOrder.findMany({
     where: all ? { status: { in: OPEN } } : { technicianId: me.id, status: { in: ["ASSIGNED", "POSTPONED"] } },

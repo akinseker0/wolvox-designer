@@ -24,7 +24,7 @@ export default async function Taslaklar() {
         {!rows.length ? <Empty>Taslak yok.</Empty> : (
           <Table head={["Alıcı", "Bağlı kayıt", "Tutar", "Hazırlayan", "Son değişiklik", ""]}>
             {rows.map((r) => {
-              const refs = [...r.workOrderIds.map((id) => wos.find((w) => w.id === id)).filter(Boolean).map((w) => <Link key={w!.id} href={`/is-emirleri/${w!.id}`}>İş #{w!.orderNo}</Link>),
+              const refs = [...r.workOrderIds.map((id) => wos.find((w) => w.id === id)).filter(Boolean).map((w) => <Link key={w!.id} href={`/is-emirleri/${w!.id}`}>Servis #{w!.orderNo}</Link>),
                 ...[...new Set(asLines(r.lines).map((l) => l.source ?? ""))].filter((s) => s.startsWith("SALE:")).map((s) => sales.find((x) => x.id === s.slice(5))).filter(Boolean).map((s) => <Link key={s!.id} href={`/satis/${s!.id}`}>Satış #{s!.saleNo}</Link>)];
               return (
                 <tr key={r.id}>

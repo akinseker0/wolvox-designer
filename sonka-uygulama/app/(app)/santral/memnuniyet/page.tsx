@@ -11,7 +11,7 @@ import { PbxNav } from "../nav";
 
 type SP = { sekme?: string; ac?: string };
 
-/** İşi biten (Yapıldı / Tamamlanan) firma müşterileri işin ertesi günü listeye düşer. Kopyada son 14 günün işleri. */
+/** İşi biten (Bitti / Kapandı) firma müşterileri işin ertesi günü listeye düşer. Kopyada son 14 günün işleri. */
 async function ensureTasks(today: Date) {
   const wos = await db.workOrder.findMany({
     where: { status: { in: ["DONE", "COMPLETED"] }, doneAt: { gte: addDays(today, -14), lt: today }, partnerId: null, customer: { partnerId: null, deletedAt: null } },
@@ -46,7 +46,7 @@ export default async function Memnuniyet({ searchParams }: { searchParams: Promi
   const cc = current ? cust(current.customerId) : null;
   return (
     <>
-      <PageHead title="Memnuniyet aramaları" sub="İşi tamamlanan müşteriler iş bittikten sonraki gün listeye düşer (partner müşterileri hariç). Ulaşılamayan ertesi gün döner, 3. denemede kapanır.">
+      <PageHead title="Memnuniyet aramaları" sub="Servisi tamamlanan müşteriler servis bittikten sonraki gün listeye düşer (partner müşterileri hariç). Ulaşılamayan ertesi gün döner, 3. denemede kapanır.">
         {groups.BUGUN.length ? <Link className="btn primary" href="/santral/memnuniyet?ac=sira">Sıradakini ara</Link> : null}
       </PageHead>
       <PbxNav active="/santral/memnuniyet" />
@@ -55,7 +55,7 @@ export default async function Memnuniyet({ searchParams }: { searchParams: Promi
       </div>
       {current && cc ? (
         <Card title={cc.name} right={<Link href={`/musteriler/${cc.id}`}>Müşteri kartı</Link>}>
-          <p className="small">{showPhone(cc.phone)}{wo(current.workOrderId) ? <> · İş <Link href={`/is-emirleri/${current.workOrderId}`}>{wo(current.workOrderId)!.orderNo}</Link> {wo(current.workOrderId)!.service.name} ({d(wo(current.workOrderId)!.doneAt)})</> : null} · Deneme {current.attempts}</p>
+          <p className="small">{showPhone(cc.phone)}{wo(current.workOrderId) ? <> · Servis <Link href={`/is-emirleri/${current.workOrderId}`}>{wo(current.workOrderId)!.orderNo}</Link> {wo(current.workOrderId)!.service.name} ({d(wo(current.workOrderId)!.doneAt)})</> : null} · Deneme {current.attempts}</p>
           {cc.phone ? (active ? <form action={clickToCall}><input type="hidden" name="number" value={cc.phone} /><input type="hidden" name="customerId" value={cc.id} /><Submit>Santralden ara</Submit></form> : <a className="btn" href={`tel:0${cc.phone}`}>Telefondan ara</a>) : <p className="small muted">Müşterinin telefonu yok.</p>}
           <form action={satisfactionCallResult} className="form-grid" style={{ marginTop: 10 }}>
             <input type="hidden" name="id" value={current.id} /><input type="hidden" name="next" value="1" />
@@ -64,12 +64,12 @@ export default async function Memnuniyet({ searchParams }: { searchParams: Promi
             <F label="Not (Sorun var'da “Sorun ne?” zorunlu)" wide><textarea name="note" rows={2} /></F>
             <div className="wide"><Submit className="primary">Kaydet</Submit></div>
           </form>
-          <p className="small muted">Sorun var: not müşteri kartına eklenir; gerekirse <Link href={`/is-emirleri/yeni?customerId=${cc.id}`}>yeni iş emri açın</Link>.</p>
+          <p className="small muted">Sorun var: not müşteri kartına eklenir; gerekirse <Link href={`/is-emirleri/yeni?customerId=${cc.id}`}>yeni servis açın</Link>.</p>
         </Card>
       ) : null}
       <Card>
         {list.length === 0 ? <Empty>{sekme === "BUGUN" ? "Bugün aranacak kimse kalmadı." : "Kayıt yok."}</Empty> : (
-          <Table head={["Aranacak", "Müşteri", "Telefon", "İş", "Deneme", "Sonuç", ""]}>
+          <Table head={["Aranacak", "Müşteri", "Telefon", "Servis", "Deneme", "Sonuç", ""]}>
             {list.map((t) => (
               <tr key={t.id}>
                 <td>{d(t.nextCallAt ?? t.dueAt)}</td>

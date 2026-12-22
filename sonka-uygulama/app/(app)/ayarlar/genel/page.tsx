@@ -68,7 +68,7 @@ export default async function GenelAyarlar() {
                 <F label="Vergi no"><input name="companyTaxNumber" defaultValue={v("companyTaxNumber")} /></F>
                 <F label="MERSİS no (16 hane, faturada yazılır)"><input name="companyMersisNo" inputMode="numeric" defaultValue={v("companyMersisNo")} /></F>
                 <F label="Ticaret sicil no (faturada yazılır)"><input name="companyTradeRegistryNo" defaultValue={v("companyTradeRegistryNo")} /></F>
-                <F label="İş başına en çok fotoğraf (1–20)"><input type="number" min={1} max={20} name="woMaxPhotos" defaultValue={v("woMaxPhotos") || 4} /></F>
+                <F label="Servis başına en çok fotoğraf (1–20)"><input type="number" min={1} max={20} name="woMaxPhotos" defaultValue={v("woMaxPhotos") || 4} /></F>
                 <F label="Teklif geçerlilik süresi (gün)"><input type="number" min={1} name="quoteValidDays" defaultValue={v("quoteValidDays") || 15} /></F>
                 <F label="Teklif notları (her teklifin altına)" wide><textarea name="quoteTerms" rows={3} defaultValue={v("quoteTerms")} /></F>
                 <F label="Hazır ödeme koşulları (yeni teklif ve siparişe gelir)" wide><textarea name="quotePaymentTerms" rows={2} defaultValue={v("quotePaymentTerms")} /></F>

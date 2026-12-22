@@ -20,7 +20,7 @@ export default async function FaturaTasarimi({ searchParams }: { searchParams: P
   const me = await requirePerm("settings.general");
   const sp = await searchParams;
   // [2026-12-21] Belge türü: fatura, e-Arşiv, e-İrsaliye ya da servis fişi; her birinin kendi tasarım listesi var.
-  // e-Arşivde tasarım seçilmezse faturanınki kullanılır. Servis fişi e-belge değil; iş emrinden üretilen XML'e uygulanır.
+  // e-Arşivde tasarım seçilmezse faturanınki kullanılır. Servis fişi e-belge değil; servisten üretilen XML'e uygulanır.
   const belge: XsltDoc = isXsltDoc(sp.belge) ? sp.belge : "fatura";
   const irs = belge === "irsaliye", ea = belge === "earsiv", sv = belge === "servis";
   const q = belge === "fatura" ? "" : `belge=${belge}&`;
@@ -76,8 +76,8 @@ export default async function FaturaTasarimi({ searchParams }: { searchParams: P
             </p>
           ) : (
             <p className="small" style={{ marginTop: 0 }}>
-              Servis fişi (iş emrindeki &quot;Servis formu&quot;) e-belge değildir. Hazır şablon, Sonka&apos;nın sabit servis formudur: firma, müşteri, cihaz,
-              randevu ve çalışma saatleri, geliş / teslim, arıza, tespit, yapılan işlemler ve malzemeler, toplamlar, teknisyen notu ve imza kutuları.
+              Servis fişi (servisteki &quot;Servis formu&quot;) e-belge değildir. Hazır şablon, Sonka&apos;nın sabit servis formudur: firma, müşteri, cihaz,
+              randevu ve çalışma saatleri, geliş / teslim, arıza, tespit, yapılan işlemler ve malzemeler, toplamlar, personel notu ve imza kutuları.
               Kendi düzeninizi &quot;XSLT tasarım&quot;dan yazıp servis fişinde kullanabilirsiniz; yazdırma ve tarayıcının &quot;PDF olarak kaydet&quot;i o tasarımla çıkar.
             </p>
           )}
@@ -168,7 +168,7 @@ export default async function FaturaTasarimi({ searchParams }: { searchParams: P
           {sv ? (
           <div className="small muted" style={{ marginTop: 0 }}>
             <p style={{ marginTop: 0 }}>
-              Servis fişinin yazdırma görünümünü buradan kodla belirleyebilirsiniz. Şablon, iş emrinden üretilen ServisFisi XML&apos;ine uygulanır
+              Servis fişinin yazdırma görünümünü buradan kodla belirleyebilirsiniz. Şablon, servisten üretilen ServisFisi XML&apos;ine uygulanır
               (alanlar Wolvox&apos;un servis fişi raporlarındaki alanlarla aynı). &quot;Yeni tasarım&quot; hazır servis formunun kodundan başlar.
               Birden fazla tasarım kaydedip &quot;Tasarımlar&quot;dan servis fişinde kullanılacak olanı seçebilirsiniz; önizleme yazdıkça örnek servis fişine uygulanır.
               Tarihler yyyy-aa-gg (saatliyse yyyy-aa-gg SS:dd), tutarlar noktalı ondalıkla gelir (format-number ile biçimlendirin).

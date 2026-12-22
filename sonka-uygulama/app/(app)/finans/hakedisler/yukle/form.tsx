@@ -33,15 +33,15 @@ export function EarningImport() {
       {rows.length ? (
         <>
           <div style={{ maxHeight: 360, overflow: "auto", margin: "10px 0" }}>
-            <table className="t"><thead><tr><th>Satır</th><th>Tarih</th><th>Personel</th><th>Tür</th><th>İş no</th><th>Hizmet / açıklama</th><th>Tutar</th><th>Durum</th></tr></thead>
-              <tbody>{rows.slice(0, 500).map((r, i) => <tr key={i}><td>{i + 2}</td><td>{r.date ?? "bugün"}</td><td>{r.person ?? "—"}</td><td>{r.type ?? "İş emri"}</td><td>{r.orderNo ?? ""}</td><td>{r.note ?? ""}</td><td>{Number.isFinite(r.amount) ? r.amount.toFixed(2) : "?"}</td><td>{r.status ?? ""}</td></tr>)}</tbody>
+            <table className="t"><thead><tr><th>Satır</th><th>Tarih</th><th>Personel</th><th>Tür</th><th>Servis no</th><th>Hizmet / açıklama</th><th>Tutar</th><th>Durum</th></tr></thead>
+              <tbody>{rows.slice(0, 500).map((r, i) => <tr key={i}><td>{i + 2}</td><td>{r.date ?? "bugün"}</td><td>{r.person ?? "—"}</td><td>{r.type ?? "Servis"}</td><td>{r.orderNo ?? ""}</td><td>{r.note ?? ""}</td><td>{Number.isFinite(r.amount) ? r.amount.toFixed(2) : "?"}</td><td>{r.status ?? ""}</td></tr>)}</tbody>
             </table>
           </div>
           {paid ? <p className="small muted">{paid} satır &quot;Ödendi&quot; olduğu için atlanacak. Ödeme her zaman Hakedişler ekranından kasa ya da banka seçilerek yapılır.</p> : null}
           <input type="hidden" name="rows" value={JSON.stringify(rows)} />
           <Submit className="primary">{rows.length - paid} hakedişi Bekliyor olarak ekle</Submit>
         </>
-      ) : <p className="small muted">Zorunlu sütunlar: Personel (ad soyad ya da e-posta) ve Tutar. İsteğe bağlı: Tarih (gg.aa.yyyy), Tür (İş emri, Satıcı primi, Satış primi), İş no, Hizmet ya da Açıklama. Excel&apos;e aktar çıktısı da olduğu gibi yüklenebilir. Bir satırda hata varsa dosyanın hiçbiri kaydedilmez; daha önce aynı kayıt varsa o satır atlanır.</p>}
+      ) : <p className="small muted">Zorunlu sütunlar: Personel (ad soyad ya da e-posta) ve Tutar. İsteğe bağlı: Tarih (gg.aa.yyyy), Tür (Servis, Satıcı primi, Satış primi), Servis no, Hizmet ya da Açıklama. Excel&apos;e aktar çıktısı da olduğu gibi yüklenebilir. Bir satırda hata varsa dosyanın hiçbiri kaydedilmez; daha önce aynı kayıt varsa o satır atlanır.</p>}
     </form>
   );
 }

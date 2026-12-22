@@ -34,7 +34,7 @@ export default async function Bekleyenler({ searchParams }: { searchParams: Prom
   ];
   return (
     <>
-      <PageHead title="Bekleyenler" sub="Faturası kesilmemiş ve parası alınmamış işler. Biten iş faturası kesilene, parası alınana kadar burada durur." />
+      <PageHead title="Fatura bekleyenler" sub="Faturası kesilmemiş ve parası alınmamış servisler. Biten servis faturası kesilene, parası alınana kadar burada durur." />
       <SubTabs items={finTabs(u)} groups={FIN_TAB_GROUPS} active="/finans/bekleyenler" />
       <SubTabs items={tabs} active={`/finans/bekleyenler?sekme=${tab}`} />
       {tab === "fatura" ? <FaturaBekleyenler me={u} q={sp.q} /> : rec ? <TahsilatBekleyenler canAssign={can(u, "finance.receivables")} rec={rec} /> : null}
@@ -48,14 +48,14 @@ async function TahsilatBekleyenler({ canAssign, rec }: { canAssign: boolean; rec
   const total = rec.total;
   return (
     <Card>
-      <div className="row-between"><span className="small muted">&quot;Parayı kim alacak&quot; seçilen teknisyen işi ana sayfasında &quot;Tahsilat bekleyenler&quot;de görür; kalan alınınca kendiliğinden düşer.</span><span className="small muted">{rec.woRows.length + rec.saleRows.length} kayıt · {tl(total)}</span></div>
-      {!rec.woRows.length && !rec.saleRows.length ? <Empty>Parası alınmamış iş ya da satış yok.</Empty> : (
-        <Table head={["İş emri / satış", "Tarih", "Müşteri", <span key="t" className="r">Tutar</span>, <span key="a" className="r">Alınan</span>, <span key="k" className="r">Kalan</span>, "Parayı kim alacak", ""]}>
+      <div className="row-between"><span className="small muted">&quot;Parayı kim alacak&quot; seçilen personel servisi ana sayfasında &quot;Tahsilat bekleyenler&quot;de görür; kalan alınınca kendiliğinden düşer.</span><span className="small muted">{rec.woRows.length + rec.saleRows.length} kayıt · {tl(total)}</span></div>
+      {!rec.woRows.length && !rec.saleRows.length ? <Empty>Parası alınmamış servis ya da satış yok.</Empty> : (
+        <Table head={["Servis / satış", "Tarih", "Müşteri", <span key="t" className="r">Tutar</span>, <span key="a" className="r">Alınan</span>, <span key="k" className="r">Kalan</span>, "Parayı kim alacak", ""]}>
           {rec.woRows.map((w) => {
             const partner = FEATURES.partner && !!w.partnerId;
             return (
               <tr key={w.id}>
-                <td><Link href={`/is-emirleri/${w.id}`}>İş #{w.orderNo}</Link>{w.service ? <div className="small muted">{w.service.name}</div> : null}</td>
+                <td><Link href={`/is-emirleri/${w.id}`}>Servis #{w.orderNo}</Link>{w.service ? <div className="small muted">{w.service.name}</div> : null}</td>
                 <td>{d(w.doneAt)}</td>
                 <td><Link href={`/musteriler/${w.customer.id}`}>{w.customer.name}</Link></td>
                 <td className="r">{tl(w.totalAmount)}</td>
@@ -66,7 +66,7 @@ async function TahsilatBekleyenler({ canAssign, rec }: { canAssign: boolean; rec
                     <select name="collectorId" defaultValue={w.collectorId ?? ""} aria-label="Parayı kim alacak"><option value="">Merkez (ofis)</option>{techs.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
                     <Submit className="sm">Kaydet</Submit>
                   </form>
-                ) : w.collectorId ? techName.get(w.collectorId) ?? "Teknisyen" : "Merkez (ofis)"}</td>
+                ) : w.collectorId ? techName.get(w.collectorId) ?? "Personel" : "Merkez (ofis)"}</td>
                 <td><Link className="btn sm primary" href={`/is-emirleri/${w.id}#tahsilat`}>Tahsilat al</Link></td>
               </tr>
             );

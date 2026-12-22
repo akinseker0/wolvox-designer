@@ -46,7 +46,7 @@ export default async function Hakedisler({ searchParams }: { searchParams: Promi
 
   return (
     <>
-      <PageHead title={all ? "Hakedişler" : "Hakedişlerim"} sub="İş tamamlanınca veya satışta oluşan hak. Öderken paranın çıkacağı kasa veya banka seçilir; tutar oradan düşülür.">
+      <PageHead title={all ? "Personel hakedişleri" : "Hakedişlerim"} sub="Servis tamamlanınca veya satışta oluşan hak. Öderken paranın çıkacağı kasa veya banka seçilir; tutar oradan düşülür.">
         {all && can(u, "earnings.pay") ? <Link className="btn" href="/finans/hakedisler/yukle">Excel&apos;den yükle</Link> : null}
         {all && can(u, "finance.export") ? <a className="btn" href={`/finans/hakedisler/disa-aktar?month=${month}`}>Excel&apos;e aktar</a> : null}
       </PageHead>
@@ -93,7 +93,7 @@ export default async function Hakedisler({ searchParams }: { searchParams: Promi
             ) : null}
             <details open={g.list.length <= 10}>
               <summary>{g.list.length} kayıt</summary>
-              <Table head={["Tarih", "Tür", "Müşteri / iş", <span key="t" className="r">Tutar</span>, "Durum", ""]}>
+              <Table head={["Tarih", "Tür", "Müşteri / servis", <span key="t" className="r">Tutar</span>, "Durum", ""]}>
                 {g.list.map((e) => (
                   <tr key={e.id}>
                     <td>{d(e.createdAt)}</td>

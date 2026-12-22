@@ -37,7 +37,7 @@ export default async function MusteriHaritasi({ searchParams }: { searchParams: 
           {FEATURES.partner ? <span className="small"><span style={{ color: "#2563eb" }}>●</span> {company} {partners.map((p) => <span key={p.id}> <span style={{ color: color(p.id) }}>●</span> {p.name}</span>)}</span> : null}
         </form>
         <MapView points={points} />
-        <p className="small muted">Yalnız konumu bulunmuş adresler görünür. Konum, adres kaydedilince adresten kendiliğinden bulunur (Google Haritalar anahtarı varsa onunla, yoksa OpenStreetMap ile). Bulunamayan adreste müşteri kartındaki "Adresten bul" düğmesi ya da teknisyenin "Buradayım, konumu kaydet" düğmesi kullanılır.</p>
+        <p className="small muted">Yalnız konumu bulunmuş adresler görünür. Konum, adres kaydedilince adresten kendiliğinden bulunur (Google Haritalar anahtarı varsa onunla, yoksa OpenStreetMap ile). Bulunamayan adreste müşteri kartındaki "Adresten bul" düğmesi ya da personelin "Buradayım, konumu kaydet" düğmesi kullanılır.</p>
       </Card>
     </>
   );

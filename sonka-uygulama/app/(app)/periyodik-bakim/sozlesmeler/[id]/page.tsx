@@ -35,22 +35,22 @@ export default async function Sozlesme({ params }: { params: Promise<{ id: strin
       <PageHead title={<>Sözleşme {k.contractNo} <Badge kind={CONTRACT_BADGE[k.status] || undefined}>{CONTRACT_STATUS[k.status]}</Badge></>}
         sub={<><Link href={`/musteriler/${k.customerId}`}>{k.customer.name}</Link> · {tl(k.amount)} · {k.periodMonths} ayda bir bakım{k.nextDueAt ? ` · sonraki bakım ${d(k.nextDueAt)}` : ""}</>}>
         <Link className="btn" href="/periyodik-bakim/sozlesmeler">Sözleşmeler</Link>
-        {can(u, "cari.view", "cari.manage") ? <Link className="btn" href={`/musteriler/${k.customerId}/cari`}>Cari ekstre</Link> : null}
+        {can(u, "cari.view", "cari.manage") ? <Link className="btn" href={`/musteriler/${k.customerId}/cari`}>Hesap ekstresi</Link> : null}
       </PageHead>
       {k.status === "IPTAL" ? <div className="warnbox">İptal edildi{k.cancelReason ? `: ${k.cancelReason}` : ""}. Cari borcu kaldırıldı.</div> : null}
       <div className="grid g2">
-        <Card title="Bakım işi">
-          {k.status !== "AKTIF" ? <p className="small muted">Yalnız aktif sözleşmeden bakım işi açılır.</p> : openWo ? <p className="small">Açık bir bakım işi var; bitince sonraki bakım tarihi {k.periodMonths} ay ileri alınır.</p> : (
+        <Card title="Bakım servisi">
+          {k.status !== "AKTIF" ? <p className="small muted">Yalnız aktif sözleşmeden bakım servisi açılır.</p> : openWo ? <p className="small">Açık bir bakım servisi var; bitince sonraki bakım tarihi {k.periodMonths} ay ileri alınır.</p> : (
             <form action={createContractWorkOrder} className="inline">
               <input type="hidden" name="id" value={k.id} />
               <label className="f">Planlanan tarih<input type="date" name="scheduledAt" defaultValue={isoDate(k.nextDueAt && k.nextDueAt > new Date() ? k.nextDueAt : new Date())} /></label>
-              <Submit className="primary">Bakım işi aç</Submit>
+              <Submit className="primary">Bakım servisi aç</Submit>
             </form>
           )}
-          {k.reminders.length ? <p className="small muted" style={{ marginTop: 8 }}>Bakım hatırlatmalarında {d(k.reminders[0].dueDate)} tarihli hatırlatma var.</p> : null}
-          <h3 style={{ marginTop: 12 }}>İşler</h3>
-          {k.workOrders.length === 0 ? <Empty>Bu sözleşmeden iş açılmadı.</Empty> : (
-            <Table head={["İş", "Plan", "Bitiş", "Teknisyen", "Durum"]}>
+          {k.reminders.length ? <p className="small muted" style={{ marginTop: 8 }}>Periyodik servis bakımda {d(k.reminders[0].dueDate)} tarihli hatırlatma var.</p> : null}
+          <h3 style={{ marginTop: 12 }}>Servisler</h3>
+          {k.workOrders.length === 0 ? <Empty>Bu sözleşmeden servis açılmadı.</Empty> : (
+            <Table head={["Servis", "Plan", "Bitiş", "Personel", "Durum"]}>
               {k.workOrders.map((w) => <tr key={w.id}><td><Link href={`/is-emirleri/${w.id}`}>#{w.orderNo}</Link> {w.service.name}</td><td>{d(w.scheduledAt)}</td><td>{d(w.doneAt)}</td><td>{w.technician?.name ?? "—"}</td><td><WoBadge status={w.status} /></td></tr>)}
             </Table>
           )}

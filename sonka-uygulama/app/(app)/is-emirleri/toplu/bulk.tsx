@@ -11,7 +11,7 @@ type Ok = Extract<Preview, { rows: unknown }>;
 
 const key = (s: string) => s.trim().toLocaleLowerCase("tr");
 
-/** Toplu iş emri: dosya → önizleme (yeni / kayıtlı müşteri, tanımsız hizmet, sarı "Firma eşleştirme") → oluştur. */
+/** Toplu servis: dosya → önizleme (yeni / kayıtlı müşteri, tanımsız hizmet, sarı "Firma eşleştirme") → oluştur. */
 export function BulkWo({ techs, users, meId, companyName }: { techs: { id: string; name: string }[]; users: { id: string; name: string }[]; meId: string; companyName: string }) {
   const [rows, setRows] = useState<Row[]>([]);
   const [prev, setPrev] = useState<Ok | null>(null);
@@ -91,9 +91,9 @@ export function BulkWo({ techs, users, meId, companyName }: { techs: { id: strin
           <input type="hidden" name="rows" value={JSON.stringify(rows)} />
           <input type="hidden" name="firmMap" value={JSON.stringify(firmMap)} />
           <div className="inline">
-            <label className="f">Teknisyen (hepsine)<select name="technicianId" defaultValue=""><option value="">Atanmamış (merkez)</option>{techs.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
+            <label className="f">Personel (hepsine)<select name="technicianId" defaultValue=""><option value="">Atanmamış (merkez)</option>{techs.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
             <label className="f">Satıcı (hepsine)<select name="sellerId" defaultValue={meId}><option value="NONE">Yok</option>{users.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
-            {bad > 0 || pending ? <button className="primary" type="button" disabled>{rows.length} iş emrini oluştur</button> : <Submit className="primary">{rows.length} iş emrini oluştur</Submit>}
+            {bad > 0 || pending ? <button className="primary" type="button" disabled>{rows.length} servisi oluştur</button> : <Submit className="primary">{rows.length} servisi oluştur</Submit>}
           </div>
         </>
       ) : null}

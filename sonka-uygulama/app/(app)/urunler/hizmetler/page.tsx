@@ -32,7 +32,7 @@ export default async function Hizmetler({ searchParams }: { searchParams: Promis
   const edit = sp.id ? rows.find((r) => r.id === sp.id) : null;
   return (
     <>
-      <PageHead title="Hizmetler" sub="Montaj, bakım, arıza gibi iş kalemlerini yönetin. Periyodik bakım ayı doluysa iş tamamlanınca bakım hatırlatması açılır." />
+      <PageHead title="Hizmetler" sub="Montaj, bakım, arıza gibi servis kalemlerini yönetin. Periyodik bakım ayı doluysa servis tamamlanınca bakım hatırlatması açılır." />
       <SubTabs items={CATALOG_TABS} active="/urunler/hizmetler" />
       <Card title={edit ? `Düzenle · ${edit.name}` : "Yeni hizmet"}><ServiceForm key={edit?.id ?? "new"} s={edit} /></Card>
       <Card>

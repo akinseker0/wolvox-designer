@@ -76,7 +76,7 @@ export default async function Maliyet({ searchParams }: { searchParams: Promise<
         <p className="small muted">* Ortalama maliyeti olmayan ürünlerde stok değeri son alış fiyatıyla hesaplandı.</p>
       </Card>
       <Card title="Nasıl hesaplanır">
-        <p className="small">Ortalama maliyet, birim maliyeti bilinen hareketlerden hesaplanır: alış faturası girişleri, alış iadesi çıkışları ve maliyet yazılarak yapılan elle girişler. Hepsinin miktar × birim maliyet toplamı, miktar toplamına bölünür. Satış ve iş emri çıkışları ortalamayı değiştirmez. Tutarlar KDV hariçtir.</p>
+        <p className="small">Ortalama maliyet, birim maliyeti bilinen hareketlerden hesaplanır: alış faturası girişleri, alış iadesi çıkışları ve maliyet yazılarak yapılan elle girişler. Hepsinin miktar × birim maliyet toplamı, miktar toplamına bölünür. Satış ve servis çıkışları ortalamayı değiştirmez. Tutarlar KDV hariçtir.</p>
         <p className="small muted">Wolvox&apos;un hangi maliyet yöntemini kullandığı (ortalama, FIFO) form sorgularında görünmüyor; burada ağırlıklı ortalama kullanıldı (doğrulanmadı).</p>
       </Card>
     </>

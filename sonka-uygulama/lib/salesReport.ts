@@ -3,11 +3,11 @@ import "server-only";
 // Stok Hareket Analizi (Aylık), En Çok Satış Yapılan Müşteri / Ürün Grupları.
 //
 // Wolvox'taki gibi yalnız kesilmiş satış faturalarından hesaplanır (FATURA / FATURAHR, FATURA_DURUMU satış ve satış iade;
-// kullanıcı kararı 2026-12-21). Faturası kesilmemiş iş emri, mağaza satışı ve proje kalemi rapora girmez.
+// kullanıcı kararı 2026-12-21). Faturası kesilmemiş servis, mağaza satışı ve proje kalemi rapora girmez.
 //   - Fatura: giden, kesilmiş (SENT), iptal edilmemiş satış faturası; alış ve masraf faturaları (docType) satış değildir. Tarih = kesim tarihi.
-//   - Satırların hepsi sayılır (iş emrinden, mağaza satışından, projeden, siparişten aktarılan satırlar da); "kaynak" satırın nereden geldiğidir.
+//   - Satırların hepsi sayılır (servisten, mağaza satışından, projeden, siparişten aktarılan satırlar da); "kaynak" satırın nereden geldiğidir.
 //   - İade faturası eksi yazılır. Tutar satırın KDV hariç tutarından fatura geneli iskonto payı düşülerek alınır; TL.
-// Maliyet KDV hariç alış maliyetidir: iş emrinden ya da mağaza satışından gelen satırda o belgedeki aynı ürünün kalemine kopyalanan
+// Maliyet KDV hariç alış maliyetidir: servisten ya da mağaza satışından gelen satırda o belgedeki aynı ürünün kalemine kopyalanan
 // alış fiyatı, projeden gelende proje kaleminin birim maliyeti; diğerlerinde ürünün dönem sonuna kadarki ağırlıklı ortalama
 // maliyeti (lib/stock-cost.ts), o da yoksa kart alış fiyatı (TL). Hizmetin maliyeti 0 sayılır.
 import { db } from "./db";
@@ -19,7 +19,7 @@ const r2 = (x: number) => Math.round(x * 100) / 100;
 
 /** Fatura satırının geldiği yer (InvoiceLine.source öneki). */
 export type SalesSource = "IS" | "SATIS" | "PROJE" | "FATURA";
-export const SOURCE_LABEL: Record<SalesSource, string> = { IS: "İş emrinden", SATIS: "Mağaza satışından", PROJE: "Projeden", FATURA: "Doğrudan fatura" };
+export const SOURCE_LABEL: Record<SalesSource, string> = { IS: "Servisten", SATIS: "Mağaza satışından", PROJE: "Projeden", FATURA: "Doğrudan fatura" };
 const sourceOf = (src: string | null): SalesSource => (src?.startsWith("WO:") ? "IS" : src?.startsWith("SALE:") ? "SATIS" : src?.startsWith("PRJ:") || src?.startsWith("HK:") ? "PROJE" : "FATURA");
 
 export type SalesLine = {

@@ -66,7 +66,7 @@ export async function testEinvoice() {
   return done(msg);
 }
 
-/** Gelen e-Faturaları tarih aralığıyla entegratörden çeker; yenileri listeye ekler (cari ve stoğa işlemez). */
+/** e-Fatura ile gelen alış faturalarıı tarih aralığıyla entegratörden çeker; yenileri listeye ekler (cari ve stoğa işlemez). */
 export async function fetchIncoming(fd: FormData) {
   const me = await requirePerm("invoice.issue", "purchase.manage"); // entegratörden gelen faturaları çeker
   const bas = str(fd, "bas"), bit = str(fd, "bit");
@@ -76,7 +76,7 @@ export async function fetchIncoming(fd: FormData) {
   if (to.getTime() - from.getTime() > 92 * 864e5) return fail("En çok 3 aylık aralık çekilebilir");
   const msg = await attempt(async () => {
     const st = await einvState();
-    if (st.mode !== "AKTIF") throw new UserError("Gelen faturalar yalnız \"Entegratöre gönder\" modunda çekilir (Ayarlar > Entegrasyonlar > e-Fatura / e-Arşiv)");
+    if (st.mode !== "AKTIF") throw new UserError("e-Fatura ile gelenler yalnız \"Entegratöre gönder\" modunda çekilir (Ayarlar > Entegrasyonlar > e-Fatura / e-Arşiv)");
     let list;
     try { list = await (await einvProvider()).listIncoming(from, to); } catch (e) { throw new UserError(`${PROVIDER_FROM[st.provider]} çekilemedi: ${plain(e)}`); }
     let added = 0;
@@ -92,7 +92,7 @@ export async function fetchIncoming(fd: FormData) {
       } });
       added++;
     }
-    await audit(me, "UPDATE", "Invoice", { label: `Gelen e-Faturalar çekildi (${added} yeni)` });
+    await audit(me, "UPDATE", "Invoice", { label: `e-Fatura ile gelen alış faturaları çekildi (${added} yeni)` });
     return `${list.length} fatura bulundu, ${added} yeni eklendi`;
   });
   return done(msg);

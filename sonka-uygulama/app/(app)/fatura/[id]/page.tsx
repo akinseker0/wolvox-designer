@@ -96,7 +96,7 @@ export default async function FaturaDetay({ params }: { params: Promise<{ id: st
               {returns.length ? <div style={{ gridColumn: "1 / -1" }}>İade faturaları: {returns.map((r) => <Link key={r.id} href={`/fatura/${r.id}`} style={{ marginRight: 8 }}>{r.invoiceNo ?? "taslak"} ({m(totalsOf(r.totals).total)})</Link>)}</div> : null}
               {inv.issuedAt ? <div>Kesim: <b>{inv.issuedAt.toLocaleString("tr-TR")}</b></div> : null}
               {inv.uuid ? <div>ETTN: <b className="small">{inv.uuid}</b></div> : null}
-              {wos.length || sales.length ? <div style={{ gridColumn: "1 / -1" }}>Bağlı kayıt: {wos.map((w) => <Link key={w.id} href={`/is-emirleri/${w.id}`} style={{ marginRight: 8 }}>İş #{w.orderNo}</Link>)}{sales.map((s) => <Link key={s.id} href={`/satis/${s.id}`} style={{ marginRight: 8 }}>Satış #{s.saleNo}</Link>)}</div> : null}
+              {wos.length || sales.length ? <div style={{ gridColumn: "1 / -1" }}>Bağlı kayıt: {wos.map((w) => <Link key={w.id} href={`/is-emirleri/${w.id}`} style={{ marginRight: 8 }}>Servis #{w.orderNo}</Link>)}{sales.map((s) => <Link key={s.id} href={`/satis/${s.id}`} style={{ marginRight: 8 }}>Satış #{s.saleNo}</Link>)}</div> : null}
             </div>
           </Card>
           <Card title="Mal / hizmet">
@@ -159,7 +159,7 @@ export default async function FaturaDetay({ params }: { params: Promise<{ id: st
                     <div className="wide"><Submit className="danger" confirm="İptal olarak işaretlensin mi?">İptal olarak işaretle</Submit></div>
                   </>
                 )}
-                <p className="small muted wide">Bağlı iş emirleri ve satışlar yeniden Bekleyenler sayfasındaki &quot;Faturası kesilmeyenler&quot; listesine döner.</p>
+                <p className="small muted wide">Bağlı servisler ve satışlar yeniden Bekleyenler sayfasındaki &quot;Faturası kesilmeyenler&quot; listesine döner.</p>
               </form>
             </Card>
           ) : null}

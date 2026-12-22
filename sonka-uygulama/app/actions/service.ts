@@ -1,8 +1,8 @@
 "use server";
-// [WOLVOX] Atölye servis alanları (SERVIS) ve dış servis (SERVIS_DISSRV), iş emrinin üstüne.
+// [WOLVOX] Atölye servis alanları (SERVIS) ve dış servis (SERVIS_DISSRV), servisin üstüne.
 // Kabul: cihazın geliş anı, getiren, teslim alan personel, müşterinin bildirdiği arıza, ek parçalar, garanti.
 // Teslim: teslim anı, teslim alan kişi, teslim eden personel.
-// Dış servis: tedarikçi carisi, gidiş / dönüş tarihi ve evrak no, ücret (tedarikçiye alacak) ve müşteriye yansıtılacak ücret (iş emrine kalem).
+// Dış servis: tedarikçi carisi, gidiş / dönüş tarihi ve evrak no, ücret (tedarikçiye alacak) ve müşteriye yansıtılacak ücret (servise kalem).
 import type { Prisma } from "@prisma/client";
 import { FEATURES } from "@/lib/features";
 import { db } from "@/lib/db";
@@ -17,7 +17,7 @@ type Tx = Prisma.TransactionClient;
 
 async function loadWo(me: CurrentUser, id: string) {
   const wo = await db.workOrder.findUnique({ where: { id }, include: { customer: true } });
-  if (!wo || !canSee(me, wo)) throw new UserError("İş emri bulunamadı");
+  if (!wo || !canSee(me, wo)) throw new UserError("Servis bulunamadı");
   return wo;
 }
 
@@ -73,7 +73,7 @@ export async function deliverWorkOrder(fd: FormData) {
   await attempt(async () => {
     const wo = await loadWo(me, id);
     if (undo) {
-      if (!wo.deliveredAt) throw new UserError("Bu iş teslim edilmemiş");
+      if (!wo.deliveredAt) throw new UserError("Bu servis teslim edilmemiş");
       await db.$transaction(async (tx) => {
         await tx.workOrder.update({ where: { id }, data: { deliveredAt: null, deliveredById: null, deliveredTo: null } });
         await woEvent(tx, id, me.id, EVENT.EDITED, "Teslim geri alındı");
@@ -81,7 +81,7 @@ export async function deliverWorkOrder(fd: FormData) {
       await audit(me, "UPDATE", "WorkOrder", { entityId: id, label: `#${wo.orderNo} teslim geri alındı`, customerId: wo.customerId });
       return;
     }
-    if (wo.status === "CANCELLED") throw new UserError("İptal edilmiş iş teslim edilemez; cihazı iade için açıklamaya yazın ya da işi yeniden açın");
+    if (wo.status === "CANCELLED") throw new UserError("İptal edilmiş servis teslim edilemez; cihazı iade için açıklamaya yazın ya da servisi yeniden açın");
     const deliveredAt = when(fd, "deliveredAt", "Teslim tarihi") ?? new Date();
     if (wo.receivedAt && deliveredAt < wo.receivedAt) throw new UserError("Teslim tarihi geliş tarihinden önce olamaz");
     const away = await db.workOrderExternal.count({ where: { workOrderId: id, returnedAt: null } });
@@ -96,13 +96,13 @@ export async function deliverWorkOrder(fd: FormData) {
   return done(undo ? "Teslim geri alındı" : "Teslim kaydedildi");
 }
 
-/** Yansıtılacak ücreti iş emrine kalem olarak yazar / günceller / kaldırır. */
+/** Yansıtılacak ücreti servise kalem olarak yazar / günceller / kaldırır. */
 async function syncCharge(tx: Tx, me: CurrentUser, wo: { id: string; status: string }, ext: { id: string; itemId: string | null; charge: number; supplierName: string }) {
   const item = ext.itemId ? await tx.workOrderItem.findUnique({ where: { id: ext.itemId } }) : null;
   const same = item ? n(item.unitPrice) === ext.charge && n(item.quantity) === 1 : ext.charge === 0;
   if (same) return;
-  if (wo.status === "CANCELLED") throw new UserError("İptal edilmiş işe ücret yansıtılamaz; yansıtılacak ücreti 0 yapın");
-  if (wo.status === "COMPLETED" && !me.isSuper) throw new UserError("Tamamlanan işte kalem değişmez; yansıtılacak ücret için işi yeniden açın");
+  if (wo.status === "CANCELLED") throw new UserError("İptal edilmiş servise ücret yansıtılamaz; yansıtılacak ücreti 0 yapın");
+  if (wo.status === "COMPLETED" && !me.isSuper) throw new UserError("Kapanmış serviste kalem değişmez; yansıtılacak ücret için servisi yeniden açın");
   const name = `Dış servis · ${ext.supplierName}`;
   if (ext.charge > 0) {
     if (item) await tx.workOrderItem.update({ where: { id: item.id }, data: { quantity: 1, unitPrice: ext.charge, name } });
@@ -134,11 +134,11 @@ export async function saveExternal(fd: FormData) {
     if (old) woId = old.workOrderId;
     const wo = await loadWo(me, woId);
     const sup = await supplierOf(str(fd, "supplierId"));
-    if (sup.id === wo.customerId) throw new UserError("Dış servis firması işin müşterisi olamaz");
+    if (sup.id === wo.customerId) throw new UserError("Dış servis firması servisin müşterisi olamaz");
     const sentAt = when(fd, "sentAt", "Gidiş tarihi") ?? new Date();
     const returnedAt = when(fd, "returnedAt", "Dönüş tarihi");
     if (returnedAt && returnedAt < sentAt) throw new UserError("Dönüş tarihi gidiş tarihinden önce olamaz");
-    if (!old && wo.deliveredAt) throw new UserError("Müşteriye teslim edilmiş iş dış servise gönderilemez; önce teslimi geri alın");
+    if (!old && wo.deliveredAt) throw new UserError("Müşteriye teslim edilmiş servis dış servise gönderilemez; önce teslimi geri alın");
     const cost = money(fd, "cost", "Dış servis ücreti");
     const charge = money(fd, "charge", "Yansıtılacak ücret");
     const data = { supplierId: sup.id, sentAt, sentDocNo: optStr(fd, "sentDocNo"), returnedAt, returnedDocNo: returnedAt ? optStr(fd, "returnedDocNo") : null, cost, charge, note: optStr(fd, "note") };

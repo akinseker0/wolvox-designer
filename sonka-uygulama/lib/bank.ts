@@ -66,7 +66,7 @@ export function posTerms(pos: { commissionRate: unknown; valorDays: number; rate
 
 export type PosRow = { id: string; source: string; posId: string; date: Date; amount: number; installments: number; rate: number; commission: number; net: number; valor: Date; blocked: boolean; href: string | null };
 
-/** POS çekimleri (iş emri, satış, kiralama), komisyon ve valör tarihi; saklanmaz, hesaplanır. */
+/** POS çekimleri (servis, satış, kiralama), komisyon ve valör tarihi; saklanmaz, hesaplanır. */
 export async function posRows(range: { from?: Date | null; to?: Date | null }, posId?: string): Promise<PosRow[]> {
   const devices = await db.posDevice.findMany({ include: { rates: true } });
   const byId = new Map(devices.map((p) => [p.id, p]));
@@ -87,7 +87,7 @@ export async function posRows(range: { from?: Date | null; to?: Date | null }, p
     return { id, source, posId: pos.id, date, amount: amt, installments: inst, rate: t.rate, commission, net: r2(amt - commission), valor, blocked: valor.getTime() > now, href };
   };
   const rows = [
-    ...pays.map((p) => mk(p.id, (p.refundOfId ? "İade · " : "") + (p.workOrderId ? "İş emri" : p.saleId ? "Satış" : "Cari"), p.posDeviceId, p.createdAt, n(p.amount), p.installments, p.workOrderId ? `/is-emirleri/${p.workOrderId}` : p.saleId ? `/satis/${p.saleId}` : p.customerId ? `/musteriler/${p.customerId}/cari` : null)),
+    ...pays.map((p) => mk(p.id, (p.refundOfId ? "İade · " : "") + (p.workOrderId ? "Servis" : p.saleId ? "Satış" : "Cari"), p.posDeviceId, p.createdAt, n(p.amount), p.installments, p.workOrderId ? `/is-emirleri/${p.workOrderId}` : p.saleId ? `/satis/${p.saleId}` : p.customerId ? `/musteriler/${p.customerId}/cari` : null)),
     ...rents.map((p) => mk(p.id, "Kiralama", p.posDeviceId, p.paidAt, n(p.amount), p.installments, `/kiralama/${p.contractId}`)),
   ].filter((x): x is PosRow => !!x);
   return rows.sort((a, b) => b.date.getTime() - a.date.getTime());

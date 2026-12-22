@@ -1,6 +1,6 @@
 "use client";
 // Ctrl K / Cmd K komut penceresi (00-genel.md "Genel arama"): boşken Hızlı işlemler, Modüller, Kısayollar;
-// yazınca Müşteriler, İş emirleri, Sayfalar ve işlemler. Ok tuşları + Enter ile seçim, Esc kapatır.
+// yazınca Müşteriler, Servisler, Sayfalar ve işlemler. Ok tuşları + Enter ile seçim, Esc kapatır.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -40,7 +40,7 @@ export function CommandPalette({ quick, modules }: { quick: PaletteItem[]; modul
         const r = await fetch(`/api/ara?q=${encodeURIComponent(t)}`, { cache: "no-store" });
         const j = (await r.json()) as { customers: PaletteItem[]; workOrders: PaletteItem[]; pages: PaletteItem[] };
         if (my !== seq.current) return;
-        setRes([{ title: "Müşteriler", items: j.customers ?? [] }, { title: "İş emirleri", items: j.workOrders ?? [] }, { title: "Sayfalar ve işlemler", items: j.pages ?? [] }]);
+        setRes([{ title: "Müşteriler", items: j.customers ?? [] }, { title: "Servisler", items: j.workOrders ?? [] }, { title: "Sayfalar ve işlemler", items: j.pages ?? [] }]);
         setSel(0);
       } catch { if (my === seq.current) setRes([]); }
       finally { if (my === seq.current) setLoading(false); }
@@ -70,7 +70,7 @@ export function CommandPalette({ quick, modules }: { quick: PaletteItem[]; modul
   return (
     <div className="cp-back" onMouseDown={() => setOpen(false)}>
       <div className="cp" role="dialog" aria-modal="true" aria-label="Komut penceresi" onMouseDown={(e) => e.stopPropagation()} onKeyDown={onKey}>
-        <input ref={input} className="cp-in" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Müşteri, iş emri, telefon veya sayfa ara…" aria-label="Ara" />
+        <input ref={input} className="cp-in" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Müşteri, servis, telefon veya sayfa ara…" aria-label="Ara" />
         <div className="cp-list">
           {loading && !res ? <div className="cp-empty">Aranıyor…</div> : null}
           {q.trim().length >= 2 && res && !res.some((g) => g.items.length) ? <div className="cp-empty">Sonuç yok.</div> : null}

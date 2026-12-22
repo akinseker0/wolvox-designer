@@ -27,7 +27,7 @@ export default async function SatinAlmaSiparisi({ params }: { params: Promise<{ 
       <PageHead title={`Satın alma siparişi ${o.docNo}`} sub={<><Link href={`/musteriler/${o.supplier.id}`}>{o.supplier.name}</Link> · {fmtDate(o.date)}{o.deliveryDate ? ` · teslim ${fmtDate(o.deliveryDate)}` : ""} · <span className={`badge ${PO_BADGE[o.status]}`}>{PO_STATUS[o.status]}</span></>}>
         {open ? <Link className="btn primary" href={`/fatura/alis/yeni?siparis=${o.id}`}>Alış faturası ekle</Link> : null}
         {open && !got ? <Link className="btn" href={`/satin-alma/yeni?id=${o.id}`}>Düzenle</Link> : null}
-        <Link className="btn" href="/satin-alma">Siparişler</Link>
+        <Link className="btn" href="/satin-alma">Satın alma siparişleri</Link>
       </PageHead>
       <Card title="Satırlar">
         <Table head={["Ürün", "Miktar", "Gelen", "Kalan", "Birim fiyat (KDV hariç)", "İsk. %", "KDV %"]} foot={<tr><th colSpan={6} className="r">Toplam (KDV dahil)</th><th className="r">{tl(poTotal(o.lines))}</th></tr>}>

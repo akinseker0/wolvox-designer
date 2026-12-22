@@ -68,8 +68,8 @@ export function notifyAssigned(technicianId: string | null | undefined, woIds: s
       if (!wos.length) return;
       const fmt = (d: Date | null) => d ? d.toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
       const msg: PushMsg = wos.length === 1
-        ? { title: `Yeni iş: #${wos[0].orderNo}`, body: [wos[0].customer.name, wos[0].service?.name, fmt(wos[0].scheduledAt)].filter(Boolean).join(" · "), url: `/is-emirleri/${wos[0].id}` }
-        : { title: `${wos.length} yeni iş atandı`, body: wos.slice(0, 4).map((w) => `#${w.orderNo} ${w.customer.name}`).join(", "), url: "/", tag: "yeni-isler" };
+        ? { title: `Yeni servis: #${wos[0].orderNo}`, body: [wos[0].customer.name, wos[0].service?.name, fmt(wos[0].scheduledAt)].filter(Boolean).join(" · "), url: `/is-emirleri/${wos[0].id}` }
+        : { title: `${wos.length} yeni servis atandı`, body: wos.slice(0, 4).map((w) => `#${w.orderNo} ${w.customer.name}`).join(", "), url: "/", tag: "yeni-isler" };
       await sendPush(technicianId, msg);
     } catch { /* bildirim gitmezse iş akışı etkilenmez */ }
   })();
@@ -82,7 +82,7 @@ export function notifyCollector(technicianId: string, woIds: string[], byUserId:
     try {
       const wos = await db.workOrder.findMany({ where: { id: { in: woIds }, collectorId: technicianId }, select: { orderNo: true, customer: { select: { name: true } } } });
       if (!wos.length) return;
-      await sendPush(technicianId, { title: wos.length === 1 ? `Tahsilat: #${wos[0].orderNo}` : `${wos.length} işte tahsilat`, body: wos.slice(0, 4).map((w) => `#${w.orderNo} ${w.customer.name}`).join(", "), url: "/", tag: "tahsilat" });
+      await sendPush(technicianId, { title: wos.length === 1 ? `Tahsilat: #${wos[0].orderNo}` : `${wos.length} serviste tahsilat`, body: wos.slice(0, 4).map((w) => `#${w.orderNo} ${w.customer.name}`).join(", "), url: "/", tag: "tahsilat" });
     } catch { /* bildirim gitmezse iş akışı etkilenmez */ }
   })();
 }
