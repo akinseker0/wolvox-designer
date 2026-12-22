@@ -27,6 +27,7 @@ import {
   createProgressBill, setProgressBillStatus, deleteProgressBill, returnFromProject, consumeProjectStock, setTargetMargin, returnProjectItem,
 } from "@/app/actions/projects";
 
+// [Müşteri isteği, 2026-12-22] Kart düğmeleri aynı renk, adlar ne yaptığını söyler: Alış faturası ekle, Satın alma siparişi oluştur, Satış faturası kes.
 // [MÜŞTERİ proje sayfası sade, 2026-12-17] Sayfa 4 bölüm: üstte özet; Malzeme ve masraf; Satış (üretim ve Fatura kes dahil); Tahsilat.
 // Aşamalar, gider türüne göre bütçe tablosu, projeye ayrılan stok ve ayrı "Maliyet ve fiyat" kartı ekrandan kalktı (veriler silinmedi).
 // Proje hakedişleri altta kapalı durur. Proje bilgileri ve bağlı belgeler de altta kapalı.
@@ -172,7 +173,7 @@ export default async function Proje({ params, searchParams }: { params: Promise<
         {t.rest < -0.009 ? <Stat label="Fazla tahsilat" value={tl(-t.rest)} color="green" /> : <Stat label="Kalan alacak" value={tl(t.rest)} color="red" />}
       </div>
 
-      <Card title="Malzeme ve masraf" id="malzeme" right={can(me, "purchase.manage") && open ? <span className="actions"><Link className="btn sm" href={`/fatura/alis/yeni?proje=${p.id}`}>Alış faturası</Link><Link className="btn sm" href={`/satin-alma/yeni?proje=${p.id}`}>Satın alma</Link></span> : null}>
+      <Card title="Malzeme ve masraf" id="malzeme" right={can(me, "purchase.manage") && open ? <span className="actions"><Link className="btn sm" href={`/fatura/alis/yeni?proje=${p.id}`}>Alış faturası ekle</Link><Link className="btn sm" href={`/satin-alma/yeni?proje=${p.id}`}>Satın alma siparişi oluştur</Link></span> : null}>
         {matItems.length ? (
           <Table head={itemHead} foot={<tr><th colSpan={5} className="r">Malzeme ve masraf toplamı</th><th className="r">{tl(matCost)}</th><th colSpan={2} /></tr>}>
             {/* fonksiyon olarak çağrılır: Table satıra sütun adlarını (telefonda kart görünümü) ancak düz <tr> verilince ekleyebiliyor */}
@@ -249,7 +250,7 @@ export default async function Proje({ params, searchParams }: { params: Promise<
         ) : null}
       </Card>
 
-      <Card title="Satış" id="satis" right={can(me, "invoice.draft", "invoice.issue") && p.status !== "IPTAL" ? <Link className="btn sm primary" href={`/fatura/yeni?proje=${p.id}`}>Fatura kes</Link> : null}>
+      <Card title="Satış" id="satis" right={can(me, "invoice.draft", "invoice.issue") && p.status !== "IPTAL" ? <Link className="btn sm" href={`/fatura/yeni?proje=${p.id}`}>Satış faturası kes</Link> : null}>
         {saleItems.length ? (
           <Table head={itemHead} foot={<tr><th colSpan={5} className="r">Toplam satış</th><th className="r">{tl(saleIncome)}{saleCost ? <div className="small muted">maliyet {tl(saleCost)}</div> : null}</th><th colSpan={2} /></tr>}>
             {saleItems.map((i) => ItemRow({ i }))}
