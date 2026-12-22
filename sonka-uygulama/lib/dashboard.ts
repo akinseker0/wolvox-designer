@@ -46,10 +46,10 @@ export function dashPeriod(v?: string, bas?: string, bit?: string, yilParam?: st
     const from = dayStart(`${y}-${p2(m)}-01`), to = dayStart(m === 12 ? `${y + 1}-01-01` : `${y}-${p2(m + 1)}-01`);
     return { key, from, to, label: new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", month: "long", year: "numeric" }).format(from) };
   }
-  // [Müşteri isteği, 2026-12-22] Yıllıkta yıl seçilebilir (1990 ile gelecek yıl arası); seçilmezse bu yıl
+  // [Müşteri isteği, 2026-12-22] Yıllıkta yıl seçilebilir (liste dashYears); seçilmezse bu yıl
   if (key === "yil") {
     const sel = Number(yilParam);
-    const yy = Number.isInteger(sel) && sel >= 1990 && sel <= y + 1 ? sel : y;
+    const yy = Number.isInteger(sel) && sel >= 1990 && sel <= 2100 ? sel : y;
     return { key, from: dayStart(`${yy}-01-01`), to: dayStart(`${yy + 1}-01-01`), label: String(yy), ...(yy !== y ? { yil: yy } : {}) };
   }
   return { key, from: today, to: addDays(today, 1), label: fmt(today) };
@@ -110,4 +110,24 @@ export function dashPayments(p: DashPeriod) {
     where: { reversedAt: null, method: { not: "OPEN" }, createdAt: { gte: p.from, lt: p.to } }, orderBy: { createdAt: "desc" }, take: 200,
     select: { id: true, amount: true, method: true, createdAt: true, workOrder: { select: { id: true, orderNo: true, customer: { select: { name: true } } } }, sale: { select: { id: true, saleNo: true, customer: { select: { name: true } } } }, customerId: true },
   });
+}
+
+/**
+ * [Müşteri isteği, 2026-12-22] Yıllık yıl listesi: gelecek yıl her zaman, ileri yıllarda kayıt varsa o yıllar da (iş planı, vade, fatura vadesi);
+ * geriye doğru son 5 yıl ve en eski kaydın yılı. Yeniden eskiye sıralı.
+ */
+export async function dashYears(thisYear: number) {
+  const rows = await db.$queryRaw<{ lo: number | null; hi: number | null }[]>`
+    SELECT MIN(y)::int AS lo, MAX(y)::int AS hi FROM (
+      SELECT EXTRACT(YEAR FROM ("createdAt" AT TIME ZONE 'UTC' AT TIME ZONE 'Europe/Istanbul')) AS y FROM "WorkOrder"
+      UNION ALL SELECT EXTRACT(YEAR FROM ("scheduledAt" AT TIME ZONE 'UTC' AT TIME ZONE 'Europe/Istanbul')) FROM "WorkOrder" WHERE "scheduledAt" IS NOT NULL
+      UNION ALL SELECT EXTRACT(YEAR FROM ("doneAt" AT TIME ZONE 'UTC' AT TIME ZONE 'Europe/Istanbul')) FROM "WorkOrder" WHERE "doneAt" IS NOT NULL
+      UNION ALL SELECT EXTRACT(YEAR FROM ("createdAt" AT TIME ZONE 'UTC' AT TIME ZONE 'Europe/Istanbul')) FROM "Payment"
+      UNION ALL SELECT EXTRACT(YEAR FROM ("dueDate" AT TIME ZONE 'UTC' AT TIME ZONE 'Europe/Istanbul')) FROM "Cheque"
+      UNION ALL SELECT EXTRACT(YEAR FROM ("createdAt" AT TIME ZONE 'UTC' AT TIME ZONE 'Europe/Istanbul')) FROM "Invoice"
+      UNION ALL SELECT EXTRACT(YEAR FROM ("dueDate" AT TIME ZONE 'UTC' AT TIME ZONE 'Europe/Istanbul')) FROM "Invoice" WHERE "dueDate" IS NOT NULL
+    ) t WHERE y BETWEEN 1990 AND 2100`;
+  const lo = Math.min(thisYear - 5, rows[0]?.lo ?? thisYear);
+  const hi = Math.max(thisYear + 1, rows[0]?.hi ?? thisYear);
+  return Array.from({ length: hi - lo + 1 }, (_, i) => hi - i);
 }

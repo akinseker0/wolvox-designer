@@ -832,3 +832,7 @@ body.skin-RENKLI .sub .sub-head { color: rgba(224, 241, 255, .55); }
   .dash-donem .dash-aralik input[type=date] { flex: 1 1 120px; }
   .dash-donem .dash-personel, .dash-donem .dash-personel select { width: 100%; }
 }
+/* Stok kartı: Garantili kutusu ve bitiş tarihi (2026-12-22) */
+.warranty-field { display: flex; flex-direction: column; gap: 6px; }
+.warranty-field label.check { display: inline-flex; align-items: center; gap: 8px; font-weight: 500; cursor: pointer; }
+.warranty-field label.check input { width: auto; margin: 0; }

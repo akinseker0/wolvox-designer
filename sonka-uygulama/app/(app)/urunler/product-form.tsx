@@ -1,10 +1,11 @@
 import type { Product } from "@prisma/client";
 import Link from "next/link";
 import { db } from "@/lib/db";
-import { n } from "@/lib/format";
+import { isoDate, n } from "@/lib/format";
 import { Submit } from "@/components/client";
 import { createProduct, updateProduct } from "@/app/actions/catalog";
 import { BarcodeField } from "./barcode";
+import { WarrantyField } from "./warranty-field";
 import { taxDefs } from "@/lib/taxCodes";
 import { fracText } from "@/lib/invoiceCalc";
 import { PRODUCT_KIND, TRACK_MODE } from "@/lib/stockExtra";
@@ -54,6 +55,7 @@ export async function ProductForm({ p, rate }: { p?: Product | null; rate: numbe
             <input name="maxQty" inputMode="decimal" placeholder="Max" defaultValue={p?.maxQty != null ? String(n(p.maxQty)) : ""} />
           </span>
         </label>
+        <WarrantyField defaultOn={!!p?.warranty} defaultUntil={p?.warrantyUntil ? isoDate(p.warrantyUntil) : ""} />
         <label className="f">KDV oranı<select name="vatRate" defaultValue={String(p?.vatRate ?? 20)}>{defs.vatRates.map((v) => <option key={v} value={v}>%{v}</option>)}</select></label>
         <label className="f">KDV istisna kodu (KDV %0 ise)<select name="vatExemptionCode" defaultValue={p?.vatExemptionCode ?? ""}><option value="">—</option>{defs.exemptions.map((x) => <option key={x.code} value={x.code}>{x.code} {x.name}</option>)}</select></label>
         <label className="f">Tevkifat kodu (tevkifatlı faturada gelir)<select name="withholdingCode" defaultValue={p?.withholdingCode ?? ""}><option value="">—</option>{defs.withholding.map((x) => <option key={x.code} value={x.code}>{x.code} {x.name} ({fracText(x.rate)})</option>)}</select></label>
