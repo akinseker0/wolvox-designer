@@ -18,11 +18,11 @@ import { OPEN_STATUSES, isOwn, remaining } from "./cheque";
 
 export const DONEM: [string, string][] = [["gun", "Günlük"], ["hafta", "Haftalık"], ["ay", "Aylık"], ["yil", "Yıllık"]];
 /** bas / bit: yalnız "aralik" döneminde (iki tarih arası, YYYY-MM-DD) */
-export type DashPeriod = { key: string; from: Date; to: Date; label: string; bas?: string; bit?: string };
+export type DashPeriod = { key: string; from: Date; to: Date; label: string; bas?: string; bit?: string; yil?: number };
 
 /** İstanbul saatine göre bugünü içeren gün / hafta (Pzt–Paz) / ay / yıl. to hariç.
  *  [Müşteri isteği, 2026-12-21] "aralik": seçilen iki tarih arası (iki gün dahil); tarihler geçersiz, ters ya da 5 yıldan uzunsa v'deki döneme döner. */
-export function dashPeriod(v?: string, bas?: string, bit?: string): DashPeriod {
+export function dashPeriod(v?: string, bas?: string, bit?: string, yilParam?: string): DashPeriod {
   const isDay = (x?: string) => !!x && /^\d{4}-\d{2}-\d{2}$/.test(x) && !Number.isNaN(Date.parse(x));
   // İki tarih de verildiyse dönem sekmesi ne olursa olsun aralık geçerlidir (ana sayfadaki tarih formu)
   if (isDay(bas) && isDay(bit) && bas! <= bit!) {
@@ -46,7 +46,12 @@ export function dashPeriod(v?: string, bas?: string, bit?: string): DashPeriod {
     const from = dayStart(`${y}-${p2(m)}-01`), to = dayStart(m === 12 ? `${y + 1}-01-01` : `${y}-${p2(m + 1)}-01`);
     return { key, from, to, label: new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", month: "long", year: "numeric" }).format(from) };
   }
-  if (key === "yil") return { key, from: dayStart(`${y}-01-01`), to: dayStart(`${y + 1}-01-01`), label: String(y) };
+  // [Müşteri isteği, 2026-12-22] Yıllıkta yıl seçilebilir (1990 ile gelecek yıl arası); seçilmezse bu yıl
+  if (key === "yil") {
+    const sel = Number(yilParam);
+    const yy = Number.isInteger(sel) && sel >= 1990 && sel <= y + 1 ? sel : y;
+    return { key, from: dayStart(`${yy}-01-01`), to: dayStart(`${yy + 1}-01-01`), label: String(yy), ...(yy !== y ? { yil: yy } : {}) };
+  }
   return { key, from: today, to: addDays(today, 1), label: fmt(today) };
 }
 
