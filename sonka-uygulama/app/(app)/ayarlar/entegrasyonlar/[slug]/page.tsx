@@ -12,6 +12,7 @@ import { nbsp, showPhone } from "@/lib/format";
 import { testPaymentProvider } from "@/app/actions/pay";
 import { testMapsKey } from "@/app/actions/maps";
 import { testEinvoice } from "@/app/actions/efatura";
+import { yzDeneAction } from "@/app/actions/sor";
 import { PAY_STATUS } from "@/lib/pay/core";
 import { tl } from "@/lib/format";
 import type { PaymentProvider } from "@prisma/client";
@@ -111,6 +112,11 @@ export default async function EntegrasyonDuzenle({ params }: { params: Promise<{
             )}
           </Card>
         </>
+      ) : def.key === "YAPAY_ZEKA" ? (
+        <Card title="Servisleri dene">
+          <p className="small muted">Kayıtlı anahtarlarla her servise örnek bir soru sorar ve cevap süresini gösterir. Firmanın hiçbir verisi gönderilmez. Anahtarı yanlış ya da kotası dolmuş servis burada görünür.</p>
+          <form action={yzDeneAction}><Submit className="btn">Servisleri dene</Submit></form>
+        </Card>
       ) : def.key === "EFATURA" ? (
         <Card title="Bağlantıyı test et">
           <p className="small muted">Kayıtlı bilgilerle seçili entegratöre bağlanır ve kalan kontörü gösterir; fatura göndermez, kontör harcamaz.

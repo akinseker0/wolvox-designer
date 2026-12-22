@@ -80,6 +80,21 @@ const ALL_INTEGRATIONS: IntDef[] = [
     note: "Otomatik gönderim için Meta onaylı bir sağlayıcı hesabı ve onaylı mesaj şablonu gerekir (mesaj başına ücretli olabilir).",
     fields: [{ k: "provider", label: "Sağlayıcı", type: "select", options: [["META", "Meta WhatsApp Cloud API"], ["DIGER", "Diğer sağlayıcı"]], def: "META" }, { k: "phoneNumberId", label: "Telefon numarası kimliği" },
       { k: "token", label: "Erişim anahtarı (token)", secret: true }, { k: "template", label: "Onaylı mesaj şablonu adı" }] },
+  // [MÜŞTERİ İSTEĞİ 2026-12-22] "Bir şey sor" kutusunun yapay zeka katmanı (lib/sor/). Kapalıyken kutu yalnız hazır eşleşmeyle cevap verir.
+  { key: "YAPAY_ZEKA", slug: "yapay-zeka", label: "Yapay zeka (Bir şey sor)", group: "Yapay zeka",
+    desc: "Ana sayfadaki \"Bir şey sor\" kutusunun anlayamadığı soruyu yapay zekaya sorgu seçtirir. Rakamları her zaman program hesaplar; yapay zekaya yalnız soru metni ve sorgu listesi gider, firmanın rakamları ve kayıtları gitmez.",
+    note: "Birden çok servisin anahtarını girin: soru aynı anda iki servise gider, önce cevap veren kullanılır; cevap vermeyen atlanır. Gemini ve Groq'un ücretsiz kullanım hakkı vardır (sınırları servisin kendi sayfasında yazar). Model adları değişebilir, servisin güncel adını yazın.",
+    fields: [
+      { k: "geminiKey", label: "Google Gemini: API anahtarı", secret: true, hint: "Google AI Studio'dan alınır" },
+      { k: "geminiModel", label: "Gemini: model", def: "gemini-2.5-flash", hint: "Doğrulanmadı: güncel hızlı model adını yazın" },
+      { k: "groqKey", label: "Groq: API anahtarı", secret: true, hint: "console.groq.com'dan alınır" },
+      { k: "groqModel", label: "Groq: model", def: "llama-3.1-8b-instant", hint: "Doğrulanmadı: güncel hızlı model adını yazın" },
+      { k: "openaiKey", label: "OpenAI: API anahtarı", secret: true, hint: "Ücretli" },
+      { k: "openaiModel", label: "OpenAI: model", def: "gpt-4o-mini", hint: "Doğrulanmadı: güncel hızlı model adını yazın" },
+      { k: "claudeKey", label: "Claude (Anthropic): API anahtarı", secret: true, hint: "Ücretli" },
+      { k: "claudeModel", label: "Claude: model", def: "claude-haiku-5-5" },
+      { k: "timeoutMs", label: "Bir servisi bekleme süresi (milisaniye)", type: "number", def: "3500", hint: "Bu sürede cevap vermeyen servis beklenmez, sıradaki denenir" },
+    ] },
   { key: "GOOGLE_MAPS", slug: "google-haritalar", label: "Google Haritalar", group: "Diğer", desc: "Adres önerisi ve otomatik konum. Kapalıyken adresler elle yazılır, konum OpenStreetMap ile bulunur.",
     fields: [{ k: "browserKey", label: "Tarayıcı anahtarı (Maps JavaScript + Places)", secret: true }, { k: "serverKey", label: "Sunucu anahtarı (Geocoding, isteğe bağlı)", secret: true }] },
 ];
