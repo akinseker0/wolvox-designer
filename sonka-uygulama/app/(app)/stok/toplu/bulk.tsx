@@ -64,7 +64,10 @@ export function BulkImport({ warehouses, owners, mainId, keys }: { warehouses: O
   async function onFile(e: React.ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0];
     if (!f) return;
-    const all = await readTableFile(f);
+    const raw = await readTableFile(f);
+    // [2026-12-22] Programın rapor biçimli Excel'inde (Stok durumu) başlık satırının üstünde firma / rapor adı satırları ve en altta Toplam satırı olur
+    const hi = Math.max(0, raw.slice(0, 10).findIndex((r) => r.some((h) => /miktar/i.test(h ?? "")) && r.some((h) => /stok adı|ürün adı|barkod|kod/i.test(h ?? ""))));
+    const all = raw.slice(hi).filter((r) => !/^(genel )?toplam$/i.test((r[0] ?? "").trim()));
     const head = (all[0] ?? []).map((h) => h.toLocaleLowerCase("tr"));
     const hasHead = head.some((h) => /stok|miktar|ürün|barkod/.test(h));
     const col = (re: RegExp, def: number) => { const i = head.findIndex((h) => re.test(h)); return hasHead && i >= 0 ? i : def; };
