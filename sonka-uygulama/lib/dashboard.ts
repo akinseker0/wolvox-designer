@@ -1,8 +1,10 @@
 import "server-only";
 // [MÜŞTERİ 2026-12-16] Ana sayfa dönem sekmeleri (Günlük / Haftalık / Aylık / Yıllık) ve kutuları.
 // Her kutunun dönemle ilişkisi:
-//  - Toplam alacak / borç: cari açık kalemlerden vadesi dönem sonuna kadar gelenler (geçmiş vadeler dahil; "bu döneme kadar tahsil / ödeme").
-//  - Çek / senet: açık evraktan vadesi dönem sonuna kadar gelenler (geçmiş vadeler dahil).
+//  [Müşteri isteği, 2026-12-22] Tutar kutuları da seçili döneme bağlı ("bugün desem de haftalık desem de aynı yazıyor"):
+//  - Toplam alacak / borç: cari açık kalemlerden vadesi seçili dönemin içinde olanlar. Vadesi bugünden önce geçmiş açık
+//    kalemlerin toplamı ayrıca "vadesi geçmiş" diye kutunun başlığında yazar (dönemden bağımsız).
+//  - Çek / senet: açık evraktan vadesi seçili dönemin içinde olanlar.
 //  [Müşteri isteği, 2026-12-21] İş kutuları sadeleşti; açılan iş hemen "Bekleyen"e, biten iş "Tamamlanan"a düşer:
 //  - Bekleyen işler: seçili dönemde açılmış ve henüz bitmemiş işler (Merkez, Atanan, Ertelenen); açılış tarihine göre (2026-12-22).
 //  - Yapılacak servis: planlanan tarihi dönem içinde olan açık işler.
@@ -79,30 +81,31 @@ export async function dashCounts(p: DashPeriod, show: { money: boolean; cheque: 
   const [is, servis, tamamlanan, bekleyen, acil, items, cheques, paid] = await Promise.all([
     cnt("is"), cnt("servis"), cnt("tamamlanan"), cnt("bekleyen"), cnt("acil"),
     show.money ? openItems(db) : Promise.resolve([]),
-    show.cheque ? db.cheque.findMany({ where: { status: { in: OPEN_STATUSES }, dueDate: { lt: p.to } }, select: { docType: true, amount: true, paidAmount: true } }) : Promise.resolve([]),
+    show.cheque ? db.cheque.findMany({ where: { status: { in: OPEN_STATUSES }, dueDate: { gte: p.from, lt: p.to } }, select: { docType: true, amount: true, paidAmount: true } }) : Promise.resolve([]),
     show.money ? db.payment.aggregate({ _sum: { amount: true }, _count: true, where: { reversedAt: null, method: { not: "OPEN" }, createdAt: { gte: p.from, lt: p.to } } }) : Promise.resolve(null),
   ]);
-  const due = items.filter((i) => i.due < p.to);
+  const due = items.filter((i) => i.due >= p.from && i.due < p.to);
+  const late = items.filter((i) => i.due < dayStart());
   const sum = (l: typeof items) => Math.round(l.reduce((s, i) => s + i.open, 0) * 100) / 100;
   const inCh = cheques.filter((c) => !isOwn(c.docType)), outCh = cheques.filter((c) => isOwn(c.docType));
   return {
     is, servis, tamamlanan, bekleyen, acil,
-    alacak: { due: sum(due.filter((i) => i.open > 0)), all: sum(items.filter((i) => i.open > 0)), cnt: due.filter((i) => i.open > 0).length },
-    borc: { due: -sum(due.filter((i) => i.open < 0)), all: -sum(items.filter((i) => i.open < 0)), cnt: due.filter((i) => i.open < 0).length },
+    alacak: { due: sum(due.filter((i) => i.open > 0)), late: sum(late.filter((i) => i.open > 0)), cnt: due.filter((i) => i.open > 0).length },
+    borc: { due: 0 - sum(due.filter((i) => i.open < 0)), late: 0 - sum(late.filter((i) => i.open < 0)), cnt: due.filter((i) => i.open < 0).length },
     cek: { cnt: cheques.length, inSum: inCh.reduce((s, c) => s + remaining(c), 0), outSum: outCh.reduce((s, c) => s + remaining(c), 0) },
     tahsilat: { sum: n(paid?._sum.amount), cnt: paid?._count ?? 0 },
   };
 }
 
-/** Alacak / borç kutusunun listesi: vadesi dönem sonuna kadar gelen açık cari kalemler */
+/** Alacak / borç kutusunun listesi: vadesi seçili dönemin içinde olan açık cari kalemler */
 export async function dashOpenItems(p: DashPeriod, yon: "alacak" | "borc") {
-  const rows = (await openItems(db)).filter((i) => i.due < p.to && (yon === "alacak" ? i.open > 0 : i.open < 0)).sort((a, b) => +a.due - +b.due);
+  const rows = (await openItems(db)).filter((i) => i.due >= p.from && i.due < p.to && (yon === "alacak" ? i.open > 0 : i.open < 0)).sort((a, b) => +a.due - +b.due);
   const names = new Map((await db.customer.findMany({ where: { id: { in: [...new Set(rows.map((r) => r.customerId))] } }, select: { id: true, name: true } })).map((c) => [c.id, c.name]));
   return { rows, names };
 }
 
 export function dashCheques(p: DashPeriod) {
-  return db.cheque.findMany({ where: { status: { in: OPEN_STATUSES }, dueDate: { lt: p.to } }, orderBy: { dueDate: "asc" }, take: 200, include: { customer: { select: { name: true } } } });
+  return db.cheque.findMany({ where: { status: { in: OPEN_STATUSES }, dueDate: { gte: p.from, lt: p.to } }, orderBy: { dueDate: "asc" }, take: 200, include: { customer: { select: { name: true } } } });
 }
 
 export function dashPayments(p: DashPeriod) {
