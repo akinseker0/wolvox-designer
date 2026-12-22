@@ -9,7 +9,9 @@ import { getSetting } from "@/lib/settings";
 import { PageHead, Card, Table } from "@/components/ui";
 import { RestoreBox } from "./restore-box";
 import { Submit, PasswordInput } from "@/components/client";
-import { runBackupNow, saveBackupOffsite, saveBackupSchedule, testBackupOffsite } from "@/app/actions/backup";
+import { runBackupNow, saveBackupOffsite, saveBackupSchedule, setupDbUser, testBackupOffsite } from "@/app/actions/backup";
+import { dbUserInfo, OZEL_SCHEMA } from "@/lib/dbUser";
+import { CopyButton } from "@/components/client";
 import { nbsp } from "@/lib/format";
 
 const size = (b: number) => (b > 1073741824 ? `${(b / 1073741824).toFixed(1)} GB` : b > 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
@@ -20,9 +22,10 @@ const kindOf = (n: string) => Object.entries(KIND).find(([k]) => n.startsWith(`s
 export default async function Yedekleme() {
   const u = await requirePerm("backup.create", "backup.restore");
   const viewer = u.isSuper && !u.impersonatorId;
-  const [list, sch, off, last, jobsAt, panel] = await Promise.all([
+  const [list, sch, off, last, jobsAt, panel, conn] = await Promise.all([
     serverBackups(), getSchedule(), getOffsite(), lastRun(), getSetting<string | null>("jobs.lastRunAt", null),
     viewer ? getSetting<{ url: string; label?: string } | null>("db.panel", null) : Promise.resolve(null),
+    viewer ? dbUserInfo() : Promise.resolve(null),
   ]);
   const lastAuto = list.find((f) => f.name.startsWith("sonka-gece-"));
   const stale = sch.enabled && (!lastAuto || Date.now() - +lastAuto.at > 36 * 3600_000);
@@ -44,6 +47,27 @@ export default async function Yedekleme() {
         </Card>
       ) : null}
 
+      {viewer && conn ? (
+        <Card title="Doğrudan bağlantı (pgAdmin, DBeaver)" id="baglanti">
+          <p className="small muted">Bu bilgilerle veritabanına bağlanıp sorgu yazabilir, veri ekleyip değiştirebilirsiniz; değişiklik Sonka&apos;da hemen görünür. Bu kullanıcı Sonka tablolarının yapısını değiştiremez.</p>
+          {conn.ok && conn.password ? (
+            <Table head={["", ""]}>
+              <tr><td>Sunucu</td><td>{conn.host}</td></tr>
+              <tr><td>Port</td><td>{conn.port}</td></tr>
+              <tr><td>Veritabanı</td><td>{conn.database}</td></tr>
+              <tr><td>Kullanıcı</td><td>{conn.role}</td></tr>
+              <tr><td>Şifre</td><td><PasswordInput defaultValue={conn.password} readOnly autoComplete="off" /> <CopyButton text={conn.password} /></td></tr>
+            </Table>
+          ) : <div className="warnbox">Bağlantı kullanıcısı kurulamadı: {conn.error}</div>}
+          <ul className="small">
+            <li>Kendi view, trigger ve tablolarınızı <b>{OZEL_SCHEMA}</b> şemasına koyun; Sonka güncellenirken onlar bozulmaz. Bir view Sonka&apos;nın bir sütununu kullanıyorsa ve o sütun bir güncellemede değişirse, o view silinip yeniden kurulmalıdır.</li>
+            <li>Sonka tablosuna kurduğunuz bir trigger&apos;ı silmek için: <code>SELECT {OZEL_SCHEMA}.trigger_sil(&apos;Tablo&apos;, &apos;trigger_adi&apos;);</code></li>
+            <li>Veritabanı internete açık değildir. Dışarıdan bağlanmak için sunucu kurulurken ya yalnız sizin IP adresinize izin verilir ya da SSH tüneli kullanılır.</li>
+          </ul>
+          <form action={setupDbUser} className="inline"><Submit>{conn.ok ? "İzinleri yenile" : "Yeniden kur"}</Submit></form>
+        </Card>
+      ) : null}
+
       {can(u, "backup.create") ? (
         <Card title="Yedek">
           <p className="small">
@@ -55,8 +79,9 @@ export default async function Yedekleme() {
           <div className="actions">
             <form action={runBackupNow} className="inline"><Submit className="primary">Şimdi yedek al</Submit></form>
             <form action="/api/yedek" method="post" className="inline"><Submit>Dışa aktar (bilgisayara indir)</Submit></form>
+            {viewer ? <form action="/api/yedek/sql" method="post" className="inline"><Submit>SQL olarak indir</Submit></form> : null}
           </div>
-          <p className="small muted">Dışa aktarılan dosya fotoğraf ve belgeleri de içerir; bu sistemde &quot;İçe aktar&quot; ile şifresiz açılır.</p>
+          <p className="small muted">Dışa aktarılan dosya fotoğraf ve belgeleri de içerir; bu sistemde &quot;İçe aktar&quot; ile şifresiz açılır.{viewer ? <> &quot;SQL olarak indir&quot; standart PostgreSQL dosyasıdır (pgAdmin, psql); fotoğrafları içermez. <b>Bu dosya şifresizdir</b>, içindeki bütün bilgiler açıkça okunur.</> : null}</p>
           <details>
             <summary className="small">Otomatik yedek ayarı</summary>
             <form action={saveBackupSchedule} className="form-grid">
