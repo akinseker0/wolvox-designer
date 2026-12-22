@@ -147,9 +147,10 @@ hiç yoktur, her sorgu salt okunur işlemde, 10 saniye ve 500 satır sınırıyl
    her gece iki yedek (uygulamanın yedeği 03:00 ve veritabanı kopyası 03:30, 14 gün; `/var/lib/sonka`). Demo verisi yok.
 3. Giriş bilgileri `/root/sonka-bilgiler.txt` dosyasındadır (ilk yönetici şifresi, pgAdmin bilgileri, `DATA_KEY`). `DATA_KEY`'i
    sunucu dışında da saklayın: yedekler onsuz açılmaz. Sunucu dışı kopya için Ayarlar → Yedekleme'de bir hedef girin.
-4. **pgAdmin:** PostgreSQL internete kapalıdır. pgAdmin'de sunucu eklerken Connection: host `localhost`, port 5432, kullanıcı
-   `sonka_okuma` (yalnız okuma; gizli sütunlar kapalı); SSH Tunnel sekmesi: tünel açık, host sunucu IP'si, kullanıcı `root`.
-   Tünel istemezseniz `bash kur.sh ... --pgadmin-ip SIZIN_IP` yalnız o IP'ye (SSL zorunlu) açar.
+4. **pgAdmin / DBeaver:** PostgreSQL internete kapalıdır. Kullanıcı (`sonka_ozel`) ve şifresi Sonka'da Ayarlar → Veritabanı ve yedek →
+   "Doğrudan bağlantı" kutusundadır (uygulama kendisi açar; bkz. Doğrudan bağlantı). pgAdmin'de Connection: host `localhost`,
+   port 5432; SSH Tunnel sekmesi: tünel açık, host sunucu IP'si, kullanıcı `root`. Tünel istemezseniz
+   `bash kur.sh ... --pgadmin-ip SIZIN_IP` veritabanını yalnız o IP'ye (SSL zorunlu) açar.
 5. **Güncelleme:** `bash /opt/sonka/kaynak/sonka-uygulama/sunucu/guncelle.sh` (önce veritabanı kopyası alır; derleme sırasında
    birkaç dakika kapalıdır). Betiği tekrar çalıştırmak da güvenlidir; DNS sonradan hazır olursa SSL'i o zaman alır.
 

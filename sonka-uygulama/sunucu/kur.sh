@@ -5,7 +5,9 @@
 # Sunucuya root olarak bağlanıp (ssh root@SUNUCU_IP):
 #   curl -fsSL https://raw.githubusercontent.com/akinseker0/wolvox-designer/main/sonka-uygulama/sunucu/kur.sh -o kur.sh
 #   bash kur.sh --alan-adi sonka.firmaniz.com --eposta siz@firmaniz.com
-# İsteğe bağlı: --pgadmin-ip 1.2.3.4  → PostgreSQL yalnız bu IP'ye açılır (yoksa internete kapalı, pgAdmin SSH tüneliyle bağlanır)
+# İsteğe bağlı: --pgadmin-ip 1.2.3.4  → PostgreSQL yalnız bu IP'ye açılır (yoksa internete kapalı, pgAdmin SSH tüneliyle bağlanır).
+# pgAdmin kullanıcısını (sonka_ozel) ve sorgu ekranının yalnız okuma kullanıcısını uygulama kendisi açar; şifre
+# Ayarlar → Veritabanı ve yedek → Doğrudan bağlantı kutusunda görünür.
 #
 # Tekrar çalıştırmak güvenlidir: var olan şifreler, veriler ve ayarlar korunur; eksik kalan adım (ör. SSL) tamamlanır.
 # Kurulum sonunda giriş bilgileri /root/sonka-bilgiler.txt dosyasına yazılır (yalnız root okur).
@@ -16,7 +18,7 @@ ALAN=""; EPOSTA=""; PG_IP=""
 REPO="${SONKA_REPO:-https://github.com/akinseker0/wolvox-designer.git}"
 DAL="${SONKA_DAL:-main}"
 DENEME="${SONKA_DENEME:-}"           # "1": systemd, SSL, güvenlik duvarı atlanır (yalnız betiği denemek için)
-DB_AD="${SONKA_DB:-sonka}"; DB_KUL="${SONKA_DB_USER:-sonka}"; RO_KUL="${SONKA_RO_USER:-sonka_okuma}"
+DB_AD="${SONKA_DB:-sonka}"; DB_KUL="${SONKA_DB_USER:-sonka}"; RO_KUL="${SONKA_RO_USER:-sonka_okuma}"; OZEL_KUL=sonka_ozel
 KUL=sonka; EV=/opt/sonka; VERI=/var/lib/sonka; LOG=/var/log/sonka; PORT=3000
 KAYNAK="$EV/kaynak"; APP="$KAYNAK/sonka-uygulama"; ENVF="$APP/.env"; SIR=/etc/sonka/sirlar; BILGI=/root/sonka-bilgiler.txt
 
@@ -98,21 +100,19 @@ adim "PostgreSQL"
 if [ -n "$DENEME" ] && ! pg_lsclusters -h | grep -q online; then pg_ctlcluster "$(pg_lsclusters -h | awk 'NR==1{print $1}')" main start; fi
 [ -z "$DENEME" ] && systemctl enable --now postgresql >/dev/null
 psqlp() { sudo -u postgres psql -v ON_ERROR_STOP=1 -qtA "$@"; }
-if [ "$(psqlp -c "SELECT 1 FROM pg_roles WHERE rolname='$DB_KUL'")" != 1 ]; then psqlp -c "CREATE ROLE \"$DB_KUL\" LOGIN PASSWORD '$DB_SIFRE'"; else psqlp -c "ALTER ROLE \"$DB_KUL\" LOGIN PASSWORD '$DB_SIFRE'"; fi
+# CREATEROLE: uygulama pgAdmin kullanıcısını (sonka_ozel) ve sorgu ekranının yalnız okuma kullanıcısını kendisi açar.
+# PostgreSQL 16'da bu izin yalnız uygulamanın açtığı rolleri yönetmeye yeter; süper kullanıcı değildir.
+if [ "$(psqlp -c "SELECT 1 FROM pg_roles WHERE rolname='$DB_KUL'")" != 1 ]; then psqlp -c "CREATE ROLE \"$DB_KUL\" LOGIN CREATEROLE PASSWORD '$DB_SIFRE'"; else psqlp -c "ALTER ROLE \"$DB_KUL\" LOGIN CREATEROLE PASSWORD '$DB_SIFRE'"; fi
 if [ "$(psqlp -c "SELECT 1 FROM pg_database WHERE datname='$DB_AD'")" != 1 ]; then
   psqlp -c "CREATE DATABASE \"$DB_AD\" OWNER \"$DB_KUL\" ENCODING 'UTF8' TEMPLATE template0 LC_COLLATE 'C.UTF-8' LC_CTYPE 'C.UTF-8'"
 fi
-# pgAdmin ve uygulamanın sorgu ekranı için yalnız okuma kullanıcısı (izinlerini uygulama kurar: gizli sütunlar hariç SELECT)
-if [ "$(psqlp -c "SELECT 1 FROM pg_roles WHERE rolname='$RO_KUL'")" != 1 ]; then
-  psqlp -c "CREATE ROLE \"$RO_KUL\" LOGIN PASSWORD '$RO_SIFRE' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS CONNECTION LIMIT 5"
-else psqlp -c "ALTER ROLE \"$RO_KUL\" LOGIN PASSWORD '$RO_SIFRE'"; fi
 PG_CONF_DIR="$(dirname "$(sudo -u postgres psql -qtAc 'SHOW config_file')")"
 PG_HBA="$(sudo -u postgres psql -qtAc 'SHOW hba_file')"
 install -d "$PG_CONF_DIR/conf.d"
 if [ -n "$PG_IP" ]; then
   printf "listen_addresses = '*'\nssl = on\npassword_encryption = scram-sha-256\n" > "$PG_CONF_DIR/conf.d/sonka.conf"
   sed -i '/# sonka-pgadmin$/d' "$PG_HBA"
-  echo "hostssl $DB_AD $RO_KUL $PG_IP/32 scram-sha-256 # sonka-pgadmin" >> "$PG_HBA"
+  echo "hostssl $DB_AD $OZEL_KUL $PG_IP/32 scram-sha-256 # sonka-pgadmin" >> "$PG_HBA"
 else
   printf "listen_addresses = 'localhost'\npassword_encryption = scram-sha-256\n" > "$PG_CONF_DIR/conf.d/sonka.conf"
   sed -i '/# sonka-pgadmin$/d' "$PG_HBA"
@@ -142,6 +142,7 @@ TRUSTED_PROXY_HOPS="1"
 UPLOAD_DIR="$VERI/dosyalar"
 BACKUP_DIR="$VERI/yedek"
 READONLY_DATABASE_URL="postgresql://$RO_KUL:$RO_SIFRE@localhost:5432/$DB_AD?schema=public"
+VERITABANI_OZEL_KULLANICI="$OZEL_KUL"
 SEED_ADMIN_EMAIL="$EPOSTA"
 SEED_ADMIN_PASSWORD="$YON_SIFRE"
 EOF
@@ -151,6 +152,9 @@ else
   grep -q '^SEED_ADMIN_PASSWORD=' "$ENVF" || echo "SEED_ADMIN_PASSWORD=\"$YON_SIFRE\"" >> "$ENVF"
   grep -q '^SEED_ADMIN_EMAIL=' "$ENVF" || echo "SEED_ADMIN_EMAIL=\"$EPOSTA\"" >> "$ENVF"
 fi
+sed -i '/^VERITABANI_DIS_ADRES=/d' "$ENVF"
+[ -n "$PG_IP" ] && echo "VERITABANI_DIS_ADRES=\"$ALAN\"" >> "$ENVF"
+grep -q '^VERITABANI_OZEL_KULLANICI=' "$ENVF" || echo "VERITABANI_OZEL_KULLANICI=\"$OZEL_KUL\"" >> "$ENVF"
 # Ana .env'in bir kopyası (yalnız root): sunucu bozulursa DATA_KEY ile yedekler açılabilsin
 cp "$ENVF" /etc/sonka/env.kopya; chmod 600 /etc/sonka/env.kopya
 
@@ -288,8 +292,6 @@ adim "Uygulama yanıt veriyor mu"
 if [ -z "$DENEME" ]; then
   for i in $(seq 1 30); do curl -fsS -o /dev/null "http://127.0.0.1:$PORT/login" && break; sleep 2; done
   curl -fsS -o /dev/null "http://127.0.0.1:$PORT/login" && echo "Sonka çalışıyor" || echo "Uyarı: Sonka yanıt vermiyor; günlük: $LOG/sonka.log"
-  # pgAdmin hemen çalışsın: yalnız okuma kullanıcısının izinlerini kur (sorgu ekranı da ilk açılışta aynısını yapar)
-  olarak bash -c "cd '$APP' && NODE_OPTIONS=--conditions=react-server node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/okuma-izinleri.ts" || true
 fi
 
 IP4="$(curl -4 -fsS -m 5 https://api.ipify.org 2>/dev/null || hostname -I | awk '{print $1}')"
@@ -300,12 +302,10 @@ IP4="$(curl -4 -fsS -m 5 https://api.ipify.org 2>/dev/null || hostname -I | awk 
   echo "İlk yönetici:     $EPOSTA"
   echo "İlk şifre:        $YON_SIFRE   (ilk girişte Profil'den değiştirin)"
   echo
-  echo "pgAdmin (yalnız okuma):"
-  echo "  Kullanıcı:      $RO_KUL"
-  echo "  Şifre:          $RO_SIFRE"
-  echo "  Veritabanı:     $DB_AD"
+  echo "pgAdmin / DBeaver:"
+  echo "  Kullanıcı ve şifre: Sonka → Ayarlar → Veritabanı ve yedek → Doğrudan bağlantı (kullanıcı $OZEL_KUL, veritabanı $DB_AD)"
   if [ -n "$PG_IP" ]; then
-    echo "  Host:           $ALAN (ya da $IP4), port 5432, SSL mode: require — yalnız $PG_IP adresinden"
+    echo "  Host:           $ALAN, port 5432, SSL mode: require — yalnız $PG_IP adresinden"
   else
     echo "  Host:           localhost, port 5432"
     echo "  SSH Tunnel sekmesi: Use SSH tunneling = açık, Tunnel host = $IP4, port 22, kullanıcı = root, şifreniz"
