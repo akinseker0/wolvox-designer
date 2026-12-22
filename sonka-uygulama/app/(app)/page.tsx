@@ -9,7 +9,7 @@ import { technicians, woStaff } from "@/lib/wo";
 import { PageHead, Card, Stat, Table, WoBadge, Empty, Badge } from "@/components/ui";
 import { Wrench, CircleCheck, HandCoins, Banknote, Wallet, FileText, CalendarClock, Siren } from "lucide-react";
 import { FEATURES } from "@/lib/features";
-import { DONEM, dashPeriod, dashCounts, woWhere, dashOpenItems, dashCheques, dashPayments } from "@/lib/dashboard";
+import { DONEM, dashPeriod, dashCounts, woWhere, dashOpenItems, dashCheques, dashPayments, dashYears } from "@/lib/dashboard";
 import { DOC_TYPE, STATUS, isOwn, remaining } from "@/lib/cheque";
 import { isAcil } from "@/lib/service-core";
 import { Submit, AutoSubmitSelect } from "@/components/client";
@@ -144,7 +144,7 @@ async function Operasyon({ u, grup: grupParam, liste, donem, bas, bit, yil, pers
   };
   const q = (l: string) => home({ liste: l });
   const thisYear = Number(new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul", year: "numeric" }).format(new Date()));
-  const years = Array.from({ length: 6 }, (_, i) => thisYear - i);
+  const years = await dashYears(thisYear);
   if (p.yil && !years.includes(p.yil)) years.push(p.yil);
   const keep: Record<string, string | undefined> = { grup, liste, personel };
   const hidden = (names: string[]) => names.filter((k) => keep[k]).map((k) => <input key={k} type="hidden" name={k} value={keep[k]} />);

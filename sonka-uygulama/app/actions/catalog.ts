@@ -7,7 +7,7 @@ import { setSetting } from "@/lib/settings";
 import { requirePerm } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { attempt, done, fail, UserError } from "@/lib/action";
-import { bool, n, num, optNum, optStr, str } from "@/lib/format";
+import { bool, n, num, optNum, optStr, parseDate, str } from "@/lib/format";
 import { removeUpload, saveUpload } from "@/lib/upload";
 import { taxDefs } from "@/lib/taxCodes";
 import { PRODUCT_KIND, TRACK_MODE } from "@/lib/stockExtra";
@@ -49,7 +49,16 @@ async function productData(fd: FormData) {
   if ((minQty ?? 0) < 0 || (maxQty ?? 0) < 0) throw new UserError("Min / max eksi olamaz");
   if (minQty != null && maxQty != null && maxQty < minQty) throw new UserError("Maksimum stok, minimumdan küçük olamaz");
   const trackMode = TRACK_MODE[str(fd, "trackMode")] ? str(fd, "trackMode") : null;
+  // [MÜŞTERİ 2026-12-22] Garanti: yalnız stok kartı formundan gelirse (warrantyForm) yazılır; işaretliyse bitiş tarihi zorunlu
+  let warrantyData: { warranty: boolean; warrantyUntil: Date | null } | null = null;
+  if (fd.has("warrantyForm")) {
+    const on = str(fd, "warranty") === "1";
+    const until = on ? parseDate(str(fd, "warrantyUntil")) : null;
+    if (on && !until) throw new UserError("Garantili işaretliyse garanti bitiş tarihini seçin");
+    warrantyData = { warranty: on, warrantyUntil: until };
+  }
   return {
+    ...(warrantyData ?? {}),
     kind, description: optStr(fd, "description")?.slice(0, 2000) ?? null, model: optStr(fd, "model")?.slice(0, 50) ?? null,
     unit2Id, unit2Factor, trackMode, minQty, maxQty,
     name, code: optStr(fd, "code"), barcode: optStr(fd, "barcode"), unitId: optStr(fd, "unitId"), categoryId,
