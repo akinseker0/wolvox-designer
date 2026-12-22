@@ -4,9 +4,9 @@ import "server-only";
 //  - Toplam alacak / borç: cari açık kalemlerden vadesi dönem sonuna kadar gelenler (geçmiş vadeler dahil; "bu döneme kadar tahsil / ödeme").
 //  - Çek / senet: açık evraktan vadesi dönem sonuna kadar gelenler (geçmiş vadeler dahil).
 //  [Müşteri isteği, 2026-12-21] İş kutuları sadeleşti; açılan iş hemen "Bekleyen"e, biten iş "Tamamlanan"a düşer:
-//  - Bekleyen işler: bütün açık işler (Merkez, Atanan, Ertelenen), tarihe bakılmaz. Dönemde açılan iş sayısı kutunun altında yazar.
+//  - Bekleyen işler: seçili dönemde açılmış ve henüz bitmemiş işler (Merkez, Atanan, Ertelenen); açılış tarihine göre (2026-12-22).
 //  - Yapılacak servis: planlanan tarihi dönem içinde olan açık işler.
-//  - Acil işler: acil işaretli tüm açık işler, tarihine bakılmaz.
+//  - Acil işler: seçili dönemde açılmış, acil işaretli ve henüz bitmemiş işler.
 //  - Tamamlanan işler: dönem içinde biten işler (Yapıldı ve Tamamlanan); bitiş tarihi yoksa kapanış tarihi sayılır.
 //  - Tahsilat: dönem içinde alınan tahsilatlar.
 import type { Prisma } from "@prisma/client";
@@ -68,9 +68,9 @@ function woBase(key: string, p: DashPeriod): Prisma.WorkOrderWhereInput | null {
   if (key === "is") return { status: { not: "CANCELLED" }, createdAt: { gte: p.from, lt: p.to } };
   if (key === "servis") return { status: { in: [...OPEN_WO] }, scheduledAt: { gte: p.from, lt: p.to } };
   if (key === "tamamlanan") return { status: { in: ["DONE", "COMPLETED"] }, OR: [{ doneAt: { gte: p.from, lt: p.to } }, { doneAt: null, completedAt: { gte: p.from, lt: p.to } }] };
-  if (key === "bekleyen") return { status: { in: [...OPEN_WO] } };
-  // [Müşteri isteği, 2026-12-17] Acil işler tarihine bakılmadan hep görünür
-  if (key === "acil") return { status: { in: [...OPEN_WO] }, priority: "ACIL" };
+  if (key === "bekleyen") return { status: { in: [...OPEN_WO] }, createdAt: { gte: p.from, lt: p.to } };
+  // [Müşteri isteği, 2026-12-22] Bekleyen ve acil işler de seçili dönemde açılanlara göre (önce tarihe bakılmıyordu)
+  if (key === "acil") return { status: { in: [...OPEN_WO] }, priority: "ACIL", createdAt: { gte: p.from, lt: p.to } };
   return null;
 }
 

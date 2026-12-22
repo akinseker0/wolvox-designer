@@ -332,7 +332,7 @@ details > summary { cursor: pointer; font-weight: 600; }
 .cards .card { margin: 0; display: flex; flex-direction: column; gap: 4px; color: inherit; text-decoration: none; }
 a.card:hover { background: var(--panel-2); text-decoration: none; }
 .cards .card .v { font-family: var(--font-head); font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.row-between { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.row-between { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
 .pos { color: var(--ok); } .neg { color: var(--bad); } .warn { color: var(--warn); }
 .perm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 6px 16px; }
 .perm { display: flex; gap: 8px; align-items: flex-start; font-weight: 400; }
@@ -582,6 +582,17 @@ table[data-sort] > thead th[aria-sort="descending"]::after { content: " ▼"; fo
   table:is(:has(td form.inline :is(input:not([type=hidden]), select)), :has(td input[form]:not([type=hidden]))) td form.inline { flex-wrap: wrap !important; }
   table:is(:has(td form.inline :is(input:not([type=hidden]), select)), :has(td input[form]:not([type=hidden]))) td form.inline > :is(input:not([type=hidden]):not([type=checkbox]):not([type=radio]), select) { flex: 1 1 100% !important; min-width: 0 !important; }
   table.stack tbody tr:hover td, table:is(:has(td form.inline :is(input:not([type=hidden]), select)), :has(td input[form]:not([type=hidden]))) tbody tr:hover td { background: transparent; }
+  /* Hizalama (2026-12-22): kart satırları kartın kenarına yapışmasın, alt toplam satırı tam genişlikte */
+  table.stack, table:is(:has(td form.inline :is(input:not([type=hidden]), select)), :has(td input[form]:not([type=hidden]))) { display: block; width: 100%; padding: 10px 14px 0; }
+  table.stack tfoot, table:is(:has(td form.inline :is(input:not([type=hidden]), select)), :has(td input[form]:not([type=hidden]))) tfoot { display: block; width: 100%; }
+  table.stack tfoot tr, table:is(:has(td form.inline :is(input:not([type=hidden]), select)), :has(td input[form]:not([type=hidden]))) tfoot tr { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 12px; width: 100%; padding: 8px 10px; margin-bottom: 10px; border-radius: var(--card-r); background: var(--panel-2); }
+  table.stack tfoot :is(th, td), table:is(:has(td form.inline :is(input:not([type=hidden]), select)), :has(td input[form]:not([type=hidden]))) tfoot :is(th, td) { display: block; border: 0; padding: 0; background: transparent; text-align: left !important; }
+  table.stack tfoot :is(th, td):empty, table:is(:has(td form.inline :is(input:not([type=hidden]), select)), :has(td input[form]:not([type=hidden]))) tfoot :is(th, td):empty { display: none; }
+  table.stack td:has(> div:empty:only-child), table:is(:has(td form.inline :is(input:not([type=hidden]), select)), :has(td input[form]:not([type=hidden]))) td:has(> div:empty:only-child) { display: none; }
+  /* Sayfa başı düğmeleri telefonda ikişerli, eşit genişlikte */
+  :not(.card) > .page-head > .actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+  :not(.card) > .page-head > .actions > :is(a, button, .btn) { width: 100%; justify-content: center; }
+  :not(.card) > .page-head > .actions > :last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
 
 /* ── Renkli temaya özgü: koyu mavi menü, renkli simge kutuları, dolu sayaçlar ── */
@@ -827,10 +838,20 @@ body.skin-RENKLI .sub .sub-head { color: rgba(224, 241, 255, .55); }
 .dash-donem input[type=date] { width: auto; min-width: 0; }
 .dash-donem .dash-aralik { background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--r); padding: 4px 8px; }
 .dash-donem .dash-personel select { min-width: 170px; }
+/* Hizalama (2026-12-22): üç grup aynı yükseklikte (38px), içlerindeki kutu ve düğmeler 28px */
+.dash-donem .dash-aralik { padding: 4px 4px 4px 8px; min-height: 38px; }
+.dash-donem .dash-aralik :is(input[type=date], button, .btn) { height: 28px; min-height: 0; padding-top: 0; padding-bottom: 0; font-size: 12.5px; }
+.dash-donem .dash-personel select { height: 38px; }
+.dash-donem .dash-label { margin-left: auto; }
 @media (max-width: 640px) {
-  .dash-donem .dash-aralik { width: 100%; }
-  .dash-donem .dash-aralik input[type=date] { flex: 1 1 120px; }
+  .dash-donem .tabs { width: 100%; }
+  .dash-donem .dash-yil { margin-left: auto; }
+  .dash-donem .dash-aralik { width: 100%; flex-wrap: nowrap; }
+  .dash-donem .dash-aralik > .small { display: none; }
+  .dash-donem .dash-aralik input[type=date] { flex: 1 1 0; min-width: 0; height: 32px; font-size: 13px; padding: 0 6px; }
+  .dash-donem .dash-aralik :is(button, .btn) { flex: none; height: 32px; }
   .dash-donem .dash-personel, .dash-donem .dash-personel select { width: 100%; }
+  .dash-donem .dash-label { margin-left: 0; }
 }
 /* Stok kartı: Garantili kutusu ve bitiş tarihi (2026-12-22) */
 .warranty-field { display: flex; flex-direction: column; gap: 6px; }
@@ -839,3 +860,7 @@ body.skin-RENKLI .sub .sub-head { color: rgba(224, 241, 255, .55); }
 .warranty-field { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 .warranty-field .warranty-sure { gap: 6px; align-items: center; }
 .warranty-card { padding: 10px 12px; margin-bottom: 10px; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel-2); }
+/* Proje kalem satırı: İade ve Sil yan yana, sağa yaslı (2026-12-22) */
+.main td .actions.item-acts { justify-content: flex-end; flex-wrap: nowrap; }
+.item-acts details[open] { flex: 1 1 100%; }
+.main td .actions.item-acts:has(details[open]) { flex-wrap: wrap; }

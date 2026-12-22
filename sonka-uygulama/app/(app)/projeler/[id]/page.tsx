@@ -123,14 +123,14 @@ export default async function Proje({ params, searchParams }: { params: Promise<
     const inv = invOf.get(`PRJ:${i.id}`);
     const inc = itemIncome(i), cost = itemCost(i);
     return (
-      <tr>
+      <tr key={i.id}>
         <td className="small">{fmtDate(i.date)}</td>
-        <td>{ITEM_KIND[i.kind].label}{isExpense(i.kind) ? <div className="small muted">{COST_CAT[costCat(i) ?? "DIGER"]}</div> : null}</td>
-        <td>{i.title}{i.supplier ? <span className="small muted"> · {i.supplier}</span> : null}{i.note ? <div className="small muted">{i.note}</div> : null}</td>
+        <td><div>{ITEM_KIND[i.kind].label}{isExpense(i.kind) ? <div className="small muted">{COST_CAT[costCat(i) ?? "DIGER"]}</div> : null}</div></td>
+        <td><div>{i.title}{i.supplier ? <span className="small muted"> · {i.supplier}</span> : null}{i.note ? <div className="small muted">{i.note}</div> : null}</div></td>
         <td className="r">{n(i.quantity).toLocaleString("tr-TR")}</td>
         <td className="r">{tl(i.kind === "PRODUCT_USE" ? i.unitCost ?? 0 : i.unitPrice)}</td>
-        <td className="r">{inc ? tl(inc) : cost ? tl(cost) : "—"}{inc && cost ? <div className="small muted">maliyet {tl(cost)}</div> : null}</td>
-        <td className="small">
+        <td className="r"><div>{inc ? tl(inc) : cost ? tl(cost) : "—"}{inc && cost ? <div className="small muted">maliyet {tl(cost)}</div> : null}</div></td>
+        <td className="small"><div>
           {inc ? (inv ? <Link href={`/fatura/${inv.id}`}>Faturalandı · {inv.docNo ?? inv.invoiceNo}</Link> : <span className="muted">Faturalanmadı</span>) : null}
           {!isExpense(i.kind) ? null : i.paid ? (
             <>Ödendi ({srcName(i.paidFromCashboxId, i.paidFromBankId)}){manage ? <form action={setProjectItemPaid} className="inline"><input type="hidden" name="id" value={i.id} /><input type="hidden" name="paid" value="0" /><Submit className="sm" confirm="Ödeme geri alınsın mı? Para kasaya / bankaya geri girer.">Geri al</Submit></form> : null}</>
@@ -139,8 +139,8 @@ export default async function Proje({ params, searchParams }: { params: Promise<
               <form action={setProjectItemPaid} className="inline"><input type="hidden" name="id" value={i.id} /><input type="hidden" name="paid" value="1" /><Sources /><Submit className="sm">Ödendi</Submit></form>
             </details>
           ) : <span className="neg">Ödenmedi</span>}
-        </td>
-        <td>{manage && i.kind === "PRODUCT_USE" && i.productId ? (
+        </div></td>
+        <td><div className="actions item-acts">{manage && i.kind === "PRODUCT_USE" && i.productId ? (
           <details><summary className="small">İade</summary>
             <form action={returnProjectItem} className="inline">
               <input type="hidden" name="id" value={i.id} />
@@ -149,7 +149,7 @@ export default async function Proje({ params, searchParams }: { params: Promise<
               <Submit className="sm">İade et</Submit>
             </form>
           </details>
-        ) : null}{del && !inv ? <form action={deleteProjectItem}><input type="hidden" name="id" value={i.id} /><Submit className="sm danger" confirm="Kalem silinsin mi? Ürün depoya döner, ödendiyse para kasaya / bankaya geri girer.">Sil</Submit></form> : null}</td>
+        ) : null}{del && !inv ? <form action={deleteProjectItem}><input type="hidden" name="id" value={i.id} /><Submit className="sm danger" confirm="Kalem silinsin mi? Ürün depoya döner, ödendiyse para kasaya / bankaya geri girer.">Sil</Submit></form> : null}</div></td>
       </tr>
     );
   };
@@ -175,7 +175,8 @@ export default async function Proje({ params, searchParams }: { params: Promise<
       <Card title="Malzeme ve masraf" id="malzeme" right={can(me, "purchase.manage") && open ? <span className="actions"><Link className="btn sm" href={`/fatura/alis/yeni?proje=${p.id}`}>Alış faturası</Link><Link className="btn sm" href={`/satin-alma/yeni?proje=${p.id}`}>Satın alma</Link></span> : null}>
         {matItems.length ? (
           <Table head={itemHead} foot={<tr><th colSpan={5} className="r">Malzeme ve masraf toplamı</th><th className="r">{tl(matCost)}</th><th colSpan={2} /></tr>}>
-            {matItems.map((i) => <ItemRow key={i.id} i={i} />)}
+            {/* fonksiyon olarak çağrılır: Table satıra sütun adlarını (telefonda kart görünümü) ancak düz <tr> verilince ekleyebiliyor */}
+            {matItems.map((i) => ItemRow({ i }))}
           </Table>
         ) : <p className="small muted">Henüz malzeme çıkışı ya da masraf yok.</p>}
         {extraCost ? <p className="small muted">Bunlara ek olarak projeye bağlanan masraf faturaları ve gelir-gider defteri {tl(extraCost)}; ayrıntısı Bağlı belgelerde.</p> : null}
@@ -251,14 +252,14 @@ export default async function Proje({ params, searchParams }: { params: Promise<
       <Card title="Satış" id="satis" right={can(me, "invoice.draft", "invoice.issue") && p.status !== "IPTAL" ? <Link className="btn sm primary" href={`/fatura/yeni?proje=${p.id}`}>Fatura kes</Link> : null}>
         {saleItems.length ? (
           <Table head={itemHead} foot={<tr><th colSpan={5} className="r">Toplam satış</th><th className="r">{tl(saleIncome)}{saleCost ? <div className="small muted">maliyet {tl(saleCost)}</div> : null}</th><th colSpan={2} /></tr>}>
-            {saleItems.map((i) => <ItemRow key={i.id} i={i} />)}
+            {saleItems.map((i) => ItemRow({ i }))}
           </Table>
         ) : <p className="small muted">Henüz satılan ürün yok.</p>}
         {manage && open ? (
           <div style={{ marginTop: 12 }} id="satis-ekle">
             <form action={setTargetMargin} className="inline" style={{ marginBottom: 8 }}>
               <input type="hidden" name="projectId" value={p.id} />
-              <label className="f">Hedef kâr oranı (maliyetin üstüne %)<input type="number" name="targetMargin" step="0.01" min="0" max="1000" defaultValue={margin ?? ""} style={{ width: 110 }} /></label>
+              <label className="f">Hedef kâr oranı (maliyetin üstüne %)<input type="number" name="targetMargin" step="0.01" min="0" max="1000" defaultValue={margin ?? ""} /></label>
               <Submit className="sm">Kaydet</Submit>
             </form>
             <form key={`sale-${preProduct ?? ""}-${prePrice ?? ""}`} action={addProjectItem} className="form-grid">
