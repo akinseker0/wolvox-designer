@@ -2337,7 +2337,13 @@ model AiQuestion {
   costUsd   Decimal? @db.Decimal(10, 5)
   helpful   Boolean? // "İşe yaramadı" filtresi (?filtre=olumsuz)
   error     String? // ?filtre=hata
+  // [MÜŞTERİ İSTEĞİ 2026-12-22] "Bir şey sor" kaydı: hangi sorguya gittiği, nasıl bulunduğu (yerel | servis adı | yok), süre (ms)
+  queryKey  String?
+  source    String?
+  ms        Int?
   createdAt DateTime @default(now())
+
+  @@index([createdAt])
 }
 
 enum AuditAction {

@@ -99,6 +99,10 @@ Dönem İstanbul saatiyle bugünü içeren gün, hafta (Pazartesi–Pazar), ay y
 | Bekleyen işler | Planlanan tarihi dönem sonuna kadar olan ya da tarihsiz açık işler (gecikenler dahil). | İş listesi, önce öncelik |
 | Acil işler | Bekleyen işlerden önceliği Acil olanlar. | İş listesi |
 
+## Bir şey sor (müşteri isteği, 2026-12-22)
+
+Ana sayfanın üstünde tek soru kutusu: 28 hazır sorgu (hasılat, kâr, tahsilat, gider, satış ve alış faturaları, mağaza satışı, alacak, vadesi geçmiş alacak, borç, çek / senet, kasa, banka, açılan / bekleyen / acil / biten / atanan / atanmamış servis, periyodik bakım, personel iş durumu, en çok satan, kritik stok, stok değeri, yeni müşteri, müşteri sayısı, teklif, görevlerim). **Çalışıyor** (yerel eşleşme ve hesaplar demoda denendi; ciro kâr / zarar sayfasıyla, tahsilat ve bekleyen servis veritabanıyla aynı çıktı). Yapay zeka katmanı **Taslak**: sahte anahtarla denendi (servis hata verince 10 sn'den kısa sürede öneri geliyor), gerçek anahtarla denenmedi. Ayrıntı: lib/sor/README.md.
+
 ## Görevlerim (18)
 
 **Müşteri revizesi 2026-12-22:** Görev ve hatırlatmalar takvimin parçası. Menüdeki ayrı "Görevler ve hatırlatmalar" girişi kaldırıldı; Takvim'de güne tıklayıp "Bu güne ekle" ile Hatırlatma ya da Görev eklenir (yönetici görevi başkasına da verebilir). Kayıtlar silinmedi, takvimde görünür; görev sayacı artık Takvim'in yanında. Görev detay sayfası (/gorevler/…) ve liste adresi çalışmaya devam eder, menüde yok.
