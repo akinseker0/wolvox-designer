@@ -25,7 +25,7 @@ export default async function Uretimler({ searchParams }: { searchParams: Promis
   return (
     <>
       <PageHead title="Üretim" sub="Reçeteyle üretim: malzemeler depodan çıkar, üretilen mamul maliyetiyle depoya girer.">
-        <Link className="btn primary" href="/stok/uretim/yeni">Yeni üretim</Link>
+        <Link className="btn primary" href="/stok/uretim/yeni">Üretim yap</Link>
       </PageHead>
       <UretimNav active="/stok/uretim" />
       <div className="grid g3" style={{ marginBottom: 14 }}>
@@ -42,7 +42,7 @@ export default async function Uretimler({ searchParams }: { searchParams: Promis
           <button>Listele</button>
           {sp.q || sp.bas || sp.bit || sp.durum ? <Link href="/stok/uretim">Temizle</Link> : null}
         </form>
-        {!rows.length ? <Empty>Henüz üretim fişi yok. Önce bir reçete açın, sonra Yeni üretim ile üretin.</Empty> : (
+        {!rows.length ? <Empty add={!sp.q && !sp.bas && !sp.bit && !sp.durum ? { href: "/stok/uretim/yeni", label: "İlk üretimi yap" } : null}>Henüz üretim fişi yok. Önce bir reçete açın, sonra Üretim yap ile üretin.</Empty> : (
           <Table head={["Tarih", "Fiş no", "Mamul", "Reçete", "Depo", "Üretim", "Fire", "Net", "Toplam maliyet", "Birim maliyet", ""]}>
             {rows.map((r) => (
               <tr key={r.id}>

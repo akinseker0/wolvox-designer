@@ -38,8 +38,10 @@ export function Badge({ children, kind }: { children: ReactNode; kind?: string }
   return <span className={`badge ${kind ? "b-" + kind : ""}`}>{children}</span>;
 }
 
-export function Empty({ children }: { children: ReactNode }) {
-  return <div className="empty">{children}</div>;
+/** [Müşteri isteği, 2026-12-22] Boş ekranda yol gösterme: add verilirse açıklamanın altında "İlk ... ekle" düğmesi çıkar.
+ *  Yalnız liste gerçekten boşken verilir (süzgeç ya da arama varken verilmez). */
+export function Empty({ children, add }: { children: ReactNode; add?: { href: string; label: string } | null }) {
+  return <div className="empty">{children}{add ? <div className="empty-add"><Link className="btn" href={add.href}>{add.label}</Link></div> : null}</div>;
 }
 
 /** sort: başlığa tıklayınca sayfadaki satırlar sıralanır (components/client.tsx TableSorter; boş başlıklı sütun sıralanmaz). */

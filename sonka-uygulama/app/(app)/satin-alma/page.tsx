@@ -23,7 +23,7 @@ export default async function SatinAlma({ searchParams }: { searchParams: Promis
   return (
     <>
       <PageHead title="Satın alma siparişleri" sub="Tedarikçiye verilen siparişler. Mal gelince alış faturası siparişten girilir; stok ve cari faturayla değişir.">
-        <Link className="btn primary" href="/satin-alma/yeni">Yeni satın alma siparişi</Link>
+        <Link className="btn primary" href="/satin-alma/yeni">Satın alma siparişi oluştur</Link>
       </PageHead>
       <div className="grid g3" style={{ marginBottom: 14 }}>
         <Stat label="Açık sipariş" value={String(open.length)} color="blue" />
@@ -36,7 +36,7 @@ export default async function SatinAlma({ searchParams }: { searchParams: Promis
           <select name="durum" defaultValue={durum ?? ""}><option value="">Tüm durumlar</option><option value="acik">Açık ve kısmen gelen</option>{Object.entries(PO_STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
           <button>Ara</button>
         </form>
-        {!rows.length ? <Empty>Satın alma siparişi yok.</Empty> : (
+        {!rows.length ? <Empty add={!term && !durum ? { href: "/satin-alma/yeni", label: "İlk satın alma siparişini oluştur" } : null}>{!term && !durum ? "Henüz satın alma siparişi yok. Tedarikçiye verilen siparişler burada listelenir." : "Satın alma siparişi yok."}</Empty> : (
           <Table head={["No", "Tarih", "Tedarikçi", "Proje", "Teslim", "Durum", "Tutar (KDV dahil)"]}>
             {rows.map((o) => (
               <tr key={o.id}>

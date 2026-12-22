@@ -110,7 +110,7 @@ export default async function Gorevler({ searchParams }: { searchParams: Promise
                   <div className="small muted">{fmt(r.remindAt)}{remUser !== u.id || r.userId !== u.id ? ` · ${r.user.name}` : ""}{r.customerId ? <> · <Link href={`/musteriler/${r.customerId}`}>{custName.get(r.customerId) ?? "müşteri"}</Link></> : null}</div>
                   {r.note ? <div className="small">{r.note}</div> : null}
                   <div className="inline" style={{ marginTop: 6, flexWrap: "wrap" }}>
-                    <form action={finishReminder}><input type="hidden" name="id" value={r.id} /><Submit className="sm primary">Tamam</Submit></form>
+                    <form action={finishReminder}><input type="hidden" name="id" value={r.id} /><Submit className="sm">Tamam</Submit></form>
                     <form action={snoozeReminder}><input type="hidden" name="id" value={r.id} /><input type="hidden" name="min" value="60" /><Submit className="sm">1 saat ertele</Submit></form>
                     <form action={deleteReminder}><input type="hidden" name="id" value={r.id} /><Submit className="sm danger" confirm="Hatırlatma silinsin mi?">Sil</Submit></form>
                   </div>
@@ -153,7 +153,7 @@ export default async function Gorevler({ searchParams }: { searchParams: Promise
             <label className="f">Bitiş<input type="date" name="bit" defaultValue={sp.bit} /></label>
           </div>
         </details>
-        <button className="primary">Ara</button>
+        <button>Ara</button>
         <Link className="btn" href="/gorevler">Filtreyi temizle</Link>
       </form>
 

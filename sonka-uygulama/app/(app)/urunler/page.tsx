@@ -86,7 +86,7 @@ export default async function Urunler({ searchParams }: { searchParams: Promise<
             <select name="tur" defaultValue={sp.tur ?? ""}><option value="">Tüm türler</option>{Object.entries(PRODUCT_KIND).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
             <button>Ara</button>
           </form>
-          {products.length === 0 ? <Empty>Stok kartı yok. Yeni stok kartı ile başlayın.</Empty> : (
+          {products.length === 0 ? <Empty add={!sp.q && !sp.grup && !sp.tur ? { href: "/urunler/yeni", label: "İlk stok kartını ekle" } : null}>{!sp.q && !sp.grup && !sp.tur ? "Henüz stok kartı yok. Sattığınız ve kullandığınız ürünler burada listelenir." : "Aramaya uyan stok kartı yok."}</Empty> : (
             <Table head={sel ? ["Kod", "Stok adı", "Bakiye"] : ["Kod", "Grup", "Stok adı", "Tür", "Satış F.", "Bakiye"]} foot={pages > 1 ? <tr><td colSpan={sel ? 3 : 6} className="small muted">{found} kart · sayfa {page} / {pages} {page > 1 ? <Link href={pageHref(page - 1)}>← Önceki</Link> : null} {page < pages ? <Link href={pageHref(page + 1)}>Sonraki →</Link> : null}</td></tr> : undefined}>
               {products.map((p) => (
                 <tr key={p.id} style={p.id === sel?.id ? { background: "var(--hl, #eef4ff)" } : undefined}>

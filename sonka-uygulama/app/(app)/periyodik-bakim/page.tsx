@@ -115,7 +115,7 @@ export default async function PeriyodikBakim({ searchParams }: { searchParams: P
           <label className="f">Görüşme notu<select name="not" defaultValue={sp.not ?? ""}><option value="">Tümü</option><option value="NONE">Hiç aranmamış (not yok)</option>{Object.entries(MAINT_RESULT).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
           <label className="f">Planlı arama<select name="plan" defaultValue={sp.plan ?? ""}><option value="">Tümü</option><option value="VAR">Tekrar arama görevi var</option><option value="YOK">Arama görevi yok</option></select></label>
           <input name="q" defaultValue={sp.q} placeholder="Ad, telefon, müşteri no, ilçe, not..." />
-          <button className="primary">Ara</button>
+          <button>Ara</button>
           <Link className="btn" href="/periyodik-bakim">Temizle</Link>
         </form>
         {sms?.tooMany ? <p className="small warn">Liste {MAINT_SMS_MAX} kaydı aşıyor; toplu SMS için süzgeci daraltın.</p> : can(u, "sms.send") && smsCount > 0 ? (

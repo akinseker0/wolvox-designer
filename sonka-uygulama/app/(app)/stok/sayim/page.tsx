@@ -30,7 +30,7 @@ export default async function Sayim() {
         </form>
       </Card>
       <Card>
-        {rows.length === 0 ? <Empty>Henüz sayım fişi yok.</Empty> : (
+        {rows.length === 0 ? <Empty>Henüz sayım fişi yok. Depodaki gerçek miktarı saymak için yukarıdaki formdan bir sayım fişi açın.</Empty> : (
           <Table head={["Fiş no", "Tarih", "Depo", "Sayan", "Satır", "Sayılan", "Farklı", "Durum"]}>
             {rows.map((c) => {
               const counted = c.lines.filter((l) => l.countedQty != null);

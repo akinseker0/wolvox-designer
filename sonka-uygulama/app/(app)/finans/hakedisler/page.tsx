@@ -88,7 +88,7 @@ export default async function Hakedisler({ searchParams }: { searchParams: Promi
               <form action={payEarnings} className="inline" style={{ marginBottom: 10 }}>
                 <input type="hidden" name="userId" value={uid} /><input type="hidden" name="ids" value={dueList.map((e) => e.id).join(",")} /><input type="hidden" name="expected" value={due} />
                 <label className="f">Ödemenin yapılacağı yer<SourceSelect uid={uid} /></label>
-                <Submit className="primary" confirm={`${g.name} için ${tl(due)} ödensin mi?`}>{g.name} için {tl(due)} öde</Submit>
+                <Submit confirm={`${g.name} için ${tl(due)} ödensin mi?`}>{g.name} için {tl(due)} öde</Submit>
               </form>
             ) : null}
             <details open={g.list.length <= 10}>

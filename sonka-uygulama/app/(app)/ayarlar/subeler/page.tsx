@@ -13,7 +13,7 @@ export default async function Subeler() {
   return (
     <>
       <PageHead title="Şubeler" sub="Kullanıcının şubesi Kullanıcılar sayfasında seçilir; üst çubukta aktif şube adı görünür.">
-        <Link className="btn primary" href="/ayarlar/subeler/yeni">Yeni şube</Link>
+        <Link className="btn primary" href="/ayarlar/subeler/yeni">Şube ekle</Link>
       </PageHead>
       <Card>
         <Table head={["Şube", "İl / ilçe", "Adres", "Sorumlu", "Telefon", "E-posta", "Kullanıcı", ""]} foot={`${list.length} kayıt`}>

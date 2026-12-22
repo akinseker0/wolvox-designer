@@ -82,7 +82,7 @@ export async function WoList({ listKey, searchParams }: { listKey: string; searc
         <select name="sira" defaultValue={f.sira ?? ""}><option value="">Sıra: varsayılan</option><option value="oncelik">Önce acil olanlar</option><option value="randevu">Randevu saatine göre</option></select>
         <select name="hizmet" defaultValue={f.hizmet ?? ""}><option value="">Hizmet türü</option>{services.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
         <input name="q" defaultValue={f.q ?? ""} placeholder="Müşteri adı, tel, iş no, hizmet" style={{ minWidth: 220 }} />
-        <button className="primary">Süz</button>
+        <button>Süz</button>
         <Link className="btn" href={`/is-emirleri/${listKey}`}>Temizle</Link>
       </form>
 
@@ -108,7 +108,7 @@ export async function WoList({ listKey, searchParams }: { listKey: string; searc
             </tr>
           </thead>
           <tbody>
-            {rows.length === 0 ? <tr><td colSpan={FEATURES.partner ? 12 : 11} className="empty">Bu listede iş yok.</td></tr> : rows.map((w) => {
+            {rows.length === 0 ? <tr><td colSpan={FEATURES.partner ? 12 : 11} className="empty">{listKey === "tum" && !qs ? <>Henüz iş emri yok. Müşteriye yapılacak her servis bir iş emri olarak açılır.<div className="empty-add"><Link className="btn" href="/is-emirleri/yeni">İlk iş emrini aç</Link></div></> : "Bu listede iş yok."}</td></tr> : rows.map((w) => {
               const open = ["CENTER", "ASSIGNED", "POSTPONED"].includes(w.status);
               const billable = (w.status === "DONE" || w.status === "COMPLETED") && (w.invoiceStatus === "NONE" || w.invoiceStatus === "PENDING");
               return (

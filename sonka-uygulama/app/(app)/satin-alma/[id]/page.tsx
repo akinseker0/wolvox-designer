@@ -25,7 +25,7 @@ export default async function SatinAlmaSiparisi({ params }: { params: Promise<{ 
   return (
     <>
       <PageHead title={`Satın alma siparişi ${o.docNo}`} sub={<><Link href={`/musteriler/${o.supplier.id}`}>{o.supplier.name}</Link> · {fmtDate(o.date)}{o.deliveryDate ? ` · teslim ${fmtDate(o.deliveryDate)}` : ""} · <span className={`badge ${PO_BADGE[o.status]}`}>{PO_STATUS[o.status]}</span></>}>
-        {open ? <Link className="btn primary" href={`/fatura/alis/yeni?siparis=${o.id}`}>Gelen malın alış faturası</Link> : null}
+        {open ? <Link className="btn primary" href={`/fatura/alis/yeni?siparis=${o.id}`}>Alış faturası ekle</Link> : null}
         {open && !got ? <Link className="btn" href={`/satin-alma/yeni?id=${o.id}`}>Düzenle</Link> : null}
         <Link className="btn" href="/satin-alma">Siparişler</Link>
       </PageHead>

@@ -95,7 +95,7 @@ export default async function GelirGider({ searchParams }: { searchParams: Promi
                   <form action={toggleLedgerPaid} className="inline" style={{ marginTop: 6 }}>
                     <input type="hidden" name="id" value={x.id} />
                     <select name="source" defaultValue="MARK"><option value="MARK">Kasaya / bankaya işleme, yalnızca işaretle</option>{sources.map((s) => <option key={s.id} value={s.id}>{s.label} ({tl(s.balance)})</option>)}</select>
-                    <Submit className="sm primary">{kind === "EXPENSE" ? "Ödendi" : "Tahsil edildi"}</Submit>
+                    <Submit className="sm">{kind === "EXPENSE" ? "Ödendi" : "Tahsil edildi"}</Submit>
                   </form>
                 </details>
               )}

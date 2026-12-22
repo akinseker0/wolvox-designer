@@ -32,7 +32,7 @@ export default async function Araclar({ searchParams }: { searchParams: Promise<
         </form>
       </Card>
       <Card>
-        {!vs.length ? <Empty>Kayıtlı araç yok.</Empty> : (
+        {!vs.length ? <Empty>Henüz araç yok. Sevkiyatta kullanılan araçları sağdaki formdan ekleyin.</Empty> : (
           <Table head={["Plaka", "Dorse", "Araç", "Sürücü", "İrsaliye", "Durum", ""]}>
             {vs.map((v) => (
               <tr key={v.id}>

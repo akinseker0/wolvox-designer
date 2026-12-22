@@ -17,7 +17,7 @@ export default async function BelgeNumaralari({ searchParams }: { searchParams: 
   return (
     <>
       <PageHead title="Belge numaraları" sub="Fatura, cari hareket ve üretim fişlerine verilen numaraların biçimi ve sıradaki değeri.">
-        <Link className="btn primary" href="/ayarlar/belge-numaralari?yeni=1">Yeni sayaç</Link>
+        <Link className="btn primary" href="/ayarlar/belge-numaralari?yeni=1">Sayaç ekle</Link>
       </PageHead>
       <Card>
         <Table head={["Kod", "Belge türü", "Açıklama", "Biçim", <span key="s" className="r">Sıradaki numara</span>, "Durum", ""]} foot={`${list.length} sayaç`}>

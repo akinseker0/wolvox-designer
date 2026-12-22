@@ -129,7 +129,7 @@ export default async function Alacaklar({ searchParams }: { searchParams: Promis
                     <form action={setPaymentPromise} className="inline"><input type="hidden" name="id" value={w.id} /><input type="date" name="date" defaultValue={isoDate(w.paymentPromiseDate)} style={{ width: 140 }} /><Submit className="sm">Kaydet</Submit></form>
                   ) : w.paymentPromiseDate ? d(w.paymentPromiseDate) : "—"}
                 </td>
-                <td className="inline">{canCollect ? <Link className="btn sm primary" href={`/finans/alacaklar?tahsil=${w.id}#tahsil`}>Tahsil et</Link> : null}{canLink && !(FEATURES.partner && w.customer.partner) ? <form action={createPaymentLink} className="inline"><input type="hidden" name="workOrderId" value={w.id} />{provSel}<Submit className="sm">Link</Submit></form> : null}</td>
+                <td className="inline">{canCollect ? <Link className="btn sm" href={`/finans/alacaklar?tahsil=${w.id}#tahsil`}>Tahsil et</Link> : null}{canLink && !(FEATURES.partner && w.customer.partner) ? <form action={createPaymentLink} className="inline"><input type="hidden" name="workOrderId" value={w.id} />{provSel}<Submit className="sm">Link</Submit></form> : null}</td>
               </tr>
             ))}
           </Table>
@@ -161,7 +161,7 @@ export default async function Alacaklar({ searchParams }: { searchParams: Promis
               <tr key={s.id}>
                 <td><Link href={`/satis/${s.id}`}>Satış #{s.saleNo}</Link></td><td>{d(s.createdAt)}</td><td>{s.customer ? <Link href={`/musteriler/${s.customer.id}`}>{s.customer.name}</Link> : "Perakende"}</td>
                 <td className="r">{tl(s.total)}</td><td className="r">{tl(s.paid)}</td><td className="r"><b>{tl(s.remaining)}</b></td>
-                <td>{canSale ? <Link className="btn sm primary" href={`/satis/${s.id}#tahsil`}>Tahsil et</Link> : null}</td>
+                <td>{canSale ? <Link className="btn sm" href={`/satis/${s.id}#tahsil`}>Tahsil et</Link> : null}</td>
               </tr>
             ))}
           </Table>

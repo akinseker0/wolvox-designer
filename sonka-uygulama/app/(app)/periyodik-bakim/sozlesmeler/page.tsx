@@ -24,7 +24,7 @@ export default async function Sozlesmeler({ searchParams }: { searchParams: Prom
     <>
       <PageHead title="Bakım sözleşmeleri" sub="Sözleşme bedeli başlangıç tarihinde müşterinin carisine borç yazılır; sonraki bakım tarihi Teknik servis ve bakım listesine düşer.">
         <Link className="btn" href="/periyodik-bakim">Bakım hatırlatmaları</Link>
-        <Link className="btn primary" href="/periyodik-bakim/sozlesmeler/yeni">Yeni sözleşme</Link>
+        <Link className="btn primary" href="/periyodik-bakim/sozlesmeler/yeni">Bakım sözleşmesi ekle</Link>
       </PageHead>
       <form className="inline" method="get" style={{ marginBottom: 10 }}>
         <input name="q" defaultValue={q} placeholder="Sözleşme no, konu ya da müşteri" style={{ minWidth: 260 }} />
@@ -32,7 +32,7 @@ export default async function Sozlesmeler({ searchParams }: { searchParams: Prom
         <button className="btn">Listele</button>
       </form>
       <Card>
-        {rows.length === 0 ? <Empty>Sözleşme yok.</Empty> : (
+        {rows.length === 0 ? <Empty add={!q && !sp.durum ? { href: "/periyodik-bakim/sozlesmeler/yeni", label: "İlk bakım sözleşmesini ekle" } : null}>{!q && !sp.durum ? "Henüz bakım sözleşmesi yok. Müşteriyle yapılan düzenli bakım anlaşmaları burada listelenir." : "Sözleşme yok."}</Empty> : (
           <Table head={["No", "Müşteri", "Konu", "Dönem", "Periyot", "Sonraki bakım", "Bedel", "Teknisyen", "Durum"]}>
             {rows.map((r) => (
               <tr key={r.id}>

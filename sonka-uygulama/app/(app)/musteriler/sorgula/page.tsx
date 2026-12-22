@@ -56,7 +56,7 @@ export default async function MusteriListe({ searchParams }: { searchParams: Pro
         {can(u, "sms.send") ? <Link className="btn" href={`/santral/sms?${new URLSearchParams({ mod: "BULK", ...(f.grup ? { grup: f.grup === "SELF" ? "COMPANY" : f.grup } : {}), ...(f.ilce ? { ilce: f.ilce } : {}), ...(f.mgrup ? { mgrup: f.mgrup } : {}), ...(f.ok1 ? { ok1: f.ok1 } : {}), ...(f.ok2 ? { ok2: f.ok2 } : {}), ...(f.ok3 ? { ok3: f.ok3 } : {}), ...(f.mgrup || f.ilce || f.ok1 ? { liste: "1" } : {}) }).toString()}`}>Toplu SMS</Link> : null}
         {can(u, "customers.groups") ? <Link className="btn" href="/musteriler/gruplar">Gruplar</Link> : null}
         {can(u, "customers.edit") ? <Link className="btn" href="/musteriler/toplu">Toplu ekle (Excel)</Link> : null}
-        {can(u, "customers.edit") ? <Link className="btn primary" href="/musteriler/yeni">Yeni müşteri</Link> : null}
+        {can(u, "customers.edit") ? <Link className="btn primary" href="/musteriler/yeni">Müşteri ekle</Link> : null}
       </PageHead>
       <div className="grid g4" style={{ marginBottom: 14 }}>
         <Stat color="blue" icon={<Users />} label="Toplam müşteri" value={total} />
@@ -73,7 +73,7 @@ export default async function MusteriListe({ searchParams }: { searchParams: Pro
         {([1, 2, 3] as const).map((i) => codes[i - 1].length || f[`ok${i}`] ? (
           <span key={i}><input name={`ok${i}`} list={`dl-ok${i}`} defaultValue={f[`ok${i}`] ?? ""} placeholder={`Özel kod ${i}`} maxLength={MAX_CODE} style={{ width: 120 }} autoComplete="off" /><datalist id={`dl-ok${i}`}><option value="-">Boş olanlar</option>{codes[i - 1].map((x) => <option key={x} value={x} />)}</datalist></span>
         ) : null)}
-        <button className="primary">Ara</button>
+        <button>Ara</button>
         {hasFilter ? <Link className="btn" href="/musteriler/sorgula">Temizle</Link> : <button disabled type="button">Temizle</button>}
         {can(u, "customers.export") ? <a className="btn" href={`/musteriler/disa-aktar${qs ? "?" + qs : ""}`}>Excel ({count})</a> : null}
       </form>
