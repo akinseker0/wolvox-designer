@@ -109,6 +109,8 @@ install -d /etc/mysql/mysql.conf.d
   echo "collation-server = utf8mb4_turkish_ci"
   echo "max_allowed_packet = 64M"
   echo "mysqlx = OFF"
+  # İkili kayıt (binlog) kapalı: tek sunucuda gerekmez, diski doldurmaz; ozel veritabanında trigger / işlev açılabilsin
+  echo "skip-log-bin"
   if [ -n "$DB_IP" ]; then echo "bind-address = 0.0.0.0"; else echo "bind-address = 127.0.0.1"; fi
 } > /etc/mysql/mysql.conf.d/zz-sonka.cnf
 if [ -n "$DENEME" ]; then service mysql restart >/dev/null 2>&1 || service mysql start >/dev/null
