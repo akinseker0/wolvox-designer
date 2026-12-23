@@ -15,7 +15,7 @@ export const MENU: MenuItem[] = [
   { key: "home", label: "Ana sayfa", href: "/", perms: [], icon: "⌂" },
   // 2026-12-18 revizesi: borç, alacak, çek, bakım günü, servis randevusu, görev ve hatırlatmalar tek takvimde
   { key: "calendar", label: "Takvim", href: "/takvim", perms: [...WO, "maintenance.manage", "cari.view", "ceksenet.view", "ceksenet.manage", "finance.allCash", "tasks.own", "tasks.all"], icon: "▤" },
-  { key: "workorders", label: "Teknik servis", href: "/is-emirleri/tum", perms: [...WO, "workorders.create", "maintenance.manage", "tasks.own", "tasks.all", "tracking.live"], icon: "✎" },
+  { key: "workorders", label: "Teknik Servis", href: "/is-emirleri/tum", perms: [...WO, "workorders.create", "maintenance.manage", "tasks.own", "tasks.all", "tracking.live"], icon: "✎" },
   { key: "customers", label: "Müşteriler", href: "/musteriler/sorgula", perms: ["customers.view", "customers.edit", "leads.callOwn", "leads.manage", "sms.send", "settings.integrations"], icon: "☺" },
   { key: "sales", label: "Satış", href: "/satis/yeni", perms: ["sales.pos", "quotes.manage", "orders.manage", "waybills.manage"], icon: "🛒" },
   { key: "pbx", label: "Santral", href: "/santral", perms: ["pbx.clickToCall", "pbx.dialAny", "pbx.maintenanceCalls", "pbx.satisfactionCalls", "pbx.recordings"], icon: "☎" },
@@ -92,7 +92,7 @@ const CHILDREN: Record<string, MenuChild[]> = {
     { label: "Genel", href: "/ayarlar/genel", perms: ["settings.general", "users.manage"], tabOnly: T }, { label: "Şubeler", href: "/ayarlar/subeler", perms: ["settings.general"], tabOnly: T }, { label: "Fatura tanımları", href: "/ayarlar/fatura-tanimlari", perms: ["settings.general"], tabOnly: T },
     { label: "Fatura tasarımı", href: "/ayarlar/fatura-tasarimi", perms: ["settings.general"], tabOnly: T }, { label: "Personel girişleri", href: "/ayarlar/kullanicilar", perms: ["users.manage"], tabOnly: T },
     { label: "Menü düzeni", href: "/ayarlar/menu", perms: ["roles.manage"], tabOnly: T }, { label: "Banka ve POS", href: "/ayarlar/odeme", perms: ["settings.bankPos"], tabOnly: T }, { label: "Entegrasyonlar", href: "/ayarlar/entegrasyonlar", perms: ["settings.integrations"], tabOnly: T },
-    { label: "İşlem geçmişi", href: "/ayarlar/islem-gecmisi", perms: ["audit.view"], tabOnly: T }, { label: "Veritabanı ve yedek", href: "/ayarlar/yedekleme", perms: ["backup.create", "backup.restore"], tabOnly: T }, { label: "Veri silme", href: "/ayarlar/veri-silme", perms: ["data.bulkDelete"], tabOnly: T },
+    { label: "İşlem geçmişi", href: "/ayarlar/islem-gecmisi", perms: ["audit.view"], tabOnly: T }, { label: "Veritabanı ve yedek", href: "/ayarlar/yedekleme", perms: ["backup.create", "backup.restore"], tabOnly: T },
     { label: "Profil", href: "/ayarlar/profil", tabOnly: T },
   ],
 };
@@ -101,7 +101,7 @@ for (const kids of Object.values(CHILDREN)) { let g: string | undefined; for (co
 for (const m of MENU) if (CHILDREN[m.key]) m.children = CHILDREN[m.key];
 
 /** Ana sayfaya girmek için gereken yetki (alt menüsü süzülünce ana bağlantı ilk görünen alt sayfaya kayar). */
-const SETTINGS_PERMS = ["settings.general", "users.manage", "roles.manage", "settings.bankPos", "settings.integrations", "audit.view", "backup.create", "backup.restore", "data.bulkDelete"];
+const SETTINGS_PERMS = ["settings.general", "users.manage", "roles.manage", "settings.bankPos", "settings.integrations", "audit.view", "backup.create", "backup.restore"];
 
 /** Kullanıcının göreceği menü: üst menü ve alt bağlantılar yetkiye göre süzülür.
  *  Tek alt bağlantı kalırsa açılır menü yerine o bağlantı gösterilir (ör. teknisyende "Stok durumu", "Personel hakedişleri"). */

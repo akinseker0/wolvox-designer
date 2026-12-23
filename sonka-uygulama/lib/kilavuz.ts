@@ -113,7 +113,7 @@ export const GUIDE: GuideTopic[] = [
         "Atanmamış: henüz personele atanmamış servis. Atanan: personelde. Bitti: personel servisi bitirdi. Kapandı: hakediş yazıldı. Ertelenen ve İptal ayrı listelerdedir.",
       ] },
       { id: "yeni", title: "Servis aç", text: [
-        "1. Teknik servis > Servis aç sayfasını açın ve müşteriyi arayın.",
+        "1. Teknik Servis > Servis aç sayfasını açın ve müşteriyi arayın.",
         "2. Adresi seçin ya da yeni adres yazın, cihazı ve hizmeti seçin.",
         "3. İsterseniz personeli ve satıcıyı seçin; plan tarihi için Bugün, Yarın ya da Öbür gün düğmelerini kullanabilirsiniz.",
         "4. Kaydet. Personel seçilmediyse servis Atanmamış listesine düşer.",
@@ -124,9 +124,9 @@ export const GUIDE: GuideTopic[] = [
       ] },
       { id: "servis", title: "Talep türü, öncelik, randevu ve garanti", text: [
         "Yeni serviste talep türü (servis talebi, arıza, şikâyet, bakım, kurulum), öncelik (formun en üstünde Normal / Acil; Acil seçilince kırmızı olur), randevu başlangıcı ve bitiş saati, bakım sözleşmesi ve garanti girilir. Randevu girilirse planlanan gün randevunun günü olur.",
-        "Acil servis işleri Teknik servis > Acil servis işleri sekmesinde toplanır; ana sayfadaki \"Acil servis işleri\" kutusu da tarihine bakmadan tüm acil servisleri gösterir. Açık bir servis listede, ana sayfadaki servis listelerinde ya da servis sayfasında \"Acil yap\" ile acil yapılır, \"Acil değil\" ile geri alınır.",
+        "Acil servis işleri Teknik Servis > Acil servis işleri sekmesinde toplanır; ana sayfadaki \"Acil servis işleri\" kutusu da tarihine bakmadan tüm acil servisleri gösterir. Açık bir servis listede, ana sayfadaki servis listelerinde ya da servis sayfasında \"Acil yap\" ile acil yapılır, \"Acil değil\" ile geri alınır.",
         "Cihaz seçilince garantisi devam ediyorsa yanında 'garantili' yazar. Müşteri kartından ya da cihaz kartından 'Arıza kaydı aç' / 'Bakım servisi aç' ile cihaz ve tür dolu gelir.",
-        "Teknik servis > Geciken: planlanan günü ya da randevusu geçmiş, açık servisler.",
+        "Teknik Servis > Geciken: planlanan günü ya da randevusu geçmiş, açık servisler.",
         "Servis ekranında 'İşe başla' başlama saatini yazar; servis bitince süre görünür. 'Tespit' kutusuna arızanın teşhisi yazılır, servis formunda çıkar.",
       ] },
       { id: "imza", title: "Müşteri imzası ve servis formu", text: [
@@ -154,7 +154,7 @@ export const GUIDE: GuideTopic[] = [
         "Cihaz servise getirildiyse servisin Atölye servisi bölümünden geliş tarihi, getiren kişi, müşterinin bildirdiği arıza, ek parçalar ve garanti kaydedilir; servis formunda da görünür.",
         "Dış servise gönder ile cihaz başka bir firmaya (tedarikçi cari) gönderilir. Dönüşte ücreti ve müşteriye yansıtılacak tutar girilir: ücret firmanın carisine alacak yazılır, yansıtılacak tutar servise \"Dış servis\" kalemi olarak eklenir.",
         "Cihaz dış servisten dönmeden müşteriye teslim edilemez. Teslim tarihi ve teslim alan kişi kaydedilir; gerekirse teslim geri alınır.",
-        "Teknik servis > Atölye / dış servis sayfası serviste bekleyen, dış serviste olan ve teslim edilen cihazları gösterir. Dış servis kaydı olan servis silinemez.",
+        "Teknik Servis > Atölye / dış servis sayfası serviste bekleyen, dış serviste olan ve teslim edilen cihazları gösterir. Dış servis kaydı olan servis silinemez.",
       ] },
       { id: "duzeltme", title: "Yeniden açma ve silme", text: [
         "Yeniden açınca tahsilatlar ters kayıtla geri alınır, ödenmemiş hakediş silinir. Ödenmiş hakedişi olan servis açılamaz. Yapılmış servis silinemez.",
@@ -374,14 +374,14 @@ export const GUIDE: GuideTopic[] = [
     slug: "periyodik-bakim", title: "Periyodik servis bakım", summary: "Periyodik servis bakım, bakım sözleşmeleri, arama ve servise çevirme", perms: ["maintenance.manage"], routes: ["/periyodik-bakim", "/periyodik-bakim/sozlesmeler"],
     sections: [
       { id: "liste", title: "Bakım listesi", text: [
-        "Teknik servis > Periyodik servis bakım sayfasında gelen ve geçmiş bakımlar listelenir. Satırda tarihi değiştirebilir, WhatsApp bakım mesajı gönderebilirsiniz.",
+        "Teknik Servis > Periyodik servis bakım sayfasında gelen ve geçmiş bakımlar listelenir. Satırda tarihi değiştirebilir, WhatsApp bakım mesajı gönderebilirsiniz.",
       ] },
       { id: "islem", title: "Bakımı sonuçlandırma", text: [
         "Müşteri kartındaki bakım kutusundan görüşme notu, \"Tekrar ara\" görevi, servise dönüştürme (servis Atanmamış listesine düşer) ya da kapatma yapılır.",
         "Listeye SMS ile her numaraya bir mesaj gider.",
       ] },
       { id: "sozlesme", title: "Bakım sözleşmeleri", text: [
-        "Teknik servis > Bakım sözleşmeleri > Yeni: müşteri, başlangıç ve bitiş, bakım periyodu (ay), sözleşme bedeli, hizmet, sorumlu ve personel, adres ve kapsadığı cihazlar girilir. Numara BS ile başlar.",
+        "Teknik Servis > Bakım sözleşmeleri > Yeni: müşteri, başlangıç ve bitiş, bakım periyodu (ay), sözleşme bedeli, hizmet, sorumlu ve personel, adres ve kapsadığı cihazlar girilir. Numara BS ile başlar.",
         "Sözleşme bedeli başlangıç tarihinde müşterinin carisine borç yazılır; iptal edilirse cari hareketi kalkar.",
         "Sözleşme, sonraki bakım tarihi için bakım hatırlatması açar. 'Bakım servisi aç' ile servis açılır (açık servisi varken ikincisi açılmaz). Servis bitince sonraki bakım tarihi periyot kadar ilerler, bitiş tarihini geçerse durur.",
         "Durum: aktif, askıda, bitti, iptal (iptal için neden yazılır). Servis açılmamış sözleşme silinebilir. Müşteri kartında Bakım sözleşmeleri kutusunda listelenir.",
@@ -590,7 +590,7 @@ export const GUIDE: GuideTopic[] = [
       ] },
       { id: "menu", title: "Menü düzeni", text: [
         "Sol menünün sırası, adları, favorileri ve gizlenenleri firma geneli için ayarlanır. Görünürlüğü yine yetkiler belirler.",
-        "Menü sade tutulur: teklif, sipariş, irsaliye ve mağaza satışı Satış'ta; bakım, görevler ve canlı takip Teknik servis menüsünde; SMS Müşteriler'dedir. Az kullanılan alt sayfalar (ör. Krediler, Sayım, Kategoriler) menüde değil, sayfanın üstündeki sekmelerdedir; Menü düzeninde \"(sekmede)\" yazan alt menünün \"Gizle\" işareti kaldırılırsa menüde de görünür.",
+        "Menü sade tutulur: teklif, sipariş, irsaliye ve mağaza satışı Satış'ta; bakım, görevler ve canlı takip Teknik Servis menüsünde; SMS Müşteriler'dedir. Az kullanılan alt sayfalar (ör. Krediler, Sayım, Kategoriler) menüde değil, sayfanın üstündeki sekmelerdedir; Menü düzeninde \"(sekmede)\" yazan alt menünün \"Gizle\" işareti kaldırılırsa menüde de görünür.",
       ] },
     ],
   },
@@ -618,7 +618,7 @@ export const GUIDE: GuideTopic[] = [
     ],
   },
   {
-    slug: "yedekleme", title: "Veritabanı, yedek ve veri silme", summary: "Otomatik yedek, dışa ve içe aktarma, toplu silme", perms: ["backup.create", "backup.restore", "data.bulkDelete"], routes: ["/ayarlar/yedekleme", "/ayarlar/veri-silme"],
+    slug: "yedekleme", title: "Veritabanı ve yedek", summary: "Otomatik yedek, dışa ve içe aktarma", perms: ["backup.create", "backup.restore"], routes: ["/ayarlar/yedekleme"],
     sections: [
       { id: "yedek", title: "Yedek alma", text: [
         "Ayarlar > Veritabanı ve yedek. Şifre sorulmaz.",
@@ -631,18 +631,6 @@ export const GUIDE: GuideTopic[] = [
         "2. \"İçe aktar\"a basın ve \"Emin misiniz?\" sorusuna Tamam deyin.",
         "Yüklemeden önce şimdiki hâlin yedeği kendiliğinden alınır (listede \"İçe aktarmadan önce\"). Yükleme tek işlemde yapılır: hata olursa veritabanı değişmez.",
         "Eskiden elle şifreyle alınmış bir dosyada şifre sorulur. Uygulamanın eski bir sürümünden alınmış yedek uygulamadan yüklenmez; sunucuda README adımlarıyla yüklenir.",
-      ] },
-      { id: "sifre", title: "Veri silme şifresi", text: [
-        "Toplu silme, giriş şifresinden ayrı bir firma veri silme şifresi ister. Ayarlar > Toplu veri silme > Veri silme şifresi bölümünde giriş şifrenizle belirlenir; değiştirmek için mevcut şifre de gerekir.",
-        "Unutulursa sunucuda scripts/veri-silme-sifresi-sifirla.mjs ile kaldırılır ve yenisi belirlenir.",
-      ] },
-      { id: "silme", title: "Toplu veri silme", text: [
-        "Silinebilen gruplar: servisler, müşteriler (bağlı servisler, satışlar, " + (FEATURES.kiralama ? "kiralamalar, " : "") + "projeler ve bakım hatırlatmalarıyla), satışlar, ürünler (stok kayıtlarıyla), teklifler, kasa ve banka hareketleri, SMS geçmişi.",
-        "1. Ayarlar > Toplu veri silme sayfasında gruptaki \"Tamamen sil\"e basın.",
-        "2. Önizlemede neyin silineceğini ve neyin kalacağını okuyun.",
-        "3. Veri silme şifresini yazın, isterseniz \"Numaraları baştan başlat\"ı işaretleyin, onay kutusunu işaretleyip \"Evet, kalıcı olarak sil\"e basın.",
-        "Silmeden önce sunucuya otomatik yedek alınır (adı \"silme-oncesi\" ile başlar). Yedek alınamazsa hiçbir şey silinmez.",
-        "Kasa, banka ve stok hareketleri kendi grupları dışında silinmez; belge silinse de bakiyeler değişmez.",
       ] },
     ],
   },
