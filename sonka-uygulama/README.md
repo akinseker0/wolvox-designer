@@ -9,10 +9,13 @@ Yığın: Next.js 15 (App Router, Server Actions) · TypeScript · Prisma 6 · *
 > Ana dal PostgreSQL'dir; demo (`demo-baslat.bat`) ve `sunucu/kur.sh` yalnız ana dalda çalışır. Bu dalda farklı olanlar:
 > - Türkçe harf düzeni `utf8mb4_turkish_ci`: aramada büyük / küçük harf ve İ/ı, I/i Türkçe kuralla eşleşir, listeler Türkçe abece sırasıyla dizilir.
 > - **Doğrudan bağlantı:** ayrı `sonka_ozel` kullanıcısı ve `ozel` şeması yok (paylaşımlı hostingte uygulama kullanıcı açamaz).
->   Veritabanına hosting panelindeki **phpMyAdmin**'den bakılır; kendi tablo / view'larınızın adını `ozel_` ile başlatın.
-> - **Sorgu ekranı** kapalı (gizli sütunları koruyan sütun izinli okuma kullanıcısı açılamıyor); tablolar listesi çalışır.
+>   Veritabanı ve yedek sayfasındaki **phpMyAdmin** düğmesi hosting panelindeki phpMyAdmin'i açar (adres bir kez sayfadan ya da
+>   `.env`'deki `PHPMYADMIN_URL` ile girilir). Kendi tablo / view'larınızın adını `ozel_` ile başlatın.
+> - **Sorgu ekranı** ayrı kullanıcı istemez: uygulamanın bağlantısıyla, ayrı bir **yalnız okuma oturumunda** çalışır. Gizli
+>   tablolar ve gizli sütunlar (şifre özeti, anahtar, kod, entegrasyon ayarı) sorguda adıyla yazılamaz, `SELECT *` ile gelirse
+>   maskelenir; dosya okuma / yazma, kilit ve sistem şemaları kapalı. 10 saniye, en çok 500 satır.
 > - **SQL olarak indir** MySQL dökümü verir (phpMyAdmin → İçe aktar ile yüklenir). Yedek (`.sonkayedek`) ve geri yükleme aynı çalışır.
-> - PostgreSQL sürümünden alınmış `.sonkayedek` bu sürüme yüklenmez (sütun türleri farklı); taşımak için veri aktarımı ayrıca yapılır.
+> - PostgreSQL sürümünden (demo, eski kurulum) alınmış `.sonkayedek` de bu sürüme **içe aktarılır**; MySQL ↔ MariaDB arasında da taşınır.
 > - Bir güncelleme adımı yarıda hata verirse MySQL o adımın yapılan kısmını geri alamaz: güncellemeden önce yedek alın.
 
 ## Demo olarak açma (PostgreSQL kurmadan)
@@ -132,7 +135,7 @@ Ayarlar → Veri görüntüleyici: tablolar ve kayıtlar yalnız okuma; arama, s
 anahtarlar, entegratör ve santral yapılandırmaları gösterilmez. Her açılış ve her sorgu İşlem geçmişine "Görüntüledi" olarak yazılır.
 Aynı sayfada canlıda kullanılan veritabanı hizmetinin (Supabase, Neon) web paneli adresi girilirse Ayarlar'da bir bağlantı çıkar.
 
-**[MySQL dalı] Sorgu ekranı bu sürümde kapalıdır**; aşağıdaki adımlar PostgreSQL (ana dal) içindir. MySQL'de doğrudan sorgu için phpMyAdmin kullanılır.
+**[MySQL dalı]** Sorgu ekranı ayrı kullanıcı istemez, kurulum gerekmez: uygulamanın bağlantısıyla ayrı bir yalnız okuma oturumunda çalışır (yukarıdaki MySQL notu). Aşağıdaki `READONLY_DATABASE_URL` adımları yalnız PostgreSQL (ana dal) içindir.
 
 **Sorgu ekranı** ayrı, yalnız okuma yetkili bir veritabanı kullanıcısıyla çalışır; bu kullanıcının gizli sütunlarda okuma izni
 hiç yoktur, her sorgu salt okunur işlemde, 10 saniye ve 500 satır sınırıyla ve kendi bağlantısıyla çalışır. Kurulum:
@@ -213,8 +216,11 @@ sunucuda değil, bilgisayarda yapılır.
    `npm run kurulum`). Tabloları kurar, ilk yöneticiyi açar. Sonra **Restart**. Script çalıştırma da SSH de yoksa: phpMyAdmin →
    İçe aktar → `uygulama/sql/0001_baslangic.sql`, sonra uygulama ilk açılışta başlangıç verisini kendisi eklemez; bu durumda
    hosting desteğinden bir kez `node uygulama/kurulum.cjs` çalıştırmasını isteyin.
-6. SSL: panel → SSL/TLS → AutoSSL (Let's Encrypt). Cron Jobs'a zamanlayıcı satırını ekleyin (yukarıdaki Zamanlanmış görevler);
-   gece yedeği de bununla alınır. Yedek klasörü (`BACKUP_DIR`) ve yüklenen dosyalar (`UPLOAD_DIR`) public_html dışında olsun.
+6. SSL: panel → SSL/TLS → AutoSSL (Let's Encrypt). `.env`'e `APP_URL` ve en az 16 karakterlik rastgele `ZAMANLAYICI_ANAHTARI`
+   yazın, panel → **Cron Jobs**'a şu satırı ekleyin (uygulama boştayken uyuduğu için gece yedeği ve zamanlanmış işler bununla çalışır):
+   `*/5 * * * * cd $HOME/sonka && bash scripts/zamanlayici.sh >> $HOME/sonka-zamanlayici.log 2>&1`
+   Yedekler `$HOME/sonka-yedek` klasörüne (public_html dışında) alınır; başka yer için `BACKUP_DIR`. Fotoğraflar `sonka/dosyalar`'da.
+   phpMyAdmin düğmesi için `.env`'e `PHPMYADMIN_URL="https://..."` (panelde phpMyAdmin'i açınca adres çubuğundaki adres).
 7. **PDF:** paylaşımlı hostingte Chrome genelde çalışmaz; PDF yerine aynı tasarımla "Yazdır / PDF kaydet" sayfası açılır.
 8. **Güncelleme:** önce yedek alın. Yeni paketteki `uygulama` klasörünü ve `app.js`'i eskisinin yerine koyun (`.env` ve `dosyalar`
    klasörü kalsın), `kurulum`u tekrar çalıştırın, Restart.

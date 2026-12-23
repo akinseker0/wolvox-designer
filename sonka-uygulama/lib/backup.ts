@@ -89,7 +89,8 @@ export async function readSchema(tx: Tx | typeof db = db): Promise<Record<string
   };
   const out: Record<string, ColInfo[]> = {};
   for (const r of rows) {
-    if (SKIP.has(r.table_name) || /GENERATED/i.test(r.extra ?? "")) continue;
+    // MySQL varsayılan değerli sütunlara da "DEFAULT_GENERATED" yazar; yalnız gerçekten hesaplanan sütunlar atlanır
+    if (SKIP.has(r.table_name) || /(VIRTUAL|STORED) GENERATED/i.test(r.extra ?? "")) continue;
     (out[r.table_name] ??= []).push({ n: r.column_name, t: norm(String(r.column_type), r.table_name, r.column_name), nullable: r.is_nullable === "YES", def: r.column_default != null });
   }
   return out;
@@ -399,6 +400,22 @@ export type Compat = {
   older: string[];
 };
 
+/** [MYSQL] Türün ailesi: PostgreSQL sürümünün yedeği (text, timestamp, numeric, jsonb, dizi, enum adı) MySQL / MariaDB
+ *  türleriyle (varchar, mediumtext, datetime, decimal, json, enum(...)) aynı ailedeyse uyumlu sayılır; değerler JSON'dan
+ *  yazıldığı için sütun türü yeter. Böylece PostgreSQL'deki demodan / eski kurulumdan alınan yedek de yüklenir. */
+function family(t: string): string {
+  const x = t.toLowerCase().trim();
+  if (/^(text|tinytext|mediumtext|longtext|character varying.*|varchar.*|character.*|char.*|uuid|citext)$/.test(x)) return "text";
+  if (/^(timestamp.*|datetime.*)$/.test(x)) return "datetime";
+  if (x === "date") return "date";
+  if (x === "boolean" || x === "tinyint(1)" || x === "bool") return "bool";
+  if (/^(integer|int|int4|smallint|int2|bigint|int8|mediumint|tinyint)(\(\d+\))?$/.test(x)) return "int";
+  if (/^(numeric.*|decimal.*|double.*|real|float.*)$/.test(x)) return "num";
+  if (/^(json|jsonb|array)$/.test(x) || x.startsWith("_")) return "json"; // PostgreSQL dizileri (_text, _int4) burada JSON listesi
+  if (/^enum\(/.test(x) || /^[a-z][a-z0-9_]*$/.test(x)) return "enum"; // PostgreSQL enum türü adıyla gelir
+  return x;
+}
+
 export function compare(backup: Record<string, ColInfo[]>, current: Record<string, ColInfo[]>): Compat {
   const r: Compat = { ok: true, newer: [], blocking: [], changed: [], older: [] };
   for (const [t, cols] of Object.entries(backup)) {
@@ -408,7 +425,7 @@ export function compare(backup: Record<string, ColInfo[]>, current: Record<strin
     for (const c of cols) {
       const k = cm.get(c.n);
       if (!k) r.newer.push(`${t}.${c.n}`);
-      else if (k.t !== c.t) r.changed.push(`${t}.${c.n} (${c.t} → ${k.t})`);
+      else if (k.t !== c.t && family(k.t) !== family(c.t)) r.changed.push(`${t}.${c.n} (${c.t} → ${k.t})`);
     }
     const bm = new Set(cols.map((c) => c.n));
     for (const c of cur) if (!bm.has(c.n)) (c.nullable || c.def ? r.older : r.blocking).push(`${t}.${c.n}`);
@@ -512,19 +529,25 @@ export async function restoreDatabase(o: Opened, keepSettings: string[] = []): P
 /** [MYSQL] Satırları parametreli çok satırlı INSERT ile yazar (bir komutta en çok ~20 000 değer). JSON sütunları metin olarak gönderilir. */
 async function insertRows(tx: Tx, t: string, cols: ColInfo[], rows: Record<string, unknown>[]): Promise<number> {
   if (!rows.length || !cols.length) return 0;
+  // Bir komutta en çok ~20 000 değer ve ~4 MB veri: paylaşımlı hostingte max_allowed_packet küçük olabilir (çoğunda 16 MB)
   const per = Math.max(1, Math.floor(20000 / cols.length));
+  const MAX_BYTES = 4 * 1024 * 1024;
   const list = cols.map((c) => q(c.n)).join(", ");
   const one = `(${cols.map(() => "?").join(", ")})`;
-  let n = 0;
-  for (let i = 0; i < rows.length; i += per) {
-    const part = rows.slice(i, i + per);
-    const vals: unknown[] = [];
-    for (const r of part) for (const c of cols) {
-      const v = r[c.n];
-      vals.push(v === undefined || v === null ? null : c.t === "json" || (typeof v === "object") ? JSON.stringify(v) : typeof v === "boolean" ? (v ? 1 : 0) : v);
-    }
-    n += await tx.$executeRawUnsafe(`INSERT INTO ${qt(t)} (${list}) VALUES ${part.map(() => one).join(", ")}`, ...vals);
+  const val = (c: ColInfo, v: unknown) => (v === undefined || v === null ? null : family(c.t) === "json" || (typeof v === "object") ? JSON.stringify(v) : typeof v === "boolean" ? (v ? 1 : 0) : v);
+  let n = 0, vals: unknown[] = [], count = 0, bytes = 0;
+  const flush = async () => {
+    if (!count) return;
+    n += await tx.$executeRawUnsafe(`INSERT INTO ${qt(t)} (${list}) VALUES ${Array(count).fill(one).join(", ")}`, ...vals);
+    vals = []; count = 0; bytes = 0;
+  };
+  for (const r of rows) {
+    const rv = cols.map((c) => val(c, r[c.n]));
+    const rb = rv.reduce<number>((a, v) => a + (typeof v === "string" ? Buffer.byteLength(v) : 8), 0);
+    if (count && (count >= per || bytes + rb > MAX_BYTES)) await flush();
+    vals.push(...rv); count++; bytes += rb;
   }
+  await flush();
   return n;
 }
 

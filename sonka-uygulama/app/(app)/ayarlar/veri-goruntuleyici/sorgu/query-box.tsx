@@ -39,7 +39,7 @@ export function QueryBox({ enabled }: { enabled: boolean }) {
         Örnek: {EXAMPLES.map(([t, q]) => <button key={t} type="button" className="sm" onClick={() => setSql(q)} disabled={!enabled}>{t}</button>)}
       </div>
       <textarea value={sql} onChange={(e) => setSql(e.target.value)} rows={8} spellCheck={false} disabled={!enabled}
-        style={{ width: "100%", fontFamily: "ui-monospace, monospace", fontSize: 13 }} placeholder={`SELECT "name", "phone" FROM "Customer" WHERE "name" ILIKE '%ahmet%'`}
+        style={{ width: "100%", fontFamily: "ui-monospace, monospace", fontSize: 13 }} placeholder={`SELECT name, phone FROM Customer WHERE name LIKE '%ahmet%'`}
         onKeyDown={(e) => { if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && sql.trim() && !busy) run(); }} />
       <div className="row-actions">
         <button type="button" className="primary" disabled={!enabled || busy || !sql.trim()} onClick={run}>{busy ? "Çalışıyor…" : "Çalıştır (Ctrl + Enter)"}</button>

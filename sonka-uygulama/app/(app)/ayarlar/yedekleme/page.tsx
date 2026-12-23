@@ -9,7 +9,7 @@ import { getSetting } from "@/lib/settings";
 import { PageHead, Card, Table } from "@/components/ui";
 import { RestoreBox } from "./restore-box";
 import { Submit, PasswordInput } from "@/components/client";
-import { runBackupNow, saveBackupOffsite, saveBackupSchedule, setupDbUser, testBackupOffsite } from "@/app/actions/backup";
+import { runBackupNow, saveBackupOffsite, saveBackupSchedule, testBackupOffsite } from "@/app/actions/backup";
 import { dbUserInfo } from "@/lib/dbUser";
 import { CopyButton } from "@/components/client";
 import { nbsp } from "@/lib/format";
@@ -24,7 +24,8 @@ export default async function Yedekleme() {
   const viewer = u.isSuper && !u.impersonatorId;
   const [list, sch, off, last, jobsAt, panel, conn] = await Promise.all([
     serverBackups(), getSchedule(), getOffsite(), lastRun(), getSetting<string | null>("jobs.lastRunAt", null),
-    viewer ? getSetting<{ url: string; label?: string } | null>("db.panel", null) : Promise.resolve(null),
+    // [MYSQL] phpMyAdmin bağlantısı: Ayarlar'da kaydedilen adres, yoksa .env'deki PHPMYADMIN_URL
+    viewer ? getSetting<{ url: string; label?: string } | null>("db.panel", null).then((p) => p?.url ? p : /^https:\/\//.test(process.env.PHPMYADMIN_URL ?? "") ? { url: process.env.PHPMYADMIN_URL!, label: "phpMyAdmin" } : null) : Promise.resolve(null),
     viewer ? dbUserInfo() : Promise.resolve(null),
   ]);
   const lastAuto = list.find((f) => f.name.startsWith("sonka-gece-"));
@@ -41,9 +42,9 @@ export default async function Yedekleme() {
           <div className="actions">
             <Link className="btn primary" href="/ayarlar/veri-goruntuleyici">Veritabanını aç</Link>
             <Link className="btn" href="/ayarlar/veri-goruntuleyici/sorgu">Sorgu ekranı</Link>
-            {panel?.url && /^https:\/\//.test(panel.url) ? <a className="btn" href={panel.url} target="_blank" rel="noopener noreferrer">{panel.label || "Veritabanı paneli"} ↗</a> : null}
+            {panel?.url && /^https:\/\//.test(panel.url) ? <a className="btn" href={panel.url} target="_blank" rel="noopener noreferrer">{panel.label || "phpMyAdmin"} ↗</a> : null}
           </div>
-          <p className="small muted">{panel?.url ? "Panel bağlantısını değiştirmek için" : "Veritabanı bir hizmetteyse (Supabase, Neon gibi) onun web paneline bağlantı eklemek için"} <Link href="/ayarlar/veri-goruntuleyici#panel">buraya</Link> bakın.</p>
+          <p className="small muted">{panel?.url ? "phpMyAdmin bağlantısını değiştirmek için" : "Hosting panelindeki phpMyAdmin'e giden düğmeyi eklemek için"} <Link href="/ayarlar/veri-goruntuleyici#panel">buraya</Link> bakın.</p>
         </Card>
       ) : null}
 
@@ -76,7 +77,7 @@ export default async function Yedekleme() {
             <form action="/api/yedek" method="post" className="inline"><Submit>Dışa aktar (bilgisayara indir)</Submit></form>
             {viewer ? <form action="/api/yedek/sql" method="post" className="inline"><Submit>SQL olarak indir</Submit></form> : null}
           </div>
-          <p className="small muted">Dışa aktarılan dosya fotoğraf ve belgeleri de içerir; bu sistemde &quot;İçe aktar&quot; ile şifresiz açılır.{viewer ? <> &quot;SQL olarak indir&quot; standart PostgreSQL dosyasıdır (pgAdmin, psql); fotoğrafları içermez. <b>Bu dosya şifresizdir</b>, içindeki bütün bilgiler açıkça okunur.</> : null}</p>
+          <p className="small muted">Dışa aktarılan dosya fotoğraf ve belgeleri de içerir; bu sistemde &quot;İçe aktar&quot; ile şifresiz açılır.{viewer ? <> &quot;SQL olarak indir&quot; standart MySQL dosyasıdır (phpMyAdmin → İçe aktar); fotoğrafları içermez. <b>Bu dosya şifresizdir</b>, içindeki bütün bilgiler açıkça okunur.</> : null}</p>
           <details>
             <summary className="small">Otomatik yedek ayarı</summary>
             <form action={saveBackupSchedule} className="form-grid">

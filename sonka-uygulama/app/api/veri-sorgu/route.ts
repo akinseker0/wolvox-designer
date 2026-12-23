@@ -1,5 +1,5 @@
 // Veri görüntüleyici sorgu ekranı: tek bir okuma sorgusu çalıştırır (yalnız süper yönetici).
-// Sorgu yalnız okuma yetkili ayrı kullanıcıyla, salt okunur işlemde, süre ve satır sınırıyla çalışır (lib/dbViewer.ts).
+// [MYSQL] Sorgu ayrı, yalnız okuma oturumunda; gizli alan denetimi, süre ve satır sınırıyla çalışır (lib/dbViewer.ts).
 import { getUser } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { allow } from "@/lib/rateLimit";

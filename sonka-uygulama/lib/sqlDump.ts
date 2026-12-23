@@ -33,7 +33,7 @@ export async function writeSqlDump(out: Writable, by: string) {
       `SELECT TABLE_NAME AS tbl, COLUMN_NAME AS col FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA = DATABASE() AND CONSTRAINT_NAME = 'PRIMARY' ORDER BY TABLE_NAME, ORDINAL_POSITION`);
     for (const t of tables) {
       if (NO_DATA.has(t)) continue;
-      const list = cols.filter((c) => c.tbl === t && !/GENERATED/i.test(c.extra ?? ""));
+      const list = cols.filter((c) => c.tbl === t && !/(VIRTUAL|STORED) GENERATED/i.test(c.extra ?? ""));
       if (!list.length) continue;
       const names = list.map((c) => q(c.col)).join(", ");
       const expr = `CONCAT_WS(', ', ${list.map((c) => `QUOTE(${q(c.col)})`).join(", ")})`;

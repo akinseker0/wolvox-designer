@@ -1,5 +1,5 @@
 "use server";
-// Ayarlar'daki "Veritabanı paneli" bağlantısı (Supabase, Neon gibi hizmetin web paneli). Yalnız süper yönetici.
+// Veritabanı ve yedek sayfasındaki phpMyAdmin (ya da veritabanı hizmetinin web paneli) düğmesi. Yalnız süper yönetici.
 import { done, fail } from "@/lib/action";
 import { audit } from "@/lib/audit";
 import { setSetting } from "@/lib/settings";
@@ -20,5 +20,5 @@ export async function saveDbPanel(fd: FormData) {
   }
   await setSetting("db.panel", url ? { url, label } : null);
   await audit(me, "UPDATE", "Setting", { label: url ? `Veritabanı paneli bağlantısı: ${new URL(url).host}` : "Veritabanı paneli bağlantısı kaldırıldı" });
-  return done(url ? "Veritabanı paneli bağlantısı kaydedildi; Ayarlar sayfasında görünür" : "Bağlantı kaldırıldı", PAGE);
+  return done(url ? "phpMyAdmin bağlantısı kaydedildi; Veritabanı ve yedek sayfasında görünür" : "Bağlantı kaldırıldı", PAGE);
 }

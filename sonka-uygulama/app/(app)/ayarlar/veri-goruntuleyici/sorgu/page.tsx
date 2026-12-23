@@ -23,7 +23,7 @@ export default async function Sorgu() {
       {problem ? <div className="warnbox">{problem}</div> : null}
       <Card><QueryBox enabled={!problem} /></Card>
       <Card title="Tablolar ve sütunlar">
-        <p className="small muted">Tablo ve sütun adlarını çift tırnakla yazın (ör. &quot;Customer&quot;.&quot;name&quot;). Aynı adlı iki sütuna AS ile farklı ad verin. Gizli sütunlar listede yok.</p>
+        <p className="small muted">Tablo ve sütun adlarını listedeki gibi yazın, isterseniz ters tırnakla (ör. `Customer`.`name`). Aramada büyük / küçük harf ve İ/ı fark etmez. Aynı adlı iki sütuna AS ile farklı ad verin. Gizli sütunlar listede yok ve sorguda adıyla kullanılamaz.</p>
         <div className="small" style={{ columns: "320px", columnGap: 24 }}>
           {Object.entries(schema).map(([t, cols]) => (
             <details key={t} style={{ breakInside: "avoid" }}>
