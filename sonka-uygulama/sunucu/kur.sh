@@ -53,7 +53,13 @@ adim "Sistem paketleri (birkaç dakika sürebilir)"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -q
 [ -z "$DENEME" ] && apt-get -yq -o Dpkg::Options::=--force-confold upgrade
-apt-get install -yq ca-certificates curl gnupg git openssl sudo ufw fail2ban nginx postgresql postgresql-contrib \
+# PostgreSQL 16: Ubuntu 22.04'ün kendi paketi 14'tür; orada uygulamanın CREATEROLE izni sunucuda komut çalıştırmaya
+# kadar gidebilir. 24.04'ün paketi zaten 16. Eskilerde PostgreSQL'in resmi deposu (postgresql-common'daki betik) eklenir.
+if [ "${VERSION_ID%%.*}" -lt 24 ] 2>/dev/null; then
+  apt-get install -yq postgresql-common
+  /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+fi
+apt-get install -yq ca-certificates curl gnupg git openssl sudo ufw fail2ban nginx postgresql-16 \
   certbot python3-certbot-nginx unattended-upgrades logrotate \
   fonts-dejavu-core fonts-liberation fonts-noto-core libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 \
   libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libpango-1.0-0 libcairo2
@@ -100,6 +106,8 @@ adim "PostgreSQL"
 if [ -n "$DENEME" ] && ! pg_lsclusters -h | grep -q online; then pg_ctlcluster "$(pg_lsclusters -h | awk 'NR==1{print $1}')" main start; fi
 [ -z "$DENEME" ] && systemctl enable --now postgresql >/dev/null
 psqlp() { sudo -u postgres psql -v ON_ERROR_STOP=1 -qtA "$@"; }
+PG_SURUM="$(psqlp -c 'SHOW server_version_num' || echo 0)"
+[ "${PG_SURUM:-0}" -ge 160000 ] || hata "5432 portundaki PostgreSQL 16 ya da üstü olmalı (bulunan: $PG_SURUM). Eski sürümün kümesini durdurup (pg_lsclusters) betiği yeniden çalıştırın."
 # CREATEROLE: uygulama pgAdmin kullanıcısını (sonka_ozel) ve sorgu ekranının yalnız okuma kullanıcısını kendisi açar.
 # PostgreSQL 16'da bu izin yalnız uygulamanın açtığı rolleri yönetmeye yeter; süper kullanıcı değildir.
 if [ "$(psqlp -c "SELECT 1 FROM pg_roles WHERE rolname='$DB_KUL'")" != 1 ]; then psqlp -c "CREATE ROLE \"$DB_KUL\" LOGIN CREATEROLE PASSWORD '$DB_SIFRE'"; else psqlp -c "ALTER ROLE \"$DB_KUL\" LOGIN CREATEROLE PASSWORD '$DB_SIFRE'"; fi
@@ -130,6 +138,14 @@ fi
 olarak git -C "$KAYNAK" log --oneline -1
 
 adim "Ayar dosyası (.env)"
+KOPYA=/etc/sonka/env.kopya
+anahtar() { grep -E '^DATA_KEY=' "$1" 2>/dev/null | tail -1 | cut -d= -f2- | tr -d '"' || true; }
+if [ ! -f "$ENVF" ] && [ -f "$KOPYA" ] && [ -n "$(anahtar "$KOPYA")" ]; then
+  # Kod klasörü silinip yeniden indirildiyse eski ayarlar (DATA_KEY) kopyadan geri gelir; yeni anahtar üretilmez,
+  # yoksa eski yedekler ve kayıtlı entegrasyon şifreleri açılamaz
+  install -o "$KUL" -g "$KUL" -m 600 "$KOPYA" "$ENVF"
+  echo "Ayar dosyası $KOPYA kopyasından geri yüklendi"
+fi
 if [ ! -f "$ENVF" ]; then
   cat > "$ENVF" <<EOF
 # sunucu/kur.sh yazdı ($(date '+%F %T')). DATA_KEY'i kaybetmeyin: yedekler ve kayıtlı entegrasyon şifreleri onunla açılır.
@@ -155,8 +171,13 @@ fi
 sed -i '/^VERITABANI_DIS_ADRES=/d' "$ENVF"
 [ -n "$PG_IP" ] && echo "VERITABANI_DIS_ADRES=\"$ALAN\"" >> "$ENVF"
 grep -q '^VERITABANI_OZEL_KULLANICI=' "$ENVF" || echo "VERITABANI_OZEL_KULLANICI=\"$OZEL_KUL\"" >> "$ENVF"
-# Ana .env'in bir kopyası (yalnız root): sunucu bozulursa DATA_KEY ile yedekler açılabilsin
-cp "$ENVF" /etc/sonka/env.kopya; chmod 600 /etc/sonka/env.kopya
+# Ana .env'in bir kopyası (yalnız root): sunucu bozulursa DATA_KEY ile yedekler açılabilsin.
+# Kopyadaki anahtar farklıysa eski kopya silinmez, tarihli adla saklanır (eski yedekler onunla açılır).
+if [ -f "$KOPYA" ] && [ -n "$(anahtar "$KOPYA")" ] && [ "$(anahtar "$KOPYA")" != "$(anahtar "$ENVF")" ]; then
+  ESKI="$KOPYA.eski-$(date +%Y%m%d%H%M%S)"; cp -p "$KOPYA" "$ESKI"
+  echo "UYARI: .env'deki DATA_KEY kopyadakinden farklı. Eski kopya $ESKI olarak saklandı; eski yedekler o anahtarla açılır."
+fi
+( umask 077; grep -v '^SEED_ADMIN_PASSWORD=' "$ENVF" > "$KOPYA" ); chmod 600 "$KOPYA"
 
 adim "Paketler ve derleme (5-10 dakika)"
 [ -z "$DENEME" ] && systemctl stop sonka 2>/dev/null || true
