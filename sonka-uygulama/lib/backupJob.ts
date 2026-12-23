@@ -17,7 +17,7 @@ export const K_OFFSITE = "backup.offsite";
 export const K_LAST = "backup.lastRun";
 export const K_DAY = "backup.lastDay";
 /** Geri yüklemede bu ayarlar şimdiki hâliyle kalır (yedekteki eski hâl gelmez). */
-export const PRESERVE_ON_RESTORE = [K_SCHEDULE, K_OFFSITE, K_LAST, K_DAY, "db.panel"];
+export const PRESERVE_ON_RESTORE = [K_SCHEDULE, K_OFFSITE, K_LAST, K_DAY, "db.panel", "db.ozel"];
 
 export type Schedule = { enabled: boolean; hour: number; keepDays: number; files: boolean; password: string };
 export type LastRun = { at: string; ok: boolean; file?: string; size?: number; rows?: number; files?: number; error?: string; offsite?: { ok: boolean; message: string } };

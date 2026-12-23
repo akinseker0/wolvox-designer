@@ -41,6 +41,8 @@ Kaynak: `/mnt/project-files/sonka/denetim/canliya-cikis-temel-eksikler-2026-12-2
   - Otomatik yedek ayar hiç kaydedilmemişse açık (her gece 03:00, 14 gün). Zamanlayıcı çalışmalı.
   - İçe aktarmada dosya bilinen anahtarlarla sırayla denenir (otomatik anahtar, BACKUP_PASSWORD, eski gece yedeği şifresi); hiçbiri açmazsa yalnız o zaman şifre sorulur (eski usul dosyalar). Veri silme şifresi ve "GERİ YÜKLE" yazma kalktı.
   - Toplu silme öncesi yedek de otomatik anahtarla alınır; silme işleminin kendisi veri silme şifresini istemeye devam eder.
+- **SQL olarak indir (2026-12-22, kullanıcı isteği):** Veritabanı ve yedek sayfasında, yalnız süper yöneticiye. Şifresiz, standart PostgreSQL dökümü (`lib/sqlDump.ts`, `/api/yedek/sql`); pg_dump gerekmez, yapı PostgreSQL'in katalog işlevleriyle yazılır. Fotoğrafları içermez. Boş veritabanına `psql -v ON_ERROR_STOP=1 -f` ile hatasız yüklendiği ve tablo sayılarının tuttuğu denendi. SQL'in Sonka'ya içe aktarılması yok (kullanıcı kararı: onun yerine doğrudan bağlantı).
+- **Doğrudan bağlantı (pgAdmin, DBeaver):** ayrı veritabanı kullanıcısı `sonka_ozel` (`lib/dbUser.ts`, her açılışta `instrumentation-node.ts`'ten): Sonka tablolarında SELECT, INSERT, UPDATE, DELETE, TRIGGER; kendi nesneleri için `ozel` şeması (USAGE + CREATE). Tablo sahibi olmadığı için yapı değiştiremez. Şifre otomatik, `db.ozel` ayarında DATA_KEY ile şifreli; geri yüklemede korunur. Sayfada sunucu, port, veritabanı, kullanıcı, şifre (göster / kopyala), "İzinleri yenile". Dış bağlantı canlıda IP izni ya da SSH tüneliyle (README → Doğrudan bağlantı; `VERITABANI_DIS_ADRES`, `VERITABANI_DIS_PORT`).
 
 ## Muhasebe sekmeleri (müşteri revizesi, 2026-12-21)
 
