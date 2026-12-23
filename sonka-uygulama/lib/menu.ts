@@ -92,7 +92,7 @@ const CHILDREN: Record<string, MenuChild[]> = {
     { label: "Genel", href: "/ayarlar/genel", perms: ["settings.general", "users.manage"], tabOnly: T }, { label: "Şubeler", href: "/ayarlar/subeler", perms: ["settings.general"], tabOnly: T }, { label: "Fatura tanımları", href: "/ayarlar/fatura-tanimlari", perms: ["settings.general"], tabOnly: T },
     { label: "Fatura tasarımı", href: "/ayarlar/fatura-tasarimi", perms: ["settings.general"], tabOnly: T }, { label: "Personel girişleri", href: "/ayarlar/kullanicilar", perms: ["users.manage"], tabOnly: T },
     { label: "Menü düzeni", href: "/ayarlar/menu", perms: ["roles.manage"], tabOnly: T }, { label: "Banka ve POS", href: "/ayarlar/odeme", perms: ["settings.bankPos"], tabOnly: T }, { label: "Entegrasyonlar", href: "/ayarlar/entegrasyonlar", perms: ["settings.integrations"], tabOnly: T },
-    { label: "İşlem geçmişi", href: "/ayarlar/islem-gecmisi", perms: ["audit.view"], tabOnly: T }, { label: "Veritabanı ve yedek", href: "/ayarlar/yedekleme", perms: ["backup.create", "backup.restore"], tabOnly: T }, { label: "Veri silme", href: "/ayarlar/veri-silme", perms: ["data.bulkDelete"], tabOnly: T },
+    { label: "İşlem geçmişi", href: "/ayarlar/islem-gecmisi", perms: ["audit.view"], tabOnly: T }, { label: "Veritabanı ve yedek", href: "/ayarlar/yedekleme", perms: ["backup.create", "backup.restore"], tabOnly: T },
     { label: "Profil", href: "/ayarlar/profil", tabOnly: T },
   ],
 };
@@ -101,7 +101,7 @@ for (const kids of Object.values(CHILDREN)) { let g: string | undefined; for (co
 for (const m of MENU) if (CHILDREN[m.key]) m.children = CHILDREN[m.key];
 
 /** Ana sayfaya girmek için gereken yetki (alt menüsü süzülünce ana bağlantı ilk görünen alt sayfaya kayar). */
-const SETTINGS_PERMS = ["settings.general", "users.manage", "roles.manage", "settings.bankPos", "settings.integrations", "audit.view", "backup.create", "backup.restore", "data.bulkDelete"];
+const SETTINGS_PERMS = ["settings.general", "users.manage", "roles.manage", "settings.bankPos", "settings.integrations", "audit.view", "backup.create", "backup.restore"];
 
 /** Kullanıcının göreceği menü: üst menü ve alt bağlantılar yetkiye göre süzülür.
  *  Tek alt bağlantı kalırsa açılır menü yerine o bağlantı gösterilir (ör. teknisyende "Stok durumu", "Personel hakedişleri"). */

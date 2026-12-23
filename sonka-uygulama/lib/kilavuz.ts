@@ -618,7 +618,7 @@ export const GUIDE: GuideTopic[] = [
     ],
   },
   {
-    slug: "yedekleme", title: "Veritabanı, yedek ve veri silme", summary: "Otomatik yedek, dışa ve içe aktarma, toplu silme", perms: ["backup.create", "backup.restore", "data.bulkDelete"], routes: ["/ayarlar/yedekleme", "/ayarlar/veri-silme"],
+    slug: "yedekleme", title: "Veritabanı ve yedek", summary: "Otomatik yedek, dışa ve içe aktarma", perms: ["backup.create", "backup.restore"], routes: ["/ayarlar/yedekleme"],
     sections: [
       { id: "yedek", title: "Yedek alma", text: [
         "Ayarlar > Veritabanı ve yedek. Şifre sorulmaz.",
@@ -631,18 +631,6 @@ export const GUIDE: GuideTopic[] = [
         "2. \"İçe aktar\"a basın ve \"Emin misiniz?\" sorusuna Tamam deyin.",
         "Yüklemeden önce şimdiki hâlin yedeği kendiliğinden alınır (listede \"İçe aktarmadan önce\"). Yükleme tek işlemde yapılır: hata olursa veritabanı değişmez.",
         "Eskiden elle şifreyle alınmış bir dosyada şifre sorulur. Uygulamanın eski bir sürümünden alınmış yedek uygulamadan yüklenmez; sunucuda README adımlarıyla yüklenir.",
-      ] },
-      { id: "sifre", title: "Veri silme şifresi", text: [
-        "Toplu silme, giriş şifresinden ayrı bir firma veri silme şifresi ister. Ayarlar > Toplu veri silme > Veri silme şifresi bölümünde giriş şifrenizle belirlenir; değiştirmek için mevcut şifre de gerekir.",
-        "Unutulursa sunucuda scripts/veri-silme-sifresi-sifirla.mjs ile kaldırılır ve yenisi belirlenir.",
-      ] },
-      { id: "silme", title: "Toplu veri silme", text: [
-        "Silinebilen gruplar: servisler, müşteriler (bağlı servisler, satışlar, " + (FEATURES.kiralama ? "kiralamalar, " : "") + "projeler ve bakım hatırlatmalarıyla), satışlar, ürünler (stok kayıtlarıyla), teklifler, kasa ve banka hareketleri, SMS geçmişi.",
-        "1. Ayarlar > Toplu veri silme sayfasında gruptaki \"Tamamen sil\"e basın.",
-        "2. Önizlemede neyin silineceğini ve neyin kalacağını okuyun.",
-        "3. Veri silme şifresini yazın, isterseniz \"Numaraları baştan başlat\"ı işaretleyin, onay kutusunu işaretleyip \"Evet, kalıcı olarak sil\"e basın.",
-        "Silmeden önce sunucuya otomatik yedek alınır (adı \"silme-oncesi\" ile başlar). Yedek alınamazsa hiçbir şey silinmez.",
-        "Kasa, banka ve stok hareketleri kendi grupları dışında silinmez; belge silinse de bakiyeler değişmez.",
       ] },
     ],
   },
