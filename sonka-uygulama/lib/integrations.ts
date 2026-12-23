@@ -1,6 +1,8 @@
 import { FEATURES } from "./features";
 // Entegrasyon tanımları (16-ayarlar.md "Canlı doğrulama"). Gizli alanlar kaydedildikten sonra ekrana geri yazılmaz.
-export type IntField = { k: string; label: string; secret?: boolean; type?: "text" | "number" | "select" | "bank"; options?: [string, string][]; def?: string; hint?: string };
+export type IntField = { k: string; label: string; secret?: boolean; type?: "text" | "number" | "select" | "bank"; options?: [string, string][]; def?: string; hint?: string;
+  /** Yalnız e-Fatura ekranı: alanın durduğu bölüm ve "Gelişmiş" altında kapalı durup durmadığı. */
+  sec?: "genel" | "BIRFATURA" | "EDM" | "irs" | "irs-EDM"; adv?: boolean };
 export type IntDef = { key: string; slug: string; label: string; group: string; desc: string; fields: IntField[]; testMode?: string; payment?: boolean; note?: string; pos?: boolean };
 
 const BANK: IntField = { k: "bankAccountId", label: "Tahsilatın yazılacağı banka hesabı", type: "bank" };
@@ -32,29 +34,29 @@ const ALL_INTEGRATIONS: IntDef[] = [
     desc: "BirFatura ya da EDM üzerinden. Alıcı e-Fatura mükellefiyse e-Fatura, değilse e-Arşiv kesilir; kesilen faturadaki ürünler stoktan düşer.",
     note: "Firma bilgileri (unvan, VKN, vergi dairesi, adres) Ayarlar > Genel sayfasından alınır. Gönderim hatası faturayı geri almaz; hata faturada yazar, \"Yeniden gönder\" ile denenir.",
     fields: [
-      { k: "mode", label: "Kesim", type: "select", options: [["PASIF", "Deneme: Sonka'da kesilir, entegratöre gitmez (resmi değil)"], ["AKTIF", "Entegratöre gönder"]], def: "PASIF" },
-      { k: "provider", label: "Entegratör", type: "select", options: [["BIRFATURA", "BirFatura"], ["EDM", "EDM Bilişim"]], def: "BIRFATURA" },
-      { k: "scenario", label: "e-Fatura senaryosu", type: "select", options: [["TEMEL", "Temel fatura"], ["TICARI", "Ticari fatura (alıcı kabul / red verebilir)"]], def: "TEMEL" },
-      { k: "zeroVatCode", label: "KDV %0 satırlarda istisna kodu", def: "351", hint: "GİB KDV muafiyet kodu; 351 = İstisna olmayan diğer (doğrulanmadı: muhasebecinize sorun)" },
-      { k: "lowCreditThreshold", label: "Kontör uyarı sınırı", type: "number", def: "50" },
-      { k: "bfApiKey", label: "BirFatura: API anahtarı (X-Api-Key)", secret: true },
-      { k: "bfSecretKey", label: "BirFatura: gizli anahtar (X-Secret-Key)", secret: true },
-      { k: "bfIntegrationKey", label: "BirFatura: entegrasyon anahtarı (X-Integration-Key)", secret: true, hint: "BirFatura panelinde Entegrasyonlar bölümünden alınır" },
-      { k: "bfLiveUrl", label: "BirFatura: canlı adres", def: "https://uygulama.edonustur.com" },
-      { k: "bfTestUrl", label: "BirFatura: test adresi", def: "", hint: "BirFatura'nın verdiği test adresi. Boşsa test ortamında gönderim yapılmaz" },
-      { k: "bfPortalUrl", label: "BirFatura: portal adresi", def: "https://uygulama.edonustur.com", hint: "e-Arşiv iptali portaldan yapılır" },
-      { k: "edmUsername", label: "EDM: kullanıcı adı" },
-      { k: "edmPassword", label: "EDM: şifre", secret: true },
-      { k: "edmSenderAlias", label: "EDM: gönderici etiketi (GB)", hint: "Ör. urn:mail:defaultgb@firmaniz.com.tr; e-Fatura için gerekir" },
-      { k: "edmLiveUrl", label: "EDM: canlı servis adresi", def: "https://portal2.edmbilisim.com.tr/EFaturaEDM/EFaturaEDM.svc" },
-      { k: "edmTestUrl", label: "EDM: test servis adresi", def: "https://test.edmbilisim.com.tr/EFaturaEDM21ea/EFaturaEDM.svc" },
-      { k: "edmSoapAction", label: "EDM: SOAPAction öneki", def: "http://tempuri.org/EFaturaEDMPort/", hint: "Doğrulanmadı; EDM'nin WSDL'indeki soapAction değerlerinin başı" },
-      { k: "edmPortalUrl", label: "EDM: portal adresi", def: "https://portal2.edmbilisim.com.tr", hint: "e-Arşiv iptali portaldan yapılır" },
-      { k: "despatchUse", label: "e-İrsaliye", type: "select", options: [["EVET", "Kullan: satış ve alış iade irsaliyeleri e-İrsaliye olarak gönderilebilir"], ["HAYIR", "Kullanma"]], def: "EVET", hint: "Kesim \"Deneme\" ise e-İrsaliye de yalnız Sonka'da deneme kaydı olur. BirFatura'da aynı anahtarlar kullanılır" },
-      { k: "edmDespatchSenderAlias", label: "EDM: e-İrsaliye gönderici etiketi (GB)", hint: "Ör. urn:mail:irsaliyegb@firmaniz.com.tr; e-Fatura etiketinden ayrıdır" },
-      { k: "edmDespatchLiveUrl", label: "EDM: e-İrsaliye canlı servis adresi", def: "https://portal2.edmbilisim.com.tr/EFaturaEDM/EIrsaliyeEDM.svc" },
-      { k: "edmDespatchTestUrl", label: "EDM: e-İrsaliye test servis adresi", def: "https://test.edmbilisim.com.tr/EFaturaEDM21ea/EIrsaliyeEDM.svc", hint: "Doğrulanmadı; EDM'nin verdiği test adresiyle değiştirin" },
-      { k: "edmDespatchSoapAction", label: "EDM: e-İrsaliye SOAPAction öneki", def: "http://tempuri.org/EIrsaliyeEDMPort/", hint: "Doğrulanmadı; EDM'nin e-İrsaliye WSDL'indeki soapAction değerlerinin başı" },
+      { k: "mode", label: "Kesim", type: "select", options: [["PASIF", "Deneme: Sonka'da kesilir, entegratöre gitmez (resmi değil)"], ["AKTIF", "Entegratöre gönder"]], def: "PASIF", sec: "genel" },
+      { k: "provider", label: "Entegratör", type: "select", options: [["BIRFATURA", "BirFatura"], ["EDM", "EDM Bilişim"]], def: "BIRFATURA", sec: "genel" },
+      { k: "scenario", label: "e-Fatura senaryosu", type: "select", options: [["TEMEL", "Temel fatura"], ["TICARI", "Ticari fatura (alıcı kabul / red verebilir)"]], def: "TEMEL", sec: "genel" },
+      { k: "zeroVatCode", label: "KDV %0 satırlarda istisna kodu", def: "351", hint: "GİB KDV muafiyet kodu; 351 = İstisna olmayan diğer (doğrulanmadı: muhasebecinize sorun)", sec: "genel" },
+      { k: "lowCreditThreshold", label: "Kontör uyarı sınırı", type: "number", def: "50", sec: "genel" },
+      { k: "bfApiKey", label: "BirFatura: API anahtarı (X-Api-Key)", secret: true, sec: "BIRFATURA" },
+      { k: "bfSecretKey", label: "BirFatura: gizli anahtar (X-Secret-Key)", secret: true, sec: "BIRFATURA" },
+      { k: "bfIntegrationKey", label: "BirFatura: entegrasyon anahtarı (X-Integration-Key)", secret: true, hint: "BirFatura panelinde Entegrasyonlar bölümünden alınır", sec: "BIRFATURA" },
+      { k: "bfLiveUrl", label: "BirFatura: canlı adres", def: "https://uygulama.edonustur.com", sec: "BIRFATURA", adv: true },
+      { k: "bfTestUrl", label: "BirFatura: test adresi", def: "", hint: "BirFatura'nın verdiği test adresi. Boşsa test ortamında gönderim yapılmaz", sec: "BIRFATURA", adv: true },
+      { k: "bfPortalUrl", label: "BirFatura: portal adresi", def: "https://uygulama.edonustur.com", hint: "e-Arşiv iptali portaldan yapılır", sec: "BIRFATURA", adv: true },
+      { k: "edmUsername", label: "EDM: kullanıcı adı", sec: "EDM" },
+      { k: "edmPassword", label: "EDM: şifre", secret: true, sec: "EDM" },
+      { k: "edmSenderAlias", label: "EDM: gönderici etiketi (GB)", hint: "Ör. urn:mail:defaultgb@firmaniz.com.tr; e-Fatura için gerekir", sec: "EDM" },
+      { k: "edmLiveUrl", label: "EDM: canlı servis adresi", def: "https://portal2.edmbilisim.com.tr/EFaturaEDM/EFaturaEDM.svc", sec: "EDM", adv: true },
+      { k: "edmTestUrl", label: "EDM: test servis adresi", def: "https://test.edmbilisim.com.tr/EFaturaEDM21ea/EFaturaEDM.svc", sec: "EDM", adv: true },
+      { k: "edmSoapAction", label: "EDM: SOAPAction öneki", def: "http://tempuri.org/EFaturaEDMPort/", hint: "Doğrulanmadı; EDM'nin WSDL'indeki soapAction değerlerinin başı", sec: "EDM", adv: true },
+      { k: "edmPortalUrl", label: "EDM: portal adresi", def: "https://portal2.edmbilisim.com.tr", hint: "e-Arşiv iptali portaldan yapılır", sec: "EDM", adv: true },
+      { k: "despatchUse", label: "e-İrsaliye", type: "select", options: [["EVET", "Kullan: satış ve alış iade irsaliyeleri e-İrsaliye olarak gönderilebilir"], ["HAYIR", "Kullanma"]], def: "EVET", hint: "Kesim \"Deneme\" ise e-İrsaliye de yalnız Sonka'da deneme kaydı olur. BirFatura'da aynı anahtarlar kullanılır", sec: "irs" },
+      { k: "edmDespatchSenderAlias", label: "EDM: e-İrsaliye gönderici etiketi (GB)", hint: "Ör. urn:mail:irsaliyegb@firmaniz.com.tr; e-Fatura etiketinden ayrıdır", sec: "irs-EDM" },
+      { k: "edmDespatchLiveUrl", label: "EDM: e-İrsaliye canlı servis adresi", def: "https://portal2.edmbilisim.com.tr/EFaturaEDM/EIrsaliyeEDM.svc", sec: "irs-EDM", adv: true },
+      { k: "edmDespatchTestUrl", label: "EDM: e-İrsaliye test servis adresi", def: "https://test.edmbilisim.com.tr/EFaturaEDM21ea/EIrsaliyeEDM.svc", hint: "Doğrulanmadı; EDM'nin verdiği test adresiyle değiştirin", sec: "irs-EDM", adv: true },
+      { k: "edmDespatchSoapAction", label: "EDM: e-İrsaliye SOAPAction öneki", def: "http://tempuri.org/EIrsaliyeEDMPort/", hint: "Doğrulanmadı; EDM'nin e-İrsaliye WSDL'indeki soapAction değerlerinin başı", sec: "irs-EDM", adv: true },
     ] },
   { key: "ODEAL_EFATURA", slug: "odeal", label: "Ödeal e-Fatura", group: "Fatura", pos: true, desc: "Tamamlanan servis Ödeal POS'a sepet olarak gider; cihazda onaylanınca fatura kesilir, fatura no servise işlenir.",
     note: "Kapalıyken servislerden Ödeal'a gönderilemez; fatura no elle girilebilir.",
