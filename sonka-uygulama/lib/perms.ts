@@ -111,7 +111,6 @@ export const PERM_GROUPS: PermGroup[] = [
     { key: "users.manage", label: "Personel girişleri", desc: "Süperadmin hesaplarına dokunamaz" },
     { key: "settings.bankPos", label: "Banka hesapları ve POS cihazları" },
     { key: "settings.integrations", label: "Entegrasyonlar" },
-    { key: "data.bulkDelete", label: "Toplu veri silme" },
     { key: "backup.create", label: "Yedek alma" },
     { key: "backup.restore", label: "Yedekten geri yükleme" },
     { key: "roles.manage", label: "Roller, yetkiler ve menü düzeni" },

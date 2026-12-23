@@ -16,7 +16,6 @@ const ITEMS: [string, string, string, string[]][] = [
   ["/ayarlar/partnerler", "Partner firmalar", "Partner ekle; kasa ve depo kendiliğinden açılır", ["partners.manage"]],
   ["/ayarlar/islem-gecmisi", "İşlem geçmişi", "Kim, ne zaman, neyi değiştirdi", ["audit.view"]],
   ["/ayarlar/yedekleme", "Veritabanı ve yedek", "Veritabanını açma, otomatik yedek, dışa ve içe aktarma", ["backup.create", "backup.restore"]],
-  ["/ayarlar/veri-silme", "Toplu veri silme", "Kayıt gruplarını kalıcı silme", ["data.bulkDelete"]],
 ];
 
 export default async function AyarlarIndex() {
