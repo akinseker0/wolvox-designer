@@ -118,6 +118,10 @@ Dönem İstanbul saatiyle bugünü içeren gün, hafta (Pazartesi–Pazar), ay y
 | Bekleyen işler | Planlanan tarihi dönem sonuna kadar olan ya da tarihsiz açık işler (gecikenler dahil). | İş listesi, önce öncelik |
 | Acil işler | Bekleyen işlerden önceliği Acil olanlar. | İş listesi |
 
+## Düzen taraması (müşteri isteği, 2026-12-23)
+
+Listelerde işlem düğmeleri üst üste biniyor, satırlar taşıyordu. Neden: düğme dizisi sınıfı (actions / inline) doğrudan tablo hücresine verilmişti; hücre esneyip satırın dışına taşıyordu. 26 hücrede düğmeler hücre içindeki bir kutuya alındı. Personel girişlerinde Durum artık her satırda aynı rozet; aktif / pasif yapma düğmesi işlemlere taşındı ("Pasif yap" / "Aktif yap"). Ödeme ayarlarında Aktif / Pasif de rozet. 153 sayfa 1366, 1920 ve 390 genişlikte tarandı (üst üste binen ya da hücreden taşan öğe, yatay taşma, kesik düğme yazısı): önce 6 ekranda sorun, sonra 0. Yalnız Chromium'la denendi; Edge aynı motoru kullanır (doğrulanmadı).
+
 ## Bir şey sor (müşteri isteği, 2026-12-22)
 
 Her sayfada sağ altta "Bir şey sor" sohbet baloncuğu (önce ana sayfada kutuydu, 2026-12-22 baloncuğa taşındı): 28 hazır sorgu (hasılat, kâr, tahsilat, gider, satış ve alış faturaları, mağaza satışı, alacak, vadesi geçmiş alacak, borç, çek / senet, kasa, banka, açılan / bekleyen / acil / biten / atanan / atanmamış servis, periyodik bakım, personel iş durumu, en çok satan, kritik stok, stok değeri, yeni müşteri, müşteri sayısı, teklif, görevlerim). **Çalışıyor** (yerel eşleşme ve hesaplar demoda denendi; ciro kâr / zarar sayfasıyla, tahsilat ve bekleyen servis veritabanıyla aynı çıktı). Yapay zeka katmanı **Taslak**: sahte anahtarla denendi (servis hata verince 10 sn'den kısa sürede öneri geliyor), gerçek anahtarla denenmedi. Ayrıntı: lib/sor/README.md.

@@ -100,10 +100,10 @@ export default async function GelirGider({ searchParams }: { searchParams: Promi
                 </details>
               )}
             </td>
-            <td className="inline">
+            <td><div className="actions">
               <details><summary className="small">Düzenle</summary><ItemForm kind={kind} item={x} /></details>
               {x.source?.startsWith("card:") ? null : <form action={deleteLedgerItem}><input type="hidden" name="id" value={x.id} /><Submit className="sm danger" confirm={x.source ? "Kalem silinsin mi? Kasa hareketi geri alınır." : "Kalem silinsin mi?"}>Sil</Submit></form>}
-            </td>
+            </div></td>
           </tr>
         );
       })}

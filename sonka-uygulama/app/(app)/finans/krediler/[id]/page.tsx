@@ -43,7 +43,7 @@ export default async function KrediDetay({ params }: { params: Promise<{ id: str
               <td className="r">{tl(i.tax)}</td>
               <td className="r"><b>{tl(i.total)}</b></td>
               <td>{i.paidAt ? <Badge kind="ok">Ödendi {d(i.paidAt)}</Badge> : i.dueDate.getTime() < now ? <Badge kind="bad">Gecikti</Badge> : <Badge kind="">Bekliyor</Badge>}</td>
-              <td className="actions">
+              <td><div className="actions">
                 {i.paidAt ? (
                   <form action={undoLoanInstallment}><input type="hidden" name="id" value={i.id} /><input type="hidden" name="back" value={path} /><Submit className="sm danger" confirm="Taksit ödemesi geri alınsın mı?">Geri al</Submit></form>
                 ) : (
@@ -65,7 +65,7 @@ export default async function KrediDetay({ params }: { params: Promise<{ id: str
                     </form>
                   </details>
                 )}
-              </td>
+              </div></td>
             </tr>
           ))}
         </Table>

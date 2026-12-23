@@ -225,7 +225,7 @@ export default async function PersonelKart({ params }: { params: Promise<{ id: s
             {e.assets.map((a) => (
               <tr key={a.id} className={a.returnedAt ? "muted" : ""}>
                 <td>{a.name}</td><td>{a.serialNo ?? "—"}</td><td>{d(a.givenAt)}</td><td>{a.returnedAt ? d(a.returnedAt) : "Üzerinde"}</td><td className="small">{a.note}</td>
-                <td className="inline">{manage && !a.returnedAt ? <form action={returnAsset} className="inline"><input type="hidden" name="id" value={a.id} /><input name="returnedAt" type="date" defaultValue={today} aria-label="İade tarihi" /><Submit className="sm">İade al</Submit></form> : null}{manage ? <form action={deleteAsset}><input type="hidden" name="id" value={a.id} /><Submit className="sm danger" confirm="Zimmet kaydı silinsin mi?">Sil</Submit></form> : null}</td>
+                <td><div className="actions">{manage && !a.returnedAt ? <form action={returnAsset} className="inline"><input type="hidden" name="id" value={a.id} /><input name="returnedAt" type="date" defaultValue={today} aria-label="İade tarihi" /><Submit className="sm">İade al</Submit></form> : null}{manage ? <form action={deleteAsset}><input type="hidden" name="id" value={a.id} /><Submit className="sm danger" confirm="Zimmet kaydı silinsin mi?">Sil</Submit></form> : null}</div></td>
               </tr>
             ))}
           </Table>

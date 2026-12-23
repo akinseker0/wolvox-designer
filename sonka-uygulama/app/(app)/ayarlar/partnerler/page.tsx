@@ -28,7 +28,7 @@ export default async function Partnerler() {
               <td>{p.cashbox ? <Link href={`/finans/kasalar/${p.cashbox.id}`}>{p.cashbox.name} · {tl(bal.get(p.cashbox.id) ?? 0)}</Link> : "—"}</td>
               <td>{p.warehouse?.name ?? "—"}</td>
               <td className="r">{p._count.customers}</td>
-              <td className="actions">
+              <td><div className="actions">
                 <details><summary className="small">Düzenle</summary>
                   <form action={savePartner} className="form-grid" style={{ minWidth: 420, marginTop: 6 }}>
                     <input type="hidden" name="id" value={p.id} />
@@ -43,7 +43,7 @@ export default async function Partnerler() {
                 </details>
                 <Link className="btn sm" href={`/finans/partner-ozet?partner=${p.id}`}>Özet</Link>
                 <form action={deletePartner}><input type="hidden" name="id" value={p.id} /><Submit className="sm danger" confirm={`${p.name} silinsin mi?`}>Sil</Submit></form>
-              </td>
+              </div></td>
             </tr>
           ))}
         </Table>

@@ -75,10 +75,10 @@ export default async function MenuDuzeni() {
                       </details>
                     ) : "—"}
                   </td>
-                  <td className="actions">
+                  <td><div className="actions">
                     <button className="sm" name="move" value={`${m.key}:up`} disabled={i === 0} title="Yukarı">↑</button>
                     <button className="sm" name="move" value={`${m.key}:down`} disabled={i === rows.length - 1} title="Aşağı">↓</button>
-                  </td>
+                  </div></td>
                 </tr>
               ))}
             </DragRows>

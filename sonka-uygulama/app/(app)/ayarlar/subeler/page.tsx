@@ -26,10 +26,10 @@ export default async function Subeler() {
               <td>{showPhone(b.phone)}</td>
               <td>{b.email ?? "—"}</td>
               <td className="r">{b._count.users}</td>
-              <td className="actions">
+              <td><div className="actions">
                 <Link className="btn sm" href={`/ayarlar/subeler/${b.id}`}>Düzenle</Link>
                 {!b.isMain ? <form action={deleteBranch}><input type="hidden" name="id" value={b.id} /><Submit className="sm danger" confirm={`${b.name} silinsin mi?`}>Sil</Submit></form> : null}
-              </td>
+              </div></td>
             </tr>
           ))}
         </Table>

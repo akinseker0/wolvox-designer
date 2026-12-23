@@ -82,7 +82,7 @@ export function PosRates({ p }: { p: PosDevice & { rates: PosRate[] } }) {
           {[...p.rates].sort((a, b) => a.installments - b.installments).map((r) => (
             <tr key={r.id}>
               <td>{r.installments === 1 ? "Peşin" : `${r.installments} taksit`}</td><td>%{n(r.commissionRate).toLocaleString("tr-TR")}</td><td>{r.valorDays} gün</td>
-              <td className="actions"><form action={deletePosRate}><input type="hidden" name="id" value={r.id} /><Submit className="sm danger">Sil</Submit></form></td>
+              <td><div className="actions"><form action={deletePosRate}><input type="hidden" name="id" value={r.id} /><Submit className="sm danger">Sil</Submit></form></div></td>
             </tr>
           ))}
         </Table>

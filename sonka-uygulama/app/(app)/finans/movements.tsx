@@ -42,11 +42,11 @@ export function MovementTable({ rows, sort, base, currency, reversed, back }: { 
             <td>{PAY_METHOD[m.method] ?? m.method}</td>
             <td>{m.docNo ?? "—"}</td>
             <td>{href ? <Link href={href}>{m.note ?? "—"}</Link> : m.note ?? "—"}{m.user ? <span className="small muted"> · {m.user.name}</span> : null}</td>
-            <td className="actions">
+            <td><div className="actions">
               {isFis(m) || m.kind === "TAHSILAT" || m.kind === "CARI_ODEME" ? <a className="btn sm" href={`/makbuz-pdf/${m.id}?kasa=1`} target="_blank" rel="noreferrer">Makbuz</a> : null}
               {back && isFis(m) && !isReversed(m, reversed) ? <form action={reverseFis}><input type="hidden" name="id" value={m.id} /><input type="hidden" name="back" value={back} /><Submit className="sm danger" confirm="Fiş geri alınsın mı? Ters hareket yazılır, cari satırı silinir.">Geri al</Submit></form> : null}
               {isReversed(m, reversed) ? <span className="small muted">Geri alındı</span> : null}
-            </td>
+            </div></td>
           </tr>
         );
       })}

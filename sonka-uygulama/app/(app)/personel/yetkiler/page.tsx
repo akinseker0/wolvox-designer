@@ -28,11 +28,11 @@ export default async function Roller() {
               <td className="small">{(FEATURES.partner ? r.description : r.description?.replace(" ve partner yönetimi", " yönetimi")) ?? "—"}</td>
               <td className="r">{r._count.users}</td>
               <td className="r">{r.code === "SUPERADMIN" ? "Tümü" : r.permissions.length}</td>
-              <td className="actions">
+              <td><div className="actions">
                 <Link className="btn sm" href={`/personel/yetkiler/${r.id}`}>Yetkiler</Link>
                 {r.code !== "SUPERADMIN" && r.code !== "PARTNER" ? <form action={copyRole}><input type="hidden" name="id" value={r.id} /><Submit className="sm">Bu rolü kopyala</Submit></form> : null}
                 {!r.isSystem && !r.isDefault ? <form action={deleteRole}><input type="hidden" name="id" value={r.id} /><Submit className="sm danger" confirm={`${r.name} rolü silinsin mi?`}>Sil</Submit></form> : null}
-              </td>
+              </div></td>
             </tr>
           ))}
         </Table>
