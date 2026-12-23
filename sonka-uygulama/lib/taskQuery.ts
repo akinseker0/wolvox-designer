@@ -26,9 +26,9 @@ export function taskBaseWhere(u: CurrentUser, f: TaskFilter): Prisma.TaskWhereIn
     ...(bas || bit ? { dueAt: { ...(bas ? { gte: bas } : {}), ...(bit ? { lte: bit } : {}) } } : {}),
     ...(q ? {
       OR: [
-        { title: { contains: q, mode: "insensitive" } },
-        { note: { contains: q, mode: "insensitive" } },
-        { customer: { name: { contains: q, mode: "insensitive" } } },
+        { title: { contains: q } },
+        { note: { contains: q } },
+        { customer: { name: { contains: q } } },
         ...(digits.length >= 3 ? [{ customer: { phone: { contains: digits } } }] : []),
       ],
     } : {}),

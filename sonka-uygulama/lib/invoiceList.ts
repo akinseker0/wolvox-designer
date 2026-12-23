@@ -13,7 +13,7 @@ export async function invoiceListQuery(p: InvListParams) {
   const term = (p.q ?? "").trim();
   const from = day(p.bas), to = day(p.bit);
   const and: Prisma.InvoiceWhereInput[] = [];
-  if (term) and.push({ OR: [{ buyerName: { contains: term, mode: "insensitive" } }, { invoiceNo: { contains: term, mode: "insensitive" } }, { docNo: { contains: term, mode: "insensitive" } }, { buyerTaxNo: { contains: term.replace(/\D/g, "") || term } }] });
+  if (term) and.push({ OR: [{ buyerName: { contains: term } }, { invoiceNo: { contains: term } }, { docNo: { contains: term } }, { buyerTaxNo: { contains: term.replace(/\D/g, "") || term } }] });
   if (from || to) and.push({ OR: [{ issuedAt: { ...(from ? { gte: from } : {}), ...(to ? { lt: addDays(to, 1) } : {}) } }, { issuedAt: null, createdAt: { ...(from ? { gte: from } : {}), ...(to ? { lt: addDays(to, 1) } : {}) } }] });
   const where: Prisma.InvoiceWhereInput = {
     direction: "GIDEN", docType: null, ...(p.kind ? { kind: p.kind } : {}),

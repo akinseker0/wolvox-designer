@@ -29,6 +29,7 @@ import { assertOrderLines, applyOrderInvoice, assertOrderReturn, applyOrderRetur
 import { assertWaybillSales, applyWaybillInvoice, isWaybillSource } from "@/lib/waybill";
 import { isLinkedSource } from "@/lib/linked-source";
 import { assertProjectLines, applyProjectInvoice } from "@/lib/projectInvoice";
+import { jl, jsonHas } from "@/lib/jsonList";
 
 type Tx = Prisma.TransactionClient;
 
@@ -54,7 +55,7 @@ async function assertNotInvoiced(tx: Tx | typeof db, workOrderIds: string[], sal
     if (done.length) throw new UserError(`Satış #${done[0].saleNo} zaten faturalandı${done[0].externalInvoiceNo ? ` (${done[0].externalInvoiceNo})` : ""}; önce o faturayı iptal edin`);
   }
   const or: Prisma.InvoiceWhereInput[] = [];
-  if (workOrderIds.length) or.push({ workOrderIds: { hasSome: workOrderIds } });
+  if (workOrderIds.length) or.push(...workOrderIds.map((w) => ({ workOrderIds: jsonHas(w) })));
   if (saleIds.length) or.push({ saleId: { in: saleIds } });
   if (!or.length) return;
   const other = await tx.invoice.findFirst({ where: { OR: or, status: "SENT", ...(exceptId ? { id: { not: exceptId } } : {}) }, select: { invoiceNo: true } });
@@ -200,8 +201,8 @@ export async function deleteInvoiceDraft(fd: FormData) {
   return done("Taslak silindi", "/fatura/taslaklar");
 }
 
-async function flagSources(tx: Tx, inv: { workOrderIds: string[]; lines: Prisma.JsonValue }, flag: InvoiceFlag, no: string | null, userId: string, label: string) {
-  for (const w of inv.workOrderIds) {
+async function flagSources(tx: Tx, inv: { workOrderIds: Prisma.JsonValue; lines: Prisma.JsonValue }, flag: InvoiceFlag, no: string | null, userId: string, label: string) {
+  for (const w of jl(inv.workOrderIds)) {
     await tx.workOrder.update({ where: { id: w }, data: { invoiceStatus: flag, externalInvoiceNo: no } });
     await woEvent(tx, w, userId, EVENT.INVOICE, label);
   }
@@ -249,7 +250,7 @@ async function issueOne(me: Me, id: string): Promise<{ msg: string; ok: boolean 
       if (iade) {
         if (!inv.refInvoiceNo || !inv.refInvoiceDate) throw new UserError("İade faturasında iade edilen faturanın no ve tarihi olmalı; taslağı düzenleyin");
         if (inv.refInvoiceId) await iadeTotalOk(tx, inv.refInvoiceId, totalsOf(inv.totals).total, inv.id);
-      } else await assertNotInvoiced(tx, inv.workOrderIds, saleIdsOf(asLines(inv.lines)), inv.id);
+      } else await assertNotInvoiced(tx, jl(inv.workOrderIds), saleIdsOf(asLines(inv.lines)), inv.id);
       let customerId = inv.customerId;
       if (!customerId) {
         const tax = inv.buyerTaxNo ?? "";

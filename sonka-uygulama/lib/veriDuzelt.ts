@@ -19,15 +19,15 @@ export async function eskiFaturaBekleyenleri() {
   if (await db.setting.findUnique({ where: { key: ESKI_FATURALAR }, select: { key: true } })) return;
   const [isler, satislar] = await db.$transaction([
     db.$executeRaw`
-      UPDATE "WorkOrder" w SET "invoiceStatus" = 'PENDING'
-      WHERE w."invoiceStatus" = 'NONE' AND w.status IN ('DONE', 'COMPLETED') AND w."totalAmount" > 0
-        AND NOT EXISTS (SELECT 1 FROM "WorkOrderEvent" e WHERE e."workOrderId" = w.id AND e.type = 'Fatura')
-        AND NOT EXISTS (SELECT 1 FROM "Invoice" i WHERE i.status = 'SENT' AND w.id = ANY(i."workOrderIds"))`,
+      UPDATE \`WorkOrder\` w SET \`invoiceStatus\` = 'PENDING'
+      WHERE w.\`invoiceStatus\` = 'NONE' AND w.status IN ('DONE', 'COMPLETED') AND w.\`totalAmount\` > 0
+        AND NOT EXISTS (SELECT 1 FROM \`WorkOrderEvent\` e WHERE e.\`workOrderId\` = w.id AND e.type = 'Fatura')
+        AND NOT EXISTS (SELECT 1 FROM \`Invoice\` i WHERE i.status = 'SENT' AND JSON_CONTAINS(i.\`workOrderIds\`, JSON_QUOTE(w.id)))`,
     db.$executeRaw`
-      UPDATE "Sale" s SET "invoiceStatus" = 'PENDING'
-      WHERE s."invoiceStatus" = 'NONE' AND s."customerId" IS NOT NULL AND s.total > 0 AND s."cancelledAt" IS NULL
-        AND NOT EXISTS (SELECT 1 FROM "AuditLog" a WHERE a."entityType" = 'Sale' AND a."entityId" = s.id AND a."entityLabel" ILIKE '%fatura%')
-        AND NOT EXISTS (SELECT 1 FROM "Invoice" i WHERE i.status = 'SENT' AND i."saleId" = s.id)`,
+      UPDATE \`Sale\` s SET \`invoiceStatus\` = 'PENDING'
+      WHERE s.\`invoiceStatus\` = 'NONE' AND s.\`customerId\` IS NOT NULL AND s.total > 0 AND s.\`cancelledAt\` IS NULL
+        AND NOT EXISTS (SELECT 1 FROM \`AuditLog\` a WHERE a.\`entityType\` = 'Sale' AND a.\`entityId\` = s.id AND a.\`entityLabel\` LIKE '%fatura%')
+        AND NOT EXISTS (SELECT 1 FROM \`Invoice\` i WHERE i.status = 'SENT' AND i.\`saleId\` = s.id)`,
   ]);
   await db.setting.create({ data: { key: ESKI_FATURALAR, value: { tarih: new Date().toISOString(), is: isler, satis: satislar } } });
   if (isler || satislar) console.log(`[veri] Eski biten ${isler} servis ve ${satislar} satış "Faturası kesilmeyenler" listesine alındı.`);

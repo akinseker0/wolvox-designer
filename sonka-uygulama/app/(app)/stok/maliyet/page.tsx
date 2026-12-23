@@ -16,7 +16,7 @@ export default async function Maliyet({ searchParams }: { searchParams: Promise<
   const q = sp.q?.trim();
   const until = parseDateEnd(sp.tarih);
   const products = await db.product.findMany({
-    where: { deletedAt: null, ...(q ? { OR: [{ name: { contains: q, mode: "insensitive" } }, { code: { contains: q, mode: "insensitive" } }] } : {}) },
+    where: { deletedAt: null, ...(q ? { OR: [{ name: { contains: q } }, { code: { contains: q } }] } : {}) },
     select: { id: true, name: true, code: true, purchasePrice: true, purchaseCurrency: true, unit: { select: { name: true } } },
     orderBy: { name: "asc" },
   });
@@ -24,9 +24,9 @@ export default async function Maliyet({ searchParams }: { searchParams: Promise<
   // Bugünkü miktar depo seviyelerinden; tarih verilirse o güne kadarki hareketlerin toplamından (firma stoğu).
   const qtyRows = until
     ? await db.$queryRaw<{ productId: string; q: Prisma.Decimal }[]>`
-        SELECT "productId", sum("quantity") AS q FROM "StockMovement"
-        WHERE "owner" = 'FIRMA' AND coalesce("date", "createdAt") <= ${until} AND "productId" IN (${Prisma.join(ids.length ? ids : [""])})
-        GROUP BY "productId"`
+        SELECT \`productId\`, sum(\`quantity\`) AS q FROM \`StockMovement\`
+        WHERE \`owner\` = 'FIRMA' AND coalesce(\`date\`, \`createdAt\`) <= ${until} AND \`productId\` IN (${Prisma.join(ids.length ? ids : [""])})
+        GROUP BY \`productId\``
     : (await db.stockLevel.groupBy({ by: ["productId"], where: { owner: "FIRMA", productId: { in: ids } }, _sum: { quantity: true } })).map((g) => ({ productId: g.productId, q: g._sum.quantity }));
   const onHand = new Map(qtyRows.map((r) => [r.productId, n(r.q)]));
   const costs = await averageCosts(db, { productIds: ids, until });

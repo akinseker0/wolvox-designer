@@ -38,11 +38,11 @@ export default async function VeriGoruntuleyici({ searchParams }: { searchParams
           ))}
         </Table>
       </Card>
-      <Card title="Veritabanı paneli bağlantısı" id="panel">
-        <p className="small muted">Veritabanı hazır bir hizmetteyse (Supabase, Neon gibi) o hizmetin web panelinin adresini yazın; Ayarlar sayfasında yalnız süper yöneticiye bir bağlantı olarak görünür. Boş bırakılırsa bağlantı görünmez. Panele giriş o hizmetin kendi şifresiyle yapılır.</p>
+      <Card title="phpMyAdmin bağlantısı" id="panel">
+        <p className="small muted">Hosting panelindeki phpMyAdmin'in adresini yazın (gcPanel / cPanel'de phpMyAdmin'i açınca tarayıcının adres çubuğundaki adres); Veritabanı ve yedek sayfasında yalnız süper yöneticiye bir düğme olarak görünür. Boş bırakılırsa düğme görünmez. phpMyAdmin'e giriş hosting panelinin kendi şifresiyle yapılır.</p>
         <form action={saveDbPanel} className="form-grid">
           <label className="f wide">Panel adresi<input name="url" type="url" placeholder="https://..." defaultValue={panel?.url ?? ""} /></label>
-          <label className="f">Görünen ad (isteğe bağlı)<input name="label" placeholder="Supabase paneli" defaultValue={panel?.label ?? ""} maxLength={60} /></label>
+          <label className="f">Görünen ad (isteğe bağlı)<input name="label" placeholder="phpMyAdmin" defaultValue={panel?.label ?? ""} maxLength={60} /></label>
           <div className="wide"><Submit className="primary">Kaydet</Submit></div>
         </form>
       </Card>

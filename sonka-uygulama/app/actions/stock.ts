@@ -241,7 +241,7 @@ export async function importStock(fd: FormData) {
     let unitId: string | null | undefined;
     const adet = async () => {
       if (unitId !== undefined) return unitId;
-      const u = await tx.unit.findFirst({ where: { isActive: true, OR: [{ name: { equals: "Adet", mode: "insensitive" } }, { code: "C62" }] } })
+      const u = await tx.unit.findFirst({ where: { isActive: true, OR: [{ name: { equals: "Adet" } }, { code: "C62" }] } })
         ?? await tx.unit.create({ data: { name: "Adet", code: "C62" } });
       return (unitId = u.id);
     };
@@ -255,7 +255,7 @@ export async function importStock(fd: FormData) {
     for (const r of rows) {
       const key = r.key!.trim();
       const name = r.name?.trim();
-      let p = await tx.product.findFirst({ where: { deletedAt: null, OR: [{ code: key }, { barcode: key }, { name: { equals: key, mode: "insensitive" } }, ...(name ? [{ name: { equals: name, mode: "insensitive" as const } }] : [])] } });
+      let p = await tx.product.findFirst({ where: { deletedAt: null, OR: [{ code: key }, { barcode: key }, { name: { equals: key } }, ...(name ? [{ name: { equals: name } }] : [])] } });
       if (!p && createMissing) {
         p = await tx.product.create({ data: { name: name || key, code: await free("code", r.code?.trim()), barcode: await free("barcode", r.barcode?.trim()), unitId: await unitOf(r.unit), salePrice: r.price ?? null,
           purchasePrice: costOk(r.cost), ...(vatOk(r.vat) != null ? { vatRate: vatOk(r.vat)! } : {}) } });

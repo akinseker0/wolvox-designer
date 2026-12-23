@@ -13,8 +13,11 @@ KAYNAK="$EV/kaynak"; APP="$KAYNAK/sonka-uygulama"
 olarak() { local e=(HOME="$EV"); for v in HTTPS_PROXY https_proxy HTTP_PROXY http_proxy NO_PROXY no_proxy NODE_EXTRA_CA_CERTS; do [ -n "${!v:-}" ] && e+=("$v=${!v}"); done; sudo -u "$KUL" -H env "${e[@]}" "$@"; }
 
 STAMP="$(date +%Y%m%d-%H%M)"
-echo "==> Veritabanı kopyası: $VERI/pg-yedek/guncelleme-$STAMP.dump"
-sudo -u postgres pg_dump -Fc "$DB_AD" > "$VERI/pg-yedek/guncelleme-$STAMP.dump"
+KOPYA="$VERI/db-yedek/guncelleme-$STAMP.sql.gz"
+echo "==> Veritabanı kopyası: $KOPYA"
+install -d -m 700 "$VERI/db-yedek"
+mysqldump --single-transaction --routines --triggers --default-character-set=utf8mb4 --databases "$DB_AD" | gzip > "$KOPYA"
+[ -s "$KOPYA" ] || { echo "Veritabanı kopyası alınamadı; güncelleme yapılmadı"; exit 1; }
 ONCEKI="$(olarak git -C "$KAYNAK" rev-parse --short HEAD)"
 
 echo "==> Kod ($DAL)"
@@ -33,4 +36,4 @@ olarak bash -c "cd '$APP' && node cpanel/kurulum.cjs"
 systemctl start sonka
 for i in $(seq 1 30); do curl -fsS -o /dev/null http://127.0.0.1:3000/login && break; sleep 2; done
 if curl -fsS -o /dev/null http://127.0.0.1:3000/login; then echo "Güncelleme bitti: $YENI"
-else echo "Uyarı: Sonka yanıt vermiyor. Günlük: /var/log/sonka/sonka.log. Geri dönmek için: SONKA_DAL=$ONCEKI bash $0 (veritabanı kopyası: $VERI/pg-yedek/guncelleme-$STAMP.dump)"; exit 1; fi
+else echo "Uyarı: Sonka yanıt vermiyor. Günlük: /var/log/sonka/sonka.log. Geri dönmek için: SONKA_DAL=$ONCEKI bash $0 (veritabanı kopyası: $KOPYA; geri yüklemek için: gunzip -c $KOPYA | mysql)"; exit 1; fi

@@ -8,6 +8,7 @@ import { PageHead, Card, F } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { saveCallNote } from "@/app/actions/pbx";
 import { PbxNav } from "../../nav";
+import { jl } from "@/lib/jsonList";
 
 export default async function Arama({ params }: { params: Promise<{ id: string }> }) {
   await requirePerm("pbx.recordings");
@@ -15,7 +16,7 @@ export default async function Arama({ params }: { params: Promise<{ id: string }
   const c = await db.call.findUnique({ where: { id }, include: { customer: { select: { id: true, name: true } } } });
   if (!c) notFound();
   const listens = await db.callRecordingListen.findMany({ where: { callId: id }, orderBy: { at: "desc" }, take: 50 });
-  const ids = [...new Set([...c.ringingUserIds, c.answeredByUserId, ...listens.map((l) => l.userId)].filter(Boolean) as string[])];
+  const ids = [...new Set([...jl(c.ringingUserIds), c.answeredByUserId, ...listens.map((l) => l.userId)].filter(Boolean) as string[])];
   const users = await db.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } });
   const name = (x: string | null) => users.find((u) => u.id === x)?.name ?? "—";
   const number = c.direction === "IN" ? c.fromNumber : c.toNumber;
@@ -26,7 +27,7 @@ export default async function Arama({ params }: { params: Promise<{ id: string }
       <Card title="Arama">
         <div className="form-grid">
           <F label="Müşteri"><span>{c.customer ? <Link href={`/musteriler/${c.customer.id}`}>{c.customer.name}</Link> : <>Kayıtsız numara · <Link href={`/musteriler/yeni?phone=${number}`}>Müşteri olarak ekle</Link></>}</span></F>
-          <F label="Kime çaldı"><span>{c.ringingUserIds.map(name).join(", ") || "—"}</span></F>
+          <F label="Kime çaldı"><span>{jl(c.ringingUserIds).map(name).join(", ") || "—"}</span></F>
           <F label="Kim açtı"><span>{name(c.answeredByUserId)}</span></F>
           <F label="Çalma süresi"><span>{fmtDur(c.ringSeconds)}</span></F>
           <F label="Konuşma süresi"><span>{fmtDur(c.talkSeconds)}</span></F>

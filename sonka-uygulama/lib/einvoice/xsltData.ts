@@ -63,7 +63,7 @@ export async function withDesignList<T>(fn: (tx: Prisma.TransactionClient, desig
   const dk = designsKey(doc), ak = activeKey(doc);
   return db.$transaction(async (tx) => {
     await tx.setting.upsert({ where: { key: dk }, update: {}, create: { key: dk, value: [] } });
-    await tx.$queryRaw`SELECT key FROM "Setting" WHERE key = ${dk} FOR UPDATE`;
+    await tx.$queryRaw`SELECT \`key\` FROM \`Setting\` WHERE \`key\` = ${dk} FOR UPDATE`;
     const rows = await tx.setting.findMany({ where: { key: { in: [dk, ak] } } });
     const get = (k: string) => rows.find((r) => r.key === k)?.value;
     const designs = asList(get(dk));

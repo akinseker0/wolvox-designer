@@ -10,6 +10,7 @@ import { saveAutoSms } from "@/app/actions/pbx";
 import { maintenanceDueToday } from "@/lib/sms/auto";
 import { SmsNav, SmsOff } from "../../nav";
 import { FEATURES } from "@/lib/features";
+import { jl } from "@/lib/jsonList";
 
 const H = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => String(from + i).padStart(2, "0"));
 const D_MAINT = D_MAINT_SMS;
@@ -25,7 +26,7 @@ export default async function OtomatikSms() {
     db.maintenanceSmsSetting.findFirst(), db.missedCallSmsSetting.findFirst(), db.satisfactionSmsSetting.findFirst(),
     getSetting<string>("whatsappReminderTemplate", D_WA), db.portalTestNumber.findMany({ orderBy: { phone: "asc" } }),
   ]);
-  const due = await maintenanceDueToday(maint?.offsets?.length ? maint.offsets : [-30, -7]);
+  const due = await maintenanceDueToday(jl<number>(maint?.offsets).length ? jl<number>(maint?.offsets) : [-30, -7]);
   const dueCount = new Set(due.map((r) => normPhone(r.customer.phone))).size;
   const groups: [string, string][] = [["COMPANY", "Kendi müşterilerimiz"], ...partners.map((p) => [`PARTNER:${p.id}`, p.name] as [string, string])];
   return (
@@ -42,7 +43,7 @@ export default async function OtomatikSms() {
               <div key={e.key} className="wide card" style={{ margin: 0 }}>
                 <label className="inline"><input type="checkbox" name={`on_${e.key}`} defaultChecked={!!r?.enabled} /> <b>{e.label}</b></label>
                 {/* Partner modülü kapalıyken grup seçimi yok: kendi müşterilerimiz hep dahil, eski partner seçimleri korunur */}
-                {!FEATURES.partner ? ["COMPANY", ...(r?.groups ?? []).filter((g) => g.startsWith("PARTNER:"))].map((g) => <input key={g} type="hidden" name={`groups_${e.key}`} value={g} />) : <div className="inline small">Müşteri grubu: {groups.map(([k, l]) => <label key={k} className="inline"><input type="checkbox" name={`groups_${e.key}`} value={k} defaultChecked={r ? r.groups.includes(k) : true} /> {l}</label>)}</div>}
+                {!FEATURES.partner ? ["COMPANY", ...jl(r?.groups).filter((g) => g.startsWith("PARTNER:"))].map((g) => <input key={g} type="hidden" name={`groups_${e.key}`} value={g} />) : <div className="inline small">Müşteri grubu: {groups.map(([k, l]) => <label key={k} className="inline"><input type="checkbox" name={`groups_${e.key}`} value={k} defaultChecked={r ? jl(r.groups).includes(k) : true} /> {l}</label>)}</div>}
                 <SmsText name={`body_${e.key}`} defaultValue={r?.body ?? e.body} vars={AUTO_VARS} rows={2} />
               </div>
             );
@@ -54,7 +55,7 @@ export default async function OtomatikSms() {
         <form action={saveAutoSms} className="form-grid">
           <input type="hidden" name="section" value="maintenance" />
           <label className="wide inline"><input type="checkbox" name="enabled" defaultChecked={!!maint?.enabled} /> Otomatik gönderim açık</label>
-          <div className="wide inline small">Ne zaman gitsin? {MAINT_OFFSETS.map(([o, l]) => <label key={o} className="inline"><input type="checkbox" name="offsets" value={o} defaultChecked={maint ? maint.offsets.includes(o) : o === -30 || o === -7} /> {l}</label>)}</div>
+          <div className="wide inline small">Ne zaman gitsin? {MAINT_OFFSETS.map(([o, l]) => <label key={o} className="inline"><input type="checkbox" name="offsets" value={o} defaultChecked={maint ? jl<number>(maint.offsets).includes(o) : o === -30 || o === -7} /> {l}</label>)}</div>
           <F label="Gönderim saati"><select name="hour" defaultValue={String(maint?.hour ?? 10).padStart(2, "0")}>{H(8, 20).map((h) => <option key={h} value={h}>{h}:00</option>)}</select></F>
           <F label="Mesaj" wide><SmsText name="template" defaultValue={maint?.template ?? D_MAINT} vars={[...BASIC_VARS, "{bakimtarihi}"]} rows={2} /></F>
           <p className="wide small"><b>Seçili zamanlara göre bugün {dueCount} müşteriye gidecek</b>{maint?.enabled ? ` (saat ${String(maint.hour).padStart(2, "0")}:00'dan sonra)` : " (otomatik gönderim kapalı)"}.</p>

@@ -14,7 +14,7 @@ export default async function Projeler({ searchParams }: { searchParams: Promise
   const term = (q ?? "").trim();
   const where: Prisma.ProjectWhereInput = {
     ...(durum && PROJECT_STATUS[durum] ? { status: durum as never } : {}),
-    ...(term ? { OR: [{ name: { contains: term, mode: "insensitive" } }, { customer: { name: { contains: term, mode: "insensitive" } } }, { code: { contains: term, mode: "insensitive" } }] } : {}),
+    ...(term ? { OR: [{ name: { contains: term } }, { customer: { name: { contains: term } } }, { code: { contains: term } }] } : {}),
   };
   const rows = await db.project.findMany({ where, include: { customer: { select: { id: true, name: true } }, items: true, collections: true }, orderBy: { startDate: "desc" } });
   const extras = await projectExtras(rows.map((p) => p.id));

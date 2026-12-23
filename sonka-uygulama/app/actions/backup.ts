@@ -7,7 +7,6 @@ import { allow } from "@/lib/rateLimit";
 import { getOffsite, runNightlyBackup, saveOffsite, saveSchedule } from "@/lib/backupJob";
 import { offsiteLabel, offsiteTest, type OffsiteCfg } from "@/lib/offsite";
 import { assertPublicUrl } from "@/lib/net";
-import { dbUserInfo, ensureOzelUser } from "@/lib/dbUser";
 
 const PAGE = "/ayarlar/yedekleme";
 const s = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
@@ -77,11 +76,3 @@ export async function runBackupNow() {
   return done(`Yedek alındı: ${r.file}${r.offsite ? ` · ${r.offsite.message}` : ""}`, PAGE);
 }
 
-/** Doğrudan bağlantı kullanıcısını (pgAdmin / DBeaver) yeniden kurar: yoksa açar, izinleri verir. Yalnız süper yönetici. */
-export async function setupDbUser() {
-  const me = await requireSuper();
-  await ensureOzelUser();
-  const i = await dbUserInfo();
-  await audit(me, "UPDATE", "Setting", { label: `Doğrudan bağlantı kullanıcısı kuruldu: ${i.role}${i.ok ? "" : ` (hata: ${i.error})`}` });
-  return i.ok ? done("Bağlantı kullanıcısı hazır", PAGE) : fail(`Kurulamadı: ${i.error}`, PAGE);
-}

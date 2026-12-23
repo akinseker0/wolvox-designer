@@ -13,7 +13,7 @@ export default async function OrtakMusteriler({ searchParams }: { searchParams: 
   const q = sp.q?.trim();
   const draft = await formDraft();
   const rows = await db.customer.findMany({
-    where: { partnerId: partner.id, deletedAt: null, ...(q ? { OR: [{ name: { contains: q, mode: "insensitive" } }, { phone: { contains: q.replace(/\D/g, "") || q } }] } : {}) },
+    where: { partnerId: partner.id, deletedAt: null, ...(q ? { OR: [{ name: { contains: q } }, { phone: { contains: q.replace(/\D/g, "") || q } }] } : {}) },
     orderBy: { name: "asc" }, take: 300,
     select: { id: true, customerNo: true, name: true, phone: true, addresses: { where: { deletedAt: null }, orderBy: { isPrimary: "desc" }, take: 1 }, _count: { select: { workOrders: true } } },
   });

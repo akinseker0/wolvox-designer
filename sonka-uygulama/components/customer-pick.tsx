@@ -12,7 +12,7 @@ export async function CustomerPick({ path, q, keep = {}, where = {}, qName = "mq
     where: {
       deletedAt: null, ...where,
       OR: [
-        { name: { contains: term, mode: "insensitive" } },
+        { name: { contains: term } },
         ...(normPhone(term) && digits.length >= 3 ? [{ phone: { contains: digits } }] : []),
         ...(/^\d+$/.test(term) ? [{ customerNo: Number(term) }] : []),
       ],

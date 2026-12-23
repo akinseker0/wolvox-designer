@@ -1168,6 +1168,22 @@ Kullanıcı: "yedek alma ve yedekten yükleme nasıl olacak, db yapısını bilm
 Kullanıcı: "web paneline yönlendirecek bir şey koyalım ayarlara mümkünse. veri görüntüleyici de ekleyelim", "Sorgu ekranını ekle".
 - `/ayarlar/veri-goruntuleyici` (yalnız süper yönetici, başkasının yerine girilmişken kapalı): tablo listesi (yaklaşık satır sayısı, Türkçe açıklama `lib/tableLabels.ts`), tablo sayfası (görünen sütunlarda arama, sıralama, 50'şer sayfa, salt okunur işlem). Gizli: `LoginOtp`, `CustomerPortalOtp`, `PushSubscription` tabloları; adı şifre / hash / secret / token / anahtar / totp / webhook gibi metin sütunları; `IntegrationSetting.config`, `PbxSetting.config`, `SmsProviderSetting.username`; `enc:` ile başlayan her değer; JSON içinde gizli anahtarlar; gizli ayar anahtarlarının değeri (`lib/dbViewer.ts`).
 - Ayarlar'da "Veritabanı paneli" bağlantısı (Setting `db.panel`, yalnız https, yalnız süper yöneticiye görünür, yeni sekmede).
-- Sorgu ekranı (`/ayarlar/veri-goruntuleyici/sorgu`, `app/api/veri-sorgu`): `READONLY_DATABASE_URL` kullanıcısıyla, her sorgu yeni bağlantı + salt okunur işlem + 10 sn + 500 satır, alt sorguya sarılır (`row_to_json`), bağlantı hemen kapanır. Kullanıcı yoksa ve ana kullanıcı açabiliyorsa açılır; süper kullanıcı / rol açabilen / başka role üye ise reddedilir; izinler yalnız gizli olmayan sütunlara sütun düzeyinde SELECT, şema değişince yeniden kurulur (Setting `dbviewer.grants`); `Setting.value` sorgu kullanıcısına kapalı. CSV indirme. Saatte 120 sorgu.
+- [MySQL dalında farklı: aşağıdaki MySQL bölümüne bakın] Sorgu ekranı (`/ayarlar/veri-goruntuleyici/sorgu`, `app/api/veri-sorgu`): `READONLY_DATABASE_URL` kullanıcısıyla, her sorgu yeni bağlantı + salt okunur işlem + 10 sn + 500 satır, alt sorguya sarılır (`row_to_json`), bağlantı hemen kapanır. Kullanıcı yoksa ve ana kullanıcı açabiliyorsa açılır; süper kullanıcı / rol açabilen / başka role üye ise reddedilir; izinler yalnız gizli olmayan sütunlara sütun düzeyinde SELECT, şema değişince yeniden kurulur (Setting `dbviewer.grants`); `Setting.value` sorgu kullanıcısına kapalı. CSV indirme. Saatte 120 sorgu.
 - Denendi (32 saldırı denemesi): gizli sütun (doğrudan, UNION, WHERE içinde), gizli tablo, DELETE / UPDATE / CREATE / COPY, veri değiştiren WITH, çoklu komut ve ayraçla kaçma, pg_sleep ve büyük generate_series (10 sn'de kesildi), pg_read_file, lo_import, pg_shadow, pg_authid, rol değiştirme, nextval: hepsi reddedildi, veri değişmedi. Oturum ayarı / kilit bırakan sorgu (set_config, pg_advisory_lock) için her sorgu kendi bağlantısıyla çalışacak şekilde düzeltildi.
 - Yeni işlem türü `VIEW` (İşlem geçmişinde "Görüntüledi"); veritabanı adımı 0041_islem-goruntuleme.
+
+## MySQL / MariaDB sürümü (claude/mysql dalı, 2026-12-23)
+
+PostgreSQL olmayan paylaşımlı hosting (gcPanel) için. Ana dal PostgreSQL olarak kalır; bu dal ayrıca birleştirilir.
+
+| Konu | Durum | Not |
+|---|---|---|
+| Şema ve kurulum | Çalışıyor | `prisma/sql/0001_baslangic.sql` (137 tablo, `utf8mb4_turkish_ci`). Liste alanları (iş emri no'ları, çalan kullanıcılar, gruplar, günler) JSON. |
+| Türkçe arama | Çalışıyor | Harf düzeniyle büyük / küçük harf ve İ/ı, I/i Türkçe kuralla eşleşir; listeler Türkçe abece sırasında. |
+| Ham sorgular | Çalışıyor | Belge numarası (satır kilidiyle), stok maliyeti, pano, bakım, veri düzeltme, e-İrsaliye deneme numarası. |
+| Yedek, gece yedeği, içe aktar, SQL indir | Çalışıyor | `.sonkayedek` MySQL ↔ MariaDB arasında taşınır; PostgreSQL sürümünün yedeği de içe aktarılır (137 tablo birebir). SQL dökümü phpMyAdmin'le yüklenir. Paylaşımlı hostingte gece yedeği cron satırıyla. |
+| Doğrudan bağlantı | Farklı | Ayrı `sonka_ozel` kullanıcısı ve `ozel` şeması yok; Veritabanı ve yedek sayfasında phpMyAdmin düğmesi. |
+| Sorgu ekranı | Çalışıyor | Ayrı kullanıcı yok: yalnız okuma oturumu; gizli tablo / sütunlar adıyla yazılamaz, `SELECT *`'ta maskelenir. |
+| Demo | Çalışıyor | Gömülü MariaDB 10.11 (ilk açılışta bir kez iner); eski PostgreSQL demosunun verisi Dışa aktar / İçe aktar ile taşınır. Windows'ta henüz denenmedi. |
+| Kendi sunucu (`sunucu/kur.sh`) | Çalışıyor | MySQL 8 (Ubuntu paketi), `sonka_ozel` kullanıcısı ve `ozel` veritabanı, gece `mysqldump` kopyası; PostgreSQL'li sunucuda çalıştırılınca MySQL'e geçer. |
+| Test | Geçti | MySQL 8.0.46 ve MariaDB 10.11.14: 263 sayfa; fatura, iade, iptal, tahsilat, stok girişi, Excel cari ve stok açılışı, çek giriş / tahsil, yedek al / geri yükle, SQL indir / yükle. Sonuçlar PostgreSQL sürümüyle aynı (tutar, stok, ortalama maliyet, belge numaraları). |

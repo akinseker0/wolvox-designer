@@ -21,7 +21,7 @@ export async function cariList(sp: CariListQuery) {
     deletedAt: null,
     ...(sp.sifir ? {} : { id: { in: ids } }),
     ...(tur === "tedarikci" ? { isSupplier: true } : tur === "musteri" ? { isCustomer: true } : tur === "personel" ? { isEmployee: true } : {}),
-    ...(q ? { name: { contains: q, mode: "insensitive" as const } } : {}),
+    ...(q ? { name: { contains: q } } : {}),
   };
   const customers = await db.customer.findMany({
     where,

@@ -18,7 +18,7 @@ export default async function OrtakIsler({ searchParams }: { searchParams: Promi
   const q = sp.q?.trim();
   if (q) {
     const no = Number(q.replace(/\D/g, ""));
-    where.OR = [{ customer: { name: { contains: q, mode: "insensitive" } } }, { customer: { phone: { contains: q.replace(/\D/g, "") || q } } }, ...(no ? [{ orderNo: no }] : [])];
+    where.OR = [{ customer: { name: { contains: q } } }, { customer: { phone: { contains: q.replace(/\D/g, "") || q } } }, ...(no ? [{ orderNo: no }] : [])];
   }
   const page = Math.max(1, Number(sp.sayfa) || 1);
   const [count, rows] = await Promise.all([

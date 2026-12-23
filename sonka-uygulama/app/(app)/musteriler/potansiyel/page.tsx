@@ -18,7 +18,7 @@ export default async function Potansiyel({ searchParams }: { searchParams: Promi
   const scope: Prisma.LeadWhereInput = {
     ...(manage ? (sp.arayan === "YOK" ? { assigneeId: null } : sp.arayan ? { assigneeId: sp.arayan } : {}) : { assigneeId: u.id }),
     ...(sp.liste ? { listId: sp.liste } : {}),
-    ...(sp.q ? { OR: [{ companyName: { contains: sp.q, mode: "insensitive" } }, ...(phoneQuery(sp.q) && phoneQuery(sp.q)!.length >= 3 ? [{ phone: { contains: phoneQuery(sp.q)! } }] : []), { district: { contains: sp.q, mode: "insensitive" } }, { category: { contains: sp.q, mode: "insensitive" } }] } : {}),
+    ...(sp.q ? { OR: [{ companyName: { contains: sp.q } }, ...(phoneQuery(sp.q) && phoneQuery(sp.q)!.length >= 3 ? [{ phone: { contains: phoneQuery(sp.q)! } }] : []), { district: { contains: sp.q } }, { category: { contains: sp.q } }] } : {}),
   };
   const due: Prisma.LeadWhereInput = { OR: [{ status: "NEW" }, { status: "NO_ANSWER", lastCallAt: { lt: today } }, { status: "CALLBACK", callbackAt: { lte: new Date() } }] };
   const tabWhere = (k: string): Prisma.LeadWhereInput => (k === "" ? due : k === "TUMU" ? {} : { status: k as never });

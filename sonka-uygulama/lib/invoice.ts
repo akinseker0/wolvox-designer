@@ -4,6 +4,7 @@ import { n } from "./format";
 import { invCalc, type InvLine, type InvDiscount } from "./invoiceCalc";
 import { addressLine } from "@/components/address";
 import { remainingQty, returnableQty } from "./order";
+import { jsonHas } from "@/lib/jsonList";
 
 /** Fatura (12-fatura.md). */
 export const INVOICE_STATUS: Record<string, string> = { DRAFT: "Taslak", SENT: "Kesildi", ERROR: "Hatalı", CANCELLED: "İptal" };
@@ -67,8 +68,8 @@ export function buyerOf(c: { name: string; taxNumber: string | null; nationalId:
 
 /** Bu servis ya da satış için kesilmiş (iptal edilmemiş) e-Fatura. Birleşik faturada satış, fatura numarasından da bulunur. */
 export async function issuedInvoiceFor(q: { workOrderId?: string; saleId?: string; externalNo?: string | null }) {
-  const or: { workOrderIds?: { has: string }; saleId?: string; invoiceNo?: string }[] = [];
-  if (q.workOrderId) or.push({ workOrderIds: { has: q.workOrderId } });
+  const or: { workOrderIds?: ReturnType<typeof jsonHas>; saleId?: string; invoiceNo?: string }[] = [];
+  if (q.workOrderId) or.push({ workOrderIds: jsonHas(q.workOrderId) });
   if (q.saleId) or.push({ saleId: q.saleId });
   if (q.externalNo) or.push({ invoiceNo: q.externalNo });
   if (!or.length) return null;

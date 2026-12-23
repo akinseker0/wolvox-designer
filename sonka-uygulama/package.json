@@ -2,7 +2,7 @@
   "name": "sonka-uygulama",
   "version": "0.1.0",
   "private": true,
-  "description": "Sonka teknik servis yazılımının çalışan kopyası (Next.js + Prisma + PostgreSQL)",
+  "description": "Sonka teknik servis yazılımının çalışan kopyası (Next.js + Prisma + MySQL / MariaDB)",
   "scripts": {
     "dev": "next dev",
     "demo": "node scripts/demo.mjs",
@@ -45,7 +45,6 @@
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
     "@types/web-push": "^3.6.4",
-    "embedded-postgres": "16.16.0-beta.19",
     "prisma": "6.19.3",
     "tsx": "^4.19.2",
     "typescript": "^5.7.2"

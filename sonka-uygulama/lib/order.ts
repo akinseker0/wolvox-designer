@@ -91,7 +91,7 @@ export async function bumpOrderLines(tx: Tx, m: Map<string, number>, sign: 1 | -
   // Satırlar işlem bitene dek kilitlenir: iki kullanıcı aynı anda aynı siparişi sevk eder ya da faturalarsa ikincisi
   // birincinin kaydını bekler, sonra güncel miktarla kontrol edilir (kalan aşılırsa işlemi geri alınır).
   const ids = [...m.keys()].sort();
-  if (ids.length) await tx.$queryRaw`SELECT id FROM "SalesOrderLine" WHERE id IN (${Prisma.join(ids)}) ORDER BY id FOR UPDATE`;
+  if (ids.length) await tx.$queryRaw`SELECT id FROM \`SalesOrderLine\` WHERE id IN (${Prisma.join(ids)}) ORDER BY id FOR UPDATE`;
   for (const [id, q] of m) {
     const ol = await tx.salesOrderLine.findUnique({ where: { id } });
     if (!ol) continue;
@@ -148,7 +148,7 @@ export async function applyOrderReturn(tx: Tx, lines: ILine[], sign: 1 | -1) {
   const m = returnQtys(lines);
   if (!m.size) return;
   const ids = [...m.keys()].sort();
-  await tx.$queryRaw`SELECT id FROM "SalesOrderLine" WHERE id IN (${Prisma.join(ids)}) ORDER BY id FOR UPDATE`;
+  await tx.$queryRaw`SELECT id FROM \`SalesOrderLine\` WHERE id IN (${Prisma.join(ids)}) ORDER BY id FOR UPDATE`;
   for (const [id, q] of m) {
     const ol = await tx.salesOrderLine.findUnique({ where: { id } });
     if (!ol) continue;

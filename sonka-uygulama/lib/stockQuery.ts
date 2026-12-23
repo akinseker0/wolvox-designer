@@ -14,6 +14,6 @@ export function movementWhere(f: MoveFilter): Prisma.StockMovementWhereInput {
     ...(f.urun ? { productId: f.urun } : {}),
     ...(f.islem === "FIRE" || f.islem === "HURDA" ? { reason: f.islem } : f.islem ? { kind: f.islem as StockMoveKind } : {}),
     ...(bas || bit ? { createdAt: { ...(bas ? { gte: bas } : {}), ...(bit ? { lte: bit } : {}) } } : {}),
-    ...(q ? { OR: [{ note: { contains: q, mode: "insensitive" } }, { product: { name: { contains: q, mode: "insensitive" } } }, { product: { code: { contains: q, mode: "insensitive" } } }] } : {}),
+    ...(q ? { OR: [{ note: { contains: q } }, { product: { name: { contains: q } } }, { product: { code: { contains: q } } }] } : {}),
   };
 }

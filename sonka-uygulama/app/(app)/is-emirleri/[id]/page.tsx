@@ -31,6 +31,7 @@ import { DocWhatsApp } from "@/components/doc-whatsapp";
 import { docShareToken, SEND_STATUS } from "@/lib/docSend";
 import { appBaseUrl } from "@/lib/pay/core";
 import { activeServiceXslt } from "@/lib/serviceDocData";
+import { jsonHas } from "@/lib/jsonList";
 
 type Addr = { city?: string | null; district?: string | null; lat?: number | null; lng?: number | null } & Record<string, unknown>;
 
@@ -91,7 +92,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
   const einv = wo.invoiceStatus === "NONE" ? null : await issuedInvoiceFor({ workOrderId: wo.id });
   // [Müşteri isteği, 2026-12-17] Biten işte "Fatura kes" doğrudan taslağı açar (varsa mevcut taslağı)
   const canInvDraft = closed && !einv && wo.invoiceStatus !== "ISSUED" && total > 0 && can(u, "invoice.draft", "invoice.issue");
-  const invDraft = canInvDraft ? await db.invoice.findFirst({ where: { status: "DRAFT", docType: null, workOrderIds: { has: wo.id } }, select: { id: true } }) : null;
+  const invDraft = canInvDraft ? await db.invoice.findFirst({ where: { status: "DRAFT", docType: null, workOrderIds: jsonHas(wo.id) }, select: { id: true } }) : null;
   const invHref = invDraft ? `/fatura/${invDraft.id}` : `/fatura/yeni?is=${wo.id}`;
   const canCollectHere = remaining > 0 && !wo.partnerCollectedAt && (can(u, "workorders.collect", "finance.receivables") || wo.technicianId === u.id);
   // Partner modülü kapalıyken eski partner kayıtları da kendi işimiz gibi davranır

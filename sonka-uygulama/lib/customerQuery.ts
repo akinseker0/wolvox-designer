@@ -13,13 +13,13 @@ export function customerWhere(f: CustomerFilter): Prisma.CustomerWhereInput {
     const asNum = /^\d+$/.test(q) ? Number(q) : null;
     and.push({
       OR: [
-        { name: { contains: q, mode: "insensitive" } },
-        { companyTitle: { contains: q, mode: "insensitive" } },
+        { name: { contains: q } },
+        { companyTitle: { contains: q } },
         ...(ph && ph.length >= 3 ? [{ phone: { contains: ph } }, { phone2: { contains: ph } }] : []),
         ...(asNum && asNum < 2147483647 ? [{ customerNo: asNum }] : []),
         { addresses: { some: { OR: [
-          { district: { contains: q, mode: "insensitive" } }, { neighborhood: { contains: q, mode: "insensitive" } },
-          { street: { contains: q, mode: "insensitive" } }, { avenue: { contains: q, mode: "insensitive" } },
+          { district: { contains: q } }, { neighborhood: { contains: q } },
+          { street: { contains: q } }, { avenue: { contains: q } },
         ] } } },
       ],
     });
@@ -32,7 +32,7 @@ export function customerWhere(f: CustomerFilter): Prisma.CustomerWhereInput {
   for (const [k, field] of [["ok1", "specialCode1"], ["ok2", "specialCode2"], ["ok3", "specialCode3"]] as const) {
     const v = f[k]?.trim();
     if (v === "-") and.push({ [field]: null });
-    else if (v) and.push({ [field]: { equals: v, mode: "insensitive" } });
+    else if (v) and.push({ [field]: { equals: v } });
   }
   if (f.tur === "B") and.push({ isCompany: false });
   if (f.tur === "K") and.push({ isCompany: true });

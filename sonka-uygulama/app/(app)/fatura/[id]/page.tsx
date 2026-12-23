@@ -21,6 +21,7 @@ import { appBaseUrl } from "@/lib/pay/core";
 import { logInvoiceWhatsApp } from "@/app/actions/invoices";
 import { getSetting } from "@/lib/settings";
 import { addInvoiceEarning, removeInvoiceEarning } from "@/app/actions/finance";
+import { jl } from "@/lib/jsonList";
 
 export default async function FaturaDetay({ params }: { params: Promise<{ id: string }> }) {
   const me = await requirePerm("invoice.view", "invoice.draft", "invoice.issue");
@@ -36,7 +37,7 @@ export default async function FaturaDetay({ params }: { params: Promise<{ id: st
     turkcell(),
     inv.buyerTaxNo ? db.gibTaxpayer.findUnique({ where: { vkn: inv.buyerTaxNo } }) : null,
     inv.warehouseId ? db.warehouse.findUnique({ where: { id: inv.warehouseId }, select: { name: true } }) : null,
-    db.workOrder.findMany({ where: { id: { in: inv.workOrderIds } }, select: { id: true, orderNo: true } }),
+    db.workOrder.findMany({ where: { id: { in: jl(inv.workOrderIds) } }, select: { id: true, orderNo: true } }),
     inv.projectId ? db.project.findUnique({ where: { id: inv.projectId }, select: { id: true, name: true } }) : null,
     inv.costCenterId ? db.costCenter.findUnique({ where: { id: inv.costCenterId }, select: { name: true } }) : null,
     fx ? db.invoice.findFirst({ where: { kurFarkiOfId: inv.id, status: { not: "CANCELLED" } }, select: { id: true, docType: true, docNo: true, invoiceNo: true } }) : null,

@@ -9,8 +9,8 @@ import { getSetting } from "@/lib/settings";
 import { PageHead, Card, Table } from "@/components/ui";
 import { RestoreBox } from "./restore-box";
 import { Submit, PasswordInput } from "@/components/client";
-import { runBackupNow, saveBackupOffsite, saveBackupSchedule, setupDbUser, testBackupOffsite } from "@/app/actions/backup";
-import { dbUserInfo, OZEL_SCHEMA } from "@/lib/dbUser";
+import { runBackupNow, saveBackupOffsite, saveBackupSchedule, testBackupOffsite } from "@/app/actions/backup";
+import { dbUserInfo } from "@/lib/dbUser";
 import { CopyButton } from "@/components/client";
 import { nbsp } from "@/lib/format";
 
@@ -24,7 +24,8 @@ export default async function Yedekleme() {
   const viewer = u.isSuper && !u.impersonatorId;
   const [list, sch, off, last, jobsAt, panel, conn] = await Promise.all([
     serverBackups(), getSchedule(), getOffsite(), lastRun(), getSetting<string | null>("jobs.lastRunAt", null),
-    viewer ? getSetting<{ url: string; label?: string } | null>("db.panel", null) : Promise.resolve(null),
+    // [MYSQL] phpMyAdmin bağlantısı: Ayarlar'da kaydedilen adres, yoksa .env'deki PHPMYADMIN_URL
+    viewer ? getSetting<{ url: string; label?: string } | null>("db.panel", null).then((p) => p?.url ? p : /^https:\/\//.test(process.env.PHPMYADMIN_URL ?? "") ? { url: process.env.PHPMYADMIN_URL!, label: "phpMyAdmin" } : null) : Promise.resolve(null),
     viewer ? dbUserInfo() : Promise.resolve(null),
   ]);
   const lastAuto = list.find((f) => f.name.startsWith("sonka-gece-"));
@@ -41,30 +42,34 @@ export default async function Yedekleme() {
           <div className="actions">
             <Link className="btn primary" href="/ayarlar/veri-goruntuleyici">Veritabanını aç</Link>
             <Link className="btn" href="/ayarlar/veri-goruntuleyici/sorgu">Sorgu ekranı</Link>
-            {panel?.url && /^https:\/\//.test(panel.url) ? <a className="btn" href={panel.url} target="_blank" rel="noopener noreferrer">{panel.label || "Veritabanı paneli"} ↗</a> : null}
+            {panel?.url && /^https:\/\//.test(panel.url) ? <a className="btn" href={panel.url} target="_blank" rel="noopener noreferrer">{panel.label || "phpMyAdmin"} ↗</a> : null}
           </div>
-          <p className="small muted">{panel?.url ? "Panel bağlantısını değiştirmek için" : "Veritabanı bir hizmetteyse (Supabase, Neon gibi) onun web paneline bağlantı eklemek için"} <Link href="/ayarlar/veri-goruntuleyici#panel">buraya</Link> bakın.</p>
+          <p className="small muted">{panel?.url ? "phpMyAdmin bağlantısını değiştirmek için" : "Hosting panelindeki phpMyAdmin'e giden düğmeyi eklemek için"} <Link href="/ayarlar/veri-goruntuleyici#panel">buraya</Link> bakın.</p>
         </Card>
       ) : null}
 
       {viewer && conn ? (
-        <Card title="Doğrudan bağlantı (pgAdmin, DBeaver)" id="baglanti">
-          <p className="small muted">Bu bilgilerle veritabanına bağlanıp sorgu yazabilir, veri ekleyip değiştirebilirsiniz; değişiklik Sonka&apos;da hemen görünür. Bu kullanıcı Sonka tablolarının yapısını değiştiremez.</p>
-          {conn.ok && conn.password ? (
-            <Table head={["", ""]}>
-              <tr><td>Sunucu</td><td>{conn.host}</td></tr>
-              <tr><td>Port</td><td>{conn.port}</td></tr>
-              <tr><td>Veritabanı</td><td>{conn.database}</td></tr>
-              <tr><td>Kullanıcı</td><td>{conn.role}</td></tr>
-              <tr><td>Şifre</td><td><PasswordInput defaultValue={conn.password} readOnly autoComplete="off" /> <CopyButton text={conn.password} /></td></tr>
-            </Table>
-          ) : <div className="warnbox">Bağlantı kullanıcısı kurulamadı: {conn.error}</div>}
+        <Card title="Doğrudan bağlantı" id="baglanti">
+          {/* [MYSQL] Bu sürümde ayrı bağlantı kullanıcısı yok: paylaşımlı hostingte veritabanı kullanıcısını yalnız hosting paneli açar. */}
+          <p className="small muted">{process.env.VERITABANI_OZEL_KULLANICI
+            ? <>Bu bilgilerle veritabanına HeidiSQL, DBeaver ya da MySQL Workbench ile bağlanıp sorgu yazabilir, veri ekleyip değiştirebilirsiniz; değişiklik Sonka&apos;da hemen görünür.</>
+            : <>Veritabanına hosting panelindeki <b>phpMyAdmin</b>&apos;den bakabilir, sorgu yazabilir, veri ekleyip değiştirebilirsiniz; değişiklik Sonka&apos;da hemen görünür.</>}</p>
+          <Table head={["", ""]}>
+            <tr><td>Sunucu</td><td>{conn.host}</td></tr>
+            <tr><td>Port</td><td>{conn.port}</td></tr>
+            <tr><td>Veritabanı</td><td>{conn.database}</td></tr>
+            {/* kendi sunucuda (sunucu/kur.sh) ayrı bağlantı kullanıcısı açılır; şifresi sunucudaki kurulum bilgileri dosyasındadır */}
+            {process.env.VERITABANI_OZEL_KULLANICI ? <tr><td>Kullanıcı</td><td>{process.env.VERITABANI_OZEL_KULLANICI} <span className="muted">(şifresi sunucudaki /root/sonka-bilgiler.txt dosyasında)</span></td></tr> : null}
+          </Table>
           <ul className="small">
-            <li>Kendi view, işlev ve tablolarınızı <b>{OZEL_SCHEMA}</b> şemasına koyun; Sonka güncellenirken onlar bozulmaz. Bir view Sonka&apos;nın bir sütununu kullanıyorsa ve o sütun bir güncellemede değişirse, o view silinip yeniden kurulmalıdır.</li>
-            <li>Güvenlik için Sonka tablolarına trigger kurulamaz; kullanıcılar, ayarlar ve işlem geçmişi yalnız okunur. Daha önce kurulmuş bir trigger&apos;ı silmek için: <code>SELECT {OZEL_SCHEMA}.trigger_sil(&apos;Tablo&apos;, &apos;trigger_adi&apos;);</code></li>
-            <li>Veritabanı internete açık değildir. Dışarıdan bağlanmak için sunucu kurulurken ya yalnız sizin IP adresinize izin verilir ya da SSH tüneli kullanılır.</li>
+            {process.env.VERITABANI_OZEL_KULLANICI ? <>
+              <li>Bu kullanıcı Sonka tablolarını okur ve yazar, yapılarını değiştiremez; kullanıcılar, ayarlar ve işlem geçmişi yalnız okunur. Kendi tablo ve view&apos;larınızı <b>ozel</b> veritabanında açın.</li>
+              <li>Veritabanı internete kapalıdır: HeidiSQL / DBeaver&apos;da SSH tüneliyle bağlanın (kurulum bilgileri dosyasında yazar).</li>
+            </> : <>
+              <li>Kullanıcı ve şifre, hosting panelinde bu veritabanı için açtığınız MySQL kullanıcısıdır. Tablo yapısını değiştirmeyin; Sonka güncellenirken bozulur.</li>
+              <li>Kendi tablo ve view&apos;larınızın adını <b>ozel_</b> ile başlatın; Sonka güncellemeleri bunlara dokunmaz.</li>
+            </>}
           </ul>
-          <form action={setupDbUser} className="inline"><Submit>{conn.ok ? "İzinleri yenile" : "Yeniden kur"}</Submit></form>
         </Card>
       ) : null}
 
@@ -81,7 +86,7 @@ export default async function Yedekleme() {
             <form action="/api/yedek" method="post" className="inline"><Submit>Dışa aktar (bilgisayara indir)</Submit></form>
             {viewer ? <form action="/api/yedek/sql" method="post" className="inline"><Submit>SQL olarak indir</Submit></form> : null}
           </div>
-          <p className="small muted">Dışa aktarılan dosya fotoğraf ve belgeleri de içerir; bu sistemde &quot;İçe aktar&quot; ile şifresiz açılır.{viewer ? <> &quot;SQL olarak indir&quot; standart PostgreSQL dosyasıdır (pgAdmin, psql); fotoğrafları içermez. <b>Bu dosya şifresizdir</b>, içindeki bütün bilgiler açıkça okunur.</> : null}</p>
+          <p className="small muted">Dışa aktarılan dosya fotoğraf ve belgeleri de içerir; bu sistemde &quot;İçe aktar&quot; ile şifresiz açılır.{viewer ? <> &quot;SQL olarak indir&quot; standart MySQL dosyasıdır (phpMyAdmin → İçe aktar); fotoğrafları içermez. <b>Bu dosya şifresizdir</b>, içindeki bütün bilgiler açıkça okunur.</> : null}</p>
           <details>
             <summary className="small">Otomatik yedek ayarı</summary>
             <form action={saveBackupSchedule} className="form-grid">

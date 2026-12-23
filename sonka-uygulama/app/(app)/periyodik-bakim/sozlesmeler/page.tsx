@@ -15,7 +15,7 @@ export default async function Sozlesmeler({ searchParams }: { searchParams: Prom
   const today = new Date(new Date().setHours(0, 0, 0, 0));
   const where: Prisma.MaintenanceContractWhereInput = {
     ...(durum ? { status: durum } : {}),
-    ...(q ? { OR: [{ contractNo: { contains: q, mode: "insensitive" } }, { title: { contains: q, mode: "insensitive" } }, { customer: { name: { contains: q, mode: "insensitive" } } }] } : {}),
+    ...(q ? { OR: [{ contractNo: { contains: q } }, { title: { contains: q } }, { customer: { name: { contains: q } } }] } : {}),
   };
   const rows = await db.maintenanceContract.findMany({ where, orderBy: [{ nextDueAt: { sort: "asc", nulls: "last" } }], take: 500, include: { customer: { select: { id: true, name: true } }, _count: { select: { devices: true } } } });
   const users = await db.user.findMany({ where: { id: { in: [...new Set(rows.flatMap((r) => [r.technicianId, r.responsibleId]).filter((x): x is string => !!x))] } }, select: { id: true, name: true } });

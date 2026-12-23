@@ -22,7 +22,7 @@ export default async function YeniIsEmri({ searchParams }: { searchParams: Promi
     where: {
       deletedAt: null,
       OR: [
-        { name: { contains: q, mode: "insensitive" } },
+        { name: { contains: q } },
         ...(normPhone(q) && q.replace(/\D/g, "").length >= 3 ? [{ phone: { contains: q.replace(/\D/g, "").replace(/^0/, "") } }] : []),
         ...(/^\d+$/.test(q) ? [{ customerNo: Number(q) }] : []),
       ],

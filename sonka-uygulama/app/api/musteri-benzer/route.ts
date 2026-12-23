@@ -16,7 +16,7 @@ export async function GET(req: Request) {
   const sel = { id: true, name: true, customerNo: true, phone: true } as const;
   const [byPhone, byName] = await Promise.all([
     phones.length ? db.customer.findMany({ where: { ...base, OR: phones.flatMap((p) => [{ phone: p }, { phone2: p }]) }, select: sel, take: 5 }) : Promise.resolve([]),
-    name.length >= 3 ? db.customer.findMany({ where: { ...base, name: { equals: name, mode: "insensitive" } }, select: sel, take: 5 }) : Promise.resolve([]),
+    name.length >= 3 ? db.customer.findMany({ where: { ...base, name: { equals: name } }, select: sel, take: 5 }) : Promise.resolve([]),
   ]);
   const out = (c: { id: string; name: string; customerNo: number | null; phone: string | null }) => ({ id: c.id, name: c.name, no: c.customerNo, phone: showPhone(c.phone) });
   return Response.json({ phone: byPhone.map(out), name: byName.filter((c) => !byPhone.some((p) => p.id === c.id)).map(out) });

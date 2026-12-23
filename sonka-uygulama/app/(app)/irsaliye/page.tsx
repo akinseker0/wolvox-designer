@@ -34,7 +34,7 @@ export default async function Irsaliyeler({ searchParams }: { searchParams: Prom
 
   if (view === "bekleyen" || view === "urunler") {
     const os = await db.salesOrder.findMany({
-      where: { status: { in: ["ACIK", "KISMI"] }, ...(term ? { OR: [{ docNo: { contains: term, mode: "insensitive" } }, { customer: { name: { contains: term, mode: "insensitive" } } }] } : {}) },
+      where: { status: { in: ["ACIK", "KISMI"] }, ...(term ? { OR: [{ docNo: { contains: term } }, { customer: { name: { contains: term } } }] } : {}) },
       include: { customer: { select: { id: true, name: true } }, lines: true }, orderBy: [{ deliveryDate: { sort: "asc", nulls: "last" } }, { date: "asc" }], take: 300,
     });
     const whs = new Map((await db.warehouse.findMany({ select: { id: true, name: true } })).map((x) => [x.id, x.name]));
@@ -107,7 +107,7 @@ export default async function Irsaliyeler({ searchParams }: { searchParams: Prom
   const where: Prisma.WaybillWhereInput = {
     AND: [viewWhere, tur ? { type: tur } : {},
       from ? { date: { gte: from } } : {}, to ? { date: { lte: new Date(to.getTime() + 86399999) } } : {},
-      term ? { OR: [{ docNo: { contains: term, mode: "insensitive" } }, { customer: { name: { contains: term, mode: "insensitive" } } }, { plate: { contains: term, mode: "insensitive" } }, { cargoTrackNo: { contains: term, mode: "insensitive" } }, { lines: { some: { name: { contains: term, mode: "insensitive" } } } }] } : {}],
+      term ? { OR: [{ docNo: { contains: term } }, { customer: { name: { contains: term } } }, { plate: { contains: term } }, { cargoTrackNo: { contains: term } }, { lines: { some: { name: { contains: term } } } }] } : {}],
   };
   let ws = await db.waybill.findMany({
     where, orderBy: [{ date: "desc" }, { docNo: "desc" }], take: 300,

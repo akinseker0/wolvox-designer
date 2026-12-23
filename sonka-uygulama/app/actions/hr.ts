@@ -282,7 +282,7 @@ export async function addAsset(fd: FormData) {
     if (productId && !(await db.product.findUnique({ where: { id: productId }, select: { id: true } }))) throw new UserError("Ürün bulunamadı");
     const serialNo = optStr(fd, "serialNo")?.slice(0, 60) ?? null;
     if (serialNo) {
-      const other = await db.assetAssignment.findFirst({ where: { serialNo: { equals: serialNo, mode: "insensitive" }, returnedAt: null }, include: { employee: true } });
+      const other = await db.assetAssignment.findFirst({ where: { serialNo: { equals: serialNo }, returnedAt: null }, include: { employee: true } });
       if (other) throw new UserError(`${serialNo} seri numaralı demirbaş ${fullName(other.employee)} üzerinde`);
     }
     await db.assetAssignment.create({ data: { employeeId, name, serialNo, productId, givenAt: parseDate(str(fd, "givenAt")) ?? new Date(), note: optStr(fd, "note")?.slice(0, 200) ?? null } });

@@ -7,6 +7,7 @@ import { PageHead, Card, Table, Empty } from "@/components/ui";
 import { tl, money } from "@/lib/format";
 import { QUOTE_STATUS, QUOTE_BADGE } from "@/lib/quoteCalc";
 import { quoteInclude, quoteParty, totals, quoteNoText, quoteTotalTl } from "@/lib/quoteData";
+import {  } from "@/lib/jsonList";
 
 /** Görünüm sekmeleri (8d.4-8d.6). Eski revizyonlar varsayılan olarak gizlidir. */
 const VIEWS: Record<string, string> = { "": "Tümü", acik: "Açık", sure: "Süresi geçmiş", onay: "Onaylı", ret: "Reddedilen", donmemis: "Onaylı, siparişe dönmemiş", fatura: "Onaylı, faturalanmamış" };
@@ -43,10 +44,10 @@ export default async function Teklifler({ searchParams }: { searchParams: Promis
       revs ? {} : { supersededAt: null },
       term ? { OR: [
         ...(/^\d+$/.test(term) ? [{ quoteNo: Number(term) }] : []),
-        { subject: { contains: term, mode: "insensitive" } },
-        { customer: { name: { contains: term, mode: "insensitive" } } },
-        { manualCustomer: { path: ["name"], string_contains: term } },
-        ...(digits.length >= 3 ? [{ customer: { phone: { contains: digits } } }, { manualCustomer: { path: ["phone"], string_contains: digits } }] : []),
+        { subject: { contains: term } },
+        { customer: { name: { contains: term } } },
+        { manualCustomer: { path: "$.name", string_contains: term } },
+        ...(digits.length >= 3 ? [{ customer: { phone: { contains: digits } } }, { manualCustomer: { path: "$.phone", string_contains: digits } }] : []),
       ] } : {},
     ],
   };

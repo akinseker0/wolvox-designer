@@ -17,7 +17,7 @@ export function chequeReportWhere(f: ChequeReportFilter): Prisma.ChequeWhereInpu
     ...(v1 || v2 ? { dueDate: { ...(v1 ? { gte: v1 } : {}), ...(v2 ? { lt: addDays(v2, 1) } : {}) } } : {}),
     ...(g1 || g2 ? { issueDate: { ...(g1 ? { gte: g1 } : {}), ...(g2 ? { lt: addDays(g2, 1) } : {}) } } : {}),
     ...(f.teminat === "1" ? { isCollateral: true } : f.teminat === "0" ? { isCollateral: false } : {}),
-    ...(q ? { OR: [{ customer: { name: { contains: q, mode: "insensitive" } } }, { debtorName: { contains: q, mode: "insensitive" } }, { serialNo: { contains: q, mode: "insensitive" } }] } : {}),
+    ...(q ? { OR: [{ customer: { name: { contains: q } } }, { debtorName: { contains: q } }, { serialNo: { contains: q } }] } : {}),
   };
 }
 

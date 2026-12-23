@@ -15,7 +15,7 @@ export default async function Seri({ searchParams }: { searchParams: Promise<SP>
   const q = sp.q?.trim();
   const where: Prisma.StockSerialWhereInput = {
     ...(sp.urun ? { productId: sp.urun } : {}),
-    ...(q ? { OR: [{ code: { contains: q, mode: "insensitive" } }, { product: { name: { contains: q, mode: "insensitive" } } }] } : {}),
+    ...(q ? { OR: [{ code: { contains: q } }, { product: { name: { contains: q } } }] } : {}),
   };
   const [refs, serials, prod] = await Promise.all([
     stockRefs(),

@@ -1,5 +1,6 @@
 // Demo modu: npm run demo  (Windows'ta demo-baslat.bat'a çift tıklamak aynı işi yapar)
-// Ayrı PostgreSQL kurmadan, uygulamanın içinde çalışan bir PostgreSQL ile Sonka'yı örnek verilerle açar.
+// [MYSQL] Ayrı veritabanı kurmadan, demoyla gelen gömülü bir MariaDB (MySQL) ile Sonka'yı örnek verilerle açar
+// (scripts/demo-mariadb.mjs; program ilk açılışta bir kez indirilir). Şifre sorulmaz; şifreler rastgele üretilip .demo'da durur.
 //   1) .demo/ klasöründe veritabanını kurar (ilk açılışta) ve başlatır
 //   2) Tabloları kurar, ilk açılışta örnek verileri yükler
 //   3) Kod değiştiyse uygulamayı derler, http://localhost:3000 adresinde açar ve giriş bilgisini yazar
@@ -14,7 +15,7 @@ import { fileURLToPath } from "node:url";
 
 const kok = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const demo = path.join(kok, ".demo");
-const veriKlasoru = path.join(demo, "veritabani");
+const veriKlasoru = path.join(demo, "mariadb-veri");
 const kayit = path.join(demo, "demo.log");
 const arg = new Set(process.argv.slice(2));
 const dur = (m) => { console.error(`\nDemo açılamadı: ${m}\nAyrıntı: ${kayit}`); process.exit(1); };
@@ -25,9 +26,7 @@ const log = (m) => { try { appendFileSync(kayit, `[${new Date().toISOString()}] 
 const [maj, min] = process.versions.node.split(".").map(Number);
 if (maj < 18 || (maj === 18 && min < 18)) dur(`Node.js 18.18 veya üstü gerekli (bu bilgisayarda ${process.versions.node}). https://nodejs.org adresinden LTS sürümünü kurun.`);
 if (!existsSync(path.join(kok, "node_modules", "next"))) dur("Paketler kurulu değil. Önce bu klasörde `npm install` çalıştırın (demo-baslat.bat bunu kendisi yapar).");
-let EmbeddedPostgres;
-try { EmbeddedPostgres = (await import("embedded-postgres")).default; }
-catch { dur("Gömülü veritabanı paketi bulunamadı. Bu klasörde `npm install` çalıştırın."); }
+const { mariadbBaslat, eskiPostgresVar } = await import("./demo-mariadb.mjs");
 // [2026-12-21] Servis fişi PDF'i için tarayıcı (yoksa bir kez indirir; olmazsa PDF yerine yazdırma sayfası, demo yine açılır)
 spawnSync(process.execPath, [path.join(kok, "scripts", "tarayici-kur.mjs")], { cwd: kok, stdio: "inherit", timeout: 11 * 60_000 });
 if (/[^\x20-\x7e]/.test(kok)) yaz(`Uyarı: klasör yolunda Türkçe veya özel karakter var (${kok}).\nVeritabanı açılmazsa klasörü C:\\sonka gibi sade bir yola taşıyıp tekrar deneyin.\n`);
@@ -53,7 +52,7 @@ let ayar = existsSync(ayarDosyasi) && !sifirla ? JSON.parse(readFileSync(ayarDos
 if (sifirla) {
   rmSync(veriKlasoru, { recursive: true, force: true });
   rmSync(path.join(demo, "dosyalar"), { recursive: true, force: true });
-  rmSync(path.join(demo, "veri-yuklendi"), { force: true });
+  rmSync(path.join(demo, "veri-yuklendi-mysql"), { force: true });
   yaz("Demo veritabanı silindi, baştan kuruluyor.");
 }
 if (!ayar) {
@@ -61,32 +60,16 @@ if (!ayar) {
   ayar = { dbSifre: r(18), authSecret: r(48), dataKey: r(48), yoneticiEposta: "demo@sonka.local", yoneticiSifre: `Demo-${r(6)}` };
   writeFileSync(ayarDosyasi, JSON.stringify(ayar, null, 2));
 }
-// Veri görüntüleyicinin sorgu ekranı için yalnız okuma yetkili ayrı veritabanı kullanıcısının şifresi (eski demolara sonradan eklenir)
-if (!ayar.okumaSifre) {
-  ayar.okumaSifre = randomBytes(18).toString("base64url");
-  writeFileSync(ayarDosyasi, JSON.stringify(ayar, null, 2));
-}
+// [MYSQL] Gömülü MariaDB'nin kök şifresi (eski PostgreSQL demolarına sonradan eklenir; AUTH_SECRET ve DATA_KEY aynı kalır,
+// böylece eski demodan dışa aktarılan yedek yeni demoda şifre sorulmadan açılır)
+const ayarKaydet = () => writeFileSync(ayarDosyasi, JSON.stringify(ayar, null, 2));
+if (!ayar.mariaKokSifre) { ayar.mariaKokSifre = randomBytes(18).toString("base64url"); ayarKaydet(); }
 
-let pgPort = await bosPort(54329);
 const appPort = await bosPort(Number(process.env.PORT) || 3000);
 const adres = `http://localhost:${appPort}`;
 
 // ── Veritabanı ──
-const pg = new EmbeddedPostgres({
-  databaseDir: veriKlasoru, port: pgPort, user: "postgres", password: ayar.dbSifre, persistent: true,
-  initdbFlags: ["--encoding=UTF8", "--no-locale"],
-  createPostgresUser: typeof process.getuid === "function" && process.getuid() === 0, // yalnız Linux'ta root ile (ör. Docker) gerekir
-  onLog: (m) => log(`db: ${String(m).trim()}`), onError: (e) => log(`db hata: ${String(e).trim()}`),
-});
-let pgAcik = false;
-async function eskiVeritabaniAcik(port) {
-  try {
-    const { default: pgmod } = await import("pg");
-    const c = new pgmod.Client({ host: "127.0.0.1", port, user: "postgres", password: ayar.dbSifre, database: "postgres", connectionTimeoutMillis: 3000 });
-    await c.connect(); await c.end();
-    return true;
-  } catch { return false; }
-}
+let db = null;
 let uygulama = null;
 let kapaniyor = false;
 async function kapat(kod = 0) {
@@ -98,7 +81,7 @@ async function kapat(kod = 0) {
     if (process.platform === "win32") spawnSync("taskkill", ["/pid", String(uygulama.pid), "/T", "/F"], { stdio: "ignore", windowsHide: true });
     else try { process.kill(-uygulama.pid, "SIGTERM"); } catch { uygulama.kill(); }
   }
-  if (pgAcik) await pg.stop().catch(() => undefined);
+  if (db) await db.kapat().catch(() => undefined);
   process.exit(kod);
 }
 process.on("SIGINT", () => void kapat(0));
@@ -106,37 +89,21 @@ process.on("SIGTERM", () => void kapat(0));
 process.on("SIGHUP", () => void kapat(0));
 
 yaz("Sonka demo başlatılıyor...");
+const ilkMysql = !existsSync(path.join(veriKlasoru, ".sonka-hazir"));
 try {
-  if (!existsSync(path.join(veriKlasoru, "PG_VERSION"))) {
-    yaz("• Veritabanı ilk kez kuruluyor (bir dakika sürebilir)");
-    rmSync(veriKlasoru, { recursive: true, force: true });
-    await pg.initialise();
-  }
-  const pidDosyasi = path.join(veriKlasoru, "postmaster.pid");
-  const eski = existsSync(pidDosyasi) ? Number(readFileSync(pidDosyasi, "utf8").split(/\r?\n/)[3]) : 0;
-  if (eski && (await eskiVeritabaniAcik(eski))) {
-    // Önceki pencere düzgün kapanmadıysa veritabanı hâlâ çalışıyor olabilir: onu kullan
-    pgPort = eski;
-    log(`önceden açık kalan veritabanı kullanılıyor (port ${eski})`);
-  } else {
-    await pg.start();
-    pgAcik = true;
-  }
+  db = await mariadbBaslat({ demo, ayar, ayarKaydet, bosPort, yaz, log });
 } catch (e) {
   log(String(e?.stack || e));
-  dur("gömülü veritabanı başlatılamadı. Bu klasörde başka bir demo penceresi açıksa kapatıp tekrar deneyin.");
+  dur(`gömülü veritabanı başlatılamadı: ${e?.message || e}. Bu klasörde başka bir demo penceresi açıksa kapatıp tekrar deneyin.`);
 }
-const veritabani = "sonka_demo";
-if (pgAcik) try { await pg.createDatabase(veritabani); } catch (e) { if (!/already exists/i.test(String(e?.message || e))) { log(String(e)); await kapat(1); } }
 
 const ortam = {
   ...process.env,
-  DATABASE_URL: `postgresql://postgres:${encodeURIComponent(ayar.dbSifre)}@127.0.0.1:${pgPort}/${veritabani}?schema=public`,
+  DATABASE_URL: db.url,
   AUTH_SECRET: ayar.authSecret, DATA_KEY: ayar.dataKey,
   UPLOAD_DIR: path.join(demo, "dosyalar"), APP_URL: adres,
-  // Yedekler demo klasöründe; sorgu ekranı yalnız okuma yetkili kullanıcıyla bağlanır (uygulama ilk açılışta kurar)
+  // Yedekler demo klasöründe
   BACKUP_DIR: process.env.BACKUP_DIR || path.join(demo, "yedekler"),
-  READONLY_DATABASE_URL: `postgresql://sonka_okuma:${encodeURIComponent(ayar.okumaSifre)}@127.0.0.1:${pgPort}/${veritabani}?schema=public`,
   SEED_ADMIN_EMAIL: ayar.yoneticiEposta, SEED_ADMIN_PASSWORD: ayar.yoneticiSifre, SEED_DEMO: "1",
   // Demo dışarıya SMS / santral isteği göndermesin: zamanlayıcıda yalnız dolar kuru (TCMB) açık, adres konum araması kapalı
   ZAMANLAYICI: "kur", GEOCODE_DISABLED: "1",
@@ -179,13 +146,14 @@ if (arg.has("--derle") || !istemciGuncel) {
 }
 
 // ── Tablolar ve örnek veri ──
+// [MYSQL] Tablolar canlıdakiyle aynı SQL adımlarıyla kurulur / güncellenir (prisma/sql, Türkçe harf düzeni)
 yaz("• Tablolar hazırlanıyor");
-let r = await calistir("prisma db push", [bin("prisma", "build", "index.js"), "db", "push", "--skip-generate", "--accept-data-loss"]);
+let r = await calistir("kurulum (tablolar)", [path.join(kok, "cpanel", "kurulum.cjs"), "--yalniz-tablolar"]);
 if (r.kod !== 0) { console.error(r.cikti.slice(-2000)); await kapat(1); }
 // lib/ dosyalarının bir kısmı `import "server-only"` ile korunuyor; Next dışında bu paket hata verir. Örnek veri
 // betikleri sunucu tarafında çalıştığı için scripts/server-only-bos.cjs o paketi yalnız burada boş modüle yönlendirir.
 const sunucuKosulu = { NODE_OPTIONS: `${ortam.NODE_OPTIONS ?? ""} --require ${JSON.stringify(path.join(kok, "scripts", "server-only-bos.cjs"))}`.trim() };
-const yuklendi = path.join(demo, "veri-yuklendi");
+const yuklendi = path.join(demo, "veri-yuklendi-mysql");
 if (!existsSync(yuklendi)) {
   yaz("• Örnek veriler yükleniyor");
   r = await calistir("prisma/seed.ts", [bin("tsx", "dist", "cli.mjs"), "prisma/seed.ts"], sunucuKosulu);
@@ -240,7 +208,11 @@ yaz(`
  Teknisyen ve satış hesapları (şifre demo12345)
    teknisyen@ornek.local, teknisyen2@ornek.local, satis@ornek.local
 
- Veriler uydurmadır. Kapatmak için bu pencerede Ctrl + C.
+ Veriler uydurmadır. Kapatmak için bu pencerede Ctrl + C.${ilkMysql && eskiPostgresVar(demo) ? `
+
+ Eski demonun verisi (.demo\\veritabani) silinmedi. Taşımak için eski sürümde
+ Ayarlar → Veritabanı ve yedek → Dışa aktar ile aldığınız dosyayı burada
+ aynı sayfadaki İçe aktar ile yükleyin (şifre sorulmaz).` : ""}
 ──────────────────────────────────────────────`);
 
 if (!arg.has("--tarayici-acma") && !process.env.DEMO_TARAYICI_ACMA) {

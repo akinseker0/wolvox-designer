@@ -29,7 +29,7 @@ export function purchaseListWhere(sp: Record<string, string | undefined>, parseD
     docType: tur ?? { not: null },
     ...(durum ? { status: durum as never } : {}),
     ...(from || toRaw ? { issuedAt: { ...(from ? { gte: from } : {}), ...(toRaw ? { lt: new Date(+toRaw + 86400_000) } : {}) } } : {}),
-    ...(term ? { OR: [{ buyerName: { contains: term, mode: "insensitive" } }, { docNo: { contains: term, mode: "insensitive" } }, { supplierInvoiceNo: { contains: term, mode: "insensitive" } }, { note: { contains: term, mode: "insensitive" } }] } : {}),
+    ...(term ? { OR: [{ buyerName: { contains: term } }, { docNo: { contains: term } }, { supplierInvoiceNo: { contains: term } }, { note: { contains: term } }] } : {}),
   };
 }
 

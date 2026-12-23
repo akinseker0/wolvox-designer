@@ -14,7 +14,7 @@ export default async function Receteler({ searchParams }: { searchParams: Promis
   const sp = await searchParams;
   const term = sp.q?.trim();
   const rows = await db.recipe.findMany({
-    where: { ...(sp.tum ? {} : { active: true }), ...(term ? { OR: [{ code: { contains: term, mode: "insensitive" } }, { name: { contains: term, mode: "insensitive" } }, { product: { name: { contains: term, mode: "insensitive" } } }] } : {}) },
+    where: { ...(sp.tum ? {} : { active: true }), ...(term ? { OR: [{ code: { contains: term } }, { name: { contains: term } }, { product: { name: { contains: term } } }] } : {}) },
     orderBy: { code: "asc" },
     include: { product: { select: { name: true, code: true, unit: { select: { name: true } } } }, warehouse: { select: { name: true } }, _count: { select: { lines: true, productions: true } } },
   });

@@ -10,7 +10,7 @@ export async function projectReport(f: { durum?: string; q?: string; bas?: Date 
   const term = (f.q ?? "").trim();
   const where: Prisma.ProjectWhereInput = {
     ...(f.durum && PROJECT_STATUS[f.durum] ? { status: f.durum as never } : {}),
-    ...(term ? { OR: [{ name: { contains: term, mode: "insensitive" } }, { code: { contains: term, mode: "insensitive" } }, { customer: { name: { contains: term, mode: "insensitive" } } }] } : {}),
+    ...(term ? { OR: [{ name: { contains: term } }, { code: { contains: term } }, { customer: { name: { contains: term } } }] } : {}),
     ...(f.bas || f.bit ? { startDate: { ...(f.bas ? { gte: f.bas } : {}), ...(f.bit ? { lte: f.bit } : {}) } } : {}),
   };
   const rows = await db.project.findMany({
