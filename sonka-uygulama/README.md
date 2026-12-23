@@ -137,9 +137,11 @@ hiç yoktur, her sorgu salt okunur işlemde, 10 saniye ve 500 satır sınırıyl
 Ayarlar → Veritabanı ve yedek → "Doğrudan bağlantı" kutusu sunucu, port, veritabanı, kullanıcı ve şifreyi gösterir (yalnız süper yönetici).
 Bu kullanıcı (`sonka_ozel`, `.env`'de `VERITABANI_OZEL_KULLANICI` ile değişir) uygulamanın kendi kullanıcısı değildir:
 
-- Sonka tablolarını okur ve yazar (SELECT, INSERT, UPDATE, DELETE, TRIGGER). Tabloların sahibi olmadığı için yapılarını değiştiremez.
-- Kendi view, trigger işlevi ve tablolarını `ozel` şemasında açar. Sonka'nın `kurulum` adımları bu şemaya dokunmaz.
-- Sonka tablosuna kurduğu trigger'ı (PostgreSQL'de yalnız tablo sahibi silebildiği için) `SELECT ozel.trigger_sil('Tablo', 'ad');` ile siler.
+- Sonka tablolarını okur ve yazar (SELECT, INSERT, UPDATE, DELETE). Tabloların sahibi olmadığı için yapılarını değiştiremez.
+- `User`, `Setting` ve `AuditLog` yalnız okunur; `User` tablosunda şifre özeti ve doğrulama anahtarı sütunları okunmaz.
+- Sonka tablolarına trigger kuramaz: trigger işlevi satırı yazanın yetkisiyle çalışır, Sonka yazınca bu uygulamanın tam yetkili kullanıcısıdır. Kendi tablolarında (`ozel` şeması) trigger kurabilir.
+- Kendi view, işlev ve tablolarını `ozel` şemasında açar. Sonka'nın `kurulum` adımları bu şemaya dokunmaz.
+- Daha önce Sonka tablosuna kurulmuş bir trigger'ı `SELECT ozel.trigger_sil('Tablo', 'ad');` ile siler.
 - Uygulama her açılışta kullanıcıyı (yoksa) açar, şifresini üretip DATA_KEY ile şifreli saklar ve izinleri yeniler. Uygulamanın
   veritabanı kullanıcısının rol açma izni yoksa (cPanel) bir kez veritabanı yöneticisiyle açın, sonra kutudaki "Yeniden kur"a basın:
   `CREATE ROLE sonka_ozel LOGIN PASSWORD 'GUCLU_SIFRE' NOINHERIT;` (bu durumda şifreyi uygulama bilmez; uygulamaya rol açma izni verilirse

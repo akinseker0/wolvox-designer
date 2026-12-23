@@ -1,7 +1,11 @@
 // [2026-12-22] pgAdmin / DBeaver ile doğrudan bağlantı için ayrı veritabanı kullanıcısı (kullanıcı isteği).
-// Uygulamanın kendi kullanıcısı değildir. Sonka tablolarını okur ve yazar (SELECT, INSERT, UPDATE, DELETE, TRIGGER),
+// Uygulamanın kendi kullanıcısı değildir. Sonka tablolarını okur ve yazar (SELECT, INSERT, UPDATE, DELETE),
 // ama tabloların sahibi olmadığı için yapılarını (sütun, tablo silme / değiştirme) değiştiremez; Prisma adımları bozulmaz.
-// Kendi view, trigger işlevi ve tablolarını "ozel" şemasında açar (USAGE + CREATE). Şifre otomatik üretilir, ayarlarda
+// Kendi view, işlev ve tablolarını "ozel" şemasında açar (USAGE + CREATE).
+// [2026-12-23] Güvenlik: Sonka tablolarına trigger izni kaldırıldı. Trigger işlevi, satırı yazan kullanıcının yetkisiyle
+// çalışır; Sonka bir kayıt yazınca bu, uygulamanın tam yetkili kullanıcısı demektir. Bu kullanıcının şifresini ele geçiren
+// biri böylece veritabanının tamamını ele geçirebilirdi. Kullanıcılar (şifre, doğrulama anahtarı), ayarlar ve işlem
+// geçmişi yalnız okunur; şifre özeti ve doğrulama anahtarı hiç okunmaz. Şifre otomatik üretilir, ayarlarda
 // DATA_KEY ile şifreli durur; Veritabanı ve yedek sayfasında yalnız süper yöneticiye görünür.
 // Kullanıcıyı açmak için uygulamanın veritabanı kullanıcısının rol açma izni olmalı (demo, Supabase, Neon); yoksa
 // README → Doğrudan bağlantı bölümündeki komutla bir kez elle açılır, uygulama yalnız izinleri kurar.
@@ -14,6 +18,8 @@ import { dbSchema, q } from "./backup";
 
 export const OZEL_SCHEMA = "ozel";
 export const DB_USER_KEY = "db.ozel";
+const READ_ONLY = ["User", "Setting", "AuditLog"];
+const HIDDEN_USER_COLS = ["passwordHash", "totpSecret", "totpLastStep"];
 const ROLE_RE = /^[a-z_][a-z0-9_]{0,62}$/;
 export const ozelRole = () => { const r = process.env.VERITABANI_OZEL_KULLANICI || "sonka_ozel"; return ROLE_RE.test(r) ? r : "sonka_ozel"; };
 
@@ -43,9 +49,21 @@ export async function ensureOzelUser(): Promise<void> {
     const run = (s: string) => db.$executeRawUnsafe(s);
     await run(`GRANT CONNECT ON DATABASE ${q(me.dbname)} TO ${rq}`);
     await run(`GRANT USAGE ON SCHEMA ${sch} TO ${rq}`);
-    await run(`GRANT SELECT, INSERT, UPDATE, DELETE, TRIGGER, REFERENCES ON ALL TABLES IN SCHEMA ${sch} TO ${rq}`);
+    await run(`GRANT SELECT, INSERT, UPDATE, DELETE, REFERENCES ON ALL TABLES IN SCHEMA ${sch} TO ${rq}`);
+    await run(`REVOKE TRIGGER ON ALL TABLES IN SCHEMA ${sch} FROM ${rq}`);
     await run(`GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA ${sch} TO ${rq}`);
-    await run(`ALTER DEFAULT PRIVILEGES IN SCHEMA ${sch} GRANT SELECT, INSERT, UPDATE, DELETE, TRIGGER, REFERENCES ON TABLES TO ${rq}`);
+    await run(`ALTER DEFAULT PRIVILEGES IN SCHEMA ${sch} REVOKE TRIGGER ON TABLES FROM ${rq}`);
+    await run(`ALTER DEFAULT PRIVILEGES IN SCHEMA ${sch} GRANT SELECT, INSERT, UPDATE, DELETE, REFERENCES ON TABLES TO ${rq}`);
+    for (const t of READ_ONLY) await run(`REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON ${sch}.${q(t)} FROM ${rq}`).catch(() => undefined);
+    // Şifre özeti ve doğrulama anahtarı okunmaz: tablo izni kaldırılır, kalan sütunlar tek tek açılır
+    const cols = await db.$queryRawUnsafe<{ c: string }[]>(`SELECT column_name AS c FROM information_schema.columns WHERE table_schema = $1 AND table_name = 'User' ORDER BY ordinal_position`, dbSchema());
+    const open = cols.map((x) => x.c).filter((c) => !HIDDEN_USER_COLS.includes(c));
+    if (open.length) {
+      await run(`REVOKE SELECT ON ${sch}."User" FROM ${rq}`);
+      await run(`GRANT SELECT (${open.map(q).join(", ")}) ON ${sch}."User" TO ${rq}`);
+    }
+    // PostgreSQL 14 ve öncesinde herkes public şemasında nesne açabilir; bu kullanıcı oraya işlev koyarsa uygulama onu çalıştırabilir
+    await run(`REVOKE CREATE ON SCHEMA ${sch} FROM PUBLIC`).catch(() => undefined);
     await run(`ALTER DEFAULT PRIVILEGES IN SCHEMA ${sch} GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO ${rq}`);
     await run(`CREATE SCHEMA IF NOT EXISTS ${oz}`);
     await run(`GRANT USAGE, CREATE ON SCHEMA ${oz} TO ${rq}`);
