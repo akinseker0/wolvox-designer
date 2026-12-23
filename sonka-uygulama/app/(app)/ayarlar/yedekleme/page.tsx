@@ -60,8 +60,8 @@ export default async function Yedekleme() {
             </Table>
           ) : <div className="warnbox">Bağlantı kullanıcısı kurulamadı: {conn.error}</div>}
           <ul className="small">
-            <li>Kendi view, trigger ve tablolarınızı <b>{OZEL_SCHEMA}</b> şemasına koyun; Sonka güncellenirken onlar bozulmaz. Bir view Sonka&apos;nın bir sütununu kullanıyorsa ve o sütun bir güncellemede değişirse, o view silinip yeniden kurulmalıdır.</li>
-            <li>Sonka tablosuna kurduğunuz bir trigger&apos;ı silmek için: <code>SELECT {OZEL_SCHEMA}.trigger_sil(&apos;Tablo&apos;, &apos;trigger_adi&apos;);</code></li>
+            <li>Kendi view, işlev ve tablolarınızı <b>{OZEL_SCHEMA}</b> şemasına koyun; Sonka güncellenirken onlar bozulmaz. Bir view Sonka&apos;nın bir sütununu kullanıyorsa ve o sütun bir güncellemede değişirse, o view silinip yeniden kurulmalıdır.</li>
+            <li>Güvenlik için Sonka tablolarına trigger kurulamaz; kullanıcılar, ayarlar ve işlem geçmişi yalnız okunur. Daha önce kurulmuş bir trigger&apos;ı silmek için: <code>SELECT {OZEL_SCHEMA}.trigger_sil(&apos;Tablo&apos;, &apos;trigger_adi&apos;);</code></li>
             <li>Veritabanı internete açık değildir. Dışarıdan bağlanmak için sunucu kurulurken ya yalnız sizin IP adresinize izin verilir ya da SSH tüneli kullanılır.</li>
           </ul>
           <form action={setupDbUser} className="inline"><Submit>{conn.ok ? "İzinleri yenile" : "Yeniden kur"}</Submit></form>

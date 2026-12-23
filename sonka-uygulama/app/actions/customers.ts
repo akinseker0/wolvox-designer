@@ -336,6 +336,8 @@ export async function bulkCreateCustomers(fd: FormData) {
   const openingRaw = str(fd, "openingDate");
   const openingDate = /^\d{4}-\d{2}-\d{2}$/.test(openingRaw) ? new Date(`${openingRaw}T12:00:00+03:00`) : null;
   if (rows.some((r) => Number(r.bakiye)) && (!openingDate || Number.isNaN(+openingDate))) return fail("Açılış bakiyesi tarihini seçin");
+  // açılış bakiyesi cari harekettir; Cari hareketler ekranındaki izin gerekir
+  if (rows.some((r) => Number(r.bakiye)) && !can(me, "cari.manage")) return fail("Açılış bakiyesi yazmak için \"Cari hareket gir\" izni gerekir; bakiye sütununu boş bırakıp yeniden yükleyin");
   const all = await db.customer.findMany({ where: { deletedAt: null }, select: { id: true, phone: true, phone2: true, taxNumber: true, nationalId: true } });
   const existing = new Set(all.flatMap((c) => [c.phone, c.phone2]).filter(Boolean) as string[]);
   // var olan cari: telefonu ya da vergi / TC no aynı olan (yeniden açılmaz; açılış bakiyesi yoksa yazılır)
