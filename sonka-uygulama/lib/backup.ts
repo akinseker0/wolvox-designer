@@ -502,7 +502,7 @@ export async function restoreDatabase(o: Opened, keepSettings: string[] = []): P
       for (const t of Object.keys(current)) await tx.$executeRawUnsafe(`DELETE FROM ${qt(t)}`);
       for (const [t, cols] of Object.entries(m.schema)) {
         const cur = new Map(current[t].map((c) => [c.n, c]));
-        const use = cols.filter((c) => cur.has(c.n));
+        const use = cols.filter((c) => cur.has(c.n)).map((c) => cur.get(c.n)!); // yazarken bu sunucudaki sütun türü ve boşluk kuralı geçerli
         const names = (byTable.get(t) ?? []).sort((a, b) => Number(a.split("/")[2]) - Number(b.split("/")[2]));
         let n = 0;
         for (const name of names) {
@@ -542,7 +542,10 @@ async function insertRows(tx: Tx, t: string, cols: ColInfo[], rows: Record<strin
   const MAX_BYTES = 4 * 1024 * 1024;
   const list = cols.map((c) => q(c.n)).join(", ");
   const one = `(${cols.map(() => "?").join(", ")})`;
-  const val = (c: ColInfo, v: unknown) => (v === undefined || v === null ? null : family(c.t) === "json" || (typeof v === "object") ? JSON.stringify(v) : typeof v === "boolean" ? (v ? 1 : 0) : v);
+  // Yedekte JSON null ile boş (NULL) değer ayırt edilmez (ikisi de null gelir). Boş bırakılamayan JSON sütununa JSON null yazılır,
+  // boş bırakılabilene NULL; uygulama ikisini de aynı okur. Ör. PostgreSQL'deki Setting.value = null (service.xsltActive).
+  const val = (c: ColInfo, v: unknown) => (v === undefined || v === null ? (family(c.t) === "json" && !c.nullable ? "null" : null)
+    : family(c.t) === "json" || (typeof v === "object") ? JSON.stringify(v) : typeof v === "boolean" ? (v ? 1 : 0) : v);
   let n = 0, vals: unknown[] = [], count = 0, bytes = 0;
   const flush = async () => {
     if (!count) return;
