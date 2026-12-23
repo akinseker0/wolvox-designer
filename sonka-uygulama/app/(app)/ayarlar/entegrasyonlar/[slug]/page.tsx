@@ -2,9 +2,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePerm } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { intBySlug } from "@/lib/integrations";
+import { intBySlug, type IntField } from "@/lib/integrations";
 import { PageHead, Card, F, Stub } from "@/components/ui";
-import { Submit, PasswordInput } from "@/components/client";
+import { Submit, PasswordInput, ShowByProvider } from "@/components/client";
 import { saveIntegration } from "@/app/actions/settings";
 import { checkSmsProvider, testSms } from "@/app/actions/pbx";
 import { LOG_PROVIDER } from "@/lib/sms/deliver";
@@ -33,15 +33,7 @@ export default async function EntegrasyonDuzenle({ params }: { params: Promise<{
     provider ? db.paymentAttempt.findMany({ where: { provider }, orderBy: { createdAt: "desc" }, take: 10, include: { link: { select: { id: true, customer: { select: { name: true } } } } } }) : Promise.resolve([]),
   ]);
   const cfg = (s?.config ?? {}) as Record<string, unknown>;
-  return (
-    <>
-      <PageHead title={def.label} sub={def.desc}><Link className="btn" href="/ayarlar/entegrasyonlar">Entegrasyonlara dön</Link></PageHead>
-      <form action={saveIntegration}>
-        <input type="hidden" name="key" value={def.key} />
-        <Card>
-          {def.note ? <p className="small muted">{def.note}</p> : null}
-          <div className="form-grid">
-            {def.fields.map((f) => {
+  const field = (f: IntField) => {
               const val = cfg[f.k];
               if (f.secret) {
                 // Gizli değer sayfaya hiç yazılmaz; yalnız kayıtlı olup olmadığı söylenir.
@@ -59,7 +51,17 @@ export default async function EntegrasyonDuzenle({ params }: { params: Promise<{
                   {f.hint ? <small className="muted">{f.hint}</small> : null}
                 </F>
               );
-            })}
+  };
+  if (def.key === "EFATURA") return <EfaturaForm def={def} s={s} cfg={cfg} field={field} />;
+  return (
+    <>
+      <PageHead title={def.label} sub={def.desc}><Link className="btn" href="/ayarlar/entegrasyonlar">Entegrasyonlara dön</Link></PageHead>
+      <form action={saveIntegration}>
+        <input type="hidden" name="key" value={def.key} />
+        <Card>
+          {def.note ? <p className="small muted">{def.note}</p> : null}
+          <div className="form-grid">
+            {def.fields.map(field)}
             {def.testMode ? <label className="f"><span><input type="checkbox" name="testMode" defaultChecked={s ? s.testMode : true} /> {def.testMode}</span></label> : null}
             <label className="f"><span><input type="checkbox" name="enabled" defaultChecked={s?.enabled ?? false} /> {def.label} aktif</span></label>
           </div>
@@ -117,13 +119,6 @@ export default async function EntegrasyonDuzenle({ params }: { params: Promise<{
           <p className="small muted">Kayıtlı anahtarlarla her servise örnek bir soru sorar ve cevap süresini gösterir. Firmanın hiçbir verisi gönderilmez. Anahtarı yanlış ya da kotası dolmuş servis burada görünür.</p>
           <form action={yzDeneAction}><Submit className="btn">Servisleri dene</Submit></form>
         </Card>
-      ) : def.key === "EFATURA" ? (
-        <Card title="Bağlantıyı test et">
-          <p className="small muted">Kayıtlı bilgilerle seçili entegratöre bağlanır ve kalan kontörü gösterir; fatura göndermez, kontör harcamaz.
-            Önce &quot;Entegratörün test ortamı&quot; işaretliyken deneyin. Kaydetmeden önce yapılan değişiklikler denenmez.</p>
-          <form action={testEinvoice} className="inline"><Submit className="btn">Bağlantıyı test et</Submit></form>
-          <p className="small muted" style={{ marginTop: 8 }}>EDM ile canlıda fatura numarasını Sonka verir: Ayarlar &gt; <Link href="/ayarlar/belge-numaralari">Belge numaraları</Link>&apos;ndaki e-Fatura ve e-Arşiv sayaçlarının 3 harflik serisi EDM&apos;de tanımlı seriyle aynı olmalı. BirFatura numarayı kendisi verir.</p>
-        </Card>
       ) : def.key === "GOOGLE_MAPS" ? (
         <>
           <Card title="Sunucu anahtarını test et">
@@ -142,6 +137,49 @@ export default async function EntegrasyonDuzenle({ params }: { params: Promise<{
       ) : (
         <Stub>Bilgiler saklanıyor, ama bu servise henüz gerçek bağlantı yok: kaydetmek dış servise istek göndermez.</Stub>
       )}
+    </>
+  );
+}
+
+/** e-Fatura ayarları: genel ayarlar, seçili entegratörün bilgileri ve e-İrsaliye ayrı bölümlerde; teknik adresler "Gelişmiş" altında. */
+function EfaturaForm({ def, s, cfg, field }: { def: NonNullable<ReturnType<typeof intBySlug>>; s: { enabled: boolean; testMode: boolean } | null; cfg: Record<string, unknown>; field: (f: IntField) => React.ReactNode }) {
+  const prov = cfg.provider === "EDM" ? "EDM" : "BIRFATURA";
+  const of = (sec: IntField["sec"], adv = false) => def.fields.filter((f) => f.sec === sec && !!f.adv === adv);
+  const adv = (sec: IntField["sec"]) => of(sec, true).length ? (
+    <details style={{ marginTop: 10 }}><summary>Gelişmiş (servis adresleri)</summary><div className="form-grid" style={{ marginTop: 8 }}>{of(sec, true).map(field)}</div></details>
+  ) : null;
+  return (
+    <>
+      <PageHead title={def.label} sub={def.desc}><Link className="btn" href="/ayarlar/entegrasyonlar">Entegrasyonlara dön</Link></PageHead>
+      <form action={saveIntegration}>
+        <input type="hidden" name="key" value={def.key} />
+        <ShowByProvider />
+        <Card title="Genel ayarlar">
+          {def.note ? <p className="small muted">{def.note}</p> : null}
+          <div className="form-grid">
+            {of("genel").map(field)}
+            <label className="f"><span><input type="checkbox" name="testMode" defaultChecked={s ? s.testMode : true} /> {def.testMode}</span></label>
+            <label className="f"><span><input type="checkbox" name="enabled" defaultChecked={s?.enabled ?? false} /> {def.label} aktif</span></label>
+          </div>
+        </Card>
+        <div data-prov="BIRFATURA" hidden={prov !== "BIRFATURA"}>
+          <Card title="BirFatura bilgileri"><div className="form-grid">{of("BIRFATURA").map(field)}</div>{adv("BIRFATURA")}</Card>
+        </div>
+        <div data-prov="EDM" hidden={prov !== "EDM"}>
+          <Card title="EDM bilgileri"><div className="form-grid">{of("EDM").map(field)}</div>{adv("EDM")}</Card>
+        </div>
+        <Card title="e-İrsaliye">
+          <div className="form-grid">{of("irs").map(field)}</div>
+          <div data-prov="EDM" hidden={prov !== "EDM"}><div className="form-grid" style={{ marginTop: 8 }}>{of("irs-EDM").map(field)}</div>{adv("irs-EDM")}</div>
+          <div className="actions" style={{ marginTop: 10 }}><Submit className="primary">Kaydet</Submit></div>
+        </Card>
+      </form>
+      <Card title="Bağlantıyı test et">
+        <p className="small muted">Kayıtlı bilgilerle seçili entegratöre bağlanır ve kalan kontörü gösterir; fatura göndermez, kontör harcamaz.
+          Önce &quot;Entegratörün test ortamı&quot; işaretliyken deneyin. Kaydetmeden önce yapılan değişiklikler denenmez.</p>
+        <form action={testEinvoice} className="inline"><Submit className="btn">Bağlantıyı test et</Submit></form>
+        <p className="small muted" style={{ marginTop: 8 }}>EDM ile canlıda fatura numarasını Sonka verir: Ayarlar &gt; <Link href="/ayarlar/belge-numaralari">Belge numaraları</Link>&apos;ndaki e-Fatura ve e-Arşiv sayaçlarının 3 harflik serisi EDM&apos;de tanımlı seriyle aynı olmalı. BirFatura numarayı kendisi verir.</p>
+      </Card>
     </>
   );
 }

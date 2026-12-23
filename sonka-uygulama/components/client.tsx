@@ -1,7 +1,7 @@
 "use client";
 import { useSearchParams, usePathname } from "next/navigation";
 import { useFormStatus } from "react-dom";
-import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useRenderSearchParams } from "@/lib/ssr-url";
 
 /** ?hata= / ?ok= parametrelerini gösterir (sunucu işlemleri buraya yönlendirir). */
@@ -413,4 +413,19 @@ export function TrackedLink({ href, action, fields, className, children }: { hre
   return (
     <a className={className} href={href} target="_blank" rel="noreferrer" onClick={() => { const fd = new FormData(); for (const [k, v] of Object.entries(fields)) fd.set(k, v); void action(fd).catch(() => {}); }}>{children}</a>
   );
+}
+
+/** e-Fatura ayarlarında yalnız seçili entegratörün bölümünü gösterir. Gizlenen alanlar formda kalır, kayıtlı değerleri değişmez. */
+export function ShowByProvider() {
+  const ref = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const form = ref.current?.closest("form");
+    const sel = form?.querySelector<HTMLSelectElement>('select[name="provider"]');
+    if (!form || !sel) return;
+    const apply = () => form.querySelectorAll<HTMLElement>("[data-prov]").forEach((el) => { el.hidden = el.dataset.prov !== sel.value; });
+    apply();
+    sel.addEventListener("change", apply);
+    return () => sel.removeEventListener("change", apply);
+  }, []);
+  return <span ref={ref} hidden />;
 }
