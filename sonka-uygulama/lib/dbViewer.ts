@@ -5,7 +5,7 @@
 import "server-only";
 import { PrismaClient } from "@prisma/client";
 import { db } from "./db";
-import { q, qt, readSchema, type ColInfo } from "./backup";
+import { canon, q, qt, readSchema, type ColInfo } from "./backup";
 
 /** Bütünüyle gizli tablolar: tek kullanımlık kodlar, tarayıcı bildirim anahtarları. */
 const HIDDEN_TABLES = new Set(["LoginOtp", "CustomerPortalOtp", "PushSubscription"]);
@@ -37,7 +37,7 @@ export async function listTables(): Promise<ViewTable[]> {
   const s = await viewerSchema();
   // [MYSQL] Tahmini satır sayısı (InnoDB istatistiği)
   const est = await db.$queryRawUnsafe<{ relname: string; n: bigint | number | null }[]>(`SELECT TABLE_NAME AS relname, TABLE_ROWS AS n FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE()`);
-  const n = new Map(est.map((r) => [r.relname, Number(r.n)]));
+  const n = new Map(est.map((r) => [canon(r.relname), Number(r.n)]));
   return Object.entries(s).map(([name, cols]) => ({ name, cols, rows: n.get(name) ?? 0 })).sort((a, b) => a.name.localeCompare(b.name));
 }
 

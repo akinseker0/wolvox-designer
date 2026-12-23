@@ -52,7 +52,9 @@ async function programlar(demo, yaz, log) {
       mkdirSync(kok, { recursive: true });
       const hedef = path.join(kok, k.dosya);
       const liste = await (await fetch(`${k.klasor}sha256sums.txt`)).text().catch(() => "");
-      const beklenen = liste.split(/\r?\n/).map((l) => l.trim().split(/\s+/)).find((x) => x[1]?.replace(/^\*/, "") === k.dosya)?.[0];
+      // satır biçimi: "<sha256>  <dosya>"; dosya adının başında "*" (ikili) ya da "./" olabilir, ya da yol içerebilir
+      const ad = (x) => (x ?? "").replace(/^\*/, "").replace(/^\.\//, "").split("/").pop();
+      const beklenen = liste.split(/\r?\n/).map((l) => l.trim().split(/\s+/)).find((x) => ad(x[1]) === k.dosya)?.[0];
       if (!beklenen || !/^[0-9a-f]{64}$/i.test(beklenen)) throw new Error(`MariaDB sağlama listesi alınamadı (${k.klasor}). İnternet bağlantısını kontrol edin.`);
       const yanit = await fetch(`${k.klasor}${k.dosya}`);
       if (!yanit.ok || !yanit.body) throw new Error(`MariaDB indirilemedi (HTTP ${yanit.status})`);

@@ -29,7 +29,7 @@ async function main() {
   const yapilan = new Set((await db.$queryRawUnsafe(`SELECT \`ad\` FROM ${TABLO}`)).map((r) => r.ad));
   const adimlar = fs.readdirSync(SQL_DIR).filter((f) => /^\d+_[\w-]+\.sql$/.test(f)).sort();
   if (yapilan.size === 0) {
-    const [{ var: tabloVar }] = await db.$queryRawUnsafe(`SELECT COUNT(*) > 0 AS \`var\` FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'User'`);
+    const [{ var: tabloVar }] = await db.$queryRawUnsafe(`SELECT COUNT(*) > 0 AS \`var\` FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND LOWER(TABLE_NAME) = 'user'`);
     if (tabloVar) {
       // Tablolar elle (prisma db push) kurulmuş: ilk adımı yapılmış say.
       await db.$executeRawUnsafe(`INSERT INTO ${TABLO} (\`ad\`) VALUES (?)`, adimlar[0]);

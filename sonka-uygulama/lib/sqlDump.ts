@@ -6,7 +6,7 @@ import "server-only";
 import { PassThrough, Readable, type Writable } from "node:stream";
 import type { Prisma } from "@prisma/client";
 import { db } from "./db";
-import { q } from "./backup";
+import { canon, q } from "./backup";
 
 type Tx = Prisma.TransactionClient;
 const CHUNK = 1000;
@@ -20,17 +20,21 @@ export async function writeSqlDump(out: Writable, by: string) {
   await db.$transaction(async (tx: Tx) => {
     const raw = <T,>(sql: string, ...a: unknown[]) => tx.$queryRawUnsafe<T[]>(sql, ...a);
     await write(out, `-- Sonka veritabanı dökümü (MySQL / MariaDB)\n-- Alındığı zaman: ${new Date().toISOString()} · alan: ${by.replace(/[\r\n]/g, " ")}\n-- Bu dosya ŞİFRESİZDİR: müşteri, fatura ve kasa bilgilerinin hepsi açık metindir.\n-- Boş bir veritabanına yükleyin: phpMyAdmin → İçe aktar, ya da: mysql -u <kullanici> -p <veritabani> < bu-dosya.sql\n\nSET NAMES utf8mb4;\nSET FOREIGN_KEY_CHECKS = 0;\nSET SQL_MODE = 'NO_AUTO_VALUE_ON_ZERO';\n\n`);
-    const tables = (await raw<{ name: string }>(`SELECT TABLE_NAME AS name FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE' ORDER BY TABLE_NAME`)).map((t) => t.name);
+    const tables = (await raw<{ name: string }>(`SELECT TABLE_NAME AS name FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE' ORDER BY TABLE_NAME`)).map((t) => canon(t.name)).sort();
     for (const t of tables) {
       const r = await raw<Record<string, string>>(`SHOW CREATE TABLE ${q(t)}`);
       // Prisma bu komutun sütun adlarını f0, f1 diye verir; ikinci sütun CREATE TABLE metnidir
       const ddl = r[0] ? (r[0]["Create Table"] ?? Object.values(r[0])[1]) : undefined;
-      if (ddl) await write(out, `${ddl};\n\n`);
+      // Windows'taki sunucu tablo adlarını küçük harfle verir: dökümde asıl adlar (Customer) yazılır, Linux'ta da yüklensin
+      const fixed = ddl?.replace(/^CREATE TABLE `([^`]+)`/, (_m, n: string) => `CREATE TABLE ${q(canon(n))}`).replace(/REFERENCES `([^`]+)`/g, (_m, n: string) => `REFERENCES ${q(canon(n))}`);
+      if (fixed) await write(out, `${fixed};\n\n`);
     }
     const cols = await raw<{ tbl: string; col: string; extra: string }>(
-      `SELECT TABLE_NAME AS tbl, COLUMN_NAME AS col, EXTRA AS extra FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() ORDER BY TABLE_NAME, ORDINAL_POSITION`);
+      `SELECT TABLE_NAME AS tbl, COLUMN_NAME AS col, EXTRA AS extra FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() ORDER BY TABLE_NAME, ORDINAL_POSITION`)
+      .then((r) => r.map((x) => ({ ...x, tbl: canon(x.tbl) })));
     const pks = await raw<{ tbl: string; col: string }>(
-      `SELECT TABLE_NAME AS tbl, COLUMN_NAME AS col FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA = DATABASE() AND CONSTRAINT_NAME = 'PRIMARY' ORDER BY TABLE_NAME, ORDINAL_POSITION`);
+      `SELECT TABLE_NAME AS tbl, COLUMN_NAME AS col FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA = DATABASE() AND CONSTRAINT_NAME = 'PRIMARY' ORDER BY TABLE_NAME, ORDINAL_POSITION`)
+      .then((r) => r.map((x) => ({ ...x, tbl: canon(x.tbl) })));
     for (const t of tables) {
       if (NO_DATA.has(t)) continue;
       const list = cols.filter((c) => c.tbl === t && !/(VIRTUAL|STORED) GENERATED/i.test(c.extra ?? ""));

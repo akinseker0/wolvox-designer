@@ -19,7 +19,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { PassThrough, Readable, type Writable } from "node:stream";
 import { gunzipSync, gzipSync } from "node:zlib";
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { db } from "./db";
 import { UPLOAD_DIR } from "./upload";
 
@@ -67,6 +67,12 @@ const checkOf = (key: Buffer) => createHmac("sha256", key).update("sonka-yedek-k
 type Tx = Prisma.TransactionClient;
 
 /** Tabloların sütunları (yalnız gerçek tablolar, sıra korunur). [MYSQL] t = sütunun tam türü (ör. varchar(191), enum('A','B'), json). */
+/** [MYSQL] Tablonun asıl adı. Windows'taki MySQL / MariaDB (lower_case_table_names=1) tablo adlarını küçük harfle saklar ve
+ *  information_schema'da öyle gösterir; yedek, döküm ve veri görüntüleyici adları her zaman şemadaki gibi (Customer) kullanır.
+ *  Böylece Windows'ta alınan yedek Linux sunucuya, Linux'takiler Windows'a yüklenir ve gizli tablo kuralları her yerde tutar. */
+const CANON = new Map<string, string>([...Prisma.dmmf.datamodel.models.map((m) => m.dbName ?? m.name), "_sonka_kurulum"].map((n) => [n.toLowerCase(), n]));
+export const canon = (t: string): string => CANON.get(String(t).toLowerCase()) ?? String(t);
+
 export async function readSchema(tx: Tx | typeof db = db): Promise<Record<string, ColInfo[]>> {
   const rows = await tx.$queryRawUnsafe<{ table_name: string; column_name: string; column_type: string; is_nullable: string; column_default: string | null; extra: string }[]>(
     `SELECT c.TABLE_NAME AS table_name, c.COLUMN_NAME AS column_name, c.COLUMN_TYPE AS column_type, c.IS_NULLABLE AS is_nullable,
@@ -80,7 +86,7 @@ export async function readSchema(tx: Tx | typeof db = db): Promise<Record<string
   try {
     const chk = await tx.$queryRawUnsafe<{ t: string; c: string }[]>(
       `SELECT TABLE_NAME AS t, CHECK_CLAUSE AS c FROM information_schema.CHECK_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = DATABASE()`);
-    for (const r of chk) { const m = /^json_valid\(`([^`]+)`\)$/i.exec(String(r.c).trim()); if (m) jsonCols.add(`${r.t}.${m[1]}`); }
+    for (const r of chk) { const m = /^json_valid\(`([^`]+)`\)$/i.exec(String(r.c).trim()); if (m) jsonCols.add(`${canon(r.t)}.${m[1]}`); }
   } catch { /* MySQL'de bu görünümde TABLE_NAME yok; MySQL zaten "json" yazar */ }
   const norm = (t: string, table: string, col: string) => {
     const x = t.toLowerCase();
@@ -89,9 +95,10 @@ export async function readSchema(tx: Tx | typeof db = db): Promise<Record<string
   };
   const out: Record<string, ColInfo[]> = {};
   for (const r of rows) {
+    const t = canon(r.table_name);
     // MySQL varsayılan değerli sütunlara da "DEFAULT_GENERATED" yazar; yalnız gerçekten hesaplanan sütunlar atlanır
-    if (SKIP.has(r.table_name) || /(VIRTUAL|STORED) GENERATED/i.test(r.extra ?? "")) continue;
-    (out[r.table_name] ??= []).push({ n: r.column_name, t: norm(String(r.column_type), r.table_name, r.column_name), nullable: r.is_nullable === "YES", def: r.column_default != null });
+    if (SKIP.has(t) || /(VIRTUAL|STORED) GENERATED/i.test(r.extra ?? "")) continue;
+    (out[t] ??= []).push({ n: r.column_name, t: norm(String(r.column_type), t, r.column_name), nullable: r.is_nullable === "YES", def: r.column_default != null });
   }
   return out;
 }
@@ -102,7 +109,7 @@ async function primaryKeys(tx: Tx): Promise<Record<string, string[]>> {
     `SELECT TABLE_NAME AS t, COLUMN_NAME AS c FROM information_schema.KEY_COLUMN_USAGE
       WHERE TABLE_SCHEMA = DATABASE() AND CONSTRAINT_NAME = 'PRIMARY' ORDER BY TABLE_NAME, ORDINAL_POSITION`);
   const out: Record<string, string[]> = {};
-  for (const r of rows) (out[r.t] ??= []).push(r.c);
+  for (const r of rows) (out[canon(r.t)] ??= []).push(r.c);
   return out;
 }
 
@@ -484,7 +491,8 @@ export async function restoreDatabase(o: Opened, keepSettings: string[] = []): P
     const fks = await tx.$queryRawUnsafe<{ tbl: string; col: string; rtbl: string; rcol: string; name: string }[]>(
       `SELECT TABLE_NAME AS tbl, COLUMN_NAME AS col, REFERENCED_TABLE_NAME AS rtbl, REFERENCED_COLUMN_NAME AS rcol, CONSTRAINT_NAME AS name
          FROM information_schema.KEY_COLUMN_USAGE
-        WHERE TABLE_SCHEMA = DATABASE() AND REFERENCED_TABLE_NAME IS NOT NULL ORDER BY TABLE_NAME, CONSTRAINT_NAME, ORDINAL_POSITION`);
+        WHERE TABLE_SCHEMA = DATABASE() AND REFERENCED_TABLE_NAME IS NOT NULL ORDER BY TABLE_NAME, CONSTRAINT_NAME, ORDINAL_POSITION`)
+      .then((r) => r.map((x) => ({ ...x, tbl: canon(x.tbl), rtbl: canon(x.rtbl) })));
     // Yedekleme ayarları gibi bazı ayarlar yedekteki eski hâline dönmesin
     const keep = current.Setting && keepSettings.length
       ? await tx.$queryRawUnsafe<{ j: string }[]>(`SELECT ${rowJson(current.Setting)} AS j FROM ${qt("Setting")} WHERE \`key\` IN (${keepSettings.map(() => "?").join(", ")})`, ...keepSettings)
