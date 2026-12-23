@@ -143,7 +143,7 @@ export function donemBul(soru: string, bugun: string): Donem | null {
   const son = s.match(/ son (\d{1,3}) (gun|hafta|ay)/);
   if (son) {
     const k = Math.max(1, +son[1]);
-    const g = son[2] === "gun" ? k : son[2] === "hafta" ? k * 7 : k * 30;
+    const g = Math.min(1826, son[2] === "gun" ? k : son[2] === "hafta" ? k * 7 : k * 30); // en çok 5 yıl, aralikYap gibi
     return { key: "aralik", bas: gun(bugun, -(g - 1)), bit: bugun, etiket: `Son ${k} ${son[2] === "gun" ? "gün" : son[2]}` };
   }
   if (/ (gecen|onceki) (hafta|haftanin|haftaki)/.test(s)) return donemYap("gecenhafta", bugun);

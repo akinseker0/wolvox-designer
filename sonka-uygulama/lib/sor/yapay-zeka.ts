@@ -27,7 +27,7 @@ async function istek(s: Saglayici, talimat: string, soru: string, sinyal: AbortS
     case "OpenAI": return openai("https://api.openai.com/v1/chat/completions");
     case "Claude":
       return json("https://api.anthropic.com/v1/messages", { "x-api-key": s.anahtar, "anthropic-version": "2026-10-21" },
-        { model: s.model, max_tokens: 200, system: talimat, messages: [{ role: "user", content: soru }], output_config: { effort: "low" } })
+        { model: s.model, max_tokens: 1024, system: talimat, messages: [{ role: "user", content: soru }], output_config: { effort: "low" } })
         .then((j) => String(((j.content as { type: string; text?: string }[] | undefined) ?? []).filter((b) => b.type === "text").map((b) => b.text ?? "").join("")));
     default: throw new Error("bilinmeyen servis");
   }
