@@ -6,7 +6,7 @@ Sonka teknik servis yazılımının çalışan kopyası. Kaynak belge: aynı dep
 Yığın: Next.js 15 (App Router, Server Actions) · TypeScript · Prisma 6 · **MySQL 8 / MariaDB 10.6+ (bu dal)**. Arayüz Türkçe.
 
 > **Bu dal (`claude/mysql`) MySQL sürümüdür**: PostgreSQL olmayan paylaşımlı hosting (gcPanel / cPanel, phpMyAdmin) için.
-> Ana dal PostgreSQL'dir; demo (`demo-baslat.bat`) ve `sunucu/kur.sh` yalnız ana dalda çalışır. Bu dalda farklı olanlar:
+> Ana dal PostgreSQL'dir. Bu dalda farklı olanlar:
 > - Türkçe harf düzeni `utf8mb4_turkish_ci`: aramada büyük / küçük harf ve İ/ı, I/i Türkçe kuralla eşleşir, listeler Türkçe abece sırasıyla dizilir.
 > - **Doğrudan bağlantı:** ayrı `sonka_ozel` kullanıcısı ve `ozel` şeması yok (paylaşımlı hostingte uygulama kullanıcı açamaz).
 >   Veritabanı ve yedek sayfasındaki **phpMyAdmin** düğmesi hosting panelindeki phpMyAdmin'i açar (adres bir kez sayfadan ya da
@@ -17,8 +17,9 @@ Yığın: Next.js 15 (App Router, Server Actions) · TypeScript · Prisma 6 · *
 > - **SQL olarak indir** MySQL dökümü verir (phpMyAdmin → İçe aktar ile yüklenir). Yedek (`.sonkayedek`) ve geri yükleme aynı çalışır.
 > - PostgreSQL sürümünden (demo, eski kurulum) alınmış `.sonkayedek` de bu sürüme **içe aktarılır**; MySQL ↔ MariaDB arasında da taşınır.
 > - Bir güncelleme adımı yarıda hata verirse MySQL o adımın yapılan kısmını geri alamaz: güncellemeden önce yedek alın.
+> - Demo gömülü **MariaDB** ile açılır, `sunucu/kur.sh` **MySQL 8** kurar (aşağıda).
 
-## Demo olarak açma (PostgreSQL kurmadan)
+## Demo olarak açma (veritabanı kurmadan)
 
 Müşteriye göstermek için kendi bilgisayarınızda, örnek verilerle açar. Yalnız **Node.js (LTS)** gerekir: https://nodejs.org
 
@@ -26,12 +27,19 @@ Müşteriye göstermek için kendi bilgisayarınızda, örnek verilerle açar. Y
 1. GitHub'da depo sayfasında dalı seçip **Code → Download ZIP** ile indirin.
 2. ZIP'i `C:\sonka` gibi Türkçe karakter ve boşluk içermeyen bir klasöre açın.
 3. `sonka-uygulama` klasöründeki **`demo-baslat.bat`** dosyasına çift tıklayın.
-4. İlk açılışta paketler iner, veritabanı kurulur ve uygulama derlenir (internet hızına göre 5-10 dakika). Sonraki açılışlar birkaç saniye sürer.
+4. İlk açılışta paketler ve veritabanı programı (MariaDB, yaklaşık 100 MB, bir kez) iner, veritabanı kurulur ve uygulama derlenir
+   (internet hızına göre 5-15 dakika). Sonraki açılışlar birkaç saniye sürer.
 5. Hazır olunca tarayıcı `http://localhost:3000` adresinde açılır; giriş bilgisi siyah pencerede yazar. Kapatmak için o pencerede **Ctrl + C**.
 
 **Komutla (Windows, macOS, Linux):** `npm install`, sonra `npm run demo`.
 
-- Veritabanı uygulamanın içinde çalışır (`embedded-postgres` paketi, yalnız demo için; sunucu paketine girmez). Veriler, ayarlar ve rastgele üretilen şifreler `.demo/` klasöründe durur; bu klasör depoya eklenmez.
+- Veritabanı demoyla birlikte çalışır: MariaDB'nin resmî taşınabilir paketi ilk açılışta `.demo/mariadb`'ye bir kez indirilir
+  (sağlama toplamı denetlenir), yalnız bu bilgisayardan bağlanılır, şifre sorulmaz. Veriler (`.demo/mariadb-veri`), ayarlar ve rastgele
+  üretilen şifreler `.demo/` klasöründe durur; bu klasör depoya eklenmez. Hazır bir MariaDB / MySQL klasörü kullanmak için
+  `SONKA_DEMO_MARIADB=<klasör>`; macOS'ta `brew install mariadb`.
+- **Eski (PostgreSQL) demodan geçiş:** eski demonun verisi (`.demo/veritabani`) silinmez. Güncellemeden önce eski demoda Ayarlar →
+  Veritabanı ve yedek → **Dışa aktar** ile bir yedek alın; yeni demo açılınca aynı sayfadan **İçe aktar** ile yükleyin. Aynı `.demo`
+  klasörü kullanıldığı için yedek şifre sormadan açılır; kayıtlar, fotoğraflar ve kullanıcılar olduğu gibi gelir.
 - Örnek veriler uydurmadır: 12 müşteri, 13 iş emri (havuzda, atanmış, yapılmış, tamamlanmış, ertelenmiş, iptal), ürünler ve stok, tahsilatlar, teklifler, bakım hatırlatmaları.
 - Hesaplar: yönetici `demo@sonka.local` (şifresi pencerede yazar), teknisyen ve satış hesapları `teknisyen@ornek.local`, `teknisyen2@ornek.local`, `satis@ornek.local` (şifre `demo12345`).
 - Demo SMS, santral ya da konum araması için dışarıya istek göndermez; entegrasyonlarda anahtar yoktur. Yalnız dolar kuru internetten (TCMB) alınır: açılışta hiç kur yoksa ilk dakikada, sonra her gün 10:00 ve 16:00'da. Alınamazsa Ürünler → Dolar kuru sayfasındaki düğme nedenini yazar.
@@ -149,9 +157,9 @@ hiç yoktur, her sorgu salt okunur işlemde, 10 saniye ve 500 satır sınırıyl
 
 ## Doğrudan bağlantı (pgAdmin, DBeaver)
 
-**[MySQL dalı]** Bu bölüm PostgreSQL (ana dal) içindir. MySQL sürümünde kutu yalnız sunucu, port ve veritabanı adını gösterir;
-kullanıcı ve şifre hosting panelinde açtığınız MySQL kullanıcısıdır, bağlantı phpMyAdmin ya da (hosting izin veriyorsa) uzak MySQL
-ile yapılır. `sonka_ozel` kullanıcısı ve `ozel` şeması bu sürümde yoktur.
+**[MySQL dalı]** Bu bölüm PostgreSQL (ana dal) içindir. MySQL sürümünde kutu sunucu, port ve veritabanı adını gösterir.
+Paylaşımlı hostingte kullanıcı ve şifre panelde açtığınız MySQL kullanıcısıdır, bağlantı phpMyAdmin'le yapılır. Kendi sunucuda
+(`sunucu/kur.sh`) `sonka_ozel` kullanıcısı ve `ozel` veritabanı betikle açılır (yukarıdaki kurulum bölümü, 4. adım).
 
 Ayarlar → Veritabanı ve yedek → "Doğrudan bağlantı" kutusu sunucu, port, veritabanı, kullanıcı ve şifreyi gösterir (yalnız süper yönetici).
 Bu kullanıcı (`sonka_ozel`, `.env`'de `VERITABANI_OZEL_KULLANICI` ile değişir) uygulamanın kendi kullanıcısı değildir:
@@ -176,8 +184,6 @@ Bu kullanıcı (`sonka_ozel`, `.env`'de `VERITABANI_OZEL_KULLANICI` ile değişi
 
 ## Kendi sunucunuza kurulum (Türkiye'de sanal sunucu)
 
-**[MySQL dalı]** `sunucu/kur.sh` PostgreSQL kurar; yalnız ana dalla kullanılır.
-
 Önerilen sunucu: 2 işlemci, 4 GB RAM, en az 40 GB SSD, **Ubuntu 24.04** (ya da 22.04), Türkiye lokasyonlu, root erişimi.
 
 1. Alan adının DNS ayarında bir **A kaydı** açın: `sonka.firmaniz.com` → sunucunun IP adresi.
@@ -186,15 +192,18 @@ Bu kullanıcı (`sonka_ozel`, `.env`'de `VERITABANI_OZEL_KULLANICI` ile değişi
    curl -fsSL https://raw.githubusercontent.com/akinseker0/wolvox-designer/main/sonka-uygulama/sunucu/kur.sh -o kur.sh
    bash kur.sh --alan-adi sonka.firmaniz.com --eposta siz@firmaniz.com
    ```
-   Betik (10-15 dakika): sistem paketleri, Node.js 22, PostgreSQL (yalnız sunucunun içinden erişilir), Sonka (`/opt/sonka`),
+   Betik (10-15 dakika): sistem paketleri, Node.js 22, MySQL 8 (Türkçe harf düzeni, yalnız sunucunun içinden erişilir), Sonka (`/opt/sonka`),
    web sunucusu, Let's Encrypt SSL, güvenlik duvarı (yalnız SSH, 80, 443), otomatik güvenlik güncellemeleri, PDF tarayıcısı,
    her gece iki yedek (uygulamanın yedeği 03:00 ve veritabanı kopyası 03:30, 14 gün; `/var/lib/sonka`). Demo verisi yok.
-3. Giriş bilgileri `/root/sonka-bilgiler.txt` dosyasındadır (ilk yönetici şifresi, pgAdmin bilgileri, `DATA_KEY`). `DATA_KEY`'i
+3. Giriş bilgileri `/root/sonka-bilgiler.txt` dosyasındadır (ilk yönetici şifresi, doğrudan bağlantı bilgileri, `DATA_KEY`). `DATA_KEY`'i
    sunucu dışında da saklayın: yedekler onsuz açılmaz. Sunucu dışı kopya için Ayarlar → Yedekleme'de bir hedef girin.
-4. **pgAdmin / DBeaver:** PostgreSQL internete kapalıdır. Kullanıcı (`sonka_ozel`) ve şifresi Sonka'da Ayarlar → Veritabanı ve yedek →
-   "Doğrudan bağlantı" kutusundadır (uygulama kendisi açar; bkz. Doğrudan bağlantı). pgAdmin'de Connection: host `localhost`,
-   port 5432; SSH Tunnel sekmesi: tünel açık, host sunucu IP'si, kullanıcı `root`. Tünel istemezseniz
-   `bash kur.sh ... --pgadmin-ip SIZIN_IP` veritabanını yalnız o IP'ye (SSL zorunlu) açar.
+4. **HeidiSQL / DBeaver / MySQL Workbench:** MySQL internete kapalıdır. Betik `sonka_ozel` kullanıcısını ve kendi tablolarınız için
+   `ozel` veritabanını açar; şifre `/root/sonka-bilgiler.txt`'de. Bağlantı: sunucu `127.0.0.1`, port 3306, SSH tüneli açık (sunucu IP'si,
+   kullanıcı `root`). Tünel istemezseniz `bash kur.sh ... --veritabani-ip SIZIN_IP` veritabanını yalnız o IP'ye (SSL zorunlu) açar.
+   Bu kullanıcı Sonka tablolarını okur ve yazar, yapılarını değiştiremez ve trigger kuramaz; `User` (şifre özeti hariç), `Setting`,
+   `AuditLog` yalnız okunur; `ozel` veritabanında tablo, view, trigger ve işlev açabilir. Gece veritabanı kopyası `ozel`'i de içerir.
+   **PostgreSQL'le kurulmuş bir sunucuda** betik tekrar çalıştırılırsa MySQL'e geçer (PostgreSQL verisi silinmez): önce eski Sonka'dan
+   Dışa aktar ile yedek alın, sonra yeni Sonka'da İçe aktar ile yükleyin.
 5. **Güncelleme:** `bash /opt/sonka/kaynak/sonka-uygulama/sunucu/guncelle.sh` (önce veritabanı kopyası alır; derleme sırasında
    birkaç dakika kapalıdır). Betiği tekrar çalıştırmak da güvenlidir; DNS sonradan hazır olursa SSL'i o zaman alır.
 

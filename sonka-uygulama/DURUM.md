@@ -1183,5 +1183,6 @@ PostgreSQL olmayan paylaşımlı hosting (gcPanel) için. Ana dal PostgreSQL ola
 | Yedek, gece yedeği, içe aktar, SQL indir | Çalışıyor | `.sonkayedek` MySQL ↔ MariaDB arasında taşınır; PostgreSQL sürümünün yedeği de içe aktarılır (137 tablo birebir). SQL dökümü phpMyAdmin'le yüklenir. Paylaşımlı hostingte gece yedeği cron satırıyla. |
 | Doğrudan bağlantı | Farklı | Ayrı `sonka_ozel` kullanıcısı ve `ozel` şeması yok; Veritabanı ve yedek sayfasında phpMyAdmin düğmesi. |
 | Sorgu ekranı | Çalışıyor | Ayrı kullanıcı yok: yalnız okuma oturumu; gizli tablo / sütunlar adıyla yazılamaz, `SELECT *`'ta maskelenir. |
-| Demo, kur.sh | Yok | Yalnız ana dalda (PostgreSQL). |
+| Demo | Çalışıyor | Gömülü MariaDB 10.11 (ilk açılışta bir kez iner); eski PostgreSQL demosunun verisi Dışa aktar / İçe aktar ile taşınır. Windows'ta henüz denenmedi. |
+| Kendi sunucu (`sunucu/kur.sh`) | Çalışıyor | MySQL 8 (Ubuntu paketi), `sonka_ozel` kullanıcısı ve `ozel` veritabanı, gece `mysqldump` kopyası; PostgreSQL'li sunucuda çalıştırılınca MySQL'e geçer. |
 | Test | Geçti | MySQL 8.0.46 ve MariaDB 10.11.14: 263 sayfa; fatura, iade, iptal, tahsilat, stok girişi, Excel cari ve stok açılışı, çek giriş / tahsil, yedek al / geri yükle, SQL indir / yükle. Sonuçlar PostgreSQL sürümüyle aynı (tutar, stok, ortalama maliyet, belge numaraları). |
