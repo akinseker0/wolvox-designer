@@ -4,6 +4,7 @@ description: "PIPELINE/BACKLOG (kullanıcı 2026-12-14, HENÜZ BAŞLAMADI, önce
 metadata:
   node_type: memory
   type: project
+  originSessionId: d4441e9f-4a3d-4ecb-ae5f-19809108c3ef
   modified: 2026-12-15T11:04:59.222Z
 ---
 
@@ -55,3 +56,8 @@ MERT'te Wolvox UI'dan ST00002'ye satış irsaliyesi TEST0001 (IRSALIYE_DURUMU=1,
 
 ## ŞİMDİLİK (2026-12-21): geri al butonu eklenmedi
 Kullanıcı şimdilik "Son güncellemeyi geri al" butonunu istemedi (kesin ret DEĞİL); müşteri raporu çalıştırmadan önce YEDEK alsın. Native fiyat logu (STOK_FIYAT_DEGISIM_LOG, ayar: Program Ayarları → Stok Ayarları → Genel → "Stok Fiyat Loglama" → Loglama Türü = AYAR.STOK_FIYAT_LOG_TURU 0/1/2/3) gerekirse elle geri dönüş için bilgi kaynağı olarak kalır. Uygun bir anda tekrar önerilebilir (kullanıcı: "sonra yine önerebilirsin").
+
+## v5–v7 (2026-12-21/22, dal claude/doviz-fiyat-v7'de commit'lendi 2026-12-23, müşteride denenmedi)
+- Müşteride v4 yalnız 21 ürün gösterdi: 1076 satılan üründen çoğunda TL ya da döviz satırı yok.
+- v5/v6: kartta TL satırı yoksa döviz yükseltilir + TL satırı INSERT (NewKodu STOK_FIYAT_GEN, ad = en çok kullanılan TANIMI).
+- v7 (müşteri "tüm ürünler, TL olan da dövize göre" dedi; kullanıcı seçimleri): döviz fiyatı OLMAYAN üründe taban = en yüksek satışın DOLAR karşılığı (DOVIZ simgesi '$'/'USD', UsdBul), YALNIZ TL yükselir, döviz satırı AÇILMAZ; dönemde satılmamış ürün DEĞİŞMEZ. Yerel testte 900→1250 (1000 TL/40 kur ×50) OK; MERT'te koşulmadı (VPN kapalıydı).

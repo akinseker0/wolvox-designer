@@ -35,7 +35,7 @@ FORMAD = "DVZFIYATF"
 # Ice aktarma ayni PAKET_KODU'nu arar, SURUMU'nu karsilastirir (TF_ScriptF.PaketYukle). Kod DEGISMEMELI;
 # her teslimde SURUMU artir (metin: 1-9).
 PAKET_KODU = "{CA82636D-2515-4FA1-93A5-F268ECC40560}"
-SURUMU = "4"
+SURUMU = "7"
 
 # Tasarim formundan script'e verilen bilesenler
 BILESENLER = (("pnlFiltre", "TsPanel"), ("btnFiltrele", "TsBitBtnAS"), ("btnTemizle", "TsBitBtnAS"),
@@ -108,7 +108,7 @@ def genel_kod():
     degis("    try AsRaporQueryLoad('DOVIZFIYAT', gQ, gGrid); except end;\n", "")
     # QueryCreate'in sahibi programin kendisi: birakilmazsa Wolvox kapanana kadar acik kalir.
     k, n = re.subn(r"(  g := QueryCreate\(.*?\n  if g <> nil then\n  begin\n.*?\n)(  end;\n)", r"\1    g.Free;\n\2", k, flags=re.S)
-    assert n == k.count("g := QueryCreate(") == 4, "birakilacak sorgu sayisi degismis: %d" % n
+    assert n == k.count("g := QueryCreate(") == 6, "birakilacak sorgu sayisi degismis: %d" % n
     for ad in ("TabSheet", "FiltreleA", "TemizleA", "Self", "Add_", "AsRapor"):
         assert ad not in k, "rapor penceresine ozgu ad kaldi: " + ad
     return (k + ACKAPA).replace("\n", "\r\n")
@@ -281,7 +281,7 @@ if __name__ == "__main__":
     assert full["tpf0"] == build_tpf0(), "paket icerigi geri okununca farkli"
     assert full["koruma"] in ("0", 0) and not wp.extract_license(out)[0], "koruma/lisans"
     kod = genel_kod()
-    assert kod.upper().count("UPDATE ") == 1 and "INSERT" not in kod.upper() and "DELETE FROM" not in kod.upper()
+    assert kod.upper().count("UPDATE ") == 2 == kod.count("UPDATE STOK_FIYAT SET FIYATI = CASE") and kod.upper().count("INSERT") == 1 == kod.count("INSERT INTO STOK_FIYAT (") and "DELETE FROM" not in kod.upper()
     yordam = re.findall(r"(?:procedure|function) (\w+)", kod)
     for ad in re.findall(r"SetEventMethod\(\w+, '\w+', '(\w+)'\)", kod) + ["Ac_DvzFiyat"]:
         assert ad in yordam, "olay yordami yok: " + ad

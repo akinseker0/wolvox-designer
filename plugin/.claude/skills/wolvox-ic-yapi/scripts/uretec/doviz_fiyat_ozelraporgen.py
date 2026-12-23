@@ -25,8 +25,11 @@ Paket ice aktarilinca rapor "Ozel Raporlar" listesinde cikar ve Wolvox'un KENDI 
 - KDV_DURUMU 1=Dahil, 0/NULL=Haric; hesabi SATIRIN (FATURAHR) degeri belirler (DmGenelU.GenelFaturaHareketIslemleri).
 - Siteye gonderim bu raporun isi degil; Web Entegrasyon STOK_FIYAT'i kendi okur.
 
-Yazma: yalniz buton + MesajYESNO onayi ile, urun basina tek UPDATE STOK_FIYAT (doviz + TL birlikte).
-INSERT/DELETE yok. KORUMA=0, lisanssiz.
+- Kartta doviz fiyati yoksa (surum 7): taban en yuksek satisin DOLAR karsiligi (DOVIZ simgesi '$' ya da 'USD');
+  yalniz TL fiyati yukselir, doviz satiri ACILMAZ. Donemde satilmamis urun degismez.
+
+Yazma: yalniz buton + MesajYESNO onayi ile, urun basina tek UPDATE STOK_FIYAT (doviz + TL birlikte ya da biri);
+kartta TL satis fiyati satiri yoksa INSERT ile eklenir (NewKodu + STOK_FIYAT_GEN). DELETE yok. KORUMA=0, lisanssiz.
 DURUM: ilk surum Wolvox'ta ACILDI (2026-12-15). Bu surum (2) yapisal + Firebird kopyasinda SQL testinden gecti;
   Wolvox'ta henuz DENENMEDI.
 """
@@ -41,7 +44,7 @@ FORM = "TF_SqlRaporFormPSF"
 # Wolvox ice aktarirken ayni PAKET_KODU'nu arar, SURUMU'nu karsilastirir ve onayla eskisini silip yenisini yazar
 # (TF_ScriptF.PaketYukle). Kod DEGISMEMELI, yoksa musteride ikinci rapor olusur. Her teslimde SURUMU artir (metin: 1-9).
 PAKET_KODU = "{FDC8FBC9-3BDE-4BBE-B134-85E339915F36}"
-SURUMU = "4"
+SURUMU = "7"
 
 GENEL = r"""
 var
@@ -62,6 +65,8 @@ var
   gSortField: string;
   gSortDesc: Boolean;
   gKdvDahil: Integer;
+  gListeFN: string;
+  gUsd: string;
   gKurMetin: string;
 
 function SqlNum(v: Double): string;
@@ -152,6 +157,18 @@ begin
   gCbFiyat.ItemIndex := secIdx;
 end;
 
+{ Döviz fiyatı olmayan ürünler dolar kuruyla hesaplanır. Dolar, döviz tanımlarında '$' ya da 'USD' simgeli kayıttır. }
+procedure UsdBul;
+var g: TDataSet;
+begin
+  gUsd := '$';
+  g := QueryCreate(Wolvox_DB, 'SELECT DOVIZ_SIMGESI FROM DOVIZ WHERE DOVIZ_SIMGESI IN (''$'', ''USD'') ORDER BY DOVIZ_SIMGESI');
+  if g <> nil then
+  begin
+    if not g.Eof then gUsd := g.FieldByName('DOVIZ_SIMGESI').AsString;
+  end;
+end;
+
 { Satış gününe kadarki en son kur. geri: kaç gün geriye bakılır (0 = sınırsız). Dar aralık yalnız hız içindir. }
 function KurSql(geri: Integer): string;
 var alt: string;
@@ -166,17 +183,17 @@ end;
 { Son N günün satış satırları: satış faturaları (1,3) ve satış irsaliyeleri (1,4).
   İrsaliye satırlarında HRK ve FTK eksi işaretlidir; kaynak böyle ayrılır, BLKODU'lar çakışmaz.
   Faturalanan irsaliye iki kez gelir ama en yüksek fiyat alındığı için sonuç değişmez.
-  DC = ürünün ana dövizi (simge), DBLK = karttaki döviz fiyatı satırı. }
+  DC = ürünün ana dövizi (simge; kartta döviz fiyatı yoksa dolar), DBLK = karttaki döviz fiyatı satırı. }
 function SatirTekSql(fn: Integer; esik, yarin, bas, hr, bag, durum, isaret: string): string;
 var kart: string;
 begin
   kart := 'WHERE X.BLSTKODU = S.BLKODU AND X.ALIS_SATIS = 2 AND X.KPB_MI <> 1 AND X.FIYAT_NO = ' + IntToStr(fn) + ' AND X.HESAP <> ''''';
   Result := 'SELECT ' + isaret + 'FH.BLKODU HRK, S.BLKODU BLS, ' + isaret + 'F.BLKODU FTK, CAST(F.TARIHI AS DATE) GUN, D.BLKODU DBLK, ' +
-    'COALESCE(D.HESAP, NULLIF(S.DOVIZ_BIRIMI, '''')) DC, COALESCE(Z.DOVIZ_SIMGESI, ''-'') KDC, FH.DOVIZ_BIRIMI HD, COALESCE(FH.KPB_FIYATI, 0) KPB, COALESCE(FH.DVZ_FIYATI, 0) DVZ, ' +
+    'COALESCE(D.HESAP, ' + QuotedStr(gUsd) + ') DC, COALESCE(Z.DOVIZ_SIMGESI, ''-'') KDC, FH.DOVIZ_BIRIMI HD, COALESCE(FH.KPB_FIYATI, 0) KPB, COALESCE(FH.DVZ_FIYATI, 0) DVZ, ' +
     'COALESCE(FH.KDV_DURUMU, F.KDV_DURUMU, 0) KDVD, COALESCE(FH.KDV_ORANI, 0) KDVO ' +
     'FROM ' + bas + ' F JOIN ' + hr + ' FH ON FH.' + bag + ' = F.BLKODU JOIN STOK S ON S.BLKODU = FH.BLSTKODU ' +
     'LEFT JOIN STOK_FIYAT D ON D.BLSTKODU = S.BLKODU AND D.ALIS_SATIS = 2 AND D.KPB_MI <> 1 AND D.FIYAT_NO = ' + IntToStr(fn) + ' AND D.HESAP <> '''' ' +
-    'LEFT JOIN DOVIZ Z ON Z.DOVIZ_SIMGESI = COALESCE(D.HESAP, NULLIF(S.DOVIZ_BIRIMI, '''')) ' +
+    'LEFT JOIN DOVIZ Z ON Z.DOVIZ_SIMGESI = COALESCE(D.HESAP, ' + QuotedStr(gUsd) + ') ' +
     'WHERE ' + durum + ' AND COALESCE(F.SILINDI,0) = 0 AND COALESCE(F.IPTAL,0) = 0 ' +
     'AND F.TARIHI >= ' + esik + ' AND F.TARIHI < ' + yarin + ' AND S.AKTIF = 1 ' +
     'AND (D.BLKODU IS NULL OR D.BLKODU = COALESCE((SELECT MIN(X.BLKODU + 0) FROM STOK_FIYAT X ' + kart + ' AND X.HESAP = S.DOVIZ_BIRIMI), ' +
@@ -235,9 +252,12 @@ end;
 
 function AcikSql(ek: string): string;
 begin
-  Result := 'CASE WHEN Q.GUNCELDOVIZ IS NULL OR Q.GUNCELDOVIZ <= 0 THEN ' + SqlMetin('Döviz fiyatı yok') +
-    ' WHEN Q.TLBLK IS NULL THEN ' + SqlMetin('TL fiyatı yok' + ek) +
-    ' WHEN Q.KUR IS NULL OR Q.KUR <= 0 THEN ' + SqlMetin('Güncel kur yok, önce kur girin' + ek) +
+  Result := 'CASE WHEN Q.KUR IS NULL OR Q.KUR <= 0 THEN ' + SqlMetin('Güncel kur yok, önce kur girin' + ek) +
+    ' WHEN (Q.GUNCELDOVIZ IS NULL OR Q.GUNCELDOVIZ <= 0) AND Q.TLBLK IS NULL AND Q.YENITL > 0 THEN ' + SqlMetin('Döviz fiyatı yok, TL fiyatı eklenecek' + ek) +
+    ' WHEN (Q.GUNCELDOVIZ IS NULL OR Q.GUNCELDOVIZ <= 0) AND Q.YENITL > Q.GUNCELTL THEN ' + SqlMetin('Döviz fiyatı yok, TL kura göre yükselecek' + ek) +
+    ' WHEN Q.GUNCELDOVIZ IS NULL OR Q.GUNCELDOVIZ <= 0 THEN ' + SqlMetin('Döviz fiyatı yok, TL değişmeyecek' + ek) +
+    ' WHEN Q.TLBLK IS NULL AND Q.YENIDOVIZ > Q.GUNCELDOVIZ THEN ' + SqlMetin('Döviz yükselecek, TL fiyatı eklenecek' + ek) +
+    ' WHEN Q.TLBLK IS NULL THEN ' + SqlMetin('TL fiyatı eklenecek' + ek) +
     ' WHEN Q.YENIDOVIZ > Q.GUNCELDOVIZ AND Q.YENITL > Q.GUNCELTL THEN ' + SqlMetin('Döviz ve TL yükselecek' + ek) +
     ' WHEN Q.YENIDOVIZ > Q.GUNCELDOVIZ THEN ' + SqlMetin('Döviz yükselecek, TL zaten yüksek' + ek) +
     ' WHEN Q.YENITL > Q.GUNCELTL THEN ' + SqlMetin('TL bugünkü kura göre yükselecek' + ek) +
@@ -261,18 +281,22 @@ begin
     'LEFT JOIN STOK_FIYAT T ON T.BLKODU = (SELECT MIN(T2.BLKODU + 0) FROM STOK_FIYAT T2 WHERE T2.BLSTKODU = S.BLKODU ' +
     'AND T2.ALIS_SATIS = 2 AND T2.KPB_MI = 1 AND T2.FIYAT_NO = ' + IntToStr(fn) + ')';
   { 2: yeni döviz. 1 kuruştan küçük fark, TL fiyatın yuvarlanmasından gelir; yükselme sayılmaz. }
-  sql := 'SELECT N.*, CASE WHEN N.GUNCELDOVIZ > 0 AND N.KUR > 0 AND N.TLBLK IS NOT NULL THEN ' +
+  sql := 'SELECT N.*, CASE WHEN N.GUNCELDOVIZ > 0 AND N.KUR > 0 THEN ' +
     'CASE WHEN (N.SATISMAX - N.GUNCELDOVIZ) * N.KUR > 0.01 THEN N.SATISMAX ELSE N.GUNCELDOVIZ END ELSE NULL END YENIDOVIZ FROM (' + sql + ') N';
-  { 3: yeni TL. Hiç düşürülmez. }
-  sql := 'SELECT P.*, CASE WHEN P.YENIDOVIZ IS NULL THEN NULL ' +
-    'WHEN ROUND(P.YENIDOVIZ * P.KUR, 2) > P.GUNCELTL + 0.004 THEN ROUND(P.YENIDOVIZ * P.KUR, 2) ELSE P.GUNCELTL END YENITL FROM (' + sql + ') P';
+  { 3: yeni TL. Hiç düşürülmez. Kartta TL satırı yoksa güncel TL 0 sayılır; güncellemede TL satırı eklenir.
+    Döviz fiyatı olmayan üründe taban en yüksek satışın dolar karşılığıdır; yalnız TL yazılır, döviz satırı açılmaz. }
+  sql := 'SELECT P.*, CASE WHEN P.KUR IS NULL OR P.KUR <= 0 THEN NULL ' +
+    'WHEN P.YENIDOVIZ IS NOT NULL THEN CASE WHEN ROUND(P.YENIDOVIZ * P.KUR, 2) > P.GUNCELTL + 0.004 THEN ROUND(P.YENIDOVIZ * P.KUR, 2) ELSE P.GUNCELTL END ' +
+    'WHEN (P.GUNCELDOVIZ IS NULL OR P.GUNCELDOVIZ <= 0) AND P.SATISMAX > 0 THEN ' +
+    'CASE WHEN ROUND(P.SATISMAX * P.KUR, 2) > P.GUNCELTL + 0.004 THEN ROUND(P.SATISMAX * P.KUR, 2) ELSE P.GUNCELTL END ' +
+    'ELSE NULL END YENITL FROM (' + sql + ') P';
   { 4: gösterilen sütunlar }
   sql := 'SELECT Q.STOKBLK, Q.STOKKODU, Q.STOK_ADI, Q.DOVIZ, Q.GUNCELDOVIZ, Q.SATISMAX, Q.SATISTARIH, ' +
     'CASE Q.CINS WHEN 1 THEN ' + SqlMetin('Döviz') + ' WHEN 2 THEN ' + SqlMetin('TL') + ' WHEN 3 THEN ' + SqlMetin('Başka döviz') + ' ELSE NULL END SATISCINS, ' +
     'Q.YENIDOVIZ, Q.GUNCELTL, Q.YENITL, ' +
     'CASE WHEN Q.YENITL > Q.GUNCELTL AND Q.GUNCELTL > 0 THEN (Q.YENITL - Q.GUNCELTL) / Q.GUNCELTL * 100 ELSE NULL END TLFARK, ' +
     'CASE WHEN Q.KURYOK > 0 THEN ' + AcikSql(' (bazı satışlarda kur yok)') + ' ELSE ' + AcikSql('') + ' END ACIKLAMA, ' +
-    'CASE WHEN Q.YENIDOVIZ > Q.GUNCELDOVIZ OR Q.YENITL > Q.GUNCELTL THEN 1 ELSE 0 END DEGISIR, ' +
+    'CASE WHEN Q.YENIDOVIZ > Q.GUNCELDOVIZ THEN 1 WHEN Q.YENITL > Q.GUNCELTL THEN 1 ELSE 0 END DEGISIR, ' +
     'Q.DSFBLK, Q.TLBLK, Q.KUR, Q.KURTARIH FROM (' + sql + ') Q';
   sql := 'SELECT CAST(0 AS SMALLINT) SECILI, R.* FROM (' + sql + ') R WHERE 1 = 1';
   if doviz <> '' then sql := sql + ' AND R.DOVIZ = ' + QuotedStr(doviz);
@@ -281,13 +305,49 @@ begin
   Result := sql + ' ORDER BY R.' + sira + ', R.STOKBLK';
 end;
 
-{ Ürünün döviz ve TL satırı tek ifadede yazılır. Fiyat hiçbir durumda düşürülmez. }
+{ Tek fiyat satırını yükseltir; düşürmez. }
+function TekSatirSql(blk, fiyat: string): string;
+begin
+  Result := 'UPDATE STOK_FIYAT SET FIYATI = CASE WHEN COALESCE(FIYATI, 0) < ' + fiyat + ' THEN ' + fiyat +
+    ' ELSE FIYATI END WHERE BLKODU = ' + blk;
+end;
+
+{ Ürünün döviz ve TL satırı tek ifadede yazılır. Fiyat hiçbir durumda düşürülmez.
+  Boş blk = o satır yazılmaz: döviz fiyatı olmayan üründe dblk, kartta TL satırı olmayan üründe tblk boştur.
+  İkisi de boşsa güncelleme yok; TL satırını TlEkleSql ekler. }
 function GuncelleSql(dblk, dfiyat, tblk, tfiyat: string): string;
 begin
+  Result := '';
+  if (dblk = '') and (tblk = '') then Exit;
+  if tblk = '' then begin Result := TekSatirSql(dblk, dfiyat); Exit; end;
+  if dblk = '' then begin Result := TekSatirSql(tblk, tfiyat); Exit; end;
   Result := 'UPDATE STOK_FIYAT SET FIYATI = CASE BLKODU' +
     ' WHEN ' + dblk + ' THEN CASE WHEN COALESCE(FIYATI, 0) < ' + dfiyat + ' THEN ' + dfiyat + ' ELSE FIYATI END' +
     ' WHEN ' + tblk + ' THEN CASE WHEN COALESCE(FIYATI, 0) < ' + tfiyat + ' THEN ' + tfiyat + ' ELSE FIYATI END' +
     ' ELSE FIYATI END WHERE BLKODU IN (' + dblk + ', ' + tblk + ')';
+end;
+
+{ Kartta olmayan TL satış fiyatı satırı. Alanlar Wolvox'un kendi eklediği satırla aynı.
+  Bu arada biri TL satırı açtıysa eklemez. }
+function TlEkleSql(blk, stok, fn, fiyat, tanim: string): string;
+begin
+  Result := 'INSERT INTO STOK_FIYAT (BLKODU, BLSTKODU, TANIMI, HESAP, ALIS_SATIS, KPB_MI, FIYAT_NO, FIYATI) ' +
+    'SELECT ' + blk + ', S.BLKODU, ' + QuotedStr(tanim) + ', ' + QuotedStr('TL') + ', 2, 1, ' + fn + ', ' + fiyat +
+    ' FROM STOK S WHERE S.BLKODU = ' + stok + ' AND NOT EXISTS (SELECT X.BLKODU FROM STOK_FIYAT X' +
+    ' WHERE X.BLSTKODU = S.BLKODU AND X.ALIS_SATIS = 2 AND X.KPB_MI = 1 AND X.FIYAT_NO = ' + fn + ')';
+end;
+
+{ Eklenecek TL satırının adı: diğer kartlarda aynı numaralı TL satış fiyatına en çok verilen ad. }
+function TlTanim(fn: string): string;
+var g: TDataSet;
+begin
+  Result := 'Satış Fiyatı ' + fn;
+  g := QueryCreate(Wolvox_DB, 'SELECT TANIMI, COUNT(*) ADET FROM STOK_FIYAT WHERE ALIS_SATIS = 2 AND KPB_MI = 1 AND FIYAT_NO = ' + fn +
+    ' AND TANIMI IS NOT NULL GROUP BY TANIMI ORDER BY COUNT(*) DESC');
+  if g <> nil then
+  begin
+    if not g.Eof then if Trim(g.FieldByName('TANIMI').AsString) <> '' then Result := Trim(g.FieldByName('TANIMI').AsString);
+  end;
 end;
 
 function BuildSql: string;
@@ -297,6 +357,7 @@ begin
   if (gun <= 0) or (gun > 3650) then gun := 180;
   gEGun.Text := IntToStr(gun);
   fn := StrToIntDef(gFNmap.Values[gCbFiyat.Text], 1);
+  gListeFN := IntToStr(fn);
   doviz := '';
   if gCbDoviz.ItemIndex > 0 then doviz := gCbDoviz.Text;
   if gSortDesc then sira := gSortField + ' DESC' else sira := gSortField + ' ASC';
@@ -326,7 +387,7 @@ var g: TDataSet; s, satir: string;
 begin
   s := '';
   g := QueryCreate(Wolvox_DB, 'SELECT D.DOVIZ_SIMGESI, D.SATIS_FIYATI, D.TARIHI FROM DOVIZ D WHERE D.DOVIZ_SIMGESI IN ' +
-    '(SELECT HESAP FROM STOK_FIYAT WHERE ALIS_SATIS = 2 AND KPB_MI <> 1) ORDER BY D.DOVIZ_SIMGESI');
+    '(SELECT HESAP FROM STOK_FIYAT WHERE ALIS_SATIS = 2 AND KPB_MI <> 1) OR D.DOVIZ_SIMGESI = ' + QuotedStr(gUsd) + ' ORDER BY D.DOVIZ_SIMGESI');
   if g <> nil then
   begin
     g.First;
@@ -348,7 +409,7 @@ begin
       g.Next;
     end;
   end;
-  if s = '' then s := 'Kartlarda döviz fiyatı yok.' + Chr(13) + Chr(10);
+  if s = '' then s := 'Dolar kuru tanımlı değil.' + Chr(13) + Chr(10);
   Result := s;
 end;
 
@@ -500,7 +561,7 @@ begin
 end;
 
 procedure GonderClick(Sender: TObject);
-var sqlList, kurList: TStringList; i, tamam, hata: Integer; msg, satir, sn: string; eski: Boolean;
+var sqlList, kurList, tlStok, tlFiyat: TStringList; i, tamam, hata, tlyok, dvzyok, yeni: Integer; msg, satir, sn, tanim, dblk: string; eski: Boolean;
 begin
   if gQ = nil then begin MesajBilgi('Önce Filtrele ile listeyi oluşturun.', nil); Exit; end;
   { Liste açıkken kur değiştiyse ekrandaki TL fiyatlar eskidir. }
@@ -510,8 +571,8 @@ begin
     Listele(True);
     Exit;
   end;
-  sn := Chr(13) + Chr(10); eski := False;
-  sqlList := TStringList.Create; kurList := TStringList.Create;
+  sn := Chr(13) + Chr(10); eski := False; tlyok := 0; dvzyok := 0;
+  sqlList := TStringList.Create; kurList := TStringList.Create; tlStok := TStringList.Create; tlFiyat := TStringList.Create;
   gQ.DisableControls;
   try
     gQ.First;
@@ -519,8 +580,22 @@ begin
     begin
       if (gQ.FieldByName('DEGISIR').AsInteger = 1) and (gSecili.IndexOf(gQ.FieldByName('STOKBLK').AsString) >= 0) then
       begin
-        sqlList.Add(GuncelleSql(gQ.FieldByName('DSFBLK').AsString, SqlNum(gQ.FieldByName('YENIDOVIZ').AsFloat),
+        { döviz fiyatı olmayan üründe yeni döviz boştur; döviz satırına dokunulmaz }
+        dblk := '';
+        if not gQ.FieldByName('YENIDOVIZ').IsNull then dblk := gQ.FieldByName('DSFBLK').AsString
+        else dvzyok := dvzyok + 1;
+        sqlList.Add(GuncelleSql(dblk, SqlNum(gQ.FieldByName('YENIDOVIZ').AsFloat),
           gQ.FieldByName('TLBLK').AsString, SqlNum(gQ.FieldByName('YENITL').AsFloat)));
+        if gQ.FieldByName('TLBLK').IsNull then
+        begin
+          tlyok := tlyok + 1;
+          tlStok.Add(gQ.FieldByName('STOKBLK').AsString);
+          tlFiyat.Add(SqlNum(gQ.FieldByName('YENITL').AsFloat));
+        end
+        else
+        begin
+          tlStok.Add(''); tlFiyat.Add('');
+        end;
         satir := gQ.FieldByName('DOVIZ').AsString + ' ' + FloatToStr(gQ.FieldByName('KUR').AsFloat);
         if gQ.FieldByName('KURTARIH').IsNull then begin satir := satir + ' (tarihi yok)'; eski := True; end
         else
@@ -539,24 +614,33 @@ begin
   if sqlList.Count = 0 then
   begin
     MesajBilgi('Fiyatı değişecek seçili ürün yok. Açıklamada "Güncel kur yok" yazıyorsa önce döviz kurunu girin.', nil);
-    sqlList.Free; kurList.Free; Exit;
+    sqlList.Free; kurList.Free; tlStok.Free; tlFiyat.Free; Exit;
   end;
-  msg := IntToStr(sqlList.Count) + ' ürünün döviz ve TL satış fiyatı güncellenecek.' + sn + 'Kullanılan kur:';
+  msg := IntToStr(sqlList.Count) + ' ürünün satış fiyatı güncellenecek.';
+  if dvzyok > 0 then msg := msg + sn + IntToStr(dvzyok) + ' üründe döviz fiyatı yok; yalnız TL fiyatı değişecek (en yüksek satışın ' + gUsd + ' karşılığı × bugünkü kur).';
+  if tlyok > 0 then msg := msg + sn + IntToStr(tlyok) + ' üründe kartta TL satış fiyatı yok; TL fiyatı eklenecek.';
+  msg := msg + sn + 'Kullanılan kur:';
   for i := 0 to kurList.Count - 1 do msg := msg + ' ' + kurList[i];
   if eski then msg := msg + sn + 'DİKKAT: Kur bugüne ait değil. TL fiyatlar eski kurla hesaplandı.';
   msg := msg + sn + 'Siteye TL fiyatı Web Entegrasyon''un sıradaki gönderiminde geçer.' + sn + 'Onaylıyor musunuz?';
-  if MesajYESNO(msg, 0, 0) <> 6 then begin sqlList.Free; kurList.Free; Exit; end;
-  tamam := 0; hata := 0;
+  if MesajYESNO(msg, 0, 0) <> 6 then begin sqlList.Free; kurList.Free; tlStok.Free; tlFiyat.Free; Exit; end;
+  tamam := 0; hata := 0; tanim := '';
+  if tlyok > 0 then tanim := TlTanim(gListeFN);
   for i := 0 to sqlList.Count - 1 do
   begin
     try
-      ExecSQL(Wolvox_DB, sqlList[i]);
+      if sqlList[i] <> '' then ExecSQL(Wolvox_DB, sqlList[i]);
+      if tlStok[i] <> '' then
+      begin
+        yeni := NewKodu(Wolvox_DB, 'STOK_FIYAT_GEN', 1);
+        ExecSQL(Wolvox_DB, TlEkleSql(IntToStr(yeni), tlStok[i], gListeFN, tlFiyat[i], tanim));
+      end;
       tamam := tamam + 1;
     except
       hata := hata + 1;
     end;
   end;
-  sqlList.Free; kurList.Free;
+  sqlList.Free; kurList.Free; tlStok.Free; tlFiyat.Free;
   msg := IntToStr(tamam) + ' ürün güncellendi.';
   if hata > 0 then msg := msg + ' ' + IntToStr(hata) + ' ürün güncellenemedi.';
   MesajBilgi(msg, nil);
@@ -593,6 +677,7 @@ begin
   SetEventMethod(gBtnGonder, 'OnClick', 'GonderClick');
   SetEventMethod(FiltreleA, 'OnExecute', 'FiltreleClick');
   SetEventMethod(TemizleA, 'OnExecute', 'TemizleClick');
+  UsdBul;
   DoldurDoviz;
   DoldurFiyatNo;
   KdvOku;
@@ -637,7 +722,7 @@ if __name__ == "__main__":
     assert tpf == build_tpf0(), "paket icerigi geri okununca farkli"
     assert full["koruma"] in ("0", 0) and not wp.extract_license(out)[0], "koruma/lisans"
     kod = GENEL.upper()
-    assert kod.count("UPDATE ") == 1 and "INSERT" not in kod and "DELETE FROM" not in kod
+    assert kod.count("UPDATE ") == 2 == kod.count("UPDATE STOK_FIYAT SET FIYATI = CASE") and kod.count("INSERT") == 1 == kod.count("INSERT INTO STOK_FIYAT (") and "DELETE FROM" not in kod
     sira = {n: GENEL.find(n) for n in re.findall(r"(?:procedure|function) (\w+)", GENEL)}
     for ad in re.findall(r"SetEventMethod\(\w+, '\w+', '(\w+)'\)", GENEL):
         assert ad in sira, "olay yordami yok: " + ad
