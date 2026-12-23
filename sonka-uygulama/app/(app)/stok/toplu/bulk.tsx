@@ -3,6 +3,8 @@ import { useMemo, useState } from "react";
 import { bulkStock, importStock } from "@/app/actions/stock";
 import { Submit } from "@/components/client";
 import { readTableFile, trNum } from "@/lib/sheetRead";
+import { ColumnMap } from "@/components/col-map";
+import { autoMap, cellOf, findHeaderRow, isTotalRow, type ColField, type ColMapState } from "@/lib/colMap";
 
 type Opt = { id: string; name: string };
 type Line = { productId: string; quantity: string };
@@ -44,13 +46,32 @@ export function BulkTable({ products, warehouses, owners, mainId }: { products: 
   );
 }
 
-type Imp = { key: string; name?: string; code?: string; barcode?: string; quantity: number; warehouse?: string; note?: string; price?: number | null; owner?: string };
+type Imp = { key: string; name?: string; code?: string; barcode?: string; quantity: number; warehouse?: string; note?: string; price?: number | null; owner?: string; cost?: number | null; unit?: string; vat?: number | null };
 export type ProdKey = { n: string; c: string | null; b: string | null };
 const num = (s: string | undefined) => trNum(s);
 
-/** "Excel ile yükle": .xlsx ya da CSV (Ürün adı/kodu/barkod; Miktar; Depo; Açıklama; Satış fiyatı) */
+// [2026-12-23] Başlıklar tanınır (Wolvox stok listesi "Excel'e aktar" çıktısı ve STOK tablo alan adları dahil); eşleşmeyen sütun seçilir
+const FIELDS: ColField[] = [
+  { key: "code", label: "Stok kodu", re: /^(stok ?kod(u)?|urun kod(u)?|kod(u)?)$/ },
+  { key: "name", label: "Stok adı", re: /^(stok adi|urun adi|urun|ad|adi|malzeme( adi)?|stok)$/ },
+  { key: "barcode", label: "Barkod", re: /^barkod(u)?$/ },
+  { key: "quantity", label: "Miktar", re: /^(miktar(i)?|mevcut|kalan( miktar)?|bakiye( miktar)?|stok miktari|depo miktari|eldeki( miktar)?)$/, required: true },
+  { key: "unit", label: "Birim", re: /^birim(i)?$/ },
+  { key: "cost", label: "Maliyet / alış fiyatı (KDV hariç)", re: /^(alis fiyat(i)?( ?1)?|maliyet|birim maliyet|ortalama maliyet|son alis fiyat(i)?)$/ },
+  { key: "price", label: "Satış fiyatı", re: /^satis fiyat(i)?( ?1)?$/ },
+  { key: "vat", label: "KDV oranı", re: /^(kdv( orani)?|kdv %|kdv yuzde)$/ },
+  { key: "warehouse", label: "Depo", re: /^depo( adi)?$/ },
+  { key: "note", label: "Açıklama", re: /^aciklama$/ },
+  { key: "owner", label: "Stok sahibi", re: /^(sahib(i)?|stok sahibi)$/ },
+];
+const OLD_ORDER = ["name", "quantity", "warehouse", "note", "price"]; // başlıksız eski dosya: Ürün adı; Miktar; Depo; Açıklama; Satış fiyatı
+const pct = (s: string) => { const v = trNum(s.replace("%", "")); return Number.isFinite(v) ? (v > 0 && v < 1 ? Math.round(v * 100) : v) : null; };
+
+/** "Excel ile yükle": .xlsx ya da CSV. Stok girişi, sayım ya da açılış stoğu (tarihli, maliyetli). */
 export function BulkImport({ warehouses, owners, mainId, keys }: { warehouses: Opt[]; owners: Opt[]; mainId?: string; keys: ProdKey[] }) {
-  const [rows, setRows] = useState<Imp[]>([]);
+  const [head, setHead] = useState<string[]>([]);
+  const [body, setBody] = useState<string[][]>([]);
+  const [map, setMap] = useState<ColMapState>({});
   const [mode, setMode] = useState("IN");
   const [createMissing, setCreateMissing] = useState(false);
   const idx = useMemo(() => {
@@ -58,56 +79,52 @@ export function BulkImport({ warehouses, owners, mainId, keys }: { warehouses: O
     for (const k of keys) { m.add("n:" + k.n.toLocaleLowerCase("tr")); if (k.c) m.add("k:" + k.c); if (k.b) m.add("k:" + k.b); }
     return m;
   }, [keys]);
+  const rows: Imp[] = useMemo(() => body.filter((r) => !isTotalRow(r)).map((r) => {
+    const c = (k: string) => cellOf(r, map[k]) || undefined;
+    const name = c("name"), code = c("code"), barcode = c("barcode");
+    const cost = c("cost"), price = c("price"), vat = c("vat");
+    return { key: code ?? barcode ?? name ?? "", name, code, barcode, quantity: num(c("quantity")), warehouse: c("warehouse"), note: c("note"),
+      price: price ? num(price) : null, cost: cost ? num(cost) : null, unit: c("unit"), vat: vat ? pct(vat) : null, owner: c("owner") };
+  }).filter((r) => r.key && Number.isFinite(r.quantity)), [body, map]);
   const matched = (r: Imp) => idx.has("k:" + r.key) || idx.has("n:" + r.key.toLocaleLowerCase("tr")) || (!!r.name && idx.has("n:" + r.name.toLocaleLowerCase("tr")));
   const states = rows.map(matched);
   const nNew = states.filter((x) => !x).length;
   async function onFile(e: React.ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0];
     if (!f) return;
-    const raw = await readTableFile(f);
-    // [2026-12-22] Programın rapor biçimli Excel'inde (Stok durumu) başlık satırının üstünde firma / rapor adı satırları ve en altta Toplam satırı olur
-    const hi = Math.max(0, raw.slice(0, 10).findIndex((r) => r.some((h) => /miktar/i.test(h ?? "")) && r.some((h) => /stok adı|ürün adı|barkod|kod/i.test(h ?? ""))));
-    const all = raw.slice(hi).filter((r) => !/^(genel )?toplam$/i.test((r[0] ?? "").trim()));
-    const head = (all[0] ?? []).map((h) => h.toLocaleLowerCase("tr"));
-    const hasHead = head.some((h) => /stok|miktar|ürün|barkod/.test(h));
-    const col = (re: RegExp, def: number) => { const i = head.findIndex((h) => re.test(h)); return hasHead && i >= 0 ? i : def; };
-    const iName = hasHead ? head.findIndex((h) => /stok adı|ürün adı|^ürün$|^ad$|^adı$/.test(h)) : -1;
-    const iCode = hasHead ? head.findIndex((h) => /kod/.test(h) && !/barkod/.test(h)) : -1;
-    const iBar = hasHead ? head.findIndex((h) => /barkod/.test(h)) : -1;
-    const iKey = col(/stok adı|ürün|kod|barkod/, 0), iQty = col(/miktar/, 1), iWh = col(/depo/, 2), iNote = col(/açıklama/, 3), iPrice = col(/satış/, 4);
-    const iOwner = col(/sahib/, -1);
-    const cell = (r: string[], i: number) => (i >= 0 ? (r[i] ?? "").trim() || undefined : undefined);
-    const body = hasHead ? all.slice(1) : all;
-    setRows(body.map((r) => {
-      const name = cell(r, iName), code = cell(r, iCode), barcode = cell(r, iBar);
-      return { key: code ?? barcode ?? name ?? (r[iKey] ?? "").trim(), name, code, barcode, quantity: num(r[iQty]), warehouse: r[iWh]?.trim() || undefined, note: r[iNote]?.trim() || undefined, price: r[iPrice] ? num(r[iPrice]) : null, owner: iOwner >= 0 ? r[iOwner]?.trim() || undefined : undefined };
-    })
-      .filter((r) => r.key && Number.isFinite(r.quantity)));
+    const raw = (await readTableFile(f)).filter((r) => r.some((x) => String(x ?? "").trim()));
+    const hi = findHeaderRow(raw, FIELDS);
+    if (hi >= 0) { setHead(raw[hi]); setBody(raw.slice(hi + 1)); setMap(autoMap(raw[hi], FIELDS)); }
+    else { setHead((raw[0] ?? []).map((_, i) => `${i + 1}. sütun`)); setBody(raw); setMap(Object.fromEntries(FIELDS.map((x) => [x.key, OLD_ORDER.indexOf(x.key)]))); }
   }
+  const money = (v: number | null | undefined) => (v != null && Number.isFinite(v) ? v.toLocaleString("tr-TR", { maximumFractionDigits: 4 }) : "");
   return (
     <form action={importStock}>
       <div className="inline">
         <input type="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={onFile} />
         <a className="btn" href="/stok/toplu/ornek">Örnek Excel</a>
       </div>
+      {head.length ? <ColumnMap fields={FIELDS} head={head} sample={body[0] ?? []} map={map} onChange={setMap} /> : null}
       <div className="inline" style={{ marginTop: 8 }}>
-        <label className="f">Nasıl işlensin?<select name="mode" value={mode} onChange={(e) => setMode(e.target.value)}><option value="IN">Stok girişi (miktarı ekle)</option><option value="COUNT">Sayım (depodaki miktarı bu sayıya eşitle)</option></select></label>
+        <label className="f">Nasıl işlensin?<select name="mode" value={mode} onChange={(e) => setMode(e.target.value)}><option value="IN">Stok girişi (miktarı ekle)</option><option value="COUNT">Sayım (depodaki miktarı bu sayıya eşitle)</option><option value="OPENING">Açılış stoğu (önceki programdan, maliyetiyle)</option></select></label>
+        {mode === "OPENING" ? <label className="f">Açılış tarihi<input type="date" name="openingDate" defaultValue="2026-12-31" required /></label> : null}
         <label className="f">Depo (dosyada yoksa)<select name="warehouseId" defaultValue={mainId}>{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select></label>
         {owners.length > 1 ? <label className="f">Stok sahibi (dosyada Sahibi sütunu yoksa)<select name="owner" defaultValue="FIRMA">{owners.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></label> : <input type="hidden" name="owner" value="FIRMA" />}
-        <label className="small"><input type="checkbox" name="createMissing" checked={createMissing} onChange={(e) => setCreateMissing(e.target.checked)} /> Eşleşmeyenleri yeni ürün kartı aç (birimi Adet)</label>
+        <label className="small"><input type="checkbox" name="createMissing" checked={createMissing} onChange={(e) => setCreateMissing(e.target.checked)} /> Eşleşmeyenleri yeni ürün kartı aç (birim, KDV ve alış fiyatı dosyadan)</label>
       </div>
+      {mode === "OPENING" ? <p className="small muted">Miktar o tarihte maliyetiyle depoya girer; ortalama maliyet ve stok değeri bundan hesaplanır. Maliyet sütunu yoksa ürün kartındaki alış fiyatı kullanılır.</p> : null}
       {rows.length ? (
         <>
           <p className="small" style={{ margin: "8px 0 0" }}>{rows.length - nNew} satır mevcut ürün kartıyla eşleşti{nNew ? `, ${nNew} satır eşleşmedi: ${createMissing ? "bunlar için yeni ürün kartı açılacak" : "bunlar atlanacak"}` : ""}.</p>
           <div style={{ maxHeight: 320, overflow: "auto", margin: "10px 0" }}>
-            <table className="t"><thead><tr><th>Durum</th><th>Stok</th><th>Miktar</th><th>Depo</th><th>Açıklama</th><th>Satış fiyatı</th>{owners.length > 1 ? <th>Sahibi</th> : null}</tr></thead>
-              <tbody>{rows.slice(0, 300).map((r, i) => <tr key={i}><td>{states[i] ? <span className="badge b-ok">Eşleşti</span> : createMissing ? <span className="badge b-warn">Yeni kart</span> : <span className="badge b-bad">Atlanacak</span>}</td><td>{r.name && r.name !== r.key ? `${r.key} · ${r.name}` : r.key}</td><td>{r.quantity}</td><td>{r.warehouse ?? "—"}</td><td>{r.note ?? ""}</td><td>{r.price ?? ""}</td>{owners.length > 1 ? <td>{r.owner ?? "—"}</td> : null}</tr>)}</tbody>
+            <table className="t"><thead><tr><th>Durum</th><th>Stok</th><th>Miktar</th><th>Birim</th><th>Maliyet</th><th>Satış fiyatı</th><th>KDV</th><th>Depo</th>{owners.length > 1 ? <th>Sahibi</th> : null}</tr></thead>
+              <tbody>{rows.slice(0, 300).map((r, i) => <tr key={i}><td>{states[i] ? <span className="badge b-ok">Eşleşti</span> : createMissing ? <span className="badge b-warn">Yeni kart</span> : <span className="badge b-bad">Atlanacak</span>}</td><td>{r.name && r.name !== r.key ? `${r.key} · ${r.name}` : r.key}</td><td>{r.quantity}</td><td>{r.unit ?? ""}</td><td>{money(r.cost)}</td><td>{money(r.price)}</td><td>{r.vat ?? ""}</td><td>{r.warehouse ?? "—"}</td>{owners.length > 1 ? <td>{r.owner ?? "—"}</td> : null}</tr>)}</tbody>
             </table>
           </div>
           <input type="hidden" name="rows" value={JSON.stringify(rows)} />
-          <Submit className="primary">{mode === "COUNT" ? "Sayımı işle" : "Stok girişini kaydet"} ({rows.length})</Submit>
+          <Submit className="primary">{mode === "COUNT" ? "Sayımı işle" : mode === "OPENING" ? "Açılış stoğunu kaydet" : "Stok girişini kaydet"} ({rows.length})</Submit>
         </>
-      ) : <p className="small muted">Zorunlu sütunlar: Ürün adı (ya da Stok kodu / Barkod) ve Miktar. İsteğe bağlı: Depo, Açıklama, Satış fiyatı{owners.length > 1 ? <>, Sahibi (Stok durumu Excel çıktısındaki gibi &quot;Firma malı&quot; ya da partner adı)</> : null}. Excel (.xlsx) ya da CSV dosyası yükleyebilirsiniz.</p>}
+      ) : <p className="small muted">Zorunlu: Stok adı (ya da Stok kodu / Barkod) ve Miktar. İsteğe bağlı: Birim, Maliyet (alış fiyatı), Satış fiyatı, KDV oranı, Depo, Açıklama{owners.length > 1 ? <>, Sahibi</> : null}. Wolvox&apos;un stok listesinden &quot;Excel&apos;e aktar&quot; ile alınan dosya da yüklenir; sütunlar başlıklarından tanınır, tanınmayanı yukarıdan seçersiniz.</p>}
     </form>
   );
 }

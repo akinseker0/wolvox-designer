@@ -16,12 +16,12 @@ export default async function TopluEkle() {
   ]);
   return (
     <>
-      <PageHead title="Toplu müşteri ekle" sub="Telefonu kayıtlı olanlar atlanır">
+      <PageHead title="Toplu cari ekle" sub="Müşteri ve tedarikçileri açılış bakiyeleriyle birlikte Excel'den yükleyin">
         <Link className="btn" href="/musteriler/sorgula">Müşteriler</Link>
         <Link className="btn" href="/musteriler/toplu/ornek">Örnek dosya</Link>
       </PageHead>
       <Card>
-        <p className="small muted">Beklenen sütunlar: Firma; Adı Soyadı; İletişim; İletişim 2.; Adres; İlçe; il; Açıklama; Grup; Özel kod 1; Özel kod 2; Özel kod 3 (son dördü isteğe bağlı). Grup, Müşteri grupları ekranındaki adla yazılır; alt grup için &quot;Bayi › İstanbul&quot; ya da &quot;Bayi / İstanbul&quot;. Tanımlı olmayan grup boş kalır. Excel (.xlsx) ya da CSV dosyası yükleyebilirsiniz.</p>
+        <p className="small muted">Örnek dosyadaki sütunlar ya da Wolvox&apos;un cari listesinden &quot;Excel&apos;e aktar&quot; ile alınan dosya yüklenir; sütunlar başlıklarından tanınır, tanınmayanı dosyayı seçince açılan &quot;Sütun eşleştirme&quot;den seçersiniz. Vergi no, vergi dairesi, e-posta, cari türü ve açılış bakiyesi (bakiye ya da borç ve alacak toplamı) da okunur. Grup, Müşteri grupları ekranındaki adla yazılır; alt grup için &quot;Bayi › İstanbul&quot;. Telefonu ya da vergi no&apos;su kayıtlı cari yeniden açılmaz. Excel (.xlsx) ya da CSV.</p>
         <BulkImport groups={[{ id: "SELF", name: company }, ...partners]} customerGroups={customerGroups.map((g) => ({ id: g.id, path: g.path }))} />
       </Card>
     </>
