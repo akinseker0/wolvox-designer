@@ -7,7 +7,9 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
-require("./ortam.cjs")(path.join(__dirname, ".."));
+// --yalniz-tablolar: yalnız SQL adımları (demo kullanır; ortam ve başlangıç verisi demonun kendisinde)
+const yalnizTablolar = process.argv.includes("--yalniz-tablolar");
+if (!yalnizTablolar) require("./ortam.cjs")(path.join(__dirname, ".."));
 const { PrismaClient } = require("@prisma/client");
 
 const db = new PrismaClient();
@@ -53,6 +55,7 @@ async function main() {
 main()
   .then(() => db.$disconnect())
   .then(() => {
+    if (yalnizTablolar) return;
     const kok = path.join(__dirname, "..");
     const args = pakette ? [path.join(__dirname, "seed.cjs")] : [path.join(kok, "node_modules/tsx/dist/cli.mjs"), path.join(kok, "prisma/seed.ts")];
     const r = spawnSync(process.execPath, args, { stdio: "inherit", env: process.env, cwd: kok });

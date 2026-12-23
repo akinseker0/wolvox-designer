@@ -10,7 +10,7 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-if not exist "node_modules\embedded-postgres\package.json" (
+if not exist "node_modules\next\package.json" (
   echo Ilk acilis: paketler kuruluyor. Internet hizina gore birkac dakika surebilir...
   call npm ci --no-audit --no-fund
   if errorlevel 1 (

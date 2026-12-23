@@ -39,8 +39,8 @@ function safeDecrypt(v: string | undefined) { try { return decrypt(v ?? ""); } c
 /** Sayfada gösterilecek bağlantı bilgileri. Dış adres verilmediyse DATABASE_URL'deki adres (sunucunun içinden geçerli). */
 export async function dbUserInfo(): Promise<DbUserInfo> {
   const s = await getSetting<Stored | null>(DB_USER_KEY, null);
-  let host = "", port = "5432", database = "";
-  try { const u = new URL(process.env.DATABASE_URL ?? ""); host = u.hostname; port = u.port || "5432"; database = decodeURIComponent(u.pathname.replace(/^\//, "")); } catch { /* yok */ }
+  let host = "", port = "3306", database = "";
+  try { const u = new URL(process.env.DATABASE_URL ?? ""); host = u.hostname; port = u.port || "3306"; database = decodeURIComponent(u.pathname.replace(/^\//, "")); } catch { /* yok */ }
   return {
     role: s?.role ?? ozelRole(), password: s?.password ? safeDecrypt(s.password) || null : null, ok: !!s?.ok, error: s?.ok ? null : s?.error ?? "Henüz kurulmadı",
     host: process.env.VERITABANI_DIS_ADRES || host, port: process.env.VERITABANI_DIS_PORT || port, database,

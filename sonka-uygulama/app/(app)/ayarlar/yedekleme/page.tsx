@@ -49,17 +49,26 @@ export default async function Yedekleme() {
       ) : null}
 
       {viewer && conn ? (
-        <Card title="Doğrudan bağlantı (phpMyAdmin)" id="baglanti">
+        <Card title="Doğrudan bağlantı" id="baglanti">
           {/* [MYSQL] Bu sürümde ayrı bağlantı kullanıcısı yok: paylaşımlı hostingte veritabanı kullanıcısını yalnız hosting paneli açar. */}
-          <p className="small muted">Veritabanına hosting panelindeki <b>phpMyAdmin</b>&apos;den bakabilir, sorgu yazabilir, veri ekleyip değiştirebilirsiniz; değişiklik Sonka&apos;da hemen görünür.</p>
+          <p className="small muted">{process.env.VERITABANI_OZEL_KULLANICI
+            ? <>Bu bilgilerle veritabanına HeidiSQL, DBeaver ya da MySQL Workbench ile bağlanıp sorgu yazabilir, veri ekleyip değiştirebilirsiniz; değişiklik Sonka&apos;da hemen görünür.</>
+            : <>Veritabanına hosting panelindeki <b>phpMyAdmin</b>&apos;den bakabilir, sorgu yazabilir, veri ekleyip değiştirebilirsiniz; değişiklik Sonka&apos;da hemen görünür.</>}</p>
           <Table head={["", ""]}>
             <tr><td>Sunucu</td><td>{conn.host}</td></tr>
             <tr><td>Port</td><td>{conn.port}</td></tr>
             <tr><td>Veritabanı</td><td>{conn.database}</td></tr>
+            {/* kendi sunucuda (sunucu/kur.sh) ayrı bağlantı kullanıcısı açılır; şifresi sunucudaki kurulum bilgileri dosyasındadır */}
+            {process.env.VERITABANI_OZEL_KULLANICI ? <tr><td>Kullanıcı</td><td>{process.env.VERITABANI_OZEL_KULLANICI} <span className="muted">(şifresi sunucudaki /root/sonka-bilgiler.txt dosyasında)</span></td></tr> : null}
           </Table>
           <ul className="small">
-            <li>Kullanıcı ve şifre, hosting panelinde bu veritabanı için açtığınız MySQL kullanıcısıdır. Tablo yapısını değiştirmeyin; Sonka güncellenirken bozulur.</li>
-            <li>Kendi tablo ve view&apos;larınızın adını <b>ozel_</b> ile başlatın; Sonka güncellemeleri bunlara dokunmaz.</li>
+            {process.env.VERITABANI_OZEL_KULLANICI ? <>
+              <li>Bu kullanıcı Sonka tablolarını okur ve yazar, yapılarını değiştiremez; kullanıcılar, ayarlar ve işlem geçmişi yalnız okunur. Kendi tablo ve view&apos;larınızı <b>ozel</b> veritabanında açın.</li>
+              <li>Veritabanı internete kapalıdır: HeidiSQL / DBeaver&apos;da SSH tüneliyle bağlanın (kurulum bilgileri dosyasında yazar).</li>
+            </> : <>
+              <li>Kullanıcı ve şifre, hosting panelinde bu veritabanı için açtığınız MySQL kullanıcısıdır. Tablo yapısını değiştirmeyin; Sonka güncellenirken bozulur.</li>
+              <li>Kendi tablo ve view&apos;larınızın adını <b>ozel_</b> ile başlatın; Sonka güncellemeleri bunlara dokunmaz.</li>
+            </>}
           </ul>
         </Card>
       ) : null}

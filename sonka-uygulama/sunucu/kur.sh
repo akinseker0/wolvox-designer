@@ -1,24 +1,26 @@
 #!/usr/bin/env bash
-# Sonka'yı temiz bir Ubuntu sunucusuna (22.04 ya da 24.04) tek komutla kurar: Sonka + PostgreSQL aynı makinede,
+# Sonka'yı temiz bir Ubuntu sunucusuna (22.04 ya da 24.04) tek komutla kurar: Sonka + MySQL 8 aynı makinede,
 # alan adı + ücretsiz SSL (Let's Encrypt), günlük otomatik yedek, tasarımlı PDF, güvenlik duvarı. Demo verisi yok.
 #
 # Sunucuya root olarak bağlanıp (ssh root@SUNUCU_IP):
 #   curl -fsSL https://raw.githubusercontent.com/akinseker0/wolvox-designer/main/sonka-uygulama/sunucu/kur.sh -o kur.sh
 #   bash kur.sh --alan-adi sonka.firmaniz.com --eposta siz@firmaniz.com
-# İsteğe bağlı: --pgadmin-ip 1.2.3.4  → PostgreSQL yalnız bu IP'ye açılır (yoksa internete kapalı, pgAdmin SSH tüneliyle bağlanır).
-# pgAdmin kullanıcısını (sonka_ozel) ve sorgu ekranının yalnız okuma kullanıcısını uygulama kendisi açar; şifre
-# Ayarlar → Veritabanı ve yedek → Doğrudan bağlantı kutusunda görünür.
+# İsteğe bağlı: --veritabani-ip 1.2.3.4  → MySQL yalnız bu IP'ye (SSL zorunlu) açılır; yoksa internete kapalı, HeidiSQL /
+# DBeaver SSH tüneliyle bağlanır. Doğrudan bağlantı kullanıcısı (sonka_ozel) ve kendi tablolarınız için "ozel" veritabanı
+# bu betikle açılır; şifresi /root/sonka-bilgiler.txt'de. (Eski adı --pgadmin-ip de çalışır.)
+# Daha önce PostgreSQL'le kurulmuş sunucuda çalıştırılırsa MySQL'e geçer: önce eski Sonka'dan Ayarlar → Veritabanı ve yedek →
+# Dışa aktar ile yedek alın, kurulumdan sonra aynı sayfadan İçe aktar ile yükleyin (PostgreSQL verisi silinmez).
 #
 # Tekrar çalıştırmak güvenlidir: var olan şifreler, veriler ve ayarlar korunur; eksik kalan adım (ör. SSL) tamamlanır.
 # Kurulum sonunda giriş bilgileri /root/sonka-bilgiler.txt dosyasına yazılır (yalnız root okur).
 # SSL için Let's Encrypt'in kullanım koşulları bu betikle kabul edilir (https://letsencrypt.org/repository/).
 set -euo pipefail
 
-ALAN=""; EPOSTA=""; PG_IP=""
+ALAN=""; EPOSTA=""; DB_IP=""
 REPO="${SONKA_REPO:-https://github.com/akinseker0/wolvox-designer.git}"
 DAL="${SONKA_DAL:-main}"
 DENEME="${SONKA_DENEME:-}"           # "1": systemd, SSL, güvenlik duvarı atlanır (yalnız betiği denemek için)
-DB_AD="${SONKA_DB:-sonka}"; DB_KUL="${SONKA_DB_USER:-sonka}"; RO_KUL="${SONKA_RO_USER:-sonka_okuma}"; OZEL_KUL=sonka_ozel
+DB_AD="${SONKA_DB:-sonka}"; DB_KUL="${SONKA_DB_USER:-sonka}"; OZEL_KUL="${SONKA_OZEL_USER:-sonka_ozel}"; OZEL_DB="${SONKA_OZEL_DB:-ozel}"
 KUL=sonka; EV=/opt/sonka; VERI=/var/lib/sonka; LOG=/var/log/sonka; PORT=3000
 KAYNAK="$EV/kaynak"; APP="$KAYNAK/sonka-uygulama"; ENVF="$APP/.env"; SIR=/etc/sonka/sirlar; BILGI=/root/sonka-bilgiler.txt
 
@@ -28,8 +30,8 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --alan-adi) ALAN="${2:-}"; shift 2 ;;
     --eposta) EPOSTA="${2:-}"; shift 2 ;;
-    --pgadmin-ip) PG_IP="${2:-}"; shift 2 ;;
-    -h|--help) sed -n 2,13p "$0"; exit 0 ;;
+    --veritabani-ip|--pgadmin-ip) DB_IP="${2:-}"; shift 2 ;;
+    -h|--help) sed -n 2,15p "$0"; exit 0 ;;
     *) hata "Bilinmeyen seçenek: $1 (yardım: bash kur.sh --help)" ;;
   esac
 done
@@ -44,7 +46,7 @@ ALAN="$(echo "$ALAN" | tr 'A-Z' 'a-z' | sed -e 's#^https\?://##' -e 's#/.*$##')"
 [[ "$ALAN" =~ ^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$ ]] || hata "Alan adı geçersiz: $ALAN"
 EPOSTA="$(echo "$EPOSTA" | tr 'A-Z' 'a-z')"
 [[ "$EPOSTA" =~ ^[^@[:space:]]+@[^@[:space:]]+\.[a-z]{2,}$ ]] || hata "E-posta geçersiz: $EPOSTA"
-if [ -n "$PG_IP" ]; then [[ "$PG_IP" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]] || hata "--pgadmin-ip geçersiz: $PG_IP"; fi
+if [ -n "$DB_IP" ]; then [[ "$DB_IP" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]] || hata "--veritabani-ip geçersiz: $DB_IP"; fi
 rastgele() { openssl rand -base64 64 | tr -dc 'A-Za-z0-9' | head -c "$1"; }
 # Kurulumu yapan oturumda vekil sunucu ayarı varsa (kurumsal ağ) paket indirmeleri için aynen geçir
 olarak() { local e=(HOME="$EV"); for v in HTTPS_PROXY https_proxy HTTP_PROXY http_proxy NO_PROXY no_proxy NODE_EXTRA_CA_CERTS; do [ -n "${!v:-}" ] && e+=("$v=${!v}"); done; sudo -u "$KUL" -H env "${e[@]}" "$@"; }
@@ -53,13 +55,8 @@ adim "Sistem paketleri (birkaç dakika sürebilir)"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -q
 [ -z "$DENEME" ] && apt-get -yq -o Dpkg::Options::=--force-confold upgrade
-# PostgreSQL 16: Ubuntu 22.04'ün kendi paketi 14'tür; orada uygulamanın CREATEROLE izni sunucuda komut çalıştırmaya
-# kadar gidebilir. 24.04'ün paketi zaten 16. Eskilerde PostgreSQL'in resmi deposu (postgresql-common'daki betik) eklenir.
-if [ "${VERSION_ID%%.*}" -lt 24 ] 2>/dev/null; then
-  apt-get install -yq postgresql-common
-  /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
-fi
-apt-get install -yq ca-certificates curl gnupg git openssl sudo ufw fail2ban nginx postgresql-16 \
+# MySQL 8.0: Ubuntu 22.04 ve 24.04'ün kendi paketi (güvenlik güncellemeleri otomatik gelir)
+apt-get install -yq ca-certificates curl gnupg git openssl sudo ufw fail2ban nginx mysql-server \
   certbot python3-certbot-nginx unattended-upgrades logrotate \
   fonts-dejavu-core fonts-liberation fonts-noto-core libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 \
   libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libpango-1.0-0 libcairo2
@@ -91,41 +88,40 @@ else echo "gerek yok"; fi
 adim "Kullanıcı ve klasörler"
 id "$KUL" >/dev/null 2>&1 || useradd --system --home-dir "$EV" --create-home --shell /bin/bash "$KUL"
 install -d -o "$KUL" -g "$KUL" -m 750 "$EV" "$VERI/dosyalar" "$VERI/yedek" "$LOG"
-install -d -o "$KUL" -g "$KUL" -m 711 "$VERI"   # postgres da pg-yedek klasörüne yazabilsin
-install -d -o postgres -g postgres -m 750 "$VERI/pg-yedek"
+install -d -o "$KUL" -g "$KUL" -m 711 "$VERI"
+install -d -o root -g root -m 700 "$VERI/db-yedek"
 install -d -m 700 /etc/sonka
 
 adim "Şifreler"
 touch "$SIR"; chmod 600 "$SIR"
 sir() { local v; v="$(grep -E "^$1=" "$SIR" | tail -1 | cut -d= -f2- || true)"; if [ -z "$v" ]; then v="$2"; echo "$1=$v" >> "$SIR"; fi; echo "$v"; }
 DB_SIFRE="$(sir DB_SIFRE "$(rastgele 32)")"
-RO_SIFRE="$(sir RO_SIFRE "$(rastgele 24)")"
+OZEL_SIFRE="$(sir OZEL_SIFRE "$(rastgele 24)")"
 YON_SIFRE="$(sir YONETICI_SIFRE "$(rastgele 14)")"
 
-adim "PostgreSQL"
-if [ -n "$DENEME" ] && ! pg_lsclusters -h | grep -q online; then pg_ctlcluster "$(pg_lsclusters -h | awk 'NR==1{print $1}')" main start; fi
-[ -z "$DENEME" ] && systemctl enable --now postgresql >/dev/null
-psqlp() { sudo -u postgres psql -v ON_ERROR_STOP=1 -qtA "$@"; }
-PG_SURUM="$(psqlp -c 'SHOW server_version_num' || echo 0)"
-[ "${PG_SURUM:-0}" -ge 160000 ] || hata "5432 portundaki PostgreSQL 16 ya da üstü olmalı (bulunan: $PG_SURUM). Eski sürümün kümesini durdurup (pg_lsclusters) betiği yeniden çalıştırın."
-# CREATEROLE: uygulama pgAdmin kullanıcısını (sonka_ozel) ve sorgu ekranının yalnız okuma kullanıcısını kendisi açar.
-# PostgreSQL 16'da bu izin yalnız uygulamanın açtığı rolleri yönetmeye yeter; süper kullanıcı değildir.
-if [ "$(psqlp -c "SELECT 1 FROM pg_roles WHERE rolname='$DB_KUL'")" != 1 ]; then psqlp -c "CREATE ROLE \"$DB_KUL\" LOGIN CREATEROLE PASSWORD '$DB_SIFRE'"; else psqlp -c "ALTER ROLE \"$DB_KUL\" LOGIN CREATEROLE PASSWORD '$DB_SIFRE'"; fi
-if [ "$(psqlp -c "SELECT 1 FROM pg_database WHERE datname='$DB_AD'")" != 1 ]; then
-  psqlp -c "CREATE DATABASE \"$DB_AD\" OWNER \"$DB_KUL\" ENCODING 'UTF8' TEMPLATE template0 LC_COLLATE 'C.UTF-8' LC_CTYPE 'C.UTF-8'"
-fi
-PG_CONF_DIR="$(dirname "$(sudo -u postgres psql -qtAc 'SHOW config_file')")"
-PG_HBA="$(sudo -u postgres psql -qtAc 'SHOW hba_file')"
-install -d "$PG_CONF_DIR/conf.d"
-if [ -n "$PG_IP" ]; then
-  printf "listen_addresses = '*'\nssl = on\npassword_encryption = scram-sha-256\n" > "$PG_CONF_DIR/conf.d/sonka.conf"
-  sed -i '/# sonka-pgadmin$/d' "$PG_HBA"
-  echo "hostssl $DB_AD $OZEL_KUL $PG_IP/32 scram-sha-256 # sonka-pgadmin" >> "$PG_HBA"
-else
-  printf "listen_addresses = 'localhost'\npassword_encryption = scram-sha-256\n" > "$PG_CONF_DIR/conf.d/sonka.conf"
-  sed -i '/# sonka-pgadmin$/d' "$PG_HBA"
-fi
-if [ -z "$DENEME" ]; then systemctl restart postgresql; else pg_ctlcluster "$(pg_lsclusters -h | awk 'NR==1{print $1}')" main reload; fi
+adim "MySQL"
+# Türkçe harf düzeni (arama ve sıralama Türkçe kurallarla); yalnız sunucunun içinden dinler (--veritabani-ip verilirse dışarı da, SSL zorunlu)
+install -d /etc/mysql/mysql.conf.d
+{
+  echo "# sunucu/kur.sh yazdı"
+  echo "[mysqld]"
+  echo "character-set-server = utf8mb4"
+  echo "collation-server = utf8mb4_turkish_ci"
+  echo "max_allowed_packet = 64M"
+  echo "mysqlx = OFF"
+  if [ -n "$DB_IP" ]; then echo "bind-address = 0.0.0.0"; else echo "bind-address = 127.0.0.1"; fi
+} > /etc/mysql/mysql.conf.d/zz-sonka.cnf
+if [ -n "$DENEME" ]; then service mysql restart >/dev/null 2>&1 || service mysql start >/dev/null
+else systemctl enable mysql >/dev/null 2>&1; systemctl restart mysql; fi
+# Ubuntu'da root, işletim sisteminin root kullanıcısıyla (auth_socket) şifresiz girer
+mysqlr() { mysql --protocol=socket -uroot -N -B -e "$1"; }
+for i in $(seq 1 30); do mysqlr "SELECT 1" >/dev/null 2>&1 && break; sleep 1; done
+MY_SURUM="$(mysqlr 'SELECT VERSION()' || echo 0)"
+case "$MY_SURUM" in 8.*|9.*|10.6*|10.7*|10.8*|10.9*|10.1[0-9]*|11.*) echo "MySQL $MY_SURUM" ;; *) hata "MySQL 8 (ya da MariaDB 10.6+) gerekli (bulunan: $MY_SURUM)" ;; esac
+mysqlr "CREATE DATABASE IF NOT EXISTS \`$DB_AD\` CHARACTER SET utf8mb4 COLLATE utf8mb4_turkish_ci"
+mysqlr "CREATE USER IF NOT EXISTS '$DB_KUL'@'localhost' IDENTIFIED BY '$DB_SIFRE'"
+mysqlr "ALTER USER '$DB_KUL'@'localhost' IDENTIFIED BY '$DB_SIFRE'"
+mysqlr "GRANT ALL PRIVILEGES ON \`$DB_AD\`.* TO '$DB_KUL'@'localhost'"
 
 adim "Sonka kodu ($DAL)"
 if [ -d "$KAYNAK/.git" ]; then
@@ -149,7 +145,7 @@ fi
 if [ ! -f "$ENVF" ]; then
   cat > "$ENVF" <<EOF
 # sunucu/kur.sh yazdı ($(date '+%F %T')). DATA_KEY'i kaybetmeyin: yedekler ve kayıtlı entegrasyon şifreleri onunla açılır.
-DATABASE_URL="postgresql://$DB_KUL:$DB_SIFRE@localhost:5432/$DB_AD?schema=public"
+DATABASE_URL="mysql://$DB_KUL:$DB_SIFRE@localhost:3306/$DB_AD"
 AUTH_SECRET="$(rastgele 48)"
 DATA_KEY="$(rastgele 48)"
 APP_URL="https://$ALAN"
@@ -157,7 +153,6 @@ ZAMANLAYICI_ANAHTARI="$(rastgele 32)"
 TRUSTED_PROXY_HOPS="1"
 UPLOAD_DIR="$VERI/dosyalar"
 BACKUP_DIR="$VERI/yedek"
-READONLY_DATABASE_URL="postgresql://$RO_KUL:$RO_SIFRE@localhost:5432/$DB_AD?schema=public"
 VERITABANI_OZEL_KULLANICI="$OZEL_KUL"
 SEED_ADMIN_EMAIL="$EPOSTA"
 SEED_ADMIN_PASSWORD="$YON_SIFRE"
@@ -165,12 +160,18 @@ EOF
   chown "$KUL:$KUL" "$ENVF"; chmod 600 "$ENVF"
 else
   sed -i "s#^APP_URL=.*#APP_URL=\"https://$ALAN\"#" "$ENVF"
+  # PostgreSQL'den MySQL'e geçiş (ya da şifre değişikliği): veritabanı adresi her çalıştırmada yeniden yazılır
+  if grep -q '^DATABASE_URL="postgresql' "$ENVF"; then
+    echo "UYARI: Bu sunucu daha önce PostgreSQL'le kurulmuş; Sonka artık MySQL kullanacak (PostgreSQL verisi silinmedi)."
+    echo "       Eski Sonka'dan aldığınız yedeği kurulumdan sonra Ayarlar → Veritabanı ve yedek → İçe aktar ile yükleyin."
+  fi
+  sed -i "s#^DATABASE_URL=.*#DATABASE_URL=\"mysql://$DB_KUL:$DB_SIFRE@localhost:3306/$DB_AD\"#" "$ENVF"
+  sed -i '/^READONLY_DATABASE_URL=/d' "$ENVF"
   grep -q '^SEED_ADMIN_PASSWORD=' "$ENVF" || echo "SEED_ADMIN_PASSWORD=\"$YON_SIFRE\"" >> "$ENVF"
   grep -q '^SEED_ADMIN_EMAIL=' "$ENVF" || echo "SEED_ADMIN_EMAIL=\"$EPOSTA\"" >> "$ENVF"
 fi
 sed -i '/^VERITABANI_DIS_ADRES=/d' "$ENVF"
-[ -n "$PG_IP" ] && echo "VERITABANI_DIS_ADRES=\"$ALAN\"" >> "$ENVF"
-grep -q '^VERITABANI_OZEL_KULLANICI=' "$ENVF" || echo "VERITABANI_OZEL_KULLANICI=\"$OZEL_KUL\"" >> "$ENVF"
+[ -n "$DB_IP" ] && echo "VERITABANI_DIS_ADRES=\"$ALAN\"" >> "$ENVF"
 # Ana .env'in bir kopyası (yalnız root): sunucu bozulursa DATA_KEY ile yedekler açılabilsin.
 # Kopyadaki anahtar farklıysa eski kopya silinmez, tarihli adla saklanır (eski yedekler onunla açılır).
 if [ -f "$KOPYA" ] && [ -n "$(anahtar "$KOPYA")" ] && [ "$(anahtar "$KOPYA")" != "$(anahtar "$ENVF")" ]; then
@@ -187,6 +188,34 @@ olarak bash -c "cd '$APP' && NODE_OPTIONS=--max-old-space-size=2048 npm run buil
 adim "Veritabanı tabloları ve ilk yönetici"
 olarak bash -c "cd '$APP' && node cpanel/kurulum.cjs"
 sed -i '/^SEED_ADMIN_PASSWORD=/d' "$ENVF"   # ilk yönetici açıldı; şifre yalnız $BILGI'de kalır
+
+adim "Doğrudan bağlantı kullanıcısı ($OZEL_KUL) ve $OZEL_DB veritabanı"
+# Sonka tablolarını okur ve yazar (SELECT, INSERT, UPDATE, DELETE); yapılarını değiştiremez, trigger kuramaz.
+# User, Setting, AuditLog yalnız okunur; User'da şifre özeti ve doğrulama anahtarı okunmaz; tek kullanımlık kod tabloları kapalı.
+# Kendi tablo, view ve işlevleri için "ozel" veritabanında tam yetki. Her çalıştırmada izinler tablo listesine göre yenilenir.
+OZEL_HOSTLAR="localhost"; [ -n "$DB_IP" ] && OZEL_HOSTLAR="localhost $DB_IP"
+mysqlr "CREATE DATABASE IF NOT EXISTS \`$OZEL_DB\` CHARACTER SET utf8mb4 COLLATE utf8mb4_turkish_ci"
+for h in $(mysqlr "SELECT Host FROM mysql.user WHERE User='$OZEL_KUL'"); do
+  case " $OZEL_HOSTLAR " in *" $h "*) ;; *) mysqlr "DROP USER '$OZEL_KUL'@'$h'" ;; esac
+done
+for h in $OZEL_HOSTLAR; do
+  SSL_SART=""; [ "$h" != localhost ] && SSL_SART=" REQUIRE SSL"
+  mysqlr "CREATE USER IF NOT EXISTS '$OZEL_KUL'@'$h' IDENTIFIED BY '$OZEL_SIFRE'$SSL_SART"
+  mysqlr "ALTER USER '$OZEL_KUL'@'$h' IDENTIFIED BY '$OZEL_SIFRE'$SSL_SART"
+  mysqlr "REVOKE ALL PRIVILEGES, GRANT OPTION FROM '$OZEL_KUL'@'$h'"
+  mysqlr "GRANT ALL PRIVILEGES ON \`$OZEL_DB\`.* TO '$OZEL_KUL'@'$h'"
+  for t in $(mysqlr "SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA='$DB_AD' AND TABLE_TYPE='BASE TABLE'"); do
+    case "$t" in
+      _sonka_kurulum|LoginOtp|CustomerPortalOtp|PushSubscription) ;;
+      Setting|AuditLog) mysqlr "GRANT SELECT ON \`$DB_AD\`.\`$t\` TO '$OZEL_KUL'@'$h'" ;;
+      User)
+        KOLON="$(mysqlr "SELECT GROUP_CONCAT(CONCAT('\`', COLUMN_NAME, '\`')) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA='$DB_AD' AND TABLE_NAME='User' AND COLUMN_NAME NOT IN ('passwordHash','totpSecret')")"
+        mysqlr "GRANT SELECT ($KOLON) ON \`$DB_AD\`.\`User\` TO '$OZEL_KUL'@'$h'" ;;
+      *) mysqlr "GRANT SELECT, INSERT, UPDATE, DELETE ON \`$DB_AD\`.\`$t\` TO '$OZEL_KUL'@'$h'" ;;
+    esac
+  done
+done
+grep -q '^VERITABANI_OZEL_KULLANICI=' "$ENVF" || echo "VERITABANI_OZEL_KULLANICI=\"$OZEL_KUL\"" >> "$ENVF"
 
 adim "PDF tarayıcısı"
 CHROME="$(find "$EV/.cache/puppeteer" -type f -name chrome-headless-shell -perm -u+x 2>/dev/null | sort | tail -1 || true)"
@@ -216,8 +245,8 @@ adim "Sonka hizmeti"
 cat > /etc/systemd/system/sonka.service <<EOF
 [Unit]
 Description=Sonka teknik servis
-After=network.target postgresql.service
-Requires=postgresql.service
+After=network.target mysql.service
+Requires=mysql.service
 
 [Service]
 Type=simple
@@ -253,10 +282,10 @@ if [ -z "$DENEME" ]; then systemctl daemon-reload; systemctl enable sonka >/dev/
 
 adim "Günlük yedek"
 # 1) Uygulamanın kendi gece yedeği (03:00, 14 gün, fotoğraflar dahil) ayar gerekmeden açık; $VERI/yedek'e yazar.
-# 2) Ayrıca veritabanının ham kopyası (03:30, 14 gün): uygulama açılmasa da pg_restore ile geri dönülebilsin.
+# 2) Ayrıca veritabanının ham kopyası (03:30, 14 gün, sıkıştırılmış SQL): uygulama açılmasa da mysql ile geri dönülebilsin.
 cat > /etc/cron.d/sonka <<EOF
 # sunucu/kur.sh yazdı
-30 3 * * * postgres pg_dump -Fc $DB_AD > $VERI/pg-yedek/sonka-\$(date +\%Y\%m\%d).dump 2>>$VERI/pg-yedek/hata.log; find $VERI/pg-yedek -name 'sonka-*.dump' -mtime +14 -delete
+30 3 * * * root mysqldump --single-transaction --routines --triggers --default-character-set=utf8mb4 --databases $DB_AD $OZEL_DB 2>>$VERI/db-yedek/hata.log | gzip > $VERI/db-yedek/sonka-\$(date +\%Y\%m\%d).sql.gz; find $VERI/db-yedek -name 'sonka-*.sql.gz' -mtime +14 -delete
 EOF
 chmod 644 /etc/cron.d/sonka
 
@@ -297,8 +326,11 @@ nginx -t
 adim "Güvenlik duvarı"
 if [ -z "$DENEME" ]; then
   ufw allow OpenSSH >/dev/null; ufw allow 'Nginx Full' >/dev/null
-  while n="$(ufw status numbered | awk -F'[][]' '/5432/ {gsub(/ /,"",$2); print $2; exit}')" && [ -n "$n" ]; do ufw --force delete "$n" >/dev/null; done
-  if [ -n "$PG_IP" ]; then ufw allow from "$PG_IP" to any port 5432 proto tcp >/dev/null; fi
+  # eski kurulumdan kalan PostgreSQL (5432) ve önceki MySQL (3306) izinleri silinir; yalnız verilen IP'ye 3306 açılır
+  for p in 5432 3306; do
+    while n="$(ufw status numbered | awk -F'[][]' -v p="$p" '$0 ~ (" " p "/") {gsub(/ /,"",$2); print $2; exit}')" && [ -n "$n" ]; do ufw --force delete "$n" >/dev/null; done
+  done
+  if [ -n "$DB_IP" ]; then ufw allow from "$DB_IP" to any port 3306 proto tcp >/dev/null; fi
   ufw --force enable >/dev/null; ufw status | sed -n 1,12p
   systemctl enable --now fail2ban >/dev/null 2>&1 || true
 fi
@@ -323,19 +355,21 @@ IP4="$(curl -4 -fsS -m 5 https://api.ipify.org 2>/dev/null || hostname -I | awk 
   echo "İlk yönetici:     $EPOSTA"
   echo "İlk şifre:        $YON_SIFRE   (ilk girişte Profil'den değiştirin)"
   echo
-  echo "pgAdmin / DBeaver:"
-  echo "  Kullanıcı ve şifre: Sonka → Ayarlar → Veritabanı ve yedek → Doğrudan bağlantı (kullanıcı $OZEL_KUL, veritabanı $DB_AD)"
-  if [ -n "$PG_IP" ]; then
-    echo "  Host:           $ALAN, port 5432, SSL mode: require — yalnız $PG_IP adresinden"
+  echo "HeidiSQL / DBeaver / MySQL Workbench (doğrudan bağlantı):"
+  echo "  Kullanıcı:      $OZEL_KUL"
+  echo "  Şifre:          $OZEL_SIFRE"
+  echo "  Veritabanı:     $DB_AD (kendi tablolarınız için: $OZEL_DB)"
+  if [ -n "$DB_IP" ]; then
+    echo "  Sunucu:         $ALAN, port 3306, SSL zorunlu — yalnız $DB_IP adresinden"
   else
-    echo "  Host:           localhost, port 5432"
-    echo "  SSH Tunnel sekmesi: Use SSH tunneling = açık, Tunnel host = $IP4, port 22, kullanıcı = root, şifreniz"
+    echo "  Sunucu:         127.0.0.1, port 3306"
+    echo "  SSH tüneli:     açık, SSH sunucusu = $IP4, port 22, kullanıcı = root, şifreniz"
   fi
   echo
   echo "Veri ve yedekler:"
   echo "  Fotoğraf/belgeler:   $VERI/dosyalar"
   echo "  Uygulama yedekleri:  $VERI/yedek   (her gece 03:00, 14 gün)"
-  echo "  Veritabanı kopyası:  $VERI/pg-yedek (her gece 03:30, 14 gün)"
+  echo "  Veritabanı kopyası:  $VERI/db-yedek (her gece 03:30, 14 gün; geri dönmek için: gunzip -c DOSYA.sql.gz | mysql)"
   echo "  Ayarlar:             $ENVF  (kopyası /etc/sonka/env.kopya)"
   echo "  DATA_KEY:            $(grep '^DATA_KEY=' "$ENVF" | cut -d= -f2- | tr -d '"')"
   echo "  DATA_KEY olmadan yedekler açılmaz: bu satırı sunucu dışında da saklayın."
