@@ -116,7 +116,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           {children}
         </main>
         <footer className="app-footer noprint">
-          <span>{brand} · Teknik servis yönetimi</span>
+          <span>{brand} · Teknik Servis yönetimi</span>
           <span className="sep">·</span><Link href="/ayarlar/kilavuz">Kılavuz</Link>
           {supportUrl ? <><span className="sep">·</span><a href={supportUrl} target="_blank" rel="noopener noreferrer">Destek</a></> : null}
           {devName || devUrl ? <><span className="sep">·</span>{devUrl ? <a href={devUrl} target="_blank" rel="noopener noreferrer">{devName || "Yazılımcı"}</a> : <span>{devName}</span>}</> : null}
