@@ -5,6 +5,7 @@ import { addDays, dayStart } from "@/lib/finance";
 import { fmtDur, MAINT_CALL, SAT_CALL, TOPIC } from "@/lib/pbx";
 import { PageHead, Card, Stat, Table, Empty, F } from "@/components/ui";
 import { PbxNav } from "../nav";
+import { jl } from "@/lib/jsonList";
 
 export default async function Raporlar({ searchParams }: { searchParams: Promise<{ bas?: string; bit?: string }> }) {
   await requirePerm("pbx.recordings");
@@ -69,8 +70,8 @@ export default async function Raporlar({ searchParams }: { searchParams: Promise
 
   const byUser = users.map((u) => {
     const mine = calls.filter((c) => c.answeredByUserId === u.id);
-    const rangNo = inc.filter((c) => c.ringingUserIds.includes(u.id) && c.answeredByUserId !== u.id).length;
-    const outs = out.filter((c) => c.answeredByUserId === u.id || (c.ringingUserIds.includes(u.id)));
+    const rangNo = inc.filter((c) => jl(c.ringingUserIds).includes(u.id) && c.answeredByUserId !== u.id).length;
+    const outs = out.filter((c) => c.answeredByUserId === u.id || (jl(c.ringingUserIds).includes(u.id)));
     return { u, inAns: mine.filter((c) => c.direction === "IN").length, rangNo, outOk: outs.filter((c) => c.answered).length, outAll: outs.length, talk: mine.reduce((s, c) => s + (c.talkSeconds ?? 0), 0), n: mine.length };
   }).filter((x) => x.n || x.rangNo || x.outAll);
   const lines = [...new Set(calls.map((c) => c.line).filter((x): x is string => !!x))].map((l) => {

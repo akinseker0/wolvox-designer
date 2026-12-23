@@ -1,7 +1,7 @@
 import { PrismaClient } from "@prisma/client";
 import { foldWhere } from "./trSearch";
 
-// Aramalar ("mode: insensitive") Türkçe harflerde de büyük / küçük harf duyarsız çalışsın (lib/trSearch.ts).
+// [MYSQL] Aramalar Türkçe harf düzeninde zaten büyük / küçük harf duyarsız; i / I biçimleri lib/trSearch.ts ile eklenir.
 // Sorgu eklentisi tipleri değiştirmez; istemci PrismaClient olarak kullanılmaya devam eder.
 function make() {
   return new PrismaClient().$extends({

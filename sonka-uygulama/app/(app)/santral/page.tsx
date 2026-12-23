@@ -6,6 +6,7 @@ import { dayStart } from "@/lib/finance";
 import { fmtDur, openCallbacks, pbxInfo } from "@/lib/pbx";
 import { PageHead, Card, Stat, Table, Empty } from "@/components/ui";
 import { PbxNav, PbxOff } from "./nav";
+import { jl } from "@/lib/jsonList";
 
 export default async function Santral() {
   const u = await requirePerm("pbx.recordings", "pbx.clickToCall", "pbx.dialAny", "pbx.maintenanceCalls", "pbx.satisfactionCalls", "sms.send");
@@ -16,7 +17,7 @@ export default async function Santral() {
   const out = todays.filter((c) => c.direction === "OUT");
   const callback = (await openCallbacks()).length;
   const live = await db.call.findMany({ where: { liveState: { not: null }, liveAt: { gte: new Date(Date.now() - 120_000) } }, orderBy: { liveAt: "desc" }, take: 20, include: { customer: { select: { id: true, name: true } } } });
-  const userIds = [...new Set(live.flatMap((c) => [c.answeredByUserId, ...c.ringingUserIds]).filter(Boolean) as string[])];
+  const userIds = [...new Set(live.flatMap((c) => [c.answeredByUserId, ...jl(c.ringingUserIds)]).filter(Boolean) as string[])];
   const staff = userIds.length ? await db.user.findMany({ where: { id: { in: userIds } }, select: { id: true, name: true } }) : [];
   const who = (id: string | null) => staff.find((x) => x.id === id)?.name;
   const last = await db.call.findMany({ orderBy: { startedAt: "desc" }, take: 15, include: { customer: { select: { id: true, name: true } } } });
@@ -42,7 +43,7 @@ export default async function Santral() {
                 <td>{showPhone(c.direction === "IN" ? c.fromNumber : c.toNumber)}</td>
                 <td>{c.customer ? <Link href={`/musteriler/${c.customer.id}`}>{c.customer.name}</Link> : <Link href={`/musteriler/yeni?phone=${c.direction === "IN" ? c.fromNumber : c.toNumber}`}>Müşteri olarak ekle</Link>}</td>
                 <td>{c.liveState === "ANSWERED" ? <b>Görüşülüyor</b> : c.direction === "IN" ? "Arıyor" : "Aranıyor"}</td>
-                <td>{who(c.answeredByUserId) ?? (c.ringingUserIds.map(who).filter(Boolean).join(", ") || "—")}</td>
+                <td>{who(c.answeredByUserId) ?? (jl(c.ringingUserIds).map(who).filter(Boolean).join(", ") || "—")}</td>
               </tr>
             ))}
           </Table>

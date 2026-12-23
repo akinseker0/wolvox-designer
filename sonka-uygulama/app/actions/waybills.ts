@@ -304,7 +304,10 @@ const plainErr = (e: unknown) => (e instanceof EInvoiceError || e instanceof Use
 /** Deneme / test numarası: önek + yıl + 9 hane (GİB biçiminde, resmi değil). İşlem içinde kilitle alınır ki aynı anda iki irsaliye
  *  aynı numarayı almasın. */
 async function despatchTestNo(tx: Tx, prefix: string) {
-  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('sonka-eirsaliye-test-no'))`;
+  // [MYSQL] pg_advisory_xact_lock yerine tek bir ayar satırı işlem sonuna kadar kilitlenir
+  const lk = "lock.eirsaliye-test-no";
+  await tx.setting.upsert({ where: { key: lk }, update: {}, create: { key: lk, value: 0 } });
+  await tx.$queryRaw`SELECT \`key\` FROM \`Setting\` WHERE \`key\` = ${lk} FOR UPDATE`;
   const year = thisYear();
   const last = await tx.waybill.findFirst({ where: { einvNo: { startsWith: `${prefix}${year}` } }, orderBy: { einvNo: "desc" }, select: { einvNo: true } });
   const next = (Number(last?.einvNo?.slice(prefix.length + 4)) || 0) + 1;

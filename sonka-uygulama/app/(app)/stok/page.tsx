@@ -25,7 +25,7 @@ export default async function Stok({ searchParams }: { searchParams: Promise<SP>
   const depo = sp.depo;
   const q = sp.q?.trim();
   const where: Prisma.StockLevelWhereInput = {
-    product: { deletedAt: null, ...(q ? { OR: [{ name: { contains: q, mode: "insensitive" } }, { code: { contains: q, mode: "insensitive" } }, { barcode: { contains: q } }] } : {}) },
+    product: { deletedAt: null, ...(q ? { OR: [{ name: { contains: q } }, { code: { contains: q } }, { barcode: { contains: q } }] } : {}) },
     ...(depo ? { warehouseId: depo } : {}),
     ...(sp.eksi ? { quantity: { lt: 0 } } : { NOT: { quantity: 0 } }),
   };

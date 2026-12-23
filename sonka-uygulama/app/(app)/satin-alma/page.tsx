@@ -14,7 +14,7 @@ export default async function SatinAlma({ searchParams }: { searchParams: Promis
   const term = (q ?? "").trim();
   const where: Prisma.PurchaseOrderWhereInput = {
     ...(durum === "acik" ? { status: { in: ["ACIK", "KISMI"] } } : durum && PO_STATUS[durum] ? { status: durum } : {}),
-    ...(term ? { OR: [{ docNo: { contains: term, mode: "insensitive" } }, { supplier: { name: { contains: term, mode: "insensitive" } } }, { project: { name: { contains: term, mode: "insensitive" } } }] } : {}),
+    ...(term ? { OR: [{ docNo: { contains: term } }, { supplier: { name: { contains: term } } }, { project: { name: { contains: term } } }] } : {}),
   };
   const rows = await db.purchaseOrder.findMany({ where, include: { supplier: { select: { id: true, name: true } }, project: { select: { id: true, name: true, code: true } }, lines: true }, orderBy: [{ date: "desc" }, { createdAt: "desc" }], take: 300 });
   const open = rows.filter((o) => o.status === "ACIK" || o.status === "KISMI");

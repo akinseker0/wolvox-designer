@@ -31,7 +31,7 @@ export async function saveCustomerGroup(fd: FormData) {
     if (parent.level >= 3) return fail("Alt grubun altına grup eklenemez (en çok üç kademe)", BACK);
     level = parent.level + 1;
   }
-  const same = await db.customerGroup.findFirst({ where: { parentId, name: { equals: name, mode: "insensitive" }, ...(id ? { id: { not: id } } : {}) }, select: { id: true } });
+  const same = await db.customerGroup.findFirst({ where: { parentId, name: { equals: name }, ...(id ? { id: { not: id } } : {}) }, select: { id: true } });
   if (same) return fail(`"${name}" adında bir grup bu kademede zaten var`, BACK);
   if (before) {
     await db.customerGroup.update({ where: { id }, data: { name, note, sortNo } });

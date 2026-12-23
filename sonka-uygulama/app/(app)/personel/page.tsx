@@ -14,7 +14,7 @@ export default async function Personel({ searchParams }: { searchParams: Promise
   const durum = sp.durum === "ayrilan" ? "ayrilan" : sp.durum === "tumu" ? "tumu" : "aktif";
   const where: Prisma.EmployeeWhereInput = {
     ...(durum === "aktif" ? { active: true } : durum === "ayrilan" ? { active: false } : {}),
-    ...(q ? { OR: [{ firstName: { contains: q, mode: "insensitive" } }, { lastName: { contains: q, mode: "insensitive" } }, { code: { contains: q, mode: "insensitive" } }, { title: { contains: q, mode: "insensitive" } }, { mobile: { contains: q.replace(/\D/g, "") || q } }] } : {}),
+    ...(q ? { OR: [{ firstName: { contains: q } }, { lastName: { contains: q } }, { code: { contains: q } }, { title: { contains: q } }, { mobile: { contains: q.replace(/\D/g, "") || q } }] } : {}),
   };
   const money = can(u, "hr.salary");
   const year = trYear();

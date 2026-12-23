@@ -1,4 +1,4 @@
-// "SQL olarak indir": şifresiz standart PostgreSQL dökümü (lib/sqlDump.ts). Yalnız süper yönetici (tüm veri açık metin iner).
+// "SQL olarak indir": şifresiz standart döküm ([MYSQL] bu dalda MySQL / MariaDB; lib/sqlDump.ts). Yalnız süper yönetici (tüm veri açık metin iner).
 import { getUser } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { sqlDumpStream } from "@/lib/sqlDump";

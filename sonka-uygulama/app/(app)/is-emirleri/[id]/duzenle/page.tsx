@@ -32,7 +32,7 @@ export default async function IsEmriDuzenle({ params, searchParams }: { params: 
     where: {
       deletedAt: null, id: { not: c.id },
       OR: [
-        { name: { contains: mq, mode: "insensitive" } },
+        { name: { contains: mq } },
         ...(normPhone(mq) && digits.length >= 3 ? [{ phone: { contains: digits.replace(/^0/, "") } }] : []),
         ...(/^\d+$/.test(mq) ? [{ customerNo: Number(mq) }] : []),
       ],

@@ -50,10 +50,10 @@ export async function searchAll(u: CurrentUser, raw: string, take = 12) {
   const custWhere: Prisma.CustomerWhereInput = {
     deletedAt: null,
     OR: [
-      { name: { contains: q, mode: "insensitive" } },
+      { name: { contains: q } },
       ...(usePh ? [{ phone: { contains: ph } }, { phone2: { contains: ph } }] : []),
       ...(asNum ? [{ customerNo: asNum }] : []),
-      { addresses: { some: { OR: [{ district: { contains: q, mode: "insensitive" } }, { city: { contains: q, mode: "insensitive" } }] } } },
+      { addresses: { some: { OR: [{ district: { contains: q } }, { city: { contains: q } }] } } },
     ],
   };
   const [customers, workOrders] = await Promise.all([
@@ -64,7 +64,7 @@ export async function searchAll(u: CurrentUser, raw: string, take = 12) {
             ...(ownOnly ? { technicianId: u.id } : {}),
             OR: [
               ...(asNum ? [{ orderNo: asNum }] : []),
-              { customer: { name: { contains: q, mode: "insensitive" } } },
+              { customer: { name: { contains: q } } },
               ...(usePh ? [{ customer: { phone: { contains: ph } } }] : []),
             ],
           },

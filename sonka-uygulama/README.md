@@ -3,7 +3,17 @@
 Sonka teknik servis yazılımının çalışan kopyası. Kaynak belge: aynı depodaki `sonka-teknik-servis` eklentisi
 (ekran notları, 72 yetkilik rol tablosu, ekran haritası, arayüz kodu bulguları ve çıkarım veri modeli).
 
-Yığın: Next.js 15 (App Router, Server Actions) · TypeScript · Prisma 6 · PostgreSQL. Arayüz Türkçe.
+Yığın: Next.js 15 (App Router, Server Actions) · TypeScript · Prisma 6 · **MySQL 8 / MariaDB 10.6+ (bu dal)**. Arayüz Türkçe.
+
+> **Bu dal (`claude/mysql`) MySQL sürümüdür**: PostgreSQL olmayan paylaşımlı hosting (gcPanel / cPanel, phpMyAdmin) için.
+> Ana dal PostgreSQL'dir; demo (`demo-baslat.bat`) ve `sunucu/kur.sh` yalnız ana dalda çalışır. Bu dalda farklı olanlar:
+> - Türkçe harf düzeni `utf8mb4_turkish_ci`: aramada büyük / küçük harf ve İ/ı, I/i Türkçe kuralla eşleşir, listeler Türkçe abece sırasıyla dizilir.
+> - **Doğrudan bağlantı:** ayrı `sonka_ozel` kullanıcısı ve `ozel` şeması yok (paylaşımlı hostingte uygulama kullanıcı açamaz).
+>   Veritabanına hosting panelindeki **phpMyAdmin**'den bakılır; kendi tablo / view'larınızın adını `ozel_` ile başlatın.
+> - **Sorgu ekranı** kapalı (gizli sütunları koruyan sütun izinli okuma kullanıcısı açılamıyor); tablolar listesi çalışır.
+> - **SQL olarak indir** MySQL dökümü verir (phpMyAdmin → İçe aktar ile yüklenir). Yedek (`.sonkayedek`) ve geri yükleme aynı çalışır.
+> - PostgreSQL sürümünden alınmış `.sonkayedek` bu sürüme yüklenmez (sütun türleri farklı); taşımak için veri aktarımı ayrıca yapılır.
+> - Bir güncelleme adımı yarıda hata verirse MySQL o adımın yapılan kısmını geri alamaz: güncellemeden önce yedek alın.
 
 ## Demo olarak açma (PostgreSQL kurmadan)
 
@@ -122,6 +132,8 @@ Ayarlar → Veri görüntüleyici: tablolar ve kayıtlar yalnız okuma; arama, s
 anahtarlar, entegratör ve santral yapılandırmaları gösterilmez. Her açılış ve her sorgu İşlem geçmişine "Görüntüledi" olarak yazılır.
 Aynı sayfada canlıda kullanılan veritabanı hizmetinin (Supabase, Neon) web paneli adresi girilirse Ayarlar'da bir bağlantı çıkar.
 
+**[MySQL dalı] Sorgu ekranı bu sürümde kapalıdır**; aşağıdaki adımlar PostgreSQL (ana dal) içindir. MySQL'de doğrudan sorgu için phpMyAdmin kullanılır.
+
 **Sorgu ekranı** ayrı, yalnız okuma yetkili bir veritabanı kullanıcısıyla çalışır; bu kullanıcının gizli sütunlarda okuma izni
 hiç yoktur, her sorgu salt okunur işlemde, 10 saniye ve 500 satır sınırıyla ve kendi bağlantısıyla çalışır. Kurulum:
 
@@ -133,6 +145,10 @@ hiç yoktur, her sorgu salt okunur işlemde, 10 saniye ve 500 satır sınırıyl
    kullanıcıysa, rol açabiliyorsa ya da başka rollere üyeyse ekran açılmaz.
 
 ## Doğrudan bağlantı (pgAdmin, DBeaver)
+
+**[MySQL dalı]** Bu bölüm PostgreSQL (ana dal) içindir. MySQL sürümünde kutu yalnız sunucu, port ve veritabanı adını gösterir;
+kullanıcı ve şifre hosting panelinde açtığınız MySQL kullanıcısıdır, bağlantı phpMyAdmin ya da (hosting izin veriyorsa) uzak MySQL
+ile yapılır. `sonka_ozel` kullanıcısı ve `ozel` şeması bu sürümde yoktur.
 
 Ayarlar → Veritabanı ve yedek → "Doğrudan bağlantı" kutusu sunucu, port, veritabanı, kullanıcı ve şifreyi gösterir (yalnız süper yönetici).
 Bu kullanıcı (`sonka_ozel`, `.env`'de `VERITABANI_OZEL_KULLANICI` ile değişir) uygulamanın kendi kullanıcısı değildir:
@@ -157,6 +173,8 @@ Bu kullanıcı (`sonka_ozel`, `.env`'de `VERITABANI_OZEL_KULLANICI` ile değişi
 
 ## Kendi sunucunuza kurulum (Türkiye'de sanal sunucu)
 
+**[MySQL dalı]** `sunucu/kur.sh` PostgreSQL kurar; yalnız ana dalla kullanılır.
+
 Önerilen sunucu: 2 işlemci, 4 GB RAM, en az 40 GB SSD, **Ubuntu 24.04** (ya da 22.04), Türkiye lokasyonlu, root erişimi.
 
 1. Alan adının DNS ayarında bir **A kaydı** açın: `sonka.firmaniz.com` → sunucunun IP adresi.
@@ -177,18 +195,29 @@ Bu kullanıcı (`sonka_ozel`, `.env`'de `VERITABANI_OZEL_KULLANICI` ile değişi
 5. **Güncelleme:** `bash /opt/sonka/kaynak/sonka-uygulama/sunucu/guncelle.sh` (önce veritabanı kopyası alır; derleme sırasında
    birkaç dakika kapalıdır). Betiği tekrar çalıştırmak da güvenlidir; DNS sonradan hazır olursa SSL'i o zaman alır.
 
-## cPanel'e yükleme (kısa)
+## gcPanel / cPanel'e yükleme (MySQL)
 
-Hosting paketinde **Setup Node.js App** ve **PostgreSQL** veritabanı olmalı (MySQL yetmez). Node.js 20 ya da 22 seçin.
+Hosting paketinde **Setup Node.js App** (Node.js 20 ya da 22) ve **MySQL / MariaDB** veritabanı olmalı. 2 GB RAM yeter: derleme
+sunucuda değil, bilgisayarda yapılır.
 
-1. Kendi bilgisayarınızda: `npm install`, sonra `npm run paket` → `paket/sonka-paket.zip` çıkar (derleme bilgisayarda yapılır, sunucuda bellek gerekmez).
-2. cPanel → PostgreSQL Databases: veritabanı ve kullanıcı açın, kullanıcıyı tüm yetkilerle veritabanına ekleyin.
-3. cPanel → Setup Node.js App → Create: Application mode `Production`, Application root `sonka` (public_html dışında), Application URL alan adınız, Startup file `app.js`. "Run NPM Install"a gerek yok; her şey pakette.
-4. File Manager → `sonka` klasörüne zip'i yükleyip Extract. `.env.example`'ı `.env` adıyla kopyalayıp doldurun:
-   `DATABASE_URL="postgresql://kullanici:sifre@localhost:5432/veritabani?schema=public"` (şifrede @ : / # gibi işaret varsa % kodlu yazın), `AUTH_SECRET`, `DATA_KEY` (ikisi de 32+ karakter rastgele), `APP_URL="https://alanadiniz"`, ilk giriş için `SEED_ADMIN_EMAIL` ve en az 10 karakterlik `SEED_ADMIN_PASSWORD`.
-5. Setup Node.js App → **Run JS script** → `kurulum` (ya da Terminal'de sayfanın üstündeki `source …` komutundan sonra `npm run kurulum`). Tabloları kurar, ilk yöneticiyi açar. Sonra **Restart**.
-6. SSL: cPanel → SSL/TLS Status → AutoSSL. Otomatik yedek kendiliğinden açıktır (zamanlayıcı cron satırı yeterli). pgAdmin ile dışarıdan bağlanılacaksa yukarıdaki "Dış bağlantı güvenliği" adımı.
-7. **Güncelleme:** yeni paketteki `uygulama` klasörünü ve `app.js`'i eskisinin yerine koyun (`.env` ve `dosyalar` klasörü kalsın), `kurulum`u tekrar çalıştırın, Restart. Yüklenen fotoğraf ve belgeler `sonka/dosyalar` altında durur.
+1. Kendi bilgisayarınızda (bu dal): `npm install`, sonra `npm run paket` → `paket/sonka-paket.zip` çıkar.
+2. gcPanel → **MySQL Veritabanları**: bir veritabanı ve kullanıcı açın, kullanıcıyı **tüm yetkilerle** veritabanına ekleyin.
+   Harf düzeni (collation) `utf8mb4_turkish_ci` olsun; panel sormazsa phpMyAdmin → veritabanı → İşlemler → Harf düzeni'nden seçin
+   (tablolar zaten bu düzenle kurulur).
+3. **Setup Node.js App** → Create: Application mode `Production`, Application root `sonka` (public_html dışında), Application URL
+   alan adınız, Startup file `app.js`. "Run NPM Install"a gerek yok; her şey pakette.
+4. Dosya Yöneticisi → `sonka` klasörüne zip'i yükleyip çıkarın. `.env.example`'ı `.env` adıyla kopyalayıp doldurun:
+   `DATABASE_URL="mysql://kullanici:sifre@localhost:3306/veritabani"` (şifrede @ : / # gibi işaret varsa % kodlu yazın), `AUTH_SECRET`,
+   `DATA_KEY` (ikisi de 32+ karakter rastgele), `APP_URL="https://alanadiniz"`, ilk giriş için `SEED_ADMIN_EMAIL` ve en az 10 karakterlik `SEED_ADMIN_PASSWORD`.
+5. Setup Node.js App → **Run JS script** → `kurulum` (ya da Terminal / SSH'de sayfanın üstündeki `source …` komutundan sonra
+   `npm run kurulum`). Tabloları kurar, ilk yöneticiyi açar. Sonra **Restart**. Script çalıştırma da SSH de yoksa: phpMyAdmin →
+   İçe aktar → `uygulama/sql/0001_baslangic.sql`, sonra uygulama ilk açılışta başlangıç verisini kendisi eklemez; bu durumda
+   hosting desteğinden bir kez `node uygulama/kurulum.cjs` çalıştırmasını isteyin.
+6. SSL: panel → SSL/TLS → AutoSSL (Let's Encrypt). Cron Jobs'a zamanlayıcı satırını ekleyin (yukarıdaki Zamanlanmış görevler);
+   gece yedeği de bununla alınır. Yedek klasörü (`BACKUP_DIR`) ve yüklenen dosyalar (`UPLOAD_DIR`) public_html dışında olsun.
+7. **PDF:** paylaşımlı hostingte Chrome genelde çalışmaz; PDF yerine aynı tasarımla "Yazdır / PDF kaydet" sayfası açılır.
+8. **Güncelleme:** önce yedek alın. Yeni paketteki `uygulama` klasörünü ve `app.js`'i eskisinin yerine koyun (`.env` ve `dosyalar`
+   klasörü kalsın), `kurulum`u tekrar çalıştırın, Restart.
 
 Geliştirirken şema (`prisma/schema.prisma`) değişirse `npm run db:adim -- kisa-ad` sunucu için SQL adımını yazar; `npm run paket` adım eksikse durur.
 

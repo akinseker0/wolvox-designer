@@ -13,6 +13,11 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const kok = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+// [MYSQL] Demo gömülü PostgreSQL ile açılır; bu dal MySQL sürümü olduğu için demo burada çalışmaz (ana dalı kullanın).
+if (/provider\s*=\s*"mysql"/.test(readFileSync(path.join(kok, "prisma", "schema.prisma"), "utf8"))) {
+  console.error("Bu kopya MySQL sürümü (claude/mysql dalı). Demo yalnız ana dalda (PostgreSQL) açılır.");
+  process.exit(1);
+}
 const demo = path.join(kok, ".demo");
 const veriKlasoru = path.join(demo, "veritabani");
 const kayit = path.join(demo, "demo.log");

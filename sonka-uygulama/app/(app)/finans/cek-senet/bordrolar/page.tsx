@@ -12,7 +12,7 @@ export default async function Bordrolar({ searchParams }: { searchParams: Promis
   const q = (sp.q ?? "").trim();
   const tur = sp.tur && sp.tur in BORDRO_KIND ? sp.tur : "";
   const rows = await db.chequeBordro.findMany({
-    where: { ...(tur ? { kind: tur } : {}), ...(q ? { OR: [{ bordroNo: { contains: q, mode: "insensitive" } }, { customer: { name: { contains: q, mode: "insensitive" } } }, { note: { contains: q, mode: "insensitive" } }] } : {}) },
+    where: { ...(tur ? { kind: tur } : {}), ...(q ? { OR: [{ bordroNo: { contains: q } }, { customer: { name: { contains: q } } }, { note: { contains: q } }] } : {}) },
     orderBy: [{ date: "desc" }, { createdAt: "desc" }], take: 500,
     include: { customer: { select: { id: true, name: true } }, cheques: { select: { amount: true } }, movements: { select: { chequeId: true, cheque: { select: { amount: true } } } } },
   });

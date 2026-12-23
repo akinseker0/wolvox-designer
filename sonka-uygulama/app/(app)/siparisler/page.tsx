@@ -24,7 +24,7 @@ export default async function Siparisler({ searchParams }: { searchParams: Promi
     : view === "tamam" ? { status: "TAMAMLANDI" }
     : view === "iptal" ? { status: "IPTAL" }
     : {};
-  const where: Prisma.SalesOrderWhereInput = { AND: [viewWhere, term ? { OR: [{ docNo: { contains: term, mode: "insensitive" } }, { customer: { name: { contains: term, mode: "insensitive" } } }, { lines: { some: { name: { contains: term, mode: "insensitive" } } } }] } : {}] };
+  const where: Prisma.SalesOrderWhereInput = { AND: [viewWhere, term ? { OR: [{ docNo: { contains: term } }, { customer: { name: { contains: term } } }, { lines: { some: { name: { contains: term } } } }] } : {}] };
   const os = await db.salesOrder.findMany({ where, include: orderInclude, orderBy: [{ date: "desc" }, { docNo: "desc" }], take: 300 });
   const sum = os.reduce((a, o) => a + orderTotalTl(o), 0);
   const href = (g: string) => `/siparisler?${new URLSearchParams({ g, ...(term ? { q: term } : {}) })}`;

@@ -41,12 +41,12 @@ export function maintWhere(f: MaintFilter): Prisma.MaintenanceReminderWhereInput
   if (f.plan === "YOK") and.push({ customer: { tasks: { none: { status: "OPEN", source: "MAINTENANCE" } } } });
   if (q) and.push({
     OR: [
-      { note: { contains: q, mode: "insensitive" } },
-      { customer: { name: { contains: q, mode: "insensitive" } } },
+      { note: { contains: q } },
+      { customer: { name: { contains: q } } },
       ...(digits.length >= 3 ? [{ customer: { phone: { contains: digits } } }] : []),
       ...(/^\d+$/.test(q) ? [{ customer: { customerNo: Number(q) } }] : []),
-      { address: { district: { contains: q, mode: "insensitive" } } },
-      { callNotes: { some: { note: { contains: q, mode: "insensitive" } } } },
+      { address: { district: { contains: q } } },
+      { callNotes: { some: { note: { contains: q } } } },
     ],
   });
   return { AND: and };
@@ -67,11 +67,11 @@ export const maintInclude = {
 export async function maintWhereExact(f: MaintFilter): Promise<Prisma.MaintenanceReminderWhereInput> {
   const and: Prisma.MaintenanceReminderWhereInput[] = [maintWhere({ ...f, not: f.not === "NONE" ? "NONE" : undefined, plan: undefined })];
   if (f.not && f.not !== "NONE" && f.not in MAINT_RESULT) {
-    const rows = await db.$queryRaw<{ id: string }[]>`SELECT x."reminderId" AS id FROM (SELECT DISTINCT ON ("reminderId") "reminderId", "result"::text AS r FROM "MaintenanceCallNote" ORDER BY "reminderId", "createdAt" DESC) x WHERE x.r = ${f.not}`;
+    const rows = await db.$queryRaw<{ id: string }[]>`SELECT x.\`reminderId\` AS id FROM (SELECT \`reminderId\`, \`result\` AS r, ROW_NUMBER() OVER (PARTITION BY \`reminderId\` ORDER BY \`createdAt\` DESC) AS rn FROM \`MaintenanceCallNote\`) x WHERE x.rn = 1 AND x.r = ${f.not}`;
     and.push({ id: { in: rows.map((r) => r.id) } });
   }
   if (f.plan === "VAR" || f.plan === "YOK") {
-    const rows = await db.$queryRaw<{ id: string }[]>`SELECT DISTINCT "maintenanceReminderId" AS id FROM "Task" WHERE "status"::text = 'OPEN' AND "maintenanceReminderId" IS NOT NULL`;
+    const rows = await db.$queryRaw<{ id: string }[]>`SELECT DISTINCT \`maintenanceReminderId\` AS id FROM \`Task\` WHERE \`status\` = 'OPEN' AND \`maintenanceReminderId\` IS NOT NULL`;
     const ids = rows.map((r) => r.id);
     and.push(f.plan === "VAR" ? { id: { in: ids } } : { id: { notIn: ids } });
   }

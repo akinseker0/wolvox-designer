@@ -19,7 +19,7 @@ export default async function Gelen({ searchParams }: { searchParams: Promise<Re
   const term = (sp.q ?? "").trim();
   const [rows, tc] = await Promise.all([
     db.invoice.findMany({
-      where: { direction: "GELEN", docType: null, OR: [{ issuedAt: { gte: new Date(`${bas}T00:00:00+03:00`), lt: addDays(new Date(`${bit}T00:00:00+03:00`), 1) } }, { issuedAt: null, createdAt: { gte: new Date(`${bas}T00:00:00+03:00`), lt: addDays(new Date(`${bit}T00:00:00+03:00`), 1) } }], ...(term ? { AND: [{ OR: [{ buyerName: { contains: term, mode: "insensitive" } }, { invoiceNo: { contains: term } }, { buyerTaxNo: { contains: term } }] }] } : {}) },
+      where: { direction: "GELEN", docType: null, OR: [{ issuedAt: { gte: new Date(`${bas}T00:00:00+03:00`), lt: addDays(new Date(`${bit}T00:00:00+03:00`), 1) } }, { issuedAt: null, createdAt: { gte: new Date(`${bas}T00:00:00+03:00`), lt: addDays(new Date(`${bit}T00:00:00+03:00`), 1) } }], ...(term ? { AND: [{ OR: [{ buyerName: { contains: term } }, { invoiceNo: { contains: term } }, { buyerTaxNo: { contains: term } }] }] } : {}) },
       orderBy: [{ issuedAt: "desc" }, { createdAt: "desc" }],
     }),
     einvState(),

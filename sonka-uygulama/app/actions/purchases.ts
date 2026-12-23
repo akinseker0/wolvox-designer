@@ -31,7 +31,7 @@ export async function savePurchase(fd: FormData) {
     const head = await readInvHeader(fd, lines, { counterTypes: [{ ALIS: "ALIS_FATURASI", ALIS_IADE: "ALIS_IADE", MASRAF: "MASRAF_FATURASI" }[docType]] });
     const expenseCategory = docType === "MASRAF" ? optStr(fd, "expenseCategory")?.slice(0, 60) ?? null : null;
     // [MÜŞTERİ 12a.2] Gider kalemi tanımlı bir gider kategorisinin adıysa kategoriye bağlanır (gelir / gider raporunda o kategoride görünür)
-    const ledgerCategoryId = expenseCategory ? (await db.ledgerCategory.findFirst({ where: { kind: "EXPENSE", name: { equals: expenseCategory, mode: "insensitive" } }, select: { id: true } }))?.id ?? null : null;
+    const ledgerCategoryId = expenseCategory ? (await db.ledgerCategory.findFirst({ where: { kind: "EXPENSE", name: { equals: expenseCategory } }, select: { id: true } }))?.id ?? null : null;
     const customerId = str(fd, "customerId");
     const c = customerId ? await db.customer.findFirst({ where: { id: customerId, deletedAt: null }, include: { addresses: { where: { isPrimary: true }, take: 1 } } }) : null;
     if (!c) throw new UserError("Cari seçin");

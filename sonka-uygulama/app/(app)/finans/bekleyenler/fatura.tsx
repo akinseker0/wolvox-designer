@@ -10,6 +10,7 @@ import { EVENT } from "@/lib/wo";
 import { setSaleInvoiceFlag } from "@/app/actions/invoices";
 import { TurkcellWarn } from "@/app/(app)/fatura/nav";
 import type { CurrentUser } from "@/lib/auth";
+import { jl } from "@/lib/jsonList";
 
 /** Bekleyenler > Faturası kesilmeyenler: biten işler ve müşterili mağaza satışları, fatura kesilene kadar burada durur. */
 export async function FaturaBekleyenler({ me, q }: { me: CurrentUser; q?: string }) {
@@ -18,12 +19,12 @@ export async function FaturaBekleyenler({ me, q }: { me: CurrentUser; q?: string
   const [tc, wos, sales, drafts] = await Promise.all([
     turkcell(),
     db.workOrder.findMany({
-      where: { invoiceStatus: "PENDING", status: { not: "CANCELLED" }, ...(term ? { OR: [...(num ? [{ orderNo: num }] : []), { customer: { name: { contains: term, mode: "insensitive" as const } } }, { service: { name: { contains: term, mode: "insensitive" as const } } }] } : {}) },
+      where: { invoiceStatus: "PENDING", status: { not: "CANCELLED" }, ...(term ? { OR: [...(num ? [{ orderNo: num }] : []), { customer: { name: { contains: term } } }, { service: { name: { contains: term } } }] } : {}) },
       include: { customer: { select: { id: true, name: true } }, service: { select: { name: true } }, history: { where: { type: EVENT.INVOICE }, orderBy: { createdAt: "desc" }, take: 1, include: { user: { select: { name: true } } } } },
       orderBy: { orderNo: "desc" },
     }),
     db.sale.findMany({
-      where: { invoiceStatus: "PENDING", cancelledAt: null, ...(term ? { OR: [...(num ? [{ saleNo: num }] : []), { customer: { name: { contains: term, mode: "insensitive" as const } } }] } : {}) },
+      where: { invoiceStatus: "PENDING", cancelledAt: null, ...(term ? { OR: [...(num ? [{ saleNo: num }] : []), { customer: { name: { contains: term } } }] } : {}) },
       include: { customer: { select: { id: true, name: true } }, lines: { include: { product: { select: { name: true } } } } },
       orderBy: { saleNo: "desc" },
     }),
@@ -34,7 +35,7 @@ export async function FaturaBekleyenler({ me, q }: { me: CurrentUser; q?: string
     orderBy: { createdAt: "desc" }, select: { entityId: true, user: { select: { name: true } } },
   }) : [];
   const saleMarker = (id: string) => saleMarks.find((m) => m.entityId === id)?.user?.name ?? "—";
-  const draftFor = (ref: string) => drafts.find((d) => (ref.startsWith("WO:") ? d.workOrderIds.includes(ref.slice(3)) : asLines(d.lines).some((l) => l.source === ref)))?.id;
+  const draftFor = (ref: string) => drafts.find((d) => (ref.startsWith("WO:") ? jl(d.workOrderIds).includes(ref.slice(3)) : asLines(d.lines).some((l) => l.source === ref)))?.id;
   const total = wos.reduce((a, w) => a + n(w.totalAmount), 0) + sales.reduce((a, s) => a + n(s.total), 0);
   const canDraft = can(me, "invoice.draft", "invoice.issue"), canMark = can(me, "invoice.mark", "invoice.manual", "invoice.issue");
   return (

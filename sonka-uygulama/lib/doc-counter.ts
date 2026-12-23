@@ -103,19 +103,29 @@ export async function takeDocNo(tx: Client, docType: DocType, opts: { counterId?
   if (!c) return null;
   const y = thisYear();
   for (let i = 0; i < 1000; i++) {
-    const rows = await tx.$queryRaw<{ n: number; yearly: boolean; prefix: string; suffix: string; digits: number }[]>`
-      UPDATE "DocCounter"
-         SET "next" = CASE WHEN "yearly" AND "year" IS DISTINCT FROM ${y} THEN 2 ELSE "next" + 1 END,
-             "year" = CASE WHEN "yearly" THEN ${y} ELSE "year" END,
-             "updatedAt" = now()
-       WHERE "id" = ${c.id}
-   RETURNING "next" - 1 AS n, "yearly", "prefix", "suffix", "digits"`;
-    const r = rows[0];
+    // [MYSQL] RETURNING yok: önce artır (satır işlem sonuna kadar kilitli kalır), sonra aynı işlemde oku
+    const r = await inTx(tx, async (t) => {
+      const ok = await t.$executeRaw`
+        UPDATE \`DocCounter\`
+           SET \`next\` = CASE WHEN \`yearly\` AND NOT (\`year\` <=> ${y}) THEN 2 ELSE \`next\` + 1 END,
+               \`year\` = CASE WHEN \`yearly\` THEN ${y} ELSE \`year\` END,
+               \`updatedAt\` = NOW(3)
+         WHERE \`id\` = ${c.id}`;
+      if (!ok) return null;
+      const rows = await t.$queryRaw<{ n: bigint | number; yearly: number | boolean; prefix: string; suffix: string; digits: number }[]>`
+        SELECT \`next\` - 1 AS n, \`yearly\`, \`prefix\`, \`suffix\`, \`digits\` FROM \`DocCounter\` WHERE \`id\` = ${c.id}`;
+      return rows[0] ? { ...rows[0], yearly: !!rows[0].yearly, digits: Number(rows[0].digits) } : null;
+    });
     if (!r) return null;
     const no = formatDocNo(r, Number(r.n), y);
     if (!opts.taken || !(await opts.taken(no))) return no;
   }
   throw new Error("Belge numarası alınamadı: sayacın sonraki 1000 numarası kullanılmış");
+}
+
+/** [MYSQL] Artırma ile okuma aynı işlemde olsun: işlem içindeyse onu, değilse yeni bir işlem kullanır. */
+function inTx<T>(c: Client, fn: (t: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+  return "$transaction" in c ? (c as PrismaClient).$transaction(fn) : fn(c as Prisma.TransactionClient);
 }
 
 /** Cari hareket numarası (CH...). Elle yazılmış numara varsa o kullanılır. */

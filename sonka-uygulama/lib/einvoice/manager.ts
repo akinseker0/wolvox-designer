@@ -16,6 +16,7 @@ import { buildOut, splitAddress } from "./build";
 import { designXslt } from "./xsltData";
 import { invoiceLookFull } from "@/lib/bank";
 import { EInvoiceError, safeMsg, type EInvoiceProvider, type EinvKind, type Http, type OutInvoice, type Party, type ProviderKey } from "./types";
+import { jl } from "@/lib/jsonList";
 
 export type EinvMode = "KAPALI" | "PASIF" | "AKTIF";
 export const EINV_KEY = "EFATURA";
@@ -194,7 +195,7 @@ async function sent(inv: Invoice, invoiceNo: string | null, gibStatus: string | 
     // Entegratör numarayı gönderimde verdiyse (BirFatura) bağlı iş ve satışlardaki fatura no da güncellenir.
     if (invoiceNo && invoiceNo !== inv.invoiceNo && inv.type !== "IADE") {
       const was = inv.invoiceNo ?? inv.docNo;
-      if (inv.workOrderIds.length) await tx.workOrder.updateMany({ where: { id: { in: inv.workOrderIds }, externalInvoiceNo: was }, data: { externalInvoiceNo: invoiceNo } });
+      if (jl(inv.workOrderIds).length) await tx.workOrder.updateMany({ where: { id: { in: jl(inv.workOrderIds) }, externalInvoiceNo: was }, data: { externalInvoiceNo: invoiceNo } });
       const saleIds = [...new Set(asLines(inv.lines).map((l) => l.source).filter((x): x is string => !!x && x.startsWith("SALE:")).map((x) => x.slice(5)))];
       if (saleIds.length) await tx.sale.updateMany({ where: { id: { in: saleIds }, externalInvoiceNo: was }, data: { externalInvoiceNo: invoiceNo } });
     }

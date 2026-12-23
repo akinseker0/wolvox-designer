@@ -24,7 +24,7 @@ export default async function Urunler({ searchParams }: { searchParams: Promise<
     deletedAt: null,
     ...(sp.grup ? { OR: [{ categoryId: sp.grup }, { category: { parentId: sp.grup } }] } : {}),
     ...(sp.tur && PRODUCT_KIND[sp.tur] ? { kind: sp.tur } : {}),
-    ...(q ? { AND: [{ OR: [{ name: { contains: q, mode: "insensitive" } }, { code: { contains: q, mode: "insensitive" } }, { barcode: { contains: q } }, { model: { contains: q, mode: "insensitive" } }] }] } : {}),
+    ...(q ? { AND: [{ OR: [{ name: { contains: q } }, { code: { contains: q } }, { barcode: { contains: q } }, { model: { contains: q } }] }] } : {}),
   };
   const page = Math.max(1, Math.floor(Number(sp.sayfa)) || 1);
   const [rate, cats, total, products, firmaSums, found] = await Promise.all([

@@ -12,12 +12,12 @@ export type Cost = { qty: number; amount: number; avg: number | null };
 /** Ürün başına ağırlıklı ortalama maliyet; until verilirse o güne kadarki hareketler (belge tarihi, yoksa kayıt anı). */
 export async function averageCosts(db: Client, o: { productIds?: string[]; until?: Date | null } = {}) {
   const rows = await db.$queryRaw<{ productId: string; qty: Prisma.Decimal; amount: Prisma.Decimal }[]>`
-    SELECT "productId", sum("quantity") AS qty, sum("quantity" * "unitCost") AS amount
-    FROM "StockMovement"
-    WHERE "unitCost" IS NOT NULL AND "kind" <> 'TRANSFER' AND "owner" = 'FIRMA'
-      ${o.productIds ? Prisma.sql`AND "productId" IN (${Prisma.join(o.productIds.length ? o.productIds : [""])})` : Prisma.empty}
-      ${o.until ? Prisma.sql`AND coalesce("date", "createdAt") <= ${o.until}` : Prisma.empty}
-    GROUP BY "productId"`;
+    SELECT \`productId\`, sum(\`quantity\`) AS qty, sum(\`quantity\` * \`unitCost\`) AS amount
+    FROM \`StockMovement\`
+    WHERE \`unitCost\` IS NOT NULL AND \`kind\` <> 'TRANSFER' AND \`owner\` = 'FIRMA'
+      ${o.productIds ? Prisma.sql`AND \`productId\` IN (${Prisma.join(o.productIds.length ? o.productIds : [""])})` : Prisma.empty}
+      ${o.until ? Prisma.sql`AND coalesce(\`date\`, \`createdAt\`) <= ${o.until}` : Prisma.empty}
+    GROUP BY \`productId\``;
   const out = new Map<string, Cost>();
   for (const r of rows) {
     const qty = Number(r.qty), amount = Math.round(Number(r.amount) * 100) / 100;

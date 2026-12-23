@@ -1,4 +1,5 @@
 import { db } from "./db";
+import {  } from "@/lib/jsonList";
 
 /**
  * [MÜŞTERİ 2026-12-18] Giriş hesabı (User) ile personel kartı (Employee) ayrı kayıt; teknisyen girişi açılınca
@@ -25,11 +26,11 @@ export async function kullaniciPersonelKarti(userId: string): Promise<KartSonucu
   // [DENETİM 2026-12-18] Yalnız ada bakmak aynı adlı iki kişiyi karıştırabilirdi; ad ile birlikte e-posta ya da cep telefonu da
   // tutmalı. İkisi de yoksa ya da tutmuyorsa yeni kart açılır (gerekirse personel ekranında elle birleştirilir).
   const tel = (u.phone ?? "").replace(/\D/g, "");
-  const iletisim: { email?: { equals: string; mode: "insensitive" }; mobile?: { contains: string } }[] = [];
-  if (u.email) iletisim.push({ email: { equals: u.email, mode: "insensitive" } });
+  const iletisim: { email?: { equals: string }; mobile?: { contains: string } }[] = [];
+  if (u.email) iletisim.push({ email: { equals: u.email } });
   if (tel.length >= 10) iletisim.push({ mobile: { contains: tel.slice(-10) } });
   const ayniAd = !iletisim.length ? [] : await db.employee.findMany({
-    where: { userId: null, firstName: { equals: firstName, mode: "insensitive" }, lastName: { equals: lastName, mode: "insensitive" }, OR: iletisim },
+    where: { userId: null, firstName: { equals: firstName }, lastName: { equals: lastName }, OR: iletisim },
     select: { id: true },
     take: 2,
   });

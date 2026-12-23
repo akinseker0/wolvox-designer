@@ -32,7 +32,7 @@ function where(f: CariMoveFilter): Prisma.AccountMovementWhereInput {
   if (f.yon === "borc") and.push({ debit: { gt: 0 } });
   if (f.yon === "alacak") and.push({ credit: { gt: 0 } });
   const belge = f.belge?.trim();
-  if (belge) and.push({ docNo: { contains: belge, mode: "insensitive" } });
+  if (belge) and.push({ docNo: { contains: belge } });
   // cari süzgeçleri müşteri listesiyle aynı (ad / telefon / no, grup, özel kod)
   const cw = customerWhere({ q: f.q ?? undefined, mgrup: f.mgrup ?? undefined, ok1: f.ok1 ?? undefined, ok2: f.ok2 ?? undefined, ok3: f.ok3 ?? undefined });
   const typeW: Prisma.CustomerWhereInput = f.tur === "musteri" ? { isCustomer: true } : f.tur === "tedarikci" ? { isSupplier: true } : f.tur === "personel" ? { isEmployee: true } : {};

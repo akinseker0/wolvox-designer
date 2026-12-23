@@ -32,8 +32,8 @@ export default async function CekSenet({ searchParams }: { searchParams: Promise
     ...(sp.banka ? { bankAccountId: sp.banka } : {}),
     ...(sp.teminat === "1" ? { isCollateral: true } : sp.teminat === "0" ? { isCollateral: false } : {}),
     ...(q ? { OR: [
-      { serialNo: { contains: q, mode: "insensitive" } }, { portfolioNo: { contains: q, mode: "insensitive" } }, { debtorName: { contains: q, mode: "insensitive" } },
-      { drawerBank: { contains: q, mode: "insensitive" } }, { customer: { name: { contains: q, mode: "insensitive" } } }, { endorsee: { name: { contains: q, mode: "insensitive" } } },
+      { serialNo: { contains: q } }, { portfolioNo: { contains: q } }, { debtorName: { contains: q } },
+      { drawerBank: { contains: q } }, { customer: { name: { contains: q } } }, { endorsee: { name: { contains: q } } },
     ] } : {}),
   };
   const today = dayStart();

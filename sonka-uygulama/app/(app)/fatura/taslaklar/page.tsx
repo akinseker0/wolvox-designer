@@ -7,13 +7,14 @@ import { money } from "@/lib/format";
 import { asLines, totalsOf } from "@/lib/invoice";
 import { deleteInvoiceDraft } from "@/app/actions/invoices";
 import { FaturaNav } from "../nav";
+import { jl } from "@/lib/jsonList";
 
 export default async function Taslaklar() {
   const me = await requirePerm("invoice.draft", "invoice.issue");
   const rows = await db.invoice.findMany({ where: { status: "DRAFT", docType: null }, orderBy: { updatedAt: "desc" } });
   const [users, wos, sales] = await Promise.all([
     db.user.findMany({ where: { id: { in: rows.map((r) => r.createdById).filter((x): x is string => !!x) } }, select: { id: true, name: true } }),
-    db.workOrder.findMany({ where: { id: { in: rows.flatMap((r) => r.workOrderIds) } }, select: { id: true, orderNo: true } }),
+    db.workOrder.findMany({ where: { id: { in: rows.flatMap((r) => jl(r.workOrderIds)) } }, select: { id: true, orderNo: true } }),
     db.sale.findMany({ where: { id: { in: rows.flatMap((r) => asLines(r.lines).map((l) => l.source ?? "").filter((s) => s.startsWith("SALE:")).map((s) => s.slice(5))) } }, select: { id: true, saleNo: true } }),
   ]);
   return (
@@ -24,7 +25,7 @@ export default async function Taslaklar() {
         {!rows.length ? <Empty>Taslak yok.</Empty> : (
           <Table head={["Alıcı", "Bağlı kayıt", "Tutar", "Hazırlayan", "Son değişiklik", ""]}>
             {rows.map((r) => {
-              const refs = [...r.workOrderIds.map((id) => wos.find((w) => w.id === id)).filter(Boolean).map((w) => <Link key={w!.id} href={`/is-emirleri/${w!.id}`}>Servis #{w!.orderNo}</Link>),
+              const refs = [...jl(r.workOrderIds).map((id) => wos.find((w) => w.id === id)).filter(Boolean).map((w) => <Link key={w!.id} href={`/is-emirleri/${w!.id}`}>Servis #{w!.orderNo}</Link>),
                 ...[...new Set(asLines(r.lines).map((l) => l.source ?? ""))].filter((s) => s.startsWith("SALE:")).map((s) => sales.find((x) => x.id === s.slice(5))).filter(Boolean).map((s) => <Link key={s!.id} href={`/satis/${s!.id}`}>Satış #{s!.saleNo}</Link>)];
               return (
                 <tr key={r.id}>

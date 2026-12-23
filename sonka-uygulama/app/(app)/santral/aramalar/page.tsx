@@ -21,7 +21,7 @@ export default async function Aramalar({ searchParams }: { searchParams: Promise
     ...(sp.durum === "ANSWERED" ? { answered: true } : sp.durum === "MISSED" ? { answered: false } : sp.durum === "REC" ? { recordingUrl: { not: null } } : sp.durum === "KNOWN" ? { customerId: { not: null } } : sp.durum === "UNKNOWN" ? { customerId: null } : {}),
     ...(sp.personel ? { answeredByUserId: sp.personel } : {}),
     ...(sp.hat ? { line: sp.hat } : {}),
-    ...(sp.q ? { OR: [{ fromNumber: { contains: sp.q.replace(/\D/g, "") || sp.q } }, { toNumber: { contains: sp.q.replace(/\D/g, "") || sp.q } }, { customer: { name: { contains: sp.q, mode: "insensitive" } } }] } : {}),
+    ...(sp.q ? { OR: [{ fromNumber: { contains: sp.q.replace(/\D/g, "") || sp.q } }, { toNumber: { contains: sp.q.replace(/\D/g, "") || sp.q } }, { customer: { name: { contains: sp.q } } }] } : {}),
   };
   const [rows, users, lines] = await Promise.all([
     db.call.findMany({ where, orderBy: { startedAt: "desc" }, take: 500, include: { customer: { select: { id: true, name: true } } } }),

@@ -10,7 +10,7 @@ import { PageHead, Card, Table } from "@/components/ui";
 import { RestoreBox } from "./restore-box";
 import { Submit, PasswordInput } from "@/components/client";
 import { runBackupNow, saveBackupOffsite, saveBackupSchedule, setupDbUser, testBackupOffsite } from "@/app/actions/backup";
-import { dbUserInfo, OZEL_SCHEMA } from "@/lib/dbUser";
+import { dbUserInfo } from "@/lib/dbUser";
 import { CopyButton } from "@/components/client";
 import { nbsp } from "@/lib/format";
 
@@ -48,23 +48,18 @@ export default async function Yedekleme() {
       ) : null}
 
       {viewer && conn ? (
-        <Card title="Doğrudan bağlantı (pgAdmin, DBeaver)" id="baglanti">
-          <p className="small muted">Bu bilgilerle veritabanına bağlanıp sorgu yazabilir, veri ekleyip değiştirebilirsiniz; değişiklik Sonka&apos;da hemen görünür. Bu kullanıcı Sonka tablolarının yapısını değiştiremez.</p>
-          {conn.ok && conn.password ? (
-            <Table head={["", ""]}>
-              <tr><td>Sunucu</td><td>{conn.host}</td></tr>
-              <tr><td>Port</td><td>{conn.port}</td></tr>
-              <tr><td>Veritabanı</td><td>{conn.database}</td></tr>
-              <tr><td>Kullanıcı</td><td>{conn.role}</td></tr>
-              <tr><td>Şifre</td><td><PasswordInput defaultValue={conn.password} readOnly autoComplete="off" /> <CopyButton text={conn.password} /></td></tr>
-            </Table>
-          ) : <div className="warnbox">Bağlantı kullanıcısı kurulamadı: {conn.error}</div>}
+        <Card title="Doğrudan bağlantı (phpMyAdmin)" id="baglanti">
+          {/* [MYSQL] Bu sürümde ayrı bağlantı kullanıcısı yok: paylaşımlı hostingte veritabanı kullanıcısını yalnız hosting paneli açar. */}
+          <p className="small muted">Veritabanına hosting panelindeki <b>phpMyAdmin</b>&apos;den bakabilir, sorgu yazabilir, veri ekleyip değiştirebilirsiniz; değişiklik Sonka&apos;da hemen görünür.</p>
+          <Table head={["", ""]}>
+            <tr><td>Sunucu</td><td>{conn.host}</td></tr>
+            <tr><td>Port</td><td>{conn.port}</td></tr>
+            <tr><td>Veritabanı</td><td>{conn.database}</td></tr>
+          </Table>
           <ul className="small">
-            <li>Kendi view, işlev ve tablolarınızı <b>{OZEL_SCHEMA}</b> şemasına koyun; Sonka güncellenirken onlar bozulmaz. Bir view Sonka&apos;nın bir sütununu kullanıyorsa ve o sütun bir güncellemede değişirse, o view silinip yeniden kurulmalıdır.</li>
-            <li>Güvenlik için Sonka tablolarına trigger kurulamaz; kullanıcılar, ayarlar ve işlem geçmişi yalnız okunur. Daha önce kurulmuş bir trigger&apos;ı silmek için: <code>SELECT {OZEL_SCHEMA}.trigger_sil(&apos;Tablo&apos;, &apos;trigger_adi&apos;);</code></li>
-            <li>Veritabanı internete açık değildir. Dışarıdan bağlanmak için sunucu kurulurken ya yalnız sizin IP adresinize izin verilir ya da SSH tüneli kullanılır.</li>
+            <li>Kullanıcı ve şifre, hosting panelinde bu veritabanı için açtığınız MySQL kullanıcısıdır. Tablo yapısını değiştirmeyin; Sonka güncellenirken bozulur.</li>
+            <li>Kendi tablo ve view&apos;larınızın adını <b>ozel_</b> ile başlatın; Sonka güncellemeleri bunlara dokunmaz.</li>
           </ul>
-          <form action={setupDbUser} className="inline"><Submit>{conn.ok ? "İzinleri yenile" : "Yeniden kur"}</Submit></form>
         </Card>
       ) : null}
 

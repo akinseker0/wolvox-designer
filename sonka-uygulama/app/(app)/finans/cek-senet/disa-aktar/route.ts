@@ -22,7 +22,7 @@ export async function GET(req: Request) {
     ...(v1 || v2 ? { dueDate: { ...(v1 ? { gte: v1 } : {}), ...(v2 ? { lte: new Date(v2.getTime() + 86400000 - 1) } : {}) } } : {}),
     ...(sp.get("banka") ? { bankAccountId: sp.get("banka")! } : {}),
     ...(teminat === "1" ? { isCollateral: true } : teminat === "0" ? { isCollateral: false } : {}),
-    ...(q ? { OR: [{ serialNo: { contains: q, mode: "insensitive" } }, { portfolioNo: { contains: q, mode: "insensitive" } }, { debtorName: { contains: q, mode: "insensitive" } }, { drawerBank: { contains: q, mode: "insensitive" } }, { customer: { name: { contains: q, mode: "insensitive" } } }] } : {}),
+    ...(q ? { OR: [{ serialNo: { contains: q } }, { portfolioNo: { contains: q } }, { debtorName: { contains: q } }, { drawerBank: { contains: q } }, { customer: { name: { contains: q } } }] } : {}),
   };
   const rows = await db.cheque.findMany({ where, orderBy: [{ dueDate: "asc" }, { portfolioNo: "asc" }], take: 10000, include: { customer: { select: { name: true } }, endorsee: { select: { name: true } }, bankAccount: { select: { name: true } } } });
   const r2 = (x: number) => Math.round(x * 100) / 100;

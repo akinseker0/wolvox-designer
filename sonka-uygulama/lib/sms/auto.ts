@@ -7,6 +7,7 @@ import { d, dtText, n, normPhone, tl } from "@/lib/format";
 import { activeSms, deliverSms, type Outgoing } from "@/lib/sms/deliver";
 import { basicVars } from "@/lib/sms/render";
 import { EVENT } from "@/lib/wo";
+import { jl } from "@/lib/jsonList";
 
 const TZ = "Europe/Istanbul";
 
@@ -68,7 +69,7 @@ export async function processAutoSms(): Promise<number> {
         if (!wo) continue;
         if (ev.type === EVENT.ASSIGNED && !wo.technicianId) continue;
         const group = wo.partnerId ? `PARTNER:${wo.partnerId}` : "COMPANY";
-        if (!rule.groups.includes(group)) continue;
+        if (!jl(rule.groups).includes(group)) continue;
         const to = normPhone(wo.customer.phone);
         if (!isMobile(to)) continue; // müşterinin cep telefonu yoksa SMS gitmez
         const paid = wo.payments.reduce((s, p) => s + n(p.amount), 0);
@@ -110,11 +111,11 @@ export async function maintenanceDueToday(offsets: number[], now = new Date()) {
 /** Gönderim saatinde günde bir kez: her zaman dilimi için bir SMS (aynı gün aynı hatırlatmaya ikinci kez gitmez). */
 export async function runMaintenanceSms(now = new Date()): Promise<number> {
   const s = await db.maintenanceSmsSetting.findFirst();
-  if (!s?.enabled || !s.template || !s.offsets.length) return 0;
+  if (!s?.enabled || !s.template || !jl<number>(s.offsets).length) return 0;
   if (istNow(now).hour < s.hour) return 0;
   const provider = await activeSms();
   if (!provider) return 0;
-  const rows = await maintenanceDueToday(s.offsets, now);
+  const rows = await maintenanceDueToday(jl<number>(s.offsets), now);
   if (!rows.length) return 0;
   const render = await basicVars();
   const seen = new Set<string>();

@@ -16,7 +16,7 @@ export default async function Atolye({ searchParams }: { searchParams: Promise<S
   const sp = await searchParams;
   const tab = TABS.some(([k]) => k === sp.sekme) ? sp.sekme! : "serviste";
   const q = sp.q?.trim();
-  const search: Prisma.WorkOrderWhereInput = q ? { OR: [{ customer: { name: { contains: q, mode: "insensitive" } } }, { faultText: { contains: q, mode: "insensitive" } }, { customerDevice: { label: { contains: q, mode: "insensitive" } } }, { customerDevice: { serialNo: { contains: q, mode: "insensitive" } } }, ...(/^\d+$/.test(q) ? [{ orderNo: Number(q) }] : [])] } : {};
+  const search: Prisma.WorkOrderWhereInput = q ? { OR: [{ customer: { name: { contains: q } } }, { faultText: { contains: q } }, { customerDevice: { label: { contains: q } } }, { customerDevice: { serialNo: { contains: q } } }, ...(/^\d+$/.test(q) ? [{ orderNo: Number(q) }] : [])] } : {};
   const inShop: Prisma.WorkOrderWhereInput = { receivedAt: { not: null }, deliveredAt: null, status: { not: "CANCELLED" } };
   const [shopCount, awayCount, deliveredCount, suppliers] = await Promise.all([
     db.workOrder.count({ where: inShop }),

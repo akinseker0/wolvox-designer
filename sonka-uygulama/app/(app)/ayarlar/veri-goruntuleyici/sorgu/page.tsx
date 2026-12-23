@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requireViewer } from "@/lib/viewerAuth";
 import { audit } from "@/lib/audit";
-import { ensureReadonlyRole, QueryError, readonlyUrl, viewerSchema } from "@/lib/dbViewer";
+import { ensureReadonlyRole, QueryError, viewerSchema } from "@/lib/dbViewer";
 import { PageHead, Card } from "@/components/ui";
 import { QueryBox } from "./query-box";
 
@@ -10,11 +10,9 @@ export const dynamic = "force-dynamic";
 export default async function Sorgu() {
   const me = await requireViewer();
   let problem = "";
-  if (!readonlyUrl()) problem = "Sorgu ekranı kapalı: sunucuda READONLY_DATABASE_URL tanımlı değil. README → Veri görüntüleyici bölümündeki adımlarla yalnız okuma yetkili bir veritabanı kullanıcısı açıp adresini .env'e yazın.";
-  else {
-    try { await ensureReadonlyRole(); }
-    catch (e) { problem = e instanceof QueryError ? e.message : `Sorgu kullanıcısı hazırlanamadı: ${(e as Error).message.split("\n")[0].slice(0, 200)}`; }
-  }
+  // [MYSQL] Bu sürümde sorgu ekranı kapalı; nedenini ensureReadonlyRole söyler
+  try { await ensureReadonlyRole(); }
+  catch (e) { problem = e instanceof QueryError ? e.message : `Sorgu ekranı açılamadı: ${(e as Error).message.split("\n")[0].slice(0, 200)}`; }
   const schema = await viewerSchema();
   await audit(me, "VIEW", "DataViewer", { label: "Veri görüntüleyici: sorgu ekranı açıldı" });
   return (

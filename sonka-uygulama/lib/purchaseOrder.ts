@@ -50,7 +50,7 @@ export async function applyPOInvoice(tx: Tx, lines: InvLine[], sign: 1 | -1) {
   // Satırlar işlem bitene dek kilitlenir: aynı sipariş iki faturaya aynı anda aktarılırsa ikincisi birincinin kaydını bekler,
   // sonra güncel miktarla kontrol edilir; kalan aşılırsa işlem geri alınır.
   const ids = [...m.keys()].sort();
-  await tx.$queryRaw`SELECT id FROM "PurchaseOrderLine" WHERE id IN (${Prisma.join(ids)}) ORDER BY id FOR UPDATE`;
+  await tx.$queryRaw`SELECT id FROM \`PurchaseOrderLine\` WHERE id IN (${Prisma.join(ids)}) ORDER BY id FOR UPDATE`;
   for (const [id, q] of m) {
     const l = await tx.purchaseOrderLine.update({ where: { id }, data: { receivedQty: { increment: sign * q } } });
     if (n(l.receivedQty) < -0.0005) throw new UserError(`${l.name}: gelen miktar eksiye düşüyor`);

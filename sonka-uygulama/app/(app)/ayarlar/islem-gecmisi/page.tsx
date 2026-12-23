@@ -52,7 +52,7 @@ export default async function IslemGecmisi({ searchParams }: { searchParams: Pro
   if (to) and.push({ createdAt: { lt: new Date(to.getTime() + 86400000) } });
   if (sp.q?.trim()) {
     const q = sp.q.trim();
-    and.push({ OR: [{ entityLabel: { contains: q, mode: "insensitive" } }, { ip: { contains: q } }, { entityId: q }, { path: { contains: q } }, { user: { name: { contains: q, mode: "insensitive" } } }] });
+    and.push({ OR: [{ entityLabel: { contains: q } }, { ip: { contains: q } }, { entityId: q }, { path: { contains: q } }, { user: { name: { contains: q } } }] });
   }
   const where: Prisma.AuditLogWhereInput = and.length ? { AND: and } : {};
   const page = Math.max(1, Number(sp.sayfa) || 1);

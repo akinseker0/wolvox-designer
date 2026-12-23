@@ -130,17 +130,18 @@ export function dashPayments(p: DashPeriod) {
  * geriye doğru son 5 yıl ve en eski kaydın yılı. Yeniden eskiye sıralı.
  */
 export async function dashYears(thisYear: number) {
-  const rows = await db.$queryRaw<{ lo: number | null; hi: number | null }[]>`
-    SELECT MIN(y)::int AS lo, MAX(y)::int AS hi FROM (
-      SELECT EXTRACT(YEAR FROM ("createdAt" AT TIME ZONE 'UTC' AT TIME ZONE 'Europe/Istanbul')) AS y FROM "WorkOrder"
-      UNION ALL SELECT EXTRACT(YEAR FROM ("scheduledAt" AT TIME ZONE 'UTC' AT TIME ZONE 'Europe/Istanbul')) FROM "WorkOrder" WHERE "scheduledAt" IS NOT NULL
-      UNION ALL SELECT EXTRACT(YEAR FROM ("doneAt" AT TIME ZONE 'UTC' AT TIME ZONE 'Europe/Istanbul')) FROM "WorkOrder" WHERE "doneAt" IS NOT NULL
-      UNION ALL SELECT EXTRACT(YEAR FROM ("createdAt" AT TIME ZONE 'UTC' AT TIME ZONE 'Europe/Istanbul')) FROM "Payment"
-      UNION ALL SELECT EXTRACT(YEAR FROM ("dueDate" AT TIME ZONE 'UTC' AT TIME ZONE 'Europe/Istanbul')) FROM "Cheque"
-      UNION ALL SELECT EXTRACT(YEAR FROM ("createdAt" AT TIME ZONE 'UTC' AT TIME ZONE 'Europe/Istanbul')) FROM "Invoice"
-      UNION ALL SELECT EXTRACT(YEAR FROM ("dueDate" AT TIME ZONE 'UTC' AT TIME ZONE 'Europe/Istanbul')) FROM "Invoice" WHERE "dueDate" IS NOT NULL
+  const rows = await db.$queryRaw<{ lo: number | bigint | null; hi: number | bigint | null }[]>`
+    SELECT MIN(y) AS lo, MAX(y) AS hi FROM (
+      SELECT YEAR(DATE_ADD(\`createdAt\`, INTERVAL 3 HOUR)) AS y FROM \`WorkOrder\`
+      UNION ALL SELECT YEAR(DATE_ADD(\`scheduledAt\`, INTERVAL 3 HOUR)) FROM \`WorkOrder\` WHERE \`scheduledAt\` IS NOT NULL
+      UNION ALL SELECT YEAR(DATE_ADD(\`doneAt\`, INTERVAL 3 HOUR)) FROM \`WorkOrder\` WHERE \`doneAt\` IS NOT NULL
+      UNION ALL SELECT YEAR(DATE_ADD(\`createdAt\`, INTERVAL 3 HOUR)) FROM \`Payment\`
+      UNION ALL SELECT YEAR(DATE_ADD(\`dueDate\`, INTERVAL 3 HOUR)) FROM \`Cheque\`
+      UNION ALL SELECT YEAR(DATE_ADD(\`createdAt\`, INTERVAL 3 HOUR)) FROM \`Invoice\`
+      UNION ALL SELECT YEAR(DATE_ADD(\`dueDate\`, INTERVAL 3 HOUR)) FROM \`Invoice\` WHERE \`dueDate\` IS NOT NULL
     ) t WHERE y BETWEEN 1990 AND 2100`;
-  const lo = Math.min(thisYear - 5, rows[0]?.lo ?? thisYear);
-  const hi = Math.max(thisYear + 1, rows[0]?.hi ?? thisYear);
+  // [MYSQL] Türkiye 2016'dan beri sabit UTC+3: yıl, saat +3 eklenerek bulunur (sunucuda saat dilimi tablosu gerekmez)
+  const lo = Math.min(thisYear - 5, rows[0]?.lo != null ? Number(rows[0].lo) : thisYear);
+  const hi = Math.max(thisYear + 1, rows[0]?.hi != null ? Number(rows[0].hi) : thisYear);
   return Array.from({ length: hi - lo + 1 }, (_, i) => hi - i);
 }

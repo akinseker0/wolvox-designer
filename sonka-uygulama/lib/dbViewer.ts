@@ -18,7 +18,7 @@ const SECRET_COLS: Record<string, string[]> = { IntegrationSetting: ["config"], 
 /** Yalnız sorgu ekranında gizli: ayar değerleri (içinde gizli anahtarlar olabilir). Tablo listesinde gizli olmayan
  *  ayarların değeri görünür; gizli ayar anahtarları (SECRET_SETTING) orada da maskelenir. */
 const QUERY_ONLY_SECRET: Record<string, string[]> = { Setting: ["value"] };
-const TEXTISH = /char|text|json|bytea|ARRAY|^_|USER-DEFINED|uuid|xml/i;
+const TEXTISH = /char|text|json|blob|enum|bytea|ARRAY|^_|USER-DEFINED|uuid|xml/i;
 /** Kural değişince sorgu kullanıcısının izinleri yeniden kurulsun diye özete katılır. */
 const RULES_VERSION = "1";
 
@@ -39,7 +39,8 @@ export async function viewerSchema(): Promise<Record<string, ViewCol[]>> {
 
 export async function listTables(): Promise<ViewTable[]> {
   const s = await viewerSchema();
-  const est = await db.$queryRawUnsafe<{ relname: string; n: bigint }[]>(`SELECT relname, n_live_tup AS n FROM pg_stat_user_tables WHERE schemaname = $1`, dbSchema());
+  // [MYSQL] Tahmini satır sayısı (InnoDB istatistiği)
+  const est = await db.$queryRawUnsafe<{ relname: string; n: bigint | number | null }[]>(`SELECT TABLE_NAME AS relname, TABLE_ROWS AS n FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE()`);
   const n = new Map(est.map((r) => [r.relname, Number(r.n)]));
   return Object.entries(s).map(([name, cols]) => ({ name, cols, rows: n.get(name) ?? 0 })).sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -70,19 +71,21 @@ export async function tablePage(table: string, o: { q?: string; sort?: string; d
   const term = (o.q ?? "").trim().slice(0, 100);
   if (term && vis.length) {
     params.push(`%${term.replace(/[\\%_]/g, (m) => `\\${m}`)}%`);
-    where = `WHERE ${vis.map((c) => `${q(c.n)}::text ILIKE $1`).join(" OR ")}`;
+    // [MYSQL] Türkçe harf düzeninde LIKE zaten büyük / küçük harf duyarsız
+    where = `WHERE ${vis.map((c) => `CAST(${q(c.n)} AS CHAR) LIKE ?`).join(" OR ")}`;
   }
   const sortCol = vis.find((c) => c.n === o.sort) ?? vis.find((c) => c.n === "createdAt") ?? vis[0];
   const dir = o.dir === "asc" ? "ASC" : "DESC";
-  const order = sortCol ? `ORDER BY ${q(sortCol.n)} ${dir} NULLS LAST` : "";
+  const order = sortCol ? `ORDER BY (${q(sortCol.n)} IS NULL), ${q(sortCol.n)} ${dir}` : "";
   return db.$transaction(async (tx) => {
-    await tx.$executeRawUnsafe("SET TRANSACTION READ ONLY");
-    await tx.$executeRawUnsafe("SET LOCAL statement_timeout = '15s'");
-    const total = Number((await tx.$queryRawUnsafe<{ c: bigint }[]>(`SELECT count(*) AS c FROM ${qt(table)} ${where}`, ...params))[0]?.c ?? 0);
+    // [MYSQL] süre sınırı: MySQL max_execution_time, MariaDB max_statement_time (hangisi varsa)
+    await tx.$executeRawUnsafe("SET SESSION max_execution_time = 15000").catch(() => tx.$executeRawUnsafe("SET SESSION max_statement_time = 15").catch(() => undefined));
+    const nParams = where ? vis.map(() => params[0]) : [];
+    const total = Number((await tx.$queryRawUnsafe<{ c: bigint }[]>(`SELECT COUNT(*) AS c FROM ${qt(table)} ${where}`, ...nParams))[0]?.c ?? 0);
     const pages = Math.max(1, Math.ceil(total / size));
     const page = Math.min(Math.max(1, Math.floor(o.page ?? 1)), pages);
-    const sel = vis.length ? vis.map((c) => `${q(c.n)}::text AS ${q(c.n)}`).join(", ") : "NULL AS x";
-    const raw = await tx.$queryRawUnsafe<Record<string, string | null>[]>(`SELECT ${sel} FROM ${qt(table)} ${where} ${order} LIMIT ${size} OFFSET ${(page - 1) * size}`, ...params);
+    const sel = vis.length ? vis.map((c) => `CAST(${q(c.n)} AS CHAR) AS ${q(c.n)}`).join(", ") : "NULL AS x";
+    const raw = await tx.$queryRawUnsafe<Record<string, string | null>[]>(`SELECT ${sel} FROM ${qt(table)} ${where} ${order} LIMIT ${size} OFFSET ${(page - 1) * size}`, ...nParams);
     const rows = raw.map((r) => cols.map((c) => {
       if (c.hidden) return MASK;
       const v = r[c.n];
@@ -110,42 +113,10 @@ export class QueryError extends Error {}
 /** Sorgu kullanıcısını denetler, yoksa (izin varsa) açar ve sütun izinlerini şemaya göre kurar.
  *  Ana bağlantıyla çalışır; tablolar ana kullanıcıya ait olmalı. */
 export async function ensureReadonlyRole(): Promise<{ role: string }> {
-  const u = readonlyUrl();
-  if (!u) throw new QueryError("Sorgu ekranı kapalı: sunucuda READONLY_DATABASE_URL tanımlı değil (README → Veri görüntüleyici)");
-  const role = decodeURIComponent(u.username);
-  const pass = decodeURIComponent(u.password);
-  if (!ROLE_RE.test(role)) throw new QueryError("READONLY_DATABASE_URL kullanıcı adı yalnız küçük harf, rakam ve _ içermeli");
-  const main = await db.$queryRawUnsafe<{ u: string; createrole: boolean }[]>(`SELECT current_user AS u, (SELECT rolsuper OR rolcreaterole FROM pg_roles WHERE rolname = current_user) AS createrole`);
-  if (main[0]?.u === role) throw new QueryError("Sorgu kullanıcısı uygulamanın kendi kullanıcısından ayrı olmalı");
-  let r = (await db.$queryRawUnsafe<{ rolsuper: boolean; rolcreaterole: boolean; rolcreatedb: boolean; rolbypassrls: boolean; rolreplication: boolean; rolcanlogin: boolean }[]>(`SELECT rolsuper, rolcreaterole, rolcreatedb, rolbypassrls, rolreplication, rolcanlogin FROM pg_roles WHERE rolname = $1`, role))[0];
-  if (!r) {
-    if (!main[0]?.createrole) throw new QueryError(`Veritabanında "${role}" kullanıcısı yok ve uygulama açamıyor. README → Veri görüntüleyici bölümündeki komutla açın.`);
-    if (pass.length < 12) throw new QueryError("READONLY_DATABASE_URL şifresi en az 12 karakter olmalı");
-    const sql = (await db.$queryRawUnsafe<{ s: string }[]>(`SELECT format('CREATE ROLE %I LOGIN PASSWORD %L NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS CONNECTION LIMIT 3', $1::text, $2::text) AS s`, role, pass))[0].s;
-    await db.$executeRawUnsafe(sql);
-    r = { rolsuper: false, rolcreaterole: false, rolcreatedb: false, rolbypassrls: false, rolreplication: false, rolcanlogin: true };
-  }
-  if (r.rolsuper || r.rolcreaterole || r.rolcreatedb || r.rolbypassrls || r.rolreplication) throw new QueryError(`"${role}" kullanıcısının yetkileri fazla (süper kullanıcı, rol / veritabanı açma ya da satır güvenliğini atlama). Yalnız okuma için yetkisiz bir kullanıcı gerekli.`);
-  const member = await db.$queryRawUnsafe<{ g: string }[]>(`SELECT g.rolname AS g FROM pg_auth_members m JOIN pg_roles g ON g.oid = m.roleid JOIN pg_roles u ON u.oid = m.member WHERE u.rolname = $1`, role);
-  if (member.length) throw new QueryError(`"${role}" kullanıcısı başka rollere üye (${member.map((m) => m.g).join(", ")}); o rollerin izinleri de gelir. Üyelikleri kaldırın.`);
-
-  // Sütun izinleri: şema ya da kurallar değiştiyse baştan kurulur
-  const s = await viewerSchema();
-  const grants = Object.entries(s).map(([t, cols]) => [t, cols.filter((c) => !c.hidden && !(QUERY_ONLY_SECRET[t]?.includes(c.n))).map((c) => c.n)] as const);
-  const hash = createHash("sha256").update(JSON.stringify([RULES_VERSION, role, dbSchema(), grants])).digest("hex");
-  if ((await getSetting<string | null>("dbviewer.grants", null)) !== hash) {
-    const sch = q(dbSchema()), rq = q(role);
-    await db.$transaction(async (tx) => {
-      await tx.$executeRawUnsafe(`REVOKE ALL ON ALL TABLES IN SCHEMA ${sch} FROM ${rq}`);
-      await tx.$executeRawUnsafe(`REVOKE ALL ON ALL SEQUENCES IN SCHEMA ${sch} FROM ${rq}`);
-      await tx.$executeRawUnsafe(`GRANT USAGE ON SCHEMA ${sch} TO ${rq}`);
-      for (const [t, cols] of grants) if (cols.length) await tx.$executeRawUnsafe(`GRANT SELECT (${cols.map(q).join(", ")}) ON ${qt(t)} TO ${rq}`);
-    }, { timeout: 60_000 });
-    // Rol düzeyinde de salt okunur ve süre sınırlı (izin yoksa geç; her sorgu zaten salt okunur işlemde çalışır)
-    for (const x of [`ALTER ROLE ${rq} SET default_transaction_read_only = on`, `ALTER ROLE ${rq} SET statement_timeout = '15s'`, `ALTER ROLE ${rq} SET idle_in_transaction_session_timeout = '30s'`]) await db.$executeRawUnsafe(x).catch(() => undefined);
-    await setSetting("dbviewer.grants", hash);
-  }
-  return { role };
+  // [MYSQL] Bu sürümde sorgu ekranı kapalı: paylaşımlı hostingte veritabanı kullanıcısı yalnız panelden açılır ve sütun
+  // düzeyinde izin verilemez; gizli sütunları (şifre, anahtar) koruyamayacağımız için ekran açılmaz. Tablolar listesi çalışır,
+  // doğrudan sorgu için phpMyAdmin kullanılır.
+  throw new QueryError("Bu sürümde (MySQL) sorgu ekranı kapalı: gizli alanları koruyan ayrı okuma kullanıcısı paylaşımlı hostingte açılamıyor. Tablolar listesi çalışır; doğrudan sorgu için hosting panelindeki phpMyAdmin'i kullanın.");
 }
 
 /** Her sorgu kendi bağlantısıyla çalışır ve bağlantı hemen kapanır: sorgunun oturumda bırakabileceği bir ayar ya da kilit

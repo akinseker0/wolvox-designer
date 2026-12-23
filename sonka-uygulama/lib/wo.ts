@@ -106,9 +106,9 @@ export function filterWhere(f: WoFilter): Prisma.WorkOrderWhereInput {
   if (q) {
     const digits = q.replace(/\D/g, "");
     const or: Prisma.WorkOrderWhereInput[] = [
-      { customer: { name: { contains: q, mode: "insensitive" } } },
-      { service: { name: { contains: q, mode: "insensitive" } } },
-      { description: { contains: q, mode: "insensitive" } },
+      { customer: { name: { contains: q } } },
+      { service: { name: { contains: q } } },
+      { description: { contains: q } },
     ];
     if (digits.length >= 3) or.push({ customer: { phone: { contains: digits.replace(/^0/, "") } } });
     if (/^\d{5,8}$/.test(digits)) or.push({ orderNo: Number(digits) });

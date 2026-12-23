@@ -19,7 +19,7 @@ export async function saveLedgerCategory(fd: FormData) {
   const name = str(fd, "name").slice(0, 60);
   await attempt(async () => {
     if (!name) throw new UserError("Kategori adını yazın");
-    const dup = await db.ledgerCategory.findFirst({ where: { kind, name: { equals: name, mode: "insensitive" }, ...(id ? { id: { not: id } } : {}) } });
+    const dup = await db.ledgerCategory.findFirst({ where: { kind, name: { equals: name }, ...(id ? { id: { not: id } } : {}) } });
     if (dup) throw new UserError(`"${name}" adında kategori zaten var`);
     const data = { kind, name, sort: Math.max(0, Math.min(999, Math.round(num(fd, "sort") || 0))), active: id ? fd.get("active") === "on" : true };
     if (id) {

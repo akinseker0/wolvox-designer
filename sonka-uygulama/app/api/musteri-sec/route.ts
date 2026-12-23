@@ -23,7 +23,7 @@ export async function GET(req: Request) {
     where: {
       deletedAt: null,
       OR: [
-        { name: { contains: term, mode: "insensitive" } },
+        { name: { contains: term } },
         ...(normPhone(term) && digits.length >= 3 ? [{ phone: { contains: digits } }] : []),
         ...(/^\d+$/.test(term) ? [{ customerNo: Number(term) }] : []),
       ],

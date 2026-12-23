@@ -12,7 +12,7 @@ export default async function FiyatGecmisi({ searchParams }: { searchParams: Pro
   const u = await requirePerm("stock.viewAll", "stock.manage", "catalog.manage");
   const sp = await searchParams;
   const q = sp.q?.trim();
-  const found = !sp.u && q ? await db.product.findMany({ where: { deletedAt: null, OR: [{ name: { contains: q, mode: "insensitive" } }, { code: { contains: q, mode: "insensitive" } }, { barcode: { contains: q } }] }, select: { id: true, name: true, code: true }, take: 20, orderBy: { name: "asc" } }) : [];
+  const found = !sp.u && q ? await db.product.findMany({ where: { deletedAt: null, OR: [{ name: { contains: q } }, { code: { contains: q } }, { barcode: { contains: q } }] }, select: { id: true, name: true, code: true }, take: 20, orderBy: { name: "asc" } }) : [];
   const p = sp.u ? await db.product.findFirst({ where: { id: sp.u }, select: { id: true, name: true, code: true, purchasePrice: true, purchaseCurrency: true, salePrice: true, unit: { select: { name: true } } } }) : null;
 
   let buys: { key: string; date: Date; doc: string; href?: string; who: string; q: number; price: number; cur: string }[] = [];

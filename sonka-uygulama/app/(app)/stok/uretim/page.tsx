@@ -17,7 +17,7 @@ export default async function Uretimler({ searchParams }: { searchParams: Promis
   const where: Prisma.ProductionWhereInput = {
     ...(sp.durum === "iptal" ? { cancelledAt: { not: null } } : sp.durum === "hepsi" ? {} : { cancelledAt: null }),
     ...(from || to ? { date: { ...(from ? { gte: from } : {}), ...(to ? { lt: new Date(+to + 86400_000) } : {}) } } : {}),
-    ...(term ? { OR: [{ docNo: { contains: term, mode: "insensitive" } }, { product: { name: { contains: term, mode: "insensitive" } } }, { recipe: { code: { contains: term, mode: "insensitive" } } }] } : {}),
+    ...(term ? { OR: [{ docNo: { contains: term } }, { product: { name: { contains: term } } }, { recipe: { code: { contains: term } } }] } : {}),
   };
   const rows = await db.production.findMany({ where, orderBy: [{ date: "desc" }, { createdAt: "desc" }], take: 500, include: { product: { select: { name: true, code: true } }, recipe: { select: { id: true, code: true } }, warehouse: { select: { name: true } } } });
   const live = rows.filter((r) => !r.cancelledAt);

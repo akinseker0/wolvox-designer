@@ -1,13 +1,12 @@
 // Veritabanı yedeği ve geri yükleme. Dış program (pg_dump / pg_restore) gerekmez: veri uygulamanın kendi
-// veritabanı bağlantısıyla okunur ve yazılır. Böylece demo (gömülü PostgreSQL), cPanel ve hazır PostgreSQL
-// hizmetlerinde (Supabase, Neon) aynı şekilde çalışır.
+// veritabanı bağlantısıyla okunur ve yazılır. [MYSQL] Bu dalda MySQL / MariaDB (paylaşımlı hosting, phpMyAdmin) içindir.
 //
 // Dosya biçimi (.sonkayedek, sürüm 2):
 //   "SONKAYEDEK2\n" | tuz (16) | iv (12) | şifre kontrolü (16) | AES-256-GCM şifreli içerik | etiket (16)
 //   Anahtar scrypt(parola, tuz). Şifre kontrolü HMAC(anahtar, "sonka-yedek-kontrol")'un ilk 16 baytı: yanlış şifre
 //   dosyanın tamamı okunmadan anlaşılır. Etiket bütün dosyanın bozulmadığını garanti eder.
 //   İçerik art arda kayıtlardır: ad uzunluğu (u16) | ad | boyut (u64) | bayt. Adlar:
-//     d/<Tablo>/<n>       tablonun n. parçası: gzip'li JSON dizi (en çok 1000 satır, row_to_json ile)
+//     d/<Tablo>/<n>       tablonun n. parçası: gzip'li JSON dizi (en çok 1000 satır; [MYSQL] JSON_OBJECT ile)
 //     f/<klasör>/<dosya>  yüklenen dosya (fotoğraf, logo, belge), olduğu gibi
 //     manifest.json       en sonda: tablo şeması, satır sayıları, her parçanın ve dosyanın SHA-256 özeti
 // Eski biçim (SONKAYEDEK1, pg_dump içerir) tanınır ama uygulamadan yüklenmez (README → Yedek).
@@ -55,37 +54,65 @@ export const INFO_TABLES: [string, string][] = [
 
 // ─────────────── Genel ───────────────
 
-/** Veritabanı şeması (DATABASE_URL'deki ?schema=, yoksa public). */
+/** [MYSQL] Veritabanının adı (DATABASE_URL'deki yol). MySQL'de "şema" veritabanıdır. */
 export function dbSchema(): string {
-  try { return new URL(process.env.DATABASE_URL ?? "").searchParams.get("schema") || "public"; } catch { return "public"; }
+  try { return decodeURIComponent(new URL(process.env.DATABASE_URL ?? "").pathname.replace(/^\//, "")) || "sonka"; } catch { return "sonka"; }
 }
-export const q = (id: string) => `"${id.replace(/"/g, '""')}"`;
-export const qt = (t: string) => `${q(dbSchema())}.${q(t)}`;
+export const q = (id: string) => `\`${id.replace(/`/g, "``")}\``;
+export const qt = (t: string) => q(t);
 const sha = (b: Buffer) => createHash("sha256").update(b).digest("hex");
 const deriveKey = (password: string, salt: Buffer) => scryptSync(password, salt, 32, KDF);
 const checkOf = (key: Buffer) => createHmac("sha256", key).update("sonka-yedek-kontrol").digest().subarray(0, 16);
 
 type Tx = Prisma.TransactionClient;
 
-/** Tabloların sütunları (yalnız gerçek tablolar, sıra korunur). */
+/** Tabloların sütunları (yalnız gerçek tablolar, sıra korunur). [MYSQL] t = sütunun tam türü (ör. varchar(191), enum('A','B'), json). */
 export async function readSchema(tx: Tx | typeof db = db): Promise<Record<string, ColInfo[]>> {
-  const rows = await tx.$queryRawUnsafe<{ table_name: string; column_name: string; data_type: string; udt_name: string; is_nullable: string; column_default: string | null; is_generated: string }[]>(
-    `SELECT c.table_name, c.column_name, c.data_type, c.udt_name, c.is_nullable, c.column_default, c.is_generated
-       FROM information_schema.columns c
-       JOIN information_schema.tables t ON t.table_schema = c.table_schema AND t.table_name = c.table_name AND t.table_type = 'BASE TABLE'
-      WHERE c.table_schema = $1 ORDER BY c.table_name, c.ordinal_position`, dbSchema());
+  const rows = await tx.$queryRawUnsafe<{ table_name: string; column_name: string; column_type: string; is_nullable: string; column_default: string | null; extra: string }[]>(
+    `SELECT c.TABLE_NAME AS table_name, c.COLUMN_NAME AS column_name, c.COLUMN_TYPE AS column_type, c.IS_NULLABLE AS is_nullable,
+            c.COLUMN_DEFAULT AS column_default, c.EXTRA AS extra
+       FROM information_schema.COLUMNS c
+       JOIN information_schema.TABLES t ON t.TABLE_SCHEMA = c.TABLE_SCHEMA AND t.TABLE_NAME = c.TABLE_NAME AND t.TABLE_TYPE = 'BASE TABLE'
+      WHERE c.TABLE_SCHEMA = DATABASE() ORDER BY c.TABLE_NAME, c.ORDINAL_POSITION`);
+  // [MYSQL] MariaDB JSON sütununu "longtext + CHECK (json_valid(...))" olarak tutar; MySQL ile aynı görünsün diye "json" sayılır.
+  // Tamsayı türlerindeki gösterim genişliği de atılır (MariaDB int(11), MySQL 8 int). Böylece iki motor arasında yedek taşınır.
+  const jsonCols = new Set<string>();
+  try {
+    const chk = await tx.$queryRawUnsafe<{ t: string; c: string }[]>(
+      `SELECT TABLE_NAME AS t, CHECK_CLAUSE AS c FROM information_schema.CHECK_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = DATABASE()`);
+    for (const r of chk) { const m = /^json_valid\(`([^`]+)`\)$/i.exec(String(r.c).trim()); if (m) jsonCols.add(`${r.t}.${m[1]}`); }
+  } catch { /* MySQL'de bu görünümde TABLE_NAME yok; MySQL zaten "json" yazar */ }
+  const norm = (t: string, table: string, col: string) => {
+    const x = t.toLowerCase();
+    if (jsonCols.has(`${table}.${col}`) && /text$/.test(x)) return "json";
+    return x === "tinyint(1)" ? x : x.replace(/^(tinyint|smallint|mediumint|int|bigint)\(\d+\)/, "$1");
+  };
   const out: Record<string, ColInfo[]> = {};
   for (const r of rows) {
-    if (SKIP.has(r.table_name) || r.is_generated === "ALWAYS") continue;
-    (out[r.table_name] ??= []).push({ n: r.column_name, t: r.data_type === "USER-DEFINED" || r.data_type === "ARRAY" ? r.udt_name : r.data_type, nullable: r.is_nullable === "YES", def: r.column_default != null });
+    if (SKIP.has(r.table_name) || /GENERATED/i.test(r.extra ?? "")) continue;
+    (out[r.table_name] ??= []).push({ n: r.column_name, t: norm(String(r.column_type), r.table_name, r.column_name), nullable: r.is_nullable === "YES", def: r.column_default != null });
   }
   return out;
 }
 
-async function readSequences(tx: Tx): Promise<Record<string, number | null>> {
-  const rows = await tx.$queryRawUnsafe<{ sequencename: string; last_value: bigint | null }[]>(`SELECT sequencename, last_value FROM pg_sequences WHERE schemaname = $1`, dbSchema());
-  return Object.fromEntries(rows.map((r) => [r.sequencename, r.last_value == null ? null : Number(r.last_value)]));
+/** [MYSQL] Tabloların birincil anahtar sütunları (parçalı okumada sabit sıra için). */
+async function primaryKeys(tx: Tx): Promise<Record<string, string[]>> {
+  const rows = await tx.$queryRawUnsafe<{ t: string; c: string }[]>(
+    `SELECT TABLE_NAME AS t, COLUMN_NAME AS c FROM information_schema.KEY_COLUMN_USAGE
+      WHERE TABLE_SCHEMA = DATABASE() AND CONSTRAINT_NAME = 'PRIMARY' ORDER BY TABLE_NAME, ORDINAL_POSITION`);
+  const out: Record<string, string[]> = {};
+  for (const r of rows) (out[r.t] ??= []).push(r.c);
+  return out;
 }
+
+/** [MYSQL] Sayaç (sequence) yok: kayıt kimlikleri cuid. Yedek biçimi aynı kalsın diye boş döner. */
+async function readSequences(_tx: Tx): Promise<Record<string, number | null>> {
+  return {};
+}
+
+/** [MYSQL] Satırı JSON nesnesi olarak okuyan ifade: JSON_OBJECT('a', `a`, ...). Tarih "YYYY-MM-DD hh:mm:ss.ffffff",
+ *  ondalık sayı, JSON sütunu iç içe JSON, mantıksal 0 / 1 olarak gelir; geri yüklemede aynen yazılır. */
+const rowJson = (cols: ColInfo[]) => `JSON_OBJECT(${cols.map((c) => `'${c.n.replace(/'/g, "''")}', ${q(c.n)}`).join(", ")})`;
 
 // ─────────────── Yedek alma ───────────────
 
@@ -156,19 +183,21 @@ export async function writeBackup(out: Writable, o: BackupOpts): Promise<Manifes
   if (o.password.length < 8) throw new Error("Yedek şifresi en az 8 karakter olmalı");
   const w = new Writer(out, o.password);
   const m: Manifest = { format: 2, createdAt: new Date().toISOString(), by: o.by, kind: o.kind, schema: {}, rows: {}, sequences: {}, chunks: [], files: [] };
+  // [MYSQL] REPEATABLE READ: InnoDB ilk okumada tek bir anlık görüntü alır, bütün tablolar aynı andaki hâliyle okunur
   await db.$transaction(async (tx) => {
-    await tx.$executeRawUnsafe("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY");
     m.schema = await readSchema(tx);
     m.sequences = await readSequences(tx);
+    const pks = await primaryKeys(tx);
     for (const t of Object.keys(m.schema)) {
       if (!TABLE_RE.test(t)) throw new Error(`Tablo adı beklenmedik: ${t}`);
+      const order = (pks[t]?.length ? pks[t] : m.schema[t].map((c) => c.n)).map(q).join(", ");
       let n = 0, rows = 0;
       for (;;) {
-        const r = await tx.$queryRawUnsafe<{ j: string; c: number }[]>(
-          `SELECT coalesce(json_agg(x), '[]')::text AS j, count(*)::int AS c FROM (SELECT * FROM ${qt(t)} ORDER BY ctid LIMIT ${CHUNK} OFFSET ${n * CHUNK}) x`);
-        const c = r[0]?.c ?? 0;
+        const r = await tx.$queryRawUnsafe<{ j: string }[]>(`SELECT ${rowJson(m.schema[t])} AS j FROM ${qt(t)} ORDER BY ${order} LIMIT ${CHUNK} OFFSET ${n * CHUNK}`);
+        const c = r.length;
         if (!c) break;
-        const gz = gzipSync(Buffer.from(r[0].j, "utf8"));
+        const json = `[${r.map((x) => (typeof x.j === "string" ? x.j : JSON.stringify(x.j))).join(",")}]`;
+        const gz = gzipSync(Buffer.from(json, "utf8"));
         const name = `d/${t}/${n}`;
         await w.record(name, gz);
         m.chunks.push({ name, size: gz.length, sha256: sha(gz) });
@@ -177,7 +206,7 @@ export async function writeBackup(out: Writable, o: BackupOpts): Promise<Manifes
       }
       m.rows[t] = rows;
     }
-  }, { timeout: 60 * 60_000, maxWait: 30_000 });
+  }, { timeout: 60 * 60_000, maxWait: 30_000, isolationLevel: "RepeatableRead" });
   if (o.files !== false) {
     for (const f of await listUploads()) {
       // listeleme ile okuma arasında silinmiş olabilir: atla
@@ -411,8 +440,8 @@ export async function currentCounts(): Promise<{ label: string; count: number }[
   const out: { label: string; count: number }[] = [];
   for (const [t, label] of INFO_TABLES) {
     if (!schema[t]) continue;
-    const r = await db.$queryRawUnsafe<{ c: number }[]>(`SELECT count(*)::int AS c FROM ${qt(t)}`);
-    out.push({ label, count: r[0]?.c ?? 0 });
+    const r = await db.$queryRawUnsafe<{ c: number | bigint }[]>(`SELECT COUNT(*) AS c FROM ${qt(t)}`);
+    out.push({ label, count: Number(r[0]?.c ?? 0) });
   }
   return out;
 }
@@ -420,7 +449,8 @@ export async function currentCounts(): Promise<{ label: string; count: number }[
 // ─────────────── Geri yükleme ───────────────
 
 /** Açılmış yedeği veritabanına yükler. Tek işlem: herhangi bir adım hata verirse veritabanı olduğu gibi kalır.
- *  Yabancı anahtarlar yüklemeden önce kaldırılıp sonra yeniden eklenir (eklenirken bütün veri yeniden denetlenir).
+ *  [MYSQL] Yükleme sırasında yabancı anahtar denetimi kapatılır; yükleme bitince her yabancı anahtar bütün veride yeniden
+ *  denetlenir, karşılığı olmayan bir satır varsa işlem geri alınır. TRUNCATE işlemi bitirdiği için satırlar DELETE ile silinir.
  *  Yedekte olmayan yeni sütunlar varsayılan değerleriyle dolar; yedekte olmayan yeni tablolar boş kalır. */
 export async function restoreDatabase(o: Opened, keepSettings: string[] = []): Promise<void> {
   const m = o.manifest;
@@ -433,42 +463,69 @@ export async function restoreDatabase(o: Opened, keepSettings: string[] = []): P
   await db.$transaction(async (tx) => {
     const current = await readSchema(tx);
     if (!compare(m.schema, current).ok) throw new BackupError("Yedek bu sürümle uyumlu değil; hiçbir şey değişmedi");
-    const sch = dbSchema();
-    await tx.$executeRawUnsafe("SET LOCAL lock_timeout = '30s'");
-    const fks = await tx.$queryRawUnsafe<{ tbl: string; conname: string; def: string }[]>(
-      `SELECT cl.relname AS tbl, co.conname, pg_get_constraintdef(co.oid) AS def
-         FROM pg_constraint co JOIN pg_class cl ON cl.oid = co.conrelid JOIN pg_namespace n ON n.oid = cl.relnamespace
-        WHERE co.contype = 'f' AND n.nspname = $1 ORDER BY cl.relname, co.conname`, sch);
+    await tx.$executeRawUnsafe("SET SESSION innodb_lock_wait_timeout = 30");
+    const fks = await tx.$queryRawUnsafe<{ tbl: string; col: string; rtbl: string; rcol: string; name: string }[]>(
+      `SELECT TABLE_NAME AS tbl, COLUMN_NAME AS col, REFERENCED_TABLE_NAME AS rtbl, REFERENCED_COLUMN_NAME AS rcol, CONSTRAINT_NAME AS name
+         FROM information_schema.KEY_COLUMN_USAGE
+        WHERE TABLE_SCHEMA = DATABASE() AND REFERENCED_TABLE_NAME IS NOT NULL ORDER BY TABLE_NAME, CONSTRAINT_NAME, ORDINAL_POSITION`);
     // Yedekleme ayarları gibi bazı ayarlar yedekteki eski hâline dönmesin
     const keep = current.Setting && keepSettings.length
-      ? (await tx.$queryRawUnsafe<{ j: string }[]>(`SELECT coalesce(json_agg(s), '[]')::text AS j FROM ${qt("Setting")} s WHERE s."key" = ANY($1::text[])`, keepSettings))[0]?.j ?? "[]"
-      : "[]";
-    for (const f of fks) await tx.$executeRawUnsafe(`ALTER TABLE ${qt(f.tbl)} DROP CONSTRAINT ${q(f.conname)}`);
-    const tables = Object.keys(current);
-    if (tables.length) await tx.$executeRawUnsafe(`TRUNCATE ${tables.map(qt).join(", ")}`);
-    for (const [t, cols] of Object.entries(m.schema)) {
-      const curCols = new Set(current[t].map((c) => c.n));
-      const use = cols.map((c) => c.n).filter((c) => curCols.has(c)).map(q).join(", ");
-      const names = (byTable.get(t) ?? []).sort((a, b) => Number(a.split("/")[2]) - Number(b.split("/")[2]));
-      let n = 0;
-      for (const name of names) {
-        const json = gunzipSync(await readFile(recordPath(o.dir, name))).toString("utf8");
-        n += await tx.$executeRawUnsafe(`INSERT INTO ${qt(t)} (${use}) SELECT ${use} FROM json_populate_recordset(NULL::${qt(t)}, $1::json)`, json);
+      ? await tx.$queryRawUnsafe<{ j: string }[]>(`SELECT ${rowJson(current.Setting)} AS j FROM ${qt("Setting")} WHERE \`key\` IN (${keepSettings.map(() => "?").join(", ")})`, ...keepSettings)
+      : [];
+    await tx.$executeRawUnsafe("SET FOREIGN_KEY_CHECKS = 0");
+    try {
+      for (const t of Object.keys(current)) await tx.$executeRawUnsafe(`DELETE FROM ${qt(t)}`);
+      for (const [t, cols] of Object.entries(m.schema)) {
+        const cur = new Map(current[t].map((c) => [c.n, c]));
+        const use = cols.filter((c) => cur.has(c.n));
+        const names = (byTable.get(t) ?? []).sort((a, b) => Number(a.split("/")[2]) - Number(b.split("/")[2]));
+        let n = 0;
+        for (const name of names) {
+          const rows = JSON.parse(gunzipSync(await readFile(recordPath(o.dir, name))).toString("utf8")) as Record<string, unknown>[];
+          n += await insertRows(tx, t, use, rows);
+        }
+        if (n !== (m.rows[t] ?? 0)) throw new BackupError(`${t} tablosunda ${m.rows[t]} satır beklenirken ${n} yüklendi`);
       }
-      if (n !== (m.rows[t] ?? 0)) throw new BackupError(`${t} tablosunda ${m.rows[t]} satır beklenirken ${n} yüklendi`);
+      if (keep.length) {
+        await tx.$executeRawUnsafe(`DELETE FROM ${qt("Setting")} WHERE \`key\` IN (${keepSettings.map(() => "?").join(", ")})`, ...keepSettings);
+        await insertRows(tx, "Setting", current.Setting, keep.map((k) => (typeof k.j === "string" ? JSON.parse(k.j) : k.j) as Record<string, unknown>));
+      }
+    } finally {
+      await tx.$executeRawUnsafe("SET FOREIGN_KEY_CHECKS = 1");
     }
-    if (keep !== "[]") {
-      await tx.$executeRawUnsafe(`DELETE FROM ${qt("Setting")} WHERE "key" = ANY($1::text[])`, keepSettings);
-      await tx.$executeRawUnsafe(`INSERT INTO ${qt("Setting")} SELECT * FROM json_populate_recordset(NULL::${qt("Setting")}, $1::json)`, keep);
+    // Yabancı anahtarlar: karşılığı olmayan satır kaldıysa geri al (PostgreSQL sürümünde kısıtlar yeniden eklenirken denetlenir)
+    const groups = new Map<string, { tbl: string; rtbl: string; cols: [string, string][] }>();
+    for (const f of fks) {
+      const k = `${f.tbl}.${f.name}`;
+      if (!groups.has(k)) groups.set(k, { tbl: f.tbl, rtbl: f.rtbl, cols: [] });
+      groups.get(k)!.cols.push([f.col, f.rcol]);
     }
-    for (const f of fks) await tx.$executeRawUnsafe(`ALTER TABLE ${qt(f.tbl)} ADD CONSTRAINT ${q(f.conname)} ${f.def}`);
-    const seqs = await readSequences(tx);
-    for (const s of Object.keys(seqs)) {
-      if (!(s in m.sequences)) continue;
-      const v = m.sequences[s];
-      await tx.$queryRawUnsafe(`SELECT setval($1::regclass, $2::bigint, $3::boolean)::text`, `${q(sch)}.${q(s)}`, v ?? 1, v != null);
+    for (const [k, g] of groups) {
+      const on = g.cols.map(([c, r]) => `p.${q(r)} = c.${q(c)}`).join(" AND ");
+      const notNull = g.cols.map(([c]) => `c.${q(c)} IS NOT NULL`).join(" AND ");
+      const bad = await tx.$queryRawUnsafe<{ n: number | bigint }[]>(`SELECT COUNT(*) AS n FROM ${qt(g.tbl)} c WHERE ${notNull} AND NOT EXISTS (SELECT 1 FROM ${qt(g.rtbl)} p WHERE ${on})`);
+      if (Number(bad[0]?.n ?? 0)) throw new BackupError(`Yedekte bağlantısı kopuk kayıt var (${k}); hiçbir şey değişmedi`);
     }
   }, { timeout: 60 * 60_000, maxWait: 60_000 });
+}
+
+/** [MYSQL] Satırları parametreli çok satırlı INSERT ile yazar (bir komutta en çok ~20 000 değer). JSON sütunları metin olarak gönderilir. */
+async function insertRows(tx: Tx, t: string, cols: ColInfo[], rows: Record<string, unknown>[]): Promise<number> {
+  if (!rows.length || !cols.length) return 0;
+  const per = Math.max(1, Math.floor(20000 / cols.length));
+  const list = cols.map((c) => q(c.n)).join(", ");
+  const one = `(${cols.map(() => "?").join(", ")})`;
+  let n = 0;
+  for (let i = 0; i < rows.length; i += per) {
+    const part = rows.slice(i, i + per);
+    const vals: unknown[] = [];
+    for (const r of part) for (const c of cols) {
+      const v = r[c.n];
+      vals.push(v === undefined || v === null ? null : c.t === "json" || (typeof v === "object") ? JSON.stringify(v) : typeof v === "boolean" ? (v ? 1 : 0) : v);
+    }
+    n += await tx.$executeRawUnsafe(`INSERT INTO ${qt(t)} (${list}) VALUES ${part.map(() => one).join(", ")}`, ...vals);
+  }
+  return n;
 }
 
 /** Yedekteki dosyaları yükleme klasörüne kopyalar (var olanın üstüne yazar, yedekte olmayanı silmez). */

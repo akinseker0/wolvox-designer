@@ -24,7 +24,7 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
+  provider = "mysql"
   url      = env("DATABASE_URL")
 }
 
@@ -45,24 +45,24 @@ model Setting {
 // /ayarlar/subeler
 model Branch {
   id           String      @id @default(cuid())
-  name         String // üst çubukta görünen şube adı ("Merkez")
+  name         String @db.MediumText // üst çubukta görünen şube adı ("Merkez")
   isMain       Boolean     @default(false)
   managerId    String? // Sorumlu (kullanıcı)
   manager      User?       @relation("BranchManager", fields: [managerId], references: [id]) // [KOPYA]
-  phone        String?
-  phone2       String?
-  email        String?
-  province     String? // il
-  district     String? // ilçe
-  neighborhood String?
-  street       String? // cadde
-  alley        String? // sokak
-  buildingName String?
-  buildingNo   String?
-  floor        String?
-  apartmentNo  String?
-  directions   String? // adres notu / tarifi
-  note         String?
+  phone        String? @db.MediumText
+  phone2       String? @db.MediumText
+  email        String? @db.MediumText
+  province     String? @db.MediumText // il
+  district     String? @db.MediumText // ilçe
+  neighborhood String? @db.MediumText
+  street       String? @db.MediumText // cadde
+  alley        String? @db.MediumText // sokak
+  buildingName String? @db.MediumText
+  buildingNo   String? @db.MediumText
+  floor        String? @db.MediumText
+  apartmentNo  String? @db.MediumText
+  directions   String? @db.MediumText // adres notu / tarifi
+  note         String? @db.MediumText
   users        User[]
   warehouses   Warehouse[]
 }
@@ -70,8 +70,8 @@ model Branch {
 model Role {
   id          String           @id @default(cuid())
   code        String           @unique // SUPERADMIN, SALES, TECHNICIAN, PARTNER veya özel
-  name        String
-  description String?
+  name        String @db.MediumText
+  description String? @db.MediumText
   isSystem    Boolean          @default(false) // Süperadmin ve Partner kopyalanamaz/silinemez
   isDefault   Boolean          @default(false)
   permissions RolePermission[]
@@ -114,14 +114,14 @@ model User {
   permOverrides        UserPermission[]
   partnerId            String? // Partner rolündeki kullanıcı hangi partner firmaya bağlı
   partner              Partner?            @relation(fields: [partnerId], references: [id])
-  name                 String
+  name                 String @db.MediumText
   email                String              @unique // giriş adı
-  phone                String? // santral tıkla-ara ve SMS kodu için cep
-  passwordHash         String // en az 8 karakter
+  phone                String? @db.MediumText // santral tıkla-ara ve SMS kodu için cep
+  passwordHash         String @db.MediumText // en az 8 karakter
   sessionsValidAfter   DateTime? // [KOPYA] şifre değişince bundan önce açılmış oturumlar geçersiz
   smsOtpEnabled        Boolean             @default(false) // Ayarlar > Genel > Giriş güvenliği: SMS kodu
   totpEnabled          Boolean             @default(false) // Doğrulama uygulaması
-  totpSecret           String? // [KOPYA] şifreli saklanır (lib/secret.ts)
+  totpSecret           String? @db.MediumText // [KOPYA] şifreli saklanır (lib/secret.ts)
   totpConfirmed        Boolean             @default(false) // [KOPYA] kullanıcı uygulamayı ilk girişte eşledi mi
   totpLastStep         Int? // [KOPYA] aynı kodun ikinci kez kullanılmasını engeller
   loginOtps            LoginOtp[]
@@ -164,7 +164,7 @@ model PushSubscription {
   user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
   endpoint  String  @unique
   keys      Json
-  userAgent String?
+  userAgent String? @db.MediumText
 }
 
 // /ayarlar/menu — muhtemelen Setting "menu.layout" JSON'u; ayrı tablo da olabilir
@@ -179,18 +179,18 @@ model MenuLayout {
 model Customer {
   id               String                @id @default(cuid())
   customerNo       Int?                  @unique // müşteri no; kartta boş ("—") olabilir
-  name             String // ad soyad / unvan
+  name             String @db.MediumText // ad soyad / unvan
   purchaseOrders   PurchaseOrder[]       @relation("PurchaseOrderSupplier") // [MÜŞTERİ 11b.2]
   isCompany        Boolean               @default(false) // [KOD]
   partnerId        String? // null = kendi firmamızın müşterisi; dolu = partner müşterisi
   partner          Partner?              @relation(fields: [partnerId], references: [id])
-  phone            String? // normalize saklanır (aramada boşluksuz eşleşme)
-  phone2           String?
-  email            String?
-  taxNumber        String?
-  taxOffice        String?
-  nationalId       String? // TC kimlik no
-  notesText        String?               @map("notes") // [KOD] form alanı adı notes (ilişki adıyla çakışmasın diye eşlendi)
+  phone            String? @db.MediumText // normalize saklanır (aramada boşluksuz eşleşme)
+  phone2           String? @db.MediumText
+  email            String? @db.MediumText
+  taxNumber        String? @db.MediumText
+  taxOffice        String? @db.MediumText
+  nationalId       String? @db.MediumText // TC kimlik no
+  notesText        String?               @map("notes") @db.MediumText // [KOD] form alanı adı notes (ilişki adıyla çakışmasın diye eşlendi)
   addresses        CustomerAddress[]
   devices          CustomerDevice[]
   notes            CustomerNote[]
@@ -205,7 +205,7 @@ model Customer {
   calls            Call[]
   createdAt        DateTime              @default(now())
   deletedAt        DateTime?
-  companyTitle     String? // [KOD] firma unvanı (isCompany ise)
+  companyTitle     String? @db.MediumText // [KOD] firma unvanı (isCompany ise)
   quotes           Quote[] // [KOPYA]
   paymentLinks     PaymentLink[]
   // [WOLVOX] CARI kartındaki müşteri / tedarikçi ayrımı. Bir kart ikisi birden olabilir.
@@ -225,7 +225,7 @@ model Customer {
   contacts         CustomerContact[]
   reconciliations  CariReconciliation[]
   // [MÜŞTERİ 8a.1] karta bağlı fiyat listesi (Wolvox CARI.BLFIYATLISTE / STOK_FIYAT_LISTE), boşsa genel liste ya da kart fiyatı
-  priceListId      String?
+  priceListId      String? @db.MediumText
   salesOrders      SalesOrder[]
   waybills         Waybill[]
   // [WOLVOX] CARI.GRUBU / ARA_GRUBU / ALT_GRUBU: grup tanımlarından seçilen üç kademe (grup › ara grup › alt grup).
@@ -238,8 +238,8 @@ model Customer {
   subGroup         CustomerGroup?        @relation("CustomerGroup3", fields: [subGroupId], references: [id], onDelete: SetNull)
   // [WOLVOX] CARI.OZEL_KODU1-3: serbest metin özel kodlar (bölge, kaynak, temsilci vb.), listede süzme için
   specialCode1     String?
-  specialCode2     String?
-  specialCode3     String?
+  specialCode2     String? @db.MediumText
+  specialCode3     String? @db.MediumText
 
   @@index([groupId])
   @@index([midGroupId])
@@ -251,12 +251,12 @@ model Customer {
 // Wolvox alt kademeyi üst grubun adıyla (UST_GRUP_ADI) bağlar; burada parentId ile bağlanır.
 model CustomerGroup {
   id         String          @id @default(cuid())
-  name       String
+  name       String @db.MediumText
   level      Int             @default(1)
   parentId   String?
   parent     CustomerGroup?  @relation("CustomerGroupTree", fields: [parentId], references: [id], onDelete: Restrict)
   children   CustomerGroup[] @relation("CustomerGroupTree")
-  note       String? // ACIKLAMA
+  note       String? @db.MediumText // ACIKLAMA
   sortNo     Int             @default(0) // SIRA_NO
   createdAt  DateTime        @default(now())
   customers1 Customer[]      @relation("CustomerGroup1")
@@ -271,11 +271,11 @@ model CustomerContact {
   id         String   @id @default(cuid())
   customerId String
   customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
-  name       String
-  title      String? // görevi
-  phone      String?
-  email      String?
-  note       String?
+  name       String @db.MediumText
+  title      String? @db.MediumText // görevi
+  phone      String? @db.MediumText
+  email      String? @db.MediumText
+  note       String? @db.MediumText
   isPrimary  Boolean  @default(false)
   createdAt  DateTime @default(now())
 
@@ -291,12 +291,12 @@ model CariReconciliation {
   balance    Decimal   @db.Decimal(14, 2) // o tarihteki bakiye (+ cari borçlu, − biz borçluyuz)
   token      String    @unique
   status     String    @default("HAZIR") // HAZIR | GONDERILDI | ONAYLANDI | ITIRAZ
-  channel    String? // EPOSTA | WHATSAPP | ELDEN
+  channel    String? @db.MediumText // EPOSTA | WHATSAPP | ELDEN
   sentAt     DateTime?
   answeredAt DateTime?
-  answerName String? // yanıtlayan kişi
-  answerNote String?
-  userId     String?
+  answerName String? @db.MediumText // yanıtlayan kişi
+  answerNote String? @db.MediumText
+  userId     String? @db.MediumText
   createdAt  DateTime  @default(now())
 
   @@index([customerId])
@@ -307,13 +307,13 @@ model Attachment {
   id         String   @id @default(cuid())
   entityType String // Customer | Cheque | CustomerDevice | LedgerItem | Employee | Project | Delivery | Product | WorkOrder ...
   entityId   String
-  url        String // /api/dosya/<klasör>/<ad>
-  name       String // kullanıcının verdiği ad ya da dosya adı
-  mime       String
+  url        String @db.MediumText // /api/dosya/<klasör>/<ad>
+  name       String @db.MediumText // kullanıcının verdiği ad ya da dosya adı
+  mime       String @db.MediumText
   size       Int
-  kind       String? // SOZLESME | BELGE | GORSEL | ONCE | SONRA ...
-  note       String?
-  userId     String?
+  kind       String? @db.MediumText // SOZLESME | BELGE | GORSEL | ONCE | SONRA ...
+  note       String? @db.MediumText
+  userId     String? @db.MediumText
   createdAt  DateTime @default(now())
 
   @@index([entityType, entityId])
@@ -326,9 +326,9 @@ model CurrencyRate {
   rate         Decimal   @db.Decimal(14, 4) // satış (döviz satış / efektif satış değil)
   buyRate      Decimal?  @db.Decimal(14, 4)
   bulletinDate DateTime?
-  source       String // TCMB | MANUAL
-  note         String?
-  createdById  String?
+  source       String @db.MediumText // TCMB | MANUAL
+  note         String? @db.MediumText
+  createdById  String? @db.MediumText
   createdAt    DateTime  @default(now())
 
   @@index([currency, createdAt])
@@ -341,8 +341,8 @@ model DocCounter {
   id        String   @id @default(cuid())
   code      String   @unique // SAYACKODU (SF, AF, CH ...)
   docType   String // SAYACTIPI: SATIS_FATURASI | ALIS_FATURASI | SATIS_IADE | ALIS_IADE | MASRAF_FATURASI | CARI_HAREKET | URETIM
-  name      String // ACIKLAMA
-  series    String? // FATURA_SERI
+  name      String @db.MediumText // ACIKLAMA
+  series    String? @db.MediumText // FATURA_SERI
   prefix    String   @default("") // BASINA_EKLE
   suffix    String   @default("") // SONUNA_EKLE
   digits    Int      @default(6) // BASAMAK_SAYISI
@@ -373,17 +373,17 @@ model AccountMovement {
   fxRate         Decimal?  @db.Decimal(14, 4) // Wolvox DOVIZ_KURU
   fxDebit        Decimal?  @db.Decimal(14, 2) // Wolvox DVZ_BTUT
   fxCredit       Decimal?  @db.Decimal(14, 2) // Wolvox DVZ_ATUT
-  kind           String // ACILIS, BORC_DEKONTU, ALACAK_DEKONTU, CARI_TAHSILAT, CARI_ODEME, IS_EMRI, IS_EMRI_TAHSILAT, SATIS, SATIS_TAHSILAT, KIRALAMA_TAKSIT, KIRALAMA_TAHSILAT, PROJE, PROJE_TAHSILAT
+  kind           String @db.MediumText // ACILIS, BORC_DEKONTU, ALACAK_DEKONTU, CARI_TAHSILAT, CARI_ODEME, IS_EMRI, IS_EMRI_TAHSILAT, SATIS, SATIS_TAHSILAT, KIRALAMA_TAKSIT, KIRALAMA_TAHSILAT, PROJE, PROJE_TAHSILAT
   auto           Boolean   @default(false) // true = belgeden türetildi, elle silinemez
   refType        String? // WorkOrder | Sale | RentalContract | Project (belge)
   refId          String?
-  sourceId       String? // belgenin içindeki satır: Payment / RentalInstallment / RentalPayment / ProjectItem / ProjectCollection id
+  sourceId       String? @db.MediumText // belgenin içindeki satır: Payment / RentalInstallment / RentalPayment / ProjectItem / ProjectCollection id
   docNo          String? // ekranda görünen belge no (Wolvox EVRAK_NO)
-  note           String?
-  cashMovementId String? // elle tahsilat / ödemenin kasa hareketi
+  note           String? @db.MediumText
+  cashMovementId String? @db.MediumText // elle tahsilat / ödemenin kasa hareketi
   pairId         String? // virman: iki carinin satırını bağlar (Wolvox TK_CariVirmanF)
-  salesOrderId   String? // [MÜŞTERİ 8c.5] sipariş avansı olarak alınan tahsilat
-  userId         String?
+  salesOrderId   String? @db.MediumText // [MÜŞTERİ 8c.5] sipariş avansı olarak alınan tahsilat
+  userId         String? @db.MediumText
   createdAt      DateTime  @default(now())
 
   @@index([customerId, date])
@@ -396,18 +396,18 @@ model CustomerAddress {
   id            String                @id @default(cuid())
   customerId    String
   customer      Customer              @relation(fields: [customerId], references: [id], onDelete: Cascade)
-  label         String? // "İş yeri", "Yazlık"; birincil adres için null
+  label         String? @db.MediumText // "İş yeri", "Yazlık"; birincil adres için null
   isPrimary     Boolean               @default(false)
-  city          String // il
-  district      String // ilçe
-  neighborhood  String? // mahalle
-  avenue        String? // cadde
-  street        String? // sokak
-  apartmentName String? // [KOD] apartman adı
-  buildingNo    String?
-  floor         String?
-  apartmentNo   String?
-  addressNote   String? // [KOD] adres tarifi
+  city          String @db.MediumText // il
+  district      String @db.MediumText // ilçe
+  neighborhood  String? @db.MediumText // mahalle
+  avenue        String? @db.MediumText // cadde
+  street        String? @db.MediumText // sokak
+  apartmentName String? @db.MediumText // [KOD] apartman adı
+  buildingNo    String? @db.MediumText
+  floor         String? @db.MediumText
+  apartmentNo   String? @db.MediumText
+  addressNote   String? @db.MediumText // [KOD] adres tarifi
   lat           Float? // haritada iğne / "konumunu kaydet"
   lng           Float?
   geoPrecision  GeoPrecision          @default(NONE) // kartta "İlçe düzeyinde (yaklaşık)" etiketi
@@ -437,26 +437,26 @@ model CustomerDevice {
   id                String                      @id @default(cuid())
   customerId        String
   customer          Customer                    @relation(fields: [customerId], references: [id], onDelete: Cascade)
-  addressId         String? // nakilde yeni adrese taşınır
-  productId         String? // katalogdan seçildiyse
-  label             String // [KOD] cihaz adı (yeni müşteri formunda deviceName); serbest yazılabilir
-  serialNo          String? // elle veya "Otomatik üret"
-  saleId            String? // mağaza satışından otomatik eklendiyse
+  addressId         String? @db.MediumText // nakilde yeni adrese taşınır
+  productId         String? @db.MediumText // katalogdan seçildiyse
+  label             String @db.MediumText // [KOD] cihaz adı (yeni müşteri formunda deviceName); serbest yazılabilir
+  serialNo          String? @db.MediumText // elle veya "Otomatik üret"
+  saleId            String? @db.MediumText // mağaza satışından otomatik eklendiyse
   createdAt         DateTime                    @default(now())
   workOrders        WorkOrder[] // [KOPYA]
   // [MÜŞTERİ 10a] cihaz / su arıtma sistemi kartı (Wolvox CARI_SERVIS: MARKASI, MODELI; SERVIS_SERINO.GARANTI_TARIHI)
   kind              String                      @default("CIHAZ") // CIHAZ | ARITMA (su arıtma sistemi)
-  brand             String?
-  model             String?
-  capacity          String? // ör. 400 GPD, 5 aşama
-  specs             String? // teknik özellikler (serbest metin)
+  brand             String? @db.MediumText
+  model             String? @db.MediumText
+  capacity          String? @db.MediumText // ör. 400 GPD, 5 aşama
+  specs             String? @db.MediumText // teknik özellikler (serbest metin)
   installedAt       DateTime? // kurulum tarihi (montaj işi bitince boşsa dolar)
   commissionedAt    DateTime? // devreye alma
   warrantyStart     DateTime?
   warrantyEnd       DateTime?
   maintenanceMonths Int? // cihazın genel bakım periyodu (ay)
   active            Boolean                     @default(true)
-  note              String?
+  note              String? @db.MediumText
   components        DeviceComponent[]
   reminders         MaintenanceReminder[]
   contracts         MaintenanceContractDevice[]
@@ -469,12 +469,12 @@ model DeviceComponent {
   id              String         @id @default(cuid())
   deviceId        String
   device          CustomerDevice @relation(fields: [deviceId], references: [id], onDelete: Cascade)
-  productId       String? // değişimde kullanılan ürün (ör. sediment filtre)
-  name            String
+  productId       String? @db.MediumText // değişimde kullanılan ürün (ör. sediment filtre)
+  name            String @db.MediumText
   periodMonths    Int? // değişim periyodu (ay)
   lastChangedAt   DateTime?
   nextDueAt       DateTime?
-  lastWorkOrderId String?
+  lastWorkOrderId String? @db.MediumText
   sort            Int            @default(0)
   active          Boolean        @default(true)
   createdAt       DateTime       @default(now())
@@ -489,7 +489,7 @@ model CustomerNote {
   customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
   authorId   String
   author     User     @relation(fields: [authorId], references: [id]) // [KOPYA]
-  text       String
+  text       String @db.MediumText
   createdAt  DateTime @default(now())
 }
 
@@ -497,25 +497,25 @@ model CustomerNote {
 
 model Category {
   id       String    @id @default(cuid())
-  name     String
-  parentId String? // alt grup: üst grubun id'si
+  name     String @db.MediumText
+  parentId String? @db.MediumText // alt grup: üst grubun id'si
   products Product[]
 }
 
 // Not: adında "cihaz" geçen kategoriler mağaza satışında "müşterinin cihazlarına ekle" seçeneğini açar (sitedeki kural isim tabanlı).
 model Brand {
   id       String    @id @default(cuid())
-  name     String
+  name     String @db.MediumText
   products Product[]
 }
 
 model Unit {
   id       String    @id @default(cuid())
-  name     String
+  name     String @db.MediumText
   decimals Int       @default(0) // miktar hassasiyeti
   isActive Boolean   @default(true) // [KOD]
   products Product[]
-  code     String? // e-Fatura UBL birim kodu: C62 Adet, HUR Saat, DAY Gün, MON Ay, MTR Metre, MTK m², KGM, GRM, LTR, SET, PA Paket, BX Kutu
+  code     String? @db.MediumText // e-Fatura UBL birim kodu: C62 Adet, HUR Saat, DAY Gün, MON Ay, MTR Metre, MTK m², KGM, GRM, LTR, SET, PA Paket, BX Kutu
 }
 
 enum Currency {
@@ -555,7 +555,7 @@ enum StockMoveKind {
 
 model Product {
   id               String             @id @default(cuid())
-  name             String
+  name             String @db.MediumText
   code             String?            @unique // stok kodu
   barcode          String?            @unique
   unitId           String?
@@ -564,25 +564,25 @@ model Product {
   category         Category?          @relation(fields: [categoryId], references: [id])
   brandId          String?
   brand            Brand?             @relation(fields: [brandId], references: [id])
-  shelf            String? // stok rafı
+  shelf            String? @db.MediumText // stok rafı
   purchasePrice    Decimal?           @db.Decimal(14, 4)
   purchaseCurrency Currency           @default(TRY) // USD ise TL alış kur değişince yeniden hesaplanır
   salePrice        Decimal?           @db.Decimal(14, 2)
   vatRate          Int                @default(20)
   // [WOLVOX] STOK.KDV_ISTISNA_KODU ve tevkifat kodu: faturaya eklenince satıra gelir (Ayarlar > Fatura tanımları)
-  vatExemptionCode String?
-  withholdingCode  String?
+  vatExemptionCode String? @db.MediumText
+  withholdingCode  String? @db.MediumText
   pricesIncludeVat Boolean            @default(true)
   salesBonus       Decimal?           @db.Decimal(14, 2) // primli ürün: mağaza satışında satış primi
-  imageUrl         String?
+  imageUrl         String? @db.MediumText
   // [WOLVOX] STOK: kart türü (TICARI ticari mal, HAMMADDE, YARI_MAMUL, MAMUL, YEDEK_PARCA), ACIKLAMA1-4, MODELI,
   // BIRIMI_2 + çarpan (1 ikinci birim = unit2Factor ana birim), SERINO_KULLAN (SERI | LOT), MIKTAR_MINIMUM / MAXIMUM
   kind             String             @default("TICARI")
-  description      String?
-  model            String?
-  unit2Id          String?
+  description      String? @db.MediumText
+  model            String? @db.MediumText
+  unit2Id          String? @db.MediumText
   unit2Factor      Decimal?           @db.Decimal(14, 4)
-  trackMode        String? // SERI | LOT; boşsa takip yok
+  trackMode        String? @db.MediumText // SERI | LOT; boşsa takip yok
   minQty           Decimal?           @db.Decimal(14, 3)
   maxQty           Decimal?           @db.Decimal(14, 3)
   // [MÜŞTERİ 2026-12-22] Garantili ürün ve garanti süresi (ay; ekranda ay ya da yıl). Satışta müşteri cihazı açılırsa
@@ -613,9 +613,9 @@ model Product {
 // /urunler/hizmetler
 model Service {
   id                 String           @id @default(cuid())
-  name               String
-  code               String? // hizmet kodu
-  unitName           String? // birim (saat, adet, gün...)
+  name               String @db.MediumText
+  code               String? @db.MediumText // hizmet kodu
+  unitName           String? @db.MediumText // birim (saat, adet, gün...)
   defaultPrice       Decimal?         @db.Decimal(14, 2)
   maintenanceMonths  Int? // dolu ise iş bitince bitiş+N ay bakım hatırlatması açılır
   vatRate            Int              @default(20)
@@ -634,9 +634,9 @@ model ExchangeRate {
   usdTry       Decimal   @db.Decimal(12, 4)
   buyRate      Decimal?  @db.Decimal(12, 4) // TCMB döviz alış
   bulletinDate DateTime? // TCMB bülten tarihi
-  source       String // "TCMB" | "MANUAL"
-  note         String?
-  createdById  String?
+  source       String @db.MediumText // "TCMB" | "MANUAL"
+  note         String? @db.MediumText
+  createdById  String? @db.MediumText
   createdAt    DateTime  @default(now())
 }
 
@@ -668,7 +668,7 @@ model WorkOrder {
   addressId             String?
   address               CustomerAddress?     @relation("WoAddress", fields: [addressId], references: [id]) // [KOPYA]
   addressSnapshot       Json? // iş açıldığı andaki adres (adres silinse de görünür)
-  targetAddressId       String? // [KOD] nakil/devir: yeni montaj adresi
+  targetAddressId       String? @db.MediumText // [KOD] nakil/devir: yeni montaj adresi
   customerDeviceId      String? // [KOD]
   customerDevice        CustomerDevice?      @relation(fields: [customerDeviceId], references: [id]) // [KOPYA]
   serviceId             String
@@ -681,18 +681,18 @@ model WorkOrder {
   createdBy             User                 @relation("WoCreatedBy", fields: [createdById], references: [id]) // [KOPYA]
   status                WorkOrderStatus      @default(CENTER)
   scheduledAt           DateTime? // [KOD] planlanan tarih
-  description           String?
-  notes                 String? // [KOD] düzenleme formunda notes
+  description           String? @db.MediumText
+  notes                 String? @db.MediumText // [KOD] düzenleme formunda notes
   totalAmount           Decimal              @default(0) @db.Decimal(14, 2) // kalemlerin toplamı
   invoiceStatus         InvoiceFlag          @default(NONE) // [KOD] etiket haritası NONE|PENDING|SENT|ISSUED; setInvoiceRequired ile PENDING
-  externalInvoiceNo     String?
+  externalInvoiceNo     String? @db.MediumText
   rental                RentalContract?      @relation(fields: [rentalId], references: [id])
-  saleId                String? // mağaza satışından açılan montaj işi
+  saleId                String? @db.MediumText // mağaza satışından açılan montaj işi
   rentalId              String? // kiralama sözleşmesinden açılan bakım işi
-  reminderId            String? // periyodik bakımdan dönüşen iş
+  reminderId            String? @db.MediumText // periyodik bakımdan dönüşen iş
   doneAt                DateTime? // teknisyen "İşi bitir"
   completedAt           DateTime? // yetkili hakediş tanımlayıp tamamladı (kilit)
-  cancelReason          String?
+  cancelReason          String? @db.MediumText
   gpsLat                Float? // [KOD] işi bitirirken konum
   gpsLng                Float? // [KOD]
   items                 WorkOrderItem[]
@@ -702,30 +702,30 @@ model WorkOrder {
   history               WorkOrderEvent[]
   createdAt             DateTime             @default(now())
   gpsAccuracy           Float? // [KOD]
-  closeNote             String? // [KOD] completeWorkOrder
-  statusNote            String? // [KOD] setWorkOrderStatus (erteleme/iptal nedeni)
+  closeNote             String? @db.MediumText // [KOD] completeWorkOrder
+  statusNote            String? @db.MediumText // [KOD] setWorkOrderStatus (erteleme/iptal nedeni)
   paymentPromiseDate    DateTime? // [KOD] setPaymentPromise
-  layout                String? // [KOD] setWorkOrderLayout (klasik/yeni görünüm)
+  layout                String? @db.MediumText // [KOD] setWorkOrderLayout (klasik/yeni görünüm)
   // Ücret/pay alanları [KOD] updateWorkOrderFees: feeServiceId, feeAmount, feeName, companyShare (partner firma payı), sellerFee
-  feeServiceId          String?
+  feeServiceId          String? @db.MediumText
   feeAmount             Decimal?             @db.Decimal(14, 2)
-  feeName               String?
+  feeName               String? @db.MediumText
   companyShare          Decimal?             @db.Decimal(14, 2)
   sellerFee             Decimal?             @db.Decimal(14, 2)
   remainderMethod       PaymentMethod? // [KOPYA] [KOD alan adı] İşi bitirirken kalan tutarın ödeme şekli (TRANSFER|CARD|OPEN)
   partnerCollectedAt    DateTime? // [KOPYA] markPartnerCollected
-  collectorId           String? // [KOPYA] Alacaklar: kalanı tahsil etmeye giden teknisyen (iş kapalıyken); tamamı alınınca boşalır
+  collectorId           String? @db.MediumText // [KOPYA] Alacaklar: kalanı tahsil etmeye giden teknisyen (iş kapalıyken); tamamı alınınca boşalır
   // [WOLVOX] SERVIS atölye alanları: GELIS_TARIHI/PERSONEL/MUSTERI, TESLIM_TARIHI/PERSONEL/MUSTERI, MUSTERI_ARIZA, EK_PARCALAR, GARANTI_DURUMU
   receivedAt            DateTime? // cihazın servise geldiği an
   receivedById          String? // cihazı teslim alan personel
   receivedBy            User?                @relation("WoReceivedBy", fields: [receivedById], references: [id])
-  receivedFrom          String? // cihazı getiren kişi
+  receivedFrom          String? @db.MediumText // cihazı getiren kişi
   deliveredAt           DateTime? // cihazın müşteriye teslim edildiği an
   deliveredById         String? // teslim eden personel
   deliveredBy           User?                @relation("WoDeliveredBy", fields: [deliveredById], references: [id])
-  deliveredTo           String? // teslim alan kişi
-  faultText             String? // müşterinin bildirdiği arıza
-  accessories           String? // cihazla gelen ek parçalar (kablo, kutu...)
+  deliveredTo           String? @db.MediumText // teslim alan kişi
+  faultText             String? @db.MediumText // müşterinin bildirdiği arıza
+  accessories           String? @db.MediumText // cihazla gelen ek parçalar (kablo, kutu...)
   underWarranty         Boolean              @default(false) // Wolvox GARANTI_DURUMU sayısal; değerlerin anlamı doğrulanmadı, burada evet / hayır
   externals             WorkOrderExternal[]
   // [MÜŞTERİ 10b] talep türü, öncelik (Wolvox TEKNIKDESTEK.ONCELIK), saatli randevu, başlama (SERVIS_FIS_ISLEMLERI.BSL_TARIHI), tespit, imza
@@ -734,9 +734,9 @@ model WorkOrder {
   appointmentAt         DateTime?
   appointmentEnd        DateTime?
   startedAt             DateTime?
-  diagnosis             String? // teknisyenin arıza tespiti (müşterinin bildirdiğinden ayrı)
-  signatureUrl          String?
-  signedName            String?
+  diagnosis             String? @db.MediumText // teknisyenin arıza tespiti (müşterinin bildirdiğinden ayrı)
+  signatureUrl          String? @db.MediumText
+  signedName            String? @db.MediumText
   signedAt              DateTime?
   maintenanceContractId String? // Wolvox SERVIS.BLSOZKODU
   maintenanceContract   MaintenanceContract? @relation(fields: [maintenanceContractId], references: [id])
@@ -755,13 +755,13 @@ model WorkOrderExternal {
   supplierId    String
   supplier      Customer  @relation(fields: [supplierId], references: [id])
   sentAt        DateTime // GIDIS_TARIHI
-  sentDocNo     String? // GIDIS_EVRAKNO
+  sentDocNo     String? @db.MediumText // GIDIS_EVRAKNO
   returnedAt    DateTime? // DONUS_TARIHI
-  returnedDocNo String? // DONUS_EVRAKNO
+  returnedDocNo String? @db.MediumText // DONUS_EVRAKNO
   cost          Decimal   @default(0) @db.Decimal(14, 2)
   charge        Decimal   @default(0) @db.Decimal(14, 2)
-  itemId        String? // charge için açılan WorkOrderItem (elle silinmiş olabilir)
-  note          String?
+  itemId        String? @db.MediumText // charge için açılan WorkOrderItem (elle silinmiş olabilir)
+  note          String? @db.MediumText
   createdById   String
   createdBy     User      @relation(fields: [createdById], references: [id])
   createdAt     DateTime  @default(now())
@@ -775,18 +775,18 @@ model WorkOrderItem {
   id          String      @id @default(cuid())
   workOrderId String
   workOrder   WorkOrder   @relation(fields: [workOrderId], references: [id], onDelete: Cascade)
-  kind        String // [KOD] PRODUCT | SERVICE (catalogId hangisine bakar)
-  catalogId   String? // [KOD] Product.id veya Service.id
-  name        String
+  kind        String @db.MediumText // [KOD] PRODUCT | SERVICE (catalogId hangisine bakar)
+  catalogId   String? @db.MediumText // [KOD] Product.id veya Service.id
+  name        String @db.MediumText
   quantity    Decimal     @db.Decimal(14, 3)
   unitPrice   Decimal     @db.Decimal(14, 2)
   unitCost    Decimal?    @db.Decimal(14, 2) // eklendiği andaki alış fiyatının kopyası (kâr / zarar için)
   fromSale    Boolean     @default(false) // satış montajında gelen ürün: ücretsiz, değiştirilemez
   result      ItemResult? // [KOD] etiket haritası DONE|NOT_DONE|CANCELLED (kalem sonucu; tahmini kullanım)
-  costType    String? // [MÜŞTERİ 10b.14] PARCA | ISCILIK | ULASIM | DIGER (eklendiği anda ürün / hizmet türünden)
+  costType    String? @db.MediumText // [MÜŞTERİ 10b.14] PARCA | ISCILIK | ULASIM | DIGER (eklendiği anda ürün / hizmet türünden)
   warranty    Boolean     @default(false) // garanti kapsamında: müşteriye 0, maliyet kârda gider
   listPrice   Decimal?    @db.Decimal(14, 2) // garantiye alınmadan önceki fiyat (garanti kalkınca geri gelir)
-  serials     String? // [MÜŞTERİ 7c.8] seri / lot izlenen üründe takılan parçanın numaraları (virgül / satır ayrılı)
+  serials     String? @db.MediumText // [MÜŞTERİ 7c.8] seri / lot izlenen üründe takılan parçanın numaraları (virgül / satır ayrılı)
 }
 
 /// [MÜŞTERİ 10b.5] Wolvox TEKNIKDESTEK.ONCELIK. Sıra önemli: küçükten büyüğe sıralamada önce Acil gelir.
@@ -812,8 +812,8 @@ model WorkOrderPhoto {
   workOrderId  String
   workOrder    WorkOrder @relation(fields: [workOrderId], references: [id], onDelete: Cascade)
   type         PhotoType
-  url          String
-  uploadedById String
+  url          String @db.MediumText
+  uploadedById String @db.MediumText
   createdAt    DateTime  @default(now())
 }
 
@@ -824,8 +824,8 @@ model WorkOrderEvent {
   workOrder   WorkOrder @relation(fields: [workOrderId], references: [id], onDelete: Cascade)
   userId      String?
   user        User?     @relation(fields: [userId], references: [id]) // [KOPYA]
-  type        String
-  description String? // [KOPYA] iş geçmişi "Açıklama" sütunu
+  type        String @db.MediumText
+  description String? @db.MediumText // [KOPYA] iş geçmişi "Açıklama" sütunu
   plannedAt   DateTime? // [KOPYA] o andaki planlanan tarih
   data        Json?
   smsAt       DateTime? // [KOPYA] otomatik SMS kuralı bu olay için işlendi (gönderildi ya da atlandı)
@@ -853,8 +853,8 @@ enum PaymentMethod {
 model Cashbox {
   id           String           @id @default(cuid())
   type         CashboxType
-  name         String
-  iban         String?
+  name         String @db.MediumText
+  iban         String? @db.MediumText
   technicianId String?          @unique
   technician   User?            @relation("TechCashbox", fields: [technicianId], references: [id])
   partnerId    String?          @unique
@@ -865,8 +865,8 @@ model Cashbox {
   isOfficial   Boolean          @default(true) // resmi / gayri resmi kasa (müşteri isteği 3a.1; Wolvox KASA'da karşılığı görülmedi)
   isDefault    Boolean          @default(false) // tahsilatın düştüğü ana merkez kasa
   active       Boolean          @default(true)
-  branchId     String? // bağlı şube (Branch.id)
-  note         String?
+  branchId     String? @db.MediumText // bağlı şube (Branch.id)
+  note         String? @db.MediumText
 }
 
 enum CurrencyCode {
@@ -879,15 +879,15 @@ enum CurrencyCode {
 // /ayarlar/odeme — her hesap aynı zamanda bir banka bakiyesi (/finans/kasalar/banka/<id>)
 model BankAccount {
   id               String            @id @default(cuid())
-  name             String // [KOD] ör. "<Banka> POS"
-  branch           String?
-  accountHolder    String? // [KOD]
+  name             String @db.MediumText // [KOD] ör. "<Banka> POS"
+  branch           String? @db.MediumText
+  accountHolder    String? @db.MediumText // [KOD]
   currency         CurrencyCode      @default(TRY)
-  accountNo        String?
-  iban             String?
+  accountNo        String? @db.MediumText
+  iban             String? @db.MediumText
   showOnDocs       Boolean           @default(true) // [KOD]
   isDefault        Boolean           @default(false)
-  notes            String? // [KOD]
+  notes            String? @db.MediumText // [KOD]
   posDevices       PosDevice[]
   movements        CashMovement[]
   cheques          Cheque[]
@@ -895,7 +895,7 @@ model BankAccount {
   chequeMoves      ChequeMovement[]
   // Wolvox BANKA_HESAP: HESAP_TURU, VADELI, KREDI_LIMITI, ROTATIF_KRLIMITI
   kind             String            @default("VADESIZ") // VADESIZ | VADELI | KMH | KREDI | KREDI_KARTI | POS
-  bankName         String? // banka (Wolvox BANKA_ADI); name hesabın görünen adı
+  bankName         String? @db.MediumText // banka (Wolvox BANKA_ADI); name hesabın görünen adı
   parentId         String? // alt hesap: ana hesaba bağlı
   parent           BankAccount?      @relation("BankSub", fields: [parentId], references: [id])
   children         BankAccount[]     @relation("BankSub")
@@ -907,8 +907,8 @@ model BankAccount {
   // şirket kredi kartı (kind KREDI_KARTI): Wolvox KREDI_KARTI tanımı. Kart numarası asla saklanmaz, yalnız son 4 hane.
   statementDay     Int? // hesap kesim günü (1-28)
   dueDay           Int? // son ödeme günü (1-28)
-  cardHolderUserId String? // kartı kullanan personel
-  last4            String?
+  cardHolderUserId String? @db.MediumText // kartı kullanan personel
+  last4            String? @db.MediumText
   cardTxs          CardTransaction[]
 }
 
@@ -918,23 +918,23 @@ model CardTransaction {
   bankAccountId    String
   bankAccount      BankAccount @relation(fields: [bankAccountId], references: [id])
   date             DateTime // işlem tarihi
-  kind             String // HARCAMA | IADE | ODEME | FAIZ_MASRAF
+  kind             String @db.MediumText // HARCAMA | IADE | ODEME | FAIZ_MASRAF
   amount           Decimal     @db.Decimal(14, 2)
   groupNo          String? // taksitli harcamanın satırları aynı grup (Wolvox BAG_NO)
   installmentNo    Int         @default(1)
   installmentCount Int         @default(1)
   statementMonth   String // ekstre dönemi "YYYY-MM"
   dueDate          DateTime // o ekstrenin son ödeme tarihi
-  merchant         String? // işyeri
-  category         String? // gider kategorisi
-  costCenterId     String?
-  projectId        String?
-  invoiceId        String?
-  ledgerItemId     String? // "gider olarak işle" ile açılan gelir-gider kaydı
-  cashMovementId   String? // borç ödemesinin kasa / banka hareketi
-  importKey        String? // ekstre aktarımında tekrar kontrolü
-  note             String?
-  createdById      String?
+  merchant         String? @db.MediumText // işyeri
+  category         String? @db.MediumText // gider kategorisi
+  costCenterId     String? @db.MediumText
+  projectId        String? @db.MediumText
+  invoiceId        String? @db.MediumText
+  ledgerItemId     String? @db.MediumText // "gider olarak işle" ile açılan gelir-gider kaydı
+  cashMovementId   String? @db.MediumText // borç ödemesinin kasa / banka hareketi
+  importKey        String? @db.MediumText // ekstre aktarımında tekrar kontrolü
+  note             String? @db.MediumText
+  createdById      String? @db.MediumText
   createdAt        DateTime    @default(now())
 
   @@index([bankAccountId, statementMonth])
@@ -946,8 +946,8 @@ model BankLoan {
   id               String                @id @default(cuid())
   bankAccountId    String // kredinin geçtiği vadesiz hesap (kullanımda paranın girdiği, taksitte çıktığı varsayılan hesap)
   bankAccount      BankAccount           @relation(fields: [bankAccountId], references: [id])
-  name             String // ör. "İşletme kredisi"
-  loanNo           String?
+  name             String @db.MediumText // ör. "İşletme kredisi"
+  loanNo           String? @db.MediumText
   principal        Decimal               @db.Decimal(14, 2) // anapara
   interest         Decimal               @db.Decimal(14, 2) // toplam faiz
   tax              Decimal               @default(0) @db.Decimal(14, 2) // BSMV + KKDF toplamı
@@ -955,10 +955,10 @@ model BankLoan {
   annualRate       Decimal?              @db.Decimal(7, 4)
   startDate        DateTime // kullanım tarihi
   installmentCount Int
-  note             String?
-  cashMovementId   String? // kullanım girişi
+  note             String? @db.MediumText
+  cashMovementId   String? @db.MediumText // kullanım girişi
   closedAt         DateTime?
-  createdById      String?
+  createdById      String? @db.MediumText
   createdAt        DateTime              @default(now())
   installments     BankLoanInstallment[]
 }
@@ -975,7 +975,7 @@ model BankLoanInstallment {
   total          Decimal   @db.Decimal(14, 2)
   paidAt         DateTime?
   paidAmount     Decimal?  @db.Decimal(14, 2)
-  cashMovementId String?
+  cashMovementId String? @db.MediumText
 
   @@index([loanId, no])
 }
@@ -984,7 +984,7 @@ model BankLoanInstallment {
 model CostCenter {
   id        String         @id @default(cuid())
   name      String         @unique
-  code      String?
+  code      String? @db.MediumText
   active    Boolean        @default(true)
   createdAt DateTime       @default(now())
   movements CashMovement[]
@@ -994,11 +994,11 @@ model CostCenter {
 // /ayarlar/odeme: POS cihazı → hangi banka hesabına yatar
 model PosDevice {
   id             String      @id @default(cuid())
-  name           String
+  name           String @db.MediumText
   bankAccountId  String
   bankAccount    BankAccount @relation(fields: [bankAccountId], references: [id])
-  terminalNo     String?
-  notes          String? // [KOD] (formda banka alanı bankId adıyla gelir → bankAccountId)
+  terminalNo     String? @db.MediumText
+  notes          String? @db.MediumText // [KOD] (formda banka alanı bankId adıyla gelir → bankAccountId)
   commissionRate Decimal?    @db.Decimal(5, 2) // peşin çekim komisyonu (%) (Wolvox BANKA_POS_DETAY)
   valorDays      Int         @default(0) // peşin çekimde paranın serbest kaldığı gün
   rates          PosRate[]
@@ -1024,25 +1024,25 @@ model CashMovement {
   bankAccount   BankAccount?  @relation(fields: [bankAccountId], references: [id])
   amount        Decimal       @db.Decimal(14, 2) // + giriş, − çıkış
   method        PaymentMethod
-  kind          String // TAHSILAT, TESLIM, TRANSFER, HAKEDIS_ODEME, GIDER, GELIR, PROJE, ODESME, IADE...
-  refType       String? // WorkOrder | Sale | RentalInstallment | Project | Earning | LedgerItem | PartnerSettlement
-  refId         String?
-  note          String?
+  kind          String @db.MediumText // TAHSILAT, TESLIM, TRANSFER, HAKEDIS_ODEME, GIDER, GELIR, PROJE, ODESME, IADE...
+  refType       String? @db.MediumText // WorkOrder | Sale | RentalInstallment | Project | Earning | LedgerItem | PartnerSettlement
+  refId         String? @db.MediumText
+  note          String? @db.MediumText
   userId        String?
   user          User?         @relation(fields: [userId], references: [id]) // [KOPYA]
   createdAt     DateTime      @default(now()) // işlem tarihi (geçmiş tarihli fişte o gün)
   recordedAt    DateTime      @default(now()) // kaydın girildiği an
-  docNo         String? // dekont / makbuz no
-  category      String? // banka / kasa fişi türü: HAVALE_GELEN, HAVALE_GIDEN, EFT_GELEN, EFT_GIDEN, MASRAF, KOMISYON, FAIZ_GELIR, FAIZ_GIDER, POS_KOMISYON, KREDI, DOVIZ ...
-  currency      String? // hareketin para birimi (boş: hesabın para birimi); amount hesabın para biriminde
+  docNo         String? @db.MediumText // dekont / makbuz no
+  category      String? @db.MediumText // banka / kasa fişi türü: HAVALE_GELEN, HAVALE_GIDEN, EFT_GELEN, EFT_GIDEN, MASRAF, KOMISYON, FAIZ_GELIR, FAIZ_GIDER, POS_KOMISYON, KREDI, DOVIZ ...
+  currency      String? @db.MediumText // hareketin para birimi (boş: hesabın para birimi); amount hesabın para biriminde
   fxRate        Decimal?      @db.Decimal(14, 6) // 1 birim döviz = ? TL
   fxAmount      Decimal?      @db.Decimal(14, 2) // karşı taraf tutarı (döviz alış-satışta diğer hesabın tutarı)
   costCenterId  String?
   costCenter    CostCenter?   @relation(fields: [costCenterId], references: [id])
-  projectId     String?
-  branchId      String?
-  staffUserId   String? // ilgili personel
-  customerId    String? // ilgili cari (banka fişi havale)
+  projectId     String? @db.MediumText
+  branchId      String? @db.MediumText
+  staffUserId   String? @db.MediumText // ilgili personel
+  customerId    String? @db.MediumText // ilgili cari (banka fişi havale)
 
   @@index([bankAccountId, createdAt])
   @@index([cashboxId, createdAt])
@@ -1057,7 +1057,7 @@ model CashPeriod {
   to        DateTime
   expected  Decimal   @db.Decimal(14, 2)
   counted   Decimal?  @db.Decimal(14, 2)
-  note      String?
+  note      String? @db.MediumText
   undoneAt  DateTime?
 }
 
@@ -1070,16 +1070,16 @@ model Payment {
   sale               Sale?         @relation(fields: [saleId], references: [id])
   amount             Decimal       @db.Decimal(14, 2)
   method             PaymentMethod
-  cashboxId          String?
-  posDeviceId        String?
-  bankAccountId      String? // [KOPYA] havale/kart tahsilatının düştüğü banka hesabı
+  cashboxId          String? @db.MediumText
+  posDeviceId        String? @db.MediumText
+  bankAccountId      String? @db.MediumText // [KOPYA] havale/kart tahsilatının düştüğü banka hesabı
   collectedByPartner Boolean       @default(false) // partner işinde kalanı partner tahsil eder
   installments       Int           @default(1) // kart çekiminde taksit sayısı (POS komisyon / valör)
-  customerId         String? // cari ekstreden kartla tahsilat (iş emri / satış yok)
-  accountMovementId  String? // o tahsilatın cari satırı
-  invoiceId          String? // tahsilatın bağlandığı fatura (isteğe bağlı)
-  refundOfId         String? // kısmi / tam iade: iade edilen tahsilat (bu satırın tutarı eksidir)
-  note               String?
+  customerId         String? @db.MediumText // cari ekstreden kartla tahsilat (iş emri / satış yok)
+  accountMovementId  String? @db.MediumText // o tahsilatın cari satırı
+  invoiceId          String? @db.MediumText // tahsilatın bağlandığı fatura (isteğe bağlı)
+  refundOfId         String? @db.MediumText // kısmi / tam iade: iade edilen tahsilat (bu satırın tutarı eksidir)
+  note               String? @db.MediumText
   reversedAt         DateTime? // düzeltmede geri alınır
   createdById        String
   createdBy          User          @relation(fields: [createdById], references: [id]) // [KOPYA]
@@ -1107,20 +1107,20 @@ model PaymentLink {
   provider          PaymentProvider
   customerId        String
   customer          Customer            @relation(fields: [customerId], references: [id])
-  workOrderId       String?
+  workOrderId       String? @db.MediumText
   amount            Decimal             @db.Decimal(14, 2) // oluşturulduğu andaki alacak; ödeme sayfası açılınca güncel alacakla yenilenir
   token             String              @unique
   expiresAt         DateTime // sağlayıcı ayarındaki link geçerlilik günü (vars. 15)
   status            OnlinePaymentStatus @default(PENDING)
-  providerPaymentNo String? // "Ödeme no" sütunu
-  bankAccountId     String? // tahsilatın yazılacağı banka hesabı
+  providerPaymentNo String? @db.MediumText // "Ödeme no" sütunu
+  bankAccountId     String? @db.MediumText // tahsilatın yazılacağı banka hesabı
   paidAt            DateTime?
   paidAmount        Decimal?            @db.Decimal(14, 2)
-  note              String? // ör. fazla ödeme uyarısı
-  createdById       String? // linki oluşturan personel (portaldan açılanda boş)
-  sentTo            String? // SMS gönderilen numara
+  note              String? @db.MediumText // ör. fazla ödeme uyarısı
+  createdById       String? @db.MediumText // linki oluşturan personel (portaldan açılanda boş)
+  sentTo            String? @db.MediumText // SMS gönderilen numara
   sharedAt          DateTime? // [KOPYA] markPaymentLinkShared: müşteriye son paylaşım (SMS / WhatsApp)
-  sharedVia         String? // SMS | WHATSAPP
+  sharedVia         String? @db.MediumText // SMS | WHATSAPP
   createdAt         DateTime            @default(now())
   attempts          PaymentAttempt[]
 }
@@ -1136,9 +1136,9 @@ model PaymentAttempt {
   currency          String              @default("TRY")
   testMode          Boolean             @default(true)
   status            OnlinePaymentStatus @default(PENDING)
-  providerPaymentNo String?
-  failReason        String?
-  ip                String?
+  providerPaymentNo String? @db.MediumText
+  failReason        String? @db.MediumText
+  ip                String? @db.MediumText
   createdAt         DateTime            @default(now())
   paidAt            DateTime?
   checkedAt         DateTime?
@@ -1164,17 +1164,17 @@ model Earning {
   type        EarningType
   userId      String? // teknisyen / satıcı (FIRMA_PAYI'nda null)
   user        User?         @relation(fields: [userId], references: [id]) // [KOPYA]
-  partnerId   String? // FIRMA_PAYI: partnerden alınacak pay
+  partnerId   String? @db.MediumText // FIRMA_PAYI: partnerden alınacak pay
   workOrderId String?
   workOrder   WorkOrder?    @relation(fields: [workOrderId], references: [id])
-  saleId      String?
+  saleId      String? @db.MediumText
   invoiceId   String? // satış faturasına elle eklenen hakediş (ilişki değil; saleId gibi ayrıca okunur)
   lines       EarningLine[] // işlem geçmişinde ayrı "Hakediş satırı" kaydı görünüyor
   amount      Decimal       @db.Decimal(14, 2)
   status      EarningStatus @default(PENDING)
   paidAt      DateTime?
-  paidFrom    String? // kaynak: merkez kasa, banka hesabı veya MAHSUP (teknisyenin kendi kasasından)
-  note        String? // [KOPYA] "Hizmet · <ad>" / özel alan açıklaması
+  paidFrom    String? @db.MediumText // kaynak: merkez kasa, banka hesabı veya MAHSUP (teknisyenin kendi kasasından)
+  note        String? @db.MediumText // [KOPYA] "Hizmet · <ad>" / özel alan açıklaması
   history     Json? // düzeltme/geri alma sebepleri
   createdAt   DateTime      @default(now())
 
@@ -1185,32 +1185,32 @@ model EarningLine {
   id        String  @id @default(cuid())
   earningId String
   earning   Earning @relation(fields: [earningId], references: [id], onDelete: Cascade)
-  serviceId String? // hizmet bazlı satır
-  label     String // "özel alan": yol, fazla mesai vb.
+  serviceId String? @db.MediumText // hizmet bazlı satır
+  label     String @db.MediumText // "özel alan": yol, fazla mesai vb.
   amount    Decimal @db.Decimal(14, 2)
 }
 
 // /finans/gelir-gider: gider/borç ve diğer gelir/alacak kalemleri
 model LedgerItem {
   id             String             @id @default(cuid())
-  kind           String // [KOD] EXPENSE | INCOME (sunucu işlemleri saveFinanceEntry / setFinanceEntryPaid / copyRecurringEntries: tablo adı büyük olasılıkla FinanceEntry)
-  title          String
+  kind           String @db.MediumText // [KOD] EXPENSE | INCOME (sunucu işlemleri saveFinanceEntry / setFinanceEntryPaid / copyRecurringEntries: tablo adı büyük olasılıkla FinanceEntry)
+  title          String @db.MediumText
   amount         Decimal            @db.Decimal(14, 2)
-  note           String? // [KOD]
-  period         String // [KOD] "2026-12"
+  note           String? @db.MediumText // [KOD]
+  period         String @db.MediumText // [KOD] "2026-12"
   dueDate        DateTime? // gelirde beklenen tarih
   recurring      Boolean            @default(false) // "Bu aya aktar"
   settledAt      DateTime? // Ödendi / Tahsil edildi
   createdAt      DateTime           @default(now()) // [KOPYA]
-  cashboxId      String? // null + settled = yalnız işaretlendi, kasaya işlenmedi
-  category       String? // [KOD]
+  cashboxId      String? @db.MediumText // null + settled = yalnız işaretlendi, kasaya işlenmedi
+  category       String? @db.MediumText // [KOD]
   paid           Boolean            @default(false) // [KOD]
-  source         String? // [KOD] ödendiği kasa/banka
+  source         String? @db.MediumText // [KOD] ödendiği kasa/banka
   costCenterId   String?
   costCenter     CostCenter?        @relation(fields: [costCenterId], references: [id])
-  projectId      String?
-  branchId       String?
-  staffUserId    String?
+  projectId      String? @db.MediumText
+  branchId       String? @db.MediumText
+  staffUserId    String? @db.MediumText
   // [MÜŞTERİ 12a.1-2, 12b] tanımlı kategori, harcama tarihi, araç, projelere dağıtım
   categoryId     String?
   ledgerCategory LedgerCategory?    @relation(fields: [categoryId], references: [id], onDelete: SetNull)
@@ -1264,11 +1264,11 @@ model LedgerAllocation {
 
 model Partner {
   id                String              @id @default(cuid())
-  name              String
-  city              String?
-  phone             String?
-  email             String? // hesap özeti e-postası
-  notes             String? // [KOD]
+  name              String @db.MediumText
+  city              String? @db.MediumText
+  phone             String? @db.MediumText
+  email             String? @db.MediumText // hesap özeti e-postası
+  notes             String? @db.MediumText // [KOD]
   autoStockTransfer Boolean             @default(false)
   customers         Customer[]
   users             User[]
@@ -1284,10 +1284,10 @@ model PartnerSettlement {
   id        String   @id @default(cuid())
   partnerId String
   partner   Partner  @relation(fields: [partnerId], references: [id])
-  direction String // BIZ_ODEDIK | BIZ_ALDIK
+  direction String @db.MediumText // BIZ_ODEDIK | BIZ_ALDIK
   amount    Decimal  @db.Decimal(14, 2)
-  cashboxId String
-  note      String?
+  cashboxId String @db.MediumText
+  note      String? @db.MediumText
   createdAt DateTime @default(now())
 }
 
@@ -1309,7 +1309,7 @@ enum StockOwner {
 model Warehouse {
   id              String            @id @default(cuid())
   type            WarehouseType
-  name            String
+  name            String @db.MediumText
   branchId        String?
   branch          Branch?           @relation(fields: [branchId], references: [id])
   vanOwnerId      String?           @unique
@@ -1319,8 +1319,8 @@ model Warehouse {
   levels          StockLevel[]
   movements       StockMovement[] // [KOPYA]
   isActive        Boolean           @default(true) // [KOPYA]
-  purpose         String? // GENEL | HAMMADDE | MAMUL | YEDEK_PARCA | HURDA (depo amacı)
-  plate           String? // servis aracı deposunda araç plakası
+  purpose         String? @db.MediumText // GENEL | HAMMADDE | MAMUL | YEDEK_PARCA | HURDA (depo amacı)
+  plate           String? @db.MediumText // servis aracı deposunda araç plakası
   /// [MÜŞTERİ proje deposu] PROJE türü depo: projeye ayrılan stok buraya transferle girer, projede kullanılınca buradan çıkar
   projectId       String?           @unique
   project         Project?          @relation("ProjectWarehouse", fields: [projectId], references: [id], onDelete: SetNull)
@@ -1355,13 +1355,13 @@ model StockMovement {
   warehouseId    String
   warehouse      Warehouse     @relation(fields: [warehouseId], references: [id]) // [KOPYA]
   owner          StockOwner
-  ownerPartnerId String?
+  ownerPartnerId String? @db.MediumText
   quantity       Decimal       @db.Decimal(14, 3) // + giriş, − çıkış
   kind           StockMoveKind // [KOD] IN|OUT|TRANSFER (+ADJUST, LOAN); iş emri/satış/proje kaynaklı hareketler refType ile
   manual         Boolean       @default(false) // yalnız elle yapılanlar silinebilir
-  refType        String?
-  refId          String?
-  note           String?
+  refType        String? @db.MediumText
+  refId          String? @db.MediumText
+  note           String? @db.MediumText
   userId         String?
   user           User?         @relation(fields: [userId], references: [id]) // [KOPYA]
   createdAt      DateTime      @default(now())
@@ -1371,8 +1371,8 @@ model StockMovement {
   unitCost       Decimal?      @db.Decimal(14, 4)
   amount         Decimal?      @db.Decimal(14, 2)
   date           DateTime?
-  docLineId      String?
-  reason         String? // FIRE | HURDA (çıkışta fire / hurda nedeni)
+  docLineId      String? @db.MediumText
+  reason         String? @db.MediumText // FIRE | HURDA (çıkışta fire / hurda nedeni)
 
   @@index([productId, createdAt])
 }
@@ -1380,12 +1380,12 @@ model StockMovement {
 // partnere ödünç verilen firma malı
 model PartnerLoan {
   id              String    @id @default(cuid())
-  partnerId       String
-  productId       String
+  partnerId       String @db.MediumText
+  productId       String @db.MediumText
   quantity        Decimal   @db.Decimal(14, 3)
-  workOrderId     String?
-  workOrderItemId String? // [KOPYA] ödüncü doğuran iş kalemi (kalem değişince ödünç güncellenir)
-  warehouseId     String? // [KOPYA] firma malının düştüğü depo
+  workOrderId     String? @db.MediumText
+  workOrderItemId String? @db.MediumText // [KOPYA] ödüncü doğuran iş kalemi (kalem değişince ödünç güncellenir)
+  warehouseId     String? @db.MediumText // [KOPYA] firma malının düştüğü depo
   createdAt       DateTime  @default(now()) // [KOPYA]
   closedAt        DateTime?
 }
@@ -1401,16 +1401,16 @@ model Sale {
   seller            User        @relation(fields: [sellerId], references: [id]) // [KOPYA]
   total             Decimal     @db.Decimal(14, 2)
   discount          Decimal     @default(0) @db.Decimal(14, 2)
-  note              String?
+  note              String? @db.MediumText
   cancelledAt       DateTime?
-  cancelReason      String?
-  warehouseId       String? // [KOPYA] stokun düştüğü depo
+  cancelReason      String? @db.MediumText
+  warehouseId       String? @db.MediumText // [KOPYA] stokun düştüğü depo
   sellerBonus       Decimal?    @db.Decimal(14, 2) // [KOPYA] satış ekranında elle girilen satıcı primi
   lines             SaleLine[]
   payments          Payment[]
   createdAt         DateTime    @default(now())
   invoiceStatus     InvoiceFlag @default(NONE) // [KOPYA] Fatura kesilecek isareti
-  externalInvoiceNo String? // [KOPYA]
+  externalInvoiceNo String? @db.MediumText // [KOPYA]
 }
 
 model SaleLine {
@@ -1419,8 +1419,8 @@ model SaleLine {
   sale        Sale     @relation(fields: [saleId], references: [id], onDelete: Cascade)
   productId   String? // [KOPYA] hizmet satırında boş
   product     Product? @relation(fields: [productId], references: [id]) // [KOPYA]
-  serviceId   String? // [KOPYA] sepete hizmet de eklenebilir
-  name        String? // [KOPYA] satış anındaki ad
+  serviceId   String? @db.MediumText // [KOPYA] sepete hizmet de eklenebilir
+  name        String? @db.MediumText // [KOPYA] satış anındaki ad
   quantity    Decimal  @db.Decimal(14, 3)
   unitPrice   Decimal  @db.Decimal(14, 2)
   unitCost    Decimal? @db.Decimal(14, 2) // satış anındaki alış fiyatı
@@ -1443,28 +1443,28 @@ model Quote {
   customerId       String? // kayıtlı müşteri veya elle girilen bilgiler
   customer         Customer?    @relation(fields: [customerId], references: [id]) // [KOPYA]
   manualCustomer   Json? // ad, telefon, adres, vergi dairesi/no
-  subject          String?
+  subject          String? @db.MediumText
   validUntil       DateTime?
   pricesIncludeVat Boolean      @default(true)
   generalDiscount  Decimal      @default(0) @db.Decimal(14, 2)
-  notes            String? // PDF altı notlar ve koşullar
+  notes            String? @db.MediumText // PDF altı notlar ve koşullar
   status           QuoteStatus  @default(DRAFT)
   projectId        String? // [MÜŞTERİ 11b.1]
   project          Project?     @relation(fields: [projectId], references: [id], onDelete: SetNull)
   lines            QuoteLine[]
-  createdById      String? // [KOPYA]
+  createdById      String? @db.MediumText // [KOPYA]
   sentAt           DateTime? // [KOPYA] ilk e-posta gönderimi
   createdAt        DateTime     @default(now())
   updatedAt        DateTime     @default(now()) @updatedAt // [KOPYA]
   // [MÜŞTERİ 8] Wolvox TEKLIF: DOVIZ_BIRIMI / DOVIZ_KURU, VADE, ONAY_TARIHI. Satır fiyatları ve toplamlar bu para biriminde.
   currency         String       @default("TRY")
   fxRate           Decimal?     @db.Decimal(14, 6)
-  paymentTerms     String? // ödeme koşulları
-  deliveryTerms    String? // teslimat koşulları ve süresi
-  warrantyTerms    String? // garanti koşulları
+  paymentTerms     String? @db.MediumText // ödeme koşulları
+  deliveryTerms    String? @db.MediumText // teslimat koşulları ve süresi
+  warrantyTerms    String? @db.MediumText // garanti koşulları
   showImages       Boolean      @default(false) // PDF'te ürün görseli
   approvedAt       DateTime?
-  rejectReason     String?
+  rejectReason     String? @db.MediumText
   revisionNo       Int          @default(0) // 0 = ilk hali, 1.. revizyonlar
   rootQuoteId      String? // revizyon zincirinin ilk teklifi
   supersededAt     DateTime? // yeni revizyon açılınca eski hali salt okunur olur
@@ -1478,33 +1478,33 @@ model Quote {
 /// [MÜŞTERİ 8a.4] Teklif şablonu: satırlar ve koşullar, yeni teklife kopyalanır.
 model QuoteTemplate {
   id               String   @id @default(cuid())
-  name             String
-  subject          String?
+  name             String @db.MediumText
+  subject          String? @db.MediumText
   currency         String   @default("TRY")
   pricesIncludeVat Boolean  @default(true)
   lines            Json // QLine[]
-  notes            String?
-  paymentTerms     String?
-  deliveryTerms    String?
-  warrantyTerms    String?
-  createdById      String?
+  notes            String? @db.MediumText
+  paymentTerms     String? @db.MediumText
+  deliveryTerms    String? @db.MediumText
+  warrantyTerms    String? @db.MediumText
+  createdById      String? @db.MediumText
   createdAt        DateTime @default(now())
 }
 
 /// [MÜŞTERİ 8a.1-3] Fiyat listesi (Wolvox STOK_FIYAT_LISTE / STOK_FIYAT_LISTE_DT). Müşteriye, müşteri grubuna ya da genel.
 model PriceList {
   id               String          @id @default(cuid())
-  name             String
+  name             String @db.MediumText
   currency         String          @default("TRY")
   pricesIncludeVat Boolean         @default(false)
-  customerId       String? // yalnız bu müşteri
-  partnerId        String? // müşteri grubu (Customer.partnerId)
+  customerId       String? @db.MediumText // yalnız bu müşteri
+  partnerId        String? @db.MediumText // müşteri grubu (Customer.partnerId)
   isGeneral        Boolean         @default(false) // herkese (müşteriye özel liste yoksa)
   supplierId       String? // [MÜŞTERİ REVİZE 2026-12-17] doluysa tedarikçinin alış fiyat listesi; satış fiyatına karışmaz
   startsAt         DateTime?
   endsAt           DateTime?
   isActive         Boolean         @default(true)
-  note             String?
+  note             String? @db.MediumText
   lines            PriceListLine[]
   createdAt        DateTime        @default(now())
 
@@ -1536,21 +1536,21 @@ model SalesOrder {
   fxRate           Decimal?         @db.Decimal(14, 6)
   pricesIncludeVat Boolean          @default(true)
   generalDiscount  Decimal          @default(0) @db.Decimal(14, 2)
-  shipAddress      String? // sevk adresi (anlık kopya)
+  shipAddress      String? @db.MediumText // sevk adresi (anlık kopya)
   quoteId          String?
   quote            Quote?           @relation(fields: [quoteId], references: [id])
-  projectId        String?
-  warehouseId      String? // rezervasyon ve sevk deposu
-  paymentTerms     String?
-  deliveryTerms    String?
-  note             String?
+  projectId        String? @db.MediumText
+  warehouseId      String? @db.MediumText // rezervasyon ve sevk deposu
+  paymentTerms     String? @db.MediumText
+  deliveryTerms    String? @db.MediumText
+  note             String? @db.MediumText
   lines            SalesOrderLine[]
   waybills         Waybill[]
-  createdById      String?
+  createdById      String? @db.MediumText
   createdAt        DateTime         @default(now())
   updatedAt        DateTime         @default(now()) @updatedAt
   cancelledAt      DateTime?
-  cancelReason     String?
+  cancelReason     String? @db.MediumText
 
   @@index([customerId])
   @@index([status])
@@ -1561,11 +1561,11 @@ model SalesOrderLine {
   orderId           String
   order             SalesOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
   sort              Int
-  productId         String?
-  name              String
-  description       String?
+  productId         String? @db.MediumText
+  name              String @db.MediumText
+  description       String? @db.MediumText
   quantity          Decimal    @db.Decimal(14, 3)
-  unit              String?
+  unit              String? @db.MediumText
   unitPrice         Decimal    @db.Decimal(14, 4) // belge modunda (KDV dahil / hariç), belge para biriminde
   vatRate           Int
   discountPct       Decimal    @default(0) @db.Decimal(6, 2)
@@ -1583,11 +1583,11 @@ model QuoteLine {
   quoteId     String
   quote       Quote   @relation(fields: [quoteId], references: [id], onDelete: Cascade)
   sort        Int
-  productId   String? // null = "özel satır"
-  name        String
-  description String? // [KOPYA] satır açıklaması (isteğe bağlı)
+  productId   String? @db.MediumText // null = "özel satır"
+  name        String @db.MediumText
+  description String? @db.MediumText // [KOPYA] satır açıklaması (isteğe bağlı)
   quantity    Decimal @db.Decimal(14, 3)
-  unit        String?
+  unit        String? @db.MediumText
   unitPrice   Decimal @db.Decimal(14, 2)
   vatRate     Int
   discountPct Decimal @default(0) @db.Decimal(5, 2)
@@ -1618,7 +1618,7 @@ model RentalContract {
   monthlyAmount     Decimal             @db.Decimal(14, 2) // [KOD]
   deposit           Decimal?            @db.Decimal(14, 2)
   maintenanceMonths Int?
-  notes             String?
+  notes             String? @db.MediumText
   contractNo        Int?                @unique // [KOPYA] sözleşme no
   createdAt         DateTime            @default(now()) // [KOPYA]
   status            RentalStatus        @default(ACTIVE)
@@ -1627,7 +1627,7 @@ model RentalContract {
   payments          RentalPayment[] // [KOPYA]
   workOrders        WorkOrder[] // [KOPYA] bakım iş emirleri
   endedAt           DateTime? // [KOPYA]
-  createdById       String? // [KOPYA]
+  createdById       String? @db.MediumText // [KOPYA]
 }
 
 // [KOPYA] Kiralama tahsilatı: dağıtım (allocations) saklanır ki silinince taksitlerden geri alınsın
@@ -1638,12 +1638,12 @@ model RentalPayment {
   amount        Decimal        @db.Decimal(14, 2)
   paidAt        DateTime
   method        PaymentMethod
-  cashboxId     String?
-  bankAccountId String?
-  posDeviceId   String?
+  cashboxId     String? @db.MediumText
+  bankAccountId String? @db.MediumText
+  posDeviceId   String? @db.MediumText
   installments  Int            @default(1)
   allocations   Json // [{installmentId, amount}]
-  createdById   String
+  createdById   String @db.MediumText
   reversedAt    DateTime?
   createdAt     DateTime       @default(now())
 }
@@ -1678,13 +1678,13 @@ model Project {
   id                String                @id @default(cuid())
   customerId        String
   customer          Customer              @relation(fields: [customerId], references: [id])
-  name              String
+  name              String @db.MediumText
   startDate         DateTime
   endDate           DateTime?
-  description       String? // [KOD]
+  description       String? @db.MediumText // [KOD]
   status            ProjectStatus         @default(DEVAM)
   code              String?               @unique // [KOPYA] proje kodu (ör. SNK-01); boşsa sayaçtan (PRJ)
-  createdById       String? // [KOPYA]
+  createdById       String? @db.MediumText // [KOPYA]
   createdAt         DateTime              @default(now()) // [KOPYA]
   items             ProjectItem[]
   collections       ProjectCollection[]
@@ -1710,9 +1710,9 @@ model ProjectBudgetLine {
   id        String   @id @default(cuid())
   projectId String
   project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  category  String // MALZEME | ISCILIK | MONTAJ | NAKLIYE | TASERON | DIGER
+  category  String @db.MediumText // MALZEME | ISCILIK | MONTAJ | NAKLIYE | TASERON | DIGER
   amount    Decimal  @db.Decimal(14, 2)
-  note      String?
+  note      String? @db.MediumText
   createdAt DateTime @default(now())
 
   @@index([projectId])
@@ -1723,7 +1723,7 @@ model ProjectPhase {
   id           String        @id @default(cuid())
   projectId    String
   project      Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  name         String
+  name         String @db.MediumText
   sort         Int           @default(0)
   plannedStart DateTime?
   plannedEnd   DateTime?
@@ -1731,7 +1731,7 @@ model ProjectPhase {
   actualEnd    DateTime?
   status       String        @default("BEKLIYOR") // BEKLIYOR | DEVAM | TAMAM
   percent      Int           @default(0)
-  note         String?
+  note         String? @db.MediumText
   items        ProjectItem[]
 
   @@index([projectId])
@@ -1753,9 +1753,9 @@ model ProjectProgressBill {
   retention        Decimal             @default(0) @db.Decimal(14, 2) // teminat kesintisi
   otherDeduction   Decimal             @default(0) @db.Decimal(14, 2)
   status           String              @default("TASLAK") // TASLAK | ONAYLI | IPTAL
-  invoiceId        String?
-  note             String?
-  createdById      String?
+  invoiceId        String? @db.MediumText
+  note             String? @db.MediumText
+  createdById      String? @db.MediumText
   createdAt        DateTime            @default(now())
   collections      ProjectCollection[]
 
@@ -1767,24 +1767,24 @@ model ProjectItem {
   projectId         String
   project           Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
   kind              ProjectItemType // [KOD]
-  productId         String?
-  warehouseId       String? // "Hangi depodan düşsün?"
-  title             String? // [KOD]
-  supplier          String? // [KOD] taşeron / tedarikçi
+  productId         String? @db.MediumText
+  warehouseId       String? @db.MediumText // "Hangi depodan düşsün?"
+  title             String? @db.MediumText // [KOD]
+  supplier          String? @db.MediumText // [KOD] taşeron / tedarikçi
   quantity          Decimal         @db.Decimal(14, 3)
   unitPrice         Decimal         @db.Decimal(14, 2)
   unitCost          Decimal?        @db.Decimal(14, 2)
   date              DateTime
-  note              String?
-  paidFromCashboxId String? // MASRAF/TASERON "Ödendi"; geri alınabilir
+  note              String? @db.MediumText
+  paidFromCashboxId String? @db.MediumText // MASRAF/TASERON "Ödendi"; geri alınabilir
   paid              Boolean         @default(false) // [KOD] setProjectLinePaid
-  source            String? // [KOD] ödendiyse hangi kasa/banka (CENTER | BANK:<id> gibi)
-  paidFromBankId    String? // [KOPYA] "Nereden ödendi?" banka ise
-  createdById       String? // [KOPYA]
+  source            String? @db.MediumText // [KOD] ödendiyse hangi kasa/banka (CENTER | BANK:<id> gibi)
+  paidFromBankId    String? @db.MediumText // [KOPYA] "Nereden ödendi?" banka ise
+  createdById       String? @db.MediumText // [KOPYA]
   createdAt         DateTime        @default(now()) // [KOPYA]
   phaseId           String? // [MÜŞTERİ 11a.8]
   phase             ProjectPhase?   @relation(fields: [phaseId], references: [id], onDelete: SetNull)
-  expenseType       String? // [MÜŞTERİ 11b.6-8] masraf / taşeron türü: MALZEME | ISCILIK | MONTAJ | NAKLIYE | DIGER
+  expenseType       String? @db.MediumText // [MÜŞTERİ 11b.6-8] masraf / taşeron türü: MALZEME | ISCILIK | MONTAJ | NAKLIYE | DIGER
 }
 
 model ProjectCollection {
@@ -1793,10 +1793,10 @@ model ProjectCollection {
   project        Project              @relation(fields: [projectId], references: [id], onDelete: Cascade)
   amount         Decimal              @db.Decimal(14, 2)
   date           DateTime
-  cashboxId      String? // [KOPYA] "Nereye girdi?" kasa ya da banka
-  bankAccountId  String? // [KOPYA]
-  note           String?
-  createdById    String? // [KOPYA]
+  cashboxId      String? @db.MediumText // [KOPYA] "Nereye girdi?" kasa ya da banka
+  bankAccountId  String? @db.MediumText // [KOPYA]
+  note           String? @db.MediumText
+  createdById    String? @db.MediumText // [KOPYA]
   createdAt      DateTime             @default(now()) // [KOPYA]
   type           String               @default("DIGER") // [MÜŞTERİ 11b.11] AVANS | HAKEDIS | DIGER
   progressBillId String?
@@ -1819,11 +1819,11 @@ model MaintenanceReminder {
   addressId            String? // aynı adreste tek açık hatırlatma
   address              CustomerAddress?      @relation(fields: [addressId], references: [id]) // [KOPYA]
   dueDate              DateTime
-  note                 String?
+  note                 String? @db.MediumText
   status               ReminderStatus        @default(OPEN)
-  closeReason          String?
-  sourceWorkOrderId    String?
-  convertedWorkOrderId String?
+  closeReason          String? @db.MediumText
+  sourceWorkOrderId    String? @db.MediumText
+  convertedWorkOrderId String? @db.MediumText
   lastSmsAt            DateTime?
   deviceId             String? // [MÜŞTERİ 10b.24] cihaza bağlı hatırlatma
   device               CustomerDevice?       @relation(fields: [deviceId], references: [id], onDelete: SetNull)
@@ -1845,10 +1845,10 @@ model MaintenanceCallNote {
   id             String                @id @default(cuid())
   reminderId     String
   reminder       MaintenanceReminder   @relation(fields: [reminderId], references: [id], onDelete: Cascade)
-  userId         String
+  userId         String @db.MediumText
   result         MaintenanceCallResult
-  note           String?
-  callbackTaskId String? // "Tekrar ara" tarihi → Task açılır
+  note           String? @db.MediumText
+  callbackTaskId String? @db.MediumText // "Tekrar ara" tarihi → Task açılır
   createdAt      DateTime              @default(now())
 }
 
@@ -1877,8 +1877,8 @@ enum TaskCallResult {
 // /gorevler
 model Task {
   id                    String         @id @default(cuid())
-  title                 String // "Ne yapılacak" (hazır: Müşteriyi tekrar ara, Bakım için ara, Teklif için ara, Tahsilat için ara, Memnuniyet araması)
-  note                  String?
+  title                 String @db.MediumText // "Ne yapılacak" (hazır: Müşteriyi tekrar ara, Bakım için ara, Teklif için ara, Tahsilat için ara, Memnuniyet araması)
+  note                  String? @db.MediumText
   dueAt                 DateTime // "Ne zaman"
   assignedToId          String // [KOD] "Kime"
   assignedTo            User           @relation("TaskAssignee", fields: [assignedToId], references: [id]) // [KOPYA]
@@ -1887,8 +1887,8 @@ model Task {
   customerId            String?
   customer              Customer?      @relation(fields: [customerId], references: [id])
   source                TaskSource     @default(MANUAL)
-  maintenanceReminderId String?
-  leadId                String?
+  maintenanceReminderId String? @db.MediumText
+  leadId                String? @db.MediumText
   status                TaskStatus     @default(OPEN)
   completedAt           DateTime?
   activities            TaskActivity[]
@@ -1899,13 +1899,13 @@ model Task {
 // izin verilmişse tarayıcı bildirimi; zamanlayıcı açıksa telefon bildirimi). "Tamam" ile kapanır, ertelenebilir.
 model Reminder {
   id          String    @id @default(cuid())
-  title       String
-  note        String?
+  title       String @db.MediumText
+  note        String? @db.MediumText
   remindAt    DateTime
   userId      String // kime
   user        User      @relation("ReminderFor", fields: [userId], references: [id])
-  createdById String
-  customerId  String?
+  createdById String @db.MediumText
+  customerId  String? @db.MediumText
   status      String    @default("OPEN") // OPEN | DONE
   notifiedAt  DateTime? // telefon bildirimi gönderildi (zamanlayıcı)
   doneAt      DateTime?
@@ -1919,17 +1919,17 @@ model TaskActivity {
   id          String          @id @default(cuid())
   taskId      String
   task        Task            @relation(fields: [taskId], references: [id], onDelete: Cascade)
-  userId      String
+  userId      String @db.MediumText
   result      TaskCallResult?
-  note        String?
+  note        String? @db.MediumText
   postponedTo DateTime? // Yarın | 2 gün sonra | 1 hafta sonra | +1 gün
   createdAt   DateTime        @default(now())
 }
 
 model LeadList {
   id          String   @id @default(cuid())
-  name        String // boşsa dosya adı
-  createdById String
+  name        String @db.MediumText // boşsa dosya adı
+  createdById String @db.MediumText
   leads       Lead[]
   createdAt   DateTime @default(now())
 }
@@ -1950,24 +1950,24 @@ model Lead {
   id           String         @id @default(cuid())
   listId       String
   list         LeadList       @relation(fields: [listId], references: [id], onDelete: Cascade)
-  companyName  String // Firma adı ya da Ad Soyad
-  phone        String
-  otherPhones  String?
-  email        String?
-  website      String?
-  category     String?
-  address      String?
-  neighborhood String?
-  district     String?
-  province     String?
+  companyName  String @db.MediumText // Firma adı ya da Ad Soyad
+  phone        String @db.MediumText
+  otherPhones  String? @db.MediumText
+  email        String? @db.MediumText
+  website      String? @db.MediumText
+  category     String? @db.MediumText
+  address      String? @db.MediumText
+  neighborhood String? @db.MediumText
+  district     String? @db.MediumText
+  province     String? @db.MediumText
   lat          Float?
   lng          Float?
-  assigneeId   String? // "Kimler arayacak" eşit dağıtım; null = kimseye verilmemiş
+  assigneeId   String? @db.MediumText // "Kimler arayacak" eşit dağıtım; null = kimseye verilmemiş
   status       LeadStatus     @default(NEW)
   attempts     Int            @default(0) // "Deneme" sütunu
   lastCallAt   DateTime?
   callbackAt   DateTime?
-  customerId   String? // müşteriye çevrildiyse
+  customerId   String? @db.MediumText // müşteriye çevrildiyse
   activities   LeadActivity[]
 }
 
@@ -1975,9 +1975,9 @@ model LeadActivity {
   id        String      @id @default(cuid())
   leadId    String
   lead      Lead        @relation(fields: [leadId], references: [id], onDelete: Cascade)
-  userId    String
+  userId    String @db.MediumText
   result    LeadStatus?
-  note      String?
+  note      String? @db.MediumText
   createdAt DateTime    @default(now())
 }
 
@@ -2007,36 +2007,36 @@ enum InvoiceStatus {
 
 model Invoice {
   id                String          @id @default(cuid())
-  direction         String // GIDEN | GELEN
+  direction         String @db.MediumText // GIDEN | GELEN
   kind              InvoiceKind? // alıcı GİB e-Fatura listesindeyse e-Fatura, değilse e-Arşiv (otomatik)
   type              InvoiceType     @default(SATIS)
   status            InvoiceStatus   @default(DRAFT)
-  invoiceNo         String?
-  uuid              String? // ETTN
+  invoiceNo         String? @db.MediumText
+  uuid              String? @db.MediumText // ETTN
   customerId        String?
   customer          Customer?       @relation(fields: [customerId], references: [id])
-  workOrderIds      String[]
-  saleId            String?
+  workOrderIds      Json?  // [MYSQL] String[] yerine JSON dizi
+  saleId            String? @db.MediumText
   lines             Json
   totals            Json
-  pdfUrl            String?
-  responseStatus    String? // gelen ticari: KABUL | RED (8 gün içinde)
+  pdfUrl            String? @db.MediumText
+  responseStatus    String? @db.MediumText // gelen ticari: KABUL | RED (8 gün içinde)
   issuedAt          DateTime?
   createdAt         DateTime        @default(now())
   // [KOPYA] alıcı bilgileri faturada saklanır (müşteri kartı sonra değişse de)
-  buyerName         String?
-  buyerTaxNo        String? // VKN / TCKN
-  buyerTaxOffice    String?
-  buyerAddress      String?
-  environment       String? // TEST | LIVE
-  warehouseId       String? // "Stoktaki ürünler bu depodan düşer"
-  errorMessage      String?
+  buyerName         String? @db.MediumText
+  buyerTaxNo        String? @db.MediumText // VKN / TCKN
+  buyerTaxOffice    String? @db.MediumText
+  buyerAddress      String? @db.MediumText
+  environment       String? @db.MediumText // TEST | LIVE
+  warehouseId       String? @db.MediumText // "Stoktaki ürünler bu depodan düşer"
+  errorMessage      String? @db.MediumText
   cancelledAt       DateTime?
-  createdById       String?
+  createdById       String? @db.MediumText
   updatedAt         DateTime        @default(now()) @updatedAt
   // [KOPYA] İade faturası: iade edilen faturanın numarası ve tarihi (GİB iade faturasında zorunlu)
-  refInvoiceId      String?
-  refInvoiceNo      String?
+  refInvoiceId      String? @db.MediumText
+  refInvoiceNo      String? @db.MediumText
   refInvoiceDate    DateTime?
   // [WOLVOX] FATURA başlığı: iç belge numarası (FATURA_NO, Ayarlar > Belge numaraları sayacından, kesimde verilir),
   // vade (VADE_TARIHI, cari harekete geçer), açıklama (ACIKLAMA). invoiceNo GİB / e-Fatura numarasıdır, docNo iç numaradır.
@@ -2045,21 +2045,21 @@ model Invoice {
   // [MÜŞTERİ 6b.13] taksitli vade: tutar installmentCount eşit taksite bölünür, ilki dueDate'te, sonrakiler installmentMonths ay arayla (lib/duePlan.ts)
   installmentCount  Int             @default(1)
   installmentMonths Int             @default(1)
-  note              String?
+  note              String? @db.MediumText
   items             InvoiceLine[]
   // [WOLVOX] FATURA_DURUMU karşılığı: elle girilen alış belgeleri ALIS | ALIS_IADE | MASRAF (direction GELEN, e-Fatura'ya gitmez).
   // Boşsa eski akış: giden satış / iade ya da e-Fatura gelen kutusu. Alışta karşı firmanın fatura numarası supplierInvoiceNo'dadır.
   docType           String?
-  supplierInvoiceNo String?
+  supplierInvoiceNo String? @db.MediumText
   // [KADİR] e-Fatura / e-Arşiv gönderimi (entegratör: BirFatura ya da EDM). Kesim (status SENT, cari ve stok) gönderimden ayrıdır:
   // gönderim hatası kaydı geri almaz, hata einvStatus HATA + errorMessage olarak faturada durur, "Yeniden gönder" aynı ETTN ile dener.
-  einvProvider      String? // BIRFATURA | EDM | SIMULASYON (PASİF modda yerel deneme)
+  einvProvider      String? @db.MediumText // BIRFATURA | EDM | SIMULASYON (PASİF modda yerel deneme)
   einvStatus        String? // BEKLIYOR | GONDERILDI | HATA
   einvSentAt        DateTime?
-  einvGibStatus     String? // entegratörün son bildirdiği durum metni
-  scenario          String? // TEMEL | TICARI (yalnız e-Fatura)
-  receiverAlias     String? // alıcının GİB posta kutusu etiketi (urn:mail:...pk@...)
-  responseNote      String? // gelen faturaya verilen KABUL / RED açıklaması
+  einvGibStatus     String? @db.MediumText // entegratörün son bildirdiği durum metni
+  scenario          String? @db.MediumText // TEMEL | TICARI (yalnız e-Fatura)
+  receiverAlias     String? @db.MediumText // alıcının GİB posta kutusu etiketi (urn:mail:...pk@...)
+  responseNote      String? @db.MediumText // gelen faturaya verilen KABUL / RED açıklaması
   respondedAt       DateTime?
   // [MÜŞTERİ 6] Döviz (Wolvox DOVIZ_BIRIMI / DOVIZ_KURU): satır fiyatları ve totals bu para biriminde; InvoiceLine ve cari TL'dir.
   currency          String          @default("TRY")
@@ -2067,21 +2067,21 @@ model Invoice {
   // Fatura geneline iskonto (Wolvox ISK_ORAN_ALT / TOPLAM_ISK_FAT): satırlara KDV hariç tutarları oranında dağıtılır.
   discountPct       Decimal?        @db.Decimal(6, 2)
   discountAmount    Decimal?        @db.Decimal(14, 2)
-  projectId         String?
-  costCenterId      String?
+  projectId         String? @db.MediumText
+  costCenterId      String? @db.MediumText
   // [MÜŞTERİ 12] masraf faturasının gider kategorisi (gelir-gider raporuna girer)
   ledgerCategoryId  String?
   ledgerCategory    LedgerCategory? @relation(fields: [ledgerCategoryId], references: [id], onDelete: SetNull)
-  expenseCategory   String? // alış / masraf faturasında gider kalemi (gelir-gider kategorisi)
-  counterId         String? // belge seri / sayacı (Ayarlar > Belge numaraları); boşsa varsayılan
+  expenseCategory   String? @db.MediumText // alış / masraf faturasında gider kalemi (gelir-gider kategorisi)
+  counterId         String? @db.MediumText // belge seri / sayacı (Ayarlar > Belge numaraları); boşsa varsayılan
   exportInfo        Json? // ihracat: { incoterm, transport, country, buyerTaxId, gtip satırda }
   // [GİB] e-Arşiv gönderim şekli ve internet satışı bilgisi (lib/saleInfo.ts): { send: ELEKTRONIK|KAGIT, internet: {...} | null }
   saleInfo          Json?
-  kurFarkiOfId      String? // bu fatura şu dövizli faturanın kur farkı faturasıdır
+  kurFarkiOfId      String? @db.MediumText // bu fatura şu dövizli faturanın kur farkı faturasıdır
   objectionAt       DateTime? // alıcının itirazı (e-Arşiv / e-Fatura red sonrası)
-  objectionNote     String?
-  objectionStatus   String? // ACIK | KABUL | RED
-  xmlUrl            String? // gönderimden sonra arşivlenen UBL (pdfUrl ile birlikte)
+  objectionNote     String? @db.MediumText
+  objectionStatus   String? @db.MediumText // ACIK | KABUL | RED
+  xmlUrl            String? @db.MediumText // gönderimden sonra arşivlenen UBL (pdfUrl ile birlikte)
 
   @@index([docNo])
   @@index([docType])
@@ -2095,7 +2095,7 @@ model TaxCode {
   id        String   @id @default(cuid())
   kind      String // KDV | TEVKIFAT | ISTISNA
   code      String // KDV: oran ("20"); TEVKIFAT: GİB kodu ("603"); ISTISNA: GİB kodu ("301")
-  name      String
+  name      String @db.MediumText
   rate      Decimal? @db.Decimal(8, 4) // KDV: 20; TEVKIFAT: 0.7
   active    Boolean  @default(true)
   createdAt DateTime @default(now())
@@ -2109,8 +2109,8 @@ model InvoiceLine {
   invoice           Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
   lineNo            Int // SIRA_NO
   productId         String? // BLSTKODU
-  name              String // STOK_ADI
-  unit              String? // BIRIMI
+  name              String @db.MediumText // STOK_ADI
+  unit              String? @db.MediumText // BIRIMI
   quantity          Decimal  @db.Decimal(14, 3) // MIKTARI
   unitPrice         Decimal  @db.Decimal(14, 4) // KPB_FIYATI (KDV hariç)
   vatRate           Int // KDV_ORANI
@@ -2118,15 +2118,15 @@ model InvoiceLine {
   net               Decimal  @db.Decimal(14, 2) // KPB_TOPLAM_TUTAR (indirimli, KDV hariç)
   vat               Decimal  @db.Decimal(14, 2) // KDV_TUTARI
   gross             Decimal  @db.Decimal(14, 2) // KPB_KDVLI_TUTAR
-  source            String? // WO:<id> | SALE:<id>
+  source            String? @db.MediumText // WO:<id> | SALE:<id>
   // [MÜŞTERİ 6] Wolvox FATURAHR.ISTISNA_KODU, TEVKIFAT_ORANI, MASRAF_MERKEZI. Tutarlar TL (dövizli faturada kurla çevrilmiş).
-  exemptionCode     String?
-  withholdingCode   String?
+  exemptionCode     String? @db.MediumText
+  withholdingCode   String? @db.MediumText
   withholdingRate   Decimal? @db.Decimal(6, 4) // 7/10 -> 0.7
   withholdingAmount Decimal  @default(0) @db.Decimal(14, 2)
   discountShare     Decimal  @default(0) @db.Decimal(14, 2) // fatura geneli iskontonun bu satıra düşen payı (KDV hariç)
-  costCenterId      String?
-  projectId         String?
+  costCenterId      String? @db.MediumText
+  projectId         String? @db.MediumText
 
   @@index([invoiceId])
   @@index([productId])
@@ -2138,74 +2138,74 @@ model InvoiceLine {
 model PbxSetting {
   id                  String    @id @default(cuid())
   provider            String    @default("NCVAV")
-  apiUrl              String
-  token               String // gizli
-  callerLine          String? // arayan hat
+  apiUrl              String @db.MediumText
+  token               String @db.MediumText // gizli
+  callerLine          String? @db.MediumText // arayan hat
   isActive            Boolean   @default(false)
   webhookRegisteredAt DateTime?
   lastSyncAt          DateTime?
   config              Json      @default("{}") // [KOPYA] NCVAV API yolları ve gövde şablonları (belgesinden girilir)
-  webhookSecret       String? // [KOPYA] olay adresindeki gizli anahtar
-  syncStatus          String? // [KOPYA] geçmiş çekme durumu ("12/30 gün" / son hata)
+  webhookSecret       String? @db.MediumText // [KOPYA] olay adresindeki gizli anahtar
+  syncStatus          String? @db.MediumText // [KOPYA] geçmiş çekme durumu ("12/30 gün" / son hata)
 }
 
 model Call {
   id                  String     @id @default(cuid())
   externalId          String?    @unique
-  direction           String // IN | OUT (cevapsız = IN && !answered)
-  line                String?
-  fromNumber          String
-  toNumber            String
+  direction           String @db.MediumText // IN | OUT (cevapsız = IN && !answered)
+  line                String? @db.MediumText
+  fromNumber          String @db.MediumText
+  toNumber            String @db.MediumText
   customerId          String?
   customer            Customer?  @relation(fields: [customerId], references: [id])
-  workOrderId         String?
+  workOrderId         String? @db.MediumText
   startedAt           DateTime
   ringSeconds         Int?
   talkSeconds         Int?
   answered            Boolean    @default(false)
-  answeredByUserId    String?
-  ringingUserIds      String[]
-  recordingUrl        String?
+  answeredByUserId    String? @db.MediumText
+  ringingUserIds      Json?  // [MYSQL] String[] yerine JSON dizi
+  recordingUrl        String? @db.MediumText
   topic               CallTopic? // [KOD] ARIZA|RANDEVU|FIYAT|SIKAYET|ODEME|DIGER
-  note                String?
+  note                String? @db.MediumText
   callbackDoneAt      DateTime? // geri arama listesi
-  callbackClaimedById String?
-  liveState           String? // [KOPYA] anlık olay: RINGING | ANSWERED (kapanınca boş)
+  callbackClaimedById String? @db.MediumText
+  liveState           String? @db.MediumText // [KOPYA] anlık olay: RINGING | ANSWERED (kapanınca boş)
   liveAt              DateTime? // [KOPYA] son anlık olay zamanı
 }
 
 model CallRecordingListen {
   id     String   @id @default(cuid())
-  callId String
-  userId String
+  callId String @db.MediumText
+  userId String @db.MediumText
   at     DateTime @default(now())
 }
 
 // /santral/bakim-aramalari ve /santral/memnuniyet listeleri
 model CallTask {
   id          String    @id @default(cuid())
-  kind        String // MAINTENANCE | SATISFACTION
-  customerId  String
-  workOrderId String?
+  kind        String @db.MediumText // MAINTENANCE | SATISFACTION
+  customerId  String @db.MediumText
+  workOrderId String? @db.MediumText
   dueAt       DateTime
   attempts    Int       @default(0)
-  result      String? // [KOD] bakım: ALACAK|DUSUNECEK|ULASILAMADI|ISTEMIYOR ; memnuniyet: SurveyResult MEMNUN|SORUN|ULASILAMADI|ISTEMIYOR
+  result      String? @db.MediumText // [KOD] bakım: ALACAK|DUSUNECEK|ULASILAMADI|ISTEMIYOR ; memnuniyet: SurveyResult MEMNUN|SORUN|ULASILAMADI|ISTEMIYOR
   score       Int? // memnuniyet 1–5
-  note        String?
+  note        String? @db.MediumText
   nextCallAt  DateTime?
   closedAt    DateTime?
-  userId      String?
+  userId      String? @db.MediumText
   updatedAt   DateTime  @default(now()) @updatedAt // [KOPYA] "Bugün sonuçlanan" sekmesi
 }
 
 model ClickToCall {
   id          String   @id @default(cuid())
-  userId      String
-  customerId  String?
-  workOrderId String?
-  number      String
+  userId      String @db.MediumText
+  customerId  String? @db.MediumText
+  workOrderId String? @db.MediumText
+  number      String @db.MediumText
   startedOk   Boolean
-  error       String?
+  error       String? @db.MediumText
   createdAt   DateTime @default(now())
 }
 
@@ -2221,9 +2221,9 @@ enum SmsProvider {
 model SmsProviderSetting {
   id       String      @id @default(cuid())
   provider SmsProvider @unique
-  username String?
-  password String? // gizli
-  sender   String? // başlık
+  username String? @db.MediumText
+  password String? @db.MediumText // gizli
+  sender   String? @db.MediumText // başlık
   isActive Boolean     @default(false)
 }
 
@@ -2231,22 +2231,22 @@ model SmsProviderSetting {
 model SmsLog {
   id          String       @id @default(cuid())
   provider    SmsProvider?
-  kind        String // MANUAL | BULK | AUTO:<event> | MAINTENANCE | MISSED_CALL | SATISFACTION | PORTAL_OTP
-  to          String
-  message     String
-  status      String
-  error       String?
-  customerId  String?
-  workOrderId String?
-  sentById    String?
+  kind        String @db.MediumText // MANUAL | BULK | AUTO:<event> | MAINTENANCE | MISSED_CALL | SATISFACTION | PORTAL_OTP
+  to          String @db.MediumText
+  message     String @db.MediumText
+  status      String @db.MediumText
+  error       String? @db.MediumText
+  customerId  String? @db.MediumText
+  workOrderId String? @db.MediumText
+  sentById    String? @db.MediumText
   createdAt   DateTime     @default(now())
 }
 
 // değişkenler: {musteri} {firma} {isno} {tarih} {teknisyen} {hizmet} {tutar} {odenen} {kalan} {tahsilat} {hesabim} {iban}
 model SmsTemplate {
   id    String @id @default(cuid())
-  title String
-  body  String
+  title String @db.MediumText
+  body  String @db.MediumText
 }
 
 // /santral/sms/otomatik — iş emri olayları
@@ -2254,35 +2254,35 @@ model AutoSmsRule {
   id      String   @id @default(cuid())
   event   String   @unique // [KOD] WORK_ORDER_CREATED | TECHNICIAN_ASSIGNED | WORK_POSTPONED | WORK_DONE | PAYMENT_RECEIVED | WORK_CANCELLED
   enabled Boolean  @default(false)
-  groups  String[] // [KOD] "COMPANY" ve/veya "PARTNER:<id>"
-  body    String // [KOD]
+  groups  Json? // [KOD] "COMPANY" ve/veya "PARTNER:<id>"  // [MYSQL] String[] yerine JSON dizi
+  body    String @db.MediumText // [KOD]
 }
 
 // offsets gün: -30,-15,-7,-3,-1,0,+7
 model MaintenanceSmsSetting {
   id       String  @id @default(cuid())
   enabled  Boolean @default(false)
-  offsets  Int[]
+  offsets  Json?  // [MYSQL] Int[] yerine JSON dizi
   hour     Int
-  template String
+  template String @db.MediumText
 }
 
 model MissedCallSmsSetting {
   id               String  @id @default(cuid())
   enabled          Boolean @default(false)
-  workStart        String
-  workEnd          String
+  workStart        String @db.MediumText
+  workEnd          String @db.MediumText
   saturdayOff      Boolean
   sundayOff        Boolean
-  templateInHours  String
-  templateOutHours String
+  templateInHours  String @db.MediumText
+  templateOutHours String @db.MediumText
 }
 
 model SatisfactionSmsSetting {
   id         String  @id @default(cuid())
   enabled    Boolean @default(false)
   delayHours Int
-  template   String
+  template   String @db.MediumText
 }
 
 // en çok 20
@@ -2316,12 +2316,12 @@ model IntegrationSetting {
 // GİB e-Fatura mükellef listesi (gece yenilenir) — e-Fatura / e-Arşiv otomatik seçimi
 model GibTaxpayer {
   vkn            String   @id
-  title          String
-  alias          String?
+  title          String @db.MediumText
+  alias          String? @db.MediumText
   // [KADİR] entegratör sorgusunun önbelleği: false = e-Fatura mükellefi değil (e-Arşiv kesilir). Ağ hatasında bu kayda bakılır.
   isTaxpayer     Boolean  @default(true)
   // e-İrsaliye kayıtlı kullanıcısı mı (ayrı GİB listesi). null: sorgulanmadı.
-  despatchAlias  String?
+  despatchAlias  String? @db.MediumText
   isDespatchUser Boolean?
   updatedAt      DateTime @updatedAt
 }
@@ -2329,17 +2329,17 @@ model GibTaxpayer {
 // Kılavuz "Sisteme sor" — /ayarlar/entegrasyonlar/yapay-zeka "Sorulan sorular"
 model AiQuestion {
   id        String   @id @default(cuid())
-  userId    String
-  question  String
-  answer    String?
+  userId    String @db.MediumText
+  question  String @db.MediumText
+  answer    String? @db.MediumText
   tokensIn  Int?
   tokensOut Int?
   costUsd   Decimal? @db.Decimal(10, 5)
   helpful   Boolean? // "İşe yaramadı" filtresi (?filtre=olumsuz)
-  error     String? // ?filtre=hata
+  error     String? @db.MediumText // ?filtre=hata
   // [MÜŞTERİ İSTEĞİ 2026-12-22] "Bir şey sor" kaydı: hangi sorguya gittiği, nasıl bulunduğu (yerel | servis adı | yok), süre (ms)
-  queryKey  String?
-  source    String?
+  queryKey  String? @db.MediumText
+  source    String? @db.MediumText
   ms        Int?
   createdAt DateTime @default(now())
 
@@ -2363,18 +2363,18 @@ model AuditLog {
   createdAt   DateTime    @default(now())
   userId      String? // null + isSystem = "Sistem (otomatik)" (ör. kur kontrolü)
   user        User?       @relation(fields: [userId], references: [id]) // [KOPYA]
-  userRole    String?
+  userRole    String? @db.MediumText
   isSystem    Boolean     @default(false)
   action      AuditAction
   entityType  String // Prisma model adı: Branch, WorkOrder, Setting, ... (?tur=Branch)
   entityId    String? // ?kayit=<id>
-  entityLabel String? // listede görünen ad ("Merkez", "Su Arıtma Cihazı", setting key)
-  customerId  String? // müşteri kartından süzme (?musteri=<id>)
+  entityLabel String? @db.MediumText // listede görünen ad ("Merkez", "Su Arıtma Cihazı", setting key)
+  customerId  String? @db.MediumText // müşteri kartından süzme (?musteri=<id>)
   count       Int? // BULK_CREATE: "(8 kayıt)"
   changes     Json? // [{field, label, before, after}] — Önce/Sonra tablosu
-  ip          String?
-  userAgent   String? // "Cihaz: Windows · Chrome"
-  path        String? // işlemin yapıldığı sayfa yolu
+  ip          String? @db.MediumText
+  userAgent   String? @db.MediumText // "Cihaz: Windows · Chrome"
+  path        String? @db.MediumText // işlemin yapıldığı sayfa yolu
 
   @@index([entityType, entityId])
   @@index([createdAt])
@@ -2398,7 +2398,7 @@ model LocationPing {
 model CustomerPortalOtp {
   id        String   @id @default(cuid())
   phone     String
-  codeHash  String
+  codeHash  String @db.MediumText
   expiresAt DateTime
   attempts  Int      @default(0) // [KOPYA] yanlış kod denemesi (5'te geçersiz)
   createdAt DateTime @default(now()) // [KOPYA] yeniden gönderme sınırı için
@@ -2411,7 +2411,7 @@ model LoginOtp {
   id        String   @id @default(cuid())
   userId    String
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  codeHash  String
+  codeHash  String @db.MediumText
   attempts  Int      @default(0)
   expiresAt DateTime
   createdAt DateTime @default(now())
@@ -2438,12 +2438,12 @@ model Recipe {
   productId   String       @unique
   product     Product      @relation(fields: [productId], references: [id])
   code        String       @unique // URETIM_KODU
-  name        String // URETIM_TANIMI
+  name        String @db.MediumText // URETIM_TANIMI
   baseQty     Decimal      @default(1) @db.Decimal(14, 3) // MIKTARI: satırlar bu kadar mamul için
   otherCosts  Decimal      @default(0) @db.Decimal(14, 2) // DIGER_MALIYETLER (baseQty başına, KDV hariç TL)
   warehouseId String? // DEPO_ADI: mamulün gireceği ve malzemenin çıkacağı varsayılan depo
   warehouse   Warehouse?   @relation(fields: [warehouseId], references: [id])
-  note        String? // ACIKLAMA
+  note        String? @db.MediumText // ACIKLAMA
   active      Boolean      @default(true)
   createdById String?
   createdBy   User?        @relation(fields: [createdById], references: [id])
@@ -2491,16 +2491,16 @@ model Production {
   otherCost        Decimal          @default(0) @db.Decimal(14, 2) // S_TPL_DIGER_MALIYETLER
   totalCost        Decimal          @db.Decimal(14, 2) // S_TPL_TOPLAM_MALIYET
   unitCost         Decimal          @db.Decimal(14, 4) // S_BRM_TOPLAM_MALIYET = toplam / net
-  note             String? // S_URETIM_ACIKLAMA
+  note             String? @db.MediumText // S_URETIM_ACIKLAMA
   createdById      String?
   createdBy        User?            @relation("ProductionBy", fields: [createdById], references: [id])
   createdAt        DateTime         @default(now())
   cancelledAt      DateTime?
   cancelledById    String?
   cancelledBy      User?            @relation("ProductionCancelledBy", fields: [cancelledById], references: [id])
-  cancelNote       String?
+  cancelNote       String? @db.MediumText
   lines            ProductionLine[]
-  salesOrderLineId String? // [MÜŞTERİ 8c.4] siparişe bağlı üretim (Wolvox SIPARISHR_URETIM_DETAY)
+  salesOrderLineId String? @db.MediumText // [MÜŞTERİ 8c.4] siparişe bağlı üretim (Wolvox SIPARISHR_URETIM_DETAY)
   projectId        String? // [MÜŞTERİ 11b.3]
   project          Project?         @relation(fields: [projectId], references: [id], onDelete: SetNull)
 
@@ -2517,14 +2517,14 @@ model ProductionLine {
   product      Product?   @relation(fields: [productId], references: [id])
   serviceId    String?
   service      Service?   @relation(fields: [serviceId], references: [id])
-  name         String
+  name         String @db.MediumText
   quantity     Decimal    @db.Decimal(14, 3) // GEREKLI_MIKTAR: fire dahil kullanılan
   scrapQty     Decimal    @default(0) @db.Decimal(14, 3)
   warehouseId  String?
   warehouse    Warehouse? @relation(fields: [warehouseId], references: [id])
   unitCost     Decimal    @db.Decimal(14, 4)
   amount       Decimal    @db.Decimal(14, 2) // MALIYET_TUTARI
-  costSource   String // AVG (ortalama maliyet) | PURCHASE (son alış fiyatı) | PRICE (satırdaki fiyat) | NONE
+  costSource   String @db.MediumText // AVG (ortalama maliyet) | PURCHASE (son alış fiyatı) | PRICE (satırdaki fiyat) | NONE
 
   @@index([productionId])
 }
@@ -2537,7 +2537,7 @@ model ProductionLine {
 // Bakiye saklanmaz: cari etkisi AccountMovement (refType "Cheque", lib/cari-core.ts), para etkisi CashMovement satırlarıdır.
 model Cheque {
   id            String           @id @default(cuid())
-  docType       String // MUSTERI_CEKI | MUSTERI_SENEDI | KENDI_CEKI | KENDI_SENEDI (EVRAK_TURU 1..4)
+  docType       String @db.MediumText // MUSTERI_CEKI | MUSTERI_SENEDI | KENDI_CEKI | KENDI_SENEDI (EVRAK_TURU 1..4)
   status        String // PORTFOY | TAKAS | KREDI | TAHSIL | CIRO | IADE | ODENMEDI | ODENDI_BANKA | ODENDI_KASA | IADE_ALINDI (EVRAK_DURUMU)
   customerId    String // CARI: müşteri evrakında evrakı veren, kendi evrakımızda verdiğimiz satıcı
   customer      Customer         @relation("ChequeOwner", fields: [customerId], references: [id])
@@ -2553,12 +2553,12 @@ model Cheque {
   currency      String           @default("TRY") // DOVIZ_BIRIMI (yalnız TL kullanılıyor)
   paidAmount    Decimal          @default(0) @db.Decimal(14, 2) // ODENEN_TUTAR = kısmi ödemeler + tahsil/ödeme toplamı
   closedAt      DateTime? // tahsil / ödeme / iade ile kapandığı tarih
-  drawerBank    String? // EVRAK_BANKA: çekin bankası
-  drawerBranch  String? // BANKA_SUBESI
-  drawerAccount String? // BANKA_HESAPNO
-  placeOfIssue  String? // KESIDE_YERI
-  debtorName    String? // ASIL_BORCLU (keşideci / senet borçlusu)
-  guarantor     String? // KEFIL
+  drawerBank    String? @db.MediumText // EVRAK_BANKA: çekin bankası
+  drawerBranch  String? @db.MediumText // BANKA_SUBESI
+  drawerAccount String? @db.MediumText // BANKA_HESAPNO
+  placeOfIssue  String? @db.MediumText // KESIDE_YERI
+  debtorName    String? @db.MediumText // ASIL_BORCLU (keşideci / senet borçlusu)
+  guarantor     String? @db.MediumText // KEFIL
   bankAccountId String? // kendi çekimizin bankası; müşteri çekinde takasa / krediye verildiği banka
   bankAccount   BankAccount?     @relation(fields: [bankAccountId], references: [id])
   chequeBookId  String? // kendi çekimizin defteri
@@ -2567,9 +2567,9 @@ model Cheque {
   isCollateral  Boolean          @default(false) // TEMINAT_MI: teminat evrakı; girişte cariye yazılmaz, tahsil edildikçe borçtan düşer
   isOpening     Boolean          @default(false) // DEVIR: açılış (devir) evrakı; tutarı açılış bakiyesinde olduğu için girişi cariye yazılmaz, sonraki işlemleri (ciro, iade, protesto) yazar
   protestCost   Decimal?         @db.Decimal(14, 2) // PROTESTO_MASRAFI_KPB
-  note          String? // ACIKLAMA
-  specialCode   String? // OZEL_KODU
-  createdById   String?
+  note          String? @db.MediumText // ACIKLAMA
+  specialCode   String? @db.MediumText // OZEL_KODU
+  createdById   String? @db.MediumText
   createdAt     DateTime         @default(now())
   updatedAt     DateTime         @default(now()) @updatedAt
   movements     ChequeMovement[]
@@ -2585,9 +2585,9 @@ model ChequeMovement {
   chequeId       String
   cheque         Cheque        @relation(fields: [chequeId], references: [id], onDelete: Cascade)
   date           DateTime // TARIHI
-  kind           String // GIRIS, CIRO, CIRO_IADE, TAKAS, KREDI, BANKADAN_IADE, TAHSIL_KASA, TAHSIL_BANKA, MUSTERIYE_IADE, KISMI, ODENDI_BANKA, ODENDI_KASA, SATICIDAN_IADE, PROTESTO
-  fromStatus     String?
-  toStatus       String
+  kind           String @db.MediumText // GIRIS, CIRO, CIRO_IADE, TAKAS, KREDI, BANKADAN_IADE, TAHSIL_KASA, TAHSIL_BANKA, MUSTERIYE_IADE, KISMI, ODENDI_BANKA, ODENDI_KASA, SATICIDAN_IADE, PROTESTO
+  fromStatus     String? @db.MediumText
+  toStatus       String @db.MediumText
   customerId     String? // ciro edilen / iade alınan cari
   customer       Customer?     @relation(fields: [customerId], references: [id])
   bankAccountId  String?
@@ -2597,9 +2597,9 @@ model ChequeMovement {
   amount         Decimal?      @db.Decimal(14, 2) // ODEME_TUTARI: kasa / banka hareketine yazılan tutar
   bordroId       String? // BORDRO_NO
   bordro         ChequeBordro? @relation(fields: [bordroId], references: [id])
-  cashMovementId String? // tahsil / ödeme satırının kasa hareketi
-  note           String? // ACIKLAMA
-  userId         String?
+  cashMovementId String? @db.MediumText // tahsil / ödeme satırının kasa hareketi
+  note           String? @db.MediumText // ACIKLAMA
+  userId         String? @db.MediumText
   createdAt      DateTime      @default(now())
 
   @@index([chequeId, date])
@@ -2610,11 +2610,11 @@ model ChequeBordro {
   id         String           @id @default(cuid())
   bordroNo   String           @unique // Ayarlar > Belge numaraları "Çek/senet bordrosu" (CSB...), Wolvox SAYAC_CSB
   date       DateTime
-  kind       String // GIRIS_MUSTERI (müşteriden alınan), GIRIS_KENDI (satıcıya verilen), DURUM (toplu durum değişikliği)
+  kind       String @db.MediumText // GIRIS_MUSTERI (müşteriden alınan), GIRIS_KENDI (satıcıya verilen), DURUM (toplu durum değişikliği)
   customerId String?
   customer   Customer?        @relation(fields: [customerId], references: [id])
-  note       String?
-  userId     String?
+  note       String? @db.MediumText
+  userId     String? @db.MediumText
   createdAt  DateTime         @default(now())
   cheques    Cheque[]
   movements  ChequeMovement[]
@@ -2627,7 +2627,7 @@ model ChequeBook {
   id            String      @id @default(cuid())
   bankAccountId String // BAGLI_HESAPNO
   bankAccount   BankAccount @relation(fields: [bankAccountId], references: [id])
-  name          String // TANIMI
+  name          String @db.MediumText // TANIMI
   prefix        String      @default("") // BASINA_EKLE
   digits        Int         @default(7) // BASAMAK_SAYISI
   startNo       Int // BASLANGIC_NO
@@ -2645,9 +2645,9 @@ model ProductLocation {
   product     Product   @relation(fields: [productId], references: [id])
   warehouseId String
   warehouse   Warehouse @relation(fields: [warehouseId], references: [id])
-  aisle       String?
-  rack        String?
-  bin         String?
+  aisle       String? @db.MediumText
+  rack        String? @db.MediumText
+  bin         String? @db.MediumText
   minQty      Decimal?  @db.Decimal(14, 3)
   maxQty      Decimal?  @db.Decimal(14, 3)
 
@@ -2660,9 +2660,9 @@ model StockSerial {
   productId String
   product   Product           @relation(fields: [productId], references: [id])
   code      String
-  kind      String // SERI | LOT
+  kind      String @db.MediumText // SERI | LOT
   expiry    DateTime? // lotta son kullanma
-  note      String?
+  note      String? @db.MediumText
   createdAt DateTime          @default(now())
   moves     StockSerialMove[]
 
@@ -2674,7 +2674,7 @@ model StockSerialMove {
   serialId    String
   serial      StockSerial @relation(fields: [serialId], references: [id], onDelete: Cascade)
   movementId  String? // StockMovement
-  warehouseId String
+  warehouseId String @db.MediumText
   quantity    Decimal     @db.Decimal(14, 3) // + giriş, − çıkış (seride 1)
   createdAt   DateTime    @default(now())
 
@@ -2687,16 +2687,16 @@ model StockReservation {
   id          String    @id @default(cuid())
   productId   String
   product     Product   @relation(fields: [productId], references: [id])
-  warehouseId String?
+  warehouseId String? @db.MediumText
   quantity    Decimal   @db.Decimal(14, 3)
   refType     String? // Project | SalesOrder | Quote | Customer | null (elle)
   refId       String?
-  refLabel    String?
-  customerId  String?
+  refLabel    String? @db.MediumText
+  customerId  String? @db.MediumText
   validUntil  DateTime? // geçerlilik (Wolvox GECERLILIK_TARIHI)
   status      String    @default("ACTIVE") // ACTIVE | RELEASED (iptal) | USED (kullanıldı)
-  note        String?
-  userId      String?
+  note        String? @db.MediumText
+  userId      String? @db.MediumText
   createdAt   DateTime  @default(now())
   closedAt    DateTime?
 
@@ -2707,14 +2707,14 @@ model StockReservation {
 // [WOLVOX] STOK_SAYIM / STOK_SAYIM_SONUC_DT: sayım fişi. Uygulanınca fark ADJUST hareketi olur
 model StockCount {
   id          String           @id @default(cuid())
-  no          String?
+  no          String? @db.MediumText
   warehouseId String
   warehouse   Warehouse        @relation(fields: [warehouseId], references: [id])
   date        DateTime
-  countedBy   String?
-  note        String?
+  countedBy   String? @db.MediumText
+  note        String? @db.MediumText
   status      String           @default("DRAFT") // DRAFT | APPLIED
-  userId      String?
+  userId      String? @db.MediumText
   appliedAt   DateTime?
   createdAt   DateTime         @default(now())
   lines       StockCountLine[]
@@ -2737,11 +2737,11 @@ model ProductPriceLog {
   id        String   @id @default(cuid())
   productId String
   product   Product  @relation(fields: [productId], references: [id])
-  field     String // PURCHASE | SALE
+  field     String @db.MediumText // PURCHASE | SALE
   oldValue  Decimal? @db.Decimal(14, 4)
   newValue  Decimal? @db.Decimal(14, 4)
   currency  String   @default("TRY")
-  userId    String?
+  userId    String? @db.MediumText
   createdAt DateTime @default(now())
 
   @@index([productId, createdAt])
@@ -2752,11 +2752,11 @@ model DocSendLog {
   id        String   @id @default(cuid())
   refType   String // Quote | SalesOrder
   refId     String
-  channel   String // EPOSTA | WHATSAPP
-  to        String?
-  status    String // KAYIT (yalnız kaydedildi, gönderim kapalı) | GONDERILDI | HATA
-  note      String?
-  userId    String?
+  channel   String @db.MediumText // EPOSTA | WHATSAPP
+  to        String? @db.MediumText
+  status    String @db.MediumText // KAYIT (yalnız kaydedildi, gönderim kapalı) | GONDERILDI | HATA
+  note      String? @db.MediumText
+  userId    String? @db.MediumText
   createdAt DateTime @default(now())
 
   @@index([refType, refId])
@@ -2766,13 +2766,13 @@ model DocSendLog {
 model Vehicle {
   id           String       @id @default(cuid())
   plate        String       @unique
-  trailerPlate String?
-  name         String?
-  driverName   String?
-  driverPhone  String?
-  driverTckn   String? // e-İrsaliye: sürücü TC kimlik no
+  trailerPlate String? @db.MediumText
+  name         String? @db.MediumText
+  driverName   String? @db.MediumText
+  driverPhone  String? @db.MediumText
+  driverTckn   String? @db.MediumText // e-İrsaliye: sürücü TC kimlik no
   isActive     Boolean      @default(true)
-  note         String?
+  note         String? @db.MediumText
   createdAt    DateTime     @default(now())
   waybills     Waybill[]
   ledgerItems  LedgerItem[]
@@ -2794,45 +2794,45 @@ model Waybill {
   warehouse      Warehouse      @relation("WaybillFrom", fields: [warehouseId], references: [id])
   toWarehouseId  String?
   toWarehouse    Warehouse?     @relation("WaybillTo", fields: [toWarehouseId], references: [id])
-  shipAddress    String? // SEVK_ADRESI (seçilen adresin kopyası)
-  deliveryMethod String? // KENDI_ARAC | KARGO | NAKLIYECI | MUSTERI
+  shipAddress    String? @db.MediumText // SEVK_ADRESI (seçilen adresin kopyası)
+  deliveryMethod String? @db.MediumText // KENDI_ARAC | KARGO | NAKLIYECI | MUSTERI
   vehicleId      String?
   vehicle        Vehicle?       @relation(fields: [vehicleId], references: [id], onDelete: SetNull)
-  plate          String? // SOFOR_ARAC_PLAKA (kopya)
-  trailerPlate   String? // DORSE_PLAKA
-  driverName     String? // SOFOR_ADI_SOYADI
-  driverPhone    String?
-  driverTckn     String? // SOFOR_TC_KIMLIK_NO (e-İrsaliye sürücü)
-  cargoCompany   String? // KARGO_FIRMASI
-  carrierTaxNo   String? // KARGO_VERGI_NO / EIRSALIYE_TFIRMA_VKN (e-İrsaliye taşıyıcı firma)
-  carrierName    String? // KARGO_TICARI_UNVANI / EIRSALIYE_TFIRMA_TICARI_UNVANI
-  cargoTrackNo   String? // KARGO_NO
+  plate          String? @db.MediumText // SOFOR_ARAC_PLAKA (kopya)
+  trailerPlate   String? @db.MediumText // DORSE_PLAKA
+  driverName     String? @db.MediumText // SOFOR_ADI_SOYADI
+  driverPhone    String? @db.MediumText
+  driverTckn     String? @db.MediumText // SOFOR_TC_KIMLIK_NO (e-İrsaliye sürücü)
+  cargoCompany   String? @db.MediumText // KARGO_FIRMASI
+  carrierTaxNo   String? @db.MediumText // KARGO_VERGI_NO / EIRSALIYE_TFIRMA_VKN (e-İrsaliye taşıyıcı firma)
+  carrierName    String? @db.MediumText // KARGO_TICARI_UNVANI / EIRSALIYE_TFIRMA_TICARI_UNVANI
+  cargoTrackNo   String? @db.MediumText // KARGO_NO
   deliveredAt    DateTime?
-  receivedBy     String?
-  receivedNote   String?
+  receivedBy     String? @db.MediumText
+  receivedNote   String? @db.MediumText
   salesOrderId   String?
   salesOrder     SalesOrder?    @relation(fields: [salesOrderId], references: [id], onDelete: SetNull)
   projectId      String?
   project        Project?       @relation(fields: [projectId], references: [id], onDelete: SetNull)
-  supplierDocNo  String? // alışta tedarikçinin irsaliye no
+  supplierDocNo  String? @db.MediumText // alışta tedarikçinin irsaliye no
   currency       String         @default("TRY")
   fxRate         Decimal?       @db.Decimal(14, 6)
-  note           String?
+  note           String? @db.MediumText
   // e-İrsaliye (Wolvox EIRSALIYE_DURUM / _GUID / _IRSALIYENO / _GOND_TARIHI / _GIB_DURUM / _POSTA_KUTUSU).
   // einvStatus: DENEME (Sonka içi, resmi değil) | BEKLIYOR | GONDERILDI | HATA. einvProvider: BIRFATURA | EDM | SIMULASYON.
-  einvStatus     String?
-  einvUuid       String?
-  einvNo         String?
+  einvStatus     String? @db.MediumText
+  einvUuid       String? @db.MediumText
+  einvNo         String? @db.MediumText
   einvSentAt     DateTime?
-  einvError      String?
-  einvProvider   String?
-  einvEnv        String? // TEST | LIVE
-  einvAlias      String? // alıcının e-İrsaliye posta kutusu etiketi
-  einvGibStatus  String?
+  einvError      String? @db.MediumText
+  einvProvider   String? @db.MediumText
+  einvEnv        String? @db.MediumText // TEST | LIVE
+  einvAlias      String? @db.MediumText // alıcının e-İrsaliye posta kutusu etiketi
+  einvGibStatus  String? @db.MediumText
   einvArchived   Boolean        @default(false)
-  cancelReason   String?
+  cancelReason   String? @db.MediumText
   cancelledAt    DateTime?
-  createdById    String?
+  createdById    String? @db.MediumText
   createdAt      DateTime       @default(now())
   lines          WaybillLine[]
   photos         WaybillPhoto[]
@@ -2848,16 +2848,16 @@ model WaybillLine {
   waybillId        String
   waybill          Waybill @relation(fields: [waybillId], references: [id], onDelete: Cascade)
   sort             Int
-  productId        String?
-  name             String
+  productId        String? @db.MediumText
+  name             String @db.MediumText
   quantity         Decimal @db.Decimal(14, 3)
-  unit             String?
+  unit             String? @db.MediumText
   unitPrice        Decimal @default(0) @db.Decimal(14, 4) // KDV hariç, belge para biriminde (faturaya aktarılır)
   vatRate          Int     @default(20)
   discountPct      Decimal @default(0) @db.Decimal(6, 2)
   salesOrderLineId String?
-  projectItemId    String? // projeye bağlı irsaliye: stok proje kaleminden düştü
-  serials          String? // seri / lot numaraları (virgülle)
+  projectItemId    String? @db.MediumText // projeye bağlı irsaliye: stok proje kaleminden düştü
+  serials          String? @db.MediumText // seri / lot numaraları (virgülle)
   invoicedQty      Decimal @default(0) @db.Decimal(14, 3)
 
   @@index([waybillId])
@@ -2868,9 +2868,9 @@ model WaybillPhoto {
   id        String   @id @default(cuid())
   waybillId String
   waybill   Waybill  @relation(fields: [waybillId], references: [id], onDelete: Cascade)
-  url       String
-  note      String?
-  userId    String?
+  url       String @db.MediumText
+  note      String? @db.MediumText
+  userId    String? @db.MediumText
   createdAt DateTime @default(now())
 
   @@index([waybillId])
@@ -2883,20 +2883,20 @@ model MaintenanceContract {
   contractNo    String                      @unique // BS00001
   customerId    String
   customer      Customer                    @relation(fields: [customerId], references: [id])
-  addressId     String?
-  title         String?
+  addressId     String? @db.MediumText
+  title         String? @db.MediumText
   startDate     DateTime
   endDate       DateTime?
   periodMonths  Int
   nextDueAt     DateTime? // gelecek bakım tarihi
   amount        Decimal                     @default(0) @db.Decimal(14, 2) // KDV dahil sözleşme bedeli
-  serviceId     String? // sözleşmeden açılan bakım işinin hizmeti
-  responsibleId String? // sorumlu personel
-  technicianId  String? // teknik personel (iş açılınca atanır)
+  serviceId     String? @db.MediumText // sözleşmeden açılan bakım işinin hizmeti
+  responsibleId String? @db.MediumText // sorumlu personel
+  technicianId  String? @db.MediumText // teknik personel (iş açılınca atanır)
   status        String                      @default("AKTIF") // AKTIF | ASKIDA | BITTI | IPTAL
-  note          String?
-  cancelReason  String?
-  createdById   String
+  note          String? @db.MediumText
+  cancelReason  String? @db.MediumText
+  createdById   String @db.MediumText
   createdAt     DateTime                    @default(now())
   devices       MaintenanceContractDevice[]
   workOrders    WorkOrder[]
@@ -2926,13 +2926,13 @@ model PurchaseOrder {
   supplier     Customer            @relation("PurchaseOrderSupplier", fields: [supplierId], references: [id])
   date         DateTime
   deliveryDate DateTime?
-  warehouseId  String?
+  warehouseId  String? @db.MediumText
   projectId    String?
   project      Project?            @relation(fields: [projectId], references: [id], onDelete: SetNull)
   status       String              @default("ACIK") // ACIK | KISMI | TAMAM | IPTAL
-  note         String?
-  cancelReason String?
-  createdById  String?
+  note         String? @db.MediumText
+  cancelReason String? @db.MediumText
+  createdById  String? @db.MediumText
   createdAt    DateTime            @default(now())
   lines        PurchaseOrderLine[]
 
@@ -2945,9 +2945,9 @@ model PurchaseOrderLine {
   orderId     String
   order       PurchaseOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
   sort        Int           @default(0)
-  productId   String?
-  name        String
-  unit        String?
+  productId   String? @db.MediumText
+  name        String @db.MediumText
+  unit        String? @db.MediumText
   quantity    Decimal       @db.Decimal(14, 3)
   unitPrice   Decimal       @db.Decimal(14, 4) // KDV hariç
   vatRate     Int           @default(20)
@@ -2972,37 +2972,37 @@ model Department {
 model Employee {
   id              String             @id @default(cuid())
   code            String?            @unique // sicil no
-  firstName       String
-  lastName        String
+  firstName       String @db.MediumText
+  lastName        String @db.MediumText
   userId          String?            @unique
   user            User?              @relation("EmployeeUser", fields: [userId], references: [id], onDelete: SetNull)
   departmentId    String?
   department      Department?        @relation(fields: [departmentId], references: [id], onDelete: SetNull)
-  title           String? // görev / unvan
-  branchId        String?
-  phone           String? // ev / sabit telefon
-  mobile          String?
-  email           String?
-  address         String?
-  emergencyName   String? // acil durumda aranacak kişi
-  emergencyPhone  String?
+  title           String? @db.MediumText // görev / unvan
+  branchId        String? @db.MediumText
+  phone           String? @db.MediumText // ev / sabit telefon
+  mobile          String? @db.MediumText
+  email           String? @db.MediumText
+  address         String? @db.MediumText
+  emergencyName   String? @db.MediumText // acil durumda aranacak kişi
+  emergencyPhone  String? @db.MediumText
   startDate       DateTime? // işe giriş
   endDate         DateTime? // işten çıkış
-  bankName        String?
-  iban            String?
+  bankName        String? @db.MediumText
+  iban            String? @db.MediumText
   // 2026-12-17 revizesi: personel fotoğrafı ve özlük bilgileri. Kimlik ve sağlık bilgisi yalnız hr.manage yetkisiyle görünür / değişir.
-  photoUrl        String? // /api/dosya/personel-foto/<ad>
-  tcNo            String? // T.C. kimlik no
+  photoUrl        String? @db.MediumText // /api/dosya/personel-foto/<ad>
+  tcNo            String? @db.MediumText // T.C. kimlik no
   birthDate       DateTime?
-  birthPlace      String?
-  sgkNo           String? // SGK sicil no
-  bloodType       String? // kan grubu (acil durum için)
-  educationLevel  String? // İLK, ORTA, LISE, ONLISANS, LISANS, YUKSEK
-  driverLicense   String? // ehliyet sınıfı (ör. B, C)
-  employmentType  String? // TAM, YARI, STAJ, SOZLESMELI
+  birthPlace      String? @db.MediumText
+  sgkNo           String? @db.MediumText // SGK sicil no
+  bloodType       String? @db.MediumText // kan grubu (acil durum için)
+  educationLevel  String? @db.MediumText // İLK, ORTA, LISE, ONLISANS, LISANS, YUKSEK
+  driverLicense   String? @db.MediumText // ehliyet sınıfı (ör. B, C)
+  employmentType  String? @db.MediumText // TAM, YARI, STAJ, SOZLESMELI
   annualLeaveDays Decimal            @default(14) @db.Decimal(5, 1) // yıllık izin hakkı (gün, elle)
   leaveCarryOver  Decimal            @default(0) @db.Decimal(5, 1) // önceki yıllardan devreden izin
-  note            String?
+  note            String? @db.MediumText
   active          Boolean            @default(true)
   createdAt       DateTime           @default(now())
   salaries        EmployeeSalary[]
@@ -3020,7 +3020,7 @@ model EmployeeSalary {
   salaryType   String   @default("NET") // NET | BRUT
   employerCost Decimal? @db.Decimal(14, 2) // SGK işveren payı ve diğer işveren maliyeti (aylık, elle)
   validFrom    DateTime
-  note         String?
+  note         String? @db.MediumText
   createdAt    DateTime @default(now())
 
   @@index([employeeId, validFrom])
@@ -3033,15 +3033,15 @@ model EmployeeMovement {
   id          String   @id @default(cuid())
   employeeId  String
   employee    Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
-  type        String
+  type        String @db.MediumText
   date        DateTime
   period      String // "2026-12": hangi ayın maaşı / maliyeti
   amount      Decimal  @db.Decimal(14, 2) // her zaman pozitif; yönü türden gelir
   hours       Decimal? @db.Decimal(7, 2) // fazla mesai saati
   hourlyRate  Decimal? @db.Decimal(14, 2)
-  source      String? // ödeme / avans: box:<id> | bank:<id>
-  note        String?
-  createdById String?
+  source      String? @db.MediumText // ödeme / avans: box:<id> | bank:<id>
+  note        String? @db.MediumText
+  createdById String? @db.MediumText
   createdAt   DateTime @default(now())
 
   @@index([employeeId, date])
@@ -3052,11 +3052,11 @@ model LeaveRecord {
   id         String   @id @default(cuid())
   employeeId String
   employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
-  type       String // YILLIK | MAZERET | RAPOR | UCRETSIZ
+  type       String @db.MediumText // YILLIK | MAZERET | RAPOR | UCRETSIZ
   startDate  DateTime
   endDate    DateTime
   days       Decimal  @db.Decimal(5, 1) // iş günü (elle düzeltilebilir)
-  note       String?
+  note       String? @db.MediumText
   createdAt  DateTime @default(now())
 
   @@index([employeeId, startDate])
@@ -3067,12 +3067,12 @@ model AssetAssignment {
   id         String    @id @default(cuid())
   employeeId String
   employee   Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
-  name       String
-  serialNo   String?
-  productId  String?
+  name       String @db.MediumText
+  serialNo   String? @db.MediumText
+  productId  String? @db.MediumText
   givenAt    DateTime
   returnedAt DateTime?
-  note       String?
+  note       String? @db.MediumText
   createdAt  DateTime  @default(now())
 
   @@index([employeeId])
@@ -3084,11 +3084,11 @@ model OfflineOp {
   id        String    @id @default(cuid())
   clientId  String    @unique
   userId    String
-  kind      String // customer | customerNote | workOrder | sale | cariTahsilat | woCollect | stock | task
-  status    String // RUNNING | DONE | FAILED
-  message   String?
-  entityId  String? // oluşan kaydın kimliği (ör. telefonda açılan müşteri, sonraki işlemlerde bununla eşlenir)
-  path      String? // oluşan kaydın sayfası
+  kind      String @db.MediumText // customer | customerNote | workOrder | sale | cariTahsilat | woCollect | stock | task
+  status    String @db.MediumText // RUNNING | DONE | FAILED
+  message   String? @db.MediumText
+  entityId  String? @db.MediumText // oluşan kaydın kimliği (ör. telefonda açılan müşteri, sonraki işlemlerde bununla eşlenir)
+  path      String? @db.MediumText // oluşan kaydın sayfası
   doneAt    DateTime? // telefonda işlemin yapıldığı an
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt

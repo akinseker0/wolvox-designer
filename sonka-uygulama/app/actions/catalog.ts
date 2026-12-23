@@ -39,7 +39,7 @@ async function productData(fd: FormData) {
   // Formdan "yeni grup" yazıldıysa grup açılır (ya da aynı adlı grup kullanılır) ve ürüne o seçilir
   const newCat = optStr(fd, "newCategory")?.trim();
   let categoryId = optStr(fd, "categoryId");
-  if (newCat) categoryId = ((await db.category.findFirst({ where: { name: { equals: newCat, mode: "insensitive" } } })) ?? (await db.category.create({ data: { name: newCat.slice(0, 80) } }))).id;
+  if (newCat) categoryId = ((await db.category.findFirst({ where: { name: { equals: newCat } } })) ?? (await db.category.create({ data: { name: newCat.slice(0, 80) } }))).id;
   const kind = PRODUCT_KIND[str(fd, "kind")] ? str(fd, "kind") : "TICARI";
   const unit2Id = optStr(fd, "unit2Id");
   const unit2Factor = unit2Id ? optNum(fd, "unit2Factor") : null;
@@ -199,7 +199,7 @@ export async function saveTaxon(fd: FormData) {
   const id = optStr(fd, "id");
   const model = kind === "category" ? db.category : db.brand;
   // @ts-expect-error iki model aynı yapıda
-  const dup = await model.findFirst({ where: { name: { equals: name, mode: "insensitive" }, ...(id ? { NOT: { id } } : {}) } });
+  const dup = await model.findFirst({ where: { name: { equals: name }, ...(id ? { NOT: { id } } : {}) } });
   if (dup) return fail(`Bu ${KIND_LABEL[kind].toLowerCase()} zaten var`);
   if (kind === "category") {
     // alt grup: üst grup seçilir (tek seviye; üst grubun üstü olmaz, kendisi olmaz)
@@ -238,7 +238,7 @@ export async function saveUnit(fd: FormData) {
   if (!name) return fail("Birim adını yazın");
   const decimals = Math.min(3, Math.max(0, num(fd, "decimals")));
   const id = optStr(fd, "id");
-  const same = await db.unit.findFirst({ where: { name: { equals: name, mode: "insensitive" }, ...(id ? { NOT: { id } } : {}) } });
+  const same = await db.unit.findFirst({ where: { name: { equals: name }, ...(id ? { NOT: { id } } : {}) } });
   if (same) return fail("Bu birim zaten var");
   if (id) await db.unit.update({ where: { id }, data: { name, decimals, isActive: bool(fd, "isActive") } });
   else await db.unit.create({ data: { name, decimals } });

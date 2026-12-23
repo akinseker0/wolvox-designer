@@ -23,7 +23,7 @@ export default async function FiyatListesi({ params, searchParams }: { params: P
       : p.salePrice != null ? `${money(n(p.salePrice as never))} (KDV ${p.pricesIncludeVat ? "dahil" : "hariç"})` : "—";
   const term = sp.q?.trim() ?? "";
   const [found, cats] = await Promise.all([
-    term.length >= 2 ? db.product.findMany({ where: { deletedAt: null, OR: [{ name: { contains: term, mode: "insensitive" } }, { code: { contains: term, mode: "insensitive" } }, { barcode: term }] }, select: { id: true, name: true, code: true, salePrice: true, purchasePrice: true, purchaseCurrency: true, pricesIncludeVat: true }, take: 15, orderBy: { name: "asc" } }) : [],
+    term.length >= 2 ? db.product.findMany({ where: { deletedAt: null, OR: [{ name: { contains: term } }, { code: { contains: term } }, { barcode: term }] }, select: { id: true, name: true, code: true, salePrice: true, purchasePrice: true, purchaseCurrency: true, pricesIncludeVat: true }, take: 15, orderBy: { name: "asc" } }) : [],
     db.category.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
   ]);
   const have = new Map(l.lines.map((x) => [x.productId, x]));
