@@ -40,14 +40,14 @@ export default async function Kullanicilar({ searchParams }: { searchParams: Pro
                 <td>{u.role.name}{u._count.permOverrides && !isSuper ? <div className="small muted"><a href={`/ayarlar/kullanicilar/${u.id}#yetkiler`}>+ kişiye özel yetki</a></div> : null}</td>
                 <td>{u.branch?.name ?? "—"}</td>
                 <td className="small">{u.cashbox ? `${u.cashbox.name} (${tl(bal.get(u.cashbox.id) ?? 0)})` : "—"}</td>
-                <td>
-                  {self || locked ? <Badge kind={u.isActive ? "COMPLETED" : "CANCELLED"}>{u.isActive ? "Aktif" : "Pasif"}</Badge> : (
+                {/* [MÜŞTERİ İSTEĞİ 2026-12-23] Durum her satırda aynı rozet; aktif / pasif yapma düğmesi işlemlerde */}
+                <td><Badge kind={u.isActive ? "COMPLETED" : "CANCELLED"}>{u.isActive ? "Aktif" : "Pasif"}</Badge></td>
+                <td><div className="actions">
+                  {!self && !locked ? (
                     <form action={toggleUserActive}><input type="hidden" name="id" value={u.id} />
-                      <Submit className={`sm ${u.isActive ? "" : "danger"}`} confirm={u.isActive ? `${u.name} pasif yapılsın mı? Giriş yapamaz.` : undefined}>{u.isActive ? "Aktif" : "Pasif"}</Submit>
+                      <Submit className="sm" confirm={u.isActive ? `${u.name} pasif yapılsın mı? Giriş yapamaz.` : undefined}>{u.isActive ? "Pasif yap" : "Aktif yap"}</Submit>
                     </form>
-                  )}
-                </td>
-                <td className="actions">
+                  ) : null}
                   {!self && !isSuper && u.isActive && me.isSuper ? <form action={impersonateUser}><input type="hidden" name="id" value={u.id} /><Submit className="sm">Bu kullanıcı olarak giriş yap</Submit></form> : null}
                   {!locked ? <Link className="btn sm" href={`/ayarlar/kullanicilar/${u.id}`}>Düzenle</Link> : null}
                   {!locked ? (
@@ -61,7 +61,7 @@ export default async function Kullanicilar({ searchParams }: { searchParams: Pro
                     </details>
                   ) : null}
                   {!self && !isSuper ? <form action={deleteUser}><input type="hidden" name="id" value={u.id} /><Submit className="sm danger" confirm={`${u.name} silinsin mi? Servisi veya hareketi varsa silinmez, pasif yapılır.`}>Sil</Submit></form> : null}
-                </td>
+                </div></td>
               </tr>
             );
           })}

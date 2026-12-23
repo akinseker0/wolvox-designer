@@ -58,10 +58,10 @@ export default async function MusteriGruplari() {
                     {o.level > 1 ? <div className="small muted" style={{ paddingLeft: (o.level - 1) * 18 }}>{o.path}</div> : null}
                   </td>
                   <td>{GROUP_LEVEL[o.level]}</td>
-                  <td className="inline">
+                  <td><div className="actions">
                     <input form={`g-${o.id}`} name="note" defaultValue={g.note ?? ""} maxLength={100} aria-label="Açıklama" />
                     <input form={`g-${o.id}`} name="sortNo" type="number" min="0" max="9999" defaultValue={g.sortNo} style={{ width: 70 }} aria-label="Sıra" />
-                  </td>
+                  </div></td>
                   <td className="r">{n ? <Link href={`/musteriler/sorgula?mgrup=${o.id}`}>{n}</Link> : 0}</td>
                   <td className="nowrap">
                     <button className="btn sm" form={`g-${o.id}`} type="submit">Kaydet</button>{" "}

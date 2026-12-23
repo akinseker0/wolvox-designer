@@ -119,13 +119,13 @@ export default async function MusteriListe({ searchParams }: { searchParams: Pro
               <td>{c.addresses[0]?.district ?? "—"}</td>
               {FEATURES.partner ? <td>{c.partner?.name ?? company}</td> : null}
               {showGroup ? <td>{groupPathOf(c, groupOpts) || "—"}{c.specialCode1 || c.specialCode2 || c.specialCode3 ? <div className="small muted">{[c.specialCode1, c.specialCode2, c.specialCode3].filter(Boolean).join(" · ")}</div> : null}</td> : null}
-              <td className="inline">
+              <td><div className="actions">
                 <Link className="btn sm" href={`/musteriler/${c.id}`}>Detay</Link>
                 {can(u, "customers.edit") ? <Link className="btn sm" href={`/musteriler/${c.id}/duzenle`}>Düzenle</Link> : null}
                 {can(u, "customers.delete") ? (
                   <form action={deleteCustomer}><input type="hidden" name="id" value={c.id} /><Submit className="sm danger" confirm={`${c.name} kalıcı olarak silinsin mi? Cihaz, adres, bakım hatırlatması ve görevleri de silinir.`}>Sil</Submit></form>
                 ) : null}
-              </td>
+              </div></td>
             </tr>
           );
         })}

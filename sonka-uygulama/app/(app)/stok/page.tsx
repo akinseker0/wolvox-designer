@@ -115,12 +115,12 @@ export default async function Stok({ searchParams }: { searchParams: Promise<SP>
                 <td className="r" style={free < 0 || (min != null && free < min) ? { color: "var(--bad)" } : undefined}>{firm ? qty(free) : "—"}</td>
                 <td className="r">{min == null ? "—" : qty(min)}</td>
                 {manage ? (
-                  <td className="actions">
+                  <td><div className="actions">
                     <details><summary className="small">Düzelt</summary>
                       <form action={adjustLevel} className="inline"><input type="hidden" name="id" value={l.id} /><input name="quantity" inputMode="decimal" defaultValue={String(n(l.quantity))} style={{ width: 80 }} /><input name="note" placeholder="Sayım notu" /><Submit className="sm">Kaydet</Submit></form>
                     </details>
                     <form action={deleteLevel}><input type="hidden" name="id" value={l.id} /><Submit className="sm danger" confirm="Stok kaydı silinsin mi? Miktar sıfırlanır.">Sil</Submit></form>
-                  </td>
+                  </div></td>
                 ) : null}
               </tr>
               );

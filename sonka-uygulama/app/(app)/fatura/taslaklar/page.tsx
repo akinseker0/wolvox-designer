@@ -34,7 +34,7 @@ export default async function Taslaklar() {
                   <td className="r">{money(totalsOf(r.totals).total, r.currency)}</td>
                   <td>{users.find((u) => u.id === r.createdById)?.name ?? "—"}</td>
                   <td className="small">{r.updatedAt.toLocaleString("tr-TR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })}</td>
-                  <td className="actions"><Link className="btn sm" href={`/fatura/${r.id}`}>Aç</Link>{can(me, "invoice.draft", "invoice.issue") ? <form action={deleteInvoiceDraft}><input type="hidden" name="id" value={r.id} /><Submit className="sm danger" confirm="Taslak silinsin mi?">Sil</Submit></form> : null}</td>
+                  <td><div className="actions"><Link className="btn sm" href={`/fatura/${r.id}`}>Aç</Link>{can(me, "invoice.draft", "invoice.issue") ? <form action={deleteInvoiceDraft}><input type="hidden" name="id" value={r.id} /><Submit className="sm danger" confirm="Taslak silinsin mi?">Sil</Submit></form> : null}</div></td>
                 </tr>
               );
             })}

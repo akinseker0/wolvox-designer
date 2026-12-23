@@ -16,7 +16,7 @@ export function BankTable({ banks, canEdit }: { banks: { id: string; name: strin
           <td>{b.iban ?? b.accountNo ?? "—"}</td>
           <td>{b.showOnDocs ? "Evet" : "Hayır"}</td>
           <td className="r">{b._count.posDevices}</td>
-          <td className="actions">{canEdit ? <Link className="btn sm" href={`/ayarlar/odeme/banka/${b.id}`}>Düzenle</Link> : null}</td>
+          <td><div className="actions">{canEdit ? <Link className="btn sm" href={`/ayarlar/odeme/banka/${b.id}`}>Düzenle</Link> : null}</div></td>
         </tr>
       ))}
     </Table>

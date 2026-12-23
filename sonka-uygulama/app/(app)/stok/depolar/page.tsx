@@ -36,14 +36,14 @@ export default async function Depolar() {
               <td className="r">{s(w.id).reduce((a, x) => a + x._count, 0)}</td>
               <td className="r">{qty(s(w.id, "FIRMA").reduce((a, x) => a + n(x._sum.quantity), 0))}</td>
               {FEATURES.partner ? <td className="r">{qty(s(w.id, "PARTNER").reduce((a, x) => a + n(x._sum.quantity), 0))}</td> : null}
-              <td className="actions">
+              <td><div className="actions">
                 {w.type === "PROJE" ? null : <details><summary className="small">Düzenle</summary>
                   <form action={saveWarehouse} className="inline"><input type="hidden" name="id" value={w.id} /><input name="name" defaultValue={w.name} required />
                     <select name="purpose" defaultValue={w.purpose ?? "GENEL"}>{Object.entries(WH_PURPOSE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
                     <Submit className="sm">Kaydet</Submit></form>
                 </details>}
                 {w.type === "MERKEZ" || w.type === "SUBE" ? <form action={deleteWarehouse}><input type="hidden" name="id" value={w.id} /><Submit className="sm danger" confirm="Depo silinsin mi?">Sil</Submit></form> : null}
-              </td>
+              </div></td>
             </tr>
           ))}
         </Table>

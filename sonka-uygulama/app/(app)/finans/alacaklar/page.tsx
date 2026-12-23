@@ -84,10 +84,10 @@ export default async function Alacaklar({ searchParams }: { searchParams: Promis
                 <td className="r">{x.jobs}</td>
                 <td className="r"><b>{tl(x.total)}</b></td>
                 <td className={x.promise && x.promise < today ? "neg" : ""}>{x.promise ? d(x.promise) : "—"}</td>
-                <td className="inline">
+                <td><div className="actions">
                   {x.c!.phone ? <a className="btn sm" target="_blank" rel="noreferrer" href={`https://wa.me/${waPhone(x.c!.phone)}?text=${msg(x.c!.name, x.total, x.nos)}`}>WhatsApp</a> : null}
                   {canLink && !(FEATURES.partner && x.c!.partner) ? <form action={createPaymentLink} className="inline"><input type="hidden" name="customerId" value={x.c!.id} />{provSel}<Submit className="sm">Ödeme linki</Submit></form> : null}
-                </td>
+                </div></td>
               </tr>
             ))}
           </Table>
@@ -105,7 +105,7 @@ export default async function Alacaklar({ searchParams }: { searchParams: Promis
                 <td className="r">{tl(l.paidAmount ?? l.amount)}</td>
                 <td>{PAY_STATUS[l.status]}</td>
                 <td>{l.status === "PENDING" ? d(l.expiresAt) : "—"}</td>
-                <td className="inline"><Link className="btn sm" href={`/finans/odeme-linki/${l.id}`}>Aç</Link>{l.status === "PENDING" && can(u, "finance.payLink") ? <form action={cancelPaymentLink}><input type="hidden" name="id" value={l.id} /><Submit className="sm danger" confirm="Ödeme linki iptal edilsin mi? Müşteri bu linkle ödeme yapamaz.">İptal</Submit></form> : null}</td>
+                <td><div className="actions"><Link className="btn sm" href={`/finans/odeme-linki/${l.id}`}>Aç</Link>{l.status === "PENDING" && can(u, "finance.payLink") ? <form action={cancelPaymentLink}><input type="hidden" name="id" value={l.id} /><Submit className="sm danger" confirm="Ödeme linki iptal edilsin mi? Müşteri bu linkle ödeme yapamaz.">İptal</Submit></form> : null}</div></td>
               </tr>
             ))}
           </Table>
@@ -129,7 +129,7 @@ export default async function Alacaklar({ searchParams }: { searchParams: Promis
                     <form action={setPaymentPromise} className="inline"><input type="hidden" name="id" value={w.id} /><input type="date" name="date" defaultValue={isoDate(w.paymentPromiseDate)} style={{ width: 140 }} /><Submit className="sm">Kaydet</Submit></form>
                   ) : w.paymentPromiseDate ? d(w.paymentPromiseDate) : "—"}
                 </td>
-                <td className="inline">{canCollect ? <Link className="btn sm" href={`/finans/alacaklar?tahsil=${w.id}#tahsil`}>Tahsil et</Link> : null}{canLink && !(FEATURES.partner && w.customer.partner) ? <form action={createPaymentLink} className="inline"><input type="hidden" name="workOrderId" value={w.id} />{provSel}<Submit className="sm">Link</Submit></form> : null}</td>
+                <td><div className="actions">{canCollect ? <Link className="btn sm" href={`/finans/alacaklar?tahsil=${w.id}#tahsil`}>Tahsil et</Link> : null}{canLink && !(FEATURES.partner && w.customer.partner) ? <form action={createPaymentLink} className="inline"><input type="hidden" name="workOrderId" value={w.id} />{provSel}<Submit className="sm">Link</Submit></form> : null}</div></td>
               </tr>
             ))}
           </Table>

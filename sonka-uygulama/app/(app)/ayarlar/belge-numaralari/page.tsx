@@ -29,7 +29,7 @@ export default async function BelgeNumaralari({ searchParams }: { searchParams: 
               <td className="small">{c.prefix || "—"} + {c.yearly ? "yıl + " : ""}{c.digits} hane{c.suffix ? ` + ${c.suffix}` : ""}</td>
               <td className="r"><b>{previewDocNo(c)}</b></td>
               <td>{c.active ? (c.isDefault ? <Badge kind="COMPLETED">Varsayılan</Badge> : "Kullanımda") : <Badge kind="CANCELLED">Pasif</Badge>}</td>
-              <td className="actions"><Link className="btn sm" href={`/ayarlar/belge-numaralari?duzenle=${c.id}`}>Düzenle</Link></td>
+              <td><div className="actions"><Link className="btn sm" href={`/ayarlar/belge-numaralari?duzenle=${c.id}`}>Düzenle</Link></div></td>
             </tr>
           ))}
         </Table>

@@ -42,10 +42,10 @@ export default async function Araclar({ searchParams }: { searchParams: Promise<
                 <td>{v.driverName ?? "—"}{v.driverPhone ? <div className="small muted">{showPhone(v.driverPhone)}</div> : null}</td>
                 <td className="r">{v._count.waybills}</td>
                 <td>{v.isActive ? "Kullanımda" : <span className="muted">Pasif</span>}</td>
-                <td className="inline">
+                <td><div className="actions">
                   <Link className="btn sm" href={`/irsaliye/araclar?duzenle=${v.id}`}>Düzenle</Link>
                   <form action={deleteVehicle}><input type="hidden" name="id" value={v.id} /><Submit className="sm danger" confirm={v._count.waybills ? "Araç irsaliyelerde kullanıldı; silinmez, pasif yapılır. Devam edilsin mi?" : "Araç silinsin mi?"}>Sil</Submit></form>
-                </td>
+                </div></td>
               </tr>
             ))}
           </Table>

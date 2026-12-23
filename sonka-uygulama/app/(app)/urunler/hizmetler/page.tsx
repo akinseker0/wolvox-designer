@@ -41,10 +41,10 @@ export default async function Hizmetler({ searchParams }: { searchParams: Promis
             {rows.map((s) => (
               <tr key={s.id}>
                 <td>{s.code ? <span className="muted small">{s.code} · </span> : null}{s.name}{s.unitName ? <span className="muted small"> / {s.unitName}</span> : null}{s.kind !== "DIGER" ? <span className="muted small"> · {s.kind === "ISCILIK" ? "işçilik" : "ulaşım"}</span> : null}</td><td className="r">{tl(s.defaultPrice)}</td><td>{s.maintenanceMonths ? `${s.maintenanceMonths} ay` : "—"}</td><td>%{s.vatRate}</td><td>{s.needsTargetAddress ? "✓" : "—"}</td>
-                <td className="actions">
+                <td><div className="actions">
                   <Link className="btn sm" href={`/urunler/hizmetler?id=${s.id}`}>Düzenle</Link>
                   {can(u, "catalog.delete") ? <form action={deleteService}><input type="hidden" name="id" value={s.id} /><Submit className="sm danger" confirm="Hizmet silinsin mi?">Sil</Submit></form> : null}
-                </td>
+                </div></td>
               </tr>
             ))}
           </Table>

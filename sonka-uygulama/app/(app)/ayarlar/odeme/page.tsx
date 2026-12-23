@@ -34,10 +34,10 @@ export default async function BankaPos() {
               <tr key={p.id}>
                 <td>{p.name}</td><td>{p.bankAccount.name}</td><td>{p.terminalNo ?? "—"}</td>
                 <td>{p.commissionRate != null ? `%${n(p.commissionRate).toLocaleString("tr-TR")}` : "—"}{p._count.rates ? <span className="small muted"> · {p._count.rates} taksit oranı</span> : null}</td><td>{p.valorDays} gün</td>
-                <td className="actions">
+                <td><div className="actions">
                   <Link className="btn sm" href={`/ayarlar/odeme/pos/${p.id}`}>Düzenle</Link>
                   <form action={deletePos}><input type="hidden" name="id" value={p.id} /><Submit className="sm danger" confirm={`${p.name} silinsin mi?`}>Sil</Submit></form>
-                </td>
+                </div></td>
               </tr>
             ))}
           </Table>
@@ -51,7 +51,7 @@ export default async function BankaPos() {
               <td>{b.name} {b.isDefault ? <Badge kind="ok">Ana kasa</Badge> : null}</td>
               <td>{branchName(b.branchId)}</td>
               <td>{b.isOfficial ? "Resmi" : "Gayri resmi"}</td>
-              <td>{b.active ? "Aktif" : <Badge kind="">Pasif</Badge>}</td>
+              <td><Badge kind={b.active ? "COMPLETED" : "CANCELLED"}>{b.active ? "Aktif" : "Pasif"}</Badge></td>
               <td>
                 <details><summary className="btn sm">Düzenle</summary>
                   <form action={saveCashbox} className="form-grid" style={{ marginTop: 8 }}>
@@ -86,7 +86,7 @@ export default async function BankaPos() {
           <Table head={["Ad", "Kod", "Durum", ""]}>
             {centers.map((c) => (
               <tr key={c.id}>
-                <td>{c.name}</td><td>{c.code ?? "—"}</td><td>{c.active ? "Aktif" : <Badge kind="">Pasif</Badge>}</td>
+                <td>{c.name}</td><td>{c.code ?? "—"}</td><td><Badge kind={c.active ? "COMPLETED" : "CANCELLED"}>{c.active ? "Aktif" : "Pasif"}</Badge></td>
                 <td>
                   <details><summary className="btn sm">Düzenle</summary>
                     <form action={saveCostCenter} className="form-grid" style={{ marginTop: 8 }}>
