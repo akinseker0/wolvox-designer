@@ -1,5 +1,6 @@
 import { startScheduler } from "./lib/jobs";
 import { veriDuzelt } from "./lib/veriDuzelt";
+import { ensureOzelUser } from "./lib/dbUser";
 
 /** Canlıda açık kalmaması gereken geliştirme ayarları için sunucu açılışında uyarı (cPanel kurulumu bunları hiç kabul etmez). */
 function warnDevFlags() {
@@ -13,6 +14,8 @@ export function startNodeJobs() {
   warnDevFlags();
   // Bir kerelik veri düzeltmeleri (ör. eski biten işleri "Faturası kesilmeyenler"e almak); her ortamda, bir kez
   void veriDuzelt();
+  // pgAdmin / DBeaver için ayrı veritabanı kullanıcısı ve "ozel" şeması (lib/dbUser.ts); izinler her açılışta yenilenir
+  void ensureOzelUser().catch(() => undefined);
   // Geliştirmede kapalı; istenirse .env'e ZAMANLAYICI="acik" yazılır
   if (process.env.NODE_ENV !== "production" && process.env.ZAMANLAYICI !== "acik") return;
   startScheduler();

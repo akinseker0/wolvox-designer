@@ -132,6 +132,29 @@ hiç yoktur, her sorgu salt okunur işlemde, 10 saniye ve 500 satır sınırıyl
 3. Sorgu ekranı ilk açılışta izinleri kurar (yalnız gizli olmayan sütunlara SELECT) ve şema değişince yeniler. Kullanıcı süper
    kullanıcıysa, rol açabiliyorsa ya da başka rollere üyeyse ekran açılmaz.
 
+## Doğrudan bağlantı (pgAdmin, DBeaver)
+
+Ayarlar → Veritabanı ve yedek → "Doğrudan bağlantı" kutusu sunucu, port, veritabanı, kullanıcı ve şifreyi gösterir (yalnız süper yönetici).
+Bu kullanıcı (`sonka_ozel`, `.env`'de `VERITABANI_OZEL_KULLANICI` ile değişir) uygulamanın kendi kullanıcısı değildir:
+
+- Sonka tablolarını okur ve yazar (SELECT, INSERT, UPDATE, DELETE). Tabloların sahibi olmadığı için yapılarını değiştiremez.
+- `User`, `Setting` ve `AuditLog` yalnız okunur; `User` tablosunda şifre özeti ve doğrulama anahtarı sütunları okunmaz.
+- Sonka tablolarına trigger kuramaz: trigger işlevi satırı yazanın yetkisiyle çalışır, Sonka yazınca bu uygulamanın tam yetkili kullanıcısıdır. Kendi tablolarında (`ozel` şeması) trigger kurabilir.
+- Kendi view, işlev ve tablolarını `ozel` şemasında açar. Sonka'nın `kurulum` adımları bu şemaya dokunmaz.
+- Daha önce Sonka tablosuna kurulmuş bir trigger'ı `SELECT ozel.trigger_sil('Tablo', 'ad');` ile siler.
+- Uygulama her açılışta kullanıcıyı (yoksa) açar, şifresini üretip DATA_KEY ile şifreli saklar ve izinleri yeniler. Uygulamanın
+  veritabanı kullanıcısının rol açma izni yoksa (cPanel) bir kez veritabanı yöneticisiyle açın, sonra kutudaki "Yeniden kur"a basın:
+  `CREATE ROLE sonka_ozel LOGIN PASSWORD 'GUCLU_SIFRE' NOINHERIT;` (bu durumda şifreyi uygulama bilmez; uygulamaya rol açma izni verilirse
+  kendisi yeniler.)
+
+**Dış bağlantı güvenliği (canlı kurulumda bir kez):** veritabanı internete açık bırakılmaz. İki yoldan biri:
+
+1. **IP izni:** veritabanı hizmetinde (Supabase / Neon: "Network restrictions", kendi sunucunuzda `pg_hba.conf` + güvenlik duvarı)
+   yalnız ofisinizin sabit IP adresine izin verin; `.env`'e `VERITABANI_DIS_ADRES` (dışarıdan görünen adres) ve gerekirse
+   `VERITABANI_DIS_PORT` yazın, kutuda bu adres görünür.
+2. **SSH tüneli:** veritabanı yalnız sunucunun içinden dinler; pgAdmin / DBeaver'da "SSH tunnel" sekmesine sunucunun SSH bilgileri
+   girilir, veritabanı adresi `localhost` kalır.
+
 ## Kendi sunucunuza kurulum (Türkiye'de sanal sunucu)
 
 Önerilen sunucu: 2 işlemci, 4 GB RAM, en az 40 GB SSD, **Ubuntu 24.04** (ya da 22.04), Türkiye lokasyonlu, root erişimi.
@@ -164,7 +187,7 @@ Hosting paketinde **Setup Node.js App** ve **PostgreSQL** veritabanı olmalı (M
 4. File Manager → `sonka` klasörüne zip'i yükleyip Extract. `.env.example`'ı `.env` adıyla kopyalayıp doldurun:
    `DATABASE_URL="postgresql://kullanici:sifre@localhost:5432/veritabani?schema=public"` (şifrede @ : / # gibi işaret varsa % kodlu yazın), `AUTH_SECRET`, `DATA_KEY` (ikisi de 32+ karakter rastgele), `APP_URL="https://alanadiniz"`, ilk giriş için `SEED_ADMIN_EMAIL` ve en az 10 karakterlik `SEED_ADMIN_PASSWORD`.
 5. Setup Node.js App → **Run JS script** → `kurulum` (ya da Terminal'de sayfanın üstündeki `source …` komutundan sonra `npm run kurulum`). Tabloları kurar, ilk yöneticiyi açar. Sonra **Restart**.
-6. SSL: cPanel → SSL/TLS Status → AutoSSL. Gece yedeği: Ayarlar → Yedekleme'den açılır (zamanlayıcı cron satırı yeterli).
+6. SSL: cPanel → SSL/TLS Status → AutoSSL. Otomatik yedek kendiliğinden açıktır (zamanlayıcı cron satırı yeterli). pgAdmin ile dışarıdan bağlanılacaksa yukarıdaki "Dış bağlantı güvenliği" adımı.
 7. **Güncelleme:** yeni paketteki `uygulama` klasörünü ve `app.js`'i eskisinin yerine koyun (`.env` ve `dosyalar` klasörü kalsın), `kurulum`u tekrar çalıştırın, Restart. Yüklenen fotoğraf ve belgeler `sonka/dosyalar` altında durur.
 
 Geliştirirken şema (`prisma/schema.prisma`) değişirse `npm run db:adim -- kisa-ad` sunucu için SQL adımını yazar; `npm run paket` adım eksikse durur.

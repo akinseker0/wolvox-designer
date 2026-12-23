@@ -1,4 +1,6 @@
 "use server";
+import { cariDocNo } from "@/lib/doc-counter";
+import { normHead } from "@/lib/colMap";
 import { actionAt } from "@/lib/actionTime";
 import { withFloor } from "@/lib/numbering";
 import { splitAddressText } from "@/lib/addressText";
@@ -324,14 +326,23 @@ export async function bulkCreateCustomers(fd: FormData) {
   const me = await requirePerm("customers.edit");
   const group = str(fd, "partnerId") || (FEATURES.partner ? "" : "SELF");
   if (!group) return fail("Müşteri grubunu seçin");
-  let rows: { firma: string; ad: string; tel: string; tel2: string; adres: string; ilce: string; il: string; aciklama: string; grup?: string; ok1?: string; ok2?: string; ok3?: string }[] = [];
+  let rows: { firma: string; ad: string; tel: string; tel2: string; adres: string; ilce: string; il: string; aciklama: string; grup?: string; ok1?: string; ok2?: string; ok3?: string;
+    kod?: string; eposta?: string; vergiDairesi?: string; vergiNo?: string; tckn?: string; tur?: string; bakiye?: number }[] = [];
   try { rows = JSON.parse(str(fd, "rows")); } catch { return fail("Dosya okunamadı"); }
   if (!Array.isArray(rows) || rows.length === 0) return fail("Eklenecek satır yok");
   if (rows.length > 5000) return fail("Bir seferde en çok 5000 satır eklenebilir");
   const partnerId = group === "SELF" ? null : group;
-  const existing = new Set(
-    (await db.customer.findMany({ where: { deletedAt: null }, select: { phone: true, phone2: true } })).flatMap((c) => [c.phone, c.phone2]).filter(Boolean) as string[],
-  );
+  // [2026-12-23] Açılış bakiyesi (Wolvox'tan aktarım): bakiye > 0 cari bize borçlu, < 0 biz cariye borçluyuz
+  const openingRaw = str(fd, "openingDate");
+  const openingDate = /^\d{4}-\d{2}-\d{2}$/.test(openingRaw) ? new Date(`${openingRaw}T12:00:00+03:00`) : null;
+  if (rows.some((r) => Number(r.bakiye)) && (!openingDate || Number.isNaN(+openingDate))) return fail("Açılış bakiyesi tarihini seçin");
+  // açılış bakiyesi cari harekettir; Cari hareketler ekranındaki izin gerekir
+  if (rows.some((r) => Number(r.bakiye)) && !can(me, "cari.manage")) return fail("Açılış bakiyesi yazmak için \"Cari hareket gir\" izni gerekir; bakiye sütununu boş bırakıp yeniden yükleyin");
+  const all = await db.customer.findMany({ where: { deletedAt: null }, select: { id: true, phone: true, phone2: true, taxNumber: true, nationalId: true } });
+  const existing = new Set(all.flatMap((c) => [c.phone, c.phone2]).filter(Boolean) as string[]);
+  // var olan cari: telefonu ya da vergi / TC no aynı olan (yeniden açılmaz; açılış bakiyesi yoksa yazılır)
+  const byKey = new Map<string, string>();
+  for (const c of all) for (const k of [c.phone, c.phone2, c.taxNumber && `v:${c.taxNumber}`, c.nationalId && `t:${c.nationalId}`]) if (k) byKey.set(k, c.id);
   // [WOLVOX] Excel'den cari aktarımında grup ve özel kod sütunları (TK_ExcelCariF): grup tanımdaki adla ya da "Üst › Alt" yoluyla eşleşir
   const gOpts = await loadGroupOptions(db);
   const gKey = (x: string) => x.toLocaleLowerCase("tr").split(/\s*[›>/\\]\s*/).map((p) => p.trim()).filter(Boolean).join("›");
@@ -348,34 +359,63 @@ export async function bulkCreateCustomers(fd: FormData) {
   let unknownGroup = 0;
   const last = await db.customer.aggregate({ _max: { customerNo: true } });
   let no = (await withFloor(db, "customerNo", (last._max.customerNo ?? 0) + 1)) - 1;
-  let added = 0, skipped = 0;
+  let added = 0, skipped = 0, opened = 0, openSkipped = 0, badTax = 0;
   const toGeocode: string[] = [];
+  const opening = async (customerId: string, bal: number, kod: string) => {
+    if (!openingDate || !(Math.abs(bal) >= 0.005)) return;
+    if (await db.accountMovement.findFirst({ where: { customerId, kind: "ACILIS" }, select: { id: true } })) { openSkipped++; return; }
+    await db.$transaction(async (tx) => {
+      await tx.accountMovement.create({ data: {
+        customerId, date: openingDate, debit: bal > 0 ? Math.round(bal * 100) / 100 : 0, credit: bal < 0 ? Math.round(-bal * 100) / 100 : 0,
+        kind: "ACILIS", auto: false, docNo: await cariDocNo(tx, null), note: `Açılış bakiyesi (Excel)${kod ? ` · önceki kod ${kod.slice(0, 30)}` : ""}`, userId: me.id,
+      } });
+    });
+    opened++;
+  };
   for (const r of rows) {
-    const name = String(r.ad || r.firma || "").trim();
+    const firma = String(r.firma || "").trim();
+    const name = String(firma && !r.ad ? firma : r.ad || firma || "").trim();
     if (!name) { skipped++; continue; }
     const phone = normPhone(r.tel), phone2 = normPhone(r.tel2);
+    const vkn = String(r.vergiNo ?? "").replace(/\D/g, ""), tc = String(r.tckn ?? "").replace(/\D/g, "");
+    const taxNumber = vkn.length === 10 ? vkn : null;
+    const nationalId = tc.length === 11 ? tc : vkn.length === 11 ? vkn : null;
+    if ((vkn && vkn.length !== 10 && vkn.length !== 11) || (tc && tc.length !== 11)) badTax++;
+    const bal = Number(r.bakiye) || 0;
+    const kod = String(r.kod ?? "").trim();
+    // Vergi no'lu firma: faturada alıcı adı ticari ünvan olmalı; ad soyadı yetkili kişi olarak eklenir
+    const asFirm = !!firma && !!taxNumber;
+    const cariName = asFirm ? firma : name;
+    const known = (phone && byKey.get(phone)) || (phone2 && byKey.get(phone2)) || (taxNumber && byKey.get(`v:${taxNumber}`)) || (nationalId && byKey.get(`t:${nationalId}`)) || null;
+    if (known) { await opening(known, bal, kod); skipped++; continue; }
     if ((phone && existing.has(phone)) || (phone2 && existing.has(phone2))) { skipped++; continue; }
-    const firma = String(r.firma || "").trim();
     const city = String(r.il || "").trim(), district = String(r.ilce || "").trim();
     const gText = String(r.grup ?? "").trim();
     let gId: string | null = defaultGroup;
     if (gText) { gId = byPath.get(gKey(gText)) ?? byName.get(gKey(gText)) ?? null; if (!gId) unknownGroup++; }
     const created = await db.customer.create({
       data: {
-        customerNo: ++no, name, partnerId, phone, phone2, notesText: r.aciklama?.trim() || null,
+        customerNo: ++no, name: cariName, partnerId, phone, phone2,
+        ...(asFirm && r.ad ? { contacts: { create: { name: String(r.ad).trim().slice(0, 120), isPrimary: true, phone } } } : {}),
+        notesText: [r.aciklama?.trim(), kod ? `Önceki program cari kodu: ${kod.slice(0, 30)}` : null].filter(Boolean).join("\n") || null,
+        email: String(r.eposta ?? "").trim().slice(0, 120) || null, taxNumber, nationalId, taxOffice: String(r.vergiDairesi ?? "").trim().slice(0, 120) || null,
+        ...(/tedarik|satici|saglayici|her ?ikisi/.test(normHead(r.tur ?? "")) ? { isSupplier: true, isCustomer: !/^(tedarik|satici|saglayici)/.test(normHead(r.tur ?? "")) } : {}),
         ...(await groupOf(gId)), specialCode1: cleanCode(String(r.ok1 ?? "")), specialCode2: cleanCode(String(r.ok2 ?? "")), specialCode3: cleanCode(String(r.ok3 ?? "")),
-        isCompany: !!firma && !!r.ad, companyTitle: firma && r.ad ? firma : null,
+        isCompany: (!!firma && !!r.ad) || !!taxNumber, companyTitle: firma && (r.ad || asFirm) ? firma : null,
         addresses: { create: { isPrimary: true, city: city || "—", district: district || "—", ...splitAddressText(String(r.adres || "").trim()) } },
       },
-      select: { addresses: { select: { id: true } } },
+      select: { id: true, addresses: { select: { id: true } } },
     });
     if (city && district) toGeocode.push(...created.addresses.map((a) => a.id));
-    if (phone) existing.add(phone);
+    if (phone) { existing.add(phone); byKey.set(phone, created.id); }
+    if (taxNumber) byKey.set(`v:${taxNumber}`, created.id);
+    if (nationalId) byKey.set(`t:${nationalId}`, created.id);
+    await opening(created.id, bal, kod);
     added++;
   }
-  await audit(me, "BULK_CREATE", "Customer", { label: "Toplu müşteri ekleme", count: added });
+  await audit(me, "BULK_CREATE", "Customer", { label: `Toplu cari ekleme${opened ? ` · ${opened} açılış bakiyesi` : ""}`, count: added });
   geocodeLater(toGeocode);
-  return done(`${added} müşteri eklendi${skipped ? `, ${skipped} satır atlandı` : ""}${unknownGroup ? `; ${unknownGroup} satırın grubu tanımlı olmadığı için boş kaldı` : ""}`, "/musteriler/sorgula");
+  return done(`${added} cari eklendi${skipped ? `, ${skipped} satır zaten kayıtlı olduğu için atlandı` : ""}${opened ? `, ${opened} açılış bakiyesi yazıldı` : ""}${openSkipped ? `; ${openSkipped} caride açılış bakiyesi zaten vardı, yazılmadı` : ""}${badTax ? `; ${badTax} satırda vergi / TC no hane sayısı yanlış, boş bırakıldı` : ""}${unknownGroup ? `; ${unknownGroup} satırın grubu tanımlı olmadığı için boş kaldı` : ""}`, "/musteriler/sorgula");
 }
 
 /** Numara ile ara: kayıtsız numarada hızlı kayıt (15 "/santral/ara"). Ad zorunlu; il ve ilçe girilirse adres açılır,

@@ -167,7 +167,7 @@ export async function deleteWarehouse(fd: FormData) {
 }
 
 // ───────── Toplu giriş ─────────
-type BulkRow = { productId?: string; key?: string; name?: string; code?: string; barcode?: string; quantity: number; price?: number | null; warehouse?: string; note?: string; owner?: string };
+type BulkRow = { productId?: string; key?: string; name?: string; code?: string; barcode?: string; quantity: number; price?: number | null; warehouse?: string; note?: string; owner?: string; cost?: number | null; unit?: string; vat?: number | null };
 
 /** Dosyadaki "Sahibi" yazısı ("<Firma> malı", "<Partner> malı", "Firma") → stok sahibi. Boşsa null (formdaki sahip kullanılır). */
 async function ownerResolver(tx: Tx) {
@@ -220,8 +220,12 @@ export async function bulkStock(fd: FormData) {
 /** Excel (CSV) ile yükle: key = stok adı / kodu / barkod. mode IN (miktarı ekle) | COUNT (depodaki miktarı eşitle). */
 export async function importStock(fd: FormData) {
   const me = await requirePerm("stock.manage");
-  const mode = str(fd, "mode") === "COUNT" ? "COUNT" : "IN";
+  // [2026-12-23] OPENING: açılış stoğu (Wolvox'tan aktarım): seçilen tarihli, maliyetli stok girişi; maliyet ortalamaya girer
+  const mode = str(fd, "mode") === "COUNT" ? "COUNT" : str(fd, "mode") === "OPENING" ? "OPENING" : "IN";
   const createMissing = fd.get("createMissing") === "on";
+  const openRaw = str(fd, "openingDate");
+  const openingDate = mode === "OPENING" && /^\d{4}-\d{2}-\d{2}$/.test(openRaw) ? new Date(`${openRaw}T12:00:00+03:00`) : null;
+  if (mode === "OPENING" && (!openingDate || Number.isNaN(+openingDate))) return fail("Açılış tarihini seçin");
   let rows: BulkRow[];
   try { rows = JSON.parse(str(fd, "rows") || "[]"); } catch { return fail("Dosya okunamadı"); }
   rows = rows.filter((r) => r.key && Number.isFinite(Number(r.quantity)));
@@ -233,7 +237,7 @@ export async function importStock(fd: FormData) {
     const ownerOfRow = await ownerResolver(tx);
     const unknown = [...new Set(rows.filter((r) => ownerOfRow(r.owner) === "unknown").map((r) => r.owner!.trim()))];
     if (unknown.length) throw new UserError(`Dosyada tanınmayan stok sahibi: ${unknown.slice(0, 3).join(", ")}. Sahibi sütunu firma adı ya da kayıtlı partner adı olmalı`);
-    let created = 0, skipped = 0, done_ = 0;
+    let created = 0, skipped = 0, done_ = 0, noCost = 0;
     let unitId: string | null | undefined;
     const adet = async () => {
       if (unitId !== undefined) return unitId;
@@ -242,16 +246,24 @@ export async function importStock(fd: FormData) {
       return (unitId = u.id);
     };
     const free = async (f: "code" | "barcode", v?: string) => (v && !(await tx.product.findFirst({ where: { [f]: v }, select: { id: true } })) ? v : null);
+    // Dosyadaki birim adı tanımlı birimle eşleşir (büyük / küçük harf ayrılmaz), yoksa Adet
+    const units = await tx.unit.findMany({ where: { isActive: true }, select: { id: true, name: true, code: true } });
+    const unitOf = async (u?: string) => { const t = (u ?? "").trim().toLocaleLowerCase("tr"); return (t && units.find((x) => x.name.toLocaleLowerCase("tr") === t || x.code?.toLowerCase() === t)?.id) || (await adet()); };
+    const VATS = [0, 1, 10, 20];
+    const vatOk = (v?: number | null) => { if (v == null) return null; const n = Math.round(v > 0 && v < 1 ? v * 100 : v); return VATS.includes(n) ? n : null; }; // 0,2 → %20
+    const costOk = (v?: number | null) => (v != null && Number.isFinite(v) && v >= 0 ? Math.round(v * 10000) / 10000 : null);
     for (const r of rows) {
       const key = r.key!.trim();
       const name = r.name?.trim();
       let p = await tx.product.findFirst({ where: { deletedAt: null, OR: [{ code: key }, { barcode: key }, { name: { equals: key, mode: "insensitive" } }, ...(name ? [{ name: { equals: name, mode: "insensitive" as const } }] : [])] } });
       if (!p && createMissing) {
-        p = await tx.product.create({ data: { name: name || key, code: await free("code", r.code?.trim()), barcode: await free("barcode", r.barcode?.trim()), unitId: await adet(), salePrice: r.price ?? null } });
+        p = await tx.product.create({ data: { name: name || key, code: await free("code", r.code?.trim()), barcode: await free("barcode", r.barcode?.trim()), unitId: await unitOf(r.unit), salePrice: r.price ?? null,
+          purchasePrice: costOk(r.cost), ...(vatOk(r.vat) != null ? { vatRate: vatOk(r.vat)! } : {}) } });
         created++;
       }
       if (!p) { skipped++; continue; }
       if (r.price != null && p.salePrice == null) await tx.product.update({ where: { id: p.id }, data: { salePrice: r.price } });
+      if (costOk(r.cost) != null && p.purchasePrice == null) await tx.product.update({ where: { id: p.id }, data: { purchasePrice: costOk(r.cost) } });
       const w = r.warehouse ? whs.find((x) => x.name.toLocaleLowerCase("tr") === r.warehouse!.toLocaleLowerCase("tr")) ?? defaultWh : defaultWh;
       const q = Number(r.quantity);
       const ro = ownerOfRow(r.owner);
@@ -259,6 +271,11 @@ export async function importStock(fd: FormData) {
       await assertQty(tx, p.id, Math.abs(q), `${key}`);
       if (mode === "IN") {
         if (q > 0) await applyStock(tx, { productId: p.id, warehouseId: w.id, quantity: q, kind: "IN", note: r.note || "Excel ile stok girişi", userId: me.id, manual: true, ...own });
+      } else if (mode === "OPENING") {
+        // maliyet dosyada yoksa kart alış fiyatı (TL); o da yoksa maliyetsiz girer
+        const cost = costOk(r.cost) ?? (p.purchasePrice != null && p.purchaseCurrency === "TRY" ? n(p.purchasePrice) : null);
+        if (cost == null && q > 0) noCost++;
+        if (q > 0) await applyStock(tx, { productId: p.id, warehouseId: w.id, quantity: q, kind: "IN", note: r.note || "Açılış stoğu (Excel)", userId: me.id, manual: true, unitCost: cost, date: openingDate, ...own });
       } else {
         const lvl = await tx.stockLevel.findFirst({ where: { productId: p.id, warehouseId: w.id, owner: own.owner, ownerPartnerId: own.ownerPartnerId } });
         const diff = Math.round((q - n(lvl?.quantity)) * 1000) / 1000;
@@ -266,10 +283,10 @@ export async function importStock(fd: FormData) {
       }
       done_++;
     }
-    return { created, skipped, done_ };
+    return { created, skipped, done_, noCost };
   }, { timeout: 120000 }));
-  await audit(me, "CREATE", "StockMovement", { label: `Excel ${mode}: ${result.done_} satır` });
-  return done(`${result.done_} satır işlendi${result.created ? `, ${result.created} yeni ürün kartı açıldı` : ""}${result.skipped ? `, ${result.skipped} satır eşleşmedi` : ""}`);
+  await audit(me, "CREATE", "StockMovement", { label: `Excel ${mode === "OPENING" ? "açılış stoğu" : mode}: ${result.done_} satır` });
+  return done(`${result.done_} satır işlendi${result.created ? `, ${result.created} yeni ürün kartı açıldı` : ""}${result.skipped ? `, ${result.skipped} satır eşleşmedi` : ""}${result.noCost ? `; ${result.noCost} satırda maliyet yoktu, maliyetsiz girdi` : ""}`);
 }
 
 // ───────── Eksi stok / ödünç ─────────

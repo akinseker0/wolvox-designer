@@ -14,7 +14,7 @@ export const KATALOG: SorguTanim[] = [
   { id: "kar", baslik: "Kâr", donem: "akis", varsayilan: "buay", yetki: MALI,
     gruplar: [["kar", "kari", "karimiz", "karli", "karlilik", "net kar", "brut kar", "kar zarar"]],
     ornekler: ["bu ay ne kadar kâr ettik", "geçen ayın kârı"] },
-  { id: "tahsilat", baslik: "Tahsilat", donem: "akis", yetki: ["cari.view", "finance.allCash", "finance.receivables"],
+  { id: "tahsilat", baslik: "Tahsilat", donem: "akis", yetki: ["finance.allCash", "finance.summary"], // [2026-12-23] ana sayfadaki tahsilat kutusuyla aynı: şirketin toplam tahsilatı
     gruplar: [["tahsilat", "tahsil edilen", "tahsil ettik", "alinan odeme", "odeme aldik", "kasaya giren", "toplanan para", "giren para"]],
     ornekler: ["bugün ne kadar tahsilat yaptık", "bu haftaki tahsilat"] },
   { id: "gider", baslik: "Giderler", donem: "akis", varsayilan: "buay", yetki: ["finance.incomeExpense"],
@@ -26,7 +26,7 @@ export const KATALOG: SorguTanim[] = [
   { id: "alis_fatura", baslik: "Alış faturaları", donem: "akis", yetki: ["invoice.view", "purchase.manage"],
     gruplar: [["fatura", "faturalar", "belge"], ["alis", "gelen", "tedarikci", "aldigimiz", "satin alma"]],
     ornekler: ["bu ayki alış faturaları", "gelen faturalar ne kadar"] },
-  { id: "magaza_satis", baslik: "Mağaza satışları", donem: "akis", yetki: ["sales.pos", "finance.reports"],
+  { id: "magaza_satis", baslik: "Mağaza satışları", donem: "akis", yetki: ["finance.reports", "finance.summary"], // kasiyer istediği dönemin cirosunu görmez
     gruplar: [["satis", "satislar", "sattik", "satilan", "magaza", "perakende"]],
     ornekler: ["bugünkü satışlar", "bu hafta kaç satış yaptık"] },
   { id: "alacak", baslik: "Alacaklar", donem: "secmeli", yetki: ["cari.view"],
@@ -79,7 +79,7 @@ export const KATALOG: SorguTanim[] = [
   { id: "kritik_stok", baslik: "Kritik stoktaki ürünler", donem: "yok", yetki: ["stock.viewAll", "stock.manage"],
     gruplar: [["stok", "stokta", "urun", "urunler", "malzeme"], ["azalan", "kritik", "bitmek", "biten", "bitti", "minimum", "az kalan", "azaldi", "eksik", "tukenen", "tukendi", "kalmayan"]],
     ornekler: ["stokta azalan ürünler", "biten ürünler hangileri"] },
-  { id: "stok_deger", baslik: "Stok değeri", donem: "yok", yetki: ["stock.viewAll", "stock.manage"],
+  { id: "stok_deger", baslik: "Stok değeri", donem: "yok", yetki: ["stock.manage", "finance.reports"], // /stok/maliyet ile aynı
     gruplar: [["stok", "stoklar", "depo", "envanter", "depoda"], ["deger", "degeri", "tutar", "tutari", "maliyet", "kac para", "ne kadar"]],
     ornekler: ["stok değeri ne kadar", "depoda ne kadar mal var"] },
   { id: "yeni_musteri", baslik: "Yeni müşteriler", donem: "akis", varsayilan: "buay", yetki: ["customers.view"],

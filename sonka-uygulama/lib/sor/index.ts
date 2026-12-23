@@ -61,6 +61,7 @@ export async function sor(u: CurrentUser, soruHam: string, secilen?: string | nu
     id = en?.id ?? null;
   }
 
+  if (!id && !soru) return { ok: false, mesaj: "Bir soru yazın.", oneriler: yakinlar("", izinli) };
   if (!id) {
     const { list, sure } = await saglayicilar();
     if (list.length) {
