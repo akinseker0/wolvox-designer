@@ -84,7 +84,7 @@ export default async function CekSenetKart({ params }: { params: Promise<{ id: s
             <span>Açıklama</span><span>{c.note ?? "—"}</span>
             {c.isCollateral ? <><span>Teminat</span><span>Teminat evrakı: cari bakiyesine yazılmaz, tahsil / ödeme edildikçe borçtan düşer.</span></> : null}
             {c.isOpening ? <><span>Açılış</span><span>Önceki programdan devreden evrak: girişi cariye yazılmadı (tutarı açılış bakiyesinde); ciro, iade ve protesto cariye yazılır.</span></> : null}
-            <span>Giriş bordrosu</span><span>{c.bordro ? <Link href={`/finans/cek-senet/bordro/${c.bordro.id}`}>{c.bordro.bordroNo}</Link> : "—"}</span>
+            <span>Bordro</span><span>{c.bordro ? <Link href={`/finans/cek-senet/bordro/${c.bordro.id}`}>{c.bordro.bordroNo}</Link> : "—"}</span>
             <span>Wolvox karşılığı</span><span className="small muted">EVRAK_TURU {wv.evrakTuru} · EVRAK_DURUMU {wv.evrakDurumu}{wv.kesin ? " (doğrulandı)" : ` (doğrulanmadı${wv.not ? `: ${wv.not}` : ""})`}{wv.protestoOldu ? " · PROTESTO_OLDU 1" : ""}{wv.teminatMi ? " · TEMINAT_MI 1" : ""}</span>
           </div>
         </Card>

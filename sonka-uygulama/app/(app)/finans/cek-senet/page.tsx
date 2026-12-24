@@ -57,7 +57,7 @@ export default async function CekSenet({ searchParams }: { searchParams: Promise
   return (
     <>
       <PageHead title="Çek / senet" sub="Müşteriden alınan çek ve senetler portföye girer; ciro, takas, tahsil ve iade buradan yapılır. Kendi çek ve senetlerimiz ödenene kadar listede kalır.">
-        {manage ? <Link className="btn primary" href="/finans/cek-senet/yeni">Giriş bordrosu oluştur</Link> : null}
+        {manage ? <><Link className="btn primary" href="/finans/cek-senet/yeni">Çek / senet al</Link><Link className="btn" href="/finans/cek-senet/yeni?yon=ver">Çek / senet ver</Link></> : null}
       </PageHead>
       <CekSenetNav u={u} active="/finans/cek-senet" />
       <div className="grid g4" style={{ marginBottom: 14 }}>
