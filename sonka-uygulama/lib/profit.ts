@@ -76,7 +76,7 @@ export async function profit(from: Date, to: Date) {
       addProduct(l.productId ?? `S:${l.serviceId ?? l.name}`, l.product?.name ?? l.name ?? "Hizmet", q, n(l.unitPrice) * q - n(l.discount), c);
     }
     const bonus = n(saleEarn.find((e) => e.saleId === s.id)?._sum.amount);
-    rows.push({ id: s.id, kind: "SALE", no: s.saleNo, at: s.createdAt, customer: s.customer?.name ?? "Perakende", group: s.customer ? "Müşteri" : "Perakende", service: "Mağaza satışı", revenue: n(s.total), cost: r2(cost), earning: 0, bonus: r2(bonus), net: r2(n(s.total) - cost - bonus) });
+    rows.push({ id: s.id, kind: "SALE", no: s.saleNo, at: s.createdAt, customer: s.customer?.name ?? "Müşteri seçilmedi", group: s.customer ? "Müşteri" : "Müşteri seçilmedi", service: "Mağaza satışı", revenue: n(s.total), cost: r2(cost), earning: 0, bonus: r2(bonus), net: r2(n(s.total) - cost - bonus) });
   }
   rows.sort((a, b) => a.at.getTime() - b.at.getTime());
   const tot = (k: "revenue" | "cost" | "earning" | "bonus" | "net") => r2(rows.reduce((s, r) => s + r[k], 0));

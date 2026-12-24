@@ -19,7 +19,7 @@ import { cancelPaymentLink, createPaymentLink } from "@/app/actions/pay";
 import { enabledProviders, PAY_STATUS, PROVIDER_LABEL } from "@/lib/pay/core";
 
 type Cust = { id: string; name: string; phone: string | null; isCompany: boolean; partner: { name: string } | null } | null;
-const group = (c: Cust) => (!c ? "Perakende" : FEATURES.partner && c.partner ? `Partner · ${c.partner.name}` : "Müşteri");
+const group = (c: Cust) => (!c ? "Müşteri seçilmedi" : FEATURES.partner && c.partner ? `Partner · ${c.partner.name}` : "Müşteri");
 const waPhone = (p: string | null) => { const x = (p ?? "").replace(/\D/g, ""); return x.length === 10 ? `90${x}` : x.startsWith("0") ? `9${x}` : x; };
 
 export default async function Alacaklar({ searchParams }: { searchParams: Promise<{ tahsil?: string }> }) {
@@ -159,7 +159,7 @@ export default async function Alacaklar({ searchParams }: { searchParams: Promis
           <Table head={["Satış", "Tarih", "Müşteri", <span key="t" className="r">Tutar</span>, <span key="a" className="r">Alınan</span>, <span key="k" className="r">Kalan</span>, ""]}>
             {rec.saleRows.map((s) => (
               <tr key={s.id}>
-                <td><Link href={`/satis/${s.id}`}>Satış #{s.saleNo}</Link></td><td>{d(s.createdAt)}</td><td>{s.customer ? <Link href={`/musteriler/${s.customer.id}`}>{s.customer.name}</Link> : "Perakende"}</td>
+                <td><Link href={`/satis/${s.id}`}>Satış #{s.saleNo}</Link></td><td>{d(s.createdAt)}</td><td>{s.customer ? <Link href={`/musteriler/${s.customer.id}`}>{s.customer.name}</Link> : "Müşteri seçilmedi"}</td>
                 <td className="r">{tl(s.total)}</td><td className="r">{tl(s.paid)}</td><td className="r"><b>{tl(s.remaining)}</b></td>
                 <td>{canSale ? <Link className="btn sm" href={`/satis/${s.id}#tahsil`}>Tahsil et</Link> : null}</td>
               </tr>

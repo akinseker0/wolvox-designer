@@ -33,7 +33,7 @@ export default async function FiyatGecmisi({ searchParams }: { searchParams: Pro
     ].sort((a, b) => b.date.getTime() - a.date.getTime());
     sells = [
       ...outLines.map((l) => ({ key: l.id, date: l.invoice.issuedAt ?? l.invoice.createdAt, doc: `Fatura ${l.invoice.invoiceNo ?? l.invoice.docNo ?? ""}`, href: `/fatura/${l.invoice.id}`, who: l.invoice.customer?.name ?? "—", q: n(l.quantity), price: n(l.unitPrice) * (1 - n(l.discountPct) / 100), cur: l.invoice.currency })),
-      ...saleLines.map((l) => ({ key: l.id, date: l.sale.createdAt, doc: `Satış #${l.sale.saleNo}`, href: `/satis/${l.sale.id}`, who: l.sale.customer?.name ?? "Perakende", q: n(l.quantity), price: n(l.quantity) ? (n(l.unitPrice) * n(l.quantity) - n(l.discount)) / n(l.quantity) : n(l.unitPrice), cur: "TRY" })),
+      ...saleLines.map((l) => ({ key: l.id, date: l.sale.createdAt, doc: `Satış #${l.sale.saleNo}`, href: `/satis/${l.sale.id}`, who: l.sale.customer?.name ?? "Müşteri seçilmedi", q: n(l.quantity), price: n(l.quantity) ? (n(l.unitPrice) * n(l.quantity) - n(l.discount)) / n(l.quantity) : n(l.unitPrice), cur: "TRY" })),
     ].sort((a, b) => b.date.getTime() - a.date.getTime());
     logs = lg;
     const uids = [...new Set(lg.flatMap((x) => (x.userId ? [x.userId] : [])))];

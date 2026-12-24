@@ -73,7 +73,7 @@ export async function FaturaBekleyenler({ me, q }: { me: CurrentUser; q?: string
                 return (
                   <tr key={s.id}>
                     <td><Link href={`/satis/${s.id}`}>Satış #{s.saleNo}</Link></td>
-                    <td>{s.customer ? <Link href={`/musteriler/${s.customer.id}`}>{s.customer.name}</Link> : <span className="muted">Perakende</span>}</td>
+                    <td>{s.customer ? <Link href={`/musteriler/${s.customer.id}`}>{s.customer.name}</Link> : <span className="muted">Müşteri seçilmedi</span>}</td>
                     <td className="small">{s.lines.map((l) => l.product?.name ?? l.name).join(", ")}</td>
                     <td>Mağaza satışı</td>
                     <td className="r">{tl(s.total)}</td>

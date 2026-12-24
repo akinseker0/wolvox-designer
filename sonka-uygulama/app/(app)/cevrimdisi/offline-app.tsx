@@ -705,7 +705,7 @@ function SaleForm({ snap, customers, init, save }: { snap: Snapshot; customers: 
       if (num(l.disc) < 0 || num(l.disc) > r2(num(l.qty) * num(l.price))) return setErr(`${l.name}: indirim satır tutarını aşamaz`);
     }
     if (paid - total > 0.009) return setErr(`Alınan (${tl(paid)}) toplamdan (${tl(total)}) fazla olamaz`);
-    if (!customerId && total - paid > 0.009) return setErr("Perakende müşteriye borç bırakılamaz; tamamını tahsil edin ya da müşteri seçin");
+    if (!customerId && total - paid > 0.009) return setErr("Müşteri seçilmeden borç bırakılamaz; tamamını tahsil edin ya da müşteri seçin");
     if (num(card) > 0 && !pos) return setErr("Kart ödemesi için POS cihazı seçin");
     if (num(tr) > 0 && !bank) return setErr("Havale için banka hesabı seçin");
     const pays = [
@@ -714,13 +714,13 @@ function SaleForm({ snap, customers, init, save }: { snap: Snapshot; customers: 
       num(tr) > 0 ? { method: "TRANSFER", amount: r2(num(tr)), bankId: bank } : null,
     ].filter(Boolean);
     const out = lines.map((l) => ({ ...(l.kind === "P" ? { productId: l.id } : { serviceId: l.id }), quantity: num(l.qty), unitPrice: r2(num(l.price)), discount: r2(num(l.disc)), serials: l.serials, addAsDevice: l.addAsDevice && !!customerId }));
-    await save("sale", `${custName(customers, customerId) || "Perakende"} · ${tl(total)}`, { customerId, lines: JSON.stringify(out), payments: JSON.stringify(pays), note });
+    await save("sale", `${custName(customers, customerId) || "Müşteri seçilmedi"} · ${tl(total)}`, { customerId, lines: JSON.stringify(out), payments: JSON.stringify(pays), note });
     setLines([]); setCash(""); setCard(""); setTr(""); setNote(""); setCustomerId("");
   }
 
   return (
     <form className="form-grid" onSubmit={submit}>
-      <CustPick customers={customers} value={customerId} onChange={setCustomerId} optional="boş bırakılırsa perakende" />
+      <CustPick customers={customers} value={customerId} onChange={setCustomerId} optional="boş bırakılırsa müşteri seçilmeden satılır" />
       <label className="f wide">Ürün / hizmet ekle<input value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (hits.length === 1) add(hits[0]); } }} placeholder="Ad, stok kodu ya da barkod" /></label>
       {hits.length ? <div className="cd-list wide">{hits.map((x) => <button type="button" key={x.kind + x.id} onClick={() => add(x)}><b>{x.name}</b> <span className="small muted">{[x.code, tl(x.price), x.kind === "S" ? "hizmet" : x.saleStock != null ? `depoda ${x.saleStock.toLocaleString("tr-TR")}` : ""].filter(Boolean).join(" · ")}</span></button>)}</div> : null}
       <div className="wide">

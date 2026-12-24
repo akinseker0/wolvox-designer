@@ -118,6 +118,11 @@ Dönem İstanbul saatiyle bugünü içeren gün, hafta (Pazartesi–Pazar), ay y
 | Bekleyen işler | Planlanan tarihi dönem sonuna kadar olan ya da tarihsiz açık işler (gecikenler dahil). | İş listesi, önce öncelik |
 | Acil işler | Bekleyen işlerden önceliği Acil olanlar. | İş listesi |
 
+## "Perakende" yerine "Müşteri seçilmedi" (müşteri isteği, 2026-12-24)
+- Müşteri seçmeden yapılan satış bir müşteri türü değil; ekranlarda "Perakende" / "Perakende müşteri" yerine "Müşteri seçilmedi" yazar (yeni satış, satış listesi ve kartı, alacaklar, bekleyenler, faturası kesilmeyenler, diğer fatura, fiyat geçmişi, kâr ve satış raporları, hakediş, çevrimdışı ekran, kılavuz, uyarılar). Müşteriye verilen satış fişinde müşteri satırı hiç çıkmaz. Yeni satışta müşteri seçiliyken düğme "Müşteriyi kaldır".
+- Davranış aynı: müşterisiz peşin satış yapılır, borç bırakılamaz ("Müşteri seçilmeden borç bırakılamaz; tamamını tahsil edin ya da müşteri seçin"), montaj servisi açılamaz. "Bir şey sor"daki "perakende" arama kelimesi duruyor.
+- Ürün bul'daki "Yalnız stokta olan" tek satırda, kutucuk yazının yanında (arama kutusunun genişleme kuralı kutucuğa da uyuyordu).
+
 ## Cari bul ve Ürün bul pencereleri (müşteri isteği, 2026-12-24)
 - Cari ve ürün seçilen arama kutularının yanında büyüteç düğmesi; Wolvox'taki "Cari bul" / stok bul gibi seçim penceresi açar (`components/finder.tsx`, `/api/cari-bul`, `/api/urun-bul`). Yazarak arama aynen duruyor.
 - Pencere: üstte arama, altında arama yazmadan da açılan 50'şerlik sayfalı liste; sütun başlığına basınca sıralar; ok tuşları, Enter ile seçim, Esc ile kapatma. Telefonda tam ekran. Çevrimdışı ekranda yok (orada bu seçim kutuları kullanılmıyor).

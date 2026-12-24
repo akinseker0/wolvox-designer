@@ -73,7 +73,7 @@ export async function completeSale(fd: FormData) {
     const total = r2(rows.reduce((a, x) => a + x.amount, 0));
     const paid = r2(pays.reduce((a, p) => a + p.amount, 0));
     if (paid - total > 0.009) throw new UserError(`Alınan (${tl(paid)}) toplamdan (${tl(total)}) fazla olamaz`);
-    if (!customer && total - paid > 0.009) throw new UserError("Perakende müşteriye borç bırakılamaz; tamamını tahsil edin ya da müşteri seçin");
+    if (!customer && total - paid > 0.009) throw new UserError("Müşteri seçilmeden borç bırakılamaz; tamamını tahsil edin ya da müşteri seçin");
     const sellerBonus = Math.max(0, num(fd, "sellerBonus") || 0);
     const wh = rows.some((x) => x.p) ? await saleWarehouse(me.id) : null;
     if (rows.some((x) => x.p) && !wh) throw new UserError("Satış deposu bulunamadı; Stok > Depolar'dan merkez depo tanımlayın");
@@ -175,7 +175,7 @@ export async function openInstallWorkOrder(fd: FormData) {
   const woId = await attempt(async () => {
     const sale = await db.sale.findUnique({ where: { id: str(fd, "id") }, include: { customer: { include: { addresses: { where: { isPrimary: true }, take: 1 } } } } });
     if (!sale || sale.cancelledAt) throw new UserError("Satış bulunamadı veya iptal edilmiş");
-    if (!sale.customer) throw new UserError("Perakende satıştan montaj servisi açılamaz; müşteri gerekli");
+    if (!sale.customer) throw new UserError("Müşteri seçilmeden yapılan satıştan montaj servisi açılamaz");
     const existing = await db.workOrder.findFirst({ where: { saleId: sale.id, status: { not: "CANCELLED" } }, select: { id: true } });
     if (existing) return existing.id;
     const service = await db.service.findFirst({ where: { id: str(fd, "serviceId"), active: true } });

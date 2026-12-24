@@ -244,9 +244,9 @@ export const GUIDE: GuideTopic[] = [
     slug: "satislar", title: "Mağaza satışı", summary: "Barkodla satış, ödeme, fiş, montaj servisi ve iptal", perms: ["sales.pos"], routes: ["/satis"],
     sections: [
       { id: "satis", title: "Satış yapma", text: [
-        "1. Satışlar > Yeni satış. Müşteriyi arayın ya da Perakende müşteri seçin.",
+        "1. Satışlar > Yeni satış. Müşteriyi arayın; kart açmadan peşin satışta müşteri seçmeden de devam edebilirsiniz.",
         "2. Barkodu okutun ya da ürün / hizmet adını yazın.",
-        "3. Ödemeyi girin: nakit merkez kasaya, kart POS'un bankasına, havale seçilen bankaya. Ödenmeyen kısım müşteri borcu olur; perakende müşteriye borç bırakılamaz.",
+        "3. Ödemeyi girin: nakit merkez kasaya, kart POS'un bankasına, havale seçilen bankaya. Ödenmeyen kısım müşteri borcu olur; müşteri seçilmeden borç bırakılamaz.",
       ] },
       { id: "sonra", title: "Satıştan sonra", text: [
         "Satış sayfasında fiş yazdırabilir, montaj servis açabilir ve kalan bakiyeyi tahsil edebilirsiniz. İptal için neden yazmak zorunludur; montaj servisi varsa önce o iptal edilir.",
