@@ -35,7 +35,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     can(u, "workorders.viewAll")
       ? db.workOrder.groupBy({ by: ["status"], _count: true, where: { status: { in: ["CENTER", "ASSIGNED", "POSTPONED"] } } })
       : Promise.resolve([] as { status: string; _count: number }[]),
-    getSetting<string>("companyName", "Teknik Servis"),
+    getSetting<string>("companyName", "Sonka"),
     getSetting<MenuOverride[] | null>("menu.layout", null),
     can(u, "pbx.recordings", "pbx.clickToCall") ? db.pbxSetting.count({ where: { isActive: true, webhookSecret: { not: null } } }) : Promise.resolve(0),
     // bugünkü / geciken görevler + zamanı gelmiş hatırlatmalar
@@ -116,7 +116,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           {children}
         </main>
         <footer className="app-footer noprint">
-          <span>{brand} · Teknik Servis yönetimi</span>
+          <span>{brand} · Sonka</span>
           <span className="sep">·</span><Link href="/ayarlar/kilavuz">Kılavuz</Link>
           {supportUrl ? <><span className="sep">·</span><a href={supportUrl} target="_blank" rel="noopener noreferrer">Destek</a></> : null}
           {devName || devUrl ? <><span className="sep">·</span>{devUrl ? <a href={devUrl} target="_blank" rel="noopener noreferrer">{devName || "Yazılımcı"}</a> : <span>{devName}</span>}</> : null}

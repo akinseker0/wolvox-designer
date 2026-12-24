@@ -41,7 +41,7 @@ export function SideNav({ items, counts, brand }: { items: (MenuItem & { favorit
     <aside className="app-sidebar noprint">
       <a href="/" className="brand">
         <span className="app-logo"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2.7s-6 6.4-6 11a6 6 0 0 0 12 0c0-4.6-6-11-6-11z" /><path d="M9.5 14.5a2.5 2.5 0 0 0 2.5 2.5" /></svg></span>
-        <span className="brand-t"><b>{brand}</b><small>Teknik Servis</small></span>
+        <span className="brand-t"><b>{brand}</b><small>Sonka</small></span>
       </a>
       <nav className="nav">
         {items.map((m, i) => {

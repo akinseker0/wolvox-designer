@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 /** Partner rolündeki kullanıcının ekranı: yalnız kendi firmasının işleri, müşterileri, tahsilatı, carisi ve stoğu */
 export default async function OrtakLayout({ children }: { children: React.ReactNode }) {
   const { me, partner } = await requirePartner();
-  const brand = await getSetting<string>("companyName", "Teknik Servis");
+  const brand = await getSetting<string>("companyName", "Sonka");
   return (
     <div className="main">
       <script dangerouslySetInnerHTML={{ __html: `document.body.className='skin-${me.uiSkin}'` }} />

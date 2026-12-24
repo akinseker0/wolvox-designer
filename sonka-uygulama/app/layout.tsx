@@ -4,8 +4,8 @@ import { GeistMono } from "geist/font/mono";
 import type { Metadata, Viewport } from "next";
 
 export const metadata: Metadata = {
-  title: "Teknik Servis",
-  description: "Teknik Servis yönetimi (Sonka kopyası)",
+  title: "Sonka",
+  description: "Sonka: teknik servis yönetimi",
   manifest: "/manifest.webmanifest",
 };
 export const viewport: Viewport = { themeColor: "#00436B" };
