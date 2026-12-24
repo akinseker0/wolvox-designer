@@ -36,7 +36,7 @@ export default async function YeniSatinAlma({ searchParams }: { searchParams: Pr
       {!editable ? <div className="flash err">Malı gelmeye başlamış ya da kapanmış sipariş değiştirilemez.</div> : !c ? (
         <Card title="Tedarikçi (cari)"><CustomerPick path="/satin-alma/yeni" q={sp.mq} keep={keep} /></Card>
       ) : (
-        <WaybillForm action={savePurchaseOrder} items={items} init={init} fixed={false} showPrice currency="TRY" serials={false} submitLabel="Siparişi kaydet" confirm="Satın alma siparişi kaydedilsin mi? Stok ve cari değişmez.">
+        <WaybillForm action={savePurchaseOrder} items={items} init={init} fixed={false} showPrice currency="TRY" serials={false} buy submitLabel="Siparişi kaydet" confirm="Satın alma siparişi kaydedilsin mi? Stok ve cari değişmez.">
           {prev ? <input type="hidden" name="id" value={prev.id} /> : null}
           <input type="hidden" name="supplierId" value={c.id} />
           <Card title={`Tedarikçi · ${c.name}`}>

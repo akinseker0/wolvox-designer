@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { UrunBul } from "@/components/finder";
 
 export type PosItem = { id: string; kind: "P" | "S"; name: string; code: string | null; barcode: string | null; price: number; isDevice: boolean; stock: number | null; track?: string | null };
 type Line = { key: string; id: string; kind: "P" | "S"; name: string; quantity: number; unitPrice: number; discount: number; isDevice: boolean; addAsDevice: boolean; stock: number | null; track?: string | null; serials?: string };
@@ -69,13 +70,16 @@ export function SalePos({ action, items, poses, banks, customer }: {
       <div className="pos-left">
         <div className="card">
           <h2 style={{ margin: "0 0 8px" }}>Ürün ekle</h2>
-          <div className="quote-search" style={{ maxWidth: "none" }}>
-            <input ref={input} value={q} onChange={(e) => { setQ(e.target.value); setMsg(null); }} placeholder="Barkodu okutun ya da ürün / hizmet adını yazın" onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); onEnter(); } }} />
-            {matches.length ? (
-              <div className="quote-matches">
-                {matches.map((m) => <button type="button" key={m.kind + m.id} onClick={() => add(m)}><span>{m.name}{m.code ? <span className="muted"> · {m.code}</span> : null}{m.kind === "S" ? <span className="muted"> · hizmet</span> : m.stock != null ? <span className={m.stock <= 0 ? "neg" : "muted"}> · stok {m.stock.toLocaleString("tr-TR")}</span> : null}</span><b>{tl(m.price)}</b></button>)}
-              </div>
-            ) : null}
+          <div className="finder-row">
+            <div className="quote-search" style={{ maxWidth: "none", flex: 1 }}>
+              <input ref={input} value={q} onChange={(e) => { setQ(e.target.value); setMsg(null); }} placeholder="Barkodu okutun ya da ürün / hizmet adını yazın" onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); onEnter(); } }} />
+              {matches.length ? (
+                <div className="quote-matches">
+                  {matches.map((m) => <button type="button" key={m.kind + m.id} onClick={() => add(m)}><span>{m.name}{m.code ? <span className="muted"> · {m.code}</span> : null}{m.kind === "S" ? <span className="muted"> · hizmet</span> : m.stock != null ? <span className={m.stock <= 0 ? "neg" : "muted"}> · stok {m.stock.toLocaleString("tr-TR")}</span> : null}</span><b>{tl(m.price)}</b></button>)}
+                </div>
+              ) : null}
+            </div>
+            <UrunBul onPick={(id) => { const it = items.find((x) => x.kind === "P" && x.id === id); if (!it) return false; add(it); }} />
           </div>
           {msg ? <p className="small neg" style={{ marginTop: 6 }}>{msg}</p> : null}
         </div>

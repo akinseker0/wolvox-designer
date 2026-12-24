@@ -11,6 +11,7 @@ import { inWarranty } from "@/lib/service-core";
 import { FEATURES } from "@/lib/features";
 import { AcilToggle, ServiceFields } from "../fields";
 import { LiveCustomerSearch } from "@/components/customer-live";
+import { CariBul } from "@/components/finder";
 
 type SP = { q?: string; customerId?: string; serviceId?: string; saleId?: string; rentalId?: string; reminderId?: string; sozlesme?: string; tur?: string; cihaz?: string };
 
@@ -60,7 +61,7 @@ export default async function YeniIsEmri({ searchParams }: { searchParams: Promi
         ) : (
           <>
             <div className="inline" style={{ alignItems: "flex-start" }}>
-              <LiveCustomerSearch path="/is-emirleri/yeni" qName="q" defaultValue={q} keep={keep} autoFocus />
+              <LiveCustomerSearch path="/is-emirleri/yeni" qName="q" defaultValue={q} keep={keep} autoFocus extra={<CariBul path="/is-emirleri/yeni" keep={keep} />} />
               {can(u, "customers.edit") ? <Link className="btn" href="/musteriler/yeni?back=wo">Yeni müşteri ekle</Link> : null}
             </div>
             {q.length >= 2 ? (found.length === 0 ? <Empty>Müşteri bulunamadı. <Link href="/musteriler/yeni?back=wo">Yeni müşteri ekleyin</Link>.</Empty> : (

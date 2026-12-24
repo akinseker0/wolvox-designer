@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { UrunBulSelect } from "@/components/finder";
 import { requirePerm, can } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { PageHead, Card, Table, Stat } from "@/components/ui";
@@ -189,7 +190,7 @@ export default async function Proje({ params, searchParams }: { params: Promise<
               <input type="hidden" name="kind" value={matKind} />
               {matKind === "PRODUCT_USE" ? (
                 <>
-                  <label className="f">Ürün<select name="productId" required defaultValue={matPre ?? ""}><option value="" disabled>Seçin</option>{products.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
+                  <label className="f">Ürün<span className="finder-row"><select name="productId" required defaultValue={matPre ?? ""} style={{ flex: 1 }}><option value="" disabled>Seçin</option>{products.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select><UrunBulSelect name="productId" /></span></label>
                   <label className="f">Hangi depodan düşsün?<select name="warehouseId" required defaultValue={projWh && matPre && inProj.has(matPre) ? projWh.id : otherWhs[0]?.id}>{otherWhs.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}{projWh && inProj.size ? <option value={projWh.id}>Projede bekleyen malzeme</option> : null}</select></label>
                   <label className="f">Adet<input type="number" name="quantity" step="0.001" min="0.001" defaultValue={1} required /></label>
                   <p className="small muted">Malzeme seçilen depodan düşer ve o tarihe kadarki ortalama alış maliyetiyle (KDV hariç) projenin maliyeti olur. Artan malzeme satırdaki İade ile depoya döner.</p>

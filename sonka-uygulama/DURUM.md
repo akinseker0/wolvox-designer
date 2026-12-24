@@ -118,6 +118,13 @@ Dönem İstanbul saatiyle bugünü içeren gün, hafta (Pazartesi–Pazar), ay y
 | Bekleyen işler | Planlanan tarihi dönem sonuna kadar olan ya da tarihsiz açık işler (gecikenler dahil). | İş listesi, önce öncelik |
 | Acil işler | Bekleyen işlerden önceliği Acil olanlar. | İş listesi |
 
+## Cari bul ve Ürün bul pencereleri (müşteri isteği, 2026-12-24)
+- Cari ve ürün seçilen arama kutularının yanında büyüteç düğmesi; Wolvox'taki "Cari bul" / stok bul gibi seçim penceresi açar (`components/finder.tsx`, `/api/cari-bul`, `/api/urun-bul`). Yazarak arama aynen duruyor.
+- Pencere: üstte arama, altında arama yazmadan da açılan 50'şerlik sayfalı liste; sütun başlığına basınca sıralar; ok tuşları, Enter ile seçim, Esc ile kapatma. Telefonda tam ekran. Çevrimdışı ekranda yok (orada bu seçim kutuları kullanılmıyor).
+- Cari bul: no, ad / unvan, telefon, il, ilçe, vergi no (müşteri kartlarını görebilene), bakiye (cari hesapları görebilene); süzgeç il / ilçe ve müşteri / tedarikçi. Seçim, yazarak seçimle aynı adrese gider (`?customerId=`), sayfanın taşıdığı değerler korunur. `CustomerPick` kullanan bütün sayfalar ve Servis aç ekranı; sayfanın "yalnız kendi müşterilerimiz" süzgeci pencerede de geçerli. Açabilenler, müşteri seçme kutusunu açabilenlerle aynı.
+- Ürün bul: kod, barkod, ad, marka / grup, firma stoğu, satış fiyatı; alış ekranlarında (alış faturası, satın alma siparişi, alış / alış iade irsaliyesi) alış fiyatı, yalnız alış ya da katalog yetkisi olana. Süzgeç grup ve yalnız stokta olan. Belgelerde pencere açık kalır, ürünler art arda eklenir; satır, belgenin kendi listesinden seçmekle aynı dolar (fiyat listesi, iskonto, birim, döviz aynı). Satış faturası, alış faturası, satış (kasa), teklif / sipariş, irsaliye, satın alma siparişi; servis kalemi ve proje malzemesi seçim kutusunu doldurup kapanır.
+- Hız (8000 cari, 8000 ürün): ilk sayfa 0,1–0,6 saniye, bakiye ya da il sıralaması 0,4 saniye.
+
 ## Filtre değişim periyodu stok kartında (müşteri isteği, 2026-12-24)
 - Stok kartında yeni isteğe bağlı alan: **Kaç ayda bir değişir (ay)** (`Product.changeMonths`, adım `0002_filtre-periyodu.sql`, yalnız sütun ekler). Boşsa ürün filtre sayılmaz.
 - Cihaz satılınca (satışta "Müşterinin cihazlarına ekle"), müşteri kartından eklenince ya da kurulum / montaj işi bitince, cihazın katalog ürününün **aktif reçetesindeki** bu alanı dolu parçalar cihaza filtre olarak eklenir (`lib/device-filters.ts`). Son değişim = kurulum tarihi, sonraki = kurulum + periyot. Kurulum tarihi yoksa tarih yazılmaz; kurulum işi bitince ya da cihaz kartında kurulum tarihi ilk kez girilince, tarihi boş parçalara hesaplanır.
