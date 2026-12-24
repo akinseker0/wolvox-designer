@@ -3,6 +3,7 @@ import { actionAt } from "./actionTime";
 import { parseDesign, DEFAULT_ACCENT, type InvoiceLookFull } from "./invoiceDesign";
 import type { Prisma } from "@prisma/client";
 import { db } from "./db";
+import { nextBusinessDay } from "./holidays";
 import { n } from "./format";
 import { rateOf } from "./fx";
 import { UserError } from "./action";
@@ -83,7 +84,8 @@ export async function posRows(range: { from?: Date | null; to?: Date | null }, p
     const t = posTerms(pos, inst);
     // iade satırı (eksi tutar): bankanın aldığı komisyon geri gelmez, komisyon sıfır sayılır
     const commission = amt < 0 ? 0 : r2((amt * t.rate) / 100);
-    const valor = new Date(date.getTime() + t.valorDays * 86400000);
+    // önce valör günü eklenir; hafta sonu ya da resmî tatile denk gelirse ilk iş gününe kayar (lib/holidays)
+    const valor = nextBusinessDay(new Date(date.getTime() + t.valorDays * 86400000));
     return { id, source, posId: pos.id, date, amount: amt, installments: inst, rate: t.rate, commission, net: r2(amt - commission), valor, blocked: valor.getTime() > now, href };
   };
   const rows = [

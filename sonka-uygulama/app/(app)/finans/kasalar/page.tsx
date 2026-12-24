@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { FIN_TAB_GROUPS } from "@/lib/menu";
-import { requirePerm } from "@/lib/auth";
+import { can, requirePerm } from "@/lib/auth";
+import { KasaTanimlari } from "@/components/kasa-tanimlari";
 import { db } from "@/lib/db";
 import { isoDate, money, n, tl } from "@/lib/format";
 import { allRates } from "@/lib/fx";
-import { BANK_KIND } from "@/lib/bank-labels";
 import { allBalances, finTabs, period, periodQs, rangeWhere } from "@/lib/finance";
 import { receivables } from "@/lib/ledger";
 import { FEATURES } from "@/lib/features";
@@ -17,8 +17,11 @@ import { PeriodNav } from "../period-nav";
 type SP = Record<string, string | undefined>;
 
 export default async function Kasalar({ searchParams }: { searchParams: Promise<SP> }) {
-  const u = await requirePerm("finance.allCash");
+  const u = await requirePerm("finance.allCash", "settings.bankPos");
   const sp = await searchParams;
+  const defs = can(u, "settings.bankPos");
+  // [MÜŞTERİ 2026-12-24] yalnız tanım yetkisi olan kasa ve masraf merkezi tanımlarını görür, bakiye görmez
+  if (!can(u, "finance.allCash")) return (<><PageHead title="Kasalar" sub="Kasa ve masraf merkezi tanımları." /><SubTabs items={finTabs(u)} groups={FIN_TAB_GROUPS} active="/finans/kasalar" /><KasaTanimlari /></>);
   const p = period(sp);
   const qs = periodQs(sp);
   const { boxes, banks, boxBal, bankBal } = await allBalances();
@@ -64,24 +67,7 @@ export default async function Kasalar({ searchParams }: { searchParams: Promise<
           <Flow f={io("cashboxId", c.id)} />
         </Card>
       ))}
-      <Card title="Bankalar">
-        <p className="small muted">Bakiye sistemden geçen hareketlerle izlenir, gerçek banka bakiyesi değildir.</p>
-        {byCur.size ? (
-          <div className="grid g4" style={{ marginBottom: 10 }}>
-            {[...byCur.entries()].map(([c, v]) => <div key={c} className="stat"><div className="v">{money(v, c)}</div><div className="l">{c}{c !== "TRY" ? (rates[c] ? ` · ${tl(v * rates[c])}` : " · kur yok") : ""}</div></div>)}
-            <div className="stat"><div className="v">{tl(bankTotal)}</div><div className="l">Toplam banka varlığı (TL)</div></div>
-          </div>
-        ) : null}
-        {openBanks.length === 0 ? <div className="small">Banka hesabı yok. Ayarlar → Banka / POS bölümünden eklenir.</div> : (
-          <div className="cards">
-            {openBanks.map((b) => (
-              <Link key={b.id} className="card" href={link(`/finans/kasalar/banka/${b.id}`)}>
-                <b>{b.parentId ? "↳ " : ""}{b.name}</b> <span className="small muted">{BANK_KIND[b.kind] ?? b.kind}{b.closedAt ? " · kapalı" : ""}</span><div className="v">{money(bankBal(b.id), b.currency)}</div><Flow f={io("bankAccountId", b.id)} c={b.currency} />
-              </Link>
-            ))}
-          </div>
-        )}
-      </Card>
+      <p className="small muted">Banka hesapları ve bakiyeleri <Link href={link("/finans/bankalar")}>Bankalar</Link> sayfasında.</p>
       {FEATURES.partner ? <Card title="Partner kasaları">
         <p className="small muted">Partner servisinde tüm ödeme türleri partnere yazılır.</p>
         {boxes.filter((b) => b.type === "PARTNER").length === 0 ? <div className="small">Partner kasası yok.</div> : (
@@ -126,6 +112,7 @@ export default async function Kasalar({ searchParams }: { searchParams: Promise<
           <div className="wide"><Submit className="primary">Aktar</Submit></div>
         </form>
       </details>
+      {defs ? <KasaTanimlari /> : null}
     </>
   );
 }

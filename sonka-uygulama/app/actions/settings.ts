@@ -518,12 +518,14 @@ export async function saveBank(fd: FormData) {
     };
     const card = data.kind === "KREDI_KARTI";
     const dayOf = (k: string) => { const v = optNum(fd, k); return v == null ? null : Math.trunc(v); };
-    const statementDay = card ? dayOf("statementDay") : null, dueDay = card ? dayOf("dueDay") : null;
+    // [MÜŞTERİ 2026-12-24] türe göre gizlenen alanlar da gönderilir: tür değişince kayıtlı değer silinmez (yalnız kartta denetlenir)
+    const statementDay = dayOf("statementDay"), dueDay = dayOf("dueDay");
     if (card && !(statementDay && statementDay >= 1 && statementDay <= 28)) throw new UserError("Kredi kartı için hesap kesim gününü girin (1-28)");
     if (card && !(dueDay && dueDay >= 1 && dueDay <= 28)) throw new UserError("Kredi kartı için son ödeme gününü girin (1-28)");
-    const last4 = card ? optStr(fd, "last4") : null;
-    if (last4 && !/^\d{4}$/.test(last4)) throw new UserError("Kartın yalnız son 4 hanesini yazın (kart numarası saklanmaz)");
-    Object.assign(data, { statementDay, dueDay, last4, cardHolderUserId: card ? optStr(fd, "cardHolderUserId") : null, ...(card ? { showOnDocs: false, iban: null } : {}) });
+    const last4raw = optStr(fd, "last4");
+    if (card && last4raw && !/^\d{4}$/.test(last4raw)) throw new UserError("Kartın yalnız son 4 hanesini yazın (kart numarası saklanmaz)");
+    const last4 = last4raw && /^\d{4}$/.test(last4raw) ? last4raw : null;
+    Object.assign(data, { statementDay: statementDay && statementDay >= 1 && statementDay <= 28 ? statementDay : null, dueDay: dueDay && dueDay >= 1 && dueDay <= 28 ? dueDay : null, last4, cardHolderUserId: optStr(fd, "cardHolderUserId"), ...(card ? { showOnDocs: false } : {}) });
     if (id) {
       const cur = await db.bankAccount.findUnique({ where: { id }, include: { _count: { select: { movements: true, cardTxs: true, posDevices: true } } } });
       if (cur && card && cur.kind !== "KREDI_KARTI" && (cur._count.movements || cur._count.posDevices)) throw new UserError("Para hareketi ya da kartla ödeme bilgisi olan hesap kredi kartına çevrilemez; kart için yeni hesap açın");
@@ -550,7 +552,7 @@ export async function saveBank(fd: FormData) {
       return b;
     });
     await audit(me, id ? "UPDATE" : "CREATE", "BankAccount", { entityId: saved.id, label: name });
-    return done("Banka hesabı kaydedildi", "/ayarlar/odeme");
+    return done("Banka hesabı kaydedildi", "/finans/bankalar");
   });
 }
 
@@ -569,7 +571,7 @@ export async function deleteBank(fd: FormData) {
     await tx.bankAccount.delete({ where: { id: b.id } });
   });
   await audit(me, "DELETE", "BankAccount", { entityId: b.id, label: b.name });
-  return done("Banka hesabı silindi", "/ayarlar/odeme");
+  return done("Banka hesabı silindi", "/finans/bankalar");
 }
 
 /* ───────────── Entegrasyonlar ───────────── */

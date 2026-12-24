@@ -3,7 +3,7 @@
 import Link from "next/link";
 
 export function NoBankNote({ canAdd }: { canAdd: boolean }) {
-  return <p className="small muted wide">Kart ve havale için banka hesabı gerekir.{canAdd ? <> <Link href="/ayarlar/odeme">Banka hesabı ekle</Link></> : null}</p>;
+  return <p className="small muted wide">Kart ve havale için banka hesabı gerekir.{canAdd ? <> <Link href="/finans/bankalar/yeni">Banka hesabı ekle</Link></> : null}</p>;
 }
 
 export function BankPick({ banks, canAdd, label = "Banka hesabı (kart / havale)" }: { banks: { id: string; name: string }[]; canAdd: boolean; label?: string }) {

@@ -78,7 +78,7 @@ const CHILDREN: Record<string, MenuChild[]> = {
     { label: "Satış faturası", href: "/fatura/yeni", perms: ["invoice.draft", "invoice.issue"], group: "Faturalar" }, { label: "Satış faturaları", href: "/fatura/satislar", perms: ["invoice.view", "invoice.issue"] }, { label: "e-Fatura ile gelenler", href: "/fatura/gelen", perms: ["invoice.view", "invoice.issue"], tabOnly: T },
     { label: "Alış faturaları", href: "/fatura/alis", perms: ["purchase.manage"] }, { label: "Taslaklar", href: "/fatura/taslaklar", perms: ["invoice.draft", "invoice.issue"], tabOnly: T }, { label: "e-Arşiv", href: "/fatura/e-arsiv", perms: ["invoice.view", "invoice.issue"], tabOnly: T },
     { label: "Diğer", href: "/fatura/diger", perms: ["invoice.view", "invoice.manual", "invoice.issue"], tabOnly: T }, { label: "Satın alma siparişleri", href: "/satin-alma", perms: ["purchase.manage"], tabOnly: T },
-    { label: "Kasalar", href: "/finans/kasalar", perms: ["finance.allCash"], group: "Kasa, gelir ve gider" }, { label: "Gelir / Gider", href: "/finans/gelir-gider", perms: ["finance.incomeExpense"] }, { label: "Günlük kasa", href: "/finans/gunluk-kasa", perms: ["finance.reports", "finance.allCash"], tabOnly: T },
+    { label: "Kasalar", href: "/finans/kasalar", perms: ["finance.allCash", "settings.bankPos"], group: "Kasa, gelir ve gider" }, { label: "Bankalar", href: "/finans/bankalar", perms: ["finance.allCash", "settings.bankPos"] }, { label: "Gelir / Gider", href: "/finans/gelir-gider", perms: ["finance.incomeExpense"] }, { label: "Günlük kasa", href: "/finans/gunluk-kasa", perms: ["finance.reports", "finance.allCash"], tabOnly: T },
     { label: "Krediler", href: "/finans/krediler", perms: ["finance.allCash"], tabOnly: T }, { label: "Kredi kartları", href: "/finans/kredi-kartlari", perms: ["finance.allCash"], tabOnly: T }, { label: "POS raporu", href: "/finans/pos", perms: ["finance.allCash"], tabOnly: T },
     { label: "Banka masrafları", href: "/finans/banka-masraf", perms: ["finance.allCash"], tabOnly: T }, { label: "Gelir / gider raporu", href: "/finans/gelir-gider/rapor", perms: ["finance.incomeExpense"], tabOnly: T }, { label: "Gider bütçesi", href: "/finans/gelir-gider/butce", perms: ["finance.incomeExpense"], tabOnly: T },
     { label: "Satış raporları", href: "/finans/satis-raporu", perms: ["reports.sales"], group: "Raporlar" }, { label: "Çek / senet raporu", href: "/finans/cek-senet/rapor", perms: ["ceksenet.view", "ceksenet.manage"] }, { label: "Kâr / Zarar", href: "/finans/kar", perms: ["finance.reports"], tabOnly: T }, { label: "Partner özeti", href: "/finans/partner-ozet", perms: ["finance.reports"], tabOnly: T },
@@ -91,7 +91,7 @@ const CHILDREN: Record<string, MenuChild[]> = {
   settings: [
     { label: "Genel", href: "/ayarlar/genel", perms: ["settings.general", "users.manage"], tabOnly: T }, { label: "Şubeler", href: "/ayarlar/subeler", perms: ["settings.general"], tabOnly: T }, { label: "Fatura tanımları", href: "/ayarlar/fatura-tanimlari", perms: ["settings.general"], tabOnly: T },
     { label: "Fatura tasarımı", href: "/ayarlar/fatura-tasarimi", perms: ["settings.general"], tabOnly: T }, { label: "Personel girişleri", href: "/ayarlar/kullanicilar", perms: ["users.manage"], tabOnly: T },
-    { label: "Menü düzeni", href: "/ayarlar/menu", perms: ["roles.manage"], tabOnly: T }, { label: "Banka hesapları", href: "/ayarlar/odeme", perms: ["settings.bankPos"], tabOnly: T }, { label: "Entegrasyonlar", href: "/ayarlar/entegrasyonlar", perms: ["settings.integrations"], tabOnly: T },
+    { label: "Menü düzeni", href: "/ayarlar/menu", perms: ["roles.manage"], tabOnly: T }, { label: "Entegrasyonlar", href: "/ayarlar/entegrasyonlar", perms: ["settings.integrations"], tabOnly: T },
     { label: "İşlem geçmişi", href: "/ayarlar/islem-gecmisi", perms: ["audit.view"], tabOnly: T }, { label: "Veritabanı ve yedek", href: "/ayarlar/yedekleme", perms: ["backup.create", "backup.restore"], tabOnly: T },
     { label: "Profil", href: "/ayarlar/profil", tabOnly: T },
   ],
@@ -101,7 +101,7 @@ for (const kids of Object.values(CHILDREN)) { let g: string | undefined; for (co
 for (const m of MENU) if (CHILDREN[m.key]) m.children = CHILDREN[m.key];
 
 /** Ana sayfaya girmek için gereken yetki (alt menüsü süzülünce ana bağlantı ilk görünen alt sayfaya kayar). */
-const SETTINGS_PERMS = ["settings.general", "users.manage", "roles.manage", "settings.bankPos", "settings.integrations", "audit.view", "backup.create", "backup.restore"];
+const SETTINGS_PERMS = ["settings.general", "users.manage", "roles.manage", "settings.integrations", "audit.view", "backup.create", "backup.restore"];
 
 /** Kullanıcının göreceği menü: üst menü ve alt bağlantılar yetkiye göre süzülür.
  *  Tek alt bağlantı kalırsa açılır menü yerine o bağlantı gösterilir (ör. teknisyende "Stok durumu", "Personel hakedişleri"). */
@@ -149,6 +149,11 @@ export const validIcon = (n: string | undefined) => !!n && ICON_OK.has(n);
 export type MenuKidOverride = { href: string; label?: string; order: number; hidden?: boolean };
 export type MenuOverride = { key: string; label?: string; order: number; hidden?: boolean; favorite?: boolean; favOrder?: number; icon?: string; parentKey?: string; kids?: MenuKidOverride[] };
 
+function newKidOrder(arr: MenuChild[], i: number, by: Map<string, MenuKidOverride>): number {
+  for (let j = i - 1; j >= 0; j--) { const o = by.get(arr[j].href); if (o) return o.order + (i - j) / 1000; }
+  return 1000 + i;
+}
+
 function applyKids(kids: MenuChild[] | undefined, o: MenuKidOverride[] | undefined, full: MenuChild[] = []): MenuChild[] | undefined {
   if (!kids || !o?.length) return kids;
   const by = new Map(o.map((k) => [k.href, k]));
@@ -159,7 +164,8 @@ function applyKids(kids: MenuChild[] | undefined, o: MenuKidOverride[] | undefin
   return kids
     .map((c) => (reordered ? { ...c, group: undefined } : c))
     .filter((c) => !by.get(c.href)?.hidden)
-    .map((c, i) => ({ c: { ...c, label: by.get(c.href)?.label || c.label }, o: by.get(c.href)?.order ?? 1000 + i }))
+    // kayıtlı düzende olmayan yeni bağlantı (ör. Bankalar) varsayılan sırasındaki önceki bağlantının hemen arkasına gelir
+    .map((c, i, arr) => ({ c: { ...c, label: by.get(c.href)?.label || c.label }, o: by.get(c.href)?.order ?? newKidOrder(arr, i, by) }))
     .sort((a, b) => a.o - b.o)
     .map((x) => x.c);
 }
@@ -194,7 +200,7 @@ export function applyMenuLayout(items: MenuItem[], layout: MenuOverride[] | null
 export const FIN_TAB_GROUPS: { label: string; hrefs: string[] }[] = [
   { label: "Genel", hrefs: ["/finans", "/finans/bekleyenler"] },
   { label: "Cari ve tahsilat", hrefs: ["/finans/alacaklar", "/finans/cari", "/finans/cek-senet"] },
-  { label: "Kasa ve banka", hrefs: ["/finans/kasalar", "/finans/gunluk-kasa", "/finans/krediler", "/finans/kredi-kartlari", "/finans/pos", "/finans/banka-masraf"] },
+  { label: "Kasa ve banka", hrefs: ["/finans/kasalar", "/finans/bankalar", "/finans/gunluk-kasa", "/finans/krediler", "/finans/kredi-kartlari", "/finans/pos", "/finans/banka-masraf"] },
   { label: "Gelir ve gider", hrefs: ["/finans/gelir-gider", "/finans/gelir-gider/rapor", "/finans/gelir-gider/butce"] },
   { label: "Raporlar", hrefs: ["/finans/satis-raporu", "/finans/kar", "/finans/partner-ozet"] },
 ];

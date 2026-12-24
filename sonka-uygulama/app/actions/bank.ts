@@ -348,7 +348,7 @@ export async function saveCashbox(fd: FormData) {
   }).catch((e) => e as Error);
   if (box instanceof Error) return fail(box.message);
   await audit(me, id ? "UPDATE" : "CREATE", "Cashbox", { entityId: box.id, label: name });
-  return done("Kasa kaydedildi", "/ayarlar/odeme");
+  return done("Kasa kaydedildi", "/finans/kasalar#tanimlar");
 }
 
 export async function saveCostCenter(fd: FormData) {
@@ -361,7 +361,7 @@ export async function saveCostCenter(fd: FormData) {
   if (dup) return fail("Bu adda masraf merkezi var");
   const c = id ? await db.costCenter.update({ where: { id }, data }) : await db.costCenter.create({ data });
   await audit(me, id ? "UPDATE" : "CREATE", "CostCenter", { entityId: c.id, label: name });
-  return done("Masraf merkezi kaydedildi", "/ayarlar/odeme");
+  return done("Masraf merkezi kaydedildi", "/finans/kasalar#tanimlar");
 }
 
 export async function savePosRate(fd: FormData) {
@@ -378,7 +378,7 @@ export async function savePosRate(fd: FormData) {
   const posDeviceId = pos.id;
   await db.posRate.upsert({ where: { posDeviceId_installments: { posDeviceId, installments } }, update: { commissionRate, valorDays }, create: { posDeviceId, installments, commissionRate, valorDays } });
   await audit(me, "UPDATE", "PosDevice", { entityId: pos.id, label: `${pos.name}: ${installments} taksit %${commissionRate}, ${valorDays} gün valör` });
-  return done("Taksit oranı kaydedildi", `/ayarlar/odeme/banka/${pos.bankAccountId}`);
+  return done("Taksit oranı kaydedildi", `/finans/bankalar/${pos.bankAccountId}`);
 }
 
 export async function deletePosRate(fd: FormData) {
@@ -387,7 +387,7 @@ export async function deletePosRate(fd: FormData) {
   if (!r) return fail("Kayıt bulunamadı");
   await db.posRate.delete({ where: { id: r.id } });
   await audit(me, "DELETE", "PosDevice", { entityId: r.posDeviceId, label: `${r.installments} taksit oranı silindi` });
-  return done("Taksit oranı silindi", `/ayarlar/odeme/banka/${r.posDevice.bankAccountId}`);
+  return done("Taksit oranı silindi", `/finans/bankalar/${r.posDevice.bankAccountId}`);
 }
 
 /** Ödenmemiş taksiti bankanın ödeme planına göre düzeltir (vade, anapara, faiz, vergi). */

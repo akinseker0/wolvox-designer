@@ -7,5 +7,5 @@ export default async function PosDuzenle({ params }: { params: Promise<{ id: str
   await requirePerm("settings.bankPos");
   const p = await db.posDevice.findUnique({ where: { id: (await params).id }, select: { bankAccountId: true } });
   if (!p) notFound();
-  redirect(`/ayarlar/odeme/banka/${p.bankAccountId}`);
+  redirect(`/finans/bankalar/${p.bankAccountId}`);
 }

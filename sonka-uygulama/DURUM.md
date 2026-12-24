@@ -118,6 +118,12 @@ Dönem İstanbul saatiyle bugünü içeren gün, hafta (Pazartesi–Pazar), ay y
 | Bekleyen işler | Planlanan tarihi dönem sonuna kadar olan ya da tarihsiz açık işler (gecikenler dahil). | İş listesi, önce öncelik |
 | Acil işler | Bekleyen işlerden önceliği Acil olanlar. | İş listesi |
 
+## Bankalar Muhasebe menüsünde, sade banka formu, tatilde kayan valör (müşteri isteği, 2026-12-24)
+- Muhasebe > Bankalar (`/finans/bankalar`, Kasalar'ın altında, "Kasa ve banka" sekmesinde): banka hesaplarının listesi (tür, IBAN, kart komisyonu, bakiye, dönemde giren / çıkan), para birimi toplamları, "Banka hesabı ekle", hareketler ve Düzenle. Görme `finance.allCash`, ekleme / düzenleme `settings.bankPos`; yalnız tanım yetkisi olan listeyi ve düzenlemeyi görür, bakiye görmez.
+- Ayarlar'daki "Banka hesapları" kartı ve sekmesi kalktı. Kasa ve masraf merkezi tanımları Kasalar sayfasının altında ("Kasa tanımları"); Kasalar'daki banka kutusu kalktı. Eski `/ayarlar/odeme...` adresleri yeni yerlere yönlenir. Firma menü düzeni kayıtlıysa yeni bağlantı önceki bağlantının (Kasalar) arkasına gelir.
+- Banka formu: hesap adı, banka, tür, IBAN, para birimi, varsayılan hesap görünür; kredi kartı, KMH / kredi (limit) ve vadeli / KMH / kredi (faiz) alanları tür seçilince gelir (CSS `:has`). Gerisi kapalı "Diğer seçenekler" altında, dolu alan varsa açık. Gizlenen alanlar da gönderilir: tür değişince kayıtlı değer silinmez. Taksit oranları kapalı bölümde.
+- Kart parasının yatma günü (valör) cumartesi, pazar ya da resmî tatile denk gelirse sonraki iş gününe kayar (`lib/holidays.ts`, `lib/bank.ts` posRows). Sabit tatiller kuralla; Ramazan ve Kurban bayramları 2026 ve 2027 için Diyanet dini günler takviminden. Diyanet'in yayımlamadığı 2028 ve sonrası için yalnız sabit tatiller ve hafta sonu; yayımlanınca listeye eklenmeli. Arife ve 28 Ekim iş günü. Komisyon ve tutar değişmez.
+
 ## Kartla ödemede banka seçimi, ayrı POS tanımı yok (müşteri isteği, 2026-12-24)
 - Wolvox gibi: kartla ödemede de havalede de banka hesabı seçilir (yeni satış, satış kartı, servis, alacaklar, teknisyenin tahsilat bekleyenleri, cari tahsilat, kiralama, iade, çevrimdışı ekran). Listede TL, açık ve kredi kartı olmayan hesaplar var; varsayılan hesap seçili gelir. Taksit seçimi aynı.
 - Ayarlar > Banka hesapları (eski adı "Banka ve POS"): "POS ekle" ve POS listesi kalktı. Banka hesabının kartında isteğe bağlı "Kartla ödeme" bölümü (peşin komisyon %, paranın yatma günü / valör) ve taksit oranları; boşsa komisyon 0, valör 0.
