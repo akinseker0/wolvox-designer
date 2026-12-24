@@ -132,7 +132,7 @@ Dönem İstanbul saatiyle bugünü içeren gün, hafta (Pazartesi–Pazar), ay y
 
 ## Filtre değişim periyodu stok kartında (müşteri isteği, 2026-12-24)
 - Stok kartında yeni isteğe bağlı alan: **Kaç ayda bir değişir (ay)** (`Product.changeMonths`, adım `0002_filtre-periyodu.sql`, yalnız sütun ekler). Boşsa ürün filtre sayılmaz.
-- Cihaz satılınca (satışta "Müşterinin cihazlarına ekle"), müşteri kartından eklenince ya da kurulum / montaj işi bitince, cihazın katalog ürününün **aktif reçetesindeki** bu alanı dolu parçalar cihaza filtre olarak eklenir (`lib/device-filters.ts`). Son değişim = kurulum tarihi, sonraki = kurulum + periyot. Kurulum tarihi yoksa tarih yazılmaz; kurulum işi bitince ya da cihaz kartında kurulum tarihi ilk kez girilince, tarihi boş parçalara hesaplanır.
+- Cihaz satılınca (müşteri seçili satışta ya da satış faturasında kendiliğinden), müşteri kartından eklenince ya da kurulum / montaj işi bitince, cihazın katalog ürününün **aktif reçetesindeki** bu alanı dolu parçalar cihaza filtre olarak eklenir (`lib/device-filters.ts`). Son değişim = kurulum tarihi, sonraki = kurulum + periyot. Kurulum tarihi yoksa tarih yazılmaz; kurulum işi bitince ya da cihaz kartında kurulum tarihi ilk kez girilince, tarihi boş parçalara hesaplanır.
 - Aynı ürün cihazda varsa ikinci kez eklenmez; elle girilmiş periyot ve tarihlere dokunulmaz. Stok kartında periyot değişince var olan cihazlar değişmez.
 - Reçetesi olmayan ya da katalog ürününe bağlı olmayan cihaza (ör. yeni müşteri formunda yalnız adı yazılan cihaz) bir şey eklenmez; filtreler eskisi gibi elle girilir.
 - Cihaz kartında elle parça eklerken periyot boşsa stok kartından gelir; "Ürün reçetesindeki parçaları ekle" periyodu da getirir.

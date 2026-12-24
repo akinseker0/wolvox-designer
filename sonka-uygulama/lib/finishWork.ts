@@ -95,7 +95,7 @@ export async function finishWork(me: CurrentUser, fd: FormData): Promise<{ order
     }
     // Nakil / devir: cihaz ve açık bakım hatırlatmaları yeni adrese geçer
     if (wo.service.needsTargetAddress && wo.targetAddressId) {
-      await tx.customerDevice.updateMany({ where: { customerId: wo.customerId, ...(wo.customerDeviceId ? { id: wo.customerDeviceId } : { addressId: wo.addressId }) }, data: { addressId: wo.targetAddressId } });
+      await tx.customerDevice.updateMany({ where: { customerId: wo.customerId, ...(wo.customerDeviceId ? { id: wo.customerDeviceId } : { addressId: wo.addressId }) }, data: { addressId: wo.targetAddressId, editedAt: new Date() } });
       await tx.maintenanceReminder.updateMany({ where: { customerId: wo.customerId, status: "OPEN", addressId: wo.addressId }, data: { addressId: wo.targetAddressId } });
     }
     await scheduleMaintenance(tx, id);

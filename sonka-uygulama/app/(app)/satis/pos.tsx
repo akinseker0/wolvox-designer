@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { UrunBul } from "@/components/finder";
 
 export type PosItem = { id: string; kind: "P" | "S"; name: string; code: string | null; barcode: string | null; price: number; isDevice: boolean; stock: number | null; track?: string | null };
-type Line = { key: string; id: string; kind: "P" | "S"; name: string; quantity: number; unitPrice: number; discount: number; isDevice: boolean; addAsDevice: boolean; stock: number | null; track?: string | null; serials?: string };
+type Line = { key: string; id: string; kind: "P" | "S"; name: string; quantity: number; unitPrice: number; discount: number; isDevice: boolean; stock: number | null; track?: string | null; serials?: string };
 type Pay = { k: number; method: "CASH" | "CARD" | "TRANSFER"; amount: number; posDeviceId: string; bankId: string; installments?: number };
 
 const CART = "satis.sepet.v1";
@@ -44,7 +44,7 @@ export function SalePos({ action, items, poses, banks, customer }: {
     setLines((ls) => {
       const ex = ls.find((l) => l.id === it.id && l.kind === it.kind);
       if (ex) return ls.map((l) => (l === ex ? { ...l, quantity: l.quantity + 1 } : l));
-      return [...ls, { key: `${it.kind}${it.id}${Date.now()}`, id: it.id, kind: it.kind, name: it.name, quantity: 1, unitPrice: it.price, discount: 0, isDevice: it.isDevice, addAsDevice: it.isDevice && !!customer, stock: it.stock, track: it.track ?? null, serials: "" }];
+      return [...ls, { key: `${it.kind}${it.id}${Date.now()}`, id: it.id, kind: it.kind, name: it.name, quantity: 1, unitPrice: it.price, discount: 0, isDevice: it.isDevice, stock: it.stock, track: it.track ?? null, serials: "" }];
     });
     setQ(""); setMsg(null); input.current?.focus();
   };
@@ -58,7 +58,7 @@ export function SalePos({ action, items, poses, banks, customer }: {
   const all = (method: Pay["method"]) => setPays([{ k: pk++, method, amount: total, posDeviceId: poses[0]?.id ?? "", bankId: banks[0]?.id ?? "" }]);
   const setPay = (k: number, patch: Partial<Pay>) => setPays((ps) => ps.map((p) => (p.k === k ? { ...p, ...patch } : p)));
 
-  const lineJson = JSON.stringify(lines.map((l) => ({ productId: l.kind === "P" ? l.id : null, serviceId: l.kind === "S" ? l.id : null, quantity: l.quantity, unitPrice: l.unitPrice, discount: l.discount, addAsDevice: l.addAsDevice, serials: l.track ? l.serials ?? "" : null })));
+  const lineJson = JSON.stringify(lines.map((l) => ({ productId: l.kind === "P" ? l.id : null, serviceId: l.kind === "S" ? l.id : null, quantity: l.quantity, unitPrice: l.unitPrice, discount: l.discount, serials: l.track ? l.serials ?? "" : null })));
   const payJson = JSON.stringify(pays.map((p) => ({ method: p.method, amount: p.amount, posDeviceId: p.method === "CARD" ? p.posDeviceId : null, installments: p.method === "CARD" ? p.installments ?? 1 : 1, bankId: p.method === "TRANSFER" ? p.bankId : null })));
   const blocked = !lines.length ? "Sepet boş" : paid - total > 0.009 ? "Alınan tutar toplamdan fazla" : !customer && rest > 0.009 ? "Müşteri seçilmeden borç bırakılamaz" : null;
 
@@ -94,7 +94,7 @@ export function SalePos({ action, items, poses, banks, customer }: {
                       {l.name}
                       {l.kind === "P" && l.stock != null && l.stock < l.quantity ? <div className="small neg">Depoda {l.stock.toLocaleString("tr-TR")} var; satış depoyu eksiye düşürür</div> : null}
                       {l.track ? <label className="small" style={{ display: "block" }}>{l.track === "SERI" ? `Seri no (${l.quantity} adet)` : "Lot no"} <textarea value={l.serials ?? ""} onChange={(e) => set(l.key, { serials: e.target.value })} rows={1} placeholder={l.track === "SERI" ? "Virgül ya da satırla ayırın" : "Tek lot numarası"} style={{ width: 220, verticalAlign: "middle" }} /></label> : null}
-                      {l.isDevice ? (customer ? <label className="small" style={{ display: "block" }}><input type="checkbox" checked={l.addAsDevice} onChange={(e) => set(l.key, { addAsDevice: e.target.checked })} /> Müşterinin cihazlarına ekle</label> : <div className="small muted">Cihaz olarak eklemek için müşteri seçin</div>) : null}
+                      {l.isDevice ? (customer ? <div className="small muted">Müşterinin cihazlarına eklenir</div> : <div className="small muted">Cihaz olarak eklemek için müşteri seçin</div>) : null}
                     </td>
                     <td data-label="Miktar"><span className="qty"><button type="button" className="sm" onClick={() => set(l.key, { quantity: Math.max(1, l.quantity - 1) })}>−</button><input type="number" min="0" step="any" value={l.quantity} onChange={(e) => set(l.key, { quantity: Number(e.target.value) })} /><button type="button" className="sm" onClick={() => set(l.key, { quantity: l.quantity + 1 })}>+</button></span></td>
                     <td data-label="Birim fiyat"><input type="number" min="0" step="0.01" value={l.unitPrice} onChange={(e) => set(l.key, { unitPrice: Number(e.target.value) })} style={{ width: 110 }} /></td>
