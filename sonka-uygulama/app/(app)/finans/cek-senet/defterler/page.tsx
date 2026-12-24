@@ -52,7 +52,7 @@ export default async function Defterler() {
       </Card>
       {manage ? (
         <Card title="Yeni çek defteri">
-          {banks.length === 0 ? <Empty>Önce Ayarlar &gt; Banka hesapları'ndan banka hesabı ekleyin.</Empty> : (
+          {banks.length === 0 ? <Empty>Önce Muhasebe &gt; Bankalar'dan banka hesabı ekleyin.</Empty> : (
             <form action={saveChequeBook} className="form-grid">
               <label className="f">Ad<input name="name" placeholder="ör. 2027 vadesiz defter" required /></label>
               <label className="f">Banka hesabı<select name="bankAccountId" required>{banks.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>

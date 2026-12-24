@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { FIN_TAB_GROUPS } from "@/lib/menu";
 import { notFound, redirect } from "next/navigation";
-import { requirePerm } from "@/lib/auth";
+import { can, requirePerm } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { d, isoDate, money, n, tl } from "@/lib/format";
 import { balanceBefore, finTabs, period, periodQs, rangeWhere } from "@/lib/finance";
@@ -53,9 +53,10 @@ export default async function BankaHareket({ params, searchParams }: { params: P
       <PageHead title={bank.name} sub={`${[bank.bankName, BANK_KIND[bank.kind] ?? bank.kind, cur, bank.iban].filter(Boolean).join(" · ")}. Bakiye sistemden geçen hareketlerle izlenir, gerçek banka bakiyesi değildir.`}>
         <a className="btn" href={exp("")}>Excel</a>
         <a className="btn" href={exp("pdf")} target="_blank" rel="noreferrer">PDF</a>
-        <Link className="btn" href={qs ? `/finans/kasalar?${qs}` : "/finans/kasalar"}>Tüm kasalar</Link>
+        {can(u, "settings.bankPos") ? <Link className="btn" href={`/finans/bankalar/${bank.id}`}>Düzenle</Link> : null}
+        <Link className="btn" href={qs ? `/finans/bankalar?${qs}` : "/finans/bankalar"}>Tüm bankalar</Link>
       </PageHead>
-      <SubTabs items={finTabs(u)} groups={FIN_TAB_GROUPS} active="/finans/kasalar" />
+      <SubTabs items={finTabs(u)} groups={FIN_TAB_GROUPS} active="/finans/bankalar" />
       <div className="grid g4" style={{ marginBottom: 14 }}>
         <div className="stat"><div className="v">{money(bal, cur)}</div><div className="l">İzlenen bakiye{cur !== "TRY" ? (rate ? ` · ${tl(bal * rate)}` : " · kur yok") : ""}</div></div>
         <div className="stat"><div className="v pos">{money(inSum, cur)}</div><div className="l">Dönemde giren</div></div>

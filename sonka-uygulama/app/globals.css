@@ -933,3 +933,10 @@ dialog.finder::backdrop { background: rgba(15, 23, 42, .45); }
 }
 .finder-row { display: flex; gap: 8px; align-items: flex-start; }
 .finder-filters label.chk { white-space: nowrap; display: inline-flex; gap: 6px; align-items: center; }
+
+/* [MÜŞTERİ 2026-12-24] banka formu: türe göre alanlar (gizli alanlar da gönderilir) */
+.bank-form .k-card, .bank-form .k-limit, .bank-form .k-faiz { display: none; }
+.bank-form:has(select[name=kind] option[value=KREDI_KARTI]:checked) .k-card { display: block; }
+.bank-form:has(select[name=kind] option[value=KREDI_KARTI]:checked) .k-noncard { display: none; }
+.bank-form:has(select[name=kind] option:is([value=KMH], [value=KREDI], [value=KREDI_KARTI]):checked) .k-limit { display: block; }
+.bank-form:has(select[name=kind] option:is([value=VADELI], [value=KMH], [value=KREDI]):checked) .k-faiz { display: block; }

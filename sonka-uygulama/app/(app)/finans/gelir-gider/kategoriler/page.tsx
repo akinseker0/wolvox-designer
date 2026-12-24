@@ -69,7 +69,7 @@ export default async function GelirGiderKategoriler() {
       ))}
       <Card title="Masraf merkezleri">
         <p className="small">{centers.length ? centers.map((c) => c.name).join(" · ") : "Tanımlı masraf merkezi yok."}</p>
-        <p className="small muted">Masraf merkezleri <Link href="/ayarlar/odeme">Ayarlar &gt; Ödeme</Link> ekranında eklenir; gelir / gider kalemi, masraf faturası ve kasa hareketi masraf merkezine bağlanır, raporda masraf merkezine göre kırılım alınır.</p>
+        <p className="small muted">Masraf merkezleri <Link href="/finans/kasalar#tanimlar">Muhasebe &gt; Kasalar</Link> sayfasında eklenir; gelir / gider kalemi, masraf faturası ve kasa hareketi masraf merkezine bağlanır, raporda masraf merkezine göre kırılım alınır.</p>
       </Card>
       <Card title="Düzenli kalemler">
         <form action={saveLedgerAutoRecurring} className="inline">

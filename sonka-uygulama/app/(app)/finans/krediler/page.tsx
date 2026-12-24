@@ -54,7 +54,7 @@ export default async function Krediler({ searchParams }: { searchParams: Promise
       </Card>
       <details className="card">
         <summary><b>Yeni kredi</b></summary>
-        {banks.length === 0 ? <p className="small">Önce Ayarlar → Banka hesapları bölümünden TL banka hesabı ekleyin.</p> : (
+        {banks.length === 0 ? <p className="small">Önce Muhasebe → Bankalar'dan TL banka hesabı ekleyin.</p> : (
           <form action={createLoan} className="form-grid" style={{ marginTop: 10 }}>
             <F label="Kredi adı *"><input name="name" required placeholder="Ör. İşletme kredisi" /></F>
             <F label="Kredi no"><input name="loanNo" /></F>

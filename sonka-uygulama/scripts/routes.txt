@@ -176,6 +176,9 @@
 /ayarlar/odeme/banka/:bank
 /ayarlar/odeme/pos/yeni
 /ayarlar/odeme/pos/:pos
+/finans/bankalar
+/finans/bankalar/yeni
+/finans/bankalar/:bank
 /ayarlar/entegrasyonlar
 /ayarlar/entegrasyonlar/netgsm
 /ayarlar/entegrasyonlar/paytr

@@ -22,7 +22,7 @@ export default async function PosRaporu({ searchParams }: { searchParams: Promis
   const name = (id: string) => devices.find((x) => x.id === id)?.label ?? "—";
   return (
     <>
-      <PageHead title="POS raporu" sub="Kartla alınan tahsilatlar seçilen banka hesabına brüt yazılır. Komisyon ve valör Ayarlar → Banka hesapları'nda hesabın kartındaki oranlardan hesaplanır; komisyon bankaya buradan gider olarak işlenir.">
+      <PageHead title="POS raporu" sub="Kartla alınan tahsilatlar seçilen banka hesabına brüt yazılır. Komisyon ve valör Muhasebe → Bankalar'da hesabın kartındaki oranlardan hesaplanır, valör hafta sonu ya da resmî tatile denk gelirse sonraki iş gününe kayar; komisyon bankaya buradan gider olarak işlenir.">
         <a className="btn" href={`${path}/disa-aktar?${[qs, posId ? `pos=${posId}` : ""].filter(Boolean).join("&")}`}>Excel</a>
       </PageHead>
       <SubTabs items={finTabs(u)} groups={FIN_TAB_GROUPS} active="/finans/pos" />
@@ -38,7 +38,7 @@ export default async function PosRaporu({ searchParams }: { searchParams: Promis
               const left = Math.round((x.commission - x.booked) * 100) / 100;
               return (
                 <tr key={x.d.id}>
-                  <td><Link href={`/finans/kasalar/banka/${x.d.bankAccount.id}`}>{x.d.label}</Link>{x.d.commissionRate == null ? <> <Link className="small muted" href={`/ayarlar/odeme/banka/${x.d.bankAccount.id}`}>· komisyon girilmemiş</Link></> : null}</td>
+                  <td><Link href={`/finans/kasalar/banka/${x.d.bankAccount.id}`}>{x.d.label}</Link>{x.d.commissionRate == null ? <> <Link className="small muted" href={`/finans/bankalar/${x.d.bankAccount.id}`}>· komisyon girilmemiş</Link></> : null}</td>
                   <td>{x.count}</td>
                   <td className="r">{tl(x.amount)}</td>
                   <td className="r">{tl(x.commission)}</td>

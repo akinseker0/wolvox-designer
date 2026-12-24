@@ -1,8 +1,6 @@
-import { requirePerm } from "@/lib/auth";
-import { PageHead } from "@/components/ui";
-import { BankForm } from "../../forms";
+import { redirect } from "next/navigation";
 
-export default async function YeniBanka() {
-  await requirePerm("settings.bankPos");
-  return (<><PageHead title="Yeni banka hesabı" /><BankForm /></>);
+// [MÜŞTERİ 2026-12-24] eski adres: Muhasebe > Bankalar
+export default function EskiYeniBanka() {
+  redirect("/finans/bankalar/yeni");
 }

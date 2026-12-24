@@ -472,7 +472,11 @@ export const GUIDE: GuideTopic[] = [
     sections: [
       { id: "kasa", title: "Kasalar", text: [
         "Para her zaman bir kasa hareketiyle değişir; bakiye hareketlerin toplamıdır. Kasalar sayfasında dönem seçip hareketleri görür, kasalar arasında transfer yaparsınız.",
-        "Personel kasası \"Merkeze teslim\" ile boşaltılır. Kasa kapatma geri alınabilir.",
+        "Personel kasası \"Merkeze teslim\" ile boşaltılır. Kasa kapatma geri alınabilir. Merkez kasa ve masraf merkezi tanımları Kasalar sayfasının altındadır.",
+      ] },
+      { id: "banka", title: "Bankalar", text: [
+        "Banka hesapları Muhasebe > Bankalar'da tanımlanır; liste, bakiye ve hareketler de oradadır. Kartla ödemede de havalede de banka hesabı seçilir; ayrı POS tanımı yoktur.",
+        "Formda hesap adı, banka, tür, IBAN ve para birimi görünür; kredi kartı, KMH, kredi ve vadeli hesabın alanları tür seçilince gelir. Kart komisyonu ve kart parasının yatma günü (valör) \"Diğer seçenekler\" altındadır; boşsa komisyon 0, valör 0 gündür. Yatma günü cumartesi, pazar ya da resmî tatile denk gelirse sonraki iş gününe kayar (arefe ve 28 Ekim iş günü sayılır).",
       ] },
       { id: "alacak", title: "Alacaklar", text: [
         "Müşteri ve servis bazında borçlar listelenir. Buradan tahsil edebilir, ödeme sözü girebilir, WhatsApp hatırlatması" + (FEATURES.sanalPos ? " ya da ödeme linki" : "") + " gönderebilirsiniz.",
@@ -484,7 +488,7 @@ export const GUIDE: GuideTopic[] = [
       ...(FEATURES.sanalPos ? [{ id: "online", title: "Online tahsilat", text: [
         "Ödeme sağlayıcısı açıksa ödeme linki oluşturulur; kopyalanabilir, SMS ya da WhatsApp ile gönderilebilir. Müşteri linkte tutarı görüp kartla öder.",
       ] }] : [{ id: "dekont", title: "Banka dekontları", text: [
-        "Banka ve sanal POS bağlantısı yoktur. Havale / EFT dekontu tahsilatta \"Havale\" seçilip banka hesabıyla elle girilir; diğer banka hareketleri Kasalar sayfasındaki banka fişiyle ya da internet şubesinden alınan ekstrenin aktarımıyla yazılır.",
+        "Banka ve sanal POS bağlantısı yoktur. Havale / EFT dekontu tahsilatta \"Havale\" seçilip banka hesabıyla elle girilir; diğer banka hareketleri Bankalar'da hesabın sayfasındaki banka fişiyle ya da internet şubesinden alınan ekstrenin aktarımıyla yazılır.",
       ] }]),
       { id: "gelirgider", title: "Gelir / gider", text: [
         "Kira, elektrik, yakıt, maaş gibi servis dışı giderler ve kira, faiz gibi diğer gelirler aylık listeye girilir. Kategori seçilmezse kalem adından tahmin edilir (örn. \"Ofis kirası\" Kira'ya düşer).",
@@ -595,11 +599,8 @@ export const GUIDE: GuideTopic[] = [
     ],
   },
   {
-    slug: "odeme-entegrasyon", title: "Banka, POS ve entegrasyonlar", summary: "Banka hesapları, POS, SMS, ödeme, e-posta ve haritalar", perms: ["settings.bankPos", "settings.integrations"], routes: ["/ayarlar/odeme", "/ayarlar/entegrasyonlar"],
+    slug: "odeme-entegrasyon", title: "Entegrasyonlar", summary: "SMS, e-Fatura, e-posta ve haritalar", perms: ["settings.integrations"], routes: ["/ayarlar/entegrasyonlar"],
     sections: [
-      { id: "banka", title: "Banka hesapları", text: [
-        "Banka hesapları burada tanımlanır. Kartla ödemede de havalede de banka hesabı seçilir; ayrı POS tanımı yoktur. Kart komisyonu, paranın yatma günü (valör) ve taksit oranları isteğe bağlı olarak banka hesabının kartına girilir; boşsa komisyon 0, valör 0 gündür.",
-      ] },
       { id: "entegrasyon", title: "Entegrasyonlar", text: [
         "SMS sağlayıcıları, e-Fatura, e-posta ve Google Haritalar Entegrasyonlar sayfasından açılır. Şifre ve anahtar alanları kaydedildikten sonra gösterilmez; değiştirmek için yeniden yazın.",
         "Google Haritalar açıksa adres formlarında Google adres önerisi çıkar; harita görünümü OpenStreetMap olarak kalır.",

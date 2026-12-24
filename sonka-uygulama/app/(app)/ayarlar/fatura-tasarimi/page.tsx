@@ -140,7 +140,7 @@ export default async function FaturaTasarimi({ searchParams }: { searchParams: P
               {(Object.entries(DESIGN_FIELDS) as [keyof typeof DESIGN_FIELDS, string][]).map(([k, v]) => <label key={k} className="small" style={{ display: "block" }}><input type="checkbox" name={`fld_${k}`} value="1" defaultChecked={look.fields[k]} /> {v}</label>)}
             </fieldset>
             <fieldset className="f wide"><legend>Faturada gösterilecek banka hesapları</legend>
-              {banks.length ? banks.map((b) => <label key={b.id} className="small" style={{ display: "block" }}><input type="checkbox" name="banks" value={b.id} defaultChecked={look.bankIds.includes(b.id)} /> {b.name} · {b.currency}</label>) : <span className="small muted">IBAN'lı banka hesabı yok (Ayarlar &gt; Banka ve POS).</span>}
+              {banks.length ? banks.map((b) => <label key={b.id} className="small" style={{ display: "block" }}><input type="checkbox" name="banks" value={b.id} defaultChecked={look.bankIds.includes(b.id)} /> {b.name} · {b.currency}</label>) : <span className="small muted">IBAN'lı banka hesabı yok (Muhasebe &gt; Bankalar).</span>}
               <span className="small muted" style={{ display: "block" }}>Hiçbiri seçilmezse varsayılan TL hesabı yazılır.</span>
             </fieldset>
             <label className="f wide">Alt not<input name="footer" maxLength={300} defaultValue={look.footer} placeholder="Boşsa: bilgilendirme amaçlı olduğu yazılır" /></label>
