@@ -21,7 +21,7 @@ export default async function SatisFis({ params }: { params: Promise<{ id: strin
       <hr />
       <div>Satış no: {s.saleNo}</div>
       <div>{dt(s.createdAt)}</div>
-      <div>Müşteri: {s.customer?.name ?? "Perakende"}</div>
+      {s.customer ? <div>Müşteri: {s.customer.name}</div> : null}
       {s.cancelledAt ? <div><b>İPTAL EDİLDİ</b></div> : null}
       <hr />
       {s.lines.map((l) => (

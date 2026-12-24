@@ -75,7 +75,7 @@ async function TahsilatBekleyenler({ canAssign, rec }: { canAssign: boolean; rec
             <tr key={s.id}>
               <td><Link href={`/satis/${s.id}`}>Satış #{s.saleNo}</Link></td>
               <td>{d(s.createdAt)}</td>
-              <td>{s.customer ? <Link href={`/musteriler/${s.customer.id}`}>{s.customer.name}</Link> : "Perakende"}</td>
+              <td>{s.customer ? <Link href={`/musteriler/${s.customer.id}`}>{s.customer.name}</Link> : "Müşteri seçilmedi"}</td>
               <td className="r">{tl(s.total)}</td>
               <td className="r">{tl(s.paid)}</td>
               <td className="r"><b>{tl(s.remaining)}</b></td>

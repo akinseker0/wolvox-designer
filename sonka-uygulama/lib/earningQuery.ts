@@ -22,7 +22,7 @@ export async function earningList(month: string, status: string | undefined, use
   // Satış primlerinde satış ve müşteri (Earning.saleId ilişki değil; ayrıca okunur)
   const saleIds = [...new Set(rows.map((r) => r.saleId).filter((x): x is string => !!x))];
   const sales = saleIds.length ? await db.sale.findMany({ where: { id: { in: saleIds } }, select: { id: true, saleNo: true, customer: { select: { name: true } } } }) : [];
-  const byId = new Map(sales.map((x) => [x.id, { id: x.id, saleNo: x.saleNo, customer: x.customer?.name ?? "Perakende müşteri" }]));
+  const byId = new Map(sales.map((x) => [x.id, { id: x.id, saleNo: x.saleNo, customer: x.customer?.name ?? "Müşteri seçilmedi" }]));
   // Satış faturasına elle eklenen hakedişlerde fatura
   const invIds = [...new Set(rows.map((r) => r.invoiceId).filter((x): x is string => !!x))];
   const invs = invIds.length ? await db.invoice.findMany({ where: { id: { in: invIds } }, select: { id: true, invoiceNo: true, buyerName: true, status: true } }) : [];

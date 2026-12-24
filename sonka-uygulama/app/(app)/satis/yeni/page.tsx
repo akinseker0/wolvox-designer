@@ -36,10 +36,10 @@ export default async function YeniSatis({ searchParams }: { searchParams: Promis
       <div className="card">
         <div className="row-between">
           <div>
-            {c ? <span>Müşteri: <b><Link href={`/musteriler/${c.id}`}>{c.name}</Link></b> <span className="small muted">{[c.customerNo ? `No ${c.customerNo}` : "", showPhone(c.phone)].filter(Boolean).join(" · ")}</span></span> : <span>Müşteri: <b>Perakende müşteri</b> <span className="small muted">(borç bırakılamaz)</span></span>}
+            {c ? <span>Müşteri: <b><Link href={`/musteriler/${c.id}`}>{c.name}</Link></b> <span className="small muted">{[c.customerNo ? `No ${c.customerNo}` : "", showPhone(c.phone)].filter(Boolean).join(" · ")}</span></span> : <span>Müşteri: <b>Müşteri seçilmedi</b> <span className="small muted">(borç bırakılamaz)</span></span>}
           </div>
           <div className="actions">
-            {c ? <Link className="btn sm" href="/satis/yeni">Perakende müşteri</Link> : null}
+            {c ? <Link className="btn sm" href="/satis/yeni">Müşteriyi kaldır</Link> : null}
             <Link className="btn sm" href="/musteriler/yeni?back=sale">Yeni müşteri</Link>
           </div>
         </div>

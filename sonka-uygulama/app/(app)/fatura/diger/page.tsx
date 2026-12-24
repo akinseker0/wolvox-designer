@@ -25,7 +25,7 @@ export default async function Diger() {
         {!wos.length && !sales.length ? <Empty>Elle ya da Ödeal ile faturalanmış servis yok.</Empty> : (
           <Table head={["Servis / satış", "Müşteri", "Fatura no", "Tutar"]}>
             {wos.map((w) => <tr key={w.id}><td><Link href={`/is-emirleri/${w.id}`}>Servis #{w.orderNo}</Link></td><td><Link href={`/musteriler/${w.customer.id}`}>{w.customer.name}</Link></td><td>{w.externalInvoiceNo}</td><td className="r">{tl(w.totalAmount)}</td></tr>)}
-            {sales.map((s) => <tr key={s.id}><td><Link href={`/satis/${s.id}`}>Satış #{s.saleNo}</Link></td><td>{s.customer?.name ?? "Perakende"}</td><td>{s.externalInvoiceNo}</td><td className="r">{tl(s.total)}</td></tr>)}
+            {sales.map((s) => <tr key={s.id}><td><Link href={`/satis/${s.id}`}>Satış #{s.saleNo}</Link></td><td>{s.customer?.name ?? "Müşteri seçilmedi"}</td><td>{s.externalInvoiceNo}</td><td className="r">{tl(s.total)}</td></tr>)}
           </Table>
         )}
       </Card>

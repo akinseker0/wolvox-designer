@@ -60,10 +60,10 @@ export function SalePos({ action, items, poses, banks, customer }: {
 
   const lineJson = JSON.stringify(lines.map((l) => ({ productId: l.kind === "P" ? l.id : null, serviceId: l.kind === "S" ? l.id : null, quantity: l.quantity, unitPrice: l.unitPrice, discount: l.discount, addAsDevice: l.addAsDevice, serials: l.track ? l.serials ?? "" : null })));
   const payJson = JSON.stringify(pays.map((p) => ({ method: p.method, amount: p.amount, posDeviceId: p.method === "CARD" ? p.posDeviceId : null, installments: p.method === "CARD" ? p.installments ?? 1 : 1, bankId: p.method === "TRANSFER" ? p.bankId : null })));
-  const blocked = !lines.length ? "Sepet boş" : paid - total > 0.009 ? "Alınan tutar toplamdan fazla" : !customer && rest > 0.009 ? "Perakende müşteriye borç bırakılamaz" : null;
+  const blocked = !lines.length ? "Sepet boş" : paid - total > 0.009 ? "Alınan tutar toplamdan fazla" : !customer && rest > 0.009 ? "Müşteri seçilmeden borç bırakılamaz" : null;
 
   return (
-    <form action={action} className="pos-grid" data-offline="sale" data-offline-block={blocked ?? undefined} data-offline-summary={customer?.name ?? "Perakende satış"} onSubmit={(e) => { if (blocked) { e.preventDefault(); setMsg(blocked); } }}>
+    <form action={action} className="pos-grid" data-offline="sale" data-offline-block={blocked ?? undefined} data-offline-summary={customer?.name ?? "Satış (müşteri seçilmedi)"} onSubmit={(e) => { if (blocked) { e.preventDefault(); setMsg(blocked); } }}>
       <input type="hidden" name="lines" value={lineJson} />
       <input type="hidden" name="payments" value={payJson} />
       {customer ? <input type="hidden" name="customerId" value={customer.id} /> : null}
@@ -134,7 +134,7 @@ export function SalePos({ action, items, poses, banks, customer }: {
           <div><span>Alınan</span><b>{tl(paid)}</b></div>
           <div><span>Kalan (müşteri borcu)</span><b className={rest > 0.009 ? "neg" : ""}>{tl(Math.max(0, rest))}</b></div>
         </div>
-        {!customer && rest > 0.009 && lines.length ? <p className="small neg">Perakende müşteriye borç bırakılamaz.</p> : null}
+        {!customer && rest > 0.009 && lines.length ? <p className="small neg">Müşteri seçilmeden borç bırakılamaz; tamamını tahsil edin ya da müşteri seçin.</p> : null}
         <label className="f">Satıcı primi (isteğe bağlı)<input type="number" name="sellerBonus" min="0" step="0.01" placeholder="₺" /></label>
         <label className="f">Not<input name="note" placeholder="Ör. montaj randevusu cumartesi" /></label>
         <button className="primary" style={{ width: "100%" }}>Satışı tamamla</button>

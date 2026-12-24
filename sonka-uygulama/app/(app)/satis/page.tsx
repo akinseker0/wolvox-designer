@@ -42,7 +42,7 @@ export default async function Satislar({ searchParams }: { searchParams: Promise
                 <tr key={s.id}>
                   <td><Link href={`/satis/${s.id}`}>{s.saleNo}</Link></td>
                   <td>{dt(s.createdAt)}</td>
-                  <td>{s.customer ? <Link href={`/musteriler/${s.customer.id}`}>{s.customer.name}</Link> : <span className="muted">Perakende</span>}</td>
+                  <td>{s.customer ? <Link href={`/musteriler/${s.customer.id}`}>{s.customer.name}</Link> : <span className="muted">Müşteri seçilmedi</span>}</td>
                   <td className="small">{s.lines.map(lineName).join(", ")}</td>
                   <td>{s.seller.name}</td>
                   <td className="r">{tl(s.total)}</td>

@@ -65,7 +65,7 @@ export async function buildReport(sp: SP, profit: boolean) {
   else if (tab === "musteri") rep = agg("Müşteriye göre satış", "Müşteri", byCustomer(data));
   else if (tab === "grup") {
     const lv = sp.seviye === "2" ? 2 : sp.seviye === "3" ? 3 : 1;
-    rep = agg(`Müşteri grubuna göre satış (${lv === 1 ? "grup" : lv === 2 ? "ara grup" : "alt grup"})`, "Müşteri grubu", byGroup(data, lv), "Müşteri grupları Müşteriler > Müşteri grupları ekranında tanımlanır; perakende ve grupsuz müşteriler ayrı satırdadır.");
+    rep = agg(`Müşteri grubuna göre satış (${lv === 1 ? "grup" : lv === 2 ? "ara grup" : "alt grup"})`, "Müşteri grubu", byGroup(data, lv), "Müşteri grupları Müşteriler > Müşteri grupları ekranında tanımlanır; müşteri seçilmeden yapılan satışlar ve grupsuz müşteriler ayrı satırdadır.");
   } else if (tab === "aylik") {
     const months = monthKeys(f.from, f.to);
     const rowsBy = sp.satir === "musteri" || sp.satir === "grup" || sp.satir === "kategori" ? sp.satir : "urun";
