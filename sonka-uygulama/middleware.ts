@@ -3,7 +3,7 @@ import { SESSION_COOKIE, readSession } from "./lib/session";
 import { routeOff } from "./lib/features";
 
 // Oturumsuz açılabilen yollar: giriş, müşteri portalı, sağlayıcı geri bildirimleri, PWA dosyaları.
-const PUBLIC = [/^\/login/, /^\/mutabakat\//, /^\/ekstre\//, /^\/belge\//, /^\/hesabim/, /^\/odeme\//, /^\/api\/odeme\//, /^\/api\/odeal\//, /^\/api\/santral\/olay/, /^\/api\/zamanlayici$/, /^\/sw\.js$/, /^\/offline\.html$/, /^\/manifest\.webmanifest$/, /^\/icon-/];
+const PUBLIC = [/^\/login/, /^\/ekstre\//, /^\/belge\//, /^\/hesabim/, /^\/odeme\//, /^\/api\/odeme\//, /^\/api\/odeal\//, /^\/api\/santral\/olay/, /^\/api\/zamanlayici$/, /^\/sw\.js$/, /^\/offline\.html$/, /^\/manifest\.webmanifest$/, /^\/icon-/];
 
 const https = (req: NextRequest) => (req.headers.get("x-forwarded-proto") ?? req.nextUrl.protocol.replace(":", "")).split(",")[0].trim() === "https";
 const hsts = (req: NextRequest, res: NextResponse) => {

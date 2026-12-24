@@ -7,7 +7,6 @@ import { payoutSources } from "@/lib/finance";
 import { INSTALLMENTS } from "@/lib/bank-labels";
 import { cariText } from "@/lib/cari-core";
 import { cariStatement, statementToken } from "@/lib/cari-statement";
-import { REC_STATUS } from "@/lib/cari-aging";
 import { CURRENCIES, rateOf } from "@/lib/fx";
 import { appBaseUrl } from "@/lib/pay/core";
 import { companyInfo } from "@/lib/quoteData";
@@ -18,8 +17,7 @@ import { RevokeStatementLinks } from "@/components/revoke-links";
 import { RefundForm, refundLeft } from "@/components/refund-form";
 import { FEATURES } from "@/lib/features";
 import {
-  addCariMovement, deleteCariMovement, resyncCustomerCari, addKurFarki, createReconciliation, deleteReconciliation,
-  markReconciliationSent, markReconciliationShared, answerReconciliationManual, markStatementShared,
+  addCariMovement, deleteCariMovement, resyncCustomerCari, addKurFarki, markStatementShared,
 } from "@/app/actions/cari";
 
 const DOC_HREF: Record<string, string> = { WorkOrder: "/is-emirleri/", Sale: "/satis/", RentalContract: "/kiralama/", Project: "/projeler/", Invoice: "/fatura/", Cheque: "/finans/cek-senet/" };
@@ -34,9 +32,8 @@ export default async function CariEkstre({ params, searchParams }: { params: Pro
   if (!s) notFound();
   const { c, now } = s;
   const manage = can(u, "cari.manage");
-  const [sources, recs, rate, base, co, token, poses, invs] = await Promise.all([
+  const [sources, rate, base, co, token, poses, invs] = await Promise.all([
     manage ? payoutSources() : Promise.resolve([]),
-    db.cariReconciliation.findMany({ where: { customerId: id }, orderBy: { createdAt: "desc" }, take: 20 }),
     c.currency !== "TRY" ? rateOf(c.currency) : Promise.resolve(null),
     appBaseUrl(),
     companyInfo(),
@@ -156,7 +153,7 @@ export default async function CariEkstre({ params, searchParams }: { params: Pro
               <F label="Belge no"><input name="docNo" placeholder="Boş bırakılırsa sayaçtan verilir" /></F>
               <F label="Açıklama (dekontta zorunlu)" wide><input name="note" /></F>
               <div className="wide"><Submit className="primary">Kaydet</Submit></div>
-              <p className="small muted wide">Kasaya ya da bankaya hareket yazılmaz. &quot;Açılışta yön&quot; yalnız açılış bakiyesinde kullanılır. Başka bir cariye aktarım için <Link href="/finans/cari/virman">virman</Link> kullanın.</p>
+              <p className="small muted wide">Kasaya ya da bankaya hareket yazılmaz. &quot;Açılışta yön&quot; yalnız açılış bakiyesinde kullanılır.</p>
             </form>
           </Card>
         </div>
@@ -181,7 +178,6 @@ export default async function CariEkstre({ params, searchParams }: { params: Pro
         </Card>
       ) : null}
 
-      <div className="grid g2">
         <Card title="Ekstreyi paylaş">
           <p>Cariye salt-okunur ekstre bağlantısı gönderilir; bağlantı 14 gün geçerlidir ve giriş istemez.</p>
           <div className="actions">
@@ -192,54 +188,6 @@ export default async function CariEkstre({ params, searchParams }: { params: Pro
           <p className="small muted">WhatsApp, telefondaki ya da bilgisayardaki WhatsApp&apos;ı hazır mesajla açar; gönderme düğmesine siz basarsınız.</p>
           <RevokeStatementLinks customerId={c.id} />
         </Card>
-
-        <Card title="Mutabakat">
-          <a id="mutabakat" />
-          {manage ? (
-            <form action={createReconciliation} className="inline">
-              <input type="hidden" name="customerId" value={c.id} />
-              <label className="f">Tarih itibarıyla<input type="date" name="asOf" defaultValue={today} /></label>
-              <Submit className="primary">Mutabakat mektubu hazırla</Submit>
-            </form>
-          ) : null}
-          {recs.length === 0 ? <p className="small muted">Bu cariye mutabakat gönderilmedi.</p> : (
-            <Table head={["Tarih", "Bakiye", "Durum", ""]}>
-              {recs.map((r) => {
-                const link = `${base}/mutabakat/${r.token}`;
-                const text = `Merhaba, ${co.name} olarak ${d(r.asOf)} tarihi itibarıyla cari hesap bakiyeniz ${cariText(Number(r.balance))}. Mutabakat için lütfen yanıtlayın: ${link}`;
-                return (
-                  <tr key={r.id}>
-                    <td>{d(r.asOf)}</td>
-                    <td className="r">{cariText(Number(r.balance))}</td>
-                    <td><Badge kind={REC_STATUS[r.status]?.[1] ?? ""}>{REC_STATUS[r.status]?.[0] ?? r.status}</Badge>{r.answeredAt ? <div className="small muted">{dt(r.answeredAt)}{r.answerName ? ` · ${r.answerName}` : ""}{r.answerNote ? ` · ${r.answerNote}` : ""}</div> : null}</td>
-                    <td className="nowrap">
-                      <a className="btn sm" href={`/mutabakat-pdf/${r.id}`} target="_blank" rel="noreferrer">Mektup</a>
-                      {manage && r.status === "HAZIR" ? <>
-                        {phone ? <TrackedLink className="btn sm" href={`https://wa.me/${waPhone(phone)}?text=${encodeURIComponent(text)}`} action={markReconciliationShared} fields={{ id: r.id, via: "WHATSAPP" }}>WhatsApp</TrackedLink> : null}
-                        {c.email ? <TrackedLink className="btn sm" href={`mailto:${c.email}?subject=${encodeURIComponent(`${co.name} cari hesap mutabakatı`)}&body=${encodeURIComponent(text)}`} action={markReconciliationShared} fields={{ id: r.id, via: "EPOSTA" }}>E-posta</TrackedLink> : null}
-                        <form action={markReconciliationSent} style={{ display: "inline" }}><input type="hidden" name="id" value={r.id} /><input type="hidden" name="channel" value="ELDEN" /><Submit className="sm">Elden verildi</Submit></form>
-                      </> : null}
-                      {manage && (r.status === "HAZIR" || r.status === "GONDERILDI") ? (
-                        <details style={{ display: "inline-block" }}><summary className="btn sm">Yanıtı gir</summary>
-                          <form action={answerReconciliationManual} className="inline" style={{ marginTop: 6 }}>
-                            <input type="hidden" name="id" value={r.id} />
-                            <select name="answer" defaultValue="ONAYLANDI"><option value="ONAYLANDI">Mutabık</option><option value="ITIRAZ">Mutabık değil</option></select>
-                            <input name="answerName" placeholder="Yanıtlayan" />
-                            <input name="answerNote" placeholder="Not / fark" />
-                            <Submit className="sm">Kaydet</Submit>
-                          </form>
-                        </details>
-                      ) : null}
-                      {manage ? <form action={deleteReconciliation} style={{ display: "inline" }}><input type="hidden" name="id" value={r.id} /><Submit className="sm danger" confirm="Mutabakat silinsin mi? Gönderilen bağlantı çalışmaz.">Sil</Submit></form> : null}
-                    </td>
-                  </tr>
-                );
-              })}
-            </Table>
-          )}
-          <p className="small muted">Cari, bağlantıdan &quot;Mutabıkız / Mutabık değiliz&quot; diye yanıt verir; yanıt burada ve Muhasebe &gt; Cari hesaplar &gt; Mutabakatlar&apos;da görünür.</p>
-        </Card>
-      </div>
 
       {manage ? (
         <form action={resyncCustomerCari} style={{ marginTop: 10 }}>

@@ -182,7 +182,7 @@ export default async function MusteriKarti({ params, searchParams }: { params: P
               })}
             </Table>
           )}
-          <p className="small muted">Son {lastMoves.length} hareket, yeniden eskiye. (B) cari bize borçlu, (A) biz cariye borçluyuz. Tarih aralığıyla süzme, yazdırma, tahsilat ve mutabakat Hesap ekstresi sayfasında.</p>
+          <p className="small muted">Son {lastMoves.length} hareket, yeniden eskiye. (B) cari bize borçlu, (A) biz cariye borçluyuz. Tarih aralığıyla süzme, yazdırma ve tahsilat Hesap ekstresi sayfasında.</p>
         </Card>
       ) : null}
 

@@ -117,7 +117,3 @@ export function aging(items: OpenItem[], side: "alacak" | "borc", now = new Date
   return [...map.values()].sort((a, b) => b.total - a.total);
 }
 
-/** Mutabakat durumları: etiket ve rozet türü. */
-export const REC_STATUS: Record<string, [string, string]> = {
-  HAZIR: ["Hazırlandı", ""], GONDERILDI: ["Gönderildi", "info"], ONAYLANDI: ["Mutabık", "ok"], ITIRAZ: ["Mutabık değil", "bad"],
-};
