@@ -590,6 +590,9 @@ model Product {
   // seri no başına tutar (SERINO / SERVIS_SERINO.GARANTI_TARIHI).
   warranty         Boolean            @default(false)
   warrantyMonths   Int?
+  // [MÜŞTERİ 2026-12-24] Filtre / değişen parça: kaç ayda bir değişir. Boşsa ürün filtre sayılmaz. Cihaza reçeteden
+  // eklenirken ve cihaz kartında parça seçilirken periyot buradan gelir; değişince eski cihazların tarihleri değişmez.
+  changeMonths     Int?
   warrantyUntil    DateTime? // kullanılmıyor: ilk sürümde bitiş tarihiydi, müşteri süre istedi (2026-12-22); şema yalnız eklemeli olduğu için kaldı
   locations        ProductLocation[]
   serials          StockSerial[]

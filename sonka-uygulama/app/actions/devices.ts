@@ -7,6 +7,7 @@ import { attempt, done, fail, UserError } from "@/lib/action";
 import { addMonths, optNum, optStr, parseDate, str } from "@/lib/format";
 import { readDevice } from "@/lib/device";
 import type { Prisma } from "@prisma/client";
+import { syncRecipeFilters } from "@/lib/device-filters";
 
 const back = (id: string) => `/musteriler/cihaz/${id}`;
 
@@ -20,6 +21,8 @@ export async function updateCustomerDevice(fd: FormData) {
     if (!label) throw new UserError("Cihaz adı yazın");
     const data = { label, serialNo: optStr(fd, "serialNo"), active: fd.get("active") === "on", ...(await readDevice(fd, before.customerId)) };
     await db.customerDevice.update({ where: { id }, data });
+    // [MÜŞTERİ 2026-12-24] kurulum tarihi ilk kez girildiyse reçetedeki filtreler eklenir, tarihi boş parçalar hesaplanır
+    if (!before.installedAt && data.installedAt) await db.$transaction((tx) => syncRecipeFilters(tx, id));
     await audit(me, "UPDATE", "CustomerDevice", { entityId: id, label, customerId: before.customerId, changes: diff(before as never, { ...data } as never) });
     return done("Cihaz kartı kaydedildi", back(id));
   });
@@ -53,9 +56,14 @@ export async function addDeviceComponent(fd: FormData) {
     const c = readComponent(fd);
     let name = c.name;
     if (c.productId) {
-      const p = await db.product.findFirst({ where: { id: c.productId, deletedAt: null }, select: { name: true } });
+      const p = await db.product.findFirst({ where: { id: c.productId, deletedAt: null }, select: { name: true, changeMonths: true } });
       if (!p) throw new UserError("Seçilen ürün bulunamadı");
       name ||= p.name;
+      // [MÜŞTERİ 2026-12-24] periyot boşsa stok kartındaki "kaç ayda bir değişir" gelir
+      if (c.periodMonths == null && p.changeMonths) {
+        c.periodMonths = p.changeMonths;
+        if (c.lastChangedAt && !str(fd, "nextDueAt")) c.nextDueAt = addMonths(c.lastChangedAt, p.changeMonths);
+      }
     }
     if (!name) throw new UserError("Parça / filtre adı yazın ya da ürün seçin");
     const sort = await db.deviceComponent.count({ where: { deviceId } });
@@ -109,14 +117,15 @@ export async function addComponentsFromProduct(fd: FormData) {
     const dev = await deviceOf(deviceId);
     const full = await db.customerDevice.findUniqueOrThrow({ where: { id: deviceId }, select: { productId: true, installedAt: true, components: { select: { productId: true } } } });
     if (!full.productId) throw new UserError("Cihaz katalogdaki bir ürüne bağlı değil; parçaları tek tek ekleyin");
-    const recipe = await db.recipe.findFirst({ where: { productId: full.productId, active: true }, include: { lines: { include: { product: { select: { id: true, name: true } } } } } });
+    const recipe = await db.recipe.findFirst({ where: { productId: full.productId, active: true }, include: { lines: { include: { product: { select: { id: true, name: true, changeMonths: true } } } } } });
     if (!recipe?.lines.length) throw new UserError("Ürünün aktif reçetesi yok; parçaları tek tek ekleyin");
     const have = new Set(full.components.map((c) => c.productId));
     const add = recipe.lines.filter((l) => l.product && !have.has(l.product.id));
     if (!add.length) throw new UserError("Reçetedeki parçaların hepsi zaten ekli");
     const start = full.components.length;
-    await db.deviceComponent.createMany({ data: add.map((l, i) => ({ deviceId, productId: l.product!.id, name: l.product!.name, sort: start + i, lastChangedAt: full.installedAt })) });
+    await db.deviceComponent.createMany({ data: add.map((l, i) => { const m = l.product!.changeMonths; return { deviceId, productId: l.product!.id, name: l.product!.name, sort: start + i, periodMonths: m, lastChangedAt: full.installedAt, nextDueAt: full.installedAt && m ? addMonths(full.installedAt, m) : null }; }) });
     await audit(me, "CREATE", "DeviceComponent", { entityId: deviceId, label: `${dev.label} · reçeteden ${add.length} parça`, customerId: dev.customerId });
-    return done(`${add.length} parça eklendi; değişim periyotlarını girin`, back(deviceId));
+    const missing = add.filter((l) => !l.product!.changeMonths).length;
+    return done(missing ? `${add.length} parça eklendi; ${missing} parçanın değişim periyodunu girin` : `${add.length} parça eklendi`, back(deviceId));
   });
 }

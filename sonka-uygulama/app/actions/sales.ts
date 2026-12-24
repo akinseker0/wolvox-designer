@@ -1,5 +1,6 @@
 "use server";
 import { actionAt } from "@/lib/actionTime";
+import { syncRecipeFilters } from "@/lib/device-filters";
 import { installmentsOf } from "@/lib/bank-labels";
 import { notifyAssigned } from "@/lib/push";
 import { syncCari } from "@/lib/cari-core";
@@ -101,7 +102,10 @@ export async function completeSale(fd: FormData) {
       }
       for (const p of pays) await writePayment(tx, created.id, created.saleNo, p, me.id);
       for (const x of rows) if (x.addAsDevice && customer) {
-        for (let k = 0; k < Math.max(1, Math.floor(x.quantity)); k++) await tx.customerDevice.create({ data: { customerId: customer.id, addressId: customer.addresses[0]?.id ?? null, productId: x.p!.id, label: x.name, saleId: created.id } });
+        for (let k = 0; k < Math.max(1, Math.floor(x.quantity)); k++) {
+          const dev = await tx.customerDevice.create({ data: { customerId: customer.id, addressId: customer.addresses[0]?.id ?? null, productId: x.p!.id, label: x.name, saleId: created.id } });
+          await syncRecipeFilters(tx, dev.id); // [MÜŞTERİ 2026-12-24] reçetedeki filtreler; tarih kurulumda
+        }
       }
       if (sellerBonus) await tx.earning.create({ data: { type: "SATICI_PRIMI", userId: me.id, saleId: created.id, amount: sellerBonus, note: `Satış #${created.saleNo} · satıcı primi` } });
       if (productBonus) await tx.earning.create({ data: { type: "SATIS_PRIMI", userId: me.id, saleId: created.id, amount: productBonus, note: `Satış #${created.saleNo} · primli ürün` } });

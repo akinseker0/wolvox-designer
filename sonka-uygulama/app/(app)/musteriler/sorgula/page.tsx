@@ -34,7 +34,7 @@ export default async function MusteriListe({ searchParams }: { searchParams: Pro
     }),
     db.customer.count({ where: { deletedAt: null } }),
     FEATURES.partner ? db.partner.findMany({ orderBy: { name: "asc" } }) : Promise.resolve([]),
-    db.customerAddress.findMany({ where: { isPrimary: true, deletedAt: null }, distinct: ["city", "district"], select: { city: true, district: true }, orderBy: [{ city: "asc" }, { district: "asc" }] }),
+    db.customerAddress.findMany({ where: { isPrimary: true, deletedAt: null, customer: { deletedAt: null } }, distinct: ["city", "district"], select: { city: true, district: true }, orderBy: [{ city: "asc" }, { district: "asc" }] }),
     can(u, "finance.receivables", "finance.summary") ? receivables() : Promise.resolve(null),
     getSettings(["companyName"]),
     loadGroupOptions(db),

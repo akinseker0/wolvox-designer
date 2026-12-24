@@ -1,5 +1,6 @@
 "use server";
 import { cariDocNo } from "@/lib/doc-counter";
+import { syncRecipeFilters } from "@/lib/device-filters";
 import { normHead } from "@/lib/colMap";
 import { actionAt } from "@/lib/actionTime";
 import { withFloor } from "@/lib/numbering";
@@ -235,6 +236,7 @@ export async function addCustomerDevice(fd: FormData) {
   return attempt(async () => {
     const product = await db.product.findFirst({ where: { name: label, deletedAt: null }, select: { id: true } });
     const dev = await db.customerDevice.create({ data: { customerId, label, serialNo, productId: product?.id ?? null, ...(await readDevice(fd, customerId)) } });
+    await db.$transaction((tx) => syncRecipeFilters(tx, dev.id)); // [MÜŞTERİ 2026-12-24] reçetedeki filtreler
     await audit(me, "CREATE", "CustomerDevice", { entityId: dev.id, label, customerId });
     return done("Cihaz eklendi", fd.get("openCard") === "on" ? `/musteriler/cihaz/${dev.id}` : undefined);
   });
