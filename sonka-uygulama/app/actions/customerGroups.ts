@@ -62,7 +62,7 @@ export async function deleteCustomerGroup(fd: FormData) {
 export async function bulkSetCustomerGroup(fd: FormData) {
   const me = await requirePerm("customers.groups");
   await requirePerm("customers.edit");
-  const f = { q: str(fd, "q"), ilce: str(fd, "ilce"), grup: str(fd, "grup"), tur: str(fd, "tur"), mgrup: str(fd, "mgrup"), ok1: str(fd, "ok1"), ok2: str(fd, "ok2"), ok3: str(fd, "ok3") };
+  const f = { q: str(fd, "q"), il: str(fd, "il"), ilce: str(fd, "ilce"), grup: str(fd, "grup"), mgrup: str(fd, "mgrup"), ok1: str(fd, "ok1"), ok2: str(fd, "ok2"), ok3: str(fd, "ok3") };
   const back = "/musteriler/sorgula?" + new URLSearchParams(Object.entries(f).filter(([, v]) => v) as [string, string][]).toString();
   if (!Object.values(f).some(Boolean)) return fail("Önce listeyi süzün; süzgeçsiz bütün müşterilere toplu değişiklik yapılmaz", back);
   const target = str(fd, "targetGroup"); // "" değişmez, "-" grupsuz yap, yoksa tanım kimliği

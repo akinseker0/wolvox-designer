@@ -64,7 +64,7 @@ export async function profit(from: Date, to: Date) {
     }
     const revenue = isPartner ? sum("FIRMA_PAYI") : n(w.totalAmount);
     const earning = sum("IS_EMRI"), bonus = sum("SATICI_PRIMI") + sum("SATIS_PRIMI");
-    rows.push({ id: w.id, kind: "WO", no: w.orderNo, at: w.doneAt!, customer: w.customer.name, group: isPartner && w.partner ? `Partner · ${w.partner.name}` : w.customer.isCompany ? "Kurumsal" : "Bireysel", service: w.service.name, revenue: r2(revenue), cost: r2(cost), earning: r2(earning), bonus: r2(bonus), net: r2(revenue - cost - earning - bonus) });
+    rows.push({ id: w.id, kind: "WO", no: w.orderNo, at: w.doneAt!, customer: w.customer.name, group: isPartner && w.partner ? `Partner · ${w.partner.name}` : "Müşteri", service: w.service.name, revenue: r2(revenue), cost: r2(cost), earning: r2(earning), bonus: r2(bonus), net: r2(revenue - cost - earning - bonus) });
   }
   for (const s of sales) {
     let cost = 0;
@@ -76,7 +76,7 @@ export async function profit(from: Date, to: Date) {
       addProduct(l.productId ?? `S:${l.serviceId ?? l.name}`, l.product?.name ?? l.name ?? "Hizmet", q, n(l.unitPrice) * q - n(l.discount), c);
     }
     const bonus = n(saleEarn.find((e) => e.saleId === s.id)?._sum.amount);
-    rows.push({ id: s.id, kind: "SALE", no: s.saleNo, at: s.createdAt, customer: s.customer?.name ?? "Perakende", group: s.customer ? (s.customer.isCompany ? "Kurumsal" : "Bireysel") : "Perakende", service: "Mağaza satışı", revenue: n(s.total), cost: r2(cost), earning: 0, bonus: r2(bonus), net: r2(n(s.total) - cost - bonus) });
+    rows.push({ id: s.id, kind: "SALE", no: s.saleNo, at: s.createdAt, customer: s.customer?.name ?? "Perakende", group: s.customer ? "Müşteri" : "Perakende", service: "Mağaza satışı", revenue: n(s.total), cost: r2(cost), earning: 0, bonus: r2(bonus), net: r2(n(s.total) - cost - bonus) });
   }
   rows.sort((a, b) => a.at.getTime() - b.at.getTime());
   const tot = (k: "revenue" | "cost" | "earning" | "bonus" | "net") => r2(rows.reduce((s, r) => s + r[k], 0));

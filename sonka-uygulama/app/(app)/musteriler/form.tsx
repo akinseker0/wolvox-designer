@@ -52,8 +52,7 @@ export async function CustomerForm({ action, c, back, phone, draft: d, offline }
           <F label="Telefon"><input name="phone" placeholder="05xxxxxxxxx" defaultValue={v("phone", c?.phone ? "0" + c.phone : phone ? "0" + phone.replace(/^0/, "") : "")} /></F>
           <F label="İkinci telefon"><input name="phone2" placeholder="05xxxxxxxxx" defaultValue={v("phone2", c?.phone2 ? "0" + c.phone2 : "")} /></F>
           <F label="E-posta"><input name="email" type="email" defaultValue={v("email", c?.email ?? "")} /></F>
-          <F label="Firma unvanı (kurumsal ise)"><input name="companyTitle" defaultValue={v("companyTitle", c?.companyTitle ?? "")} /></F>
-          <label className="chk"><input type="checkbox" name="isCompany" defaultChecked={ck("isCompany", c?.isCompany ?? false)} /> Kurumsal müşteri</label>
+          <F label="Firma unvanı"><input name="companyTitle" defaultValue={v("companyTitle", c?.companyTitle ?? "")} /></F>
           <label className="chk"><input type="checkbox" name="allowDuplicate" /> Aynı telefonla kaydet</label>
           <div className="wide"><DuplicateWarning exceptId={c?.id} /></div>
         </div>

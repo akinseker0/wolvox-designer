@@ -109,7 +109,7 @@ export default async function MusteriKarti({ params, searchParams }: { params: P
           <div className="kv">
             <div>Müşteri No</div><div>{c.customerNo ?? "—"}</div>
             <div>Ad Soyad</div><div>{c.name}</div>
-            <div>Müşteri tipi</div><div>{c.isCompany ? `Kurumsal${c.companyTitle ? " · " + c.companyTitle : ""}` : "Bireysel"}</div>
+            {c.companyTitle ? <><div>Firma unvanı</div><div>{c.companyTitle}</div></> : null}
             <div>GSM</div><div>{c.phone ? <a href={`tel:0${c.phone}`}>{showPhone(c.phone)}</a> : "—"}</div>
             <div>Telefon 2</div><div>{showPhone(c.phone2)}</div>
             <div>E-posta</div><div>{c.email ?? "—"}</div>

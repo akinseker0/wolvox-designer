@@ -48,10 +48,12 @@ export default async function Kar({ searchParams }: { searchParams: Promise<{ ba
         </div>
         <p className="small muted">Garanti kapsamındaki parçaların maliyeti (müşteriye 0): {tl(p.warrantyCost)} · Dış servis gideri: {tl(p.externalCost)}. İkisi de maliyete dahil.</p>
       </Card>
-      <div className="grid g2">
-        <Card title="Müşteri grubuna göre"><GroupTable rows={p.byGroup} /></Card>
-        <Card title="Hizmete göre"><GroupTable rows={p.byService} /></Card>
-      </div>
+      {FEATURES.partner ? (
+        <div className="grid g2">
+          <Card title="Müşteri grubuna göre"><GroupTable rows={p.byGroup} /></Card>
+          <Card title="Hizmete göre"><GroupTable rows={p.byService} /></Card>
+        </div>
+      ) : <Card title="Hizmete göre"><GroupTable rows={p.byService} /></Card>}
       <Card title="Satılan / kullanılan ürünler">
         {p.products.length === 0 ? <Empty>Ürün yok.</Empty> : (
           <Table head={["Ürün", <span key="1" className="r">Miktar</span>, <span key="2" className="r">Satış</span>, <span key="3" className="r">Alış maliyeti</span>, <span key="4" className="r">Kâr</span>]}>

@@ -22,16 +22,18 @@ import { resolveGroup, cleanCode, loadGroupOptions } from "@/lib/customerGroups"
 function customerFields(fd: FormData) {
   // Partner modülü kapalıyken alan gelmeyebilir: kendi müşterimiz
   const group = str(fd, "partnerId") || (FEATURES.partner ? "" : "SELF");
-  const isCompany = bool(fd, "isCompany");
+  // Kurumsal / bireysel seçimi kalktı (müşteri isteği, 2026-12-24): alan, unvandan ya da 10 haneli vergi numarasından türetilir
+  const companyTitle = optStr(fd, "companyTitle");
+  const taxNumber = optStr(fd, "taxNumber");
   return {
     name: str(fd, "name"),
     partnerId: group && group !== "SELF" ? group : null,
     phone: normPhone(optStr(fd, "phone")),
     phone2: normPhone(optStr(fd, "phone2")),
     email: optStr(fd, "email"),
-    isCompany,
-    companyTitle: isCompany ? optStr(fd, "companyTitle") : null,
-    taxNumber: optStr(fd, "taxNumber"),
+    isCompany: !!companyTitle || (taxNumber ?? "").replace(/\D/g, "").length === 10,
+    companyTitle,
+    taxNumber,
     taxOffice: optStr(fd, "taxOffice"),
     nationalId: optStr(fd, "nationalId"),
     notesText: optStr(fd, "notes"),
