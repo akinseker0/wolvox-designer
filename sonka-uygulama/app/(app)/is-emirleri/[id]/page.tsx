@@ -4,6 +4,7 @@ import { UrunBulSelect } from "@/components/finder";
 import { RefundForm, refundLeft } from "@/components/refund-form";
 import { notFound } from "next/navigation";
 import { requireUser, can } from "@/lib/auth";
+import { payBanks } from "@/lib/bank";
 import { db } from "@/lib/db";
 import { issuedInvoiceFor } from "@/lib/invoice";
 import { d, dt, isoDate, n, qty, showPhone, tl } from "@/lib/format";
@@ -32,6 +33,7 @@ import { DocWhatsApp } from "@/components/doc-whatsapp";
 import { docShareToken, SEND_STATUS } from "@/lib/docSend";
 import { appBaseUrl } from "@/lib/pay/core";
 import { activeServiceXslt } from "@/lib/serviceDocData";
+import { BankPick } from "@/components/bank-pick";
 import { jsonHas } from "@/lib/jsonList";
 
 type Addr = { city?: string | null; district?: string | null; lat?: number | null; lng?: number | null } & Record<string, unknown>;
@@ -53,15 +55,14 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
   });
   if (!wo || !canSee(u, wo)) notFound();
   const canDial = can(u, "pbx.clickToCall") && (await db.pbxSetting.count({ where: { isActive: true } })) > 0;
-  const [company, target, others, services, products, techs, sel, posDevices, banks, uploaderNames, maxPhotos, sendLogs, base, xsltForm] = await Promise.all([
+  const [company, target, others, services, products, techs, sel, banks, uploaderNames, maxPhotos, sendLogs, base, xsltForm] = await Promise.all([
     getSetting<string>("companyName", "Firma"),
     wo.targetAddressId ? db.customerAddress.findUnique({ where: { id: wo.targetAddressId } }) : null,
     db.workOrder.findMany({ where: { customerId: wo.customerId, id: { not: wo.id } }, orderBy: { createdAt: "desc" }, take: 10, include: { service: true } }),
     db.service.findMany({ where: { active: true }, orderBy: { name: "asc" } }),
     db.product.findMany({ where: { deletedAt: null }, orderBy: { name: "asc" }, select: { id: true, name: true, salePrice: true, code: true, trackMode: true }, take: 5000 }),
     technicians(), sellers([wo.sellerId, ...wo.earnings.filter((e) => e.type === "SATICI_PRIMI").map((e) => e.userId)]),
-    db.posDevice.findMany({ orderBy: { name: "asc" } }),
-    db.bankAccount.findMany({ where: { kind: { not: "KREDI_KARTI" } }, orderBy: { name: "asc" } }),
+    payBanks(),
     db.user.findMany({ where: { id: { in: [...new Set(wo.photos.map((p) => p.uploadedById))] } }, select: { id: true, name: true } }),
     getSetting<number>("woMaxPhotos", 4),
     db.docSendLog.findMany({ where: { refType: "WorkOrder", refId: wo.id }, orderBy: { createdAt: "desc" }, take: 10 }),
@@ -324,8 +325,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
                 <span className="small muted wide">Kart ve havale partner kasasına yazılır; nakit kasanıza düşer ve partnere borç olarak görünür.</span>
               ) : (
                 <>
-                  <label className="f">POS cihazı (kartta)<select name="posDeviceId" defaultValue=""><option value="">—</option>{posDevices.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label><InstallmentSelect />
-                  <label className="f">Banka (havalede)<select name="bankId" defaultValue=""><option value="">—</option>{banks.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
+                  <BankPick banks={banks} canAdd={can(u, "settings.bankPos")} /><InstallmentSelect />
                 </>
               )}
               <label className="f wide">Açıklama (slip / dekont)<input name="note" /></label>

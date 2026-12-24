@@ -91,7 +91,7 @@ const CHILDREN: Record<string, MenuChild[]> = {
   settings: [
     { label: "Genel", href: "/ayarlar/genel", perms: ["settings.general", "users.manage"], tabOnly: T }, { label: "Şubeler", href: "/ayarlar/subeler", perms: ["settings.general"], tabOnly: T }, { label: "Fatura tanımları", href: "/ayarlar/fatura-tanimlari", perms: ["settings.general"], tabOnly: T },
     { label: "Fatura tasarımı", href: "/ayarlar/fatura-tasarimi", perms: ["settings.general"], tabOnly: T }, { label: "Personel girişleri", href: "/ayarlar/kullanicilar", perms: ["users.manage"], tabOnly: T },
-    { label: "Menü düzeni", href: "/ayarlar/menu", perms: ["roles.manage"], tabOnly: T }, { label: "Banka ve POS", href: "/ayarlar/odeme", perms: ["settings.bankPos"], tabOnly: T }, { label: "Entegrasyonlar", href: "/ayarlar/entegrasyonlar", perms: ["settings.integrations"], tabOnly: T },
+    { label: "Menü düzeni", href: "/ayarlar/menu", perms: ["roles.manage"], tabOnly: T }, { label: "Banka hesapları", href: "/ayarlar/odeme", perms: ["settings.bankPos"], tabOnly: T }, { label: "Entegrasyonlar", href: "/ayarlar/entegrasyonlar", perms: ["settings.integrations"], tabOnly: T },
     { label: "İşlem geçmişi", href: "/ayarlar/islem-gecmisi", perms: ["audit.view"], tabOnly: T }, { label: "Veritabanı ve yedek", href: "/ayarlar/yedekleme", perms: ["backup.create", "backup.restore"], tabOnly: T },
     { label: "Profil", href: "/ayarlar/profil", tabOnly: T },
   ],

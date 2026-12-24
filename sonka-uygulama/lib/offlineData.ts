@@ -1,4 +1,5 @@
 import "server-only";
+import { payBanks } from "./bank";
 // İnternetsiz çalışma için telefona kaydedilen okuma verisi. Yalnız kullanıcının rolüyle internetliyken de
 // görebildiği kayıtlar gelir; çıkışta telefondan silinir (components/offline-sync.tsx).
 import { db } from "./db";
@@ -91,7 +92,7 @@ export async function offlineSnapshot(me: CurrentUser) {
 
   const wh = allow.sale ? await saleWarehouse(me.id) : null;
   const van = null as { id: string; name: string } | null; // kişiye ait (araç) depo yok
-  const [customers, products, services, saleLevels, levels, warehouses, poses, banks, sources, techs, collect, jobs, tasks, vanLevels, maxPhotos] = await Promise.all([
+  const [customers, products, services, saleLevels, levels, warehouses, banks, sources, techs, collect, jobs, tasks, vanLevels, maxPhotos] = await Promise.all([
     wantCustomers
       ? db.customer.findMany({
           where: custWhere, take: MAX_CUSTOMERS, orderBy: { name: "asc" },
@@ -109,8 +110,8 @@ export async function offlineSnapshot(me: CurrentUser) {
     wh ? db.stockLevel.groupBy({ by: ["productId"], _sum: { quantity: true }, where: { warehouseId: wh.id } }) : Promise.resolve([]),
     allow.stock || see.allStock ? db.stockLevel.groupBy({ by: ["productId", "warehouseId"], _sum: { quantity: true }, where: { owner: "FIRMA" } }) : Promise.resolve([]),
     allow.stock || see.allStock ? db.warehouse.findMany({ where: { isActive: true, type: { not: "PROJE" } }, select: { id: true, name: true }, orderBy: { name: "asc" } }) : Promise.resolve([]),
-    allow.sale || allow.cariTahsilat || allow.woCollect ? db.posDevice.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }) : Promise.resolve([]),
-    allow.sale || allow.woCollect ? db.bankAccount.findMany({ where: { kind: { not: "KREDI_KARTI" }, currency: "TRY" }, select: { id: true, name: true }, orderBy: [{ isDefault: "desc" }, { name: "asc" }] }) : Promise.resolve([]),
+    // [MÜŞTERİ 2026-12-24] kartla ve havaleyle ödemede banka hesabı seçilir (ayrı POS tanımı yok)
+    allow.sale || allow.cariTahsilat || allow.woCollect ? payBanks() : Promise.resolve([]),
     allow.cariTahsilat ? payoutSources() : Promise.resolve([]),
     allow.assign ? technicians() : Promise.resolve([]),
     // Tahsilata gönderilmiş kapalı işler ("Tahsilat bekleyenler")
@@ -153,9 +154,8 @@ export async function offlineSnapshot(me: CurrentUser) {
     saleWarehouse: wh,
     levels: levels.map((l) => ({ p: l.productId, w: l.warehouseId, q: n(l._sum.quantity) })),
     warehouses,
-    poses,
     banks,
-    sources: [...sources.map((s) => ({ id: s.id, label: s.label })), ...(allow.cariTahsilat ? poses.map((p) => ({ id: `pos:${p.id}`, label: `${p.name} · kart` })) : [])],
+    sources: [...sources.map((s) => ({ id: s.id, label: s.label })), ...(allow.cariTahsilat ? banks.map((b) => ({ id: `kart:${b.id}`, label: `${b.name} · kart` })) : [])],
     technicians: techs,
     collect: collect
       .map((w) => ({ id: w.id, orderNo: w.orderNo, customer: w.customer.name, phone: w.customer.phone, rem: Math.round((n(w.totalAmount) - w.payments.reduce((a, p) => a + n(p.amount), 0)) * 100) / 100 }))

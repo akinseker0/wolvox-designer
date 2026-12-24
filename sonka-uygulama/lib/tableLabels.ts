@@ -6,7 +6,7 @@ const L: Record<string, string> = {
   DeviceComponent: "Cihaz parçaları", CustomerNote: "Müşteri notları", Category: "Kategoriler", Brand: "Markalar", Unit: "Birimler", Product: "Ürünler", Service: "Hizmetler",
   ExchangeRate: "Dolar kuru", WorkOrder: "Servisler", WorkOrderExternal: "Dış servis", WorkOrderItem: "Servis kalemleri", WorkOrderPhoto: "Servis fotoğrafları",
   WorkOrderEvent: "Servis olayları", Cashbox: "Kasalar", BankAccount: "Banka hesapları / kartlar", CardTransaction: "Kart hareketleri", BankLoan: "Krediler",
-  BankLoanInstallment: "Kredi taksitleri", CostCenter: "Masraf merkezleri", PosDevice: "POS cihazları", PosRate: "POS oranları", CashMovement: "Kasa / banka hareketleri",
+  BankLoanInstallment: "Kredi taksitleri", CostCenter: "Masraf merkezleri", PosDevice: "Kartla ödeme (banka POS) bilgisi", PosRate: "Kart taksit oranları", CashMovement: "Kasa / banka hareketleri",
   CashPeriod: "Kasa dönemleri", Payment: "Tahsilatlar", PaymentLink: "Ödeme bağlantıları", PaymentAttempt: "Ödeme denemeleri", Earning: "Hakedişler", EarningLine: "Hakediş satırları",
   LedgerItem: "Gelir / gider", LedgerCategory: "Gelir / gider türleri", LedgerBudget: "Bütçe", LedgerAllocation: "Gelir / gider dağıtımı", Partner: "Partner firmalar",
   PartnerSettlement: "Partner ödeşmeleri", Warehouse: "Depolar", StockLevel: "Stok bakiyeleri", StockMovement: "Stok hareketleri", PartnerLoan: "Partner ödünç",

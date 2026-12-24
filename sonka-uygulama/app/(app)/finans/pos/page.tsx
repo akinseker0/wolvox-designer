@@ -19,27 +19,26 @@ export default async function PosRaporu({ searchParams }: { searchParams: Promis
   const qs = periodQs({ ...sp, donem: sp.donem ?? "ay" });
   const path = "/finans/pos";
   const back = `${path}?${[qs, posId ? `pos=${posId}` : ""].filter(Boolean).join("&")}`;
-  const name = (id: string) => devices.find((x) => x.id === id)?.name ?? "—";
+  const name = (id: string) => devices.find((x) => x.id === id)?.label ?? "—";
   return (
     <>
-      <PageHead title="POS raporu" sub="Kartla alınan tahsilatlar POS'un bankasına brüt yazılır. Komisyon ve valör Ayarlar → Banka ve POS'taki oranlardan hesaplanır; komisyon bankaya buradan gider olarak işlenir.">
+      <PageHead title="POS raporu" sub="Kartla alınan tahsilatlar seçilen banka hesabına brüt yazılır. Komisyon ve valör Ayarlar → Banka hesapları'nda hesabın kartındaki oranlardan hesaplanır; komisyon bankaya buradan gider olarak işlenir.">
         <a className="btn" href={`${path}/disa-aktar?${[qs, posId ? `pos=${posId}` : ""].filter(Boolean).join("&")}`}>Excel</a>
       </PageHead>
       <SubTabs items={finTabs(u)} groups={FIN_TAB_GROUPS} active="/finans/pos" />
       <PeriodNav path={path} p={p} extra={posId ? `pos=${posId}` : ""} />
       <div className="pills" style={{ marginBottom: 10 }}>
-        <Link className={!posId ? "on" : ""} href={`${path}?${qs}`}>Tüm POS</Link>
-        {devices.map((x) => <Link key={x.id} className={posId === x.id ? "on" : ""} href={`${path}?${[qs, `pos=${x.id}`].join("&")}`}>{x.name}</Link>)}
+        <Link className={!posId ? "on" : ""} href={`${path}?${qs}`}>Tüm bankalar</Link>
+        {devices.map((x) => <Link key={x.id} className={posId === x.id ? "on" : ""} href={`${path}?${[qs, `pos=${x.id}`].join("&")}`}>{x.label}</Link>)}
       </div>
       <Card title={`Özet · ${p.label}`}>
-        {per.length === 0 ? <Empty>POS cihazı yok.</Empty> : (
-          <Table head={["POS", "Banka", "Çekim", <span key="b" className="r">Brüt</span>, <span key="k" className="r">Komisyon</span>, <span key="n" className="r">Net</span>, <span key="bl" className="r">Blokede</span>, <span key="i" className="r">Bankaya işlenen komisyon</span>, ""]}>
+        {per.length === 0 ? <Empty>Kartla ödeme alınan banka hesabı yok.</Empty> : (
+          <Table head={["Banka hesabı", "Çekim", <span key="b" className="r">Brüt</span>, <span key="k" className="r">Komisyon</span>, <span key="n" className="r">Net</span>, <span key="bl" className="r">Blokede</span>, <span key="i" className="r">Bankaya işlenen komisyon</span>, ""]}>
             {per.map((x) => {
               const left = Math.round((x.commission - x.booked) * 100) / 100;
               return (
                 <tr key={x.d.id}>
-                  <td><Link href={`/ayarlar/odeme/pos/${x.d.id}`}>{x.d.name}</Link>{x.d.commissionRate == null ? <span className="small muted"> · oran tanımsız</span> : null}</td>
-                  <td><Link href={`/finans/kasalar/banka/${x.d.bankAccount.id}`}>{x.d.bankAccount.name}</Link></td>
+                  <td><Link href={`/finans/kasalar/banka/${x.d.bankAccount.id}`}>{x.d.label}</Link>{x.d.commissionRate == null ? <> <Link className="small muted" href={`/ayarlar/odeme/banka/${x.d.bankAccount.id}`}>· komisyon girilmemiş</Link></> : null}</td>
                   <td>{x.count}</td>
                   <td className="r">{tl(x.amount)}</td>
                   <td className="r">{tl(x.commission)}</td>
@@ -61,7 +60,7 @@ export default async function PosRaporu({ searchParams }: { searchParams: Promis
       </Card>
       <Card title="Çekimler">
         {rows.length === 0 ? <Empty>Bu dönemde kart çekimi yok.</Empty> : (
-          <Table head={["Tarih", "POS", "Kaynak", "Taksit", <span key="b" className="r">Tutar</span>, "Oran", <span key="k" className="r">Komisyon</span>, <span key="n" className="r">Net</span>, "Valör"]} foot={`${rows.length} çekim`}>
+          <Table head={["Tarih", "Banka", "Kaynak", "Taksit", <span key="b" className="r">Tutar</span>, "Oran", <span key="k" className="r">Komisyon</span>, <span key="n" className="r">Net</span>, "Valör"]} foot={`${rows.length} çekim`}>
             {rows.map((r) => (
               <tr key={r.id}>
                 <td>{d(r.date)}</td>

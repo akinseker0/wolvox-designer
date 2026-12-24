@@ -1,8 +1,6 @@
-import { requirePerm } from "@/lib/auth";
-import { PageHead } from "@/components/ui";
-import { PosForm } from "../../forms";
+import { redirect } from "next/navigation";
 
-export default async function YeniPos() {
-  await requirePerm("settings.bankPos");
-  return (<><PageHead title="Yeni POS" /><PosForm /></>);
+// [MÜŞTERİ 2026-12-24] Ayrı POS tanımı kalktı: kartla ödeme bilgisi banka hesabının kartında.
+export default function YeniPos() {
+  redirect("/ayarlar/odeme");
 }

@@ -26,10 +26,10 @@ function parse<T>(raw: string, what: string): T[] {
   throw new UserError(`${what} okunamadı`);
 }
 
-/** Ödemeyi yazar: Payment + kasa/banka hareketi. Nakit merkez kasaya, kart POS'un bankasına, havale seçilen bankaya. */
+/** Ödemeyi yazar: Payment + kasa/banka hareketi. Nakit merkez kasaya, kart ve havale seçilen banka hesabına. */
 async function writePayment(tx: Parameters<Parameters<typeof db.$transaction>[0]>[0], saleId: string, saleNo: number, p: InPay, userId: string, note?: string | null) {
   const target = p.method === "CASH" ? { cashboxId: await centerCashboxId(tx) } : await paymentTarget(tx, p.method, { userId, isTechnician: false, posDeviceId: p.posDeviceId, bankId: p.bankId });
-  await tx.payment.create({ data: { saleId, amount: p.amount, method: p.method, cashboxId: target.cashboxId ?? null, posDeviceId: p.method === "CARD" ? p.posDeviceId ?? null : null, installments: p.method === "CARD" ? installmentsOf(String(p.installments ?? 1)) : 1, bankAccountId: target.bankAccountId ?? null, note: note ?? null, createdById: userId, createdAt: actionAt() } });
+  await tx.payment.create({ data: { saleId, amount: p.amount, method: p.method, cashboxId: target.cashboxId ?? null, posDeviceId: p.method === "CARD" ? target.posDeviceId ?? null : null, installments: p.method === "CARD" ? installmentsOf(String(p.installments ?? 1)) : 1, bankAccountId: target.bankAccountId ?? null, note: note ?? null, createdById: userId, createdAt: actionAt() } });
   await cashMove(tx, { ...target, amount: p.amount, method: p.method, kind: "TAHSILAT", refType: "Sale", refId: saleId, note: `Satış #${saleNo}`, userId });
   await syncCari(tx, "Sale", saleId);
 }
@@ -38,7 +38,7 @@ function checkPays(pays: InPay[]) {
   for (const p of pays) {
     if (!["CASH", "CARD", "TRANSFER"].includes(p.method)) throw new UserError("Ödeme şekli geçersiz");
     if (!(p.amount > 0)) throw new UserError("Ödeme tutarı sıfırdan büyük olmalı");
-    if (p.method === "CARD" && !p.posDeviceId) throw new UserError("Kart ödemesi için POS cihazı seçin");
+    if (p.method === "CARD" && !p.posDeviceId && !p.bankId) throw new UserError("Kartla ödeme için banka hesabı seçin");
     if (p.method === "TRANSFER" && !p.bankId) throw new UserError("Havale için banka hesabı seçin");
   }
 }

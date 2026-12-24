@@ -676,7 +676,7 @@ export async function collectReceivable(fd: FormData) {
     await db.$transaction(async (tx) => {
       const { collectedByPartner, ...target } = await paymentTarget(tx, method, { userId: me.id, isTechnician: isTech, posDeviceId: optStr(fd, "posDeviceId"), bankId: optStr(fd, "bankId"), partnerId: wo.partnerId });
       const note = optStr(fd, "note") ?? `${wo.orderNo} tahsilat`;
-      await tx.payment.create({ data: { workOrderId: id, amount, method, cashboxId: target.cashboxId, bankAccountId: target.bankAccountId, posDeviceId: collectedByPartner ? null : optStr(fd, "posDeviceId"), installments: method === "CARD" && !collectedByPartner ? installmentsOf(fd.get("installments")) : 1, collectedByPartner: !!collectedByPartner, note, createdById: me.id, createdAt: actionAt() } });
+      await tx.payment.create({ data: { workOrderId: id, amount, method, cashboxId: target.cashboxId, bankAccountId: target.bankAccountId, posDeviceId: collectedByPartner ? null : target.posDeviceId ?? null, installments: method === "CARD" && !collectedByPartner ? installmentsOf(fd.get("installments")) : 1, collectedByPartner: !!collectedByPartner, note, createdById: me.id, createdAt: actionAt() } });
       await cashMove(tx, { ...target, amount, method, kind: "TAHSILAT", refType: "WorkOrder", refId: id, note: `#${wo.orderNo} · ${note}${collectedByPartner ? " · partner kasasına" : ""}`, userId: me.id });
       await woEvent(tx, id, me.id, EVENT.PAYMENT, `${tl(amount)} · ${{ CASH: "Nakit", CARD: "Kredi kartı", TRANSFER: "Havale / EFT", OTHER: "Diğer" }[method as "CASH"]}`, { amount });
       if (wo.collectorId && amount >= rem - 0.009) await tx.workOrder.update({ where: { id }, data: { collectorId: null } });

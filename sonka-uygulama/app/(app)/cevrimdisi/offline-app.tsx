@@ -669,7 +669,7 @@ function SaleForm({ snap, customers, init, save }: { snap: Snapshot; customers: 
   const pv = (m: string) => initPays.find((p) => p.method === m);
   const [cash, setCash] = useState(pv("CASH") ? String(pv("CASH")!.amount) : "");
   const [card, setCard] = useState(pv("CARD") ? String(pv("CARD")!.amount) : "");
-  const [pos, setPos] = useState(pv("CARD")?.posDeviceId ?? snap.poses[0]?.id ?? "");
+  const [cardBank, setCardBank] = useState(pv("CARD")?.bankId ?? snap.banks[0]?.id ?? "");
   const [inst, setInst] = useState(String(pv("CARD")?.installments ?? 1));
   const [tr, setTr] = useState(pv("TRANSFER") ? String(pv("TRANSFER")!.amount) : "");
   const [bank, setBank] = useState(pv("TRANSFER")?.bankId ?? snap.banks[0]?.id ?? "");
@@ -706,11 +706,11 @@ function SaleForm({ snap, customers, init, save }: { snap: Snapshot; customers: 
     }
     if (paid - total > 0.009) return setErr(`Alınan (${tl(paid)}) toplamdan (${tl(total)}) fazla olamaz`);
     if (!customerId && total - paid > 0.009) return setErr("Müşteri seçilmeden borç bırakılamaz; tamamını tahsil edin ya da müşteri seçin");
-    if (num(card) > 0 && !pos) return setErr("Kart ödemesi için POS cihazı seçin");
+    if (num(card) > 0 && !cardBank) return setErr("Kartla ödeme için banka hesabı seçin");
     if (num(tr) > 0 && !bank) return setErr("Havale için banka hesabı seçin");
     const pays = [
       num(cash) > 0 ? { method: "CASH", amount: r2(num(cash)) } : null,
-      num(card) > 0 ? { method: "CARD", amount: r2(num(card)), posDeviceId: pos, installments: Number(inst) || 1 } : null,
+      num(card) > 0 ? { method: "CARD", amount: r2(num(card)), bankId: cardBank, installments: Number(inst) || 1 } : null,
       num(tr) > 0 ? { method: "TRANSFER", amount: r2(num(tr)), bankId: bank } : null,
     ].filter(Boolean);
     const out = lines.map((l) => ({ ...(l.kind === "P" ? { productId: l.id } : { serviceId: l.id }), quantity: num(l.qty), unitPrice: r2(num(l.price)), discount: r2(num(l.disc)), serials: l.serials }));
@@ -744,9 +744,9 @@ function SaleForm({ snap, customers, init, save }: { snap: Snapshot; customers: 
         <div style={{ marginTop: 6 }}>Toplam: <b>{tl(total)}</b> · Alınan: <b>{tl(paid)}</b>{total - paid > 0.009 ? <> · Kalan borç: <b>{tl(r2(total - paid))}</b></> : null}</div>
       </div>
       <label className="f">Nakit<input value={cash} inputMode="decimal" onChange={(e) => setCash(e.target.value)} /></label>
-      {snap.poses.length ? <>
+      {snap.banks.length ? <>
         <label className="f">Kredi kartı<input value={card} inputMode="decimal" onChange={(e) => setCard(e.target.value)} /></label>
-        <label className="f">POS<select value={pos} onChange={(e) => setPos(e.target.value)}>{snap.poses.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+        <label className="f">Banka (kart)<select value={cardBank} onChange={(e) => setCardBank(e.target.value)}>{snap.banks.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
         <label className="f">Taksit<select value={inst} onChange={(e) => setInst(e.target.value)}>{[1, 2, 3, 4, 5, 6, 9, 12].map((x) => <option key={x} value={x}>{x === 1 ? "Peşin" : `${x} taksit`}</option>)}</select></label>
       </> : null}
       {snap.banks.length ? <>
@@ -796,13 +796,13 @@ function CariCollect({ snap, customers, init, save }: { snap: Snapshot; customer
       const amount = r2(num(String(f.get("amount"))));
       if (!customerId) return setErr("Müşteri seçin");
       if (!(amount > 0)) return setErr("Tutar sıfırdan büyük olmalı");
-      if (!source) return setErr("Kasa, banka ya da POS seçin");
+      if (!source) return setErr("Kasa ya da banka seçin");
       await save("cariTahsilat", `${custName(customers, customerId)} · ${tl(amount)}`, { customerId, amount: String(amount), source, installments: String(f.get("installments") ?? "1"), date: init?.date ?? today(), note: String(f.get("note") ?? "") });
       form.reset(); setCustomerId("");
     }}>
       <CustPick customers={customers} value={customerId} onChange={setCustomerId} />
       <label className="f">Tutar (₺)<input name="amount" inputMode="decimal" defaultValue={init?.amount} required /></label>
-      <label className="f">Kasa / banka / POS<select value={source} onChange={(e) => setSource(e.target.value)}>{snap.sources.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}</select></label>
+      <label className="f">Kasa / banka<select value={source} onChange={(e) => setSource(e.target.value)}>{snap.sources.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}</select></label>
       {source.startsWith("pos:") ? <label className="f">Taksit<select name="installments" defaultValue={init?.installments ?? "1"}>{[1, 2, 3, 4, 5, 6, 9, 12].map((x) => <option key={x} value={x}>{x === 1 ? "Peşin" : `${x} taksit`}</option>)}</select></label> : null}
       <label className="f wide">Açıklama<input name="note" defaultValue={init?.note} /></label>
       <p className="small muted wide">Tahsilat, yapıldığı günün tarihiyle müşterinin cari hesabına ve seçilen kasaya yazılır.</p>
@@ -829,8 +829,7 @@ function WoCollect({ w, snap, init, save }: { w: Snapshot["collect"][number]; sn
       <div className="wide"><b>#{w.orderNo}</b> · {w.customer} · kalan <b>{tl(w.rem)}</b> <span className="small muted">(son güncellemedeki tutar)</span></div>
       <label className="f">Alınan tutar<input name="amount" inputMode="decimal" defaultValue={init?.amount ?? w.rem} /></label>
       <label className="f">Ödeme<select value={method} onChange={(e) => setMethod(e.target.value)}><option value="CASH">Nakit</option><option value="CARD">Kredi kartı</option><option value="TRANSFER">Havale / EFT</option><option value="OTHER">Diğer (açıklamaya yazın)</option></select></label>
-      {method === "CARD" ? <label className="f">POS<select name="posDeviceId" defaultValue={init?.posDeviceId}><option value="">—</option>{snap.poses.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label> : null}
-      {method === "TRANSFER" ? <label className="f">Banka<select name="bankId" defaultValue={init?.bankId}><option value="">—</option>{snap.banks.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label> : null}
+      {method === "CARD" || method === "TRANSFER" ? <label className="f">Banka hesabı<select name="bankId" defaultValue={init?.bankId || snap.banks[0]?.id}>{snap.banks.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label> : null}
       <label className="f wide">Açıklama<input name="note" defaultValue={init?.note} /></label>
       <Err />
       <div className="wide"><button className="primary">Tahsilatı kaydet</button></div>

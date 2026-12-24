@@ -33,7 +33,7 @@ export default async function KrediKartlari({ searchParams }: { searchParams: Pr
       </PageHead>
       <SubTabs items={finTabs(u)} groups={FIN_TAB_GROUPS} active="/finans/kredi-kartlari" />
       {cards.length === 0 ? (
-        <Card><Empty>Kredi kartı tanımlı değil. Ayarlar → Banka ve POS bölümünde yeni banka hesabı açıp türünü “Kredi kartı” seçin; kesim ve son ödeme gününü yazın.</Empty></Card>
+        <Card><Empty>Kredi kartı tanımlı değil. Ayarlar → Banka hesapları bölümünde yeni banka hesabı açıp türünü “Kredi kartı” seçin; kesim ve son ödeme gününü yazın.</Empty></Card>
       ) : (
         <>
           <div className="grid g3" style={{ marginBottom: 14 }}>

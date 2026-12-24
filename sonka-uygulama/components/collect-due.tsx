@@ -4,6 +4,8 @@ import { db } from "@/lib/db";
 import { n, showPhone, tl } from "@/lib/format";
 import { Card } from "@/components/ui";
 import { Submit } from "@/components/client";
+import { BankPick } from "@/components/bank-pick";
+import { payBanks } from "@/lib/bank";
 import { collectReceivable } from "@/app/actions/workorders";
 
 /** Alacaklardan tahsilata gönderilen kapalı işler (teknisyenin ana sayfasında). İnternetsizken: Tahsilat ekranı. */
@@ -15,7 +17,7 @@ export async function CollectDueCard({ userId }: { userId: string }) {
   });
   const rows = due.map((w) => ({ ...w, rem: Math.round((n(w.totalAmount) - w.payments.reduce((a, p) => a + n(p.amount), 0)) * 100) / 100 })).filter((w) => w.rem > 0.009);
   if (!rows.length) return null;
-  const [poses, banks] = await Promise.all([db.posDevice.findMany({ orderBy: { name: "asc" } }), db.bankAccount.findMany({ where: { kind: { not: "KREDI_KARTI" } }, orderBy: { name: "asc" } })]);
+  const banks = await payBanks();
   return (
     <Card title={`Tahsilat bekleyenler (${rows.length})`}>
       {rows.map((w) => (
@@ -24,8 +26,7 @@ export async function CollectDueCard({ userId }: { userId: string }) {
           <div className="wide"><Link href={`/is-emirleri/${w.id}`}><b>#{w.orderNo}</b></Link> · {w.customer.name}{w.customer.phone ? <> · <a href={`tel:0${w.customer.phone}`}>{showPhone(w.customer.phone)}</a></> : null} · kalan <b>{tl(w.rem)}</b></div>
           <label className="f">Alınan tutar<input name="amount" type="number" step="0.01" min="0.01" max={w.rem} defaultValue={w.rem} required /></label>
           <label className="f">Ödeme<select name="paymentMethod" defaultValue="CASH"><option value="CASH">Nakit</option><option value="CARD">Kredi kartı</option><option value="TRANSFER">Havale / EFT</option><option value="OTHER">Diğer (açıklamaya yazın)</option></select></label>
-          <label className="f">POS cihazı (kartta)<select name="posDeviceId" defaultValue=""><option value="">—</option>{poses.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label><InstallmentSelect />
-          <label className="f">Banka (havalede)<select name="bankId" defaultValue=""><option value="">—</option>{banks.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
+          <BankPick banks={banks} canAdd={false} /><InstallmentSelect />
           <label className="f wide">Açıklama<input name="note" /></label>
           <div className="wide"><Submit className="primary">Tahsilatı kaydet</Submit></div>
         </form>

@@ -26,7 +26,7 @@ export default async function GenelAyarlar() {
     db.setting.findUnique({ where: { key: "companyLogoKey" } }),
     can(u, "users.manage") ? db.user.findMany({ where: { isActive: true }, include: { role: true }, orderBy: { name: "asc" } }) : Promise.resolve([]),
     db.integrationSetting.count({ where: { key: { in: SMS_KEYS }, enabled: true } }),
-    db.bankAccount.findMany({ orderBy: [{ isDefault: "desc" }, { name: "asc" }], include: { _count: { select: { posDevices: true } } } }),
+    db.bankAccount.findMany({ orderBy: [{ isDefault: "desc" }, { name: "asc" }], include: { posDevices: { orderBy: { id: "asc" }, select: { commissionRate: true, valorDays: true } } } }),
     negBlocked(),
   ]);
   const v = (k: string) => (s[k] as string | number | undefined) ?? "";

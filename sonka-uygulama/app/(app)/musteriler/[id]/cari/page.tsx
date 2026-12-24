@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { payBanks } from "@/lib/bank";
 import { notFound } from "next/navigation";
 import { requirePerm, can } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -38,7 +39,7 @@ export default async function CariEkstre({ params, searchParams }: { params: Pro
     appBaseUrl(),
     companyInfo(),
     statementToken(id),
-    manage ? db.posDevice.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }) : Promise.resolve([]),
+    manage ? payBanks() : Promise.resolve([]),
     manage ? db.invoice.findMany({ where: { customerId: id, cancelledAt: null, status: { not: "CANCELLED" } }, orderBy: { createdAt: "desc" }, take: 50, select: { id: true, invoiceNo: true, docNo: true, direction: true, createdAt: true, issuedAt: true } }) : Promise.resolve([]),
   ]);
   // POS ile alınan cari tahsilatlar: satırın yanında iade formu (iadeler aynı tahsilata bağlanır)
@@ -118,7 +119,7 @@ export default async function CariEkstre({ params, searchParams }: { params: Pro
               <F label="Tutar (₺)"><input name="amount" type="number" step="0.01" min="0" /></F>
               <F label="Döviz tutarı"><input name="fxAmount" type="number" step="0.01" min="0" placeholder="Dövizliyse" /></F>
               <F label="Kur"><input name="fxRate" type="number" step="0.0001" min="0" placeholder={rate ? String(rate) : "Boşsa güncel kur"} /></F>
-              <F label="Kasa / banka / POS"><select name="source" required defaultValue={sources[0]?.id ?? ""}>{sources.map((x) => <option key={x.id} value={x.id}>{x.label} ({tl(x.balance)})</option>)}{poses.length ? <optgroup label="Kredi kartı (yalnız tahsilat)">{poses.map((p) => <option key={p.id} value={`pos:${p.id}`}>{p.name} · kart</option>)}</optgroup> : null}</select></F>
+              <F label="Kasa / banka"><select name="source" required defaultValue={sources[0]?.id ?? ""}>{sources.map((x) => <option key={x.id} value={x.id}>{x.label} ({tl(x.balance)})</option>)}{poses.length ? <optgroup label="Kredi kartı (yalnız tahsilat)">{poses.map((p) => <option key={p.id} value={`kart:${p.id}`}>{p.name} · kart</option>)}</optgroup> : null}</select></F>
               <F label="Taksit (kartla)"><select name="installments" defaultValue="1">{INSTALLMENTS.map((k) => <option key={k} value={k}>{k === 1 ? "Peşin" : `${k} taksit`}</option>)}</select></F>
               {invs.length ? <F label="İlgili fatura"><select name="invoiceId" defaultValue=""><option value="">—</option>{invs.map((v) => <option key={v.id} value={v.id}>{v.invoiceNo ?? v.docNo ?? "Taslak"} · {d(v.issuedAt ?? v.createdAt)}{v.direction === "GELEN" ? " · gelen" : ""}</option>)}</select></F> : null}
               <F label="Tarih"><input name="date" type="date" defaultValue={today} /></F>

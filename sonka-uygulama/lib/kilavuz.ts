@@ -148,7 +148,7 @@ export const GUIDE: GuideTopic[] = [
         "Bitti durumundaki serviste hizmet satırları" + (FEATURES.partner ? ", satıcı primi ve partner servisinde partner payı" : " ve satıcı primi") + " yazılır; servis Kapandı olur. Hizmette bakım periyodu varsa müşteriye bakım hatırlatması açılır.",
       ] },
       { id: "tahsilat", title: "Tahsilat ve ödeme sözü", text: [
-        "Nakit kasaya, kart POS'un bankasına, havale seçilen bankaya yazılır. Borcu olan serviste ödeme sözü tarihi girilebilir; " + (FEATURES.sanalPos ? "online tahsilat açıksa ödeme linki gönderilebilir." : "banka dekontları elle girilir."),
+        "Nakit kasaya, kart ve havale seçilen banka hesabına yazılır. Borcu olan serviste ödeme sözü tarihi girilebilir; " + (FEATURES.sanalPos ? "online tahsilat açıksa ödeme linki gönderilebilir." : "banka dekontları elle girilir."),
       ] },
       { id: "atolye", title: "Atölye servisi ve dış servis", text: [
         "Cihaz servise getirildiyse servisin Atölye servisi bölümünden geliş tarihi, getiren kişi, müşterinin bildirdiği arıza, ek parçalar ve garanti kaydedilir; servis formunda da görünür.",
@@ -246,7 +246,7 @@ export const GUIDE: GuideTopic[] = [
       { id: "satis", title: "Satış yapma", text: [
         "1. Satışlar > Yeni satış. Müşteriyi arayın; kart açmadan peşin satışta müşteri seçmeden de devam edebilirsiniz.",
         "2. Barkodu okutun ya da ürün / hizmet adını yazın.",
-        "3. Ödemeyi girin: nakit merkez kasaya, kart POS'un bankasına, havale seçilen bankaya. Ödenmeyen kısım müşteri borcu olur; müşteri seçilmeden borç bırakılamaz.",
+        "3. Ödemeyi girin: nakit merkez kasaya, kart ve havale seçilen banka hesabına. Ödenmeyen kısım müşteri borcu olur; müşteri seçilmeden borç bırakılamaz.",
       ] },
       { id: "sonra", title: "Satıştan sonra", text: [
         "Satış sayfasında fiş yazdırabilir, montaj servis açabilir ve kalan bakiyeyi tahsil edebilirsiniz. İptal için neden yazmak zorunludur; montaj servisi varsa önce o iptal edilir.",
@@ -597,8 +597,8 @@ export const GUIDE: GuideTopic[] = [
   {
     slug: "odeme-entegrasyon", title: "Banka, POS ve entegrasyonlar", summary: "Banka hesapları, POS, SMS, ödeme, e-posta ve haritalar", perms: ["settings.bankPos", "settings.integrations"], routes: ["/ayarlar/odeme", "/ayarlar/entegrasyonlar"],
     sections: [
-      { id: "banka", title: "Banka ve POS", text: [
-        "Banka hesapları ve POS cihazları burada tanımlanır. Kartla tahsilat POS'un bağlı olduğu bankaya yazılır.",
+      { id: "banka", title: "Banka hesapları", text: [
+        "Banka hesapları burada tanımlanır. Kartla ödemede de havalede de banka hesabı seçilir; ayrı POS tanımı yoktur. Kart komisyonu, paranın yatma günü (valör) ve taksit oranları isteğe bağlı olarak banka hesabının kartına girilir; boşsa komisyon 0, valör 0 gündür.",
       ] },
       { id: "entegrasyon", title: "Entegrasyonlar", text: [
         "SMS sağlayıcıları, e-Fatura, e-posta ve Google Haritalar Entegrasyonlar sayfasından açılır. Şifre ve anahtar alanları kaydedildikten sonra gösterilmez; değiştirmek için yeniden yazın.",

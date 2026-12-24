@@ -8,7 +8,7 @@ import { requirePerm } from "@/lib/auth";
 import { attempt, done, UserError } from "@/lib/action";
 import { audit } from "@/lib/audit";
 import { num, optStr, parseDate, str, tl } from "@/lib/format";
-import { cashMove } from "@/lib/ledger";
+import { bankPos, cashMove } from "@/lib/ledger";
 import { CARI_KIND, MANUAL_KINDS, rebuildAllCari, syncCustomerCari } from "@/lib/cari-core";
 import { cariDocNo } from "@/lib/doc-counter";
 import { rateOf } from "@/lib/fx";
@@ -22,8 +22,10 @@ const r2 = (x: number) => Math.round(x * 100) / 100;
 /** "box:<id>" | "bank:<id>" (lib/finance payoutSources ile aynı biçim) */
 async function source(tx: Tx, v: string): Promise<{ cashboxId?: string; bankAccountId?: string; method: PaymentMethod; label: string; posDeviceId?: string }> {
   const [k, id] = v.split(":");
-  // kartla tahsilat: para POS'un bağlı olduğu bankaya düşer, POS raporunda komisyon / valör hesaplanır
-  if (k === "pos" && id) { const p = await tx.posDevice.findUnique({ where: { id } }); if (p) return { bankAccountId: p.bankAccountId, method: "CARD", label: p.name, posDeviceId: p.id }; }
+  // eski kartla tahsilat kaydı (pos:): para POS'un bağlı olduğu bankaya düşer
+  if (k === "pos" && id) { const p = await tx.posDevice.findUnique({ where: { id } }); if (p) return { bankAccountId: p.bankAccountId, method: "CARD", label: p.name, posDeviceId: p.id }; } // eski kayıt
+  // [MÜŞTERİ 2026-12-24] kartla tahsilat: banka hesabı seçilir, komisyon / valör bankanın POS bilgisinden
+  if (k === "kart" && id) { const p = await bankPos(tx, id); const b = await tx.bankAccount.findUniqueOrThrow({ where: { id }, select: { name: true } }); return { bankAccountId: p.bankAccountId, method: "CARD", label: `${b.name} (kart)`, posDeviceId: p.id }; }
   if (k === "box" && id) { const b = await tx.cashbox.findUnique({ where: { id } }); if (b) return { cashboxId: b.id, method: "CASH", label: b.name }; }
   if (k === "bank" && id) { const b = await tx.bankAccount.findUnique({ where: { id } }); if (b && b.kind !== "KREDI_KARTI") return { bankAccountId: b.id, method: "TRANSFER", label: b.name }; }
   throw new UserError("Kasa veya banka seçin");
@@ -84,7 +86,7 @@ export async function addCariMovement(fd: FormData) {
         });
         cashMovementId = cm.id;
         if (src.posDeviceId) {
-          if (kind !== "CARI_TAHSILAT") throw new UserError("POS yalnız tahsilatta seçilir");
+          if (kind !== "CARI_TAHSILAT") throw new UserError("Kredi kartı yalnız tahsilatta seçilir");
           if (fx) throw new UserError("Kartla tahsilat TL olarak girilir");
           posPay = { posDeviceId: src.posDeviceId, bankAccountId: src.bankAccountId!, amount };
         }

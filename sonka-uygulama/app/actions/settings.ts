@@ -7,6 +7,7 @@ import { requirePerm, requireSuper, sessionCutoff, setSession, type CurrentUser 
 import { audit, diff } from "@/lib/audit";
 import { bool, num, optNum, optStr, parseDate, str, normPhone } from "@/lib/format";
 import { BANK_KIND } from "@/lib/bank-labels";
+import { mainPosOf } from "@/lib/ledger";
 import { attempt, done, fail, UserError } from "@/lib/action";
 import { getSettings, setSetting } from "@/lib/settings";
 import { readAddress } from "@/components/address";
@@ -495,7 +496,7 @@ export async function resetMenuLayout() {
   return done("Menü varsayılana döndü");
 }
 
-/* ───────────── Banka ve POS ───────────── */
+/* ───────────── Banka hesapları ───────────── */
 
 const CURRENCIES: CurrencyCode[] = ["TRY", "USD", "EUR", "GBP"] as CurrencyCode[];
 
@@ -525,7 +526,7 @@ export async function saveBank(fd: FormData) {
     Object.assign(data, { statementDay, dueDay, last4, cardHolderUserId: card ? optStr(fd, "cardHolderUserId") : null, ...(card ? { showOnDocs: false, iban: null } : {}) });
     if (id) {
       const cur = await db.bankAccount.findUnique({ where: { id }, include: { _count: { select: { movements: true, cardTxs: true, posDevices: true } } } });
-      if (cur && card && cur.kind !== "KREDI_KARTI" && (cur._count.movements || cur._count.posDevices)) throw new UserError("Para hareketi ya da POS'u olan hesap kredi kartına çevrilemez; kart için yeni hesap açın");
+      if (cur && card && cur.kind !== "KREDI_KARTI" && (cur._count.movements || cur._count.posDevices)) throw new UserError("Para hareketi ya da kartla ödeme bilgisi olan hesap kredi kartına çevrilemez; kart için yeni hesap açın");
       if (cur && !card && cur.kind === "KREDI_KARTI" && cur._count.cardTxs) throw new UserError("Hareketi olan kredi kartının türü değiştirilemez");
     }
     if (card && data.parentId) throw new UserError("Kredi kartı alt hesap olarak açılmaz");
@@ -537,7 +538,16 @@ export async function saveBank(fd: FormData) {
     }
     const saved = await db.$transaction(async (tx) => {
       if (data.isDefault) await tx.bankAccount.updateMany({ where: { currency, isDefault: true, ...(id ? { NOT: { id } } : {}) }, data: { isDefault: false } });
-      return id ? tx.bankAccount.update({ where: { id }, data }) : tx.bankAccount.create({ data });
+      const b = id ? await tx.bankAccount.update({ where: { id }, data }) : await tx.bankAccount.create({ data });
+      // [MÜŞTERİ 2026-12-24] kartla ödeme bilgisi (isteğe bağlı) banka hesabının kartında; arkada bankaya bağlı POS kaydında tutulur
+      if (!card && fd.has("posCommissionRate")) {
+        const rate = optNum(fd, "posCommissionRate"), valorDays = Math.max(0, Math.round(optNum(fd, "posValorDays") ?? 0));
+        if (rate != null && !(rate >= 0 && rate < 100)) throw new UserError("Kart komisyonu 0 ile 100 arasında olmalı");
+        const main = await mainPosOf(tx, b.id);
+        if (main) await tx.posDevice.update({ where: { id: main.id }, data: { commissionRate: rate, valorDays } });
+        else if (rate != null || valorDays) await tx.posDevice.create({ data: { name: b.name, bankAccountId: b.id, commissionRate: rate, valorDays } });
+      }
+      return b;
     });
     await audit(me, id ? "UPDATE" : "CREATE", "BankAccount", { entityId: saved.id, label: name });
     return done("Banka hesabı kaydedildi", "/ayarlar/odeme");
@@ -549,35 +559,17 @@ export async function deleteBank(fd: FormData) {
   const b = await db.bankAccount.findUnique({ where: { id: str(fd, "id") }, include: { _count: { select: { posDevices: true, movements: true, cardTxs: true } } } });
   if (!b) return fail("Banka hesabı bulunamadı");
   if (b._count.cardTxs) return fail("Bu kartta hareket var; silinemez, kapanış tarihi girerek kapatın");
-  if (b._count.posDevices) return fail("Bu hesaba bağlı POS cihazı var; önce POS'u silin veya başka hesaba bağlayın");
   if (b._count.movements) return fail("Bu hesapta para hareketi var; silinemez");
-  await db.bankAccount.delete({ where: { id: b.id } });
+  const posIds = (await db.posDevice.findMany({ where: { bankAccountId: b.id }, select: { id: true } })).map((x) => x.id);
+  if (posIds.length && (await db.payment.count({ where: { posDeviceId: { in: posIds } } }) || await db.rentalPayment.count({ where: { posDeviceId: { in: posIds } } })))
+    return fail("Bu hesapla kartla ödeme alınmış; silinemez, kapanış tarihi girerek kapatın");
+  await db.$transaction(async (tx) => {
+    // kartla ödeme bilgisi (komisyon, taksit oranları) hesapla birlikte silinir
+    if (posIds.length) { await tx.posRate.deleteMany({ where: { posDeviceId: { in: posIds } } }); await tx.posDevice.deleteMany({ where: { id: { in: posIds } } }); }
+    await tx.bankAccount.delete({ where: { id: b.id } });
+  });
   await audit(me, "DELETE", "BankAccount", { entityId: b.id, label: b.name });
   return done("Banka hesabı silindi", "/ayarlar/odeme");
-}
-
-export async function savePos(fd: FormData) {
-  const me = await requirePerm("settings.bankPos");
-  const id = optStr(fd, "id");
-  const name = str(fd, "name");
-  if (!name) return fail("POS adı boş olamaz");
-  const bank = await db.bankAccount.findUnique({ where: { id: str(fd, "bankAccountId") } });
-  if (!bank || bank.kind === "KREDI_KARTI") return fail("POS'un bağlı olduğu banka hesabını seçin");
-  const rate = optNum(fd, "commissionRate");
-  if (rate != null && !(rate >= 0 && rate < 100)) return fail("Komisyon oranı 0 ile 100 arasında olmalı");
-  const data = { name, bankAccountId: bank.id, terminalNo: optStr(fd, "terminalNo"), notes: optStr(fd, "notes"), commissionRate: rate, valorDays: Math.max(0, Math.round(optNum(fd, "valorDays") ?? 0)) };
-  const p = id ? await db.posDevice.update({ where: { id }, data }) : await db.posDevice.create({ data });
-  await audit(me, id ? "UPDATE" : "CREATE", "PosDevice", { entityId: p.id, label: name });
-  return done("POS cihazı kaydedildi", "/ayarlar/odeme");
-}
-
-export async function deletePos(fd: FormData) {
-  const me = await requirePerm("settings.bankPos");
-  const p = await db.posDevice.findUnique({ where: { id: str(fd, "id") } });
-  if (!p) return fail("POS cihazı bulunamadı");
-  await db.posDevice.delete({ where: { id: p.id } });
-  await audit(me, "DELETE", "PosDevice", { entityId: p.id, label: p.name });
-  return done("POS cihazı silindi", "/ayarlar/odeme");
 }
 
 /* ───────────── Entegrasyonlar ───────────── */

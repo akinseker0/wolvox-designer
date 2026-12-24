@@ -118,6 +118,18 @@ Dönem İstanbul saatiyle bugünü içeren gün, hafta (Pazartesi–Pazar), ay y
 | Bekleyen işler | Planlanan tarihi dönem sonuna kadar olan ya da tarihsiz açık işler (gecikenler dahil). | İş listesi, önce öncelik |
 | Acil işler | Bekleyen işlerden önceliği Acil olanlar. | İş listesi |
 
+## Kartla ödemede banka seçimi, ayrı POS tanımı yok (müşteri isteği, 2026-12-24)
+- Wolvox gibi: kartla ödemede de havalede de banka hesabı seçilir (yeni satış, satış kartı, servis, alacaklar, teknisyenin tahsilat bekleyenleri, cari tahsilat, kiralama, iade, çevrimdışı ekran). Listede TL, açık ve kredi kartı olmayan hesaplar var; varsayılan hesap seçili gelir. Taksit seçimi aynı.
+- Ayarlar > Banka hesapları (eski adı "Banka ve POS"): "POS ekle" ve POS listesi kalktı. Banka hesabının kartında isteğe bağlı "Kartla ödeme" bölümü (peşin komisyon %, paranın yatma günü / valör) ve taksit oranları; boşsa komisyon 0, valör 0.
+- Teknik yol: `PosDevice` tablosu kalır; arkada bankaya bağlı tek kayıt tutulur (`lib/ledger` `bankPos`, `mainPosOf`). İlk kartla ödemede ya da komisyon girilince açılır. Bir bankada eski birden çok POS varsa oranı girilmiş ilk kayıt kullanılır; ötekiler, oranları ve geçmiş ödemeleri değişmez (bankanın kartında "Önceki POS tanımları"). POS raporu satırları banka adıyla görünür.
+- Eski kayıtlar: `posDeviceId` ile gelen eski form / internetsiz bekleyen kayıt ve cari `pos:` kaynağı çalışmaya devam eder; yenisi `bankId` ve `kart:<bankaId>`.
+- Banka hesabı yoksa ödeme ekranında "Kart ve havale için banka hesabı gerekir" ve yetkisi olana "Banka hesabı ekle". Hareketsiz banka komisyon bilgisiyle birlikte silinir; kartla ödeme alınmış banka silinmez.
+- Doğrulandı: eski sürümle yapılan kartla satış, 3 taksit cari tahsilat ve iade ile yeni sürümdeki aynı işlemler banka (+1.300), cari ve komisyon (40 TL) sonuçlarında aynı; güncelleme eski kayıtların bakiyesini ve rapor toplamlarını değiştirmedi.
+
+## Satılan cihaz kendiliğinden müşteri kartına (müşteri isteği, 2026-12-24)
+- Satışta "Müşterinin cihazlarına ekle" kutusu kalktı: müşteri seçiliyse cihaz kategorisindeki ürün kayıtta müşterinin kartına eklenir (adet kadar). Doğrudan kesilen satış faturası da kesimde ekler; satıştan gelen satırda (satışta müşteri varsa) ikinci kez açılmaz, servis ve hakediş satırları ve iade faturası eklemez.
+- Satış ya da fatura iptalinde servisi, bakım hatırlatması / sözleşmesi olan ya da elle değiştirilmiş (`CustomerDevice.editedAt`) kart silinmez. Fazla açılan kart cihaz kartındaki "Cihazı sil" ile silinir.
+
 ## "Perakende" yerine "Müşteri seçilmedi" (müşteri isteği, 2026-12-24)
 - Müşteri seçmeden yapılan satış bir müşteri türü değil; ekranlarda "Perakende" / "Perakende müşteri" yerine "Müşteri seçilmedi" yazar (yeni satış, satış listesi ve kartı, alacaklar, bekleyenler, faturası kesilmeyenler, diğer fatura, fiyat geçmişi, kâr ve satış raporları, hakediş, çevrimdışı ekran, kılavuz, uyarılar). Müşteriye verilen satış fişinde müşteri satırı hiç çıkmaz. Yeni satışta müşteri seçiliyken düğme "Müşteriyi kaldır".
 - Davranış aynı: müşterisiz peşin satış yapılır, borç bırakılamaz ("Müşteri seçilmeden borç bırakılamaz; tamamını tahsil edin ya da müşteri seçin"), montaj servisi açılamaz. "Bir şey sor"daki "perakende" arama kelimesi duruyor.
