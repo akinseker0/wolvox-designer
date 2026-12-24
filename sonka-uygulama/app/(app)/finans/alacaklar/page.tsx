@@ -19,7 +19,7 @@ import { cancelPaymentLink, createPaymentLink } from "@/app/actions/pay";
 import { enabledProviders, PAY_STATUS, PROVIDER_LABEL } from "@/lib/pay/core";
 
 type Cust = { id: string; name: string; phone: string | null; isCompany: boolean; partner: { name: string } | null } | null;
-const group = (c: Cust) => (!c ? "Perakende" : FEATURES.partner && c.partner ? `Partner · ${c.partner.name}` : c.isCompany ? "Kurumsal" : "Bireysel");
+const group = (c: Cust) => (!c ? "Perakende" : FEATURES.partner && c.partner ? `Partner · ${c.partner.name}` : "Müşteri");
 const waPhone = (p: string | null) => { const x = (p ?? "").replace(/\D/g, ""); return x.length === 10 ? `90${x}` : x.startsWith("0") ? `9${x}` : x; };
 
 export default async function Alacaklar({ searchParams }: { searchParams: Promise<{ tahsil?: string }> }) {
@@ -75,12 +75,12 @@ export default async function Alacaklar({ searchParams }: { searchParams: Promis
       <p className="small muted" style={{ marginBottom: 10 }}>Parayı kim alacağını seçmek ve faturası kesilmeyen servisler için <Link href="/finans/bekleyenler">Bekleyenler</Link> sayfasına bakın.</p>
       <Card title="Müşteriler">
         {custs.length === 0 ? <Empty>Açık alacak yok.</Empty> : (
-          <Table head={["Müşteri", "Telefon", "Müşteri grubu", <span key="i" className="r">Servis</span>, <span key="k" className="r">Kalan alacak</span>, "Ödeme sözü", ""]}>
+          <Table head={["Müşteri", "Telefon", ...(FEATURES.partner ? ["Müşteri grubu"] : []), <span key="i" className="r">Servis</span>, <span key="k" className="r">Kalan alacak</span>, "Ödeme sözü", ""]}>
             {custs.map((x) => (
               <tr key={x.c!.id}>
                 <td><Link href={`/musteriler/${x.c!.id}`}>{x.c!.name}</Link></td>
                 <td>{x.c!.phone ?? "—"}</td>
-                <td>{group(x.c)}</td>
+                {FEATURES.partner ? <td>{group(x.c)}</td> : null}
                 <td className="r">{x.jobs}</td>
                 <td className="r"><b>{tl(x.total)}</b></td>
                 <td className={x.promise && x.promise < today ? "neg" : ""}>{x.promise ? d(x.promise) : "—"}</td>
@@ -113,14 +113,14 @@ export default async function Alacaklar({ searchParams }: { searchParams: Promis
       ) : null}
       <Card title="Servisler">
         {rec.woRows.length === 0 ? <Empty>Kalanı olan servis yok.</Empty> : (
-          <Table head={["No", "Tarih", "Müşteri", "Telefon", "Müşteri grubu", <span key="t" className="r">İşlem tutarı</span>, <span key="a" className="r">Alınan</span>, <span key="k" className="r">Kalan</span>, "Ödeme sözü", "İşlem"]}>
+          <Table head={["No", "Tarih", "Müşteri", "Telefon", ...(FEATURES.partner ? ["Müşteri grubu"] : []), <span key="t" className="r">İşlem tutarı</span>, <span key="a" className="r">Alınan</span>, <span key="k" className="r">Kalan</span>, "Ödeme sözü", "İşlem"]}>
             {rec.woRows.map((w) => (
               <tr key={w.id}>
                 <td><Link href={`/is-emirleri/${w.id}`}>{w.orderNo}</Link>{w.collectorId ? <div className="small muted">Tahsilatta: {techName.get(w.collectorId) ?? "personel"}</div> : null}{w.invoiceStatus === "PENDING" ? <div className="small muted">Faturası kesilmedi</div> : null}</td>
                 <td>{d(w.doneAt)}</td>
                 <td><Link href={`/musteriler/${w.customer.id}`}>{w.customer.name}</Link>{w.service ? <div className="small muted">{w.service.name}</div> : null}</td>
                 <td>{w.customer.phone ?? "—"}</td>
-                <td>{group(w.customer)}</td>
+                {FEATURES.partner ? <td>{group(w.customer)}</td> : null}
                 <td className="r">{tl(w.totalAmount)}</td>
                 <td className="r">{tl(w.paid)}</td>
                 <td className="r"><b>{tl(w.remaining)}</b></td>

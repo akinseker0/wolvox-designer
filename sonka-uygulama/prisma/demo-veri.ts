@@ -48,7 +48,7 @@ async function main() {
 }
 
 /**
- * [WOLVOX] Cari grup tanımları örneği (grup › ara grup) ve müşterilere dağıtım, özel kod 1'e bölge.
+ * [WOLVOX] Cari grup tanımları örneği (grup › ara grup) ve müşterilere dağıtım.
  * Grup yoksa bir kez eklenir; kurulu demolarda grubu boş müşterilere dağıtılır, elle verilmiş gruba dokunulmaz.
  */
 async function musteriGruplari() {
@@ -61,12 +61,11 @@ async function musteriGruplari() {
   const ofis = await db.customerGroup.create({ data: { name: "Ofis", level: 2, parentId: isyeri.id } });
   void bayi; void kurum;
   const list = await db.customer.findMany({ where: { deletedAt: null, isCustomer: true, groupId: null }, orderBy: { customerNo: "asc" }, select: { id: true, isCompany: true } });
-  const bolge = ["Anadolu", "Avrupa", "Merkez"];
   for (const [i, c] of list.entries()) {
     const g = c.isCompany ? (i % 2 ? { groupId: isyeri.id, midGroupId: restoran.id } : { groupId: isyeri.id, midGroupId: ofis.id }) : { groupId: ev.id };
-    await db.customer.update({ where: { id: c.id }, data: { ...g, specialCode1: bolge[i % 3] } });
+    await db.customer.update({ where: { id: c.id }, data: g });
   }
-  console.log(`Müşteri grupları: Ev, İşyeri (Restoran / kafe, Ofis), Bayi, Kurum; ${list.length} müşteriye grup ve bölge kodu`);
+  console.log(`Müşteri grupları: Ev, İşyeri (Restoran / kafe, Ofis), Bayi, Kurum; ${list.length} müşteriye grup`);
 }
 
 /** Temel demo: müşteriler, ürünler, stok, iş emirleri, satışlar, tahsilatlar, teklifler, bakım. İş emri varsa atlanır. */

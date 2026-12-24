@@ -841,7 +841,6 @@ function WoCollect({ w, snap, init, save }: { w: Snapshot["collect"][number]; sn
 // ───────────────────────── Yeni müşteri ─────────────────────────
 
 function CustomerForm({ customers, iller, init, save }: { customers: Cust[]; iller: readonly string[]; init?: Fields; save: SaveFn }) {
-  const [isCompany, setIsCompany] = useState(init?.isCompany === "on");
   const [dup, setDup] = useState<string | null>(null);
   const { setErr, Err } = useErr();
   const v = (k: string) => init?.[k] ?? "";
@@ -858,21 +857,17 @@ function CustomerForm({ customers, iller, init, save }: { customers: Cust[]; ill
       if (same && f.get("allowDuplicate") !== "on") { setDup(same.name); return setErr(`Bu telefon "${same.name}" müşterisinde kayıtlı. Yine de kaydetmek için "Aynı telefonla kaydet" kutusunu işaretleyin.`); }
       const fields: Fields = { partnerId: "SELF" };
       for (const k of ["name", "phone", "phone2", "email", "companyTitle", "taxNumber", "taxOffice", "city", "district", "neighborhood", "avenue", "street", "buildingNo", "apartmentNo", "addressNote", "deviceName", "notes"]) if (g(k)) fields[k] = g(k);
-      if (isCompany) fields.isCompany = "on";
       if (f.get("allowDuplicate") === "on") fields.allowDuplicate = "on";
       await save("customer", g("name"), fields);
-      form.reset(); setIsCompany(false); setDup(null);
+      form.reset(); setDup(null);
     }}>
       <label className="f wide">Ad soyad / unvan<input name="name" defaultValue={v("name")} required /></label>
       <label className="f">Telefon<input name="phone" type="tel" defaultValue={v("phone")} /></label>
       <label className="f">2. telefon<input name="phone2" type="tel" defaultValue={v("phone2")} /></label>
       <label className="f">E-posta<input name="email" type="email" defaultValue={v("email")} /></label>
-      <label className="f"><span><input type="checkbox" checked={isCompany} onChange={(e) => setIsCompany(e.target.checked)} /> Firma</span></label>
-      {isCompany ? <>
-        <label className="f">Firma unvanı<input name="companyTitle" defaultValue={v("companyTitle")} /></label>
-        <label className="f">Vergi no<input name="taxNumber" defaultValue={v("taxNumber")} /></label>
-        <label className="f">Vergi dairesi<input name="taxOffice" defaultValue={v("taxOffice")} /></label>
-      </> : null}
+      <label className="f">Firma unvanı<input name="companyTitle" defaultValue={v("companyTitle")} /></label>
+      <label className="f">Vergi no<input name="taxNumber" defaultValue={v("taxNumber")} /></label>
+      <label className="f">Vergi dairesi<input name="taxOffice" defaultValue={v("taxOffice")} /></label>
       <label className="f">İl<select name="city" defaultValue={v("city")} required><option value="">Seçin</option>{iller.map((x) => <option key={x}>{x}</option>)}</select></label>
       <label className="f">İlçe<input name="district" defaultValue={v("district")} required /></label>
       <label className="f">Mahalle<input name="neighborhood" defaultValue={v("neighborhood")} /></label>

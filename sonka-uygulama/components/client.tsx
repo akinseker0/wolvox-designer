@@ -429,3 +429,17 @@ export function ShowByProvider() {
   }, []);
   return <span ref={ref} hidden />;
 }
+
+/** Müşteri süzgecinde il ve ilçe: il seçilince yalnız o ilin ilçeleri listelenir; il değişince ilçe boşalır. */
+export function IlIlceSecim({ places, il, ilce }: { places: { city: string; district: string }[]; il: string; ilce: string }) {
+  const [city, setCity] = useState(il);
+  const [district, setDistrict] = useState(ilce);
+  const cities = [...new Set(places.map((p) => p.city).filter((x) => x && x !== "—"))];
+  const districts = [...new Set(places.filter((p) => !city || p.city === city).map((p) => p.district).filter((x) => x && x !== "—"))].sort((a, b) => a.localeCompare(b, "tr"));
+  return (
+    <>
+      <select name="il" aria-label="İl" value={city} onChange={(e) => { setCity(e.target.value); setDistrict(""); }}><option value="">İl</option>{cities.map((x) => <option key={x}>{x}</option>)}</select>
+      <select name="ilce" aria-label="İlçe" value={district} onChange={(e) => setDistrict(e.target.value)}><option value="">İlçe</option>{districts.map((x) => <option key={x}>{x}</option>)}</select>
+    </>
+  );
+}

@@ -3,7 +3,7 @@ import { phoneQuery } from "./format";
 import { groupWhere } from "./customerGroups";
 
 // grup: partner ayrımı (partner modülü). mgrup: müşteri grubu tanımı (Wolvox cari grubu), ok1-3: özel kodlar (tam eşleşme, "-" = boş olanlar)
-export type CustomerFilter = { q?: string; ilce?: string; grup?: string; tur?: string; mgrup?: string; ok1?: string; ok2?: string; ok3?: string };
+export type CustomerFilter = { q?: string; il?: string; ilce?: string; grup?: string; mgrup?: string; ok1?: string; ok2?: string; ok3?: string };
 
 export function customerWhere(f: CustomerFilter): Prisma.CustomerWhereInput {
   const and: Prisma.CustomerWhereInput[] = [{ deletedAt: null }];
@@ -24,7 +24,7 @@ export function customerWhere(f: CustomerFilter): Prisma.CustomerWhereInput {
       ],
     });
   }
-  if (f.ilce) and.push({ addresses: { some: { district: f.ilce, isPrimary: true } } });
+  if (f.il || f.ilce) and.push({ addresses: { some: { isPrimary: true, ...(f.il ? { city: f.il } : {}), ...(f.ilce ? { district: f.ilce } : {}) } } });
   if (f.grup === "SELF") and.push({ partnerId: null });
   else if (f.grup) and.push({ partnerId: f.grup });
   if (f.mgrup === "-") and.push({ groupId: null, midGroupId: null, subGroupId: null });
@@ -34,7 +34,5 @@ export function customerWhere(f: CustomerFilter): Prisma.CustomerWhereInput {
     if (v === "-") and.push({ [field]: null });
     else if (v) and.push({ [field]: { equals: v } });
   }
-  if (f.tur === "B") and.push({ isCompany: false });
-  if (f.tur === "K") and.push({ isCompany: true });
   return { AND: and };
 }

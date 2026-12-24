@@ -118,6 +118,13 @@ Dönem İstanbul saatiyle bugünü içeren gün, hafta (Pazartesi–Pazar), ay y
 | Bekleyen işler | Planlanan tarihi dönem sonuna kadar olan ya da tarihsiz açık işler (gecikenler dahil). | İş listesi, önce öncelik |
 | Acil işler | Bekleyen işlerden önceliği Acil olanlar. | İş listesi |
 
+## Müşteri listesi sadeleşti (müşteri isteği, 2026-12-24)
+- Kurumsal / Bireysel ayrımı kalktı: listedeki rozet, iki sayı kutusu ve "Müşteri türü" süzgeci; formdaki ve çevrimdışı formdaki kutu; kartta "Müşteri tipi"; müşteri Excel'indeki "Tür" sütunu. Firma unvanı, vergi no ve dairesi formda her zaman açık; kartta unvan varsa "Firma unvanı" satırı. Alacaklar ve kâr raporundaki "Müşteri grubu" sütunu / kartı yalnız partner modülü açıkken görünür.
+- `Customer.isCompany` veritabanında duruyor; kayıtta unvan doluysa ya da vergi no 10 haneliyse kendiliğinden işaretlenir. Unvan artık kutuya bağlı olmadan kaydedilir. Fatura alıcısı bu alana bakmıyor (vergi no / TC kimlik nodan).
+- Süzgece İl eklendi (İlçe'nin önünde); il seçilince yalnız o ilin ilçeleri gelir. Listede "İlçe / il". Excel, sayfalama, toplu grup / özel kod ve Toplu SMS bağlantısı il süzgecini de taşır. Not (doğrulanmadı ama koda göre): müşteri listesi il / ilçeyi ana adresten süzer, Toplu SMS sayfası herhangi bir adresten; birden çok adresi farklı ilçede olan müşteride iki liste ayrışabilir.
+- Listede telefonun yanındaki "WhatsApp" yazısı kalktı; müşteri kartındaki WhatsApp düğmesi duruyor.
+- Demo verisi müşterilerin özel kod 1 alanına artık "Avrupa / Anadolu / Merkez" yazmıyor. Var olan demo veritabanında temizlik: `UPDATE Customer SET specialCode1 = NULL WHERE BINARY specialCode1 IN ('Avrupa','Anadolu','Merkez');`
+
 ## Çek / senet al ve ver (müşteri isteği, 2026-12-24)
 - "Giriş bordrosu oluştur" yerine iki düğme: **Çek / senet al** (müşteriden; müşteri çeki ya da senedi) ve **Çek / senet ver** (satıcıya; kendi çekimiz ya da senedimiz). Alt sekmede de aynı iki ad.
 - İçeride yalnız Çek ya da Senet seçilir. Önde: cari, tarih, kendi çekimizde banka hesabı; satırlarda numara, vade, tutar, müşteri çekinde banka.
