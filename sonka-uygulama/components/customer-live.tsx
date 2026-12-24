@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 type Hit = { id: string; label: string; sub: string };
 
@@ -8,7 +8,7 @@ type Hit = { id: string; label: string; sub: string };
  * ("Ara" düğmesine basmak gerekmez). Enter ya da "Ara" eski gibi sayfayı arama sonucuyla açar (internetsiz ve
  * JS'siz de çalışır). Sonuçlar /api/musteri-sec'ten gelir.
  */
-export function LiveCustomerSearch({ path, qName, defaultValue, keep, autoFocus }: { path: string; qName: string; defaultValue?: string; keep: [string, string][]; autoFocus?: boolean }) {
+export function LiveCustomerSearch({ path, qName, defaultValue, keep, autoFocus, extra }: { path: string; qName: string; defaultValue?: string; keep: [string, string][]; autoFocus?: boolean; extra?: ReactNode }) {
   const [q, setQ] = useState(defaultValue ?? "");
   const [hits, setHits] = useState<Hit[] | null>(null);
   const seq = useRef(0);
@@ -37,6 +37,7 @@ export function LiveCustomerSearch({ path, qName, defaultValue, keep, autoFocus 
         {keep.map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
         <input name={qName} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ad, telefon veya müşteri no yazın" minLength={2} required autoComplete="off" autoFocus={autoFocus} style={{ minWidth: 280 }} />
         <button>Ara</button>
+        {extra}
       </form>
       {hits ? (
         hits.length ? (

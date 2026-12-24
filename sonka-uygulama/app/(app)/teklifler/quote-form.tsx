@@ -1,5 +1,6 @@
 "use client";
 import { useMemo, useState } from "react";
+import { UrunBul } from "@/components/finder";
 import { money } from "@/lib/format";
 import { quoteCalc, lineCalc, convertPrice, QUOTE_STATUS, DOC_CURRENCIES, type QLine } from "@/lib/quoteCalc";
 
@@ -135,6 +136,7 @@ export function QuoteForm({ action, items, init, customer, picker, vatRates, rat
               </div>
             ) : q.trim().length >= 2 ? <div className="quote-matches"><span className="small muted" style={{ padding: 8 }}>Eşleşen ürün yok</span></div> : null}
           </div>
+          <UrunBul onPick={(id) => { const it = items.find((x) => x.kind === "P" && x.id === id); if (!it) return false; add(it); }} />
           <button type="button" onClick={() => add()}>Özel satır</button>
         </div>
         {warn ? <div className="flash err">{warn}</div> : null}

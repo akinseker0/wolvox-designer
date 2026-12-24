@@ -1,5 +1,6 @@
 "use client";
 import { useMemo, useState } from "react";
+import { UrunBul } from "@/components/finder";
 import { DiscInput, discFix } from "@/components/disc-input";
 import { invCalc, fracText, type InvLine } from "@/lib/invoiceCalc";
 import type { TaxDefs } from "@/lib/taxCodes";
@@ -153,6 +154,7 @@ export function InvoiceForm({ action, init, products, warehouses, refs, issue }:
             <option value="">Ürün seç…</option>
             {products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
+          <UrunBul onPick={(id) => { if (!products.some((x) => x.id === id)) return false; addProduct(id); }} />
           <button type="button" className="btn" onClick={() => setLines((r) => [...r, fix({ ...empty, vatRate: ZERO_TYPES.includes(type) ? 0 : empty.vatRate, exemptionCode: ZERO_DEFAULT[type] ?? null })])}>Satır ekle</button>
         </div>
         <table className="table stack">

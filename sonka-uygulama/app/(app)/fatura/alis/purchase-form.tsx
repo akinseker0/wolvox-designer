@@ -1,5 +1,6 @@
 "use client";
 import { useMemo, useState } from "react";
+import { UrunBul } from "@/components/finder";
 import { DiscInput, discFix } from "@/components/disc-input";
 import { invCalc, fracText, type InvLine } from "@/lib/invoiceCalc";
 import type { InvoiceFormRefs } from "../invoice-form";
@@ -85,6 +86,7 @@ export function PurchaseForm({ action, init, products, warehouses, changeHref, r
               {products.map((p) => <option key={p.id} value={p.id}>{p.name}{p.src ? ` · ${p.src}` : ""}</option>)}
             </select>
           ) : null}
+          {!masraf ? <UrunBul alis onPick={(id) => { if (!products.some((x) => x.id === id)) return false; addProduct(id); }} /> : null}
           {!masraf && products.some((p) => p.src) ? <span className="small muted">Adının yanında liste adı olan ürünlerin fiyatı tedarikçinin fiyat listesinden gelir; değiştirilebilir.</span> : null}
           <button type="button" className="btn" onClick={() => setLines((r) => [...r, { ...empty }])}>Satır ekle</button>
         </div>

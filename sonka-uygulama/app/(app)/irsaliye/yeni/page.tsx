@@ -72,7 +72,7 @@ export default async function YeniIrsaliye({ searchParams }: { searchParams: Pro
           <CustomerPick path="/irsaliye/yeni" q={sp.mq} keep={keep} />
         </Card>
       ) : (
-        <WaybillForm action={saveWaybill} items={items} init={init} fixed={fixed} showPrice={type !== "TRANSFER" && !(project && fixed)} currency={currency}>
+        <WaybillForm action={saveWaybill} items={items} init={init} fixed={fixed} buy={type === "ALIS" || type === "ALIS_IADE"} showPrice={type !== "TRANSFER" && !(project && fixed)} currency={currency}>
           <input type="hidden" name="type" value={type} />
           {c ? <input type="hidden" name="customerId" value={c.id} /> : null}
           {order && !("error" in order) ? <input type="hidden" name="salesOrderId" value={order.order.id} /> : null}

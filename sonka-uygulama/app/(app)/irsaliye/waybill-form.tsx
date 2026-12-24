@@ -1,5 +1,6 @@
 "use client";
 import { useMemo, useState } from "react";
+import { UrunBul } from "@/components/finder";
 import { money } from "@/lib/format";
 import { Submit } from "@/components/client";
 
@@ -13,9 +14,9 @@ const labelOf = (i: WbItem) => (i.code ? `${i.code} · ${i.name}` : i.name);
  * [MÜŞTERİ 9] İrsaliye satırları. Kaynak belge (sipariş / proje) varsa satırlar oradan gelir: yalnız miktar (ve seri) değişir,
  * satır eklenip çıkarılamaz. Yoksa ürün seçilerek satır eklenir. Satırlar gizli `lines` alanına JSON olarak yazılır.
  */
-export function WaybillForm({ action, items, init, fixed, showPrice, currency, children, submitLabel = "İrsaliyeyi kes", confirm = "İrsaliye kesilecek ve stok hemen güncellenecek. Devam edilsin mi?", serials = true }: {
+export function WaybillForm({ action, items, init, fixed, showPrice, currency, children, submitLabel = "İrsaliyeyi kes", confirm = "İrsaliye kesilecek ve stok hemen güncellenecek. Devam edilsin mi?", serials = true, buy = false }: {
   action: (fd: FormData) => void | Promise<void>; items: WbItem[]; init: WbLine[]; fixed: boolean; showPrice: boolean; currency: string; children: React.ReactNode;
-  submitLabel?: string; confirm?: string; serials?: boolean; // [MÜŞTERİ 11b.2] satın alma siparişi de bu satır düzenleyicisini kullanır
+  submitLabel?: string; confirm?: string; serials?: boolean; buy?: boolean; // [MÜŞTERİ 11b.2] satın alma siparişi de bu satır düzenleyicisini kullanır
 }) {
   let k = 0;
   const [rows, setRows] = useState<Row[]>(() => init.map((l) => ({ ...l, key: k++, label: l.name })));
@@ -26,6 +27,18 @@ export function WaybillForm({ action, items, init, fixed, showPrice, currency, c
     const it = byLabel.get(label.trim().toLocaleLowerCase("tr-TR"));
     if (!it) return set(key, { label, name: label, productId: null, track: null });
     set(key, { label, productId: it.id, name: it.name, unit: it.unit, unitPrice: it.price, vatRate: it.vatRate, track: it.track, ...(it.disc != null ? { discountPct: it.disc } : {}) });
+  };
+  // [MÜŞTERİ 2026-12-24] Ürün bul penceresinden: boş satır varsa ona, yoksa yeni satıra; satır, listeden yazarak seçmekle aynı dolar
+  const addById = (id: string) => {
+    const it = items.find((x) => x.id === id);
+    if (!it) return false;
+    const fill = { label: labelOf(it), productId: it.id, name: it.name, unit: it.unit, unitPrice: it.price, vatRate: it.vatRate, track: it.track, ...(it.disc != null ? { discountPct: it.disc } : {}) };
+    setRows((rs) => {
+      const empty = rs.find((r) => !r.name.trim() && !r.productId);
+      if (empty) return rs.map((r) => (r === empty ? { ...r, ...fill } : r));
+      return [...rs, { key: Math.max(-1, ...rs.map((r) => r.key)) + 1 + 1000, quantity: 1, discountPct: 0, serials: "", ...fill, unit: it.unit ?? "adet" } as Row];
+    });
+    return true;
   };
   const add = () => { setRows((rs) => [...rs, { key: seq, label: "", productId: null, name: "", quantity: 1, unit: "adet", unitPrice: 0, vatRate: 20, discountPct: 0, serials: "", track: null }]); setSeq(seq + 1); };
   const payload = JSON.stringify(rows.filter((r) => r.name.trim() && r.quantity > 0).map(({ key: _k, label: _l, max: _m, track: _t, ...r }) => r));
@@ -63,7 +76,7 @@ export function WaybillForm({ action, items, init, fixed, showPrice, currency, c
             </tbody>
           </table>
         </div>
-        {fixed ? <p className="small muted">Göndermeyeceğiniz satırın miktarını 0 yapın.</p> : <button type="button" className="btn sm" onClick={add}>Satır ekle</button>}
+        {fixed ? <p className="small muted">Göndermeyeceğiniz satırın miktarını 0 yapın.</p> : <span className="inline"><button type="button" className="btn sm" onClick={add}>Satır ekle</button><UrunBul alis={buy} onPick={addById} /></span>}
         {showPrice ? <p className="r"><b>Ara toplam (KDV hariç): {money(total, currency)}</b></p> : null}
       </section>
       <div className="row-actions"><Submit className="btn primary" confirm={confirm}>{submitLabel}</Submit></div>

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { InstallmentSelect } from "@/components/installments";
+import { UrunBulSelect } from "@/components/finder";
 import { RefundForm, refundLeft } from "@/components/refund-form";
 import { notFound } from "next/navigation";
 import { requireUser, can } from "@/lib/auth";
@@ -153,6 +154,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
           <optgroup label="Hizmetler">{services.map((s) => <option key={s.id} value={`SERVICE:${s.id}`}>{s.name}{s.defaultPrice ? ` · ${tl(s.defaultPrice)}` : ""}</option>)}</optgroup>
           <optgroup label="Ürünler (depodan düşer)">{products.map((p) => <option key={p.id} value={`PRODUCT:${p.id}`}>{p.name}{p.code ? ` (${p.code})` : ""}{p.salePrice ? ` · ${tl(p.salePrice)}` : ""}{p.trackMode ? " · seri / lot sorulur" : ""}</option>)}</optgroup>
         </select>
+        <UrunBulSelect name="ref" prefix="PRODUCT:" />
         <input name="unitPrice" type="number" step="0.01" min="0" placeholder="Birim fiyat (boş = katalog)" style={{ width: 170 }} />
         <input name="quantity" type="number" step="0.001" min="0.001" defaultValue={1} style={{ width: 70 }} />
         <input name="serials" placeholder="Seri / lot no (izlenen üründe)" style={{ width: 200 }} />
