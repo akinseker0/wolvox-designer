@@ -35,7 +35,7 @@ FORMAD = "DVZFIYATF"
 # Ice aktarma ayni PAKET_KODU'nu arar, SURUMU'nu karsilastirir (TF_ScriptF.PaketYukle). Kod DEGISMEMELI;
 # her teslimde SURUMU artir (metin: 1-9).
 PAKET_KODU = "{CA82636D-2515-4FA1-93A5-F268ECC40560}"
-SURUMU = "7"
+SURUMU = "9"
 
 # Tasarim formundan script'e verilen bilesenler
 BILESENLER = (("pnlFiltre", "TsPanel"), ("btnFiltrele", "TsBitBtnAS"), ("btnTemizle", "TsBitBtnAS"),
