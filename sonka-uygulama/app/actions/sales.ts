@@ -1,6 +1,6 @@
 "use server";
 import { actionAt } from "@/lib/actionTime";
-import { syncRecipeFilters } from "@/lib/device-filters";
+import { addSoldDevices, untouchedDevice } from "@/lib/sold-devices";
 import { installmentsOf } from "@/lib/bank-labels";
 import { notifyAssigned } from "@/lib/push";
 import { syncCari } from "@/lib/cari-core";
@@ -17,7 +17,7 @@ import { nextSaleNo, saleWarehouse, isDeviceCategory } from "@/lib/sale";
 import { addSaleItems, EVENT, isStaff, snapshotOf } from "@/lib/wo";
 import { FEATURES } from "@/lib/features";
 
-type InLine = { productId?: string | null; serviceId?: string | null; quantity: number; unitPrice: number; discount: number; addAsDevice?: boolean; serials?: string | null };
+type InLine = { productId?: string | null; serviceId?: string | null; quantity: number; unitPrice: number; discount: number; serials?: string | null };
 type InPay = { method: PaymentMethod; amount: number; posDeviceId?: string | null; bankId?: string | null; installments?: number };
 const r2 = (v: number) => Math.round(v * 100) / 100;
 
@@ -68,7 +68,7 @@ export async function completeSale(fd: FormData) {
       if (!(quantity > 0)) throw new UserError(`${name}: miktar sıfırdan büyük olmalı`);
       if (!(unitPrice >= 0)) throw new UserError(`${name}: birim fiyat geçersiz`);
       if (discount < 0 || discount > r2(quantity * unitPrice)) throw new UserError(`${name}: indirim satır tutarını aşamaz`);
-      return { p, s, name, quantity, unitPrice, discount, serials: String(l.serials ?? ""), amount: r2(quantity * unitPrice - discount), addAsDevice: !!(l.addAsDevice && p && customer && isDeviceCategory(p.category?.name)) };
+      return { p, s, name, quantity, unitPrice, discount, serials: String(l.serials ?? ""), amount: r2(quantity * unitPrice - discount), addAsDevice: !!(p && customer && isDeviceCategory(p.category?.name)) };
     });
     const total = r2(rows.reduce((a, x) => a + x.amount, 0));
     const paid = r2(pays.reduce((a, p) => a + p.amount, 0));
@@ -101,12 +101,8 @@ export async function completeSale(fd: FormData) {
           .catch((e: Error) => { throw new UserError(`${x.name}: ${e.message}`); });
       }
       for (const p of pays) await writePayment(tx, created.id, created.saleNo, p, me.id);
-      for (const x of rows) if (x.addAsDevice && customer) {
-        for (let k = 0; k < Math.max(1, Math.floor(x.quantity)); k++) {
-          const dev = await tx.customerDevice.create({ data: { customerId: customer.id, addressId: customer.addresses[0]?.id ?? null, productId: x.p!.id, label: x.name, saleId: created.id } });
-          await syncRecipeFilters(tx, dev.id); // [MÜŞTERİ 2026-12-24] reçetedeki filtreler; tarih kurulumda
-        }
-      }
+      // [MÜŞTERİ 2026-12-24] müşteri seçiliyse satılan cihaz kendiliğinden müşterinin kartına eklenir (kutu kalktı)
+      if (customer) await addSoldDevices(tx, customer.id, rows.filter((x) => x.addAsDevice).map((x) => ({ productId: x.p!.id, name: x.name, quantity: x.quantity })), { saleId: created.id });
       if (sellerBonus) await tx.earning.create({ data: { type: "SATICI_PRIMI", userId: me.id, saleId: created.id, amount: sellerBonus, note: `Satış #${created.saleNo} · satıcı primi` } });
       if (productBonus) await tx.earning.create({ data: { type: "SATIS_PRIMI", userId: me.id, saleId: created.id, amount: productBonus, note: `Satış #${created.saleNo} · primli ürün` } });
       await syncCari(tx, "Sale", created.id);
@@ -156,7 +152,7 @@ export async function cancelSale(fd: FormData) {
         await tx.payment.update({ where: { id: p.id }, data: { reversedAt: new Date() } });
         await cashMove(tx, { cashboxId: p.cashboxId, bankAccountId: p.bankAccountId, amount: -n(p.amount), method: p.method, kind: "IADE", refType: "Sale", refId: sale.id, note: `Satış #${sale.saleNo} iptali`, userId: me.id });
       }
-      await tx.customerDevice.deleteMany({ where: { saleId: sale.id, workOrders: { none: {} } } });
+      await tx.customerDevice.deleteMany({ where: { saleId: sale.id, ...untouchedDevice } }); // servisi açılmış ya da elle değiştirilmiş kart kalır
       await tx.earning.deleteMany({ where: { saleId: sale.id, status: "PENDING" } });
       // Kesilmemiş fatura işareti ve bu satışa bağlı taslak fatura kalkar (kesilmiş fatura ayrıca iptal / iade edilir)
       await tx.sale.update({ where: { id: sale.id }, data: { cancelledAt: new Date(), cancelReason: reason, ...(sale.invoiceStatus === "PENDING" ? { invoiceStatus: "NONE" } : {}) } });

@@ -442,6 +442,8 @@ model CustomerDevice {
   label             String @db.MediumText // [KOD] cihaz adı (yeni müşteri formunda deviceName); serbest yazılabilir
   serialNo          String? @db.MediumText // elle veya "Otomatik üret"
   saleId            String? @db.MediumText // mağaza satışından otomatik eklendiyse
+  invoiceId         String? @db.MediumText // [MÜŞTERİ 2026-12-24] satış faturasından otomatik eklendiyse
+  editedAt          DateTime? // [MÜŞTERİ 2026-12-24] elle değiştirildiyse; satış / fatura iptalinde silinmez
   createdAt         DateTime                    @default(now())
   workOrders        WorkOrder[] // [KOPYA]
   // [MÜŞTERİ 10a] cihaz / su arıtma sistemi kartı (Wolvox CARI_SERVIS: MARKASI, MODELI; SERVIS_SERINO.GARANTI_TARIHI)

@@ -649,7 +649,7 @@ const custName = (customers: Cust[], id: string) => customers.find((c) => c.id =
 
 // ───────────────────────── Satış ─────────────────────────
 
-type Line = { key: string; kind: "P" | "S"; id: string; name: string; qty: string; price: string; disc: string; serials: string; track: string | null; isDevice: boolean; addAsDevice: boolean };
+type Line = { key: string; kind: "P" | "S"; id: string; name: string; qty: string; price: string; disc: string; serials: string; track: string | null; isDevice: boolean; };
 
 function SaleForm({ snap, customers, init, save }: { snap: Snapshot; customers: Cust[]; init?: Fields; save: SaveFn }) {
   const items = useMemo(() => [
@@ -659,9 +659,9 @@ function SaleForm({ snap, customers, init, save }: { snap: Snapshot; customers: 
   const [customerId, setCustomerId] = useState(init?.customerId ?? "");
   const [lines, setLines] = useState<Line[]>(() => {
     try {
-      return (JSON.parse(init?.lines ?? "[]") as { productId?: string; serviceId?: string; quantity: number; unitPrice: number; discount: number; serials?: string; addAsDevice?: boolean }[]).map((l, i) => {
+      return (JSON.parse(init?.lines ?? "[]") as { productId?: string; serviceId?: string; quantity: number; unitPrice: number; discount: number; serials?: string }[]).map((l, i) => {
         const it = items.find((x) => x.id === (l.productId ?? l.serviceId));
-        return { key: String(i), kind: l.productId ? "P" : "S", id: (l.productId ?? l.serviceId)!, name: it?.name ?? "(listede yok)", qty: String(l.quantity), price: String(l.unitPrice), disc: String(l.discount || ""), serials: l.serials ?? "", track: it?.track ?? null, isDevice: !!it?.isDevice, addAsDevice: !!l.addAsDevice };
+        return { key: String(i), kind: l.productId ? "P" : "S", id: (l.productId ?? l.serviceId)!, name: it?.name ?? "(listede yok)", qty: String(l.quantity), price: String(l.unitPrice), disc: String(l.discount || ""), serials: l.serials ?? "", track: it?.track ?? null, isDevice: !!it?.isDevice };
       });
     } catch { return []; }
   });
@@ -688,7 +688,7 @@ function SaleForm({ snap, customers, init, save }: { snap: Snapshot; customers: 
     setLines((ls) => {
       const ex = ls.find((l) => l.id === x.id && !l.track);
       if (ex) return ls.map((l) => (l === ex ? { ...l, qty: String(num(l.qty) + 1) } : l));
-      return [...ls, { key: `${Date.now()}`, kind: x.kind, id: x.id, name: x.name, qty: "1", price: String(x.price), disc: "", serials: "", track: x.track, isDevice: x.isDevice, addAsDevice: x.isDevice }];
+      return [...ls, { key: `${Date.now()}`, kind: x.kind, id: x.id, name: x.name, qty: "1", price: String(x.price), disc: "", serials: "", track: x.track, isDevice: x.isDevice}];
     });
     setQ("");
   };
@@ -713,7 +713,7 @@ function SaleForm({ snap, customers, init, save }: { snap: Snapshot; customers: 
       num(card) > 0 ? { method: "CARD", amount: r2(num(card)), posDeviceId: pos, installments: Number(inst) || 1 } : null,
       num(tr) > 0 ? { method: "TRANSFER", amount: r2(num(tr)), bankId: bank } : null,
     ].filter(Boolean);
-    const out = lines.map((l) => ({ ...(l.kind === "P" ? { productId: l.id } : { serviceId: l.id }), quantity: num(l.qty), unitPrice: r2(num(l.price)), discount: r2(num(l.disc)), serials: l.serials, addAsDevice: l.addAsDevice && !!customerId }));
+    const out = lines.map((l) => ({ ...(l.kind === "P" ? { productId: l.id } : { serviceId: l.id }), quantity: num(l.qty), unitPrice: r2(num(l.price)), discount: r2(num(l.disc)), serials: l.serials }));
     await save("sale", `${custName(customers, customerId) || "Müşteri seçilmedi"} · ${tl(total)}`, { customerId, lines: JSON.stringify(out), payments: JSON.stringify(pays), note });
     setLines([]); setCash(""); setCard(""); setTr(""); setNote(""); setCustomerId("");
   }
@@ -737,7 +737,7 @@ function SaleForm({ snap, customers, init, save }: { snap: Snapshot; customers: 
                 <button type="button" className="sm danger" onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}>Çıkar</button>
               </div>
               {l.track ? <label className="f">Seri / lot numaraları<input value={l.serials} onChange={(e) => upd(l.key, { serials: e.target.value })} placeholder="Virgülle ayırın" /></label> : null}
-              {l.isDevice && customerId ? <label className="small"><input type="checkbox" checked={l.addAsDevice} onChange={(e) => upd(l.key, { addAsDevice: e.target.checked })} /> Müşterinin cihazlarına ekle</label> : null}
+              {l.isDevice ? <div className="small muted">{customerId ? "Müşterinin cihazlarına eklenir" : "Cihaz olarak eklemek için müşteri seçin"}</div> : null}
             </div>
           );
         })}

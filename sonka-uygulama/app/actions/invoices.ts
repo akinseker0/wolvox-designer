@@ -30,6 +30,7 @@ import { assertWaybillSales, applyWaybillInvoice, isWaybillSource } from "@/lib/
 import { isLinkedSource } from "@/lib/linked-source";
 import { assertProjectLines, applyProjectInvoice } from "@/lib/projectInvoice";
 import { jl, jsonHas } from "@/lib/jsonList";
+import { addSoldDevices, untouchedDevice } from "@/lib/sold-devices";
 
 type Tx = Prisma.TransactionClient;
 
@@ -83,6 +84,21 @@ async function invoiceStock(tx: Tx, inv: { id: string; type: InvoiceType; wareho
         .catch((e: Error) => { throw new UserError(`${l.name}: ${e.message}`); });
     }
   }
+}
+
+/** [MÜŞTERİ 2026-12-24] Satış faturasındaki cihaz ürünleri müşterinin cihaz kartına eklenir (kesimde, taslakta değil).
+ *  Servis (WO:) ve hakediş (HK:) satırları cihaz satışı değildir. Mağaza satışından gelen satırın cihazı satışta eklendiyse
+ *  (satışta müşteri seçiliyse) ikinci kez açılmaz; müşterisiz satış sonradan faturalanırsa cihaz faturayla eklenir.
+ *  İrsaliye, sipariş ve proje satırları cihaz açmadığı için faturada eklenir. */
+async function invoiceDevices(tx: Tx, invoiceId: string, customerId: string, lines: ILine[]) {
+  const saleIds = saleIdsOf(lines);
+  const withCustomer = new Set(saleIds.length ? (await tx.sale.findMany({ where: { id: { in: saleIds }, customerId: { not: null } }, select: { id: true } })).map((x) => x.id) : []);
+  const items = lines.filter((l) => {
+    const src = l.source ?? "";
+    if (!l.productId || src.startsWith("WO:") || src.startsWith("HK:")) return false;
+    return !(src.startsWith("SALE:") && withCustomer.has(src.slice(5)));
+  }).map((l) => ({ productId: l.productId, name: l.name, quantity: n(l.quantity) }));
+  if (items.length) await addSoldDevices(tx, customerId, items, { invoiceId });
 }
 
 /** İptalde stok ve seri / lot hareketleri geri alınır. İade faturasıyla giren numara sonradan çıkmışsa iptal durur. */
@@ -285,6 +301,7 @@ async function issueOne(me: Me, id: string): Promise<{ msg: string; ok: boolean 
       const shown = invoiceNo ?? docNo;
       if (!iade) await flagSources(tx, inv, "ISSUED", shown, me.id, `Faturalandı · ${shown ?? ""}${live ? "" : " (deneme)"}`);
       await invoiceStock(tx, { ...inv, invoiceNo: shown }, me.id);
+      if (!iade) await invoiceDevices(tx, inv.id, customerId, asLines(inv.lines));
     });
     await audit(me, "UPDATE", "Invoice", { entityId: inv.id, label: `Fatura kesildi${live ? "" : " (deneme)"} · ${invoiceNo ?? kind}`, customerId: inv.customerId });
     if (!live) return { msg: `Fatura kesildi: ${invoiceNo} (deneme, resmi değil)`, ok: true };
@@ -334,6 +351,8 @@ export async function cancelInvoice(fd: FormData) {
       await syncCari(tx, "Invoice", inv.id);
       // elle eklenen bekleyen hakedişler faturayla düşer; ödenmiş olan kalır (Hakedişler sayfasından geri alınır)
       await tx.earning.deleteMany({ where: { invoiceId: inv.id, status: "PENDING" } });
+      // [MÜŞTERİ 2026-12-24] faturayla açılan cihaz kartı da kalkar; servisi açılmış ya da elle değiştirilmiş kart kalır
+      await tx.customerDevice.deleteMany({ where: { invoiceId: inv.id, ...untouchedDevice } });
     });
     await audit(me, "UPDATE", "Invoice", { entityId: inv.id, label: `Fatura iptal · ${inv.invoiceNo ?? ""}`, customerId: inv.customerId });
   });
