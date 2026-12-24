@@ -2,11 +2,10 @@ import Link from "next/link";
 import { FIN_TAB_GROUPS } from "@/lib/menu";
 import { requirePerm } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { d, isoDate, tl } from "@/lib/format";
+import { d, tl } from "@/lib/format";
 import { finTabs } from "@/lib/finance";
-import { PageHead, Card, SubTabs, Table, Empty, F, Badge } from "@/components/ui";
-import { Submit } from "@/components/client";
-import { createLoan } from "@/app/actions/bank";
+import { PageHead, Card, SubTabs, Table, Empty, Badge } from "@/components/ui";
+import { LoanForm } from "./form";
 import { loans } from "./query";
 
 type SP = Record<string, string | undefined>;
@@ -21,7 +20,7 @@ export default async function Krediler({ searchParams }: { searchParams: Promise
     db.bankAccount.findMany({ where: { kind: { not: "KREDI_KARTI" }, closedAt: null, currency: "TRY" }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
   ]);
   const totLeft = rows.reduce((s, r) => s + r.leftPrincipal, 0), totLeftAll = rows.reduce((s, r) => s + r.leftTotal, 0);
-  const in30 = rows.flatMap((r) => r.l.installments.filter((i) => !i.paidAt && i.dueDate.getTime() < Date.now() + 30 * 86400000)).reduce((s, i) => s + Number(i.total), 0);
+  const in30 = rows.flatMap((r) => r.l.installments.filter((i) => !i.paidAt && !i.cancelledAt && i.dueDate.getTime() < Date.now() + 30 * 86400000)).reduce((s, i) => s + Number(i.total), 0);
   const tab = (k: string, l: string) => <Link className={(sp.durum ?? "") === k ? "on" : ""} href={k ? `/finans/krediler?durum=${k}` : "/finans/krediler"}>{l}</Link>;
   return (
     <>
@@ -35,9 +34,9 @@ export default async function Krediler({ searchParams }: { searchParams: Promise
         <div className="stat"><div className="v">{tl(in30)}</div><div className="l">30 gün içinde ödenecek (gecikenler dahil)</div></div>
       </div>
       <Card title="Kredi raporu" right={<span className="pills">{tab("", "Açık")}{tab("kapali", "Kapanan")}{tab("tumu", "Tümü")}</span>}>
-        {rows.length === 0 ? <Empty>{sp.durum ? "Kredi yok." : "Henüz kredi yok. Bankadan çekilen krediler ve taksitleri yukarıdaki formdan eklenir."}</Empty> : (
+        {rows.length === 0 ? <Empty>{sp.durum ? "Kredi yok." : "Henüz kredi yok. Bankadan çekilen krediler aşağıdaki Yeni kredi bölümünden eklenir."}</Empty> : (
           <Table head={["Kredi", "Banka", "Kullanım", <span key="a" className="r">Anapara</span>, "Taksit", <span key="o" className="r">Ödenen</span>, <span key="k" className="r">Kalan</span>, "Sıradaki taksit"]} foot={`${rows.length} kredi`}>
-            {rows.map(({ l, paidCount, paidTotal, leftTotal, overdue, next }) => (
+            {rows.map(({ l, paidCount, paidTotal, leftTotal, overdue, next, early }) => (
               <tr key={l.id}>
                 <td><Link href={`/finans/krediler/${l.id}`}>{l.name}</Link>{l.loanNo ? <span className="small muted"> · {l.loanNo}</span> : null}</td>
                 <td>{l.bankAccount.name}</td>
@@ -46,7 +45,7 @@ export default async function Krediler({ searchParams }: { searchParams: Promise
                 <td>{paidCount} / {l.installmentCount}{overdue ? <> <Badge kind="bad">{overdue} gecikmiş</Badge></> : null}</td>
                 <td className="r">{tl(paidTotal)}</td>
                 <td className="r">{tl(leftTotal)}</td>
-                <td>{next ? `${d(next.dueDate)} · ${tl(next.total)}` : <Badge kind="ok">Kapandı</Badge>}</td>
+                <td>{next ? `${d(next.dueDate)} · ${tl(next.total)}` : <Badge kind="ok">{early ? "Erken kapandı" : "Kapandı"}</Badge>}</td>
               </tr>
             ))}
           </Table>
@@ -55,23 +54,7 @@ export default async function Krediler({ searchParams }: { searchParams: Promise
       <details className="card">
         <summary><b>Yeni kredi</b></summary>
         {banks.length === 0 ? <p className="small">Önce Muhasebe → Bankalar'dan TL banka hesabı ekleyin.</p> : (
-          <form action={createLoan} className="form-grid" style={{ marginTop: 10 }}>
-            <F label="Kredi adı *"><input name="name" required placeholder="Ör. İşletme kredisi" /></F>
-            <F label="Kredi no"><input name="loanNo" /></F>
-            <F label="Paranın gireceği hesap *"><select name="bankAccountId" required defaultValue=""><option value="" disabled>Seçin</option>{banks.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></F>
-            <F label="Anapara (₺) *"><input name="principal" type="number" step="0.01" min="0.01" required /></F>
-            <F label="Toplam faiz (₺)"><input name="interest" type="number" step="0.01" min="0" /></F>
-            <F label="BSMV + KKDF (₺)"><input name="tax" type="number" step="0.01" min="0" /></F>
-            <F label="Dosya masrafı (₺)"><input name="fee" type="number" step="0.01" min="0" /></F>
-            <F label="Yıllık faiz oranı (%)"><input name="annualRate" type="number" step="0.0001" min="0" /></F>
-            <F label="Taksit sayısı *"><input name="count" type="number" min="1" max="360" required defaultValue={12} /></F>
-            <F label="Taksit aralığı (ay)"><input name="months" type="number" min="1" max="12" defaultValue={1} /></F>
-            <F label="Kullanım tarihi *"><input name="startDate" type="date" required defaultValue={isoDate(new Date())} /></F>
-            <F label="İlk taksit tarihi *"><input name="firstDue" type="date" required /></F>
-            <F label="Not" wide><input name="note" /></F>
-            <div className="wide"><Submit className="primary">Krediyi kaydet</Submit></div>
-            <p className="small muted wide">Anapara, faiz ve vergi taksitlere eşit bölünür; bankanın ödeme planı farklıysa kredi kartında taksitler tek tek düzenlenebilir.</p>
-          </form>
+          <LoanForm banks={banks} />
         )}
       </details>
     </>

@@ -95,25 +95,7 @@ export async function posRows(range: { from?: Date | null; to?: Date | null }, p
   return rows.sort((a, b) => b.date.getTime() - a.date.getTime());
 }
 
-/** Taksit planı: anapara, faiz ve vergi taksitlere eşit bölünür; kuruş farkı son taksitte. */
-export function loanPlan(o: { principal: number; interest: number; tax: number; count: number; first: Date; months: number }) {
-  const out: { no: number; dueDate: Date; principal: number; interest: number; tax: number; total: number }[] = [];
-  const pEach = r2(o.principal / o.count), iEach = r2(o.interest / o.count), tEach = r2(o.tax / o.count);
-  for (let i = 0; i < o.count; i++) {
-    const last = i === o.count - 1;
-    const principal = last ? r2(o.principal - pEach * (o.count - 1)) : pEach;
-    const interest = last ? r2(o.interest - iEach * (o.count - 1)) : iEach;
-    const tax = last ? r2(o.tax - tEach * (o.count - 1)) : tEach;
-    // İstanbul gününe göre ay eklenir; 31'i olmayan ayda ayın son günü alınır (31 Ocak → 28/29 Şubat, 31 Mart)
-    const tr = new Date(+o.first + 3 * 3600_000);
-    const y = tr.getUTCFullYear(), mo = tr.getUTCMonth() + i * o.months, d = tr.getUTCDate();
-    const lastDay = new Date(Date.UTC(y, mo + 1, 0)).getUTCDate();
-    const tod = tr.getUTCHours() * 3600_000 + tr.getUTCMinutes() * 60_000 + tr.getUTCSeconds() * 1000;
-    const due = new Date(Date.UTC(y, mo, Math.min(d, lastDay)) + tod - 3 * 3600_000);
-    out.push({ no: i + 1, dueDate: due, principal, interest, tax, total: r2(principal + interest + tax) });
-  }
-  return out;
-}
+export { loanPlan } from "./loan-plan";
 
 /** İşlem tarihi: bugünse şu an, geçmiş / ileri günse o günün öğlesi (kasa raporu o güne düşer). */
 export function moveDate(v: string | null | undefined): Date {

@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { requirePerm } from "@/lib/auth";
 import { attempt, done, fail, UserError } from "@/lib/action";
 import { bankPos } from "@/lib/ledger";
+import { earlyClose, ratePlan, type PlanRow } from "@/lib/loan-plan";
 import { audit } from "@/lib/audit";
 import { bool, money, n, num, optNum, optStr, parseDate, str, tl } from "@/lib/format";
 import { cariDocNo } from "@/lib/doc-counter";
@@ -194,18 +195,45 @@ export async function createLoan(fd: FormData) {
     if (!bank) throw new UserError("Kredinin geçeceği banka hesabını seçin");
     const name = str(fd, "name");
     if (!name) throw new UserError("Kredi adını yazın");
-    const principal = r2(num(fd, "principal")), interest = r2(optNum(fd, "interest") ?? 0), tax = r2(optNum(fd, "tax") ?? 0), fee = r2(optNum(fd, "fee") ?? 0);
-    const count = Math.round(num(fd, "count")), months = Math.max(1, Math.round(optNum(fd, "months") ?? 1));
+    const principal = r2(num(fd, "principal")), fee = r2(optNum(fd, "fee") ?? 0);
+    const months = Math.max(1, Math.round(optNum(fd, "months") ?? 1));
     if (!(principal > 0)) throw new UserError("Anaparayı yazın");
-    if (!(count >= 1 && count <= 360)) throw new UserError("Taksit sayısı 1 ile 360 arasında olmalı");
-    if (interest < 0 || tax < 0 || fee < 0) throw new UserError("Faiz, vergi ve masraf eksi olamaz");
+    if (fee < 0) throw new UserError("Masraf eksi olamaz");
     const start = parseDate(str(fd, "startDate"));
-    const first = parseDate(str(fd, "firstDue"));
-    if (!start || !first) throw new UserError("Kullanım tarihi ve ilk taksit tarihini seçin");
+    if (!start) throw new UserError("Kullanım tarihini seçin");
     const date = moveDate(str(fd, "startDate"));
-    const plan = loanPlan({ principal, interest, tax, count, first: new Date(+first + 12 * 3600_000), months });
+    // [MÜŞTERİ 2026-12-24] Wolvox gibi: oranla eşit taksit (aylık faiz, BSMV, KKDF), bankanın Excel planı ya da (eski) toplam tutarla
+    const monthlyRate = optNum(fd, "monthlyRate"), bsmv = optNum(fd, "bsmv") ?? 0, kkdf = optNum(fd, "kkdf") ?? 0;
+    let plan: PlanRow[];
+    if (str(fd, "planMode") === "banka") {
+      let raw: { due: string; principal: number; interest: number; tax: number }[] = [];
+      try { raw = JSON.parse(str(fd, "planRows") || "[]"); } catch { throw new UserError("Banka planı okunamadı; dosyayı yeniden seçin"); }
+      if (!Array.isArray(raw) || !raw.length || raw.length > 360) throw new UserError("Banka planında 1 ile 360 arası taksit olmalı");
+      plan = raw.map((x, i) => {
+        const due = parseDate(String(x.due ?? ""));
+        const p = r2(Number(x.principal)), fi = r2(Number(x.interest)), t = r2(Number(x.tax));
+        if (!due || ![p, fi, t].every((v) => Number.isFinite(v) && v >= 0)) throw new UserError(`Banka planının ${i + 1}. satırı geçersiz`);
+        return { no: i + 1, dueDate: new Date(+due + 12 * 3600_000), principal: p, interest: fi, tax: t, total: r2(p + fi + t) };
+      });
+      const sumP = r2(plan.reduce((x, y) => x + y.principal, 0));
+      if (Math.abs(sumP - principal) > 0.05) throw new UserError(`Banka planındaki anapara toplamı ${tl(sumP)}, kredi anaparası ${tl(principal)}; ikisi aynı olmalı`);
+    } else {
+      const count = Math.round(num(fd, "count"));
+      if (!(count >= 1 && count <= 360)) throw new UserError("Taksit sayısı 1 ile 360 arasında olmalı");
+      const first = parseDate(str(fd, "firstDue"));
+      if (!first) throw new UserError("İlk taksit tarihini seçin");
+      if (monthlyRate != null) {
+        if (!(monthlyRate >= 0 && monthlyRate < 100) || bsmv < 0 || kkdf < 0 || bsmv >= 100 || kkdf >= 100) throw new UserError("Faiz, BSMV ve KKDF oranı 0 ile 100 arasında olmalı");
+        plan = ratePlan({ principal, count, monthlyRate, bsmv, kkdf, first: new Date(+first + 12 * 3600_000), months });
+      } else {
+        const interest = r2(optNum(fd, "interest") ?? 0), tax = r2(optNum(fd, "tax") ?? 0);
+        if (interest < 0 || tax < 0) throw new UserError("Faiz ve vergi eksi olamaz");
+        plan = loanPlan({ principal, interest, tax, count, first: new Date(+first + 12 * 3600_000), months });
+      }
+    }
+    const count = plan.length, interest = r2(plan.reduce((x, y) => x + y.interest, 0)), tax = r2(plan.reduce((x, y) => x + y.tax, 0));
     const loan = await db.$transaction(async (tx) => {
-      const l = await tx.bankLoan.create({ data: { bankAccountId: bank.id, name, loanNo: optStr(fd, "loanNo"), principal, interest, tax, fee, annualRate: optNum(fd, "annualRate"), startDate: date, installmentCount: count, note: optStr(fd, "note"), createdById: me.id, installments: { create: plan } } });
+      const l = await tx.bankLoan.create({ data: { bankAccountId: bank.id, name, loanNo: optStr(fd, "loanNo"), principal, interest, tax, fee, annualRate: monthlyRate != null ? Math.round(monthlyRate * 12 * 10000) / 10000 : optNum(fd, "annualRate"), startDate: date, installmentCount: count, note: optStr(fd, "note"), createdById: me.id, installments: { create: plan } } });
       const use = await tx.cashMovement.create({ data: { bankAccountId: bank.id, amount: principal, method: "TRANSFER", kind: "BANKA_FIS", category: "KREDI_KULLANIM", refType: "BankLoan", refId: l.id, note: `${name} kullanımı`, docNo: l.loanNo, userId: me.id, createdAt: date } });
       if (fee > 0) await tx.cashMovement.create({ data: { bankAccountId: bank.id, amount: -fee, method: "TRANSFER", kind: "BANKA_FIS", category: "KREDI_MASRAF", refType: "BankLoan", refId: l.id, note: `${name} dosya masrafı`, userId: me.id, createdAt: date } });
       await tx.bankLoan.update({ where: { id: l.id }, data: { cashMovementId: use.id } });
@@ -225,6 +253,7 @@ export async function payLoanInstallment(fd: FormData) {
     const inst = await db.bankLoanInstallment.findUnique({ where: { id: str(fd, "id") }, include: { loan: true } });
     if (!inst) throw new UserError("Taksit bulunamadı");
     if (inst.paidAt) throw new UserError("Bu taksit ödenmiş");
+    if (inst.cancelledAt) throw new UserError("Kredi erken kapatıldı; bu taksit ödenmez");
     const target = optStr(fd, "source") ?? `bank:${inst.loan.bankAccountId}`;
     const date = moveDate(str(fd, "date"));
     await db.$transaction(async (tx) => {
@@ -237,7 +266,7 @@ export async function payLoanInstallment(fd: FormData) {
       const fi = r2(n(inst.interest) + n(inst.tax));
       if (fi > 0) await tx.cashMovement.create({ data: { ...base, amount: -fi, category: "KREDI_FAIZ", note: `${inst.loan.name} ${inst.no}. taksit faiz ve vergi` } });
       await tx.bankLoanInstallment.update({ where: { id: inst.id }, data: { paidAt: date, paidAmount: total, cashMovementId: a.id } });
-      const left = await tx.bankLoanInstallment.count({ where: { loanId: inst.loanId, paidAt: null } });
+      const left = await tx.bankLoanInstallment.count({ where: { loanId: inst.loanId, paidAt: null, cancelledAt: null } });
       if (!left) await tx.bankLoan.update({ where: { id: inst.loanId }, data: { closedAt: date } });
     });
     await audit(me, "UPDATE", "BankLoan", { entityId: inst.loanId, label: `${inst.loan.name} ${inst.no}. taksit ödendi ${tl(inst.total)}` });
@@ -252,6 +281,8 @@ export async function undoLoanInstallment(fd: FormData) {
   await attempt(async () => {
     const inst = await db.bankLoanInstallment.findUnique({ where: { id: str(fd, "id") }, include: { loan: true } });
     if (!inst?.paidAt) throw new UserError("Ödenmemiş taksit");
+    if (inst.earlyClose) throw new UserError("Erken kapatmayı kredi sayfasındaki \"Erken kapatmayı geri al\" ile geri alın");
+    if (await db.bankLoanInstallment.count({ where: { loanId: inst.loanId, earlyClose: true } })) throw new UserError("Kredi erken kapatıldı; önce erken kapatmayı geri alın");
     await db.$transaction(async (tx) => {
       const rows = await tx.cashMovement.findMany({ where: { refType: "BankLoanInstallment", refId: inst.id, kind: "BANKA_FIS" } });
       for (const r of rows) await tx.cashMovement.create({ data: reversalData(r, `Geri alındı · ${r.note ?? ""}`, me.id) });
@@ -277,6 +308,64 @@ export async function deleteLoan(fd: FormData) {
   });
   await audit(me, "DELETE", "BankLoan", { entityId: loan.id, label: `${loan.name} silindi` });
   return done("Kredi silindi", "/finans/krediler");
+}
+
+/** [MÜŞTERİ 2026-12-24] Erken kapatma (Wolvox "krediyi kapat"): girilen tutar bankadan / kasadan çıkar; kalan anapara anapara,
+ *  fazlası faiz ve vergi satırına yazılır. Ödenmemiş taksitler kapanır (silinmez), geri alınabilir. */
+export async function closeLoanEarly(fd: FormData) {
+  const me = await requirePerm("finance.allCash");
+  const id = str(fd, "id");
+  const back = `/finans/krediler/${id}`;
+  await attempt(async () => {
+    const loan = await db.bankLoan.findUnique({ where: { id }, include: { installments: { orderBy: { no: "asc" } } } });
+    if (!loan) throw new UserError("Kredi bulunamadı");
+    const open = loan.installments.filter((i) => !i.paidAt && !i.cancelledAt);
+    if (!open.length) throw new UserError("Kredinin ödenmemiş taksiti yok");
+    const date = moveDate(str(fd, "date"));
+    const calc = earlyClose({ startDate: loan.startDate, at: date, installments: loan.installments.map((i) => ({ no: i.no, dueDate: i.dueDate, principal: n(i.principal), interest: n(i.interest), tax: n(i.tax), open: !i.paidAt && !i.cancelledAt })) });
+    const amount = r2(optNum(fd, "amount") ?? calc.total);
+    if (amount - calc.principal < -0.009) throw new UserError(`Kapatma tutarı kalan anaparadan (${tl(calc.principal)}) az olamaz`);
+    const extra = r2(amount - calc.principal);
+    // faiz / vergi ayrımı hesaplanan orana göre; banka farklı tutar bildirdiyse fark faize yazılır
+    const tax = calc.interest + calc.tax > 0 ? Math.min(extra, r2((extra * calc.tax) / (calc.interest + calc.tax))) : 0;
+    const interest = r2(extra - tax);
+    const target = optStr(fd, "source") ?? `bank:${loan.bankAccountId}`;
+    await db.$transaction(async (tx) => {
+      const src = await sourceOf(tx, target);
+      const bal = await balance(tx, { cashboxId: src.cashboxId, bankAccountId: src.bankAccountId }, !!src.cashboxId);
+      if (src.cashboxId && amount - bal > 0.009) throw new UserError(`${src.label} nakit bakiyesi ${tl(bal)}`);
+      const no = Math.max(...loan.installments.map((i) => i.no)) + 1;
+      const row = await tx.bankLoanInstallment.create({ data: { loanId: loan.id, no, dueDate: date, principal: calc.principal, interest, tax, total: amount, paidAt: date, paidAmount: amount, earlyClose: true } });
+      const base = { cashboxId: src.cashboxId ?? null, bankAccountId: src.bankAccountId ?? null, method: src.method, kind: "BANKA_FIS", refType: "BankLoanInstallment", refId: row.id, userId: me.id, createdAt: date, docNo: loan.loanNo };
+      const a = await tx.cashMovement.create({ data: { ...base, amount: -calc.principal, category: "KREDI_ANAPARA", note: `${loan.name} erken kapatma anapara` } });
+      if (extra > 0) await tx.cashMovement.create({ data: { ...base, amount: -extra, category: "KREDI_FAIZ", note: `${loan.name} erken kapatma faiz ve vergi` } });
+      await tx.bankLoanInstallment.update({ where: { id: row.id }, data: { cashMovementId: a.id } });
+      await tx.bankLoanInstallment.updateMany({ where: { id: { in: open.map((i) => i.id) } }, data: { cancelledAt: date } });
+      await tx.bankLoan.update({ where: { id: loan.id }, data: { closedAt: date } });
+    });
+    await audit(me, "UPDATE", "BankLoan", { entityId: loan.id, label: `${loan.name} erken kapatıldı ${tl(amount)}` });
+  });
+  return done("Kredi erken kapatıldı", back);
+}
+
+/** Erken kapatmayı geri alır: ödeme ters hareketle kapanır, kapanan taksitler yeniden açılır. */
+export async function undoLoanEarlyClose(fd: FormData) {
+  const me = await requirePerm("finance.allCash");
+  const id = str(fd, "id");
+  await attempt(async () => {
+    const row = await db.bankLoanInstallment.findFirst({ where: { loanId: id, earlyClose: true }, include: { loan: true } });
+    if (!row) throw new UserError("Erken kapatma bulunamadı");
+    await db.$transaction(async (tx) => {
+      const rows = await tx.cashMovement.findMany({ where: { refType: "BankLoanInstallment", refId: row.id, kind: "BANKA_FIS" } });
+      for (const r of rows) await tx.cashMovement.create({ data: reversalData(r, `Geri alındı · ${r.note ?? ""}`, me.id) });
+      await tx.cashMovement.updateMany({ where: { id: { in: rows.map((r) => r.id) } }, data: { refType: "BankLoanInstallmentUndone" } });
+      await tx.bankLoanInstallment.delete({ where: { id: row.id } });
+      await tx.bankLoanInstallment.updateMany({ where: { loanId: id, cancelledAt: { not: null } }, data: { cancelledAt: null } });
+      await tx.bankLoan.update({ where: { id }, data: { closedAt: null } });
+    });
+    await audit(me, "UPDATE", "BankLoan", { entityId: id, label: `${row.loan.name} erken kapatma geri alındı` });
+  });
+  return done("Erken kapatma geri alındı", `/finans/krediler/${id}`);
 }
 
 // ─────────────── Banka ekstresi aktarımı ───────────────
@@ -398,6 +487,7 @@ export async function saveLoanInstallment(fd: FormData) {
     const inst = await db.bankLoanInstallment.findUnique({ where: { id: str(fd, "id") }, include: { loan: true } });
     if (!inst) throw new UserError("Taksit bulunamadı");
     if (inst.paidAt) throw new UserError("Ödenmiş taksit düzeltilmez; önce ödemeyi geri alın");
+    if (inst.cancelledAt) throw new UserError("Kredi erken kapatıldı; bu taksit düzeltilmez");
     const due = parseDate(str(fd, "dueDate"));
     const principal = r2(num(fd, "principal")), interest = r2(optNum(fd, "interest") ?? 0), tax = r2(optNum(fd, "tax") ?? 0);
     if (!due) throw new UserError("Vade tarihini seçin");

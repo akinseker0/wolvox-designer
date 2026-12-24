@@ -981,6 +981,9 @@ model BankLoanInstallment {
   paidAt         DateTime?
   paidAmount     Decimal?  @db.Decimal(14, 2)
   cashMovementId String? @db.MediumText
+  // [MÜŞTERİ 2026-12-24] erken kapatma (Wolvox "krediyi kapat"): kapatma satırı earlyClose; kalan taksitler cancelledAt ile kapanır
+  earlyClose     Boolean   @default(false)
+  cancelledAt    DateTime?
 
   @@index([loanId, no])
 }

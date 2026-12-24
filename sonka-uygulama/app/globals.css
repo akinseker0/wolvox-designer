@@ -306,6 +306,12 @@ details > summary { cursor: pointer; font-weight: 600; }
 .pills a { padding: 3px 10px; border-radius: var(--r-sm); border: 1px solid transparent; color: var(--muted); font-size: 12.5px; font-weight: 500; }
 .pills a:hover { color: var(--text); text-decoration: none; }
 .pills a.on { background: var(--panel); color: var(--text); border-color: var(--line); }
+.pills button { padding: 3px 10px; border-radius: var(--r-sm); border: 1px solid transparent; background: none; color: var(--muted); font-size: 12.5px; font-weight: 500; cursor: pointer; }
+.pills button.on { background: var(--panel); color: var(--text); border-color: var(--line); }
+/* [MÜŞTERİ 2026-12-24] kredi ödeme planı ön izlemesi: hücreler düzenlenebilir */
+.loan-plan input { width: 100%; min-width: 92px; padding: 3px 6px; }
+.loan-plan input[type=number] { text-align: right; }
+.loan-plan td { padding-top: 3px; padding-bottom: 3px; }
 .steps { display: flex; gap: 6px; align-items: center; margin: 0 0 16px; flex-wrap: wrap; }
 .steps > span { padding: 4px 10px; border-radius: var(--r-sm); background: var(--panel-2); border: 1px solid var(--line); color: var(--muted); font-size: 12.5px; font-weight: 500; }
 .steps > span.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
