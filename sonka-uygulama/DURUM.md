@@ -118,6 +118,12 @@ Dönem İstanbul saatiyle bugünü içeren gün, hafta (Pazartesi–Pazar), ay y
 | Bekleyen işler | Planlanan tarihi dönem sonuna kadar olan ya da tarihsiz açık işler (gecikenler dahil). | İş listesi, önce öncelik |
 | Acil işler | Bekleyen işlerden önceliği Acil olanlar. | İş listesi |
 
+## Cari mutabakat ve cari virman kaldırıldı (müşteri isteği, 2026-12-24)
+- Mutabakat: Muhasebe > Cari hesaplar > Mutabakatlar sekmesi, cari ekstresindeki "Mutabakat" kartı, mutabakat mektubu PDF'i ve cariye giden oturumsuz yanıt sayfası (`/mutabakat/...`) programdan çıktı. Daha önce gönderilmiş bağlantılar artık açılmaz.
+- Virman: Cari hesaplar > Virman sekmesi ve sayfası programdan çıktı; yeni virman yazılamaz.
+- Veritabanı değişmedi: `CariReconciliation` tablosu ve kayıtları yerinde, eski yedekler içe aktarılır. Eski virman satırları ekstrede ve bakiyede "Virman" türüyle aynen görünür; birini silmek iki carideki satırı birlikte geri alır.
+- Ekstre, ekstre paylaşımı, dekont, tahsilat, vade takibi, yaşlandırma ve kasalar arası aktarım aynen çalışır.
+
 ## Düzen taraması (müşteri isteği, 2026-12-23)
 
 Listelerde işlem düğmeleri üst üste biniyor, satırlar taşıyordu. Neden: düğme dizisi sınıfı (actions / inline) doğrudan tablo hücresine verilmişti; hücre esneyip satırın dışına taşıyordu. 26 hücrede düğmeler hücre içindeki bir kutuya alındı. Personel girişlerinde Durum artık her satırda aynı rozet; aktif / pasif yapma düğmesi işlemlere taşındı ("Pasif yap" / "Aktif yap"). Ödeme ayarlarında Aktif / Pasif de rozet. 153 sayfa 1366, 1920 ve 390 genişlikte tarandı (üst üste binen ya da hücreden taşan öğe, yatay taşma, kesik düğme yazısı): önce 6 ekranda sorun, sonra 0. Yalnız Chromium'la denendi; Edge aynı motoru kullanır (doğrulanmadı).

@@ -13,7 +13,6 @@ import { CARI_KIND, MANUAL_KINDS, rebuildAllCari, syncCustomerCari } from "@/lib
 import { cariDocNo } from "@/lib/doc-counter";
 import { rateOf } from "@/lib/fx";
 import { cariStatement } from "@/lib/cari-statement";
-import { randomBytes } from "node:crypto";
 import { moveDate, reversalData, toAccountAmount } from "@/lib/bank";
 import { installmentsOf } from "@/lib/bank-labels";
 
@@ -143,7 +142,7 @@ export async function deleteCariMovement(fd: FormData) {
       const pays = await tx.payment.findMany({ where: { accountMovementId: m.id, reversedAt: null } });
       if (pays.length && (await tx.payment.count({ where: { refundOfId: { in: pays.map((p) => p.id) }, reversedAt: null } }))) throw new UserError("Bu tahsilatın iadesi var; önce iadeyi geri alın");
       if (pays.length) await tx.payment.updateMany({ where: { id: { in: pays.map((p) => p.id) } }, data: { reversedAt: new Date() } });
-      // virman: karşı carideki satır da silinir
+      // eski virman kaydı: karşı carideki satır da silinir
       if (m.pairId) await tx.accountMovement.deleteMany({ where: { pairId: m.pairId } });
       else await tx.accountMovement.delete({ where: { id: m.id } });
     });
@@ -172,38 +171,6 @@ export async function rebuildCari() {
   return done(`Cari satırları ${count} belgeden yeniden yazıldı`, "/finans/cari");
 }
 
-/** Cariler arası virman (Wolvox TK_CariVirmanF): bir cari borçlanır, diğeri alacaklanır; tek belge no, birlikte geri alınır. */
-export async function addCariVirman(fd: FormData) {
-  const me = await requirePerm("cari.manage");
-  const back = optStr(fd, "back");
-  await attempt(async () => {
-    const fromId = str(fd, "debitId"), toId = str(fd, "creditId");
-    if (!fromId || !toId) throw new UserError("İki cariyi de seçin");
-    if (fromId === toId) throw new UserError("Aynı cari seçilemez");
-    const [a, b] = await Promise.all([
-      db.customer.findFirst({ where: { id: fromId, deletedAt: null }, select: { id: true, name: true } }),
-      db.customer.findFirst({ where: { id: toId, deletedAt: null }, select: { id: true, name: true } }),
-    ]);
-    if (!a || !b) throw new UserError("Cari bulunamadı");
-    const amount = r2(num(fd, "amount"));
-    if (!(amount > 0)) throw new UserError("Tutar sıfırdan büyük olmalı");
-    const date = moveDate(str(fd, "date"));
-    const note = optStr(fd, "note");
-    const pairId = randomBytes(12).toString("hex");
-    await db.$transaction(async (tx) => {
-      const no = await cariDocNo(tx, optStr(fd, "docNo"));
-      await tx.accountMovement.createMany({
-        data: [
-          { customerId: a.id, date, debit: amount, credit: 0, kind: "VIRMAN", auto: false, docNo: no, note: [`Virman · karşı cari ${b.name}`, note].filter(Boolean).join(" · "), pairId, userId: me.id },
-          { customerId: b.id, date, debit: 0, credit: amount, kind: "VIRMAN", auto: false, docNo: no, note: [`Virman · karşı cari ${a.name}`, note].filter(Boolean).join(" · "), pairId, userId: me.id },
-        ],
-      });
-    });
-    await audit(me, "CREATE", "AccountMovement", { label: `Virman ${tl(amount)}: ${a.name} borç, ${b.name} alacak`, customerId: a.id });
-  });
-  return done("Virman kaydedildi", back ?? "/finans/cari");
-}
-
 /** Kur farkı dekontu (Wolvox: Dövizli cari kur farkı): döviz bakiyesi × güncel kur − TL bakiye. */
 export async function addKurFarki(fd: FormData) {
   const me = await requirePerm("cari.manage");
@@ -230,68 +197,6 @@ export async function addKurFarki(fd: FormData) {
     await audit(me, "CREATE", "AccountMovement", { label: `${s.c.name} · kur farkı ${tl(diff)}`, customerId });
   });
   return done("Kur farkı dekontu yazıldı", `/musteriler/${customerId}/cari`);
-}
-
-/** Mutabakat mektubu hazırlar (Wolvox TK_OnlineMutabakatF): seçilen tarihteki bakiye + yanıt bağlantısı. */
-export async function createReconciliation(fd: FormData) {
-  const me = await requirePerm("cari.manage");
-  const customerId = str(fd, "customerId");
-  await attempt(async () => {
-    const c = await db.customer.findFirst({ where: { id: customerId, deletedAt: null }, select: { id: true, name: true } });
-    if (!c) throw new UserError("Cari bulunamadı");
-    const day = parseDate(str(fd, "asOf")) ?? parseDate(new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Istanbul" }))!;
-    const asOf = new Date(+day + 86400_000 - 1);
-    const sum = await db.accountMovement.aggregate({ where: { customerId, date: { lte: asOf } }, _sum: { debit: true, credit: true } });
-    const balance = r2(Number(sum._sum.debit ?? 0) - Number(sum._sum.credit ?? 0));
-    const r = await db.cariReconciliation.create({ data: { customerId, asOf, balance, token: randomBytes(18).toString("base64url"), userId: me.id } });
-    await audit(me, "CREATE", "CariReconciliation", { entityId: r.id, label: `${c.name} · mutabakat ${tl(balance)}`, customerId });
-  });
-  return done("Mutabakat mektubu hazırlandı", `/musteriler/${customerId}/cari`);
-}
-
-/** Mutabakatın gönderildiğini işaretler (WhatsApp / e-posta / elden). */
-export async function markReconciliationSent(fd: FormData) {
-  const me = await requirePerm("cari.manage");
-  const r = await db.cariReconciliation.findUnique({ where: { id: str(fd, "id") }, include: { customer: { select: { name: true } } } });
-  if (r && r.status === "HAZIR") {
-    const channel = ["EPOSTA", "WHATSAPP", "ELDEN"].includes(str(fd, "channel")) ? str(fd, "channel") : "ELDEN";
-    await db.cariReconciliation.update({ where: { id: r.id }, data: { status: "GONDERILDI", channel, sentAt: new Date() } });
-    await audit(me, "UPDATE", "CariReconciliation", { entityId: r.id, label: `${r.customer.name} · mutabakat gönderildi (${channel})`, customerId: r.customerId });
-  }
-  return done("Gönderildi olarak işaretlendi", optStr(fd, "back") ?? (r ? `/musteriler/${r.customerId}/cari` : undefined));
-}
-
-/** Yanıtı elle işler (telefonla / imzalı kâğıtla gelen cevap). */
-export async function answerReconciliationManual(fd: FormData) {
-  const me = await requirePerm("cari.manage");
-  const r = await db.cariReconciliation.findUnique({ where: { id: str(fd, "id") }, include: { customer: { select: { name: true } } } });
-  if (r) {
-    const ok = str(fd, "answer") === "ONAYLANDI";
-    await db.cariReconciliation.update({ where: { id: r.id }, data: { status: ok ? "ONAYLANDI" : "ITIRAZ", answeredAt: new Date(), answerName: optStr(fd, "answerName"), answerNote: optStr(fd, "answerNote") } });
-    await audit(me, "UPDATE", "CariReconciliation", { entityId: r.id, label: `${r.customer.name} · mutabakat ${ok ? "onaylandı" : "itiraz"} (elle)`, customerId: r.customerId });
-  }
-  return done("Yanıt kaydedildi", optStr(fd, "back") ?? (r ? `/musteriler/${r.customerId}/cari` : undefined));
-}
-
-export async function deleteReconciliation(fd: FormData) {
-  const me = await requirePerm("cari.manage");
-  const r = await db.cariReconciliation.findUnique({ where: { id: str(fd, "id") }, include: { customer: { select: { name: true } } } });
-  if (r) {
-    await db.cariReconciliation.delete({ where: { id: r.id } });
-    await audit(me, "DELETE", "CariReconciliation", { entityId: r.id, label: `${r.customer.name} · mutabakat silindi`, customerId: r.customerId });
-  }
-  return done("Mutabakat silindi", r ? `/musteriler/${r.customerId}/cari` : undefined);
-}
-
-/** WhatsApp / e-posta bağlantısına basılınca (TrackedLink): mutabakatı gönderildi işaretler, sayfa değişmez. */
-export async function markReconciliationShared(fd: FormData) {
-  const me = await requirePerm("cari.manage");
-  const r = await db.cariReconciliation.findUnique({ where: { id: str(fd, "id") }, include: { customer: { select: { name: true } } } });
-  if (!r || r.status !== "HAZIR") return;
-  const channel = str(fd, "via") === "EPOSTA" ? "EPOSTA" : "WHATSAPP";
-  await db.cariReconciliation.update({ where: { id: r.id }, data: { status: "GONDERILDI", channel, sentAt: new Date() } });
-  await audit(me, "UPDATE", "CariReconciliation", { entityId: r.id, label: `${r.customer.name} · mutabakat ${channel === "EPOSTA" ? "e-postayla" : "WhatsApp'la"} gönderildi`, customerId: r.customerId });
-  revalidatePath(`/musteriler/${r.customerId}/cari`);
 }
 
 /** Ekstre bağlantısı paylaşıldığında işlem geçmişine yazar. */

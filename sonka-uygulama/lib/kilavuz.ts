@@ -82,7 +82,7 @@ export const GUIDE: GuideTopic[] = [
       ] },
       { id: "cari", title: "Cari hareketler", text: [
         "Cari hesap yetkisi olanlar müşteri kartında \"Cari hareketler\" kutusunda borç, alacak, bakiye ve son 10 hareketi yürüyen bakiyeyle görür; Excel ve PDF düğmeleri ekstrenin tamamını indirir.",
-        "\"Ekstrenin tamamı\" tarih aralığıyla süzme, açık / kapalı hareketler, tahsilat, dekont ve mutabakat sayfasını açar.",
+        "\"Ekstrenin tamamı\" tarih aralığıyla süzme, açık / kapalı hareketler, tahsilat ve dekont sayfasını açar.",
       ] },
       { id: "silme", title: "Müşteri silme", text: [
         "Servisi ya da satışı olan müşteri silinemez; önce bağlı kayıtları kontrol edin.",
