@@ -118,6 +118,12 @@ Dönem İstanbul saatiyle bugünü içeren gün, hafta (Pazartesi–Pazar), ay y
 | Bekleyen işler | Planlanan tarihi dönem sonuna kadar olan ya da tarihsiz açık işler (gecikenler dahil). | İş listesi, önce öncelik |
 | Acil işler | Bekleyen işlerden önceliği Acil olanlar. | İş listesi |
 
+## Krediler Wolvox kredi işlemlerine göre (müşteri isteği, 2026-12-24)
+- Yeni kredi (Muhasebe > Krediler): "Oranla hesapla" (aylık faiz %, BSMV ve KKDF faizin yüzdesi, taksit sayısı, aralık, ilk taksit) ya da "Bankanın planını Excel'den al" (.xlsx / .csv; vade, anapara, faiz, BSMV / KKDF, taksit tutarı başlıklardan okunur). Kaydetmeden önce ödeme planı ön izlemesi; vade ve tutar hücreleri elle değiştirilebilir. Plandaki anapara toplamı kredi anaparasına eşit değilse kaydedilmez. Hesap `lib/loan-plan.ts` (tarayıcı ve sunucu aynı).
+- Oranla plan eşit taksit: brüt oran = aylık faiz × (1 + BSMV + KKDF); her taksitte faiz = kalan anapara × aylık faiz, vergi = faiz × (BSMV + KKDF), kuruş farkı son taksitte. Bankaların yuvarlaması kuruş düzeyinde farklı olabilir (doğrulanmadı); fark varsa bankanın planı Excel'den alınır ya da hücre düzeltilir.
+- Erken kapatma (kredi kartında): seçilen gün kapatılırsa ödenecek tutar = kalan anapara + vadesi geçmiş taksitlerin faiz ve vergisi + sıradaki taksitin faizinin önceki vadeden bu yana geçen güne düşen payı. Banka başka tutar söylerse yazılır, fark faiz satırına gider. Bankadan / kasadan anapara ve faiz ayrı çıkar; kalan taksitler silinmez, "Erken kapatmayla kapandı" olur (`BankLoanInstallment.cancelledAt`, kapatma satırı `earlyClose`). Geri alınabilir.
+- Eski krediler değişmez: eski usul (toplam faiz / vergi eşit bölünür) sunucuda hâlâ kabul edilir; şemaya yalnız iki sütun eklendi (`prisma/sql/0004_kredi-erken-kapatma.sql`).
+
 ## Bankalar Muhasebe menüsünde, sade banka formu, tatilde kayan valör (müşteri isteği, 2026-12-24)
 - Muhasebe > Bankalar (`/finans/bankalar`, Kasalar'ın altında, "Kasa ve banka" sekmesinde): banka hesaplarının listesi (tür, IBAN, kart komisyonu, bakiye, dönemde giren / çıkan), para birimi toplamları, "Banka hesabı ekle", hareketler ve Düzenle. Görme `finance.allCash`, ekleme / düzenleme `settings.bankPos`; yalnız tanım yetkisi olan listeyi ve düzenlemeyi görür, bakiye görmez.
 - Ayarlar'daki "Banka hesapları" kartı ve sekmesi kalktı. Kasa ve masraf merkezi tanımları Kasalar sayfasının altında ("Kasa tanımları"); Kasalar'daki banka kutusu kalktı. Eski `/ayarlar/odeme...` adresleri yeni yerlere yönlenir. Firma menü düzeni kayıtlıysa yeni bağlantı önceki bağlantının (Kasalar) arkasına gelir.
