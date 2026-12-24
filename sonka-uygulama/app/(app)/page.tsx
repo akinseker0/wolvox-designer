@@ -48,7 +48,7 @@ async function TodayTasks({ u }: { u: CurrentUser }) {
 function Welcome({ u }: { u: CurrentUser }) {
   return (
     <>
-      <PageHead title={`Hoş geldiniz, ${u.name}`} sub="Teknik Servis yönetimi" />
+      <PageHead title={`Hoş geldiniz, ${u.name}`} sub="Sonka" />
       <Card title="Müşteri sorgula">
         <form action="/ara" className="inline">
           <input name="q" placeholder="Ad, telefon veya müşteri no" minLength={2} style={{ minWidth: 320 }} />

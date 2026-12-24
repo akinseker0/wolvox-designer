@@ -61,7 +61,7 @@ export async function companyInfo() {
   const s = await getSettings([...CO_KEYS, "companyLogoKey"]);
   const addr = [CO_ADDR.neighborhood, CO_ADDR.avenue, CO_ADDR.street, CO_ADDR.buildingNo, CO_ADDR.district, CO_ADDR.city].map((k) => s[k] as string | undefined).filter(Boolean).join(" ");
   return {
-    name: (s.companyName as string | undefined) || "Teknik Servis", logo: (s.companyLogoKey as string | undefined) ?? null, address: addr,
+    name: (s.companyName as string | undefined) || "", logo: (s.companyLogoKey as string | undefined) ?? null, address: addr,
     phones: ((s.companyPhones as { number: string }[] | undefined) ?? []).map((p) => showPhone(p.number)).filter(Boolean),
     emails: ((s.companyEmails as { email: string }[] | undefined) ?? []).map((e) => e.email).filter(Boolean),
     website: (s.companyWebsite as string | undefined) ?? "", tax: [s.companyTaxOffice, s.companyTaxNumber].filter(Boolean).join(" / "),
