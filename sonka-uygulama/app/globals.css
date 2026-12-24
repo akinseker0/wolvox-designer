@@ -899,3 +899,8 @@ body:has(.live-call > *) .sor-balon { --sor-alt: 150px; }
   .sor-pencere { width: 100%; height: calc(100vh - var(--sor-alt) - 80px); height: calc(100dvh - var(--sor-alt) - 80px); }
   body:has(.loc-warn) .sor-balon { --sor-alt: 140px; }
 }
+
+/* Çek / senet al / ver: ek sütunlar "Diğer seçenekler" açıkken görünür */
+.cek-giris .ek { display: none; }
+.cek-giris:has(details.diger[open]) .ek { display: table-cell; }
+.cek-giris details.diger { margin-top: 12px; border-top: 1px solid var(--line-2); padding-top: 10px; }

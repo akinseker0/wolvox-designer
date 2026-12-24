@@ -18,7 +18,7 @@ export default async function Bordrolar({ searchParams }: { searchParams: Promis
   });
   return (
     <>
-      <PageHead title="Çek / senet bordroları" sub="Giriş bordrosu tek cariye ait evrakları, durum bordrosu listeden toplu yapılan işlemi toplar." />
+      <PageHead title="Çek / senet bordroları" sub="Alınan ya da verilen bordro tek cariye bir kerede alınan ya da verilen evrakları, durum bordrosu listeden toplu yapılan işlemi toplar." />
       <CekSenetNav u={u} active="/finans/cek-senet/bordrolar" />
       <Card title={`Bordrolar (${rows.length})`} right={
         <form className="inline" method="get">
