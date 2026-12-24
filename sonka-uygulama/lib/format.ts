@@ -52,10 +52,16 @@ export function parseDate(s: string | null | undefined): Date | null {
   const [, y, mo, da, h = "00", mi = "00"] = m;
   return new Date(`${y}-${mo}-${da}T${h}:${mi}:00+03:00`);
 }
+/** Türkiye takviminde ay ekler (sunucunun saat diliminden bağımsız; Türkiye 2016'dan beri sabit +03:00).
+ *  Ay sonunu aşmaz: 31 Ocak + 1 ay = 28 / 29 Şubat. [2026-12-24] Önceki sürüm sunucu saatini kullanıyordu; UTC sunucuda
+ *  1 Temmuz + 6 ay 31 Aralık çıkıyordu. */
 export function addMonths(date: Date, months: number): Date {
-  const x = new Date(date);
-  x.setMonth(x.getMonth() + months);
-  return x;
+  const OFF = 3 * 3600_000;
+  const t = new Date(new Date(date).getTime() + OFF);
+  const y = t.getUTCFullYear(), m = t.getUTCMonth() + months, d = t.getUTCDate();
+  const last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+  const r = Date.UTC(y, m, Math.min(d, last), t.getUTCHours(), t.getUTCMinutes(), t.getUTCSeconds(), t.getUTCMilliseconds());
+  return new Date(r - OFF);
 }
 /** Telefonu normalize et: yalnız rakamlar, başta 90 / 0 farkı kaldırılır → 5xxxxxxxxx */
 export function normPhone(p: string | null | undefined): string | null {

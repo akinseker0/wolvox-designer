@@ -128,7 +128,7 @@ export default async function CihazKarti({ params }: { params: Promise<{ id: str
                 <input type="hidden" name="deviceId" value={dv.id} />
                 <F label="Stok ürünü (önerilir)"><select name="productId" defaultValue=""><option value="">Seçin (ya da yanda ad yazın)</option>{products.map((p) => <option key={p.id} value={p.id}>{p.name}{p.code ? ` (${p.code})` : ""}</option>)}</select></F>
                 <F label="Ya da parça adı"><input name="name" placeholder="Ör. 1. aşama sediment filtre" /></F>
-                <F label="Değişim periyodu (ay)"><input type="number" name="periodMonths" min={1} max={120} placeholder="Ör. 6" /></F>
+                <F label="Değişim periyodu (ay)"><input type="number" name="periodMonths" min={1} max={120} placeholder="Boşsa stok kartından" /></F>
                 <F label="Son değişim"><input type="date" name="lastChangedAt" defaultValue={isoDate(dv.installedAt)} /></F>
                 <div className="wide"><Submit>Parça ekle</Submit></div>
               </form>

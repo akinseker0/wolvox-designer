@@ -1,5 +1,6 @@
 import "server-only";
 import type { Prisma, WoPriority, WorkOrderStatus } from "@prisma/client";
+import { syncRecipeFilters } from "@/lib/device-filters";
 import { userHasPermWhere } from "./perms";
 import { db } from "./db";
 import { can, type CurrentUser } from "./auth";
@@ -322,8 +323,10 @@ export async function scheduleMaintenance(tx: Tx, workOrderId: string) {
 async function afterDeviceWork(tx: Tx, wo: { id: string; addressId: string | null; doneAt: Date | null; customerDeviceId: string | null; requestType: string; maintenanceContractId: string | null; service: { name: string }; customerDevice: { id: string; installedAt: Date | null } | null }) {
   const at = wo.doneAt ?? new Date();
   if (wo.customerDevice) {
-    if (!wo.customerDevice.installedAt && (wo.requestType === "KURULUM" || /montaj|kurulum/i.test(wo.service.name)))
+    if (!wo.customerDevice.installedAt && (wo.requestType === "KURULUM" || /montaj|kurulum/i.test(wo.service.name))) {
       await tx.customerDevice.update({ where: { id: wo.customerDevice.id }, data: { installedAt: at } });
+      await syncRecipeFilters(tx, wo.customerDevice.id); // [MÜŞTERİ 2026-12-24] reçetedeki filtreler ve kurulumdan değişim tarihleri
+    }
     const used = await tx.workOrderItem.findMany({ where: { workOrderId: wo.id, kind: "PRODUCT", catalogId: { not: null }, OR: [{ result: null }, { result: "DONE" }] }, select: { catalogId: true } });
     const ids = [...new Set(used.map((u) => u.catalogId!))];
     if (ids.length) {

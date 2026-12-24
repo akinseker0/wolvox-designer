@@ -65,7 +65,7 @@ export const GUIDE: GuideTopic[] = [
       { id: "cihaz", title: "Cihaz kartı ve filtre takibi", text: [
         "Müşteri kartındaki Cihazlar kutusundan cihaz eklenir: tür (cihaz ya da su arıtma sistemi), marka, model, seri no, kurulum tarihi ve garanti süresi. 'Kartı aç' işaretliyse kayıttan sonra cihaz kartı açılır.",
         "Cihaz kartında kapasite, özellikler, devreye alma tarihi, garanti başlangıcı ve bitişi, bakım periyodu, kurulu olduğu adres ve belgeler tutulur. Servis ve arıza geçmişi, bakım hatırlatmaları ve sözleşmeler kartta listelenir.",
-        "Parçalar (filtreler): her parçanın değişim periyodu ve son değişim tarihi girilir, sonraki değişim tarihi hesaplanır. 'Bugün değiştirildi' ile tarih ilerler. Üründe reçete varsa 'Ürün reçetesindeki parçaları ekle' tek seferde ekler. Serviste o parçanın ürünü kullanılınca değişim tarihi kendiliğinden güncellenir.",
+        "Parçalar (filtreler): her parçanın değişim periyodu ve son değişim tarihi girilir, sonraki değişim tarihi hesaplanır. 'Bugün değiştirildi' ile tarih ilerler. Stok kartında 'Kaç ayda bir değişir (ay)' dolu olan parçalar, cihazın ürün reçetesindeyse cihaz satılınca, müşteri kartından eklenince ya da kurulum işi bitince kendiliğinden eklenir; son değişim kurulum tarihidir. Elle parça eklerken periyot boşsa stok kartından gelir. 'Ürün reçetesindeki parçaları ekle' eksikleri tek seferde ekler. Serviste o parçanın ürünü kullanılınca değişim tarihi kendiliğinden güncellenir.",
         "Müşteriler > Cihaz ve garanti takibi: garantisi bitecek (ya da bitmiş) cihazlar ve değişimi yaklaşan filtreler, gün aralığıyla. Excel'e aktarılabilir.",
       ] },
       { id: "harita", title: "Müşteri haritası", text: [

@@ -49,12 +49,15 @@ async function productData(fd: FormData) {
   if ((minQty ?? 0) < 0 || (maxQty ?? 0) < 0) throw new UserError("Min / max eksi olamaz");
   if (minQty != null && maxQty != null && maxQty < minQty) throw new UserError("Maksimum stok, minimumdan küçük olamaz");
   const trackMode = TRACK_MODE[str(fd, "trackMode")] ? str(fd, "trackMode") : null;
+  // [MÜŞTERİ 2026-12-24] Filtre değişim periyodu (ay); alan formda yoksa kayıtlı değer korunur
+  const changeMonths = fd.has("changeMonths") ? optNum(fd, "changeMonths") : undefined;
+  if (changeMonths != null && (!Number.isInteger(changeMonths) || changeMonths < 1 || changeMonths > 120)) throw new UserError("Değişim periyodu 1 ile 120 ay arasında tam sayı olmalı");
   // Garanti yalnız yeni ürün formundan gelirse (warrantyForm) yazılır; açık kartta kendi küçük formu var (saveProductWarranty)
   const warrantyData = fd.has("warrantyForm") ? readWarranty(fd) : null;
   return {
     ...(warrantyData ?? {}),
     kind, description: optStr(fd, "description")?.slice(0, 2000) ?? null, model: optStr(fd, "model")?.slice(0, 50) ?? null,
-    unit2Id, unit2Factor, trackMode, minQty, maxQty,
+    unit2Id, unit2Factor, trackMode, minQty, maxQty, ...(changeMonths !== undefined ? { changeMonths } : {}),
     name, code: optStr(fd, "code"), barcode: optStr(fd, "barcode"), unitId: optStr(fd, "unitId"), categoryId,
     brandId: optStr(fd, "brandId"),
     // [MÜŞTERİ 2026-12-21] Stok rafı formdan kalktı; alan gelmezse kayıtlı değer korunur (silinmez, istenirse geri açılır)

@@ -118,6 +118,15 @@ Dönem İstanbul saatiyle bugünü içeren gün, hafta (Pazartesi–Pazar), ay y
 | Bekleyen işler | Planlanan tarihi dönem sonuna kadar olan ya da tarihsiz açık işler (gecikenler dahil). | İş listesi, önce öncelik |
 | Acil işler | Bekleyen işlerden önceliği Acil olanlar. | İş listesi |
 
+## Filtre değişim periyodu stok kartında (müşteri isteği, 2026-12-24)
+- Stok kartında yeni isteğe bağlı alan: **Kaç ayda bir değişir (ay)** (`Product.changeMonths`, adım `0002_filtre-periyodu.sql`, yalnız sütun ekler). Boşsa ürün filtre sayılmaz.
+- Cihaz satılınca (satışta "Müşterinin cihazlarına ekle"), müşteri kartından eklenince ya da kurulum / montaj işi bitince, cihazın katalog ürününün **aktif reçetesindeki** bu alanı dolu parçalar cihaza filtre olarak eklenir (`lib/device-filters.ts`). Son değişim = kurulum tarihi, sonraki = kurulum + periyot. Kurulum tarihi yoksa tarih yazılmaz; kurulum işi bitince ya da cihaz kartında kurulum tarihi ilk kez girilince, tarihi boş parçalara hesaplanır.
+- Aynı ürün cihazda varsa ikinci kez eklenmez; elle girilmiş periyot ve tarihlere dokunulmaz. Stok kartında periyot değişince var olan cihazlar değişmez.
+- Reçetesi olmayan ya da katalog ürününe bağlı olmayan cihaza (ör. yeni müşteri formunda yalnız adı yazılan cihaz) bir şey eklenmez; filtreler eskisi gibi elle girilir.
+- Cihaz kartında elle parça eklerken periyot boşsa stok kartından gelir; "Ürün reçetesindeki parçaları ekle" periyodu da getirir.
+- Satış iptalinde servisi olmayan cihaz eskisi gibi silinir; filtreleri de silinir. Çevrimdışı satış aynı sunucu işlemine gittiği için aynı davranır (çevrimdışı ekranda ayrıca denenmedi).
+- `addMonths` artık Türkiye takvimiyle hesaplıyor ve ay sonunu aşmıyor: UTC sunucuda 1 Temmuz + 6 ay 31 Aralık çıkıyordu (bütün periyot, vade ve bakım hesaplarında).
+
 ## Müşteri listesi sadeleşti (müşteri isteği, 2026-12-24)
 - Kurumsal / Bireysel ayrımı kalktı: listedeki rozet, iki sayı kutusu ve "Müşteri türü" süzgeci; formdaki ve çevrimdışı formdaki kutu; kartta "Müşteri tipi"; müşteri Excel'indeki "Tür" sütunu. Firma unvanı, vergi no ve dairesi formda her zaman açık; kartta unvan varsa "Firma unvanı" satırı. Alacaklar ve kâr raporundaki "Müşteri grubu" sütunu / kartı yalnız partner modülü açıkken görünür.
 - `Customer.isCompany` veritabanında duruyor; kayıtta unvan doluysa ya da vergi no 10 haneliyse kendiliğinden işaretlenir. Unvan artık kutuya bağlı olmadan kaydedilir. Fatura alıcısı bu alana bakmıyor (vergi no / TC kimlik nodan).
