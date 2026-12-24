@@ -20,7 +20,13 @@ Paket ice aktarilinca rapor "Ozel Raporlar" listesinde cikar ve Wolvox'un KENDI 
 
 === KURALLAR (2026-12-17) ===
 - Liste: son N gunde SATILAN (satis faturasi 1,3 + satis irsaliyesi 1,4) her aktif stok, stok basina tek satir. Satis dovizi yoksa KPB_FIYATI / satis gunu kuru
-  (once FATURA_KUR, sonra DOVIZ_HAREKET). Yeni doviz yalniz yukselir; yeni TL = yeni doviz x DOVIZ.SATIS_FIYATI.
+  (once FATURA_KUR, sonra satis gununden en fazla 7 gun onceki DOVIZ_HAREKET kuru). Yeni doviz yalniz yukselir;
+  yeni TL = yeni doviz x guncel kur.
+- Guncel kur (surum 8): DOVIZ_HAREKET'teki en son kur (werp'in belge kuru gibi: alis ve satis > 0, en yeni TARIHI);
+  DOVIZ kartindaki kur daha yeni tarihliyse o. Musteride otomatik kur indirme DOVIZ_HAREKET'e yaziyor, DOVIZ karti
+  2024'te kalmisti (v7 bu yuzden eski kurla guncelledi). Kur 3 gunden eskiyse guncelleme YAPILMAZ.
+- Surum 9: ileri tarihli kur (musteride DOVIZ_HAREKET'e 11.03.3024 girilmis; werp karti ORDER BY TARIHI DESC ile
+  hep o satirdan gunceller, kart bu yuzden 32,55'te kaliyor) ne kartta ne gecmiste sayilmaz.
 - Doviz kodu her tabloda SIMGEDIR ('$'): werp H.DOVIZ_BIRIMI=D.DOVIZ_SIMGESI diye eslestirir.
 - KDV_DURUMU 1=Dahil, 0/NULL=Haric; hesabi SATIRIN (FATURAHR) degeri belirler (DmGenelU.GenelFaturaHareketIslemleri).
 - Siteye gonderim bu raporun isi degil; Web Entegrasyon STOK_FIYAT'i kendi okur.
@@ -44,7 +50,7 @@ FORM = "TF_SqlRaporFormPSF"
 # Wolvox ice aktarirken ayni PAKET_KODU'nu arar, SURUMU'nu karsilastirir ve onayla eskisini silip yenisini yazar
 # (TF_ScriptF.PaketYukle). Kod DEGISMEMELI, yoksa musteride ikinci rapor olusur. Her teslimde SURUMU artir (metin: 1-9).
 PAKET_KODU = "{FDC8FBC9-3BDE-4BBE-B134-85E339915F36}"
-SURUMU = "7"
+SURUMU = "9"
 
 GENEL = r"""
 var
@@ -211,7 +217,7 @@ end;
   Günler fatura ve irsaliye tarihlerinden gelir; yalnız irsaliye kesilen gün de kur alır. }
 function GunKurSql(esik, yarin: string): string;
 begin
-  Result := 'SELECT V.GUN, V.DC, MAX(V.HKUR) HKUR FROM (SELECT A.GUN, A.DC, CASE WHEN A.DC <> ''-'' THEN COALESCE(' + KurSql(7) + ', ' + KurSql(60) + ', ' + KurSql(400) + ', ' + KurSql(0) + ') END HKUR ' +
+  Result := 'SELECT V.GUN, V.DC, MAX(V.HKUR) HKUR FROM (SELECT A.GUN, A.DC, CASE WHEN A.DC <> ''-'' THEN ' + KurSql(7) + ' END HKUR ' +
     'FROM (SELECT G.GUN, H.DC FROM (SELECT CAST(F.TARIHI AS DATE) GUN FROM FATURA F WHERE F.TARIHI >= ' + esik + ' AND F.TARIHI < ' + yarin +
     ' UNION SELECT CAST(I.TARIHI AS DATE) GUN FROM IRSALIYE I WHERE I.TARIHI >= ' + esik + ' AND I.TARIHI < ' + yarin + ') G ' +
     'CROSS JOIN (SELECT DV.DOVIZ_SIMGESI DC FROM DOVIZ DV UNION SELECT COALESCE(MIN(''-''), ''-'') DC FROM DOVIZ DV) H) A) V GROUP BY V.GUN, V.DC';
@@ -264,6 +270,21 @@ begin
     ' ELSE ' + SqlMetin('Değişmeyecek' + ek) + ' END';
 end;
 
+{ Dövizlerin güncel satış kuru: kur geçmişindeki (DOVIZ_HAREKET) en son kur, Wolvox'un belgeye koyduğu kur gibi.
+  Döviz kartındaki kur daha yeni tarihliyse o. İleri tarihli kayıt (ör. yanlışlıkla 3024 yılı) hiç sayılmaz.
+  Her döviz bir satır: DC, KUR, KURTARIH. }
+function GuncelKurSql(yarin: string): string;
+var kosul, kart: string;
+begin
+  kosul := 'COALESCE(H.ALIS_FIYATI, 0) > 0 AND COALESCE(H.SATIS_FIYATI, 0) > 0';
+  kart := 'X.DKUR > 0 AND X.DTAR < ' + yarin + ' AND (X.HKUR IS NULL OR X.DTAR > X.HTAR)';
+  Result := 'SELECT X.DC, CASE WHEN ' + kart + ' THEN X.DKUR ELSE X.HKUR END KUR, ' +
+    'CASE WHEN ' + kart + ' THEN X.DTAR ELSE X.HTAR END KURTARIH FROM (' +
+    'SELECT Y.DC, Y.DKUR, Y.DTAR, Y.HTAR, (SELECT MAX(H.SATIS_FIYATI) FROM DOVIZ_HAREKET H WHERE H.DOVIZ_BIRIMI = Y.DC AND H.TARIHI = Y.HTAR AND ' + kosul + ') HKUR FROM (' +
+    'SELECT D.DOVIZ_SIMGESI DC, D.SATIS_FIYATI DKUR, D.TARIHI DTAR, (SELECT MAX(H.TARIHI) FROM DOVIZ_HAREKET H WHERE H.DOVIZ_BIRIMI = D.DOVIZ_SIMGESI AND ' + kosul +
+    ' AND H.TARIHI < ' + yarin + ') HTAR FROM DOVIZ D) Y) X';
+end;
+
 function RaporSql(gun, fn, goster: Integer; bugun: TDateTime; doviz, sira: string): string;
 var esik, yarin, sql: string;
 begin
@@ -274,10 +295,10 @@ begin
     'CAST(M.EK / 100000 AS DOUBLE PRECISION) / 10000 SATISMAX, ' +
     'DATEADD(DAY, CAST((M.EK - (M.EK / 100000) * 100000) / 10 AS INTEGER), ' + esik + ') SATISTARIH, ' +
     'M.EK - (M.EK / 10) * 10 CINS, T.BLKODU TLBLK, COALESCE(T.FIYATI, 0) GUNCELTL, ' +
-    'K.SATIS_FIYATI KUR, K.TARIHI KURTARIH, M.KURYOK ' +
+    'K.KUR KUR, K.KURTARIH KURTARIH, M.KURYOK ' +
     'FROM (' + EnYuksekSql(KurluSql(SatirSql(fn, esik, yarin), GunKurSql(esik, yarin)), esik) + ') M ' +
     'JOIN STOK S ON S.BLKODU = M.BLS LEFT JOIN STOK_FIYAT D ON D.BLKODU = M.DBLK ' +
-    'LEFT JOIN DOVIZ K ON K.DOVIZ_SIMGESI = M.DC ' +
+    'LEFT JOIN (' + GuncelKurSql(yarin) + ') K ON K.DC = M.DC ' +
     'LEFT JOIN STOK_FIYAT T ON T.BLKODU = (SELECT MIN(T2.BLKODU + 0) FROM STOK_FIYAT T2 WHERE T2.BLSTKODU = S.BLKODU ' +
     'AND T2.ALIS_SATIS = 2 AND T2.KPB_MI = 1 AND T2.FIYAT_NO = ' + IntToStr(fn) + ')';
   { 2: yeni döviz. 1 kuruştan küçük fark, TL fiyatın yuvarlanmasından gelir; yükselme sayılmaz. }
@@ -381,13 +402,14 @@ begin
   Result := FormatDateTime('yyyymmdd', d) = FormatDateTime('yyyymmdd', Date);
 end;
 
-{ Kartlarda kullanılan dövizlerin programdaki güncel satış kuru; her döviz bir satır. }
+{ Kartlarda kullanılan dövizlerin güncel satış kuru (GuncelKurSql); her döviz bir satır. }
 function KurOku: string;
 var g: TDataSet; s, satir: string;
 begin
   s := '';
-  g := QueryCreate(Wolvox_DB, 'SELECT D.DOVIZ_SIMGESI, D.SATIS_FIYATI, D.TARIHI FROM DOVIZ D WHERE D.DOVIZ_SIMGESI IN ' +
-    '(SELECT HESAP FROM STOK_FIYAT WHERE ALIS_SATIS = 2 AND KPB_MI <> 1) OR D.DOVIZ_SIMGESI = ' + QuotedStr(gUsd) + ' ORDER BY D.DOVIZ_SIMGESI');
+  g := QueryCreate(Wolvox_DB, 'SELECT K.DC DOVIZ_SIMGESI, K.KUR SATIS_FIYATI, K.KURTARIH TARIHI FROM (' +
+    GuncelKurSql('CAST(' + QuotedStr(FormatDateTime('yyyy-mm-dd', Date + 1)) + ' AS DATE)') + ') K WHERE K.DC IN ' +
+    '(SELECT HESAP FROM STOK_FIYAT WHERE ALIS_SATIS = 2 AND KPB_MI <> 1) OR K.DC = ' + QuotedStr(gUsd) + ' ORDER BY K.DC');
   if g <> nil then
   begin
     g.First;
@@ -561,7 +583,7 @@ begin
 end;
 
 procedure GonderClick(Sender: TObject);
-var sqlList, kurList, tlStok, tlFiyat: TStringList; i, tamam, hata, tlyok, dvzyok, yeni: Integer; msg, satir, sn, tanim, dblk: string; eski: Boolean;
+var sqlList, kurList, tlStok, tlFiyat: TStringList; i, tamam, hata, tlyok, dvzyok, yeni: Integer; msg, satir, sn, tanim, dblk: string; eski, cokEski: Boolean;
 begin
   if gQ = nil then begin MesajBilgi('Önce Filtrele ile listeyi oluşturun.', nil); Exit; end;
   { Liste açıkken kur değiştiyse ekrandaki TL fiyatlar eskidir. }
@@ -571,7 +593,7 @@ begin
     Listele(True);
     Exit;
   end;
-  sn := Chr(13) + Chr(10); eski := False; tlyok := 0; dvzyok := 0;
+  sn := Chr(13) + Chr(10); eski := False; cokEski := False; tlyok := 0; dvzyok := 0;
   sqlList := TStringList.Create; kurList := TStringList.Create; tlStok := TStringList.Create; tlFiyat := TStringList.Create;
   gQ.DisableControls;
   try
@@ -597,11 +619,12 @@ begin
           tlStok.Add(''); tlFiyat.Add('');
         end;
         satir := gQ.FieldByName('DOVIZ').AsString + ' ' + FloatToStr(gQ.FieldByName('KUR').AsFloat);
-        if gQ.FieldByName('KURTARIH').IsNull then begin satir := satir + ' (tarihi yok)'; eski := True; end
+        if gQ.FieldByName('KURTARIH').IsNull then begin satir := satir + ' (tarihi yok)'; eski := True; cokEski := True; end
         else
         begin
           satir := satir + ' (' + FormatDateTime('dd.mm.yyyy', gQ.FieldByName('KURTARIH').AsDateTime) + ')';
           if not BugunMu(gQ.FieldByName('KURTARIH').AsDateTime) then eski := True;
+          if (Date - gQ.FieldByName('KURTARIH').AsDateTime > 3) or (gQ.FieldByName('KURTARIH').AsDateTime >= Date + 1) then cokEski := True;
         end;
         if kurList.IndexOf(satir) < 0 then kurList.Add(satir);
       end;
@@ -614,6 +637,14 @@ begin
   if sqlList.Count = 0 then
   begin
     MesajBilgi('Fiyatı değişecek seçili ürün yok. Açıklamada "Güncel kur yok" yazıyorsa önce döviz kurunu girin.', nil);
+    sqlList.Free; kurList.Free; tlStok.Free; tlFiyat.Free; Exit;
+  end;
+  { Eski kurla TL fiyat yazılmasın: kur 3 günden eskiyse (ya da tarihsizse) güncelleme yapılmaz. }
+  if cokEski then
+  begin
+    msg := 'Güncelleme yapılmadı: döviz kuru güncel değil.' + sn + 'Kullanılan kur:';
+    for i := 0 to kurList.Count - 1 do msg := msg + ' ' + kurList[i];
+    MesajBilgi(msg + sn + 'Önce Wolvox''ta bugünün kurunu girin ya da indirin, sonra Filtrele ile listeyi yenileyin.', nil);
     sqlList.Free; kurList.Free; tlStok.Free; tlFiyat.Free; Exit;
   end;
   msg := IntToStr(sqlList.Count) + ' ürünün satış fiyatı güncellenecek.';
