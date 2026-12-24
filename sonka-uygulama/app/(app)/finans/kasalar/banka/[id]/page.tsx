@@ -68,7 +68,7 @@ export default async function BankaHareket({ params, searchParams }: { params: P
           <div className="small">
             {bank.parent ? <div>Ana hesap: <Link href={`/finans/kasalar/banka/${bank.parent.id}`}>{bank.parent.name}</Link></div> : null}
             {bank.children.length ? <div>Alt hesaplar: {bank.children.map((c, i) => <span key={c.id}>{i ? " · " : ""}<Link href={`/finans/kasalar/banka/${c.id}`}>{c.name}</Link> {money(childBal.find((x) => x.bankAccountId === c.id)?._sum.amount ?? 0, c.currency)}</span>)}</div> : null}
-            {bank.posDevices.length ? <div>POS: {bank.posDevices.map((x) => x.name).join(", ")} · <Link href={`/finans/pos?pos=${bank.posDevices[0].id}`}>POS raporu</Link>{blocked > 0 && limit != null ? ` · blokede ${tl(blocked)}` : ""}</div> : null}
+            {bank.posDevices.length ? <div>Kartla ödeme alınıyor · <Link href={`/finans/pos?pos=${bank.posDevices[0].id}`}>POS raporu</Link>{blocked > 0 && limit != null ? ` · blokede ${tl(blocked)}` : ""}</div> : null}
             {bank.loans.length ? <div>Açık krediler: {bank.loans.map((l, i) => <span key={l.id}>{i ? " · " : ""}<Link href={`/finans/krediler/${l.id}`}>{l.name}</Link></span>)}</div> : null}
             {bank.openedAt ? <div>Açılış {d(bank.openedAt)}{bank.closedAt ? ` · kapanış ${d(bank.closedAt)}` : ""}</div> : null}
           </div>

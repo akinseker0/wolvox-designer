@@ -4,13 +4,13 @@ import { db } from "@/lib/db";
 import { Card, F } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { CURRENCY_LABEL } from "@/components/settings";
-import { deleteBank, saveBank, savePos } from "@/app/actions/settings";
+import { deleteBank, saveBank } from "@/app/actions/settings";
 import { deletePosRate, savePosRate } from "@/app/actions/bank";
 import { BANK_KIND } from "@/lib/bank-labels";
 import { isoDate, n } from "@/lib/format";
 import { Table } from "@/components/ui";
 
-export async function BankForm({ b }: { b?: BankAccount | null }) {
+export async function BankForm({ b, pos }: { b?: BankAccount | null; pos?: PosDevice | null }) {
   const [parents, users] = await Promise.all([
     db.bankAccount.findMany({ where: { parentId: null, kind: { not: "KREDI_KARTI" }, ...(b ? { NOT: { id: b.id } } : {}) }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
     db.user.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
@@ -44,6 +44,15 @@ export async function BankForm({ b }: { b?: BankAccount | null }) {
             <label className="f"><span><input type="checkbox" name="isDefault" defaultChecked={b?.isDefault ?? false} /> Varsayılan hesap</span></label>
             <F label="Not" wide><textarea name="notes" defaultValue={b?.notes ?? ""} /></F>
           </div>
+          {/* [MÜŞTERİ 2026-12-24] kartla ödeme bilgisi bankanın kartında (ayrı POS tanımı yok); boşsa komisyon 0, valör 0 */}
+          <details className="wide" open={pos?.commissionRate != null || !!pos?.valorDays} style={{ marginTop: 10 }}>
+            <summary><b>Kartla ödeme (isteğe bağlı)</b></summary>
+            <p className="small muted">Kartla alınan ödeme bu hesaba yazılır. Komisyon ve paranın hesaba geçeceği gün POS raporunda kullanılır; boş bırakılırsa komisyon 0, valör 0 gün. Kredi kartı hesabında kullanılmaz.</p>
+            <div className="form-grid">
+              <F label="Peşin çekim komisyonu (%)"><input name="posCommissionRate" type="number" step="0.01" min="0" max="99" defaultValue={pos?.commissionRate != null ? n(pos.commissionRate) : ""} /></F>
+              <F label="Paranın yatma günü (valör)"><input name="posValorDays" type="number" min="0" defaultValue={pos?.valorDays ?? 0} /></F>
+            </div>
+          </details>
           <div className="actions" style={{ marginTop: 10 }}><Link className="btn" href="/ayarlar/odeme">Vazgeç</Link><Submit className="primary">Bankayı kaydet</Submit></div>
         </Card>
       </form>
@@ -52,34 +61,14 @@ export async function BankForm({ b }: { b?: BankAccount | null }) {
   );
 }
 
-export async function PosForm({ p }: { p?: (PosDevice & { rates?: PosRate[] }) | null }) {
-  const banks = await db.bankAccount.findMany({ where: { kind: { not: "KREDI_KARTI" } }, orderBy: { name: "asc" }, select: { id: true, name: true } });
-  return (
-    <form action={savePos}>
-      {p ? <input type="hidden" name="id" value={p.id} /> : null}
-      <Card>
-        <div className="form-grid">
-          <F label="POS adı *"><input name="name" defaultValue={p?.name ?? ""} placeholder="Ör. Ofis POS" required /></F>
-          <F label="Banka *"><select name="bankAccountId" defaultValue={p?.bankAccountId ?? ""} required><option value="">Seçin</option>{banks.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></F>
-          <F label="Terminal no"><input name="terminalNo" defaultValue={p?.terminalNo ?? ""} /></F>
-          <F label="Peşin çekim komisyonu (%)"><input name="commissionRate" type="number" step="0.01" min="0" max="99" defaultValue={p?.commissionRate != null ? n(p.commissionRate) : ""} /></F>
-          <F label="Valör (gün)"><input name="valorDays" type="number" min="0" defaultValue={p?.valorDays ?? 0} /></F>
-          <F label="Not" wide><textarea name="notes" defaultValue={p?.notes ?? ""} /></F>
-        </div>
-        <div className="actions" style={{ marginTop: 10 }}><Link className="btn" href="/ayarlar/odeme">Vazgeç</Link><Submit className="primary">POS cihazını kaydet</Submit></div>
-      </Card>
-    </form>
-  );
-}
-
 /** Taksitli çekimde komisyon ve valör (Wolvox BANKA_POS_DETAY_VADE) */
-export function PosRates({ p }: { p: PosDevice & { rates: PosRate[] } }) {
+export function PosRates({ bankId, rates }: { bankId: string; rates: PosRate[] }) {
   return (
-    <Card title="Taksit oranları">
+    <Card title="Kartla ödeme: taksit oranları (isteğe bağlı)">
       <p className="small muted">Kart tahsilatında seçilen taksit sayısına göre komisyon ve paranın serbest kalacağı gün. Tanımlı olmayan taksitte peşin oran kullanılır.</p>
-      {p.rates.length ? (
+      {rates.length ? (
         <Table head={["Taksit", "Komisyon", "Valör", ""]}>
-          {[...p.rates].sort((a, b) => a.installments - b.installments).map((r) => (
+          {[...rates].sort((a, b) => a.installments - b.installments).map((r) => (
             <tr key={r.id}>
               <td>{r.installments === 1 ? "Peşin" : `${r.installments} taksit`}</td><td>%{n(r.commissionRate).toLocaleString("tr-TR")}</td><td>{r.valorDays} gün</td>
               <td><div className="actions"><form action={deletePosRate}><input type="hidden" name="id" value={r.id} /><Submit className="sm danger">Sil</Submit></form></div></td>
@@ -88,7 +77,7 @@ export function PosRates({ p }: { p: PosDevice & { rates: PosRate[] } }) {
         </Table>
       ) : null}
       <form action={savePosRate} className="form-grid" style={{ marginTop: 10 }}>
-        <input type="hidden" name="posDeviceId" value={p.id} />
+        <input type="hidden" name="bankId" value={bankId} />
         <F label="Taksit sayısı"><input name="installments" type="number" min="2" max="36" required /></F>
         <F label="Komisyon (%)"><input name="commissionRate" type="number" step="0.01" min="0" max="99" required /></F>
         <F label="Valör (gün)"><input name="valorDays" type="number" min="0" defaultValue={0} /></F>

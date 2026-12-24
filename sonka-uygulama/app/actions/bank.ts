@@ -5,6 +5,7 @@ import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { requirePerm } from "@/lib/auth";
 import { attempt, done, fail, UserError } from "@/lib/action";
+import { bankPos } from "@/lib/ledger";
 import { audit } from "@/lib/audit";
 import { bool, money, n, num, optNum, optStr, parseDate, str, tl } from "@/lib/format";
 import { cariDocNo } from "@/lib/doc-counter";
@@ -161,7 +162,7 @@ export async function bookPosCommission(fd: FormData) {
   const back = optStr(fd, "back") ?? undefined;
   await attempt(async () => {
     const pos = await db.posDevice.findUnique({ where: { id: str(fd, "posId") } });
-    if (!pos) throw new UserError("POS bulunamadı");
+    if (!pos) throw new UserError("Kartla ödeme bilgisi bulunamadı");
     if (!parseDate(str(fd, "from")) || !parseDate(str(fd, "to"))) throw new UserError("Dönem seçin");
     const from = new Date(`${str(fd, "from")}T00:00:00+03:00`), to = new Date(+new Date(`${str(fd, "to")}T00:00:00+03:00`) + 86400000);
     const rows = await posRows({ from, to }, pos.id);
@@ -365,27 +366,28 @@ export async function saveCostCenter(fd: FormData) {
 
 export async function savePosRate(fd: FormData) {
   const me = await requirePerm("settings.bankPos");
-  const posDeviceId = str(fd, "posDeviceId");
   const installments = Math.round(num(fd, "installments"));
   const commissionRate = num(fd, "commissionRate");
   const valorDays = Math.max(0, Math.round(optNum(fd, "valorDays") ?? 0));
   // Peşin (tek çekim) oranı ve valörü POS kartının kendisinde tutulur; burada yalnız taksitli oranlar
-  if (!(installments >= 2 && installments <= 36)) return fail("Taksit sayısı 2 ile 36 arasında olmalı; peşin oran POS bilgilerindedir");
+  if (!(installments >= 2 && installments <= 36)) return fail("Taksit sayısı 2 ile 36 arasında olmalı; peşin oran banka hesabının kartında");
   if (!(commissionRate >= 0 && commissionRate < 100)) return fail("Komisyon oranı 0 ile 100 arasında olmalı");
-  const pos = await db.posDevice.findUnique({ where: { id: posDeviceId } });
-  if (!pos) return fail("POS bulunamadı");
+  // [MÜŞTERİ 2026-12-24] oranlar banka hesabının kartında: bankanın POS kaydı yoksa açılır
+  const bankId = str(fd, "bankId");
+  const pos = await attempt(() => db.$transaction((tx) => bankPos(tx, bankId)).then((x) => db.posDevice.findUniqueOrThrow({ where: { id: x.id } })));
+  const posDeviceId = pos.id;
   await db.posRate.upsert({ where: { posDeviceId_installments: { posDeviceId, installments } }, update: { commissionRate, valorDays }, create: { posDeviceId, installments, commissionRate, valorDays } });
   await audit(me, "UPDATE", "PosDevice", { entityId: pos.id, label: `${pos.name}: ${installments} taksit %${commissionRate}, ${valorDays} gün valör` });
-  return done("Taksit oranı kaydedildi", `/ayarlar/odeme/pos/${pos.id}`);
+  return done("Taksit oranı kaydedildi", `/ayarlar/odeme/banka/${pos.bankAccountId}`);
 }
 
 export async function deletePosRate(fd: FormData) {
   const me = await requirePerm("settings.bankPos");
-  const r = await db.posRate.findUnique({ where: { id: str(fd, "id") } });
+  const r = await db.posRate.findUnique({ where: { id: str(fd, "id") }, include: { posDevice: { select: { bankAccountId: true } } } });
   if (!r) return fail("Kayıt bulunamadı");
   await db.posRate.delete({ where: { id: r.id } });
   await audit(me, "DELETE", "PosDevice", { entityId: r.posDeviceId, label: `${r.installments} taksit oranı silindi` });
-  return done("Silindi", `/ayarlar/odeme/pos/${r.posDeviceId}`);
+  return done("Taksit oranı silindi", `/ayarlar/odeme/banka/${r.posDevice.bankAccountId}`);
 }
 
 /** Ödenmemiş taksiti bankanın ödeme planına göre düzeltir (vade, anapara, faiz, vergi). */

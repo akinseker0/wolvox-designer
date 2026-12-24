@@ -4,10 +4,13 @@ import { n } from "@/lib/format";
 import { period } from "@/lib/finance";
 import { posRows } from "@/lib/bank";
 
-/** POS raporu: dönem çekimleri, komisyon, net, blokede; POS başına işlenmiş komisyon */
+/** POS raporu: dönem çekimleri, komisyon, net, blokede; banka hesabı başına işlenmiş komisyon.
+ *  [MÜŞTERİ 2026-12-24] Ayrı POS tanımı kalktı: her satır bankanın adıyla görünür; eski kurulumda bir bankada birden çok POS varsa adı yanında yazar. */
 export async function posReport(sp: Record<string, string | undefined>) {
   const p = period({ ...sp, donem: sp.donem ?? "ay" });
-  const devices = await db.posDevice.findMany({ orderBy: { name: "asc" }, include: { bankAccount: { select: { id: true, name: true } } } });
+  const raw = await db.posDevice.findMany({ include: { bankAccount: { select: { id: true, name: true } } } });
+  const many = (bankId: string) => raw.filter((x) => x.bankAccountId === bankId).length > 1;
+  const devices = raw.map((x) => ({ ...x, label: many(x.bankAccountId) ? `${x.bankAccount.name} · ${x.name}` : x.bankAccount.name })).sort((a, b) => a.label.localeCompare(b.label, "tr"));
   const posId = devices.some((d) => d.id === sp.pos) ? sp.pos : undefined;
   const rows = await posRows({ from: p.from, to: p.to }, posId);
   const booked = await db.cashMovement.groupBy({ by: ["refId"], _sum: { amount: true }, where: { category: "POS_KOMISYON", refType: "PosDevice", ...(p.from && p.to ? { createdAt: { gte: p.from, lt: p.to } } : {}) } });

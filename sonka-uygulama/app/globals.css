@@ -394,8 +394,12 @@ td.c, th.c { text-align: center; }
 .pos-right { position: sticky; top: 72px; display: flex; flex-direction: column; gap: 12px; }
 .pos-total { display: flex; justify-content: space-between; align-items: baseline; font-size: 1.05em; }
 .pos-total b { font-family: var(--font-head); font-size: 1.6em; font-variant-numeric: tabular-nums; }
-.pos-pay { display: flex; gap: 6px; align-items: center; }
+.pos-pay { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .pos-pay input { width: 100px; }
+/* [MÜŞTERİ 2026-12-24] kartta banka seçimi de satırda: dar ekranda alt satıra geçer, panel taşmaz */
+.pos-pay select { flex: 1 1 110px; min-width: 0; max-width: 100%; }
+.pos-pay select[title="Banka hesabı"] { flex-basis: 100%; }
+.pos-grid > * { min-width: 0; }
 .pos-sum > div { display: flex; justify-content: space-between; }
 .qty { display: inline-flex; gap: 4px; align-items: center; }
 .qty input { width: 64px; text-align: center; }

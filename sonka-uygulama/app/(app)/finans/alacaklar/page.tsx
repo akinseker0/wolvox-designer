@@ -9,13 +9,14 @@ import { receivables } from "@/lib/ledger";
 import { FEATURES } from "@/lib/features";
 import { getSetting } from "@/lib/settings";
 import { companyInfo } from "@/lib/quoteData";
-import { defaultTlIban, fillDropEmpty } from "@/lib/bank";
+import { defaultTlIban, fillDropEmpty, payBanks } from "@/lib/bank";
 import { D_WA_REMINDER } from "@/lib/pbx";
 import { PageHead, Card, SubTabs, Stat, Table, Empty } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { collectReceivable, setPaymentPromise } from "@/app/actions/workorders";
 import { technicians } from "@/lib/wo";
 import { cancelPaymentLink, createPaymentLink } from "@/app/actions/pay";
+import { BankPick } from "@/components/bank-pick";
 import { enabledProviders, PAY_STATUS, PROVIDER_LABEL } from "@/lib/pay/core";
 
 type Cust = { id: string; name: string; phone: string | null; isCompany: boolean; partner: { name: string } | null } | null;
@@ -25,10 +26,9 @@ const waPhone = (p: string | null) => { const x = (p ?? "").replace(/\D/g, ""); 
 export default async function Alacaklar({ searchParams }: { searchParams: Promise<{ tahsil?: string }> }) {
   const u = await requirePerm("finance.receivables");
   const sp = await searchParams;
-  const [rec, posDevices, banks, company, payProviders, openLinks, techs] = await Promise.all([
+  const [rec, banks, company, payProviders, openLinks, techs] = await Promise.all([
     receivables(),
-    db.posDevice.findMany({ orderBy: { name: "asc" } }),
-    db.bankAccount.findMany({ where: { kind: { not: "KREDI_KARTI" } }, orderBy: { name: "asc" } }),
+    payBanks(),
     getSetting<string>("companyName", "Firma"),
     enabledProviders(),
     db.paymentLink.findMany({ where: { status: { in: ["PENDING", "PAID"] }, OR: [{ status: "PENDING" }, { paidAt: { gte: new Date(Date.now() - 7 * 86400_000) } }] }, orderBy: { createdAt: "desc" }, take: 30, include: { customer: { select: { id: true, name: true } } } }),
@@ -145,8 +145,7 @@ export default async function Alacaklar({ searchParams }: { searchParams: Promis
               <input type="hidden" name="id" value={w.id} />
               <label className="f">Alınan tutar (kalan {tl(w.remaining)})<input name="amount" type="number" step="0.01" min="0.01" max={w.remaining} defaultValue={w.remaining} required /></label>
               <label className="f">Ödeme<select name="paymentMethod" defaultValue="CASH"><option value="CASH">Nakit</option><option value="CARD">Kredi kartı</option><option value="TRANSFER">Havale / EFT</option><option value="OTHER">Diğer (açıklamaya yazın)</option></select></label>
-              <label className="f">POS cihazı (kartta)<select name="posDeviceId" defaultValue=""><option value="">—</option>{posDevices.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label><InstallmentSelect />
-              <label className="f">Havale yapılan banka<select name="bankId" defaultValue=""><option value="">—</option>{banks.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
+              <BankPick banks={banks} canAdd={can(u, "settings.bankPos")} /><InstallmentSelect />
               <label className="f wide">Açıklama<input name="note" /></label>
               <div className="wide inline"><Submit className="primary">Tahsilatı kaydet</Submit><Link className="btn" href="/finans/alacaklar">Vazgeç</Link></div>
             </form>

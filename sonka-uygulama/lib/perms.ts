@@ -109,7 +109,7 @@ export const PERM_GROUPS: PermGroup[] = [
     { key: "settings.general", label: "Genel ayarlar ve şubeler" },
     { key: "invoice.xslt", label: "Belge tasarımı XSLT kodu ve tasarımları", desc: "Fatura tasarımında (fatura, e-Arşiv, e-İrsaliye, servis fişi) XSLT kodunu görme, değiştirme, indirme ve kayıtlı tasarımları yönetme. Genel ayarlar yetkisiyle birlikte gerekir; telefondan açılmaz" },
     { key: "users.manage", label: "Personel girişleri", desc: "Süperadmin hesaplarına dokunamaz" },
-    { key: "settings.bankPos", label: "Banka hesapları ve POS cihazları" },
+    { key: "settings.bankPos", label: "Banka hesapları ve kasalar" },
     { key: "settings.integrations", label: "Entegrasyonlar" },
     { key: "backup.create", label: "Yedek alma" },
     { key: "backup.restore", label: "Yedekten geri yükleme" },

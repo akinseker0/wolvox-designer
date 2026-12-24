@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { requirePerm } from "@/lib/auth";
+import { payBanks } from "@/lib/bank";
+import { can, requirePerm } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { PageHead } from "@/components/ui";
 import { CustomerPick } from "@/components/customer-pick";
@@ -12,12 +13,11 @@ export default async function YeniSatis({ searchParams }: { searchParams: Promis
   const me = await requirePerm("sales.pos");
   const sp = await searchParams;
   const wh = await saleWarehouse(me.id);
-  const [products, services, levels, poses, banks, c] = await Promise.all([
+  const [products, services, levels, banks, c] = await Promise.all([
     db.product.findMany({ where: { deletedAt: null }, select: { id: true, name: true, code: true, barcode: true, salePrice: true, vatRate: true, pricesIncludeVat: true, trackMode: true, category: { select: { name: true } } }, orderBy: { name: "asc" } }),
     db.service.findMany({ where: { active: true }, select: { id: true, name: true, defaultPrice: true }, orderBy: { name: "asc" } }),
     wh ? db.stockLevel.groupBy({ by: ["productId"], _sum: { quantity: true }, where: { warehouseId: wh.id } }) : Promise.resolve([]),
-    db.posDevice.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
-    db.bankAccount.findMany({ where: { kind: { not: "KREDI_KARTI" }, currency: "TRY" }, select: { id: true, name: true }, orderBy: [{ isDefault: "desc" }, { name: "asc" }] }),
+    payBanks(),
     sp.customerId ? db.customer.findFirst({ where: { id: sp.customerId, deletedAt: null } }) : null,
   ]);
   const stock = new Map(levels.map((l) => [l.productId, n(l._sum.quantity)]));
@@ -45,7 +45,7 @@ export default async function YeniSatis({ searchParams }: { searchParams: Promis
         </div>
         <div style={{ marginTop: 8 }}><CustomerPick path="/satis/yeni" q={sp.mq} /></div>
       </div>
-      <SalePos action={completeSale} items={items} poses={poses} banks={banks} customer={c ? { id: c.id, name: c.name } : null} />
+      <SalePos action={completeSale} items={items} banks={banks} canAddBank={can(me, "settings.bankPos")} customer={c ? { id: c.id, name: c.name } : null} />
     </>
   );
 }

@@ -5,15 +5,12 @@ import { db } from "@/lib/db";
 import { PageHead, Card, Table, Badge, F } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { BankTable } from "@/components/settings";
-import { deletePos } from "@/app/actions/settings";
 import { saveCashbox, saveCostCenter } from "@/app/actions/bank";
-import { n } from "@/lib/format";
 
 export default async function BankaPos() {
   await requirePerm("settings.bankPos");
-  const [banksRaw, pos, boxes, branches, centers] = await Promise.all([
-    db.bankAccount.findMany({ orderBy: [{ isDefault: "desc" }, { name: "asc" }], include: { _count: { select: { posDevices: true } } } }),
-    db.posDevice.findMany({ orderBy: { name: "asc" }, include: { bankAccount: { select: { name: true } }, _count: { select: { rates: true } } } }),
+  const [banksRaw, boxes, branches, centers] = await Promise.all([
+    db.bankAccount.findMany({ orderBy: [{ isDefault: "desc" }, { name: "asc" }], include: { posDevices: { orderBy: { id: "asc" }, select: { commissionRate: true, valorDays: true } } } }),
     db.cashbox.findMany({ where: { type: "CENTER" }, orderBy: [{ isDefault: "desc" }, { name: "asc" }] }),
     db.branch.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
     db.costCenter.findMany({ orderBy: { name: "asc" } }),
@@ -23,25 +20,9 @@ export default async function BankaPos() {
   const branchName = (id: string | null) => branches.find((b) => b.id === id)?.name ?? "—";
   return (
     <>
-      <PageHead title="Banka ve POS" sub="Kart çekiminde POS ve banka, havale / EFT'de alıcı banka buradan seçilir. Her banka hesabı aynı zamanda bir kasa gibi bakiye tutar." />
-      <Card title="Bankalar" right={<Link className="btn primary" href="/ayarlar/odeme/banka/yeni">Banka ekle</Link>}>
+      <PageHead title="Banka hesapları" sub="Kartla ödemede ve havale / EFT'de banka hesabı seçilir. Kart komisyonu ve paranın yatma günü banka hesabının kartına girilir. Her banka hesabı bir kasa gibi bakiye tutar." />
+      <Card title="Banka hesapları" right={<Link className="btn primary" href="/ayarlar/odeme/banka/yeni">Banka hesabı ekle</Link>}>
         <BankTable banks={banks} canEdit />
-      </Card>
-      <Card title="POS cihazları" right={banks.length ? <Link className="btn primary" href="/ayarlar/odeme/pos/yeni">POS ekle</Link> : <span className="small muted">Önce banka hesabı ekleyin</span>}>
-        {pos.length ? (
-          <Table head={["POS", "Banka", "Terminal no", "Komisyon", "Valör", ""]} foot={`${pos.length} kayıt`}>
-            {pos.map((p) => (
-              <tr key={p.id}>
-                <td>{p.name}</td><td>{p.bankAccount.name}</td><td>{p.terminalNo ?? "—"}</td>
-                <td>{p.commissionRate != null ? `%${n(p.commissionRate).toLocaleString("tr-TR")}` : "—"}{p._count.rates ? <span className="small muted"> · {p._count.rates} taksit oranı</span> : null}</td><td>{p.valorDays} gün</td>
-                <td><div className="actions">
-                  <Link className="btn sm" href={`/ayarlar/odeme/pos/${p.id}`}>Düzenle</Link>
-                  <form action={deletePos}><input type="hidden" name="id" value={p.id} /><Submit className="sm danger" confirm={`${p.name} silinsin mi?`}>Sil</Submit></form>
-                </div></td>
-              </tr>
-            ))}
-          </Table>
-        ) : <p className="muted">POS cihazı yok.</p>}
       </Card>
       <Card title="Kasalar">
         <p className="small muted">Merkez kasaları. Tahsilat ana kasaya düşer; resmi / gayri resmi işareti kasa listesinde ve raporlarda süzgeç olur. {FEATURES.partner ? "Personel ve partner kasaları kendiliğinden açılır." : "Personel kasaları kendiliğinden açılır."}</p>

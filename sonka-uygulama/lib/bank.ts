@@ -161,3 +161,6 @@ export function reversalData(r: { id: string; cashboxId: string | null; bankAcco
     currency: r.currency, fxRate: r.fxRate == null ? null : Number(r.fxRate), costCenterId: r.costCenterId, projectId: r.projectId, branchId: r.branchId, staffUserId: r.staffUserId, customerId: r.customerId,
   };
 }
+
+/** [MÜŞTERİ 2026-12-24] Kartla / havaleyle ödemede seçilebilen banka hesapları: TL, kredi kartı ve kapalı hesap hariç, varsayılan önce. */
+export const payBanks = () => db.bankAccount.findMany({ where: { kind: { not: "KREDI_KARTI" }, closedAt: null, currency: "TRY" }, orderBy: [{ isDefault: "desc" }, { name: "asc" }], select: { id: true, name: true } });

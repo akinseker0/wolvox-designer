@@ -119,7 +119,7 @@ export async function bankBalances(): Promise<Map<string, number>> {
 }
 
 /**
- * Tahsilatın düşeceği yer: Nakit → kasa (teknisyense kendi kasası, değilse merkez), Kart → POS'un banka hesabı,
+ * Tahsilatın düşeceği yer: Nakit → kasa (teknisyense kendi kasası, değilse merkez), Kart → seçilen banka hesabı,
  * Havale → seçilen banka hesabı.
  */
 /** Partnerin kasası (partner kaydında otomatik açılır; eski kayıtlarda yoksa burada açılır) */
@@ -130,14 +130,31 @@ export async function partnerCashboxId(tx: Tx | typeof db, partnerId: string): P
   return (await tx.cashbox.create({ data: { type: "PARTNER", name: `${p.name} Kasası`, partnerId } })).id;
 }
 
+/** [MÜŞTERİ 2026-12-24] Kartla ödemede banka hesabı seçilir (Wolvox gibi; ayrı POS tanımı yok). Komisyon, valör ve taksit
+ *  oranları için arkada bankaya bağlı bir POS kaydı (PosDevice) tutulur; yoksa açılır. Bir bankada eski birden çok POS
+ *  varsa oranı girilmiş ilk kayıt kullanılır, ötekiler geçmiş ödemeler ve rapor için olduğu gibi kalır. */
+/** Bankanın kartla ödemede kullanılan POS kaydı (yoksa null): oranı girilmiş ilk kayıt, yoksa ilk kayıt. */
+export async function mainPosOf(tx: Tx | typeof db, bankAccountId: string) {
+  const all = await tx.posDevice.findMany({ where: { bankAccountId }, orderBy: { id: "asc" }, include: { rates: true } });
+  return all.find((p) => p.commissionRate != null || p.rates.length > 0) ?? all[0] ?? null;
+}
+
+export async function bankPos(tx: Tx, bankAccountId: string): Promise<{ id: string; bankAccountId: string }> {
+  const bank = await tx.bankAccount.findUnique({ where: { id: bankAccountId }, select: { id: true, name: true, kind: true, closedAt: true } });
+  if (!bank || bank.kind === "KREDI_KARTI" || bank.closedAt) throw new UserError("Kartla ödeme için açık bir banka hesabı seçin");
+  const main = await mainPosOf(tx, bankAccountId);
+  if (main) return { id: main.id, bankAccountId: main.bankAccountId };
+  return tx.posDevice.create({ data: { name: bank.name, bankAccountId }, select: { id: true, bankAccountId: true } });
+}
+
 /**
- * Tahsilatın düşeceği yer. Firma işinde: nakit -> teknisyen/merkez kasası, kart -> POS'un bankası, havale -> seçilen banka.
+ * Tahsilatın düşeceği yer. Firma işinde: nakit -> teknisyen/merkez kasası, kart ve havale -> seçilen banka hesabı.
  * Partner işinde (partnerId verilirse) kart ve havale partner kasasına yazılır; parayı partner kendisi tahsil eder
  * (collectedByPartner). Nakit firma işindeki gibi teknisyen/merkez kasasına düşer ve partnere borcumuz olur.
  */
 export async function paymentTarget(
   tx: Tx, method: PaymentMethod, opts: { userId: string; isTechnician: boolean; posDeviceId?: string | null; bankId?: string | null; partnerId?: string | null },
-): Promise<{ cashboxId?: string; bankAccountId?: string; collectedByPartner?: boolean }> {
+): Promise<{ cashboxId?: string; bankAccountId?: string; posDeviceId?: string; collectedByPartner?: boolean }> {
   if (FEATURES.partner && opts.partnerId && (method === "CARD" || method === "TRANSFER")) {
     return { cashboxId: await partnerCashboxId(tx, opts.partnerId), collectedByPartner: true };
   }
@@ -145,9 +162,12 @@ export async function paymentTarget(
     return { cashboxId: opts.isTechnician ? await techCashboxId(tx, opts.userId) : await centerCashboxId(tx) };
   }
   if (method === "CARD") {
-    if (!opts.posDeviceId) throw new UserError("POS cihazı seçin");
-    const pos = await tx.posDevice.findUniqueOrThrow({ where: { id: opts.posDeviceId } });
-    return { bankAccountId: pos.bankAccountId };
+    // eski kayıt (internetsiz bekleyen ya da eski form) POS ile gelebilir; yenisi banka hesabıyla gelir
+    const old = opts.posDeviceId ? await tx.posDevice.findUnique({ where: { id: opts.posDeviceId } }) : null;
+    if (old) return { bankAccountId: old.bankAccountId, posDeviceId: old.id };
+    if (!opts.bankId) throw new UserError("Kartla ödeme için banka hesabı seçin");
+    const pos = await bankPos(tx, opts.bankId);
+    return { bankAccountId: pos.bankAccountId, posDeviceId: pos.id };
   }
   if (method === "TRANSFER") {
     if (!opts.bankId) throw new UserError("Banka hesabı seçin");

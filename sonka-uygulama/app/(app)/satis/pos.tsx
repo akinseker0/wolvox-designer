@@ -1,10 +1,11 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { NoBankNote } from "@/components/bank-pick";
 import { UrunBul } from "@/components/finder";
 
 export type PosItem = { id: string; kind: "P" | "S"; name: string; code: string | null; barcode: string | null; price: number; isDevice: boolean; stock: number | null; track?: string | null };
 type Line = { key: string; id: string; kind: "P" | "S"; name: string; quantity: number; unitPrice: number; discount: number; isDevice: boolean; stock: number | null; track?: string | null; serials?: string };
-type Pay = { k: number; method: "CASH" | "CARD" | "TRANSFER"; amount: number; posDeviceId: string; bankId: string; installments?: number };
+type Pay = { k: number; method: "CASH" | "CARD" | "TRANSFER"; amount: number; bankId: string; installments?: number };
 
 const CART = "satis.sepet.v1";
 const tl = (v: number) => "₺" + v.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -16,8 +17,8 @@ export function ClearCart() {
   return null;
 }
 
-export function SalePos({ action, items, poses, banks, customer }: {
-  action: (fd: FormData) => void; items: PosItem[]; poses: { id: string; name: string }[]; banks: { id: string; name: string }[];
+export function SalePos({ action, items, banks, canAddBank, customer }: {
+  action: (fd: FormData) => void; items: PosItem[]; banks: { id: string; name: string }[]; canAddBank: boolean;
   customer: { id: string; name: string } | null;
 }) {
   const [lines, setLines] = useState<Line[]>([]);
@@ -55,11 +56,11 @@ export function SalePos({ action, items, poses, banks, customer }: {
     if (!matches.length) setMsg("Bu barkod / adla ürün bulunamadı");
   };
   const set = (key: string, patch: Partial<Line>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
-  const all = (method: Pay["method"]) => setPays([{ k: pk++, method, amount: total, posDeviceId: poses[0]?.id ?? "", bankId: banks[0]?.id ?? "" }]);
+  const all = (method: Pay["method"]) => setPays([{ k: pk++, method, amount: total, bankId: banks[0]?.id ?? "" }]);
   const setPay = (k: number, patch: Partial<Pay>) => setPays((ps) => ps.map((p) => (p.k === k ? { ...p, ...patch } : p)));
 
   const lineJson = JSON.stringify(lines.map((l) => ({ productId: l.kind === "P" ? l.id : null, serviceId: l.kind === "S" ? l.id : null, quantity: l.quantity, unitPrice: l.unitPrice, discount: l.discount, serials: l.track ? l.serials ?? "" : null })));
-  const payJson = JSON.stringify(pays.map((p) => ({ method: p.method, amount: p.amount, posDeviceId: p.method === "CARD" ? p.posDeviceId : null, installments: p.method === "CARD" ? p.installments ?? 1 : 1, bankId: p.method === "TRANSFER" ? p.bankId : null })));
+  const payJson = JSON.stringify(pays.map((p) => ({ method: p.method, amount: p.amount, installments: p.method === "CARD" ? p.installments ?? 1 : 1, bankId: p.method === "CASH" ? null : p.bankId })));
   const blocked = !lines.length ? "Sepet boş" : paid - total > 0.009 ? "Alınan tutar toplamdan fazla" : !customer && rest > 0.009 ? "Müşteri seçilmeden borç bırakılamaz" : null;
 
   return (
@@ -112,24 +113,24 @@ export function SalePos({ action, items, poses, banks, customer }: {
         <div className="pos-total"><span>Toplam (KDV dahil)</span><b>{tl(total)}</b></div>
         <div className="actions">
           <button type="button" onClick={() => all("CASH")} disabled={!total}>Tamamı nakit</button>
-          <button type="button" onClick={() => all("CARD")} disabled={!total || !poses.length} title={poses.length ? "" : "POS cihazı tanımlı değil"}>Tamamı kart</button>
+          <button type="button" onClick={() => all("CARD")} disabled={!total || !banks.length}>Tamamı kart</button>
           <button type="button" onClick={() => all("TRANSFER")} disabled={!total || !banks.length}>Havale</button>
         </div>
+        {banks.length ? null : <NoBankNote canAdd={canAddBank} />}
         {pays.map((p) => (
           <div key={p.k} className="pos-pay">
             <select value={p.method} onChange={(e) => setPay(p.k, { method: e.target.value as Pay["method"] })}>
               <option value="CASH">Nakit</option>
-              <option value="CARD" disabled={!poses.length}>Kart</option>
+              <option value="CARD" disabled={!banks.length}>Kart</option>
               <option value="TRANSFER" disabled={!banks.length}>Havale</option>
             </select>
-            {p.method === "CARD" ? <select value={p.posDeviceId} onChange={(e) => setPay(p.k, { posDeviceId: e.target.value })}>{poses.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select> : null}
             {p.method === "CARD" ? <select value={p.installments ?? 1} onChange={(e) => setPay(p.k, { installments: Number(e.target.value) })} title="Taksit">{[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((x) => <option key={x} value={x}>{x === 1 ? "Peşin" : `${x} taksit`}</option>)}</select> : null}
-            {p.method === "TRANSFER" ? <select value={p.bankId} onChange={(e) => setPay(p.k, { bankId: e.target.value })}>{banks.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select> : null}
+            {p.method !== "CASH" ? <select value={p.bankId} title="Banka hesabı" onChange={(e) => setPay(p.k, { bankId: e.target.value })}>{banks.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select> : null}
             <input type="number" min="0" step="0.01" value={p.amount} onChange={(e) => setPay(p.k, { amount: Number(e.target.value) || 0 })} />
             <button type="button" className="sm danger" onClick={() => setPays((ps) => ps.filter((x) => x.k !== p.k))}>Sil</button>
           </div>
         ))}
-        <button type="button" className="sm" onClick={() => setPays((ps) => [...ps, { k: pk++, method: "CASH", amount: Math.max(0, rest), posDeviceId: poses[0]?.id ?? "", bankId: banks[0]?.id ?? "" }])} disabled={!total}>+ Parçalı ödeme ekle</button>
+        <button type="button" className="sm" onClick={() => setPays((ps) => [...ps, { k: pk++, method: "CASH", amount: Math.max(0, rest), bankId: banks[0]?.id ?? "" }])} disabled={!total}>+ Parçalı ödeme ekle</button>
         <div className="pos-sum">
           <div><span>Alınan</span><b>{tl(paid)}</b></div>
           <div><span>Kalan (müşteri borcu)</span><b className={rest > 0.009 ? "neg" : ""}>{tl(Math.max(0, rest))}</b></div>
