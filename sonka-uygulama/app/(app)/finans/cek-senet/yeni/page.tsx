@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FEATURES } from "@/lib/features";
 import { requirePerm } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { isoDate, parseDate, tl } from "@/lib/format";
@@ -22,7 +23,7 @@ function vadeAy(ilk: string, ay: number): string {
 }
 
 /** [WOLVOX] Çek / senet giriş bordrosu (TK_CekSenBordroF), sade hali: "Çek / senet al" (müşteriden) ve "Çek / senet ver" (satıcıya).
- *  İçeride yalnız Çek / Senet seçilir; toplu giriş, çek defteri, açıklama, teminat, açılış ve ek sütunlar "Diğer seçenekler"de.
+ *  İçeride yalnız Çek / Senet seçilir; toplu giriş, açıklama, teminat, açılış ve ek sütunlar "Diğer seçenekler"de.
  *  Eski /finans/cek-senet/yeni?tur=... bağlantıları aynen çalışır. */
 export default async function YeniBordro({ searchParams }: { searchParams: Promise<SP> }) {
   const u = await requirePerm("ceksenet.manage");
@@ -33,7 +34,7 @@ export default async function YeniBordro({ searchParams }: { searchParams: Promi
   const [cust, banks, books, counter] = await Promise.all([
     sp.customerId ? db.customer.findFirst({ where: { id: sp.customerId, deletedAt: null }, select: { id: true, name: true, isSupplier: true } }) : null,
     db.bankAccount.findMany({ where: { kind: { not: "KREDI_KARTI" } }, orderBy: [{ isDefault: "desc" }, { name: "asc" }], select: { id: true, name: true } }),
-    tur === "KENDI_CEKI" ? db.chequeBook.findMany({ where: { active: true }, orderBy: { createdAt: "asc" }, include: { bankAccount: { select: { name: true } } } }) : [],
+    tur === "KENDI_CEKI" && FEATURES.cekDefteri ? db.chequeBook.findMany({ where: { active: true }, orderBy: { createdAt: "asc" }, include: { bankAccount: { select: { name: true } } } }) : [],
     counterFor(db, "CEK_SENET_BORDRO"),
   ]);
   const book = books.find((b) => b.id === sp.defter) ?? null;
@@ -103,7 +104,7 @@ export default async function YeniBordro({ searchParams }: { searchParams: Promi
                 <tbody>
                   {rows.map((r, i) => (
                     <tr key={i}>
-                      <td><input name="serialNo" defaultValue={r.serialNo} style={{ width: 120 }} placeholder={tur === "KENDI_CEKI" ? "defterden" : cek ? "" : "boşsa portföy no"} /></td>
+                      <td><input name="serialNo" defaultValue={r.serialNo} style={{ width: 120 }} placeholder={tur === "KENDI_CEKI" && FEATURES.cekDefteri ? "defterden" : cek ? "" : "boşsa portföy no"} /></td>
                       <td><input type="date" name="dueDate" defaultValue={r.dueDate} /></td>
                       <td><input name="amount" inputMode="decimal" defaultValue={r.amount} style={{ width: 120 }} /></td>
                       {tur === "MUSTERI_CEKI" ? (
@@ -131,7 +132,7 @@ export default async function YeniBordro({ searchParams }: { searchParams: Promi
               <summary>Diğer seçenekler</summary>
               <p className="small muted">Açıkken tabloda {tur === "MUSTERI_CEKI" ? "şube, hesap no, keşideci, " : !own ? "borçlu, " : ""}keşide yeri{tur === "MUSTERI_SENEDI" ? ", kefil" : ""} ve açıklama sütunları da görünür.</p>
               <div className="form-grid">
-                {tur === "KENDI_CEKI" ? (
+                {tur === "KENDI_CEKI" && FEATURES.cekDefteri ? (
                   <label className="f">Çek defteri<select name="chequeBookId" defaultValue={book?.id ?? ""}><option value="">Defter yok (numarayı yazın)</option>{books.map((b) => <option key={b.id} value={b.id}>{b.name} · {b.bankAccount.name} (sıradaki {bookNo(b) ?? "bitti"})</option>)}</select>
                     <span className="small muted">Numara boş bırakılan satıra defterin sıradaki yaprağı verilir.</span></label>
                 ) : null}

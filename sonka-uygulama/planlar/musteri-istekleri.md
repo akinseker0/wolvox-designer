@@ -45,7 +45,7 @@ Müşterinin gönderdiği Excel listesinin düz metni. Her madde bir numara ald�
 - 2b.1 Gelen-giden havale eft kayıtları
 - 2b.2 Bankalar arası virman
 - 2b.3 Banka-kasa arası transferler
-- 2b.4 Banka çek defter ve verilen çeklerin kaydı, görüntülenmesi
+- 2b.4 Banka çek defter ve verilen çeklerin kaydı, görüntülenmesi *(2026-12-25: kullanıcı "çek defterini kaldır" dedi; çek defteri kalktı, kendi çekimizde numara elle yazılır. Verilen çeklerin kaydı ve listesi duruyor.)*
 - 2b.5 Banka masraf havale eft komisyon kaydı
 - 2b.6 Faiz gelir kaydı
 - 2b.7 Kredi takibi

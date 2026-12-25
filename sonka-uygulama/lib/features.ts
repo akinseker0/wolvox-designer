@@ -24,6 +24,9 @@ export const FEATURES = {
   /** Ayrılan stok (2026-12-25 revizesi): /stok/rezervasyon, "Stok ayır", Ayrılan / Kullanılabilir sütunları; siparişler de stok ayırmaz.
    *  Eski ayırma kayıtları yerinde kalır ama hiçbir hesaptan düşülmez. */
   rezervasyon: false,
+  /** Çek defteri (2026-12-25 revizesi, kullanıcı: "çek defterini kaldır"): /finans/cek-senet/defterler ve yeni çekte defter seçimi.
+   *  Kendi çekimizde numara elle yazılır, banka hesabı seçilir. Eski defterler ve verilmiş çekler yerinde kalır. */
+  cekDefteri: false,
 } as const;
 
 export type Feature = keyof typeof FEATURES;
@@ -46,6 +49,7 @@ const OFF_ROUTES: [Feature, RegExp][] = [
   ["atolye", /^\/is-emirleri\/atolye(\/|$)/],
   ["sayim", /^\/stok\/sayim(\/|$)/],
   ["rezervasyon", /^\/stok\/rezervasyon(\/|$)/],
+  ["cekDefteri", /^\/finans\/cek-senet\/defterler(\/|$)/],
 ];
 
 /** Yol kapalı bir modüle mi ait */

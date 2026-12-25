@@ -3,7 +3,8 @@
 import { db } from "@/lib/db";
 import { requirePerm } from "@/lib/auth";
 import { audit } from "@/lib/audit";
-import { attempt, done, UserError } from "@/lib/action";
+import { attempt, done, fail, UserError } from "@/lib/action";
+import { FEATURES } from "@/lib/features";
 import { bool, optStr, parseDate, str, tl } from "@/lib/format";
 import {
   bulkMove, ChequeError, deleteCheque, DOC_TYPE, editCheque, enterBordro, isDocType, MOVE_KIND, moveCheque, NEEDS, undoLastMove,
@@ -165,6 +166,7 @@ export async function deleteChequeBordro(fd: FormData) {
 /** Kendi çek defterimiz (Wolvox BANKA_CEKSENET: tanım, başlangıç / bitiş no, hazır no, başına ekle, basamak). */
 export async function saveChequeBook(fd: FormData) {
   const me = await requirePerm("ceksenet.manage");
+  if (!FEATURES.cekDefteri) return fail("Çek defteri kaldırıldı; kendi çekimizde numarayı yazın");
   await attempt(async () => {
     const id = optStr(fd, "id");
     const name = str(fd, "name");
