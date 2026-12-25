@@ -13,6 +13,7 @@ import { lateCallbackCount } from "@/lib/pbx";
 import { allowedPages } from "@/lib/search";
 import { NavHistory } from "@/components/nav-history";
 import { PhotoShrink } from "@/components/photo-shrink";
+import { KeepPlace } from "@/components/keep-place";
 import { Flash, OpenTabs, MenuToggle, MobileNavBackdrop, TableSorter, SkinBody, SkinSelect } from "@/components/client";
 import { CommandPalette, type PaletteItem } from "@/components/command-palette";
 import { SideNav } from "@/components/sidenav";
@@ -86,6 +87,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <MenuToggle><PanelLeft size={18} /></MenuToggle>
           <NavHistory />
           <PhotoShrink />
+          {/* yer tutucu, internetsiz form dinleyicisinden önce kurulsun diye burada */}
+          <Suspense><KeepPlace /></Suspense>
           <form className="app-search" action="/ara" method="get">
             <Search size={15} className="si" />
             <input id="genel-arama" name="q" placeholder="Müşteri, servis veya işlem ara..." minLength={2} />

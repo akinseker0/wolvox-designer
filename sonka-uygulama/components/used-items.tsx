@@ -6,22 +6,24 @@ import { useMemo, useState } from "react";
 export type UsedOption = { ref: string; label: string; track?: string | null };
 export type UsedRow = { ref: string; quantity: number; serials?: string };
 
-const fold = (s: string) => s.toLocaleLowerCase("tr-TR").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ı/g, "i");
 
 export function UsedItems({ options, initial = [], name = "usedItems", label = "Kullanılan ürün / hizmet" }: { options: UsedOption[]; initial?: UsedRow[]; name?: string; label?: string | null }) {
   const [rows, setRows] = useState<UsedRow[]>(initial);
-  const [q, setQ] = useState("");
   const [pick, setPick] = useState("");
   const byRef = useMemo(() => new Map(options.map((o) => [o.ref, o])), [options]);
-  const shown = useMemo(() => {
-    const f = fold(q.trim());
-    return (f ? options.filter((o) => fold(o.label).includes(f)) : options).slice(0, 300);
-  }, [q, options]);
+  // [MÜŞTERİ 2026-12-25] arama kutusu kalktı, yalnız liste: hizmetler ve ürünler ayrı gruplarda, alfabetik, hepsi
+  const groups = useMemo(() => {
+    const by = (a: UsedOption, b: UsedOption) => a.label.localeCompare(b.label, "tr");
+    return [
+      { label: "Hizmetler", items: options.filter((o) => o.ref.startsWith("SERVICE:")).sort(by) },
+      { label: "Ürünler", items: options.filter((o) => !o.ref.startsWith("SERVICE:")).sort(by) },
+    ].filter((g) => g.items.length);
+  }, [options]);
   const add = () => {
-    const ref = pick || (shown.length === 1 ? shown[0].ref : "");
+    const ref = pick;
     if (!ref) return;
     setRows((r) => (r.some((x) => x.ref === ref) ? r.map((x) => (x.ref === ref ? { ...x, quantity: x.quantity + 1 } : x)) : [...r, { ref, quantity: 1 }]));
-    setPick(""); setQ("");
+    setPick("");
   };
   const set = (i: number, v: Partial<UsedRow>) => setRows((r) => r.map((x, k) => (k === i ? { ...x, ...v } : x)));
   return (
@@ -40,10 +42,9 @@ export function UsedItems({ options, initial = [], name = "usedItems", label = "
         );
       })}
       <div className="used-add">
-        <input type="search" placeholder="Ürün / hizmet ara" aria-label="Ürün / hizmet ara" value={q} onChange={(e) => { setQ(e.target.value); setPick(""); }} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(); } }} />
         <select aria-label="Ürün / hizmet" value={pick} onChange={(e) => setPick(e.target.value)}>
-          <option value="">{shown.length ? "Seçin" : "Bulunamadı"}</option>
-          {shown.map((o) => <option key={o.ref} value={o.ref}>{o.label}</option>)}
+          <option value="">Ürün / hizmet seçin</option>
+          {groups.map((g) => <optgroup key={g.label} label={g.label}>{g.items.map((o) => <option key={o.ref} value={o.ref}>{o.label}</option>)}</optgroup>)}
         </select>
         <button type="button" onClick={add}>Ekle</button>
       </div>
