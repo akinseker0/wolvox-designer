@@ -63,7 +63,8 @@ export function SideNav({ items, counts, brand }: { items: (MenuItem & { favorit
     window.addEventListener("pagehide", save);
     return () => { el.removeEventListener("scroll", save); window.removeEventListener("pagehide", save); };
   }, []);
-  useLayoutEffect(() => { if (ref.current) showActive(ref.current); }, [p, open]);
+  // yalnız sayfa değişince (başlık açılıp kapanınca değil): yoksa alttaki başlığa basınca menü eski satıra geri kayar
+  useLayoutEffect(() => { if (ref.current) showActive(ref.current); }, [p]);
   return (
     <aside className="app-sidebar noprint" ref={ref}>
       <a href="/" className="brand">
