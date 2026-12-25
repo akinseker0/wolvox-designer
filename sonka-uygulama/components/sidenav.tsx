@@ -1,6 +1,6 @@
 "use client";
 import { useRenderPathname } from "@/lib/ssr-url";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   LayoutGrid, Users, ClipboardList, FileText, ShoppingCart, ListChecks, Phone, Crosshair, FolderKanban, KeyRound, CalendarClock,
   Package, Warehouse, Receipt, Wallet, Handshake, Settings, MapPin, Star, Truck, MessageSquare, ChevronRight, ChevronDown, type LucideIcon,
@@ -21,6 +21,21 @@ const HUES = ["b", "g", "a", "r", "v", "c"];
 
 function section(href: string) { return "/" + href.split("/")[1]; }
 
+// [MÜŞTERİ 2026-12-25] "soldaki menüden bir şeye tıklıyorum sayfa o menünün en başına atıyor": menü bağlantıları sayfayı
+// yeniden yükler (kaydedilmemiş form uyarısı ve internetsiz ekranlar buna dayanır); menünün kaydırma yeri saklanır ve
+// yeni sayfada çizilir çizilmez geri konur, etkin satır görünmüyorsa yalnız o kadar kaydırılır.
+const MENU_Y = "sonka_menu_y";
+const RESTORE = `try{var a=document.currentScript.parentElement,y=+sessionStorage.getItem('${MENU_Y}');if(y>0)a.scrollTop=y}catch(e){}`;
+function showActive(el: HTMLElement) {
+  const a = el.querySelector<HTMLElement>(".sub a.on") ?? el.querySelector<HTMLElement>(".nav-link[data-active]");
+  if (!a) return;
+  const box = el.getBoundingClientRect(), r = a.getBoundingClientRect();
+  if (!box.height) return;
+  const top = box.top + 64; // marka şeridinin altı
+  if (r.top < top) el.scrollTop -= top - r.top + 8;
+  else if (r.bottom > box.bottom) el.scrollTop += r.bottom - box.bottom + 8;
+}
+
 /** Sol menü: etkin bölüm koyu zemin + sol çizgi; alt menülü bölümler açılır */
 export function SideNav({ items, counts, brand }: { items: (MenuItem & { favorite?: boolean })[]; counts: Record<string, number>; brand: string }) {
   const p = useRenderPathname();
@@ -37,8 +52,20 @@ export function SideNav({ items, counts, brand }: { items: (MenuItem & { favorit
   const [open, setOpen] = useState<string | null>(activeKey);
   // Etkin bölüm değişince (ör. internetsiz ekranda ilk çizimden sonra gerçek adres) onun alt menüsü açılır
   useEffect(() => { if (activeKey) setOpen(activeKey); }, [activeKey]);
+  const ref = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const y = Number(sessionStorage.getItem(MENU_Y) || 0);
+    if (y > 0 && Math.abs(el.scrollTop - y) > 1) el.scrollTop = y;
+    const save = () => { try { sessionStorage.setItem(MENU_Y, String(Math.round(el.scrollTop))); } catch {} };
+    el.addEventListener("scroll", save, { passive: true });
+    window.addEventListener("pagehide", save);
+    return () => { el.removeEventListener("scroll", save); window.removeEventListener("pagehide", save); };
+  }, []);
+  useLayoutEffect(() => { if (ref.current) showActive(ref.current); }, [p, open]);
   return (
-    <aside className="app-sidebar noprint">
+    <aside className="app-sidebar noprint" ref={ref}>
       <a href="/" className="brand">
         <span className="app-logo"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2.7s-6 6.4-6 11a6 6 0 0 0 12 0c0-4.6-6-11-6-11z" /><path d="M9.5 14.5a2.5 2.5 0 0 0 2.5 2.5" /></svg></span>
         <span className="brand-t"><b>{brand}</b><small>Sonka</small></span>
@@ -79,6 +106,7 @@ export function SideNav({ items, counts, brand }: { items: (MenuItem & { favorit
           );
         })}
       </nav>
+      <script dangerouslySetInnerHTML={{ __html: RESTORE }} />
     </aside>
   );
 }

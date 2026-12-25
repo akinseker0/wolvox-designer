@@ -1342,3 +1342,12 @@ Müşteri: "sayım ve ayrılan stok olmasın".
 - Ek: servis fişinin paylaşım bağlantısı yalnız ücretleri gören kullanıcıya üretilir.
 
 Test (bulut demo): güncellemeden önce ve sonra stok miktarları aynı; sipariş oluşturma stoğa dokunmadı ve ayırma yazmadı; irsaliye stoğu 2 → 0 düşürdü, iptali geri getirdi; sipariş iptali stoğu değiştirmedi; elle eklenen eski ayırma kaydı varken ürün kartında ayrılan / kullanılabilir yazmadı ve kayıt yerinde kaldı.
+
+## 2026-12-25 · Sekme, satır, süzgeç ve sol menüde sayfa yerinde kalır
+
+Müşteri: "tablardan mesela aylık analize satırlara basıyorum en üste atıyor… soldaki menüden bir şeye tıklıyorum sayfa o menünün en başına atıyor".
+
+- `components/keep-place.tsx`: aynı sayfada kalan her bağlantı (sekme, sayfalama, sıralama, dönem, satırdan süzme) ve GET süzgeç formu ekranı yerinde bırakır; basılan bağlantı yeni sayfada da varsa ekranda aynı yüksekliğe gelir. Başka sayfaya giden bağlantı o sayfayı başından, `#bölüm` bağlantısı o bölümü açar. Geri / İleri her sayfanın son yerine döner (kaydırma durunca yazılır).
+- `components/sidenav.tsx`: menü bağlantıları yine sayfayı yeniler (kaydedilmemiş form uyarısı ve internetsiz ekran için), ama menünün kaydırma yeri saklanır ve sayfa çizilirken geri konur; etkin satır görünmüyorsa yalnız o kadar kaydırılır. Telefon menüsünde de aynı.
+
+Test (bulut demo, 1366 ve 390 genişlik): satış raporu ve cari hareketler sekmeleri ve satırları, "Satırlar" seçimi, servis listesi süzgeci, bankalar dönem düğmesi, ürün kartına gidiş (başından), Geri / İleri, menüde alt satır ve başlık. Servis sayfasında Kaydet (43 kontrol), kaydedilmemiş form uyarısı ve internetsiz ekran testleri temiz. Demoda ikinci sayfası olan liste yok; sayfalama dönem düğmesiyle aynı yoldan geçer.
