@@ -6,7 +6,7 @@ import { PageHead, Card, Table, Empty, Stat } from "@/components/ui";
 import { tl } from "@/lib/format";
 import { projectTotals, PROJECT_STATUS, PROJECT_BADGE } from "@/lib/project";
 import { fmtDate } from "@/lib/rental";
-import { projectExtras } from "@/lib/projectCosts";
+import { projectExtras, projectServices, withServices } from "@/lib/projectCosts";
 
 export default async function Projeler({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   await requirePerm("projects.manage", "projects.delete");
@@ -17,11 +17,11 @@ export default async function Projeler({ searchParams }: { searchParams: Promise
     ...(term ? { OR: [{ name: { contains: term } }, { customer: { name: { contains: term } } }, { code: { contains: term } }] } : {}),
   };
   const rows = await db.project.findMany({ where, include: { customer: { select: { id: true, name: true } }, items: true, collections: true }, orderBy: { startDate: "desc" } });
-  const extras = await projectExtras(rows.map((p) => p.id));
+  const [extras, svcs] = await Promise.all([projectExtras(rows.map((p) => p.id)), projectServices(rows.map((p) => p.id))]);
   const extraOf = (id: string) => extras.filter((e) => e.projectId === id).reduce((a, e) => a + e.amount, 0);
   const list = rows.map((p) => {
     const b = projectTotals(p), x = extraOf(p.id);
-    return { p, t: { ...b, cost: b.cost + x, profit: b.profit - x } };
+    return { p, t: withServices({ ...b, cost: b.cost + x, profit: b.profit - x }, svcs.filter((s) => s.projectId === p.id)) };
   });
   const sum = list.reduce((a, { t }) => ({ income: a.income + t.income, cost: a.cost + t.cost, profit: a.profit + t.profit, rest: a.rest + t.rest }), { income: 0, cost: 0, profit: 0, rest: 0 });
   return (

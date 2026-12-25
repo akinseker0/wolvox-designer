@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { UrunBulSelect } from "@/components/finder";
 import { requirePerm, can } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { PageHead, Card, Table, Stat } from "@/components/ui";
+import { PageHead, Card, Table, Stat, WO_STATUS } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { Attachments } from "@/components/attachments";
 import { ProjectSaleFields } from "@/components/project-sale-fields";
@@ -13,7 +13,7 @@ import {
   ITEM_KIND, PROJECT_STATUS, PROJECT_BADGE, projectTotals, itemIncome, itemCost, isExpense, COST_CAT, EXPENSE_TYPE,
   COLLECTION_TYPE, BILL_STATUS, BILL_BADGE, costCat, billNet, advanceBalance,
 } from "@/lib/project";
-import { projectExtras } from "@/lib/projectCosts";
+import { projectExtras, projectServices, withServices } from "@/lib/projectCosts";
 import { ensureProjectWarehouse, projectStock } from "@/lib/project-stock";
 import { averageCosts } from "@/lib/stock-cost";
 import { PURCHASE_TYPES } from "@/lib/purchase";
@@ -54,7 +54,7 @@ export default async function Proje({ params, searchParams }: { params: Promise<
   if (!p) notFound();
   // [MÜŞTERİ proje deposu] devam eden eski projelerin deposu ilk açılışta oluşur
   const pw = p.status === "DEVAM" ? { id: await ensureProjectWarehouse(db, p) } : await db.warehouse.findUnique({ where: { projectId: p.id }, select: { id: true } });
-  const [products, warehouses, cashboxes, banks, users, orders, invoices, extras, invoicedLines, pStock, purchases, avgs] = await Promise.all([
+  const [products, warehouses, cashboxes, banks, users, orders, invoices, extras, invoicedLines, pStock, purchases, avgs, svcs] = await Promise.all([
     db.product.findMany({ where: { deletedAt: null }, select: { id: true, name: true, salePrice: true, purchasePrice: true, vatRate: true }, orderBy: { name: "asc" } }),
     db.warehouse.findMany({ where: { isActive: true, OR: [{ projectId: null }, { projectId: p.id }] }, select: { id: true, name: true, projectId: true }, orderBy: [{ type: "asc" }, { name: "asc" }] }),
     db.cashbox.findMany({ select: { id: true, name: true, type: true }, orderBy: [{ type: "asc" }, { name: "asc" }] }),
@@ -68,13 +68,15 @@ export default async function Proje({ params, searchParams }: { params: Promise<
     // projeye bağlı alış / alış iade faturaları (belgede ya da satırda proje seçili)
     db.invoice.findMany({ where: { direction: "GELEN", docType: { in: ["ALIS", "ALIS_IADE"] }, status: { not: "CANCELLED" }, OR: [{ projectId: p.id }, { items: { some: { projectId: p.id } } }] }, orderBy: { createdAt: "desc" }, select: { id: true, docNo: true, docType: true, status: true, issuedAt: true, createdAt: true, totals: true, buyerName: true, warehouseId: true } }),
     averageCosts(db),
+    projectServices([p.id]),
   ]);
   const projWh = warehouses.find((w) => w.projectId === p.id) ?? null;
   const otherWhs = warehouses.filter((w) => !w.projectId);
   const stockValue = pStock.reduce((a, r) => a + r.value, 0);
   const extraCost = extras.reduce((a, e) => a + e.amount, 0);
   const base = projectTotals(p);
-  const t = { ...base, cost: base.cost + extraCost, profit: base.profit - extraCost };
+  const t = withServices({ ...base, cost: base.cost + extraCost, profit: base.profit - extraCost }, svcs);
+  const svcCost = svcs.reduce((a, x) => a + x.material + x.labor, 0);
   const margin = p.targetMargin != null ? n(p.targetMargin) : null;
   const advance = advanceBalance(p.collections, p.progressBills);
   const invOf = new Map(invoicedLines.map((l) => [l.source, l.invoice]));
@@ -117,6 +119,8 @@ export default async function Proje({ params, searchParams }: { params: Promise<
     ...p.productions.map((x) => ({ kind: "Üretim fişi", no: <Link href={`/stok/uretim/${x.id}`}>{x.docNo} · {x.product.name} × {qty(x.netQty)}</Link>, date: x.date, amount: null, status: x.cancelledAt ? "İptal" : "Üretildi" })),
     ...p.waybills.map((x) => ({ kind: WAYBILL_TYPE[x.type] ?? "İrsaliye", no: <Link href={`/irsaliye/${x.id}`}>{x.docNo}</Link>, date: x.date, amount: null, status: WAYBILL_STATUS[x.status] ?? x.status })),
     ...purchases.map((x) => ({ kind: (PURCHASE_TYPES as Record<string, string>)[x.docType ?? "ALIS"] ?? "Alış faturası", no: <Link href={`/fatura/alis/${x.id}`}>{x.docNo ?? "Taslak"} · {x.buyerName ?? ""}{x.warehouseId && x.warehouseId === pw?.id ? " · projeye" : ""}</Link>, date: x.issuedAt ?? x.createdAt, amount: totalsOf(x.totals).total, status: INVOICE_STATUS[x.status] })),
+    // [MÜŞTERİ 2026-12-25] projeye bağlı servis: tek satır, tutar = malzeme + personel hakedişi (gider)
+    ...svcs.map((x) => ({ kind: "Servis", no: <Link href={`/is-emirleri/${x.id}`}>#{x.orderNo} · {x.service}</Link>, date: x.date, amount: x.material + x.labor, status: `${WO_STATUS[x.status] ?? x.status} · ${x.mode === "UCRETLI" ? `ayrıca ücretli${x.income ? ` (gelir ${tl(x.income)})` : ""}` : "proje bedeline dahil"}` })),
     ...extras.map((x, i) => ({ kind: "Projeye yazılan gider", no: <Link key={i} href={x.href}>{x.label}</Link>, date: x.date, amount: x.amount, status: "Gider" })),
   ].sort((a, b) => (b.date?.getTime() ?? 0) - (a.date?.getTime() ?? 0));
 
@@ -182,6 +186,7 @@ export default async function Proje({ params, searchParams }: { params: Promise<
           </Table>
         ) : <p className="small muted">Henüz malzeme çıkışı ya da masraf yok.</p>}
         {extraCost ? <p className="small muted">Bunlara ek olarak projeye bağlanan masraf faturaları ve gelir-gider defteri {tl(extraCost)}; ayrıntısı Bağlı belgelerde.</p> : null}
+        {svcs.length ? <p className="small muted">Bağlı {svcs.length} servisin malzemesi ve personel hakedişi {tl(svcCost)}{svcs.some((x) => x.income) ? `, ayrıca ücretli servislerin bedeli ${tl(svcs.reduce((a, x) => a + x.income, 0))} gelir` : ""}; ayrıntısı Bağlı belgelerde.</p> : null}
         {manage && open ? (
           <div style={{ marginTop: 12 }} id="kalem-ekle">
             <div className="seg">{MAT_KINDS.map((k) => <Link key={k} className={k === matKind ? "on" : ""} href={`/projeler/${p.id}?ekle=${k}#kalem-ekle`}>{k === "PRODUCT_USE" ? "Malzeme çıkışı" : "Masraf"}</Link>)}</div>
@@ -396,7 +401,7 @@ export default async function Proje({ params, searchParams }: { params: Promise<
       </details>
 
       <details className="card" id="belgeler">
-        <summary><b>Bağlı belgeler</b> <span className="small muted">({docs.length}) teklif, sipariş, fatura, irsaliye, üretim</span></summary>
+        <summary><b>Bağlı belgeler</b> <span className="small muted">({docs.length}) teklif, sipariş, fatura, irsaliye, üretim{svcs.length ? ", servis" : ""}</span></summary>
         <div className="actions" style={{ margin: "10px 0" }}>
           {can(me, "quotes.manage") && open ? <Link className="btn sm" href={`/teklifler/yeni?${q}`}>Teklif</Link> : null}
           {can(me, "orders.manage") && open ? <Link className="btn sm" href={`/siparisler/yeni?${q}`}>Satış siparişi</Link> : null}

@@ -21,3 +21,45 @@ export async function projectExtras(projectIds: string[]): Promise<Extra[]> {
     ...ledger.map((x) => ({ projectId: x.projectId, cat: "DIGER", amount: x.amount, label: `Gider: ${x.title}`, href: `/finans/gelir-gider/${x.id}`, date: x.date })),
   ];
 }
+
+/** [MÜŞTERİ 2026-12-25] Projeye bağlı servisler: kullanılan malzeme (alış maliyetiyle) ve personel hakedişi projenin gideri;
+ *  "Ayrıca ücretli" serviste servis bedeli projenin geliri, servisten alınan para projenin tahsilatı. İptal edilen servis sayılmaz.
+ *  "Proje bedeline dahil" serviste müşteriye ayrıca bir şey yazılmaz (kalemler 0 TL), gelir projenin kendi kalemlerinden gelir. */
+export type ProjectService = { projectId: string; id: string; orderNo: number; service: string; date: Date | null; status: string; mode: string; income: number; material: number; labor: number; paid: number };
+
+export async function projectServices(projectIds: string[]): Promise<ProjectService[]> {
+  if (!projectIds.length) return [];
+  const rows = await db.workOrder.findMany({
+    where: { projectId: { in: projectIds }, status: { not: "CANCELLED" } },
+    select: {
+      id: true, orderNo: true, projectId: true, projectMode: true, status: true, scheduledAt: true, doneAt: true, totalAmount: true, service: { select: { name: true } },
+      items: { select: { kind: true, quantity: true, unitCost: true, fromSale: true, result: true } },
+      earnings: { select: { type: true, amount: true } },
+      payments: { where: { reversedAt: null, method: { not: "OPEN" } }, select: { amount: true } },
+    },
+    orderBy: { orderNo: "asc" },
+  });
+  const r2 = (x: number) => Math.round(x * 100) / 100;
+  return rows.map((w) => {
+    const done = w.status === "DONE" || w.status === "COMPLETED";
+    const paid = w.projectMode === "UCRETLI" ? w.payments.reduce((a, p) => a + n(p.amount), 0) : 0;
+    return {
+      projectId: w.projectId!, id: w.id, orderNo: w.orderNo, service: w.service.name, date: w.doneAt ?? w.scheduledAt, status: w.status, mode: w.projectMode ?? "DAHIL",
+      income: w.projectMode === "UCRETLI" && done ? r2(n(w.totalAmount)) : 0,
+      material: r2(w.items.filter((i) => i.kind === "PRODUCT" && !i.fromSale && i.result !== "CANCELLED").reduce((a, i) => a + n(i.quantity) * n(i.unitCost ?? 0), 0)),
+      labor: r2(w.earnings.filter((e) => e.type === "IS_EMRI").reduce((a, e) => a + n(e.amount), 0)),
+      paid: r2(paid),
+    };
+  });
+}
+
+/** Servislerin gider türüne göre payı (proje raporundaki tür kırılımı için) */
+export const serviceExtras = (svcs: ProjectService[]): { cat: string; amount: number }[] =>
+  svcs.flatMap((s) => [{ cat: "MALZEME", amount: s.material }, { cat: "ISCILIK", amount: s.labor }]).filter((x) => x.amount);
+
+/** Proje toplamlarına bağlı servisleri ekler */
+export function withServices<T extends { income: number; cost: number; profit: number; collected: number; rest: number }>(t: T, svcs: ProjectService[]): T {
+  const income = svcs.reduce((a, s) => a + s.income, 0), cost = svcs.reduce((a, s) => a + s.material + s.labor, 0), paid = svcs.reduce((a, s) => a + s.paid, 0);
+  const inc = t.income + income, col = t.collected + paid;
+  return { ...t, income: inc, cost: t.cost + cost, profit: t.profit + income - cost, collected: col, rest: inc - col };
+}

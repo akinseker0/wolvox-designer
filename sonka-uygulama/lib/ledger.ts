@@ -200,6 +200,9 @@ export async function woEvent(tx: Tx, workOrderId: string, userId: string | null
 }
 
 export async function recalcWorkOrder(tx: Tx, workOrderId: string) {
+  // [MÜŞTERİ 2026-12-25] "Proje bedeline dahil" serviste müşteriye ayrıca fiyat yazılmaz: kalemler 0 TL, maliyet (unitCost) kalır
+  const w = await tx.workOrder.findUnique({ where: { id: workOrderId }, select: { projectMode: true } });
+  if (w?.projectMode === "DAHIL") await tx.workOrderItem.updateMany({ where: { workOrderId, NOT: { unitPrice: 0 } }, data: { unitPrice: 0 } });
   const items = await tx.workOrderItem.findMany({ where: { workOrderId } });
   const total = items.filter((i) => i.result !== "CANCELLED").reduce((s, i) => s + n(i.quantity) * n(i.unitPrice), 0);
   await tx.workOrder.update({ where: { id: workOrderId }, data: { totalAmount: total } });

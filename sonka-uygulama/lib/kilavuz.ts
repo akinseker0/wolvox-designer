@@ -329,6 +329,10 @@ export const GUIDE: GuideTopic[] = [
         "- Masraf: türü (işçilik, montaj, nakliye, malzeme, diğer) seçilir. İşçilik ve dışarıya yaptırılan servis de masraf olarak girilir.",
         "Projeye bağlı alış faturası ve satın alma bu bölümün düğmeleriyle açılır.",
       ] },
+      { id: "servis", title: "Projeye bağlı servis", text: [
+        "Servis açarken müşterinin devam eden projesi varsa Proje seçilir. \"Proje bedeline dahil\" serviste müşteriye ayrıca borç ve fatura yazılmaz; \"Ayrıca ücretli\" serviste servis bedeli projenin geliri olur.",
+        "Servise eklenen ürün önce projede bekleyen maldan düşer. Kullanılan malzeme ve personel hakedişi projenin gideridir. Bağlı servisler Bağlı belgelerde birer satır görünür; Kâr / Zarar sayfasında değil, projede sayılır.",
+      ] },
       { id: "bekleyen", title: "Projede bekleyen malzeme", text: [
         "Projeye bağlı alış faturasıyla alınan mal, projeye üretilen ürün ve eski aktarımlarla projeye ayrılmış mal projede bekler; maliyet sayılmaz. Yalnız böyle mal varken Malzeme ve masraf bölümünde görünür.",
         "Bu mal kullanılınca Malzeme çıkışında depo olarak \"Projede bekleyen malzeme\" seçilir. Artanı \"Depoya iade\" ile geri döner; proje bitince kalanın hepsi tek düğmeyle kullanıldı sayılabilir.",

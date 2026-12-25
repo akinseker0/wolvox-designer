@@ -21,6 +21,7 @@ import {
 } from "@/app/actions/customers";
 import { CustomerNoteRow } from "@/components/customer-note";
 import { projectTotals, PROJECT_STATUS, PROJECT_BADGE } from "@/lib/project";
+import { projectExtras, projectServices, withServices } from "@/lib/projectCosts";
 import { addMaintenanceCallNote, addReminder, changeReminderDate, closeReminder, convertReminder } from "@/app/actions/maintenance";
 import { MAINT_RESULT } from "@/lib/maintQuery";
 import { TOPIC } from "@/lib/pbx";
@@ -58,6 +59,10 @@ export default async function MusteriKarti({ params, searchParams }: { params: P
     },
   });
   if (!c || c.deletedAt) notFound();
+  // proje toplamları proje sayfasıyla aynı: masraf faturası / defter giderleri ve bağlı servisler dahil
+  const pIds = c.projects.map((p) => p.id);
+  const [pExtras, pSvcs] = pIds.length ? await Promise.all([projectExtras(pIds), projectServices(pIds)]) : [[], []];
+  const pTotals = (p: (typeof c.projects)[number]) => { const b = projectTotals(p), x = pExtras.filter((e) => e.projectId === p.id).reduce((a, e) => a + e.amount, 0); return withServices({ ...b, cost: b.cost + x, profit: b.profit - x }, pSvcs.filter((s) => s.projectId === p.id)); };
   const [company, rec, products, , services, cari, priceLists] = await Promise.all([
     getSetting<string>("companyName", "Firma"),
     receivables({ customerId: id }),
@@ -334,7 +339,7 @@ export default async function MusteriKarti({ params, searchParams }: { params: P
         {c.projects.length === 0 ? <Empty>Proje yok.</Empty> : (
           can(u, "projects.manage", "projects.delete") ? (
             <Table sort head={["Proje", "Başlangıç", "Durum", "Gelir", "Gider", "Kâr", "Kalan alacak"]}>
-              {c.projects.map((p) => { const t = projectTotals(p); return <tr key={p.id}><td><Link href={`/projeler/${p.id}`}>{p.code ?? ""} {p.name}</Link></td><td>{d(p.startDate)}</td><td><span className={`badge ${PROJECT_BADGE[p.status] ?? ""}`}>{PROJECT_STATUS[p.status] ?? p.status}</span></td><td className="r">{tl(t.income)}</td><td className="r">{tl(t.cost)}</td><td className={`r ${t.profit < 0 ? "neg" : ""}`}>{tl(t.profit)}</td><td className="r">{tl(t.rest)}</td></tr>; })}
+              {c.projects.map((p) => { const t = pTotals(p); return <tr key={p.id}><td><Link href={`/projeler/${p.id}`}>{p.code ?? ""} {p.name}</Link></td><td>{d(p.startDate)}</td><td><span className={`badge ${PROJECT_BADGE[p.status] ?? ""}`}>{PROJECT_STATUS[p.status] ?? p.status}</span></td><td className="r">{tl(t.income)}</td><td className="r">{tl(t.cost)}</td><td className={`r ${t.profit < 0 ? "neg" : ""}`}>{tl(t.profit)}</td><td className="r">{tl(t.rest)}</td></tr>; })}
             </Table>
           ) : (
             <Table head={["Proje", "Başlangıç", "Durum"]}>
