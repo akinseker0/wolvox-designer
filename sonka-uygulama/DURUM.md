@@ -1388,3 +1388,9 @@ Kullanıcı: "raporları soldaki menülere dağıt hangi kategoriye aitse" (tek 
   - İrsaliye: tür, faturalı / faturasız, fatura no ve tarihi (irsaliye satırından kesilen faturalar), tutar satır fiyatlarından KDV hariç.
   - Teklif: durum başına toplam; revizyonu yapılmış eski teklifler sayılmaz. Sipariş: satış ve satın alma ayrı toplamlı.
 - Yetki: mevcut yetkiler; teknisyen (ücret yetkisi yok) hiçbirini göremez, Excel de inmez.
+
+## 2026-12-25 · Sade proje raporu
+
+- `/projeler/rapor`: yalnız Proje (altında müşteri ve durum), Gelir, Gider, Kâr, Kalan alacak; altta toplam. Üstteki aynı toplamı tekrar eden kutular kalktı. Excel bütün sütunları (gider türleri, tahsil edilen, avans) aynen veriyor.
+- Yeni `/projeler/rapor/[id]`: projenin özeti ve gelirin / giderin kaynağı: bağlı servisler (gelir, malzeme, işçilik), malzeme ve satılan ürünler, masraflar (proje kalemleri, masraf faturaları, gelir-gider defteri), tahsilatlar (servis tahsilatı dahil).
+- Rakamlar `lib/projectReport.ts` ile aynı hesaptan; denemede liste satırı ile ayrıntı özeti birebir aynı.
