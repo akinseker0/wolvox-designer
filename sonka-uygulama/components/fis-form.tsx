@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { CariBulSelect } from "@/components/finder";
 import { isoDate } from "@/lib/format";
 import { FIS_KIND } from "@/lib/bank-labels";
 import { F } from "@/components/ui";
@@ -38,7 +39,7 @@ export async function FisForm({ target, kind, back, currency }: { target: string
       <F label={`Tutar (${currency})`}><input name="amount" type="number" step="0.01" min="0.01" required /></F>
       <F label="Tarih"><input name="date" type="date" defaultValue={isoDate(new Date())} /></F>
       <F label="Dekont / belge no"><input name="docNo" /></F>
-      <F label="Cari (havale, EFT, nakit giriş-çıkışta)"><select name="customerId" defaultValue=""><option value="">— cariye yazılmaz</option>{customers.map((c) => <option key={c.id} value={c.id}>{c.name}{c.customerNo ? ` · ${c.customerNo}` : ""}</option>)}</select></F>
+      <F label="Cari (havale, EFT, nakit giriş-çıkışta)"><span className="finder-row"><select name="customerId" defaultValue=""><option value="">— cariye yazılmaz</option>{customers.map((c) => <option key={c.id} value={c.id}>{c.name}{c.customerNo ? ` · ${c.customerNo}` : ""}</option>)}</select><CariBulSelect name="customerId" /></span></F>
       {kind === "bank" ? <F label={`İşlem masrafı (${currency}, isteğe bağlı)`}><input name="fee" type="number" step="0.01" min="0" placeholder="Havale / EFT ücreti" /></F> : null}
       {currency !== "TRY" ? <F label="Kur (cari için, boşsa günün kuru)"><input name="fxRate" type="number" step="0.0001" min="0" /></F> : null}
       <TagSelects />

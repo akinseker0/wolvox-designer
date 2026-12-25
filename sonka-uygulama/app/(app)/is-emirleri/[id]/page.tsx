@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { UrunBulSelect } from "@/components/finder";
+import { UrunBulSelect, SeriBulField } from "@/components/finder";
 import { RefundForm, refundLeft } from "@/components/refund-form";
 import { notFound } from "next/navigation";
 import { requireUser, can, seesMoney } from "@/lib/auth";
@@ -150,7 +150,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
                     <input type="hidden" name="id" value={i.id} />
                     {canPrice ? <><input name="unitPrice" type="number" step="0.01" min="0" defaultValue={n(i.unitPrice)} style={{ width: 100 }} /> × </> : <>{tl(i.unitPrice)} × </>}<input name="quantity" type="number" step="0.001" min="0.001" defaultValue={n(i.quantity)} style={{ width: 70 }} />
                     = {tl(n(i.unitPrice) * n(i.quantity))}
-                    {i.kind === "PRODUCT" && trackOf.get(i.catalogId ?? "") ? <input name="serials" defaultValue={i.serials ?? ""} placeholder={trackOf.get(i.catalogId ?? "") === "SERI" ? "Seri no" : "Lot no"} style={{ width: 160 }} /> : null}
+                    {i.kind === "PRODUCT" && trackOf.get(i.catalogId ?? "") ? <span className="finder-row"><input name="serials" defaultValue={i.serials ?? ""} placeholder={trackOf.get(i.catalogId ?? "") === "SERI" ? "Seri no" : "Lot no"} style={{ width: 160 }} /><SeriBulField productId={i.catalogId ?? undefined} /></span> : null}
                     <Submit className="sm">Kaydet</Submit>
                   </form>
                 </td>
@@ -178,7 +178,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
         <UrunBulSelect name="ref" prefix="PRODUCT:" />
         {canPrice ? <input name="unitPrice" type="number" step="0.01" min="0" placeholder="Birim fiyat (boş = katalog)" style={{ width: 170 }} /> : null}
         <input name="quantity" type="number" step="0.001" min="0.001" defaultValue={1} style={{ width: 70 }} />
-        <input name="serials" placeholder="Seri / lot no (izlenen üründe)" style={{ width: 200 }} />
+        <span className="finder-row"><input name="serials" placeholder="Seri / lot no (izlenen üründe)" style={{ width: 200 }} /><SeriBulField product="ref" /></span>
         <Submit>Ürün / Hizmet ekle</Submit>
       </form>
     ) : null}

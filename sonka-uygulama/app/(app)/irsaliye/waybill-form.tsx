@@ -1,6 +1,6 @@
 "use client";
 import { useMemo, useState } from "react";
-import { UrunBul } from "@/components/finder";
+import { UrunBul, SeriBul } from "@/components/finder";
 import { money } from "@/lib/format";
 import { Submit } from "@/components/client";
 
@@ -14,9 +14,9 @@ const labelOf = (i: WbItem) => (i.code ? `${i.code} · ${i.name}` : i.name);
  * [MÜŞTERİ 9] İrsaliye satırları. Kaynak belge (sipariş / proje) varsa satırlar oradan gelir: yalnız miktar (ve seri) değişir,
  * satır eklenip çıkarılamaz. Yoksa ürün seçilerek satır eklenir. Satırlar gizli `lines` alanına JSON olarak yazılır.
  */
-export function WaybillForm({ action, items, init, fixed, showPrice, currency, children, submitLabel = "İrsaliyeyi kes", confirm = "İrsaliye kesilecek ve stok hemen güncellenecek. Devam edilsin mi?", serials = true, buy = false }: {
+export function WaybillForm({ action, items, init, fixed, showPrice, currency, children, submitLabel = "İrsaliyeyi kes", confirm = "İrsaliye kesilecek ve stok hemen güncellenecek. Devam edilsin mi?", serials = true, buy = false, outgoing = false }: {
   action: (fd: FormData) => void | Promise<void>; items: WbItem[]; init: WbLine[]; fixed: boolean; showPrice: boolean; currency: string; children: React.ReactNode;
-  submitLabel?: string; confirm?: string; serials?: boolean; buy?: boolean; // [MÜŞTERİ 11b.2] satın alma siparişi de bu satır düzenleyicisini kullanır
+  submitLabel?: string; confirm?: string; serials?: boolean; buy?: boolean; outgoing?: boolean; // [MÜŞTERİ 11b.2] satın alma siparişi de bu satır düzenleyicisini kullanır
 }) {
   let k = 0;
   const [rows, setRows] = useState<Row[]>(() => init.map((l) => ({ ...l, key: k++, label: l.name })));
@@ -69,7 +69,7 @@ export function WaybillForm({ action, items, init, fixed, showPrice, currency, c
                       <td className="r">{fixed ? r.vatRate : <input type="number" min="0" max="100" value={r.vatRate} onChange={(e) => set(r.key, { vatRate: Number(e.target.value) })} style={{ width: 60 }} />}</td>
                     </>
                   ) : null}
-                  {serials ? <td>{r.track ? <input value={r.serials} onChange={(e) => set(r.key, { serials: e.target.value })} placeholder={r.track === "SERI" ? "Seri numaraları, virgülle" : "Lot no"} style={{ width: 200 }} /> : <span className="muted small">—</span>}</td> : null}
+                  {serials ? <td>{r.track ? <span className="finder-row"><input value={r.serials} onChange={(e) => set(r.key, { serials: e.target.value })} placeholder={r.track === "SERI" ? "Seri numaraları, virgülle" : "Lot no"} style={{ width: 200 }} />{outgoing ? <span className="finder-host"><SeriBul getProduct={() => r.productId} getWarehouse={() => document.querySelector<HTMLSelectElement>('select[name="warehouseId"]')?.value} value={() => r.serials} onChange={(v) => set(r.key, { serials: v })} /></span> : null}</span> : <span className="muted small">—</span>}</td> : null}
                   <td className="c">{fixed ? null : <button type="button" className="btn sm" onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))}>Çıkar</button>}</td>
                 </tr>
               ))}

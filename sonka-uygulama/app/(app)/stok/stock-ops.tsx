@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { UrunBulSelect, SeriBulField } from "@/components/finder";
 import { OwnerOptions, WarehouseOptions, type StockRefs } from "@/lib/stockView";
 import { KIND_PURPOSE, SCRAP_REASON } from "@/lib/stockExtra";
 import { Submit } from "@/components/client";
@@ -15,7 +16,7 @@ export async function StockOps({ refs, product, open }: { refs: StockRefs; produ
   const purposeId = product ? refs.warehouses.find((w) => w.type !== "PROJE" && w.purpose && w.purpose === KIND_PURPOSE[product.kind])?.id : undefined;
   const defWh = purposeId ?? mainId;
   const ProductField = () => product ? <input type="hidden" name="productId" value={product.id} /> : (
-    <label className="f">Ürün<select name="productId" required defaultValue=""><option value="" disabled>Seçin</option>{products.map((p) => <option key={p.id} value={p.id}>{p.code ? `${p.code} · ` : ""}{p.name}</option>)}</select></label>
+    <label className="f">Ürün<span className="finder-row"><select name="productId" required defaultValue=""><option value="" disabled>Seçin</option>{products.map((p) => <option key={p.id} value={p.id}>{p.code ? `${p.code} · ` : ""}{p.name}</option>)}</select><UrunBulSelect name="productId" /></span></label>
   );
   const track = product ? product.trackMode : "ANY";
   const Common = ({ inbound }: { inbound?: boolean }) => (
@@ -25,10 +26,10 @@ export async function StockOps({ refs, product, open }: { refs: StockRefs; produ
         <label className="f">Birim<select name="unit" defaultValue="1"><option value="1">{product.unitName ?? "Ana birim"}</option><option value="2">{product.unit2Name} (× {product.unit2Factor?.toLocaleString("tr-TR")})</option></select></label>
       ) : null}
       {refs.partners.length ? <label className="f">Stok sahibi<select name="owner" defaultValue="FIRMA"><OwnerOptions refs={refs} /></select></label> : <input type="hidden" name="owner" value="FIRMA" />}
-      {track === "SERI" ? <label className="f">Seri numaraları (virgül ya da satırla)<textarea name="serials" rows={2} required placeholder="SN001, SN002" /></label> : null}
-      {track === "LOT" ? <label className="f">Lot / parti no<input name="serials" required style={{ width: 130 }} /></label> : null}
+      {track === "SERI" ? <label className="f">Seri numaraları (virgül ya da satırla)<span className="finder-row"><textarea name="serials" rows={2} required placeholder="SN001, SN002" />{inbound ? null : <SeriBulField productId={product?.id} />}</span></label> : null}
+      {track === "LOT" ? <label className="f">Lot / parti no<span className="finder-row"><input name="serials" required style={{ width: 130 }} />{inbound ? null : <SeriBulField productId={product?.id} />}</span></label> : null}
       {track === "LOT" && inbound ? <label className="f">Son kullanma (isteğe bağlı)<input type="date" name="expiry" /></label> : null}
-      {track === "ANY" ? <label className="f">Seri / lot no (izlenen üründe)<input name="serials" placeholder="Virgülle" style={{ width: 150 }} /></label> : null}
+      {track === "ANY" ? <label className="f">Seri / lot no (izlenen üründe)<span className="finder-row"><input name="serials" placeholder="Virgülle" style={{ width: 150 }} />{inbound ? null : <SeriBulField />}</span></label> : null}
       <label className="f">Açıklama<input name="note" placeholder="Örn. Avrupa yakası stok tamamlama" /></label>
     </>
   );

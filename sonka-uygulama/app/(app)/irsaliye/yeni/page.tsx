@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { WAYBILL_STOCK } from "@/lib/waybill-core";
 import { requirePerm } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { PageHead, Card, F } from "@/components/ui";
@@ -72,7 +73,7 @@ export default async function YeniIrsaliye({ searchParams }: { searchParams: Pro
           <CustomerPick path="/irsaliye/yeni" q={sp.mq} keep={keep} />
         </Card>
       ) : (
-        <WaybillForm action={saveWaybill} items={items} init={init} fixed={fixed} buy={type === "ALIS" || type === "ALIS_IADE"} showPrice={type !== "TRANSFER" && !(project && fixed)} currency={currency}>
+        <WaybillForm action={saveWaybill} items={items} init={init} fixed={fixed} buy={type === "ALIS" || type === "ALIS_IADE"} outgoing={WAYBILL_STOCK[type as keyof typeof WAYBILL_STOCK] === -1} showPrice={type !== "TRANSFER" && !(project && fixed)} currency={currency}>
           <input type="hidden" name="type" value={type} />
           {c ? <input type="hidden" name="customerId" value={c.id} /> : null}
           {order && !("error" in order) ? <input type="hidden" name="salesOrderId" value={order.order.id} /> : null}

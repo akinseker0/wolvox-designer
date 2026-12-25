@@ -2,7 +2,7 @@
 // [MÜŞTERİ 2026-12-24] Wolvox'taki "Cari bul" / stok bul gibi seçim pencereleri. Arama kutularının yanındaki büyüteçle açılır;
 // yazarak arama aynen kalır. Üstte arama ve birkaç süzgeç, altında arama yazmadan da açılan sayfalı, sütuna basınca
 // sıralanan liste. Satıra tıklayınca ya da Enter'la seçilir, Esc kapatır. Telefonda tam ekran açılır.
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Search, X } from "lucide-react";
 
 type Col<R> = { key: string; label: string; cell: (r: R) => ReactNode; className?: string; sort?: boolean };
@@ -114,21 +114,19 @@ function FinderDialog<R extends { id: string }>({ title, open, onClose, url, col
   );
 }
 
+const onlineSub = (f: () => void) => { window.addEventListener("online", f); window.addEventListener("offline", f); return () => { window.removeEventListener("online", f); window.removeEventListener("offline", f); }; };
 export function FinderButton({ label, onClick }: { label: string; onClick: () => void }) {
+  // internet yokken liste gelmez: büyüteç gizlenir, seçim kutusu yine çalışır
+  const online = useSyncExternalStore(onlineSub, () => navigator.onLine, () => true);
+  if (!online) return null;
   return <button type="button" className="btn finder-btn" onClick={onClick} title={label} aria-label={label}><Search size={16} /></button>;
 }
 
 type CariRow = { id: string; no: number | null; name: string; phone: string; city: string; district: string; tax?: string; bal?: string; kind: string };
 
-/** Cari bul: seçilince müşteri seçme kutusuyla aynı adrese gider (?customerId=...). */
-export function CariBul({ path, keep, filter }: { path: string; keep: [string, string][]; filter?: "kendi" }) {
-  const [open, setOpen] = useState(false);
-  const href = (id: string) => { const sp = new URLSearchParams(keep); sp.set("customerId", id); return `${path}?${sp.toString()}`; };
-  return (
-    <>
-      <FinderButton label="Cari bul" onClick={() => setOpen(true)} />
-      {open ? <FinderDialog<CariRow> title="Cari bul" open={open} onClose={() => setOpen(false)} url="/api/cari-bul" extra={filter ? { f: filter } : undefined}
-        onPick={(r) => { setOpen(false); window.location.href = href(r.id); }}
+function CariDialog({ onClose, onPick, extra, title = "Cari bul" }: { onClose: () => void; onPick: (r: CariRow) => void; extra?: Record<string, string>; title?: string }) {
+  return <FinderDialog<CariRow> title={title} open onClose={onClose} url="/api/cari-bul" extra={extra}
+        onPick={onPick}
         filters={(meta, set, f) => {
           const places = (meta.places as { city: string; district: string }[] | undefined) ?? [];
           const cities = [...new Set(places.map((p) => p.city).filter((x) => x && x !== "—"))];
@@ -137,7 +135,7 @@ export function CariBul({ path, keep, filter }: { path: string; keep: [string, s
             <>
               <select aria-label="İl" value={f.il ?? ""} onChange={(e) => { set("il", e.target.value); set("ilce", ""); }}><option value="">İl</option>{cities.map((x) => <option key={x}>{x}</option>)}</select>
               <select aria-label="İlçe" value={f.ilce ?? ""} onChange={(e) => set("ilce", e.target.value)}><option value="">İlçe</option>{districts.map((x) => <option key={x}>{x}</option>)}</select>
-              <select aria-label="Cari türü" value={f.tur ?? ""} onChange={(e) => set("tur", e.target.value)}><option value="">Müşteri ve tedarikçi</option><option value="musteri">Müşteriler</option><option value="tedarikci">Tedarikçiler</option></select>
+              {extra?.tur ? null : <select aria-label="Cari türü" value={f.tur ?? ""} onChange={(e) => set("tur", e.target.value)}><option value="">Müşteri ve tedarikçi</option><option value="musteri">Müşteriler</option><option value="tedarikci">Tedarikçiler</option></select>}
             </>
           );
         }}
@@ -149,8 +147,38 @@ export function CariBul({ path, keep, filter }: { path: string; keep: [string, s
           { key: "ilce", label: "İlçe", cell: (r) => r.district || "—" },
           ...(meta.showTax ? [{ key: "vkn", label: "Vergi no", cell: (r: CariRow) => r.tax || "—" }] : []),
           ...(meta.showBal ? [{ key: "bakiye", label: "Bakiye", cell: (r: CariRow) => r.bal ?? "", className: "r" }] : []),
-        ]} /> : null}
+        ]} />;
+}
+
+/** Cari bul: seçilince müşteri seçme kutusuyla aynı adrese gider (?customerId=...). */
+export function CariBul({ path, keep, filter }: { path: string; keep: [string, string][]; filter?: "kendi" }) {
+  const [open, setOpen] = useState(false);
+  const href = (id: string) => { const sp = new URLSearchParams(keep); sp.set("customerId", id); return `${path}?${sp.toString()}`; };
+  return (
+    <>
+      <FinderButton label="Cari bul" onClick={() => setOpen(true)} />
+      {open ? <CariDialog onClose={() => setOpen(false)} extra={filter ? { f: filter } : undefined} onPick={(r) => { setOpen(false); window.location.href = href(r.id); }} /> : null}
     </>
+  );
+}
+
+/** [MÜŞTERİ 2026-12-25] Formdaki cari seçim kutusunu (select) Cari bul ile doldurur; sayfa değişmez. tedarikci: yalnız tedarikçiler. */
+export function CariBulSelect({ name, tedarikci = false }: { name: string; tedarikci?: boolean }) {
+  const host = useRef<HTMLSpanElement>(null);
+  const [open, setOpen] = useState(false);
+  const [err, setErr] = useState("");
+  return (
+    <span ref={host} className="finder-host">
+      <FinderButton label={tedarikci ? "Tedarikçi bul" : "Cari bul"} onClick={() => { setErr(""); setOpen(true); }} />
+      {open ? <CariDialog title={tedarikci ? "Tedarikçi bul" : "Cari bul"} onClose={() => setOpen(false)} extra={tedarikci ? { tur: "tedarikci" } : undefined} onPick={(r) => {
+        const sel = host.current?.closest("form")?.querySelector<HTMLSelectElement>(`select[name="${name}"]`);
+        if (!sel) { setErr(`${r.name} burada seçilemez`); return; }
+        if (![...sel.options].some((o) => o.value === r.id)) sel.add(new Option(r.name, r.id)); // uzun listede kesilmiş olabilir
+        sel.value = r.id; sel.dispatchEvent(new Event("change", { bubbles: true }));
+        setOpen(false);
+      }} /> : null}
+      {err ? <span className="small neg" role="status">{err}</span> : null}
+    </span>
   );
 }
 
@@ -207,6 +235,58 @@ export function UrunBulSelect({ name, prefix = "" }: { name: string; prefix?: st
         sel.value = v; sel.dispatchEvent(new Event("change", { bubbles: true }));
         return true;
       }} />
+    </span>
+  );
+}
+
+type SeriRow = { id: string; code: string; kind: string; qty: number; warehouse: string; expiry: string };
+const addCode = (cur: string, code: string, lot: boolean) => {
+  if (lot) return code;
+  const have = cur.split(/[\n,;]+/).map((x) => x.trim()).filter(Boolean);
+  return have.includes(code) ? have.join(", ") : [...have, code].join(", ");
+};
+
+/**
+ * [MÜŞTERİ 2026-12-25] Seri / lot bul: çıkış belgesinde stokta duran numaralardan seçilir. Seride her seçim numarayı ekler
+ * (pencere açık kalır), lotta tek numara yazılır ve pencere kapanır. getProduct / getWarehouse açılışta sorulur.
+ */
+export function SeriBul({ getProduct, getWarehouse, value, onChange }: { getProduct: () => string | null | undefined; getWarehouse?: () => string | null | undefined; value: () => string; onChange: (v: string) => void }) {
+  const [open, setOpen] = useState<{ urun: string; depo: string } | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  return (
+    <>
+      <FinderButton label="Seri / lot bul" onClick={() => {
+        const urun = getProduct();
+        if (!urun) { setMsg("Önce ürünü seçin"); return; }
+        setMsg(null); setOpen({ urun, depo: getWarehouse?.() ?? "" });
+      }} />
+      {msg && !open ? <span className="small neg" role="status">{msg}</span> : null}
+      {open ? <FinderDialog<SeriRow> title="Seri / lot bul" open onClose={() => setOpen(null)} url="/api/seri-bul" extra={{ urun: open.urun, ...(open.depo ? { depo: open.depo } : {}) }}
+        onPick={(r) => {
+          const lot = r.kind === "LOT";
+          onChange(addCode(value(), r.code, lot));
+          if (lot) { setOpen(null); return; }
+          setMsg(`${r.code} eklendi`);
+        }}
+        note={msg && open ? <div className="flash ok" role="status">{msg} · Başka numara da seçebilir ya da pencereyi kapatabilirsiniz.</div> : null}
+        cols={(meta) => [
+          { key: "ad", label: meta.track === "LOT" ? "Lot no" : "Seri no", cell: (r) => <b>{r.code}</b>, className: "finder-name" },
+          { key: "depo", label: "Depo", cell: (r) => r.warehouse },
+          ...(meta.track === "LOT" ? [{ key: "miktar", label: "Miktar", cell: (r: SeriRow) => qtyText(r.qty), className: "r" }, { key: "skt", label: "Son kullanma", cell: (r: SeriRow) => r.expiry || "—" }] : []),
+        ]} /> : null}
+    </>
+  );
+}
+
+/** Sunucu formlarında seri / lot kutusunun yanına: ürünü ve depoyu aynı formdaki alanlardan okur, kutuya yazar. */
+export function SeriBulField({ name = "serials", product = "productId", productId, warehouse = "warehouseId", warehouseId }: { name?: string; product?: string; productId?: string; warehouse?: string; warehouseId?: string }) {
+  const host = useRef<HTMLSpanElement>(null);
+  const form = () => host.current?.closest("form") ?? null;
+  const field = (n: string) => form()?.querySelector<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(`[name="${n}"]`) ?? null;
+  return (
+    <span ref={host} className="finder-host">
+      <SeriBul getProduct={() => { if (productId) return productId; const v = field(product)?.value ?? ""; return v.startsWith("PRODUCT:") ? v.slice(8) : v.includes(":") ? null : v; }} getWarehouse={() => warehouseId ?? field(warehouse)?.value}
+        value={() => field(name)?.value ?? ""} onChange={(v) => { const f = field(name); if (f) { f.value = v; f.dispatchEvent(new Event("input", { bubbles: true })); } }} />
     </span>
   );
 }
