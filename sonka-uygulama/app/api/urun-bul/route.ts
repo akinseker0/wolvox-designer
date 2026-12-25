@@ -1,7 +1,7 @@
 // [MÜŞTERİ 2026-12-24] "Ürün bul" penceresi (Wolvox stok bul): arama yazmadan da açılan sayfalı, sıralanır ürün listesi.
 // Belgeye ürün ekleyebilen herkes açar. Alış fiyatı yalnız alış ekranında (alis=1) ve alış ya da katalog yetkisi olana döner.
 import type { Prisma } from "@prisma/client";
-import { getUser, can } from "@/lib/auth";
+import { getUser, can, seesMoney } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { n } from "@/lib/format";
 import { PICK_PERMS } from "@/lib/pick-perms";
@@ -24,7 +24,8 @@ export async function GET(req: Request) {
   let sort = g("sira") || "ad";
   const page = Math.max(1, Math.min(10000, Number(g("sayfa")) || 1));
   const showBuy = g("alis") === "1" && can(u, "purchase.manage", "catalog.manage");
-  if (sort === "alis" && !showBuy) sort = "ad";
+  const money = seesMoney(u); // [MÜŞTERİ 2026-12-25] teknisyen fiyat görmez
+  if ((sort === "alis" && !showBuy) || (sort === "fiyat" && !money)) sort = "ad";
   const levels = await db.stockLevel.groupBy({ by: ["productId"], where: { owner: "FIRMA" }, _sum: { quantity: true } });
   const qty = new Map(levels.map((s) => [s.productId, n(s._sum.quantity)]));
   const and: Prisma.ProductWhereInput[] = [{ deletedAt: null }];
@@ -48,10 +49,10 @@ export async function GET(req: Request) {
   if (ids) rows.sort((a, b) => ids!.indexOf(a.id) - ids!.indexOf(b.id));
   const groups = page === 1 && g("ilk") === "1" ? await db.category.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }) : undefined;
   return Response.json({
-    total, page, pages: Math.max(1, Math.ceil(total / PAGE)), showBuy, groups,
+    total, page, pages: Math.max(1, Math.ceil(total / PAGE)), showBuy, showPrice: money, groups,
     rows: rows.map((p) => ({
       id: p.id, code: p.code ?? "", barcode: p.barcode ?? "", name: p.name, group: [p.brand?.name, p.category?.name].filter(Boolean).join(" · "),
-      qty: qty.get(p.id) ?? 0, unit: p.unit?.name ?? "", price: p.salePrice != null ? n(p.salePrice) : null, vatIncl: p.pricesIncludeVat,
+      qty: qty.get(p.id) ?? 0, unit: p.unit?.name ?? "", price: money && p.salePrice != null ? n(p.salePrice) : null, vatIncl: p.pricesIncludeVat,
       buy: showBuy && p.purchasePrice != null ? n(p.purchasePrice) : undefined,
     })),
   });

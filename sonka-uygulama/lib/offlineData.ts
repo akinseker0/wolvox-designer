@@ -3,7 +3,7 @@ import { payBanks } from "./bank";
 // İnternetsiz çalışma için telefona kaydedilen okuma verisi. Yalnız kullanıcının rolüyle internetliyken de
 // görebildiği kayıtlar gelir; çıkışta telefondan silinir (components/offline-sync.tsx).
 import { db } from "./db";
-import { can, type CurrentUser } from "./auth";
+import { can, seesMoney, type CurrentUser } from "./auth";
 import { n } from "./format";
 import { addressLine } from "@/components/address";
 import { saleWarehouse, isDeviceCategory } from "./sale";
@@ -25,7 +25,7 @@ export type OfflineJob = {
 const MAX_JOBS = 1500;
 
 /** Açık servisler: herkesi gören için tümü (en çok 1500), teknisyen için kendine atanmış açık işler. */
-async function offlineJobs(me: CurrentUser, all: boolean): Promise<OfflineJob[]> {
+async function offlineJobs(me: CurrentUser, all: boolean, money: boolean): Promise<OfflineJob[]> {
   const wos = await db.workOrder.findMany({
     where: all ? { status: { in: OPEN } } : { technicianId: me.id, status: { in: ["ASSIGNED", "POSTPONED"] } },
     orderBy: [{ scheduledAt: "asc" }, { appointmentAt: "asc" }, { priority: "asc" }, { orderNo: "asc" }], take: MAX_JOBS,
@@ -44,7 +44,7 @@ async function offlineJobs(me: CurrentUser, all: boolean): Promise<OfflineJob[]>
       id: w.id, orderNo: w.orderNo, status: w.status, customerId: w.customerId, customer: w.customer.name, phone: w.customer.phone, address: addressLine(w.address),
       lat: w.address?.lat ?? null, lng: w.address?.lng ?? null, service: w.service.name,
       items: w.items.filter((i) => i.result !== "CANCELLED").map((i) => `${i.name} × ${n(i.quantity).toLocaleString("tr-TR")}`),
-      description: w.description, due: Math.round((woDue + saleDue) * 100) / 100, saleDue, saleNo: saleDue > 0 ? sale!.saleNo : null,
+      description: w.description, due: money ? Math.round((woDue + saleDue) * 100) / 100 : 0, saleDue: money ? saleDue : 0, saleNo: money && saleDue > 0 ? sale!.saleNo : null,
       target: t ? addressLine(t) : null, photos: w._count.photos, partnerJob: FEATURES.partner && !!w.partnerId, scheduledAt: w.scheduledAt?.toISOString() ?? null,
       priority: w.priority, requestType: w.requestType, appointmentAt: w.appointmentAt?.toISOString() ?? null, appointmentEnd: w.appointmentEnd?.toISOString() ?? null,
       startedAt: w.startedAt?.toISOString() ?? null, fault: w.faultText, device: w.customerDevice ? `${w.customerDevice.label}${w.customerDevice.serialNo ? " · " + w.customerDevice.serialNo : ""}` : null,
@@ -59,6 +59,7 @@ const MAX_PRODUCTS = 20000;
 export type OfflineSnapshot = Awaited<ReturnType<typeof offlineSnapshot>>;
 
 export async function offlineSnapshot(me: CurrentUser) {
+  const money = seesMoney(me);
   const allow = {
     customer: can(me, "customers.edit"),
     customerNote: can(me, "customers.edit", "workorders.own", "workorders.viewAll"),
@@ -68,7 +69,8 @@ export async function offlineSnapshot(me: CurrentUser) {
     cariTahsilat: can(me, "cari.manage"),
     stock: can(me, "stock.manage"),
     task: can(me, "tasks.own", "tasks.all"),
-    woCollect: can(me, "workorders.own", "workorders.collect", "finance.receivables"),
+    // [MÜŞTERİ 2026-12-25] tahsilat tutar ister: ücreti görmeyen (teknisyen) telefona tahsilat listesi almaz
+    woCollect: seesMoney(me) && can(me, "workorders.own", "workorders.collect", "finance.receivables"),
     // İşi bitir: kendine atanmış açık iş (sunucuda finishWork yine kontrol eder)
     woFinish: can(me, "workorders.own"),
     taskDone: can(me, "tasks.own", "tasks.all"),
@@ -121,7 +123,7 @@ export async function offlineSnapshot(me: CurrentUser) {
           select: { id: true, orderNo: true, totalAmount: true, customer: { select: { name: true, phone: true } }, payments: { where: { reversedAt: null, method: { not: "OPEN" } }, select: { amount: true } } },
         })
       : Promise.resolve([]),
-    see.jobs ? offlineJobs(me, see.allJobs) : Promise.resolve([]),
+    see.jobs ? offlineJobs(me, see.allJobs, money) : Promise.resolve([]),
     allow.taskDone
       ? db.task.findMany({ where: { assignedToId: me.id, status: "OPEN" }, orderBy: { dueAt: "asc" }, take: 300, select: { id: true, title: true, dueAt: true, note: true, customer: { select: { id: true, name: true, phone: true } } } })
       : Promise.resolve([]),
@@ -146,11 +148,12 @@ export async function offlineSnapshot(me: CurrentUser) {
       const price = n(p.salePrice ?? 0);
       return {
         id: p.id, name: p.name, code: p.code, barcode: p.barcode, unit: p.unit?.name ?? null, track: p.trackMode ?? null, isDevice: isDeviceCategory(p.category?.name),
-        price: Math.round((p.pricesIncludeVat ? price : price * (1 + p.vatRate / 100)) * 100) / 100,
+        price: money ? Math.round((p.pricesIncludeVat ? price : price * (1 + p.vatRate / 100)) * 100) / 100 : 0,
         saleStock: wh ? saleStock.get(p.id) ?? 0 : null,
       };
     }),
-    services: services.map((s) => ({ id: s.id, name: s.name, price: n(s.defaultPrice ?? 0), needsTarget: s.needsTargetAddress })),
+    services: services.map((s) => ({ id: s.id, name: s.name, price: money ? n(s.defaultPrice ?? 0) : 0, needsTarget: s.needsTargetAddress })),
+    money,
     saleWarehouse: wh,
     levels: levels.map((l) => ({ p: l.productId, w: l.warehouseId, q: n(l._sum.quantity) })),
     warehouses,

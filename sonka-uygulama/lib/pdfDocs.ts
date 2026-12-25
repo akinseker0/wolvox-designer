@@ -155,7 +155,7 @@ export async function waybillPdf(id: string): Promise<{ buf: Buffer; no: string 
 
 /** [MÜŞTERİ 10b.18] Servis formu PDF'i: WhatsApp ile paylaşılan süreli bağlantı ve indirme için.
  *  Müşteri ekranda imzaladıysa imza resmi müşteri kutusuna basılır. */
-export async function servicePdf(id: string): Promise<{ buf: Buffer; no: string } | null> {
+export async function servicePdf(id: string, opts: { noPrices?: boolean } = {}): Promise<{ buf: Buffer; no: string } | null> {
   const wo = await db.workOrder.findUnique({
     where: { id },
     include: { customer: true, address: true, customerDevice: true, service: true, technician: true, items: true, payments: { where: { reversedAt: null, method: { not: "OPEN" } } } },
@@ -166,7 +166,7 @@ export async function servicePdf(id: string): Promise<{ buf: Buffer; no: string 
   const sub = costTotals(wo.items);
   const dev = wo.customerDevice;
   const rows = wo.items.map((i, k) => ({
-    cells: [String(k + 1), `${i.name}${FEATURES.cihazGaranti && i.warranty ? " (garanti)" : ""}`, COST_TYPE[i.costType ?? (i.kind === "PRODUCT" ? "PARCA" : "DIGER")] ?? "", qty(n(i.quantity)), money(n(i.unitPrice)), money(n(i.unitPrice) * n(i.quantity))],
+    cells: [String(k + 1), `${i.name}${FEATURES.cihazGaranti && i.warranty ? " (garanti)" : ""}`, COST_TYPE[i.costType ?? (i.kind === "PRODUCT" ? "PARCA" : "DIGER")] ?? "", qty(n(i.quantity)), ...(opts.noPrices ? [] : [money(n(i.unitPrice)), money(n(i.unitPrice) * n(i.quantity))])],
   }));
   const info = [
     `Talep türü: ${REQUEST_TYPE[wo.requestType] ?? wo.requestType} · Öncelik: ${PRIORITY[wo.priority] ?? wo.priority} · Hizmet: ${wo.service.name}`,
@@ -179,12 +179,12 @@ export async function servicePdf(id: string): Promise<{ buf: Buffer; no: string 
     title: "SERVİS FİŞİ",
     banner: wo.status === "CANCELLED" ? "İPTAL EDİLDİ" : null,
     company: await companyBlock(),
-    meta: [["Form no", String(wo.orderNo)], ["Tarih", day(wo.doneAt ?? wo.scheduledAt ?? wo.createdAt)], ...(wo.technician ? [["Personel", wo.technician.name] as [string, string]] : [])],
+    meta: [["Fiş no", String(wo.orderNo)], ["Tarih", day(wo.doneAt ?? wo.scheduledAt ?? wo.createdAt)], ...(wo.technician ? [["Personel", wo.technician.name] as [string, string]] : [])],
     toLabel: "Sayın",
     to: { name: wo.customer.name, lines: [wo.address || wo.addressSnapshot ? addressLine((wo.address ?? wo.addressSnapshot) as never) : "", showPhone(wo.customer.phone)].filter(Boolean) },
-    cols: [{ h: "#", w: 5 }, { h: "Yapılan işlem / malzeme", w: 40 }, { h: "Tür", w: 11 }, { h: "Miktar", w: 10, align: "right" }, { h: "Birim fiyat", w: 16, align: "right" }, { h: "Tutar", w: 18, align: "right" }],
+    cols: [{ h: "#", w: 5 }, { h: "Yapılan işlem / malzeme", w: 40 }, { h: "Tür", w: 11 }, { h: "Miktar", w: 10, align: "right" }, ...(opts.noPrices ? [] : [{ h: "Birim fiyat", w: 16, align: "right" as const }, { h: "Tutar", w: 18, align: "right" as const }])],
     rows,
-    totals: [
+    totals: opts.noPrices ? [] : [
       ...(["PARCA", "ISCILIK", "ULASIM", "DIGER"] as const).filter((k) => sub[k]).map((k) => [COST_TYPE[k], money(sub[k])] as [string, string]),
       ["Toplam", money(n(wo.totalAmount)), true], ["Tahsil edilen", money(paid)], ["Kalan", money(n(wo.totalAmount) - paid)],
     ],

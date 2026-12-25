@@ -18,7 +18,7 @@ async function role(code: string, name: string, description: string, perms: stri
 async function main() {
   const superRole = await role("SUPERADMIN", "Süperadmin", "Tüm modüller, iş atama, kasa, stok ve kullanıcı yönetimi.", [], true);
   await role("SALES", "Satış", "Müşteri, satış, ürünler ve kendi hakediş dökümü.", SALES_DEFAULT, false);
-  const techRole = await role("TECHNICIAN", "Teknisyen", "Atanan işler, iş kapatma, kendi kasa ve araç deposu, merkeze teslim.", TECH_DEFAULT, false);
+  const techRole = await role("TECHNICIAN", "Teknisyen", "Atanan işler, iş kapatma ve stok durumu (ücret görmez).", TECH_DEFAULT, false);
   await role("PARTNER", "Partner", "Partner firma: yalnızca kendi tahsilat ekranı", [], true);
 
   let branch = await db.branch.findFirst({ where: { isMain: true } });

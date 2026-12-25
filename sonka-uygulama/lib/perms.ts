@@ -31,6 +31,8 @@ export const PERM_GROUPS: PermGroup[] = [
     { key: "workorders.viewAll", label: "Tüm servisleri görüntüle", desc: "Liste, detay, harita", S: true },
     { key: "workorders.export", label: "Servisleri Excel'e aktar", S: true },
     { key: "workorders.own", label: "Kendine atanan servisler", desc: "Yalnız kendi açık işlerini görür ve bitirir", T: true },
+    // [MÜŞTERİ 2026-12-25] "teknisyen ücretle ilgili bir şey görmemeli": fiyat, tutar, tahsilat, kalan, prim ve hakediş bu yetkiyle görünür
+    { key: "prices.view", label: "Ücret ve hakedişleri görür", desc: "Fiyat, tutar, tahsilat, kalan, prim ve hakediş; kapalıysa servis yalnız ürün ve miktarla görünür", S: true },
     { key: "workorders.create", label: "Servis aç", desc: "Toplu Excel ile ekleme dahil" },
     { key: "workorders.edit", label: "Servis düzenle", S: true },
     { key: "workorders.assign", label: "Teknisyen ata / merkeze al", desc: "Toplu atama, iptal, erteleme dahil" },
@@ -83,7 +85,7 @@ export const PERM_GROUPS: PermGroup[] = [
   { title: "Muhasebe", perms: [
     { key: "finance.summary", label: "Finans özeti ve ana sayfa rakamları" },
     { key: "finance.allCash", label: "Tüm kasalar ve bankalar" },
-    { key: "finance.ownCash", label: "Kendi kasası", T: true },
+    { key: "finance.ownCash", label: "Kendi kasası" }, // [MÜŞTERİ 2026-12-25] teknisyende varsayılan kapalı (para görmez)
     { key: "finance.receivables", label: "Müşteri alacakları" },
     { key: "cari.view", label: "Cari hesaplar", desc: "Müşteri ve tedarikçi bakiyeleri, cari ekstre" },
     { key: "cari.manage", label: "Cari hareket gir", desc: "Açılış bakiyesi, borç / alacak dekontu, cari tahsilat ve tedarikçiye ödeme" },
@@ -96,7 +98,7 @@ export const PERM_GROUPS: PermGroup[] = [
     { key: "reports.salesProfit", label: "Satış raporlarında maliyet ve kâr", desc: "Alış maliyeti, brüt kâr ve kâr oranı sütunları; satış raporları yetkisiyle birlikte gerekir" },
     { key: "finance.export", label: "Finans raporlarını Excel'e aktar" },
     { key: "earnings.all", label: "Herkesin hakedişleri" },
-    { key: "earnings.own", label: "Kendi hakedişleri", S: true, T: true },
+    { key: "earnings.own", label: "Kendi hakedişleri", S: true }, // [MÜŞTERİ 2026-12-25] teknisyende varsayılan kapalı
     { key: "earnings.pay", label: "Hakediş öde / düzelt" },
   ]},
   { title: "Personel", perms: [
