@@ -135,7 +135,7 @@ export default async function StokRaporlari({ searchParams }: { searchParams: Pr
     <>
       <PageHead title="Stok raporları" sub="Kritik stok, hareketsiz stok ve fire / hurda. Tutarlar ağırlıklı ortalama maliyetle, KDV hariç." />
       <SubTabs items={stockTabs(can(u, "stock.manage"))} active="/stok/raporlar" />
-      <Card right={<span className="inline">{tab("kritik", "Kritik stok")}{tab("hareketsiz", "Hareketsiz stok")}{tab("fire", "Fire / hurda")}<Link className="btn sm" href="/stok/maliyet">Maliyet ve değer</Link></span>}>
+      <Card right={<span className="inline">{tab("kritik", "Kritik stok")}{tab("hareketsiz", "Hareketsiz stok")}{tab("fire", "Fire / hurda")}{!can(u, "stock.manage") && can(u, "finance.reports") ? <Link className="btn sm" href="/stok/maliyet">Maliyet ve değer</Link> : null}</span>}>
         {body}
       </Card>
     </>

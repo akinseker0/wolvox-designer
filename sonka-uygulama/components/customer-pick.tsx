@@ -6,7 +6,8 @@ import { LiveCustomerSearch } from "./customer-live";
 import { CariBul } from "./finder";
 
 /** "Müşteri ara (ad, telefon veya müşteri no) → Seç" adımı; seçilince ?customerId=... ile aynı sayfaya döner. */
-export async function CustomerPick({ path, q, keep = {}, where = {}, qName = "mq" }: { path: string; q?: string; keep?: Record<string, string | undefined>; where?: Prisma.CustomerWhereInput; qName?: string }) {
+/** bulOnly: sayfada başka bir arama kutusu varken yalnız Cari bul düğmesi (aynı sayfada iki "Ara" olmasın). */
+export async function CustomerPick({ path, q, keep = {}, where = {}, qName = "mq", bulOnly = false }: { path: string; q?: string; keep?: Record<string, string | undefined>; where?: Prisma.CustomerWhereInput; qName?: string; bulOnly?: boolean }) {
   const term = q?.trim() ?? "";
   const digits = term.replace(/\D/g, "").replace(/^0/, "");
   const found = term.length >= 2 ? await db.customer.findMany({
@@ -30,7 +31,7 @@ export async function CustomerPick({ path, q, keep = {}, where = {}, qName = "mq
   const bul = <CariBul path={path} keep={kept as [string, string][]} filter={"partnerId" in where && where.partnerId === null ? "kendi" : undefined} />;
   return (
     <div>
-      {Object.keys(where).length === 0 ? (
+      {bulOnly ? <div className="inline"><span className="small muted">Müşteriyi seçin:</span>{bul}</div> : Object.keys(where).length === 0 ? (
         // Yazdıkça eşleşenler çıkar; özel filtreli seçimlerde (ör. yalnız kendi müşterilerimiz) eski arama kalır
         <LiveCustomerSearch path={path} qName={qName} defaultValue={term} keep={kept as [string, string][]} extra={bul} />
       ) : (

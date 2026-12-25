@@ -12,7 +12,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   return (
     <>
       <PageHead title="Satış faturaları" sub="Kesilen tüm satış faturaları: e-Fatura ve e-Arşiv birlikte; türe göre süzülebilir.">
-        <Link className="btn" href="/fatura/kdv-raporu">KDV raporu</Link><Link className="btn primary" href="/fatura/yeni">Satış faturası kes</Link>
+        <Link className="btn primary" href="/fatura/yeni">Satış faturası kes</Link>
       </PageHead>
       <FaturaNav active="/fatura/satislar" />
       <InvoiceList path="/fatura/satislar" kindSelect kind={kind} q={q} durum={durum} tip={tip} bas={bas} bit={bit} />

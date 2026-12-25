@@ -31,7 +31,7 @@ export default async function Uretimler({ searchParams }: { searchParams: Promis
       <div className="grid g3" style={{ marginBottom: 14 }}>
         <Stat color="blue" label="Listede üretim fişi" value={String(live.length)} />
         <Stat color="green" label="Listede üretim maliyeti" value={tl(live.reduce((s, r) => s + n(r.totalCost), 0))} />
-        <Stat color="purple" label="Kullanımdaki reçete" value={String(recipes)} href="/stok/uretim/receteler" />
+        <Stat color="purple" label="Kullanımdaki reçete" value={String(recipes)} />
       </div>
       <Card>
         <form className="inline" action="/stok/uretim" style={{ marginBottom: 8 }}>

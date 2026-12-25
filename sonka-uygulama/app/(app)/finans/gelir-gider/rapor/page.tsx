@@ -4,7 +4,7 @@ import { requirePerm } from "@/lib/auth";
 import { tl } from "@/lib/format";
 import { finTabs, monthKey, validMonth } from "@/lib/finance";
 import { incomeExpenseReport, LEDGER_KIND, type Donem, type Grup } from "@/lib/incomeExpense";
-import { PageHead, Card, SubTabs, Stat, Table, Empty } from "@/components/ui";
+import { PageHead, Card, SubTabs, Table, Empty } from "@/components/ui";
 
 const pct = (cur: number, prev: number) => (prev > 0.009 ? `${cur >= prev ? "+" : ""}${Math.round(((cur - prev) / prev) * 100)}%` : cur > 0.009 ? "yeni" : "—");
 
@@ -56,11 +56,6 @@ export default async function GelirGiderRapor({ searchParams }: { searchParams: 
         <Link className="btn sm" href="/finans/gelir-gider/kategoriler">Kategoriler</Link>
       </div>
       {r.duplicates.length ? <div className="warnbox"><b>Olası çift kayıt ({r.duplicates.length}):</b> {r.duplicates.slice(0, 8).map((x, i) => <span key={i}>{i ? " · " : " "}{x.period} <Link href={x.a.href}>{x.a.title}</Link> {tl(x.a.amount)}{x.b ? <> ↔ <Link href={x.b.href}>{x.b.title}</Link></> : <> (personel kartlarından da maaş yazılmış)</>}</span>)}{r.duplicates.length > 8 ? " …" : ""}. Aynı gider iki yerden girildiyse biri silinmeli; ayrı giderse yok sayın.</div> : null}
-      <div className="grid g3" style={{ marginBottom: 14 }}>
-        <Stat color="green" label="Gelir" value={tl(r.totals.income)} />
-        <Stat color="red" label="Gider" value={tl(r.totals.expense)} />
-        <Stat color={r.totals.net < 0 ? "orange" : "purple"} label="Fark" value={tl(r.totals.net)} />
-      </div>
       <Card title={donem === "gun" ? "Gün gün" : donem === "ay" ? "Ay ay" : "Yıl yıl"}>
         <Table head={["Dönem", <span key="i" className="r">Gelir</span>, <span key="e" className="r">Gider</span>, <span key="n" className="r">Fark</span>]}
           foot={<tr><td><b>Toplam</b></td><td className="r"><b>{tl(r.totals.income)}</b></td><td className="r"><b>{tl(r.totals.expense)}</b></td><td className={`r ${r.totals.net < 0 ? "neg" : ""}`}><b>{tl(r.totals.net)}</b></td></tr>}>

@@ -1402,3 +1402,16 @@ Kullanıcı: "raporları soldaki menülere dağıt hangi kategoriye aitse" (tek 
 - "Fotoğraf ve belgeler de yedeğe girsin" seçimi kalktı. "Dışa aktar (bilgisayara indir)" eskisi gibi fotoğrafları da içerir. Şifre alanı gelmedi (yalnız dış kopya hedefinin kendi anahtarları duruyor).
 - Fotoğraf açılışı hızlandı: `/api/dosya` adresten servisi ararken tablo taranıyordu; `WorkOrderPhoto.url` ve `Attachment.url` dizinleri eklendi (**veritabanı adımı 0008_dosya-dizini**, yalnız dizin ekler).
 - Test: gece yedeği alındı, 44 dosya kopyalandı, ikinci yedekte 0, yeni eklenen 1 dosya kopyalandı; hiçbir eski yedek silinmedi; eski fotoğraflı .sonkayedek ve yeni yalnız veritabanı yedeği geri yüklendi; fotoğraf sorgusu dizini kullanıyor.
+
+## 2026-12-25 · Kalabalık sayfalar sadeleşti (müşteri: "7 hariç hepsi")
+
+Aynı düğme, bağlantı ya da toplam bir sayfada iki kez çıkmıyor. Her işe bir yol kaldı; personel kartı olduğu gibi kaldı.
+- Ana sayfa: Çek / senet vadeleri kartındaki "Takvim" kalktı (çek vadeleri takvimde de görünür).
+- Müşteri kartı: Satışlar kartındaki "Satış yap" ve "Ekstrenin tamamı" kalktı, bakiye bağlantısız; ekstreye "Hesap ekstresi" düğmesi götürür.
+- Muhasebe sekmeleri: yalnız sol menüde olmayan sayfalar sekmede (`finTabs` yalnız `tabOnly`, `SubTabs` grup satırı yok, yalnız sayfanın grubu): Kasalar / Bankalar sayfalarında Günlük kasa, Krediler, Kredi kartları, Banka masrafları. Çek / senet: Vade takvimi ve Bordrolar. Faturalar: Taslaklar, Giden e-Faturalar, Giden e-Arşivler, e-Fatura ile gelenler, Elle / Ödeal (KDV raporunda sekme yok). Başlık tekrarları kalktı (Kasa detayı, Tümü, KDV raporu, Taslak faturalar / Satış faturaları, Bankalar notu, Merkez hareketleri). Gider bütçesi Gelir / Gider sayfasının "Bütçe" düğmesinde.
+- Ürün kartları: başlıktaki "Dolar kuru" düğmesi kalktı (sekme duruyor).
+- Üretim: "Yeni üretim" sekmesi kalktı ("Üretim yap" düğmesi), reçete kutusu bağlantısız.
+- Stok raporları: "Maliyet ve değer" yalnız Maliyet sekmesini görmeyen (stock.manage yok, finance.reports var) kullanıcıda.
+- Periyodik servis: "Bakım ekle" müşteri seçimi Cari bul düğmesiyle (`CustomerPick bulOnly`); sayfada tek arama kutusu.
+- Raporlar: üst toplam kutuları kalktı, alt toplam satırı kaldı (Satış raporları, KDV raporu, Stok maliyeti, İş yükü, Personel raporu, Gelir / gider raporu). Kutudaki fazladan sayılar kaybolmadı: satış raporunda fatura sayısı toplam satırında, KDV tutarı tablonun altında (aylık analizde bütün toplamlar); KDV raporunda ödenecek / devreden KDV toplam satırında; stok maliyetinde ürün sayıları toplam satırında; iş yükünde hafta aralığı sütun başlığında; personel raporunda avans / ödenecek toplamı.
+- Test: 64 kontrol (yönetici; teknisyen ve satış masaüstü + telefon), menü ve rapor testleri 34/34, proje raporu 12/12. Veritabanı adımı yok.

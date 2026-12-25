@@ -6,7 +6,8 @@ import { tabsFor } from "./menu";
 import { n, isoDate, parseDate } from "./format";
 
 /** Finans sekmeleri: yalnız kullanıcının açabildiği sayfalar. */
-export const finTabs = (u: CurrentUser) => tabsFor("finance", (p) => can(u, ...p));
+/** [MÜŞTERİ 2026-12-25] Muhasebe sekmeleri yalnız sol menüde olmayan sayfaları gösterir (aynı bağlantı iki kez görünmesin). */
+export const finTabs = (u: CurrentUser) => tabsFor("finance", (p) => can(u, ...p), true);
 
 export const CASHBOX_TYPE: Record<string, string> = { CENTER: "Merkez", TECHNICIAN: "Personel", PARTNER: "Partner" };
 export const CASH_KIND: Record<string, string> = {

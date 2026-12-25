@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requirePerm, can } from "@/lib/auth";
 import { workload, type WorkloadRow } from "@/lib/workload";
-import { PageHead, Card, SubTabs, Stat, Table, Empty } from "@/components/ui";
+import { PageHead, Card, SubTabs, Table, Empty } from "@/components/ui";
 import { hrTabs } from "@/lib/hr";
 import { workloadRange } from "./range";
 
@@ -29,15 +29,9 @@ export default async function IsYuku({ searchParams }: { searchParams: Promise<{
         <button>Göster</button>
         <span className="small muted">Tarih aralığı yalnız &quot;Aralıkta biten&quot; sütununu etkiler; diğerleri bugüne göredir.</span>
       </form>
-      <div className="grid g4" style={{ marginBottom: 14 }}>
-        <Stat color="blue" label="Bugün planlı servis" value={sum("bugun")} />
-        <Stat color="purple" label={`Bu hafta planlı servis (${week.label})`} value={sum("hafta")} />
-        <Stat color="yellow" label={`Açık servis · ${sum("geciken")} geciken`} value={sum("acik")} href="/is-emirleri/bekleyen" />
-        <Stat color="aqua" label={`Biten servis · ${fmt(r.bas)} – ${fmt(r.bit)}`} value={sum("biten")} />
-      </div>
       <Card title="Personel bazında">
         {all.length === 0 ? <Empty>Personel yok.</Empty> : (
-          <Table head={["Personel", "Bugün planlı", "Bugün biten", "Bu hafta planlı", "Açık servis", "Geciken", "Aralıkta biten", "Günlük ortalama"]}
+          <Table head={["Personel", "Bugün planlı", "Bugün biten", `Bu hafta planlı (${week.label})`, "Açık servis", "Geciken", "Aralıkta biten", "Günlük ortalama"]}
             foot={<tr><td><b>Toplam</b></td><td className="r">{sum("bugun")}</td><td className="r">{sum("bugunBiten")}</td><td className="r">{sum("hafta")}</td><td className="r">{sum("acik")}</td><td className="r">{sum("geciken")}</td><td className="r">{sum("biten")}</td><td className="r">{avg(sum("biten"))}</td></tr>}>
             {all.map((x) => (
               <tr key={x.id ?? "merkez"}>

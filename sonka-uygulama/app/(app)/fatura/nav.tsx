@@ -1,7 +1,9 @@
 import { SubTabs } from "@/components/ui";
 
-const ITEMS: [string, string][] = [["/finans/bekleyenler", "Faturası kesilmeyenler"], ["/fatura/taslaklar", "Taslaklar"], ["/fatura/satislar", "Satış faturaları"], ["/fatura/giden", "Giden e-Faturalar"], ["/fatura/e-arsiv", "Giden e-Arşivler"], ["/fatura/gelen", "e-Fatura ile gelenler"], ["/fatura/diger", "Elle / Ödeal"], ["/fatura/yeni", "Satış faturası"], ["/fatura/alis", "Alış / masraf"], ["/fatura/kdv-raporu", "KDV raporu"]];
+// [MÜŞTERİ 2026-12-25] sol menüdeki fatura sayfaları sekmede tekrar edilmez; sekmede yalnız başka yoldan açılmayanlar
+const ITEMS: [string, string][] = [["/fatura/taslaklar", "Taslaklar"], ["/fatura/giden", "Giden e-Faturalar"], ["/fatura/e-arsiv", "Giden e-Arşivler"], ["/fatura/gelen", "e-Fatura ile gelenler"], ["/fatura/diger", "Elle / Ödeal"]];
 export function FaturaNav({ active }: { active: string }) {
+  if (active === "/fatura/kdv-raporu") return null;
   return <SubTabs items={ITEMS} active={active} />;
 }
 
