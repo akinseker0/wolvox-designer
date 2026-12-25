@@ -25,6 +25,7 @@ import { costTypeOf, inWarranty, PRIORITY, REQUEST_TYPE } from "@/lib/service-co
 import { getSetting } from "@/lib/settings";
 import { signatureFile } from "@/lib/signature";
 import { actionAt } from "@/lib/actionTime";
+import { moveTime, serviceTime } from "@/lib/service-time";
 
 type Tx = Prisma.TransactionClient;
 const PHOTO_TYPES = ["INSTALL", "MOUNT", "FILTER", "OTHER", "BEFORE", "AFTER"];
@@ -84,7 +85,7 @@ export async function createWorkOrder(fd: FormData) {
       const deviceId = optStr(fd, "customerDeviceId");
       // Bağlı kayıtlar bu müşterinin olmalı (başka müşterinin satış kalemleri kopyalanmasın, başkasının bakımı kapanmasın)
       await mustBelong(tx, customerId, { deviceId, saleId: optStr(fd, "saleId"), rentalId: optStr(fd, "rentalId"), reminderId: optStr(fd, "reminderId") });
-      const extra = await readServiceFields(tx, fd, customerId, deviceId, true);
+      const extra = await readServiceFields(tx, fd, customerId, deviceId, true, scheduledAt);
       const wo = await tx.workOrder.create({
         data: {
           orderNo: await nextOrderNo(tx), customerId, partnerId: FEATURES.partner ? customer.partnerId : null, addressId, addressSnapshot: snapshotOf(address as never),
@@ -125,18 +126,20 @@ export async function createWorkOrder(fd: FormData) {
 /** Saatli randevu girildiyse planlanan gün randevunun günüdür (liste ve takvim aynı günü göstersin). */
 const apptDay = (fd: FormData) => { const v = str(fd, "appointmentAt"); return /^\d{4}-\d{2}-\d{2}T/.test(v) ? parseDate(v.slice(0, 10)) : null; };
 
-async function readServiceFields(tx: Tx, fd: FormData, customerId: string, deviceId: string | null, isNew: boolean) {
+async function readServiceFields(tx: Tx, fd: FormData, customerId: string, deviceId: string | null, isNew: boolean, day: Date) {
   const requestType = str(fd, "requestType");
   const priority = str(fd, "priority");
-  const appointmentAt = parseDate(str(fd, "appointmentAt"));
-  if (str(fd, "appointmentAt") && !appointmentAt) throw new UserError("Randevu tarihi okunamadı");
+  // [MÜŞTERİ 2026-12-25] saat planlanan tarihin yanında ve zorunlu (scheduledTime); eski formlar appointmentAt gönderir
+  const timed = serviceTime(fd, day);
+  const appointmentAt = timed !== undefined ? timed : parseDate(str(fd, "appointmentAt"));
+  if (timed === undefined && str(fd, "appointmentAt") && !appointmentAt) throw new UserError("Randevu tarihi okunamadı");
   const endRaw = str(fd, "appointmentEnd");
   let appointmentEnd: Date | null = null;
   if (endRaw) {
-    if (!appointmentAt) throw new UserError("Randevu bitiş saati için önce randevu başlangıcını girin");
+    if (!appointmentAt) throw new UserError("Bitiş saati için önce saati girin");
     if (!/^\d{2}:\d{2}$/.test(endRaw)) throw new UserError("Randevu bitiş saati okunamadı");
     appointmentEnd = parseDate(`${isoDate(appointmentAt)}T${endRaw}`);
-    if (appointmentEnd && appointmentEnd <= appointmentAt) throw new UserError("Randevu bitişi başlangıçtan sonra olmalı");
+    if (appointmentEnd && appointmentEnd <= appointmentAt) throw new UserError("Bitiş saati başlangıç saatinden sonra olmalı");
   }
   const contractId = optStr(fd, "maintenanceContractId");
   if (contractId && !(await tx.maintenanceContract.count({ where: { id: contractId, customerId } }))) throw new UserError("Seçilen bakım sözleşmesi bu müşteriye ait değil");
@@ -190,7 +193,7 @@ export async function updateWorkOrder(fd: FormData) {
         if (targetAddressId && targetAddressId === addressId) throw new UserError("Yeni montaj adresi gidilecek adresle aynı olamaz");
       }
       await mustBelong(tx, wo.customerId, { deviceId: optStr(fd, "customerDeviceId") });
-      const extra = fd.has("priority") ? await readServiceFields(tx, fd, wo.customerId, optStr(fd, "customerDeviceId"), false) : {};
+      const extra = fd.has("priority") ? await readServiceFields(tx, fd, wo.customerId, optStr(fd, "customerDeviceId"), false, scheduledAt) : {};
       const data: Prisma.WorkOrderUncheckedUpdateInput = {
         ...extra,
         addressId, addressSnapshot: snapshotOf(address as never), customerDeviceId: optStr(fd, "customerDeviceId"),
@@ -333,6 +336,14 @@ export async function setWorkOrderPriority(fd: FormData) {
   return done(to === "ACIL" ? "Servis acil yapıldı" : "Acil kaldırıldı");
 }
 
+/** [MÜŞTERİ 2026-12-25] Tarih değişince saat korunur (ya da yeni saat); bitiş saati aynı süreyle kayar. */
+function movedTimes(w: { appointmentAt: Date | null; appointmentEnd: Date | null }, day: Date, time: Date | null | undefined) {
+  const at = time ?? moveTime(w.appointmentAt, day);
+  if (!at) return {};
+  const end = w.appointmentAt && w.appointmentEnd ? new Date(+w.appointmentEnd + (+at - +w.appointmentAt)) : null;
+  return { appointmentAt: at, appointmentEnd: end };
+}
+
 /** Listede plan tarihi değişince otomatik kaydeder */
 export async function rescheduleWorkOrder(fd: FormData) {
   const me = await requirePerm("workorders.edit", "workorders.assign");
@@ -340,8 +351,8 @@ export async function rescheduleWorkOrder(fd: FormData) {
   const scheduledAt = parseDate(str(fd, "scheduledAt"));
   if (!scheduledAt) return fail("Tarih seçin");
   const wo = await attempt(() => db.$transaction(async (tx) => {
-    const before = await tx.workOrder.findUniqueOrThrow({ where: { id }, select: { orderNo: true, customerId: true, scheduledAt: true } });
-    await tx.workOrder.update({ where: { id }, data: { scheduledAt } });
+    const before = await tx.workOrder.findUniqueOrThrow({ where: { id }, select: { orderNo: true, customerId: true, scheduledAt: true, appointmentAt: true, appointmentEnd: true } });
+    await tx.workOrder.update({ where: { id }, data: { scheduledAt, ...movedTimes(before, scheduledAt, undefined) } });
     await woEvent(tx, id, me.id, EVENT.RESCHEDULED, null);
     return before;
   }));
@@ -363,8 +374,9 @@ export async function setWorkOrderStatus(fd: FormData) {
       if (!can(me, "workorders.assign") && !isOwnOpen(me, wo)) throw new UserError("Bu servisi erteleme yetkiniz yok");
       const scheduledAt = parseDate(str(fd, "scheduledAt"));
       if (!scheduledAt) throw new UserError("Yeni planlanan tarihi seçin");
+      const time = serviceTime(fd, scheduledAt);
       await db.$transaction(async (tx) => {
-        await tx.workOrder.update({ where: { id }, data: { status: "POSTPONED", statusNote, scheduledAt } });
+        await tx.workOrder.update({ where: { id }, data: { status: "POSTPONED", statusNote, scheduledAt, ...movedTimes(wo, scheduledAt, time) } });
         await woEvent(tx, id, me.id, EVENT.POSTPONED, statusNote);
       });
     } else if (status === "CANCELLED") {

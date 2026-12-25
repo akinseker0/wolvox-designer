@@ -3,7 +3,7 @@ import Link from "next/link";
 import { requireUser, can, type CurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { cashboxBalances, receivables } from "@/lib/ledger";
-import { d, dt, n, qty, showPhone, tl, dayStart, dayEnd } from "@/lib/format";
+import { d, dt, hhmm, n, qty, showPhone, tl, dayStart, dayEnd } from "@/lib/format";
 import { getSetting } from "@/lib/settings";
 import { technicians, woStaff } from "@/lib/wo";
 import { PageHead, Card, Stat, Table, WoBadge, Empty, Badge } from "@/components/ui";
@@ -65,7 +65,7 @@ function Welcome({ u }: { u: CurrentUser }) {
 async function TechHome({ u }: { u: CurrentUser }) {
   const wos = await db.workOrder.findMany({
     where: { technicianId: u.id, status: { in: ["ASSIGNED", "POSTPONED"] } },
-    orderBy: { scheduledAt: "asc" },
+    orderBy: [{ scheduledAt: "asc" }, { appointmentAt: "asc" }],
     include: { customer: true, address: true, service: true, items: true, payments: { where: { reversedAt: null, method: { not: "OPEN" } } } },
   });
   const targetIds = wos.map((w) => w.targetAddressId).filter((x): x is string => !!x);
@@ -87,7 +87,7 @@ async function TechHome({ u }: { u: CurrentUser }) {
             return (
               <div key={w.id} className="card">
                 <div className="row-between"><b>{w.customer.name}</b><span><WoBadge status={w.status} />{t ? <> <Badge kind="POSTPONED">Nakil</Badge></> : null}</span></div>
-                <div className="small">{w.service.name} · Planlanan {d(w.scheduledAt)} · #{w.orderNo}</div>
+                <div className="small">{w.service.name} · Planlanan {d(w.scheduledAt)}{w.appointmentAt ? <b> {hhmm(w.appointmentAt)}</b> : null} · #{w.orderNo}</div>
                 <div className="small">{addressLine(a)}</div>
                 {t ? <div className="small">Yeni adres: {addressLine(t)}</div> : null}
                 {w.description ? <div className="small muted">{w.description}</div> : null}
@@ -156,7 +156,7 @@ async function Operasyon({ u, grup: grupParam, liste, donem, bas, bit, yil, pers
     db.cashbox.findMany({ select: { id: true, type: true, partnerId: true } }),
     db.workOrder.findMany({
       where: dashWo ? { ...gw, ...dashWo } : { ...gw, ...(liste && statusOf[liste] ? { status: { in: statusOf[liste] } } : {}) },
-      orderBy: dashWo ? (woKey === "tamamlanan" ? [{ doneAt: "desc" }, { completedAt: "desc" }] : woKey === "is" || woKey === "bekleyen" ? [{ createdAt: "desc" }] : [{ priority: "asc" }, { scheduledAt: "asc" }]) : { createdAt: "desc" },
+      orderBy: dashWo ? (woKey === "tamamlanan" ? [{ doneAt: "desc" }, { completedAt: "desc" }] : woKey === "is" || woKey === "bekleyen" ? [{ createdAt: "desc" }] : [{ priority: "asc" }, { scheduledAt: "asc" }, { appointmentAt: "asc" }]) : { createdAt: "desc" },
       take: dashWo ? 100 : 15,
       include: { customer: true, service: true, address: true, technician: true, partner: true },
     }),
@@ -320,7 +320,7 @@ async function Operasyon({ u, grup: grupParam, liste, donem, bas, bit, yil, pers
                       {isAcil(w.priority) ? <Badge kind="CANCELLED">Acil</Badge> : null}<Submit className={isAcil(w.priority) ? "sm" : "sm danger"}>{isAcil(w.priority) ? "Acil değil" : "Acil yap"}</Submit>
                     </form>
                   ) : isAcil(w.priority) ? <Badge kind="CANCELLED">Acil</Badge> : "—"}</td>
-                  <td>{woKey === "tamamlanan" ? d(w.doneAt ?? w.completedAt) : d(w.scheduledAt)}</td>
+                  <td>{woKey === "tamamlanan" ? d(w.doneAt ?? w.completedAt) : <>{d(w.scheduledAt)}{w.appointmentAt ? <b> {hhmm(w.appointmentAt)}</b> : null}</>}</td>
                   <td>{can(u, "workorders.assign") && ["CENTER", "ASSIGNED", "POSTPONED"].includes(w.status) ? (
                     <form action={assignWorkOrder} className="inline">
                       <input type="hidden" name="id" value={w.id} />

@@ -925,7 +925,7 @@ function WorkOrderForm({ snap, customers, init, save }: { snap: Snapshot; custom
         ? <label className="f wide">Yeni montaj adresi<select name="targetAddressId" defaultValue={v("targetAddressId")}><option value="">Seçin</option>{c.addresses.map((a) => <option key={a.id} value={a.id}>{a.line}</option>)}</select></label>
         : <p className="small warn wide">Nakil servisinin yeni adresi internetsiz eklenemez; müşteride kayıtlı ikinci adres yoksa bu servisi internet gelince açın.</p>) : null}
       <label className="f">Planlanan tarih<input name="scheduledAt" type="date" defaultValue={v("scheduledAt") || today()} required /></label>
-      <label className="f">Randevu (isteğe bağlı)<input name="appointmentAt" type="datetime-local" defaultValue={v("appointmentAt")} /></label>
+      <label className="f">Saat<input name="scheduledTime" type="time" defaultValue={v("scheduledTime")} required /></label>
       {snap.allow.assign ? <label className="f">Personel<select name="technicianId" defaultValue={v("technicianId")}><option value="">Merkeze (atanmamış)</option>{snap.technicians.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label> : null}
       
       <label className="f wide">Açıklama<textarea name="description" rows={2} defaultValue={v("description")} /></label>

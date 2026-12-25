@@ -7,7 +7,7 @@ import { requireUser, can } from "@/lib/auth";
 import { payBanks } from "@/lib/bank";
 import { db } from "@/lib/db";
 import { issuedInvoiceFor } from "@/lib/invoice";
-import { d, dt, isoDate, n, qty, showPhone, tl } from "@/lib/format";
+import { d, dt, hhmm, isoDate, n, qty, showPhone, tl } from "@/lib/format";
 import { getSetting } from "@/lib/settings";
 import { FEATURES } from "@/lib/features";
 import { canSee, isOwnOpen, OPEN, technicians, sellers } from "@/lib/wo";
@@ -209,7 +209,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
             <div>Adres</div><div>{addressLine(addr as never)}{addr && "addressNote" in addr && addr.addressNote ? <div className="small muted">{String(addr.addressNote)}</div> : null}</div>
             {target ? <><div>Yeni montaj adresi</div><div><Badge kind="CANCELLED">Nakil</Badge> {addressLine(target)} · <a target="_blank" rel="noreferrer" href={target.lat && target.lng ? `https://www.google.com/maps/dir/?api=1&destination=${target.lat},${target.lng}` : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addressLine(target))}`}>Yeni adrese yol tarifi</a></div></> : null}
             <div>Servis</div><div>{REQUEST_TYPE[wo.requestType] ?? wo.requestType} · {wo.description ?? "açıklama yok"}{wo.faultText ? <div className="small muted">Arıza: {wo.faultText}</div> : null}</div>
-            <div>Planlanan</div><div>{d(wo.scheduledAt)}{wo.appointmentAt ? ` · randevu ${hm(wo.appointmentAt)}${wo.appointmentEnd ? `–${hm(wo.appointmentEnd)}` : ""}` : ""} · <b>{tl(total)}</b>{closed ? <span className="small muted"> · kalan {tl(remaining)}</span> : null}</div>
+            <div>Planlanan</div><div>{d(wo.scheduledAt)}{wo.appointmentAt ? ` · saat ${hm(wo.appointmentAt)}${wo.appointmentEnd ? `–${hm(wo.appointmentEnd)}` : ""}` : ""} · <b>{tl(total)}</b>{closed ? <span className="small muted"> · kalan {tl(remaining)}</span> : null}</div>
             <div>Cihaz</div><div>{dev ? <>{can(u, "customers.view") ? <Link href={`/musteriler/cihaz/${dev.id}`}>{dev.label}</Link> : dev.label}{[dev.brand, dev.model].filter(Boolean).length ? ` · ${[dev.brand, dev.model].filter(Boolean).join(" ")}` : ""}{dev.serialNo ? ` · ${dev.serialNo}` : ""}{FEATURES.cihazGaranti && wDays != null ? <> <Badge kind={wDays >= 0 ? "COMPLETED" : undefined}>{wDays >= 0 ? `Garantide · ${wDays} gün` : `Garanti bitti · ${d(dev.warrantyEnd)}`}</Badge></> : null}</> : "—"}</div>
           </div>
           <div className="actions" style={{ marginTop: 10 }}>
@@ -371,7 +371,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
               <div>Personel</div><div>{wo.technician?.name ?? "Atanmamış (merkez)"}</div>
               <div>Satıcı</div><div>{wo.seller ? `${wo.seller.name}${wo.sellerFee ? ` · prim ${tl(wo.sellerFee)}` : ""}` : "—"}</div>
               <div>Kaydı açan</div><div>{wo.createdBy.name} · {d(wo.createdAt)}</div>
-              <div>Planlanan</div><div>{d(wo.scheduledAt)}{wo.appointmentAt ? ` · randevu ${hm(wo.appointmentAt)}${wo.appointmentEnd ? `–${hm(wo.appointmentEnd)}` : ""}` : ""}</div>
+              <div>Planlanan</div><div>{d(wo.scheduledAt)}{wo.appointmentAt ? ` · saat ${hm(wo.appointmentAt)}${wo.appointmentEnd ? `–${hm(wo.appointmentEnd)}` : ""}` : ""}</div>
               <div>İşe başladı</div><div>{wo.startedAt ? dt(wo.startedAt) : "—"}{canWork ? <form action={startWork} className="inline" style={{ display: "inline-flex", marginLeft: 8 }}><input type="hidden" name="id" value={wo.id} />{wo.startedAt ? <input type="hidden" name="undo" value="1" /> : null}<Submit className="sm">{wo.startedAt ? "Geri al" : "İşe başladım"}</Submit></form> : null}</div>
               <div>Servisi bitirdi</div><div>{dt(wo.doneAt)}{wo.startedAt && wo.doneAt ? <span className="small muted"> · süre {dur(wo.startedAt, wo.doneAt)}</span> : null}</div>
               {wo.closeNote ? <><div>Personel notu</div><div>{wo.closeNote}</div></> : null}
@@ -406,7 +406,8 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
                 <form action={setWorkOrderStatus} className="inline">
                   <input type="hidden" name="id" value={wo.id} /><input type="hidden" name="status" value="POSTPONED" />
                   <input name="statusNote" placeholder="Neden" required />
-                  <input type="date" name="scheduledAt" required defaultValue={isoDate(new Date(Date.now() + 86400000))} />
+                  <input type="date" name="scheduledAt" required defaultValue={isoDate(new Date(Date.now() + 86400000))} aria-label="Yeni tarih" />
+                  <input type="time" name="scheduledTime" required defaultValue={wo.appointmentAt ? hhmm(wo.appointmentAt) : ""} aria-label="Saat" />
                   <Submit>Ertele</Submit>
                 </form>
               ) : null}

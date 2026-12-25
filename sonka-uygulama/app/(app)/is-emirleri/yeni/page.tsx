@@ -102,7 +102,8 @@ export default async function YeniIsEmri({ searchParams }: { searchParams: Promi
                 {techs.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
               </select>
             </F>
-            <F label="Planlanan tarih (randevu girilirse onun günü)"><QuickDate name="scheduledAt" defaultValue={reminder ? isoDate(reminder.dueDate) : isoDate(new Date(Date.now() + 86400000))} /></F>
+            <F label="Planlanan tarih"><QuickDate name="scheduledAt" required defaultValue={reminder ? isoDate(reminder.dueDate) : isoDate(new Date(Date.now() + 86400000))} /></F>
+            <F label="Saat"><input type="time" name="scheduledTime" required /></F>
             <F label="Cihaz">
               <select name="customerDeviceId" defaultValue={defDevice}>
                 <option value="">{c.devices.length ? "Seçin" : "Müşteride kayıtlı cihaz yok"}</option>
@@ -112,7 +113,7 @@ export default async function YeniIsEmri({ searchParams }: { searchParams: Promi
             <F label="Açıklama" wide><textarea name="description" placeholder="Arıza, istek, randevu notu" defaultValue={reminder?.note ?? ""} /></F>
           </div>
           <details style={{ marginTop: 8 }} open={moreOpen}>
-            <summary className="small">Diğer bilgiler (talep türü, randevu saati{FEATURES.cihazGaranti ? ", garanti" : ""}, satıcı)</summary>
+            <summary className="small">Diğer bilgiler (talep türü, bitiş saati{FEATURES.cihazGaranti ? ", garanti" : ""}, satıcı)</summary>
             <div className="form-grid">
               <F label="Satıcı (servis başına prim alacak kişi)">
                 <select name="sellerId" defaultValue={sel.some((s) => s.id === u.id) ? u.id : "NONE"}>

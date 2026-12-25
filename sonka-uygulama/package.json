@@ -12,6 +12,7 @@
     "db:push": "prisma db push",
     "db:migrate": "prisma migrate dev",
     "db:seed": "tsx prisma/seed.ts",
+    "demo:servis-saati": "tsx prisma/servis-saati.ts",
     "db:reset": "prisma db push --force-reset && tsx prisma/seed.ts",
     "postinstall": "prisma generate && node scripts/tarayici-kur.mjs",
     "db:adim": "node scripts/db-adim.mjs",

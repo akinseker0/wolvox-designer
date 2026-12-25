@@ -1,7 +1,8 @@
-// [MÜŞTERİ 10b.4-7] Yeni / düzenle formunda talep türü, öncelik, saatli randevu, bakım sözleşmesi, garanti.
+// [MÜŞTERİ 10b.4-7] Yeni / düzenle formunda talep türü, öncelik, bitiş saati, bakım sözleşmesi, garanti.
+// [MÜŞTERİ 2026-12-25] Servis saati planlanan tarihin yanında (scheduledTime, zorunlu); burada yalnız bitiş saati.
 import { F } from "@/components/ui";
 import { FEATURES } from "@/lib/features";
-import { hhmm, isoDate, localInput } from "@/lib/format";
+import { hhmm, isoDate } from "@/lib/format";
 import { REQUEST_TYPE } from "@/lib/service-core";
 
 type Contract = { id: string; contractNo: string; title: string | null };
@@ -13,8 +14,7 @@ export function ServiceFields({ wo, contracts, defType, defContract, warrantyHin
       <F label="Talep türü">
         <select name="requestType" defaultValue={wo?.requestType ?? defType ?? "TALEP"}>{Object.entries(REQUEST_TYPE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
       </F>
-      <F label="Randevu başlangıcı (gün ve saat)"><input type="datetime-local" name="appointmentAt" defaultValue={localInput(wo?.appointmentAt)} /></F>
-      <F label="Randevu bitişi (saat)"><input type="time" name="appointmentEnd" defaultValue={hhmm(wo?.appointmentEnd)} /></F>
+      <F label="Bitiş saati (isteğe bağlı)"><input type="time" name="appointmentEnd" defaultValue={hhmm(wo?.appointmentEnd)} /></F>
       {contracts.length ? (
         <F label="Bakım sözleşmesi">
           <select name="maintenanceContractId" defaultValue={wo?.maintenanceContractId ?? defContract ?? ""}>

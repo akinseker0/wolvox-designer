@@ -114,10 +114,11 @@ export async function takvimOlaylari(u: CurrentUser, from: Date, to: Date): Prom
   // Kişinin kendi görevleri ve hatırlatmaları (açık ve kapanmış)
   if (ks.has("gorev")) jobs.push((async () => {
     const [tasks, rems] = await Promise.all([
-      db.task.findMany({ where: { assignedToId: u.id, status: { not: "CANCELLED" }, dueAt: range }, orderBy: { dueAt: "asc" }, take: MAX, select: { id: true, title: true, dueAt: true, status: true, customer: { select: { name: true } } } }),
+      // [MÜŞTERİ 2026-12-25] görevler yalnız takvimde: herkesin görevini yöneten, başkasına verdiği görevi de görür
+      db.task.findMany({ where: { OR: [{ assignedToId: u.id }, ...(can(u, "tasks.all") ? [{ createdById: u.id }] : [])], status: { not: "CANCELLED" }, dueAt: range }, orderBy: { dueAt: "asc" }, take: MAX, select: { id: true, title: true, dueAt: true, status: true, customer: { select: { name: true } }, assignedTo: { select: { id: true, name: true } } } }),
       db.reminder.findMany({ where: { userId: u.id, remindAt: range }, orderBy: { remindAt: "asc" }, take: MAX, select: { id: true, title: true, note: true, remindAt: true, status: true } }),
     ]);
-    for (const t of tasks) out.push({ id: `gorev:${t.id}`, layer: "gorev", day: isoDate(t.dueAt), time: timeOf(t.dueAt), title: t.title, detail: t.customer?.name ?? "", href: `/gorevler/${t.id}`, color: "purple", done: t.status === "DONE" });
+    for (const t of tasks) out.push({ id: `gorev:${t.id}`, layer: "gorev", day: isoDate(t.dueAt), time: timeOf(t.dueAt), title: t.title, detail: [t.customer?.name, t.assignedTo.id !== u.id ? t.assignedTo.name : null].filter(Boolean).join(" · "), href: `/gorevler/${t.id}`, color: "purple", done: t.status === "DONE" });
     for (const r of rems) out.push({ id: `hatirlatma:${r.id}`, layer: "hatirlatma", day: isoDate(r.remindAt), time: hm(r.remindAt), title: r.title, detail: r.note ?? "", href: `/takvim?g=gun&t=${isoDate(r.remindAt)}`, color: "yellow", done: r.status === "DONE", reminderId: r.status === "OPEN" ? r.id : undefined });
   })());
 

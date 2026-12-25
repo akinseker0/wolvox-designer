@@ -43,7 +43,8 @@ export default async function Sozlesme({ params }: { params: Promise<{ id: strin
           {k.status !== "AKTIF" ? <p className="small muted">Yalnız aktif sözleşmeden bakım servisi açılır.</p> : openWo ? <p className="small">Açık bir bakım servisi var; bitince sonraki bakım tarihi {k.periodMonths} ay ileri alınır.</p> : (
             <form action={createContractWorkOrder} className="inline">
               <input type="hidden" name="id" value={k.id} />
-              <label className="f">Planlanan tarih<input type="date" name="scheduledAt" defaultValue={isoDate(k.nextDueAt && k.nextDueAt > new Date() ? k.nextDueAt : new Date())} /></label>
+              <label className="f">Planlanan tarih<input type="date" name="scheduledAt" required defaultValue={isoDate(k.nextDueAt && k.nextDueAt > new Date() ? k.nextDueAt : new Date())} /></label>
+              <label className="f">Saat<input type="time" name="scheduledTime" required /></label>
               <Submit className="primary">Bakım servisi aç</Submit>
             </form>
           )}

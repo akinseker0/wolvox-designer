@@ -6,6 +6,7 @@ import { requirePerm } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { attempt, done, fail, UserError } from "@/lib/action";
 import { d, optStr, parseDate, str } from "@/lib/format";
+import { serviceTime } from "@/lib/service-time";
 import { nextOrderNo, woEvent } from "@/lib/ledger";
 import { EVENT, snapshotOf } from "@/lib/wo";
 import { maintSmsTargets, MAINT_SMS_MAX, type MaintFilter } from "@/lib/maintQuery";
@@ -112,7 +113,7 @@ export async function convertReminder(fd: FormData) {
       const wo = await tx.workOrder.create({
         data: {
           orderNo: await nextOrderNo(tx), customerId: r.customerId, partnerId: FEATURES.partner ? r.customer.partnerId : null, addressId: address?.id ?? null, addressSnapshot: snapshotOf(address as never),
-          serviceId, createdById: me.id, sellerId: me.id, status: "CENTER", scheduledAt, description: optStr(fd, "description"), reminderId: r.id,
+          serviceId, createdById: me.id, sellerId: me.id, status: "CENTER", scheduledAt, appointmentAt: serviceTime(fd, scheduledAt) ?? null, description: optStr(fd, "description"), reminderId: r.id,
         },
       });
       await woEvent(tx, wo.id, me.id, EVENT.CREATED, "Periyodik bakımdan oluşturuldu");

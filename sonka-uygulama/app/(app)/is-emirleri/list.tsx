@@ -23,10 +23,11 @@ export async function WoList({ listKey, searchParams }: { listKey: string; searc
   const vis = visibleWhere(u);
   const fw = filterWhere(f);
   const where = { AND: [vis, fw, list.statuses ? { status: { in: list.statuses } } : {}, list.late ? lateWhere() : {}, list.acil ? { priority: "ACIL" as const } : {}] };
-  const order = f.sira === "oncelik" ? [{ priority: "asc" as const }, { scheduledAt: "asc" as const }]
+  // [MÜŞTERİ 2026-12-25] aynı günün işleri saat sırasıyla
+  const order = f.sira === "oncelik" ? [{ priority: "asc" as const }, { scheduledAt: "asc" as const }, { appointmentAt: "asc" as const }]
     : f.sira === "randevu" ? [{ appointmentAt: "asc" as const }, { scheduledAt: "asc" as const }]
-    : listKey === "acil" ? [{ scheduledAt: "asc" as const }, { createdAt: "asc" as const }]
-    : listKey === "atanan" || listKey === "merkez" || listKey === "ertelenen" || listKey === "geciken" ? [{ priority: "asc" as const }, { scheduledAt: "asc" as const }] : [{ createdAt: "desc" as const }];
+    : listKey === "acil" ? [{ scheduledAt: "asc" as const }, { appointmentAt: "asc" as const }, { createdAt: "asc" as const }]
+    : listKey === "atanan" || listKey === "merkez" || listKey === "ertelenen" || listKey === "geciken" ? [{ priority: "asc" as const }, { scheduledAt: "asc" as const }, { appointmentAt: "asc" as const }] : [{ createdAt: "desc" as const }];
   const [rows, rawCount, counts, lateCount, acilCount, techs, services, partners, districts, company, staff] = await Promise.all([
     db.workOrder.findMany({
       where, take: PAGE, skip: (page - 1) * PAGE,
@@ -121,7 +122,7 @@ export async function WoList({ listKey, searchParams }: { listKey: string; searc
                   {FEATURES.partner ? <td>{w.partner?.name ?? company}</td> : null}
                   <td>{plan && open ? (
                     <form action={rescheduleWorkOrder}><input type="hidden" name="id" value={w.id} /><AutoSubmitDate name="scheduledAt" defaultValue={isoDate(w.scheduledAt)} /></form>
-                  ) : d(w.scheduledAt)}{w.appointmentAt ? <div className="small muted">Randevu {hm(w.appointmentAt)}{w.appointmentEnd ? `–${hm(w.appointmentEnd)}` : ""}</div> : null}</td>
+                  ) : d(w.scheduledAt)}{w.appointmentAt ? <b className="wo-time"> {hm(w.appointmentAt)}{w.appointmentEnd ? `–${hm(w.appointmentEnd)}` : ""}</b> : null}</td>
                   <td>{assign && open ? (
                     <form action={assignWorkOrder} className="inline">
                       <input type="hidden" name="id" value={w.id} />
