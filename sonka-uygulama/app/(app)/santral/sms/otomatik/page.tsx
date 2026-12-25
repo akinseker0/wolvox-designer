@@ -44,7 +44,8 @@ export default async function OtomatikSms() {
                 <label className="inline"><input type="checkbox" name={`on_${e.key}`} defaultChecked={!!r?.enabled} /> <b>{e.label}</b></label>
                 {/* Partner modülü kapalıyken grup seçimi yok: kendi müşterilerimiz hep dahil, eski partner seçimleri korunur */}
                 {!FEATURES.partner ? ["COMPANY", ...jl(r?.groups).filter((g) => g.startsWith("PARTNER:"))].map((g) => <input key={g} type="hidden" name={`groups_${e.key}`} value={g} />) : <div className="inline small">Müşteri grubu: {groups.map(([k, l]) => <label key={k} className="inline"><input type="checkbox" name={`groups_${e.key}`} value={k} defaultChecked={r ? jl(r.groups).includes(k) : true} /> {l}</label>)}</div>}
-                <SmsText name={`body_${e.key}`} defaultValue={r?.body ?? e.body} vars={AUTO_VARS} rows={2} />
+                <SmsText name={`body_${e.key}`} defaultValue={r?.body ?? e.body} vars={e.key === "WORK_DONE" ? AUTO_VARS : AUTO_VARS.filter((x) => x !== "{degerlendirme}")} rows={2} />
+                {e.key === "WORK_DONE" ? <p className="small muted">{"{degerlendirme}"}: müşterinin servisi 1-5 yıldızla değerlendireceği bağlantı. Programın internet adresi tanımlı değilse boş kalır.</p> : null}
               </div>
             );
           })}

@@ -30,7 +30,7 @@ export const AUTO_EVENTS: { key: string; label: string; body: string }[] = [
   { key: "PAYMENT_RECEIVED", label: "Ödeme alındığında", body: "Sayın {musteri}, {tahsilat} tutarındaki ödemeniz alınmıştır. Kalan borcunuz: {kalan}. {firma}" },
   { key: "WORK_CANCELLED", label: "Servis iptal edildiğinde", body: "Sayın {musteri}, {isno} numaralı servis kaydınız iptal edilmiştir. {firma}" },
 ];
-export const AUTO_VARS = ["{musteri}", "{firma}", "{isno}", "{tarih}", "{personel}", "{hizmet}", "{tutar}", "{odenen}", "{kalan}", "{tahsilat}", "{hesabim}"];
+export const AUTO_VARS = ["{musteri}", "{firma}", "{isno}", "{tarih}", "{personel}", "{hizmet}", "{tutar}", "{odenen}", "{kalan}", "{tahsilat}", "{hesabim}", "{degerlendirme}"];
 export const BASIC_VARS = ["{musteri}", "{firma}", "{firmatel}", "{hesabim}"];
 export const MAINT_OFFSETS: [number, string][] = [[-30, "1 ay kala"], [-15, "15 gün kala"], [-7, "1 hafta kala"], [-3, "3 gün kala"], [-1, "1 gün kala"], [0, "Bakım günü"], [7, "1 hafta geçince"]];
 

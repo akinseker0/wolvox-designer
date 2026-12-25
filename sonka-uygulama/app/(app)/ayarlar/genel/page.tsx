@@ -66,6 +66,7 @@ export default async function GenelAyarlar() {
               <h3>Teklif bilgileri</h3>
               <div className="form-grid">
                 <F label="Web sitesi"><input name="companyWebsite" defaultValue={v("companyWebsite")} /></F>
+                <F label="Google yorum bağlantısı (değerlendirmenin sonunda düğme olur)"><input name="googleReviewUrl" defaultValue={v("googleReviewUrl")} placeholder="https://g.page/r/..." inputMode="url" /></F>
                 <F label="Vergi dairesi"><input name="companyTaxOffice" list="vergi-daireleri" autoComplete="off" defaultValue={v("companyTaxOffice")} /><TaxOfficeList /></F>
                 <F label="Vergi no"><input name="companyTaxNumber" defaultValue={v("companyTaxNumber")} /></F>
                 <F label="MERSİS no (16 hane, faturada yazılır)"><input name="companyMersisNo" inputMode="numeric" defaultValue={v("companyMersisNo")} /></F>

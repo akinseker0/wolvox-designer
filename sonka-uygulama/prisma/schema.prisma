@@ -749,6 +749,7 @@ model WorkOrder {
   @@index([priority])
   @@index([appointmentAt])
   @@index([receivedAt])
+  rating                ServiceRating?
 }
 
 /// [WOLVOX] SERVIS_DISSRV: işin dış servise (tedarikçi) gönderilmesi. Bir işte birden fazla gidiş olabilir.
@@ -3102,4 +3103,17 @@ model OfflineOp {
   updatedAt DateTime  @updatedAt
 
   @@index([userId, createdAt])
+}
+
+/// [MÜŞTERİ 2026-12-25] Servis bitince müşterinin değerlendirmesi: giriş gerektirmeyen bağlantı (token), 1-5 yıldız ve yorum.
+/// Her servise bir kayıt; değerlendirme bir kez yapılır.
+model ServiceRating {
+  id          String    @id @default(cuid())
+  workOrderId String    @unique
+  workOrder   WorkOrder @relation(fields: [workOrderId], references: [id], onDelete: Cascade)
+  token       String    @unique @db.VarChar(64)
+  stars       Int?
+  comment     String?   @db.Text
+  ratedAt     DateTime?
+  createdAt   DateTime  @default(now())
 }
