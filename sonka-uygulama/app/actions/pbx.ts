@@ -1,5 +1,5 @@
 "use server";
-import { customerWhere } from "@/lib/customerQuery";
+import { bulkSmsTargets, BULK_SMS_MAX } from "@/lib/smsTargets";
 // Santral, çağrı merkezi listeleri ve SMS (15-santral-sms.md)
 import type { CallTopic } from "@prisma/client";
 import { db } from "@/lib/db";
@@ -350,18 +350,14 @@ export async function sendSms(fd: FormData) {
     if (!/^5\d{9}$/.test(to)) return fail("Yalnız cep telefonuna (5 ile başlayan) SMS gönderilir");
     items = [{ to, text: render(message, c?.name), customerId: c?.id ?? null }];
   } else {
-    const grup = str(fd, "grup"), il = str(fd, "il"), ilce = str(fd, "ilce");
-    const rows = await db.customer.findMany({
-      where: {
-        deletedAt: null, phone: { startsWith: "5" },
-        ...(mode === "BULK" ? { ...(FEATURES.partner ? { partnerId: grup && grup !== "COMPANY" ? grup : null } : {}), ...(il || ilce ? { addresses: { some: { deletedAt: null, ...(il ? { city: il } : {}), ...(ilce ? { district: ilce } : {}) } } } : {}) } : {}),
-        ...(mode === "BULK" ? { AND: [customerWhere({ mgrup: str(fd, "mgrup"), ok1: str(fd, "ok1"), ok2: str(fd, "ok2"), ok3: str(fd, "ok3") })] } : {}),
-      },
-      distinct: ["phone"], select: { id: true, name: true, phone: true }, orderBy: { name: "asc" },
-    });
-    const expected = num(fd, "count");
-    if (expected != null && expected !== rows.length) return fail(`Alıcı sayısı değişti (${rows.length}); listeyi yeniden açıp onaylayın`);
-    items = rows.filter((r) => r.phone && /^5\d{9}$/.test(r.phone)).map((r) => ({ to: r.phone!, text: render(message, r.name), customerId: r.id }));
+    // [MÜŞTERİ 2026-12-25] Yalnız listede işaretli bırakılanlara; her biri o anki listede olmalı
+    const { targets, tooMany } = await bulkSmsTargets(mode === "ALL" ? "ALL" : "BULK", { grup: str(fd, "grup"), il: str(fd, "il"), ilce: str(fd, "ilce"), mgrup: str(fd, "mgrup"), ok1: str(fd, "ok1"), ok2: str(fd, "ok2"), ok3: str(fd, "ok3") });
+    if (tooMany) return fail(`Liste ${BULK_SMS_MAX} kişiyi aşıyor; süzgeci daraltın`);
+    const picked = [...new Set(fd.getAll("rid").map(String).filter(Boolean))];
+    if (!picked.length) return fail("Alıcı seçin");
+    const byId = new Map(targets.map((r) => [r.id, r]));
+    if (picked.some((id) => !byId.has(id))) return fail("Liste değişti: seçtiğiniz kişilerden biri artık listede yok. Listeyi yeniden açıp seçin");
+    items = picked.map((id) => byId.get(id)!).map((r) => ({ to: r.phone, text: render(message, r.name), customerId: r.id }));
     if (!items.length) return fail("Alıcı yok");
   }
   const r = await deliverSms(items, { kind: mode, sentById: me.id }, active);

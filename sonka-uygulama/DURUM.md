@@ -1297,3 +1297,4 @@ PostgreSQL olmayan paylaşımlı hosting (gcPanel) için. Ana dal PostgreSQL ola
 - Örnek: 4032x3024, 6,6 MB telefon fotoğrafı 1440x1920, 465 KB oldu; etiket ve seri no okunuyor. 17 MB fotoğraf 1,3 MB'a indi ve reddedilmedi.
 - 300 KB altı fotoğrafa, küçülmeyen ya da tarayıcının açamadığı dosyaya (ör. HEIC) dokunulmaz, bugünkü gibi yüklenir. Sunucudaki tek dosya sınırı 8 MB (küçültmeden sonra); bir istekte toplam sınır 40 MB oldu (next.config).
 - PDF, Excel, Word, imza, logo, personel ve ürün resimleri, irsaliye fotoğrafı ve daha önce kaydedilmiş fotoğraflar değişmez.
+- "SMS gönder" toplu ve tüm müşteriler sekmeleri de aynı işaretli alıcı listesini kullanır (components/sms-recipients.tsx, lib/smsTargets.ts): herkes görünür, işaret kaldırılabilir, cep telefonu olmayan ve aynı numara nedeniyle ayrı yazılır, süzgeç değişince gönderim kapanır; sunucu (sendSms) yalnız o anki listedeki işaretli müşterilere gönderir.

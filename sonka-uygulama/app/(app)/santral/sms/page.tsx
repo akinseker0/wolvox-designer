@@ -1,6 +1,4 @@
 import Link from "next/link";
-import type { Prisma } from "@prisma/client";
-import { customerWhere } from "@/lib/customerQuery";
 import { loadGroupOptions } from "@/lib/customerGroups";
 import { requirePerm, can } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -10,6 +8,8 @@ import { PageHead, Card, F, Stub } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { CustomerPick } from "@/components/customer-pick";
 import { SmsText } from "@/components/sms-text";
+import { SmsRecipients } from "@/components/sms-recipients";
+import { bulkSmsTargets, BULK_SMS_MAX } from "@/lib/smsTargets";
 import { sendSms } from "@/app/actions/pbx";
 import { FEATURES } from "@/lib/features";
 import { SmsNav, SmsOff } from "../nav";
@@ -27,16 +27,10 @@ export default async function SmsGonder({ searchParams }: { searchParams: Promis
     sp.customerId ? db.customer.findUnique({ where: { id: sp.customerId }, select: { id: true, name: true, phone: true } }) : null,
   ]);
   const tpl = templates.find((t) => t.id === sp.sablon);
-  // Toplu: yalnız geçerli cep (5 ile başlayan 10 hane), numara başına bir kez
-  const where: Prisma.CustomerWhereInput = {
-    deletedAt: null, phone: { startsWith: "5" },
-    // Partner modülü kapalıyken müşteri grubu süzgeci yok
-    ...(mode === "BULK" ? { ...(FEATURES.partner ? { partnerId: sp.grup && sp.grup !== "COMPANY" ? sp.grup : null } : {}), ...(sp.il || sp.ilce ? { addresses: { some: { deletedAt: null, ...(sp.il ? { city: sp.il } : {}), ...(sp.ilce ? { district: sp.ilce } : {}) } } } : {}) } : {}),
-    // [WOLVOX] müşteri grubu ve özel kodla toplu SMS
-    ...(mode === "BULK" ? { AND: [customerWhere({ mgrup: sp.mgrup, ok1: sp.ok1, ok2: sp.ok2, ok3: sp.ok3 })] } : {}),
-  };
   const groupOpts = mode === "BULK" ? await loadGroupOptions(db) : [];
-  const listed = mode !== "MANUAL" && (sp.liste || mode === "ALL") ? await db.customer.findMany({ where, distinct: ["phone"], select: { name: true, phone: true }, orderBy: { name: "asc" } }) : null;
+  // [MÜŞTERİ 2026-12-25] toplu gönderimde alıcılar işaretli liste olarak görünür (components/sms-recipients.tsx)
+  const filt = { grup: sp.grup ?? "", il: sp.il ?? "", ilce: sp.ilce ?? "", mgrup: sp.mgrup ?? "", ok1: sp.ok1 ?? "", ok2: sp.ok2 ?? "", ok3: sp.ok3 ?? "" };
+  const listed = mode !== "MANUAL" && (sp.liste || mode === "ALL") ? await bulkSmsTargets(mode, filt) : null;
   const cities = mode === "BULK" ? await db.customerAddress.findMany({ where: { deletedAt: null }, distinct: ["city", "district"], select: { city: true, district: true }, orderBy: [{ city: "asc" }, { district: "asc" }] }) : [];
   const tabs: [string, string][] = [["MANUAL", "Tek kişiye"], ["BULK", "Toplu (seçerek)"], ["ALL", "Tüm müşterilere"]];
   return (
@@ -54,7 +48,7 @@ export default async function SmsGonder({ searchParams }: { searchParams: Promis
           ) : null}
           {mode === "BULK" ? (
             <Card title="Alıcılar">
-              <form className="form-grid">
+              <form className="form-grid" id="sms-filter">
                 <input type="hidden" name="mod" value="BULK" /><input type="hidden" name="liste" value="1" />
                 {FEATURES.partner ? <F label="Müşteri grubu"><select name="grup" defaultValue={sp.grup ?? "COMPANY"}><option value="COMPANY">Kendi müşterilerimiz</option>{partners.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></F> : null}
                 {groupOpts.length ? <F label="Müşteri grubu"><select name="mgrup" defaultValue={sp.mgrup ?? ""}><option value="">Tümü</option><option value="-">Grupsuz</option>{groupOpts.map((g) => <option key={g.id} value={g.id}>{g.path}</option>)}</select></F> : null}
@@ -65,7 +59,6 @@ export default async function SmsGonder({ searchParams }: { searchParams: Promis
               </form>
             </Card>
           ) : null}
-          {listed ? <p className="small"><b>{listed.length} alıcı</b>{listed.length ? `: ${listed.slice(0, 5).map((x) => x.name).join(", ")}${listed.length > 5 ? "…" : ""}` : ""}</p> : null}
           <Card title="Mesaj">
             <form className="inline" style={{ marginBottom: 8 }}>
               <input type="hidden" name="mod" value={mode} />{sp.customerId ? <input type="hidden" name="customerId" value={sp.customerId} /> : null}
@@ -73,14 +66,21 @@ export default async function SmsGonder({ searchParams }: { searchParams: Promis
               <select name="sablon" defaultValue={sp.sablon ?? ""}><option value="">Boş mesaj (kendim yazacağım)</option>{templates.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}</select>
               <button className="btn sm">Hazır metni getir</button>
             </form>
-            <form action={sendSms} className="form-grid">
-              <input type="hidden" name="mode" value={mode} />
-              {mode !== "MANUAL" ? <><input type="hidden" name="grup" value={sp.grup ?? ""} /><input type="hidden" name="il" value={sp.il ?? ""} /><input type="hidden" name="ilce" value={sp.ilce ?? ""} /><input type="hidden" name="mgrup" value={sp.mgrup ?? ""} /><input type="hidden" name="ok1" value={sp.ok1 ?? ""} /><input type="hidden" name="ok2" value={sp.ok2 ?? ""} /><input type="hidden" name="ok3" value={sp.ok3 ?? ""} /><input type="hidden" name="count" value={listed?.length ?? 0} /></> : null}
-              {mode === "MANUAL" ? <><input type="hidden" name="customerId" value={picked?.id ?? ""} /><F label={picked ? "Farklı numara (boşsa müşterinin cebi)" : "Cep telefonu"}><input name="phone" placeholder="05xxxxxxxxx" /></F></> : null}
-              <F label="Mesaj" wide><SmsText name="message" key={tpl?.id ?? "bos"} defaultValue={tpl?.body ?? ""} vars={BASIC_VARS} required /></F>
-              {mode !== "MANUAL" ? <><p className="wide small muted">Ticari ileti içeren toplu mesajlar için alıcıların İYS onayı gerekir.</p><label className="wide inline"><input type="checkbox" name="confirm" /> {listed?.length ?? 0} kişiye gönderileceğini onaylıyorum</label></> : null}
-              <div className="wide"><Submit className="primary">{mode === "MANUAL" ? "SMS gönder" : `${listed?.length ?? 0} kişiye gönder`}</Submit></div>
-            </form>
+            {mode === "MANUAL" ? (
+              <form action={sendSms} className="form-grid">
+                <input type="hidden" name="mode" value={mode} />
+                <input type="hidden" name="customerId" value={picked?.id ?? ""} /><F label={picked ? "Farklı numara (boşsa müşterinin cebi)" : "Cep telefonu"}><input name="phone" placeholder="05xxxxxxxxx" /></F>
+                <F label="Mesaj" wide><SmsText name="message" key={tpl?.id ?? "bos"} defaultValue={tpl?.body ?? ""} vars={BASIC_VARS} required /></F>
+                <div className="wide"><Submit className="primary">SMS gönder</Submit></div>
+              </form>
+            ) : listed?.tooMany ? <p className="small warn">Liste {BULK_SMS_MAX} kişiyi aşıyor; süzgeci daraltın.</p> : listed ? (
+              <SmsRecipients filterFormId="sms-filter" action={sendSms} keep={{ mode, ...filt }} staleText="Süzgeç değişti. Alıcılar için önce Alıcıları listele'ye basın."
+                columns={["Ad Soyad", "Telefon"]} targets={listed.targets.map((r) => ({ id: r.id, cells: [r.name, showPhone(r.phone)] }))}
+                skipped={listed.skipped.map((x) => ({ ...x, phone: x.phone ? showPhone(x.phone) : "" }))}>
+                <F label="Mesaj" wide><SmsText name="message" key={tpl?.id ?? "bos"} defaultValue={tpl?.body ?? ""} vars={BASIC_VARS} required /></F>
+                <p className="small muted">Ticari ileti içeren toplu mesajlar için alıcıların İYS onayı gerekir.</p>
+              </SmsRecipients>
+            ) : <p className="small muted">Önce alıcıları listeleyin.</p>}
           </Card>
         </>
       ) : null}
