@@ -5,6 +5,7 @@
 // internet gelince /api/cevrimdisi/gonder ile ekrandaki formların kullandığı sunucu işlemine gider (lib/offline.ts).
 // İnternetliyken yalnız /cevrimdisi (bekleyen işlemler) bu ekranla açılır; diğer adresler normal sayfadır.
 // Yeni tür eklerken: lib/offline.ts OFFLINE_KINDS + burada form + lib/offline-store.ts KIND_LABEL.
+import { UsedItems, type UsedOption } from "@/components/used-items";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CHANGED, enqueue, flush, getSnapshot, qAll, qDel, qPut, refreshSnapshot, sentList, type QItem, type SentItem, type Snapshot } from "@/lib/offline-store";
 import { SignaturePad } from "@/components/signature-pad";
@@ -25,7 +26,7 @@ const digits = (s: string | null | undefined) => (s ?? "").replace(/\D/g, "").re
 const fold = (s: string) => s.toLocaleLowerCase("tr").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ı/g, "i");
 const PRIO: Record<string, string> = { ACIL: "Acil" };
 const STATUS: Record<string, string> = { CENTER: "Atanmamış", ASSIGNED: "Atandı", POSTPONED: "Ertelendi" };
-const START_KEY = "saha.basla.v1"; // "İşe başladım" anı (internetsizken telefonda tutulur, servisi bitirince gönderilir)
+const START_KEY = "saha.basla.v1"; // eski "İşe başladım" anı; düğme kalktı, telefonda önceden tutulan varsa servisi bitirince gönderilir
 const navUrl = (j: Job) => (j.lat && j.lng ? `https://www.google.com/maps/dir/?api=1&destination=${j.lat},${j.lng}` : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(j.address)}`);
 
 // ───────────────────────── Adres → görünüm ─────────────────────────
@@ -338,11 +339,6 @@ function JobView({ snap, id, queued, photosQueued = 0, customers, save }: { snap
   const [open, setOpen] = useState(false);
   const [started, setStarted] = useState<string | null>(null);
   useEffect(() => { try { setStarted((JSON.parse(localStorage.getItem(START_KEY) || "{}") as Record<string, string>)[id] ?? null); } catch { /* */ } }, [id]);
-  const markStart = () => {
-    const at = new Date().toISOString();
-    try { const m = JSON.parse(localStorage.getItem(START_KEY) || "{}"); m[id] = at; localStorage.setItem(START_KEY, JSON.stringify(m)); } catch { /* */ }
-    setStarted(at);
-  };
   if (!j && col) return <div className="card"><WoCollect w={col} snap={snap} save={save} /></div>;
   if (!j) return <div className="card empty">Bu servis telefonda yok. Telefona yalnız açık servisler kaydedilir; kapanmış servisler internet gelince açılır.</div>;
   const c = customers.find((x) => x.id === j.customerId);
@@ -357,79 +353,61 @@ function JobView({ snap, id, queued, photosQueued = 0, customers, save }: { snap
       {j.target ? <div className="small"><b>Nakil, yeni adres:</b> {j.target}</div> : null}
       {j.items.length ? <div className="small">{j.items.join(", ")}</div> : null}
       {j.description ? <div className="small muted">{j.description}</div> : null}
-      <div>Alınacak: <b>{tl(j.due)}</b>{j.saleDue ? <span className="small muted"> · {tl(j.saleDue)} satış #{j.saleNo} borcu dahil</span> : null}{j.partnerJob ? <span className="small muted"> · partner servisi</span> : null} <span className="small muted">(son güncellemedeki tutar)</span></div>
       {queued ? (
         <div className="small"><span className={`badge ${queued.state === "failed" ? "b-CANCELLED" : "b-POSTPONED"}`}>{queued.state === "failed" ? "Gönderilemedi" : "Bitirme sırada"}</span> {queued.state === "failed" ? <>{queued.error} · <a href="/cevrimdisi">Bekleyen işlemlerde düzeltin</a></> : "İnternet gelince gönderilecek."}</div>
       ) : (
         <>
           <div className="actions" style={{ marginTop: 8 }}>
             {j.phone ? <a className="btn sm" href={`tel:0${j.phone}`}>Ara</a> : null}
-            <a className="btn sm" href={navUrl(j)} target="_blank" rel="noreferrer">Yol tarifi</a>
+            <a className="btn sm" href={navUrl(j)} target="_blank" rel="noreferrer">Haritada aç</a>
             {c ? <a className="btn sm" href={`/musteriler/${c.id}`}>Müşteri</a> : null}
-            {j.mine && snap.allow.woFinish ? (j.startedAt || started ? <span className="small muted">Başladı {hm((j.startedAt || started)!)}</span> : <button className="sm" onClick={markStart}>İşe başladım</button>) : null}
             {j.mine && snap.allow.woFinish ? <button className="sm primary" onClick={() => setOpen(!open)}>İŞİ BİTİR</button> : null}
           </div>
-          {open ? <FinishForm j={j} maxPhotos={snap.maxPhotos} started={started} save={save} onDone={() => setOpen(false)} /> : null}
+          {open ? <FinishForm j={j} maxPhotos={snap.maxPhotos} started={started} save={save} onDone={() => setOpen(false)} usedOptions={usedOpts(snap)} /> : null}
         </>
       )}
     </div>
   );
 }
 
-function getPos(): Promise<GeolocationPosition | null> {
-  return new Promise((res) => {
-    if (!("geolocation" in navigator)) return res(null);
-    navigator.geolocation.getCurrentPosition(res, () => res(null), { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
-  });
-}
+/** İşi bitir: nakit, kalan ödeme şekli, fotoğraf, arıza tespiti, imza. Sunucuda iş detayındaki "İşi bitir" ile aynı kurallar (lib/finishWork.ts). */
+type SnapLike = { products: { id: string; name: string; code?: string | null; track?: string | null }[]; services: { id: string; name: string }[] };
+const usedOpts = (snap: SnapLike): UsedOption[] => [
+  ...snap.products.map((p) => ({ ref: `PRODUCT:${p.id}`, label: `${p.name}${p.code ? ` (${p.code})` : ""}`, track: p.track ?? null })),
+  ...snap.services.map((sv) => ({ ref: `SERVICE:${sv.id}`, label: sv.name })),
+];
 
-/** İşi bitir: nakit, kalan ödeme şekli, fotoğraf, arıza tespiti, imza, konum. Sunucuda iş detayındaki "İşi bitir" ile aynı kurallar (lib/finishWork.ts). */
-function FinishForm({ j, maxPhotos, started, save, onDone, init, initFiles }: { j: Job; maxPhotos: number; started: string | null; save: SaveFn; onDone?: () => void; init?: Fields; initFiles?: Blob[] }) {
+function FinishForm({ j, maxPhotos, started, save, onDone, init, initFiles, usedOptions }: { j: Job; maxPhotos: number; started: string | null; save: SaveFn; onDone?: () => void; init?: Fields; initFiles?: Blob[]; usedOptions: UsedOption[] }) {
   const { setErr, Err } = useErr();
   const [busy, setBusy] = useState(false);
   return (
     <form className="form-grid saha-form" onSubmit={async (e) => {
       e.preventDefault(); setErr(null);
       const f = new FormData(e.currentTarget);
-      const cash = num(String(f.get("collectedAmount") || "0"));
-      if (cash < 0) return setErr("Tutar negatif olamaz");
-      if (cash - j.due > 0.009) return setErr(`Alınan nakit, alınacak tutardan (${tl(j.due)}) fazla olamaz`);
-      // nakit önce işe, artanı bağlı satışa; kalan ödeme şekli yalnız işin kalanı için sorulur
-      const rest = r2(j.due - (j.saleDue ?? 0) - cash);
-      const rm = String(f.get("remainderMethod") || "");
-      if (rest > 0.009 && !j.partnerJob && !rm) return setErr(`Kalan ${tl(rest)} için ödeme şeklini seçin`);
       const picked = (f.getAll("photo") as File[]).filter((x) => x && x.size > 0);
       const photos: Blob[] = picked.length ? picked : initFiles ?? [];
-      if (j.photos + photos.length < 1) return setErr("Servisi bitirmek için en az 1 fotoğraf çekin veya seçin");
       if (j.photos + photos.length > maxPhotos) return setErr(`En fazla ${maxPhotos} fotoğraf eklenebilir`);
       const sig = String(f.get("signature") || "");
       if (sig && String(f.get("signedName") || "").trim().length < 2) return setErr("İmzalayanın adını yazın");
       setBusy(true);
       try {
-        const fields: Fields = { id: j.id, collectedAmount: String(cash), remainderMethod: rm, closeNote: String(f.get("closeNote") || ""), photoType: String(f.get("photoType") || "OTHER"), diagnosis: String(f.get("diagnosis") || "") };
+        // [MÜŞTERİ 2026-12-25] bitirmede ödeme sorulmaz; kullanılan kalemler stok kartı fiyatıyla sunucuda eklenir
+        const fields: Fields = { id: j.id, usedItems: String(f.get("usedItems") || "[]"), closeNote: String(f.get("closeNote") || ""), diagnosis: String(f.get("diagnosis") || "") };
+        // eski sürümde sıraya girmiş bitirmede alınan nakit ve kalan ödeme şekli korunur
+        if (init?.collectedAmount) Object.assign(fields, { collectedAmount: init.collectedAmount, remainderMethod: init.remainderMethod ?? "", photoType: init.photoType ?? "" });
         if (sig) Object.assign(fields, { signature: sig, signedName: String(f.get("signedName")).trim() });
         else if (init?.signature) Object.assign(fields, { signature: init.signature, signedName: init.signedName ?? "" });
         if (started && !j.startedAt) fields.startedAt = started;
         else if (init?.startedAt) fields.startedAt = init.startedAt;
-        if (f.get("saveToCustomer") === "on") {
-          const p = await getPos();
-          if (p) Object.assign(fields, { gpsLat: String(p.coords.latitude), gpsLng: String(p.coords.longitude), gpsAccuracy: String(Math.round(p.coords.accuracy)), saveToCustomer: "on" });
-          else if (init?.gpsLat) for (const k of ["gpsLat", "gpsLng", "gpsAccuracy", "saveToCustomer"]) fields[k] = init[k] ?? "";
-        }
-        await save("woFinish", `#${j.orderNo} ${j.customer}${cash ? ` · ${tl(cash)} nakit` : ""}`, fields, photos);
+        await save("woFinish", `#${j.orderNo} ${j.customer}`, fields, photos);
         onDone?.();
       } finally { setBusy(false); }
     }}>
-      <label className="f">Alınan nakit (en çok {tl(j.due)})<input name="collectedAmount" type="number" step="0.01" min={0} max={j.due} defaultValue={init?.collectedAmount ?? j.due} inputMode="decimal" /></label>
-      {j.partnerJob ? <p className="small muted wide">Kalan tutarı partner tahsil eder.</p> : (
-        <label className="f">Kalan ödeme<select name="remainderMethod" defaultValue={init?.remainderMethod ?? ""}><option value="">Kalan yok</option><option value="TRANSFER">Havale</option><option value="CARD">Kredi kartı</option><option value="OPEN">Açık hesap</option></select></label>
-      )}
-      <label className="f">Fotoğraf türü<select name="photoType" defaultValue={init?.photoType ?? "INSTALL"}><option value="BEFORE">İşlem öncesi</option><option value="AFTER">İşlem sonrası</option><option value="INSTALL">Kurulum</option><option value="MOUNT">Montaj</option><option value="FILTER">Filtre değişimi</option><option value="OTHER">Diğer</option></select></label>
-      <label className="f">Fotoğraf {initFiles?.length ? `(telefonda ${initFiles.length} fotoğraf var; yenisini seçerseniz yerine geçer)` : j.photos ? `(serviste ${j.photos} fotoğraf var)` : "(zorunlu)"}<input name="photo" type="file" accept="image/*" multiple required={!j.photos && !initFiles?.length} /></label>
+      <UsedItems options={usedOptions} initial={(() => { try { return JSON.parse(init?.usedItems ?? "[]"); } catch { return []; } })()} />
+      <label className="f">Fotoğraf {initFiles?.length ? `(telefonda ${initFiles.length} fotoğraf var; yenisini seçerseniz yerine geçer)` : j.photos ? `(serviste ${j.photos} fotoğraf var)` : "(isteğe bağlı)"}<input name="photo" type="file" accept="image/*" multiple /></label>
       <label className="f wide">Arıza tespiti<textarea name="diagnosis" rows={2} placeholder="Ne buldunuz?" defaultValue={init?.diagnosis} /></label>
       <label className="f wide">Not<textarea name="closeNote" rows={2} defaultValue={init?.closeNote} /></label>
       <div className="wide"><div className="small"><b>Müşteri imzası</b> (isteğe bağlı){init?.signature ? " · telefonda kayıtlı imza var" : ""}</div><SignaturePad /><label className="f">İmzalayan ad soyad<input name="signedName" defaultValue={init?.signedName} /></label></div>
-      <label className="f wide"><span><input type="checkbox" name="saveToCustomer" defaultChecked={init ? init.saveToCustomer === "on" : true} /> Müşterinin yanındayım, konumunu kaydet</span></label>
       <Err />
       <div className="wide"><button className="primary" disabled={busy}>{typeof navigator !== "undefined" && navigator.onLine ? "İŞİ BİTİR" : "Kaydet (internet gelince gönderilir)"}</button></div>
     </form>
@@ -610,7 +588,7 @@ function EditForm({ q, snap, customers, iller, save }: { q: QItem; snap: Snapsho
     case "taskDone": return <TaskDoneForm t={{ id: f.id, title: q.summary }} init={f} save={save} />;
     case "woFinish": {
       const j = snap.jobs.find((x) => x.id === f.id);
-      return j ? <FinishForm j={j} maxPhotos={snap.maxPhotos} started={null} init={f} initFiles={q.files} save={save} /> : <p className="small muted">Bu servis artık telefondaki açık servislerde yok (başka biri kapatmış ya da servis değişmiş olabilir). İnternet gelince servisten kontrol edin; gerekirse bu kaydı silin.</p>;
+      return j ? <FinishForm j={j} maxPhotos={snap.maxPhotos} started={null} init={f} initFiles={q.files} save={save} usedOptions={usedOpts(snap)} /> : <p className="small muted">Bu servis artık telefondaki açık servislerde yok (başka biri kapatmış ya da servis değişmiş olabilir). İnternet gelince servisten kontrol edin; gerekirse bu kaydı silin.</p>;
     }
     default: return null;
   }

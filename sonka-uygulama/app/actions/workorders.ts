@@ -426,7 +426,9 @@ export async function addWorkOrderItem(fd: FormData) {
       : await db.service.findUnique({ where: { id: catalogId }, select: { name: true, defaultPrice: true, kind: true } });
     if (!cat) throw new UserError("Ürün / hizmet seçin");
     if (kind === "PRODUCT") await assertQty(db, catalogId, quantity, cat.name);
-    const price = optNum(fd, "unitPrice") ?? n("salePrice" in cat ? cat.salePrice : cat.defaultPrice);
+    // [MÜŞTERİ 2026-12-25] Fiyatı yalnız "Servis kalemleri ve fiyatları" yetkisi olan girer; personelde fiyat stok kartından / hizmetten gelir
+    const listed = n("salePrice" in cat ? cat.salePrice : cat.defaultPrice);
+    const price = can(me, "workorders.items") ? optNum(fd, "unitPrice") ?? listed : listed;
     // [MÜŞTERİ 7c.8] seri / lot izlenen parça: numara işin deposunda olmalı
     const serials = kind === "PRODUCT" ? (optStr(fd, "serials") ?? "").slice(0, 2000) : "";
     if (kind === "PRODUCT") { const e = await checkItemSerials(db, { productId: catalogId, technicianId: wo.technicianId, serials, quantity }); if (e) throw new UserError(`${cat.name}: ${e}`); }
@@ -454,8 +456,10 @@ export async function updateWorkOrderItem(fd: FormData) {
     await guardItems(me, wo);
     const quantity = num(fd, "quantity");
     // Garantili kalemde müşteri fiyatı 0 kalır; girilen fiyat garanti kalkınca geçerli olacak liste fiyatıdır
-    const entered = optNum(fd, "unitPrice");
-    const unitPrice = item.warranty ? 0 : num(fd, "unitPrice");
+    // [MÜŞTERİ 2026-12-25] Fiyat yetkisi olmayan yalnız miktarı değiştirir; gönderilen fiyat yok sayılır
+    const priceOk = can(me, "workorders.items");
+    const entered = priceOk ? optNum(fd, "unitPrice") : null;
+    const unitPrice = item.warranty ? 0 : priceOk && fd.has("unitPrice") ? num(fd, "unitPrice") : n(item.unitPrice);
     if (quantity <= 0) throw new UserError("Miktar sıfırdan büyük olmalı");
     if (unitPrice < 0 || (entered ?? 0) < 0) throw new UserError("Fiyat negatif olamaz");
     if (item.kind === "PRODUCT") await assertQty(db, item.catalogId, quantity, item.name);
@@ -536,17 +540,8 @@ export async function deleteWorkOrderPhoto(fd: FormData) {
 
 export async function markWorkDone(fd: FormData) {
   const me = await requireUser();
-  // [Sadeleştirme 4/7, 2026-12-17] "Bitirince tamamla" işaretliyse (tamamlama yetkisi olan) iş tek adımda Tamamlandı olur
-  const andComplete = fd.get("complete") === "on" && can(me, "workorders.complete");
+  // [MÜŞTERİ 2026-12-25] Bitirme herkes için aynı basit form; tahsilat ve hakediş (Tamamla) servis bittikten sonra ofiste girilir
   await attempt(() => finishWork(me, fd));
-  if (andComplete) {
-    // İş bitmiş olarak kalır; tamamlama hatası (ör. hakediş için satıcı seçilmemiş) Tamamla kartında düzeltilir
-    await attempt(async () => {
-      try { await completeOne(me, str(fd, "id"), fd); }
-      catch (e) { if (e instanceof UserError) throw new UserError(`Servis bitirildi ama tamamlanamadı: ${e.message}`); throw e; }
-    });
-    return done("Servis bitirildi ve tamamlandı");
-  }
   // Teknisyen biten işi artık göremez (yalnız açık işler): ana sayfaya (atanan işler) döner
   return done("Servis bitirildi", can(me, "workorders.viewAll") || me.partnerId ? undefined : "/");
 }
@@ -677,7 +672,7 @@ export async function collectReceivable(fd: FormData) {
   const method = str(fd, "paymentMethod") as PaymentMethod;
   await attempt(async () => {
     const wo = await guardSee(me, id);
-    if (!can(me, "workorders.collect", "finance.receivables") && !((wo.technicianId === me.id || wo.collectorId === me.id) && can(me, "workorders.own"))) throw new UserError("Tahsilat yetkiniz yok");
+    if (!can(me, "workorders.collect", "finance.receivables") && !(wo.collectorId === me.id && can(me, "workorders.own"))) throw new UserError("Tahsilat yetkiniz yok");
     if (!["DONE", "COMPLETED"].includes(wo.status)) throw new UserError("Tahsilat yapılmış serviste alınır; açık serviste nakit 'Servisi bitir' ile girilir");
     if (!(amount > 0)) throw new UserError("Tutar girin");
     if (!["CASH", "CARD", "TRANSFER", "OTHER"].includes(method)) throw new UserError("Ödeme şeklini seçin");
@@ -1082,6 +1077,7 @@ export async function setItemWarranty(fd: FormData) {
     if (item.warranty === on) return;
     const wo = await loadWo(item.workOrderId);
     await guardItems(me, wo);
+    if (!can(me, "workorders.items")) throw new UserError("Fiyat değiştirme yetkiniz yok");
     await db.$transaction(async (tx) => {
       await tx.workOrderItem.update({ where: { id: itemId }, data: on ? { warranty: true, listPrice: item.unitPrice, unitPrice: 0 } : { warranty: false, unitPrice: item.listPrice ?? item.unitPrice, listPrice: null } });
       await recalcWorkOrder(tx, wo.id);

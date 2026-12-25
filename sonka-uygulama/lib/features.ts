@@ -15,6 +15,9 @@ export const FEATURES = {
    *  kalem garantisi, "Garantide" rozetleri, servis formundaki garanti satırı. Kapalıyken garanti yalnız stok kartında (Garantili ürün + süre).
    *  Kayıtlı değerler yerinde kalır, formlar onları silmez. */
   cihazGaranti: false,
+  /** Atölye servisi (2026-12-25 revizesi): servis sayfasındaki kabul / dış servis / teslim bölümü, Atölye / dış servis listesi,
+   *  servis formundaki geliş, ek parçalar ve teslim satırları. Kayıtlar silinmez; dış servis gideri tedarikçi carisinde kalır. */
+  atolye: false,
 } as const;
 
 export type Feature = keyof typeof FEATURES;
@@ -34,6 +37,7 @@ const OFF_ROUTES: [Feature, RegExp][] = [
   ["sanalPos", /^\/api\/odeme(\/|$)/],
   ["sanalPos", /^\/api\/odeal(\/|$)/],
   ["sanalPos", /^\/finans\/odeme-linki(\/|$)/],
+  ["atolye", /^\/is-emirleri\/atolye(\/|$)/],
 ];
 
 /** Yol kapalı bir modüle mi ait */

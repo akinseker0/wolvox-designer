@@ -16,6 +16,7 @@ import { canSee, EVENT } from "@/lib/wo";
 type Tx = Prisma.TransactionClient;
 
 async function loadWo(me: CurrentUser, id: string) {
+  if (!FEATURES.atolye) throw new UserError("Atölye servisi kapalı");
   const wo = await db.workOrder.findUnique({ where: { id }, include: { customer: true } });
   if (!wo || !canSee(me, wo)) throw new UserError("Servis bulunamadı");
   return wo;

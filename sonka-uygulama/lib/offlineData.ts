@@ -82,7 +82,7 @@ export async function offlineSnapshot(me: CurrentUser) {
     allStock: can(me, "stock.viewAll", "stock.manage", "stock.ownVan"), // kişiye ait depo yok: stok gören herkes depoların hepsini görür
   };
   const seeAllCustomers = can(me, "customers.view");
-  const needProducts = allow.sale || allow.stock || see.stock;
+  const needProducts = allow.sale || allow.stock || see.stock || allow.woFinish; // İşi bitir'de kullanılan ürün seçimi
 
   // Müşteriler: listeyi görebilen herkes için tümü; göremeyen (ör. teknisyen) yalnız kendi açık işlerinin müşterileri
   const custWhere = seeAllCustomers
@@ -106,7 +106,7 @@ export async function offlineSnapshot(me: CurrentUser) {
     needProducts
       ? db.product.findMany({ where: { deletedAt: null }, take: MAX_PRODUCTS, orderBy: { name: "asc" }, select: { id: true, name: true, code: true, barcode: true, salePrice: true, vatRate: true, pricesIncludeVat: true, trackMode: true, category: { select: { name: true } }, unit: { select: { name: true } } } })
       : Promise.resolve([]),
-    allow.sale || allow.workOrder ? db.service.findMany({ where: { active: true }, select: { id: true, name: true, defaultPrice: true, needsTargetAddress: true }, orderBy: { name: "asc" } }) : Promise.resolve([]),
+    allow.sale || allow.workOrder || allow.woFinish ? db.service.findMany({ where: { active: true }, select: { id: true, name: true, defaultPrice: true, needsTargetAddress: true }, orderBy: { name: "asc" } }) : Promise.resolve([]),
     wh ? db.stockLevel.groupBy({ by: ["productId"], _sum: { quantity: true }, where: { warehouseId: wh.id } }) : Promise.resolve([]),
     allow.stock || see.allStock ? db.stockLevel.groupBy({ by: ["productId", "warehouseId"], _sum: { quantity: true }, where: { owner: "FIRMA" } }) : Promise.resolve([]),
     allow.stock || see.allStock ? db.warehouse.findMany({ where: { isActive: true, type: { not: "PROJE" } }, select: { id: true, name: true }, orderBy: { name: "asc" } }) : Promise.resolve([]),
