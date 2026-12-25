@@ -1291,3 +1291,9 @@ PostgreSQL olmayan paylaşımlı hosting (gcPanel) için. Ana dal PostgreSQL ola
 - Süzgeçte bir alan değiştirilip Ara'ya basılmadıysa SMS bölümü kapanır ("Süzgeç değişti. SMS listesi için önce Ara'ya basın").
 - Süzgeçsizken tek satır: liste bakım zamanı geçmiş ve 1 ay içinde gelen açık hatırlatmaları kapsar.
 - Sunucu (sendMaintenanceSms) yalnız işaretli kayıtlara gönderir; her biri o anki listede açık hatırlatma değilse "Liste değişti" der ve hiç göndermez.
+
+## 2026-12-25 · Servis fotoğrafları yüklenirken küçülür (müşteri isteği)
+- components/photo-shrink.tsx: data-shrink işaretli kutularda (İŞİ BİTİR, bitmiş servise fotoğraf ekleme, internetsiz İşi bitir) seçilen JPEG / PNG / WebP fotoğraf tarayıcıda uzun kenarı en çok 1920 piksel, JPEG kalite 0,82 olur. Dik çekilen fotoğraf dik kalır (EXIF yönü uygulanır), konum gibi EXIF bilgileri dosyadan çıkar. Sunucuda ek kurulum yok.
+- Örnek: 4032x3024, 6,6 MB telefon fotoğrafı 1440x1920, 465 KB oldu; etiket ve seri no okunuyor. 17 MB fotoğraf 1,3 MB'a indi ve reddedilmedi.
+- 300 KB altı fotoğrafa, küçülmeyen ya da tarayıcının açamadığı dosyaya (ör. HEIC) dokunulmaz, bugünkü gibi yüklenir. Sunucudaki tek dosya sınırı 8 MB (küçültmeden sonra); bir istekte toplam sınır 40 MB oldu (next.config).
+- PDF, Excel, Word, imza, logo, personel ve ürün resimleri, irsaliye fotoğrafı ve daha önce kaydedilmiş fotoğraflar değişmez.

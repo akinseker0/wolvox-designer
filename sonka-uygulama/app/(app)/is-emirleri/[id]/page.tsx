@@ -284,7 +284,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
             <UsedItems options={usedOptions} label={wo.items.length ? null : "Kullanılan ürün / hizmet"} />
             <label className="f wide">Tespit<textarea name="diagnosis" defaultValue={wo.diagnosis ?? ""} placeholder="Ör. membran değişti, pompa basıncı ayarlandı" /></label>
             <label className="f wide">Not<textarea name="closeNote" /></label>
-            {wo.photos.length < photoMax ? <label className="f wide">Fotoğraf (isteğe bağlı)<input type="file" name="photo" accept="image/*" multiple /></label> : null}
+            {wo.photos.length < photoMax ? <label className="f wide">Fotoğraf (isteğe bağlı)<input type="file" name="photo" accept="image/*" multiple data-shrink /></label> : null}
             <div className="wide"><Submit className="primary">İŞİ BİTİR</Submit></div>
           </form>
         </Card>
@@ -436,7 +436,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
             <form action={uploadWorkOrderPhoto} className="inline" style={{ marginTop: 10 }} data-offline="woPhoto" data-offline-summary={`#${wo.orderNo} ${wo.customer.name}`}>
               <input type="hidden" name="workOrderId" value={wo.id} />
               <label className="f">Fotoğraf türü<select name="type" defaultValue={wo.service.maintenanceMonths ? "FILTER" : "INSTALL"}>{Object.entries(PHOTO_TYPE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
-              <input type="file" name="photo" accept="image/*" multiple required />
+              <input type="file" name="photo" accept="image/*" multiple required data-shrink />
               <Submit>Fotoğraf yükle</Submit>
             </form>
           ) : null}

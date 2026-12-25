@@ -42,7 +42,7 @@ const nextConfig: NextConfig = {
   // cPanel (Passenger) için: `npm run paket` SONKA_PAKET=1 ile standalone derler ve yüklenecek klasörü hazırlar (README → cPanel).
   ...(process.env.SONKA_PAKET === "1" ? { output: "standalone" as const } : {}),
   outputFileTracingRoot: path.join(__dirname),
-  experimental: { serverActions: { bodySizeLimit: "8mb" } }, // iş emri fotoğrafları
+  experimental: { serverActions: { bodySizeLimit: "40mb" } }, // iş emri fotoğrafları: tek dosya en çok 8 MB (lib/upload.ts); fotoğraflar tarayıcıda küçülür, küçülemeyen birkaç büyük fotoğraf da sığsın
   // pdfkit kendi yazı tipi dosyalarını diskten okur; paketlenmeden node_modules'tan yüklenmeli.
   serverExternalPackages: ["pdfkit", "web-push", "puppeteer"],
   outputFileTracingIncludes: { "/**": ["./lib/fonts/**", "./data/adres/**"], "/ayarlar/fatura-tasarimi/motor-js": ["./node_modules/xslt-polyfill/xslt-polyfill.min.js"], "/servis-formu/[id]/belge": ["./node_modules/xslt-polyfill/dist/xslt-wasm.js"], "/belge/[token]/tasarim": ["./node_modules/xslt-polyfill/dist/xslt-wasm.js"] },
