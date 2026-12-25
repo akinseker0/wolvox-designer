@@ -118,6 +118,12 @@ Dönem İstanbul saatiyle bugünü içeren gün, hafta (Pazartesi–Pazar), ay y
 | Bekleyen işler | Planlanan tarihi dönem sonuna kadar olan ya da tarihsiz açık işler (gecikenler dahil). | İş listesi, önce öncelik |
 | Acil işler | Bekleyen işlerden önceliği Acil olanlar. | İş listesi |
 
+## Üst çubukta geri / ileri düğmeleri (müşteri isteği, 2026-12-25)
+- Menü düğmesinin yanında programın kendi geri ve ileri düğmeleri (`components/nav-history.tsx`). Tarayıcının geçmişiyle çalışır, böylece filtreli listeye dönünce adres ve filtreler korunur; tarayıcının kendi düğmeleri de çalışmaya devam eder.
+- Yalnız bu sekmede Sonka içinde açılan sayfalar arasında gezer: girişten sonraki ilk sayfada Geri, en son sayfada İleri pasiftir; giriş sayfasına ya da Sonka dışına dönmez. Sayfa yenilense de sıra korunur (her geçmiş kaydında sıra numarası, sekmede `sessionStorage`).
+- Telefonda ilk satır sığmadığı için düğmeler ikinci satırda, menü düğmesinin altında ve aramanın solunda.
+- Yarım kalmış formdan çıkarken uyarı bugün programda yok; düğmeler de uyarmaz.
+
 ## Krediler Wolvox kredi işlemlerine göre (müşteri isteği, 2026-12-24)
 - Yeni kredi (Muhasebe > Krediler): "Oranla hesapla" (aylık faiz %, BSMV ve KKDF faizin yüzdesi, taksit sayısı, aralık, ilk taksit) ya da "Bankanın planını Excel'den al" (.xlsx / .csv; vade, anapara, faiz, BSMV / KKDF, taksit tutarı başlıklardan okunur). Kaydetmeden önce ödeme planı ön izlemesi; vade ve tutar hücreleri elle değiştirilebilir. Plandaki anapara toplamı kredi anaparasına eşit değilse kaydedilmez. Hesap `lib/loan-plan.ts` (tarayıcı ve sunucu aynı).
 - Oranla plan eşit taksit: brüt oran = aylık faiz × (1 + BSMV + KKDF); her taksitte faiz = kalan anapara × aylık faiz, vergi = faiz × (BSMV + KKDF), kuruş farkı son taksitte. Bankaların yuvarlaması kuruş düzeyinde farklı olabilir (doğrulanmadı); fark varsa bankanın planı Excel'den alınır ya da hücre düzeltilir.
