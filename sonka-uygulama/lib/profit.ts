@@ -16,7 +16,8 @@ export type ProfitRow = { id: string; kind: "WO" | "SALE"; no: number; at: Date;
 export async function profit(from: Date, to: Date) {
   const [wos, sales] = await Promise.all([
     db.workOrder.findMany({
-      where: { status: { in: ["DONE", "COMPLETED"] }, doneAt: { gte: from, lt: to } },
+      // [MÜŞTERİ 2026-12-25] projeye bağlı servis projenin kârında sayılır (çift sayılmasın)
+      where: { status: { in: ["DONE", "COMPLETED"] }, doneAt: { gte: from, lt: to }, projectId: null },
       select: {
         id: true, orderNo: true, doneAt: true, totalAmount: true, partnerId: true,
         customer: { select: { name: true, isCompany: true } }, partner: { select: { name: true } }, service: { select: { name: true } },
@@ -32,6 +33,7 @@ export async function profit(from: Date, to: Date) {
       orderBy: { createdAt: "asc" },
     }),
   ]);
+  const projectWoCount = await db.workOrder.count({ where: { status: { in: ["DONE", "COMPLETED"] }, doneAt: { gte: from, lt: to }, projectId: { not: null } } });
   const saleEarn = sales.length ? await db.earning.groupBy({ by: ["saleId"], _sum: { amount: true }, where: { saleId: { in: sales.map((s) => s.id) }, type: { not: "FIRMA_PAYI" } } }) : [];
   let missingCost = 0;
   const products = new Map<string, { name: string; qty: number; revenue: number; cost: number }>();
@@ -87,7 +89,7 @@ export async function profit(from: Date, to: Date) {
   };
   return {
     rows, missingCost,
-    woCount: wos.length, saleCount: sales.length,
+    woCount: wos.length, saleCount: sales.length, projectWoCount,
     revenue: tot("revenue"), cost: tot("cost"), gross: r2(tot("revenue") - tot("cost")), earning: tot("earning"), bonus: tot("bonus"), net: tot("net"),
     byGroup: groupBy((r) => r.group), byService: groupBy((r) => r.service),
     products: [...products.values()].sort((a, b) => b.revenue - a.revenue),

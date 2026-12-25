@@ -86,12 +86,21 @@ export async function createWorkOrder(fd: FormData) {
       // Bağlı kayıtlar bu müşterinin olmalı (başka müşterinin satış kalemleri kopyalanmasın, başkasının bakımı kapanmasın)
       await mustBelong(tx, customerId, { deviceId, saleId: optStr(fd, "saleId"), rentalId: optStr(fd, "rentalId"), reminderId: optStr(fd, "reminderId") });
       const extra = await readServiceFields(tx, fd, customerId, deviceId, true, scheduledAt);
+      // [MÜŞTERİ 2026-12-25] projeye bağlı servis: yalnız bu müşterinin devam eden projesi
+      const projectId = optStr(fd, "projectId");
+      if (projectId) {
+        const pr = await tx.project.findUnique({ where: { id: projectId }, select: { customerId: true, status: true } });
+        if (!pr || pr.customerId !== customerId) throw new UserError("Seçilen proje bu müşterinin değil");
+        if (pr.status !== "DEVAM") throw new UserError("Proje devam etmiyor; servis bağlanamaz");
+      }
+      const projectMode = projectId ? (str(fd, "projectMode") === "UCRETLI" ? "UCRETLI" : "DAHIL") : null;
       const wo = await tx.workOrder.create({
         data: {
           orderNo: await nextOrderNo(tx), customerId, partnerId: FEATURES.partner ? customer.partnerId : null, addressId, addressSnapshot: snapshotOf(address as never),
           targetAddressId, customerDeviceId: deviceId, serviceId, technicianId, sellerId,
           createdById: me.id, status: technicianId ? "ASSIGNED" : "CENTER", scheduledAt, description: optStr(fd, "description"),
           saleId: optStr(fd, "saleId"), rentalId: optStr(fd, "rentalId"), reminderId: optStr(fd, "reminderId"),
+          projectId, projectMode,
           ...extra,
           createdAt: actionAt(),
         },

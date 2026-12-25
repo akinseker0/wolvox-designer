@@ -131,7 +131,7 @@ export function filterWhere(f: WoFilter): Prisma.WorkOrderWhereInput {
 export async function syncItemStock(tx: Tx, itemId: string, userId: string | null, opts: { remove?: boolean } = {}) {
   const item = await tx.workOrderItem.findUnique({
     where: { id: itemId },
-    include: { workOrder: { select: { id: true, technicianId: true, status: true, orderNo: true, partnerId: true } } },
+    include: { workOrder: { select: { id: true, technicianId: true, status: true, orderNo: true, partnerId: true, projectId: true } } },
   });
   if (!item || item.kind !== "PRODUCT" || !item.catalogId || item.fromSale) return;
   const productId = item.catalogId;
@@ -164,8 +164,19 @@ export async function syncItemStock(tx: Tx, itemId: string, userId: string | nul
   let loanWh: string | null = null;
   const add = (k: K, q: number) => { if (Math.abs(q) > 0.0001) wanted.set(key(k), (wanted.get(key(k)) ?? 0) + q); };
 
+  // [MÜŞTERİ 2026-12-25] projeye bağlı serviste malzeme önce projenin deposundan (orada bekliyorsa), kalanı her zamanki depodan
+  const projWh = van && wo.projectId && !wo.partnerId ? (await tx.warehouse.findUnique({ where: { projectId: wo.projectId }, select: { id: true } }))?.id ?? null : null;
+  const tracked = projWh ? !!(await tx.product.findUnique({ where: { id: productId }, select: { trackMode: true } }))?.trackMode : false;
   if (van && qty > 0) {
-    if (!wo.partnerId) {
+    if (projWh && !tracked && projWh !== van) {
+      const pk: K = { warehouseId: projWh, owner: "FIRMA", ownerPartnerId: null };
+      const lvl = await tx.stockLevel.findFirst({ where: { productId, warehouseId: projWh, owner: "FIRMA", ownerPartnerId: null } });
+      // bu kalemin şu an projeden aldığı miktar da "elde" sayılır
+      const avail = Math.max(0, n(lvl?.quantity) - (current.get(key(pk)) ?? 0));
+      const fromProj = Math.round(Math.min(qty, avail) * 1000) / 1000;
+      add(pk, -fromProj);
+      add({ warehouseId: van, owner: "FIRMA", ownerPartnerId: null }, -(Math.round((qty - fromProj) * 1000) / 1000));
+    } else if (!wo.partnerId) {
       add({ warehouseId: van, owner: "FIRMA", ownerPartnerId: null }, -qty);
     } else {
       const pk: K = { warehouseId: van, owner: "PARTNER", ownerPartnerId: wo.partnerId };
@@ -198,7 +209,7 @@ export async function syncItemStock(tx: Tx, itemId: string, userId: string | nul
     const delta = (wanted.get(ks) ?? 0) - (current.get(ks) ?? 0);
     if (Math.abs(delta) > 0.0001) {
       const k = parse(ks);
-      const isVan = k.warehouseId === van;
+      const isVan = k.warehouseId === van || (!!projWh && k.warehouseId === projWh);
       await applyStock(tx, {
         productId, warehouseId: k.warehouseId, quantity: delta, kind: isVan || !van ? (delta < 0 ? "OUT" : "IN") : "TRANSFER",
         owner: k.owner, ownerPartnerId: k.ownerPartnerId,

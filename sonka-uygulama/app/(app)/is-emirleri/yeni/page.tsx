@@ -13,7 +13,7 @@ import { AcilToggle, ServiceFields } from "../fields";
 import { LiveCustomerSearch } from "@/components/customer-live";
 import { CariBul } from "@/components/finder";
 
-type SP = { q?: string; customerId?: string; serviceId?: string; saleId?: string; rentalId?: string; reminderId?: string; sozlesme?: string; tur?: string; cihaz?: string };
+type SP = { q?: string; proje?: string; customerId?: string; serviceId?: string; saleId?: string; rentalId?: string; reminderId?: string; sozlesme?: string; tur?: string; cihaz?: string };
 
 export default async function YeniIsEmri({ searchParams }: { searchParams: Promise<SP> }) {
   const u = await requirePerm("workorders.create");
@@ -40,12 +40,14 @@ export default async function YeniIsEmri({ searchParams }: { searchParams: Promi
     sp.reminderId ? db.maintenanceReminder.findUnique({ where: { id: sp.reminderId } }) : null,
     c ? db.maintenanceContract.findMany({ where: { customerId: c.id, status: "AKTIF" }, orderBy: { contractNo: "asc" }, select: { id: true, contractNo: true, title: true } }) : [],
   ]);
+  // [MÜŞTERİ 2026-12-25] müşterinin devam eden projesi varsa servis projeye bağlanabilir
+  const projects = c ? await db.project.findMany({ where: { customerId: c.id, status: "DEVAM" }, orderBy: { startDate: "desc" }, select: { id: true, code: true, name: true } }) : [];
   const defDevice = sp.cihaz ?? reminder?.deviceId ?? "";
   const warrantyDevs = c && FEATURES.cihazGaranti ? c.devices.filter((dv) => inWarranty(dv.warrantyEnd)).map((dv) => dv.label) : [];
   const defaultService = services.find((s) => s.id === sp.serviceId) ?? (reminder ? services.find((s) => s.maintenanceMonths) : undefined);
   const nakil = services.filter((s) => s.needsTargetAddress).map((s) => s.id);
   // Müşteri seçilirken satıştan, bakımdan, sözleşmeden gelen bilgiler kaybolmasın
-  const keep = (["serviceId", "saleId", "rentalId", "reminderId", "sozlesme", "tur", "cihaz"] as const).flatMap((k) => (sp[k] ? [[k, sp[k]!] as [string, string]] : []));
+  const keep = (["serviceId", "saleId", "rentalId", "reminderId", "sozlesme", "tur", "cihaz", "proje"] as const).flatMap((k) => (sp[k] ? [[k, sp[k]!] as [string, string]] : []));
   const moreOpen = !!(reminder || sp.tur || sp.sozlesme || warrantyDevs.length);
   return (
     <>
@@ -96,6 +98,20 @@ export default async function YeniIsEmri({ searchParams }: { searchParams: Promi
                 {services.map((s) => <option key={s.id} value={s.id}>{s.name}{s.needsTargetAddress ? " (nakil / devir)" : ""}</option>)}
               </select>
             </F>
+            {projects.length ? <>
+              <F label="Proje">
+                <select name="projectId" defaultValue={projects.some((x) => x.id === sp.proje) ? sp.proje : ""}>
+                  <option value="">Projeye bağlı değil</option>
+                  {projects.map((x) => <option key={x.id} value={x.id}>{x.code ? `${x.code} · ` : ""}{x.name}</option>)}
+                </select>
+              </F>
+              <F label="Projede ücret">
+                <select name="projectMode" defaultValue="DAHIL">
+                  <option value="DAHIL">Proje bedeline dahil</option>
+                  <option value="UCRETLI">Ayrıca ücretli</option>
+                </select>
+              </F>
+            </> : null}
             <F label="Personel">
               <select name="technicianId" defaultValue="" disabled={!can(u, "workorders.assign")}>
                 <option value="">Atanmamış (merkez)</option>

@@ -89,7 +89,7 @@ export async function finishWork(me: CurrentUser, fd: FormData): Promise<{ order
     if (partnerJob) remainderMethod = rm === "TRANSFER" || rm === "CARD" ? rm : "OPEN";
     else if (rm === "TRANSFER" || rm === "CARD" || rm === "OPEN") remainderMethod = rm;
   }
-  const used = await readUsedItems(fd, wo.technicianId);
+  const used = (await readUsedItems(fd, wo.technicianId)).map((it) => (wo.projectMode === "DAHIL" ? { ...it, price: 0 } : it)); // proje bedeline dahil: müşteriye 0 TL
   const files = fd.getAll("photo").filter((f): f is File => typeof f !== "string" && f.size > 0);
   const existing = await db.workOrderPhoto.count({ where: { workOrderId: id } });
   const maxPhotos = Math.min(20, Math.max(1, Math.floor(Number(await getSetting<number>("woMaxPhotos", MAX_PHOTOS)) || MAX_PHOTOS)));

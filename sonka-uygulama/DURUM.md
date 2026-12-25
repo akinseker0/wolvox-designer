@@ -1298,3 +1298,10 @@ PostgreSQL olmayan paylaşımlı hosting (gcPanel) için. Ana dal PostgreSQL ola
 - 300 KB altı fotoğrafa, küçülmeyen ya da tarayıcının açamadığı dosyaya (ör. HEIC) dokunulmaz, bugünkü gibi yüklenir. Sunucudaki tek dosya sınırı 8 MB (küçültmeden sonra); bir istekte toplam sınır 40 MB oldu (next.config).
 - PDF, Excel, Word, imza, logo, personel ve ürün resimleri, irsaliye fotoğrafı ve daha önce kaydedilmiş fotoğraflar değişmez.
 - "SMS gönder" toplu ve tüm müşteriler sekmeleri de aynı işaretli alıcı listesini kullanır (components/sms-recipients.tsx, lib/smsTargets.ts): herkes görünür, işaret kaldırılabilir, cep telefonu olmayan ve aynı numara nedeniyle ayrı yazılır, süzgeç değişince gönderim kapanır; sunucu (sendSms) yalnız o anki listedeki işaretli müşterilere gönderir.
+
+## 2026-12-25 · Projeye bağlı servis (müşteri isteği)
+- WorkOrder'a projectId ve projectMode (DAHIL / UCRETLI) eklendi (prisma/sql/0006). Servis aç'ta müşterinin devam eden projesi varsa "Proje" ve "Projede ücret" (Proje bedeline dahil / Ayrıca ücretli) seçilir; proje yoksa bu alanlar görünmez. Düzenle'de proje değiştirilmez.
+- Malzeme: servise eklenen ürün önce projenin deposunda bekleyen maldan düşer, yetmeyen kısım her zamanki depodan (seri / lot izlenen ürün her zamanki depodan). Kalem kaldırılınca aynı depolara döner.
+- Gider: bağlı servisin kullanılan malzemesi (alış maliyetiyle) ve personel hakedişi projenin gideri (lib/projectCosts.ts projectServices). Gelir: yalnız "Ayrıca ücretli" serviste servis bedeli projenin geliri, serviste alınan para projenin tahsilatı. "Proje bedeline dahil" serviste kalemler 0 TL yazılır (lib/ledger.ts recalcWorkOrder): müşterinin carisine borç ve "faturası kesilmeyenler"e kayıt düşmez.
+- Proje sayfası, proje listesi, proje raporu ve müşteri kartındaki proje toplamları bağlı servisleri içerir; proje sayfasının Bağlı belgeler listesinde her servis bir satır (bağlantılı). İptal edilen servis sayılmaz; yeniden açılan serviste gelir ve hakediş düşer.
+- Kâr / Zarar sayfası projeye bağlı servisleri saymaz (projesinin kârında sayılır, çift sayılmasın); kaç servisin dışarıda kaldığı bir satırla yazılır.

@@ -48,7 +48,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
     include: {
       customer: { include: { partner: true, notes: { orderBy: { createdAt: "desc" }, include: { author: true } } } },
       address: true, customerDevice: true, service: true, maintenanceContract: { select: { id: true, contractNo: true, title: true, amount: true } }, technician: true, seller: true, createdBy: true, partner: true,
-      receivedBy: { select: { name: true } }, deliveredBy: { select: { name: true } },
+      receivedBy: { select: { name: true } }, deliveredBy: { select: { name: true } }, project: { select: { id: true, code: true, name: true } },
       items: { orderBy: { id: "asc" } }, photos: { orderBy: { createdAt: "asc" } },
       payments: { orderBy: { createdAt: "asc" }, include: { createdBy: true } },
       earnings: { include: { user: true, lines: true }, orderBy: { createdAt: "asc" } },
@@ -217,6 +217,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
             <div>Adres</div><div>{addressLine(addr as never)}{addr && "addressNote" in addr && addr.addressNote ? <div className="small muted">{String(addr.addressNote)}</div> : null}</div>
             {target ? <><div>Yeni montaj adresi</div><div><Badge kind="CANCELLED">Nakil</Badge> {addressLine(target)} · <a target="_blank" rel="noreferrer" href={target.lat && target.lng ? `https://www.google.com/maps/dir/?api=1&destination=${target.lat},${target.lng}` : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addressLine(target))}`}>Yeni adrese yol tarifi</a></div></> : null}
             <div>Servis</div><div>{REQUEST_TYPE[wo.requestType] ?? wo.requestType} · {wo.description ?? "açıklama yok"}{wo.faultText ? <div className="small muted">Arıza: {wo.faultText}</div> : null}</div>
+            {wo.project ? <><div>Proje</div><div>{can(u, "projects.manage", "projects.delete") ? <Link href={`/projeler/${wo.project.id}`}>{wo.project.code ? `${wo.project.code} · ` : ""}{wo.project.name}</Link> : wo.project.name} · {wo.projectMode === "UCRETLI" ? "ayrıca ücretli" : "proje bedeline dahil"}</div></> : null}
             {wo.status === "POSTPONED" ? <><div>Durum</div><div><Badge kind="POSTPONED">Ertelendi</Badge>{wo.statusNote ? ` ${wo.statusNote}` : ""}</div></> : null}
             {wo.status === "CANCELLED" ? <><div>Durum</div><div><Badge kind="CANCELLED">İptal</Badge>{wo.cancelReason ? ` ${wo.cancelReason}` : ""}</div></> : null}
             <div>Planlanan</div><div>{d(wo.scheduledAt)}{wo.appointmentAt ? ` · saat ${hm(wo.appointmentAt)}${wo.appointmentEnd ? `–${hm(wo.appointmentEnd)}` : ""}` : ""}</div>

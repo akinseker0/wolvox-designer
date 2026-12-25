@@ -693,6 +693,10 @@ model WorkOrder {
   externalInvoiceNo     String? @db.MediumText
   rental                RentalContract?      @relation(fields: [rentalId], references: [id])
   saleId                String? @db.MediumText // mağaza satışından açılan montaj işi
+  /// [MÜŞTERİ 2026-12-25] projeye bağlı servis: malzeme ve hakediş projenin gideri; DAHIL = proje bedeline dahil (müşteriye ayrıca borç yazılmaz), UCRETLI = ayrıca ücretli (bedeli projenin geliri)
+  projectId             String?
+  project               Project?              @relation(fields: [projectId], references: [id])
+  projectMode           String?               @db.VarChar(10)
   rentalId              String? // kiralama sözleşmesinden açılan bakım işi
   reminderId            String? @db.MediumText // periyodik bakımdan dönüşen iş
   doneAt                DateTime? // teknisyen "İşi bitir"
@@ -750,6 +754,7 @@ model WorkOrder {
   @@index([appointmentAt])
   @@index([receivedAt])
   rating                ServiceRating?
+  @@index([projectId])
 }
 
 /// [WOLVOX] SERVIS_DISSRV: işin dış servise (tedarikçi) gönderilmesi. Bir işte birden fazla gidiş olabilir.
@@ -1707,6 +1712,7 @@ model Project {
   progressBills     ProjectProgressBill[]
   quotes            Quote[]
   productions       Production[]
+  workOrders        WorkOrder[] // [MÜŞTERİ 2026-12-25] projeye bağlı servisler
   purchaseOrders    PurchaseOrder[]
   ledgerAllocations LedgerAllocation[]
   /// [MÜŞTERİ proje deposu] projenin deposu ve fiyat önerisi için hedef kâr oranı (%)

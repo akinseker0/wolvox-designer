@@ -33,6 +33,7 @@ export default async function Kar({ searchParams }: { searchParams: Promise<{ ba
           <button>Göster</button>
         </form>
       </Card>
+      {p.projectWoCount ? <p className="small muted">Projeye bağlı {p.projectWoCount} servis burada değil, projesinin kârında sayılır (<Link href="/projeler">Projeler</Link>).</p> : null}
       {p.missingCost ? <div className="warnbox">Alış fiyatı girilmemiş ürün var ({p.missingCost} satır); bu satırların maliyeti 0 sayıldı.</div> : null}
       <div className="grid g3" style={{ marginBottom: 14 }}>
         <Stat color="blue" label={`Ciro · ${p.woCount} servis, ${p.saleCount} satış`} value={tl(p.revenue)} />
