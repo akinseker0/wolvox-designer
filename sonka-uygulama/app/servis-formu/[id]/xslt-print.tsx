@@ -21,7 +21,7 @@ export function XsltPrint({ src, auto, hazirHref }: { src: string; auto: boolean
         src={src}
         sandbox="allow-scripts allow-modals"
         onLoad={() => { if (auto && !printed.current) { printed.current = true; setTimeout(print, 400); } }}
-        title="Servis formu"
+        title="Servis fişi"
         style={{ display: "block", width: "100%", maxWidth: 900, height: "calc(100vh - 90px)", minHeight: 700, margin: "0 auto", border: "1px solid #ddd", background: "#fff" }}
       />
     </div>

@@ -129,10 +129,10 @@ export const GUIDE: GuideTopic[] = [
         "Acil servis işleri Teknik Servis > Acil servis işleri sekmesinde toplanır; ana sayfadaki \"Acil servis işleri\" kutusu da tarihine bakmadan tüm acil servisleri gösterir. Açık bir servis listede, ana sayfadaki servis listelerinde ya da servis sayfasında \"Acil yap\" ile acil yapılır, \"Acil değil\" ile geri alınır.",
         "Cihaz seçilince garantisi devam ediyorsa yanında 'garantili' yazar. Müşteri kartından ya da cihaz kartından 'Arıza kaydı aç' / 'Bakım servisi aç' ile cihaz ve tür dolu gelir.",
         "Teknik Servis > Geciken: planlanan günü ya da randevusu geçmiş, açık servisler.",
-        "İşi bitirirken 'Tespit' kutusuna arızanın teşhisi yazılır, servis formunda çıkar.",
+        "İşi bitirirken 'Tespit' kutusuna arızanın teşhisi yazılır, servis fişinde çıkar.",
       ] },
-      { id: "imza", title: "Servis formu", text: [
-        "'Servis formunu paylaş' kutusundan PDF indirilir ya da müşteriye WhatsApp ile 30 gün geçerli bir bağlantı gönderilir. Gönderimler kutunun altında listelenir.",
+      { id: "imza", title: "Servis fişi", text: [
+        "Biten serviste 'Servis fişi' kutusundan fiş açılır, PDF indirilir, müşteriye WhatsApp ile 30 gün geçerli bağlantı gönderilir. 'Fişi faturalandır' fişi faturaya aktarır (taslak varsa onu açar); fatura kesilince fatura no orada görünür. Başka programda kesilen faturanın no'su Düzenle'den yazılır.",
         "Kalemler türüne göre (parça, işçilik, ulaşım, diğer) ara toplamla gösterilir. Hizmetin türü Stok > Hizmetler'de seçilir; hazır 'İşçilik' ve 'Ulaşım' hizmetleri vardır.",
         ...(FEATURES.cihazGaranti ? ["Garantili: kalemin yanındaki düğmeyle kalem garanti kapsamına alınır, müşteriye 0 TL yazılır, liste fiyatı saklanır; maliyeti Kâr / Zarar'da gider olarak düşülür."] : []),
         "Servis başına en çok fotoğraf sayısı (önce / sonra) Ayarlar > Genel'den değiştirilir.",
@@ -151,7 +151,7 @@ export const GUIDE: GuideTopic[] = [
         "Nakit kasaya, kart ve havale seçilen banka hesabına yazılır. Borcu olan serviste ödeme sözü tarihi girilebilir; " + (FEATURES.sanalPos ? "online tahsilat açıksa ödeme linki gönderilebilir." : "banka dekontları elle girilir."),
       ] },
       ...(FEATURES.atolye ? [{ id: "atolye", title: "Atölye servisi ve dış servis", text: [
-        "Cihaz servise getirildiyse servisin Atölye servisi bölümünden geliş tarihi, getiren kişi, müşterinin bildirdiği arıza, ek parçalar ve garanti kaydedilir; servis formunda da görünür.",
+        "Cihaz servise getirildiyse servisin Atölye servisi bölümünden geliş tarihi, getiren kişi, müşterinin bildirdiği arıza, ek parçalar ve garanti kaydedilir; servis fişinde da görünür.",
         "Dış servise gönder ile cihaz başka bir firmaya (tedarikçi cari) gönderilir. Dönüşte ücreti ve müşteriye yansıtılacak tutar girilir: ücret firmanın carisine alacak yazılır, yansıtılacak tutar servise \"Dış servis\" kalemi olarak eklenir.",
         "Cihaz dış servisten dönmeden müşteriye teslim edilemez. Teslim tarihi ve teslim alan kişi kaydedilir; gerekirse teslim geri alınır.",
         "Teknik Servis > Atölye / dış servis sayfası serviste bekleyen, dış serviste olan ve teslim edilen cihazları gösterir. Dış servis kaydı olan servis silinemez.",
@@ -467,7 +467,7 @@ export const GUIDE: GuideTopic[] = [
         "Resmi e-Fatura / e-Arşiv belgesini alıcı entegratörün şablonuyla görür. Aynı tasarımı resmi faturada kullanmak için XSLT dosyasını indirip entegratör portalına yükleyin ya da \"Kesilen faturaya bu tasarımı göm\" kutusunu işaretleyin. Bu yol entegratörle denenmedi; ilk faturayı test ortamında kesin.",
         "Sayfanın üstündeki sekmelerle Fatura, e-Arşiv, e-İrsaliye ve Servis fişi ayrı ayrı tasarlanır; her birinin kendi XSLT tasarımları ve \"... kullan\" seçimi vardır. e-Arşivde tasarım seçilmezse faturada kullanılan tasarım geçerlidir.",
         "Kod ekranında \"Logo ekle\" seçilen resmi koda gömer; \"Firma logosunu ekle\" Ayarlar > Genel'deki logoyu kullanır, logo değişince tasarımlar da güncellenir. Dış adresten resim ya da stil yüklenemez.",
-        "Servis fişinde XSLT tasarımı kullanılıyorsa servisteki \"Servis formu\", \"PDF indir\" ve WhatsApp ile paylaşılan bağlantı formu o tasarımla verir (tasarım sunucuda çizilir, kodu tarayıcıya gitmez). Sunucuda PDF üretilemezse aynı tasarımla yazdırma sayfası açılır; orada \"Yazdır / PDF kaydet\" ile yazdırma penceresinden \"PDF olarak kaydet\" seçilir. \"Hazır görünümle aç\" ve \"Hazır şablonla PDF indir\" hazır şablonu verir.",
+        "Servis fişinde XSLT tasarımı kullanılıyorsa servisteki \"Fişi aç\", \"PDF indir\" ve WhatsApp ile paylaşılan bağlantı formu o tasarımla verir (tasarım sunucuda çizilir, kodu tarayıcıya gitmez). Sunucuda PDF üretilemezse aynı tasarımla yazdırma sayfası açılır; orada \"Yazdır / PDF kaydet\" ile yazdırma penceresinden \"PDF olarak kaydet\" seçilir. \"Hazır görünümle aç\" ve \"Hazır şablonla PDF indir\" hazır şablonu verir.",
       ] },
     ],
   },

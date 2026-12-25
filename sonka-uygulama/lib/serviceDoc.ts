@@ -144,7 +144,7 @@ export function buildServiceXslt(): string {
 <!-- Sonka servis fişi: hazır şablon. Veri: ServisFisi XML'i (alanlar tasarım ekranında listelenir). -->
 <xsl:template match="/"><xsl:apply-templates select="ServisFisi"/></xsl:template>
 <xsl:template match="ServisFisi">
-<html lang="tr"><head><meta charset="UTF-8"/><title>Servis formu <xsl:value-of select="FisNo"/></title>
+<html lang="tr"><head><meta charset="UTF-8"/><title>Servis fişi <xsl:value-of select="FisNo"/></title>
 <style>body{margin:0;background:#fff;color:#000;font-family:Arial,Helvetica,sans-serif}.sf{max-width:800px;margin:20px auto;padding:24px;font-size:13px}
 header{display:flex;justify-content:space-between;border-bottom:2px solid #000;padding-bottom:8px;margin-bottom:12px}.co{display:flex;gap:12px;align-items:flex-start}
 h1{margin:0;font-size:20px}h2{margin:0}h3{font-size:14px;margin:14px 0 6px}.banner{border:2px solid #b00;color:#b00;font-weight:700;text-align:center;padding:4px;margin-bottom:10px}
@@ -158,7 +158,7 @@ table{width:100%;border-collapse:collapse;margin-bottom:12px}th,td{border:1px so
  <div class="co"><xsl:if test="string(Firma/Logo)"><img src="{Firma/Logo}" alt="" style="max-height:60px;max-width:140px"/></xsl:if>
   <div><h1><xsl:value-of select="Firma/Unvan"/></h1><div><xsl:value-of select="Firma/Adres"/></div>
   <div><xsl:for-each select="Firma/Telefon"><xsl:if test="position() &gt; 1"> · </xsl:if><xsl:value-of select="."/></xsl:for-each></div></div></div>
- <div style="text-align:right"><h2>SERVİS FORMU</h2><div>Form No: <b><xsl:value-of select="FisNo"/></b></div><div>Tarih: ${DT("Tarih")}</div></div>
+ <div style="text-align:right"><h2>SERVİS FİŞİ</h2><div>Fiş No: <b><xsl:value-of select="FisNo"/></b></div><div>Tarih: ${DT("Tarih")}</div></div>
 </header>
 <table class="info"><tbody>
  <tr><th>Müşteri</th><td><xsl:value-of select="Musteri/Unvan"/></td><th>Telefon</th><td><xsl:value-of select="Musteri/Telefon"/></td></tr>

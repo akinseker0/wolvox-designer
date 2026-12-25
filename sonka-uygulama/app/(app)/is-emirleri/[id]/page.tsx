@@ -10,7 +10,7 @@ import { d, dt, hhmm, isoDate, n, qty, showPhone, tl } from "@/lib/format";
 import { getSetting } from "@/lib/settings";
 import { FEATURES } from "@/lib/features";
 import { canSee, isOwnOpen, OPEN, technicians, sellers } from "@/lib/wo";
-import { PageHead, Card, Table, WoBadge, Empty, Badge, PAY_METHOD, PHOTO_TYPE, INVOICE_FLAG } from "@/components/ui";
+import { PageHead, Card, Table, WoBadge, Empty, Badge, PAY_METHOD, PHOTO_TYPE } from "@/components/ui";
 import { Submit, BackToWoList, AddRowButton, CopyButton } from "@/components/client";
 import { isDone, ratingFor } from "@/lib/rating";
 import { RevokeDocLinks } from "@/components/revoke-links";
@@ -25,7 +25,7 @@ import { createPaymentLink } from "@/app/actions/pay";
 import { enabledProviders } from "@/lib/pay/core";
 import {
   addWorkOrderItem, assignCollector, assignWorkOrder, collectReceivable, completeWorkOrder, deleteWorkOrder, deleteWorkOrderPhoto, markPartnerCollected,
-  markWorkDone, removeWorkOrderFees, removeWorkOrderItem, reopenWorkOrder, setInvoiceRequired,
+  markWorkDone, removeWorkOrderFees, removeWorkOrderItem,
   setPaymentPromise, setWorkOrderStatus, updateWorkOrderFees, updateWorkOrderItem, uploadWorkOrderPhoto,
   setItemWarranty, logWorkOrderWhatsApp, setWorkOrderPriority } from "@/app/actions/workorders";
 import { COST_TYPE, REQUEST_TYPE, costTotals, isAcil, warrantyDays } from "@/lib/service-core";
@@ -75,7 +75,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
   const sub = costTotals(wo.items);
   const hm = (v: Date | null) => (v ? v.toLocaleTimeString("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit" }) : "");
   const shareLink = `${base}/belge/${await docShareToken("servis", wo.id, 30)}`;
-  const shareText = `Merhaba ${wo.customer.name}, ${company} servis formunuz (servis no ${wo.orderNo}): ${shareLink}`;
+  const shareText = `Merhaba ${wo.customer.name}, ${company} servis fişiniz (fiş no ${wo.orderNo}): ${shareLink}`;
   // [MÜŞTERİ 2026-12-25] servis bitince müşteri değerlendirmesi: bağlantı WhatsApp ile gönderilir, sonuç burada görünür
   const rating = isDone(wo.status) ? await ratingFor(wo.id) : null;
   const ratingLink = rating ? `${base}/degerlendirme/${rating.token}` : "";
@@ -179,19 +179,26 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
             ))}
           </div>
   );
-  const invoiceCard = (
-  <Card title="Fatura" right={<Badge kind={wo.invoiceStatus === "ISSUED" ? "COMPLETED" : wo.invoiceStatus === "NONE" ? undefined : "POSTPONED"}>{wo.invoiceStatus === "NONE" ? "Faturalanmayacak" : INVOICE_FLAG[wo.invoiceStatus]}{wo.externalInvoiceNo ? ` · ${wo.externalInvoiceNo}` : ""}</Badge>}>
-    {einv ? (
-      <p className="small">Kesilmiş e-Fatura: <Link href={`/fatura/${einv.id}`}>{einv.invoiceNo ?? "fatura"}</Link>. Fatura durumunu değiştirmek için önce faturayı iptal edin.</p>
-    ) : can(u, "invoice.mark", "invoice.manual", "invoice.issue") ? (
-      <div className="inline">
-        {wo.invoiceStatus !== "NONE" ? <form action={setInvoiceRequired}><input type="hidden" name="id" value={wo.id} /><input type="hidden" name="flag" value="NONE" /><Submit className="sm">Bu servis faturalanmayacak</Submit></form> : null}
-        {can(u, "invoice.manual", "invoice.issue") ? (
-          <form action={setInvoiceRequired} className="inline"><input type="hidden" name="id" value={wo.id} /><input type="hidden" name="flag" value="ISSUED" /><input name="externalInvoiceNo" placeholder="Harici fatura no" defaultValue={wo.externalInvoiceNo ?? ""} /><Submit className="sm">Faturalandı</Submit></form>
-        ) : null}
-        {!closed && can(u, "invoice.issue") && wo.invoiceStatus !== "ISSUED" ? <Link className="btn sm" href={`/fatura/yeni?is=${wo.id}`}>e-Fatura kes</Link> : null}
-      </div>
-    ) : null}
+  // [MÜŞTERİ 2026-12-25] Wolvox gibi: biten servisin kendisi servis fişidir; fiş buradan açılır, paylaşılır ve "Fişi faturalandır" ile faturaya aktarılır
+  const seeMoney = canPrice || seeFees || can(u, "invoice.draft", "invoice.issue", "invoice.view", "finance.receivables");
+  const fisCard = (
+  <Card title="Servis fişi" id="servis-fisi">
+    <div className="kv">
+      <div>Fiş no</div><div><b>{wo.orderNo}</b></div>
+      {seeMoney ? <><div>Tutar</div><div><b>{tl(total)}</b></div></> : null}
+      {einv ? <><div>Fatura</div><div><Link href={`/fatura/${einv.id}`}>{einv.invoiceNo ?? "Fatura"}</Link></div></>
+        : wo.invoiceStatus === "ISSUED" ? <><div>Fatura</div><div>{wo.externalInvoiceNo ? `${wo.externalInvoiceNo} (başka yerde kesildi)` : "Faturalandı"}</div></> : null}
+    </div>
+    <div className="actions" style={{ marginTop: 10 }}>
+      {canInvDraft ? <Link className="btn primary" href={invHref}>Fişi faturalandır</Link> : null}
+      <a className="btn" href={xsltForm ? `/servis-pdf/${wo.id}/indir?goster=1` : `/servis-formu/${wo.id}`} target="_blank" rel="noreferrer">Fişi aç</a>
+      <a className="btn" href={`/servis-pdf/${wo.id}/indir`}>PDF indir</a>
+      {xsltForm ? <a className="btn" href={`/servis-pdf/${wo.id}/indir?hazir=1`}>Hazır şablonla PDF</a> : null}
+    </div>
+    <div style={{ marginTop: 10 }}><DocWhatsApp phone={wo.customer.phone} text={shareText} log={logWorkOrderWhatsApp.bind(null, wo.id)} /></div>
+    <p className="small muted">WhatsApp bağlantısı 30 gün geçerlidir, giriş istemez.</p>
+    <RevokeDocLinks kind="servis" id={wo.id} />
+    {sendLogs.length ? <div className="small" style={{ marginTop: 6 }}>{sendLogs.map((l) => <div key={l.id}>{dt(l.createdAt)} · {l.channel === "WHATSAPP" ? "WhatsApp" : "E-posta"} · {l.to ?? "—"} · {SEND_STATUS[l.status] ?? l.status}</div>)}</div> : null}
   </Card>
   );
 
@@ -199,7 +206,6 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
     <>
       <PageHead title={<>{isAcil(wo.priority) ? <><Badge kind="CANCELLED">Acil</Badge> </> : null}{wo.service.name} <span className="muted">#{wo.orderNo}</span></>} sub={<WoBadge status={wo.status} />}>
         <BackToWoList>Servisler</BackToWoList>
-        {canInvDraft ? <Link className="btn primary" href={invHref}>{invDraft ? "Fatura taslağını aç" : "Fatura kes"}</Link> : null}
         {can(u, "workorders.edit") && open ? <form action={setWorkOrderPriority}><input type="hidden" name="id" value={wo.id} /><input type="hidden" name="priority" value={isAcil(wo.priority) ? "NORMAL" : "ACIL"} /><Submit className={isAcil(wo.priority) ? undefined : "danger"}>{isAcil(wo.priority) ? "Acil değil" : "Acil yap"}</Submit></form> : null}
         {can(u, "workorders.edit") || (closed && can(u, "workorders.complete")) ? <Link className="btn" href={`/is-emirleri/${wo.id}/duzenle`}>Düzenle</Link> : null}
       </PageHead>
@@ -363,9 +369,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
         </Card>
       ) : null}
 
-      {closed ? (
-        invoiceCard
-      ) : null}
+      {closed ? fisCard : null}
 
       {/* [MÜŞTERİ 2026-12-25] biten serviste müşteri değerlendirmesi (kapalı bölümün dışında) */}
       {rating ? (
@@ -390,7 +394,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
 
       {/* ───── Diğer: ayrıntılar kapalı bölümde ───── */}
       <details className="card wo-more">
-        <summary><b>Diğer</b> <span className="small muted">{["servis detayları", !finishShown && wo.photos.length ? "fotoğraflar" : null, "servis formu", "notlar", !closed ? "fatura" : null].filter(Boolean).join(", ")}</span></summary>
+        <summary><b>Diğer</b> <span className="small muted">{["servis detayları", !finishShown && wo.photos.length ? "fotoğraflar" : null, "notlar"].filter(Boolean).join(", ")}</span></summary>
         <div style={{ marginTop: 12 }}>
           <Card title="Servis detayları" right={can(u, "audit.view") ? <Link className="small" href={`/ayarlar/islem-gecmisi?is=${wo.id}`}>İşlem geçmişi</Link> : null}>
             <div className="kv">
@@ -423,26 +427,6 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
 
         ) : null}
 
-        {/* ───── Servis formu paylaşımı (müşteri imzası 2026-12-25 kalktı; eski imzalar formda basılır) ───── */}
-          <Card title="Servis formunu paylaş">
-            <div className="actions" style={{ marginBottom: 8 }}>
-              <Link className="btn" href={`/servis-formu/${wo.id}`} target="_blank">Servis formu</Link>
-              {xsltForm ? (
-                // [2026-12-21] Servis fişinde XSLT tasarımı kullanılıyor: PDF o tasarımla (sunucuda tarayıcı yoksa yazdırma sayfası açılır)
-                <><a className="btn" href={`/servis-pdf/${wo.id}/indir`}>PDF indir (tasarımla)</a>
-                <a className="btn" href={`/servis-pdf/${wo.id}/indir?goster=1`} target="_blank" rel="noreferrer">PDF'i aç</a>
-                <a className="btn" href={`/servis-pdf/${wo.id}/indir?hazir=1`}>Hazır şablonla PDF indir</a></>
-              ) : <>
-                <a className="btn" href={`/servis-pdf/${wo.id}/indir`}>PDF indir</a>
-                <a className="btn" href={`/servis-pdf/${wo.id}/indir?goster=1`} target="_blank" rel="noreferrer">PDF'i aç</a>
-              </>}
-            </div>
-            {xsltForm ? <p className="small muted">WhatsApp ile paylaşılan bağlantı da servis formunu tasarımla verir.</p> : null}
-            <DocWhatsApp phone={wo.customer.phone} text={shareText} log={logWorkOrderWhatsApp.bind(null, wo.id)} />
-            <p className="small muted">Bağlantı 30 gün geçerlidir; giriş istemez, yalnız bu servis formunu gösterir.</p>
-            <RevokeDocLinks kind="servis" id={wo.id} />
-            {sendLogs.length ? <div className="small" style={{ marginTop: 6 }}>{sendLogs.map((l) => <div key={l.id}>{dt(l.createdAt)} · {l.channel === "WHATSAPP" ? "WhatsApp" : "E-posta"} · {l.to ?? "—"} · {SEND_STATUS[l.status] ?? l.status}</div>)}</div> : null}
-          </Card>
 
         {/* ───── Hakediş ───── */}
         {wo.status === "COMPLETED" && seeFees ? (
@@ -481,9 +465,6 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
           </Card>
         </div>
 
-        {!closed ? (
-          invoiceCard
-        ) : null}
 
 
         {can(u, "workorders.delete") && !closed ? (

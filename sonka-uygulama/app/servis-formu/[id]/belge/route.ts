@@ -20,6 +20,6 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     if (!r) return text("Servis fişinde XSLT tasarımı kullanılmıyor", 404);
     return renderedHtmlResponse(r.html, { "x-frame-options": "SAMEORIGIN" });
   } catch (e) {
-    return text(e instanceof XsltRenderError ? e.message : "Servis formu çizilemedi", 422);
+    return text(e instanceof XsltRenderError ? e.message : "Servis fişi çizilemedi", 422);
   }
 }

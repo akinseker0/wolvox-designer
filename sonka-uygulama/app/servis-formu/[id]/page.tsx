@@ -34,7 +34,7 @@ export default async function ServisFormu({ params, searchParams }: { params: Pr
       <div className="noprint" style={{ marginBottom: 12 }}><PrintButton /></div>
       <header>
         <div><h1>{co.name}</h1><div>{co.address}</div><div>{co.phones.join(" · ")}</div></div>
-        <div style={{ textAlign: "right" }}><h2>SERVİS FORMU</h2><div>Form No: <b>{wo.orderNo}</b></div><div>Tarih: {d(wo.doneAt ?? wo.scheduledAt ?? wo.createdAt)}</div></div>
+        <div style={{ textAlign: "right" }}><h2>SERVİS FİŞİ</h2><div>Fiş No: <b>{wo.orderNo}</b></div><div>Tarih: {d(wo.doneAt ?? wo.scheduledAt ?? wo.createdAt)}</div></div>
       </header>
       <table className="info"><tbody>
         <tr><th>Müşteri</th><td>{wo.customer.name}</td><th>Telefon</th><td>{showPhone(wo.customer.phone)}</td></tr>

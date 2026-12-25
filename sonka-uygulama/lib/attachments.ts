@@ -24,7 +24,7 @@ export const ATTACH: Record<string, AttachEntity> = {
   PriceList: { label: "Fiyat listesi", view: ["pricelists.manage", "catalog.manage"], edit: ["pricelists.manage", "catalog.manage"], folder: "fiyat-listesi", href: (id) => `/urunler/fiyat-listeleri/${id}`,
     kinds: [["LISTE", "Tedarikçi fiyat listesi"], ["DIGER", "Diğer"]] },
   WorkOrder: { label: "Servis", view: ["workorders.edit", "workorders.own"], edit: ["workorders.edit", "workorders.items"], folder: "is-emri-ek", href: (id) => `/is-emirleri/${id}`,
-    kinds: [["FORM", "Servis formu"], ["BELGE", "Belge"], ["DIGER", "Diğer"]] },
+    kinds: [["FORM", "Servis fişi"], ["BELGE", "Belge"], ["DIGER", "Diğer"]] },
 };
 
 export const isImage = (mime: string) => mime.startsWith("image/");

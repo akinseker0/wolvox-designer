@@ -7,7 +7,8 @@ import { technicians, sellers } from "@/lib/wo";
 import { PageHead, Card, F, Empty, WO_STATUS } from "@/components/ui";
 import { QuickDate, Submit } from "@/components/client";
 import { AddressFields, addressLine } from "@/components/address";
-import { changeWorkOrderCustomer, reopenWorkOrder, updateWorkOrder } from "@/app/actions/workorders";
+import { changeWorkOrderCustomer, reopenWorkOrder, setInvoiceRequired, updateWorkOrder } from "@/app/actions/workorders";
+import { issuedInvoiceFor } from "@/lib/invoice";
 import { inWarranty } from "@/lib/service-core";
 import { FEATURES } from "@/lib/features";
 import { AcilToggle, ServiceFields } from "../../fields";
@@ -24,6 +25,7 @@ export default async function IsEmriDuzenle({ params, searchParams }: { params: 
   });
   if (!wo) notFound();
   const closed = wo.status === "DONE" || wo.status === "COMPLETED";
+  const einv = closed && wo.invoiceStatus !== "NONE" ? await issuedInvoiceFor({ workOrderId: wo.id }) : null;
   const [services, techs, sel, contracts] = await Promise.all([db.service.findMany({ where: { active: true }, orderBy: { name: "asc" } }), technicians(), sellers([wo.sellerId]),
     db.maintenanceContract.findMany({ where: { customerId: wo.customerId, OR: [{ status: "AKTIF" }, { id: wo.maintenanceContractId ?? "" }] }, orderBy: { contractNo: "asc" }, select: { id: true, contractNo: true, title: true } })]);
   const c = wo.customer;
@@ -57,6 +59,16 @@ export default async function IsEmriDuzenle({ params, searchParams }: { params: 
           {can(u, "workorders.complete") && (wo.status === "DONE" || u.isSuper) ? (
             <form action={reopenWorkOrder} className="inline"><input type="hidden" name="id" value={wo.id} /><input name="reason" required placeholder="Örn. fiyat yanlış girilmiş" style={{ minWidth: 300 }} /><Submit className="danger" confirm="Servis yeniden açılsın mı?">Servisi yeniden aç</Submit></form>
           ) : <p className="small muted">{wo.status === "COMPLETED" ? "Kapanmış servisi yalnız süper admin yeniden açar." : "Yeniden açma yetkiniz yok."}</p>}
+        </Card>
+      ) : null}
+      {/* [MÜŞTERİ 2026-12-25] başka programda kesilen faturanın no'su (servis sayfasından buraya taşındı) */}
+      {closed && !einv && can(u, "invoice.manual", "invoice.issue") ? (
+        <Card title="Başka yerde kesilen fatura">
+          <form action={setInvoiceRequired} className="inline">
+            <input type="hidden" name="id" value={wo.id} /><input type="hidden" name="flag" value="ISSUED" />
+            <input name="externalInvoiceNo" placeholder="Fatura no" defaultValue={wo.externalInvoiceNo ?? ""} />
+            <Submit className="sm">Faturalandı olarak kaydet</Submit>
+          </form>
         </Card>
       ) : null}
       {canEdit ? <form action={updateWorkOrder} className="card">
