@@ -9,6 +9,7 @@ import { PageHead, Card, Stat, Table, Empty } from "@/components/ui";
 import { CalendarX, CalendarClock, CalendarCheck } from "lucide-react";
 import { AutoSubmitDate, Submit } from "@/components/client";
 import { SmsText } from "@/components/sms-text";
+import { MaintSmsPanel } from "@/components/maint-sms-panel";
 import { BASIC_VARS, D_MAINT_SMS } from "@/lib/pbx";
 import { CustomerPick } from "@/components/customer-pick";
 import { addReminder, changeReminderDate, sendMaintenanceSms } from "@/app/actions/maintenance";
@@ -107,7 +108,7 @@ export default async function PeriyodikBakim({ searchParams }: { searchParams: P
       </details>
 
       <Card title="Detaylı arama">
-        <form className="inline" action="/periyodik-bakim">
+        <form className="inline" action="/periyodik-bakim" id="maint-filter">
           <label className="f">Durum<select name="durum" defaultValue={sp.durum ?? ""}>{Object.entries(MAINT_DURUM).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
           <label className="f">Bakım tarihi başlangıç<input type="date" name="bas" defaultValue={sp.bas} /></label>
           <label className="f">bitiş<input type="date" name="bit" defaultValue={sp.bit} /></label>
@@ -119,17 +120,11 @@ export default async function PeriyodikBakim({ searchParams }: { searchParams: P
           <Link className="btn" href="/periyodik-bakim">Temizle</Link>
         </form>
         {sms?.tooMany ? <p className="small warn">Liste {MAINT_SMS_MAX} kaydı aşıyor; toplu SMS için süzgeci daraltın.</p> : can(u, "sms.send") && smsCount > 0 ? (
-          <details style={{ marginTop: 8 }}>
-            <summary>Listeye SMS ({smsCount})</summary>
-            <form action={sendMaintenanceSms} className="inline">
-              {Object.entries(keep).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
-              <div style={{ minWidth: 360, flex: 1 }}><SmsText name="text" rows={3} defaultValue={maintSms?.template ?? D_MAINT_SMS} vars={[...BASIC_VARS, "{bakimtarihi}"]} templates={smsTemplates} required /></div>
-              <input type="hidden" name="expected" value={smsCount} />
-              <label className="small"><input type="checkbox" name="confirm" /> {smsCount} kişiye gönderileceğini onaylıyorum</label>
-              <Submit>{smsCount} kişiye gönder</Submit>
-            </form>
-            <p className="small muted">Metin SMS → Otomatik SMS'teki periyodik bakım metninden gelir. {"{bakimtarihi}"} her müşterinin kendi bakım tarihiyle dolar. Aynı numaraya bir kez gider.</p>
-          </details>
+          <MaintSmsPanel filterFormId="maint-filter" action={sendMaintenanceSms} keep={keep}
+            targets={sms!.targets.map((r) => ({ id: r.id, name: r.customer.name, phone: showPhone(r.customer.phone), due: d(r.dueDate) }))}
+            skipped={sms!.skipped} scope={sms!.filtered ? null : "Süzgeç seçilmediği için liste, bakım zamanı geçmiş ve 1 ay içinde gelen açık hatırlatmaları kapsar."}>
+            <SmsText name="text" rows={3} defaultValue={maintSms?.template ?? D_MAINT_SMS} vars={[...BASIC_VARS, "{bakimtarihi}"]} templates={smsTemplates} required />
+          </MaintSmsPanel>
         ) : null}
       </Card>
 

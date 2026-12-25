@@ -379,7 +379,7 @@ export const GUIDE: GuideTopic[] = [
       ] },
       { id: "islem", title: "Bakımı sonuçlandırma", text: [
         "Müşteri kartındaki bakım kutusundan görüşme notu, \"Tekrar ara\" görevi, servise dönüştürme (servis Atanmamış listesine düşer) ya da kapatma yapılır.",
-        "Listeye SMS ile her numaraya bir mesaj gider.",
+        "Listeye SMS göndermeden önce alıcıları ad, telefon ve bakım tarihiyle gösterir; işareti kaldırılan kişiye gitmez. Kapatılan ya da servise dönüşen hatırlatmaya, cep telefonu olmayana ve aynı numaraya ikinci kez gitmez; bunlar nedeniyle ayrıca listelenir.",
       ] },
       { id: "sozlesme", title: "Bakım sözleşmeleri", text: [
         "Teknik Servis > Bakım sözleşmeleri > Yeni: müşteri, başlangıç ve bitiş, bakım periyodu (ay), sözleşme bedeli, hizmet, sorumlu ve personel, adres ve kapsadığı cihazlar girilir. Numara BS ile başlar.",

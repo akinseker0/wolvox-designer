@@ -1284,3 +1284,10 @@ PostgreSQL olmayan paylaşımlı hosting (gcPanel) için. Ana dal PostgreSQL ola
 - Atölye servisi kapatıldı (lib/features.ts atolye: false): servis sayfasındaki kabul / dış servis / teslim bölümü, Teknik Servis > Atölye / dış servis listesi, servis formundaki geliş / ek parçalar / teslim satırları, kılavuz bölümü. Kayıtlar silinmedi; dış servis gideri tedarikçi carisinde kalır (lib/cari-core.ts), dış servis kaydı olan servis yine silinemez.
 - İnternetsiz ekranda da İşe başladım ve konum kalktı, "Yol tarifi" adı "Haritada aç" oldu, İşi bitir formu aynı sade form (kullanılan kalemler telefondaki ürün / hizmet listesinden). Telefonda önceden tutulan başlama anı varsa bitirince gönderilir; eski sürümde sıraya girmiş bitirmedeki nakit sunucuda yine işlenir.
 - Veritabanında eski başlama saatleri ve konumlar duruyor; sunucu işlemleri (startWork, saveWorkOrderLocation, returnWorkOrderToCenter, saveDiagnosis) silinmedi, yalnız ekrandan kalktı.
+
+## 2026-12-25 · Periyodik servis "Listeye SMS" alıcıları açık (müşteri isteği)
+- Göndermeden önce alıcı listesi: ad, telefon, bakım tarihi; hepsi işaretli gelir, işareti kaldırılan gitmez. Düğme ve onay işaretli kişi sayısını gösterir.
+- Listeye alınmayanlar nedeniyle ayrı listelenir: cep telefonu yok, aynı numara listede var, bakım kapatılmış, servise dönüşmüş. Kapatılan ve servise dönüşen hatırlatmaya bu SMS hiç gitmez ("Tümü", "Kapatılan", "Servise dönüşen" süzgeçlerinde de).
+- Süzgeçte bir alan değiştirilip Ara'ya basılmadıysa SMS bölümü kapanır ("Süzgeç değişti. SMS listesi için önce Ara'ya basın").
+- Süzgeçsizken tek satır: liste bakım zamanı geçmiş ve 1 ay içinde gelen açık hatırlatmaları kapsar.
+- Sunucu (sendMaintenanceSms) yalnız işaretli kayıtlara gönderir; her biri o anki listede açık hatırlatma değilse "Liste değişti" der ve hiç göndermez.

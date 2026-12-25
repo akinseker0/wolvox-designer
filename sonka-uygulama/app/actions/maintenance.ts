@@ -138,10 +138,14 @@ export async function sendMaintenanceSms(fd: FormData) {
   const f: MaintFilter = Object.fromEntries((["durum", "bas", "bit", "ilce", "not", "plan", "q"] as const).map((k) => [k, optStr(fd, k) ?? undefined]));
   const { targets, tooMany } = await maintSmsTargets(f);
   if (tooMany) return fail(`Liste ${MAINT_SMS_MAX} kaydı aşıyor; süzgeci daraltın`);
-  const expected = Number(str(fd, "expected"));
-  if (expected !== targets.length) return fail(`Liste değişti: şimdi ${targets.length} kişi. Sayfayı yenileyip yeniden onaylayın`);
+  // [MÜŞTERİ 2026-12-25] Yalnız listede işaretli bırakılanlara gider; her biri hâlâ bu listede açık bir hatırlatma olmalı
+  const picked = [...new Set(fd.getAll("rid").map(String).filter(Boolean))];
+  if (!picked.length) return fail("Alıcı seçin");
+  const byId = new Map(targets.map((r) => [r.id, r]));
+  if (picked.some((id) => !byId.has(id))) return fail("Liste değişti: seçtiğiniz kişilerden biri artık listede yok. Sayfayı yenileyip yeniden seçin");
+  const chosen = picked.map((id) => byId.get(id)!);
   const render = await basicVars();
-  const items: (Outgoing & { rid: string })[] = targets.map((r) => ({ to: r.customer.phone!, text: render(text, r.customer.name, { bakimtarihi: d(r.dueDate) }), customerId: r.customer.id, rid: r.id }));
+  const items: (Outgoing & { rid: string })[] = chosen.map((r) => ({ to: r.customer.phone!, text: render(text, r.customer.name, { bakimtarihi: d(r.dueDate) }), customerId: r.customer.id, rid: r.id }));
   if (!items.length) return fail("Listede cep telefonu olan müşteri yok");
   const res = await deliverSms(items, { kind: "MAINTENANCE", sentById: me.id }, active);
   const okSet = new Set(res.okTo);
