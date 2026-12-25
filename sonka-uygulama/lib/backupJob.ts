@@ -11,6 +11,7 @@ import { offsiteLabel, offsitePrune, offsiteUpload, type OffsiteCfg } from "./of
 import { istNow } from "./sms/auto";
 import { audit } from "./audit";
 import { sendPush } from "./push";
+import { syncFileCopy } from "./fileCopy";
 
 export const K_SCHEDULE = "backup.schedule";
 export const K_OFFSITE = "backup.offsite";
@@ -20,7 +21,7 @@ export const K_DAY = "backup.lastDay";
 export const PRESERVE_ON_RESTORE = [K_SCHEDULE, K_OFFSITE, K_LAST, K_DAY, "db.panel", "db.ozel"];
 
 export type Schedule = { enabled: boolean; hour: number; keepDays: number; files: boolean; password: string };
-export type LastRun = { at: string; ok: boolean; file?: string; size?: number; rows?: number; files?: number; error?: string; offsite?: { ok: boolean; message: string } };
+export type LastRun = { at: string; ok: boolean; file?: string; size?: number; rows?: number; files?: number; error?: string; offsite?: { ok: boolean; message: string }; photos?: { ok: boolean; copied?: number; total?: number; error?: string } };
 
 export async function getSchedule(): Promise<Schedule> {
   const s = await getSetting<Partial<Schedule> | null>(K_SCHEDULE, null);
@@ -105,8 +106,11 @@ export async function runNightlyBackup(now = new Date(), by = "Sistem (gece yede
   try {
     const pw = await schedulePassword(s);
     if (pw.length < 8) throw new Error("Gece yedeği şifresi belirlenmemiş (Ayarlar → Yedekleme)");
-    const saved = await saveServerBackupFull("gece", pw, by, s.files);
-    r = { at: now.toISOString(), ok: true, file: saved.name, size: saved.size, rows: Object.values(saved.manifest.rows).reduce((a, b) => a + b, 0), files: saved.manifest.files.length };
+    // [2026-12-25] gece yedeği yalnız veritabanı; fotoğraf ve belgeler ayrı klasöre tek kopya, her gece yalnız yeniler
+    const saved = await saveServerBackupFull("gece", pw, by, false);
+    r = { at: now.toISOString(), ok: true, file: saved.name, size: saved.size, rows: Object.values(saved.manifest.rows).reduce((a, b) => a + b, 0), files: 0 };
+    try { const c = await syncFileCopy(); r.photos = { ok: true, copied: c.copied, total: c.total }; }
+    catch (e) { r.photos = { ok: false, error: (e as Error).message.slice(0, 200) }; }
     await pruneServerBackups(s.keepDays).catch(() => 0);
     const off = await getOffsite();
     if (off.type !== "none") {
@@ -124,9 +128,9 @@ export async function runNightlyBackup(now = new Date(), by = "Sistem (gece yede
   await setSetting(K_LAST, r);
   const label = r.ok ? `Gece yedeği alındı: ${r.file}${r.offsite ? ` · ${r.offsite.ok ? "dış kopya tamam" : `dış kopya alınamadı (${r.offsite.message})`}` : ""}` : `Gece yedeği alınamadı: ${r.error}`;
   await audit(null, "CREATE", "Backup", { label: label.slice(0, 500), isSystem: true }).catch(() => undefined);
-  if (!r.ok || r.offsite?.ok === false) {
+  if (!r.ok || r.offsite?.ok === false || r.photos?.ok === false) {
     const admins = await db.user.findMany({ where: { isActive: true, role: { code: "SUPERADMIN" } }, select: { id: true } }).catch(() => []);
-    for (const a of admins) await sendPush(a.id, { title: "Yedekleme sorunu", body: r.ok ? `Dış kopya alınamadı: ${r.offsite?.message}` : `Gece yedeği alınamadı: ${r.error}`, url: "/ayarlar/yedekleme", tag: "yedek-sorun" }).catch(() => 0);
+    for (const a of admins) await sendPush(a.id, { title: "Yedekleme sorunu", body: !r.ok ? `Gece yedeği alınamadı: ${r.error}` : r.photos?.ok === false ? `Fotoğraf kopyası alınamadı: ${r.photos.error}` : `Dış kopya alınamadı: ${r.offsite?.message}`, url: "/ayarlar/yedekleme", tag: "yedek-sorun" }).catch(() => 0);
   }
   return r;
 }
