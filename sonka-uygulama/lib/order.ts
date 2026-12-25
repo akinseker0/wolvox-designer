@@ -3,6 +3,7 @@
 // (fatura satırı kaynağı "SO:<siparişSatırıId>", invoiceShippedQty, stok faturadan düşer). Bir birim yalnız bir yoldan sevk edilir.
 // Sevk edilen = deliveredQty + invoiceShippedQty. Kalan = miktar − iptal − sevk edilen.
 // invoicedQty faturalanan toplamdır (doğrudan fatura + irsaliyeden kesilen fatura).
+import { FEATURES } from "./features";
 import "server-only";
 import { Prisma } from "@prisma/client";
 import { UserError } from "./action";
@@ -39,6 +40,8 @@ export async function refreshOrder(tx: Tx, orderId: string, userId?: string | nu
   if (!o) return;
   const status = orderStatusOf(o);
   if (status !== o.status) await tx.salesOrder.update({ where: { id: o.id }, data: { status } });
+  // [MÜŞTERİ 2026-12-25] Ayrılan stok kalktı: sipariş stok ayırmaz (eski kayıtlara dokunulmaz)
+  if (!FEATURES.rezervasyon) return;
   await tx.stockReservation.deleteMany({ where: { refType: "SalesOrder", refId: o.id, status: "ACTIVE" } });
   if (status === "IPTAL" || status === "TAMAMLANDI") return;
   const byProduct = new Map<string, number>();

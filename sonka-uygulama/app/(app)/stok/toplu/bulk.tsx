@@ -106,7 +106,7 @@ export function BulkImport({ warehouses, owners, mainId, keys }: { warehouses: O
       </div>
       {head.length ? <ColumnMap fields={FIELDS} head={head} sample={body[0] ?? []} map={map} onChange={setMap} /> : null}
       <div className="inline" style={{ marginTop: 8 }}>
-        <label className="f">Nasıl işlensin?<select name="mode" value={mode} onChange={(e) => setMode(e.target.value)}><option value="IN">Stok girişi (miktarı ekle)</option><option value="COUNT">Sayım (depodaki miktarı bu sayıya eşitle)</option><option value="OPENING">Açılış stoğu (önceki programdan, maliyetiyle)</option></select></label>
+        <label className="f">Nasıl işlensin?<select name="mode" value={mode} onChange={(e) => setMode(e.target.value)}><option value="IN">Stok girişi (miktarı ekle)</option><option value="OPENING">Açılış stoğu (önceki programdan, maliyetiyle)</option></select></label>
         {mode === "OPENING" ? <label className="f">Açılış tarihi<input type="date" name="openingDate" defaultValue="2026-12-31" required /></label> : null}
         <label className="f">Depo (dosyada yoksa)<select name="warehouseId" defaultValue={mainId}>{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select></label>
         {owners.length > 1 ? <label className="f">Stok sahibi (dosyada Sahibi sütunu yoksa)<select name="owner" defaultValue="FIRMA">{owners.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></label> : <input type="hidden" name="owner" value="FIRMA" />}
@@ -122,7 +122,7 @@ export function BulkImport({ warehouses, owners, mainId, keys }: { warehouses: O
             </table>
           </div>
           <input type="hidden" name="rows" value={JSON.stringify(rows)} />
-          <Submit className="primary">{mode === "COUNT" ? "Sayımı işle" : mode === "OPENING" ? "Açılış stoğunu kaydet" : "Stok girişini kaydet"} ({rows.length})</Submit>
+          <Submit className="primary">{mode === "OPENING" ? "Açılış stoğunu kaydet" : "Stok girişini kaydet"} ({rows.length})</Submit>
         </>
       ) : <p className="small muted">Zorunlu: Stok adı (ya da Stok kodu / Barkod) ve Miktar. İsteğe bağlı: Birim, Maliyet (alış fiyatı), Satış fiyatı, KDV oranı, Depo, Açıklama{owners.length > 1 ? <>, Sahibi</> : null}. Wolvox&apos;un stok listesinden &quot;Excel&apos;e aktar&quot; ile alınan dosya da yüklenir; sütunlar başlıklarından tanınır, tanınmayanı yukarıdan seçersiniz.</p>}
     </form>

@@ -30,7 +30,7 @@ export default async function Siparisler({ searchParams }: { searchParams: Promi
   const href = (g: string) => `/siparisler?${new URLSearchParams({ g, ...(term ? { q: term } : {}) })}`;
   return (
     <>
-      <PageHead title="Satış siparişleri" sub="Müşteri siparişi; ürünler stokta ayrılır, parça parça faturalanır ve üretime aktarılır.">
+      <PageHead title="Satış siparişleri" sub="Müşteri siparişi; parça parça sevk edilir, faturalanır ve üretime aktarılır.">
         <Link className="btn primary" href="/siparisler/yeni">Satış siparişi aç</Link>
       </PageHead>
       <div className="tabs">{Object.entries(VIEWS).map(([k, v]) => <Link key={k} href={href(k)} className={view === k ? "on" : ""}>{v}</Link>)}</div>

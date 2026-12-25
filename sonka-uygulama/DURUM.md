@@ -1329,3 +1329,16 @@ PostgreSQL olmayan paylaşımlı hosting (gcPanel) için. Ana dal PostgreSQL ola
 - Yetkisi olmayan: servis listelerinde Tutar / Fatura sütunu, ana sayfada "Alınacak" ve "Tahsilat bekleyenler", servis sayfasında fiyat, tutar ve "Müşteriden alınacak" kartı (kalemler ürün ve miktar), basılan servis fişi ve PDF'inde fiyat ve toplamlar (tasarımlı fiş yerine fiyatsız hazır fiş), internetsiz veride fiyat ve tutarlar, Ürün bul'da Satış fiyatı sütunu ve fiyat sıralaması.
 - Teknisyen olarak 61 sayfa ve internetsiz veri tarandı; yönetici ve satış kullanıcısı aynı tutarları görüyor.
 - Not: ofis bir servisin tahsilatını teknisyene verirse ("Parayı kim alacak"), teknisyen tutarı görmez; tahsilat yapacak kişiye bu yetki verilmeli.
+
+## 2026-12-25 · Sayım ve Ayrılan stok kalktı
+
+Müşteri: "sayım ve ayrılan stok olmasın".
+
+- `lib/features.ts`: `sayim: false`, `rezervasyon: false`; `/stok/sayim` ve `/stok/rezervasyon` açılmaz (ana sayfaya döner).
+- Sayım: sekme, sayfalar ve Toplu girişteki "Sayım" kipi kalktı. Açılış stoğu yükleme ve Stok durumundaki tek "Düzelt" kaldı (hareket adı "Düzeltme"). Eski sayım hareketleri Stok hareketleri, Depo hareketleri ve ürün kartında bağlantısız "Sayım …" yazısıyla görünür. Sayım işlemleri (aç, kaydet, işle, sil) sunucuda da kapalı.
+- Ayrılan stok: sekme, sayfa, ürün kartındaki "Stok ayır", Stok durumu ve Stok raporlarındaki Ayrılan / Kullanılabilir sütunları kalktı. Satış siparişi artık stok ayırmaz; eski ayırma kayıtları hiçbir hesaptan düşülmez (`reservedMap` boş döner). Projelerin ayırma bırakma / tüketme adımları da kapalı.
+- Veritabanında tablo silinmedi, kayıt silinmedi; eski yedekler aynen geri yüklenir.
+- Sipariş sayfası ve yeni sipariş yazıları "ayrılır" demiyor.
+- Ek: servis fişinin paylaşım bağlantısı yalnız ücretleri gören kullanıcıya üretilir.
+
+Test (bulut demo): güncellemeden önce ve sonra stok miktarları aynı; sipariş oluşturma stoğa dokunmadı ve ayırma yazmadı; irsaliye stoğu 2 → 0 düşürdü, iptali geri getirdi; sipariş iptali stoğu değiştirmedi; elle eklenen eski ayırma kaydı varken ürün kartında ayrılan / kullanılabilir yazmadı ve kayıt yerinde kaldı.

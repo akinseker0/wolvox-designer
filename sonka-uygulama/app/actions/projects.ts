@@ -1,4 +1,5 @@
 "use server";
+import { FEATURES } from "@/lib/features";
 import type { Prisma, PaymentMethod, ProjectItemType } from "@prisma/client";
 import { db } from "@/lib/db";
 import { assertQty } from "@/lib/units";
@@ -38,12 +39,14 @@ async function cardFields(fd: FormData, selfId?: string) {
 
 /** Proje kapanınca (tamamlandı / iptal) projeye ayrılan ve kullanılmayan stok serbest kalır. */
 async function releaseReservations(tx: Tx, projectId: string) {
+  if (!FEATURES.rezervasyon) return 0; // [MÜŞTERİ 2026-12-25] ayrılan stok kalktı; eski kayıtlara dokunulmaz
   const r = await tx.stockReservation.updateMany({ where: { refType: "Project", refId: projectId, status: "ACTIVE" }, data: { status: "RELEASED", closedAt: new Date() } });
   return r.count;
 }
 
 /** [MÜŞTERİ 11b.4] Projede ürün kullanılınca / satılınca projeye ayrılan stoktan düşer (aynı depo ya da depo seçilmeden ayrılan). */
 async function consumeReservation(tx: Tx, projectId: string, productId: string, warehouseId: string, qty: number) {
+  if (!FEATURES.rezervasyon) return;
   const rs = await tx.stockReservation.findMany({ where: { refType: "Project", refId: projectId, productId, status: "ACTIVE", OR: [{ warehouseId }, { warehouseId: null }] }, orderBy: [{ warehouseId: { sort: "desc", nulls: "last" } }, { createdAt: "asc" }] });
   let left = qty;
   for (const r of rs) {

@@ -26,7 +26,7 @@ export default async function YeniSiparis({ searchParams }: { searchParams: Prom
       paymentTerms: def.paymentTerms, deliveryTerms: def.deliveryTerms, warrantyTerms: "", showImages: false, date: today, deliveryDate: "", warehouseId: null, shipAddress: "" };
   return (
     <>
-      <PageHead title={src ? `Teklif #${src.quoteNo} → sipariş` : "Yeni satış siparişi"} sub="Kaydedince ürünler seçilen depoda müşteriye ayrılır. Sipariş, fatura ve üretime parça parça aktarılabilir.">
+      <PageHead title={src ? `Teklif #${src.quoteNo} → sipariş` : "Yeni satış siparişi"} sub="Sipariş, irsaliye, fatura ve üretime parça parça aktarılabilir. Stok sevk edilince düşer.">
         <Link className="btn" href="/siparisler">Satış siparişleri</Link>
       </PageHead>
       {err ? <div className="flash err">{err}</div> : null}

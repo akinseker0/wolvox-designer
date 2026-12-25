@@ -110,7 +110,6 @@ export default async function Urunler({ searchParams }: { searchParams: Promise<
                   {sel.minQty != null && (bal.get(sel.id) ?? 0) < n(sel.minQty) ? <b style={{ color: "var(--bad)" }}> · Kritik: minimum {qty(sel.minQty)}</b> : null}
                   {" · "}<Link href={`/stok/fiyat-gecmisi?u=${sel.id}`}>Fiyat geçmişi</Link>
                   {sel.trackMode ? <> · <Link href={`/stok/seri?urun=${sel.id}`}>Seri / lot</Link></> : null}
-                  {can(u, "stock.manage") ? <> · <Link href={`/stok/rezervasyon?urun=${sel.id}`}>Stok ayır</Link></> : null}
                 </div>
                 {/* [MÜŞTERİ 2026-12-22] Garantili ürün ve garanti süresi kartın üstünde, kendi Kaydet düğmesiyle */}
                 {can(u, "catalog.manage") ? (
@@ -180,7 +179,7 @@ export default async function Urunler({ searchParams }: { searchParams: Promise<
                 {moves.length === 0 ? <Empty>Hareket yok.</Empty> : (
                   <Table head={["Tarih", "İşlem", "Miktar", "Açıklama", "Depo", ...(FEATURES.partner ? ["Sahibi"] : []), "Yapan", ""]}
                     foot={<tr><td colSpan={FEATURES.partner ? 8 : 7} className="small">{FEATURES.partner ? `${refs!.company} malı giren` : "Giren"}: <b>{qty(firmaIn)}</b> · çıkan: <b>{qty(-firmaOut)}</b> · kalan (tüm depolar): <b>{qty(bal.get(sel.id) ?? 0)}</b></td></tr>}>
-                    {moves.map((m) => <tr key={m.id}><td>{dt(m.createdAt)}</td><td>{moveKindLabel(m)}</td><td className="r">{qty(m.quantity)}</td><td className="small">{(() => { const r = src(m); return r ? <Link href={r.href}>{r.label}</Link> : null; })()} {m.note}</td><td>{m.warehouse.name}</td>{FEATURES.partner ? <td>{refs!.ownerName(m.owner, m.ownerPartnerId)}</td> : null}<td>{m.user?.name ?? "—"}</td>
+                    {moves.map((m) => <tr key={m.id}><td>{dt(m.createdAt)}</td><td>{moveKindLabel(m)}</td><td className="r">{qty(m.quantity)}</td><td className="small">{(() => { const r = src(m); return r ? (r.href ? <Link href={r.href}>{r.label}</Link> : r.label) : null; })()} {m.note}</td><td>{m.warehouse.name}</td>{FEATURES.partner ? <td>{refs!.ownerName(m.owner, m.ownerPartnerId)}</td> : null}<td>{m.user?.name ?? "—"}</td>
                       <td>{delMove && m.manual && m.kind !== "LOAN" ? <form action={deleteMovement}><input type="hidden" name="id" value={m.id} /><Submit className="sm danger" confirm="Hareket silinsin mi? Miktar geri alınır.">Sil</Submit></form> : null}</td></tr>)}
                   </Table>
                 )}

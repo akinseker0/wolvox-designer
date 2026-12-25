@@ -5,7 +5,7 @@ import { WH_PURPOSE } from "./stockExtra";
 import { FEATURES } from "./features";
 
 export const WH_TYPE: Record<string, string> = { MERKEZ: "Merkez", SUBE: "Şube", ARAC: "Personel", PARTNER: "Partner", PROJE: "Proje" };
-export const MOVE_KIND: Record<string, string> = { IN: "Giriş", OUT: "Çıkış", TRANSFER: "Transfer", ADJUST: "Sayım düzeltme", LOAN: "Ödünç" };
+export const MOVE_KIND: Record<string, string> = { IN: "Giriş", OUT: "Çıkış", TRANSFER: "Transfer", ADJUST: "Düzeltme", LOAN: "Ödünç" };
 /** Hareket türü adı; fire / hurda çıkışı nedeniyle yazılır */
 export const moveKindLabel = (m: { kind: string; reason?: string | null }) => (m.reason === "FIRE" ? "Fire" : m.reason === "HURDA" ? "Hurda" : MOVE_KIND[m.kind] ?? m.kind);
 
@@ -54,7 +54,8 @@ export async function moveSources(rows: { id: string; refType: string | null; re
   for (const p of pItems) map.set(`ProjectItem:${p.id}`, { href: `/projeler/${p.project.id}`, label: `Proje: ${p.project.name}` });
   for (const v of invs) map.set(`Invoice:${v.id}`, v.docType ? { href: `/fatura/alis/${v.id}`, label: `Alış ${v.docNo ?? ""}` } : { href: `/fatura/${v.id}`, label: `Fatura ${v.invoiceNo ?? "taslak"}` });
   for (const p of prods) map.set(`Production:${p.id}`, { href: `/stok/uretim/${p.id}`, label: `Üretim ${p.docNo}` });
-  for (const c of counts) map.set(`StockCount:${c.id}`, { href: `/stok/sayim/${c.id}`, label: `Sayım ${c.no ?? ""}` });
+  // [MÜŞTERİ 2026-12-25] sayım sayfası kalktı: eski sayım hareketi bağlantısız görünür
+  for (const c of counts) map.set(`StockCount:${c.id}`, { href: FEATURES.sayim ? `/stok/sayim/${c.id}` : "", label: `Sayım ${c.no ?? ""}` });
   for (const p of projs) map.set(`ProjectTransfer:${p.id}`, { href: `/projeler/${p.id}`, label: `Proje: ${p.name}` });
   for (const w of wbs) map.set(`Waybill:${w.id}`, { href: `/irsaliye/${w.id}`, label: `İrsaliye ${w.docNo}` });
   return (m: { refType: string | null; refId: string | null }) => (m.refType && m.refId ? map.get(`${m.refType}:${m.refId}`) : undefined);
