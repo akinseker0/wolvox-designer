@@ -12,7 +12,8 @@ import { getSetting } from "@/lib/settings";
 import { FEATURES } from "@/lib/features";
 import { canSee, isOwnOpen, OPEN, technicians, sellers } from "@/lib/wo";
 import { PageHead, Card, Table, WoBadge, Empty, Badge, PAY_METHOD, PHOTO_TYPE, INVOICE_FLAG } from "@/components/ui";
-import { GpsFields, Submit, BackToWoList, SelectSearch, AddRowButton } from "@/components/client";
+import { GpsFields, Submit, BackToWoList, SelectSearch, AddRowButton, CopyButton } from "@/components/client";
+import { isDone, ratingFor } from "@/lib/rating";
 import { RevokeDocLinks } from "@/components/revoke-links";
 import { addressLine } from "@/components/address";
 import { MapView, type MapPoint } from "@/components/map";
@@ -79,6 +80,10 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
   const hm = (v: Date | null) => (v ? v.toLocaleTimeString("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit" }) : "");
   const shareLink = `${base}/belge/${await docShareToken("servis", wo.id, 30)}`;
   const shareText = `Merhaba ${wo.customer.name}, ${company} servis formunuz (servis no ${wo.orderNo}): ${shareLink}`;
+  // [MÜŞTERİ 2026-12-25] servis bitince müşteri değerlendirmesi: bağlantı WhatsApp ile gönderilir, sonuç burada görünür
+  const rating = isDone(wo.status) ? await ratingFor(wo.id) : null;
+  const ratingLink = rating ? `${base}/degerlendirme/${rating.token}` : "";
+  const ratingText = `Merhaba ${wo.customer.name}, ${company} olarak servisimizi değerlendirmeniz bizim için önemli. 1 dakikanızı ayırır mısınız? ${ratingLink}`;
   const addr = (wo.address ?? (wo.addressSnapshot as Addr | null)) as Addr | null;
   const open = OPEN.includes(wo.status);
   const closed = wo.status === "DONE" || wo.status === "COMPLETED";
@@ -356,6 +361,27 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
       {/* ───── Açık serviste kalemler üstte (personel parça ekler, tutar buradan çıkar) ───── */}
       {open ? (
         itemsCard
+      ) : null}
+
+      {/* [MÜŞTERİ 2026-12-25] biten serviste müşteri değerlendirmesi (kapalı bölümün dışında) */}
+      {rating ? (
+        <Card title="Müşteri değerlendirmesi">
+          {rating.stars != null ? (
+            <>
+              <div className="rating-show" aria-label={`${rating.stars} yıldız`}>{"★".repeat(rating.stars)}<span className="muted">{"★".repeat(5 - rating.stars)}</span> <b>{rating.stars} / 5</b></div>
+              {rating.comment ? <p style={{ whiteSpace: "pre-wrap" }}>{rating.comment}</p> : <p className="small muted">Yorum yazılmadı.</p>}
+              <p className="small muted">{dt(rating.ratedAt)}</p>
+            </>
+          ) : (
+            <>
+              <p className="small">Müşteri henüz değerlendirmedi. Bağlantı giriş istemez, yalnız firma adı, hizmet ve tarihi gösterir; bir kez değerlendirilir.</p>
+              <div className="actions">
+                {wo.customer.phone ? <a className="btn" target="_blank" rel="noreferrer" href={`https://wa.me/90${wo.customer.phone}?text=${encodeURIComponent(ratingText)}`}>WhatsApp ile gönder</a> : null}
+                <CopyButton text={ratingLink} label="Bağlantıyı kopyala" />
+              </div>
+            </>
+          )}
+        </Card>
       ) : null}
 
       {/* ───── Diğer: ayrıntılar kapalı bölümde ───── */}

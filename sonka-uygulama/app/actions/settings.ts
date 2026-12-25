@@ -42,13 +42,16 @@ export async function saveCompany(fd: FormData) {
   // Alt bilgi bağlantıları yalnız http(s) adresi olabilir (javascript: gibi adresler engellenir)
   const links = { footerSupportUrl: str(fd, "footerSupportUrl"), footerDeveloperUrl: str(fd, "footerDeveloperUrl") };
   if (Object.values(links).some((l) => l && !/^https?:\/\/[^\s<>"]+$/i.test(l))) return fail("Destek ve yazılımcı bağlantısı http:// veya https:// ile başlamalı");
+  // [MÜŞTERİ 2026-12-25] Google yorum bağlantısı (değerlendirme sayfasının son adımındaki düğme)
+  const googleReviewUrl = str(fd, "googleReviewUrl").trim();
+  if (googleReviewUrl && !/^https:\/\/[^\s<>"]+$/i.test(googleReviewUrl)) return fail("Google yorum bağlantısı https:// ile başlamalı");
   const next: Record<string, unknown> = {
     companyName: name, companyPhones: phones, companyEmails: emails,
     companyWebsite: str(fd, "companyWebsite"), companyTaxOffice: str(fd, "companyTaxOffice"), companyTaxNumber: str(fd, "companyTaxNumber"),
     companyMersisNo: mersis, companyTradeRegistryNo: ticSicil,
     quoteValidDays: Math.max(1, Math.round(num(fd, "quoteValidDays") || 15)), quoteTerms: str(fd, "quoteTerms"),
     quotePaymentTerms: str(fd, "quotePaymentTerms"), quoteDeliveryTerms: str(fd, "quoteDeliveryTerms"), quoteWarrantyTerms: str(fd, "quoteWarrantyTerms"),
-    ...links, footerDeveloperName: str(fd, "footerDeveloperName"),
+    ...links, footerDeveloperName: str(fd, "footerDeveloperName"), googleReviewUrl,
     woMaxPhotos: Math.min(20, Math.max(1, Math.round(num(fd, "woMaxPhotos") || 4))),
   };
   for (const [k, key] of Object.entries(CO_ADDR)) next[key] = (addr as Record<string, string | null>)[k] ?? "";

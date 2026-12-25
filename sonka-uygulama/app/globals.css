@@ -955,3 +955,13 @@ dialog.finder::backdrop { background: rgba(15, 23, 42, .45); }
 .bank-form:has(select[name=kind] option[value=KREDI_KARTI]:checked) .k-noncard { display: none; }
 .bank-form:has(select[name=kind] option:is([value=KMH], [value=KREDI], [value=KREDI_KARTI]):checked) .k-limit { display: block; }
 .bank-form:has(select[name=kind] option:is([value=VADELI], [value=KMH], [value=KREDI]):checked) .k-faiz { display: block; }
+
+/* [MÜŞTERİ 2026-12-25] servis değerlendirme sayfası: büyük yıldızlar (sağdan sola sıralı; seçilen ve öncekiler dolar) */
+.rating-stars { border: 0; padding: 0; margin: 0; display: flex; flex-direction: row-reverse; justify-content: flex-end; gap: 4px; flex-wrap: wrap; }
+.rating-stars legend { width: 100%; }
+.rating-stars input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.rating-stars label { font-size: 44px; line-height: 1; color: var(--line-2, #c8ced6); cursor: pointer; padding: 2px; user-select: none; }
+.rating-stars span:has(input:checked) label, .rating-stars span:has(input:checked) ~ span label, .rating-stars span:hover label, .rating-stars span:hover ~ span label { color: #f5a623; }
+.rating-stars input:focus-visible + label { outline: 2px solid var(--accent, #0061a4); border-radius: 6px; }
+.rating-page .rating-google { display: block; text-align: center; padding: 11px 0; font-size: 15px; }
+.rating-show { font-size: 22px; color: #f5a623; letter-spacing: 2px; margin-bottom: 6px; } .rating-show .muted { color: var(--line-2, #c8ced6); } .rating-show b { font-size: 14px; color: var(--text); letter-spacing: 0; margin-left: 6px; }

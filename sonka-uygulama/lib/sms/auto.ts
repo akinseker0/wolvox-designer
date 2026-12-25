@@ -8,6 +8,7 @@ import { activeSms, deliverSms, type Outgoing } from "@/lib/sms/deliver";
 import { basicVars } from "@/lib/sms/render";
 import { EVENT } from "@/lib/wo";
 import { jl } from "@/lib/jsonList";
+import { ratingFor, ratingUrlEnv } from "@/lib/rating";
 
 const TZ = "Europe/Istanbul";
 
@@ -83,6 +84,8 @@ export async function processAutoSms(): Promise<number> {
           odenen: tl(paid),
           kalan: tl(Math.max(0, n(wo.totalAmount) - paid)),
           tahsilat: data.amount != null ? tl(data.amount) : "",
+          // [MÜŞTERİ 2026-12-25] değerlendirme bağlantısı yalnız işlem tamamlandığında (APP_URL yoksa boş)
+          degerlendirme: ev.type === EVENT.DONE && rule.body.includes("{degerlendirme}") ? ratingUrlEnv((await ratingFor(wo.id)).token) : "",
         });
         const r = await deliverSms([{ to: to!, text, customerId: wo.customer.id, workOrderId: wo.id }], { kind: `AUTO:${EVENT_AUTO[ev.type]}` }, provider);
         sent += r.sent;
