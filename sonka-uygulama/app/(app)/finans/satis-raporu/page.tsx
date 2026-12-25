@@ -1,12 +1,10 @@
 import Link from "next/link";
-import { FIN_TAB_GROUPS } from "@/lib/menu";
 import { requirePerm, can } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { tl } from "@/lib/format";
-import { finTabs } from "@/lib/finance";
 import { SOURCE_LABEL } from "@/lib/salesReport";
 import { MAX_CODE } from "@/lib/customerGroups";
-import { PageHead, Card, SubTabs, Stat, Table, Empty } from "@/components/ui";
+import { PageHead, Card, Stat, Table, Empty } from "@/components/ui";
 import { buildReport, fmt, qsOf, readSp, TABS, type SP } from "./query";
 
 
@@ -34,7 +32,6 @@ export default async function SatisRaporu({ searchParams }: { searchParams: Prom
         {canExport ? <a className="btn" href={exp()}>Excel</a> : null}
         {canExport ? <a className="btn" href={exp("pdf")} target="_blank" rel="noreferrer">PDF</a> : null}
       </PageHead>
-      <SubTabs items={finTabs(u)} groups={FIN_TAB_GROUPS} active="/finans/satis-raporu" />
       <Card>
         <form className="inline" method="get">
           <input type="hidden" name="tab" value={tab} />

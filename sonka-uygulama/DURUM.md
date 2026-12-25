@@ -1371,3 +1371,20 @@ Kullanıcı: "çek defterini kaldır" (müşterinin 2b.4 isteğindeki defter kı
 - `FEATURES.cekDefteri: false`: `/finans/cek-senet/defterler` açılmaz, "Çek defterleri" sekmesi yok, yeni kendi çekimizde defter seçimi ve "defterden" ipucu yok. Kendi çekimizde banka hesabı seçilir, çek no elle yazılır (boşsa "çek numarasını yazın").
 - Defter kaydetme sunucuda da kapalı; gelen eski `chequeBookId` yok sayılır.
 - Tablo ve kayıtlar silinmedi: önceden defterden kesilen çekler numaralarıyla aynen duruyor. Demo verisinde kendi çekleri artık numarasıyla giriliyor.
+
+## 2026-12-25 · Raporlar sol menüde kendi bölümünde, yeni belge raporları
+
+Kullanıcı: "raporları soldaki menülere dağıt hangi kategoriye aitse" (tek "Raporlar" sayfası yapılmadı).
+
+- Her menüde raporlar en altta **"Raporlar"** başlığında (`lib/menu.ts`, grup adı `REPORTS_GROUP`). Kayıtlı "Menü düzeni" olan kurulumda da raporlar altta ve başlıklı kalır (`applyKids`).
+  - Teknik Servis: Servis fişi raporu (yeni)
+  - Satış: Satış raporları (Muhasebe'den taşındı), Teklif raporu, Sipariş raporu, İrsaliye raporu (yeni)
+  - Muhasebe: Fatura raporu (yeni), KDV raporu, Çek / senet raporu, Gelir / gider raporu, Kâr / Zarar, POS raporu
+  - Stok: Stok raporları · Personel: İş yükü raporu, Personel raporu · Projeler: Proje raporu (listedeki ikinci düğme kalktı)
+- Aynı rapor iki menüde yok. Adresler değişmedi. Satış raporları sayfasındaki Muhasebe sekmeleri kalktı.
+- **Belge raporları** tek düzende (`lib/docReports.ts`, `components/doc-report.tsx`): tarih aralığı + cari / belge no araması + rapora özel seçim, satıra basınca belge, süzülen satırların toplamı, aynı süzgeçle Excel (`…/disa-aktar`). Tutarlar TL; taslak / iptal soluk, toplama girmez.
+  - Servis fişi: bitiş tarihi, personel, faturalı / faturasız; ürün ve işçilik ayrı. Servis kalemlerinde KDV oranı tutulmadığı için KDV sütunu yok.
+  - Fatura: satış ve alış / masraf ayrı toplamlı, iade eksi; matrah ve KDV KDV raporuyla aynı satırlardan (denemede birebir aynı).
+  - İrsaliye: tür, faturalı / faturasız, fatura no ve tarihi (irsaliye satırından kesilen faturalar), tutar satır fiyatlarından KDV hariç.
+  - Teklif: durum başına toplam; revizyonu yapılmış eski teklifler sayılmaz. Sipariş: satış ve satın alma ayrı toplamlı.
+- Yetki: mevcut yetkiler; teknisyen (ücret yetkisi yok) hiçbirini göremez, Excel de inmez.
