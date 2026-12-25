@@ -205,11 +205,13 @@ export async function syncItemStock(tx: Tx, itemId: string, userId: string | nul
     }
   }
 
+  // proje değişince eski projenin deposuna dönen malzeme de giriş / çıkış sayılır (aktarma değil)
+  const projDepots = new Set((await tx.warehouse.findMany({ where: { projectId: { not: null }, id: { in: [...new Set([...current.keys()].map((k) => parse(k).warehouseId))] } }, select: { id: true } })).map((w) => w.id));
   for (const ks of new Set([...current.keys(), ...wanted.keys()])) {
     const delta = (wanted.get(ks) ?? 0) - (current.get(ks) ?? 0);
     if (Math.abs(delta) > 0.0001) {
       const k = parse(ks);
-      const isVan = k.warehouseId === van || (!!projWh && k.warehouseId === projWh);
+      const isVan = k.warehouseId === van || (!!projWh && k.warehouseId === projWh) || projDepots.has(k.warehouseId);
       await applyStock(tx, {
         productId, warehouseId: k.warehouseId, quantity: delta, kind: isVan || !van ? (delta < 0 ? "OUT" : "IN") : "TRANSFER",
         owner: k.owner, ownerPartnerId: k.ownerPartnerId,

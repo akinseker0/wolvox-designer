@@ -129,10 +129,9 @@ export const GUIDE: GuideTopic[] = [
         "Acil servis işleri Teknik Servis > Acil servis işleri sekmesinde toplanır; ana sayfadaki \"Acil servis işleri\" kutusu da tarihine bakmadan tüm acil servisleri gösterir. Açık bir servis listede, ana sayfadaki servis listelerinde ya da servis sayfasında \"Acil yap\" ile acil yapılır, \"Acil değil\" ile geri alınır.",
         "Cihaz seçilince garantisi devam ediyorsa yanında 'garantili' yazar. Müşteri kartından ya da cihaz kartından 'Arıza kaydı aç' / 'Bakım servisi aç' ile cihaz ve tür dolu gelir.",
         "Teknik Servis > Geciken: planlanan günü ya da randevusu geçmiş, açık servisler.",
-        "Servis ekranında 'İşe başla' başlama saatini yazar; servis bitince süre görünür. 'Tespit' kutusuna arızanın teşhisi yazılır, servis formunda çıkar.",
+        "İşi bitirirken 'Tespit' kutusuna arızanın teşhisi yazılır, servis formunda çıkar.",
       ] },
-      { id: "imza", title: "Müşteri imzası ve servis formu", text: [
-        "Servis ekranındaki 'Müşteri imzası' kutusunda müşteri parmağıyla ya da fareyle imzalar, adı yazılır. İmza servis formunda ve PDF'te çıkar; yanlışsa silinip yeniden alınabilir.",
+      { id: "imza", title: "Servis formu", text: [
         "'Servis formunu paylaş' kutusundan PDF indirilir ya da müşteriye WhatsApp ile 30 gün geçerli bir bağlantı gönderilir. Gönderimler kutunun altında listelenir.",
         "Kalemler türüne göre (parça, işçilik, ulaşım, diğer) ara toplamla gösterilir. Hizmetin türü Stok > Hizmetler'de seçilir; hazır 'İşçilik' ve 'Ulaşım' hizmetleri vardır.",
         ...(FEATURES.cihazGaranti ? ["Garantili: kalemin yanındaki düğmeyle kalem garanti kapsamına alınır, müşteriye 0 TL yazılır, liste fiyatı saklanır; maliyeti Kâr / Zarar'da gider olarak düşülür."] : []),

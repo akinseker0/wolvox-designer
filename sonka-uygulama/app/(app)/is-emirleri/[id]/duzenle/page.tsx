@@ -13,7 +13,9 @@ import { FEATURES } from "@/lib/features";
 import { AcilToggle, ServiceFields } from "../../fields";
 
 export default async function IsEmriDuzenle({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ musteri?: string }> }) {
-  const u = await requirePerm("workorders.edit");
+  // [MÜŞTERİ 2026-12-25] "Düzeltme" yalnız burada: tamamlama yetkisi olan (düzenleme yetkisi olmasa da) kapanmış servisi buradan geri açar
+  const u = await requirePerm("workorders.edit", "workorders.complete");
+  const canEdit = can(u, "workorders.edit");
   const { id } = await params;
   const mq = (await searchParams).musteri?.trim() ?? "";
   const wo = await db.workOrder.findUnique({
@@ -25,6 +27,12 @@ export default async function IsEmriDuzenle({ params, searchParams }: { params: 
   const [services, techs, sel, contracts] = await Promise.all([db.service.findMany({ where: { active: true }, orderBy: { name: "asc" } }), technicians(), sellers([wo.sellerId]),
     db.maintenanceContract.findMany({ where: { customerId: wo.customerId, OR: [{ status: "AKTIF" }, { id: wo.maintenanceContractId ?? "" }] }, orderBy: { contractNo: "asc" }, select: { id: true, contractNo: true, title: true } })]);
   const c = wo.customer;
+  // [MÜŞTERİ 2026-12-25] proje Düzenle'de de değişir; seçenekler Servis aç'taki gibi müşterinin devam eden projeleri (+ şu anki)
+  const projects = await db.project.findMany({ where: { customerId: c.id, OR: [{ status: "DEVAM" }, { id: wo.projectId ?? "" }] }, orderBy: { startDate: "desc" }, select: { id: true, code: true, name: true } });
+  const projLocked = wo.status === "CANCELLED" ? "İptal edilmiş serviste proje değişmez."
+    : wo.status === "COMPLETED" ? "Tamamlanmış serviste proje değişmez; önce servisi yeniden açın."
+    : wo.invoiceStatus === "SENT" || wo.invoiceStatus === "ISSUED" ? "Faturası kesilmiş serviste proje değişmez."
+    : wo.payments.some((p) => p.method !== "OPEN" && !p.reversedAt) ? "Tahsilatı olan serviste proje değişmez; önce tahsilatı geri alın." : "";
   const open = ["CENTER", "ASSIGNED", "POSTPONED"].includes(wo.status);
   const movable = open && !wo.saleId && !wo.rentalId && !wo.reminderId && wo.payments.length === 0;
   const digits = mq.replace(/\D/g, "");
@@ -44,20 +52,14 @@ export default async function IsEmriDuzenle({ params, searchParams }: { params: 
     <>
       <PageHead title={`#${wo.orderNo} düzenle`} sub={`Durum: ${WO_STATUS[wo.status]}`}><Link className="btn" href={`/is-emirleri/${wo.id}`}>Servise dön</Link></PageHead>
       {closed ? (
-        <Card title="Kapanmış servisi düzelt">
-          <p className="small">Kalemler, fiyatlar, tahsilat ve personel kilitli. Düzeltmek için servis yeniden açılır, sonra normal şekilde tekrar kapatılır. Yeniden açınca:</p>
-          <ul className="small">
-            <li>Tahsilat ilgili kasadan geri alınır ({wo.payments.filter((p) => p.method !== "OPEN").map((p) => tl(p.amount)).join(", ") || "tahsilat yok"}).</li>
-            <li>Ödenmemiş personel hakedişi (ve satıcı primi) kaldırılır.</li>
-            <li>Depodan düşülen parçalar kalemlerde kalır; kalem değişirse stok farkı işlenir.</li>
-            <li>Yapılanlar servis geçmişine yazılır.</li>
-          </ul>
+        <Card title="Yanlışlıkla bitmiş servisi geri aç">
+          <p className="small">Servis yeniden açılır ve personel yeniden bitirir. Alınan tahsilat ({wo.payments.filter((p) => p.method !== "OPEN" && !p.reversedAt).map((p) => tl(p.amount)).join(", ") || "yok"}) kasadan geri alınır, ödenmemiş hakediş ve prim silinir. Kalemler ve depodan düşen ürünler kalır.</p>
           {can(u, "workorders.complete") && (wo.status === "DONE" || u.isSuper) ? (
             <form action={reopenWorkOrder} className="inline"><input type="hidden" name="id" value={wo.id} /><input name="reason" required placeholder="Örn. fiyat yanlış girilmiş" style={{ minWidth: 300 }} /><Submit className="danger" confirm="Servis yeniden açılsın mı?">Servisi yeniden aç</Submit></form>
           ) : <p className="small muted">{wo.status === "COMPLETED" ? "Kapanmış servisi yalnız süper admin yeniden açar." : "Yeniden açma yetkiniz yok."}</p>}
         </Card>
       ) : null}
-      <form action={updateWorkOrder} className="card">
+      {canEdit ? <form action={updateWorkOrder} className="card">
         <input type="hidden" name="id" value={wo.id} />
         <AcilToggle priority={wo.priority} />
         <p><b>{c.name}</b> <span className="muted">{showPhone(c.phone)} · {FEATURES.partner ? <>{c.partner?.name ?? "Kendi müşterimiz"} · </> : null}{c.workOrders.length} açık servis</span>{closed ? <span className="small muted"> · kapanmış serviste müşteri değiştirilemez</span> : null}</p>
@@ -81,6 +83,21 @@ export default async function IsEmriDuzenle({ params, searchParams }: { params: 
         <div className="form-grid">
           <F label="Cihaz"><select name="customerDeviceId" defaultValue={wo.customerDeviceId ?? ""}><option value="">{c.devices.length ? "Seçin" : "Müşteride kayıtlı cihaz yok"}</option>{c.devices.filter((dv) => dv.active || dv.id === wo.customerDeviceId).map((dv) => <option key={dv.id} value={dv.id}>{dv.label}{dv.serialNo ? ` · ${dv.serialNo}` : ""}{FEATURES.cihazGaranti && inWarranty(dv.warrantyEnd) ? " · garantili" : ""}</option>)}</select></F>
           <F label="Servis türü"><select name="serviceId" defaultValue={wo.serviceId}>{services.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></F>
+          {projects.length ? <>
+            <F label="Proje">
+              <select name="projectId" defaultValue={wo.projectId ?? ""} disabled={!!projLocked}>
+                <option value="">Projeye bağlı değil</option>
+                {projects.map((x) => <option key={x.id} value={x.id}>{x.code ? `${x.code} · ` : ""}{x.name}</option>)}
+              </select>
+            </F>
+            <F label="Projede ücret">
+              <select name="projectMode" defaultValue={wo.projectMode ?? "DAHIL"} disabled={!!projLocked}>
+                <option value="DAHIL">Proje bedeline dahil</option>
+                <option value="UCRETLI">Ayrıca ücretli</option>
+              </select>
+            </F>
+            {projLocked ? <p className="small muted wide">{projLocked}</p> : null}
+          </> : null}
           <F label="Personel">
             {closed || !can(u, "workorders.assign") ? <input disabled value={techs.find((t) => t.id === wo.technicianId)?.name ?? "Atanmamış (merkez)"} /> : (
               <select name="technicianId" defaultValue={wo.technicianId ?? ""}><option value="">Atanmamış (merkez)</option>{techs.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
@@ -96,8 +113,8 @@ export default async function IsEmriDuzenle({ params, searchParams }: { params: 
         </div>
         <ServiceFields wo={wo} contracts={contracts} />
         <div className="inline" style={{ marginTop: 12 }}><Submit className="primary">Kaydet</Submit><Link className="btn" href={`/is-emirleri/${wo.id}`}>Vazgeç</Link></div>
-      </form>
-      {open ? (
+      </form> : null}
+      {open && canEdit ? (
         <Card title="Müşteriyi değiştir">
           {!movable ? <p className="small muted">{wo.payments.length ? "Bu serviste tahsilat var; önce tahsilatı geri alın." : "Satıştan, kiralamadan ya da periyodik bakımdan açılan servisin müşterisi değiştirilemez; servisi iptal edip yenisini açın."}</p> : (
             <>

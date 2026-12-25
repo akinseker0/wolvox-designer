@@ -37,11 +37,12 @@ const kur = (v: { currency?: string | null; fxRate?: Parameters<typeof n>[0] }) 
 const SORGULAR: Record<string, (c: Ctx) => Promise<Cevap>> = {
   async hasilat({ d, p }) {
     const r = await profit(p!.from, p!.to);
-    return { metin: `${d!.etiket} hasılat: ${tl(r.revenue)}`, satirlar: [["Biten servis", say(r.woCount, "adet")], ["Mağaza satışı", say(r.saleCount, "adet")]], link: `/finans/kar${qs(p)}` };
+    // [MÜŞTERİ 2026-12-25] projeye bağlı servisler de hasılattır (Kâr / Zarar listesinde değil, projede sayılır)
+    return { metin: `${d!.etiket} hasılat: ${tl(r.revenue + r.projectWoRevenue)}`, satirlar: [["Biten servis", say(r.woCount + r.projectWoCount, "adet")], ["Mağaza satışı", say(r.saleCount, "adet")], ...(r.projectWoCount ? [["Projeye bağlı servis", tl(r.projectWoRevenue)] as [string, string]] : [])], link: `/finans/kar${qs(p)}` };
   },
   async kar({ d, p }) {
     const r = await profit(p!.from, p!.to);
-    return { metin: `${d!.etiket} kâr: ${tl(r.net)}`, satirlar: [["Ciro", tl(r.revenue)], ["Ürün maliyeti", tl(r.cost)], ["Brüt kâr", tl(r.gross)], ["Hakediş ve primler", tl(r.earning + r.bonus)]], link: `/finans/kar${qs(p)}` };
+    return { metin: `${d!.etiket} kâr: ${tl(r.net + r.projectWoNet)}`, satirlar: [["Ciro", tl(r.revenue)], ["Ürün maliyeti", tl(r.cost)], ["Brüt kâr", tl(r.gross)], ["Hakediş ve primler", tl(r.earning + r.bonus)], ...(r.projectWoCount ? [["Projeye bağlı servislerden", tl(r.projectWoNet)] as [string, string]] : [])], link: `/finans/kar${qs(p)}` };
   },
   async tahsilat({ d, p }) {
     const r = await db.payment.aggregate({ _sum: { amount: true }, _count: true, where: { reversedAt: null, method: { not: "OPEN" }, createdAt: { gte: p!.from, lt: p!.to } } });

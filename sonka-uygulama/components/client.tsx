@@ -3,15 +3,32 @@ import { useSearchParams, usePathname } from "next/navigation";
 import { useFormStatus } from "react-dom";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useRenderSearchParams } from "@/lib/ssr-url";
+import { lastPressY } from "@/components/keep-place";
 
 /** ?hata= / ?ok= parametrelerini gösterir (sunucu işlemleri buraya yönlendirir). */
+// [MÜŞTERİ 2026-12-25] Mesaj kullanıcının bulunduğu yerde görünür (ekranın üstünde sabit; basılan düğme üstteyse altta).
+// Başarı mesajı birkaç saniyede kendiliğinden kapanır; hata ve stok uyarısı kapatılana kadar kalır.
 export function Flash() {
   const sp = useRenderSearchParams();
   const err = sp.get("hata");
   const ok = sp.get("ok");
   const warn = err ? null : sp.get("uyari");
-  if (!err && !ok && !warn) return null;
-  return <>{err || ok ? <div className={`flash ${err ? "err" : "ok"}`}>{err ?? ok}</div> : null}{warn ? <div className="flash warn">{warn}</div> : null}</>;
+  const key = `${err ?? ""}|${ok ?? ""}|${warn ?? ""}`;
+  const [shut, setShut] = useState<string | null>(null);
+  const [low, setLow] = useState(false);
+  useEffect(() => {
+    setShut(null);
+    const y = lastPressY();
+    setLow(y != null && y < 170);
+    if (ok && !err && !warn) { const t = setTimeout(() => setShut(key), 5000); return () => clearTimeout(t); }
+  }, [key, ok, err, warn]);
+  if ((!err && !ok && !warn) || shut === key) return null;
+  return (
+    <div className={`flash-float${low ? " low" : ""}`} role={err ? "alert" : "status"}>
+      {err || ok ? <div className={`flash ${err ? "err" : "ok"}`}>{err ?? ok}<button type="button" className="flash-x" aria-label="Kapat" onClick={() => setShut(key)}>×</button></div> : null}
+      {warn ? <div className="flash warn">{warn}<button type="button" className="flash-x" aria-label="Kapat" onClick={() => setShut(key)}>×</button></div> : null}
+    </div>
+  );
 }
 
 /** Gönder düğmesi: bekleme durumu + isteğe bağlı onay sorusu. */

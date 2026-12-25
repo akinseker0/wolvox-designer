@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { FIN_TAB_GROUPS } from "@/lib/menu";
-import { InstallmentSelect } from "@/components/installments";
 import { can, requirePerm } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { d, isoDate, tl } from "@/lib/format";
@@ -145,7 +144,7 @@ export default async function Alacaklar({ searchParams }: { searchParams: Promis
               <input type="hidden" name="id" value={w.id} />
               <label className="f">Alınan tutar (kalan {tl(w.remaining)})<input name="amount" type="number" step="0.01" min="0.01" max={w.remaining} defaultValue={w.remaining} required /></label>
               <label className="f">Ödeme<select name="paymentMethod" defaultValue="CASH"><option value="CASH">Nakit</option><option value="CARD">Kredi kartı</option><option value="TRANSFER">Havale / EFT</option><option value="OTHER">Diğer (açıklamaya yazın)</option></select></label>
-              <BankPick banks={banks} canAdd={can(u, "settings.bankPos")} /><InstallmentSelect />
+              <BankPick banks={banks} canAdd={can(u, "settings.bankPos")} />
               <label className="f wide">Açıklama<input name="note" /></label>
               <div className="wide inline"><Submit className="primary">Tahsilatı kaydet</Submit><Link className="btn" href="/finans/alacaklar">Vazgeç</Link></div>
             </form>

@@ -1,5 +1,4 @@
 "use server";
-import { installmentsOf } from "@/lib/bank-labels";
 import { syncCari } from "@/lib/cari-core";
 import { withFloor } from "@/lib/numbering";
 import { geocodeLater } from "@/lib/geocode";
@@ -187,6 +186,8 @@ export async function updateWorkOrder(fd: FormData) {
     if (reason.length < 3) throw new UserError("Düzenleme sebebini yazın");
     const scheduledAt = apptDay(fd) ?? parseDate(str(fd, "scheduledAt"));
     if (!scheduledAt) throw new UserError("Planlanan tarihi seçin");
+    // [MÜŞTERİ 2026-12-25] Düzenle'de proje ve "Proje bedeline dahil / Ayrıca ücretli" değişebilir (Servis aç ile aynı kurallar)
+    const proj = await readProjectChange(fd, wo);
     await db.$transaction(async (tx) => {
       const addressId = (await resolveAddress(tx, fd, wo.customerId, "addressId", "")) ?? wo.addressId;
       const address = addressId ? await tx.customerAddress.findUnique({ where: { id: addressId } }) : null;
@@ -221,6 +222,7 @@ export async function updateWorkOrder(fd: FormData) {
         }
       }
       await tx.workOrder.update({ where: { id }, data });
+      if (proj) await applyProjectChange(tx, wo, proj, me.id);
       if (techChanged) {
         await syncAllItems(tx, id, me.id);
         const t = techRaw ? await tx.user.findUnique({ where: { id: techRaw }, select: { name: true } }) : null;
@@ -230,10 +232,65 @@ export async function updateWorkOrder(fd: FormData) {
       if (+(wo.scheduledAt ?? 0) !== +scheduledAt) await woEvent(tx, id, me.id, EVENT.RESCHEDULED, null);
       await woEvent(tx, id, me.id, EVENT.EDITED, reason.slice(0, 500));
     });
-    await audit(me, "UPDATE", "WorkOrder", { entityId: id, label: `#${wo.orderNo}`, customerId: wo.customerId, changes: [{ field: "reason", label: "Sebep", before: null, after: reason.slice(0, 500) }] });
+    await audit(me, "UPDATE", "WorkOrder", { entityId: id, label: `#${wo.orderNo}`, customerId: wo.customerId, changes: [
+      ...(proj ? [{ field: "projectId", label: "Proje", before: proj.beforeLabel, after: proj.afterLabel }] : []),
+      { field: "reason", label: "Sebep", before: null, after: reason.slice(0, 500) },
+    ] });
   });
   notifyAssigned(assignedTo, [id], me.id);
   return done("Servis kaydedildi", `/is-emirleri/${id}`);
+}
+
+const MODE_LABEL: Record<string, string> = { DAHIL: "proje bedeline dahil", UCRETLI: "ayrıca ücretli" };
+type ProjectChange = { projectId: string | null; mode: "DAHIL" | "UCRETLI" | null; beforeLabel: string; afterLabel: string };
+
+/** Düzenle formundaki proje seçimini okur; değişmediyse null. Defteri bozacak durumda değişikliği açıkça reddeder. */
+async function readProjectChange(fd: FormData, wo: { id: string; customerId: string; status: string; projectId: string | null; projectMode: string | null; invoiceStatus: string }): Promise<ProjectChange | null> {
+  if (!fd.has("projectId")) return null;
+  const projectId = str(fd, "projectId") || null;
+  const mode = projectId ? (str(fd, "projectMode") === "UCRETLI" ? "UCRETLI" : "DAHIL") : null;
+  if (projectId === wo.projectId && mode === (wo.projectId ? wo.projectMode : null)) return null;
+  if (wo.status === "CANCELLED") throw new UserError("İptal edilmiş serviste proje değiştirilemez");
+  if (wo.status === "COMPLETED") throw new UserError("Tamamlanmış serviste proje değiştirilemez; önce servisi yeniden açın");
+  if (wo.invoiceStatus === "SENT" || wo.invoiceStatus === "ISSUED" || (await db.invoice.count({ where: { workOrderIds: { array_contains: wo.id }, cancelledAt: null } })))
+    throw new UserError("Bu servisin faturası kesilmiş; projeyi değiştirmeden önce faturayı iptal edin");
+  if (await db.payment.count({ where: { workOrderId: wo.id, reversedAt: null, method: { not: "OPEN" } } }))
+    throw new UserError("Bu serviste tahsilat var; projeyi değiştirmeden önce tahsilatı geri alın");
+  const name = async (pid: string | null) => {
+    if (!pid) return null;
+    const p = await db.project.findUnique({ where: { id: pid }, select: { code: true, name: true, customerId: true, status: true } });
+    return p ? { ...p, label: `${p.code ? `${p.code} · ` : ""}${p.name}` } : null;
+  };
+  const [from, to] = await Promise.all([name(wo.projectId), name(projectId)]);
+  if (projectId && projectId !== wo.projectId) {
+    if (!to || to.customerId !== wo.customerId) throw new UserError("Proje bu müşterinin değil");
+    if (to.status !== "DEVAM") throw new UserError("Yalnız devam eden projeye bağlanabilir");
+  }
+  const lbl = (p: { label: string } | null, m: string | null) => (p ? `${p.label} (${MODE_LABEL[m ?? "DAHIL"]})` : "Projeye bağlı değil");
+  return { projectId, mode, beforeLabel: lbl(from, wo.projectMode), afterLabel: lbl(to, mode) };
+}
+
+/** Proje / ücret şekli değişince: fiyatlar geri gelir ya da 0 olur, malzeme yeni kurala göre depodan düşer, fatura bekleme işareti tutar. */
+async function applyProjectChange(tx: Tx, wo: { id: string; status: string; projectMode: string | null; invoiceStatus: string }, ch: ProjectChange, userId: string) {
+  await tx.workOrder.update({ where: { id: wo.id }, data: { projectId: ch.projectId, projectMode: ch.mode } });
+  if (wo.projectMode === "DAHIL" && ch.mode !== "DAHIL") {
+    // 0 TL yazılmış kalemlerin fiyatı stok kartından / hizmetten geri gelir; garantili ve satıştan gelen kalemler 0 kalır
+    const items = await tx.workOrderItem.findMany({ where: { workOrderId: wo.id, warranty: false, fromSale: false }, select: { id: true, kind: true, catalogId: true } });
+    for (const it of items) {
+      if (!it.catalogId) continue;
+      const price = it.kind === "PRODUCT"
+        ? (await tx.product.findUnique({ where: { id: it.catalogId }, select: { salePrice: true } }))?.salePrice
+        : (await tx.service.findUnique({ where: { id: it.catalogId }, select: { defaultPrice: true } }))?.defaultPrice;
+      await tx.workOrderItem.update({ where: { id: it.id }, data: { unitPrice: n(price) } });
+    }
+  }
+  const total = await recalcWorkOrder(tx, wo.id);
+  await syncAllItems(tx, wo.id, userId);
+  if (wo.status === "DONE") {
+    if (total > 0.009 && wo.invoiceStatus === "NONE") await tx.workOrder.update({ where: { id: wo.id }, data: { invoiceStatus: "PENDING" } });
+    if (total <= 0.009 && wo.invoiceStatus === "PENDING") await tx.workOrder.update({ where: { id: wo.id }, data: { invoiceStatus: "NONE" } });
+  }
+  await woEvent(tx, wo.id, userId, EVENT.EDITED, `Proje: ${ch.beforeLabel} → ${ch.afterLabel}`.slice(0, 500));
 }
 
 /** Açık servisi başka müşteriye taşır (yanlış müşteriye açılmış iş). Adres yeni müşterinin ana adresi olur. */
@@ -613,28 +670,31 @@ async function writeEarnings(tx: Tx, wo: { id: string; orderNo: number; technici
     data: { feeServiceId: lines[0]?.serviceId ?? null, feeAmount: techTotal || null, feeName: lines[0]?.label ?? null, companyShare, sellerId: sellerId ?? undefined, sellerFee: sellerFee || null },
   });
   const sellerName = sellerId ? (await tx.user.findUnique({ where: { id: sellerId }, select: { name: true } }))?.name : null;
-  return [techTotal > 0 ? `Personel hakedişi ${tl(techTotal)} (${lines.map((l) => l.label.replace("Hizmet · ", "")).join(", ")})` : null, sellerFee > 0 ? `Satıcı primi ${tl(sellerFee)} (${sellerName})` : null, wo.partnerId && companyShare ? `Firma payı ${tl(companyShare)}` : null].filter(Boolean).join(" · ");
+  const techName = techTotal > 0 && wo.technicianId ? (await tx.user.findUnique({ where: { id: wo.technicianId }, select: { name: true } }))?.name : null;
+  return [techTotal > 0 ? `${techName ? `${techName} · ` : ""}personel hakedişi ${tl(techTotal)} (${lines.map((l) => l.label.replace("Hizmet · ", "")).join(", ")})` : null, sellerFee > 0 ? `Satıcı primi ${tl(sellerFee)} (${sellerName})` : null, wo.partnerId && companyShare ? `Firma payı ${tl(companyShare)}` : null].filter(Boolean).join(" · ");
 }
 
 export async function completeWorkOrder(fd: FormData) {
   const me = await requirePerm("workorders.complete");
   const id = str(fd, "id");
-  await attempt(() => completeOne(me, id, fd));
-  return done("Servis tamamlandı");
+  const summary = await attempt(() => completeOne(me, id, fd));
+  return done(`Servis tamamlandı · ${summary || "hakediş yazılmadı"}`);
 }
 
 /** Yapıldı → Tamamlandı: hakediş yazılır (Tamamla kartı ve "İşi bitir + tamamla" aynı kuralı kullanır) */
-async function completeOne(me: CurrentUser, id: string, fd: FormData) {
+async function completeOne(me: CurrentUser, id: string, fd: FormData): Promise<string> {
   const wo = await loadWo(id);
   if (wo.status !== "DONE") throw new UserError("Yalnız yapılmış (personelin bitirdiği) servis tamamlanır");
+  let summary = "";
   await db.$transaction(async (tx) => {
-    const summary = await writeEarnings(tx, wo, fd);
+    summary = await writeEarnings(tx, wo, fd);
     await tx.workOrder.update({ where: { id }, data: { status: "COMPLETED", completedAt: new Date(), closeNote: optStr(fd, "closeNote") ?? wo.closeNote } });
     // Periyodik bakım hatırlatması iş bitince açılır; eski işler için burada da denenir (aynı iş için tek kayıt)
     await scheduleMaintenance(tx, id);
     await woEvent(tx, id, me.id, EVENT.COMPLETED, summary || null);
   });
   await audit(me, "UPDATE", "WorkOrder", { entityId: id, label: `#${wo.orderNo} tamamlandı`, customerId: wo.customerId });
+  return summary;
 }
 
 /** Hakediş düzelt: ödenmemiş hakedişleri yeniden yazar */
@@ -692,7 +752,7 @@ export async function collectReceivable(fd: FormData) {
     await db.$transaction(async (tx) => {
       const { collectedByPartner, ...target } = await paymentTarget(tx, method, { userId: me.id, isTechnician: isTech, posDeviceId: optStr(fd, "posDeviceId"), bankId: optStr(fd, "bankId"), partnerId: wo.partnerId });
       const note = optStr(fd, "note") ?? `${wo.orderNo} tahsilat`;
-      await tx.payment.create({ data: { workOrderId: id, amount, method, cashboxId: target.cashboxId, bankAccountId: target.bankAccountId, posDeviceId: collectedByPartner ? null : target.posDeviceId ?? null, installments: method === "CARD" && !collectedByPartner ? installmentsOf(fd.get("installments")) : 1, collectedByPartner: !!collectedByPartner, note, createdById: me.id, createdAt: actionAt() } });
+      await tx.payment.create({ data: { workOrderId: id, amount, method, cashboxId: target.cashboxId, bankAccountId: target.bankAccountId, posDeviceId: collectedByPartner ? null : target.posDeviceId ?? null, installments: 1 /* [MÜŞTERİ 2026-12-25] serviste taksit yok (Wolvox SERVIS gibi) */, collectedByPartner: !!collectedByPartner, note, createdById: me.id, createdAt: actionAt() } });
       await cashMove(tx, { ...target, amount, method, kind: "TAHSILAT", refType: "WorkOrder", refId: id, note: `#${wo.orderNo} · ${note}${collectedByPartner ? " · partner kasasına" : ""}`, userId: me.id });
       await woEvent(tx, id, me.id, EVENT.PAYMENT, `${tl(amount)} · ${{ CASH: "Nakit", CARD: "Kredi kartı", TRANSFER: "Havale / EFT", OTHER: "Diğer" }[method as "CASH"]}`, { amount });
       if (wo.collectorId && amount >= rem - 0.009) await tx.workOrder.update({ where: { id }, data: { collectorId: null } });

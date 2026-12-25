@@ -8,7 +8,6 @@
 import { UsedItems, type UsedOption } from "@/components/used-items";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CHANGED, enqueue, flush, getSnapshot, qAll, qDel, qPut, refreshSnapshot, sentList, type QItem, type SentItem, type Snapshot } from "@/lib/offline-store";
-import { SignaturePad } from "@/components/signature-pad";
 
 type Cust = Snapshot["customers"][number] & { pending?: boolean };
 type Job = Snapshot["jobs"][number];
@@ -370,7 +369,7 @@ function JobView({ snap, id, queued, photosQueued = 0, customers, save }: { snap
   );
 }
 
-/** İşi bitir: nakit, kalan ödeme şekli, fotoğraf, arıza tespiti, imza. Sunucuda iş detayındaki "İşi bitir" ile aynı kurallar (lib/finishWork.ts). */
+/** İşi bitir: kullanılan kalemler, fotoğraf, arıza tespiti, not (müşteri imzası 2026-12-25 kalktı). Sunucuda iş detayındaki "İşi bitir" ile aynı kurallar (lib/finishWork.ts). */
 type SnapLike = { products: { id: string; name: string; code?: string | null; track?: string | null }[]; services: { id: string; name: string }[] };
 const usedOpts = (snap: SnapLike): UsedOption[] => [
   ...snap.products.map((p) => ({ ref: `PRODUCT:${p.id}`, label: `${p.name}${p.code ? ` (${p.code})` : ""}`, track: p.track ?? null })),
@@ -387,16 +386,14 @@ function FinishForm({ j, maxPhotos, started, save, onDone, init, initFiles, used
       const picked = (f.getAll("photo") as File[]).filter((x) => x && x.size > 0);
       const photos: Blob[] = picked.length ? picked : initFiles ?? [];
       if (j.photos + photos.length > maxPhotos) return setErr(`En fazla ${maxPhotos} fotoğraf eklenebilir`);
-      const sig = String(f.get("signature") || "");
-      if (sig && String(f.get("signedName") || "").trim().length < 2) return setErr("İmzalayanın adını yazın");
       setBusy(true);
       try {
         // [MÜŞTERİ 2026-12-25] bitirmede ödeme sorulmaz; kullanılan kalemler stok kartı fiyatıyla sunucuda eklenir
         const fields: Fields = { id: j.id, usedItems: String(f.get("usedItems") || "[]"), closeNote: String(f.get("closeNote") || ""), diagnosis: String(f.get("diagnosis") || "") };
         // eski sürümde sıraya girmiş bitirmede alınan nakit ve kalan ödeme şekli korunur
         if (init?.collectedAmount) Object.assign(fields, { collectedAmount: init.collectedAmount, remainderMethod: init.remainderMethod ?? "", photoType: init.photoType ?? "" });
-        if (sig) Object.assign(fields, { signature: sig, signedName: String(f.get("signedName")).trim() });
-        else if (init?.signature) Object.assign(fields, { signature: init.signature, signedName: init.signedName ?? "" });
+        // eski sürümde sıraya girmiş imza da gider
+        if (init?.signature) Object.assign(fields, { signature: init.signature, signedName: init.signedName ?? "" });
         if (started && !j.startedAt) fields.startedAt = started;
         else if (init?.startedAt) fields.startedAt = init.startedAt;
         await save("woFinish", `#${j.orderNo} ${j.customer}`, fields, photos);
@@ -407,7 +404,6 @@ function FinishForm({ j, maxPhotos, started, save, onDone, init, initFiles, used
       <label className="f">Fotoğraf {initFiles?.length ? `(telefonda ${initFiles.length} fotoğraf var; yenisini seçerseniz yerine geçer)` : j.photos ? `(serviste ${j.photos} fotoğraf var)` : "(isteğe bağlı)"}<input name="photo" type="file" accept="image/*" multiple data-shrink /></label>
       <label className="f wide">Arıza tespiti<textarea name="diagnosis" rows={2} placeholder="Ne buldunuz?" defaultValue={init?.diagnosis} /></label>
       <label className="f wide">Not<textarea name="closeNote" rows={2} defaultValue={init?.closeNote} /></label>
-      <div className="wide"><div className="small"><b>Müşteri imzası</b> (isteğe bağlı){init?.signature ? " · telefonda kayıtlı imza var" : ""}</div><SignaturePad /><label className="f">İmzalayan ad soyad<input name="signedName" defaultValue={init?.signedName} /></label></div>
       <Err />
       <div className="wide"><button className="primary" disabled={busy}>{typeof navigator !== "undefined" && navigator.onLine ? "İŞİ BİTİR" : "Kaydet (internet gelince gönderilir)"}</button></div>
     </form>
@@ -802,7 +798,7 @@ function WoCollect({ w, snap, init, save }: { w: Snapshot["collect"][number]; sn
       if (!(amount > 0)) return setErr("Tutar girin");
       if (amount - w.rem > 0.009) return setErr(`Kalan alacak ${tl(w.rem)}; daha fazlası alınamaz`);
       if (method === "OTHER" && !String(f.get("note") ?? "").trim()) return setErr("Diğer ödemede ne ile ödendiğini açıklamaya yazın");
-      await save("woCollect", `#${w.orderNo} ${w.customer} · ${tl(amount)}`, { id: w.id, amount: String(amount), paymentMethod: method, posDeviceId: String(f.get("posDeviceId") ?? ""), bankId: String(f.get("bankId") ?? ""), installments: String(f.get("installments") ?? "1"), note: String(f.get("note") ?? "") });
+      await save("woCollect", `#${w.orderNo} ${w.customer} · ${tl(amount)}`, { id: w.id, amount: String(amount), paymentMethod: method, posDeviceId: String(f.get("posDeviceId") ?? ""), bankId: String(f.get("bankId") ?? ""), note: String(f.get("note") ?? "") });
     }}>
       <div className="wide"><b>#{w.orderNo}</b> · {w.customer} · kalan <b>{tl(w.rem)}</b> <span className="small muted">(son güncellemedeki tutar)</span></div>
       <label className="f">Alınan tutar<input name="amount" inputMode="decimal" defaultValue={init?.amount ?? w.rem} /></label>

@@ -45,8 +45,9 @@ export default async function GelirGider({ searchParams }: { searchParams: Promi
   const exp = items.filter((x) => x.kind === "EXPENSE"), inc = items.filter((x) => x.kind === "INCOME");
   const sum = (a: Item[]) => a.reduce((s, x) => s + n(x.amount), 0);
   const unpaid = (a: Item[]) => a.filter((x) => !x.paid).reduce((s, x) => s + n(x.amount), 0);
-  const projectProfit = Math.round(projItems.reduce((a, i) => a + itemIncome(i) - itemCost(i), 0) * 100) / 100;
-  const projectCount = new Set(projItems.map((i) => i.projectId)).size;
+  // [MÜŞTERİ 2026-12-25] projeye bağlı servisler (bittiği tarihe göre) proje kârına eklenir; Kâr / Zarar'daki servis kârında yoklar
+  const projectProfit = Math.round((projItems.reduce((a, i) => a + itemIncome(i) - itemCost(i), 0) + p.projectWoNet) * 100) / 100;
+  const projectCount = new Set([...projItems.map((i) => i.projectId), ...p.projectWoProjects]).size;
   const left = p.net + projectProfit + sum(inc) - sum(exp);
   const today = dayStart(now);
 

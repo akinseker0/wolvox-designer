@@ -16,10 +16,10 @@ export type ProfitRow = { id: string; kind: "WO" | "SALE"; no: number; at: Date;
 export async function profit(from: Date, to: Date) {
   const [wos, sales] = await Promise.all([
     db.workOrder.findMany({
-      // [MÜŞTERİ 2026-12-25] projeye bağlı servis projenin kârında sayılır (çift sayılmasın)
-      where: { status: { in: ["DONE", "COMPLETED"] }, doneAt: { gte: from, lt: to }, projectId: null },
+      // [MÜŞTERİ 2026-12-25] projeye bağlı servis satırlarda değil, projectWo toplamında (Kâr / Zarar listesinde çift görünmesin; Gelir / gider'de proje kârına eklenir)
+      where: { status: { in: ["DONE", "COMPLETED"] }, doneAt: { gte: from, lt: to } },
       select: {
-        id: true, orderNo: true, doneAt: true, totalAmount: true, partnerId: true,
+        id: true, orderNo: true, doneAt: true, totalAmount: true, partnerId: true, projectId: true, project: { select: { status: true } },
         customer: { select: { name: true, isCompany: true } }, partner: { select: { name: true } }, service: { select: { name: true } },
         items: { select: { kind: true, catalogId: true, name: true, quantity: true, unitPrice: true, unitCost: true, fromSale: true, result: true, costType: true, warranty: true } },
         externals: { select: { cost: true } },
@@ -33,7 +33,6 @@ export async function profit(from: Date, to: Date) {
       orderBy: { createdAt: "asc" },
     }),
   ]);
-  const projectWoCount = await db.workOrder.count({ where: { status: { in: ["DONE", "COMPLETED"] }, doneAt: { gte: from, lt: to }, projectId: { not: null } } });
   const saleEarn = sales.length ? await db.earning.groupBy({ by: ["saleId"], _sum: { amount: true }, where: { saleId: { in: sales.map((s) => s.id) }, type: { not: "FIRMA_PAYI" } } }) : [];
   let missingCost = 0;
   const products = new Map<string, { name: string; qty: number; revenue: number; cost: number }>();
@@ -45,7 +44,12 @@ export async function profit(from: Date, to: Date) {
   // [MÜŞTERİ 10b.14] Servis kalemlerinin türe göre cirosu, garanti kapsamındaki parçaların maliyeti, dış servis gideri
   const serviceMix: Record<string, number> = { PARCA: 0, ISCILIK: 0, ULASIM: 0, DIGER: 0 };
   let warrantyCost = 0, externalCost = 0;
+  const projRows: ProfitRow[] = [];
+  const projIds = new Set<string>();
   for (const w of wos) {
+    const proj = !!w.projectId;
+    if (proj && w.project?.status === "IPTAL") continue; // iptal edilen projenin servisi proje kârında da sayılmaz
+    if (proj) projIds.add(w.projectId!);
     const sum = (t: string) => w.earnings.filter((e) => e.type === t).reduce((s, e) => s + n(e.amount), 0);
     const isPartner = FEATURES.partner && !!w.partnerId;
     let cost = 0;
@@ -53,20 +57,21 @@ export async function profit(from: Date, to: Date) {
       if (it.kind !== "PRODUCT" || it.fromSale || it.result === "CANCELLED" || it.result === "NOT_DONE") continue;
       const q = n(it.quantity);
       const c = isPartner ? 0 : it.unitCost == null ? 0 : n(it.unitCost) * q;
-      if (!isPartner && it.unitCost == null) missingCost++;
       cost += c;
+      if (proj) continue;
+      if (!isPartner && it.unitCost == null) missingCost++;
       if (it.warranty) warrantyCost += c;
       addProduct(it.catalogId ?? it.name, it.name, q, isPartner ? 0 : n(it.unitPrice) * q, c);
     }
     const ext = w.externals.reduce((s2, e) => s2 + n(e.cost), 0);
-    cost += ext; externalCost += ext;
-    if (!isPartner) {
+    cost += ext; if (!proj) externalCost += ext;
+    if (!isPartner && !proj) {
       const mix = costTotals(w.items.filter((it) => !it.fromSale && it.result !== "CANCELLED" && it.result !== "NOT_DONE"));
       for (const k of Object.keys(mix)) serviceMix[k] += mix[k];
     }
     const revenue = isPartner ? sum("FIRMA_PAYI") : n(w.totalAmount);
     const earning = sum("IS_EMRI"), bonus = sum("SATICI_PRIMI") + sum("SATIS_PRIMI");
-    rows.push({ id: w.id, kind: "WO", no: w.orderNo, at: w.doneAt!, customer: w.customer.name, group: isPartner && w.partner ? `Partner · ${w.partner.name}` : "Müşteri", service: w.service.name, revenue: r2(revenue), cost: r2(cost), earning: r2(earning), bonus: r2(bonus), net: r2(revenue - cost - earning - bonus) });
+    (proj ? projRows : rows).push({ id: w.id, kind: "WO", no: w.orderNo, at: w.doneAt!, customer: w.customer.name, group: isPartner && w.partner ? `Partner · ${w.partner.name}` : "Müşteri", service: w.service.name, revenue: r2(revenue), cost: r2(cost), earning: r2(earning), bonus: r2(bonus), net: r2(revenue - cost - earning - bonus) });
   }
   for (const s of sales) {
     let cost = 0;
@@ -89,7 +94,8 @@ export async function profit(from: Date, to: Date) {
   };
   return {
     rows, missingCost,
-    woCount: wos.length, saleCount: sales.length, projectWoCount,
+    woCount: rows.filter((r) => r.kind === "WO").length, saleCount: sales.length,
+    projectWoCount: projRows.length, projectWoNet: r2(projRows.reduce((a, r) => a + r.net, 0)), projectWoRevenue: r2(projRows.reduce((a, r) => a + r.revenue, 0)), projectWoProjects: [...projIds],
     revenue: tot("revenue"), cost: tot("cost"), gross: r2(tot("revenue") - tot("cost")), earning: tot("earning"), bonus: tot("bonus"), net: tot("net"),
     byGroup: groupBy((r) => r.group), byService: groupBy((r) => r.service),
     products: [...products.values()].sort((a, b) => b.revenue - a.revenue),
