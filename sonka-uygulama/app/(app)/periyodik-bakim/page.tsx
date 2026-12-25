@@ -9,7 +9,7 @@ import { PageHead, Card, Stat, Table, Empty } from "@/components/ui";
 import { CalendarX, CalendarClock, CalendarCheck } from "lucide-react";
 import { AutoSubmitDate, Submit } from "@/components/client";
 import { SmsText } from "@/components/sms-text";
-import { MaintSmsPanel } from "@/components/maint-sms-panel";
+import { SmsRecipients } from "@/components/sms-recipients";
 import { BASIC_VARS, D_MAINT_SMS } from "@/lib/pbx";
 import { CustomerPick } from "@/components/customer-pick";
 import { addReminder, changeReminderDate, sendMaintenanceSms } from "@/app/actions/maintenance";
@@ -120,11 +120,11 @@ export default async function PeriyodikBakim({ searchParams }: { searchParams: P
           <Link className="btn" href="/periyodik-bakim">Temizle</Link>
         </form>
         {sms?.tooMany ? <p className="small warn">Liste {MAINT_SMS_MAX} kaydı aşıyor; toplu SMS için süzgeci daraltın.</p> : can(u, "sms.send") && smsCount > 0 ? (
-          <MaintSmsPanel filterFormId="maint-filter" action={sendMaintenanceSms} keep={keep}
-            targets={sms!.targets.map((r) => ({ id: r.id, name: r.customer.name, phone: showPhone(r.customer.phone), due: d(r.dueDate) }))}
-            skipped={sms!.skipped} scope={sms!.filtered ? null : "Süzgeç seçilmediği için liste, bakım zamanı geçmiş ve 1 ay içinde gelen açık hatırlatmaları kapsar."}>
+          <SmsRecipients filterFormId="maint-filter" action={sendMaintenanceSms} keep={keep} summary={`Listeye SMS (${smsCount})`} staleText="Süzgeç değişti. SMS listesi için önce Ara'ya basın."
+            columns={["Ad Soyad", "Telefon", "Bakım tarihi"]} targets={sms!.targets.map((r) => ({ id: r.id, cells: [r.customer.name, showPhone(r.customer.phone), d(r.dueDate)] }))}
+            skipped={sms!.skipped.map((x) => ({ ...x, phone: x.phone ? showPhone(x.phone) : "" }))} scope={sms!.filtered ? null : "Süzgeç seçilmediği için liste, bakım zamanı geçmiş ve 1 ay içinde gelen açık hatırlatmaları kapsar."}>
             <SmsText name="text" rows={3} defaultValue={maintSms?.template ?? D_MAINT_SMS} vars={[...BASIC_VARS, "{bakimtarihi}"]} templates={smsTemplates} required />
-          </MaintSmsPanel>
+          </SmsRecipients>
         ) : null}
       </Card>
 

@@ -980,6 +980,6 @@ dialog.finder::backdrop { background: rgba(15, 23, 42, .45); }
 .used-items .used-add select { flex: 2 1 200px; min-width: 0; }
 
 /* [MÜŞTERİ 2026-12-25] bakım listesinden SMS: alıcı listesi kaydırılır */
-.maint-sms .sms-list { max-height: 320px; overflow: auto; border: 1px solid var(--line); border-radius: var(--r); }
-.maint-sms .sms-list table { width: 100%; }
-.maint-sms .sms-list th { position: sticky; top: 0; background: var(--panel); }
+.sms-recipients .sms-list { max-height: 320px; overflow: auto; border: 1px solid var(--line); border-radius: var(--r); }
+.sms-recipients .sms-list table { width: 100%; }
+.sms-recipients .sms-list th { position: sticky; top: 0; background: var(--panel); }
