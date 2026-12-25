@@ -1,7 +1,7 @@
 import "server-only";
 import { db } from "./db";
 import { can, type CurrentUser } from "./auth";
-import { d, tl, dayStart, dayEnd } from "./format";
+import { d, tl, dayStart, dayEnd, isoDate } from "./format";
 import { openItemsAllCached } from "./cari-aging";
 import { OPEN_STATUSES, isOwn, remaining } from "./cheque";
 import { cardSummaries } from "./cards";
@@ -104,7 +104,7 @@ export async function bildirimler(u: CurrentUser): Promise<Bildirim[]> {
         db.reminder.findMany({ where: { userId: u.id, status: "OPEN", remindAt: { lte: now } }, orderBy: { remindAt: "asc" }, take: MAX_EACH, select: { id: true, title: true, remindAt: true } }),
       ]);
       for (const t of tasks) out.push({ key: `gorev:${t.id}:${t.dueAt.toISOString()}`, group: "Görev", title: t.title, detail: `${t.customer ? `${t.customer.name} · ` : ""}${t.dueAt < start ? `${kalan(t.dueAt)}` : "bugün"}`, href: `/gorevler/${t.id}`, tone: t.dueAt < start ? "red" : "orange", at: t.dueAt.toISOString() });
-      for (const r of rems) out.push({ key: `hatirlatma:${r.id}:${r.remindAt.toISOString()}`, group: "Hatırlatma", title: r.title, detail: d(r.remindAt), href: "/gorevler", tone: "orange", at: r.remindAt.toISOString() });
+      for (const r of rems) out.push({ key: `hatirlatma:${r.id}:${r.remindAt.toISOString()}`, group: "Hatırlatma", title: r.title, detail: d(r.remindAt), href: `/takvim?g=gun&t=${isoDate(r.remindAt)}`, tone: "orange", at: r.remindAt.toISOString() });
     })());
   }
 

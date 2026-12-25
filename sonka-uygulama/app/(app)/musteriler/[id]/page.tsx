@@ -19,7 +19,6 @@ import {
   addCustomerDevice, addCustomerNote, deleteCustomerNote,
   removeCustomerAddress, saveAddressPin, locateAddress, setPrimaryAddress, updateCustomerAddress,
 } from "@/app/actions/customers";
-import { TaskForm } from "../../gorevler/task-form";
 import { CustomerNoteRow } from "@/components/customer-note";
 import { projectTotals, PROJECT_STATUS, PROJECT_BADGE } from "@/lib/project";
 import { addMaintenanceCallNote, addReminder, changeReminderDate, closeReminder, convertReminder } from "@/app/actions/maintenance";
@@ -49,7 +48,6 @@ export default async function MusteriKarti({ params, searchParams }: { params: P
       notes: { orderBy: { createdAt: "desc" }, include: { author: true } },
       workOrders: { orderBy: { createdAt: "desc" }, include: { service: true, items: true, payments: { where: { reversedAt: null, method: { not: "OPEN" } } } } },
       reminders: { orderBy: { dueDate: "desc" }, include: { callNotes: { orderBy: { createdAt: "desc" } } } },
-      tasks: { where: { status: "OPEN" }, orderBy: { dueAt: "asc" }, include: { assignedTo: true } },
       rentals: { orderBy: { startDate: "desc" } },
       sales: { orderBy: { createdAt: "desc" }, include: { seller: true, lines: { include: { product: true } }, payments: { where: { reversedAt: null, method: { not: "OPEN" } } } } },
       projects: { orderBy: { startDate: "desc" }, include: { items: true, collections: true } },
@@ -60,7 +58,7 @@ export default async function MusteriKarti({ params, searchParams }: { params: P
     },
   });
   if (!c || c.deletedAt) notFound();
-  const [company, rec, products, users, services, cari, priceLists] = await Promise.all([
+  const [company, rec, products, , services, cari, priceLists] = await Promise.all([
     getSetting<string>("companyName", "Firma"),
     receivables({ customerId: id }),
     db.product.findMany({ where: { deletedAt: null }, select: { name: true }, take: 500 }),
@@ -148,7 +146,6 @@ export default async function MusteriKarti({ params, searchParams }: { params: P
           {stmt ? <a className="btn" href="#cari">Hesap hareketleri</a> : null}
           <a className="btn" href="#is-emirleri">Servisler</a>
           <a className="btn" href="#periyodik-bakim">Periyodik Bakım</a>
-          <a className="btn" href="#gorevler">Görevler</a>
           <a className="btn" href="#cihazlar">Cihazlar</a>
           <a className="btn" href="#adresler">Adresler</a>
           {c.phone ? <a className="btn" href={`https://wa.me/90${c.phone}`} target="_blank" rel="noreferrer">WhatsApp</a> : null}
@@ -286,6 +283,7 @@ export default async function MusteriKarti({ params, searchParams }: { params: P
               <form action={convertReminder} className="inline">
                 <input type="hidden" name="id" value={r.id} />
                 <label className="f">Planlanan tarih<input type="date" name="scheduledAt" required defaultValue={isoDate(new Date(Date.now() + 86400000))} /></label>
+                <label className="f">Saat<input type="time" name="scheduledTime" required /></label>
                 <label className="f">Servis türü<select name="serviceId" required defaultValue={services.find((x) => x.maintenanceMonths)?.id}>{services.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
                 <label className="f">Açıklama<input name="description" defaultValue="Periyodik bakım" /></label>
                 <Submit className="primary">Servise dönüştür</Submit>
@@ -344,13 +342,6 @@ export default async function MusteriKarti({ params, searchParams }: { params: P
             </Table>
           )
         )}
-      </Card>
-
-      <Card title="Görevler ve hatırlatmalar" id="gorevler">
-        {c.tasks.length === 0 ? <Empty>Bu müşteri için açık görev yok.</Empty> : c.tasks.map((t) => (
-          <div key={t.id} className="small">{dt(t.dueAt)} · <Link href={`/gorevler/${t.id}`}><b>{t.title}</b></Link> · {t.assignedTo.name}{t.note ? ` · ${t.note}` : ""}</div>
-        ))}
-        {can(u, "tasks.own", "tasks.all") ? <div style={{ marginTop: 10 }}><TaskForm customerId={c.id} users={users} meId={u.id} canAll={can(u, "tasks.all")} /></div> : null}
       </Card>
 
       {FEATURES.kiralama ? (

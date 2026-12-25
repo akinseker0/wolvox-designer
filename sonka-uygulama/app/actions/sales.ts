@@ -10,6 +10,7 @@ import { assertQtys } from "@/lib/units";
 import { requirePerm, requireUser, can } from "@/lib/auth";
 import { fail, done, attempt, UserError } from "@/lib/action";
 import { str, optStr, num, n, tl, parseDate } from "@/lib/format";
+import { serviceTime } from "@/lib/service-time";
 import { audit } from "@/lib/audit";
 import { moveSerials, parseCodes } from "@/lib/stockExtra";
 import { applyStock, cashMove, centerCashboxId, paymentTarget, salePaid, nextOrderNo, woEvent } from "@/lib/ledger";
@@ -180,12 +181,15 @@ export async function openInstallWorkOrder(fd: FormData) {
     if (technicianId && !can(me, "workorders.assign")) throw new UserError("Personel atama yetkiniz yok");
     if (technicianId && !(await isStaff(db, technicianId, "technician"))) throw new UserError("Seçilen kişi personel değil veya pasif");
     const device = await db.customerDevice.findFirst({ where: { saleId: sale.id }, select: { id: true } });
+    const day = parseDate(str(fd, "scheduledAt")) ?? null;
+    if (fd.has("scheduledTime") && !day) throw new UserError("Planlanan tarihi seçin");
+    const time = serviceTime(fd, day);
     const addr = sale.customer.addresses[0] ?? null;
     const wo = await db.$transaction(async (tx) => {
       const w = await tx.workOrder.create({
         data: {
           orderNo: await nextOrderNo(tx), customerId: sale.customer!.id, partnerId: FEATURES.partner ? sale.customer!.partnerId : null, addressId: addr?.id ?? null, addressSnapshot: addr ? snapshotOf(addr as never) : undefined, serviceId: service.id, technicianId, sellerId: sale.sellerId, createdById: me.id,
-          status: technicianId ? "ASSIGNED" : "CENTER", scheduledAt: parseDate(str(fd, "scheduledAt")) ?? null, customerDeviceId: device?.id ?? null, saleId: sale.id,
+          status: technicianId ? "ASSIGNED" : "CENTER", scheduledAt: day, appointmentAt: time ?? null, customerDeviceId: device?.id ?? null, saleId: sale.id,
           description: `Satış #${sale.saleNo} montajı`,
         },
       });

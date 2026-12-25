@@ -66,7 +66,8 @@ export default async function Satis({ params, searchParams }: { params: Promise<
                 <input type="hidden" name="id" value={s.id} />
                 <label className="f">Hizmet<select name="serviceId" defaultValue={montaj?.id}>{services.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
                 <label className="f">Personel<select name="technicianId" defaultValue=""><option value="">Atanmamış</option>{techs.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
-                <label className="f">Planlanan tarih<input type="date" name="scheduledAt" /></label>
+                <label className="f">Planlanan tarih<input type="date" name="scheduledAt" required /></label>
+                <label className="f">Saat<input type="time" name="scheduledTime" required /></label>
                 <div className="wide"><Submit>Montaj servis aç</Submit></div>
               </form>
             </Card>

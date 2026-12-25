@@ -17,6 +17,7 @@ import { postPurchaseCore } from "../lib/purchase";
 import { backfillPurchaseCosts } from "../lib/stock-cost";
 import { cancelProductionCore, planProduction, postProductionCore } from "../lib/production";
 import { bulkMove, enterBordro, moveCheque, type ChequeDocType, type MoveInput } from "../lib/cheque";
+import { fillServiceTimes } from "./servis-saati";
 
 const db = new PrismaClient();
 const GUN = 86400000;
@@ -225,6 +226,9 @@ async function temel() {
     }
     if (doneAt && (t.svc === "Montaj" || t.svc === "Filtre değişimi")) tamamlananlar.push({ woId: wo.id, customerId: c.id, addressId: c.addressId, at: doneAt });
   }
+  // [MÜŞTERİ 2026-12-25] örnek servislerin saati (aynı personelin aynı saatte iki işi olmaz)
+  console.log(`Servis saatleri: ${await fillServiceTimes(db)} servis`);
+
 
   // Teknisyenden merkeze nakit teslimi ve birkaç gider
   await db.cashMovement.create({ data: { cashboxId: kasa[t1.id], amount: -9000, method: "CASH", kind: "TESLIM", note: "Merkeze teslim", userId: t1.id, createdAt: gun(-17, 18) } });

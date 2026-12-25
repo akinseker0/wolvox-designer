@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePerm, can } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { dt, isoDate, normPhone, showPhone, tl } from "@/lib/format";
+import { dt, hhmm, isoDate, normPhone, showPhone, tl } from "@/lib/format";
 import { technicians, sellers } from "@/lib/wo";
 import { PageHead, Card, F, Empty, WO_STATUS } from "@/components/ui";
 import { QuickDate, Submit } from "@/components/client";
@@ -89,6 +89,7 @@ export default async function IsEmriDuzenle({ params, searchParams }: { params: 
           <F label="Satıcı (servis başına prim alacak kişi)"><select name="sellerId" defaultValue={wo.sellerId ?? "NONE"}><option value="NONE">Yok</option>{sel.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></F>
           <F label="Kayıt tarihi"><input disabled value={dt(wo.createdAt)} /></F>
           <F label="Planlanan tarih"><QuickDate name="scheduledAt" required defaultValue={isoDate(wo.scheduledAt)} /></F>
+          <F label="Saat"><input type="time" name="scheduledTime" required defaultValue={wo.appointmentAt ? hhmm(wo.appointmentAt) : ""} /></F>
           <F label="Açıklama" wide><textarea name="description" defaultValue={wo.description ?? ""} placeholder="Kartal, cihaz montajı..." /></F>
           <F label="Notlar (servis kapatılırken yazılan notlar ve iç notlar)" wide><textarea name="notes" defaultValue={wo.notes ?? ""} /></F>
           <F label="Düzenleme sebebi *" wide><input name="reason" required minLength={3} maxLength={500} placeholder="Örn. müşteri adresi değişti" /></F>

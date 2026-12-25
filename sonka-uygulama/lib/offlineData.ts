@@ -28,7 +28,7 @@ const MAX_JOBS = 1500;
 async function offlineJobs(me: CurrentUser, all: boolean): Promise<OfflineJob[]> {
   const wos = await db.workOrder.findMany({
     where: all ? { status: { in: OPEN } } : { technicianId: me.id, status: { in: ["ASSIGNED", "POSTPONED"] } },
-    orderBy: [{ scheduledAt: "asc" }, { priority: "asc" }, { appointmentAt: "asc" }, { orderNo: "asc" }], take: MAX_JOBS,
+    orderBy: [{ scheduledAt: "asc" }, { appointmentAt: "asc" }, { priority: "asc" }, { orderNo: "asc" }], take: MAX_JOBS,
     include: { customer: true, address: true, service: true, items: true, technician: { select: { name: true } }, customerDevice: { select: { label: true, serialNo: true } }, payments: { where: { reversedAt: null, method: { not: "OPEN" } } }, _count: { select: { photos: true } } },
   });
   const saleIds = wos.map((w) => w.saleId).filter((x): x is string => !!x);

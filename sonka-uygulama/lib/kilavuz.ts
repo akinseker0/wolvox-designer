@@ -122,8 +122,9 @@ export const GUIDE: GuideTopic[] = [
       { id: "atama", title: "Atama ve toplu işlemler", text: [
         "Listede satırdan plan tarihi ve personel atanır. Birden çok servis seçip toplu atayabilir ya da merkeze alabilirsiniz. Atanan personele telefonuna bildirim gider.",
       ] },
-      { id: "servis", title: "Talep türü, öncelik, randevu ve garanti", text: [
-        "Yeni serviste talep türü (servis talebi, arıza, şikâyet, bakım, kurulum), öncelik (formun en üstünde Normal / Acil; Acil seçilince kırmızı olur), randevu başlangıcı ve bitiş saati, bakım sözleşmesi ve garanti girilir. Randevu girilirse planlanan gün randevunun günü olur.",
+      { id: "servis", title: "Talep türü, öncelik, saat ve garanti", text: [
+        "Yeni serviste planlanan tarihin yanında saat girilmesi zorunludur; aynı gün birden fazla işi olan personel hangisine saat kaçta gideceğini görür. Listelerde, ana sayfada ve takvimde aynı günün işleri saat sırasıyla, saatiyle görünür. Satıştan, bakım sözleşmesinden ve bakım hatırlatmasından servis açarken ve ertelerken de saat istenir; tarih değişince saat korunur. Saati olmadan açılmış eski servisler normal açılır, düzenlenirken saat istenir.",
+        "Talep türü (servis talebi, arıza, şikâyet, bakım, kurulum), öncelik (formun en üstünde Normal / Acil; Acil seçilince kırmızı olur), isteğe bağlı bitiş saati, bakım sözleşmesi ve garanti \"Diğer bilgiler\"dedir.",
         "Acil servis işleri Teknik Servis > Acil servis işleri sekmesinde toplanır; ana sayfadaki \"Acil servis işleri\" kutusu da tarihine bakmadan tüm acil servisleri gösterir. Açık bir servis listede, ana sayfadaki servis listelerinde ya da servis sayfasında \"Acil yap\" ile acil yapılır, \"Acil değil\" ile geri alınır.",
         "Cihaz seçilince garantisi devam ediyorsa yanında 'garantili' yazar. Müşteri kartından ya da cihaz kartından 'Arıza kaydı aç' / 'Bakım servisi aç' ile cihaz ve tür dolu gelir.",
         "Teknik Servis > Geciken: planlanan günü ya da randevusu geçmiş, açık servisler.",
@@ -254,13 +255,13 @@ export const GUIDE: GuideTopic[] = [
     ],
   },
   {
-    slug: "gorevler", title: "Görevler ve hatırlatmalar", summary: "Görev açma, erteleme, görüşme kaydı, bitirme ve hatırlatmalar", perms: ["tasks.own", "tasks.all"], routes: ["/gorevler", "/takvim"],
+    slug: "gorevler", title: "Görevler ve hatırlatmalar", summary: "Görev açma, erteleme, görüşme kaydı, bitirme ve hatırlatmalar", perms: ["tasks.own", "tasks.all"], routes: ["/takvim"],
     sections: [
       { id: "liste", title: "Görev listesi", text: [
-        "Görev ve hatırlatmalar Takvim'den eklenir ve orada görünür: güne tıklayıp \"Bu güne ekle\" ile Hatırlatma ya da Görev seçilir. Görev listesi ayrıca açılır: Yapılacaklar Gecikenler, Bugün ve Yaklaşanlar olarak ayrılır. Takvim'deki sayı bugünkü ve geciken açık görevlerinizle zamanı gelmiş hatırlatmalarınızı gösterir.",
+        "Görev ve hatırlatmalar yalnız Takvim'den eklenir ve orada görünür: güne tıklayıp \"Bu güne ekle\" ile Hatırlatma ya da Görev seçilir, saat girilir. Toplantı gibi müşteriye ya da servise bağlı olmayan kayıtlar da böyle eklenir. Göreve tıklayınca görüşme kaydı, erteleme ve bitirme sayfası açılır. Takvim'deki sayı bugünkü ve geciken açık görevlerinizle zamanı gelmiş hatırlatmalarınızı gösterir.",
       ] },
       { id: "hatirlatma", title: "Hatırlatmalar", text: [
-        "\"Yeni hatırlatma\" ile ne hatırlatılacağı, tarih ve saat girilir; herkesin görevlerini yöneten kişi başkasına da hatırlatma ekleyebilir. Müşteri seçiliyken eklenen hatırlatma o müşteriye bağlanır.",
+        "Takvim'de \"Bu güne ekle\" ile ne hatırlatılacağı ve saat girilir; herkesin görevlerini yöneten kişi başkasına görev verebilir ve verdiği görevleri de takvimde görür.",
         "Zamanı gelince uygulama açıksa ekranın sağ üstünde uyarı çıkar; tarayıcı bildirimine izin verildiyse bildirim de gelir. Telefon bildirimi açık olan cihazlara, zamanlayıcı çalışıyorsa bildirim gönderilir.",
         "Uyarıdaki \"Tamam\" hatırlatmayı kapatır; 10 dakika, 1 saat ya da yarın için ertelenebilir.",
       ] },

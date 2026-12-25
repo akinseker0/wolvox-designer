@@ -6,6 +6,7 @@ import { requirePerm } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { attempt, done, fail, UserError } from "@/lib/action";
 import { addMonths, dayStart, isoDate, num, optStr, parseDate, str, tl } from "@/lib/format";
+import { serviceTime } from "@/lib/service-time";
 import { syncCari } from "@/lib/cari-core";
 import { takeDocNo } from "@/lib/doc-counter";
 import { nextOrderNo, woEvent } from "@/lib/ledger";
@@ -146,7 +147,7 @@ export async function createContractWorkOrder(fd: FormData) {
         data: {
           orderNo: await nextOrderNo(tx), customerId: k.customerId, partnerId: FEATURES.partner ? k.customer.partnerId : null, addressId, addressSnapshot: snapshotOf(address as never),
           customerDeviceId: k.devices[0]?.deviceId ?? null, serviceId, technicianId: k.technicianId, createdById: me.id,
-          status: k.technicianId ? "ASSIGNED" : "CENTER", scheduledAt, requestType: "BAKIM", maintenanceContractId: k.id,
+          status: k.technicianId ? "ASSIGNED" : "CENTER", scheduledAt, appointmentAt: serviceTime(fd, scheduledAt) ?? null, requestType: "BAKIM", maintenanceContractId: k.id,
           description: `Bakım sözleşmesi ${k.contractNo}${k.title ? ` · ${k.title}` : ""}`,
         },
       });
