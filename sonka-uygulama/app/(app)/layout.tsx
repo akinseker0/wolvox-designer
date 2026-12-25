@@ -11,6 +11,7 @@ import { n, dayEnd } from "@/lib/format";
 import { getSetting, getSettings } from "@/lib/settings";
 import { lateCallbackCount } from "@/lib/pbx";
 import { allowedPages } from "@/lib/search";
+import { NavHistory } from "@/components/nav-history";
 import { Flash, OpenTabs, MenuToggle, MobileNavBackdrop, TableSorter, SkinBody, SkinSelect } from "@/components/client";
 import { CommandPalette, type PaletteItem } from "@/components/command-palette";
 import { SideNav } from "@/components/sidenav";
@@ -82,6 +83,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         ) : null}
         <header className="app-header noprint">
           <MenuToggle><PanelLeft size={18} /></MenuToggle>
+          <NavHistory />
           <form className="app-search" action="/ara" method="get">
             <Search size={15} className="si" />
             <input id="genel-arama" name="q" placeholder="Müşteri, servis veya işlem ara..." minLength={2} />
