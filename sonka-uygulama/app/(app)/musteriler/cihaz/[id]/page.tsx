@@ -1,4 +1,5 @@
 // [MÜŞTERİ 10a] Cihaz / su arıtma sistemi kartı: bilgiler, garanti, filtre aşamaları ve değişim tarihleri, arıza geçmişi, bakım sözleşmeleri, dosyalar.
+import { UrunBulSelect } from "@/components/finder";
 import Link from "next/link";
 import { FEATURES } from "@/lib/features";
 import { notFound } from "next/navigation";
@@ -126,7 +127,7 @@ export default async function CihazKarti({ params }: { params: Promise<{ id: str
             <>
               <form action={addDeviceComponent} className="form-grid" style={{ marginTop: 10 }}>
                 <input type="hidden" name="deviceId" value={dv.id} />
-                <F label="Stok ürünü (önerilir)"><select name="productId" defaultValue=""><option value="">Seçin (ya da yanda ad yazın)</option>{products.map((p) => <option key={p.id} value={p.id}>{p.name}{p.code ? ` (${p.code})` : ""}</option>)}</select></F>
+                <F label="Stok ürünü (önerilir)"><span className="finder-row"><select name="productId" defaultValue=""><option value="">Seçin (ya da yanda ad yazın)</option>{products.map((p) => <option key={p.id} value={p.id}>{p.name}{p.code ? ` (${p.code})` : ""}</option>)}</select><UrunBulSelect name="productId" /></span></F>
                 <F label="Ya da parça adı"><input name="name" placeholder="Ör. 1. aşama sediment filtre" /></F>
                 <F label="Değişim periyodu (ay)"><input type="number" name="periodMonths" min={1} max={120} placeholder="Boşsa stok kartından" /></F>
                 <F label="Son değişim"><input type="date" name="lastChangedAt" defaultValue={isoDate(dv.installedAt)} /></F>

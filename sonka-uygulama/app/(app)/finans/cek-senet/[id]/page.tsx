@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CariBulSelect } from "@/components/finder";
 import { notFound } from "next/navigation";
 import { requirePerm, can } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -157,7 +158,7 @@ export default async function CekSenetKart({ params }: { params: Promise<{ id: s
                   {need.box ? <label className="f">Kasa<select name="cashboxId" required>{boxes.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label> : null}
                   {need.bank ? <label className="f">Banka<select name="bankAccountId" required defaultValue={own ? c.bankAccountId ?? "" : ""}>{!own ? <option value="" disabled>Seçin</option> : null}{banks.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label> : null}
                   {need.boxOrBank ? <label className="f">Kasa / banka<select name="source" required>{boxes.map((b) => <option key={b.id} value={`box:${b.id}`}>{b.name} (kasa)</option>)}{banks.map((b) => <option key={b.id} value={`bank:${b.id}`}>{b.name}</option>)}</select></label> : null}
-                  {need.party ? <label className="f">Satıcı<select name="customerId" required defaultValue=""><option value="" disabled>Seçin</option>{suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>{!suppliers.length ? <span className="small muted">Tedarikçi işaretli cari yok.</span> : null}</label> : null}
+                  {need.party ? <label className="f">Satıcı<span className="finder-row"><select name="customerId" required defaultValue=""><option value="" disabled>Seçin</option>{suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select><CariBulSelect name="customerId" tedarikci /></span>{!suppliers.length ? <span className="small muted">Tedarikçi işaretli cari yok.</span> : null}</label> : null}
                   {need.amount ? <label className="f">Tutar<input name="amount" inputMode="decimal" required placeholder={`en çok ${rest.toLocaleString("tr-TR")}`} /></label> : null}
                   {need.cost ? <label className="f">Protesto masrafı<input name="cost" inputMode="decimal" placeholder="0" /></label> : null}
                   <label className="f wide">Açıklama<input name="note" maxLength={200} /></label>

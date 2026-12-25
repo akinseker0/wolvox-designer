@@ -2,6 +2,7 @@
 // [MÜŞTERİ 2026-12-25] İŞİ BİTİR'de "Kullanılan ürün / hizmet": ürün ve miktar seçilir, fiyat sorulmaz (stok kartından gelir).
 // Satırlar gizli "usedItems" alanına JSON olarak yazılır; sunucuda lib/finishWork.ts okur.
 import { useMemo, useState } from "react";
+import { UrunBul, SeriBul } from "@/components/finder";
 
 export type UsedOption = { ref: string; label: string; track?: string | null };
 export type UsedRow = { ref: string; quantity: number; serials?: string };
@@ -36,7 +37,7 @@ export function UsedItems({ options, initial = [], name = "usedItems", label = "
           <div key={r.ref} className="used-row">
             <span className="used-name">{o?.label ?? "(listede yok)"}</span>
             <input type="number" min="0.001" step="0.001" inputMode="decimal" aria-label="Miktar" value={r.quantity} onChange={(e) => set(i, { quantity: Number(e.target.value) })} />
-            {o?.track ? <input placeholder={o.track === "SERI" ? "Seri no" : "Lot no"} aria-label={o.track === "SERI" ? "Seri no" : "Lot no"} value={r.serials ?? ""} onChange={(e) => set(i, { serials: e.target.value })} /> : null}
+            {o?.track ? <span className="finder-row"><input placeholder={o.track === "SERI" ? "Seri no" : "Lot no"} aria-label={o.track === "SERI" ? "Seri no" : "Lot no"} value={r.serials ?? ""} onChange={(e) => set(i, { serials: e.target.value })} /><span className="finder-host"><SeriBul getProduct={() => r.ref.startsWith("PRODUCT:") ? r.ref.slice(8) : null} value={() => r.serials ?? ""} onChange={(v) => set(i, { serials: v })} /></span></span> : null}
             <button type="button" className="sm" aria-label="Kaldır" onClick={() => setRows((x) => x.filter((_, k) => k !== i))}>Kaldır</button>
           </div>
         );
@@ -46,6 +47,7 @@ export function UsedItems({ options, initial = [], name = "usedItems", label = "
           <option value="">Ürün / hizmet seçin</option>
           {groups.map((g) => <optgroup key={g.label} label={g.label}>{g.items.map((o) => <option key={o.ref} value={o.ref}>{o.label}</option>)}</optgroup>)}
         </select>
+        <span className="finder-host"><UrunBul single onPick={(id) => { const o = options.find((x) => x.ref === `PRODUCT:${id}`); if (!o) return false; setPick(o.ref); }} /></span>
         <button type="button" onClick={add}>Ekle</button>
       </div>
     </div>

@@ -5,7 +5,8 @@ import { db } from "@/lib/db";
 import { d, n, qty, tl } from "@/lib/format";
 import { averageCosts } from "@/lib/stock-cost";
 import { PageHead, Card, Table, Empty, Badge } from "@/components/ui";
-import { Submit, SelectSearch } from "@/components/client";
+import { Submit } from "@/components/client";
+import { UrunBulSelect } from "@/components/finder";
 import { saveRecipe, saveRecipeLine, deleteRecipeLine, deleteRecipe } from "@/app/actions/production";
 import { UretimNav } from "../../nav";
 
@@ -84,8 +85,8 @@ export default async function Recete({ params }: { params: Promise<{ id: string 
           <form action={saveRecipeLine} className="form-grid">
             <input type="hidden" name="recipeId" value={r.id} /><input type="hidden" name="kind" value="product" />
             <label className="f wide">Malzeme
-              <span className="inline"><SelectSearch placeholder="Ürün ara" width={120} />
-                <select name="productId" required defaultValue=""><option value="" disabled>Seçin</option>{products.map((p) => <option key={p.id} value={p.id}>{p.name}{p.code ? ` · ${p.code}` : ""}</option>)}</select>
+              <span className="finder-row">
+                <select name="productId" required defaultValue=""><option value="" disabled>Seçin</option>{products.map((p) => <option key={p.id} value={p.id}>{p.name}{p.code ? ` · ${p.code}` : ""}</option>)}</select><UrunBulSelect name="productId" />
               </span>
             </label>
             <label className="f">Miktar<input name="quantity" inputMode="decimal" required /></label>

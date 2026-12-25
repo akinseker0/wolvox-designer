@@ -3,7 +3,8 @@ import { requirePerm } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { n, qty, tl } from "@/lib/format";
 import { PageHead, Card, Table, Empty, Badge } from "@/components/ui";
-import { Submit, SelectSearch } from "@/components/client";
+import { Submit } from "@/components/client";
+import { UrunBulSelect } from "@/components/finder";
 import { saveRecipe } from "@/app/actions/production";
 import { UretimNav } from "../nav";
 import { NewRecipeButton } from "./new-button";
@@ -53,8 +54,8 @@ export default async function Receteler({ searchParams }: { searchParams: Promis
         <Card title="Yeni reçete" id="yeni-recete">
           <form action={saveRecipe} className="form-grid">
             <label className="f wide">Mamul (üretilecek ürün)
-              <span className="inline"><SelectSearch placeholder="Ürün ara" width={120} />
-                <select name="productId" required defaultValue=""><option value="" disabled>Seçin</option>{products.map((p) => <option key={p.id} value={p.id}>{p.name}{p.code ? ` · ${p.code}` : ""}</option>)}</select>
+              <span className="finder-row">
+                <select name="productId" required defaultValue=""><option value="" disabled>Seçin</option>{products.map((p) => <option key={p.id} value={p.id}>{p.name}{p.code ? ` · ${p.code}` : ""}</option>)}</select><UrunBulSelect name="productId" />
               </span>
             </label>
             <label className="f">Üretim kodu<input name="code" required maxLength={30} placeholder="Örn. URT-001" /></label>

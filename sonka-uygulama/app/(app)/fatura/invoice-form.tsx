@@ -1,6 +1,6 @@
 "use client";
 import { useMemo, useState } from "react";
-import { UrunBul } from "@/components/finder";
+import { UrunBul, SeriBul } from "@/components/finder";
 import { DiscInput, discFix } from "@/components/disc-input";
 import { invCalc, fracText, type InvLine } from "@/lib/invoiceCalc";
 import type { TaxDefs } from "@/lib/taxCodes";
@@ -180,7 +180,7 @@ export function InvoiceForm({ action, init, products, warehouses, refs, issue }:
                     <td colSpan={8}>
                       <div className="inline small" style={{ gap: 8, flexWrap: "wrap" }}>
                         {u2(l) ? <label>{u2(l)!.unit2} <input type="number" step="any" min="0" value={l.qty2 ?? ""} onChange={(e) => { const v = Number(e.target.value); set(i, v > 0 ? { qty2: v, quantity: Math.round(v * u2(l)!.unit2Factor! * 1000) / 1000 } : { qty2: null }); }} style={{ width: 80 }} /> <span className="muted">× {u2(l)!.unit2Factor!.toLocaleString("tr-TR")} = {l.quantity.toLocaleString("tr-TR")}</span></label> : null}
-                        {track ? <label>{track === "SERI" ? `Seri no (${l.quantity} adet)` : "Lot no"} <textarea value={l.serials ?? ""} onChange={(e) => set(i, { serials: e.target.value })} rows={track === "SERI" && l.quantity > 1 ? 2 : 1} placeholder={track === "SERI" ? "Virgül ya da satırla ayırın" : "Tek lot numarası"} style={{ width: 240, verticalAlign: "middle" }} /></label> : null}
+                        {track ? <label>{track === "SERI" ? `Seri no (${l.quantity} adet)` : "Lot no"} <span className="finder-row"><textarea value={l.serials ?? ""} onChange={(e) => set(i, { serials: e.target.value })} rows={track === "SERI" && l.quantity > 1 ? 2 : 1} placeholder={track === "SERI" ? "Virgül ya da satırla ayırın" : "Tek lot numarası"} style={{ width: 240, verticalAlign: "middle" }} />{type === "IADE" ? null : <span className="finder-host"><SeriBul getProduct={() => l.productId} getWarehouse={() => document.querySelector<HTMLSelectElement>('select[name="warehouseId"]')?.value} value={() => l.serials ?? ""} onChange={(v) => set(i, { serials: v })} /></span>}</span></label> : null}
                         {l.vatRate === 0 ? <label>İstisna kodu <select value={l.exemptionCode ?? ""} onChange={(e) => set(i, { exemptionCode: e.target.value || null })}><option value="">Seçin</option>{defs.exemptions.map((x) => <option key={x.code} value={x.code}>{x.code} {x.name}</option>)}</select></label> : null}
                         {type === "TEVKIFAT" && l.vatRate > 0 ? <label>Tevkifat <select value={l.withholdingCode ?? ""} onChange={(e) => set(i, { withholdingCode: e.target.value || null })}><option value="">Yok</option>{defs.withholding.map((x) => <option key={x.code} value={x.code}>{x.code} {x.name} ({fracText(x.rate)})</option>)}</select></label> : null}
                         {(t.rows[i]?.withholding ?? 0) > 0 ? <span className="muted">Tevkifat {cur(t.rows[i].withholding)}</span> : null}

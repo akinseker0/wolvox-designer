@@ -1,4 +1,5 @@
 import type { PriceList } from "@prisma/client";
+import { CariBulSelect } from "@/components/finder";
 import { db } from "@/lib/db";
 import { isoDate } from "@/lib/format";
 import { DOC_CURRENCIES } from "@/lib/quoteCalc";
@@ -20,7 +21,7 @@ export async function PriceListForm({ l, customerId, supplier }: { l?: PriceList
       <input type="hidden" name="scope" value="tedarikci" />
       <label className="f wide">Liste adı<input name="name" required maxLength={120} defaultValue={l?.name ?? ""} placeholder="Örn. ABC Filtre 2027 fiyat listesi" /></label>
       <label className="f">Tedarikçi
-        <select name="supplierId" required defaultValue={l?.supplierId ?? customerId ?? ""}><option value="" disabled>Seçin</option>{suppliers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
+        <span className="finder-row"><select name="supplierId" required defaultValue={l?.supplierId ?? customerId ?? ""}><option value="" disabled>Seçin</option>{suppliers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select><CariBulSelect name="supplierId" tedarikci /></span>
       </label>
       {!suppliers.length ? <p className="small muted wide">Tedarikçi yok: cari kartında &quot;Tedarikçi&quot; kutusu işaretli olmalı.</p> : null}
       <label className="f">Para birimi<select name="currency" defaultValue={l?.currency ?? "TRY"}>{DOC_CURRENCIES.map((c) => <option key={c} value={c}>{c === "TRY" ? "TL" : c}</option>)}</select></label>

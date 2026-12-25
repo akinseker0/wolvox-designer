@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { UrunBulSelect } from "@/components/finder";
+import { UrunBulSelect, SeriBulField } from "@/components/finder";
 import { requirePerm, can } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { PageHead, Card, Table, Stat, WO_STATUS } from "@/components/ui";
@@ -237,7 +237,7 @@ export default async function Proje({ params, searchParams }: { params: Promise<
                         <input type="hidden" name="projectId" value={p.id} /><input type="hidden" name="productId" value={r.productId} />
                         <select name="toWarehouseId" required>{otherWhs.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
                         <input type="number" name="quantity" step="0.001" min="0.001" max={r.qty} defaultValue={r.qty} style={{ width: 90 }} required />
-                        {r.trackMode ? <input name="serials" placeholder={r.trackMode === "SERI" ? "Seri no (virgülle)" : "Lot no"} /> : null}
+                        {r.trackMode ? <span className="finder-row"><input name="serials" placeholder={r.trackMode === "SERI" ? "Seri no (virgülle)" : "Lot no"} /><SeriBulField productId={r.productId ?? undefined} warehouseId={projWh?.id} /></span> : null}
                         <Submit className="sm">İade et</Submit>
                       </form>
                     </details>

@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { NoBankNote } from "@/components/bank-pick";
-import { UrunBul } from "@/components/finder";
+import { UrunBul, SeriBul } from "@/components/finder";
 
 export type PosItem = { id: string; kind: "P" | "S"; name: string; code: string | null; barcode: string | null; price: number; isDevice: boolean; stock: number | null; track?: string | null };
 type Line = { key: string; id: string; kind: "P" | "S"; name: string; quantity: number; unitPrice: number; discount: number; isDevice: boolean; stock: number | null; track?: string | null; serials?: string };
@@ -94,7 +94,7 @@ export function SalePos({ action, items, banks, canAddBank, customer }: {
                     <td>
                       {l.name}
                       {l.kind === "P" && l.stock != null && l.stock < l.quantity ? <div className="small neg">Depoda {l.stock.toLocaleString("tr-TR")} var; satış depoyu eksiye düşürür</div> : null}
-                      {l.track ? <label className="small" style={{ display: "block" }}>{l.track === "SERI" ? `Seri no (${l.quantity} adet)` : "Lot no"} <textarea value={l.serials ?? ""} onChange={(e) => set(l.key, { serials: e.target.value })} rows={1} placeholder={l.track === "SERI" ? "Virgül ya da satırla ayırın" : "Tek lot numarası"} style={{ width: 220, verticalAlign: "middle" }} /></label> : null}
+                      {l.track ? <label className="small" style={{ display: "block" }}>{l.track === "SERI" ? `Seri no (${l.quantity} adet)` : "Lot no"} <span className="finder-row"><textarea value={l.serials ?? ""} onChange={(e) => set(l.key, { serials: e.target.value })} rows={1} placeholder={l.track === "SERI" ? "Virgül ya da satırla ayırın" : "Tek lot numarası"} style={{ width: 220, verticalAlign: "middle" }} /><span className="finder-host"><SeriBul getProduct={() => l.id} getWarehouse={() => document.querySelector<HTMLSelectElement>('form select[name="warehouseId"]')?.value} value={() => l.serials ?? ""} onChange={(v) => set(l.key, { serials: v })} /></span></span></label> : null}
                       {l.isDevice ? (customer ? <div className="small muted">Müşterinin cihazlarına eklenir</div> : <div className="small muted">Cihaz olarak eklemek için müşteri seçin</div>) : null}
                     </td>
                     <td data-label="Miktar"><span className="qty"><button type="button" className="sm" onClick={() => set(l.key, { quantity: Math.max(1, l.quantity - 1) })}>−</button><input type="number" min="0" step="any" value={l.quantity} onChange={(e) => set(l.key, { quantity: Number(e.target.value) })} /><button type="button" className="sm" onClick={() => set(l.key, { quantity: l.quantity + 1 })}>+</button></span></td>

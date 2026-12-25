@@ -1351,3 +1351,15 @@ Müşteri: "tablardan mesela aylık analize satırlara basıyorum en üste atıy
 - `components/sidenav.tsx`: menü bağlantıları yine sayfayı yeniler (kaydedilmemiş form uyarısı ve internetsiz ekran için), ama menünün kaydırma yeri saklanır ve sayfa çizilirken geri konur; etkin satır görünmüyorsa yalnız o kadar kaydırılır. Telefon menüsünde de aynı.
 
 Test (bulut demo, 1366 ve 390 genişlik): satış raporu ve cari hareketler sekmeleri ve satırları, "Satırlar" seçimi, servis listesi süzgeci, bankalar dönem düğmesi, ürün kartına gidiş (başından), Geri / İleri, menüde alt satır ve başlık. Servis sayfasında Kaydet (43 kontrol), kaydedilmemiş form uyarısı ve internetsiz ekran testleri temiz. Demoda ikinci sayfası olan liste yok; sayfalama dönem düğmesiyle aynı yoldan geçer.
+
+## 2026-12-25 · Bul penceresi gereken her yerde (ürün, cari, seri / lot)
+
+Müşteri: "gerektiğini düşündüğün her yere ekle".
+
+- **Seri / lot bul (yeni):** `/api/seri-bul` ürünün stokta duran (bakiyesi artı) seri / lot numaralarını depo ile listeler; `components/finder.tsx` `SeriBul` (istemci formları) ve `SeriBulField` (sunucu formları). Seride her seçim numarayı ekler ve pencere açık kalır, lotta tek numara yazılıp pencere kapanır. Yalnız çıkış belgelerinde: stok çıkışı ve transfer, hızlı satış, satış faturası (iade hariç), çıkış yönlü irsaliye (satış, alıştan iade, transfer), bitmiş servisin kalemleri, İŞİ BİTİR'deki kullanılan ürün, projeden depoya iade (proje deposu). Giriş belgelerinde numara yine yazılır.
+- **Ürün bul eklendi:** stok giriş / çıkış / transfer, üretim reçeteleri (ad yazılan "Ürün ara" kutusu yerine), projede satılan ürün, cihaz kartında parça, İŞİ BİTİR kullanılan ürün.
+- **Cari bul (yerinde doldurur, `CariBulSelect`):** kasa / banka fişi, çek ciro satıcısı, dış servis tedarikçisi ("Tedarikçi ara" kutusu yerine), tedarikçi fiyat listesi. Tedarikçi alanlarında pencere yalnız tedarikçileri gösterir.
+- İnternet yokken büyüteçler gizlenir; seçim kutuları çalışır.
+- Fiyat yetkisi olmayan kullanıcıya Ürün bul fiyat göstermez (önceden de böyle). Teknisyen seri listesini alır.
+
+Test (bulut demo, 1366 ve 390 genişlik): 25'er kontrol; satış faturası, satış / alış / transfer irsaliyesi ayrıca. Kaydedilmemiş form uyarısı, internetsiz ekran ve sade servis testleri temiz.

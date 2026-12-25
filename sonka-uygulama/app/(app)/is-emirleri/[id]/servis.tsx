@@ -6,7 +6,8 @@ import { can, type CurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { d, dt, n, tl } from "@/lib/format";
 import { Card, Table, Badge } from "@/components/ui";
-import { Submit, SelectSearch } from "@/components/client";
+import { Submit } from "@/components/client";
+import { CariBulSelect } from "@/components/finder";
 import { saveServiceIntake, deliverWorkOrder, saveExternal, deleteExternal } from "@/app/actions/service";
 
 type Wo = {
@@ -33,8 +34,8 @@ export async function ServiceSection({ wo, u }: { wo: Wo; u: CurrentUser }) {
   const now = local(new Date());
   const SupplierSelect = ({ value }: { value?: string }) => (
     <label className="f">Dış servis firması
-      <span className="inline"><SelectSearch placeholder="Tedarikçi ara" width={110} />
-        <select name="supplierId" required defaultValue={value ?? ""}><option value="" disabled>Seçin</option>{suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
+      <span className="finder-row">
+        <select name="supplierId" required defaultValue={value ?? ""}><option value="" disabled>Seçin</option>{suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select><CariBulSelect name="supplierId" tedarikci />
       </span>
     </label>
   );

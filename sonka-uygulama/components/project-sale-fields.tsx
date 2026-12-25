@@ -3,6 +3,7 @@
 // önerilen satış fiyatı kendiliğinden görünür; ürün projede bekliyorsa depo olarak "Projede bekleyen malzeme" seçilir.
 import { useState } from "react";
 import { tl } from "@/lib/format";
+import { UrunBul } from "@/components/finder";
 
 export type SaleProduct = { id: string; name: string; salePrice: number | null; cost: number | null; vat: number; inProject: boolean };
 
@@ -23,10 +24,11 @@ export function ProjectSaleFields({ products, margin, warehouses, projectWh, pre
   return (
     <>
       <label className="f">Ürün
-        <select name="productId" required value={pid} onChange={(e) => { const x = products.find((y) => y.id === e.target.value) ?? null; setPid(e.target.value); setWh(defWh(x)); setPrice(""); }}>
+        <span className="finder-row"><select name="productId" required value={pid} onChange={(e) => { const x = products.find((y) => y.id === e.target.value) ?? null; setPid(e.target.value); setWh(defWh(x)); setPrice(""); }}>
           <option value="" disabled>Seçin</option>
           {products.map((x) => <option key={x.id} value={x.id}>{x.name}{x.salePrice ? ` · ${tl(x.salePrice)}` : ""}</option>)}
         </select>
+        <span className="finder-host"><UrunBul single onPick={(id) => { const x = products.find((y) => y.id === id); if (!x) return false; setPid(id); setWh(defWh(x)); setPrice(""); }} /></span></span>
       </label>
       <label className="f">Hangi depodan düşsün?
         <select name="warehouseId" required value={wh} onChange={(e) => setWh(e.target.value)}>
