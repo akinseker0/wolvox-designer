@@ -18,7 +18,7 @@ export async function saveBackupSchedule(fd: FormData) {
   if (!Number.isInteger(keepDays) || keepDays < 1 || keepDays > 365) return fail("Saklama süresi 1 ile 365 gün arasında olmalı", PAGE);
   // [2026-12-22] Şifre sorulmaz: gece yedeği sunucunun otomatik anahtarıyla şifrelenir (lib/backupJob.ts autoBackupKey)
   const enabled = fd.get("enabled") === "on";
-  await saveSchedule({ enabled, hour, keepDays, files: fd.get("files") === "on" });
+  await saveSchedule({ enabled, hour, keepDays, files: false }); // gece yedeği yalnız veritabanı (fotoğraflar ayrı kopya)
   await audit(me, "UPDATE", "Setting", { label: `Otomatik yedek ${enabled ? `açık, saat ${String(hour).padStart(2, "0")}:00, ${keepDays} gün saklanır` : "kapalı"}` });
   return done("Otomatik yedek ayarı kaydedildi", PAGE);
 }
@@ -73,6 +73,6 @@ export async function runBackupNow() {
   if (!(await allow(`backup:now:${me.id}`, 5, 3600_000))) return fail("Bir saatte en çok 5 kez", PAGE);
   const r = await runNightlyBackup(new Date(), me.name);
   if (!r.ok) return fail(`Yedek alınamadı: ${r.error}`, PAGE);
-  return done(`Yedek alındı: ${r.file}${r.offsite ? ` · ${r.offsite.message}` : ""}`, PAGE);
+  return done(`Yedek alındı: ${r.file}${r.photos?.ok ? ` · fotoğraf kopyası: ${r.photos.copied} yeni dosya` : r.photos ? " · fotoğraf kopyası alınamadı" : ""}${r.offsite ? ` · ${r.offsite.message}` : ""}`, PAGE);
 }
 

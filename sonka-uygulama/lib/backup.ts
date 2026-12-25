@@ -171,7 +171,7 @@ class Writer {
 }
 
 /** Yüklenen dosyalar: UPLOAD_DIR/<klasör>/<dosya> (tek kat, uygulamanın kendi adlandırması). */
-async function listUploads(): Promise<{ name: string; full: string }[]> {
+export async function listUploads(): Promise<{ name: string; full: string }[]> {
   const out: { name: string; full: string }[] = [];
   let folders: string[] = [];
   try { folders = await readdir(UPLOAD_DIR); } catch { return out; }

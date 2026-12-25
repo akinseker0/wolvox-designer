@@ -1394,3 +1394,11 @@ Kullanıcı: "raporları soldaki menülere dağıt hangi kategoriye aitse" (tek 
 - `/projeler/rapor`: yalnız Proje (altında müşteri ve durum), Gelir, Gider, Kâr, Kalan alacak; altta toplam. Üstteki aynı toplamı tekrar eden kutular kalktı. Excel bütün sütunları (gider türleri, tahsil edilen, avans) aynen veriyor.
 - Yeni `/projeler/rapor/[id]`: projenin özeti ve gelirin / giderin kaynağı: bağlı servisler (gelir, malzeme, işçilik), malzeme ve satılan ürünler, masraflar (proje kalemleri, masraf faturaları, gelir-gider defteri), tahsilatlar (servis tahsilatı dahil).
 - Rakamlar `lib/projectReport.ts` ile aynı hesaptan; denemede liste satırı ile ayrıntı özeti birebir aynı.
+
+## 2026-12-25 · Gece yedeği yalnız veritabanı, fotoğraflar ayrı kopya
+
+- Gece yedeği (ve "Şimdi yedek al") artık yalnız veritabanını alır (`runNightlyBackup` → `saveServerBackupFull(..., false)`); demoda yedek dosyası 677 KB'tan 166 KB'a indi.
+- Fotoğraf ve belgeler yedek klasöründeki `dosyalar/` klasörüne tek kopya olarak aktarılır (`lib/fileCopy.ts`): her gece yalnız yeni ya da değişen dosya kopyalanır (`dizin.json`: boyut + değişme zamanı), hiçbir dosya silinmez. Sonuç son yedek satırında ve bildirimde yazar.
+- "Fotoğraf ve belgeler de yedeğe girsin" seçimi kalktı. "Dışa aktar (bilgisayara indir)" eskisi gibi fotoğrafları da içerir. Şifre alanı gelmedi (yalnız dış kopya hedefinin kendi anahtarları duruyor).
+- Fotoğraf açılışı hızlandı: `/api/dosya` adresten servisi ararken tablo taranıyordu; `WorkOrderPhoto.url` ve `Attachment.url` dizinleri eklendi (**veritabanı adımı 0008_dosya-dizini**, yalnız dizin ekler).
+- Test: gece yedeği alındı, 44 dosya kopyalandı, ikinci yedekte 0, yeni eklenen 1 dosya kopyalandı; hiçbir eski yedek silinmedi; eski fotoğraflı .sonkayedek ve yeni yalnız veritabanı yedeği geri yüklendi; fotoğraf sorgusu dizini kullanıyor.

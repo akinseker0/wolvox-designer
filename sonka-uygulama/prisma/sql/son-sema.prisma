@@ -317,6 +317,7 @@ model Attachment {
   createdAt  DateTime @default(now())
 
   @@index([entityType, entityId])
+  @@index([url(length: 191)])
 }
 
 // Döviz kurları (TCMB ya da elle). USD ayrıca ExchangeRate'te de tutulur (ürün fiyatı hesabı onu kullanır).
@@ -826,6 +827,9 @@ model WorkOrderPhoto {
   url          String @db.MediumText
   uploadedById String @db.MediumText
   createdAt    DateTime  @default(now())
+
+  // [2026-12-25] fotoğraf açılırken adresinden servis bulunur (/api/dosya): tablo baştan sona taranmasın
+  @@index([url(length: 191)])
 }
 
 // iş geçmişi: atama, erteleme (neden+tarih), iptal, düzeltme, kalem değişikliği
