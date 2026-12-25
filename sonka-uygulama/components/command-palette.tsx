@@ -1,4 +1,5 @@
 "use client";
+import { confirmLeave } from "@/components/nav-history";
 // Ctrl K / Cmd K komut penceresi (00-genel.md "Genel arama"): boşken Hızlı işlemler, Modüller, Kısayollar;
 // yazınca Müşteriler, Servisler, Sayfalar ve işlemler. Ok tuşları + Enter ile seçim, Esc kapatır.
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -56,7 +57,7 @@ export function CommandPalette({ quick, modules }: { quick: PaletteItem[]; modul
   }, [q, res, quick, modules]);
   const flat = groups.flatMap((g) => g.items);
 
-  const go = (it?: PaletteItem) => { if (!it) return; setOpen(false); router.push(it.href); };
+  const go = (it?: PaletteItem) => { if (!it) return; setOpen(false); void confirmLeave().then((ok) => { if (ok) router.push(it.href); }); };
   const onKey = (e: React.KeyboardEvent) => {
     if (e.key === "Escape") { e.preventDefault(); setOpen(false); }
     else if (e.key === "ArrowDown") { e.preventDefault(); setSel((s) => Math.min(s + 1, flat.length - 1)); }
