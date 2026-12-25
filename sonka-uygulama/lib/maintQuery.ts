@@ -80,22 +80,27 @@ export async function maintWhereExact(f: MaintFilter): Promise<Prisma.Maintenanc
 
 export const MAINT_SMS_MAX = 5000;
 
-/** Toplu bakım SMS'inin gideceği kişiler (ekrandaki sayı ile gönderilen aynı olsun diye tek yerde). Numara başına bir kayıt. */
+/** Toplu bakım SMS'inin gideceği kişiler (ekrandaki liste ile gönderilen aynı olsun diye tek yerde). Numara başına bir kayıt.
+ *  [MÜŞTERİ 2026-12-25] Yalnız açık hatırlatmalar; kapatılan / servise dönüşen, cep telefonu olmayan ve tekrar eden numara nedeniyle ayrı listelenir. */
 export async function maintSmsTargets(f: MaintFilter) {
   const filtered = Object.values(f).some(Boolean);
   const { in30 } = bounds();
   const where = await maintWhereExact(f);
   const rows = await db.maintenanceReminder.findMany({
     where: filtered ? where : { AND: [where, { dueDate: { lte: in30 } }] }, orderBy: { dueDate: "asc" }, take: MAINT_SMS_MAX + 1,
-    select: { id: true, dueDate: true, customer: { select: { id: true, name: true, phone: true } } },
+    select: { id: true, dueDate: true, status: true, customer: { select: { id: true, name: true, phone: true } } },
   });
   const seen = new Set<string>();
   const out: typeof rows = [];
+  const skipped: { name: string; phone: string; reason: string }[] = [];
   for (const r of rows.slice(0, MAINT_SMS_MAX)) {
-    const p = r.customer.phone;
-    if (!p || !/^5\d{9}$/.test(p) || seen.has(p)) continue;
-    seen.add(p);
-    out.push(r);
+    const p = r.customer.phone ?? "";
+    if (r.status === "CANCELLED") skipped.push({ name: r.customer.name, phone: p, reason: "bakım kapatılmış" });
+    else if (r.status === "CONVERTED") skipped.push({ name: r.customer.name, phone: p, reason: "servise dönüşmüş" });
+    else if (r.status !== "OPEN") skipped.push({ name: r.customer.name, phone: p, reason: "açık değil" });
+    else if (!p || !/^5\d{9}$/.test(p)) skipped.push({ name: r.customer.name, phone: p, reason: "cep telefonu yok" });
+    else if (seen.has(p)) skipped.push({ name: r.customer.name, phone: p, reason: "aynı numara listede var" });
+    else { seen.add(p); out.push(r); }
   }
-  return { targets: out, tooMany: rows.length > MAINT_SMS_MAX };
+  return { targets: out, skipped, tooMany: rows.length > MAINT_SMS_MAX, filtered };
 }
