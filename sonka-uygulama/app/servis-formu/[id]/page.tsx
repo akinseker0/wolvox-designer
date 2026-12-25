@@ -44,12 +44,13 @@ export default async function ServisFormu({ params, searchParams }: { params: Pr
         <tr><th>Başlama</th><td>{wo.startedAt ? `${d(wo.startedAt)} ${hm(wo.startedAt)}` : ""}</td><th>Bitiş</th><td>{wo.doneAt ? `${d(wo.doneAt)} ${hm(wo.doneAt)}` : ""}</td></tr>
         {FEATURES.partner ? <tr><th>Müşteri grubu</th><td>{wo.partner?.name ?? co.name}</td><th>Personel</th><td>{wo.technician?.name ?? ""}</td></tr> : <tr><th>Personel</th><td colSpan={3}>{wo.technician?.name ?? ""}</td></tr>}
         {wo.diagnosis ? <tr><th>Tespit</th><td colSpan={3}>{wo.diagnosis}</td></tr> : null}
-        {wo.receivedAt || wo.faultText || wo.accessories || (FEATURES.cihazGaranti && wo.underWarranty) ? <>
+        {!FEATURES.atolye && wo.faultText ? <tr><th>Bildirilen arıza</th><td colSpan={3}>{wo.faultText}</td></tr> : null}
+        {FEATURES.atolye && (wo.receivedAt || wo.faultText || wo.accessories || (FEATURES.cihazGaranti && wo.underWarranty)) ? <>
           <tr><th>Geliş</th><td>{d(wo.receivedAt)}{wo.receivedFrom ? ` · ${wo.receivedFrom}` : ""}</td>{FEATURES.cihazGaranti ? <><th>Garanti</th><td>{wo.underWarranty ? "Garanti kapsamında" : "Garanti dışı"}</td></> : <><th></th><td></td></>}</tr>
           <tr><th>Bildirilen arıza</th><td colSpan={3}>{wo.faultText ?? ""}</td></tr>
           <tr><th>Ek parçalar</th><td colSpan={3}>{wo.accessories ?? ""}</td></tr>
         </> : null}
-        {wo.deliveredAt ? <tr><th>Teslim</th><td>{d(wo.deliveredAt)}</td><th>Teslim alan</th><td>{wo.deliveredTo ?? ""}</td></tr> : null}
+        {FEATURES.atolye && wo.deliveredAt ? <tr><th>Teslim</th><td>{d(wo.deliveredAt)}</td><th>Teslim alan</th><td>{wo.deliveredTo ?? ""}</td></tr> : null}
       </tbody></table>
       <h3>YAPILAN İŞLEMLER VE KULLANILAN MALZEMELER</h3>
       <table className="items">

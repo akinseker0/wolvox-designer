@@ -135,16 +135,15 @@ export const GUIDE: GuideTopic[] = [
         "Servis ekranındaki 'Müşteri imzası' kutusunda müşteri parmağıyla ya da fareyle imzalar, adı yazılır. İmza servis formunda ve PDF'te çıkar; yanlışsa silinip yeniden alınabilir.",
         "'Servis formunu paylaş' kutusundan PDF indirilir ya da müşteriye WhatsApp ile 30 gün geçerli bir bağlantı gönderilir. Gönderimler kutunun altında listelenir.",
         "Kalemler türüne göre (parça, işçilik, ulaşım, diğer) ara toplamla gösterilir. Hizmetin türü Stok > Hizmetler'de seçilir; hazır 'İşçilik' ve 'Ulaşım' hizmetleri vardır.",
-        "Garantili: kalemin yanındaki düğmeyle kalem garanti kapsamına alınır, müşteriye 0 TL yazılır, liste fiyatı saklanır; maliyeti Kâr / Zarar'da gider olarak düşülür.",
+        ...(FEATURES.cihazGaranti ? ["Garantili: kalemin yanındaki düğmeyle kalem garanti kapsamına alınır, müşteriye 0 TL yazılır, liste fiyatı saklanır; maliyeti Kâr / Zarar'da gider olarak düşülür."] : []),
         "Servis başına en çok fotoğraf sayısı (önce / sonra) Ayarlar > Genel'den değiştirilir.",
       ] },
       { id: "kalemler", title: "Kalemler ve stok", text: [
         "Servise eklenen ürün depodan düşer: personelin şubesinin deposu, yoksa merkez depo. Kişiye ait depo yoktur. Kalem silinirse ürün aynı depoya geri girer.",
       ] },
       { id: "bitir", title: "Servisi bitirme (personel)", text: [
-        "- En az 1, en çok 4 fotoğraf gerekir.",
-        "- Alınan nakit, alınacak tutardan fazla olamaz; nakit personel kasasına girer.",
-        "- Kalan tutar için Havale, Kart ya da Açık hesap seçilir.",
+        "İŞİ BİTİR'de kullanılan ürün ve hizmetler (miktarıyla), tespit, not ve isteğe bağlı fotoğraf girilir. Fiyat stok kartından gelir; personel fiyat girmez.",
+        "Ödeme ve hakediş servis bittikten sonra ofiste girilir: Müşteriden alınacak ve Tamamla. O zamana kadar tutar müşterinin açık borcu olarak görünür.",
       ] },
       { id: "tamamla", title: "Tamamlama ve hakediş", text: [
         "Bitti durumundaki serviste hizmet satırları" + (FEATURES.partner ? ", satıcı primi ve partner servisinde partner payı" : " ve satıcı primi") + " yazılır; servis Kapandı olur. Hizmette bakım periyodu varsa müşteriye bakım hatırlatması açılır.",
@@ -152,12 +151,12 @@ export const GUIDE: GuideTopic[] = [
       { id: "tahsilat", title: "Tahsilat ve ödeme sözü", text: [
         "Nakit kasaya, kart ve havale seçilen banka hesabına yazılır. Borcu olan serviste ödeme sözü tarihi girilebilir; " + (FEATURES.sanalPos ? "online tahsilat açıksa ödeme linki gönderilebilir." : "banka dekontları elle girilir."),
       ] },
-      { id: "atolye", title: "Atölye servisi ve dış servis", text: [
+      ...(FEATURES.atolye ? [{ id: "atolye", title: "Atölye servisi ve dış servis", text: [
         "Cihaz servise getirildiyse servisin Atölye servisi bölümünden geliş tarihi, getiren kişi, müşterinin bildirdiği arıza, ek parçalar ve garanti kaydedilir; servis formunda da görünür.",
         "Dış servise gönder ile cihaz başka bir firmaya (tedarikçi cari) gönderilir. Dönüşte ücreti ve müşteriye yansıtılacak tutar girilir: ücret firmanın carisine alacak yazılır, yansıtılacak tutar servise \"Dış servis\" kalemi olarak eklenir.",
         "Cihaz dış servisten dönmeden müşteriye teslim edilemez. Teslim tarihi ve teslim alan kişi kaydedilir; gerekirse teslim geri alınır.",
         "Teknik Servis > Atölye / dış servis sayfası serviste bekleyen, dış serviste olan ve teslim edilen cihazları gösterir. Dış servis kaydı olan servis silinemez.",
-      ] },
+      ] }] : []),
       { id: "duzeltme", title: "Yeniden açma ve silme", text: [
         "Yeniden açınca tahsilatlar ters kayıtla geri alınır, ödenmemiş hakediş silinir. Ödenmiş hakedişi olan servis açılamaz. Yapılmış servis silinemez.",
       ] },
@@ -169,7 +168,7 @@ export const GUIDE: GuideTopic[] = [
       { id: "nasil", title: "Nasıl çalışır?", text: [
         "Program bir kez internetle açıldıktan sonra servisler, müşteriler, görevler ve stok bilgisi telefona kaydedilir.",
         "İnternet yokken menüden servisler, servis detayı, müşteriler, müşteri kartı, görevler, stok, satış ve yeni servis telefondaki son bilgilerle açılır. Üstte \"Telefondaki veriler\" saatini görürsünüz.",
-        "Servisi bitirme (fotoğraf, imza, nakit), tahsilat, yeni müşteri, not, görev tamamlama ve satış telefonda sıraya girer; internet gelince sırayla kendiliğinden gönderilir. Kayıt, işlemi telefonda yaptığınız saatle yazılır.",
+        "Servisi bitirme (kullanılan kalemler, tespit, fotoğraf), tahsilat, yeni müşteri, not, görev tamamlama ve satış telefonda sıraya girer; internet gelince sırayla kendiliğinden gönderilir. Kayıt, işlemi telefonda yaptığınız saatle yazılır.",
         "Raporlar, muhasebe toplamları ve kasa bakiyeleri güncel bilgi istediği için internetsiz açılmaz; \"Bu ekran internet ister\" yazar.",
       ] },
       { id: "sira", title: "Bekleyen işlemler", text: [

@@ -965,3 +965,16 @@ dialog.finder::backdrop { background: rgba(15, 23, 42, .45); }
 .rating-stars input:focus-visible + label { outline: 2px solid var(--accent, #0061a4); border-radius: 6px; }
 .rating-page .rating-google { display: block; text-align: center; padding: 11px 0; font-size: 15px; }
 .rating-show { font-size: 22px; color: #f5a623; letter-spacing: 2px; margin-bottom: 6px; } .rating-show .muted { color: var(--line-2, #c8ced6); } .rating-show b { font-size: 14px; color: var(--text); letter-spacing: 0; margin-left: 6px; }
+
+/* [MÜŞTERİ 2026-12-25] servis sayfası: Ertele / İptal et küçük açılır form, İŞİ BİTİR'de kullanılan kalemler */
+.wo-acts details.wo-pop > summary { list-style: none; }
+.wo-acts details.wo-pop > summary::-webkit-details-marker { display: none; }
+.wo-acts details.wo-pop[open] { flex-basis: 100%; order: 10; }
+.wo-acts details.wo-pop[open] > summary { margin-bottom: 8px; background: var(--panel-2); }
+.wo-acts details.wo-pop > form { border: 1px solid var(--line); border-radius: var(--r); padding: 12px; }
+.used-items { display: grid; gap: 6px; }
+.used-items .used-row, .used-items .used-add { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.used-items .used-name { flex: 1 1 180px; min-width: 0; }
+.used-items .used-row input[type=number] { width: 90px; }
+.used-items .used-add input[type=search] { flex: 1 1 160px; min-width: 0; }
+.used-items .used-add select { flex: 2 1 200px; min-width: 0; }
