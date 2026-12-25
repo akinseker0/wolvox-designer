@@ -76,7 +76,7 @@ export default async function FaturaTasarimi({ searchParams }: { searchParams: P
             </p>
           ) : (
             <p className="small" style={{ marginTop: 0 }}>
-              Servis fişi (servisteki &quot;Servis formu&quot;) e-belge değildir. Hazır şablon, Sonka&apos;nın sabit servis formudur: firma, müşteri, cihaz,
+              Servis fişi e-belge değildir. Hazır şablon, Sonka&apos;nın sabit servis fişidir: firma, müşteri, cihaz,
               randevu ve çalışma saatleri, geliş / teslim, arıza, tespit, yapılan işlemler ve malzemeler, toplamlar, personel notu ve imza kutuları.
               Kendi düzeninizi &quot;XSLT tasarım&quot;dan yazıp servis fişinde kullanabilirsiniz; yazdırma ve tarayıcının &quot;PDF olarak kaydet&quot;i o tasarımla çıkar.
             </p>
@@ -169,7 +169,7 @@ export default async function FaturaTasarimi({ searchParams }: { searchParams: P
           <div className="small muted" style={{ marginTop: 0 }}>
             <p style={{ marginTop: 0 }}>
               Servis fişinin yazdırma görünümünü buradan kodla belirleyebilirsiniz. Şablon, servisten üretilen ServisFisi XML&apos;ine uygulanır
-              (alanlar Wolvox&apos;un servis fişi raporlarındaki alanlarla aynı). &quot;Yeni tasarım&quot; hazır servis formunun kodundan başlar.
+              (alanlar Wolvox&apos;un servis fişi raporlarındaki alanlarla aynı). &quot;Yeni tasarım&quot; hazır servis fişinin kodundan başlar.
               Birden fazla tasarım kaydedip &quot;Tasarımlar&quot;dan servis fişinde kullanılacak olanı seçebilirsiniz; önizleme yazdıkça örnek servis fişine uygulanır.
               Tarihler yyyy-aa-gg (saatliyse yyyy-aa-gg SS:dd), tutarlar noktalı ondalıkla gelir (format-number ile biçimlendirin).
               Başka dosya ya da adres okuyan yapılar (document(), xsl:include, DOCTYPE) kullanılamaz; görseller yalnız data: adresiyle çizilir.

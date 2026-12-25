@@ -133,7 +133,7 @@ export async function WoList({ listKey, searchParams }: { listKey: string; searc
                   <td><WoBadge status={w.status} /></td>
                   <td className="r">{tl(w.totalAmount)}</td>
                   <td>{canDraftInv && w.invoiceStatus !== "ISSUED" && (w.status === "DONE" || w.status === "COMPLETED") && Number(w.totalAmount) > 0 ? (
-                    <Link className="btn sm" href={`/fatura/yeni?is=${w.id}`}>Fatura kes</Link>
+                    <Link className="btn sm" href={`/fatura/yeni?is=${w.id}`}>Faturalandır</Link>
                   ) : w.invoiceStatus === "NONE" ? <span className="muted small">—</span> : <Badge kind={w.invoiceStatus === "ISSUED" ? "COMPLETED" : "POSTPONED"}>{INVOICE_FLAG[w.invoiceStatus]}</Badge>}</td>
                   <td><div className="inline">{canPrio && open ? (
                     <form action={setWorkOrderPriority} className="inline"><input type="hidden" name="id" value={w.id} /><input type="hidden" name="priority" value={isAcil(w.priority) ? "NORMAL" : "ACIL"} /><Submit className={isAcil(w.priority) ? "sm" : "sm danger"}>{isAcil(w.priority) ? "Acil değil" : "Acil yap"}</Submit></form>

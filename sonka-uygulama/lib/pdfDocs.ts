@@ -176,7 +176,7 @@ export async function servicePdf(id: string): Promise<{ buf: Buffer; no: string 
     FEATURES.cihazGaranti ? `Garanti: ${wo.underWarranty ? "Garanti kapsamında" : "Garanti dışı"}` : "",
   ].filter(Boolean).join("\n");
   const spec: PdfSpec = {
-    title: "SERVİS FORMU",
+    title: "SERVİS FİŞİ",
     banner: wo.status === "CANCELLED" ? "İPTAL EDİLDİ" : null,
     company: await companyBlock(),
     meta: [["Form no", String(wo.orderNo)], ["Tarih", day(wo.doneAt ?? wo.scheduledAt ?? wo.createdAt)], ...(wo.technician ? [["Personel", wo.technician.name] as [string, string]] : [])],

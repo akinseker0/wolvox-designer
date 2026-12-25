@@ -1315,3 +1315,10 @@ PostgreSQL olmayan paylaşımlı hosting (gcPanel) için. Ana dal PostgreSQL ola
 - Hakediş ve satıcı primi serviste yalnız tamamlama ya da tüm hakediş yetkisi olana görünür. "Tamamla" kartı: personelin adı ve tek tutar; ek satır ve prim kapalı bölümde. Kayıttan sonra mesaj kime ne kadar yazıldığını söyler.
 - Her sayfada: kayıt formu aynı sayfaya dönünce ekran basılan yerde kalır, açık bölümler açık kalır (başarılı kayıtta açılır kutu kapanır), liste kaydırması korunur; başka sayfaya gidilince sayfa başından açılır; geri / ileri önceki yere döner (components/keep-place.tsx). Mesaj ekranın üstünde sabit görünür (basılan düğme üstteyse altta), başarı mesajı 5 sn'de kapanır.
 - Projede "Malzeme çıkışı"nda büyüteç ürün kutusunun yanında.
+
+## 2026-12-25 · Servis fişi ve "Fişi faturalandır" (müşteri isteği, Wolvox gibi)
+
+- Biten serviste tek "Servis fişi" kartı: fiş no, tutar (parayı gören yetkilerde), Fişi aç, PDF indir, WhatsApp ve "Fişi faturalandır" (taslak varsa onu açar). Faturalanınca kartta fatura no bağlantı olur, düğme kalkar. Açık serviste fiş kartı ve fatura düğmesi yok.
+- Kalktı: üstteki "Fatura kes", Diğer'deki "Servis formunu paylaş", servis sayfasındaki "Bu servis faturalanmayacak" (Bekleyenler'de duruyor) ve harici fatura no (Düzenle'de "Başka yerde kesilen fatura").
+- Her yerde "Servis fişi" (basılan sayfa ve PDF başlığı "SERVİS FİŞİ", "Fiş No"). Bekleyenler ve servis listesinde satırdaki düğme "Faturalandır".
+- Denendi: iki servis tek faturada; fatura kesilince cari bakiye değişmedi (servis borcu bir kez).

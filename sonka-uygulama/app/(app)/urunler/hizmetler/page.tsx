@@ -13,7 +13,7 @@ function ServiceForm({ s }: { s?: Service | null }) {
       {s ? <input type="hidden" name="id" value={s.id} /> : null}
       <label className="f">Hizmet kodu<input name="code" maxLength={30} defaultValue={s?.code ?? ""} style={{ width: 100 }} /></label>
       <label className="f">Hizmet adı<input name="name" required defaultValue={s?.name} /></label>
-      <label className="f">Servis formunda<select name="kind" defaultValue={s?.kind ?? "DIGER"}><option value="ISCILIK">İşçilik</option><option value="ULASIM">Ulaşım</option><option value="DIGER">Diğer</option></select></label>
+      <label className="f">Servis fişinde<select name="kind" defaultValue={s?.kind ?? "DIGER"}><option value="ISCILIK">İşçilik</option><option value="ULASIM">Ulaşım</option><option value="DIGER">Diğer</option></select></label>
       <label className="f">Birim<input name="unitName" maxLength={20} placeholder="Saat, adet..." defaultValue={s?.unitName ?? ""} style={{ width: 90 }} /></label>
       <label className="f">Varsayılan fiyat<input name="defaultPrice" inputMode="decimal" defaultValue={s ? String(n(s.defaultPrice)) : "0"} style={{ width: 110 }} /></label>
       <label className="f">Periyodik bakım (ay)<input name="maintenanceMonths" type="number" min={1} defaultValue={s?.maintenanceMonths ?? ""} style={{ width: 90 }} /></label>

@@ -1164,7 +1164,7 @@ export async function logWorkOrderWhatsApp(id: string, to: string | null) {
   const wo = await db.workOrder.findUnique({ where: { id } });
   if (!wo || !canSee(me, wo, { printForm: true })) return;
   const num = to ? to.replace(/\D/g, "").slice(0, 15) : null;
-  await db.docSendLog.create({ data: { refType: "WorkOrder", refId: wo.id, channel: "WHATSAPP", to: num, status: "GONDERILDI", note: "WhatsApp'ta servis formu bağlantısıyla açıldı", userId: me.id } });
-  await db.$transaction((tx) => woEvent(tx, wo.id, me.id, EVENT.SHARED, "Servis formu WhatsApp'la paylaşıldı"));
-  await audit(me, "UPDATE", "WorkOrder", { entityId: wo.id, label: `Servis ${wo.orderNo} · servis formu WhatsApp'la paylaşıldı`, customerId: wo.customerId });
+  await db.docSendLog.create({ data: { refType: "WorkOrder", refId: wo.id, channel: "WHATSAPP", to: num, status: "GONDERILDI", note: "WhatsApp'ta servis fişi bağlantısıyla açıldı", userId: me.id } });
+  await db.$transaction((tx) => woEvent(tx, wo.id, me.id, EVENT.SHARED, "Servis fişi WhatsApp'la paylaşıldı"));
+  await audit(me, "UPDATE", "WorkOrder", { entityId: wo.id, label: `Servis ${wo.orderNo} · servis fişi WhatsApp'la paylaşıldı`, customerId: wo.customerId });
 }
