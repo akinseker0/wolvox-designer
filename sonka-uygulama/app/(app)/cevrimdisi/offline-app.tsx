@@ -404,7 +404,7 @@ function FinishForm({ j, maxPhotos, started, save, onDone, init, initFiles, used
       } finally { setBusy(false); }
     }}>
       <UsedItems options={usedOptions} initial={(() => { try { return JSON.parse(init?.usedItems ?? "[]"); } catch { return []; } })()} />
-      <label className="f">Fotoğraf {initFiles?.length ? `(telefonda ${initFiles.length} fotoğraf var; yenisini seçerseniz yerine geçer)` : j.photos ? `(serviste ${j.photos} fotoğraf var)` : "(isteğe bağlı)"}<input name="photo" type="file" accept="image/*" multiple /></label>
+      <label className="f">Fotoğraf {initFiles?.length ? `(telefonda ${initFiles.length} fotoğraf var; yenisini seçerseniz yerine geçer)` : j.photos ? `(serviste ${j.photos} fotoğraf var)` : "(isteğe bağlı)"}<input name="photo" type="file" accept="image/*" multiple data-shrink /></label>
       <label className="f wide">Arıza tespiti<textarea name="diagnosis" rows={2} placeholder="Ne buldunuz?" defaultValue={init?.diagnosis} /></label>
       <label className="f wide">Not<textarea name="closeNote" rows={2} defaultValue={init?.closeNote} /></label>
       <div className="wide"><div className="small"><b>Müşteri imzası</b> (isteğe bağlı){init?.signature ? " · telefonda kayıtlı imza var" : ""}</div><SignaturePad /><label className="f">İmzalayan ad soyad<input name="signedName" defaultValue={init?.signedName} /></label></div>
