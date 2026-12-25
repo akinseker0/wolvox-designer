@@ -58,7 +58,7 @@ export default async function Kasalar({ searchParams }: { searchParams: Promise<
         <Link className={resmi === false ? "on" : ""} href={resmiLink("0")}>Gayri resmi</Link>
       </div>
       {centers.map((c) => (
-        <Card key={c.id} title={<><Link href={link(`/finans/kasalar/${c.id}`)}>{c.name}</Link>{c.isOfficial ? "" : <span className="small muted"> · gayri resmi</span>}{c.active ? "" : <span className="small muted"> · pasif</span>}</>} right={<Link className="small" href={link(`/finans/kasalar/${c.id}`)}>Merkez hareketleri</Link>}>
+        <Card key={c.id} title={<><Link href={link(`/finans/kasalar/${c.id}`)}>{c.name}</Link>{c.isOfficial ? "" : <span className="small muted"> · gayri resmi</span>}{c.active ? "" : <span className="small muted"> · pasif</span>}</>}>
           <div className="grid g3">
             <div className="stat"><div className="v">{tl(boxBal(c.id, "CASH"))}</div><div className="l">Kasada duran nakit</div></div>
             <div className="stat"><div className="v">{tl(bankTotal)}</div><div className="l">Bankada, TL karşılığı{missingRate.length ? ` (${missingRate.join(", ")} kuru yok)` : ""}</div></div>
@@ -67,7 +67,6 @@ export default async function Kasalar({ searchParams }: { searchParams: Promise<
           <Flow f={io("cashboxId", c.id)} />
         </Card>
       ))}
-      <p className="small muted">Banka hesapları ve bakiyeleri <Link href={link("/finans/bankalar")}>Bankalar</Link> sayfasında.</p>
       {FEATURES.partner ? <Card title="Partner kasaları">
         <p className="small muted">Partner servisinde tüm ödeme türleri partnere yazılır.</p>
         {boxes.filter((b) => b.type === "PARTNER").length === 0 ? <div className="small">Partner kasası yok.</div> : (

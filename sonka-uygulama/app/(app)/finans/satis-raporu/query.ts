@@ -55,7 +55,7 @@ export async function buildReport(sp: SP, profit: boolean) {
     cells: [a.name, a.docs, ...(withQty ? [a.qty] : []), a.net, a.gross, ...(profit ? [a.cost, Math.round((a.net - a.cost) * 100) / 100, marginPct(a)] : []), pctOf(a.net, t.net)],
     href: a.href, drill: a.drill, sub: [a.sub, profit && a.missing ? `${a.missing} satırda maliyet yok` : null].filter(Boolean).join(" · ") || undefined,
   });
-  const aggFoot = (rows: Agg[]) => ["Toplam", null, ...(withQty ? [null] : []), t.net, t.gross, ...(profit ? [t.cost, t.profit, t.rate] : []), rows.length ? 100 : null];
+  const aggFoot = (rows: Agg[]) => ["Toplam", t.docs, ...(withQty ? [null] : []), t.net, t.gross, ...(profit ? [t.cost, t.profit, t.rate] : []), rows.length ? 100 : null];
   const agg = (title: string, first: string, rows: Agg[], note?: string): Report => ({ title, cols: aggCols(first), rows: rows.map(aggRow), foot: aggFoot(rows), note });
 
   let rep: Report;

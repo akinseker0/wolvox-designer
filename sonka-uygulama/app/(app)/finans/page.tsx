@@ -36,7 +36,6 @@ export default async function FinansOzet() {
   return (
     <>
       <PageHead title="Muhasebe" sub="Kasa, tahsilat ve hakediş kontrolü.">
-        <Link className="btn" href="/finans/kasalar">Kasa detayı</Link>
         {can(u, "finance.receivables", "workorders.collect") ? <Link className="btn primary" href="/finans/alacaklar">Tahsilat al</Link> : null}
       </PageHead>
       <SubTabs items={finTabs(u)} groups={FIN_TAB_GROUPS} active="/finans" />
@@ -57,14 +56,14 @@ export default async function FinansOzet() {
           </Table>
         </Card>
         <div>
-          <Card title="Bekleyen hakedişler" right={<Link className="small" href="/finans/hakedisler?status=PENDING">Tümü</Link>}>
+          <Card title="Bekleyen hakedişler">
             {pend.length === 0 ? <Empty>Bekleyen hakediş yok.</Empty> : (
               <Table head={["Personel", "Bekleyen"]}>
                 {pend.map((p) => <tr key={p.userId}><td>{users.find((x) => x.id === p.userId)?.name}</td><td className="r">{tl(p._sum.amount)}</td></tr>)}
               </Table>
             )}
           </Card>
-          <Card title="Müşteri alacakları" right={<Link className="small" href="/finans/alacaklar">Tümü</Link>}>
+          <Card title="Müşteri alacakları">
             {rec.woRows.length === 0 ? <Empty>Alacak yok.</Empty> : (
               <Table head={["Müşteri", "Servis", "Kalan"]}>
                 {[...rec.woRows].sort((a, b) => b.remaining - a.remaining).slice(0, 10).map((w) => (

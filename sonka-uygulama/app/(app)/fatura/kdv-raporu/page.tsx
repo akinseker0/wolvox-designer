@@ -1,5 +1,5 @@
 import { requirePerm } from "@/lib/auth";
-import { PageHead, Card, Table, Empty, Stat } from "@/components/ui";
+import { PageHead, Card, Table, Empty } from "@/components/ui";
 import { tl, isoDate } from "@/lib/format";
 import { vatReport } from "@/lib/vatReport";
 import { codeName } from "@/lib/taxCodes";
@@ -27,17 +27,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
           <button>Göster</button>
         </form>
       </Card>
-      <div className="grid g4">
-        <Stat color="blue" label="Hesaplanan KDV (satış)" value={tl(r.sales.vat)} />
-        <Stat color="orange" label="Alıcının tevkif ettiği" value={tl(r.sales.withholding)} />
-        <Stat color="green" label="İndirilecek KDV (alış)" value={tl(r.purch.vat)} />
-        <Stat color={r.payable >= 0 ? "red" : "purple"} label={r.payable >= 0 ? "Ödenecek KDV (tahmini)" : "Devreden KDV (tahmini)"} value={tl(Math.abs(r.payable))} />
-      </div>
       <Card title="Oranlara göre">
         {!r.rows.length ? <Empty>Bu dönemde fatura yok.</Empty> : (
           <Table head={["Taraf", "KDV %", "Satır", "Matrah", "KDV", "Tevkifat"]} foot={<>
             <tr><th colSpan={3}>Satış toplamı</th><th className="r">{tl(r.sales.base)}</th><th className="r">{tl(r.sales.vat)}</th><th className="r">{tl(r.sales.withholding)}</th></tr>
             <tr><th colSpan={3}>Alış toplamı</th><th className="r">{tl(r.purch.base)}</th><th className="r">{tl(r.purch.vat)}</th><th className="r">{tl(r.purch.withholding)}</th></tr>
+            <tr><th colSpan={4}>{r.payable >= 0 ? "Ödenecek KDV (tahmini)" : "Devreden KDV (tahmini)"}</th><th className="r">{tl(Math.abs(r.payable))}</th><th /></tr>
           </>}>
             {r.rows.map((x) => <tr key={`${x.side}${x.rate}`}><td>{x.side === "SATIS" ? "Satış" : "Alış / masraf"}</td><td className="r">{x.rate}</td><td className="r">{x.count}</td><td className="r">{tl(x.base)}</td><td className="r">{tl(x.vat)}</td><td className="r">{x.withholding ? tl(x.withholding) : ""}</td></tr>)}
           </Table>

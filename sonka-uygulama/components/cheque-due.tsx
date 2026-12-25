@@ -21,7 +21,7 @@ export async function ChequeDueCard() {
   const late = part((c) => c.dueDate < today), week = part((c) => c.dueDate >= today && c.dueDate < in7), month = part((c) => c.dueDate >= today);
   const line = (x: ReturnType<typeof part>) => (x.cnt ? <>{x.inSum ? <span className="pos">alınacak {tl(x.inSum)}</span> : null}{x.inSum && x.outSum ? " · " : null}{x.outSum ? <span className="neg">ödenecek {tl(x.outSum)}</span> : null}</> : <span className="muted">yok</span>);
   return (
-    <Card title="Çek / senet vadeleri" right={<span className="actions"><Link className="btn sm" href="/finans/cek-senet?gun=7">7 gün</Link><Link className="btn sm" href="/finans/cek-senet?gun=30">30 gün</Link><Link className="btn sm" href="/finans/cek-senet/takvim">Takvim</Link></span>}>
+    <Card title="Çek / senet vadeleri" right={<span className="actions"><Link className="btn sm" href="/finans/cek-senet?gun=7">7 gün</Link><Link className="btn sm" href="/finans/cek-senet?gun=30">30 gün</Link></span>}>
       <div className="kv" style={{ marginBottom: 8 }}>
         <span>Vadesi geçmiş ({late.cnt})</span><span>{line(late)}</span>
         <span>Önümüzdeki 7 gün ({week.cnt})</span><span>{line(week)}</span>

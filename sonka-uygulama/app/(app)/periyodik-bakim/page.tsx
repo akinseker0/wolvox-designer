@@ -94,7 +94,7 @@ export default async function PeriyodikBakim({ searchParams }: { searchParams: P
       <details className="card" open={!!sp.ekle || !!sp.mq || !!sp.customerId}>
         <summary><b>Bakım ekle</b></summary>
         <p className="small muted">Aynı adreste açık hatırlatma varsa yenisiyle değiştirilir. Yalnız firma müşterileri.</p>
-        <CustomerPick path="/periyodik-bakim" q={sp.mq} keep={{ ekle: "1" }} where={{ partnerId: null }} />
+        <CustomerPick path="/periyodik-bakim" q={sp.mq} keep={{ ekle: "1" }} where={{ partnerId: null }} bulOnly />
         {picked ? (
           <form action={addReminder} className="inline" style={{ marginTop: 8 }}>
             <input type="hidden" name="customerId" value={picked.id} />

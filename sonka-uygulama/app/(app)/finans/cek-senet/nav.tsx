@@ -4,7 +4,8 @@ import { finTabs } from "@/lib/finance";
 import type { CurrentUser } from "@/lib/auth";
 import { routeOff } from "@/lib/features";
 
-const ITEMS: [string, string][] = [["/finans/cek-senet", "Evraklar"], ["/finans/cek-senet/yeni", "Çek / senet al"], ["/finans/cek-senet/yeni?yon=ver", "Çek / senet ver"], ["/finans/cek-senet/takvim", "Vade takvimi"], ["/finans/cek-senet/bordrolar", "Bordrolar"], ["/finans/cek-senet/defterler", "Çek defterleri"], ["/finans/cek-senet/rapor", "Çek / senet raporu"]];
+// [MÜŞTERİ 2026-12-25] Evraklar ve rapor sol menüde, al / ver listenin başlık düğmesinde; sekmede yalnız başka yoldan açılmayanlar
+const ITEMS: [string, string][] = [["/finans/cek-senet/takvim", "Vade takvimi"], ["/finans/cek-senet/bordrolar", "Bordrolar"], ["/finans/cek-senet/defterler", "Çek defterleri"]];
 
 /** Finans sekmeleri + çek/senet alt sekmeleri. */
 export function CekSenetNav({ u, active }: { u: CurrentUser; active: string }) {

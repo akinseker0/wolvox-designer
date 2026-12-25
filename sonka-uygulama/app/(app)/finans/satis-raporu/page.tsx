@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { tl } from "@/lib/format";
 import { SOURCE_LABEL } from "@/lib/salesReport";
 import { MAX_CODE } from "@/lib/customerGroups";
-import { PageHead, Card, Stat, Table, Empty } from "@/components/ui";
+import { PageHead, Card, Table, Empty } from "@/components/ui";
 import { buildReport, fmt, qsOf, readSp, TABS, type SP } from "./query";
 
 
@@ -64,12 +64,6 @@ export default async function SatisRaporu({ searchParams }: { searchParams: Prom
         ) : null}
       </Card>
 
-      <div className={`grid ${profit ? "g4" : "g3"}`} style={{ marginBottom: 14 }}>
-        <Stat color="blue" label={`Satış (KDV hariç) · ${t.docs} fatura`} value={tl(t.net)} />
-        <Stat color="aqua" label={`KDV dahil · KDV ${tl(t.vat)}`} value={tl(t.gross)} />
-        {profit ? <Stat color="orange" label="Alış maliyeti" value={tl(t.cost)} /> : null}
-        {profit ? <Stat color={t.profit < 0 ? "red" : "green"} label={`Brüt kâr · kâr oranı %${t.rate.toLocaleString("tr-TR")}`} value={tl(t.profit)} /> : <Stat color="purple" label="İadeler (KDV hariç)" value={tl(Math.abs(t.returns))} />}
-      </div>
       {profit && t.missing ? <div className="warnbox">{t.missing} satırda ürünün alış maliyeti bilinmiyor; bu satırların maliyeti 0 sayıldı. Ürün kartına alış fiyatı girilince ya da alış faturası işlenince maliyet görünür.</div> : null}
 
       <div className="tabs">{TABS.map(([k, l]) => <Link key={k} href={href({ tab: k })} className={tab === k ? "on" : ""}>{l}</Link>)}</div>
@@ -97,6 +91,7 @@ export default async function SatisRaporu({ searchParams }: { searchParams: Prom
         )}
         {rep.note && !(tab === "aylik" && rep.rows.length === 0) ? <p className="small muted">{rep.note}</p> : null}
         <p className="small muted">Satış tutarları KDV hariçtir. {profit ? "Maliyet alış maliyetidir (KDV hariç); hizmetlerin maliyeti 0 sayılır. Brüt kâra personel hakedişi, prim ve işletme giderleri dahil değildir; onlar Kâr / Zarar ve Gelir / gider raporundadır." : ""} Bir satıra tıklayınca o ürünün ya da müşterinin fatura satırları açılır.</p>
+        {rep.rows.length ? <p className="small muted">{[tab === "satirlar" || tab === "aylik" ? `${t.docs} fatura` : null, tab === "aylik" ? `Satış (KDV hariç) ${tl(t.net)}` : null, `KDV ${tl(t.vat)}`, tab === "aylik" ? `KDV dahil ${tl(t.gross)}` : null, tab === "aylik" && profit ? `Alış maliyeti ${tl(t.cost)}` : null, tab === "aylik" && profit ? `Brüt kâr ${tl(t.profit)} (%${t.rate.toLocaleString("tr-TR")})` : null, !profit && t.returns ? `İadeler (KDV hariç) ${tl(Math.abs(t.returns))}` : null].filter(Boolean).join(" · ")}</p> : null}
       </Card>
     </>
   );

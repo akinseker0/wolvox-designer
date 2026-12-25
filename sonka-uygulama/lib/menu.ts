@@ -215,7 +215,7 @@ export const FIN_TAB_GROUPS: { label: string; hrefs: string[] }[] = [
   { label: "Genel", hrefs: ["/finans", "/finans/bekleyenler"] },
   { label: "Cari ve tahsilat", hrefs: ["/finans/alacaklar", "/finans/cari", "/finans/cek-senet"] },
   { label: "Kasa ve banka", hrefs: ["/finans/kasalar", "/finans/bankalar", "/finans/gunluk-kasa", "/finans/krediler", "/finans/kredi-kartlari", "/finans/banka-masraf"] },
-  { label: "Gelir ve gider", hrefs: ["/finans/gelir-gider", "/finans/gelir-gider/butce"] },
+  { label: "Gelir ve gider", hrefs: ["/finans/gelir-gider"] }, // bütçe Gelir / Gider sayfasının "Bütçe" düğmesinde
   { label: "Raporlar", hrefs: ["/finans/cek-senet/rapor", "/finans/gelir-gider/rapor", "/finans/kar", "/finans/pos", "/finans/partner-ozet"] },
 ];
 
@@ -224,7 +224,7 @@ const TABS: Record<string, MenuChild[]> = {
 };
 
 /** Bir menünün alt bağlantıları sekme olarak (yalnız yetkili olunanlar). */
-export function tabsFor(key: string, allowed: (perms: string[]) => boolean): [string, string][] {
+export function tabsFor(key: string, allowed: (perms: string[]) => boolean, onlyTabOnly = false): [string, string][] {
   const m = MENU.find((x) => x.key === key);
-  return (TABS[key] ?? m?.children ?? []).filter((c) => !routeOff(c.href.split("?")[0]) && (!c.perms?.length || allowed(c.perms))).map((c) => [c.href, c.label]);
+  return (TABS[key] ?? m?.children ?? []).filter((c) => (!onlyTabOnly || c.tabOnly) && !routeOff(c.href.split("?")[0]) && (!c.perms?.length || allowed(c.perms))).map((c) => [c.href, c.label]);
 }

@@ -73,7 +73,6 @@ export default async function Urunler({ searchParams }: { searchParams: Promise<
   return (
     <>
       <PageHead title={`Ürün kartları (${total})`}>
-        <Link className="btn" href="/urunler/doviz-kuru">Dolar kuru: {r ? `${r.toLocaleString("tr-TR", { minimumFractionDigits: 4 })} ₺` : "—"}</Link>
         <Link className="btn primary" href="/urunler/yeni">Ürün ekle</Link>
       </PageHead>
       <SubTabs items={CATALOG_TABS} active="/urunler" />

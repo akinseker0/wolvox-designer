@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { tl } from "@/lib/format";
 import { monthBounds, monthLabel, validMonth } from "@/lib/finance";
 import { balancesByEmployee, fullName, hrTabs, personnelCost } from "@/lib/hr";
-import { PageHead, Card, SubTabs, Stat, Table, Empty } from "@/components/ui";
+import { PageHead, Card, SubTabs, Table, Empty } from "@/components/ui";
 
 /** [MÜŞTERİ 13c.2-3] Aylık personel maliyeti ve avans / ödenecek bakiyeleri */
 export default async function PersonelRapor({ searchParams }: { searchParams: Promise<{ ay?: string }> }) {
@@ -19,11 +19,6 @@ export default async function PersonelRapor({ searchParams }: { searchParams: Pr
       <PageHead title="Personel raporu" sub="Maliyet, o aya yazılan maaş, prim, ek ödeme, fazla mesai, personel masrafı, SGK / işveren maliyeti ve o ay oluşan servis / satış hakedişlerinden oluşur."><Link className="btn" href={`/personel/rapor/excel?ay=${month}`}>Excel</Link></PageHead>
       <SubTabs items={hrTabs(u)} active="/personel/rapor" />
       <div className="inline" style={{ marginBottom: 12 }}><Link className="btn sm" href={`/personel/rapor?ay=${b.prev}`}>‹</Link><b>{monthLabel(month)}</b><Link className="btn sm" href={`/personel/rapor?ay=${b.next}`}>›</Link></div>
-      <div className="grid g3" style={{ marginBottom: 14 }}>
-        <Stat color="red" label={`${monthLabel(month)} personel maliyeti`} value={tl(tot("total"))} />
-        <Stat color="orange" label="Toplam açık avans" value={tl(open.reduce((s, e) => s + e.advance, 0))} />
-        <Stat color="blue" label="Toplam ödenecek" value={tl(open.reduce((s, e) => s + Math.max(0, e.owed), 0))} />
-      </div>
       <Card title="Aylık personel maliyeti">
         {rows.length === 0 ? <Empty>Personel yok.</Empty> : (
           <Table head={["Personel", <span key="1" className="r">Maaş</span>, <span key="2" className="r">Prim / ek</span>, <span key="3" className="r">Fazla mesai</span>, <span key="4" className="r">Masraf</span>, <span key="5" className="r">SGK / işveren</span>, <span key="6" className="r">Hakediş</span>, <span key="7" className="r">Toplam</span>]}
@@ -34,7 +29,8 @@ export default async function PersonelRapor({ searchParams }: { searchParams: Pr
       </Card>
       <Card title="Avans ve ödenecek bakiyeleri (bugün)">
         {open.length === 0 ? <Empty>Açık bakiye yok.</Empty> : (
-          <Table head={["Personel", <span key="a" className="r">Açık avans</span>, <span key="o" className="r">Ödenecek</span>]}>
+          <Table head={["Personel", <span key="a" className="r">Açık avans</span>, <span key="o" className="r">Ödenecek</span>]}
+            foot={<tr><td><b>Toplam</b></td><td className="r">{tl(open.reduce((s, e) => s + e.advance, 0))}</td><td className="r">{tl(open.reduce((s, e) => s + Math.max(0, e.owed), 0))}</td></tr>}>
             {open.map((e) => <tr key={e.id}><td><Link href={`/personel/${e.id}`}>{fullName(e)}</Link>{e.active ? null : <span className="small muted"> · ayrıldı</span>}</td><td className="r">{tl(e.advance)}</td><td className={`r ${e.owed < 0 ? "neg" : ""}`}>{tl(e.owed)}</td></tr>)}
           </Table>
         )}

@@ -109,17 +109,11 @@ export function activeTab(items: [string, string][], active: string): string | n
 export function SubTabs({ items, active, groups }: { items: [string, string][]; active: string; groups?: { label: string; hrefs: string[] }[] }) {
   const on = activeTab(items, active);
   if (!groups) return <div className="tabs">{items.map(([href, label]) => <Link key={href} href={href} className={href === on ? "on" : ""}>{label}</Link>)}</div>;
-  // her sekme kendi grubuna; listede olmayan son gruba düşer; boş grup gizlenir
-  const last = groups.length - 1;
-  const rows = groups.map((g, i) => ({ label: g.label, items: items.filter(([h]) => { const k = groups.findIndex((x) => x.hrefs.includes(h.split("?")[0])); return k === i || (k < 0 && i === last); }) })).filter((g) => g.items.length);
-  const cur = rows.find((g) => g.items.some(([h]) => h === on)) ?? rows[0];
-  if (!cur) return null;
-  return (
-    <div className="tabgroups">
-      {rows.length > 1 ? <div className="tabs grp" role="tablist" aria-label="Bölümler">{rows.map((g) => <Link key={g.label} href={g.items[0][0]} className={g === cur ? "on" : ""}>{g.label}</Link>)}</div> : null}
-      <div className="tabs">{cur.items.map(([href, label]) => <Link key={href} href={href} className={href === on ? "on" : ""}>{label}</Link>)}</div>
-    </div>
-  );
+  // [MÜŞTERİ 2026-12-25] yalnız bu sayfanın grubundaki sekmeler; grup satırı yok (gruplar sol menüde)
+  const g = groups.find((x) => x.hrefs.includes(active.split("?")[0]));
+  const own = g ? items.filter(([h]) => g.hrefs.includes(h.split("?")[0])) : [];
+  if (!own.length) return null;
+  return <div className="tabs">{own.map(([href, label]) => <Link key={href} href={href} className={href === on ? "on" : ""}>{label}</Link>)}</div>;
 }
 export const CATALOG_TABS: [string, string][] = [["/urunler", "Ürün listesi"], ["/urunler/kategoriler", "Kategoriler"], ["/urunler/markalar", "Markalar"], ["/urunler/birimler", "Birimler"], ["/urunler/hizmetler", "Hizmetler"], ["/urunler/doviz-kuru", "Dolar kuru"]];
 export const STOCK_TABS: [string, string][] = [["/stok", "Stok durumu"], ["/stok/depolar", "Depolar"], ["/stok/toplu", "Toplu giriş / Excel"], ["/stok/hareketler", "Stok hareketleri"], ["/stok/depo-hareketleri", "Depo hareketleri"], ["/stok/sayim", "Sayım"], ["/stok/rezervasyon", "Ayrılan stok"], ["/stok/seri", "Seri / lot"], ["/stok/raporlar", "Raporlar"], ["/stok/maliyet", "Maliyet"], ["/stok/uretim", "Üretim"], ["/stok/partner", "Partner stoğu"], ["/stok/eksi", FEATURES.partner ? "Eksi stok / ödünç" : "Eksi stok"]].filter(([h]) => !routeOff(h)) as [string, string][];
