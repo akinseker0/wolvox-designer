@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { requireUser } from "@/lib/auth";
+import { requireUser, seesMoney } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { d, n, qty, showPhone, tl } from "@/lib/format";
 import { companyInfo } from "@/lib/quoteData";
@@ -22,7 +22,9 @@ export default async function ServisFormu({ params, searchParams }: { params: Pr
   });
   if (!wo || !canSee(u, wo, { printForm: true })) notFound();
   // [2026-12-21] Servis fişinde XSLT tasarımı kullanılıyorsa form o tasarımla, sunucuda çizilir (?hazir=1 sabit formu açar)
-  if (!sp.hazir && (await activeServiceXslt())) return <XsltPrint src={`/servis-formu/${wo.id}/belge`} auto={!!sp.yazdir} hazirHref={`/servis-formu/${wo.id}?hazir=1`} />;
+  // [MÜŞTERİ 2026-12-25] ücreti görmeyen (teknisyen) fişi fiyatsız görür: tasarımda fiyat alanları olduğu için sabit fiş açılır
+  const money = seesMoney(u);
+  if (money && !sp.hazir && (await activeServiceXslt())) return <XsltPrint src={`/servis-formu/${wo.id}/belge`} auto={!!sp.yazdir} hazirHref={`/servis-formu/${wo.id}?hazir=1`} />;
   const co = await companyInfo();
   const paid = wo.payments.reduce((s, p) => s + n(p.amount), 0);
   const sub = costTotals(wo.items);
@@ -54,14 +56,14 @@ export default async function ServisFormu({ params, searchParams }: { params: Pr
       </tbody></table>
       <h3>YAPILAN İŞLEMLER VE KULLANILAN MALZEMELER</h3>
       <table className="items">
-        <thead><tr><th>#</th><th>Ürün / Hizmet</th><th>Tür</th><th>Miktar</th><th>Birim fiyat</th><th>Tutar</th></tr></thead>
-        <tbody>{rows.map((i, k) => i ? <tr key={k}><td>{k + 1}</td><td>{i.name}{FEATURES.cihazGaranti && i.warranty ? " (garanti)" : ""}{i.serials ? ` · No: ${i.serials.split(/[\n,;]+/).map((x: string) => x.trim()).filter(Boolean).join(", ")}` : ""}</td><td>{COST_TYPE[i.costType ?? (i.kind === "PRODUCT" ? "PARCA" : "DIGER")]}</td><td>{qty(i.quantity)}</td><td>{tl(i.unitPrice)}</td><td>{tl(n(i.unitPrice) * n(i.quantity))}</td></tr> : <tr key={k}><td>{k + 1}</td><td>&nbsp;</td><td></td><td></td><td></td><td></td></tr>)}</tbody>
-        <tfoot>
+        <thead><tr><th>#</th><th>Ürün / Hizmet</th><th>Tür</th><th>Miktar</th>{money ? <><th>Birim fiyat</th><th>Tutar</th></> : null}</tr></thead>
+        <tbody>{rows.map((i, k) => i ? <tr key={k}><td>{k + 1}</td><td>{i.name}{FEATURES.cihazGaranti && i.warranty ? " (garanti)" : ""}{i.serials ? ` · No: ${i.serials.split(/[\n,;]+/).map((x: string) => x.trim()).filter(Boolean).join(", ")}` : ""}</td><td>{COST_TYPE[i.costType ?? (i.kind === "PRODUCT" ? "PARCA" : "DIGER")]}</td><td>{qty(i.quantity)}</td>{money ? <><td>{tl(i.unitPrice)}</td><td>{tl(n(i.unitPrice) * n(i.quantity))}</td></> : null}</tr> : <tr key={k}><td>{k + 1}</td><td>&nbsp;</td><td></td><td></td>{money ? <><td></td><td></td></> : null}</tr>)}</tbody>
+        {money ? <tfoot>
           {(["PARCA", "ISCILIK", "ULASIM", "DIGER"] as const).filter((k) => sub[k]).map((k) => <tr key={k}><th colSpan={5}>{COST_TYPE[k]}</th><td>{tl(sub[k])}</td></tr>)}
           <tr><th colSpan={5}>TOPLAM</th><td>{tl(wo.totalAmount)}</td></tr>
           <tr><th colSpan={5}>Tahsil edilen</th><td>{tl(paid)}</td></tr>
           <tr><th colSpan={5}>Kalan</th><td>{tl(n(wo.totalAmount) - paid)}</td></tr>
-        </tfoot>
+        </tfoot> : null}
       </table>
       <div className="box"><b>Personel notu:</b> {wo.closeNote ?? ""}</div>
       <p className="small">Yukarıda belirtilen işlemler yapılmış, cihaz çalışır durumda teslim edilmiştir. Müşteri, cihazı kontrol ederek teslim almıştır.</p>

@@ -188,7 +188,7 @@ export function UrunBul({ onPick, alis = false, single = false }: { onPick: (id:
           { key: "ad", label: "Ürün adı", cell: (r) => <b>{r.name}</b>, className: "finder-name" },
           { key: "grup", label: "Marka / grup", cell: (r) => r.group || "—" },
           { key: "stok", label: "Stok", cell: (r) => <span className={r.qty <= 0 ? "muted" : undefined}>{qtyText(r.qty)} {r.unit}</span>, className: "r" },
-          { key: "fiyat", label: "Satış fiyatı", cell: (r) => money(r.price), className: "r" },
+          ...(meta.showPrice === false ? [] : [{ key: "fiyat", label: "Satış fiyatı", cell: (r: UrunRow) => money(r.price), className: "r" }]),
           ...(meta.showBuy ? [{ key: "alis", label: "Alış fiyatı", cell: (r: UrunRow) => money(r.buy), className: "r" }] : []),
         ]} /> : null}
     </>

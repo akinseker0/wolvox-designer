@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { requireUser, can, type CurrentUser } from "@/lib/auth";
+import { requireUser, can, seesMoney, type CurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { cashboxBalances, receivables } from "@/lib/ledger";
 import { d, dt, hhmm, n, qty, showPhone, tl, dayStart, dayEnd } from "@/lib/format";
@@ -92,7 +92,7 @@ async function TechHome({ u }: { u: CurrentUser }) {
                 {t ? <div className="small">Yeni adres: {addressLine(t)}</div> : null}
                 {w.description ? <div className="small muted">{w.description}</div> : null}
                 {w.items.length ? <div className="small">{w.items.map((i) => `${i.name} × ${qty(i.quantity)}`).join(", ")}</div> : null}
-                <div className="small">Alınacak: <b>{tl(due)}</b></div>
+                {seesMoney(u) && due > 0.009 ? <div className="small">Alınacak: <b>{tl(due)}</b></div> : null}
                 <div className="actions" style={{ marginTop: 8 }}>
                   {w.customer.phone ? <a className="btn sm" href={`tel:0${w.customer.phone}`}>Ara</a> : null}
                   {w.customer.phone ? <a className="btn sm" target="_blank" rel="noreferrer" href={`https://wa.me/90${w.customer.phone}?text=${encodeURIComponent("Merhaba, servis için yola çıktım.")}`}>WhatsApp</a> : null}
@@ -104,7 +104,7 @@ async function TechHome({ u }: { u: CurrentUser }) {
           })}
         </div>
       )}
-      <CollectDueCard userId={u.id} />
+      {seesMoney(u) ? <CollectDueCard userId={u.id} /> : null}
       <TodayTasks u={u} />
     </>
   );

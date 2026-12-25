@@ -1322,3 +1322,10 @@ PostgreSQL olmayan paylaşımlı hosting (gcPanel) için. Ana dal PostgreSQL ola
 - Kalktı: üstteki "Fatura kes", Diğer'deki "Servis formunu paylaş", servis sayfasındaki "Bu servis faturalanmayacak" (Bekleyenler'de duruyor) ve harici fatura no (Düzenle'de "Başka yerde kesilen fatura").
 - Her yerde "Servis fişi" (basılan sayfa ve PDF başlığı "SERVİS FİŞİ", "Fiş No"). Bekleyenler ve servis listesinde satırdaki düğme "Faturalandır".
 - Denendi: iki servis tek faturada; fatura kesilince cari bakiye değişmedi (servis borcu bir kez).
+
+## 2026-12-25 · Teknisyen ücret, tutar ve hakediş görmez (müşteri isteği)
+
+- Yeni yetki "Ücret ve hakedişleri görür" (prices.view): fiyat, tutar, tahsilat, kalan, prim ve hakediş yalnız bununla görünür ve sunucudan gönderilir. Veritabanı adımı 0007: yerleşik teknisyen rolü dışındaki bütün rollere verilir (bugün gördüklerini görmeye devam ederler); yerleşik teknisyen rolünden "Kendi kasası" ve "Kendi hakedişleri" alınır. Kişiye özel yetkilere ve kayıtlara dokunulmaz; teknisyen kasasındaki para ofiste görünür ve merkeze teslim edilebilir.
+- Yetkisi olmayan: servis listelerinde Tutar / Fatura sütunu, ana sayfada "Alınacak" ve "Tahsilat bekleyenler", servis sayfasında fiyat, tutar ve "Müşteriden alınacak" kartı (kalemler ürün ve miktar), basılan servis fişi ve PDF'inde fiyat ve toplamlar (tasarımlı fiş yerine fiyatsız hazır fiş), internetsiz veride fiyat ve tutarlar, Ürün bul'da Satış fiyatı sütunu ve fiyat sıralaması.
+- Teknisyen olarak 61 sayfa ve internetsiz veri tarandı; yönetici ve satış kullanıcısı aynı tutarları görüyor.
+- Not: ofis bir servisin tahsilatını teknisyene verirse ("Parayı kim alacak"), teknisyen tutarı görmez; tahsilat yapacak kişiye bu yetki verilmeli.

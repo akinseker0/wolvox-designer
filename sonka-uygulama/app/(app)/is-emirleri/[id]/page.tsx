@@ -2,7 +2,7 @@ import Link from "next/link";
 import { UrunBulSelect } from "@/components/finder";
 import { RefundForm, refundLeft } from "@/components/refund-form";
 import { notFound } from "next/navigation";
-import { requireUser, can } from "@/lib/auth";
+import { requireUser, can, seesMoney } from "@/lib/auth";
 import { payBanks } from "@/lib/bank";
 import { db } from "@/lib/db";
 import { issuedInvoiceFor } from "@/lib/invoice";
@@ -109,7 +109,8 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
   const earnFirm = wo.earnings.find((e) => e.type === "FIRMA_PAYI");
   const anyPaidEarning = wo.earnings.some((e) => e.status === "PAID");
   // [MÜŞTERİ 2026-12-25] hakediş ve prim serviste yalnız tamamlama / tüm hakediş yetkisi olana görünür (teknisyen görmez)
-  const seeFees = can(u, "workorders.complete", "earnings.all");
+  const money = seesMoney(u); // [MÜŞTERİ 2026-12-25] fiyat, tutar, tahsilat, kalan yalnız bu yetkiyle (teknisyen görmez)
+  const seeFees = money && can(u, "workorders.complete", "earnings.all");
   const upName = (uid: string) => uploaderNames.find((x) => x.id === uid)?.name ?? "—";
 
   const finishShown = open && (own || can(u, "workorders.complete"));
@@ -119,7 +120,21 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
   ];
   // [MÜŞTERİ 2026-12-25] Fiyatı yalnız "Servis kalemleri ve fiyatları" yetkisi olan girer / değiştirir (sunucuda da)
   const canPrice = can(u, "workorders.items");
-  const itemsTable = (
+  const itemsTable = !money ? (
+      <Table head={["Ürün / Hizmet", "Miktar", ""]}>
+        {wo.items.map((i) => (
+          <tr key={i.id}>
+            <td>{i.name}{i.fromSale ? <span className="small muted"> · satıştan</span> : null}{i.serials ? <span className="small muted"> · No: {i.serials}</span> : null}</td>
+            {itemsEditable && !i.fromSale ? (
+              <>
+                <td><form action={updateWorkOrderItem} className="inline"><input type="hidden" name="id" value={i.id} /><input name="quantity" type="number" step="0.001" min="0.001" defaultValue={n(i.quantity)} style={{ width: 70 }} /><Submit className="sm">Kaydet</Submit></form></td>
+                <td><form action={removeWorkOrderItem}><input type="hidden" name="id" value={i.id} /><Submit className="sm danger" confirm={`${i.name} kaldırılsın mı?`}>Kaldır</Submit></form></td>
+              </>
+            ) : <><td className="r">{qty(i.quantity)}</td><td></td></>}
+          </tr>
+        ))}
+      </Table>
+  ) : (
       <Table head={["Ürün / Hizmet", "Tür", "Birim fiyat", "Miktar", "Toplam", ""]} foot={<>{(["PARCA", "ISCILIK", "ULASIM", "DIGER"] as const).filter((k) => sub[k]).map((k) => <span key={k} className="small muted">{COST_TYPE[k]}: {tl(sub[k])} · </span>)}Genel toplam: <b>{tl(total)}</b></>}>
         {wo.items.map((i) => (
           <tr key={i.id}>
@@ -156,8 +171,8 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
         <input type="hidden" name="workOrderId" value={wo.id} />
         <select name="ref" required defaultValue="">
           <option value="" disabled>Ürün / Hizmet seçin</option>
-          <optgroup label="Hizmetler">{services.map((s) => <option key={s.id} value={`SERVICE:${s.id}`}>{s.name}{s.defaultPrice ? ` · ${tl(s.defaultPrice)}` : ""}</option>)}</optgroup>
-          <optgroup label="Ürünler (depodan düşer)">{products.map((p) => <option key={p.id} value={`PRODUCT:${p.id}`}>{p.name}{p.code ? ` (${p.code})` : ""}{p.salePrice ? ` · ${tl(p.salePrice)}` : ""}{p.trackMode ? " · seri / lot sorulur" : ""}</option>)}</optgroup>
+          <optgroup label="Hizmetler">{services.map((s) => <option key={s.id} value={`SERVICE:${s.id}`}>{s.name}{money && s.defaultPrice ? ` · ${tl(s.defaultPrice)}` : ""}</option>)}</optgroup>
+          <optgroup label="Ürünler (depodan düşer)">{products.map((p) => <option key={p.id} value={`PRODUCT:${p.id}`}>{p.name}{p.code ? ` (${p.code})` : ""}{money && p.salePrice ? ` · ${tl(p.salePrice)}` : ""}{p.trackMode ? " · seri / lot sorulur" : ""}</option>)}</optgroup>
         </select>
         <UrunBulSelect name="ref" prefix="PRODUCT:" />
         {canPrice ? <input name="unitPrice" type="number" step="0.01" min="0" placeholder="Birim fiyat (boş = katalog)" style={{ width: 170 }} /> : null}
@@ -180,12 +195,11 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
           </div>
   );
   // [MÜŞTERİ 2026-12-25] Wolvox gibi: biten servisin kendisi servis fişidir; fiş buradan açılır, paylaşılır ve "Fişi faturalandır" ile faturaya aktarılır
-  const seeMoney = canPrice || seeFees || can(u, "invoice.draft", "invoice.issue", "invoice.view", "finance.receivables");
   const fisCard = (
   <Card title="Servis fişi" id="servis-fisi">
     <div className="kv">
       <div>Fiş no</div><div><b>{wo.orderNo}</b></div>
-      {seeMoney ? <><div>Tutar</div><div><b>{tl(total)}</b></div></> : null}
+      {money ? <><div>Tutar</div><div><b>{tl(total)}</b></div></> : null}
       {einv ? <><div>Fatura</div><div><Link href={`/fatura/${einv.id}`}>{einv.invoiceNo ?? "Fatura"}</Link></div></>
         : wo.invoiceStatus === "ISSUED" ? <><div>Fatura</div><div>{wo.externalInvoiceNo ? `${wo.externalInvoiceNo} (başka yerde kesildi)` : "Faturalandı"}</div></> : null}
     </div>
@@ -301,7 +315,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
       ) : null}
 
       {/* ───── Müşteriden alınacak ───── */}
-      {closed ? (
+      {closed && money ? (
         <Card title="Müşteriden alınacak" id="tahsilat">
           <div className="grid g3">
             <div className="stat"><div className="v">{tl(total)}</div><div className="l">Servis tutarı</div></div>

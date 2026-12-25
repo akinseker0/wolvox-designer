@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { requirePerm, can } from "@/lib/auth";
+import { requirePerm, can, seesMoney } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { d, isoDate, nbsp, tl } from "@/lib/format";
 import { getSetting } from "@/lib/settings";
@@ -54,6 +54,7 @@ export async function WoList({ listKey, searchParams }: { listKey: string; searc
   const inv = can(u, "invoice.draft", "invoice.issue");
   // [Müşteri isteği, 2026-12-17] "+ Fatura" işaretleme yerine biten işte doğrudan "Fatura kes"
   const canDraftInv = can(u, "invoice.draft", "invoice.issue");
+  const money = seesMoney(u); // [MÜŞTERİ 2026-12-25] teknisyen tutar ve fatura sütununu görmez
   const bulk = assign || inv;
   const pages = Math.ceil(count / PAGE);
   return (
@@ -105,7 +106,7 @@ export async function WoList({ listKey, searchParams }: { listKey: string; searc
           <thead>
             <tr>
               {bulk ? <th><SelectAll form="bulk" /></th> : null}
-              <th>Servis no</th><th>Müşteri</th><th>Servis türü</th><th>İlçe</th>{FEATURES.partner ? <th>Firma</th> : null}<th>Plan</th><th>Personel</th><th>Durum</th><th className="r">Tutar</th><th>Fatura</th><th></th>
+              <th>Servis no</th><th>Müşteri</th><th>Servis türü</th><th>İlçe</th>{FEATURES.partner ? <th>Firma</th> : null}<th>Plan</th><th>Personel</th><th>Durum</th>{money ? <><th className="r">Tutar</th><th>Fatura</th></> : null}<th></th>
             </tr>
           </thead>
           <tbody>
@@ -131,10 +132,12 @@ export async function WoList({ listKey, searchParams }: { listKey: string; searc
                     </form>
                   ) : w.technician?.name ?? "—"}</td>
                   <td><WoBadge status={w.status} /></td>
+                  {money ? <>
                   <td className="r">{tl(w.totalAmount)}</td>
                   <td>{canDraftInv && w.invoiceStatus !== "ISSUED" && (w.status === "DONE" || w.status === "COMPLETED") && Number(w.totalAmount) > 0 ? (
                     <Link className="btn sm" href={`/fatura/yeni?is=${w.id}`}>Faturalandır</Link>
                   ) : w.invoiceStatus === "NONE" ? <span className="muted small">—</span> : <Badge kind={w.invoiceStatus === "ISSUED" ? "COMPLETED" : "POSTPONED"}>{INVOICE_FLAG[w.invoiceStatus]}</Badge>}</td>
+                  </> : null}
                   <td><div className="inline">{canPrio && open ? (
                     <form action={setWorkOrderPriority} className="inline"><input type="hidden" name="id" value={w.id} /><input type="hidden" name="priority" value={isAcil(w.priority) ? "NORMAL" : "ACIL"} /><Submit className={isAcil(w.priority) ? "sm" : "sm danger"}>{isAcil(w.priority) ? "Acil değil" : "Acil yap"}</Submit></form>
                   ) : null}<Link className="btn sm" href={`/is-emirleri/${w.id}`}>Detay</Link></div></td>

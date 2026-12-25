@@ -48,6 +48,9 @@ export const getUser = cache(async (): Promise<CurrentUser | null> => {
   };
 });
 
+/** [MÜŞTERİ 2026-12-25] Ücret, tutar, tahsilat, kalan, prim ve hakediş görür mü ("teknisyen para görmez"); sunucuda da bununla süzülür. */
+export const seesMoney = (u: CurrentUser | null) => can(u, "prices.view");
+
 export function can(u: CurrentUser | null, ...anyOf: string[]): boolean {
   if (!u) return false;
   // Kapalı modülün yetkisi (lib/features.ts) süperadmin dahil kimseye açılmaz

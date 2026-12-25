@@ -305,7 +305,7 @@ function JobRow({ j, queued, showTech }: { j: Job; queued: boolean; showTech?: b
           {STATUS[j.status] ?? j.status}{j.scheduledAt ? ` · Planlanan ${day(j.scheduledAt)}` : ""}{j.appointmentAt ? ` · Randevu ${when(j.appointmentAt)}` : ""}{showTech && j.technician ? ` · ${j.technician}` : ""}
         </div>
       </div>
-      <div className="small">Alınacak <b>{tl(j.due)}</b></div>
+      {j.due > 0 ? <div className="small">Alınacak <b>{tl(j.due)}</b></div> : null}
     </a>
   );
 }
@@ -548,7 +548,7 @@ function StockView({ snap, save }: { snap: Snapshot; save: SaveFn }) {
         {move ? <StockForm snap={snap} save={async (k, s, f) => { await save(k, s, f); setMove(false); }} /> : null}
         <p className="small muted">Miktarlar telefondaki son verilerdir ({when(snap.at)}); arada yapılan satış ve hareketler görünmez.{snap.van ? ` Araç deposu: ${snap.van.name}.` : ""}</p>
         <div className="table-wrap"><table className="table">
-          <thead><tr><th>Ürün</th><th>Kod</th>{snap.levels.length ? <th className="num">Toplam</th> : null}{snap.van ? <th className="num">Aracımda</th> : null}{snap.saleWarehouse ? <th className="num">{snap.saleWarehouse.name}</th> : null}<th className="num">Fiyat</th></tr></thead>
+          <thead><tr><th>Ürün</th><th>Kod</th>{snap.levels.length ? <th className="num">Toplam</th> : null}{snap.van ? <th className="num">Aracımda</th> : null}{snap.saleWarehouse ? <th className="num">{snap.saleWarehouse.name}</th> : null}{snap.money ? <th className="num">Fiyat</th> : null}</tr></thead>
           <tbody>{hits.map((p) => (
             <tr key={p.id}>
               <td>{p.name}{snap.levels.length ? <div className="small muted">{snap.levels.filter((l) => l.p === p.id && l.q).map((l) => `${whName(l.w)}: ${l.q.toLocaleString("tr-TR")}`).join(" · ")}</div> : null}</td>
@@ -556,7 +556,7 @@ function StockView({ snap, save }: { snap: Snapshot; save: SaveFn }) {
               {snap.levels.length ? <td className="num">{(total.get(p.id) ?? 0).toLocaleString("tr-TR")}</td> : null}
               {snap.van ? <td className="num">{(van.get(p.id) ?? 0).toLocaleString("tr-TR")}</td> : null}
               {snap.saleWarehouse ? <td className="num">{(p.saleStock ?? 0).toLocaleString("tr-TR")}</td> : null}
-              <td className="num">{tl(p.price)}</td>
+              {snap.money ? <td className="num">{tl(p.price)}</td> : null}
             </tr>
           ))}</tbody>
         </table></div>

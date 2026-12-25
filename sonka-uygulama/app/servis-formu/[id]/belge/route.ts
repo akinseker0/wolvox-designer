@@ -1,6 +1,6 @@
 // [2026-12-21] Servis formu, servis fişinde kullanılan XSLT tasarımıyla sunucuda çizilmiş hâli (servis formu sayfasındaki çerçeve).
 // Tasarımın kodu tarayıcıya gitmez; sayfa korumalı alanda (CSP sandbox) açılır.
-import { requireUser } from "@/lib/auth";
+import { requireUser, seesMoney } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { canSee } from "@/lib/wo";
 import { serviceDesignHtml } from "@/lib/serviceDocData";
@@ -15,6 +15,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const { id } = await params;
   const wo = await db.workOrder.findUnique({ where: { id } });
   if (!wo || !canSee(me, wo, { printForm: true })) return text("Servis bulunamadı", 404);
+  if (!seesMoney(me)) return text("Fiyatlı fiş için yetkiniz yok", 403); // [MÜŞTERİ 2026-12-25] teknisyen fiyat görmez
   try {
     const r = await serviceDesignHtml(id);
     if (!r) return text("Servis fişinde XSLT tasarımı kullanılmıyor", 404);
