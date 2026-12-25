@@ -101,7 +101,7 @@ export function QuoteForm({ action, items, init, customer, picker, vatRates, rat
             <>
               <label className="f">Sipariş tarihi<input type="date" name="date" defaultValue={init.date} required /></label>
               <label className="f">Teslim tarihi<input type="date" name="deliveryDate" defaultValue={init.deliveryDate ?? ""} /></label>
-              <label className="f">Depo (rezervasyon ve sevk)<select name="warehouseId" defaultValue={init.warehouseId ?? ""}><option value="">Ana depo</option>{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select></label>
+              <label className="f">Depo (sevk)<select name="warehouseId" defaultValue={init.warehouseId ?? ""}><option value="">Ana depo</option>{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select></label>
               <label className="f wide">Sevk adresi<input name="shipAddress" list="ship-addr" defaultValue={init.shipAddress ?? addresses[0] ?? ""} /></label>
               {addresses.length ? <datalist id="ship-addr">{addresses.map((a) => <option key={a} value={a} />)}</datalist> : null}
             </>

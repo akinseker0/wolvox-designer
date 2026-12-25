@@ -87,8 +87,8 @@ export async function adjustLevel(fd: FormData) {
   const diff = Math.round((target - n(lvl.quantity)) * 1000) / 1000;
   if (!diff) return done("Değişiklik yok");
   await attempt(() => assertQty(db, lvl.productId, Math.abs(target)));
-  await db.$transaction((tx) => applyStock(tx, { productId: lvl.productId, warehouseId: lvl.warehouseId, owner: lvl.owner, ownerPartnerId: lvl.ownerPartnerId, quantity: diff, kind: "ADJUST", note: optStr(fd, "note") ?? "Sayım düzeltmesi", userId: me.id, manual: true }));
-  await audit(me, "UPDATE", "StockLevel", { entityId: lvl.id, label: `Sayım ${target}` });
+  await db.$transaction((tx) => applyStock(tx, { productId: lvl.productId, warehouseId: lvl.warehouseId, owner: lvl.owner, ownerPartnerId: lvl.ownerPartnerId, quantity: diff, kind: "ADJUST", note: optStr(fd, "note") ?? "Stok düzeltmesi", userId: me.id, manual: true }));
+  await audit(me, "UPDATE", "StockLevel", { entityId: lvl.id, label: `Stok düzeltme ${target}` });
   return done("Stok düzeltildi");
 }
 
@@ -221,7 +221,8 @@ export async function bulkStock(fd: FormData) {
 export async function importStock(fd: FormData) {
   const me = await requirePerm("stock.manage");
   // [2026-12-23] OPENING: açılış stoğu (Wolvox'tan aktarım): seçilen tarihli, maliyetli stok girişi; maliyet ortalamaya girer
-  const mode = str(fd, "mode") === "COUNT" ? "COUNT" : str(fd, "mode") === "OPENING" ? "OPENING" : "IN";
+  // [MÜŞTERİ 2026-12-25] sayım kipi kalktı (FEATURES.sayim); yanlış miktar Stok durumundaki "Düzelt" ile düzeltilir
+  const mode = str(fd, "mode") === "COUNT" && FEATURES.sayim ? "COUNT" : str(fd, "mode") === "OPENING" ? "OPENING" : "IN";
   const createMissing = fd.get("createMissing") === "on";
   const openRaw = str(fd, "openingDate");
   const openingDate = mode === "OPENING" && /^\d{4}-\d{2}-\d{2}$/.test(openRaw) ? new Date(`${openRaw}T12:00:00+03:00`) : null;
@@ -415,6 +416,7 @@ export async function saveLocation(fd: FormData) {
 // ───────── Ayrılan stok (Wolvox STOK_BLOKE) ─────────
 export async function reserveStock(fd: FormData) {
   const me = await requirePerm("stock.manage");
+  if (!FEATURES.rezervasyon) return fail("Ayrılan stok kaldırıldı");
   const q = num(fd, "quantity");
   if (!(q > 0)) return fail("Miktar sıfırdan büyük olmalı");
   const refType = ["Project", "Customer"].includes(str(fd, "refType")) ? str(fd, "refType") : null;
@@ -449,6 +451,7 @@ export async function reserveStock(fd: FormData) {
 /** İptal (RELEASED) ya da kullanıldı (USED) */
 export async function closeReservation(fd: FormData) {
   const me = await requirePerm("stock.manage");
+  if (!FEATURES.rezervasyon) return fail("Ayrılan stok kaldırıldı");
   const status = str(fd, "status") === "USED" ? "USED" : "RELEASED";
   const r = await db.stockReservation.findUnique({ where: { id: str(fd, "id") } });
   if (!r || r.status !== "ACTIVE") return fail("Açık ayırma bulunamadı");
@@ -460,6 +463,7 @@ export async function closeReservation(fd: FormData) {
 // ───────── Sayım fişi (Wolvox STOK_SAYIM) ─────────
 export async function createCount(fd: FormData) {
   const me = await requirePerm("stock.manage");
+  if (!FEATURES.sayim) return fail("Sayım kaldırıldı; yanlış miktarı Stok durumundaki Düzelt ile düzeltin");
   const id = await attempt(async () => {
     const w = await warehouse(db as unknown as Tx, str(fd, "warehouseId"));
     const date = optStr(fd, "date") ? new Date(`${str(fd, "date")}T12:00:00`) : new Date();
@@ -489,6 +493,7 @@ export async function createCount(fd: FormData) {
 /** Sayılan miktarları kaydeder (q_<satırId>); boş bırakılan satır sayılmadı sayılır */
 export async function saveCountLines(fd: FormData) {
   const me = await requirePerm("stock.manage");
+  if (!FEATURES.sayim) return fail("Sayım kaldırıldı; yanlış miktarı Stok durumundaki Düzelt ile düzeltin");
   const c = await db.stockCount.findUnique({ where: { id: str(fd, "id") }, include: { lines: true } });
   if (!c || c.status !== "DRAFT") return fail("Taslak sayım fişi bulunamadı");
   await attempt(async () => {
@@ -512,6 +517,7 @@ export async function saveCountLines(fd: FormData) {
 /** Sayımı uygula: sayılan satırlarda (eldeki − sayılan) farkı ADJUST hareketi olur. Sayılmayan satırlara dokunulmaz. */
 export async function applyCount(fd: FormData) {
   const me = await requirePerm("stock.manage");
+  if (!FEATURES.sayim) return fail("Sayım kaldırıldı; yanlış miktarı Stok durumundaki Düzelt ile düzeltin");
   const c = await db.stockCount.findUnique({ where: { id: str(fd, "id") }, include: { lines: true } });
   if (!c || c.status !== "DRAFT") return fail("Taslak sayım fişi bulunamadı");
   const counted = c.lines.filter((l) => l.countedQty != null);
@@ -540,6 +546,7 @@ export async function applyCount(fd: FormData) {
 
 export async function deleteCount(fd: FormData) {
   const me = await requirePerm("stock.manage");
+  if (!FEATURES.sayim) return fail("Sayım kaldırıldı; yanlış miktarı Stok durumundaki Düzelt ile düzeltin");
   const c = await db.stockCount.findUnique({ where: { id: str(fd, "id") } });
   if (!c) return fail("Sayım fişi bulunamadı");
   if (c.status !== "DRAFT") return fail("Uygulanmış sayım silinemez");

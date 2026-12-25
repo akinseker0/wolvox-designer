@@ -74,7 +74,8 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
   const wDays = warrantyDays(dev?.warrantyEnd);
   const sub = costTotals(wo.items);
   const hm = (v: Date | null) => (v ? v.toLocaleTimeString("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit" }) : "");
-  const shareLink = `${base}/belge/${await docShareToken("servis", wo.id, 30)}`;
+  // fiyatlı fişin müşteri bağlantısı yalnız ücreti görebilene üretilir (teknisyen bağlantı üzerinden fiyatı göremesin)
+  const shareLink = seesMoney(u) && (wo.status === "DONE" || wo.status === "COMPLETED") ? `${base}/belge/${await docShareToken("servis", wo.id, 30)}` : "";
   const shareText = `Merhaba ${wo.customer.name}, ${company} servis fişiniz (fiş no ${wo.orderNo}): ${shareLink}`;
   // [MÜŞTERİ 2026-12-25] servis bitince müşteri değerlendirmesi: bağlantı WhatsApp ile gönderilir, sonuç burada görünür
   const rating = isDone(wo.status) ? await ratingFor(wo.id) : null;

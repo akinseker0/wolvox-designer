@@ -43,7 +43,7 @@ export default async function StokRaporlari({ searchParams }: { searchParams: Pr
     }
     rows.sort((a, b) => a.p.name.localeCompare(b.p.name, "tr"));
     body = rows.length === 0 ? <Empty>Min altında ya da max üstünde ürün yok. Min / max ürün kartında, depo bazında ürün kartındaki depo satırında yazılır.</Empty> : (
-      <Table head={["Ürün", "Tür", "Depo", "Eldeki", "Kullanılabilir", "Min", "Max", "Durum", "Önerilen sipariş"]}>
+      <Table head={["Ürün", "Tür", "Depo", "Eldeki", "Min", "Max", "Durum", "Önerilen sipariş"]}>
         {rows.map((x) => {
           const low = x.min != null && x.free < x.min;
           const need = low ? (x.max ?? x.min!) - x.free : 0;
@@ -51,7 +51,7 @@ export default async function StokRaporlari({ searchParams }: { searchParams: Pr
             <tr key={x.key}>
               <td><Link href={`/urunler?id=${x.p.id}`}>{x.p.name}</Link>{x.p.code ? <div className="small muted">{x.p.code}</div> : null}</td>
               <td>{PRODUCT_KIND[x.p.kind] ?? x.p.kind}</td><td>{x.where}</td>
-              <td className="r">{qty(x.onHand)}</td><td className="r">{qty(x.free)}</td>
+              <td className="r">{qty(x.onHand)}</td>
               <td className="r">{x.min == null ? "—" : qty(x.min)}</td><td className="r">{x.max == null ? "—" : qty(x.max)}</td>
               <td style={{ color: low ? "var(--bad)" : "var(--warn, orange)" }}>{low ? "Min altında" : "Max üstünde"}</td>
               <td className="r">{need > 0 ? `${qty(need)} ${x.p.unit?.name ?? ""}` : "—"}</td>

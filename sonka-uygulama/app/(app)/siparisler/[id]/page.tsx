@@ -101,7 +101,7 @@ export default async function Siparis({ params }: { params: Promise<{ id: string
             );
           })}
         </Table>
-        <p className="small muted">Sevk bekleyen miktar stokta bu müşteriye ayrılıdır. İrsaliye ya da doğrudan fatura kesilince ayrım düşer. İrsaliyeyle giden mal, faturası irsaliyeden kesilene kadar &quot;Faturalanmamış irsaliyeler&quot; listesinde durur.</p>
+        <p className="small muted">Stok irsaliye ya da doğrudan fatura kesilince düşer. İrsaliyeyle giden mal, faturası irsaliyeden kesilene kadar &quot;Faturalanmamış irsaliyeler&quot; listesinde durur.</p>
       </Card>
       <div className="quote-view">
         <div>
@@ -136,14 +136,14 @@ export default async function Siparis({ params }: { params: Promise<{ id: string
         <div>
           {o.cancelledAt ? (
             <Card title="İptal edildi">
-              <form action={reopenOrder}><input type="hidden" name="id" value={o.id} /><Submit confirm="Sipariş yeniden açılsın mı? Ürünler tekrar ayrılır.">Yeniden aç</Submit></form>
+              <form action={reopenOrder}><input type="hidden" name="id" value={o.id} /><Submit confirm="Sipariş yeniden açılsın mı?">Yeniden aç</Submit></form>
             </Card>
           ) : o.status !== "TAMAMLANDI" ? (
             <Card title={o.lines.some((l) => doneQty(l) > 0) ? "Kalanı iptal et" : "Siparişi iptal et"}>
               <form action={cancelOrder} className="inline">
                 <input type="hidden" name="id" value={o.id} />
                 <input name="reason" placeholder="İptal nedeni" required style={{ minWidth: 220 }} />
-                <Submit className="danger" confirm="Emin misiniz? Ayrılan stok serbest kalır.">İptal et</Submit>
+                <Submit className="danger" confirm="Sipariş iptal edilsin mi?">İptal et</Submit>
               </form>
             </Card>
           ) : null}

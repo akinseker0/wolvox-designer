@@ -36,13 +36,12 @@ export default async function Stok({ searchParams }: { searchParams: Promise<SP>
     db.stockLevel.groupBy({ by: ["warehouseId", "owner", "ownerPartnerId"], where: { NOT: { quantity: 0 }, product: { deletedAt: null } }, _sum: { quantity: true }, _count: true }),
   ]);
   const whs = refs.warehouses;
-  // depoya bağlı aktif ayırmalar ve depo bazında min (ürün kartındaki depo satırı)
+  // depo bazında min (ürün kartındaki depo satırı)
   const pIds = [...new Set(rows.map((l) => l.productId))];
-  const [resv, locs] = await Promise.all([
-    pIds.length ? db.stockReservation.groupBy({ by: ["productId", "warehouseId"], where: { productId: { in: pIds }, status: "ACTIVE", warehouseId: { not: null }, OR: [{ validUntil: null }, { validUntil: { gte: new Date() } }] }, _sum: { quantity: true } }) : [],
+  // [MÜŞTERİ 2026-12-25] Ayrılan stok kalktı: ayırmalar okunmaz, kullanılabilir = eldeki
+  const [locs] = await Promise.all([
     pIds.length ? db.productLocation.findMany({ where: { productId: { in: pIds } }, select: { productId: true, warehouseId: true, minQty: true, aisle: true, rack: true, bin: true } }) : [],
   ]);
-  const resM = new Map(resv.map((r) => [`${r.productId}:${r.warehouseId}`, n(r._sum.quantity)]));
   const locM = new Map(locs.map((x) => [`${x.productId}:${x.warehouseId}`, x]));
   const owners = new Map<string, { label: string; total: number; parts: { name: string; q: number }[] }>();
   for (const g of byWh) {
@@ -101,23 +100,21 @@ export default async function Stok({ searchParams }: { searchParams: Promise<SP>
           <button>Göster</button>
         </form>
         {rows.length === 0 ? <Empty>Kayıt yok.</Empty> : (
-          <Table head={["Ürün", "Kod", "Grup", "Depo", ...(FEATURES.partner ? ["Sahibi"] : []), "Miktar", "Ayrılan", "Kullanılabilir", "Min", ...(manage ? [""] : [])]} foot={<tr><td colSpan={FEATURES.partner ? 10 : 9} className="small muted">{rows.length} kayıt · Ayrılan: bu depo için ayrılan stok; depo seçilmeden ayrılan <Link href="/stok/rezervasyon">Ayrılan stok</Link> sekmesinde</td></tr>}>
+          <Table head={["Ürün", "Kod", "Grup", "Depo", ...(FEATURES.partner ? ["Sahibi"] : []), "Miktar", "Min", ...(manage ? [""] : [])]} foot={<tr><td colSpan={FEATURES.partner ? 8 : 7} className="small muted">{rows.length} kayıt</td></tr>}>
             {rows.map((l) => {
               const k = `${l.productId}:${l.warehouseId}`; const firm = l.owner === "FIRMA";
-              const res = firm ? resM.get(k) ?? 0 : 0; const loc = locM.get(k); const free = n(l.quantity) - res;
+              const loc = locM.get(k); const free = n(l.quantity);
               const min = loc?.minQty == null ? null : n(loc.minQty);
               return (
               <tr key={l.id}>
                 <td>{can(u, "catalog.manage") ? <Link href={`/urunler?id=${l.productId}`}>{l.product.name}</Link> : l.product.name}</td>
                 <td>{l.product.code ?? "—"}</td><td>{l.product.category?.name ?? "—"}</td><td>{l.warehouse.name}</td>{FEATURES.partner ? <td>{refs.ownerName(l.owner, l.ownerPartnerId)}</td> : null}
                 <td className="r" style={n(l.quantity) < 0 ? { color: "var(--bad)" } : undefined}>{qty(l.quantity)} {l.product.unit?.name ?? ""}</td>
-                <td className="r">{res ? qty(res) : "—"}</td>
-                <td className="r" style={free < 0 || (min != null && free < min) ? { color: "var(--bad)" } : undefined}>{firm ? qty(free) : "—"}</td>
-                <td className="r">{min == null ? "—" : qty(min)}</td>
+                <td className="r" style={firm && min != null && free < min ? { color: "var(--bad)" } : undefined}>{min == null ? "—" : qty(min)}</td>
                 {manage ? (
                   <td><div className="actions">
                     <details><summary className="small">Düzelt</summary>
-                      <form action={adjustLevel} className="inline"><input type="hidden" name="id" value={l.id} /><input name="quantity" inputMode="decimal" defaultValue={String(n(l.quantity))} style={{ width: 80 }} /><input name="note" placeholder="Sayım notu" /><Submit className="sm">Kaydet</Submit></form>
+                      <form action={adjustLevel} className="inline"><input type="hidden" name="id" value={l.id} /><input name="quantity" inputMode="decimal" defaultValue={String(n(l.quantity))} style={{ width: 80 }} /><input name="note" placeholder="Not (ör. yanlış girilmiş)" /><Submit className="sm">Kaydet</Submit></form>
                     </details>
                     <form action={deleteLevel}><input type="hidden" name="id" value={l.id} /><Submit className="sm danger" confirm="Stok kaydı silinsin mi? Miktar sıfırlanır.">Sil</Submit></form>
                   </div></td>

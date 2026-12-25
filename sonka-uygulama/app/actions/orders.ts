@@ -74,7 +74,7 @@ export async function saveOrder(fd: FormData) {
     await audit(me, "CREATE", "SalesOrder", { entityId: o.id, label: `Sipariş ${o.docNo}${quoteId ? " (tekliften)" : ""}`, customerId: c.id });
     return o.id;
   });
-  return done(id ? "Sipariş kaydedildi" : "Sipariş oluşturuldu; ürünler stokta ayrıldı", `/siparisler/${oid}`);
+  return done(id ? "Sipariş kaydedildi" : "Sipariş oluşturuldu", `/siparisler/${oid}`);
 }
 
 /** Siparişi iptal: hiç teslim / fatura yoksa sipariş iptal olur; varsa yalnız kalan miktarlar iptal edilir (MIKTARI_IPTAL). */
@@ -137,7 +137,6 @@ export async function deleteOrder(fd: FormData) {
   if (await db.accountMovement.count({ where: { salesOrderId: o.id } })) return fail("Siparişe avans alınmış; önce avansı cari hesaptan geri alın");
   if (await db.production.count({ where: { salesOrderLineId: { in: o.lines.map((l) => l.id) } } })) return fail("Siparişe bağlı üretim var; önce üretimi silin");
   await db.$transaction(async (tx) => {
-    await tx.stockReservation.deleteMany({ where: { refType: "SalesOrder", refId: o.id } });
     await tx.docSendLog.deleteMany({ where: { refType: "SalesOrder", refId: o.id } });
     await tx.salesOrder.delete({ where: { id: o.id } });
   });

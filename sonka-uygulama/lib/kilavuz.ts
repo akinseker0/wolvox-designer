@@ -206,7 +206,7 @@ export const GUIDE: GuideTopic[] = [
       ] },
       { id: "siparis", title: "Satış siparişi", text: [
         "1. Kabul edilen teklifte 'Siparişe dönüştür' ya da Satış > Satış siparişleri > Satış siparişi aç.",
-        "2. Teslim tarihi, depo ve sevk adresi girilir. Kaydedince ürünler depoda ayrılır (rezervasyon).",
+        "2. Teslim tarihi, depo ve sevk adresi girilir. Stok sevk edilince ya da fatura kesilince düşer.",
         "3. Avans: sipariş ekranından tahsilat girilir, müşterinin carisine sipariş bağlantısıyla işlenir.",
         "4. Fatura oluştur: kalan miktarlar faturaya gelir, parça parça faturalanabilir. Fatura kesilince sipariş Kısmi ya da Tamamlandı olur; fatura iptal edilirse miktarlar geri döner.",
         "5. Üret: reçetesi olan satırdan üretim emri açılır ve siparişe bağlanır.",
@@ -408,14 +408,15 @@ export const GUIDE: GuideTopic[] = [
     ],
   },
   {
-    slug: "stok", title: "Stok ve depolar", summary: "Giriş, çıkış, transfer, sayım, " + (FEATURES.partner ? "partner malı, " : "") + "eksi stok, stok maliyeti ve üretim", perms: ["stock.viewAll", "stock.ownVan", "stock.manage"], routes: ["/stok"],
+    slug: "stok", title: "Stok ve depolar", summary: "Giriş, çıkış, transfer, " + (FEATURES.partner ? "partner malı, " : "") + "eksi stok, stok maliyeti ve üretim", perms: ["stock.viewAll", "stock.ownVan", "stock.manage"], routes: ["/stok"],
     sections: [
       { id: "hareket", title: "Giriş, çıkış ve transfer", text: [
         "Stok her zaman bir hareketle değişir. Giriş, çıkış ve depolar arası transfer Stok sayfasından yapılır; aynı depoya transfer yapılamaz.",
         "Elle yapılan hareket Hareketler sayfasından silinebilir; transferin iki ayağı birlikte silinir.",
       ] },
-      { id: "toplu", title: "Toplu giriş ve sayım", text: [
+      { id: "toplu", title: "Toplu giriş ve açılış stoğu", text: [
         "Toplu giriş / Excel sayfasında tabloyu doldurun ya da dosya yükleyin. Örnek dosyayı indirip kullanabilirsiniz.",
+        "Yanlış girilmiş bir miktar Stok durumundaki 'Düzelt' ile düzeltilir; fark stok hareketi olarak yazılır.",
       ] },
       ...(FEATURES.partner ? [{ id: "partner", title: "Partner malı ve emanet", text: [
         "Partner servisinde önce depodaki partner malı kullanılır. Eksik kalırsa açık emanet oluşur; Partner stoğu sayfasından kapatılır.",

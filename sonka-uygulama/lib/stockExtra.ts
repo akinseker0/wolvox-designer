@@ -1,4 +1,5 @@
 // Stok kartı türleri, depo amaçları, seri / lot, ayrılan (rezerve) stok yardımcıları. "server-only" yok: action'lar ve sayfalar kullanır.
+import { FEATURES } from "./features";
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { UserError } from "./action";
 
@@ -62,6 +63,8 @@ export async function moveSerials(
 
 /** Ürün başına aktif ayrılan miktar (süresi geçmiş ayırmalar sayılmaz) */
 export async function reservedMap(db: Client, productIds?: string[], warehouseId?: string) {
+  // [MÜŞTERİ 2026-12-25] Ayrılan stok kalktı: eski ayırmalar hiçbir hesaptan düşülmez
+  if (!FEATURES.rezervasyon) return new Map<string, number>();
   const rows = await db.stockReservation.groupBy({
     by: ["productId"],
     where: {

@@ -18,6 +18,12 @@ export const FEATURES = {
   /** Atölye servisi (2026-12-25 revizesi): servis sayfasındaki kabul / dış servis / teslim bölümü, Atölye / dış servis listesi,
    *  servis formundaki geliş, ek parçalar ve teslim satırları. Kayıtlar silinmez; dış servis gideri tedarikçi carisinde kalır. */
   atolye: false,
+  /** Sayım fişleri (2026-12-25 revizesi): /stok/sayim ve toplu girişteki sayım kipi. Yanlış miktar Stok durumundaki "Düzelt" ile düzeltilir.
+   *  Eski sayımdan gelen hareketler Stok hareketleri'nde kalır. */
+  sayim: false,
+  /** Ayrılan stok (2026-12-25 revizesi): /stok/rezervasyon, "Stok ayır", Ayrılan / Kullanılabilir sütunları; siparişler de stok ayırmaz.
+   *  Eski ayırma kayıtları yerinde kalır ama hiçbir hesaptan düşülmez. */
+  rezervasyon: false,
 } as const;
 
 export type Feature = keyof typeof FEATURES;
@@ -38,6 +44,8 @@ const OFF_ROUTES: [Feature, RegExp][] = [
   ["sanalPos", /^\/api\/odeal(\/|$)/],
   ["sanalPos", /^\/finans\/odeme-linki(\/|$)/],
   ["atolye", /^\/is-emirleri\/atolye(\/|$)/],
+  ["sayim", /^\/stok\/sayim(\/|$)/],
+  ["rezervasyon", /^\/stok\/rezervasyon(\/|$)/],
 ];
 
 /** Yol kapalı bir modüle mi ait */
