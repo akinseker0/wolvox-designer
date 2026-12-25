@@ -1363,3 +1363,11 @@ Müşteri: "gerektiğini düşündüğün her yere ekle".
 - Fiyat yetkisi olmayan kullanıcıya Ürün bul fiyat göstermez (önceden de böyle). Teknisyen seri listesini alır.
 
 Test (bulut demo, 1366 ve 390 genişlik): 25'er kontrol; satış faturası, satış / alış / transfer irsaliyesi ayrıca. Kaydedilmemiş form uyarısı, internetsiz ekran ve sade servis testleri temiz.
+
+## 2026-12-25 · Çek defteri kalktı
+
+Kullanıcı: "çek defterini kaldır" (müşterinin 2b.4 isteğindeki defter kısmı bilerek kaldırıldı; verilen çeklerin kaydı ve listesi duruyor).
+
+- `FEATURES.cekDefteri: false`: `/finans/cek-senet/defterler` açılmaz, "Çek defterleri" sekmesi yok, yeni kendi çekimizde defter seçimi ve "defterden" ipucu yok. Kendi çekimizde banka hesabı seçilir, çek no elle yazılır (boşsa "çek numarasını yazın").
+- Defter kaydetme sunucuda da kapalı; gelen eski `chequeBookId` yok sayılır.
+- Tablo ve kayıtlar silinmedi: önceden defterden kesilen çekler numaralarıyla aynen duruyor. Demo verisinde kendi çekleri artık numarasıyla giriliyor.

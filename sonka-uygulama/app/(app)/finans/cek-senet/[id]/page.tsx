@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FEATURES } from "@/lib/features";
 import { CariBulSelect } from "@/components/finder";
 import { notFound } from "next/navigation";
 import { requirePerm, can } from "@/lib/auth";
@@ -72,7 +73,7 @@ export default async function CekSenetKart({ params }: { params: Promise<{ id: s
             <span>Tarih / vade</span><span>{d(c.issueDate)} / <b>{d(c.dueDate)}</b></span>
             <span>Tutar</span><b>{tl(c.amount)}</b>
             <span>Ödenen / kalan</span><span>{tl(c.paidAmount)} / <b>{tl(rest)}</b></span>
-            {own ? <><span>Banka hesabımız</span><span>{c.bankAccount?.name ?? "—"}{c.chequeBook ? ` · defter ${c.chequeBook.name}` : ""}</span></> : (
+            {own ? <><span>Banka hesabımız</span><span>{c.bankAccount?.name ?? "—"}{c.chequeBook && FEATURES.cekDefteri ? ` · defter ${c.chequeBook.name}` : ""}</span></> : (
               <>
                 <span>Çekin bankası</span><span>{[c.drawerBank, c.drawerBranch, c.drawerAccount].filter(Boolean).join(" · ") || "—"}</span>
                 <span>Verildiği banka</span><span>{c.bankAccount?.name ?? "—"}</span>

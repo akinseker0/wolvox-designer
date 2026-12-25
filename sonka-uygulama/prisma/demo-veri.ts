@@ -653,9 +653,8 @@ async function cekSenet() {
   const b = await db.$transaction((tx) => bulkMove(tx, { chequeIds: e, kind: "TAKAS", date: gun(-1, 10), bankAccountId: banka.id, userId: uid, note: "Vadesi yaklaşanlar takasa" }));
   await db.chequeBordro.update({ where: { id: b.id }, data: { createdAt: gun(-1, 10) } });
 
-  // 7. Kendi çeklerimiz: defterden iki yaprak Saflık'a verildi, vadesi gelen bankadan ödendi
-  const defter = await db.chequeBook.create({ data: { bankAccountId: banka.id, name: "Vadesiz hesap çek defteri", prefix: "D", digits: 6, startNo: 100, endNo: 124, nextNo: 100, createdAt: gun(-60) } });
-  const [k1] = await giris("KENDI_CEKI", ted2.id, gun(-20, 15), [{ due: -1, amount: 3000 }, { due: 29, amount: 3000 }], { chequeBookId: defter.id, note: "Yedek parça borcuna" });
+  // 7. Kendi çeklerimiz: iki çek Saflık'a verildi, vadesi gelen bankadan ödendi (çek defteri 2026-12-25'te kalktı, numara elle)
+  const [k1] = await giris("KENDI_CEKI", ted2.id, gun(-20, 15), [{ serialNo: "D000100", due: -1, amount: 3000 }, { serialNo: "D000101", due: 29, amount: 3000 }], { bankAccountId: banka.id, note: "Yedek parça borcuna" });
   await islem(k1, "ODENDI_BANKA", gun(-1, 12), { bankAccountId: banka.id });
 
   // 8. Kendi senedimiz Akuamax'a verildi, ödenmedi

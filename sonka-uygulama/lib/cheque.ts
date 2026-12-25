@@ -32,6 +32,7 @@ import type { Prisma, PrismaClient } from "@prisma/client";
 import { takeDocNo } from "./doc-counter";
 import { syncCari } from "./cari-core";
 import { isoDate } from "./format";
+import { FEATURES } from "./features";
 
 type Tx = Prisma.TransactionClient;
 type Client = Tx | PrismaClient;
@@ -213,12 +214,12 @@ export async function enterBordro(tx: Tx, o: {
   let bank: { id: string } | null = null;
   let book: { id: string; prefix: string; digits: number; nextNo: number; endNo: number; bankAccountId: string } | null = null;
   if (o.docType === "KENDI_CEKI") {
-    if (o.chequeBookId) {
+    if (o.chequeBookId && FEATURES.cekDefteri) {
       book = await tx.chequeBook.findFirst({ where: { id: o.chequeBookId, active: true } });
       if (!book) throw new ChequeError("Çek defteri bulunamadı");
     }
     const bankId = book?.bankAccountId ?? o.bankAccountId;
-    if (!bankId) throw new ChequeError("Kendi çekimiz için banka hesabını ya da çek defterini seçin");
+    if (!bankId) throw new ChequeError(FEATURES.cekDefteri ? "Kendi çekimiz için banka hesabını ya da çek defterini seçin" : "Kendi çekimiz için banka hesabını seçin");
     bank = await tx.bankAccount.findUnique({ where: { id: bankId }, select: { id: true } });
     if (!bank) throw new ChequeError("Banka hesabı bulunamadı");
   }
