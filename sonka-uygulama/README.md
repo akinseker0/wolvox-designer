@@ -11,9 +11,6 @@ Yığın: Next.js 15 (App Router, Server Actions) · TypeScript · Prisma 6 · *
 > - **Doğrudan bağlantı:** ayrı `sonka_ozel` kullanıcısı ve `ozel` şeması yok (paylaşımlı hostingte uygulama kullanıcı açamaz).
 >   Veritabanı ve yedek sayfasındaki **phpMyAdmin** düğmesi hosting panelindeki phpMyAdmin'i açar (adres bir kez sayfadan ya da
 >   `.env`'deki `PHPMYADMIN_URL` ile girilir). Kendi tablo / view'larınızın adını `ozel_` ile başlatın.
-> - **Sorgu ekranı** ayrı kullanıcı istemez: uygulamanın bağlantısıyla, ayrı bir **yalnız okuma oturumunda** çalışır. Gizli
->   tablolar ve gizli sütunlar (şifre özeti, anahtar, kod, entegrasyon ayarı) sorguda adıyla yazılamaz, `SELECT *` ile gelirse
->   maskelenir; dosya okuma / yazma, kilit ve sistem şemaları kapalı. 10 saniye, en çok 500 satır.
 > - **SQL olarak indir** MySQL dökümü verir (phpMyAdmin → İçe aktar ile yüklenir). Yedek (`.sonkayedek`) ve geri yükleme aynı çalışır.
 > - PostgreSQL sürümünden (demo, eski kurulum) alınmış `.sonkayedek` de bu sürüme **içe aktarılır**; MySQL ↔ MariaDB arasında da taşınır.
 > - Bir güncelleme adımı yarıda hata verirse MySQL o adımın yapılan kısmını geri alamaz: güncellemeden önce yedek alın.
@@ -140,20 +137,10 @@ fotoğraf ve belgeler, içerik listesi ve her parçanın özeti. Şifre yanlış
 ## Veri görüntüleyici (yalnız süper yönetici)
 
 Ayarlar → Veri görüntüleyici: tablolar ve kayıtlar yalnız okuma; arama, sıralama, sayfalama. Şifre özetleri, doğrulama kodları,
-anahtarlar, entegratör ve santral yapılandırmaları gösterilmez. Her açılış ve her sorgu İşlem geçmişine "Görüntüledi" olarak yazılır.
+anahtarlar, entegratör ve santral yapılandırmaları gösterilmez. Her açılış İşlem geçmişine "Görüntüledi" olarak yazılır.
 Aynı sayfada canlıda kullanılan veritabanı hizmetinin (Supabase, Neon) web paneli adresi girilirse Ayarlar'da bir bağlantı çıkar.
 
-**[MySQL dalı]** Sorgu ekranı ayrı kullanıcı istemez, kurulum gerekmez: uygulamanın bağlantısıyla ayrı bir yalnız okuma oturumunda çalışır (yukarıdaki MySQL notu). Aşağıdaki `READONLY_DATABASE_URL` adımları yalnız PostgreSQL (ana dal) içindir.
-
-**Sorgu ekranı** ayrı, yalnız okuma yetkili bir veritabanı kullanıcısıyla çalışır; bu kullanıcının gizli sütunlarda okuma izni
-hiç yoktur, her sorgu salt okunur işlemde, 10 saniye ve 500 satır sınırıyla ve kendi bağlantısıyla çalışır. Kurulum:
-
-1. `.env`'e ekleyin (kullanıcı adı ve 12+ karakterlik şifre sizin seçiminiz, uygulamanın kendi kullanıcısından farklı olmalı):
-   `READONLY_DATABASE_URL="postgresql://sonka_okuma:GUCLU_SIFRE@localhost:5432/veritabani?schema=public"`
-2. Uygulamanın veritabanı kullanıcısının rol açma izni varsa (Supabase'de `postgres`, demo) kullanıcıyı uygulama kendisi açar.
-   Yoksa (cPanel) bir kez veritabanı yöneticisiyle çalıştırın: `CREATE ROLE sonka_okuma LOGIN PASSWORD 'GUCLU_SIFRE' NOINHERIT;`
-3. Sorgu ekranı ilk açılışta izinleri kurar (yalnız gizli olmayan sütunlara SELECT) ve şema değişince yeniler. Kullanıcı süper
-   kullanıcıysa, rol açabiliyorsa ya da başka rollere üyeyse ekran açılmaz.
+Elle SQL yazılan sorgu ekranı yoktur (2026-12-26'da kaldırıldı); `READONLY_DATABASE_URL` artık kullanılmaz.
 
 ## Doğrudan bağlantı (pgAdmin, DBeaver)
 
