@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requireViewer } from "@/lib/viewerAuth";
 import { audit } from "@/lib/audit";
-import { listTables, readonlyUrl } from "@/lib/dbViewer";
+import { listTables } from "@/lib/dbViewer";
 import { PageHead, Card, Table } from "@/components/ui";
 import { tableLabel } from "@/lib/tableLabels";
 import { getSetting } from "@/lib/settings";
@@ -19,9 +19,7 @@ export default async function VeriGoruntuleyici({ searchParams }: { searchParams
   await audit(me, "VIEW", "DataViewer", { label: "Veri görüntüleyici açıldı (tablo listesi)" });
   return (
     <>
-      <PageHead title="Veri görüntüleyici" sub="Veritabanındaki tablolar ve kayıtlar, yalnız okuma. Hiçbir kayıt buradan değiştirilemez. Şifre, anahtar ve kod gibi gizli alanlar gösterilmez. Her açılış İşlem geçmişine yazılır.">
-        <Link href="/ayarlar/veri-goruntuleyici/sorgu" className="btn">Sorgu ekranı{readonlyUrl() ? "" : " (kapalı)"}</Link>
-      </PageHead>
+      <PageHead title="Veri görüntüleyici" sub="Veritabanındaki tablolar ve kayıtlar, yalnız okuma. Hiçbir kayıt buradan değiştirilemez. Şifre, anahtar ve kod gibi gizli alanlar gösterilmez. Her açılış İşlem geçmişine yazılır." />
       <Card>
         <form className="inline" method="get">
           <input name="ara" defaultValue={sp.ara ?? ""} placeholder="Tablo ara (ör. müşteri, Invoice)" />

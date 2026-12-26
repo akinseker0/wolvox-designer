@@ -41,7 +41,6 @@ export default async function Yedekleme() {
           <p className="small muted">Bütün tabloları ve kayıtları görürsünüz; buradan hiçbir kayıt değişmez.</p>
           <div className="actions">
             <Link className="btn primary" href="/ayarlar/veri-goruntuleyici">Veritabanını aç</Link>
-            <Link className="btn" href="/ayarlar/veri-goruntuleyici/sorgu">Sorgu ekranı</Link>
             {panel?.url && /^https:\/\//.test(panel.url) ? <a className="btn" href={panel.url} target="_blank" rel="noopener noreferrer">{panel.label || "phpMyAdmin"} ↗</a> : null}
           </div>
           <p className="small muted">{panel?.url ? "phpMyAdmin bağlantısını değiştirmek için" : "Hosting panelindeki phpMyAdmin'e giden düğmeyi eklemek için"} <Link href="/ayarlar/veri-goruntuleyici#panel">buraya</Link> bakın.</p>
