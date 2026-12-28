@@ -32,6 +32,8 @@ entegrasyon veya bazı işlemler henüz bağlı değil · **Yok** = henüz yazı
 | İş emri haritası | Çalışıyor | Açık işler + son 90 günde kapananlar, renk = durum. |
 | Teknisyene telefon bildirimi | Çalışıyor | Web Push. Profil ayarlarında "Bildirimleri aç" ile her cihaz ayrı abone olur; iş atanınca (tekil, toplu, satıştan, kiralamadan) teknisyene bildirim gider, kendine atayana gitmez. Anahtarlar ilk kullanımda kendiliğinden üretilir, ücretli servis gerekmez. iPhone'da site ana ekrana eklenmeli. |
 
+Bulut demoda denendi (2026-12-28): 2934fb7 açıldı, 0009 adımı uygulandı, kayıtlar aynı kaldı.
+
 ## Fatura kapama: ödenen ve kalan (2026-12-28)
 - Cari tahsilat / ödeme formunda "Kapatılan fatura" seçilir (yalnız kalanı olan kesilmiş faturalar, kalanıyla). Satış faturasına tahsilat,
   alış / masraf faturasına ödeme bağlanır; kalandan fazlası bağlanamaz (fazlası faturasız ayrı kaydedilir). Fatura sayfasından "Tahsilat al" /
