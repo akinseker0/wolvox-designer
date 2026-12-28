@@ -148,11 +148,50 @@ export async function transferMoney(fd: FormData) {
       const note = optStr(fd, "note") ?? label;
       const kind = cat ? "DOVIZ" : "TRANSFER";
       const out = await tx.cashMovement.create({ data: { cashboxId: from.cashboxId ?? null, bankAccountId: from.bankAccountId ?? null, amount: -amount, method: from.cashboxId ? "CASH" : method, kind, category: cat, note, docNo, userId: me.id, createdAt: date, currency: from.currency === "TRY" ? null : from.currency, fxRate, fxAmount: cat ? toAmount : null } });
-      await tx.cashMovement.create({ data: { cashboxId: to.cashboxId ?? null, bankAccountId: to.bankAccountId ?? null, amount: toAmount, method: to.cashboxId ? "CASH" : method, kind, category: cat, note, docNo, userId: me.id, createdAt: date, currency: to.currency === "TRY" ? null : to.currency, fxRate, fxAmount: cat ? amount : null, refType: "CashMovement", refId: out.id } });
+      const inn = await tx.cashMovement.create({ data: { cashboxId: to.cashboxId ?? null, bankAccountId: to.bankAccountId ?? null, amount: toAmount, method: to.cashboxId ? "CASH" : method, kind, category: cat, note, docNo, userId: me.id, createdAt: date, currency: to.currency === "TRY" ? null : to.currency, fxRate, fxAmount: cat ? amount : null, refType: "CashMovement", refId: out.id } });
+      // çıkan bacak da girene bağlanır; geri alma iki bacağı birlikte bulur (eski kayıtlarda yalnız giren bacak çıkana bağlı)
+      await tx.cashMovement.update({ where: { id: out.id }, data: { refType: "CashMovement", refId: inn.id } });
     });
     await audit(me, "CREATE", "CashMovement", { label: `Aktarım ${label} ${tl(amount)}` });
   });
   return done("Aktarıldı", back);
+}
+
+/** [WOLVOX] Aktarımı / döviz işlemini geri alır: iki bacağa da ters hareket (IADE) yazar, kayıt silinmez (kasa izi kalır).
+ *  Wolvox'ta kasa transferi silinince bağlı karşı hareket de gider; burada ikisi tek işlemde geri alınır, iki bakiye eski haline döner.
+ *  Döviz işleminde iki para birimi de taşındığı tutarla geri döner; döviz işlemi gelir / gider (kur farkı) satırı yazmadığı için başka satır yoktur. */
+export async function reverseTransfer(fd: FormData) {
+  const me = await requirePerm("finance.allCash");
+  const back = optStr(fd, "back") ?? undefined;
+  let label = "", firstId = "";
+  await attempt(async () => {
+    await db.$transaction(async (tx) => {
+      const m = await tx.cashMovement.findUnique({ where: { id: str(fd, "id") } });
+      if (!m || !["TRANSFER", "DOVIZ"].includes(m.kind)) throw new UserError("Yalnız aktarım / döviz işlemi buradan geri alınır");
+      // karşı bacak: bağlantıdan (refType CashMovement); bağlantısız eski kayıt için tahmin yapılmaz
+      let other = m.refType === "CashMovement" && m.refId ? await tx.cashMovement.findUnique({ where: { id: m.refId } }) : null;
+      if (!other || other.kind !== m.kind) other = await tx.cashMovement.findFirst({ where: { refType: "CashMovement", refId: m.id, kind: m.kind } });
+      if (!other || Math.sign(n(other.amount)) === Math.sign(n(m.amount))) throw new UserError("Bu aktarımın karşı hareketi bulunamadı; geri alınamaz. Gerekirse kasa / banka fişiyle düzeltin");
+      const [out, inn] = n(m.amount) < 0 ? [m, other] : [other, m];
+      if (await tx.cashMovement.findFirst({ where: { kind: "IADE", refType: "CashMovement", refId: { in: [out.id, inn.id] } } })) throw new UserError("Bu aktarım zaten geri alınmış");
+      // paranın geçtiği taraf geri verebilmeli (kasada nakit, bankada hesap bakiyesi; aktarımdaki denetimle aynı)
+      const dest = inn.cashboxId ? { cashboxId: inn.cashboxId } : { bankAccountId: inn.bankAccountId ?? undefined };
+      const bal = await balance(tx, dest, !!inn.cashboxId);
+      const amt = n(inn.amount);
+      if (amt - bal > 0.009) {
+        const name = inn.cashboxId ? (await tx.cashbox.findUnique({ where: { id: inn.cashboxId }, select: { name: true } }))?.name : (await tx.bankAccount.findUnique({ where: { id: inn.bankAccountId ?? "" }, select: { name: true } }))?.name;
+        throw new UserError(`${name ?? "Hedef"} ${inn.cashboxId ? "nakit " : ""}bakiyesi ${money(bal, inn.currency ?? "TRY")}; aktarılan ${money(amt, inn.currency ?? "TRY")} geri alınamaz`);
+      }
+      const title = m.kind === "DOVIZ" ? "Döviz işlemi geri alındı" : "Aktarım geri alındı";
+      for (const r of [out, inn]) {
+        await tx.cashMovement.create({ data: { ...reversalData(r, `${title} · ${r.note ?? ""}`, me.id), fxAmount: r.fxAmount, docNo: r.docNo } });
+      }
+      label = `${title}: ${out.note ?? ""} ${money(-n(out.amount), out.currency ?? "TRY")} → ${money(n(inn.amount), inn.currency ?? "TRY")}`;
+      firstId = out.id;
+    });
+    await audit(me, "DELETE", "CashMovement", { entityId: firstId, label });
+  });
+  return done("Geri alındı; iki tarafa da ters hareket yazıldı", back);
 }
 
 // ─────────────── POS komisyonu ───────────────

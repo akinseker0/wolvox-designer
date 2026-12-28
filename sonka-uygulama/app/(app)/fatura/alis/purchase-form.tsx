@@ -2,10 +2,10 @@
 import { useMemo, useState } from "react";
 import { UrunBul } from "@/components/finder";
 import { DiscInput, discFix } from "@/components/disc-input";
-import { invCalc, fracText, type InvLine } from "@/lib/invoiceCalc";
+import { invCalc, fracText, grossUnit, netFromGross, type InvLine } from "@/lib/invoiceCalc";
 import type { InvoiceFormRefs } from "../invoice-form";
 
-type Line = InvLine;
+type Line = InvLine & { gp?: number | null }; // gp: KDV dahil yazılan birim fiyat (yalnız formda, gönderilmez)
 type P = { id: string; name: string; price: number; vatRate: number; trackMode?: string | null; unit2?: string | null; unit2Factor?: number | null; disc?: number; src?: string };
 export type PurchaseInit = { id?: string; docType: string; customerId: string; customerName: string; supplierInvoiceNo: string; issuedAt: string; dueDate: string; installmentCount?: number; installmentMonths?: number; note: string; warehouseId?: string | null; lines: Line[];
   currency?: string; fxRate?: number | null; discountPct?: number | null; discountAmount?: number | null; projectId?: string | null; costCenterId?: string | null; counterId?: string | null; expenseCategory?: string | null };
@@ -21,6 +21,16 @@ export function PurchaseForm({ action, init, products, warehouses, changeHref, r
   const fix = (l: Line): Line => ({ ...l, exemptionCode: l.vatRate === 0 ? l.exemptionCode ?? null : null, withholdingCode: l.vatRate === 0 ? null : l.withholdingCode ?? null, withholdingRate: l.vatRate === 0 ? null : whRate(l.withholdingCode), ...discFix(l) });
   const empty: Line = { productId: null, name: "", quantity: 1, unitPrice: 0, vatRate: defs.vatRates.includes(20) ? 20 : defs.vatRates[defs.vatRates.length - 1] ?? 0, discountPct: 0 };
   const [lines, setLines] = useState<Line[]>(init.lines.length ? init.lines.map(fix) : [empty]);
+  // [Wolvox KDV_DURUMU] "Fiyatlar KDV dahil": fiyat dahil yazılır, faturaya KDV hariç birim fiyat (4 hane) gider; hesap aynı (invCalc)
+  const [incl, setIncl] = useState(false);
+  const shown = (l: Line) => (incl ? l.gp ?? grossUnit(l.unitPrice, l.vatRate) : l.unitPrice);
+  const upd = (x: Line, patch: Partial<Line>): Line => {
+    const l: Line = { ...x, ...patch };
+    if (incl && l.gp == null && "vatRate" in patch && patch.vatRate !== x.vatRate) l.gp = grossUnit(x.unitPrice, x.vatRate); // KDV % değişince dahil fiyat kalır
+    if (incl && l.gp != null) l.unitPrice = netFromGross(l.gp, l.vatRate, l.quantity, discFix(l).discountPct);
+    return fix(l);
+  };
+  const toggleIncl = (on: boolean) => { setIncl(on); if (!on) setLines((r) => r.map((l) => ({ ...l, gp: null }))); }; // kayıtlı KDV hariç fiyat değişmez
   const [currency, setCurrency] = useState(init.currency ?? "TRY");
   const [fxRate, setFxRate] = useState<string>(init.fxRate ? String(init.fxRate) : "");
   const [discPct, setDiscPct] = useState<string>(init.discountPct ? String(init.discountPct) : "");
@@ -34,7 +44,7 @@ export function PurchaseForm({ action, init, products, warehouses, changeHref, r
   const [wh, setWh] = useState(init.warehouseId ?? (init.projectId ? warehouses.find((w) => w.projectId === init.projectId)?.id : null) ?? plainWh);
   const onProject = (pid: string) => { const w = warehouses.find((x) => x.projectId && x.projectId === pid); if (w) setWh(w.id); else if (warehouses.find((x) => x.id === wh)?.projectId) setWh(plainWh); };
   const masraf = docType === "MASRAF";
-  const set = (i: number, patch: Partial<Line>) => setLines((r) => r.map((x, k) => (k === i ? fix({ ...x, ...patch }) : x)));
+  const set = (i: number, patch: Partial<Line>) => setLines((r) => r.map((x, k) => (k === i ? upd(x, patch) : x)));
   // [MÜŞTERİ 7a.12] ürünün ikinci birimi; miktar elle değişince ikinci birim miktarı tutmazsa silinir
   const u2 = (l: Line) => { const p = l.productId ? products.find((x) => x.id === l.productId) : null; return p?.unit2 && p.unit2Factor ? p : null; };
   const t = useMemo(() => invCalc(lines, { discountPct: Number(discPct) || 0, discountAmount: Number(discAmt) || 0 }), [lines, discPct, discAmt]);
@@ -45,7 +55,7 @@ export function PurchaseForm({ action, init, products, warehouses, changeHref, r
     setLines((r) => [...r.filter((x) => x.name || x.unitPrice), fix({ productId: p.id, name: p.name, quantity: 1, unitPrice: currency === "TRY" || !rate ? p.price : Math.round((p.price / rate) * 100) / 100, vatRate: p.vatRate, discountPct: p.disc ?? 0 })]);
     setPick("");
   };
-  const sent = masraf ? lines.map((l) => ({ ...l, productId: null })) : lines;
+  const sent = lines.map(({ gp: _gp, ...l }) => (masraf ? { ...l, productId: null } : l));
   const hasProduct = !masraf && lines.some((l) => l.productId);
   return (
     <form action={action}>
@@ -89,15 +99,16 @@ export function PurchaseForm({ action, init, products, warehouses, changeHref, r
           {!masraf ? <UrunBul alis onPick={(id) => { if (!products.some((x) => x.id === id)) return false; addProduct(id); }} /> : null}
           {!masraf && products.some((p) => p.src) ? <span className="small muted">Adının yanında liste adı olan ürünlerin fiyatı tedarikçinin fiyat listesinden gelir; değiştirilebilir.</span> : null}
           <button type="button" className="btn" onClick={() => setLines((r) => [...r, { ...empty }])}>Satır ekle</button>
+          <label className="chk"><input type="checkbox" checked={incl} onChange={(e) => toggleIncl(e.target.checked)} /> Fiyatlar KDV dahil</label>
         </div>
         <table className="table stack">
-          <thead><tr><th>{masraf ? "Masraf" : "Mal / hizmet"}</th><th style={{ width: 90 }}>Miktar</th><th style={{ width: 130 }}>Birim fiyat (KDV hariç)</th><th style={{ width: 80 }}>KDV %</th><th style={{ width: 80 }}>İndirim</th><th className="r">KDV</th><th className="r">Tutar (KDV dahil)</th><th /></tr></thead>
+          <thead><tr><th>{masraf ? "Masraf" : "Mal / hizmet"}</th><th style={{ width: 90 }}>Miktar</th><th style={{ width: 130 }}>Birim fiyat ({incl ? "KDV dahil" : "KDV hariç"})</th><th style={{ width: 80 }}>KDV %</th><th style={{ width: 80 }}>İndirim</th><th className="r">KDV</th><th className="r">Tutar (KDV dahil)</th><th /></tr></thead>
           <tbody>
             {lines.map((l, i) => [
               <tr key={`l${i}`}>
                 <td data-label="Mal / hizmet"><input value={l.name} onChange={(e) => set(i, { name: e.target.value })} placeholder={masraf ? "Örn. kira, elektrik, kargo" : "Mal / hizmet adı"} />{l.productId && !masraf ? <span className="small muted">stoklu ürün</span> : null}</td>
                 <td data-label="Miktar"><input type="number" step="0.001" min="0" value={l.quantity} onChange={(e) => set(i, { quantity: Number(e.target.value), qty2: null })} /></td>
-                <td data-label="Birim fiyat"><input type="number" step="any" min="0" value={l.unitPrice} onChange={(e) => set(i, { unitPrice: Number(e.target.value) })} /></td>
+                <td data-label={incl ? "Birim fiyat (KDV dahil)" : "Birim fiyat"}><input type="number" step="any" min="0" value={shown(l)} onChange={(e) => set(i, incl ? { gp: Number(e.target.value) } : { unitPrice: Number(e.target.value) })} /></td>
                 <td data-label="KDV %"><select value={l.vatRate} onChange={(e) => set(i, { vatRate: Number(e.target.value) })}>{defs.vatRates.map((v) => <option key={v} value={v}>{v}</option>)}</select></td>
                 <td data-label="İnd. %"><DiscInput line={l} onChange={(p) => set(i, p)} /></td>
                 <td className="r" data-label="KDV">{cur(t.rows[i]?.vat ?? 0)}</td>

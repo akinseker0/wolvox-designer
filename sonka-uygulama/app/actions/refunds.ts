@@ -48,7 +48,7 @@ export async function refundPayment(fd: FormData) {
       if (p.workOrderId) await syncCari(tx, "WorkOrder", p.workOrderId);
       else if (p.saleId) await syncCari(tx, "Sale", p.saleId);
       else if (p.customerId) {
-        await tx.accountMovement.create({ data: { customerId: p.customerId, date: new Date(), debit: amount, credit: 0, kind: "TAHSILAT_IADE", auto: false, sourceId: r.id, note, userId: me.id } });
+        await tx.accountMovement.create({ data: { customerId: p.customerId, date: new Date(), debit: amount, credit: 0, kind: "TAHSILAT_IADE", auto: false, sourceId: r.id, note, userId: me.id, invoiceId: p.invoiceId ?? null } }); // faturaya bağlı tahsilatın iadesi faturayı yeniden açar
       }
     });
     await audit(me, "CREATE", "Payment", { entityId: p.id, label: `${label} · tahsilat iadesi ${tl(amount)} (${reason})`, customerId: p.workOrder?.customerId ?? p.sale?.customerId ?? p.customerId ?? undefined });

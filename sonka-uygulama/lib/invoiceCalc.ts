@@ -49,6 +49,27 @@ export function invCalc(lines: InvLine[], d: InvDiscount = {}) {
   return { rows, subtotal, discount, net, vat, withholding, total, payable: r2(total - withholding) };
 }
 
+const r4 = (v: number) => Math.round(v * 10000) / 10000;
+
+/** KDV dahil birim fiyatı ekranda göstermek için (KDV hariç fiyat × (1 + KDV%)), 4 hane. */
+export function grossUnit(unitPrice: number, vatRate: number) {
+  return r4((unitPrice || 0) * (1 + (vatRate || 0) / 100));
+}
+
+/** [Wolvox KDV_DURUMU = dahil] KDV dahil yazılan birim fiyattan faturanın sakladığı KDV hariç birim fiyatı bulur (Decimal(14,4), 4 hane).
+ *  Hesap değişmez (invCalc): satır toplamı (KDV dahil) miktar × dahil fiyat × (1 − ind%) çıksın diye düz bölümün ±0,005 yakınındaki
+ *  4 haneli fiyatlar denenir. KDV matrahtan yuvarlandığı için bazı toplamlara hiçbir fiyatla ulaşılamaz (ör. %20'de 0,99);
+ *  o zaman düz bölüm kalır ve toplam 1 kuruş farklı çıkar. */
+export function netFromGross(gross: number, vatRate: number, quantity: number, discountPct = 0) {
+  const p0 = r4((gross || 0) / (1 + (vatRate || 0) / 100));
+  if (!(vatRate > 0) || !(quantity > 0) || !(gross > 0)) return p0;
+  const target = r2(quantity * gross * (1 - (discountPct || 0) / 100));
+  const hit = (p: number) => invCalc([{ name: "", quantity, unitPrice: p, vatRate, discountPct: discountPct || 0 }]).rows[0].gross === target;
+  if (hit(p0)) return p0;
+  for (let k = 1; k <= 50; k++) for (const p of [r4(p0 + k / 10000), r4(p0 - k / 10000)]) if (p >= 0 && hit(p)) return p;
+  return p0;
+}
+
 /** Tevkifat oranını "7/10" biçiminde yazar. */
 export function fracText(rate: number | null | undefined) {
   const r = Number(rate) || 0;

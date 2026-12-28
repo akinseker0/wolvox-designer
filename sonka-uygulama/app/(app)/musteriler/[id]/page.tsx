@@ -467,7 +467,7 @@ export default async function MusteriKarti({ params, searchParams }: { params: P
       </Card>
 
       <Card title={`Faturalar (${c.invoices.length})`} right={can(u, "invoice.draft", "invoice.issue") ? <Link className="btn sm" href={`/fatura/yeni?customerId=${c.id}`}>Yeni e-Fatura</Link> : null}>
-        {c.invoices.length === 0 ? <Empty>Bu müşteriye kesilmiş e-Fatura yok.</Empty> : c.invoices.map((iv) => <div key={iv.id}><Link href={`/fatura/${iv.id}`}>{iv.invoiceNo ?? "Taslak"}</Link> · {iv.kind === "EFATURA" ? "e-Fatura" : iv.kind === "EARSIV" ? "e-Arşiv" : ""} · {({ DRAFT: "Taslak", SENT: "Gönderildi", ERROR: "Hatalı", CANCELLED: "İptal" } as Record<string, string>)[iv.status]}{iv.environment === "TEST" ? " · TEST" : ""} · {d(iv.issuedAt ?? iv.createdAt)}</div>)}
+        {c.invoices.length === 0 ? <Empty>Bu müşteriye kesilmiş e-Fatura yok.</Empty> : c.invoices.map((iv) => <div key={iv.id}><Link href={`/fatura/${iv.id}`}>{iv.invoiceNo ?? "Taslak"}</Link> · {iv.kind === "EFATURA" ? "e-Fatura" : iv.kind === "EARSIV" ? "e-Arşiv" : ""} · {iv.status === "SENT" && iv.einvProvider === "HARICI" ? "Başka yerde kesildi" : ({ DRAFT: "Taslak", SENT: "Gönderildi", ERROR: "Hatalı", CANCELLED: "İptal" } as Record<string, string>)[iv.status]}{iv.environment === "TEST" ? " · TEST" : ""} · {d(iv.issuedAt ?? iv.createdAt)}</div>)}
       </Card>
     </>
   );

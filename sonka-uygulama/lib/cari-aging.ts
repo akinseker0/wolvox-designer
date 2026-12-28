@@ -4,25 +4,59 @@
 // borç satırları sonradan gelen alacak satırlarıyla (ve tersi) eskiden yeniye kapatılır (FIFO). Kapanmadan kalan
 // tutar "açık"tır. Açık satırın vadesi: satırın vadesi, yoksa tarih + karttaki vade günü, o da yoksa tarih.
 import type { Prisma, PrismaClient } from "@prisma/client";
+import { jl } from "./jsonList";
+import { asLines } from "./invoice";
 
 type Tx = Prisma.TransactionClient | PrismaClient;
 const num = (v: unknown) => (v == null ? 0 : Number(v.toString()));
 const r2 = (x: number) => Math.round(x * 100) / 100;
 const DAY = 86400_000;
 
-export type MoveLite = { id: string; customerId: string; date: Date; dueDate: Date | null; debit: unknown; credit: unknown; kind: string; docNo: string | null; note: string | null };
+export type MoveLite = { id: string; customerId: string; date: Date; dueDate: Date | null; debit: unknown; credit: unknown; kind: string; docNo: string | null; note: string | null; refType?: string | null; refId?: string | null; invoiceId?: string | null };
 /** open > 0: cari bize borçlu (alacağımız); open < 0: biz cariye borçluyuz. */
 export type OpenItem = { id: string; customerId: string; date: Date; due: Date; open: number; amount: number; kind: string; docNo: string | null; note: string | null };
 
 /** Bir carinin hareketlerinden her satırın kapanmamış tutarını hesaplar. Dönüş: id → açık tutar (işaretli).
  *  Aynı tarihli satırlar vadeye göre sıralanır (vadesiz satırın vadesi tarihidir): taksitli faturanın taksitleri
  *  aynı gün aynı anda yazılır, ödeme önce vadesi en yakın taksidi kapatmalı. */
-export function fifo(rows: MoveLite[]): Map<string, number> {
+/** Faturaya bağlanan ödemenin kapattığı cari satırları: faturanın kendi satırları, servis / mağaza satışı satırlı faturada o belgelerin satırları. */
+export async function invoiceTargets(tx: Tx, rows: { invoiceId?: string | null }[]): Promise<Map<string, Set<string>>> {
+  const ids = [...new Set(rows.map((r) => r.invoiceId).filter((x): x is string => !!x))];
+  const out = new Map<string, Set<string>>();
+  if (!ids.length) return out;
+  const invs = await tx.invoice.findMany({ where: { id: { in: ids } }, select: { id: true, workOrderIds: true, lines: true } });
+  for (const i of invs) {
+    const set = new Set<string>([`Invoice:${i.id}`]);
+    for (const w of jl(i.workOrderIds)) set.add(`WorkOrder:${w}`);
+    for (const l of asLines(i.lines)) if ((l.source ?? "").startsWith("SALE:")) set.add(`Sale:${l.source!.slice(5)}`);
+    out.set(i.id, set);
+  }
+  return out;
+}
+
+export function fifo(rows: MoveLite[], targets: Map<string, Set<string>> = new Map()): Map<string, number> {
   const due = (r: MoveLite) => +(r.dueDate ?? r.date);
   const sorted = [...rows].sort((a, b) => +a.date - +b.date || due(a) - due(b));
+  // [MÜŞTERİ 2026-12-28] faturaya bağlanan tahsilat / ödeme önce o faturanın satırını kapatır (Wolvox kapalı fatura), kalanı sırayla
+  const rest = new Map(rows.map((r) => [r.id, r2(num(r.debit) - num(r.credit))]));
+  const net = (a: MoveLite, b: MoveLite) => {
+    const x = rest.get(a.id)!, y = rest.get(b.id)!;
+    if (!x || !y || Math.sign(x) === Math.sign(y)) return;
+    const take = Math.min(Math.abs(x), Math.abs(y));
+    rest.set(a.id, r2(x - Math.sign(x) * take));
+    rest.set(b.id, r2(y - Math.sign(y) * take));
+  };
+  // aynı belgenin (servis, satış, fatura...) kendi tahsilatı önce o belgenin borcunu kapatır
+  const byDoc = new Map<string, MoveLite[]>();
+  for (const r of sorted) if (r.refType && r.refId && !r.invoiceId) { const k = `${r.refType}:${r.refId}`; byDoc.set(k, [...(byDoc.get(k) ?? []), r]); }
+  for (const g of byDoc.values()) if (g.length > 1) for (const a of g) for (const b of g) if (a !== b) net(a, b);
+  for (const p of sorted.filter((r) => r.invoiceId)) {
+    const tg = targets.get(p.invoiceId!) ?? new Set([`Invoice:${p.invoiceId}`]);
+    for (const t of sorted.filter((r) => r !== p && !r.invoiceId && tg.has(`${r.refType}:${r.refId}`))) net(p, t);
+  }
   const queue: { id: string; left: number }[] = []; // hepsi aynı işaretli
   for (const r of sorted) {
-    let s = r2(num(r.debit) - num(r.credit));
+    let s = rest.get(r.id) ?? 0;
     if (!s) continue;
     while (s && queue.length && Math.sign(queue[0].left) !== Math.sign(s)) {
       const q = queue[0];
@@ -50,14 +84,15 @@ export async function openItems(tx: Tx, opts: { customerIds?: string[]; where?: 
   const all = !opts.customerIds && !opts.where;
   const moves = await tx.accountMovement.findMany({
     where: all ? { customer: { deletedAt: null } } : { customerId: { in: customers.map((c) => c.id) } },
-    select: { id: true, customerId: true, date: true, dueDate: true, debit: true, credit: true, kind: true, docNo: true, note: true },
+    select: { id: true, customerId: true, date: true, dueDate: true, debit: true, credit: true, kind: true, docNo: true, note: true, refType: true, refId: true, invoiceId: true },
     orderBy: [{ date: "asc" }, { createdAt: "asc" }],
   });
+  const tgts = await invoiceTargets(tx, moves);
   const by = new Map<string, MoveLite[]>();
   for (const m of moves) { const a = by.get(m.customerId) ?? []; a.push(m); by.set(m.customerId, a); }
   const out: OpenItem[] = [];
   for (const [cid, rows] of by) {
-    const open = fifo(rows);
+    const open = fifo(rows, tgts);
     for (const r of rows) {
       const o = open.get(r.id);
       if (!o) continue;

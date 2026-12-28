@@ -6,7 +6,7 @@ import { requirePerm } from "@/lib/auth";
 import { fail, done, attempt, UserError } from "@/lib/action";
 import { str, optStr } from "@/lib/format";
 import { audit } from "@/lib/audit";
-import { einvState, einvProvider, deliver, archiveEinv, PROVIDER_FROM } from "@/lib/einvoice/manager";
+import { einvState, einvProvider, deliver, archiveEinv, viaIntegrator, PROVIDER_FROM } from "@/lib/einvoice/manager";
 import { EInvoiceError, safeMsg, type EinvKind } from "@/lib/einvoice/types";
 
 const plain = (e: unknown) => (e instanceof EInvoiceError ? e.message : e instanceof Error && e.name === "UserError" ? e.message : "Entegratörle bağlantıda beklenmeyen bir hata oldu");
@@ -19,7 +19,8 @@ export async function resendInvoice(fd: FormData) {
     const inv = await db.invoice.findUnique({ where: { id } });
     if (!inv || inv.status !== "SENT" || inv.direction !== "GIDEN") throw new UserError("Bu fatura gönderilemez");
     if (inv.einvStatus === "GONDERILDI") throw new UserError("Bu fatura zaten gönderildi");
-    if (!inv.einvProvider || inv.einvProvider === "SIMULASYON") throw new UserError("Bu fatura deneme kesimiyle kesildi; entegratöre gönderilmez");
+    if (inv.einvProvider === "HARICI") throw new UserError("Bu fatura başka yerde kesildi; entegratöre gönderilmez");
+    if (!viaIntegrator(inv.einvProvider)) throw new UserError("Bu fatura deneme kesimiyle kesildi; entegratöre gönderilmez");
     const d = await deliver(inv.id, { retry: true });
     await audit(me, "UPDATE", "Invoice", { entityId: inv.id, label: d.ok ? `e-Fatura yeniden gönderildi · ${d.invoiceNo ?? ""}` : "e-Fatura yeniden gönderilemedi", customerId: inv.customerId });
     return d;
@@ -34,7 +35,7 @@ export async function refreshInvoiceStatus(fd: FormData) {
   const id = str(fd, "id");
   const msg = await attempt(async () => {
     const inv = await db.invoice.findUnique({ where: { id } });
-    if (!inv?.uuid || !inv.einvProvider || inv.einvProvider === "SIMULASYON") throw new UserError("Bu fatura entegratöre gönderilmedi");
+    if (!inv?.uuid || !viaIntegrator(inv.einvProvider)) throw new UserError("Bu fatura entegratöre gönderilmedi");
     try {
       const p = await einvProvider({ provider: inv.einvProvider as "BIRFATURA" | "EDM", testMode: inv.environment !== "LIVE" });
       const q = await p.status(inv.uuid, (inv.kind ?? "EARSIV") as EinvKind);

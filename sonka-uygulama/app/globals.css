@@ -188,7 +188,7 @@ code, kbd, .mono { font-family: var(--font-mono); }
 .grid + .card, .grid + .grid, .grid + .tabs { margin-top: 24px; }
 @media (max-width: 900px) {
   .app-shell { grid-template-columns: 1fr; }
-  .g2, .g3, .g4, .g5 { grid-template-columns: 1fr; }
+  .g2, .g3, .g4, .g5 { grid-template-columns: minmax(0, 1fr); }
   .app-header { flex-wrap: wrap; height: auto; padding: 8px 12px; } .app-search { max-width: none; flex-basis: 100%; order: 5; }
   .app-user span:last-child, .app-search kbd { display: none; }
   .content { padding: 16px 12px; } .open-tabs { padding: 8px 12px 0; }
@@ -402,7 +402,7 @@ td.c, th.c { text-align: center; }
 .quote-view { display: grid; grid-template-columns: minmax(280px, 380px) 1fr; gap: 16px; align-items: start; }
 .quote-view.qv-side { grid-template-columns: 1fr minmax(280px, 380px); }
 .quote-view.qv-side-w { grid-template-columns: 1fr minmax(280px, 400px); }
-@media (max-width: 960px) { .quote-view, .quote-view.qv-side, .quote-view.qv-side-w { grid-template-columns: 1fr; } }
+@media (max-width: 960px) { .quote-view, .quote-view.qv-side, .quote-view.qv-side-w { grid-template-columns: minmax(0, 1fr); } }
 .quote-preview { width: 100%; height: 900px; border: 1px solid var(--line); border-radius: var(--card-r); background: #fff; }
 
 /* Satış (kasa) */

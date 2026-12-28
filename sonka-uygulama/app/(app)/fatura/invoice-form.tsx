@@ -2,12 +2,12 @@
 import { useMemo, useState } from "react";
 import { UrunBul, SeriBul } from "@/components/finder";
 import { DiscInput, discFix } from "@/components/disc-input";
-import { invCalc, fracText, type InvLine } from "@/lib/invoiceCalc";
+import { invCalc, fracText, grossUnit, netFromGross, type InvLine } from "@/lib/invoiceCalc";
 import type { TaxDefs } from "@/lib/taxCodes";
 import { isLinkedSource } from "@/lib/linked-source";
 import { PAY_METHODS, PAY_DATE_REQUIRED, EARSIV_ELEKTRONIK, INTERNET_IBARE, type SaleInfo } from "@/lib/saleInfo";
 
-type Line = InvLine & { unit?: string | null };
+type Line = InvLine & { unit?: string | null; gp?: number | null }; // gp: KDV dahil yazılan birim fiyat (yalnız formda, gönderilmez)
 type P = { id: string; name: string; price: number; vatRate: number; exemptionCode?: string | null; withholdingCode?: string | null; trackMode?: string | null; unit2?: string | null; unit2Factor?: number | null };
 type Opt = { id: string; name: string };
 export type ExportInit = { incoterm?: string; transport?: string; country?: string; buyerTaxId?: string | null };
@@ -15,6 +15,8 @@ export type InvoiceInit = {
   id?: string; customerId?: string | null; buyerName: string; buyerTaxNo: string; buyerTaxOffice: string; buyerAddress: string; type: string; warehouseId?: string | null; workOrderIds: string[]; lines: Line[];
   refInvoiceId?: string | null; refInvoiceNo?: string | null; refInvoiceDate?: string | null; dueDate?: string | null; installmentCount?: number; installmentMonths?: number; note?: string | null;
   currency?: string; fxRate?: number | null; discountPct?: number | null; discountAmount?: number | null; projectId?: string | null; costCenterId?: string | null; counterId?: string | null; exportInfo?: ExportInit | null; saleInfo?: SaleInfo | null;
+  /** [MÜŞTERİ 2026-12-28] başka yerde (Wolvox, GİB portalı) kesilmiş fatura: kendi numarası ve tarihi */
+  external?: { no: string; date: string } | null;
 };
 export type InvoiceFormRefs = { defs: TaxDefs; rates: Record<string, number>; currencies: string[]; counters: { id: string; name: string; docType: string }[]; projects: Opt[]; costCenters: Opt[]; website?: string };
 
@@ -25,14 +27,27 @@ const INCOTERMS = ["EXW", "FCA", "FAS", "FOB", "CFR", "CIF", "CPT", "CIP", "DAP"
 const TRANSPORT: [string, string][] = [["1", "Deniz"], ["2", "Demiryolu"], ["3", "Karayolu"], ["4", "Hava"], ["5", "Posta / kargo"]];
 const money = (v: number, c = "TRY") => v.toLocaleString("tr-TR", { style: "currency", currency: c, minimumFractionDigits: 2 });
 
-export function InvoiceForm({ action, init, products, warehouses, refs, issue }: { action: (fd: FormData) => void; init: InvoiceInit; products: P[]; warehouses: Opt[]; refs: InvoiceFormRefs; issue?: string | null }) {
+export function InvoiceForm({ action, init, products, warehouses, refs, issue, canIssue }: { action: (fd: FormData) => void; init: InvoiceInit; products: P[]; warehouses: Opt[]; refs: InvoiceFormRefs; issue?: string | null; canIssue?: boolean }) {
   const [ack, setAck] = useState(false);
+  // e-Fatura kapalıyken de başka yerde kesilmiş fatura kaydedilebilir (entegratöre gitmez)
+  const [ext, setExt] = useState(!!init.external);
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Istanbul" });
   const { defs } = refs;
   const whRate = (code?: string | null) => defs.withholding.find((w) => w.code === code)?.rate ?? null;
   // KDV %0 değilse istisna kodu, KDV %0 ise tevkifat olmaz
   const fix = (l: Line): Line => ({ ...l, exemptionCode: l.vatRate === 0 ? l.exemptionCode ?? null : null, withholdingCode: l.vatRate === 0 ? null : l.withholdingCode ?? null, withholdingRate: l.vatRate === 0 ? null : whRate(l.withholdingCode), ...discFix(l) });
   const empty: Line = { productId: null, name: "", quantity: 1, unitPrice: 0, vatRate: defs.vatRates.includes(20) ? 20 : defs.vatRates[defs.vatRates.length - 1] ?? 0, discountPct: 0 };
   const [lines, setLines] = useState<Line[]>(init.lines.length ? init.lines.map(fix) : [empty]);
+  // [Wolvox KDV_DURUMU] "Fiyatlar KDV dahil": fiyat dahil yazılır, faturaya KDV hariç birim fiyat (4 hane) gider; hesap aynı (invCalc)
+  const [incl, setIncl] = useState(false);
+  const shown = (l: Line) => (incl ? l.gp ?? grossUnit(l.unitPrice, l.vatRate) : l.unitPrice);
+  const upd = (x: Line, patch: Partial<Line>): Line => {
+    const l: Line = { ...x, ...patch };
+    if (incl && l.gp == null && "vatRate" in patch && patch.vatRate !== x.vatRate) l.gp = grossUnit(x.unitPrice, x.vatRate); // KDV % değişince dahil fiyat kalır
+    if (incl && l.gp != null) l.unitPrice = netFromGross(l.gp, l.vatRate, l.quantity, discFix(l).discountPct);
+    return fix(l);
+  };
+  const toggleIncl = (on: boolean) => { setIncl(on); if (!on) setLines((r) => r.map((l) => ({ ...l, gp: null }))); }; // kayıtlı KDV hariç fiyat değişmez
   const [pick, setPick] = useState("");
   const [type, setType] = useState(init.type);
   const [currency, setCurrency] = useState(init.currency ?? "TRY");
@@ -45,15 +60,15 @@ export function InvoiceForm({ action, init, products, warehouses, refs, issue }:
   const [sendMethod, setSendMethod] = useState<string>(si?.send ?? "");
   const [payMethod, setPayMethod] = useState(si?.internet?.payMethod ?? "");
   const fromSource = lines.some((l) => isLinkedSource(l.source));
-  const set = (i: number, patch: Partial<Line>) => setLines((r) => r.map((x, k) => (k === i ? fix({ ...x, ...patch }) : x)));
+  const set = (i: number, patch: Partial<Line>) => setLines((r) => r.map((x, k) => (k === i ? upd(x, patch) : x)));
   // [MÜŞTERİ 7a.12] ürünün ikinci birimi; miktar elle değişince ikinci birim miktarı tutmazsa silinir
   const u2 = (l: Line) => { const p = l.productId ? products.find((x) => x.id === l.productId) : null; return p?.unit2 && p.unit2Factor ? p : null; };
   const changeCurrency = (c: string) => { setCurrency(c); setFxRate(c === "TRY" ? "" : String(refs.rates[c] ?? "")); };
   const changeType = (t: string) => {
     setType(t);
     setLines((r) => r.map((l) => {
-      if (ZERO_TYPES.includes(t)) return fix({ ...l, vatRate: 0, exemptionCode: l.exemptionCode || ZERO_DEFAULT[t] || null });
-      if (t !== "TEVKIFAT") return fix({ ...l, withholdingCode: null });
+      if (ZERO_TYPES.includes(t)) return upd(l, { vatRate: 0, exemptionCode: l.exemptionCode || ZERO_DEFAULT[t] || null });
+      if (t !== "TEVKIFAT") return upd(l, { withholdingCode: null });
       return l;
     }));
     if (t === "IHRACAT" && currency === "TRY" && !fromSource) changeCurrency(refs.currencies.find((c) => c !== "TRY") ?? "USD");
@@ -76,7 +91,7 @@ export function InvoiceForm({ action, init, products, warehouses, refs, issue }:
       {init.id ? <input type="hidden" name="id" value={init.id} /> : null}
       <input type="hidden" name="customerId" value={init.customerId ?? ""} />
       <input type="hidden" name="workOrderIds" value={init.workOrderIds.join(",")} />
-      <input type="hidden" name="lines" value={JSON.stringify(lines)} />
+      <input type="hidden" name="lines" value={JSON.stringify(lines.map(({ gp: _gp, ...l }) => l))} />
       <section className="card">
         <div className="page-head" style={{ marginBottom: 8 }}><div className="grow"><h2 style={{ margin: 0 }}>Alıcı</h2></div></div>
         <div className="form-grid">
@@ -156,9 +171,10 @@ export function InvoiceForm({ action, init, products, warehouses, refs, issue }:
           </select>
           <UrunBul onPick={(id) => { if (!products.some((x) => x.id === id)) return false; addProduct(id); }} />
           <button type="button" className="btn" onClick={() => setLines((r) => [...r, fix({ ...empty, vatRate: ZERO_TYPES.includes(type) ? 0 : empty.vatRate, exemptionCode: ZERO_DEFAULT[type] ?? null })])}>Satır ekle</button>
+          <label className="chk"><input type="checkbox" checked={incl} onChange={(e) => toggleIncl(e.target.checked)} /> Fiyatlar KDV dahil</label>
         </div>
         <table className="table stack">
-          <thead><tr><th>Mal / hizmet</th><th style={{ width: 90 }}>Miktar</th><th style={{ width: 130 }}>Birim fiyat (KDV hariç)</th><th style={{ width: 80 }}>KDV %</th><th style={{ width: 80 }}>İndirim</th><th className="r">KDV</th><th className="r">Tutar (KDV dahil)</th><th /></tr></thead>
+          <thead><tr><th>Mal / hizmet</th><th style={{ width: 90 }}>Miktar</th><th style={{ width: 130 }}>Birim fiyat ({incl ? "KDV dahil" : "KDV hariç"})</th><th style={{ width: 80 }}>KDV %</th><th style={{ width: 80 }}>İndirim</th><th className="r">KDV</th><th className="r">Tutar (KDV dahil)</th><th /></tr></thead>
           <tbody>
             {lines.map((l, i) => {
               // seri / lot izlenen ürün, stoğu bu faturadan düşüyorsa (servis, satış, irsaliye satırı değilse) numara ister
@@ -169,7 +185,7 @@ export function InvoiceForm({ action, init, products, warehouses, refs, issue }:
                 <tr key={`l${i}`}>
                   <td data-label="Mal / hizmet"><input value={l.name} onChange={(e) => set(i, { name: e.target.value })} placeholder="Mal / hizmet adı" /></td>
                   <td data-label="Miktar"><input type="number" step="0.001" min="0" value={l.quantity} onChange={(e) => set(i, { quantity: Number(e.target.value), qty2: null })} /></td>
-                  <td data-label="Birim fiyat"><input type="number" step="any" min="0" value={l.unitPrice} onChange={(e) => set(i, { unitPrice: Number(e.target.value) })} /></td>
+                  <td data-label={incl ? "Birim fiyat (KDV dahil)" : "Birim fiyat"}><input type="number" step="any" min="0" value={shown(l)} onChange={(e) => set(i, incl ? { gp: Number(e.target.value) } : { unitPrice: Number(e.target.value) })} /></td>
                   <td data-label="KDV %"><select value={l.vatRate} onChange={(e) => set(i, { vatRate: Number(e.target.value) })}>{defs.vatRates.map((v) => <option key={v} value={v}>{v}</option>)}</select></td>
                   <td data-label="İnd. %"><DiscInput line={l} onChange={(p) => set(i, p)} /></td>
                   <td className="r" data-label="KDV">{cur(t.rows[i]?.vat ?? 0)}</td>
@@ -207,11 +223,19 @@ export function InvoiceForm({ action, init, products, warehouses, refs, issue }:
           {currency !== "TRY" && rate ? <div className="row-between small muted"><span>TL karşılığı</span><span>{money(t.payable * rate)}</span></div> : null}
         </div>
       </section>
-      {issue ? (
+      {issue || canIssue ? (
         <section className="card">
-          <p className="small muted" style={{ marginTop: 0 }}>{issue}</p>
-          <label className="f"><span><input type="checkbox" name="ack" checked={ack} onChange={(e) => setAck(e.target.checked)} /> Alıcı bilgilerini ve tutarları kontrol ettim</span></label>
-          <div className="actions"><button className="btn" name="go" value="taslak">Taslak olarak kaydet</button><button className="btn primary" name="go" value="kes" disabled={!ack} title={ack ? undefined : "Önce kontrol kutusunu işaretleyin"}>Faturayı kes</button></div>
+          <input type="hidden" name="extShown" value="1" />
+          <label className="chk"><input type="checkbox" name="external" checked={ext} onChange={(e) => setExt(e.target.checked)} /> Başka yerde kesildi (yalnız kaydet)</label>
+          {ext ? (
+            <div className="form-grid" style={{ marginTop: 8 }}>
+              <label className="f">Fatura no *<input name="extNo" defaultValue={init.external?.no ?? ""} required maxLength={40} autoComplete="off" placeholder="Ör. ABC2026000000123" /></label>
+              <label className="f">Fatura tarihi *<input type="date" name="extDate" defaultValue={init.external?.date ?? ""} required max={today} /></label>
+              <p className="small muted wide">Wolvox&apos;ta ya da GİB portalında kesilmiş fatura bu numara ve tarihle kaydedilir; entegratöre gönderilmez. Cari ve stoğa normal fatura gibi, bu tarihle işlenir.</p>
+            </div>
+          ) : <p className="small muted">{issue ?? "e-Fatura / e-Arşiv kapalı; fatura kesilemez, taslak kaydedilir (Ayarlar > Entegrasyonlar > e-Fatura / e-Arşiv)."}</p>}
+          {ext || issue ? <label className="f"><span><input type="checkbox" name="ack" checked={ack} onChange={(e) => setAck(e.target.checked)} /> Alıcı bilgilerini ve tutarları kontrol ettim</span></label> : null}
+          <div className="actions"><button className="btn" name="go" value="taslak">Taslak olarak kaydet</button>{ext || issue ? <button className="btn primary" name="go" value="kes" disabled={!ack} title={ack ? undefined : "Önce kontrol kutusunu işaretleyin"}>{ext ? "Faturayı kaydet" : "Faturayı kes"}</button> : null}</div>
         </section>
       ) : <div className="actions"><button className="btn primary">Taslak olarak kaydet</button></div>}
     </form>

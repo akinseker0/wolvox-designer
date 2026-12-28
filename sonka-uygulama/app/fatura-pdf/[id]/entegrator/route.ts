@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { UPLOAD_DIR } from "@/lib/upload";
-import { einvProvider, EINV_ARCHIVE } from "@/lib/einvoice/manager";
+import { einvProvider, viaIntegrator, EINV_ARCHIVE } from "@/lib/einvoice/manager";
 import { EInvoiceError, type EinvKind } from "@/lib/einvoice/types";
 
 export const runtime = "nodejs";
@@ -14,7 +14,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const { id } = await params;
   const tur = new URL(req.url).searchParams.get("tur") === "xml" ? "xml" : "pdf";
   const inv = await db.invoice.findUnique({ where: { id } });
-  if (!inv?.uuid || !inv.einvProvider || inv.einvProvider === "SIMULASYON") return new Response("Bu fatura entegratörde değil", { status: 404 });
+  if (!inv?.uuid || !viaIntegrator(inv.einvProvider)) return new Response("Bu fatura entegratörde değil", { status: 404 });
   if (inv.direction === "GIDEN" && inv.einvStatus !== "GONDERILDI") return new Response("Fatura henüz entegratöre gönderilmedi", { status: 409 });
   const name = `${(inv.invoiceNo ?? inv.uuid).replace(/[^A-Za-z0-9_-]/g, "")}.${tur}`;
   // Sonka'daki kopya (gönderimden sonra arşivlenir); yoksa entegratörden indirilir
@@ -25,7 +25,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     } catch { /* kopya yoksa entegratörden */ }
   }
   try {
-    const p = await einvProvider({ provider: inv.einvProvider as "BIRFATURA" | "EDM", testMode: inv.environment !== "LIVE" });
+    const p = await einvProvider({ provider: inv.einvProvider, testMode: inv.environment !== "LIVE" });
     const f = await p.download(inv.uuid, (inv.kind ?? "EARSIV") as EinvKind, tur, inv.direction === "GELEN" ? "IN" : "OUT");
     return new Response(new Uint8Array(f.bytes), { headers: { "content-type": f.contentType, "content-disposition": `attachment; filename="${name}"`, "cache-control": "no-store" } });
   } catch (e) {

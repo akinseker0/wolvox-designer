@@ -86,9 +86,9 @@ export async function cashMove(
     refType?: string | null; refId?: string | null; note?: string | null; userId?: string | null;
   },
 ) {
-  if (!m.amount) return;
+  if (!m.amount) return null;
   if (!m.cashboxId && !m.bankAccountId) throw new UserError("Kasa veya banka hesabı seçilmeli");
-  await tx.cashMovement.create({
+  return tx.cashMovement.create({
     data: {
       cashboxId: m.cashboxId ?? null, bankAccountId: m.bankAccountId ?? null, amount: m.amount, method: m.method, kind: m.kind,
       refType: m.refType ?? null, refId: m.refId ?? null, note: m.note ?? null, userId: m.userId ?? null, createdAt: actionAt(),
