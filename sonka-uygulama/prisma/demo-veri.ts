@@ -8,6 +8,7 @@ import { randomUUID } from "node:crypto";
 import { PrismaClient, type PaymentMethod, type StockMoveKind, type WorkOrderStatus } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { rebuildAllCari } from "../lib/cari-core";
+import { ensurePresetRoles } from "../lib/presetRoles";
 import { cariDocNo, ensureCounters, takeDocNo } from "../lib/doc-counter";
 import { backfillInvoiceLines, writeInvoiceLines } from "../lib/invoice-lines";
 import { syncCari } from "../lib/cari-core";
@@ -33,6 +34,7 @@ async function stok(productId: string, warehouseId: string, quantity: number, ki
 }
 
 async function main() {
+  await ensurePresetRoles(db);
   await temel();
   await cari();
   await sayac();

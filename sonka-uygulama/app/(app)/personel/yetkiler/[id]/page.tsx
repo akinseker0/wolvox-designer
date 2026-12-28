@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireSuper } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { VISIBLE_PERM_GROUPS as PERM_GROUPS } from "@/lib/perms";
+import { VISIBLE_PERM_GROUPS as PERM_GROUPS, ROLE_DEFAULTS } from "@/lib/perms";
 import { PageHead, Card, F, Stub } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { resetRole, saveRole, saveRolePerms } from "@/app/actions/settings";
@@ -54,7 +54,7 @@ export default async function RolYetkileri({ params }: { params: Promise<{ id: s
           <div className="actions" style={{ marginBottom: 14 }}><Submit className="primary">Yetkileri kaydet</Submit></div>
         </form>
       )}
-      {r.code === "SALES" || r.code === "TECHNICIAN" ? (
+      {ROLE_DEFAULTS[r.code] ? (
         <form action={resetRole}><input type="hidden" name="id" value={r.id} /><Submit confirm="Bu rolün yetkileri sistemin ilk ayarına dönsün mü?">Sistemin ilk ayarına dön</Submit></form>
       ) : null}
     </>

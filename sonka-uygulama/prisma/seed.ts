@@ -5,6 +5,7 @@ import { INTEGRATIONS } from "../lib/integrations";
 import { encrypt, isEncrypted } from "../lib/secret";
 import bcrypt from "bcryptjs";
 import { SALES_DEFAULT, TECH_DEFAULT } from "../lib/perms";
+import { ensurePresetRoles } from "../lib/presetRoles";
 
 const db = new PrismaClient();
 
@@ -20,6 +21,7 @@ async function main() {
   await role("SALES", "Satış", "Müşteri, satış, ürünler ve kendi hakediş dökümü.", SALES_DEFAULT, false);
   const techRole = await role("TECHNICIAN", "Teknisyen", "Atanan işler, iş kapatma ve stok durumu (ücret görmez).", TECH_DEFAULT, false);
   await role("PARTNER", "Partner", "Partner firma: yalnızca kendi tahsilat ekranı", [], true);
+  await ensurePresetRoles(db);
 
   let branch = await db.branch.findFirst({ where: { isMain: true } });
   if (!branch) branch = await db.branch.create({ data: { name: "Merkez", isMain: true } });

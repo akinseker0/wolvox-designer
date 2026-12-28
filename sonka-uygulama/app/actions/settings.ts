@@ -12,7 +12,7 @@ import { attempt, done, fail, UserError } from "@/lib/action";
 import { getSettings, setSetting } from "@/lib/settings";
 import { readAddress } from "@/components/address";
 import { saveUpload, removeUpload } from "@/lib/upload";
-import { ALL_PERMS, SALES_DEFAULT, TECH_DEFAULT, VISIBLE_PERM_GROUPS, effectivePerms } from "@/lib/perms";
+import { ALL_PERMS, ROLE_DEFAULTS, VISIBLE_PERM_GROUPS, effectivePerms } from "@/lib/perms";
 import { INTEGRATIONS, PAY_KEYS, SMS_KEYS } from "@/lib/integrations";
 import { MENU, DEFAULT_ICON, validIcon, type MenuOverride } from "@/lib/menu";
 import { CO_ADDR, CO_KEYS } from "@/lib/company";
@@ -431,7 +431,7 @@ export async function resetRole(fd: FormData) {
   return attempt(async () => {
     const r = await db.role.findUnique({ where: { id: str(fd, "id") } });
     if (!r) throw new UserError("Rol bulunamadı");
-    const def = r.code === "SALES" ? SALES_DEFAULT : r.code === "TECHNICIAN" ? TECH_DEFAULT : null;
+    const def = ROLE_DEFAULTS[r.code] ?? null;
     if (!def) throw new UserError("Bu rolün sistem ilk ayarı yok");
     assertSubset(me, def, "İlk ayar sizde olmayan yetkiler içeriyor; yalnız süperadmin sıfırlayabilir");
     await db.$transaction([
@@ -745,29 +745,38 @@ export async function saveUserPerms(fd: FormData) {
     if (u.role.code === "SUPERADMIN") throw new UserError("Süperadmin her yetkiye sahiptir; kişiye özel yetki uygulanmaz");
     if (u.role.code === "PARTNER") throw new UserError("Partner rolündeki kullanıcıya kişiye özel yetki verilmez");
     await guardUserPower(me, u.id);
-    const rp = new Set(u.role.permissions.map((p) => p.permission));
-    const before = new Map(u.permOverrides.map((o) => [o.permission, o.granted]));
+    // [MÜŞTERİ 2026-12-28] Rol (hazır yetkiler) bu kartta seçilir; işaretli kutular kişinin yetkileri, rolden farkı kişiye özel kaydedilir
+    const role = await db.role.findUnique({ where: { id: str(fd, "preset") || u.roleId }, include: { permissions: true } });
+    if (!role || role.code === "SUPERADMIN" || role.code === "PARTNER") throw new UserError("Rol seçin");
+    const roleChanged = role.id !== u.roleId;
+    if (roleChanged) await guardRolePower(me, role.id);
+    const rp = new Set(role.permissions.map((p) => p.permission));
     const visible = VISIBLE_PERM_GROUPS.flatMap((g) => g.perms.map((p) => p.key));
+    const want = new Set(fd.getAll("perm").map(String).filter((k) => visible.includes(k)));
+    const before = new Map(u.permOverrides.map((o) => [o.permission, o.granted]));
     const after = new Map<string, boolean>();
-    // Ekranda görünmeyen (kapalı modül) kayıtlar olduğu gibi kalır
-    for (const [k, v] of before) if (!visible.includes(k)) after.set(k, v);
-    for (const k of visible) {
-      const c = str(fd, `p_${k}`);
-      if (c === "ver" && !rp.has(k)) after.set(k, true);
-      else if (c === "al" && rp.has(k)) after.set(k, false);
-    }
+    // Ekranda görünmeyen (kapalı modül) kayıtlar olduğu gibi kalır; rolde zaten olanı veren / olmayanı alan kayıt tutulmaz
+    for (const [k, v] of before) if (!visible.includes(k) && v !== rp.has(k)) after.set(k, v);
+    for (const k of visible) if (want.has(k) !== rp.has(k)) after.set(k, want.has(k));
+    const oldEff = effectivePerms(u.role.permissions.map((p) => p.permission), u.permOverrides);
+    const newEff = effectivePerms(rp, [...after].map(([permission, granted]) => ({ permission, granted })));
+    const changed = visible.filter((k) => oldEff.has(k) !== newEff.has(k));
     const touched = [...new Set([...before.keys(), ...after.keys()])].filter((k) => before.get(k) !== after.get(k));
-    if (!touched.length) return done("Değişiklik yok");
-    assertSubset(me, touched, "Yalnız sizde olan yetkileri verip alabilirsiniz");
+    if (!roleChanged && !touched.length) return done("Değişiklik yok");
+    assertSubset(me, changed, "Yalnız sizde olan yetkileri verip alabilirsiniz");
     const label = new Map(VISIBLE_PERM_GROUPS.flatMap((g) => g.perms.map((p) => [p.key, p.label] as const)));
-    const word = (v: boolean | undefined) => (v === undefined ? "Rolden" : v ? "Kişiye verildi" : "Kişiden alındı");
     await db.$transaction([
-      db.userPermission.deleteMany({ where: { userId: u.id, permission: { in: touched } } }),
-      db.userPermission.createMany({ data: touched.filter((k) => after.has(k)).map((k) => ({ userId: u.id, permission: k, granted: after.get(k)! })) }),
+      ...(roleChanged ? [db.user.update({ where: { id: u.id }, data: { roleId: role.id } })] : []),
+      db.userPermission.deleteMany({ where: { userId: u.id } }),
+      db.userPermission.createMany({ data: [...after].map(([permission, granted]) => ({ userId: u.id, permission, granted })) }),
     ]);
-    await audit(me, "UPDATE", "User", { entityId: u.id, label: `${u.name}: kişiye özel yetkiler`, changes: touched.map((k) => ({ field: `perm.${k}`, label: label.get(k) ?? k, before: word(before.get(k)), after: word(after.get(k)) })) });
+    await audit(me, "UPDATE", "User", { entityId: u.id, label: `${u.name}: yetkiler`, changes: [
+      ...(roleChanged ? [{ field: "roleId", label: "Rol", before: u.role.name, after: role.name }] : []),
+      ...changed.map((k) => ({ field: `perm.${k}`, label: label.get(k) ?? k, before: oldEff.has(k) ? "Var" : "Yok", after: newEff.has(k) ? "Var" : "Yok" })),
+    ] });
     await ensureStaffBoxes(u.id);
-    return done(`${u.name} için ${touched.length} yetki değişti`, u.employee ? `/personel/${u.employee.id}#yetkiler` : `/ayarlar/kullanicilar/${u.id}`);
+    if (roleChanged) await kullaniciPersonelKarti(u.id);
+    return done(changed.length ? `${u.name}: ${changed.length} yetki değişti` : `${u.name}: rol ${role.name} oldu`, u.employee ? `/personel/${u.employee.id}#yetkiler` : `/ayarlar/kullanicilar/${u.id}`);
   });
 }
 
