@@ -35,7 +35,7 @@ FORMAD = "DVZFIYATF"
 # Ice aktarma ayni PAKET_KODU'nu arar, SURUMU'nu karsilastirir (TF_ScriptF.PaketYukle). Kod DEGISMEMELI;
 # her teslimde SURUMU artir (metin: 1-9).
 PAKET_KODU = "{CA82636D-2515-4FA1-93A5-F268ECC40560}"
-SURUMU = "9"
+SURUMU = "11"
 
 # Tasarim formundan script'e verilen bilesenler
 BILESENLER = (("pnlFiltre", "TsPanel"), ("btnFiltrele", "TsBitBtnAS"), ("btnTemizle", "TsBitBtnAS"),
@@ -108,7 +108,7 @@ def genel_kod():
     degis("    try AsRaporQueryLoad('DOVIZFIYAT', gQ, gGrid); except end;\n", "")
     # QueryCreate'in sahibi programin kendisi: birakilmazsa Wolvox kapanana kadar acik kalir.
     k, n = re.subn(r"(  g := QueryCreate\(.*?\n  if g <> nil then\n  begin\n.*?\n)(  end;\n)", r"\1    g.Free;\n\2", k, flags=re.S)
-    assert n == k.count("g := QueryCreate(") == 6, "birakilacak sorgu sayisi degismis: %d" % n
+    assert n == k.count("g := QueryCreate(") == 8, "birakilacak sorgu sayisi degismis: %d" % n
     for ad in ("TabSheet", "FiltreleA", "TemizleA", "Self", "Add_", "AsRapor"):
         assert ad not in k, "rapor penceresine ozgu ad kaldi: " + ad
     return (k + ACKAPA).replace("\n", "\r\n")
