@@ -27,6 +27,18 @@ async function source(tx: Tx, v: string): Promise<{ cashboxId?: string; bankAcco
   throw new UserError("Kasa veya banka seçin");
 }
 
+/** [MÜŞTERİ 2026-12-28] "sınır koyma ne yazılırsa o": yıllık izin hakkı yazıldığı gibi kaydedilir. Yalnız sayı olmayan
+ *  ya da veritabanı alanına (Decimal 5,1: en çok 9999,9 ve tek ondalık) sığmayan değer reddedilir; sessizce yuvarlanmaz. */
+function leaveRight(fd: FormData): number {
+  const raw = str(fd, "annualLeaveDays").replace(/\s/g, "").replace(",", ".");
+  if (!raw) throw new UserError("Yıllık izin hakkını yazın");
+  if (!/^-?\d+(\.\d+)?$/.test(raw)) throw new UserError("Yıllık izin hakkı bir sayı olmalı");
+  if (/\.\d{2,}$/.test(raw.replace(/0+$/, ""))) throw new UserError("Yıllık izin hakkında virgülden sonra en çok bir hane olabilir (ör. 14,5)");
+  const x = Number(raw);
+  if (Math.abs(x) > 9999.9) throw new UserError("Yıllık izin hakkı en çok 9999,9 gün yazılabilir");
+  return x;
+}
+
 const pick = (v: string | null, allowed: string[]) => (v && allowed.includes(v) ? v : null);
 
 function cleanIban(v: string | null) {
@@ -54,8 +66,8 @@ export async function saveEmployee(fd: FormData) {
     const branchId = optStr(fd, "branchId");
     const startDate = parseDate(str(fd, "startDate")), endDate = parseDate(str(fd, "endDate"));
     if (startDate && endDate && endDate < startDate) throw new UserError("Çıkış tarihi giriş tarihinden önce olamaz");
-    const leave = num(fd, "annualLeaveDays"), carry = num(fd, "leaveCarryOver");
-    if (!(leave >= 0 && leave <= 60) || !(carry >= -60 && carry <= 200)) throw new UserError("İzin günlerini kontrol edin");
+    const leave = leaveRight(fd), carry = num(fd, "leaveCarryOver");
+    if (!(carry >= -60 && carry <= 200)) throw new UserError("Devreden izin günlerini kontrol edin");
     const mail = optStr(fd, "email");
     if (mail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) throw new UserError("E-posta adresini kontrol edin");
     const data = {
@@ -89,19 +101,19 @@ export async function saveEmployee(fd: FormData) {
 }
 
 /** [MÜŞTERİ 2026-12-28] "izinlerde 14 gün vermiş ben değiştiremiyorum": İzinler sayfasında yıllık izin hakkı yerinde değişir.
- *  Yalnız yıllık hak yazılır; devreden izin olduğu gibi kalır. Sınır personel kartındakiyle aynı (0-60 gün). */
+ *  Yalnız yıllık hak yazılır; devreden izin olduğu gibi kalır. Sınır yok (leaveRight). */
 export async function saveLeaveRight(fd: FormData) {
   const me = await requirePerm("hr.manage");
   return attempt(async () => {
     const e = await db.employee.findUnique({ where: { id: str(fd, "id") } });
     if (!e) throw new UserError("Personel bulunamadı");
-    const leave = num(fd, "annualLeaveDays");
-    if (!(leave >= 0 && leave <= 60) || Math.round(leave * 2) !== leave * 2) throw new UserError("Yıllık izin hakkı 0 ile 60 gün arasında olmalı (yarım gün olabilir)");
+    const leave = leaveRight(fd);
     const old = n(e.annualLeaveDays as never);
     if (old === leave) return done("Değişiklik yok");
     await db.employee.update({ where: { id: e.id }, data: { annualLeaveDays: leave } });
-    await audit(me, "UPDATE", "Employee", { entityId: e.id, label: `${fullName(e)} · yıllık izin hakkı`, changes: [{ field: "annualLeaveDays", label: "Yıllık izin hakkı", before: `${old} gün`, after: `${leave} gün` }] });
-    return done(`${fullName(e)}: yıllık izin hakkı ${leave} gün`);
+    const g = (v: number) => `${v.toLocaleString("tr-TR", { maximumFractionDigits: 1 })} gün`;
+    await audit(me, "UPDATE", "Employee", { entityId: e.id, label: `${fullName(e)} · yıllık izin hakkı`, changes: [{ field: "annualLeaveDays", label: "Yıllık izin hakkı", before: g(old), after: g(leave) }] });
+    return done(`${fullName(e)}: yıllık izin hakkı ${g(leave)}`);
   });
 }
 

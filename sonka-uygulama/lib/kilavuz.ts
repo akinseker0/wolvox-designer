@@ -547,7 +547,7 @@ export const GUIDE: GuideTopic[] = [
       ] },
       { id: "izin", title: "İzin takibi", text: [
         "Kartta İzinler bölümünden yıllık, mazeret, raporlu ya da ücretsiz izin girilir. Gün boş bırakılırsa hafta içi günleri sayılır.",
-        "Yıllık izin, hak + devreden izinden fazla girilemez. Personel > İzinler sayfası yıl bazında hak, kullanılan ve kalanı ve bugün izinde olanları gösterir; her kişinin yıllık izin hakkı orada satırdaki Düzenle ile değiştirilir (devreden izin personel kartında).",
+        "Yıllık izin, hak + devreden izinden fazla girilemez. Personel > İzinler sayfası yıl bazında hak, kullanılan ve kalanı ve bugün izinde olanları gösterir; her kişinin yıllık izin hakkı orada satırdaki Düzenle ile değiştirilir (sınır yok, yazılan gün kaydedilir) (devreden izin personel kartında).",
       ] },
       { id: "zimmet", title: "Zimmet", text: [
         "Kartta Zimmet bölümüne personele verilen araç, telefon, alet ya da cihaz seri no ile yazılır; aynı seri no başka personelde açıkken tekrar verilemez. Geri alınınca \"İade al\" düğmesine basılır.",
