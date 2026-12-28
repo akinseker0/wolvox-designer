@@ -30,6 +30,14 @@ entegrasyon veya bazı işlemler henüz bağlı değil · **Yok** = henüz yazı
 | İş emri haritası | Çalışıyor | Açık işler + son 90 günde kapananlar, renk = durum. |
 | Teknisyene telefon bildirimi | Çalışıyor | Web Push. Profil ayarlarında "Bildirimleri aç" ile her cihaz ayrı abone olur; iş atanınca (tekil, toplu, satıştan, kiralamadan) teknisyene bildirim gider, kendine atayana gitmez. Anahtarlar ilk kullanımda kendiliğinden üretilir, ücretli servis gerekmez. iPhone'da site ana ekrana eklenmeli. |
 
+## Seçilen dört davranış değişikliği (2026-12-28)
+- Servisten ya da mağaza satışından kesilmiş faturanın iadesinde ürün (seri / lot dahil) seçili depoya geri girer; iade iptalinde çıkar.
+- Alış faturası iptal edilince, ürünün son alış fiyatını o fatura koyduysa fiyat bir önceki geçerli alış faturasının fiyatına,
+  hiç kalmadıysa ilk alıştan önceki fiyata döner. Alışın değiştirdiği fiyat Fiyat geçmişine yazılır.
+- Açılış stoğu Excel'i daha önce açılış girilmiş ürünler içeriyorsa uyarı ve kaydetmeden önce soru çıkar.
+- Servis listesinde açık fatura taslağı olan işte "Faturalandır" yerine "Taslağı aç" çıkar; toplu faturalandırmada taslaklı iş varsa yeni taslak açılmaz.
+Veritabanı adımı yok.
+
 ## Genel denetim düzeltmeleri (2026-12-28)
 
 Rakamlarla açılan listeler karşılaştırıldı, akışlar dört rolde (yönetici, muhasebe, satış, teknisyen) masaüstü ve telefonda

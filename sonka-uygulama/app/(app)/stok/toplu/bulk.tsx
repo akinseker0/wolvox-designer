@@ -47,7 +47,7 @@ export function BulkTable({ products, warehouses, owners, mainId }: { products: 
 }
 
 type Imp = { key: string; name?: string; code?: string; barcode?: string; quantity: number; warehouse?: string; note?: string; price?: number | null; owner?: string; cost?: number | null; unit?: string; vat?: number | null };
-export type ProdKey = { n: string; c: string | null; b: string | null };
+export type ProdKey = { n: string; c: string | null; b: string | null; o?: boolean }; // o: açılış stoğu daha önce girilmiş
 const num = (s: string | undefined) => trNum(s);
 
 // [2026-12-23] Başlıklar tanınır (Wolvox stok listesi "Excel'e aktar" çıktısı ve STOK tablo alan adları dahil); eşleşmeyen sütun seçilir
@@ -87,6 +87,12 @@ export function BulkImport({ warehouses, owners, mainId, keys }: { warehouses: O
       price: price ? num(price) : null, cost: cost ? num(cost) : null, unit: c("unit"), vat: vat ? pct(vat) : null, owner: c("owner") };
   }).filter((r) => r.key && Number.isFinite(r.quantity)), [body, map]);
   const matched = (r: Imp) => idx.has("k:" + r.key) || idx.has("n:" + r.key.toLocaleLowerCase("tr")) || (!!r.name && idx.has("n:" + r.name.toLocaleLowerCase("tr")));
+  const openedIdx = useMemo(() => {
+    const m = new Set<string>();
+    for (const k of keys.filter((x) => x.o)) { m.add("n:" + k.n.toLocaleLowerCase("tr")); if (k.c) m.add("k:" + k.c); if (k.b) m.add("k:" + k.b); }
+    return m;
+  }, [keys]);
+  const again = mode === "OPENING" ? rows.filter((r) => r.quantity > 0 && (openedIdx.has("k:" + r.key) || openedIdx.has("n:" + r.key.toLocaleLowerCase("tr")) || (!!r.name && openedIdx.has("n:" + r.name.toLocaleLowerCase("tr"))))).length : 0;
   const states = rows.map(matched);
   const nNew = states.filter((x) => !x).length;
   async function onFile(e: React.ChangeEvent<HTMLInputElement>) {
@@ -122,7 +128,8 @@ export function BulkImport({ warehouses, owners, mainId, keys }: { warehouses: O
             </table>
           </div>
           <input type="hidden" name="rows" value={JSON.stringify(rows)} />
-          <Submit className="primary">{mode === "OPENING" ? "Açılış stoğunu kaydet" : "Stok girişini kaydet"} ({rows.length})</Submit>
+          {again ? <div className="warnbox">{again} ürünün açılış stoğu daha önce Excel&apos;le girilmiş. Aynı dosyayı ikinci kez yüklüyorsanız stok iki kez girer.</div> : null}
+          <Submit className="primary" confirm={again ? `${again} ürünün açılış stoğu daha önce girilmiş. Yine de eklensin mi?` : undefined}>{mode === "OPENING" ? "Açılış stoğunu kaydet" : "Stok girişini kaydet"} ({rows.length})</Submit>
         </>
       ) : <p className="small muted">Zorunlu: Stok adı (ya da Stok kodu / Barkod) ve Miktar. İsteğe bağlı: Birim, Maliyet (alış fiyatı), Satış fiyatı, KDV oranı, Depo, Açıklama{owners.length > 1 ? <>, Sahibi</> : null}. Wolvox&apos;un stok listesinden &quot;Excel&apos;e aktar&quot; ile alınan dosya da yüklenir; sütunlar başlıklarından tanınır, tanınmayanı yukarıdan seçersiniz.</p>}
     </form>

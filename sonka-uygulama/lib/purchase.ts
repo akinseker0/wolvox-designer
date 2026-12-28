@@ -120,7 +120,13 @@ export async function postPurchaseCore(tx: Tx, id: string, o: { userId: string |
     for (const r of rows) {
       const q = num(r.quantity);
       if (!q) continue;
-      await tx.product.updateMany({ where: { id: r.productId!, purchaseCurrency: "TRY" }, data: { purchasePrice: Math.round((num(r.net) / q) * 10000) / 10000 } });
+      const price = Math.round((num(r.net) / q) * 10000) / 10000;
+      const cur = await tx.product.findUnique({ where: { id: r.productId! }, select: { purchasePrice: true, purchaseCurrency: true } });
+      if (!cur || cur.purchaseCurrency !== "TRY") continue;
+      await tx.product.update({ where: { id: r.productId! }, data: { purchasePrice: price } });
+      // [MÜŞTERİ 2026-12-28] eski fiyat fiyat geçmişine yazılır; fatura iptal edilince buradan geri konur
+      if (cur.purchasePrice == null || Math.abs(num(cur.purchasePrice) - price) > 0.00005)
+        await tx.productPriceLog.create({ data: { productId: r.productId!, field: "PURCHASE", oldValue: cur.purchasePrice, newValue: price, currency: "TRY", userId: o.userId } });
     }
   }
   await syncCari(tx, "Invoice", id);
@@ -148,7 +154,44 @@ export async function cancelPurchaseCore(tx: Tx, id: string, o: { userId: string
     if (Math.abs(q) > 0.0001) await stockMove(tx, { productId: m.productId, warehouseId: m.warehouseId, quantity: q, kind: q > 0 ? "IN" : "OUT", refId: id, note: `${PURCHASE_TYPES[inv.docType]} ${inv.docNo ?? ""} iptal · stok geri alındı`, userId: o.userId,
       unitCost: m.unitCost != null ? num(m.unitCost) : null, date: new Date(), docLineId: m.docLineId });
   }
+  if (inv.docType === "ALIS") await restorePurchasePrice(tx, id, o.userId);
   await syncCari(tx, "Invoice", id);
+}
+
+/** [MÜŞTERİ 2026-12-28] Alış faturası iptalinde ürünün son alış fiyatı eski hâline döner. Kartta hâlâ bu faturanın fiyatı
+ *  duruyor ve bu fatura ürünün en son alış faturasıysa: kesilmiş bir önceki alış faturasının fiyatı yazılır; hiç kalmadıysa
+ *  ilk alış faturasından önceki fiyat (fiyat geçmişinden; o da yoksa boş). Daha yeni bir alış faturası varsa fiyata dokunulmaz. */
+async function restorePurchasePrice(tx: Tx, id: string, userId: string | null) {
+  const me = await tx.invoice.findUnique({ where: { id }, select: { issuedAt: true, createdAt: true } });
+  // kartın fiyatını en son işlenen alış faturası yazar; sıra belgenin açıldığı ana göre (belge tarihine göre değil)
+  const at = (x: { issuedAt: Date | null; createdAt: Date }) => [+x.createdAt, +(x.issuedAt ?? x.createdAt)] as const;
+  const mineAt = me ? at(me) : ([0, 0] as const);
+  const unit = (l: { quantity: unknown; net: unknown }) => Math.round((num(l.net) / num(l.quantity)) * 10000) / 10000;
+  const rows = await tx.invoiceLine.findMany({ where: { invoiceId: id, productId: { not: null }, quantity: { gt: 0 } }, select: { productId: true, quantity: true, net: true } });
+  for (const pid of [...new Set(rows.map((r) => r.productId!))]) {
+    const mine = rows.filter((r) => r.productId === pid).map(unit);
+    const p = await tx.product.findUnique({ where: { id: pid }, select: { purchasePrice: true, purchaseCurrency: true } });
+    if (!p || p.purchaseCurrency !== "TRY" || p.purchasePrice == null || !mine.some((m) => Math.abs(num(p.purchasePrice) - m) < 0.00005)) continue;
+    const others = await tx.invoiceLine.findMany({ where: { productId: pid, invoiceId: { not: id }, quantity: { gt: 0 }, invoice: { docType: "ALIS" } },
+      select: { quantity: true, net: true, invoice: { select: { status: true, issuedAt: true, createdAt: true } } } });
+    const later = (x: { invoice: { issuedAt: Date | null; createdAt: Date } }) => { const a = at(x.invoice); return a[0] > mineAt[0] || (a[0] === mineAt[0] && a[1] > mineAt[1]); };
+    const live = others.filter((x) => x.invoice.status === "SENT");
+    if (live.some(later)) continue; // daha yeni bir alış faturası kartın fiyatını belirliyor
+    let back: number | null;
+    if (live.length) {
+      const last = live.sort((a, b) => { const x = at(a.invoice), y = at(b.invoice); return y[0] - x[0] || y[1] - x[1]; })[0];
+      back = unit(last);
+    } else {
+      // hiç geçerli alış faturası kalmadı: ilk alış faturasından önceki fiyat
+      const first = Math.min(...[mineAt[0], ...others.map((x) => +x.invoice.createdAt)]);
+      const log = await tx.productPriceLog.findFirst({ where: { productId: pid, field: "PURCHASE", createdAt: { gte: new Date(first) } }, orderBy: { createdAt: "asc" } });
+      if (!log) continue;
+      back = log.oldValue != null ? num(log.oldValue) : null;
+    }
+    if (back != null && Math.abs(back - num(p.purchasePrice)) < 0.00005) continue;
+    await tx.product.update({ where: { id: pid }, data: { purchasePrice: back } });
+    await tx.productPriceLog.create({ data: { productId: pid, field: "PURCHASE", oldValue: p.purchasePrice, newValue: back, currency: "TRY", userId } });
+  }
 }
 
 /** Aynı carinin aynı fatura numarasıyla iptal edilmemiş başka alış belgesi var mı (Wolvox'taki mükerrer fatura uyarısı). */
