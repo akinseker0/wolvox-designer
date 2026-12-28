@@ -67,3 +67,19 @@ Kullanıcı şimdilik "Son güncellemeyi geri al" butonunu istemedi (kesin ret D
 
 ## HATIRLAT (kullanıcı isteği 2026-12-24)
 Kullanıcı "döviz raporu çalışmıyor / güncellemiyor" diye gelirse ÖNCE şunu hatırlat: v9 kur **3 günden eskiyse** (ya da tarihsiz/ileri tarihliyse) güncellemeyi bilerek durdurur ("döviz kuru güncel değil"). Bayram/uzun tatilde TCMB kur yayımlamaz → 4. günden sonra rapor durur; satış günü kuru da en fazla 7 gün geriden (belge kuru yoksa o satış sayılmaz). Kullanıcıya bunu **düzeltmem gerekebileceğini** söyle (seçenek: sınırı uzatmak, ör. 10 gün, ya da ekrandan seçilebilir yapmak; riski eski kurla güncelleme). Diğer olası sebepler: Wolvox kur indirmesi çalışmıyor ("request failed"), 3024 gibi yanlış tarihli kur kaydı.
+
+## v10–v11 (2026-12-28)
+- Müşteri: bazı ürünler siteye BOŞ fiyatla gidiyor, diğerleri sorunsuz. Müşteri MSSQL'de.
+  Sorgularla bulunan: kart işaretlemesi doğru (TL KPB_MI=1, $/€ KPB_MI=2), çift TL satırı yok. Sorunlu ürünler iki türlü:
+  (a) kartta $ Satış Fiyatı 1 satırı var ama fiyatı 0 (birkaç ürün); (b) kart DÖVİZLİ işaretli (STOK.DOVIZ_KULLAN=1)
+  ama hiç döviz satış fiyatı satırı yok (sitede görünen ~48 ürün). Varsayım (doğrulanmadı): Web Entegrasyon dövizli
+  stokta döviz fiyatını gönderiyor, döviz fiyatı yoksa siteye boş gidiyor.
+- v10: (a) türü — kartta döviz satırı var ama 0/boşsa en yüksek satışın döviz karşılığıyla doldurulur ("Döviz fiyatı 0, doldurulacak").
+- v11: (b) türü — kart DOVIZ_KULLAN=1 ve DOVIZ_BIRIMI DOVIZ tablosunda ama o fiyat no'da döviz satırı yoksa kartın dövizinde
+  satır AÇILIR ("Döviz fiyatı açılacak"). INSERT NOT EXISTS korumalı; TANIMI ve KPB_MI şirketteki diğer döviz satırlarından
+  (en çok kullanılan), yoksa 'Satış Fiyatı N <simge>' ve 2. Ürünün dövizi artık kart dövizi (€ kartta € kuru).
+  Dövizli işaretli olmayan kartta kural aynı: döviz satırı açılmaz, yalnız TL.
+- Denendi: test kopyasında $ ve € kartla (yazma dahil); MERT'te Wolvox arayüzünden v10 (döviz 0 → dolduruldu) ve v11
+  (dövizli kart, satır yok → 'Satış Fiyatı 1 $' KPB_MI 2 açıldı, kartın Fiyatlar sekmesinde görünüyor). Müşteride 1 günlük
+  aralıkla 6 üründe çalıştırıldı, güncellendi. Siteye fiyatın gittiği henüz doğrulanmadı.
+- Paket SURUMU SMALLINT; 10 ve 11 v9'un üstüne sorunsuz kuruldu.
