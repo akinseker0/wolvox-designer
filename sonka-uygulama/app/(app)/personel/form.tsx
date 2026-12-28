@@ -42,7 +42,7 @@ export function EmployeeForm({ e, users, branches, money = false }: { e?: E; mon
         <label className="f">Banka<input name="bankName" maxLength={80} defaultValue={e?.bankName ?? ""} /></label>
         <label className="f">IBAN<input name="iban" maxLength={34} defaultValue={e?.iban ?? ""} placeholder="TR.." /></label>
       </> : <p className="small muted wide">Banka ve IBAN yalnız maaş yetkisi olan kullanıcı tarafından değiştirilir.</p>}
-      <label className="f">Yıllık izin hakkı (gün)<input name="annualLeaveDays" type="number" step="0.5" min="0" max="60" defaultValue={e ? n(e.annualLeaveDays as never) : 14} /></label>
+      <label className="f">Yıllık izin hakkı (gün)<input name="annualLeaveDays" inputMode="decimal" required defaultValue={e ? n(e.annualLeaveDays as never) : 14} /></label>
       <label className="f">Devreden izin (gün)<input name="leaveCarryOver" type="number" step="0.5" defaultValue={e ? n(e.leaveCarryOver as never) : 0} /></label>
       <label className="f wide">Not<input name="note" maxLength={500} defaultValue={e?.note ?? ""} /></label>
       {e ? <label className="chk wide"><input type="checkbox" name="active" defaultChecked={e.active} /> Çalışıyor (çıkış tarihi girilince pasife geçer)</label> : null}
