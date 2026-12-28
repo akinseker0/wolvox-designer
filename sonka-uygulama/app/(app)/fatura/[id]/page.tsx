@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { invoicePays } from "@/lib/invoicePay";
+import { unsoldReturnCodes } from "@/lib/stockExtra";
 import { asSaleInfo, internetRows } from "@/lib/saleInfo";
 import { notFound, redirect } from "next/navigation";
 import { requirePerm, can } from "@/lib/auth";
@@ -64,6 +65,7 @@ export default async function FaturaDetay({ params }: { params: Promise<{ id: st
   const issue = can(me, "invoice.issue");
   // [MÜŞTERİ 2026-12-28] fatura kapama: ödenen ve kalan (TL)
   const pay = (await invoicePays(db, [inv])).get(inv.id) ?? null;
+  const unsold = inv.status === "DRAFT" && inv.type === "IADE" ? await unsoldReturnCodes(db, asLines(inv.lines)) : []; // [MÜŞTERİ 2026-12-28] yalnız uyarı
   // [MÜŞTERİ 10b.18] Kesilmiş faturayı WhatsApp'la paylaş (süreli, salt-okunur PDF bağlantısı; resmi e-Fatura belgesi entegratörden gider)
   const shareable = inv.status === "SENT" && !!inv.invoiceNo && inv.direction === "GIDEN";
   const [shareLink, shareLogs, company] = shareable ? await Promise.all([
@@ -125,6 +127,7 @@ export default async function FaturaDetay({ params }: { params: Promise<{ id: st
         <div>
           {draft && issue ? (
             <Card title={harici ? "Faturayı kaydet" : "Faturayı kes"}>
+              {unsold.length ? <div className="warnbox">{unsold.join("; ")} numarası Sonka&apos;da satılanlar arasında yok (Wolvox döneminde satılmış olabilir). Kesilince stoğa girer.</div> : null}
               {harici ? (
                 <form action={issueInvoice} className="form-grid">
                   <input type="hidden" name="id" value={inv.id} />
