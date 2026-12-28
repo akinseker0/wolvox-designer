@@ -1,5 +1,7 @@
 import Link from "next/link";
-import { requirePerm } from "@/lib/auth";
+import { can, requirePerm } from "@/lib/auth";
+import { saveLeaveRight } from "@/app/actions/hr";
+import { Submit } from "@/components/client";
 import { db } from "@/lib/db";
 import { d, n } from "@/lib/format";
 import { fullName, hrTabs, LEAVE_TYPES, leaveStatus, trYear } from "@/lib/hr";
@@ -15,19 +17,28 @@ export default async function Izinler({ searchParams }: { searchParams: Promise<
   const all = emps.flatMap((e) => e.leaves.map((l) => ({ ...l, name: fullName(e), employeeId: e.id }))).sort((a, b) => +b.startDate - +a.startDate);
   const now = new Date();
   const onLeave = all.filter((l) => l.startDate <= now && l.endDate >= new Date(now.getTime() - 86400000));
+  const edit = can(u, "hr.manage");
   const sumType = (list: typeof all, t: string) => list.filter((l) => l.type === t).reduce((s, l) => s + n(l.days), 0);
   return (
     <>
-      <PageHead title="İzinler" sub="Yıllık izin hakkı personel kartında elle girilir (yasal süre çalışma yılına göre değişir). İzin, personel kartından girilir." />
+      <PageHead title="İzinler" sub="Yıllık izin hakkı aşağıdaki tabloda Düzenle ile ya da personel kartında değiştirilir (yasal süre çalışma yılına göre değişir). İzin, personel kartından girilir." />
       <SubTabs items={hrTabs(u)} active="/personel/izinler" />
       <div className="inline" style={{ marginBottom: 12 }}><Link className="btn sm" href={`/personel/izinler?yil=${year - 1}`}>‹</Link><b>{year}</b><Link className="btn sm" href={`/personel/izinler?yil=${year + 1}`}>›</Link></div>
       {onLeave.length && year === trYear(now) ? <div className="warnbox">Bugün izinde: {onLeave.map((l) => `${l.name} (${LEAVE_TYPES[l.type]}, ${d(l.endDate)} dahil)`).join(" · ")}</div> : null}
       <Card title="İzin durumu">
         {emps.length === 0 ? <Empty>Personel yok.</Empty> : (
-          <Table head={["Personel", <span key="h" className="r">Yıllık hak</span>, <span key="k" className="r">Kullanılan</span>, <span key="l" className="r">Kalan</span>, <span key="m" className="r">Mazeret</span>, <span key="r" className="r">Raporlu</span>, <span key="u" className="r">Ücretsiz</span>]}>
+          <Table head={["Personel", <span key="h" className="r">Yıllık hak</span>, <span key="k" className="r">Kullanılan</span>, <span key="l" className="r">Kalan</span>, <span key="m" className="r">Mazeret</span>, <span key="r" className="r">Raporlu</span>, <span key="u" className="r">Ücretsiz</span>, ...(edit ? [""] : [])]}>
             {emps.map((e) => {
               const st = leaveStatus(e, e.leaves, year);
-              return <tr key={e.id}><td><Link href={`/personel/${e.id}`}>{fullName(e)}</Link></td><td className="r">{st.right}</td><td className="r">{st.used}</td><td className={`r ${st.left < 0 ? "neg" : ""}`}><b>{st.left}</b></td><td className="r">{sumType(e.leaves.map((l) => ({ ...l, name: "", employeeId: "" })), "MAZERET") || "—"}</td><td className="r">{sumType(e.leaves.map((l) => ({ ...l, name: "", employeeId: "" })), "RAPOR") || "—"}</td><td className="r">{sumType(e.leaves.map((l) => ({ ...l, name: "", employeeId: "" })), "UCRETSIZ") || "—"}</td></tr>;
+              return <tr key={e.id}><td><Link href={`/personel/${e.id}`}>{fullName(e)}</Link></td><td className="r">{n(e.annualLeaveDays as never)}{n(e.leaveCarryOver as never) ? <div className="small muted">+ {n(e.leaveCarryOver as never)} devreden</div> : null}</td><td className="r">{st.used}</td><td className={`r ${st.left < 0 ? "neg" : ""}`}><b>{st.left}</b></td><td className="r">{sumType(e.leaves.map((l) => ({ ...l, name: "", employeeId: "" })), "MAZERET") || "—"}</td><td className="r">{sumType(e.leaves.map((l) => ({ ...l, name: "", employeeId: "" })), "RAPOR") || "—"}</td><td className="r">{sumType(e.leaves.map((l) => ({ ...l, name: "", employeeId: "" })), "UCRETSIZ") || "—"}</td>{edit ? <td>
+                <details><summary className="btn sm">Düzenle</summary>
+                  <form action={saveLeaveRight} className="inline" style={{ marginTop: 6, flexWrap: "nowrap" }}>
+                    <input type="hidden" name="id" value={e.id} />
+                    <label className="small">Yıllık hak (gün) <input name="annualLeaveDays" type="number" step="0.5" min="0" max="60" defaultValue={n(e.annualLeaveDays as never)} style={{ width: 72 }} required /></label>
+                    <Submit className="sm primary">Kaydet</Submit>
+                  </form>
+                </details>
+              </td> : null}</tr>;
             })}
           </Table>
         )}
