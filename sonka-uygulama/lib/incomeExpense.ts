@@ -248,7 +248,8 @@ const ymd = (d: Date) => new Date(d.getTime() + 3 * 3600_000).toISOString().slic
 const r2 = (x: number) => Math.round(x * 100) / 100;
 
 /** donem=gun: seçilen ayın günleri (önceki dönem = önceki ay); ay: seçilen yılın ayları (önceki = önceki yıl); yil: son 5 yıl (karşılaştırma son yıl / önceki yıl). */
-export async function incomeExpenseReport(p: { donem: Donem; ay: string; yil: number; grup: Grup }) {
+/** kayit: bir satırın anahtarı (gün, ay ya da yıl); verilirse o satırın tutarını oluşturan kayıtlar da döner. */
+export async function incomeExpenseReport(p: { donem: Donem; ay: string; yil: number; grup: Grup; kayit?: string }) {
   let rowsKeys: { key: string; label: string }[], curFrom: string, curTo: string, prevFrom: string, prevTo: string, title: string, prevTitle: string;
   const bucket = (e: Entry) => (p.donem === "gun" ? ymd(e.day) : p.donem === "ay" ? e.period : e.period.slice(0, 4));
   if (p.donem === "gun") {
@@ -273,11 +274,14 @@ export async function incomeExpenseReport(p: { donem: Donem; ay: string; yil: nu
 
   const rows: ReportRow[] = rowsKeys.map((r) => ({ ...r, income: 0, expense: 0, net: 0 }));
   const idx = new Map(rows.map((r, i) => [r.key, i]));
+  const records: Entry[] = [];
   for (const e of entries) {
-    const i = idx.get(bucket(e));
+    const k = bucket(e), i = idx.get(k);
     if (i == null) continue;
     if (e.kind === "INCOME") rows[i].income += e.amount; else rows[i].expense += e.amount;
+    if (p.kayit && k === p.kayit) records.push(e);
   }
+  records.sort((a, b) => +a.day - +b.day || a.title.localeCompare(b.title, "tr"));
   for (const r of rows) { r.income = r2(r.income); r.expense = r2(r.expense); r.net = r2(r.income - r.expense); }
 
   const groupOf = (e: Entry) => (p.grup === "kategori" ? { key: `${e.kind}|${e.categoryId ?? e.category}`, label: e.category } : { key: `${e.kind}|${e.costCenterId ?? "-"}`, label: e.costCenter ?? "Masraf merkezi yok" });
@@ -305,5 +309,5 @@ export async function incomeExpenseReport(p: { donem: Donem; ay: string; yil: nu
   const breakdown = [...br.values()].map((b) => ({ ...b, cur: r2(b.cur), prev: r2(b.prev) })).sort((a, b) => (a.kind === b.kind ? b.cur - a.cur : a.kind === "INCOME" ? -1 : 1));
   const sum = (k: "income" | "expense" | "net") => r2(rows.reduce((a, r) => a + r[k], 0));
   const duplicates = findDuplicates(entries.filter(inCur));
-  return { rows, breakdown, title, prevTitle, duplicates, totals: { income: sum("income"), expense: sum("expense"), net: sum("net") } };
+  return { rows, records, breakdown, title, prevTitle, duplicates, totals: { income: sum("income"), expense: sum("expense"), net: sum("net") } };
 }
