@@ -57,7 +57,7 @@ export default async function AlisListe({ searchParams }: { searchParams: Promis
                 <td>{r.supplierInvoiceNo ?? "—"}</td>
                 <td>{r.dueDate ? isoDate(r.dueDate).split("-").reverse().join(".") : "—"}</td>
                 <td className="r">{money(totalsOf(r.totals).total, r.currency)}</td>
-                <td className="r">{(() => { const x = pays.get(r.id); return !x ? <span className="muted">—</span> : x.rest > 0.009 ? tl(x.rest) : <span className="muted">Kapandı</span>; })()}</td>
+                <td className="r">{(() => { const x = pays.get(r.id); return !x ? <span className="muted">—</span> : x.rest > 0.009 ? money(x.rest, x.currency) : <span className="muted">Kapandı</span>; })()}</td>
                 <td><span className={`badge ${INVOICE_BADGE[r.status]}`}>{PURCHASE_STATUS[r.status] ?? r.status}</span></td>
               </tr>
             ))}

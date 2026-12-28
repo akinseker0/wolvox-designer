@@ -76,8 +76,8 @@ export default async function AlisDetay({ params }: { params: Promise<{ id: stri
               {tot.withholding ? <tr><th colSpan={6} className="r">Tevkifat (vergi dairesine siz ödersiniz)</th><th className="r">−{m(tot.withholding)}</th></tr> : null}
               {tot.withholding ? <tr><th colSpan={6} className="r">Tedarikçiye ödenecek</th><th className="r">{m(tot.payable)}</th></tr> : null}
               {fx ? <tr><th colSpan={6} className="r">TL karşılığı</th><th className="r">{tl(tot.payable * n(inv.fxRate))}</th></tr> : null}
-              {pay ? <tr><th colSpan={6} className="r">Ödenen{pay.rest > 0.009 && inv.customerId && can(u, "cari.manage") ? <> · <Link href={`/musteriler/${inv.customerId}/cari?fatura=${inv.id}#tahsilat`}>Ödeme yap</Link></> : null}</th><th className="r">{tl(pay.paid)}</th></tr> : null}
-              {pay ? <tr><th colSpan={6} className="r">Kalan</th><th className="r">{pay.rest > 0.009 ? tl(pay.rest) : "Kapandı"}</th></tr> : null}
+              {pay ? <tr><th colSpan={6} className="r">Ödenen{pay.rest > 0.009 && inv.customerId && can(u, "cari.manage") ? <> · <Link href={`/musteriler/${inv.customerId}/cari?fatura=${inv.id}#tahsilat`}>Ödeme yap</Link></> : null}</th><th className="r">{m(pay.paid)}</th></tr> : null}
+              {pay ? <tr><th colSpan={6} className="r">Kalan</th><th className="r">{pay.rest > 0.009 ? m(pay.rest) : "Kapandı"}</th></tr> : null}
             </>}>
               {lines.map((l, i) => { const c = tot.rows[i]; const extra = [l.exemptionCode ? `istisna ${l.exemptionCode}` : "", l.withholdingCode ? `tevkifat ${l.withholdingCode} (${fracText(l.withholdingRate)}) ${m(c.withholding)}` : ""].filter(Boolean).join(" · "); return <tr key={i}><td>{l.productId ? <Link href={`/urunler?id=${l.productId}`}>{l.name}</Link> : l.name}{extra ? <div className="small muted">{extra}</div> : null}</td><td className="r">{l.quantity.toLocaleString("tr-TR")}{l.qty2 && l.unit2 ? <div className="small muted">{l.qty2.toLocaleString("tr-TR")} {l.unit2}</div> : null}</td><td className="r">{m(l.unitPrice)}</td><td className="r">{l.vatRate}</td><td className="r">{l.discountText ? <span title={`%${(Math.round(l.discountPct * 100) / 100).toLocaleString("tr-TR")}`}>{l.discountText}</span> : l.discountPct ? (Math.round(l.discountPct * 100) / 100).toLocaleString("tr-TR") : ""}</td><td className="r">{m(c.vat)}</td><td className="r">{m(c.gross)}</td></tr>; })}
             </Table>
@@ -109,6 +109,7 @@ export default async function AlisDetay({ params }: { params: Promise<{ id: stri
           {inv.status === "SENT" ? (
             <Card title="İptal">
               <form action={cancelPurchase} className="form-grid">
+                {pay && pay.linked > 0.009 ? <div className="warnbox wide">Bu faturaya bağlı {m(pay.linked)} {"ödeme"} var. Fatura iptal edilince bu para carinin hesabında kalır.</div> : null}
                 <input type="hidden" name="id" value={inv.id} />
                 <p className="small wide">İptal edilince stok hareketleri ters kayıtla geri alınır ve carinin hesabındaki satır silinir. Belge no boşa düşer.</p>
                 <label className="f wide"><span><input type="checkbox" name="ack" required /> Bu belgeyi iptal etmek istiyorum</span></label>

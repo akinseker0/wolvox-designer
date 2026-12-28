@@ -8,7 +8,7 @@ import { db } from "@/lib/db";
 import { requirePerm } from "@/lib/auth";
 import { attempt, done, UserError } from "@/lib/action";
 import { audit } from "@/lib/audit";
-import { num, optStr, parseDate, str, tl } from "@/lib/format";
+import { money as moneyOf, num, optStr, parseDate, str, tl } from "@/lib/format";
 import { bankPos, cashMove } from "@/lib/ledger";
 import { CARI_KIND, MANUAL_KINDS, rebuildAllCari, syncCustomerCari } from "@/lib/cari-core";
 import { cariDocNo } from "@/lib/doc-counter";
@@ -72,7 +72,10 @@ export async function addCariMovement(fd: FormData) {
       const pay = (await invoicePays(db, [inv])).get(inv.id);
       if (!pay) throw new UserError("Bu faturaya ödeme bağlanmaz (kesilmemiş, iptal ya da iade faturası)");
       if ((inv.direction === "GELEN") !== (kind === "CARI_ODEME")) throw new UserError(inv.direction === "GELEN" ? "Alış faturasına ödeme bağlanır, tahsilat değil" : "Satış faturasına tahsilat bağlanır, ödeme değil");
-      if (amount - pay.rest > 0.009) throw new UserError(`Faturanın kalanı ${tl(pay.rest)}; daha fazlası bu faturaya bağlanamaz. Fazlası için faturayı seçmeden ayrı kaydedin`);
+      // dövizli fatura kendi para biriminde kapanır (Wolvox gibi): tahsilat / ödeme o dövizle girilir
+      if (pay.currency !== "TRY" && fx?.currency !== pay.currency) throw new UserError(`Bu fatura ${pay.currency}; faturaya bağlanacak tahsilat / ödemeyi ${pay.currency} olarak (döviz tutarı ve kur) girin`);
+      const inCur = pay.currency !== "TRY" ? fx!.amount : amount;
+      if (inCur - pay.rest > 0.009) throw new UserError(`Faturanın kalanı ${moneyOf(pay.rest, pay.currency)}; daha fazlası bu faturaya bağlanamaz. Fazlası için faturayı seçmeden ayrı kaydedin`);
     }
     // [MÜŞTERİ 8c.8] Sipariş avansı: tahsilat siparişe bağlanır (Wolvox SIPARIS avans)
     const salesOrderId = optStr(fd, "salesOrderId");

@@ -82,6 +82,13 @@ async function invoiceStock(tx: Tx, inv: { id: string; type: InvoiceType; wareho
     const mode = modes.get(l.productId!);
     if (mode) {
       const leg = { warehouseId: wh, movementId: mid };
+      // [MÜŞTERİ 2026-12-28] iadede yalnız daha önce stoktan çıkmış (satılmış) seri / lot numarası kabul edilir
+      if (sign > 0) {
+        const codes = parseCodes(l.serials ?? "");
+        const sold = await tx.stockSerial.findMany({ where: { productId: l.productId!, code: { in: codes }, moves: { some: { quantity: { lt: 0 } } } }, select: { code: true } });
+        const bad = codes.filter((c) => !sold.some((x) => x.code === c));
+        if (bad.length) throw new UserError(`${l.name}: ${bad.join(", ")} numarası bu ürünün satılanları arasında yok`);
+      }
       await moveSerials(tx, { productId: l.productId!, trackMode: mode, codes: parseCodes(l.serials ?? ""), qty: q, ...(sign < 0 ? { from: leg } : { to: leg }) })
         .catch((e: Error) => { throw new UserError(`${l.name}: ${e.message}`); });
     }

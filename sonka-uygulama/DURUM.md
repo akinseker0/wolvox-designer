@@ -44,6 +44,9 @@ Bulut demoda denendi (2026-12-28): 2934fb7 açıldı, 0009 adımı uygulandı, k
 - Veritabanı adımı: 0009_fatura-kapama (AccountMovement.invoiceId, boş başlar; eski kayıtlar değişmez).
   Sunucuda `npm run kurulum` (ya da demo başlatıcı) uygular. Elle uygulamak için `prisma/sql/0009_fatura-kapama.sql` dosyasındaki iki satır
   (boş bir sütun ve bir dizin) veritabanında bir kez çalıştırılır; hiçbir kaydı silmez ya da değiştirmez.
+- Dövizli faturada ödenen ve kalan faturanın para biriminde tutulur (Wolvox gibi); faturaya bağlanacak tahsilat / ödeme o dövizle girilir.
+- Faturaya bağlı tahsilat / ödemesi olan fatura iptal edilirken uyarı çıkar; para carinin hesabında kalır.
+- İade faturasında seri / lot numarası yalnız daha önce stoktan çıkmışsa kabul edilir.
 - Vade takibi ve ekstrede servis / satış / faturanın kendi tahsilatı önce o belgenin borcunu kapatır; kesilmiş iade faturası asıl faturanın kalanını düşürür.
 
 ## Seçilen dört davranış değişikliği (2026-12-28)
