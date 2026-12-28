@@ -9,7 +9,7 @@ import { fail, done, attempt, UserError } from "@/lib/action";
 import { str, optStr, n, parseDate, isoDate } from "@/lib/format";
 import { audit } from "@/lib/audit";
 import { applyStock, mainWarehouseId, woEvent } from "@/lib/ledger";
-import { parseCodes, moveSerials, serialBalances } from "@/lib/stockExtra";
+import { parseCodes, moveSerials, serialBalances, unsoldReturnCodes } from "@/lib/stockExtra";
 import { EVENT } from "@/lib/wo";
 import { INVOICE_TYPE, asLines, invTotals, issuedInvoiceFor, totalsOf, buyerOf, type ILine } from "@/lib/invoice";
 import { readInvLines, readInvHeader } from "@/lib/invoiceRead";
@@ -82,13 +82,6 @@ async function invoiceStock(tx: Tx, inv: { id: string; type: InvoiceType; wareho
     const mode = modes.get(l.productId!);
     if (mode) {
       const leg = { warehouseId: wh, movementId: mid };
-      // [MÜŞTERİ 2026-12-28] iadede yalnız daha önce stoktan çıkmış (satılmış) seri / lot numarası kabul edilir
-      if (sign > 0) {
-        const codes = parseCodes(l.serials ?? "");
-        const sold = await tx.stockSerial.findMany({ where: { productId: l.productId!, code: { in: codes }, moves: { some: { quantity: { lt: 0 } } } }, select: { code: true } });
-        const bad = codes.filter((c) => !sold.some((x) => x.code === c));
-        if (bad.length) throw new UserError(`${l.name}: ${bad.join(", ")} numarası bu ürünün satılanları arasında yok`);
-      }
       await moveSerials(tx, { productId: l.productId!, trackMode: mode, codes: parseCodes(l.serials ?? ""), qty: q, ...(sign < 0 ? { from: leg } : { to: leg }) })
         .catch((e: Error) => { throw new UserError(`${l.name}: ${e.message}`); });
     }
@@ -284,7 +277,10 @@ async function issueOne(me: Me, id: string): Promise<{ msg: string; ok: boolean 
   {
     const inv = await db.invoice.findUnique({ where: { id } });
     if (!inv || inv.status !== "DRAFT") throw new UserError("Yalnız taslak fatura kesilir");
-    if (inv.einvProvider === HARICI) return recordExternal(me, inv);
+    // [MÜŞTERİ 2026-12-28] iadede satılanlarda olmayan seri / lot numarası reddedilmez, kesimden sonra uyarılır
+    const unsold = inv.type === "IADE" ? await unsoldReturnCodes(db, asLines(inv.lines)) : [];
+    const warn = unsold.length ? ` Uyarı: ${unsold.join("; ")} numarası Sonka'da satılanlar arasında yoktu (Wolvox döneminde satılmış olabilir); stoğa girdi.` : "";
+    if (inv.einvProvider === HARICI) return recordExternal(me, inv).then((r) => ({ ...r, msg: r.msg + warn }));
     const st = await einvState();
     if (!st.active) throw new UserError("e-Fatura / e-Arşiv kapalı; fatura kesilemez (Ayarlar > Entegrasyonlar > e-Fatura / e-Arşiv).");
     const live = st.mode === "AKTIF";
@@ -315,13 +311,13 @@ async function issueOne(me: Me, id: string): Promise<{ msg: string; ok: boolean 
       }, { flagNote: live ? "" : " (deneme)" });
     });
     await audit(me, "UPDATE", "Invoice", { entityId: inv.id, label: `Fatura kesildi${live ? "" : " (deneme)"} · ${invoiceNo ?? kind}`, customerId: inv.customerId });
-    if (!live) return { msg: `Fatura kesildi: ${invoiceNo} (deneme, resmi değil)`, ok: true };
+    if (!live) return { msg: `Fatura kesildi: ${invoiceNo} (deneme, resmi değil).${warn}`, ok: true };
     const d = await deliver(inv.id);
     await audit(me, "UPDATE", "Invoice", { entityId: inv.id, label: d.ok ? `e-Fatura gönderildi · ${d.invoiceNo ?? ""}` : "e-Fatura gönderilemedi", customerId: inv.customerId });
     const note = cached ? " Mükellef sorgusu yapılamadı, önceki sorgu sonucu kullanıldı." : "";
     return d.ok
-      ? { msg: `${kind === "EFATURA" ? "e-Fatura" : "e-Arşiv"} kesildi ve ${PROVIDER_TO[st.provider]} gönderildi${d.invoiceNo ? `: ${d.invoiceNo}` : ""}${st.env === "TEST" ? " (test ortamı)" : ""}.${note}`, ok: true }
-      : { msg: `Fatura Sonka'da kesildi ama ${PROVIDER_TO[st.provider]} gönderilemedi: ${d.message.replace(/[.\s]*$/, ".")} Faturadaki "Yeniden gönder" ile deneyin.${note}`, ok: false };
+      ? { msg: `${kind === "EFATURA" ? "e-Fatura" : "e-Arşiv"} kesildi ve ${PROVIDER_TO[st.provider]} gönderildi${d.invoiceNo ? `: ${d.invoiceNo}` : ""}${st.env === "TEST" ? " (test ortamı)" : ""}.${note}${warn}`, ok: true }
+      : { msg: `Fatura Sonka'da kesildi ama ${PROVIDER_TO[st.provider]} gönderilemedi: ${d.message.replace(/[.\s]*$/, ".")} Faturadaki "Yeniden gönder" ile deneyin.${note}${warn}`, ok: false };
   }
 }
 

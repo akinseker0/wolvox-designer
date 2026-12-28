@@ -86,3 +86,22 @@ export function toBaseQty(q: number, unit: string, p: { unit2Factor: unknown }) 
   if (!(f > 0)) throw new UserError("Kartta ikinci birim çarpanı yok");
   return Math.round(q * f * 1000) / 1000;
 }
+
+/** [MÜŞTERİ 2026-12-28] İade satırlarında, daha önce stoktan hiç çıkmamış (satılmamış) seri / lot numaraları. İade reddedilmez,
+ *  yalnız uyarılır: Wolvox döneminde satılmış cihazın Sonka'da çıkış hareketi yoktur. Dönen metin: "Ürün adı: NO1, NO2". */
+export async function unsoldReturnCodes(c: Client, lines: { productId?: string | null; name: string; serials?: string | null; source?: string | null }[]): Promise<string[]> {
+  const ls = lines.filter((l) => l.productId && (l.serials ?? "").trim() && !(l.source ?? "").startsWith("WB:"));
+  const out: string[] = [];
+  for (const l of ls) {
+    const codes = parseCodes(l.serials ?? "");
+    if (!codes.length) continue;
+    const sold = await c.stockSerial.findMany({ where: { productId: l.productId!, code: { in: codes }, moves: { some: { quantity: { lt: 0 } } } }, select: { code: true } });
+    let bad = codes.filter((x) => !sold.some((s) => s.code === x));
+    if (bad.length) { // şu an stokta olan numara zaten reddedilir; uyarıya girmez
+      const inStock = await c.stockSerial.findMany({ where: { productId: l.productId!, code: { in: bad } }, select: { code: true, moves: { select: { quantity: true } } } });
+      bad = bad.filter((x) => !inStock.some((s) => s.code === x && s.moves.reduce((a, m) => a + Number(m.quantity), 0) > 0));
+    }
+    if (bad.length) out.push(`${l.name}: ${bad.join(", ")}`);
+  }
+  return out;
+}
