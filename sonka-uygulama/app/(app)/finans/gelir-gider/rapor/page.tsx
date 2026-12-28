@@ -1,7 +1,8 @@
+import { Fragment } from "react";
 import Link from "next/link";
 import { FIN_TAB_GROUPS } from "@/lib/menu";
 import { requirePerm } from "@/lib/auth";
-import { tl } from "@/lib/format";
+import { d, tl } from "@/lib/format";
 import { finTabs, monthKey, validMonth } from "@/lib/finance";
 import { incomeExpenseReport, LEDGER_KIND, type Donem, type Grup } from "@/lib/incomeExpense";
 import { PageHead, Card, SubTabs, Table, Empty } from "@/components/ui";
@@ -9,14 +10,15 @@ import { PageHead, Card, SubTabs, Table, Empty } from "@/components/ui";
 const pct = (cur: number, prev: number) => (prev > 0.009 ? `${cur >= prev ? "+" : ""}${Math.round(((cur - prev) / prev) * 100)}%` : cur > 0.009 ? "yeni" : "—");
 
 /** [MÜŞTERİ 12c.1-7] Gelir / gider raporu: günlük, aylık, yıllık; kategori ya da masraf merkezi kırılımı, önceki dönem ve bütçe karşılaştırması. */
-export default async function GelirGiderRapor({ searchParams }: { searchParams: Promise<{ donem?: string; ay?: string; yil?: string; grup?: string }> }) {
+export default async function GelirGiderRapor({ searchParams }: { searchParams: Promise<{ donem?: string; ay?: string; yil?: string; grup?: string; kayit?: string }> }) {
   const u = await requirePerm("finance.incomeExpense");
   const sp = await searchParams;
   const donem: Donem = sp.donem === "gun" || sp.donem === "yil" ? sp.donem : "ay";
   const ay = validMonth(sp.ay);
   const yil = /^\d{4}$/.test(sp.yil ?? "") ? Number(sp.yil) : Number(monthKey().slice(0, 4));
   const grup: Grup = sp.grup === "merkez" ? "merkez" : "kategori";
-  const r = await incomeExpenseReport({ donem, ay, yil, grup });
+  const kayit = /^\d{4}(-\d{2}){0,2}$/.test(sp.kayit ?? "") ? sp.kayit : undefined;
+  const r = await incomeExpenseReport({ donem, ay, yil, grup, kayit });
   const qs = (o: Record<string, string | number>) => `/finans/gelir-gider/rapor?${new URLSearchParams(Object.entries({ donem, ay, yil: String(yil), grup, ...o }).map(([k, v]) => [k, String(v)])).toString()}`;
   const shiftAy = (k: number) => { const [y, m] = ay.split("-").map(Number); const d = new Date(Date.UTC(y, m - 1 + k, 1)); return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`; };
   const exp = r.breakdown.filter((b) => b.kind === "EXPENSE"), inc = r.breakdown.filter((b) => b.kind === "INCOME");
@@ -60,10 +62,19 @@ export default async function GelirGiderRapor({ searchParams }: { searchParams: 
         <Table head={["Dönem", <span key="i" className="r">Gelir</span>, <span key="e" className="r">Gider</span>, <span key="n" className="r">Fark</span>]}
           foot={<tr><td><b>Toplam</b></td><td className="r"><b>{tl(r.totals.income)}</b></td><td className="r"><b>{tl(r.totals.expense)}</b></td><td className={`r ${r.totals.net < 0 ? "neg" : ""}`}><b>{tl(r.totals.net)}</b></td></tr>}>
           {r.rows.filter((x) => donem !== "gun" || x.income || x.expense).map((x) => (
-            <tr key={x.key}>
-              <td>{donem === "ay" ? <Link href={`/finans/gelir-gider?ay=${x.key}`}>{x.label}</Link> : x.label}</td>
-              <td className="r">{tl(x.income)}</td><td className="r">{tl(x.expense)}</td><td className={`r ${x.net < 0 ? "neg" : ""}`}>{tl(x.net)}</td>
-            </tr>
+            <Fragment key={x.key}>
+              <tr>
+                {/* [MÜŞTERİ 2026-12-28] satıra basınca tutarı oluşturan kayıtlar satırın altında açılır; tekrar basınca kapanır */}
+                <td>{x.income || x.expense ? <Link href={kayit === x.key ? qs({}) : qs({ kayit: x.key })} aria-expanded={kayit === x.key}>{kayit === x.key ? <b>{x.label}</b> : x.label}</Link> : x.label}</td>
+                <td className="r">{tl(x.income)}</td><td className="r">{tl(x.expense)}</td><td className={`r ${x.net < 0 ? "neg" : ""}`}>{tl(x.net)}</td>
+              </tr>
+              {kayit === x.key ? r.records.map((e, i) => (
+                <tr key={`${x.key}-${i}`} className="small" style={{ background: "var(--panel-2)" }}>
+                  <td style={{ paddingLeft: 18 }}>{d(e.day)} · <Link href={e.href}>{e.title}</Link><div className="muted">{grup === "merkez" ? e.costCenter ?? "Masraf merkezi yok" : e.category}</div></td>
+                  <td className="r">{e.kind === "INCOME" ? tl(e.amount) : ""}</td><td className="r">{e.kind === "EXPENSE" ? tl(e.amount) : ""}</td><td />
+                </tr>
+              )) : null}
+            </Fragment>
           ))}
         </Table>
         {donem === "gun" && r.rows.every((x) => !x.income && !x.expense) ? <Empty>Bu ay kayıt yok.</Empty> : null}

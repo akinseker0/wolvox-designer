@@ -1422,3 +1422,10 @@ Aynı düğme, bağlantı ya da toplam bir sayfada iki kez çıkmıyor. Her işe
 - `READONLY_DATABASE_URL` artık kullanılmaz (`.env.example` ve README'den çıktı; `sunucu/kur.sh` eski kurulumlarda satırı siler).
 - Eski işlem geçmişi kayıtları ("Veri sorgusu") okunmaya devam eder; hiçbir kayıt silinmedi. Veritabanı adımı yok.
 - Test: masaüstü ve telefonda veri görüntüleyici (135 tablo), Customer / User / Setting kayıtları, şifre özeti görünmüyor, eski sorgu adresleri 404, Veritabanı ve yedek sayfası, işlem geçmişinde eski sorgu kaydı: 18/18.
+
+## 2026-12-28 · Gelir / gider raporunda satıra basınca kayıtlar açılır
+
+- Müşteri: "aralık 2026ya tıkladığımda bir şey görünmüyor". Rapordaki ay adı Gelir / Gider sayfasına gidiyordu; o sayfa yalnız gelir / gider listesindeki kalemleri gösterir, rapor ise masraf faturası, personel kartı (maaş, SGK) ve banka / kasa masrafını da toplar. Bu yüzden yalnız masraf faturası olan aralık boş görünüyordu.
+- Artık günlük, aylık ve yıllık görünümde tutarı olan satıra basınca o satırı oluşturan kayıtlar satırın hemen altında açılır (tarih · kayıt adı kaynağına bağlantılı, altında kategori ya da masraf merkezi, gelir / gider sütununda tutar); tekrar basınca kapanır. Kayıtların toplamı satırla aynıdır (`incomeExpenseReport({ kayit })` aynı hesaptan döner). Ayrı toplam satırı yok, satırın kendisi toplamdır.
+- Gelir / Gider sayfası ve "Ay sonu bize kalan" değişmedi. Başka raporlarda aynı kopukluk yok (Kâr / Zarar, POS raporu, bütçe bağlantıları doğru yere gidiyor).
+- Test: aylık (kategori ve merkez), günlük aralık / kasım, yıllık; maaş, SGK, banka masrafı, faiz geliri, masraf faturası ve liste kalemleriyle kayıt toplamı satırla kuruşu kuruşuna aynı, kaynak bağlantıları açılıyor; masaüstü ve telefon 18/18. Veritabanı adımı yok.
