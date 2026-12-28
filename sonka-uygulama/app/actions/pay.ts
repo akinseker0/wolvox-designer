@@ -86,7 +86,7 @@ export async function checkPaymentLink(fd: FormData) {
   const atts = await db.paymentAttempt.findMany({ where: { linkId: str(fd, "id"), status: { in: ["PENDING", "CANCELLED"] }, providerRef: { not: null } }, orderBy: { createdAt: "desc" }, take: 5 });
   let paid = false;
   for (const a of atts) if ((await checkAttempt(a)) === "PAID") paid = true;
-  return done(paid ? "Ödeme doğrulandı ve alacaktan düşüldü" : "Doğrulanmış yeni ödeme yok");
+  return done(paid ? "Ödeme doğrulandı ve borçtan düşüldü" : "Doğrulanmış yeni ödeme yok");
 }
 
 export async function testPaymentProvider(fd: FormData) {

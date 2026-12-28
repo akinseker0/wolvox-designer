@@ -796,7 +796,7 @@ function WoCollect({ w, snap, init, save }: { w: Snapshot["collect"][number]; sn
       const f = new FormData(form);
       const amount = r2(num(String(f.get("amount"))));
       if (!(amount > 0)) return setErr("Tutar girin");
-      if (amount - w.rem > 0.009) return setErr(`Kalan alacak ${tl(w.rem)}; daha fazlası alınamaz`);
+      if (amount - w.rem > 0.009) return setErr(`Kalan borç ${tl(w.rem)}; daha fazlası alınamaz`);
       if (method === "OTHER" && !String(f.get("note") ?? "").trim()) return setErr("Diğer ödemede ne ile ödendiğini açıklamaya yazın");
       await save("woCollect", `#${w.orderNo} ${w.customer} · ${tl(amount)}`, { id: w.id, amount: String(amount), paymentMethod: method, posDeviceId: String(f.get("posDeviceId") ?? ""), bankId: String(f.get("bankId") ?? ""), note: String(f.get("note") ?? "") });
     }}>

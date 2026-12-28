@@ -88,7 +88,7 @@ export async function createLink(a: { customerId: string; workOrderId?: string |
   bankAccountId ??= (await db.bankAccount.findFirst({ where: { isDefault: true, currency: "TRY" }, select: { id: true } }))?.id ?? null;
   if (!bankAccountId) throw new UserError(`${chosen.label} ayarında tahsilatın yazılacağı banka hesabını seçin`);
   const total = scopeTotal(await linkScope(db, { customerId: a.customerId, workOrderId: a.workOrderId ?? null }));
-  if (total <= 0.009) throw new UserError("Bu müşterinin ödenecek açık alacağı yok");
+  if (total <= 0.009) throw new UserError("Bu müşterinin ödenecek açık borcu yok");
   const days = Math.min(Math.max(Number(s.cfg.linkValidityDays) || 15, 1), 60);
   return db.paymentLink.create({
     data: {
@@ -184,7 +184,7 @@ export async function settleAttempt(attemptId: string, r: { paymentNo?: string; 
       left = r2(left - part);
     }
     if (bankAccountId) await cashMove(tx, { bankAccountId, amount, method: "CARD", kind: "TAHSILAT", refType: "PaymentLink", refId: l.id, note: label, userId });
-    const extra = left > 0.009 ? `${tl(left)} fazla ödendi (o sırada alacak azalmıştı); iade ya da mahsup için kontrol edin.` : null;
+    const extra = left > 0.009 ? `${tl(left)} fazla ödendi (o sırada borç azalmıştı); iade ya da mahsup için kontrol edin.` : null;
     const charged = r.paidAmount && Math.abs(r.paidAmount - amount) > 0.009 ? `Karttan çekilen ${tl(r.paidAmount)} (taksit farkı dahil).` : null;
     await tx.paymentLink.update({
       where: { id: l.id },

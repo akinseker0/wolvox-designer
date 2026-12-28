@@ -21,13 +21,13 @@ export default async function VadeTakibi({ searchParams }: { searchParams: Promi
       <SubTabs items={finTabs(u)} groups={FIN_TAB_GROUPS} active="/finans/cari" />
       <CariTabs active="/finans/cari/vade" />
       <div className="grid g3" style={{ marginBottom: 14 }}>
-        <Stat color={yon === "alacak" ? "red" : "orange"} label={`${durum === "gecen" ? "Vadesi geçen" : durum === "yaklasan" ? `${gun} gün içinde vadesi dolan` : "Açık"} ${yon === "alacak" ? "alacak" : "borç"}`} value={tl(total)} />
+        <Stat color={yon === "alacak" ? "red" : "orange"} label={`${durum === "gecen" ? "Vadesi geçen" : durum === "yaklasan" ? `${gun} gün içinde vadesi dolan` : "Açık"} ${yon === "alacak" ? "borç" : "alacak"}`} value={tl(total)} />
         <Stat color="blue" label="Kalem" value={String(rows.length)} />
         <Stat color="green" label="Cari" value={String(new Set(rows.map((r) => r.customerId)).size)} />
       </div>
       <Card title="Açık kalemler" right={
         <form className="inline" method="get">
-          <select name="yon" defaultValue={yon}><option value="alacak">Alacaklarımız (cari borçlu)</option><option value="borc">Borçlarımız (cari alacaklı)</option></select>
+          <select name="yon" defaultValue={yon}><option value="alacak">Borçlu cariler (B)</option><option value="borc">Alacaklı cariler (A)</option></select>
           <select name="durum" defaultValue={durum}><option value="gecen">Vadesi geçenler</option><option value="yaklasan">Vadesi yaklaşanlar</option><option value="hepsi">Bütün açıklar</option></select>
           <label className="f">Gün<input name="gun" type="number" min={1} max={365} defaultValue={gun} style={{ width: 70 }} /></label>
           <button className="btn sm" type="submit">Süz</button>

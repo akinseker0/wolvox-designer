@@ -36,7 +36,7 @@ export default async function ProjeRaporDetay({ params }: { params: Promise<{ id
         <Link className="btn" href={`/projeler/${p.id}`}>Projeyi aç</Link>
       </PageHead>
       <Card>
-        <Table head={["Gelir", "Gider", "Kâr", "Tahsil edilen", "Kalan alacak"]}>
+        <Table head={["Gelir", "Gider", "Kâr", "Tahsil edilen", "Kalan borç"]}>
           <tr><td className="r">{tl(t.income)}</td><td className="r">{tl(cost)}</td><td className={`r ${t.income - cost < 0 ? "neg" : "pos"}`}>{tl(t.income - cost)}</td><td className="r">{tl(t.collected)}</td><td className={`r ${t.rest > 0.009 ? "neg" : ""}`}>{tl(t.rest)}</td></tr>
         </Table>
       </Card>

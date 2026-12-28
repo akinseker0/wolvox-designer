@@ -1,5 +1,7 @@
 # Kopyanın durumu
 
+**Borç / alacak sözcükleri (kullanıcı kararı, 2026-12-28):** bütün ekran, çıktı ve mesajlarda Wolvox'taki gibi carinin gözünden: **Borç (B)** = cari bize borçlu (ör. faturası ödenmemiş müşteri), **Alacak (A)** = cari bizden alacaklı (ör. tedarikçi). "Alacağımız / borcumuz" gibi kendi gözümüzden yazılmaz; menüdeki "Alacaklar" sayfasının adı "Müşteri borçları" oldu (adres `/finans/alacaklar` aynı).
+
 İşaretler: **Çalışıyor** = ekran ve kayıt işlemleri gerçek veritabanıyla çalışır · **Taslak** = ekran var, dış
 entegrasyon veya bazı işlemler henüz bağlı değil · **Yok** = henüz yazılmadı.
 "Çıkarım" sütunu, davranışın Sonka'da doğrudan görülmeyip notlardan tahmin edildiği yerleri gösterir.
@@ -23,7 +25,7 @@ entegrasyon veya bazı işlemler henüz bağlı değil · **Yok** = henüz yazı
 | Kalemler ve depo stoğu | Çalışıyor | Ürün teknisyenin şube deposundan, teknisyen yoksa merkez depodan düşer (kişiye ait depo yok, 2026-12-17); kalem silinince/iş iptal edilince aynı depoya geri döner. Eksi stoğa izin verilir (çıkarım). |
 | İşi bitir (teknisyen) | Çalışıyor | ≥1 fotoğraf, nakit ≤ alınacak, kalan için Havale/Kart/Açık hesap; nakit teknisyen kasasına; konum müşteri adresine. Nakilde cihaz ve açık bakım yeni adrese geçer. |
 | Tamamla (hakediş) | Çalışıyor | Hizmet/özel alan satırları, satıcı primi, partner payı (partner işinde zorunlu). Hizmette bakım periyodu varsa hatırlatma açılır/güncellenir. Hakediş düzelt / sil. |
-| Tahsilat | Çalışıyor | Nakit (kasaya), kart (POS'un bankasına), havale (seçilen bankaya); kalan alacak sınırı; ödeme sözü. Partner işinde kart ve havale partner kasasına "partner tahsil etti" olarak yazılır; "Partner tahsil etti" düğmesi kalan tutarı seçilen yöntemle partner kasasına tahsilat yapar, "Geri al" ters kayıtla geri alır. Partner işinde ödeme linki gösterilmez. Online ödeme linki çalışıyor (Finans bölümünde "Online tahsilat"). |
+| Tahsilat | Çalışıyor | Nakit (kasaya), kart (POS'un bankasına), havale (seçilen bankaya); kalan borç sınırı; ödeme sözü. Partner işinde kart ve havale partner kasasına "partner tahsil etti" olarak yazılır; "Partner tahsil etti" düğmesi kalan tutarı seçilen yöntemle partner kasasına tahsilat yapar, "Geri al" ters kayıtla geri alır. Partner işinde ödeme linki gösterilmez. Online ödeme linki çalışıyor (Finans bölümünde "Online tahsilat"). |
 | Düzeltme (yeniden aç) ve silme | Çalışıyor | Tahsilatlar ters kayıtla geri alınır, ödenmemiş hakediş silinir; ödenmiş hakedişte engel; Tamamlanan yalnız süper admin. Yapılmış iş silinemez. |
 | Servis formu | Çalışıyor | Yazdır / PDF kaydet (tarayıcı). "Mail gönder" taslak (e-posta altyapısı yok). |
 | Toplu iş emri | Çalışıyor | Excel (.xlsx) ya da CSV; müşteri telefondan bulunur yoksa açılır. Sonka'daki "firma eşleştirme" adımı yok. |
@@ -138,8 +140,8 @@ Dönem İstanbul saatiyle bugünü içeren gün, hafta (Pazartesi–Pazar), ay y
 
 | Kutu | Dönemle ilişkisi | Tıklanınca |
 |---|---|---|
-| Toplam alacak | Cari açık kalemlerden vadesi dönem sonuna kadar gelen alacak; etikette bütün açık alacak da yazar. Yetki: cari görüntüleme. | Kalem listesi + Vade takibi bağlantısı |
-| Toplam borç | Aynı hesap, borç yönü. | Kalem listesi + Vade takibi |
+| Toplam borç (B) | Carilerin borcu: cari açık kalemlerden vadesi dönem sonuna kadar gelen borç; etikette vadesi geçmiş borç da yazar. Yetki: cari görüntüleme. | Kalem listesi + Vade takibi bağlantısı |
+| Toplam alacak (A) | Aynı hesap, carilerin alacağı (cari bizden alacaklı). | Kalem listesi + Vade takibi |
 | Çek / senet | Açık evraktan vadesi dönem sonuna kadar gelenler; tutar alınacak (müşteri evrakı), etikette ödenecek (kendi evrakımız). | Evrak listesi + Çek / senet sayfası |
 | Tahsilat | Dönem içinde alınan tahsilatların toplamı (geri alınanlar ve açık hesap hariç, iadeler düşülür). | Tahsilat listesi |
 | Yapılacak servis | Planlanan tarihi dönem içinde olan açık işler (merkezde, atanan, ertelenen). | İş listesi |
@@ -358,7 +360,7 @@ Her sayfada sağ altta "Bir şey sor" sohbet baloncuğu (önce ana sayfada kutuy
 |---|---|---|
 | Mağaza satışı (sepet, nakit/kart/havale, taksit, seri no, müşteriye cihaz ekleme) | Çalışıyor | Satış numarası ve stok düşümü gönderildiğinde yapılır. Stok yetmese de satış kaydedilir, depo eksiye düşer (mağaza satışıyla aynı kural). Perakende müşteriye borç bırakılamaz. |
 | Cari tahsilat (kasa, banka, POS) | Çalışıyor | Tarih işlemin yapıldığı gün. |
-| İş emri tahsilatı | Çalışıyor | Kullanıcıya tahsilata verilmiş işler telefona alınır; kalan alacak sınırı sunucuda yeniden bakılır. |
+| İş emri tahsilatı | Çalışıyor | Kullanıcıya tahsilata verilmiş işler telefona alınır; kalan borç sınırı sunucuda yeniden bakılır. |
 | Yeni müşteri | Çalışıyor | Müşteri numarası gönderildiğinde verilir. Aynı telefon uyarısı telefondaki listeyle yapılır, sunucu da yeniden bakar. |
 | Yeni iş emri | Çalışıyor | Kayıtlı adres ve cihaz seçilir; telefonda açılan müşteride ana adres kullanılır. Nakil işinin yeni adresi internetsiz eklenemez. Teknisyene bildirim gönderildiğinde gider. |
 | Müşteri notu, görev, stok giriş/çıkış/transfer | Çalışıyor | |
@@ -475,7 +477,7 @@ Her sayfada sağ altta "Bir şey sor" sohbet baloncuğu (önce ana sayfada kutuy
 - **Denendi (tarayıcı):** menü, sekmeler ve sayılar, eski adreslerin yönlenmesi, fotoğraf yükleyip işi bitirince listeye düşmesi, seçip faturalandırma, detaydan Fatura kes ve Tahsilat al, detaydan ve Bekleyenler'den teknisyen seçimi, teknisyen ana sayfasında Tahsilat bekleyenler, Alacaklar, iş listesi, kılavuz; konsolda hata yok. Test verisi sonra geri yüklendi.
 
 ### Proje sayfası sadeleşti (müşteri onayı, 2026-12-17)
-- Proje sayfası: üstte tek satır özet (gelir, maliyet, kâr, tahsil edilen, kalan alacak); altında **Malzeme ve masraf** (malzeme çıkışı, iade, masraf, projede bekleyen malzeme), **Satış** (satılan ürünler, hedef kâr oranı, projede üretim, "Fatura kes") ve **Tahsilat** (ödeme, avans; mahsup edilmemiş avans başlıkta). Proje hakedişleri, proje bilgileri ve bağlı belgeler (teklif, sipariş, irsaliye düğmeleriyle) altta kapalı.
+- Proje sayfası: üstte tek satır özet (gelir, maliyet, kâr, tahsil edilen, kalan borç); altında **Malzeme ve masraf** (malzeme çıkışı, iade, masraf, projede bekleyen malzeme), **Satış** (satılan ürünler, hedef kâr oranı, projede üretim, "Fatura kes") ve **Tahsilat** (ödeme, avans; mahsup edilmemiş avans başlıkta). Proje hakedişleri, proje bilgileri ve bağlı belgeler (teklif, sipariş, irsaliye düğmeleriyle) altta kapalı.
 - Satılan ürün eklerken ürün seçilince birim maliyet ve hedef kâr oranına göre önerilen fiyat (KDV dahil) görünür; "Önerilen fiyatı yaz" kutuya yazar (`components/project-sale-fields.tsx`). Maliyet: projede bekliyorsa oradaki ortalama, yoksa genel ağırlıklı ortalama alış maliyeti, yoksa kart alış fiyatı.
 - Ekrandan kalkanlar: Aşamalar, gider türüne göre bütçe tablosu, projeye ayrılan stok kartı, ayrı "Maliyet ve fiyat" kartı. Veriler silinmedi (demoda 2 aşama ve aşamaya bağlı 2 kalem duruyor, yalnız görünmüyor); işlemler (`savePhase`, `addBudgetLine` vb.) kodda duruyor.
 - Yeni proje formu: müşteri, proje adı, başlangıç tarihi, isteğe bağlı sözleşme bedeli; kod, sorumlu, bitiş, detaylar "Diğer bilgiler" altında kapalı.
@@ -564,7 +566,7 @@ Her sayfada sağ altta "Bir şey sor" sohbet baloncuğu (önce ana sayfada kutuy
 - **Bağlı belgeler:** teklif, satış siparişi (proje seçimi formda), üretim fişi (`Production.projectId`), satın alma siparişi, satış faturası, irsaliye, masraf faturası ve defter gideri proje sayfasında tek listede. Masraf faturaları (MF) ve gelir-gider defterindeki proje giderleri maliyete "diğer" olarak eklenir (`lib/projectCosts.ts`); alış faturaları maliyet sayılmaz (malzeme maliyeti kalemden gelir).
 - **Stok ayırma:** projeye ayrılan stok, projede ürün kullanılınca ondan düşer (kısmen kullanılan ayırma bölünür); proje tamamlandı ya da iptal yapılınca kalan ayırmalar serbest kalır.
 - **Doküman:** proje sayfasında ek dosya (sözleşme, çizim, fotoğraf) `Attachments type="Project"`.
-- **Proje raporu** (`/projeler/rapor`, Excel `/projeler/rapor/excel`): gider türü kırılımı, toplam gider, bütçe kalanı, gelir, kâr, onaylı hakediş, tahsil edilen, kalan alacak, avans bakiyesi; durum, arama ve başlangıç tarihi süzgeci.
+- **Proje raporu** (`/projeler/rapor`, Excel `/projeler/rapor/excel`): gider türü kırılımı, toplam gider, bütçe kalanı, gelir, kâr, onaylı hakediş, tahsil edilen, kalan borç, avans bakiyesi; durum, arama ve başlangıç tarihi süzgeci.
 - **Satın alma siparişi** (`PurchaseOrder`, SAS sayacı, `/satin-alma`): tedarikçi, depo, teslim tarihi, proje, satırlar (KDV hariç). Stoğa ve cariye dokunmaz. "Gelen malın alış faturası" `/fatura/alis/yeni?siparis=<id>` kalanları PO: kaynağıyla getirir; işlenince teslim alınan miktar artar (açık / kısmi / tamamlandı), iptalde geri düşer; kalandan fazlası girilmez. Hiç mal gelmemişse düzenlenir, iptal edilir ya da silinir; kısmi sipariş kapatılır. Yetki: `purchase.manage`. Satın alma siparişi olan cari silinmez; toplu silmede müşteriler grubu siparişleri de siler.
 - **Taslak / eksik:** silinen proje kalemi kullandığı ayırmayı geri getirmez. Projeye etiketlenmiş kart / banka hareketleri raporda yok. Satın alma siparişinden alış irsaliyesi açılmaz (yalnız alış faturası).
 - Test: yerel demoda otomatik kodlu proje, bütçe, iki aşama, stok ayırma ve kullanımda düşme, aşamalı ve türlü kalemler, avans, mahsuplu ve teminatlı hakediş (aşan mahsup reddedildi), hakediş tahsilatı (aşan reddedildi), hakedişten ve kalemlerden fatura (cari ikinci kez yazılmadı, stok hareketi yok), fatura iptali hakediş bağını çözdü, satın alma siparişi → kısmi alış faturası (kısmi), fazla miktar reddedildi, fatura iptali geri aldı, proje kapanınca ayırma serbest kaldı, rapor ve Excel.
@@ -644,7 +646,7 @@ Her sayfada sağ altta "Bir şey sor" sohbet baloncuğu (önce ana sayfada kutuy
 ## Mağaza satış (08)
 
 - **Yapıldı:** `/satis/yeni` mağaza satışı: "Stok şu depodan düşer: …" (kullanıcının şubesine bağlı merkez / şube deposu, yoksa ana merkez depo); müşteri ara, "Perakende müşteri", "Yeni müşteri" (kayıttan sonra satışa döner; sepet telefonda / tarayıcıda saklandığı için korunur); "Barkodu okutun ya da ürün / hizmet adını yazın" (barkod veya stok kodu tam eşleşirse Enter ile eklenir; hizmetler de eklenir); sepette miktar (+/−), birim fiyat, indirim (TL), tutar, sil; depodaki miktar yetmiyorsa kırmızı uyarı ama satış yapılır (depo eksiye düşer); cihaz ürünlerinde "Müşterinin cihazlarına ekle". Sağ panel: Toplam (KDV dahil), Tamamı nakit / Tamamı kart (POS yoksa pasif) / Havale, "+ Parçalı ödeme ekle", Alınan, Kalan (müşteri borcu), Satıcı primi, Not, "Satışı tamamla". Müşteri kartında "Satış yap".
-- Kurallar: nakit merkez kasaya, kart POS'un bankasına, havale seçilen bankaya; ödenmeyen kısım müşteri borcu olarak alacaklara düşer; perakende müşteriye borç bırakılamaz; alınan toplamdan fazla olamaz. Satıcı primi (SATICI_PRIMI) ve ürün kartındaki satış primi (SATIS_PRIMI × adet) satıcıya bekleyen hakediş olarak yazılır.
+- Kurallar: nakit merkez kasaya, kart POS'un bankasına, havale seçilen bankaya; ödenmeyen kısım müşteri borcu olarak Müşteri borçları listesine düşer; perakende müşteriye borç bırakılamaz; alınan toplamdan fazla olamaz. Satıcı primi (SATICI_PRIMI) ve ürün kartındaki satış primi (SATIS_PRIMI × adet) satıcıya bekleyen hakediş olarak yazılır.
 - `/satis` listesi: "Bugünkü satış (adet)" ve "Müşterilerde kalan bakiye" kutuları; Tümü / Bugün / Kalan bakiyesi olan / İptal edilen sekmeleri.
 - `/satis/<id>`: Fiş yazdır (80 mm fiş sayfası, yeni sekmede yazdır penceresi açılır), Montaj iş emri aç (hizmet, teknisyen, tarih; satıştan eklenen cihaz ve müşterinin ana adresiyle; sonra "Montaj işi #…" bağlantısı), Yeni satış. Ödemeler kutusu ve "Kalan bakiyeyi tahsil et". "Satışı iptal et" (yetkiyle, neden zorunlu): montaj işi varsa önce o iptal edilmeli; faturası varsa "faturayı ayrıca iptal / iade edeceğim" kutusu istenir; ürünler depoya döner, ödemeler iade hareketiyle kasadan / bankadan düşer, satıştan eklenen (iş emri bağlanmamış) cihazlar ve bekleyen primler silinir.
 - Şemaya eklenenler: SaleLine.productId isteğe bağlı oldu, serviceId ve name eklendi (sepete hizmet eklenebilsin diye); Sale.warehouseId, Sale.sellerBonus.
@@ -663,12 +665,12 @@ Her sayfada sağ altta "Bir şey sor" sohbet baloncuğu (önce ana sayfada kutuy
 
 ## Projeler (06)
 
-- **Yapıldı:** `/projeler` listesi: "Toplam gelir", "Toplam gider", "Kâr", "Kalan alacak" kutuları; proje ya da müşteri adıyla arama, durum süzgeci (Devam ediyor / Tamamlandı / İptal); sütunlar proje, müşteri, başlangıç, durum, gelir, gider, kâr, kalan alacak. `/projeler/yeni`: canlıdaki gibi ana müşteri araması, "Ör. Antalya otel tesisat işi", başlangıç (bugün), bitiş, "Yapılacak işler, adres, yetkili kişi, notlar…", Vazgeç / "Projeyi oluştur"; müşteri kartındaki "Proje oluştur" müşteriyi seçili açar.
-- `/projeler/<id>`: gelir / gider / kâr / kalan alacak kutuları; kalem tablosu; tür seçici ile "Satılan ürünü ekle" (ürün, "Hangi depodan düşsün?", adet, birim satış fiyatı; boşsa ürünün satış fiyatı), "Kullanılan ürünü ekle" (ücretsiz, stoktan düşer), "İşçilik ekle", "Masraf ekle", "Taşeron ekle" (firma / kişi adı zorunlu); hepsinde tarih ve not; masraf ve taşeronda "Ödendi (kasadan / bankadan düşsün)" ve "Nereden ödendi?". Ödenmemişte "Ödenmedi · öde" → kaynak → "Ödendi"; ödenmişte "Geri al" (para kasaya / bankaya döner). Tahsilatlar: tutar, tarih, "Nereye girdi?" (kasa / banka), not ("1. hakediş"). "Proje bilgileri ve detaylar": ad, tarihler, durum, detay → Kaydet.
+- **Yapıldı:** `/projeler` listesi: "Toplam gelir", "Toplam gider", "Kâr", "Kalan borç" kutuları; proje ya da müşteri adıyla arama, durum süzgeci (Devam ediyor / Tamamlandı / İptal); sütunlar proje, müşteri, başlangıç, durum, gelir, gider, kâr, kalan borç. `/projeler/yeni`: canlıdaki gibi ana müşteri araması, "Ör. Antalya otel tesisat işi", başlangıç (bugün), bitiş, "Yapılacak işler, adres, yetkili kişi, notlar…", Vazgeç / "Projeyi oluştur"; müşteri kartındaki "Proje oluştur" müşteriyi seçili açar.
+- `/projeler/<id>`: gelir / gider / kâr / kalan borç kutuları; kalem tablosu; tür seçici ile "Satılan ürünü ekle" (ürün, "Hangi depodan düşsün?", adet, birim satış fiyatı; boşsa ürünün satış fiyatı), "Kullanılan ürünü ekle" (ücretsiz, stoktan düşer), "İşçilik ekle", "Masraf ekle", "Taşeron ekle" (firma / kişi adı zorunlu); hepsinde tarih ve not; masraf ve taşeronda "Ödendi (kasadan / bankadan düşsün)" ve "Nereden ödendi?". Ödenmemişte "Ödenmedi · öde" → kaynak → "Ödendi"; ödenmişte "Geri al" (para kasaya / bankaya döner). Tahsilatlar: tutar, tarih, "Nereye girdi?" (kasa / banka), not ("1. hakediş"). "Proje bilgileri ve detaylar": ad, tarihler, durum, detay → Kaydet.
 - Silme ("Proje ve proje kalemi sil" yetkisi): kalem silinince ürün depoya döner, ödendiyse para geri girer; tahsilat silinince tutar kasadan / bankadan düşülür; proje yalnız kalemsiz ve tahsilatsızsa silinir.
 - Şemaya eklenenler: ProjectItem.paidFromBankId / createdById / createdAt; ProjectCollection.cashboxId isteğe bağlı oldu, bankAccountId / createdById / createdAt; Project.createdById. Kasa hareketi türü "Proje gideri".
-- **Taslak / eksik:** Proje kodu (ör. SNK-01) otomatik verilmiyor. Proje kalemleri müşteri borç / alacak listesine (Alacaklar) eklenmiyor; kalan alacak yalnız proje sayfasında. Proje çıktısı / PDF yok.
-- **Tahmin:** Belgede "?" ile bırakılan nokta: satılan ürünün alış maliyeti de gider sayılıyor (kâr = satış − maliyet). Ürün maliyeti ürün kartındaki alış fiyatı (eklendiği an). Kalan alacak = gelir − tahsilat. Masraf ve taşeronda tutar × miktar gider.
+- **Taslak / eksik:** Proje kodu (ör. SNK-01) otomatik verilmiyor. Proje kalemleri müşteri borç / alacak listesine (Alacaklar) eklenmiyor; kalan borç yalnız proje sayfasında. Proje çıktısı / PDF yok.
+- **Tahmin:** Belgede "?" ile bırakılan nokta: satılan ürünün alış maliyeti de gider sayılıyor (kâr = satış − maliyet). Ürün maliyeti ürün kartındaki alış fiyatı (eklendiği an). Kalan borç = gelir − tahsilat. Masraf ve taşeronda tutar × miktar gider.
 
 ## Fatura (12)
 
@@ -709,7 +711,7 @@ Her sayfada sağ altta "Bir şey sor" sohbet baloncuğu (önce ana sayfada kutuy
 ## Müşteri portalı (17)
 
 - **Yapıldı:** `/hesabim` "Müşteri hesabım": personel menüsünden ayrı, mobil öncelikli, ayrı oturum çerezi (24 saat). "Müşteri girişi" → cep no → giriş kodu; kayıtlı olmayan numarada "Bu numaraya kayıtlı müşteri kalmadı". Aynı numarada birden çok müşteri varsa üstte müşteri sekmeleri. Üstte firmanın ilk telefonuna "Ara" (tel:) ve "Çıkış".
-- Bölümler: Sıradaki bakım (açık periyodik bakım hatırlatmaları + aktif kiralamanın sonraki bakımı), Planlanan servis (Merkez/Atanan/Ertelenen ve plan tarihi olan işler), Açık bakiye (müşterinin alacak toplamı ve kalemleri), Kiralamalarım (sözleşmeler ve taksitler), Yapılan işler (son 20, değişen parçalar), Mağaza alışverişlerim, Faturalarım (gönderilmiş giden faturalar), Cihazlarım.
+- Bölümler: Sıradaki bakım (açık periyodik bakım hatırlatmaları + aktif kiralamanın sonraki bakımı), Planlanan servis (Merkez/Atanan/Ertelenen ve plan tarihi olan işler), Açık bakiye (müşterinin borç toplamı ve kalemleri), Kiralamalarım (sözleşmeler ve taksitler), Yapılan işler (son 20, değişen parçalar), Mağaza alışverişlerim, Faturalarım (gönderilmiş giden faturalar), Cihazlarım.
 - **Taslak / eksik:** Giriş kodu etkin SMS sağlayıcısıyla gider (6 hane, 5 dk geçerli, 5 yanlış denemede geçersiz, dakikada bir / saatte en çok 5 kod; kod SMS geçmişine yazılmaz). Deneme numaraları SMS'siz, `.env`'deki `PORTAL_TEST_CODE` ile girer. "Kartla öde" (online tahsilat açık ve borç varsa görünür) tüm açık alacak için ödeme sayfasını açar; bekleyen link varsa onu kullanır. Kesilmiş faturalar portalda PDF olarak indirilir.
 - **Tahmin:** Kod adımı, oturum süresi, bölümlerin sırası ve "son 20" sınırı kopyaya özgü. Müşteri seçimi sekmeyle yapılıyor.
 
@@ -806,7 +808,7 @@ Depo boş bir klasöre yeniden indirildi; boş veritabanı → `db push` → `SE
 ## Orta grup SMS
 - Tek kişiye SMS: müşteri kartında "SMS gönder" kutusu (kayıtlı cep numaralarından biri, hazır metin seçimi). Periyodik bakım listesindeki satırdan ya da karttaki bakım hatırlatmasından "Bakım SMS'i" ile gelince otomatik bakım metni hazır gelir, `{bakimtarihi}` o hatırlatmanın tarihiyle dolar ve hatırlatmaya SMS tarihi yazılır.
 - Periyodik bakım "Listeye SMS": metin Santral → SMS → Otomatik SMS'teki bakım metninden gelir, hazır metin seçilebilir, `{bakimtarihi}` her müşteride kendi tarihiyle dolar.
-- Müşteri alacakları WhatsApp düğmesi Otomatik SMS sayfasındaki alacak hatırlatma şablonunu kullanır: `{musteri}`, `{tutar}`, `{isno}` (iş numaraları), `{iban}`, `{firma}`, `{firmatel}`. IBAN varsayılan TL banka hesabından gelir; yoksa `{iban}` geçen satır çıkar.
+- Müşteri borçları WhatsApp düğmesi Otomatik SMS sayfasındaki borç hatırlatma şablonunu kullanır: `{musteri}`, `{tutar}`, `{isno}` (iş numaraları), `{iban}`, `{firma}`, `{firmatel}`. IBAN varsayılan TL banka hesabından gelir; yoksa `{iban}` geçen satır çıkar.
 - Teklif (sayfa ve PDF) "Belgelerde göster" işaretli banka hesaplarını IBAN'larıyla gösterir; fatura önizlemesi ve PDF'i varsayılan TL hesabın IBAN'ını gösterir.
 - Müşteri listesi: WhatsApp metni "firma · firma telefonu" imzasıyla biter; Toplu SMS düğmesi SMS sayfasını toplu modda, listedeki grup ve ilçe süzgeciyle açar.
 - Yeni veritabanı adımı yok. Gerçek SMS hesabıyla denenmedi.
@@ -877,7 +879,7 @@ Depo boş bir klasöre yeniden indirildi; boş veritabanı → `db push` → `SE
 - Ödeme linki: WhatsApp ya da SMS ile gönderilince "Son paylaşım" işareti (`markPaymentLinkShared`, PaymentLink.sharedAt / sharedVia) ve işlem geçmişi kaydı.
 - Hakedişler: satış primi satırında müşteri ve satış bağlantısı (Excel'de de).
 - Excel çıktılarında tutarlar sayı olarak yazılır (hakediş, partner özeti, kâr, günlük kasa, iş emirleri).
-- Partner özeti, yazdırılabilir ekstre, Excel ve ödeşme `partners.manage` yetkisiyle de açılır. Özette iş sayısı, toplam iş tutarı ve kalan alacak kutuları; payı girilmemiş işte "girilmedi". Partner listesinde başlığa tıklayarak sıralama.
+- Partner özeti, yazdırılabilir ekstre, Excel ve ödeşme `partners.manage` yetkisiyle de açılır. Özette iş sayısı, toplam iş tutarı ve kalan borç kutuları; payı girilmemiş işte "girilmedi". Partner listesinde başlığa tıklayarak sıralama.
 - Yeni veritabanı adımı: `prisma/sql/0008_odeme-linki-paylasim.sql`.
 
 ## Santral, SMS ve portal ek işler (2026-12-11)
@@ -1085,7 +1087,7 @@ Müşteri isteği: sol menüye Takvim; borç, alacak, çek, bakım günü gibi k
 - Kayıtlar ayrı tabloda tutulmaz, `lib/takvim.ts` her açılışta mevcut verilerden toplar (şema değişikliği yok). Kişi yalnız yetkisi olan katmanları görür:
   - **Servis** (workorders.viewAll / own): randevusu ya da planlanan günü olan işler, iptaller hariç; servis takvimiyle aynı kural. Teknisyen yalnız kendi açık işlerini görür. Acil işler kırmızı, yapılanlar üstü çizili.
   - **Bakım** (maintenance.manage): açık bakım hatırlatmaları ve etkin sözleşmelerin gelecek bakım günü.
-  - **Alacak / Borç** (cari.view): cari açık kalemlerin vadesi (FIFO ile kapanmamış tutar).
+  - **Borç (B) / Alacak (A)** (cari.view): cari açık kalemlerin vadesi (FIFO ile kapanmamış tutar); Borç = cari bize borçlu, Alacak = cari bizden alacaklı.
   - **Çek / senet** (ceksenet.view / manage): açık evrakların vadesi; alınacak yeşil, ödenecek kırmızı.
   - **Kredi kartı** (finance.allCash): ödenmemiş ekstrenin son ödeme günü.
   - **Görev / Hatırlatma** (tasks.own / all): kişinin kendi görevleri ve hatırlatmaları (kapananlar üstü çizili).
@@ -1420,7 +1422,7 @@ Kullanıcı: "raporları soldaki menülere dağıt hangi kategoriye aitse" (tek 
 
 ## 2026-12-25 · Sade proje raporu
 
-- `/projeler/rapor`: yalnız Proje (altında müşteri ve durum), Gelir, Gider, Kâr, Kalan alacak; altta toplam. Üstteki aynı toplamı tekrar eden kutular kalktı. Excel bütün sütunları (gider türleri, tahsil edilen, avans) aynen veriyor.
+- `/projeler/rapor`: yalnız Proje (altında müşteri ve durum), Gelir, Gider, Kâr, Kalan borç; altta toplam. Üstteki aynı toplamı tekrar eden kutular kalktı. Excel bütün sütunları (gider türleri, tahsil edilen, avans) aynen veriyor.
 - Yeni `/projeler/rapor/[id]`: projenin özeti ve gelirin / giderin kaynağı: bağlı servisler (gelir, malzeme, işçilik), malzeme ve satılan ürünler, masraflar (proje kalemleri, masraf faturaları, gelir-gider defteri), tahsilatlar (servis tahsilatı dahil).
 - Rakamlar `lib/projectReport.ts` ile aynı hesaptan; denemede liste satırı ile ayrıntı özeti birebir aynı.
 

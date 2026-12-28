@@ -14,7 +14,7 @@ export default async function ProjeRaporu({ searchParams }: { searchParams: Prom
   const qs = new URLSearchParams(Object.entries({ durum: sp.durum, q: sp.q, bas: sp.bas, bit: sp.bit }).filter(([, v]) => v) as [string, string][]).toString();
   return (
     <>
-      <PageHead title="Proje raporu" sub="Her projenin geliri, gideri, kârı ve kalan alacağı. Projeye basınca ayrıntısı açılır; Excel dosyasında gider türleri ve avans da var.">
+      <PageHead title="Proje raporu" sub="Her projenin geliri, gideri, kârı ve kalan borcu. Projeye basınca ayrıntısı açılır; Excel dosyasında gider türleri ve avans da var.">
         <a className="btn" href={`/projeler/rapor/excel${qs ? `?${qs}` : ""}`}>Excel</a>
       </PageHead>
       <Card>
@@ -27,7 +27,7 @@ export default async function ProjeRaporu({ searchParams }: { searchParams: Prom
         </form>
         {!rows.length ? <Empty>Bu filtrede proje yok.</Empty> : (
           <Table
-            head={["Proje", "Gelir", "Gider", "Kâr", "Kalan alacak"]}
+            head={["Proje", "Gelir", "Gider", "Kâr", "Kalan borç"]}
             foot={<tr><th className="r">Toplam ({rows.length} proje)</th><th className="r">{tl(sum("income"))}</th><th className="r">{tl(sum("cost"))}</th><th className="r">{tl(sum("profit"))}</th><th className="r">{tl(sum("rest"))}</th></tr>}
           >
             {rows.map((r) => (

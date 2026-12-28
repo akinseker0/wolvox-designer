@@ -105,7 +105,7 @@ export default async function MusteriKarti({ params, searchParams }: { params: P
         {can(u, "audit.view") ? <Link className="btn" href={`/ayarlar/islem-gecmisi?musteri=${c.id}`}>İşlem geçmişi</Link> : null}
       </PageHead>
 
-      {rec.total > 0 ? <div className="warnbox">Bu müşterinin <b>{tl(rec.total)}</b> kalan alacağı var.</div> : null}
+      {rec.total > 0 ? <div className="warnbox">Bu müşterinin <b>{tl(rec.total)}</b> kalan borcu var.</div> : null}
 
       <Card>
         <div className="grid g3">
@@ -132,7 +132,7 @@ export default async function MusteriKarti({ params, searchParams }: { params: P
             <div>Adres tarifi</div><div>{prim?.addressNote ?? "—"}</div>
             <div>Toplam servis</div><div>{c.workOrders.length}</div>
             <div>Son servis</div><div>{lastWo ? d(lastWo.createdAt) : "—"}</div>
-            <div>Servis / satış alacağı</div><div>{tl(rec.total)}</div>
+            <div>Servis / satış borcu</div><div>{tl(rec.total)}</div>
             {cari ? <><div>Bakiye</div><div>{cariText(cari.balance)}{cari.future ? <span className="small muted"> · ileri tarihli {tl(cari.future)}</span> : null}</div></> : null}
             <div>Kayıt türü</div><div>{[c.isCustomer ? "Müşteri" : null, c.isSupplier ? "Tedarikçi" : null, c.isEmployee ? "Personel" : null].filter(Boolean).join(", ") || "—"}</div>
             <div>Vade / iskonto</div><div>{c.dueDays != null ? `${c.dueDays} gün` : "—"} · {c.discountRate != null && n(c.discountRate) ? `%${n(c.discountRate)}` : "iskonto yok"}</div>
@@ -184,7 +184,7 @@ export default async function MusteriKarti({ params, searchParams }: { params: P
               })}
             </Table>
           )}
-          <p className="small muted">Son {lastMoves.length} hareket, yeniden eskiye. (B) cari bize borçlu, (A) biz cariye borçluyuz. Tarih aralığıyla süzme, yazdırma ve tahsilat Hesap ekstresi sayfasında.</p>
+          <p className="small muted">Son {lastMoves.length} hareket, yeniden eskiye. (B) cari bize borçlu, (A) cari bizden alacaklı. Tarih aralığıyla süzme, yazdırma ve tahsilat Hesap ekstresi sayfasında.</p>
         </Card>
       ) : null}
 
@@ -247,7 +247,7 @@ export default async function MusteriKarti({ params, searchParams }: { params: P
 
       <Card title="Servisler" id="is-emirleri">
         {c.workOrders.length === 0 ? <Empty>Bu müşteriye servis açılmamış.</Empty> : (
-          <Table sort head={["Servis no", "Kayıt tarihi", ...(FEATURES.partner ? ["Müşteri grubu"] : []), "Planlanan tarih", "Tutar", "Yapılan işlemler", "Durum", "Kalan alacak"]} foot={`${c.workOrders.length} kayıt`}>
+          <Table sort head={["Servis no", "Kayıt tarihi", ...(FEATURES.partner ? ["Müşteri grubu"] : []), "Planlanan tarih", "Tutar", "Yapılan işlemler", "Durum", "Kalan borç"]} foot={`${c.workOrders.length} kayıt`}>
             {c.workOrders.map((w) => {
               const paid = w.payments.reduce((s, p) => s + n(p.amount), 0);
               const rem = ["DONE", "COMPLETED"].includes(w.status) ? n(w.totalAmount) - paid : 0;
@@ -338,7 +338,7 @@ export default async function MusteriKarti({ params, searchParams }: { params: P
       <Card title="Projeler" right={can(u, "projects.manage") ? <Link className="btn sm" href={`/projeler/yeni?customerId=${c.id}`}>Proje oluştur</Link> : null}>
         {c.projects.length === 0 ? <Empty>Proje yok.</Empty> : (
           can(u, "projects.manage", "projects.delete") ? (
-            <Table sort head={["Proje", "Başlangıç", "Durum", "Gelir", "Gider", "Kâr", "Kalan alacak"]}>
+            <Table sort head={["Proje", "Başlangıç", "Durum", "Gelir", "Gider", "Kâr", "Kalan borç"]}>
               {c.projects.map((p) => { const t = pTotals(p); return <tr key={p.id}><td><Link href={`/projeler/${p.id}`}>{p.code ?? ""} {p.name}</Link></td><td>{d(p.startDate)}</td><td><span className={`badge ${PROJECT_BADGE[p.status] ?? ""}`}>{PROJECT_STATUS[p.status] ?? p.status}</span></td><td className="r">{tl(t.income)}</td><td className="r">{tl(t.cost)}</td><td className={`r ${t.profit < 0 ? "neg" : ""}`}>{tl(t.profit)}</td><td className="r">{tl(t.rest)}</td></tr>; })}
             </Table>
           ) : (

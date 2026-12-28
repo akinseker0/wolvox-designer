@@ -112,7 +112,7 @@ async function TechHome({ u }: { u: CurrentUser }) {
 
 const PAY_LABEL: Record<string, string> = { CASH: "Nakit", CARD: "Kredi kartı", TRANSFER: "Havale / EFT", OTHER: "Diğer" };
 const LIST_TITLE: Record<string, string> = {
-  alacak: "Vadesi gelen alacaklar", borc: "Vadesi gelen borçlar", cek: "Vadesi gelen çek / senet", tahsilat: "Tahsilatlar",
+  alacak: "Vadesi gelen borçlar", borc: "Vadesi gelen alacaklar", cek: "Vadesi gelen çek / senet", tahsilat: "Tahsilatlar",
   is: "Açılan servisler", servis: "Bekleyen servisler", bakim: "Periyodik servis bakım", atanan: "Atanan servis işleri", tamamlanan: "Biten servisler", bekleyen: "Bekleyen servisler", acil: "Acil servis işleri",
 };
 
@@ -220,7 +220,7 @@ async function Operasyon({ u, grup: grupParam, liste, donem, bas, bit, yil, pers
   } else if (liste === "tahsilat" && show.money) {
     const rows = await dashPayments(p);
     detail = (
-      <Card title={`${LIST_TITLE.tahsilat} · ${p.label}`} right={can(u, "finance.receivables") ? <Link className="btn sm" href="/finans/alacaklar">Alacaklar</Link> : null}>
+      <Card title={`${LIST_TITLE.tahsilat} · ${p.label}`} right={can(u, "finance.receivables") ? <Link className="btn sm" href="/finans/alacaklar">Müşteri borçları</Link> : null}>
         {rows.length === 0 ? <Empty>Bu dönemde tahsilat yok.</Empty> : (
           <Table head={["Tarih", "Kayıt", "Müşteri", "Şekil", "Tutar"]} foot={<tr><td colSpan={4}>Toplam · {rows.length} işlem{rows.length >= 500 ? " (son 500)" : ""}</td><td className="r">{tl(rows.reduce((t, x) => t + x.amount, 0))}</td></tr>}>
             {rows.map((x) => <tr key={x.id}><td>{dt(x.createdAt)}</td><td>{x.href ? <Link href={x.href}>{x.label}</Link> : x.label}</td><td>{x.customer}</td><td>{PAY_LABEL[x.method] ?? x.method}</td><td className="r">{tl(x.amount)}</td></tr>)}
@@ -230,8 +230,8 @@ async function Operasyon({ u, grup: grupParam, liste, donem, bas, bit, yil, pers
     );
   } else if (liste === "alacak") {
     detail = (
-      <Card title="Müşteri alacakları" right={<Link className="btn sm" href="/finans/alacaklar">Alacaklar sayfası</Link>}>
-        {woRows.length + saleRows.length === 0 ? <Empty>Açık alacak yok.</Empty> : (
+      <Card title="Müşteri borçları" right={<Link className="btn sm" href="/finans/alacaklar">Müşteri borçları sayfası</Link>}>
+        {woRows.length + saleRows.length === 0 ? <Empty>Açık borç yok.</Empty> : (
           <Table head={["Kayıt", "Müşteri", "Servis türü / satış", "Tarih", "Kalan"]}>
             {woRows.slice(0, 20).map((w) => <tr key={w.id}><td><Link href={`/is-emirleri/${w.id}`}>Servis #{w.orderNo}</Link></td><td>{w.customer.name}</td><td>{w.service.name}</td><td>{d(w.doneAt)}</td><td className="r">{tl(w.remaining)}</td></tr>)}
             {saleRows.slice(0, 20).map((x) => <tr key={x.id}><td><Link href={`/satis/${x.id}`}>Satış #{x.saleNo}</Link></td><td>{x.customer?.name ?? "Peşin müşteri"}</td><td>Ürün satışı</td><td>{d(x.createdAt)}</td><td className="r">{tl(x.remaining)}</td></tr>)}
@@ -298,8 +298,8 @@ async function Operasyon({ u, grup: grupParam, liste, donem, bas, bit, yil, pers
         <span className="small muted dash-label">{p.label}</span>
       </div>
       <div className="grid g4" style={{ marginBottom: 14 }}>
-        {show.money ? <Stat color="red" icon={<HandCoins />} label={`Toplam alacak · ${when} vadesi gelen${k.alacak.late > 0 ? ` (vadesi geçmiş: ${tl(k.alacak.late)})` : ""}`} value={tl(k.alacak.due)} href={q("alacak")} /> : null}
-        {show.money ? <Stat color="orange" icon={<Wallet />} label={`Toplam borç · ${when} vadesi gelen${k.borc.late > 0 ? ` (vadesi geçmiş: ${tl(k.borc.late)})` : ""}`} value={tl(k.borc.due)} href={q("borc")} /> : null}
+        {show.money ? <Stat color="red" icon={<HandCoins />} label={`Toplam borç (B) · ${when} vadesi gelen${k.alacak.late > 0 ? ` (vadesi geçmiş: ${tl(k.alacak.late)})` : ""}`} value={tl(k.alacak.due)} href={q("alacak")} /> : null}
+        {show.money ? <Stat color="orange" icon={<Wallet />} label={`Toplam alacak (A) · ${when} vadesi gelen${k.borc.late > 0 ? ` (vadesi geçmiş: ${tl(k.borc.late)})` : ""}`} value={tl(k.borc.due)} href={q("borc")} /> : null}
         {show.cheque ? <Stat color="purple" icon={<FileText />} label={`Çek / senet · ${when} vadesi gelen ${k.cek.cnt} evrak · ödenecek ${tl(k.cek.outSum)}`} value={tl(k.cek.inSum)} href={q("cek")} /> : null}
         {show.money ? <Stat color="green" icon={<Banknote />} label={`Tahsilat · ${k.tahsilat.cnt} işlem`} value={tl(k.tahsilat.sum)} href={q("tahsilat")} /> : null}
         {show.jobs ? <Stat color="yellow" icon={<Wrench />} label={`Bekleyen servisler · ${when} planlı ya da açılan`} value={k.bekleyen} href={q("bekleyen")} /> : null}

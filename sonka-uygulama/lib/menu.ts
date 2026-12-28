@@ -79,7 +79,7 @@ const CHILDREN: Record<string, MenuChild[]> = {
   ],
   finance: [
     { label: "Özet", href: "/finans", perms: ["finance.summary", "finance.allCash", "finance.ownCash", "finance.receivables"], group: "Cari ve tahsilat" }, { label: "Fatura bekleyenler", href: "/finans/bekleyenler", perms: ["invoice.mark", "invoice.view", "invoice.draft", "invoice.issue", "finance.receivables", "workorders.collect"] },
-    { label: "Alacaklar", href: "/finans/alacaklar", perms: ["finance.receivables"] }, { label: "Cari hesaplar", href: "/finans/cari", perms: ["cari.view"] }, { label: "Çek / senet", href: "/finans/cek-senet", perms: ["ceksenet.view", "ceksenet.manage"] },
+    { label: "Müşteri borçları", href: "/finans/alacaklar", perms: ["finance.receivables"] }, { label: "Cari hesaplar", href: "/finans/cari", perms: ["cari.view"] }, { label: "Çek / senet", href: "/finans/cek-senet", perms: ["ceksenet.view", "ceksenet.manage"] },
     { label: "Satış faturası", href: "/fatura/yeni", perms: ["invoice.draft", "invoice.issue"], group: "Faturalar" }, { label: "Satış faturaları", href: "/fatura/satislar", perms: ["invoice.view", "invoice.issue"] }, { label: "e-Fatura ile gelenler", href: "/fatura/gelen", perms: ["invoice.view", "invoice.issue"], tabOnly: T },
     { label: "Alış faturaları", href: "/fatura/alis", perms: ["purchase.manage"] }, { label: "Taslaklar", href: "/fatura/taslaklar", perms: ["invoice.draft", "invoice.issue"], tabOnly: T }, { label: "e-Arşiv", href: "/fatura/e-arsiv", perms: ["invoice.view", "invoice.issue"], tabOnly: T },
     { label: "Diğer", href: "/fatura/diger", perms: ["invoice.view", "invoice.manual", "invoice.issue"], tabOnly: T }, { label: "Satın alma siparişleri", href: "/satin-alma", perms: ["purchase.manage"], tabOnly: T },

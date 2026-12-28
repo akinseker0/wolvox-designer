@@ -57,7 +57,7 @@ export default async function CariEkstre({ params, searchParams }: { params: Pro
   const curOpts = CURRENCIES.map((x) => <option key={x} value={x}>{x === "TRY" ? "TL" : x}</option>);
   return (
     <>
-      <PageHead title={`${c.name} · cari ekstre`} sub={`Cari No ${c.customerNo ?? "—"} · ${type}${c.currency !== "TRY" ? ` · Döviz ${c.currency}` : ""}${c.dueDays ? ` · Vade ${c.dueDays} gün` : ""} · (B) cari bize borçlu, (A) biz cariye borçluyuz`}>
+      <PageHead title={`${c.name} · cari ekstre`} sub={`Cari No ${c.customerNo ?? "—"} · ${type}${c.currency !== "TRY" ? ` · Döviz ${c.currency}` : ""}${c.dueDays ? ` · Vade ${c.dueDays} gün` : ""} · (B) cari bize borçlu, (A) cari bizden alacaklı`}>
         <Link className="btn" href={`/musteriler/${c.id}`}>Müşteri kartı</Link>
       </PageHead>
       <div className="grid g4" style={{ marginBottom: 14 }}>
@@ -142,7 +142,7 @@ export default async function CariEkstre({ params, searchParams }: { params: Pro
               <F label="Açılışta yön">
                 <select name="side" defaultValue={c.isSupplier && !c.isCustomer ? "ALACAK" : "BORC"}>
                   <option value="BORC">Borç (cari bize borçlu)</option>
-                  <option value="ALACAK">Alacak (biz cariye borçluyuz)</option>
+                  <option value="ALACAK">Alacak (cari bizden alacaklı)</option>
                 </select>
               </F>
               <F label="Para birimi"><select name="currency" defaultValue={c.currency}>{curOpts}</select></F>

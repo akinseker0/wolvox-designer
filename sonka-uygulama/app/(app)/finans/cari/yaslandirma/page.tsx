@@ -20,9 +20,9 @@ export default async function Yaslandirma({ searchParams }: { searchParams: Prom
       <PageHead title="Cari yaşlandırma" sub="Kapanmamış kalemler, vadesinden bugüne geçen güne göre. Vade boşsa kart vadesi, o da yoksa belge tarihi esas alınır." />
       <SubTabs items={finTabs(u)} groups={FIN_TAB_GROUPS} active="/finans/cari" />
       <CariTabs active="/finans/cari/yaslandirma" />
-      <Card title={side === "alacak" ? "Alacak yaşlandırma (cariler bize borçlu)" : "Borç yaşlandırma (biz carilere borçluyuz)"} right={
+      <Card title={side === "alacak" ? "Borç yaşlandırma (cariler bize borçlu)" : "Alacak yaşlandırma (cariler bizden alacaklı)"} right={
         <form className="inline" method="get">
-          <select name="yon" defaultValue={side}><option value="alacak">Alacaklarımız</option><option value="borc">Borçlarımız</option></select>
+          <select name="yon" defaultValue={side}><option value="alacak">Borçlu cariler (B)</option><option value="borc">Alacaklı cariler (A)</option></select>
           <select name="tur" defaultValue={tur}><option value="hepsi">Bütün cariler</option><option value="musteri">Müşteriler</option><option value="tedarikci">Tedarikçiler</option><option value="personel">Personel</option></select>
           <button className="btn sm" type="submit">Süz</button>
           <a className="btn sm" href={`/finans/cari/yaslandirma/disa-aktar?yon=${side}&tur=${tur}`}>Excel</a>

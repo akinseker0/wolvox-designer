@@ -23,7 +23,7 @@ export default async function PersonelOdemeler({ searchParams }: { searchParams:
   const sum = (f: (t: string) => boolean) => moves.filter((m) => f(m.type)).reduce((s, m) => s + n(m.amount), 0);
   return (
     <>
-      <PageHead title="Maaş ve ödemeler" sub="Maaş tahakkuku personele borç yazar; ödeme ve avans kasadan / bankadan düşer. Tek tek işlemler personel kartından yapılır."><Link className="btn" href={`/personel/odemeler/excel${qs({})}`}>Excel</Link></PageHead>
+      <PageHead title="Maaş ve ödemeler" sub="Maaş tahakkuku personelin alacağına yazılır; ödeme ve avans kasadan / bankadan düşer. Tek tek işlemler personel kartından yapılır."><Link className="btn" href={`/personel/odemeler/excel${qs({})}`}>Excel</Link></PageHead>
       <SubTabs items={hrTabs(u)} active="/personel/odemeler" />
       <div className="inline" style={{ marginBottom: 12, flexWrap: "wrap" }}>
         <Link className="btn sm" href={qs({ ay: b.prev })}>‹</Link><b>{monthLabel(month)}</b><Link className="btn sm" href={qs({ ay: b.next })}>›</Link>

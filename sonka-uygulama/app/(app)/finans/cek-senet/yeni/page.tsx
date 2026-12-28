@@ -65,7 +65,7 @@ export default async function YeniBordro({ searchParams }: { searchParams: Promi
   const noLabel = cek ? "Çek no" : "Senet no";
   return (
     <>
-      <PageHead title={title} sub={`${own ? "Satıcıya verdiğiniz kendi çekiniz ya da senediniz. Satıcıya borcunuz düşer, vadesinde ödersiniz." : "Müşteriden aldığınız çek ya da senet. Müşterinin borcu düşer, evrak portföye girer."}${counter ? ` Bordro numarası kayıtta verilir (sıradaki ${previewDocNo(counter)}).` : ""}`} />
+      <PageHead title={title} sub={`${own ? "Satıcıya verdiğiniz kendi çekiniz ya da senediniz. Satıcının alacağı düşer, vadesinde ödersiniz." : "Müşteriden aldığınız çek ya da senet. Müşterinin borcu düşer, evrak portföye girer."}${counter ? ` Bordro numarası kayıtta verilir (sıradaki ${previewDocNo(counter)}).` : ""}`} />
       <CekSenetNav u={u} active={own ? `${path}?yon=ver` : path} />
       <Card title={own ? "Kime veriyorsunuz?" : "Kimden aldınız?"}>
         <div className="tabs">{pair.map((k) => <Link key={k} href={typeHref(k)} className={k === tur ? "on" : ""}>{isCheck(k) ? "Çek" : "Senet"}</Link>)}</div>
@@ -125,7 +125,7 @@ export default async function YeniBordro({ searchParams }: { searchParams: Promi
             </div>
             <div className="actions">
               <AddRowButton>Satır ekle</AddRowButton>
-              <Submit className="primary" confirm={`Evraklar kaydedilsin mi? ${own ? "Satıcının borcu" : "Müşterinin borcu"} düşer.`}>Kaydet</Submit>
+              <Submit className="primary" confirm={`Evraklar kaydedilsin mi? ${own ? "Satıcının alacağı" : "Müşterinin borcu"} düşer.`}>Kaydet</Submit>
             </div>
             <p className="small muted">Boş satırlar atlanır. {tutar && adet ? `Toplam ${tl(tutar * adet)}.` : ""} Aynı türde, aynı bankada aynı numaralı evrak ikinci kez kaydedilmez.</p>
             <details className="diger" open={!!adet}>

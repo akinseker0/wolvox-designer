@@ -62,7 +62,7 @@ export default async function Kasalar({ searchParams }: { searchParams: Promise<
           <div className="grid g3">
             <div className="stat"><div className="v">{tl(boxBal(c.id, "CASH"))}</div><div className="l">Kasada duran nakit</div></div>
             <div className="stat"><div className="v">{tl(bankTotal)}</div><div className="l">Bankada, TL karşılığı{missingRate.length ? ` (${missingRate.join(", ")} kuru yok)` : ""}</div></div>
-            <div className="stat"><div className="v">{tl(rec.woRows.filter((w) => !partnerOpen.length || true).reduce((s, w) => s + w.remaining, 0))}</div><div className="l">Açık hesap (alacak)</div></div>
+            <div className="stat"><div className="v">{tl(rec.woRows.filter((w) => !partnerOpen.length || true).reduce((s, w) => s + w.remaining, 0))}</div><div className="l">Açık hesap (müşteri borcu)</div></div>
           </div>
           <Flow f={io("cashboxId", c.id)} />
         </Card>
@@ -95,7 +95,7 @@ export default async function Kasalar({ searchParams }: { searchParams: Promise<
         <ul className="small">
           <li>İş yerinde alınan nakit personelin{FEATURES.partner ? " (partner servisinde partnerin)" : ""} nakit kasasına düşer.</li>
           <li>Kart ve havale {FEATURES.partner ? "firma servisinde seçilen banka hesabına, partner servisinde partner kasasına yazılır." : "seçilen banka hesabına yazılır."}</li>
-          <li>Açık hesap para değil alacaktır; kasa bakiyesine katılmaz.</li>
+          <li>Açık hesap para değil müşteri borcudur; kasa bakiyesine katılmaz.</li>
         </ul>
       </Card>
       <details className="card">

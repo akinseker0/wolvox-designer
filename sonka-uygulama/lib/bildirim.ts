@@ -66,12 +66,12 @@ export async function bildirimler(u: CurrentUser): Promise<Bildirim[]> {
         const mine = items.filter((i) => (yon === "alacak" ? i.open > 0 : i.open < 0));
         const today = mine.filter((i) => i.due >= start).sort((a, b) => Math.abs(b.open) - Math.abs(a.open));
         const late = mine.filter((i) => i.due < start);
-        const label = yon === "alacak" ? "Alacak" : "Borç";
-        for (const i of today.slice(0, MAX_EACH)) out.push({ key: `${yon}:${i.id}:${iso(i.due)}:${Math.abs(i.open).toFixed(2)}`, group: label, title: `Bugün vadesi gelen ${yon === "alacak" ? "alacak" : "borç"}: ${names.get(i.customerId) ?? "Cari"}`, detail: `${tl(Math.abs(i.open))}${i.docNo ? ` · ${i.docNo}` : ""}`, href: `/musteriler/${i.customerId}`, tone: "orange", at: i.due.toISOString() });
-        if (today.length > MAX_EACH) out.push({ key: `${yon}-bugun-diger:${iso(start)}:${today.length}`, group: label, title: `Bugün ${today.length - MAX_EACH} ${yon === "alacak" ? "alacak" : "borç"} daha`, detail: tl(today.slice(MAX_EACH).reduce((s, i) => s + Math.abs(i.open), 0)), href: `/finans/cari/vade?yon=${yon}&durum=yaklasan&gun=1`, tone: "orange", at: end.toISOString() });
+        const label = yon === "alacak" ? "Borç" : "Alacak";
+        for (const i of today.slice(0, MAX_EACH)) out.push({ key: `${yon}:${i.id}:${iso(i.due)}:${Math.abs(i.open).toFixed(2)}`, group: label, title: `Bugün vadesi gelen ${yon === "alacak" ? "borç" : "alacak"}: ${names.get(i.customerId) ?? "Cari"}`, detail: `${tl(Math.abs(i.open))}${i.docNo ? ` · ${i.docNo}` : ""}`, href: `/musteriler/${i.customerId}`, tone: "orange", at: i.due.toISOString() });
+        if (today.length > MAX_EACH) out.push({ key: `${yon}-bugun-diger:${iso(start)}:${today.length}`, group: label, title: `Bugün ${today.length - MAX_EACH} ${yon === "alacak" ? "borç" : "alacak"} daha`, detail: tl(today.slice(MAX_EACH).reduce((s, i) => s + Math.abs(i.open), 0)), href: `/finans/cari/vade?yon=${yon}&durum=yaklasan&gun=1`, tone: "orange", at: end.toISOString() });
         if (late.length) {
           const sum = late.reduce((s, i) => s + Math.abs(i.open), 0);
-          out.push({ key: `${yon}-gecen:${iso(start)}:${late.length}`, group: label, title: `Vadesi geçmiş ${late.length} ${yon === "alacak" ? "alacak" : "borç"}`, detail: `Toplam ${tl(sum)}`, href: `/finans/cari/vade?yon=${yon}&durum=gecen`, tone: "red", at: start.toISOString() });
+          out.push({ key: `${yon}-gecen:${iso(start)}:${late.length}`, group: label, title: `Vadesi geçmiş ${late.length} ${yon === "alacak" ? "borç" : "alacak"}`, detail: `Toplam ${tl(sum)}`, href: `/finans/cari/vade?yon=${yon}&durum=gecen`, tone: "red", at: start.toISOString() });
         }
       }
     })());

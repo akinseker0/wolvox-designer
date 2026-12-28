@@ -14,7 +14,7 @@ export async function GET(req: Request) {
   await requirePerm("cari.view");
   const sp = new URL(req.url).searchParams;
   const { rows, yon } = await cariList({ tur: sp.get("tur"), q: sp.get("q"), sifir: sp.get("sifir"), yon: sp.get("yon") });
-  const title = yon === "borclu" ? "Borçlu cariler (alacaklarımız)" : yon === "alacakli" ? "Alacaklı cariler (borçlarımız)" : "Cari bakiye listesi";
+  const title = yon === "borclu" ? "Borçlu cariler (B)" : yon === "alacakli" ? "Alacaklı cariler (A)" : "Cari bakiye listesi";
   if (sp.get("bicim") === "pdf") {
     const rec = rows.reduce((a, x) => a + Math.max(0, x.b.balance), 0), pay = rows.reduce((a, x) => a + Math.max(0, -x.b.balance), 0);
     const buf = await renderPdf({
@@ -22,8 +22,8 @@ export async function GET(req: Request) {
       toLabel: "Liste", to: { name: title, lines: [] },
       cols: [{ h: "Cari", w: 34 }, { h: "Tür", w: 14 }, { h: "Borç", w: 17, align: "right" }, { h: "Alacak", w: 17, align: "right" }, { h: "Bakiye", w: 18, align: "right" }],
       rows: rows.map(({ c, b }) => ({ cells: [c.name, cariType(c), money(b.debit), money(b.credit), bal(b.balance)] })),
-      totals: [["Carilerden alacağımız", money(rec)], ["Carilere borcumuz", money(pay)], ["Net", bal(rec - pay), true]],
-      footer: "(B) cari bize borçlu, (A) biz cariye borçluyuz.",
+      totals: [["Carilerin borcu (B)", money(rec)], ["Carilerin alacağı (A)", money(pay)], ["Net", bal(rec - pay), true]],
+      footer: "(B) cari bize borçlu, (A) cari bizden alacaklı.",
     });
     return pdfResponse(buf, `cari-bakiye-${isoDate(new Date())}.pdf`, true);
   }

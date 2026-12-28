@@ -85,7 +85,7 @@ export default async function KasaDetay({ params, searchParams }: { params: Prom
             {box.type === "CENTER" ? (
               <>
                 <div className="stat"><div className="v">{tl(bankTotal)}</div><div className="l">Bankada (kart + havale)</div></div>
-                <div className="stat"><div className="v">{tl(openAcc)}</div><div className="l">Açık hesap (alacak, kasaya dahil değil)</div></div>
+                <div className="stat"><div className="v">{tl(openAcc)}</div><div className="l">Açık hesap (müşteri borcu, kasaya dahil değil)</div></div>
               </>
             ) : (
               <>

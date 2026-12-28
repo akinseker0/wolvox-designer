@@ -88,7 +88,7 @@ export function BulkImport({ groups, customerGroups }: { groups: { id: string; n
               <tbody>{rows.slice(0, 200).map((r, i) => <tr key={i}><td>{r.firma || r.ad}{r.firma && r.ad ? <span className="muted small"> · {r.ad}</span> : null}{r.kod ? <span className="muted small"> · {r.kod}</span> : null}</td><td>{r.vergiNo || r.tckn}</td><td>{r.vergiDairesi}</td><td>{r.tel}</td><td>{r.ilce} / {r.il}</td><td>{r.adres}</td><td className="r">{r.bakiye ? `${money(Math.abs(r.bakiye))} ${r.bakiye > 0 ? "B" : "A"}` : ""}</td></tr>)}</tbody>
             </table>
           </div>
-          {unsure ? <div className="warnbox">{unsure} bakiyenin borç mu alacak mı olduğu dosyadan anlaşılmıyor; hepsi &quot;cari bize borçlu&quot; yazılır. Dosyada tedarikçiye borcunuz varsa sütun eşleştirmeden B / A / S ya da borç ve alacak toplamı sütununu seçin.</div> : null}
+          {unsure ? <div className="warnbox">{unsure} bakiyenin borç mu alacak mı olduğu dosyadan anlaşılmıyor; hepsi &quot;cari bize borçlu&quot; yazılır. Dosyada alacaklı (A) cari varsa sütun eşleştirmeden B / A / S ya da borç ve alacak toplamı sütununu seçin.</div> : null}
           <input type="hidden" name="rows" value={JSON.stringify(rows)} />
           <div className="inline">
             {/* Tek grup (partner yok ya da modül kapalı): seçim sorulmaz, kendi müşterimiz */}
@@ -97,7 +97,7 @@ export function BulkImport({ groups, customerGroups }: { groups: { id: string; n
             {withBal.length ? <label className="f">Açılış bakiyesi tarihi<input type="date" name="openingDate" defaultValue="2026-12-31" required /></label> : null}
             <Submit confirm={unsure ? `${unsure} bakiyenin yönü belli değil. Hepsi "cari bize borçlu" yazılsın mı?` : undefined}>{rows.length} cariyi ekle{withBal.length ? `, ${withBal.length} açılış bakiyesi` : ""}</Submit>
           </div>
-          {withBal.length ? <p className="small muted">B: cari bize borçlu, A: biz cariye borçluyuz. Bakiye o tarihte &quot;Açılış bakiyesi&quot; olarak cari hesabına yazılır. Önceden açılış bakiyesi girilmiş cariye yeniden yazılmaz.</p> : null}
+          {withBal.length ? <p className="small muted">B: cari bize borçlu, A: cari bizden alacaklı. Bakiye o tarihte &quot;Açılış bakiyesi&quot; olarak cari hesabına yazılır. Önceden açılış bakiyesi girilmiş cariye yeniden yazılmaz.</p> : null}
         </>
       ) : null}
     </form>
