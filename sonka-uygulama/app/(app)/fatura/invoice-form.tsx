@@ -162,7 +162,8 @@ export function InvoiceForm({ action, init, products, warehouses, refs, issue }:
           <tbody>
             {lines.map((l, i) => {
               // seri / lot izlenen ürün, stoğu bu faturadan düşüyorsa (servis, satış, irsaliye satırı değilse) numara ister
-              const track = l.productId && !isLinkedSource(l.source) && !(l.source ?? "").startsWith("WB:") ? products.find((p) => p.id === l.productId)?.trackMode ?? null : null;
+              const back = type === "IADE" && /^(WO|SALE):/.test(l.source ?? ""); // iadede servis / satış ürünü de depoya girer
+              const track = l.productId && (back || !isLinkedSource(l.source)) && !(l.source ?? "").startsWith("WB:") ? products.find((p) => p.id === l.productId)?.trackMode ?? null : null;
               const extra = !!track || !!u2(l) || l.vatRate === 0 || type === "TEVKIFAT" || type === "IHRACAT" || refs.costCenters.length > 0 || refs.projects.length > 0;
               return [
                 <tr key={`l${i}`}>

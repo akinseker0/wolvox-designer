@@ -4,6 +4,7 @@ import { requirePerm, can, seesMoney } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { d, isoDate, nbsp, tl } from "@/lib/format";
 import { getSetting } from "@/lib/settings";
+import { jl, jsonHas } from "@/lib/jsonList";
 import { FEATURES } from "@/lib/features";
 import { filterWhere, lateWhere, LISTS, technicians, visibleWhere, woStaff, type WoFilter } from "@/lib/wo";
 import { PRIORITY_CHOICES, REQUEST_TYPE, isAcil } from "@/lib/service-core";
@@ -55,6 +56,10 @@ export async function WoList({ listKey, searchParams }: { listKey: string; searc
   // [Müşteri isteği, 2026-12-17] "+ Fatura" işaretleme yerine biten işte doğrudan "Fatura kes"
   const canDraftInv = can(u, "invoice.draft", "invoice.issue");
   const money = seesMoney(u); // [MÜŞTERİ 2026-12-25] teknisyen tutar ve fatura sütununu görmez
+  // [MÜŞTERİ 2026-12-28] işin açık fatura taslağı varsa "Faturalandır" ikinci taslak açmaz, o taslağı açar
+  const billable = canDraftInv && money ? rows.filter((w) => w.invoiceStatus !== "ISSUED" && (w.status === "DONE" || w.status === "COMPLETED")).map((w) => w.id) : [];
+  const drafts = billable.length ? await db.invoice.findMany({ where: { status: "DRAFT", docType: null, OR: billable.map((id) => ({ workOrderIds: jsonHas(id) })) }, select: { id: true, workOrderIds: true } }) : [];
+  const draftOf = (id: string) => drafts.find((x) => jl(x.workOrderIds).includes(id))?.id;
   const bulk = assign || inv;
   const pages = Math.ceil(count / PAGE);
   return (
@@ -135,7 +140,7 @@ export async function WoList({ listKey, searchParams }: { listKey: string; searc
                   {money ? <>
                   <td className="r">{tl(w.totalAmount)}</td>
                   <td>{canDraftInv && w.invoiceStatus !== "ISSUED" && (w.status === "DONE" || w.status === "COMPLETED") && Number(w.totalAmount) > 0 ? (
-                    <Link className="btn sm" href={`/fatura/yeni?is=${w.id}`}>Faturalandır</Link>
+                    (() => { const dr = draftOf(w.id); return dr ? <Link className="btn sm" href={`/fatura/${dr}`}>Taslağı aç</Link> : <Link className="btn sm" href={`/fatura/yeni?is=${w.id}`}>Faturalandır</Link>; })()
                   ) : w.invoiceStatus === "NONE" ? <span className="muted small">—</span> : <Badge kind={w.invoiceStatus === "ISSUED" ? "COMPLETED" : "POSTPONED"}>{INVOICE_FLAG[w.invoiceStatus]}</Badge>}</td>
                   </> : null}
                   <td><div className="inline">{canPrio && open ? (

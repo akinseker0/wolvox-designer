@@ -16,7 +16,8 @@ import { priceFor, convertPrice } from "@/lib/pricing";
 import { TaxOfficeList } from "@/components/tax-offices";
 import { FaturaNav, TurkcellWarn } from "../nav";
 import { fromProject } from "@/lib/projectInvoice";
-import { jl } from "@/lib/jsonList";
+import { jl, jsonHas } from "@/lib/jsonList";
+import { redirect } from "next/navigation";
 
 const list = (v: string | string[] | undefined) => (Array.isArray(v) ? v : v ? [v] : []).flatMap((x) => x.split(",")).filter(Boolean);
 
@@ -75,7 +76,10 @@ export default async function YeniFatura({ searchParams }: { searchParams: Promi
     if ("error" in r) error = r.error ?? null;
     else init = { customerId: r.customer.id, ...buyerOf(r.customer), type: "SATIS", workOrderIds: [], lines: r.lines, projectId: r.project.id, note: r.note };
   } else if (list(sp.is).length || list(sp.satis).length) {
-    const r = await fromSources(list(sp.is), list(sp.satis));
+    // [MÜŞTERİ 2026-12-28] tek servisin açık taslağı varsa yeni taslak açılmaz, o taslak açılır
+    const dr = list(sp.is).length ? await db.invoice.findFirst({ where: { status: "DRAFT", docType: null, OR: list(sp.is).map((id) => ({ workOrderIds: jsonHas(id) })) }, select: { id: true } }) : null;
+    if (dr && list(sp.is).length === 1 && !list(sp.satis).length) redirect(`/fatura/${dr.id}`);
+    const r = dr ? { error: "Seçilen servislerden birinin açık fatura taslağı var; önce o taslağı açın ya da silin (Fatura > Taslaklar)" } : await fromSources(list(sp.is), list(sp.satis));
     if ("error" in r) error = r.error ?? null;
     else init = { customerId: r.customer?.id ?? null, ...buyerOf(r.customer), type: "SATIS", workOrderIds: r.wos.map((w) => w.id), lines: r.lines };
   } else if (one("customerId")) {

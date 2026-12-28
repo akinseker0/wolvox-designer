@@ -64,11 +64,13 @@ async function assertNotInvoiced(tx: Tx | typeof db, workOrderIds: string[], sal
 }
 
 /** Fatura stok etkisi: elle eklenen stoklu satırlar (siparişten gelenler dahil) seçilen depodan düşer (iadede geri girer).
- *  Servis ve satış satırları stoktan zaten düşmüştür (araç / satış deposu), onlara dokunulmaz.
+ *  Servis ve satış satırları stoktan zaten düşmüştür (araç / satış deposu), satış faturasında onlara dokunulmaz; iadede geri girer.
  *  Seri / lot izlenen üründe satırdaki numaralar depodan çıkar (iadede girer). */
 async function invoiceStock(tx: Tx, inv: { id: string; type: InvoiceType; warehouseId: string | null; lines: Prisma.JsonValue; invoiceNo: string | null }, userId: string) {
   // servis, mağaza satışı ve irsaliyeden gelen satırların stoğu kendi belgesinde hareket etti
-  const own = asLines(inv.lines).filter((l) => l.productId && !isLinkedSource(l.source) && !isWaybillSource(l.source));
+  // [MÜŞTERİ 2026-12-28] iade faturasında servis / mağaza satışından gelen ürün de seçili depoya geri girer
+  const back = (s: string | null | undefined) => inv.type === "IADE" && !!s && (s.startsWith("WO:") || s.startsWith("SALE:"));
+  const own = asLines(inv.lines).filter((l) => l.productId && (back(l.source) || !isLinkedSource(l.source)) && !isWaybillSource(l.source));
   if (!own.length) return;
   const wh = inv.warehouseId ?? (await mainWarehouseId(tx));
   if (!wh) throw new UserError("Stoklu ürün için depo seçin");
