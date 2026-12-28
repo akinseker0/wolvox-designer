@@ -121,20 +121,34 @@ async function reverseInvoiceStock(tx: Tx, invId: string, invoiceNo: string | nu
 
 /** İade faturası: iade edilen faturanın no ve tarihi zorunlu. Kayıtlı faturaya bağlıysa o fatura kesilmiş
  *  (iade olmayan) olmalı ve bu fatura ile önceki kesilmiş iadelerin toplamı asıl fatura tutarını aşmamalı. */
-async function iadeTotalOk(tx: Tx | typeof db, refId: string, total: number, exceptId?: string | null) {
+async function iadeTotalOk(tx: Tx | typeof db, refId: string, total: number, exceptId: string | null | undefined, lines: ILine[]) {
   const orig = await tx.invoice.findUnique({ where: { id: refId } });
   if (!orig || orig.status !== "SENT" || orig.type === "IADE") throw new UserError("İade edilen fatura kesilmiş bir satış faturası olmalı");
-  const prev = await tx.invoice.findMany({ where: { refInvoiceId: refId, type: "IADE", status: "SENT", ...(exceptId ? { id: { not: exceptId } } : {}) }, select: { totals: true } });
+  const prev = await tx.invoice.findMany({ where: { refInvoiceId: refId, type: "IADE", status: "SENT", ...(exceptId ? { id: { not: exceptId } } : {}) }, select: { totals: true, lines: true } });
+  // [MÜŞTERİ 2026-12-28] adet de denetlenir: ürün başına asıl faturadaki miktardan, önceki kesilmiş iadeler düşülünce kalan kadar iade edilir
+  const qty = (ls: ILine[]) => { const m = new Map<string, number>(); for (const l of ls) if (l.productId) m.set(l.productId, (m.get(l.productId) ?? 0) + n(l.quantity)); return m; };
+  const sold = qty(asLines(orig.lines)), back = qty(prev.flatMap((p) => asLines(p.lines))), now = qty(lines);
+  for (const [pid, q] of now) {
+    const left = Math.round(((sold.get(pid) ?? 0) - (back.get(pid) ?? 0)) * 1000) / 1000;
+    if (q > left + 0.0005) {
+      const l = asLines(orig.lines).find((x) => x.productId === pid) ?? lines.find((x) => x.productId === pid)!;
+      const u = l.unit || (await tx.product.findUnique({ where: { id: pid }, select: { unit: { select: { name: true } } } }))?.unit?.name || "adet";
+      const f = (v: number) => v.toLocaleString("tr-TR", { maximumFractionDigits: 3 });
+      throw new UserError(sold.has(pid)
+        ? `${l.name}: asıl faturada ${f(sold.get(pid)!)} ${u} satıldı, daha önce ${f(back.get(pid) ?? 0)} ${u} iade edildi; en çok ${f(Math.max(0, left))} ${u} iade edilebilir`
+        : `${l.name} asıl faturada yok; iade edilemez`);
+    }
+  }
   const used = prev.reduce((a, p) => a + totalsOf(p.totals).total, 0);
   const max = totalsOf(orig.totals).total;
   if (used + total > max + 0.005) throw new UserError(`İade tutarı asıl faturayı aşıyor: fatura ${max.toFixed(2)} TL, daha önce iade edilen ${used.toFixed(2)} TL`);
   return orig;
 }
 
-async function readRef(fd: FormData, total: number, exceptId?: string | null) {
+async function readRef(fd: FormData, total: number, exceptId: string | null | undefined, lines: ILine[]) {
   const refInvoiceId = optStr(fd, "refInvoiceId");
   if (refInvoiceId) {
-    const orig = await iadeTotalOk(db, refInvoiceId, total, exceptId);
+    const orig = await iadeTotalOk(db, refInvoiceId, total, exceptId, lines);
     return { refInvoiceId, refInvoiceNo: orig.invoiceNo, refInvoiceDate: orig.issuedAt };
   }
   const refInvoiceNo = optStr(fd, "refInvoiceNo"), d = str(fd, "refInvoiceDate");
@@ -196,7 +210,7 @@ export async function saveInvoiceDraft(fd: FormData) {
     await assertWaybillSales(db, lines, customerId, head.currency, type);
     const t = invTotals(lines, head);
     const { rows: _rows, ...totals } = t;
-    const ref = iade ? await readRef(fd, t.total, optStr(fd, "id")) : { refInvoiceId: null, refInvoiceNo: null, refInvoiceDate: null };
+    const ref = iade ? await readRef(fd, t.total, optStr(fd, "id"), lines) : { refInvoiceId: null, refInvoiceNo: null, refInvoiceDate: null };
     const dueDate = parseDate(str(fd, "dueDate"));
     const plan = readDuePlan(fd, dueDate);
     if (typeof plan === "string") throw new UserError(plan);
@@ -331,7 +345,7 @@ async function issueTx(tx: Tx, me: Me, inv: DraftInvoice,
   const iade = inv.type === "IADE";
   if (iade) {
     if (!inv.refInvoiceNo || !inv.refInvoiceDate) throw new UserError("İade faturasında iade edilen faturanın no ve tarihi olmalı; taslağı düzenleyin");
-    if (inv.refInvoiceId) await iadeTotalOk(tx, inv.refInvoiceId, totalsOf(inv.totals).total, inv.id);
+    if (inv.refInvoiceId) await iadeTotalOk(tx, inv.refInvoiceId, totalsOf(inv.totals).total, inv.id, asLines(inv.lines));
   } else await assertNotInvoiced(tx, jl(inv.workOrderIds), saleIdsOf(asLines(inv.lines)), inv.id);
   let customerId = inv.customerId;
   if (!customerId) {

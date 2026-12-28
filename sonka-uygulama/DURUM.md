@@ -44,6 +44,7 @@ Bulut demoda denendi (2026-12-28): 2934fb7 açıldı, 0009 adımı uygulandı, k
 - Veritabanı adımı: 0009_fatura-kapama (AccountMovement.invoiceId, boş başlar; eski kayıtlar değişmez).
   Sunucuda `npm run kurulum` (ya da demo başlatıcı) uygular. Elle uygulamak için `prisma/sql/0009_fatura-kapama.sql` dosyasındaki iki satır
   (boş bir sütun ve bir dizin) veritabanında bir kez çalıştırılır; hiçbir kaydı silmez ya da değiştirmez.
+- Satış iade faturası ürün başına asıl faturada satılandan, önceki kesilmiş iadeler düşülünce kalan adetten fazlasını geri alamaz (tutar sınırına ek). Asıl faturası Sonka'da olmayan (elle no / tarih yazılan) iadeye sınır yok. Alış iadesi asıl alış faturasına bağlanmadığı için sınırı yok.
 - Dövizli faturada ödenen ve kalan faturanın para biriminde tutulur (Wolvox gibi); faturaya bağlanacak tahsilat / ödeme o dövizle girilir.
 - Faturaya bağlı tahsilat / ödemesi olan fatura iptal edilirken uyarı çıkar; para carinin hesabında kalır.
 - İade faturasında daha önce stoktan çıkmamış (Sonka'da satılmamış) seri / lot numarası reddedilmez; taslakta ve kesimden sonra uyarı çıkar, numara stoğa girer (Wolvox döneminde satılmış cihazlar için).
