@@ -32,6 +32,18 @@ entegrasyon veya bazı işlemler henüz bağlı değil · **Yok** = henüz yazı
 | İş emri haritası | Çalışıyor | Açık işler + son 90 günde kapananlar, renk = durum. |
 | Teknisyene telefon bildirimi | Çalışıyor | Web Push. Profil ayarlarında "Bildirimleri aç" ile her cihaz ayrı abone olur; iş atanınca (tekil, toplu, satıştan, kiralamadan) teknisyene bildirim gider, kendine atayana gitmez. Anahtarlar ilk kullanımda kendiliğinden üretilir, ücretli servis gerekmez. iPhone'da site ana ekrana eklenmeli. |
 
+## Fatura kapama: ödenen ve kalan (2026-12-28)
+- Cari tahsilat / ödeme formunda "Kapatılan fatura" seçilir (yalnız kalanı olan kesilmiş faturalar, kalanıyla). Satış faturasına tahsilat,
+  alış / masraf faturasına ödeme bağlanır; kalandan fazlası bağlanamaz (fazlası faturasız ayrı kaydedilir). Fatura sayfasından "Tahsilat al" /
+  "Ödeme yap" bu formu faturayla ve kalan tutarla açar.
+- Fatura sayfasında ve satış / alış listelerinde "Ödenen" ve "Kalan" (TL). Servis ve mağaza satışından kesilen faturada o belgelerin
+  tahsilatı da sayılır. Bağlı tahsilat geri alınınca ya da iade edilince fatura yeniden açılır.
+- Vade takibi ve yaşlandırmada faturaya bağlanan ödeme önce o faturayı kapatır, kalanı eskiden yeniye.
+- Veritabanı adımı: 0009_fatura-kapama (AccountMovement.invoiceId, boş başlar; eski kayıtlar değişmez).
+  Sunucuda `npm run kurulum` (ya da demo başlatıcı) uygular. Elle uygulamak için `prisma/sql/0009_fatura-kapama.sql` dosyasındaki iki satır
+  (boş bir sütun ve bir dizin) veritabanında bir kez çalıştırılır; hiçbir kaydı silmez ya da değiştirmez.
+- Vade takibi ve ekstrede servis / satış / faturanın kendi tahsilatı önce o belgenin borcunu kapatır; kesilmiş iade faturası asıl faturanın kalanını düşürür.
+
 ## Seçilen dört davranış değişikliği (2026-12-28)
 - Servisten ya da mağaza satışından kesilmiş faturanın iadesinde ürün (seri / lot dahil) seçili depoya geri girer; iade iptalinde çıkar.
 - Alış faturası iptal edilince, ürünün son alış fiyatını o fatura koyduysa fiyat bir önceki geçerli alış faturasının fiyatına,
@@ -1460,3 +1472,18 @@ Aynı düğme, bağlantı ya da toplam bir sayfada iki kez çıkmıyor. Her işe
 - Artık günlük, aylık ve yıllık görünümde tutarı olan satıra basınca o satırı oluşturan kayıtlar satırın hemen altında açılır (tarih · kayıt adı kaynağına bağlantılı, altında kategori ya da masraf merkezi, gelir / gider sütununda tutar); tekrar basınca kapanır. Kayıtların toplamı satırla aynıdır (`incomeExpenseReport({ kayit })` aynı hesaptan döner). Ayrı toplam satırı yok, satırın kendisi toplamdır.
 - Gelir / Gider sayfası ve "Ay sonu bize kalan" değişmedi. Başka raporlarda aynı kopukluk yok (Kâr / Zarar, POS raporu, bütçe bağlantıları doğru yere gidiyor).
 - Test: aylık (kategori ve merkez), günlük aralık / kasım, yıllık; maaş, SGK, banka masrafı, faiz geliri, masraf faturası ve liste kalemleriyle kayıt toplamı satırla kuruşu kuruşuna aynı, kaynak bağlantıları açılıyor; masaüstü ve telefon 18/18. Veritabanı adımı yok.
+
+## Başka yerde kesilmiş satış faturası (2026-12-28)
+
+- Satış (ve satış iade) faturası formunda "Başka yerde kesildi (yalnız kaydet)" kutusu: Wolvox'ta ya da GİB portalında kesilmiş fatura kendi numarası ve tarihiyle kaydedilir (`einvProvider` HARICI). Entegratöre ve deneme numarasına gitmez, e-Fatura ayarı kapalıyken de kaydedilir; cari, stok, sipariş / proje / irsaliye / servis / satış işaretleri ve cihaz kartı normal kesimle aynı yoldan (`issueTx`), cari ve stok hareketi yazılan tarihle. Aynı numara iptal edilmemiş başka bir giden faturada varsa "Bu fatura numarası daha önce kaydedilmiş" uyarısıyla durur. İptal normal iptal gibi stok ve cariyi geri alır, portal onayı istemez. Veritabanı adımı yok.
+## Faturada KDV dahil fiyat girişi (2026-12-28)
+
+- Satış faturası (`fatura/invoice-form.tsx`) ve alış / alış iade / masraf faturası (`fatura/alis/purchase-form.tsx`) satır tablosunun üstünde "Fiyatlar KDV dahil" kutusu var (Wolvox FATURA.KDV_DURUMU karşılığı; varsayılan kapalı, kaydedilmez). Açıkken birim fiyat KDV dahil yazılır, sütun başlığı "Birim fiyat (KDV dahil)" olur; faturaya yine KDV hariç birim fiyat (4 hane) gider, hesap değişmedi (`invCalc`), e-Fatura, cari ve KDV raporu aynı rakamı okur.
+- Çevirme `lib/invoiceCalc.ts` `netFromGross`: dahil fiyat / (1 + KDV%), satır toplamı miktar × dahil fiyat × (1 − ind%) tutsun diye ±0,005 içinde en yakın 4 haneli fiyat seçilir (120,00 dahil %20 → 100,0000; 1 adet 120,00, 3 adet 360,00). KDV % değişince yazılan dahil fiyat kalır, hariç fiyat yeniden bulunur. KDV %0'da dahil = hariç.
+- Kutu açılıp kapanınca kayıtlı KDV hariç fiyat değişmez (taslak yeniden açılınca kutu kapalı, fiyatlar KDV hariç görünür). Satır iskontosu yüzde ise dahil fiyattan önce uygulanır; "50 TL" gibi tutar iskontosu eskisi gibi KDV hariç tutar sayılır (sunucu da öyle hesaplar).
+- Sınır: KDV matrahtan yuvarlandığı için bazı dahil toplamlara hiçbir fiyatla ulaşılamaz (%20'de yaklaşık her 6 kuruştan biri, ör. 0,99), o satır 1 kuruş farklı çıkar; 100'den büyük miktarlarda 4 haneli fiyat yüzünden fark birkaç kuruşa çıkabilir. Veritabanı adımı yok.
+## Kasa transferi ve döviz işlemi geri alma (2026-12-28)
+
+- Kullanıcı kararı (Wolvox gibi): kasa / banka aktarımı ve döviz alış-satış satırında "Geri al" var (kasa ve banka hareket listesinde, yalnız `finance.allCash` yetkisiyle; teknisyen görmez). Basınca iki bacağa da ters hareket (`IADE`, açıklama "Aktarım geri alındı · …" / "Döviz işlemi geri alındı · …", kategori ve kur korunur) tek işlemde yazılır; kayıt silinmez, kasa izi kalır, iki bakiye eski haline döner. Döviz işleminde TL ve döviz bacağı taşındığı tutarla geri döner; döviz işlemi kur farkı ya da gelir / gider satırı yazmadığı için başka satır yoktur.
+- Bacaklar `refType = "CashMovement"` / `refId` ile birbirine bağlı (şema değişikliği yok). Eski kayıtlarda giren bacak zaten çıkana bağlıydı, bu yüzden eski aktarımlar da geri alınır; bağlantısız kayıt (yalnız kullanılmayan `transferCash` yazabilirdi) için tahmin yapılmaz, "karşı hareketi bulunamadı" denir.
+- Reddedilen durumlar: paranın geçtiği tarafta yeterli bakiye yoksa (kasada nakit, bankada hesap bakiyesi), aynı aktarım ikinci kez, aktarım dışı satır. `CASH_KIND`'a `DOVIZ: "Döviz alış / satış"` eklendi. Veritabanı adımı yok.

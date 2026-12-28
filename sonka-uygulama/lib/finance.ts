@@ -11,7 +11,7 @@ export const finTabs = (u: CurrentUser) => tabsFor("finance", (p) => can(u, ...p
 
 export const CASHBOX_TYPE: Record<string, string> = { CENTER: "Merkez", TECHNICIAN: "Personel", PARTNER: "Partner" };
 export const CASH_KIND: Record<string, string> = {
-  TAHSILAT: "Tahsilat", TESLIM_CIKIS: "Merkeze teslim", TESLIM_GIRIS: "Gelen teslim", TRANSFER: "Kasa transferi",
+  TAHSILAT: "Tahsilat", TESLIM_CIKIS: "Merkeze teslim", TESLIM_GIRIS: "Gelen teslim", TRANSFER: "Kasa transferi", DOVIZ: "Döviz alış / satış",
   HAKEDIS_ODEME: "Hakediş ödemesi", GIDER: "Gider ödemesi", GELIR: "Diğer gelir", ODESME: "Partner ödeşme", DUZELTME: "Düzeltme", IADE: "İade", PROJE: "Proje gideri", CARI_ODEME: "Cari ödeme",
   CEK_TAHSIL: "Çek / senet tahsili", CEK_ODEME: "Çek / senet ödemesi", PERSONEL_ODEME: "Personel ödemesi", PERSONEL_AVANS: "Personel avansı",
 };

@@ -384,6 +384,7 @@ model AccountMovement {
   cashMovementId String? @db.MediumText // elle tahsilat / ödemenin kasa hareketi
   pairId         String? // virman: iki carinin satırını bağlar (Wolvox TK_CariVirmanF)
   salesOrderId   String? @db.MediumText // [MÜŞTERİ 8c.5] sipariş avansı olarak alınan tahsilat
+  invoiceId      String? // [MÜŞTERİ 2026-12-28] tahsilat / ödemenin kapattığı fatura (Wolvox kapalı fatura)
   userId         String? @db.MediumText
   createdAt      DateTime  @default(now())
 
@@ -391,6 +392,7 @@ model AccountMovement {
   @@index([pairId])
   @@index([docNo])
   @@index([refType, refId])
+  @@index([invoiceId])
 }
 
 model CustomerAddress {

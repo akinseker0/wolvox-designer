@@ -4,11 +4,12 @@ import { CASH_KIND } from "@/lib/finance";
 import { CATEGORY_LABEL } from "@/lib/bank-labels";
 import { PAY_METHOD, Table, Empty } from "@/components/ui";
 import { Submit } from "@/components/client";
-import { reverseFis } from "@/app/actions/bank";
+import { reverseFis, reverseTransfer } from "@/app/actions/bank";
 
 type Mv = { id: string; createdAt: Date; kind: string; amount: unknown; method: string; note: string | null; refType: string | null; refId: string | null; user?: { name: string } | null; docNo?: string | null; category?: string | null };
 
 const refHref = (m: Mv) => (m.refType === "WorkOrder" && m.refId ? `/is-emirleri/${m.refId}` : m.refType === "Cheque" && m.refId ? `/finans/cek-senet/${m.refId}` : m.refType === "Cashbox" && m.refId ? `/finans/kasalar/${m.refId}` : m.refType === "BankLoan" && m.refId ? `/finans/krediler/${m.refId}` : null);
+const isTransfer = (m: Mv) => m.kind === "TRANSFER" || m.kind === "DOVIZ";
 const isFis = (m: Mv) => (m.kind === "BANKA_FIS" || m.kind === "KASA_FIS") && (m.refType === null || m.refType === "AccountMovement");
 
 /** Kasa / banka hareket tablosu: Tarih, Tür, Tutar, Ödeme, Açıklama */
@@ -45,6 +46,7 @@ export function MovementTable({ rows, sort, base, currency, reversed, back }: { 
             <td><div className="actions">
               {isFis(m) || m.kind === "TAHSILAT" || m.kind === "CARI_ODEME" ? <a className="btn sm" href={`/makbuz-pdf/${m.id}?kasa=1`} target="_blank" rel="noreferrer">Makbuz</a> : null}
               {back && isFis(m) && !isReversed(m, reversed) ? <form action={reverseFis}><input type="hidden" name="id" value={m.id} /><input type="hidden" name="back" value={back} /><Submit className="sm danger" confirm="Fiş geri alınsın mı? Ters hareket yazılır, cari satırı silinir.">Geri al</Submit></form> : null}
+              {back && isTransfer(m) && !isReversed(m, reversed) ? <form action={reverseTransfer}><input type="hidden" name="id" value={m.id} /><input type="hidden" name="back" value={back} /><Submit className="sm danger" confirm={m.kind === "DOVIZ" ? "Döviz işlemi geri alınsın mı? İki hesaba da ters hareket yazılır; iki para birimi de taşındığı tutarla geri döner." : "Aktarım geri alınsın mı? İki tarafa da ters hareket yazılır; iki bakiye de eski haline döner."}>Geri al</Submit></form> : null}
               {isReversed(m, reversed) ? <span className="small muted">Geri alındı</span> : null}
             </div></td>
           </tr>

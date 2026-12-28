@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { invoicePays } from "@/lib/invoicePay";
 import { requirePerm } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { PageHead, Card, Table, Empty, SubTabs, Stat } from "@/components/ui";
@@ -17,6 +18,7 @@ export default async function AlisListe({ searchParams }: { searchParams: Promis
   const term = (sp.q ?? "").trim();
   const where = purchaseListWhere(sp, parseDate);
   const rows = await db.invoice.findMany({ where, orderBy: [{ issuedAt: "desc" }, { createdAt: "desc" }], take: 500 });
+  const pays = await invoicePays(db, rows); // [MÜŞTERİ 2026-12-28] kalan tutar (fatura kapama)
   const sum = (t: string) => rows.filter((r) => r.status === "SENT" && r.docType === t).reduce((a, r) => a + totalsOf(r.totals).total * (r.currency === "TRY" ? 1 : n(r.fxRate)), 0);
   const keep = (k: string, v: string | null) => { const q = new URLSearchParams(Object.entries({ ...sp, [k]: v ?? "" }).filter(([, x]) => x) as [string, string][]); const s = q.toString(); return `/fatura/alis${s ? `?${s}` : ""}`; };
   const tabs: [string, string][] = [[keep("tur", null), "Tümü"], ...Object.entries(PURCHASE_TYPES).map(([k, v]) => [keep("tur", k), v] as [string, string])];
@@ -45,7 +47,7 @@ export default async function AlisListe({ searchParams }: { searchParams: Promis
           </form>
         </div>
         {!rows.length ? <Empty add={!tur && !durum && !term ? { href: "/fatura/alis/yeni", label: "İlk alış belgesini ekle" } : null}>Henüz alış belgesi yok. Tedarikçiden gelen faturalar ve masraf belgeleri burada listelenir.</Empty> : (
-          <Table head={["Tarih", "Belge no", "Tür", "Tedarikçi", "Fatura no", "Vade", "Tutar", "Durum"]}>
+          <Table head={["Tarih", "Belge no", "Tür", "Tedarikçi", "Fatura no", "Vade", "Tutar", "Kalan", "Durum"]}>
             {rows.map((r) => (
               <tr key={r.id}>
                 <td>{fmtDate(r.issuedAt ?? r.createdAt)}</td>
@@ -55,6 +57,7 @@ export default async function AlisListe({ searchParams }: { searchParams: Promis
                 <td>{r.supplierInvoiceNo ?? "—"}</td>
                 <td>{r.dueDate ? isoDate(r.dueDate).split("-").reverse().join(".") : "—"}</td>
                 <td className="r">{money(totalsOf(r.totals).total, r.currency)}</td>
+                <td className="r">{(() => { const x = pays.get(r.id); return !x ? <span className="muted">—</span> : x.rest > 0.009 ? tl(x.rest) : <span className="muted">Kapandı</span>; })()}</td>
                 <td><span className={`badge ${INVOICE_BADGE[r.status]}`}>{PURCHASE_STATUS[r.status] ?? r.status}</span></td>
               </tr>
             ))}

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { invoicePays } from "@/lib/invoicePay";
 import { notFound } from "next/navigation";
 import { can, requirePerm } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -25,6 +26,7 @@ export default async function AlisDetay({ params }: { params: Promise<{ id: stri
   const lines = asLines(inv.lines);
   const tot = invTotals(lines, discOf(inv));
   const fx = inv.currency !== "TRY";
+  const pay = (await invoicePays(db, [inv])).get(inv.id) ?? null; // [MÜŞTERİ 2026-12-28] fatura kapama
   const m = (v: number) => (fx ? v.toLocaleString("tr-TR", { style: "currency", currency: inv.currency, minimumFractionDigits: 2 }) : tl(v));
   const [wh, moves, cari, prj, cc, kf, nowRate] = await Promise.all([
     inv.warehouseId ? db.warehouse.findUnique({ where: { id: inv.warehouseId }, select: { name: true } }) : null,
@@ -74,6 +76,8 @@ export default async function AlisDetay({ params }: { params: Promise<{ id: stri
               {tot.withholding ? <tr><th colSpan={6} className="r">Tevkifat (vergi dairesine siz ödersiniz)</th><th className="r">−{m(tot.withholding)}</th></tr> : null}
               {tot.withholding ? <tr><th colSpan={6} className="r">Tedarikçiye ödenecek</th><th className="r">{m(tot.payable)}</th></tr> : null}
               {fx ? <tr><th colSpan={6} className="r">TL karşılığı</th><th className="r">{tl(tot.payable * n(inv.fxRate))}</th></tr> : null}
+              {pay ? <tr><th colSpan={6} className="r">Ödenen{pay.rest > 0.009 && inv.customerId && can(u, "cari.manage") ? <> · <Link href={`/musteriler/${inv.customerId}/cari?fatura=${inv.id}#tahsilat`}>Ödeme yap</Link></> : null}</th><th className="r">{tl(pay.paid)}</th></tr> : null}
+              {pay ? <tr><th colSpan={6} className="r">Kalan</th><th className="r">{pay.rest > 0.009 ? tl(pay.rest) : "Kapandı"}</th></tr> : null}
             </>}>
               {lines.map((l, i) => { const c = tot.rows[i]; const extra = [l.exemptionCode ? `istisna ${l.exemptionCode}` : "", l.withholdingCode ? `tevkifat ${l.withholdingCode} (${fracText(l.withholdingRate)}) ${m(c.withholding)}` : ""].filter(Boolean).join(" · "); return <tr key={i}><td>{l.productId ? <Link href={`/urunler?id=${l.productId}`}>{l.name}</Link> : l.name}{extra ? <div className="small muted">{extra}</div> : null}</td><td className="r">{l.quantity.toLocaleString("tr-TR")}{l.qty2 && l.unit2 ? <div className="small muted">{l.qty2.toLocaleString("tr-TR")} {l.unit2}</div> : null}</td><td className="r">{m(l.unitPrice)}</td><td className="r">{l.vatRate}</td><td className="r">{l.discountText ? <span title={`%${(Math.round(l.discountPct * 100) / 100).toLocaleString("tr-TR")}`}>{l.discountText}</span> : l.discountPct ? (Math.round(l.discountPct * 100) / 100).toLocaleString("tr-TR") : ""}</td><td className="r">{m(c.vat)}</td><td className="r">{m(c.gross)}</td></tr>; })}
             </Table>

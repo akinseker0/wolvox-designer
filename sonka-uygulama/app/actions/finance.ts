@@ -71,8 +71,10 @@ export async function transferCash(fd: FormData) {
       if (amount - bal > 0.009) throw new UserError(`${from.label} bakiyesi ${tl(bal)}; daha fazlası aktarılamaz`);
       const method: PaymentMethod = from.cashboxId && to.cashboxId ? "CASH" : "TRANSFER";
       const note = optStr(fd, "note") ?? `${from.label} → ${to.label}`;
-      await cashMove(tx, { cashboxId: from.cashboxId, bankAccountId: from.bankAccountId, amount: -amount, method: from.cashboxId ? "CASH" : method, kind: "TRANSFER", note, userId: me.id });
-      await cashMove(tx, { cashboxId: to.cashboxId, bankAccountId: to.bankAccountId, amount, method: to.cashboxId ? "CASH" : method, kind: "TRANSFER", note, userId: me.id });
+      // iki bacak birbirine bağlanır (refType CashMovement): geri alma ikisini birlikte bulur
+      const out = await cashMove(tx, { cashboxId: from.cashboxId, bankAccountId: from.bankAccountId, amount: -amount, method: from.cashboxId ? "CASH" : method, kind: "TRANSFER", note, userId: me.id });
+      const inn = await cashMove(tx, { cashboxId: to.cashboxId, bankAccountId: to.bankAccountId, amount, method: to.cashboxId ? "CASH" : method, kind: "TRANSFER", refType: "CashMovement", refId: out?.id, note, userId: me.id });
+      if (out && inn) await tx.cashMovement.update({ where: { id: out.id }, data: { refType: "CashMovement", refId: inn.id } });
     });
     await audit(me, "CREATE", "CashMovement", { label: `Kasa transferi ${tl(amount)}` });
   });

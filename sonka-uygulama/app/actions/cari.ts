@@ -1,6 +1,7 @@
 "use server";
 // Cari hesap elle hareketleri (Wolvox: Cari > Açılış fişi, Borç / Alacak dekontu, Tahsilat / Tediye).
 // Belgeden gelen satırlar (servis, satış, kiralama, proje) burada değil, belge kaydedilince lib/cari-core.ts'te yazılır.
+import { invoicePays, invPaySelect } from "@/lib/invoicePay";
 import type { PaymentMethod, Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
@@ -63,14 +64,22 @@ export async function addCariMovement(fd: FormData) {
     if (side !== "BORC" && side !== "ALACAK") throw new UserError("Borç mu alacak mı, seçin");
     const withCash = kind === "CARI_TAHSILAT" || kind === "CARI_ODEME";
     const invoiceId = optStr(fd, "invoiceId");
-    const inv = invoiceId ? await db.invoice.findFirst({ where: { id: invoiceId, customerId: c.id }, select: { id: true, invoiceNo: true, docNo: true } }) : null;
+    const inv = invoiceId ? await db.invoice.findFirst({ where: { id: invoiceId, customerId: c.id }, select: { invoiceNo: true, docNo: true, supplierInvoiceNo: true, ...invPaySelect } }) : null;
     if (invoiceId && !inv) throw new UserError("Fatura bu cariye ait değil");
+    // [MÜŞTERİ 2026-12-28] fatura kapama (Wolvox kapalı fatura): satış faturasına tahsilat, alış / masraf faturasına ödeme bağlanır
+    if (inv) {
+      if (kind !== "CARI_TAHSILAT" && kind !== "CARI_ODEME") throw new UserError("Faturaya yalnız tahsilat ya da ödeme bağlanır");
+      const pay = (await invoicePays(db, [inv])).get(inv.id);
+      if (!pay) throw new UserError("Bu faturaya ödeme bağlanmaz (kesilmemiş, iptal ya da iade faturası)");
+      if ((inv.direction === "GELEN") !== (kind === "CARI_ODEME")) throw new UserError(inv.direction === "GELEN" ? "Alış faturasına ödeme bağlanır, tahsilat değil" : "Satış faturasına tahsilat bağlanır, ödeme değil");
+      if (amount - pay.rest > 0.009) throw new UserError(`Faturanın kalanı ${tl(pay.rest)}; daha fazlası bu faturaya bağlanamaz. Fazlası için faturayı seçmeden ayrı kaydedin`);
+    }
     // [MÜŞTERİ 8c.8] Sipariş avansı: tahsilat siparişe bağlanır (Wolvox SIPARIS avans)
     const salesOrderId = optStr(fd, "salesOrderId");
     const so = salesOrderId ? await db.salesOrder.findFirst({ where: { id: salesOrderId, customerId: c.id, cancelledAt: null }, select: { id: true, docNo: true } }) : null;
     if (salesOrderId && !so) throw new UserError("Sipariş bu cariye ait değil ya da iptal edilmiş");
     if (so && kind !== "CARI_TAHSILAT") throw new UserError("Siparişe yalnız tahsilat (avans) bağlanır");
-    const note = [so ? `Sipariş ${so.docNo} avansı` : null, inv ? `Fatura ${inv.invoiceNo ?? inv.docNo ?? ""}`.trim() : null, optStr(fd, "note")].filter(Boolean).join(" · ") || null;
+    const note = [so ? `Sipariş ${so.docNo} avansı` : null, inv ? `Fatura ${inv.invoiceNo ?? inv.supplierInvoiceNo ?? inv.docNo ?? ""}`.trim() : null, optStr(fd, "note")].filter(Boolean).join(" · ") || null;
     if ((kind === "BORC_DEKONTU" || kind === "ALACAK_DEKONTU") && !note) throw new UserError("Dekont için açıklama yazın");
     await db.$transaction(async (tx) => {
       let cashMovementId: string | null = null;
@@ -100,7 +109,7 @@ export async function addCariMovement(fd: FormData) {
       const no = await cariDocNo(tx, docNo);
       const m = await tx.accountMovement.create({
         data: {
-          customerId: c.id, date, dueDate, debit: side === "BORC" ? amount : 0, credit: side === "ALACAK" ? amount : 0, kind, auto: false, docNo: no, note, cashMovementId, userId: me.id, salesOrderId: so?.id ?? null,
+          customerId: c.id, date, dueDate, debit: side === "BORC" ? amount : 0, credit: side === "ALACAK" ? amount : 0, kind, auto: false, docNo: no, note, cashMovementId, userId: me.id, salesOrderId: so?.id ?? null, invoiceId: inv?.id ?? null,
           ...(fx ? { currency: fx.currency, fxRate: fx.rate, fxDebit: side === "BORC" ? fx.amount : 0, fxCredit: side === "ALACAK" ? fx.amount : 0 } : {}),
         },
       });

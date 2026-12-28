@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { db } from "@/lib/db";
+import { invoicePays } from "@/lib/invoicePay";
 import { Card, Table, Empty, SubTabs } from "@/components/ui";
 import { tl, n } from "@/lib/format";
 import { INVOICE_STATUS, INVOICE_BADGE, INVOICE_TYPE, INVOICE_KIND, totalsOf } from "@/lib/invoice";
@@ -10,6 +12,7 @@ const OBJ: Record<string, string> = { ACIK: "İtiraz açık", KABUL: "İtiraz ka
 /** Giden e-Fatura / e-Arşiv listesi (kind boşsa ikisi birlikte): arama, durum, tip, tarih aralığı, Excel. */
 export async function InvoiceList({ path, kindSelect, ...p }: { path: string; kindSelect?: boolean } & InvListParams) {
   const rows = await invoiceListQuery(p);
+  const pays = await invoicePays(db, rows); // [MÜŞTERİ 2026-12-28] kalan tutar (fatura kapama)
   // kindSelect: e-Fatura ve e-Arşiv birlikte listelenir, tür süzgeci formda seçilir (adreste kind)
   const keep = { q: p.q, bas: p.bas, bit: p.bit, tip: p.tip, ...(kindSelect ? { kind: p.kind } : {}) };
   const tabs: [string, string][] = [[`${path}?${qs({ ...keep })}`, "Tümü"], [`${path}?${qs({ ...keep, durum: "SENT" })}`, "Kesilen"], [`${path}?${qs({ ...keep, durum: "ERROR" })}`, "Hatalı"], [`${path}?${qs({ ...keep, durum: "CANCELLED" })}`, "İptal"]];
@@ -32,7 +35,7 @@ export async function InvoiceList({ path, kindSelect, ...p }: { path: string; ki
       {!rows.length ? <Empty>Bu ölçütlerde fatura yok.</Empty> : (
         <>
           <p className="small muted">{rows.length} fatura · kesilenlerin TL toplamı (iadeler düşülmüş): <b>{tl(sumTl)}</b></p>
-          <Table head={["Tarih", "Fatura no", "Belge no", "Alıcı", "Tür", "Tutar", "Durum"]}>
+          <Table head={["Tarih", "Fatura no", "Belge no", "Alıcı", "Tür", "Tutar", "Kalan", "Durum"]}>
             {rows.map((r) => {
               const t = totalsOf(r.totals);
               return (
@@ -43,7 +46,8 @@ export async function InvoiceList({ path, kindSelect, ...p }: { path: string; ki
                   <td>{r.buyerName}</td>
                   <td>{INVOICE_TYPE[r.type]}{!p.kind && r.kind ? <span className="small muted"> · {INVOICE_KIND[r.kind]}</span> : null}</td>
                   <td className="r">{r.currency === "TRY" ? tl(t.total) : t.total.toLocaleString("tr-TR", { style: "currency", currency: r.currency })}</td>
-                  <td><span className={`badge ${INVOICE_BADGE[r.status]}`}>{INVOICE_STATUS[r.status]}</span>{r.status === "SENT" && r.einvStatus === "HATA" ? <span className="badge b-POSTPONED" style={{ marginLeft: 6 }}>Gönderilemedi</span> : r.status === "SENT" && r.einvStatus === "BEKLIYOR" ? <span className="badge b-CENTER" style={{ marginLeft: 6 }}>Gönderilmedi</span> : null}{r.objectionStatus ? <span className="badge b-POSTPONED" style={{ marginLeft: 6 }}>{OBJ[r.objectionStatus] ?? "İtiraz"}</span> : null}</td>
+                  <td className="r">{(() => { const x = pays.get(r.id); return !x ? <span className="muted">—</span> : x.rest > 0.009 ? tl(x.rest) : <span className="muted">Kapandı</span>; })()}</td>
+                  <td><span className={`badge ${INVOICE_BADGE[r.status]}`}>{INVOICE_STATUS[r.status]}</span>{r.status === "SENT" && r.einvStatus === "HATA" ? <span className="badge b-POSTPONED" style={{ marginLeft: 6 }}>Gönderilemedi</span> : r.status === "SENT" && r.einvStatus === "BEKLIYOR" ? <span className="badge b-CENTER" style={{ marginLeft: 6 }}>Gönderilmedi</span> : r.einvProvider === "HARICI" ? <span className="badge b-CENTER" style={{ marginLeft: 6 }}>Başka yerde kesildi</span> : null}{r.objectionStatus ? <span className="badge b-POSTPONED" style={{ marginLeft: 6 }}>{OBJ[r.objectionStatus] ?? "İtiraz"}</span> : null}</td>
                 </tr>
               );
             })}

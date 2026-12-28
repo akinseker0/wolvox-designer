@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { invoicePays, invPaySelect } from "@/lib/invoicePay";
 import { payBanks } from "@/lib/bank";
 import { notFound } from "next/navigation";
 import { requirePerm, can } from "@/lib/auth";
@@ -24,7 +25,7 @@ import {
 const DOC_HREF: Record<string, string> = { WorkOrder: "/is-emirleri/", Sale: "/satis/", RentalContract: "/kiralama/", Project: "/projeler/", Invoice: "/fatura/", Cheque: "/finans/cek-senet/" };
 
 /** Hesap ekstresi (Wolvox: Cari hesap ekstresi). Devreden bakiye + dönem hareketleri + yürüyen bakiye + açık / kapalı durumu. */
-export default async function CariEkstre({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ bas?: string; bit?: string; durum?: string }> }) {
+export default async function CariEkstre({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ bas?: string; bit?: string; durum?: string; fatura?: string }> }) {
   const u = await requirePerm("cari.view");
   const { id } = await params;
   const sp = await searchParams;
@@ -40,8 +41,12 @@ export default async function CariEkstre({ params, searchParams }: { params: Pro
     companyInfo(),
     statementToken(id),
     manage ? payBanks() : Promise.resolve([]),
-    manage ? db.invoice.findMany({ where: { customerId: id, cancelledAt: null, status: { not: "CANCELLED" } }, orderBy: { createdAt: "desc" }, take: 50, select: { id: true, invoiceNo: true, docNo: true, direction: true, createdAt: true, issuedAt: true } }) : Promise.resolve([]),
+    manage ? db.invoice.findMany({ where: { customerId: id, status: "SENT" }, orderBy: { createdAt: "desc" }, take: 1000, select: { invoiceNo: true, docNo: true, supplierInvoiceNo: true, createdAt: true, issuedAt: true, ...invPaySelect } }) : Promise.resolve([]),
   ]);
+  // [MÜŞTERİ 2026-12-28] fatura kapama: yalnız kalanı olan faturalar listelenir, kalanıyla
+  const invPay = await invoicePays(db, invs);
+  const openInvs = invs.filter((v) => (invPay.get(v.id)?.rest ?? 0) > 0.009).slice(0, 50);
+  const preInv = sp.fatura ? openInvs.find((v) => v.id === sp.fatura) : undefined;
   // POS ile alınan cari tahsilatlar: satırın yanında iade formu (iadeler aynı tahsilata bağlanır)
   const canRefund = can(u, "finance.receivables", "finance.allCash");
   const cariPays = canRefund ? await db.payment.findMany({ where: { customerId: id, workOrderId: null, saleId: null }, select: { id: true, amount: true, method: true, reversedAt: true, refundOfId: true, accountMovementId: true } }) : [];
@@ -106,22 +111,22 @@ export default async function CariEkstre({ params, searchParams }: { params: Pro
 
       {manage ? (
         <div className="grid g2">
-          <Card title="Tahsilat / ödeme">
+          <Card title="Tahsilat / ödeme" id="tahsilat">
             <form action={addCariMovement} className="form-grid" data-offline="cariTahsilat" data-offline-if="kind=CARI_TAHSILAT;currency=TRY|" data-offline-summary={c.name}>
               <input type="hidden" name="customerId" value={c.id} />
               <F label="İşlem">
-                <select name="kind" defaultValue={c.isSupplier && !c.isCustomer ? "CARI_ODEME" : "CARI_TAHSILAT"}>
+                <select name="kind" defaultValue={preInv ? (preInv.direction === "GELEN" ? "CARI_ODEME" : "CARI_TAHSILAT") : c.isSupplier && !c.isCustomer ? "CARI_ODEME" : "CARI_TAHSILAT"}>
                   <option value="CARI_TAHSILAT">Tahsilat (cariden para alındı)</option>
                   <option value="CARI_ODEME">Ödeme (cariye para verildi)</option>
                 </select>
               </F>
               <F label="Para birimi"><select name="currency" defaultValue={c.currency}>{curOpts}</select></F>
-              <F label="Tutar (₺)"><input name="amount" type="number" step="0.01" min="0" /></F>
+              <F label="Tutar (₺)"><input name="amount" type="number" step="0.01" min="0" defaultValue={preInv ? invPay.get(preInv.id)!.rest : undefined} /></F>
               <F label="Döviz tutarı"><input name="fxAmount" type="number" step="0.01" min="0" placeholder="Dövizliyse" /></F>
               <F label="Kur"><input name="fxRate" type="number" step="0.0001" min="0" placeholder={rate ? String(rate) : "Boşsa güncel kur"} /></F>
               <F label="Kasa / banka"><select name="source" required defaultValue={sources[0]?.id ?? ""}>{sources.map((x) => <option key={x.id} value={x.id}>{x.label} ({tl(x.balance)})</option>)}{poses.length ? <optgroup label="Kredi kartı (yalnız tahsilat)">{poses.map((p) => <option key={p.id} value={`kart:${p.id}`}>{p.name} · kart</option>)}</optgroup> : null}</select></F>
               <F label="Taksit (kartla)"><select name="installments" defaultValue="1">{INSTALLMENTS.map((k) => <option key={k} value={k}>{k === 1 ? "Peşin" : `${k} taksit`}</option>)}</select></F>
-              {invs.length ? <F label="İlgili fatura"><select name="invoiceId" defaultValue=""><option value="">—</option>{invs.map((v) => <option key={v.id} value={v.id}>{v.invoiceNo ?? v.docNo ?? "Taslak"} · {d(v.issuedAt ?? v.createdAt)}{v.direction === "GELEN" ? " · gelen" : ""}</option>)}</select></F> : null}
+              {openInvs.length ? <F label="Kapatılan fatura"><select name="invoiceId" defaultValue={preInv?.id ?? ""}><option value="">—</option>{openInvs.map((v) => <option key={v.id} value={v.id}>{v.invoiceNo ?? v.supplierInvoiceNo ?? v.docNo ?? ""} · {d(v.issuedAt ?? v.createdAt)}{v.direction === "GELEN" ? " · alış" : ""} · kalan {tl(invPay.get(v.id)!.rest)}</option>)}</select></F> : null}
               <F label="Tarih"><input name="date" type="date" defaultValue={today} /></F>
               <F label="Belge no"><input name="docNo" placeholder="Boş bırakılırsa sayaçtan verilir" /></F>
               <F label="Açıklama" wide><input name="note" /></F>

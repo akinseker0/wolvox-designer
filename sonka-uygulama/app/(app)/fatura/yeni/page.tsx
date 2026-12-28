@@ -42,7 +42,8 @@ export default async function YeniFatura({ searchParams }: { searchParams: Promi
   if (draftId) {
     const d = await db.invoice.findUnique({ where: { id: draftId } });
     if (d && d.status === "DRAFT") init = { id: d.id, customerId: d.customerId, buyerName: d.buyerName ?? "", buyerTaxNo: d.buyerTaxNo ?? "", buyerTaxOffice: d.buyerTaxOffice ?? "", buyerAddress: d.buyerAddress ?? "", type: d.type, warehouseId: d.warehouseId, workOrderIds: jl(d.workOrderIds), lines: asLines(d.lines), refInvoiceId: d.refInvoiceId, refInvoiceNo: d.refInvoiceNo, refInvoiceDate: d.refInvoiceDate ? isoDate(d.refInvoiceDate) : null, dueDate: d.dueDate ? isoDate(d.dueDate) : null, installmentCount: d.installmentCount, installmentMonths: d.installmentMonths, note: d.note,
-      currency: d.currency, fxRate: d.fxRate ? n(d.fxRate) : null, discountPct: d.discountPct ? n(d.discountPct) : null, discountAmount: d.discountAmount ? n(d.discountAmount) : null, projectId: d.projectId, costCenterId: d.costCenterId, counterId: d.counterId, exportInfo: (d.exportInfo as ExportInit | null) ?? null, saleInfo: asSaleInfo(d.saleInfo) };
+      currency: d.currency, fxRate: d.fxRate ? n(d.fxRate) : null, discountPct: d.discountPct ? n(d.discountPct) : null, discountAmount: d.discountAmount ? n(d.discountAmount) : null, projectId: d.projectId, costCenterId: d.costCenterId, counterId: d.counterId, exportInfo: (d.exportInfo as ExportInit | null) ?? null, saleInfo: asSaleInfo(d.saleInfo),
+      external: d.einvProvider === "HARICI" ? { no: d.invoiceNo ?? "", date: d.issuedAt ? isoDate(d.issuedAt) : "" } : null };
     else error = "Taslak bulunamadı ya da kesilmiş.";
   } else if (one("iade")) {
     const o = await db.invoice.findUnique({ where: { id: one("iade") } });
@@ -110,7 +111,7 @@ export default async function YeniFatura({ searchParams }: { searchParams: Promi
         </Card>
       ) : null}
       {init || one("elle") ? (
-        <><InvoiceForm action={saveInvoiceDraft} init={init ?? { buyerName: "", buyerTaxNo: "", buyerTaxOffice: "", buyerAddress: "", type: "SATIS", workOrderIds: [], lines: [] }} products={prods} warehouses={warehouses} refs={refs} issue={issueNote} />
+        <><InvoiceForm action={saveInvoiceDraft} init={init ?? { buyerName: "", buyerTaxNo: "", buyerTaxOffice: "", buyerAddress: "", type: "SATIS", workOrderIds: [], lines: [] }} products={prods} warehouses={warehouses} refs={refs} issue={issueNote} canIssue={can(me, "invoice.issue")} />
         <TaxOfficeList /></>
       ) : null}
     </>

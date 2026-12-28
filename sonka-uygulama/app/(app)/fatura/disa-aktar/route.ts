@@ -16,6 +16,6 @@ export async function GET(req: Request) {
     ["Tarih", "Fatura no", "Belge no", "Alıcı", "Vergi / TC no", "Tür", "Tip", "Durum", "Para birimi", "Kur", "Ara toplam", "İskonto", "KDV", "Toplam", "Tevkifat", "Ödenecek", "TL karşılığı"],
     rows.map((r) => {
       const t = totalsOf(r.totals), rate = r.currency === "TRY" ? 1 : n(r.fxRate);
-      return [dt(r.issuedAt ?? r.createdAt), r.invoiceNo ?? "", r.docNo ?? "", r.buyerName ?? "", r.buyerTaxNo ?? "", r.kind ? INVOICE_KIND[r.kind] : "", INVOICE_TYPE[r.type], INVOICE_STATUS[r.status], r.currency, rate, t.subtotal, t.discount, t.vat, t.total, t.withholding, t.payable, Math.round(t.payable * rate * 100) / 100];
+      return [dt(r.issuedAt ?? r.createdAt), r.invoiceNo ?? "", r.docNo ?? "", r.buyerName ?? "", r.buyerTaxNo ?? "", r.kind ? INVOICE_KIND[r.kind] : "", INVOICE_TYPE[r.type], INVOICE_STATUS[r.status] + (r.einvProvider === "HARICI" ? " (başka yerde kesildi)" : ""), r.currency, rate, t.subtotal, t.discount, t.vat, t.total, t.withholding, t.payable, Math.round(t.payable * rate * 100) / 100];
     }), { noTotal: true }); // durum, para birimi ve iade karışık: otomatik toplam yanıltır
 }

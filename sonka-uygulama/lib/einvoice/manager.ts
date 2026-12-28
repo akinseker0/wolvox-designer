@@ -21,7 +21,10 @@ import { jl } from "@/lib/jsonList";
 export type EinvMode = "KAPALI" | "PASIF" | "AKTIF";
 export const EINV_KEY = "EFATURA";
 export const EINV_STATUS: Record<string, string> = { BEKLIYOR: "Gönderilmedi", GONDERILDI: "Entegratöre gönderildi", HATA: "Gönderilemedi" };
-export const PROVIDER_LABEL: Record<string, string> = { BIRFATURA: "BirFatura", EDM: "EDM", SIMULASYON: "Deneme (Sonka içinde)" };
+export const PROVIDER_LABEL: Record<string, string> = { BIRFATURA: "BirFatura", EDM: "EDM", SIMULASYON: "Deneme (Sonka içinde)", HARICI: "Başka yerde kesildi" };
+/** [MÜŞTERİ 2026-12-28] HARICI: Wolvox ya da GİB portalında kesilmiş satış faturası, Sonka'da yalnız kaydedildi (cari, stok).
+ *  Entegratöre gitmez; SIMULASYON gibi gönderim, durum sorgusu ve resmi PDF / XML adımlarının dışındadır. */
+export const viaIntegrator = (p: string | null | undefined): p is ProviderKey => p === "BIRFATURA" || p === "EDM";
 /** Türkçe ekler: "BirFatura'ya / EDM'ye", "BirFatura'dan / EDM'den" */
 export const PROVIDER_TO: Record<string, string> = { BIRFATURA: "BirFatura'ya", EDM: "EDM'ye" };
 export const PROVIDER_FROM: Record<string, string> = { BIRFATURA: "BirFatura'dan", EDM: "EDM'den" };
@@ -170,7 +173,7 @@ export async function outFor(inv: Invoice, st: EinvState, supplier?: Party): Pro
 export async function deliver(invoiceId: string, opts: { retry?: boolean } = {}): Promise<{ ok: boolean; message: string; invoiceNo: string | null }> {
   const inv = await db.invoice.findUnique({ where: { id: invoiceId } });
   if (!inv || inv.status !== "SENT" || !inv.uuid) return { ok: false, message: "Fatura gönderilecek durumda değil", invoiceNo: null };
-  if (!inv.einvProvider || inv.einvProvider === "SIMULASYON") return { ok: false, message: "Bu fatura deneme kesimiyle kesildi; entegratöre gönderilmez", invoiceNo: inv.invoiceNo };
+  if (!viaIntegrator(inv.einvProvider)) return { ok: false, message: inv.einvProvider === "HARICI" ? "Bu fatura başka yerde kesildi; entegratöre gönderilmez" : "Bu fatura deneme kesimiyle kesildi; entegratöre gönderilmez", invoiceNo: inv.invoiceNo };
   const st = await einvState();
   try {
     const p = await einvProvider({ provider: inv.einvProvider as ProviderKey, testMode: inv.environment !== "LIVE" });
@@ -210,7 +213,7 @@ async function sent(inv: Invoice, invoiceNo: string | null, gibStatus: string | 
 export const EINV_ARCHIVE = ".einv-arsiv";
 export async function archiveEinv(invoiceId: string): Promise<boolean> {
   const inv = await db.invoice.findUnique({ where: { id: invoiceId }, select: { id: true, uuid: true, kind: true, einvProvider: true, environment: true, direction: true, xmlUrl: true } });
-  if (!inv?.uuid || !inv.einvProvider || inv.einvProvider === "SIMULASYON" || inv.xmlUrl) return !!inv?.xmlUrl;
+  if (!inv?.uuid || !viaIntegrator(inv.einvProvider) || inv.xmlUrl) return !!inv?.xmlUrl;
   try {
     const { mkdir, writeFile } = await import("node:fs/promises");
     const path = await import("node:path");

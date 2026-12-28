@@ -6,7 +6,7 @@ import { db } from "./db";
 import { authKey } from "./session";
 import { d, n, tl } from "./format";
 import { CARI_KIND, cariText } from "./cari-core";
-import { fifo, effectiveDue } from "./cari-aging";
+import { fifo, effectiveDue, invoiceTargets } from "./cari-aging";
 import { renderPdf, money, type PdfSpec } from "./pdf";
 import { companyBlock } from "./pdfDocs";
 
@@ -22,7 +22,7 @@ export async function cariStatement(customerId: string, opts: { from?: Date | nu
   if (!c || c.deletedAt) return null;
   const now = new Date();
   const all = await db.accountMovement.findMany({ where: { customerId }, orderBy: [{ date: "asc" }, { createdAt: "asc" }] });
-  const open = fifo(all);
+  const open = fifo(all, await invoiceTargets(db, all));
   const from = opts.from ?? null;
   const to = opts.to ? new Date(+opts.to + 86400_000 - 1) : null;
   let opening = 0;

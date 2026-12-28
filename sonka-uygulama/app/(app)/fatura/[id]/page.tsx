@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { invoicePays } from "@/lib/invoicePay";
 import { asSaleInfo, internetRows } from "@/lib/saleInfo";
 import { notFound, redirect } from "next/navigation";
 import { requirePerm, can } from "@/lib/auth";
@@ -14,7 +15,7 @@ import { fmtDate } from "@/lib/rental";
 import { issueInvoice, cancelInvoice, deleteInvoiceDraft, makeKurFarki, saveObjection } from "@/app/actions/invoices";
 import { rateOf } from "@/lib/fx";
 import { resendInvoice, refreshInvoiceStatus } from "@/app/actions/efatura";
-import { EINV_STATUS, PROVIDER_LABEL, PROVIDER_TO } from "@/lib/einvoice/manager";
+import { EINV_STATUS, PROVIDER_LABEL, PROVIDER_TO, viaIntegrator } from "@/lib/einvoice/manager";
 import { DocWhatsApp } from "@/components/doc-whatsapp";
 import { docShareToken, SEND_STATUS } from "@/lib/docSend";
 import { appBaseUrl } from "@/lib/pay/core";
@@ -56,8 +57,13 @@ export default async function FaturaDetay({ params }: { params: Promise<{ id: st
     editEarn ? db.user.findMany({ where: { isActive: true }, select: { id: true, name: true }, orderBy: { name: "asc" } }) : [],
   ]);
   const kind = draft ? (gib?.isTaxpayer ? "EFATURA" : "EARSIV") : inv.kind;
-  const sentOut = inv.direction === "GIDEN" && !!inv.einvProvider && inv.einvProvider !== "SIMULASYON";
+  const sentOut = inv.direction === "GIDEN" && viaIntegrator(inv.einvProvider);
+  // [MÜŞTERİ 2026-12-28] Wolvox / GİB portalında kesilmiş, Sonka'da yalnız kaydedilen fatura
+  const harici = inv.einvProvider === "HARICI";
+  const day = (v: Date) => v.toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" });
   const issue = can(me, "invoice.issue");
+  // [MÜŞTERİ 2026-12-28] fatura kapama: ödenen ve kalan (TL)
+  const pay = (await invoicePays(db, [inv])).get(inv.id) ?? null;
   // [MÜŞTERİ 10b.18] Kesilmiş faturayı WhatsApp'la paylaş (süreli, salt-okunur PDF bağlantısı; resmi e-Fatura belgesi entegratörden gider)
   const shareable = inv.status === "SENT" && !!inv.invoiceNo && inv.direction === "GIDEN";
   const [shareLink, shareLogs, company] = shareable ? await Promise.all([
@@ -95,7 +101,7 @@ export default async function FaturaDetay({ params }: { params: Promise<{ id: st
               {inv.note ? <div style={{ gridColumn: "1 / -1" }}>Açıklama: <b>{inv.note}</b></div> : null}
               {inv.type === "IADE" ? <div style={{ gridColumn: "1 / -1" }}>İade edilen fatura: <b>{inv.refInvoiceId ? <Link href={`/fatura/${inv.refInvoiceId}`}>{inv.refInvoiceNo ?? "fatura"}</Link> : inv.refInvoiceNo ?? "—"}</b>{inv.refInvoiceDate ? ` · ${inv.refInvoiceDate.toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" })}` : ""}</div> : null}
               {returns.length ? <div style={{ gridColumn: "1 / -1" }}>İade faturaları: {returns.map((r) => <Link key={r.id} href={`/fatura/${r.id}`} style={{ marginRight: 8 }}>{r.invoiceNo ?? "taslak"} ({m(totalsOf(r.totals).total)})</Link>)}</div> : null}
-              {inv.issuedAt ? <div>Kesim: <b>{inv.issuedAt.toLocaleString("tr-TR", { timeZone: "Europe/Istanbul" })}</b></div> : null}
+              {inv.issuedAt && !draft ? <div>{harici ? <>Fatura tarihi: <b>{day(inv.issuedAt)}</b></> : <>Kesim: <b>{inv.issuedAt.toLocaleString("tr-TR", { timeZone: "Europe/Istanbul" })}</b></>}</div> : null}
               {inv.uuid ? <div>ETTN: <b className="small">{inv.uuid}</b></div> : null}
               {wos.length || sales.length ? <div style={{ gridColumn: "1 / -1" }}>Bağlı kayıt: {wos.map((w) => <Link key={w.id} href={`/is-emirleri/${w.id}`} style={{ marginRight: 8 }}>Servis #{w.orderNo}</Link>)}{sales.map((s) => <Link key={s.id} href={`/satis/${s.id}`} style={{ marginRight: 8 }}>Satış #{s.saleNo}</Link>)}</div> : null}
             </div>
@@ -109,6 +115,8 @@ export default async function FaturaDetay({ params }: { params: Promise<{ id: st
               {t.withholding ? <tr><th colSpan={6} className="r">Tevkifat (alıcı öder)</th><th className="r">−{m(t.withholding)}</th></tr> : null}
               {t.withholding ? <tr><th colSpan={6} className="r">Ödenecek</th><th className="r">{m(t.payable)}</th></tr> : null}
               {fx ? <tr><th colSpan={6} className="r">TL karşılığı</th><th className="r">{tl(t.payable * n(inv.fxRate))}</th></tr> : null}
+              {pay ? <tr><th colSpan={6} className="r">Ödenen{pay.rest > 0.009 && inv.customerId && can(me, "cari.manage") ? <> · <Link href={`/musteriler/${inv.customerId}/cari?fatura=${inv.id}#tahsilat`}>Tahsilat al</Link></> : null}</th><th className="r">{tl(pay.paid)}</th></tr> : null}
+              {pay ? <tr><th colSpan={6} className="r">Kalan</th><th className="r">{pay.rest > 0.009 ? tl(pay.rest) : "Kapandı"}</th></tr> : null}
             </>}>
               {lines.map((l, i) => { const c = t.rows[i]; const extra = [l.exemptionCode ? `istisna ${l.exemptionCode}` : "", l.withholdingCode ? `tevkifat ${l.withholdingCode} (${fracText(l.withholdingRate)}) ${m(c.withholding)}` : "", l.gtip ? `GTİP ${l.gtip}` : "", l.serials ? `Seri / lot: ${l.serials.replace(/\s*[\n,;]+\s*/g, ", ")}` : ""].filter(Boolean).join(" · "); return <tr key={i}><td>{l.name}{extra ? <div className="small muted">{extra}</div> : null}</td><td className="r">{l.quantity.toLocaleString("tr-TR")}{l.qty2 && l.unit2 ? <div className="small muted">{l.qty2.toLocaleString("tr-TR")} {l.unit2}</div> : null}</td><td className="r">{m(l.unitPrice)}</td><td className="r">{l.vatRate}</td><td className="r">{l.discountText ? <span title={`%${(Math.round(l.discountPct * 100) / 100).toLocaleString("tr-TR")}`}>{l.discountText}</span> : l.discountPct ? (Math.round(l.discountPct * 100) / 100).toLocaleString("tr-TR") : ""}</td><td className="r">{m(c.vat)}</td><td className="r">{m(c.gross)}</td></tr>; })}
             </Table>
@@ -116,8 +124,15 @@ export default async function FaturaDetay({ params }: { params: Promise<{ id: st
         </div>
         <div>
           {draft && issue ? (
-            <Card title="Faturayı kes">
-              {!tc.active ? <div className="flash err">e-Fatura / e-Arşiv kapalı; fatura kesilemez. <a href="/ayarlar/entegrasyonlar/e-fatura">Ayarlar → e-Fatura / e-Arşiv</a></div> : (
+            <Card title={harici ? "Faturayı kaydet" : "Faturayı kes"}>
+              {harici ? (
+                <form action={issueInvoice} className="form-grid">
+                  <input type="hidden" name="id" value={inv.id} />
+                  <p className="small wide">Başka yerde kesildi: <b>{inv.invoiceNo}</b>{inv.issuedAt ? <> · <b>{day(inv.issuedAt)}</b></> : null}. Entegratöre gönderilmez; kaydedilince cari ve stoğa bu tarihle işlenir. Numarayı ya da tarihi değiştirmek için Düzenle.</p>
+                  <label className="f wide"><span><input type="checkbox" name="ack" required /> Alıcı bilgilerini ve tutarları kontrol ettim</span></label>
+                  <div className="wide"><Submit className="primary">Faturayı kaydet</Submit></div>
+                </form>
+              ) : !tc.active ? <div className="flash err">e-Fatura / e-Arşiv kapalı; fatura kesilemez. <a href="/ayarlar/entegrasyonlar/e-fatura">Ayarlar → e-Fatura / e-Arşiv</a></div> : (
                 <form action={issueInvoice} className="form-grid">
                   <input type="hidden" name="id" value={inv.id} />
                   {tc.mode === "AKTIF" ? (
@@ -138,10 +153,16 @@ export default async function FaturaDetay({ params }: { params: Promise<{ id: st
             </Card>
           ) : null}
           {inv.status === "SENT" && issue ? (
-            <Card title={inv.kind === "EARSIV" ? "e-Arşiv iptal" : "İptal"}>
+            <Card title={inv.kind === "EARSIV" && !harici ? "e-Arşiv iptal" : "İptal"}>
               <form action={cancelInvoice} className="form-grid">
                 <input type="hidden" name="id" value={inv.id} />
-                {inv.kind === "EARSIV" ? (
+                {harici ? (
+                  <>
+                    <p className="small wide">Bu fatura başka yerde kesildi: orada (Wolvox, GİB portalı) iptal edin, sonra burada kaydı iptal edin. Cari ve stok geri alınır.</p>
+                    <label className="f wide"><span><input type="checkbox" name="ack" required /> Bu faturanın kaydını iptal etmek istiyorum</span></label>
+                    <div className="wide"><Submit className="danger" confirm="Fatura kaydı iptal edilsin mi?">Kaydı iptal et</Submit></div>
+                  </>
+                ) : inv.kind === "EARSIV" ? (
                   <>
                     {sentOut && inv.einvStatus === "GONDERILDI" && inv.environment === "LIVE" ? (
                       <>
@@ -186,7 +207,8 @@ export default async function FaturaDetay({ params }: { params: Promise<{ id: st
               </div>
               {inv.einvStatus !== "GONDERILDI" ? <p className="small muted" style={{ marginTop: 6 }}>Yeniden gönderim aynı ETTN ile yapılır; önce entegratöre sorulur, fatura ulaşmışsa ikinci kez gönderilmez.</p> : null}
             </Card>
-          ) : !draft && inv.status !== "CANCELLED" && inv.einvProvider === "SIMULASYON" ? <Stub>Bu fatura deneme kesimiyle kesildi; entegratöre gönderilmedi, resmi değildir.</Stub> : null}
+          ) : !draft && inv.status !== "CANCELLED" && inv.einvProvider === "SIMULASYON" ? <Stub>Bu fatura deneme kesimiyle kesildi; entegratöre gönderilmedi, resmi değildir.</Stub>
+            : !draft && harici ? <Stub>Başka yerde kesildi (Wolvox, GİB portalı). Sonka&apos;da yalnız kaydedildi; entegratöre gönderilmedi, resmi belge kesildiği yerdedir.</Stub> : null}
           {fx && inv.status === "SENT" && can(me, "invoice.draft", "invoice.issue") ? (
             <Card title="Kur farkı">
               {kf ? <p className="small">Kur farkı faturası açıldı: <Link href={kf.docType ? `/fatura/alis/${kf.id}` : `/fatura/${kf.id}`}>{kf.invoiceNo ?? kf.docNo ?? "taslak"}</Link></p> : (
