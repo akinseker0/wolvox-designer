@@ -88,6 +88,23 @@ export async function saveEmployee(fd: FormData) {
   return done("Kaydedildi", `/personel/${saved}`);
 }
 
+/** [MÜŞTERİ 2026-12-28] "izinlerde 14 gün vermiş ben değiştiremiyorum": İzinler sayfasında yıllık izin hakkı yerinde değişir.
+ *  Yalnız yıllık hak yazılır; devreden izin olduğu gibi kalır. Sınır personel kartındakiyle aynı (0-60 gün). */
+export async function saveLeaveRight(fd: FormData) {
+  const me = await requirePerm("hr.manage");
+  return attempt(async () => {
+    const e = await db.employee.findUnique({ where: { id: str(fd, "id") } });
+    if (!e) throw new UserError("Personel bulunamadı");
+    const leave = num(fd, "annualLeaveDays");
+    if (!(leave >= 0 && leave <= 60) || Math.round(leave * 2) !== leave * 2) throw new UserError("Yıllık izin hakkı 0 ile 60 gün arasında olmalı (yarım gün olabilir)");
+    const old = n(e.annualLeaveDays as never);
+    if (old === leave) return done("Değişiklik yok");
+    await db.employee.update({ where: { id: e.id }, data: { annualLeaveDays: leave } });
+    await audit(me, "UPDATE", "Employee", { entityId: e.id, label: `${fullName(e)} · yıllık izin hakkı`, changes: [{ field: "annualLeaveDays", label: "Yıllık izin hakkı", before: `${old} gün`, after: `${leave} gün` }] });
+    return done(`${fullName(e)}: yıllık izin hakkı ${leave} gün`);
+  });
+}
+
 /** Personel fotoğrafı: yükle ya da kaldır (remove=1). Görme: personel görme yetkisi; değiştirme: hr.manage. */
 export async function setEmployeePhoto(fd: FormData) {
   const me = await requirePerm("hr.manage");
