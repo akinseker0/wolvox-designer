@@ -2,7 +2,7 @@ import Link from "next/link";
 import { db } from "@/lib/db";
 import { invoicePays } from "@/lib/invoicePay";
 import { Card, Table, Empty, SubTabs } from "@/components/ui";
-import { tl, n } from "@/lib/format";
+import { tl, n, money } from "@/lib/format";
 import { INVOICE_STATUS, INVOICE_BADGE, INVOICE_TYPE, INVOICE_KIND, totalsOf } from "@/lib/invoice";
 import { invoiceListQuery, qs, type InvListParams } from "@/lib/invoiceList";
 import { fmtDate } from "@/lib/rental";
@@ -46,7 +46,7 @@ export async function InvoiceList({ path, kindSelect, ...p }: { path: string; ki
                   <td>{r.buyerName}</td>
                   <td>{INVOICE_TYPE[r.type]}{!p.kind && r.kind ? <span className="small muted"> · {INVOICE_KIND[r.kind]}</span> : null}</td>
                   <td className="r">{r.currency === "TRY" ? tl(t.total) : t.total.toLocaleString("tr-TR", { style: "currency", currency: r.currency })}</td>
-                  <td className="r">{(() => { const x = pays.get(r.id); return !x ? <span className="muted">—</span> : x.rest > 0.009 ? tl(x.rest) : <span className="muted">Kapandı</span>; })()}</td>
+                  <td className="r">{(() => { const x = pays.get(r.id); return !x ? <span className="muted">—</span> : x.rest > 0.009 ? money(x.rest, x.currency) : <span className="muted">Kapandı</span>; })()}</td>
                   <td><span className={`badge ${INVOICE_BADGE[r.status]}`}>{INVOICE_STATUS[r.status]}</span>{r.status === "SENT" && r.einvStatus === "HATA" ? <span className="badge b-POSTPONED" style={{ marginLeft: 6 }}>Gönderilemedi</span> : r.status === "SENT" && r.einvStatus === "BEKLIYOR" ? <span className="badge b-CENTER" style={{ marginLeft: 6 }}>Gönderilmedi</span> : r.einvProvider === "HARICI" ? <span className="badge b-CENTER" style={{ marginLeft: 6 }}>Başka yerde kesildi</span> : null}{r.objectionStatus ? <span className="badge b-POSTPONED" style={{ marginLeft: 6 }}>{OBJ[r.objectionStatus] ?? "İtiraz"}</span> : null}</td>
                 </tr>
               );

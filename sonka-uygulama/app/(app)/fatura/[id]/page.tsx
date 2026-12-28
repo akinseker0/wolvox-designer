@@ -115,8 +115,8 @@ export default async function FaturaDetay({ params }: { params: Promise<{ id: st
               {t.withholding ? <tr><th colSpan={6} className="r">Tevkifat (alıcı öder)</th><th className="r">−{m(t.withholding)}</th></tr> : null}
               {t.withholding ? <tr><th colSpan={6} className="r">Ödenecek</th><th className="r">{m(t.payable)}</th></tr> : null}
               {fx ? <tr><th colSpan={6} className="r">TL karşılığı</th><th className="r">{tl(t.payable * n(inv.fxRate))}</th></tr> : null}
-              {pay ? <tr><th colSpan={6} className="r">Ödenen{pay.rest > 0.009 && inv.customerId && can(me, "cari.manage") ? <> · <Link href={`/musteriler/${inv.customerId}/cari?fatura=${inv.id}#tahsilat`}>Tahsilat al</Link></> : null}</th><th className="r">{tl(pay.paid)}</th></tr> : null}
-              {pay ? <tr><th colSpan={6} className="r">Kalan</th><th className="r">{pay.rest > 0.009 ? tl(pay.rest) : "Kapandı"}</th></tr> : null}
+              {pay ? <tr><th colSpan={6} className="r">Ödenen{pay.rest > 0.009 && inv.customerId && can(me, "cari.manage") ? <> · <Link href={`/musteriler/${inv.customerId}/cari?fatura=${inv.id}#tahsilat`}>Tahsilat al</Link></> : null}</th><th className="r">{m(pay.paid)}</th></tr> : null}
+              {pay ? <tr><th colSpan={6} className="r">Kalan</th><th className="r">{pay.rest > 0.009 ? m(pay.rest) : "Kapandı"}</th></tr> : null}
             </>}>
               {lines.map((l, i) => { const c = t.rows[i]; const extra = [l.exemptionCode ? `istisna ${l.exemptionCode}` : "", l.withholdingCode ? `tevkifat ${l.withholdingCode} (${fracText(l.withholdingRate)}) ${m(c.withholding)}` : "", l.gtip ? `GTİP ${l.gtip}` : "", l.serials ? `Seri / lot: ${l.serials.replace(/\s*[\n,;]+\s*/g, ", ")}` : ""].filter(Boolean).join(" · "); return <tr key={i}><td>{l.name}{extra ? <div className="small muted">{extra}</div> : null}</td><td className="r">{l.quantity.toLocaleString("tr-TR")}{l.qty2 && l.unit2 ? <div className="small muted">{l.qty2.toLocaleString("tr-TR")} {l.unit2}</div> : null}</td><td className="r">{m(l.unitPrice)}</td><td className="r">{l.vatRate}</td><td className="r">{l.discountText ? <span title={`%${(Math.round(l.discountPct * 100) / 100).toLocaleString("tr-TR")}`}>{l.discountText}</span> : l.discountPct ? (Math.round(l.discountPct * 100) / 100).toLocaleString("tr-TR") : ""}</td><td className="r">{m(c.vat)}</td><td className="r">{m(c.gross)}</td></tr>; })}
             </Table>
@@ -155,6 +155,7 @@ export default async function FaturaDetay({ params }: { params: Promise<{ id: st
           {inv.status === "SENT" && issue ? (
             <Card title={inv.kind === "EARSIV" && !harici ? "e-Arşiv iptal" : "İptal"}>
               <form action={cancelInvoice} className="form-grid">
+                {pay && pay.linked > 0.009 ? <div className="warnbox wide">Bu faturaya bağlı {m(pay.linked)} {"tahsilat"} var. Fatura iptal edilince bu para carinin hesabında kalır.</div> : null}
                 <input type="hidden" name="id" value={inv.id} />
                 {harici ? (
                   <>
