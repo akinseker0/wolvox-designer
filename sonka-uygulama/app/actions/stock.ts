@@ -202,6 +202,8 @@ export async function bulkStock(fd: FormData) {
       await assertQtys(tx, rows.map((r) => ({ productId: r.productId, quantity: Number(r.quantity) })));
       for (const r of rows) {
         const p = await product(tx, r.productId!);
+        // [DENETİM 2026-12-28] seri / lot izlenen ürün numarasız girerse sonra çıkamaz, düzeltilemez
+        if (p.trackMode) throw new UserError(`${p.name} seri / lot ile izleniyor; numarasıyla stok giriş / çıkış fişinden girin`);
         const q = Number(r.quantity);
         if (op === "IN") await applyStock(tx, { productId: p.id, warehouseId: w.id, quantity: q, kind: "IN", note: note ?? "Toplu stok girişi", userId: me.id, manual: true, ...own });
         else if (op === "OUT") await applyStock(tx, { productId: p.id, warehouseId: w.id, quantity: -q, kind: "OUT", note: note ?? "Toplu stok çıkışı", userId: me.id, manual: true, ...own });
@@ -252,7 +254,7 @@ export async function importStock(fd: FormData) {
     const unitOf = async (u?: string) => { const t = (u ?? "").trim().toLocaleLowerCase("tr"); return (t && units.find((x) => x.name.toLocaleLowerCase("tr") === t || x.code?.toLowerCase() === t)?.id) || (await adet()); };
     const VATS = [0, 1, 10, 20];
     const vatOk = (v?: number | null) => { if (v == null) return null; const n = Math.round(v > 0 && v < 1 ? v * 100 : v); return VATS.includes(n) ? n : null; }; // 0,2 → %20
-    const costOk = (v?: number | null) => (v != null && Number.isFinite(v) && v >= 0 ? Math.round(v * 10000) / 10000 : null);
+    const costOk = (v?: number | null) => (v != null && Number.isFinite(v) && v > 0 ? Math.round(v * 10000) / 10000 : null);
     for (const r of rows) {
       const key = r.key!.trim();
       const name = r.name?.trim();
@@ -263,6 +265,7 @@ export async function importStock(fd: FormData) {
         created++;
       }
       if (!p) { skipped++; continue; }
+      if (p.trackMode) throw new UserError(`${p.name} seri / lot ile izleniyor; Excel'den girilemez, numarasıyla stok giriş fişinden girin`);
       if (r.price != null && p.salePrice == null) await tx.product.update({ where: { id: p.id }, data: { salePrice: r.price } });
       if (costOk(r.cost) != null && p.purchasePrice == null) await tx.product.update({ where: { id: p.id }, data: { purchasePrice: costOk(r.cost) } });
       const w = r.warehouse ? whs.find((x) => x.name.toLocaleLowerCase("tr") === r.warehouse!.toLocaleLowerCase("tr")) ?? defaultWh : defaultWh;
@@ -271,11 +274,13 @@ export async function importStock(fd: FormData) {
       const own = ro && ro !== "unknown" ? ro : formOwn;
       await assertQty(tx, p.id, Math.abs(q), `${key}`);
       if (mode === "IN") {
+        if (!(q > 0)) { skipped++; continue; }
         if (q > 0) await applyStock(tx, { productId: p.id, warehouseId: w.id, quantity: q, kind: "IN", note: r.note || "Excel ile stok girişi", userId: me.id, manual: true, ...own });
       } else if (mode === "OPENING") {
         // maliyet dosyada yoksa kart alış fiyatı (TL); o da yoksa maliyetsiz girer
-        const cost = costOk(r.cost) ?? (p.purchasePrice != null && p.purchaseCurrency === "TRY" ? n(p.purchasePrice) : null);
+        const cost = costOk(r.cost) ?? (p.purchasePrice != null && n(p.purchasePrice) > 0 && p.purchaseCurrency === "TRY" ? n(p.purchasePrice) : null); // 0 maliyet bilinmiyor sayılır
         if (cost == null && q > 0) noCost++;
+        if (!(q > 0)) { skipped++; continue; } // eksi / sıfır açılış satırı girilmez, işlendi sayılmaz
         if (q > 0) await applyStock(tx, { productId: p.id, warehouseId: w.id, quantity: q, kind: "IN", note: r.note || "Açılış stoğu (Excel)", userId: me.id, manual: true, unitCost: cost, date: openingDate, ...own });
       } else {
         const lvl = await tx.stockLevel.findFirst({ where: { productId: p.id, warehouseId: w.id, owner: own.owner, ownerPartnerId: own.ownerPartnerId } });
@@ -287,7 +292,7 @@ export async function importStock(fd: FormData) {
     return { created, skipped, done_, noCost };
   }, { timeout: 120000 }));
   await audit(me, "CREATE", "StockMovement", { label: `Excel ${mode === "OPENING" ? "açılış stoğu" : mode}: ${result.done_} satır` });
-  return done(`${result.done_} satır işlendi${result.created ? `, ${result.created} yeni ürün kartı açıldı` : ""}${result.skipped ? `, ${result.skipped} satır eşleşmedi` : ""}${result.noCost ? `; ${result.noCost} satırda maliyet yoktu, maliyetsiz girdi` : ""}`);
+  return done(`${result.done_} satır işlendi${result.created ? `, ${result.created} yeni ürün kartı açıldı` : ""}${result.skipped ? `, ${result.skipped} satır atlandı (ürün eşleşmedi ya da miktar sıfır / eksi)` : ""}${result.noCost ? `; ${result.noCost} satırda maliyet yoktu, maliyetsiz girdi` : ""}`);
 }
 
 // ───────── Eksi stok / ödünç ─────────

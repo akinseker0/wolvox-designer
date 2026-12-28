@@ -332,8 +332,11 @@ export async function moveCheque(tx: Tx, m: MoveInput) {
   const pays = m.kind === "TAHSIL_KASA" || m.kind === "TAHSIL_BANKA" || m.kind === "KISMI" || m.kind === "ODENDI_BANKA" || m.kind === "ODENDI_KASA";
   if (pays && amount && amount > 0) {
     const signed = own ? -amount : amount;
+    // [DENETİM 2026-12-28] kasa / banka hareketi çek işleminin gününe yazılır (bugünse şu an, geçmiş günse o günün öğlesi)
+    const day = isoDate(m.date), today = isoDate(new Date());
+    const at = day === today ? new Date() : new Date(new Date(`${day}T00:00:00+03:00`).getTime() + 12 * 3600_000);
     const cm = await tx.cashMovement.create({
-      data: { cashboxId, bankAccountId: cashboxId ? null : bankAccountId, amount: signed, method: cashboxId ? "CASH" : "TRANSFER", kind: own ? "CEK_ODEME" : "CEK_TAHSIL", refType: "Cheque", refId: c.id, note: `${DOC_TYPE[c.docType as ChequeDocType]} ${c.serialNo} · ${MOVE_KIND[m.kind]} · ${c.customer.name}${m.note ? ` · ${m.note}` : ""}`, userId: m.userId ?? null },
+      data: { createdAt: at, cashboxId, bankAccountId: cashboxId ? null : bankAccountId, amount: signed, method: cashboxId ? "CASH" : "TRANSFER", kind: own ? "CEK_ODEME" : "CEK_TAHSIL", refType: "Cheque", refId: c.id, note: `${DOC_TYPE[c.docType as ChequeDocType]} ${c.serialNo} · ${MOVE_KIND[m.kind]} · ${c.customer.name}${m.note ? ` · ${m.note}` : ""}`, userId: m.userId ?? null },
     });
     cashMovementId = cm.id;
   }

@@ -91,7 +91,7 @@ export async function planProduction(db: Client, o: { recipeId: string; quantity
     let unitCost = 0, costSource: PlanLine["costSource"] = "NONE";
     if (l.productId) {
       const avg = costs.get(l.productId)?.avg;
-      const last = l.product?.purchaseCurrency === "TRY" && l.product.purchasePrice != null ? num(l.product.purchasePrice) : null;
+      const last = l.product?.purchaseCurrency === "TRY" && l.product.purchasePrice != null && num(l.product.purchasePrice) > 0 ? num(l.product.purchasePrice) : null; // 0 bilinmeyen maliyet
       if (avg != null) { unitCost = avg; costSource = "AVG"; } else if (last != null) { unitCost = last; costSource = "PURCHASE"; }
     } else if (l.unitPrice != null) { unitCost = num(l.unitPrice); costSource = "PRICE"; }
     if (wh && l.productId) need.set(`${l.productId}|${wh}`, (need.get(`${l.productId}|${wh}`) ?? 0) + q);

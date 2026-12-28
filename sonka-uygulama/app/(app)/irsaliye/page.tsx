@@ -86,7 +86,7 @@ export default async function Irsaliyeler({ searchParams }: { searchParams: Prom
                 <tr key={o.id}>
                   <td><Link href={`/siparisler/${o.id}`}>{o.docNo}</Link></td>
                   <td><Link href={`/musteriler/${o.customer.id}`}>{o.customer.name}</Link></td>
-                  <td>{o.deliveryDate ? o.deliveryDate.toLocaleDateString("tr-TR") : "—"}{o.deliveryDate && o.deliveryDate < now ? <div><span className="badge b-bad">Gecikti</span></div> : null}</td>
+                  <td>{o.deliveryDate ? o.deliveryDate.toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" }) : "—"}{o.deliveryDate && o.deliveryDate < now ? <div><span className="badge b-bad">Gecikti</span></div> : null}</td>
                   <td>{o.warehouseId ? whs.get(o.warehouseId) ?? "—" : "—"}</td>
                   <td className="small">{left.map((l) => `${l.name} ${qty(remainingQty(l))}`).join(", ")}</td>
                   <td><Link className="btn sm" href={`/irsaliye/yeni?siparis=${o.id}`}>İrsaliye kes</Link></td>
@@ -136,7 +136,7 @@ export default async function Irsaliyeler({ searchParams }: { searchParams: Prom
                   <tr key={w.id}>
                     {view === "faturasiz" ? <td className="c"><input type="checkbox" name="id" value={w.id} aria-label={w.docNo} /></td> : null}
                     <td><Link href={`/irsaliye/${w.id}`}>{w.docNo}</Link></td>
-                    <td>{w.date.toLocaleDateString("tr-TR")}</td>
+                    <td>{w.date.toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" })}</td>
                     <td>{WAYBILL_TYPE[w.type] ?? w.type}</td>
                     <td>{w.customer ? <Link href={`/musteriler/${w.customer.id}`}>{w.customer.name}</Link> : `${w.warehouse.name} → ${w.toWarehouse?.name ?? ""}`}</td>
                     <td><span className={`badge ${WAYBILL_BADGE[w.status] ?? ""}`}>{WAYBILL_STATUS[w.status] ?? w.status}</span></td>

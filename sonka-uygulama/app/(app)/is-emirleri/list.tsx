@@ -73,7 +73,7 @@ export async function WoList({ listKey, searchParams }: { listKey: string; searc
         ))}
       </div>
       <form className="card inline" method="get">
-        <select name="tarih" defaultValue={f.tarih ?? ""}><option value="">Tarih: hepsi</option><option value="kayit">Kayıt tarihi</option><option value="plan">Planlanan teslim</option><option value="randevu">Randevu</option></select>
+        <select name="tarih" defaultValue={f.tarih ?? ""}><option value="">Tarih: hepsi</option><option value="kayit">Kayıt tarihi</option><option value="bitis">Bittiği tarih</option><option value="plan">Planlanan teslim</option><option value="randevu">Randevu</option></select>
         <input type="date" name="bas" defaultValue={f.bas ?? ""} title="Başlangıç" />
         <input type="date" name="bit" defaultValue={f.bit ?? ""} title="Bitiş" />
         <select name="ilce" defaultValue={f.ilce ?? ""}><option value="">İlçe</option>{districts.map((x) => <option key={x.district}>{x.district}</option>)}</select>

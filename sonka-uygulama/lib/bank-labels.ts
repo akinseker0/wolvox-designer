@@ -22,7 +22,7 @@ export const FIS_KIND: Record<string, { label: string; sign: 1 | -1; cari?: bool
   DIGER_CIKIS: { label: "Diğer çıkış", sign: -1, bank: true, box: true },
 };
 /** Banka masraf / komisyon / faiz raporuna giren türler */
-export const COST_CATEGORIES = ["MASRAF", "KOMISYON", "FAIZ_GELIR", "FAIZ_GIDER", "POS_KOMISYON", "KREDI_FAIZ"] as const;
+export const COST_CATEGORIES = ["MASRAF", "KOMISYON", "FAIZ_GELIR", "FAIZ_GIDER", "POS_KOMISYON", "KREDI_FAIZ", "KREDI_MASRAF"] as const; // [DENETİM] kredi dosya masrafı gelir / gider raporunda sayılıyordu, burada da görünür
 export const CATEGORY_LABEL: Record<string, string> = {
   ...Object.fromEntries(Object.entries(FIS_KIND).map(([k, v]) => [k, v.label])),
   POS_KOMISYON: "POS komisyonu", KREDI_FAIZ: "Kredi faizi ve vergisi", KREDI_ANAPARA: "Kredi anapara", KREDI_KULLANIM: "Kredi kullanımı", KREDI_MASRAF: "Kredi dosya masrafı",

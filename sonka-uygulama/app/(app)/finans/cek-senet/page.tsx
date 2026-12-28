@@ -49,6 +49,8 @@ export default async function CekSenet({ searchParams }: { searchParams: Promise
   const portfoy = (c: (typeof open)[number]) => c.status === "PORTFOY";
   const bankada = (c: (typeof open)[number]) => c.status === "TAKAS" || c.status === "KREDI";
   const soon = (days: number) => (c: (typeof open)[number]) => c.dueDate >= today && c.dueDate < new Date(today.getTime() + (days + 1) * 86400000);
+  // [DENETİM 2026-12-28] alınacak ile ödenecek toplanmaz (ana sayfadaki gibi ayrı yazılır)
+  const soonText = (days: number) => { const f = soon(days), i = (c: (typeof open)[number]) => f(c) && !isOwn(c.docType), o = (c: (typeof open)[number]) => f(c) && isOwn(c.docType); return [cnt(i) ? `alınacak ${tl(sum(i))}` : null, cnt(o) ? `ödenecek ${tl(sum(o))}` : null].filter(Boolean).join(" · ") || tl(0); };
   const odenecek = (c: (typeof open)[number]) => c.status === "ODENMEDI";
   const gecmis = (c: (typeof open)[number]) => c.dueDate < today;
   const total = rows.reduce((a, c) => a + remaining(c), 0);
@@ -68,8 +70,8 @@ export default async function CekSenet({ searchParams }: { searchParams: Promise
       </div>
       <div className="actions" style={{ marginBottom: 10 }}>
         <span className="small muted">Vadesi yaklaşan:</span>
-        <Link className={`btn sm${gun === 7 ? " primary" : ""}`} href="/finans/cek-senet?gun=7">Önümüzdeki 7 gün · {cnt(soon(7))} evrak · {tl(sum(soon(7)))}</Link>
-        <Link className={`btn sm${gun === 30 ? " primary" : ""}`} href="/finans/cek-senet?gun=30">30 gün · {cnt(soon(30))} evrak · {tl(sum(soon(30)))}</Link>
+        <Link className={`btn sm${gun === 7 ? " primary" : ""}`} href="/finans/cek-senet?gun=7">Önümüzdeki 7 gün · {cnt(soon(7))} evrak · {soonText(7)}</Link>
+        <Link className={`btn sm${gun === 30 ? " primary" : ""}`} href="/finans/cek-senet?gun=30">30 gün · {cnt(soon(30))} evrak · {soonText(30)}</Link>
         <Link className="btn sm" href="/finans/cek-senet?durum=KREDI">Bankada teminatta</Link>
         <Link className={`btn sm${sp.teminat === "1" ? " primary" : ""}`} href="/finans/cek-senet?teminat=1&durum=hepsi">Teminat evrakı</Link>
         <Link className="btn sm" href="/finans/cek-senet/takvim">Vade takvimi</Link>

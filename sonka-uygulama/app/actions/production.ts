@@ -133,7 +133,9 @@ export async function createProduction(fd: FormData) {
     if (quantity == null) throw new UserError("Üretim miktarını yazın");
     const scrapQty = dec(fd, "scrapQty", "Mamul firesi", { def: 0 })!;
     const rawDate = str(fd, "date");
-    const date = rawDate ? parseDate(rawDate) : new Date();
+    // [DENETİM 2026-12-28] gün seçilince fiş o günün sonuna (bugünse şu ana) yazılır: aynı gün yapılan giriş maliyete girer
+    const day = rawDate ? parseDate(rawDate) : null;
+    const date = !rawDate ? new Date() : day ? new Date(Math.min(day.getTime() + 86400000 - 1, Date.now())) : null;
     if (!date) throw new UserError("Üretim tarihi geçerli bir tarih olmalı");
     if (date.getTime() > Date.now() + 86400000) throw new UserError("Üretim tarihi ileri bir tarih olamaz");
     // [MÜŞTERİ projede üretim] proje seçiliyse projenin deposu da seçilebilir; proje devam ediyor olmalı

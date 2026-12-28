@@ -111,7 +111,7 @@ export async function offlineSnapshot(me: CurrentUser) {
     allow.sale || allow.workOrder || allow.woFinish ? db.service.findMany({ where: { active: true }, select: { id: true, name: true, defaultPrice: true, needsTargetAddress: true }, orderBy: { name: "asc" } }) : Promise.resolve([]),
     wh ? db.stockLevel.groupBy({ by: ["productId"], _sum: { quantity: true }, where: { warehouseId: wh.id } }) : Promise.resolve([]),
     allow.stock || see.allStock ? db.stockLevel.groupBy({ by: ["productId", "warehouseId"], _sum: { quantity: true }, where: { owner: "FIRMA" } }) : Promise.resolve([]),
-    allow.stock || see.allStock ? db.warehouse.findMany({ where: { isActive: true, type: { not: "PROJE" } }, select: { id: true, name: true }, orderBy: { name: "asc" } }) : Promise.resolve([]),
+    allow.stock || see.allStock ? db.warehouse.findMany({ where: { isActive: true, type: { not: "PROJE" } }, select: { id: true, name: true }, orderBy: [{ type: "asc" }, { name: "asc" }] }) : Promise.resolve([]),
     // [MÜŞTERİ 2026-12-24] kartla ve havaleyle ödemede banka hesabı seçilir (ayrı POS tanımı yok)
     allow.sale || allow.cariTahsilat || allow.woCollect ? payBanks() : Promise.resolve([]),
     allow.cariTahsilat ? payoutSources() : Promise.resolve([]),

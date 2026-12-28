@@ -37,8 +37,10 @@ export default async function YeniUretim({ searchParams }: { searchParams: Promi
   if (recipe && quantity != null) {
     try {
       if (Number.isNaN(quantity) || Number.isNaN(scrap)) throw new ProductionError("Miktarı sayı olarak yazın");
-      const date = parseDate(tarih);
-      if (!date) throw new ProductionError("Üretim tarihi geçerli değil");
+      const day = parseDate(tarih);
+      if (!day) throw new ProductionError("Üretim tarihi geçerli değil");
+      // [DENETİM 2026-12-28] önizleme de kayıt gibi günün sonunu (bugünse şu anı) kullanır
+      const date = new Date(Math.min(day.getTime() + 86400000 - 1, Date.now()));
       plan = await planProduction(db, { recipeId: recipe.id, quantity, scrapQty: scrap, warehouseId: depo || null, date });
     } catch (e) {
       if (e instanceof ProductionError) err = e.message; else throw e;

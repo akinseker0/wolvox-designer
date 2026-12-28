@@ -123,6 +123,8 @@ export async function updateProduct(fd: FormData) {
     const old = await db.product.findUnique({ where: { id } });
     if (!old) throw new UserError("Ürün bulunamadı");
     if ((old.trackMode ?? null) !== data.trackMode && (await db.stockSerial.count({ where: { productId: id } }))) throw new UserError("Seri / lot kaydı olan üründe izleme türü değiştirilemez");
+    // [DENETİM 2026-12-28] stoğu olan ürün sonradan seri / lot izlemeye alınırsa numarasız stok çıkamaz, düzeltilemez
+    if (!old.trackMode && data.trackMode && (await db.stockLevel.count({ where: { productId: id, quantity: { not: 0 } } }))) throw new UserError("Stoğu olan ürün seri / lot izlemeye alınamaz. Önce stoğu sıfırlayın, sonra numaralarıyla girin");
     const logs: { field: string; oldValue: number | null; newValue: number | null; currency: string }[] = [];
     const oldBuy = old.purchaseCurrency === "USD" ? old.purchasePriceUsd : old.purchasePrice;
     const newBuy = data.purchaseCurrency === "USD" ? data.purchasePriceUsd : data.purchasePrice;

@@ -132,7 +132,7 @@ export default async function MusteriKarti({ params, searchParams }: { params: P
             <div>Adres tarifi</div><div>{prim?.addressNote ?? "—"}</div>
             <div>Toplam servis</div><div>{c.workOrders.length}</div>
             <div>Son servis</div><div>{lastWo ? d(lastWo.createdAt) : "—"}</div>
-            <div>Kalan alacak</div><div>{tl(rec.total)}</div>
+            <div>Servis / satış alacağı</div><div>{tl(rec.total)}</div>
             {cari ? <><div>Bakiye</div><div>{cariText(cari.balance)}{cari.future ? <span className="small muted"> · ileri tarihli {tl(cari.future)}</span> : null}</div></> : null}
             <div>Kayıt türü</div><div>{[c.isCustomer ? "Müşteri" : null, c.isSupplier ? "Tedarikçi" : null, c.isEmployee ? "Personel" : null].filter(Boolean).join(", ") || "—"}</div>
             <div>Vade / iskonto</div><div>{c.dueDays != null ? `${c.dueDays} gün` : "—"} · {c.discountRate != null && n(c.discountRate) ? `%${n(c.discountRate)}` : "iskonto yok"}</div>

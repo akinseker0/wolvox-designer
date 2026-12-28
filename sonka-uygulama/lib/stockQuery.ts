@@ -13,7 +13,8 @@ export function movementWhere(f: MoveFilter): Prisma.StockMovementWhereInput {
     ...(f.depo ? { warehouseId: f.depo } : {}),
     ...(f.urun ? { productId: f.urun } : {}),
     ...(f.islem === "FIRE" || f.islem === "HURDA" ? { reason: f.islem } : f.islem ? { kind: f.islem as StockMoveKind } : {}),
-    ...(bas || bit ? { createdAt: { ...(bas ? { gte: bas } : {}), ...(bit ? { lte: bit } : {}) } } : {}),
+    // [DENETİM 2026-12-28] belge tarihi (ör. açılış stoğu, geçmiş tarihli fiş) varsa o, yoksa kayıt anı (stok maliyetiyle aynı)
+    ...(bas || bit ? { AND: [{ OR: [{ date: { ...(bas ? { gte: bas } : {}), ...(bit ? { lte: bit } : {}) } }, { date: null, createdAt: { ...(bas ? { gte: bas } : {}), ...(bit ? { lte: bit } : {}) } }] }] } : {}),
     ...(q ? { OR: [{ note: { contains: q } }, { product: { name: { contains: q } } }, { product: { code: { contains: q } } }] } : {}),
   };
 }

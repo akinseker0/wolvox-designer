@@ -184,7 +184,7 @@ async function Operasyon({ u, grup: grupParam, liste, donem, bas, bit, yil, pers
     detail = (
       <Card title={`${LIST_TITLE[liste]} · vadesi ${when}`} right={<Link className="btn sm" href={`/finans/cari/vade?yon=${liste}&durum=hepsi`}>Vade takibi</Link>}>
         {rows.length === 0 ? <Empty>Bu dönemde vadesi gelen açık kalem yok.</Empty> : (
-          <Table head={["Vade", liste === "alacak" ? "Müşteri" : "Tedarikçi", "Belge", "Tarih", "Açık tutar"]} foot={<tr><td colSpan={4}>Toplam · {rows.length} kalem</td><td className="r">{tl(total)}</td></tr>}>
+          <Table head={["Vade", "Cari", "Belge", "Tarih", "Açık tutar"]} foot={<tr><td colSpan={4}>Toplam · {rows.length} kalem</td><td className="r">{tl(total)}</td></tr>}>
             {rows.slice(0, 100).map((r) => <tr key={r.id}><td>{d(r.due)}{r.due < dayStart() ? <> <Badge kind="CANCELLED">Geçti</Badge></> : null}</td><td><Link href={`/musteriler/${r.customerId}/cari?durum=acik`}>{names.get(r.customerId) ?? "—"}</Link></td><td>{r.docNo ?? r.note ?? "—"}</td><td>{d(r.date)}</td><td className="r">{tl(Math.abs(r.open))}</td></tr>)}
           </Table>
         )}
@@ -222,8 +222,8 @@ async function Operasyon({ u, grup: grupParam, liste, donem, bas, bit, yil, pers
     detail = (
       <Card title={`${LIST_TITLE.tahsilat} · ${p.label}`} right={can(u, "finance.receivables") ? <Link className="btn sm" href="/finans/alacaklar">Alacaklar</Link> : null}>
         {rows.length === 0 ? <Empty>Bu dönemde tahsilat yok.</Empty> : (
-          <Table head={["Tarih", "Kayıt", "Müşteri", "Şekil", "Tutar"]}>
-            {rows.map((x) => <tr key={x.id}><td>{dt(x.createdAt)}</td><td>{x.workOrder ? <Link href={`/is-emirleri/${x.workOrder.id}`}>Servis #{x.workOrder.orderNo}</Link> : x.sale ? <Link href={`/satis/${x.sale.id}`}>Satış #{x.sale.saleNo}</Link> : x.customerId ? <Link href={`/musteriler/${x.customerId}/cari`}>Cari tahsilat</Link> : "—"}</td><td>{x.workOrder?.customer.name ?? x.sale?.customer?.name ?? "—"}</td><td>{PAY_LABEL[x.method] ?? x.method}</td><td className="r">{tl(x.amount)}</td></tr>)}
+          <Table head={["Tarih", "Kayıt", "Müşteri", "Şekil", "Tutar"]} foot={<tr><td colSpan={4}>Toplam · {rows.length} işlem{rows.length >= 500 ? " (son 500)" : ""}</td><td className="r">{tl(rows.reduce((t, x) => t + x.amount, 0))}</td></tr>}>
+            {rows.map((x) => <tr key={x.id}><td>{dt(x.createdAt)}</td><td>{x.href ? <Link href={x.href}>{x.label}</Link> : x.label}</td><td>{x.customer}</td><td>{PAY_LABEL[x.method] ?? x.method}</td><td className="r">{tl(x.amount)}</td></tr>)}
           </Table>
         )}
       </Card>
@@ -243,7 +243,9 @@ async function Operasyon({ u, grup: grupParam, liste, donem, bas, bit, yil, pers
 
   const woTitle = dashWo ? (`${LIST_TITLE[woKey!]} · ${p.label}`) : "Son servisler";
   const pq = personel ? `personel=${personel}` : "";
-  const woAll = (woKey === "acil" ? "/is-emirleri/acil" : woKey === "tamamlanan" ? "/is-emirleri/biten" : woKey === "bekleyen" ? "/is-emirleri/bekleyen" : "/is-emirleri/tum?sira=oncelik") + (pq ? (woKey === "servis" || woKey === "is" ? "&" : "?") + pq : "");
+  // [DENETİM 2026-12-28] atanan işler kendi sekmesine; adreste ? varsa süzgeç & ile eklenir (personel süzgeci düşüyordu)
+  const woBase = woKey === "acil" ? "/is-emirleri/acil" : woKey === "tamamlanan" ? "/is-emirleri/biten" : woKey === "bekleyen" ? "/is-emirleri/bekleyen" : woKey === "atanan" ? "/is-emirleri/atanan" : "/is-emirleri/tum?sira=oncelik";
+  const woAll = woBase + (pq ? (woBase.includes("?") ? "&" : "?") + pq : "");
   const woExcel = woKey === "bekleyen" || woKey === "acil" ? `/is-emirleri/disa-aktar?liste=${woKey}${pq ? "&" + pq : ""}` : !dashWo ? excelHref : null;
   const staffName = personel === "NONE" ? "Atanmamış (merkez)" : staff.find((x) => x.id === personel)?.name;
   const woTitleFull = staffName && dashWo ? `${woTitle} · ${staffName}` : woTitle;

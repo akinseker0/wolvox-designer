@@ -40,8 +40,8 @@ export default async function TeklifPdf({ params, searchParams }: { params: Prom
         <div className="qpdf-meta">
           <h1>FİYAT TEKLİFİ</h1>
           <div>Teklif no: <b>{q.quoteNo}{q.revisionNo ? `-R${q.revisionNo}` : ""}</b></div>
-          <div>Tarih: {q.createdAt.toLocaleDateString("tr-TR")}</div>
-          {q.validUntil ? <div>Geçerlilik: {q.validUntil.toLocaleDateString("tr-TR")}</div> : null}
+          <div>Tarih: {q.createdAt.toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" })}</div>
+          {q.validUntil ? <div>Geçerlilik: {q.validUntil.toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" })}</div> : null}
           {q.currency !== "TRY" ? <div>Para birimi: {q.currency}</div> : null}
         </div>
       </header>

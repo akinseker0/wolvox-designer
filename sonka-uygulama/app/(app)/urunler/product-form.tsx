@@ -37,10 +37,10 @@ export async function ProductForm({ p, rate }: { p?: Product | null; rate: numbe
         <label className="f">Alış fiyatı
           <span className="inline">
             <select name="purchaseCurrency" defaultValue={p?.purchaseCurrency ?? "TRY"} style={{ width: 90 }}><option value="TRY">₺ TL</option><option value="USD">$ USD</option></select>
-            <input name="purchasePrice" inputMode="decimal" defaultValue={p ? String(n(p.purchaseCurrency === "USD" ? p.purchasePriceUsd : p.purchasePrice) || "") : "0"} />
+            <input name="purchasePrice" inputMode="decimal" defaultValue={p ? String(n(p.purchaseCurrency === "USD" ? p.purchasePriceUsd : p.purchasePrice) || "") : ""} placeholder="Bilinmiyor" /> {/* [DENETİM] yeni üründe 0 dolu gelince maliyet 0 sayılıyordu */}
           </span>
         </label>
-        <label className="f">Satış fiyatı<input name="salePrice" inputMode="decimal" defaultValue={p?.salePrice != null ? String(n(p.salePrice)) : "0"} /></label>
+        <label className="f">Satış fiyatı<input name="salePrice" inputMode="decimal" defaultValue={p?.salePrice != null ? String(n(p.salePrice)) : ""} /></label>
         <label className="f">Satış iskontosu (%)<input name="saleDiscountPct" type="number" min="0" max="100" step="0.01" defaultValue={p?.saleDiscountPct != null ? String(n(p.saleDiscountPct)) : ""} placeholder="Yok" /></label>
         <label className="f">Birimi<select name="unitId" defaultValue={p?.unitId ?? defUnit}>{units.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</select></label>
         <label className="f">İkinci birim (koli, paket...)

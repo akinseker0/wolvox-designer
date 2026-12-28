@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { FEATURES } from "@/lib/features";
 import { requirePerm, can } from "@/lib/auth";
-import { d, showPhone } from "@/lib/format";
+import { d, dayStart, showPhone } from "@/lib/format";
 import { PageHead, Card, Table, Empty, Badge } from "@/components/ui";
 import { readDevRep, warrantyRows, filterRows } from "@/lib/deviceReport";
 
@@ -10,7 +10,7 @@ export default async function CihazRaporu({ searchParams }: { searchParams: Prom
   const u = await requirePerm("customers.view");
   const f = readDevRep(await searchParams);
   const qs = (o: Partial<Record<string, string>>) => new URLSearchParams({ tur: f.tur, gun: String(f.gun), ...(f.gecmis ? { gecmis: "1" } : {}), ...o } as Record<string, string>).toString();
-  const today = new Date(new Date().setHours(0, 0, 0, 0));
+  const today = dayStart();
   const left = (x: Date | null) => (x ? Math.floor((+x - +today) / 86400000) : 0);
   const badge = (n: number) => <Badge kind={n < 0 ? "CANCELLED" : n <= 7 ? "POSTPONED" : undefined}>{n < 0 ? `${-n} gün geçti` : n === 0 ? "bugün" : `${n} gün`}</Badge>;
   const [w, c] = f.tur === "garanti" ? [await warrantyRows(f), []] : [[], await filterRows(f)];

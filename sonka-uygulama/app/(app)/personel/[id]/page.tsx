@@ -1,3 +1,4 @@
+import { EARNING_TYPE } from "@/lib/earningQuery";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePerm, can } from "@/lib/auth";
@@ -191,7 +192,7 @@ export default async function PersonelKart({ params }: { params: Promise<{ id: s
         <Card title="Servis ve satış hakedişleri" right={<Link className="small" href={`/finans/hakedisler?personel=${e.userId}`}>Tümü</Link>}>
           {earnings.length === 0 ? <Empty>Hakediş yok.</Empty> : (
             <Table head={["Tarih", "Tür", <span key="a" className="r">Tutar</span>, "Durum", "Not"]}>
-              {earnings.map((x) => <tr key={x.id}><td>{d(x.createdAt)}</td><td className="small">{x.type}</td><td className="r">{tl(x.amount)}</td><td>{x.status === "PAID" ? `Ödendi${x.paidAt ? ` · ${d(x.paidAt)}` : ""}` : "Bekliyor"}</td><td className="small">{x.note}</td></tr>)}
+              {earnings.map((x) => <tr key={x.id}><td>{d(x.createdAt)}</td><td className="small">{EARNING_TYPE[x.type] ?? x.type}</td><td className="r">{tl(x.amount)}</td><td>{x.status === "PAID" ? `Ödendi${x.paidAt ? ` · ${d(x.paidAt)}` : ""}` : "Bekliyor"}</td><td className="small">{x.note}</td></tr>)}
             </Table>
           )}
           <p className="small muted">Hakedişler Hakedişler sayfasından ödenir; personel maliyet raporunda ayrı sütunda görünür.</p>

@@ -81,11 +81,11 @@ export default async function Teklifler({ searchParams }: { searchParams: Promis
                 return (
                   <tr key={q.id}>
                     <td><Link href={`/teklifler/${q.id}`}>#{quoteNoText(q)}</Link>{q.supersededAt ? <div className="small muted">eski revizyon</div> : null}</td>
-                    <td>{q.createdAt.toLocaleDateString("tr-TR")}</td>
+                    <td>{q.createdAt.toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" })}</td>
                     <td>{p.name}{p.phoneShow ? <div className="small muted">{p.phoneShow}</div> : null}</td>
                     <td>{q.subject ?? "—"}</td>
                     <td className="r">{money(totals(q).total, q.currency)}{q.currency !== "TRY" ? <div className="small muted">{tl(quoteTotalTl(q))}</div> : null}</td>
-                    <td>{q.validUntil ? q.validUntil.toLocaleDateString("tr-TR") : "—"}{exp ? <div><span className="badge b-warn">Süresi geçti</span></div> : null}</td>
+                    <td>{q.validUntil ? q.validUntil.toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" }) : "—"}{exp ? <div><span className="badge b-warn">Süresi geçti</span></div> : null}</td>
                     <td><span className={`badge ${QUOTE_BADGE[q.status]}`}>{QUOTE_STATUS[q.status]}</span></td>
                     <td className="c"><a href={`/teklif-pdf/${q.id}/indir`} title="PDF indir"><FileDown size={16} /></a></td>
                   </tr>
