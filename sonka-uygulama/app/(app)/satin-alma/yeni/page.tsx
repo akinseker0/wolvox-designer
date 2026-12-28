@@ -19,7 +19,7 @@ export default async function YeniSatinAlma({ searchParams }: { searchParams: Pr
   const c = supplierId ? await db.customer.findFirst({ where: { id: supplierId, deletedAt: null }, select: { id: true, name: true } }) : null;
   const [ps, warehouses, projects] = await Promise.all([
     c ? db.product.findMany({ where: { deletedAt: null }, select: { id: true, name: true, code: true, vatRate: true, purchasePrice: true, unit: { select: { name: true } } }, orderBy: { name: "asc" } }) : [],
-    db.warehouse.findMany({ where: { isActive: true }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    db.warehouse.findMany({ where: { isActive: true }, select: { id: true, name: true }, orderBy: [{ type: "asc" }, { name: "asc" }] }), // [DENETİM] merkez depo önce
     db.project.findMany({ where: { OR: [{ status: "DEVAM" }, ...(sp.proje ?? prev?.projectId ? [{ id: (sp.proje ?? prev?.projectId)! }] : [])] }, select: { id: true, name: true, code: true }, orderBy: { startDate: "desc" } }),
   ]);
   // [MÜŞTERİ REVİZE 2026-12-17] tedarikçinin geçerli fiyat listesindeki ürünler liste fiyatı ve iskontosuyla gelir (TL, KDV hariç)

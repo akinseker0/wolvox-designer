@@ -41,7 +41,7 @@ export default async function IsYuku({ searchParams }: { searchParams: Promise<{
                 <td className="r">{num(x.hafta, `/is-emirleri/tum?${who(x)}&tarih=plan&bas=${isoDay(week.from)}&bit=${isoDay(new Date(+week.to - 1))}`)}</td>
                 <td className="r">{num(x.acik, `/is-emirleri/bekleyen?${who(x)}`)}</td>
                 <td className="r">{x.geciken ? <Link href={`/is-emirleri/geciken?${who(x)}`} className="neg">{x.geciken}</Link> : <span className="muted">0</span>}</td>
-                <td className="r"><b>{num(x.biten, `/is-emirleri/biten?${who(x)}`)}</b></td>
+                <td className="r"><b>{num(x.biten, `/is-emirleri/biten?${who(x)}&tarih=bitis&bas=${r.bas}&bit=${r.bit}`)}</b></td>
                 <td className="r">{avg(x.biten)}</td>
               </tr>
             ))}

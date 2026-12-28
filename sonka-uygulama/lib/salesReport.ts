@@ -83,7 +83,7 @@ export async function salesLines(f: SalesFilter) {
     const date = v.issuedAt ?? v.createdAt;
     const cName = v.customerId ? customer.get(v.customerId)?.name ?? v.buyerName ?? "—" : v.buyerName ?? "—";
     for (const l of v.items) {
-      const q = n(l.quantity), lnet = n(l.net) - n(l.discountShare);
+      const q = n(l.quantity), lnet = n(l.net); // [DENETİM] net genel iskonto payı düşülmüş tutar; pay ikinci kez düşülmez
       const pid = l.productId;
       let unitCost: number | null = null;
       if (pid) {

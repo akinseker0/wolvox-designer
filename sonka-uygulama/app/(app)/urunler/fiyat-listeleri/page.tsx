@@ -32,7 +32,7 @@ export default async function FiyatListeleri({ searchParams }: { searchParams: P
                 <td><Link href={`/urunler/fiyat-listeleri/${l.id}`}>{l.name}</Link></td>
                 <td>{l.customerId ? `Müşteri: ${cName.get(l.customerId) ?? "—"}` : FEATURES.partner && l.partnerId ? `Grup: ${pName.get(l.partnerId) ?? "—"}` : l.isGeneral ? "Herkes" : `Bağlı müşteriler (${bCount.get(l.id) ?? 0})`}</td>
                 <td>{l.currency === "TRY" ? "TL" : l.currency} · KDV {l.pricesIncludeVat ? "dahil" : "hariç"}</td>
-                <td>{l.startsAt ? l.startsAt.toLocaleDateString("tr-TR") : "…"} – {l.endsAt ? l.endsAt.toLocaleDateString("tr-TR") : "…"}</td>
+                <td>{l.startsAt ? l.startsAt.toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" }) : "…"} – {l.endsAt ? l.endsAt.toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" }) : "…"}</td>
                 <td className="r">{l._count.lines}</td>
                 <td>{listeDurumu(l, "Kullanımda", "Kapalı")}</td>
               </tr>
@@ -76,7 +76,7 @@ async function SupplierLists({ supplierId }: { supplierId?: string }) {
                 <td><Link href={`/urunler/fiyat-listeleri/${l.id}`}>{l.name}</Link></td>
                 <td>{sName.get(l.supplierId!) ?? "—"}</td>
                 <td>{l.currency === "TRY" ? "TL" : l.currency} · KDV {l.pricesIncludeVat ? "dahil" : "hariç"}</td>
-                <td>{l.startsAt ? l.startsAt.toLocaleDateString("tr-TR") : "…"} – {l.endsAt ? l.endsAt.toLocaleDateString("tr-TR") : "…"}</td>
+                <td>{l.startsAt ? l.startsAt.toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" }) : "…"} – {l.endsAt ? l.endsAt.toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" }) : "…"}</td>
                 <td className="r">{l._count.lines}</td>
                 <td className="r">{fCount.get(l.id) ?? 0}</td>
                 <td>{listeDurumu(l, "Geçerli", "Eski")}</td>

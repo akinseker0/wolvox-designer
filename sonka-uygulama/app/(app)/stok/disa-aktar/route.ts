@@ -15,7 +15,7 @@ export async function GET(req: Request) {
   const sp = new URL(req.url).searchParams;
   const refs = await stockRefs();
   const rows = await db.stockLevel.findMany({
-    where: { ...own, NOT: { quantity: 0 }, product: { deletedAt: null }, ...(sp.get("depo") ? { warehouseId: sp.get("depo")! } : {}), ...(sp.get("eksi") ? { quantity: { lt: 0 } } : {}) },
+    where: { ...own, NOT: { quantity: 0 }, product: { deletedAt: null, ...(sp.get("q")?.trim() ? { OR: [{ name: { contains: sp.get("q")!.trim() } }, { code: { contains: sp.get("q")!.trim() } }, { barcode: { contains: sp.get("q")!.trim() } }] } : {}) }, /* [DENETİM] ekrandaki arama Excel'e de */ ...(sp.get("depo") ? { warehouseId: sp.get("depo")! } : {}), ...(sp.get("eksi") ? { quantity: { lt: 0 } } : {}) },
     include: { product: { include: { category: true, unit: true } }, warehouse: true }, orderBy: { product: { name: "asc" } },
   });
   return sheetResponse("stok-durumu.csv", ["Ürün adı", "Miktar", "Depo", "Açıklama", "Satış fiyatı", "Stok kodu", "Barkod", "Grup", "Birim", ...(FEATURES.partner ? ["Sahibi"] : [])],

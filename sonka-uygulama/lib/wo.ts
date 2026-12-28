@@ -4,7 +4,7 @@ import { syncRecipeFilters } from "@/lib/device-filters";
 import { userHasPermWhere } from "./perms";
 import { db } from "./db";
 import { can, type CurrentUser } from "./auth";
-import { addMonths, isoDate, n, parseDate } from "./format";
+import { addMonths, dayStart, isoDate, n, parseDate } from "./format";
 import { applyStock, mainWarehouseId, workWarehouseId } from "./ledger";
 import { UserError } from "./action";
 
@@ -82,14 +82,14 @@ export type WoFilter = { tarih?: string; bas?: string; bit?: string; ilce?: stri
 
 /** [MÜŞTERİ 10c.4] Geciken: açık işin plan (ya da randevu) günü bugünden önce. */
 export function lateWhere(now = new Date()): Prisma.WorkOrderWhereInput {
-  const today = new Date(now); today.setHours(0, 0, 0, 0);
+  const today = dayStart(now); // [DENETİM] İstanbul günü (sunucu UTC olabilir)
   return { status: { in: OPEN }, OR: [{ scheduledAt: { lt: today } }, { scheduledAt: null, appointmentAt: { lt: today } }] };
 }
 
 export function filterWhere(f: WoFilter): Prisma.WorkOrderWhereInput {
   const and: Prisma.WorkOrderWhereInput[] = [];
   const from = parseDate(f.bas), to = parseDate(f.bit);
-  const field = f.tarih === "plan" ? "scheduledAt" : f.tarih === "kayit" ? "createdAt" : f.tarih === "randevu" ? "appointmentAt" : null;
+  const field = f.tarih === "plan" ? "scheduledAt" : f.tarih === "kayit" ? "createdAt" : f.tarih === "randevu" ? "appointmentAt" : f.tarih === "bitis" ? "doneAt" : null;
   if (field && (from || to)) and.push({ [field]: { ...(from ? { gte: from } : {}), ...(to ? { lt: new Date(to.getTime() + 86400000) } : {}) } });
   if (f.ilce) and.push({ address: { district: f.ilce } });
   if (f.grup === "SELF") and.push({ partnerId: null });

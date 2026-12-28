@@ -80,6 +80,11 @@ export async function addCariMovement(fd: FormData) {
         // dövizli banka hesabına hesabın kendi para biriminde yazılır
         const acc = await toAccountAmount(tx, src, amount, fx);
         const signed = kind === "CARI_TAHSILAT" ? acc.amount : -acc.amount;
+        // [DENETİM 2026-12-28] kasadan ödeme kasadaki nakitten fazla olamaz (kasa fişi ve transferdeki gibi)
+        if (signed < 0 && src.cashboxId) {
+          const bal = Number((await tx.cashMovement.aggregate({ _sum: { amount: true }, where: { cashboxId: src.cashboxId, method: "CASH" } }))._sum.amount ?? 0);
+          if (-signed - bal > 0.009) throw new UserError(`${src.label} nakit bakiyesi ${tl(bal)}; daha fazlası ödenemez`);
+        }
         const cm = await tx.cashMovement.create({
           // geriye tarihli tahsilat / ödeme kasa raporlarında da o güne düşsün
           data: { cashboxId: src.cashboxId ?? null, bankAccountId: src.bankAccountId ?? null, amount: signed, method: src.method, kind: kind === "CARI_TAHSILAT" ? "TAHSILAT" : "CARI_ODEME", refType: "AccountMovement", note: `${CARI_KIND[kind]} · ${c.name}${note ? ` · ${note}` : ""}`, userId: me.id, createdAt: date, docNo, customerId: c.id, currency: acc.currency, fxRate: acc.fxRate },

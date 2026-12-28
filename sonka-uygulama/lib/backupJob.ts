@@ -107,7 +107,7 @@ export async function runNightlyBackup(now = new Date(), by = "Sistem (gece yede
     const pw = await schedulePassword(s);
     if (pw.length < 8) throw new Error("Gece yedeği şifresi belirlenmemiş (Ayarlar → Yedekleme)");
     // [2026-12-25] gece yedeği yalnız veritabanı; fotoğraf ve belgeler ayrı klasöre tek kopya, her gece yalnız yeniler
-    const saved = await saveServerBackupFull("gece", pw, by, false);
+    const saved = await saveServerBackupFull(by === "Sistem (gece yedeği)" ? "gece" : "elle", pw, by, false); // [DENETİM] "Şimdi yedek al" listede Elle yazsın
     r = { at: now.toISOString(), ok: true, file: saved.name, size: saved.size, rows: Object.values(saved.manifest.rows).reduce((a, b) => a + b, 0), files: 0 };
     try { const c = await syncFileCopy(); r.photos = { ok: true, copied: c.copied, total: c.total }; }
     catch (e) { r.photos = { ok: false, error: (e as Error).message.slice(0, 200) }; }

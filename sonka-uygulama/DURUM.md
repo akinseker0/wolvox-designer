@@ -30,6 +30,26 @@ entegrasyon veya bazı işlemler henüz bağlı değil · **Yok** = henüz yazı
 | İş emri haritası | Çalışıyor | Açık işler + son 90 günde kapananlar, renk = durum. |
 | Teknisyene telefon bildirimi | Çalışıyor | Web Push. Profil ayarlarında "Bildirimleri aç" ile her cihaz ayrı abone olur; iş atanınca (tekil, toplu, satıştan, kiralamadan) teknisyene bildirim gider, kendine atayana gitmez. Anahtarlar ilk kullanımda kendiliğinden üretilir, ücretli servis gerekmez. iPhone'da site ana ekrana eklenmeli. |
 
+## Genel denetim düzeltmeleri (2026-12-28)
+
+Rakamlarla açılan listeler karşılaştırıldı, akışlar dört rolde (yönetici, muhasebe, satış, teknisyen) masaüstü ve telefonda
+ayrı bir test veritabanında denendi. Düzeltilenler:
+- Fatura: iadesi kesilmiş fatura önce iade iptal edilmeden iptal edilemez; irsaliyeden kesilen faturanın iadesi kaydedilir;
+  satış raporunda genel iskonto iki kez düşülmüyordu; varsayılan depo Merkez depo (fatura, alış siparişi, irsaliye).
+- Excel: rapor Excel'lerinde ikinci "Toplam" satırı çıkmaz; kasa ekstresinde ödeme şekli Türkçe; gelir / gider Excel'inde
+  kategori toplamları; hakediş Excel'i ekrandaki süzgeci uygular; stok durumu Excel'i aramayı uygular.
+- Saat: tarih ve saatler her yerde İstanbul saatiyle (sipariş, irsaliye, teklif, fatura taslakları).
+- Stok: aynı gün girilen maliyetli giriş o günün üretim maliyetine (önizleme ve kayıt) girer; 0 alış fiyatı ve dosyadaki
+  0 maliyet "bilinmiyor" sayılır; seri / lot ürün toplu girişten ve Excel'den girilemez; stoğu olan ürün seri / lota
+  alınamaz; iptal edilen üretimin firesi raporda yok; hareket tarihleri belge tarihine göre; telefonda formlar taşmaz.
+- Cari, kasa, çek: ana sayfa Tahsilat kutusu cari, çek ve proje tahsilatlarını da sayar, geri alınanları düşer, liste ile
+  aynı; kasadaki nakitten fazla cari ödemesi yapılamaz; geçmiş tarihli çek tahsili kasaya o güne yazılır; personel
+  ödemesi / avansı kasa ekstresinde adıyla yazar.
+- Servis, personel, proje: bugün planlı iş "Geciken"de görünmez; proje kârı Gelir / Gider ile aynı; iş yükü "Aralıkta
+  biten" bağlantısı aralıkla açılır (servis listesinde "Bittiği tarih" süzgeci); Atanan işler "Tümü" bağlantısı; personel
+  kartında hakediş türü adıyla; "Şimdi yedek al" listede "Elle" yazar.
+Veritabanı adımı yok.
+
 ## Canlıya çıkış öncesi temel düzeltmeler (2026-12-22)
 
 Kaynak: `/mnt/project-files/sonka/denetim/canliya-cikis-temel-eksikler-2026-12-22.md` (proje klasöründe, depoda değil). Kullanıcı 4, 5 ve yedeklemeyi seçti.

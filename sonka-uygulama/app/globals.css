@@ -994,3 +994,10 @@ dialog.finder::backdrop { background: rgba(15, 23, 42, .45); }
 .sms-recipients .sms-list { max-height: 320px; overflow: auto; border: 1px solid var(--line); border-radius: var(--r); }
 .sms-recipients .sms-list table { width: 100%; }
 .sms-recipients .sms-list th { position: sticky; top: 0; background: var(--panel); }
+
+/* [DENETİM 2026-12-28] telefonda formlar sağdan taşmasın (ürün kartı / yeni ürün, fatura itiraz ve iptal, cari tahsilat) */
+@media (max-width: 640px) {
+  .main form.grid.g2 { grid-template-columns: minmax(0, 1fr); }
+  .main form :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]), select, textarea) { min-width: 0; max-width: 100%; }
+  .main form .inline, .main form.inline { min-width: 0; max-width: 100%; flex-wrap: wrap; }
+}

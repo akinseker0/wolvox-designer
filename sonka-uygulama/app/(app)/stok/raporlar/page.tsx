@@ -103,8 +103,8 @@ export default async function StokRaporlari({ searchParams }: { searchParams: Pr
     const to = sp.bit ? parseDateEnd(sp.bit) : new Date();
     const [mv, prodLines, prods] = await Promise.all([
       db.stockMovement.findMany({ where: { reason: { in: ["FIRE", "HURDA"] }, createdAt: { gte: from ?? undefined, lte: to ?? undefined } }, orderBy: { createdAt: "desc" }, take: 2000, include: { product: { select: { id: true, name: true, unit: { select: { name: true } } } }, warehouse: { select: { name: true } } } }),
-      db.productionLine.findMany({ where: { scrapQty: { gt: 0 }, production: { date: { gte: from ?? undefined, lte: to ?? undefined } } }, include: { production: { select: { id: true, docNo: true, date: true } } } }),
-      db.production.findMany({ where: { scrapQty: { gt: 0 }, date: { gte: from ?? undefined, lte: to ?? undefined } }, include: { product: { select: { name: true } } } }),
+      db.productionLine.findMany({ where: { scrapQty: { gt: 0 }, production: { cancelledAt: null, date: { gte: from ?? undefined, lte: to ?? undefined } } }, include: { production: { select: { id: true, docNo: true, date: true } } } }),
+      db.production.findMany({ where: { scrapQty: { gt: 0 }, cancelledAt: null, date: { gte: from ?? undefined, lte: to ?? undefined } }, include: { product: { select: { name: true } } } }),
     ]);
     const costs = await averageCosts(db, { productIds: [...new Set(mv.map((m) => m.productId))] });
     const rows = [

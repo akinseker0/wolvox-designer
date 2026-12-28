@@ -48,7 +48,7 @@ export default async function Hakedisler({ searchParams }: { searchParams: Promi
     <>
       <PageHead title={all ? "Personel hakedişleri" : "Hakedişlerim"} sub="Servis tamamlanınca veya satışta oluşan hak. Öderken paranın çıkacağı kasa veya banka seçilir; tutar oradan düşülür.">
         {all && can(u, "earnings.pay") ? <Link className="btn" href="/finans/hakedisler/yukle">Excel&apos;den yükle</Link> : null}
-        {all && can(u, "finance.export") ? <a className="btn" href={`/finans/hakedisler/disa-aktar?month=${month}`}>Excel&apos;e aktar</a> : null}
+        {all && can(u, "finance.export") ? <a className="btn" href={`/finans/hakedisler/disa-aktar?month=${month}${status ? `&status=${status}` : ""}${userId ? `&personel=${userId}` : ""}`}>Excel&apos;e aktar</a> : null}
       </PageHead>
       {can(u, "hr.view", "hr.manage", "hr.salary") ? <SubTabs items={hrTabs(u)} active="/finans/hakedisler" /> : null}
       <div className="inline" style={{ marginBottom: 12, flexWrap: "wrap" }}>

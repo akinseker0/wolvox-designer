@@ -5,7 +5,7 @@ import { FEATURES } from "@/lib/features";
 import { notFound } from "next/navigation";
 import { requirePerm, can } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { d, isoDate } from "@/lib/format";
+import { d, dayStart, isoDate } from "@/lib/format";
 import { PageHead, Card, Table, Empty, Badge, F, WoBadge } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { addressLine } from "@/components/address";
@@ -35,7 +35,7 @@ export default async function CihazKarti({ params }: { params: Promise<{ id: str
   ]);
   const wd = warrantyDays(dv.warrantyEnd);
   const addr = dv.customer.addresses.find((a) => a.id === dv.addressId) ?? null;
-  const today = new Date(new Date().setHours(0, 0, 0, 0));
+  const today = dayStart();
   const dueSoon = (x: Date | null) => (x ? Math.floor((+x - +today) / 86400000) : null);
   const repairs = dv.workOrders.filter((w) => w.requestType === "ARIZA" || w.faultText);
   return (

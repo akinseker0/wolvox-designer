@@ -44,21 +44,21 @@ export default async function Irsaliye({ params }: { params: Promise<{ id: strin
         <a className="btn" href={`/irsaliye-pdf/${w.id}/indir`}>PDF indir</a>
         {canInvoice ? <Link className="btn primary" href={invHref}>Fatura oluştur</Link> : null}
       </PageHead>
-      {w.cancelledAt ? <div className="flash err">İptal edildi ({w.cancelledAt.toLocaleDateString("tr-TR")}): {w.cancelReason}. Stok hareketi geri alındı.</div> : null}
+      {w.cancelledAt ? <div className="flash err">İptal edildi ({w.cancelledAt.toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" })}): {w.cancelReason}. Stok hareketi geri alındı.</div> : null}
       <Card>
         <div className="kv">
-          <span>İrsaliye tarihi</span><b>{w.date.toLocaleDateString("tr-TR")}</b>
+          <span>İrsaliye tarihi</span><b>{w.date.toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" })}</b>
           {w.customer ? <><span>{partyLabel(t)}</span><b>{w.customer.name}{w.customer.phone ? ` · ${showPhone(w.customer.phone)}` : ""}</b></> : null}
           <span>{t === "TRANSFER" ? "Çıkış deposu" : t === "ALIS" || t === "SATIS_IADE" ? "Giriş deposu" : "Çıkış deposu"}</span><b>{w.warehouse.name}</b>
           {w.toWarehouse ? <><span>Giriş deposu</span><b>{w.toWarehouse.name}</b></> : null}
           {w.salesOrder ? <><span>Sipariş</span><b><Link href={`/siparisler/${w.salesOrder.id}`}>{w.salesOrder.docNo}</Link></b></> : null}
           {w.project ? <><span>Proje</span><b><Link href={`/projeler/${w.project.id}`}>{w.project.name}</Link> (stok projede düştü)</b></> : null}
           {w.supplierDocNo ? <><span>Tedarikçi irsaliye no</span><b>{w.supplierDocNo}</b></> : null}
-          <span>Teslimat</span><b>{[w.deliveryMethod ? DELIVERY_METHOD[w.deliveryMethod] : null, w.shipDate ? `sevk ${w.shipDate.toLocaleDateString("tr-TR")}` : null].filter(Boolean).join(" · ") || "—"}</b>
+          <span>Teslimat</span><b>{[w.deliveryMethod ? DELIVERY_METHOD[w.deliveryMethod] : null, w.shipDate ? `sevk ${w.shipDate.toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" })}` : null].filter(Boolean).join(" · ") || "—"}</b>
           {w.plate || w.driverName ? <><span>Araç / sürücü</span><b>{[w.plate, w.trailerPlate ? `dorse ${w.trailerPlate}` : null, w.vehicle?.name, w.driverName, showPhone(w.driverPhone)].filter(Boolean).join(" · ")}</b></> : null}
           {w.cargoCompany || w.cargoTrackNo ? <><span>Kargo</span><b>{[w.cargoCompany, w.cargoTrackNo ? `takip no ${w.cargoTrackNo}` : null].filter(Boolean).join(" · ")}</b></> : null}
           {w.shipAddress ? <><span>Sevk adresi</span><b>{w.shipAddress}</b></> : null}
-          {w.deliveredAt ? <><span>Teslim</span><b>{w.deliveredAt.toLocaleDateString("tr-TR")} · {w.receivedBy}{w.receivedNote ? ` · ${w.receivedNote}` : ""}</b></> : null}
+          {w.deliveredAt ? <><span>Teslim</span><b>{w.deliveredAt.toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" })} · {w.receivedBy}{w.receivedNote ? ` · ${w.receivedNote}` : ""}</b></> : null}
           {w.einvStatus ? <><span>e-İrsaliye</span><b>{w.einvNo ?? "numara bekleniyor"} · {DESPATCH_STATUS[w.einvStatus] ?? w.einvStatus}{w.einvEnv === "TEST" && w.einvStatus !== "DENEME" ? " (test ortamı)" : ""}</b></> : null}
           {invs.length ? <><span>Faturalar</span><b>{invs.map((i) => <Link key={i.id} href={i.direction === "GELEN" ? `/fatura/alis/${i.id}` : `/fatura/${i.id}`} style={{ marginRight: 6 }}>{i.invoiceNo ?? i.docNo ?? "taslak"}{i.status === "DRAFT" ? " (taslak)" : i.status === "CANCELLED" ? " (iptal)" : ""}</Link>)}</b></> : null}
           {w.note ? <><span>Not</span><b>{w.note}</b></> : null}

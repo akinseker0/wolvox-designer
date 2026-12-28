@@ -44,7 +44,7 @@ export default async function FinansOzet() {
         <Stat color="aqua" label="Bankalar (kart + havale)" value={tl(bankTotal)} href="/finans/kasalar" />
         <Stat color="green" label="Personel nakit" value={tl(sum("TECHNICIAN", "CASH"))} href="/finans/gunluk-kasa" />
         {FEATURES.partner ? <Stat color="purple" label="Partner kasaları" value={tl(sum("PARTNER"))} href="/finans/kasalar" /> : null}
-        <Stat color="yellow" label="Müşteri alacakları" value={tl(rec.total)} href="/finans/alacaklar" />
+        <Stat color="yellow" label="Servis / satış alacakları" value={tl(rec.total)} href="/finans/alacaklar" />
         <Stat color="orange" label="Bekleyen hakediş" value={tl(pendTotal)} href="/finans/hakedisler?status=PENDING" />
       </div>
       <p className="small muted">Bu ay ödenen hakediş: {tl(paidThisMonth._sum.amount)} · Açık servis: {openJobs}. Açık hesap kasa bakiyesine dahil değildir.</p>

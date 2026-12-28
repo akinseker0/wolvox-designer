@@ -3,7 +3,8 @@ import writeXlsxFile, { type Row, type Cell } from "write-excel-file/node";
 import { getSetting } from "./settings";
 
 type V = string | number | null | undefined;
-type Opts = { title?: string; info?: string[]; plain?: boolean };
+/** noTotal: rapor kendi ara / dip toplamlarını veriyor; otomatik Toplam satırı eklenmez (bölümlü raporlar). */
+type Opts = { title?: string; info?: string[]; plain?: boolean; noTotal?: boolean };
 
 // [Müşteri isteği, 2026-12-22] Bütün Excel dışa aktarımları tek rapor şablonuyla çıkar:
 // üstte firma adı, rapor adı, tarih aralığı / dönem, oluşturma tarihi ve kayıt sayısı; kalın, renkli ve sabitlenmiş başlık satırı;
@@ -21,7 +22,7 @@ const TITLES: [string, string][] = [
   ["satis-raporu", "Satış raporu"], ["cari-hareketleri", "Cari hesap hareketleri"], ["ekstre", "Hesap ekstresi"], ["cari-ekstre", "Hesap ekstresi"],
 ];
 /** Biçim: para sütunu (₺, binlik ayırıcı). Toplam: alt satırda toplanan sütunlar (birim fiyat, bakiye, oran toplanmaz). */
-const MONEY = /tutar|toplam|alınan|kalan|ciro|maliyet|hakediş|prim\b|^net|borç|alacak|gelir|gider|ödenen|giren|çıkan|^ödeme$|faiz|komisyon|masraf|kdv|matrah|değer|kâr|fiyat|bakiye|bedel|maaş|avans|kesinti|teminat|anapara|taksit tutarı|limit/i;
+const MONEY = /tutar|toplam|mesai|sgk|alınan|kalan|ciro|maliyet|hakediş|prim\b|^net|borç|alacak|gelir|gider|ödenen|giren|çıkan|^ödeme$|faiz|komisyon|masraf|kdv|matrah|değer|kâr|fiyat|bakiye|bedel|maaş|avans|kesinti|teminat|anapara|taksit tutarı|limit/i;
 const NO_SUM = /birim|ort\.|ortalama|fiyat|bakiye|kur\b|oran|%|limit/i;
 const FX = /döviz|usd|\$|eur|para birimi/i;
 
@@ -91,7 +92,10 @@ async function reportSheet(base: string, head: string[], rows: V[][], opts: Opts
   const money = head.map((h) => MONEY.test(h) && !FX.test(h) && !(qtySheet && /giren|çıkan|kalan/i.test(h)));
   const fmt = (i: number) => (fx || /\$|usd/i.test(head[i]) ? "#,##0.00" : '#,##0.00 "₺"');
   // Rapor zaten kendi toplam satırını veriyorsa (ör. hesap hareketleri) ikinci toplam eklenmez
-  const hasOwnTotal = rows.length > 0 && /^(genel )?toplam/i.test(String(rows[rows.length - 1][0] ?? ""));
+  // [DENETİM 2026-12-28] dip satırı sonda olmasa da (birden çok bölüm / dip satırı) ikinci toplam eklenmez
+  const isTotal = (r: V[]) => /(^|\s)toplam/i.test(String(r[0] ?? ""));
+  const ownTotals = rows.filter(isTotal).length;
+  const hasOwnTotal = ownTotals > 0 || !!opts.noTotal;
   const sumCols = head.map((h, i) => money[i] && !NO_SUM.test(h));
   // Tarih ve numara sütunları ortalı (başlık da), tutarlar sağa yaslı, yazılar sola
   const sample = rows.slice(0, 200);
@@ -100,7 +104,7 @@ async function reportSheet(base: string, head: string[], rows: V[][], opts: Opts
   const alignOf = (i: number) => (money[i] ? ("right" as const) : dateCol[i] || numCol[i] ? ("center" as const) : ("left" as const));
   const addTotal = !hasOwnTotal && rows.length > 1 && sumCols.some(Boolean);
 
-  const info = [...(opts.info ?? infoFromName(base)), `Oluşturma: ${now()}`, `Kayıt sayısı: ${rows.length - (hasOwnTotal ? 1 : 0)}`].join("   ·   ");
+  const info = [...(opts.info ?? infoFromName(base)), `Oluşturma: ${now()}`, `Kayıt sayısı: ${rows.length - ownTotals}`].join("   ·   ");
   const top: Row[] = [
     [{ value: company, fontWeight: "bold", fontSize: 14, columnSpan: n }, ...Array(n - 1).fill(null)],
     [{ value: title, fontWeight: "bold", fontSize: 12, textColor: "#1F3864", columnSpan: n }, ...Array(n - 1).fill(null)],
@@ -116,7 +120,7 @@ async function reportSheet(base: string, head: string[], rows: V[][], opts: Opts
     if (dt) return { value: dt, type: Date, format: s.length > 10 ? "dd.mm.yyyy hh:mm" : "dd.mm.yyyy", align: "center" };
     return { value: s, fontWeight: bold ? "bold" : undefined };
   };
-  const body: Row[] = rows.map((r, ri) => head.map((_, i) => cell(r[i], i, hasOwnTotal && ri === rows.length - 1)));
+  const body: Row[] = rows.map((r) => head.map((_, i) => cell(r[i], i, isTotal(r))));
   const totalRow: Row[] = addTotal
     ? [head.map((_, i) => (i === 0 ? { value: "Toplam", fontWeight: "bold" as const, topBorderStyle: "thin" as const } : sumCols[i] ? { value: Math.round(rows.reduce((s, r) => s + (asMoney(r[i]) ?? 0), 0) * 100) / 100, type: Number, format: fmt(i), fontWeight: "bold" as const, topBorderStyle: "thin" as const } : { value: "", topBorderStyle: "thin" as const }))]
     : [];

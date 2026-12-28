@@ -76,10 +76,10 @@ export default async function Yedekleme() {
         <Card title="Yedek">
           <p className="small">
             {sch.enabled ? <>Otomatik yedek <b>açık</b>: her gece {String(sch.hour).padStart(2, "0")}:00&apos;da alınır, son {sch.keepDays} gün saklanır.</> : <>Otomatik yedek <b>kapalı</b>.</>}
-            {last ? <> Son otomatik yedek {when(last.at)}: {last.ok ? "alındı" : `alınamadı (${last.error})`}.{last.photos ? (last.photos.ok ? ` Fotoğraf kopyası: ${last.photos.copied} yeni dosya, toplam ${last.photos.total}.` : ` Fotoğraf kopyası alınamadı (${last.photos.error}).`) : null}</> : null}
+            {last ? <> Son yedek {when(last.at)}: {last.ok ? "alındı" : `alınamadı (${last.error})`}.{last.photos ? (last.photos.ok ? ` Fotoğraf kopyası: ${last.photos.copied} yeni dosya, toplam ${last.photos.total}.` : ` Fotoğraf kopyası alınamadı (${last.photos.error}).`) : null}</> : null}
           </p>
           <p className="small muted">Gece yedeği yalnız veritabanını alır. Fotoğraf ve belgeler yedek klasöründeki &quot;dosyalar&quot; klasörüne bir kez kopyalanır; her gece yalnız yeni eklenenler kopyalanır, hiçbiri silinmez.</p>
-          {stale ? <div className="warnbox">Son otomatik yedek 36 saatten eski ya da hiç alınmadı. &quot;Şimdi yedek al&quot;a basın.</div> : null}
+          {stale ? <div className="warnbox">Son yedek 36 saatten eski ya da hiç alınmadı. &quot;Şimdi yedek al&quot;a basın.</div> : null}
           {schedulerQuiet ? <div className="warnbox">Zamanlayıcı 2 saattir çalışmamış görünüyor; otomatik yedek alınamaz. Sunucuda README → Zamanlanmış görevler&apos;deki satır eklenmeli.</div> : null}
           <div className="actions">
             <form action={runBackupNow} className="inline"><Submit className="primary">Şimdi yedek al</Submit></form>

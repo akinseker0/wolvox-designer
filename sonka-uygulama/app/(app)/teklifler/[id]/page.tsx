@@ -31,7 +31,7 @@ export default async function Teklif({ params }: { params: Promise<{ id: string 
   const old = !!q.supersededAt;
   const no = quoteNoText(q);
   const link = `${base}/belge/${await docShareToken("teklif", q.id)}`;
-  const wa = `Merhaba${p.name && p.name !== "—" ? " " + p.name : ""}, ${co.name} olarak hazırladığımız ${no} numaralı${q.subject ? ` "${q.subject}"` : ""} teklifin toplamı ${money(t.total, q.currency)}${q.validUntil ? `, geçerlilik tarihi ${q.validUntil.toLocaleDateString("tr-TR")}` : ""}. Teklifi buradan açabilirsiniz: ${link}`;
+  const wa = `Merhaba${p.name && p.name !== "—" ? " " + p.name : ""}, ${co.name} olarak hazırladığımız ${no} numaralı${q.subject ? ` "${q.subject}"` : ""} teklifin toplamı ${money(t.total, q.currency)}${q.validUntil ? `, geçerlilik tarihi ${q.validUntil.toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" })}` : ""}. Teklifi buradan açabilirsiniz: ${link}`;
   const expired = q.validUntil && q.validUntil < new Date() && (q.status === "DRAFT" || q.status === "SENT");
   return (
     <>
@@ -62,7 +62,7 @@ export default async function Teklif({ params }: { params: Promise<{ id: string 
                 </form>
               </>
             )}
-            {q.approvedAt ? <p className="small">Onay tarihi: {q.approvedAt.toLocaleDateString("tr-TR")}</p> : null}
+            {q.approvedAt ? <p className="small">Onay tarihi: {q.approvedAt.toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" })}</p> : null}
             {q.status === "REJECTED" && q.rejectReason ? <p className="small">Ret nedeni: {q.rejectReason}</p> : null}
             {orders.length ? <p className="small">Sipariş: {orders.map((o) => <Link key={o.id} href={`/siparisler/${o.id}`} style={{ marginRight: 6 }}>{o.docNo}</Link>)}</p>
               : q.status === "ACCEPTED" && !q.customerId ? <p className="small muted">Siparişe dönüştürmek için teklifi kayıtlı bir müşteriye bağlayın.</p> : null}
@@ -72,7 +72,7 @@ export default async function Teklif({ params }: { params: Promise<{ id: string 
               {revs.map((r) => (
                 <tr key={r.id}>
                   <td>{r.id === q.id ? <b>{r.revisionNo ? `R${r.revisionNo}` : "İlk hali"}</b> : <Link href={`/teklifler/${r.id}`}>{r.revisionNo ? `R${r.revisionNo}` : "İlk hali"}</Link>}</td>
-                  <td>{r.createdAt.toLocaleDateString("tr-TR")}</td>
+                  <td>{r.createdAt.toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" })}</td>
                   <td>{QUOTE_STATUS[r.status]}{r.supersededAt ? " · eski" : ""}</td>
                 </tr>
               ))}
@@ -96,7 +96,7 @@ export default async function Teklif({ params }: { params: Promise<{ id: string 
           {logs.length ? (
             <Card title="Gönderim geçmişi">
               <Table head={["Tarih", "Kanal", "Alıcı", "Durum"]}>
-                {logs.map((l) => <tr key={l.id}><td>{l.createdAt.toLocaleString("tr-TR")}</td><td>{l.channel === "WHATSAPP" ? "WhatsApp" : "E-posta"}</td><td>{l.to ?? "—"}</td><td>{SEND_STATUS[l.status] ?? l.status}</td></tr>)}
+                {logs.map((l) => <tr key={l.id}><td>{l.createdAt.toLocaleString("tr-TR", { timeZone: "Europe/Istanbul" })}</td><td>{l.channel === "WHATSAPP" ? "WhatsApp" : "E-posta"}</td><td>{l.to ?? "—"}</td><td>{SEND_STATUS[l.status] ?? l.status}</td></tr>)}
               </Table>
             </Card>
           ) : null}

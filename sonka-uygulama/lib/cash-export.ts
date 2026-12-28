@@ -8,6 +8,8 @@ import { companyBlock } from "./pdfDocs";
 import { CASH_KIND, balanceBefore, period } from "./finance";
 import { CATEGORY_LABEL } from "./bank-labels";
 
+const METHOD_TR: Record<string, string> = { CASH: "Nakit", CARD: "Kredi kartı", TRANSFER: "Havale / EFT", OTHER: "Diğer", CHEQUE: "Çek / senet", OPEN: "Açık hesap" };
+
 const r2 = (x: number) => Math.round(x * 100) / 100;
 
 /** Kasa / banka hesap ekstresi: Excel ya da PDF (?bicim=pdf), dönem seçimiyle. */
@@ -37,6 +39,6 @@ export async function cashStatement(req: Request, where: Prisma.CashMovementWher
     });
     return pdfResponse(buf, `${file}-${isoDate(new Date())}.pdf`, true);
   }
-  return sheetResponse(`${file}-${isoDate(new Date())}.xlsx`, ["Tarih", "Tür", "Belge no", "Açıklama", "Ödeme", "Giren", "Çıkan", "Bakiye", "Para birimi"],
-    [["", "Dönem başı", "", "", "", "", "", r2(start), currency], ...lines.map((l) => [dt(l.m.createdAt), l.what, l.m.docNo ?? "", l.m.note ?? "", l.m.method, l.a > 0 ? l.a : "", l.a < 0 ? -l.a : "", l.run, currency])]);
+  return sheetResponse(`${file}-${isoDate(new Date())}.xlsx`, ["Tarih", "Tür", "Belge no", "Açıklama", "Ödeme şekli", "Giren", "Çıkan", "Bakiye", "Para birimi"],
+    [["", "Dönem başı", "", "", "", "", "", r2(start), currency], ...lines.map((l) => [dt(l.m.createdAt), l.what, l.m.docNo ?? "", l.m.note ?? "", METHOD_TR[l.m.method] ?? l.m.method, l.a > 0 ? l.a : "", l.a < 0 ? -l.a : "", l.run, currency])]);
 }

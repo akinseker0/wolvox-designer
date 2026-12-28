@@ -48,7 +48,7 @@ export default async function Hareketler({ searchParams }: { searchParams: Promi
               const ref = src(m);
               return (
                 <tr key={m.id}>
-                  <td>{dt(m.createdAt)}</td><td>{moveKindLabel(m)}</td>
+                  <td>{dt(m.date ?? m.createdAt)}</td><td>{moveKindLabel(m)}</td>
                   <td><Link href={`/urunler?id=${m.productId}`}>{m.product.name}</Link></td>
                   <td className="r">{qty(m.quantity)}</td><td className="r">{m.unitCost != null ? tl(m.unitCost) : ""}</td><td className="r">{m.amount != null ? tl(m.amount) : ""}</td><td>{m.warehouse.name}</td>{FEATURES.partner ? <td>{refs.ownerName(m.owner, m.ownerPartnerId)}</td> : null}
                   <td className="small">{ref ? (ref.href ? <Link href={ref.href}>{ref.label}</Link> : ref.label) : null} {m.note}</td>

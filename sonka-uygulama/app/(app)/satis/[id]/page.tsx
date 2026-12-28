@@ -37,12 +37,12 @@ export default async function Satis({ params, searchParams }: { params: Promise<
   return (
     <>
       {sp.ok === "Satış tamamlandı" ? <ClearCart /> : null}
-      <PageHead title={`Satış #${s.saleNo}`} sub={<>{s.customer ? <Link href={`/musteriler/${s.customer.id}`}>{s.customer.name}</Link> : "Müşteri seçilmedi"} · {s.createdAt.toLocaleString("tr-TR")} · Satıcı: {s.seller.name}{s.cancelledAt ? <> · <span className="badge b-CANCELLED">İptal edildi</span></> : null}</>}>
+      <PageHead title={`Satış #${s.saleNo}`} sub={<>{s.customer ? <Link href={`/musteriler/${s.customer.id}`}>{s.customer.name}</Link> : "Müşteri seçilmedi"} · {s.createdAt.toLocaleString("tr-TR", { timeZone: "Europe/Istanbul" })} · Satıcı: {s.seller.name}{s.cancelledAt ? <> · <span className="badge b-CANCELLED">İptal edildi</span></> : null}</>}>
         <a className="btn" href={`/satis-fis/${s.id}`} target="_blank" rel="noreferrer">Fiş yazdır</a>
         {wo ? <Link className="btn" href={`/is-emirleri/${wo.id}`}>Montaj servisi #{wo.orderNo}</Link> : null}
         <Link className="btn primary" href="/satis/yeni">Satış yap</Link>
       </PageHead>
-      {s.cancelledAt ? <div className="flash err">İptal: {s.cancelReason} ({s.cancelledAt.toLocaleString("tr-TR")}). Ürünler depoya döndü, alınan para iade kaydıyla düşüldü.</div> : null}
+      {s.cancelledAt ? <div className="flash err">İptal: {s.cancelReason} ({s.cancelledAt.toLocaleString("tr-TR", { timeZone: "Europe/Istanbul" })}). Ürünler depoya döndü, alınan para iade kaydıyla düşüldü.</div> : null}
       <div className="quote-view qv-side">
         <div>
           <Card title="Ürünler">

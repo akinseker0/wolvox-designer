@@ -84,7 +84,7 @@ export async function dashCounts(p: DashPeriod, show: { money: boolean; cheque: 
     cnt("is"), cnt("servis"), cnt("tamamlanan"), cnt("bekleyen"), cnt("acil"),
     show.money ? openItems(db) : Promise.resolve([]),
     show.cheque ? db.cheque.findMany({ where: { status: { in: OPEN_STATUSES }, dueDate: { gte: p.from, lt: p.to } }, select: { docType: true, amount: true, paidAmount: true } }) : Promise.resolve([]),
-    show.money ? db.payment.aggregate({ _sum: { amount: true }, _count: true, where: { reversedAt: null, method: { not: "OPEN" }, createdAt: { gte: p.from, lt: p.to } } }) : Promise.resolve(null),
+    show.money ? dashPayments(p, 100000) : Promise.resolve([]),
     show.bakim ? db.maintenanceReminder.count({ where: bakimWhere(p) }) : Promise.resolve(0),
     cnt("atanan"),
   ]);
@@ -97,7 +97,7 @@ export async function dashCounts(p: DashPeriod, show: { money: boolean; cheque: 
     alacak: { due: sum(due.filter((i) => i.open > 0)), late: sum(late.filter((i) => i.open > 0)), cnt: due.filter((i) => i.open > 0).length },
     borc: { due: 0 - sum(due.filter((i) => i.open < 0)), late: 0 - sum(late.filter((i) => i.open < 0)), cnt: due.filter((i) => i.open < 0).length },
     cek: { cnt: cheques.length, inSum: inCh.reduce((s, c) => s + remaining(c), 0), outSum: outCh.reduce((s, c) => s + remaining(c), 0) },
-    tahsilat: { sum: n(paid?._sum.amount), cnt: paid?._count ?? 0 },
+    tahsilat: { sum: Math.round(paid.reduce((s, x) => s + x.amount, 0) * 100) / 100, cnt: paid.length },
   };
 }
 
@@ -118,11 +118,50 @@ export function dashCheques(p: DashPeriod) {
   return db.cheque.findMany({ where: { status: { in: OPEN_STATUSES }, dueDate: { gte: p.from, lt: p.to } }, orderBy: { dueDate: "asc" }, take: 200, include: { customer: { select: { name: true } } } });
 }
 
-export function dashPayments(p: DashPeriod) {
-  return db.payment.findMany({
-    where: { reversedAt: null, method: { not: "OPEN" }, createdAt: { gte: p.from, lt: p.to } }, orderBy: { createdAt: "desc" }, take: 200,
-    select: { id: true, amount: true, method: true, createdAt: true, workOrder: { select: { id: true, orderNo: true, customer: { select: { name: true } } } }, sale: { select: { id: true, saleNo: true, customer: { select: { name: true } } } }, customerId: true },
-  });
+export type DashPayment = { id: string; amount: number; method: string; createdAt: Date; label: string; href: string | null; customer: string };
+
+/** [DENETİM 2026-12-28] Tahsilat kutusu ve listesi tek kaynaktan: servis / satış tahsilatı (Payment) + cari tahsilat, çek / senet
+ *  tahsili ve proje tahsilatı (kasa / banka hareketi). Geri alınanlar sayılmaz. Önce yalnız Payment okunuyordu; cari nakit ve
+ *  havale tahsilatı kutuda görünmüyordu. take: listede en çok kaç satır (kutu hepsini sayar). */
+export async function dashPayments(p: DashPeriod, take = 500): Promise<DashPayment[]> {
+  const [pays, moves] = await Promise.all([
+    db.payment.findMany({
+      // cari kartından kartla tahsilat hem Payment hem kasa / banka hareketi yazar: kasa / banka hareketinden sayılır
+      where: { reversedAt: null, method: { not: "OPEN" }, accountMovementId: null, createdAt: { gte: p.from, lt: p.to }, amount: { gt: 0 } }, orderBy: { createdAt: "desc" }, take,
+      select: { id: true, amount: true, method: true, createdAt: true, workOrder: { select: { id: true, orderNo: true, customer: { select: { name: true } } } }, sale: { select: { id: true, saleNo: true, customer: { select: { name: true } } } }, customerId: true },
+    }),
+    db.cashMovement.findMany({
+      where: { amount: { gt: 0 }, createdAt: { gte: p.from, lt: p.to }, OR: [{ kind: "TAHSILAT", refType: { in: ["AccountMovement", "ProjectCollection"] } }, { kind: "CEK_TAHSIL" }] },
+      orderBy: { createdAt: "desc" }, take, select: { id: true, amount: true, method: true, createdAt: true, kind: true, refType: true, refId: true },
+    }),
+  ]);
+  const refIds = (t: string) => [...new Set(moves.filter((m) => m.refType === t && m.refId).map((m) => m.refId!))];
+  const [rev, ams, chs, pcs] = moves.length ? await Promise.all([
+    db.cashMovement.findMany({ where: { kind: "IADE", amount: { lt: 0 }, OR: [{ refType: "CashMovement", refId: { in: moves.map((m) => m.id) } }, ...["AccountMovement", "Cheque", "ProjectCollection"].map((t) => ({ refType: t, refId: { in: refIds(t) } }))] }, select: { refType: true, refId: true } }),
+    db.accountMovement.findMany({ where: { id: { in: refIds("AccountMovement") } }, select: { id: true, customerId: true, customer: { select: { name: true } } } }),
+    db.cheque.findMany({ where: { id: { in: refIds("Cheque") } }, select: { id: true, customer: { select: { name: true } } } }),
+    db.projectCollection.findMany({ where: { id: { in: refIds("ProjectCollection") } }, select: { id: true, project: { select: { id: true, name: true, customer: { select: { name: true } } } } } }),
+  ]) : [[], [], [], []];
+  const reversed = new Set(rev.map((r) => `${r.refType}|${r.refId}`));
+  const am = new Map(ams.map((x) => [x.id, x])), ch = new Map(chs.map((x) => [x.id, x])), pc = new Map(pcs.map((x) => [x.id, x]));
+  const out: DashPayment[] = [
+    ...pays.map((x) => ({
+      id: x.id, amount: n(x.amount), method: x.method, createdAt: x.createdAt,
+      label: x.workOrder ? `Servis #${x.workOrder.orderNo}` : x.sale ? `Satış #${x.sale.saleNo}` : "Tahsilat",
+      href: x.workOrder ? `/is-emirleri/${x.workOrder.id}` : x.sale ? `/satis/${x.sale.id}` : x.customerId ? `/musteriler/${x.customerId}/cari` : null,
+      customer: x.workOrder?.customer.name ?? x.sale?.customer?.name ?? "—",
+    })),
+    ...moves.filter((m) => !reversed.has(`CashMovement|${m.id}`) && !reversed.has(`${m.refType}|${m.refId}`)).map((m) => {
+      const a = m.refType === "AccountMovement" ? am.get(m.refId ?? "") : undefined, c = m.refType === "Cheque" ? ch.get(m.refId ?? "") : undefined, j = m.refType === "ProjectCollection" ? pc.get(m.refId ?? "") : undefined;
+      return {
+        id: m.id, amount: n(m.amount), method: m.method, createdAt: m.createdAt,
+        label: m.kind === "CEK_TAHSIL" ? "Çek / senet tahsili" : j ? `Proje ${j.project.name}` : "Cari tahsilat",
+        href: a ? `/musteriler/${a.customerId}/cari` : c ? `/finans/cek-senet/${c.id}` : j ? `/projeler/${j.project.id}` : null,
+        customer: a?.customer.name ?? c?.customer?.name ?? j?.project.customer?.name ?? "—",
+      };
+    }),
+  ];
+  return out.sort((x, y) => +y.createdAt - +x.createdAt).slice(0, take);
 }
 
 /**

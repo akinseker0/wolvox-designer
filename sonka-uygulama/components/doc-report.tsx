@@ -49,5 +49,5 @@ export function DocReport({ title, sub, path, sp, rep, picks = [], excel = true,
 /** Excel: aynı süzgeçle bütün satırlar ve toplamlar. */
 export function reportSheetRows(rep: Report) {
   const first = rep.money.length ? Math.min(...rep.money) : rep.head.length;
-  return [...rep.rows.map((r) => r.cells), ...rep.foot.map((t) => [t.label, ...Array(first - 1).fill(null), ...t.cells])];
+  return [...rep.rows.map((r) => r.cells), ...rep.foot.map((t) => [`Toplam · ${t.label}`, ...Array(first - 1).fill(null), ...t.cells])];
 }

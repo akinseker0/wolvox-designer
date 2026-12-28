@@ -77,7 +77,7 @@ export default async function DepoHareketleri({ searchParams }: { searchParams: 
                   const q = Number(m.quantity);
                   return (
                     <tr key={m.id}>
-                      <td>{dt(m.createdAt)}</td><td>{moveKindLabel(m)}</td>
+                      <td>{dt(m.date ?? m.createdAt)}</td><td>{moveKindLabel(m)}</td>
                       <td className="small">{ref ? (ref.href ? <Link href={ref.href}>{ref.label}</Link> : ref.label) : m.manual ? "Elle" : ""}</td>
                       <td>{m.product.code ?? "—"}</td>
                       <td><Link href={`/urunler?id=${m.product.id}`}>{m.product.name}</Link></td>

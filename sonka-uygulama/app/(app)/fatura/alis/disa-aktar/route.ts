@@ -17,5 +17,5 @@ export async function GET(req: Request) {
     rows.map((r) => {
       const t = totalsOf(r.totals), rate = r.currency === "TRY" ? 1 : n(r.fxRate);
       return [dt(r.issuedAt ?? r.createdAt), r.docNo ?? "taslak", PURCHASE_TYPES[r.docType as keyof typeof PURCHASE_TYPES] ?? r.docType ?? "", r.buyerName ?? "", r.buyerTaxNo ?? "", r.supplierInvoiceNo ?? "", r.dueDate ? dt(r.dueDate) : "", PURCHASE_STATUS[r.status] ?? r.status, r.currency, rate, t.subtotal, t.discount, t.vat, t.total, t.withholding, t.payable, Math.round(t.payable * rate * 100) / 100];
-    }));
+    }), { noTotal: true }); // durum, para birimi ve iade karışık: otomatik toplam yanıltır
 }

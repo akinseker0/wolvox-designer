@@ -72,7 +72,7 @@ export default async function Uretim({ params }: { params: Promise<{ id: string 
         <Table head={["Kayıt", "Ürün", "Depo", "Miktar", "Birim maliyet", "Tutar", "Açıklama"]}>
           {moves.map((m) => (
             <tr key={m.id}>
-              <td>{dt(m.createdAt)}</td><td>{m.product.name}</td><td>{m.warehouse.name}</td>
+              <td>{dt(m.date ?? m.createdAt)}</td><td>{m.product.name}</td><td>{m.warehouse.name}</td>
               <td className="r">{n(m.quantity) > 0 ? "+" : ""}{qty(m.quantity)}</td>
               <td className="r">{m.unitCost == null ? "—" : tl(m.unitCost)}</td>
               <td className="r">{m.amount == null ? "—" : tl(m.amount)}</td>

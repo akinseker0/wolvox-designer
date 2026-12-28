@@ -59,7 +59,7 @@ export default async function Maliyet({ searchParams }: { searchParams: Promise<
             {rows.map((r) => (
               <tr key={r.p.id}>
                 <td className="small">{r.p.code ?? "—"}</td>
-                <td><Link href={`/stok/hareketler?q=${encodeURIComponent(r.p.code ?? r.p.name)}`}>{r.p.name}</Link></td>
+                <td><Link href={`/stok/hareketler?urun=${r.p.id}${sp.tarih ? `&bit=${sp.tarih}` : ""}`}>{r.p.name}</Link></td>
                 <td className="r">{qty(r.stock)} {r.p.unit?.name ?? ""}</td>
                 <td className="r">{r.last != null ? tl(r.last) : r.p.purchasePrice != null ? <span className="small muted">{r.p.purchaseCurrency}</span> : "—"}</td>
                 <td className="r">{r.avg != null ? tl(r.avg) : "—"}</td>

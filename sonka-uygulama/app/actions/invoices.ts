@@ -333,6 +333,11 @@ export async function cancelInvoice(fd: FormData) {
   await attempt(async () => {
     const inv = await db.invoice.findUnique({ where: { id: str(fd, "id") } });
     if (!inv || !["SENT", "ERROR"].includes(inv.status)) throw new UserError("Bu fatura iptal edilemez");
+    // [DENETİM 2026-12-28] iadesi kesilmiş fatura iptal edilirse mal iki kez döner, iade alacağı tek başına kalır
+    if (inv.type !== "IADE") {
+      const ret = await db.invoice.findFirst({ where: { refInvoiceId: inv.id, type: "IADE", status: "SENT" }, select: { invoiceNo: true, docNo: true } });
+      if (ret) throw new UserError(`Bu faturanın iadesi kesilmiş (${ret.invoiceNo ?? ret.docNo ?? "iade faturası"}). Önce iade faturasını iptal edin`);
+    }
     // Entegratörlerin iptal servisi kullanılmıyor (kullanıcının diğer ERP'sinde de yok): gönderilmiş e-Arşiv entegratör portalından
     // iptal edilir, burada yalnız kayıt iptal edilir. e-Fatura'da iptal alıcıyla anlaşarak (iade faturası ya da GİB portalı) yapılır.
     if (inv.status === "SENT" && inv.einvStatus === "GONDERILDI" && inv.environment === "LIVE" && str(fd, "portalAck") !== "on")

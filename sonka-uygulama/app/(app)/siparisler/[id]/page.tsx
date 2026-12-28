@@ -44,7 +44,7 @@ export default async function Siparis({ params }: { params: Promise<{ id: string
   const canShip = !o.cancelledAt && o.lines.some((l) => remainingQty(l) > 0) && can(me, "waybills.manage");
   const editable = !o.cancelledAt && o.lines.every((l) => doneQty(l) === 0 && n(l.cancelledQty) === 0);
   const link = `${base}/belge/${await docShareToken("siparis", o.id)}`;
-  const wa = `Merhaba ${o.customer.name}, ${co.name} olarak ${o.docNo} numaralı siparişinizi aldık. Toplam ${money(t.total, o.currency)}${o.deliveryDate ? `, teslim tarihi ${o.deliveryDate.toLocaleDateString("tr-TR")}` : ""}. Sipariş formu: ${link}`;
+  const wa = `Merhaba ${o.customer.name}, ${co.name} olarak ${o.docNo} numaralı siparişinizi aldık. Toplam ${money(t.total, o.currency)}${o.deliveryDate ? `, teslim tarihi ${o.deliveryDate.toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" })}` : ""}. Sipariş formu: ${link}`;
   return (
     <>
       <PageHead title={`Sipariş ${o.docNo}`} sub={<><Link href={`/musteriler/${o.customer.id}`}>{o.customer.name}</Link> · <b>{money(t.total, o.currency)}</b>{o.currency !== "TRY" && o.fxRate ? ` (${tl(t.total * n(o.fxRate))})` : ""} · <span className={`badge ${ORDER_BADGE[o.status] ?? ""}`}>{ORDER_STATUS[o.status] ?? o.status}</span></>}>
@@ -57,8 +57,8 @@ export default async function Siparis({ params }: { params: Promise<{ id: string
       </PageHead>
       <Card>
         <div className="kv">
-          <span>Sipariş tarihi</span><b>{o.date.toLocaleDateString("tr-TR")}</b>
-          <span>Teslim tarihi</span><b>{o.deliveryDate ? o.deliveryDate.toLocaleDateString("tr-TR") : "—"}</b>
+          <span>Sipariş tarihi</span><b>{o.date.toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" })}</b>
+          <span>Teslim tarihi</span><b>{o.deliveryDate ? o.deliveryDate.toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" }) : "—"}</b>
           {o.quote ? <><span>Teklif</span><b><Link href={`/teklifler/${o.quote.id}`}>#{o.quote.quoteNo}{o.quote.revisionNo ? `-R${o.quote.revisionNo}` : ""}</Link></b></> : null}
           {o.shipAddress ? <><span>Sevk adresi</span><b>{o.shipAddress}</b></> : null}
           {o.paymentTerms ? <><span>Ödeme koşulları</span><b>{o.paymentTerms}</b></> : null}
@@ -117,7 +117,7 @@ export default async function Siparis({ params }: { params: Promise<{ id: string
                 <label className="f wide">Kasa / banka<select name="source" required defaultValue={sources[0]?.id ?? ""}>{sources.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}</select></label>
                 <div className="wide"><Submit>Avansı kaydet</Submit></div>
               </form>
-              {advances.length ? <p className="small">{advances.map((a) => `${a.date.toLocaleDateString("tr-TR")} ${tl(n(a.credit))}`).join(" · ")}</p> : null}
+              {advances.length ? <p className="small">{advances.map((a) => `${a.date.toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" })} ${tl(n(a.credit))}`).join(" · ")}</p> : null}
               <p className="small muted">Avans müşterinin cari hesabına alacak yazılır; fatura kesilince bakiyeden düşer.</p>
             </Card>
           ) : null}
@@ -128,7 +128,7 @@ export default async function Siparis({ params }: { params: Promise<{ id: string
           {logs.length ? (
             <Card title="Gönderim geçmişi">
               <Table head={["Tarih", "Kanal", "Alıcı", "Durum"]}>
-                {logs.map((l) => <tr key={l.id}><td>{l.createdAt.toLocaleString("tr-TR")}</td><td>{l.channel === "WHATSAPP" ? "WhatsApp" : "E-posta"}</td><td>{l.to ?? "—"}</td><td>{SEND_STATUS[l.status] ?? l.status}</td></tr>)}
+                {logs.map((l) => <tr key={l.id}><td>{l.createdAt.toLocaleString("tr-TR", { timeZone: "Europe/Istanbul" })}</td><td>{l.channel === "WHATSAPP" ? "WhatsApp" : "E-posta"}</td><td>{l.to ?? "—"}</td><td>{SEND_STATUS[l.status] ?? l.status}</td></tr>)}
               </Table>
             </Card>
           ) : null}

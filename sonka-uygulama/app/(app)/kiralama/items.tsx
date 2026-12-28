@@ -59,8 +59,8 @@ export function RentalTerms({ today, day }: { today: string; day: number }) {
       <label className="f">Bakım aralığı (ay)<input type="number" name="maintenanceMonths" min={0} max={60} defaultValue={6} /></label>
       <div className="wide quote-totals" style={{ padding: 10, background: "var(--panel)", borderRadius: 6 }}>
         <div className="row-between"><span>Taksit sayısı</span><b>{months > 0 ? months : "—"}</b></div>
-        <div className="row-between"><span>İlk ödeme</span><b>{first ? first.toLocaleDateString("tr-TR") : "—"}</b></div>
-        <div className="row-between"><span>Son ödeme</span><b>{last ? last.toLocaleDateString("tr-TR") : "—"}</b></div>
+        <div className="row-between"><span>İlk ödeme</span><b>{first ? first.toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" }) : "—"}</b></div>
+        <div className="row-between"><span>Son ödeme</span><b>{last ? last.toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" }) : "—"}</b></div>
         <div className="row-between"><span>Toplam kira</span><b>{tl(monthly * Math.max(0, months))}</b></div>
         {deposit ? <div className="row-between"><span>Depozito</span><b>{tl(deposit)}</b></div> : null}
       </div>

@@ -16,5 +16,5 @@ export async function GET(req: Request) {
     ...r.vade.map((x) => ["Vade (açık evrak)", x.label, x.inCnt, r2(x.inSum), x.outCnt, r2(x.outSum), null, null]),
     ...r.cari.map((x) => ["Cari (açık evrak)", x.name, x.inCnt, r2(x.inSum), x.outCnt, r2(x.outSum), r2(x.overdue), x.next ? d(x.next) : null]),
   ];
-  return sheetResponse("cek-senet-raporu.csv", ["Bölüm", "Ad", "Alınacak adet", "Alınacak tutar", "Ödenecek adet", "Ödenecek tutar", "Vadesi geçmiş", "En yakın vade"], rows);
+  return sheetResponse("cek-senet-raporu.csv", ["Bölüm", "Ad", "Alınacak adet", "Alınacak tutar", "Ödenecek adet", "Ödenecek tutar", "Vadesi geçmiş", "En yakın vade"], rows, { noTotal: true }); // üç bölüm alt alta: toplanmaz
 }

@@ -34,6 +34,7 @@ export async function projectServices(projectIds: string[]): Promise<ProjectServ
     select: {
       id: true, orderNo: true, projectId: true, projectMode: true, status: true, scheduledAt: true, doneAt: true, totalAmount: true, service: { select: { name: true } },
       items: { select: { kind: true, quantity: true, unitCost: true, fromSale: true, result: true } },
+      externals: { select: { cost: true } },
       earnings: { select: { type: true, amount: true } },
       payments: { where: { reversedAt: null, method: { not: "OPEN" } }, select: { amount: true } },
     },
@@ -46,8 +47,10 @@ export async function projectServices(projectIds: string[]): Promise<ProjectServ
     return {
       projectId: w.projectId!, id: w.id, orderNo: w.orderNo, service: w.service.name, date: w.doneAt ?? w.scheduledAt, status: w.status, mode: w.projectMode ?? "DAHIL",
       income: w.projectMode === "UCRETLI" && done ? r2(n(w.totalAmount)) : 0,
-      material: r2(w.items.filter((i) => i.kind === "PRODUCT" && !i.fromSale && i.result !== "CANCELLED").reduce((a, i) => a + n(i.quantity) * n(i.unitCost ?? 0), 0)),
-      labor: r2(w.earnings.filter((e) => e.type === "IS_EMRI").reduce((a, e) => a + n(e.amount), 0)),
+      // [DENETİM 2026-12-28] Kâr / Zarar ve Gelir / Gider ile aynı hesap: yapılmayan kalem sayılmaz, dış servis gideri malzemeye,
+      // satıcı / satış primi işçiliğe girer (önce proje sayfası primi ve dış servisi düşmüyordu)
+      material: r2(w.items.filter((i) => i.kind === "PRODUCT" && !i.fromSale && i.result !== "CANCELLED" && i.result !== "NOT_DONE").reduce((a, i) => a + n(i.quantity) * n(i.unitCost ?? 0), 0) + w.externals.reduce((a, e) => a + n(e.cost), 0)),
+      labor: r2(w.earnings.filter((e) => e.type === "IS_EMRI" || e.type === "SATICI_PRIMI" || e.type === "SATIS_PRIMI").reduce((a, e) => a + n(e.amount), 0)),
       paid: r2(paid),
     };
   });

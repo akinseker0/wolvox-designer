@@ -50,9 +50,9 @@ export default async function Siparisler({ searchParams }: { searchParams: Promi
                 return (
                   <tr key={o.id}>
                     <td><Link href={`/siparisler/${o.id}`}>{o.docNo}</Link></td>
-                    <td>{o.date.toLocaleDateString("tr-TR")}</td>
+                    <td>{o.date.toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" })}</td>
                     <td><Link href={`/musteriler/${o.customer.id}`}>{o.customer.name}</Link></td>
-                    <td>{o.deliveryDate ? o.deliveryDate.toLocaleDateString("tr-TR") : "—"}{late ? <div><span className="badge b-bad">Gecikti</span></div> : null}</td>
+                    <td>{o.deliveryDate ? o.deliveryDate.toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" }) : "—"}{late ? <div><span className="badge b-bad">Gecikti</span></div> : null}</td>
                     <td className="r">{money(orderTotals(o).total, o.currency)}{o.currency !== "TRY" ? <div className="small muted">{tl(orderTotalTl(o))}</div> : null}</td>
                     <td className="r">{left} / {o.lines.length}</td>
                     <td><span className={`badge ${ORDER_BADGE[o.status] ?? ""}`}>{ORDER_STATUS[o.status] ?? o.status}</span></td>

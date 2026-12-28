@@ -30,7 +30,7 @@ export default async function YeniFatura({ searchParams }: { searchParams: Promi
   const [tc, products, warehouses, refs] = await Promise.all([
     turkcell(),
     db.product.findMany({ where: { deletedAt: null }, select: { id: true, name: true, salePrice: true, vatRate: true, pricesIncludeVat: true, vatExemptionCode: true, withholdingCode: true, trackMode: true, unit2Id: true, unit2Factor: true }, orderBy: { name: "asc" } }),
-    db.warehouse.findMany({ where: { isActive: true, type: { not: "PROJE" } }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    db.warehouse.findMany({ where: { isActive: true, type: { not: "PROJE" } }, select: { id: true, name: true }, orderBy: [{ type: "asc" }, { name: "asc" }] }), // [DENETİM] merkez depo önce: varsayılan o
     invoiceFormRefs(["SATIS_FATURASI", "SATIS_IADE"]).then(async (r) => ({ ...r, website: (await companyInfo()).website })),
   ]);
   const unitNames = new Map((await db.unit.findMany({ select: { id: true, name: true } })).map((u) => [u.id, u.name]));
@@ -46,7 +46,7 @@ export default async function YeniFatura({ searchParams }: { searchParams: Promi
   } else if (one("iade")) {
     const o = await db.invoice.findUnique({ where: { id: one("iade") } });
     if (!o || o.status !== "SENT" || o.type === "IADE") error = "İade edilecek fatura kesilmiş bir satış faturası olmalı.";
-    else init = { customerId: o.customerId, buyerName: o.buyerName ?? "", buyerTaxNo: o.buyerTaxNo ?? "", buyerTaxOffice: o.buyerTaxOffice ?? "", buyerAddress: o.buyerAddress ?? "", type: "IADE", warehouseId: o.warehouseId, workOrderIds: [], lines: asLines(o.lines).map((l) => (l.source ?? "").startsWith("SO:") ? { ...l, source: `SOR:${l.source!.slice(3)}` } : l), currency: o.currency, fxRate: o.fxRate ? n(o.fxRate) : null, discountPct: o.discountPct ? n(o.discountPct) : null, discountAmount: o.discountAmount ? n(o.discountAmount) : null, refInvoiceId: o.id, refInvoiceNo: o.invoiceNo, refInvoiceDate: o.issuedAt ? isoDate(o.issuedAt) : null };
+    else init = { customerId: o.customerId, buyerName: o.buyerName ?? "", buyerTaxNo: o.buyerTaxNo ?? "", buyerTaxOffice: o.buyerTaxOffice ?? "", buyerAddress: o.buyerAddress ?? "", type: "IADE", warehouseId: o.warehouseId, workOrderIds: [], lines: asLines(o.lines).map((l) => (l.source ?? "").startsWith("SO:") ? { ...l, source: `SOR:${l.source!.slice(3)}` } : (l.source ?? "").startsWith("WB:") ? { ...l, source: null } : l) /* [DENETİM] irsaliyeden kesilen faturanın iadesi: mal seçili depoya girer */, currency: o.currency, fxRate: o.fxRate ? n(o.fxRate) : null, discountPct: o.discountPct ? n(o.discountPct) : null, discountAmount: o.discountAmount ? n(o.discountAmount) : null, refInvoiceId: o.id, refInvoiceNo: o.invoiceNo, refInvoiceDate: o.issuedAt ? isoDate(o.issuedAt) : null };
   } else if (one("irsaliye")) {
     // [MÜŞTERİ 9] irsaliyeden fatura: satırlar faturalanmamış irsaliye miktarı, stok tekrar düşmez
     const r = await fromWaybills(one("irsaliye")!.split(",").filter(Boolean).slice(0, 50));

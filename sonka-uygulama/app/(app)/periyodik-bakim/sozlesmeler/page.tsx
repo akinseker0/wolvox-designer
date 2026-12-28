@@ -3,7 +3,7 @@ import Link from "next/link";
 import type { Prisma } from "@prisma/client";
 import { requirePerm } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { d, tl } from "@/lib/format";
+import { d, dayStart, tl } from "@/lib/format";
 import { PageHead, Card, Table, Empty, Badge } from "@/components/ui";
 import { CONTRACT_BADGE, CONTRACT_STATUS } from "@/lib/service-core";
 
@@ -12,7 +12,7 @@ export default async function Sozlesmeler({ searchParams }: { searchParams: Prom
   const sp = await searchParams;
   const q = sp.q?.trim() ?? "";
   const durum = sp.durum && sp.durum in CONTRACT_STATUS ? sp.durum : sp.durum === "TUMU" ? "" : "AKTIF";
-  const today = new Date(new Date().setHours(0, 0, 0, 0));
+  const today = dayStart(); // [DENETİM] İstanbul günü
   const where: Prisma.MaintenanceContractWhereInput = {
     ...(durum ? { status: durum } : {}),
     ...(q ? { OR: [{ contractNo: { contains: q } }, { title: { contains: q } }, { customer: { name: { contains: q } } }] } : {}),

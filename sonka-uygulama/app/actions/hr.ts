@@ -135,7 +135,7 @@ export async function addSalary(fd: FormData) {
     const validFrom = parseDate(str(fd, "validFrom"));
     if (!validFrom) throw new UserError("Geçerlilik tarihini seçin");
     await db.employeeSalary.create({ data: { employeeId, amount, salaryType: str(fd, "salaryType") === "BRUT" ? "BRUT" : "NET", employerCost: cost, validFrom, note: optStr(fd, "note") } });
-    await audit(me, "CREATE", "EmployeeSalary", { entityId: employeeId, label: `${fullName(e)} maaşı ${tl(amount)} (${validFrom.toLocaleDateString("tr-TR")} itibarıyla)` });
+    await audit(me, "CREATE", "EmployeeSalary", { entityId: employeeId, label: `${fullName(e)} maaşı ${tl(amount)} (${validFrom.toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" })} itibarıyla)` });
   });
   return done("Maaş kaydedildi", back);
 }
