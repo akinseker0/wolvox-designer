@@ -75,7 +75,7 @@ export async function statementPdf(s: Statement, title = "CARİ HESAP EKSTRESİ"
       ...s.lines.map((l) => ({ cells: [d(l.date), l.dueDate ? d(l.dueDate) : "", `${l.kindLabel}${l.docNo ? ` · ${l.docNo}` : ""}`, l.debit ? money(l.debit) : "", l.credit ? money(l.credit) : "", bal(l.run)], sub: l.note })),
     ],
     totals: [["Dönem borç", money(s.pDebit)], ["Dönem alacak", money(s.pCredit)], ["Dönem sonu bakiye", bal(s.end), true]],
-    footer: "(B) cari bize borçlu, (A) biz cariye borçluyuz.",
+    footer: "(B) cari bize borçlu, (A) cari bizden alacaklı.",
   };
   return renderPdf(spec);
 }

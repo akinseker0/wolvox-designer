@@ -57,7 +57,7 @@ export default async function MusteriListe({ searchParams }: { searchParams: Pro
       </PageHead>
       <div className="grid g2" style={{ marginBottom: 14 }}>
         <Stat color="blue" icon={<Users />} label="Toplam müşteri" value={total} />
-        <Stat color="green" icon={<Wallet />} label="Alacak bakiyesi" value={rec ? tl(rec.total) : "—"} href={rec ? "/finans/alacaklar" : undefined} />
+        <Stat color="green" icon={<Wallet />} label="Borç bakiyesi" value={rec ? tl(rec.total) : "—"} href={rec ? "/finans/alacaklar" : undefined} />
       </div>
       <form className="card inline" method="get">
         <LiveSearchInput name="q" defaultValue={f.q ?? ""} placeholder="Ad, telefon, müşteri no veya adres ara..." style={{ minWidth: 280 }} autoFocus={!!f.q} />

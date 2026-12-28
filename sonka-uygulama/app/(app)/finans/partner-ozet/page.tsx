@@ -20,7 +20,7 @@ export default async function PartnerOzet({ searchParams }: { searchParams: Prom
   const [sources, company] = await Promise.all([payoutSources(), getSetting<string>("companyName", "Firma")]);
   const balText = (v: number) => (Math.abs(v) < 0.005 ? "Hesap kapalı (borç / alacak yok)" : v > 0 ? `Borcumuz ${tl(v)}` : `Alacağımız ${tl(-v)}`);
   const mail = st ? `mailto:${st.partner.email ?? ""}?subject=${encodeURIComponent(`${company} · ${monthLabel(month)} hesap özeti`)}&body=${encodeURIComponent(
-    `Merhaba,\n\n${monthLabel(month)} hesap özeti:\nİş sayısı: ${st.jobs.length}\nToplam servis tutarı: ${tl(st.totals.total)}\nTahsil edilen: ${tl(st.totals.us + st.totals.them)}\nKalan alacak: ${tl(st.totals.remaining)}\nFirma hakedişi: ${tl(st.totals.share)}\nGüncel bakiye: ${balText(st.balance)}\n\n${company}`)}` : "";
+    `Merhaba,\n\n${monthLabel(month)} hesap özeti:\nİş sayısı: ${st.jobs.length}\nToplam servis tutarı: ${tl(st.totals.total)}\nTahsil edilen: ${tl(st.totals.us + st.totals.them)}\nMüşterilerin kalan borcu: ${tl(st.totals.remaining)}\nFirma hakedişi: ${tl(st.totals.share)}\nGüncel bakiye: ${balText(st.balance)}\n\n${company}`)}` : "";
   return (
     <>
       <PageHead title="Partner hesap özeti" sub="Partner servisleri, firma hakedişi ve cari hareketler." />
@@ -46,7 +46,7 @@ export default async function PartnerOzet({ searchParams }: { searchParams: Prom
           <div className="grid g3" style={{ marginBottom: 14 }}>
             <Stat color="blue" label="Servis sayısı" value={String(st.jobs.length)} />
             <Stat color="orange" label="Toplam servis tutarı" value={tl(st.totals.total)} />
-            <Stat color="red" label="Müşterilerden kalan alacak" value={tl(st.totals.remaining)} />
+            <Stat color="red" label="Müşterilerin kalan borcu" value={tl(st.totals.remaining)} />
             <Stat color="purple" label="Firma hakedişi" value={tl(st.totals.share)} />
             <Stat color="green" label="Bizim tahsil ettiğimiz" value={tl(st.totals.us)} />
             <Stat color="aqua" label="Partnerin tahsil ettiği" value={tl(st.totals.them)} />

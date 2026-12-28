@@ -81,13 +81,13 @@ const SORGULAR: Record<string, (c: Ctx) => Promise<Cevap>> = {
     const sum = (l: typeof items) => l.reduce((s, i) => s + i.open, 0);
     if (p) {
       const due = items.filter((i) => i.due >= p.from && i.due < p.to);
-      return { metin: `${d!.etiket} vadesi gelen alacak: ${tl(sum(due))} (${new Set(due.map((i) => i.customerId)).size} müşteri)`, satirlar: [["Vadesi geçmiş alacak", tl(sum(late))]], link: `/${qs(p, { liste: "alacak" })}` };
+      return { metin: `${d!.etiket} vadesi gelen borç (B): ${tl(sum(due))} (${new Set(due.map((i) => i.customerId)).size} müşteri)`, satirlar: [["Vadesi geçmiş borç", tl(sum(late))]], link: `/${qs(p, { liste: "alacak" })}` };
     }
-    return { metin: `Toplam açık alacak: ${tl(sum(items))} (${new Set(items.map((i) => i.customerId)).size} müşteri)`, satirlar: [["Vadesi geçmiş", tl(sum(late))]], link: "/finans/alacaklar" };
+    return { metin: `Carilerin toplam açık borcu (B): ${tl(sum(items))} (${new Set(items.map((i) => i.customerId)).size} müşteri)`, satirlar: [["Vadesi geçmiş", tl(sum(late))]], link: "/finans/alacaklar" };
   },
   async geciken_alacak() {
     const late = (await openItems(db)).filter((i) => i.open > 0 && i.due < dayStart());
-    return { metin: `Vadesi geçmiş alacak: ${tl(late.reduce((s, i) => s + i.open, 0))} (${new Set(late.map((i) => i.customerId)).size} müşteri)`, link: "/finans/cari/yaslandirma" };
+    return { metin: `Vadesi geçmiş borç (B): ${tl(late.reduce((s, i) => s + i.open, 0))} (${new Set(late.map((i) => i.customerId)).size} müşteri)`, link: "/finans/cari/yaslandirma" };
   },
   async borc({ d, p }) {
     const items = (await openItems(db)).filter((i) => i.open < 0);
@@ -95,9 +95,9 @@ const SORGULAR: Record<string, (c: Ctx) => Promise<Cevap>> = {
     const sum = (l: typeof items) => 0 - l.reduce((s, i) => s + i.open, 0);
     if (p) {
       const due = items.filter((i) => i.due >= p.from && i.due < p.to);
-      return { metin: `${d!.etiket} vadesi gelen borç: ${tl(sum(due))}`, satirlar: [["Vadesi geçmiş borç", tl(sum(late))]], link: `/${qs(p, { liste: "borc" })}` };
+      return { metin: `${d!.etiket} vadesi gelen alacak (A): ${tl(sum(due))}`, satirlar: [["Vadesi geçmiş alacak", tl(sum(late))]], link: `/${qs(p, { liste: "borc" })}` };
     }
-    return { metin: `Toplam açık borç: ${tl(sum(items))}`, satirlar: [["Vadesi geçmiş", tl(sum(late))]] };
+    return { metin: `Carilerin toplam açık alacağı (A): ${tl(sum(items))}`, satirlar: [["Vadesi geçmiş", tl(sum(late))]] };
   },
   async cek({ d, p }) {
     const ch = await db.cheque.findMany({ where: { status: { in: OPEN_STATUSES }, ...(p ? { dueDate: { gte: p.from, lt: p.to } } : {}) }, select: { docType: true, amount: true, paidAmount: true } });

@@ -175,7 +175,7 @@ export default async function Proje({ params, searchParams }: { params: Promise<
         <Stat label={extraCost ? `Maliyet (masraf faturası ve defter ${tl(extraCost)} dahil)` : "Maliyet"} value={tl(t.cost)} color="orange" />
         <Stat label="Kâr" value={tl(t.profit)} color={t.profit < 0 ? "red" : "green"} />
         <Stat label="Tahsil edilen" value={tl(t.collected)} color="green" />
-        {t.rest < -0.009 ? <Stat label="Fazla tahsilat" value={tl(-t.rest)} color="green" /> : <Stat label="Kalan alacak" value={tl(t.rest)} color="red" />}
+        {t.rest < -0.009 ? <Stat label="Fazla tahsilat" value={tl(-t.rest)} color="green" /> : <Stat label="Kalan borç" value={tl(t.rest)} color="red" />}
       </div>
 
       <Card title="Malzeme ve masraf" id="malzeme" right={can(me, "purchase.manage") && open ? <span className="actions"><Link className="btn sm" href={`/fatura/alis/yeni?proje=${p.id}`}>Alış faturası ekle</Link><Link className="btn sm" href={`/satin-alma/yeni?proje=${p.id}`}>Satın alma siparişi oluştur</Link></span> : null}>

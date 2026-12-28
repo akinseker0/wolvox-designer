@@ -287,13 +287,13 @@ async function cari() {
     if (cashMovementId) await db.cashMovement.update({ where: { id: cashMovementId }, data: { refId: m.id } });
   };
   // Tedarikçiye borcumuz (alacak yönü), sonra kasadan kısmi ödeme
-  await hareket(ted1.id, "ACILIS", 18500, "ALACAK", gun(-40), "Eski sistemden devreden borcumuz");
+  await hareket(ted1.id, "ACILIS", 18500, "ALACAK", gun(-40), "Eski sistemden devreden alacak (A)");
   await hareket(ted1.id, "CARI_ODEME", 5000, "BORC", gun(-12, 14), "Akuamax'a nakit ödeme", { cashboxId: merkezKasa.id, method: "CASH" });
-  await hareket(ted2.id, "ACILIS", 6200, "ALACAK", gun(-35), "Eski sistemden devreden borcumuz");
+  await hareket(ted2.id, "ACILIS", 6200, "ALACAK", gun(-35), "Eski sistemden devreden alacak (A)");
   await hareket(ted2.id, "BORC_DEKONTU", 750, "BORC", gun(-6, 11), "Arızalı membran iadesi bedeli");
   if (ilk) {
-    await hareket(ilk.id, "ACILIS", 2400, "BORC", gun(-60), "Eski sistemden devreden alacak");
-    await hareket(ilk.id, "CARI_TAHSILAT", 1000, "ALACAK", gun(-5, 16), "Devreden alacaktan nakit", { cashboxId: merkezKasa.id, method: "CASH" });
+    await hareket(ilk.id, "ACILIS", 2400, "BORC", gun(-60), "Eski sistemden devreden borç (B)");
+    await hareket(ilk.id, "CARI_TAHSILAT", 1000, "ALACAK", gun(-5, 16), "Devreden borçtan nakit", { cashboxId: merkezKasa.id, method: "CASH" });
   }
   console.log("Cari örnekleri: 2 tedarikçi, açılış bakiyeleri, dekont, tahsilat ve ödeme");
 }
@@ -654,7 +654,7 @@ async function cekSenet() {
   await db.chequeBordro.update({ where: { id: b.id }, data: { createdAt: gun(-1, 10) } });
 
   // 7. Kendi çeklerimiz: iki çek Saflık'a verildi, vadesi gelen bankadan ödendi (çek defteri 2026-12-25'te kalktı, numara elle)
-  const [k1] = await giris("KENDI_CEKI", ted2.id, gun(-20, 15), [{ serialNo: "D000100", due: -1, amount: 3000 }, { serialNo: "D000101", due: 29, amount: 3000 }], { bankAccountId: banka.id, note: "Yedek parça borcuna" });
+  const [k1] = await giris("KENDI_CEKI", ted2.id, gun(-20, 15), [{ serialNo: "D000100", due: -1, amount: 3000 }, { serialNo: "D000101", due: 29, amount: 3000 }], { bankAccountId: banka.id, note: "Yedek parça ödemesi" });
   await islem(k1, "ODENDI_BANKA", gun(-1, 12), { bankAccountId: banka.id });
 
   // 8. Kendi senedimiz Akuamax'a verildi, ödenmedi

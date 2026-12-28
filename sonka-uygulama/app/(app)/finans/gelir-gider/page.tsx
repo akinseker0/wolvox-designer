@@ -140,7 +140,7 @@ export default async function GelirGider({ searchParams }: { searchParams: Promi
         <ItemTable list={exp} kind="EXPENSE" />
         <details style={{ marginTop: 10 }}><summary>Gider / borç ekle</summary><ItemForm kind="EXPENSE" /></details>
       </Card>
-      {masraf.length ? <p className="small muted">Bu ay {masraf.length} masraf faturası işlendi ({tl(masrafSum)}, KDV dahil); bunlar cariye borç olarak yazıldığı için yukarıdaki kalana katılmaz, gelir / gider raporunda giderlere dahildir. <Link href="/fatura/alis?tur=MASRAF">Masraf faturaları</Link></p> : null}
+      {masraf.length ? <p className="small muted">Bu ay {masraf.length} masraf faturası işlendi ({tl(masrafSum)}, KDV dahil); bunlar carinin alacağına yazıldığı için yukarıdaki kalana katılmaz, gelir / gider raporunda giderlere dahildir. <Link href="/fatura/alis?tur=MASRAF">Masraf faturaları</Link></p> : null}
       {staffSum ? <p className="small muted">Bu ay personel kartlarına {tl(staffSum)} maaş, prim, mesai, masraf ve SGK yazıldı; gelir / gider raporunda Personel giderine dahildir. <Link href={`/personel/rapor?ay=${month}`}>Personel raporu</Link></p> : null}
       {bankSum ? <p className="small muted">Bu ay banka / kasa fişiyle {tl(bankSum)} net masraf, komisyon ve faiz girildi (POS komisyonu, kredi faizi dahil); kasadan zaten düştüğü için yukarıya katılmaz, gelir / gider raporunda giderlere dahildir. <Link href={`/finans/banka-masraf`}>Banka masrafları</Link></p> : null}
       <Card title="Diğer gelirler / alacaklar" right={<span className="small">Toplam {tl(sum(inc))} · bekleyen {tl(unpaid(inc))}</span>}>

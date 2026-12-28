@@ -125,7 +125,7 @@ export default async function GenelAyarlar() {
       ) : null}
 
       <Card title="Banka hesapları" right={can(u, "settings.bankPos") ? <Link className="btn" href="/finans/bankalar/yeni">Yeni banka hesabı</Link> : undefined}>
-        <p className="small muted">Birden çok banka ve para birimi tanımlanabilir. "Belgelerde göster" işaretli hesaplar teklifte görünür; varsayılan TL hesabın IBAN'ı alacak mesajında ve faturada kullanılır.</p>
+        <p className="small muted">Birden çok banka ve para birimi tanımlanabilir. "Belgelerde göster" işaretli hesaplar teklifte görünür; varsayılan TL hesabın IBAN'ı borç hatırlatma mesajında ve faturada kullanılır.</p>
         <BankTable banks={banks} canEdit={can(u, "settings.bankPos")} />
       </Card>
     </>

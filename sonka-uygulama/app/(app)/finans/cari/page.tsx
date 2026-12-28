@@ -26,18 +26,18 @@ export default async function CariHesaplar({ searchParams }: { searchParams: Pro
   const link = (o: Record<string, string | undefined>) => "/finans/cari?" + qs(o);
   return (
     <>
-      <PageHead title="Cari hesaplar" sub="Müşteri ve tedarikçi bakiyeleri. (B) cari bize borçlu, (A) biz cariye borçluyuz." />
+      <PageHead title="Cari hesaplar" sub="Müşteri ve tedarikçi bakiyeleri. (B) cari bize borçlu, (A) cari bizden alacaklı." />
       <SubTabs items={finTabs(u)} groups={FIN_TAB_GROUPS} active="/finans/cari" />
       <CariTabs active="/finans/cari" />
       <div className="grid g3" style={{ marginBottom: 14 }}>
-        <Stat color="red" label="Carilerden alacağımız" value={tl(receivable)} />
-        <Stat color="orange" label="Carilere borcumuz" value={tl(payable)} />
+        <Stat color="red" label="Carilerin borcu (B)" value={tl(receivable)} />
+        <Stat color="orange" label="Carilerin alacağı (A)" value={tl(payable)} />
         <Stat color="blue" label="İleri tarihli (vadesi gelmemiş)" value={cariText(future)} />
       </div>
       <Card title="Bakiyeler" right={
         <form className="inline" method="get">
           <select name="tur" defaultValue={tur}><option value="hepsi">Hepsi</option><option value="musteri">Müşteriler</option><option value="tedarikci">Tedarikçiler</option><option value="personel">Personel</option></select>
-          <select name="yon" defaultValue={yon}><option value="hepsi">Borçlu ve alacaklı</option><option value="borclu">Borçlu cariler (B) · alacaklarımız</option><option value="alacakli">Alacaklı cariler (A) · borçlarımız</option></select>
+          <select name="yon" defaultValue={yon}><option value="hepsi">Borçlu ve alacaklı</option><option value="borclu">Borçlu cariler (B)</option><option value="alacakli">Alacaklı cariler (A)</option></select>
           <input name="q" placeholder="Ad / unvan" defaultValue={sp.q ?? ""} />
           <label className="chk"><input type="checkbox" name="sifir" value="1" defaultChecked={!!sp.sifir} /> Bakiyesi sıfır olanlar da</label>
           <button className="btn sm" type="submit">Süz</button>

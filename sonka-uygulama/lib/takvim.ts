@@ -15,8 +15,8 @@ export type Katman = "servis" | "bakim" | "alacak" | "borc" | "cek" | "kart" | "
 export const KATMANLAR: { key: Katman; label: string; color: string }[] = [
   { key: "servis", label: "Servis", color: "aqua" },
   { key: "bakim", label: "Bakım", color: "blue" },
-  { key: "alacak", label: "Alacak", color: "green" },
-  { key: "borc", label: "Borç", color: "red" },
+  { key: "alacak", label: "Borç", color: "red" },
+  { key: "borc", label: "Alacak", color: "green" },
   { key: "cek", label: "Çek / senet", color: "green" },
   { key: "kart", label: "Kredi kartı", color: "orange" },
   { key: "gorev", label: "Görev", color: "purple" },
@@ -91,7 +91,7 @@ export async function takvimOlaylari(u: CurrentUser, from: Date, to: Date): Prom
     const names = new Map((await db.customer.findMany({ where: { id: { in: [...new Set(items.map((i) => i.customerId))] } }, select: { id: true, name: true } })).map((c) => [c.id, c.name]));
     for (const i of items.slice(0, MAX)) {
       const alacak = i.open > 0;
-      out.push({ id: `${alacak ? "alacak" : "borc"}:${i.id}`, layer: alacak ? "alacak" : "borc", day: isoDate(i.due), title: `${alacak ? "Alacak" : "Borç"}: ${names.get(i.customerId) ?? "Cari"}`, detail: `${tl(Math.abs(i.open))}${i.docNo ? ` · ${i.docNo}` : ""}`, href: `/musteriler/${i.customerId}`, color: alacak ? "green" : "red" });
+      out.push({ id: `${alacak ? "alacak" : "borc"}:${i.id}`, layer: alacak ? "alacak" : "borc", day: isoDate(i.due), title: `${alacak ? "Borç" : "Alacak"}: ${names.get(i.customerId) ?? "Cari"}`, detail: `${tl(Math.abs(i.open))}${i.docNo ? ` · ${i.docNo}` : ""}`, href: `/musteriler/${i.customerId}`, color: alacak ? "red" : "green" });
     }
   })());
 

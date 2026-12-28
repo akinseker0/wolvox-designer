@@ -747,7 +747,7 @@ export async function collectReceivable(fd: FormData) {
     if (!["CASH", "CARD", "TRANSFER", "OTHER"].includes(method)) throw new UserError("Ödeme şeklini seçin");
     if (method === "OTHER" && !optStr(fd, "note")) throw new UserError("Diğer ödemede ne ile ödendiğini açıklamaya yazın (ör. çek, mahsup)");
     const rem = n(wo.totalAmount) - (await woPaid(db, id));
-    if (amount - rem > 0.009) throw new UserError(`Kalan alacak ${tl(rem)}; daha fazlası alınamaz`);
+    if (amount - rem > 0.009) throw new UserError(`Kalan borç ${tl(rem)}; daha fazlası alınamaz`);
     const isTech = can(me, "staff.technician") && !can(me, "finance.allCash");
     await db.$transaction(async (tx) => {
       const { collectedByPartner, ...target } = await paymentTarget(tx, method, { userId: me.id, isTechnician: isTech, posDeviceId: optStr(fd, "posDeviceId"), bankId: optStr(fd, "bankId"), partnerId: wo.partnerId });
@@ -825,7 +825,7 @@ export async function assignCollector(fd: FormData) {
         if (!["DONE", "COMPLETED"].includes(w.status)) throw new UserError(`#${w.orderNo} kapalı bir servis değil; açık serviste personel Servisler'den atanır`);
         if (FEATURES.partner && w.partnerId && technicianId) throw new UserError(`#${w.orderNo} partner servisi; kalanı partner tahsil eder`);
         const rem = n(w.totalAmount) - (await woPaid(tx, w.id));
-        if (technicianId && rem <= 0.009) throw new UserError(`#${w.orderNo} servisinde kalan alacak yok`);
+        if (technicianId && rem <= 0.009) throw new UserError(`#${w.orderNo} servisinde kalan borç yok`);
         if (w.collectorId === (tech?.id ?? null)) continue;
         await tx.workOrder.update({ where: { id: w.id }, data: { collectorId: tech?.id ?? null } });
         await woEvent(tx, w.id, me.id, EVENT.COLLECTOR, tech ? `${tech.name} · kalan ${tl(rem)}` : "Geri alındı");

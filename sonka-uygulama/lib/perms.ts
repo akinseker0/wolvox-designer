@@ -86,7 +86,7 @@ export const PERM_GROUPS: PermGroup[] = [
     { key: "finance.summary", label: "Finans özeti ve ana sayfa rakamları" },
     { key: "finance.allCash", label: "Tüm kasalar ve bankalar" },
     { key: "finance.ownCash", label: "Kendi kasası" }, // [MÜŞTERİ 2026-12-25] teknisyende varsayılan kapalı (para görmez)
-    { key: "finance.receivables", label: "Müşteri alacakları" },
+    { key: "finance.receivables", label: "Müşteri borçları" },
     { key: "cari.view", label: "Cari hesaplar", desc: "Müşteri ve tedarikçi bakiyeleri, cari ekstre" },
     { key: "cari.manage", label: "Cari hareket gir", desc: "Açılış bakiyesi, borç / alacak dekontu, cari tahsilat ve tedarikçiye ödeme" },
     { key: "ceksenet.view", label: "Çek / senet", desc: "Portföy, bankadaki ve ödenecek çek / senetler, bordrolar" },

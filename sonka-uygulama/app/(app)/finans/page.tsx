@@ -44,7 +44,7 @@ export default async function FinansOzet() {
         <Stat color="aqua" label="Bankalar (kart + havale)" value={tl(bankTotal)} href="/finans/kasalar" />
         <Stat color="green" label="Personel nakit" value={tl(sum("TECHNICIAN", "CASH"))} href="/finans/gunluk-kasa" />
         {FEATURES.partner ? <Stat color="purple" label="Partner kasaları" value={tl(sum("PARTNER"))} href="/finans/kasalar" /> : null}
-        <Stat color="yellow" label="Servis / satış alacakları" value={tl(rec.total)} href="/finans/alacaklar" />
+        <Stat color="yellow" label="Servis / satış borçları" value={tl(rec.total)} href="/finans/alacaklar" />
         <Stat color="orange" label="Bekleyen hakediş" value={tl(pendTotal)} href="/finans/hakedisler?status=PENDING" />
       </div>
       <p className="small muted">Bu ay ödenen hakediş: {tl(paidThisMonth._sum.amount)} · Açık servis: {openJobs}. Açık hesap kasa bakiyesine dahil değildir.</p>
@@ -63,8 +63,8 @@ export default async function FinansOzet() {
               </Table>
             )}
           </Card>
-          <Card title="Müşteri alacakları">
-            {rec.woRows.length === 0 ? <Empty>Alacak yok.</Empty> : (
+          <Card title="Müşteri borçları">
+            {rec.woRows.length === 0 ? <Empty>Borç yok.</Empty> : (
               <Table head={["Müşteri", "Servis", "Kalan"]}>
                 {[...rec.woRows].sort((a, b) => b.remaining - a.remaining).slice(0, 10).map((w) => (
                   <tr key={w.id}><td><Link href={`/musteriler/${w.customer.id}`}>{w.customer.name}</Link></td><td><Link href={`/is-emirleri/${w.id}`}>#{w.orderNo}</Link></td><td className="r">{tl(w.remaining)}</td></tr>

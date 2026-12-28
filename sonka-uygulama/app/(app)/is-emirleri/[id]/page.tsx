@@ -165,7 +165,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
   );
   const itemsCard = (
   <Card title="Servis kalemleri" id="kalemler">
-    {closed && itemsEditable ? <div className="warnbox small">Kapanmış serviste kalem değişince tutar farkı müşteri alacağına yansır, ürünler depodan düşer / geri döner; personel hakedişi değişmez.</div> : null}
+    {closed && itemsEditable ? <div className="warnbox small">Kapanmış serviste kalem değişince tutar farkı müşteri borcuna yansır, ürünler depodan düşer / geri döner; personel hakedişi değişmez.</div> : null}
     {wo.items.length === 0 ? <Empty>Kalem yok.</Empty> : itemsTable}
     {itemsEditable ? (
       <form action={addWorkOrderItem} className="inline" style={{ marginTop: 10 }}>
@@ -321,7 +321,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
           <div className="grid g3">
             <div className="stat"><div className="v">{tl(total)}</div><div className="l">Servis tutarı</div></div>
             <div className="stat"><div className="v">{tl(paid)}</div><div className="l">Tahsil edilen</div></div>
-            <div className="stat"><div className="v">{tl(remaining)}</div><div className="l">Kalan alacak{wo.remainderMethod ? ` · ${PAY_METHOD[wo.remainderMethod]}` : ""}</div></div>
+            <div className="stat"><div className="v">{tl(remaining)}</div><div className="l">Kalan borç{wo.remainderMethod ? ` · ${PAY_METHOD[wo.remainderMethod]}` : ""}</div></div>
           </div>
           {wo.payments.map((p) => (
             <div key={p.id} className="small" style={{ textDecoration: p.reversedAt ? "line-through" : undefined }}>
@@ -372,7 +372,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
               <input type="hidden" name="workOrderId" value={wo.id} />
               {payProviders.length > 1 ? <select name="provider" defaultValue={(payProviders.find((p) => p.isDefault) ?? payProviders[0]).provider} style={{ width: "auto" }}>{payProviders.map((p) => <option key={p.provider} value={p.provider}>{p.label}</option>)}</select> : null}
               <Submit className="sm">Müşteriye online ödeme linki gönder</Submit>
-              <span className="small muted">Müşteri kartla öder; ödeme doğrulanınca kalan alacaktan kendiliğinden düşer.</span>
+              <span className="small muted">Müşteri kartla öder; ödeme doğrulanınca kalan borçtan kendiliğinden düşer.</span>
             </form>
           ) : null}
           {remaining > 0 && can(u, "workorders.collect", "finance.receivables") ? (

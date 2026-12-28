@@ -32,13 +32,13 @@ export default async function PayLinkPage({ params }: { params: Promise<{ id: st
   const now = l.status === "PENDING" ? scopeTotal(items) : null;
   return (
     <>
-      <PageHead title="Online ödeme linki" sub={<>{l.customer.name}{wo ? <> · servis <Link href={`/is-emirleri/${wo.id}`}>{wo.orderNo}</Link></> : " · tüm açık alacak"}</>}>
-        <Link className="btn" href="/finans/alacaklar">Alacaklar</Link>
+      <PageHead title="Online ödeme linki" sub={<>{l.customer.name}{wo ? <> · servis <Link href={`/is-emirleri/${wo.id}`}>{wo.orderNo}</Link></> : " · tüm açık borç"}</>}>
+        <Link className="btn" href="/finans/alacaklar">Müşteri borçları</Link>
       </PageHead>
       <div className="grid g2">
         <Card title="Link">
           <p><Badge kind={l.status === "PAID" ? "ok" : l.status === "PENDING" ? "warn" : undefined}>{PAY_STATUS[l.status]}</Badge> {PROVIDER_LABEL[l.provider]} · son gün {d(l.expiresAt)}</p>
-          <p>Tutar: <b>{tl(now ?? l.amount)}</b>{now != null && Math.abs(now - Number(l.amount)) > 0.009 ? <span className="small muted"> (alacak değiştiği için güncellendi)</span> : null}{l.paidAmount != null ? <> · ödenen <b>{tl(l.paidAmount)}</b></> : null}</p>
+          <p>Tutar: <b>{tl(now ?? l.amount)}</b>{now != null && Math.abs(now - Number(l.amount)) > 0.009 ? <span className="small muted"> (borç değiştiği için güncellendi)</span> : null}{l.paidAmount != null ? <> · ödenen <b>{tl(l.paidAmount)}</b></> : null}</p>
           {l.note ? <p className="small">{l.note}</p> : null}
           <p className="small muted">Oluşturan: {creator?.name ?? "Müşteri portalı"} · {dt(l.createdAt)}{l.sentTo ? ` · SMS: ${showPhone(l.sentTo)}` : ""}{l.sharedAt ? ` · Son paylaşım: ${l.sharedVia === "SMS" ? "SMS" : "WhatsApp"} ${dt(l.sharedAt)}` : " · Henüz paylaşılmadı"}</p>
           {l.status === "PENDING" ? (
@@ -64,7 +64,7 @@ export default async function PayLinkPage({ params }: { params: Promise<{ id: st
         ) : null}
       </div>
       {items.length ? (
-        <Card title="Kapsanan alacaklar">
+        <Card title="Kapsanan borçlar">
           <Table head={["Kayıt", "Tarih", <span key="k" className="r">Kalan</span>]}>
             {items.map((i) => <tr key={i.kind + i.id}><td>{i.kind === "wo" ? <Link href={`/is-emirleri/${i.id}`}>{i.label}</Link> : i.label}</td><td>{d(i.date)}</td><td className="r">{tl(i.remaining)}</td></tr>)}
           </Table>

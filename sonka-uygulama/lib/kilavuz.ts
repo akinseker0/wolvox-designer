@@ -35,7 +35,7 @@ export const GUIDE: GuideTopic[] = [
     slug: "ana-sayfa", title: "Ana sayfa", summary: "Operasyon merkezi, personel kartları ve günün özeti", perms: [], routes: ["/"],
     sections: [
       { id: "operasyon", title: "Operasyon merkezi", text: [
-        "Finans özeti yetkisi olanlar ana sayfada kısayolları, sayaçları, alacak listesini, son servisleri, bir ay içinde gelecek bakımları, kasa özetini ve bugünkü görevleri görür.",
+        "Finans özeti yetkisi olanlar ana sayfada kısayolları, sayaçları, müşteri borçları listesini, son servisleri, bir ay içinde gelecek bakımları, kasa özetini ve bugünkü görevleri görür.",
         "Son servisler satırında personeli doğrudan atayabilirsiniz.",
       ] },
       { id: "teknisyen", title: "Personel ana sayfası", text: [
@@ -265,11 +265,11 @@ export const GUIDE: GuideTopic[] = [
         "Uyarıdaki \"Tamam\" hatırlatmayı kapatır; 10 dakika, 1 saat ya da yarın için ertelenebilir.",
       ] },
       { id: "zil", title: "Bildirim zili", text: [
-        "Sağ üstteki zil, yetkinize göre şunları listeler: bakım zamanı 7 gün içinde gelen ya da geçen müşteriler ve bakım sözleşmeleri, bugün vadesi gelen alacak ve borçlar, bugün vadeli çek / senetler, vadesi geçmiş alacak, borç ve evrakların toplamı, son ödemesi 3 gün içinde olan kredi kartları, bugünkü ve geciken görevleriniz, zamanı gelen hatırlatmalarınız ve açık acil servisler.",
+        "Sağ üstteki zil, yetkinize göre şunları listeler: bakım zamanı 7 gün içinde gelen ya da geçen müşteriler ve bakım sözleşmeleri, bugün vadesi gelen borç ve alacaklar, bugün vadeli çek / senetler, vadesi geçmiş borç, alacak ve evrakların toplamı, son ödemesi 3 gün içinde olan kredi kartları, bugünkü ve geciken görevleriniz, zamanı gelen hatırlatmalarınız ve açık acil servisler.",
         "Zilin üstündeki sayı yeni bildirimleri gösterir; zili açınca sıfırlanır. Kayıt kapanana kadar (bakım yapılınca, tahsilat alınınca, görev bitince) bildirim listede kalır. Bir bildirime tıklayınca ilgili sayfa açılır.",
       ] },
       { id: "takvim", title: "Takvim", text: [
-        "Sol menüdeki Takvim; servis randevularını ve planlanan servisleri, bakım günlerini, alacak ve borç vadelerini, alınacak (yeşil) ve ödenecek (kırmızı) çek / senetleri, kredi kartı son ödeme günlerini, görevlerinizi ve hatırlatmalarınızı ay, hafta ya da gün olarak gösterir. Her kişi yalnız yetkisi olan kayıtları görür.",
+        "Sol menüdeki Takvim; servis randevularını ve planlanan servisleri, bakım günlerini, borç (B) ve alacak (A) vadelerini, alınacak (yeşil) ve ödenecek (kırmızı) çek / senetleri, kredi kartı son ödeme günlerini, görevlerinizi ve hatırlatmalarınızı ay, hafta ya da gün olarak gösterir. Her kişi yalnız yetkisi olan kayıtları görür.",
         "Üstteki renkli düğmelerle bir türü gizleyip açabilirsiniz; seçim bu cihazda hatırlanır. Ay ve yıl seçilebilir, \"Bugün\" bu güne döner.",
         "Bir güne tıklayınca o günün kayıtları açılır; kayda tıklayınca ilgili sayfaya gidilir. Oradan \"Bu güne ekle\" ile o güne hatırlatma ya da görev eklenir, açık hatırlatma \"Tamamlandı\" ile kapatılır. Açık hatırlatma başka bir güne sürüklenerek (telefonda \"Taşı\" ile) taşınır; saati aynı kalır.",
       ] },
@@ -319,7 +319,7 @@ export const GUIDE: GuideTopic[] = [
         "Projeler > Yeni proje: müşteri, proje adı, başlangıç tarihi ve isteğe bağlı sözleşme bedeli girilir. Proje kodu (boşsa sıradaki PRJ numarası), sorumlu, bitiş tarihi ve detaylar \"Diğer bilgiler\" altındadır.",
       ] },
       { id: "sayfa", title: "Proje sayfası", text: [
-        "Üstte tek satır özet: gelir, maliyet, kâr, tahsil edilen ve kalan alacak. Kâr = gelir − maliyet; kalan alacak = gelir − tahsilat.",
+        "Üstte tek satır özet: gelir, maliyet, kâr, tahsil edilen ve kalan borç. Kâr = gelir − maliyet; kalan borç = gelir − tahsilat.",
         "Altında üç bölüm: Malzeme ve masraf, Satış, Tahsilat. Proje hakedişleri, proje bilgileri ve bağlı belgeler en altta kapalı durur; başlığa basınca açılır.",
       ] },
       { id: "kalem", title: "Malzeme ve masraf", text: [
@@ -354,7 +354,7 @@ export const GUIDE: GuideTopic[] = [
         "Teklif, satış siparişi, irsaliye, üretim fişi, satın alma ve masraf faturaları en alttaki \"Bağlı belgeler\"de listelenir. Projeye bağlanan masraf faturaları ve gelir-gider defterindeki proje giderleri maliyete eklenir.",
       ] },
       { id: "rapor", title: "Proje raporu", text: [
-        "Projeler > Proje raporu: her projenin gider türüne göre maliyeti, geliri, kârı, tahsilatı, kalan alacağı ve avans bakiyesi. Excel düğmesiyle indirilir.",
+        "Projeler > Proje raporu: her projenin gider türüne göre maliyeti, geliri, kârı, tahsilatı, kalan borcu ve avans bakiyesi. Excel düğmesiyle indirilir.",
       ] },
     ],
   },
@@ -473,7 +473,7 @@ export const GUIDE: GuideTopic[] = [
     ],
   },
   {
-    slug: "finans", title: "Muhasebe", summary: "Kasalar, alacaklar, faturalar, çek / senet, gelir / gider", perms: ["finance.summary", "finance.allCash", "finance.ownCash", "finance.receivables", "finance.reports", "finance.incomeExpense", "earnings.all", "earnings.own"], routes: ["/finans"],
+    slug: "finans", title: "Muhasebe", summary: "Kasalar, müşteri borçları, faturalar, çek / senet, gelir / gider", perms: ["finance.summary", "finance.allCash", "finance.ownCash", "finance.receivables", "finance.reports", "finance.incomeExpense", "earnings.all", "earnings.own"], routes: ["/finans"],
     sections: [
       { id: "kasa", title: "Kasalar", text: [
         "Para her zaman bir kasa hareketiyle değişir; bakiye hareketlerin toplamıdır. Kasalar sayfasında dönem seçip hareketleri görür, kasalar arasında transfer yaparsınız.",
@@ -483,7 +483,7 @@ export const GUIDE: GuideTopic[] = [
         "Banka hesapları Muhasebe > Bankalar'da tanımlanır; liste, bakiye ve hareketler de oradadır. Kartla ödemede de havalede de banka hesabı seçilir; ayrı POS tanımı yoktur.",
         "Formda hesap adı, banka, tür, IBAN ve para birimi görünür; kredi kartı, KMH, kredi ve vadeli hesabın alanları tür seçilince gelir. Kart komisyonu ve kart parasının yatma günü (valör) \"Diğer seçenekler\" altındadır; boşsa komisyon 0, valör 0 gündür. Yatma günü cumartesi, pazar ya da resmî tatile denk gelirse sonraki iş gününe kayar (arefe ve 28 Ekim iş günü sayılır).",
       ] },
-      { id: "alacak", title: "Alacaklar", text: [
+      { id: "alacak", title: "Müşteri borçları", text: [
         "Müşteri ve servis bazında borçlar listelenir. Buradan tahsil edebilir, ödeme sözü girebilir, WhatsApp hatırlatması" + (FEATURES.sanalPos ? " ya da ödeme linki" : "") + " gönderebilirsiniz.",
       ] },
       { id: "hakedis", title: "Personel hakedişleri", text: [
@@ -537,7 +537,7 @@ export const GUIDE: GuideTopic[] = [
       ] },
       { id: "maas", title: "Maaş, prim ve fazla mesai", text: [
         "Maaş bölümüne net ya da brüt maaş ve geçerlilik tarihi girilir; zam yapılınca yeni tarihli satır eklenir, eskisi geçmişte kalır. Maaşın üstüne binen SGK işveren payı ve diğer işveren maliyeti aylık tutar olarak girilirse tahakkukta ayrı bir SGK satırı yazılır.",
-        "Personel > Maaş ve ödemeler > \"maaşlarını tahakkuk et\": seçilen ay için çalışan tüm personele maaş borcu yazılır; o ay tahakkuku olanlar atlanır.",
+        "Personel > Maaş ve ödemeler > \"maaşlarını tahakkuk et\": seçilen ay için çalışan tüm personelin alacağına maaş yazılır; o ay tahakkuku olanlar atlanır.",
         "Prim, ek ödeme, personel masrafı kartta \"Hak ekle\" ile; fazla mesai saat ve saat ücretiyle girilir, tutar kendiliğinden hesaplanır.",
       ] },
       { id: "odeme", title: "Ödeme ve avans", text: [

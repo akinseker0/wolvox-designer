@@ -63,18 +63,18 @@ export default async function Alacaklar({ searchParams }: { searchParams: Promis
   const msg = (name: string, amt: number, nos: string[]) => encodeURIComponent(fillDropEmpty(waTpl, { musteri: name, tutar: tl(amt), isno: nos.join(", "), iban: iban ?? "", firma: co.name || company, firmatel: co.phones[0] ?? "" }));
   return (
     <>
-      <PageHead title="Müşteri alacakları" sub="Personel servisi kapatırken kalem toplamından az aldıysa kalan tutar burada durur." />
+      <PageHead title="Müşteri borçları" sub="Personel servisi kapatırken kalem toplamından az aldıysa kalan tutar burada durur." />
       <SubTabs items={finTabs(u)} groups={FIN_TAB_GROUPS} active="/finans/alacaklar" />
       <div className="grid g3" style={{ marginBottom: 14 }}>
-        <Stat color="red" label="Toplam müşteri alacağı" value={tl(rec.total)} />
+        <Stat color="red" label="Toplam müşteri borcu" value={tl(rec.total)} />
         <Stat color="orange" label={`Ödeme sözü geçmiş · ${late.length} servis`} value={tl(sum(late))} />
         <Stat color="green" label={`7 gün içinde ödeyecek · ${soon.length} servis`} value={tl(sum(soon))} />
       </div>
 
       <p className="small muted" style={{ marginBottom: 10 }}>Parayı kim alacağını seçmek ve faturası kesilmeyen servisler için <Link href="/finans/bekleyenler">Bekleyenler</Link> sayfasına bakın.</p>
       <Card title="Müşteriler">
-        {custs.length === 0 ? <Empty>Açık alacak yok.</Empty> : (
-          <Table head={["Müşteri", "Telefon", ...(FEATURES.partner ? ["Müşteri grubu"] : []), <span key="i" className="r">Servis</span>, <span key="k" className="r">Kalan alacak</span>, "Ödeme sözü", ""]}>
+        {custs.length === 0 ? <Empty>Açık borç yok.</Empty> : (
+          <Table head={["Müşteri", "Telefon", ...(FEATURES.partner ? ["Müşteri grubu"] : []), <span key="i" className="r">Servis</span>, <span key="k" className="r">Kalan borç</span>, "Ödeme sözü", ""]}>
             {custs.map((x) => (
               <tr key={x.c!.id}>
                 <td><Link href={`/musteriler/${x.c!.id}`}>{x.c!.name}</Link></td>

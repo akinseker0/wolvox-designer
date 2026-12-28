@@ -90,7 +90,7 @@ export default async function OtomatikSms() {
           <div className="wide"><Submit className="primary">Kaydet</Submit></div>
         </form>
       </Card>
-      <Card title="Alacak hatırlatma mesajı (WhatsApp)">
+      <Card title="Borç hatırlatma mesajı (WhatsApp)">
         <form action={saveAutoSms} className="form-grid">
           <input type="hidden" name="section" value="whatsapp" />
           <F label="Mesaj" wide><SmsText name="template" defaultValue={wa} vars={["{musteri}", "{tutar}", "{isno}", "{iban}", "{firma}", "{firmatel}"]} rows={4} /></F>

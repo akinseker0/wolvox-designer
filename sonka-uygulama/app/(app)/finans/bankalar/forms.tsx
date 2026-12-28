@@ -47,7 +47,7 @@ export async function BankForm({ b, pos }: { b?: BankAccount | null; pos?: PosDe
               <div className="k-noncard"><F label="Ana hesap (alt hesapsa)"><select name="parentId" defaultValue={b?.parentId ?? ""}><option value="">Yok, ana hesap</option>{parents.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></F></div>
               <F label="Açılış tarihi"><input name="openedAt" type="date" defaultValue={b?.openedAt ? isoDate(b.openedAt) : ""} /></F>
               <F label="Kapanış tarihi"><input name="closedAt" type="date" defaultValue={b?.closedAt ? isoDate(b.closedAt) : ""} /></F>
-              <label className="f k-noncard"><span><input type="checkbox" name="showOnDocs" defaultChecked={b ? b.showOnDocs : true} /> Belgelerde göster (teklif, alacak mesajı, fatura)</span></label>
+              <label className="f k-noncard"><span><input type="checkbox" name="showOnDocs" defaultChecked={b ? b.showOnDocs : true} /> Belgelerde göster (teklif, borç hatırlatma mesajı, fatura)</span></label>
               <div className="k-noncard"><F label="Kart komisyonu (peşin %)"><input name="posCommissionRate" type="number" step="0.01" min="0" max="99" defaultValue={pos?.commissionRate != null ? n(pos.commissionRate) : ""} placeholder="Boşsa 0" /></F></div>
               <div className="k-noncard"><F label="Kart parasının yatma günü (valör)"><input name="posValorDays" type="number" min="0" defaultValue={pos?.valorDays ?? 0} /></F></div>
               <F label="Not" wide><textarea name="notes" defaultValue={b?.notes ?? ""} /></F>
