@@ -128,6 +128,29 @@ export const ALL_PERMS: string[] = PERM_GROUPS.flatMap((g) => g.perms.map((p) =>
 export const SALES_DEFAULT = PERM_GROUPS.flatMap((g) => g.perms.filter((p) => p.S).map((p) => p.key));
 export const TECH_DEFAULT = PERM_GROUPS.flatMap((g) => g.perms.filter((p) => p.T).map((p) => p.key));
 
+/** [MÜŞTERİ 2026-12-28] "teknisyen muhasebeci diye presetler olsun ama daha fazla veya daha az seçilebilsin": hazır roller.
+ *  Muhasebeci: fatura, cari, tahsilat / ödeme, kasa ve banka, çek / senet, gelir / gider, finans ve satış raporları,
+ *  Excel; müşteri, ürün, fiyat listesi, stok girişi, irsaliye; servisleri ücretiyle ve herkesin hakedişini görür.
+ *  Maaş ve hakediş ödeme kapalı (kişiye işaretlenebilir). */
+export const MUH_DEFAULT = [
+  "customers.view", "customers.edit", "customers.export",
+  "workorders.viewAll", "workorders.export", "prices.view", "workorders.collect",
+  "invoice.mark", "invoice.view", "invoice.draft", "invoice.issue", "invoice.manual", "purchase.manage",
+  "tasks.own", "quotes.manage", "orders.manage", "pricelists.manage", "waybills.manage", "waybills.cancel", "waybills.edespatch",
+  "catalog.manage", "sales.pos", "fx.manual", "stock.viewAll", "stock.export", "stock.manage",
+  "finance.summary", "finance.allCash", "finance.receivables", "cari.view", "cari.manage", "ceksenet.view", "ceksenet.manage",
+  "finance.reports", "finance.incomeExpense", "reports.sales", "finance.export", "earnings.all", "earnings.own",
+].filter((k) => ALL_PERMS.includes(k));
+/** Patron: her şey; yedekten geri yükleme, entegrasyonlar, XSLT kodu, roller ve personel türü (saha / satış) hariç. */
+const PATRON_OFF = new Set(["backup.restore", "settings.integrations", "invoice.xslt", "roles.manage", "staff.technician", "staff.sales", "workorders.own", "stock.ownVan", "finance.ownCash"]);
+export const PATRON_DEFAULT = ALL_PERMS.filter((k) => !PATRON_OFF.has(k));
+/** Sistemin ilk ayarı olan hazır roller (rol kodu → yetkiler). */
+export const ROLE_DEFAULTS: Record<string, string[]> = { SALES: SALES_DEFAULT, TECHNICIAN: TECH_DEFAULT, MUHASEBECI: MUH_DEFAULT, PATRON: PATRON_DEFAULT };
+export const PRESET_ROLES: { code: string; name: string; description: string }[] = [
+  { code: "MUHASEBECI", name: "Muhasebeci", description: "Fatura, cari, kasa ve banka, çek / senet, raporlar; servisleri ücretiyle görür." },
+  { code: "PATRON", name: "Patron", description: "Her şey; yedekten geri yükleme, entegrasyonlar, XSLT kodu ve roller hariç." },
+];
+
 /** [MÜŞTERİ REVİZE 2026-12-17] Kişiye özel yetki. Etkin yetki = rolün yetkileri + kişiye verilenler − kişiden alınanlar. */
 export type PermOverride = { permission: string; granted: boolean };
 export function effectivePerms(rolePerms: Iterable<string>, overrides: PermOverride[] = []): Set<string> {

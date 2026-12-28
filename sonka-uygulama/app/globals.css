@@ -757,6 +757,11 @@ body.skin-RENKLI .sub .sub-head { color: rgba(224, 241, 255, .55); }
 .perm-group[open] > summary { margin-bottom: 6px; }
 .perm-table td { vertical-align: top; padding: 6px 8px; }
 .perm-table td:first-child { width: 60%; }
+/* [2026-12-28] kişi yetkileri: kutu yetki adının hemen solunda, telefonda da aynı satırda */
+.main .perm-boxes td { text-align: left; vertical-align: top; padding: 6px 4px; }
+.main .perm-boxes td.pb-box { width: 28px; padding-top: 7px; }
+.main .perm-boxes td.pb-box + td { width: auto; }
+@media (max-width: 640px) { .main .perm-boxes tr { display: flex; gap: 6px; padding: 4px 0; border-bottom: 1px dashed var(--line-2); } .main .perm-boxes td { display: block; padding: 2px 0; } .main .perm-boxes td.pb-box { flex: 0 0 auto; } }
 .nowrap { white-space: nowrap; }
 @media (max-width: 640px) { .perm-table td { display: block; width: auto !important; padding: 2px 4px; text-align: left !important; } .perm-table tr { display: block; padding: 6px 0; border-bottom: 1px dashed var(--line-2); } }
 

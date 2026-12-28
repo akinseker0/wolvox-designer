@@ -14,10 +14,13 @@ export default async function Roller() {
   const roles = (await db.role.findMany({ orderBy: { name: "asc" }, include: { permissions: true, _count: { select: { users: true } } } })).filter((r) => FEATURES.partner || r.code !== "PARTNER");
   const locked = (r: (typeof roles)[number]) => r.code === "SUPERADMIN" || r.code === "PARTNER";
   const editable = roles.filter((r) => !locked(r));
+  // [MÜŞTERİ 2026-12-28] kişiye özel yetki: her kişiye buradan ulaşılır
+  const people = await db.user.findMany({ where: { isActive: true, role: { code: { not: "PARTNER" } } }, orderBy: { name: "asc" }, select: { id: true, name: true, role: { select: { code: true, name: true, permissions: { select: { permission: true } } } }, permOverrides: { select: { permission: true, granted: true } }, employee: { select: { id: true } } } });
+  const diffCount = (x: (typeof people)[number]) => { const rp = new Set(x.role.permissions.map((p) => p.permission)); return x.permOverrides.filter((o) => o.granted !== rp.has(o.permission)).length; };
   const has = (r: (typeof roles)[number], p: string) => r.code === "SUPERADMIN" || r.permissions.some((x) => x.permission === p);
   return (
     <>
-      <PageHead title="Yetkiler" sub={"Roller ve rol başına yetkiler. Yalnız yönetici görür. Bir kişiye özel yetki, o kişinin personel kartında. Değişiklikler hemen uygulanır; Süperadmin kısıtlanamaz" + (FEATURES.partner ? "; Partner rolü yalnız partner ekranını görür." : ".")} />
+      <PageHead title="Yetkiler" sub={"Roller hazır yetki setleridir; bir kişinin yetkileri Kişiler listesinden, kişinin kendi kartında onay kutularıyla değişir. Yalnız yönetici görür. Değişiklikler hemen uygulanır; Süperadmin kısıtlanamaz" + (FEATURES.partner ? "; Partner rolü yalnız partner ekranını görür." : ".")} />
       <SubTabs items={hrTabs(u)} active="/personel/yetkiler" />
       <Card>
         <Table head={["Rol", "Kod", "Açıklama", "Kullanıcı", "Yetki", ""]} foot={`${roles.length} kayıt`}>
@@ -33,6 +36,18 @@ export default async function Roller() {
                 {r.code !== "SUPERADMIN" && r.code !== "PARTNER" ? <form action={copyRole}><input type="hidden" name="id" value={r.id} /><Submit className="sm">Bu rolü kopyala</Submit></form> : null}
                 {!r.isSystem && !r.isDefault ? <form action={deleteRole}><input type="hidden" name="id" value={r.id} /><Submit className="sm danger" confirm={`${r.name} rolü silinsin mi?`}>Sil</Submit></form> : null}
               </div></td>
+            </tr>
+          ))}
+        </Table>
+      </Card>
+      <Card title="Kişiler">
+        <Table head={["Kişi", "Rol", "Rolünden farklı", ""]} foot={`${people.length} kişi`}>
+          {people.map((x) => (
+            <tr key={x.id}>
+              <td><b>{x.name}</b></td>
+              <td>{x.role.name}</td>
+              <td className="r">{x.role.code === "SUPERADMIN" ? "—" : diffCount(x) || "—"}</td>
+              <td>{x.role.code === "SUPERADMIN" ? <span className="small muted">Her yetki</span> : x.employee ? <Link className="btn sm" href={`/personel/${x.employee.id}#yetkiler`}>Yetkilerini düzenle</Link> : <span className="small muted">Personel kartı yok</span>}</td>
             </tr>
           ))}
         </Table>
