@@ -9,7 +9,7 @@ import { getSettings } from "@/lib/settings";
 import { base, sendBytes, NetError } from "@/lib/net";
 import { n } from "@/lib/format";
 import { BirFaturaProvider } from "./birfatura";
-import { EdmProvider, EDM_DESPATCH_LIVE, EDM_DESPATCH_TEST, EDM_DESPATCH_SOAP_ACTION } from "./edm";
+import { EdmProvider, EDM_DESPATCH_LIVE, EDM_DESPATCH_TEST } from "./edm";
 import { splitAddress } from "./build";
 import { companyParty, einvState, EINV_KEY, EINV_ARCHIVE } from "./manager";
 import { GIB_DESPATCH_PK, despatchProblems, type OutDespatch } from "./despatch";
@@ -53,7 +53,7 @@ export async function despatchProvider(opts: { provider?: ProviderKey; testMode?
   const url = s(test ? cfg.edmDespatchTestUrl : cfg.edmDespatchLiveUrl) || (test ? EDM_DESPATCH_TEST : EDM_DESPATCH_LIVE);
   if (!s(cfg.edmUsername) || !s(cfg.edmPassword)) throw new EInvoiceError("EDM kullanıcı adı ve şifresi girilmemiş (Ayarlar > Entegrasyonlar > e-Fatura / e-Arşiv)");
   if (!s(cfg.edmDespatchSenderAlias)) throw new EInvoiceError("EDM e-İrsaliye gönderici etiketi (GB) girilmemiş (Ayarlar > Entegrasyonlar > e-Fatura / e-Arşiv)");
-  return new EdmProvider({ url: base(url), username: s(cfg.edmUsername), password: s(cfg.edmPassword), soapActionPrefix: s(cfg.edmDespatchSoapAction) || EDM_DESPATCH_SOAP_ACTION, senderAlias: s(cfg.edmDespatchSenderAlias), companyVkn }, http);
+  return new EdmProvider({ url: base(url), username: s(cfg.edmUsername), password: s(cfg.edmPassword), senderAlias: s(cfg.edmDespatchSenderAlias), companyVkn }, http);
 }
 
 /** Alıcının e-İrsaliye posta kutusu. Kayıtlı kullanıcı değilse GİB'in varsayılan kutusu (mal kâğıt çıktıyla taşınır).

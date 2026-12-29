@@ -147,7 +147,8 @@ async function main() {
   const edmHttp: Http = async (url, init) => {
     const action = String(init.headers?.SOAPAction ?? "").replace(/"/g, "");
     edmCalls.push({ action, body: init.body ?? "", url });
-    const op = action.split("/").pop();
+    const op = action.replace(/Request$/, "");
+    assert.match(action, /^[A-Za-z]+Request$/, "SOAPAction öneksiz İşlemRequest olmalı");
     const r = (x: string) => ({ status: 200, bytes: Buffer.from(x), text: x });
     if (op === "Login") return r(env(`<LoginResponse><SESSION_ID>S1</SESSION_ID></LoginResponse>`));
     if (op === "CheckUser") return r(env(`<CheckUserResponse><USER><IDENTIFIER>9876543210</IDENTIFIER><ALIAS>urn:mail:defaultpk@alici.test</ALIAS><TITLE>Alıcı</TITLE><DOCUMENTTYPE>INVOICE</DOCUMENTTYPE><UNIT>PK</UNIT></USER><USER><IDENTIFIER>9876543210</IDENTIFIER><ALIAS>urn:mail:irsaliyepk@alici.test</ALIAS><TITLE>Alıcı</TITLE><DOCUMENTTYPE>DESPATCHADVICE</DOCUMENTTYPE><UNIT>PK</UNIT></USER></CheckUserResponse>`));
@@ -156,19 +157,19 @@ async function main() {
     if (op === "GetDespatch") return r(env(`<GetDespatchResponse><DESPATCH ID="IRS2026000000001"><CONTENT>${Buffer.from("%PDF-1.4 sahte").toString("base64")}</CONTENT></DESPATCH></GetDespatchResponse>`));
     return { status: 500, bytes: Buffer.from(""), text: env(`<s:Fault><faultstring>bilinmeyen</faultstring></s:Fault>`) };
   };
-  const edm = new EdmProvider({ url: "https://edm.test/EFaturaEDM/EIrsaliyeEDM.svc", username: "u", password: "p", soapActionPrefix: "http://tempuri.org/EIrsaliyeEDMPort/", senderAlias: "urn:mail:irsaliyegb@ornek.test", companyVkn: "1234567890" }, edmHttp);
+  const edm = new EdmProvider({ url: "https://edm.test/EFaturaEDM/EIrsaliyeEDM.svc", username: "u", password: "p", senderAlias: "urn:mail:irsaliyegb@ornek.test", companyVkn: "1234567890" }, edmHttp);
 
   await t("EDM: e-İrsaliye servisi, oturum, PK süzme", async () => {
     const r = await edm.lookupDespatchUser("9876543210");
     assert.deepEqual(r.aliases, ["urn:mail:irsaliyepk@alici.test"]);
-    assert.equal(edmCalls[0].action, "http://tempuri.org/EIrsaliyeEDMPort/Login");
+    assert.equal(edmCalls[0].action, "LoginRequest");
     assert.ok(edmCalls.every((c) => c.url.endsWith("/EIrsaliyeEDM.svc")));
     assert.match(edmCalls[1].body, /<SESSION_ID>S1<\/SESSION_ID>/);
   });
 
   await t("EDM: SendDespatch başlık ve içerik", async () => {
     const r = await edm.sendDespatch(doc);
-    const c = edmCalls.find((x) => x.action.endsWith("/SendDespatch"))!;
+    const c = edmCalls.find((x) => x.action === "SendDespatchRequest")!;
     assert.match(c.body, /<SendDespatchRequest xmlns="http:\/\/tempuri.org\/">/);
     assert.match(c.body, /<DESPATCH xmlns="" TRXID="0" UUID="11111111-2222-3333-4444-555555555555" ID="IRS2026000000001">/);
     assert.match(c.body, /<FROM>urn:mail:irsaliyegb@ornek\.test<\/FROM><TO>urn:mail:irsaliyepk@alici\.test<\/TO>/);
@@ -178,7 +179,7 @@ async function main() {
   });
 
   await t("EDM: GB etiketi yoksa gönderilmez", async () => {
-    const e2 = new EdmProvider({ url: "https://edm.test/x.svc", username: "u", password: "p", soapActionPrefix: "", senderAlias: "", companyVkn: "1" }, edmHttp);
+    const e2 = new EdmProvider({ url: "https://edm.test/x.svc", username: "u", password: "p", senderAlias: "", companyVkn: "1" }, edmHttp);
     await assert.rejects(() => e2.sendDespatch(doc), /gönderici birim etiketi/);
   });
 
