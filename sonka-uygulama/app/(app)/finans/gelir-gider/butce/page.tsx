@@ -29,7 +29,7 @@ export default async function GiderButcesi({ searchParams }: { searchParams: Pro
 
   return (
     <>
-      <PageHead title="Gider bütçesi" sub="Her gider kategorisi için aylık bütçe; gerçekleşen tutar gelir / gider defteri ve işlenmiş masraf faturalarından gelir (KDV dahil)." />
+      <PageHead title="Gider bütçesi" sub="Her gider kategorisi için aylık bütçe; gerçekleşen tutar gelir / gider defteri ve işlenmiş masraf faturalarından (KDV hariç) gelir." />
       <SubTabs items={finTabs(u)} groups={FIN_TAB_GROUPS} active="/finans/gelir-gider/butce" />
       <div className="inline" style={{ marginBottom: 12, flexWrap: "wrap" }}>
         <Link className="btn sm" href={`/finans/gelir-gider/butce?ay=${shiftMonth(month, -1)}`}>‹</Link><b>{monthLabel(month)}</b><Link className="btn sm" href={`/finans/gelir-gider/butce?ay=${shiftMonth(month, 1)}`}>›</Link>

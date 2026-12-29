@@ -9,7 +9,7 @@ import { addDays, allBalances } from "@/lib/finance";
 import { openItems } from "@/lib/cari-aging";
 import { OPEN_STATUSES, isOwn, remaining } from "@/lib/cheque";
 import { bakimWhere, woWhere, type DashPeriod } from "@/lib/dashboard";
-import { profit } from "@/lib/profit";
+import { karZarar, profit } from "@/lib/profit";
 import { workload } from "@/lib/workload";
 import { salesLines, byProduct } from "@/lib/salesReport";
 import { totalsOf } from "@/lib/invoice";
@@ -41,21 +41,19 @@ const SORGULAR: Record<string, (c: Ctx) => Promise<Cevap>> = {
     return { metin: `${d!.etiket} hasılat: ${tl(r.revenue + r.projectWoRevenue)}`, satirlar: [["Biten servis", say(r.woCount + r.projectWoCount, "adet")], ["Mağaza satışı", say(r.saleCount, "adet")], ...(r.projectWoCount ? [["Projeye bağlı servis", tl(r.projectWoRevenue)] as [string, string]] : [])], link: `/finans/kar${qs(p)}` };
   },
   async kar({ d, p }) {
-    const r = await profit(p!.from, p!.to);
-    return { metin: `${d!.etiket} kâr: ${tl(r.net + r.projectWoNet)}`, satirlar: [["Ciro", tl(r.revenue)], ["Ürün maliyeti", tl(r.cost)], ["Brüt kâr", tl(r.gross)], ["Hakediş ve primler", tl(r.earning + r.bonus)], ...(r.projectWoCount ? [["Projeye bağlı servislerden", tl(r.projectWoNet)] as [string, string]] : [])], link: `/finans/kar${qs(p)}` };
+    // [2026-12-29] Kâr / Zarar sayfasının akışıyla aynı: ürün kârı, sonra net kâr (KDV hariç)
+    const r = await karZarar(p!.from, p!.to);
+    return { metin: `${d!.etiket} net kâr: ${tl(r.net)}`, satirlar: [["Ürün kârı", tl(r.productProfit)], ["İşçilik ve hizmet geliri", tl(r.serviceNet)], ...(r.externalCost ? [["Dış servis", tl(r.externalCost)] as [string, string]] : []), ["Hakediş ve primler", tl(r.earning + r.bonus)], ...(r.project.count ? [["Proje kârı", tl(r.project.amount)] as [string, string]] : []), ...(r.otherIncome ? [["Diğer gelirler", tl(r.otherIncome)] as [string, string]] : []), ["Giderler", tl(r.expenseTotal)]], link: `/finans/kar${qs(p)}` };
   },
   async tahsilat({ d, p }) {
     const r = await db.payment.aggregate({ _sum: { amount: true }, _count: true, where: { reversedAt: null, method: { not: "OPEN" }, createdAt: { gte: p!.from, lt: p!.to } } });
     return { metin: `${d!.etiket} tahsilat: ${tl(n(r._sum.amount))}`, satirlar: [["Tahsilat sayısı", say(r._count, "adet")]], link: `/${qs(p, { liste: "tahsilat" })}` };
   },
   async gider({ d, p }) {
-    const range = { gte: p!.from, lt: p!.to };
-    const [items, inv] = await Promise.all([
-      db.ledgerItem.findMany({ where: { kind: "EXPENSE", OR: [{ date: range }, { date: null, dueDate: range }, { date: null, dueDate: null, createdAt: range }] }, select: { amount: true } }),
-      db.invoice.findMany({ where: { direction: "GELEN", docType: "MASRAF", status: "SENT", cancelledAt: null, issuedAt: range }, select: { totals: true, currency: true, fxRate: true } }),
-    ]);
-    const a = items.reduce((s, x) => s + n(x.amount), 0), b = inv.reduce((s, x) => s + totalsOf(x.totals).payable * kur(x), 0);
-    return { metin: `${d!.etiket} gider: ${tl(a + b)}`, satirlar: [["Gelir / gider kayıtları", `${tl(a)} (${items.length})`], ["Masraf faturaları", `${tl(b)} (${inv.length})`]], link: "/finans/gelir-gider" };
+    // [2026-12-29] Kâr / Zarar'daki giderlerle aynı kayıtlar (masraf faturaları KDV hariç, Gelir / gider raporu kaynakları)
+    const r = await karZarar(p!.from, p!.to);
+    const e = r.expenses;
+    return { metin: `${d!.etiket} gider: ${tl(r.expenseTotal)}`, satirlar: [["Gelir / gider kayıtları", tl(e.ledger)], ["Masraf faturaları (KDV hariç)", tl(e.masraf)], ...(e.staff ? [["Personel maaşı, prim ve SGK", tl(e.staff)] as [string, string]] : []), ...(e.bank ? [["Banka masrafı ve faiz", tl(e.bank)] as [string, string]] : [])], link: "/finans/gelir-gider" };
   },
   async satis_fatura({ d, p }) {
     const range = { gte: p!.from, lt: p!.to };

@@ -99,11 +99,13 @@ export async function copyRecurring(month: string, tx: Tx | typeof db = db) {
 export type Entry = {
   kind: "EXPENSE" | "INCOME"; amount: number; day: Date; period: string; categoryId: string | null; category: string;
   costCenterId: string | null; costCenter: string | null; source: "LEDGER" | "MASRAF" | "PERSONEL" | "BANKA"; title: string; href: string; id?: string;
+  /** masraf faturasının KDV dahil tutarı (çift kayıt uyarısı için: elle girilen kalem çoğu zaman ödenen tutarla yazılır) */
+  gross?: number;
 };
 
 const ym = (d: Date) => new Date(d.getTime() + 3 * 3600_000).toISOString().slice(0, 7);
 
-/** Ay aralığındaki gelir-gider defteri kalemleri, işlenmiş masraf faturaları (KDV dahil, TL) ve personel kartlarındaki maliyet hareketleri (maaş tahakkuku, prim, ek ödeme, fazla mesai, masraf, SGK). */
+/** Ay aralığındaki gelir-gider defteri kalemleri, işlenmiş masraf faturaları (KDV hariç, TL; [2026-12-29] Kâr / Zarar ile aynı) ve personel kartlarındaki maliyet hareketleri (maaş tahakkuku, prim, ek ödeme, fazla mesai, masraf, SGK). */
 export async function ledgerEntries(fromMonth: string, toMonth: string): Promise<Entry[]> {
   const from = monthBounds(fromMonth).from, to = monthBounds(toMonth).to;
   const [items, invoices, cats, centers, staff, bankMoves, cardFees, incCats] = await Promise.all([
@@ -136,10 +138,13 @@ export async function ledgerEntries(fromMonth: string, toMonth: string): Promise
       source: "LEDGER" as const, title: x.title, href: `/finans/gelir-gider/${x.id}`, id: x.id,
     })),
     ...invoices.map((v) => {
-      const t = totalsOf(v.totals).total * (v.currency !== "TRY" && v.fxRate ? n(v.fxRate) : 1);
+      // [2026-12-29 kullanıcı: "wolvoxla aynı yönde olsun"] gider KDV hariçtir: fatura geneli iskonto düşülmüş matrah (totals.net).
+      // KDV indirilecek KDV'dir; tevkifatta da gider matrahtır (tevkif edilen KDV'yi firma öder, gider değişmez). İptal edilen fatura sayılmaz.
+      const fx = v.currency !== "TRY" && v.fxRate ? n(v.fxRate) : 1;
+      const tt = totalsOf(v.totals), t = tt.net * fx;
       const named = !v.ledgerCategoryId && v.expenseCategory ? byName.get(v.expenseCategory.toLocaleLowerCase("tr-TR")) : undefined;
       return {
-        kind: "EXPENSE" as const, amount: Math.round(t * 100) / 100, day: v.issuedAt!, period: ym(v.issuedAt!),
+        kind: "EXPENSE" as const, amount: Math.round(t * 100) / 100, gross: Math.round(tt.total * fx * 100) / 100, day: v.issuedAt!, period: ym(v.issuedAt!),
         categoryId: v.ledgerCategoryId ?? named?.id ?? null, category: v.ledgerCategory?.name ?? named?.name ?? (v.expenseCategory || UNCAT),
         costCenterId: v.costCenterId, costCenter: v.costCenterId ? cname.get(v.costCenterId) ?? null : null,
         source: "MASRAF" as const, title: `Masraf faturası ${v.docNo ?? ""} · ${v.buyerName ?? ""}`, href: `/fatura/alis/${v.id}`,
@@ -186,7 +191,7 @@ export function findDuplicates(entries: Entry[]): Duplicate[] {
   const seen = new Set<string>();
   for (const a of ledger) {
     for (const b of exp) {
-      if (a === b || b.period !== a.period || Math.abs(a.amount - b.amount) > 1) continue;
+      if (a === b || b.period !== a.period || (Math.abs(a.amount - b.amount) > 1 && !(b.gross != null && Math.abs(a.amount - b.gross) <= 1))) continue;
       if (b.source === "PERSONEL") continue;
       if (b.source === "LEDGER" && normTitle(b.title) !== normTitle(a.title)) continue;
       const key = [a.id, b.id ?? b.href].sort().join("|");
