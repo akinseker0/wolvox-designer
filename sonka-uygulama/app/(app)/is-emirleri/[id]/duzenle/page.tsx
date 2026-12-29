@@ -122,7 +122,7 @@ export default async function IsEmriDuzenle({ params, searchParams }: { params: 
           <F label="Saat"><input type="time" name="scheduledTime" required defaultValue={wo.appointmentAt ? hhmm(wo.appointmentAt) : ""} /></F>
           <F label="Açıklama" wide><textarea name="description" defaultValue={wo.description ?? ""} placeholder="Kartal, cihaz montajı..." /></F>
           <F label="Notlar (servis kapatılırken yazılan notlar ve iç notlar)" wide><textarea name="notes" defaultValue={wo.notes ?? ""} /></F>
-          <F label="Düzenleme sebebi *" wide><input name="reason" required minLength={3} maxLength={500} placeholder="Örn. müşteri adresi değişti" /></F>
+          <F label="Düzenleme sebebi" wide><input name="reason" maxLength={500} placeholder="Örn. müşteri adresi değişti" /></F>
         </div>
         <ServiceFields wo={wo} contracts={contracts} />
         <div className="inline" style={{ marginTop: 12 }}><Submit className="primary">Kaydet</Submit><Link className="btn" href={`/is-emirleri/${wo.id}`}>Vazgeç</Link></div>

@@ -48,8 +48,9 @@ export default async function Bankalar({ searchParams }: { searchParams: Promise
       {seeBal ? <PeriodNav path="/finans/bankalar" p={p} /> : null}
       {seeBal && byCur.size ? (
         <div className="grid g4" style={{ marginBottom: 10 }}>
-          {[...byCur.entries()].map(([c, v]) => <div key={c} className="stat"><div className="v">{money(v, c)}</div><div className="l">{c}{c !== "TRY" ? (rates[c] ? ` · ${tl(v * rates[c])}` : " · kur yok") : ""}</div></div>)}
-          <div className="stat"><div className="v">{tl(total)}</div><div className="l">Toplam banka varlığı (TL){missingRate.length ? ` (${missingRate.join(", ")} kuru yok)` : ""}</div></div>
+          {/* [İNCELEME B, 2026-12-29] aynı toplam iki kez yazılmaz: tek para biriminde yalnız bir kutu */}
+          {byCur.size > 1 || !byCur.has("TRY") ? [...byCur.entries()].map(([c, v]) => <div key={c} className="stat"><div className="v">{money(v, c)}</div><div className="l">{c}{c !== "TRY" ? (rates[c] ? ` · ${tl(v * rates[c])}` : " · kur yok") : ""}</div></div>) : null}
+          {byCur.size > 1 || byCur.has("TRY") ? <div className="stat"><div className="v">{tl(total)}</div><div className="l">Toplam banka varlığı (TL){missingRate.length ? ` (${missingRate.join(", ")} kuru yok)` : ""}</div></div> : null}
         </div>
       ) : null}
       <Card>

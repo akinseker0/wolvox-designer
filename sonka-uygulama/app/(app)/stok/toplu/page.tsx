@@ -1,7 +1,8 @@
 import { requirePerm } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { stockRefs, WH_TYPE } from "@/lib/stockView";
-import { PageHead, Card, SubTabs, STOCK_TABS } from "@/components/ui";
+import { PageHead, Card, SubTabs } from "@/components/ui";
+import { sideTabs } from "@/lib/menu-tabs";
 import { BulkImport, BulkTable } from "./bulk";
 
 export default async function Toplu() {
@@ -17,7 +18,7 @@ export default async function Toplu() {
   return (
     <>
       <PageHead title="Toplu stok girişi" />
-      <SubTabs items={STOCK_TABS} active="/stok/toplu" />
+      <SubTabs items={await sideTabs("stock", "/stok")} active="/stok/toplu" />
       <Card title="Tablo ile toplu giriş">
         <BulkTable products={products.map((p) => ({ id: p.id, name: `${p.code ? p.code + " · " : ""}${p.name}` }))} warehouses={whs} owners={owners} mainId={mainId} />
       </Card>

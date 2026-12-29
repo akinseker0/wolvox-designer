@@ -5,7 +5,8 @@ import { db } from "@/lib/db";
 import { dt, qty, tl } from "@/lib/format";
 import { MOVE_KIND, moveKindLabel, moveSources, stockRefs } from "@/lib/stockView";
 import { movementWhere, type MoveFilter } from "@/lib/stockQuery";
-import { PageHead, Card, Table, Empty, SubTabs, stockTabs } from "@/components/ui";
+import { PageHead, Card, Table, Empty, SubTabs } from "@/components/ui";
+import { sideTabs } from "@/lib/menu-tabs";
 import { Submit } from "@/components/client";
 import { deleteMovement } from "@/app/actions/stock";
 import { KeepForm } from "@/components/keep-form";
@@ -32,7 +33,7 @@ export default async function Hareketler({ searchParams }: { searchParams: Promi
       <PageHead title="Stok hareketleri" sub="Giriş, çıkış ve transferlerin tamamı. Elle yapılmış hareket silinebilir; servise bağlı hareket servisten düzeltilir.">
         {can(u, "stock.export") ? <a className="btn" href={`/stok/hareketler/disa-aktar${exportQs ? "?" + exportQs : ""}`}>Excel&apos;e aktar</a> : null}
       </PageHead>
-      <SubTabs items={stockTabs(can(u, "stock.manage"))} active="/stok/hareketler" />
+      <SubTabs items={await sideTabs("stock", "/stok")} active="/stok/hareketler" />
       {manage ? <p className="small muted">Stok girişi, çıkışı ve transfer: <Link href="/stok#stok-islem">Stok</Link> sayfasında.</p> : null}
       <Card>
         <form className="inline" action="/stok/hareketler" style={{ marginBottom: 8 }}>

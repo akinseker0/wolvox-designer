@@ -4,7 +4,8 @@ import { requirePerm, can } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { n, qty } from "@/lib/format";
 import { stockRefs, WH_TYPE } from "@/lib/stockView";
-import { PageHead, Card, Table, Empty, SubTabs, stockTabs } from "@/components/ui";
+import { PageHead, Card, Table, Empty, SubTabs } from "@/components/ui";
+import { sideTabs } from "@/lib/menu-tabs";
 import { Submit } from "@/components/client";
 import { adjustLevel, deleteLevel } from "@/app/actions/stock";
 import { FEATURES } from "@/lib/features";
@@ -61,7 +62,7 @@ export default async function Stok({ searchParams }: { searchParams: Promise<SP>
       <PageHead title="Stok durumu" sub={manage ? "Depolardaki ürün miktarları. Düzelt ile sayım düzeltmesi, Sil ile kaldırma; fark harekete yazılır." : "Depolardaki ürün miktarları (salt okunur)."}>
         {can(u, "stock.export") ? <a className="btn" href={`/stok/disa-aktar${exportQs ? "?" + exportQs : ""}`}>Excel&apos;e aktar</a> : null}
       </PageHead>
-      {can(u, "stock.viewAll", "stock.manage") ? <SubTabs items={stockTabs(can(u, "stock.manage"))} active="/stok" /> : null}
+      {can(u, "stock.viewAll", "stock.manage") ? <SubTabs items={await sideTabs("stock", "/stok")} active="/stok" /> : null}
       {manage ? (
         <div id="stok-islem">
           <Card title={opProduct ? `Stok girişi, çıkışı, transfer · ${opProduct.name}` : "Stok girişi, çıkışı, transfer"} right={opProduct ? <Link className="small" href="/stok">Başka ürün</Link> : undefined}>

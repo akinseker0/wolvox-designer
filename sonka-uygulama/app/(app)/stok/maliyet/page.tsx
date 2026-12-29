@@ -5,7 +5,8 @@ import { requirePerm, can } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { n, qty, tl, isoDate, parseDateEnd } from "@/lib/format";
 import { averageCosts } from "@/lib/stock-cost";
-import { PageHead, Card, Table, Empty, SubTabs, stockTabs } from "@/components/ui";
+import { PageHead, Card, Table, Empty, SubTabs } from "@/components/ui";
+import { sideTabs } from "@/lib/menu-tabs";
 
 type SP = { q?: string; tarih?: string };
 
@@ -46,7 +47,7 @@ export default async function Maliyet({ searchParams }: { searchParams: Promise<
   return (
     <>
       <PageHead title="Stok maliyeti" sub={until ? `${isoDate(until)} günü sonu itibarıyla firma stoğu ve maliyeti.` : "Firmanın depolarındaki stok, ağırlıklı ortalama maliyet ve stok değeri." + (FEATURES.partner ? " Partner stoğu dahil değil." : "")} />
-      <SubTabs items={stockTabs(can(u, "stock.manage"))} active="/stok/maliyet" />
+      <SubTabs items={await sideTabs("stock", "/stok")} active="/stok/maliyet" />
       <Card>
         <form className="inline" action="/stok/maliyet" style={{ marginBottom: 8 }}>
           <input name="q" defaultValue={sp.q} placeholder="Ürün adı veya kodu..." />

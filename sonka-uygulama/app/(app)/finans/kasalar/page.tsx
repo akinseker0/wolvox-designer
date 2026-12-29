@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { FIN_TAB_GROUPS } from "@/lib/menu";
+import { redirect } from "next/navigation";
 import { can, requirePerm } from "@/lib/auth";
-import { KasaTanimlari } from "@/components/kasa-tanimlari";
 import { db } from "@/lib/db";
 import { isoDate, money, n, tl } from "@/lib/format";
 import { allRates } from "@/lib/fx";
@@ -21,9 +21,8 @@ type SP = Record<string, string | undefined>;
 export default async function Kasalar({ searchParams }: { searchParams: Promise<SP> }) {
   const u = await requirePerm("finance.allCash", "settings.bankPos");
   const sp = await searchParams;
-  const defs = can(u, "settings.bankPos");
-  // [MÜŞTERİ 2026-12-24] yalnız tanım yetkisi olan kasa ve masraf merkezi tanımlarını görür, bakiye görmez
-  if (!can(u, "finance.allCash")) return (<><PageHead title="Kasalar" sub="Kasa ve masraf merkezi tanımları." /><SubTabs items={finTabs(u)} groups={FIN_TAB_GROUPS} active="/finans/kasalar" /><KasaTanimlari /></>);
+  // [MÜŞTERİ 2026-12-24] yalnız tanım yetkisi olan bakiye görmez; [İNCELEME 32] tanımlar ayrı sayfada (Kasa tanımları)
+  if (!can(u, "finance.allCash")) redirect("/finans/kasalar/tanimlar");
   const p = period(sp);
   const qs = periodQs(sp);
   const { boxes, banks, boxBal, bankBal } = await allBalances();
@@ -94,13 +93,6 @@ export default async function Kasalar({ searchParams }: { searchParams: Promise<
           ))}
         </div>
       </Card>
-      <Card title="Kurallar">
-        <ul className="small">
-          <li>İş yerinde alınan nakit personelin{FEATURES.partner ? " (partner servisinde partnerin)" : ""} nakit kasasına düşer.</li>
-          <li>Kart ve havale {FEATURES.partner ? "firma servisinde seçilen banka hesabına, partner servisinde partner kasasına yazılır." : "seçilen banka hesabına yazılır."}</li>
-          <li>Açık hesap para değil müşteri borcudur; kasa bakiyesine katılmaz.</li>
-        </ul>
-      </Card>
       <details className="card">
         <summary><b>Kasa transferi / döviz alış-satış</b></summary>
         <KeepForm action={transferMoney} className="form-grid" style={{ marginTop: 10 }}>
@@ -114,7 +106,6 @@ export default async function Kasalar({ searchParams }: { searchParams: Promise<
           <div className="wide"><Submit className="primary">Aktar</Submit></div>
         </KeepForm>
       </details>
-      {defs ? <KasaTanimlari /> : null}
     </>
   );
 }

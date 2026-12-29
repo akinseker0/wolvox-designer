@@ -22,7 +22,7 @@ export default async function IsYuku({ searchParams }: { searchParams: Promise<{
       <PageHead title="İş yükü raporu" sub="Her personelin bugün ve bu hafta planlı servisi, açık ve geciken servisi, seçilen tarih aralığında bitirdiği servis. Servisi yapan personele göre sayılır.">
         {can(u, "workorders.export") ? <a className="btn" href={`/personel/is-yuku/excel?bas=${r.bas}&bit=${r.bit}`}>Excel&apos;e aktar</a> : null}
       </PageHead>
-      <SubTabs items={hrTabs(u)} active="/personel/is-yuku" />
+      <SubTabs items={await hrTabs()} active="/personel/is-yuku" />
       <form className="card inline" action="/personel/is-yuku">
         <label className="f">Başlangıç<input type="date" name="bas" defaultValue={r.bas} /></label>
         <label className="f">Bitiş<input type="date" name="bit" defaultValue={r.bit} /></label>

@@ -4,7 +4,8 @@ import { db } from "@/lib/db";
 import { dt, qty } from "@/lib/format";
 import { MOVE_KIND, moveKindLabel, moveSources } from "@/lib/stockView";
 import { depoSummary, depoWhere, reportWarehouses, type DepoFilter } from "@/lib/depoReport";
-import { PageHead, Card, Table, Empty, SubTabs, stockTabs } from "@/components/ui";
+import { PageHead, Card, Table, Empty, SubTabs } from "@/components/ui";
+import { sideTabs } from "@/lib/menu-tabs";
 
 const PAGE = 500;
 
@@ -37,7 +38,7 @@ export default async function DepoHareketleri({ searchParams }: { searchParams: 
       <PageHead title="Depo hareketleri" sub="Seçilen depoya giren ve depodan çıkan bütün hareketler: giriş, çıkış, transfer, fatura, servis, satış, üretim ve sayım.">
         {can(u, "stock.export") && depo ? <a className="btn" href={`/stok/depo-hareketleri/disa-aktar?${qs()}`}>Excel&apos;e aktar</a> : null}
       </PageHead>
-      <SubTabs items={stockTabs(can(u, "stock.manage"))} active="/stok/depo-hareketleri" />
+      <SubTabs items={await sideTabs("stock", "/stok")} active="/stok/depo-hareketleri" />
       {!depo ? <Card><Empty>Henüz depo yok.</Empty></Card> : (
         <>
           <Card>

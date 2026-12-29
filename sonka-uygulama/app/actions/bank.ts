@@ -477,7 +477,7 @@ export async function saveCashbox(fd: FormData) {
   }).catch((e) => e as Error);
   if (box instanceof Error) return fail(box.message);
   await audit(me, id ? "UPDATE" : "CREATE", "Cashbox", { entityId: box.id, label: name });
-  return done("Kasa kaydedildi", "/finans/kasalar#tanimlar");
+  return done("Kasa kaydedildi", "/finans/kasalar/tanimlar");
 }
 
 export async function saveCostCenter(fd: FormData) {
@@ -490,7 +490,7 @@ export async function saveCostCenter(fd: FormData) {
   if (dup) return fail("Bu adda masraf merkezi var");
   const c = id ? await db.costCenter.update({ where: { id }, data }) : await db.costCenter.create({ data });
   await audit(me, id ? "UPDATE" : "CREATE", "CostCenter", { entityId: c.id, label: name });
-  return done("Masraf merkezi kaydedildi", "/finans/kasalar#tanimlar");
+  return done("Masraf merkezi kaydedildi", "/finans/kasalar/tanimlar");
 }
 
 export async function savePosRate(fd: FormData) {

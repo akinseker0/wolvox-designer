@@ -3,7 +3,8 @@ import { requirePerm } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { d, n, qty } from "@/lib/format";
 import { stockRefs, WarehouseOptions } from "@/lib/stockView";
-import { PageHead, Card, Empty, SubTabs, STOCK_TABS } from "@/components/ui";
+import { PageHead, Card, Empty, SubTabs } from "@/components/ui";
+import { sideTabs } from "@/lib/menu-tabs";
 import { Submit } from "@/components/client";
 import { cancelLoan, closeLoan, resolveNegative } from "@/app/actions/stock";
 import { FEATURES } from "@/lib/features";
@@ -22,7 +23,7 @@ export default async function Eksi() {
   return (
     <>
       <PageHead title={FEATURES.partner ? "Eksi stok / ödünç" : "Eksi stok"} sub="Personel sistemde kaydı olmayan ürünü kullanınca deposunda eksi görünür." />
-      <SubTabs items={STOCK_TABS} active="/stok/eksi" />
+      <SubTabs items={await sideTabs("stock", "/stok")} active="/stok/eksi" />
       <Card title="Nasıl kapatılır?">
         <p className="small">Çoğunlukla mal gelmiş ama girilmemiştir: satırdaki kutuya adedi yazıp <b>Stok girişi yap</b>; eksi kendiliğinden kapanır. İpucu: kullanılan + depoda duran adedi yazın (1 takıldı, 3 depoda → 4). {FEATURES.partner ? "Personel firma malını taktıysa veya başka depodan alındıysa" : "Ürün başka depodan alındıysa ya da nereden geldiği bilinmiyorsa"} <b>Başka bir durum mu?</b> bölümünü açın.</p>
       </Card>

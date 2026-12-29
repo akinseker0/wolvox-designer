@@ -3,7 +3,8 @@ import { db } from "@/lib/db";
 import { dt, n, parseDate, qty, parseDateEnd } from "@/lib/format";
 import { moveKindLabel, stockRefs } from "@/lib/stockView";
 import Link from "next/link";
-import { PageHead, Card, Stat, Table, Empty, SubTabs, stockTabs } from "@/components/ui";
+import { PageHead, Card, Stat, Table, Empty, SubTabs } from "@/components/ui";
+import { sideTabs } from "@/lib/menu-tabs";
 import { partnerStockReport } from "@/lib/partnerStock";
 
 type SP = { partner?: string; bas?: string; bit?: string };
@@ -36,7 +37,7 @@ export default async function PartnerStok({ searchParams }: { searchParams: Prom
       <PageHead title="Partner stoğu" sub="Partnerin gönderdiği ürünler: kaç geldi, hangi depoya / personele verildi, kim kullandı, şu an kimde.">
         {partner ? <a className="btn" href={`/stok/partner/disa-aktar?partner=${partner.id}`}>Excel&apos;e aktar</a> : null}
       </PageHead>
-      <SubTabs items={stockTabs(can(u, "stock.manage"))} active="/stok/partner" />
+      <SubTabs items={await sideTabs("stock", "/stok")} active="/stok/partner" />
       <Card>
         <form className="inline" action="/stok/partner">
           <label className="f">Partner<select name="partner" defaultValue={pid}>{refs.partners.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>

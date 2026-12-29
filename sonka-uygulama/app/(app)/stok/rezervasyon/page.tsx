@@ -5,7 +5,8 @@ import { db } from "@/lib/db";
 import { d, isoDate, n, qty } from "@/lib/format";
 import { stockRefs, WarehouseOptions } from "@/lib/stockView";
 import { RES_STATUS, reservedMap } from "@/lib/stockExtra";
-import { PageHead, Card, Table, Empty, SubTabs, stockTabs } from "@/components/ui";
+import { PageHead, Card, Table, Empty, SubTabs } from "@/components/ui";
+import { sideTabs } from "@/lib/menu-tabs";
 import { Submit } from "@/components/client";
 import { CustomerPick } from "@/components/customer-pick";
 import { closeReservation, reserveStock } from "@/app/actions/stock";
@@ -42,7 +43,7 @@ export default async function Rezervasyon({ searchParams }: { searchParams: Prom
   return (
     <>
       <PageHead title="Ayrılan stok" sub="Bir müşteri için ayrılan miktar eldeki stoktan düşülerek kullanılabilir stok bulunur. Süresi geçen ayırma kendiliğinden sayılmaz." />
-      <SubTabs items={stockTabs(manage)} active="/stok/rezervasyon" />
+      <SubTabs items={await sideTabs("stock", "/stok")} active="/stok/rezervasyon" />
       {manage ? (
         <Card title="Stok ayır">
           <KeepForm action={reserveStock} className="inline">

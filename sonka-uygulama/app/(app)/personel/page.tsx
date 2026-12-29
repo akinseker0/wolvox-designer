@@ -28,7 +28,7 @@ export default async function Personel({ searchParams }: { searchParams: Promise
   return (
     <>
       <PageHead title="Personel" sub="Personel kartları giriş hesabından ayrıdır; girişi olan personel kartına bağlanır.">{can(u, "hr.manage") ? <Link className="btn primary" href="/personel/yeni">Personel ekle</Link> : null}</PageHead>
-      <SubTabs items={hrTabs(u)} active="/personel" />
+      <SubTabs items={await hrTabs()} active="/personel" />
       <form className="inline" style={{ marginBottom: 12, flexWrap: "wrap" }}>
         <input name="q" defaultValue={q} placeholder="Ad, sicil, görev, cep" />
         

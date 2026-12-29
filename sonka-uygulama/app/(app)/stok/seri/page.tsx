@@ -4,7 +4,8 @@ import { requirePerm, can } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { d, n, qty } from "@/lib/format";
 import { moveKindLabel, moveSources, stockRefs } from "@/lib/stockView";
-import { PageHead, Card, Table, Empty, SubTabs, stockTabs } from "@/components/ui";
+import { PageHead, Card, Table, Empty, SubTabs } from "@/components/ui";
+import { sideTabs } from "@/lib/menu-tabs";
 
 type SP = { q?: string; urun?: string; durum?: string; id?: string };
 
@@ -37,7 +38,7 @@ export default async function Seri({ searchParams }: { searchParams: Promise<SP>
   return (
     <>
       <PageHead title="Seri / lot takibi" sub={prod ? `Ürün: ${prod.name}` : "Seri veya lot numarasıyla arayın: hangi depoda, ne zaman girdi, nereye çıktı."} />
-      <SubTabs items={stockTabs(can(u, "stock.manage"))} active="/stok/seri" />
+      <SubTabs items={await sideTabs("stock", "/stok")} active="/stok/seri" />
       <Card>
         <form className="inline" action="/stok/seri">
           {sp.urun ? <input type="hidden" name="urun" value={sp.urun} /> : null}

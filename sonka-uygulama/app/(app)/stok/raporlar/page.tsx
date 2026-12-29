@@ -5,7 +5,8 @@ import { d, isoDate, n, parseDate, parseDateEnd, qty, tl } from "@/lib/format";
 import { stockRefs } from "@/lib/stockView";
 import { PRODUCT_KIND, SCRAP_REASON, reservedMap } from "@/lib/stockExtra";
 import { averageCosts } from "@/lib/stock-cost";
-import { PageHead, Card, Table, Empty, SubTabs, Stat, stockTabs } from "@/components/ui";
+import { PageHead, Card, Table, Empty, SubTabs, Stat } from "@/components/ui";
+import { sideTabs } from "@/lib/menu-tabs";
 
 type SP = { r?: string; gun?: string; bas?: string; bit?: string; depo?: string };
 
@@ -134,7 +135,7 @@ export default async function StokRaporlari({ searchParams }: { searchParams: Pr
   return (
     <>
       <PageHead title="Stok raporları" sub="Kritik stok, hareketsiz stok ve fire / hurda. Tutarlar ağırlıklı ortalama maliyetle, KDV hariç." />
-      <SubTabs items={stockTabs(can(u, "stock.manage"))} active="/stok/raporlar" />
+      <SubTabs items={await sideTabs("stock", "/stok")} active="/stok/raporlar" />
       <Card right={<span className="inline">{tab("kritik", "Kritik stok")}{tab("hareketsiz", "Hareketsiz stok")}{tab("fire", "Fire / hurda")}{!can(u, "stock.manage") && can(u, "finance.reports") ? <Link className="btn sm" href="/stok/maliyet">Maliyet ve değer</Link> : null}</span>}>
         {body}
       </Card>

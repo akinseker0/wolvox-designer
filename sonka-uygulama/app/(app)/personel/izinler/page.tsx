@@ -25,7 +25,7 @@ export default async function Izinler({ searchParams }: { searchParams: Promise<
   return (
     <>
       <PageHead title="İzinler" sub="Yıllık izin hakkı aşağıdaki tabloda Düzenle ile ya da personel kartında değiştirilir (yasal süre çalışma yılına göre değişir). İzin, personel kartından girilir." />
-      <SubTabs items={hrTabs(u)} active="/personel/izinler" />
+      <SubTabs items={await hrTabs()} active="/personel/izinler" />
       <div className="inline" style={{ marginBottom: 12 }}><Link className="btn sm" href={`/personel/izinler?yil=${year - 1}`}>‹</Link><b>{year}</b><Link className="btn sm" href={`/personel/izinler?yil=${year + 1}`}>›</Link></div>
       {onLeave.length && year === trYear(now) ? <div className="warnbox">Bugün izinde: {onLeave.map((l) => `${l.name} (${LEAVE_TYPES[l.type]}, ${d(l.endDate)} dahil)`).join(" · ")}</div> : null}
       <Card title="İzin durumu">

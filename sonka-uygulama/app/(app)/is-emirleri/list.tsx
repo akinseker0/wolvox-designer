@@ -15,6 +15,15 @@ import { KeepForm } from "@/components/keep-form";
 
 const PAGE = 100;
 const hm = (x: Date) => nbsp(new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).format(x));
+const saat = (x: Date) => new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit" }).format(x);
+const gun = (x: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul" }).format(x);
+/** [İNCELEME 36, 2026-12-29] randevu planlanan günle aynı günse tarih bir kez yazılır: yalnız saat */
+const randevu = (w: { scheduledAt: Date | null; appointmentAt: Date | null; appointmentEnd: Date | null }) => {
+  if (!w.appointmentAt) return "";
+  const ayni = !!w.scheduledAt && gun(w.scheduledAt) === gun(w.appointmentAt);
+  const son = w.appointmentEnd ? `–${gun(w.appointmentEnd) === gun(w.appointmentAt) ? saat(w.appointmentEnd) : hm(w.appointmentEnd)}` : "";
+  return nbsp((ayni ? saat(w.appointmentAt) : hm(w.appointmentAt)) + son);
+};
 
 export async function WoList({ listKey, searchParams }: { listKey: string; searchParams: Promise<WoFilter & { sayfa?: string }> }) {
   const u = await requirePerm("workorders.viewAll", "workorders.own");
@@ -62,6 +71,7 @@ export async function WoList({ listKey, searchParams }: { listKey: string; searc
   const drafts = billable.length ? await db.invoice.findMany({ where: { status: "DRAFT", docType: null, OR: billable.map((id) => ({ workOrderIds: jsonHas(id) })) }, select: { id: true, workOrderIds: true } }) : [];
   const draftOf = (id: string) => drafts.find((x) => jl(x.workOrderIds).includes(id))?.id;
   const bulk = assign || inv;
+  const digerSayi = [f.ilce, FEATURES.partner ? f.grup : undefined, f.oncelik, f.tur, f.sira].filter(Boolean).length;
   const pages = Math.ceil(count / PAGE);
   return (
     <>
@@ -78,20 +88,28 @@ export async function WoList({ listKey, searchParams }: { listKey: string; searc
           <Link key={k} href={`/is-emirleri/${k}${qs ? "?" + qs : ""}`} className={k === listKey ? "on" : ""}>{l.title.replace("Tüm servisler", "Tümü")} <span className="count">{cnt(k)}</span></Link>
         ))}
       </div>
-      <form className="card inline" method="get">
-        <select name="tarih" defaultValue={f.tarih ?? ""}><option value="">Tarih: hepsi</option><option value="kayit">Kayıt tarihi</option><option value="bitis">Bittiği tarih</option><option value="plan">Planlanan teslim</option><option value="randevu">Randevu</option></select>
-        <input type="date" name="bas" defaultValue={f.bas ?? ""} title="Başlangıç" />
-        <input type="date" name="bit" defaultValue={f.bit ?? ""} title="Bitiş" />
-        <select name="ilce" defaultValue={f.ilce ?? ""}><option value="">İlçe</option>{districts.map((x) => <option key={x.district}>{x.district}</option>)}</select>
-        {FEATURES.partner ? <select name="grup" defaultValue={f.grup ?? ""}><option value="">Müşteri grubu</option><option value="SELF">{company}</option>{partners.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select> : null}
-        {can(u, "workorders.viewAll") ? <select name="personel" defaultValue={f.personel ?? (f.atanan === "NONE" ? "NONE" : f.atanan) ?? ""} title="Serviste personel ya da satıcı olarak yer alan personel"><option value="">Personel: hepsi</option><option value="NONE">Atanmamış (merkez)</option>{staff.map((t) => <option key={t.id} value={t.id}>{t.name}{t.isActive ? "" : " (ayrıldı)"}</option>)}</select> : null}
-        <select name="oncelik" defaultValue={f.oncelik ?? ""}><option value="">Öncelik</option>{Object.entries(PRIORITY_CHOICES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
-        <select name="tur" defaultValue={f.tur ?? ""}><option value="">Talep türü</option>{Object.entries(REQUEST_TYPE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
-        <select name="sira" defaultValue={f.sira ?? ""}><option value="">Sıra: varsayılan</option><option value="oncelik">Önce acil olanlar</option><option value="randevu">Randevu saatine göre</option></select>
-        <select name="hizmet" defaultValue={f.hizmet ?? ""}><option value="">Servis türü</option>{services.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
-        <input name="q" defaultValue={f.q ?? ""} placeholder="Müşteri adı, tel, servis no, servis türü" style={{ minWidth: 220 }} />
-        <button>Filtrele</button>
-        <Link className="btn" href={`/is-emirleri/${listKey}`}>Temizle</Link>
+      {/* [İNCELEME 36, 2026-12-29] sık kullanılan 4 süzgeç açıkta (arama, tarih aralığı, personel, servis türü); gerisi "Diğer"de, biri kullanılıyorsa açık gelir */}
+      <form className="card" method="get">
+        <div className="inline">
+          <input name="q" defaultValue={f.q ?? ""} placeholder="Müşteri adı, tel, servis no, servis türü" style={{ minWidth: 220 }} />
+          <select name="tarih" defaultValue={f.tarih ?? ""}><option value="">Tarih: hepsi</option><option value="kayit">Kayıt tarihi</option><option value="bitis">Bittiği tarih</option><option value="plan">Planlanan teslim</option><option value="randevu">Randevu</option></select>
+          <input type="date" name="bas" defaultValue={f.bas ?? ""} title="Başlangıç" />
+          <input type="date" name="bit" defaultValue={f.bit ?? ""} title="Bitiş" />
+          {can(u, "workorders.viewAll") ? <select name="personel" defaultValue={f.personel ?? (f.atanan === "NONE" ? "NONE" : f.atanan) ?? ""} title="Serviste personel ya da satıcı olarak yer alan personel"><option value="">Personel: hepsi</option><option value="NONE">Atanmamış (merkez)</option>{staff.map((t) => <option key={t.id} value={t.id}>{t.name}{t.isActive ? "" : " (ayrıldı)"}</option>)}</select> : null}
+          <select name="hizmet" defaultValue={f.hizmet ?? ""}><option value="">Servis türü</option>{services.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
+          <button>Filtrele</button>
+          <Link className="btn" href={`/is-emirleri/${listKey}`}>Temizle</Link>
+        </div>
+        <details open={digerSayi > 0} style={{ marginTop: 8 }}>
+          <summary className="small">Diğer süzgeçler (ilçe, öncelik, talep türü, sıra){digerSayi ? ` · ${digerSayi} seçili` : ""}</summary>
+          <div className="inline" style={{ marginTop: 8 }}>
+            <select name="ilce" defaultValue={f.ilce ?? ""}><option value="">İlçe</option>{districts.map((x) => <option key={x.district}>{x.district}</option>)}</select>
+            {FEATURES.partner ? <select name="grup" defaultValue={f.grup ?? ""}><option value="">Müşteri grubu</option><option value="SELF">{company}</option>{partners.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select> : null}
+            <select name="oncelik" defaultValue={f.oncelik ?? ""}><option value="">Öncelik</option>{Object.entries(PRIORITY_CHOICES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+            <select name="tur" defaultValue={f.tur ?? ""}><option value="">Talep türü</option>{Object.entries(REQUEST_TYPE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+            <select name="sira" defaultValue={f.sira ?? ""}><option value="">Sıra: varsayılan</option><option value="oncelik">Önce acil olanlar</option><option value="randevu">Randevu saatine göre</option></select>
+          </div>
+        </details>
       </form>
 
       {bulk ? (
@@ -130,7 +148,7 @@ export async function WoList({ listKey, searchParams }: { listKey: string; searc
                   {FEATURES.partner ? <td data-label="Firma">{w.partner?.name ?? company}</td> : null}
                   <td data-label="Plan">{plan && open ? (
                     <KeepForm action={rescheduleWorkOrder}><input type="hidden" name="id" value={w.id} /><AutoSubmitDate name="scheduledAt" defaultValue={isoDate(w.scheduledAt)} /></KeepForm>
-                  ) : d(w.scheduledAt)}{w.appointmentAt ? <b className="wo-time"> {hm(w.appointmentAt)}{w.appointmentEnd ? `–${hm(w.appointmentEnd)}` : ""}</b> : null}</td>
+                  ) : d(w.scheduledAt)}{w.appointmentAt ? <b className="wo-time"> {randevu(w)}</b> : null}</td>
                   <td data-label="Personel">{assign && open ? (
                     <KeepForm action={assignWorkOrder} className="inline">
                       <input type="hidden" name="id" value={w.id} />

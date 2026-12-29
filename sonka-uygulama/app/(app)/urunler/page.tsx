@@ -4,7 +4,8 @@ import { requirePerm, can } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { dt, monthsText, n, parseDate, qty, tl, parseDateEnd } from "@/lib/format";
 import { moveKindLabel, moveSources, stockRefs } from "@/lib/stockView";
-import { PageHead, Card, Table, Empty, SubTabs, CATALOG_TABS } from "@/components/ui";
+import { PageHead, Card, Table, Empty, SubTabs } from "@/components/ui";
+import { sideTabs } from "@/lib/menu-tabs";
 import { Submit } from "@/components/client";
 import { deleteProduct, removeProductImage, saveProductWarranty, uploadProductImage } from "@/app/actions/catalog";
 import { WarrantyField } from "./warranty-field";
@@ -77,7 +78,7 @@ export default async function Urunler({ searchParams }: { searchParams: Promise<
       <PageHead title={`Ürün kartları (${total})`}>
         <Link className="btn primary" href="/urunler/yeni">Ürün ekle</Link>
       </PageHead>
-      <SubTabs items={CATALOG_TABS} active="/urunler" />
+      <SubTabs items={await sideTabs("stock", "/urunler")} active="/urunler" />
       {/* [2026-12-29 ekran incelemesi 12] kart seçilmemişken liste tam genişlikte; sağda boş "kart seçin" kutusu yok */}
       <div className={sel ? "stok-kart" : undefined} style={{ alignItems: "start" }}>
         <div className={sel ? "sk-list" : undefined}>
