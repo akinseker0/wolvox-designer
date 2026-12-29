@@ -53,9 +53,10 @@ const isTarihi = (w: { doneAt: Date | null; scheduledAt: Date | null; createdAt:
 async function bakiyeYaz(u: CurrentUser, id: string): Promise<{ metin: string; satirlar: Satirlar }> {
   if (!can(u, "cari.view")) { const r = await receivables({ customerId: id }); return { metin: r.total > 0 ? `kalan borcu ${tl(r.total)} (B)` : "borcu yok", satirlar: [] }; }
   const [b, items] = await Promise.all([customerBalance(db, id), openItems(db, { customerIds: [id] })]);
-  const gec = items.filter((i) => i.due < dayStart() && (b.balance > 0 ? i.open > 0 : i.open < 0));
+  const gec = items.filter((i) => i.due < dayStart() && i.open > 0);
   const s: Satirlar = [];
-  if (Math.abs(b.balance) > 0.004) s.push(["Vadesi geçmiş", tl(Math.abs(top(gec.map((i) => i.open))))]);
+  // Cari bize borçlu değilse (A) vadesi geçmiş borç da yoktur; Cari hesaplar sayfası da yalnız bakiyeyi ve ileri tarihliyi yazar
+  if (b.balance > 0.004) s.push(["Vadesi geçmiş", tl(top(gec.map((i) => i.open)))]);
   if (Math.abs(b.future) > 0.004) s.push(["İleri tarihli hareketler", cariText(b.future)]);
   return { metin: Math.abs(b.balance) < 0.005 ? "borcu da alacağı da yok" : b.balance > 0 ? `borcu ${cariText(b.balance)}` : `alacağı ${cariText(b.balance)}`, satirlar: s };
 }

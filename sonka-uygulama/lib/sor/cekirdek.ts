@@ -60,8 +60,9 @@ const AYRI_EK = new Set("e a i u si in un nin nun ye yi yu den dan nden ndan".sp
 /** Konuşma dilindeki eş anlamlılar (yalnız konu eşleştirmede; isim aramasında kullanılmaz) */
 const ES_ANLAM: [RegExp, string][] = [[/^yolla/, "gonder"], [/^kaydir/, "ertele"], [/^otele/, "ertele"], [/^e[xks]+el/, "excel"], [/^foto(?!g)/, "fotograf"], [/^dukkan/, "magaza"], [/^[wv]h?ats?[ae]p/, "whatsapp"], [/^toptanci/, "tedarikci"], [/^(eleman|calisan|isci)(?=$|[iaeludn])/, "personel"], [/^parola/, "sifre"], [/^anlasma/, "sozlesme"], [/^pahali/, "fiyat"]];
 export function parcala(soru: string): Sozcuk[] {
-  // ham: cevapta gösterilen, yazıldığı hâliyle sözcük
-  const hamlar = new Map(soru.split(/[\s,;!?()"“”:]+/).map((h) => [harfsiz(h).replace(/[^a-z0-9]/g, ""), h.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "")]));
+  // ham: cevapta gösterilen, yazıldığı hâliyle sözcük; kesmeyle ayrılmış ek yazılmaz ("Ahmet'in" → Ahmet)
+  const eksiz = (h: string) => { const k = Math.max(...["'", "’", "`", "´"].map((x) => h.lastIndexOf(x))); return k > 0 && EK_ZINCIR.test(harfsiz(h.slice(k + 1))) ? h.slice(0, k) : h; };
+  const hamlar = new Map(soru.split(/[\s,;!?()"“”:]+/).map((h) => [harfsiz(h).replace(/[^a-z0-9]/g, ""), eksiz(h.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ""))]));
   let s = harfsiz(soru).replace(/[’`´]/g, "'");
   for (const [r, y] of BITISIK) s = s.replace(r, y);
   const out: Sozcuk[] = [];
