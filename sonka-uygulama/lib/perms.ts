@@ -144,6 +144,8 @@ export const MUH_DEFAULT = [
 /** Patron: her şey; yedekten geri yükleme, entegrasyonlar, XSLT kodu, roller ve personel türü (saha / satış) hariç. */
 const PATRON_OFF = new Set(["backup.restore", "settings.integrations", "invoice.xslt", "roles.manage", "staff.technician", "staff.sales", "workorders.own", "stock.ownVan", "finance.ownCash"]);
 export const PATRON_DEFAULT = ALL_PERMS.filter((k) => !PATRON_OFF.has(k));
+/** Personel türü ve yalnız kişinin kendi işine bakan yetkiler: başkasına yetki yükseltmesi sayılmaz (Patron teknisyen girişi açabilsin). */
+export const OWN_SCOPE = new Set(["staff.technician", "staff.sales", "workorders.own", "stock.ownVan", "finance.ownCash", "earnings.own"]);
 /** Sistemin ilk ayarı olan hazır roller (rol kodu → yetkiler). */
 export const ROLE_DEFAULTS: Record<string, string[]> = { SALES: SALES_DEFAULT, TECHNICIAN: TECH_DEFAULT, MUHASEBECI: MUH_DEFAULT, PATRON: PATRON_DEFAULT };
 export const PRESET_ROLES: { code: string; name: string; description: string }[] = [

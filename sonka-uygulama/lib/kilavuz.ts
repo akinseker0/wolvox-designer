@@ -146,7 +146,7 @@ export const GUIDE: GuideTopic[] = [
         "Ödeme ve hakediş servis bittikten sonra ofiste girilir: Müşteriden alınacak ve Tamamla. O zamana kadar tutar müşterinin açık borcu olarak görünür.",
       ] },
       { id: "tamamla", title: "Tamamlama ve hakediş", text: [
-        "Bitti durumundaki serviste hizmet satırları" + (FEATURES.partner ? ", satıcı primi ve partner servisinde partner payı" : " ve satıcı primi") + " yazılır; servis Kapandı olur. Hizmette bakım periyodu varsa müşteriye bakım hatırlatması açılır.",
+        "Bitti durumundaki serviste personel hakedişi (hizmet satırları)" + (FEATURES.partner ? " ve partner servisinde partner payı" : "") + " yazılır; servis Kapandı olur. Hizmette bakım periyodu varsa müşteriye bakım hatırlatması açılır.",
       ] },
       { id: "tahsilat", title: "Tahsilat ve ödeme sözü", text: [
         "Nakit kasaya, kart ve havale seçilen banka hesabına yazılır. Borcu olan serviste ödeme sözü tarihi girilebilir; " + (FEATURES.sanalPos ? "online tahsilat açıksa ödeme linki gönderilebilir." : "banka dekontları elle girilir."),
@@ -454,8 +454,8 @@ export const GUIDE: GuideTopic[] = [
         "e-Fatura bağlantısı henüz kurulmadı; test ortamında kesim yalnız taklit edilir.",
       ] },
       { id: "alis", title: "Alış ve masraf faturaları", text: [
-        "Tedarikçiden gelen alış, alış iade ve masraf faturaları Muhasebe > Alış faturaları sayfasından elle girilir. Önce cari seçilir, sonra satırlar yazılır ve taslak kaydedilir.",
-        "\"İşle\" ile belge no Ayarlar > Belge numaraları'ndaki AF / AI / MF sayacından verilir. Alış faturası stoklu ürünleri seçilen depoya sokar ve carinin hesabına alacak yazar; alış iade depodan çıkarır ve borç yazar; masraf faturası stoğa dokunmaz.",
+        "Tedarikçiden gelen alış, alış iade ve masraf faturaları Muhasebe > Alış faturaları sayfasından elle girilir. Önce cari seçilir, sonra satırlar yazılır ve Kaydet'e basılır; belge kaydedilir ve hemen işlenir. Bir sorun çıkarsa (ör. seri no eksik) hiçbir şey yazılmaz, hata formda görünür.",
+        "Kaydet ile belge no Ayarlar > Belge numaraları'ndaki AF / AI / MF sayacından verilir. Önceden kalan taslaklar açılıp Kaydet ya da İşle ile işlenebilir, silinebilir; e-Fatura ile gelen alış da önce taslak olarak açılır. Alış faturası stoklu ürünleri seçilen depoya sokar ve carinin hesabına alacak yazar; alış iade depodan çıkarır ve borç yazar; masraf faturası stoğa dokunmaz.",
         "Alış faturasında isterseniz ürün kartındaki alış fiyatı faturadaki indirimli fiyatla güncellenir. İptal, stok hareketlerini ters kayıtla geri alır ve cari satırını siler.",
       ] },
       { id: "satinalma", title: "Satın alma siparişi", text: [

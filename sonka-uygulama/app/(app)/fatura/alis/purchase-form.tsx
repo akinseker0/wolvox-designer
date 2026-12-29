@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useState } from "react";
+import { startTransition, useActionState, useEffect, useMemo, useState } from "react";
 import { UrunBul } from "@/components/finder";
 import { DiscInput, discFix } from "@/components/disc-input";
 import { invCalc, fracText, grossUnit, netFromGross, type InvLine } from "@/lib/invoiceCalc";
@@ -15,8 +15,19 @@ const money = (v: number, c = "TRY") => v.toLocaleString("tr-TR", { style: "curr
 const COUNTER: Record<string, string> = { ALIS: "ALIS_FATURASI", ALIS_IADE: "ALIS_IADE", MASRAF: "MASRAF_FATURASI" };
 
 /** Alış / alış iade / masraf faturası formu. Satır düzeni satış faturası formuyla aynı; fiyatlar ürün kartındaki alış fiyatından gelir. */
-export function PurchaseForm({ action, init, products, warehouses, changeHref, refs, categories }: { action: (fd: FormData) => void; init: PurchaseInit; products: P[]; warehouses: { id: string; name: string; projectId?: string | null }[]; changeHref: string; refs: InvoiceFormRefs; categories: string[] }) {
+export function PurchaseForm({ action: act, init, products, warehouses, changeHref, refs, categories }: { action: (prev: { error?: string; at?: number } | null, fd: FormData) => Promise<{ error?: string; at?: number }>; init: PurchaseInit; products: P[]; warehouses: { id: string; name: string; projectId?: string | null }[]; changeHref: string; refs: InvoiceFormRefs; categories: string[] }) {
   const { defs } = refs;
+  // [2026-12-29] Kaydet hataya takılırsa sayfadan ayrılmaz: hata formda görünür, yazılanlar durur
+  const [st, action, pending] = useActionState(act, null);
+  // form action ile değil onSubmit ile gönderilir: React, action'dan sonra formdaki kutuları sıfırlamaz
+  const [netErr, setNetErr] = useState<string | null>(null);
+  const onSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault(); if (pending) return;
+    if (!navigator.onLine) { setNetErr("İnternet yok; alış faturası internet ister. Yazdıklarınız duruyor, internet gelince yeniden basın."); return; }
+    setNetErr(null);
+    const fd = new FormData(e.currentTarget); startTransition(() => action(fd));
+  };
+  useEffect(() => { if (st?.error) document.getElementById("alis-hata")?.scrollIntoView({ block: "center", behavior: "smooth" }); }, [st]);
   const whRate = (code?: string | null) => defs.withholding.find((w) => w.code === code)?.rate ?? null;
   const fix = (l: Line): Line => ({ ...l, exemptionCode: l.vatRate === 0 ? l.exemptionCode ?? null : null, withholdingCode: l.vatRate === 0 ? null : l.withholdingCode ?? null, withholdingRate: l.vatRate === 0 ? null : whRate(l.withholdingCode), ...discFix(l) });
   const empty: Line = { productId: null, name: "", quantity: 1, unitPrice: 0, vatRate: defs.vatRates.includes(20) ? 20 : defs.vatRates[defs.vatRates.length - 1] ?? 0, discountPct: 0 };
@@ -58,7 +69,7 @@ export function PurchaseForm({ action, init, products, warehouses, changeHref, r
   const sent = lines.map(({ gp: _gp, ...l }) => (masraf ? { ...l, productId: null } : l));
   const hasProduct = !masraf && lines.some((l) => l.productId);
   return (
-    <form action={action}>
+    <form onSubmit={onSubmit}>
       {init.id ? <input type="hidden" name="id" value={init.id} /> : null}
       <input type="hidden" name="customerId" value={init.customerId} />
       <input type="hidden" name="lines" value={JSON.stringify(sent)} />
@@ -101,8 +112,8 @@ export function PurchaseForm({ action, init, products, warehouses, changeHref, r
           <button type="button" className="btn" onClick={() => setLines((r) => [...r, { ...empty }])}>Satır ekle</button>
           <label className="chk"><input type="checkbox" checked={incl} onChange={(e) => toggleIncl(e.target.checked)} /> Fiyatlar KDV dahil</label>
         </div>
-        <table className="table stack">
-          <thead><tr><th>{masraf ? "Masraf" : "Mal / hizmet"}</th><th style={{ width: 90 }}>Miktar</th><th style={{ width: 130 }}>Birim fiyat ({incl ? "KDV dahil" : "KDV hariç"})</th><th style={{ width: 80 }}>KDV %</th><th style={{ width: 80 }}>İndirim</th><th className="r">KDV</th><th className="r">Tutar (KDV dahil)</th><th /></tr></thead>
+        <table className="table stack doc-lines">
+          <thead><tr><th>{masraf ? "Masraf" : "Mal / hizmet"}</th><th style={{ width: 90 }}>Miktar</th><th style={{ width: 130 }}>Birim fiyat ({incl ? "KDV dahil" : "KDV hariç"})</th><th style={{ width: 80 }}>KDV %</th><th style={{ width: 80 }}>İskonto % / TL</th><th className="r">KDV</th><th className="r">Tutar (KDV dahil)</th><th /></tr></thead>
           <tbody>
             {lines.map((l, i) => [
               <tr key={`l${i}`}>
@@ -110,7 +121,7 @@ export function PurchaseForm({ action, init, products, warehouses, changeHref, r
                 <td data-label="Miktar"><input type="number" step="0.001" min="0" value={l.quantity} onChange={(e) => set(i, { quantity: Number(e.target.value), qty2: null })} /></td>
                 <td data-label={incl ? "Birim fiyat (KDV dahil)" : "Birim fiyat"}><input type="number" step="any" min="0" value={shown(l)} onChange={(e) => set(i, incl ? { gp: Number(e.target.value) } : { unitPrice: Number(e.target.value) })} /></td>
                 <td data-label="KDV %"><select value={l.vatRate} onChange={(e) => set(i, { vatRate: Number(e.target.value) })}>{defs.vatRates.map((v) => <option key={v} value={v}>{v}</option>)}</select></td>
-                <td data-label="İnd. %"><DiscInput line={l} onChange={(p) => set(i, p)} /></td>
+                <td data-label="İskonto % / TL"><DiscInput line={l} onChange={(p) => set(i, p)} /></td>
                 <td className="r" data-label="KDV">{cur(t.rows[i]?.vat ?? 0)}</td>
                 <td className="r" data-label="Tutar">{cur(t.rows[i]?.gross ?? 0)}</td>
                 <td>{lines.length > 1 ? <button type="button" className="btn sm" onClick={() => setLines((r) => r.filter((_, k) => k !== i))}>Sil</button> : null}</td>
@@ -145,7 +156,10 @@ export function PurchaseForm({ action, init, products, warehouses, changeHref, r
           {currency !== "TRY" && rate ? <div className="row-between small muted"><span>TL karşılığı</span><span>{money(t.payable * rate)}</span></div> : null}
         </div>
       </section>
-      <div className="actions"><button className="btn primary">Taslak olarak kaydet</button></div>
+      {docType === "ALIS" && lines.some((l) => l.productId) ? <label className="chk"><input type="checkbox" name="updatePrice" defaultChecked /> Ürün kartlarındaki alış fiyatını bu faturadaki fiyatla güncelle</label> : null}
+      <p className="small muted">Kaydet ile belge no verilir, {docType === "ALIS_IADE" ? "tutar carinin hesabına borç yazılır" : "tutar carinin hesabına alacak yazılır"}{docType === "MASRAF" ? "" : docType === "ALIS" ? ", stoklu ürünler depoya girer" : ", stoklu ürünler depodan çıkar"}. Yanlış girilirse belge iptal edilir; stok ve cari geri alınır.</p>
+      {netErr || st?.error ? <div className="flash err" id="alis-hata" role="alert">{netErr ?? st?.error}</div> : null}
+      <div className="actions"><button className="btn primary" disabled={pending}>{pending ? "Kaydediliyor…" : "Kaydet"}</button></div>
     </form>
   );
 }

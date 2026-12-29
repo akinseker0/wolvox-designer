@@ -180,10 +180,19 @@ export async function paymentTarget(
 
 // ─────────────── Servis yardımcıları ───────────────
 
+/** [2026-12-29 prova] Aynı anda açılan iki servis / satış aynı numarayı alıp biri düşmesin: numara alan işlemler tek bir satırın
+ *  kilidinde sıraya girer (işlem bitince bırakılır). Aralık kilidi MariaDB'de kilitlenmeye yol açtığı için tek satır kilitlenir. */
+export async function numberLock(tx: Tx | typeof db) {
+  try { await tx.$queryRawUnsafe("SELECT `ad` FROM `_sonka_kurulum` ORDER BY `ad` LIMIT 1 FOR UPDATE"); } catch { /* kurulum tablosu yoksa (geliştirme) kilitsiz */ }
+}
+
 /** Servis no: YYYY + 4 hane sıra (20260001) */
 export async function nextOrderNo(tx: Tx): Promise<number> {
   const y = Number(new Intl.DateTimeFormat("en", { timeZone: "Europe/Istanbul", year: "numeric" }).format(new Date()));
-  const last = await tx.workOrder.findFirst({ where: { orderNo: { gte: y * 10000, lt: (y + 1) * 10000 } }, orderBy: { orderNo: "desc" }, select: { orderNo: true } });
+  await numberLock(tx);
+  // kilitli okuma: işlemin eski görüntüsünü değil, son kaydedileni görür (sıradaki işlemin numarası çakışmaz)
+  const rows = await tx.$queryRaw<{ orderNo: number }[]>`SELECT \`orderNo\` FROM \`WorkOrder\` WHERE \`orderNo\` >= ${y * 10000} AND \`orderNo\` < ${(y + 1) * 10000} ORDER BY \`orderNo\` DESC LIMIT 1 FOR UPDATE`;
+  const last = rows[0] ? { orderNo: Number(rows[0].orderNo) } : null;
   return withYearFloor(tx, "orderNo", last ? last.orderNo + 1 : y * 10000 + 1, y);
 }
 

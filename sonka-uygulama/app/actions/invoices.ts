@@ -141,7 +141,8 @@ async function iadeTotalOk(tx: Tx | typeof db, refId: string, total: number, exc
   }
   const used = prev.reduce((a, p) => a + totalsOf(p.totals).total, 0);
   const max = totalsOf(orig.totals).total;
-  if (used + total > max + 0.005) throw new UserError(`İade tutarı asıl faturayı aşıyor: fatura ${max.toFixed(2)} TL, daha önce iade edilen ${used.toFixed(2)} TL`);
+  // [2026-12-29 prova] KDV satır satır yuvarlandığı için tek tek kesilen iadeler toplamı kuruşla aşabilir: satır başına 1 kuruş pay
+  if (used + total > max + 0.005 + 0.01 * Math.max(1, lines.length)) throw new UserError(`İade tutarı asıl faturayı aşıyor: fatura ${max.toFixed(2)} TL, daha önce iade edilen ${used.toFixed(2)} TL`);
   return orig;
 }
 

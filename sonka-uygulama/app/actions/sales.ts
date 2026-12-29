@@ -17,8 +17,9 @@ import { applyStock, cashMove, centerCashboxId, paymentTarget, salePaid, nextOrd
 import { nextSaleNo, saleWarehouse, isDeviceCategory } from "@/lib/sale";
 import { addSaleItems, EVENT, isStaff, snapshotOf } from "@/lib/wo";
 import { FEATURES } from "@/lib/features";
+import { parsePct, pctAmount } from "@/lib/quoteCalc";
 
-type InLine = { productId?: string | null; serviceId?: string | null; quantity: number; unitPrice: number; discount: number; serials?: string | null };
+type InLine = { productId?: string | null; serviceId?: string | null; quantity: number; unitPrice: number; discount?: number; discountPct?: number | string | null; serials?: string | null };
 type InPay = { method: PaymentMethod; amount: number; posDeviceId?: string | null; bankId?: string | null; installments?: number };
 const r2 = (v: number) => Math.round(v * 100) / 100;
 
@@ -64,18 +65,24 @@ export async function completeSale(fd: FormData) {
       const p = l.productId ? products.find((x) => x.id === l.productId) : null;
       const s = !p && l.serviceId ? services.find((x) => x.id === l.serviceId) : null;
       if (!p && !s) throw new UserError("Sepetteki bir ürün artık bulunamıyor; sepeti yenileyin");
-      const quantity = Number(l.quantity), unitPrice = r2(Number(l.unitPrice)), discount = r2(Number(l.discount || 0));
+      const quantity = Number(l.quantity), unitPrice = r2(Number(l.unitPrice));
       const name = p?.name ?? s!.name;
+      // [MÜŞTERİ 2026-12-29] iskonto yüzde (discountPct); eski sepet / sıradaki internetsiz satış TL (discount) getirir, olduğu gibi alınır
+      let discountPct: number | null = null, discount: number;
+      if (l.discountPct != null && l.discountPct !== "") {
+        const r = parsePct(String(l.discountPct));
+        if (r.err) throw new UserError(`${name}: ${r.err}`);
+        discountPct = r.pct ?? 0; discount = pctAmount(quantity * unitPrice, discountPct);
+      } else discount = r2(Number(l.discount || 0));
       if (!(quantity > 0)) throw new UserError(`${name}: miktar sıfırdan büyük olmalı`);
       if (!(unitPrice >= 0)) throw new UserError(`${name}: birim fiyat geçersiz`);
       if (discount < 0 || discount > r2(quantity * unitPrice)) throw new UserError(`${name}: indirim satır tutarını aşamaz`);
-      return { p, s, name, quantity, unitPrice, discount, serials: String(l.serials ?? ""), amount: r2(quantity * unitPrice - discount), addAsDevice: !!(p && customer && isDeviceCategory(p.category?.name)) };
+      return { p, s, name, quantity, unitPrice, discount, discountPct, serials: String(l.serials ?? ""), amount: r2(quantity * unitPrice - discount), addAsDevice: !!(p && customer && isDeviceCategory(p.category?.name)) };
     });
     const total = r2(rows.reduce((a, x) => a + x.amount, 0));
     const paid = r2(pays.reduce((a, p) => a + p.amount, 0));
     if (paid - total > 0.009) throw new UserError(`Alınan (${tl(paid)}) toplamdan (${tl(total)}) fazla olamaz`);
     if (!customer && total - paid > 0.009) throw new UserError("Müşteri seçilmeden borç bırakılamaz; tamamını tahsil edin ya da müşteri seçin");
-    const sellerBonus = Math.max(0, num(fd, "sellerBonus") || 0);
     const wh = rows.some((x) => x.p) ? await saleWarehouse(me.id) : null;
     if (rows.some((x) => x.p) && !wh) throw new UserError("Satış deposu bulunamadı; Stok > Depolar'dan merkez depo tanımlayın");
     await assertQtys(db, rows.map((x) => ({ productId: x.p?.id, quantity: x.quantity, name: x.name })));
@@ -88,8 +95,8 @@ export async function completeSale(fd: FormData) {
         if (await tx.sale.findUnique({ where: { saleNo }, select: { id: true } })) continue;
         created = await tx.sale.create({
           data: {
-            saleNo, customerId: customer?.id ?? null, sellerId: me.id, total, ...(customer && total > 0 ? { invoiceStatus: "PENDING" as const } : {}), discount: r2(rows.reduce((a, x) => a + x.discount, 0)), note: optStr(fd, "note"), warehouseId: wh?.id ?? null, sellerBonus: sellerBonus || null, createdAt: actionAt(),
-            lines: { create: rows.map((x) => ({ productId: x.p?.id ?? null, serviceId: x.s?.id ?? null, name: x.name, quantity: x.quantity, unitPrice: x.unitPrice, discount: x.discount, unitCost: x.p ? (x.p.purchasePrice != null ? n(x.p.purchasePrice) : null) : 0, addAsDevice: x.addAsDevice })) },
+            saleNo, customerId: customer?.id ?? null, sellerId: me.id, total, ...(customer && total > 0 ? { invoiceStatus: "PENDING" as const } : {}), discount: r2(rows.reduce((a, x) => a + x.discount, 0)), note: optStr(fd, "note"), warehouseId: wh?.id ?? null, createdAt: actionAt(),
+            lines: { create: rows.map((x) => ({ productId: x.p?.id ?? null, serviceId: x.s?.id ?? null, name: x.name, quantity: x.quantity, unitPrice: x.unitPrice, discount: x.discount, discountPct: x.discountPct, unitCost: x.p ? (x.p.purchasePrice != null ? n(x.p.purchasePrice) : null) : 0, addAsDevice: x.addAsDevice })) },
           },
         });
       }
@@ -104,7 +111,6 @@ export async function completeSale(fd: FormData) {
       for (const p of pays) await writePayment(tx, created.id, created.saleNo, p, me.id);
       // [MÜŞTERİ 2026-12-24] müşteri seçiliyse satılan cihaz kendiliğinden müşterinin kartına eklenir (kutu kalktı)
       if (customer) await addSoldDevices(tx, customer.id, rows.filter((x) => x.addAsDevice).map((x) => ({ productId: x.p!.id, name: x.name, quantity: x.quantity })), { saleId: created.id });
-      if (sellerBonus) await tx.earning.create({ data: { type: "SATICI_PRIMI", userId: me.id, saleId: created.id, amount: sellerBonus, note: `Satış #${created.saleNo} · satıcı primi` } });
       if (productBonus) await tx.earning.create({ data: { type: "SATIS_PRIMI", userId: me.id, saleId: created.id, amount: productBonus, note: `Satış #${created.saleNo} · primli ürün` } });
       await syncCari(tx, "Sale", created.id);
       return created;

@@ -7,7 +7,7 @@ const CACHE = "sonka-v5";
 const SHELL = "/cevrimdisi";
 const PRECACHE = ["/offline.html", "/icon-192.png", "/icon-512.png"];
 // Uygulama ekranları (app/(app) altındaki sayfalar). Giriş, PDF, müşteri ödeme sayfası gibi diğer adresler internetsiz ekrana çevrilmez.
-const APP = /^\/($|(ara|ayarlar|canli-takip|finans|fatura|gorevler|irsaliye|is-emirleri|kiralama|musteriler|periyodik-bakim|personel|projeler|santral|satin-alma|satis|siparisler|stok|teklifler|urunler|saha)(\/|$))/;
+const APP = /^\/($|(ara|ayarlar|takvim|canli-takip|finans|fatura|gorevler|irsaliye|is-emirleri|kiralama|musteriler|periyodik-bakim|personel|projeler|santral|satin-alma|satis|siparisler|stok|teklifler|urunler|saha)(\/|$))/;
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(PRECACHE)).catch(() => {}).then(() => self.skipWaiting()));

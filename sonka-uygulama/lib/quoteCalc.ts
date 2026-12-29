@@ -9,6 +9,19 @@ export const QUOTE_BADGE: Record<string, string> = { DRAFT: "b-CENTER", SENT: "b
 
 const r2 = (v: number) => Math.round(v * 100) / 100;
 
+/** [MÜŞTERİ 2026-12-29] İskonto yüzde girilir; düşen tutar tek yerde hesaplanır ve kuruşa yuvarlanır (istemci ve sunucu aynı). */
+export const pctAmount = (base: number, pct: number) => r2((base || 0) * (pct || 0) / 100);
+/** Yüzde metni: boş → null; 0-100 arası, en çok iki ondalık; değilse hata metni. */
+export function parsePct(raw: string | null | undefined): { pct: number | null; err?: string } {
+  const t = String(raw ?? "").trim().replace(",", ".");
+  if (!t) return { pct: null };
+  if (!/^\d+(\.\d+)?$/.test(t)) return { pct: null, err: "İskonto yüzde olarak bir sayı olmalı" };
+  if (/\.\d{3,}$/.test(t.replace(/0+$/, ""))) return { pct: null, err: "İskonto yüzdesinde virgülden sonra en çok iki hane olabilir" };
+  const v = Number(t);
+  if (v > 100) return { pct: null, err: "İskonto yüzde 100'den büyük olamaz" };
+  return { pct: v };
+}
+
 export function lineCalc(l: QLine, incl: boolean) {
   const amount = r2((l.quantity || 0) * (l.unitPrice || 0) * (1 - (l.discountPct || 0) / 100));
   const net = incl ? r2(amount / (1 + l.vatRate / 100)) : amount;

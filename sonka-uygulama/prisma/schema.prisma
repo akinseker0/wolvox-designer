@@ -1445,6 +1445,7 @@ model SaleLine {
   unitPrice   Decimal  @db.Decimal(14, 2)
   unitCost    Decimal? @db.Decimal(14, 2) // satış anındaki alış fiyatı
   discount    Decimal  @default(0) @db.Decimal(14, 2)
+  discountPct Decimal? @db.Decimal(6, 2) // [MÜŞTERİ 2026-12-29] iskonto % (girilen); boşsa eski satış, iskonto TL olarak girilmiş
   addAsDevice Boolean  @default(false)
 }
 
@@ -1467,6 +1468,7 @@ model Quote {
   validUntil       DateTime?
   pricesIncludeVat Boolean      @default(true)
   generalDiscount  Decimal      @default(0) @db.Decimal(14, 2)
+  generalDiscountPct Decimal?   @db.Decimal(6, 2) // [MÜŞTERİ 2026-12-29] genel iskonto % (girilen); boşsa eski teklif, iskonto tutar olarak girilmiş
   notes            String? @db.MediumText // PDF altı notlar ve koşullar
   status           QuoteStatus  @default(DRAFT)
   projectId        String? // [MÜŞTERİ 11b.1]

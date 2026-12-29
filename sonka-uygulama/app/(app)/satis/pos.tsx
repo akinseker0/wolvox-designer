@@ -1,19 +1,22 @@
 "use client";
+import { pctAmount } from "@/lib/quoteCalc";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { NoBankNote } from "@/components/bank-pick";
 import { UrunBul, SeriBul } from "@/components/finder";
 
 export type PosItem = { id: string; kind: "P" | "S"; name: string; code: string | null; barcode: string | null; price: number; isDevice: boolean; stock: number | null; track?: string | null };
-type Line = { key: string; id: string; kind: "P" | "S"; name: string; quantity: number; unitPrice: number; discount: number; isDevice: boolean; stock: number | null; track?: string | null; serials?: string };
+type Line = { key: string; id: string; kind: "P" | "S"; name: string; quantity: number; unitPrice: number; discPct: number; isDevice: boolean; stock: number | null; track?: string | null; serials?: string };
 type Pay = { k: number; method: "CASH" | "CARD" | "TRANSFER"; amount: number; bankId: string; installments?: number };
 
-const CART = "satis.sepet.v1";
+// [MÜŞTERİ 2026-12-29] iskonto yüzde: sepet anahtarı v2. v1 sepetindeki TL indirim yüzdeye çevrilerek yüklenir (yüzde sanılmaz).
+const CART = "satis.sepet.v2", CART_V1 = "satis.sepet.v1";
+const disc = (l: { quantity: number; unitPrice: number; discPct: number }) => pctAmount(l.quantity * Math.round(l.unitPrice * 100) / 100, l.discPct);
 const tl = (v: number) => "₺" + v.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const r2 = (v: number) => Math.round(v * 100) / 100;
 let pk = 1;
 
 export function ClearCart() {
-  useEffect(() => { try { localStorage.removeItem(CART); } catch { /* */ } }, []);
+  useEffect(() => { try { localStorage.removeItem(CART); localStorage.removeItem(CART_V1); } catch { /* */ } }, []);
   return null;
 }
 
@@ -29,13 +32,23 @@ export function SalePos({ action, items, banks, canAddBank, customer }: {
   const input = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    try { const s = localStorage.getItem(CART); if (s) setLines((JSON.parse(s) as Line[]).filter((l) => items.some((i) => i.id === l.id && i.kind === l.kind))); } catch { /* */ }
+    try {
+      const s = localStorage.getItem(CART);
+      const old = s ? null : localStorage.getItem(CART_V1);
+      const ls: Line[] = s ? JSON.parse(s) : old ? (JSON.parse(old) as (Line & { discount?: number })[]).map(({ discount, ...l }) => {
+        const g = l.quantity * l.unitPrice;
+        return { ...l, discPct: discount && g > 0 ? Math.min(100, Math.round((discount / g) * 10000) / 100) : 0 };
+      }) : [];
+      if (old) localStorage.removeItem(CART_V1);
+      setLines(ls.filter((l) => items.some((i) => i.id === l.id && i.kind === l.kind)));
+    } catch { /* */ }
     loaded.current = true;
     input.current?.focus();
   }, [items]);
   useEffect(() => { if (loaded.current) try { localStorage.setItem(CART, JSON.stringify(lines)); } catch { /* */ } }, [lines]);
 
-  const total = useMemo(() => r2(lines.reduce((a, l) => a + l.quantity * l.unitPrice - l.discount, 0)), [lines]);
+  const total = useMemo(() => r2(lines.reduce((a, l) => a + r2(l.quantity * r2(l.unitPrice) - disc(l)), 0)), [lines]);
+  const discTotal = r2(lines.reduce((a, l) => a + disc(l), 0));
   const paid = r2(pays.reduce((a, p) => a + (p.amount || 0), 0));
   const rest = r2(total - paid);
   const term = q.trim().toLocaleLowerCase("tr");
@@ -45,7 +58,7 @@ export function SalePos({ action, items, banks, canAddBank, customer }: {
     setLines((ls) => {
       const ex = ls.find((l) => l.id === it.id && l.kind === it.kind);
       if (ex) return ls.map((l) => (l === ex ? { ...l, quantity: l.quantity + 1 } : l));
-      return [...ls, { key: `${it.kind}${it.id}${Date.now()}`, id: it.id, kind: it.kind, name: it.name, quantity: 1, unitPrice: it.price, discount: 0, isDevice: it.isDevice, stock: it.stock, track: it.track ?? null, serials: "" }];
+      return [...ls, { key: `${it.kind}${it.id}${Date.now()}`, id: it.id, kind: it.kind, name: it.name, quantity: 1, unitPrice: it.price, discPct: 0, isDevice: it.isDevice, stock: it.stock, track: it.track ?? null, serials: "" }];
     });
     setQ(""); setMsg(null); input.current?.focus();
   };
@@ -59,7 +72,7 @@ export function SalePos({ action, items, banks, canAddBank, customer }: {
   const all = (method: Pay["method"]) => setPays([{ k: pk++, method, amount: total, bankId: banks[0]?.id ?? "" }]);
   const setPay = (k: number, patch: Partial<Pay>) => setPays((ps) => ps.map((p) => (p.k === k ? { ...p, ...patch } : p)));
 
-  const lineJson = JSON.stringify(lines.map((l) => ({ productId: l.kind === "P" ? l.id : null, serviceId: l.kind === "S" ? l.id : null, quantity: l.quantity, unitPrice: l.unitPrice, discount: l.discount, serials: l.track ? l.serials ?? "" : null })));
+  const lineJson = JSON.stringify(lines.map((l) => ({ productId: l.kind === "P" ? l.id : null, serviceId: l.kind === "S" ? l.id : null, quantity: l.quantity, unitPrice: l.unitPrice, discountPct: l.discPct, serials: l.track ? l.serials ?? "" : null })));
   const payJson = JSON.stringify(pays.map((p) => ({ method: p.method, amount: p.amount, installments: p.method === "CARD" ? p.installments ?? 1 : 1, bankId: p.method === "CASH" ? null : p.bankId })));
   const blocked = !lines.length ? "Sepet boş" : paid - total > 0.009 ? "Alınan tutar toplamdan fazla" : !customer && rest > 0.009 ? "Müşteri seçilmeden borç bırakılamaz" : null;
 
@@ -87,7 +100,7 @@ export function SalePos({ action, items, banks, canAddBank, customer }: {
         <div className="card">
           {!lines.length ? <div className="empty">Sepet boş. Barkod okutun ya da ürün adını yazın.</div> : (
             <table className="table stack">
-              <thead><tr><th>Ürün / hizmet</th><th>Miktar</th><th>Birim fiyat</th><th>İndirim</th><th className="r">Tutar</th><th /></tr></thead>
+              <thead><tr><th>Ürün / hizmet</th><th>Miktar</th><th>Birim fiyat</th><th>İskonto %</th><th className="r">Tutar</th><th /></tr></thead>
               <tbody>
                 {lines.map((l) => (
                   <tr key={l.key}>
@@ -99,8 +112,8 @@ export function SalePos({ action, items, banks, canAddBank, customer }: {
                     </td>
                     <td data-label="Miktar"><span className="qty"><button type="button" className="sm" onClick={() => set(l.key, { quantity: Math.max(1, l.quantity - 1) })}>−</button><input type="number" min="0" step="any" value={l.quantity} onChange={(e) => set(l.key, { quantity: Number(e.target.value) })} /><button type="button" className="sm" onClick={() => set(l.key, { quantity: l.quantity + 1 })}>+</button></span></td>
                     <td data-label="Birim fiyat"><input type="number" min="0" step="0.01" value={l.unitPrice} onChange={(e) => set(l.key, { unitPrice: Number(e.target.value) })} style={{ width: 110 }} /></td>
-                    <td data-label="İndirim"><input type="number" min="0" step="0.01" value={l.discount} onChange={(e) => set(l.key, { discount: Number(e.target.value) || 0 })} style={{ width: 90 }} /></td>
-                    <td className="r" data-label="Tutar">{tl(r2(l.quantity * l.unitPrice - l.discount))}</td>
+                    <td data-label="İskonto %"><input type="number" min="0" max="100" step="0.01" value={l.discPct} onChange={(e) => set(l.key, { discPct: Math.min(100, Math.max(0, Number(e.target.value) || 0)) })} style={{ width: 80 }} aria-label={`${l.name} iskonto yüzdesi`} />{disc(l) ? <div className="small muted">−{tl(disc(l))}</div> : null}</td>
+                    <td className="r" data-label="Tutar">{tl(r2(l.quantity * r2(l.unitPrice) - disc(l)))}</td>
                     <td><button type="button" className="sm danger" title="Sil" onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}>Sil</button></td>
                   </tr>
                 ))}
@@ -110,6 +123,7 @@ export function SalePos({ action, items, banks, canAddBank, customer }: {
         </div>
       </div>
       <aside className="card pos-right">
+        {discTotal ? <div className="small muted" style={{ textAlign: "right" }}>İskonto: −{tl(discTotal)}</div> : null}
         <div className="pos-total"><span>Toplam (KDV dahil)</span><b>{tl(total)}</b></div>
         <div className="actions">
           <button type="button" onClick={() => all("CASH")} disabled={!total}>Tamamı nakit</button>
@@ -136,7 +150,6 @@ export function SalePos({ action, items, banks, canAddBank, customer }: {
           <div><span>Kalan (müşteri borcu)</span><b className={rest > 0.009 ? "neg" : ""}>{tl(Math.max(0, rest))}</b></div>
         </div>
         {!customer && rest > 0.009 && lines.length ? <p className="small neg">Müşteri seçilmeden borç bırakılamaz; tamamını tahsil edin ya da müşteri seçin.</p> : null}
-        <label className="f">Satıcı primi (isteğe bağlı)<input type="number" name="sellerBonus" min="0" step="0.01" placeholder="₺" /></label>
         <label className="f">Not<input name="note" placeholder="Ör. montaj randevusu cumartesi" /></label>
         <button className="primary" style={{ width: "100%" }}>Satışı tamamla</button>
       </aside>

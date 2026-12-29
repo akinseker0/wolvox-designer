@@ -57,13 +57,14 @@ export default async function Kasalar({ searchParams }: { searchParams: Promise<
         <Link className={resmi === true ? "on" : ""} href={resmiLink("1")}>Resmi</Link>
         <Link className={resmi === false ? "on" : ""} href={resmiLink("0")}>Gayri resmi</Link>
       </div>
+      {/* [2026-12-29 prova] banka toplamı ve açık hesap bir kez (her kasa kartında tekrarlanmaz); açık hesap servis ve satış kalanı */}
+      <div className="grid g2" style={{ marginBottom: 12 }}>
+        <div className="stat"><div className="v">{tl(bankTotal)}</div><div className="l">Bankada, TL karşılığı{missingRate.length ? ` (${missingRate.join(", ")} kuru yok)` : ""}</div></div>
+        <div className="stat"><div className="v">{tl(rec.total)}</div><div className="l">Açık hesap (servis / satış kalanı)</div></div>
+      </div>
       {centers.map((c) => (
         <Card key={c.id} title={<><Link href={link(`/finans/kasalar/${c.id}`)}>{c.name}</Link>{c.isOfficial ? "" : <span className="small muted"> · gayri resmi</span>}{c.active ? "" : <span className="small muted"> · pasif</span>}</>}>
-          <div className="grid g3">
-            <div className="stat"><div className="v">{tl(boxBal(c.id, "CASH"))}</div><div className="l">Kasada duran nakit</div></div>
-            <div className="stat"><div className="v">{tl(bankTotal)}</div><div className="l">Bankada, TL karşılığı{missingRate.length ? ` (${missingRate.join(", ")} kuru yok)` : ""}</div></div>
-            <div className="stat"><div className="v">{tl(rec.woRows.filter((w) => !partnerOpen.length || true).reduce((s, w) => s + w.remaining, 0))}</div><div className="l">Açık hesap (müşteri borcu)</div></div>
-          </div>
+          <div className="stat"><div className="v">{tl(boxBal(c.id, "CASH"))}</div><div className="l">Kasada duran nakit</div></div>
           <Flow f={io("cashboxId", c.id)} />
         </Card>
       ))}

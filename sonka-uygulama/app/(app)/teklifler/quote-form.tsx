@@ -2,7 +2,7 @@
 import { useMemo, useState } from "react";
 import { UrunBul } from "@/components/finder";
 import { money } from "@/lib/format";
-import { quoteCalc, lineCalc, convertPrice, QUOTE_STATUS, DOC_CURRENCIES, type QLine } from "@/lib/quoteCalc";
+import { quoteCalc, lineCalc, convertPrice, parsePct, pctAmount, QUOTE_STATUS, DOC_CURRENCIES, type QLine } from "@/lib/quoteCalc";
 
 /** Kayıtlı ürün / hizmet: fiyat müşterinin fiyat listesinden (lib/pricing.ts) kendi para biriminde gelir. */
 export type PickItem = { id: string; kind: "P" | "S"; name: string; code: string | null; unit: string | null; price: number; currency: string; vatRate: number; incl: boolean; discountPct: number; source: string; description?: string | null };
@@ -10,6 +10,8 @@ type Row = QLine & { key: number; label: string };
 
 export type DocInit = {
   id?: string; subject: string; validUntil: string; incl: boolean; status: string; notes: string; generalDiscount: number;
+  /** [MÜŞTERİ 2026-12-29] teklifte genel iskonto %; null = eski teklif (tutar olarak girilmiş) ya da sipariş */
+  generalDiscountPct?: number | null;
   manual: { name: string; phone: string; address: string; tax: string } | null; lines: (QLine & { label?: string })[];
   currency: string; fxRate: number | null; paymentTerms: string; deliveryTerms: string; warrantyTerms: string; showImages: boolean;
   // sipariş
@@ -31,9 +33,21 @@ export function QuoteForm({ action, items, init, customer, picker, vatRates, rat
   const [rate, setRate] = useState<string>(init.fxRate ? String(init.fxRate) : cur !== "TRY" && rates[cur] ? String(rates[cur]) : "");
   const [rows, setRows] = useState<Row[]>(init.lines.map((l) => ({ ...l, key: seq++, label: l.label ?? (l.productId ? "Kayıtlı ürün" : "Özel satır") })));
   const [disc, setDisc] = useState(init.generalDiscount);
+  // Teklifte genel iskonto yüzde; eski teklifin tutarı, yüzde yazılana kadar olduğu gibi kalır
+  const legacy = !order && init.generalDiscountPct == null && init.generalDiscount > 0;
+  const [pctTxt, setPctTxt] = useState(!order && init.generalDiscountPct ? String(init.generalDiscountPct).replace(".", ",") : "");
+  const [touched, setTouched] = useState(false);
+  const keepOld = legacy && !touched;
+  const pctOk = parsePct(pctTxt);
   const [q, setQ] = useState("");
   const [warn, setWarn] = useState("");
-  const calc = useMemo(() => quoteCalc(rows, incl, disc), [rows, incl, disc]);
+  const discAmt = useMemo(() => {
+    if (order) return disc;
+    if (keepOld) return init.generalDiscount;
+    const b = quoteCalc(rows, incl, 0);
+    return pctAmount(b.subtotal + b.vat, pctOk.pct ?? 0);
+  }, [order, disc, keepOld, init.generalDiscount, rows, incl, pctOk.pct]);
+  const calc = useMemo(() => quoteCalc(rows, incl, discAmt), [rows, incl, discAmt]);
   const fmt = (v: number) => money(v, cur);
   const matches = q.trim().length >= 2 ? items.filter((i) => `${i.name} ${i.code ?? ""}`.toLocaleLowerCase("tr").includes(q.trim().toLocaleLowerCase("tr"))).slice(0, 8) : [];
   // belgedeki kur (elle değiştirilebilir) ürün fiyatı çevriminde kullanılır
@@ -181,11 +195,19 @@ export function QuoteForm({ action, items, init, customer, picker, vatRates, rat
           <label className="f wide">Teslimat koşulları<textarea name="deliveryTerms" rows={2} defaultValue={init.deliveryTerms} placeholder="Örn. Siparişten sonra 5 iş günü, montaj dahil" /></label>
           {!order ? <label className="f wide">Garanti koşulları<textarea name="warrantyTerms" rows={2} defaultValue={init.warrantyTerms} placeholder="Örn. Cihaz 2 yıl garantili; filtreler sarf malzemesidir" /></label> : null}
           <label className="f wide">{order ? "Not" : "Diğer notlar (PDF altına yazılır)"}<textarea name="notes" rows={3} defaultValue={init.notes} /></label>
-          <label className="f">Genel indirim ({cur === "TRY" ? "TL" : cur}, toplamdan düşülür)<input type="number" name="generalDiscount" step="0.01" min="0" value={disc} onChange={(e) => setDisc(Number(e.target.value) || 0)} /></label>
+          {order ? (
+            <label className="f">Genel indirim ({cur === "TRY" ? "TL" : cur}, toplamdan düşülür)<input type="number" name="generalDiscount" step="0.01" min="0" value={disc} onChange={(e) => setDisc(Number(e.target.value) || 0)} /></label>
+          ) : (
+            <label className="f">Genel iskonto %
+              <input name="generalDiscountPct" inputMode="decimal" value={keepOld ? "" : pctTxt} placeholder={keepOld ? "Eski teklif: tutar olarak girilmiş" : "0"} onChange={(e) => { setTouched(true); setPctTxt(e.target.value); }} aria-invalid={!!pctOk.err} />
+              {keepOld ? <input type="hidden" name="generalDiscount" value={init.generalDiscount} /> : null}
+              {pctOk.err && !keepOld ? <span className="small neg">{pctOk.err}</span> : null}
+            </label>
+          )}
           <div className="quote-totals">
             <div><span>Ara toplam (KDV hariç)</span><b>{fmt(calc.subtotal)}</b></div>
             <div><span>KDV</span><b>{fmt(calc.vat)}</b></div>
-            {calc.discount ? <div><span>Genel indirim</span><b>−{fmt(calc.discount)}</b></div> : null}
+            {calc.discount ? <div><span>{order ? "Genel indirim" : keepOld ? "Genel iskonto" : `Genel iskonto (%${(pctOk.pct ?? 0).toLocaleString("tr-TR")})`}</span><b>−{fmt(calc.discount)}</b></div> : null}
             <div className="grand"><span>Genel toplam</span><b>{fmt(calc.total)}</b></div>
             {cur !== "TRY" && Number(rate) > 0 ? <div className="small muted"><span>TL karşılığı</span><span>{money(calc.total * Number(rate))}</span></div> : null}
           </div>

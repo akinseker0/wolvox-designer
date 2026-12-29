@@ -7,7 +7,7 @@ import { requirePerm } from "@/lib/auth";
 import { fail, done, attempt, UserError } from "@/lib/action";
 import { str, optStr, num, parseDate, normPhone } from "@/lib/format";
 import { audit } from "@/lib/audit";
-import { quoteCalc, QUOTE_STATUS } from "@/lib/quoteCalc";
+import { quoteCalc, QUOTE_STATUS, parsePct, pctAmount } from "@/lib/quoteCalc";
 import { parseDocLines, readDocCurrency, optText } from "@/lib/docLines";
 import { taxDefs } from "@/lib/taxCodes";
 import { logSend } from "@/lib/docSend";
@@ -34,12 +34,22 @@ async function readQuoteForm(fd: FormData) {
   await assertQtys(db, lines);
   const cur = readDocCurrency(fd);
   const incl = str(fd, "vatMode") !== "EXCL";
-  const generalDiscount = Math.max(0, num(fd, "generalDiscount") || 0);
+  // [MÜŞTERİ 2026-12-29] "Teklifte de yüzde": genel iskonto % girilir, düşen tutar toplamdan (KDV dahil) hesaplanır.
+  // Yüzde boş gelirse eski teklif: kayıtlı tutar olduğu gibi kalır (açılıp kaydedilince toplamı değişmez).
+  const pctRaw = str(fd, "generalDiscountPct");
+  let generalDiscount: number, generalDiscountPct: number | null = null;
+  if (pctRaw !== "") {
+    const pr = parsePct(pctRaw);
+    if (pr.err) throw new UserError(`Genel iskonto: ${pr.err}`);
+    const base = quoteCalc(lines, incl, 0);
+    generalDiscountPct = pr.pct ?? 0;
+    generalDiscount = pctAmount(base.subtotal + base.vat, generalDiscountPct);
+  } else generalDiscount = Math.max(0, num(fd, "generalDiscount") || 0);
   const calc = quoteCalc(lines, incl, generalDiscount);
-  if (calc.total < 0) throw new UserError("Genel indirim, toplamdan büyük olamaz");
+  if (calc.total < 0) throw new UserError("Genel iskonto, toplamdan büyük olamaz");
   const lineRows = lines.map((l, i) => ({ sort: i, productId: l.productId, name: l.name, description: l.description, quantity: l.quantity, unit: l.unit, unitPrice: l.unitPrice, vatRate: l.vatRate, discountPct: l.discountPct }));
   return {
-    lines, lineRows, incl, generalDiscount, ...cur,
+    lines, lineRows, incl, generalDiscount, generalDiscountPct, ...cur,
     terms: { paymentTerms: optText(fd, "paymentTerms"), deliveryTerms: optText(fd, "deliveryTerms"), warrantyTerms: optText(fd, "warrantyTerms"), notes: optText(fd, "notes", 4000) },
   };
 }
@@ -62,7 +72,7 @@ export async function saveQuote(fd: FormData) {
     const projectId = await checkProject(customerId ? optStr(fd, "projectId") : null, customerId ?? null);
     const data = {
       projectId, customerId: customerId ?? null, manualCustomer: manual ?? undefined, subject: optStr(fd, "subject"), validUntil: parseDate(str(fd, "validUntil")) ?? null,
-      pricesIncludeVat: f.incl, generalDiscount: f.generalDiscount, status, currency: f.currency, fxRate: f.fxRate, showImages: str(fd, "showImages") === "on", ...f.terms,
+      pricesIncludeVat: f.incl, generalDiscount: f.generalDiscount, generalDiscountPct: f.generalDiscountPct, status, currency: f.currency, fxRate: f.fxRate, showImages: str(fd, "showImages") === "on", ...f.terms,
     };
     if (id) {
       const old = await db.quote.findUnique({ where: { id } });

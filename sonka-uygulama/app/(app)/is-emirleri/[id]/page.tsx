@@ -6,7 +6,7 @@ import { requireUser, can, seesMoney } from "@/lib/auth";
 import { payBanks } from "@/lib/bank";
 import { db } from "@/lib/db";
 import { issuedInvoiceFor } from "@/lib/invoice";
-import { d, dt, hhmm, isoDate, n, qty, showPhone, tl } from "@/lib/format";
+import { d, dt, hhmm, isoDate, n, qty, showPhone, tl , grossSalePrice } from "@/lib/format";
 import { getSetting } from "@/lib/settings";
 import { FEATURES } from "@/lib/features";
 import { canSee, isOwnOpen, OPEN, technicians, sellers } from "@/lib/wo";
@@ -59,7 +59,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
     wo.targetAddressId ? db.customerAddress.findUnique({ where: { id: wo.targetAddressId } }) : null,
     db.workOrder.findMany({ where: { customerId: wo.customerId, id: { not: wo.id } }, orderBy: { createdAt: "desc" }, take: 10, include: { service: true } }),
     db.service.findMany({ where: { active: true }, orderBy: { name: "asc" } }),
-    db.product.findMany({ where: { deletedAt: null }, orderBy: { name: "asc" }, select: { id: true, name: true, salePrice: true, code: true, trackMode: true }, take: 5000 }),
+    db.product.findMany({ where: { deletedAt: null }, orderBy: { name: "asc" }, select: { id: true, name: true, salePrice: true, pricesIncludeVat: true, vatRate: true, code: true, trackMode: true }, take: 5000 }),
     technicians(), sellers([wo.sellerId, ...wo.earnings.filter((e) => e.type === "SATICI_PRIMI").map((e) => e.userId)]),
     payBanks(),
     db.user.findMany({ where: { id: { in: [...new Set(wo.photos.map((p) => p.uploadedById))] } }, select: { id: true, name: true } }),
@@ -173,7 +173,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
         <select name="ref" required defaultValue="">
           <option value="" disabled>Ürün / Hizmet seçin</option>
           <optgroup label="Hizmetler">{services.map((s) => <option key={s.id} value={`SERVICE:${s.id}`}>{s.name}{money && s.defaultPrice ? ` · ${tl(s.defaultPrice)}` : ""}</option>)}</optgroup>
-          <optgroup label="Ürünler (depodan düşer)">{products.map((p) => <option key={p.id} value={`PRODUCT:${p.id}`}>{p.name}{p.code ? ` (${p.code})` : ""}{money && p.salePrice ? ` · ${tl(p.salePrice)}` : ""}{p.trackMode ? " · seri / lot sorulur" : ""}</option>)}</optgroup>
+          <optgroup label="Ürünler (depodan düşer)">{products.map((p) => <option key={p.id} value={`PRODUCT:${p.id}`}>{p.name}{p.code ? ` (${p.code})` : ""}{money && p.salePrice ? ` · ${tl(grossSalePrice(p))}` : ""}{p.trackMode ? " · seri / lot sorulur" : ""}</option>)}</optgroup>
         </select>
         <UrunBulSelect name="ref" prefix="PRODUCT:" />
         {canPrice ? <input name="unitPrice" type="number" step="0.01" min="0" placeholder="Birim fiyat (boş = katalog)" style={{ width: 170 }} /> : null}
@@ -311,7 +311,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
 
       {wo.status === "DONE" && can(u, "workorders.complete") ? (
         <Card title="Tamamla — personel hakedişi">
-          <CompleteForm woId={wo.id} techName={wo.technician?.name ?? null} serviceId={wo.serviceId} sellers={sel} defaultSellerId={wo.sellerId} partner={pw} />
+          <CompleteForm woId={wo.id} techName={wo.technician?.name ?? null} serviceId={wo.serviceId} partner={pw} />
         </Card>
       ) : null}
 
@@ -453,8 +453,8 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
             {can(u, "workorders.fixEarnings") && !anyPaidEarning ? (
               <div className="inline" style={{ marginTop: 8 }}>
                 <details><summary className="btn sm">Düzelt</summary>
-                  <FeeForm action={updateWorkOrderFees} woId={wo.id} services={services} sellers={sel} defaultServiceId={wo.serviceId} defaultSellerId={earnSeller?.userId ?? wo.sellerId}
-                    partner={pw} submit="Düzeltmeyi kaydet" initial={earnTech.flatMap((e) => e.lines).map((l) => ({ serviceId: l.serviceId, label: l.label, amount: n(l.amount) }))} sellerFee={earnSeller ? n(earnSeller.amount) : undefined} companyShare={earnFirm ? n(earnFirm.amount) : undefined} />
+                  <FeeForm action={updateWorkOrderFees} woId={wo.id} services={services} defaultServiceId={wo.serviceId}
+                    partner={pw} submit="Düzeltmeyi kaydet" initial={earnTech.flatMap((e) => e.lines).map((l) => ({ serviceId: l.serviceId, label: l.label, amount: n(l.amount) }))} companyShare={earnFirm ? n(earnFirm.amount) : undefined} />
                 </details>
                 <form action={removeWorkOrderFees}><input type="hidden" name="id" value={wo.id} /><Submit className="sm danger" confirm="Hakediş silinsin mi? Servis Bitti durumuna döner.">Sil</Submit></form>
               </div>
@@ -499,8 +499,9 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
   );
 }
 
-/** [MÜŞTERİ 2026-12-25] Tamamla sade: personelin adı ve tek tutar; ek satır ve satıcı primi nadir olduğu için kapalı */
-function CompleteForm({ woId, techName, serviceId, sellers, defaultSellerId, partner }: { woId: string; techName: string | null; serviceId: string; sellers: { id: string; name: string }[]; defaultSellerId: string | null; partner: boolean }) {
+/** [MÜŞTERİ 2026-12-25] Tamamla sade: personelin adı ve tek tutar; ek satır nadir olduğu için kapalı.
+ *  [MÜŞTERİ 2026-12-29] satıcı primi kutusu ve onun satıcı seçimi kalktı ("O da kalksın"); eski primler yerinde durur. */
+function CompleteForm({ woId, techName, serviceId, partner }: { woId: string; techName: string | null; serviceId: string; partner: boolean }) {
   return (
     <form action={completeWorkOrder}>
       <input type="hidden" name="id" value={woId} />
@@ -513,32 +514,30 @@ function CompleteForm({ woId, techName, serviceId, sellers, defaultSellerId, par
         <label className="f">Kapanış notu<input name="closeNote" /></label>
       </div>
       {techName ? <p className="small muted">Tutar {techName} adına Personel &gt; Personel hakedişleri&apos;nde &quot;Bekleyen&quot; olarak yazılır.</p> : null}
-      <details style={{ marginTop: 8 }}>
-        <summary className="small">Ek satır ya da satıcı primi</summary>
-        <div className="form-grid" style={{ marginTop: 8 }}>
-          {techName ? <>
+      {techName ? (
+        <details style={{ marginTop: 8 }}>
+          <summary className="small">Ek satır</summary>
+          <div className="form-grid" style={{ marginTop: 8 }}>
             <input type="hidden" name="feeServiceId" value="CUSTOM" />
             <label className="f">Ek satır açıklaması<input name="feeName" placeholder="Yol, fazla mesai…" /></label>
             <label className="f">Ek satır tutarı (TL)<input name="feeAmount" type="number" step="0.01" min="0" /></label>
-          </> : null}
-          <label className="f">Satıcı<select name="sellerId" defaultValue={defaultSellerId ?? ""}><option value="">Yok</option>{sellers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
-          <label className="f">Satıcı primi (TL)<input name="sellerFee" type="number" step="0.01" min="0" /></label>
-        </div>
-      </details>
+          </div>
+        </details>
+      ) : null}
       <div style={{ marginTop: 10 }}><Submit className="primary">Tamamlandı olarak işaretle</Submit></div>
     </form>
   );
 }
 
-function FeeForm({ action, woId, services, sellers, defaultServiceId, defaultSellerId, partner, submit, initial, sellerFee, companyShare }: {
-  action: (fd: FormData) => Promise<void>; woId: string; services: { id: string; name: string }[]; sellers: { id: string; name: string }[];
-  defaultServiceId: string; defaultSellerId: string | null; partner: boolean; submit: string;
-  initial?: { serviceId: string | null; label: string; amount: number }[]; sellerFee?: number; companyShare?: number;
+function FeeForm({ action, woId, services, defaultServiceId, partner, submit, initial, companyShare }: {
+  action: (fd: FormData) => Promise<void>; woId: string; services: { id: string; name: string }[];
+  defaultServiceId: string; partner: boolean; submit: string;
+  initial?: { serviceId: string | null; label: string; amount: number }[]; companyShare?: number;
 }) {
   return (
     <form action={action}>
       <input type="hidden" name="id" value={woId} />
-      <FeeFields services={services} sellers={sellers} defaultServiceId={defaultServiceId} defaultSellerId={defaultSellerId} partner={partner} initial={initial} sellerFee={sellerFee} companyShare={companyShare} />
+      <FeeFields services={services} defaultServiceId={defaultServiceId} partner={partner} initial={initial} companyShare={companyShare} />
       <div className="form-grid" style={{ marginTop: 10 }}>
         <label className="f wide">Kapanış notu<input name="closeNote" /></label>
       </div>
@@ -547,10 +546,10 @@ function FeeForm({ action, woId, services, sellers, defaultServiceId, defaultSel
   );
 }
 
-/** Hakediş satırları + satıcı primi (Tamamla, hakediş düzelt ve İşi bitir + tamamla aynı alanları kullanır) */
-function FeeFields({ services, sellers, defaultServiceId, defaultSellerId, partner, initial, sellerFee, companyShare, single }: {
-  services: { id: string; name: string }[]; sellers: { id: string; name: string }[]; defaultServiceId: string; defaultSellerId: string | null; partner: boolean;
-  initial?: { serviceId: string | null; label: string; amount: number }[]; sellerFee?: number; companyShare?: number;
+/** Hakediş satırları (Tamamla, hakediş düzelt ve İşi bitir + tamamla aynı alanları kullanır) */
+function FeeFields({ services, defaultServiceId, partner, initial, companyShare, single }: {
+  services: { id: string; name: string }[]; defaultServiceId: string; partner: boolean;
+  initial?: { serviceId: string | null; label: string; amount: number }[]; companyShare?: number;
   /** Tek hakediş satırı (İşi bitir formu): aynı adla tek alan olur, internetsizken de sıraya girer; fazlası sonra "Düzelt"ten eklenir */
   single?: boolean;
 }) {
@@ -573,8 +572,6 @@ function FeeFields({ services, sellers, defaultServiceId, defaultSellerId, partn
       {single ? null : <div style={{ marginTop: 6 }}><AddRowButton resetSelect="CUSTOM">+ Hizmet / özel alan ekle</AddRowButton></div>}
       <div className="form-grid" style={{ marginTop: 10 }}>
         {partner ? <label className="f">Partnerden alınacak pay (TL) *<input name="companyShare" type="number" step="0.01" min="0" required defaultValue={companyShare ?? ""} /></label> : null}
-        <label className="f">Satıcı<select name="sellerId" defaultValue={defaultSellerId ?? ""}><option value="">Yok</option>{sellers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
-        <label className="f">Prim (TL)<input name="sellerFee" type="number" step="0.01" min="0" defaultValue={sellerFee ?? ""} /></label>
       </div>
     </>
   );
