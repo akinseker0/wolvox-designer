@@ -67,7 +67,7 @@ export default async function YeniAlis({ searchParams }: { searchParams: Promise
   const keep = { tur, id: sp.id, proje: sp.proje };
   return (
     <>
-      <PageHead title={sp.id ? "Alış belgesini düzenle" : `Yeni ${PURCHASE_TYPES[tur].toLocaleLowerCase("tr-TR")}`} sub="Taslak olarak kaydedilir; stok ve cari hesap 'İşle' ile yazılır.">
+      <PageHead title={sp.id ? "Alış belgesini düzenle" : `Yeni ${PURCHASE_TYPES[tur].toLocaleLowerCase("tr-TR")}`} sub="Kaydet ile belge kaydedilir; stok ve cari hesap aynı anda işlenir.">
         <Link className="btn" href="/fatura/alis">Alış faturaları</Link>
       </PageHead>
       <FaturaNav active="/fatura/alis" />

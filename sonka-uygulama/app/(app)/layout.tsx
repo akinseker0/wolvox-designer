@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { MapPin, Palette, PanelLeft, Search } from "lucide-react";
 import { GuideLink } from "@/components/guide-link";
-import { requireUser, can } from "@/lib/auth";
+import { requireUser, can, seesMoney } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { applyMenuLayout, menuFor, type MenuOverride } from "@/lib/menu";
 import { n, dayEnd } from "@/lib/format";
@@ -99,9 +99,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <GuideLink />
           <OfflineSync userId={u.id} offlineEnabled={!u.impersonatorId} />
           {u.branchName ? <span className="hpill ghost"><MapPin size={13} /> {u.branchName}</span> : null}
-          <Link href="/urunler/doviz-kuru" className="hpill rate" title="Dolar kuru">
-            <b>$</b> {rate ? n(rate.usdTry).toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "—"}
-          </Link>
+          {seesMoney(u) ? ( // [2026-12-29 son prova] teknisyen dolar kurunu görmez (sayfası da ona kapalı)
+            <Link href="/urunler/doviz-kuru" className="hpill rate" title="Dolar kuru">
+              <b>$</b> {rate ? n(rate.usdTry).toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "—"}
+            </Link>
+          ) : null}
           <form action={setUiSkin} className="hpill skin-toggle">
             <Palette size={13} />
             <SkinSelect name="skin" defaultValue={u.uiSkin} aria-label="Görünüm">
