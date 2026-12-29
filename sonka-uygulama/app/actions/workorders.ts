@@ -192,7 +192,8 @@ export async function updateWorkOrder(fd: FormData) {
       const addressId = (await resolveAddress(tx, fd, wo.customerId, "addressId", "")) ?? wo.addressId;
       const address = addressId ? await tx.customerAddress.findUnique({ where: { id: addressId } }) : null;
       const sellerRaw = str(fd, "sellerId");
-      const sellerId = sellerRaw === "NONE" || !sellerRaw ? null : sellerRaw === wo.sellerId ? sellerRaw : await mustStaff(tx, sellerRaw, "sales");
+      // [2026-12-29] satıcı seçimi servis formundan kalktı (prim yok): form göndermezse eski kayıttaki satıcı yerinde kalır
+      const sellerId = !fd.has("sellerId") ? wo.sellerId : sellerRaw === "NONE" || !sellerRaw ? null : sellerRaw === wo.sellerId ? sellerRaw : await mustStaff(tx, sellerRaw, "sales");
       const serviceId = str(fd, "serviceId") || wo.serviceId;
       const service = serviceId === wo.serviceId ? wo.service : await tx.service.findUnique({ where: { id: serviceId } });
       if (!service) throw new UserError("Hizmet bulunamadı");

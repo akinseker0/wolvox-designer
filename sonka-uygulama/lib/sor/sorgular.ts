@@ -403,9 +403,9 @@ const SORGULAR: Record<string, (c: Ctx) => Promise<Cevap>> = {
     const ad = new Map((await db.product.findMany({ where: { id: { in: idle.map((l) => l.productId) } }, select: { id: true, name: true } })).map((x) => [x.id, x.name]));
     return { metin: `Son 90 günde çıkışı olmayan ürün: ${say(idle.length, "adet")}`, satirlar: ilk(idle.map((l) => [ad.get(l.productId) ?? "?", qty(n(l._sum.quantity))])), link: "/stok/raporlar?r=hareketsiz" };
   },
-  async urun_sayisi() {
+  async urun_sayisi({ u }) {
     const [k, l] = await Promise.all([db.product.count({ where: { deletedAt: null } }), db.stockLevel.groupBy({ by: ["productId"], where: { owner: "FIRMA", product: { deletedAt: null } }, _sum: { quantity: true } })]);
-    return { metin: `Kayıtlı ürün: ${say(k, "çeşit")}`, satirlar: [["Stokta olan", say(l.filter((x) => n(x._sum.quantity) > 0).length, "çeşit")]], link: "/stok" };
+    return { metin: `Kayıtlı ürün: ${say(k, "çeşit")}`, satirlar: [["Stokta olan", say(l.filter((x) => n(x._sum.quantity) > 0).length, "çeşit")]], link: can(u, "stock.viewAll", "stock.ownVan", "stock.manage") ? "/stok" : "/urunler" };
   },
   async depo_ozet() {
     const [whs, g] = await Promise.all([db.warehouse.findMany({ where: { isActive: true, type: { not: "PARTNER" } }, select: { id: true, name: true, type: true } }), db.stockLevel.groupBy({ by: ["warehouseId"], where: { NOT: { quantity: 0 }, product: { deletedAt: null } }, _sum: { quantity: true }, _count: { _all: true } })]);

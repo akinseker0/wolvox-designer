@@ -298,6 +298,8 @@ async function Operasyon({ u, grup: grupParam, liste, donem, bas, bit, yil, pers
         ) : null}
         <span className="small muted dash-label">{p.label}</span>
       </div>
+      {/* [2026-12-29 son prova] seçilen aralık kullanılamadıysa sessizce başka döneme dönülmez, söylenir */}
+      {bas && bit && p.key !== "aralik" ? <div className="warnbox small">Seçilen tarih aralığı kullanılamadı (başlangıç bitişten sonra ya da aralık 5 yıldan uzun); {p.label} gösteriliyor.</div> : null}
       <div className="grid g4" style={{ marginBottom: 14 }}>
         {show.money ? <Stat color="red" icon={<HandCoins />} label={`Toplam borç (B) · ${when} vadesi gelen${k.alacak.late > 0 ? ` (vadesi geçmiş: ${tl(k.alacak.late)})` : ""}`} value={tl(k.alacak.due)} href={q("alacak")} /> : null}
         {show.money ? <Stat color="orange" icon={<Wallet />} label={`Toplam alacak (A) · ${when} vadesi gelen${k.borc.late > 0 ? ` (vadesi geçmiş: ${tl(k.borc.late)})` : ""}`} value={tl(k.borc.due)} href={q("borc")} /> : null}

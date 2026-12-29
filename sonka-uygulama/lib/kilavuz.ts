@@ -247,7 +247,7 @@ export const GUIDE: GuideTopic[] = [
         "6. \"Servis oluştur\"a basın.",
         "Saat zorunludur; aynı günün işleri listelerde ve takvimde saat sırasıyla görünür. Tarih için Bugün, Yarın ve Öbür gün düğmeleri vardır.",
         "Personel seçilmezse servis Atanmamış olarak bekler. Personel listesinde yalnız saha personeli çıkar.",
-        "Talep türü (servis talebi, arıza, müşteri şikâyeti, bakım, kurulum), bitiş saati, bakım sözleşmesi ve satıcı \"Diğer bilgiler\"dedir.",
+        "Talep türü (servis talebi, arıza, müşteri şikâyeti, bakım, kurulum), bitiş saati ve bakım sözleşmesi \"Diğer bilgiler\"dedir.",
         "Müşteri kartındaki \"Servis aç\" düğmesiyle de başlayabilirsiniz; müşteri seçili gelir.",
       ] },
       { id: "toplu", title: "Excel'den toplu servis ekleme", perms: ["workorders.create"], text: [
@@ -288,7 +288,7 @@ export const GUIDE: GuideTopic[] = [
       { id: "duzenle", title: "Servisi düzenleme", perms: ["workorders.edit"], text: [
         "1. Teknik Servis > Servisler sayfasından servisi açın.",
         "2. Sağ üstteki Düzenle'ye basın.",
-        "3. Adres, cihaz, servis türü, tarih, saat, açıklama ya da satıcıyı değiştirin.",
+        "3. Adres, cihaz, servis türü, tarih, saat ya da açıklamayı değiştirin.",
         "4. Kaydet'e basın.",
         "Servis yanlış müşteriye açıldıysa aynı sayfadaki \"Müşteriyi değiştir\" kutusundan doğru müşteriyi arayıp sebebini yazın ve Taşı'ya basın. Satıştan ya da periyodik bakımdan açılan serviste müşteri değişmez.",
       ] },

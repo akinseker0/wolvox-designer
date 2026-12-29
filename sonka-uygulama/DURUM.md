@@ -266,7 +266,7 @@ Her sayfada sağ altta "Bir şey sor" sohbet baloncuğu (önce ana sayfada kutuy
 | Rapor soruları | Çalışıyor | 28 konu 81 oldu. "Tahsilat" cevabı artık ana sayfadaki kutuyla aynı (cari, çek ve proje tahsilatı da sayılır); hasılat, gider ve satış cevapları KDV hariç / dahil olduğunu yazar. |
 | Yetki | Çalışıyor | Yetki isim aranmadan önce bakılır. Teknisyen yalnız kendi açık servislerinin müşterilerini sorabilir, tutar görmez; göremeyeceği müşteri "bulamadım" cevabını alır. |
 
-Karşılaştırma, tahmin ve geçmiş bir günün kasa / stok bakiyesi cevaplanmaz, öneri gösterilir.
+Karşılaştırma, tahmin ve geçmiş bir günün kasa / stok bakiyesi cevaplanmaz, öneri gösterilir. Baloncuğun yeni görünümü (adımlar, seçim listesi) telefonda ve masaüstünde gözle bakılmadı: **doğrulanmadı**.
 
 ## Görevlerim (18)
 
