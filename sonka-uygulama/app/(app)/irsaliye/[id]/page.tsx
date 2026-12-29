@@ -68,7 +68,7 @@ export default async function Irsaliye({ params }: { params: Promise<{ id: strin
         <Table head={["Ürün", "Miktar", "Faturalanan", t === "TRANSFER" ? "" : "Birim fiyat (KDV hariç)", "Seri / lot"].filter(Boolean)}>
           {w.lines.map((l) => (
             <tr key={l.id}>
-              <td>{l.productId ? <Link href={`/urunler/${l.productId}`}>{l.name}</Link> : l.name}</td>
+              <td>{l.productId ? <Link href={`/urunler?id=${l.productId}`}>{l.name}</Link> : l.name}</td>
               <td className="r">{qty(n(l.quantity))} {l.unit ?? ""}</td>
               <td className="r">{target && !l.projectItemId ? qty(n(l.invoicedQty)) : "—"}</td>
               {t === "TRANSFER" ? null : <td className="r">{money(n(l.unitPrice), w.currency)}{n(l.discountPct) ? ` (−%${n(l.discountPct)})` : ""}</td>}

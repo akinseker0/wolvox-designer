@@ -19,6 +19,7 @@ import { readAddress, readPlacePin } from "@/components/address";
 import { readDevice } from "@/lib/device";
 import { FEATURES } from "@/lib/features";
 import { resolveGroup, cleanCode, loadGroupOptions } from "@/lib/customerGroups";
+import { phoneError } from "@/lib/phoneCheck";
 
 function customerFields(fd: FormData) {
   // Partner modülü kapalıyken alan gelmeyebilir: kendi müşterimiz
@@ -74,6 +75,15 @@ async function groupFields(fd: FormData) {
   return { ...g, specialCode1: cleanCode(optStr(fd, "specialCode1")), specialCode2: cleanCode(optStr(fd, "specialCode2")), specialCode3: cleanCode(optStr(fd, "specialCode3")) };
 }
 
+/** Telefon ve 2. telefon hane denetimi (lib/phoneCheck): hatalıysa mesaj. Düzenlemede değişmeyen numara
+ *  denetlenmez; eski kayıtlar (ör. + olmadan yazılmış yurt dışı numarası) başka alan düzeltilirken engellenmez. */
+const phonesError = (fd: FormData, before?: { phone: string | null; phone2: string | null }) => {
+  // Düzenleme formu kayıtlı numarayı başına 0 koyarak gösterir ("123" → "0123")
+  const same = (k: "phone" | "phone2") => { const d = str(fd, k).replace(/\D/g, ""); return !!before && (normPhone(d) === before[k] || d.replace(/^0/, "") === (before[k] ?? "")); };
+  const check = (k: "phone" | "phone2", label?: string) => (same(k) ? null : phoneError(str(fd, k), label));
+  return check("phone") ?? check("phone2", "2. telefon");
+};
+
 /** Aynı telefonda başka müşteri var mı (Sonka'da kırmızı uyarı) */
 async function findSimilarCustomers(phone: string | null, exceptId?: string) {
   if (!phone) return null;
@@ -86,6 +96,8 @@ export async function createCustomer(fd: FormData) {
   if (!g) return failKeep("Seçilen müşteri grubu bulunamadı; listeyi yenileyip yeniden seçin", fd);
   const f = { ...customerFields(fd), ...g };
   if (!f.name) return failKeep("Ad soyad / unvan zorunlu", fd);
+  const phErr = phonesError(fd);
+  if (phErr) return failKeep(phErr, fd);
   if (FEATURES.partner && !str(fd, "partnerId")) return failKeep("Müşteri grubunu seçin", fd);
   const dup = await findSimilarCustomers(f.phone);
   if (dup && !bool(fd, "allowDuplicate")) return failKeep(`Bu telefon "${dup.name}" müşterisinde kayıtlı. Yine de kaydetmek için "Aynı telefonla kaydet" kutusunu işaretleyin.`, fd);
@@ -118,6 +130,8 @@ export async function updateCustomer(fd: FormData) {
   if (!g) return failKeep("Seçilen müşteri grubu bulunamadı; listeyi yenileyip yeniden seçin", fd);
   const f = { ...customerFields(fd), ...g };
   if (!f.name) return failKeep("Ad soyad / unvan zorunlu", fd);
+  const phErr = phonesError(fd, before);
+  if (phErr) return failKeep(phErr, fd);
   const dup = await findSimilarCustomers(f.phone, id);
   if (dup && !bool(fd, "allowDuplicate")) return failKeep(`Bu telefon "${dup.name}" müşterisinde kayıtlı. Yine de kaydetmek için "Aynı telefonla kaydet" kutusunu işaretleyin.`, fd);
   const addr = readAddress(fd);
@@ -429,6 +443,8 @@ export async function quickCreateCustomer(fd: FormData) {
   const name = str(fd, "name");
   const phone = normPhone(optStr(fd, "phone"));
   if (!name) return fail("Ad soyad / unvan zorunlu");
+  const phErr = phoneError(str(fd, "phone"), "Numara");
+  if (phErr) return fail(phErr);
   if (!phone) return fail("Numara geçersiz");
   const dup = await findSimilarCustomers(phone);
   if (dup) return fail(`Bu numara "${dup.name}" müşterisinde kayıtlı.`);

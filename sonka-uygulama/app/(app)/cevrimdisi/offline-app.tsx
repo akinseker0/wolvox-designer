@@ -10,6 +10,7 @@ import { parsePct, pctAmount } from "@/lib/quoteCalc";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CHANGED, enqueue, flush, getSnapshot, qAll, qDel, qPut, refreshSnapshot, sentList, type QItem, type SentItem, type Snapshot } from "@/lib/offline-store";
 import { NumInput } from "@/components/num-input";
+import { phoneError } from "@/lib/phoneCheck";
 
 type Cust = Snapshot["customers"][number] & { pending?: boolean };
 type Job = Snapshot["jobs"][number];
@@ -832,6 +833,8 @@ function CustomerForm({ customers, iller, init, save }: { customers: Cust[]; ill
       const g = (k: string) => String(f.get(k) ?? "").trim();
       if (!g("name")) return setErr("Ad soyad / unvan zorunlu");
       if (!g("city") || !g("district")) return setErr("Adres için il ve ilçe zorunlu");
+      const phErr = phoneError(g("phone")) ?? phoneError(g("phone2"), "2. telefon");
+      if (phErr) return setErr(phErr);
       const ph = digits(g("phone"));
       const same = ph.length >= 7 ? customers.find((c) => digits(c.phone) === ph || digits(c.phone2) === ph) : null;
       if (same && f.get("allowDuplicate") !== "on") { setDup(same.name); return setErr(`Bu telefon "${same.name}" müşterisinde kayıtlı. Yine de kaydetmek için "Aynı telefonla kaydet" kutusunu işaretleyin.`); }

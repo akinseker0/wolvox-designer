@@ -4,7 +4,7 @@ import { requirePerm, can } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { addMonths, d, isoDate, showPhone } from "@/lib/format";
 import { getSetting } from "@/lib/settings";
-import { bounds, MAINT_DURUM, MAINT_RESULT, maintInclude, maintWhereExact, maintSmsTargets, MAINT_SMS_MAX, type MaintFilter } from "@/lib/maintQuery";
+import { bounds, MAINT_DURUM, MAINT_RESULT, maintGroup, maintInclude, maintWhereExact, maintSmsTargets, MAINT_SMS_MAX, type MaintFilter } from "@/lib/maintQuery";
 import { PageHead, Card, Stat, Table, Empty } from "@/components/ui";
 import { CalendarX, CalendarClock, CalendarCheck } from "lucide-react";
 import { AutoSubmitDate, Submit } from "@/components/client";
@@ -67,7 +67,7 @@ export default async function PeriyodikBakim({ searchParams }: { searchParams: P
             ) : <>{d(r.dueDate)} <span className="small muted">{r.status === "CONVERTED" ? "Servise dönüştü" : r.status === "CANCELLED" ? "Kapatıldı" : ""}</span></>}</td>
             <td><Link href={`/musteriler/${r.customerId}`}>{r.customer.name}</Link></td>
             <td>{showPhone(r.customer.phone)}{r.customer.phone ? <> <a className="small" target="_blank" rel="noreferrer" href={`https://wa.me/90${r.customer.phone}?text=${encodeURIComponent(msg)}`}>WhatsApp</a>{canSms && /^5\d{9}$/.test(r.customer.phone) ? <> <Link className="small" href={`/musteriler/${r.customerId}?sms=${r.id}#sms`}>SMS</Link></> : null}</> : null}</td>
-            <td>{a?.city ?? "—"}</td><td>{a?.district ?? "—"}</td><td>{company}</td>
+            <td>{a?.city ?? "—"}</td><td>{a?.district ?? "—"}</td><td>{maintGroup(r.customer) || "—"}</td>
             <td className="small">{r.device ? <div><Link href={`/musteriler/cihaz/${r.device.id}`}>{r.device.label}</Link></div> : null}{r.contract ? <div><Link href={`/periyodik-bakim/sozlesmeler/${r.contract.id}`}>Sözleşme {r.contract.contractNo}</Link></div> : null}{r.note ?? ""}{note ? <div className="muted">{MAINT_RESULT[note.result]}{note.note ? `: ${note.note}` : ""}</div> : null}{r.lastSmsAt ? <div className="muted">SMS: {d(r.lastSmsAt)}</div> : null}</td>
             <td className="small">{last ? `${last.service.name} · ${d(last.doneAt)}` : "—"}</td>
             <td><Link className="btn sm" href={`/musteriler/${r.customerId}#periyodik-bakim`}>Detay</Link></td>

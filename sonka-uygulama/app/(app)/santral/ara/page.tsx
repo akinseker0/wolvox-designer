@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requirePerm, can } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { normPhone } from "@/lib/format";
+import { phoneError } from "@/lib/phoneCheck";
 import { pbxInfo } from "@/lib/pbx";
 import { PageHead, Card, F } from "@/components/ui";
 import { Submit } from "@/components/client";
@@ -14,6 +15,7 @@ export default async function NumaraIleAra({ searchParams }: { searchParams: Pro
   const { active } = await pbxInfo();
   const sp = await searchParams;
   const no = normPhone(sp.no ?? "");
+  const noErr = phoneError(sp.no, "Numara"); // hatalı numarayla müşteri kaydı açılmaz (lib/phoneCheck)
   const known = no ? await db.customer.findFirst({ where: { deletedAt: null, OR: [{ phone: no }, { phone2: no }] }, select: { id: true, name: true } }) : null;
   return (
     <>
@@ -35,11 +37,11 @@ export default async function NumaraIleAra({ searchParams }: { searchParams: Pro
             ) : (
               <div>
                 <p className="small muted">Bu numara kayıtlı değil.</p>
-                {can(u, "customers.edit") ? (
+                {noErr ? <p className="small" style={{ color: "var(--red, #b42318)" }}>{noErr}</p> : can(u, "customers.edit") ? (
                   <details style={{ marginBottom: 10 }}>
                     <summary className="btn">Yeni müşteri olarak kaydet</summary>
                     <form action={quickCreateCustomer} className="form-grid" style={{ marginTop: 10 }}>
-                      <input type="hidden" name="phone" value={no} />
+                      <input type="hidden" name="phone" value={(sp.no ?? "").trim()} />
                       <F label="Ad soyad / unvan"><input name="name" required /></F>
                       <F label="İl"><input name="city" /></F>
                       <F label="İlçe"><input name="district" /></F>
