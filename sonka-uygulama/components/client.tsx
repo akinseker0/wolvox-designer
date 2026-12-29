@@ -15,7 +15,12 @@ export function Flash() {
   const err = sp.get("hata");
   const ok = sp.get("ok");
   const warn = err ? null : sp.get("uyari");
-  const key = `${err ?? ""}|${ok ?? ""}|${warn ?? ""}`;
+  // Sunucunun her mesajlı dönüşte yazdığı damga (lib/action.ts FLASH_STAMP): aynı mesaj yeniden gelince de gösterilir,
+  // kapatılan mesaj ise yeni bir işlem olmadan geri gelmez. İlk çizimde okunmaz (sunucudaki çizimle aynı kalsın).
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  const stamp = mounted ? (document.cookie.match(/(?:^|;\s*)sonka_mesaj=([^;]*)/)?.[1] ?? "") : "";
+  const key = `${err ?? ""}|${ok ?? ""}|${warn ?? ""}|${stamp}`;
   const [shut, setShut] = useState<string | null>(null);
   const [low, setLow] = useState(false);
   useEffect(() => {

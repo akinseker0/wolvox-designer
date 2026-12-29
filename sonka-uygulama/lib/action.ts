@@ -30,6 +30,13 @@ function withParam(path: string, k: string, v: string) {
   return `${p}?${sp.toString()}${hash}`;
 }
 
+// [2026-12-29] Aynı işlem yeniden yapılınca adres (?ok= / ?hata=) aynı kalır; ekrandaki mesaj kutusu bunu yeni mesaj
+// saymazdı. Her mesajlı dönüşte bu çereze yeni bir damga yazılır; components/client.tsx Flash damga değişince yeniden gösterir.
+export const FLASH_STAMP = "sonka_mesaj";
+async function stampFlash() {
+  (await cookies()).set(FLASH_STAMP, Date.now().toString(36) + Math.random().toString(36).slice(2, 6), { sameSite: "lax", path: "/", maxAge: 300 });
+}
+
 /** Hata mesajıyla geldiği sayfaya döner. */
 export async function fail(msg: string, path?: string): Promise<never> {
   await takeNegative(false); // işlem geri alındı; eksi stok / kasa uyarısı geçersiz
@@ -48,6 +55,7 @@ export async function fail(msg: string, path?: string): Promise<never> {
     e.digest = "NEXT_SONKA_KEEP"; // attempt() ve benzeri yakalayıcılar yönlendirme gibi olduğu gibi geçirir
     throw e;
   }
+  await stampFlash();
   redirect(withParam(target, "hata", msg));
 }
 
@@ -89,6 +97,7 @@ export async function done(msg?: string, path?: string): Promise<never> {
   // eksi stok uyarısı (lib/negStock.ts) başarı mesajının altında ayrı gösterilir
   const warn = await takeNegative();
   let to = msg ? withParam(target, "ok", msg) : target;
+  if (msg || warn) await stampFlash();
   if (warn) { const hi = to.indexOf("#"); const base = hi >= 0 ? to.slice(0, hi) : to; to = `${base}${base.includes("?") ? "&" : "?"}uyari=${encodeURIComponent(warn.slice(0, 600))}${hi >= 0 ? to.slice(hi) : ""}`; }
   redirect(to);
 }
