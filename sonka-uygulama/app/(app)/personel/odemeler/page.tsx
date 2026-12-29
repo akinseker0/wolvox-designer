@@ -25,7 +25,7 @@ export default async function PersonelOdemeler({ searchParams }: { searchParams:
   return (
     <>
       <PageHead title="Maaş ve ödemeler" sub="Maaş tahakkuku personelin alacağına yazılır; ödeme ve avans kasadan / bankadan düşer. Tek tek işlemler personel kartından yapılır."><Link className="btn" href={`/personel/odemeler/excel${qs({})}`}>Excel&apos;e aktar</Link></PageHead>
-      <SubTabs items={hrTabs(u)} active="/personel/odemeler" />
+      <SubTabs items={await hrTabs()} active="/personel/odemeler" />
       <div className="inline" style={{ marginBottom: 12, flexWrap: "wrap" }}>
         <Link className="btn sm" href={qs({ ay: b.prev })}>‹</Link><b>{monthLabel(month)}</b><Link className="btn sm" href={qs({ ay: b.next })}>›</Link>
         <KeepForm action={accrueSalaries}><input type="hidden" name="month" value={month} /><Submit className="sm primary" confirm={`${monthLabel(month)} maaşları tahakkuk edilsin mi? Bu ay tahakkuku olan personel atlanır.`}>{monthLabel(month)} maaşlarını tahakkuk et</Submit></KeepForm>

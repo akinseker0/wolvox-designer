@@ -22,7 +22,7 @@ export default async function Roller() {
   return (
     <>
       <PageHead title="Yetkiler" sub={"Roller hazır yetki setleridir; bir kişinin yetkileri Kişiler listesinden, kişinin kendi kartında onay kutularıyla değişir. Yalnız yönetici görür. Değişiklikler hemen uygulanır; Süperadmin kısıtlanamaz" + (FEATURES.partner ? "; Partner rolü yalnız partner ekranını görür." : ".")} />
-      <SubTabs items={hrTabs(u)} active="/personel/yetkiler" />
+      <SubTabs items={await hrTabs()} active="/personel/yetkiler" />
       <Card>
         <Table head={["Rol", "Kod", "Açıklama", "Kullanıcı", "Yetki", ""]} foot={`${roles.length} kayıt`}>
           {roles.map((r) => (

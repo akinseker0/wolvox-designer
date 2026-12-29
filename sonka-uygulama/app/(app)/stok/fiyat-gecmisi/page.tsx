@@ -2,7 +2,8 @@ import Link from "next/link";
 import { requirePerm, can } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { d, n, qty } from "@/lib/format";
-import { PageHead, Card, Table, Empty, SubTabs, stockTabs } from "@/components/ui";
+import { PageHead, Card, Table, Empty, SubTabs } from "@/components/ui";
+import { sideTabs } from "@/lib/menu-tabs";
 
 type SP = { u?: string; q?: string };
 const money = (v: number, cur = "TRY") => `${v.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 4 })} ${cur === "TRY" ? "TL" : cur}`;
@@ -55,7 +56,7 @@ export default async function FiyatGecmisi({ searchParams }: { searchParams: Pro
       <PageHead title={p ? `Fiyat geçmişi · ${p.name}` : "Fiyat geçmişi"} sub={p ? `Kart fiyatı: alış ${p.purchasePrice == null ? "—" : money(n(p.purchasePrice), p.purchaseCurrency)}, satış ${p.salePrice == null ? "—" : money(n(p.salePrice))}` : "Bir ürün seçin: alış ve satış fiyatlarının belge belge geçmişi."}>
         {p ? <Link className="btn" href={`/urunler?id=${p.id}`}>Ürün kartı</Link> : null}
       </PageHead>
-      <SubTabs items={stockTabs(can(u, "stock.manage"))} active="/stok/fiyat-gecmisi" />
+      <SubTabs items={await sideTabs("stock", "/stok")} active="/stok/fiyat-gecmisi" />
       {!p ? (
         <Card>
           <form className="inline" action="/stok/fiyat-gecmisi"><input name="q" defaultValue={q ?? ""} placeholder="Ürün adı, kodu ya da barkodu" /><button className="btn">Ara</button></form>

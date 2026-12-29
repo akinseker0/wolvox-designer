@@ -2,8 +2,7 @@ import "server-only";
 import { db } from "./db";
 import { n } from "./format";
 import { monthBounds } from "./finance";
-import { can, type CurrentUser } from "./auth";
-import { tabsFor } from "./menu";
+import { sideTabs } from "./menu-tabs";
 
 // [MÜŞTERİ 13] Personel carisi ve raporları
 
@@ -114,4 +113,5 @@ export async function personnelCost(month: string) {
 }
 
 /** Personel sayfalarının sekmeleri: menüdeki "Personel" alt menüsü (yetkiye göre) */
-export const hrTabs = (u: CurrentUser) => tabsFor("hr", (p) => can(u, ...p));
+/** Personel sayfalarının sekmeleri: yalnız sol menüde olmayan Personel sayfaları ("Yeni personel" listedeki "Personel ekle" düğmesinde). */
+export const hrTabs = () => sideTabs("hr", undefined, ["/personel/yeni"]);

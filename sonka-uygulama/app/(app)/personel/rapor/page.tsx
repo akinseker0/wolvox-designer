@@ -17,7 +17,7 @@ export default async function PersonelRapor({ searchParams }: { searchParams: Pr
   return (
     <>
       <PageHead title="Personel raporu" sub="Maliyet, o aya yazılan maaş, prim, ek ödeme, fazla mesai, personel masrafı, SGK / işveren maliyeti ve o ay oluşan servis / satış hakedişlerinden oluşur."><Link className="btn" href={`/personel/rapor/excel?ay=${month}`}>Excel&apos;e aktar</Link></PageHead>
-      <SubTabs items={hrTabs(u)} active="/personel/rapor" />
+      <SubTabs items={await hrTabs()} active="/personel/rapor" />
       <div className="inline" style={{ marginBottom: 12 }}><Link className="btn sm" href={`/personel/rapor?ay=${b.prev}`}>‹</Link><b>{monthLabel(month)}</b><Link className="btn sm" href={`/personel/rapor?ay=${b.next}`}>›</Link></div>
       <Card title="Aylık personel maliyeti">
         {rows.length === 0 ? <Empty>Personel yok.</Empty> : (

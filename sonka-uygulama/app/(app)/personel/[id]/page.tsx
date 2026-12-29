@@ -60,7 +60,7 @@ export default async function PersonelKart({ params }: { params: Promise<{ id: s
       <PageHead title={fullName(e)} sub={[e.code ? `Sicil ${e.code}` : null, e.title, e.active ? "Çalışıyor" : `Ayrıldı${e.endDate ? ` · ${d(e.endDate)}` : ""}`].filter(Boolean).join(" · ")}>
         <Link className="btn" href="/personel">Personel listesi</Link>
       </PageHead>
-      <SubTabs items={hrTabs(u)} active="/personel" />
+      <SubTabs items={await hrTabs()} active="/personel" />
       <div className="grid g3" style={{ marginBottom: 14 }}>
         {money ? <Stat color="red" label="Ödenecek (hak − ödeme)" value={tl(bal.owed)} /> : null}
         {money ? <Stat color="orange" label="Açık avans" value={tl(bal.advance)} /> : null}

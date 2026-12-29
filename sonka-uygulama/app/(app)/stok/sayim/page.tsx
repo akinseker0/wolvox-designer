@@ -3,7 +3,8 @@ import { requirePerm, can } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { d, isoDate } from "@/lib/format";
 import { stockRefs, WarehouseOptions } from "@/lib/stockView";
-import { PageHead, Card, Table, Empty, SubTabs, stockTabs } from "@/components/ui";
+import { PageHead, Card, Table, Empty, SubTabs } from "@/components/ui";
+import { sideTabs } from "@/lib/menu-tabs";
 import { Submit } from "@/components/client";
 import { createCount } from "@/app/actions/stock";
 import { KeepForm } from "@/components/keep-form";
@@ -19,7 +20,7 @@ export default async function Sayim() {
   return (
     <>
       <PageHead title="Stok sayımı" sub="Sayım fişi açın, sayılan miktarları yazın (Excel'den de doldurabilirsiniz), sonra uygulayın. Fark sayım düzeltmesi hareketi olur, fark raporu fişte kalır." />
-      <SubTabs items={stockTabs(can(u, "stock.manage"))} active="/stok/sayim" />
+      <SubTabs items={await sideTabs("stock", "/stok")} active="/stok/sayim" />
       <Card title="Yeni sayım fişi">
         <KeepForm action={createCount} className="inline">
           <label className="f">Depo<select name="warehouseId" required><WarehouseOptions refs={refs} /></select></label>

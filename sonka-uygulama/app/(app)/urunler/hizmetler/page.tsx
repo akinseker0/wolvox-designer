@@ -3,7 +3,8 @@ import type { Service } from "@prisma/client";
 import { requirePerm, can } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { n, tl } from "@/lib/format";
-import { PageHead, Card, Table, Empty, SubTabs, CATALOG_TABS } from "@/components/ui";
+import { PageHead, Card, Table, Empty, SubTabs } from "@/components/ui";
+import { sideTabs } from "@/lib/menu-tabs";
 import { Submit } from "@/components/client";
 import { deleteService, saveService } from "@/app/actions/catalog";
 import { NumInput } from "@/components/num-input";
@@ -35,7 +36,7 @@ export default async function Hizmetler({ searchParams }: { searchParams: Promis
   return (
     <>
       <PageHead title="Hizmetler" sub="Montaj, bakım, arıza gibi servis kalemlerini yönetin. Periyodik bakım ayı doluysa servis tamamlanınca bakım hatırlatması açılır." />
-      <SubTabs items={CATALOG_TABS} active="/urunler/hizmetler" />
+      <SubTabs items={await sideTabs("stock", "/urunler")} active="/urunler/hizmetler" />
       <Card title={edit ? `Düzenle · ${edit.name}` : "Yeni hizmet"}><ServiceForm key={edit?.id ?? "new"} s={edit} /></Card>
       <Card>
         {rows.length === 0 ? <Empty>Hizmet yok.</Empty> : (

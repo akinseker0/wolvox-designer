@@ -52,7 +52,7 @@ export default async function Hakedisler({ searchParams }: { searchParams: Promi
         {all && can(u, "earnings.pay") ? <Link className="btn" href="/finans/hakedisler/yukle">Excel&apos;den yükle</Link> : null}
         {all && can(u, "finance.export") ? <a className="btn" href={`/finans/hakedisler/disa-aktar?month=${month}${status ? `&status=${status}` : ""}${userId ? `&personel=${userId}` : ""}`}>Excel&apos;e aktar</a> : null}
       </PageHead>
-      {can(u, "hr.view", "hr.manage", "hr.salary") ? <SubTabs items={hrTabs(u)} active="/finans/hakedisler" /> : null}
+      {can(u, "hr.view", "hr.manage", "hr.salary") ? <SubTabs items={await hrTabs()} active="/finans/hakedisler" /> : null}
       <div className="inline" style={{ marginBottom: 12, flexWrap: "wrap" }}>
         <Link className="btn sm" href={qs({ month: b.prev })}>‹</Link><b>{monthLabel(month)}</b><Link className="btn sm" href={qs({ month: b.next })}>›</Link>
         <span className="pills">

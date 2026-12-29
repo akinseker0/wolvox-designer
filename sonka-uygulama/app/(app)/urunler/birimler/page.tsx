@@ -1,6 +1,7 @@
 import { requirePerm, can } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { PageHead, Card, Table, SubTabs, CATALOG_TABS } from "@/components/ui";
+import { PageHead, Card, Table, SubTabs } from "@/components/ui";
+import { sideTabs } from "@/lib/menu-tabs";
 import { Submit } from "@/components/client";
 import { deleteUnit, saveUnit } from "@/app/actions/catalog";
 import { KeepForm } from "@/components/keep-form";
@@ -13,7 +14,7 @@ export default async function Birimler() {
   return (
     <>
       <PageHead title="Birimler" sub="Ürünlerin ölçü birimi ve miktarın kaç ondalıkla yazılacağı. Ondalık seçilirse servis, satış ve stokta kesirli miktar yazılabilir." />
-      <SubTabs items={CATALOG_TABS} active="/urunler/birimler" />
+      <SubTabs items={await sideTabs("stock", "/urunler")} active="/urunler/birimler" />
       <Card title="Yeni birim">
         <KeepForm action={saveUnit} className="inline">
           <label className="f">Birim adı<input name="name" required placeholder="Ör. Kg, Metre, Rulo" /></label>

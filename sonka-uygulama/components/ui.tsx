@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { Children, Fragment, cloneElement, isValidElement, type ReactNode } from "react";
-import { FEATURES, routeOff } from "@/lib/features";
 
 export function PageHead({ title, sub, children }: { title: ReactNode; sub?: ReactNode; children?: ReactNode }) {
   return (
@@ -111,6 +110,7 @@ export function activeTab(items: [string, string][], active: string): string | n
 
 /** Modül alt sekmeleri (ör. Ürünler: Kategoriler, Markalar...). groups verilirse iki kademe: üstte grup, altında o grubun sekmeleri. */
 export function SubTabs({ items, active, groups }: { items: [string, string][]; active: string; groups?: { label: string; hrefs: string[] }[] }) {
+  if (!items.length) return null;
   const on = activeTab(items, active);
   if (!groups) return <div className="tabs">{items.map(([href, label]) => <Link key={href} href={href} className={href === on ? "on" : ""}>{label}</Link>)}</div>;
   // [MÜŞTERİ 2026-12-25] yalnız bu sayfanın grubundaki sekmeler; grup satırı yok (gruplar sol menüde)
@@ -119,7 +119,3 @@ export function SubTabs({ items, active, groups }: { items: [string, string][]; 
   if (!own.length) return null;
   return <div className="tabs">{own.map(([href, label]) => <Link key={href} href={href} className={href === on ? "on" : ""}>{label}</Link>)}</div>;
 }
-export const CATALOG_TABS: [string, string][] = [["/urunler", "Ürün listesi"], ["/urunler/kategoriler", "Kategoriler"], ["/urunler/markalar", "Markalar"], ["/urunler/birimler", "Birimler"], ["/urunler/hizmetler", "Hizmetler"], ["/urunler/doviz-kuru", "Dolar kuru"]];
-export const STOCK_TABS: [string, string][] = [["/stok", "Stok durumu"], ["/stok/depolar", "Depolar"], ["/stok/toplu", "Toplu giriş / Excel"], ["/stok/hareketler", "Stok hareketleri"], ["/stok/depo-hareketleri", "Depo hareketleri"], ["/stok/sayim", "Sayım"], ["/stok/rezervasyon", "Ayrılan stok"], ["/stok/seri", "Seri / lot"], ["/stok/raporlar", "Raporlar"], ["/stok/maliyet", "Maliyet"], ["/stok/uretim", "Üretim"], ["/stok/partner", "Partner stoğu"], ["/stok/eksi", FEATURES.partner ? "Eksi stok / ödünç" : "Eksi stok"]].filter(([h]) => !routeOff(h)) as [string, string][];
-/** Stok sekmeleri: yalnız stock.manage olmayanlarda yönetim sayfaları gizlenir. */
-export const stockTabs = (manage: boolean): [string, string][] => STOCK_TABS.filter(([h]) => !routeOff(h)).filter(([h]) => manage || !["/stok/depolar", "/stok/toplu", "/stok/eksi", "/stok/maliyet", "/stok/uretim", "/stok/sayim"].includes(h));

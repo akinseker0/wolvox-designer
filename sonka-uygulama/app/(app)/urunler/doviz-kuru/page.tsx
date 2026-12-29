@@ -2,7 +2,8 @@ import Link from "next/link";
 import { requirePerm, can } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { dt, n, tl } from "@/lib/format";
-import { PageHead, Card, Table, Empty, SubTabs, CATALOG_TABS } from "@/components/ui";
+import { PageHead, Card, Table, Empty, SubTabs } from "@/components/ui";
+import { sideTabs } from "@/lib/menu-tabs";
 import { Submit } from "@/components/client";
 import { fetchTcmbRate, saveManualRate, saveManualOtherRate } from "@/app/actions/catalog";
 import { CURRENCIES } from "@/lib/fx";
@@ -32,7 +33,7 @@ export default async function DovizKuru() {
       <PageHead title="Dolar kuru" sub="Dolarla alınan ürünlerin TL alış fiyatı her yeni kurda kendiliğinden güncellenir.">
         {can(u, "fx.manual") ? <KeepForm action={fetchTcmbRate}><Submit>TCMB&apos;den şimdi güncelle</Submit></KeepForm> : null}
       </PageHead>
-      <SubTabs items={CATALOG_TABS} active="/urunler/doviz-kuru" />
+      <SubTabs items={await sideTabs("stock", "/urunler")} active="/urunler/doviz-kuru" />
       <div className="grid g2">
         <Card title="Güncel kur (1 USD)">
           {cur ? (

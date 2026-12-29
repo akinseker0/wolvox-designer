@@ -4,7 +4,8 @@ import { db } from "@/lib/db";
 import { n, qty } from "@/lib/format";
 import { WH_TYPE } from "@/lib/stockView";
 import { WH_PURPOSE } from "@/lib/stockExtra";
-import { PageHead, Card, Table, SubTabs, STOCK_TABS } from "@/components/ui";
+import { PageHead, Card, Table, SubTabs } from "@/components/ui";
+import { sideTabs } from "@/lib/menu-tabs";
 import { Submit } from "@/components/client";
 import { deleteWarehouse, saveWarehouse } from "@/app/actions/stock";
 import { FEATURES } from "@/lib/features";
@@ -20,7 +21,7 @@ export default async function Depolar() {
   return (
     <>
       <PageHead title="Depolar" sub={"Depolar burada açılır ve adlandırılır; kişiye ait depo yoktur. Amaç (hammadde, mamul, yedek parça, hurda) seçilirse o türdeki ürünün işlemlerinde bu depo seçili gelir. Serviste kullanılan malzeme personelin şubesinin deposundan, yoksa merkez depodan düşer. Proje depoları proje açılınca oluşur." + (FEATURES.partner ? " Partner depoları partner açılınca otomatik oluşur." : "")} />
-      <SubTabs items={STOCK_TABS} active="/stok/depolar" />
+      <SubTabs items={await sideTabs("stock", "/stok")} active="/stok/depolar" />
       <Card>
         <KeepForm action={saveWarehouse} className="inline" style={{ marginBottom: 10 }}>
           <input name="name" required placeholder="Yeni depo adı (Örn. Avrupa Yakası Depo)" style={{ minWidth: 280 }} />
