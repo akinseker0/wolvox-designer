@@ -1,24 +1,26 @@
 // EDM Bilişim "EFaturaEDM" SOAP 1.1 sağlayıcısı. SOAP paketi eklememek için zarflar elle yazılır.
 // Akış: Login → SESSION_ID (her istekte REQUEST_HEADER içinde), CheckUser (mükellef + PK etiketi), SendInvoice (UBL base64,
 // e-Arşivde EARCHIVE=true), GetInvoiceStatus, GetInvoice (PDF/XML), SendInvoiceResponseWithServerSign (KABUL/RED), CheckCounter.
-// Kaynak: docs.edmbilisim.com.tr örnek zarfları. DOĞRULANMADI: SOAPAction değerleri (ayardan değiştirilebilir),
-// istek içindeki bazı öğelerin sırası. Canlıya çıkmadan EDM test hesabıyla denenmeli.
+// Kaynak: docs.edmbilisim.com.tr örnek zarfları ve [2026-12-29] EDM test servisinin WSDL'i (e-Fatura ve e-İrsaliye):
+// SOAPAction öneksiz, işlem adı + "Request" (LoginRequest, CheckCounterRequest, SendInvoiceRequest, SendDespatchRequest…).
+// Eski "http://tempuri.org/EFaturaEDMPort/Login" biçimini EDM "ContractFilter mismatch" diye reddetti.
+// WSDL ile karşılaştırıldı: REQUEST_HEADER, LoginRequest, SendInvoiceRequest (REQUEST_HEADER, SENDER, RECEIVER, INVOICE; SENDER
+// isteğe bağlı) ve INVOICE/HEADER öğe sıraları; alt öğeler adsız alanda (xmlns=""). DOĞRULANMADI: GetInvoiceRequest, CheckUserRequest,
+// GetInvoiceStatusRequest ve SendInvoiceResponseWithServerSignRequest'in iç öğeleri (WSDL kopyasında kesik kaldı).
 import { randomUUID } from "node:crypto";
 import { EInvoiceError, safeMsg, type DespatchProvider, type EInvoiceProvider, type EinvKind, type Http, type IncomingDoc, type OutInvoice } from "./types";
 import { buildDespatchUbl, type OutDespatch } from "./despatch";
 import { buildUbl, trDateTime } from "./ubl";
 import { blocks, esc, text } from "./xml";
 
-export type EdmConfig = { url: string; username: string; password: string; soapActionPrefix: string; senderAlias: string; companyVkn: string };
+export type EdmConfig = { url: string; username: string; password: string; senderAlias: string; companyVkn: string };
 
 export const EDM_TEST = "https://test.edmbilisim.com.tr/EFaturaEDM21ea/EFaturaEDM.svc";
 export const EDM_LIVE = "https://portal2.edmbilisim.com.tr/EFaturaEDM/EFaturaEDM.svc";
-export const EDM_SOAP_ACTION = "http://tempuri.org/EFaturaEDMPort/"; // doğrulanmadı: WCF varsayılan biçimi
 // e-İrsaliye ayrı servis (Wolvox'un kendi EDM bağlantısındaki adresler: .../EFaturaEDM/EIrsaliyeEDM.svc, port adı EIrsaliyeEDMPort).
-// DOĞRULANMADI: test ortamı adresi ve SOAPAction değerleri; ayardan değiştirilebilir.
+// Test adresi ve SOAPAction biçimi (SendDespatchRequest…) EDM'nin test servisindeki WSDL'den, 2026-12-29.
 export const EDM_DESPATCH_LIVE = "https://portal2.edmbilisim.com.tr/EFaturaEDM/EIrsaliyeEDM.svc";
 export const EDM_DESPATCH_TEST = "https://test.edmbilisim.com.tr/EFaturaEDM21ea/EIrsaliyeEDM.svc";
-export const EDM_DESPATCH_SOAP_ACTION = "http://tempuri.org/EIrsaliyeEDMPort/";
 
 // Oturum yaklaşık 20 dk geçerli; 15 dk saklanır. Anahtar adres + kullanıcı adı (şifre tutulmaz).
 const sessions = new Map<string, { id: string; until: number }>();
@@ -40,12 +42,17 @@ export class EdmProvider implements EInvoiceProvider, DespatchProvider {
     return `<?xml version="1.0" encoding="utf-8"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema"><${op}Request xmlns="http://tempuri.org/">${inner}</${op}Request></s:Body></s:Envelope>`;
   }
 
+  /** SOAPAction başlığı: EDM'nin WSDL'indeki gibi öneksiz "İşlemRequest" (e-Fatura ve e-İrsaliye servisinde aynı). */
+  private action(op: string) {
+    return `${op}Request`;
+  }
+
   /** Tek SOAP çağrısı; hata (Fault) yanıtını okunur mesaja çevirir. */
   private async raw(op: string, inner: string, timeoutMs = 30_000): Promise<string> {
     if (!this.cfg.url) throw new EInvoiceError("EDM servis adresi girilmemiş");
     const res = await this.http(this.cfg.url, {
       method: "POST",
-      headers: { "Content-Type": "text/xml; charset=utf-8", SOAPAction: `"${(this.cfg.soapActionPrefix || EDM_SOAP_ACTION)}${op}"` },
+      headers: { "Content-Type": "text/xml; charset=utf-8", SOAPAction: `"${this.action(op)}"` },
       body: this.envelope(op, inner),
       timeoutMs,
     });
@@ -163,10 +170,11 @@ export class EdmProvider implements EInvoiceProvider, DespatchProvider {
       };
     }).filter((x) => x.uuid);
   }
-  // ───────── e-İrsaliye (EIrsaliyeEDM servisi; bu sınıf o servisin adresi ve SOAPAction önekiyle kurulur) ─────────
+  // ───────── e-İrsaliye (EIrsaliyeEDM servisi; bu sınıf o servisin adresiyle kurulur) ─────────
   // İstek biçimi e-Fatura servisindekinin karşılığı (Wolvox'taki EIrsaliyeServis_EDM tipleri: DESPATCH, HEADER, CONTENT,
-  // DESPATCH_SEARCH_KEY, DESPATCH_STATUS; işlemler SendDespatch, GetDespatchStatus, GetDespatch, CheckUser). DOĞRULANMADI: öğe sırası
-  // ve adları EDM'nin WSDL'iyle karşılaştırılmadı; canlıya çıkmadan EDM test hesabıyla denenmeli.
+  // DESPATCH_SEARCH_KEY, DESPATCH_STATUS; işlemler SendDespatch, GetDespatchStatus, GetDespatch, CheckUser). [2026-12-29] Öğe adları
+  // ve sıraları EDM'nin e-İrsaliye WSDL'iyle karşılaştırıldı (SendDespatchRequest: SENDER, RECEIVER, DESPATCH; GetDespatchRequest:
+  // DESPATCH_SEARCH_KEY, HEADER_ONLY, DESPATCH_CONTENT_TYPE). DOĞRULANMADI: gerçek hesapla gönderim; canlıya çıkmadan test hesabıyla denenmeli.
 
   async lookupDespatchUser(vkn: string) {
     const xml = await this.call("CheckUser", `<USER xmlns=""><IDENTIFIER>${esc(vkn)}</IDENTIFIER></USER>`);
