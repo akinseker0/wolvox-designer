@@ -40,6 +40,21 @@ export function searchPages(u: CurrentUser, q: string): PageHit[] {
   return allowedPages(u).filter((p) => fold(p.label).includes(t) || (KEYWORDS[p.href] ?? []).some((k) => fold(k).includes(t) || t.includes(fold(k))));
 }
 
+/** Türkçe harfsiz arama (2026-12-29 ekran incelemesi madde 4: "ayse" "Ayşe"yi bulmuyordu). Veritabanı düzeni
+ *  utf8mb4_turkish_ci'de ş ≠ s, ğ ≠ g …; burada yalnız bu sorguda utf8mb4_general_ci ile karşılaştırılır: büyük / küçük harf ve
+ *  ı / i / İ, ş / s, ğ / g, ü / u, ö / o, ç / c aynı sayılır. Sözün kaç harf içerdiğinden bağımsız tek sorgu; tablo zaten
+ *  '%söz%' ile tarandığı için (dizin kullanılamaz) 10 bin müşteride de birkaç milisaniye. Ada göre sıralı ilk LIMIT kayıt döner;
+ *  ekranda ada göre ilk 12 gösterildiğinden bunlar her zaman içindedir. byName: adda eşleşti (servis araması yalnız buna bakar). */
+async function foldedCustomers(q: string, limit = 1000): Promise<{ id: string; byName: boolean }[]> {
+  const pat = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+  const rows = await db.$queryRaw<{ id: string; byName: number | bigint | boolean }[]>`
+    SELECT c.id, (c.name COLLATE utf8mb4_general_ci LIKE ${pat}) AS byName FROM \`Customer\` c
+    WHERE c.deletedAt IS NULL AND (c.name COLLATE utf8mb4_general_ci LIKE ${pat} OR EXISTS (SELECT 1 FROM \`CustomerAddress\` a WHERE a.customerId = c.id
+      AND (a.city COLLATE utf8mb4_general_ci LIKE ${pat} OR a.district COLLATE utf8mb4_general_ci LIKE ${pat})))
+    ORDER BY c.name LIMIT ${limit}`;
+  return rows.map((r) => ({ id: r.id, byName: Number(r.byName) === 1 }));
+}
+
 export async function searchAll(u: CurrentUser, raw: string, take = 12) {
   const q = raw.trim();
   if (q.length < 2) return { customers: [], workOrders: [], pages: [] };
@@ -47,24 +62,26 @@ export async function searchAll(u: CurrentUser, raw: string, take = 12) {
   const usePh = ph && ph.length >= 3;
   const asNum = /^\d+$/.test(q) && Number(q) < 2147483647 ? Number(q) : null;
   const ownOnly = !can(u, "workorders.viewAll");
+  const canCust = can(u, "customers.view"), canWo = can(u, "workorders.viewAll", "workorders.own");
+  const folded = canCust || canWo ? await foldedCustomers(q) : [];
   const custWhere: Prisma.CustomerWhereInput = {
     deletedAt: null,
     OR: [
-      { name: { contains: q } },
+      { id: { in: folded.map((x) => x.id) } }, // ad, il, ilçe (Türkçe harfsiz)
       ...(usePh ? [{ phone: { contains: ph } }, { phone2: { contains: ph } }] : []),
       ...(asNum ? [{ customerNo: asNum }] : []),
-      { addresses: { some: { OR: [{ district: { contains: q } }, { city: { contains: q } }] } } },
     ],
   };
   const [customers, workOrders] = await Promise.all([
-    can(u, "customers.view") ? db.customer.findMany({ where: custWhere, include: { addresses: { where: { isPrimary: true }, take: 1 } }, orderBy: { name: "asc" }, take }) : Promise.resolve([]),
-    can(u, "workorders.viewAll", "workorders.own")
+    canCust ? db.customer.findMany({ where: custWhere, include: { addresses: { where: { isPrimary: true }, take: 1 } }, orderBy: { name: "asc" }, take }) : Promise.resolve([]),
+    canWo
       ? db.workOrder.findMany({
           where: {
             ...(ownOnly ? { technicianId: u.id } : {}),
             OR: [
               ...(asNum ? [{ orderNo: asNum }] : []),
-              { customer: { name: { contains: q } } },
+              { customer: { name: { contains: q } } }, // silinmiş müşterinin servisi de bulunur
+              { customerId: { in: folded.filter((x) => x.byName).map((x) => x.id) } }, // müşteri adı (Türkçe harfsiz)
               ...(usePh ? [{ customer: { phone: { contains: ph } } }] : []),
             ],
           },

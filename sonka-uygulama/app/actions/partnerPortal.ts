@@ -1,5 +1,6 @@
 "use server";
 // Partner ekranı işlemleri (14-partnerler.md "Partner ekranı"). Her işlem yalnız kullanıcının bağlı olduğu partner firmanın kayıtlarında çalışır.
+import { phoneError } from "@/lib/phoneCheck";
 import { withFloor } from "@/lib/numbering";
 import { redirect } from "next/navigation";
 import type { PaymentMethod } from "@prisma/client";
@@ -32,6 +33,8 @@ export async function partnerCreateCustomer(fd: FormData) {
   const name = str(fd, "name");
   const phone = normPhone(optStr(fd, "phone"));
   if (!name) return failKeep("Ad soyad / unvan zorunlu", fd);
+  const phErr = phoneError(str(fd, "phone"));
+  if (phErr) return failKeep(phErr, fd);
   const addr = readAddress(fd);
   if (!addr.city || !addr.district) return failKeep("İl ve ilçe zorunlu", fd);
   if (phone) {

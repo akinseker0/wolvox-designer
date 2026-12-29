@@ -61,7 +61,7 @@ export default async function Irsaliyeler({ searchParams }: { searchParams: Prom
                   const st = stock.get(k);
                   return (
                     <tr key={k}>
-                      <td>{k.startsWith("ad:") ? r.name : <Link href={`/urunler/${k}`}>{r.name}</Link>}</td>
+                      <td>{k.startsWith("ad:") ? r.name : <Link href={`/urunler?id=${k}`}>{r.name}</Link>}</td>
                       <td className="r">{qty(r.qty)} {r.unit ?? ""}</td>
                       <td className="r">{r.orders}</td>
                       <td className="r">{st == null ? "—" : qty(st)}</td>

@@ -54,11 +54,15 @@ export function maintWhere(f: MaintFilter): Prisma.MaintenanceReminderWhereInput
 
 export const maintInclude = {
   address: true,
-  customer: { include: { addresses: { where: { isPrimary: true }, take: 1 }, workOrders: { where: { status: { in: ["DONE", "COMPLETED"] } }, orderBy: { doneAt: "desc" }, take: 1, include: { service: true } } } },
+  customer: { include: { addresses: { where: { isPrimary: true }, take: 1 }, group: { select: { name: true } }, midGroup: { select: { name: true } }, subGroup: { select: { name: true } }, workOrders: { where: { status: { in: ["DONE", "COMPLETED"] } }, orderBy: { doneAt: "desc" }, take: 1, include: { service: true } } } },
   callNotes: { orderBy: { createdAt: "desc" }, take: 1 },
   device: { select: { id: true, label: true } },
   contract: { select: { id: true, contractNo: true } },
 } satisfies Prisma.MaintenanceReminderInclude;
+
+/** Müşteri grubu (grup › ara grup › alt grup), listede ve Excel'de aynı yazım */
+export const maintGroup = (c: { group: { name: string } | null; midGroup: { name: string } | null; subGroup: { name: string } | null }) =>
+  [c.group?.name, c.midGroup?.name, c.subGroup?.name].filter(Boolean).join(" › ");
 
 /**
  * maintWhere + kesin süzgeçler: "Görüşme notu" bu hatırlatmanın SON notunun sonucuna,
