@@ -7,6 +7,7 @@ import { zipOne, unzipFirst, isZip } from "../lib/einvoice/zip";
 import { BirFaturaProvider } from "../lib/einvoice/birfatura";
 import { EdmProvider } from "../lib/einvoice/edm";
 import { uniqueTestNo, isDuplicateNo } from "../lib/einvoice/testNo";
+import { einvStatusTr } from "../lib/einvoice/statusText";
 import { EInvoiceError, type Http } from "../lib/einvoice/types";
 import { blocks, text } from "../lib/einvoice/xml";
 import { parseIncomingUbl } from "../lib/einvoice/parseIncoming";
@@ -190,7 +191,7 @@ async function main() {
   });
   await t("EDM: e-Fatura gönderimi UBL'i base64 içinde yollar", async () => {
     const r = await edm.send(out);
-    assert.deepEqual(r, { uuid: base.uuid, invoiceNo: "EFT2026000000001", status: "PACKAGE - PROCESSING" });
+    assert.deepEqual(r, { uuid: base.uuid, invoiceNo: "EFT2026000000001", status: "Paketleme: işleniyor" });
     const b = edmCalls.at(-1)!.body;
     assert.match(b, /<RECEIVER xmlns="" vkn="9876543210" alias="urn:mail:defaultpk@alici.test"\/>/);
     assert.match(b, /<EARCHIVE>false<\/EARCHIVE>/); assert.match(b, /<TO>urn:mail:defaultpk@alici.test<\/TO>/);
@@ -240,6 +241,22 @@ async function main() {
     const b = await uniqueTestNo("ARS", 2026, async (x) => seen.has(x), Date.UTC(2026, 0, 1));
     assert.notEqual(a, b); assert.match(await uniqueTestNo("EFT", 2026, async () => false, Date.UTC(2026, 11, 31, 20)), /^EFT20268\d{8}$/);
     assert.ok(isDuplicateNo("UUID=x ID=ARS2026000000001 için Daha önce gönderdiğiniz bir faturayı tekrar göndermeye çalıştınız"));
+  });
+  await t("EDM: durum sorgusunda \"Fatura bulunamadı\" yok sayılır, ağ hatası fırlatılır; durum Türkçe", async () => {
+    let mode = "yok";
+    const h: Http = async (_u, init) => {
+      const a = String(init.headers?.SOAPAction ?? "").replace(/"/g, "");
+      const r = (x: string, status = 200) => ({ status, text: x, bytes: Buffer.from(x) });
+      if (a === "LoginRequest") return r(env(`<LoginResponse xmlns="http://tempuri.org/"><SESSION_ID xmlns="">d1</SESSION_ID></LoginResponse>`));
+      if (mode === "yok") return r(env(`<s:Fault><faultcode>s:Client</faultcode><faultstring xml:lang="tr-TR">Fatura bulunamadı</faultstring></s:Fault>`), 500);
+      if (mode === "ag") throw new EInvoiceError("Entegratöre bağlanılamadı", true);
+      return r(env(`<GetInvoiceStatusResponse xmlns="http://tempuri.org/"><INVOICE_STATUS xmlns="" TRXID="0" UUID="u1" ID="ARS2026500000001"><STATUS>PACKAGE - PROCESSING</STATUS></INVOICE_STATUS></GetInvoiceStatusResponse>`));
+    };
+    const e3 = new EdmProvider({ ...edmCfg, username: "durum" }, h);
+    assert.equal((await e3.status("u1")).state, "UNKNOWN");
+    mode = "ag"; await assert.rejects(() => e3.status("u1"));
+    mode = "var"; assert.deepEqual(await e3.status("u1"), { state: "WAIT", text: "Paketleme: işleniyor", invoiceNo: "ARS2026500000001" });
+    assert.equal(einvStatusTr("SEND - SUCCEED"), "Gönderim: başarılı"); assert.equal(einvStatusTr("Başarıyla gönderildi"), "Başarıyla gönderildi");
   });
   await t("XML yardımcıları: önekli ve öneksiz öğeler", () => {
     assert.equal(text(`<a:X y="1">v&amp;w</a:X>`, "X"), "v&w");

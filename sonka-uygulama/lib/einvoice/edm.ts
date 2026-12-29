@@ -12,6 +12,7 @@ import { EInvoiceError, safeMsg, type DespatchProvider, type EInvoiceProvider, t
 import { buildDespatchUbl, type OutDespatch } from "./despatch";
 import { buildUbl, trDateTime } from "./ubl";
 import { blocks, esc, text } from "./xml";
+import { einvStatusTr } from "./statusText";
 
 export type EdmConfig = { url: string; username: string; password: string; senderAlias: string; companyVkn: string };
 
@@ -125,15 +126,26 @@ export class EdmProvider implements EInvoiceProvider, DespatchProvider {
     const receiver = earsiv ? "" : `<RECEIVER xmlns="" vkn="${esc(inv.customer.vknTckn)}" alias="${esc(inv.receiverAlias!)}"/>`;
     const xml = await this.call("SendInvoice", `${receiver}<INVOICE xmlns="" TRXID="0" UUID="${esc(inv.uuid)}"${inv.id ? ` ID="${esc(inv.id)}"` : ""}>${head}<CONTENT>${content}</CONTENT></INVOICE>`, 60_000);
     const b = blocks(xml, "INVOICE")[0];
-    return { uuid: b?.attrs.UUID || inv.uuid, invoiceNo: b?.attrs.ID || inv.id, status: b ? text(b.inner, "STATUS") : null };
+    return { uuid: b?.attrs.UUID || inv.uuid, invoiceNo: b?.attrs.ID || inv.id, status: b ? einvStatusTr(text(b.inner, "STATUS")) : null };
+  }
+
+  /** [2026-12-29] EDM olmayan belge için durum sorgusunda hata ("Fatura bulunamadı") döner: bu "yok" demektir.
+   *  Ağ, oturum ya da başka hata fırlatılır (yok sayılmaz; yoksa aynı fatura iki kez gidebilir). */
+  private async statusCall(op: string, body: string): Promise<string | null> {
+    try { return await this.call(op, body); } catch (e) {
+      const s = e as EInvoiceError & { session?: boolean };
+      if (s instanceof EInvoiceError && !s.session && /bulunamad|bulunmamaktad|kayıt yok|not found|no record/i.test(s.message)) return null;
+      throw e;
+    }
   }
 
   async status(uuid: string) {
-    const xml = await this.call("GetInvoiceStatus", `<INVOICE xmlns="" TRXID="0" UUID="${esc(uuid)}"/>`);
+    const xml = await this.statusCall("GetInvoiceStatus", `<INVOICE xmlns="" TRXID="0" UUID="${esc(uuid)}"/>`);
+    if (xml == null) return { state: "UNKNOWN" as const, text: "EDM bu ETTN'yi bulamadı" };
     const b = blocks(xml, "INVOICE_STATUS")[0];
     if (!b) return { state: "UNKNOWN" as const, text: "EDM bu ETTN'yi bulamadı" };
     const st = (text(b.inner, "STATUS") ?? "").replace(/\s+/g, "").toUpperCase();
-    const desc = safeMsg([text(b.inner, "STATUS_DESCRIPTION"), text(b.inner, "RESPONSE_DESCRIPTION")].filter(Boolean).join(" · ")) || st;
+    const desc = einvStatusTr(safeMsg([text(b.inner, "STATUS_DESCRIPTION"), text(b.inner, "RESPONSE_DESCRIPTION")].filter(Boolean).join(" · ")) || text(b.inner, "STATUS") || st);
     const state = /REJECTED|FAIL|CANCELLED/.test(st) ? "FAIL" : /SUCCEED/.test(st) ? "OK" : "WAIT";
     return { state: state as "OK" | "WAIT" | "FAIL", text: desc, invoiceNo: b.attrs.ID || null };
   }
@@ -190,15 +202,16 @@ export class EdmProvider implements EInvoiceProvider, DespatchProvider {
     const head = `<HEADER><SENDER>${esc(this.cfg.companyVkn)}</SENDER><RECEIVER>${esc(d.customer.vknTckn)}</RECEIVER><FROM>${esc(this.cfg.senderAlias)}</FROM><TO>${esc(d.receiverAlias)}</TO></HEADER>`;
     const xml = await this.call("SendDespatch", `<RECEIVER xmlns="" vkn="${esc(d.customer.vknTckn)}" alias="${esc(d.receiverAlias)}"/><DESPATCH xmlns="" TRXID="0" UUID="${esc(d.uuid)}"${d.id ? ` ID="${esc(d.id)}"` : ""}>${head}<CONTENT>${content}</CONTENT></DESPATCH>`, 60_000);
     const b = blocks(xml, "DESPATCH")[0];
-    return { uuid: b?.attrs.UUID || d.uuid, invoiceNo: b?.attrs.ID || d.id, status: b ? text(b.inner, "STATUS") : null };
+    return { uuid: b?.attrs.UUID || d.uuid, invoiceNo: b?.attrs.ID || d.id, status: b ? einvStatusTr(text(b.inner, "STATUS")) : null };
   }
 
   async despatchStatus(uuid: string) {
-    const xml = await this.call("GetDespatchStatus", `<DESPATCH xmlns="" TRXID="0" UUID="${esc(uuid)}"/>`);
+    const xml = await this.statusCall("GetDespatchStatus", `<DESPATCH xmlns="" TRXID="0" UUID="${esc(uuid)}"/>`);
+    if (xml == null) return { state: "UNKNOWN" as const, text: "EDM bu ETTN'yi bulamadı" };
     const b = blocks(xml, "DESPATCH_STATUS")[0];
     if (!b) return { state: "UNKNOWN" as const, text: "EDM bu ETTN'yi bulamadı" };
     const st = (text(b.inner, "STATUS") ?? "").replace(/\s+/g, "").toUpperCase();
-    const desc = safeMsg([text(b.inner, "STATUS_DESCRIPTION"), text(b.inner, "RESPONSE_DESCRIPTION")].filter(Boolean).join(" · ")) || st;
+    const desc = einvStatusTr(safeMsg([text(b.inner, "STATUS_DESCRIPTION"), text(b.inner, "RESPONSE_DESCRIPTION")].filter(Boolean).join(" · ")) || text(b.inner, "STATUS") || st);
     const state = /REJECT|FAIL|CANCEL|ERROR/.test(st) ? "FAIL" : /SUCCEED|ACCEPTED/.test(st) ? "OK" : "WAIT";
     return { state: state as "OK" | "WAIT" | "FAIL", text: desc, invoiceNo: b.attrs.ID || null };
   }

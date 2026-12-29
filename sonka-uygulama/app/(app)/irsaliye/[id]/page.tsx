@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { einvStatusTr } from "@/lib/einvoice/statusText";
 import { notFound } from "next/navigation";
 import { requirePerm, can } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -144,7 +145,7 @@ export default async function Irsaliye({ params }: { params: Promise<{ id: strin
                   {w.einvProvider ? <><span>Entegratör</span><b>{PROVIDER_LABEL[w.einvProvider] ?? w.einvProvider}{w.einvEnv === "TEST" && w.einvProvider !== "SIMULASYON" ? " (test ortamı)" : ""}</b></> : null}
                   {w.einvAlias ? <><span>Alıcı posta kutusu</span><b style={{ wordBreak: "break-all" }}>{w.einvAlias}</b></> : null}
                   {w.einvSentAt ? <><span>Düzenleme</span><b>{w.einvSentAt.toLocaleString("tr-TR", { timeZone: "Europe/Istanbul" })}</b></> : null}
-                  {w.einvGibStatus ? <><span>GİB / alıcı durumu</span><b>{w.einvGibStatus}</b></> : null}
+                  {w.einvGibStatus ? <><span>GİB / alıcı durumu</span><b>{einvStatusTr(w.einvGibStatus)}</b></> : null}
                   {w.einvError ? <><span>Hata</span><b className="err">{w.einvError}</b></> : null}
                 </div>
               ) : <p className="small muted">{dst.mode === "AKTIF" ? `Gönderince ${PROVIDER_LABEL[dst.provider]}${dst.env === "TEST" ? " test ortamına" : "'ya"} gider; alıcı e-İrsaliye kullanıcısı değilse belge GİB'e gider, malla birlikte kâğıt çıktısı verilir.` : "Kesim deneme modunda: Sonka'da deneme kaydı oluşur, entegratöre gitmez (resmi değil)."}</p>}
