@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { einvStatusTr } from "@/lib/einvoice/statusText";
 import { invoicePays } from "@/lib/invoicePay";
 import { unsoldReturnCodes } from "@/lib/stockExtra";
 import { asSaleInfo, internetRows } from "@/lib/saleInfo";
@@ -202,7 +203,7 @@ export default async function FaturaDetay({ params }: { params: Promise<{ id: st
               <div className="small">
                 <div>Entegratör: <b>{PROVIDER_LABEL[inv.einvProvider!]}</b>{inv.environment === "TEST" ? " · test ortamı (resmi değil)" : ""}</div>
                 <div>Gönderim: <span className={`badge ${inv.einvStatus === "GONDERILDI" ? "b-COMPLETED" : inv.einvStatus === "HATA" ? "b-POSTPONED" : "b-CENTER"}`}>{EINV_STATUS[inv.einvStatus ?? "BEKLIYOR"]}</span>{inv.einvSentAt ? ` · ${inv.einvSentAt.toLocaleString("tr-TR", { timeZone: "Europe/Istanbul" })}` : ""}</div>
-                {inv.einvGibStatus ? <div>Entegratördeki durum: <b>{inv.einvGibStatus}</b></div> : null}
+                {inv.einvGibStatus ? <div>Entegratördeki durum: <b>{einvStatusTr(inv.einvGibStatus)}</b></div> : null}
                 {inv.kind === "EFATURA" && inv.scenario ? <div>Senaryo: <b>{inv.scenario === "TICARI" ? "Ticari" : "Temel"}</b></div> : null}
                 {inv.einvStatus === "HATA" && inv.errorMessage ? <div className="flash err" style={{ marginTop: 6 }}>{inv.errorMessage}</div> : null}
               </div>

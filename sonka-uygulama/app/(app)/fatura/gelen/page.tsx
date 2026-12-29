@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { einvStatusTr } from "@/lib/einvoice/statusText";
 import { requirePerm, can } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { PageHead, Card, Table, Empty, Stub, SubTabs } from "@/components/ui";
@@ -64,7 +65,7 @@ export default async function Gelen({ searchParams }: { searchParams: Promise<Re
                   <td>{r.buyerName}{r.buyerTaxNo ? <div className="small muted">{r.buyerTaxNo}</div> : null}</td>
                   <td>{fmtDate(r.issuedAt ?? r.createdAt)}</td>
                   <td>{r.scenario === "TICARI" ? "Ticari" : r.scenario === "TEMEL" ? "Temel" : "—"} · {r.type === "IADE" ? "İade" : "Satış"}</td>
-                  <td className="small">{r.einvGibStatus ?? "—"}</td>
+                  <td className="small">{r.einvGibStatus ? einvStatusTr(r.einvGibStatus) : "—"}</td>
                   <td className="r">{money(totalsOf(r.totals).payable, r.currency)}</td>
                   <td>{r.einvProvider && r.uuid ? <><a className="btn sm" href={`/fatura-pdf/${r.id}/entegrator?tur=pdf`}>PDF</a> <a className="btn sm" href={`/fatura-pdf/${r.id}/entegrator?tur=xml`}>XML</a></> : "—"}</td>
                   <td>
