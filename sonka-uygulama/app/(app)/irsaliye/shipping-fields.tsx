@@ -32,7 +32,7 @@ export function ShippingFields({ vehicles, w, addresses = [], supplierDoc }: { v
       <F label="Kargo takip no"><input name="cargoTrackNo" defaultValue={w?.cargoTrackNo ?? ""} maxLength={80} /></F>
       {supplierDoc ? <F label="Tedarikçinin irsaliye no"><input name="supplierDocNo" defaultValue={w?.supplierDocNo ?? ""} maxLength={60} /></F> : null}
       <F label="Sevk adresi" wide>
-        <input name="shipAddress" list="wb-addr" defaultValue={w?.shipAddress ?? addresses[0] ?? ""} maxLength={500} />
+        <input name="shipAddress" list="wb-addr" defaultValue={w?.shipAddress ?? addresses[0] ?? ""} maxLength={500} placeholder="Mahalle, sokak, no, 34330 İlçe / İl (e-İrsaliyede posta kodu gerekir)" />
         {addresses.length ? <datalist id="wb-addr">{addresses.map((a) => <option key={a} value={a} />)}</datalist> : null}
       </F>
       <F label="Not" wide><textarea name="note" rows={2} defaultValue={w?.note ?? ""} maxLength={2000} /></F>

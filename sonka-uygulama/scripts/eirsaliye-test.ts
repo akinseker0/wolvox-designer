@@ -1,7 +1,8 @@
 // e-İrsaliye: UBL DespatchAdvice ve sağlayıcıların sahte yanıtlarla testi. Gerçek BirFatura / EDM adresine istek gitmez.
 // Çalıştırma: npx tsx scripts/eirsaliye-test.ts
 import assert from "node:assert/strict";
-import { buildDespatchUbl, despatchProblems, tcknValid, GIB_DESPATCH_PK, type OutDespatch } from "../lib/einvoice/despatch";
+import { edmIstekHatalari } from "./edmKural";
+import { buildDespatchUbl, despatchProblems, postalIn, tcknValid, GIB_DESPATCH_PK, type OutDespatch } from "../lib/einvoice/despatch";
 import { BirFaturaProvider } from "../lib/einvoice/birfatura";
 import { EdmProvider } from "../lib/einvoice/edm";
 import { unzipFirst } from "../lib/einvoice/zip";
@@ -20,7 +21,7 @@ const doc: OutDespatch = {
   uuid: "11111111-2222-3333-4444-555555555555", id: "IRS2026000000001", issueDate: new Date("2026-12-21T07:00:00Z"), shipDate: new Date("2026-12-21T08:15:00Z"), typeCode: "SEVK",
   notes: ["Sonka irsaliye no: SIR00012", "Kırılacak <eşya>"], supplier,
   customer: { vknTckn: "9876543210", name: "Alıcı A.Ş. & Ortakları", taxOffice: "Beşiktaş", street: "Levent Mah.", district: "Beşiktaş", city: "İstanbul" },
-  deliveryAddress: { street: "Şantiye", district: "Tuzla", city: "İstanbul" },
+  deliveryAddress: { street: "Şantiye", district: "Tuzla", city: "İstanbul", postalZone: "34940" },
   receiverAlias: "urn:mail:irsaliyepk@alici.test", order: { id: "SP00004", date: new Date("2026-12-20T09:00:00Z") },
   driver: { name: "Ali Veli Yılmaz", tckn: "10000000146" }, plate: "34ABC123", trailerPlate: "34DRS01", carrier: null, trackingNo: null,
   lines: [{ name: "Arıtma cihazı", code: "ART-1", quantity: 2, unitCode: "C62", serials: "SN1, SN2" }, { name: "Filtre & conta", quantity: 1.5, unitCode: "KGM" }],
@@ -89,8 +90,13 @@ async function main() {
     assert.equal(p.length, 2);
     assert.match(p.join(" "), /vergi no/);
     assert.match(p.join(" "), /taşıma bilgisi/);
-    assert.deepEqual(despatchProblems({ ...doc, driver: null, plate: null, carrier: { taxNo: "1111111111", name: "Kargo" } }), []);
+    // GİB kuralı: kargoda da plaka gerekir; teslim adresinde posta kodu gerekir
+    assert.deepEqual(despatchProblems({ ...doc, driver: null, plate: "34KRG34", carrier: { taxNo: "1111111111", name: "Kargo" } }), []);
+    assert.match(despatchProblems({ ...doc, driver: null, plate: null, carrier: { taxNo: "1111111111", name: "Kargo" } }).join(" "), /plaka/);
     assert.equal(despatchProblems({ ...doc, plate: null }).length, 1); // sürücü var ama plaka yok
+    assert.match(despatchProblems({ ...doc, deliveryAddress: { ...doc.deliveryAddress!, postalZone: null } }).join(" "), /posta kodu/);
+    assert.equal(postalIn("Levent Mah. No 3, 34330 Beşiktaş / İstanbul"), "34330");
+    assert.equal(postalIn("No 123456, 99000"), null);
   });
 
   // ───────── BirFatura (sahte sunucu) ─────────
@@ -149,6 +155,8 @@ async function main() {
     edmCalls.push({ action, body: init.body ?? "", url });
     const op = action.replace(/Request$/, "");
     assert.match(action, /^[A-Za-z]+Request$/, "SOAPAction öneksiz İşlemRequest olmalı");
+    // sahte EDM servis tanımına uymayan isteği kabul etmez (kurallar/edm/istek-tipleri.json)
+    assert.deepEqual(edmIstekHatalari(init.body ?? "", "eirsaliye").hatalar, [], `EDM ${op} isteği servis tanımına uymuyor`);
     const r = (x: string) => ({ status: 200, bytes: Buffer.from(x), text: x });
     if (op === "Login") return r(env(`<LoginResponse><SESSION_ID>S1</SESSION_ID></LoginResponse>`));
     if (op === "CheckUser") return r(env(`<CheckUserResponse><USER><IDENTIFIER>9876543210</IDENTIFIER><ALIAS>urn:mail:defaultpk@alici.test</ALIAS><TITLE>Alıcı</TITLE><DOCUMENTTYPE>INVOICE</DOCUMENTTYPE><UNIT>PK</UNIT></USER><USER><IDENTIFIER>9876543210</IDENTIFIER><ALIAS>urn:mail:irsaliyepk@alici.test</ALIAS><TITLE>Alıcı</TITLE><DOCUMENTTYPE>DESPATCHADVICE</DOCUMENTTYPE><UNIT>PK</UNIT></USER></CheckUserResponse>`));

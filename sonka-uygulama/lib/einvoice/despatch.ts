@@ -25,7 +25,7 @@ export type OutDespatch = {
   supplier: Party;
   customer: Party;
   /** Teslim adresi (sevk adresi). Yoksa alıcının adresi. */
-  deliveryAddress?: { street?: string | null; district?: string | null; city?: string | null } | null;
+  deliveryAddress?: { street?: string | null; district?: string | null; city?: string | null; postalZone?: string | null } | null;
   receiverAlias: string;
   senderAlias?: string | null;
   order?: { id: string; date: Date } | null;
@@ -83,15 +83,30 @@ function carrierParty(c: { taxNo: string; name: string }) {
 }
 
 /** Gönderimden önce eksikleri söyler (kullanıcıya gösterilir). Boş liste: gönderilebilir. */
+/** GİB'in posta kodu kuralı: il kodu (01-81) + 3 hane. */
+export const POSTAL = /^((0[1-9])|([1-7][0-9])|(8[0-1]))[0-9]{3}$/;
+/** Serbest yazılmış adresteki posta kodu (yalnız tek başına duran 5 hane). */
+export function postalIn(...texts: (string | null | undefined)[]): string | null {
+  for (const t of texts) for (const m of String(t ?? "").matchAll(/(?<![\d])(\d{5})(?![\d])/g)) if (POSTAL.test(m[1])) return m[1];
+  return null;
+}
+function deliveryOf(d: OutDespatch) {
+  return d.deliveryAddress && (d.deliveryAddress.city || d.deliveryAddress.street) ? d.deliveryAddress : d.customer;
+}
+
 export function despatchProblems(d: OutDespatch): string[] {
   const p: string[] = [];
   if (!/^\d{10,11}$/.test(d.customer.vknTckn)) p.push("alıcının vergi no ya da TC kimlik no'su (müşteri kartı)");
   if (!d.customer.city && !d.deliveryAddress?.city) p.push("alıcının ya da sevk adresinin ili");
   if (!d.lines.length) p.push("en az bir satır");
   if (d.lines.some((l) => !(l.quantity > 0))) p.push("her satırda sıfırdan büyük miktar");
-  const hasDriver = !!(d.driver && d.driver.name.trim() && tcknValid(d.driver.tckn) && d.plate);
+  // [2026-12-29] GİB Schematron (UBL-TR, 27.07.2026): teslim adresinde geçerli posta kodu ve her durumda araç plakası zorunlu
+  const da = deliveryOf(d);
+  if (!POSTAL.test(da.postalZone ?? "")) p.push("teslim adresinin posta kodu (5 hane, örn. 34330): Sevk adresine yazın ya da müşterinin adres tarifine ekleyin");
+  if (!(d.plate ?? "").trim()) p.push("araç plakası (Sevk bilgisi; kargoyla gönderimde kargo aracının plakası)");
+  const hasDriver = !!(d.driver && d.driver.name.trim() && tcknValid(d.driver.tckn));
   const hasCarrier = !!(d.carrier && /^\d{10,11}$/.test(d.carrier.taxNo) && d.carrier.name.trim());
-  if (!hasDriver && !hasCarrier) p.push("taşıma bilgisi: sürücü adı, sürücü TC kimlik no ve araç plakası ya da taşıyıcı firmanın vergi no ve unvanı (Sevk bilgisi)");
+  if (!hasDriver && !hasCarrier) p.push("taşıma bilgisi: sürücü adı ve TC kimlik no ya da taşıyıcı firmanın vergi no ve unvanı (Sevk bilgisi)");
   return p;
 }
 
@@ -116,12 +131,13 @@ export function buildDespatchUbl(d: OutDespatch): string {
   out.push(`<cac:DespatchSupplierParty>${party(s)}<cac:DespatchContact><cbc:Name>${esc(s.name)}</cbc:Name></cac:DespatchContact></cac:DespatchSupplierParty>`);
   out.push(`<cac:DeliveryCustomerParty>${party(d.customer)}</cac:DeliveryCustomerParty>`);
   // Taşıma: sürücü + plaka (ShipmentStage), taşıyıcı firma (Delivery/CarrierParty), dorse (TransportHandlingUnit)
-  const stage = d.driver && d.plate
+  // plaka her durumda (GİB kuralı); sürücü varsa yanında
+  const stage = d.plate
     ? `<cac:ShipmentStage><cac:TransportMeans><cac:RoadTransport><cbc:LicensePlateID schemeID="PLAKA">${esc(d.plate)}</cbc:LicensePlateID></cac:RoadTransport></cac:TransportMeans>`
-      + `<cac:DriverPerson><cbc:FirstName>${esc(splitName(d.driver.name).first)}</cbc:FirstName><cbc:FamilyName>${esc(splitName(d.driver.name).family)}</cbc:FamilyName><cbc:Title>Şoför</cbc:Title><cbc:NationalityID>${esc(d.driver.tckn)}</cbc:NationalityID></cac:DriverPerson></cac:ShipmentStage>`
+      + (d.driver ? `<cac:DriverPerson><cbc:FirstName>${esc(splitName(d.driver.name).first)}</cbc:FirstName><cbc:FamilyName>${esc(splitName(d.driver.name).family)}</cbc:FamilyName><cbc:Title>Şoför</cbc:Title><cbc:NationalityID>${esc(d.driver.tckn)}</cbc:NationalityID></cac:DriverPerson>` : "") + `</cac:ShipmentStage>`
     : "";
-  const da = d.deliveryAddress && (d.deliveryAddress.city || d.deliveryAddress.street) ? d.deliveryAddress : d.customer;
-  const delivery = `<cac:Delivery>${opt("TrackingID", d.trackingNo)}<cac:DeliveryAddress>${address({ street: da.street, district: da.district, city: da.city })}</cac:DeliveryAddress>`
+  const da = deliveryOf(d);
+  const delivery = `<cac:Delivery>${opt("TrackingID", d.trackingNo)}<cac:DeliveryAddress>${address({ street: da.street, district: da.district, city: da.city, postalZone: da.postalZone })}</cac:DeliveryAddress>`
     + (d.carrier ? carrierParty(d.carrier) : "")
     + `<cac:Despatch><cbc:ActualDespatchDate>${ship.date}</cbc:ActualDespatchDate><cbc:ActualDespatchTime>${ship.time}</cbc:ActualDespatchTime></cac:Despatch></cac:Delivery>`;
   const trailer = d.trailerPlate ? `<cac:TransportHandlingUnit><cac:TransportEquipment><cbc:ID schemeID="DORSEPLAKA">${esc(d.trailerPlate)}</cbc:ID></cac:TransportEquipment></cac:TransportHandlingUnit>` : "";

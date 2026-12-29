@@ -22,7 +22,8 @@ import { xsltAccess, XSLT_PHONE_MSG } from "@/lib/einvoice/xsltAccess";
 import { redirect } from "next/navigation";
 import { rateOf } from "@/lib/fx";
 import { mailboxNeedsChoice } from "@/lib/einvoice/mailbox";
-import { einvState, einvProvider, companyParty, resolveKind, deliver, PROVIDER_LABEL, PROVIDER_TO } from "@/lib/einvoice/manager";
+import { gibCodeProblems } from "@/lib/einvoice/gibCodes";
+import { einvState, einvProvider, companyParty, outFor, resolveKind, deliver, PROVIDER_LABEL, PROVIDER_TO } from "@/lib/einvoice/manager";
 import { writeInvoiceLines } from "@/lib/invoice-lines";
 import { takeDocNo, thisYear } from "@/lib/doc-counter";
 import { uniqueTestNo } from "@/lib/einvoice/testNo";
@@ -359,6 +360,10 @@ async function issueOne(me: Me, id: string, pk?: string | null): Promise<{ msg: 
       if (inv.type === "IHRACAT") { kind = "EFATURA"; alias = GTB_ALIAS; }
       else { const k = await resolveKind(p, inv.buyerTaxNo, pk).catch((e) => { throw new UserError(e.message); }); kind = k.kind; alias = k.alias; cached = k.cached; }
       if (kind === "EFATURA" && st.edmSenderAliasMissing) throw new UserError("Alıcı e-Fatura mükellefi; EDM gönderici etiketi (GB) girilmemiş. Fatura kesilmedi (Ayarlar > Entegrasyonlar > e-Fatura / e-Arşiv > EDM: gönderici etiketi)");
+      // [2026-12-29] GİB kod listesine uymayan tevkifat / istisna kodu entegratöre gitmeden söylenir (fatura kesilmez)
+      const probe = await outFor({ ...inv, kind, uuid: inv.uuid ?? randomUUID(), receiverAlias: alias }, st).catch(() => null);
+      const gp = probe ? gibCodeProblems(probe) : [];
+      if (gp.length) throw new UserError(`Fatura kesilmedi, GİB kurallarına uymuyor: ${gp.join("; ")}. Satırı düzeltin ya da Ayarlar > Fatura tanımları'ndan kodu düzeltin.`);
       if (st.provider === "EDM" && st.env === "TEST") invoiceNo = await uniqueTestNo(kind === "EFATURA" ? "EFT" : "ARS", thisYear(), async (no) => !!(await db.invoice.findFirst({ where: { invoiceNo: no, direction: "GIDEN" }, select: { id: true } })));
     } else {
       const gib = inv.buyerTaxNo ? await db.gibTaxpayer.findUnique({ where: { vkn: inv.buyerTaxNo } }) : null;

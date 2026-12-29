@@ -101,6 +101,9 @@ function exportDelivery(l: OutLine, e: NonNullable<OutInvoice["export"]>) {
     + `<cac:Shipment><cbc:ID/><cac:GoodsItem>${opt("RequiredCustomsID", l.gtip)}</cac:GoodsItem><cac:ShipmentStage><cbc:TransportModeCode>${esc(e.transport)}</cbc:TransportModeCode></cac:ShipmentStage></cac:Shipment></cac:Delivery>`;
 }
 
+/** [2026-12-29] GİB ProfileIDType listesi: TEMEL/TICARI içeride kısa ad, UBL'de TEMELFATURA/TICARIFATURA (EDM Schematron reddetti). */
+export const PROFILE_ID: Record<string, string> = { TEMEL: "TEMELFATURA", TICARI: "TICARIFATURA" };
+
 export function buildUbl(inv: OutInvoice): string {
   const cur = inv.currency;
   const { date, time } = trDateTime(inv.issueDate);
@@ -111,7 +114,7 @@ export function buildUbl(inv: OutInvoice): string {
   out.push(`<Invoice ${NS}>`);
   out.push(`<ext:UBLExtensions><ext:UBLExtension><ext:ExtensionContent/></ext:UBLExtension></ext:UBLExtensions>`);
   out.push(`<cbc:UBLVersionID>2.1</cbc:UBLVersionID><cbc:CustomizationID>TR1.2</cbc:CustomizationID>`);
-  out.push(`<cbc:ProfileID>${inv.profile}</cbc:ProfileID><cbc:ID>${esc(id)}</cbc:ID><cbc:CopyIndicator>false</cbc:CopyIndicator>`);
+  out.push(`<cbc:ProfileID>${PROFILE_ID[inv.profile] ?? inv.profile}</cbc:ProfileID><cbc:ID>${esc(id)}</cbc:ID><cbc:CopyIndicator>false</cbc:CopyIndicator>`);
   out.push(`<cbc:UUID>${esc(inv.uuid)}</cbc:UUID><cbc:IssueDate>${date}</cbc:IssueDate><cbc:IssueTime>${time}</cbc:IssueTime>`);
   out.push(`<cbc:InvoiceTypeCode>${inv.typeCode}</cbc:InvoiceTypeCode>`);
   for (const n of inv.notes) if (n.trim()) out.push(`<cbc:Note>${esc(n.trim())}</cbc:Note>`);

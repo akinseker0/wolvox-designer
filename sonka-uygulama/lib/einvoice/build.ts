@@ -47,7 +47,7 @@ export const ANON_TCKN = "11111111111";
 /** İhracat faturasında alıcı Gümrük (GTB); asıl yabancı alıcı BuyerCustomerParty'de. Doğrulanmadı: GİB kılavuzuna göre yazıldı. */
 export const GTB_PARTY: Party = { vknTckn: "1460415308", name: "Gümrük ve Ticaret Bakanlığı Gümrükler Genel Müdürlüğü- Bilgi İşlem Dairesi Başkanlığı", taxOffice: "Ulus", district: "Ulus", city: "Ankara", country: "Türkiye" };
 
-const TYPE_CODE: Record<string, OutInvoice["typeCode"]> = { SATIS: "SATIS", IADE: "IADE", TEVKIFAT: "TEVKIFAT", ISTISNA: "ISTISNA", IHRAC_KAYITLI: "IHRACKAYITLI", IHRACAT: "ISTISNA" };
+export const TYPE_CODE: Record<string, OutInvoice["typeCode"]> = { SATIS: "SATIS", IADE: "IADE", TEVKIFAT: "TEVKIFAT", ISTISNA: "ISTISNA", IHRAC_KAYITLI: "IHRACKAYITLI", IHRACAT: "ISTISNA" };
 
 export function buildOut(p: BuildInput): OutInvoice {
   const zero = p.zeroVat ?? { code: "351", reason: "KDV - İstisna Olmayan Diğer" };
@@ -55,8 +55,10 @@ export function buildOut(p: BuildInput): OutInvoice {
   const lines: OutLine[] = p.lines.map((l, i) => {
     const r = c.rows[i];
     const gross0 = r2(l.quantity * l.unitPrice);
-    const exCode = l.vatRate === 0 ? l.exemptionCode || zero.code : null;
-    const exReason = l.vatRate === 0 ? (l.exemptionCode ? l.exemptionReason ?? null : zero.reason) : null;
+    // [2026-12-29] GİB Schematron: KDV tutarı 0 olan her KDV satırında istisna sebebi olmalı (oranı 0 olmasa da, örn. bedelsiz satır)
+    const noVat = l.vatRate === 0 || r.vat === 0;
+    const exCode = noVat ? l.exemptionCode || zero.code : null;
+    const exReason = noVat ? (l.exemptionCode ? l.exemptionReason ?? null : zero.reason) : null;
     return {
       name: l.name, code: l.code ?? null, barcode: l.barcode ?? null, quantity: l.quantity, unitCode: l.unitCode || "C62", unitName: l.unitName || "Adet",
       unitPrice: l.unitPrice, vatRate: l.vatRate, discountPct: gross0 > 0 ? r2(((gross0 - r.net) / gross0) * 100) : 0, discount: r2(gross0 - r.net), net: r.net, vat: r.vat, gross: r.gross,
