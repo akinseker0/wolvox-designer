@@ -9,6 +9,7 @@ import { WarrantyField } from "./warranty-field";
 import { taxDefs } from "@/lib/taxCodes";
 import { fracText } from "@/lib/invoiceCalc";
 import { PRODUCT_KIND, TRACK_MODE } from "@/lib/stockExtra";
+import { NumInput } from "@/components/num-input";
 
 /** Yeni ürün kartı ve sağ paneldeki "Stok bilgileri" formu */
 export async function ProductForm({ p, rate }: { p?: Product | null; rate: number | null }) {
@@ -37,23 +38,23 @@ export async function ProductForm({ p, rate }: { p?: Product | null; rate: numbe
         <label className="f">Alış fiyatı
           <span className="inline">
             <select name="purchaseCurrency" defaultValue={p?.purchaseCurrency ?? "TRY"} style={{ width: 90 }}><option value="TRY">₺ TL</option><option value="USD">$ USD</option></select>
-            <input name="purchasePrice" inputMode="decimal" defaultValue={p ? String(n(p.purchaseCurrency === "USD" ? p.purchasePriceUsd : p.purchasePrice) || "") : ""} placeholder="Bilinmiyor" /> {/* [DENETİM] yeni üründe 0 dolu gelince maliyet 0 sayılıyordu */}
+            <NumInput kind="price" name="purchasePrice" defaultValue={p ? String(n(p.purchaseCurrency === "USD" ? p.purchasePriceUsd : p.purchasePrice) || "") : ""} placeholder="Bilinmiyor" /> {/* [DENETİM] yeni üründe 0 dolu gelince maliyet 0 sayılıyordu */}
           </span>
         </label>
-        <label className="f">Satış fiyatı<input name="salePrice" inputMode="decimal" defaultValue={p?.salePrice != null ? String(n(p.salePrice)) : ""} /></label>
-        <label className="f">Satış iskontosu (%)<input name="saleDiscountPct" type="number" min="0" max="100" step="0.01" defaultValue={p?.saleDiscountPct != null ? String(n(p.saleDiscountPct)) : ""} placeholder="Yok" /></label>
+        <label className="f">Satış fiyatı<NumInput kind="price" name="salePrice" defaultValue={p?.salePrice != null ? String(n(p.salePrice)) : ""} /></label>
+        <label className="f">Satış iskontosu (%)<NumInput kind="pct" name="saleDiscountPct" min="0" max="100" defaultValue={p?.saleDiscountPct != null ? String(n(p.saleDiscountPct)) : ""} placeholder="Yok" /></label>
         <label className="f">Birimi<select name="unitId" defaultValue={p?.unitId ?? defUnit}>{units.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</select></label>
         <label className="f">İkinci birim (koli, paket...)
           <span className="inline">
             <select name="unit2Id" defaultValue={p?.unit2Id ?? ""} style={{ width: 120 }}><option value="">Yok</option>{units.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</select>
-            <input name="unit2Factor" inputMode="decimal" placeholder="1 ikinci birim = ? ana birim" defaultValue={p?.unit2Factor != null ? String(n(p.unit2Factor)) : ""} />
+            <NumInput kind="qty" name="unit2Factor" placeholder="1 ikinci birim = ? ana birim" defaultValue={p?.unit2Factor != null ? String(n(p.unit2Factor)) : ""} />
           </span>
         </label>
         <label className="f">Seri / lot izleme<select name="trackMode" defaultValue={p?.trackMode ?? ""}><option value="">İzlenmez</option>{Object.entries(TRACK_MODE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
         <label className="f">Minimum / maksimum stok (tüm depolar)
           <span className="inline">
-            <input name="minQty" inputMode="decimal" placeholder="Min" defaultValue={p?.minQty != null ? String(n(p.minQty)) : ""} />
-            <input name="maxQty" inputMode="decimal" placeholder="Max" defaultValue={p?.maxQty != null ? String(n(p.maxQty)) : ""} />
+            <NumInput kind="qty" name="minQty" placeholder="Min" defaultValue={p?.minQty != null ? String(n(p.minQty)) : ""} />
+            <NumInput kind="qty" name="maxQty" placeholder="Max" defaultValue={p?.maxQty != null ? String(n(p.maxQty)) : ""} />
           </span>
         </label>
         <label className="f">KDV oranı<select name="vatRate" defaultValue={String(p?.vatRate ?? 20)}>{defs.vatRates.map((v) => <option key={v} value={v}>%{v}</option>)}</select></label>
@@ -61,7 +62,7 @@ export async function ProductForm({ p, rate }: { p?: Product | null; rate: numbe
         <label className="f">Tevkifat kodu (tevkifatlı faturada gelir)<select name="withholdingCode" defaultValue={p?.withholdingCode ?? ""}><option value="">—</option>{defs.withholding.map((x) => <option key={x.code} value={x.code}>{x.code} {x.name} ({fracText(x.rate)})</option>)}</select></label>
         <label className="f">Fiyatlara KDV<select name="pricesIncludeVat" defaultValue={p && !p.pricesIncludeVat ? "0" : "1"}><option value="1">Dahil</option><option value="0">Hariç</option></select></label>
         <label className="f">Kaç ayda bir değişir (ay)<input type="number" name="changeMonths" min={1} max={120} step={1} defaultValue={p?.changeMonths ?? ""} placeholder="Filtre değilse boş" /><span className="small muted">Doluysa filtre değişim takibine girer</span></label>
-        <label className="f">Satış primi (mağaza satışında)<input name="salesBonus" inputMode="decimal" defaultValue={p?.salesBonus != null ? String(n(p.salesBonus)) : ""} /></label>
+        <label className="f">Satış primi (mağaza satışında)<NumInput kind="money" name="salesBonus" defaultValue={p?.salesBonus != null ? String(n(p.salesBonus)) : ""} /></label>
         <label className="f" style={{ gridColumn: "1 / -1" }}>Açıklama / teknik özellikler<textarea name="description" rows={3} maxLength={2000} defaultValue={p?.description ?? ""} /></label>
         <div className="small muted" style={{ gridColumn: "1 / -1" }}>
           {p ? (profit != null ? <>Birim kâr: ₺{profit.toLocaleString("tr-TR", { maximumFractionDigits: 2 })}</> : "Birim kâr: alış fiyatı girilmemiş") : null}

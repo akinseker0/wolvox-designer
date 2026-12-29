@@ -35,6 +35,7 @@ import { appBaseUrl } from "@/lib/pay/core";
 import { activeServiceXslt } from "@/lib/serviceDocData";
 import { BankPick } from "@/components/bank-pick";
 import { jsonHas } from "@/lib/jsonList";
+import { NumInput } from "@/components/num-input";
 
 type Addr = { city?: string | null; district?: string | null; lat?: number | null; lng?: number | null } & Record<string, unknown>;
 
@@ -128,7 +129,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
             <td>{i.name}{i.fromSale ? <span className="small muted"> · satıştan</span> : null}{i.serials ? <span className="small muted"> · No: {i.serials}</span> : null}</td>
             {itemsEditable && !i.fromSale ? (
               <>
-                <td><form action={updateWorkOrderItem} className="inline"><input type="hidden" name="id" value={i.id} /><input name="quantity" type="number" step="0.001" min="0.001" defaultValue={n(i.quantity)} style={{ width: 70 }} /><Submit className="sm">Kaydet</Submit></form></td>
+                <td><form action={updateWorkOrderItem} className="inline"><input type="hidden" name="id" value={i.id} /><NumInput kind="qty" name="quantity" min="0.001" defaultValue={n(i.quantity)} style={{ width: 70 }} /><Submit className="sm">Kaydet</Submit></form></td>
                 <td><form action={removeWorkOrderItem}><input type="hidden" name="id" value={i.id} /><Submit className="sm danger" confirm={`${i.name} kaldırılsın mı?`}>Kaldır</Submit></form></td>
               </>
             ) : <><td className="r">{qty(i.quantity)}</td><td></td></>}
@@ -148,7 +149,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
                 <td colSpan={3}>
                   <form action={updateWorkOrderItem} className="inline">
                     <input type="hidden" name="id" value={i.id} />
-                    {canPrice ? <><input name="unitPrice" type="number" step="0.01" min="0" defaultValue={n(i.unitPrice)} style={{ width: 100 }} /> × </> : <>{tl(i.unitPrice)} × </>}<input name="quantity" type="number" step="0.001" min="0.001" defaultValue={n(i.quantity)} style={{ width: 70 }} />
+                    {canPrice ? <><NumInput kind="price" name="unitPrice" min="0" defaultValue={n(i.unitPrice)} style={{ width: 100 }} /> × </> : <>{tl(i.unitPrice)} × </>}<NumInput kind="qty" name="quantity" min="0.001" defaultValue={n(i.quantity)} style={{ width: 70 }} />
                     = {tl(n(i.unitPrice) * n(i.quantity))}
                     {i.kind === "PRODUCT" && trackOf.get(i.catalogId ?? "") ? <span className="finder-row"><input name="serials" defaultValue={i.serials ?? ""} placeholder={trackOf.get(i.catalogId ?? "") === "SERI" ? "Seri no" : "Lot no"} style={{ width: 160 }} /><SeriBulField productId={i.catalogId ?? undefined} /></span> : null}
                     <Submit className="sm">Kaydet</Submit>
@@ -176,8 +177,8 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
           <optgroup label="Ürünler (depodan düşer)">{products.map((p) => <option key={p.id} value={`PRODUCT:${p.id}`}>{p.name}{p.code ? ` (${p.code})` : ""}{money && p.salePrice ? ` · ${tl(grossSalePrice(p))}` : ""}{p.trackMode ? " · seri / lot sorulur" : ""}</option>)}</optgroup>
         </select>
         <UrunBulSelect name="ref" prefix="PRODUCT:" />
-        {canPrice ? <input name="unitPrice" type="number" step="0.01" min="0" placeholder="Birim fiyat (boş = katalog)" style={{ width: 170 }} /> : null}
-        <input name="quantity" type="number" step="0.001" min="0.001" defaultValue={1} style={{ width: 70 }} />
+        {canPrice ? <NumInput kind="price" name="unitPrice" min="0" placeholder="Birim fiyat (boş = katalog)" style={{ width: 170 }} /> : null}
+        <NumInput kind="qty" name="quantity" min="0.001" defaultValue={1} style={{ width: 70 }} />
         <span className="finder-row"><input name="serials" placeholder="Seri / lot no (izlenen üründe)" style={{ width: 200 }} /><SeriBulField product="ref" /></span>
         <Submit>Ürün / Hizmet ekle</Submit>
       </form>
@@ -354,7 +355,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
           {canCollectHere ? (
             <form action={collectReceivable} className="form-grid" style={{ marginTop: 10 }} data-offline="woCollect" data-offline-summary={`#${wo.orderNo} ${wo.customer.name}`}>
               <input type="hidden" name="id" value={wo.id} />
-              <label className="f">Alınan tutar<input name="amount" type="number" step="0.01" min="0.01" max={remaining} defaultValue={remaining} required /></label>
+              <label className="f">Alınan tutar<NumInput kind="money" name="amount" min="0.01" max={remaining} defaultValue={remaining} required /></label>
               <label className="f">Ödeme<select name="paymentMethod" defaultValue="CASH"><option value="CASH">Nakit</option><option value="CARD">Kredi kartı</option><option value="TRANSFER">Havale / EFT</option><option value="OTHER">Diğer (açıklamaya yazın)</option></select></label>
               {pw ? (
                 <span className="small muted wide">Kart ve havale partner kasasına yazılır; nakit kasanıza düşer ve partnere borç olarak görünür.</span>
@@ -508,9 +509,9 @@ function CompleteForm({ woId, techName, serviceId, partner }: { woId: string; te
       <input type="hidden" name="feeServiceId" value={serviceId} /><input type="hidden" name="feeName" value="" />
       <div className="form-grid">
         {techName ? (
-          <label className="f">{techName} · hakediş (TL)<input name="feeAmount" type="number" step="0.01" min="0" /></label>
+          <label className="f">{techName} · hakediş (TL)<NumInput kind="money" name="feeAmount" min="0" /></label>
         ) : <p className="small muted wide">Serviste personel yok; hakediş yazılmaz.</p>}
-        {partner ? <label className="f">Partnerden alınacak pay (TL) *<input name="companyShare" type="number" step="0.01" min="0" required /></label> : null}
+        {partner ? <label className="f">Partnerden alınacak pay (TL) *<NumInput kind="money" name="companyShare" min="0" required /></label> : null}
         <label className="f">Kapanış notu<input name="closeNote" /></label>
       </div>
       {techName ? <p className="small muted">Tutar {techName} adına Personel &gt; Personel hakedişleri&apos;nde &quot;Bekleyen&quot; olarak yazılır.</p> : null}
@@ -520,7 +521,7 @@ function CompleteForm({ woId, techName, serviceId, partner }: { woId: string; te
           <div className="form-grid" style={{ marginTop: 8 }}>
             <input type="hidden" name="feeServiceId" value="CUSTOM" />
             <label className="f">Ek satır açıklaması<input name="feeName" placeholder="Yol, fazla mesai…" /></label>
-            <label className="f">Ek satır tutarı (TL)<input name="feeAmount" type="number" step="0.01" min="0" /></label>
+            <label className="f">Ek satır tutarı (TL)<NumInput kind="money" name="feeAmount" min="0" /></label>
           </div>
         </details>
       ) : null}
@@ -564,14 +565,14 @@ function FeeFields({ services, defaultServiceId, partner, initial, companyShare,
             <tr key={i}>
               <td data-label="Hizmet"><select name="feeServiceId" defaultValue={r.serviceId ?? (i === 0 ? defaultServiceId : "CUSTOM")}><option value="CUSTOM">Özel alan</option>{services.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></td>
               <td data-label="Açıklama"><input name="feeName" defaultValue={r.serviceId ? "" : r.label} placeholder="Yol, fazla mesai…" /></td>
-              <td data-label="Hakediş (TL)"><input name="feeAmount" type="number" step="0.01" min="0" defaultValue={r.amount || ""} style={{ width: 110 }} /></td>
+              <td data-label="Hakediş (TL)"><NumInput kind="money" name="feeAmount" min="0" defaultValue={r.amount || ""} style={{ width: 110 }} /></td>
             </tr>
           ))}
         </tbody>
       </table>
       {single ? null : <div style={{ marginTop: 6 }}><AddRowButton resetSelect="CUSTOM">+ Hizmet / özel alan ekle</AddRowButton></div>}
       <div className="form-grid" style={{ marginTop: 10 }}>
-        {partner ? <label className="f">Partnerden alınacak pay (TL) *<input name="companyShare" type="number" step="0.01" min="0" required defaultValue={companyShare ?? ""} /></label> : null}
+        {partner ? <label className="f">Partnerden alınacak pay (TL) *<NumInput kind="money" name="companyShare" min="0" required defaultValue={companyShare ?? ""} /></label> : null}
       </div>
     </>
   );

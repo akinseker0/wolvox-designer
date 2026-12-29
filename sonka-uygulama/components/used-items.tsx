@@ -3,6 +3,7 @@
 // Satırlar gizli "usedItems" alanına JSON olarak yazılır; sunucuda lib/finishWork.ts okur.
 import { useMemo, useState } from "react";
 import { UrunBul, SeriBul } from "@/components/finder";
+import { NumInput } from "@/components/num-input";
 
 export type UsedOption = { ref: string; label: string; track?: string | null };
 export type UsedRow = { ref: string; quantity: number; serials?: string };
@@ -36,7 +37,7 @@ export function UsedItems({ options, initial = [], name = "usedItems", label = "
         return (
           <div key={r.ref} className="used-row">
             <span className="used-name">{o?.label ?? "(listede yok)"}</span>
-            <input type="number" min="0.001" step="0.001" inputMode="decimal" aria-label="Miktar" value={r.quantity} onChange={(e) => set(i, { quantity: Number(e.target.value) })} />
+            <NumInput kind="qty" min="0.001" aria-label="Miktar" value={r.quantity} onValue={(v) => set(i, { quantity: Number(v) })} />
             {o?.track ? <span className="finder-row"><input placeholder={o.track === "SERI" ? "Seri no" : "Lot no"} aria-label={o.track === "SERI" ? "Seri no" : "Lot no"} value={r.serials ?? ""} onChange={(e) => set(i, { serials: e.target.value })} /><span className="finder-host"><SeriBul getProduct={() => r.ref.startsWith("PRODUCT:") ? r.ref.slice(8) : null} value={() => r.serials ?? ""} onChange={(v) => set(i, { serials: v })} /></span></span> : null}
             <button type="button" className="sm" aria-label="Kaldır" onClick={() => setRows((x) => x.filter((_, k) => k !== i))}>Kaldır</button>
           </div>

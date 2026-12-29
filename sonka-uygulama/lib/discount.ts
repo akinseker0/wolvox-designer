@@ -1,3 +1,4 @@
+import { parseNum } from "./numparse";
 // [MÜŞTERİ 6b.11] Satır iskontosu yazımı (istemci ve sunucu aynı fonksiyonu kullanır, "server-only" yok).
 //   "10"          → %10
 //   "10+5"        → önce %10, kalan üzerinden %5 (zincir iskonto, toplam %14,5)
@@ -9,8 +10,8 @@ const AMOUNT = /^(?:₺\s*([\d.,]+)|([\d.,]+)\s*(?:tl|₺|try)?\s*(?:tutar)?)$/i
 
 function num(s: string): number {
   // 1.250,50 ya da 1250.50 ya da 12,5
-  const t = s.includes(",") ? s.replace(/\./g, "").replace(",", ".") : s;
-  return Number(t);
+  const r = parseNum(s, "price");
+  return r.ok && r.value != null ? r.value : NaN;
 }
 
 /** Metni eşdeğer yüzdeye çevirir; anlaşılmazsa ya da satırı eksiye düşürürse null. */

@@ -14,6 +14,7 @@ import { FisForm } from "@/components/fis-form";
 import { importBankStatement, transferMoney } from "@/app/actions/bank";
 import { PeriodNav } from "../../../period-nav";
 import { MovementTable } from "../../../movements";
+import { NumInput } from "@/components/num-input";
 
 type SP = Record<string, string | undefined>;
 
@@ -85,8 +86,8 @@ export default async function BankaHareket({ params, searchParams }: { params: P
           <input type="hidden" name="from" value={`bank:${id}`} />
           <input type="hidden" name="back" value={back} />
           <F label="Hedef"><select name="to" required defaultValue=""><option value="" disabled>Seçin</option>{targets.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></F>
-          <F label={`Çıkan tutar (${cur})`}><input name="amount" type="number" step="0.01" min="0.01" required /></F>
-          <F label="Hedefe geçen tutar (para birimi farklıysa)"><input name="toAmount" type="number" step="0.01" min="0" /></F>
+          <F label={`Çıkan tutar (${cur})`}><NumInput kind="money" name="amount" min="0.01" required /></F>
+          <F label="Hedefe geçen tutar (para birimi farklıysa)"><NumInput kind="money" name="toAmount" min="0" /></F>
           <F label="Tarih"><input name="date" type="date" defaultValue={isoDate(new Date())} /></F>
           <F label="Dekont no"><input name="docNo" /></F>
           <F label="Açıklama"><input name="note" /></F>

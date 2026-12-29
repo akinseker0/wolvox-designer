@@ -6,6 +6,7 @@ import { invCalc, fracText, grossUnit, netFromGross, type InvLine } from "@/lib/
 import type { TaxDefs } from "@/lib/taxCodes";
 import { isLinkedSource } from "@/lib/linked-source";
 import { PAY_METHODS, PAY_DATE_REQUIRED, EARSIV_ELEKTRONIK, INTERNET_IBARE, type SaleInfo } from "@/lib/saleInfo";
+import { NumInput } from "@/components/num-input";
 
 type Line = InvLine & { unit?: string | null; gp?: number | null }; // gp: KDV dahil yazılan birim fiyat (yalnız formda, gönderilmez)
 type P = { id: string; name: string; price: number; vatRate: number; exemptionCode?: string | null; withholdingCode?: string | null; trackMode?: string | null; unit2?: string | null; unit2Factor?: number | null };
@@ -108,14 +109,14 @@ export function InvoiceForm({ action, init, products, warehouses, refs, issue, c
           <label className="f">Fatura tipi<select name="type" value={type} onChange={(e) => changeType(e.target.value)}>{TYPES.map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
           {ownCounters.length > 1 ? <label className="f">Seri<select name="counterId" defaultValue={init.counterId ?? ""}><option value="">Varsayılan</option>{ownCounters.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label> : null}
           {fromSource ? <input type="hidden" name="currency" value="TRY" /> : <label className="f">Para birimi<select name="currency" value={currency} onChange={(e) => changeCurrency(e.target.value)}>{refs.currencies.map((c) => <option key={c} value={c}>{c}</option>)}</select></label>}
-          {currency !== "TRY" ? <label className="f">Kur (1 {currency} = ? TL)<input name="fxRate" inputMode="decimal" value={fxRate} onChange={(e) => setFxRate(e.target.value)} required placeholder="Kur yazın" /></label> : null}
+          {currency !== "TRY" ? <label className="f">Kur (1 {currency} = ? TL)<NumInput kind="rate" name="fxRate" value={fxRate} onValue={(v) => setFxRate(v)} required placeholder="Kur yazın" /></label> : null}
           <label className="f">Stoktaki ürünler bu depodan düşer<select name="warehouseId" defaultValue={init.warehouseId ?? warehouses[0]?.id ?? ""}>{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select></label>
           {!hasProduct ? <p className="small muted">Faturada stoklu ürün yoksa depo kullanılmaz.</p> : null}
           <label className="f">Vade tarihi (ilk taksit)<input type="date" name="dueDate" defaultValue={init.dueDate ?? ""} /></label>
           <label className="f">Taksit<select name="installmentCount" defaultValue={String(init.installmentCount ?? 1)}>{Array.from({ length: 36 }, (_, i) => i + 1).map((k) => <option key={k} value={k}>{k === 1 ? "Tek vade" : `${k} taksit`}</option>)}</select></label>
           <label className="f">Taksit aralığı<select name="installmentMonths" defaultValue={String(init.installmentMonths ?? 1)}>{[1, 2, 3, 6, 12].map((k) => <option key={k} value={k}>{k} ay</option>)}</select></label>
-          <label className="f">Genel iskonto %<input name="discountPct" type="number" step="0.01" min="0" max="100" value={discPct} onChange={(e) => { setDiscPct(e.target.value); if (e.target.value) setDiscAmt(""); }} /></label>
-          <label className="f">ya da tutar ({currency})<input name="discountAmount" type="number" step="0.01" min="0" value={discAmt} onChange={(e) => { setDiscAmt(e.target.value); if (e.target.value) setDiscPct(""); }} /></label>
+          <label className="f">Genel iskonto %<NumInput kind="pct" name="discountPct" min="0" max="100" value={discPct} onValue={(v) => { setDiscPct(v); if (v) setDiscAmt(""); }} /></label>
+          <label className="f">ya da tutar ({currency})<NumInput kind="money" name="discountAmount" min="0" value={discAmt} onValue={(v) => { setDiscAmt(v); if (v) setDiscPct(""); }} /></label>
           {refs.projects.length ? <label className="f">Proje<select name="projectId" defaultValue={init.projectId ?? ""}><option value="">—</option>{refs.projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label> : null}
           {refs.costCenters.length ? <label className="f">Masraf merkezi<select name="costCenterId" defaultValue={init.costCenterId ?? ""}><option value="">—</option>{refs.costCenters.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label> : null}
           <label className="f wide">Açıklama<input name="note" defaultValue={init.note ?? ""} placeholder="Hesap ekstresinde de görünür" /></label>
@@ -184,8 +185,8 @@ export function InvoiceForm({ action, init, products, warehouses, refs, issue, c
               return [
                 <tr key={`l${i}`}>
                   <td data-label="Mal / hizmet"><input value={l.name} onChange={(e) => set(i, { name: e.target.value })} placeholder="Mal / hizmet adı" /></td>
-                  <td data-label="Miktar"><input type="number" step="0.001" min="0" value={l.quantity} onChange={(e) => set(i, { quantity: Number(e.target.value), qty2: null })} /></td>
-                  <td data-label={incl ? "Birim fiyat (KDV dahil)" : "Birim fiyat"}><input type="number" step="any" min="0" value={shown(l)} onChange={(e) => set(i, incl ? { gp: Number(e.target.value) } : { unitPrice: Number(e.target.value) })} /></td>
+                  <td data-label="Miktar"><NumInput kind="qty" min="0" value={l.quantity} onValue={(v) => set(i, { quantity: Number(v), qty2: null })} /></td>
+                  <td data-label={incl ? "Birim fiyat (KDV dahil)" : "Birim fiyat"}><NumInput kind="price" min="0" value={shown(l)} onValue={(v) => set(i, incl ? { gp: Number(v) } : { unitPrice: Number(v) })} /></td>
                   <td data-label="KDV %"><select value={l.vatRate} onChange={(e) => set(i, { vatRate: Number(e.target.value) })}>{defs.vatRates.map((v) => <option key={v} value={v}>{v}</option>)}</select></td>
                   <td data-label="İskonto % / TL"><DiscInput line={l} onChange={(p) => set(i, p)} /></td>
                   <td className="r" data-label="KDV">{cur(t.rows[i]?.vat ?? 0)}</td>
@@ -196,7 +197,7 @@ export function InvoiceForm({ action, init, products, warehouses, refs, issue, c
                   <tr key={`x${i}`} className="sub-row">
                     <td colSpan={8}>
                       <div className="inline small" style={{ gap: 8, flexWrap: "wrap" }}>
-                        {u2(l) ? <label>{u2(l)!.unit2} <input type="number" step="any" min="0" value={l.qty2 ?? ""} onChange={(e) => { const v = Number(e.target.value); set(i, v > 0 ? { qty2: v, quantity: Math.round(v * u2(l)!.unit2Factor! * 1000) / 1000 } : { qty2: null }); }} style={{ width: 80 }} /> <span className="muted">× {u2(l)!.unit2Factor!.toLocaleString("tr-TR")} = {l.quantity.toLocaleString("tr-TR")}</span></label> : null}
+                        {u2(l) ? <label>{u2(l)!.unit2} <NumInput kind="qty" min="0" value={l.qty2 ?? ""} onValue={(t) => { const v = Number(t); set(i, v > 0 ? { qty2: v, quantity: Math.round(v * u2(l)!.unit2Factor! * 1000) / 1000 } : { qty2: null }); }} style={{ width: 80 }} /> <span className="muted">× {u2(l)!.unit2Factor!.toLocaleString("tr-TR")} = {l.quantity.toLocaleString("tr-TR")}</span></label> : null}
                         {track ? <label>{track === "SERI" ? `Seri no (${l.quantity} adet)` : "Lot no"} <span className="finder-row"><textarea value={l.serials ?? ""} onChange={(e) => set(i, { serials: e.target.value })} rows={track === "SERI" && l.quantity > 1 ? 2 : 1} placeholder={track === "SERI" ? "Virgül ya da satırla ayırın" : "Tek lot numarası"} style={{ width: 240, verticalAlign: "middle" }} />{type === "IADE" ? null : <span className="finder-host"><SeriBul getProduct={() => l.productId} getWarehouse={() => document.querySelector<HTMLSelectElement>('select[name="warehouseId"]')?.value} value={() => l.serials ?? ""} onChange={(v) => set(i, { serials: v })} /></span>}</span></label> : null}
                         {l.vatRate === 0 ? <label>İstisna kodu <select value={l.exemptionCode ?? ""} onChange={(e) => set(i, { exemptionCode: e.target.value || null })}><option value="">Seçin</option>{defs.exemptions.map((x) => <option key={x.code} value={x.code}>{x.code} {x.name}</option>)}</select></label> : null}
                         {type === "TEVKIFAT" && l.vatRate > 0 ? <label>Tevkifat <select value={l.withholdingCode ?? ""} onChange={(e) => set(i, { withholdingCode: e.target.value || null })}><option value="">Yok</option>{defs.withholding.map((x) => <option key={x.code} value={x.code}>{x.code} {x.name} ({fracText(x.rate)})</option>)}</select></label> : null}

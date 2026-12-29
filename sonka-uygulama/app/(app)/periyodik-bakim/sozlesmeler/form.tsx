@@ -2,6 +2,7 @@
 import { F } from "@/components/ui";
 import { isoDate, n } from "@/lib/format";
 import { addressLine } from "@/components/address";
+import { NumInput } from "@/components/num-input";
 
 type K = { title: string | null; startDate: Date; endDate: Date | null; periodMonths: number; nextDueAt: Date | null; amount: unknown; addressId: string | null; serviceId: string | null; responsibleId: string | null; technicianId: string | null; note: string | null } | null;
 type Opt = { id: string; name: string };
@@ -13,7 +14,7 @@ export function ContractFields({ k, addresses, devices, picked, services, staff,
   return (
     <div className="form-grid">
       <F label="Konu / açıklama"><input name="title" defaultValue={k?.title ?? ""} placeholder="Ör. Yıllık arıtma bakımı" /></F>
-      <F label="Sözleşme bedeli (KDV dahil, TL)"><input name="amount" type="number" step="0.01" min="0" required defaultValue={k ? n(k.amount as never) : ""} /></F>
+      <F label="Sözleşme bedeli (KDV dahil, TL)"><NumInput kind="money" name="amount" min="0" required defaultValue={k ? n(k.amount as never) : ""} /></F>
       <F label="Başlangıç *"><input type="date" name="startDate" required defaultValue={isoDate(k?.startDate ?? new Date())} /></F>
       <F label="Bitiş"><input type="date" name="endDate" defaultValue={isoDate(k?.endDate)} /></F>
       <F label="Bakım periyodu (ay) *"><input type="number" name="periodMonths" min={1} max={60} required defaultValue={k?.periodMonths ?? 6} /></F>

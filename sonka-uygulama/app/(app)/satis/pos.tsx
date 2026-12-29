@@ -3,6 +3,7 @@ import { pctAmount } from "@/lib/quoteCalc";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { NoBankNote } from "@/components/bank-pick";
 import { UrunBul, SeriBul } from "@/components/finder";
+import { NumInput } from "@/components/num-input";
 
 export type PosItem = { id: string; kind: "P" | "S"; name: string; code: string | null; barcode: string | null; price: number; isDevice: boolean; stock: number | null; track?: string | null };
 type Line = { key: string; id: string; kind: "P" | "S"; name: string; quantity: number; unitPrice: number; discPct: number; isDevice: boolean; stock: number | null; track?: string | null; serials?: string };
@@ -110,9 +111,9 @@ export function SalePos({ action, items, banks, canAddBank, customer }: {
                       {l.track ? <label className="small" style={{ display: "block" }}>{l.track === "SERI" ? `Seri no (${l.quantity} adet)` : "Lot no"} <span className="finder-row"><textarea value={l.serials ?? ""} onChange={(e) => set(l.key, { serials: e.target.value })} rows={1} placeholder={l.track === "SERI" ? "Virgül ya da satırla ayırın" : "Tek lot numarası"} style={{ width: 220, verticalAlign: "middle" }} /><span className="finder-host"><SeriBul getProduct={() => l.id} getWarehouse={() => document.querySelector<HTMLSelectElement>('form select[name="warehouseId"]')?.value} value={() => l.serials ?? ""} onChange={(v) => set(l.key, { serials: v })} /></span></span></label> : null}
                       {l.isDevice ? (customer ? <div className="small muted">Müşterinin cihazlarına eklenir</div> : <div className="small muted">Cihaz olarak eklemek için müşteri seçin</div>) : null}
                     </td>
-                    <td data-label="Miktar"><span className="qty"><button type="button" className="sm" onClick={() => set(l.key, { quantity: Math.max(1, l.quantity - 1) })}>−</button><input type="number" min="0" step="any" value={l.quantity} onChange={(e) => set(l.key, { quantity: Number(e.target.value) })} /><button type="button" className="sm" onClick={() => set(l.key, { quantity: l.quantity + 1 })}>+</button></span></td>
-                    <td data-label="Birim fiyat"><input type="number" min="0" step="0.01" value={l.unitPrice} onChange={(e) => set(l.key, { unitPrice: Number(e.target.value) })} style={{ width: 110 }} /></td>
-                    <td data-label="İskonto %"><input type="number" min="0" max="100" step="0.01" value={l.discPct} onChange={(e) => set(l.key, { discPct: Math.min(100, Math.max(0, Number(e.target.value) || 0)) })} style={{ width: 80 }} aria-label={`${l.name} iskonto yüzdesi`} />{disc(l) ? <div className="small muted">−{tl(disc(l))}</div> : null}</td>
+                    <td data-label="Miktar"><span className="qty"><button type="button" className="sm" onClick={() => set(l.key, { quantity: Math.max(1, l.quantity - 1) })}>−</button><NumInput kind="qty" min="0" value={l.quantity} onValue={(v) => set(l.key, { quantity: Number(v) })} /><button type="button" className="sm" onClick={() => set(l.key, { quantity: l.quantity + 1 })}>+</button></span></td>
+                    <td data-label="Birim fiyat"><NumInput kind="price" min="0" value={l.unitPrice} onValue={(v) => set(l.key, { unitPrice: Number(v) })} style={{ width: 110 }} /></td>
+                    <td data-label="İskonto %"><NumInput kind="pct" min="0" max="100" value={l.discPct} onValue={(v) => set(l.key, { discPct: Math.min(100, Math.max(0, Number(v) || 0)) })} style={{ width: 80 }} aria-label={`${l.name} iskonto yüzdesi`} />{disc(l) ? <div className="small muted">−{tl(disc(l))}</div> : null}</td>
                     <td className="r" data-label="Tutar">{tl(r2(l.quantity * r2(l.unitPrice) - disc(l)))}</td>
                     <td><button type="button" className="sm danger" title="Sil" onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}>Sil</button></td>
                   </tr>
@@ -140,7 +141,7 @@ export function SalePos({ action, items, banks, canAddBank, customer }: {
             </select>
             {p.method === "CARD" ? <select value={p.installments ?? 1} onChange={(e) => setPay(p.k, { installments: Number(e.target.value) })} title="Taksit">{[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((x) => <option key={x} value={x}>{x === 1 ? "Peşin" : `${x} taksit`}</option>)}</select> : null}
             {p.method !== "CASH" ? <select value={p.bankId} title="Banka hesabı" onChange={(e) => setPay(p.k, { bankId: e.target.value })}>{banks.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select> : null}
-            <input type="number" min="0" step="0.01" value={p.amount} onChange={(e) => setPay(p.k, { amount: Number(e.target.value) || 0 })} />
+            <NumInput kind="money" min="0" value={p.amount} onValue={(v) => setPay(p.k, { amount: Number(v) || 0 })} />
             <button type="button" className="sm danger" onClick={() => setPays((ps) => ps.filter((x) => x.k !== p.k))}>Sil</button>
           </div>
         ))}

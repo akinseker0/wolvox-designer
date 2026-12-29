@@ -9,6 +9,7 @@ import { UsedItems, type UsedOption } from "@/components/used-items";
 import { parsePct, pctAmount } from "@/lib/quoteCalc";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CHANGED, enqueue, flush, getSnapshot, qAll, qDel, qPut, refreshSnapshot, sentList, type QItem, type SentItem, type Snapshot } from "@/lib/offline-store";
+import { NumInput } from "@/components/num-input";
 
 type Cust = Snapshot["customers"][number] & { pending?: boolean };
 type Job = Snapshot["jobs"][number];
@@ -710,9 +711,9 @@ function SaleForm({ snap, customers, init, save }: { snap: Snapshot; customers: 
             <div key={l.key}>
               <div className="cd-line">
                 <div><b>{l.name}</b>{low ? <div className="small warn">Son bilinen stok {p!.saleStock}; satış yine kaydedilir, depo eksiye düşer</div> : null}</div>
-                <input aria-label="Miktar" value={l.qty} inputMode="decimal" onChange={(e) => upd(l.key, { qty: e.target.value })} />
-                <input aria-label="Birim fiyat" value={l.price} inputMode="decimal" onChange={(e) => upd(l.key, { price: e.target.value })} />
-                <input aria-label="İskonto %" placeholder="İskonto %" value={l.disc} inputMode="decimal" onChange={(e) => upd(l.key, { disc: e.target.value })} />
+                <NumInput kind="qty" aria-label="Miktar" value={l.qty} onValue={(v) => upd(l.key, { qty: v })} />
+                <NumInput kind="price" aria-label="Birim fiyat" value={l.price} onValue={(v) => upd(l.key, { price: v })} />
+                <NumInput kind="pct" aria-label="İskonto %" placeholder="İskonto %" value={l.disc} onValue={(v) => upd(l.key, { disc: v })} />
                 <button type="button" className="sm danger" onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}>Çıkar</button>
               </div>
               {lineDisc(l) ? <div className="small muted">İskonto −{tl(lineDisc(l))} · Tutar {tl(lineAmt(l))}</div> : null}
@@ -723,14 +724,14 @@ function SaleForm({ snap, customers, init, save }: { snap: Snapshot; customers: 
         })}
         <div style={{ marginTop: 6 }}>Toplam: <b>{tl(total)}</b> · Alınan: <b>{tl(paid)}</b>{total - paid > 0.009 ? <> · Kalan borç: <b>{tl(r2(total - paid))}</b></> : null}</div>
       </div>
-      <label className="f">Nakit<input value={cash} inputMode="decimal" onChange={(e) => setCash(e.target.value)} /></label>
+      <label className="f">Nakit<NumInput kind="money" value={cash} onValue={(v) => setCash(v)} /></label>
       {snap.banks.length ? <>
-        <label className="f">Kredi kartı<input value={card} inputMode="decimal" onChange={(e) => setCard(e.target.value)} /></label>
+        <label className="f">Kredi kartı<NumInput kind="money" value={card} onValue={(v) => setCard(v)} /></label>
         <label className="f">Banka (kart)<select value={cardBank} onChange={(e) => setCardBank(e.target.value)}>{snap.banks.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
         <label className="f">Taksit<select value={inst} onChange={(e) => setInst(e.target.value)}>{[1, 2, 3, 4, 5, 6, 9, 12].map((x) => <option key={x} value={x}>{x === 1 ? "Peşin" : `${x} taksit`}</option>)}</select></label>
       </> : null}
       {snap.banks.length ? <>
-        <label className="f">Havale / EFT<input value={tr} inputMode="decimal" onChange={(e) => setTr(e.target.value)} /></label>
+        <label className="f">Havale / EFT<NumInput kind="money" value={tr} onValue={(v) => setTr(v)} /></label>
         <label className="f">Banka<select value={bank} onChange={(e) => setBank(e.target.value)}>{snap.banks.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
       </> : null}
       <div className="wide actions"><button type="button" className="sm" onClick={() => setCash(String(r2(Math.max(0, total - num(card) - num(tr)))))}>Kalanı nakit al</button></div>
@@ -781,7 +782,7 @@ function CariCollect({ snap, customers, init, save }: { snap: Snapshot; customer
       form.reset(); setCustomerId("");
     }}>
       <CustPick customers={customers} value={customerId} onChange={setCustomerId} />
-      <label className="f">Tutar (₺)<input name="amount" inputMode="decimal" defaultValue={init?.amount} required /></label>
+      <label className="f">Tutar (₺)<NumInput kind="money" name="amount" defaultValue={init?.amount} required /></label>
       <label className="f">Kasa / banka<select value={source} onChange={(e) => setSource(e.target.value)}>{snap.sources.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}</select></label>
       {source.startsWith("pos:") ? <label className="f">Taksit<select name="installments" defaultValue={init?.installments ?? "1"}>{[1, 2, 3, 4, 5, 6, 9, 12].map((x) => <option key={x} value={x}>{x === 1 ? "Peşin" : `${x} taksit`}</option>)}</select></label> : null}
       <label className="f wide">Açıklama<input name="note" defaultValue={init?.note} /></label>
@@ -807,7 +808,7 @@ function WoCollect({ w, snap, init, save }: { w: Snapshot["collect"][number]; sn
       await save("woCollect", `#${w.orderNo} ${w.customer} · ${tl(amount)}`, { id: w.id, amount: String(amount), paymentMethod: method, posDeviceId: String(f.get("posDeviceId") ?? ""), bankId: String(f.get("bankId") ?? ""), note: String(f.get("note") ?? "") });
     }}>
       <div className="wide"><b>#{w.orderNo}</b> · {w.customer} · kalan <b>{tl(w.rem)}</b> <span className="small muted">(son güncellemedeki tutar)</span></div>
-      <label className="f">Alınan tutar<input name="amount" inputMode="decimal" defaultValue={init?.amount ?? w.rem} /></label>
+      <label className="f">Alınan tutar<NumInput kind="money" name="amount" defaultValue={init?.amount ?? w.rem} /></label>
       <label className="f">Ödeme<select value={method} onChange={(e) => setMethod(e.target.value)}><option value="CASH">Nakit</option><option value="CARD">Kredi kartı</option><option value="TRANSFER">Havale / EFT</option><option value="OTHER">Diğer (açıklamaya yazın)</option></select></label>
       {method === "CARD" || method === "TRANSFER" ? <label className="f">Banka hesabı<select name="bankId" defaultValue={init?.bankId || snap.banks[0]?.id}>{snap.banks.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label> : null}
       <label className="f wide">Açıklama<input name="note" defaultValue={init?.note} /></label>
@@ -1006,8 +1007,8 @@ function StockForm({ snap, init, save }: { snap: Snapshot; init?: Fields; save: 
       </>}
       <label className="f">{op === "TRANSFER" ? "Çıkan depo" : "Depo"}<select value={wh} onChange={(e) => setWh(e.target.value)}>{snap.warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select></label>
       {op === "TRANSFER" ? <label className="f">Giren depo<select name="toWarehouseId" defaultValue={init?.toWarehouseId ?? ""}><option value="">Seçin</option>{snap.warehouses.filter((w) => w.id !== wh).map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select></label> : null}
-      <label className="f">Miktar{p?.unit ? ` (${p.unit})` : ""}<input name="quantity" inputMode="decimal" defaultValue={init?.quantity} required /></label>
-      {op === "IN" ? <label className="f">Birim maliyet (isteğe bağlı)<input name="unitCost" inputMode="decimal" defaultValue={init?.unitCost} /></label> : null}
+      <label className="f">Miktar{p?.unit ? ` (${p.unit})` : ""}<NumInput kind="qty" name="quantity" defaultValue={init?.quantity} required /></label>
+      {op === "IN" ? <label className="f">Birim maliyet (isteğe bağlı)<NumInput kind="price" name="unitCost" defaultValue={init?.unitCost} /></label> : null}
       {p?.track ? <label className="f wide">Seri / lot numaraları<input name="serials" defaultValue={init?.serials} placeholder="Virgülle ayırın" /></label> : null}
       <label className="f wide">Açıklama<input name="note" defaultValue={init?.note} /></label>
       {p && wh ? <p className="small muted wide">Son bilinen miktar bu depoda: {lvl(wh).toLocaleString("tr-TR")}. Stok, gönderildiği an yeniden kontrol edilir.</p> : null}

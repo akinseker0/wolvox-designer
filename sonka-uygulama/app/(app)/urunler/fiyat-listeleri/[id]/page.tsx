@@ -8,6 +8,7 @@ import { money, n } from "@/lib/format";
 import { setPriceListLine, removePriceListLine, fillPriceList, deletePriceList } from "@/app/actions/pricelists";
 import { PriceListForm } from "../list-form";
 import { Attachments } from "@/components/attachments";
+import { NumInput } from "@/components/num-input";
 
 export default async function FiyatListesi({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
   const me = await requirePerm("pricelists.manage", "catalog.manage");
@@ -50,8 +51,8 @@ export default async function FiyatListesi({ params, searchParams }: { params: P
                   <td>{p.name}{p.code ? <div className="small muted">{p.code}</div> : null}</td>
                   <td>{cardPrice(p)}</td>
                   {/* [MÜŞTERİ 2026-12-18] fiyat ve iskonto kutuları kendi başlıklarının altında; form satır sonunda, kutular form= ile bağlı */}
-                  <td><span className="inline"><input form={`ekle-${p.id}`} name="price" type="number" step="0.01" min="0" required defaultValue={x ? String(n(x.price)) : ""} placeholder="Fiyat" style={{ width: 110 }} /><span className="small muted">{cur === "TRY" ? "TL" : cur}</span></span></td>
-                  <td><input form={`ekle-${p.id}`} name="discountPct" type="number" step="0.01" min="0" max="100" defaultValue={x && n(x.discountPct) ? String(n(x.discountPct)) : ""} placeholder="İsk. %" style={{ width: 80 }} /></td>
+                  <td><span className="inline"><NumInput kind="price" form={`ekle-${p.id}`} name="price" min="0" required defaultValue={x ? String(n(x.price)) : ""} placeholder="Fiyat" style={{ width: 110 }} /><span className="small muted">{cur === "TRY" ? "TL" : cur}</span></span></td>
+                  <td><NumInput kind="pct" form={`ekle-${p.id}`} name="discountPct" min="0" max="100" defaultValue={x && n(x.discountPct) ? String(n(x.discountPct)) : ""} placeholder="İsk. %" style={{ width: 80 }} /></td>
                   <td className="c">
                     <form id={`ekle-${p.id}`} action={setPriceListLine}>
                       <input type="hidden" name="priceListId" value={l.id} /><input type="hidden" name="productId" value={p.id} />
@@ -71,8 +72,8 @@ export default async function FiyatListesi({ params, searchParams }: { params: P
               <tr key={x.id}>
                 <td>{x.product.name}{x.product.code ? <div className="small muted">{x.product.code}</div> : null}</td>
                 <td>{buy ? cardPrice(x.product) : x.product.salePrice != null ? money(n(x.product.salePrice)) : "—"}</td>
-                <td><span className="inline"><input form={`satir-${x.id}`} name="price" type="number" step="0.01" min="0" required defaultValue={String(n(x.price))} placeholder="Fiyat" style={{ width: 110 }} /><span className="small muted">{cur === "TRY" ? "TL" : cur}</span></span></td>
-                <td><input form={`satir-${x.id}`} name="discountPct" type="number" step="0.01" min="0" max="100" defaultValue={n(x.discountPct) ? String(n(x.discountPct)) : ""} placeholder="İsk. %" style={{ width: 80 }} /></td>
+                <td><span className="inline"><NumInput kind="price" form={`satir-${x.id}`} name="price" min="0" required defaultValue={String(n(x.price))} placeholder="Fiyat" style={{ width: 110 }} /><span className="small muted">{cur === "TRY" ? "TL" : cur}</span></span></td>
+                <td><NumInput kind="pct" form={`satir-${x.id}`} name="discountPct" min="0" max="100" defaultValue={n(x.discountPct) ? String(n(x.discountPct)) : ""} placeholder="İsk. %" style={{ width: 80 }} /></td>
                 <td className="c">
                   <span className="inline" style={{ justifyContent: "center" }}>
                     <form id={`satir-${x.id}`} action={setPriceListLine}>
@@ -92,7 +93,7 @@ export default async function FiyatListesi({ params, searchParams }: { params: P
           <form action={fillPriceList} className="inline">
             <input type="hidden" name="priceListId" value={l.id} />
             <select name="categoryId"><option value="">Tüm ürünler</option>{cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
-            <label className="inline small">Değişim %<input name="change" type="number" step="0.01" defaultValue="0" style={{ width: 90 }} /></label>
+            <label className="inline small">Değişim %<NumInput kind="money" name="change" defaultValue="0" style={{ width: 90 }} /></label>
             <label className="inline small"><input type="checkbox" name="overwrite" /> Listede olanları da güncelle</label>
             <Submit confirm="Ürün kartı fiyatları bu yüzdeyle listeye yazılsın mı?">Doldur</Submit>
           </form>

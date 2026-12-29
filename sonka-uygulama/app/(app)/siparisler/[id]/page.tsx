@@ -15,6 +15,7 @@ import { docShareToken, SEND_STATUS } from "@/lib/docSend";
 import { appBaseUrl } from "@/lib/pay/core";
 import { cancelOrder, cancelOrderLineQty, reopenOrder, deleteOrder, logOrderWhatsApp } from "@/app/actions/orders";
 import { addCariMovement } from "@/app/actions/cari";
+import { NumInput } from "@/components/num-input";
 
 export default async function Siparis({ params }: { params: Promise<{ id: string }> }) {
   const me = await requirePerm("orders.manage");
@@ -91,7 +92,7 @@ export default async function Siparis({ params }: { params: Promise<{ id: string
                       {l.productId && hasRecipe.has(l.productId) && can(me, "stock.manage") ? <Link className="btn sm" href={`/stok/uretim/yeni?siparis=${l.id}&miktar=${left}`}>Üret</Link> : null}
                       <form action={cancelOrderLineQty} className="inline">
                         <input type="hidden" name="lineId" value={l.id} />
-                        <input name="qty" type="number" step="0.001" min="0" max={left} defaultValue={left} style={{ width: 80 }} />
+                        <NumInput kind="qty" name="qty" min="0" max={left} defaultValue={left} style={{ width: 80 }} />
                         <Submit className="sm" confirm="Bu miktar siparişten iptal edilsin mi?">İptal et</Submit>
                       </form>
                     </div>
@@ -112,7 +113,7 @@ export default async function Siparis({ params }: { params: Promise<{ id: string
                 <input type="hidden" name="salesOrderId" value={o.id} />
                 <input type="hidden" name="kind" value="CARI_TAHSILAT" />
                 <input type="hidden" name="back" value={`/siparisler/${o.id}`} />
-                <label className="f">Tutar (TL)<input name="amount" type="number" step="0.01" min="0.01" required /></label>
+                <label className="f">Tutar (TL)<NumInput kind="money" name="amount" min="0.01" required /></label>
                 <label className="f">Tarih<input type="date" name="date" defaultValue={isoDate(new Date())} /></label>
                 <label className="f wide">Kasa / banka<select name="source" required defaultValue={sources[0]?.id ?? ""}>{sources.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}</select></label>
                 <div className="wide"><Submit>Avansı kaydet</Submit></div>

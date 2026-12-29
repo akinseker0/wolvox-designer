@@ -24,6 +24,7 @@ import { logInvoiceWhatsApp } from "@/app/actions/invoices";
 import { getSetting } from "@/lib/settings";
 import { addInvoiceEarning, removeInvoiceEarning } from "@/app/actions/finance";
 import { jl } from "@/lib/jsonList";
+import { NumInput } from "@/components/num-input";
 
 export default async function FaturaDetay({ params }: { params: Promise<{ id: string }> }) {
   const me = await requirePerm("invoice.view", "invoice.draft", "invoice.issue");
@@ -218,7 +219,7 @@ export default async function FaturaDetay({ params }: { params: Promise<{ id: st
               {kf ? <p className="small">Kur farkı faturası açıldı: <Link href={kf.docType ? `/fatura/alis/${kf.id}` : `/fatura/${kf.id}`}>{kf.invoiceNo ?? kf.docNo ?? "taslak"}</Link></p> : (
                 <form action={makeKurFarki} className="form-grid">
                   <input type="hidden" name="id" value={inv.id} />
-                  <label className="f">Tahsilat günü kuru (1 {inv.currency})<input name="rate" inputMode="decimal" defaultValue={nowRate ? String(nowRate) : ""} required /></label>
+                  <label className="f">Tahsilat günü kuru (1 {inv.currency})<NumInput kind="rate" name="rate" defaultValue={nowRate ? String(nowRate) : ""} required /></label>
                   <p className="small muted wide">Fatura kuru {n(inv.fxRate)}. Fark kur yükselişindeyse müşteriye satış faturası, düşüşteyse müşterinin keseceği fatura için masraf taslağı açılır (fark KDV dahil, %20).</p>
                   <div className="wide"><Submit>Kur farkı taslağı aç</Submit></div>
                 </form>
@@ -261,7 +262,7 @@ export default async function FaturaDetay({ params }: { params: Promise<{ id: st
                 <form action={addInvoiceEarning} className="form-grid">
                   <input type="hidden" name="invoiceId" value={inv.id} />
                   <label className="f">Personel<select name="userId" required defaultValue=""><option value="" disabled>Seçin</option>{staff.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</select></label>
-                  <label className="f">Tutar (TL)<input name="amount" inputMode="decimal" required /></label>
+                  <label className="f">Tutar (TL)<NumInput kind="money" name="amount" required /></label>
                   <label className="f wide">Açıklama<input name="note" maxLength={200} placeholder="Boş bırakılırsa fatura no ve alıcı yazılır" /></label>
                   <div className="wide"><Submit>Hakediş ekle</Submit></div>
                   <p className="small muted wide">Hakediş o kişinin Hakedişler listesinde bekler, ödemesi oradan yapılır. Taslak silinir ya da fatura iptal edilirse bekleyen hakediş de silinir.</p>

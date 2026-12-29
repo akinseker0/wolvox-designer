@@ -7,6 +7,7 @@ import { PageHead, Card, Table, Badge } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { saveTaxCode, toggleTaxCode } from "@/app/actions/taxcodes";
 import Link from "next/link";
+import { NumInput } from "@/components/num-input";
 
 export const metadata = { title: "Fatura tanımları" };
 
@@ -29,7 +30,7 @@ export default async function FaturaTanimlari() {
           </Table>
           <form action={saveTaxCode} className="inline" style={{ marginTop: 8 }}>
             <input type="hidden" name="kind" value="KDV" />
-            <input name="rate" type="number" step="0.01" min="0" max="100" placeholder="Oran %" required style={{ width: 100 }} aria-label="KDV oranı" />
+            <NumInput kind="rate" name="rate" min="0" max="100" placeholder="Oran %" required style={{ width: 100 }} aria-label="KDV oranı" />
             <Submit className="sm">Ekle</Submit>
           </form>
         </Card>

@@ -6,6 +6,7 @@ import { d, n, qty, tl } from "@/lib/format";
 import { PageHead, Card, Table, Empty, Stat } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { applyCount, deleteCount, saveCountLines } from "@/app/actions/stock";
+import { NumInput } from "@/components/num-input";
 
 /** Sayım fişi: sayılan miktar girişi, fark ve fark tutarı (ortalama maliyetle), uygulama */
 export default async function SayimFisi({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ f?: string }> }) {
@@ -53,7 +54,7 @@ export default async function SayimFisi({ params, searchParams }: { params: Prom
                 <tr key={r.l.id}>
                   <td>{r.p?.code ?? "—"}</td><td>{r.p?.name ?? "?"}{r.p?.trackMode ? <div className="small muted">{r.p.trackMode === "LOT" ? "Lot" : "Seri"} izlenir: fark uygulanırken işlenmez, numarasıyla girin</div> : null}</td>
                   <td className="r">{qty(r.sys)} {r.p?.unit?.name ?? ""}</td>
-                  <td className="r">{draft ? <input name={`q_${r.l.id}`} inputMode="decimal" defaultValue={r.cnt == null ? "" : String(r.cnt)} style={{ width: 90 }} /> : r.cnt == null ? "—" : qty(r.cnt)}</td>
+                  <td className="r">{draft ? <NumInput kind="qty" name={`q_${r.l.id}`} defaultValue={r.cnt == null ? "" : String(r.cnt)} style={{ width: 90 }} /> : r.cnt == null ? "—" : qty(r.cnt)}</td>
                   <td className="r" style={r.diff ? { color: r.diff < 0 ? "var(--bad)" : "var(--ok, green)" } : undefined}>{r.diff == null ? "—" : qty(r.diff)}</td>
                   <td className="r">{r.value == null ? "—" : tl(r.value)}</td>
                 </tr>

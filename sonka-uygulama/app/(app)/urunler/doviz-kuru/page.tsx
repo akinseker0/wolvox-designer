@@ -7,6 +7,7 @@ import { Submit } from "@/components/client";
 import { fetchTcmbRate, saveManualRate, saveManualOtherRate } from "@/app/actions/catalog";
 import { CURRENCIES } from "@/lib/fx";
 import { getSetting } from "@/lib/settings";
+import { NumInput } from "@/components/num-input";
 
 const istDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
 const fx4 = (v: Parameters<typeof n>[0]) => n(v).toLocaleString("tr-TR", { minimumFractionDigits: 4 });
@@ -47,7 +48,7 @@ export default async function DovizKuru() {
         {can(u, "fx.manual") ? (
           <Card title="Kuru elle gir">
             <form action={saveManualRate} className="inline">
-              <label className="f">1 USD (TL)<input name="rate" inputMode="decimal" required placeholder="Örn. 49,7892" /></label>
+              <label className="f">1 USD (TL)<NumInput kind="rate" name="rate" required placeholder="Örn. 49,7892" /></label>
               <label className="f">Not<input name="note" placeholder="Örn. Banka kuru" /></label>
               <Submit className="primary">Kuru kaydet</Submit>
             </form>
@@ -62,7 +63,7 @@ export default async function DovizKuru() {
         {can(u, "fx.manual") ? (
           <form action={saveManualOtherRate} className="inline" style={{ marginTop: 8 }}>
             <select name="currency">{CURRENCIES.filter((c) => c !== "TRY" && c !== "USD").map((c) => <option key={c} value={c}>{c}</option>)}</select>
-            <label className="f">Kur (TL)<input name="rate" inputMode="decimal" required /></label>
+            <label className="f">Kur (TL)<NumInput kind="rate" name="rate" required /></label>
             <label className="f">Not<input name="note" /></label>
             <Submit>Kuru kaydet</Submit>
           </form>

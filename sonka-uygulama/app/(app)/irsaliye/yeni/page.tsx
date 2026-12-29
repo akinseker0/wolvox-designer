@@ -12,6 +12,7 @@ import { orderFormRefs } from "@/lib/orderData";
 import { priceFor } from "@/lib/pricing";
 import { WaybillForm, type WbItem, type WbLine } from "../waybill-form";
 import { ShippingFields } from "../shipping-fields";
+import { NumInput } from "@/components/num-input";
 
 const HINT: Record<WaybillType, string> = {
   SATIS: "Müşteriye giden mal. Kesilince seçilen depodan stok düşer; fatura sonra bu irsaliyeden kesilir ve stok tekrar düşmez.",
@@ -97,7 +98,7 @@ export default async function YeniIrsaliye({ searchParams }: { searchParams: Pro
               {!fixed && type !== "TRANSFER" ? (
                 <>
                   <F label="Para birimi"><select name="currency" defaultValue="TRY">{CURRENCIES.map((x) => <option key={x}>{x}</option>)}</select></F>
-                  <F label="Döviz kuru (TL değilse)"><input type="number" name="fxRate" step="any" min="0" /></F>
+                  <F label="Döviz kuru (TL değilse)"><NumInput kind="rate" name="fxRate" min="0" /></F>
                 </>
               ) : null}
             </div>

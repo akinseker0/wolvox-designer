@@ -11,6 +11,7 @@ import { Submit } from "@/components/client";
 import { TagSelects } from "@/components/fis-form";
 import { copyRecurringItems, deleteLedgerItem, saveLedgerItem, toggleLedgerPaid } from "@/app/actions/finance";
 import { findDuplicates, ledgerCategories, ledgerEntries } from "@/lib/incomeExpense";
+import { NumInput } from "@/components/num-input";
 
 const EXP_SUGGEST = ["İşyeri kirası", "Elektrik", "Su", "Doğalgaz", "İnternet", "Telefon", "Bağ-Kur", "SGK primi", "Muhasebe", "Yakıt", "Araç kirası", "Ek maaş", "Vergi"];
 const INC_SUGGEST = ["Kira geliri", "Teşvik", "Faiz geliri", "Diğer gelir"];
@@ -56,7 +57,7 @@ export default async function GelirGider({ searchParams }: { searchParams: Promi
       {item ? <input type="hidden" name="id" value={item.id} /> : null}
       <input type="hidden" name="kind" value={kind} />
       <label className="f">Kalem<input name="title" list={`sug-${kind}`} required defaultValue={item?.title} placeholder={kind === "EXPENSE" ? "Örn. İşyeri kirası" : "Örn. Kira geliri"} /></label>
-      <label className="f">Tutar (₺)<input name="amount" type="number" step="0.01" min="0.01" required defaultValue={item ? n(item.amount) : undefined} /></label>
+      <label className="f">Tutar (₺)<NumInput kind="money" name="amount" min="0.01" required defaultValue={item ? n(item.amount) : undefined} /></label>
       <label className="f">Kategori<select name="categoryId" defaultValue={item?.categoryId ?? ""}><option value="">Kalem adından tahmin et</option>{cats.filter((c) => c.kind === kind && (c.active || c.id === item?.categoryId)).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
       <label className="f">Açıklama<input name="category" defaultValue={item?.category ?? ""} /></label>
       <label className="f">{kind === "EXPENSE" ? "Harcama tarihi" : "Tarih"}<input name="date" type="date" defaultValue={isoDate(item ? item.date : now)} /></label>

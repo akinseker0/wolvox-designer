@@ -13,6 +13,7 @@ import { Submit } from "@/components/client";
 import { transferMoney } from "@/app/actions/bank";
 import { F } from "@/components/ui";
 import { PeriodNav } from "../period-nav";
+import { NumInput } from "@/components/num-input";
 
 type SP = Record<string, string | undefined>;
 
@@ -104,8 +105,8 @@ export default async function Kasalar({ searchParams }: { searchParams: Promise<
         <form action={transferMoney} className="form-grid" style={{ marginTop: 10 }}>
           <label className="f">Kaynak kasa<select name="from" required defaultValue="">{[<option key="" value="" disabled>Seçin</option>, ...all.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)]}</select></label>
           <label className="f">Hedef kasa<select name="to" required defaultValue="">{[<option key="" value="" disabled>Seçin</option>, ...all.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)]}</select></label>
-          <label className="f">Tutar<input name="amount" type="number" step="0.01" min="0.01" required /></label>
-          <F label="Hedefe geçen tutar (para birimi farklıysa)"><input name="toAmount" type="number" step="0.01" min="0" /></F>
+          <label className="f">Tutar<NumInput kind="money" name="amount" min="0.01" required /></label>
+          <F label="Hedefe geçen tutar (para birimi farklıysa)"><NumInput kind="money" name="toAmount" min="0" /></F>
           <F label="Tarih"><input name="date" type="date" defaultValue={isoDate(new Date())} /></F>
           <F label="Dekont no"><input name="docNo" /></F>
           <label className="f">Açıklama<input name="note" placeholder="Örn. bankaya yatırıldı" /></label>

@@ -10,6 +10,7 @@ import {
   bulkMove, ChequeError, deleteCheque, DOC_TYPE, editCheque, enterBordro, isDocType, MOVE_KIND, moveCheque, NEEDS, undoLastMove,
   type ChequeInput, type MoveKind,
 } from "@/lib/cheque";
+import { readNumText } from "@/lib/numparse";
 
 /** Çekirdekteki çek/senet hatalarını kullanıcıya gösterilecek hataya çevirir. */
 async function core<T>(fn: () => Promise<T>): Promise<T> {
@@ -20,8 +21,8 @@ async function core<T>(fn: () => Promise<T>): Promise<T> {
 function decStr(t: string): number | null {
   const s = t.replace(/\s/g, "").replace(/₺|TL/gi, "");
   if (!s) return null;
-  const v = Number(s.includes(",") ? s.replace(/\./g, "").replace(",", ".") : s);
-  return Number.isFinite(v) ? v : NaN;
+  const r = readNumText(s, "money");
+  return r.ok ? r.value : NaN;
 }
 
 /** "box:<id>" | "bank:<id>" */

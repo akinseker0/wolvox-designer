@@ -4,6 +4,7 @@ import { OwnerOptions, WarehouseOptions, type StockRefs } from "@/lib/stockView"
 import { KIND_PURPOSE, SCRAP_REASON } from "@/lib/stockExtra";
 import { Submit } from "@/components/client";
 import { stockOperation } from "@/app/actions/stock";
+import { NumInput } from "@/components/num-input";
 
 type P = { id: string; kind: string; trackMode: string | null; unitName: string | null; unit2Name: string | null; unit2Factor: number | null };
 
@@ -21,7 +22,7 @@ export async function StockOps({ refs, product, open }: { refs: StockRefs; produ
   const track = product ? product.trackMode : "ANY";
   const Common = ({ inbound }: { inbound?: boolean }) => (
     <>
-      <label className="f">Miktar<input name="quantity" inputMode="decimal" defaultValue="1" required style={{ width: 90 }} /></label>
+      <label className="f">Miktar<NumInput kind="qty" name="quantity" defaultValue="1" required style={{ width: 90 }} /></label>
       {product?.unit2Name ? (
         <label className="f">Birim<select name="unit" defaultValue="1"><option value="1">{product.unitName ?? "Ana birim"}</option><option value="2">{product.unit2Name} (× {product.unit2Factor?.toLocaleString("tr-TR")})</option></select></label>
       ) : null}
@@ -38,7 +39,7 @@ export async function StockOps({ refs, product, open }: { refs: StockRefs; produ
       <details open={open === "IN"}><summary><b>Stok girişi</b></summary>
         <form action={stockOperation} className="inline" data-offline="stock"><input type="hidden" name="op" value="IN" /><ProductField />
           <label className="f">Depo<select name="warehouseId" defaultValue={defWh}><WarehouseOptions refs={refs} /></select></label><Common inbound />
-          <label className="f">Birim maliyet (KDV hariç, isteğe bağlı)<input name="unitCost" inputMode="decimal" placeholder="Ortalama maliyete girer" style={{ width: 150 }} /></label>
+          <label className="f">Birim maliyet (KDV hariç, isteğe bağlı)<NumInput kind="price" name="unitCost" placeholder="Ortalama maliyete girer" style={{ width: 150 }} /></label>
           <Submit className="primary">Stok girişi kaydet</Submit></form>
       </details>
       <details open={open === "OUT"}><summary><b>Stok çıkışı</b> (fire / hurda dahil)</summary>

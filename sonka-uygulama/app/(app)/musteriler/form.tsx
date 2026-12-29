@@ -7,6 +7,7 @@ import { getSetting } from "@/lib/settings";
 import { FEATURES } from "@/lib/features";
 import { loadGroupOptions, specialCodeValues, deepestGroupId, SPECIAL_CODE_LABELS, MAX_CODE } from "@/lib/customerGroups";
 import type { Customer, CustomerAddress } from "@prisma/client";
+import { NumInput } from "@/components/num-input";
 
 /** Yeni müşteri / düzenle formu (01-musteriler.md, canlı doğrulanan alanlar) */
 export async function CustomerForm({ action, c, back, phone, draft: d, offline }: { action: (fd: FormData) => Promise<void>; c?: (Customer & { addresses: CustomerAddress[] }) | null; back?: string; phone?: string; draft?: Record<string, string>; offline?: string }) {
@@ -86,7 +87,7 @@ export async function CustomerForm({ action, c, back, phone, draft: d, offline }
         <legend>Ödeme koşulları (isteğe bağlı)</legend>
         <div className="form-grid">
           <F label="Vade (gün)"><input name="dueDays" type="number" min="0" max="3650" step="1" placeholder="ör. 30" defaultValue={v("dueDays", c?.dueDays != null ? String(c.dueDays) : "")} /></F>
-          <F label="İskonto (%)"><input name="discountRate" type="number" min="0" max="100" step="0.01" defaultValue={v("discountRate", c?.discountRate != null ? String(c.discountRate) : "")} /></F>
+          <F label="İskonto (%)"><NumInput kind="pct" name="discountRate" min="0" max="100" defaultValue={v("discountRate", c?.discountRate != null ? String(c.discountRate) : "")} /></F>
           <F label="Döviz birimi">
             <select name="currency" defaultValue={v("currency", c?.currency ?? "TRY")}>
               <option value="TRY">TL</option><option value="USD">USD</option><option value="EUR">EUR</option><option value="GBP">GBP</option>

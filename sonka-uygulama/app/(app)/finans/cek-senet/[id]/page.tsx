@@ -12,6 +12,7 @@ import { Submit } from "@/components/client";
 import { deleteChequeAction, editChequeAction, moveChequeAction, undoChequeMove } from "@/app/actions/cheque";
 import { Attachments } from "@/components/attachments";
 import { CekSenetNav, statusBadge } from "../nav";
+import { NumInput } from "@/components/num-input";
 
 const HINT: Partial<Record<MoveKind, string>> = {
   TAHSIL_KASA: "Kalan tutar kasaya giriş olarak yazılır.",
@@ -160,8 +161,8 @@ export default async function CekSenetKart({ params }: { params: Promise<{ id: s
                   {need.bank ? <label className="f">Banka<select name="bankAccountId" required defaultValue={own ? c.bankAccountId ?? "" : ""}>{!own ? <option value="" disabled>Seçin</option> : null}{banks.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label> : null}
                   {need.boxOrBank ? <label className="f">Kasa / banka<select name="source" required>{boxes.map((b) => <option key={b.id} value={`box:${b.id}`}>{b.name} (kasa)</option>)}{banks.map((b) => <option key={b.id} value={`bank:${b.id}`}>{b.name}</option>)}</select></label> : null}
                   {need.party ? <label className="f">Satıcı<span className="finder-row"><select name="customerId" required defaultValue=""><option value="" disabled>Seçin</option>{suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select><CariBulSelect name="customerId" tedarikci /></span>{!suppliers.length ? <span className="small muted">Tedarikçi işaretli cari yok.</span> : null}</label> : null}
-                  {need.amount ? <label className="f">Tutar<input name="amount" inputMode="decimal" required placeholder={`en çok ${rest.toLocaleString("tr-TR")}`} /></label> : null}
-                  {need.cost ? <label className="f">Protesto masrafı<input name="cost" inputMode="decimal" placeholder="0" /></label> : null}
+                  {need.amount ? <label className="f">Tutar<NumInput kind="money" name="amount" required placeholder={`en çok ${rest.toLocaleString("tr-TR")}`} /></label> : null}
+                  {need.cost ? <label className="f">Protesto masrafı<NumInput kind="money" name="cost" placeholder="0" /></label> : null}
                   <label className="f wide">Açıklama<input name="note" maxLength={200} /></label>
                   <div className="f wide"><Submit className={k === "PROTESTO" || k === "MUSTERIYE_IADE" ? "danger" : undefined} confirm={`${MOVE_KIND[k]}: kaydedilsin mi?`}>{MOVE_KIND[k]}</Submit></div>
                 </form>
@@ -177,7 +178,7 @@ export default async function CekSenetKart({ params }: { params: Promise<{ id: s
             <label className="f">Evrak no<input name="serialNo" defaultValue={c.serialNo} /></label>
             <label className="f">Tarih<input type="date" name="issueDate" defaultValue={isoDate(c.issueDate)} /></label>
             <label className="f">Vade<input type="date" name="dueDate" defaultValue={isoDate(c.dueDate)} required /></label>
-            <label className="f">Tutar<input name="amount" inputMode="decimal" defaultValue={n(c.amount).toFixed(2).replace(".", ",")} required /></label>
+            <label className="f">Tutar<NumInput kind="money" name="amount" defaultValue={n(c.amount).toFixed(2).replace(".", ",")} required /></label>
             {!own ? (
               <>
                 <label className="f">Çekin bankası<input name="drawerBank" defaultValue={c.drawerBank ?? ""} /></label>

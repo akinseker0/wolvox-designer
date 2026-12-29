@@ -4,6 +4,7 @@ import { UrunBul } from "@/components/finder";
 import { DiscInput, discFix } from "@/components/disc-input";
 import { invCalc, fracText, grossUnit, netFromGross, type InvLine } from "@/lib/invoiceCalc";
 import type { InvoiceFormRefs } from "../invoice-form";
+import { NumInput } from "@/components/num-input";
 
 type Line = InvLine & { gp?: number | null }; // gp: KDV dahil yazılan birim fiyat (yalnız formda, gönderilmez)
 type P = { id: string; name: string; price: number; vatRate: number; trackMode?: string | null; unit2?: string | null; unit2Factor?: number | null; disc?: number; src?: string };
@@ -85,9 +86,9 @@ export function PurchaseForm({ action: act, init, products, warehouses, changeHr
           <label className="f">Taksit aralığı<select name="installmentMonths" defaultValue={String(init.installmentMonths ?? 1)}>{[1, 2, 3, 6, 12].map((k) => <option key={k} value={k}>{k} ay</option>)}</select></label>
           {ownCounters.length > 1 ? <label className="f">Seri<select name="counterId" defaultValue={init.counterId ?? ""}><option value="">Varsayılan</option>{ownCounters.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label> : null}
           <label className="f">Para birimi<select name="currency" value={currency} onChange={(e) => { setCurrency(e.target.value); setFxRate(e.target.value === "TRY" ? "" : String(refs.rates[e.target.value] ?? "")); }}>{refs.currencies.map((c) => <option key={c} value={c}>{c}</option>)}</select></label>
-          {currency !== "TRY" ? <label className="f">Kur (1 {currency} = ? TL)<input name="fxRate" inputMode="decimal" value={fxRate} onChange={(e) => setFxRate(e.target.value)} required /></label> : null}
-          <label className="f">Genel iskonto %<input name="discountPct" type="number" step="0.01" min="0" max="100" value={discPct} onChange={(e) => { setDiscPct(e.target.value); if (e.target.value) setDiscAmt(""); }} /></label>
-          <label className="f">ya da tutar ({currency})<input name="discountAmount" type="number" step="0.01" min="0" value={discAmt} onChange={(e) => { setDiscAmt(e.target.value); if (e.target.value) setDiscPct(""); }} /></label>
+          {currency !== "TRY" ? <label className="f">Kur (1 {currency} = ? TL)<NumInput kind="rate" name="fxRate" value={fxRate} onValue={(v) => setFxRate(v)} required /></label> : null}
+          <label className="f">Genel iskonto %<NumInput kind="pct" name="discountPct" min="0" max="100" value={discPct} onValue={(v) => { setDiscPct(v); if (v) setDiscAmt(""); }} /></label>
+          <label className="f">ya da tutar ({currency})<NumInput kind="money" name="discountAmount" min="0" value={discAmt} onValue={(v) => { setDiscAmt(v); if (v) setDiscPct(""); }} /></label>
           {masraf ? <label className="f">Gider kalemi<input name="expenseCategory" list="gider-kalemleri" defaultValue={init.expenseCategory ?? ""} placeholder="Listeden gider kategorisi seçin" /><datalist id="gider-kalemleri">{categories.map((c) => <option key={c} value={c} />)}</datalist></label> : null}
           {refs.projects.length ? <label className="f">Proje<select name="projectId" defaultValue={init.projectId ?? ""} onChange={(e) => onProject(e.target.value)}><option value="">—</option>{refs.projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label> : null}
           {refs.costCenters.length ? <label className="f">Masraf merkezi<select name="costCenterId" defaultValue={init.costCenterId ?? ""}><option value="">—</option>{refs.costCenters.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label> : null}
@@ -118,8 +119,8 @@ export function PurchaseForm({ action: act, init, products, warehouses, changeHr
             {lines.map((l, i) => [
               <tr key={`l${i}`}>
                 <td data-label="Mal / hizmet"><input value={l.name} onChange={(e) => set(i, { name: e.target.value })} placeholder={masraf ? "Örn. kira, elektrik, kargo" : "Mal / hizmet adı"} />{l.productId && !masraf ? <span className="small muted">stoklu ürün</span> : null}</td>
-                <td data-label="Miktar"><input type="number" step="0.001" min="0" value={l.quantity} onChange={(e) => set(i, { quantity: Number(e.target.value), qty2: null })} /></td>
-                <td data-label={incl ? "Birim fiyat (KDV dahil)" : "Birim fiyat"}><input type="number" step="any" min="0" value={shown(l)} onChange={(e) => set(i, incl ? { gp: Number(e.target.value) } : { unitPrice: Number(e.target.value) })} /></td>
+                <td data-label="Miktar"><NumInput kind="qty" min="0" value={l.quantity} onValue={(v) => set(i, { quantity: Number(v), qty2: null })} /></td>
+                <td data-label={incl ? "Birim fiyat (KDV dahil)" : "Birim fiyat"}><NumInput kind="price" min="0" value={shown(l)} onValue={(v) => set(i, incl ? { gp: Number(v) } : { unitPrice: Number(v) })} /></td>
                 <td data-label="KDV %"><select value={l.vatRate} onChange={(e) => set(i, { vatRate: Number(e.target.value) })}>{defs.vatRates.map((v) => <option key={v} value={v}>{v}</option>)}</select></td>
                 <td data-label="İskonto % / TL"><DiscInput line={l} onChange={(p) => set(i, p)} /></td>
                 <td className="r" data-label="KDV">{cur(t.rows[i]?.vat ?? 0)}</td>
@@ -134,7 +135,7 @@ export function PurchaseForm({ action: act, init, products, warehouses, changeHr
                     {(t.rows[i]?.withholding ?? 0) > 0 ? <span className="muted">Tevkifat {cur(t.rows[i].withholding)} (vergi dairesine siz ödersiniz)</span> : null}
                     {refs.costCenters.length ? <label>Masraf merkezi <select value={l.costCenterId ?? ""} onChange={(e) => set(i, { costCenterId: e.target.value || null })}><option value="">Faturadaki</option>{refs.costCenters.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label> : null}
                     {refs.projects.length ? <label>Proje <select value={l.projectId ?? ""} onChange={(e) => set(i, { projectId: e.target.value || null })}><option value="">Faturadaki</option>{refs.projects.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label> : null}
-                    {!masraf && u2(l) ? <label>{u2(l)!.unit2} <input type="number" step="any" min="0" value={l.qty2 ?? ""} onChange={(e) => { const v = Number(e.target.value); set(i, v > 0 ? { qty2: v, quantity: Math.round(v * u2(l)!.unit2Factor! * 1000) / 1000 } : { qty2: null }); }} style={{ width: 80 }} /> <span className="muted">× {u2(l)!.unit2Factor!.toLocaleString("tr-TR")} = {l.quantity.toLocaleString("tr-TR")}</span></label> : null}
+                    {!masraf && u2(l) ? <label>{u2(l)!.unit2} <NumInput kind="qty" min="0" value={l.qty2 ?? ""} onValue={(t) => { const v = Number(t); set(i, v > 0 ? { qty2: v, quantity: Math.round(v * u2(l)!.unit2Factor! * 1000) / 1000 } : { qty2: null }); }} style={{ width: 80 }} /> <span className="muted">× {u2(l)!.unit2Factor!.toLocaleString("tr-TR")} = {l.quantity.toLocaleString("tr-TR")}</span></label> : null}
                     {(() => {
                       // [MÜŞTERİ 7c.8] seri / lot izlenen ürün: alışta numara depoya girer, alış iadesinde çıkar (irsaliyeden gelen satırda irsaliyede sorulur)
                       const track = !masraf && l.productId && !(l.source ?? "").startsWith("WB:") ? products.find((p) => p.id === l.productId)?.trackMode ?? null : null;

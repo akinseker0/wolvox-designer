@@ -17,6 +17,7 @@ import { technicians } from "@/lib/wo";
 import { cancelPaymentLink, createPaymentLink } from "@/app/actions/pay";
 import { BankPick } from "@/components/bank-pick";
 import { enabledProviders, PAY_STATUS, PROVIDER_LABEL } from "@/lib/pay/core";
+import { NumInput } from "@/components/num-input";
 
 type Cust = { id: string; name: string; phone: string | null; isCompany: boolean; partner: { name: string } | null } | null;
 const group = (c: Cust) => (!c ? "Müşteri seçilmedi" : FEATURES.partner && c.partner ? `Partner · ${c.partner.name}` : "Müşteri");
@@ -142,7 +143,7 @@ export default async function Alacaklar({ searchParams }: { searchParams: Promis
           <Card id="tahsil" title={`Tahsil et · ${w.orderNo} · ${w.customer.name}`}>
             <form action={collectReceivable} className="form-grid">
               <input type="hidden" name="id" value={w.id} />
-              <label className="f">Alınan tutar (kalan {tl(w.remaining)})<input name="amount" type="number" step="0.01" min="0.01" max={w.remaining} defaultValue={w.remaining} required /></label>
+              <label className="f">Alınan tutar (kalan {tl(w.remaining)})<NumInput kind="money" name="amount" min="0.01" max={w.remaining} defaultValue={w.remaining} required /></label>
               <label className="f">Ödeme<select name="paymentMethod" defaultValue="CASH"><option value="CASH">Nakit</option><option value="CARD">Kredi kartı</option><option value="TRANSFER">Havale / EFT</option><option value="OTHER">Diğer (açıklamaya yazın)</option></select></label>
               <BankPick banks={banks} canAdd={can(u, "settings.bankPos")} />
               <label className="f wide">Açıklama<input name="note" /></label>

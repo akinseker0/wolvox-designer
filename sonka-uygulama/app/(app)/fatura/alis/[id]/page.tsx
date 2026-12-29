@@ -14,6 +14,7 @@ import { fmtDate } from "@/lib/rental";
 import { PURCHASE_TYPES, PURCHASE_STATUS, PURCHASE_STOCK, isPurchaseType } from "@/lib/purchase";
 import { postPurchase, cancelPurchase, deletePurchaseDraft } from "@/app/actions/purchases";
 import { makeKurFarki } from "@/app/actions/invoices";
+import { NumInput } from "@/components/num-input";
 
 const day = (d: Date | null) => (d ? d.toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" }) : "—");
 
@@ -122,7 +123,7 @@ export default async function AlisDetay({ params }: { params: Promise<{ id: stri
               {kf ? <p className="small">Kur farkı faturası açıldı: <Link href={kf.docType ? `/fatura/alis/${kf.id}` : `/fatura/${kf.id}`}>{kf.invoiceNo ?? kf.docNo ?? "taslak"}</Link></p> : (
                 <form action={makeKurFarki} className="form-grid">
                   <input type="hidden" name="id" value={inv.id} />
-                  <label className="f">Ödeme günü kuru (1 {inv.currency})<input name="rate" inputMode="decimal" defaultValue={nowRate ? String(nowRate) : ""} required /></label>
+                  <label className="f">Ödeme günü kuru (1 {inv.currency})<NumInput kind="rate" name="rate" defaultValue={nowRate ? String(nowRate) : ""} required /></label>
                   <p className="small muted wide">Fatura kuru {n(inv.fxRate)}. Kur yükseldiyse tedarikçinin keseceği fatura için masraf taslağı, düştüyse tedarikçiye satış faturası taslağı açılır (fark KDV dahil, %20).</p>
                   <div className="wide"><Submit>Kur farkı taslağı aç</Submit></div>
                 </form>

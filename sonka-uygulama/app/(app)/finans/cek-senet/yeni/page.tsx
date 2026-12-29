@@ -10,10 +10,12 @@ import { AddRowButton, Submit } from "@/components/client";
 import { CustomerPick } from "@/components/customer-pick";
 import { enterChequeBordro } from "@/app/actions/cheque";
 import { CekSenetNav } from "../nav";
+import { readNumText } from "@/lib/numparse";
+import { NumInput } from "@/components/num-input";
 
 type SP = { tur?: string; yon?: string; customerId?: string; mq?: string; adet?: string; ilk?: string; artis?: string; tutar?: string; banka?: string; defter?: string; no?: string };
 type Row = { serialNo: string; dueDate: string; amount: string };
-const dec = (s?: string) => { const t = (s ?? "").trim(); if (!t) return null; const v = Number(t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : t); return Number.isFinite(v) ? v : null; };
+const dec = (s?: string) => { const t = (s ?? "").trim(); if (!t) return null; const r = readNumText(t, "money"); return r.ok ? r.value : null; };
 
 /** Toplu girişte ilk vadeye ay ekler; saat diliminden bağımsız, ay sonunu aşmaz (31 Ocak + 1 ay = 28 / 29 Şubat). */
 function vadeAy(ilk: string, ay: number): string {
@@ -106,7 +108,7 @@ export default async function YeniBordro({ searchParams }: { searchParams: Promi
                     <tr key={i}>
                       <td><input name="serialNo" defaultValue={r.serialNo} style={{ width: 120 }} placeholder={tur === "KENDI_CEKI" && FEATURES.cekDefteri ? "defterden" : cek ? "" : "boşsa portföy no"} /></td>
                       <td><input type="date" name="dueDate" defaultValue={r.dueDate} /></td>
-                      <td><input name="amount" inputMode="decimal" defaultValue={r.amount} style={{ width: 120 }} /></td>
+                      <td><NumInput kind="money" name="amount" defaultValue={r.amount} style={{ width: 120 }} /></td>
                       {tur === "MUSTERI_CEKI" ? (
                         <>
                           <td><input name="drawerBank" style={{ width: 130 }} /></td>
@@ -146,7 +148,7 @@ export default async function YeniBordro({ searchParams }: { searchParams: Promi
                 <label className="f">Adet<input form="toplu" name="adet" type="number" min={1} max={60} defaultValue={sp.adet ?? ""} required /></label>
                 <label className="f">İlk vade<input form="toplu" type="date" name="ilk" defaultValue={sp.ilk ?? ""} required /></label>
                 <label className="f">Vade artışı (ay)<input form="toplu" name="artis" type="number" min={0} max={24} defaultValue={sp.artis ?? "1"} /></label>
-                <label className="f">Evrak başına tutar<input form="toplu" name="tutar" inputMode="decimal" defaultValue={sp.tutar ?? ""} /></label>
+                <label className="f">Evrak başına tutar<NumInput kind="money" form="toplu" name="tutar" defaultValue={sp.tutar ?? ""} /></label>
                 {tur !== "KENDI_CEKI" ? <label className="f">İlk evrak no<input form="toplu" name="no" defaultValue={sp.no ?? ""} placeholder="ör. 0001234" /><span className="small muted">Sonraki satırlara birer artırılarak yazılır</span></label> : null}
                 <div className="f wide"><button form="toplu">Satırları oluştur</button></div>
               </div>

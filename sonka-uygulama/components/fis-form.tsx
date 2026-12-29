@@ -5,6 +5,7 @@ import { FIS_KIND } from "@/lib/bank-labels";
 import { F } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { saveFis } from "@/app/actions/bank";
+import { NumInput } from "@/components/num-input";
 
 /** Masraf merkezi, proje, şube, personel seçimi (kasa / banka fişi, gelir-gider) */
 export async function TagSelects({ v }: { v?: { costCenterId?: string | null; projectId?: string | null; branchId?: string | null; staffUserId?: string | null } }) {
@@ -36,12 +37,12 @@ export async function FisForm({ target, kind, back, currency }: { target: string
       <input type="hidden" name="target" value={target} />
       <input type="hidden" name="back" value={back} />
       <F label="Fiş türü"><select name="category" required defaultValue={kinds[0][0]}>{kinds.map(([k, x]) => <option key={k} value={k}>{x.label} ({x.sign > 0 ? "giriş" : "çıkış"})</option>)}</select></F>
-      <F label={`Tutar (${currency})`}><input name="amount" type="number" step="0.01" min="0.01" required /></F>
+      <F label={`Tutar (${currency})`}><NumInput kind="money" name="amount" min="0.01" required /></F>
       <F label="Tarih"><input name="date" type="date" defaultValue={isoDate(new Date())} /></F>
       <F label="Dekont / belge no"><input name="docNo" /></F>
       <F label="Cari (havale, EFT, nakit giriş-çıkışta)"><span className="finder-row"><select name="customerId" defaultValue=""><option value="">— cariye yazılmaz</option>{customers.map((c) => <option key={c.id} value={c.id}>{c.name}{c.customerNo ? ` · ${c.customerNo}` : ""}</option>)}</select><CariBulSelect name="customerId" /></span></F>
-      {kind === "bank" ? <F label={`İşlem masrafı (${currency}, isteğe bağlı)`}><input name="fee" type="number" step="0.01" min="0" placeholder="Havale / EFT ücreti" /></F> : null}
-      {currency !== "TRY" ? <F label="Kur (cari için, boşsa günün kuru)"><input name="fxRate" type="number" step="0.0001" min="0" /></F> : null}
+      {kind === "bank" ? <F label={`İşlem masrafı (${currency}, isteğe bağlı)`}><NumInput kind="money" name="fee" min="0" placeholder="Havale / EFT ücreti" /></F> : null}
+      {currency !== "TRY" ? <F label="Kur (cari için, boşsa günün kuru)"><NumInput kind="rate" name="fxRate" min="0" /></F> : null}
       <TagSelects />
       <F label="Açıklama" wide><input name="note" /></F>
       <div className="wide"><Submit className="primary">Fişi kaydet</Submit></div>
