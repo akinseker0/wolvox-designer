@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { mailboxOptions } from "@/lib/einvoice/mailbox";
 import { einvStatusTr } from "@/lib/einvoice/statusText";
 import { notFound } from "next/navigation";
 import { requirePerm, can } from "@/lib/auth";
@@ -32,6 +33,8 @@ export default async function Irsaliye({ params }: { params: Promise<{ id: strin
   const invs = [...new Map(invLines.map((x) => [x.invoice.id, x.invoice])).values()];
   const live = !w.cancelledAt;
   const canInvoice = live && !!target && w.lines.some((l) => wbLineLeft(l) > 0) && can(me, "invoice.draft", "invoice.issue", "purchase.manage");
+  // [2026-12-29] alıcının birden çok e-İrsaliye posta kutusu: gönderimde seçilir, cari için hatırlanır
+  const pk = w.customer ? await mailboxOptions("irsaliye", w.customer.taxNumber || w.customer.nationalId || "") : { list: [] as string[], picked: null as string | null };
   const eAllowed = can(me, "waybills.edespatch") && (t === "SATIS" || t === "ALIS_IADE") && !!w.customerId;
   const dst = eAllowed ? await despatchState() : null;
   // Gönderilmemişse eksikleri baştan göster (göndermeden önce düzeltilsin)
@@ -158,7 +161,12 @@ export default async function Irsaliye({ params }: { params: Promise<{ id: strin
               {live && dst.enabled && !eProblems.length && (!w.einvStatus || w.einvStatus === "RED" || (w.einvStatus === "DENEME" && dst.mode === "AKTIF")) ? (
                 <KeepForm action={sendEDespatch} className="inline" style={{ marginTop: 8, flexWrap: "wrap" }}>
                   <input type="hidden" name="id" value={w.id} />
-                  {dst.mode === "AKTIF" ? <input name="alias" placeholder="Alıcı posta kutusu (boşsa sorulur)" maxLength={200} style={{ minWidth: 240 }} /> : null}
+                  {dst.mode !== "AKTIF" ? null : pk.list.length > 1 ? (
+                    <select name="alias" defaultValue={pk.picked ?? ""} required style={{ minWidth: 240 }} aria-label="Alıcının posta kutusu">
+                      {pk.picked ? null : <option value="" disabled>Posta kutusu seçin ({pk.list.length} kutu var)</option>}
+                      {pk.list.map((a) => <option key={a} value={a}>{a.replace(/^urn:mail:/i, "")}</option>)}
+                    </select>
+                  ) : <input name="alias" placeholder="Alıcı posta kutusu (boşsa sorulur)" maxLength={200} style={{ minWidth: 240 }} />}
                   <Submit className="primary" confirm={dst.mode === "AKTIF" ? `e-İrsaliye ${PROVIDER_LABEL[dst.provider]}${dst.env === "TEST" ? " test ortamına" : " üzerinden GİB'e"} gönderilsin mi? Gönderilen e-İrsaliye geri alınamaz.` : "e-İrsaliye deneme kaydı oluşturulsun mu?"}>{dst.mode === "AKTIF" ? "e-İrsaliye gönder" : "e-İrsaliye (deneme)"}</Submit>
                 </KeepForm>
               ) : null}

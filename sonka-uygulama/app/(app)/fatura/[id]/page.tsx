@@ -27,6 +27,7 @@ import { addInvoiceEarning, removeInvoiceEarning } from "@/app/actions/finance";
 import { jl } from "@/lib/jsonList";
 import { NumInput } from "@/components/num-input";
 import { KeepForm } from "@/components/keep-form";
+import { mailboxOptions } from "@/lib/einvoice/mailbox";
 
 export default async function FaturaDetay({ params }: { params: Promise<{ id: string }> }) {
   const me = await requirePerm("invoice.view", "invoice.draft", "invoice.issue");
@@ -61,6 +62,8 @@ export default async function FaturaDetay({ params }: { params: Promise<{ id: st
     editEarn ? db.user.findMany({ where: { isActive: true }, select: { id: true, name: true }, orderBy: { name: "asc" } }) : [],
   ]);
   const kind = draft ? (gib?.isTaxpayer ? "EFATURA" : "EARSIV") : inv.kind;
+  // [2026-12-29] alıcının birden çok e-Fatura posta kutusu: kesimde hangisine gideceği seçilir, cari için hatırlanır
+  const pk = draft && inv.buyerTaxNo ? await mailboxOptions("fatura", inv.buyerTaxNo) : { list: [], picked: null };
   const sentOut = inv.direction === "GIDEN" && viaIntegrator(inv.einvProvider);
   // [MÜŞTERİ 2026-12-28] Wolvox / GİB portalında kesilmiş, Sonka'da yalnız kaydedilen fatura
   const harici = inv.einvProvider === "HARICI";
@@ -146,6 +149,14 @@ export default async function FaturaDetay({ params }: { params: Promise<{ id: st
                   ) : (
                     <p className="small wide">{gib?.isTaxpayer ? "Alıcı e-Fatura mükellefi listesinde: e-Fatura kesilir." : "Alıcı e-Fatura mükellefi listesinde değil: e-Arşiv kesilir."} <b>Deneme kesimi</b>: entegratöre gitmez, resmi değildir; cari ve stok kaydı yapılır.</p>
                   )}
+                  {tc.mode === "AKTIF" && pk.list.length > 1 ? (
+                    <label className="f wide"><span>Alıcının posta kutusu ({pk.list.length} kutu var)</span>
+                      <select name="pkAlias" defaultValue={pk.picked ?? ""} required>
+                        {pk.picked ? null : <option value="" disabled>Seçin</option>}
+                        {pk.list.map((a) => <option key={a} value={a}>{a.replace(/^urn:mail:/i, "")}</option>)}
+                      </select>
+                    </label>
+                  ) : null}
                   <label className="f wide"><span><input type="checkbox" name="ack" required /> Alıcı bilgilerini ve tutarları kontrol ettim</span></label>
                   <div className="wide"><Submit className="primary">{kind === "EFATURA" ? "Faturayı kes (e-Fatura)" : "Faturayı kes (e-Arşiv)"}</Submit></div>
                 </KeepForm>

@@ -3,7 +3,7 @@
 //  1) Ayarlar'dan indirilip entegratör portalına "fatura şablonu" olarak yüklenir;
 //  2) "Kesilen faturaya göm" açıksa UBL'de AdditionalDocumentReference (DocumentType XSLT) olarak gider.
 // Doğrulanmadı: GİB / entegratör doğrulayıcısında denenmedi. Sabit metinler (başlık, üst not, alt not, banka satırları) şablona yazılır;
-// tutarlar, taraflar, satırlar ve notlar faturadan okunur. "Yalnız …" satırı ve imza alanı yalnız Sonka PDF'inde.
+// tutarlar, taraflar, satırlar ve notlar faturadan okunur. İmza alanı yalnız Sonka PDF'inde; "Yalnız …" UBL notundan toplamların altına yazılır.
 // Karekod (509 sıra no VUK Genel Tebliği; GİB Karekod Standardı Kılavuzu v1.0 §2.1-2.2) faturadan okunan alanlarla tarayıcıda çizilir
 // (gömülü qrcode betiği). Doğrulanmadı: entegratör görüntüleyicisi betik çalıştırmıyorsa karekod çıkmaz; entegratör testinde bakılmalı.
 import { esc } from "./xml";
@@ -11,6 +11,7 @@ import type { InvoiceLookFull } from "../invoiceDesign";
 import { EARSIV_ELEKTRONIK, INTERNET_IBARE, RETURN_SECTION } from "../saleInfo";
 
 // Notlar kapalı olsa da yasal ibareler (internet satışı, elektronik iletim) ve internet satışı bilgileri yazılır.
+const WORDS_NOTE = "cbc:Note[starts-with(.,'Yalnız ')]"; // tutar yazıyla: toplamların altında, Not listesinde değil
 const LEGAL_NOTE = `cbc:Note[.='${INTERNET_IBARE}' or .='${EARSIV_ELEKTRONIK}' or starts-with(.,'Satışın yapıldığı web adresi:')]`;
 import { QRCODE_JS } from "./qrcodeJs";
 
@@ -109,8 +110,9 @@ table{width:100%;border-collapse:collapse;margin-top:8px}td,th{padding:6px;text-
  <div><span>Vergiler dahil toplam</span><b><xsl:call-template name="para"><xsl:with-param name="v" select="cac:LegalMonetaryTotal/cbc:TaxInclusiveAmount"/></xsl:call-template></b></div>
  <xsl:if test="cac:WithholdingTaxTotal"><div><span>Tevkif edilen KDV</span><b>−<xsl:call-template name="para"><xsl:with-param name="v" select="cac:WithholdingTaxTotal/cbc:TaxAmount"/></xsl:call-template></b></div></xsl:if>
  <div class="grand"><span>Ödenecek tutar</span><span><xsl:call-template name="para"><xsl:with-param name="v" select="cac:LegalMonetaryTotal/cbc:PayableAmount"/></xsl:call-template></span></div>
+ ${f.yaziyla ? `<xsl:for-each select="${WORDS_NOTE}"><div><i><xsl:value-of select="."/></i></div></xsl:for-each>` : ""}
 </div>
-${f.not ? `<xsl:if test="cbc:Note"><div class="notes"><div class="lbl">Not</div><xsl:for-each select="cbc:Note"><div><xsl:value-of select="."/></div></xsl:for-each></div></xsl:if>` : `<xsl:if test="${LEGAL_NOTE}"><div class="notes"><xsl:for-each select="${LEGAL_NOTE}"><div><xsl:value-of select="."/></div></xsl:for-each></div></xsl:if>`}
+${f.not ? `<xsl:if test="cbc:Note[not(starts-with(.,'Yalnız '))]"><div class="notes"><div class="lbl">Not</div><xsl:for-each select="cbc:Note[not(starts-with(.,'Yalnız '))]"><div><xsl:value-of select="."/></div></xsl:for-each></div></xsl:if>` : `<xsl:if test="${LEGAL_NOTE}"><div class="notes"><xsl:for-each select="${LEGAL_NOTE}"><div><xsl:value-of select="."/></div></xsl:for-each></div></xsl:if>`}
 <xsl:if test="cbc:Note[.='${INTERNET_IBARE}']"><div class="notes"><div class="lbl">İade bölümü</div><div>${RETURN_SECTION.split("\n").map(esc).join("</div><div>")}</div></div></xsl:if>
 ${f.banka && opts.banks.length ? `<div class="notes"><div class="lbl">Ödeme</div>${opts.banks.map((b) => `<div>${esc(b)}</div>`).join("")}</div>` : ""}
 ${look.footer ? `<div class="foot">${esc(look.footer)}</div>` : ""}

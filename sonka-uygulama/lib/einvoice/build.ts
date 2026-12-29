@@ -3,6 +3,7 @@
 // indirimine eklenir (UBL'de satırın AllowanceCharge'ı); KDV iskontolu matrah üzerinden; tevkifat = KDV × oran;
 // ödenecek = KDV dahil toplam − tevkifat. Döviz faturasında tutarlar döviz cinsinden, kur PricingExchangeRate'te.
 import { invCalc } from "../invoiceCalc";
+import { tutarYaziyla } from "../invoiceDesign";
 import type { EinvKind, ExportOut, OutInvoice, OutLine, Party } from "./types";
 import { EARSIV_ELEKTRONIK, INTERNET_IBARE, internetRows, type SaleInfo } from "../saleInfo";
 
@@ -25,6 +26,8 @@ export type BuildInput = {
     exemptionCode?: string | null; exemptionReason?: string | null; withholdingCode?: string | null; withholdingName?: string | null; withholdingRate?: number | null; gtip?: string | null;
   }[];
   notes?: (string | null | undefined)[];
+  /** [2026-12-29] "Yalnız …" (tutar yazıyla) nota yazılsın: entegratörün PDF'inde de görünür */
+  words?: boolean;
   docNo?: string | null;
   ref?: { id: string; date: Date } | null;
   despatch?: { id: string; date: Date }[];
@@ -87,7 +90,7 @@ export function buildOut(p: BuildInput): OutInvoice {
     uuid: p.uuid, id: p.id, issueDate: p.issueDate, kind: p.kind,
     profile: exp ? "IHRACAT" : p.kind === "EARSIV" ? "EARSIVFATURA" : p.scenario,
     typeCode: TYPE_CODE[p.type] ?? "SATIS", currency, fxRate: currency === "TRY" ? null : p.fxRate ?? null,
-    notes: [...(p.notes ?? []), p.docNo ? `Belge no: ${p.docNo}` : null, ...(exp ? [] : saleNotes(p.saleInfo, p.kind))].filter((x): x is string => !!x && !!x.trim()),
+    notes: [...(p.notes ?? []), p.docNo ? `Belge no: ${p.docNo}` : null, ...(exp ? [] : saleNotes(p.saleInfo, p.kind)), p.words ? tutarYaziyla(r2(lineExtension + vat - withholding), currency) : null].filter((x): x is string => !!x && !!x.trim()),
     supplier: internet ? { ...p.supplier, website: internet.web } : p.supplier, customer, senderAlias: p.senderAlias ?? null, receiverAlias: p.kind === "EFATURA" ? p.receiverAlias ?? null : null,
     lines, taxes, withholdings: [...byWh.values()], generalDiscount: c.discount,
     totals: { lineExtension, allowance: 0, lineDiscount: r2(lines.reduce((a, l) => a + l.discount, 0)), taxExclusive: lineExtension, vat, taxInclusive: r2(lineExtension + vat), withholding, payable: r2(lineExtension + vat - withholding) },

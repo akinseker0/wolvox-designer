@@ -17,6 +17,7 @@ import { companyParty, einvState, EINV_KEY, EINV_ARCHIVE } from "./manager";
 import { GIB_DESPATCH_PK, despatchProblems, type OutDespatch } from "./despatch";
 import { designXslt, despatchEmbed } from "./xsltData";
 import { EInvoiceError, safeMsg, type DespatchProvider, type Http, type Party, type ProviderKey } from "./types";
+import { pickMailbox, MailboxChoiceError } from "./mailbox";
 
 const s = (v: unknown) => (typeof v === "string" ? v.trim() : v == null ? "" : String(v));
 
@@ -60,14 +61,15 @@ export async function despatchProvider(opts: { provider?: ProviderKey; testMode?
 
 /** Alıcının e-İrsaliye posta kutusu. Kayıtlı kullanıcı değilse GİB'in varsayılan kutusu (mal kâğıt çıktıyla taşınır).
  *  Sorgu başarısızsa önbelleğe bakar; o da yoksa hata (irsaliye gönderilmez, sonra yeniden denenir). */
-export async function resolveDespatchAlias(p: DespatchProvider, taxNo: string): Promise<{ alias: string; isUser: boolean; cached: boolean }> {
+export async function resolveDespatchAlias(p: DespatchProvider, taxNo: string, chosen?: string | null): Promise<{ alias: string; isUser: boolean; cached: boolean }> {
   const vkn = taxNo.replace(/\D/g, "");
   try {
     const r = await p.lookupDespatchUser(vkn);
-    const alias = r.aliases[0] ?? null;
+    const alias = await pickMailbox("irsaliye", vkn, r.aliases, chosen); // [2026-12-29] birden çok kutuda seçim
     await db.gibTaxpayer.upsert({ where: { vkn }, update: { isDespatchUser: !!alias, despatchAlias: alias }, create: { vkn, title: r.title ?? "", isTaxpayer: false, isDespatchUser: !!alias, despatchAlias: alias } });
     return { alias: alias ?? GIB_DESPATCH_PK, isUser: !!alias, cached: false };
   } catch (e) {
+    if (e instanceof MailboxChoiceError) throw e;
     const c = await db.gibTaxpayer.findUnique({ where: { vkn } });
     if (c && c.isDespatchUser != null) return { alias: c.isDespatchUser && c.despatchAlias ? c.despatchAlias : GIB_DESPATCH_PK, isUser: !!c.isDespatchUser, cached: true };
     throw new EInvoiceError(`Alıcının e-İrsaliye kullanıcısı olup olmadığı sorgulanamadı (${e instanceof Error ? safeMsg(e.message, 160) : "bilinmeyen hata"})`, true);
@@ -166,7 +168,9 @@ async function sent(id: string, no: string | null, gib: string | null) {
 
 /** Resmi e-İrsaliyenin kopyası: UPLOAD_DIR/.einv-arsiv/irs-<id>.xml|pdf (nokta ile başlayan klasör /api/dosya'dan verilmez).
  *  En iyi çaba: entegratör belgeyi hazırlamadıysa sonraki durum sorgusunda yeniden denenir. */
-export async function archiveDespatch(id: string): Promise<boolean> {
+// [2026-12-29] final değilse ara kopya: dosyalar yazılır ama einvArchived açılmaz (sonraki istekte yenilenir).
+// Durum "başarılı" olunca (final) son, imzalı hâl yazılır ve einvArchived = true.
+export async function archiveDespatch(id: string, final = false): Promise<boolean> {
   const w = await db.waybill.findUnique({ where: { id }, select: { id: true, einvUuid: true, einvProvider: true, einvEnv: true, einvArchived: true } });
   if (!w?.einvUuid || !w.einvProvider || w.einvProvider === "SIMULASYON" || w.einvArchived) return !!w?.einvArchived;
   try {
@@ -179,9 +183,10 @@ export async function archiveDespatch(id: string): Promise<boolean> {
     const folder = path.join(UPLOAD_DIR, EINV_ARCHIVE);
     await mkdir(folder, { recursive: true });
     const safe = `irs-${w.id.replace(/[^a-z0-9]/gi, "")}`;
+    const pdfOk = !!pdf && pdf.bytes.subarray(0, 4).toString() === "%PDF";
     await writeFile(path.join(folder, `${safe}.xml`), xml.bytes);
-    if (pdf && pdf.bytes.subarray(0, 4).toString() === "%PDF") await writeFile(path.join(folder, `${safe}.pdf`), pdf.bytes);
-    await db.waybill.update({ where: { id: w.id }, data: { einvArchived: true } });
+    if (pdfOk) await writeFile(path.join(folder, `${safe}.pdf`), pdf.bytes);
+    if (final && pdfOk) await db.waybill.update({ where: { id: w.id }, data: { einvArchived: true } });
     return true;
   } catch { return false; }
 }

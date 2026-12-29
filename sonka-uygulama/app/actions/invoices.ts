@@ -21,6 +21,7 @@ import { XSLT_DESIGN_MAX, DESPATCH_EMBED_KEY, activeKey, designsKey, isXsltDoc, 
 import { xsltAccess, XSLT_PHONE_MSG } from "@/lib/einvoice/xsltAccess";
 import { redirect } from "next/navigation";
 import { rateOf } from "@/lib/fx";
+import { mailboxNeedsChoice } from "@/lib/einvoice/mailbox";
 import { einvState, einvProvider, companyParty, resolveKind, deliver, PROVIDER_LABEL, PROVIDER_TO } from "@/lib/einvoice/manager";
 import { writeInvoiceLines } from "@/lib/invoice-lines";
 import { takeDocNo, thisYear } from "@/lib/doc-counter";
@@ -283,7 +284,7 @@ export async function saveInvoiceDraft(fd: FormData) {
   if (!can(me, "invoice.issue")) return fail("Taslak kaydedildi; faturayı kesme yetkisi olan kişi keser.", `/fatura/${id}`);
   if (str(fd, "ack") !== "on") return fail("Taslak kaydedildi. Kesmek için 'Alıcı bilgilerini ve tutarları kontrol ettim' kutusunu işaretleyin.", `/fatura/${id}`);
   const r = await attempt(async () => {
-    try { return await issueOne(me, id); }
+    try { return await issueOne(me, id, optStr(fd, "pkAlias")); }
     catch (e) { if (e instanceof UserError) throw new UserError(`Taslak kaydedildi ama fatura kesilemedi: ${e.message}`); throw e; }
   });
   if (!r.ok) return fail(r.msg, `/fatura/${id}`);
@@ -320,14 +321,20 @@ export async function issueInvoice(fd: FormData) {
   const me = await requirePerm("invoice.issue");
   const id = str(fd, "id");
   if (str(fd, "ack") !== "on") return fail("Önce 'Alıcı bilgilerini ve tutarları kontrol ettim' kutusunu işaretleyin");
-  const r = await attempt(() => issueOne(me, id));
-  if (!r.ok) return fail(r.msg, `/fatura/${id}`);
+  const r = await attempt(() => issueOne(me, id, optStr(fd, "pkAlias")));
+  // [2026-12-29] alıcının birden çok posta kutusu var: sayfa yeniden kurulur, kutu seçimi formda çıkar
+  if (!r.ok) return fail(r.msg, (await needsPk(id)) ? `/fatura/${id}?kutu=1` : `/fatura/${id}`);
   return done(r.msg, `/fatura/${id}`);
 }
 
 type Me = Awaited<ReturnType<typeof requirePerm>>;
 
-async function issueOne(me: Me, id: string): Promise<{ msg: string; ok: boolean }> {
+async function needsPk(id: string) {
+  const inv = await db.invoice.findUnique({ where: { id }, select: { buyerTaxNo: true } });
+  return mailboxNeedsChoice("fatura", inv?.buyerTaxNo);
+}
+
+async function issueOne(me: Me, id: string, pk?: string | null): Promise<{ msg: string; ok: boolean }> {
   {
     const inv = await db.invoice.findUnique({ where: { id } });
     if (!inv || inv.status !== "DRAFT") throw new UserError("Yalnız taslak fatura kesilir");
@@ -350,7 +357,7 @@ async function issueOne(me: Me, id: string): Promise<{ msg: string; ok: boolean 
       await companyParty().catch((e) => { throw new UserError(e.message); });
       const p = await einvProvider().catch((e) => { throw new UserError(e.message); });
       if (inv.type === "IHRACAT") { kind = "EFATURA"; alias = GTB_ALIAS; }
-      else { const k = await resolveKind(p, inv.buyerTaxNo).catch((e) => { throw new UserError(e.message); }); kind = k.kind; alias = k.alias; cached = k.cached; }
+      else { const k = await resolveKind(p, inv.buyerTaxNo, pk).catch((e) => { throw new UserError(e.message); }); kind = k.kind; alias = k.alias; cached = k.cached; }
       if (kind === "EFATURA" && st.edmSenderAliasMissing) throw new UserError("Alıcı e-Fatura mükellefi; EDM gönderici etiketi (GB) girilmemiş. Fatura kesilmedi (Ayarlar > Entegrasyonlar > e-Fatura / e-Arşiv > EDM: gönderici etiketi)");
       if (st.provider === "EDM" && st.env === "TEST") invoiceNo = await uniqueTestNo(kind === "EFATURA" ? "EFT" : "ARS", thisYear(), async (no) => !!(await db.invoice.findFirst({ where: { invoiceNo: no, direction: "GIDEN" }, select: { id: true } })));
     } else {
