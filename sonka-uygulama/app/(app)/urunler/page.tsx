@@ -78,7 +78,8 @@ export default async function Urunler({ searchParams }: { searchParams: Promise<
         <Link className="btn primary" href="/urunler/yeni">Ürün ekle</Link>
       </PageHead>
       <SubTabs items={CATALOG_TABS} active="/urunler" />
-      <div className={sel ? "stok-kart" : "grid g2"} style={{ alignItems: "start" }}>
+      {/* [2026-12-29 ekran incelemesi 12] kart seçilmemişken liste tam genişlikte; sağda boş "kart seçin" kutusu yok */}
+      <div className={sel ? "stok-kart" : undefined} style={{ alignItems: "start" }}>
         <div className={sel ? "sk-list" : undefined}>
         <Card>
           <form className="inline" action="/urunler" style={{ marginBottom: 8 }}>
@@ -103,7 +104,7 @@ export default async function Urunler({ searchParams }: { searchParams: Promise<
         </Card>
         </div>
         <div className={sel ? "sk-detail" : undefined}>
-          {!sel ? <Card><Empty>Düzenlemek için soldan bir ürün kartı seçin.</Empty></Card> : (
+          {!sel ? null : (
             <>
               <Card title={sel.name} right={<span className="small">{qty(bal.get(sel.id) ?? 0)} {sel.unit?.name ?? ""} · {refs!.company} malı{reserved ? <> · ayrılan {qty(reserved)} · kullanılabilir <b>{qty((bal.get(sel.id) ?? 0) - reserved)}</b></> : null}</span>}>
                 <div className="small" style={{ marginBottom: 6 }}>

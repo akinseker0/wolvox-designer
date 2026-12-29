@@ -29,7 +29,8 @@ export default async function Receteler({ searchParams }: { searchParams: Promis
     <>
       <PageHead title="Reçeteler" sub="Bir mamulü üretmek için gereken malzeme, hizmet (işçilik) ve diğer maliyetler."><NewRecipeButton available={products.length > 0} /></PageHead>
       <UretimNav active="/stok/uretim/receteler" />
-      <div className="grid g2">
+      {/* [2026-12-29 ekran incelemesi 12] liste tam genişlikte (Depo, Üretim sütunları kesilmez), yeni reçete formu altında */}
+      <div>
         <Card title="Reçeteler">
           <form className="inline" action="/stok/uretim/receteler" style={{ marginBottom: 8 }}>
             <input name="q" defaultValue={term} placeholder="Üretim kodu, adı, mamul" />

@@ -23,7 +23,7 @@ export function ContractFields({ k, addresses, devices, picked, services, staff,
       <F label="Teknik personel"><select name="technicianId" defaultValue={k?.technicianId ?? ""}><option value="">Atanmamış (merkez)</option>{techs.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></F>
       <F label="Sorumlu personel"><select name="responsibleId" defaultValue={k?.responsibleId ?? ""}><option value="">Yok</option>{staff.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></F>
       <F label="Bakım adresi"><select name="addressId" defaultValue={k?.addressId ?? addresses[0]?.id ?? ""}><option value="">Ana adres</option>{addresses.map((a) => <option key={a.id} value={a.id}>{a.isPrimary ? "Ana adres" : a.label ?? "Adres"} · {addressLine(a)}</option>)}</select></F>
-      <div className="f wide"><span>Kapsanan cihazlar</span>
+      <div className="f wide"><span className="f-head">Kapsanan cihazlar</span>
         {devices.length === 0 ? <span className="small muted">Müşteride kayıtlı cihaz yok; müşteri sayfasından ekleyebilirsiniz.</span> : devices.map((dv) => (
           <label key={dv.id} className="chk"><input type="checkbox" name="deviceId" value={dv.id} defaultChecked={picked.includes(dv.id)} /> {dv.label}{dv.serialNo ? ` · ${dv.serialNo}` : ""}</label>
         ))}

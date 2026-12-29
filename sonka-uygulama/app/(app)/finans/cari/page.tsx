@@ -47,7 +47,7 @@ export default async function CariHesaplar({ searchParams }: { searchParams: Pro
         </form>
       }>
         {rows.length === 0 ? <Empty>Bakiyesi olan cari yok.</Empty> : (
-          <Table head={["Cari", "Tür", "Telefon", <span key="b" className="r">Borç</span>, <span key="a" className="r">Alacak</span>, <span key="k" className="r">Bakiye</span>, <span key="i" className="r">İleri tarihli</span>, ""]}>
+          <Table stack head={["Cari", "Tür", "Telefon", <span key="b" className="r">Borç</span>, <span key="a" className="r">Alacak</span>, <span key="k" className="r">Bakiye</span>, <span key="i" className="r">İleri tarihli</span>, ""]}>
             {rows.map(({ c, b }) => (
               <tr key={c.id}>
                 <td><Link href={`/musteriler/${c.id}`}>{c.name}</Link>{FEATURES.partner && c.partner ? <div className="small muted">Partner · {c.partner.name}</div> : null}</td>

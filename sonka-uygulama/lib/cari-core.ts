@@ -275,5 +275,6 @@ export async function cariBalances(tx: Tx, now = new Date()) {
 /** Bakiye yazısı: pozitif = cari bize borçlu, negatif = biz cariye borçluyuz (Wolvox "B" / "A" gösterimi). */
 export function cariText(balance: number) {
   if (Math.abs(balance) < 0.005) return tl(0);
-  return balance > 0 ? `${tl(balance)} (B)` : `${tl(-balance)} (A)`;
+  // bölünmez boşluk: (B) / (A) tutarın yanından alt satıra düşmez
+  return balance > 0 ? `${tl(balance)}\u00a0(B)` : `${tl(-balance)}\u00a0(A)`;
 }

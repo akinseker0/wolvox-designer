@@ -22,7 +22,8 @@ export function RepeatRows({ kind, rows, types }: { kind: "phone" | "email"; row
           </button>
         </div>
       ))}
-      <button type="button" className="btn sm" onClick={() => setList((l) => [...l, blank()])}>{phone ? "Numara ekle" : "E-posta ekle"}</button>
+      {/* [2026-12-29] ekle düğmesi son satırın yanına değil altına (satırlar inline-flex olduğu için yanına düşüyordu) */}
+      <div><button type="button" className="btn sm" onClick={() => setList((l) => [...l, blank()])}>{phone ? "Numara ekle" : "E-posta ekle"}</button></div>
     </div>
   );
 }

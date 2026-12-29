@@ -129,7 +129,7 @@ export function QuoteForm({ action, items, init, customer, picker, vatRates, rat
             </>
           )}
           {projects.length ? <label className="f">Proje<select name="projectId" defaultValue={init.projectId ?? ""}><option value="">Projeye bağlı değil</option>{projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label> : null}
-          <div className="f">Fiyatlar
+          <div className="f"><span className="f-head">Fiyatlar</span>
             <span className="seg">
               <button type="button" className={incl ? "on" : ""} onClick={() => setIncl(true)}>KDV dahil</button>
               <button type="button" className={!incl ? "on" : ""} onClick={() => setIncl(false)}>KDV hariç</button>

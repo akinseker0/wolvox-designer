@@ -31,7 +31,8 @@ export default async function SatinAlmaSiparisi({ params }: { params: Promise<{ 
         <Link className="btn" href="/satin-alma">Satın alma siparişleri</Link>
       </PageHead>
       <Card title="Satırlar">
-        <Table head={["Ürün", "Miktar", "Gelen", "Kalan", "Birim fiyat (KDV hariç)", "İsk. %", "KDV %"]} foot={<tr><th colSpan={6} className="r">Toplam (KDV dahil)</th><th className="r">{tl(poTotal(o.lines))}</th></tr>}>
+        {/* [2026-12-29 ekran incelemesi 15] satır tutarı kendi başlığıyla; alt toplam o sütunun altında (önceden KDV % altındaydı) */}
+        <Table head={["Ürün", "Miktar", "Gelen", "Kalan", "Birim fiyat (KDV hariç)", "İsk. %", "KDV %", "Tutar (KDV dahil)"]} foot={<tr><th colSpan={7} className="r">Toplam (KDV dahil)</th><th className="r">{tl(poTotal(o.lines))}</th></tr>}>
           {o.lines.map((l) => (
             <tr key={l.id}>
               <td>{l.productId ? <Link href={`/urunler?u=${l.productId}`}>{l.name}</Link> : l.name}</td>
@@ -41,6 +42,7 @@ export default async function SatinAlmaSiparisi({ params }: { params: Promise<{ 
               <td className="r">{tl(l.unitPrice)}</td>
               <td className="r">{n(l.discountPct) || ""}</td>
               <td className="r">{l.vatRate}</td>
+              <td className="r">{tl(poTotal([l]))}</td>
             </tr>
           ))}
         </Table>

@@ -47,7 +47,7 @@ export default async function AlisListe({ searchParams }: { searchParams: Promis
           </form>
         </div>
         {!rows.length ? <Empty add={!tur && !durum && !term ? { href: "/fatura/alis/yeni", label: "İlk alış belgesini ekle" } : null}>Henüz alış belgesi yok. Tedarikçiden gelen faturalar ve masraf belgeleri burada listelenir.</Empty> : (
-          <Table head={["Tarih", "Belge no", "Tür", "Tedarikçi", "Fatura no", "Vade", "Tutar", "Kalan", "Durum"]}>
+          <Table stack head={["Tarih", "Belge no", "Tür", "Tedarikçi", "Fatura no", "Vade", "Tutar", "Kalan", "Durum"]}>
             {rows.map((r) => (
               <tr key={r.id}>
                 <td>{fmtDate(r.issuedAt ?? r.createdAt)}</td>

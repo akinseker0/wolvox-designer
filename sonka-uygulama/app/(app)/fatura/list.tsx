@@ -35,7 +35,7 @@ export async function InvoiceList({ path, kindSelect, ...p }: { path: string; ki
       {!rows.length ? <Empty>Bu ölçütlerde fatura yok.</Empty> : (
         <>
           <p className="small muted">{rows.length} fatura · kesilenlerin TL toplamı (iadeler düşülmüş): <b>{tl(sumTl)}</b></p>
-          <Table head={["Tarih", "Fatura no", "Belge no", "Alıcı", "Tür", "Tutar", "Kalan", "Durum"]}>
+          <Table stack head={["Tarih", "Fatura no", "Belge no", "Alıcı", "Tür", "Tutar", "Kalan", "Durum"]}>
             {rows.map((r) => {
               const t = totalsOf(r.totals);
               return (

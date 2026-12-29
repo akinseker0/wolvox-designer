@@ -281,8 +281,9 @@ export function SeriBul({ getProduct, getWarehouse, value, onChange }: { getProd
 /** Sunucu formlarında seri / lot kutusunun yanına: ürünü ve depoyu aynı formdaki alanlardan okur, kutuya yazar. */
 export function SeriBulField({ name = "serials", product = "productId", productId, warehouse = "warehouseId", warehouseId }: { name?: string; product?: string; productId?: string; warehouse?: string; warehouseId?: string }) {
   const host = useRef<HTMLSpanElement>(null);
-  const form = () => host.current?.closest("form") ?? null;
-  const field = (n: string) => form()?.querySelector<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(`[name="${n}"]`) ?? null;
+  // Kutu formun içinde değilse (tabloda form= ile bağlı kutu) yanındaki kutunun bağlı olduğu form kullanılır
+  const form = () => host.current?.closest("form") ?? host.current?.parentElement?.querySelector<HTMLInputElement>("input[form]")?.form ?? null;
+  const field = (n: string) => { const m = form()?.elements.namedItem(n); const x = m instanceof RadioNodeList ? m[0] : m; return x instanceof HTMLInputElement || x instanceof HTMLSelectElement || x instanceof HTMLTextAreaElement ? x : null; };
   return (
     <span ref={host} className="finder-host">
       <SeriBul getProduct={() => { if (productId) return productId; const v = field(product)?.value ?? ""; return v.startsWith("PRODUCT:") ? v.slice(8) : v.includes(":") ? null : v; }} getWarehouse={() => warehouseId ?? field(warehouse)?.value}

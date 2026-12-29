@@ -11,13 +11,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CHANGED, enqueue, flush, getSnapshot, qAll, qDel, qPut, refreshSnapshot, sentList, type QItem, type SentItem, type Snapshot } from "@/lib/offline-store";
 import { NumInput } from "@/components/num-input";
 import { phoneError } from "@/lib/phoneCheck";
+import { tl } from "@/lib/format"; // eksi tutar "-₺" biçiminde, uygulamanın her yerindeki gibi
 
 type Cust = Snapshot["customers"][number] & { pending?: boolean };
 type Job = Snapshot["jobs"][number];
 type Fields = Record<string, string>;
 type SaveFn = (kind: string, summary: string, fields: Fields, files?: Blob[]) => Promise<void>;
 
-const tl = (v: number) => "₺" + v.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const when = (iso: string) => new Date(iso).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 const hm = (iso: string) => new Date(iso).toLocaleTimeString("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit" });
 const day = (iso: string) => new Date(iso).toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" });

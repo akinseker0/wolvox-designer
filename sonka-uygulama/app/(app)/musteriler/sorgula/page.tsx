@@ -84,7 +84,7 @@ export default async function MusteriListe({ searchParams }: { searchParams: Pro
           </KeepForm>
         </details>
       ) : null}
-      <Table sort head={["", "ID", "Görünen ad", "Telefon", "İlçe / il", ...(FEATURES.partner ? ["Müşteri grubu"] : []), ...(showGroup ? ["Grup / özel kod"] : []), "İşlemler"]} foot={<>{count} kayıt{pages > 1 ? <> · Sayfa {page}/{pages} {page > 1 ? <Link href={`?${qs}${qs ? "&" : ""}sayfa=${page - 1}`}>‹ Önceki</Link> : null} {page < pages ? <Link href={`?${qs}${qs ? "&" : ""}sayfa=${page + 1}`}>Sonraki ›</Link> : null}</> : null}</>}>
+      <Table stack sort head={["", "ID", "Görünen ad", "Telefon", "İlçe / il", ...(FEATURES.partner ? ["Müşteri grubu"] : []), ...(showGroup ? ["Grup / özel kod"] : []), "İşlemler"]} foot={<>{count} kayıt{pages > 1 ? <> · Sayfa {page}/{pages} {page > 1 ? <Link href={`?${qs}${qs ? "&" : ""}sayfa=${page - 1}`}>‹ Önceki</Link> : null} {page < pages ? <Link href={`?${qs}${qs ? "&" : ""}sayfa=${page + 1}`}>Sonraki ›</Link> : null}</> : null}</>}>
         {rows.map((c) => {
           return (
             <tr key={c.id}>

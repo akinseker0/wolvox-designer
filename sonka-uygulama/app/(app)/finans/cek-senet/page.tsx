@@ -71,8 +71,8 @@ export default async function CekSenet({ searchParams }: { searchParams: Promise
       </div>
       <div className="actions" style={{ marginBottom: 10 }}>
         <span className="small muted">Vadesi yaklaşan:</span>
-        <Link className={`btn sm${gun === 7 ? " primary" : ""}`} href="/finans/cek-senet?gun=7">Önümüzdeki 7 gün · {cnt(soon(7))} evrak · {soonText(7)}</Link>
-        <Link className={`btn sm${gun === 30 ? " primary" : ""}`} href="/finans/cek-senet?gun=30">30 gün · {cnt(soon(30))} evrak · {soonText(30)}</Link>
+        <Link className={`btn sm wrap${gun === 7 ? " primary" : ""}`} href="/finans/cek-senet?gun=7">Önümüzdeki 7 gün · {cnt(soon(7))} evrak · {soonText(7)}</Link>
+        <Link className={`btn sm wrap${gun === 30 ? " primary" : ""}`} href="/finans/cek-senet?gun=30">30 gün · {cnt(soon(30))} evrak · {soonText(30)}</Link>
         <Link className="btn sm" href="/finans/cek-senet?durum=KREDI">Bankada teminatta</Link>
         <Link className={`btn sm${sp.teminat === "1" ? " primary" : ""}`} href="/finans/cek-senet?teminat=1&durum=hepsi">Teminat evrakı</Link>
         <Link className="btn sm" href="/finans/cek-senet/takvim">Vade takvimi</Link>
