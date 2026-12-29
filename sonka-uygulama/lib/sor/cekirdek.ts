@@ -51,14 +51,14 @@ export function yazi(s: string): string {
 export type Sozcuk = { t: string; kok: string | null; ham: string; bilinen?: boolean; /** Konuşma dilindeki fiilin yazı hâli: "edicem" → edecegim, "bitiyo" → bitiyor (yalnız konu eşleştirmede) */ alt?: string[] };
 // Bitişik yazılanlar: "nekadar", "kaçtane", "varmı", "buay"
 const BITISIK: [RegExp, string][] = [[/\bnekadar/g, "ne kadar"], [/\bkac(tane|adet|para|kisi|gun)\b/g, "kac $1"], [/\b(var|yok)(mi|midir|miydi)\b/g, "$1 $2"], [/\bbu(ay|hafta|yil|sene)\b/g, "bu $1"], [/\bencok\b/g, "en cok"],
-  [/\bkdr\b/g, "kadar"], [/\bzmn\b/g, "zaman"], [/\bnezaman/g, "ne zaman"], [/\bnasi\b/g, "nasil"], [/\bnoldu\b/g, "ne oldu"], [/\bnap(icam|cam|icaz|caz|iyoz|iyoruz|iyim|ayim)\b/g, "ne yapacagim"], [/\bexele\b/g, "excele"],
+  [/\bkdr\b/g, "kadar"], [/\blazm\b/g, "lazim"], [/\bzamandi\b/g, "zaman"], [/\bzmn\b/g, "zaman"], [/\bnezaman/g, "ne zaman"], [/\bnasi\b/g, "nasil"], [/\bnoldu\b/g, "ne oldu"], [/\bnap(icam|cam|icaz|caz|iyoz|iyoruz|iyim|ayim)\b/g, "ne yapacagim"], [/\bexele\b/g, "excele"],
   [/\b([a-z]+(?:yorum|yoruz|lazim|gerek))(da|de)\b/g, "$1 $2"],
   // soru eki bitişik: "yaptımı", "kaldımı", "yapabiliyomuyum"
   [/\b([a-z]{2,}[iu]yo)(m[iu])(y[iu]m|y[iu]z|s[iu]n)\b/g, "$1r $2$3"], [/\b([a-z]+(?:[dt][iu][mk]?|m[iu]s|[iu]yor|[ea]cek|[ea]cak|bilir|lar|ler))(m[iu])(y[iu]m|y[iu]z|s[iu]n)?\b/g, "$1 $2$3"]];
 // "Mavi Diş e", "Selin Koç un": ayrı yazılmış hâl ekleri
 const AYRI_EK = new Set("e a i u si in un nin nun ye yi yu den dan nden ndan".split(" "));
 /** Konuşma dilindeki eş anlamlılar (yalnız konu eşleştirmede; isim aramasında kullanılmaz) */
-const ES_ANLAM: [RegExp, string][] = [[/^yolla/, "gonder"], [/^kaydir/, "ertele"], [/^otele/, "ertele"], [/^e[xks]+el/, "excel"], [/^foto(?!g)/, "fotograf"], [/^dukkan/, "magaza"], [/^toptanci/, "tedarikci"], [/^(eleman|calisan|isci)(?=$|[iaeludn])/, "personel"], [/^parola/, "sifre"], [/^anlasma/, "sozlesme"], [/^pahali/, "fiyat"]];
+const ES_ANLAM: [RegExp, string][] = [[/^yolla/, "gonder"], [/^kaydir/, "ertele"], [/^otele/, "ertele"], [/^e[xks]+el/, "excel"], [/^foto(?!g)/, "fotograf"], [/^dukkan/, "magaza"], [/^[wv]h?ats?[ae]p/, "whatsapp"], [/^toptanci/, "tedarikci"], [/^(eleman|calisan|isci)(?=$|[iaeludn])/, "personel"], [/^parola/, "sifre"], [/^anlasma/, "sozlesme"], [/^pahali/, "fiyat"]];
 export function parcala(soru: string): Sozcuk[] {
   // ham: cevapta gösterilen, yazıldığı hâliyle sözcük
   const hamlar = new Map(soru.split(/[\s,;!?()"“”:]+/).map((h) => [harfsiz(h).replace(/[^a-z0-9]/g, ""), h.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "")]));
@@ -165,7 +165,7 @@ const SORU_COKLU = ["su an", "su anda", "su anki", "su ana kadar", "ne kadar", "
 const NASIL_SORU = new Set(("ne nasil nasildir nereden nerden nereye nerede nerde neresi neresinden neresinde hangi menu menude menuden menusu menusunden ekran ekrandan ekranda sayfa sayfadan sayfada bolum bolumden yer yerden yeri yerden istiyorum istiyoruz isterim lazim gerek gerekir gerekiyor gerekli "
   + "mi miyim miyiz mu bana biri birini bir bi bu su ben biz benim icin ve ile ya da de peki acaba lutfen merhaba selam anlat anlatir misin soyle soyler goster gosterir yardim yardimci ol olur oluyor olacak olabilir yol yolu yontem adim adimlari sekilde sey seyi "
   + "programda programa programdan sonka sonkada sonkaya sistemde sisteme sistemden uygulamada var yok zorunda gerekirse bilmiyorum diye direkt burada burda buradan yine hala acaba muyuz muyum bulamadim bulamiyorum yapamadim yapamiyorum ogrenmek ogreneyim dogru once sonra simdi").split(" "));
-const NASIL_FIIL = /^(yap(ar|il|iyor|a|ac|mak|ma|sam|sak|t|ip)|ed(er|il|iyor|ec|ey|ebil|ip)|et(mek|me|sem|tir)|olur|olmali|gor(ur|uyor|ebil|mek|un|eyim)|bak(ar|ab|mak|il|iyor)|bul(ur|un|mak|ab|uyor)|al(ir|in|abil|iyor|mak|acag))/;
+const NASIL_FIIL = /^(yap(ar|il|iyor|a|ac|mak|ma|sam|sak|t|ip)|ed(er|il|iyor|ec|ey|ebil|ip)|et(mek|me|sem|tir)|olur|olmali|yaz(iyor|acag|ilir|il)|isle(n|r|y)|gir(iyor|ec|ilir)|bas(iyor|ar|il)|gor(ur|uyor|ebil|mek|un|eyim)|bak(ar|ab|mak|il|iyor)|bul(ur|un|mak|ab|uyor)|al(ir|in|abil|iyor|mak|acag))/;
 const NASIL_NIYET = /^(nasil|nereden|nerden|nereye|nerede|nerde|neresi|istiyorum|istiyoruz|lazim|gerek|menu|neden|niye|yariyor|yarar|yolu)/;
 const NASIL_FIIL_NIYET = /(mek|mak|ecegim|acagim|ecegiz|acagiz|iyorum|uyorum|ebilirim|abilirim|ebiliriz|abiliriz|eyim|ayim|elim|alim|sem|sam|ilir|ulur|elir|alir|inir|unur|erim|arim|irim|urum|meliyim|maliyim|meliyiz|maliyiz|meli|mali|ebiliyor|abiliyor|ebilir|abilir)$/;
 /** Bir işin nasıl yapılacağı mı soruluyor ("fatura nasıl kesilir", "teklif vermek istiyorum") */
@@ -372,6 +372,8 @@ export function donemCoz(tok: Sozcuk[], bugun: string): { donem: Donem | null; m
         const g = gun(bugun, fark); return sonuc({ key: "aralik", bas: g, bit: g, etiket: `${GUN_AD[gi]} ${tarihYaz(g)}` }, i, t2 === "gunu" || t2 === "gununde" ? 3 : 2);
       }
     }
+    // "bugüne kadar", "şimdiye dek": bütün geçmiş (en çok beş yıl)
+    if (["bugune", "simdiye", "gunumuze"].includes(t) && ["kadar", "dek", "degin"].includes(t1 ?? "")) return sonuc({ key: "aralik", bas: `${Y - 4}-01-01`, bit: bugun, etiket: `${Y - 4} başından bugüne` }, i, 2);
     if (t === "haftaya") return sonuc(donemYap("gelecekhafta", bugun), i, 1);
     if (birim(t) === "hafta" && (t1 === "sonu" || t1 === "sonunda")) { const d = donemYap("buhafta", bugun); return sonuc({ ...d, key: "aralik", bas: gun(d.bas, 5), etiket: "Hafta sonu", tekrar: "hafta" }, i, 2); }
     if (t === "gunluk") return sonuc(donemYap("bugun", bugun), i, 1);

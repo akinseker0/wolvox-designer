@@ -127,7 +127,7 @@ export const ISIMLI_HESAP: Record<string, Tek> = {
   },
   async cari_cihaz(v, { u }) {
     const l = await db.customerDevice.findMany({ where: { customerId: v.id, active: true }, orderBy: { createdAt: "desc" }, select: { label: true, brand: true, model: true, serialNo: true, installedAt: true, warrantyEnd: true } });
-    return { metin: l.length ? `${v.ad}: ${say(l.length, "cihaz")}` : `${v.ad}: kayıtlı cihaz yok`, satirlar: ilk(l.map((x) => [[x.label, x.brand, x.model].filter(Boolean).join(" "), [x.serialNo && `Seri ${x.serialNo}`, x.installedAt && `kurulum ${tarih(x.installedAt)}`, x.warrantyEnd && `garanti ${x.warrantyEnd < dayStart() ? "bitti " : ""}${tarih(x.warrantyEnd)}`].filter(Boolean).join(" · ") || "—"])), ...(await cariLink(u, v.id)) };
+    return { metin: l.length ? `${v.ad}: ${say(l.length, "cihaz")}` : `${v.ad}: kayıtlı cihaz yok`, satirlar: ilk(l.map((x) => [[x.label, x.brand, x.model].filter(Boolean).join(" "), [x.serialNo && `Seri ${x.serialNo}`, x.installedAt && `kurulum ${tarih(x.installedAt)}`, x.warrantyEnd && `garanti ${x.warrantyEnd < dayStart() ? "bitti " : ""}${tarih(x.warrantyEnd)}`, !x.warrantyEnd && "garanti tarihi yazılmamış"].filter(Boolean).join(" · ")])), ...(await cariLink(u, v.id)) };
   },
   async cari_bakim(v, { u }) {
     const [r, k, s] = await Promise.all([

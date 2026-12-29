@@ -206,7 +206,9 @@ async function coz(u: CurrentUser, soru: string, tok: Sozcuk[], secilen?: string
     const g = adli.slice(i).filter((x) => adli[i].r.ozgul - x.r.ozgul < 0.01);
     i += g.length;
     const iz = g.filter((x) => izinli(u, x.q));
-    if (!iz.length) { if (ilkGrup && !kart(g[0].q) && !isNiyet && g[0].r.kalan.length <= 5) return yetkiYok(g[0].q.id); continue; }
+    // isim olabilecek bir sözcük yoksa bu konu sorulmuyordur ("aldığı filtreyi geri getirdi")
+    const adVar = g[0].r.kalan.some((k) => !tok[k].bilinen && !atilir(tok[k]) && tok[k].t.length > 1) || dSoz.length > 0 || g[0].q.isim === "urun" || g[0].r.kalan.length === 1;
+    if (!iz.length) { if (ilkGrup && adVar && !kart(g[0].q) && !isNiyet && g[0].r.kalan.length <= 5) return yetkiYok(g[0].q.id); continue; }
     ilkGrup = false;
     let bulunan: { x: Eslesme<SorguTanim>; a: AdSonuc<Varlik> }[] = [], depo: Varlik | undefined, aranan = "";
     for (const x of iz) {
@@ -230,6 +232,11 @@ async function coz(u: CurrentUser, soru: string, tok: Sozcuk[], secilen?: string
           const ortak = kes.filter((l) => l.length).reduce((a, b) => a.filter((v) => b.some((w) => w.id === v.id)));
           if (r.tam.length) { kalan = k2; if (ortak.length === 1) depo = ortak[0]; }
         }
+      }
+      // "Akuamax'a ne kadar takmışız": ürün yalnız markasından bulunduysa ve o adda cari de varsa hangisi olduğu sorulur
+      if (tur === "urun" && r.tam.length && r.tam.every((a) => a.disAd)) {
+        const c = (await varlikAra(u, "cari", kalan, [])).tam.filter((a) => a.kesin).slice(0, 2), cq = ISIMLI.filter((q) => ["cari_borc", "cari_kart"].includes(q.id) && izinli(u, q));
+        if (c.length && cq.length) return son({ ok: false, mesaj: "Hangisini soruyorsunuz?", oneriler: [...c.flatMap((a) => cq.map((q) => ({ id: `${q.id}:cari:${a.kayit.id}`, baslik: `${a.kayit.ad}: ${q.baslik}` }))), ...r.tam.slice(0, 2).map((a) => ({ ...secenek(x.q, a.kayit), baslik: `${a.kayit.ad}: ${x.q.baslik}` }))].slice(0, EN_COK_SECENEK) }, null, "isim");
       }
       aranan ||= kalan.map((k) => k.ham).join(" ");
       bulunan.push(...r.tam.filter((a) => a.kesin || !kart(x.q)).map((a) => ({ x, a })));

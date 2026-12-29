@@ -33,7 +33,7 @@ export function adUyar(q: Sozcuk, w: string): 0 | 1 | 2 | 3 {
 }
 
 export type Aday = { id: string; ad: string; /** Aranırken bakılan öteki yazılar (unvan, kod, kategori) */ ek?: string[] };
-export type AdSonuc<T> = { kayit: T; /** Tutan sözcük sayısı */ tutan: number; puan: number; /** Her sözcük aynen ya da ekiyle tuttu */ kesin: boolean; /** Adın tamamı yazılmış */ tamAd: boolean; /** Ayırt edici bir sözcük tuttu */ ozgu: boolean; /** Dönem sanılıp isimde geçen sözcükler ("Kasım Yılmaz") */ yan: number };
+export type AdSonuc<T> = { kayit: T; /** Tutan sözcük sayısı */ tutan: number; puan: number; /** Her sözcük aynen ya da ekiyle tuttu */ kesin: boolean; /** Adın tamamı yazılmış */ tamAd: boolean; /** Ayırt edici bir sözcük tuttu */ ozgu: boolean; /** Dönem sanılıp isimde geçen sözcükler ("Kasım Yılmaz") */ yan: number; /** Yalnız marka / kategori / unvan tuttu, adın kendisi değil */ disAd?: boolean };
 
 /** Kalan sözcükleri kayıtlarla karşılaştırır. Bütün sözcükleri tutan kayıtlar varsa yalnız onlar; kesin eşleşme varsa yazım hatalılar elenir.
  *  yan: soruda geçen, konuya ya da döneme sayılmış ama isimde de olabilecek sözcükler (yalnız sıralamada). */
@@ -55,7 +55,7 @@ export function adEslestir<T extends Aday>(kalan: Sozcuk[], kayitlar: T[], yan: 
     if (!tutan) continue;
     let y = 0;
     for (const q of yan) { const i = hep.findIndex((w, j) => !kull.has(j) && adUyar(q, w) >= 2 && w.length >= 3); if (i >= 0) { kull.add(i); y++; } }
-    const r: AdSonuc<T> = { kayit: k, tutan, puan: puan + y * 2, kesin: zayif === 0, ozgu, tamAd: adW.every((_, i) => kull.has(i)), yan: y };
+    const r: AdSonuc<T> = { disAd: ![...kull].some((i) => i < adW.length), kayit: k, tutan, puan: puan + y * 2, kesin: zayif === 0, ozgu, tamAd: adW.every((_, i) => kull.has(i)), yan: y };
     if (tutan === ara.length) tam.push(r); else kismi.push(r);
   }
   const sira = (a: AdSonuc<T>, b: AdSonuc<T>) => Number(b.kesin) - Number(a.kesin) || b.yan - a.yan || Number(b.tamAd) - Number(a.tamAd) || b.puan - a.puan || a.kayit.ad.localeCompare(b.kayit.ad, "tr");
