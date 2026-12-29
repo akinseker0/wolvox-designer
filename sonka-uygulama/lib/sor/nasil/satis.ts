@@ -29,6 +29,10 @@ export const NASIL_SATIS: NasilTanim[] = [
     ek: ["cevir*", "cevri*", "donustur*", "don*", "yap*", "aktar*", "olustur*", "ac*", "satis", "kabul", "edilen", "onaylanan", "musteri"],
     konu: "teklifler#siparise-cevir", link: "/teklifler", linkAd: "Teklifler", yetki: ["quotes.manage"],
     ornekler: ["teklif siparişe nasıl çevrilir", "teklifi siparişe dönüştürmek istiyorum", "kabul edilen tekliften sipariş açma"] },
+  { id: "n_teklif_fatura", baslik: "Tekliften fatura kesme", gruplar: [["teklif*"], ["fatura*"]], degil: ["siparis"],
+    ek: ["cevir*", "cevri*", "donustur*", "don*", "yap*", "aktar*", "olustur*", "kes*", "satis", "kabul", "edilen", "onaylanan", "musteri"],
+    konu: "teklifler#faturaya", link: "/teklifler", linkAd: "Teklifler", yetki: ["orders.manage"],
+    ornekler: ["teklif faturaya nasıl çevrilir", "teklifi faturaya dönüştürmek istiyorum", "tekliften fatura kesmek istiyorum"] },
   { id: "n_teklif_sil", baslik: "Teklif silme", gruplar: [["teklif"], ["sil*", "kaldir*", "iptal"]],
     ek: ["yanlis", "eski", "et*", "edil*", "ediyor*", "edec*", "verilen"],
     konu: "teklifler#teklif-sil", link: "/teklifler", linkAd: "Teklifler", yetki: ["quotes.delete"],
@@ -106,7 +110,7 @@ export const NASIL_SATIS: NasilTanim[] = [
 
   // ---- Mağaza satışı ----
   { id: "n_satis_yap", baslik: "Satış yapma", gruplar: [["satis", "satisi", "satmak", "sattim", "satiyorum", "satacagim", "sattik"], ["yap*", "gir*", "kaydet*", "kayded*", "yaz*", "ac*", "ekle*", "gerceklestir*", "urun", "mal", "mali", "mala", "malin", "mallari", "barkod*", "magaza*", "pesin", "perakende"]],
-    ek: ["yeni", "musteri", "musteriye", "musterisiz", "nakit", "kart", "kartla", "taksitle", "urun", "cihaz", "barkodla", "magazadan", "hizli", "veresiye", "elden"],
+    ek: ["yeni", "musteri", "musteriye", "musterisiz", "nakit", "kart", "kartla", "urun", "cihaz", "barkodla", "magazadan", "hizli", "veresiye", "elden"],
     konu: "satislar#satis", link: "/satis/yeni", linkAd: "Yeni satış", yetki: ["sales.pos"],
     ornekler: ["satış nasıl yapılır", "mağazadan ürün sattım nereye gireceğim", "barkodla satış yapmak istiyorum", "peşin satış nasıl girilir"] },
   { id: "n_satis_iptal", baslik: "Satış iptali ve iade", gruplar: [["satis", "satisi", "satilan"], ["iptal", "iade", "sil*", "geri al*"]],

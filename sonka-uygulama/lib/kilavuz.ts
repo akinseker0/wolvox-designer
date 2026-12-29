@@ -459,6 +459,12 @@ export const GUIDE: GuideTopic[] = [
         "4. Teslim tarihi, depo ve sevk adresini girip \"Siparişi oluştur\"a basın.",
         "Düğme, teklif kabul edildiyse ve kayıtlı bir müşteriye aitse çıkar; satış siparişi yetkisi gerekir. Müşteri elle yazıldıysa önce \"Düzenle\" ile kayıtlı müşteri seçin.",
       ] },
+      { id: "faturaya", title: "Tekliften fatura kesme", perms: ["orders.manage"], text: [
+        "1. Satış > Teklifler sayfasında teklifin numarasına basın, durumunu \"Kabul edildi\" yapın.",
+        "2. \"Siparişe dönüştür\"e basıp siparişi oluşturun.",
+        "3. Açılan siparişte \"Fatura oluştur\"a basın; satırlar faturaya gelir.",
+        "Tekliften doğrudan fatura kesilmez, arada sipariş olur.",
+      ] },
       { id: "teklif-sil", title: "Teklif silme", perms: ["quotes.delete"], text: [
         "1. Satış > Teklifler sayfasında teklifin numarasına basın.",
         "2. \"Teklifi sil\" bölümünde \"Sil\"e basıp onaylayın.",
@@ -876,9 +882,13 @@ export const GUIDE: GuideTopic[] = [
         "2. \"Zamanı geçmiş\" ya da \"1 ay içinde\" kutusuna basın.",
         "3. İsterseniz durum, tarih, ilçe ya da görüşme notu seçip Filtrele'ye basın.",
         "4. Satırdaki WhatsApp ile hazır bakım mesajını gönderin ya da Detay ile müşteri kartını açın.",
-        "5. Bakım tarihini değiştirmek için satırdaki tarih kutusunu değiştirin; kendiliğinden kaydedilir.",
         "Bakım periyodu olan bir hizmet bitince ve bakım sözleşmesi yapılınca hatırlatma kendiliğinden açılır.",
         "Cihaz kartlarındaki filtreler için \"Filtre değişimi\" düğmesini kullanın.",
+      ] },
+      { id: "tarih", title: "Bakım tarihini değiştirme", text: [
+        "1. Teknik Servis > Periyodik servis sayfasını açın.",
+        "2. Müşterinin satırını bulun; listede yoksa tarih aralığını genişletip Filtrele'ye basın.",
+        "3. Satırdaki tarih kutusunda yeni günü seçin; kendiliğinden kaydedilir.",
       ] },
       { id: "ekle", title: "Bakım hatırlatması ekleme", text: [
         "1. Teknik Servis > Periyodik servis sayfasında \"Bakım ekle\"yi açın.",
@@ -1162,6 +1172,12 @@ export const GUIDE: GuideTopic[] = [
         "Taksit, para birimi ve kur, genel iskonto, depo ve proje \"Fatura bilgileri\" bölümündedir. Tevkifatlı, istisnalı ya da ihracat faturasında fatura tipini seçin; gereken kod satırın altında sorulur.",
         "Entegratöre giden faturada tarih en çok 7 gün geriye alınabilir.",
       ] },
+      { id: "taksit", title: "Taksitli satış", perms: ["invoice.draft", "invoice.issue"], text: [
+        "1. Muhasebe > Satış faturası sayfasını açıp müşteriyi ve ürünleri girin.",
+        "2. \"Fatura bilgileri\" bölümünü açın.",
+        "3. Vade tarihine ilk taksitin gününü yazın, Taksit sayısını ve Taksit aralığını seçin.",
+        "4. \"Faturayı kes\"e basın; taksitler faturanın sayfasında tarihiyle görünür.",
+      ] },
       { id: "kesilecek", title: "Servisi ya da satışı faturalandırma", perms: ["invoice.mark", "invoice.view", "invoice.draft", "invoice.issue"], text: [
         "1. Muhasebe > Fatura bekleyenler sayfasını açın.",
         "2. \"Faturası kesilmeyenler\" sekmesinde servisi ya da satışı bulun.",
@@ -1328,6 +1344,12 @@ export const GUIDE: GuideTopic[] = [
         "5. Kaydet'e basın.",
         "Yeni cari listede görünmez, çünkü bakiyesi sıfırdır: \"Bakiyesi sıfır olanlar da\" kutusunu işaretleyin ya da müşteri kartındaki \"Hesap ekstresi\"ni açın.",
         "Borç dekontu cariyi borçlandırır, alacak dekontu alacaklandırır. Kasaya ya da bankaya hareket yazılmaz.",
+      ] },
+      { id: "virman", title: "Cariden cariye borç aktarma (virman)", perms: ["cari.manage"], text: [
+        "1. Muhasebe > Cari hesaplar sayfasında borcu azalacak carinin satırındaki \"Ekstre\"ye basın.",
+        "2. \"Açılış bakiyesi / dekont\" bölümünde Alacak dekontu seçin, tutarı yazıp açıklamaya diğer carinin adını ekleyin, Kaydet'e basın.",
+        "3. Borcu artacak carinin ekstresini açın, aynı tutarla Borç dekontu girin.",
+        "Tek formla virman yoktur; iki dekont birlikte virman yerine geçer. Kasaya ya da bankaya hareket yazılmaz.",
       ] },
       { id: "ekstre", title: "Cari ekstre alma ve gönderme", perms: ["cari.view"], text: [
         "1. Muhasebe > Cari hesaplar sayfasını açın, carinin satırındaki \"Ekstre\"ye basın.",

@@ -110,7 +110,7 @@ export const ISIMLI_HESAP: Record<string, Tek> = {
   async cari_vergi(v, { u }) {
     const c = await db.customer.findUniqueOrThrow({ where: { id: v.id }, select: { taxNumber: true, taxOffice: true, nationalId: true, email: true, companyTitle: true } });
     // numaralar yalnız satırlarda: soru kayıtlarına yalnız "metin" yazılır
-    const s = ([["Unvan", c.companyTitle], ["Vergi no", c.taxNumber], ["Vergi dairesi", c.taxOffice], ["TC kimlik no", c.nationalId], ["E-posta", c.email]] as [string, string | null][]).filter((x): x is [string, string] => !!x[1]);
+    const s = ([["Unvan", c.companyTitle], ["Vergi no", c.taxNumber || "yazılmamış"], ["Vergi dairesi", c.taxOffice], ["TC kimlik no", c.nationalId], ["E-posta", c.email]] as [string, string | null][]).filter((x): x is [string, string] => !!x[1]);
     return { metin: s.length ? `${v.ad}: kartındaki bilgiler` : `${v.ad}: vergi ve e-posta bilgisi yazılmamış`, satirlar: s, ...(await cariLink(u, v.id)) };
   },
   async cari_servis(v, { u, d, p }) {

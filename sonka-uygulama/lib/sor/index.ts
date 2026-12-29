@@ -13,7 +13,7 @@ import { allow } from "@/lib/rateLimit";
 import { integration } from "@/lib/integrationCfg";
 import { ISIMLI, KATALOG } from "./katalog";
 import { NASIL } from "./nasil";
-import { donemCoz, donemYap, donemYon, incele, isaretle, nasilNiyeti, sozlukYap, parcala, yakinKonular, yazi, yzCevapOku, yzTalimat, type Donem, type Inceleme, type NasilTanim, type OneriKonu, type SorguTanim, type Sozcuk } from "./cekirdek";
+import { AYLAR, donemCoz, donemYap, donemYon, incele, isaretle, nasilNiyeti, sozlukYap, parcala, yakinKonular, yazi, yzCevapOku, yzTalimat, type Donem, type Inceleme, type NasilTanim, type OneriKonu, type SorguTanim, type Sozcuk } from "./cekirdek";
 import { adUyar, HITAP, type AdSonuc } from "./isim";
 import { COKLU_HESAP, ISIMLI_HESAP } from "./isimli";
 import { periyot, sorguCalistir, type Cevap } from "./sorgular";
@@ -69,7 +69,11 @@ export async function sor(u: CurrentUser, soruHam: string, secilen?: string | nu
   if (!soru && !secilen) return { ok: false, mesaj: "Bir soru yazın.", oneriler: [] };
   if (!(await allow(`sor:${u.id}`, 40, 60_000))) return { ok: false, mesaj: "Çok hızlı soruldu, biraz sonra tekrar deneyin.", oneriler: [] };
   const t0 = Date.now(), bugun = isoDate(new Date());
-  const tok = isaretle(parcala(soru), SOZLUK), { donem, maske } = donemCoz(tok, bugun);
+  const tok = isaretle(parcala(soru), SOZLUK);
+  // "Kasım Yılmaz bu ay ödeme yaptı mı": ayrıca bir dönem söylenmişse yalın ay adı isimdir
+  const ayIsim = tok.findIndex((s, i) => AYLAR.includes(s.t) && !!tok[i + 1] && !tok[i + 1].bilinen && !/^ay/.test(tok[i + 1].t));
+  const isimli = ayIsim < 0 ? null : donemCoz(tok.map((s, i) => (i === ayIsim ? { ...s, t: "_", kok: null, ham: "_" } : s)), bugun);
+  const { donem, maske } = isimli?.donem && isimli.donem.key !== "aralik" ? isimli : donemCoz(tok, bugun);
   const son = async (r: SorSonuc, id: string | null, kaynak: string, hata: string | null = null) => {
     await kaydet(u, soru || (r.ok ? r.baslik : secilen ?? ""), r.ok ? r.metin : id ? r.mesaj : null, id, kaynak, t0, hata);
     return r;
@@ -169,7 +173,12 @@ export async function sor(u: CurrentUser, soruHam: string, secilen?: string | nu
     let bulunan: { x: Eslesme<SorguTanim>; a: AdSonuc<Varlik> }[] = [], depo: Varlik | undefined, aranan = "";
     for (const x of iz) {
       const tur = x.q.isim as VarlikTur;
+      // yalnız ay adı kaldıysa isim değildir ("bu ay kasım satışı")
+      if (donem && x.r.kalan.every((k) => AYLAR.includes(tok[k].kok ?? tok[k].t))) continue;
       let kalan = x.r.kalan.map((k) => tok[k]);
+      // "Kasım Yılmaz'ın telefonu": soyadının önündeki yalın ay adı isimdir; o ad yoksa yalnız soyadı tutan başka biri gösterilmez
+      const adAy = [...maske].filter((i) => AYLAR.includes(tok[i].t) && x.r.kalan.includes(i + 1) && tok[i + 1].t !== "ayi").map((i) => tok[i]);
+      if (adAy.length && x.q.isim !== "urun") kalan = [...adAy, ...kalan];
       // "Kasım beyin borcu": hitaptan başka sözcük kalmadıysa ay adı isimdir
       if (dSoz.length && kalan.every((k) => HITAP.has(k.t))) kalan = [...dSoz, ...kalan];
       const yan = [...dSoz, ...x.r.yan.map((k) => tok[k])].filter((k) => !kalan.includes(k));

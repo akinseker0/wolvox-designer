@@ -143,7 +143,10 @@ const SORU = new Set(("ne nasil nasildir nedir neler nelerdir ki kadar kadari ka
   + "lutfen hangi hangisi hangileri hangileridir kim kimler kimlerdir kimin simdi simdilik suanda suan suanki toplam toplami toplamda toplaminda genel durum durumu durumda durumlar durumlari bilgi bilgisi bilgileri hakkinda icin ile ve veya ya da de "
   + "acaba merhaba selam slm mrb hey tesekkurler sagol abi hocam bir bi sey seyi seyler tutar tutari tutarlari tutuyor tutmus miktar miktari sayi sayisi sayilari ettik ettim etmisiz edildi ediyor yaptik yaptim yapmisiz yapilmis yapildi yapmis yapiyor "
   + "sirketin sirketimizin firmanin firmamizin isletmenin sonka sonkada programda sistemde sistemdeki kayitli bu o su sunlar bunlar ogren ogrenmek istiyorum isterim merak rapor raporu raporla ozet ozeti ayrinti detay detayi detayli hesapla cikar cikart "
-  + "icinde icindeki arasinda arasindaki tarih tarihli tarihleri tarihinde tarihindeki arasi araligi geliyor donem donemi doneminde itibariyle itibariyla dahil peki yani iste hani").split(" "));
+  + "icinde icindeki arasinda arasindaki tarih tarihli tarihleri tarihinde tarihindeki arasi araligi geliyor donem donemi doneminde itibariyle itibariyla dahil peki yani iste hani hepsi ama").split(" "));
+// Sohbet sözleri ("müşteri soruyor", "kapıda isteyeyim"): ne anlamı ne de "nasıl yapılır" niyetini değiştirir
+const SOHBET = new Set("atar atsana soruyor sordu soruyorlar satacagim verecegim isteyeyim isteyecegim soyleyecegim soyleyeyim arayacagim kapidayim rica zahmet olmazsa".split(" "));
+for (const w of SOHBET) SORU.add(w);
 const SORU_COKLU = ["su an", "su anda", "su anki", "su ana kadar", "ne kadar", "ne durumda"];
 /** "Nasıl yapılır" sorularının sözcükleri */
 const NASIL_SORU = new Set(("ne nasil nasildir nereden nerden nereye nerede nerde neresi neresinden neresinde hangi menu menude menuden menusu menusunden ekran ekrandan ekranda sayfa sayfadan sayfada bolum bolumden yer yerden yeri yerden istiyorum istiyoruz isterim lazim gerek gerekir gerekiyor gerekli "
@@ -153,7 +156,8 @@ const NASIL_FIIL = /^(yap(ar|il|iyor|a|ac|mak|ma|sam|sak|t|ip)|ed(er|il|iyor|ec|
 const NASIL_NIYET = /^(nasil|nereden|nerden|nereye|nerede|nerde|neresi|istiyorum|istiyoruz|lazim|gerek|menu|neden|niye|yariyor|yarar|yolu)/;
 const NASIL_FIIL_NIYET = /(mek|mak|ecegim|acagim|ecegiz|acagiz|iyorum|uyorum|ebilirim|abilirim|ebiliriz|abiliriz|eyim|ayim|elim|alim|sem|sam|ilir|ulur|elir|alir|inir|unur|erim|arim|irim|urum|meliyim|maliyim|meliyiz|maliyiz|meli|mali|ebiliyor|abiliyor|ebilir|abilir)$/;
 /** Bir işin nasıl yapılacağı mı soruluyor ("fatura nasıl kesilir", "teklif vermek istiyorum") */
-export function nasilNiyeti(tok: Sozcuk[]): boolean {
+export function nasilNiyeti(hepsi: Sozcuk[]): boolean {
+  const tok = hepsi.some((s) => /^(nasil|nereden|nerden|nereye)/.test(s.t)) ? hepsi : hepsi.filter((s) => !SOHBET.has(s.alt?.[0] ?? s.t));
   // "müşteri memnuniyeti nasıl": sondaki "nasıl" durumu sorar; "ne kadar KDV ödeyeceğiz": fiil eki miktar sorusunda niyet değildir
   const son = tok.length - 1, miktar = tok.some((s) => /^(kac|kadar)$/.test(s.t));
   return tok.some((s, i) => (NASIL_NIYET.test(s.t) && !(i === son && /^nasil(dir)?$/.test(s.t))) || (!miktar && s.t.length > 5 && NASIL_FIIL_NIYET.test(s.alt?.[0] ?? s.t)));
@@ -217,7 +221,7 @@ const gun = (iso: string, k: number) => { const [y, m, d] = iso.split("-").map(N
 const haftaBasi = (iso: string) => { const [y, m, d] = iso.split("-").map(Number); const wd = (new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7; return gun(iso, -wd); };
 const p2 = (x: number) => String(x).padStart(2, "0");
 const ayBasi = (y: number, m: number) => { const t = new Date(Date.UTC(y, m - 1, 1)); return `${t.getUTCFullYear()}-${p2(t.getUTCMonth() + 1)}-01`; };
-const AYLAR = ["ocak", "subat", "mart", "nisan", "mayis", "haziran", "temmuz", "agustos", "eylul", "ekim", "kasim", "aralik"];
+export const AYLAR = ["ocak", "subat", "mart", "nisan", "mayis", "haziran", "temmuz", "agustos", "eylul", "ekim", "kasim", "aralik"];
 const AY_AD = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
 const tarihYaz = (iso: string) => iso.split("-").reverse().join(".");
 
@@ -321,6 +325,12 @@ export function donemCoz(tok: Sozcuk[], bugun: string): { donem: Donem | null; m
       if (b === "gun" && t !== "gecen" && once) { const g = gun(bugun, -2); return sonuc({ key: "aralik", bas: g, bit: g, etiket: tarihYaz(g) }, i, 2); }
       if (b === "hafta") { const x = t2 === "sonu" || t2 === "sonunda" || t2 === "sonuna"; const d = donemYap(once ? "gecenhafta" : sonra ? "gelecekhafta" : "buhafta", bugun); return x ? sonuc({ ...d, key: "aralik", bas: gun(d.bas, 5), etiket: `${d.etiket} sonu` }, i, 3) : sonuc(d, i, 2); }
       if (b === "ay") return sonuc(donemYap(once ? "gecenay" : sonra ? "gelecekay" : "buay", bugun), i, 2);
+      // "geçen yıl kasım satışı"; ardından bilinmeyen sözcük geliyorsa isimdir ("bu yıl Kasım Yılmaz")
+      const ya = b === "yil" && !sonra ? ayNo(w(i + 2)) : -1;
+      if (ya >= 0 && (!tok[i + 3] || tok[i + 3].bilinen || birim(T(i + 3)) === "ay")) {
+        const yy = once ? Y - 1 : Y;
+        return sonuc({ key: "aralik", bas: ayBasi(yy, ya + 1), bit: gun(ayBasi(yy, ya + 2), -1), etiket: `${AY_AD[ya]} ${yy}` }, i, birim(T(i + 3)) === "ay" ? 4 : 3);
+      }
       if (b === "yil" && !sonra) return sonuc(donemYap(once ? "gecenyil" : "buyil", bugun), i, 2);
       if (b === "yil") return sonuc({ key: "aralik", bas: `${Y + 1}-01-01`, bit: `${Y + 1}-12-31`, etiket: `${Y + 1} yılı` }, i, 2);
       if (bu && ["sabah", "aksam", "oglen"].includes(t1)) return sonuc(donemYap("bugun", bugun), i, 2);

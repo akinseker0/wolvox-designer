@@ -281,6 +281,14 @@ const SORGULAR: Record<string, (c: Ctx) => Promise<Cevap>> = {
       link: p ? `/${qs(p, { liste: "cek" })}` : "/finans/cek-senet",
     };
   },
+  /** Kasalar sayfasındaki "Dönemde giren / çıkan" ile aynı toplama */
+  async kasa_giris_cikis({ d, p }) {
+    const [{ boxes }, l] = await Promise.all([allBalances(), db.cashMovement.findMany({ where: { cashboxId: { not: null }, createdAt: { gte: p!.from, lt: p!.to } }, select: { cashboxId: true, amount: true } })]);
+    const m = new Map<string, [number, number]>();
+    for (const x of l) { const a = n(x.amount), k = m.get(x.cashboxId!) ?? [0, 0]; k[a > 0 ? 0 : 1] += Math.abs(a); m.set(x.cashboxId!, k); }
+    const ad = new Map(boxes.map((b) => [b.id, b.technician?.name ?? b.partner?.name ?? b.name]));
+    return { metin: `${d!.etiket} kasalara giren ${tl(top([...m.values()].map((x) => x[0])))}, çıkan ${tl(top([...m.values()].map((x) => x[1])))}`, satirlar: ilk([...m].map(([k, v]) => [ad.get(k) ?? "Kasa", `giren ${tl(v[0])} · çıkan ${tl(v[1])}`])), link: `/finans/kasalar${qs(p)}` };
+  },
   async kasa() {
     const { boxes, boxBal } = await allBalances();
     const rows = boxes.map((b) => ({ ad: b.technician?.name ?? b.partner?.name ?? b.name, bal: boxBal(b.id) })).filter((r) => Math.abs(r.bal) > 0.004);
