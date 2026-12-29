@@ -45,7 +45,7 @@ export default async function Potansiyel({ searchParams }: { searchParams: Promi
           <input name="q" defaultValue={sp.q ?? ""} placeholder="Firma, telefon, ilçe, kategori" />
           <select name="liste" defaultValue={sp.liste ?? ""}><option value="">Tüm listeler</option>{lists.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select>
           {manage ? <select name="arayan" defaultValue={sp.arayan ?? ""}><option value="">Herkes</option><option value="YOK">Kimseye verilmemiş</option>{users.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select> : null}
-          <button className="btn">Ara</button>
+          <button className="btn">Filtrele</button>
         </form>
         {rows.length === 0 ? <Empty>{lists.length ? "Bu sekmede firma yok." : "Henüz liste yüklenmedi. Excel yükle ile başlayın."}</Empty> : (
           <Table head={["Firma", "Telefon", "İlçe", "Durum", "Son arama", "Arayan", "Deneme"]}>

@@ -39,7 +39,7 @@ export default async function Uretimler({ searchParams }: { searchParams: Promis
           <label className="small">Başlangıç <input type="date" name="bas" defaultValue={sp.bas ?? ""} /></label>
           <label className="small">Bitiş <input type="date" name="bit" defaultValue={sp.bit ?? ""} /></label>
           <input name="q" defaultValue={term} placeholder="Fiş no, mamul, üretim kodu" />
-          <button>Listele</button>
+          <button>Filtrele</button>
           {sp.q || sp.bas || sp.bit || sp.durum ? <Link href="/stok/uretim">Temizle</Link> : null}
         </form>
         {!rows.length ? <Empty add={!sp.q && !sp.bas && !sp.bit && !sp.durum ? { href: "/stok/uretim/yeni", label: "İlk üretimi yap" } : null}>Henüz üretim fişi yok. Önce bir reçete açın, sonra Üretim yap ile üretin.</Empty> : (

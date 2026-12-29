@@ -26,7 +26,7 @@ export default async function IsYuku({ searchParams }: { searchParams: Promise<{
       <form className="card inline" action="/personel/is-yuku">
         <label className="f">Başlangıç<input type="date" name="bas" defaultValue={r.bas} /></label>
         <label className="f">Bitiş<input type="date" name="bit" defaultValue={r.bit} /></label>
-        <button>Göster</button>
+        <button>Filtrele</button>
         <span className="small muted">Tarih aralığı yalnız &quot;Aralıkta biten&quot; sütununu etkiler; diğerleri bugüne göredir.</span>
       </form>
       <Card title="Personel bazında">

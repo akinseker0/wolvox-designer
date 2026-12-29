@@ -102,7 +102,7 @@ export default async function MusteriKarti({ params, searchParams }: { params: P
 
   return (
     <>
-      <PageHead title={c.name} sub={FEATURES.partner ? `Müşteri No ${c.customerNo ?? "—"} · ${group}` : `Müşteri No ${c.customerNo ?? "—"}`}>
+      <PageHead title={c.name} sub={FEATURES.partner ? group : undefined}>
         {can(u, "audit.view") ? <Link className="btn" href={`/ayarlar/islem-gecmisi?musteri=${c.id}`}>İşlem geçmişi</Link> : null}
       </PageHead>
 
@@ -135,7 +135,6 @@ export default async function MusteriKarti({ params, searchParams }: { params: P
             <div>Adres tarifi</div><div>{prim?.addressNote ?? "—"}</div>
             <div>Toplam servis</div><div>{c.workOrders.length}</div>
             <div>Son servis</div><div>{lastWo ? d(lastWo.createdAt) : "—"}</div>
-            {cari ? null : <><div>Servis / satış borcu</div><div>{tl(rec.total)}</div></>}
             <div>Kayıt türü</div><div>{[c.isCustomer ? "Müşteri" : null, c.isSupplier ? "Tedarikçi" : null, c.isEmployee ? "Personel" : null].filter(Boolean).join(", ") || "—"}</div>
             <div>Vade / iskonto</div><div>{c.dueDays != null ? `${c.dueDays} gün` : "—"} · {c.discountRate != null && n(c.discountRate) ? `%${n(c.discountRate)}` : "iskonto yok"}</div>
             <div>Döviz</div><div>{c.currency === "TRY" ? "TL" : c.currency}</div>
@@ -150,7 +149,6 @@ export default async function MusteriKarti({ params, searchParams }: { params: P
           {can(u, "workorders.create") ? <Link className="btn primary" href={`/is-emirleri/yeni?customerId=${c.id}`}>Servis aç</Link> : null}
           {can(u, "sales.pos") && !c.deletedAt ? <Link className="btn" href={`/satis/yeni?customerId=${c.id}`}>Satış yap</Link> : null}
           {cari ? <Link className="btn" href={`/musteriler/${c.id}/cari`}>Hesap ekstresi</Link> : null}
-          {stmt ? <a className="btn" href="#cari">Hesap hareketleri</a> : null}
           <a className="btn" href="#is-emirleri">Servisler</a>
           <a className="btn" href="#periyodik-bakim">Periyodik Bakım</a>
           <a className="btn" href="#cihazlar">Cihazlar</a>
@@ -162,7 +160,7 @@ export default async function MusteriKarti({ params, searchParams }: { params: P
       </Card>
 
       {stmt ? (
-        <Card title="Hesap hareketleri" id="cari" right={<span className="inline"><a className="btn sm" href={`/musteriler/${c.id}/cari/disa-aktar`}>Excel</a><a className="btn sm" href={`/musteriler/${c.id}/cari/disa-aktar?bicim=pdf`} target="_blank" rel="noreferrer">PDF</a></span>}>
+        <Card title="Hesap hareketleri" id="cari" right={<span className="inline"><a className="btn sm" href={`/musteriler/${c.id}/cari/disa-aktar`}>Excel&apos;e aktar</a><a className="btn sm" href={`/musteriler/${c.id}/cari/disa-aktar?bicim=pdf`} target="_blank" rel="noreferrer">PDF</a></span>}>
           <div className="grid g3" style={{ marginBottom: 10 }}>
             <div className="stat"><div className="l">Borç toplamı</div><div>{tl(stmt.totDebit)}</div></div>
             <div className="stat"><div className="l">Alacak toplamı</div><div>{tl(stmt.totCredit)}</div></div>

@@ -25,7 +25,7 @@ export default async function Krediler({ searchParams }: { searchParams: Promise
   return (
     <>
       <PageHead title="Krediler" sub="Bankadan kullanılan krediler ve taksitleri. Kullanımda para seçilen hesaba girer, taksit ödemesinde anapara ve faiz ayrı satırla çıkar.">
-        <a className="btn" href={`/finans/krediler/disa-aktar${sp.durum ? `?durum=${sp.durum}` : ""}`}>Excel</a>
+        <a className="btn" href={`/finans/krediler/disa-aktar${sp.durum ? `?durum=${sp.durum}` : ""}`}>Excel&apos;e aktar</a>
       </PageHead>
       <SubTabs items={finTabs(u)} groups={FIN_TAB_GROUPS} active="/finans/krediler" />
       <div className="grid g3" style={{ marginBottom: 14 }}>

@@ -49,7 +49,7 @@ export default async function Gelen({ searchParams }: { searchParams: Promise<Re
           <label className="small">Başlangıç <input type="date" name="bas" defaultValue={bas} /></label>
           <label className="small">Bitiş <input type="date" name="bit" defaultValue={bit} /></label>
           <input name="q" defaultValue={sp.q} placeholder="Gönderici, VKN, fatura no" />
-          <button>Listele</button>
+          <button>Filtrele</button>
         </form>
         <p className="small muted">Ticari faturalar 8 gün içinde kabul ya da ret edilebilir; süre dolunca kabul sayılır. Gelen fatura cariye ve stoğa kendiliğinden işlenmez; "Alışa aktar" alış taslağı açar, kontrol edip işlersiniz.</p>
         <SubTabs items={[[link(""), `Tümü (${rows.length})`], [link("yanit"), `Yanıt bekleyen (${rows.filter(waiting).length})`], [link("aktarilmayan"), "Alışa aktarılmayan"]]} active={link(filt)} />

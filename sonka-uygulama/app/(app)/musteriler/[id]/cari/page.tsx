@@ -66,6 +66,8 @@ export default async function CariEkstre({ params, searchParams }: { params: Pro
     <>
       <PageHead title={`${c.name} · cari ekstre`} sub={`Cari No ${c.customerNo ?? "—"} · ${type}${c.currency !== "TRY" ? ` · Döviz ${c.currency}` : ""}${c.dueDays ? ` · Vade ${c.dueDays} gün` : ""} · (B) cari bize borçlu, (A) cari bizden alacaklı`}>
         <Link className="btn" href={`/musteriler/${c.id}`}>Müşteri kartı</Link>
+        <a className="btn" href={`/musteriler/${c.id}/cari/disa-aktar?${qs}`}>Excel&apos;e aktar</a>
+        <a className="btn" href={`/musteriler/${c.id}/cari/disa-aktar?${qs}${qs ? "&" : ""}bicim=pdf`} target="_blank" rel="noreferrer">PDF</a>
       </PageHead>
       <div className="grid g4" style={{ marginBottom: 14 }}>
         <Stat color="red" label="Borç toplamı (bugüne kadar)" value={tl(s.totDebit)} />
@@ -79,9 +81,7 @@ export default async function CariEkstre({ params, searchParams }: { params: Pro
           <label className="f">Başlangıç<input type="date" name="bas" defaultValue={sp.bas ?? ""} /></label>
           <label className="f">Bitiş<input type="date" name="bit" defaultValue={sp.bit ?? ""} /></label>
           <select name="durum" defaultValue={durum ?? ""}><option value="">Açık ve kapalı</option><option value="acik">Yalnız açık</option><option value="kapali">Yalnız kapalı</option></select>
-          <button className="btn sm" type="submit">Süz</button>
-          <a className="btn sm" href={`/musteriler/${c.id}/cari/disa-aktar?${qs}`}>Excel</a>
-          <a className="btn sm" href={`/musteriler/${c.id}/cari/disa-aktar?${qs}${qs ? "&" : ""}bicim=pdf`} target="_blank" rel="noreferrer">PDF</a>
+          <button className="btn sm" type="submit">Filtrele</button>
         </form>
       }>
         {s.lines.length === 0 && !s.opening ? <Empty>{durum ? "Bu süzgeçte hareket yok." : "Bu carinin hareketi yok."}</Empty> : (
@@ -124,10 +124,11 @@ export default async function CariEkstre({ params, searchParams }: { params: Pro
               </F>
               <F label="Para birimi"><select name="currency" defaultValue={preInv ? preInv.currency : c.currency}>{curOpts}</select></F>
               <F label="Tutar (₺)"><NumInput kind="money" name="amount" min="0" defaultValue={preInv && preInv.currency === "TRY" ? invPay.get(preInv.id)!.rest : undefined} /></F>
-              <F label="Döviz tutarı"><NumInput kind="money" name="fxAmount" min="0" placeholder="Dövizliyse" defaultValue={preInv && preInv.currency !== "TRY" ? invPay.get(preInv.id)!.rest : undefined} /></F>
-              <F label="Kur"><NumInput kind="rate" name="fxRate" min="0" placeholder={rate ? String(rate) : "Boşsa güncel kur"} /></F>
+              {/* döviz kutuları yalnız TL dışı para biriminde, taksit yalnız kartla tahsilatta görünür; dolu kutu açık kalır (globals.css fx-only / kart-only) */}
+              <F label="Döviz tutarı" className="fx-only"><NumInput kind="money" name="fxAmount" min="0" placeholder="Dövizliyse" defaultValue={preInv && preInv.currency !== "TRY" ? invPay.get(preInv.id)!.rest : undefined} /></F>
+              <F label="Kur" className="fx-only"><NumInput kind="rate" name="fxRate" min="0" placeholder={rate ? String(rate) : "Boşsa güncel kur"} /></F>
               <F label="Kasa / banka"><select name="source" required defaultValue={sources[0]?.id ?? ""}>{sources.map((x) => <option key={x.id} value={x.id}>{x.label} ({tl(x.balance)})</option>)}{poses.length ? <optgroup label="Kredi kartı (yalnız tahsilat)">{poses.map((p) => <option key={p.id} value={`kart:${p.id}`}>{p.name} · kart</option>)}</optgroup> : null}</select></F>
-              <F label="Taksit (kartla)"><select name="installments" defaultValue="1">{INSTALLMENTS.map((k) => <option key={k} value={k}>{k === 1 ? "Peşin" : `${k} taksit`}</option>)}</select></F>
+              <F label="Taksit (kartla)" className="kart-only"><select name="installments" defaultValue="1">{INSTALLMENTS.map((k) => <option key={k} value={k}>{k === 1 ? "Peşin" : `${k} taksit`}</option>)}</select></F>
               {openInvs.length ? <F label="Kapatılan fatura"><select name="invoiceId" defaultValue={preInv?.id ?? ""}><option value="">—</option>{openInvs.map((v) => <option key={v.id} value={v.id}>{v.invoiceNo ?? v.supplierInvoiceNo ?? v.docNo ?? ""} · {d(v.issuedAt ?? v.createdAt)}{v.direction === "GELEN" ? " · alış" : ""} · kalan {money(invPay.get(v.id)!.rest, v.currency)}</option>)}</select></F> : null}
               <F label="Tarih"><input name="date" type="date" defaultValue={today} /></F>
               <F label="Belge no"><input name="docNo" placeholder="Boş bırakılırsa sayaçtan verilir" /></F>

@@ -42,7 +42,7 @@ export default async function Aramalar({ searchParams }: { searchParams: Promise
           <F label="Personel"><select name="personel" defaultValue={sp.personel ?? ""}><option value="">Herkes</option>{users.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></F>
           <F label="Hat"><select name="hat" defaultValue={sp.hat ?? ""}><option value="">Tüm hatlar</option>{lines.map((l) => <option key={l.line} value={l.line!}>{l.line}</option>)}</select></F>
           <F label="Müşteri / numara"><input name="q" defaultValue={sp.q ?? ""} placeholder="Ad ya da numara" /></F>
-          <div className="wide inline"><button className="btn primary">Göster</button><Link className="btn" href="/santral/aramalar">Temizle</Link></div>
+          <div className="wide inline"><button className="btn primary">Filtrele</button><Link className="btn" href="/santral/aramalar">Temizle</Link></div>
         </form>
       </Card>
       <p className="small">{rows.length} arama · {rows.filter((r) => r.answered).length} cevaplanan · {rows.filter((r) => !r.answered).length} cevapsız / açılmadı · Toplam konuşma {fmtDur(rows.reduce((s, r) => s + (r.talkSeconds ?? 0), 0))}</p>

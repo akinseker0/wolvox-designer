@@ -22,7 +22,7 @@ export async function InvoiceList({ path, kindSelect, ...p }: { path: string; ki
     <Card>
       <div className="row-between">
         <SubTabs items={tabs} active={`${path}?${qs({ ...keep, durum: p.durum })}`} />
-        <a className="btn sm" href={`/fatura/disa-aktar?${qs({ kind: p.kind, q: p.q, durum: p.durum, tip: p.tip, bas: p.bas, bit: p.bit })}`}>Excel</a>
+        <a className="btn sm" href={`/fatura/disa-aktar?${qs({ kind: p.kind, q: p.q, durum: p.durum, tip: p.tip, bas: p.bas, bit: p.bit })}`}>Excel&apos;e aktar</a>
       </div>
       <form className="inline" action={path} style={{ margin: "8px 0", flexWrap: "wrap" }}>
         {p.durum ? <input type="hidden" name="durum" value={p.durum} /> : null}
@@ -30,7 +30,7 @@ export async function InvoiceList({ path, kindSelect, ...p }: { path: string; ki
         <label className="small">Bitiş <input type="date" name="bit" defaultValue={p.bit} /></label>
         {kindSelect ? <select name="kind" defaultValue={p.kind ?? ""} aria-label="Fatura türü"><option value="">e-Fatura ve e-Arşiv</option><option value="EFATURA">Yalnız e-Fatura</option><option value="EARSIV">Yalnız e-Arşiv</option></select> : null}
         <select name="tip" defaultValue={p.tip ?? ""}>{tip.map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
-        <input name="q" defaultValue={p.q} placeholder="Alıcı, fatura no, vergi / TC no" /><button>Ara</button>
+        <input name="q" defaultValue={p.q} placeholder="Alıcı, fatura no, vergi / TC no" /><button>Filtrele</button>
       </form>
       {!rows.length ? <Empty>Bu ölçütlerde fatura yok.</Empty> : (
         <>

@@ -22,7 +22,7 @@ export default async function BankaMasraf({ searchParams }: { searchParams: Prom
   return (
     <>
       <PageHead title="Banka masrafları" sub="Banka fişindeki masraf, havale / EFT komisyonu, POS komisyonu, kredi faizi ve faiz gelirleri. Eksi tutar gider, artı tutar gelirdir.">
-        <a className="btn" href={`${path}/disa-aktar?${[qs, sp.banka ? `banka=${sp.banka}` : ""].filter(Boolean).join("&")}`}>Excel</a>
+        <a className="btn" href={`${path}/disa-aktar?${[qs, sp.banka ? `banka=${sp.banka}` : ""].filter(Boolean).join("&")}`}>Excel&apos;e aktar</a>
       </PageHead>
       <SubTabs items={finTabs(u)} groups={FIN_TAB_GROUPS} active="/finans/banka-masraf" />
       <PeriodNav path={path} p={p} extra={sp.banka ? `banka=${sp.banka}` : ""} />

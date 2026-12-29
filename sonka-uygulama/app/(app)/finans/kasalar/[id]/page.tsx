@@ -61,7 +61,7 @@ export default async function KasaDetay({ params, searchParams }: { params: Prom
   return (
     <>
       <PageHead title={box.name} sub={`${owner}${box.type === "CENTER" ? ` · ${box.isOfficial ? "Resmi" : "Gayri resmi"} kasa` : ""} · Kasada ${tl(bal())}`}>
-        <a className="btn" href={`${path}/disa-aktar${qs ? `?${qs}` : ""}`}>Excel</a>
+        <a className="btn" href={`${path}/disa-aktar${qs ? `?${qs}` : ""}`}>Excel&apos;e aktar</a>
         <a className="btn" href={`${path}/disa-aktar?${[qs, "bicim=pdf"].filter(Boolean).join("&")}`} target="_blank" rel="noreferrer">PDF</a>
         {can(u, "finance.allCash") ? <Link className="btn" href={qs ? `/finans/kasalar?${qs}` : "/finans/kasalar"}>Tüm kasalar</Link> : null}
       </PageHead>

@@ -35,7 +35,7 @@ export default async function Receteler({ searchParams }: { searchParams: Promis
           <form className="inline" action="/stok/uretim/receteler" style={{ marginBottom: 8 }}>
             <input name="q" defaultValue={term} placeholder="Üretim kodu, adı, mamul" />
             <label className="small"><input type="checkbox" name="tum" value="1" defaultChecked={!!sp.tum} /> Kullanımda olmayanlar da</label>
-            <button>Listele</button>
+            <button>Filtrele</button>
           </form>
           {!rows.length ? <Empty>Henüz reçete yok. Üstteki &quot;Yeni reçete&quot; düğmesiyle ilk reçeteyi oluşturun.</Empty> : (
             <Table head={["Üretim kodu", "Mamul", "Reçete miktarı", "Satır", "Diğer maliyet", "Depo", "Üretim", ""]}>

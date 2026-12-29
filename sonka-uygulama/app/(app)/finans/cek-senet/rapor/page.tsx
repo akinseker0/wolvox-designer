@@ -28,7 +28,7 @@ export default async function CekSenetRapor({ searchParams }: { searchParams: Pr
         <label className="f">Düzenleme sonu<input type="date" name="giris2" defaultValue={f.giris2 ?? ""} /></label>
         <label className="f">Teminat<select name="teminat" defaultValue={f.teminat ?? ""}><option value="">Dahil</option><option value="1">Yalnız teminat</option><option value="0">Hariç</option></select></label>
         <label className="f">Cari / evrak<input name="q" defaultValue={f.q ?? ""} placeholder="Cari, borçlu, evrak no" /></label>
-        <button>Göster</button>
+        <button>Filtrele</button>
         {qs ? <Link className="btn" href="/finans/cek-senet/rapor">Temizle</Link> : null}
       </form>
       <div className="grid g4" style={{ marginBottom: 14 }}>

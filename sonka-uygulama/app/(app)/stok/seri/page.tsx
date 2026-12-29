@@ -43,7 +43,7 @@ export default async function Seri({ searchParams }: { searchParams: Promise<SP>
           {sp.urun ? <input type="hidden" name="urun" value={sp.urun} /> : null}
           <input name="q" defaultValue={q ?? ""} placeholder="Seri / lot no ya da ürün adı" />
           <select name="durum" defaultValue={sp.durum ?? ""}><option value="">Tümü</option><option value="stokta">Stokta</option><option value="cikti">Stoktan çıkmış</option></select>
-          <button className="btn">Ara</button>
+          <button className="btn">Filtrele</button>
           {sp.urun ? <Link className="btn" href="/stok/seri">Tüm ürünler</Link> : null}
         </form>
       </Card>

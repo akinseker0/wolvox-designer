@@ -33,7 +33,7 @@ export default async function Personel({ searchParams }: { searchParams: Promise
         <input name="q" defaultValue={q} placeholder="Ad, sicil, görev, cep" />
         
         <select name="durum" defaultValue={durum}><option value="aktif">Çalışanlar</option><option value="ayrilan">Ayrılanlar</option><option value="tumu">Tümü</option></select>
-        <button className="btn sm">Süz</button>
+        <button className="btn sm">Filtrele</button>
       </form>
       {money ? (
         <div className="grid g3" style={{ marginBottom: 14 }}>

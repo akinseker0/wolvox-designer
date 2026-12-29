@@ -33,7 +33,7 @@ export default async function MusteriHaritasi({ searchParams }: { searchParams: 
         <form className="inline" style={{ marginBottom: 10 }}>
           <label className="f">İlçe<select name="ilce" defaultValue={sp.ilce ?? ""}><option value="">Tümü</option>{districts.map((x) => <option key={x.district}>{x.district}</option>)}</select></label>
           {FEATURES.partner ? <label className="f">Müşteri grubu<select name="grup" defaultValue={sp.grup ?? ""}><option value="">Tümü</option><option value="SELF">{company}</option>{partners.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label> : null}
-          <button>Süz</button>
+          <button>Filtrele</button>
           {FEATURES.partner ? <span className="small"><span style={{ color: "#2563eb" }}>●</span> {company} {partners.map((p) => <span key={p.id}> <span style={{ color: color(p.id) }}>●</span> {p.name}</span>)}</span> : null}
         </form>
         <MapView points={points} />

@@ -78,11 +78,12 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
   const hm = (v: Date | null) => (v ? v.toLocaleTimeString("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit" }) : "");
   // fiyatlı fişin müşteri bağlantısı yalnız ücreti görebilene üretilir (teknisyen bağlantı üzerinden fiyatı göremesin)
   const shareLink = seesMoney(u) && (wo.status === "DONE" || wo.status === "COMPLETED") ? `${base}/belge/${await docShareToken("servis", wo.id, 30)}` : "";
-  const shareText = `Merhaba ${wo.customer.name}, ${company} servis fişiniz (fiş no ${wo.orderNo}): ${shareLink}`;
   // [MÜŞTERİ 2026-12-25] servis bitince müşteri değerlendirmesi: bağlantı WhatsApp ile gönderilir, sonuç burada görünür
   const rating = isDone(wo.status) ? await ratingFor(wo.id) : null;
   const ratingLink = rating ? `${base}/degerlendirme/${rating.token}` : "";
-  const ratingText = `Merhaba ${wo.customer.name}, ${company} olarak servisimizi değerlendirmeniz bizim için önemli. 1 dakikanızı ayırır mısınız? ${ratingLink}`;
+  // [2026-12-29 sadeleştirme] WhatsApp tek yerde: servis fişindeki mesaj; değerlendirilmemişse değerlendirme bağlantısı da o mesaja eklenir
+  const waText = [`Merhaba ${wo.customer.name},`, shareLink ? `${company} servis fişiniz (fiş no ${wo.orderNo}): ${shareLink}` : null,
+    rating && rating.stars == null ? `${company} olarak servisimizi değerlendirmeniz bizim için önemli. 1 dakikanızı ayırır mısınız? ${ratingLink}` : null].filter(Boolean).join(" ");
   const addr = (wo.address ?? (wo.addressSnapshot as Addr | null)) as Addr | null;
   const open = OPEN.includes(wo.status);
   const closed = wo.status === "DONE" || wo.status === "COMPLETED";
@@ -207,7 +208,6 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
   <Card title="Servis fişi" id="servis-fisi">
     <div className="kv">
       <div>Fiş no</div><div><b>{wo.orderNo}</b></div>
-      {money ? <><div>Tutar</div><div><b>{tl(total)}</b></div></> : null}
       {einv ? <><div>Fatura</div><div><Link href={`/fatura/${einv.id}`}>{einv.invoiceNo ?? "Fatura"}</Link></div></>
         : wo.invoiceStatus === "ISSUED" ? <><div>Fatura</div><div>{wo.externalInvoiceNo ? `${wo.externalInvoiceNo} (başka yerde kesildi)` : "Faturalandı"}</div></> : null}
     </div>
@@ -217,7 +217,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
       <a className="btn" href={`/servis-pdf/${wo.id}/indir`}>PDF indir</a>
       {xsltForm ? <a className="btn" href={`/servis-pdf/${wo.id}/indir?hazir=1`}>Hazır şablonla PDF</a> : null}
     </div>
-    <div style={{ marginTop: 10 }}><DocWhatsApp phone={wo.customer.phone} text={shareText} log={logWorkOrderWhatsApp.bind(null, wo.id)} /></div>
+    <div style={{ marginTop: 10 }}><DocWhatsApp phone={wo.customer.phone} text={waText} log={logWorkOrderWhatsApp.bind(null, wo.id)} /></div>
     <p className="small muted">WhatsApp bağlantısı 30 gün geçerlidir, giriş istemez.</p>
     <RevokeDocLinks kind="servis" id={wo.id} />
     {sendLogs.length ? <div className="small" style={{ marginTop: 6 }}>{sendLogs.map((l) => <div key={l.id}>{dt(l.createdAt)} · {l.channel === "WHATSAPP" ? "WhatsApp" : "E-posta"} · {l.to ?? "—"} · {SEND_STATUS[l.status] ?? l.status}</div>)}</div> : null}
@@ -262,7 +262,8 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
           <div className="actions wo-acts" style={{ marginTop: 10 }}>
             <a className="btn" target="_blank" rel="noreferrer" href={mapUrl}>Haritada aç</a>
             {canDial ? <PbxCall phones={[wo.customer.phone, wo.customer.phone2]} customerId={wo.customer.id} workOrderId={wo.id} /> : null}
-            {wo.customer.phone ? <a className="btn" target="_blank" rel="noreferrer" href={`https://wa.me/90${wo.customer.phone}?text=${encodeURIComponent("Merhaba, servis için yola çıktım.")}`}>WhatsApp</a> : null}
+            {/* "yola çıktım" mesajı yalnız açık serviste; servis bitince WhatsApp servis fişi bölümünde */}
+            {open && wo.customer.phone ? <a className="btn" target="_blank" rel="noreferrer" href={`https://wa.me/90${wo.customer.phone}?text=${encodeURIComponent("Merhaba, servis için yola çıktım.")}`}>WhatsApp</a> : null}
             {open && wo.status !== "POSTPONED" && (can(u, "workorders.assign") || own) ? (
               <details className="wo-pop">
                 <summary className="btn">Ertele</summary>
@@ -325,8 +326,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
       {/* ───── Müşteriden alınacak ───── */}
       {closed && money ? (
         <Card title="Müşteriden alınacak" id="tahsilat">
-          <div className="grid g3">
-            <div className="stat"><div className="v">{tl(total)}</div><div className="l">Servis tutarı</div></div>
+          <div className="grid g2">
             <div className="stat"><div className="v">{tl(paid)}</div><div className="l">Tahsil edilen</div></div>
             <div className="stat"><div className="v">{tl(remaining)}</div><div className="l">Kalan borç{wo.remainderMethod ? ` · ${PAY_METHOD[wo.remainderMethod]}` : ""}</div></div>
           </div>
@@ -404,9 +404,8 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
             </>
           ) : (
             <>
-              <p className="small">Müşteri henüz değerlendirmedi. Bağlantı giriş istemez, yalnız firma adı, hizmet ve tarihi gösterir; bir kez değerlendirilir.</p>
+              <p className="small">Müşteri henüz değerlendirmedi. Bağlantı, servis fişindeki WhatsApp mesajına eklidir; giriş istemez, yalnız firma adı, hizmet ve tarihi gösterir; bir kez değerlendirilir.</p>
               <div className="actions">
-                {wo.customer.phone ? <a className="btn" target="_blank" rel="noreferrer" href={`https://wa.me/90${wo.customer.phone}?text=${encodeURIComponent(ratingText)}`}>WhatsApp ile gönder</a> : null}
                 <CopyButton text={ratingLink} label="Bağlantıyı kopyala" />
               </div>
             </>

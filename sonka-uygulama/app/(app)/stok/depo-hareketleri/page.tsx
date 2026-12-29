@@ -48,7 +48,7 @@ export default async function DepoHareketleri({ searchParams }: { searchParams: 
               <label className="f">Yön<select name="yon" defaultValue={f.yon ?? ""}><option value="">Giren ve çıkan</option><option value="giris">Yalnız giren</option><option value="cikis">Yalnız çıkan</option></select></label>
               <label className="f">İşlem<select name="islem" defaultValue={f.islem ?? ""}><option value="">Tüm işlemler</option>{Object.entries(MOVE_KIND).map(([k, v]) => <option key={k} value={k}>{v}</option>)}<option value="FIRE">Fire</option><option value="HURDA">Hurda</option></select></label>
               <label className="f">Ürün<input name="q" defaultValue={f.q} placeholder="Ürün adı, kodu, açıklama" /></label>
-              <button>Göster</button>
+              <button>Filtrele</button>
             </form>
           </Card>
           <Card title={`${depo.name}: ürün bazında özet`} right={<span className="small muted">{summary.length} ürün · giren {qty(totIn)} · çıkan {qty(totOut)}</span>}>

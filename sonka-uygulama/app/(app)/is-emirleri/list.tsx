@@ -70,7 +70,7 @@ export async function WoList({ listKey, searchParams }: { listKey: string; searc
         <Link className="btn" href={`/is-emirleri/harita${qs ? "?" + qs : ""}`}>Harita</Link>
         <Link className="btn" href={`/is-emirleri/takvim${qs ? "?" + qs : ""}`}>Takvim</Link>
         {can(u, "workorders.create") ? <Link className="btn" href="/is-emirleri/toplu">Toplu ekle (Excel)</Link> : null}
-        {can(u, "workorders.export") ? <a className="btn" href={`/is-emirleri/disa-aktar?liste=${listKey}${qs ? "&" + qs : ""}`}>Excel ({count})</a> : null}
+        {can(u, "workorders.export") ? <a className="btn" href={`/is-emirleri/disa-aktar?liste=${listKey}${qs ? "&" + qs : ""}`}>Excel&apos;e aktar ({count})</a> : null}
         {can(u, "workorders.create") ? <Link className="btn primary" href="/is-emirleri/yeni">Servis aç</Link> : null}
       </PageHead>
       <div className="tabs">
@@ -90,7 +90,7 @@ export async function WoList({ listKey, searchParams }: { listKey: string; searc
         <select name="sira" defaultValue={f.sira ?? ""}><option value="">Sıra: varsayılan</option><option value="oncelik">Önce acil olanlar</option><option value="randevu">Randevu saatine göre</option></select>
         <select name="hizmet" defaultValue={f.hizmet ?? ""}><option value="">Servis türü</option>{services.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
         <input name="q" defaultValue={f.q ?? ""} placeholder="Müşteri adı, tel, servis no, servis türü" style={{ minWidth: 220 }} />
-        <button>Süz</button>
+        <button>Filtrele</button>
         <Link className="btn" href={`/is-emirleri/${listKey}`}>Temizle</Link>
       </form>
 

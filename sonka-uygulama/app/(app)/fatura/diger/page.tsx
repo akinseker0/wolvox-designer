@@ -14,7 +14,7 @@ export default async function Diger() {
   ]);
   return (
     <>
-      <PageHead title="Elle / Ödeal ile kesilenler" sub="e-Fatura entegratörü dışında faturalanan servisler: fatura no elle girilenler ve Ödeal POS cihazında kesilenler." />
+      <PageHead title="Elle girilen faturalar" sub="e-Fatura entegratörü dışında faturalanan servis ve satışlar: fatura no elle girilenler." />
       <FaturaNav active="/fatura/diger" />
       {waiting.length ? (
         <Card title="Ödeal onayı bekleyenler">
@@ -22,7 +22,7 @@ export default async function Diger() {
         </Card>
       ) : null}
       <Card>
-        {!wos.length && !sales.length ? <Empty>Elle ya da Ödeal ile faturalanmış servis yok.</Empty> : (
+        {!wos.length && !sales.length ? <Empty>Fatura no elle girilmiş servis ya da satış yok.</Empty> : (
           <Table head={["Servis / satış", "Müşteri", "Fatura no", "Tutar"]}>
             {wos.map((w) => <tr key={w.id}><td><Link href={`/is-emirleri/${w.id}`}>Servis #{w.orderNo}</Link></td><td><Link href={`/musteriler/${w.customer.id}`}>{w.customer.name}</Link></td><td>{w.externalInvoiceNo}</td><td className="r">{tl(w.totalAmount)}</td></tr>)}
             {sales.map((s) => <tr key={s.id}><td><Link href={`/satis/${s.id}`}>Satış #{s.saleNo}</Link></td><td>{s.customer?.name ?? "Müşteri seçilmedi"}</td><td>{s.externalInvoiceNo}</td><td className="r">{tl(s.total)}</td></tr>)}

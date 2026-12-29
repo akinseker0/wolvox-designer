@@ -78,7 +78,7 @@ export default async function IslemGecmisi({ searchParams }: { searchParams: Pro
           {sp.musteri ? <input type="hidden" name="musteri" value={sp.musteri} /> : null}
           {sp.is ? <input type="hidden" name="is" value={sp.is} /> : null}
           {sp.kayit ? <input type="hidden" name="kayit" value={sp.kayit} /> : null}
-          <button className="primary">Göster</button>
+          <button className="primary">Filtrele</button>
           <Link className="btn" href="/ayarlar/islem-gecmisi">Temizle</Link>
         </form>
         {sp.musteri || sp.is || sp.kayit ? <p className="small muted">Tek kaydın geçmişi gösteriliyor.</p> : null}

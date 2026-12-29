@@ -30,7 +30,7 @@ export default async function Degerlendirmeler({ searchParams }: { searchParams:
               {techs.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
             </select>
           </label>
-          <button className="btn">Süz</button>
+          <button className="btn">Filtrele</button>
         </form>
         {rows.length === 0 ? <Empty>Değerlendirme yok.</Empty> : (
           <Table head={["Tarih", "Müşteri", "Teknisyen", "Yıldız", "Yorum"]} foot={`${rows.length} değerlendirme`} stack>

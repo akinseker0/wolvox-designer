@@ -24,7 +24,7 @@ export default async function GunlukKasa({ searchParams }: { searchParams: Promi
       <SubTabs items={finTabs(u)} groups={FIN_TAB_GROUPS} active="/finans/gunluk-kasa" />
       <div className="inline" style={{ marginBottom: 12 }}>
         <Link className="btn sm" href={`/finans/gunluk-kasa?tarih=${isoDate(addDays(day, -1))}`}>‹ Önceki gün</Link>
-        <form className="inline" action="/finans/gunluk-kasa"><input type="date" name="tarih" defaultValue={key} /><button className="sm">Göster</button></form>
+        <form className="inline" action="/finans/gunluk-kasa"><input type="date" name="tarih" defaultValue={key} /><button className="sm">Filtrele</button></form>
         <Link className="btn sm" href={`/finans/gunluk-kasa?tarih=${isoDate(addDays(day, 1))}`}>Sonraki gün ›</Link>
         <Link className="btn sm" href="/finans/gunluk-kasa">Bugün</Link>
       </div>

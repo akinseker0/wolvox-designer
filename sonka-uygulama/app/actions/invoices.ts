@@ -11,7 +11,7 @@ import { audit } from "@/lib/audit";
 import { applyStock, mainWarehouseId, woEvent } from "@/lib/ledger";
 import { parseCodes, moveSerials, serialBalances, unsoldReturnCodes } from "@/lib/stockExtra";
 import { EVENT } from "@/lib/wo";
-import { INVOICE_TYPE, asLines, invTotals, issuedInvoiceFor, totalsOf, buyerOf, type ILine } from "@/lib/invoice";
+import { INVOICE_TYPE, INVOICE_MAX_BACK_DAYS, asLines, invTotals, issuedInvoiceFor, totalsOf, buyerOf, type ILine } from "@/lib/invoice";
 import { readInvLines, readInvHeader } from "@/lib/invoiceRead";
 import { setSetting } from "@/lib/settings";
 import { lookFromParams, DESIGN_TEMPLATES } from "@/lib/invoiceDesign";
@@ -174,14 +174,28 @@ async function assertNewInvoiceNo(tx: Tx | typeof db, no: string, exceptId?: str
   if (other) throw new UserError(`Bu fatura numarası daha önce kaydedilmiş (${[other.status === "DRAFT" ? "taslak" : other.docNo ? `belge no ${other.docNo}` : null, other.buyerName, other.issuedAt && other.status !== "DRAFT" ? other.issuedAt.toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" }) : null].filter(Boolean).join(" · ") || "başka bir fatura"})`);
 }
 
+/** [Wolvox FATURA.TARIHI] Satış faturası tarihi: varsayılan bugün, ileri bir gün olamaz. Entegratöre giden faturada en çok
+ *  INVOICE_MAX_BACK_DAYS gün geriye (lib/invoice.ts). Başka yerde kesilen faturada sınır yok. */
+const todayIso = () => isoDate(new Date());
+function readInvDate(fd: FormData): string {
+  const d = str(fd, "invDate") || str(fd, "extDate") || todayIso();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) throw new UserError("Fatura tarihini seçin");
+  if (d > todayIso()) throw new UserError("Fatura tarihi ileri bir gün olamaz");
+  return d;
+}
+function assertLiveDate(d: string) {
+  const min = isoDate(new Date(Date.now() - INVOICE_MAX_BACK_DAYS * 864e5));
+  if (d < min) throw new UserError(`Entegratöre giden faturanın tarihi en çok ${INVOICE_MAX_BACK_DAYS} gün geriye olabilir; tarihi düzeltin ya da "Başka yerde kesildi" ile kaydedin`);
+}
+/** Bugünün tarihi seçiliyse kesim anı, geçmiş bir gün seçiliyse o günün öğlesi (cari, stok ve KDV raporu bu tarihi kullanır). */
+const dateAt = (d: string) => (d === todayIso() ? new Date() : new Date(`${d}T12:00:00+03:00`));
+
 async function readExternal(fd: FormData, exceptId: string | null) {
   if (str(fd, "external") !== "on") return null;
   const no = str(fd, "extNo").replace(/\s+/g, " ");
   if (!no) throw new UserError("Başka yerde kesilen faturanın numarasını yazın");
   if (no.length > 40) throw new UserError("Fatura numarası en çok 40 karakter olabilir");
-  const d = str(fd, "extDate");
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) throw new UserError("Başka yerde kesilen faturanın tarihini seçin");
-  if (d > isoDate(new Date())) throw new UserError("Fatura tarihi ileri bir gün olamaz");
+  const d = readInvDate(fd);
   await assertNewInvoiceNo(db, no, exceptId);
   return { einvProvider: HARICI, invoiceNo: no, issuedAt: new Date(`${d}T12:00:00+03:00`) };
 }
@@ -225,12 +239,16 @@ export async function saveInvoiceDraft(fd: FormData) {
     if (prevId && (!prev || prev.status !== "DRAFT")) throw new UserError("Yalnız taslak fatura değiştirilebilir");
     // başka yerde kesildi kutusu kaldırılırsa taslaktaki numara ve tarih de silinir (kutu yalnız kesme yetkisi olana görünür;
     // görünmeyen formda taslaktaki değerlere dokunulmaz)
-    const ext = !str(fd, "extShown") ? {} : (await readExternal(fd, prevId)) ?? (prev?.einvProvider === HARICI ? { einvProvider: null, invoiceNo: null, issuedAt: null } : {});
+    const ext = !str(fd, "extShown") ? {} : (await readExternal(fd, prevId)) ?? (prev?.einvProvider === HARICI ? { einvProvider: null, invoiceNo: null } : {});
+    // taslak seçilen fatura tarihini saklar (issuedAt); kesimde o tarih kullanılır
+    const invDate = readInvDate(fd);
+    const harici = "issuedAt" in ext || (prev?.einvProvider === HARICI && !("einvProvider" in ext));
+    if (!harici) { const st = await einvState(); if (st.active && st.mode === "AKTIF") assertLiveDate(invDate); }
     const data = {
       direction: "GIDEN", type, customerId, buyerName, buyerTaxNo: buyerTaxNo || null, buyerTaxOffice: optStr(fd, "buyerTaxOffice"), buyerAddress,
       warehouseId: optStr(fd, "warehouseId"), workOrderIds, saleId: sales[0] ?? null, ...ref,
       lines: lines as unknown as Prisma.InputJsonValue, totals,
-      dueDate, ...plan, note: optStr(fd, "note"), ...head, ...ext,
+      dueDate, ...plan, note: optStr(fd, "note"), ...head, issuedAt: new Date(`${invDate}T12:00:00+03:00`), ...ext,
     };
     if (prevId) {
       await db.$transaction(async (tx) => { await tx.invoice.update({ where: { id: prevId }, data }); await writeInvoiceLines(tx, prevId, lines); });
@@ -319,6 +337,13 @@ async function issueOne(me: Me, id: string): Promise<{ msg: string; ok: boolean 
     const st = await einvState();
     if (!st.active) throw new UserError("e-Fatura / e-Arşiv kapalı; fatura kesilemez (Ayarlar > Entegrasyonlar > e-Fatura / e-Arşiv).");
     const live = st.mode === "AKTIF";
+    // taslakta seçilen fatura tarihi (eski taslaklarda boşsa bugün)
+    const invDate = inv.issuedAt ? isoDate(inv.issuedAt) : todayIso();
+    if (invDate > todayIso()) throw new UserError("Fatura tarihi ileri bir gün olamaz; taslağı düzenleyin");
+    if (live) assertLiveDate(invDate);
+    // EDM canlıda numara yılı Sonka'daki sayaçtan gelir: geçen yılın tarihiyle bu yılın numarası verilmesin (doğrulanmadı)
+    if (live && st.provider === "EDM" && st.env === "LIVE" && invDate.slice(0, 4) !== todayIso().slice(0, 4)) throw new UserError("Geçen yılın tarihiyle entegratöre fatura kesilemez; tarihi düzeltin");
+    const issuedAt = dateAt(invDate);
     let kind: "EFATURA" | "EARSIV", alias: string | null = null, invoiceNo: string | null = null, cached = false;
     if (live) {
       await companyParty().catch((e) => { throw new UserError(e.message); });
@@ -339,11 +364,11 @@ async function issueOne(me: Me, id: string): Promise<{ msg: string; ok: boolean 
           if (!invoiceNo || !/^[A-Z0-9]{3}\d{13}$/.test(invoiceNo)) throw new UserError("e-Fatura / e-Arşiv numara sayacı GİB biçiminde değil (3 harf seri + yıl + 9 hane); Ayarlar > Belge numaraları'ndan düzeltin");
         }
         return { invoiceNo, data: {
-          kind, invoiceNo, uuid: inv.uuid ?? randomUUID(), environment: st.env, issuedAt: new Date(),
+          kind, invoiceNo, uuid: inv.uuid ?? randomUUID(), environment: st.env, issuedAt,
           einvProvider: live ? st.provider : "SIMULASYON", einvStatus: live ? "BEKLIYOR" : null, errorMessage: null,
           scenario: kind === "EFATURA" ? (inv.type === "IHRACAT" ? "IHRACAT" : st.scenario) : null, receiverAlias: alias,
         } };
-      }, { flagNote: live ? "" : " (deneme)" });
+      }, { flagNote: live ? "" : " (deneme)", stockDate: issuedAt });
     });
     await audit(me, "UPDATE", "Invoice", { entityId: inv.id, label: `Fatura kesildi${live ? "" : " (deneme)"} · ${invoiceNo ?? kind}`, customerId: inv.customerId });
     if (!live) return { msg: `Fatura kesildi: ${invoiceNo} (deneme, resmi değil).${warn}`, ok: true };

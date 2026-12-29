@@ -99,7 +99,7 @@ export default async function Stok({ searchParams }: { searchParams: Promise<SP>
           <input name="q" defaultValue={sp.q} placeholder="Ürün adı, kodu veya barkod..." />
           {all ? <select name="depo" defaultValue={sp.depo ?? ""}><option value="">Tüm depolar</option>{refs.warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select> : null}
           <label className="small"><input type="checkbox" name="eksi" value="1" defaultChecked={!!sp.eksi} /> Sadece eksi stok</label>
-          <button>Göster</button>
+          <button>Filtrele</button>
         </form>
         {rows.length === 0 ? <Empty>Kayıt yok.</Empty> : (
           <Table head={["Ürün", "Kod", "Grup", "Depo", ...(FEATURES.partner ? ["Sahibi"] : []), "Miktar", "Min", ...(manage ? [""] : [])]} foot={<tr><td colSpan={FEATURES.partner ? 8 : 7} className="small muted">{rows.length} kayıt</td></tr>}>

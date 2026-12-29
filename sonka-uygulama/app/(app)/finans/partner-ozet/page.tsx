@@ -31,11 +31,11 @@ export default async function PartnerOzet({ searchParams }: { searchParams: Prom
         <form className="inline" action="/finans/partner-ozet">
           <label className="f">Partner<select name="partner" defaultValue={pid ?? ""}>{partners.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
           <label className="f">Ay<input type="month" name="ay" defaultValue={month} /></label>
-          <button>Göster</button>
+          <button>Filtrele</button>
           {st ? (
             <span className="inline" style={{ marginLeft: "auto" }}>
               <a className="btn" target="_blank" href={`/partner-ekstre/${st.partner.id}?ay=${month}`}>PDF / Yazdır</a>
-              {can(u, "finance.export") ? <a className="btn" href={`/finans/partner-ozet/disa-aktar?partner=${st.partner.id}&ay=${month}`}>Excel</a> : null}
+              {can(u, "finance.export") ? <a className="btn" href={`/finans/partner-ozet/disa-aktar?partner=${st.partner.id}&ay=${month}`}>Excel&apos;e aktar</a> : null}
               <a className="btn" href={mail}>E-posta hazırla</a>
             </span>
           ) : null}

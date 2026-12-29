@@ -21,7 +21,7 @@ export function PeriodNav({ path, p, extra = "" }: { path: string; p: Period; ex
           {extra.split("&").filter(Boolean).map((kv) => { const [k, v] = kv.split("="); return <input key={k} type="hidden" name={k} value={decodeURIComponent(v ?? "")} />; })}
           <label className="f">Başlangıç<input type="date" name="bas" defaultValue={p.from ? isoDate(p.from) : ""} /></label>
           <label className="f">Bitiş<input type="date" name="bit" defaultValue={p.to ? isoDate(new Date(p.to.getTime() - 86400000)) : ""} /></label>
-          <button>Göster</button>
+          <button>Filtrele</button>
         </form>
       ) : null}
     </div>

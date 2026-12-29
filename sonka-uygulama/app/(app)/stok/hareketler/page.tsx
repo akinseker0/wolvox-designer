@@ -41,7 +41,7 @@ export default async function Hareketler({ searchParams }: { searchParams: Promi
           <select name="islem" defaultValue={sp.islem ?? ""}><option value="">Tüm işlemler</option>{Object.entries(MOVE_KIND).map(([k, v]) => <option key={k} value={k}>{v}</option>)}<option value="FIRE">Fire</option><option value="HURDA">Hurda</option></select>
           <label className="f">Başlangıç<input type="date" name="bas" defaultValue={sp.bas} /></label>
           <label className="f">Bitiş<input type="date" name="bit" defaultValue={sp.bit} /></label>
-          <button>Göster</button>
+          <button>Filtrele</button>
         </form>
         {rows.length === 0 ? <Empty>Hareket yok.</Empty> : (
           <Table head={["Tarih", "İşlem", "Ürün", "Miktar", "Birim maliyet", "Tutar", "Depo", ...(FEATURES.partner ? ["Sahibi"] : []), "Açıklama", "Yapan", ""]} foot={<tr><td colSpan={FEATURES.partner ? 11 : 10} className="small muted">{count} hareket{pages > 1 ? <> · sayfa {page} / {pages} {page > 1 ? <Link href={pageHref(page - 1)}>← Önceki</Link> : null} {page < pages ? <Link href={pageHref(page + 1)}>Sonraki →</Link> : null}</> : null}</td></tr>}>

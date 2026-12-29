@@ -53,7 +53,7 @@ export default async function BankaHareket({ params, searchParams }: { params: P
   return (
     <>
       <PageHead title={bank.name} sub={`${[bank.bankName, BANK_KIND[bank.kind] ?? bank.kind, cur, bank.iban].filter(Boolean).join(" · ")}. Bakiye sistemden geçen hareketlerle izlenir, gerçek banka bakiyesi değildir.`}>
-        <a className="btn" href={exp("")}>Excel</a>
+        <a className="btn" href={exp("")}>Excel&apos;e aktar</a>
         <a className="btn" href={exp("pdf")} target="_blank" rel="noreferrer">PDF</a>
         {can(u, "settings.bankPos") ? <Link className="btn" href={`/finans/bankalar/${bank.id}`}>Düzenle</Link> : null}
         <Link className="btn" href={qs ? `/finans/bankalar?${qs}` : "/finans/bankalar"}>Tüm bankalar</Link>

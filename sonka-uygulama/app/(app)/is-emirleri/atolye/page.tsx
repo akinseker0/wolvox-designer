@@ -88,7 +88,7 @@ export default async function Atolye({ searchParams }: { searchParams: Promise<S
           {tab !== "serviste" ? <input type="hidden" name="sekme" value={tab} /> : null}
           <input name="q" defaultValue={sp.q} placeholder="Müşteri, servis no, cihaz, seri no, arıza" style={{ minWidth: 240 }} />
           {tab === "dis" ? <select name="firma" defaultValue={sp.firma ?? ""}><option value="">Tüm firmalar</option>{suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select> : null}
-          <button>Süz</button>
+          <button>Filtrele</button>
         </form>
         {table}
       </Card>

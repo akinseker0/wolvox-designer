@@ -17,14 +17,14 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   return (
     <>
       <PageHead title="KDV raporu" sub="Kesilen satış faturaları ve işlenen alış / masraf faturaları, KDV oranına göre (TL). İadeler eksi yazılır. Beyanname yerine geçmez; muhasebecinizle karşılaştırın.">
-        <a className="btn" href={`/fatura/kdv-raporu/disa-aktar?bas=${bas}&bit=${bit}`}>Excel</a>
+        <a className="btn" href={`/fatura/kdv-raporu/disa-aktar?bas=${bas}&bit=${bit}`}>Excel&apos;e aktar</a>
       </PageHead>
       <FaturaNav active="/fatura/kdv-raporu" />
       <Card>
         <form className="inline" action="/fatura/kdv-raporu">
           <label className="small">Başlangıç <input type="date" name="bas" defaultValue={bas} /></label>
           <label className="small">Bitiş <input type="date" name="bit" defaultValue={bit} /></label>
-          <button>Göster</button>
+          <button>Filtrele</button>
         </form>
       </Card>
       <Card title="Oranlara göre">
