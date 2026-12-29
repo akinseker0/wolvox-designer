@@ -8,7 +8,7 @@ import { QUOTE_STATUS, QUOTE_BADGE } from "@/lib/quoteCalc";
 import { quoteInclude, quoteParty, totals, companyInfo, quoteNoText } from "@/lib/quoteData";
 import { Submit } from "@/components/client";
 import { RevokeDocLinks } from "@/components/revoke-links";
-import { DocWhatsApp } from "@/components/doc-whatsapp";
+import { QuoteSend } from "./send";
 import { setQuoteStatus, deleteQuote, mailQuote, reviseQuote, saveQuoteTemplate, logQuoteWhatsApp } from "@/app/actions/quotes";
 import { docShareToken, SEND_STATUS } from "@/lib/docSend";
 import { appBaseUrl } from "@/lib/pay/core";
@@ -80,19 +80,8 @@ export default async function Teklif({ params }: { params: Promise<{ id: string 
             </Table>
             {!old ? <KeepForm action={reviseQuote} style={{ marginTop: 8 }}><input type="hidden" name="id" value={q.id} /><Submit confirm="Yeni revizyon açılsın mı? Bu hali salt okunur kalır.">Revizyon oluştur</Submit></KeepForm> : null}
           </Card>
-          <Card title="WhatsApp">
-            <p className="small">Mesajda teklifin PDF bağlantısı (30 gün geçerli) vardır. WhatsApp Business API bağlanınca doğrudan gönderilir; şimdilik WhatsApp açılır.</p>
-            <DocWhatsApp phone={p.phone} text={wa} log={logQuoteWhatsApp.bind(null, q.id)} />
-            <RevokeDocLinks kind="teklif" id={q.id} />
-          </Card>
-          <Card title="E-posta">
-            {mailOn ? <p className="small muted">Teklif PDF ekiyle gönderilir; yanıtlar sizin e-posta adresinize gelir.</p> : <p className="small muted">E-posta (SMTP) bağlantısı kapalı; istek kaydedilir ama e-posta gitmez. Ayarlar &gt; Entegrasyonlar &gt; E-posta (SMTP) bölümünden açılır.</p>}
-            <KeepForm action={mailQuote} className="form-grid">
-              <input type="hidden" name="id" value={q.id} />
-              <label className="f wide">Alıcı<input type="email" name="to" defaultValue={p.email ?? ""} required /></label>
-              <label className="f wide">Mesaj<textarea name="message" rows={3} defaultValue={`Merhaba, ${no} numaralı teklifimiz ektedir.`} /></label>
-              <div className="wide"><button>{mailOn ? "Gönder" : "Kaydet"}</button></div>
-            </KeepForm>
+          <Card title="Gönder">
+            <QuoteSend phone={p.phone} waText={wa} waLog={logQuoteWhatsApp.bind(null, q.id)} mail={mailQuote} quoteId={q.id} email={p.email ?? null} mailText={`Merhaba, ${no} numaralı teklifimiz ektedir.`} mailOn={mailOn} extra={<RevokeDocLinks kind="teklif" id={q.id} />} />
           </Card>
           {logs.length ? (
             <Card title="Gönderim geçmişi">

@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { FEATURES } from "@/lib/features";
-import { CariBulSelect } from "@/components/finder";
 import { notFound } from "next/navigation";
 import { requirePerm, can } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -13,6 +12,7 @@ import { deleteChequeAction, editChequeAction, moveChequeAction, undoChequeMove 
 import { Attachments } from "@/components/attachments";
 import { CekSenetNav, statusBadge } from "../nav";
 import { NumInput } from "@/components/num-input";
+import { CekIslemForm, type IslemSecenek } from "./islem-form";
 import { KeepForm } from "@/components/keep-form";
 
 const HINT: Partial<Record<MoveKind, string>> = {
@@ -46,7 +46,8 @@ export default async function CekSenetKart({ params }: { params: Promise<{ id: s
   const manage = can(u, "ceksenet.manage");
   const own = isOwn(c.docType);
   const status = c.status as ChequeStatus;
-  const acts = ACTIONS[status] ?? [];
+  // evrakın şimdiki hâlinde yapılabilenler: kısmi ödemesi olan evrak ciro / takas / krediye, teminat evrakı ciroya gitmez (lib/cheque.ts moveCheque)
+  const acts = (ACTIONS[status] ?? []).filter((k) => !(n(c.paidAmount) > 0 && (k === "CIRO" || k === "TAKAS" || k === "KREDI")) && !(c.isCollateral && k === "CIRO"));
   const [cari, cash, boxes, banks, suppliers] = await Promise.all([
     db.accountMovement.findMany({ where: { refType: "Cheque", refId: id }, orderBy: { date: "asc" }, include: { customer: { select: { id: true, name: true } } } }),
     db.cashMovement.findMany({ where: { refType: "Cheque", refId: id }, orderBy: { createdAt: "asc" }, include: { cashbox: { select: { name: true } }, bankAccount: { select: { name: true } } } }),
@@ -57,6 +58,7 @@ export default async function CekSenetKart({ params }: { params: Promise<{ id: s
   const rest = remaining(c);
   const editable = (status === "PORTFOY" || status === "ODENMEDI") && c.movements.length === 1;
   const today = isoDate(new Date());
+  const choices: IslemSecenek[] = acts.map((k) => ({ kind: k, label: MOVE_KIND[k], hint: HINT[k], need: NEEDS[k], danger: k === "PROTESTO" || k === "MUSTERIYE_IADE" }));
   return (
     <>
       <PageHead
@@ -145,29 +147,10 @@ export default async function CekSenetKart({ params }: { params: Promise<{ id: s
           </div>
         ) : null}
       </Card>
-      {manage && acts.length ? (
+      {manage && choices.length ? (
         <Card title="İşlem yap">
-          <div className="grid g2">
-            {acts.map((k) => {
-              const need = NEEDS[k];
-              return (
-                <KeepForm key={k} action={moveChequeAction} className="form-grid" style={{ border: "1px solid var(--line, #e3e7ee)", borderRadius: 8, padding: 10 }}>
-                  <input type="hidden" name="id" value={c.id} />
-                  <input type="hidden" name="kind" value={k} />
-                  <div className="f wide"><b>{MOVE_KIND[k]}</b>{HINT[k] ? <div className="small muted">{HINT[k]}</div> : null}</div>
-                  <label className="f">Tarih<input type="date" name="date" defaultValue={today} required /></label>
-                  {need.box ? <label className="f">Kasa<select name="cashboxId" required>{boxes.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label> : null}
-                  {need.bank ? <label className="f">Banka<select name="bankAccountId" required defaultValue={own ? c.bankAccountId ?? "" : ""}>{!own ? <option value="" disabled>Seçin</option> : null}{banks.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label> : null}
-                  {need.boxOrBank ? <label className="f">Kasa / banka<select name="source" required>{boxes.map((b) => <option key={b.id} value={`box:${b.id}`}>{b.name} (kasa)</option>)}{banks.map((b) => <option key={b.id} value={`bank:${b.id}`}>{b.name}</option>)}</select></label> : null}
-                  {need.party ? <label className="f">Satıcı<span className="finder-row"><select name="customerId" required defaultValue=""><option value="" disabled>Seçin</option>{suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select><CariBulSelect name="customerId" tedarikci /></span>{!suppliers.length ? <span className="small muted">Tedarikçi işaretli cari yok.</span> : null}</label> : null}
-                  {need.amount ? <label className="f">Tutar<NumInput kind="money" name="amount" required placeholder={`en çok ${rest.toLocaleString("tr-TR")}`} /></label> : null}
-                  {need.cost ? <label className="f">Protesto masrafı<NumInput kind="money" name="cost" placeholder="0" /></label> : null}
-                  <label className="f wide">Açıklama<input name="note" maxLength={200} /></label>
-                  <div className="f wide"><Submit className={k === "PROTESTO" || k === "MUSTERIYE_IADE" ? "danger" : undefined} confirm={`${MOVE_KIND[k]}: kaydedilsin mi?`}>{MOVE_KIND[k]}</Submit></div>
-                </KeepForm>
-              );
-            })}
-          </div>
+          {/* [2026-12-29 ekran incelemesi 34] işlem başına ayrı form yerine tek form; başarılı kayıttan sonra (durum değişince) yeniden kurulur */}
+          <CekIslemForm key={`${status}-${c.movements.length}`} chequeId={c.id} acts={choices} boxes={boxes} banks={banks} suppliers={suppliers} rest={rest} defaultBankId={own ? c.bankAccountId ?? "" : ""} today={today} />
         </Card>
       ) : null}
       {manage && editable ? (
