@@ -37,6 +37,7 @@ import { BankPick } from "@/components/bank-pick";
 import { jsonHas } from "@/lib/jsonList";
 import { NumInput } from "@/components/num-input";
 import { KeepForm } from "@/components/keep-form";
+import { userHasPermWhere } from "@/lib/perms";
 
 type Addr = { city?: string | null; district?: string | null; lat?: number | null; lng?: number | null } & Record<string, unknown>;
 
@@ -56,7 +57,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
   });
   if (!wo || !canSee(u, wo)) notFound();
   const canDial = can(u, "pbx.clickToCall") && (await db.pbxSetting.count({ where: { isActive: true } })) > 0;
-  const [company, target, others, services, products, techs, sel, banks, uploaderNames, maxPhotos, sendLogs, base, xsltForm] = await Promise.all([
+  const [company, target, others, services, products, techs, sel, banks, uploaderNames, maxPhotos, sendLogs, base, xsltForm, moneyUsers] = await Promise.all([
     getSetting<string>("companyName", "Firma"),
     wo.targetAddressId ? db.customerAddress.findUnique({ where: { id: wo.targetAddressId } }) : null,
     db.workOrder.findMany({ where: { customerId: wo.customerId, id: { not: wo.id } }, orderBy: { createdAt: "desc" }, take: 10, include: { service: true } }),
@@ -69,6 +70,8 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
     db.docSendLog.findMany({ where: { refType: "WorkOrder", refId: wo.id }, orderBy: { createdAt: "desc" }, take: 10 }),
     appBaseUrl(),
     activeServiceXslt().then((x) => !!x),
+    // [2026-12-29 son prova] parayı alacak kişi tahsilatı girebilmeli: yalnız ücretleri gören (prices.view) personel listelenir
+    db.user.findMany({ where: { isActive: true, OR: [{ role: { code: "SUPERADMIN" } }, userHasPermWhere("prices.view")] }, select: { id: true } }),
   ]);
   const trackOf = new Map(products.map((p) => [p.id, p.trackMode]));
   const photoMax = Math.min(20, Math.max(1, Number(maxPhotos) || 4));
@@ -113,6 +116,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
   const earnFirm = wo.earnings.find((e) => e.type === "FIRMA_PAYI");
   const anyPaidEarning = wo.earnings.some((e) => e.status === "PAID");
   // [MÜŞTERİ 2026-12-25] hakediş ve prim serviste yalnız tamamlama / tüm hakediş yetkisi olana görünür (teknisyen görmez)
+  const moneyIds = new Set(moneyUsers.map((x) => x.id));
   const money = seesMoney(u); // [MÜŞTERİ 2026-12-25] fiyat, tutar, tahsilat, kalan yalnız bu yetkiyle (teknisyen görmez)
   const seeFees = money && can(u, "workorders.complete", "earnings.all");
   const upName = (uid: string) => uploaderNames.find((x) => x.id === uid)?.name ?? "—";
@@ -352,7 +356,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
             <KeepForm action={assignCollector} className="inline" style={{ marginTop: 10 }}>
               <input type="hidden" name="ids" value={wo.id} />
               <label className="inline">Parayı kim alacak
-                <select name="collectorId" defaultValue={wo.collectorId ?? ""} style={{ width: "auto" }}><option value="">Merkez (ofis)</option>{techs.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
+                <select name="collectorId" defaultValue={wo.collectorId ?? ""} style={{ width: "auto" }}><option value="">Merkez (ofis)</option>{techs.filter((t) => t.id === wo.collectorId || moneyIds.has(t.id)).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
               </label>
               <Submit className="sm">Kaydet</Submit>
               <span className="small muted">Seçilen personel servisi ana sayfasındaki &quot;Tahsilat bekleyenler&quot;de görür.</span>
