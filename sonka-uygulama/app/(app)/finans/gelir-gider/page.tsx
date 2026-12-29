@@ -4,8 +4,7 @@ import { requirePerm } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { d, isoDate, n, tl } from "@/lib/format";
 import { dayStart, finTabs, monthBounds, monthKey, monthLabel, payoutSources, validMonth } from "@/lib/finance";
-import { profit } from "@/lib/profit";
-import { itemCost, itemIncome } from "@/lib/project";
+import { profit, projectProfitIn } from "@/lib/profit";
 import { PageHead, Card, SubTabs, Stat, Table, Empty } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { TagSelects } from "@/components/fis-form";
@@ -25,13 +24,11 @@ export default async function GelirGider({ searchParams }: { searchParams: Promi
   const b = monthBounds(month);
   const now = new Date();
   const ongoing = month === monthKey();
-  const [items, prevRecurring, sources, p, projItems, cats, vehicles, entries] = await Promise.all([
+  const [items, prevRecurring, sources, p, cats, vehicles, entries] = await Promise.all([
     db.ledgerItem.findMany({ where: { period: month, ...(sp.mm ? { costCenterId: sp.mm } : {}) }, include: { costCenter: { select: { name: true } }, ledgerCategory: { select: { name: true } }, vehicle: { select: { plate: true } }, _count: { select: { allocations: true } } }, orderBy: [{ dueDate: "asc" }, { createdAt: "asc" }] }),
     db.ledgerItem.findMany({ where: { period: b.prev, recurring: true }, select: { kind: true, title: true } }),
     payoutSources(),
     profit(b.from, ongoing ? now : b.to),
-    // Bu ayın proje kalemleri (tarihine göre); iptal edilen projeler sayılmaz
-    db.projectItem.findMany({ where: { date: { gte: b.from, lt: b.to }, project: { status: { not: "IPTAL" } } }, select: { projectId: true, kind: true, quantity: true, unitPrice: true, unitCost: true } }),
     ledgerCategories(undefined, false),
     db.vehicle.findMany({ where: { isActive: true }, select: { id: true, plate: true, name: true }, orderBy: { plate: "asc" } }),
     ledgerEntries(month, month),
@@ -46,9 +43,8 @@ export default async function GelirGider({ searchParams }: { searchParams: Promi
   const exp = items.filter((x) => x.kind === "EXPENSE"), inc = items.filter((x) => x.kind === "INCOME");
   const sum = (a: Item[]) => a.reduce((s, x) => s + n(x.amount), 0);
   const unpaid = (a: Item[]) => a.filter((x) => !x.paid).reduce((s, x) => s + n(x.amount), 0);
-  // [MÜŞTERİ 2026-12-25] projeye bağlı servisler (bittiği tarihe göre) proje kârına eklenir; Kâr / Zarar'daki servis kârında yoklar
-  const projectProfit = Math.round((projItems.reduce((a, i) => a + itemIncome(i) - itemCost(i), 0) + p.projectWoNet) * 100) / 100;
-  const projectCount = new Set([...projItems.map((i) => i.projectId), ...p.projectWoProjects]).size;
+  // [MÜŞTERİ 2026-12-25] bu ayın proje kalemleri ve projeye bağlı servisler (bittiği tarihe göre) proje kârıdır; Kâr / Zarar ile aynı hesap
+  const { amount: projectProfit, count: projectCount } = await projectProfitIn(b.from, b.to, p);
   const left = p.net + projectProfit + sum(inc) - sum(exp);
   const today = dayStart(now);
 
@@ -141,7 +137,7 @@ export default async function GelirGider({ searchParams }: { searchParams: Promi
         <ItemTable list={exp} kind="EXPENSE" />
         <details style={{ marginTop: 10 }}><summary>Gider / borç ekle</summary><ItemForm kind="EXPENSE" /></details>
       </Card>
-      {masraf.length ? <p className="small muted">Bu ay {masraf.length} masraf faturası işlendi ({tl(masrafSum)}, KDV dahil); bunlar carinin alacağına yazıldığı için yukarıdaki kalana katılmaz, gelir / gider raporunda giderlere dahildir. <Link href="/fatura/alis?tur=MASRAF">Masraf faturaları</Link></p> : null}
+      {masraf.length ? <p className="small muted">Bu ay {masraf.length} masraf faturası işlendi ({tl(masrafSum)}, KDV hariç); bunlar carinin alacağına yazıldığı için yukarıdaki kalana katılmaz, gelir / gider raporunda ve Kâr / Zarar&apos;da giderlere dahildir. <Link href="/fatura/alis?tur=MASRAF">Masraf faturaları</Link></p> : null}
       {staffSum ? <p className="small muted">Bu ay personel kartlarına {tl(staffSum)} maaş, prim, mesai, masraf ve SGK yazıldı; gelir / gider raporunda Personel giderine dahildir. <Link href={`/personel/rapor?ay=${month}`}>Personel raporu</Link></p> : null}
       {bankSum ? <p className="small muted">Bu ay banka / kasa fişiyle {tl(bankSum)} net masraf, komisyon ve faiz girildi (POS komisyonu, kredi faizi dahil); kasadan zaten düştüğü için yukarıya katılmaz, gelir / gider raporunda giderlere dahildir. <Link href={`/finans/banka-masraf`}>Banka masrafları</Link></p> : null}
       <Card title="Diğer gelirler / alacaklar" right={<span className="small">Toplam {tl(sum(inc))} · bekleyen {tl(unpaid(inc))}</span>}>

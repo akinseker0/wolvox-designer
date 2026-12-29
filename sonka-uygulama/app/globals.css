@@ -298,6 +298,12 @@ button:disabled { opacity: .55; cursor: not-allowed; }
 .warnbox { background: var(--warn-c); color: var(--on-warn-c); border: 1px solid color-mix(in srgb, var(--warn) 35%, transparent); border-radius: var(--r); padding: 10px 14px; margin-bottom: 16px; font-size: 13.5px; }
 .warnbox a { color: inherit; text-decoration: underline; }
 .kv { display: grid; grid-template-columns: 150px 1fr; gap: 6px 12px; font-size: 13.5px; }
+/* [2026-12-29] Kâr / Zarar akışı: solda satır adı, sağda tutar; = satırları kalın */
+.kz { max-width: 620px; }
+.kz > div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--line-2); font-size: 13.5px; }
+.kz > div:last-child { border-bottom: 0; }
+.kz .v { font-family: var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.kz > .sum { font-weight: 700; font-size: 15px; border-bottom-color: var(--line); }
 .kv > div:nth-child(odd) { color: var(--muted); }
 details > summary { cursor: pointer; font-weight: 600; }
 

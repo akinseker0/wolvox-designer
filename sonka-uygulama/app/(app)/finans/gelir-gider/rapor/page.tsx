@@ -41,7 +41,7 @@ export default async function GelirGiderRapor({ searchParams }: { searchParams: 
 
   return (
     <>
-      <PageHead title="Gelir / gider raporu" sub="İşletme giderleri ve iş dışı gelirler: gelir / gider listesi, işlenmiş masraf faturaları (KDV dahil), banka / kasa fişiyle girilen masraf, komisyon ve faiz, personel kartlarındaki maaş ve SGK (TL). İş, satış ve proje kârı burada yoktur; onlar Kâr / Zarar ve proje ekranlarındadır."><Link className="btn" href={qs({}).replace("/rapor?", "/rapor/excel?")}>Excel</Link></PageHead>
+      <PageHead title="Gelir / gider raporu" sub="İşletme giderleri ve iş dışı gelirler: gelir / gider listesi, işlenmiş masraf faturaları (KDV hariç), banka / kasa fişiyle girilen masraf, komisyon ve faiz, personel kartlarındaki maaş ve SGK (TL). İş, satış ve proje kârı burada yoktur; onlar Kâr / Zarar ve proje ekranlarındadır."><Link className="btn" href={qs({}).replace("/rapor?", "/rapor/excel?")}>Excel</Link></PageHead>
       <SubTabs items={finTabs(u)} groups={FIN_TAB_GROUPS} active="/finans/gelir-gider/rapor" />
       <div className="inline" style={{ marginBottom: 12, flexWrap: "wrap" }}>
         <Link className={`btn sm ${donem === "gun" ? "primary" : ""}`} href={qs({ donem: "gun" })}>Günlük</Link>

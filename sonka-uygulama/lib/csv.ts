@@ -3,8 +3,9 @@ import writeXlsxFile, { type Row, type Cell } from "write-excel-file/node";
 import { getSetting } from "./settings";
 
 type V = string | number | null | undefined;
-/** noTotal: rapor kendi ara / dip toplamlarını veriyor; otomatik Toplam satırı eklenmez (bölümlü raporlar). */
-type Opts = { title?: string; info?: string[]; plain?: boolean; noTotal?: boolean };
+/** noTotal: rapor kendi ara / dip toplamlarını veriyor; otomatik Toplam satırı eklenmez (bölümlü raporlar).
+ *  count: kayıt sayısı (altta özet satırları olan raporda özet satırları sayılmasın). */
+type Opts = { title?: string; info?: string[]; plain?: boolean; noTotal?: boolean; count?: number };
 
 // [Müşteri isteği, 2026-12-22] Bütün Excel dışa aktarımları tek rapor şablonuyla çıkar:
 // üstte firma adı, rapor adı, tarih aralığı / dönem, oluşturma tarihi ve kayıt sayısı; kalın, renkli ve sabitlenmiş başlık satırı;
@@ -104,7 +105,7 @@ async function reportSheet(base: string, head: string[], rows: V[][], opts: Opts
   const alignOf = (i: number) => (money[i] ? ("right" as const) : dateCol[i] || numCol[i] ? ("center" as const) : ("left" as const));
   const addTotal = !hasOwnTotal && rows.length > 1 && sumCols.some(Boolean);
 
-  const info = [...(opts.info ?? infoFromName(base)), `Oluşturma: ${now()}`, `Kayıt sayısı: ${rows.length - ownTotals}`].join("   ·   ");
+  const info = [...(opts.info ?? infoFromName(base)), `Oluşturma: ${now()}`, `Kayıt sayısı: ${opts.count ?? rows.length - ownTotals}`].join("   ·   ");
   const top: Row[] = [
     [{ value: company, fontWeight: "bold", fontSize: 14, columnSpan: n }, ...Array(n - 1).fill(null)],
     [{ value: title, fontWeight: "bold", fontSize: 12, textColor: "#1F3864", columnSpan: n }, ...Array(n - 1).fill(null)],

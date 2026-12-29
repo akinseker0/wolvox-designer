@@ -331,7 +331,7 @@ export const GUIDE: GuideTopic[] = [
       ] },
       { id: "servis", title: "Projeye bağlı servis", text: [
         "Servis açarken müşterinin devam eden projesi varsa Proje seçilir. \"Proje bedeline dahil\" serviste müşteriye ayrıca borç ve fatura yazılmaz; \"Ayrıca ücretli\" serviste servis bedeli projenin geliri olur.",
-        "Servise eklenen ürün önce projede bekleyen maldan düşer. Kullanılan malzeme ve personel hakedişi projenin gideridir. Bağlı servisler Bağlı belgelerde birer satır görünür; Kâr / Zarar sayfasında değil, projede sayılır.",
+        "Servise eklenen ürün önce projede bekleyen maldan düşer. Kullanılan malzeme ve personel hakedişi projenin gideridir. Bağlı servisler Bağlı belgelerde birer satır görünür; Kâr / Zarar sayfasında servis satırı olarak değil, Proje kârı satırında sayılır.",
       ] },
       { id: "bekleyen", title: "Projede bekleyen malzeme", text: [
         "Projeye bağlı alış faturasıyla alınan mal, projeye üretilen ürün ve eski aktarımlarla projeye ayrılmış mal projede bekler; maliyet sayılmaz. Yalnız böyle mal varken Malzeme ve masraf bölümünde görünür.",
@@ -509,10 +509,10 @@ export const GUIDE: GuideTopic[] = [
         "Her gider kategorisine aylık bütçe girilir; yanında gerçekleşen, kalan ve kullanım yüzdesi görünür. \"Önceki aydan kopyala\" ya da \"yıl sonuna kadarki aylar\" seçeneğiyle hızlı doldurulur.",
       ] },
       { id: "rapor", title: "Raporlar", text: [
-        "Gelir / gider raporu: günlük (ayın günleri), aylık (yılın ayları) ya da yıllık (son 5 yıl). Kalemler ve işlenmiş masraf faturaları KDV dahil sayılır; personel kartlarındaki maaş tahakkuku, prim, fazla mesai, personel masrafı ve SGK da Personel kategorisinde gider olarak gelir.",
+        "Gelir / gider raporu: günlük (ayın günleri), aylık (yılın ayları) ya da yıllık (son 5 yıl). Kalemler yazıldığı gibi, işlenmiş masraf faturaları KDV hariç sayılır (Kâr / Zarar ile aynı); personel kartlarındaki maaş tahakkuku, prim, fazla mesai, personel masrafı ve SGK da Personel kategorisinde gider olarak gelir.",
         "Banka / kasa fişiyle girilen gider, banka masrafı, komisyon ve faiz, POS komisyonu, kredi faizi ve kredi kartı faiz / masrafı da rapora kendiliğinden girer. Aynı gideri gelir-gider listesine ayrıca yazmayın: aynı ay aynı tutarda başka kayıt varsa kayıt sırasında uyarı çıkar, gerçekten ayrı bir giderse \"Ayrı bir gider, yine de kaydet\" işaretlenir. Raporda ve ay sayfasında \"Olası çift kayıt\" uyarısı görünür.",
         "Alt tablolar kategoriye ya da masraf merkezine göre kırılır; seçilen dönem önceki dönemle (önceki ay / önceki yıl) ve gider bütçesiyle yan yana gösterilir. Excel düğmesiyle indirilir.",
-        "Kâr / Zarar sayfası servis ve satış kârını verir.",
+        "Kâr / Zarar sayfası yukarıdan aşağı tek akıştır (Wolvox'taki gibi, KDV hariç): satış − iadeler − ürün maliyeti = Ürün kârı; sonra işçilik ve hizmet geliri eklenir, dış servis, personel hakedişi ve satıcı primi düşülür, proje kârı ve diğer gelirler eklenir, buradaki giderler (masraf faturaları KDV hariç) düşülür = Net kâr. KDV dahil satış tutarı yalnız satış satırında küçük yazar.",
       ] },
       { id: "satis-raporu", title: "Satış raporları", text: [
         "Muhasebe > Satış raporları, Wolvox'taki gibi yalnız kesilen satış faturalarından hesaplanır; iade faturaları düşülür. Faturası kesilmemiş servis, mağaza satışı ve proje kalemi rapora girmez (onlar Muhasebe > Bekleyenler'de görünür).",

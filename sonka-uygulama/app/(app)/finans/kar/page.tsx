@@ -4,17 +4,25 @@ import { FEATURES } from "@/lib/features";
 import { can, requirePerm } from "@/lib/auth";
 import { d, qty, tl } from "@/lib/format";
 import { finTabs } from "@/lib/finance";
-import { profit } from "@/lib/profit";
+import { karZarar } from "@/lib/profit";
 import { COST_TYPE } from "@/lib/service-core";
 import { dateRange } from "@/lib/range";
-import { PageHead, Card, SubTabs, Stat, Table, Empty } from "@/components/ui";
+import { PageHead, Card, SubTabs, Table, Empty } from "@/components/ui";
 
 export default async function Kar({ searchParams }: { searchParams: Promise<{ bas?: string; bit?: string }> }) {
   const u = await requirePerm("finance.reports");
   const sp = await searchParams;
   const r = dateRange(sp.bas, sp.bit);
-  const p = await profit(r.from, r.to);
+  const p = await karZarar(r.from, r.to);
   const rate = p.revenue > 0 ? Math.round((p.net / p.revenue) * 1000) / 10 : 0;
+  // [2026-12-29 kullanıcı: "wolvoxla aynı yönde olsun ürün karı da net kar da görünsün"] yukarıdan aşağı tek akış; her tutar bir kez yazılır.
+  // Eksi satırlarda tutar artı yazılır, işaret satırın başındadır. Sıfır olan isteğe bağlı satırlar gösterilmez.
+  const Line = ({ sign, label, value, note, sum, hide }: { sign?: "+" | "−" | "="; label: string; value: number; note?: string; sum?: boolean; hide?: boolean }) => hide ? null : (
+    <div className={sum ? "sum" : undefined}>
+      <span>{sign ? <span className="muted">{sign} </span> : null}{label}{note ? <span className="small muted"> · {note}</span> : null}</span>
+      <span className={`v ${sum && value < 0 ? "neg" : ""}`}>{tl(value)}</span>
+    </div>
+  );
   const GroupTable = ({ rows }: { rows: typeof p.byGroup }) => rows.length === 0 ? <Empty>Kayıt yok.</Empty> : (
     <Table head={["", <span key="1" className="r">Servis</span>, <span key="2" className="r">Ciro</span>, <span key="3" className="r">Maliyet</span>, <span key="4" className="r">Hakediş + prim</span>, <span key="5" className="r">Net kâr</span>]}>
       {rows.map((g) => <tr key={g.name}><td>{g.name}</td><td className="r">{g.count}</td><td className="r">{tl(g.revenue)}</td><td className="r">{tl(g.cost)}</td><td className="r">{tl(g.pay)}</td><td className={`r ${g.net < 0 ? "neg" : ""}`}><b>{tl(g.net)}</b></td></tr>)}
@@ -22,7 +30,7 @@ export default async function Kar({ searchParams }: { searchParams: Promise<{ ba
   );
   return (
     <>
-      <PageHead title="Kâr / Zarar" sub={"Yapılan servisler ve mağaza satışları." + (FEATURES.partner ? " Partner servisinde ciro = firma hakedişi, ürün partner malı olduğundan maliyet düşülmez." : "") + " Ciro KDV hariçtir; dönemde kesilen iade faturaları (servis ve mağaza satışından gelen satırlar) cirodan düşer, maliyetleri geri alınır. Kâr = ciro − ürün alış maliyeti − dış servis gideri − personel hakedişi − satıcı primi. Garanti kapsamındaki parçanın maliyeti de düşülür. Tarih servisin/satışın yapıldığı gün, iadede iade faturasının tarihi. Kira, fatura, personel maaşı, banka masrafı gibi işletme giderleri burada yoktur; onlar Gelir / gider raporundadır."}>
+      <PageHead title="Kâr / Zarar" sub={"Yapılan servisler, mağaza satışları, iadeler ve dönemin giderleri. Tutarlar KDV hariçtir." + (FEATURES.partner ? " Partner servisinde ciro = firma hakedişi, ürün partner malı olduğundan maliyet düşülmez." : "") + " Tarih servisin / satışın yapıldığı gün, iadede iade faturasının, giderde belgenin tarihi."}>
         {can(u, "finance.export") ? <a className="btn" href={`/finans/kar/disa-aktar?bas=${r.bas}&bit=${r.bit}`}>Excel&apos;e aktar</a> : null}
       </PageHead>
       <SubTabs items={finTabs(u)} groups={FIN_TAB_GROUPS} active="/finans/kar" />
@@ -33,21 +41,33 @@ export default async function Kar({ searchParams }: { searchParams: Promise<{ ba
           <button>Göster</button>
         </form>
       </Card>
-      {p.projectWoCount ? <p className="small muted">Projeye bağlı {p.projectWoCount} servis burada değil, projesinin kârında sayılır (<Link href="/projeler">Projeler</Link>).</p> : null}
       {p.missingCost ? <div className="warnbox">Alış fiyatı girilmemiş ürün var ({p.missingCost} satır); bu satırların maliyeti 0 sayıldı.</div> : null}
-      <div className="grid g3" style={{ marginBottom: 14 }}>
-        <Stat color="blue" label={`Ciro (KDV hariç) · ${p.woCount} servis, ${p.saleCount} satış${p.returnCount ? `, ${p.returnCount} iade` : ""}`} value={tl(p.revenue)} />
-        <Stat color="orange" label="Ürün alış maliyeti + dış servis" value={tl(p.cost)} />
-        <Stat color="aqua" label="Brüt kâr" value={tl(p.gross)} />
-        <Stat color="purple" label="Personel hakedişi" value={tl(p.earning)} />
-        <Stat color="yellow" label="Satıcı primi" value={tl(p.bonus)} />
-        <Stat color={p.net < 0 ? "red" : "green"} label={`Net kâr · kâr oranı %${rate.toLocaleString("tr-TR")}`} value={tl(p.net)} />
-      </div>
+      {p.duplicates ? <div className="warnbox">Giderlerde olası çift kayıt var ({p.duplicates}); <Link href="/finans/gelir-gider">Gelir / gider</Link> sayfasında uyarıya bakın.</div> : null}
+      <Card title={`${p.woCount} servis, ${p.saleCount} satış${p.returnCount ? `, ${p.returnCount} iade` : ""}`}>
+        <div className="kz">
+          <Line label="Satış (KDV hariç)" value={p.productNet} note={`KDV dahil ${tl(p.productGross)}`} />
+          <Line sign="−" label="İadeler" value={-p.returnNet} hide={!p.returnNet} />
+          <Line sign="−" label="Ürün maliyeti" value={p.productCost} />
+          <Line sign="=" label="Ürün kârı" value={p.productProfit} sum />
+          <Line sign="+" label="İşçilik ve hizmet geliri" value={p.serviceNet} />
+          <Line sign="−" label="Dış servis" value={p.externalCost} hide={!p.externalCost} />
+          <Line sign="−" label="Personel hakedişi" value={p.earning} />
+          <Line sign="−" label="Satıcı primi" value={p.bonus} hide={!p.bonus} />
+          <Line sign="+" label="Proje kârı" value={p.project.amount} note={`${p.project.count} proje`} hide={!p.project.count} />
+          <Line sign="+" label="Diğer gelirler" value={p.otherIncome} hide={!p.otherIncome} />
+          <Line sign="−" label="Masraf faturaları" value={p.expenses.masraf} hide={!p.expenses.masraf} />
+          <Line sign="−" label="Gelir / gider listesindeki giderler" value={p.expenses.ledger} hide={!p.expenses.ledger} />
+          <Line sign="−" label="Personel maaşı, prim ve SGK" value={p.expenses.staff} hide={!p.expenses.staff} />
+          <Line sign="−" label="Banka masrafı ve faiz" value={p.expenses.bank} hide={!p.expenses.bank} />
+          <Line sign="=" label="Net kâr" value={p.net} note={`kâr oranı %${rate.toLocaleString("tr-TR")}`} sum />
+        </div>
+        {p.projectWoCount ? <p className="small muted">Projeye bağlı {p.projectWoCount} servis aşağıdaki listelerde değil, Proje kârı satırında (<Link href="/projeler">Projeler</Link>).</p> : null}
+      </Card>
       <Card title="Servis cirosu türüne göre">
         <div className="grid g4">
           {Object.entries(COST_TYPE).map(([k, l]) => <div key={k} className="stat"><div className="l">{l}</div><div>{tl(p.serviceMix[k] ?? 0)}</div></div>)}
         </div>
-        <p className="small muted">Garanti kapsamındaki parçaların maliyeti (müşteriye 0): {tl(p.warrantyCost)} · Dış servis gideri: {tl(p.externalCost)}. İkisi de maliyete dahil.</p>
+        {p.warrantyCost ? <p className="small muted">Garanti kapsamındaki parçaların maliyeti (müşteriye 0) {tl(p.warrantyCost)}, ürün maliyetine dahil.</p> : null}
       </Card>
       {FEATURES.partner ? (
         <div className="grid g2">
