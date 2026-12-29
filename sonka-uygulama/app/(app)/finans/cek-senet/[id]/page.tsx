@@ -6,7 +6,7 @@ import { requirePerm, can } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { d, dt, isoDate, n, tl } from "@/lib/format";
 import { CARI_KIND } from "@/lib/cari-core";
-import { ACTIONS, DOC_TYPE, MOVE_KIND, NEEDS, STATUS, isOwn, wolvoxMapping, remaining, type ChequeStatus, type MoveKind } from "@/lib/cheque";
+import { ACTIONS, DOC_TYPE, MOVE_KIND, NEEDS, STATUS, isOwn, remaining, type ChequeStatus, type MoveKind } from "@/lib/cheque";
 import { PageHead, Card, Table, Badge } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { deleteChequeAction, editChequeAction, moveChequeAction, undoChequeMove } from "@/app/actions/cheque";
@@ -22,7 +22,7 @@ const HINT: Partial<Record<MoveKind, string>> = {
   CIRO: "Evrak satıcıya verilir; satıcının carisine borç yazılır (satıcının alacağı düşer).",
   MUSTERIYE_IADE: "Evrak müşteriye geri verilir; müşterinin carisine borç yazılır. Karşılıksız çekte de bu kullanılır.",
   KISMI: "Kısmi ödeme kasaya / bankaya yazılır; kalan sıfırlanınca evrak kapanır.",
-  PROTESTO: "Evrak karşılıksız / protestolu işaretlenir. Masraf yazılırsa evrakı verenin carisine borç olur (doğrulanmadı).",
+  PROTESTO: "Evrak karşılıksız / protestolu işaretlenir. Masraf yazılırsa evrakı verenin carisine borç olur.", // masrafın cariye yazılışı Wolvox'ta doğrulanmadı
   TAHSIL_BANKA: "Kalan tutar evrakın verildiği bankaya giriş olarak yazılır.",
   BANKADAN_IADE: "Bankadan tahsil edilemeden geri alındı; portföye döner.",
   CIRO_IADE: "Satıcı evrakı geri verdi; satıcının carisine alacak yazılır, evrak portföye döner.",
@@ -55,7 +55,6 @@ export default async function CekSenetKart({ params }: { params: Promise<{ id: s
     manage && acts.includes("CIRO") ? db.customer.findMany({ where: { deletedAt: null, isSupplier: true, id: { not: c.customerId } }, orderBy: { name: "asc" }, take: 500, select: { id: true, name: true } }) : [],
   ]);
   const rest = remaining(c);
-  const wv = wolvoxMapping(c);
   const editable = (status === "PORTFOY" || status === "ODENMEDI") && c.movements.length === 1;
   const today = isoDate(new Date());
   return (
@@ -89,7 +88,6 @@ export default async function CekSenetKart({ params }: { params: Promise<{ id: s
             {c.isCollateral ? <><span>Teminat</span><span>Teminat evrakı: cari bakiyesine yazılmaz, tahsil / ödeme edildikçe borçtan düşer.</span></> : null}
             {c.isOpening ? <><span>Açılış</span><span>Önceki programdan devreden evrak: girişi cariye yazılmadı (tutarı açılış bakiyesinde); ciro, iade ve protesto cariye yazılır.</span></> : null}
             <span>Bordro</span><span>{c.bordro ? <Link href={`/finans/cek-senet/bordro/${c.bordro.id}`}>{c.bordro.bordroNo}</Link> : "—"}</span>
-            <span>Wolvox karşılığı</span><span className="small muted">EVRAK_TURU {wv.evrakTuru} · EVRAK_DURUMU {wv.evrakDurumu}{wv.kesin ? " (doğrulandı)" : ` (doğrulanmadı${wv.not ? `: ${wv.not}` : ""})`}{wv.protestoOldu ? " · PROTESTO_OLDU 1" : ""}{wv.teminatMi ? " · TEMINAT_MI 1" : ""}</span>
           </div>
         </Card>
         <Card title="Cari etkisi">

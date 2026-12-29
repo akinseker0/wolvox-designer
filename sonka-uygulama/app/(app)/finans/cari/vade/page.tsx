@@ -17,7 +17,9 @@ export default async function VadeTakibi({ searchParams }: { searchParams: Promi
   const qs = new URLSearchParams({ yon, durum, gun: String(gun) }).toString();
   return (
     <>
-      <PageHead title="Vade takibi" sub="Kapanmamış (açık) cari kalemlerin vadesi. Vade boşsa kart vadesi, o da yoksa belge tarihi esas alınır." />
+      <PageHead title="Vade takibi" sub="Kapanmamış (açık) cari kalemlerin vadesi. Vade boşsa kart vadesi, o da yoksa belge tarihi esas alınır.">
+        <a className="btn" href={`/finans/cari/vade/disa-aktar?${qs}`}>Excel&apos;e aktar</a>
+      </PageHead>
       <SubTabs items={finTabs(u)} groups={FIN_TAB_GROUPS} active="/finans/cari" />
       <CariTabs active="/finans/cari/vade" />
       <div className="grid g3" style={{ marginBottom: 14 }}>
@@ -30,8 +32,7 @@ export default async function VadeTakibi({ searchParams }: { searchParams: Promi
           <select name="yon" defaultValue={yon}><option value="alacak">Borçlu cariler (B)</option><option value="borc">Alacaklı cariler (A)</option></select>
           <select name="durum" defaultValue={durum}><option value="gecen">Vadesi geçenler</option><option value="yaklasan">Vadesi yaklaşanlar</option><option value="hepsi">Bütün açıklar</option></select>
           <label className="f">Gün<input name="gun" type="number" min={1} max={365} defaultValue={gun} style={{ width: 70 }} /></label>
-          <button className="btn sm" type="submit">Süz</button>
-          <a className="btn sm" href={`/finans/cari/vade/disa-aktar?${qs}`}>Excel</a>
+          <button className="btn sm" type="submit">Filtrele</button>
         </form>
       }>
         {rows.length === 0 ? <Empty>Bu süzgeçte açık kalem yok.</Empty> : (

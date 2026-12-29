@@ -61,6 +61,8 @@ export default async function CekSenet({ searchParams }: { searchParams: Promise
     <>
       <PageHead title="Çek / senet" sub="Müşteriden alınan çek ve senetler portföye girer; ciro, takas, tahsil ve iade buradan yapılır. Kendi çek ve senetlerimiz ödenene kadar listede kalır.">
         {manage ? <><Link className="btn primary" href="/finans/cek-senet/yeni">Çek / senet al</Link><Link className="btn" href="/finans/cek-senet/yeni?yon=ver">Çek / senet ver</Link></> : null}
+        <Link className="btn" href={`/finans/cek-senet/disa-aktar${qs ? `?${qs}` : ""}`}>Excel&apos;e aktar</Link>
+        <a className="btn" target="_blank" href={`/finans/cek-senet/disa-aktar?${qs ? `${qs}&` : ""}bicim=pdf`}>PDF</a>
       </PageHead>
       <CekSenetNav u={u} active="/finans/cek-senet" />
       <div className="grid g4" style={{ marginBottom: 14 }}>
@@ -92,9 +94,7 @@ export default async function CekSenet({ searchParams }: { searchParams: Promise
           <select name="teminat" defaultValue={sp.teminat ?? ""}><option value="">Teminat dahil</option><option value="1">Yalnız teminat evrakı</option><option value="0">Teminat hariç</option></select>
           <select name="banka" defaultValue={sp.banka ?? ""}><option value="">Bütün bankalar</option>{banks.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select>
           <input name="q" placeholder="Evrak no, cari, borçlu, banka" defaultValue={q} />
-          <button className="btn sm" type="submit">Süz</button>
-          <Link className="btn sm" href={`/finans/cek-senet/disa-aktar${qs ? `?${qs}` : ""}`}>Excel</Link>
-          <a className="btn sm" target="_blank" href={`/finans/cek-senet/disa-aktar?${qs ? `${qs}&` : ""}bicim=pdf`}>PDF</a>
+          <button className="btn sm" type="submit">Filtrele</button>
         </form>
       }>
         {rows.length === 0 ? <Empty>Bu süzgece uyan evrak yok.</Empty> : (

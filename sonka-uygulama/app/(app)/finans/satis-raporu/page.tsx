@@ -29,7 +29,7 @@ export default async function SatisRaporu({ searchParams }: { searchParams: Prom
   return (
     <>
       <PageHead title="Satış raporları" sub={`${range.bas.split("-").reverse().join(".")} – ${range.bit.split("-").reverse().join(".")} · Kesilen satış faturalarından; iade faturaları düşülür. Faturası kesilmemiş servisler ve satışlar sayılmaz.`}>
-        {canExport ? <a className="btn" href={exp()}>Excel</a> : null}
+        {canExport ? <a className="btn" href={exp()}>Excel&apos;e aktar</a> : null}
         {canExport ? <a className="btn" href={exp("pdf")} target="_blank" rel="noreferrer">PDF</a> : null}
       </PageHead>
       <Card>
@@ -52,7 +52,7 @@ export default async function SatisRaporu({ searchParams }: { searchParams: Prom
           {tab === "grup" ? <label className="f">Kademe<select name="seviye" defaultValue={sp.seviye ?? "1"}><option value="1">Grup</option><option value="2">Ara grup</option><option value="3">Alt grup</option></select></label> : null}
           {tab === "aylik" ? <label className="f">Satırlar<select name="satir" defaultValue={sp.satir ?? "urun"}><option value="urun">Ürün / hizmet</option><option value="musteri">Müşteri</option><option value="grup">Müşteri grubu</option><option value="kategori">Kategori</option></select></label> : null}
           {tab === "aylik" ? <label className="f">Değer<select name="olcu" defaultValue={sp.olcu ?? "net"}><option value="net">Satış (KDV hariç)</option><option value="gross">Satış (KDV dahil)</option><option value="qty">Miktar</option>{profit ? <option value="kar">Brüt kâr</option> : null}</select></label> : null}
-          <button className="primary">Göster</button>
+          <button className="primary">Filtrele</button>
           <Link className="btn" href={`/finans/satis-raporu?tab=${tab}`}>Temizle</Link>
         </form>
         {pickedCustomer || pickedItem ? (

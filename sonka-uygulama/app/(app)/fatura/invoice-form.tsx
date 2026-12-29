@@ -19,6 +19,8 @@ export type InvoiceInit = {
   currency?: string; fxRate?: number | null; discountPct?: number | null; discountAmount?: number | null; projectId?: string | null; costCenterId?: string | null; counterId?: string | null; exportInfo?: ExportInit | null; saleInfo?: SaleInfo | null;
   /** [MÜŞTERİ 2026-12-28] başka yerde (Wolvox, GİB portalı) kesilmiş fatura: kendi numarası ve tarihi */
   external?: { no: string; date: string } | null;
+  /** fatura tarihi (taslakta saklanan); boşsa bugün */
+  date?: string | null;
 };
 export type InvoiceFormRefs = { defs: TaxDefs; rates: Record<string, number>; currencies: string[]; counters: { id: string; name: string; docType: string }[]; projects: Opt[]; costCenters: Opt[]; website?: string };
 
@@ -29,11 +31,13 @@ const INCOTERMS = ["EXW", "FCA", "FAS", "FOB", "CFR", "CIF", "CPT", "CIP", "DAP"
 const TRANSPORT: [string, string][] = [["1", "Deniz"], ["2", "Demiryolu"], ["3", "Karayolu"], ["4", "Hava"], ["5", "Posta / kargo"]];
 const money = (v: number, c = "TRY") => v.toLocaleString("tr-TR", { style: "currency", currency: c, minimumFractionDigits: 2 });
 
-export function InvoiceForm({ action, init, products, warehouses, refs, issue, canIssue }: { action: (fd: FormData) => void; init: InvoiceInit; products: P[]; warehouses: Opt[]; refs: InvoiceFormRefs; issue?: string | null; canIssue?: boolean }) {
+export function InvoiceForm({ action, init, products, warehouses, refs, issue, canIssue, maxBackDays }: { action: (fd: FormData) => void; init: InvoiceInit; products: P[]; warehouses: Opt[]; refs: InvoiceFormRefs; issue?: string | null; canIssue?: boolean; maxBackDays?: number | null }) {
   const [ack, setAck] = useState(false);
   // e-Fatura kapalıyken de başka yerde kesilmiş fatura kaydedilebilir (entegratöre gitmez)
   const [ext, setExt] = useState(!!init.external);
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Istanbul" });
+  // entegratöre giden faturada en eski tarih (başka yerde kesilen faturada sınır yok)
+  const minDate = maxBackDays && !ext ? new Date(Date.now() - maxBackDays * 864e5).toLocaleDateString("en-CA", { timeZone: "Europe/Istanbul" }) : undefined;
   const { defs } = refs;
   const whRate = (code?: string | null) => defs.withholding.find((w) => w.code === code)?.rate ?? null;
   // KDV %0 değilse istisna kodu, KDV %0 ise tevkifat olmaz
@@ -107,6 +111,7 @@ export function InvoiceForm({ action, init, products, warehouses, refs, issue, c
       <section className="card">
         <div className="page-head" style={{ marginBottom: 8 }}><div className="grow"><h2 style={{ margin: 0 }}>Fatura bilgileri</h2></div></div>
         <div className="form-grid">
+          <label className="f">Fatura tarihi<input type="date" name="invDate" defaultValue={init.date ?? init.external?.date ?? today} required max={today} min={minDate} title={minDate ? `Entegratöre giden faturada en çok ${maxBackDays} gün geriye` : undefined} /></label>
           <label className="f">Fatura tipi<select name="type" value={type} onChange={(e) => changeType(e.target.value)}>{TYPES.map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
           {ownCounters.length > 1 ? <label className="f">Seri<select name="counterId" defaultValue={init.counterId ?? ""}><option value="">Varsayılan</option>{ownCounters.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label> : null}
           {fromSource ? <input type="hidden" name="currency" value="TRY" /> : <label className="f">Para birimi<select name="currency" value={currency} onChange={(e) => changeCurrency(e.target.value)}>{refs.currencies.map((c) => <option key={c} value={c}>{c}</option>)}</select></label>}
@@ -232,8 +237,7 @@ export function InvoiceForm({ action, init, products, warehouses, refs, issue, c
           {ext ? (
             <div className="form-grid" style={{ marginTop: 8 }}>
               <label className="f">Fatura no *<input name="extNo" defaultValue={init.external?.no ?? ""} required maxLength={40} autoComplete="off" placeholder="Ör. ABC2026000000123" /></label>
-              <label className="f">Fatura tarihi *<input type="date" name="extDate" defaultValue={init.external?.date ?? ""} required max={today} /></label>
-              <p className="small muted wide">Wolvox&apos;ta ya da GİB portalında kesilmiş fatura bu numara ve tarihle kaydedilir; entegratöre gönderilmez. Cari ve stoğa normal fatura gibi, bu tarihle işlenir.</p>
+              <p className="small muted wide">Wolvox&apos;ta ya da GİB portalında kesilmiş fatura bu numarayla ve yukarıdaki fatura tarihiyle kaydedilir; entegratöre gönderilmez. Cari ve stoğa normal fatura gibi, o tarihle işlenir.</p>
             </div>
           ) : <p className="small muted">{issue ?? "e-Fatura / e-Arşiv kapalı; fatura kesilemez, taslak kaydedilir (Ayarlar > Entegrasyonlar > e-Fatura / e-Arşiv)."}</p>}
           {ext || issue ? <label className="f"><span><input type="checkbox" name="ack" checked={ack} onChange={(e) => setAck(e.target.checked)} /> Alıcı bilgilerini ve tutarları kontrol ettim</span></label> : null}

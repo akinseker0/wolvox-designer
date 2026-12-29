@@ -86,7 +86,7 @@ export default async function Urunler({ searchParams }: { searchParams: Promise<
             <input name="q" defaultValue={sp.q} placeholder="Ürün adı, kodu veya barkod ara..." />
             <select name="grup" defaultValue={sp.grup ?? ""}><option value="">Tüm gruplar</option>{cats.map((c) => <option key={c.id} value={c.id}>{c.parentId ? `  ↳ ${c.name}` : c.name}</option>)}</select>
             <select name="tur" defaultValue={sp.tur ?? ""}><option value="">Tüm türler</option>{Object.entries(PRODUCT_KIND).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
-            <button>Ara</button>
+            <button>Filtrele</button>
           </form>
           {products.length === 0 ? <Empty add={!sp.q && !sp.grup && !sp.tur ? { href: "/urunler/yeni", label: "İlk ürünü ekle" } : null}>{!sp.q && !sp.grup && !sp.tur ? "Henüz ürün yok. Sattığınız ve kullandığınız ürünler burada listelenir." : "Aramaya uyan ürün yok."}</Empty> : (
             <Table head={sel ? ["Kod", "Ürün adı", "Bakiye"] : ["Kod", "Grup", "Ürün adı", "Tür", "Satış F.", "Bakiye"]} foot={pages > 1 ? <tr><td colSpan={sel ? 3 : 6} className="small muted">{found} kart · sayfa {page} / {pages} {page > 1 ? <Link href={pageHref(page - 1)}>← Önceki</Link> : null} {page < pages ? <Link href={pageHref(page + 1)}>Sonraki →</Link> : null}</td></tr> : undefined}>
@@ -176,7 +176,7 @@ export default async function Urunler({ searchParams }: { searchParams: Promise<
                   <input type="hidden" name="id" value={sel.id} />
                   <label className="f">Başlangıç<input type="date" name="bas" defaultValue={sp.bas} /></label>
                   <label className="f">Bitiş<input type="date" name="bit" defaultValue={sp.bit} /></label>
-                  <button>Göster</button>
+                  <button>Filtrele</button>
                 </form>
                 {moves.length === 0 ? <Empty>Hareket yok.</Empty> : (
                   <Table head={["Tarih", "İşlem", "Miktar", "Açıklama", "Depo", ...(FEATURES.partner ? ["Sahibi"] : []), "Yapan", ""]}

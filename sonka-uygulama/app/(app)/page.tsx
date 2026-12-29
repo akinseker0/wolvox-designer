@@ -283,7 +283,7 @@ async function Operasyon({ u, grup: grupParam, liste, donem, bas, bit, yil, pers
           <input type="date" name="bas" defaultValue={p.bas ?? ""} aria-label="Başlangıç" required />
           <span className="muted">–</span>
           <input type="date" name="bit" defaultValue={p.bit ?? ""} aria-label="Bitiş" required />
-          <button className="sm">Göster</button>
+          <button className="sm">Filtrele</button>
           {p.key === "aralik" ? <Link className="btn sm" href={home({ donem: "gun" })}>Temizle</Link> : null}
         </form>
         {show.jobs ? (
@@ -311,7 +311,7 @@ async function Operasyon({ u, grup: grupParam, liste, donem, bas, bit, yil, pers
       </div>
 
       {detail ?? (
-        <Card title={woTitleFull} right={<span className="actions">{liste && liste !== "bekleyen" ? <Link className="btn sm" href={home()}>Bekleyenlere dön</Link> : null}{woExcel && can(u, "workorders.export") ? <a className="btn sm" href={woExcel}>Excel</a> : null}<Link className="btn sm" href={dashWo ? woAll : "/is-emirleri/tum"}>Tümü</Link></span>}>
+        <Card title={woTitleFull} right={<span className="actions">{liste && liste !== "bekleyen" ? <Link className="btn sm" href={home()}>Bekleyenlere dön</Link> : null}{woExcel && can(u, "workorders.export") ? <a className="btn sm" href={woExcel}>Excel&apos;e aktar</a> : null}<Link className="btn sm" href={dashWo ? woAll : "/is-emirleri/tum"}>Tümü</Link></span>}>
           {last.length === 0 ? <Empty>{woKey === "bekleyen" ? "Bekleyen servis yok." : woKey === "acil" ? "Acil servis işi yok." : dashWo ? "Bu dönem için servis yok." : "Henüz servis yok."}</Empty> : (
             <Table head={["Servis no", "Müşteri", "Servis türü", "İlçe", ...(groupCol ? ["Grup"] : []), "Öncelik", woKey === "tamamlanan" ? "Bitiş" : "Planlanan", "Personel", "Durum", "Tutar", ""]}>
               {last.map((w) => (

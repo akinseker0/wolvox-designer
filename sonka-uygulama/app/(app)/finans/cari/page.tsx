@@ -27,7 +27,10 @@ export default async function CariHesaplar({ searchParams }: { searchParams: Pro
   const link = (o: Record<string, string | undefined>) => "/finans/cari?" + qs(o);
   return (
     <>
-      <PageHead title="Cari hesaplar" sub="Müşteri ve tedarikçi bakiyeleri. (B) cari bize borçlu, (A) cari bizden alacaklı." />
+      <PageHead title="Cari hesaplar" sub="Müşteri ve tedarikçi bakiyeleri. (B) cari bize borçlu, (A) cari bizden alacaklı.">
+        <a className="btn" href={`/finans/cari/disa-aktar?${qs()}`}>Excel&apos;e aktar</a>
+        <a className="btn" href={`/finans/cari/disa-aktar?${qs({ bicim: "pdf" })}`} target="_blank" rel="noreferrer">PDF</a>
+      </PageHead>
       <SubTabs items={finTabs(u)} groups={FIN_TAB_GROUPS} active="/finans/cari" />
       <CariTabs active="/finans/cari" />
       <div className="grid g3" style={{ marginBottom: 14 }}>
@@ -41,9 +44,7 @@ export default async function CariHesaplar({ searchParams }: { searchParams: Pro
           <select name="yon" defaultValue={yon}><option value="hepsi">Borçlu ve alacaklı</option><option value="borclu">Borçlu cariler (B)</option><option value="alacakli">Alacaklı cariler (A)</option></select>
           <input name="q" placeholder="Ad / unvan" defaultValue={sp.q ?? ""} />
           <label className="chk"><input type="checkbox" name="sifir" value="1" defaultChecked={!!sp.sifir} /> Bakiyesi sıfır olanlar da</label>
-          <button className="btn sm" type="submit">Süz</button>
-          <a className="btn sm" href={`/finans/cari/disa-aktar?${qs()}`}>Excel</a>
-          <a className="btn sm" href={`/finans/cari/disa-aktar?${qs({ bicim: "pdf" })}`} target="_blank" rel="noreferrer">PDF</a>
+          <button className="btn sm" type="submit">Filtrele</button>
         </form>
       }>
         {rows.length === 0 ? <Empty>Bakiyesi olan cari yok.</Empty> : (

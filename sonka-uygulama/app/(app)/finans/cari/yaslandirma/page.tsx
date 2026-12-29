@@ -17,15 +17,16 @@ export default async function Yaslandirma({ searchParams }: { searchParams: Prom
   const all = rows.reduce((a, r) => a + r.total, 0);
   return (
     <>
-      <PageHead title="Cari yaşlandırma" sub="Kapanmamış kalemler, vadesinden bugüne geçen güne göre. Vade boşsa kart vadesi, o da yoksa belge tarihi esas alınır." />
+      <PageHead title="Cari yaşlandırma" sub="Kapanmamış kalemler, vadesinden bugüne geçen güne göre. Vade boşsa kart vadesi, o da yoksa belge tarihi esas alınır.">
+        <a className="btn" href={`/finans/cari/yaslandirma/disa-aktar?yon=${side}&tur=${tur}`}>Excel&apos;e aktar</a>
+      </PageHead>
       <SubTabs items={finTabs(u)} groups={FIN_TAB_GROUPS} active="/finans/cari" />
       <CariTabs active="/finans/cari/yaslandirma" />
       <Card title={side === "alacak" ? "Borç yaşlandırma (cariler bize borçlu)" : "Alacak yaşlandırma (cariler bizden alacaklı)"} right={
         <form className="inline" method="get">
           <select name="yon" defaultValue={side}><option value="alacak">Borçlu cariler (B)</option><option value="borc">Alacaklı cariler (A)</option></select>
           <select name="tur" defaultValue={tur}><option value="hepsi">Bütün cariler</option><option value="musteri">Müşteriler</option><option value="tedarikci">Tedarikçiler</option><option value="personel">Personel</option></select>
-          <button className="btn sm" type="submit">Süz</button>
-          <a className="btn sm" href={`/finans/cari/yaslandirma/disa-aktar?yon=${side}&tur=${tur}`}>Excel</a>
+          <button className="btn sm" type="submit">Filtrele</button>
         </form>
       }>
         {rows.length === 0 ? <Empty>Açık kalem yok.</Empty> : (

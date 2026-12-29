@@ -94,7 +94,7 @@ export default async function Raporlar({ searchParams }: { searchParams: Promise
         <form className="form-grid">
           <F label="Başlangıç"><input type="date" name="bas" defaultValue={isoDate(from)} /></F>
           <F label="Bitiş"><input type="date" name="bit" defaultValue={isoDate(addDays(to, -1))} /></F>
-          <div className="wide"><button className="btn primary">Göster</button></div>
+          <div className="wide"><button className="btn primary">Filtrele</button></div>
         </form>
       </Card>
       <div className="grid g3">

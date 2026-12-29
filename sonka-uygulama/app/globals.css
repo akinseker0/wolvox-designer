@@ -1084,3 +1084,6 @@ div.f:has(> .f-head) { display: flex; flex-direction: column; align-items: flex-
 @media (max-width: 900px) { .grid > .stat-tile .v { font-size: min(24px, 13cqi); } .grid > .stat-tile:not(:has(.ti)) .v { font-size: min(22px, 13cqi); } }
 /* 13: telefonda kart görünümünde tek düğme sütunu doldurmaz (Faturalandır, Detay gibi) */
 @media (max-width: 640px) { table.stack td[data-label] > :is(a.btn, .btn, button) { justify-self: start; } }
+/* [2026-12-29] Cari tahsilat / ödeme: döviz tutarı ve kur yalnız TL dışı para biriminde, taksit yalnız kartla tahsilatta; dolu kutu gizlenmez */
+form:has(select[name="currency"] option[value="TRY"]:checked) .f.fx-only:has(input:placeholder-shown) { display: none; }
+form:not(:has(select[name="source"] option[value^="kart:"]:checked)) .f.kart-only:has(option[value="1"]:checked) { display: none; }

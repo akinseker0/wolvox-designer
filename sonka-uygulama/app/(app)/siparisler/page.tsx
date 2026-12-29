@@ -38,7 +38,7 @@ export default async function Siparisler({ searchParams }: { searchParams: Promi
         <form className="inline filters">
           <input type="hidden" name="g" value={view} />
           <input name="q" defaultValue={term} placeholder="Sipariş no, müşteri, ürün" style={{ minWidth: 260 }} />
-          <button>Süz</button>
+          <button>Filtrele</button>
         </form>
         {!os.length ? <Empty>Bu görünümde sipariş yok.</Empty> : (
           <>

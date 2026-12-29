@@ -76,8 +76,8 @@ export function Table({ head, children, foot, sort, stack }: { head: ReactNode[]
   );
 }
 
-export function F({ label, children, wide }: { label: string; children: ReactNode; wide?: boolean }) {
-  return <label className={`f ${wide ? "wide" : ""}`}>{label}{children}</label>;
+export function F({ label, children, wide, className }: { label: string; children: ReactNode; wide?: boolean; className?: string }) {
+  return <label className={`f ${wide ? "wide" : ""}${className ? ` ${className}` : ""}`}>{label}{children}</label>;
 }
 
 export const WO_STATUS: Record<string, string> = {
@@ -91,9 +91,9 @@ export function WoBadge({ status }: { status: string }) {
   return <Badge kind={status}>{WO_STATUS[status] ?? status}</Badge>;
 }
 
-/** Stub uyarısı: kopyada henüz gerçek entegrasyonu olmayan özellikler */
+/** Sarı not kutusu: bir özelliğin sınırını kullanıcıya bildirir (ör. entegratöre gönderilmedi). */
 export function Stub({ children }: { children: ReactNode }) {
-  return <div className="warnbox"><b>Kopyada taslak:</b> {children}</div>;
+  return <div className="warnbox">{children}</div>;
 }
 
 /** Etkin sekme: önce birebir eşleşen, yoksa adresi en uzun eşleşen (ör. /finans/gelir-gider/rapor için "Gelir / gider raporu",

@@ -30,7 +30,7 @@ export async function TaxonPage({ kind }: { kind: "category" | "brand" }) {
           <Table sort head={[label, "Ürün", "İşlemler"]} foot={<tr><td colSpan={3} className="small muted">{rows.length} kayıt</td></tr>}>
             {rows.map((r) => (
               <tr key={r.id}>
-                <td><KeepForm action={saveTaxon} className="inline"><input type="hidden" name="kind" value={kind} /><input type="hidden" name="id" value={r.id} /><input name="name" defaultValue={r.name} required /><ParentSel id={r.id} value={(r as { parentId?: string | null }).parentId} /><Submit className="sm">Düzenle</Submit></KeepForm>{nameOf((r as { parentId?: string | null }).parentId) ? <div className="small muted">{nameOf((r as { parentId?: string | null }).parentId)} alt grubu</div> : null}</td>
+                <td><KeepForm action={saveTaxon} className="inline"><input type="hidden" name="kind" value={kind} /><input type="hidden" name="id" value={r.id} /><input name="name" defaultValue={r.name} required /><ParentSel id={r.id} value={(r as { parentId?: string | null }).parentId} /><Submit className="sm">Kaydet</Submit></KeepForm>{nameOf((r as { parentId?: string | null }).parentId) ? <div className="small muted">{nameOf((r as { parentId?: string | null }).parentId)} alt grubu</div> : null}</td>
                 <td className="r">{r._count.products}</td>
                 <td>{can(u, "catalog.delete") ? <KeepForm action={deleteTaxon}><input type="hidden" name="kind" value={kind} /><input type="hidden" name="id" value={r.id} /><Submit className="sm danger" confirm={`${label} silinsin mi?`}>Sil</Submit></KeepForm> : null}</td>
               </tr>

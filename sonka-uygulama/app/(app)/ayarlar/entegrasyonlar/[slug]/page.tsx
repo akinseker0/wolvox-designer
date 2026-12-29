@@ -91,7 +91,7 @@ export default async function EntegrasyonDuzenle({ params }: { params: Promise<{
             <input name="phone" placeholder="05xxxxxxxxx" inputMode="tel" />
             <Submit className="btn" confirm="Bu numaraya gerçek bir deneme SMS'i gönderilecek. Devam edilsin mi?">Deneme SMS'i gönder</Submit>
           </KeepForm>
-          {def.fields.some((f) => f.k === "sendUrl") ? <p className="small muted" style={{ marginTop: 8 }}>Bu sağlayıcının API belgesine kopyadan ulaşılamadı; gönderim adresini sağlayıcının verdiği HTTP API belgesinden şablon olarak girin.</p> : null}
+          {def.fields.some((f) => f.k === "sendUrl") ? <p className="small muted" style={{ marginTop: 8 }}>Gönderim adresini sağlayıcının verdiği HTTP API belgesinden şablon olarak girin.</p> : null}
         </Card>
         </>
       ) : provider ? (

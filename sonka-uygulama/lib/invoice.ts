@@ -7,6 +7,10 @@ import { addressLine } from "@/components/address";
 import { remainingQty, returnableQty } from "./order";
 import { jsonHas } from "@/lib/jsonList";
 
+/** Entegratöre giden (e-Fatura / e-Arşiv) satış faturasının tarihi en çok bu kadar gün geriye olabilir: VUK 231/5'e göre fatura
+ *  malın teslimi / hizmetin yapıldığı tarihten itibaren 7 gün içinde düzenlenir (doğrulanmadı; entegratör daha sıkı olabilir). */
+export const INVOICE_MAX_BACK_DAYS = 7;
+
 /** Fatura (12-fatura.md). */
 export const INVOICE_STATUS: Record<string, string> = { DRAFT: "Taslak", SENT: "Kesildi", ERROR: "Hatalı", CANCELLED: "İptal" };
 export const INVOICE_BADGE: Record<string, string> = { DRAFT: "b-CENTER", SENT: "b-COMPLETED", ERROR: "b-POSTPONED", CANCELLED: "b-CANCELLED" };

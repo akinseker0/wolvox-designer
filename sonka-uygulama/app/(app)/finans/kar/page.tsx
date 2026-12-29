@@ -38,7 +38,7 @@ export default async function Kar({ searchParams }: { searchParams: Promise<{ ba
         <form className="inline" action="/finans/kar">
           <label className="f">Başlangıç<input type="date" name="bas" defaultValue={r.bas} /></label>
           <label className="f">Bitiş<input type="date" name="bit" defaultValue={r.bit} /></label>
-          <button>Göster</button>
+          <button>Filtrele</button>
         </form>
       </Card>
       {p.missingCost ? <div className="warnbox">Alış fiyatı girilmemiş ürün var ({p.missingCost} satır); bu satırların maliyeti 0 sayıldı.</div> : null}

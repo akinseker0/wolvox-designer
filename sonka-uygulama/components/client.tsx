@@ -263,7 +263,8 @@ export function DuplicateWarning({ exceptId }: { exceptId?: string }) {
   const item = (c: DupRow) => <a key={c.id} href={`/musteriler/${c.id}`} target="_blank" rel="noreferrer">{c.name}{c.no ? ` (No ${c.no})` : ""}{c.phone ? ` · ${c.phone}` : ""}</a>;
   return (
     <div ref={setEl} className="dup-warn" aria-live="polite">
-      {rows.phone.length ? <p className="dup-red">Bu telefon başka müşteride kayıtlı: {rows.phone.map((c, i) => <span key={c.id}>{i ? ", " : ""}{item(c)}</span>)}. Yine de kaydetmek için "Aynı telefonla kaydet" kutusunu işaretleyin.</p> : null}
+      {rows.phone.length ? <><p className="dup-red">Bu telefon başka müşteride kayıtlı: {rows.phone.map((c, i) => <span key={c.id}>{i ? ", " : ""}{item(c)}</span>)}. Yine de kaydetmek için &quot;Aynı telefonla kaydet&quot; kutusunu işaretleyin.</p>
+        <label className="chk"><input type="checkbox" name="allowDuplicate" /> Aynı telefonla kaydet</label></> : null}
       {rows.name.length ? <p className="dup-yellow">Aynı adda müşteri var: {rows.name.map((c, i) => <span key={c.id}>{i ? ", " : ""}{item(c)}</span>)}. Aynı kişiyse yeni kayıt açmak yerine onu kullanın.</p> : null}
     </div>
   );

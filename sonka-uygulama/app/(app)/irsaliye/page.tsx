@@ -79,7 +79,7 @@ export default async function Irsaliyeler({ searchParams }: { searchParams: Prom
       <>
         {head}{tabs}
         <Card>
-          <form className="inline filters"><input type="hidden" name="g" value="bekleyen" /><input name="q" defaultValue={term} placeholder="Sipariş no, müşteri" /><button>Süz</button></form>
+          <form className="inline filters"><input type="hidden" name="g" value="bekleyen" /><input name="q" defaultValue={term} placeholder="Sipariş no, müşteri" /><button>Filtrele</button></form>
           {!open.length ? <Empty>Sevk bekleyen sipariş yok.</Empty> : (
             <Table head={["Sipariş", "Müşteri", "Teslim tarihi", "Depo", "Bekleyen kalem", ""]}>
               {open.map(({ o, left }) => (
@@ -124,7 +124,7 @@ export default async function Irsaliyeler({ searchParams }: { searchParams: Prom
           <input type="date" name="bas" defaultValue={sp.bas ?? ""} title="Başlangıç" />
           <input type="date" name="bit" defaultValue={sp.bit ?? ""} title="Bitiş" />
           <input name="q" defaultValue={term} placeholder="İrsaliye no, cari, plaka, takip no, ürün" style={{ minWidth: 240 }} />
-          <button>Süz</button>
+          <button>Filtrele</button>
         </form>
         {!ws.length ? <Empty>Bu görünümde irsaliye yok.</Empty> : (
           <form action="/irsaliye/faturala">

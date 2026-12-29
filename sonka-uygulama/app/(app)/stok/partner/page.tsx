@@ -42,7 +42,7 @@ export default async function PartnerStok({ searchParams }: { searchParams: Prom
           <label className="f">Partner<select name="partner" defaultValue={pid}>{refs.partners.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
           <label className="f">Başlangıç<input type="date" name="bas" defaultValue={sp.bas} /></label>
           <label className="f">Bitiş<input type="date" name="bit" defaultValue={sp.bit} /></label>
-          <button>Göster</button>
+          <button>Filtrele</button>
         </form>
       </Card>
       {!partner ? <Card><Empty>Partner yok. Partnerler Ayarlar → Partnerler&apos;den açılır.</Empty></Card> : (

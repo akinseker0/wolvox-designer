@@ -24,7 +24,7 @@ export default async function PersonelOdemeler({ searchParams }: { searchParams:
   const sum = (f: (t: string) => boolean) => moves.filter((m) => f(m.type)).reduce((s, m) => s + n(m.amount), 0);
   return (
     <>
-      <PageHead title="Maaş ve ödemeler" sub="Maaş tahakkuku personelin alacağına yazılır; ödeme ve avans kasadan / bankadan düşer. Tek tek işlemler personel kartından yapılır."><Link className="btn" href={`/personel/odemeler/excel${qs({})}`}>Excel</Link></PageHead>
+      <PageHead title="Maaş ve ödemeler" sub="Maaş tahakkuku personelin alacağına yazılır; ödeme ve avans kasadan / bankadan düşer. Tek tek işlemler personel kartından yapılır."><Link className="btn" href={`/personel/odemeler/excel${qs({})}`}>Excel&apos;e aktar</Link></PageHead>
       <SubTabs items={hrTabs(u)} active="/personel/odemeler" />
       <div className="inline" style={{ marginBottom: 12, flexWrap: "wrap" }}>
         <Link className="btn sm" href={qs({ ay: b.prev })}>‹</Link><b>{monthLabel(month)}</b><Link className="btn sm" href={qs({ ay: b.next })}>›</Link>
@@ -34,7 +34,7 @@ export default async function PersonelOdemeler({ searchParams }: { searchParams:
         <input type="hidden" name="ay" value={month} />
         <select name="p" defaultValue={sp.p ?? ""}><option value="">Tüm personel</option>{emps.map((e) => <option key={e.id} value={e.id}>{fullName(e)}</option>)}</select>
         <select name="tur" defaultValue={tur}><option value="">Tüm hareketler</option>{Object.entries(MOVE_TYPES).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select>
-        <button className="btn sm">Süz</button>
+        <button className="btn sm">Filtrele</button>
       </form>
       <Card title={`${monthLabel(month)} hareketleri`} right={<span className="small">Hak {tl(sum((t) => MOVE_TYPES[t]?.owed === 1))} · ödeme {tl(sum((t) => t === "ODEME"))} · avans {tl(sum((t) => t === "AVANS"))}</span>}>
         {moves.length === 0 ? <Empty>Bu dönemde hareket yok.</Empty> : (

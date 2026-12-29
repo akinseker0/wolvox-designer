@@ -86,7 +86,7 @@ export default async function StokRaporlari({ searchParams }: { searchParams: Pr
           <input type="hidden" name="r" value="hareketsiz" />
           <label className="f">Son kaç gün çıkış olmayan<input name="gun" inputMode="numeric" defaultValue={String(gun)} style={{ width: 70 }} /></label>
           <label className="f">Depo<select name="depo" defaultValue={sp.depo ?? ""}><option value="">Tümü</option>{refs.warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select></label>
-          <button className="btn">Göster</button>
+          <button className="btn">Filtrele</button>
         </form>
         <div className="grid g3"><Stat color="blue" label="Hareketsiz ürün" value={String(rows.length)} /><Stat color="orange" label="Bağlı stok değeri (ort. maliyet)" value={tl(total)} /><Stat label="Eşik" value={`${gun} gün`} /></div>
         {rows.length === 0 ? <Empty>{gun} gündür çıkışı olmayan stoklu ürün yok.</Empty> : (
@@ -119,7 +119,7 @@ export default async function StokRaporlari({ searchParams }: { searchParams: Pr
           <input type="hidden" name="r" value="fire" />
           <label className="f">Başlangıç<input type="date" name="bas" defaultValue={from ? isoDate(from) : ""} /></label>
           <label className="f">Bitiş<input type="date" name="bit" defaultValue={to ? isoDate(to) : ""} /></label>
-          <button className="btn">Göster</button>
+          <button className="btn">Filtrele</button>
         </form>
         <div className="grid g3"><Stat color="red" label="Fire / hurda tutarı" value={tl(total)} /><Stat label="Kayıt" value={String(rows.length)} /></div>
         {rows.length === 0 ? <Empty>Bu aralıkta fire ya da hurda yok. Stok çıkışında neden "Fire" ya da "Hurda" seçilince buraya düşer.</Empty> : (

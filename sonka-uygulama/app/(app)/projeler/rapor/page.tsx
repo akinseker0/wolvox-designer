@@ -15,7 +15,7 @@ export default async function ProjeRaporu({ searchParams }: { searchParams: Prom
   return (
     <>
       <PageHead title="Proje raporu" sub="Her projenin geliri, gideri, kârı ve kalan borcu. Projeye basınca ayrıntısı açılır; Excel dosyasında gider türleri ve avans da var.">
-        <a className="btn" href={`/projeler/rapor/excel${qs ? `?${qs}` : ""}`}>Excel</a>
+        <a className="btn" href={`/projeler/rapor/excel${qs ? `?${qs}` : ""}`}>Excel&apos;e aktar</a>
       </PageHead>
       <Card>
         <form className="inline" action="/projeler/rapor">
@@ -23,7 +23,7 @@ export default async function ProjeRaporu({ searchParams }: { searchParams: Prom
           <select name="durum" defaultValue={sp.durum ?? ""}><option value="">Tüm durumlar</option>{Object.entries(PROJECT_STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
           <label className="small">Başlangıç<input type="date" name="bas" defaultValue={sp.bas} /></label>
           <label className="small">–<input type="date" name="bit" defaultValue={sp.bit} /></label>
-          <button>Göster</button>
+          <button>Filtrele</button>
         </form>
         {!rows.length ? <Empty>Bu filtrede proje yok.</Empty> : (
           <Table

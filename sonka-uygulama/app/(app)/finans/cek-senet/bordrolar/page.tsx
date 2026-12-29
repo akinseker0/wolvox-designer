@@ -24,7 +24,7 @@ export default async function Bordrolar({ searchParams }: { searchParams: Promis
         <form className="inline" method="get">
           <select name="tur" defaultValue={tur}><option value="">Bütün bordrolar</option>{Object.entries(BORDRO_KIND).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
           <input name="q" placeholder="Bordro no, cari, açıklama" defaultValue={q} />
-          <button className="btn sm">Süz</button>
+          <button className="btn sm">Filtrele</button>
         </form>
       }>
         {rows.length === 0 ? <Empty>Bordro yok.</Empty> : (

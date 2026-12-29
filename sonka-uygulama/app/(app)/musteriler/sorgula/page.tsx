@@ -55,6 +55,7 @@ export default async function MusteriListe({ searchParams }: { searchParams: Pro
         {can(u, "customers.groups") ? <Link className="btn" href="/musteriler/gruplar">Gruplar</Link> : null}
         {can(u, "customers.edit") ? <Link className="btn" href="/musteriler/toplu">Toplu ekle (Excel)</Link> : null}
         {can(u, "customers.edit") ? <Link className="btn primary" href="/musteriler/yeni">Müşteri ekle</Link> : null}
+        {can(u, "customers.export") ? <a className="btn" href={`/musteriler/disa-aktar${qs ? "?" + qs : ""}`}>Excel&apos;e aktar ({count})</a> : null}
       </PageHead>
       <div className="grid g2" style={{ marginBottom: 14 }}>
         <Stat color="blue" icon={<Users />} label="Toplam müşteri" value={total} />
@@ -68,9 +69,8 @@ export default async function MusteriListe({ searchParams }: { searchParams: Pro
         {([1, 2, 3] as const).map((i) => codes[i - 1].length || f[`ok${i}`] ? (
           <span key={i}><input name={`ok${i}`} list={`dl-ok${i}`} defaultValue={f[`ok${i}`] ?? ""} placeholder={`Özel kod ${i}`} maxLength={MAX_CODE} style={{ width: 120 }} autoComplete="off" /><datalist id={`dl-ok${i}`}><option value="-">Boş olanlar</option>{codes[i - 1].map((x) => <option key={x} value={x} />)}</datalist></span>
         ) : null)}
-        <button>Ara</button>
+        <button>Filtrele</button>
         {hasFilter ? <Link className="btn" href="/musteriler/sorgula">Temizle</Link> : <button disabled type="button">Temizle</button>}
-        {can(u, "customers.export") ? <a className="btn" href={`/musteriler/disa-aktar${qs ? "?" + qs : ""}`}>Excel ({count})</a> : null}
       </form>
       {hasFilter && count > 0 && can(u, "customers.groups") && can(u, "customers.edit") ? (
         <details className="card" style={{ marginBottom: 12 }}>

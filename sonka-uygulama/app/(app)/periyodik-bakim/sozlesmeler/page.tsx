@@ -29,7 +29,7 @@ export default async function Sozlesmeler({ searchParams }: { searchParams: Prom
       <form className="inline" method="get" style={{ marginBottom: 10 }}>
         <input name="q" defaultValue={q} placeholder="Sözleşme no, konu ya da müşteri" style={{ minWidth: 260 }} />
         <select name="durum" defaultValue={durum || "TUMU"}><option value="TUMU">Tümü</option>{Object.entries(CONTRACT_STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
-        <button className="btn">Listele</button>
+        <button className="btn">Filtrele</button>
       </form>
       <Card>
         {rows.length === 0 ? <Empty add={!q && !sp.durum ? { href: "/periyodik-bakim/sozlesmeler/yeni", label: "İlk bakım sözleşmesini ekle" } : null}>{!q && !sp.durum ? "Henüz bakım sözleşmesi yok. Müşteriyle yapılan düzenli bakım anlaşmaları burada listelenir." : "Sözleşme yok."}</Empty> : (

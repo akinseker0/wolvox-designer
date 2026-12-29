@@ -24,7 +24,7 @@ export default async function PosRaporu({ searchParams }: { searchParams: Promis
   return (
     <>
       <PageHead title="POS raporu" sub="Kartla alınan tahsilatlar seçilen banka hesabına brüt yazılır. Komisyon ve valör Muhasebe → Bankalar'da hesabın kartındaki oranlardan hesaplanır, valör hafta sonu ya da resmî tatile denk gelirse sonraki iş gününe kayar; komisyon bankaya buradan gider olarak işlenir.">
-        <a className="btn" href={`${path}/disa-aktar?${[qs, posId ? `pos=${posId}` : ""].filter(Boolean).join("&")}`}>Excel</a>
+        <a className="btn" href={`${path}/disa-aktar?${[qs, posId ? `pos=${posId}` : ""].filter(Boolean).join("&")}`}>Excel&apos;e aktar</a>
       </PageHead>
       <SubTabs items={finTabs(u)} groups={FIN_TAB_GROUPS} active="/finans/pos" />
       <PeriodNav path={path} p={p} extra={posId ? `pos=${posId}` : ""} />

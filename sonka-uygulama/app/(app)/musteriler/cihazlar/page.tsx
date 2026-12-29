@@ -18,7 +18,7 @@ export default async function CihazRaporu({ searchParams }: { searchParams: Prom
     <>
       <PageHead title="Cihaz takibi" sub={FEATURES.cihazGaranti ? "Garantisi bitecek cihazlar ve değişim zamanı gelen filtreler" : "Değişim zamanı gelen filtreler"}>
         <Link className="btn" href="/musteriler">Müşteriler</Link>
-        {can(u, "customers.export") ? <a className="btn" href={`/musteriler/cihazlar/disa-aktar?${qs({})}`}>Excel</a> : null}
+        {can(u, "customers.export") ? <a className="btn" href={`/musteriler/cihazlar/disa-aktar?${qs({})}`}>Excel&apos;e aktar</a> : null}
       </PageHead>
       <div className="tabs">
         {FEATURES.cihazGaranti ? <Link className={f.tur === "garanti" ? "on" : ""} href={`?${qs({ tur: "garanti" })}`}>Garanti bitişi</Link> : null}
@@ -28,7 +28,7 @@ export default async function CihazRaporu({ searchParams }: { searchParams: Prom
         <input type="hidden" name="tur" value={f.tur} />
         <label className="f">Önümüzdeki dönem<select name="gun" defaultValue={String(f.gun)}>{[7, 15, 30, 60, 90, 180, 365, 730].map((g) => <option key={g} value={g}>{g === 365 ? "1 yıl" : g === 730 ? "2 yıl" : `${g} gün`}</option>)}</select></label>
         <label className="chk"><input type="checkbox" name="gecmis" value="1" defaultChecked={f.gecmis} /> Geçmişleri de göster</label>
-        <button className="btn">Listele</button>
+        <button className="btn">Filtrele</button>
       </form>
       <Card>
         {f.tur === "garanti" ? (w.length === 0 ? <Empty>Bu aralıkta garantisi biten cihaz yok.</Empty> : (

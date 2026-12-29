@@ -42,7 +42,7 @@ export default async function KrediKarti({ params, searchParams }: { params: Pro
   return (
     <>
       <PageHead title={card.name} sub={[card.bankName, card.last4 ? `•••• ${card.last4}` : null, holder?.name ? `Kullanan: ${holder.name}` : null, `Kesim günü ${card.statementDay ?? "—"}, son ödeme günü ${card.dueDay ?? "—"}`].filter(Boolean).join(" · ")}>
-        <a className="btn" href={`/finans/kredi-kartlari/${id}/disa-aktar?ay=${ay}`}>Excel</a>
+        <a className="btn" href={`/finans/kredi-kartlari/${id}/disa-aktar?ay=${ay}`}>Excel&apos;e aktar</a>
         <a className="btn" href={`/finans/kredi-kartlari/${id}/disa-aktar?ay=${ay}&bicim=pdf`} target="_blank">PDF</a>
         <Link className="btn" href={`/finans/bankalar/${id}`}>Kart ayarları</Link>
       </PageHead>

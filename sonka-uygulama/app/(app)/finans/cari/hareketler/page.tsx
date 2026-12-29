@@ -28,7 +28,7 @@ export default async function CariHareketleri({ searchParams }: { searchParams: 
   return (
     <>
       <PageHead title="Cari hareketleri" sub="Bütün carilerin hareketleri: faturalar, servisler, satışlar, tahsilat ve ödemeler, çek / senet, dekontlar. Tek carinin yürüyen bakiyeli dökümü için müşteri kartındaki Cari ekstre kullanılır.">
-        <a className="btn" href={`/finans/cari/hareketler/disa-aktar?${qs()}`}>Excel</a>
+        <a className="btn" href={`/finans/cari/hareketler/disa-aktar?${qs()}`}>Excel&apos;e aktar</a>
         <a className="btn" href={`/finans/cari/hareketler/disa-aktar?${qs({ bicim: "pdf" })}`} target="_blank" rel="noreferrer">PDF</a>
       </PageHead>
       <SubTabs items={finTabs(u)} groups={FIN_TAB_GROUPS} active="/finans/cari" />
@@ -46,7 +46,7 @@ export default async function CariHareketleri({ searchParams }: { searchParams: 
           <label className="f">Cari<input name="q" defaultValue={sp.q ?? ""} placeholder="Ad, telefon, no" /></label>
           <label className="f">Belge no<input name="belge" defaultValue={sp.belge ?? ""} style={{ width: 120 }} /></label>
           {aylik ? <label className="f">Değer<select name="olcu" defaultValue={olcu}><option value="borc">Borç (satış, satış faturası, ödeme)</option><option value="alacak">Alacak (tahsilat, alış faturası)</option><option value="net">Net (borç − alacak)</option></select></label> : null}
-          <button className="primary">Göster</button>
+          <button className="primary">Filtrele</button>
           <Link className="btn" href={`/finans/cari/hareketler${aylik ? "?gorunum=aylik" : ""}`}>Temizle</Link>
         </form>
       </Card>

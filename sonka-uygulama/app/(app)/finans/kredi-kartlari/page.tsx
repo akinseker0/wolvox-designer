@@ -29,7 +29,7 @@ export default async function KrediKartlari({ searchParams }: { searchParams: Pr
   return (
     <>
       <PageHead title="Kredi kartları" sub="Firmanın kredi kartları: harcama, taksit, iade ve borç ödemesi. Kart numarası tutulmaz, yalnız son 4 hane görünür.">
-        {cards.length ? <a className="btn" href={`/finans/kredi-kartlari/disa-aktar?${periodQs({ ...sp, donem: sp.donem ?? "ay" })}`}>Excel</a> : null}
+        {cards.length ? <a className="btn" href={`/finans/kredi-kartlari/disa-aktar?${periodQs({ ...sp, donem: sp.donem ?? "ay" })}`}>Excel&apos;e aktar</a> : null}
       </PageHead>
       <SubTabs items={finTabs(u)} groups={FIN_TAB_GROUPS} active="/finans/kredi-kartlari" />
       {cards.length === 0 ? (

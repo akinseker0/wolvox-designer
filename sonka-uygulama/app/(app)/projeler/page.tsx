@@ -37,7 +37,7 @@ export default async function Projeler({ searchParams }: { searchParams: Promise
         <form className="inline" action="/projeler">
           <input name="q" defaultValue={q} placeholder="Proje adı, kodu ya da müşteri" style={{ minWidth: 240 }} />
           <select name="durum" defaultValue={durum ?? ""}><option value="">Tüm durumlar</option>{Object.entries(PROJECT_STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
-          <button>Ara</button>
+          <button>Filtrele</button>
         </form>
         {!list.length ? <Empty add={!term && !durum ? { href: "/projeler/yeni", label: "İlk projeyi aç" } : null}>{!term && !durum ? "Henüz proje yok. Malzemesi, masrafı ve satışı olan büyük işler proje olarak takip edilir." : "Proje yok."}</Empty> : (
           <Table head={["Proje", "Müşteri", "Başlangıç", "Durum", "Gelir", "Gider", "Kâr", "Kalan borç"]}>

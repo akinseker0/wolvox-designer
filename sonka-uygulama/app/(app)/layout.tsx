@@ -69,7 +69,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <SkinBody skin={u.uiSkin} />
       <CommandPalette quick={quick} modules={modules} />
       <TableSorter />
-      {!u.isSuper && can(u, "staff.technician") && !u.impersonatorId ? <LocationReporter /> : null}
+      {/* Konum izni yalnız sahaya çıkan teknisyene sorulur: saha personeli (staff.technician) olup tüm servisleri görmeyen
+          (workorders.viewAll yok) kullanıcı. Yönetici, muhasebeci, patron ve süperadmin servislerin tümünü gördüğü için sorulmaz. */}
+      {!u.isSuper && can(u, "staff.technician") && !can(u, "workorders.viewAll") && !u.impersonatorId ? <LocationReporter /> : null}
       {can(u, "tasks.own", "tasks.all") && !u.impersonatorId ? <ReminderPopup /> : null}
       {pbxOn ? <LiveCall /> : null}
       <MobileNavBackdrop />

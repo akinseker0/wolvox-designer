@@ -62,7 +62,7 @@ export default async function Hakedisler({ searchParams }: { searchParams: Promi
           <form className="inline" action="/finans/hakedisler">
             <input type="hidden" name="month" value={month} />{status ? <input type="hidden" name="status" value={status} /> : null}
             <select name="personel" defaultValue={sp.personel ?? ""}><option value="">Tüm personel</option>{people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
-            <button className="sm">Göster</button>
+            <button className="sm">Filtrele</button>
           </form>
         ) : null}
       </div>

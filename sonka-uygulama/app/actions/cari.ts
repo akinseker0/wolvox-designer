@@ -48,7 +48,7 @@ async function fxInput(fd: FormData): Promise<{ currency: string; amount: number
 export async function addCariMovement(fd: FormData) {
   const me = await requirePerm("cari.manage");
   const customerId = str(fd, "customerId");
-  await attempt(async () => {
+  const msg = await attempt(async () => {
     const c = await db.customer.findFirst({ where: { id: customerId, deletedAt: null }, select: { id: true, name: true } });
     if (!c) throw new UserError("Cari bulunamadı");
     const kind = str(fd, "kind") as (typeof MANUAL_KINDS)[number];
@@ -120,9 +120,10 @@ export async function addCariMovement(fd: FormData) {
       if (posPay) await tx.payment.create({ data: { customerId: c.id, accountMovementId: m.id, invoiceId: inv?.id ?? null, amount: posPay.amount, method: "CARD", posDeviceId: posPay.posDeviceId, bankAccountId: posPay.bankAccountId, installments: installmentsOf(fd.get("installments")), note: note ?? `Cari tahsilat · ${c.name}`, createdById: me.id, createdAt: date } });
     });
     await audit(me, "CREATE", "AccountMovement", { label: `${c.name} · ${CARI_KIND[kind]} ${tl(amount)}${fx ? ` (${fx.amount} ${fx.currency} × ${fx.rate})` : ""}`, customerId: c.id });
+    return `${CARI_KIND[kind]} kaydedildi: ${tl(amount)}${fx ? ` (${moneyOf(fx.amount, fx.currency)})` : ""}`;
   });
   const back = str(fd, "back");
-  return done("Cari hareket kaydedildi", /^\/siparisler\/[A-Za-z0-9_-]+$/.test(back) ? back : `/musteriler/${customerId}/cari`);
+  return done(msg, /^\/siparisler\/[A-Za-z0-9_-]+$/.test(back) ? back : `/musteriler/${customerId}/cari`);
 }
 
 /** Elle girilmiş hareketi geri alır. Tahsilat / ödemeyse kasaya ters hareket (İADE) yazılır; kasa izi kalır, cari satırı silinir. */

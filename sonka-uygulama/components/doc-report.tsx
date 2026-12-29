@@ -17,7 +17,7 @@ export function DocReport({ title, sub, path, sp, rep, picks = [], excel = true,
   const first = rep.money.length ? Math.min(...rep.money) : rep.head.length;
   return (
     <>
-      <PageHead title={title} sub={sub}>{excel && rep.rows.length ? <a className="btn" href={`${path}/disa-aktar?${qs}`}>Excel</a> : null}</PageHead>
+      <PageHead title={title} sub={sub}>{excel && rep.rows.length ? <a className="btn" href={`${path}/disa-aktar?${qs}`}>Excel&apos;e aktar</a> : null}</PageHead>
       {children}
       <Card>
         <form className="inline" method="get" action={path}>
@@ -25,7 +25,7 @@ export function DocReport({ title, sub, path, sp, rep, picks = [], excel = true,
           <label className="small">Bitiş <input type="date" name="bit" defaultValue={f.bit} /></label>
           <input type="search" name="q" defaultValue={f.q} placeholder="Cari ya da belge no" style={{ width: 200 }} aria-label="Cari ya da belge no" />
           {picks.map((p) => <select key={p.name} name={p.name} defaultValue={sp[p.name] ?? ""} aria-label={p.label}><option value="">{p.label}</option>{p.options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>)}
-          <button>Göster</button>
+          <button>Filtrele</button>
         </form>
       </Card>
       <Card>

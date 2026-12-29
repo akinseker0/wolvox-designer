@@ -25,7 +25,7 @@ export default async function AlisListe({ searchParams }: { searchParams: Promis
   return (
     <>
       <PageHead title="Alış ve masraf faturaları" sub="Tedarikçiden gelen alış, alış iade ve masraf faturaları. İşlenen belge stoğa ve carinin hesabına yazılır.">
-        <a className="btn" href={`/fatura/alis/disa-aktar?${new URLSearchParams(Object.entries(sp).filter(([, x]) => x) as [string, string][]).toString()}`}>Excel</a>
+        <a className="btn" href={`/fatura/alis/disa-aktar?${new URLSearchParams(Object.entries(sp).filter(([, x]) => x) as [string, string][]).toString()}`}>Excel&apos;e aktar</a>
         <Link className="btn primary" href={`/fatura/alis/yeni${tur ? `?tur=${tur}` : ""}`}>Alış belgesi ekle</Link>
       </PageHead>
       <FaturaNav active="/fatura/alis" />
@@ -43,7 +43,7 @@ export default async function AlisListe({ searchParams }: { searchParams: Promis
             <label className="small">Başlangıç <input type="date" name="bas" defaultValue={sp.bas ?? ""} /></label>
             <label className="small">Bitiş <input type="date" name="bit" defaultValue={sp.bit ?? ""} /></label>
             <input name="q" defaultValue={term} placeholder="Cari, belge no, fatura no" />
-            <button>Listele</button>
+            <button>Filtrele</button>
           </form>
         </div>
         {!rows.length ? <Empty add={!tur && !durum && !term ? { href: "/fatura/alis/yeni", label: "İlk alış belgesini ekle" } : null}>Henüz alış belgesi yok. Tedarikçiden gelen faturalar ve masraf belgeleri burada listelenir.</Empty> : (

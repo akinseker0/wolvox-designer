@@ -68,7 +68,7 @@ export default async function Teklifler({ searchParams }: { searchParams: Promis
           {view ? <input type="hidden" name="g" value={view} /> : null}
           <input name="q" defaultValue={term} placeholder="Teklif no, müşteri, konu, telefon" style={{ minWidth: 260 }} />
           <label className="inline small"><input type="checkbox" name="rev" value="1" defaultChecked={revs} /> Eski revizyonları da göster</label>
-          <button>Süz</button>
+          <button>Filtrele</button>
           {term || view || revs ? <Link href="/teklifler" className="btn">Temizle</Link> : null}
         </form>
         {!qs.length ? <Empty add={term || view ? null : { href: "/teklifler/yeni", label: "İlk teklifi hazırla" }}>{term || view ? "Uyan teklif yok." : "Henüz teklif yok. Müşteriye verdiğiniz fiyat teklifleri burada listelenir."}</Empty> : (

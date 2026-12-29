@@ -51,7 +51,7 @@ export default async function Maliyet({ searchParams }: { searchParams: Promise<
         <form className="inline" action="/stok/maliyet" style={{ marginBottom: 8 }}>
           <input name="q" defaultValue={sp.q} placeholder="Ürün adı veya kodu..." />
           <label className="f">Tarihe kadar<input type="date" name="tarih" defaultValue={sp.tarih} /></label>
-          <button>Göster</button>
+          <button>Filtrele</button>
           {sp.q || sp.tarih ? <Link href="/stok/maliyet">Temizle</Link> : null}
         </form>
         {rows.length === 0 ? <Empty>Stokta ürün yok.</Empty> : (
@@ -72,7 +72,7 @@ export default async function Maliyet({ searchParams }: { searchParams: Promise<
       </Card>
       <Card title="Nasıl hesaplanır">
         <p className="small">Ortalama maliyet, birim maliyeti bilinen hareketlerden hesaplanır: alış faturası girişleri, alış iadesi çıkışları ve maliyet yazılarak yapılan elle girişler. Hepsinin miktar × birim maliyet toplamı, miktar toplamına bölünür. Satış ve servis çıkışları ortalamayı değiştirmez. Tutarlar KDV hariçtir.</p>
-        <p className="small muted">Wolvox&apos;un hangi maliyet yöntemini kullandığı (ortalama, FIFO) form sorgularında görünmüyor; burada ağırlıklı ortalama kullanıldı (doğrulanmadı).</p>
+        {/* Wolvox'un hangi maliyet yöntemini kullandığı (ortalama, FIFO) form sorgularında görünmüyor; ağırlıklı ortalama seçildi (doğrulanmadı). */}
       </Card>
     </>
   );

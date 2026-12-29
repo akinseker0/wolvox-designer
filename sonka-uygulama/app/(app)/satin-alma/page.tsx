@@ -34,7 +34,7 @@ export default async function SatinAlma({ searchParams }: { searchParams: Promis
         <form className="inline" action="/satin-alma">
           <input name="q" defaultValue={q} placeholder="Sipariş no, tedarikçi ya da proje" style={{ minWidth: 240 }} />
           <select name="durum" defaultValue={durum ?? ""}><option value="">Tüm durumlar</option><option value="acik">Açık ve kısmen gelen</option>{Object.entries(PO_STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
-          <button>Ara</button>
+          <button>Filtrele</button>
         </form>
         {!rows.length ? <Empty add={!term && !durum ? { href: "/satin-alma/yeni", label: "İlk satın alma siparişini oluştur" } : null}>{!term && !durum ? "Henüz satın alma siparişi yok. Tedarikçiye verilen siparişler burada listelenir." : "Satın alma siparişi yok."}</Empty> : (
           <Table head={["No", "Tarih", "Tedarikçi", "Proje", "Teslim", "Durum", "Tutar (KDV dahil)"]}>
