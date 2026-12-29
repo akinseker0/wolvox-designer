@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { PageHead, Card, Table, Empty } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { money, n } from "@/lib/format";
-import { setPriceListLine, removePriceListLine, fillPriceList, deletePriceList } from "@/app/actions/pricelists";
+import { setPriceListLine, savePriceListLines, removePriceListLine, fillPriceList, deletePriceList } from "@/app/actions/pricelists";
 import { PriceListForm } from "../list-form";
 import { Attachments } from "@/components/attachments";
 import { NumInput } from "@/components/num-input";
@@ -47,17 +47,25 @@ export default async function FiyatListesi({ params, searchParams }: { params: P
           <Table head={["Ürün", buy ? "Kart alış fiyatı" : "Kart fiyatı", "Liste fiyatı", "İskonto %", ""]}>
             {found.map((p) => {
               const x = have.get(p.id);
+              // [2026-12-29 ekran incelemesi 33] listede olan ürünün fiyatı aşağıdaki listede değişir; burada ikinci kez kutu yok
+              if (x) return (
+                <tr key={p.id}>
+                  <td>{p.name}{p.code ? <div className="small muted">{p.code}</div> : null}</td>
+                  <td>{cardPrice(p)}</td>
+                  <td colSpan={3} className="small muted">Listede: {money(n(x.price))}{cur !== "TRY" ? ` ${cur}` : ""}{n(x.discountPct) ? ` · %${n(x.discountPct).toLocaleString("tr-TR")}` : ""} (aşağıdan değiştirin)</td>
+                </tr>
+              );
               return (
                 <tr key={p.id}>
                   <td>{p.name}{p.code ? <div className="small muted">{p.code}</div> : null}</td>
                   <td>{cardPrice(p)}</td>
                   {/* [MÜŞTERİ 2026-12-18] fiyat ve iskonto kutuları kendi başlıklarının altında; form satır sonunda, kutular form= ile bağlı */}
-                  <td><span className="inline"><NumInput kind="price" form={`ekle-${p.id}`} name="price" min="0" required defaultValue={x ? String(n(x.price)) : ""} placeholder="Fiyat" style={{ width: 110 }} /><span className="small muted">{cur === "TRY" ? "TL" : cur}</span></span></td>
-                  <td><NumInput kind="pct" form={`ekle-${p.id}`} name="discountPct" min="0" max="100" defaultValue={x && n(x.discountPct) ? String(n(x.discountPct)) : ""} placeholder="İsk. %" style={{ width: 80 }} /></td>
+                  <td><span className="inline"><NumInput kind="price" form={`ekle-${p.id}`} name="price" min="0" required placeholder="Fiyat" style={{ width: 110 }} /><span className="small muted">{cur === "TRY" ? "TL" : cur}</span></span></td>
+                  <td><NumInput kind="pct" form={`ekle-${p.id}`} name="discountPct" min="0" max="100" placeholder="İsk. %" style={{ width: 80 }} /></td>
                   <td className="c">
                     <KeepForm id={`ekle-${p.id}`} action={setPriceListLine}>
                       <input type="hidden" name="priceListId" value={l.id} /><input type="hidden" name="productId" value={p.id} />
-                      <button className="sm">{x ? "Güncelle" : "Ekle"}</button>
+                      <button className="sm">Ekle</button>
                     </KeepForm>
                   </td>
                 </tr>
@@ -68,25 +76,25 @@ export default async function FiyatListesi({ params, searchParams }: { params: P
       </Card>
       <Card title="Listedeki ürünler">
         {!l.lines.length ? <Empty>Listede ürün yok.</Empty> : (
-          <Table head={["Ürün", buy ? "Kart alış fiyatı" : "Kart fiyatı (TL)", "Liste fiyatı", "İskonto %", ""]}>
-            {l.lines.map((x) => (
-              <tr key={x.id}>
-                <td>{x.product.name}{x.product.code ? <div className="small muted">{x.product.code}</div> : null}</td>
-                <td>{buy ? cardPrice(x.product) : x.product.salePrice != null ? money(n(x.product.salePrice)) : "—"}</td>
-                <td><span className="inline"><NumInput kind="price" form={`satir-${x.id}`} name="price" min="0" required defaultValue={String(n(x.price))} placeholder="Fiyat" style={{ width: 110 }} /><span className="small muted">{cur === "TRY" ? "TL" : cur}</span></span></td>
-                <td><NumInput kind="pct" form={`satir-${x.id}`} name="discountPct" min="0" max="100" defaultValue={n(x.discountPct) ? String(n(x.discountPct)) : ""} placeholder="İsk. %" style={{ width: 80 }} /></td>
-                <td className="c">
-                  <span className="inline" style={{ justifyContent: "center" }}>
-                    <KeepForm id={`satir-${x.id}`} action={setPriceListLine}>
-                      <input type="hidden" name="priceListId" value={l.id} /><input type="hidden" name="productId" value={x.productId} />
-                      <button className="sm">Kaydet</button>
-                    </KeepForm>
-                    <KeepForm action={removePriceListLine}><input type="hidden" name="id" value={x.id} /><Submit className="sm">Çıkar</Submit></KeepForm>
-                  </span>
-                </td>
-              </tr>
-            ))}
-          </Table>
+          // [2026-12-29 ekran incelemesi 33] satır başına Kaydet yerine tek Kaydet: yalnız değişen satırlar yazılır,
+          // bir satır hatalıysa hiçbiri yazılmaz ve yazılanlar kutularda kalır (KeepForm)
+          <KeepForm action={savePriceListLines}>
+            <input type="hidden" name="priceListId" value={l.id} />
+            {/* kutuda Enter'a basılınca formun ilk düğmesi çalışır: ilk düğme Kaydet olsun, satırdaki Çıkar değil */}
+            <button type="submit" tabIndex={-1} aria-hidden="true" style={{ position: "absolute", left: -9999, width: 1, height: 1, overflow: "hidden" }}>Kaydet</button>
+            <Table stack head={["Ürün", buy ? "Kart alış fiyatı" : "Kart fiyatı (TL)", "Liste fiyatı", "İskonto %", ""]}>
+              {l.lines.map((x) => (
+                <tr key={x.id}>
+                  <td>{x.product.name}{x.product.code ? <div className="small muted">{x.product.code}</div> : null}<input type="hidden" name="line" value={x.id} /></td>
+                  <td>{buy ? cardPrice(x.product) : x.product.salePrice != null ? money(n(x.product.salePrice)) : "—"}</td>
+                  <td><span className="inline"><NumInput kind="price" name={`price_${x.id}`} min="0" required defaultValue={String(n(x.price))} placeholder="Fiyat" aria-label={`${x.product.name} liste fiyatı`} style={{ width: 110 }} /><span className="small muted">{cur === "TRY" ? "TL" : cur}</span></span></td>
+                  <td><NumInput kind="pct" name={`disc_${x.id}`} min="0" max="100" defaultValue={n(x.discountPct) ? String(n(x.discountPct)) : ""} placeholder="İsk. %" aria-label={`${x.product.name} iskonto`} style={{ width: 80 }} /></td>
+                  <td className="c"><Submit className="sm" formAction={removePriceListLine} name="id" value={x.id} confirm={`${x.product.name} listeden çıkarılsın mı?`}>Çıkar</Submit></td>
+                </tr>
+              ))}
+            </Table>
+            <div className="inline" style={{ marginTop: 8 }}><Submit className="primary">Kaydet</Submit><span className="small muted">Yalnız değiştirdiğiniz satırlar kaydedilir.</span></div>
+          </KeepForm>
         )}
       </Card>
       {cur === "TRY" ? (

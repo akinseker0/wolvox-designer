@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { requirePerm } from "@/lib/auth";
 import { fail, done, attempt, UserError } from "@/lib/action";
 import { str, optStr, num, optNum, parseDate, parseDateEnd } from "@/lib/format";
+import { readNumText } from "@/lib/numparse";
 import { audit } from "@/lib/audit";
 import { DOC_CURRENCIES } from "@/lib/quoteCalc";
 import { removeUpload } from "@/lib/upload";
@@ -75,6 +76,33 @@ export async function setPriceListLine(fd: FormData) {
   await db.priceListLine.upsert({ where: { priceListId_productId: { priceListId: l.id, productId: p.id } }, create: { priceListId: l.id, productId: p.id, price, discountPct }, update: { price, discountPct } });
   await audit(me, "UPDATE", "PriceList", { entityId: l.id, label: `Fiyat listesi · ${l.name} · ${p.name}: ${price} ${l.currency}${discountPct ? ` %${discountPct}` : ""}` });
   return done(`${p.name} kaydedildi`);
+}
+
+/**
+ * [2026-12-29 ekran incelemesi 33] Listedeki ürünler tek Kaydet ile: yalnız fiyatı ya da iskontosu değişen satırlar yazılır.
+ * Bir satır hatalıysa hiçbiri yazılmaz (önce hepsi denetlenir, sonra tek işlemde yazılır); hata ürünün adını verir.
+ */
+export async function savePriceListLines(fd: FormData) {
+  const me = await perm();
+  const l = await db.priceList.findUnique({ where: { id: str(fd, "priceListId") }, include: { lines: { include: { product: { select: { name: true } } } } } });
+  if (!l) return fail("Liste bulunamadı");
+  const ids = new Set(fd.getAll("line").map(String));
+  const changed: { id: string; name: string; price: number; discountPct: number }[] = [];
+  for (const x of l.lines) {
+    if (!ids.has(x.id)) continue; // sayfa açıldıktan sonra eklenen satır: bu gönderimde yok, dokunma
+    const pr = readNumText(str(fd, `price_${x.id}`));
+    if (!pr.ok || pr.value == null) return fail(`${x.product.name}: ${pr.ok ? "fiyat boş" : `fiyat okunamadı (${pr.error})`}`);
+    if (pr.value < 0) return fail(`${x.product.name}: fiyat eksi olamaz`);
+    const dr = readNumText(str(fd, `disc_${x.id}`), "pct");
+    if (!dr.ok) return fail(`${x.product.name}: iskonto okunamadı (${dr.error})`);
+    if (dr.value != null && (dr.value < 0 || dr.value > 100)) return fail(`${x.product.name}: iskonto 0 ile 100 arasında olmalı`);
+    const price = pr.value, discountPct = pct(dr.value);
+    if (price !== Number(x.price) || discountPct !== Number(x.discountPct)) changed.push({ id: x.id, name: x.product.name, price, discountPct });
+  }
+  if (!changed.length) return done("Değişen fiyat yok");
+  await db.$transaction(changed.map((c) => db.priceListLine.update({ where: { id: c.id }, data: { price: c.price, discountPct: c.discountPct } })));
+  await audit(me, "UPDATE", "PriceList", { entityId: l.id, label: `Fiyat listesi · ${l.name} · ${changed.map((c) => `${c.name}: ${c.price} ${l.currency}${c.discountPct ? ` %${c.discountPct}` : ""}`).join("; ")}`.slice(0, 900) });
+  return done(changed.length === 1 ? `${changed[0].name} kaydedildi` : `${changed.length} ürünün fiyatı kaydedildi`);
 }
 
 export async function removePriceListLine(fd: FormData) {
