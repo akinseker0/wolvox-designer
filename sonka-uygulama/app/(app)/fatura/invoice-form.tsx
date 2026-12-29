@@ -173,8 +173,8 @@ export function InvoiceForm({ action, init, products, warehouses, refs, issue, c
           <button type="button" className="btn" onClick={() => setLines((r) => [...r, fix({ ...empty, vatRate: ZERO_TYPES.includes(type) ? 0 : empty.vatRate, exemptionCode: ZERO_DEFAULT[type] ?? null })])}>Satır ekle</button>
           <label className="chk"><input type="checkbox" checked={incl} onChange={(e) => toggleIncl(e.target.checked)} /> Fiyatlar KDV dahil</label>
         </div>
-        <table className="table stack">
-          <thead><tr><th>Mal / hizmet</th><th style={{ width: 90 }}>Miktar</th><th style={{ width: 130 }}>Birim fiyat ({incl ? "KDV dahil" : "KDV hariç"})</th><th style={{ width: 80 }}>KDV %</th><th style={{ width: 80 }}>İndirim</th><th className="r">KDV</th><th className="r">Tutar (KDV dahil)</th><th /></tr></thead>
+        <table className="table stack doc-lines">
+          <thead><tr><th>Mal / hizmet</th><th style={{ width: 90 }}>Miktar</th><th style={{ width: 130 }}>Birim fiyat ({incl ? "KDV dahil" : "KDV hariç"})</th><th style={{ width: 80 }}>KDV %</th><th style={{ width: 80 }}>İskonto % / TL</th><th className="r">KDV</th><th className="r">Tutar (KDV dahil)</th><th /></tr></thead>
           <tbody>
             {lines.map((l, i) => {
               // seri / lot izlenen ürün, stoğu bu faturadan düşüyorsa (servis, satış, irsaliye satırı değilse) numara ister
@@ -187,7 +187,7 @@ export function InvoiceForm({ action, init, products, warehouses, refs, issue, c
                   <td data-label="Miktar"><input type="number" step="0.001" min="0" value={l.quantity} onChange={(e) => set(i, { quantity: Number(e.target.value), qty2: null })} /></td>
                   <td data-label={incl ? "Birim fiyat (KDV dahil)" : "Birim fiyat"}><input type="number" step="any" min="0" value={shown(l)} onChange={(e) => set(i, incl ? { gp: Number(e.target.value) } : { unitPrice: Number(e.target.value) })} /></td>
                   <td data-label="KDV %"><select value={l.vatRate} onChange={(e) => set(i, { vatRate: Number(e.target.value) })}>{defs.vatRates.map((v) => <option key={v} value={v}>{v}</option>)}</select></td>
-                  <td data-label="İnd. %"><DiscInput line={l} onChange={(p) => set(i, p)} /></td>
+                  <td data-label="İskonto % / TL"><DiscInput line={l} onChange={(p) => set(i, p)} /></td>
                   <td className="r" data-label="KDV">{cur(t.rows[i]?.vat ?? 0)}</td>
                   <td className="r" data-label="Tutar">{cur(t.rows[i]?.gross ?? 0)}</td>
                   <td>{lines.length > 1 ? <button type="button" className="btn sm" onClick={() => setLines((r) => r.filter((_, k) => k !== i))}>Sil</button> : null}</td>

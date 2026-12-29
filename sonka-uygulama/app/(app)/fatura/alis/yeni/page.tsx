@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { PageHead, Card } from "@/components/ui";
 import { CustomerPick } from "@/components/customer-pick";
 import { n, isoDate } from "@/lib/format";
-import { savePurchase } from "@/app/actions/purchases";
+import { savePurchaseForm } from "@/app/actions/purchases";
 import { PURCHASE_TYPES, isPurchaseType, type PLine } from "@/lib/purchase";
 import { PurchaseForm, type PurchaseInit } from "../purchase-form";
 import { FaturaNav } from "../../nav";
@@ -81,7 +81,7 @@ export default async function YeniAlis({ searchParams }: { searchParams: Promise
       {init && (sp.degistir || sp.mq) ? (
         <Card title="Cariyi değiştir"><CustomerPick path={pickPath} q={sp.mq} keep={keep} /></Card>
       ) : null}
-      {init ? <PurchaseForm action={savePurchase} init={init} products={formProds} warehouses={warehouses} refs={refs} categories={categories} changeHref={`${pickPath}?${new URLSearchParams(Object.entries({ ...keep, degistir: "1" }).filter(([, v]) => v) as [string, string][]).toString()}`} /> : null}
+      {init ? <PurchaseForm action={savePurchaseForm} init={init} products={formProds} warehouses={warehouses} refs={refs} categories={categories} changeHref={`${pickPath}?${new URLSearchParams(Object.entries({ ...keep, degistir: "1" }).filter(([, v]) => v) as [string, string][]).toString()}`} /> : null}
     </>
   );
 }

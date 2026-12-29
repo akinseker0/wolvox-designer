@@ -105,7 +105,9 @@ export default async function MusteriKarti({ params, searchParams }: { params: P
         {can(u, "audit.view") ? <Link className="btn" href={`/ayarlar/islem-gecmisi?musteri=${c.id}`}>İşlem geçmişi</Link> : null}
       </PageHead>
 
-      {rec.total > 0 ? <div className="warnbox">Bu müşterinin <b>{tl(rec.total)}</b> kalan borcu var.</div> : null}
+      {/* [2026-12-29 prova] cari görülüyorsa borç cari bakiyeden (açılış, serbest tahsilat, iade dahil); servis / satış kalanı yalnız cari yetkisi yoksa */}
+      {cari ? (cari.balance > 0.009 ? <div className="warnbox">Bu müşterinin <b>{tl(cari.balance)}</b> borcu var.</div> : null)
+        : rec.total > 0 ? <div className="warnbox">Bu müşterinin <b>{tl(rec.total)}</b> kalan borcu var.</div> : null}
 
       <Card>
         <div className="grid g3">
@@ -132,8 +134,7 @@ export default async function MusteriKarti({ params, searchParams }: { params: P
             <div>Adres tarifi</div><div>{prim?.addressNote ?? "—"}</div>
             <div>Toplam servis</div><div>{c.workOrders.length}</div>
             <div>Son servis</div><div>{lastWo ? d(lastWo.createdAt) : "—"}</div>
-            <div>Servis / satış borcu</div><div>{tl(rec.total)}</div>
-            {cari ? <><div>Bakiye</div><div>{cariText(cari.balance)}{cari.future ? <span className="small muted"> · ileri tarihli {tl(cari.future)}</span> : null}</div></> : null}
+            {cari ? null : <><div>Servis / satış borcu</div><div>{tl(rec.total)}</div></>}
             <div>Kayıt türü</div><div>{[c.isCustomer ? "Müşteri" : null, c.isSupplier ? "Tedarikçi" : null, c.isEmployee ? "Personel" : null].filter(Boolean).join(", ") || "—"}</div>
             <div>Vade / iskonto</div><div>{c.dueDays != null ? `${c.dueDays} gün` : "—"} · {c.discountRate != null && n(c.discountRate) ? `%${n(c.discountRate)}` : "iskonto yok"}</div>
             <div>Döviz</div><div>{c.currency === "TRY" ? "TL" : c.currency}</div>

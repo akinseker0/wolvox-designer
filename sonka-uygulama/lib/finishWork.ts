@@ -1,3 +1,4 @@
+import { grossSalePrice } from "@/lib/format";
 import "server-only";
 import type { PaymentMethod, PhotoType } from "@prisma/client";
 import { db } from "./db";
@@ -38,12 +39,12 @@ async function readUsedItems(fd: FormData, technicianId: string | null): Promise
     if (!(quantity > 0) || quantity > 100000) throw new UserError("Kullanılan kalemde miktar sıfırdan büyük olmalı");
     const serials = kind === "PRODUCT" ? String(r.serials ?? "").slice(0, 2000) : "";
     if (kind === "PRODUCT") {
-      const p = await db.product.findFirst({ where: { id: catalogId, deletedAt: null }, select: { name: true, salePrice: true, purchasePrice: true } });
+      const p = await db.product.findFirst({ where: { id: catalogId, deletedAt: null }, select: { name: true, salePrice: true, pricesIncludeVat: true, vatRate: true, purchasePrice: true } });
       if (!p) throw new UserError("Kullanılan ürün bulunamadı");
       await assertQty(db, catalogId, quantity, p.name);
       const e = await checkItemSerials(db, { productId: catalogId, technicianId, serials, quantity });
       if (e) throw new UserError(`${p.name}: ${e}`);
-      out.push({ kind, catalogId, name: p.name, quantity, price: n(p.salePrice), cost: p.purchasePrice, costType: costTypeOf("PRODUCT", null), serials });
+      out.push({ kind, catalogId, name: p.name, quantity, price: grossSalePrice(p), cost: p.purchasePrice, costType: costTypeOf("PRODUCT", null), serials });
     } else {
       const sv = await db.service.findFirst({ where: { id: catalogId, active: true }, select: { name: true, defaultPrice: true, kind: true } });
       if (!sv) throw new UserError("Kullanılan hizmet bulunamadı");

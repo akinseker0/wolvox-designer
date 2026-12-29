@@ -12,7 +12,7 @@ import { attempt, done, fail, UserError } from "@/lib/action";
 import { getSettings, setSetting } from "@/lib/settings";
 import { readAddress } from "@/components/address";
 import { saveUpload, removeUpload } from "@/lib/upload";
-import { ALL_PERMS, ROLE_DEFAULTS, VISIBLE_PERM_GROUPS, effectivePerms } from "@/lib/perms";
+import { ALL_PERMS, OWN_SCOPE, ROLE_DEFAULTS, VISIBLE_PERM_GROUPS, effectivePerms } from "@/lib/perms";
 import { INTEGRATIONS, PAY_KEYS, SMS_KEYS } from "@/lib/integrations";
 import { MENU, DEFAULT_ICON, validIcon, type MenuOverride } from "@/lib/menu";
 import { CO_ADDR, CO_KEYS } from "@/lib/company";
@@ -205,7 +205,7 @@ async function pruneOverrides(userId: string) {
 
 function assertSubset(me: CurrentUser, perms: Iterable<string>, msg: string) {
   if (me.isSuper) return;
-  const missing = [...perms].filter((p) => !me.perms.has(p));
+  const missing = [...perms].filter((p) => !me.perms.has(p) && !OWN_SCOPE.has(p));
   if (missing.length) throw new UserError(`${msg} (sizde olmayan: ${missing.slice(0, 5).join(", ")}${missing.length > 5 ? "…" : ""})`);
 }
 

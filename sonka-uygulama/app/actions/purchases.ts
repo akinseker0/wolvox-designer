@@ -20,10 +20,29 @@ async function core<T>(fn: () => Promise<T>): Promise<T> {
   try { return await fn(); } catch (e) { if (e instanceof UserError || !(e instanceof Error) || e.constructor !== Error) throw e; throw new UserError(e.message); }
 }
 
-/** Alış / alış iade / masraf faturası taslağı. Stok ve cariye "İşle" ile yazılır. */
+/** Alış / alış iade / masraf faturası. [MÜŞTERİ 2026-12-29] "Tek Kaydet olsun": Kaydet belgeyi kaydeder ve aynı işlemde işler
+ *  (belge no, stok, cari). İşleme bir hataya takılırsa hiçbir şey yazılmaz (yarım kayıt ya da taslak kalmaz). Eski taslak bu formla
+ *  açılıp kaydedilince işlenir. */
 export async function savePurchase(fd: FormData) {
+  const res = await attempt(() => savePurchaseCore(fd));
+  return done(`Belge kaydedildi ve işlendi: ${res.docNo}`, `/fatura/alis/${res.id}`);
+}
+
+/** Formdan (useActionState): hata sayfadan ayrılmadan formda gösterilir, yazılanlar silinmez. */
+export async function savePurchaseForm(_prev: { error?: string; at?: number } | null, fd: FormData): Promise<{ error?: string; at?: number }> {
+  let res: { id: string; docNo: string };
+  try { res = await savePurchaseCore(fd); } catch (e) {
+    if (e instanceof UserError) return { error: e.message, at: Date.now() };
+    if (e && typeof e === "object" && "digest" in e) throw e; // yönlendirme
+    console.error(e);
+    return { error: "İşlem yapılamadı. Bilgileri kontrol edip tekrar deneyin.", at: Date.now() };
+  }
+  return done(`Belge kaydedildi ve işlendi: ${res.docNo}`, `/fatura/alis/${res.id}`);
+}
+
+async function savePurchaseCore(fd: FormData) {
   const me = await requirePerm("purchase.manage");
-  const id = await attempt(async () => {
+  {
     const docType = str(fd, "docType");
     if (!isPurchaseType(docType)) throw new UserError("Belge türünü seçin");
     const lines = await readInvLines(fd, { masraf: docType === "MASRAF" });
@@ -65,18 +84,23 @@ export async function savePurchase(fd: FormData) {
     if (prevId) {
       const prev = await db.invoice.findUnique({ where: { id: prevId } });
       if (!prev || prev.status !== "DRAFT" || !prev.docType) throw new UserError("Yalnız taslak alış belgesi değiştirilebilir");
-      await db.$transaction(async (tx) => { await tx.invoice.update({ where: { id: prevId }, data }); await writeInvoiceLines(tx, prevId, lines); });
-      return prevId;
     }
-    const inv = await db.$transaction(async (tx) => {
-      const f = await tx.invoice.create({ data: { ...data, status: "DRAFT", createdById: me.id } });
-      await writeInvoiceLines(tx, f.id, lines);
-      return f;
-    });
-    await audit(me, "CREATE", "Invoice", { entityId: inv.id, label: `${PURCHASE_TYPES[docType]} taslağı · ${c.name}`, customerId: c.id });
-    return inv.id;
-  });
-  return done("Taslak kaydedildi", `/fatura/alis/${id}`);
+    const updatePrice = str(fd, "updatePrice") === "on";
+    const out = await core(() => db.$transaction(async (tx) => {
+      let invId: string;
+      if (prevId) {
+        // aynı taslak iki kez işlenmesin (çift tıklama / iki sekme)
+        const n = await tx.invoice.updateMany({ where: { id: prevId, status: "DRAFT" }, data });
+        if (!n.count) throw new UserError("Bu belge zaten işlenmiş");
+        invId = prevId;
+      } else invId = (await tx.invoice.create({ data: { ...data, status: "DRAFT", createdById: me.id } })).id;
+      await writeInvoiceLines(tx, invId, lines);
+      const docNo = await postPurchaseCore(tx, invId, { userId: me.id, updatePrice });
+      return { id: invId, docNo };
+    }, { timeout: 30000 }));
+    await audit(me, prevId ? "UPDATE" : "CREATE", "Invoice", { entityId: out.id, label: `${PURCHASE_TYPES[docType]} kaydedildi ve işlendi · ${out.docNo} · ${c.name}`, customerId: c.id });
+    return out as { id: string; docNo: string };
+  }
 }
 
 export async function postPurchase(fd: FormData) {

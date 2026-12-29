@@ -6,6 +6,7 @@
 // İnternetliyken yalnız /cevrimdisi (bekleyen işlemler) bu ekranla açılır; diğer adresler normal sayfadır.
 // Yeni tür eklerken: lib/offline.ts OFFLINE_KINDS + burada form + lib/offline-store.ts KIND_LABEL.
 import { UsedItems, type UsedOption } from "@/components/used-items";
+import { parsePct, pctAmount } from "@/lib/quoteCalc";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CHANGED, enqueue, flush, getSnapshot, qAll, qDel, qPut, refreshSnapshot, sentList, type QItem, type SentItem, type Snapshot } from "@/lib/offline-store";
 
@@ -633,9 +634,12 @@ function SaleForm({ snap, customers, init, save }: { snap: Snapshot; customers: 
   const [customerId, setCustomerId] = useState(init?.customerId ?? "");
   const [lines, setLines] = useState<Line[]>(() => {
     try {
-      return (JSON.parse(init?.lines ?? "[]") as { productId?: string; serviceId?: string; quantity: number; unitPrice: number; discount: number; serials?: string }[]).map((l, i) => {
+      // [MÜŞTERİ 2026-12-29] iskonto yüzde; sıradaki eski satışta TL indirim (discount) yüzdeye çevrilir
+      return (JSON.parse(init?.lines ?? "[]") as { productId?: string; serviceId?: string; quantity: number; unitPrice: number; discount?: number; discountPct?: number; serials?: string }[]).map((l, i) => {
+        const g = Number(l.quantity) * Number(l.unitPrice);
+        const pct = l.discountPct != null ? Number(l.discountPct) : l.discount && g > 0 ? Math.min(100, Math.round((l.discount / g) * 10000) / 100) : 0;
         const it = items.find((x) => x.id === (l.productId ?? l.serviceId));
-        return { key: String(i), kind: l.productId ? "P" : "S", id: (l.productId ?? l.serviceId)!, name: it?.name ?? "(listede yok)", qty: String(l.quantity), price: String(l.unitPrice), disc: String(l.discount || ""), serials: l.serials ?? "", track: it?.track ?? null, isDevice: !!it?.isDevice };
+        return { key: String(i), kind: l.productId ? "P" : "S", id: (l.productId ?? l.serviceId)!, name: it?.name ?? "(listede yok)", qty: String(l.quantity), price: String(l.unitPrice), disc: pct ? String(pct) : "", serials: l.serials ?? "", track: it?.track ?? null, isDevice: !!it?.isDevice };
       });
     } catch { return []; }
   });
@@ -667,7 +671,8 @@ function SaleForm({ snap, customers, init, save }: { snap: Snapshot; customers: 
     setQ("");
   };
   const upd = (k: string, p: Partial<Line>) => setLines((ls) => ls.map((l) => (l.key === k ? { ...l, ...p } : l)));
-  const lineAmt = (l: Line) => r2(num(l.qty) * num(l.price) - num(l.disc));
+  const lineDisc = (l: Line) => pctAmount(num(l.qty) * r2(num(l.price)), Math.min(100, Math.max(0, num(l.disc))));
+  const lineAmt = (l: Line) => r2(num(l.qty) * r2(num(l.price)) - lineDisc(l));
   const total = r2(lines.reduce((a, l) => a + lineAmt(l), 0));
   const paid = r2(num(cash) + num(card) + num(tr));
 
@@ -676,7 +681,7 @@ function SaleForm({ snap, customers, init, save }: { snap: Snapshot; customers: 
     if (!lines.length) return setErr("Sepet boş");
     for (const l of lines) {
       if (!(num(l.qty) > 0)) return setErr(`${l.name}: miktar sıfırdan büyük olmalı`);
-      if (num(l.disc) < 0 || num(l.disc) > r2(num(l.qty) * num(l.price))) return setErr(`${l.name}: indirim satır tutarını aşamaz`);
+      const pr = parsePct(l.disc); if (pr.err) return setErr(`${l.name}: ${pr.err}`);
     }
     if (paid - total > 0.009) return setErr(`Alınan (${tl(paid)}) toplamdan (${tl(total)}) fazla olamaz`);
     if (!customerId && total - paid > 0.009) return setErr("Müşteri seçilmeden borç bırakılamaz; tamamını tahsil edin ya da müşteri seçin");
@@ -687,7 +692,7 @@ function SaleForm({ snap, customers, init, save }: { snap: Snapshot; customers: 
       num(card) > 0 ? { method: "CARD", amount: r2(num(card)), bankId: cardBank, installments: Number(inst) || 1 } : null,
       num(tr) > 0 ? { method: "TRANSFER", amount: r2(num(tr)), bankId: bank } : null,
     ].filter(Boolean);
-    const out = lines.map((l) => ({ ...(l.kind === "P" ? { productId: l.id } : { serviceId: l.id }), quantity: num(l.qty), unitPrice: r2(num(l.price)), discount: r2(num(l.disc)), serials: l.serials }));
+    const out = lines.map((l) => ({ ...(l.kind === "P" ? { productId: l.id } : { serviceId: l.id }), quantity: num(l.qty), unitPrice: r2(num(l.price)), discountPct: parsePct(l.disc).pct ?? 0, serials: l.serials }));
     await save("sale", `${custName(customers, customerId) || "Müşteri seçilmedi"} · ${tl(total)}`, { customerId, lines: JSON.stringify(out), payments: JSON.stringify(pays), note });
     setLines([]); setCash(""); setCard(""); setTr(""); setNote(""); setCustomerId("");
   }
@@ -707,9 +712,10 @@ function SaleForm({ snap, customers, init, save }: { snap: Snapshot; customers: 
                 <div><b>{l.name}</b>{low ? <div className="small warn">Son bilinen stok {p!.saleStock}; satış yine kaydedilir, depo eksiye düşer</div> : null}</div>
                 <input aria-label="Miktar" value={l.qty} inputMode="decimal" onChange={(e) => upd(l.key, { qty: e.target.value })} />
                 <input aria-label="Birim fiyat" value={l.price} inputMode="decimal" onChange={(e) => upd(l.key, { price: e.target.value })} />
-                <input aria-label="İndirim" placeholder="İndirim" value={l.disc} inputMode="decimal" onChange={(e) => upd(l.key, { disc: e.target.value })} />
+                <input aria-label="İskonto %" placeholder="İskonto %" value={l.disc} inputMode="decimal" onChange={(e) => upd(l.key, { disc: e.target.value })} />
                 <button type="button" className="sm danger" onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}>Çıkar</button>
               </div>
+              {lineDisc(l) ? <div className="small muted">İskonto −{tl(lineDisc(l))} · Tutar {tl(lineAmt(l))}</div> : null}
               {l.track ? <label className="f">Seri / lot numaraları<input value={l.serials} onChange={(e) => upd(l.key, { serials: e.target.value })} placeholder="Virgülle ayırın" /></label> : null}
               {l.isDevice ? <div className="small muted">{customerId ? "Müşterinin cihazlarına eklenir" : "Cihaz olarak eklemek için müşteri seçin"}</div> : null}
             </div>
@@ -879,7 +885,7 @@ function WorkOrderForm({ snap, customers, init, save }: { snap: Snapshot; custom
       if (!g("scheduledAt")) return setErr("Planlanan tarihi seçin");
       if (svc?.needsTarget && !g("targetAddressId")) return setErr("Nakil / devir için yeni montaj adresini seçin");
       const fields: Fields = { customerId, serviceId, warrantyField: "1" };
-      for (const k of ["addressId", "targetAddressId", "customerDeviceId", "scheduledAt", "technicianId", "priority", "requestType", "description", "appointmentAt"]) if (g(k)) fields[k] = g(k);
+      for (const k of ["addressId", "targetAddressId", "customerDeviceId", "scheduledAt", "scheduledTime", "technicianId", "priority", "requestType", "description", "appointmentAt"]) if (g(k)) fields[k] = g(k); // [2026-12-29 prova] saat de gider
       if (f.get("addServiceItem") === "on") fields.addServiceItem = "on";
       if (f.get("underWarranty") === "on") fields.underWarranty = "on";
       await save("workOrder", `${c?.name ?? ""} · ${svc?.name ?? ""}`, fields);

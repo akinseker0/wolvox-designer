@@ -138,3 +138,9 @@ export function monthsText(m: number | null | undefined): string {
   if (!m) return "";
   return m % 12 === 0 ? `${m / 12} yıl` : `${m} ay`;
 }
+
+/** [2026-12-29 prova] Stok kartındaki satış fiyatı KDV hariçse KDV dahil hâle getirir (servis kalemi ve mağaza satışı KDV dahil fiyatla çalışır). */
+export const grossSalePrice = (p: { salePrice: unknown; pricesIncludeVat: boolean; vatRate: number }) => {
+  const v = Number(p.salePrice ?? 0) || 0;
+  return Math.round((p.pricesIncludeVat ? v : v * (1 + p.vatRate / 100)) * 100) / 100;
+};

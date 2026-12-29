@@ -140,7 +140,10 @@ export function OfflineForms({ userId, enabled = true }: { userId: string; enabl
         say(form, form.dataset.offlineBlock);
         return;
       }
-      if (!kind) {
+      // [2026-12-29 prova] aynı adla farklı değerli alanı olan form sıraya uygun değil: internet varken hiç dokunmadan normal gönderilir
+      // (önceden yakalanıp yeniden gönderilirken istek gitmiyordu)
+      const dupNames = (() => { const seen = new Map<string, string>(); for (const [k, v] of fd.entries()) { if (typeof v !== "string" || k.startsWith("$ACTION")) continue; if (seen.has(k) && seen.get(k) !== v) return true; seen.set(k, v); } return false; })();
+      if (!kind || dupNames) {
         if (navigator.onLine) return;
         e.preventDefault();
         e.stopImmediatePropagation();

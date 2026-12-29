@@ -54,7 +54,7 @@ export async function fromSources(woIds: string[], saleIds: string[]) {
   for (const s of sales) for (const l of s.lines) {
     const vat = l.product?.vatRate ?? (l.serviceId ? svcs.get(l.serviceId) : undefined) ?? 20;
     const gross = n(l.quantity) * n(l.unitPrice);
-    lines.push({ productId: l.productId, name: l.product?.name ?? l.name ?? "", quantity: n(l.quantity), unitPrice: net(n(l.unitPrice), vat), vatRate: vat, discountPct: gross > 0 ? Math.round((n(l.discount) / gross) * 10000) / 100 : 0, source: `SALE:${s.id}` });
+    lines.push({ productId: l.productId, name: l.product?.name ?? l.name ?? "", quantity: n(l.quantity), unitPrice: net(n(l.unitPrice), vat), vatRate: vat, discountPct: l.discountPct != null ? n(l.discountPct) : gross > 0 ? Math.round((n(l.discount) / gross) * 10000) / 100 : 0, source: `SALE:${s.id}` });
   }
   const customer = custIds[0] ? await db.customer.findUnique({ where: { id: custIds[0] }, include: { addresses: { where: { isPrimary: true }, take: 1 } } }) : null;
   return { customer, lines, wos, sales };

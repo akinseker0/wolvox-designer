@@ -1006,3 +1006,22 @@ dialog.finder::backdrop { background: rgba(15, 23, 42, .45); }
   .main form :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]), select, textarea) { min-width: 0; max-width: 100%; }
   .main form .inline, .main form.inline { min-width: 0; max-width: 100%; flex-wrap: wrap; }
 }
+
+/* [2026-12-29] Fatura, alış ve masraf satır tablosu: kartın içine sığar; ad geniş, sayı kutuları dar; alt satır sola hizalı */
+@media (min-width: 641px) {
+  .main table.doc-lines { table-layout: fixed; width: 100%; }
+  .main table.doc-lines th:nth-child(1) { width: auto; }
+  .main table.doc-lines th:nth-child(2) { width: 100px !important; }
+  .main table.doc-lines th:nth-child(3) { width: 150px !important; }
+  .main table.doc-lines th:nth-child(4) { width: 84px !important; }
+  .main table.doc-lines th:nth-child(5) { width: 120px !important; }
+  .main table.doc-lines th:nth-child(6) { width: 110px; }
+  .main table.doc-lines th:nth-child(7) { width: 130px; }
+  .main table.doc-lines th:nth-child(8) { width: 64px; }
+  .main table.doc-lines td input, .main table.doc-lines td select { width: 100% !important; min-width: 0 !important; box-sizing: border-box; }
+  .main table.doc-lines td.r { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .main table.doc-lines tr.sub-row td { text-align: left; padding-top: 2px; }
+  .main table.doc-lines tr.sub-row td .inline { justify-content: flex-start; }
+  .main table.doc-lines tr.sub-row td select, .main table.doc-lines tr.sub-row td input { width: auto !important; max-width: 320px; }
+  .main table.doc-lines tr.sub-row td textarea { min-width: 220px; }
+}

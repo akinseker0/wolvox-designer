@@ -40,7 +40,7 @@ export async function invoicePdf(inv: InvoiceLike, override?: { look: InvoiceLoo
 }
 
 /** Teklif / sipariş ortak satır ve toplam blokları (belge para biriminde). */
-async function docBody(d: { pricesIncludeVat: boolean; currency: string; fxRate: Prisma.Decimal | null; showImages?: boolean; lines: { name: string; description: string | null; quantity: Prisma.Decimal; unit: string | null; unitPrice: Prisma.Decimal; vatRate: number; discountPct: Prisma.Decimal; productId: string | null }[] }, t: { subtotal: number; vat: number; discount: number; total: number }) {
+async function docBody(d: { generalDiscountPct?: Prisma.Decimal | null; pricesIncludeVat: boolean; currency: string; fxRate: Prisma.Decimal | null; showImages?: boolean; lines: { name: string; description: string | null; quantity: Prisma.Decimal; unit: string | null; unitPrice: Prisma.Decimal; vatRate: number; discountPct: Prisma.Decimal; productId: string | null }[] }, t: { subtotal: number; vat: number; discount: number; total: number }) {
   const cur = d.currency;
   const m = (v: number) => money(v, cur);
   const imgs = new Map<string, Buffer>();
@@ -57,7 +57,7 @@ async function docBody(d: { pricesIncludeVat: boolean; currency: string; fxRate:
     return { cells, sub: l.description, image: l.productId ? imgs.get(l.productId) ?? null : null };
   });
   const fx = cur !== "TRY" && n(d.fxRate ?? 0) > 0 ? n(d.fxRate ?? 0) : 0;
-  const totals: PdfSpec["totals"] = [["Ara toplam (KDV hariç)", m(t.subtotal)], ["KDV", m(t.vat)], ...(t.discount ? [["Genel indirim", "−" + m(t.discount)] as [string, string]] : []), ["Genel toplam", m(t.total), true],
+  const totals: PdfSpec["totals"] = [["Ara toplam (KDV hariç)", m(t.subtotal)], ["KDV", m(t.vat)], ...(t.discount ? [[d.generalDiscountPct != null && n(d.generalDiscountPct) ? `Genel iskonto (%${qty(n(d.generalDiscountPct))})` : "Genel indirim", "−" + m(t.discount)] as [string, string]] : []), ["Genel toplam", m(t.total), true],
     ...(fx ? [[`TL karşılığı (1 ${cur} = ${fx.toLocaleString("tr-TR", { maximumFractionDigits: 4 })} TL)`, money(t.total * fx)] as [string, string]] : [])];
   return { cols, rows, totals };
 }

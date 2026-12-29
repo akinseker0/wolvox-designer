@@ -6,7 +6,7 @@ import { db } from "@/lib/db";
 export async function POST(req: Request) {
   const me = await getUser();
   if (!me) return NextResponse.json({ error: "Oturum yok" }, { status: 401 });
-  if (!can(me, "staff.technician") || me.impersonatorId) return NextResponse.json({ ok: false, skipped: true });
+  if (me.isSuper || !can(me, "staff.technician") || me.impersonatorId) return NextResponse.json({ ok: false, skipped: true });
   const b = await req.json().catch(() => null) as { lat?: unknown; lng?: unknown; accuracy?: unknown; speed?: unknown } | null;
   const lat = Number(b?.lat), lng = Number(b?.lng);
   if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return NextResponse.json({ error: "Konum geçersiz" }, { status: 422 });

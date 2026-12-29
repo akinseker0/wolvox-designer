@@ -20,7 +20,7 @@ export type Report = { head: string[]; money: number[]; rows: ReportRow[]; foot:
 export type Sp = Record<string, string | undefined>;
 
 const D = /^\d{4}-\d{2}-\d{2}$/;
-const monthStart = () => { const d = new Date(); return isoDate(new Date(d.getFullYear(), d.getMonth(), 1, 12)); };
+const monthStart = () => `${isoDate(new Date()).slice(0, 7)}-01`; // Türkiye saatiyle bu ayın ilk günü
 /** Süzgecin ortak kısmı: tarih aralığı (varsayılan bu ay) ve arama. */
 export function baseFilter(sp: Sp) {
   const bas = sp.bas && D.test(sp.bas) ? sp.bas : monthStart(), bit = sp.bit && D.test(sp.bit) ? sp.bit : isoDate(new Date());

@@ -69,7 +69,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <SkinBody skin={u.uiSkin} />
       <CommandPalette quick={quick} modules={modules} />
       <TableSorter />
-      {can(u, "staff.technician") && !u.impersonatorId ? <LocationReporter /> : null}
+      {!u.isSuper && can(u, "staff.technician") && !u.impersonatorId ? <LocationReporter /> : null}
       {can(u, "tasks.own", "tasks.all") && !u.impersonatorId ? <ReminderPopup /> : null}
       {pbxOn ? <LiveCall /> : null}
       <MobileNavBackdrop />

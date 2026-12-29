@@ -5,7 +5,7 @@ import { vatReport } from "@/lib/vatReport";
 import { codeName } from "@/lib/taxCodes";
 import { FaturaNav } from "../nav";
 
-const monthStart = () => { const d = new Date(); return isoDate(new Date(d.getFullYear(), d.getMonth(), 1, 12)); };
+const monthStart = () => `${isoDate(new Date()).slice(0, 7)}-01`; // Türkiye saatiyle bu ayın ilk günü
 
 /** KDV raporu: dönem × oran, satış ve alış, tevkifat ve istisna dahil (beyanname öncesi kontrol). */
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {

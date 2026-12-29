@@ -11,7 +11,7 @@ import { assertQty } from "@/lib/units";
 import { can, requirePerm, requireUser, type CurrentUser } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { attempt, done, fail, UserError } from "@/lib/action";
-import { addMonths, d, isoDate, n, normPhone, num, optNum, optStr, parseDate, str, tl } from "@/lib/format";
+import { addMonths, d, isoDate, n, normPhone, num, optNum, optStr, parseDate, str, tl , grossSalePrice } from "@/lib/format";
 import { cashMove, centerCashboxId, nextOrderNo, partnerCashboxId, paymentTarget, recalcWorkOrder, techCashboxId, woEvent, woPaid } from "@/lib/ledger";
 import { addSaleItems, scheduleMaintenance, undoMaintenance, canSee, EVENT, isOwnOpen, isStaff, mustStaff, OPEN, snapshotOf, syncAllItems, syncItemStock, checkItemSerials } from "@/lib/wo";
 import { readAddress } from "@/components/address";
@@ -279,7 +279,7 @@ async function applyProjectChange(tx: Tx, wo: { id: string; status: string; proj
     for (const it of items) {
       if (!it.catalogId) continue;
       const price = it.kind === "PRODUCT"
-        ? (await tx.product.findUnique({ where: { id: it.catalogId }, select: { salePrice: true } }))?.salePrice
+        ? await tx.product.findUnique({ where: { id: it.catalogId }, select: { salePrice: true, pricesIncludeVat: true, vatRate: true } }).then((p) => (p ? grossSalePrice(p) : null))
         : (await tx.service.findUnique({ where: { id: it.catalogId }, select: { defaultPrice: true } }))?.defaultPrice;
       await tx.workOrderItem.update({ where: { id: it.id }, data: { unitPrice: n(price) } });
     }
@@ -488,12 +488,12 @@ export async function addWorkOrderItem(fd: FormData) {
     const quantity = num(fd, "quantity") || 1;
     if (quantity <= 0) throw new UserError("Miktar sıfırdan büyük olmalı");
     const cat = kind === "PRODUCT"
-      ? await db.product.findUnique({ where: { id: catalogId }, select: { name: true, salePrice: true, purchasePrice: true } })
+      ? await db.product.findUnique({ where: { id: catalogId }, select: { name: true, salePrice: true, pricesIncludeVat: true, vatRate: true, purchasePrice: true } })
       : await db.service.findUnique({ where: { id: catalogId }, select: { name: true, defaultPrice: true, kind: true } });
     if (!cat) throw new UserError("Ürün / hizmet seçin");
     if (kind === "PRODUCT") await assertQty(db, catalogId, quantity, cat.name);
     // [MÜŞTERİ 2026-12-25] Fiyatı yalnız "Servis kalemleri ve fiyatları" yetkisi olan girer; personelde fiyat stok kartından / hizmetten gelir
-    const listed = n("salePrice" in cat ? cat.salePrice : cat.defaultPrice);
+    const listed = "salePrice" in cat ? grossSalePrice(cat) : n(cat.defaultPrice);
     const price = can(me, "workorders.items") ? optNum(fd, "unitPrice") ?? listed : listed;
     // [MÜŞTERİ 7c.8] seri / lot izlenen parça: numara işin deposunda olmalı
     const serials = kind === "PRODUCT" ? (optStr(fd, "serials") ?? "").slice(0, 2000) : "";
@@ -654,24 +654,19 @@ async function writeEarnings(tx: Tx, wo: { id: string; orderNo: number; technici
   const lines = rows.map((r) => ({ serviceId: r.serviceId, label: r.serviceId ? `Hizmet · ${services.find((s) => s.id === r.serviceId)?.name ?? ""}` : r.label, amount: r.amount }));
   const techTotal = lines.reduce((s, l) => s + l.amount, 0);
   const companyShare = optNum(fd, "companyShare");
-  const sellerId = optStr(fd, "sellerId");
-  const sellerFee = optNum(fd, "sellerFee") ?? 0;
+  // [MÜŞTERİ 2026-12-29] servis tamamlarken satıcı primi alınmaz ("O da kalksın"); eski primler silinmez
   if (FEATURES.partner && wo.partnerId && (companyShare == null || companyShare < 0)) throw new UserError("Partner servisinde partnerden alınacak payı girin");
   if (techTotal > 0 && !wo.technicianId) throw new UserError("Personel hakedişi için serviste personel olmalı");
-  if (sellerFee > 0 && !sellerId) throw new UserError("Prim için satıcı seçin");
-  if (sellerId && sellerId !== wo.sellerId) await mustStaff(tx, sellerId, "sales");
   if (techTotal > 0) {
     await tx.earning.create({ data: { type: "IS_EMRI", userId: wo.technicianId, workOrderId: wo.id, amount: techTotal, note: lines.map((l) => l.label).join(", "), lines: { create: lines } } });
   }
-  if (sellerFee > 0) await tx.earning.create({ data: { type: "SATICI_PRIMI", userId: sellerId, workOrderId: wo.id, amount: sellerFee, note: `Satıcı primi #${wo.orderNo}` } });
   if (FEATURES.partner && wo.partnerId && companyShare) await tx.earning.create({ data: { type: "FIRMA_PAYI", partnerId: wo.partnerId, workOrderId: wo.id, amount: companyShare, note: `Firma payı #${wo.orderNo}` } });
   await tx.workOrder.update({
     where: { id: wo.id },
-    data: { feeServiceId: lines[0]?.serviceId ?? null, feeAmount: techTotal || null, feeName: lines[0]?.label ?? null, companyShare, sellerId: sellerId ?? undefined, sellerFee: sellerFee || null },
+    data: { feeServiceId: lines[0]?.serviceId ?? null, feeAmount: techTotal || null, feeName: lines[0]?.label ?? null, companyShare },
   });
-  const sellerName = sellerId ? (await tx.user.findUnique({ where: { id: sellerId }, select: { name: true } }))?.name : null;
   const techName = techTotal > 0 && wo.technicianId ? (await tx.user.findUnique({ where: { id: wo.technicianId }, select: { name: true } }))?.name : null;
-  return [techTotal > 0 ? `${techName ? `${techName} · ` : ""}personel hakedişi ${tl(techTotal)} (${lines.map((l) => l.label.replace("Hizmet · ", "")).join(", ")})` : null, sellerFee > 0 ? `Satıcı primi ${tl(sellerFee)} (${sellerName})` : null, wo.partnerId && companyShare ? `Firma payı ${tl(companyShare)}` : null].filter(Boolean).join(" · ");
+  return [techTotal > 0 ? `${techName ? `${techName} · ` : ""}personel hakedişi ${tl(techTotal)} (${lines.map((l) => l.label.replace("Hizmet · ", "")).join(", ")})` : null, wo.partnerId && companyShare ? `Firma payı ${tl(companyShare)}` : null].filter(Boolean).join(" · ");
 }
 
 export async function completeWorkOrder(fd: FormData) {
@@ -706,7 +701,8 @@ export async function updateWorkOrderFees(fd: FormData) {
     if (wo.status !== "COMPLETED") throw new UserError("Hakediş yalnız tamamlanmış serviste düzeltilir");
     if (await db.earning.count({ where: { workOrderId: id, status: "PAID" } })) throw new UserError("Ödenmiş hakediş düzeltilemez; önce ödemeyi geri alın");
     await db.$transaction(async (tx) => {
-      await tx.earning.deleteMany({ where: { workOrderId: id } });
+      // eski satıcı primi (artık formda yok) yerinde kalır
+      await tx.earning.deleteMany({ where: { workOrderId: id, type: { not: "SATICI_PRIMI" } } });
       const summary = await writeEarnings(tx, wo, fd);
       await woEvent(tx, id, me.id, EVENT.EARNING_FIXED, summary || null);
     });
@@ -747,7 +743,7 @@ export async function collectReceivable(fd: FormData) {
     if (!["CASH", "CARD", "TRANSFER", "OTHER"].includes(method)) throw new UserError("Ödeme şeklini seçin");
     if (method === "OTHER" && !optStr(fd, "note")) throw new UserError("Diğer ödemede ne ile ödendiğini açıklamaya yazın (ör. çek, mahsup)");
     const rem = n(wo.totalAmount) - (await woPaid(db, id));
-    if (amount - rem > 0.009) throw new UserError(`Kalan borç ${tl(rem)}; daha fazlası alınamaz`);
+    if (amount - rem > 0.009) throw new UserError(can(me, "prices.view") ? `Kalan borç ${tl(rem)}; daha fazlası alınamaz` : "Yazılan tutar servisin kalan borcundan fazla; daha fazlası alınamaz");
     const isTech = can(me, "staff.technician") && !can(me, "finance.allCash");
     await db.$transaction(async (tx) => {
       const { collectedByPartner, ...target } = await paymentTarget(tx, method, { userId: me.id, isTechnician: isTech, posDeviceId: optStr(fd, "posDeviceId"), bankId: optStr(fd, "bankId"), partnerId: wo.partnerId });
