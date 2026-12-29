@@ -9,6 +9,7 @@ import { Submit } from "@/components/client";
 import { UrunBulSelect } from "@/components/finder";
 import { saveRecipe, saveRecipeLine, deleteRecipeLine, deleteRecipe } from "@/app/actions/production";
 import { UretimNav } from "../../nav";
+import { NumInput } from "@/components/num-input";
 
 /** [WOLVOX] Reçete kartı (TK_BasitUretimF reçete modu): başlık + malzeme / hizmet satırları (BASIT_URETIMHR). */
 export default async function Recete({ params }: { params: Promise<{ id: string }> }) {
@@ -65,9 +66,9 @@ export default async function Recete({ params }: { params: Promise<{ id: string 
                     <summary className="small">Düzelt</summary>
                     <form action={saveRecipeLine} className="form-grid" style={{ minWidth: 280 }}>
                       <input type="hidden" name="recipeId" value={r.id} /><input type="hidden" name="lineId" value={l.id} />
-                      <label className="f">Miktar<input name="quantity" inputMode="decimal" defaultValue={n(l.quantity).toString().replace(".", ",")} required /></label>
-                      <label className="f">Fire<input name="scrapQty" inputMode="decimal" defaultValue={n(l.scrapQty) ? n(l.scrapQty).toString().replace(".", ",") : ""} /></label>
-                      {l.product ? <WhSelect value={l.warehouseId} /> : <label className="f">Birim bedel (₺)<input name="unitPrice" inputMode="decimal" defaultValue={l.unitPrice == null ? "" : n(l.unitPrice).toString().replace(".", ",")} /></label>}
+                      <label className="f">Miktar<NumInput kind="qty" name="quantity" defaultValue={n(l.quantity).toString().replace(".", ",")} required /></label>
+                      <label className="f">Fire<NumInput kind="qty" name="scrapQty" defaultValue={n(l.scrapQty) ? n(l.scrapQty).toString().replace(".", ",") : ""} /></label>
+                      {l.product ? <WhSelect value={l.warehouseId} /> : <label className="f">Birim bedel (₺)<NumInput kind="price" name="unitPrice" defaultValue={l.unitPrice == null ? "" : n(l.unitPrice).toString().replace(".", ",")} /></label>}
                       <label className="f"><span><input type="checkbox" name="fixedQty" defaultChecked={l.fixedQty} /> Sabit miktar</span></label>
                       <div className="f wide"><Submit>Kaydet</Submit></div>
                     </form>
@@ -89,8 +90,8 @@ export default async function Recete({ params }: { params: Promise<{ id: string 
                 <select name="productId" required defaultValue=""><option value="" disabled>Seçin</option>{products.map((p) => <option key={p.id} value={p.id}>{p.name}{p.code ? ` · ${p.code}` : ""}</option>)}</select><UrunBulSelect name="productId" />
               </span>
             </label>
-            <label className="f">Miktar<input name="quantity" inputMode="decimal" required /></label>
-            <label className="f">Fire miktarı<input name="scrapQty" inputMode="decimal" placeholder="0" /></label>
+            <label className="f">Miktar<NumInput kind="qty" name="quantity" required /></label>
+            <label className="f">Fire miktarı<NumInput kind="qty" name="scrapQty" placeholder="0" /></label>
             <WhSelect />
             <label className="f"><span><input type="checkbox" name="fixedQty" /> Sabit miktar (üretim miktarından bağımsız)</span></label>
             <div className="f wide"><Submit>Malzemeyi ekle</Submit></div>
@@ -101,8 +102,8 @@ export default async function Recete({ params }: { params: Promise<{ id: string 
             <form action={saveRecipeLine} className="form-grid">
               <input type="hidden" name="recipeId" value={r.id} /><input type="hidden" name="kind" value="service" />
               <label className="f wide">Hizmet<select name="serviceId" required defaultValue=""><option value="" disabled>Seçin</option>{services.map((s) => <option key={s.id} value={s.id}>{s.name}{s.defaultPrice != null ? ` · ${tl(s.defaultPrice)}` : ""}</option>)}</select></label>
-              <label className="f">Miktar<input name="quantity" inputMode="decimal" required defaultValue="1" /></label>
-              <label className="f">Birim bedel (₺, KDV hariç)<input name="unitPrice" inputMode="decimal" placeholder="Boşsa hizmetin fiyatı" /></label>
+              <label className="f">Miktar<NumInput kind="qty" name="quantity" required defaultValue="1" /></label>
+              <label className="f">Birim bedel (₺, KDV hariç)<NumInput kind="price" name="unitPrice" placeholder="Boşsa hizmetin fiyatı" /></label>
               <label className="f"><span><input type="checkbox" name="fixedQty" /> Sabit miktar</span></label>
               <div className="f wide"><Submit>Hizmeti ekle</Submit></div>
               <p className="small muted f wide">Hizmet stoğa dokunmaz, yalnız mamulün maliyetine eklenir.</p>
@@ -116,8 +117,8 @@ export default async function Recete({ params }: { params: Promise<{ id: string 
             <input type="hidden" name="id" value={r.id} />
             <label className="f">Üretim kodu<input name="code" required maxLength={30} defaultValue={r.code} /></label>
             <label className="f">Üretim adı<input name="name" maxLength={100} defaultValue={r.name} /></label>
-            <label className="f">Reçete miktarı<input name="baseQty" inputMode="decimal" defaultValue={n(r.baseQty).toString().replace(".", ",")} /></label>
-            <label className="f">Diğer maliyetler (₺, KDV hariç)<input name="otherCosts" inputMode="decimal" defaultValue={n(r.otherCosts) ? n(r.otherCosts).toString().replace(".", ",") : ""} /></label>
+            <label className="f">Reçete miktarı<NumInput kind="qty" name="baseQty" defaultValue={n(r.baseQty).toString().replace(".", ",")} /></label>
+            <label className="f">Diğer maliyetler (₺, KDV hariç)<NumInput kind="money" name="otherCosts" defaultValue={n(r.otherCosts) ? n(r.otherCosts).toString().replace(".", ",") : ""} /></label>
             <label className="f">Depo<select name="warehouseId" defaultValue={r.warehouseId ?? ""}><option value="">Üretimde seçilir</option>{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select></label>
             <label className="f"><span><input type="checkbox" name="active" defaultChecked={r.active} /> Kullanımda</span></label>
             <label className="f wide">Açıklama<input name="note" maxLength={200} defaultValue={r.note ?? ""} /></label>

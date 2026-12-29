@@ -5,6 +5,7 @@ import { Submit } from "@/components/client";
 import { readTableFile, trNum } from "@/lib/sheetRead";
 import { ColumnMap } from "@/components/col-map";
 import { autoMap, cellOf, findHeaderRow, isTotalRow, type ColField, type ColMapState } from "@/lib/colMap";
+import { NumInput } from "@/components/num-input";
 
 type Opt = { id: string; name: string };
 type Line = { productId: string; quantity: string };
@@ -31,7 +32,7 @@ export function BulkTable({ products, warehouses, owners, mainId }: { products: 
             <tr key={i}>
               <td>{i + 1}</td>
               <td><select value={l.productId} onChange={(e) => set(i, "productId", e.target.value)}><option value="">Ürün seçin</option>{products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></td>
-              <td><input value={l.quantity} onChange={(e) => set(i, "quantity", e.target.value)} inputMode="decimal" placeholder="0" style={{ width: 90 }} /></td>
+              <td><NumInput kind="qty" value={l.quantity} onValue={(v) => set(i, "quantity", v)} placeholder="0" style={{ width: 90 }} /></td>
               <td><button type="button" className="sm" onClick={() => setLines((ls) => ls.filter((_, j) => j !== i))}>Satırı sil</button></td>
             </tr>
           ))}

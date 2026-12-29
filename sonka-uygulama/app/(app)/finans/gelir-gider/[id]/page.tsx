@@ -10,6 +10,7 @@ import { PageHead, Card, SubTabs, Table } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { Attachments } from "@/components/attachments";
 import { clearAllocations, saveAllocations } from "@/app/actions/incomeExpense";
+import { NumInput } from "@/components/num-input";
 
 /** [MÜŞTERİ 12b.10-11] Gelir / gider kalemi: fiş / belge görseli ve giderin projelere oranla dağıtımı. */
 export default async function GelirGiderKalem({ params }: { params: Promise<{ id: string }> }) {
@@ -62,7 +63,7 @@ export default async function GelirGiderKalem({ params }: { params: Promise<{ id
                 {rows.map((r, i) => (
                   <div key={i} className="inline" style={{ marginBottom: 6 }}>
                     <select name="projectId" defaultValue={r.projectId} aria-label="Proje"><option value="">Proje seçin</option>{projects.map((p) => <option key={p.id} value={p.id}>{label(p)}</option>)}</select>
-                    <input name="pct" type="number" step="0.01" min="0" max="100" defaultValue={r.pct || ""} placeholder="%" style={{ width: 90 }} aria-label="Oran" />
+                    <NumInput kind="pct" name="pct" min="0" max="100" defaultValue={r.pct || ""} placeholder="%" style={{ width: 90 }} aria-label="Oran" />
                   </div>
                 ))}
                 <Submit className="primary">Dağıtımı kaydet</Submit>

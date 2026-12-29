@@ -71,8 +71,8 @@ export async function done(msg?: string, path?: string): Promise<never> {
   redirect(to);
 }
 
-/** Beklenen kullanıcı hatası: mesajı ekranda gösterilir. */
-export class UserError extends Error {}
+import { UserError } from "./userError";
+export { UserError };
 
 /** İşlem içinde atılan UserError'u ?hata= mesajına çevirir; diğer hatalarda genel mesaj verir. */
 export async function attempt<T>(fn: () => Promise<T>): Promise<T> {

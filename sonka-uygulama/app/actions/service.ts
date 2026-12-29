@@ -12,6 +12,7 @@ import { attempt, done, UserError } from "@/lib/action";
 import { bool, d, n, optStr, parseDate, str, tl } from "@/lib/format";
 import { recalcWorkOrder, woEvent } from "@/lib/ledger";
 import { canSee, EVENT } from "@/lib/wo";
+import { readNumText } from "@/lib/numparse";
 
 type Tx = Prisma.TransactionClient;
 
@@ -34,10 +35,10 @@ function when(fd: FormData, k: string, label: string): Date | null {
 
 function money(fd: FormData, k: string, label: string): number {
   const t = str(fd, k).replace(/\s/g, "");
-  const raw = t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : t; // "1.250,50" ya da "1250.50"
-  if (!raw) return 0;
-  const v = Number(raw);
-  if (!Number.isFinite(v) || v < 0) throw new UserError(`${label} sıfır ya da daha büyük bir sayı olmalı`);
+  const r = readNumText(t, "money");
+  if (!r.ok) throw new UserError(`${label}: ${r.error}`);
+  const v = r.value ?? 0;
+  if (v < 0) throw new UserError(`${label} sıfır ya da daha büyük bir sayı olmalı`);
   return Math.round(v * 100) / 100;
 }
 

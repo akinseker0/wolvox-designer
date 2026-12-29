@@ -6,6 +6,7 @@ import { n, tl } from "@/lib/format";
 import { PageHead, Card, Table, Empty, SubTabs, CATALOG_TABS } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { deleteService, saveService } from "@/app/actions/catalog";
+import { NumInput } from "@/components/num-input";
 
 function ServiceForm({ s }: { s?: Service | null }) {
   return (
@@ -15,7 +16,7 @@ function ServiceForm({ s }: { s?: Service | null }) {
       <label className="f">Hizmet adı<input name="name" required defaultValue={s?.name} /></label>
       <label className="f">Servis fişinde<select name="kind" defaultValue={s?.kind ?? "DIGER"}><option value="ISCILIK">İşçilik</option><option value="ULASIM">Ulaşım</option><option value="DIGER">Diğer</option></select></label>
       <label className="f">Birim<input name="unitName" maxLength={20} placeholder="Saat, adet..." defaultValue={s?.unitName ?? ""} style={{ width: 90 }} /></label>
-      <label className="f">Varsayılan fiyat<input name="defaultPrice" inputMode="decimal" defaultValue={s ? String(n(s.defaultPrice)) : "0"} style={{ width: 110 }} /></label>
+      <label className="f">Varsayılan fiyat<NumInput kind="price" name="defaultPrice" defaultValue={s ? String(n(s.defaultPrice)) : "0"} style={{ width: 110 }} /></label>
       <label className="f">Periyodik bakım (ay)<input name="maintenanceMonths" type="number" min={1} defaultValue={s?.maintenanceMonths ?? ""} style={{ width: 90 }} /></label>
       <label className="f">KDV oranı (faturada)<select name="vatRate" defaultValue={String(s?.vatRate ?? 20)}>{[20, 10, 1, 0].map((v) => <option key={v} value={v}>%{v}</option>)}</select></label>
       <label className="small"><input type="checkbox" name="needsTargetAddress" defaultChecked={s?.needsTargetAddress} /> Yeni adres istesin (nakil / devir)</label>

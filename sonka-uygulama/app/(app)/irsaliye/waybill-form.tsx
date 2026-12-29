@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { UrunBul, SeriBul } from "@/components/finder";
 import { money } from "@/lib/format";
 import { Submit } from "@/components/client";
+import { NumInput } from "@/components/num-input";
 
 export type WbItem = { id: string; name: string; code: string | null; unit: string | null; price: number; vatRate: number; track: string | null; disc?: number };
 export type WbLine = { productId: string | null; name: string; quantity: number; unit: string | null; unitPrice: number; vatRate: number; discountPct: number; serials: string; max?: number; salesOrderLineId?: string | null; projectItemId?: string | null; track?: string | null };
@@ -60,12 +61,12 @@ export function WaybillForm({ action, items, init, fixed, showPrice, currency, c
                     {fixed ? <b>{r.name}</b> : <input list="wb-items" value={r.label} onChange={(e) => pick(r.key, e.target.value)} placeholder="Ürün ara ya da yaz" style={{ width: "100%" }} />}
                     {r.max != null ? <div className="small muted">En çok {r.max}</div> : null}
                   </td>
-                  <td className="r"><input type="number" step="any" min="0" max={r.max ?? undefined} value={r.quantity} onChange={(e) => set(r.key, { quantity: Number(e.target.value) })} style={{ width: 90 }} /></td>
+                  <td className="r"><NumInput kind="qty" min="0" max={r.max ?? undefined} value={r.quantity} onValue={(v) => set(r.key, { quantity: Number(v) })} style={{ width: 90 }} /></td>
                   <td>{fixed ? r.unit ?? "" : <input value={r.unit ?? ""} onChange={(e) => set(r.key, { unit: e.target.value })} style={{ width: 70 }} />}</td>
                   {showPrice ? (
                     <>
-                      <td className="r">{fixed ? money(r.unitPrice, currency) : <input type="number" step="any" min="0" value={r.unitPrice} onChange={(e) => set(r.key, { unitPrice: Number(e.target.value) })} style={{ width: 110 }} />}</td>
-                      <td className="r">{fixed ? r.discountPct || "" : <input type="number" step="any" min="0" max="100" value={r.discountPct} onChange={(e) => set(r.key, { discountPct: Number(e.target.value) })} style={{ width: 60 }} />}</td>
+                      <td className="r">{fixed ? money(r.unitPrice, currency) : <NumInput kind="price" min="0" value={r.unitPrice} onValue={(v) => set(r.key, { unitPrice: Number(v) })} style={{ width: 110 }} />}</td>
+                      <td className="r">{fixed ? r.discountPct || "" : <NumInput kind="pct" min="0" max="100" value={r.discountPct} onValue={(v) => set(r.key, { discountPct: Number(v) })} style={{ width: 60 }} />}</td>
                       <td className="r">{fixed ? r.vatRate : <input type="number" min="0" max="100" value={r.vatRate} onChange={(e) => set(r.key, { vatRate: Number(e.target.value) })} style={{ width: 60 }} />}</td>
                     </>
                   ) : null}

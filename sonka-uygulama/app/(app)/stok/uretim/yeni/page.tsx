@@ -8,9 +8,11 @@ import { PageHead, Card, Table, Empty, Badge } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { createProduction } from "@/app/actions/production";
 import { UretimNav } from "../nav";
+import { readNumText } from "@/lib/numparse";
+import { NumInput } from "@/components/num-input";
 
 type SP = { recete?: string; miktar?: string; fire?: string; depo?: string; tarih?: string; urun?: string; siparis?: string; proje?: string };
-const dec = (s?: string) => { const t = (s ?? "").trim(); if (!t) return null; const v = Number(t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : t); return Number.isFinite(v) ? v : NaN; };
+const dec = (s?: string) => { const t = (s ?? "").trim(); if (!t) return null; const r = readNumText(t, "qty"); return r.ok ? r.value : NaN; };
 
 /** [WOLVOX] Üretim fişi (TK_BasitUretimF, "Maliyet Hesapla" → "Üretimi Oluştur"): önce hesap gösterilir, sonra kaydedilir. */
 export default async function YeniUretim({ searchParams }: { searchParams: Promise<SP> }) {
@@ -57,8 +59,8 @@ export default async function YeniUretim({ searchParams }: { searchParams: Promi
           <form action="/stok/uretim/yeni" className="form-grid">
             {sol ? <><input type="hidden" name="siparis" value={sol.id} /><p className="small wide">Sipariş <Link href={`/siparisler/${sol.order.id}`}>{sol.order.docNo}</Link> · {sol.name} için üretim</p></> : null}
             <label className="f wide">Reçete<select name="recete" required defaultValue={recipe?.id ?? ""}><option value="" disabled>Seçin</option>{recipes.map((r) => <option key={r.id} value={r.id}>{r.code} · {r.product.name} ({qty(r.baseQty)} {r.product.unit?.name ?? "birim"} için)</option>)}</select></label>
-            <label className="f">Üretim miktarı<input name="miktar" inputMode="decimal" required defaultValue={sp.miktar ?? ""} /></label>
-            <label className="f">Mamul firesi<input name="fire" inputMode="decimal" placeholder="0" defaultValue={sp.fire ?? ""} /><span className="small muted">Üretilip kullanılamayan mamul; stoğa girmez</span></label>
+            <label className="f">Üretim miktarı<NumInput kind="qty" name="miktar" required defaultValue={sp.miktar ?? ""} /></label>
+            <label className="f">Mamul firesi<NumInput kind="qty" name="fire" placeholder="0" defaultValue={sp.fire ?? ""} /><span className="small muted">Üretilip kullanılamayan mamul; stoğa girmez</span></label>
             <label className="f">Depo<select name="depo" defaultValue={depo}><option value="">Reçetedeki depo</option>{warehouses.map((w) => <option key={w.id} value={w.id}>{w.id === projWh?.id ? "Projeye üret" : w.name}</option>)}</select>{projWh ? <span className="small muted">Projeye üretimde malzemeler reçetedeki depodan (yoksa merkez depodan) çıkar; üretilen ürün projede bekler, satılınca ya da kullanılınca maliyeti projeye yazılır.</span> : null}</label>
             <label className="f">Üretim tarihi<input type="date" name="tarih" defaultValue={tarih} /></label>
             {projects.length ? <label className="f">Proje<select name="proje" defaultValue={sp.proje ?? ""}><option value="">Projeye bağlı değil</option>{projects.map((p) => <option key={p.id} value={p.id}>{p.code ? `${p.code} · ` : ""}{p.name}</option>)}</select></label> : null}

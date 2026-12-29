@@ -10,6 +10,7 @@ import { INSTALLMENTS } from "@/lib/bank-labels";
 import { PageHead, Card, SubTabs, Table, Empty, F, Badge } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { addCardTransaction, deleteCardTransaction, importCardStatement, linkCardInvoice, payCard } from "@/app/actions/cards";
+import { NumInput } from "@/components/num-input";
 
 type SP = Record<string, string | undefined>;
 
@@ -93,7 +94,7 @@ export default async function KrediKarti({ params, searchParams }: { params: Pro
           <form action={addCardTransaction} className="form-grid" style={{ marginTop: 10 }}>
             <input type="hidden" name="cardId" value={id} /><input type="hidden" name="back" value={back} />
             <F label="İşlem *"><select name="kind" defaultValue="HARCAMA"><option value="HARCAMA">Harcama</option><option value="IADE">İade</option><option value="FAIZ_MASRAF">Faiz / masraf</option></select></F>
-            <F label="Tutar *"><input name="amount" type="number" step="0.01" min="0.01" required /></F>
+            <F label="Tutar *"><NumInput kind="money" name="amount" min="0.01" required /></F>
             <F label="Tarih *"><input name="date" type="date" required defaultValue={isoDate(new Date())} /></F>
             <F label="Taksit (yalnız harcama)"><select name="installments" defaultValue="1">{INSTALLMENTS.map((k) => <option key={k} value={k}>{k === 1 ? "Peşin" : `${k} taksit`}</option>)}</select></F>
             <F label="İşyeri"><input name="merchant" placeholder="Ör. akaryakıt istasyonu" /></F>
@@ -111,7 +112,7 @@ export default async function KrediKarti({ params, searchParams }: { params: Pro
         <summary><b>Borç öde</b></summary>
         <form action={payCard} className="form-grid" style={{ marginTop: 10 }}>
           <input type="hidden" name="cardId" value={id} /><input type="hidden" name="back" value={back} />
-          <F label="Tutar *"><input name="amount" type="number" step="0.01" min="0.01" required defaultValue={s.lastLeft > 0 ? s.lastLeft.toFixed(2) : ""} /></F>
+          <F label="Tutar *"><NumInput kind="money" name="amount" min="0.01" required defaultValue={s.lastLeft > 0 ? s.lastLeft.toFixed(2) : ""} /></F>
           <F label="Ödeme tarihi *"><input name="date" type="date" required defaultValue={isoDate(new Date())} /></F>
           <F label="Nereden ödendi *"><select name="source" required defaultValue=""><option value="" disabled>Seçin</option>{sources.map((x) => <option key={x.id} value={x.id}>{x.label} ({tl(x.balance)})</option>)}</select></F>
           <F label="Not"><input name="note" /></F>

@@ -9,6 +9,7 @@ import { deletePosRate, savePosRate } from "@/app/actions/bank";
 import { BANK_KIND } from "@/lib/bank-labels";
 import { isoDate, n } from "@/lib/format";
 import { Table } from "@/components/ui";
+import { NumInput } from "@/components/num-input";
 
 export async function BankForm({ b, pos }: { b?: BankAccount | null; pos?: PosDevice | null }) {
   const [parents, users] = await Promise.all([
@@ -31,8 +32,8 @@ export async function BankForm({ b, pos }: { b?: BankAccount | null; pos?: PosDe
               <select name="currency" defaultValue={b?.currency ?? "TRY"}>{Object.entries(CURRENCY_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
             </F>
             <label className="f"><span><input type="checkbox" name="isDefault" defaultChecked={b?.isDefault ?? false} /> Varsayılan hesap</span></label>
-            <div className="k-limit"><F label="Limit"><input name="creditLimit" type="number" step="0.01" min="0" defaultValue={b?.creditLimit != null ? n(b.creditLimit) : ""} /></F></div>
-            <div className="k-faiz"><F label="Faiz oranı (yıllık %)"><input name="interestRate" type="number" step="0.0001" min="0" defaultValue={b?.interestRate != null ? n(b.interestRate) : ""} /></F></div>
+            <div className="k-limit"><F label="Limit"><NumInput kind="money" name="creditLimit" min="0" defaultValue={b?.creditLimit != null ? n(b.creditLimit) : ""} /></F></div>
+            <div className="k-faiz"><F label="Faiz oranı (yıllık %)"><NumInput kind="rate" name="interestRate" min="0" defaultValue={b?.interestRate != null ? n(b.interestRate) : ""} /></F></div>
             <div className="k-card"><F label="Hesap kesim günü"><input name="statementDay" type="number" min="1" max="28" defaultValue={b?.statementDay ?? ""} placeholder="1-28" /></F></div>
             <div className="k-card"><F label="Son ödeme günü"><input name="dueDay" type="number" min="1" max="28" defaultValue={b?.dueDay ?? ""} placeholder="1-28" /></F></div>
             <div className="k-card"><F label="Kartın son 4 hanesi"><input name="last4" inputMode="numeric" pattern="[0-9]{4}" maxLength={4} defaultValue={b?.last4 ?? ""} placeholder="Kart numarası saklanmaz" /></F></div>
@@ -48,7 +49,7 @@ export async function BankForm({ b, pos }: { b?: BankAccount | null; pos?: PosDe
               <F label="Açılış tarihi"><input name="openedAt" type="date" defaultValue={b?.openedAt ? isoDate(b.openedAt) : ""} /></F>
               <F label="Kapanış tarihi"><input name="closedAt" type="date" defaultValue={b?.closedAt ? isoDate(b.closedAt) : ""} /></F>
               <label className="f k-noncard"><span><input type="checkbox" name="showOnDocs" defaultChecked={b ? b.showOnDocs : true} /> Belgelerde göster (teklif, borç hatırlatma mesajı, fatura)</span></label>
-              <div className="k-noncard"><F label="Kart komisyonu (peşin %)"><input name="posCommissionRate" type="number" step="0.01" min="0" max="99" defaultValue={pos?.commissionRate != null ? n(pos.commissionRate) : ""} placeholder="Boşsa 0" /></F></div>
+              <div className="k-noncard"><F label="Kart komisyonu (peşin %)"><NumInput kind="pct" name="posCommissionRate" min="0" max="99" defaultValue={pos?.commissionRate != null ? n(pos.commissionRate) : ""} placeholder="Boşsa 0" /></F></div>
               <div className="k-noncard"><F label="Kart parasının yatma günü (valör)"><input name="posValorDays" type="number" min="0" defaultValue={pos?.valorDays ?? 0} /></F></div>
               <F label="Not" wide><textarea name="notes" defaultValue={b?.notes ?? ""} /></F>
             </div>
@@ -81,7 +82,7 @@ export function PosRates({ bankId, rates }: { bankId: string; rates: PosRate[] }
       <form action={savePosRate} className="form-grid" style={{ marginTop: 10 }}>
         <input type="hidden" name="bankId" value={bankId} />
         <F label="Taksit sayısı"><input name="installments" type="number" min="2" max="36" required /></F>
-        <F label="Komisyon (%)"><input name="commissionRate" type="number" step="0.01" min="0" max="99" required /></F>
+        <F label="Komisyon (%)"><NumInput kind="pct" name="commissionRate" min="0" max="99" required /></F>
         <F label="Valör (gün)"><input name="valorDays" type="number" min="0" defaultValue={0} /></F>
         <div className="wide"><Submit className="primary">Oranı kaydet</Submit></div>
       </form>

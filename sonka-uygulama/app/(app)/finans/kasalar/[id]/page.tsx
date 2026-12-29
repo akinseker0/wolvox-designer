@@ -13,6 +13,7 @@ import { closeCashPeriod, handoverCash, undoCashPeriod } from "@/app/actions/fin
 import { PeriodNav } from "../../period-nav";
 import { MovementTable } from "../../movements";
 import { FisForm } from "@/components/fis-form";
+import { NumInput } from "@/components/num-input";
 
 type SP = Record<string, string | undefined>;
 const METHODS: [string, string][] = [["", "Tümü"], ["CASH", "Nakit"], ["CARD", "Kart"], ["TRANSFER", "Havale"]];
@@ -71,7 +72,7 @@ export default async function KasaDetay({ params, searchParams }: { params: Prom
             <div className="stat"><div className="v">{tl(bal("CASH"))}</div><div className="l">Kasadaki nakit</div></div>
             <form action={handoverCash} className="inline">
               <input type="hidden" name="cashboxId" value={id} />
-              <label className="f">Merkeze teslim · Tutar<input name="amount" type="number" step="0.01" min="0.01" max={Math.max(0, bal("CASH"))} defaultValue={Math.max(0, bal("CASH")).toFixed(2)} required /></label>
+              <label className="f">Merkeze teslim · Tutar<NumInput kind="money" name="amount" min="0.01" max={Math.max(0, bal("CASH"))} defaultValue={Math.max(0, bal("CASH")).toFixed(2)} required /></label>
               <label className="f">Açıklama<input name="note" placeholder="İsteğe bağlı" /></label>
               <Submit className="primary" confirm="Nakit merkez kasaya geçsin mi?">Teslim et</Submit>
             </form>
@@ -123,7 +124,7 @@ export default async function KasaDetay({ params, searchParams }: { params: Prom
             <input type="hidden" name="cashboxId" value={id} />
             <input type="hidden" name="from" value={isoDate(p.from)} />
             <input type="hidden" name="to" value={isoDate(new Date(p.to.getTime() - 86400000))} />
-            <label className="f">Sayılan nakit (beklenen {tl(expected)}) · isteğe bağlı<input name="counted" type="number" step="0.01" /></label>
+            <label className="f">Sayılan nakit (beklenen {tl(expected)}) · isteğe bağlı<NumInput kind="money" name="counted" /></label>
             <label className="f">Not<input name="note" placeholder="Örn. akşam sayımı" /></label>
             <Submit className="primary">Dönemi kapat</Submit>
           </form>

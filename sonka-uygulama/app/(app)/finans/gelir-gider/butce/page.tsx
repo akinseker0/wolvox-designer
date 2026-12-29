@@ -8,6 +8,7 @@ import { ledgerCategories, ledgerEntries, shiftMonth } from "@/lib/incomeExpense
 import { PageHead, Card, SubTabs, Stat, Table } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { copyBudgetFromPrev, saveBudgets } from "@/app/actions/incomeExpense";
+import { NumInput } from "@/components/num-input";
 
 /** [MÜŞTERİ 12a.5, 12c.6] Aylık gider bütçesi: kategori başına tutar, gerçekleşen ve fark. */
 export default async function GiderButcesi({ searchParams }: { searchParams: Promise<{ ay?: string }> }) {
@@ -50,7 +51,7 @@ export default async function GiderButcesi({ searchParams }: { searchParams: Pro
               return (
                 <tr key={c.id}>
                   <td>{c.name}{c.active ? null : <span className="small muted"> · pasif</span>}</td>
-                  <td><input name={`b_${c.id}`} type="number" step="0.01" min="0" defaultValue={b ?? ""} style={{ maxWidth: 140 }} /></td>
+                  <td><NumInput kind="money" name={`b_${c.id}`} min="0" defaultValue={b ?? ""} style={{ maxWidth: 140 }} /></td>
                   <td className="r">{tl(a)}</td>
                   <td className={`r ${b != null && a > b ? "neg" : ""}`}>{b != null ? tl(b - a) : "—"}</td>
                   <td className={`r ${b != null && a > b ? "neg" : ""}`}>{b ? `%${Math.round((a / b) * 100)}` : "—"}</td>

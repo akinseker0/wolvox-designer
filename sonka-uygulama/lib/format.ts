@@ -1,3 +1,5 @@
+import { readNumText } from "./numparse";
+import { UserError } from "./userError";
 // Ekran biçimleri: ₺, tarih (gg.aa.yyyy), saat. Sunucu ve tarayıcı aynı sonucu versin diye saat dilimi sabit.
 const TZ = "Europe/Istanbul";
 type Num = number | string | { toString(): string } | null | undefined;
@@ -94,9 +96,10 @@ export function optStr(fd: FormData, k: string): string | null {
   return v === "" ? null : v;
 }
 export function num(fd: FormData, k: string): number {
-  const v = str(fd, k).replace(/\s/g, "").replace(",", ".");
-  const x = Number(v);
-  return Number.isFinite(x) ? x : 0;
+  // [2026-12-29] tek kural (lib/numparse): anlaşılmayan yazım hata verir, sessizce 0 kaydedilmez
+  const r = readNumText(str(fd, k));
+  if (!r.ok) throw new UserError(r.error);
+  return r.value ?? 0;
 }
 export function optNum(fd: FormData, k: string): number | null {
   const v = str(fd, k);

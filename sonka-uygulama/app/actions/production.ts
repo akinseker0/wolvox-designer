@@ -6,6 +6,7 @@ import { audit } from "@/lib/audit";
 import { attempt, done, UserError } from "@/lib/action";
 import { bool, optStr, parseDate, str } from "@/lib/format";
 import { cancelProductionCore, postProductionCore, ProductionError } from "@/lib/production";
+import { readNumText } from "@/lib/numparse";
 
 /** Çekirdekteki üretim hatalarını kullanıcıya gösterilecek hataya çevirir. */
 async function core<T>(fn: () => Promise<T>): Promise<T> {
@@ -16,8 +17,10 @@ async function core<T>(fn: () => Promise<T>): Promise<T> {
 function dec(fd: FormData, k: string, label: string, o: { def?: number | null; positive?: boolean } = {}): number | null {
   const t = str(fd, k).replace(/\s/g, "");
   if (!t) return o.def ?? null;
-  const v = Number(t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : t);
-  if (!Number.isFinite(v) || v < 0 || (o.positive && v === 0)) throw new UserError(`${label} ${o.positive ? "sıfırdan büyük" : "sıfır ya da daha büyük"} bir sayı olmalı`);
+  const r = readNumText(t, "qty");
+  if (!r.ok) throw new UserError(`${label}: ${r.error}`);
+  const v = r.value ?? 0;
+  if ( v < 0 || (o.positive && v === 0)) throw new UserError(`${label} ${o.positive ? "sıfırdan büyük" : "sıfır ya da daha büyük"} bir sayı olmalı`);
   return v;
 }
 

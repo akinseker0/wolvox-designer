@@ -9,6 +9,7 @@ import { Card, Table, Badge } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { CariBulSelect } from "@/components/finder";
 import { saveServiceIntake, deliverWorkOrder, saveExternal, deleteExternal } from "@/app/actions/service";
+import { NumInput } from "@/components/num-input";
 
 type Wo = {
   id: string; status: string; customerId: string;
@@ -112,8 +113,8 @@ export async function ServiceSection({ wo, u }: { wo: Wo; u: CurrentUser }) {
                           <label className="f">Gidiş evrak no<input name="sentDocNo" defaultValue={x.sentDocNo ?? ""} /></label>
                           <label className="f">Dönüş tarihi<input type="datetime-local" name="returnedAt" defaultValue={local(x.returnedAt) || now} /></label>
                           <label className="f">Dönüş evrak no<input name="returnedDocNo" defaultValue={x.returnedDocNo ?? ""} /></label>
-                          <label className="f">Ücreti (firmaya ödenecek)<input name="cost" inputMode="decimal" defaultValue={n(x.cost) || ""} /></label>
-                          <label className="f">Müşteriye yansıtılacak<input name="charge" inputMode="decimal" defaultValue={n(x.charge) || ""} /></label>
+                          <label className="f">Ücreti (firmaya ödenecek)<NumInput kind="money" name="cost" defaultValue={n(x.cost) || ""} /></label>
+                          <label className="f">Müşteriye yansıtılacak<NumInput kind="money" name="charge" defaultValue={n(x.charge) || ""} /></label>
                           <label className="f wide">Açıklama<input name="note" defaultValue={x.note ?? ""} /></label>
                           <div className="wide"><Submit className="primary">Kaydet</Submit></div>
                         </form>
@@ -134,8 +135,8 @@ export async function ServiceSection({ wo, u }: { wo: Wo; u: CurrentUser }) {
                 <SupplierSelect />
                 <label className="f">Gidiş tarihi<input type="datetime-local" name="sentAt" defaultValue={now} required /></label>
                 <label className="f">Gidiş evrak no<input name="sentDocNo" placeholder="İrsaliye / servis fişi no" /></label>
-                <label className="f">Ücreti (biliniyorsa)<input name="cost" inputMode="decimal" /></label>
-                <label className="f">Müşteriye yansıtılacak<input name="charge" inputMode="decimal" /></label>
+                <label className="f">Ücreti (biliniyorsa)<NumInput kind="money" name="cost" /></label>
+                <label className="f">Müşteriye yansıtılacak<NumInput kind="money" name="charge" /></label>
                 <label className="f wide">Açıklama<input name="note" placeholder="Örn. pompa motoru sargı" /></label>
                 <div className="wide"><Submit className="primary">Dış servise gönder</Submit></div>
               </form>

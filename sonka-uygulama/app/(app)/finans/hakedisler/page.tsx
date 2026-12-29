@@ -8,6 +8,7 @@ import { hrTabs } from "@/lib/hr";
 import { PageHead, Card, SubTabs, Stat, Table, Empty, Badge } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { deleteEarning, fixEarning, payEarnings, undoEarningPayment } from "@/app/actions/finance";
+import { NumInput } from "@/components/num-input";
 
 type SP = { month?: string; status?: string; personel?: string };
 
@@ -108,7 +109,7 @@ export default async function Hakedisler({ searchParams }: { searchParams: Promi
                           <details><summary className="small">Düzelt</summary>
                             <form action={fixEarning} className="form-grid" style={{ minWidth: 320, marginTop: 6 }}>
                               <input type="hidden" name="id" value={e.id} />
-                              <label className="f">Tutar<input name="amount" type="number" step="0.01" min="0.01" defaultValue={n(e.amount)} required /></label>
+                              <label className="f">Tutar<NumInput kind="money" name="amount" min="0.01" defaultValue={n(e.amount)} required /></label>
                               <label className="f">Personel<select name="userId" defaultValue={uid}>{people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
                               <label className="f wide">Düzeltme sebebi<input name="reason" required /></label>
                               <div className="wide"><Submit className="sm primary">Kaydet</Submit></div>

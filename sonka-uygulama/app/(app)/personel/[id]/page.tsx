@@ -14,6 +14,7 @@ import { EmployeeForm } from "../form";
 import { employeeFormRefs } from "../refs";
 import { EDUCATION_LEVELS, EMPLOYMENT_TYPES } from "@/lib/hrLabels";
 import { UserPermsCard } from "@/app/(app)/ayarlar/kullanicilar/perms-card";
+import { NumInput } from "@/components/num-input";
 
 /** Kıdem: işe girişten bugüne (ya da çıkışa) yıl ve ay */
 function tenure(from: Date, to: Date | null): string {
@@ -118,9 +119,9 @@ export default async function PersonelKart({ params }: { params: Promise<{ id: s
           <details style={{ marginTop: 10 }}><summary>Maaş gir / değiştir</summary>
             <form action={addSalary} className="form-grid" style={{ marginTop: 10 }}>
               <input type="hidden" name="employeeId" value={e.id} />
-              <label className="f">Aylık ücret (₺)<input name="amount" type="number" step="0.01" min="0.01" required /></label>
+              <label className="f">Aylık ücret (₺)<NumInput kind="money" name="amount" min="0.01" required /></label>
               <label className="f">Tür<select name="salaryType" defaultValue="NET"><option value="NET">Net</option><option value="BRUT">Brüt</option></select></label>
-              <label className="f">SGK işveren payı ve diğer işveren maliyeti (aylık ₺)<input name="employerCost" type="number" step="0.01" min="0" /></label>
+              <label className="f">SGK işveren payı ve diğer işveren maliyeti (aylık ₺)<NumInput kind="money" name="employerCost" min="0" /></label>
               <label className="f">Geçerlilik başlangıcı<input name="validFrom" type="date" required defaultValue={today} /></label>
               <label className="f wide">Not<input name="note" /></label>
               <div className="wide"><Submit className="primary">Kaydet</Submit></div>
@@ -153,7 +154,7 @@ export default async function PersonelKart({ params }: { params: Promise<{ id: s
               <form action={addMovement} className="form-grid" style={{ marginTop: 10 }}>
                 <input type="hidden" name="employeeId" value={e.id} />
                 <label className="f">Tür<select name="type" defaultValue="PRIM">{ACCRUAL_TYPES.filter((t) => t !== "FAZLA_MESAI").map((t) => <option key={t} value={t}>{MOVE_TYPES[t].label}</option>)}</select></label>
-                <label className="f">Tutar (₺)<input name="amount" type="number" step="0.01" min="0.01" required /></label>
+                <label className="f">Tutar (₺)<NumInput kind="money" name="amount" min="0.01" required /></label>
                 <label className="f">Tarih<input name="date" type="date" defaultValue={today} /></label>
                 <label className="f">Dönem (ay)<input name="period" type="month" defaultValue={month} /></label>
                 <label className="f wide">Açıklama<input name="note" maxLength={200} /></label>
@@ -164,8 +165,8 @@ export default async function PersonelKart({ params }: { params: Promise<{ id: s
             <details><summary>Fazla mesai</summary>
               <form action={addMovement} className="form-grid" style={{ marginTop: 10 }}>
                 <input type="hidden" name="employeeId" value={e.id} /><input type="hidden" name="type" value="FAZLA_MESAI" />
-                <label className="f">Saat<input name="hours" type="number" step="0.5" min="0.5" required /></label>
-                <label className="f">Saat ücreti (₺)<input name="hourlyRate" type="number" step="0.01" min="0.01" required /></label>
+                <label className="f">Saat<NumInput kind="qty" name="hours" min="0.5" required /></label>
+                <label className="f">Saat ücreti (₺)<NumInput kind="money" name="hourlyRate" min="0.01" required /></label>
                 <label className="f">Tarih<input name="date" type="date" defaultValue={today} /></label>
                 <label className="f">Dönem (ay)<input name="period" type="month" defaultValue={month} /></label>
                 <div className="wide"><Submit className="primary">Ekle</Submit></div>
@@ -175,7 +176,7 @@ export default async function PersonelKart({ params }: { params: Promise<{ id: s
               <form action={addMovement} className="form-grid" style={{ marginTop: 10 }}>
                 <input type="hidden" name="employeeId" value={e.id} />
                 <label className="f">İşlem<select name="type" defaultValue="ODEME"><option value="ODEME">Ödeme (maaş, prim, masraf)</option><option value="AVANS">Avans ver</option><option value="AVANS_MAHSUP">Avansı ödenecekten düş</option></select></label>
-                <label className="f">Tutar (₺)<input name="amount" type="number" step="0.01" min="0.01" required defaultValue={bal.owed > 0 ? bal.owed : undefined} /></label>
+                <label className="f">Tutar (₺)<NumInput kind="money" name="amount" min="0.01" required defaultValue={bal.owed > 0 ? bal.owed : undefined} /></label>
                 <label className="f">Nereden ödendi?{srcSelect}</label>
                 <label className="f">Tarih<input name="date" type="date" defaultValue={today} /></label>
                 <label className="f">Dönem (ay)<input name="period" type="month" defaultValue={month} /></label>
@@ -212,7 +213,7 @@ export default async function PersonelKart({ params }: { params: Promise<{ id: s
               <label className="f">Tür<select name="type" defaultValue="YILLIK">{Object.entries(LEAVE_TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
               <label className="f">Başlangıç<input name="startDate" type="date" required /></label>
               <label className="f">Bitiş<input name="endDate" type="date" required /></label>
-              <label className="f">Gün (boşsa hafta içi günler sayılır)<input name="days" type="number" step="0.5" min="0.5" /></label>
+              <label className="f">Gün (boşsa hafta içi günler sayılır)<NumInput kind="qty" name="days" min="0.5" /></label>
               <label className="f wide">Not<input name="note" maxLength={200} /></label>
               <div className="wide"><Submit className="primary">Kaydet</Submit></div>
             </form>

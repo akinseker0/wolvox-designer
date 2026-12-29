@@ -6,6 +6,7 @@ import { Submit } from "@/components/client";
 import { CustomerPick } from "@/components/customer-pick";
 import { showPhone, isoDate } from "@/lib/format";
 import { createProject } from "@/app/actions/projects";
+import { NumInput } from "@/components/num-input";
 
 export default async function YeniProje({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   await requirePerm("projects.manage");
@@ -29,7 +30,7 @@ export default async function YeniProje({ searchParams }: { searchParams: Promis
             <input type="hidden" name="customerId" value={c.id} />
             <label className="f wide">Proje adı<input name="name" placeholder="Ör. Antalya otel tesisat işi" required /></label>
             <label className="f">Başlangıç tarihi<input type="date" name="startDate" defaultValue={isoDate(new Date())} required /></label>
-            <label className="f">Sözleşme bedeli (₺, KDV dahil, isteğe bağlı)<input type="number" name="contractAmount" step="0.01" min="0" /></label>
+            <label className="f">Sözleşme bedeli (₺, KDV dahil, isteğe bağlı)<NumInput kind="money" name="contractAmount" min="0" /></label>
             <details className="wide">
               <summary className="small">Diğer bilgiler (proje kodu, sorumlu, bitiş tarihi, detaylar)</summary>
               <div className="form-grid" style={{ marginTop: 8 }}>

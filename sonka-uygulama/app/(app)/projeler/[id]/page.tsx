@@ -27,6 +27,7 @@ import {
   addProjectItem, setProjectItemPaid, deleteProjectItem, addProjectCollection, deleteProjectCollection, updateProject, deleteProject,
   createProgressBill, setProgressBillStatus, deleteProgressBill, returnFromProject, consumeProjectStock, setTargetMargin, returnProjectItem,
 } from "@/app/actions/projects";
+import { NumInput } from "@/components/num-input";
 
 // [Müşteri isteği, 2026-12-22] Kart düğmeleri aynı renk, adlar ne yaptığını söyler: Alış faturası ekle, Satın alma siparişi oluştur, Satış faturası kes.
 // [MÜŞTERİ proje sayfası sade, 2026-12-17] Sayfa 4 bölüm: üstte özet; Malzeme ve masraf; Satış (üretim ve Fatura kes dahil); Tahsilat.
@@ -150,7 +151,7 @@ export default async function Proje({ params, searchParams }: { params: Promise<
           <details><summary className="small">İade</summary>
             <form action={returnProjectItem} className="inline">
               <input type="hidden" name="id" value={i.id} />
-              <input type="number" name="quantity" step="0.001" min="0.001" max={n(i.quantity)} defaultValue={n(i.quantity)} style={{ width: 80 }} required aria-label="İade miktarı" />
+              <NumInput kind="qty" name="quantity" min="0.001" max={n(i.quantity)} defaultValue={n(i.quantity)} style={{ width: 80 }} required aria-label="İade miktarı" />
               <select name="toWarehouseId" required defaultValue={i.warehouseId && otherWhs.some((w) => w.id === i.warehouseId) ? i.warehouseId : otherWhs[0]?.id} aria-label="İadenin gireceği depo">{otherWhs.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
               <Submit className="sm">İade et</Submit>
             </form>
@@ -197,15 +198,15 @@ export default async function Proje({ params, searchParams }: { params: Promise<
                 <>
                   <label className="f">Ürün<span className="finder-row"><select name="productId" required defaultValue={matPre ?? ""} style={{ flex: 1 }}><option value="" disabled>Seçin</option>{products.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select><UrunBulSelect name="productId" /></span></label>
                   <label className="f">Hangi depodan düşsün?<select name="warehouseId" required defaultValue={projWh && matPre && inProj.has(matPre) ? projWh.id : otherWhs[0]?.id}>{otherWhs.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}{projWh && inProj.size ? <option value={projWh.id}>Projede bekleyen malzeme</option> : null}</select></label>
-                  <label className="f">Adet<input type="number" name="quantity" step="0.001" min="0.001" defaultValue={1} required /></label>
+                  <label className="f">Adet<NumInput kind="qty" name="quantity" min="0.001" defaultValue={1} required /></label>
                   <p className="small muted">Malzeme seçilen depodan düşer ve o tarihe kadarki ortalama alış maliyetiyle (KDV hariç) projenin maliyeti olur. Artan malzeme satırdaki İade ile depoya döner.</p>
                 </>
               ) : (
                 <>
                   <label className="f">Gider türü<select name="expenseType" defaultValue="DIGER">{Object.entries(EXPENSE_TYPE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
                   <label className="f">Açıklama<input name="title" required placeholder="İşçilik, konaklama, yol, nakliye…" /></label>
-                  <label className="f">Miktar<input type="number" name="quantity" step="0.001" min="0.001" defaultValue={1} /></label>
-                  <label className="f">Tutar (₺)<input type="number" name="unitPrice" step="0.01" min="0.01" required /></label>
+                  <label className="f">Miktar<NumInput kind="qty" name="quantity" min="0.001" defaultValue={1} /></label>
+                  <label className="f">Tutar (₺)<NumInput kind="price" name="unitPrice" min="0.01" required /></label>
                 </>
               )}
               <label className="f">Tarih<input type="date" name="date" defaultValue={today} /></label>
@@ -236,7 +237,7 @@ export default async function Proje({ params, searchParams }: { params: Promise<
                       <form action={returnFromProject} className="inline">
                         <input type="hidden" name="projectId" value={p.id} /><input type="hidden" name="productId" value={r.productId} />
                         <select name="toWarehouseId" required>{otherWhs.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
-                        <input type="number" name="quantity" step="0.001" min="0.001" max={r.qty} defaultValue={r.qty} style={{ width: 90 }} required />
+                        <NumInput kind="qty" name="quantity" min="0.001" max={r.qty} defaultValue={r.qty} style={{ width: 90 }} required />
                         {r.trackMode ? <span className="finder-row"><input name="serials" placeholder={r.trackMode === "SERI" ? "Seri no (virgülle)" : "Lot no"} /><SeriBulField productId={r.productId ?? undefined} warehouseId={projWh?.id} /></span> : null}
                         <Submit className="sm">İade et</Submit>
                       </form>
@@ -266,7 +267,7 @@ export default async function Proje({ params, searchParams }: { params: Promise<
           <div style={{ marginTop: 12 }} id="satis-ekle">
             <form action={setTargetMargin} className="inline" style={{ marginBottom: 8 }}>
               <input type="hidden" name="projectId" value={p.id} />
-              <label className="f">Hedef kâr oranı (maliyetin üstüne %)<input type="number" name="targetMargin" step="0.01" min="0" max="1000" defaultValue={margin ?? ""} /></label>
+              <label className="f">Hedef kâr oranı (maliyetin üstüne %)<NumInput kind="pct" name="targetMargin" min="0" max="1000" defaultValue={margin ?? ""} /></label>
               <Submit className="sm">Kaydet</Submit>
             </form>
             <form key={`sale-${preProduct ?? ""}-${prePrice ?? ""}`} action={addProjectItem} className="form-grid">
@@ -325,7 +326,7 @@ export default async function Proje({ params, searchParams }: { params: Promise<
             <input type="hidden" name="projectId" value={p.id} />
             <label className="f">Tür<select name="type" defaultValue="DIGER">{Object.entries(COLLECTION_TYPE).filter(([k]) => k !== "HAKEDIS" || approved.length).map(([k, v]) => <option key={k} value={k}>{k === "DIGER" ? "Ödeme" : v}</option>)}</select></label>
             {approved.length ? <label className="f">Hakediş (hakediş tahsilatında)<select name="progressBillId" defaultValue=""><option value="">Seçilmedi</option>{approved.map((b) => <option key={b.id} value={b.id}>{b.billNo} · net {tl(billNet(b))}</option>)}</select></label> : null}
-            <label className="f">Tutar (₺)<input type="number" name="amount" step="0.01" min="0.01" required /></label>
+            <label className="f">Tutar (₺)<NumInput kind="money" name="amount" min="0.01" required /></label>
             <label className="f">Tarih<input type="date" name="date" defaultValue={today} /></label>
             <label className="f">Nereye girdi?<Sources /></label>
             <label className="f">Not<input name="note" /></label>
@@ -370,11 +371,11 @@ export default async function Proje({ params, searchParams }: { params: Promise<
             <label className="f">Hakediş tarihi<input type="date" name="date" defaultValue={today} /></label>
             <label className="f">Dönem başı<input type="date" name="periodStart" /></label>
             <label className="f">Dönem sonu<input type="date" name="periodEnd" /></label>
-            <label className="f">Yapılan iş (₺, KDV dahil)<input type="number" name="workAmount" step="0.01" min="0" placeholder={n(p.contractAmount) > 0 ? "Boşsa yüzdeden" : ""} /></label>
-            <label className="f">Sözleşmenin yüzdesi<input type="number" name="percent" step="0.01" min="0" max="100" placeholder={n(p.contractAmount) > 0 ? `Sözleşme ${tl(p.contractAmount)}` : "Sözleşme bedeli girilmemiş"} /></label>
-            <label className="f">Avans mahsubu (₺)<input type="number" name="advanceDeduction" step="0.01" min="0" placeholder={advance ? `Avans bakiyesi ${tl(advance)}` : "0"} /></label>
-            <label className="f">Teminat kesintisi (₺)<input type="number" name="retention" step="0.01" min="0" /></label>
-            <label className="f">Diğer kesinti (₺)<input type="number" name="otherDeduction" step="0.01" min="0" /></label>
+            <label className="f">Yapılan iş (₺, KDV dahil)<NumInput kind="money" name="workAmount" min="0" placeholder={n(p.contractAmount) > 0 ? "Boşsa yüzdeden" : ""} /></label>
+            <label className="f">Sözleşmenin yüzdesi<NumInput kind="pct" name="percent" min="0" max="100" placeholder={n(p.contractAmount) > 0 ? `Sözleşme ${tl(p.contractAmount)}` : "Sözleşme bedeli girilmemiş"} /></label>
+            <label className="f">Avans mahsubu (₺)<NumInput kind="money" name="advanceDeduction" min="0" placeholder={advance ? `Avans bakiyesi ${tl(advance)}` : "0"} /></label>
+            <label className="f">Teminat kesintisi (₺)<NumInput kind="money" name="retention" min="0" /></label>
+            <label className="f">Diğer kesinti (₺)<NumInput kind="money" name="otherDeduction" min="0" /></label>
             <label className="f wide">Not<input name="note" placeholder="1. hakediş" /></label>
             <div className="wide"><Submit>Hakediş yaz</Submit></div>
           </form>
@@ -388,7 +389,7 @@ export default async function Proje({ params, searchParams }: { params: Promise<
           <label className="f wide">Proje adı<input name="name" defaultValue={p.name} required disabled={!manage} /></label>
           <label className="f">Proje kodu<input name="code" defaultValue={p.code ?? ""} maxLength={30} disabled={!manage} /></label>
           <label className="f">Sorumlu<select name="managerId" defaultValue={p.managerId ?? ""} disabled={!manage}><option value="">Seçilmedi</option>{users.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</select></label>
-          <label className="f">Sözleşme bedeli (₺, KDV dahil)<input type="number" name="contractAmount" step="0.01" min="0" defaultValue={n(p.contractAmount) || ""} disabled={!manage} /></label>
+          <label className="f">Sözleşme bedeli (₺, KDV dahil)<NumInput kind="money" name="contractAmount" min="0" defaultValue={n(p.contractAmount) || ""} disabled={!manage} /></label>
           <label className="f">Başlangıç tarihi<input type="date" name="startDate" defaultValue={isoDate(p.startDate)} required disabled={!manage} /></label>
           <label className="f">Bitiş tarihi<input type="date" name="endDate" defaultValue={p.endDate ? isoDate(p.endDate) : ""} disabled={!manage} /></label>
           <label className="f">Durum<select name="status" defaultValue={p.status} disabled={!manage}>{Object.entries(PROJECT_STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>

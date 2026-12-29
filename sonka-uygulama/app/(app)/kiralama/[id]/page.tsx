@@ -12,6 +12,7 @@ import { technicians } from "@/lib/wo";
 import { contractView, parseItems, fmtDate, RENTAL_STATUS, INST_STATUS, INST_BADGE } from "@/lib/rental";
 import { collectRental, deleteRentalPayment, extendRental, closeRental, deleteRental, updateRental, openRentalMaintenance } from "@/app/actions/rentals";
 import { RentalItems } from "../items";
+import { NumInput } from "@/components/num-input";
 
 export default async function KiralamaDetay({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
   const me = await requirePerm("rentals.manage", "rentals.close");
@@ -108,9 +109,9 @@ export default async function KiralamaDetay({ params, searchParams }: { params: 
                   <label className="f">Başlangıç<input type="date" name="startDate" required defaultValue={isoDate(c.startDate)} /></label>
                   <label className="f">Süre (ay)<input type="number" name="months" min="1" max="240" required defaultValue={c.months} /></label>
                   <label className="f">Ödeme günü<input type="number" name="paymentDay" min="1" max="31" required defaultValue={c.paymentDay} /></label>
-                  <label className="f">Aylık tutar (₺)<input type="number" name="monthlyAmount" step="0.01" min="0.01" required defaultValue={n(c.monthlyAmount)} /></label>
+                  <label className="f">Aylık tutar (₺)<NumInput kind="money" name="monthlyAmount" min="0.01" required defaultValue={n(c.monthlyAmount)} /></label>
                 </> : null}
-                <label className="f">Depozito (₺)<input type="number" name="deposit" step="0.01" min="0" defaultValue={c.deposit ? n(c.deposit) : ""} /></label>
+                <label className="f">Depozito (₺)<NumInput kind="money" name="deposit" min="0" defaultValue={c.deposit ? n(c.deposit) : ""} /></label>
                 <label className="f">Bakım aralığı (ay)<input type="number" name="maintenanceMonths" min="0" max="60" defaultValue={c.maintenanceMonths ?? ""} /></label>
                 <label className="f wide">Not<textarea name="notes" rows={2} defaultValue={c.notes ?? ""} /></label>
                 <p className="small muted wide">Başlangıç, süre, ödeme günü ya da aylık tutar değişirse hiç ödenmemiş taksitler yeni koşullarla yeniden yazılır; tahsilatı olan taksitler olduğu gibi kalır. Tahsilatı olan sözleşmenin başlangıcı değişmez.</p>
@@ -126,7 +127,7 @@ export default async function KiralamaDetay({ params, searchParams }: { params: 
                 <input type="hidden" name="id" value={c.id} />
                 {pick ? <input type="hidden" name="installmentId" value={pick.id} /> : null}
                 <p className="small wide">{pick ? <>Önce <b>{fmtDate(pick.dueDate)}</b> vadeli taksite, artanı en eski ödenmemiş taksitlere yazılır.</> : "Tutar en eski ödenmemiş taksitten başlayarak dağıtılır."}</p>
-                <label className="f">Tutar<input type="number" name="amount" step="0.01" min="0.01" max={Math.round(v.rest * 100) / 100} defaultValue={pick ? n(pick.amount) - n(pick.paid) : v.next ? n(v.next.amount) - n(v.next.paid) : ""} required /></label>
+                <label className="f">Tutar<NumInput kind="money" name="amount" min="0.01" max={Math.round(v.rest * 100) / 100} defaultValue={pick ? n(pick.amount) - n(pick.paid) : v.next ? n(v.next.amount) - n(v.next.paid) : ""} required /></label>
                 <label className="f">Tarih<input type="date" name="paidAt" defaultValue={isoDate(new Date())} /></label>
                 <label className="f">Ödeme<select name="method" defaultValue="CASH"><option value="CASH">Nakit (merkez kasa)</option>{banks.length ? <option value="CARD">Kredi kartı</option> : null}{banks.length ? <option value="TRANSFER">Havale / EFT</option> : null}</select></label>
                 <BankPick banks={banks} canAdd={can(me, "settings.bankPos")} />

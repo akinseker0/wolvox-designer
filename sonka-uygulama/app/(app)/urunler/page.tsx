@@ -12,6 +12,7 @@ import { deleteMovement, saveLocation } from "@/app/actions/stock";
 import { PRODUCT_KIND, reservedMap, serialBalances } from "@/lib/stockExtra";
 import { ProductForm } from "./product-form";
 import { FEATURES } from "@/lib/features";
+import { NumInput } from "@/components/num-input";
 
 type SP = { q?: string; grup?: string; tur?: string; id?: string; bas?: string; bit?: string; sayfa?: string };
 const PAGE = 500;
@@ -145,8 +146,8 @@ export default async function Urunler({ searchParams }: { searchParams: Promise<
                           <td>{can(u, "stock.manage") && w.owner === "FIRMA" && refs!.warehouses.some((x) => x.id === w.whId && x.type !== "PARTNER") ? (
                             <form action={saveLocation} className="inline">
                               <input type="hidden" name="productId" value={sel.id} /><input type="hidden" name="warehouseId" value={w.whId} />
-                              <input name="minQty" placeholder="Min" aria-label={`${w.name} min`} inputMode="decimal" defaultValue={loc?.minQty != null ? String(n(loc.minQty)) : ""} style={{ width: 64 }} />
-                              <input name="maxQty" placeholder="Max" aria-label={`${w.name} max`} inputMode="decimal" defaultValue={loc?.maxQty != null ? String(n(loc.maxQty)) : ""} style={{ width: 64 }} />
+                              <NumInput kind="qty" name="minQty" placeholder="Min" aria-label={`${w.name} min`} defaultValue={loc?.minQty != null ? String(n(loc.minQty)) : ""} style={{ width: 64 }} />
+                              <NumInput kind="qty" name="maxQty" placeholder="Max" aria-label={`${w.name} max`} defaultValue={loc?.maxQty != null ? String(n(loc.maxQty)) : ""} style={{ width: 64 }} />
                               <Submit className="sm">Kaydet</Submit>
                             </form>
                           ) : <span className="small muted">{loc?.minQty != null || loc?.maxQty != null ? `${loc?.minQty != null ? qty(loc.minQty) : "—"} / ${loc?.maxQty != null ? qty(loc.maxQty) : "—"}` : "—"}</span>}</td>

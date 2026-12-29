@@ -9,6 +9,7 @@ import { PageHead, Card, Table, Empty, SubTabs, stockTabs } from "@/components/u
 import { Submit } from "@/components/client";
 import { CustomerPick } from "@/components/customer-pick";
 import { closeReservation, reserveStock } from "@/app/actions/stock";
+import { NumInput } from "@/components/num-input";
 
 type SP = { urun?: string; durum?: string; customerId?: string; mq?: string; proje?: string };
 
@@ -46,7 +47,7 @@ export default async function Rezervasyon({ searchParams }: { searchParams: Prom
           <form action={reserveStock} className="inline">
             <label className="f">Ürün<select name="productId" required defaultValue={sp.urun ?? ""}><option value="" disabled>Seçin</option>{products.map((p) => <option key={p.id} value={p.id}>{p.code ? `${p.code} · ` : ""}{p.name}</option>)}</select></label>
             <label className="f">Depo<select name="warehouseId" defaultValue=""><option value="">Tüm depolar</option><WarehouseOptions refs={refs} /></select></label>
-            <label className="f">Miktar<input name="quantity" inputMode="decimal" required style={{ width: 90 }} /></label>
+            <label className="f">Miktar<NumInput kind="qty" name="quantity" required style={{ width: 90 }} /></label>
             {cust ? (
               <><input type="hidden" name="refType" value="Customer" /><input type="hidden" name="refId" value={cust.id} /><span className="f">Cari<b>{cust.name}</b> <Link className="small" href={`/stok/rezervasyon${sp.urun ? `?urun=${sp.urun}` : ""}`}>değiştir</Link></span></>
             ) : null}

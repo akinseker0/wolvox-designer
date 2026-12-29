@@ -7,6 +7,7 @@ import { PageHead, Card, Empty, SubTabs, STOCK_TABS } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { cancelLoan, closeLoan, resolveNegative } from "@/app/actions/stock";
 import { FEATURES } from "@/lib/features";
+import { NumInput } from "@/components/num-input";
 
 export default async function Eksi() {
   await requirePerm("stock.manage");
@@ -33,7 +34,7 @@ export default async function Eksi() {
               <div className="small muted">{l.warehouse.name}{FEATURES.partner ? <> · {refs.ownerName(l.owner, l.ownerPartnerId)}ndan</> : null} {qty(miss)} adet kayıtsız kullanılmış</div>
               <form action={resolveNegative} className="inline" style={{ marginTop: 6 }}>
                 <input type="hidden" name="id" value={l.id} /><input type="hidden" name="how" value="IN" />
-                <label className="f">Miktar<input name="quantity" inputMode="decimal" defaultValue={String(miss)} style={{ width: 80 }} /></label>
+                <label className="f">Miktar<NumInput kind="qty" name="quantity" defaultValue={String(miss)} style={{ width: 80 }} /></label>
                 <input name="note" placeholder="Not (isteğe bağlı)" />
                 <Submit className="primary sm">Stok girişi yap</Submit>
               </form>

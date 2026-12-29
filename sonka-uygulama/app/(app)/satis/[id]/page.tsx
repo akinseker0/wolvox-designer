@@ -15,6 +15,7 @@ import { issuedInvoiceFor } from "@/lib/invoice";
 import { saleInclude, salePaidSum, saleRest, lineName } from "@/lib/saleView";
 import { ClearCart } from "../pos";
 import { RefundForm, refundLeft } from "@/components/refund-form";
+import { NumInput } from "@/components/num-input";
 
 export default async function Satis({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
   const me = await requirePerm("sales.pos");
@@ -88,7 +89,7 @@ export default async function Satis({ params, searchParams }: { params: Promise<
               <form id="tahsil" action={collectSale} className="form-grid" style={{ marginTop: 10 }}>
                 <input type="hidden" name="id" value={s.id} />
                 <p className="small wide"><b>Kalan bakiyeyi tahsil et</b></p>
-                <label className="f">Tutar<input type="number" name="amount" step="0.01" min="0.01" max={rest} defaultValue={rest} required /></label>
+                <label className="f">Tutar<NumInput kind="money" name="amount" min="0.01" max={rest} defaultValue={rest} required /></label>
                 <label className="f">Ödeme<select name="method" defaultValue="CASH"><option value="CASH">Nakit (merkez kasa)</option>{banks.length ? <option value="CARD">Kredi kartı</option> : null}{banks.length ? <option value="TRANSFER">Havale / EFT</option> : null}</select></label>
                 <BankPick banks={banks} canAdd={can(me, "settings.bankPos")} />
                 {banks.length ? <InstallmentSelect /> : null}

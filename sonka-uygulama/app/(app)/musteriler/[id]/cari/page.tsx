@@ -21,6 +21,7 @@ import { FEATURES } from "@/lib/features";
 import {
   addCariMovement, deleteCariMovement, resyncCustomerCari, addKurFarki, markStatementShared,
 } from "@/app/actions/cari";
+import { NumInput } from "@/components/num-input";
 
 const DOC_HREF: Record<string, string> = { WorkOrder: "/is-emirleri/", Sale: "/satis/", RentalContract: "/kiralama/", Project: "/projeler/", Invoice: "/fatura/", Cheque: "/finans/cek-senet/" };
 
@@ -121,9 +122,9 @@ export default async function CariEkstre({ params, searchParams }: { params: Pro
                 </select>
               </F>
               <F label="Para birimi"><select name="currency" defaultValue={preInv ? preInv.currency : c.currency}>{curOpts}</select></F>
-              <F label="Tutar (₺)"><input name="amount" type="number" step="0.01" min="0" defaultValue={preInv && preInv.currency === "TRY" ? invPay.get(preInv.id)!.rest : undefined} /></F>
-              <F label="Döviz tutarı"><input name="fxAmount" type="number" step="0.01" min="0" placeholder="Dövizliyse" defaultValue={preInv && preInv.currency !== "TRY" ? invPay.get(preInv.id)!.rest : undefined} /></F>
-              <F label="Kur"><input name="fxRate" type="number" step="0.0001" min="0" placeholder={rate ? String(rate) : "Boşsa güncel kur"} /></F>
+              <F label="Tutar (₺)"><NumInput kind="money" name="amount" min="0" defaultValue={preInv && preInv.currency === "TRY" ? invPay.get(preInv.id)!.rest : undefined} /></F>
+              <F label="Döviz tutarı"><NumInput kind="money" name="fxAmount" min="0" placeholder="Dövizliyse" defaultValue={preInv && preInv.currency !== "TRY" ? invPay.get(preInv.id)!.rest : undefined} /></F>
+              <F label="Kur"><NumInput kind="rate" name="fxRate" min="0" placeholder={rate ? String(rate) : "Boşsa güncel kur"} /></F>
               <F label="Kasa / banka"><select name="source" required defaultValue={sources[0]?.id ?? ""}>{sources.map((x) => <option key={x.id} value={x.id}>{x.label} ({tl(x.balance)})</option>)}{poses.length ? <optgroup label="Kredi kartı (yalnız tahsilat)">{poses.map((p) => <option key={p.id} value={`kart:${p.id}`}>{p.name} · kart</option>)}</optgroup> : null}</select></F>
               <F label="Taksit (kartla)"><select name="installments" defaultValue="1">{INSTALLMENTS.map((k) => <option key={k} value={k}>{k === 1 ? "Peşin" : `${k} taksit`}</option>)}</select></F>
               {openInvs.length ? <F label="Kapatılan fatura"><select name="invoiceId" defaultValue={preInv?.id ?? ""}><option value="">—</option>{openInvs.map((v) => <option key={v.id} value={v.id}>{v.invoiceNo ?? v.supplierInvoiceNo ?? v.docNo ?? ""} · {d(v.issuedAt ?? v.createdAt)}{v.direction === "GELEN" ? " · alış" : ""} · kalan {money(invPay.get(v.id)!.rest, v.currency)}</option>)}</select></F> : null}
@@ -151,9 +152,9 @@ export default async function CariEkstre({ params, searchParams }: { params: Pro
                 </select>
               </F>
               <F label="Para birimi"><select name="currency" defaultValue={c.currency}>{curOpts}</select></F>
-              <F label="Tutar (₺)"><input name="amount" type="number" step="0.01" min="0" /></F>
-              <F label="Döviz tutarı"><input name="fxAmount" type="number" step="0.01" min="0" placeholder="Dövizliyse" /></F>
-              <F label="Kur"><input name="fxRate" type="number" step="0.0001" min="0" placeholder={rate ? String(rate) : "Boşsa güncel kur"} /></F>
+              <F label="Tutar (₺)"><NumInput kind="money" name="amount" min="0" /></F>
+              <F label="Döviz tutarı"><NumInput kind="money" name="fxAmount" min="0" placeholder="Dövizliyse" /></F>
+              <F label="Kur"><NumInput kind="rate" name="fxRate" min="0" placeholder={rate ? String(rate) : "Boşsa güncel kur"} /></F>
               <F label="Tarih"><input name="date" type="date" defaultValue={today} /></F>
               <F label="Vade"><input name="dueDate" type="date" /></F>
               <F label="Belge no"><input name="docNo" placeholder="Boş bırakılırsa sayaçtan verilir" /></F>
@@ -176,7 +177,7 @@ export default async function CariEkstre({ params, searchParams }: { params: Pro
           {manage ? (
             <form action={addKurFarki} className="inline" style={{ marginTop: 10 }}>
               <input type="hidden" name="customerId" value={c.id} />
-              <label className="f">Kur<input name="rate" type="number" step="0.0001" min="0" placeholder={rate ? String(rate) : ""} /></label>
+              <label className="f">Kur<NumInput kind="rate" name="rate" min="0" placeholder={rate ? String(rate) : ""} /></label>
               <Submit confirm="Kur farkı dekontu yazılsın mı?">Kur farkı dekontu yaz</Submit>
             </form>
           ) : null}

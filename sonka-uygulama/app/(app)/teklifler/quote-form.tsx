@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { UrunBul } from "@/components/finder";
 import { money } from "@/lib/format";
 import { quoteCalc, lineCalc, convertPrice, parsePct, pctAmount, QUOTE_STATUS, DOC_CURRENCIES, type QLine } from "@/lib/quoteCalc";
+import { NumInput } from "@/components/num-input";
 
 /** Kayıtlı ürün / hizmet: fiyat müşterinin fiyat listesinden (lib/pricing.ts) kendi para biriminde gelir. */
 export type PickItem = { id: string; kind: "P" | "S"; name: string; code: string | null; unit: string | null; price: number; currency: string; vatRate: number; incl: boolean; discountPct: number; source: string; description?: string | null };
@@ -134,7 +135,7 @@ export function QuoteForm({ action, items, init, customer, picker, vatRates, rat
             </span>
           </div>
           <label className="f">Para birimi<select name="currency" value={cur} onChange={(e) => changeCur(e.target.value)}>{DOC_CURRENCIES.map((c) => <option key={c} value={c}>{c === "TRY" ? "TL" : c}</option>)}</select></label>
-          {cur !== "TRY" ? <label className="f">Kur (1 {cur} = ? TL)<input name="fxRate" type="number" step="0.0001" min="0" value={rate} onChange={(e) => setRate(e.target.value)} required /></label> : null}
+          {cur !== "TRY" ? <label className="f">Kur (1 {cur} = ? TL)<NumInput kind="rate" name="fxRate" min="0" value={rate} onValue={(v) => setRate(v)} required /></label> : null}
           {!order ? <label className="f"><span><input type="checkbox" name="showImages" defaultChecked={init.showImages} /> PDF&apos;te ürün görselleri</span></label> : null}
         </div>
       </div>
@@ -171,11 +172,11 @@ export function QuoteForm({ action, items, init, customer, picker, vatRates, rat
                   <span className="small muted">{r.label}</span>
                 </div>
                 <div className="ql-nums">
-                  <label className="f">Adet<input type="number" step="any" min="0" value={r.quantity} onChange={(e) => set(r.key, { quantity: Number(e.target.value) })} /></label>
+                  <label className="f">Adet<NumInput kind="qty" min="0" value={r.quantity} onValue={(v) => set(r.key, { quantity: Number(v) })} /></label>
                   <label className="f">Birim<input value={r.unit ?? ""} onChange={(e) => set(r.key, { unit: e.target.value })} /></label>
-                  <label className="f">Birim fiyat ({cur === "TRY" ? "TL" : cur}, {incl ? "KDV dahil" : "KDV hariç"})<input type="number" step="0.01" min="0" value={r.unitPrice} onChange={(e) => set(r.key, { unitPrice: Number(e.target.value) })} /></label>
+                  <label className="f">Birim fiyat ({cur === "TRY" ? "TL" : cur}, {incl ? "KDV dahil" : "KDV hariç"})<NumInput kind="price" min="0" value={r.unitPrice} onValue={(v) => set(r.key, { unitPrice: Number(v) })} /></label>
                   <label className="f">KDV<select value={r.vatRate} onChange={(e) => set(r.key, { vatRate: Number(e.target.value) })}>{[...new Set([...vatRates, r.vatRate])].map((v) => <option key={v} value={v}>%{v}</option>)}</select></label>
-                  <label className="f">İnd. %<input type="number" step="0.01" min="0" max="100" value={r.discountPct} onChange={(e) => set(r.key, { discountPct: Number(e.target.value) })} /></label>
+                  <label className="f">İnd. %<NumInput kind="pct" min="0" max="100" value={r.discountPct} onValue={(v) => set(r.key, { discountPct: Number(v) })} /></label>
                   <div className="f">Tutar<b className="ql-amount">{fmt(c.amount)}</b></div>
                   <div className="ql-ops">
                     <button type="button" className="sm" title="Yukarı" onClick={() => move(i, -1)} disabled={i === 0}>↑</button>
@@ -196,10 +197,10 @@ export function QuoteForm({ action, items, init, customer, picker, vatRates, rat
           {!order ? <label className="f wide">Garanti koşulları<textarea name="warrantyTerms" rows={2} defaultValue={init.warrantyTerms} placeholder="Örn. Cihaz 2 yıl garantili; filtreler sarf malzemesidir" /></label> : null}
           <label className="f wide">{order ? "Not" : "Diğer notlar (PDF altına yazılır)"}<textarea name="notes" rows={3} defaultValue={init.notes} /></label>
           {order ? (
-            <label className="f">Genel indirim ({cur === "TRY" ? "TL" : cur}, toplamdan düşülür)<input type="number" name="generalDiscount" step="0.01" min="0" value={disc} onChange={(e) => setDisc(Number(e.target.value) || 0)} /></label>
+            <label className="f">Genel indirim ({cur === "TRY" ? "TL" : cur}, toplamdan düşülür)<NumInput kind="money" name="generalDiscount" min="0" value={disc} onValue={(v) => setDisc(Number(v) || 0)} /></label>
           ) : (
             <label className="f">Genel iskonto %
-              <input name="generalDiscountPct" inputMode="decimal" value={keepOld ? "" : pctTxt} placeholder={keepOld ? "Eski teklif: tutar olarak girilmiş" : "0"} onChange={(e) => { setTouched(true); setPctTxt(e.target.value); }} aria-invalid={!!pctOk.err} />
+              <NumInput kind="pct" name="generalDiscountPct" value={keepOld ? "" : pctTxt} placeholder={keepOld ? "Eski teklif: tutar olarak girilmiş" : "0"} onValue={(v) => { setTouched(true); setPctTxt(v); }} aria-invalid={!!pctOk.err} />
               {keepOld ? <input type="hidden" name="generalDiscount" value={init.generalDiscount} /> : null}
               {pctOk.err && !keepOld ? <span className="small neg">{pctOk.err}</span> : null}
             </label>

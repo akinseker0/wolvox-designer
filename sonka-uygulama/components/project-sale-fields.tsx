@@ -4,6 +4,7 @@
 import { useState } from "react";
 import { tl } from "@/lib/format";
 import { UrunBul } from "@/components/finder";
+import { NumInput } from "@/components/num-input";
 
 export type SaleProduct = { id: string; name: string; salePrice: number | null; cost: number | null; vat: number; inProject: boolean };
 
@@ -36,9 +37,9 @@ export function ProjectSaleFields({ products, margin, warehouses, projectWh, pre
           {projectWh && products.some((x) => x.inProject) ? <option value={projectWh}>Projede bekleyen malzeme</option> : null}
         </select>
       </label>
-      <label className="f">Adet<input type="number" name="quantity" step="0.001" min="0.001" defaultValue={1} required /></label>
+      <label className="f">Adet<NumInput kind="qty" name="quantity" min="0.001" defaultValue={1} required /></label>
       <label className="f">Birim satış fiyatı (₺, KDV dahil)
-        <input type="number" name="unitPrice" step="0.01" min="0" value={price} onChange={(e) => setPrice(e.target.value)} placeholder={pr?.salePrice ? `Boşsa ürünün satış fiyatı (${tl(pr.salePrice)})` : "Boşsa ürünün satış fiyatı"} />
+        <NumInput kind="price" name="unitPrice" min="0" value={price} onValue={(v) => setPrice(v)} placeholder={pr?.salePrice ? `Boşsa ürünün satış fiyatı (${tl(pr.salePrice)})` : "Boşsa ürünün satış fiyatı"} />
       </label>
       {pr ? (
         <p className="small muted wide" data-oneri="">

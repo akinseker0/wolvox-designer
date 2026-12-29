@@ -321,7 +321,7 @@ details > summary { cursor: pointer; font-weight: 600; }
 .pills button.on { background: var(--panel); color: var(--text); border-color: var(--line); }
 /* [MÜŞTERİ 2026-12-24] kredi ödeme planı ön izlemesi: hücreler düzenlenebilir */
 .loan-plan input { width: 100%; min-width: 92px; padding: 3px 6px; }
-.loan-plan input[type=number] { text-align: right; }
+.loan-plan input[inputmode=decimal] { text-align: right; }
 .loan-plan td { padding-top: 3px; padding-bottom: 3px; }
 .steps { display: flex; gap: 6px; align-items: center; margin: 0 0 16px; flex-wrap: wrap; }
 .steps > span { padding: 4px 10px; border-radius: var(--r-sm); background: var(--panel-2); border: 1px solid var(--line); color: var(--muted); font-size: 12.5px; font-weight: 500; }
@@ -992,7 +992,7 @@ dialog.finder::backdrop { background: rgba(15, 23, 42, .45); }
 .used-items { display: grid; gap: 6px; }
 .used-items .used-row, .used-items .used-add { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .used-items .used-name { flex: 1 1 180px; min-width: 0; }
-.used-items .used-row input[type=number] { width: 90px; }
+.used-items .used-row input[inputmode=decimal] { width: 90px; }
 .used-items .used-add select { flex: 2 1 200px; min-width: 0; }
 
 /* [MÜŞTERİ 2026-12-25] bakım listesinden SMS: alıcı listesi kaydırılır */
@@ -1025,3 +1025,6 @@ dialog.finder::backdrop { background: rgba(15, 23, 42, .45); }
   .main table.doc-lines tr.sub-row td select, .main table.doc-lines tr.sub-row td input { width: auto !important; max-width: 320px; }
   .main table.doc-lines tr.sub-row td textarea { min-width: 220px; }
 }
+
+/* [2026-12-29] tutar / miktar kutusu anlaşılmayan yazımda */
+input[aria-invalid="true"] { border-color: var(--bad) !important; box-shadow: 0 0 0 2px color-mix(in srgb, var(--bad) 25%, transparent); }

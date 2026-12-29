@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { NumInput } from "@/components/num-input";
 
 export type ItemRow = { productId: string; name: string; serialNo: string; qty: number };
 type P = { id: string; name: string };
@@ -54,8 +55,8 @@ export function RentalTerms({ today, day }: { today: string; day: number }) {
       <label className="f">Başlangıç tarihi<input type="date" name="startDate" value={start} onChange={(e) => setStart(e.target.value)} required /></label>
       <label className="f">Kiralama süresi (ay)<input type="number" name="months" min={1} max={120} value={months} onChange={(e) => setMonths(Number(e.target.value) || 0)} required /></label>
       <label className="f">Ödeme günü (ayın kaçı)<input type="number" name="paymentDay" min={1} max={31} value={payDay} onChange={(e) => setPayDay(Number(e.target.value) || 1)} required /></label>
-      <label className="f">Aylık kira bedeli (₺)<input type="number" name="monthlyAmount" step="0.01" min="0.01" value={monthly || ""} onChange={(e) => setMonthly(Number(e.target.value) || 0)} required /></label>
-      <label className="f">Depozito (₺)<input type="number" name="deposit" step="0.01" min="0" value={deposit || ""} onChange={(e) => setDeposit(Number(e.target.value) || 0)} /></label>
+      <label className="f">Aylık kira bedeli (₺)<NumInput kind="money" name="monthlyAmount" min="0.01" value={monthly || ""} onValue={(v) => setMonthly(Number(v) || 0)} required /></label>
+      <label className="f">Depozito (₺)<NumInput kind="money" name="deposit" min="0" value={deposit || ""} onValue={(v) => setDeposit(Number(v) || 0)} /></label>
       <label className="f">Bakım aralığı (ay)<input type="number" name="maintenanceMonths" min={0} max={60} defaultValue={6} /></label>
       <div className="wide quote-totals" style={{ padding: 10, background: "var(--panel)", borderRadius: 6 }}>
         <div className="row-between"><span>Taksit sayısı</span><b>{months > 0 ? months : "—"}</b></div>

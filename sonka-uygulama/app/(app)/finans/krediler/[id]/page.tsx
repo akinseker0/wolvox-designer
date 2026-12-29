@@ -9,6 +9,7 @@ import { PageHead, Card, SubTabs, Table, Badge, F } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { deleteLoan, payLoanInstallment, saveLoanInstallment, undoLoanEarlyClose, undoLoanInstallment } from "@/app/actions/bank";
 import { EarlyCloseForm } from "../form";
+import { NumInput } from "@/components/num-input";
 
 export default async function KrediDetay({ params }: { params: Promise<{ id: string }> }) {
   const u = await requirePerm("finance.allCash");
@@ -63,9 +64,9 @@ export default async function KrediDetay({ params }: { params: Promise<{ id: str
                     <form action={saveLoanInstallment} className="form-grid" style={{ marginTop: 8 }}>
                       <input type="hidden" name="id" value={i.id} /><input type="hidden" name="back" value={path} />
                       <F label="Vade"><input name="dueDate" type="date" defaultValue={isoDate(i.dueDate)} /></F>
-                      <F label="Anapara"><input name="principal" type="number" step="0.01" min="0" defaultValue={n(i.principal)} /></F>
-                      <F label="Faiz"><input name="interest" type="number" step="0.01" min="0" defaultValue={n(i.interest)} /></F>
-                      <F label="Vergi"><input name="tax" type="number" step="0.01" min="0" defaultValue={n(i.tax)} /></F>
+                      <F label="Anapara"><NumInput kind="money" name="principal" min="0" defaultValue={n(i.principal)} /></F>
+                      <F label="Faiz"><NumInput kind="money" name="interest" min="0" defaultValue={n(i.interest)} /></F>
+                      <F label="Vergi"><NumInput kind="money" name="tax" min="0" defaultValue={n(i.tax)} /></F>
                       <div className="wide"><Submit className="sm">Taksiti düzelt</Submit></div>
                     </form>
                   </details>

@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { d, n } from "@/lib/format";
 import { fullName, hrTabs, LEAVE_TYPES, leaveStatus, trYear } from "@/lib/hr";
 import { PageHead, Card, SubTabs, Table, Empty } from "@/components/ui";
+import { NumInput } from "@/components/num-input";
 
 /** [MÜŞTERİ 13b.6-7] İzin takibi: personel bazında hak / kullanılan / kalan ve yılın izin kayıtları */
 export default async function Izinler({ searchParams }: { searchParams: Promise<{ yil?: string }> }) {
@@ -34,7 +35,7 @@ export default async function Izinler({ searchParams }: { searchParams: Promise<
                 <details><summary className="btn sm">Düzenle</summary>
                   <form action={saveLeaveRight} className="inline" style={{ marginTop: 6, flexWrap: "nowrap" }}>
                     <input type="hidden" name="id" value={e.id} />
-                    <label className="small">Yıllık hak (gün) <input name="annualLeaveDays" inputMode="decimal" defaultValue={n(e.annualLeaveDays as never)} style={{ width: 72 }} required /></label>
+                    <label className="small">Yıllık hak (gün) <NumInput kind="qty" name="annualLeaveDays" defaultValue={n(e.annualLeaveDays as never)} style={{ width: 72 }} required /></label>
                     <Submit className="sm primary">Kaydet</Submit>
                   </form>
                 </details>

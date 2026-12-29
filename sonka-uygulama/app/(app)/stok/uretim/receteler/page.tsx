@@ -8,6 +8,7 @@ import { UrunBulSelect } from "@/components/finder";
 import { saveRecipe } from "@/app/actions/production";
 import { UretimNav } from "../nav";
 import { NewRecipeButton } from "./new-button";
+import { NumInput } from "@/components/num-input";
 
 /** [WOLVOX] Reçete listesi (TF_BasitUretimRctF) ve yeni reçete. Her mamulün tek reçetesi olur. */
 export default async function Receteler({ searchParams }: { searchParams: Promise<{ q?: string; tum?: string }> }) {
@@ -60,8 +61,8 @@ export default async function Receteler({ searchParams }: { searchParams: Promis
             </label>
             <label className="f">Üretim kodu<input name="code" required maxLength={30} placeholder="Örn. URT-001" /></label>
             <label className="f">Üretim adı<input name="name" maxLength={100} placeholder="Boşsa mamulün adı" /></label>
-            <label className="f">Reçete miktarı<input name="baseQty" inputMode="decimal" defaultValue="1" /><span className="small muted">Satırlar bu kadar mamul için yazılır</span></label>
-            <label className="f">Diğer maliyetler (₺, KDV hariç)<input name="otherCosts" inputMode="decimal" placeholder="0" /><span className="small muted">Reçete miktarı başına; enerji, ambalaj gibi</span></label>
+            <label className="f">Reçete miktarı<NumInput kind="qty" name="baseQty" defaultValue="1" /><span className="small muted">Satırlar bu kadar mamul için yazılır</span></label>
+            <label className="f">Diğer maliyetler (₺, KDV hariç)<NumInput kind="money" name="otherCosts" placeholder="0" /><span className="small muted">Reçete miktarı başına; enerji, ambalaj gibi</span></label>
             <label className="f">Depo<select name="warehouseId" defaultValue=""><option value="">Üretimde seçilir</option>{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select></label>
             <label className="f wide">Açıklama<input name="note" maxLength={200} /></label>
             <div className="f wide"><Submit>Reçeteyi oluştur</Submit></div>
