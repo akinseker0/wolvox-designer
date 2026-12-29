@@ -70,10 +70,28 @@ export function workDays(from: Date, to: Date) {
 /** İstanbul saatine göre yıl (sunucu UTC'de çalışsa da 1 Ocak izni doğru yıla düşer) */
 export const trYear = (x: Date = new Date()) => new Date(x.getTime() + 3 * 3600_000).getUTCFullYear();
 
-export function leaveStatus(e: { annualLeaveDays: unknown; leaveCarryOver: unknown }, leaves: { type: string; days: unknown; startDate: Date }[], year = trYear()) {
-  const right = n(e.annualLeaveDays as never) + n(e.leaveCarryOver as never);
+/** [2026-12-29 prova] Devreden izin tek bir yıla eklenir (önce her yılın hakkına ekleniyordu, her yıl yeniden kullanılabiliyordu).
+ *  O yıl: personelin ilk yıllık izin kaydının yılı; hiç yıllık izin kaydı yoksa bu yıl (devreden henüz kullanılmadı, bu yıla görünür).
+ *  Yıllık izin hakkı sınırsız, ne yazıldıysa o (kullanıcı kararı 2026-12-28). */
+export function carryYear(leaves: { type: string; startDate: Date }[]) {
+  const ys = leaves.filter((l) => l.type === "YILLIK").map((l) => trYear(l.startDate));
+  return ys.length ? Math.min(...ys) : trYear();
+}
+
+/** firstYillik: sayfa izinlerin yalnız bir kısmını okuyorsa personelin ilk yıllık izninin tarihi (firstLeaveDates); verilmezse leaves'ten bulunur. */
+export function leaveStatus(e: { annualLeaveDays: unknown; leaveCarryOver: unknown }, leaves: { type: string; days: unknown; startDate: Date }[], year = trYear(), firstYillik?: Date | null) {
+  const cy = firstYillik !== undefined ? (firstYillik ? trYear(firstYillik) : trYear()) : carryYear(leaves);
+  const carry = year === cy ? n(e.leaveCarryOver as never) : 0;
+  const right = n(e.annualLeaveDays as never) + carry;
   const used = leaves.filter((l) => l.type === "YILLIK" && trYear(l.startDate) === year).reduce((s, l) => s + n(l.days as never), 0);
-  return { right, used, left: Math.round((right - used) * 10) / 10 };
+  return { right, carry, used, left: Math.round((right - used) * 10) / 10 };
+}
+
+/** Personel başına ilk yıllık izin kaydının tarihi (devredenin eklendiği yıl için). */
+export async function firstLeaveDates(employeeIds: string[]) {
+  if (!employeeIds.length) return new Map<string, Date>();
+  const g = await db.leaveRecord.groupBy({ by: ["employeeId"], where: { employeeId: { in: employeeIds }, type: "YILLIK" }, _min: { startDate: true } });
+  return new Map(g.filter((x) => x._min.startDate).map((x) => [x.employeeId, x._min.startDate!]));
 }
 
 /** [MÜŞTERİ 13c.3] Aylık personel maliyeti: hak türleri (maaş, prim, ek ödeme, mesai, masraf, SGK) + bağlı kullanıcının o ay oluşan hakedişleri */

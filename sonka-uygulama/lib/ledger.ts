@@ -8,6 +8,7 @@ import { UserError } from "./action";
 import { syncCari } from "./cari-core";
 import { FEATURES } from "./features";
 import { negBlocked, noteNegative } from "./negStock";
+import { openItems } from "./cari-aging";
 
 type Tx = Prisma.TransactionClient;
 
@@ -254,4 +255,24 @@ export async function receivables(where: { customerId?: string } = {}) {
     .filter((s) => s.remaining > 0.009);
   const total = woRows.reduce((s, w) => s + w.remaining, 0) + saleRows.reduce((s, x) => s + x.remaining, 0);
   return { woRows, saleRows, total };
+}
+
+/** [2026-12-29 prova] Müşteri borçları sayfası: carinin bakiyesi (Wolvox gibi; Borç (B) = cari bize borçlu, Alacak (A) = carinin
+ *  bizden alacağı). Ana sayfadaki "Toplam borç (B)" kutusuyla aynı kaynaktan (açık cari kalemler, lib/cari-aging.ts openItems):
+ *  carinin bütün hareketleri (servis, satış, fatura, dekont, tahsilat, ödeme) kapatılır, kalan bakiye cari başınadır.
+ *  total = Borç (B) bakiyelerinin toplamı; late = vadesi bugünden önce geçmiş borç kısmı. */
+export async function customerDebts() {
+  const items = await openItems(db);
+  const today = new Date();
+  const by = new Map<string, { balance: number; late: number }>();
+  for (const i of items) {
+    const e = by.get(i.customerId) ?? { balance: 0, late: 0 };
+    e.balance += i.open;
+    if (i.open > 0 && i.due < today) e.late += i.open;
+    by.set(i.customerId, e);
+  }
+  const r2 = (x: number) => Math.round(x * 100) / 100;
+  const balances = new Map([...by].map(([k, v]) => [k, { balance: r2(v.balance), late: r2(v.late) }]));
+  const total = r2([...balances.values()].reduce((s, v) => s + Math.max(0, v.balance), 0));
+  return { balances, total };
 }

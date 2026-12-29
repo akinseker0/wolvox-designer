@@ -70,6 +70,64 @@ export function netFromGross(gross: number, vatRate: number, quantity: number, d
   return p0;
 }
 
+/** [2026-12-29 prova] Belgeden (mağaza satışı, servis, sipariş) faturaya aktarımda KDV hariç birim fiyatları (4 hane) seçer:
+ *  her satırın KDV dahil tutarı belgedekiyle (targets[i]) aynı çıksın, fatura toplamı belgenin toplamıyla (total) aynı olsun.
+ *  Önce her satır kendi tutarına oturtulur (düz bölümün yakınındaki 4 haneli fiyatlar denenir); genel indirim varsa (sipariş)
+ *  indirimin KDV hariç tutarı kuruş kuruş denenir; toplam hâlâ tutmazsa bir satırın fiyatı oynatılarak fark o satıra verilir.
+ *  KDV satır matrahından kuruşa yuvarlandığı için (GİB) tek satırlı belgede bazı KDV dahil tutarlara hiçbir fiyatla ulaşılamaz
+ *  (%20'de 6k+3 kuruşla biten tutarlar, ör. 0,99 / 99,99 TL): o zaman toplam en yakın değerde, 1 kuruş farklı kalır. */
+export function fitToTargets(lines: InvLine[], targets: number[], d: InvDiscount = {}, total?: number): { lines: InvLine[]; discountAmount: number | null; diff: number } {
+  const want = r2(total ?? targets.reduce((a, x) => a + x, 0));
+  const out = lines.map((l) => ({ ...l }));
+  // fiyat adımı: 1/10000; satır matrahını ±2,5 kuruş oynatacak kadar aranır
+  const span = (l: InvLine) => Math.min(3000, Math.max(50, Math.ceil(0.025 / (0.0001 * Math.max(1e-6, (l.quantity || 0) * (1 - (l.discountPct || 0) / 100))))));
+  const near = (p0: number, l: InvLine, ok: (p: number) => boolean) => {
+    if (ok(p0)) return p0;
+    for (let k = 1, K = span(l); k <= K; k++) for (const p of [r4(p0 + k / 10000), r4(p0 - k / 10000)]) if (p >= 0 && ok(p)) return p;
+    return null;
+  };
+  // ulaşılamayan satır tutarında iki komşu (1 kuruş eksik / fazla) fiyat; toplamı tutturmak için ikincisi de denenir
+  const alt = new Map<number, number>();
+  out.forEach((l, i) => {
+    if (!(l.quantity > 0) || targets[i] == null) return;
+    const g = (p: number) => invCalc([{ ...l, unitPrice: p }]).rows[0].gross;
+    const hit = near(l.unitPrice, l, (p) => g(p) === r2(targets[i]));
+    if (hit != null) { l.unitPrice = hit; return; }
+    const lo = near(l.unitPrice, l, (p) => g(p) === r2(targets[i] - 0.01)), hi = near(l.unitPrice, l, (p) => g(p) === r2(targets[i] + 0.01));
+    const [a, b] = lo != null && hi != null && Math.abs(hi - l.unitPrice) < Math.abs(lo - l.unitPrice) ? [hi, lo] : [lo ?? hi, lo != null ? hi : null];
+    if (a != null) l.unitPrice = a;
+    if (b != null) alt.set(i, b);
+  });
+  let disc = Number(d.discountAmount) > 0 ? r2(Number(d.discountAmount)) : null;
+  const tot = (ls: InvLine[], dd: number | null) => invCalc(ls, { discountPct: dd == null ? d.discountPct : null, discountAmount: dd }).total;
+  if (tot(out, disc) !== want && disc != null) {
+    for (let k = 1; k <= 5; k++) {
+      const c = [r2(disc + k / 100), r2(disc - k / 100)].find((x) => x > 0 && tot(out, x) === want);
+      if (c != null) { disc = c; break; }
+    }
+  }
+  const absorb = () => {
+    const order = out.map((l, i) => ({ i, b: (l.quantity || 0) * (l.unitPrice || 0) })).sort((a, b) => b.b - a.b);
+    for (const { i } of order) {
+      const l = out[i];
+      if (!(l.quantity > 0)) continue;
+      const hit = near(l.unitPrice, l, (p) => tot(out.map((x, k) => (k === i ? { ...x, unitPrice: p } : x)), disc) === want);
+      if (hit != null) { l.unitPrice = hit; return true; }
+    }
+    return false;
+  };
+  if (tot(out, disc) !== want && !absorb()) {
+    // ulaşılamayan satırı öbür komşusuna çevirip farkı başka satıra vermeyi dene
+    for (const [i, p] of alt) {
+      const keep = out[i].unitPrice;
+      out[i].unitPrice = p;
+      if (tot(out, disc) === want || absorb()) break;
+      out[i].unitPrice = keep;
+    }
+  }
+  return { lines: out, discountAmount: disc, diff: r2(want - tot(out, disc)) };
+}
+
 /** Tevkifat oranını "7/10" biçiminde yazar. */
 export function fracText(rate: number | null | undefined) {
   const r = Number(rate) || 0;

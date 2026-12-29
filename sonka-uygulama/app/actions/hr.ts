@@ -280,7 +280,8 @@ export async function addLeave(fd: FormData) {
     const days = optStr(fd, "days") ? Math.round(num(fd, "days") * 2) / 2 : workDays(startDate, endDate);
     if (!(days > 0) || days > 366) throw new UserError("Gün sayısını kontrol edin");
     if (type === "YILLIK") {
-      const st = leaveStatus(e, e.leaves, trYear(startDate));
+      // yeni izin devredenin yılını değiştirebilir (ilk yıllık izin kaydı): denetim yeni kayıtla birlikte yapılır
+      const st = leaveStatus(e, [...e.leaves, { type, days: 0, startDate }], trYear(startDate));
       if (days > st.left + 0.001) throw new UserError(`Kalan yıllık izin ${st.left} gün; fazlası için ücretsiz izin girin`);
     }
     await db.leaveRecord.create({ data: { employeeId, type, startDate, endDate, days, note: optStr(fd, "note")?.slice(0, 200) ?? null } });

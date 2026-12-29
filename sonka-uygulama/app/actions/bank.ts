@@ -183,8 +183,10 @@ export async function reverseTransfer(fd: FormData) {
         throw new UserError(`${name ?? "Hedef"} ${inn.cashboxId ? "nakit " : ""}bakiyesi ${money(bal, inn.currency ?? "TRY")}; aktarılan ${money(amt, inn.currency ?? "TRY")} geri alınamaz`);
       }
       const title = m.kind === "DOVIZ" ? "Döviz işlemi geri alındı" : "Aktarım geri alındı";
+      // [2026-12-29 prova] ters hareket aktarımın kendi tarihini taşır (geçmiş tarihli aktarımın geri alması bugüne yazılıyordu,
+      // iki tarafın o günkü bakiyesi ve ekstresi bozuluyordu)
       for (const r of [out, inn]) {
-        await tx.cashMovement.create({ data: { ...reversalData(r, `${title} · ${r.note ?? ""}`, me.id), fxAmount: r.fxAmount, docNo: r.docNo } });
+        await tx.cashMovement.create({ data: { ...reversalData(r, `${title} · ${r.note ?? ""}`, me.id), fxAmount: r.fxAmount, docNo: r.docNo, createdAt: r.createdAt } });
       }
       label = `${title}: ${out.note ?? ""} ${money(-n(out.amount), out.currency ?? "TRY")} → ${money(n(inn.amount), inn.currency ?? "TRY")}`;
       firstId = out.id;

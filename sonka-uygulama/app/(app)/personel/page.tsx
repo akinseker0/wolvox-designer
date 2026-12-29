@@ -3,7 +3,7 @@ import type { Prisma } from "@prisma/client";
 import { requirePerm, can } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { d, showPhone, tl } from "@/lib/format";
-import { balancesByEmployee, fullName, hrTabs, leaveStatus, trYear } from "@/lib/hr";
+import { balancesByEmployee, firstLeaveDates, fullName, hrTabs, leaveStatus, trYear } from "@/lib/hr";
 import { PageHead, Card, SubTabs, Stat, Table, Empty } from "@/components/ui";
 
 /** [MÜŞTERİ 13a] Personel listesi */
@@ -22,6 +22,7 @@ export default async function Personel({ searchParams }: { searchParams: Promise
     db.employee.findMany({ where, include: { user: { select: { name: true } }, leaves: { where: { type: "YILLIK", startDate: { gte: new Date(`${year}-01-01T00:00:00+03:00`) } }, select: { type: true, days: true, startDate: true } }, _count: { select: { assets: { where: { returnedAt: null } } } } }, orderBy: [{ firstName: "asc" }, { lastName: "asc" }], take: 500 }),
   ]);
   const bal = money ? await balancesByEmployee(list.map((e) => e.id)) : new Map();
+  const firsts = await firstLeaveDates(list.map((e) => e.id));
   const totOwed = [...bal.values()].reduce((s, b) => s + Math.max(0, b.owed), 0), totAdv = [...bal.values()].reduce((s, b) => s + b.advance, 0);
 
   return (
@@ -46,7 +47,7 @@ export default async function Personel({ searchParams }: { searchParams: Promise
           <Table head={["Ad soyad", "Görev", "Cep", "İşe giriş", "Kalan izin", "Zimmet", ...(money ? [<span key="o" className="r">Ödenecek</span>, <span key="a" className="r">Avans</span>] : [])]}>
             {list.map((e) => {
               const b = bal.get(e.id) ?? { owed: 0, advance: 0 };
-              const lv = leaveStatus(e, e.leaves, year);
+              const lv = leaveStatus(e, e.leaves, year, firsts.get(e.id) ?? null);
               return (
                 <tr key={e.id}>
                   <td><Link href={`/personel/${e.id}`}><b>{fullName(e)}</b></Link>{e.code ? <span className="small muted"> · {e.code}</span> : null}{e.user ? <div className="small muted">Giriş: {e.user.name}</div> : null}{!e.active ? <div className="small warn">Ayrıldı{e.endDate ? ` · ${d(e.endDate)}` : ""}</div> : null}</td>

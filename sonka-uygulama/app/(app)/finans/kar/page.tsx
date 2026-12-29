@@ -22,7 +22,7 @@ export default async function Kar({ searchParams }: { searchParams: Promise<{ ba
   );
   return (
     <>
-      <PageHead title="Kâr / Zarar" sub={"Yapılan servisler ve mağaza satışları." + (FEATURES.partner ? " Partner servisinde ciro = firma hakedişi, ürün partner malı olduğundan maliyet düşülmez." : "") + " Kâr = ciro − ürün alış maliyeti − dış servis gideri − personel hakedişi − satıcı primi. Garanti kapsamındaki parçanın maliyeti de düşülür. Tarih servisin/satışın yapıldığı gün. Kira, fatura, personel maaşı, banka masrafı gibi işletme giderleri burada yoktur; onlar Gelir / gider raporundadır."}>
+      <PageHead title="Kâr / Zarar" sub={"Yapılan servisler ve mağaza satışları." + (FEATURES.partner ? " Partner servisinde ciro = firma hakedişi, ürün partner malı olduğundan maliyet düşülmez." : "") + " Ciro KDV hariçtir; dönemde kesilen iade faturaları (servis ve mağaza satışından gelen satırlar) cirodan düşer, maliyetleri geri alınır. Kâr = ciro − ürün alış maliyeti − dış servis gideri − personel hakedişi − satıcı primi. Garanti kapsamındaki parçanın maliyeti de düşülür. Tarih servisin/satışın yapıldığı gün, iadede iade faturasının tarihi. Kira, fatura, personel maaşı, banka masrafı gibi işletme giderleri burada yoktur; onlar Gelir / gider raporundadır."}>
         {can(u, "finance.export") ? <a className="btn" href={`/finans/kar/disa-aktar?bas=${r.bas}&bit=${r.bit}`}>Excel&apos;e aktar</a> : null}
       </PageHead>
       <SubTabs items={finTabs(u)} groups={FIN_TAB_GROUPS} active="/finans/kar" />
@@ -36,7 +36,7 @@ export default async function Kar({ searchParams }: { searchParams: Promise<{ ba
       {p.projectWoCount ? <p className="small muted">Projeye bağlı {p.projectWoCount} servis burada değil, projesinin kârında sayılır (<Link href="/projeler">Projeler</Link>).</p> : null}
       {p.missingCost ? <div className="warnbox">Alış fiyatı girilmemiş ürün var ({p.missingCost} satır); bu satırların maliyeti 0 sayıldı.</div> : null}
       <div className="grid g3" style={{ marginBottom: 14 }}>
-        <Stat color="blue" label={`Ciro · ${p.woCount} servis, ${p.saleCount} satış`} value={tl(p.revenue)} />
+        <Stat color="blue" label={`Ciro (KDV hariç) · ${p.woCount} servis, ${p.saleCount} satış${p.returnCount ? `, ${p.returnCount} iade` : ""}`} value={tl(p.revenue)} />
         <Stat color="orange" label="Ürün alış maliyeti + dış servis" value={tl(p.cost)} />
         <Stat color="aqua" label="Brüt kâr" value={tl(p.gross)} />
         <Stat color="purple" label="Personel hakedişi" value={tl(p.earning)} />
@@ -62,13 +62,13 @@ export default async function Kar({ searchParams }: { searchParams: Promise<{ ba
           </Table>
         )}
       </Card>
-      <Card title="Servisler ve satışlar">
-        {p.rows.length === 0 ? <Empty>Bu aralıkta servis veya satış yok.</Empty> : (
+      <Card title="Servisler, satışlar ve iadeler">
+        {p.rows.length === 0 ? <Empty>Bu aralıkta servis, satış veya iade yok.</Empty> : (
           <Table head={["Tarih", "Servis / satış", "Müşteri", "Hizmet", <span key="1" className="r">Ciro</span>, <span key="2" className="r">Maliyet</span>, <span key="3" className="r">Hakediş</span>, <span key="4" className="r">Prim</span>, <span key="5" className="r">Net</span>]}>
             {p.rows.map((x) => (
               <tr key={x.kind + x.id}>
                 <td>{d(x.at)}</td>
-                <td>{x.kind === "WO" ? <Link href={`/is-emirleri/${x.id}`}>{x.no}</Link> : `Satış ${x.no}`}</td>
+                <td>{x.kind === "WO" ? <Link href={`/is-emirleri/${x.id}`}>{x.no}</Link> : x.kind === "IADE" ? <Link href={`/fatura/${x.id}`}>İade {x.docNo}</Link> : `Satış ${x.no}`}</td>
                 <td>{x.customer}</td><td>{x.service}</td>
                 <td className="r">{tl(x.revenue)}</td><td className="r">{tl(x.cost)}</td><td className="r">{tl(x.earning)}</td><td className="r">{tl(x.bonus)}</td>
                 <td className={`r ${x.net < 0 ? "neg" : ""}`}><b>{tl(x.net)}</b></td>
