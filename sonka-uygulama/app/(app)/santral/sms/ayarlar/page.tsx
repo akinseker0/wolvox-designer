@@ -6,6 +6,7 @@ import { PageHead, Card, Badge } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { chooseSmsProvider } from "@/app/actions/pbx";
 import { SmsNav } from "../../nav";
+import { KeepForm } from "@/components/keep-form";
 
 const NOTES: Record<string, string> = {
   OZTEKCELL: "Günde 10 hatalı sorguda IP 24 saat kilitlenir.", NETGSM: "İYS süzgeçli ticari ileti destekler.", VERIMOR: "Sunucu IP'si izinli listede olmalı.",
@@ -23,7 +24,7 @@ export default async function SmsAyarlar() {
       <PageHead title="SMS ayarları" sub="Aynı anda tek sağlayıcı aktif. Tek kişi, toplu, periyodik bakım, otomatik servis bildirimi, ödeme linki ve giriş kodu SMS'lerinin hepsi bu sağlayıcıdan gider." />
       <SmsNav active="/santral/sms/ayarlar" />
       <Card title={`Şu an: ${active ? defs.find((d) => d.key === active.key)?.label : "hiçbiri (SMS gönderilmiyor)"}`}>
-        <form action={chooseSmsProvider} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+        <KeepForm action={chooseSmsProvider} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           {defs.map((i) => (
             <label key={i.key} className="inline">
               <input type="radio" name="provider" value={i.key} defaultChecked={active?.key === i.key} disabled={!filled(i.key)} />
@@ -35,7 +36,7 @@ export default async function SmsAyarlar() {
           ))}
           <label className="inline"><input type="radio" name="provider" value="NONE" defaultChecked={!active} /> Hiçbiri (SMS gönderimini kapat)</label>
           <div><Submit className="primary">Seçimi kaydet</Submit></div>
-        </form>
+        </KeepForm>
         <p className="small muted">Seçim değişince diğerleri kapanır, bilgileri silinmez.</p>
       </Card>
     </>

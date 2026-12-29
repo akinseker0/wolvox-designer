@@ -8,6 +8,7 @@ import { PageHead, Card, Stat, Table, Empty, Badge } from "@/components/ui";
 import { SelectAll, SelectionSummary, Submit } from "@/components/client";
 import { bulkMoveCheques } from "@/app/actions/cheque";
 import { CekSenetNav, statusBadge } from "./nav";
+import { KeepForm } from "@/components/keep-form";
 
 type SP = { tur?: string; durum?: string; q?: string; vade1?: string; vade2?: string; banka?: string; teminat?: string; gun?: string };
 
@@ -120,7 +121,7 @@ export default async function CekSenet({ searchParams }: { searchParams: Promise
       </Card>
       {manage && rows.length ? (
         <Card title="Seçilenlere toplu işlem" right={<SelectionSummary form="toplu" />}>
-          <form id="toplu" action={bulkMoveCheques} className="form-grid">
+          <KeepForm id="toplu" action={bulkMoveCheques} className="form-grid">
             <label className="f">İşlem<select name="kind" required defaultValue=""><option value="" disabled>Seçin</option>{BULK.map((k) => <option key={k} value={k}>{MOVE_KIND[k]}</option>)}</select></label>
             <label className="f">Tarih<input type="date" name="date" defaultValue={isoDate(new Date())} required /></label>
             <label className="f">Kasa / banka<select name="source" defaultValue=""><option value="">Gerekmiyorsa boş</option>{boxes.map((b) => <option key={b.id} value={`box:${b.id}`}>{b.name} (kasa)</option>)}{banks.map((b) => <option key={b.id} value={`bank:${b.id}`}>{b.name}</option>)}</select>
@@ -128,7 +129,7 @@ export default async function CekSenet({ searchParams }: { searchParams: Promise
             <label className="f">Ciro edilecek satıcı<select name="customerId" defaultValue=""><option value="">Ciroda seçin</option>{suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
             <label className="f wide">Açıklama<input name="note" maxLength={200} /></label>
             <div className="f wide"><Submit confirm="Seçilen evraklara bu işlem yapılsın mı? Bir durum bordrosu açılır.">Seçilenlere uygula</Submit></div>
-          </form>
+          </KeepForm>
           <p className="small muted">Her evrakın durumuna uymayan işlem yapılmaz; biri uymazsa hiçbiri değişmez. Kısmi ödeme ve protesto evrakın kartından girilir.</p>
         </Card>
       ) : null}

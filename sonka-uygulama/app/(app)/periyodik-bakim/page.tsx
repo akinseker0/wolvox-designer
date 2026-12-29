@@ -13,6 +13,7 @@ import { SmsRecipients } from "@/components/sms-recipients";
 import { BASIC_VARS, D_MAINT_SMS } from "@/lib/pbx";
 import { CustomerPick } from "@/components/customer-pick";
 import { addReminder, changeReminderDate, sendMaintenanceSms } from "@/app/actions/maintenance";
+import { KeepForm } from "@/components/keep-form";
 
 type SP = MaintFilter & { mq?: string; customerId?: string; ekle?: string; adet?: string };
 type Row = Prisma.MaintenanceReminderGetPayload<{ include: typeof maintInclude }>;
@@ -63,7 +64,7 @@ export default async function PeriyodikBakim({ searchParams }: { searchParams: P
         return (
           <tr key={r.id}>
             <td>{r.status === "OPEN" && canEdit ? (
-              <form action={changeReminderDate}><input type="hidden" name="id" value={r.id} /><AutoSubmitDate name="dueDate" defaultValue={isoDate(r.dueDate)} style={r.dueDate < today ? { color: "var(--bad)" } : undefined} /></form>
+              <KeepForm action={changeReminderDate}><input type="hidden" name="id" value={r.id} /><AutoSubmitDate name="dueDate" defaultValue={isoDate(r.dueDate)} style={r.dueDate < today ? { color: "var(--bad)" } : undefined} /></KeepForm>
             ) : <>{d(r.dueDate)} <span className="small muted">{r.status === "CONVERTED" ? "Servise dönüştü" : r.status === "CANCELLED" ? "Kapatıldı" : ""}</span></>}</td>
             <td><Link href={`/musteriler/${r.customerId}`}>{r.customer.name}</Link></td>
             <td>{showPhone(r.customer.phone)}{r.customer.phone ? <> <a className="small" target="_blank" rel="noreferrer" href={`https://wa.me/90${r.customer.phone}?text=${encodeURIComponent(msg)}`}>WhatsApp</a>{canSms && /^5\d{9}$/.test(r.customer.phone) ? <> <Link className="small" href={`/musteriler/${r.customerId}?sms=${r.id}#sms`}>SMS</Link></> : null}</> : null}</td>
@@ -96,14 +97,14 @@ export default async function PeriyodikBakim({ searchParams }: { searchParams: P
         <p className="small muted">Aynı adreste açık hatırlatma varsa yenisiyle değiştirilir. Yalnız firma müşterileri.</p>
         <CustomerPick path="/periyodik-bakim" q={sp.mq} keep={{ ekle: "1" }} where={{ partnerId: null }} bulOnly />
         {picked ? (
-          <form action={addReminder} className="inline" style={{ marginTop: 8 }}>
+          <KeepForm action={addReminder} className="inline" style={{ marginTop: 8 }}>
             <input type="hidden" name="customerId" value={picked.id} />
             <span>Müşteri: <b>{picked.name}</b></span>
             <label className="f">Bakım tarihi<input type="date" name="dueDate" required defaultValue={isoDate(addMonths(new Date(), 6))} /></label>
             <label className="f">Adres<select name="addressId">{picked.addresses.map((a) => <option key={a.id} value={a.id}>{a.isPrimary ? "Ana adres" : a.label ?? "Adres"} · {a.district}</option>)}</select></label>
             <label className="f">Not<input name="note" /></label>
             <Submit className="primary">Hatırlatma ekle</Submit>
-          </form>
+          </KeepForm>
         ) : null}
       </details>
 

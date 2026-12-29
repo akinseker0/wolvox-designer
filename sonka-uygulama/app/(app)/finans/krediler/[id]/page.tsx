@@ -10,6 +10,7 @@ import { Submit } from "@/components/client";
 import { deleteLoan, payLoanInstallment, saveLoanInstallment, undoLoanEarlyClose, undoLoanInstallment } from "@/app/actions/bank";
 import { EarlyCloseForm } from "../form";
 import { NumInput } from "@/components/num-input";
+import { KeepForm } from "@/components/keep-form";
 
 export default async function KrediDetay({ params }: { params: Promise<{ id: string }> }) {
   const u = await requirePerm("finance.allCash");
@@ -49,26 +50,26 @@ export default async function KrediDetay({ params }: { params: Promise<{ id: str
               <td>{i.earlyClose ? <Badge kind="ok">Erken kapatıldı {d(i.paidAt)}</Badge> : i.cancelledAt ? <Badge kind="">Erken kapatmayla kapandı</Badge> : i.paidAt ? <Badge kind="ok">Ödendi {d(i.paidAt)}</Badge> : i.dueDate.getTime() < now ? <Badge kind="bad">Gecikti</Badge> : <Badge kind="">Bekliyor</Badge>}</td>
               <td><div className="actions">
                 {i.earlyClose ? (
-                  <form action={undoLoanEarlyClose}><input type="hidden" name="id" value={l.id} /><Submit className="sm danger" confirm="Erken kapatma geri alınsın mı? Ödeme ters hareketle kapanır, taksitler yeniden açılır.">Geri al</Submit></form>
+                  <KeepForm action={undoLoanEarlyClose}><input type="hidden" name="id" value={l.id} /><Submit className="sm danger" confirm="Erken kapatma geri alınsın mı? Ödeme ters hareketle kapanır, taksitler yeniden açılır.">Geri al</Submit></KeepForm>
                 ) : i.cancelledAt ? null : i.paidAt && early ? null : i.paidAt ? (
-                  <form action={undoLoanInstallment}><input type="hidden" name="id" value={i.id} /><input type="hidden" name="back" value={path} /><Submit className="sm danger" confirm="Taksit ödemesi geri alınsın mı?">Geri al</Submit></form>
+                  <KeepForm action={undoLoanInstallment}><input type="hidden" name="id" value={i.id} /><input type="hidden" name="back" value={path} /><Submit className="sm danger" confirm="Taksit ödemesi geri alınsın mı?">Geri al</Submit></KeepForm>
                 ) : (
                   <details>
                     <summary className="btn sm">Öde / düzelt</summary>
-                    <form action={payLoanInstallment} className="form-grid" style={{ marginTop: 8 }}>
+                    <KeepForm action={payLoanInstallment} className="form-grid" style={{ marginTop: 8 }}>
                       <input type="hidden" name="id" value={i.id} /><input type="hidden" name="back" value={path} />
                       <F label="Ödeme yeri"><select name="source" defaultValue={`bank:${l.bankAccount.id}`}>{sources.map((s) => <option key={s.id} value={s.id}>{s.label} · {tl(s.balance)}</option>)}</select></F>
                       <F label="Tarih"><input name="date" type="date" defaultValue={isoDate(new Date())} /></F>
                       <div className="wide"><Submit className="primary sm">{tl(i.total)} öde</Submit></div>
-                    </form>
-                    <form action={saveLoanInstallment} className="form-grid" style={{ marginTop: 8 }}>
+                    </KeepForm>
+                    <KeepForm action={saveLoanInstallment} className="form-grid" style={{ marginTop: 8 }}>
                       <input type="hidden" name="id" value={i.id} /><input type="hidden" name="back" value={path} />
                       <F label="Vade"><input name="dueDate" type="date" defaultValue={isoDate(i.dueDate)} /></F>
                       <F label="Anapara"><NumInput kind="money" name="principal" min="0" defaultValue={n(i.principal)} /></F>
                       <F label="Faiz"><NumInput kind="money" name="interest" min="0" defaultValue={n(i.interest)} /></F>
                       <F label="Vergi"><NumInput kind="money" name="tax" min="0" defaultValue={n(i.tax)} /></F>
                       <div className="wide"><Submit className="sm">Taksiti düzelt</Submit></div>
-                    </form>
+                    </KeepForm>
                   </details>
                 )}
               </div></td>
@@ -85,7 +86,7 @@ export default async function KrediDetay({ params }: { params: Promise<{ id: str
         </details>
       ) : null}
       {l.note ? <Card title="Not"><p>{l.note}</p></Card> : null}
-      {!paid.length ? <form action={deleteLoan}><input type="hidden" name="id" value={l.id} /><Submit className="danger" confirm="Kredi silinsin mi? Kullanım girişi ters hareketle kapatılır.">Krediyi sil</Submit></form> : null}
+      {!paid.length ? <KeepForm action={deleteLoan}><input type="hidden" name="id" value={l.id} /><Submit className="danger" confirm="Kredi silinsin mi? Kullanım girişi ters hareketle kapatılır.">Krediyi sil</Submit></KeepForm> : null}
     </>
   );
 }

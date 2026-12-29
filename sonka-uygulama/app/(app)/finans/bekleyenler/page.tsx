@@ -11,6 +11,7 @@ import { PageHead, Card, SubTabs, Table, Empty } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { assignCollector } from "@/app/actions/workorders";
 import { FaturaBekleyenler } from "./fatura";
+import { KeepForm } from "@/components/keep-form";
 
 /**
  * [Müşteri isteği, 2026-12-17] Bekleyenler: faturası kesilmemiş ve parası alınmamış işler tek yerde.
@@ -62,10 +63,10 @@ async function TahsilatBekleyenler({ canAssign, rec }: { canAssign: boolean; rec
                 <td className="r">{tl(w.paid)}</td>
                 <td className="r"><b>{tl(w.remaining)}</b></td>
                 <td>{partner ? <span className="small muted">Partner tahsil eder</span> : canAssign ? (
-                  <form action={assignCollector} className="inline"><input type="hidden" name="ids" value={w.id} />
+                  <KeepForm action={assignCollector} className="inline"><input type="hidden" name="ids" value={w.id} />
                     <select name="collectorId" defaultValue={w.collectorId ?? ""} aria-label="Parayı kim alacak"><option value="">Merkez (ofis)</option>{techs.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
                     <Submit className="sm">Kaydet</Submit>
-                  </form>
+                  </KeepForm>
                 ) : w.collectorId ? techName.get(w.collectorId) ?? "Personel" : "Merkez (ofis)"}</td>
                 <td><Link className="btn sm primary" href={`/is-emirleri/${w.id}#tahsilat`}>Tahsilat al</Link></td>
               </tr>

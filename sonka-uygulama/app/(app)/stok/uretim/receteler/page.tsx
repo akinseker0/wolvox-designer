@@ -9,6 +9,7 @@ import { saveRecipe } from "@/app/actions/production";
 import { UretimNav } from "../nav";
 import { NewRecipeButton } from "./new-button";
 import { NumInput } from "@/components/num-input";
+import { KeepForm } from "@/components/keep-form";
 
 /** [WOLVOX] Reçete listesi (TF_BasitUretimRctF) ve yeni reçete. Her mamulün tek reçetesi olur. */
 export default async function Receteler({ searchParams }: { searchParams: Promise<{ q?: string; tum?: string }> }) {
@@ -53,7 +54,7 @@ export default async function Receteler({ searchParams }: { searchParams: Promis
           )}
         </Card>
         <Card title="Yeni reçete" id="yeni-recete">
-          <form action={saveRecipe} className="form-grid">
+          <KeepForm action={saveRecipe} className="form-grid">
             <label className="f wide">Mamul (üretilecek ürün)
               <span className="finder-row">
                 <select name="productId" required defaultValue=""><option value="" disabled>Seçin</option>{products.map((p) => <option key={p.id} value={p.id}>{p.name}{p.code ? ` · ${p.code}` : ""}</option>)}</select><UrunBulSelect name="productId" />
@@ -66,7 +67,7 @@ export default async function Receteler({ searchParams }: { searchParams: Promis
             <label className="f">Depo<select name="warehouseId" defaultValue=""><option value="">Üretimde seçilir</option>{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select></label>
             <label className="f wide">Açıklama<input name="note" maxLength={200} /></label>
             <div className="f wide"><Submit>Reçeteyi oluştur</Submit></div>
-          </form>
+          </KeepForm>
           {!products.length ? <p className="small muted">Reçetesi olmayan ürün kalmadı; yeni reçete için önce Ürünler'den yeni ürün açın.</p> : <p className="small muted">Reçeteyi oluşturduktan sonra açılan sayfada malzeme ve hizmet satırlarını eklersiniz.</p>}
         </Card>
       </div>

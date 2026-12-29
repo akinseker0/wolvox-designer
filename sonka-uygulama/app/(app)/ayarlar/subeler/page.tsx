@@ -6,6 +6,7 @@ import { PageHead, Card, Table, Badge } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { addressLine } from "@/components/address";
 import { deleteBranch } from "@/app/actions/settings";
+import { KeepForm } from "@/components/keep-form";
 
 export default async function Subeler() {
   await requirePerm("settings.general");
@@ -28,7 +29,7 @@ export default async function Subeler() {
               <td className="r">{b._count.users}</td>
               <td><div className="actions">
                 <Link className="btn sm" href={`/ayarlar/subeler/${b.id}`}>Düzenle</Link>
-                {!b.isMain ? <form action={deleteBranch}><input type="hidden" name="id" value={b.id} /><Submit className="sm danger" confirm={`${b.name} silinsin mi?`}>Sil</Submit></form> : null}
+                {!b.isMain ? <KeepForm action={deleteBranch}><input type="hidden" name="id" value={b.id} /><Submit className="sm danger" confirm={`${b.name} silinsin mi?`}>Sil</Submit></KeepForm> : null}
               </div></td>
             </tr>
           ))}

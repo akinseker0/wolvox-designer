@@ -5,6 +5,7 @@ import { groupNodes, groupOptions, GROUP_LEVEL, MAX_NAME } from "@/lib/customerG
 import { PageHead, Card, Table, Empty } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { deleteCustomerGroup, saveCustomerGroup } from "@/app/actions/customerGroups";
+import { KeepForm } from "@/components/keep-form";
 
 /** [WOLVOX] Cari Grup Tanımları: grup › ara grup › alt grup (GRUP / GRUP_ARA / GRUP_ALT, MODUL='CARI'). */
 export default async function MusteriGruplari() {
@@ -32,13 +33,13 @@ export default async function MusteriGruplari() {
         <Link className="btn" href="/musteriler/sorgula?mgrup=-">Grupsuz müşteriler ({none})</Link>
       </PageHead>
       <Card title="Yeni grup">
-        <form action={saveCustomerGroup} className="inline">
+        <KeepForm action={saveCustomerGroup} className="inline">
           <label className="f">Ad<input name="name" required maxLength={MAX_NAME} placeholder="ör. Bayi" /></label>
           <label className="f">Nereye<select name="parentId" defaultValue=""><option value="">Ana grup</option>{parents.map((p) => <option key={p.id} value={p.id}>{p.path} altına {p.level === 1 ? "ara grup" : "alt grup"}</option>)}</select></label>
           <label className="f">Açıklama<input name="note" maxLength={100} /></label>
           <label className="f">Sıra<input name="sortNo" type="number" min="0" max="9999" defaultValue="0" style={{ width: 80 }} /></label>
           <Submit className="primary">Ekle</Submit>
-        </form>
+        </KeepForm>
       </Card>
       <Card title="Tanımlı gruplar">
         {opts.length === 0 ? <Empty>Henüz grup yok. Örneğin &quot;Ev&quot;, &quot;İşyeri&quot;, &quot;Bayi&quot; ekleyerek başlayın.</Empty> : (
@@ -50,11 +51,11 @@ export default async function MusteriGruplari() {
               return (
                 <tr key={o.id}>
                   <td>
-                    <form action={saveCustomerGroup} className="inline" id={`g-${o.id}`}>
+                    <KeepForm action={saveCustomerGroup} className="inline" id={`g-${o.id}`}>
                       <input type="hidden" name="id" value={o.id} />
                       <span style={{ paddingLeft: (o.level - 1) * 18 }} className="small muted">{o.level > 1 ? "↳ " : ""}</span>
                       <input name="name" defaultValue={g.name} required maxLength={MAX_NAME} aria-label="Grup adı" />
-                    </form>
+                    </KeepForm>
                     {o.level > 1 ? <div className="small muted" style={{ paddingLeft: (o.level - 1) * 18 }}>{o.path}</div> : null}
                   </td>
                   <td>{GROUP_LEVEL[o.level]}</td>
@@ -65,7 +66,7 @@ export default async function MusteriGruplari() {
                   <td className="r">{n ? <Link href={`/musteriler/sorgula?mgrup=${o.id}`}>{n}</Link> : 0}</td>
                   <td className="nowrap">
                     <button className="btn sm" form={`g-${o.id}`} type="submit">Kaydet</button>{" "}
-                    {!hasKids && !n ? <form action={deleteCustomerGroup} style={{ display: "inline" }}><input type="hidden" name="id" value={o.id} /><Submit className="sm danger" confirm={`"${o.path}" silinsin mi?`}>Sil</Submit></form> : <span className="small muted">{hasKids ? "Altında grup var" : "Kullanılıyor"}</span>}
+                    {!hasKids && !n ? <KeepForm action={deleteCustomerGroup} style={{ display: "inline" }}><input type="hidden" name="id" value={o.id} /><Submit className="sm danger" confirm={`"${o.path}" silinsin mi?`}>Sil</Submit></KeepForm> : <span className="small muted">{hasKids ? "Altında grup var" : "Kullanılıyor"}</span>}
                   </td>
                 </tr>
               );

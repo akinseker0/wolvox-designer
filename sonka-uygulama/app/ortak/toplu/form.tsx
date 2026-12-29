@@ -3,6 +3,7 @@ import { useState } from "react";
 import { partnerBulkWorkOrders } from "@/app/actions/partnerPortal";
 import { Submit } from "@/components/client";
 import { readTableFile } from "@/lib/sheetRead";
+import { KeepForm } from "@/components/keep-form";
 
 type Row = { ad?: string; tel?: string; il?: string; ilce?: string; adres?: string; hizmet?: string; tarih?: string; aciklama?: string };
 
@@ -22,7 +23,7 @@ export function PartnerBulk({ services }: { services: string[] }) {
   }
   const bad = rows.filter((r) => !r.hizmet || !known.has(r.hizmet.toLocaleLowerCase("tr"))).length;
   return (
-    <form action={partnerBulkWorkOrders}>
+    <KeepForm action={partnerBulkWorkOrders}>
       <div className="inline">
         <input type="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={onFile} />
         <a className="btn" href="/ortak/toplu/ornek">Örnek Excel</a>
@@ -39,6 +40,6 @@ export function PartnerBulk({ services }: { services: string[] }) {
           {bad ? <button className="primary" disabled>{rows.length} servisi ekle</button> : <Submit className="primary">{rows.length} servisi ekle</Submit>}
         </>
       ) : <p className="small muted">Sütunlar: Ad soyad, Telefon, İl, İlçe, Adres, Hizmet, Tarih (gg.aa.yyyy, boşsa bugün), Açıklama. Telefon sizin bir müşterinizle eşleşirse servis o müşteriye açılır; eşleşmezse yeni müşteri açılır (ad, il ve ilçe gerekir). Bir satırda sorun varsa dosyanın hiçbiri kaydedilmez.</p>}
-    </form>
+    </KeepForm>
   );
 }

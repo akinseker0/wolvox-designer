@@ -3,6 +3,7 @@
 // her alıcı işaretli gelir, işareti kaldırılan gitmez; dışarıda kalanlar nedeniyle yazılır.
 // Süzgeç değişip liste yenilenmediyse gönderim kapanır (eski listeye gitmesin). Sunucu yalnız işaretli "rid"lere gönderir.
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { KeepForm } from "@/components/keep-form";
 
 export type SmsRow = { id: string; cells: string[] };
 export type SmsSkipped = { name: string; phone: string; reason: string };
@@ -26,7 +27,7 @@ export function SmsRecipients({ filterFormId, columns, targets, skipped, scope, 
   const body = (
     <>
       {scope ? <p className="small muted">{scope}</p> : null}
-      <form action={action} className="form-grid">
+      <KeepForm action={action} className="form-grid">
         {Object.entries(keep).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
         {picked.map((t) => <input key={t.id} type="hidden" name="rid" value={t.id} />)}
         <div className="wide">
@@ -52,7 +53,7 @@ export function SmsRecipients({ filterFormId, columns, targets, skipped, scope, 
         <div className="wide">{children}</div>
         <label className="wide small"><input type="checkbox" name="confirm" /> {picked.length} kişiye gönderileceğini onaylıyorum</label>
         <div className="wide"><button className="primary" disabled={!picked.length}>{picked.length} kişiye gönder</button></div>
-      </form>
+      </KeepForm>
     </>
   );
   return summary ? <details style={{ marginTop: 8 }} className="sms-recipients"><summary>{summary}</summary>{body}</details> : <div className="sms-recipients">{body}</div>;

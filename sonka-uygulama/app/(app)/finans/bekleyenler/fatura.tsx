@@ -11,6 +11,7 @@ import { setSaleInvoiceFlag } from "@/app/actions/invoices";
 import { TurkcellWarn } from "@/app/(app)/fatura/nav";
 import type { CurrentUser } from "@/lib/auth";
 import { jl } from "@/lib/jsonList";
+import { KeepForm } from "@/components/keep-form";
 
 /** Bekleyenler > Faturası kesilmeyenler: biten işler ve müşterili mağaza satışları, fatura kesilene kadar burada durur. */
 export async function FaturaBekleyenler({ me, q }: { me: CurrentUser; q?: string }) {
@@ -62,7 +63,7 @@ export async function FaturaBekleyenler({ me, q }: { me: CurrentUser; q?: string
                     <td className="small">{w.history[0]?.user?.name ?? "—"}</td>
                     <td><div className="actions">
                       {canDraft ? (d ? <Link className="btn sm" href={`/fatura/${d}`}>Taslağı aç</Link> : <Link className="btn sm" href={`/fatura/yeni?is=${w.id}`}>Faturalandır</Link>) : null}
-                      {canMark ? <form action={setInvoiceRequired}><input type="hidden" name="id" value={w.id} /><input type="hidden" name="flag" value="NONE" /><Submit className="sm">Faturalanmayacak</Submit></form> : null}
+                      {canMark ? <KeepForm action={setInvoiceRequired}><input type="hidden" name="id" value={w.id} /><input type="hidden" name="flag" value="NONE" /><Submit className="sm">Faturalanmayacak</Submit></KeepForm> : null}
                     </div></td>
                     <td>{canDraft && !d ? <input type="checkbox" form="sec" name="is" value={w.id} data-amount={n(w.totalAmount)} aria-label="Seç" /> : null}</td>
                   </tr>
@@ -80,7 +81,7 @@ export async function FaturaBekleyenler({ me, q }: { me: CurrentUser; q?: string
                     <td className="small">{saleMarker(s.id)}</td>
                     <td><div className="actions">
                       {canDraft ? (d ? <Link className="btn sm" href={`/fatura/${d}`}>Taslağı aç</Link> : <Link className="btn sm" href={`/fatura/yeni?satis=${s.id}`}>Faturalandır</Link>) : null}
-                      {canMark ? <form action={setSaleInvoiceFlag}><input type="hidden" name="id" value={s.id} /><input type="hidden" name="flag" value="NONE" /><Submit className="sm">Faturalanmayacak</Submit></form> : null}
+                      {canMark ? <KeepForm action={setSaleInvoiceFlag}><input type="hidden" name="id" value={s.id} /><input type="hidden" name="flag" value="NONE" /><Submit className="sm">Faturalanmayacak</Submit></KeepForm> : null}
                     </div></td>
                     <td>{canDraft && !d ? <input type="checkbox" form="sec" name="satis" value={s.id} data-amount={n(s.total)} aria-label="Seç" /> : null}</td>
                   </tr>

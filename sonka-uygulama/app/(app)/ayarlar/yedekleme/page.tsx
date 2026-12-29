@@ -13,6 +13,7 @@ import { runBackupNow, saveBackupOffsite, saveBackupSchedule, testBackupOffsite 
 import { dbUserInfo } from "@/lib/dbUser";
 import { CopyButton } from "@/components/client";
 import { nbsp } from "@/lib/format";
+import { KeepForm } from "@/components/keep-form";
 
 const size = (b: number) => (b > 1073741824 ? `${(b / 1073741824).toFixed(1)} GB` : b > 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
 const when = (d: Date | string) => nbsp(new Date(d).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", dateStyle: "short", timeStyle: "short" }));
@@ -82,21 +83,21 @@ export default async function Yedekleme() {
           {stale ? <div className="warnbox">Son yedek 36 saatten eski ya da hiç alınmadı. &quot;Şimdi yedek al&quot;a basın.</div> : null}
           {schedulerQuiet ? <div className="warnbox">Zamanlayıcı 2 saattir çalışmamış görünüyor; otomatik yedek alınamaz. Sunucuda README → Zamanlanmış görevler&apos;deki satır eklenmeli.</div> : null}
           <div className="actions">
-            <form action={runBackupNow} className="inline"><Submit className="primary">Şimdi yedek al</Submit></form>
+            <KeepForm action={runBackupNow} className="inline"><Submit className="primary">Şimdi yedek al</Submit></KeepForm>
             <form action="/api/yedek" method="post" className="inline"><Submit>Dışa aktar (bilgisayara indir)</Submit></form>
             {viewer ? <form action="/api/yedek/sql" method="post" className="inline"><Submit>SQL olarak indir</Submit></form> : null}
           </div>
           <p className="small muted">Dışa aktarılan dosya fotoğraf ve belgeleri de içerir; bu sistemde &quot;İçe aktar&quot; ile şifresiz açılır.{viewer ? <> &quot;SQL olarak indir&quot; standart MySQL dosyasıdır (phpMyAdmin → İçe aktar); fotoğrafları içermez. <b>Bu dosya şifresizdir</b>, içindeki bütün bilgiler açıkça okunur.</> : null}</p>
           <details>
             <summary className="small">Otomatik yedek ayarı</summary>
-            <form action={saveBackupSchedule} className="form-grid">
+            <KeepForm action={saveBackupSchedule} className="form-grid">
               <label className="f wide"><span><input type="checkbox" name="enabled" defaultChecked={sch.enabled} /> Her gece otomatik yedek al</span></label>
               <label className="f">Saat
                 <select name="hour" defaultValue={String(sch.hour)}>{Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{String(h).padStart(2, "0")}:00</option>)}</select>
               </label>
               <label className="f">Kaç gün saklansın<input type="number" name="keepDays" min={1} max={365} defaultValue={sch.keepDays} /></label>
               <div className="wide"><Submit>Kaydet</Submit></div>
-            </form>
+            </KeepForm>
           </details>
         </Card>
       ) : null}
@@ -126,7 +127,7 @@ export default async function Yedekleme() {
           <details>
             <summary className="small">Otomatik yedeğin bir kopyası başka bir yere de gitsin (şu an: {offsiteLabel(off)})</summary>
             <p className="small muted">Sunucu tamamen giderse yedek orada durur. Hedefte de aynı saklama süresi uygulanır.</p>
-            <form action={saveBackupOffsite} className="form-grid">
+            <KeepForm action={saveBackupOffsite} className="form-grid">
               <label className="f wide">Hedef
                 <select name="type" defaultValue={off.type}>
                   <option value="none">Kapalı</option>
@@ -149,8 +150,8 @@ export default async function Yedekleme() {
                 <label className="f">Şifre / uygulama şifresi {dav?.password ? "(kayıtlı; değiştirmek için yazın)" : ""}<PasswordInput name="davPassword" autoComplete="off" /></label>
               </fieldset>
               <div className="wide"><Submit className="primary">Kaydet</Submit></div>
-            </form>
-            {off.type !== "none" ? <form action={testBackupOffsite} className="inline"><Submit>Bağlantıyı dene</Submit></form> : null}
+            </KeepForm>
+            {off.type !== "none" ? <KeepForm action={testBackupOffsite} className="inline"><Submit>Bağlantıyı dene</Submit></KeepForm> : null}
             <p className="small muted">Not: yedek dosyaları bu sunucunun anahtarıyla (.env&apos;deki DATA_KEY) şifrelidir. Yeni bir sunucuya taşınırken o anahtar da taşınmalı.</p>
           </details>
         </Card>

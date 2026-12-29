@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { Card, Table, Badge, F } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { saveCashbox, saveCostCenter } from "@/app/actions/bank";
+import { KeepForm } from "@/components/keep-form";
 
 export async function KasaTanimlari() {
   const [boxes, branches, centers] = await Promise.all([
@@ -25,7 +26,7 @@ export async function KasaTanimlari() {
               <td><Badge kind={b.active ? "COMPLETED" : "CANCELLED"}>{b.active ? "Aktif" : "Pasif"}</Badge></td>
               <td>
                 <details><summary className="btn sm">Düzenle</summary>
-                  <form action={saveCashbox} className="form-grid" style={{ marginTop: 8 }}>
+                  <KeepForm action={saveCashbox} className="form-grid" style={{ marginTop: 8 }}>
                     <input type="hidden" name="id" value={b.id} />
                     <F label="Kasa adı"><input name="name" defaultValue={b.name} required /></F>
                     <F label="Şube"><select name="branchId" defaultValue={b.branchId ?? ""}><option value="">—</option>{branches.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></F>
@@ -34,21 +35,21 @@ export async function KasaTanimlari() {
                     <label className="f"><span><input type="checkbox" name="active" defaultChecked={b.active} /> Aktif</span></label>
                     <F label="Not"><input name="note" defaultValue={b.note ?? ""} /></F>
                     <div className="wide"><Submit className="primary sm">Kaydet</Submit></div>
-                  </form>
+                  </KeepForm>
                 </details>
               </td>
             </tr>
           ))}
         </Table>
         <details style={{ marginTop: 10 }}><summary className="btn">Yeni kasa</summary>
-          <form action={saveCashbox} className="form-grid" style={{ marginTop: 8 }}>
+          <KeepForm action={saveCashbox} className="form-grid" style={{ marginTop: 8 }}>
             <F label="Kasa adı *"><input name="name" required placeholder="Ör. Şube kasası" /></F>
             <F label="Şube"><select name="branchId" defaultValue=""><option value="">—</option>{branches.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></F>
             <label className="f"><span><input type="checkbox" name="isOfficial" defaultChecked /> Resmi kasa</span></label>
             <label className="f"><span><input type="checkbox" name="isDefault" /> Ana kasa</span></label>
             <F label="Not"><input name="note" /></F>
             <div className="wide"><Submit className="primary">Kasayı ekle</Submit></div>
-          </form>
+          </KeepForm>
         </details>
       </Card>
       <Card title="Masraf merkezleri">
@@ -60,24 +61,24 @@ export async function KasaTanimlari() {
                 <td>{c.name}</td><td>{c.code ?? "—"}</td><td><Badge kind={c.active ? "COMPLETED" : "CANCELLED"}>{c.active ? "Aktif" : "Pasif"}</Badge></td>
                 <td>
                   <details><summary className="btn sm">Düzenle</summary>
-                    <form action={saveCostCenter} className="form-grid" style={{ marginTop: 8 }}>
+                    <KeepForm action={saveCostCenter} className="form-grid" style={{ marginTop: 8 }}>
                       <input type="hidden" name="id" value={c.id} />
                       <F label="Ad"><input name="name" defaultValue={c.name} required /></F>
                       <F label="Kod"><input name="code" defaultValue={c.code ?? ""} /></F>
                       <label className="f"><span><input type="checkbox" name="active" defaultChecked={c.active} /> Aktif</span></label>
                       <div className="wide"><Submit className="primary sm">Kaydet</Submit></div>
-                    </form>
+                    </KeepForm>
                   </details>
                 </td>
               </tr>
             ))}
           </Table>
         ) : <p className="muted">Masraf merkezi yok.</p>}
-        <form action={saveCostCenter} className="form-grid" style={{ marginTop: 10 }}>
+        <KeepForm action={saveCostCenter} className="form-grid" style={{ marginTop: 10 }}>
           <F label="Yeni masraf merkezi"><input name="name" required placeholder="Ör. Araç giderleri" /></F>
           <F label="Kod"><input name="code" /></F>
           <div className="wide"><Submit className="primary">Ekle</Submit></div>
-        </form>
+        </KeepForm>
       </Card>
     </div>
   );

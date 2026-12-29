@@ -9,6 +9,7 @@ import { PageHead, Card, SubTabs, Stat, Table, Empty, Badge } from "@/components
 import { Submit } from "@/components/client";
 import { deleteEarning, fixEarning, payEarnings, undoEarningPayment } from "@/app/actions/finance";
 import { NumInput } from "@/components/num-input";
+import { KeepForm } from "@/components/keep-form";
 
 type SP = { month?: string; status?: string; personel?: string };
 
@@ -86,11 +87,11 @@ export default async function Hakedisler({ searchParams }: { searchParams: Promi
         return (
           <Card key={uid} title={g.name} right={<span>Ödenecek <b>{tl(due)}</b></span>}>
             {canPay && due > 0 && sources.length ? (
-              <form action={payEarnings} className="inline" style={{ marginBottom: 10 }}>
+              <KeepForm action={payEarnings} className="inline" style={{ marginBottom: 10 }}>
                 <input type="hidden" name="userId" value={uid} /><input type="hidden" name="ids" value={dueList.map((e) => e.id).join(",")} /><input type="hidden" name="expected" value={due} />
                 <label className="f">Ödemenin yapılacağı yer<SourceSelect uid={uid} /></label>
                 <Submit confirm={`${g.name} için ${tl(due)} ödensin mi?`}>{g.name} için {tl(due)} öde</Submit>
-              </form>
+              </KeepForm>
             ) : null}
             <details open={g.list.length <= 10}>
               <summary>{g.list.length} kayıt</summary>
@@ -105,23 +106,23 @@ export default async function Hakedisler({ searchParams }: { searchParams: Promi
                     <td>
                       {canPay && e.status === "PENDING" ? (
                         <div className="inline">
-                          {sources.length ? <form action={payEarnings} className="inline"><input type="hidden" name="id" value={e.id} /><SourceSelect uid={uid} /><Submit className="sm">Öde</Submit></form> : null}
+                          {sources.length ? <KeepForm action={payEarnings} className="inline"><input type="hidden" name="id" value={e.id} /><SourceSelect uid={uid} /><Submit className="sm">Öde</Submit></KeepForm> : null}
                           <details><summary className="small">Düzelt</summary>
-                            <form action={fixEarning} className="form-grid" style={{ minWidth: 320, marginTop: 6 }}>
+                            <KeepForm action={fixEarning} className="form-grid" style={{ minWidth: 320, marginTop: 6 }}>
                               <input type="hidden" name="id" value={e.id} />
                               <label className="f">Tutar<NumInput kind="money" name="amount" min="0.01" defaultValue={n(e.amount)} required /></label>
                               <label className="f">Personel<select name="userId" defaultValue={uid}>{people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
                               <label className="f wide">Düzeltme sebebi<input name="reason" required /></label>
                               <div className="wide"><Submit className="sm primary">Kaydet</Submit></div>
-                            </form>
-                            <form action={deleteEarning} className="inline" style={{ marginTop: 6 }}>
+                            </KeepForm>
+                            <KeepForm action={deleteEarning} className="inline" style={{ marginTop: 6 }}>
                               <input type="hidden" name="id" value={e.id} />
                               <input name="reason" placeholder="Silme sebebi" required /><Submit className="sm danger" confirm="Hakediş kalıcı olarak silinsin mi?">Kalıcı olarak sil</Submit>
-                            </form>
+                            </KeepForm>
                           </details>
                         </div>
                       ) : canPay && e.status === "PAID" ? (
-                        <form action={undoEarningPayment} className="inline"><input type="hidden" name="id" value={e.id} /><input name="reason" placeholder="Sebep" required style={{ width: 120 }} /><Submit className="sm" confirm="Ödeme geri alınsın, tutar kasaya dönsün mü?">Geri al</Submit></form>
+                        <KeepForm action={undoEarningPayment} className="inline"><input type="hidden" name="id" value={e.id} /><input name="reason" placeholder="Sebep" required style={{ width: 120 }} /><Submit className="sm" confirm="Ödeme geri alınsın, tutar kasaya dönsün mü?">Geri al</Submit></KeepForm>
                       ) : null}
                     </td>
                   </tr>

@@ -15,6 +15,7 @@ import { employeeFormRefs } from "../refs";
 import { EDUCATION_LEVELS, EMPLOYMENT_TYPES } from "@/lib/hrLabels";
 import { UserPermsCard } from "@/app/(app)/ayarlar/kullanicilar/perms-card";
 import { NumInput } from "@/components/num-input";
+import { KeepForm } from "@/components/keep-form";
 
 /** Kıdem: işe girişten bugüne (ya da çıkışa) yıl ve ay */
 function tenure(from: Date, to: Date | null): string {
@@ -73,8 +74,8 @@ export default async function PersonelKart({ params }: { params: Promise<{ id: s
             : <div className="muted small" style={{ width: 96, height: 96, borderRadius: 8, border: "1px dashed var(--border)", display: "grid", placeItems: "center", textAlign: "center" }}>Fotoğraf yok</div>}
           {manage ? (
             <div className="small" style={{ flex: "1 1 220px", minWidth: 0 }}>
-              <form action={setEmployeePhoto} className="inline"><input type="hidden" name="id" value={e.id} /><input type="file" name="file" accept="image/jpeg,image/png,image/webp,image/heic" required /><Submit className="sm">{e.photoUrl ? "Fotoğrafı değiştir" : "Fotoğraf ekle"}</Submit></form>
-              {e.photoUrl ? <form action={setEmployeePhoto} style={{ marginTop: 6 }}><input type="hidden" name="id" value={e.id} /><input type="hidden" name="remove" value="1" /><Submit className="sm danger" confirm="Fotoğraf kaldırılsın mı?">Fotoğrafı kaldır</Submit></form> : null}
+              <KeepForm action={setEmployeePhoto} className="inline"><input type="hidden" name="id" value={e.id} /><input type="file" name="file" accept="image/jpeg,image/png,image/webp,image/heic" required /><Submit className="sm">{e.photoUrl ? "Fotoğrafı değiştir" : "Fotoğraf ekle"}</Submit></KeepForm>
+              {e.photoUrl ? <KeepForm action={setEmployeePhoto} style={{ marginTop: 6 }}><input type="hidden" name="id" value={e.id} /><input type="hidden" name="remove" value="1" /><Submit className="sm danger" confirm="Fotoğraf kaldırılsın mı?">Fotoğrafı kaldır</Submit></KeepForm> : null}
               <p className="muted" style={{ marginTop: 6 }}>JPG, PNG ya da WEBP; en çok 8 MB.</p>
             </div>
           ) : null}
@@ -104,7 +105,7 @@ export default async function PersonelKart({ params }: { params: Promise<{ id: s
         {manage && refs ? (
           <details style={{ marginTop: 10 }}><summary>Düzenle</summary>
             <div style={{ marginTop: 10 }}><EmployeeForm e={e} {...refs} money={money} /></div>
-            <form action={deleteEmployee} style={{ marginTop: 8 }}><input type="hidden" name="id" value={e.id} /><Submit className="sm danger" confirm={`${fullName(e)} silinsin mi? Kaydı olan personel silinmez, pasife alınır.`}>Personeli sil</Submit></form>
+            <KeepForm action={deleteEmployee} style={{ marginTop: 8 }}><input type="hidden" name="id" value={e.id} /><Submit className="sm danger" confirm={`${fullName(e)} silinsin mi? Kaydı olan personel silinmez, pasife alınır.`}>Personeli sil</Submit></KeepForm>
           </details>
         ) : null}
       </Card>
@@ -113,11 +114,11 @@ export default async function PersonelKart({ params }: { params: Promise<{ id: s
         <Card title="Maaş">
           {e.salaries.length === 0 ? <Empty>Maaş tanımlı değil.</Empty> : (
             <Table head={["Geçerlilik", <span key="a" className="r">Aylık ücret</span>, "Tür", <span key="c" className="r">İşveren maliyeti</span>, "Not", ""]}>
-              {e.salaries.map((s) => <tr key={s.id} className={s.id === cur?.id ? "" : "muted"}><td>{d(s.validFrom)}{s.id === cur?.id ? " · geçerli" : ""}</td><td className="r">{tl(s.amount)}</td><td>{s.salaryType === "BRUT" ? "Brüt" : "Net"}</td><td className="r">{s.employerCost ? tl(s.employerCost) : "—"}</td><td className="small">{s.note}</td><td><form action={deleteSalary}><input type="hidden" name="id" value={s.id} /><Submit className="sm danger" confirm="Maaş kaydı silinsin mi?">Sil</Submit></form></td></tr>)}
+              {e.salaries.map((s) => <tr key={s.id} className={s.id === cur?.id ? "" : "muted"}><td>{d(s.validFrom)}{s.id === cur?.id ? " · geçerli" : ""}</td><td className="r">{tl(s.amount)}</td><td>{s.salaryType === "BRUT" ? "Brüt" : "Net"}</td><td className="r">{s.employerCost ? tl(s.employerCost) : "—"}</td><td className="small">{s.note}</td><td><KeepForm action={deleteSalary}><input type="hidden" name="id" value={s.id} /><Submit className="sm danger" confirm="Maaş kaydı silinsin mi?">Sil</Submit></KeepForm></td></tr>)}
             </Table>
           )}
           <details style={{ marginTop: 10 }}><summary>Maaş gir / değiştir</summary>
-            <form action={addSalary} className="form-grid" style={{ marginTop: 10 }}>
+            <KeepForm action={addSalary} className="form-grid" style={{ marginTop: 10 }}>
               <input type="hidden" name="employeeId" value={e.id} />
               <label className="f">Aylık ücret (₺)<NumInput kind="money" name="amount" min="0.01" required /></label>
               <label className="f">Tür<select name="salaryType" defaultValue="NET"><option value="NET">Net</option><option value="BRUT">Brüt</option></select></label>
@@ -126,7 +127,7 @@ export default async function PersonelKart({ params }: { params: Promise<{ id: s
               <label className="f wide">Not<input name="note" /></label>
               <div className="wide"><Submit className="primary">Kaydet</Submit></div>
               <p className="small muted wide">Bordro ve SGK hesabı yapılmaz; tutarlar elle girilir. Aylık tahakkuk Maaş ve ödemeler sayfasından toplu yapılır.</p>
-            </form>
+            </KeepForm>
           </details>
         </Card>
       ) : null}
@@ -143,7 +144,7 @@ export default async function PersonelKart({ params }: { params: Promise<{ id: s
                     <td>{d(m.date)}</td><td className="small">{m.period}</td><td>{t?.label ?? m.type}</td>
                     <td className="r">{plus ? tl(m.amount) : ""}</td><td className="r">{plus ? "" : tl(m.amount)}</td>
                     <td className="small">{[m.hours ? `${n(m.hours)} saat × ${tl(m.hourlyRate)}` : null, m.source ? (sources.find((s) => s.id === m.source)?.label ?? "kasa / banka") : null, m.note].filter(Boolean).join(" · ")}</td>
-                    <td><form action={deleteMovement}><input type="hidden" name="id" value={m.id} /><Submit className="sm danger" confirm={t?.cash ? "Hareket silinsin mi? Kasa / banka hareketi geri alınır." : "Hareket silinsin mi?"}>Sil</Submit></form></td>
+                    <td><KeepForm action={deleteMovement}><input type="hidden" name="id" value={m.id} /><Submit className="sm danger" confirm={t?.cash ? "Hareket silinsin mi? Kasa / banka hareketi geri alınır." : "Hareket silinsin mi?"}>Sil</Submit></KeepForm></td>
                   </tr>
                 );
               })}
@@ -151,7 +152,7 @@ export default async function PersonelKart({ params }: { params: Promise<{ id: s
           )}
           <div className="grid g3" style={{ marginTop: 10 }}>
             <details><summary>Hak ekle (maaş, prim, ek ödeme, masraf, SGK)</summary>
-              <form action={addMovement} className="form-grid" style={{ marginTop: 10 }}>
+              <KeepForm action={addMovement} className="form-grid" style={{ marginTop: 10 }}>
                 <input type="hidden" name="employeeId" value={e.id} />
                 <label className="f">Tür<select name="type" defaultValue="PRIM">{ACCRUAL_TYPES.filter((t) => t !== "FAZLA_MESAI").map((t) => <option key={t} value={t}>{MOVE_TYPES[t].label}</option>)}</select></label>
                 <label className="f">Tutar (₺)<NumInput kind="money" name="amount" min="0.01" required /></label>
@@ -160,20 +161,20 @@ export default async function PersonelKart({ params }: { params: Promise<{ id: s
                 <label className="f wide">Açıklama<input name="note" maxLength={200} /></label>
                 <p className="small muted wide">Servis ve satış primleri Hakedişler&apos;den kendiliğinden gelir; burada tekrar girmeyin. Fişi masraf faturası olarak işlenen harcamayı da burada masraf diye yazmayın. Buraya yazılan maaş ve SGK gelir / gider raporuna girer; gelir-gider listesine ayrıca yazmayın.</p>
                 <div className="wide"><Submit className="primary">Ekle</Submit></div>
-              </form>
+              </KeepForm>
             </details>
             <details><summary>Fazla mesai</summary>
-              <form action={addMovement} className="form-grid" style={{ marginTop: 10 }}>
+              <KeepForm action={addMovement} className="form-grid" style={{ marginTop: 10 }}>
                 <input type="hidden" name="employeeId" value={e.id} /><input type="hidden" name="type" value="FAZLA_MESAI" />
                 <label className="f">Saat<NumInput kind="qty" name="hours" min="0.5" required /></label>
                 <label className="f">Saat ücreti (₺)<NumInput kind="money" name="hourlyRate" min="0.01" required /></label>
                 <label className="f">Tarih<input name="date" type="date" defaultValue={today} /></label>
                 <label className="f">Dönem (ay)<input name="period" type="month" defaultValue={month} /></label>
                 <div className="wide"><Submit className="primary">Ekle</Submit></div>
-              </form>
+              </KeepForm>
             </details>
             <details><summary>Ödeme, avans, avans mahsubu</summary>
-              <form action={addMovement} className="form-grid" style={{ marginTop: 10 }}>
+              <KeepForm action={addMovement} className="form-grid" style={{ marginTop: 10 }}>
                 <input type="hidden" name="employeeId" value={e.id} />
                 <label className="f">İşlem<select name="type" defaultValue="ODEME"><option value="ODEME">Ödeme (maaş, prim, masraf)</option><option value="AVANS">Avans ver</option><option value="AVANS_MAHSUP">Avansı ödenecekten düş</option></select></label>
                 <label className="f">Tutar (₺)<NumInput kind="money" name="amount" min="0.01" required defaultValue={bal.owed > 0 ? bal.owed : undefined} /></label>
@@ -183,7 +184,7 @@ export default async function PersonelKart({ params }: { params: Promise<{ id: s
                 <label className="f wide">Açıklama<input name="note" maxLength={200} /></label>
                 <div className="wide"><Submit className="primary" confirm="Kayıt yapılsın mı? Ödeme ve avans seçilen kasa / bankadan düşer.">Kaydet</Submit></div>
                 <p className="small muted wide">Avans mahsubunda kasa seçimi dikkate alınmaz.</p>
-              </form>
+              </KeepForm>
             </details>
           </div>
         </Card>
@@ -203,12 +204,12 @@ export default async function PersonelKart({ params }: { params: Promise<{ id: s
       <Card title="İzinler" right={<span className="small">{year}: hak {lv.right} · kullanılan {lv.used} · kalan {lv.left} gün</span>}>
         {e.leaves.length === 0 ? <Empty>İzin kaydı yok.</Empty> : (
           <Table head={["Tür", "Başlangıç", "Bitiş", <span key="g" className="r">Gün</span>, "Not", ""]}>
-            {e.leaves.map((l) => <tr key={l.id}><td>{LEAVE_TYPES[l.type] ?? l.type}</td><td>{d(l.startDate)}</td><td>{d(l.endDate)}</td><td className="r">{n(l.days)}</td><td className="small">{l.note}</td><td>{manage ? <form action={deleteLeave}><input type="hidden" name="id" value={l.id} /><Submit className="sm danger" confirm="İzin kaydı silinsin mi?">Sil</Submit></form> : null}</td></tr>)}
+            {e.leaves.map((l) => <tr key={l.id}><td>{LEAVE_TYPES[l.type] ?? l.type}</td><td>{d(l.startDate)}</td><td>{d(l.endDate)}</td><td className="r">{n(l.days)}</td><td className="small">{l.note}</td><td>{manage ? <KeepForm action={deleteLeave}><input type="hidden" name="id" value={l.id} /><Submit className="sm danger" confirm="İzin kaydı silinsin mi?">Sil</Submit></KeepForm> : null}</td></tr>)}
           </Table>
         )}
         {manage ? (
           <details style={{ marginTop: 10 }}><summary>İzin gir</summary>
-            <form action={addLeave} className="form-grid" style={{ marginTop: 10 }}>
+            <KeepForm action={addLeave} className="form-grid" style={{ marginTop: 10 }}>
               <input type="hidden" name="employeeId" value={e.id} />
               <label className="f">Tür<select name="type" defaultValue="YILLIK">{Object.entries(LEAVE_TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
               <label className="f">Başlangıç<input name="startDate" type="date" required /></label>
@@ -216,7 +217,7 @@ export default async function PersonelKart({ params }: { params: Promise<{ id: s
               <label className="f">Gün (boşsa hafta içi günler sayılır)<NumInput kind="qty" name="days" min="0.5" /></label>
               <label className="f wide">Not<input name="note" maxLength={200} /></label>
               <div className="wide"><Submit className="primary">Kaydet</Submit></div>
-            </form>
+            </KeepForm>
           </details>
         ) : null}
       </Card>
@@ -227,21 +228,21 @@ export default async function PersonelKart({ params }: { params: Promise<{ id: s
             {e.assets.map((a) => (
               <tr key={a.id} className={a.returnedAt ? "muted" : ""}>
                 <td>{a.name}</td><td>{a.serialNo ?? "—"}</td><td>{d(a.givenAt)}</td><td>{a.returnedAt ? d(a.returnedAt) : "Üzerinde"}</td><td className="small">{a.note}</td>
-                <td><div className="actions">{manage && !a.returnedAt ? <form action={returnAsset} className="inline"><input type="hidden" name="id" value={a.id} /><input name="returnedAt" type="date" defaultValue={today} aria-label="İade tarihi" /><Submit className="sm">İade al</Submit></form> : null}{manage ? <form action={deleteAsset}><input type="hidden" name="id" value={a.id} /><Submit className="sm danger" confirm="Zimmet kaydı silinsin mi?">Sil</Submit></form> : null}</div></td>
+                <td><div className="actions">{manage && !a.returnedAt ? <KeepForm action={returnAsset} className="inline"><input type="hidden" name="id" value={a.id} /><input name="returnedAt" type="date" defaultValue={today} aria-label="İade tarihi" /><Submit className="sm">İade al</Submit></KeepForm> : null}{manage ? <KeepForm action={deleteAsset}><input type="hidden" name="id" value={a.id} /><Submit className="sm danger" confirm="Zimmet kaydı silinsin mi?">Sil</Submit></KeepForm> : null}</div></td>
               </tr>
             ))}
           </Table>
         )}
         {manage ? (
           <details style={{ marginTop: 10 }}><summary>Zimmet ver</summary>
-            <form action={addAsset} className="form-grid" style={{ marginTop: 10 }}>
+            <KeepForm action={addAsset} className="form-grid" style={{ marginTop: 10 }}>
               <input type="hidden" name="employeeId" value={e.id} />
               <label className="f">Demirbaş<input name="name" required maxLength={100} placeholder="Örn. dizüstü bilgisayar, TDS ölçer" /></label>
               <label className="f">Seri no<input name="serialNo" maxLength={60} /></label>
               <label className="f">Veriliş tarihi<input name="givenAt" type="date" defaultValue={today} /></label>
               <label className="f wide">Not<input name="note" maxLength={200} /></label>
               <div className="wide"><Submit className="primary">Kaydet</Submit></div>
-            </form>
+            </KeepForm>
           </details>
         ) : null}
       </Card>

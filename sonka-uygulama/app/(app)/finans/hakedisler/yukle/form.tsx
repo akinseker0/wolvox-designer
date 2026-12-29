@@ -3,6 +3,7 @@ import { useState } from "react";
 import { importEarnings } from "@/app/actions/finance";
 import { Submit } from "@/components/client";
 import { readTableFile, trNum } from "@/lib/sheetRead";
+import { KeepForm } from "@/components/keep-form";
 
 type Row = { date?: string; person?: string; type?: string; orderNo?: string; note?: string; amount: number; status?: string };
 
@@ -25,7 +26,7 @@ export function EarningImport() {
   }
   const paid = rows.filter((r) => /ödendi/i.test(r.status ?? "")).length;
   return (
-    <form action={importEarnings}>
+    <KeepForm action={importEarnings}>
       <div className="inline">
         <input type="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={onFile} />
         <a className="btn" href="/finans/hakedisler/yukle/ornek">Örnek Excel</a>
@@ -42,6 +43,6 @@ export function EarningImport() {
           <Submit className="primary">{rows.length - paid} hakedişi Bekliyor olarak ekle</Submit>
         </>
       ) : <p className="small muted">Zorunlu sütunlar: Personel (ad soyad ya da e-posta) ve Tutar. İsteğe bağlı: Tarih (gg.aa.yyyy), Tür (Servis, Satıcı primi, Satış primi), Servis no, Hizmet ya da Açıklama. Excel&apos;e aktar çıktısı da olduğu gibi yüklenebilir. Bir satırda hata varsa dosyanın hiçbiri kaydedilmez; daha önce aynı kayıt varsa o satır atlanır.</p>}
-    </form>
+    </KeepForm>
   );
 }

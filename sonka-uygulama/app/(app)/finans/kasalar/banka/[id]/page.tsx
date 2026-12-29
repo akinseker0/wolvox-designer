@@ -15,6 +15,7 @@ import { importBankStatement, transferMoney } from "@/app/actions/bank";
 import { PeriodNav } from "../../../period-nav";
 import { MovementTable } from "../../../movements";
 import { NumInput } from "@/components/num-input";
+import { KeepForm } from "@/components/keep-form";
 
 type SP = Record<string, string | undefined>;
 
@@ -82,7 +83,7 @@ export default async function BankaHareket({ params, searchParams }: { params: P
       </details>
       <details className="card">
         <summary><b>Aktarım / döviz alış-satış</b> <span className="small muted">bu hesaptan başka hesaba ya da kasaya</span></summary>
-        <form action={transferMoney} className="form-grid" style={{ marginTop: 10 }}>
+        <KeepForm action={transferMoney} className="form-grid" style={{ marginTop: 10 }}>
           <input type="hidden" name="from" value={`bank:${id}`} />
           <input type="hidden" name="back" value={back} />
           <F label="Hedef"><select name="to" required defaultValue=""><option value="" disabled>Seçin</option>{targets.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></F>
@@ -93,18 +94,18 @@ export default async function BankaHareket({ params, searchParams }: { params: P
           <F label="Açıklama"><input name="note" /></F>
           <div className="wide"><Submit className="primary">Aktar</Submit></div>
           <p className="small muted wide">Ör. TL hesaptan 10.000 ₺ çıkıp dolar hesabına 290 $ geçtiyse döviz alışı olarak yazılır; kur ikisinden hesaplanır (34,48).</p>
-        </form>
+        </KeepForm>
       </details>
       <details className="card">
         <summary><b>Ekstre aktar</b> <span className="small muted">internet şubesinden alınan ekstre</span></summary>
-        <form action={importBankStatement} className="form-grid" style={{ marginTop: 10 }}>
+        <KeepForm action={importBankStatement} className="form-grid" style={{ marginTop: 10 }}>
           <input type="hidden" name="bankAccountId" value={id} />
           <input type="hidden" name="back" value={back} />
           <F label="CSV dosyası"><input type="file" name="file" accept=".csv,.txt,text/csv,text/plain" /></F>
           <F label="ya da satırları yapıştırın" wide><textarea name="rows" rows={5} placeholder={"15.12.2026;Gelen havale ABC Ltd;12.500,00\n16.12.2026;EFT ücreti;-8,50"} /></F>
           <div className="wide"><Submit className="primary">Aktar</Submit></div>
           <p className="small muted wide">Her satır: tarih; açıklama; tutar (giriş artı, çıkış eksi). Excel&apos;den kopyalanan sekmeli satırlar da okunur. Aynı gün ve aynı tutarda sistemde zaten olan hareket ikinci kez yazılmaz. Bankayla doğrudan bağlantı (açık bankacılık) yoktur.</p>
-        </form>
+        </KeepForm>
       </details>
       <PeriodNav path={path} p={p} />
       <Card title="Hareketler" right={<span className="small muted">Dönem başı {money(start, cur)} · dönem sonu {money(start + inSum - outSum, cur)}</span>}>

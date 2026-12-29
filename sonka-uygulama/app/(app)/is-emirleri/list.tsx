@@ -11,6 +11,7 @@ import { PRIORITY_CHOICES, REQUEST_TYPE, isAcil } from "@/lib/service-core";
 import { PageHead, Badge, WoBadge, INVOICE_FLAG } from "@/components/ui";
 import { AutoSubmitDate, SelectAll, Submit, RememberWoList } from "@/components/client";
 import { assignWorkOrder, bulkAssignWorkOrders, rescheduleWorkOrder, setWorkOrderPriority } from "@/app/actions/workorders";
+import { KeepForm } from "@/components/keep-form";
 
 const PAGE = 100;
 const hm = (x: Date) => nbsp(new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).format(x));
@@ -94,7 +95,7 @@ export async function WoList({ listKey, searchParams }: { listKey: string; searc
       </form>
 
       {bulk ? (
-        <form id="bulk" action={bulkAssignWorkOrders} className="card inline small">
+        <KeepForm id="bulk" action={bulkAssignWorkOrders} className="card inline small">
           <b>Seçilenler:</b>
           {assign ? <>
             <select name="technicianId" defaultValue=""><option value="">Personel seçin</option>{techs.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
@@ -103,7 +104,7 @@ export async function WoList({ listKey, searchParams }: { listKey: string; searc
           </> : null}
           {/* Seçilen yapılmış servisler aynı müşterinin ise tek fatura taslağı açılır (/fatura/yeni?is=…) */}
           {inv ? <button className="btn sm" formAction="/fatura/yeni" formMethod="get" formNoValidate>Seçilenleri faturalandır</button> : null}
-        </form>
+        </KeepForm>
       ) : null}
 
       <div className="card" style={{ padding: 0, overflowX: "auto" }}>
@@ -127,14 +128,14 @@ export async function WoList({ listKey, searchParams }: { listKey: string; searc
                   <td>{w.address?.district ?? "—"}</td>
                   {FEATURES.partner ? <td>{w.partner?.name ?? company}</td> : null}
                   <td>{plan && open ? (
-                    <form action={rescheduleWorkOrder}><input type="hidden" name="id" value={w.id} /><AutoSubmitDate name="scheduledAt" defaultValue={isoDate(w.scheduledAt)} /></form>
+                    <KeepForm action={rescheduleWorkOrder}><input type="hidden" name="id" value={w.id} /><AutoSubmitDate name="scheduledAt" defaultValue={isoDate(w.scheduledAt)} /></KeepForm>
                   ) : d(w.scheduledAt)}{w.appointmentAt ? <b className="wo-time"> {hm(w.appointmentAt)}{w.appointmentEnd ? `–${hm(w.appointmentEnd)}` : ""}</b> : null}</td>
                   <td>{assign && open ? (
-                    <form action={assignWorkOrder} className="inline">
+                    <KeepForm action={assignWorkOrder} className="inline">
                       <input type="hidden" name="id" value={w.id} />
                       <select name="technicianId" defaultValue={w.technicianId ?? ""}><option value="">Atanmamış (merkez)</option>{techs.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
                       <Submit className="sm">✓</Submit>
-                    </form>
+                    </KeepForm>
                   ) : w.technician?.name ?? "—"}</td>
                   <td><WoBadge status={w.status} /></td>
                   {money ? <>
@@ -144,7 +145,7 @@ export async function WoList({ listKey, searchParams }: { listKey: string; searc
                   ) : w.invoiceStatus === "NONE" ? <span className="muted small">—</span> : <Badge kind={w.invoiceStatus === "ISSUED" ? "COMPLETED" : "POSTPONED"}>{INVOICE_FLAG[w.invoiceStatus]}</Badge>}</td>
                   </> : null}
                   <td><div className="inline">{canPrio && open ? (
-                    <form action={setWorkOrderPriority} className="inline"><input type="hidden" name="id" value={w.id} /><input type="hidden" name="priority" value={isAcil(w.priority) ? "NORMAL" : "ACIL"} /><Submit className={isAcil(w.priority) ? "sm" : "sm danger"}>{isAcil(w.priority) ? "Acil değil" : "Acil yap"}</Submit></form>
+                    <KeepForm action={setWorkOrderPriority} className="inline"><input type="hidden" name="id" value={w.id} /><input type="hidden" name="priority" value={isAcil(w.priority) ? "NORMAL" : "ACIL"} /><Submit className={isAcil(w.priority) ? "sm" : "sm danger"}>{isAcil(w.priority) ? "Acil değil" : "Acil yap"}</Submit></KeepForm>
                   ) : null}<Link className="btn sm" href={`/is-emirleri/${w.id}`}>Detay</Link></div></td>
                 </tr>
               );

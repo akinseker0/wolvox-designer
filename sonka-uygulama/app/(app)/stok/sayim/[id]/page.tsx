@@ -7,6 +7,7 @@ import { PageHead, Card, Table, Empty, Stat } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { applyCount, deleteCount, saveCountLines } from "@/app/actions/stock";
 import { NumInput } from "@/components/num-input";
+import { KeepForm } from "@/components/keep-form";
 
 /** Sayım fişi: sayılan miktar girişi, fark ve fark tutarı (ortalama maliyetle), uygulama */
 export default async function SayimFisi({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ f?: string }> }) {
@@ -47,7 +48,7 @@ export default async function SayimFisi({ params, searchParams }: { params: Prom
       <Card right={<span className="inline">{tab("", "Tümü")}{tab("fark", "Farklılar")}{tab("sayilmadi", "Sayılmayanlar")}</span>}>
         <p className="small muted">Tutar ortalama maliyetle (KDV hariç). Boş bırakılan satır sayılmadı sayılır ve stoğa dokunulmaz.{draft ? " Sistem miktarı şu anki miktardır; uygulanınca o anki miktarla fark alınır." : ""}</p>
         {shown.length === 0 ? <Empty>Satır yok.</Empty> : (
-          <form action={saveCountLines}>
+          <KeepForm action={saveCountLines}>
             <input type="hidden" name="id" value={c.id} />
             <Table head={["Kod", "Ürün", "Sistem", "Sayılan", "Fark", "Fark tutarı"]}>
               {shown.map((r) => (
@@ -67,12 +68,12 @@ export default async function SayimFisi({ params, searchParams }: { params: Prom
                 <Submit className="primary">Sayılanları kaydet</Submit>
               </div>
             ) : null}
-          </form>
+          </KeepForm>
         )}
         {draft ? (
           <div className="actions" style={{ marginTop: 8 }}>
-            <form action={applyCount}><input type="hidden" name="id" value={c.id} /><Submit className="primary" confirm="Sayım uygulansın mı? Sayılan satırlarda fark stoğa işlenir; geri almak için yeni sayım gerekir.">Sayımı uygula</Submit></form>
-            <form action={deleteCount}><input type="hidden" name="id" value={c.id} /><Submit className="danger" confirm="Taslak sayım fişi silinsin mi?">Sil</Submit></form>
+            <KeepForm action={applyCount}><input type="hidden" name="id" value={c.id} /><Submit className="primary" confirm="Sayım uygulansın mı? Sayılan satırlarda fark stoğa işlenir; geri almak için yeni sayım gerekir.">Sayımı uygula</Submit></KeepForm>
+            <KeepForm action={deleteCount}><input type="hidden" name="id" value={c.id} /><Submit className="danger" confirm="Taslak sayım fişi silinsin mi?">Sil</Submit></KeepForm>
           </div>
         ) : null}
       </Card>

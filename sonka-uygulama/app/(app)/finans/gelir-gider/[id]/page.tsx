@@ -11,6 +11,7 @@ import { Submit } from "@/components/client";
 import { Attachments } from "@/components/attachments";
 import { clearAllocations, saveAllocations } from "@/app/actions/incomeExpense";
 import { NumInput } from "@/components/num-input";
+import { KeepForm } from "@/components/keep-form";
 
 /** [MÜŞTERİ 12b.10-11] Gelir / gider kalemi: fiş / belge görseli ve giderin projelere oranla dağıtımı. */
 export default async function GelirGiderKalem({ params }: { params: Promise<{ id: string }> }) {
@@ -58,7 +59,7 @@ export default async function GelirGiderKalem({ params }: { params: Promise<{ id
           ) : <p className="small muted">Genel bir gideri (örneğin kira, yakıt) bir ya da birkaç projeye oranla dağıtın; her proje kendi payını proje maliyetinde görür. Toplam %100&apos;ü geçemez, kalan kısım genel gider olarak kalır.</p>}
           {projects.length ? (
             <details open={!x.allocations.length} style={{ marginTop: 10 }}><summary>{x.allocations.length ? "Dağıtımı değiştir" : "Projelere dağıt"}</summary>
-              <form action={saveAllocations} style={{ marginTop: 10 }}>
+              <KeepForm action={saveAllocations} style={{ marginTop: 10 }}>
                 <input type="hidden" name="id" value={x.id} />
                 {rows.map((r, i) => (
                   <div key={i} className="inline" style={{ marginBottom: 6 }}>
@@ -67,10 +68,10 @@ export default async function GelirGiderKalem({ params }: { params: Promise<{ id
                   </div>
                 ))}
                 <Submit className="primary">Dağıtımı kaydet</Submit>
-              </form>
+              </KeepForm>
             </details>
           ) : <p className="small muted">Dağıtılacak proje yok.</p>}
-          {x.allocations.length ? <form action={clearAllocations} style={{ marginTop: 8 }}><input type="hidden" name="id" value={x.id} /><Submit className="sm danger" confirm="Projelere dağıtım kaldırılsın mı?">Dağıtımı kaldır</Submit></form> : null}
+          {x.allocations.length ? <KeepForm action={clearAllocations} style={{ marginTop: 8 }}><input type="hidden" name="id" value={x.id} /><Submit className="sm danger" confirm="Projelere dağıtım kaldırılsın mı?">Dağıtımı kaldır</Submit></KeepForm> : null}
         </Card>
       ) : null}
       <Attachments type="LedgerItem" id={x.id} user={u} title="Fiş / belge görselleri" />

@@ -3,13 +3,14 @@ import { requirePerm } from "@/lib/auth";
 import { PageHead, Card, F } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { savePartner } from "@/app/actions/settings";
+import { KeepForm } from "@/components/keep-form";
 
 export default async function YeniPartner() {
   await requirePerm("partners.manage");
   return (
     <>
       <PageHead title="Yeni partner firma" sub="Kaydedince partnerin kasası ve deposu kendiliğinden açılır." />
-      <form action={savePartner}>
+      <KeepForm action={savePartner}>
         <Card>
           <div className="form-grid">
             <F label="Firma adı *"><input name="name" required /></F>
@@ -20,7 +21,7 @@ export default async function YeniPartner() {
           </div>
           <div className="actions" style={{ marginTop: 10 }}><Link className="btn" href="/ayarlar/partnerler">Vazgeç</Link><Submit className="primary">Partneri kaydet</Submit></div>
         </Card>
-      </form>
+      </KeepForm>
     </>
   );
 }

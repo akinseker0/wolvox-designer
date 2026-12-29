@@ -13,6 +13,7 @@ import { setQuoteStatus, deleteQuote, mailQuote, reviseQuote, saveQuoteTemplate,
 import { docShareToken, SEND_STATUS } from "@/lib/docSend";
 import { appBaseUrl } from "@/lib/pay/core";
 import { mailReady } from "@/lib/mail";
+import { KeepForm } from "@/components/keep-form";
 
 export default async function Teklif({ params }: { params: Promise<{ id: string }> }) {
   const me = await requirePerm("quotes.manage");
@@ -49,17 +50,17 @@ export default async function Teklif({ params }: { params: Promise<{ id: string 
               <>
                 <div className="actions">
                   {Object.entries(QUOTE_STATUS).filter(([k]) => k !== "REJECTED").map(([k, v]) => (
-                    <form key={k} action={setQuoteStatus}>
+                    <KeepForm key={k} action={setQuoteStatus}>
                       <input type="hidden" name="id" value={q.id} /><input type="hidden" name="status" value={k} />
                       <button className={q.status === k ? "primary" : ""} disabled={q.status === k}>{v}</button>
-                    </form>
+                    </KeepForm>
                   ))}
                 </div>
-                <form action={setQuoteStatus} className="inline" style={{ marginTop: 8 }}>
+                <KeepForm action={setQuoteStatus} className="inline" style={{ marginTop: 8 }}>
                   <input type="hidden" name="id" value={q.id} /><input type="hidden" name="status" value="REJECTED" />
                   <input name="reason" placeholder="Ret nedeni (fiyat yüksek, başka firma...)" defaultValue={q.rejectReason ?? ""} required style={{ minWidth: 220 }} />
                   <button className={q.status === "REJECTED" ? "primary" : ""}>Reddedildi</button>
-                </form>
+                </KeepForm>
               </>
             )}
             {q.approvedAt ? <p className="small">Onay tarihi: {q.approvedAt.toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" })}</p> : null}
@@ -77,7 +78,7 @@ export default async function Teklif({ params }: { params: Promise<{ id: string 
                 </tr>
               ))}
             </Table>
-            {!old ? <form action={reviseQuote} style={{ marginTop: 8 }}><input type="hidden" name="id" value={q.id} /><Submit confirm="Yeni revizyon açılsın mı? Bu hali salt okunur kalır.">Revizyon oluştur</Submit></form> : null}
+            {!old ? <KeepForm action={reviseQuote} style={{ marginTop: 8 }}><input type="hidden" name="id" value={q.id} /><Submit confirm="Yeni revizyon açılsın mı? Bu hali salt okunur kalır.">Revizyon oluştur</Submit></KeepForm> : null}
           </Card>
           <Card title="WhatsApp">
             <p className="small">Mesajda teklifin PDF bağlantısı (30 gün geçerli) vardır. WhatsApp Business API bağlanınca doğrudan gönderilir; şimdilik WhatsApp açılır.</p>
@@ -86,12 +87,12 @@ export default async function Teklif({ params }: { params: Promise<{ id: string 
           </Card>
           <Card title="E-posta">
             {mailOn ? <p className="small muted">Teklif PDF ekiyle gönderilir; yanıtlar sizin e-posta adresinize gelir.</p> : <p className="small muted">E-posta (SMTP) bağlantısı kapalı; istek kaydedilir ama e-posta gitmez. Ayarlar &gt; Entegrasyonlar &gt; E-posta (SMTP) bölümünden açılır.</p>}
-            <form action={mailQuote} className="form-grid">
+            <KeepForm action={mailQuote} className="form-grid">
               <input type="hidden" name="id" value={q.id} />
               <label className="f wide">Alıcı<input type="email" name="to" defaultValue={p.email ?? ""} required /></label>
               <label className="f wide">Mesaj<textarea name="message" rows={3} defaultValue={`Merhaba, ${no} numaralı teklifimiz ektedir.`} /></label>
               <div className="wide"><button>{mailOn ? "Gönder" : "Kaydet"}</button></div>
-            </form>
+            </KeepForm>
           </Card>
           {logs.length ? (
             <Card title="Gönderim geçmişi">
@@ -101,18 +102,18 @@ export default async function Teklif({ params }: { params: Promise<{ id: string 
             </Card>
           ) : null}
           <Card title="Şablon olarak kaydet">
-            <form action={saveQuoteTemplate} className="inline">
+            <KeepForm action={saveQuoteTemplate} className="inline">
               <input type="hidden" name="id" value={q.id} />
               <input name="name" placeholder="Örn. 5 aşamalı tezgah altı arıtma" required maxLength={120} />
               <button>Kaydet</button>
-            </form>
+            </KeepForm>
           </Card>
           {can(me, "quotes.delete") ? (
             <Card title="Teklifi sil">
-              <form action={deleteQuote}>
+              <KeepForm action={deleteQuote}>
                 <input type="hidden" name="id" value={q.id} />
                 <Submit className="danger" confirm="Teklif silinsin mi? Bu geri alınamaz.">Sil</Submit>
-              </form>
+              </KeepForm>
             </Card>
           ) : null}
         </div>

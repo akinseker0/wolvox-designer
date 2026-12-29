@@ -9,6 +9,7 @@ import { setPriceListLine, removePriceListLine, fillPriceList, deletePriceList }
 import { PriceListForm } from "../list-form";
 import { Attachments } from "@/components/attachments";
 import { NumInput } from "@/components/num-input";
+import { KeepForm } from "@/components/keep-form";
 
 export default async function FiyatListesi({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
   const me = await requirePerm("pricelists.manage", "catalog.manage");
@@ -54,10 +55,10 @@ export default async function FiyatListesi({ params, searchParams }: { params: P
                   <td><span className="inline"><NumInput kind="price" form={`ekle-${p.id}`} name="price" min="0" required defaultValue={x ? String(n(x.price)) : ""} placeholder="Fiyat" style={{ width: 110 }} /><span className="small muted">{cur === "TRY" ? "TL" : cur}</span></span></td>
                   <td><NumInput kind="pct" form={`ekle-${p.id}`} name="discountPct" min="0" max="100" defaultValue={x && n(x.discountPct) ? String(n(x.discountPct)) : ""} placeholder="İsk. %" style={{ width: 80 }} /></td>
                   <td className="c">
-                    <form id={`ekle-${p.id}`} action={setPriceListLine}>
+                    <KeepForm id={`ekle-${p.id}`} action={setPriceListLine}>
                       <input type="hidden" name="priceListId" value={l.id} /><input type="hidden" name="productId" value={p.id} />
                       <button className="sm">{x ? "Güncelle" : "Ekle"}</button>
-                    </form>
+                    </KeepForm>
                   </td>
                 </tr>
               );
@@ -76,11 +77,11 @@ export default async function FiyatListesi({ params, searchParams }: { params: P
                 <td><NumInput kind="pct" form={`satir-${x.id}`} name="discountPct" min="0" max="100" defaultValue={n(x.discountPct) ? String(n(x.discountPct)) : ""} placeholder="İsk. %" style={{ width: 80 }} /></td>
                 <td className="c">
                   <span className="inline" style={{ justifyContent: "center" }}>
-                    <form id={`satir-${x.id}`} action={setPriceListLine}>
+                    <KeepForm id={`satir-${x.id}`} action={setPriceListLine}>
                       <input type="hidden" name="priceListId" value={l.id} /><input type="hidden" name="productId" value={x.productId} />
                       <button className="sm">Kaydet</button>
-                    </form>
-                    <form action={removePriceListLine}><input type="hidden" name="id" value={x.id} /><Submit className="sm">Çıkar</Submit></form>
+                    </KeepForm>
+                    <KeepForm action={removePriceListLine}><input type="hidden" name="id" value={x.id} /><Submit className="sm">Çıkar</Submit></KeepForm>
                   </span>
                 </td>
               </tr>
@@ -90,20 +91,20 @@ export default async function FiyatListesi({ params, searchParams }: { params: P
       </Card>
       {cur === "TRY" ? (
         <Card title={buy ? "Kart alış fiyatından toplu doldur" : "Kart fiyatından toplu doldur"}>
-          <form action={fillPriceList} className="inline">
+          <KeepForm action={fillPriceList} className="inline">
             <input type="hidden" name="priceListId" value={l.id} />
             <select name="categoryId"><option value="">Tüm ürünler</option>{cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
             <label className="inline small">Değişim %<NumInput kind="money" name="change" defaultValue="0" style={{ width: 90 }} /></label>
             <label className="inline small"><input type="checkbox" name="overwrite" /> Listede olanları da güncelle</label>
             <Submit confirm="Ürün kartı fiyatları bu yüzdeyle listeye yazılsın mı?">Doldur</Submit>
-          </form>
+          </KeepForm>
           <p className="small muted">{buy ? "Ürün kartındaki TL alış fiyatı (KDV hariç) yazılır; tedarikçinin zammı için yüzde girin. Kart fiyatı listenin KDV durumuna çevrilir." : "Örn. bayi listesi için -15 yazın. Kart fiyatı listenin KDV durumuna çevrilir."}</p>
         </Card>
       ) : null}
       {buy ? <Attachments type="PriceList" id={l.id} user={me} title="Tedarikçinin gönderdiği liste (PDF, Excel, görsel)" /> : null}
       <Card title="Liste bilgileri"><PriceListForm l={l} /></Card>
       <Card title="Listeyi sil">
-        <form action={deletePriceList}><input type="hidden" name="id" value={l.id} /><Submit className="danger" confirm="Liste ve içindeki fiyatlar silinsin mi?">Sil</Submit></form>
+        <KeepForm action={deletePriceList}><input type="hidden" name="id" value={l.id} /><Submit className="danger" confirm="Liste ve içindeki fiyatlar silinsin mi?">Sil</Submit></KeepForm>
       </Card>
     </>
   );

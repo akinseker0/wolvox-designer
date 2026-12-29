@@ -18,6 +18,7 @@ import { assignWorkOrder, setWorkOrderPriority } from "@/app/actions/workorders"
 import { ChequeDueCard } from "@/components/cheque-due";
 import { CardDueCard } from "@/components/card-due";
 import { CollectDueCard } from "@/components/collect-due";
+import { KeepForm } from "@/components/keep-form";
 
 /** Ana sayfa rol bazlı (00-genel-iskelet.md): finans gören → Operasyon Merkezi; teknisyen → kendi açık işleri; diğer → karşılama. */
 export default async function Home({ searchParams }: { searchParams: Promise<{ grup?: string; liste?: string; donem?: string; bas?: string; bit?: string; yil?: string; personel?: string }> }) {
@@ -318,17 +319,17 @@ async function Operasyon({ u, grup: grupParam, liste, donem, bas, bit, yil, pers
                   <td><Link href={`/is-emirleri/${w.id}`}>#{w.orderNo}</Link></td>
                   <td>{w.customer.name}</td><td>{w.service.name}</td><td>{w.address?.district ?? "—"}</td>{groupCol ? <td>{w.partner?.name ?? company}</td> : null}
                   <td>{can(u, "workorders.edit") && ["CENTER", "ASSIGNED", "POSTPONED"].includes(w.status) ? (
-                    <form action={setWorkOrderPriority} className="inline"><input type="hidden" name="id" value={w.id} /><input type="hidden" name="priority" value={isAcil(w.priority) ? "NORMAL" : "ACIL"} />
+                    <KeepForm action={setWorkOrderPriority} className="inline"><input type="hidden" name="id" value={w.id} /><input type="hidden" name="priority" value={isAcil(w.priority) ? "NORMAL" : "ACIL"} />
                       {isAcil(w.priority) ? <Badge kind="CANCELLED">Acil</Badge> : null}<Submit className={isAcil(w.priority) ? "sm" : "sm danger"}>{isAcil(w.priority) ? "Acil değil" : "Acil yap"}</Submit>
-                    </form>
+                    </KeepForm>
                   ) : isAcil(w.priority) ? <Badge kind="CANCELLED">Acil</Badge> : "—"}</td>
                   <td>{woKey === "tamamlanan" ? d(w.doneAt ?? w.completedAt) : <>{d(w.scheduledAt)}{w.appointmentAt ? <b> {hhmm(w.appointmentAt)}</b> : null}</>}</td>
                   <td>{can(u, "workorders.assign") && ["CENTER", "ASSIGNED", "POSTPONED"].includes(w.status) ? (
-                    <form action={assignWorkOrder} className="inline">
+                    <KeepForm action={assignWorkOrder} className="inline">
                       <input type="hidden" name="id" value={w.id} />
                       <select name="technicianId" defaultValue={w.technicianId ?? ""}><option value="">Personel ata</option>{techs.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
                       <Submit className="sm">Ata</Submit>
-                    </form>
+                    </KeepForm>
                   ) : w.technician?.name ?? "—"}</td>
                   <td><WoBadge status={w.status} /></td><td className="r">{tl(w.totalAmount)}</td>
                   <td><Link className="btn sm" href={`/is-emirleri/${w.id}`}>Detay</Link></td>

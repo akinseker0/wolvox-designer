@@ -10,6 +10,7 @@ import { adjustLevel, deleteLevel } from "@/app/actions/stock";
 import { FEATURES } from "@/lib/features";
 import { StockOps } from "./stock-ops";
 import { NumInput } from "@/components/num-input";
+import { KeepForm } from "@/components/keep-form";
 
 type SP = { q?: string; depo?: string; eksi?: string; urun?: string; islem?: string };
 
@@ -115,9 +116,9 @@ export default async function Stok({ searchParams }: { searchParams: Promise<SP>
                 {manage ? (
                   <td><div className="actions">
                     <details><summary className="small">Düzelt</summary>
-                      <form action={adjustLevel} className="inline"><input type="hidden" name="id" value={l.id} /><NumInput kind="qty" name="quantity" defaultValue={String(n(l.quantity))} style={{ width: 80 }} /><input name="note" placeholder="Not (ör. yanlış girilmiş)" /><Submit className="sm">Kaydet</Submit></form>
+                      <KeepForm action={adjustLevel} className="inline"><input type="hidden" name="id" value={l.id} /><NumInput kind="qty" name="quantity" defaultValue={String(n(l.quantity))} style={{ width: 80 }} /><input name="note" placeholder="Not (ör. yanlış girilmiş)" /><Submit className="sm">Kaydet</Submit></KeepForm>
                     </details>
-                    <form action={deleteLevel}><input type="hidden" name="id" value={l.id} /><Submit className="sm danger" confirm="Stok kaydı silinsin mi? Miktar sıfırlanır.">Sil</Submit></form>
+                    <KeepForm action={deleteLevel}><input type="hidden" name="id" value={l.id} /><Submit className="sm danger" confirm="Stok kaydı silinsin mi? Miktar sıfırlanır.">Sil</Submit></KeepForm>
                   </div></td>
                 ) : null}
               </tr>

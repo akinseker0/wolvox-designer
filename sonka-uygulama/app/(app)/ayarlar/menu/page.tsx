@@ -6,6 +6,7 @@ import { Submit } from "@/components/client";
 import { resetMenuLayout, saveMenuLayout } from "@/app/actions/settings";
 import { DragRows } from "./drag";
 import { routeOff } from "@/lib/features";
+import { KeepForm } from "@/components/keep-form";
 
 // Kapatılan modüller (kiralama, santral, partner) menü düzeninde de görünmez
 const MENU = ALL_MENU.filter((m) => !routeOff(m.href)).map((m) => (m.children ? { ...m, children: m.children.filter((c) => !routeOff(c.href.split("?")[0])) } : m));
@@ -20,7 +21,7 @@ export default async function MenuDuzeni() {
   return (
     <>
       <PageHead title="Menü düzeni" sub="Soldaki menünün sırası, adları ve simgeleri firmadaki herkes için değişir. Kimin neyi göreceğini yine yetkiler belirler." />
-      <form action={saveMenuLayout}>
+      <KeepForm action={saveMenuLayout}>
         <Card title="Favoriler">
           {favs.length ? (
             <>
@@ -86,8 +87,8 @@ export default async function MenuDuzeni() {
           <p className="small muted">Ayarlar menüsü gizlenemez ve taşınamaz, böylece düzen geri alınabilir. Başka menünün altına taşınan menü, o menünün açılır listesinde son sırada görünür; o menüyü göremeyen kullanıcıda yerinde kalır.</p>
           <div className="actions"><Submit className="primary">Kaydet</Submit></div>
         </Card>
-      </form>
-      <form action={resetMenuLayout} style={{ marginBottom: 14 }}><Submit confirm="Menü varsayılan sıraya, adlara ve simgelere dönsün mü?">Varsayılana dön</Submit></form>
+      </KeepForm>
+      <KeepForm action={resetMenuLayout} style={{ marginBottom: 14 }}><Submit confirm="Menü varsayılan sıraya, adlara ve simgelere dönsün mü?">Varsayılana dön</Submit></KeepForm>
     </>
   );
 }

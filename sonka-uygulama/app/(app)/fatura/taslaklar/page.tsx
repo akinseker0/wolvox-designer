@@ -8,6 +8,7 @@ import { asLines, totalsOf } from "@/lib/invoice";
 import { deleteInvoiceDraft } from "@/app/actions/invoices";
 import { FaturaNav } from "../nav";
 import { jl } from "@/lib/jsonList";
+import { KeepForm } from "@/components/keep-form";
 
 export default async function Taslaklar() {
   const me = await requirePerm("invoice.draft", "invoice.issue");
@@ -34,7 +35,7 @@ export default async function Taslaklar() {
                   <td className="r">{money(totalsOf(r.totals).total, r.currency)}</td>
                   <td>{users.find((u) => u.id === r.createdById)?.name ?? "—"}</td>
                   <td className="small">{r.updatedAt.toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })}</td>
-                  <td><div className="actions"><Link className="btn sm" href={`/fatura/${r.id}`}>Aç</Link>{can(me, "invoice.draft", "invoice.issue") ? <form action={deleteInvoiceDraft}><input type="hidden" name="id" value={r.id} /><Submit className="sm danger" confirm="Taslak silinsin mi?">Sil</Submit></form> : null}</div></td>
+                  <td><div className="actions"><Link className="btn sm" href={`/fatura/${r.id}`}>Aç</Link>{can(me, "invoice.draft", "invoice.issue") ? <KeepForm action={deleteInvoiceDraft}><input type="hidden" name="id" value={r.id} /><Submit className="sm danger" confirm="Taslak silinsin mi?">Sil</Submit></KeepForm> : null}</div></td>
                 </tr>
               );
             })}

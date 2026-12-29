@@ -14,6 +14,7 @@ import { transferMoney } from "@/app/actions/bank";
 import { F } from "@/components/ui";
 import { PeriodNav } from "../period-nav";
 import { NumInput } from "@/components/num-input";
+import { KeepForm } from "@/components/keep-form";
 
 type SP = Record<string, string | undefined>;
 
@@ -102,7 +103,7 @@ export default async function Kasalar({ searchParams }: { searchParams: Promise<
       </Card>
       <details className="card">
         <summary><b>Kasa transferi / döviz alış-satış</b></summary>
-        <form action={transferMoney} className="form-grid" style={{ marginTop: 10 }}>
+        <KeepForm action={transferMoney} className="form-grid" style={{ marginTop: 10 }}>
           <label className="f">Kaynak kasa<select name="from" required defaultValue="">{[<option key="" value="" disabled>Seçin</option>, ...all.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)]}</select></label>
           <label className="f">Hedef kasa<select name="to" required defaultValue="">{[<option key="" value="" disabled>Seçin</option>, ...all.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)]}</select></label>
           <label className="f">Tutar<NumInput kind="money" name="amount" min="0.01" required /></label>
@@ -111,7 +112,7 @@ export default async function Kasalar({ searchParams }: { searchParams: Promise<
           <F label="Dekont no"><input name="docNo" /></F>
           <label className="f">Açıklama<input name="note" placeholder="Örn. bankaya yatırıldı" /></label>
           <div className="wide"><Submit className="primary">Aktar</Submit></div>
-        </form>
+        </KeepForm>
       </details>
       {defs ? <KasaTanimlari /> : null}
     </>

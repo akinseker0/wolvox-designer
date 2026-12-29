@@ -11,6 +11,7 @@ import { einvState, PROVIDER_LABEL, PROVIDER_FROM } from "@/lib/einvoice/manager
 import { fetchIncoming, answerIncoming } from "@/app/actions/efatura";
 import { incomingToPurchase } from "@/app/actions/purchases";
 import { FaturaNav } from "../nav";
+import { KeepForm } from "@/components/keep-form";
 
 export default async function Gelen({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const me = await requirePerm("invoice.view", "invoice.issue");
@@ -38,7 +39,7 @@ export default async function Gelen({ searchParams }: { searchParams: Promise<Re
     <>
       <PageHead title="e-Fatura ile gelen alış faturaları" sub={`Firmanıza ${live ? PROVIDER_LABEL[tc.provider] : "entegratör"} üzerinden gelen e-Faturalar.`}>
         {live && can(me, "invoice.issue", "purchase.manage") ? (
-          <form action={fetchIncoming} className="inline"><input type="hidden" name="bas" value={bas} /><input type="hidden" name="bit" value={bit} /><Submit>{PROVIDER_FROM[tc.provider]} yenile</Submit></form>
+          <KeepForm action={fetchIncoming} className="inline"><input type="hidden" name="bas" value={bas} /><input type="hidden" name="bit" value={bit} /><Submit>{PROVIDER_FROM[tc.provider]} yenile</Submit></KeepForm>
         ) : null}
         <Link className="btn" href="/fatura/satislar">Satış faturaları</Link>
       </PageHead>
@@ -69,12 +70,12 @@ export default async function Gelen({ searchParams }: { searchParams: Promise<Re
                   <td>
                     {r.responseStatus ? <>{r.responseStatus === "KABUL" ? "Kabul" : "Ret"}{r.responseNote ? <div className="small muted">{r.responseNote}</div> : null}</> : open ? (
                       <div className="inline">
-                        <form action={answerIncoming}><input type="hidden" name="id" value={r.id} /><input type="hidden" name="answer" value="KABUL" /><Submit className="sm" confirm="Fatura kabul edilsin mi? Bu yanıt gönderene gider ve geri alınamaz.">Kabul</Submit></form>
-                        <form action={answerIncoming} className="inline"><input type="hidden" name="id" value={r.id} /><input type="hidden" name="answer" value="RED" /><input name="reason" placeholder="Ret açıklaması" required style={{ width: 140 }} /><Submit className="sm danger" confirm="Fatura reddedilsin mi? Bu yanıt gönderene gider ve geri alınamaz.">Ret</Submit></form>
+                        <KeepForm action={answerIncoming}><input type="hidden" name="id" value={r.id} /><input type="hidden" name="answer" value="KABUL" /><Submit className="sm" confirm="Fatura kabul edilsin mi? Bu yanıt gönderene gider ve geri alınamaz.">Kabul</Submit></KeepForm>
+                        <KeepForm action={answerIncoming} className="inline"><input type="hidden" name="id" value={r.id} /><input type="hidden" name="answer" value="RED" /><input name="reason" placeholder="Ret açıklaması" required style={{ width: 140 }} /><Submit className="sm danger" confirm="Fatura reddedilsin mi? Bu yanıt gönderene gider ve geri alınamaz.">Ret</Submit></KeepForm>
                       </div>
                     ) : "—"}
                   </td>
-                  <td>{pur ? <Link href={`/fatura/alis/${pur.id}`}>{pur.docNo ?? "Taslak"}</Link> : buy && r.responseStatus !== "RED" ? <form action={incomingToPurchase}><input type="hidden" name="id" value={r.id} /><Submit className="sm">Alışa aktar</Submit></form> : "—"}</td>
+                  <td>{pur ? <Link href={`/fatura/alis/${pur.id}`}>{pur.docNo ?? "Taslak"}</Link> : buy && r.responseStatus !== "RED" ? <KeepForm action={incomingToPurchase}><input type="hidden" name="id" value={r.id} /><Submit className="sm">Alışa aktar</Submit></KeepForm> : "—"}</td>
                 </tr>
               );
             })}

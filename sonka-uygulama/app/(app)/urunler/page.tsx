@@ -13,6 +13,7 @@ import { PRODUCT_KIND, reservedMap, serialBalances } from "@/lib/stockExtra";
 import { ProductForm } from "./product-form";
 import { FEATURES } from "@/lib/features";
 import { NumInput } from "@/components/num-input";
+import { KeepForm } from "@/components/keep-form";
 
 type SP = { q?: string; grup?: string; tur?: string; id?: string; bas?: string; bit?: string; sayfa?: string };
 const PAGE = 500;
@@ -113,23 +114,23 @@ export default async function Urunler({ searchParams }: { searchParams: Promise<
                 </div>
                 {/* [MÜŞTERİ 2026-12-22] Garantili ürün ve garanti süresi kartın üstünde, kendi Kaydet düğmesiyle */}
                 {can(u, "catalog.manage") ? (
-                  <form action={saveProductWarranty} className="warranty-card" key={`${sel.id}-${sel.warranty}-${sel.warrantyMonths}`}>
+                  <KeepForm action={saveProductWarranty} className="warranty-card" key={`${sel.id}-${sel.warranty}-${sel.warrantyMonths}`}>
                     <input type="hidden" name="id" value={sel.id} />
                     <WarrantyField defaultOn={sel.warranty} defaultMonths={sel.warrantyMonths} save={<Submit className="sm primary">Kaydet</Submit>} />
-                  </form>
+                  </KeepForm>
                 ) : sel.warranty ? <p className="small"><b>Garantili ürün{sel.warrantyMonths ? ` · ${monthsText(sel.warrantyMonths)}` : ""}</b></p> : null}
                 {/* [MÜŞTERİ 2026-12-21] Ürün resmi kalır (teklifte de görünür); teknik doküman bölümü kapalı */}
                 <div className="row-between" style={{ marginBottom: 8, gap: 8, flexWrap: "wrap" }}>
                   {sel.imageUrl ? <img src={sel.imageUrl} alt={`${sel.name} resmi`} style={{ maxHeight: 90, borderRadius: 6 }} /> : <span className="muted small">Ürün resmi yok</span>}
                   {can(u, "catalog.manage") ? (
                     <span className="inline">
-                      <form action={uploadProductImage} className="inline"><input type="hidden" name="id" value={sel.id} /><input type="file" name="file" accept="image/*" required aria-label="Ürün resmi" /><Submit className="sm">{sel.imageUrl ? "Resmi değiştir" : "Resim ekle"}</Submit></form>
-                      {sel.imageUrl ? <form action={removeProductImage}><input type="hidden" name="id" value={sel.id} /><Submit className="sm danger" confirm="Ürün resmi kaldırılsın mı? Tekliflerde de görünmez.">Resmi kaldır</Submit></form> : null}
+                      <KeepForm action={uploadProductImage} className="inline"><input type="hidden" name="id" value={sel.id} /><input type="file" name="file" accept="image/*" required aria-label="Ürün resmi" /><Submit className="sm">{sel.imageUrl ? "Resmi değiştir" : "Resim ekle"}</Submit></KeepForm>
+                      {sel.imageUrl ? <KeepForm action={removeProductImage}><input type="hidden" name="id" value={sel.id} /><Submit className="sm danger" confirm="Ürün resmi kaldırılsın mı? Tekliflerde de görünmez.">Resmi kaldır</Submit></KeepForm> : null}
                     </span>
                   ) : null}
                 </div>
                 <ProductForm p={sel} rate={r} />
-                {can(u, "catalog.delete") ? <form action={deleteProduct} style={{ marginTop: 8 }}><input type="hidden" name="id" value={sel.id} /><Submit className="sm danger" confirm="Ürün silinsin mi?">Sil</Submit></form> : null}
+                {can(u, "catalog.delete") ? <KeepForm action={deleteProduct} style={{ marginTop: 8 }}><input type="hidden" name="id" value={sel.id} /><Submit className="sm danger" confirm="Ürün silinsin mi?">Sil</Submit></KeepForm> : null}
               </Card>
               {can(u, "stock.manage") ? <p className="actions"><Link className="btn" href={`/stok?urun=${sel.id}&islem=IN#stok-islem`}>Stok girişi</Link><Link className="btn" href={`/stok?urun=${sel.id}&islem=OUT#stok-islem`}>Stok çıkışı</Link><Link className="btn" href={`/stok?urun=${sel.id}&islem=TRANSFER#stok-islem`}>Transfer</Link></p> : null}
               <Card title="Depolardaki miktar" right={<span className="small muted">Toplam {qty(bal.get(sel.id) ?? 0)} {sel.unit?.name ?? ""}</span>}>
@@ -144,12 +145,12 @@ export default async function Urunler({ searchParams }: { searchParams: Promise<
                           {FEATURES.partner ? <td>{refs!.ownerName(w.owner as never, w.ownerPartnerId)}</td> : null}
                           <td className="r"><b style={w.qty < 0 || low ? { color: "var(--bad)" } : undefined}>{qty(w.qty)}</b> {sel.unit?.name ?? ""}{low ? <div className="small" style={{ color: "var(--bad)" }}>min {qty(loc!.minQty!)} altında</div> : null}</td>
                           <td>{can(u, "stock.manage") && w.owner === "FIRMA" && refs!.warehouses.some((x) => x.id === w.whId && x.type !== "PARTNER") ? (
-                            <form action={saveLocation} className="inline">
+                            <KeepForm action={saveLocation} className="inline">
                               <input type="hidden" name="productId" value={sel.id} /><input type="hidden" name="warehouseId" value={w.whId} />
                               <NumInput kind="qty" name="minQty" placeholder="Min" aria-label={`${w.name} min`} defaultValue={loc?.minQty != null ? String(n(loc.minQty)) : ""} style={{ width: 64 }} />
                               <NumInput kind="qty" name="maxQty" placeholder="Max" aria-label={`${w.name} max`} defaultValue={loc?.maxQty != null ? String(n(loc.maxQty)) : ""} style={{ width: 64 }} />
                               <Submit className="sm">Kaydet</Submit>
-                            </form>
+                            </KeepForm>
                           ) : <span className="small muted">{loc?.minQty != null || loc?.maxQty != null ? `${loc?.minQty != null ? qty(loc.minQty) : "—"} / ${loc?.maxQty != null ? qty(loc.maxQty) : "—"}` : "—"}</span>}</td>
                         </tr>
                       );
@@ -180,7 +181,7 @@ export default async function Urunler({ searchParams }: { searchParams: Promise<
                   <Table head={["Tarih", "İşlem", "Miktar", "Açıklama", "Depo", ...(FEATURES.partner ? ["Sahibi"] : []), "Yapan", ""]}
                     foot={<tr><td colSpan={FEATURES.partner ? 8 : 7} className="small">{FEATURES.partner ? `${refs!.company} malı giren` : "Giren"}: <b>{qty(firmaIn)}</b> · çıkan: <b>{qty(firmaOut ? -firmaOut : 0)}</b> · kalan (tüm depolar): <b>{qty(bal.get(sel.id) ?? 0)}</b></td></tr>}>
                     {moves.map((m) => <tr key={m.id}><td>{dt(m.date ?? m.createdAt)}</td><td>{moveKindLabel(m)}</td><td className="r">{qty(m.quantity)}</td><td className="small">{(() => { const r = src(m); return r ? (r.href ? <Link href={r.href}>{r.label}</Link> : r.label) : null; })()} {m.note}</td><td>{m.warehouse.name}</td>{FEATURES.partner ? <td>{refs!.ownerName(m.owner, m.ownerPartnerId)}</td> : null}<td>{m.user?.name ?? "—"}</td>
-                      <td>{delMove && m.manual && m.kind !== "LOAN" ? <form action={deleteMovement}><input type="hidden" name="id" value={m.id} /><Submit className="sm danger" confirm="Hareket silinsin mi? Miktar geri alınır.">Sil</Submit></form> : null}</td></tr>)}
+                      <td>{delMove && m.manual && m.kind !== "LOAN" ? <KeepForm action={deleteMovement}><input type="hidden" name="id" value={m.id} /><Submit className="sm danger" confirm="Hareket silinsin mi? Miktar geri alınır.">Sil</Submit></KeepForm> : null}</td></tr>)}
                   </Table>
                 )}
               </Card>

@@ -5,6 +5,7 @@ import { PageHead, Card, Table, Empty, F } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { showPhone } from "@/lib/format";
 import { saveVehicle, deleteVehicle } from "@/app/actions/waybills";
+import { KeepForm } from "@/components/keep-form";
 
 /** [MÜŞTERİ 9b.2-4] Sevkiyat araçları: plaka, dorse, sürücü. İrsaliyede seçilince sevk bilgisi araçtan dolar. */
 export default async function Araclar({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
@@ -18,7 +19,7 @@ export default async function Araclar({ searchParams }: { searchParams: Promise<
         <Link className="btn" href="/irsaliye">İrsaliyeler</Link>
       </PageHead>
       <Card title={ed ? `Düzenle: ${ed.plate}` : "Araç ekle"}>
-        <form action={saveVehicle} className="form-grid">
+        <KeepForm action={saveVehicle} className="form-grid">
           {ed ? <input type="hidden" name="id" value={ed.id} /> : null}
           <F label="Plaka"><input name="plate" required maxLength={20} defaultValue={ed?.plate ?? ""} /></F>
           <F label="Dorse plakası"><input name="trailerPlate" maxLength={20} defaultValue={ed?.trailerPlate ?? ""} /></F>
@@ -29,7 +30,7 @@ export default async function Araclar({ searchParams }: { searchParams: Promise<
           <F label="Durum"><select name="isActive" defaultValue={ed && !ed.isActive ? "off" : "on"}><option value="on">Kullanımda</option><option value="off">Pasif</option></select></F>
           <F label="Not" wide><input name="note" maxLength={500} defaultValue={ed?.note ?? ""} /></F>
           <div className="wide"><Submit className="primary">{ed ? "Kaydet" : "Ekle"}</Submit>{ed ? <> <Link className="btn" href="/irsaliye/araclar">Vazgeç</Link></> : null}</div>
-        </form>
+        </KeepForm>
       </Card>
       <Card>
         {!vs.length ? <Empty>Henüz araç yok. Sevkiyatta kullanılan araçları sağdaki formdan ekleyin.</Empty> : (
@@ -44,7 +45,7 @@ export default async function Araclar({ searchParams }: { searchParams: Promise<
                 <td>{v.isActive ? "Kullanımda" : <span className="muted">Pasif</span>}</td>
                 <td><div className="actions">
                   <Link className="btn sm" href={`/irsaliye/araclar?duzenle=${v.id}`}>Düzenle</Link>
-                  <form action={deleteVehicle}><input type="hidden" name="id" value={v.id} /><Submit className="sm danger" confirm={v._count.waybills ? "Araç irsaliyelerde kullanıldı; silinmez, pasif yapılır. Devam edilsin mi?" : "Araç silinsin mi?"}>Sil</Submit></form>
+                  <KeepForm action={deleteVehicle}><input type="hidden" name="id" value={v.id} /><Submit className="sm danger" confirm={v._count.waybills ? "Araç irsaliyelerde kullanıldı; silinmez, pasif yapılır. Devam edilsin mi?" : "Araç silinsin mi?"}>Sil</Submit></KeepForm>
                 </div></td>
               </tr>
             ))}

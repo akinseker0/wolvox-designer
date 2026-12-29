@@ -22,6 +22,7 @@ import {
   addCariMovement, deleteCariMovement, resyncCustomerCari, addKurFarki, markStatementShared,
 } from "@/app/actions/cari";
 import { NumInput } from "@/components/num-input";
+import { KeepForm } from "@/components/keep-form";
 
 const DOC_HREF: Record<string, string> = { WorkOrder: "/is-emirleri/", Sale: "/satis/", RentalContract: "/kiralama/", Project: "/projeler/", Invoice: "/fatura/", Cheque: "/finans/cek-senet/" };
 
@@ -100,7 +101,7 @@ export default async function CariEkstre({ params, searchParams }: { params: Pro
                 <td className="nowrap">
                   {payByAm.get(r.id) ? <RefundForm p={payByAm.get(r.id)!} left={payLeft.get(payByAm.get(r.id)!.id) ?? 0} back={`/musteriler/${c.id}/cari`} /> : null}
                   {!r.auto && (r.kind === "CARI_TAHSILAT" || r.kind === "CARI_ODEME") ? <a className="btn sm" href={`/makbuz-pdf/${r.id}`} target="_blank" rel="noreferrer">Makbuz</a> : null}
-                  {manage && !r.auto ? <form action={deleteCariMovement} style={{ display: "inline" }}><input type="hidden" name="id" value={r.id} /><Submit className="sm danger" confirm={r.pairId ? "Virman iki caride birden geri alınsın mı?" : r.cashMovementId ? "Hareket geri alınsın mı? Kasaya / bankaya ters kayıt yazılır." : "Hareket silinsin mi?"}>Geri al</Submit></form> : null}
+                  {manage && !r.auto ? <KeepForm action={deleteCariMovement} style={{ display: "inline" }}><input type="hidden" name="id" value={r.id} /><Submit className="sm danger" confirm={r.pairId ? "Virman iki caride birden geri alınsın mı?" : r.cashMovementId ? "Hareket geri alınsın mı? Kasaya / bankaya ters kayıt yazılır." : "Hareket silinsin mi?"}>Geri al</Submit></KeepForm> : null}
                 </td>
               </tr>
             ))}
@@ -113,7 +114,7 @@ export default async function CariEkstre({ params, searchParams }: { params: Pro
       {manage ? (
         <div className="grid g2">
           <Card title="Tahsilat / ödeme" id="tahsilat">
-            <form action={addCariMovement} className="form-grid" data-offline="cariTahsilat" data-offline-if="kind=CARI_TAHSILAT;currency=TRY|" data-offline-summary={c.name}>
+            <KeepForm action={addCariMovement} className="form-grid" data-offline="cariTahsilat" data-offline-if="kind=CARI_TAHSILAT;currency=TRY|" data-offline-summary={c.name}>
               <input type="hidden" name="customerId" value={c.id} />
               <F label="İşlem">
                 <select name="kind" defaultValue={preInv ? (preInv.direction === "GELEN" ? "CARI_ODEME" : "CARI_TAHSILAT") : c.isSupplier && !c.isCustomer ? "CARI_ODEME" : "CARI_TAHSILAT"}>
@@ -133,10 +134,10 @@ export default async function CariEkstre({ params, searchParams }: { params: Pro
               <F label="Açıklama" wide><input name="note" /></F>
               <div className="wide"><Submit className="primary">Kaydet</Submit></div>
               <p className="small muted wide">TL işlemde &quot;Tutar&quot;, dövizli işlemde döviz tutarı ve kur yazılır (TL karşılığı = döviz × kur). Belgeye bağlı tahsilatı (servis, satış, {FEATURES.kiralama ? "kiralama, " : ""}proje) kendi ekranından alın. Kaydettikten sonra satırdaki &quot;Makbuz&quot; ile makbuz yazdırılır.</p>
-            </form>
+            </KeepForm>
           </Card>
           <Card title="Açılış bakiyesi / dekont">
-            <form action={addCariMovement} className="form-grid">
+            <KeepForm action={addCariMovement} className="form-grid">
               <input type="hidden" name="customerId" value={c.id} />
               <F label="İşlem">
                 <select name="kind" defaultValue="ACILIS">
@@ -161,7 +162,7 @@ export default async function CariEkstre({ params, searchParams }: { params: Pro
               <F label="Açıklama (dekontta zorunlu)" wide><input name="note" /></F>
               <div className="wide"><Submit className="primary">Kaydet</Submit></div>
               <p className="small muted wide">Kasaya ya da bankaya hareket yazılmaz. &quot;Açılışta yön&quot; yalnız açılış bakiyesinde kullanılır.</p>
-            </form>
+            </KeepForm>
           </Card>
         </div>
       ) : null}
@@ -175,11 +176,11 @@ export default async function CariEkstre({ params, searchParams }: { params: Pro
             <Stat color={fxDiff > 0 ? "red" : "green"} label="Kur farkı" value={rate ? cariText(fxDiff) : "—"} />
           </div>
           {manage ? (
-            <form action={addKurFarki} className="inline" style={{ marginTop: 10 }}>
+            <KeepForm action={addKurFarki} className="inline" style={{ marginTop: 10 }}>
               <input type="hidden" name="customerId" value={c.id} />
               <label className="f">Kur<NumInput kind="rate" name="rate" min="0" placeholder={rate ? String(rate) : ""} /></label>
               <Submit confirm="Kur farkı dekontu yazılsın mı?">Kur farkı dekontu yaz</Submit>
-            </form>
+            </KeepForm>
           ) : null}
           <p className="small muted">Kur farkı = döviz bakiyesi × kur − kayıtlı TL karşılığı. Pozitifse cari borçlandırılır, negatifse alacaklandırılır.</p>
         </Card>
@@ -197,10 +198,10 @@ export default async function CariEkstre({ params, searchParams }: { params: Pro
         </Card>
 
       {manage ? (
-        <form action={resyncCustomerCari} style={{ marginTop: 10 }}>
+        <KeepForm action={resyncCustomerCari} style={{ marginTop: 10 }}>
           <input type="hidden" name="customerId" value={c.id} />
           <Submit className="sm">Belgeden gelen satırları yeniden yaz</Submit>
-        </form>
+        </KeepForm>
       ) : null}
     </>
   );

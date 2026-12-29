@@ -7,6 +7,7 @@ import { CustomerPick } from "@/components/customer-pick";
 import { showPhone, isoDate } from "@/lib/format";
 import { createProject } from "@/app/actions/projects";
 import { NumInput } from "@/components/num-input";
+import { KeepForm } from "@/components/keep-form";
 
 export default async function YeniProje({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   await requirePerm("projects.manage");
@@ -26,7 +27,7 @@ export default async function YeniProje({ searchParams }: { searchParams: Promis
       </Card>
       {c ? (
         <Card title="Proje">
-          <form action={createProject} className="form-grid">
+          <KeepForm action={createProject} className="form-grid">
             <input type="hidden" name="customerId" value={c.id} />
             <label className="f wide">Proje adı<input name="name" placeholder="Ör. Antalya otel tesisat işi" required /></label>
             <label className="f">Başlangıç tarihi<input type="date" name="startDate" defaultValue={isoDate(new Date())} required /></label>
@@ -41,7 +42,7 @@ export default async function YeniProje({ searchParams }: { searchParams: Promis
               </div>
             </details>
             <div className="wide actions"><Link className="btn" href="/projeler">Vazgeç</Link><Submit>Projeyi oluştur</Submit></div>
-          </form>
+          </KeepForm>
         </Card>
       ) : <p className="muted small">Önce ana müşteriyi seçin.</p>}
     </>

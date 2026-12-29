@@ -7,6 +7,7 @@ import { Submit } from "@/components/client";
 import { ColumnMap } from "@/components/col-map";
 import { readTableFile, trNum } from "@/lib/sheetRead";
 import { autoMap, cellOf, findHeaderRow, isTotalRow, signedBalance, type ColField, type ColMapState } from "@/lib/colMap";
+import { KeepForm } from "@/components/keep-form";
 
 export type CustRow = {
   firma: string; ad: string; tel: string; tel2: string; adres: string; ilce: string; il: string; aciklama: string; grup: string; ok1: string; ok2: string; ok3: string;
@@ -77,7 +78,7 @@ export function BulkImport({ groups, customerGroups }: { groups: { id: string; n
   const unsure = !(map.ba >= 0) && body.some((r) => trNum(cellOf(r, map.bakiye)) < 0) ? 0 : withBal.filter((r) => r.yonsuz).length;
   const nameless = head.length > 0 && !(map.ad >= 0) && !(map.firma >= 0);
   return (
-    <form action={bulkCreateCustomers}>
+    <KeepForm action={bulkCreateCustomers}>
       <input type="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={onFile} />
       {head.length ? <ColumnMap fields={FIELDS} head={head} sample={body[0] ?? []} map={map} onChange={setMap} /> : null}
       {nameless ? <div className="warnbox">Ad ya da ünvan sütununu seçin.</div> : null}
@@ -100,6 +101,6 @@ export function BulkImport({ groups, customerGroups }: { groups: { id: string; n
           {withBal.length ? <p className="small muted">B: cari bize borçlu, A: cari bizden alacaklı. Bakiye o tarihte &quot;Açılış bakiyesi&quot; olarak cari hesabına yazılır. Önceden açılış bakiyesi girilmiş cariye yeniden yazılmaz.</p> : null}
         </>
       ) : null}
-    </form>
+    </KeepForm>
   );
 }

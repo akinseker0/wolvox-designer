@@ -9,6 +9,7 @@ import { Submit } from "@/components/client";
 import { CONTRACT_BADGE, CONTRACT_STATUS } from "@/lib/service-core";
 import { createContractWorkOrder, deleteContract, setContractStatus, updateContract } from "@/app/actions/contracts";
 import { ContractFields } from "../form";
+import { KeepForm } from "@/components/keep-form";
 
 export default async function Sozlesme({ params }: { params: Promise<{ id: string }> }) {
   const u = await requirePerm("maintenance.manage");
@@ -41,12 +42,12 @@ export default async function Sozlesme({ params }: { params: Promise<{ id: strin
       <div className="grid g2">
         <Card title="Bakım servisi">
           {k.status !== "AKTIF" ? <p className="small muted">Yalnız aktif sözleşmeden bakım servisi açılır.</p> : openWo ? <p className="small">Açık bir bakım servisi var; bitince sonraki bakım tarihi {k.periodMonths} ay ileri alınır.</p> : (
-            <form action={createContractWorkOrder} className="inline">
+            <KeepForm action={createContractWorkOrder} className="inline">
               <input type="hidden" name="id" value={k.id} />
               <label className="f">Planlanan tarih<input type="date" name="scheduledAt" required defaultValue={isoDate(k.nextDueAt && k.nextDueAt > new Date() ? k.nextDueAt : new Date())} /></label>
               <label className="f">Saat<input type="time" name="scheduledTime" required /></label>
               <Submit className="primary">Bakım servisi aç</Submit>
-            </form>
+            </KeepForm>
           )}
           {k.reminders.length ? <p className="small muted" style={{ marginTop: 8 }}>Periyodik servis bakımda {d(k.reminders[0].dueDate)} tarihli hatırlatma var.</p> : null}
           <h3 style={{ marginTop: 12 }}>Servisler</h3>
@@ -59,19 +60,19 @@ export default async function Sozlesme({ params }: { params: Promise<{ id: strin
         <Card title="Durum">
           <div className="inline">
             {k.status === "AKTIF" ? <>
-              <form action={setContractStatus}><input type="hidden" name="id" value={k.id} /><input type="hidden" name="status" value="ASKIDA" /><Submit className="sm">Askıya al</Submit></form>
-              <form action={setContractStatus}><input type="hidden" name="id" value={k.id} /><input type="hidden" name="status" value="BITTI" /><Submit className="sm" confirm="Sözleşme bitti olarak işaretlensin mi? Bakım hatırlatması kapanır, cari borç kalır.">Bitti</Submit></form>
+              <KeepForm action={setContractStatus}><input type="hidden" name="id" value={k.id} /><input type="hidden" name="status" value="ASKIDA" /><Submit className="sm">Askıya al</Submit></KeepForm>
+              <KeepForm action={setContractStatus}><input type="hidden" name="id" value={k.id} /><input type="hidden" name="status" value="BITTI" /><Submit className="sm" confirm="Sözleşme bitti olarak işaretlensin mi? Bakım hatırlatması kapanır, cari borç kalır.">Bitti</Submit></KeepForm>
             </> : null}
-            {k.status === "ASKIDA" || k.status === "BITTI" ? <form action={setContractStatus}><input type="hidden" name="id" value={k.id} /><input type="hidden" name="status" value="AKTIF" /><Submit className="sm">Yeniden aktif et</Submit></form> : null}
+            {k.status === "ASKIDA" || k.status === "BITTI" ? <KeepForm action={setContractStatus}><input type="hidden" name="id" value={k.id} /><input type="hidden" name="status" value="AKTIF" /><Submit className="sm">Yeniden aktif et</Submit></KeepForm> : null}
           </div>
           {k.status !== "IPTAL" ? (
-            <form action={setContractStatus} className="inline" style={{ marginTop: 8 }}>
+            <KeepForm action={setContractStatus} className="inline" style={{ marginTop: 8 }}>
               <input type="hidden" name="id" value={k.id} /><input type="hidden" name="status" value="IPTAL" />
               <input name="reason" required placeholder="İptal sebebi" />
               <Submit className="danger" confirm="Sözleşme iptal edilsin mi? Cari borcu kaldırılır, hatırlatma kapanır.">İptal et</Submit>
-            </form>
+            </KeepForm>
           ) : null}
-          {k.workOrders.length === 0 ? <form action={deleteContract} style={{ marginTop: 8 }}><input type="hidden" name="id" value={k.id} /><Submit className="sm danger" confirm="Sözleşme kalıcı olarak silinsin mi?">Sil</Submit></form> : null}
+          {k.workOrders.length === 0 ? <KeepForm action={deleteContract} style={{ marginTop: 8 }}><input type="hidden" name="id" value={k.id} /><Submit className="sm danger" confirm="Sözleşme kalıcı olarak silinsin mi?">Sil</Submit></KeepForm> : null}
           <div className="kv" style={{ marginTop: 10 }}>
             <div>Dönem</div><div>{d(k.startDate)} – {k.endDate ? d(k.endDate) : "süresiz"}</div>
             <div>Cihazlar</div><div>{k.devices.length ? k.devices.map((x) => <div key={x.id}><Link href={`/musteriler/cihaz/${x.device.id}`}>{x.device.label}</Link>{x.device.serialNo ? ` · ${x.device.serialNo}` : ""}</div>) : "—"}</div>
@@ -80,12 +81,12 @@ export default async function Sozlesme({ params }: { params: Promise<{ id: strin
         </Card>
       </div>
       {k.status !== "IPTAL" ? (
-        <form action={updateContract} className="card">
+        <KeepForm action={updateContract} className="card">
           <h2>Sözleşme bilgileri</h2>
           <input type="hidden" name="id" value={k.id} />
           <ContractFields k={k} addresses={k.customer.addresses} devices={k.customer.devices.filter((dv) => dv.active || picked.includes(dv.id))} picked={picked} services={services} staff={staff} techs={techs} />
           <div style={{ marginTop: 12 }}><Submit className="primary">Kaydet</Submit></div>
-        </form>
+        </KeepForm>
       ) : null}
     </>
   );

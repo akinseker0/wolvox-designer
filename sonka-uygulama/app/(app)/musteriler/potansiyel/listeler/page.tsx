@@ -6,6 +6,7 @@ import { staffWhere } from "@/lib/wo";
 import { PageHead, Card, Table, Empty } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { deleteLeadList, redistributeList } from "@/app/actions/leads";
+import { KeepForm } from "@/components/keep-form";
 
 export default async function PotansiyelListeler() {
   await requirePerm("leads.manage");
@@ -33,12 +34,12 @@ export default async function PotansiyelListeler() {
               ))}
             </Table>
             <div className="inline" style={{ marginTop: 8 }}>
-              <form action={redistributeList} className="inline">
+              <KeepForm action={redistributeList} className="inline">
                 <input type="hidden" name="id" value={l.id} />
                 {sales.map((x) => <label key={x.id} className="inline small"><input type="checkbox" name="assignees" value={x.id} /> {x.name}</label>)}
                 <Submit className="sm">Yeniden dağıt</Submit>
-              </form>
-              <form action={deleteLeadList}><input type="hidden" name="id" value={l.id} /><Submit className="sm danger" confirm="Liste silinsin mi? Dönüşen müşteriler ve görevler kalır.">Sil</Submit></form>
+              </KeepForm>
+              <KeepForm action={deleteLeadList}><input type="hidden" name="id" value={l.id} /><Submit className="sm danger" confirm="Liste silinsin mi? Dönüşen müşteriler ve görevler kalır.">Sil</Submit></KeepForm>
             </div>
           </Card>
         );

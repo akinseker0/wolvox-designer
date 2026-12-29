@@ -10,6 +10,7 @@ import { PageHead, Card, F, Table, Empty } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { leadNote, leadResult, reassignLead } from "@/app/actions/leads";
 import { clickToCall } from "@/app/actions/pbx";
+import { KeepForm } from "@/components/keep-form";
 
 export default async function PotansiyelFirma({ params }: { params: Promise<{ id: string }> }) {
   const u = await requirePerm("leads.callOwn", "leads.manage");
@@ -36,7 +37,7 @@ export default async function PotansiyelFirma({ params }: { params: Promise<{ id
             {phones.map((p) => (
               <F key={p} label="Telefon">
                 <span className="inline">{showPhone(p)} <a className="btn sm" href={`tel:0${p}`}>Telefondan ara</a> <a className="btn sm" target="_blank" rel="noreferrer" href={`https://wa.me/90${p}`}>WhatsApp</a>
-                  {FEATURES.santral && active ? <form action={clickToCall}><input type="hidden" name="number" value={p} /><Submit className="sm">Santralden ara</Submit></form> : null}</span>
+                  {FEATURES.santral && active ? <KeepForm action={clickToCall}><input type="hidden" name="number" value={p} /><Submit className="sm">Santralden ara</Submit></KeepForm> : null}</span>
               </F>
             ))}
             {l.category ? <F label="Kategori"><span>{l.category}</span></F> : null}
@@ -48,21 +49,21 @@ export default async function PotansiyelFirma({ params }: { params: Promise<{ id
           </div>
         </Card>
         <Card title="Arama sonucu">
-          <form action={leadResult} className="form-grid">
+          <KeepForm action={leadResult} className="form-grid">
             <input type="hidden" name="id" value={l.id} /><input type="hidden" name="next" value="1" />
             <F label="Sonuç"><select name="result" required defaultValue=""><option value="" disabled>Seçin</option>{LEAD_RESULTS.map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></F>
             <F label="Tekrar ara (tarih / saat)"><input type="datetime-local" name="callbackAt" /></F>
             <F label="Randevu (tarih / saat)"><input type="datetime-local" name="appointmentAt" /></F>
             <F label="Görüşme notu" wide><textarea name="note" rows={2} /></F>
             <div className="wide"><Submit className="primary">Kaydet ve sıradakine geç</Submit></div>
-          </form>
+          </KeepForm>
           <p className="small muted">Randevu oluştur: müşteri kaydı açılır (telefonu kayıtlı müşteri varsa ona bağlanır) ve randevu arayanın Görevlerim listesine düşer. Müşteri olarak kaydet: müşteri kartına gider. Sonuç sonradan değiştirilebilir.</p>
-          <form action={leadNote} className="inline" style={{ marginTop: 8 }}><input type="hidden" name="id" value={l.id} /><input name="note" placeholder="Not" /><Submit className="sm">Yalnızca not ekle</Submit></form>
+          <KeepForm action={leadNote} className="inline" style={{ marginTop: 8 }}><input type="hidden" name="id" value={l.id} /><input name="note" placeholder="Not" /><Submit className="sm">Yalnızca not ekle</Submit></KeepForm>
         </Card>
       </div>
       {manage ? (
         <Card title="Arayan">
-          <form action={reassignLead} className="inline"><input type="hidden" name="id" value={l.id} /><select name="assigneeId" defaultValue={l.assigneeId ?? ""}><option value="">Kimseye verilmemiş</option>{users.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select><Submit className="sm">Değiştir</Submit></form>
+          <KeepForm action={reassignLead} className="inline"><input type="hidden" name="id" value={l.id} /><select name="assigneeId" defaultValue={l.assigneeId ?? ""}><option value="">Kimseye verilmemiş</option>{users.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select><Submit className="sm">Değiştir</Submit></KeepForm>
         </Card>
       ) : null}
       <Card title="Geçmiş">

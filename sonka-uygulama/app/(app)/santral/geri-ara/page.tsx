@@ -7,6 +7,7 @@ import { PageHead, Card, Table, Empty } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { callbackAction, clickToCall } from "@/app/actions/pbx";
 import { PbxNav } from "../nav";
+import { KeepForm } from "@/components/keep-form";
 
 export default async function GeriAra() {
   const u = await requirePerm("pbx.recordings", "pbx.clickToCall");
@@ -32,9 +33,9 @@ export default async function GeriAra() {
                   <td style={min > 30 ? { color: "var(--bad)", fontWeight: 600 } : undefined}>{min < 60 ? `${min} dk` : `${Math.floor(min / 60)} sa ${min % 60} dk`}</td>
                   <td>{users.find((x) => x.id === r.callbackClaimedById)?.name ?? "—"}</td>
                   <td><div className="actions">
-                    <form action={callbackAction}><input type="hidden" name="id" value={r.id} /><input type="hidden" name="op" value={mine ? "release" : "claim"} /><Submit className="sm">{mine ? "Bırak" : "Üstlen"}</Submit></form>
-                    {active && can(u, "pbx.clickToCall") ? <form action={clickToCall}><input type="hidden" name="number" value={r.fromNumber} /><input type="hidden" name="customerId" value={r.customer?.id ?? ""} /><Submit className="sm">Santralden ara</Submit></form> : <a className="btn sm" href={`tel:0${r.fromNumber}`}>Ara</a>}
-                    <form action={callbackAction}><input type="hidden" name="id" value={r.id} /><input type="hidden" name="op" value="done" /><Submit className="sm primary">Geri arandı</Submit></form>
+                    <KeepForm action={callbackAction}><input type="hidden" name="id" value={r.id} /><input type="hidden" name="op" value={mine ? "release" : "claim"} /><Submit className="sm">{mine ? "Bırak" : "Üstlen"}</Submit></KeepForm>
+                    {active && can(u, "pbx.clickToCall") ? <KeepForm action={clickToCall}><input type="hidden" name="number" value={r.fromNumber} /><input type="hidden" name="customerId" value={r.customer?.id ?? ""} /><Submit className="sm">Santralden ara</Submit></KeepForm> : <a className="btn sm" href={`tel:0${r.fromNumber}`}>Ara</a>}
+                    <KeepForm action={callbackAction}><input type="hidden" name="id" value={r.id} /><input type="hidden" name="op" value="done" /><Submit className="sm primary">Geri arandı</Submit></KeepForm>
                   </div></td>
                 </tr>
               );

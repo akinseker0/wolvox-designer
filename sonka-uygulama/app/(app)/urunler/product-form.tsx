@@ -10,6 +10,7 @@ import { taxDefs } from "@/lib/taxCodes";
 import { fracText } from "@/lib/invoiceCalc";
 import { PRODUCT_KIND, TRACK_MODE } from "@/lib/stockExtra";
 import { NumInput } from "@/components/num-input";
+import { KeepForm } from "@/components/keep-form";
 
 /** Yeni ürün kartı ve sağ paneldeki "Stok bilgileri" formu */
 export async function ProductForm({ p, rate }: { p?: Product | null; rate: number | null }) {
@@ -24,7 +25,7 @@ export async function ProductForm({ p, rate }: { p?: Product | null; rate: numbe
   const profit = p?.salePrice != null && buyTl != null ? n(p.salePrice) - buyTl : null;
   return (
     <>
-      <form action={p ? updateProduct : createProduct} className="grid g2">
+      <KeepForm action={p ? updateProduct : createProduct} className="grid g2">
         {p ? <input type="hidden" name="id" value={p.id} /> : null}
         {p ? null : <div style={{ gridColumn: "1 / -1" }}><WarrantyField defaultOn={false} defaultMonths={null} /></div>}
         <label className="f">Ürün adı<input name="name" required defaultValue={p?.name} /></label>
@@ -72,7 +73,7 @@ export async function ProductForm({ p, rate }: { p?: Product | null; rate: numbe
           {p ? null : <Link className="btn" href="/urunler">Vazgeç</Link>}
           <Submit className="primary">{p ? "Kaydet" : "Ürünü kaydet"}</Submit>
         </div>
-      </form>
+      </KeepForm>
     </>
   );
 }

@@ -7,6 +7,7 @@ import { companyInfo } from "@/lib/quoteData";
 import { showPhone } from "@/lib/format";
 import { Flash } from "@/components/client";
 import { verifyLoginCode, resendLoginSms } from "../../actions/auth";
+import { KeepForm } from "@/components/keep-form";
 
 export const dynamic = "force-dynamic";
 
@@ -43,14 +44,14 @@ export default async function Dogrula({ searchParams }: { searchParams: Promise<
         ) : (
           <p className="muted">Doğrulama uygulamanızdaki 6 haneli kodu yazın.</p>
         )}
-        <form action={verifyLoginCode} className="grid">
+        <KeepForm action={verifyLoginCode} className="grid">
           <input type="hidden" name="method" value={useSms ? "sms" : "totp"} />
           <label className="f">Kod<input name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]{6,7}" maxLength={7} required autoFocus /></label>
           <button className="primary" type="submit">Doğrula</button>
-        </form>
+        </KeepForm>
         <div className="inline" style={{ marginTop: 10, gap: 12, flexWrap: "wrap" }}>
-          {useSms ? <form action={resendLoginSms}><button className="sm" type="submit">Kodu tekrar gönder</button></form> : null}
-          {!useSms && u.smsOtpEnabled ? <form action={resendLoginSms}><button className="sm" type="submit">SMS ile kod gönder</button></form> : null}
+          {useSms ? <KeepForm action={resendLoginSms}><button className="sm" type="submit">Kodu tekrar gönder</button></KeepForm> : null}
+          {!useSms && u.smsOtpEnabled ? <KeepForm action={resendLoginSms}><button className="sm" type="submit">SMS ile kod gönder</button></KeepForm> : null}
           {useSms && u.totpEnabled ? <a className="small" href="/login/dogrula">Doğrulama uygulamasını kullan</a> : null}
           <a className="small" href="/login">Başka hesapla giriş</a>
         </div>

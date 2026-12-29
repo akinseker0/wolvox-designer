@@ -3,6 +3,7 @@ import { Submit } from "@/components/client";
 import { saveEmployee } from "@/app/actions/hr";
 import { BLOOD_TYPES, EDUCATION_LEVELS, EMPLOYMENT_TYPES } from "@/lib/hrLabels";
 import { NumInput } from "@/components/num-input";
+import { KeepForm } from "@/components/keep-form";
 
 type E = {
   id: string; code: string | null; firstName: string; lastName: string; userId: string | null; title: string | null; branchId: string | null;
@@ -14,7 +15,7 @@ type E = {
 /** [MÜŞTERİ 13a.1-6] Personel kartı formu (yeni ve düzenle) */
 export function EmployeeForm({ e, users, branches, money = false }: { e?: E; money?: boolean; users: { id: string; name: string; email: string }[]; branches: { id: string; name: string }[] }) {
   return (
-    <form action={saveEmployee} className="form-grid">
+    <KeepForm action={saveEmployee} className="form-grid">
       {e ? <input type="hidden" name="id" value={e.id} /> : null}
       <label className="f">Ad<input name="firstName" required maxLength={60} defaultValue={e?.firstName} /></label>
       <label className="f">Soyad<input name="lastName" required maxLength={60} defaultValue={e?.lastName} /></label>
@@ -48,6 +49,6 @@ export function EmployeeForm({ e, users, branches, money = false }: { e?: E; mon
       <label className="f wide">Not<input name="note" maxLength={500} defaultValue={e?.note ?? ""} /></label>
       {e ? <label className="chk wide"><input type="checkbox" name="active" defaultChecked={e.active} /> Çalışıyor (çıkış tarihi girilince pasife geçer)</label> : null}
       <div className="wide"><Submit className="primary">Kaydet</Submit></div>
-    </form>
+    </KeepForm>
   );
 }

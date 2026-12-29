@@ -5,6 +5,7 @@ import { PageHead, Card, Table, Empty, Badge } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { saveChequeBook } from "@/app/actions/cheque";
 import { CekSenetNav } from "../nav";
+import { KeepForm } from "@/components/keep-form";
 
 /** [WOLVOX] Kendi çek defterlerimiz (BANKA_CEKSENET: TANIMI, BASLANGIC_NO, BITIS_NO, HAZIR_NO, BASINA_EKLE, BASAMAK_SAYISI, BAGLI_HESAPNO). */
 export default async function Defterler() {
@@ -31,7 +32,7 @@ export default async function Defterler() {
                 <td>{b.active ? <Badge kind="ok">Kullanımda</Badge> : <Badge>Kapalı</Badge>}</td>
                 <td>{manage ? (
                   <details><summary className="btn sm">Düzelt</summary>
-                    <form action={saveChequeBook} className="form-grid" style={{ marginTop: 8 }}>
+                    <KeepForm action={saveChequeBook} className="form-grid" style={{ marginTop: 8 }}>
                       <input type="hidden" name="id" value={b.id} />
                       <label className="f">Ad<input name="name" defaultValue={b.name} required /></label>
                       <label className="f">Banka<select name="bankAccountId" defaultValue={b.bankAccountId}>{banks.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
@@ -42,7 +43,7 @@ export default async function Defterler() {
                       <label className="f">Sıradaki no<input name="nextNo" type="number" min={0} defaultValue={b.nextNo} required /></label>
                       <label className="chk"><input type="checkbox" name="active" defaultChecked={b.active} /> Kullanımda</label>
                       <div className="f wide"><Submit>Kaydet</Submit></div>
-                    </form>
+                    </KeepForm>
                   </details>
                 ) : null}</td>
               </tr>
@@ -53,7 +54,7 @@ export default async function Defterler() {
       {manage ? (
         <Card title="Yeni çek defteri">
           {banks.length === 0 ? <Empty>Önce Muhasebe &gt; Bankalar'dan banka hesabı ekleyin.</Empty> : (
-            <form action={saveChequeBook} className="form-grid">
+            <KeepForm action={saveChequeBook} className="form-grid">
               <label className="f">Ad<input name="name" placeholder="ör. 2027 vadesiz defter" required /></label>
               <label className="f">Banka hesabı<select name="bankAccountId" required>{banks.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
               <label className="f">Başına ekle<input name="prefix" placeholder="ör. A" /></label>
@@ -62,7 +63,7 @@ export default async function Defterler() {
               <label className="f">Bitiş no<input name="endNo" type="number" min={0} required /></label>
               <label className="f">Sıradaki no<input name="nextNo" type="number" min={0} placeholder="başlangıç" /></label>
               <div className="f wide"><Submit>Defteri ekle</Submit></div>
-            </form>
+            </KeepForm>
           )}
         </Card>
       ) : null}

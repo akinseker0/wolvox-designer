@@ -8,6 +8,7 @@ import { Submit } from "@/components/client";
 import { bookPosCommission } from "@/app/actions/bank";
 import { PeriodNav } from "../period-nav";
 import { posReport } from "./query";
+import { KeepForm } from "@/components/keep-form";
 
 type SP = Record<string, string | undefined>;
 
@@ -46,11 +47,11 @@ export default async function PosRaporu({ searchParams }: { searchParams: Promis
                   <td className="r">{tl(x.blocked)}</td>
                   <td className="r">{tl(x.booked)}</td>
                   <td>{p.from && p.to && left > 0.009 ? (
-                    <form action={bookPosCommission}>
+                    <KeepForm action={bookPosCommission}>
                       <input type="hidden" name="posId" value={x.d.id} /><input type="hidden" name="back" value={back} />
                       <input type="hidden" name="from" value={isoDate(p.from)} /><input type="hidden" name="to" value={isoDate(new Date(p.to.getTime() - 86400000))} />
                       <Submit className="sm" confirm={`${tl(left)} komisyon ${x.d.bankAccount.name} hesabından gider olarak düşülsün mü?`}>{tl(left)} komisyonu işle</Submit>
-                    </form>
+                    </KeepForm>
                   ) : null}</td>
                 </tr>
               );

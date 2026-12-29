@@ -9,6 +9,7 @@ import { Submit } from "@/components/client";
 import { clickToCall } from "@/app/actions/pbx";
 import { quickCreateCustomer } from "@/app/actions/customers";
 import { PbxNav, PbxOff } from "../nav";
+import { KeepForm } from "@/components/keep-form";
 
 export default async function NumaraIleAra({ searchParams }: { searchParams: Promise<{ no?: string; yeni?: string }> }) {
   const u = await requirePerm("pbx.dialAny");
@@ -40,7 +41,7 @@ export default async function NumaraIleAra({ searchParams }: { searchParams: Pro
                 {noErr ? <p className="small" style={{ color: "var(--red, #b42318)" }}>{noErr}</p> : can(u, "customers.edit") ? (
                   <details style={{ marginBottom: 10 }}>
                     <summary className="btn">Yeni müşteri olarak kaydet</summary>
-                    <form action={quickCreateCustomer} className="form-grid" style={{ marginTop: 10 }}>
+                    <KeepForm action={quickCreateCustomer} className="form-grid" style={{ marginTop: 10 }}>
                       <input type="hidden" name="phone" value={(sp.no ?? "").trim()} />
                       <F label="Ad soyad / unvan"><input name="name" required /></F>
                       <F label="İl"><input name="city" /></F>
@@ -49,13 +50,13 @@ export default async function NumaraIleAra({ searchParams }: { searchParams: Pro
                       <div className="wide"><F label="Not"><textarea name="notes" rows={2} /></F></div>
                       <div className="wide small muted">İl ve ilçe girilmezse adres müşteri notuna yazılır. Diğer bilgileri müşteri kartından tamamlayabilirsiniz.</div>
                       <div className="wide"><Submit className="primary">Kaydet</Submit> <Link className="btn" href={`/musteriler/yeni?phone=${no}`}>Tam formu aç</Link></div>
-                    </form>
+                    </KeepForm>
                   </details>
                 ) : null}
               </div>
             )}
             {active ? (
-              <form action={clickToCall}><input type="hidden" name="number" value={no} /><input type="hidden" name="customerId" value={known?.id ?? ""} /><Submit className="primary">Santralden ara</Submit></form>
+              <KeepForm action={clickToCall}><input type="hidden" name="number" value={no} /><input type="hidden" name="customerId" value={known?.id ?? ""} /><Submit className="primary">Santralden ara</Submit></KeepForm>
             ) : <a className="btn" href={`tel:0${no}`}>Telefondan ara</a>}
           </div>
         ) : null}

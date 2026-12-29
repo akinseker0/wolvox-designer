@@ -10,6 +10,7 @@ import { PageHead, Card, SubTabs, Stat, Table, Empty } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { savePartnerSettlement } from "@/app/actions/finance";
 import { NumInput } from "@/components/num-input";
+import { KeepForm } from "@/components/keep-form";
 
 export default async function PartnerOzet({ searchParams }: { searchParams: Promise<{ partner?: string; ay?: string }> }) {
   const u = await requirePerm("finance.reports", "partners.manage");
@@ -73,14 +74,14 @@ export default async function PartnerOzet({ searchParams }: { searchParams: Prom
             )}
           </Card>
           <Card title="Ödeşme kaydı">
-            <form action={savePartnerSettlement} className="form-grid">
+            <KeepForm action={savePartnerSettlement} className="form-grid">
               <input type="hidden" name="partnerId" value={st.partner.id} />
               <label className="f">İşlem<select name="direction" defaultValue="BIZ_ODEDIK"><option value="BIZ_ODEDIK">{st.partner.name} firmasına ödeme yaptık</option><option value="BIZ_ALDIK">{st.partner.name} firmasından ödeme aldık</option></select></label>
               <label className="f">Tutar<NumInput kind="money" name="amount" min="0.01" required /></label>
               <label className="f">Kasa / banka<select name="source" required defaultValue={sources[0]?.id ?? ""}>{sources.map((s) => <option key={s.id} value={s.id}>{s.label} ({tl(s.balance)})</option>)}</select></label>
               <label className="f">Açıklama<input name="note" placeholder="Örn. Ekim mahsubu" /></label>
               <div className="wide"><Submit className="primary">Kaydet</Submit></div>
-            </form>
+            </KeepForm>
           </Card>
         </>
       )}

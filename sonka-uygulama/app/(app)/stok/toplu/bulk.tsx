@@ -6,6 +6,7 @@ import { readTableFile, trNum } from "@/lib/sheetRead";
 import { ColumnMap } from "@/components/col-map";
 import { autoMap, cellOf, findHeaderRow, isTotalRow, type ColField, type ColMapState } from "@/lib/colMap";
 import { NumInput } from "@/components/num-input";
+import { KeepForm } from "@/components/keep-form";
 
 type Opt = { id: string; name: string };
 type Line = { productId: string; quantity: string };
@@ -17,7 +18,7 @@ export function BulkTable({ products, warehouses, owners, mainId }: { products: 
   const filled = lines.filter((l) => l.productId && Number(l.quantity.replace(",", ".")) > 0);
   const set = (i: number, k: keyof Line, v: string) => setLines((ls) => ls.map((l, j) => (j === i ? { ...l, [k]: v } : l)));
   return (
-    <form action={bulkStock}>
+    <KeepForm action={bulkStock}>
       <div className="inline">
         <label className="f">İşlem<select name="op" value={op} onChange={(e) => setOp(e.target.value)}><option value="IN">Stok girişi</option><option value="OUT">Stok çıkışı (fire, sayım farkı)</option><option value="TRANSFER">Depolar arası transfer</option></select></label>
         <label className="f">{op === "TRANSFER" ? "Kaynak depo" : "Depo"}<select name="warehouseId" defaultValue={mainId}>{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select></label>
@@ -43,7 +44,7 @@ export function BulkTable({ products, warehouses, owners, mainId }: { products: 
         <button type="button" onClick={() => setLines((ls) => [...ls, { productId: "", quantity: "" }])}>Satır ekle</button>
         {filled.length ? <Submit className="primary">{filled.length} satırı kaydet</Submit> : <button className="primary" disabled>0 satırı kaydet</button>}
       </div>
-    </form>
+    </KeepForm>
   );
 }
 
@@ -106,7 +107,7 @@ export function BulkImport({ warehouses, owners, mainId, keys }: { warehouses: O
   }
   const money = (v: number | null | undefined) => (v != null && Number.isFinite(v) ? v.toLocaleString("tr-TR", { maximumFractionDigits: 4 }) : "");
   return (
-    <form action={importStock}>
+    <KeepForm action={importStock}>
       <div className="inline">
         <input type="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={onFile} />
         <a className="btn" href="/stok/toplu/ornek">Örnek Excel</a>
@@ -133,6 +134,6 @@ export function BulkImport({ warehouses, owners, mainId, keys }: { warehouses: O
           <Submit className="primary" confirm={again ? `${again} ürünün açılış stoğu daha önce girilmiş. Yine de eklensin mi?` : undefined}>{mode === "OPENING" ? "Açılış stoğunu kaydet" : "Stok girişini kaydet"} ({rows.length})</Submit>
         </>
       ) : <p className="small muted">Zorunlu: Stok adı (ya da Stok kodu / Barkod) ve Miktar. İsteğe bağlı: Birim, Maliyet (alış fiyatı), Satış fiyatı, KDV oranı, Depo, Açıklama{owners.length > 1 ? <>, Sahibi</> : null}. Wolvox&apos;un stok listesinden &quot;Excel&apos;e aktar&quot; ile alınan dosya da yüklenir; sütunlar başlıklarından tanınır, tanınmayanı yukarıdan seçersiniz.</p>}
-    </form>
+    </KeepForm>
   );
 }

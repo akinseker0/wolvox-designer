@@ -6,6 +6,7 @@ import { checkAttempt, linkByToken, linkScope, PROVIDER_LABEL, scopeTotal } from
 import { companyInfo } from "@/lib/quoteData";
 import { tl } from "@/lib/format";
 import { startPayment } from "@/app/actions/pay";
+import { KeepForm } from "@/components/keep-form";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Ödeme", robots: { index: false, follow: false }, referrer: "no-referrer" };
@@ -79,10 +80,10 @@ export default async function PayPage({ params, searchParams }: { params: Promis
         ))}
         <div style={{ display: "flex", justifyContent: "space-between", padding: "10px 0 4px", borderTop: "2px solid #dfe3e8", fontSize: 17 }}><span>Toplam</span><b>{tl(total)}</b></div>
         {total > 0.009 ? (
-          <form action={startPayment} style={{ marginTop: 10 }}>
+          <KeepForm action={startPayment} style={{ marginTop: 10 }}>
             <input type="hidden" name="token" value={link.token} />
             <button className="primary" style={{ width: "100%", padding: "11px 0", fontSize: 16 }}>Kartla öde</button>
-          </form>
+          </KeepForm>
         ) : <p style={MUTED}>Ödenecek borcunuz yok.</p>}
         <p style={{ ...MUTED, marginTop: 10 }}>
           Kart bilgilerinizi {PROVIDER_LABEL[link.provider]} güvenli ödeme sayfasında, bankanızın 3D Secure onayıyla girersiniz; {co.name} kart bilginizi görmez.

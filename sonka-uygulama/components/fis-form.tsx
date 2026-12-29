@@ -6,6 +6,7 @@ import { F } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { saveFis } from "@/app/actions/bank";
 import { NumInput } from "@/components/num-input";
+import { KeepForm } from "@/components/keep-form";
 
 /** Masraf merkezi, proje, şube, personel seçimi (kasa / banka fişi, gelir-gider) */
 export async function TagSelects({ v }: { v?: { costCenterId?: string | null; projectId?: string | null; branchId?: string | null; staffUserId?: string | null } }) {
@@ -33,7 +34,7 @@ export async function FisForm({ target, kind, back, currency }: { target: string
   const customers = await db.customer.findMany({ where: { deletedAt: null }, select: { id: true, name: true, customerNo: true }, orderBy: { name: "asc" }, take: 5000 });
   const kinds = Object.entries(FIS_KIND).filter(([, k]) => (kind === "bank" ? k.bank : k.box));
   return (
-    <form action={saveFis} className="form-grid">
+    <KeepForm action={saveFis} className="form-grid">
       <input type="hidden" name="target" value={target} />
       <input type="hidden" name="back" value={back} />
       <F label="Fiş türü"><select name="category" required defaultValue={kinds[0][0]}>{kinds.map(([k, x]) => <option key={k} value={k}>{x.label} ({x.sign > 0 ? "giriş" : "çıkış"})</option>)}</select></F>
@@ -47,6 +48,6 @@ export async function FisForm({ target, kind, back, currency }: { target: string
       <F label="Açıklama" wide><input name="note" /></F>
       <div className="wide"><Submit className="primary">Fişi kaydet</Submit></div>
       <p className="small muted wide">Cari seçilirse gelen para carinin alacağına (tahsilat), giden para borcuna (ödeme) yazılır. Masraf ayrı satır olarak bankadan düşer.</p>
-    </form>
+    </KeepForm>
   );
 }

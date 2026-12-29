@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { NoBankNote } from "@/components/bank-pick";
 import { UrunBul, SeriBul } from "@/components/finder";
 import { NumInput } from "@/components/num-input";
+import { KeepForm } from "@/components/keep-form";
 
 export type PosItem = { id: string; kind: "P" | "S"; name: string; code: string | null; barcode: string | null; price: number; isDevice: boolean; stock: number | null; track?: string | null };
 type Line = { key: string; id: string; kind: "P" | "S"; name: string; quantity: number; unitPrice: number; discPct: number; isDevice: boolean; stock: number | null; track?: string | null; serials?: string };
@@ -78,7 +79,7 @@ export function SalePos({ action, items, banks, canAddBank, customer }: {
   const blocked = !lines.length ? "Sepet boş" : paid - total > 0.009 ? "Alınan tutar toplamdan fazla" : !customer && rest > 0.009 ? "Müşteri seçilmeden borç bırakılamaz" : null;
 
   return (
-    <form action={action} className="pos-grid" data-offline="sale" data-offline-block={blocked ?? undefined} data-offline-summary={customer?.name ?? "Satış (müşteri seçilmedi)"} onSubmit={(e) => { if (blocked) { e.preventDefault(); setMsg(blocked); } }}>
+    <KeepForm action={action} className="pos-grid" data-offline="sale" data-offline-block={blocked ?? undefined} data-offline-summary={customer?.name ?? "Satış (müşteri seçilmedi)"} onSubmit={(e) => { if (blocked) { e.preventDefault(); setMsg(blocked); } }}>
       <input type="hidden" name="lines" value={lineJson} />
       <input type="hidden" name="payments" value={payJson} />
       {customer ? <input type="hidden" name="customerId" value={customer.id} /> : null}
@@ -154,6 +155,6 @@ export function SalePos({ action, items, banks, canAddBank, customer }: {
         <label className="f">Not<input name="note" placeholder="Ör. montaj randevusu cumartesi" /></label>
         <button className="primary" style={{ width: "100%" }}>Satışı tamamla</button>
       </aside>
-    </form>
+    </KeepForm>
   );
 }

@@ -4,6 +4,7 @@ import { UrunBul, SeriBul } from "@/components/finder";
 import { money } from "@/lib/format";
 import { Submit } from "@/components/client";
 import { NumInput } from "@/components/num-input";
+import { KeepForm } from "@/components/keep-form";
 
 export type WbItem = { id: string; name: string; code: string | null; unit: string | null; price: number; vatRate: number; track: string | null; disc?: number };
 export type WbLine = { productId: string | null; name: string; quantity: number; unit: string | null; unitPrice: number; vatRate: number; discountPct: number; serials: string; max?: number; salesOrderLineId?: string | null; projectItemId?: string | null; track?: string | null };
@@ -45,7 +46,7 @@ export function WaybillForm({ action, items, init, fixed, showPrice, currency, c
   const payload = JSON.stringify(rows.filter((r) => r.name.trim() && r.quantity > 0).map(({ key: _k, label: _l, max: _m, track: _t, ...r }) => r));
   const total = rows.reduce((a, r) => a + r.quantity * r.unitPrice * (1 - r.discountPct / 100), 0);
   return (
-    <form action={action}>
+    <KeepForm action={action}>
       <input type="hidden" name="lines" value={payload} />
       {children}
       <section className="card">
@@ -81,6 +82,6 @@ export function WaybillForm({ action, items, init, fixed, showPrice, currency, c
         {showPrice ? <p className="r"><b>Ara toplam (KDV hariç): {money(total, currency)}</b></p> : null}
       </section>
       <div className="row-actions"><Submit className="btn primary" confirm={confirm}>{submitLabel}</Submit></div>
-    </form>
+    </KeepForm>
   );
 }

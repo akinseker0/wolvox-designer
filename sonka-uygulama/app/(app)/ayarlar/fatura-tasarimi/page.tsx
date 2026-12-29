@@ -12,6 +12,7 @@ import { XsltView } from "./xslt-view";
 import { xsltAccess, XSLT_PERM_MSG, XSLT_PHONE_MSG } from "@/lib/einvoice/xsltAccess";
 import { PreviewFrame } from "./preview";
 import { XsltEditor } from "./xslt-editor";
+import { KeepForm } from "@/components/keep-form";
 
 export const metadata = { title: "Fatura tasarımı" };
 
@@ -64,7 +65,7 @@ export default async function FaturaTasarimi({ searchParams }: { searchParams: P
           {active ? (
             <div className="flash" style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
               <span>{onTxt} şu an &quot;{active.name}&quot; XSLT tasarımı kullanılıyor.</span>
-              {access === "ok" ? <form action={xsltDesignOp}><input type="hidden" name="belge" value={belge} /><input type="hidden" name="tasarimId" value="varsayilan" /><Submit className="btn small" name="op" value="aktif">{ea ? "e-Arşivde faturanın tasarımını kullan" : "Servis fişinde hazır şablonu kullan"}</Submit></form> : null}
+              {access === "ok" ? <KeepForm action={xsltDesignOp}><input type="hidden" name="belge" value={belge} /><input type="hidden" name="tasarimId" value="varsayilan" /><Submit className="btn small" name="op" value="aktif">{ea ? "e-Arşivde faturanın tasarımını kullan" : "Servis fişinde hazır şablonu kullan"}</Submit></KeepForm> : null}
             </div>
           ) : null}
           {ea ? (
@@ -92,14 +93,14 @@ export default async function FaturaTasarimi({ searchParams }: { searchParams: P
           {active ? (
             <div className="flash" style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
               <span>e-İrsaliyede şu an &quot;{active.name}&quot; XSLT tasarımı kullanılıyor.</span>
-              {access === "ok" ? <form action={xsltDesignOp}><input type="hidden" name="belge" value="irsaliye" /><input type="hidden" name="tasarimId" value="varsayilan" /><Submit className="btn small" name="op" value="aktif">e-İrsaliyede hazır şablonu kullan</Submit></form> : null}
+              {access === "ok" ? <KeepForm action={xsltDesignOp}><input type="hidden" name="belge" value="irsaliye" /><input type="hidden" name="tasarimId" value="varsayilan" /><Submit className="btn small" name="op" value="aktif">e-İrsaliyede hazır şablonu kullan</Submit></KeepForm> : null}
             </div>
           ) : null}
           <p className="small" style={{ marginTop: 0 }}>
             e-İrsaliye faturadan ayrı bir belge (fiyat, KDV ve karekod yok; sevk tarihi, araç, sürücü, taşıyıcı ve sevk edilen miktar var), bu yüzden kendi şablonu var.
             Hazır şablon, faturanın görünüm seçeneklerini izler: şablon, renk, logo ve boyutu, yazı boyutu, firma altı not ve alt not. Bunları <Link href="/ayarlar/fatura-tasarimi?mod=hazir">Fatura</Link> sekmesinde değiştirin.
           </p>
-          <form action={saveDespatchEmbed}>
+          <KeepForm action={saveDespatchEmbed}>
             <fieldset className="f wide"><legend>e-İrsaliye görünümü (XSLT)</legend>
               <label className="small" style={{ display: "block" }}><input type="checkbox" name="embedXslt" value="1" defaultChecked={embedDespatch} disabled={!!activeId && access !== "ok"} /> Gönderilen e-İrsaliyeye, e-İrsaliyede kullanılan tasarımı (XSLT) göm</label>
               <span className="small muted" style={{ display: "block" }}>
@@ -109,7 +110,7 @@ export default async function FaturaTasarimi({ searchParams }: { searchParams: P
               {access === "ok" ? <span className="small" style={{ display: "block", marginTop: 4 }}><a href="/ayarlar/fatura-tasarimi/xslt?belge=irsaliye&indir=1">e-İrsaliyede kullanılan XSLT dosyasını indir</a></span> : null}
             </fieldset>
             {!activeId || access === "ok" ? <div className="actions"><Submit className="primary">Kaydet</Submit></div> : null}
-          </form>
+          </KeepForm>
         </Card>
         <Card title="Önizleme">
           {access === "ok" ? <XsltView belge="irsaliye" firmaLogo={firmaLogo} /> : <p className="small muted">{access === "telefon" ? XSLT_PHONE_MSG : "e-İrsaliye şablonunun önizlemesi XSLT yetkisiyle görülür. Yönetici, Personel > Yetkiler'den verebilir."}</p>}
@@ -119,12 +120,12 @@ export default async function FaturaTasarimi({ searchParams }: { searchParams: P
       {active ? (
         <div className="flash" style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
           <span>Faturada şu an &quot;{active.name}&quot; XSLT tasarımı kullanılıyor. Buradaki seçenekler yalnız Sonka&apos;nın PDF&apos;ini ve yazdırma görünümünü değiştirir.</span>
-          {access === "ok" ? <form action={xsltDesignOp}><input type="hidden" name="tasarimId" value="varsayilan" /><Submit className="btn small" name="op" value="aktif">Faturada hazır şablonu kullan</Submit></form> : null}
+          {access === "ok" ? <KeepForm action={xsltDesignOp}><input type="hidden" name="tasarimId" value="varsayilan" /><Submit className="btn small" name="op" value="aktif">Faturada hazır şablonu kullan</Submit></KeepForm> : null}
         </div>
       ) : null}
       <div className="grid g2" style={{ alignItems: "start" }}>
         <Card title="Görünüm">
-          <form id="tasarim" action={saveInvoiceDesign} className="form-grid">
+          <KeepForm id="tasarim" action={saveInvoiceDesign} className="form-grid">
             <label className="f">Şablon<select name="template" defaultValue={look.template}>{opts(DESIGN_TEMPLATES)}</select></label>
             <label className="f">Yazı boyutu<select name="size" defaultValue={look.size}>{opts(DESIGN_SIZES)}</select></label>
             <label className="f">Renk<input type="color" name="accent" defaultValue={look.accent} /></label>
@@ -156,7 +157,7 @@ export default async function FaturaTasarimi({ searchParams }: { searchParams: P
               </span>
             </fieldset>
             <div className="actions wide"><Submit className="primary">Kaydet</Submit> <Link href="/ayarlar/fatura-tanimlari" className="btn">Fatura tanımları</Link></div>
-          </form>
+          </KeepForm>
         </Card>
         <Card title="Önizleme">
           <PreviewFrame form="tasarim" base="/ayarlar/fatura-tasarimi/onizleme" />

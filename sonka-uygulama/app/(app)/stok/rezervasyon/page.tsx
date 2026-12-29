@@ -10,6 +10,7 @@ import { Submit } from "@/components/client";
 import { CustomerPick } from "@/components/customer-pick";
 import { closeReservation, reserveStock } from "@/app/actions/stock";
 import { NumInput } from "@/components/num-input";
+import { KeepForm } from "@/components/keep-form";
 
 type SP = { urun?: string; durum?: string; customerId?: string; mq?: string; proje?: string };
 
@@ -44,7 +45,7 @@ export default async function Rezervasyon({ searchParams }: { searchParams: Prom
       <SubTabs items={stockTabs(manage)} active="/stok/rezervasyon" />
       {manage ? (
         <Card title="Stok ayır">
-          <form action={reserveStock} className="inline">
+          <KeepForm action={reserveStock} className="inline">
             <label className="f">Ürün<select name="productId" required defaultValue={sp.urun ?? ""}><option value="" disabled>Seçin</option>{products.map((p) => <option key={p.id} value={p.id}>{p.code ? `${p.code} · ` : ""}{p.name}</option>)}</select></label>
             <label className="f">Depo<select name="warehouseId" defaultValue=""><option value="">Tüm depolar</option><WarehouseOptions refs={refs} /></select></label>
             <label className="f">Miktar<NumInput kind="qty" name="quantity" required style={{ width: 90 }} /></label>
@@ -54,7 +55,7 @@ export default async function Rezervasyon({ searchParams }: { searchParams: Prom
             <label className="f">Geçerlilik<input type="date" name="validUntil" min={isoDate(now)} /></label>
             <label className="f">Not<input name="note" maxLength={200} /></label>
             <Submit className="primary">Ayır</Submit>
-          </form>
+          </KeepForm>
           {!cust ? <details style={{ marginTop: 8 }} open={!!sp.mq}><summary className="small">Bir müşteri için ayır</summary><CustomerPick path="/stok/rezervasyon" q={sp.mq} keep={{ urun: sp.urun }} /></details> : null}
           <p className="small muted" style={{ marginTop: 8 }}>Projede kullanılacak mal {proj ? <Link href={`/projeler/${proj.id}?ekle=PRODUCT_USE#kalem-ekle`}>{proj.name} · Malzeme çıkışı</Link> : "proje sayfasındaki Malzeme çıkışı"} ile depodan doğrudan projeye yazılır.</p>
         </Card>
@@ -77,8 +78,8 @@ export default async function Rezervasyon({ searchParams }: { searchParams: Prom
                   <td>{RES_STATUS[r.status] ?? r.status}{r.closedAt ? <div className="small muted">{d(r.closedAt)}</div> : null}</td>
                   <td>{manage && r.status === "ACTIVE" ? (
                     <span className="inline">
-                      <form action={closeReservation}><input type="hidden" name="id" value={r.id} /><input type="hidden" name="status" value="USED" /><Submit className="sm">Kullanıldı</Submit></form>
-                      <form action={closeReservation}><input type="hidden" name="id" value={r.id} /><input type="hidden" name="status" value="RELEASED" /><Submit className="sm" confirm="Ayırma iptal edilsin mi?">İptal</Submit></form>
+                      <KeepForm action={closeReservation}><input type="hidden" name="id" value={r.id} /><input type="hidden" name="status" value="USED" /><Submit className="sm">Kullanıldı</Submit></KeepForm>
+                      <KeepForm action={closeReservation}><input type="hidden" name="id" value={r.id} /><input type="hidden" name="status" value="RELEASED" /><Submit className="sm" confirm="Ayırma iptal edilsin mi?">İptal</Submit></KeepForm>
                     </span>
                   ) : null}</td>
                 </tr>

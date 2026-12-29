@@ -9,6 +9,7 @@ import { PAY_STATUS } from "@/lib/pay/core";
 import { nbsp, tl } from "@/lib/format";
 import { Submit } from "@/components/client";
 import { setDefaultPayProvider } from "@/app/actions/settings";
+import { KeepForm } from "@/components/keep-form";
 
 /** Aktif bağlantıdan ilgili ekrana kısa yol (16-ayarlar.md satır 46) */
 const SHORTCUT: Record<string, [string, string]> = { SMS: ["/santral/sms", "SMS ekranı"], "Online tahsilat": ["/finans/alacaklar", "Ödeme linkleri"], Fatura: ["/fatura", "Faturalar"] };
@@ -49,14 +50,14 @@ export default async function Entegrasyonlar() {
             })}
           </div>
           {g === "Online tahsilat" ? (
-            <form action={setDefaultPayProvider} className="inline">
+            <KeepForm action={setDefaultPayProvider} className="inline">
               <b>Varsayılan ödeme sağlayıcısı:</b>
               {INTEGRATIONS.filter((i) => i.payment).map((i) => (
                 <label key={i.key} className="inline small"><input type="radio" name="provider" value={i.key} defaultChecked={!!by.get(i.key)?.isDefault} disabled={!by.get(i.key)?.enabled} /> {i.label.replace(" online tahsilat", "")}{by.get(i.key)?.enabled ? "" : " (kapalı)"}</label>
               ))}
               <Submit className="sm" >Varsayılanı kaydet</Submit>
               {!payOn.length ? <span className="small warn">Açık sağlayıcı yok; önce birini açın.</span> : null}
-            </form>
+            </KeepForm>
           ) : null}
           {g === "Online tahsilat" ? (
             <div style={{ marginTop: 12 }}>

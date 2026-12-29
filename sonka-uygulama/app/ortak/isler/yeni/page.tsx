@@ -6,6 +6,7 @@ import { addressLine } from "@/components/address";
 import { PageHead, Card, F, Empty } from "@/components/ui";
 import { AutoSubmitSelect, QuickDate, Submit } from "@/components/client";
 import { partnerCreateWorkOrder } from "@/app/actions/partnerPortal";
+import { KeepForm } from "@/components/keep-form";
 
 export default async function OrtakYeniIs({ searchParams }: { searchParams: Promise<{ customerId?: string }> }) {
   const { partner } = await requirePartner();
@@ -29,7 +30,7 @@ export default async function OrtakYeniIs({ searchParams }: { searchParams: Prom
       </Card>
       {customer ? (
         <Card title="2. Servis bilgileri">
-          <form action={partnerCreateWorkOrder}>
+          <KeepForm action={partnerCreateWorkOrder}>
             <input type="hidden" name="customerId" value={customer.id} />
             <div className="form-grid">
               <F label="Adres">{addresses.length ? <select name="addressId" defaultValue={addresses[0].id}>{addresses.map((a) => <option key={a.id} value={a.id}>{a.label ? `${a.label}: ` : ""}{addressLine(a)}</option>)}</select> : <span className="small muted">Müşterinin adresi yok</span>}</F>
@@ -38,7 +39,7 @@ export default async function OrtakYeniIs({ searchParams }: { searchParams: Prom
               <F label="Açıklama" wide><textarea name="description" placeholder="Arıza, cihaz, müşterinin uygun saati vb." /></F>
             </div>
             <div className="actions"><Submit className="primary">Servisi kaydet</Submit></div>
-          </form>
+          </KeepForm>
         </Card>
       ) : null}
     </>

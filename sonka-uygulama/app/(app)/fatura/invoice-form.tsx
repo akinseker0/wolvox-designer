@@ -7,6 +7,7 @@ import type { TaxDefs } from "@/lib/taxCodes";
 import { isLinkedSource } from "@/lib/linked-source";
 import { PAY_METHODS, PAY_DATE_REQUIRED, EARSIV_ELEKTRONIK, INTERNET_IBARE, type SaleInfo } from "@/lib/saleInfo";
 import { NumInput } from "@/components/num-input";
+import { KeepForm } from "@/components/keep-form";
 
 type Line = InvLine & { unit?: string | null; gp?: number | null }; // gp: KDV dahil yazılan birim fiyat (yalnız formda, gönderilmez)
 type P = { id: string; name: string; price: number; vatRate: number; exemptionCode?: string | null; withholdingCode?: string | null; trackMode?: string | null; unit2?: string | null; unit2Factor?: number | null };
@@ -88,7 +89,7 @@ export function InvoiceForm({ action, init, products, warehouses, refs, issue, c
   const ex = init.exportInfo ?? {};
   const cur = (v: number) => money(v, currency);
   return (
-    <form action={action}>
+    <KeepForm action={action}>
       {init.id ? <input type="hidden" name="id" value={init.id} /> : null}
       <input type="hidden" name="customerId" value={init.customerId ?? ""} />
       <input type="hidden" name="workOrderIds" value={init.workOrderIds.join(",")} />
@@ -239,6 +240,6 @@ export function InvoiceForm({ action, init, products, warehouses, refs, issue, c
           <div className="actions"><button className="btn" name="go" value="taslak">Taslak olarak kaydet</button>{ext || issue ? <button className="btn primary" name="go" value="kes" disabled={!ack} title={ack ? undefined : "Önce kontrol kutusunu işaretleyin"}>{ext ? "Faturayı kaydet" : "Faturayı kes"}</button> : null}</div>
         </section>
       ) : <div className="actions"><button className="btn primary">Taslak olarak kaydet</button></div>}
-    </form>
+    </KeepForm>
   );
 }

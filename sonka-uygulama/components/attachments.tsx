@@ -5,6 +5,7 @@ import { ATTACH, fileSize, isImage } from "@/lib/attachments";
 import { Card, Empty } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { addAttachment, deleteAttachment } from "@/app/actions/attachments";
+import { KeepForm } from "@/components/keep-form";
 
 /** Bir kaydın dosya ekleri: liste (görseller küçük resim) + yükleme formu. */
 export async function Attachments({ type, id, user, title = "Dosyalar ve görseller", kinds }: { type: string; id: string; user: CurrentUser; title?: string; kinds?: [string, string][] }) {
@@ -28,13 +29,13 @@ export async function Attachments({ type, id, user, title = "Dosyalar ve görsel
                 <div className="small muted">{a.kind ? `${kindLabel[a.kind] ?? a.kind} · ` : ""}{fileSize(a.size)} · {d(a.createdAt)}</div>
                 {a.note ? <div className="small">{a.note}</div> : null}
               </div>
-              {edit ? <form action={deleteAttachment}><input type="hidden" name="id" value={a.id} /><Submit className="sm danger" confirm="Dosya silinsin mi?">Sil</Submit></form> : null}
+              {edit ? <KeepForm action={deleteAttachment}><input type="hidden" name="id" value={a.id} /><Submit className="sm danger" confirm="Dosya silinsin mi?">Sil</Submit></KeepForm> : null}
             </div>
           ))}
         </div>
       )}
       {edit ? (
-        <form action={addAttachment} className="inline" style={{ marginTop: 10, flexWrap: "wrap" }}>
+        <KeepForm action={addAttachment} className="inline" style={{ marginTop: 10, flexWrap: "wrap" }}>
           <input type="hidden" name="entityType" value={type} />
           <input type="hidden" name="entityId" value={id} />
           <input type="file" name="file" multiple required accept="image/*,application/pdf,.docx,.xlsx" />
@@ -43,7 +44,7 @@ export async function Attachments({ type, id, user, title = "Dosyalar ve görsel
           <input name="note" placeholder="Not" />
           <Submit className="sm primary">Yükle</Submit>
           <span className="small muted">Görsel, PDF, Word ya da Excel · en çok 8 MB</span>
-        </form>
+        </KeepForm>
       ) : null}
     </Card>
   );

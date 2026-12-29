@@ -11,6 +11,7 @@ import { receivables } from "@/lib/ledger";
 import { contractView, fmtDate, INST_STATUS, RENTAL_STATUS } from "@/lib/rental";
 import { n, qty, showPhone, tl, money } from "@/lib/format";
 import { totalsOf } from "@/lib/invoice";
+import { KeepForm } from "@/components/keep-form";
 
 export const metadata: Metadata = { title: "Müşteri hesabım" };
 export const dynamic = "force-dynamic";
@@ -54,7 +55,7 @@ async function Header({ phone }: { phone?: string }) {
       </div>
       <div style={{ display: "flex", gap: 6 }}>
         {tel && <a className="btn sm" href={`tel:${tel}`} aria-label="Firmayı ara">📞 Ara</a>}
-        {phone && <form action={portalLogout}><button className="sm">Çıkış</button></form>}
+        {phone && <KeepForm action={portalLogout}><button className="sm">Çıkış</button></KeepForm>}
       </div>
     </header>
   );
@@ -66,25 +67,25 @@ function Login({ sp }: { sp: Record<string, string | undefined> }) {
     <section className="card">
       <h3 style={{ margin: "0 0 4px", fontSize: 15 }}>Müşteri girişi</h3>
       {!no ? (
-        <form action={portalRequestCode} className="form-grid" style={{ gridTemplateColumns: "1fr" }}>
+        <KeepForm action={portalRequestCode} className="form-grid" style={{ gridTemplateColumns: "1fr" }}>
           <label>Cep telefonunuz<input name="phone" inputMode="tel" autoComplete="tel" placeholder="05xx xxx xx xx" required /></label>
           <p style={MUTED}>Kayıtlı numaranıza SMS ile giriş kodu gönderilir. Şifre yok.</p>
           <button className="primary">Kod gönder</button>
-        </form>
+        </KeepForm>
       ) : (
-        <form action={portalVerify} className="form-grid" style={{ gridTemplateColumns: "1fr" }}>
+        <KeepForm action={portalVerify} className="form-grid" style={{ gridTemplateColumns: "1fr" }}>
           <input type="hidden" name="phone" value={no} />
           <p style={MUTED}>{showPhone(no)} numarasına gelen kodu yazın.</p>
           <label>Giriş kodu<input name="code" inputMode="numeric" autoComplete="one-time-code" required /></label>
           <button className="primary">Giriş yap</button>
           <Link href="/hesabim" style={MUTED}>Numarayı değiştir</Link>
-        </form>
+        </KeepForm>
       )}
       {no && (
-        <form action={portalRequestCode} style={{ marginTop: 8 }}>
+        <KeepForm action={portalRequestCode} style={{ marginTop: 8 }}>
           <input type="hidden" name="phone" value={no} />
           <button className="sm">Kodu tekrar gönder</button>
-        </form>
+        </KeepForm>
       )}
     </section>
   );
@@ -131,7 +132,7 @@ export default async function Portal({ searchParams }: { searchParams: SP }) {
       )}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, margin: "0 0 10px" }}>
         <p style={{ margin: 0 }}>Merhaba <b>{c.name}</b></p>
-        {FEATURES.santral ? <form action={portalCallMe}><input type="hidden" name="customerId" value={c.id} /><button>Beni arayın</button></form> : null}
+        {FEATURES.santral ? <KeepForm action={portalCallMe}><input type="hidden" name="customerId" value={c.id} /><button>Beni arayın</button></KeepForm> : null}
       </div>
 
       <Section title="Sıradaki bakım" empty={!nextMaint.length}>
@@ -145,7 +146,7 @@ export default async function Portal({ searchParams }: { searchParams: SP }) {
       <Section title="Açık bakiye">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
           <b style={{ fontSize: 20 }}>{tl(rec.total)}</b>
-          {payable > 0.009 && payOn > 0 && !c.partnerId && <form action={portalPay}><input type="hidden" name="customerId" value={c.id} /><button className="primary">Kartla öde</button></form>}
+          {payable > 0.009 && payOn > 0 && !c.partnerId && <KeepForm action={portalPay}><input type="hidden" name="customerId" value={c.id} /><button className="primary">Kartla öde</button></KeepForm>}
         </div>
         {rec.total > 0.009 && (c.partnerId || payable < rec.total - 0.009) ? <p style={{ fontSize: 13, color: "#667" }}>{payable > 0.009 && !c.partnerId ? `Kartla ödenebilecek tutar ${tl(payable)}; kalanı servisi yapan firma tahsil eder.` : "Bu bakiyeyi servisi yapan firma tahsil eder."}</p> : null}
         {rec.woRows.map((w) => <Row key={w.id} left={`${w.service.name} (servis ${w.orderNo})`} right={tl(w.remaining)} />)}

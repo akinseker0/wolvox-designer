@@ -9,6 +9,7 @@ import { fmtDate } from "@/lib/rental";
 import { PO_STATUS, PO_BADGE, poTotal, poLeft } from "@/lib/purchaseOrder";
 import { PURCHASE_STATUS } from "@/lib/purchase";
 import { closePurchaseOrder, deletePurchaseOrder } from "@/app/actions/purchaseOrders";
+import { KeepForm } from "@/components/keep-form";
 
 export default async function SatinAlmaSiparisi({ params }: { params: Promise<{ id: string }> }) {
   await requirePerm("purchase.manage");
@@ -54,12 +55,12 @@ export default async function SatinAlmaSiparisi({ params }: { params: Promise<{ 
       </Card>
       {open ? (
         <Card title={got ? "Kalanı kapat" : "Siparişi iptal et"}>
-          <form action={closePurchaseOrder} className="inline">
+          <KeepForm action={closePurchaseOrder} className="inline">
             <input type="hidden" name="id" value={o.id} />
             <input name="reason" placeholder="Neden (isteğe bağlı)" maxLength={200} />
             <Submit className="danger" confirm={got ? "Gelmeyen miktarlar kapatılsın mı? Sipariş tamamlandı olur." : "Sipariş iptal edilsin mi?"}>{got ? "Kalanı kapat" : "İptal et"}</Submit>
-          </form>
-          {!got ? <form action={deletePurchaseOrder} style={{ marginTop: 8 }}><input type="hidden" name="id" value={o.id} /><Submit className="sm danger" confirm="Sipariş tamamen silinsin mi?">Siparişi sil</Submit></form> : null}
+          </KeepForm>
+          {!got ? <KeepForm action={deletePurchaseOrder} style={{ marginTop: 8 }}><input type="hidden" name="id" value={o.id} /><Submit className="sm danger" confirm="Sipariş tamamen silinsin mi?">Siparişi sil</Submit></KeepForm> : null}
         </Card>
       ) : null}
     </>

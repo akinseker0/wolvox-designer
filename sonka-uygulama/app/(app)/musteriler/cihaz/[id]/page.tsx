@@ -13,6 +13,7 @@ import { Attachments } from "@/components/attachments";
 import { CONTRACT_BADGE, CONTRACT_STATUS, DEVICE_KIND, REQUEST_TYPE, warrantyDays } from "@/lib/service-core";
 import { addComponentsFromProduct, addDeviceComponent, deleteDeviceComponent, markComponentChanged, updateCustomerDevice, updateDeviceComponent } from "@/app/actions/devices";
 import { deleteCustomerDevice } from "@/app/actions/customers";
+import { KeepForm } from "@/components/keep-form";
 
 export default async function CihazKarti({ params }: { params: Promise<{ id: string }> }) {
   const u = await requirePerm("customers.view");
@@ -50,7 +51,7 @@ export default async function CihazKarti({ params }: { params: Promise<{ id: str
       <div className="grid g2">
         <Card title="Cihaz bilgileri">
           {edit ? (
-            <form action={updateCustomerDevice} className="form-grid">
+            <KeepForm action={updateCustomerDevice} className="form-grid">
               <input type="hidden" name="id" value={dv.id} />
               <F label="Cihaz adı *"><input name="label" required defaultValue={dv.label} /></F>
               <F label="Tür"><select name="kind" defaultValue={dv.kind}>{Object.entries(DEVICE_KIND).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></F>
@@ -73,7 +74,7 @@ export default async function CihazKarti({ params }: { params: Promise<{ id: str
               <F label="Not" wide><textarea name="note" defaultValue={dv.note ?? ""} /></F>
               <label className="chk wide"><input type="checkbox" name="active" defaultChecked={dv.active} /> Kullanımda (pasif cihaz yeni servislerde listelenmez)</label>
               <div className="wide inline"><Submit className="primary">Kaydet</Submit></div>
-            </form>
+            </KeepForm>
           ) : (
             <div className="kv">
               <div>Marka / model</div><div>{[dv.brand, dv.model].filter(Boolean).join(" ") || "—"}</div>
@@ -102,7 +103,7 @@ export default async function CihazKarti({ params }: { params: Promise<{ id: str
                     <td>
                       {edit ? (
                         <details><summary className="btn sm">Düzenle</summary>
-                          <form action={updateDeviceComponent} className="form-grid" style={{ marginTop: 6 }}>
+                          <KeepForm action={updateDeviceComponent} className="form-grid" style={{ marginTop: 6 }}>
                             <input type="hidden" name="id" value={c.id} />
                             <F label="Ad"><input name="name" defaultValue={c.name} /></F>
                             <F label="Periyot (ay)"><input type="number" name="periodMonths" min={1} max={120} defaultValue={c.periodMonths ?? ""} /></F>
@@ -110,10 +111,10 @@ export default async function CihazKarti({ params }: { params: Promise<{ id: str
                             <F label="Sonraki (boşsa hesaplanır)"><input type="date" name="nextDueAt" /></F>
                             <label className="chk"><input type="checkbox" name="active" defaultChecked={c.active} /> Kullanımda</label>
                             <div className="inline"><Submit className="sm">Kaydet</Submit></div>
-                          </form>
+                          </KeepForm>
                           <div className="inline" style={{ marginTop: 6 }}>
-                            <form action={markComponentChanged}><input type="hidden" name="id" value={c.id} /><Submit className="sm">Bugün değiştirildi</Submit></form>
-                            <form action={deleteDeviceComponent}><input type="hidden" name="id" value={c.id} /><Submit className="sm danger" confirm={`${c.name} silinsin mi?`}>Sil</Submit></form>
+                            <KeepForm action={markComponentChanged}><input type="hidden" name="id" value={c.id} /><Submit className="sm">Bugün değiştirildi</Submit></KeepForm>
+                            <KeepForm action={deleteDeviceComponent}><input type="hidden" name="id" value={c.id} /><Submit className="sm danger" confirm={`${c.name} silinsin mi?`}>Sil</Submit></KeepForm>
                           </div>
                         </details>
                       ) : null}
@@ -125,15 +126,15 @@ export default async function CihazKarti({ params }: { params: Promise<{ id: str
           )}
           {edit ? (
             <>
-              <form action={addDeviceComponent} className="form-grid" style={{ marginTop: 10 }}>
+              <KeepForm action={addDeviceComponent} className="form-grid" style={{ marginTop: 10 }}>
                 <input type="hidden" name="deviceId" value={dv.id} />
                 <F label="Stok ürünü (önerilir)"><span className="finder-row"><select name="productId" defaultValue=""><option value="">Seçin (ya da yanda ad yazın)</option>{products.map((p) => <option key={p.id} value={p.id}>{p.name}{p.code ? ` (${p.code})` : ""}</option>)}</select><UrunBulSelect name="productId" /></span></F>
                 <F label="Ya da parça adı"><input name="name" placeholder="Ör. 1. aşama sediment filtre" /></F>
                 <F label="Değişim periyodu (ay)"><input type="number" name="periodMonths" min={1} max={120} placeholder="Boşsa stok kartından" /></F>
                 <F label="Son değişim"><input type="date" name="lastChangedAt" defaultValue={isoDate(dv.installedAt)} /></F>
                 <div className="wide"><Submit>Parça ekle</Submit></div>
-              </form>
-              {product?.recipe?.active ? <form action={addComponentsFromProduct} style={{ marginTop: 6 }}><input type="hidden" name="deviceId" value={dv.id} /><Submit className="sm">Ürün reçetesindeki parçaları ekle</Submit></form> : null}
+              </KeepForm>
+              {product?.recipe?.active ? <KeepForm action={addComponentsFromProduct} style={{ marginTop: 6 }}><input type="hidden" name="deviceId" value={dv.id} /><Submit className="sm">Ürün reçetesindeki parçaları ekle</Submit></KeepForm> : null}
             </>
           ) : null}
         </Card>
@@ -179,7 +180,7 @@ export default async function CihazKarti({ params }: { params: Promise<{ id: str
         <details className="card">
           <summary><b>Cihazı sil</b></summary>
           <p className="small">Cihaz silinirse servisler cihazsız kalır; parçaları ve sözleşme bağlantısı silinir. Kullanılmayan cihazı silmek yerine pasif yapabilirsiniz.</p>
-          <form action={deleteCustomerDevice}><input type="hidden" name="id" value={dv.id} /><Submit className="danger" confirm="Cihaz kalıcı olarak silinsin mi?">Cihazı sil</Submit></form>
+          <KeepForm action={deleteCustomerDevice}><input type="hidden" name="id" value={dv.id} /><Submit className="danger" confirm="Cihaz kalıcı olarak silinsin mi?">Cihazı sil</Submit></KeepForm>
         </details>
       ) : null}
     </>

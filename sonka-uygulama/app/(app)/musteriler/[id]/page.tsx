@@ -33,6 +33,7 @@ import { sendSingleSms } from "@/app/actions/pbx";
 import { addCustomerContact, deleteCustomerContact } from "@/app/actions/customers";
 import { Attachments } from "@/components/attachments";
 import { CONTRACT_BADGE, CONTRACT_STATUS, DEVICE_KIND, warrantyDays } from "@/lib/service-core";
+import { KeepForm } from "@/components/keep-form";
 
 const GEO: Record<string, string> = { EXACT: "Tam konum", STREET: "Sokak düzeyinde", NEIGHBORHOOD: "Mahalle düzeyinde (yaklaşık)", DISTRICT: "İlçe düzeyinde (yaklaşık)", NONE: "Konum yok" };
 
@@ -191,14 +192,14 @@ export default async function MusteriKarti({ params, searchParams }: { params: P
 
       {smsOn ? (
         <Card title="SMS gönder" id="sms">
-          <form action={sendSingleSms} className="form-grid">
+          <KeepForm action={sendSingleSms} className="form-grid">
             <input type="hidden" name="customerId" value={c.id} />
             {smsRem ? <input type="hidden" name="reminderId" value={smsRem.id} /> : null}
             <F label="Numara"><select name="phone" defaultValue={cells[0]}>{cells.map((p) => <option key={p} value={p}>{showPhone(p)}</option>)}</select></F>
             <F label="Mesaj" wide><SmsText name="message" rows={3} defaultValue={smsRem ? maintSms?.template ?? D_MAINT_SMS : ""} vars={smsRem ? [...BASIC_VARS, "{bakimtarihi}"] : BASIC_VARS} templates={smsTemplates} required /></F>
             {smsRem ? <p className="wide small muted">Periyodik bakım hatırlatması ({d(smsRem.dueDate)}) için; {"{bakimtarihi}"} bu tarihle dolar.</p> : null}
             <div className="wide"><Submit className="primary">Gönder</Submit></div>
-          </form>
+          </KeepForm>
         </Card>
       ) : null}
 
@@ -212,14 +213,14 @@ export default async function MusteriKarti({ params, searchParams }: { params: P
                 <td>{k.phone ? <a href={`tel:0${k.phone}`}>{showPhone(k.phone)}</a> : "—"}{k.phone ? <> · <a href={`https://wa.me/90${k.phone}`} target="_blank" rel="noreferrer">WhatsApp</a></> : null}</td>
                 <td>{k.email ? <a href={`mailto:${k.email}`}>{k.email}</a> : "—"}</td>
                 <td>{k.note ?? ""}</td>
-                <td>{can(u, "customers.edit") ? <form action={deleteCustomerContact}><input type="hidden" name="id" value={k.id} /><Submit className="sm danger" confirm="Yetkili silinsin mi?">Sil</Submit></form> : null}</td>
+                <td>{can(u, "customers.edit") ? <KeepForm action={deleteCustomerContact}><input type="hidden" name="id" value={k.id} /><Submit className="sm danger" confirm="Yetkili silinsin mi?">Sil</Submit></KeepForm> : null}</td>
               </tr>
             ))}
           </Table>
         )}
         {can(u, "customers.edit") ? (
           <details style={{ marginTop: 8 }}><summary>Yetkili ekle</summary>
-            <form action={addCustomerContact} className="form-grid">
+            <KeepForm action={addCustomerContact} className="form-grid">
               <input type="hidden" name="customerId" value={c.id} />
               <F label="Ad soyad *"><input name="name" required /></F>
               <F label="Görevi"><input name="title" placeholder="ör. Satın alma" /></F>
@@ -228,7 +229,7 @@ export default async function MusteriKarti({ params, searchParams }: { params: P
               <F label="Not"><input name="note" /></F>
               <label className="chk"><input type="checkbox" name="isPrimary" /> Ana yetkili</label>
               <div className="wide"><Submit className="primary">Ekle</Submit></div>
-            </form>
+            </KeepForm>
           </details>
         ) : null}
       </Card>
@@ -236,11 +237,11 @@ export default async function MusteriKarti({ params, searchParams }: { params: P
       <Attachments type="Customer" id={c.id} user={u} title="Belgeler, sözleşmeler ve görseller" />
 
       <Card title="Müşteri notları">
-        <form action={addCustomerNote} className="inline" style={{ marginBottom: 8 }} data-offline="customerNote" data-offline-summary={c.name}>
+        <KeepForm action={addCustomerNote} className="inline" style={{ marginBottom: 8 }} data-offline="customerNote" data-offline-summary={c.name}>
           <input type="hidden" name="customerId" value={c.id} />
           <input name="text" required placeholder="ör. çok titiz, randevuya mutlaka önceden arayın" style={{ minWidth: 360 }} />
           <Submit>Not ekle</Submit>
-        </form>
+        </KeepForm>
         {c.notes.length === 0 ? <Empty>Henüz not yok</Empty> : c.notes.map((nt) => (
           <CustomerNoteRow key={nt.id} nt={nt} canManage={u.isSuper} />
         ))}
@@ -277,41 +278,41 @@ export default async function MusteriKarti({ params, searchParams }: { params: P
             <div className="row-between"><b>Bakım {d(r.dueDate)}{smsOn ? <> <Link className="btn sm" href={`/musteriler/${c.id}?sms=${r.id}#sms`}>Bakım SMS'i</Link></> : null}</b><span className="small muted">{c.addresses.find((a) => a.id === r.addressId)?.district ?? ""}{r.note ? ` · ${r.note}` : ""}</span></div>
             {r.callNotes.length ? <div className="small">{r.callNotes.map((cn) => <div key={cn.id}>{dt(cn.createdAt)} · <b>{MAINT_RESULT[cn.result]}</b>{cn.note ? ` · ${cn.note}` : ""}</div>)}</div> : <div className="small muted">Henüz görüşme notu yok.</div>}
             <details><summary>Görüşme notu ekle</summary>
-              <form action={addMaintenanceCallNote} className="inline">
+              <KeepForm action={addMaintenanceCallNote} className="inline">
                 <input type="hidden" name="id" value={r.id} />
                 <select name="result" required defaultValue=""><option value="" disabled>Sonuç</option>{Object.entries(MAINT_RESULT).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
                 <input name="note" placeholder="Not" />
                 <label className="f">Tekrar ara<input type="datetime-local" name="callbackAt" /></label>
                 <Submit>Notu kaydet</Submit>
-              </form>
+              </KeepForm>
             </details>
             <details><summary>Müşteri alacak · servise dönüştür</summary>
-              <form action={convertReminder} className="inline">
+              <KeepForm action={convertReminder} className="inline">
                 <input type="hidden" name="id" value={r.id} />
                 <label className="f">Planlanan tarih<input type="date" name="scheduledAt" required defaultValue={isoDate(new Date(Date.now() + 86400000))} /></label>
                 <label className="f">Saat<input type="time" name="scheduledTime" required /></label>
                 <label className="f">Servis türü<select name="serviceId" required defaultValue={services.find((x) => x.maintenanceMonths)?.id}>{services.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
                 <label className="f">Açıklama<input name="description" defaultValue="Periyodik bakım" /></label>
                 <Submit className="primary">Servise dönüştür</Submit>
-              </form>
+              </KeepForm>
             </details>
             <details><summary>Tarihi değiştir</summary>
-              <form action={changeReminderDate} className="inline"><input type="hidden" name="id" value={r.id} /><input type="date" name="dueDate" required defaultValue={isoDate(r.dueDate)} /><Submit>Kaydet</Submit></form>
+              <KeepForm action={changeReminderDate} className="inline"><input type="hidden" name="id" value={r.id} /><input type="date" name="dueDate" required defaultValue={isoDate(r.dueDate)} /><Submit>Kaydet</Submit></KeepForm>
             </details>
             <details><summary>Hatırlatmayı kapat</summary>
-              <form action={closeReminder} className="inline"><input type="hidden" name="id" value={r.id} /><input name="reason" required placeholder="Sebep (ör. cihazı söktürdü)" /><Submit className="danger">Kapat</Submit></form>
+              <KeepForm action={closeReminder} className="inline"><input type="hidden" name="id" value={r.id} /><input name="reason" required placeholder="Sebep (ör. cihazı söktürdü)" /><Submit className="danger">Kapat</Submit></KeepForm>
             </details>
           </div>
         )) : null}
         {can(u, "maintenance.manage") && !(FEATURES.partner && c.partnerId) ? (
           <details style={{ marginTop: 10 }}><summary>{openReminder ? "Yeni bakım tarihi ekle (aynı adresteki açık hatırlatmanın yerine geçer)" : "Bakım hatırlatması ekle"}</summary>
-          <form action={addReminder} className="inline">
+          <KeepForm action={addReminder} className="inline">
             <input type="hidden" name="customerId" value={c.id} />
             <label className="f">Bakım tarihi<input type="date" name="dueDate" required defaultValue={isoDate(addMonths(new Date(), period ?? 6))} /></label>
             <label className="f">Adres<select name="addressId">{c.addresses.map((a) => <option key={a.id} value={a.id}>{a.isPrimary ? "Ana adres" : a.label ?? "Adres"}</option>)}</select></label>
             <label className="f">Not<input name="note" placeholder="Müşteri Mart'ta istiyor" /></label>
             <Submit>Hatırlatma ekle</Submit>
-          </form>
+          </KeepForm>
           </details>
         ) : null}
       </Card>
@@ -399,7 +400,7 @@ export default async function MusteriKarti({ params, searchParams }: { params: P
           </Table>
         )}
         {can(u, "customers.edit") ? (
-          <form action={addCustomerDevice} className="form-grid" style={{ marginTop: 10 }}>
+          <KeepForm action={addCustomerDevice} className="form-grid" style={{ marginTop: 10 }}>
             <input type="hidden" name="customerId" value={c.id} />
             <label className="f">Cihaz *<input name="label" list="dl-cihaz" required placeholder="Ürünlerden seçin ya da yazın" /></label>
             <label className="f">Tür<select name="kind" defaultValue="ARITMA">{Object.entries(DEVICE_KIND).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
@@ -415,7 +416,7 @@ export default async function MusteriKarti({ params, searchParams }: { params: P
               <Submit>Cihaz ekle</Submit>
             </div>
             <datalist id="dl-cihaz">{products.map((p) => <option key={p.name} value={p.name} />)}</datalist>
-          </form>
+          </KeepForm>
         ) : null}
       </Card>
 
@@ -426,32 +427,32 @@ export default async function MusteriKarti({ params, searchParams }: { params: P
               <b>{a.isPrimary ? "Ana adres" : a.label ?? "Adres"}</b>
               <span>{addressLine(a)}</span>
               <Badge kind={a.geoPrecision === "EXACT" ? "ok" : undefined}>{GEO[a.geoPrecision]}</Badge>
-              {can(u, "customers.edit") ? <form action={locateAddress}><input type="hidden" name="id" value={a.id} /><Submit className="sm">Adresten bul</Submit></form> : null}
+              {can(u, "customers.edit") ? <KeepForm action={locateAddress}><input type="hidden" name="id" value={a.id} /><Submit className="sm">Adresten bul</Submit></KeepForm> : null}
               {a.lat && a.lng ? <a className="small" target="_blank" rel="noreferrer" href={`https://www.google.com/maps/dir/?api=1&destination=${a.lat},${a.lng}`}>Yol tarifi</a> : null}
-              {!a.isPrimary && can(u, "customers.edit") ? <form action={setPrimaryAddress}><input type="hidden" name="id" value={a.id} /><Submit className="sm">Ana adres yap</Submit></form> : null}
-              {!a.isPrimary && can(u, "customers.deleteSub") ? <form action={removeCustomerAddress}><input type="hidden" name="id" value={a.id} /><Submit className="sm danger" confirm="Adres silinsin mi? Eski servislerde görünmeye devam eder.">Sil</Submit></form> : null}
+              {!a.isPrimary && can(u, "customers.edit") ? <KeepForm action={setPrimaryAddress}><input type="hidden" name="id" value={a.id} /><Submit className="sm">Ana adres yap</Submit></KeepForm> : null}
+              {!a.isPrimary && can(u, "customers.deleteSub") ? <KeepForm action={removeCustomerAddress}><input type="hidden" name="id" value={a.id} /><Submit className="sm danger" confirm="Adres silinsin mi? Eski servislerde görünmeye devam eder.">Sil</Submit></KeepForm> : null}
             </div>
             {can(u, "customers.edit") ? (
-              <form action={saveAddressPin} className="inline small" style={{ marginTop: 6 }}>
+              <KeepForm action={saveAddressPin} className="inline small" style={{ marginTop: 6 }}>
                 <input type="hidden" name="id" value={a.id} />
                 <details style={{ width: "100%" }}>
                   <summary>Haritadaki konum</summary>
                   <PinPicker lat={a.lat} lng={a.lng} />
                   <Submit className="sm">Konumu kaydet</Submit>
                 </details>
-              </form>
+              </KeepForm>
             ) : null}
           </div>
         ))}
         {can(u, "customers.edit") ? (
           <details style={{ marginTop: 10 }}>
             <summary>Yeni adres ekle</summary>
-            <form action={updateCustomerAddress} style={{ marginTop: 8 }}>
+            <KeepForm action={updateCustomerAddress} style={{ marginTop: 8 }}>
               <input type="hidden" name="customerId" value={c.id} />
               <F label="Adres adı"><input name="label" placeholder="İş yeri, Yazlık, Annesinin evi" /></F>
               <AddressFields required />
               <Submit>Adresi ekle</Submit>
-            </form>
+            </KeepForm>
           </details>
         ) : null}
       </Card>

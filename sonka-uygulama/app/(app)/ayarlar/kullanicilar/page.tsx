@@ -8,6 +8,7 @@ import { PageHead, Card, Table, Badge } from "@/components/ui";
 import { Submit, PasswordInput } from "@/components/client";
 import { deleteUser, setUserPassword, toggleUserActive } from "@/app/actions/settings";
 import { impersonateUser } from "@/app/actions/auth";
+import { KeepForm } from "@/components/keep-form";
 
 export default async function Kullanicilar({ searchParams }: { searchParams: Promise<{ pasif?: string }> }) {
   const me = await requirePerm("users.manage");
@@ -44,23 +45,23 @@ export default async function Kullanicilar({ searchParams }: { searchParams: Pro
                 <td><Badge kind={u.isActive ? "COMPLETED" : "CANCELLED"}>{u.isActive ? "Aktif" : "Pasif"}</Badge></td>
                 <td><div className="actions">
                   {!self && !locked ? (
-                    <form action={toggleUserActive}><input type="hidden" name="id" value={u.id} />
+                    <KeepForm action={toggleUserActive}><input type="hidden" name="id" value={u.id} />
                       <Submit className="sm" confirm={u.isActive ? `${u.name} pasif yapılsın mı? Giriş yapamaz.` : undefined}>{u.isActive ? "Pasif yap" : "Aktif yap"}</Submit>
-                    </form>
+                    </KeepForm>
                   ) : null}
-                  {!self && !isSuper && u.isActive && me.isSuper ? <form action={impersonateUser}><input type="hidden" name="id" value={u.id} /><Submit className="sm">Bu kullanıcı olarak giriş yap</Submit></form> : null}
+                  {!self && !isSuper && u.isActive && me.isSuper ? <KeepForm action={impersonateUser}><input type="hidden" name="id" value={u.id} /><Submit className="sm">Bu kullanıcı olarak giriş yap</Submit></KeepForm> : null}
                   {!locked ? <Link className="btn sm" href={`/ayarlar/kullanicilar/${u.id}`}>Düzenle</Link> : null}
                   {!locked ? (
                     <details><summary className="small">Şifre değiştir</summary>
-                      <form action={setUserPassword} className="inline">
+                      <KeepForm action={setUserPassword} className="inline">
                         <input type="hidden" name="id" value={u.id} />
                         <PasswordInput name="password" minLength={8} placeholder="Yeni şifre" required autoComplete="new-password" />
                         <PasswordInput name="passwordConfirm" minLength={8} placeholder="Yeni şifre (tekrar)" required autoComplete="new-password" />
                         <Submit className="sm primary">Şifreyi kaydet</Submit>
-                      </form>
+                      </KeepForm>
                     </details>
                   ) : null}
-                  {!self && !isSuper ? <form action={deleteUser}><input type="hidden" name="id" value={u.id} /><Submit className="sm danger" confirm={`${u.name} silinsin mi? Servisi veya hareketi varsa silinmez, pasif yapılır.`}>Sil</Submit></form> : null}
+                  {!self && !isSuper ? <KeepForm action={deleteUser}><input type="hidden" name="id" value={u.id} /><Submit className="sm danger" confirm={`${u.name} silinsin mi? Servisi veya hareketi varsa silinmez, pasif yapılır.`}>Sil</Submit></KeepForm> : null}
                 </div></td>
               </tr>
             );

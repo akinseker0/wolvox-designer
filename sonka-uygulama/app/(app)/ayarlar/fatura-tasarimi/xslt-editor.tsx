@@ -10,6 +10,7 @@ import { useRouter } from "next/navigation";
 import { checkXslt, lineOf } from "@/lib/einvoice/xsltCheck";
 import { FIRMA_LOGO, fillLogo } from "@/lib/einvoice/xsltKeys";
 import { nbsp } from "@/lib/format";
+import { KeepForm } from "@/components/keep-form";
 
 const BASE = "/ayarlar/fatura-tasarimi";
 export type Belge = "fatura" | "earsiv" | "irsaliye" | "servis";
@@ -107,7 +108,7 @@ function DesignList({ designs, activeId, openId, opAction, leave, belge, ask }: 
         <span className="small muted" style={{ display: "block" }}>{sub}</span>
       </span>
       <Link className="btn small" href={`${BASE}?${T.q}tasarim=${id}#xslt-kod`} onClick={leave}>Aç</Link>
-      <form action={opAction} style={{ display: "contents" }}>
+      <KeepForm action={opAction} style={{ display: "contents" }}>
         <input type="hidden" name="belge" value={belge} />
         <input type="hidden" name="tasarimId" value={id} />
         <input type="hidden" name="islem" defaultValue="" />
@@ -115,7 +116,7 @@ function DesignList({ designs, activeId, openId, opAction, leave, belge, ask }: 
         {!isActive ? <Submit className="btn small" name="op" value="aktif">{T.On} kullan</Submit> : null}
         {own ? <button type="button" className="btn small" onClick={(e) => void rename(e, { id, name, updatedAt: "" })}>Adını değiştir</button> : null}
         {own ? <button type="button" className="btn small danger" onClick={(e) => void remove(e, name, isActive)}>Sil</button> : null}
-      </form>
+      </KeepForm>
     </li>
   );
   return (

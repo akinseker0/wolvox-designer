@@ -25,6 +25,7 @@ import { getSetting } from "@/lib/settings";
 import { addInvoiceEarning, removeInvoiceEarning } from "@/app/actions/finance";
 import { jl } from "@/lib/jsonList";
 import { NumInput } from "@/components/num-input";
+import { KeepForm } from "@/components/keep-form";
 
 export default async function FaturaDetay({ params }: { params: Promise<{ id: string }> }) {
   const me = await requirePerm("invoice.view", "invoice.draft", "invoice.issue");
@@ -130,14 +131,14 @@ export default async function FaturaDetay({ params }: { params: Promise<{ id: st
             <Card title={harici ? "Faturayı kaydet" : "Faturayı kes"}>
               {unsold.length ? <div className="warnbox">{unsold.join("; ")} numarası Sonka&apos;da satılanlar arasında yok (Wolvox döneminde satılmış olabilir). Kesilince stoğa girer.</div> : null}
               {harici ? (
-                <form action={issueInvoice} className="form-grid">
+                <KeepForm action={issueInvoice} className="form-grid">
                   <input type="hidden" name="id" value={inv.id} />
                   <p className="small wide">Başka yerde kesildi: <b>{inv.invoiceNo}</b>{inv.issuedAt ? <> · <b>{day(inv.issuedAt)}</b></> : null}. Entegratöre gönderilmez; kaydedilince cari ve stoğa bu tarihle işlenir. Numarayı ya da tarihi değiştirmek için Düzenle.</p>
                   <label className="f wide"><span><input type="checkbox" name="ack" required /> Alıcı bilgilerini ve tutarları kontrol ettim</span></label>
                   <div className="wide"><Submit className="primary">Faturayı kaydet</Submit></div>
-                </form>
+                </KeepForm>
               ) : !tc.active ? <div className="flash err">e-Fatura / e-Arşiv kapalı; fatura kesilemez. <a href="/ayarlar/entegrasyonlar/e-fatura">Ayarlar → e-Fatura / e-Arşiv</a></div> : (
-                <form action={issueInvoice} className="form-grid">
+                <KeepForm action={issueInvoice} className="form-grid">
                   <input type="hidden" name="id" value={inv.id} />
                   {tc.mode === "AKTIF" ? (
                     <p className="small wide">Kesimde alıcının e-Fatura mükellefiyeti {PROVIDER_TO[tc.provider]} sorulur: mükellefse e-Fatura, değilse e-Arşiv kesilir{gib ? ` (son sorgu: ${gib.isTaxpayer ? "e-Fatura" : "e-Arşiv"})` : ""}. Fatura Sonka&apos;da kesilip {PROVIDER_TO[tc.provider]} gönderilir; gönderim hatası kaydı geri almaz. Ortam: <b>{tc.env === "LIVE" ? "CANLI (resmi fatura)" : "entegratörün test ortamı (resmi değil)"}</b>.</p>
@@ -146,19 +147,19 @@ export default async function FaturaDetay({ params }: { params: Promise<{ id: st
                   )}
                   <label className="f wide"><span><input type="checkbox" name="ack" required /> Alıcı bilgilerini ve tutarları kontrol ettim</span></label>
                   <div className="wide"><Submit className="primary">{kind === "EFATURA" ? "Faturayı kes (e-Fatura)" : "Faturayı kes (e-Arşiv)"}</Submit></div>
-                </form>
+                </KeepForm>
               )}
-              <form action={deleteInvoiceDraft} style={{ marginTop: 10 }}><input type="hidden" name="id" value={inv.id} /><Submit className="danger" confirm="Taslak silinsin mi?">Taslağı sil</Submit></form>
+              <KeepForm action={deleteInvoiceDraft} style={{ marginTop: 10 }}><input type="hidden" name="id" value={inv.id} /><Submit className="danger" confirm="Taslak silinsin mi?">Taslağı sil</Submit></KeepForm>
             </Card>
           ) : draft && can(me, "invoice.draft") ? (
             <Card title="Taslak">
               <p className="small muted">Faturayı kesme yetkisi olan kişi bu taslağı keser.</p>
-              <form action={deleteInvoiceDraft}><input type="hidden" name="id" value={inv.id} /><Submit className="danger" confirm="Taslak silinsin mi?">Taslağı sil</Submit></form>
+              <KeepForm action={deleteInvoiceDraft}><input type="hidden" name="id" value={inv.id} /><Submit className="danger" confirm="Taslak silinsin mi?">Taslağı sil</Submit></KeepForm>
             </Card>
           ) : null}
           {inv.status === "SENT" && issue ? (
             <Card title={inv.kind === "EARSIV" && !harici ? "e-Arşiv iptal" : "İptal"}>
-              <form action={cancelInvoice} className="form-grid">
+              <KeepForm action={cancelInvoice} className="form-grid">
                 {pay && pay.linked > 0.009 ? <div className="warnbox wide">Bu faturaya bağlı {m(pay.linked)} {"tahsilat"} var. Fatura iptal edilince bu para carinin hesabında kalır.</div> : null}
                 <input type="hidden" name="id" value={inv.id} />
                 {harici ? (
@@ -187,13 +188,13 @@ export default async function FaturaDetay({ params }: { params: Promise<{ id: st
                   </>
                 )}
                 <p className="small muted wide">Bağlı servisler ve satışlar yeniden Bekleyenler sayfasındaki &quot;Faturası kesilmeyenler&quot; listesine döner.</p>
-              </form>
+              </KeepForm>
             </Card>
           ) : null}
           {inv.status === "ERROR" && issue ? (
             <Card title="Hatalı fatura">
               {inv.errorMessage ? <p className="small">{inv.errorMessage}</p> : null}
-              <form action={cancelInvoice}><input type="hidden" name="id" value={inv.id} /><input type="hidden" name="ack" value="on" /><Submit>Kapat</Submit></form>
+              <KeepForm action={cancelInvoice}><input type="hidden" name="id" value={inv.id} /><input type="hidden" name="ack" value="on" /><Submit>Kapat</Submit></KeepForm>
             </Card>
           ) : null}
           {sentOut && inv.status !== "DRAFT" ? (
@@ -206,8 +207,8 @@ export default async function FaturaDetay({ params }: { params: Promise<{ id: st
                 {inv.einvStatus === "HATA" && inv.errorMessage ? <div className="flash err" style={{ marginTop: 6 }}>{inv.errorMessage}</div> : null}
               </div>
               <div className="inline" style={{ marginTop: 8 }}>
-                {issue && inv.status === "SENT" && inv.einvStatus !== "GONDERILDI" ? <form action={resendInvoice}><input type="hidden" name="id" value={inv.id} /><Submit className="primary">Yeniden gönder</Submit></form> : null}
-                {issue ? <form action={refreshInvoiceStatus}><input type="hidden" name="id" value={inv.id} /><Submit>Durumu sorgula</Submit></form> : null}
+                {issue && inv.status === "SENT" && inv.einvStatus !== "GONDERILDI" ? <KeepForm action={resendInvoice}><input type="hidden" name="id" value={inv.id} /><Submit className="primary">Yeniden gönder</Submit></KeepForm> : null}
+                {issue ? <KeepForm action={refreshInvoiceStatus}><input type="hidden" name="id" value={inv.id} /><Submit>Durumu sorgula</Submit></KeepForm> : null}
                 {inv.einvStatus === "GONDERILDI" ? <><a className="btn" href={`/fatura-pdf/${inv.id}/entegrator?tur=pdf`}>Resmi PDF</a><a className="btn" href={`/fatura-pdf/${inv.id}/entegrator?tur=xml`}>UBL XML</a></> : null}
               </div>
               {inv.einvStatus !== "GONDERILDI" ? <p className="small muted" style={{ marginTop: 6 }}>Yeniden gönderim aynı ETTN ile yapılır; önce entegratöre sorulur, fatura ulaşmışsa ikinci kez gönderilmez.</p> : null}
@@ -217,24 +218,24 @@ export default async function FaturaDetay({ params }: { params: Promise<{ id: st
           {fx && inv.status === "SENT" && can(me, "invoice.draft", "invoice.issue") ? (
             <Card title="Kur farkı">
               {kf ? <p className="small">Kur farkı faturası açıldı: <Link href={kf.docType ? `/fatura/alis/${kf.id}` : `/fatura/${kf.id}`}>{kf.invoiceNo ?? kf.docNo ?? "taslak"}</Link></p> : (
-                <form action={makeKurFarki} className="form-grid">
+                <KeepForm action={makeKurFarki} className="form-grid">
                   <input type="hidden" name="id" value={inv.id} />
                   <label className="f">Tahsilat günü kuru (1 {inv.currency})<NumInput kind="rate" name="rate" defaultValue={nowRate ? String(nowRate) : ""} required /></label>
                   <p className="small muted wide">Fatura kuru {n(inv.fxRate)}. Fark kur yükselişindeyse müşteriye satış faturası, düşüşteyse müşterinin keseceği fatura için masraf taslağı açılır (fark KDV dahil, %20).</p>
                   <div className="wide"><Submit>Kur farkı taslağı aç</Submit></div>
-                </form>
+                </KeepForm>
               )}
             </Card>
           ) : null}
           {inv.status === "SENT" && issue ? (
             <Card title="İtiraz">
               {inv.objectionStatus ? <p className="small">Durum: <b>{{ ACIK: "Açık", KABUL: "Kabul edildi", RED: "Reddedildi" }[inv.objectionStatus] ?? inv.objectionStatus}</b>{inv.objectionAt ? ` · ${fmtDate(inv.objectionAt)}` : ""}{inv.objectionNote ? ` · ${inv.objectionNote}` : ""}</p> : null}
-              <form action={saveObjection} className="form-grid">
+              <KeepForm action={saveObjection} className="form-grid">
                 <input type="hidden" name="id" value={inv.id} />
                 <label className="f">Durum<select name="status" defaultValue={inv.objectionStatus ?? "ACIK"}><option value="ACIK">Açık</option><option value="KABUL">Kabul edildi</option><option value="RED">Reddedildi</option><option value="">İtiraz yok (kaldır)</option></select></label>
                 <label className="f wide">Açıklama<input name="note" defaultValue={inv.objectionNote ?? ""} placeholder="Alıcının itirazı ve sonucu" /></label>
                 <div className="wide"><Submit>İtirazı kaydet</Submit></div>
-              </form>
+              </KeepForm>
             </Card>
           ) : null}
           {shareable && shareLink ? (
@@ -252,21 +253,21 @@ export default async function FaturaDetay({ params }: { params: Promise<{ id: st
                   {earns.map((e) => (
                     <div key={e.id} className="inline" style={{ justifyContent: "space-between", marginBottom: 4 }}>
                       <span><b>{e.user?.name ?? "—"}</b> · {tl(e.amount)} · {e.status === "PAID" ? "ödendi" : "bekliyor"}{e.note ? <span className="muted"> · {e.note}</span> : null}</span>
-                      {editEarn && e.status === "PENDING" ? <form action={removeInvoiceEarning}><input type="hidden" name="id" value={e.id} /><Submit className="sm danger" confirm="Hakediş silinsin mi?">Sil</Submit></form> : null}
+                      {editEarn && e.status === "PENDING" ? <KeepForm action={removeInvoiceEarning}><input type="hidden" name="id" value={e.id} /><Submit className="sm danger" confirm="Hakediş silinsin mi?">Sil</Submit></KeepForm> : null}
                     </div>
                   ))}
                   <div>Toplam: <b>{tl(earns.reduce((a, e) => a + n(e.amount), 0))}</b> · <Link href="/finans/hakedisler">Hakedişler</Link></div>
                 </div>
               ) : null}
               {editEarn ? (
-                <form action={addInvoiceEarning} className="form-grid">
+                <KeepForm action={addInvoiceEarning} className="form-grid">
                   <input type="hidden" name="invoiceId" value={inv.id} />
                   <label className="f">Personel<select name="userId" required defaultValue=""><option value="" disabled>Seçin</option>{staff.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</select></label>
                   <label className="f">Tutar (TL)<NumInput kind="money" name="amount" required /></label>
                   <label className="f wide">Açıklama<input name="note" maxLength={200} placeholder="Boş bırakılırsa fatura no ve alıcı yazılır" /></label>
                   <div className="wide"><Submit>Hakediş ekle</Submit></div>
                   <p className="small muted wide">Hakediş o kişinin Hakedişler listesinde bekler, ödemesi oradan yapılır. Taslak silinir ya da fatura iptal edilirse bekleyen hakediş de silinir.</p>
-                </form>
+                </KeepForm>
               ) : null}
             </Card>
           ) : null}

@@ -12,6 +12,7 @@ import { issuedInvoiceFor } from "@/lib/invoice";
 import { inWarranty } from "@/lib/service-core";
 import { FEATURES } from "@/lib/features";
 import { AcilToggle, ServiceFields } from "../../fields";
+import { KeepForm } from "@/components/keep-form";
 
 export default async function IsEmriDuzenle({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ musteri?: string }> }) {
   // [MÜŞTERİ 2026-12-25] "Düzeltme" yalnız burada: tamamlama yetkisi olan (düzenleme yetkisi olmasa da) kapanmış servisi buradan geri açar
@@ -57,21 +58,21 @@ export default async function IsEmriDuzenle({ params, searchParams }: { params: 
         <Card title="Yanlışlıkla bitmiş servisi geri aç">
           <p className="small">Servis yeniden açılır ve personel yeniden bitirir. Alınan tahsilat ({wo.payments.filter((p) => p.method !== "OPEN" && !p.reversedAt).map((p) => tl(p.amount)).join(", ") || "yok"}) kasadan geri alınır, ödenmemiş hakediş ve prim silinir. Kalemler ve depodan düşen ürünler kalır.</p>
           {can(u, "workorders.complete") && (wo.status === "DONE" || u.isSuper) ? (
-            <form action={reopenWorkOrder} className="inline"><input type="hidden" name="id" value={wo.id} /><input name="reason" required placeholder="Örn. fiyat yanlış girilmiş" style={{ minWidth: 300 }} /><Submit className="danger" confirm="Servis yeniden açılsın mı?">Servisi yeniden aç</Submit></form>
+            <KeepForm action={reopenWorkOrder} className="inline"><input type="hidden" name="id" value={wo.id} /><input name="reason" required placeholder="Örn. fiyat yanlış girilmiş" style={{ minWidth: 300 }} /><Submit className="danger" confirm="Servis yeniden açılsın mı?">Servisi yeniden aç</Submit></KeepForm>
           ) : <p className="small muted">{wo.status === "COMPLETED" ? "Kapanmış servisi yalnız süper admin yeniden açar." : "Yeniden açma yetkiniz yok."}</p>}
         </Card>
       ) : null}
       {/* [MÜŞTERİ 2026-12-25] başka programda kesilen faturanın no'su (servis sayfasından buraya taşındı) */}
       {closed && !einv && can(u, "invoice.manual", "invoice.issue") ? (
         <Card title="Başka yerde kesilen fatura">
-          <form action={setInvoiceRequired} className="inline">
+          <KeepForm action={setInvoiceRequired} className="inline">
             <input type="hidden" name="id" value={wo.id} /><input type="hidden" name="flag" value="ISSUED" />
             <input name="externalInvoiceNo" placeholder="Fatura no" defaultValue={wo.externalInvoiceNo ?? ""} />
             <Submit className="sm">Faturalandı olarak kaydet</Submit>
-          </form>
+          </KeepForm>
         </Card>
       ) : null}
-      {canEdit ? <form action={updateWorkOrder} className="card">
+      {canEdit ? <KeepForm action={updateWorkOrder} className="card">
         <input type="hidden" name="id" value={wo.id} />
         <AcilToggle priority={wo.priority} />
         <p><b>{c.name}</b> <span className="muted">{showPhone(c.phone)} · {FEATURES.partner ? <>{c.partner?.name ?? "Kendi müşterimiz"} · </> : null}{c.workOrders.length} açık servis</span>{closed ? <span className="small muted"> · kapanmış serviste müşteri değiştirilemez</span> : null}</p>
@@ -125,7 +126,7 @@ export default async function IsEmriDuzenle({ params, searchParams }: { params: 
         </div>
         <ServiceFields wo={wo} contracts={contracts} />
         <div className="inline" style={{ marginTop: 12 }}><Submit className="primary">Kaydet</Submit><Link className="btn" href={`/is-emirleri/${wo.id}`}>Vazgeç</Link></div>
-      </form> : null}
+      </KeepForm> : null}
       {open && canEdit ? (
         <Card title="Müşteriyi değiştir">
           {!movable ? <p className="small muted">{wo.payments.length ? "Bu serviste tahsilat var; önce tahsilatı geri alın." : "Satıştan, kiralamadan ya da periyodik bakımdan açılan servisin müşterisi değiştirilemez; servisi iptal edip yenisini açın."}</p> : (
@@ -137,7 +138,7 @@ export default async function IsEmriDuzenle({ params, searchParams }: { params: 
                   <thead><tr><th>No</th><th>Müşteri</th><th>Telefon</th><th>Adres</th><th></th></tr></thead>
                   <tbody>{found.map((x) => (
                     <tr key={x.id}><td>{x.customerNo ?? ""}</td><td>{x.name}{FEATURES.partner && x.partner ? <span className="small muted"> · {x.partner.name}</span> : null}</td><td>{showPhone(x.phone)}</td><td>{addressLine(x.addresses[0])}</td>
-                      <td><form action={changeWorkOrderCustomer} className="inline"><input type="hidden" name="id" value={wo.id} /><input type="hidden" name="customerId" value={x.id} /><input name="reason" required minLength={3} placeholder="Sebep" style={{ width: 140 }} /><Submit className="sm" confirm={`Servis ${x.name} müşterisine taşınsın mı?`}>Taşı</Submit></form></td></tr>
+                      <td><KeepForm action={changeWorkOrderCustomer} className="inline"><input type="hidden" name="id" value={wo.id} /><input type="hidden" name="customerId" value={x.id} /><input name="reason" required minLength={3} placeholder="Sebep" style={{ width: 140 }} /><Submit className="sm" confirm={`Servis ${x.name} müşterisine taşınsın mı?`}>Taşı</Submit></KeepForm></td></tr>
                   ))}</tbody>
                 </table></div>
               )) : null}
