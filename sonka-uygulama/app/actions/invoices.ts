@@ -350,6 +350,7 @@ async function issueOne(me: Me, id: string): Promise<{ msg: string; ok: boolean 
       const p = await einvProvider().catch((e) => { throw new UserError(e.message); });
       if (inv.type === "IHRACAT") { kind = "EFATURA"; alias = GTB_ALIAS; }
       else { const k = await resolveKind(p, inv.buyerTaxNo).catch((e) => { throw new UserError(e.message); }); kind = k.kind; alias = k.alias; cached = k.cached; }
+      if (kind === "EFATURA" && st.edmSenderAliasMissing) throw new UserError("Alıcı e-Fatura mükellefi; EDM gönderici etiketi (GB) girilmemiş. Fatura kesilmedi (Ayarlar > Entegrasyonlar > e-Fatura / e-Arşiv > EDM: gönderici etiketi)");
       if (st.provider === "EDM" && st.env === "TEST") invoiceNo = await testNo(kind === "EFATURA" ? "EFT" : "ARS");
     } else {
       const gib = inv.buyerTaxNo ? await db.gibTaxpayer.findUnique({ where: { vkn: inv.buyerTaxNo } }) : null;

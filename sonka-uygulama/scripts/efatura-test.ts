@@ -157,7 +157,7 @@ async function main() {
     const action = init.headers?.SOAPAction ?? "";
     const body = init.body ?? "";
     edmCalls.push({ action, body });
-    const op = action.replace(/"/g, "").split("/").pop();
+    const op = action.replace(/"/g, "").split("/").pop()!.replace(/Request$/, "");
     const r = (x: string, status = 200) => ({ status, text: x, bytes: Buffer.from(x) });
     if (op === "Login") { logins++; return body.includes("<PASSWORD xmlns=\"\">dogru</PASSWORD>") ? r(env(`<LoginResponse xmlns="http://tempuri.org/"><SESSION_ID xmlns="">sess-${logins}</SESSION_ID></LoginResponse>`)) : r(fault("Kullanıcı adı veya şifre hatalı"), 500); }
     if (op === "CheckCounter") { if (expireOnce) { expireOnce = false; return r(fault("10011 Aktif oturum bulunamadı"), 500); } return r(env(`<CheckCounterResponse xmlns="http://tempuri.org/"><COUNTER_LEFT xmlns="">77</COUNTER_LEFT></CheckCounterResponse>`)); }
@@ -171,17 +171,18 @@ async function main() {
     if (op === "SendInvoiceResponseWithServerSign") return r(env(`<SendInvoiceResponseWithServerSignResponse xmlns="http://tempuri.org/"><REQUEST_RETURN xmlns=""><RETURN_CODE>0</RETURN_CODE></REQUEST_RETURN></SendInvoiceResponseWithServerSignResponse>`));
     return r(fault("Bilinmeyen işlem"), 500);
   };
-  const edmCfg = { url: "https://test.edmbilisim.com.tr/EFaturaEDM21ea/EFaturaEDM.svc", username: "kullanici", password: "dogru", soapActionPrefix: "", senderAlias: "urn:mail:defaultgb@ornek.test", companyVkn: "1234567890" };
+  const edmCfg = { url: "https://test.edmbilisim.com.tr/EFaturaEDM21ea/EFaturaEDM.svc", username: "kullanici", password: "dogru", senderAlias: "urn:mail:defaultgb@ornek.test", companyVkn: "1234567890" };
   const edm = new EdmProvider(edmCfg, edmHttp);
 
   await t("EDM: giriş, oturum düşünce yeniden giriş, kontör", async () => {
     const r = await edm.testConnection();
     assert.equal(r.credits, 77); assert.equal(logins, 2);
-    const login = edmCalls.find((c) => c.action.endsWith('Login"'))!;
+    const login = edmCalls.find((c) => c.action.endsWith('LoginRequest"'))!;
     assert.match(login.body, /<LoginRequest xmlns="http:\/\/tempuri.org\/"><REQUEST_HEADER xmlns=""><SESSION_ID>0<\/SESSION_ID>/);
     assert.match(login.body, /<COMPRESSED>N<\/COMPRESSED>/);
     assert.match(edmCalls.at(-1)!.body, /<SESSION_ID>sess-2<\/SESSION_ID>/);
-    assert.equal(edmCalls.at(-1)!.action, '"http://tempuri.org/EFaturaEDMPort/CheckCounter"');
+    assert.equal(edmCalls.at(-1)!.action, '"CheckCounterRequest"');
+    assert.equal(login.action, '"LoginRequest"');
   });
   await t("EDM: mükellef sorgusu yalnız PK etiketini alır", async () => {
     assert.deepEqual(await edm.lookupTaxpayer("9876543210"), { isTaxpayer: true, aliases: ["urn:mail:defaultpk@alici.test"], title: "ALICI A.Ş." });
@@ -208,6 +209,12 @@ async function main() {
     assert.match(edmCalls.at(-1)!.body, /<STATUS xmlns="">KABUL<\/STATUS><INVOICE xmlns="" TRXID="0" UUID="in-9" ID="ABC2026000000007"\/><CREATERETURNINVOICE xmlns="">false<\/CREATERETURNINVOICE>/);
     const inc = await edm.listIncoming(new Date("2026-12-01"), new Date("2026-12-12"));
     assert.equal(inc.length, 1); assert.equal(inc[0].senderName, "TEDARİKÇİ LTD"); assert.equal(inc[0].payable, 240); assert.equal(inc[0].profile, "TICARIFATURA");
+  });
+  await t("EDM: her işlem öneksiz İşlemRequest SOAPAction ile gider; istek kökü aynı adla", async () => {
+    const ops = [...new Set(edmCalls.map((c) => c.action))];
+    for (const a of ["LoginRequest", "CheckCounterRequest", "CheckUserRequest", "SendInvoiceRequest", "GetInvoiceStatusRequest", "GetInvoiceRequest", "SendInvoiceResponseWithServerSignRequest"]) assert.ok(ops.includes(`"${a}"`), a);
+    assert.ok(ops.every((a) => /^"[A-Za-z]+Request"$/.test(a)), ops.join(", "));
+    for (const c of edmCalls) { const op = c.action.replace(/"/g, ""); assert.ok(c.body.includes(`<${op} xmlns="http://tempuri.org/">`), op); }
   });
   await t("EDM: hatalı şifre okunur mesaj, şifre mesajda yok", async () => {
     const bad = new EdmProvider({ ...edmCfg, username: "baska", password: "yanlis" }, edmHttp);

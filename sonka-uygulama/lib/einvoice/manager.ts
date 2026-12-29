@@ -48,6 +48,8 @@ export async function einvState() {
     scenario: s(cfg.scenario) === "TICARI" ? ("TICARI" as const) : ("TEMEL" as const),
     zeroVatCode: s(cfg.zeroVatCode) || "351",
     lowCredit: Number(cfg.lowCreditThreshold) || 0,
+    // [2026-12-29] EDM'de e-Fatura gönderici etiketi (GB) yoksa fatura kesilmeden önce söylenir (önce kesilip sonra gönderilemiyordu)
+    edmSenderAliasMissing: provider === "EDM" && !s(cfg.edmSenderAlias),
   };
 }
 export type EinvState = Awaited<ReturnType<typeof einvState>>;
@@ -76,7 +78,7 @@ export async function einvProvider(opts: { provider?: ProviderKey; testMode?: bo
   }
   const url = s(test ? cfg.edmTestUrl : cfg.edmLiveUrl) || (test ? "https://test.edmbilisim.com.tr/EFaturaEDM21ea/EFaturaEDM.svc" : "https://portal2.edmbilisim.com.tr/EFaturaEDM/EFaturaEDM.svc");
   if (!s(cfg.edmUsername) || !s(cfg.edmPassword)) throw new EInvoiceError("EDM kullanıcı adı ve şifresi girilmemiş (Ayarlar > Entegrasyonlar > e-Fatura / e-Arşiv)");
-  return new EdmProvider({ url: base(url), username: s(cfg.edmUsername), password: s(cfg.edmPassword), soapActionPrefix: s(cfg.edmSoapAction) || "http://tempuri.org/EFaturaEDMPort/", senderAlias: s(cfg.edmSenderAlias), companyVkn }, http);
+  return new EdmProvider({ url: base(url), username: s(cfg.edmUsername), password: s(cfg.edmPassword), senderAlias: s(cfg.edmSenderAlias), companyVkn }, http);
 }
 
 /** Satıcı (kendi firmamız): Ayarlar > Genel. e-Fatura için unvan, VKN/TCKN, vergi dairesi, il ve ilçe gerekir. */
