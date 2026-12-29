@@ -107,8 +107,9 @@ export async function WoList({ listKey, searchParams }: { listKey: string; searc
         </KeepForm>
       ) : null}
 
+      {/* [2026-12-29 ekran incelemesi 8/13] wo-list: 1366'da Tutar, Fatura, Detay sığar; telefonda her hücrede sütun adı (data-label) */}
       <div className="card" style={{ padding: 0, overflowX: "auto" }}>
-        <table data-sort="">
+        <table data-sort="" className="wo-list stack">
           <thead>
             <tr>
               {bulk ? <th><SelectAll form="bulk" /></th> : null}
@@ -122,25 +123,25 @@ export async function WoList({ listKey, searchParams }: { listKey: string; searc
               return (
                 <tr key={w.id}>
                   {bulk ? <td>{(assign && open) || (inv && billable) ? <input type="checkbox" name={assign && open ? "ids" : "is"} value={w.id} form="bulk" /> : null}</td> : null}
-                  <td><Link href={`/is-emirleri/${w.id}`}>#{w.orderNo}</Link></td>
-                  <td><Link href={`/musteriler/${w.customer.id}`}>{w.customer.name}</Link></td>
-                  <td>{isAcil(w.priority) ? <><Badge kind="CANCELLED">Acil</Badge> </> : null}{w.service.name}{w.requestType !== "TALEP" ? <span className="small muted"> · {REQUEST_TYPE[w.requestType] ?? ""}</span> : null}{w.service.needsTargetAddress ? <> <Badge kind="CANCELLED">Nakil</Badge></> : null}</td>
-                  <td>{w.address?.district ?? "—"}</td>
-                  {FEATURES.partner ? <td>{w.partner?.name ?? company}</td> : null}
-                  <td>{plan && open ? (
+                  <td data-label="Servis no"><Link href={`/is-emirleri/${w.id}`}>#{w.orderNo}</Link></td>
+                  <td data-label="Müşteri"><Link href={`/musteriler/${w.customer.id}`}>{w.customer.name}</Link></td>
+                  <td data-label="Servis türü">{isAcil(w.priority) ? <><Badge kind="CANCELLED">Acil</Badge> </> : null}{w.service.name}{w.requestType !== "TALEP" ? <span className="small muted"> · {REQUEST_TYPE[w.requestType] ?? ""}</span> : null}{w.service.needsTargetAddress ? <> <Badge kind="CANCELLED">Nakil</Badge></> : null}</td>
+                  <td data-label="İlçe">{w.address?.district ?? "—"}</td>
+                  {FEATURES.partner ? <td data-label="Firma">{w.partner?.name ?? company}</td> : null}
+                  <td data-label="Plan">{plan && open ? (
                     <KeepForm action={rescheduleWorkOrder}><input type="hidden" name="id" value={w.id} /><AutoSubmitDate name="scheduledAt" defaultValue={isoDate(w.scheduledAt)} /></KeepForm>
                   ) : d(w.scheduledAt)}{w.appointmentAt ? <b className="wo-time"> {hm(w.appointmentAt)}{w.appointmentEnd ? `–${hm(w.appointmentEnd)}` : ""}</b> : null}</td>
-                  <td>{assign && open ? (
+                  <td data-label="Personel">{assign && open ? (
                     <KeepForm action={assignWorkOrder} className="inline">
                       <input type="hidden" name="id" value={w.id} />
                       <select name="technicianId" defaultValue={w.technicianId ?? ""}><option value="">Atanmamış (merkez)</option>{techs.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
                       <Submit className="sm">✓</Submit>
                     </KeepForm>
                   ) : w.technician?.name ?? "—"}</td>
-                  <td><WoBadge status={w.status} /></td>
+                  <td data-label="Durum"><WoBadge status={w.status} /></td>
                   {money ? <>
-                  <td className="r">{tl(w.totalAmount)}</td>
-                  <td>{canDraftInv && w.invoiceStatus !== "ISSUED" && (w.status === "DONE" || w.status === "COMPLETED") && Number(w.totalAmount) > 0 ? (
+                  <td className="r" data-label="Tutar">{tl(w.totalAmount)}</td>
+                  <td data-label="Fatura">{canDraftInv && w.invoiceStatus !== "ISSUED" && (w.status === "DONE" || w.status === "COMPLETED") && Number(w.totalAmount) > 0 ? (
                     (() => { const dr = draftOf(w.id); return dr ? <Link className="btn sm" href={`/fatura/${dr}`}>Taslağı aç</Link> : <Link className="btn sm" href={`/fatura/yeni?is=${w.id}`}>Faturalandır</Link>; })()
                   ) : w.invoiceStatus === "NONE" ? <span className="muted small">—</span> : <Badge kind={w.invoiceStatus === "ISSUED" ? "COMPLETED" : "POSTPONED"}>{INVOICE_FLAG[w.invoiceStatus]}</Badge>}</td>
                   </> : null}

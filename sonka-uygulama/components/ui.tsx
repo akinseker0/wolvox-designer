@@ -53,12 +53,16 @@ export function Table({ head, children, foot, sort, stack }: { head: ReactNode[]
   const rowFoot = isRow(foot) || (isValidElement<{ children?: ReactNode }>(foot) && foot.type === Fragment && Children.toArray(foot.props.children).every(isRow));
   // Hücrelere sütun adı (data-label): telefonda satır kart olarak gösterilince (table.stack, satırda düzenleme kutusu olan
   // tablolar) her değerin yanında sütun adı yazar. Birleşik hücreli (colSpan) satırlara dokunulmaz.
-  const labels = head.map((h) => (typeof h === "string" ? h : ""));
+  // [2026-12-29] başlık <span className="r">Tutar</span> gibi verilse de yazısı sütun adı olur (önceden telefonda tutar adsız kalıyordu)
+  const textOf = (h: ReactNode): string => typeof h === "string" || typeof h === "number" ? String(h) : Array.isArray(h) ? h.map(textOf).join("") : isValidElement<{ children?: ReactNode }>(h) ? textOf(h.props.children) : "";
+  const labels = head.map((h) => textOf(h).trim());
   const labelRow = (row: ReactNode) => {
     if (!isValidElement<{ children?: ReactNode }>(row) || row.type !== "tr") return row;
-    const cells = Children.toArray(row.props.children);
+    // <>...</> içinde verilen hücreler de sayılır (koşullu sütunlar): sütun sırası kaymaz
+    const flat = (n: ReactNode): ReactNode[] => Children.toArray(n).flatMap((c) => (isValidElement<{ children?: ReactNode }>(c) && c.type === Fragment ? flat(c.props.children) : [c]));
+    const cells = flat(row.props.children);
     if (cells.some((c) => isValidElement<{ colSpan?: number }>(c) && c.props.colSpan)) return row;
-    return cloneElement(row, undefined, cells.map((c, i) => (isValidElement<Record<string, unknown>>(c) && c.type === "td" && labels[i] && c.props["data-label"] == null ? cloneElement(c, { "data-label": labels[i] }) : c)));
+    return cloneElement(row, undefined, cells.map((c, i) => (!isValidElement<Record<string, unknown>>(c) ? c : cloneElement(c, { key: `c${i}`, ...(c.type === "td" && labels[i] && c.props["data-label"] == null ? { "data-label": labels[i] } : {}) }))));
   };
   return (
     <div className="tbl-wrap">

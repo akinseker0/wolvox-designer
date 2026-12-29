@@ -5,6 +5,7 @@ import { NoBankNote } from "@/components/bank-pick";
 import { UrunBul, SeriBul } from "@/components/finder";
 import { NumInput } from "@/components/num-input";
 import { KeepForm } from "@/components/keep-form";
+import { tl } from "@/lib/format"; // eksi tutar "-₺" biçiminde, uygulamanın her yerindeki gibi
 
 export type PosItem = { id: string; kind: "P" | "S"; name: string; code: string | null; barcode: string | null; price: number; isDevice: boolean; stock: number | null; track?: string | null };
 type Line = { key: string; id: string; kind: "P" | "S"; name: string; quantity: number; unitPrice: number; discPct: number; isDevice: boolean; stock: number | null; track?: string | null; serials?: string };
@@ -13,7 +14,6 @@ type Pay = { k: number; method: "CASH" | "CARD" | "TRANSFER"; amount: number; ba
 // [MÜŞTERİ 2026-12-29] iskonto yüzde: sepet anahtarı v2. v1 sepetindeki TL indirim yüzdeye çevrilerek yüklenir (yüzde sanılmaz).
 const CART = "satis.sepet.v2", CART_V1 = "satis.sepet.v1";
 const disc = (l: { quantity: number; unitPrice: number; discPct: number }) => pctAmount(l.quantity * Math.round(l.unitPrice * 100) / 100, l.discPct);
-const tl = (v: number) => "₺" + v.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const r2 = (v: number) => Math.round(v * 100) / 100;
 let pk = 1;
 
@@ -109,7 +109,7 @@ export function SalePos({ action, items, banks, canAddBank, customer }: {
                     <td>
                       {l.name}
                       {l.kind === "P" && l.stock != null && l.stock < l.quantity ? <div className="small neg">Depoda {l.stock.toLocaleString("tr-TR")} var; satış depoyu eksiye düşürür</div> : null}
-                      {l.track ? <label className="small" style={{ display: "block" }}>{l.track === "SERI" ? `Seri no (${l.quantity} adet)` : "Lot no"} <span className="finder-row"><textarea value={l.serials ?? ""} onChange={(e) => set(l.key, { serials: e.target.value })} rows={1} placeholder={l.track === "SERI" ? "Virgül ya da satırla ayırın" : "Tek lot numarası"} style={{ width: 220, verticalAlign: "middle" }} /><span className="finder-host"><SeriBul getProduct={() => l.id} getWarehouse={() => document.querySelector<HTMLSelectElement>('form select[name="warehouseId"]')?.value} value={() => l.serials ?? ""} onChange={(v) => set(l.key, { serials: v })} /></span></span></label> : null}
+                      {l.track ? <label className="small" style={{ display: "block" }}>{l.track === "SERI" ? `Seri no (${l.quantity} adet)` : "Lot no"} <span className="finder-row"><textarea value={l.serials ?? ""} onChange={(e) => set(l.key, { serials: e.target.value })} rows={1} placeholder={l.track === "SERI" ? "Virgül ya da satırla ayırın" : "Tek lot numarası"} style={{ minWidth: 120 }} /><span className="finder-host"><SeriBul getProduct={() => l.id} getWarehouse={() => document.querySelector<HTMLSelectElement>('form select[name="warehouseId"]')?.value} value={() => l.serials ?? ""} onChange={(v) => set(l.key, { serials: v })} /></span></span></label> : null}
                       {l.isDevice ? (customer ? <div className="small muted">Müşterinin cihazlarına eklenir</div> : <div className="small muted">Cihaz olarak eklemek için müşteri seçin</div>) : null}
                     </td>
                     <td data-label="Miktar"><span className="qty"><button type="button" className="sm" onClick={() => set(l.key, { quantity: Math.max(1, l.quantity - 1) })}>−</button><NumInput kind="qty" min="0" value={l.quantity} onValue={(v) => set(l.key, { quantity: Number(v) })} /><button type="button" className="sm" onClick={() => set(l.key, { quantity: l.quantity + 1 })}>+</button></span></td>

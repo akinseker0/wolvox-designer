@@ -85,7 +85,7 @@ export default async function CariEkstre({ params, searchParams }: { params: Pro
         </form>
       }>
         {s.lines.length === 0 && !s.opening ? <Empty>{durum ? "Bu süzgeçte hareket yok." : "Bu carinin hareketi yok."}</Empty> : (
-          <Table head={["Tarih", "Vade", "Tür", "Belge", "Açıklama", <span key="b" className="r">Borç</span>, <span key="a" className="r">Alacak</span>, <span key="k" className="r">Bakiye</span>, "Durum", ""]}>
+          <Table stack head={["Tarih", "Vade", "Tür", "Belge", "Açıklama", <span key="b" className="r">Borç</span>, <span key="a" className="r">Alacak</span>, <span key="k" className="r">Bakiye</span>, "Durum", ""]}>
             {s.opening ? <tr><td>{sp.bas ? d(parseDate(sp.bas)!) : ""}</td><td /><td>Devreden</td><td /><td className="muted">Başlangıç tarihinden önceki hareketler</td><td /><td /><td className="r">{cariText(s.opening)}</td><td /><td /></tr> : null}
             {s.lines.map((r) => (
               <tr key={r.id} className={r.date > now ? "muted" : ""}>

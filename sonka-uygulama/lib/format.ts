@@ -9,8 +9,13 @@ export function n(v: Num): number {
   const x = typeof v === "number" ? v : Number(v.toString());
   return Number.isFinite(x) ? x : 0;
 }
+/** [2026-12-29] Eksi tutarda işaret simgenin önünde: "-₺918,00" (önceden "₺-918,00"). -0,00 yazılmaz. */
 export function tl(v: Num): string {
-  return "₺" + n(v).toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return signed("₺", n(v));
+}
+function signed(sign: string, x: number): string {
+  const t = Math.abs(x).toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return (x < 0 && t !== "0,00" ? "-" : "") + sign + t;
 }
 export function qty(v: Num): string {
   return n(v).toLocaleString("tr-TR", { maximumFractionDigits: 3 });
@@ -121,7 +126,7 @@ const CUR_SIGN: Record<string, string> = { TRY: "₺", USD: "$", EUR: "€", GBP
 export function money(v: Num, currency?: string | null): string {
   const c = currency || "TRY";
   if (c === "TRY") return tl(v);
-  return (CUR_SIGN[c] ?? c + " ") + n(v).toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return signed(CUR_SIGN[c] ?? c + " ", n(v));
 }
 
 /** datetime-local alanı için İstanbul saatiyle "YYYY-MM-DDTHH:MM" */

@@ -147,16 +147,21 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
             <td>{COST_TYPE[i.costType ?? (i.kind === "PRODUCT" ? "PARCA" : "DIGER")]}</td>
             {itemsEditable && !i.fromSale ? (
               <>
-                <td colSpan={3}>
-                  <KeepForm action={updateWorkOrderItem} className="inline">
-                    <input type="hidden" name="id" value={i.id} />
-                    {canPrice ? <><NumInput kind="price" name="unitPrice" min="0" defaultValue={n(i.unitPrice)} style={{ width: 100 }} /> × </> : <>{tl(i.unitPrice)} × </>}<NumInput kind="qty" name="quantity" min="0.001" defaultValue={n(i.quantity)} style={{ width: 70 }} />
-                    = {tl(n(i.unitPrice) * n(i.quantity))}
-                    {i.kind === "PRODUCT" && trackOf.get(i.catalogId ?? "") ? <span className="finder-row"><input name="serials" defaultValue={i.serials ?? ""} placeholder={trackOf.get(i.catalogId ?? "") === "SERI" ? "Seri no" : "Lot no"} style={{ width: 160 }} /><SeriBulField productId={i.catalogId ?? undefined} /></span> : null}
-                    <Submit className="sm">Kaydet</Submit>
-                  </KeepForm>
+                {/* [2026-12-29 ekran incelemesi 15] fiyat, miktar ve toplam kendi sütununda (başlıklar boş kalmasın); kutular satır sonundaki forma form= ile bağlı */}
+                <td>{canPrice ? <NumInput kind="price" name="unitPrice" min="0" defaultValue={n(i.unitPrice)} form={`kalem-${i.id}`} style={{ width: 100 }} /> : tl(i.unitPrice)}</td>
+                <td>
+                  <div className="inline" style={{ justifyContent: "center" }}>
+                    <NumInput kind="qty" name="quantity" min="0.001" defaultValue={n(i.quantity)} form={`kalem-${i.id}`} style={{ width: 70 }} />
+                    {i.kind === "PRODUCT" && trackOf.get(i.catalogId ?? "") ? <span className="finder-row"><input name="serials" form={`kalem-${i.id}`} defaultValue={i.serials ?? ""} placeholder={trackOf.get(i.catalogId ?? "") === "SERI" ? "Seri no" : "Lot no"} style={{ width: 160 }} /><SeriBulField productId={i.catalogId ?? undefined} /></span> : null}
+                  </div>
                 </td>
-                <td><KeepForm action={removeWorkOrderItem}><input type="hidden" name="id" value={i.id} /><Submit className="sm danger" confirm={`${i.name} kaldırılsın mı?`}>Kaldır</Submit></KeepForm></td>
+                <td className="r">{tl(n(i.unitPrice) * n(i.quantity))}</td>
+                <td>
+                  <div className="actions">
+                    <KeepForm id={`kalem-${i.id}`} action={updateWorkOrderItem}><input type="hidden" name="id" value={i.id} /><Submit className="sm">Kaydet</Submit></KeepForm>
+                    <KeepForm action={removeWorkOrderItem}><input type="hidden" name="id" value={i.id} /><Submit className="sm danger" confirm={`${i.name} kaldırılsın mı?`}>Kaldır</Submit></KeepForm>
+                  </div>
+                </td>
               </>
             ) : (
               <><td className="r">{tl(i.unitPrice)}</td><td className="r">{qty(i.quantity)}</td><td className="r">{tl(n(i.unitPrice) * n(i.quantity))}</td><td></td></>
