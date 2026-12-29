@@ -87,7 +87,7 @@ const CHILDREN: Record<string, MenuChild[]> = {
     { label: "Elle girilenler", href: "/fatura/diger", perms: ["invoice.view", "invoice.manual", "invoice.issue"], tabOnly: T }, { label: "Satın alma siparişleri", href: "/satin-alma", perms: ["purchase.manage"], tabOnly: T },
     { label: "Kasalar", href: "/finans/kasalar", perms: ["finance.allCash", "settings.bankPos"], group: "Kasa, gelir ve gider" }, { label: "Bankalar", href: "/finans/bankalar", perms: ["finance.allCash", "settings.bankPos"] }, { label: "Gelir / Gider", href: "/finans/gelir-gider", perms: ["finance.incomeExpense"] }, { label: "Günlük kasa", href: "/finans/gunluk-kasa", perms: ["finance.reports", "finance.allCash"], tabOnly: T },
     { label: "Krediler", href: "/finans/krediler", perms: ["finance.allCash"], tabOnly: T }, { label: "Kredi kartları", href: "/finans/kredi-kartlari", perms: ["finance.allCash"], tabOnly: T },
-    { label: "Banka masrafları", href: "/finans/banka-masraf", perms: ["finance.allCash"], tabOnly: T }, { label: "Gider bütçesi", href: "/finans/gelir-gider/butce", perms: ["finance.incomeExpense"], tabOnly: T },
+    { label: "Banka masrafları", href: "/finans/banka-masraf", perms: ["finance.allCash"], tabOnly: T }, { label: "Kasa tanımları", href: "/finans/kasalar/tanimlar", perms: ["settings.bankPos"], tabOnly: T }, { label: "Gider bütçesi", href: "/finans/gelir-gider/butce", perms: ["finance.incomeExpense"], tabOnly: T },
     { label: "Fatura raporu", href: "/fatura/rapor", perms: ["invoice.view", "invoice.issue", "finance.reports", "purchase.manage"], group: "Raporlar" }, { label: "KDV raporu", href: "/fatura/kdv-raporu", perms: ["invoice.view", "invoice.issue", "finance.reports"] }, { label: "Çek / senet raporu", href: "/finans/cek-senet/rapor", perms: ["ceksenet.view", "ceksenet.manage"] },
     { label: "Gelir / gider raporu", href: "/finans/gelir-gider/rapor", perms: ["finance.incomeExpense"] }, { label: "Kâr / Zarar", href: "/finans/kar", perms: ["finance.reports"] }, { label: "POS raporu", href: "/finans/pos", perms: ["finance.allCash"] }, { label: "Partner özeti", href: "/finans/partner-ozet", perms: ["finance.reports"], tabOnly: T },
   ],
@@ -216,7 +216,7 @@ export function applyMenuLayout(items: MenuItem[], layout: MenuOverride[] | null
 export const FIN_TAB_GROUPS: { label: string; hrefs: string[] }[] = [
   { label: "Genel", hrefs: ["/finans", "/finans/bekleyenler"] },
   { label: "Cari ve tahsilat", hrefs: ["/finans/alacaklar", "/finans/cari", "/finans/cek-senet"] },
-  { label: "Kasa ve banka", hrefs: ["/finans/kasalar", "/finans/bankalar", "/finans/gunluk-kasa", "/finans/krediler", "/finans/kredi-kartlari", "/finans/banka-masraf"] },
+  { label: "Kasa ve banka", hrefs: ["/finans/kasalar", "/finans/bankalar", "/finans/gunluk-kasa", "/finans/krediler", "/finans/kredi-kartlari", "/finans/banka-masraf", "/finans/kasalar/tanimlar"] },
   { label: "Gelir ve gider", hrefs: ["/finans/gelir-gider"] }, // bütçe Gelir / Gider sayfasının "Bütçe" düğmesinde
   { label: "Raporlar", hrefs: ["/finans/cek-senet/rapor", "/finans/gelir-gider/rapor", "/finans/kar", "/finans/pos", "/finans/partner-ozet"] },
 ];
