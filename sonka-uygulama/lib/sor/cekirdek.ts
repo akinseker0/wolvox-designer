@@ -50,7 +50,15 @@ export function yazi(s: string): string {
 /** bilinen: konu sözcüklerinden biri olduğu kesin; başka bir sözcüğün yazım hatası sayılmaz ("bakiyesi" ≠ "bakımı") */
 export type Sozcuk = { t: string; kok: string | null; ham: string; bilinen?: boolean; /** Konuşma dilindeki fiilin yazı hâli: "edicem" → edecegim, "bitiyo" → bitiyor (yalnız konu eşleştirmede) */ alt?: string[] };
 // Bitişik yazılanlar: "nekadar", "kaçtane", "varmı", "buay"
-const BITISIK: [RegExp, string][] = [[/\bnekadar/g, "ne kadar"], [/\bkac(tane|adet|para|kisi|gun)\b/g, "kac $1"], [/\b(var|yok)(mi|midir|miydi)\b/g, "$1 $2"], [/\bbu(ay|hafta|yil|sene)\b/g, "bu $1"], [/\bencok\b/g, "en cok"]];
+const BITISIK: [RegExp, string][] = [[/\bnekadar/g, "ne kadar"], [/\bkac(tane|adet|para|kisi|gun)\b/g, "kac $1"], [/\b(var|yok)(mi|midir|miydi)\b/g, "$1 $2"], [/\bbu(ay|hafta|yil|sene)\b/g, "bu $1"], [/\bencok\b/g, "en cok"],
+  [/\bkdr\b/g, "kadar"], [/\bzmn\b/g, "zaman"], [/\bnezaman/g, "ne zaman"], [/\bnasi\b/g, "nasil"], [/\bnoldu\b/g, "ne oldu"], [/\bnap(icam|cam|icaz|caz|iyoz|iyoruz|iyim|ayim)\b/g, "ne yapacagim"], [/\bexele\b/g, "excele"],
+  [/\b([a-z]+(?:yorum|yoruz|lazim|gerek))(da|de)\b/g, "$1 $2"],
+  // soru eki bitişik: "yaptımı", "kaldımı", "yapabiliyomuyum"
+  [/\b([a-z]{2,}[iu]yo)(m[iu])(y[iu]m|y[iu]z|s[iu]n)\b/g, "$1r $2$3"], [/\b([a-z]+(?:[dt][iu][mk]?|m[iu]s|[iu]yor|[ea]cek|[ea]cak|bilir|lar|ler))(m[iu])(y[iu]m|y[iu]z|s[iu]n)?\b/g, "$1 $2$3"]];
+// "Mavi Diş e", "Selin Koç un": ayrı yazılmış hâl ekleri
+const AYRI_EK = new Set("e a i u si in un nin nun ye yi yu den dan nden ndan".split(" "));
+/** Konuşma dilindeki eş anlamlılar (yalnız konu eşleştirmede; isim aramasında kullanılmaz) */
+const ES_ANLAM: [RegExp, string][] = [[/^yolla/, "gonder"], [/^kaydir/, "ertele"], [/^otele/, "ertele"], [/^e[xks]+el/, "excel"], [/^foto(?!g)/, "fotograf"], [/^dukkan/, "magaza"], [/^toptanci/, "tedarikci"], [/^(eleman|calisan|isci)(?=$|[iaeludn])/, "personel"], [/^parola/, "sifre"], [/^anlasma/, "sozlesme"], [/^pahali/, "fiyat"]];
 export function parcala(soru: string): Sozcuk[] {
   // ham: cevapta gösterilen, yazıldığı hâliyle sözcük
   const hamlar = new Map(soru.split(/[\s,;!?()"“”:]+/).map((h) => [harfsiz(h).replace(/[^a-z0-9]/g, ""), h.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "")]));
@@ -61,12 +69,17 @@ export function parcala(soru: string): Sozcuk[] {
     const [bas, ...son] = h.split("'");
     const temiz = (x: string) => x.replace(/[^a-z0-9./-]/g, "").replace(/^[./-]+|[./-]+$/g, "");
     const t = temiz(bas + son.join(""));
-    if (t) out.push({ t, kok: son.length && temiz(bas) ? temiz(bas) : null, ham: hamlar.get(h.replace(/[^a-z0-9]/g, "")) ?? t, alt: yaziHali(t) });
+    if (t) out.push({ t, kok: son.length && temiz(bas) ? temiz(bas) : null, ham: hamlar.get(h.replace(/[^a-z0-9]/g, "")) ?? t, alt: esAnlam(t, yaziHali(t)) });
   }
-  return out;
+  // "e fatura", "e arşiv" ek değildir
+  return out.filter((s, i) => !(i > 0 && AYRI_EK.has(s.t) && !/^(fatura|arsiv|irsaliye|defter|imza|posta)/.test(out[i + 1]?.t ?? "")));
+}
+function esAnlam(t: string, alt?: string[]): string[] | undefined {
+  const ek = [t, ...(alt ?? [])].flatMap((x) => ES_ANLAM.filter(([r]) => r.test(x)).map(([r, y]) => x.replace(r, y)));
+  return ek.length ? [...(alt ?? []), ...ek] : alt;
 }
 function yaziHali(t0: string): string[] | undefined {
-  const t = /[a-z](iyo|uyo)$/.test(t0) ? `${t0}r` : t0;
+  const t = /[a-z](iyo|uyo)$/.test(t0) ? `${t0}r` : t0.replace(/([iu]yo)([mz])$/, (_, a: string, b: string) => `${a}ru${b}`);
   // "ekliyorum" → ekle-, "hazırlıyorum" → hazırla- (daralan ünlü)
   if (/l[iu]yor/.test(t)) return [t, t.replace(/l[iu]yor/, "leyor"), t.replace(/l[iu]yor/, "layor")];
   if (t !== t0) return [t];
@@ -189,6 +202,24 @@ export function incele(tok: Sozcuk[], q: Tanim, donemMaske: Set<number>, nasil =
   });
   return { id: q.id, tam: grup === q.gruplar.length, kalan, ozgul: ozgul + ek.size * 0.25, konuDonem: [...donemMaske].filter((i) => tuttu.has(i)), yan: [...ek].filter((i) => !tuttu.has(i) && !donemMaske.has(i)) };
 }
+
+// ---- Uzun, sohbet diliyle yazılan sorular ----
+// Konuşmaya eşlik eden, soruyu değiştirmeyen sözcükler
+const DOLGU = new Set(("hemen yine galiba sanirim herhalde zaten artik bile onun onu ona onda ondan onlar onlarin bunun bunu buna sunu suna adam adamin adama birisi birine birinin flan falan biraz bayagi valla vallahi yav yahu kardesim canim oradan ordan oraya burdan buraya ekipte ara aralar arada hani soyle "
+  + "yeter bari madem ya ozellikle direk gercekten tam tek seferde sirayla ugrasmadan kolayca bizimki bizimkiler gunlerde").split(" "));
+// Anlamı değiştiren ya da başka bir şey soran fiiller atılmaz
+const ANLAMLI = /^(art|azal|degis|yuksel|dus|geci|bekle|iade|iptal|sil|don|unut|kayb|karsilas|bozul|ertel|kapa|acil|ac|bit|kalm|kalan|onayla|reddet|say|birles|ayir|bol|ekle|cik|gir|ode|al|ver|sat|kes|gel|git|gonder|yatir|topla|harca|kazan)/;
+const FIIL_SON = /(?:[iu]yor(?:um|uz|sun|lar|du|mus)?|[dt][iu](?:m|k|niz|lar|ler)?|m[iu]s(?:[iu]m|[iu]z|[iu]k|t[iu]k?|ler|lar)?|[ea]c[ae][kg][a-z]*|[ae]y[iu]m|[ae]l[iu]m|s[iu]n(?:lar|ler)?|[iu]rken|[ae]rken|[iu]nca|m[ae]m)$/;
+const AD_GIBI = new Set("hamdi necati hayati mehdi nejdi hadi sadi avdi rustu rusdi hikmeti yasin mersin muhsin tahsin ersin huseyin selim halim salim kerim ibrahim meryem ekrem erdem bacak bicak kucak".split(" "));
+/** Atılınca soru değişmeyen sözcük mü: "müşteri soruyor", "hemen verebilir miyim". Programın bildiği sözcükler, olumsuzlar ve isim olabilecekler atılmaz. */
+export function atilir(s: Sozcuk): boolean {
+  if (s.kok || /\d/.test(s.t)) return false;
+  if (DOLGU.has(s.t)) return true;
+  const t = s.alt?.[0] ?? s.t;
+  return t.length >= 5 && !s.bilinen && !AD_GIBI.has(s.t) && !OLUMSUZ.test(t) && !ANLAMLI.test(t) && FIIL_SON.test(t);
+}
+/** Sorunun bir parçasını tek başına cevaplamayı yasaklayan sözcükler */
+export const SINIRLAYAN = /^(haric|disinda|sadece|yalniz|yalnizca|degil|gore|karsilastir|kiyasla|fark|farki|ortalama|neden|niye|niçin|nicin|olmayan|olmadan|sence|tahmin|yuzde|oran|orani|ayri|yoksa)/;
 
 /** Konuların bütün sözcükleri: soruda bunlardan biri doğru yazılmışsa yazım hatası aranmaz */
 export function sozlukYap(l: Tanim[]): string[] {

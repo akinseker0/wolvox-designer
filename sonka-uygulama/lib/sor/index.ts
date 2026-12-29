@@ -13,7 +13,7 @@ import { allow } from "@/lib/rateLimit";
 import { integration } from "@/lib/integrationCfg";
 import { ISIMLI, KATALOG } from "./katalog";
 import { NASIL } from "./nasil";
-import { AYLAR, donemCoz, donemYap, donemYon, incele, isaretle, nasilNiyeti, sozlukYap, parcala, yakinKonular, yazi, yzCevapOku, yzTalimat, type Donem, type Inceleme, type NasilTanim, type OneriKonu, type SorguTanim, type Sozcuk } from "./cekirdek";
+import { atilir, AYLAR, donemCoz, donemYap, donemYon, incele, isaretle, nasilNiyeti, sozlukYap, parcala, SINIRLAYAN, yakinKonular, yazi, yzCevapOku, yzTalimat, type Donem, type Inceleme, type NasilTanim, type OneriKonu, type SorguTanim, type Sozcuk } from "./cekirdek";
 import { adUyar, HITAP, type AdSonuc } from "./isim";
 import { COKLU_HESAP, ISIMLI_HESAP } from "./isimli";
 import { periyot, sorguCalistir, type Cevap } from "./sorgular";
@@ -25,11 +25,11 @@ export type SorSonuc =
   | ({ ok: true; baslik: string; donem: string | null; /** Sorudaki kayıt ("cari:id"): sonraki soruda isim yazılmazsa o kullanılır */ varlik?: string } & Cevap)
   | { ok: false; mesaj: string; oneriler: Oneri[] };
 
-const izinli = (u: CurrentUser, q: { yetki: string[]; yetkiHepsi?: string[] }) => can(u, ...q.yetki) && (q.yetkiHepsi ?? []).every((y) => can(u, y));
+const izinli = (u: CurrentUser, q: { yetki: string[]; yetkiHepsi?: string[] }) => (!q.yetki.length || can(u, ...q.yetki)) && (q.yetkiHepsi ?? []).every((y) => can(u, y));
 export const izinliKatalog = (u: CurrentUser) => KATALOG.filter((q) => izinli(u, q));
 /** İlk açılışta gösterilen örnekler; boşsa baloncuk görünmez */
 export function sorOrnekleri(u: CurrentUser): { id: string; metin: string }[] {
-  const g = izinliKatalog(u), n = NASIL.filter((q) => izinli(u, q));
+  const g = izinliKatalog(u), n = NASIL.filter((q) => q.yetki.length && izinli(u, q));
   return [...g.slice(0, 3).map((q) => ({ id: q.id, metin: q.ornekler[0] })), ...n.slice(0, g.length >= 3 ? 1 : 3).map((q) => ({ id: q.id, metin: q.ornekler[0] }))];
 }
 /** Yazarken öneri listesi: pencere ilk açılınca bir kez istenir, kişinin yetkili olduğu konular */
@@ -64,24 +64,60 @@ const bul = <T extends SorguTanim | NasilTanim>(tok: Sozcuk[], l: T[], maske: Se
   l.map((q) => ({ q, r: incele(tok, q, maske, nasil) })).filter((x): x is Eslesme<T> => !!x.r?.tam).sort((a, b) => b.r.ozgul - a.r.ozgul);
 const esit = <T,>(l: Eslesme<T>[]) => l.filter((x) => l[0].r.ozgul - x.r.ozgul < 0.01);
 
+/** cozulmedi: soru anlaşılamadı (yetki ya da "hangisi" cevabı değil) */
+type Sonuc = { r: SorSonuc; id: string | null; kaynak: string; hata: string | null; cozulmedi?: boolean };
+
 export async function sor(u: CurrentUser, soruHam: string, secilen?: string | null, onceki?: string | null): Promise<SorSonuc> {
   const soru = soruHam.replace(/\s+/g, " ").trim().slice(0, 300);
   if (!soru && !secilen) return { ok: false, mesaj: "Bir soru yazın.", oneriler: [] };
   if (!(await allow(`sor:${u.id}`, 40, 60_000))) return { ok: false, mesaj: "Çok hızlı soruldu, biraz sonra tekrar deneyin.", oneriler: [] };
-  const t0 = Date.now(), bugun = isoDate(new Date());
-  const tok = isaretle(parcala(soru), SOZLUK);
+  const t0 = Date.now(), tok = isaretle(parcala(soru), SOZLUK);
+  let s = await coz(u, soru, tok, secilen, onceki);
+  if (s.cozulmedi) {
+    const y = await sadelestir(u, soru, tok, onceki);
+    if (y) s = y;
+    else if ((await saglayicilar()).list.length) s = await coz(u, soru, tok, secilen, onceki, true);
+  }
+  await kaydet(u, soru || (s.r.ok ? s.r.baslik : secilen ?? ""), s.r.ok ? s.r.metin : s.id ? s.r.mesaj : null, s.id, s.kaynak, t0, s.hata);
+  return s.r;
+}
+
+/** Uzun, sohbet diliyle yazılan soru: soruyu değiştirmeyen sözcükler atılıp, olmazsa cümle parçalarıyla bir kez daha denenir.
+ *  Parça yalnız tek bir konuya çıkıyorsa ve öteki parçalar onu sınırlamıyorsa cevaplanır. */
+async function sadelestir(u: CurrentUser, soru: string, tok: Sozcuk[], onceki?: string | null): Promise<Sonuc | null> {
+  // iş soruluyorsa ("... nereden açıyorum") yalnız kılavuz cevabı; yalnız isimden çıkan kart cevabı parçadan verilmez
+  const niyet = nasilNiyeti(tok), isMi = (s: Sonuc) => !!s.id && NASIL.some((q) => q.id === s.id);
+  const olur = (s: Sonuc) => !s.cozulmedi && (s.r.ok || s.r.oneriler.length > 0 || s.kaynak === "yetki") && (!niyet || isMi(s)) && !s.id?.endsWith("_kart");
+  const dene = async (t: Sozcuk[]) => {
+    if (!t.length) return null;
+    const s = await coz(u, soru, t, null, onceki);
+    if (olur(s)) return s;
+    const k = t.filter((x) => !atilir(x));
+    const y = k.length && k.length < t.length ? await coz(u, soru, k, null, onceki) : null;
+    return y && olur(y) ? y : null;
+  };
+  const k = tok.filter((x) => !atilir(x));
+  if (k.length && k.length < tok.length) { const s = await coz(u, soru, k, null, onceki); if (olur(s)) return s; }
+  const parcalar = soru.split(/[,.;?!]+(?=\s|$)|\s+(?:ama|çünkü|cunku|fakat)\s+/i).map((p) => isaretle(parcala(p ?? ""), SOZLUK)).filter((p) => p.length);
+  if (parcalar.length < 2 || parcalar.length > 4 || tok.some((x) => SINIRLAYAN.test(x.t))) return null;
+  const cev = (await Promise.all(parcalar.map(async (p, i) => ({ i, s: p.length >= 2 ? await dene(p) : null })))).filter((x): x is { i: number; s: Sonuc } => !!x.s);
+  if (cev.length !== 1) return null;
+  // başka parçada dönem varsa cevap yanlış döneme ait olabilir
+  const bugun = isoDate(new Date());
+  return parcalar.some((p, i) => i !== cev[0].i && donemCoz(p, bugun).donem) && cev[0].s.r.ok && cev[0].s.r.donem ? null : cev[0].s;
+}
+
+async function coz(u: CurrentUser, soru: string, tok: Sozcuk[], secilen?: string | null, onceki?: string | null, yzAcik = false): Promise<Sonuc> {
+  const bugun = isoDate(new Date());
   // "Kasım Yılmaz bu ay ödeme yaptı mı": ayrıca bir dönem söylenmişse yalın ay adı isimdir
   const ayIsim = tok.findIndex((s, i) => AYLAR.includes(s.t) && !!tok[i + 1] && !tok[i + 1].bilinen && !/^ay/.test(tok[i + 1].t));
   const isimli = ayIsim < 0 ? null : donemCoz(tok.map((s, i) => (i === ayIsim ? { ...s, t: "_", kok: null, ham: "_" } : s)), bugun);
   const { donem, maske } = isimli?.donem && isimli.donem.key !== "aralik" ? isimli : donemCoz(tok, bugun);
-  const son = async (r: SorSonuc, id: string | null, kaynak: string, hata: string | null = null) => {
-    await kaydet(u, soru || (r.ok ? r.baslik : secilen ?? ""), r.ok ? r.metin : id ? r.mesaj : null, id, kaynak, t0, hata);
-    return r;
-  };
+  const son = (r: SorSonuc, id: string | null, kaynak: string, hata: string | null = null, cozulmedi = false): Sonuc => ({ r, id, kaynak, hata, cozulmedi });
   const yetkiYok = (id: string) => son({ ok: false, mesaj: YETKI_YOK, oneriler: [] }, id, "yetki");
 
   /** Konuyu hesaplar. r: soruyla eşleşmesi (dönem sözcüğü konunun kendi sözcüğüyse dönem sayılmaz) */
-  const cevapla = async (q: SorguTanim, kayit: Varlik | null, r: Inceleme | null, kaynak = "yerel", d: Donem | null = donem, depo?: Varlik): Promise<SorSonuc> => {
+  const cevapla = async (q: SorguTanim, kayit: Varlik | null, r: Inceleme | null, kaynak = "yerel", d: Donem | null = donem, depo?: Varlik): Promise<Sonuc> => {
     if (d && q.ileri !== "iki") d = donemYon(d, bugun, !!q.ileri);
     if (r && maske.size && [...maske].every((i) => r.konuDonem.includes(i))) d = null;
     if (q.donem === "yok") {
@@ -99,7 +135,7 @@ export async function sor(u: CurrentUser, soruHam: string, secilen?: string | nu
       return son({ ok: false, mesaj: "Bu soruyu şu an hesaplayamadım, birazdan tekrar deneyin.", oneriler: [] }, q.id, kaynak, e instanceof Error ? e.message.slice(0, 500) : "hata");
     }
   };
-  const nasilCevap = async (q: NasilTanim): Promise<SorSonuc> => {
+  const nasilCevap = async (q: NasilTanim): Promise<Sonuc> => {
     const g = guideSteps(q.konu, (p) => can(u, ...p));
     if (!g) return yetkiYok(q.id);
     const [slug, bolum] = q.konu.split("#");
@@ -112,7 +148,7 @@ export async function sor(u: CurrentUser, soruHam: string, secilen?: string | nu
     const [id, tur, ...k] = secilen.split(":");
     const q = KATALOG.find((x) => x.id === id) ?? ISIMLI.find((x) => x.id === id), y = q ? null : NASIL.find((x) => x.id === id);
     if (y) return izinli(u, y) ? nasilCevap(y) : yetkiYok(id);
-    if (!q) return { ok: false, mesaj: "Bir soru yazın.", oneriler: [] };
+    if (!q) return son({ ok: false, mesaj: "Bir soru yazın.", oneriler: [] }, null, "yerel");
     if (!izinli(u, q)) return yetkiYok(id);
     if (!q.isim) return cevapla(q, null, null);
     if (!tur) return adSor(q);
@@ -127,7 +163,9 @@ export async function sor(u: CurrentUser, soruHam: string, secilen?: string | nu
   // "nereye gidiyor" işin yapılışını değil kişiyi sorar
   const isNiyet = nasilNiyeti(tok.filter((t) => !/^ner/.test(t.t)));
   const veri = maske.size > 0 || tok.some((t) => /^(kac|kadar|liste|listele|toplam|tutar)$/.test(t.t));
-  const isler = niyet || !veri ? bul(tok, NASIL, maske, true).filter((x) => !x.r.kalan.length) : [];
+  // "silinen faturalar" bir listeyi sorar, işin yapılışını değil
+  const liste = !niyet && tok.length > 1 && /l[ae]r[iu]?$/.test(tok[tok.length - 1].t) && tok.some((t) => /.{2,}(?:[ae]n|m[iu]s|d[iu]g[iu]m[iu]z|m[ae]y[ae]n)$/.test(t.t));
+  const isler = niyet || (!veri && !liste) ? bul(tok, NASIL, maske, true).filter((x) => !x.r.kalan.length) : [];
   const isimsiz = bul(tok, ISIMLI, maske, false).filter((x) => !x.r.kalan.length && !kart(x.q));
   // "peki telefonu", "borcu ne kadar": önceki sorudaki kayıt
   if (onceki && isimsiz.length && !(niyet && isler.length) && tok.length <= 6 && (!genel.length || (isimsiz[0].r.ozgul >= genel[0].r.ozgul && tok.some((t) => /(?:[aeiou]|s[iu]|l[ae]ri)$/.test(t.t) && t.t.length > 3 && /[iu]$/.test(t.t))))) {
@@ -232,7 +270,7 @@ export async function sor(u: CurrentUser, soruHam: string, secilen?: string | nu
 
   // ---- 3) Yapay zeka (yalnız ayarlıysa) ----
   let hata: string | null = null;
-  const { list, sure } = await saglayicilar();
+  const { list, sure } = yzAcik ? await saglayicilar() : { list: [], sure: 0 };
   const gen = izinliKatalog(u);
   if (list.length && gen.length) {
     const r = await yzSor(list, yzTalimat(gen, bugun), soru, (m) => yzCevapOku(m, gen), { sure, toplam: Math.min(9000, sure * 2 + 1500) });
@@ -251,11 +289,11 @@ export async function sor(u: CurrentUser, soruHam: string, secilen?: string | nu
     const l = new Map(yarim.filter((x) => x.a.tutan === enTutan).map((x) => [`${x.x.q.id}${x.a.kayit.id}`, x]));
     const cok = new Set([...l.values()].map((x) => x.x.q.id)).size > 1;
     const sec = [...l.values()].slice(0, 4).map((x) => (cok ? { ...secenek(x.x.q, x.a.kayit), baslik: `${x.a.kayit.ad}: ${x.x.q.baslik}` } : secenek(x.x.q, x.a.kayit)));
-    return son({ ok: false, mesaj: `Tam anlayamadım. Bunlardan biri mi?`, oneriler: niyet ? [...yakin.slice(0, 2), ...sec.slice(0, 2)] : sec }, null, "isim");
+    return son({ ok: false, mesaj: `Tam anlayamadım. Bunlardan biri mi?`, oneriler: niyet ? [...yakin.slice(0, 2), ...sec.slice(0, 2)] : sec }, null, "isim", null, true);
   }
   const mesaj = yokMesaj ?? "Bunu anlayamadım.";
-  if (yakin.length) return son({ ok: false, mesaj: `${mesaj} ${yokMesaj ? "Bunlardan biri mi?" : "Bunu mu demek istediniz?"}`, oneriler: yokMesaj ? yakin.slice(0, 2) : yakin }, null, "yok", hata);
-  return son({ ok: false, mesaj: yokMesaj ?? "Bunu anlayamadım. Şunları sorabilirsiniz:", oneriler: yokMesaj ? [] : sorOrnekleri(u).map((o) => ({ id: o.id, baslik: o.metin })) }, null, "yok", hata);
+  if (yakin.length) return son({ ok: false, mesaj: `${mesaj} ${yokMesaj ? "Bunlardan biri mi?" : "Bunu mu demek istediniz?"}`, oneriler: yokMesaj ? yakin.slice(0, 2) : yakin }, null, "yok", hata, true);
+  return son({ ok: false, mesaj: yokMesaj ?? "Bunu anlayamadım. Şunları sorabilirsiniz:", oneriler: yokMesaj ? [] : sorOrnekleri(u).map((o) => ({ id: o.id, baslik: o.metin })) }, null, "yok", hata, true);
 }
 
 async function kaydet(u: CurrentUser, question: string, answer: string | null, queryKey: string | null, source: string, t0: number, error: string | null) {
