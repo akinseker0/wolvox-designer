@@ -327,7 +327,7 @@ export function donemCoz(tok: Sozcuk[], bugun: string): { donem: Donem | null; m
       if (b === "ay") return sonuc(donemYap(once ? "gecenay" : sonra ? "gelecekay" : "buay", bugun), i, 2);
       // "geçen yıl kasım satışı"; ardından bilinmeyen sözcük geliyorsa isimdir ("bu yıl Kasım Yılmaz")
       const ya = b === "yil" && !sonra ? ayNo(w(i + 2)) : -1;
-      if (ya >= 0 && (!tok[i + 3] || tok[i + 3].bilinen || birim(T(i + 3)) === "ay")) {
+      if (ya >= 0 && (!tok[i + 3] || /[dt]a(ki|n)?$/.test(T(i + 2)!) || tok[i + 3].bilinen || SORU.has(tok[i + 3].t) || birim(T(i + 3)) === "ay")) {
         const yy = once ? Y - 1 : Y;
         return sonuc({ key: "aralik", bas: ayBasi(yy, ya + 1), bit: gun(ayBasi(yy, ya + 2), -1), etiket: `${AY_AD[ya]} ${yy}` }, i, birim(T(i + 3)) === "ay" ? 4 : 3);
       }
