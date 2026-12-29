@@ -255,7 +255,20 @@ Listelerde işlem düğmeleri üst üste biniyor, satırlar taşıyordu. Neden: 
 
 ## Bir şey sor (müşteri isteği, 2026-12-22)
 
-Her sayfada sağ altta "Bir şey sor" sohbet baloncuğu (önce ana sayfada kutuydu, 2026-12-22 baloncuğa taşındı): 28 hazır sorgu (hasılat, kâr, tahsilat, gider, satış ve alış faturaları, mağaza satışı, alacak, vadesi geçmiş alacak, borç, çek / senet, kasa, banka, açılan / bekleyen / acil / biten / atanan / atanmamış servis, periyodik bakım, personel iş durumu, en çok satan, kritik stok, stok değeri, yeni müşteri, müşteri sayısı, teklif, görevlerim). **Çalışıyor** (yerel eşleşme ve hesaplar demoda denendi; ciro kâr / zarar sayfasıyla, tahsilat ve bekleyen servis veritabanıyla aynı çıktı). Yapay zeka katmanı **Taslak**: sahte anahtarla denendi (servis hata verince 10 sn'den kısa sürede öneri geliyor), gerçek anahtarla denenmedi. Ayrıntı: lib/sor/README.md.
+Her sayfada sağ altta "Bir şey sor" sohbet baloncuğu (önce ana sayfada kutuydu, 2026-12-22 baloncuğa taşındı). **Çalışıyor**, yapay zeka gerekmez. Yapay zeka katmanı **Taslak**: sahte anahtarla denendi, gerçek anahtarla denenmedi; hiçbir cevap ona dayanmaz. Ayrıntı: lib/sor/README.md.
+
+**2026-12-29 (kullanıcı: "yapay zeka bağlayamayacağız … çok fazla soru cevaplayabilsin", üç yol için "Evet, üçünü de yap"):**
+
+| Parça | Durum | Not |
+|---|---|---|
+| İsimle sorma (cari, ürün, personel, il / ilçe, kasa / banka, depo, proje, servis no) | Çalışıyor | 42 konu: borç, vade, ekstre, ödeme, telefon, adres, servis, bakım, cihaz, fatura, stok, fiyat, alış, raf, personel programı, izin, maaş... İsim her soruda veritabanından okunur, yeni cari hemen sorulabilir. Aynı isimde seçtirir. 20.000 cariyle denendi. |
+| Nasıl yapılır | Çalışıyor | 222 iş; adımlar kılavuzdan okunur, sayfa ve kılavuz bağlantısı çıkar. Kılavuzdaki eski ekran adları 29 Aralık ekranlarına göre düzeltildi; para anlatan bölümler teknisyende görünmez. |
+| Rapor soruları | Çalışıyor | 28 konu 82 oldu. "Tahsilat" cevabı artık ana sayfadaki kutuyla aynı (cari, çek ve proje tahsilatı da sayılır); hasılat, gider ve satış cevapları KDV hariç / dahil olduğunu yazar. |
+| Yetki | Çalışıyor | Yetki isim aranmadan önce bakılır. Teknisyen yalnız kendi açık servislerinin müşterilerini sorabilir, tutar görmez; göremeyeceği müşteri "bulamadım" cevabını alır. |
+
+Uzun, sohbet diliyle yazılan soruda anlamı değiştirmeyen sözcükler atılıp yeniden denenir. Kodu görmeden yazılmış 130 soruluk listenin ilk koşusu: 78 doğru, 23 bir dokunuşta öneri, 25 cevapsız, 4 yanlış (yanlışlar sonra düzeltildi). Müşteri imzası ekranı olmadığı için imza sorusu cevaplanmaz.
+
+Karşılaştırma, tahmin ve geçmiş bir günün kasa / stok bakiyesi cevaplanmaz, öneri gösterilir. Baloncuğun yeni görünümü (adımlar, seçim listesi) telefonda ve masaüstünde gözle bakılmadı: **doğrulanmadı**.
 
 ## Görevlerim (18)
 
