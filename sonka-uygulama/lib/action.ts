@@ -32,7 +32,7 @@ function withParam(path: string, k: string, v: string) {
 
 /** Hata mesajıyla geldiği sayfaya döner. */
 export async function fail(msg: string, path?: string): Promise<never> {
-  await takeNegative(); // işlem geri alındı; eksi stok uyarısı geçersiz
+  await takeNegative(false); // işlem geri alındı; eksi stok / kasa uyarısı geçersiz
   const back = await backPath();
   const target = path ?? back;
   // [2026-12-29] KeepForm'dan gelen gönderim: adres değişirse sayfa baştan kurulur ve yazılanlar silinir.
@@ -89,7 +89,7 @@ export async function done(msg?: string, path?: string): Promise<never> {
   // eksi stok uyarısı (lib/negStock.ts) başarı mesajının altında ayrı gösterilir
   const warn = await takeNegative();
   let to = msg ? withParam(target, "ok", msg) : target;
-  if (warn) { const hi = to.indexOf("#"); const base = hi >= 0 ? to.slice(0, hi) : to; to = `${base}${base.includes("?") ? "&" : "?"}uyari=${encodeURIComponent(`Stok eksiye düştü: ${warn}`.slice(0, 600))}${hi >= 0 ? to.slice(hi) : ""}`; }
+  if (warn) { const hi = to.indexOf("#"); const base = hi >= 0 ? to.slice(0, hi) : to; to = `${base}${base.includes("?") ? "&" : "?"}uyari=${encodeURIComponent(warn.slice(0, 600))}${hi >= 0 ? to.slice(hi) : ""}`; }
   redirect(to);
 }
 

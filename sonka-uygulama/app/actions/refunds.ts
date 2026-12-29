@@ -33,10 +33,7 @@ export async function refundPayment(fd: FormData) {
       const prev = await tx.payment.aggregate({ _sum: { amount: true }, where: { refundOfId: p.id, reversedAt: null } });
       const left = r2(n(p.amount) + n(prev._sum.amount));
       if (amount - left > 0.009) throw new UserError(`Bu tahsilattan en çok ${tl(left)} iade edilebilir`);
-      if (p.cashboxId && p.method === "CASH") {
-        const bal = await tx.cashMovement.aggregate({ _sum: { amount: true }, where: { cashboxId: p.cashboxId, method: "CASH" } });
-        if (amount - n(bal._sum.amount) > 0.009) throw new UserError(`Kasada yeterli nakit yok (${tl(bal._sum.amount)})`);
-      }
+      // [2026-12-29] kasa eksiye düşerse engellenmez, uyarılır
       const note = `İade: ${reason}${bool(fd, "providerRefunded") ? " · sağlayıcıda iade edildi" : ""}`;
       const r = await tx.payment.create({
         data: {

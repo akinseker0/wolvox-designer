@@ -67,8 +67,11 @@ export async function transferCash(fd: FormData) {
     if (!(amount > 0)) throw new UserError("Tutar girin");
     await db.$transaction(async (tx) => {
       const from = await source(tx, str(fd, "from")), to = await source(tx, str(fd, "to"));
-      const bal = await balanceOf(tx, from, from.cashboxId ? "CASH" : undefined);
-      if (amount - bal > 0.009) throw new UserError(`${from.label} bakiyesi ${tl(bal)}; daha fazlası aktarılamaz`);
+      // [2026-12-29] kasadan aktarım engellenmez, kasa eksiye düşerse uyarılır (cashMove); bankada bugünkü kural sürer
+      if (from.bankAccountId) {
+        const bal = await balanceOf(tx, from);
+        if (amount - bal > 0.009) throw new UserError(`${from.label} bakiyesi ${tl(bal)}; daha fazlası aktarılamaz`);
+      }
       const method: PaymentMethod = from.cashboxId && to.cashboxId ? "CASH" : "TRANSFER";
       const note = optStr(fd, "note") ?? `${from.label} → ${to.label}`;
       // iki bacak birbirine bağlanır (refType CashMovement): geri alma ikisini birlikte bulur
@@ -137,7 +140,8 @@ export async function payEarnings(fd: FormData) {
         if (!box) throw new UserError("Bu personelin kendi kasası yok; mahsup yapılamaz");
         s = { cashboxId: box.id, method: "CASH", label: "Kendi kasasından mahsup" };
       } else s = await source(tx, src);
-      if (s.cashboxId) {
+      // [2026-12-29] mahsup teknisyenin elindeki paradır: engel kalır; öbür kasalar eksiye düşerse uyarılır (cashMove)
+      if (s.cashboxId && src === "MAHSUP") {
         const bal = await balanceOf(tx, s, "CASH");
         if (total - bal > 0.009) throw new UserError(`${s.label} kasasında ${tl(bal)} nakit var; ${tl(total)} ödenemez`);
       }
@@ -364,10 +368,7 @@ export async function savePartnerSettlement(fd: FormData) {
     if (!p) throw new UserError("Partner seçin");
     await db.$transaction(async (tx) => {
       const s = await source(tx, str(fd, "source"));
-      if (direction === "BIZ_ODEDIK" && s.cashboxId) {
-        const bal = await balanceOf(tx, s, "CASH");
-        if (amount - bal > 0.009) throw new UserError(`${s.label} kasasında ${tl(bal)} nakit var`);
-      }
+      // [2026-12-29] kasa eksiye düşerse engellenmez, uyarılır (cashMove)
       const st = await tx.partnerSettlement.create({ data: { partnerId, direction, amount, cashboxId: str(fd, "source"), note: optStr(fd, "note") } });
       await cashMove(tx, { ...s, amount: direction === "BIZ_ODEDIK" ? -amount : amount, kind: "ODESME", refType: "PartnerSettlement", refId: st.id, note: `${p.name} · ${direction === "BIZ_ODEDIK" ? "ödeme yaptık" : "ödeme aldık"}${optStr(fd, "note") ? ` · ${optStr(fd, "note")}` : ""}`, userId: me.id });
     });

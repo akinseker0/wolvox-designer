@@ -58,11 +58,7 @@ export async function saveFis(fd: FormData) {
       if (src.bankAccountId && !k.bank) throw new UserError(`${k.label} bankada değil kasada yapılır`);
       const c = customerId ? await tx.customer.findFirst({ where: { id: customerId, deletedAt: null }, select: { id: true, name: true } }) : null;
       if (customerId && !c) throw new UserError("Cari bulunamadı");
-      // kasada yalnız nakit çıkabilir
-      if (k.sign < 0 && src.cashboxId) {
-        const bal = await balance(tx, { cashboxId: src.cashboxId }, true);
-        if (amount + fee - bal > 0.009) throw new UserError(`${src.label} nakit bakiyesi ${tl(bal)}; daha fazlası çıkamaz`);
-      }
+      // [2026-12-29] kasa eksiye düşerse engellenmez, kayıttan sonra uyarılır
       const label = `${k.label}${c ? ` · ${c.name}` : ""}${note ? ` · ${note}` : ""}`;
       const cm = await tx.cashMovement.create({
         data: {
@@ -132,8 +128,11 @@ export async function transferMoney(fd: FormData) {
     let label = "";
     await db.$transaction(async (tx) => {
       const from = await sourceOf(tx, str(fd, "from")), to = await sourceOf(tx, str(fd, "to"));
-      const bal = await balance(tx, { cashboxId: from.cashboxId, bankAccountId: from.bankAccountId }, !!from.cashboxId);
-      if (amount - bal > 0.009) throw new UserError(`${from.label} bakiyesi ${money(bal, from.currency)}; daha fazlası aktarılamaz`);
+      // [2026-12-29] kaynak kasa ise engellenmez, eksiye düşerse uyarılır; bankada bugünkü kural sürer
+      if (from.bankAccountId) {
+        const bal = await balance(tx, { cashboxId: from.cashboxId, bankAccountId: from.bankAccountId }, false);
+        if (amount - bal > 0.009) throw new UserError(`${from.label} bakiyesi ${money(bal, from.currency)}; daha fazlası aktarılamaz`);
+      }
       let toAmount = amount, fxRate: number | null = null, cat: string | null = null;
       if (from.currency !== to.currency) {
         toAmount = r2(num(fd, "toAmount"));
