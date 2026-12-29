@@ -251,7 +251,7 @@ async function readProjectChange(fd: FormData, wo: { id: string; customerId: str
   const mode = projectId ? (str(fd, "projectMode") === "UCRETLI" ? "UCRETLI" : "DAHIL") : null;
   if (projectId === wo.projectId && mode === (wo.projectId ? wo.projectMode : null)) return null;
   if (wo.status === "CANCELLED") throw new UserError("İptal edilmiş serviste proje değiştirilemez");
-  if (wo.status === "COMPLETED") throw new UserError("Tamamlanmış serviste proje değiştirilemez; önce servisi yeniden açın");
+  if (wo.status === "COMPLETED") throw new UserError("Kapanmış serviste proje değiştirilemez; önce servisi yeniden açın");
   if (wo.invoiceStatus === "SENT" || wo.invoiceStatus === "ISSUED" || (await db.invoice.count({ where: { workOrderIds: { array_contains: wo.id }, cancelledAt: null } })))
     throw new UserError("Bu servisin faturası kesilmiş; projeyi değiştirmeden önce faturayı iptal edin");
   if (await db.payment.count({ where: { workOrderId: wo.id, reversedAt: null, method: { not: "OPEN" } } }))
@@ -673,7 +673,7 @@ export async function completeWorkOrder(fd: FormData) {
   const me = await requirePerm("workorders.complete");
   const id = str(fd, "id");
   const summary = await attempt(() => completeOne(me, id, fd));
-  return done(`Servis tamamlandı · ${summary || "hakediş yazılmadı"}`);
+  return done(`Servis kapatıldı · ${summary || "hakediş yazılmadı"}`);
 }
 
 /** Yapıldı → Tamamlandı: hakediş yazılır (Tamamla kartı ve "İşi bitir + tamamla" aynı kuralı kullanır) */
@@ -688,7 +688,7 @@ async function completeOne(me: CurrentUser, id: string, fd: FormData): Promise<s
     await scheduleMaintenance(tx, id);
     await woEvent(tx, id, me.id, EVENT.COMPLETED, summary || null);
   });
-  await audit(me, "UPDATE", "WorkOrder", { entityId: id, label: `#${wo.orderNo} tamamlandı`, customerId: wo.customerId });
+  await audit(me, "UPDATE", "WorkOrder", { entityId: id, label: `#${wo.orderNo} kapatıldı`, customerId: wo.customerId });
   return summary;
 }
 
@@ -698,7 +698,7 @@ export async function updateWorkOrderFees(fd: FormData) {
   const id = str(fd, "id");
   await attempt(async () => {
     const wo = await loadWo(id);
-    if (wo.status !== "COMPLETED") throw new UserError("Hakediş yalnız tamamlanmış serviste düzeltilir");
+    if (wo.status !== "COMPLETED") throw new UserError("Hakediş yalnız kapanmış serviste düzeltilir");
     if (await db.earning.count({ where: { workOrderId: id, status: "PAID" } })) throw new UserError("Ödenmiş hakediş düzeltilemez; önce ödemeyi geri alın");
     await db.$transaction(async (tx) => {
       // eski satıcı primi (artık formda yok) yerinde kalır
@@ -1116,7 +1116,7 @@ export async function clearSignature(fd: FormData) {
     const wo = await guardSee(me, id);
     if (!wo.signatureUrl) return;
     if (wo.status === "COMPLETED" && !me.isSuper) throw new UserError("Kapanmış servisin imzası silinemez");
-    if (wo.status === "DONE" && !can(me, "workorders.complete")) throw new UserError("Yapılmış servisin imzasını yalnız tamamlama yetkisi olan siler");
+    if (wo.status === "DONE" && !can(me, "workorders.complete")) throw new UserError("Bitmiş servisin imzasını yalnız servisi kapatma yetkisi olan siler");
     await db.$transaction(async (tx) => {
       await tx.workOrder.update({ where: { id }, data: { signatureUrl: null, signedName: null, signedAt: null } });
       await woEvent(tx, id, me.id, EVENT.EDITED, "Müşteri imzası silindi");

@@ -43,7 +43,7 @@ export default async function RatingPage({ params, searchParams }: { params: Pro
       </main>
     );
   }
-  if (r.workOrder.status !== "DONE" && r.workOrder.status !== "COMPLETED") return box("Bu servis henüz tamamlanmadı; tamamlanınca değerlendirebilirsiniz.");
+  if (r.workOrder.status !== "DONE" && r.workOrder.status !== "COMPLETED") return box("Bu servis henüz bitmedi; bitince değerlendirebilirsiniz.");
   const when = r.workOrder.doneAt ?? r.workOrder.completedAt;
   return (
     <main style={WRAP} className="rating-page">{head}

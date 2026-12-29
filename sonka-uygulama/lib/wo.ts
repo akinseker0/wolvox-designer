@@ -283,7 +283,7 @@ export async function syncAllItems(tx: Tx, workOrderId: string, userId: string |
 
 export const EVENT: Record<string, string> = {
   CREATED: "Oluşturma", ASSIGNED: "Personel atandı", CENTER: "Merkeze alındı", POSTPONED: "Ertelendi", CANCELLED: "İptal",
-  DONE: "İş yapıldı", COMPLETED: "Tamamlandı", REOPENED: "Yeniden açıldı", EDITED: "Düzenlendi", CORRECTION: "Düzeltme",
+  DONE: "İş yapıldı", COMPLETED: "Servis kapatıldı", REOPENED: "Yeniden açıldı", EDITED: "Düzenlendi", CORRECTION: "Düzeltme",
   PAYMENT: "Tahsilat", EARNING_FIXED: "Hakediş düzeltildi", EARNING_REMOVED: "Hakediş silindi", RESCHEDULED: "Plan değişti",
   PHOTO: "Fotoğraf", STARTED: "İşe başlandı", SIGNED: "Müşteri imzaladı", SHARED: "Belge paylaşıldı", INVOICE: "Fatura", LOCATION: "Konum kaydedildi", PARTNER_COLLECTED: "Partner tahsil etti", ITEM: "Kalem", COLLECTOR: "Parayı alacak seçildi",
 };

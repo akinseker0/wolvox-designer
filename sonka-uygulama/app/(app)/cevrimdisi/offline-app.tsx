@@ -501,7 +501,7 @@ function TasksView({ snap, customers, queue, save }: { snap: Snapshot; customers
                 {t.customer ? <div className="small"><a href={`/musteriler/${t.customer.id}`}>{t.customer.name}</a> {t.customer.phone ? <a href={`tel:0${t.customer.phone}`}>{t.customer.phone}</a> : null}</div> : null}
                 {t.note ? <div className="small muted">{t.note}</div> : null}
               </div>
-              {queuedDone.has(t.id) ? <span className="badge b-POSTPONED">Tamamlama sırada</span> : <button className="sm" onClick={() => setDoneFor(doneFor === t.id ? null : t.id)}>Tamamlandı</button>}
+              {queuedDone.has(t.id) ? <span className="badge b-POSTPONED">Bitirme sırada</span> : <button className="sm" onClick={() => setDoneFor(doneFor === t.id ? null : t.id)}>Tamamlandı</button>}
             </div>
             {doneFor === t.id ? <TaskDoneForm t={t} save={async (k, s, f) => { await save(k, s, f); setDoneFor(null); }} /> : null}
           </div>

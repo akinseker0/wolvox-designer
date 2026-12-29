@@ -107,10 +107,10 @@ export const GUIDE: GuideTopic[] = [
     ],
   },
   {
-    slug: "is-emirleri", title: "Servisler", summary: "Servis açma, atama, kalemler, servisi bitirme, tamamlama, tahsilat ve atölye servisi", perms: ["workorders.viewAll", "workorders.own"], routes: ["/is-emirleri"],
+    slug: "is-emirleri", title: "Servisler", summary: "Servis açma, atama, kalemler, servisi bitirme ve kapatma, tahsilat ve atölye servisi", perms: ["workorders.viewAll", "workorders.own"], routes: ["/is-emirleri"],
     sections: [
       { id: "durumlar", title: "Durumlar", text: [
-        "Atanmamış: henüz personele atanmamış servis. Atanan: personelde. Bitti: personel servisi bitirdi. Kapandı: hakediş yazıldı. Ertelenen ve İptal ayrı listelerdedir.",
+        "Atanmamış: henüz personele atanmamış servis. Atanan: personelde. Bitti: personel servisi bitirdi. Kapandı: ofis Servisi kapat ile kapattı, hakediş yazıldı. Ertelenen ve İptal ayrı listelerdedir.",
       ] },
       { id: "yeni", title: "Servis aç", text: [
         "1. Teknik Servis > Servis aç sayfasını açın ve müşteriyi arayın.",
@@ -143,10 +143,10 @@ export const GUIDE: GuideTopic[] = [
       ] },
       { id: "bitir", title: "Servisi bitirme (personel)", text: [
         "İŞİ BİTİR'de kullanılan ürün ve hizmetler (miktarıyla), tespit, not ve isteğe bağlı fotoğraf girilir. Fiyat stok kartından gelir; personel fiyat girmez.",
-        "Ödeme ve hakediş servis bittikten sonra ofiste girilir: Müşteriden alınacak ve Tamamla. O zamana kadar tutar müşterinin açık borcu olarak görünür.",
+        "Ödeme ve hakediş servis bittikten sonra ofiste girilir: Müşteriden alınacak ve Servisi kapat. O zamana kadar tutar müşterinin açık borcu olarak görünür.",
       ] },
-      { id: "tamamla", title: "Tamamlama ve hakediş", text: [
-        "Bitti durumundaki serviste personel hakedişi (hizmet satırları)" + (FEATURES.partner ? " ve partner servisinde partner payı" : "") + " yazılır; servis Kapandı olur. Hizmette bakım periyodu varsa müşteriye bakım hatırlatması açılır.",
+      { id: "tamamla", title: "Servisi kapatma ve hakediş", text: [
+        "Bitti durumundaki serviste personel hakedişi (hizmet satırları)" + (FEATURES.partner ? " ve partner servisinde partner payı" : "") + " yazılır, Servisi kapat ile servis Kapandı olur. Bitti personelin işi bitirdiği, Kapandı ofisin kapattığı servistir. Hizmette bakım periyodu varsa müşteriye bakım hatırlatması açılır.",
       ] },
       { id: "tahsilat", title: "Tahsilat ve ödeme sözü", text: [
         "Nakit kasaya, kart ve havale seçilen banka hesabına yazılır. Borcu olan serviste ödeme sözü tarihi girilebilir; " + (FEATURES.sanalPos ? "online tahsilat açıksa ödeme linki gönderilebilir." : "banka dekontları elle girilir."),
