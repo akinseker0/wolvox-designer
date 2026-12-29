@@ -39,6 +39,8 @@ const CHILDREN: Record<string, MenuChild[]> = {
     { label: "Periyodik servis", href: "/periyodik-bakim", perms: ["maintenance.manage"], group: "Bakım hizmeti" }, { label: "Bakım sözleşmeleri", href: "/periyodik-bakim/sozlesmeler", perms: ["maintenance.manage"] },
     { label: "Yeni bakım sözleşmesi", href: "/periyodik-bakim/sozlesmeler/yeni", perms: ["maintenance.manage"], tabOnly: T },
     { label: "Canlı takip", href: "/canli-takip", perms: ["tracking.live"] },
+    // [MÜŞTERİ 2026-12-29] müşteri değerlendirmeleri tek listede
+    { label: "Değerlendirmeler", href: "/is-emirleri/degerlendirmeler", perms: ["workorders.viewAll"] },
     // [MÜŞTERİ 2026-12-25] "raporları soldaki menülere dağıt hangi kategoriye aitse": her menüde raporlar en altta "Raporlar" başlığında
     { label: "Servis fişi raporu", href: "/is-emirleri/fis-raporu", perms: ["finance.reports", "invoice.view", "invoice.issue"], group: "Raporlar" },
   ],
