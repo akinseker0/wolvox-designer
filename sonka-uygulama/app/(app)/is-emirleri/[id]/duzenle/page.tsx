@@ -33,7 +33,7 @@ export default async function IsEmriDuzenle({ params, searchParams }: { params: 
   // [MÜŞTERİ 2026-12-25] proje Düzenle'de de değişir; seçenekler Servis aç'taki gibi müşterinin devam eden projeleri (+ şu anki)
   const projects = await db.project.findMany({ where: { customerId: c.id, OR: [{ status: "DEVAM" }, { id: wo.projectId ?? "" }] }, orderBy: { startDate: "desc" }, select: { id: true, code: true, name: true } });
   const projLocked = wo.status === "CANCELLED" ? "İptal edilmiş serviste proje değişmez."
-    : wo.status === "COMPLETED" ? "Tamamlanmış serviste proje değişmez; önce servisi yeniden açın."
+    : wo.status === "COMPLETED" ? "Kapanmış serviste proje değişmez; önce servisi yeniden açın."
     : wo.invoiceStatus === "SENT" || wo.invoiceStatus === "ISSUED" ? "Faturası kesilmiş serviste proje değişmez."
     : wo.payments.some((p) => p.method !== "OPEN" && !p.reversedAt) ? "Tahsilatı olan serviste proje değişmez; önce tahsilatı geri alın." : "";
   const open = ["CENTER", "ASSIGNED", "POSTPONED"].includes(wo.status);

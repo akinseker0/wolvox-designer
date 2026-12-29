@@ -167,7 +167,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
   );
   const itemsCard = (
   <Card title="Servis kalemleri" id="kalemler">
-    {closed && itemsEditable ? <div className="warnbox small">Kapanmış serviste kalem değişince tutar farkı müşteri borcuna yansır, ürünler depodan düşer / geri döner; personel hakedişi değişmez.</div> : null}
+    {closed && itemsEditable ? <div className="warnbox small">{wo.status === "COMPLETED" ? "Kapanmış" : "Bitmiş"} serviste kalem değişince tutar farkı müşteri borcuna yansır, ürünler depodan düşer / geri döner; personel hakedişi değişmez.</div> : null}
     {wo.items.length === 0 ? <Empty>Kalem yok.</Empty> : itemsTable}
     {itemsEditable ? (
       <KeepForm action={addWorkOrderItem} className="inline" style={{ marginTop: 10 }}>
@@ -312,7 +312,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
       ) : wo.items.length || itemsEditable ? itemsCard : null}
 
       {wo.status === "DONE" && can(u, "workorders.complete") ? (
-        <Card title="Tamamla — personel hakedişi">
+        <Card title="Kapanış ve personel hakedişi">
           <CompleteForm woId={wo.id} techName={wo.technician?.name ?? null} serviceId={wo.serviceId} partner={pw} />
         </Card>
       ) : null}
@@ -526,7 +526,7 @@ function CompleteForm({ woId, techName, serviceId, partner }: { woId: string; te
           </div>
         </details>
       ) : null}
-      <div style={{ marginTop: 10 }}><Submit className="primary">Tamamlandı olarak işaretle</Submit></div>
+      <div style={{ marginTop: 10 }}><Submit className="primary">Servisi kapat</Submit></div>
     </KeepForm>
   );
 }
