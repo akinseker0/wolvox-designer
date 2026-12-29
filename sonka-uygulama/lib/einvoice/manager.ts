@@ -48,6 +48,8 @@ export async function einvState() {
     scenario: s(cfg.scenario) === "TICARI" ? ("TICARI" as const) : ("TEMEL" as const),
     zeroVatCode: s(cfg.zeroVatCode) || "351",
     lowCredit: Number(cfg.lowCreditThreshold) || 0,
+    // [2026-12-29] EDM'de e-Fatura gönderici etiketi (GB) yoksa fatura kesilmeden önce söylenir (önce kesilip sonra gönderilemiyordu)
+    edmSenderAliasMissing: provider === "EDM" && !s(cfg.edmSenderAlias),
   };
 }
 export type EinvState = Awaited<ReturnType<typeof einvState>>;
