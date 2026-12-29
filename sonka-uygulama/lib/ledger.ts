@@ -89,12 +89,13 @@ export async function cashMove(
 ) {
   if (!m.amount) return null;
   if (!m.cashboxId && !m.bankAccountId) throw new UserError("Kasa veya banka hesabı seçilmeli");
-  return tx.cashMovement.create({
+  const cm = await tx.cashMovement.create({
     data: {
       cashboxId: m.cashboxId ?? null, bankAccountId: m.bankAccountId ?? null, amount: m.amount, method: m.method, kind: m.kind,
       refType: m.refType ?? null, refId: m.refId ?? null, note: m.note ?? null, userId: m.userId ?? null, createdAt: actionAt(),
     },
   });
+  return cm;
 }
 
 export async function centerCashboxId(tx: Tx | typeof db): Promise<string> {
