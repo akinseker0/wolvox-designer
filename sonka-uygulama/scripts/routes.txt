@@ -193,6 +193,7 @@
 /ayarlar/partnerler/yeni
 /saha
 /canli-takip
+/is-emirleri/degerlendirmeler
 /teklifler
 /teklifler/yeni
 /teklifler/:quote

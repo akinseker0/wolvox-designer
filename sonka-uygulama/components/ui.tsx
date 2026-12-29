@@ -45,7 +45,7 @@ export function Empty({ children, add }: { children: ReactNode; add?: { href: st
 }
 
 /** sort: başlığa tıklayınca sayfadaki satırlar sıralanır (components/client.tsx TableSorter; boş başlıklı sütun sıralanmaz). */
-export function Table({ head, children, foot, sort }: { head: ReactNode[]; children: ReactNode; foot?: ReactNode; sort?: boolean }) {
+export function Table({ head, children, foot, sort, stack }: { head: ReactNode[]; children: ReactNode; foot?: ReactNode; sort?: boolean; stack?: boolean }) {
   // Alt satır <tr> olarak verilirse tablonun içinde <tfoot> olur; <div> içinde <tr> geçersiz HTML'dir ve tarayıcı onu
   // bozup sayfanın React'le eşleşmesini (hydration) kırıyordu. Düz metin alt bilgi tablonun altında kalır.
   // <></> içinde birden çok <tr> verilmesi de satır sayılır (ör. ara toplam / KDV / genel toplam).
@@ -62,7 +62,7 @@ export function Table({ head, children, foot, sort }: { head: ReactNode[]; child
   };
   return (
     <div className="tbl-wrap">
-      <table data-sort={sort ? "" : undefined}>
+      <table data-sort={sort ? "" : undefined} className={stack ? "stack" : undefined}>
         <thead><tr>{head.map((h, i) => <th key={i}>{h}</th>)}</tr></thead>
         <tbody>{Children.map(children, labelRow)}</tbody>
         {rowFoot ? <tfoot>{foot}</tfoot> : null}
