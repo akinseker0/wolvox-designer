@@ -50,6 +50,10 @@ Her soru `AiQuestion` tablosuna yazılır (soru, cevabın ilk satırı, konu, ka
 
 Ekran: `components/sor-kutusu.tsx`, sunucu işlemi: `app/actions/sor.ts`, ayar: `lib/integrations.ts` (YAPAY_ZEKA).
 
+## Uzun sorular (`sadelestir`)
+
+Soru anlaşılamazsa soruyu değiştirmeyen sözcükler (`atilir`: dolgu sözleri, programın bilmediği fiiller) atılıp bir kez daha denenir; olmazsa cümle parçaları tek tek denenir ve yalnız biri cevap veriyorsa o gösterilir. İsim olabilecek, olumsuz ya da sınırlayan ("hariç", "göre") sözcük atılmaz.
+
 ## Yeni soru eklemek
 
 - Var olan konu başka sözcükle soruluyorsa `katalog.ts` ya da `nasil/` içinde o konunun `gruplar` / `ek` listesine sözcüğü ekleyin (küçük harf, Türkçe harfsiz).

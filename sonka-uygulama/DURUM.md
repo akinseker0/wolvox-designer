@@ -262,9 +262,11 @@ Her sayfada sağ altta "Bir şey sor" sohbet baloncuğu (önce ana sayfada kutuy
 | Parça | Durum | Not |
 |---|---|---|
 | İsimle sorma (cari, ürün, personel, il / ilçe, kasa / banka, depo, proje, servis no) | Çalışıyor | 42 konu: borç, vade, ekstre, ödeme, telefon, adres, servis, bakım, cihaz, fatura, stok, fiyat, alış, raf, personel programı, izin, maaş... İsim her soruda veritabanından okunur, yeni cari hemen sorulabilir. Aynı isimde seçtirir. 20.000 cariyle denendi. |
-| Nasıl yapılır | Çalışıyor | 217 iş; adımlar kılavuzdan okunur, sayfa ve kılavuz bağlantısı çıkar. Kılavuzdaki eski ekran adları 29 Aralık ekranlarına göre düzeltildi; para anlatan bölümler teknisyende görünmez. |
-| Rapor soruları | Çalışıyor | 28 konu 81 oldu. "Tahsilat" cevabı artık ana sayfadaki kutuyla aynı (cari, çek ve proje tahsilatı da sayılır); hasılat, gider ve satış cevapları KDV hariç / dahil olduğunu yazar. |
+| Nasıl yapılır | Çalışıyor | 222 iş; adımlar kılavuzdan okunur, sayfa ve kılavuz bağlantısı çıkar. Kılavuzdaki eski ekran adları 29 Aralık ekranlarına göre düzeltildi; para anlatan bölümler teknisyende görünmez. |
+| Rapor soruları | Çalışıyor | 28 konu 82 oldu. "Tahsilat" cevabı artık ana sayfadaki kutuyla aynı (cari, çek ve proje tahsilatı da sayılır); hasılat, gider ve satış cevapları KDV hariç / dahil olduğunu yazar. |
 | Yetki | Çalışıyor | Yetki isim aranmadan önce bakılır. Teknisyen yalnız kendi açık servislerinin müşterilerini sorabilir, tutar görmez; göremeyeceği müşteri "bulamadım" cevabını alır. |
+
+Uzun, sohbet diliyle yazılan soruda anlamı değiştirmeyen sözcükler atılıp yeniden denenir. Kodu görmeden yazılmış 130 soruluk listenin ilk koşusu: 78 doğru, 23 bir dokunuşta öneri, 25 cevapsız, 4 yanlış (yanlışlar sonra düzeltildi). Müşteri imzası ekranı olmadığı için imza sorusu cevaplanmaz.
 
 Karşılaştırma, tahmin ve geçmiş bir günün kasa / stok bakiyesi cevaplanmaz, öneri gösterilir. Baloncuğun yeni görünümü (adımlar, seçim listesi) telefonda ve masaüstünde gözle bakılmadı: **doğrulanmadı**.
 
