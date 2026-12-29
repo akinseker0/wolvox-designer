@@ -182,8 +182,8 @@ export async function updateWorkOrder(fd: FormData) {
   await attempt(async () => {
     const wo = await loadWo(id);
     const closed = wo.status === "DONE" || wo.status === "COMPLETED";
-    const reason = str(fd, "reason").trim();
-    if (reason.length < 3) throw new UserError("Düzenleme sebebini yazın");
+    // [İNCELEME 30, 2026-12-29] sebep isteğe bağlı; düzenleme yine servis geçmişine yazılır (sebep varsa onunla)
+    const reason = str(fd, "reason").trim().slice(0, 500);
     const scheduledAt = apptDay(fd) ?? parseDate(str(fd, "scheduledAt"));
     if (!scheduledAt) throw new UserError("Planlanan tarihi seçin");
     // [MÜŞTERİ 2026-12-25] Düzenle'de proje ve "Proje bedeline dahil / Ayrıca ücretli" değişebilir (Servis aç ile aynı kurallar)
@@ -230,11 +230,11 @@ export async function updateWorkOrder(fd: FormData) {
         assignedTo = techRaw || null;
       }
       if (+(wo.scheduledAt ?? 0) !== +scheduledAt) await woEvent(tx, id, me.id, EVENT.RESCHEDULED, null);
-      await woEvent(tx, id, me.id, EVENT.EDITED, reason.slice(0, 500));
+      await woEvent(tx, id, me.id, EVENT.EDITED, reason || null);
     });
     await audit(me, "UPDATE", "WorkOrder", { entityId: id, label: `#${wo.orderNo}`, customerId: wo.customerId, changes: [
       ...(proj ? [{ field: "projectId", label: "Proje", before: proj.beforeLabel, after: proj.afterLabel }] : []),
-      { field: "reason", label: "Sebep", before: null, after: reason.slice(0, 500) },
+      ...(reason ? [{ field: "reason", label: "Sebep", before: null, after: reason }] : []),
     ] });
   });
   notifyAssigned(assignedTo, [id], me.id);
