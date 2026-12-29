@@ -63,7 +63,10 @@ export class EdmProvider implements EInvoiceProvider, DespatchProvider {
       const msg = safeMsg(short || long || fs || `HTTP ${res.status}`);
       const err = new EInvoiceError(`EDM: ${msg}`, res.status >= 500 && !short);
       // [2026-12-29] EDM düşen oturum için "The caller was not authenticated by the service" diyor (aynı hesapla başka giriş önceki oturumu düşürür)
-      (err as EInvoiceError & { session?: boolean }).session = /10011|oturum|session|not authenticated|authenticat/i.test(`${short} ${long} ${fs}`);
+      // [2026-12-29] Yalnız kısa hata metni ve SOAP hata metnine bakılır: EDM ayrıntıya her hatada "Session ID" yazıyor,
+      // "Fatura bulunamadı" düşen oturum sanılıp yeniden giriş ve ikinci gönderim yapılıyordu.
+      const head = `${short} ${fs}`;
+      (err as EInvoiceError & { session?: boolean }).session = !/(fatura|irsaliye|belge|kayıt|kayit)\S*\s+bulunamad|bulunmamaktad/i.test(head) && /10011|oturum|session (id )?(geçersiz|invalid|expired|not found|bulunamad)|invalid session|not authenticated/i.test(head);
       throw err;
     }
     if (!xml.includes("Envelope")) throw new EInvoiceError(`EDM beklenmeyen yanıt verdi (HTTP ${res.status})`, true);

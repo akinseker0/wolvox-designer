@@ -1,6 +1,7 @@
 // e-Fatura sağlayıcılarının sahte yanıtlarla testi. Gerçek BirFatura / EDM adresine istek gitmez.
 // Çalıştırma: npx tsx scripts/efatura-test.ts
 import assert from "node:assert/strict";
+import { edmIstekHatalari } from "./edmKural";
 import { buildOut, splitAddress } from "../lib/einvoice/build";
 import { buildUbl } from "../lib/einvoice/ubl";
 import { zipOne, unzipFirst, isZip } from "../lib/einvoice/zip";
@@ -47,7 +48,7 @@ async function main() {
   await t("UBL-TR: temel alanlar, kaçış, indirim, istisna", () => {
     const x = buildUbl(out);
     assert.match(x, /<cbc:CustomizationID>TR1\.2<\/cbc:CustomizationID>/);
-    assert.match(x, /<cbc:ProfileID>TEMEL<\/cbc:ProfileID><cbc:ID>EFT2026000000001<\/cbc:ID>/);
+    assert.match(x, /<cbc:ProfileID>TEMELFATURA<\/cbc:ProfileID><cbc:ID>EFT2026000000001<\/cbc:ID>/);
     assert.match(x, /<cbc:IssueDate>2026-12-12<\/cbc:IssueDate><cbc:IssueTime>12:30:00<\/cbc:IssueTime>/);
     assert.match(x, /Alıcı A\.Ş\. &amp; Ortakları/);
     assert.match(x, /Conta &lt;özel&gt;/);
@@ -159,6 +160,9 @@ async function main() {
     const action = init.headers?.SOAPAction ?? "";
     const body = init.body ?? "";
     edmCalls.push({ action, body });
+    // sahte EDM, servis tanımına uymayan isteği gerçek EDM gibi reddeder (kurallar/edm/istek-tipleri.json)
+    const kural = edmIstekHatalari(body, "efatura").hatalar;
+    if (kural.length) return { status: 500, text: fault(kural.join("; ")), bytes: Buffer.from("") };
     const op = action.replace(/"/g, "").split("/").pop()!.replace(/Request$/, "");
     const r = (x: string, status = 200) => ({ status, text: x, bytes: Buffer.from(x) });
     if (op === "Login") { logins++; return body.includes("<PASSWORD xmlns=\"\">dogru</PASSWORD>") ? r(env(`<LoginResponse xmlns="http://tempuri.org/"><SESSION_ID xmlns="">sess-${logins}</SESSION_ID></LoginResponse>`)) : r(fault("Kullanıcı adı veya şifre hatalı"), 500); }
@@ -254,6 +258,16 @@ async function main() {
     };
     const e3 = new EdmProvider({ ...edmCfg, username: "durum" }, h);
     assert.equal((await e3.status("u1")).state, "UNKNOWN");
+    // [2026-12-29] gerçek EDM: kısa metin "Fatura bulunamadı", ayrıntıda "Session ID" geçer; yeniden giriş yapılmamalı
+    let girisler = 0;
+    const h2: Http = async (_u, init) => {
+      const a = String(init.headers?.SOAPAction ?? "").replace(/"/g, "");
+      const r = (x: string, status = 200) => ({ status, text: x, bytes: Buffer.from(x) });
+      if (a === "LoginRequest") { girisler++; return r(env(`<LoginResponse xmlns="http://tempuri.org/"><SESSION_ID xmlns="">d2</SESSION_ID></LoginResponse>`)); }
+      return r(env(`<s:Fault><faultcode>s:Client</faultcode><faultstring xml:lang="tr-TR">Fatura bulunamadı</faultstring><detail><REQUEST_ERROR xmlns="http://schemas.i2i.com/ei/entity"><ERROR_CODE>0</ERROR_CODE><ERROR_SHORT_DES>Fatura bulunamadı</ERROR_SHORT_DES><ERROR_LONG_DES>Fatura bulunamadı. Session ID: d2</ERROR_LONG_DES></REQUEST_ERROR></detail></s:Fault>`), 500);
+    };
+    const e4 = new EdmProvider({ ...edmCfg, username: "durum2" }, h2);
+    assert.equal((await e4.status("u1")).state, "UNKNOWN"); assert.equal(girisler, 1);
     mode = "ag"; await assert.rejects(() => e3.status("u1"));
     mode = "var"; assert.deepEqual(await e3.status("u1"), { state: "WAIT", text: "Paketleme: işleniyor", invoiceNo: "ARS2026500000001" });
     assert.equal(einvStatusTr("SEND - SUCCEED"), "Gönderim: başarılı"); assert.equal(einvStatusTr("Başarıyla gönderildi"), "Başarıyla gönderildi");

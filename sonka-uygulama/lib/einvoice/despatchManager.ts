@@ -14,7 +14,7 @@ import { uniqueTestNo, isDuplicateNo } from "./testNo";
 import { thisYear } from "@/lib/doc-counter";
 import { splitAddress } from "./build";
 import { companyParty, einvState, EINV_KEY, EINV_ARCHIVE } from "./manager";
-import { GIB_DESPATCH_PK, despatchProblems, type OutDespatch } from "./despatch";
+import { GIB_DESPATCH_PK, despatchProblems, postalIn, type OutDespatch } from "./despatch";
 import { designXslt, despatchEmbed } from "./xsltData";
 import { EInvoiceError, safeMsg, type DespatchProvider, type Http, type Party, type ProviderKey } from "./types";
 import { pickMailbox, MailboxChoiceError } from "./mailbox";
@@ -80,14 +80,16 @@ type WaybillFull = Waybill & { lines: { name: string; quantity: Prisma.Decimal |
 
 /** İrsaliyeden entegratöre gidecek e-İrsaliye belgesi. supplier verilmezse Ayarlar > Genel'den (eksikse hata). */
 export async function despatchOutFor(w: WaybillFull, opts: { id: string | null; uuid: string; alias: string; supplier?: Party; issueDate?: Date; noXslt?: boolean }): Promise<OutDespatch> {
-  const cust = w.customerId ? await db.customer.findUnique({ where: { id: w.customerId }, select: { name: true, taxNumber: true, nationalId: true, taxOffice: true, email: true, phone: true, addresses: { where: { deletedAt: null }, orderBy: { isPrimary: "desc" }, take: 1, select: { district: true, city: true, neighborhood: true, avenue: true, street: true, buildingNo: true } } } }) : null;
+  const cust = w.customerId ? await db.customer.findUnique({ where: { id: w.customerId }, select: { name: true, taxNumber: true, nationalId: true, taxOffice: true, email: true, phone: true, addresses: { where: { deletedAt: null }, orderBy: { isPrimary: "desc" }, take: 1, select: { district: true, city: true, neighborhood: true, avenue: true, street: true, buildingNo: true, addressNote: true } } } }) : null;
   if (!cust) throw new EInvoiceError("İrsaliyenin müşterisi bulunamadı");
   const ca = cust.addresses[0];
   const street = ca ? [ca.neighborhood, ca.avenue && `${ca.avenue} Cad.`, ca.street && `${ca.street} Sok.`].filter(Boolean).join(" ") || null : null;
   const prodIds = [...new Set(w.lines.map((l) => l.productId).filter((x): x is string => !!x))];
   const prods = new Map((await db.product.findMany({ where: { id: { in: prodIds } }, select: { id: true, code: true, unit: { select: { code: true } } } })).map((p) => [p.id, p]));
   const order = w.salesOrderId ? await db.salesOrder.findUnique({ where: { id: w.salesOrderId }, select: { docNo: true, createdAt: true } }) : null;
-  const ship = splitAddress(w.shipAddress);
+  // posta kodu adresten ayrılır (ilçe / il içinde kalmasın)
+  const shipPk = postalIn(w.shipAddress);
+  const ship = splitAddress(shipPk ? (w.shipAddress ?? "").replace(shipPk, " ").replace(/\s{2,}/g, " ") : w.shipAddress);
   // Fiili sevk: girilen sevk tarihi (yoksa irsaliye tarihi); düzenlemeden önceyse düzenleme anı (e-İrsaliye mal yola çıkmadan düzenlenir).
   const issue = opts.issueDate ?? new Date();
   const sd = w.shipDate ?? w.date;
@@ -95,8 +97,9 @@ export async function despatchOutFor(w: WaybillFull, opts: { id: string | null; 
     uuid: opts.uuid, id: opts.id, issueDate: issue, shipDate: sd > issue ? sd : issue, typeCode: "SEVK",
     notes: [w.note ?? "", `Sonka irsaliye no: ${w.docNo}`, w.cargoTrackNo ? `Kargo takip no: ${w.cargoTrackNo}` : ""].filter(Boolean),
     supplier: opts.supplier ?? (await companyParty()),
-    customer: { vknTckn: (cust.taxNumber || cust.nationalId || "").replace(/\D/g, ""), name: cust.name, taxOffice: cust.taxOffice, street, buildingNo: ca?.buildingNo ?? null, district: ca?.district ?? null, city: ca?.city ?? null, country: "Türkiye", email: cust.email, phone: cust.phone },
-    deliveryAddress: ship.city || ship.street ? ship : null,
+    customer: { vknTckn: (cust.taxNumber || cust.nationalId || "").replace(/\D/g, ""), name: cust.name, taxOffice: cust.taxOffice, street, buildingNo: ca?.buildingNo ?? null, district: ca?.district ?? null, city: ca?.city ?? null, postalZone: ca ? postalIn(ca.addressNote, ca.street, ca.avenue, ca.neighborhood) : null, country: "Türkiye", email: cust.email, phone: cust.phone },
+    // posta kodu sevk adresinde ya da müşteri adresinin tarifinde yazılıdır (Sonka'da ayrı alan yok)
+    deliveryAddress: ship.city || ship.street ? { ...ship, postalZone: shipPk } : null,
     receiverAlias: opts.alias,
     order: order ? { id: order.docNo, date: order.createdAt } : null,
     driver: w.driverName && w.driverTckn ? { name: w.driverName, tckn: w.driverTckn } : null,
