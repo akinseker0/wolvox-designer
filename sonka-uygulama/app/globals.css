@@ -940,6 +940,9 @@ body:has(.live-call > *) .sor-balon { --sor-alt: 150px; }
 /* [MÜŞTERİ 2026-12-25] kutu + büyüteç aynı satırda; büyüteç kutunun altına girmesin */
 .finder-row { display: flex; gap: 6px; align-items: stretch; min-width: 0; }
 .finder-row > select, .finder-row > input { flex: 1 1 auto; min-width: 0; width: auto; font-weight: 400; letter-spacing: 0; color: var(--text); }
+/* [2026-12-29] uzun ürün adı seçimi telefonda kutuyu ve Bul düğmesini ekrandan taşırmasın */
+.finder-row > select { width: 18em; flex: 1 1 18em; max-width: 100%; text-overflow: ellipsis; }
+label.f:has(> .finder-row) { min-width: 0; max-width: 100%; }
 .finder-row > .finder-host { flex: 0 0 auto; display: inline-flex; }
 .finder-row .finder-btn { height: 100%; }
 .finder-btn { display: inline-flex; align-items: center; justify-content: center; padding: 0 10px; min-width: 38px; }
@@ -989,11 +992,12 @@ dialog.finder::backdrop { background: rgba(15, 23, 42, .45); }
 .wo-acts details.wo-pop[open] { flex-basis: 100%; order: 10; }
 .wo-acts details.wo-pop[open] > summary { margin-bottom: 8px; background: var(--panel-2); }
 .wo-acts details.wo-pop > form { border: 1px solid var(--line); border-radius: var(--r); padding: 12px; }
-.used-items { display: grid; gap: 6px; }
-.used-items .used-row, .used-items .used-add { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-.used-items .used-name { flex: 1 1 180px; min-width: 0; }
+/* [2026-12-29] uzun ürün adı (40+ harf) telefonda satırı ekrandan taşırmasın, Ekle düğmesi görünür kalsın */
+.used-items { display: grid; gap: 6px; grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.used-items .used-row, .used-items .used-add { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; min-width: 0; }
+.used-items .used-name { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
 .used-items .used-row input[inputmode=decimal] { width: 90px; }
-.used-items .used-add select { flex: 2 1 200px; min-width: 0; }
+.used-items .used-add select { flex: 1 1 200px; min-width: 0; width: 0; max-width: 100%; text-overflow: ellipsis; }
 
 /* [MÜŞTERİ 2026-12-25] bakım listesinden SMS: alıcı listesi kaydırılır */
 .sms-recipients .sms-list { max-height: 320px; overflow: auto; border: 1px solid var(--line); border-radius: var(--r); }
