@@ -16,6 +16,7 @@ import { buildOut, splitAddress } from "./build";
 import { designXslt } from "./xsltData";
 import { invoiceLookFull } from "@/lib/bank";
 import { EInvoiceError, safeMsg, type EInvoiceProvider, type EinvKind, type Http, type OutInvoice, type Party, type ProviderKey } from "./types";
+import { pickMailbox, MailboxChoiceError } from "./mailbox";
 import { jl } from "@/lib/jsonList";
 import { uniqueTestNo, isDuplicateNo } from "./testNo";
 import { thisYear } from "@/lib/doc-counter";
@@ -105,16 +106,18 @@ export async function companyPartyLoose(): Promise<{ party: Party; missing: stri
 
 /** Alıcı e-Fatura mükellefi mi? Entegratöre sorar, sonucu GibTaxpayer'a yazar. Sorgu başarısızsa önbellekteki sonuca bakar;
  *  önbellek de yoksa hata verir (fatura kesilmeden önce durur). VKN/TCKN yoksa e-Arşiv. */
-export async function resolveKind(p: EInvoiceProvider, taxNo: string | null): Promise<{ kind: EinvKind; alias: string | null; cached: boolean }> {
+export async function resolveKind(p: EInvoiceProvider, taxNo: string | null, chosen?: string | null): Promise<{ kind: EinvKind; alias: string | null; cached: boolean }> {
   const vkn = (taxNo ?? "").replace(/\D/g, "");
   if (!/^\d{10,11}$/.test(vkn) || vkn === "11111111111") return { kind: "EARSIV", alias: null, cached: false };
   try {
     const r = await p.lookupTaxpayer(vkn);
-    const alias = r.aliases[0] ?? null;
+    // [2026-12-29] Birden çok posta kutusunda seçilen kutu (seçim yoksa hata, sayfa sorar)
+    const alias = r.isTaxpayer ? await pickMailbox("fatura", vkn, r.aliases, chosen) : r.aliases[0] ?? null;
     const isTaxpayer = r.isTaxpayer && !!alias;
     await db.gibTaxpayer.upsert({ where: { vkn }, update: { isTaxpayer, alias, title: r.title ?? undefined }, create: { vkn, isTaxpayer, alias, title: r.title ?? "" } });
     return { kind: isTaxpayer ? "EFATURA" : "EARSIV", alias: isTaxpayer ? alias : null, cached: false };
   } catch (e) {
+    if (e instanceof MailboxChoiceError) throw e;
     const c = await db.gibTaxpayer.findUnique({ where: { vkn } });
     if (c) return { kind: c.isTaxpayer && c.alias ? "EFATURA" : "EARSIV", alias: c.isTaxpayer ? c.alias : null, cached: true };
     throw new EInvoiceError(`Alıcının e-Fatura mükellefiyeti sorgulanamadı (${e instanceof Error ? safeMsg(e.message, 160) : "bilinmeyen hata"}). Fatura kesilmedi; biraz sonra yeniden deneyin.`, true);
@@ -159,7 +162,7 @@ export async function outFor(inv: Invoice, st: EinvState, supplier?: Party): Pro
         withholdingCode: l.withholdingCode ?? null, withholdingName: w?.name ?? null, withholdingRate: l.withholdingCode ? Number(l.withholdingRate ?? w?.rate ?? 0) : null, gtip: l.gtip ?? null,
       };
     }),
-    notes: [inv.note], docNo: inv.docNo,
+    notes: [inv.note], docNo: inv.docNo, words: look.fields.yaziyla,
     ref: inv.type === "IADE" && inv.refInvoiceNo && inv.refInvoiceDate ? { id: inv.refInvoiceNo, date: inv.refInvoiceDate } : null,
     despatch: await despatchRefs(db, lines),
     zeroVat: { code: st.zeroVatCode, reason: st.zeroVatCode === "351" ? "KDV - İstisna Olmayan Diğer" : "" },
@@ -239,11 +242,15 @@ async function sent(inv: Invoice, invoiceNo: string | null, gibStatus: string | 
 
 /** Resmi belgenin kopyası: entegratördeki UBL XML ve PDF, UPLOAD_DIR/.einv-arsiv/<faturaId>.xml|pdf. Nokta ile başlayan klasör
  *  /api/dosya'dan verilmez; yalnız yetkili kullanıcıya /fatura-pdf/<id>/entegrator ile açılır. Hata vermez (en iyi çaba):
- *  entegratör belgeyi henüz hazırlamadıysa sonraki durum sorgusunda yeniden denenir. Başarılıysa xmlUrl = "arsiv". */
+ *  entegratör belgeyi henüz hazırlamadıysa sonraki durum sorgusunda yeniden denenir.
+ *  [2026-12-29] Gönderim anındaki kopya ara kopyadır (xmlUrl = "arsiv-ara"; EDM'de henüz imzasız olabilir). Durum "başarılı"
+ *  olunca (final) kopya yenilenir ve xmlUrl = "arsiv" olur; ondan sonra bir daha indirilmez. Gelen fatura zaten son hâlidir. */
 export const EINV_ARCHIVE = ".einv-arsiv";
-export async function archiveEinv(invoiceId: string): Promise<boolean> {
+export async function archiveEinv(invoiceId: string, final = false): Promise<boolean> {
   const inv = await db.invoice.findUnique({ where: { id: invoiceId }, select: { id: true, uuid: true, kind: true, einvProvider: true, environment: true, direction: true, xmlUrl: true } });
-  if (!inv?.uuid || !viaIntegrator(inv.einvProvider) || inv.xmlUrl) return !!inv?.xmlUrl;
+  if (!inv?.uuid || !viaIntegrator(inv.einvProvider)) return false;
+  const last = final || inv.direction === "GELEN";
+  if (inv.xmlUrl === "arsiv" || (!last && inv.xmlUrl === "arsiv-ara")) return true;
   try {
     const { mkdir, writeFile } = await import("node:fs/promises");
     const path = await import("node:path");
@@ -255,9 +262,11 @@ export async function archiveEinv(invoiceId: string): Promise<boolean> {
     const folder = path.join(UPLOAD_DIR, EINV_ARCHIVE);
     await mkdir(folder, { recursive: true });
     const safe = inv.id.replace(/[^a-z0-9]/gi, "");
+    const pdfOk = !!pdf && pdf.bytes.subarray(0, 4).toString() === "%PDF";
     await writeFile(path.join(folder, `${safe}.xml`), xml.bytes);
-    if (pdf && pdf.bytes.subarray(0, 4).toString() === "%PDF") await writeFile(path.join(folder, `${safe}.pdf`), pdf.bytes);
-    await db.invoice.update({ where: { id: inv.id }, data: { xmlUrl: "arsiv" } });
+    if (pdfOk) await writeFile(path.join(folder, `${safe}.pdf`), pdf.bytes);
+    // son hâl ancak PDF de geldiyse kesinleşir; gelmediyse ara kopya kalır, sonra yeniden denenir
+    await db.invoice.update({ where: { id: inv.id }, data: { xmlUrl: last && pdfOk ? "arsiv" : "arsiv-ara" } });
     return true;
   } catch { return false; }
 }

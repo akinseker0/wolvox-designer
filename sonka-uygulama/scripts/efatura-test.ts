@@ -315,6 +315,17 @@ async function main() {
     assert.ok(!buildUbl(buildOut(base)).includes("AdditionalDocumentReference"));
   });
 
+  await t("tutar yazıyla UBL notunda, tasarımda toplamların altında (Not listesinde değil)", () => {
+    const o = buildOut({ ...base, words: true });
+    const w = o.notes[o.notes.length - 1];
+    assert.match(w, /^Yalnız .*TürkLirası/);
+    assert.ok(buildUbl(o).includes(`<cbc:Note>${w}</cbc:Note>`));
+    assert.ok(!buildOut(base).notes.some((n) => n.startsWith("Yalnız ")));
+    const xs = buildXslt({ ...DEFAULT_DESIGN, accent: "#000000", logo: "yok" as const, footer: "", bankIds: [] }, { logo: null, banks: [] });
+    assert.ok(xs.includes("cbc:Note[starts-with(.,'Yalnız ')]") && xs.includes("cbc:Note[not(starts-with(.,'Yalnız '))]"));
+    assert.ok(!buildXslt({ ...DEFAULT_DESIGN, accent: "#000000", logo: "yok" as const, footer: "", fields: { ...DEFAULT_DESIGN.fields, yaziyla: false }, bankIds: [] }, { logo: null, banks: [] }).includes("cbc:Note[starts-with(.,'Yalnız ')]"));
+  });
+
   await t("fatura tasarımı: tasarım gömülüyse BirFatura UBL ile gönderir", async () => {
     bfCalls.length = 0;
     const plain = { ...buildOut({ ...base, kind: "EARSIV", receiverAlias: null }), id: null };

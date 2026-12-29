@@ -14,6 +14,7 @@ import { parseCodes, moveSerials, serialBalances } from "@/lib/stockExtra";
 import { saveUpload, removeUpload } from "@/lib/upload";
 import { randomUUID } from "node:crypto";
 import { PROVIDER_TO } from "@/lib/einvoice/manager";
+import { mailboxOptions, mailboxNeedsChoice } from "@/lib/einvoice/mailbox";
 import { despatchState, despatchProvider, resolveDespatchAlias, despatchCheck, deliverDespatch, archiveDespatch } from "@/lib/einvoice/despatchManager";
 import { tcknValid } from "@/lib/einvoice/despatch";
 import { EInvoiceError, safeMsg } from "@/lib/einvoice/types";
@@ -345,7 +346,8 @@ export async function sendEDespatch(fd: FormData) {
     const cust = await db.customer.findUnique({ where: { id: w.customerId ?? "" }, select: { taxNumber: true, nationalId: true } });
     const vkn = (cust?.taxNumber || cust?.nationalId || "").replace(/\D/g, "");
     let alias = manualAlias, isUser = true, cached = false;
-    if (!alias) ({ alias, isUser, cached } = await resolveDespatchAlias(p, vkn).catch((e) => { throw new UserError(plainErr(e)); }));
+    // [2026-12-29] birden çok kutuda seçilen kutu listedendir: sorgu yine yapılır, seçim cari için hatırlanır
+    if (!alias || (await mailboxOptions("irsaliye", vkn)).list.includes(alias)) ({ alias, isUser, cached } = await resolveDespatchAlias(p, vkn, manualAlias).catch((e) => { throw new UserError(plainErr(e)); }));
     // GİB numarası: EDM canlıda Sonka verir (Belge numaraları > e-İrsaliye numarası); EDM testte TST benzeri IRT; BirFatura kendisi verir.
     let no: string | null = null;
     const claimed = await db.$transaction(async (tx) => {
@@ -368,7 +370,11 @@ export async function sendEDespatch(fd: FormData) {
       ? { ok: true, msg: `e-İrsaliye ${PROVIDER_TO[st.provider]} gönderildi${d.no ? `: ${d.no}` : ""}${st.env === "TEST" ? " (test ortamı)" : ""}.${note}` }
       : { ok: false, msg: `e-İrsaliye ${PROVIDER_TO[st.provider]} gönderilemedi: ${d.message.replace(/[.\s]*$/, ".")} "Yeniden gönder" ile deneyin.` };
   });
-  return r.ok ? done(r.msg, where) : fail(r.msg, where);
+  if (r.ok) return done(r.msg, where);
+  // birden çok posta kutusu: sayfa yeniden kurulur, kutu seçimi çıkar
+  const c = w.customerId ? await db.customer.findUnique({ where: { id: w.customerId }, select: { taxNumber: true, nationalId: true } }) : null;
+  const need = await mailboxNeedsChoice("irsaliye", c?.taxNumber || c?.nationalId);
+  return fail(r.msg, need ? `${where}?kutu=1` : where);
 }
 
 /** Gönderilemeyen e-İrsaliyeyi aynı ETTN ile yeniden gönderir (önce entegratöre sorar, gitmişse yeniden yollamaz). */
@@ -410,7 +416,7 @@ export async function refreshDespatchStatus(fd: FormData) {
       if (q.invoiceNo && !w.einvNo) data.einvNo = q.invoiceNo;
       if (w.einvStatus !== "GONDERILDI" && (q.state === "OK" || q.state === "WAIT")) Object.assign(data, { einvStatus: "GONDERILDI", einvError: null });
       await db.waybill.update({ where: { id }, data });
-      if (q.state === "OK") await archiveDespatch(id);
+      if (q.state === "OK") await archiveDespatch(id, true); // son, imzalı hâl
       return `Durum: ${q.text || { OK: "Başarılı", WAIT: "İşleniyor", FAIL: "Başarısız", UNKNOWN: "Bilinmiyor" }[q.state]}`;
     } catch (e) { throw new UserError(`Durum sorulamadı: ${plainErr(e)}`); }
   });

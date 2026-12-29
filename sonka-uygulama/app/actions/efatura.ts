@@ -44,7 +44,7 @@ export async function refreshInvoiceStatus(fd: FormData) {
       // Gönderim yanıtı kaybolmuş ama fatura entegratöre ulaşmışsa: gönderildi say.
       if (inv.einvStatus !== "GONDERILDI" && (q.state === "OK" || q.state === "WAIT")) Object.assign(data, { einvStatus: "GONDERILDI", errorMessage: null, einvSentAt: new Date() });
       await db.invoice.update({ where: { id }, data });
-      if (q.state === "OK") await archiveEinv(id);
+      if (q.state === "OK") await archiveEinv(id, true); // son, imzalı hâl
       return `Durum: ${q.text || { OK: "Başarılı", WAIT: "İşleniyor", FAIL: "Başarısız", UNKNOWN: "Bilinmiyor" }[q.state]}`;
     } catch (e) { throw new UserError(`Durum sorulamadı: ${plain(e)}`); }
   });
