@@ -115,9 +115,9 @@ export const GUIDE: GuideTopic[] = [
       { id: "yeni", title: "Servis aç", text: [
         "1. Teknik Servis > Servis aç sayfasını açın ve müşteriyi arayın.",
         "2. Adresi seçin ya da yeni adres yazın, cihazı ve hizmeti seçin.",
-        "3. İsterseniz personeli ve satıcıyı seçin; plan tarihi için Bugün, Yarın ya da Öbür gün düğmelerini kullanabilirsiniz.",
+        "3. İsterseniz personeli seçin; plan tarihi için Bugün, Yarın ya da Öbür gün düğmelerini kullanabilirsiniz.",
         "4. Kaydet. Personel seçilmediyse servis Atanmamış listesine düşer.",
-        "Satıcı listesinde yalnız rolünde satış temsilcisi işaretli aktif kişiler, personel listesinde yalnız saha personeli çıkar.",
+        "Personel listesinde yalnız saha personeli çıkar.",
       ] },
       { id: "atama", title: "Atama ve toplu işlemler", text: [
         "Listede satırdan plan tarihi ve personel atanır. Birden çok servis seçip toplu atayabilir ya da merkeze alabilirsiniz. Atanan personele telefonuna bildirim gider.",

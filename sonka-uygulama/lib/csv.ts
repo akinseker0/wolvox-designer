@@ -23,7 +23,7 @@ const TITLES: [string, string][] = [
   ["satis-raporu", "Satış raporu"], ["cari-hareketleri", "Cari hesap hareketleri"], ["ekstre", "Hesap ekstresi"], ["cari-ekstre", "Hesap ekstresi"],
 ];
 /** Biçim: para sütunu (₺, binlik ayırıcı). Toplam: alt satırda toplanan sütunlar (birim fiyat, bakiye, oran toplanmaz). */
-const MONEY = /tutar|toplam|mesai|sgk|alınan|kalan|ciro|maliyet|hakediş|prim\b|^net|borç|alacak|gelir|gider|ödenen|giren|çıkan|^ödeme$|faiz|komisyon|masraf|kdv|matrah|değer|kâr|fiyat|bakiye|bedel|maaş|avans|kesinti|teminat|anapara|taksit tutarı|limit/i;
+const MONEY = /tutar|toplam|mesai|sgk|alınan|kalan|ciro|maliyet|hakediş|prim\b|^net|borç|alacak|gelir|gider|ödenen|giren|çıkan|^ödeme$|faiz|komisyon|masraf|kdv|matrah|değer|kâr|fiyat|bakiye|bedel|maaş|avans|kesinti|teminat|anapara|taksit tutarı|limit|tevkifat/i;
 const NO_SUM = /birim|ort\.|ortalama|fiyat|bakiye|kur\b|oran|%|limit/i;
 const FX = /döviz|usd|\$|eur|para birimi/i;
 
@@ -68,19 +68,71 @@ export async function sheetResponse(filename: string, head: string[], rows: V[][
   });
 }
 
-function widths(head: string[], rows: V[][]) {
-  return head.map((h, i) => {
-    const longest = Math.max(h.length, ...rows.slice(0, 500).map((r) => (r[i] == null ? 0 : String(r[i]).length)));
-    return { width: Math.min(60, Math.max(8, longest + 2)) };
+// [Müşteri isteği, 2026-12-29] "kolon adları ortalı olsun okunur olsun harfleri eksik olmasın": başlıklar ortalı;
+// sütun genişliği kalın yazı, süzgeç oku ve tutarın ₺ biçimli hâline göre hesaplanır. Uzun başlık satıra kaydırılır ve satır yüksekliği ona göre verilir.
+/** Excel'in sütun birimine (Calibri 11 rakam genişliği) yaklaşık yazı genişliği. */
+function textWidth(s: string, bold = false, size = 11): number {
+  let w = 0;
+  for (const ch of s) {
+    if (/[ilIı.,:;'|!·\s]/.test(ch)) w += 0.55;
+    else if (/[MWmw@%]/.test(ch)) w += 1.5;
+    else if (/[A-ZÇĞİÖŞÜ]/.test(ch)) w += 1.25;
+    else w += 1;
+  }
+  return w * (bold ? 1.12 : 1) * (size / 11);
+}
+/** Kelime kaydırmasıyla kaç satır tutar (Excel kelime ortasından bölmez, sığmayan kelimeyi bölerek taşır). */
+function lineCount(s: string, avail: number, bold = false, size = 11): number {
+  let lines = 0;
+  for (const part of s.split("\n")) {
+    let cur = 0; lines++;
+    for (const word of part.split(/\s+/).filter(Boolean)) {
+      const w = textWidth(word, bold, size), sp = textWidth(" ", bold, size);
+      if (cur > 0 && cur + sp + w > avail) { lines++; cur = 0; }
+      if (w > avail) { lines += Math.ceil(w / avail) - 1; cur = w % avail; } else cur += (cur > 0 ? sp : 0) + w;
+    }
+  }
+  return Math.max(1, lines);
+}
+/** Tutarın Excel'de görünen hâli: 1.234.567,00 ₺ (#### çıkmasın diye genişlik buna göre). */
+function moneyText(v: number, lira: boolean): string {
+  const [i, d] = Math.abs(v).toFixed(2).split(".");
+  return (v < 0 ? "-" : "") + i!.replace(/\B(?=(\d{3})+(?!\d))/g, ".") + "," + d + (lira ? " ₺" : "");
+}
+type ColKind = { money?: (v: V) => string | null; date?: boolean };
+const FILTER_ARROW = 5; // ortalı başlıkta sağdaki süzgeç oku metni örtmesin: iki yandan pay
+const HEAD_MAX = 30; // bundan uzun başlık satıra kaydırılır
+function layout(head: string[], rows: V[][], kinds: ColKind[], arrow: boolean, extra: V[][] = []) {
+  const pad = arrow ? FILTER_ARROW : 2;
+  const all = [...rows, ...extra];
+  const cols = head.map((h, i) => {
+    const k = kinds[i] ?? {};
+    let data = 0;
+    for (const r of all) {
+      const v = r[i];
+      if (v == null || v === "") continue;
+      const m = k.money?.(v);
+      const t = m ?? (k.date && typeof v === "string" && asDate(v) ? (v.trim().length > 10 ? "00.00.0000 00:00" : "00.00.0000") : String(v));
+      data = Math.max(data, textWidth(t, extra.includes(r)) + (m != null ? 3.5 : 2)); // tutar sağa yaslı: yanındaki yazıya yapışmasın
+    }
+    const one = textWidth(h, true) + pad;
+    const longestWord = Math.max(...h.split(/\s+/).map((w) => textWidth(w, true))) + pad;
+    let width = Math.max(8, data, Math.min(one, HEAD_MAX), longestWord);
+    width = Math.min(width, Math.max(60, longestWord));
+    width = Math.ceil(width * 10) / 10;
+    return { width, lines: lineCount(h, width - pad + 0.05, true) };
   });
+  const lines = Math.max(1, ...cols.map((c) => c.lines));
+  return { columns: cols.map((c) => ({ width: c.width })), headHeight: lines > 1 ? lines * 15 + 4 : undefined };
 }
 
 async function plainSheet(head: string[], rows: V[][]) {
+  const { columns, headHeight } = layout(head, rows, [], false);
   const data: Row[] = [
-    head.map((h) => ({ value: h, fontWeight: "bold" as const, backgroundColor: "#E8EEF7" })),
+    head.map((h) => ({ value: h, fontWeight: "bold" as const, backgroundColor: "#E8EEF7", align: "center" as const, alignVertical: "center" as const, wrap: true, height: headHeight })),
     ...rows.map((r) => r.map((v) => (v == null || v === "" ? null : typeof v === "number" && Number.isFinite(v) ? v : String(v)))),
   ];
-  return writeXlsxFile(data, { columns: widths(head, rows), stickyRowsCount: 1, sheet: "Sayfa1" }).toBuffer();
+  return writeXlsxFile(data, { columns, stickyRowsCount: 1, sheet: "Sayfa1" }).toBuffer();
 }
 
 async function reportSheet(base: string, head: string[], rows: V[][], opts: Opts) {
@@ -90,7 +142,8 @@ async function reportSheet(base: string, head: string[], rows: V[][], opts: Opts
   const fx = head.some((h) => /para birimi|^döviz$/i.test(h));
   // Stok raporlarında Giren / Çıkan / Kalan miktardır, para değil
   const qtySheet = head.some((h) => /^birim$|stok kodu|miktar/i.test(h));
-  const money = head.map((h) => MONEY.test(h) && !FX.test(h) && !(qtySheet && /giren|çıkan|kalan/i.test(h)));
+  // [2026-12-29] oran sütunları (KDV %, Kâr %, İskonto %) para değil; ₺ ile yazılmasın
+  const money = head.map((h) => MONEY.test(h) && !FX.test(h) && !/%|oran/i.test(h) && !(qtySheet && /giren|çıkan|kalan/i.test(h)));
   const fmt = (i: number) => (fx || /\$|usd/i.test(head[i]) ? "#,##0.00" : '#,##0.00 "₺"');
   // Rapor zaten kendi toplam satırını veriyorsa (ör. hesap hareketleri) ikinci toplam eklenmez
   // [DENETİM 2026-12-28] dip satırı sonda olmasa da (birden çok bölüm / dip satırı) ikinci toplam eklenmez
@@ -98,21 +151,43 @@ async function reportSheet(base: string, head: string[], rows: V[][], opts: Opts
   const ownTotals = rows.filter(isTotal).length;
   const hasOwnTotal = ownTotals > 0 || !!opts.noTotal;
   const sumCols = head.map((h, i) => money[i] && !NO_SUM.test(h));
-  // Tarih ve numara sütunları ortalı (başlık da), tutarlar sağa yaslı, yazılar sola
+  // Verinin hizası: tarih ve numara ortalı, tutarlar sağa yaslı, yazılar sola
   const sample = rows.slice(0, 200);
   const dateCol = head.map((_, i) => sample.some((r) => typeof r[i] === "string" && asDate(r[i] as string) != null));
   const numCol = head.map((_, i) => !money[i] && sample.some((r) => typeof r[i] === "number") && sample.every((r) => r[i] == null || r[i] === "" || typeof r[i] === "number"));
-  const alignOf = (i: number) => (money[i] ? ("right" as const) : dateCol[i] || numCol[i] ? ("center" as const) : ("left" as const));
   const addTotal = !hasOwnTotal && rows.length > 1 && sumCols.some(Boolean);
 
-  const info = [...(opts.info ?? infoFromName(base)), `Oluşturma: ${now()}`, `Kayıt sayısı: ${opts.count ?? rows.length - ownTotals}`].join("   ·   ");
+  // Toplam satırı önce hesaplanır: sütun genişliği dip toplamın uzunluğuna da yetsin
+  const totals: V[] = head.map((_, i) => (i === 0 ? "Toplam" : sumCols[i] ? Math.round(rows.reduce((s, r) => s + (asMoney(r[i]) ?? 0), 0) * 100) / 100 : null));
+  const kinds: ColKind[] = head.map((_, i) => ({
+    money: money[i] ? (v: V) => { const m = asMoney(v); return m == null ? null : moneyText(m, !(fx || /\$|usd/i.test(head[i]!))); } : undefined,
+    date: dateCol[i],
+  }));
+  const { columns: cols0, headHeight } = layout(head, rows, kinds, true, addTotal ? [totals] : []);
+
+  // Üst bilgi satırları birleşik hücrede durur; Excel birleşik hücreyi taşırmaz, keser. Tek ya da iki sütunlu raporda
+  // sütunlar yazıya yetecek kadar genişletilir, bilgi parçaları gerekirse alt alta yazılır.
+  const parts = [...(opts.info ?? infoFromName(base)), `Oluşturma: ${now()}`, `Kayıt sayısı: ${opts.count ?? rows.length - ownTotals}`];
+  const joined = parts.join("   ·   ");
+  const TOP_MAX = 110;
+  const need = Math.min(TOP_MAX, Math.max(textWidth(company, true, 14), textWidth(title, true, 12), ...parts.map((x) => textWidth(x))) + 2);
+  const sum0 = cols0.reduce((s, c) => s + c.width, 0);
+  const grow = sum0 < need ? (need - sum0) / cols0.length : 0;
+  const columns = cols0.map((c) => ({ width: Math.round((c.width + grow) * 10) / 10 }));
+  const total = columns.reduce((s, c) => s + c.width, 0);
+  const infoRows = textWidth(joined) + 2 <= total ? [joined] : parts;
+  const topCell = (value: string, size: number, bold: boolean, extra: object = {}): Row => {
+    const lines = lineCount(value, total - 2, bold, size);
+    return [{ value, fontSize: size, fontWeight: bold ? "bold" : undefined, columnSpan: n, wrap: lines > 1, height: lines > 1 ? Math.ceil(lines * size * 1.35 + 4) : undefined, alignVertical: "center", ...extra } as Cell, ...Array(n - 1).fill(null)];
+  };
   const top: Row[] = [
-    [{ value: company, fontWeight: "bold", fontSize: 14, columnSpan: n }, ...Array(n - 1).fill(null)],
-    [{ value: title, fontWeight: "bold", fontSize: 12, textColor: "#1F3864", columnSpan: n }, ...Array(n - 1).fill(null)],
-    [{ value: info, textColor: "#595959", columnSpan: n }, ...Array(n - 1).fill(null)],
+    topCell(company, 14, true),
+    topCell(title, 12, true, { textColor: "#1F3864" }),
+    ...infoRows.map((x) => topCell(x, 11, false, { textColor: "#595959" })),
     Array(n).fill(null),
   ];
-  const headRow: Row = head.map((h, i) => ({ value: h, fontWeight: "bold" as const, backgroundColor: "#1F3864", textColor: "#FFFFFF", align: alignOf(i), alignVertical: "center" as const }));
+  // Başlıklar ortalı (yatay ve dikey), uzunsa satıra kaydırılır; verinin kendi hizası aynı kalır
+  const headRow: Row = head.map((h) => ({ value: h, fontWeight: "bold" as const, backgroundColor: "#1F3864", textColor: "#FFFFFF", align: "center" as const, alignVertical: "center" as const, wrap: true, height: headHeight }));
   const cell = (v: V, i: number, bold = false): Cell => {
     if (v == null || v === "" || v === "—" || v === "-") return null;
     if (money[i]) { const m = asMoney(v); if (m != null) return { value: m, type: Number, format: fmt(i), fontWeight: bold ? "bold" : undefined }; }
@@ -123,7 +198,7 @@ async function reportSheet(base: string, head: string[], rows: V[][], opts: Opts
   };
   const body: Row[] = rows.map((r) => head.map((_, i) => cell(r[i], i, isTotal(r))));
   const totalRow: Row[] = addTotal
-    ? [head.map((_, i) => (i === 0 ? { value: "Toplam", fontWeight: "bold" as const, topBorderStyle: "thin" as const } : sumCols[i] ? { value: Math.round(rows.reduce((s, r) => s + (asMoney(r[i]) ?? 0), 0) * 100) / 100, type: Number, format: fmt(i), fontWeight: "bold" as const, topBorderStyle: "thin" as const } : { value: "", topBorderStyle: "thin" as const }))]
+    ? [head.map((_, i) => (i === 0 ? { value: "Toplam", fontWeight: "bold" as const, topBorderStyle: "thin" as const } : sumCols[i] ? { value: totals[i] as number, type: Number, format: fmt(i), fontWeight: "bold" as const, topBorderStyle: "thin" as const } : { value: "", topBorderStyle: "thin" as const }))]
     : [];
   const data: Row[] = [...top, headRow, ...body, ...totalRow];
   const headIndex = top.length + 1; // 1 tabanlı satır no
@@ -138,7 +213,6 @@ async function reportSheet(base: string, head: string[], rows: V[][], opts: Opts
       },
     },
   };
-  const columns = widths(head, rows).map((c, i) => ({ width: money[i] ? Math.max(c.width, 14) : c.width }));
   // Üçüncü bağımsız değişken dosya seçenekleri: otomatik süzgeç kütüphanede hazır olmadığından küçük bir eklentiyle yazılır
   const write = writeXlsxFile as unknown as (d: Row[], sheet: object, file: object) => { toBuffer(): Promise<Buffer> };
   return write(data, { columns, stickyRowsCount: headIndex, sheet: "Rapor", orientation: "landscape" }, { features: [autoFilter] }).toBuffer();

@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { requirePerm, can } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { dt, hhmm, isoDate, normPhone, showPhone, tl } from "@/lib/format";
-import { technicians, sellers } from "@/lib/wo";
+import { technicians } from "@/lib/wo";
 import { PageHead, Card, F, Empty, WO_STATUS } from "@/components/ui";
 import { QuickDate, Submit } from "@/components/client";
 import { AddressFields, addressLine } from "@/components/address";
@@ -27,7 +27,7 @@ export default async function IsEmriDuzenle({ params, searchParams }: { params: 
   if (!wo) notFound();
   const closed = wo.status === "DONE" || wo.status === "COMPLETED";
   const einv = closed && wo.invoiceStatus !== "NONE" ? await issuedInvoiceFor({ workOrderId: wo.id }) : null;
-  const [services, techs, sel, contracts] = await Promise.all([db.service.findMany({ where: { active: true }, orderBy: { name: "asc" } }), technicians(), sellers([wo.sellerId]),
+  const [services, techs, contracts] = await Promise.all([db.service.findMany({ where: { active: true }, orderBy: { name: "asc" } }), technicians(),
     db.maintenanceContract.findMany({ where: { customerId: wo.customerId, OR: [{ status: "AKTIF" }, { id: wo.maintenanceContractId ?? "" }] }, orderBy: { contractNo: "asc" }, select: { id: true, contractNo: true, title: true } })]);
   const c = wo.customer;
   // [MÜŞTERİ 2026-12-25] proje Düzenle'de de değişir; seçenekler Servis aç'taki gibi müşterinin devam eden projeleri (+ şu anki)
@@ -56,7 +56,7 @@ export default async function IsEmriDuzenle({ params, searchParams }: { params: 
       <PageHead title={`#${wo.orderNo} düzenle`} sub={`Durum: ${WO_STATUS[wo.status]}`}><Link className="btn" href={`/is-emirleri/${wo.id}`}>Servise dön</Link></PageHead>
       {closed ? (
         <Card title="Yanlışlıkla bitmiş servisi geri aç">
-          <p className="small">Servis yeniden açılır ve personel yeniden bitirir. Alınan tahsilat ({wo.payments.filter((p) => p.method !== "OPEN" && !p.reversedAt).map((p) => tl(p.amount)).join(", ") || "yok"}) kasadan geri alınır, ödenmemiş hakediş ve prim silinir. Kalemler ve depodan düşen ürünler kalır.</p>
+          <p className="small">Servis yeniden açılır ve personel yeniden bitirir. Alınan tahsilat ({wo.payments.filter((p) => p.method !== "OPEN" && !p.reversedAt).map((p) => tl(p.amount)).join(", ") || "yok"}) kasadan geri alınır, ödenmemiş hakediş silinir. Kalemler ve depodan düşen ürünler kalır.</p>
           {can(u, "workorders.complete") && (wo.status === "DONE" || u.isSuper) ? (
             <KeepForm action={reopenWorkOrder} className="inline"><input type="hidden" name="id" value={wo.id} /><input name="reason" required placeholder="Örn. fiyat yanlış girilmiş" style={{ minWidth: 300 }} /><Submit className="danger" confirm="Servis yeniden açılsın mı?">Servisi yeniden aç</Submit></KeepForm>
           ) : <p className="small muted">{wo.status === "COMPLETED" ? "Kapanmış servisi yalnız süper admin yeniden açar." : "Yeniden açma yetkiniz yok."}</p>}
@@ -116,7 +116,6 @@ export default async function IsEmriDuzenle({ params, searchParams }: { params: 
               <select name="technicianId" defaultValue={wo.technicianId ?? ""}><option value="">Atanmamış (merkez)</option>{techs.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
             )}
           </F>
-          <F label="Satıcı (servis başına prim alacak kişi)"><select name="sellerId" defaultValue={wo.sellerId ?? "NONE"}><option value="NONE">Yok</option>{sel.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></F>
           <F label="Kayıt tarihi"><input disabled value={dt(wo.createdAt)} /></F>
           <F label="Planlanan tarih"><QuickDate name="scheduledAt" required defaultValue={isoDate(wo.scheduledAt)} /></F>
           <F label="Saat"><input type="time" name="scheduledTime" required defaultValue={wo.appointmentAt ? hhmm(wo.appointmentAt) : ""} /></F>
