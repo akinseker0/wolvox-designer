@@ -19,7 +19,7 @@ export default async function CariHesaplar({ searchParams }: { searchParams: Pro
   const u = await requirePerm("cari.view");
   const sp = await searchParams;
   const q: CariListQuery = { tur: sp.tur, q: sp.q, sifir: sp.sifir, yon: sp.yon };
-  const [{ rows, tur, yon }, check] = await Promise.all([cariList(q), sp.kontrol ? checkCari(db) : null]);
+  const [{ rows, tur, yon }, check] = await Promise.all([cariList(q), sp.kontrol && u.isSuper ? checkCari(db) : null]);
   const receivable = rows.reduce((a, x) => a + Math.max(0, x.b.balance), 0);
   const payable = rows.reduce((a, x) => a + Math.max(0, -x.b.balance), 0);
   const future = rows.reduce((a, x) => a + x.b.future, 0);
@@ -64,8 +64,10 @@ export default async function CariHesaplar({ searchParams }: { searchParams: Pro
           </Table>
         )}
       </Card>
-      {can(u, "cari.manage") ? (
-        <Card title="Belgelerle tutarlılık">
+      {/* [2026-12-29 ekran incelemesi 35] bakım işi: günlük ekrandan çıktı, yalnız süperadmine kapalı bölüm olarak en altta */}
+      {u.isSuper && can(u, "cari.manage") ? (
+        <details className="card" open={!!check}>
+          <summary><b>Bakım: belgelerle tutarlılık</b></summary>
           {check ? (
             check.bad ? <div className="warnbox">{check.checked} belgeden {check.bad} tanesinin cari satırları belgeyle tutmuyor. Aşağıdaki düğmeyle yeniden yazın.</div>
               : <p>{check.checked} belge kontrol edildi; hepsinin cari satırları belgeyle tutuyor.</p>
@@ -74,7 +76,7 @@ export default async function CariHesaplar({ searchParams }: { searchParams: Pro
             <Link className="btn" href={link({ kontrol: "1" })}>Kontrol et</Link>
             <KeepForm action={rebuildCari}><Submit confirm="Belgeden gelen bütün cari satırları belgelerden yeniden yazılsın mı? Elle girilen hareketlere dokunulmaz.">Belgelerden yeniden yaz</Submit></KeepForm>
           </div>
-        </Card>
+        </details>
       ) : null}
     </>
   );
