@@ -188,6 +188,11 @@ async function readExternal(fd: FormData, exceptId: string | null) {
 
 export async function saveInvoiceDraft(fd: FormData) {
   const me = await requirePerm("invoice.draft", "invoice.issue");
+  // [2026-12-29 prova] Yeni iade faturası "Faturayı kes" ile gönderildiyse kesilemeyen iade geride taslak bırakmaz:
+  // kontrol kutusu ve yetki taslaktan önce denetlenir, kesim reddedilirse aynı adımda açılan taslak silinir.
+  const newIade = str(fd, "type") === "IADE" && !optStr(fd, "id") && str(fd, "go") === "kes";
+  if (newIade && !can(me, "invoice.issue")) return fail("İade faturasını kesme yetkiniz yok; kesme yetkisi olan kişi keser.");
+  if (newIade && str(fd, "ack") !== "on") return fail("Kesmek için 'Alıcı bilgilerini ve tutarları kontrol ettim' kutusunu işaretleyin.");
   const id = await attempt(async () => {
     const type = str(fd, "type") as InvoiceType;
     if (!INVOICE_TYPE[type]) throw new UserError("Fatura tipini seçin");
@@ -236,9 +241,24 @@ export async function saveInvoiceDraft(fd: FormData) {
       await writeInvoiceLines(tx, f.id, lines);
       return f;
     });
-    await audit(me, "CREATE", "Invoice", { entityId: inv.id, label: `Taslak fatura · ${buyerName}`, customerId });
+    if (!newIade) await audit(me, "CREATE", "Invoice", { entityId: inv.id, label: `Taslak fatura · ${buyerName}`, customerId });
     return inv.id;
   });
+  if (newIade) {
+    let res: { msg: string; ok: boolean } | null = null, err: unknown = null;
+    try { res = await issueOne(me, id); } catch (e) { err = e; }
+    if (!res) {
+      // kesim işlemi (issueTx) tek transaction: geri alındı; yalnız taslak kaldı, o da silinir
+      await db.invoice.deleteMany({ where: { id, status: "DRAFT" } });
+      if (err instanceof UserError) return fail(`İade faturası kesilemedi: ${err.message}`);
+      console.error(err);
+      return fail("İşlem yapılamadı. Bilgileri kontrol edip tekrar deneyin.");
+    }
+    const inv = await db.invoice.findUnique({ where: { id }, select: { buyerName: true, customerId: true } });
+    await audit(me, "CREATE", "Invoice", { entityId: id, label: `İade faturası · ${inv?.buyerName ?? ""}`, customerId: inv?.customerId ?? null });
+    // entegratöre gönderilemese de fatura Sonka'da kesilmiştir (res.ok false): kesilmiş faturada kalır
+    return res.ok ? done(res.msg, `/fatura/${id}`) : fail(res.msg, `/fatura/${id}`);
+  }
   // "Faturayı kes": taslak kaydedilir ve aynı adımda kesilir. Kesilemezse taslak kalır, sebebi yazar.
   if (str(fd, "go") !== "kes") return done("Taslak kaydedildi", `/fatura/${id}`);
   if (!can(me, "invoice.issue")) return fail("Taslak kaydedildi; faturayı kesme yetkisi olan kişi keser.", `/fatura/${id}`);

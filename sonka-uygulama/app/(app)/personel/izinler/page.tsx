@@ -4,7 +4,7 @@ import { saveLeaveRight } from "@/app/actions/hr";
 import { Submit } from "@/components/client";
 import { db } from "@/lib/db";
 import { d, n } from "@/lib/format";
-import { fullName, hrTabs, LEAVE_TYPES, leaveStatus, trYear } from "@/lib/hr";
+import { firstLeaveDates, fullName, hrTabs, LEAVE_TYPES, leaveStatus, trYear } from "@/lib/hr";
 import { PageHead, Card, SubTabs, Table, Empty } from "@/components/ui";
 import { NumInput } from "@/components/num-input";
 
@@ -15,6 +15,7 @@ export default async function Izinler({ searchParams }: { searchParams: Promise<
   const year = /^\d{4}$/.test(sp.yil ?? "") ? Number(sp.yil) : trYear();
   const from = new Date(`${year}-01-01T00:00:00+03:00`), to = new Date(`${year + 1}-01-01T00:00:00+03:00`);
   const emps = await db.employee.findMany({ where: { OR: [{ active: true }, { leaves: { some: { startDate: { gte: from, lt: to } } } }] }, include: { leaves: { where: { startDate: { gte: from, lt: to } }, orderBy: { startDate: "asc" } } }, orderBy: [{ firstName: "asc" }, { lastName: "asc" }] });
+  const firsts = await firstLeaveDates(emps.map((e) => e.id));
   const all = emps.flatMap((e) => e.leaves.map((l) => ({ ...l, name: fullName(e), employeeId: e.id }))).sort((a, b) => +b.startDate - +a.startDate);
   const now = new Date();
   const onLeave = all.filter((l) => l.startDate <= now && l.endDate >= new Date(now.getTime() - 86400000));
@@ -30,8 +31,8 @@ export default async function Izinler({ searchParams }: { searchParams: Promise<
         {emps.length === 0 ? <Empty>Personel yok.</Empty> : (
           <Table head={["Personel", <span key="h" className="r">Yıllık hak</span>, <span key="k" className="r">Kullanılan</span>, <span key="l" className="r">Kalan</span>, <span key="m" className="r">Mazeret</span>, <span key="r" className="r">Raporlu</span>, <span key="u" className="r">Ücretsiz</span>, ...(edit ? [""] : [])]}>
             {emps.map((e) => {
-              const st = leaveStatus(e, e.leaves, year);
-              return <tr key={e.id}><td><Link href={`/personel/${e.id}`}>{fullName(e)}</Link></td><td data-label="Yıllık hak" className="r">{n(e.annualLeaveDays as never)}{n(e.leaveCarryOver as never) ? <div className="small muted">+ {n(e.leaveCarryOver as never)} devreden</div> : null}</td><td data-label="Kullanılan" className="r">{st.used}</td><td data-label="Kalan" className={`r ${st.left < 0 ? "neg" : ""}`}><b>{st.left}</b></td><td data-label="Mazeret" className="r">{sumType(e.leaves.map((l) => ({ ...l, name: "", employeeId: "" })), "MAZERET") || "—"}</td><td data-label="Raporlu" className="r">{sumType(e.leaves.map((l) => ({ ...l, name: "", employeeId: "" })), "RAPOR") || "—"}</td><td data-label="Ücretsiz" className="r">{sumType(e.leaves.map((l) => ({ ...l, name: "", employeeId: "" })), "UCRETSIZ") || "—"}</td>{edit ? <td>
+              const st = leaveStatus(e, e.leaves, year, firsts.get(e.id) ?? null);
+              return <tr key={e.id}><td><Link href={`/personel/${e.id}`}>{fullName(e)}</Link></td><td data-label="Yıllık hak" className="r">{n(e.annualLeaveDays as never)}{st.carry ? <div className="small muted">+ {st.carry} devreden</div> : null}</td><td data-label="Kullanılan" className="r">{st.used}</td><td data-label="Kalan" className={`r ${st.left < 0 ? "neg" : ""}`}><b>{st.left}</b></td><td data-label="Mazeret" className="r">{sumType(e.leaves.map((l) => ({ ...l, name: "", employeeId: "" })), "MAZERET") || "—"}</td><td data-label="Raporlu" className="r">{sumType(e.leaves.map((l) => ({ ...l, name: "", employeeId: "" })), "RAPOR") || "—"}</td><td data-label="Ücretsiz" className="r">{sumType(e.leaves.map((l) => ({ ...l, name: "", employeeId: "" })), "UCRETSIZ") || "—"}</td>{edit ? <td>
                 <details><summary className="btn sm">Düzenle</summary>
                   <form action={saveLeaveRight} className="inline" style={{ marginTop: 6, flexWrap: "nowrap" }}>
                     <input type="hidden" name="id" value={e.id} />

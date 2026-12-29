@@ -4,7 +4,8 @@ import { can, requirePerm } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { d, isoDate, tl } from "@/lib/format";
 import { addDays, dayStart, finTabs } from "@/lib/finance";
-import { receivables } from "@/lib/ledger";
+import { customerDebts, receivables } from "@/lib/ledger";
+import { cariText } from "@/lib/cari-core";
 import { FEATURES } from "@/lib/features";
 import { getSetting } from "@/lib/settings";
 import { companyInfo } from "@/lib/quoteData";
@@ -26,8 +27,9 @@ const waPhone = (p: string | null) => { const x = (p ?? "").replace(/\D/g, ""); 
 export default async function Alacaklar({ searchParams }: { searchParams: Promise<{ tahsil?: string }> }) {
   const u = await requirePerm("finance.receivables");
   const sp = await searchParams;
-  const [rec, banks, company, payProviders, openLinks, techs] = await Promise.all([
+  const [rec, debts, banks, company, payProviders, openLinks, techs] = await Promise.all([
     receivables(),
+    customerDebts(),
     payBanks(),
     getSetting<string>("companyName", "Firma"),
     enabledProviders(),
@@ -43,31 +45,39 @@ export default async function Alacaklar({ searchParams }: { searchParams: Promis
   const late = rec.woRows.filter((w) => w.paymentPromiseDate && w.paymentPromiseDate < today);
   const soon = rec.woRows.filter((w) => w.paymentPromiseDate && w.paymentPromiseDate >= today && w.paymentPromiseDate < week);
   const sum = (a: { remaining: number }[]) => a.reduce((s, x) => s + x.remaining, 0);
-  const byCust = new Map<string, { c: Cust; jobs: number; total: number; promise: Date | null; woIds: string[]; nos: string[] }>();
+  // [2026-12-29 prova] Müşteriler tablosu carinin bakiyesini gösterir (Borç (B) / Alacak (A)); toplam ana sayfadaki "Toplam borç (B)"
+  // ile aynı kaynaktan. Servis / satış kalanları aşağıda yalnız tahsil etmek için ayrı satır satır durur.
+  const byCust = new Map<string, { c: Cust; jobs: number; balance: number; promise: Date | null; nos: string[] }>();
+  const entry = (c: NonNullable<Cust>) => byCust.get(c.id) ?? { c, jobs: 0, balance: debts.balances.get(c.id)?.balance ?? 0, promise: null, nos: [] };
   for (const w of rec.woRows) {
-    const k = w.customer.id;
-    const e = byCust.get(k) ?? { c: w.customer, jobs: 0, total: 0, promise: null, woIds: [], nos: [] };
-    e.jobs++; e.total += w.remaining; e.woIds.push(w.id); e.nos.push(String(w.orderNo));
+    const e = entry(w.customer);
+    e.jobs++; e.nos.push(String(w.orderNo));
     if (w.paymentPromiseDate && (!e.promise || w.paymentPromiseDate < e.promise)) e.promise = w.paymentPromiseDate;
-    byCust.set(k, e);
+    byCust.set(w.customer.id, e);
   }
   for (const s of rec.saleRows) {
     if (!s.customer) continue;
-    const e = byCust.get(s.customer.id) ?? { c: s.customer, jobs: 0, total: 0, promise: null, woIds: [], nos: [] };
-    e.total += s.remaining; e.nos.push(String(s.saleNo));
+    const e = entry(s.customer);
+    e.nos.push(String(s.saleNo));
     byCust.set(s.customer.id, e);
   }
-  const custs = [...byCust.values()].sort((a, b) => b.total - a.total);
+  // servis / satış kalanı olmayan ama cari bakiyesi borç olan müşteriler (fatura, dekont, açılış bakiyesi)
+  const debtIds = [...debts.balances].filter(([id, v]) => v.balance > 0.004 && !byCust.has(id)).map(([id]) => id);
+  if (debtIds.length) {
+    const more = await db.customer.findMany({ where: { id: { in: debtIds } }, select: { id: true, name: true, phone: true, isCompany: true, partner: { select: { name: true } } } });
+    for (const c of more) byCust.set(c.id, entry(c));
+  }
+  const custs = [...byCust.values()].sort((a, b) => b.balance - a.balance);
   const canCollect = can(u, "workorders.collect", "finance.receivables");
   const techName = new Map(techs.map((t) => [t.id, t.name]));
   // Santral → SMS → Otomatik SMS'teki alacak hatırlatma şablonu; IBAN yoksa {iban} geçen satır çıkar (15 satır 69, 131)
   const msg = (name: string, amt: number, nos: string[]) => encodeURIComponent(fillDropEmpty(waTpl, { musteri: name, tutar: tl(amt), isno: nos.join(", "), iban: iban ?? "", firma: co.name || company, firmatel: co.phones[0] ?? "" }));
   return (
     <>
-      <PageHead title="Müşteri borçları" sub="Personel servisi kapatırken kalem toplamından az aldıysa kalan tutar burada durur." />
+      <PageHead title="Müşteri borçları" sub="Müşterinin cari bakiyesi: Borç (B) müşterinin bize borcu, Alacak (A) müşterinin bizden alacağı. Tahsil edilecek servis ve satış kalanları aşağıda." />
       <SubTabs items={finTabs(u)} groups={FIN_TAB_GROUPS} active="/finans/alacaklar" />
       <div className="grid g3" style={{ marginBottom: 14 }}>
-        <Stat color="red" label="Toplam müşteri borcu" value={tl(rec.total)} />
+        <Stat color="red" label="Toplam borç (B)" value={tl(debts.total)} />
         <Stat color="orange" label={`Ödeme sözü geçmiş · ${late.length} servis`} value={tl(sum(late))} />
         <Stat color="green" label={`7 gün içinde ödeyecek · ${soon.length} servis`} value={tl(sum(soon))} />
       </div>
@@ -75,17 +85,17 @@ export default async function Alacaklar({ searchParams }: { searchParams: Promis
       <p className="small muted" style={{ marginBottom: 10 }}>Parayı kim alacağını seçmek ve faturası kesilmeyen servisler için <Link href="/finans/bekleyenler">Bekleyenler</Link> sayfasına bakın.</p>
       <Card title="Müşteriler">
         {custs.length === 0 ? <Empty>Açık borç yok.</Empty> : (
-          <Table head={["Müşteri", "Telefon", ...(FEATURES.partner ? ["Müşteri grubu"] : []), <span key="i" className="r">Servis</span>, <span key="k" className="r">Kalan borç</span>, "Ödeme sözü", ""]}>
+          <Table head={["Müşteri", "Telefon", ...(FEATURES.partner ? ["Müşteri grubu"] : []), <span key="i" className="r">Servis</span>, <span key="k" className="r">Bakiye</span>, "Ödeme sözü", ""]}>
             {custs.map((x) => (
               <tr key={x.c!.id}>
                 <td><Link href={`/musteriler/${x.c!.id}`}>{x.c!.name}</Link></td>
                 <td>{x.c!.phone ?? "—"}</td>
                 {FEATURES.partner ? <td>{group(x.c)}</td> : null}
                 <td className="r">{x.jobs}</td>
-                <td className="r"><b>{tl(x.total)}</b></td>
+                <td className={`r ${x.balance < -0.004 ? "pos" : ""}`}><b>{cariText(x.balance)}</b></td>
                 <td className={x.promise && x.promise < today ? "neg" : ""}>{x.promise ? d(x.promise) : "—"}</td>
                 <td><div className="actions">
-                  {x.c!.phone ? <a className="btn sm" target="_blank" rel="noreferrer" href={`https://wa.me/${waPhone(x.c!.phone)}?text=${msg(x.c!.name, x.total, x.nos)}`}>WhatsApp</a> : null}
+                  {x.c!.phone && x.balance > 0.004 ? <a className="btn sm" target="_blank" rel="noreferrer" href={`https://wa.me/${waPhone(x.c!.phone)}?text=${msg(x.c!.name, x.balance, x.nos)}`}>WhatsApp</a> : null}
                   {canLink && !(FEATURES.partner && x.c!.partner) ? <form action={createPaymentLink} className="inline"><input type="hidden" name="customerId" value={x.c!.id} />{provSel}<Submit className="sm">Ödeme linki</Submit></form> : null}
                 </div></td>
               </tr>

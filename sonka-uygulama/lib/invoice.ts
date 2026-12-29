@@ -1,7 +1,8 @@
 import "server-only";
 import { db } from "./db";
 import { n } from "./format";
-import { invCalc, type InvLine, type InvDiscount } from "./invoiceCalc";
+import { invCalc, fitToTargets, type InvLine, type InvDiscount } from "./invoiceCalc";
+import { lineCalc } from "./quoteCalc";
 import { addressLine } from "@/components/address";
 import { remainingQty, returnableQty } from "./order";
 import { jsonHas } from "@/lib/jsonList";
@@ -45,17 +46,22 @@ export async function fromSources(woIds: string[], saleIds: string[]) {
   const prods = new Map((await db.product.findMany({ where: { id: { in: prodIds } }, select: { id: true, vatRate: true } })).map((p) => [p.id, p.vatRate]));
   const svcIds = [...wos.flatMap((w) => w.items.filter((i) => i.kind === "SERVICE" && i.catalogId).map((i) => i.catalogId!)), ...sales.flatMap((x) => x.lines.filter((l) => l.serviceId).map((l) => l.serviceId!))];
   const svcs = new Map((await db.service.findMany({ where: { id: { in: svcIds } }, select: { id: true, vatRate: true } })).map((x) => [x.id, x.vatRate]));
-  const lines: ILine[] = [];
+  const raw: ILine[] = [], targets: number[] = [];
   for (const w of wos) for (const i of w.items) {
     if (i.result === "CANCELLED" || i.result === "NOT_DONE" || n(i.unitPrice) <= 0) continue;
     const vat = (i.catalogId ? (i.kind === "PRODUCT" ? prods.get(i.catalogId) : svcs.get(i.catalogId)) : undefined) ?? 20;
-    lines.push({ productId: i.kind === "PRODUCT" ? i.catalogId : null, name: i.name, quantity: n(i.quantity), unitPrice: net(n(i.unitPrice), vat), vatRate: vat, discountPct: 0, source: `WO:${w.id}` });
+    raw.push({ productId: i.kind === "PRODUCT" ? i.catalogId : null, name: i.name, quantity: n(i.quantity), unitPrice: net(n(i.unitPrice), vat), vatRate: vat, discountPct: 0, source: `WO:${w.id}` });
+    targets.push(Math.round(n(i.quantity) * n(i.unitPrice) * 100) / 100);
   }
   for (const s of sales) for (const l of s.lines) {
     const vat = l.product?.vatRate ?? (l.serviceId ? svcs.get(l.serviceId) : undefined) ?? 20;
     const gross = n(l.quantity) * n(l.unitPrice);
-    lines.push({ productId: l.productId, name: l.product?.name ?? l.name ?? "", quantity: n(l.quantity), unitPrice: net(n(l.unitPrice), vat), vatRate: vat, discountPct: l.discountPct != null ? n(l.discountPct) : gross > 0 ? Math.round((n(l.discount) / gross) * 10000) / 100 : 0, source: `SALE:${s.id}` });
+    raw.push({ productId: l.productId, name: l.product?.name ?? l.name ?? "", quantity: n(l.quantity), unitPrice: net(n(l.unitPrice), vat), vatRate: vat, discountPct: l.discountPct != null ? n(l.discountPct) : gross > 0 ? Math.round((n(l.discount) / gross) * 10000) / 100 : 0, source: `SALE:${s.id}` });
+    targets.push(Math.round((gross - n(l.discount)) * 100) / 100); // satış satırının tahsil edilen tutarı (KDV dahil)
   }
+  // [2026-12-29 prova] kuruşlu fiyatta ya da ondalıklı iskonto yüzdesinde fatura toplamı satış / servis toplamından 1 kuruş sapıyordu:
+  // KDV hariç fiyatlar satır tutarları ve toplam tutacak şekilde seçilir (invoiceCalc.ts fitToTargets)
+  const lines: ILine[] = fitToTargets(raw, targets).lines;
   const customer = custIds[0] ? await db.customer.findUnique({ where: { id: custIds[0] }, include: { addresses: { where: { isPrimary: true }, take: 1 } } }) : null;
   return { customer, lines, wos, sales };
 }
@@ -116,5 +122,14 @@ export async function fromOrder(orderId: string) {
     const netPart = lines.reduce((a, l) => a + l.quantity * l.unitPrice * (1 - (l.discountPct ?? 0) / 100), 0);
     if (all > 0 && part > 0) discountAmount = Math.round(gd * (part / all) * (netPart / part) * 100) / 100;
   }
-  return { order: o, customer: o.customer, lines, discountAmount };
+  // [2026-12-29 prova] KDV dahil siparişte satır tutarı ve genel indirim faturada kuruş sapıyordu: KDV hariç fiyatlar ve indirimin
+  // KDV hariç tutarı, satır tutarları siparişteki gibi (lineCalc) ve toplam siparişin kalan payı kadar çıksın diye seçilir.
+  // Siparişin tamamı tek faturada kesilirse fatura toplamı sipariş toplamıyla aynıdır.
+  const left2 = o.lines.filter((l) => left(l) > 0);
+  const targets = left2.map((l) => lineCalc({ name: l.name, quantity: left(l), unitPrice: n(l.unitPrice), vatRate: l.vatRate, discountPct: n(l.discountPct) }, o.pricesIncludeVat).gross);
+  const allGross = o.lines.reduce((a, l) => a + lineCalc({ name: l.name, quantity: n(l.quantity) - n(l.cancelledQty), unitPrice: n(l.unitPrice), vatRate: l.vatRate, discountPct: n(l.discountPct) }, o.pricesIncludeVat).gross, 0);
+  const partGross = targets.reduce((a, x) => a + x, 0);
+  const want = gd > 0 && allGross > 0 ? Math.round((partGross - (Math.abs(partGross - allGross) < 0.005 ? gd : gd * (partGross / allGross))) * 100) / 100 : undefined;
+  const fit = fitToTargets(lines, targets, { discountAmount }, want);
+  return { order: o, customer: o.customer, lines: fit.lines as ILine[], discountAmount: fit.discountAmount };
 }
