@@ -928,7 +928,9 @@ body.skin-RENKLI .sub .sub-head { color: rgba(224, 241, 255, .55); }
 .sor-satirlar { display: grid; gap: 2px; }
 .sor-satir { display: flex; justify-content: space-between; gap: 12px; font-size: 12.5px; padding: 2px 0; border-bottom: 1px dashed var(--line); }
 .sor-satir span { color: var(--muted); }
-.sor-satir b { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sor-satir b { font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; overflow-wrap: anywhere; min-width: 35%; }
+.sor-adimlar { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+.sor-linkler { display: flex; flex-wrap: wrap; gap: 4px 14px; }
 /* Alttaki uyarı (konum) ya da santral çağrı kartı açıkken baloncuk onların üstüne çıkar */
 body:has(.loc-warn) .sor-balon { --sor-alt: 96px; }
 body:has(.live-call > *) .sor-balon { --sor-alt: 150px; }

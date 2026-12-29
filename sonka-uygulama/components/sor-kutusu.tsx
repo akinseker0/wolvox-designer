@@ -4,13 +4,13 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { MessageCircle, X, Send } from "lucide-react";
-import { oner, type SorguTanim } from "@/lib/sor/cekirdek";
-import { sorAction } from "@/app/actions/sor";
+import { oner, type OneriKonu } from "@/lib/sor/cekirdek";
+import { sorAction, sorKonulari } from "@/app/actions/sor";
 import type { SorSonuc } from "@/lib/sor";
 
 type Mesaj = { id: number; ben: true; metin: string } | { id: number; ben: false; sonuc: SorSonuc; soru: string };
 
-export function SorBaloncuk({ katalog }: { katalog: SorguTanim[] }) {
+export function SorBaloncuk({ ornekler }: { ornekler: { id: string; metin: string }[] }) {
   const [acik, setAcik] = useState(false);
   const [soru, setSoru] = useState("");
   const [mesajlar, setMesajlar] = useState<Mesaj[]>([]);
@@ -18,10 +18,17 @@ export function SorBaloncuk({ katalog }: { katalog: SorguTanim[] }) {
   const sayac = useRef(0);
   const liste = useRef<HTMLDivElement>(null);
   const girdi = useRef<HTMLInputElement>(null);
-  const oneriler = useMemo(() => (soru.trim().length >= 2 ? oner(soru, katalog, 4) : []), [soru, katalog]);
-  const ornekler = useMemo(() => katalog.slice(0, 4), [katalog]);
+  const [konular, setKonular] = useState<OneriKonu[]>([]);
+  // sonraki soruda isim yazılmazsa ("peki telefonu") en son konuşulan kayıt
+  const onceki = useRef<string | null>(null);
+  const istendi = useRef(false);
+  const oneriler = useMemo(() => (soru.trim().length >= 2 ? oner(soru, konular, 4) : []), [soru, konular]);
 
-  useEffect(() => { if (acik) girdi.current?.focus(); }, [acik]);
+  useEffect(() => {
+    if (!acik) return;
+    girdi.current?.focus();
+    if (!istendi.current) { istendi.current = true; sorKonulari().then(setKonular).catch(() => { istendi.current = false; }); }
+  }, [acik]);
   useEffect(() => { liste.current?.scrollTo({ top: liste.current.scrollHeight }); }, [mesajlar, bekle]);
   useEffect(() => {
     if (!acik) return;
@@ -36,7 +43,7 @@ export function SorBaloncuk({ katalog }: { katalog: SorguTanim[] }) {
     setSoru("");
     start(async () => {
       let sonuc: SorSonuc;
-      try { sonuc = await sorAction(metin, secilen); }
+      try { sonuc = await sorAction(metin, secilen, onceki.current); if (sonuc.ok) onceki.current = sonuc.varlik ?? null; }
       catch { sonuc = { ok: false, mesaj: "Bağlantı kurulamadı, tekrar deneyin.", oneriler: [] }; }
       setMesajlar((m) => [...m, { id: ++sayac.current, ben: false, sonuc, soru: metin }]);
     });
@@ -53,8 +60,8 @@ export function SorBaloncuk({ katalog }: { katalog: SorguTanim[] }) {
           <div className="sor-akis" ref={liste} aria-live="polite">
             {!mesajlar.length ? (
               <div className="sor-msg bot">
-                <div>Merhaba, ne öğrenmek istersiniz? Örneğin:</div>
-                <div className="sor-oneri">{ornekler.map((q) => <button key={q.id} type="button" className="btn sm" onClick={() => sor(q.ornekler[0], q.id)}>{q.ornekler[0]}</button>)}</div>
+                <div>Merhaba, ne öğrenmek istersiniz? İsimle de sorabilirsiniz (müşteri, ürün). Örneğin:</div>
+                <div className="sor-oneri">{ornekler.map((q) => <button key={q.id} type="button" className="btn sm" onClick={() => sor(q.metin, q.id)}>{q.metin}</button>)}</div>
               </div>
             ) : null}
             {mesajlar.map((m) => m.ben ? <div key={m.id} className="sor-msg ben">{m.metin}</div> : (
@@ -64,7 +71,13 @@ export function SorBaloncuk({ katalog }: { katalog: SorguTanim[] }) {
                     <div className="small muted">{m.sonuc.baslik}{m.sonuc.donem ? ` · ${m.sonuc.donem}` : ""}</div>
                     <div className="sor-metin">{m.sonuc.metin}</div>
                     {m.sonuc.satirlar?.length ? <div className="sor-satirlar">{m.sonuc.satirlar.map(([a, b], i) => <div key={i} className="sor-satir"><span>{a}</span><b>{b}</b></div>)}</div> : null}
-                    {m.sonuc.link ? <Link className="small" href={m.sonuc.link} onClick={() => setAcik(false)}>Ayrıntıyı aç</Link> : null}
+                    {m.sonuc.adimlar?.length ? <ol className="sor-adimlar">{m.sonuc.adimlar.map((a, i) => <li key={i}>{a}</li>)}</ol> : null}
+                    {m.sonuc.link || m.sonuc.link2 ? (
+                      <div className="sor-linkler">
+                        {m.sonuc.link ? <Link className="small" href={m.sonuc.link} onClick={() => setAcik(false)}>{m.sonuc.linkAd ?? "Ayrıntıyı aç"}</Link> : null}
+                        {m.sonuc.link2 ? <Link className="small" href={m.sonuc.link2} onClick={() => setAcik(false)}>{m.sonuc.link2Ad}</Link> : null}
+                      </div>
+                    ) : null}
                   </>
                 ) : (
                   <>

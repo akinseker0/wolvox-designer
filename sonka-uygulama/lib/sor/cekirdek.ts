@@ -1,96 +1,214 @@
 // [MÜŞTERİ İSTEĞİ 2026-12-22] "Bir şey sor" çekirdeği: projeden bağımsız, tarayıcıda da sunucuda da çalışır.
-// Başka projeye taşırken bu dosya aynen kalır; projeye özgü olan yalnız katalog (sorgu listesi) ve sorgu fonksiyonlarıdır.
-//  - yazi(): Türkçe harfleri sadeleştirir, küçük harfe çevirir
-//  - donemBul(): sorudaki "bugün, dün, bu hafta, geçen ay, mart, son 7 gün, 01.12.2026" gibi dönemi bulur
-//  - eslestir(): soruyu katalogdaki sorgularla karşılaştırır (anahtar kelime + yazım hatası toleransı)
+// Başka projeye taşırken bu dosya aynen kalır; projeye özgü olan katalog (konular), nasıl yapılır listesi, varlik.ts ve sorgulardır.
+//  - parcala(): soruyu Türkçe harfsiz sözcüklere ayırır (kesme işaretinden önceki kök ayrıca tutulur: "Ahmet'in" → ahmet)
+//  - donemCoz(): sorudaki "bugün, geçen ay, mart, son 7 gün, 01.12.2026, cuma" gibi dönemi ve hangi sözcüklerden geldiğini bulur
+//  - incele(): soruyu konularla karşılaştırır ve her konu için AÇIKLANAMAYAN sözcükleri verir. [2026-12-29] Ana kural budur: soruda konunun,
+//    dönemin ve genel soru sözcüklerinin dışında bir sözcük kaldıysa cevap verilmez; isimle sorulan konuda o sözcükler kayıtlarda isim
+//    olarak aranır, öteki konularda öneri gösterilir. Yanlış konuya güvenle cevap vermek, anlamadığını söylemekten kötüdür.
 
-/** Bir sorgunun tanımı (projeye özgü katalog bu tipte yazılır). */
+/** Bir konunun tanımı (projeye özgü katalog bu tipte yazılır). Kelimeler küçük harf ve Türkçe harfsizdir; ekli hâlleri kendiliğinden tutar,
+ *  sonunda * olan kök her devamla tutar ("kes*" → kesilen, kestik), başında = olan yalnız aynen ("=acil" ≠ açılan). Kelime birden çok sözcük olabilir; araya
+ *  başka sözcük girebiliyorsa + ile yazılır ("zaman+aldik"). */
 export type SorguTanim = {
   id: string;
   baslik: string;
-  /** Kavram grupları: her gruptan en az bir kelime soruda geçmeli. Kelime birden çok sözcükten oluşabilir. */
+  /** Kavram grupları: her gruptan en az bir kelime soruda geçmeli */
   gruplar: string[][];
-  /** Yapay zekaya ve öneri listesine örnek sorular */
+  /** Soruda geçebilecek, anlamı değiştirmeyen yan sözcükler */
+  ek?: string[];
+  /** Bunlardan biri geçerse bu konu değildir */
+  degil?: string[];
   ornekler: string[];
-  /** akis: dönem yoksa bugün; secmeli: dönem verilmezse dönemsiz (toplam) cevap; yok: dönem kullanılmaz */
+  /** akis: dönem yoksa varsayilan (yoksa bugün); secmeli: dönem verilmezse dönemsiz cevap; yok: yalnız bugünkü durum */
   donem: "akis" | "secmeli" | "yok";
-  /** Dönem verilmezse akış sorgusu için varsayılan (yoksa bugün) */
   varsayilan?: DonemKey;
   /** Yetkiler: herhangi biri yeterli */
   yetki: string[];
+  /** Bunların ayrıca hepsi gerekir (ör. fiyat gösteren konu: prices.view) */
+  yetkiHepsi?: string[];
+  /** İsimle sorulan konu: soruda kalan sözcükler bu türden kayıtlarda aranır (cari, urun, personel...) */
+  isim?: string;
+  /** Birden çok kayıt uyarsa seçtirmeden hepsini listeler (ör. "filtreler stokta kaç tane") */
+  coklu?: boolean;
+  /** Yılı söylenmeyen ay ve gün: true = ileri tarihe bakan konu (vade, program), "iki" = iki yöne de; yoksa geçmiş */
+  ileri?: boolean | "iki";
 };
+/** "Nasıl yapılır" sorusu: cevap kılavuzdaki bölümün adımları (konu: "slug#bölüm") ve işin yapıldığı sayfa */
+export type NasilTanim = { id: string; baslik: string; gruplar: string[][]; ek?: string[]; degil?: string[]; konu: string; link: string; linkAd: string; yetki: string[]; ornekler: string[] };
 
 export type DonemKey = "bugun" | "dun" | "yarin" | "buhafta" | "gecenhafta" | "gelecekhafta" | "buay" | "gecenay" | "gelecekay" | "buyil" | "gecenyil" | "aralik";
-export type Donem = { key: DonemKey; bas: string; bit: string; etiket: string };
+export type Donem = { key: DonemKey; bas: string; bit: string; etiket: string; /** Yılı ya da haftası söylenmedi ("ocakta", "cuma"): konu ileriye mi geçmişe mi bakıyorsa ona göre kaydırılır (donemYon) */ tekrar?: "yil" | "hafta" };
 
-const TR: Record<string, string> = { ç: "c", ğ: "g", ı: "i", i̇: "i", ö: "o", ş: "s", ü: "u", â: "a", î: "i", û: "u" };
+// ---- Yazı ----
+const TR: Record<string, string> = { ç: "c", ğ: "g", ı: "i", ö: "o", ş: "s", ü: "u", â: "a", î: "i", û: "u" };
+const harfsiz = (s: string) => s.toLocaleLowerCase("tr-TR").normalize("NFC").replace(/i\u0307/g, "i").replace(/[çğıöşüâîû]/g, (c) => TR[c] ?? c);
 /** "Bugünkü Ciro?" → "bugunku ciro" */
 export function yazi(s: string): string {
-  return s.toLocaleLowerCase("tr-TR").replace(/[çğıöşüâîû]|i̇/g, (c) => TR[c] ?? c).replace(/['’`]/g, "").replace(/[^a-z0-9./\s-]/g, " ").replace(/\s+/g, " ").trim();
+  return harfsiz(s).replace(/['’`´]/g, "").replace(/[^a-z0-9./\s-]/g, " ").replace(/\s+/g, " ").trim();
 }
-const kelimeler = (s: string) => yazi(s).split(" ").filter(Boolean);
+/** t: sözcük (Türkçe harfsiz); kok: kesme işaretinden önceki kısım ("Ahmet'in" → ahmet) */
+/** bilinen: konu sözcüklerinden biri olduğu kesin; başka bir sözcüğün yazım hatası sayılmaz ("bakiyesi" ≠ "bakımı") */
+export type Sozcuk = { t: string; kok: string | null; ham: string; bilinen?: boolean; /** Konuşma dilindeki fiilin yazı hâli: "edicem" → edecegim, "bitiyo" → bitiyor (yalnız konu eşleştirmede) */ alt?: string[] };
+// Bitişik yazılanlar: "nekadar", "kaçtane", "varmı", "buay"
+const BITISIK: [RegExp, string][] = [[/\bnekadar/g, "ne kadar"], [/\bkac(tane|adet|para|kisi|gun)\b/g, "kac $1"], [/\b(var|yok)(mi|midir|miydi)\b/g, "$1 $2"], [/\bbu(ay|hafta|yil|sene)\b/g, "bu $1"], [/\bencok\b/g, "en cok"]];
+export function parcala(soru: string): Sozcuk[] {
+  // ham: cevapta gösterilen, yazıldığı hâliyle sözcük
+  const hamlar = new Map(soru.split(/[\s,;!?()"“”:]+/).map((h) => [harfsiz(h).replace(/[^a-z0-9]/g, ""), h.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "")]));
+  let s = harfsiz(soru).replace(/[’`´]/g, "'");
+  for (const [r, y] of BITISIK) s = s.replace(r, y);
+  const out: Sozcuk[] = [];
+  for (const h of s.split(/[\s,;!?()"“”:]+/)) {
+    const [bas, ...son] = h.split("'");
+    const temiz = (x: string) => x.replace(/[^a-z0-9./-]/g, "").replace(/^[./-]+|[./-]+$/g, "");
+    const t = temiz(bas + son.join(""));
+    if (t) out.push({ t, kok: son.length && temiz(bas) ? temiz(bas) : null, ham: hamlar.get(h.replace(/[^a-z0-9]/g, "")) ?? t, alt: yaziHali(t) });
+  }
+  return out;
+}
+function yaziHali(t0: string): string[] | undefined {
+  const t = /[a-z](iyo|uyo)$/.test(t0) ? `${t0}r` : t0;
+  // "ekliyorum" → ekle-, "hazırlıyorum" → hazırla- (daralan ünlü)
+  if (/l[iu]yor/.test(t)) return [t, t.replace(/l[iu]yor/, "leyor"), t.replace(/l[iu]yor/, "layor")];
+  if (t !== t0) return [t];
+  const y = t.match(/^(.{2,}?)[iu]?yc([ea])([mzk])$/);
+  if (y) return [`${y[1]}${y[2]}y${y[2]}c${y[2]}${y[3] === "k" ? "k" : `gi${y[3]}`}`];
+  const m = t.length >= 5 && t.match(/^(.{2,}?)[iu]?c([ea])([mzk])$/);
+  return m ? [`${m[1]}${m[2]}c${m[2]}${m[3] === "k" ? "k" : `gi${m[3]}`}`] : undefined;
+}
+const kelimeOn = new Map<string, string[]>();
+const kelimeler = (s: string): string[] => { let k = kelimeOn.get(s); if (!k) { k = s.split(" ").filter(Boolean); kelimeOn.set(s, k); } return k; };
 
-function mesafe(a: string, b: string): number {
-  if (Math.abs(a.length - b.length) > 2) return 9;
-  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+/** Harf farkı (yer değiştirme tek hata sayılır): "membarn" ↔ "membran" = 1 */
+export function mesafe(a: string, b: string, enCok = 2): number {
+  if (Math.abs(a.length - b.length) > enCok) return 9;
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array<number>(b.length).fill(0)]);
   for (let j = 1; j <= b.length; j++) d[0][j] = j;
-  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++)
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) {
     d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+  }
   return d[a.length][b.length];
 }
-/** Sorudaki bir sözcük, katalogdaki bir kelimeye uyuyor mu: 2 = aynı ya da ekli hâli (alacak → alacaklar), 1 = küçük yazım hatası, 0 = uymuyor.
- *  Yazım hatası yalnız ilk harf tutuyorsa ve tek sözcüklü kelimede sayılır (tahsilat ≠ hasılat, gelen ≠ geçen). */
+// Ad çekim ekleri (Türkçe harfsiz)
+const EK_ATOM = "larin|lerin|lari|leri|lar|ler|imiz|umuz|iniz|unuz|miz|muz|niz|nuz|nin|nun|yla|yle|dan|den|tan|ten|nda|nde|ndan|nden|daki|deki|taki|teki|dir|dur|tir|tur|lik|luk|lig|lug|siz|suz|li|lu|si|su|yi|yu|ya|ye|na|ne|ni|nu|in|un|im|um|da|de|ta|te|la|le|ki|i|u|a|e|n|m";
+const EK_ZINCIR = new RegExp(`^(?:${EK_ATOM}){1,5}$`);
+export const ekMi = (s: string) => EK_ZINCIR.test(s);
+/** Olumsuz fiil eki: "kesilmeyen" ≠ "kesilen" */
+const OLUMSUZ = /m[ae](?:y[ae]n|y[ae]c|d[iu]|mis|z|yin|yiz)|mam|mem|miyor|muyor/;
+const YUMUSAK: Record<string, string> = { k: "g", t: "d", p: "b" };
+
+/** Sorudaki sözcük katalogdaki kelimeye uyuyor mu: 2 = aynı ya da ekli hâli, 1 = küçük yazım hatası, 0 = uymuyor.
+ *  Yazım hatasında ilk harf tutmalı ve olumsuzluk değişmemeli. */
 function uyar(t: string, w: string, hataOlur = true): 0 | 1 | 2 {
+  if (w[0] === "=") return t === w.slice(1) ? 2 : 0;
+  if (w.endsWith("*")) {
+    const k = w.slice(0, -1);
+    if (t.startsWith(k)) return OLUMSUZ.test(t.slice(Math.max(0, k.length - 1))) && !OLUMSUZ.test(k) && !/m[ae]?$/.test(k) ? 0 : 2;
+    if (!hataOlur || k.length < 5 || t[0] !== k[0] || OLUMSUZ.test(t) !== OLUMSUZ.test(k)) return 0;
+    return [k.length, k.length - 1, k.length + 1].some((n) => mesafe(t.slice(0, n), k, 1) <= 1) ? 1 : 0;
+  }
   if (t === w) return 2;
-  if (w.length >= 4 && t.startsWith(w) && t.length - w.length <= 6) return 2;
-  const tol = w.length >= 7 ? 2 : w.length >= 5 ? 1 : 0;
-  if (!tol || !hataOlur || t[0] !== w[0]) return 0;
-  // ekli hâlde yazım hatası: sözcüğün başını karşılaştır
-  return mesafe(t, w) <= tol || (t.length > w.length && mesafe(t.slice(0, w.length), w) <= tol) ? 1 : 0;
+  if (w.length >= 3 && t.length > w.length) {
+    if (t.startsWith(w) && ekMi(t.slice(w.length))) return 2;
+    const y = YUMUSAK[w[w.length - 1]];
+    if (y && t.startsWith(w.slice(0, -1) + y) && /^[aeiu]/.test(t.slice(w.length)) && ekMi(t.slice(w.length))) return 2;
+  }
+  const tol = w.length >= 8 ? 2 : w.length >= 5 ? 1 : 0;
+  if (!tol || !hataOlur || t[0] !== w[0] || t.length < 4 || OLUMSUZ.test(t) !== OLUMSUZ.test(w)) return 0;
+  if (mesafe(t, w, tol) <= tol) return 1;
+  // ekli hâlde yazım hatası: "tahsliatlar"
+  for (let n = w.length - 1; n <= w.length + 1; n++) if (n < t.length && ekMi(t.slice(n)) && mesafe(t.slice(0, n), w, 1) <= 1) return 1;
+  return 0;
 }
-/** Kelime (bir ya da birkaç sözcük) soruda geçiyorsa puanı (sözcük başına 2 ya da 1), geçmiyorsa 0 */
-function gecer(tok: string[], kelime: string): number {
-  const ws = kelimeler(kelime);
-  let best = 0;
+/** Kelimenin (bir ya da birkaç sözcük) soruda geçtiği yerler: [başlangıç, uzunluk, nitelik] */
+function gecer(tok: Sozcuk[], kelime: string, hataOlur = true): [number, number, 1 | 2][] {
+  // "zaman+aldik": ayrı yerlerde de geçebilir ("en son ne zaman karbon filtre aldık")
+  if (kelime.includes("+")) { const y = kelime.split("+").map((k) => gecer(tok, k, hataOlur)); return y.every((l) => l.length) ? y.flat() : []; }
+  const ws = kelimeler(kelime), out: [number, number, 1 | 2][] = [];
   for (let i = 0; i + ws.length <= tok.length; i++) {
-    const p = ws.map((w, k) => uyar(tok[i + k], w, ws.length === 1));
-    if (p.every((x) => x > 0)) best = Math.max(best, p.reduce<number>((a, b) => a + b, 0));
-  }
-  return best;
-}
-
-export type Eslesme = { id: string; puan: number; tam: boolean };
-/** Soruyu katalogla karşılaştırır; tam eşleşenler (her grup tuttu) önde, sonra kısmi eşleşenler. */
-export function eslestir(soru: string, katalog: SorguTanim[]): Eslesme[] {
-  const tok = kelimeler(soru);
-  const out: Eslesme[] = [];
-  for (const q of katalog) {
-    let tutan = 0, puan = 0;
-    for (const g of q.gruplar) {
-      const best = Math.max(0, ...g.map((k) => gecer(tok, k)));
-      if (best) { tutan++; puan += best; }
+    let q: 0 | 1 | 2 = 2;
+    for (let k = 0; k < ws.length && q; k++) {
+      const s = tok[i + k];
+      const p = Math.max(uyar(s.t, ws[k], hataOlur && !s.bilinen && (ws.length === 1 || ws[k].length >= 6)), ...(s.alt ?? []).map((a) => uyar(a, ws[k], false)), s.kok ? uyar(s.kok, ws[k], false) : 0) as 0 | 1 | 2;
+      q = Math.min(q, p) as 0 | 1 | 2;
     }
-    // başlığın kendisi de yazılmış olabilir ("acil servis işleri")
-    const bas = kelimeler(q.baslik).filter((w) => w.length >= 3);
-    const basTutan = bas.filter((w) => tok.some((t) => uyar(t, w) > 0)).length;
-    if (!tutan && !basTutan) continue;
-    const tam = tutan === q.gruplar.length;
-    out.push({ id: q.id, tam, puan: (tam ? 100 : 0) + tutan * 10 + puan + basTutan });
+    if (q) out.push([i, ws.length, q as 1 | 2]);
   }
-  return out.sort((a, b) => b.puan - a.puan);
+  return out;
 }
 
-/** Yazarken öneri: başlık ve örneklerde geçen sözcüklerle en yakın sorgular */
-export function oner(soru: string, katalog: SorguTanim[], adet = 5): SorguTanim[] {
-  const tok = kelimeler(soru).filter((t) => t.length >= 2);
+// ---- Genel soru sözcükleri: anlamı değiştirmez. Değiştirenler (en çok, iptal, hariç, neden, ortalama, ilk, göre...) bilerek yok. ----
+const SORU = new Set(("ne nasil nasildir nedir neler nelerdir ki kadar kadari kadardir kac kaci kacar kacinci tane adet para lira tl mi midir miyim miyiz misin misiniz miydi mu var vardi varmis olan olanlar olanlari oldu oldugu olmus olacak olur "
+  + "bana bize beni benim bizim bizdeki bende bizde ben biz sen siz goster gosterir gosterin gostersene listele listeler listelesene listesi liste listesini soyle soyler soylesene getir getirir neydi neymis liraydi kadardi hala halen falan filan aslinda diye lazim ya yaa cikiyor cikti cikmis kalmis gelmis kere kez sefer duruyor musunuz muyuz muyum gorebilir yaz yazar neresi neresidir ver verir versene bak bakar bakalim bul bulur "
+  + "lutfen hangi hangisi hangileri hangileridir kim kimler kimlerdir kimin simdi simdilik suanda suan suanki toplam toplami toplamda toplaminda genel durum durumu durumda durumlar durumlari bilgi bilgisi bilgileri hakkinda icin ile ve veya ya da de "
+  + "acaba merhaba selam slm mrb hey tesekkurler sagol abi hocam bir bi sey seyi seyler tutar tutari tutarlari tutuyor tutmus miktar miktari sayi sayisi sayilari ettik ettim etmisiz edildi ediyor yaptik yaptim yapmisiz yapilmis yapildi yapmis yapiyor "
+  + "sirketin sirketimizin firmanin firmamizin isletmenin sonka sonkada programda sistemde sistemdeki kayitli bu o su sunlar bunlar ogren ogrenmek istiyorum isterim merak rapor raporu raporla ozet ozeti ayrinti detay detayi detayli hesapla cikar cikart "
+  + "icinde icindeki arasinda arasindaki tarih tarihli tarihleri tarihinde tarihindeki arasi araligi geliyor donem donemi doneminde itibariyle itibariyla dahil peki yani iste hani").split(" "));
+const SORU_COKLU = ["su an", "su anda", "su anki", "su ana kadar", "ne kadar", "ne durumda"];
+/** "Nasıl yapılır" sorularının sözcükleri */
+const NASIL_SORU = new Set(("ne nasil nasildir nereden nerden nereye nerede nerde neresi neresinden neresinde hangi menu menude menuden menusu menusunden ekran ekrandan ekranda sayfa sayfadan sayfada bolum bolumden yer yerden yeri yerden istiyorum istiyoruz isterim lazim gerek gerekir gerekiyor gerekli "
+  + "mi miyim miyiz mu bana biri birini bir bi bu su ben biz benim icin ve ile ya da de peki acaba lutfen merhaba selam anlat anlatir misin soyle soyler goster gosterir yardim yardimci ol olur oluyor olacak olabilir yol yolu yontem adim adimlari sekilde sey seyi "
+  + "programda programa programdan sonka sonkada sonkaya sistemde sisteme sistemden uygulamada var yok zorunda gerekirse bilmiyorum diye direkt burada burda buradan yine hala acaba muyuz muyum bulamadim bulamiyorum yapamadim yapamiyorum ogrenmek ogreneyim dogru once sonra simdi").split(" "));
+const NASIL_FIIL = /^(yap(ar|il|iyor|a|ac|mak|ma|sam|sak|t|ip)|ed(er|il|iyor|ec|ey|ebil|ip)|et(mek|me|sem|tir)|olur|olmali|gor(ur|uyor|ebil|mek|un|eyim)|bak(ar|ab|mak|il|iyor)|bul(ur|un|mak|ab|uyor)|al(ir|in|abil|iyor|mak|acag))/;
+const NASIL_NIYET = /^(nasil|nereden|nerden|nereye|nerede|nerde|neresi|istiyorum|istiyoruz|lazim|gerek|menu|neden|niye|yariyor|yarar|yolu)/;
+const NASIL_FIIL_NIYET = /(mek|mak|ecegim|acagim|ecegiz|acagiz|iyorum|uyorum|ebilirim|abilirim|ebiliriz|abiliriz|eyim|ayim|elim|alim|sem|sam|ilir|ulur|elir|alir|inir|unur|erim|arim|irim|urum|meliyim|maliyim|meliyiz|maliyiz|meli|mali|ebiliyor|abiliyor|ebilir|abilir)$/;
+/** Bir işin nasıl yapılacağı mı soruluyor ("fatura nasıl kesilir", "teklif vermek istiyorum") */
+export function nasilNiyeti(tok: Sozcuk[]): boolean {
+  // "müşteri memnuniyeti nasıl": sondaki "nasıl" durumu sorar; "ne kadar KDV ödeyeceğiz": fiil eki miktar sorusunda niyet değildir
+  const son = tok.length - 1, miktar = tok.some((s) => /^(kac|kadar)$/.test(s.t));
+  return tok.some((s, i) => (NASIL_NIYET.test(s.t) && !(i === son && /^nasil(dir)?$/.test(s.t))) || (!miktar && s.t.length > 5 && NASIL_FIIL_NIYET.test(s.alt?.[0] ?? s.t)));
+}
+
+export type Inceleme = { id: string; tam: boolean; /** Açıklanamayan sözcüklerin sırası */ kalan: number[]; /** Konuya özgü ne kadar sözcük tuttu */ ozgul: number; /** Konu kelimesi sayılan dönem sözcükleri ("yıllık izin") */ konuDonem: number[]; /** Yan sözcük sayılan ama isimde de olabilecekler */ yan: number[] };
+type Tanim = { id: string; baslik: string; gruplar: string[][]; ek?: string[]; degil?: string[] };
+
+/** Soruyu bir konuyla karşılaştırır. donemMaske: dönemden gelen sözcükler. */
+export function incele(tok: Sozcuk[], q: Tanim, donemMaske: Set<number>, nasil = false): Inceleme | null {
+  if (q.degil?.some((w) => gecer(tok, w, false).length)) return null;
+  const tuttu = new Map<number, number>();
+  let grup = 0;
+  for (const g of q.gruplar) {
+    let var_ = false;
+    for (const w of g) for (const [i, n, p] of gecer(tok, w)) { var_ = true; for (let k = i; k < i + n; k++) tuttu.set(k, Math.max(tuttu.get(k) ?? 0, p === 2 ? 4 : 2)); }
+    if (var_) grup++;
+  }
+  if (q.gruplar.length && !grup) return null;
+  const ozgul = [...tuttu.values()].reduce((a, b) => a + b, 0) + grup * 0.5;
+  const ek = new Set<number>();
+  for (const w of q.ek ?? []) for (const [i, n] of gecer(tok, w)) for (let k = i; k < i + n; k++) ek.add(k);
+  const genel = new Set<number>();
+  if (!nasil) for (const w of SORU_COKLU) for (const [i, n] of gecer(tok, w, false)) for (let k = i; k < i + n; k++) genel.add(k);
+  const kalan = tok.map((_, i) => i).filter((i) => {
+    if (tuttu.has(i) || ek.has(i) || genel.has(i)) return false;
+    const t = tok[i].t, a = [t, ...(tok[i].alt ?? [])];
+    return nasil ? !(NASIL_SORU.has(t) || a.some((x) => NASIL_FIIL.test(x))) : !(SORU.has(t) || a.some((x) => SORU.has(x)) || donemMaske.has(i));
+  });
+  return { id: q.id, tam: grup === q.gruplar.length, kalan, ozgul: ozgul + ek.size * 0.25, konuDonem: [...donemMaske].filter((i) => tuttu.has(i)), yan: [...ek].filter((i) => !tuttu.has(i) && !donemMaske.has(i)) };
+}
+
+/** Konuların bütün sözcükleri: soruda bunlardan biri doğru yazılmışsa yazım hatası aranmaz */
+export function sozlukYap(l: Tanim[]): string[] {
+  return [...new Set(l.flatMap((q) => [...q.gruplar.flat(), ...(q.ek ?? [])]).flatMap((w) => w.split(/[ +]/)).map((w) => w.replace(/^=/, "")).filter((w) => w.length >= 4))];
+}
+export function isaretle(tok: Sozcuk[], sozluk: string[]): Sozcuk[] {
+  return tok.map((s) => (s.t.length >= 4 && (SORU.has(s.t) || sozluk.some((w) => uyar(s.t, w, false) === 2)) ? { ...s, bilinen: true } : s));
+}
+
+/** Öneri sıralaması: en çok sözcüğü tutan konular */
+export function yakinKonular<T extends Tanim>(tok: Sozcuk[], list: T[], donemMaske: Set<number>, nasil: (q: T) => boolean): T[] {
+  return list.map((q) => ({ q, r: incele(tok, q, donemMaske, nasil(q)) }))
+    .filter((x): x is { q: T; r: Inceleme } => !!x.r && x.q.gruplar.length > 0 && (x.r.tam ? x.r.kalan.length <= 4 : x.r.ozgul >= 4 && x.r.kalan.length <= 1))
+    .sort((a, b) => Number(b.r.tam) - Number(a.r.tam) || (b.r.ozgul - b.r.kalan.length) - (a.r.ozgul - a.r.kalan.length))
+    .map((x) => x.q);
+}
+
+/** Yazarken öneri (tarayıcıda): başlık ve örnek sorularda, yazılan her sözcükle başlayan sözcük geçen konular */
+export type OneriKonu = { id: string; baslik: string; ornek: string; ara: string };
+export function oner(soru: string, list: OneriKonu[], adet = 4): OneriKonu[] {
+  const tok = yazi(soru).split(" ").filter((t) => t.length >= 2 && !SORU.has(t));
   if (!tok.length) return [];
-  const e = eslestir(soru, katalog);
-  const ids = new Set(e.map((x) => x.id));
-  const sirali = e.map((x) => katalog.find((q) => q.id === x.id)!);
-  // eşleşmeyen sorgular için başlıkta yazılanın başı geçiyor mu ("tah" → Tahsilat)
-  const son = tok[tok.length - 1];
-  for (const q of katalog) if (!ids.has(q.id) && son.length >= 2 && kelimeler(q.baslik + " " + q.ornekler.join(" ")).some((w) => w.startsWith(son))) sirali.push(q);
-  return sirali.slice(0, adet);
+  return list.map((q) => ({ q, p: tok.filter((t) => ` ${q.ara}`.includes(` ${t}`)).length }))
+    .filter((x) => x.p === tok.length).slice(0, adet).map((x) => x.q);
 }
 
 // ---- Dönem ----
@@ -102,6 +220,14 @@ const ayBasi = (y: number, m: number) => { const t = new Date(Date.UTC(y, m - 1,
 const AYLAR = ["ocak", "subat", "mart", "nisan", "mayis", "haziran", "temmuz", "agustos", "eylul", "ekim", "kasim", "aralik"];
 const AY_AD = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
 const tarihYaz = (iso: string) => iso.split("-").reverse().join(".");
+
+/** "ocakta vadesi gelen çek" (aralıkta sorulunca) gelecek ocak, "hafta sonu açılan servis" geçen hafta sonudur */
+export function donemYon(d: Donem, bugun: string, ileri: boolean): Donem {
+  if (!d.tekrar || (ileri ? d.bit >= bugun : d.bas <= bugun)) return d;
+  if (d.tekrar === "hafta") { const f = ileri ? 7 : -7, bas = gun(d.bas, f), bit = gun(d.bit, f); return { ...d, bas, bit, etiket: d.etiket.replace(tarihYaz(d.bas), tarihYaz(bas)) }; }
+  const y = Number(d.bas.slice(0, 4)), yy = y + (ileri ? 1 : -1), bas = `${yy}${d.bas.slice(4)}`;
+  return { ...d, bas, bit: d.bas === d.bit ? bas : gun(ayBasi(yy, Number(d.bas.slice(5, 7)) + 1), -1), etiket: d.etiket.replace(String(y), String(yy)) };
+}
 
 /** Hazır dönem: bas ve bit dahil (YYYY-MM-DD) */
 export function donemYap(key: DonemKey, bugun: string): Donem {
@@ -131,44 +257,111 @@ export function aralikYap(bas: string, bit: string): Donem | null {
   return { key: "aralik", bas, bit, etiket: bas === bit ? tarihYaz(bas) : `${tarihYaz(bas)} – ${tarihYaz(bit)}` };
 }
 
-/** Sorudaki dönem; yoksa null. Bulunan dönem sözcükleri eşleştirmeyi etkilemez (katalogda yok). */
-export function donemBul(soru: string, bugun: string): Donem | null {
-  const s = ` ${yazi(soru)} `;
-  const tok = s.trim().split(" ");
-  const has = (...w: string[]) => w.some((x) => tok.includes(x));
-  // tarihler: 01.12.2026, 1/12/2026, 2026-12-01
-  const tarihler = [...s.matchAll(/(\d{1,2})[./](\d{1,2})[./](\d{4})|(\d{4})-(\d{2})-(\d{2})/g)].map((x) => x[3] ? `${x[3]}-${p2(+x[2])}-${p2(+x[1])}` : `${x[4]}-${x[5]}-${x[6]}`);
-  if (tarihler.length >= 2) { const r = aralikYap(tarihler[0], tarihler[1]); if (r) return r; }
-  if (tarihler.length === 1) { const r = aralikYap(tarihler[0], tarihler[0]); if (r) return r; }
-  const son = s.match(/ son (\d{1,3}) (gun|hafta|ay)/);
-  if (son) {
-    const k = Math.max(1, +son[1]);
-    const g = Math.min(1826, son[2] === "gun" ? k : son[2] === "hafta" ? k * 7 : k * 30); // en çok 5 yıl, aralikYap gibi
-    return { key: "aralik", bas: gun(bugun, -(g - 1)), bit: bugun, etiket: `Son ${k} ${son[2] === "gun" ? "gün" : son[2]}` };
+const SAYI: Record<string, number> = { bir: 1, iki: 2, uc: 3, dort: 4, bes: 5, alti: 6, yedi: 7, sekiz: 8, dokuz: 9, on: 10, onbes: 15, yirmi: 20, otuz: 30, altmis: 60, doksan: 90 };
+const GUNLER = ["pazartesi", "sali", "carsamba", "persembe", "cuma", "cumartesi", "pazar"];
+const GUN_AD = ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"];
+const BIRIM = /^(gun|hafta|ay|yil|sene)(?:luk|lik|un|in|nin|ku|ki|de|da|den|dan|deki|daki|si|i|u|a|e|ya|ye|inda|unde|larda|lerde)?$/;
+const birim = (t: string | undefined) => { const m = t?.match(BIRIM); return m ? (m[1] === "sene" ? "yil" : m[1]) as "gun" | "hafta" | "ay" | "yil" : null; };
+const ayNo = (t: string | undefined) => { if (!t) return -1; return AYLAR.findIndex((a) => t === a || (t.startsWith(a) && ekMi(t.slice(a.length)) && t.length - a.length <= 4)); };
+const sayi = (t: string | undefined) => (t && /^\d{1,3}$/.test(t) ? Number(t) : t ? SAYI[t] : undefined);
+
+/** Sorudaki dönem ve onu veren sözcüklerin sırası. Yalnız ilk dönem okunur; ikincisi açıklanmamış kalır ("bu ay geçen aya göre" cevaplanmaz). */
+export function donemCoz(tok: Sozcuk[], bugun: string): { donem: Donem | null; maske: Set<number> } {
+  const w = (i: number) => tok[i]?.kok ?? tok[i]?.t;
+  const T = (i: number) => tok[i]?.t;
+  const [Y, M] = bugun.split("-").map(Number);
+  const sonuc = (donem: Donem | null, i: number, n: number) => ({ donem, maske: new Set(Array.from({ length: n }, (_, k) => i + k)) });
+  // tarihler: 01.12.2026, 1/12/2026, 2026-12-01, 15.12
+  const tarih = (t: string | undefined) => {
+    const m = t?.match(/^(\d{1,2})[./-](\d{1,2})(?:[./-](\d{4}|\d{2}))?$/), k = t?.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (k) return t!;
+    return m && +m[2] >= 1 && +m[2] <= 12 && +m[1] >= 1 && +m[1] <= 31 ? `${m[3] ? (m[3].length === 2 ? `20${m[3]}` : m[3]) : Y}-${p2(+m[2])}-${p2(+m[1])}` : null;
+  };
+  // "1 ekim ile 15 kasım arası"
+  const ag = tok.map((_, i) => ({ i, g: Number(T(i - 1)), a: ayNo(w(i)) })).filter((x) => x.i > 0 && x.a >= 0 && x.g >= 1 && x.g <= 31);
+  if (ag.length >= 2) {
+    const [b, s] = ag, yil = Number(tok.map((_, i) => w(i)).find((x) => /^20\d\d$/.test(x ?? "")) ?? Y), iso = (x: typeof b) => `${yil}-${p2(x.a + 1)}-${p2(x.g)}`;
+    const r = aralikYap(iso(b), iso(s));
+    if (r) return { donem: r, maske: new Set([b.i - 1, b.i, s.i - 1, s.i, ...tok.map((x, i) => (x.t === String(yil) ? i : -1)).filter((i) => i >= 0)]) };
   }
-  if (/ (gecen|onceki) (hafta|haftanin|haftaki)/.test(s)) return donemYap("gecenhafta", bugun);
-  if (/ (gelecek|onumuzdeki|sonraki) hafta/.test(s) || has("haftaya")) return donemYap("gelecekhafta", bugun);
-  if (/ (gecen|onceki) (ay|ayin|ayki)/.test(s)) return donemYap("gecenay", bugun);
-  if (/ (gelecek|onumuzdeki|sonraki) (ay|ayin)/.test(s)) return donemYap("gelecekay", bugun);
-  if (/ (gecen|onceki) (yil|yilin|yilki|sene|senenin|seneki)/.test(s)) return donemYap("gecenyil", bugun);
-  if (/ bu (hafta|haftanin|haftaki|haftaya)/.test(s) || has("haftalik")) return donemYap("buhafta", bugun);
-  if (/ bu (ay|ayin|ayki)/.test(s) || has("aylik")) return donemYap("buay", bugun);
-  if (/ bu (yil|yilin|yilki|sene|senenin|seneki)/.test(s) || has("yillik")) return donemYap("buyil", bugun);
-  // ay adı (+ yıl): "mart", "kasım 2025"; "tarih aralığı" anlamındaki "aralik" ay sayılmaz
-  for (let i = 0; i < 12; i++) {
-    const w = AYLAR[i];
-    const at = tok.findIndex((t) => t === w || (t.startsWith(w) && t.length - w.length <= 3));
-    if (at < 0 || (w === "aralik" && /tarih aralig|iki tarih/.test(s))) continue;
-    const yil = Number(tok[at + 1]) >= 2000 && Number(tok[at + 1]) <= 2100 ? Number(tok[at + 1]) : Number(tok[at - 1]) >= 2000 && Number(tok[at - 1]) <= 2100 ? Number(tok[at - 1]) : Number(bugun.slice(0, 4));
-    const b = ayBasi(yil, i + 1);
-    return { key: "aralik", bas: b, bit: gun(ayBasi(yil, i + 2), -1), etiket: `${AY_AD[i]} ${yil}` };
+  const ts = tok.map((_, i) => ({ i, d: tarih(w(i)) })).filter((x): x is { i: number; d: string } => !!x.d);
+  if (ts.length) {
+    const iki = ts.length >= 2, r = aralikYap(ts[0].d, ts[iki ? 1 : 0].d);
+    if (r) return { donem: r, maske: new Set(ts.slice(0, 2).map((x) => x.i)) };
   }
-  const yil = tok.find((t) => /^20\d\d$/.test(t));
-  if (yil) return { key: "aralik", bas: `${yil}-01-01`, bit: `${yil}-12-31`, etiket: `${yil} yılı` };
-  if (has("dun", "dunku", "dunun", "dunki")) return donemYap("dun", bugun);
-  if (has("yarin", "yarinki", "yarinin")) return donemYap("yarin", bugun);
-  if (has("bugun", "bugunku", "bugunun", "bugunki", "simdi", "bugune")) return donemYap("bugun", bugun);
-  return null;
+  for (let i = 0; i < tok.length; i++) {
+    const t = T(i), t1 = T(i + 1), t2 = T(i + 2);
+    // son 7 gün, son üç ay, son hafta
+    if (t === "son" || t === "onumuzdeki" || t === "gelecek") {
+      const k = sayi(t1), b = birim(k ? t2 : t1);
+      if (b && (k || t === "son")) {
+        const kk = Math.max(1, k ?? 1), g = Math.min(1826, b === "gun" ? kk : b === "hafta" ? kk * 7 : b === "ay" ? kk * 30 : kk * 365);
+        if (!(t === "son" && !k && b === "gun")) {
+          const ad = `${kk} ${b === "gun" ? "gün" : b === "yil" ? "yıl" : b}`;
+          return sonuc(t === "son" ? { key: "aralik", bas: gun(bugun, -(g - 1)), bit: bugun, etiket: `Son ${ad}` } : { key: "aralik", bas: bugun, bit: gun(bugun, g), etiket: `Önümüzdeki ${ad}` }, i, k ? 3 : 2);
+        }
+      }
+    }
+    // 3 gün önce / sonra, 10 gün içinde
+    if (sayi(t) && birim(t1) === "gun" && (t2 === "once" || t2 === "onceki" || t2 === "sonra" || t2 === "icinde")) {
+      const k = sayi(t)!;
+      if (t2 === "icinde") return sonuc({ key: "aralik", bas: bugun, bit: gun(bugun, k), etiket: `${k} gün içinde` }, i, 3);
+      const g = gun(bugun, t2 === "sonra" ? k : -k); return sonuc({ key: "aralik", bas: g, bit: g, etiket: tarihYaz(g) }, i, 3);
+    }
+    // ayın / yılın başından beri
+    if ((birim(t) === "ay" || birim(t) === "yil") && (t1 === "basindan" || t1 === "basi") || t === "yilbasindan" || t === "aybasindan") {
+      const y = t.startsWith("yil"), tek = /basindan$/.test(t), n = (tek ? 1 : 2);
+      let uz = n; while (["beri", "bu", "yana", "itibaren", "bugune", "simdiye"].includes(T(i + uz) ?? "")) uz++;
+      return sonuc({ key: "aralik", bas: y ? `${Y}-01-01` : ayBasi(Y, M), bit: bugun, etiket: y ? "Yıl başından beri" : "Ay başından beri" }, i, uz);
+    }
+    const once = ["gecen", "gecenki", "onceki", "evvelki"].includes(t), sonra = ["gelecek", "onumuzdeki", "sonraki"].includes(t), bu = t === "bu";
+    if (t1 && (once || sonra || bu)) {
+      const b = birim(t1);
+      if (b === "gun" && bu) return sonuc(donemYap("bugun", bugun), i, 2);
+      if (b === "gun" && t !== "gecen" && once) { const g = gun(bugun, -2); return sonuc({ key: "aralik", bas: g, bit: g, etiket: tarihYaz(g) }, i, 2); }
+      if (b === "hafta") { const x = t2 === "sonu" || t2 === "sonunda" || t2 === "sonuna"; const d = donemYap(once ? "gecenhafta" : sonra ? "gelecekhafta" : "buhafta", bugun); return x ? sonuc({ ...d, key: "aralik", bas: gun(d.bas, 5), etiket: `${d.etiket} sonu` }, i, 3) : sonuc(d, i, 2); }
+      if (b === "ay") return sonuc(donemYap(once ? "gecenay" : sonra ? "gelecekay" : "buay", bugun), i, 2);
+      if (b === "yil" && !sonra) return sonuc(donemYap(once ? "gecenyil" : "buyil", bugun), i, 2);
+      if (b === "yil") return sonuc({ key: "aralik", bas: `${Y + 1}-01-01`, bit: `${Y + 1}-12-31`, etiket: `${Y + 1} yılı` }, i, 2);
+      if (bu && ["sabah", "aksam", "oglen"].includes(t1)) return sonuc(donemYap("bugun", bugun), i, 2);
+      const gi = GUNLER.indexOf(w(i + 1) ?? "");
+      if (gi >= 0) {
+        const bugunGi = (new Date(`${bugun}T00:00:00Z`).getUTCDay() + 6) % 7;
+        const fark = once ? -(((bugunGi - gi + 6) % 7) + 1) : sonra ? ((gi - bugunGi + 6) % 7) + 1 : gi - bugunGi;
+        const g = gun(bugun, fark); return sonuc({ key: "aralik", bas: g, bit: g, etiket: `${GUN_AD[gi]} ${tarihYaz(g)}` }, i, t2 === "gunu" || t2 === "gununde" ? 3 : 2);
+      }
+    }
+    if (t === "haftaya") return sonuc(donemYap("gelecekhafta", bugun), i, 1);
+    if (birim(t) === "hafta" && (t1 === "sonu" || t1 === "sonunda")) { const d = donemYap("buhafta", bugun); return sonuc({ ...d, key: "aralik", bas: gun(d.bas, 5), etiket: "Hafta sonu", tekrar: "hafta" }, i, 2); }
+    if (t === "gunluk") return sonuc(donemYap("bugun", bugun), i, 1);
+    if (t === "haftalik") return sonuc(donemYap("buhafta", bugun), i, 1);
+    if (t === "aylik") return sonuc(donemYap("buay", bugun), i, 1);
+    if (t === "yillik") return sonuc(donemYap("buyil", bugun), i, 1);
+    // ay adı (+ gün, + yıl): "mart", "kasım 2025", "15 aralık"; "tarih aralığı" ay değildir
+    const a = ayNo(w(i));
+    if (a >= 0 && !(a === 11 && /^aralig/.test(t))) {
+      const yil = (x: string | undefined) => (x && /^20\d\d$/.test(x) ? Number(x) : null);
+      const y1 = yil(t1 && w(i + 1)), y0 = yil(T(i - 1)), g0 = i > 0 && /^\d{1,2}$/.test(T(i - 1) ?? "") ? Number(T(i - 1)) : null;
+      const yy = y1 ?? y0 ?? Y;
+      if (g0 && g0 >= 1 && g0 <= 31) { const g = `${yy}-${p2(a + 1)}-${p2(g0)}`; const r = aralikYap(g, g); if (r) return sonuc(y1 ? r : { ...r, tekrar: "yil" }, i - 1, y1 ? 3 : 2); }
+      const ek = birim(T(i + (y1 ? 2 : 1))) === "ay" ? 1 : 0;
+      const b = ayBasi(yy, a + 1);
+      return sonuc({ key: "aralik", bas: b, bit: gun(ayBasi(yy, a + 2), -1), etiket: `${AY_AD[a]} ${yy}`, ...(y1 || y0 ? {} : { tekrar: "yil" as const }) }, y0 && !y1 ? i - 1 : i, 1 + (y1 || y0 ? 1 : 0) + ek);
+    }
+    // "3. çeyrek", "ilk çeyrek"
+    const cy = t1 && /^ceyre[kg]/.test(t1) ? (t === "ilk" ? 1 : t === "son" ? 4 : sayi(t)) : null;
+    if (cy && cy >= 1 && cy <= 4) return sonuc({ key: "aralik", bas: ayBasi(Y, cy * 3 - 2), bit: gun(ayBasi(Y, cy * 3 + 1), -1), etiket: `${Y} ${cy}. çeyrek` }, i, 2);
+    const yl = t.match(/^(20\d\d)(?:d[ae]n?|t[ae]n?|n?[iu]n|y?[iu]|d[ae]ki|t[ae]ki)?$/)?.[1];
+    if (yl) return sonuc({ key: "aralik", bas: `${yl}-01-01`, bit: `${yl}-12-31`, etiket: `${yl} yılı` }, i, birim(t1) === "yil" ? 2 : 1);
+    if (["evvelsi", "evelsi"].includes(t)) { const g = gun(bugun, -2); return sonuc({ key: "aralik", bas: g, bit: g, etiket: tarihYaz(g) }, i, birim(t1) === "gun" ? 2 : 1); }
+    if ((t === "obur" || t === "ertesi") && birim(t1) === "gun") { const g = gun(bugun, 2); return sonuc({ key: "aralik", bas: g, bit: g, etiket: tarihYaz(g) }, i, 2); }
+    if (["dun", "dunku", "dunun", "dunki", "dune"].includes(t)) return sonuc(donemYap("dun", bugun), i, 1);
+    if (["yarin", "yarinki", "yarinin", "yarina"].includes(t)) return sonuc(donemYap("yarin", bugun), i, 1);
+    if (["bugun", "bugunku", "bugunun", "bugunki", "bugune"].includes(t)) return sonuc(donemYap("bugun", bugun), i, 1);
+    const gi = GUNLER.findIndex((g) => w(i) === g || (T(i)?.startsWith(g) && ["ye", "ya", "si", "yi", "gunu", "ya"].includes(T(i)!.slice(g.length))));
+    if (gi >= 0) { const g = gun(haftaBasi(bugun), gi); return sonuc({ key: "aralik", bas: g, bit: g, etiket: `${GUN_AD[gi]} ${tarihYaz(g)}`, tekrar: "hafta" }, i, t1 === "gunu" || t1 === "gununde" ? 2 : 1); }
+  }
+  return { donem: null, maske: new Set() };
 }
 
 /** Yapay zekaya gönderilen talimat: yalnız sorgu listesi ve bugünün tarihi gider, firmanın hiçbir verisi gitmez */
