@@ -5,6 +5,7 @@ import { staffWhere } from "@/lib/wo";
 import { PageHead, Card, F } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { uploadLeads } from "@/app/actions/leads";
+import { KeepForm } from "@/components/keep-form";
 
 export default async function PotansiyelYukle() {
   await requirePerm("leads.manage");
@@ -15,7 +16,7 @@ export default async function PotansiyelYukle() {
         <Link className="btn" href="/musteriler/potansiyel">Potansiyel müşteriler</Link>
       </PageHead>
       <Card>
-        <form action={uploadLeads} className="form-grid">
+        <KeepForm action={uploadLeads} className="form-grid">
           <F label="Dosya (.xlsx ya da .csv)" wide><input type="file" name="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required /></F>
           <p className="wide small muted">Gerekli sütunlar: Firma adı (ya da Ad Soyad) ve Telefon. İsteğe bağlı: Kategori, Diğer telefonlar, E-posta, Web sitesi, Adres, Mahalle, İlçe, İl, Enlem, Boylam.</p>
           <F label="Liste adı (boşsa dosya adı)"><input name="name" /></F>
@@ -25,7 +26,7 @@ export default async function PotansiyelYukle() {
           </div>
           <p className="wide small muted">Atlananlar: geçersiz telefon, dosyada tekrar eden numara, başka listede hâlâ bekleyen numara.</p>
           <div className="wide"><Submit className="primary">Yükle ve dağıt</Submit></div>
-        </form>
+        </KeepForm>
       </Card>
     </>
   );

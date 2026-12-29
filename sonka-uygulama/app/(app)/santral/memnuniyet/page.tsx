@@ -8,6 +8,7 @@ import { PageHead, Card, Table, Empty, F } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { clickToCall, satisfactionCallResult } from "@/app/actions/pbx";
 import { PbxNav } from "../nav";
+import { KeepForm } from "@/components/keep-form";
 
 type SP = { sekme?: string; ac?: string };
 
@@ -56,14 +57,14 @@ export default async function Memnuniyet({ searchParams }: { searchParams: Promi
       {current && cc ? (
         <Card title={cc.name} right={<Link href={`/musteriler/${cc.id}`}>Müşteri kartı</Link>}>
           <p className="small">{showPhone(cc.phone)}{wo(current.workOrderId) ? <> · Servis <Link href={`/is-emirleri/${current.workOrderId}`}>{wo(current.workOrderId)!.orderNo}</Link> {wo(current.workOrderId)!.service.name} ({d(wo(current.workOrderId)!.doneAt)})</> : null} · Deneme {current.attempts}</p>
-          {cc.phone ? (active ? <form action={clickToCall}><input type="hidden" name="number" value={cc.phone} /><input type="hidden" name="customerId" value={cc.id} /><Submit>Santralden ara</Submit></form> : <a className="btn" href={`tel:0${cc.phone}`}>Telefondan ara</a>) : <p className="small muted">Müşterinin telefonu yok.</p>}
-          <form action={satisfactionCallResult} className="form-grid" style={{ marginTop: 10 }}>
+          {cc.phone ? (active ? <KeepForm action={clickToCall}><input type="hidden" name="number" value={cc.phone} /><input type="hidden" name="customerId" value={cc.id} /><Submit>Santralden ara</Submit></KeepForm> : <a className="btn" href={`tel:0${cc.phone}`}>Telefondan ara</a>) : <p className="small muted">Müşterinin telefonu yok.</p>}
+          <KeepForm action={satisfactionCallResult} className="form-grid" style={{ marginTop: 10 }}>
             <input type="hidden" name="id" value={current.id} /><input type="hidden" name="next" value="1" />
             <F label="Görüşme sonucu"><select name="result" required defaultValue=""><option value="" disabled>Seçin</option>{Object.entries(SAT_CALL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></F>
             <F label="Puan 1–5 (Memnun, isteğe bağlı)"><select name="score" defaultValue=""><option value="">—</option>{[1, 2, 3, 4, 5].map((x) => <option key={x} value={x}>{x}</option>)}</select></F>
             <F label="Not (Sorun var'da “Sorun ne?” zorunlu)" wide><textarea name="note" rows={2} /></F>
             <div className="wide"><Submit className="primary">Kaydet</Submit></div>
-          </form>
+          </KeepForm>
           <p className="small muted">Sorun var: not müşteri kartına eklenir; gerekirse <Link href={`/is-emirleri/yeni?customerId=${cc.id}`}>yeni servis açın</Link>.</p>
         </Card>
       ) : null}

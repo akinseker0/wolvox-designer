@@ -13,6 +13,7 @@ import { contractView, parseItems, fmtDate, RENTAL_STATUS, INST_STATUS, INST_BAD
 import { collectRental, deleteRentalPayment, extendRental, closeRental, deleteRental, updateRental, openRentalMaintenance } from "@/app/actions/rentals";
 import { RentalItems } from "../items";
 import { NumInput } from "@/components/num-input";
+import { KeepForm } from "@/components/keep-form";
 
 export default async function KiralamaDetay({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
   const me = await requirePerm("rentals.manage", "rentals.close");
@@ -91,18 +92,18 @@ export default async function KiralamaDetay({ params, searchParams }: { params: 
               </Table>
             ) : <p className="small muted">Bakım servis açılmadı.</p>}
             {c.status === "ACTIVE" && manage && can(me, "workorders.create") ? (
-              <form action={openRentalMaintenance} className="form-grid" style={{ marginTop: 10 }}>
+              <KeepForm action={openRentalMaintenance} className="form-grid" style={{ marginTop: 10 }}>
                 <input type="hidden" name="id" value={c.id} />
                 <label className="f">Hizmet<select name="serviceId" defaultValue={bakim?.id}>{services.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
                 <label className="f">Personel<select name="technicianId" defaultValue=""><option value="">Atanmamış</option>{techs.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
                 <label className="f">Planlanan tarih<input type="date" name="scheduledAt" defaultValue={v.maint ? isoDate(v.maint) : ""} /></label>
                 <div className="wide"><Submit>Bakım servis aç</Submit></div>
-              </form>
+              </KeepForm>
             ) : null}
           </Card>
           {manage ? (
             <Card title="Sözleşmeyi düzenle">
-              <form action={updateRental} className="form-grid">
+              <KeepForm action={updateRental} className="form-grid">
                 <input type="hidden" name="id" value={c.id} />
                 <RentalItems products={products} initial={items.map((i) => ({ productId: i.productId ?? "", name: i.productId ? "" : i.name, serialNo: i.serialNo ?? "", qty: i.qty }))} />
                 {c.status === "ACTIVE" ? <>
@@ -116,14 +117,14 @@ export default async function KiralamaDetay({ params, searchParams }: { params: 
                 <label className="f wide">Not<textarea name="notes" rows={2} defaultValue={c.notes ?? ""} /></label>
                 <p className="small muted wide">Başlangıç, süre, ödeme günü ya da aylık tutar değişirse hiç ödenmemiş taksitler yeni koşullarla yeniden yazılır; tahsilatı olan taksitler olduğu gibi kalır. Tahsilatı olan sözleşmenin başlangıcı değişmez.</p>
                 <div className="wide"><Submit>Kaydet</Submit></div>
-              </form>
+              </KeepForm>
             </Card>
           ) : null}
         </div>
         <div>
           <Card title="Tahsilat" id="tahsilat">
             {close && v.rest > 0.009 ? (
-              <form action={collectRental} className="form-grid">
+              <KeepForm action={collectRental} className="form-grid">
                 <input type="hidden" name="id" value={c.id} />
                 {pick ? <input type="hidden" name="installmentId" value={pick.id} /> : null}
                 <p className="small wide">{pick ? <>Önce <b>{fmtDate(pick.dueDate)}</b> vadeli taksite, artanı en eski ödenmemiş taksitlere yazılır.</> : "Tutar en eski ödenmemiş taksitten başlayarak dağıtılır."}</p>
@@ -133,7 +134,7 @@ export default async function KiralamaDetay({ params, searchParams }: { params: 
                 <BankPick banks={banks} canAdd={can(me, "settings.bankPos")} />
                 {banks.length ? <InstallmentSelect /> : null}
                 <div className="wide"><Submit>Tahsilat al</Submit></div>
-              </form>
+              </KeepForm>
             ) : <p className="small muted">{v.rest > 0.009 ? "Tahsilat yetkiniz yok." : "Ödenmemiş taksit yok."}</p>}
             {c.payments.length ? (
               <Table head={["Tarih", "Ödeme", "Tutar", ""]}>
@@ -142,7 +143,7 @@ export default async function KiralamaDetay({ params, searchParams }: { params: 
                     <td className="small">{fmtDate(p.paidAt)}</td>
                     <td>{PAY_METHOD[p.method]}{p.reversedAt ? " (geri alındı)" : ""}</td>
                     <td className="r">{tl(p.amount)}</td>
-                    <td>{close && !p.reversedAt ? <form action={deleteRentalPayment}><input type="hidden" name="id" value={p.id} /><Submit className="sm danger" confirm="Bu tahsilat geri alınsın mı? Taksitler yeniden ödenmemiş olur, tutar kasadan / bankadan düşülür.">Sil</Submit></form> : null}</td>
+                    <td>{close && !p.reversedAt ? <KeepForm action={deleteRentalPayment}><input type="hidden" name="id" value={p.id} /><Submit className="sm danger" confirm="Bu tahsilat geri alınsın mı? Taksitler yeniden ödenmemiş olur, tutar kasadan / bankadan düşülür.">Sil</Submit></KeepForm> : null}</td>
                   </tr>
                 ))}
               </Table>
@@ -150,37 +151,37 @@ export default async function KiralamaDetay({ params, searchParams }: { params: 
           </Card>
           {c.status === "ACTIVE" && manage ? (
             <Card title="Süreyi uzat">
-              <form action={extendRental} className="form-grid">
+              <KeepForm action={extendRental} className="form-grid">
                 <input type="hidden" name="id" value={c.id} />
                 <label className="f">Kaç ay<input type="number" name="months" min="1" max="120" defaultValue={12} required /></label>
                 <p className="small muted wide">Aynı aylık tutar ve ödeme günüyle yeni taksitler eklenir.</p>
                 <div className="wide"><Submit>Uzat</Submit></div>
-              </form>
+              </KeepForm>
             </Card>
           ) : null}
           {close ? (
             <Card title={c.status === "ACTIVE" ? "Sözleşmeyi kapat" : "Sözleşmeyi yeniden aç"}>
               {c.status === "ACTIVE" ? (
-                <form action={closeRental} className="form-grid">
+                <KeepForm action={closeRental} className="form-grid">
                   <input type="hidden" name="id" value={c.id} />
                   <label className="f wide"><span><input type="checkbox" name="dropFuture" defaultChecked /> Vadesi gelmemiş ve hiç ödenmemiş taksitleri sil</span></label>
                   <div className="wide actions">
                     <Submit name="to" value="ENDED" confirm="Sözleşme sona erdirilsin mi?">Sona erdir</Submit>
                     <Submit name="to" value="CANCELLED" className="danger" confirm="Sözleşme iptal edilsin mi?">İptal et</Submit>
                   </div>
-                </form>
+                </KeepForm>
               ) : (
-                <form action={closeRental}>
+                <KeepForm action={closeRental}>
                   <input type="hidden" name="id" value={c.id} />
                   <p className="small muted">Kapatırken silinen gelecek taksitler sözleşme süresine göre yeniden yazılır.</p>
                   <Submit name="to" value="ACTIVE">Yeniden aktif yap</Submit>
-                </form>
+                </KeepForm>
               )}
               {!activePays.length && !c.workOrders.length ? (
-                <form action={deleteRental} style={{ marginTop: 10 }}>
+                <KeepForm action={deleteRental} style={{ marginTop: 10 }}>
                   <input type="hidden" name="id" value={c.id} />
                   <Submit className="danger" confirm="Sözleşme ve tüm taksitleri silinsin mi?">Sözleşmeyi sil</Submit>
-                </form>
+                </KeepForm>
               ) : null}
             </Card>
           ) : null}

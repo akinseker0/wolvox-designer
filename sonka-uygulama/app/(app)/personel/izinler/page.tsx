@@ -7,6 +7,7 @@ import { d, n } from "@/lib/format";
 import { firstLeaveDates, fullName, hrTabs, LEAVE_TYPES, leaveStatus, trYear } from "@/lib/hr";
 import { PageHead, Card, SubTabs, Table, Empty } from "@/components/ui";
 import { NumInput } from "@/components/num-input";
+import { KeepForm } from "@/components/keep-form";
 
 /** [MÜŞTERİ 13b.6-7] İzin takibi: personel bazında hak / kullanılan / kalan ve yılın izin kayıtları */
 export default async function Izinler({ searchParams }: { searchParams: Promise<{ yil?: string }> }) {
@@ -34,11 +35,11 @@ export default async function Izinler({ searchParams }: { searchParams: Promise<
               const st = leaveStatus(e, e.leaves, year, firsts.get(e.id) ?? null);
               return <tr key={e.id}><td><Link href={`/personel/${e.id}`}>{fullName(e)}</Link></td><td data-label="Yıllık hak" className="r">{n(e.annualLeaveDays as never)}{st.carry ? <div className="small muted">+ {st.carry} devreden</div> : null}</td><td data-label="Kullanılan" className="r">{st.used}</td><td data-label="Kalan" className={`r ${st.left < 0 ? "neg" : ""}`}><b>{st.left}</b></td><td data-label="Mazeret" className="r">{sumType(e.leaves.map((l) => ({ ...l, name: "", employeeId: "" })), "MAZERET") || "—"}</td><td data-label="Raporlu" className="r">{sumType(e.leaves.map((l) => ({ ...l, name: "", employeeId: "" })), "RAPOR") || "—"}</td><td data-label="Ücretsiz" className="r">{sumType(e.leaves.map((l) => ({ ...l, name: "", employeeId: "" })), "UCRETSIZ") || "—"}</td>{edit ? <td>
                 <details><summary className="btn sm">Düzenle</summary>
-                  <form action={saveLeaveRight} className="inline" style={{ marginTop: 6, flexWrap: "nowrap" }}>
+                  <KeepForm action={saveLeaveRight} className="inline" style={{ marginTop: 6, flexWrap: "nowrap" }}>
                     <input type="hidden" name="id" value={e.id} />
                     <label className="small">Yıllık hak (gün) <NumInput kind="qty" name="annualLeaveDays" defaultValue={n(e.annualLeaveDays as never)} style={{ width: 72 }} required /></label>
                     <Submit className="sm primary">Kaydet</Submit>
-                  </form>
+                  </KeepForm>
                 </details>
               </td> : null}</tr>;
             })}

@@ -6,6 +6,7 @@ import { cashboxBalances } from "@/lib/ledger";
 import { PageHead, Card, Table, F } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { deletePartner, savePartner } from "@/app/actions/settings";
+import { KeepForm } from "@/components/keep-form";
 
 export default async function Partnerler() {
   await requirePerm("partners.manage");
@@ -30,7 +31,7 @@ export default async function Partnerler() {
               <td className="r">{p._count.customers}</td>
               <td><div className="actions">
                 <details><summary className="small">Düzenle</summary>
-                  <form action={savePartner} className="form-grid" style={{ minWidth: 420, marginTop: 6 }}>
+                  <KeepForm action={savePartner} className="form-grid" style={{ minWidth: 420, marginTop: 6 }}>
                     <input type="hidden" name="id" value={p.id} />
                     <F label="Firma adı"><input name="name" defaultValue={p.name} required /></F>
                     <F label="İl"><input name="city" defaultValue={p.city ?? ""} /></F>
@@ -39,10 +40,10 @@ export default async function Partnerler() {
                     <F label="Not" wide><textarea name="notes" defaultValue={p.notes ?? ""} /></F>
                     <label className="f wide"><span><input type="checkbox" name="autoStockTransfer" defaultChecked={p.autoStockTransfer} /> Otomatik stok transferi: partner servisinde bizim ürünümüz kullanılınca aynı ürün partner deposundan merkez depoya geçer</span></label>
                     <div className="wide"><Submit className="primary sm">Partneri kaydet</Submit></div>
-                  </form>
+                  </KeepForm>
                 </details>
                 <Link className="btn sm" href={`/finans/partner-ozet?partner=${p.id}`}>Özet</Link>
-                <form action={deletePartner}><input type="hidden" name="id" value={p.id} /><Submit className="sm danger" confirm={`${p.name} silinsin mi?`}>Sil</Submit></form>
+                <KeepForm action={deletePartner}><input type="hidden" name="id" value={p.id} /><Submit className="sm danger" confirm={`${p.name} silinsin mi?`}>Sil</Submit></KeepForm>
               </div></td>
             </tr>
           ))}

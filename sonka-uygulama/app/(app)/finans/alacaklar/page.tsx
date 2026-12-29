@@ -19,6 +19,7 @@ import { cancelPaymentLink, createPaymentLink } from "@/app/actions/pay";
 import { BankPick } from "@/components/bank-pick";
 import { enabledProviders, PAY_STATUS, PROVIDER_LABEL } from "@/lib/pay/core";
 import { NumInput } from "@/components/num-input";
+import { KeepForm } from "@/components/keep-form";
 
 type Cust = { id: string; name: string; phone: string | null; isCompany: boolean; partner: { name: string } | null } | null;
 const group = (c: Cust) => (!c ? "Müşteri seçilmedi" : FEATURES.partner && c.partner ? `Partner · ${c.partner.name}` : "Müşteri");
@@ -96,7 +97,7 @@ export default async function Alacaklar({ searchParams }: { searchParams: Promis
                 <td className={x.promise && x.promise < today ? "neg" : ""}>{x.promise ? d(x.promise) : "—"}</td>
                 <td><div className="actions">
                   {x.c!.phone && x.balance > 0.004 ? <a className="btn sm" target="_blank" rel="noreferrer" href={`https://wa.me/${waPhone(x.c!.phone)}?text=${msg(x.c!.name, x.balance, x.nos)}`}>WhatsApp</a> : null}
-                  {canLink && !(FEATURES.partner && x.c!.partner) ? <form action={createPaymentLink} className="inline"><input type="hidden" name="customerId" value={x.c!.id} />{provSel}<Submit className="sm">Ödeme linki</Submit></form> : null}
+                  {canLink && !(FEATURES.partner && x.c!.partner) ? <KeepForm action={createPaymentLink} className="inline"><input type="hidden" name="customerId" value={x.c!.id} />{provSel}<Submit className="sm">Ödeme linki</Submit></KeepForm> : null}
                 </div></td>
               </tr>
             ))}
@@ -115,7 +116,7 @@ export default async function Alacaklar({ searchParams }: { searchParams: Promis
                 <td className="r">{tl(l.paidAmount ?? l.amount)}</td>
                 <td>{PAY_STATUS[l.status]}</td>
                 <td>{l.status === "PENDING" ? d(l.expiresAt) : "—"}</td>
-                <td><div className="actions"><Link className="btn sm" href={`/finans/odeme-linki/${l.id}`}>Aç</Link>{l.status === "PENDING" && can(u, "finance.payLink") ? <form action={cancelPaymentLink}><input type="hidden" name="id" value={l.id} /><Submit className="sm danger" confirm="Ödeme linki iptal edilsin mi? Müşteri bu linkle ödeme yapamaz.">İptal</Submit></form> : null}</div></td>
+                <td><div className="actions"><Link className="btn sm" href={`/finans/odeme-linki/${l.id}`}>Aç</Link>{l.status === "PENDING" && can(u, "finance.payLink") ? <KeepForm action={cancelPaymentLink}><input type="hidden" name="id" value={l.id} /><Submit className="sm danger" confirm="Ödeme linki iptal edilsin mi? Müşteri bu linkle ödeme yapamaz.">İptal</Submit></KeepForm> : null}</div></td>
               </tr>
             ))}
           </Table>
@@ -136,10 +137,10 @@ export default async function Alacaklar({ searchParams }: { searchParams: Promis
                 <td className="r"><b>{tl(w.remaining)}</b></td>
                 <td>
                   {canCollect ? (
-                    <form action={setPaymentPromise} className="inline"><input type="hidden" name="id" value={w.id} /><input type="date" name="date" defaultValue={isoDate(w.paymentPromiseDate)} style={{ width: 140 }} /><Submit className="sm">Kaydet</Submit></form>
+                    <KeepForm action={setPaymentPromise} className="inline"><input type="hidden" name="id" value={w.id} /><input type="date" name="date" defaultValue={isoDate(w.paymentPromiseDate)} style={{ width: 140 }} /><Submit className="sm">Kaydet</Submit></KeepForm>
                   ) : w.paymentPromiseDate ? d(w.paymentPromiseDate) : "—"}
                 </td>
-                <td><div className="actions">{canCollect ? <Link className="btn sm" href={`/finans/alacaklar?tahsil=${w.id}#tahsil`}>Tahsil et</Link> : null}{canLink && !(FEATURES.partner && w.customer.partner) ? <form action={createPaymentLink} className="inline"><input type="hidden" name="workOrderId" value={w.id} />{provSel}<Submit className="sm">Link</Submit></form> : null}</div></td>
+                <td><div className="actions">{canCollect ? <Link className="btn sm" href={`/finans/alacaklar?tahsil=${w.id}#tahsil`}>Tahsil et</Link> : null}{canLink && !(FEATURES.partner && w.customer.partner) ? <KeepForm action={createPaymentLink} className="inline"><input type="hidden" name="workOrderId" value={w.id} />{provSel}<Submit className="sm">Link</Submit></KeepForm> : null}</div></td>
               </tr>
             ))}
           </Table>
@@ -151,14 +152,14 @@ export default async function Alacaklar({ searchParams }: { searchParams: Promis
         if (!w) return null;
         return (
           <Card id="tahsil" title={`Tahsil et · ${w.orderNo} · ${w.customer.name}`}>
-            <form action={collectReceivable} className="form-grid">
+            <KeepForm action={collectReceivable} className="form-grid">
               <input type="hidden" name="id" value={w.id} />
               <label className="f">Alınan tutar (kalan {tl(w.remaining)})<NumInput kind="money" name="amount" min="0.01" max={w.remaining} defaultValue={w.remaining} required /></label>
               <label className="f">Ödeme<select name="paymentMethod" defaultValue="CASH"><option value="CASH">Nakit</option><option value="CARD">Kredi kartı</option><option value="TRANSFER">Havale / EFT</option><option value="OTHER">Diğer (açıklamaya yazın)</option></select></label>
               <BankPick banks={banks} canAdd={can(u, "settings.bankPos")} />
               <label className="f wide">Açıklama<input name="note" /></label>
               <div className="wide inline"><Submit className="primary">Tahsilatı kaydet</Submit><Link className="btn" href="/finans/alacaklar">Vazgeç</Link></div>
-            </form>
+            </KeepForm>
           </Card>
         );
       })() : null}

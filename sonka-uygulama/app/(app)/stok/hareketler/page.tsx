@@ -8,6 +8,7 @@ import { movementWhere, type MoveFilter } from "@/lib/stockQuery";
 import { PageHead, Card, Table, Empty, SubTabs, stockTabs } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { deleteMovement } from "@/app/actions/stock";
+import { KeepForm } from "@/components/keep-form";
 
 const PAGE = 500;
 
@@ -53,7 +54,7 @@ export default async function Hareketler({ searchParams }: { searchParams: Promi
                   <td className="r">{qty(m.quantity)}</td><td className="r">{m.unitCost != null ? tl(m.unitCost) : ""}</td><td className="r">{m.amount != null ? tl(m.amount) : ""}</td><td>{m.warehouse.name}</td>{FEATURES.partner ? <td>{refs.ownerName(m.owner, m.ownerPartnerId)}</td> : null}
                   <td className="small">{ref ? (ref.href ? <Link href={ref.href}>{ref.label}</Link> : ref.label) : null} {m.note}</td>
                   <td>{m.user?.name ?? "—"}</td>
-                  <td>{manage && m.manual && m.kind !== "LOAN" ? <form action={deleteMovement}><input type="hidden" name="id" value={m.id} /><Submit className="sm danger" confirm="Hareket silinsin mi? Miktar geri alınır.">Sil</Submit></form> : null}</td>
+                  <td>{manage && m.manual && m.kind !== "LOAN" ? <KeepForm action={deleteMovement}><input type="hidden" name="id" value={m.id} /><Submit className="sm danger" confirm="Hareket silinsin mi? Miktar geri alınır.">Sil</Submit></KeepForm> : null}</td>
                 </tr>
               );
             })}

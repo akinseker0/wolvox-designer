@@ -8,6 +8,7 @@ import { d, isoDate, tl } from "@/lib/format";
 import { readTableFile } from "@/lib/sheetRead";
 import { earlyClose, leftAfter, parseBankPlan, ratePlan, type PlanRow } from "@/lib/loan-plan";
 import { NumInput } from "@/components/num-input";
+import { KeepForm } from "@/components/keep-form";
 
 type Row = { due: string; principal: number; interest: number; tax: number };
 const r2 = (x: number) => Math.round(x * 100) / 100;
@@ -52,7 +53,7 @@ export function LoanForm({ banks }: { banks: { id: string; name: string }[] }) {
   const custom = mode === "excel" || !!edited;
 
   return (
-    <form action={createLoan} className="form-grid loan-form" style={{ marginTop: 10 }}>
+    <KeepForm action={createLoan} className="form-grid loan-form" style={{ marginTop: 10 }}>
       <label className="f">Kredi adı *<input name="name" required placeholder="Ör. İşletme kredisi" /></label>
       <label className="f">Kredi no<input name="loanNo" /></label>
       <label className="f">Paranın gireceği hesap *<select name="bankAccountId" required defaultValue=""><option value="" disabled>Seçin</option>{banks.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
@@ -107,7 +108,7 @@ export function LoanForm({ banks }: { banks: { id: string; name: string }[] }) {
         </div>
       ) : null}
       <div className="wide"><Submit className="primary">Krediyi kaydet</Submit></div>
-    </form>
+    </KeepForm>
   );
 }
 
@@ -124,13 +125,13 @@ export function EarlyCloseForm({ id, startDate, installments, sources, defaultSo
     installments: installments.map((i) => ({ ...i, dueDate: new Date(i.dueDate) })),
   }), [date, startDate, installments]);
   return (
-    <form action={closeLoanEarly} className="form-grid" style={{ marginTop: 10 }}>
+    <KeepForm action={closeLoanEarly} className="form-grid" style={{ marginTop: 10 }}>
       <input type="hidden" name="id" value={id} />
       <label className="f">Kapatma tarihi<input name="date" type="date" value={date} onChange={(e) => { setDate(e.target.value); setAmount(null); }} /></label>
       <label className="f">Ödeme yeri<select name="source" defaultValue={defaultSource}>{sources.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}</select></label>
       <label className="f">Ödenecek tutar (₺)<NumInput kind="money" name="amount" min={c.principal} value={amount ?? String(c.total)} onValue={(v) => setAmount(v)} /></label>
       <p className="small wide">Kalan anapara <b>{tl(c.principal)}</b> + işlemiş faiz {tl(c.interest)} + vergi {tl(c.tax)} = <b>{tl(c.total)}</b>. Kalan taksitlerin faizi ödenmez. Banka farklı bir tutar söylerse tutarı değiştirin; fark faiz olarak yazılır.</p>
       <div className="wide"><Submit className="primary" confirm={`Kredi ${d(`${date}T12:00:00+03:00`)} tarihinde ${tl(val(amount ?? String(c.total)))} ödenerek kapatılsın mı? Kalan taksitler kapanır.`}>Krediyi kapat</Submit></div>
-    </form>
+    </KeepForm>
   );
 }

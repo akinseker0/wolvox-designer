@@ -13,6 +13,7 @@ import { FEATURES } from "@/lib/features";
 import { loadGroupOptions, groupPathOf, specialCodeValues, MAX_CODE } from "@/lib/customerGroups";
 import { bulkSetCustomerGroup } from "@/app/actions/customerGroups";
 import { F } from "@/components/ui";
+import { KeepForm } from "@/components/keep-form";
 
 const PAGE = 200;
 
@@ -74,13 +75,13 @@ export default async function MusteriListe({ searchParams }: { searchParams: Pro
       {hasFilter && count > 0 && can(u, "customers.groups") && can(u, "customers.edit") ? (
         <details className="card" style={{ marginBottom: 12 }}>
           <summary>Süzülen {count} müşteriye grup / özel kod ver</summary>
-          <form action={bulkSetCustomerGroup} className="form-grid" style={{ marginTop: 8 }}>
+          <KeepForm action={bulkSetCustomerGroup} className="form-grid" style={{ marginTop: 8 }}>
             {Object.entries(f).filter(([, v]) => v).map(([k, v]) => <input key={k} type="hidden" name={k} value={v as string} />)}
             <input type="hidden" name="count" value={count} />
             <F label="Grup"><select name="targetGroup" defaultValue=""><option value="">Değiştirme</option><option value="-">Grubu kaldır</option>{groupOpts.map((g) => <option key={g.id} value={g.id}>{g.path}</option>)}</select></F>
             {([1, 2, 3] as const).map((i) => <F key={i} label={`Özel kod ${i}`}><input name={`setCode${i}`} maxLength={MAX_CODE} placeholder="Boşsa değişmez, - silinir" list={`dl-ok${i}`} autoComplete="off" /></F>)}
             <div className="wide"><Submit confirm={`Süzgece uyan ${count} müşterinin kartı değişecek. Devam edilsin mi?`}>{count} müşteriye uygula</Submit></div>
-          </form>
+          </KeepForm>
         </details>
       ) : null}
       <Table sort head={["", "ID", "Görünen ad", "Telefon", "İlçe / il", ...(FEATURES.partner ? ["Müşteri grubu"] : []), ...(showGroup ? ["Grup / özel kod"] : []), "İşlemler"]} foot={<>{count} kayıt{pages > 1 ? <> · Sayfa {page}/{pages} {page > 1 ? <Link href={`?${qs}${qs ? "&" : ""}sayfa=${page - 1}`}>‹ Önceki</Link> : null} {page < pages ? <Link href={`?${qs}${qs ? "&" : ""}sayfa=${page + 1}`}>Sonraki ›</Link> : null}</> : null}</>}>
@@ -116,7 +117,7 @@ export default async function MusteriListe({ searchParams }: { searchParams: Pro
                 <Link className="btn sm" href={`/musteriler/${c.id}`}>Detay</Link>
                 {can(u, "customers.edit") ? <Link className="btn sm" href={`/musteriler/${c.id}/duzenle`}>Düzenle</Link> : null}
                 {can(u, "customers.delete") ? (
-                  <form action={deleteCustomer}><input type="hidden" name="id" value={c.id} /><Submit className="sm danger" confirm={`${c.name} kalıcı olarak silinsin mi? Cihaz, adres, bakım hatırlatması ve görevleri de silinir.`}>Sil</Submit></form>
+                  <KeepForm action={deleteCustomer}><input type="hidden" name="id" value={c.id} /><Submit className="sm danger" confirm={`${c.name} kalıcı olarak silinsin mi? Cihaz, adres, bakım hatırlatması ve görevleri de silinir.`}>Sil</Submit></KeepForm>
                 ) : null}
               </div></td>
             </tr>

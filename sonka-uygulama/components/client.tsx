@@ -4,6 +4,8 @@ import { useFormStatus } from "react-dom";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useRenderSearchParams } from "@/lib/ssr-url";
 import { lastPressY } from "@/components/keep-place";
+import { useKeepForm } from "./keep-form";
+import { parseNum, type NumKind } from "@/lib/numparse";
 
 /** ?hata= / ?ok= parametrelerini gösterir (sunucu işlemleri buraya yönlendirir). */
 // [MÜŞTERİ 2026-12-25] Mesaj kullanıcının bulunduğu yerde görünür (ekranın üstünde sabit; basılan düğme üstteyse altta).
@@ -33,7 +35,9 @@ export function Flash() {
 
 /** Gönder düğmesi: bekleme durumu + isteğe bağlı onay sorusu. */
 export function Submit({ children, confirm, className, name, value, formAction }: { children: ReactNode; confirm?: string; className?: string; name?: string; value?: string; formAction?: (fd: FormData) => void | Promise<void> }) {
-  const { pending } = useFormStatus();
+  const fs = useFormStatus();
+  const keep = useKeepForm(); // KeepForm içinde bekleme durumu oradan gelir
+  const pending = fs.pending || !!keep?.pending;
   return (
     <button
       type="submit"
@@ -42,7 +46,10 @@ export function Submit({ children, confirm, className, name, value, formAction }
       formAction={formAction}
       className={className}
       disabled={pending}
-      onClick={(e) => { if (confirm && !window.confirm(confirm)) e.preventDefault(); }}
+      onClick={(e) => {
+        if (confirm && !window.confirm(confirm)) { e.preventDefault(); return; }
+        if (keep && formAction) keep.next.current = { fn: formAction, name, value };
+      }}
     >
       {pending ? "…" : children}
     </button>
@@ -404,6 +411,17 @@ export function AddRowButton({ children, resetSelect }: { children: ReactNode; r
       const row = last.cloneNode(true) as HTMLElement;
       row.querySelectorAll("input").forEach((i) => { i.value = ""; });
       row.querySelectorAll("select").forEach((s) => { s.value = resetSelect ?? s.options[0]?.value ?? ""; });
+      // [2026-12-29] kopyalanan tutar kutusu (NumInput) React'e bağlı değil: yazılanı gizli kutuya aynı kuralla yaz
+      row.querySelectorAll<HTMLInputElement>("input[data-kind]").forEach((v) => {
+        const h = v.nextElementSibling as HTMLInputElement | null;
+        if (!h || h.type !== "hidden") return;
+        v.removeAttribute("aria-invalid");
+        v.addEventListener("input", () => {
+          const r = parseNum(v.value, v.dataset.kind as NumKind);
+          h.value = r.ok && r.value != null ? String(r.value) : "";
+          v.setCustomValidity(r.ok ? "" : r.error);
+        });
+      });
       tb.appendChild(row);
       row.querySelector<HTMLElement>("select, input")?.focus();
     }}>{children}</button>

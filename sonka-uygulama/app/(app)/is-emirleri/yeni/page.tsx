@@ -12,6 +12,7 @@ import { FEATURES } from "@/lib/features";
 import { AcilToggle, ServiceFields } from "../fields";
 import { LiveCustomerSearch } from "@/components/customer-live";
 import { CariBul } from "@/components/finder";
+import { KeepForm } from "@/components/keep-form";
 
 type SP = { q?: string; proje?: string; customerId?: string; serviceId?: string; saleId?: string; rentalId?: string; reminderId?: string; sozlesme?: string; tur?: string; cihaz?: string };
 
@@ -75,7 +76,7 @@ export default async function YeniIsEmri({ searchParams }: { searchParams: Promi
         )}
       </Card>
       {c ? (
-        <form action={createWorkOrder} className="card" data-offline="workOrder" data-offline-summary={c.name}>
+        <KeepForm action={createWorkOrder} className="card" data-offline="workOrder" data-offline-summary={c.name}>
           <input type="hidden" name="customerId" value={c.id} />
           <AcilToggle />
           {sp.saleId ? <input type="hidden" name="saleId" value={sp.saleId} /> : null}
@@ -154,7 +155,7 @@ export default async function YeniIsEmri({ searchParams }: { searchParams: Promi
             </details>
           ) : null}
           <div style={{ marginTop: 14 }}><Submit className="primary">Servis oluştur</Submit></div>
-        </form>
+        </KeepForm>
       ) : null}
     </>
   );

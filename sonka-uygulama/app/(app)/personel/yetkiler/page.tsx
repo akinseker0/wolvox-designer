@@ -7,6 +7,7 @@ import { hrTabs } from "@/lib/hr";
 import { Submit } from "@/components/client";
 import { copyRole, deleteRole, saveAllRolePerms, saveRole } from "@/app/actions/settings";
 import { FEATURES } from "@/lib/features";
+import { KeepForm } from "@/components/keep-form";
 
 export default async function Roller() {
   const u = await requireSuper();
@@ -33,8 +34,8 @@ export default async function Roller() {
               <td className="r">{r.code === "SUPERADMIN" ? "Tümü" : r.permissions.length}</td>
               <td><div className="actions">
                 <Link className="btn sm" href={`/personel/yetkiler/${r.id}`}>Yetkiler</Link>
-                {r.code !== "SUPERADMIN" && r.code !== "PARTNER" ? <form action={copyRole}><input type="hidden" name="id" value={r.id} /><Submit className="sm">Bu rolü kopyala</Submit></form> : null}
-                {!r.isSystem && !r.isDefault ? <form action={deleteRole}><input type="hidden" name="id" value={r.id} /><Submit className="sm danger" confirm={`${r.name} rolü silinsin mi?`}>Sil</Submit></form> : null}
+                {r.code !== "SUPERADMIN" && r.code !== "PARTNER" ? <KeepForm action={copyRole}><input type="hidden" name="id" value={r.id} /><Submit className="sm">Bu rolü kopyala</Submit></KeepForm> : null}
+                {!r.isSystem && !r.isDefault ? <KeepForm action={deleteRole}><input type="hidden" name="id" value={r.id} /><Submit className="sm danger" confirm={`${r.name} rolü silinsin mi?`}>Sil</Submit></KeepForm> : null}
               </div></td>
             </tr>
           ))}
@@ -53,7 +54,7 @@ export default async function Roller() {
         </Table>
       </Card>
       <Card title="Yeni rol">
-        <form action={saveRole} className="form-grid">
+        <KeepForm action={saveRole} className="form-grid">
           <F label="Rol adı *"><input name="name" required /></F>
           <F label="Kod (boş bırakılırsa addan üretilir)"><input name="code" placeholder="ör. MUHASEBE" pattern="[A-Za-z][A-Za-z0-9_]{1,29}" style={{ textTransform: "uppercase" }} /></F>
           <F label="Yetkileri şu rolden kopyala">
@@ -61,10 +62,10 @@ export default async function Roller() {
           </F>
           <F label="Açıklama" wide><input name="description" /></F>
           <div className="wide"><Submit className="primary">Rolü kaydet</Submit></div>
-        </form>
+        </KeepForm>
       </Card>
       <Card title="Yetki tablosu">
-        <form action={saveAllRolePerms}>
+        <KeepForm action={saveAllRolePerms}>
           {editable.map((r) => <input key={r.id} type="hidden" name="role" value={r.id} />)}
           <p className="small muted" style={{ marginTop: 0 }}>Kutuları işaretleyip en alttaki "Yetkileri kaydet" ile tüm rolleri birlikte kaydedin. Süperadmin her şeye erişir{FEATURES.partner ? "; Partner rolünün yetkileri değiştirilemez" : ""}.</p>
           <div className="tbl-wrap">
@@ -88,7 +89,7 @@ export default async function Roller() {
             </table>
           </div>
           {editable.length ? <div style={{ marginTop: 10 }}><Submit className="primary">Yetkileri kaydet</Submit></div> : null}
-        </form>
+        </KeepForm>
       </Card>
     </>
   );

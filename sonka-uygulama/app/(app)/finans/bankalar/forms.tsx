@@ -10,6 +10,7 @@ import { BANK_KIND } from "@/lib/bank-labels";
 import { isoDate, n } from "@/lib/format";
 import { Table } from "@/components/ui";
 import { NumInput } from "@/components/num-input";
+import { KeepForm } from "@/components/keep-form";
 
 export async function BankForm({ b, pos }: { b?: BankAccount | null; pos?: PosDevice | null }) {
   const [parents, users] = await Promise.all([
@@ -20,7 +21,7 @@ export async function BankForm({ b, pos }: { b?: BankAccount | null; pos?: PosDe
   const other = !!(b && (b.branch || b.accountNo || b.accountHolder || b.parentId || b.openedAt || b.closedAt || !b.showOnDocs || b.notes || pos?.commissionRate != null || pos?.valorDays));
   return (
     <>
-      <form action={saveBank} className="bank-form">
+      <KeepForm action={saveBank} className="bank-form">
         {b ? <input type="hidden" name="id" value={b.id} /> : null}
         <Card>
           <div className="form-grid">
@@ -57,8 +58,8 @@ export async function BankForm({ b, pos }: { b?: BankAccount | null; pos?: PosDe
           </details>
           <div className="actions" style={{ marginTop: 10 }}><Link className="btn" href="/finans/bankalar">Vazgeç</Link><Submit className="primary">Bankayı kaydet</Submit></div>
         </Card>
-      </form>
-      {b ? <form action={deleteBank}><input type="hidden" name="id" value={b.id} /><Submit className="danger" confirm={`${b.name} silinsin mi?`}>Banka hesabını sil</Submit></form> : null}
+      </KeepForm>
+      {b ? <KeepForm action={deleteBank}><input type="hidden" name="id" value={b.id} /><Submit className="danger" confirm={`${b.name} silinsin mi?`}>Banka hesabını sil</Submit></KeepForm> : null}
     </>
   );
 }
@@ -74,18 +75,18 @@ export function PosRates({ bankId, rates }: { bankId: string; rates: PosRate[] }
           {[...rates].sort((a, b) => a.installments - b.installments).map((r) => (
             <tr key={r.id}>
               <td>{r.installments === 1 ? "Peşin" : `${r.installments} taksit`}</td><td>%{n(r.commissionRate).toLocaleString("tr-TR")}</td><td>{r.valorDays} gün</td>
-              <td><div className="actions"><form action={deletePosRate}><input type="hidden" name="id" value={r.id} /><Submit className="sm danger">Sil</Submit></form></div></td>
+              <td><div className="actions"><KeepForm action={deletePosRate}><input type="hidden" name="id" value={r.id} /><Submit className="sm danger">Sil</Submit></KeepForm></div></td>
             </tr>
           ))}
         </Table>
       ) : null}
-      <form action={savePosRate} className="form-grid" style={{ marginTop: 10 }}>
+      <KeepForm action={savePosRate} className="form-grid" style={{ marginTop: 10 }}>
         <input type="hidden" name="bankId" value={bankId} />
         <F label="Taksit sayısı"><input name="installments" type="number" min="2" max="36" required /></F>
         <F label="Komisyon (%)"><NumInput kind="pct" name="commissionRate" min="0" max="99" required /></F>
         <F label="Valör (gün)"><input name="valorDays" type="number" min="0" defaultValue={0} /></F>
         <div className="wide"><Submit className="primary">Oranı kaydet</Submit></div>
-      </form>
+      </KeepForm>
     </details>
   );
 }

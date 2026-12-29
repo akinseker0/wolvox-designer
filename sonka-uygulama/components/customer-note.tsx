@@ -1,6 +1,7 @@
 import { dt } from "@/lib/format";
 import { Submit } from "@/components/client";
 import { deleteCustomerNote, updateCustomerNote } from "@/app/actions/customers";
+import { KeepForm } from "@/components/keep-form";
 
 /** Müşteri notu satırı: herkes okur; yalnız sistem yöneticisi düzeltir ve siler (01-musteriler.md satır 41). */
 export function CustomerNoteRow({ nt, canManage, small }: { nt: { id: string; text: string; createdAt: Date; author: { name: string } }; canManage: boolean; small?: boolean }) {
@@ -11,13 +12,13 @@ export function CustomerNoteRow({ nt, canManage, small }: { nt: { id: string; te
         <>
           <details className="note-edit">
             <summary className="btn sm">Düzelt</summary>
-            <form action={updateCustomerNote} className="inline">
+            <KeepForm action={updateCustomerNote} className="inline">
               <input type="hidden" name="id" value={nt.id} />
               <input name="text" defaultValue={nt.text} required style={{ minWidth: 260 }} />
               <Submit className="sm primary">Kaydet</Submit>
-            </form>
+            </KeepForm>
           </details>
-          <form action={deleteCustomerNote}><input type="hidden" name="id" value={nt.id} /><Submit className="sm danger" confirm="Not silinsin mi?">Sil</Submit></form>
+          <KeepForm action={deleteCustomerNote}><input type="hidden" name="id" value={nt.id} /><Submit className="sm danger" confirm="Not silinsin mi?">Sil</Submit></KeepForm>
         </>
       ) : null}
     </div>

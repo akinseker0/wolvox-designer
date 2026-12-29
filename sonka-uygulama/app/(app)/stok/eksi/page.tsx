@@ -8,6 +8,7 @@ import { Submit } from "@/components/client";
 import { cancelLoan, closeLoan, resolveNegative } from "@/app/actions/stock";
 import { FEATURES } from "@/lib/features";
 import { NumInput } from "@/components/num-input";
+import { KeepForm } from "@/components/keep-form";
 
 export default async function Eksi() {
   await requirePerm("stock.manage");
@@ -32,14 +33,14 @@ export default async function Eksi() {
             <div key={l.id} className="card">
               <div className="row-between"><b>{l.product.name}</b><b style={{ color: "var(--bad)" }}>{qty(l.quantity)} {l.product.unit?.name ?? ""}</b></div>
               <div className="small muted">{l.warehouse.name}{FEATURES.partner ? <> · {refs.ownerName(l.owner, l.ownerPartnerId)}ndan</> : null} {qty(miss)} adet kayıtsız kullanılmış</div>
-              <form action={resolveNegative} className="inline" style={{ marginTop: 6 }}>
+              <KeepForm action={resolveNegative} className="inline" style={{ marginTop: 6 }}>
                 <input type="hidden" name="id" value={l.id} /><input type="hidden" name="how" value="IN" />
                 <label className="f">Miktar<NumInput kind="qty" name="quantity" defaultValue={String(miss)} style={{ width: 80 }} /></label>
                 <input name="note" placeholder="Not (isteğe bağlı)" />
                 <Submit className="primary sm">Stok girişi yap</Submit>
-              </form>
+              </KeepForm>
               <details><summary className="small">Başka bir durum mu?</summary>
-                <form action={resolveNegative} className="inline">
+                <KeepForm action={resolveNegative} className="inline">
                   <input type="hidden" name="id" value={l.id} />
                   <label className="f">Bu ürün nereden geldi?
                     <select name="how" required defaultValue="">
@@ -52,7 +53,7 @@ export default async function Eksi() {
                   <label className="f">{FEATURES.partner ? "Depo (başka depo / ödünç için)" : "Depo (başka depo için)"}<select name="fromWarehouseId" defaultValue=""><option value="">—</option><WarehouseOptions refs={refs} /></select></label>
                   <label className="f">Açıklama<input name="note" placeholder="ör. sayımda fark çıktı" /></label>
                   <Submit className="sm">Kaydet ve kapat</Submit>
-                </form>
+                </KeepForm>
               </details>
             </div>
           );
@@ -64,8 +65,8 @@ export default async function Eksi() {
           <div key={l.id} className="row-between small" style={{ marginBottom: 6 }}>
             <span><b>{prod.find((p) => p.id === l.productId)?.name ?? "Ürün"}</b> · {qty(l.quantity)} · {refs.partners.find((p) => p.id === l.partnerId)?.name ?? "Partner"}{l.warehouseId ? ` · ${refs.warehouses.find((w) => w.id === l.warehouseId)?.name ?? "Depo"} deposundan` : ""} · açılış {d(l.createdAt)}{l.workOrderId && wos.get(l.workOrderId) ? <> · <Link href={`/is-emirleri/${l.workOrderId}`}>Servis #{wos.get(l.workOrderId)}</Link></> : null}</span>
             <span className="inline">
-              <form action={closeLoan} className="inline"><input type="hidden" name="id" value={l.id} /><select name="warehouseId" required defaultValue={l.warehouseId ?? ""}><option value="" disabled>Depo</option><WarehouseOptions refs={refs} /></select><Submit className="sm">Ödüncü kapat</Submit></form>
-              {!l.workOrderItemId ? <form action={cancelLoan} className="inline"><input type="hidden" name="id" value={l.id} /><input type="hidden" name="ack" value="on" /><Submit className="sm danger" confirm="Ödünç geri alınsın mı? İki stok hareketi birlikte silinir.">Geri al</Submit></form> : null}
+              <KeepForm action={closeLoan} className="inline"><input type="hidden" name="id" value={l.id} /><select name="warehouseId" required defaultValue={l.warehouseId ?? ""}><option value="" disabled>Depo</option><WarehouseOptions refs={refs} /></select><Submit className="sm">Ödüncü kapat</Submit></KeepForm>
+              {!l.workOrderItemId ? <KeepForm action={cancelLoan} className="inline"><input type="hidden" name="id" value={l.id} /><input type="hidden" name="ack" value="on" /><Submit className="sm danger" confirm="Ödünç geri alınsın mı? İki stok hareketi birlikte silinir.">Geri al</Submit></KeepForm> : null}
             </span>
           </div>
         ))}

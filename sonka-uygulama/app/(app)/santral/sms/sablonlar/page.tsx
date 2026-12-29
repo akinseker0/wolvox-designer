@@ -6,6 +6,7 @@ import { Submit } from "@/components/client";
 import { SmsText } from "@/components/sms-text";
 import { deleteSmsTemplate, saveSmsTemplate } from "@/app/actions/pbx";
 import { SmsNav } from "../../nav";
+import { KeepForm } from "@/components/keep-form";
 
 const VARS = [...BASIC_VARS, "{bakimtarihi}"];
 
@@ -18,21 +19,21 @@ export default async function Sablonlar() {
       <SmsNav active="/santral/sms/sablonlar" />
       {rows.length === 0 ? <Empty>Henüz hazır metin yok. Sık gönderdiğiniz SMS metinlerini aşağıdan ekleyin.</Empty> : rows.map((t) => (
         <Card key={t.id}>
-          <form action={saveSmsTemplate} className="form-grid">
+          <KeepForm action={saveSmsTemplate} className="form-grid">
             <input type="hidden" name="id" value={t.id} />
             <F label="Başlık"><input name="title" defaultValue={t.title} required /></F>
             <F label="Metin" wide><SmsText name="body" defaultValue={t.body} vars={VARS} rows={3} required /></F>
             <div className="wide"><Submit className="primary">Kaydet</Submit></div>
-          </form>
-          <form action={deleteSmsTemplate} style={{ marginTop: 6 }}><input type="hidden" name="id" value={t.id} /><Submit className="sm danger" confirm="Bu metin silinsin mi?">Bu metni sil</Submit></form>
+          </KeepForm>
+          <KeepForm action={deleteSmsTemplate} style={{ marginTop: 6 }}><input type="hidden" name="id" value={t.id} /><Submit className="sm danger" confirm="Bu metin silinsin mi?">Bu metni sil</Submit></KeepForm>
         </Card>
       ))}
       <Card title="Yeni hazır metin">
-        <form action={saveSmsTemplate} className="form-grid">
+        <KeepForm action={saveSmsTemplate} className="form-grid">
           <F label="Başlık"><input name="title" placeholder="Ör. Yılbaşı kutlaması" required /></F>
           <F label="Metin" wide><SmsText name="body" vars={VARS} rows={3} required /></F>
           <div className="wide"><Submit className="primary">Ekle</Submit></div>
-        </form>
+        </KeepForm>
       </Card>
     </>
   );

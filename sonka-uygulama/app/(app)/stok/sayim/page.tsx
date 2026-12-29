@@ -6,6 +6,7 @@ import { stockRefs, WarehouseOptions } from "@/lib/stockView";
 import { PageHead, Card, Table, Empty, SubTabs, stockTabs } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { createCount } from "@/app/actions/stock";
+import { KeepForm } from "@/components/keep-form";
 
 /** Sayım fişleri (Wolvox STOK_SAYIM): depo seçilir, ürünler listelenir, sayılan yazılır, uygulanınca fark harekete geçer. */
 export default async function Sayim() {
@@ -20,14 +21,14 @@ export default async function Sayim() {
       <PageHead title="Stok sayımı" sub="Sayım fişi açın, sayılan miktarları yazın (Excel'den de doldurabilirsiniz), sonra uygulayın. Fark sayım düzeltmesi hareketi olur, fark raporu fişte kalır." />
       <SubTabs items={stockTabs(can(u, "stock.manage"))} active="/stok/sayim" />
       <Card title="Yeni sayım fişi">
-        <form action={createCount} className="inline">
+        <KeepForm action={createCount} className="inline">
           <label className="f">Depo<select name="warehouseId" required><WarehouseOptions refs={refs} /></select></label>
           <label className="f">Sayım tarihi<input type="date" name="date" defaultValue={isoDate(new Date())} /></label>
           <label className="f">Grup (isteğe bağlı)<select name="categoryId" defaultValue=""><option value="">Depodaki tüm ürünler</option>{cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
           <label className="f">Sayan<input name="countedBy" maxLength={80} /></label>
           <label className="f">Not<input name="note" maxLength={200} /></label>
           <Submit className="primary">Sayım fişi aç</Submit>
-        </form>
+        </KeepForm>
       </Card>
       <Card>
         {rows.length === 0 ? <Empty>Henüz sayım fişi yok. Depodaki gerçek miktarı saymak için yukarıdaki formdan bir sayım fişi açın.</Empty> : (

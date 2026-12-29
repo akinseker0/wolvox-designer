@@ -10,6 +10,7 @@ import { UrunBulSelect } from "@/components/finder";
 import { saveRecipe, saveRecipeLine, deleteRecipeLine, deleteRecipe } from "@/app/actions/production";
 import { UretimNav } from "../../nav";
 import { NumInput } from "@/components/num-input";
+import { KeepForm } from "@/components/keep-form";
 
 /** [WOLVOX] Reçete kartı (TK_BasitUretimF reçete modu): başlık + malzeme / hizmet satırları (BASIT_URETIMHR). */
 export default async function Recete({ params }: { params: Promise<{ id: string }> }) {
@@ -64,16 +65,16 @@ export default async function Recete({ params }: { params: Promise<{ id: string 
                 <td>
                   <details>
                     <summary className="small">Düzelt</summary>
-                    <form action={saveRecipeLine} className="form-grid" style={{ minWidth: 280 }}>
+                    <KeepForm action={saveRecipeLine} className="form-grid" style={{ minWidth: 280 }}>
                       <input type="hidden" name="recipeId" value={r.id} /><input type="hidden" name="lineId" value={l.id} />
                       <label className="f">Miktar<NumInput kind="qty" name="quantity" defaultValue={n(l.quantity).toString().replace(".", ",")} required /></label>
                       <label className="f">Fire<NumInput kind="qty" name="scrapQty" defaultValue={n(l.scrapQty) ? n(l.scrapQty).toString().replace(".", ",") : ""} /></label>
                       {l.product ? <WhSelect value={l.warehouseId} /> : <label className="f">Birim bedel (₺)<NumInput kind="price" name="unitPrice" defaultValue={l.unitPrice == null ? "" : n(l.unitPrice).toString().replace(".", ",")} /></label>}
                       <label className="f"><span><input type="checkbox" name="fixedQty" defaultChecked={l.fixedQty} /> Sabit miktar</span></label>
                       <div className="f wide"><Submit>Kaydet</Submit></div>
-                    </form>
+                    </KeepForm>
                   </details>
-                  <form action={deleteRecipeLine}><input type="hidden" name="recipeId" value={r.id} /><input type="hidden" name="lineId" value={l.id} /><Submit className="sm danger" confirm="Satır silinsin mi?">Sil</Submit></form>
+                  <KeepForm action={deleteRecipeLine}><input type="hidden" name="recipeId" value={r.id} /><input type="hidden" name="lineId" value={l.id} /><Submit className="sm danger" confirm="Satır silinsin mi?">Sil</Submit></KeepForm>
                 </td>
               </tr>
             ))}
@@ -83,7 +84,7 @@ export default async function Recete({ params }: { params: Promise<{ id: string 
       </Card>
       <div className="grid g2">
         <Card title="Malzeme ekle">
-          <form action={saveRecipeLine} className="form-grid">
+          <KeepForm action={saveRecipeLine} className="form-grid">
             <input type="hidden" name="recipeId" value={r.id} /><input type="hidden" name="kind" value="product" />
             <label className="f wide">Malzeme
               <span className="finder-row">
@@ -95,11 +96,11 @@ export default async function Recete({ params }: { params: Promise<{ id: string 
             <WhSelect />
             <label className="f"><span><input type="checkbox" name="fixedQty" /> Sabit miktar (üretim miktarından bağımsız)</span></label>
             <div className="f wide"><Submit>Malzemeyi ekle</Submit></div>
-          </form>
+          </KeepForm>
         </Card>
         <Card title="Hizmet (işçilik) ekle">
           {!services.length ? <Empty>Hizmet kaydı yok (Ürünler ve Hizmetler &gt; Hizmetler).</Empty> : (
-            <form action={saveRecipeLine} className="form-grid">
+            <KeepForm action={saveRecipeLine} className="form-grid">
               <input type="hidden" name="recipeId" value={r.id} /><input type="hidden" name="kind" value="service" />
               <label className="f wide">Hizmet<select name="serviceId" required defaultValue=""><option value="" disabled>Seçin</option>{services.map((s) => <option key={s.id} value={s.id}>{s.name}{s.defaultPrice != null ? ` · ${tl(s.defaultPrice)}` : ""}</option>)}</select></label>
               <label className="f">Miktar<NumInput kind="qty" name="quantity" required defaultValue="1" /></label>
@@ -107,13 +108,13 @@ export default async function Recete({ params }: { params: Promise<{ id: string 
               <label className="f"><span><input type="checkbox" name="fixedQty" /> Sabit miktar</span></label>
               <div className="f wide"><Submit>Hizmeti ekle</Submit></div>
               <p className="small muted f wide">Hizmet stoğa dokunmaz, yalnız mamulün maliyetine eklenir.</p>
-            </form>
+            </KeepForm>
           )}
         </Card>
       </div>
       <div className="grid g2">
         <Card title="Reçete bilgileri">
-          <form action={saveRecipe} className="form-grid">
+          <KeepForm action={saveRecipe} className="form-grid">
             <input type="hidden" name="id" value={r.id} />
             <label className="f">Üretim kodu<input name="code" required maxLength={30} defaultValue={r.code} /></label>
             <label className="f">Üretim adı<input name="name" maxLength={100} defaultValue={r.name} /></label>
@@ -123,9 +124,9 @@ export default async function Recete({ params }: { params: Promise<{ id: string 
             <label className="f"><span><input type="checkbox" name="active" defaultChecked={r.active} /> Kullanımda</span></label>
             <label className="f wide">Açıklama<input name="note" maxLength={200} defaultValue={r.note ?? ""} /></label>
             <div className="f wide"><Submit>Kaydet</Submit></div>
-          </form>
+          </KeepForm>
           {!r._count.productions ? (
-            <form action={deleteRecipe} style={{ marginTop: 8 }}><input type="hidden" name="id" value={r.id} /><Submit className="sm danger" confirm="Reçete silinsin mi?">Reçeteyi sil</Submit></form>
+            <KeepForm action={deleteRecipe} style={{ marginTop: 8 }}><input type="hidden" name="id" value={r.id} /><Submit className="sm danger" confirm="Reçete silinsin mi?">Reçeteyi sil</Submit></KeepForm>
           ) : null}
         </Card>
         <Card title={`Bu reçeteyle üretimler (${r._count.productions})`}>

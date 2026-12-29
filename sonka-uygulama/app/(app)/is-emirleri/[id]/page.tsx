@@ -36,6 +36,7 @@ import { activeServiceXslt } from "@/lib/serviceDocData";
 import { BankPick } from "@/components/bank-pick";
 import { jsonHas } from "@/lib/jsonList";
 import { NumInput } from "@/components/num-input";
+import { KeepForm } from "@/components/keep-form";
 
 type Addr = { city?: string | null; district?: string | null; lat?: number | null; lng?: number | null } & Record<string, unknown>;
 
@@ -129,8 +130,8 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
             <td>{i.name}{i.fromSale ? <span className="small muted"> · satıştan</span> : null}{i.serials ? <span className="small muted"> · No: {i.serials}</span> : null}</td>
             {itemsEditable && !i.fromSale ? (
               <>
-                <td><form action={updateWorkOrderItem} className="inline"><input type="hidden" name="id" value={i.id} /><NumInput kind="qty" name="quantity" min="0.001" defaultValue={n(i.quantity)} style={{ width: 70 }} /><Submit className="sm">Kaydet</Submit></form></td>
-                <td><form action={removeWorkOrderItem}><input type="hidden" name="id" value={i.id} /><Submit className="sm danger" confirm={`${i.name} kaldırılsın mı?`}>Kaldır</Submit></form></td>
+                <td><KeepForm action={updateWorkOrderItem} className="inline"><input type="hidden" name="id" value={i.id} /><NumInput kind="qty" name="quantity" min="0.001" defaultValue={n(i.quantity)} style={{ width: 70 }} /><Submit className="sm">Kaydet</Submit></KeepForm></td>
+                <td><KeepForm action={removeWorkOrderItem}><input type="hidden" name="id" value={i.id} /><Submit className="sm danger" confirm={`${i.name} kaldırılsın mı?`}>Kaldır</Submit></KeepForm></td>
               </>
             ) : <><td className="r">{qty(i.quantity)}</td><td></td></>}
           </tr>
@@ -141,21 +142,21 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
         {wo.items.map((i) => (
           <tr key={i.id}>
             <td>{i.name}{i.fromSale ? <span className="small muted"> · satıştan</span> : null}{i.serials ? <span className="small muted"> · No: {i.serials.split(/[\n,;]+/).map((x) => x.trim()).filter(Boolean).join(", ")}</span> : null}{FEATURES.cihazGaranti && i.warranty ? <> <Badge kind="COMPLETED">Garantili{i.listPrice ? ` · liste ${tl(i.listPrice)}` : ""}</Badge></> : null}
-              {FEATURES.cihazGaranti && itemsEditable && !i.fromSale ? <form action={setItemWarranty} style={{ display: "inline" }}><input type="hidden" name="id" value={i.id} /><input type="hidden" name="on" value={i.warranty ? "0" : "1"} /> <Submit className="sm">{i.warranty ? "Garantiyi kaldır" : "Garantili (ücretsiz)"}</Submit></form> : null}
+              {FEATURES.cihazGaranti && itemsEditable && !i.fromSale ? <KeepForm action={setItemWarranty} style={{ display: "inline" }}><input type="hidden" name="id" value={i.id} /><input type="hidden" name="on" value={i.warranty ? "0" : "1"} /> <Submit className="sm">{i.warranty ? "Garantiyi kaldır" : "Garantili (ücretsiz)"}</Submit></KeepForm> : null}
             </td>
             <td>{COST_TYPE[i.costType ?? (i.kind === "PRODUCT" ? "PARCA" : "DIGER")]}</td>
             {itemsEditable && !i.fromSale ? (
               <>
                 <td colSpan={3}>
-                  <form action={updateWorkOrderItem} className="inline">
+                  <KeepForm action={updateWorkOrderItem} className="inline">
                     <input type="hidden" name="id" value={i.id} />
                     {canPrice ? <><NumInput kind="price" name="unitPrice" min="0" defaultValue={n(i.unitPrice)} style={{ width: 100 }} /> × </> : <>{tl(i.unitPrice)} × </>}<NumInput kind="qty" name="quantity" min="0.001" defaultValue={n(i.quantity)} style={{ width: 70 }} />
                     = {tl(n(i.unitPrice) * n(i.quantity))}
                     {i.kind === "PRODUCT" && trackOf.get(i.catalogId ?? "") ? <span className="finder-row"><input name="serials" defaultValue={i.serials ?? ""} placeholder={trackOf.get(i.catalogId ?? "") === "SERI" ? "Seri no" : "Lot no"} style={{ width: 160 }} /><SeriBulField productId={i.catalogId ?? undefined} /></span> : null}
                     <Submit className="sm">Kaydet</Submit>
-                  </form>
+                  </KeepForm>
                 </td>
-                <td><form action={removeWorkOrderItem}><input type="hidden" name="id" value={i.id} /><Submit className="sm danger" confirm={`${i.name} kaldırılsın mı?`}>Kaldır</Submit></form></td>
+                <td><KeepForm action={removeWorkOrderItem}><input type="hidden" name="id" value={i.id} /><Submit className="sm danger" confirm={`${i.name} kaldırılsın mı?`}>Kaldır</Submit></KeepForm></td>
               </>
             ) : (
               <><td className="r">{tl(i.unitPrice)}</td><td className="r">{qty(i.quantity)}</td><td className="r">{tl(n(i.unitPrice) * n(i.quantity))}</td><td></td></>
@@ -169,7 +170,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
     {closed && itemsEditable ? <div className="warnbox small">Kapanmış serviste kalem değişince tutar farkı müşteri borcuna yansır, ürünler depodan düşer / geri döner; personel hakedişi değişmez.</div> : null}
     {wo.items.length === 0 ? <Empty>Kalem yok.</Empty> : itemsTable}
     {itemsEditable ? (
-      <form action={addWorkOrderItem} className="inline" style={{ marginTop: 10 }}>
+      <KeepForm action={addWorkOrderItem} className="inline" style={{ marginTop: 10 }}>
         <input type="hidden" name="workOrderId" value={wo.id} />
         <select name="ref" required defaultValue="">
           <option value="" disabled>Ürün / Hizmet seçin</option>
@@ -181,7 +182,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
         <NumInput kind="qty" name="quantity" min="0.001" defaultValue={1} style={{ width: 70 }} />
         <span className="finder-row"><input name="serials" placeholder="Seri / lot no (izlenen üründe)" style={{ width: 200 }} /><SeriBulField product="ref" /></span>
         <Submit>Ürün / Hizmet ekle</Submit>
-      </form>
+      </KeepForm>
     ) : null}
   </Card>
   );
@@ -191,7 +192,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
               <figure key={p.id}>
                 <a href={p.url} target="_blank" rel="noreferrer"><img src={p.url} alt={PHOTO_TYPE[p.type]} /></a>
                 <figcaption><Badge>{PHOTO_TYPE[p.type]}</Badge> <span className="small muted">{upName(p.uploadedById)} · {dt(p.createdAt)}</span></figcaption>
-                {(can(u, "workorders.deletePhoto") || (own && p.uploadedById === u.id)) && wo.status !== "COMPLETED" ? <form action={deleteWorkOrderPhoto}><input type="hidden" name="id" value={p.id} /><Submit className="sm danger" confirm="Fotoğraf silinsin mi?">Fotoğrafı sil</Submit></form> : null}
+                {(can(u, "workorders.deletePhoto") || (own && p.uploadedById === u.id)) && wo.status !== "COMPLETED" ? <KeepForm action={deleteWorkOrderPhoto}><input type="hidden" name="id" value={p.id} /><Submit className="sm danger" confirm="Fotoğraf silinsin mi?">Fotoğrafı sil</Submit></KeepForm> : null}
               </figure>
             ))}
           </div>
@@ -222,7 +223,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
     <>
       <PageHead title={<>{isAcil(wo.priority) ? <><Badge kind="CANCELLED">Acil</Badge> </> : null}{wo.service.name} <span className="muted">#{wo.orderNo}</span></>} sub={<WoBadge status={wo.status} />}>
         <BackToWoList>Servisler</BackToWoList>
-        {can(u, "workorders.edit") && open ? <form action={setWorkOrderPriority}><input type="hidden" name="id" value={wo.id} /><input type="hidden" name="priority" value={isAcil(wo.priority) ? "NORMAL" : "ACIL"} /><Submit className={isAcil(wo.priority) ? undefined : "danger"}>{isAcil(wo.priority) ? "Acil değil" : "Acil yap"}</Submit></form> : null}
+        {can(u, "workorders.edit") && open ? <KeepForm action={setWorkOrderPriority}><input type="hidden" name="id" value={wo.id} /><input type="hidden" name="priority" value={isAcil(wo.priority) ? "NORMAL" : "ACIL"} /><Submit className={isAcil(wo.priority) ? undefined : "danger"}>{isAcil(wo.priority) ? "Acil değil" : "Acil yap"}</Submit></KeepForm> : null}
         {can(u, "workorders.edit") || (closed && can(u, "workorders.complete")) ? <Link className="btn" href={`/is-emirleri/${wo.id}/duzenle`}>Düzenle</Link> : null}
       </PageHead>
       <div className="wo-view">
@@ -243,14 +244,14 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
             {dev ? <><div>Cihaz</div><div><>{can(u, "customers.view") ? <Link href={`/musteriler/cihaz/${dev.id}`}>{dev.label}</Link> : dev.label}{[dev.brand, dev.model].filter(Boolean).length ? ` · ${[dev.brand, dev.model].filter(Boolean).join(" ")}` : ""}{dev.serialNo ? ` · ${dev.serialNo}` : ""}{FEATURES.cihazGaranti && wDays != null ? <> <Badge kind={wDays >= 0 ? "COMPLETED" : undefined}>{wDays >= 0 ? `Garantide · ${wDays} gün` : `Garanti bitti · ${d(dev.warrantyEnd)}`}</Badge></> : null}</></div></> : null}
             {open && (can(u, "workorders.assign") || own) ? <><div>Personel</div><div>
               {!can(u, "workorders.assign") ? <div>{wo.technician?.name ?? "Atanmamış (merkez)"}</div> : null}
-              <form action={assignWorkOrder} className="inline wo-assign">
+              <KeepForm action={assignWorkOrder} className="inline wo-assign">
                 <input type="hidden" name="id" value={wo.id} />
                 <select name="technicianId" defaultValue={can(u, "workorders.assign") ? wo.technicianId ?? "" : ""} aria-label="Personel" required={!can(u, "workorders.assign")}>
                   {can(u, "workorders.assign") ? <option value="">Atanmamış (merkez)</option> : <option value="" disabled>Devretmek için seçin</option>}
                   {techs.filter((t) => can(u, "workorders.assign") || t.id !== u.id).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
                 </select>
                 <Submit className="sm">{can(u, "workorders.assign") ? "Ata" : "Devret"}</Submit>
-              </form>
+              </KeepForm>
             </div></> : <><div>Personel</div><div>{wo.technician?.name ?? "Atanmamış (merkez)"}</div></>}
           </div>
           <div className="actions wo-acts" style={{ marginTop: 10 }}>
@@ -260,24 +261,24 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
             {open && wo.status !== "POSTPONED" && (can(u, "workorders.assign") || own) ? (
               <details className="wo-pop">
                 <summary className="btn">Ertele</summary>
-                <form action={setWorkOrderStatus} className="form-grid">
+                <KeepForm action={setWorkOrderStatus} className="form-grid">
                   <input type="hidden" name="id" value={wo.id} /><input type="hidden" name="status" value="POSTPONED" />
                   <label className="f">Yeni tarih<input type="date" name="scheduledAt" required defaultValue={isoDate(new Date(Date.now() + 86400000))} /></label>
                   <label className="f">Saat<input type="time" name="scheduledTime" required defaultValue={wo.appointmentAt ? hhmm(wo.appointmentAt) : ""} /></label>
                   <label className="f wide">Neden<input name="statusNote" required /></label>
                   <div className="wide"><Submit>Ertele</Submit></div>
-                </form>
+                </KeepForm>
               </details>
             ) : null}
-            {wo.status === "POSTPONED" && (can(u, "workorders.assign") || own) ? <form action={setWorkOrderStatus}><input type="hidden" name="id" value={wo.id} /><input type="hidden" name="status" value="ASSIGNED" /><input type="hidden" name="statusNote" value="Erteleme kaldırıldı" /><Submit className="sm">Ertelemeyi kaldır</Submit></form> : null}
+            {wo.status === "POSTPONED" && (can(u, "workorders.assign") || own) ? <KeepForm action={setWorkOrderStatus}><input type="hidden" name="id" value={wo.id} /><input type="hidden" name="status" value="ASSIGNED" /><input type="hidden" name="statusNote" value="Erteleme kaldırıldı" /><Submit className="sm">Ertelemeyi kaldır</Submit></KeepForm> : null}
             {open && can(u, "workorders.assign") ? (
               <details className="wo-pop">
                 <summary className="btn">İptal et</summary>
-                <form action={setWorkOrderStatus} className="form-grid">
+                <KeepForm action={setWorkOrderStatus} className="form-grid">
                   <input type="hidden" name="id" value={wo.id} /><input type="hidden" name="status" value="CANCELLED" />
                   <label className="f wide">İptal sebebi<input name="statusNote" required /></label>
                   <div className="wide"><Submit className="danger" confirm="Servis iptal edilsin mi? İptal edilen servis tekrar açılmaz.">İptal et</Submit></div>
-                </form>
+                </KeepForm>
               </details>
             ) : null}
           </div>
@@ -293,20 +294,20 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
                 <div key={i.id} className="used-row">
                   <span className="used-name">{i.name}{i.fromSale ? <span className="small muted"> · satıştan</span> : null}</span>
                   <span>× {qty(i.quantity)}</span>
-                  {itemsEditable && !i.fromSale ? <form action={removeWorkOrderItem}><input type="hidden" name="id" value={i.id} /><Submit className="sm" confirm={`${i.name} kaldırılsın mı?`}>Kaldır</Submit></form> : null}
+                  {itemsEditable && !i.fromSale ? <KeepForm action={removeWorkOrderItem}><input type="hidden" name="id" value={i.id} /><Submit className="sm" confirm={`${i.name} kaldırılsın mı?`}>Kaldır</Submit></KeepForm> : null}
                 </div>
               ))}
             </div>
           ) : null}
           {wo.photos.length ? photoGrid : null}
-          <form action={markWorkDone} className="form-grid" data-offline="woDone" data-offline-summary={`#${wo.orderNo} ${wo.customer.name}`} data-offline-next={can(u, "workorders.viewAll") ? undefined : "/"}>
+          <KeepForm action={markWorkDone} className="form-grid" data-offline="woDone" data-offline-summary={`#${wo.orderNo} ${wo.customer.name}`} data-offline-next={can(u, "workorders.viewAll") ? undefined : "/"}>
             <input type="hidden" name="id" value={wo.id} />
             <UsedItems options={usedOptions} label={wo.items.length ? null : "Kullanılan ürün / hizmet"} />
             <label className="f wide">Tespit<textarea name="diagnosis" defaultValue={wo.diagnosis ?? ""} placeholder="Ör. membran değişti, pompa basıncı ayarlandı" /></label>
             <label className="f wide">Not<textarea name="closeNote" /></label>
             {wo.photos.length < photoMax ? <label className="f wide">Fotoğraf (isteğe bağlı)<input type="file" name="photo" accept="image/*" multiple data-shrink /></label> : null}
             <div className="wide"><Submit className="primary">İŞİ BİTİR</Submit></div>
-          </form>
+          </KeepForm>
         </Card>
       ) : wo.items.length || itemsEditable ? itemsCard : null}
 
@@ -331,7 +332,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
             </div>
           ))}
           {pw && (remaining > 0 || wo.partnerCollectedAt) ? (
-            <form action={markPartnerCollected} className="inline" style={{ marginTop: 8 }}>
+            <KeepForm action={markPartnerCollected} className="inline" style={{ marginTop: 8 }}>
               <input type="hidden" name="id" value={wo.id} />
               <span className="small">{wo.partnerCollectedAt ? `Partner tahsil etti · ${d(wo.partnerCollectedAt)}` : "Partner servisi: kart, havale ve açık hesap partner kasasına yazılır; kalanı partner tahsil eder."}</span>
               {can(u, "workorders.collect", "partners.manage") ? (
@@ -340,20 +341,20 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
                   <Submit className="sm">{wo.partnerCollectedAt ? "Geri al" : "Partner tahsil etti"}</Submit>
                 </>
               ) : null}
-            </form>
+            </KeepForm>
           ) : null}
           {remaining > 0 && !pw && can(u, "finance.receivables") ? (
-            <form action={assignCollector} className="inline" style={{ marginTop: 10 }}>
+            <KeepForm action={assignCollector} className="inline" style={{ marginTop: 10 }}>
               <input type="hidden" name="ids" value={wo.id} />
               <label className="inline">Parayı kim alacak
                 <select name="collectorId" defaultValue={wo.collectorId ?? ""} style={{ width: "auto" }}><option value="">Merkez (ofis)</option>{techs.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
               </label>
               <Submit className="sm">Kaydet</Submit>
               <span className="small muted">Seçilen personel servisi ana sayfasındaki &quot;Tahsilat bekleyenler&quot;de görür.</span>
-            </form>
+            </KeepForm>
           ) : remaining > 0 && wo.collectorId ? <div className="small muted" style={{ marginTop: 8 }}>Parayı alacak: {techs.find((t) => t.id === wo.collectorId)?.name ?? "Personel"}</div> : null}
           {canCollectHere ? (
-            <form action={collectReceivable} className="form-grid" style={{ marginTop: 10 }} data-offline="woCollect" data-offline-summary={`#${wo.orderNo} ${wo.customer.name}`}>
+            <KeepForm action={collectReceivable} className="form-grid" style={{ marginTop: 10 }} data-offline="woCollect" data-offline-summary={`#${wo.orderNo} ${wo.customer.name}`}>
               <input type="hidden" name="id" value={wo.id} />
               <label className="f">Alınan tutar<NumInput kind="money" name="amount" min="0.01" max={remaining} defaultValue={remaining} required /></label>
               <label className="f">Ödeme<select name="paymentMethod" defaultValue="CASH"><option value="CASH">Nakit</option><option value="CARD">Kredi kartı</option><option value="TRANSFER">Havale / EFT</option><option value="OTHER">Diğer (açıklamaya yazın)</option></select></label>
@@ -366,21 +367,21 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
               )}
               <label className="f wide">Açıklama (slip / dekont)<input name="note" /></label>
               <div className="wide inline"><Submit className="primary">Tahsilatı kaydet</Submit></div>
-            </form>
+            </KeepForm>
           ) : null}
           {remaining > 0 && payLinkOn && !pw && ["DONE", "COMPLETED"].includes(wo.status) ? (
-            <form action={createPaymentLink} className="inline" style={{ marginTop: 8 }}>
+            <KeepForm action={createPaymentLink} className="inline" style={{ marginTop: 8 }}>
               <input type="hidden" name="workOrderId" value={wo.id} />
               {payProviders.length > 1 ? <select name="provider" defaultValue={(payProviders.find((p) => p.isDefault) ?? payProviders[0]).provider} style={{ width: "auto" }}>{payProviders.map((p) => <option key={p.provider} value={p.provider}>{p.label}</option>)}</select> : null}
               <Submit className="sm">Müşteriye online ödeme linki gönder</Submit>
               <span className="small muted">Müşteri kartla öder; ödeme doğrulanınca kalan borçtan kendiliğinden düşer.</span>
-            </form>
+            </KeepForm>
           ) : null}
           {remaining > 0 && can(u, "workorders.collect", "finance.receivables") ? (
-            <form action={setPaymentPromise} className="inline small" style={{ marginTop: 8 }}>
+            <KeepForm action={setPaymentPromise} className="inline small" style={{ marginTop: 8 }}>
               <input type="hidden" name="id" value={wo.id} />
               Ödeme sözü: <input type="date" name="date" defaultValue={isoDate(wo.paymentPromiseDate)} /> <Submit className="sm">Kaydet</Submit>
-            </form>
+            </KeepForm>
           ) : null}
         </Card>
       ) : null}
@@ -432,12 +433,12 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
         <Card title={`Fotoğraflar (${wo.photos.length}/${photoMax})`}>
           {photoGrid}
           {wo.photos.length < photoMax && wo.status === "DONE" && can(u, "workorders.edit") ? (
-            <form action={uploadWorkOrderPhoto} className="inline" style={{ marginTop: 10 }} data-offline="woPhoto" data-offline-summary={`#${wo.orderNo} ${wo.customer.name}`}>
+            <KeepForm action={uploadWorkOrderPhoto} className="inline" style={{ marginTop: 10 }} data-offline="woPhoto" data-offline-summary={`#${wo.orderNo} ${wo.customer.name}`}>
               <input type="hidden" name="workOrderId" value={wo.id} />
               <label className="f">Fotoğraf türü<select name="type" defaultValue={wo.service.maintenanceMonths ? "FILTER" : "INSTALL"}>{Object.entries(PHOTO_TYPE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
               <input type="file" name="photo" accept="image/*" multiple required data-shrink />
               <Submit>Fotoğraf yükle</Submit>
-            </form>
+            </KeepForm>
           ) : null}
         </Card>
 
@@ -457,7 +458,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
                   <FeeForm action={updateWorkOrderFees} woId={wo.id} services={services} defaultServiceId={wo.serviceId}
                     partner={pw} submit="Düzeltmeyi kaydet" initial={earnTech.flatMap((e) => e.lines).map((l) => ({ serviceId: l.serviceId, label: l.label, amount: n(l.amount) }))} companyShare={earnFirm ? n(earnFirm.amount) : undefined} />
                 </details>
-                <form action={removeWorkOrderFees}><input type="hidden" name="id" value={wo.id} /><Submit className="sm danger" confirm="Hakediş silinsin mi? Servis Bitti durumuna döner.">Sil</Submit></form>
+                <KeepForm action={removeWorkOrderFees}><input type="hidden" name="id" value={wo.id} /><Submit className="sm danger" confirm="Hakediş silinsin mi? Servis Bitti durumuna döner.">Sil</Submit></KeepForm>
               </div>
             ) : null}
           </Card>
@@ -465,11 +466,11 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
 
         <div className="grid g2">
           <Card title="Müşteri notları">
-            <form action={addCustomerNote} className="inline" style={{ marginBottom: 8 }} data-offline="customerNote" data-offline-summary={wo.customer.name}>
+            <KeepForm action={addCustomerNote} className="inline" style={{ marginBottom: 8 }} data-offline="customerNote" data-offline-summary={wo.customer.name}>
               <input type="hidden" name="customerId" value={wo.customerId} />
               <input name="text" required placeholder="Bu müşteri hakkında kısa not (ör. çok titiz, randevuya mutlaka önceden arayın)" style={{ minWidth: 300 }} />
               <Submit>Not ekle</Submit>
-            </form>
+            </KeepForm>
             {wo.customer.notes.length === 0 ? <Empty>Henüz not yok.</Empty> : wo.customer.notes.map((nt) => (
               <CustomerNoteRow key={nt.id} nt={nt} canManage={u.isSuper} small />
             ))}
@@ -486,11 +487,11 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
         {can(u, "workorders.delete") && !closed ? (
           <details className="card">
             <summary><b>Servisi sil</b></summary>
-            <form action={deleteWorkOrder} className="inline" style={{ marginTop: 8 }}>
+            <KeepForm action={deleteWorkOrder} className="inline" style={{ marginTop: 8 }}>
               <input type="hidden" name="id" value={wo.id} />
               <input name="reason" required placeholder="Silme sebebi" style={{ minWidth: 300 }} />
               <Submit className="danger" confirm="Servis kalıcı olarak silinsin mi?">Kalıcı olarak sil</Submit>
-            </form>
+            </KeepForm>
           </details>
         ) : null}
         </div>
@@ -504,7 +505,7 @@ export default async function IsEmriDetay({ params }: { params: Promise<{ id: st
  *  [MÜŞTERİ 2026-12-29] satıcı primi kutusu ve onun satıcı seçimi kalktı ("O da kalksın"); eski primler yerinde durur. */
 function CompleteForm({ woId, techName, serviceId, partner }: { woId: string; techName: string | null; serviceId: string; partner: boolean }) {
   return (
-    <form action={completeWorkOrder}>
+    <KeepForm action={completeWorkOrder}>
       <input type="hidden" name="id" value={woId} />
       <input type="hidden" name="feeServiceId" value={serviceId} /><input type="hidden" name="feeName" value="" />
       <div className="form-grid">
@@ -526,7 +527,7 @@ function CompleteForm({ woId, techName, serviceId, partner }: { woId: string; te
         </details>
       ) : null}
       <div style={{ marginTop: 10 }}><Submit className="primary">Tamamlandı olarak işaretle</Submit></div>
-    </form>
+    </KeepForm>
   );
 }
 
@@ -536,14 +537,14 @@ function FeeForm({ action, woId, services, defaultServiceId, partner, submit, in
   initial?: { serviceId: string | null; label: string; amount: number }[]; companyShare?: number;
 }) {
   return (
-    <form action={action}>
+    <KeepForm action={action}>
       <input type="hidden" name="id" value={woId} />
       <FeeFields services={services} defaultServiceId={defaultServiceId} partner={partner} initial={initial} companyShare={companyShare} />
       <div className="form-grid" style={{ marginTop: 10 }}>
         <label className="f wide">Kapanış notu<input name="closeNote" /></label>
       </div>
       <div style={{ marginTop: 10 }}><Submit className="primary">{submit}</Submit></div>
-    </form>
+    </KeepForm>
   );
 }
 

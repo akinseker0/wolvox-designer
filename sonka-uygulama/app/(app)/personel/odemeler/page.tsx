@@ -7,6 +7,7 @@ import { fullName, hrTabs, MOVE_TYPES } from "@/lib/hr";
 import { PageHead, Card, SubTabs, Table, Empty } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { accrueSalaries } from "@/app/actions/hr";
+import { KeepForm } from "@/components/keep-form";
 
 /** [MÜŞTERİ 13b.1, 13c.1] Maaş ve ödemeler: ayın toplu maaş tahakkuku ve tüm personel hareketleri (ödeme geçmişi) */
 export default async function PersonelOdemeler({ searchParams }: { searchParams: Promise<{ ay?: string; tur?: string; p?: string }> }) {
@@ -27,7 +28,7 @@ export default async function PersonelOdemeler({ searchParams }: { searchParams:
       <SubTabs items={hrTabs(u)} active="/personel/odemeler" />
       <div className="inline" style={{ marginBottom: 12, flexWrap: "wrap" }}>
         <Link className="btn sm" href={qs({ ay: b.prev })}>‹</Link><b>{monthLabel(month)}</b><Link className="btn sm" href={qs({ ay: b.next })}>›</Link>
-        <form action={accrueSalaries}><input type="hidden" name="month" value={month} /><Submit className="sm primary" confirm={`${monthLabel(month)} maaşları tahakkuk edilsin mi? Bu ay tahakkuku olan personel atlanır.`}>{monthLabel(month)} maaşlarını tahakkuk et</Submit></form>
+        <KeepForm action={accrueSalaries}><input type="hidden" name="month" value={month} /><Submit className="sm primary" confirm={`${monthLabel(month)} maaşları tahakkuk edilsin mi? Bu ay tahakkuku olan personel atlanır.`}>{monthLabel(month)} maaşlarını tahakkuk et</Submit></KeepForm>
       </div>
       <form className="inline" style={{ marginBottom: 12 }}>
         <input type="hidden" name="ay" value={month} />

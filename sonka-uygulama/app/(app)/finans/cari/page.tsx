@@ -12,6 +12,7 @@ import { Submit } from "@/components/client";
 import { rebuildCari } from "@/app/actions/cari";
 import { CariTabs } from "./tabs";
 import { cariList, type CariListQuery } from "./query";
+import { KeepForm } from "@/components/keep-form";
 
 /** Cari hesaplar (Wolvox: Cari bakiye listesi). Bakiye hareketlerin toplamıdır; burada saklanmaz. */
 export default async function CariHesaplar({ searchParams }: { searchParams: Promise<{ tur?: string; q?: string; sifir?: string; kontrol?: string; yon?: string }> }) {
@@ -70,7 +71,7 @@ export default async function CariHesaplar({ searchParams }: { searchParams: Pro
           ) : <p className="small muted">Servis, satış, {FEATURES.kiralama ? "kiralama, " : ""}proje satırları belge değiştikçe yazılır. Kontrol, kayıtlı satırları belgelerden yeniden hesaplananla karşılaştırır.</p>}
           <div className="actions">
             <Link className="btn" href={link({ kontrol: "1" })}>Kontrol et</Link>
-            <form action={rebuildCari}><Submit confirm="Belgeden gelen bütün cari satırları belgelerden yeniden yazılsın mı? Elle girilen hareketlere dokunulmaz.">Belgelerden yeniden yaz</Submit></form>
+            <KeepForm action={rebuildCari}><Submit confirm="Belgeden gelen bütün cari satırları belgelerden yeniden yazılsın mı? Elle girilen hareketlere dokunulmaz.">Belgelerden yeniden yaz</Submit></KeepForm>
           </div>
         </Card>
       ) : null}

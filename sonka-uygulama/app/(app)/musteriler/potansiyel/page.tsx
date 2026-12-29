@@ -7,6 +7,7 @@ import { LEAD_STATUS, LEAD_TABS } from "@/lib/lead";
 import { PageHead, Card, Table, Empty } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { callNextLead } from "@/app/actions/leads";
+import { KeepForm } from "@/components/keep-form";
 
 type SP = { durum?: string; q?: string; liste?: string; arayan?: string };
 
@@ -34,7 +35,7 @@ export default async function Potansiyel({ searchParams }: { searchParams: Promi
   return (
     <>
       <PageHead title="Potansiyel müşteriler" sub="Excel'den yüklenen arama listeleri. Arayın, sonucu kaydedin; randevu verilen ya da müşteri olan firmalar müşteri kaydına dönüşür.">
-        <form action={callNextLead}><Submit className="primary">Sıradakini ara</Submit></form>
+        <KeepForm action={callNextLead}><Submit className="primary">Sıradakini ara</Submit></KeepForm>
         {manage ? <><Link className="btn" href="/musteriler/potansiyel/listeler">Listeler</Link><Link className="btn" href="/musteriler/potansiyel/yukle">Excel yükle</Link></> : null}
       </PageHead>
       <div className="tabs">{LEAD_TABS.map(([k, l], i) => <Link key={k || "ara"} href={`?${keep(k)}`} className={durum === k ? "on" : ""}>{l}<span className="count">{counts[i]}</span></Link>)}</div>

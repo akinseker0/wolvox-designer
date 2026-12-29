@@ -8,6 +8,7 @@ import { PageHead, Card, Table, Badge } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { cancelProduction } from "@/app/actions/production";
 import { UretimNav } from "../nav";
+import { KeepForm } from "@/components/keep-form";
 
 /** [WOLVOX] Üretim fişi (BASIT_URETIM fiili üretim + S_* maliyet alanları) ve stok hareketleri. */
 export default async function Uretim({ params }: { params: Promise<{ id: string }> }) {
@@ -83,11 +84,11 @@ export default async function Uretim({ params }: { params: Promise<{ id: string 
       </Card>
       {!p.cancelledAt ? (
         <Card title="İptal">
-          <form action={cancelProduction} className="inline">
+          <KeepForm action={cancelProduction} className="inline">
             <input type="hidden" name="id" value={p.id} />
             <input name="note" placeholder="İptal nedeni" maxLength={200} />
             <Submit className="danger" confirm="Üretim iptal edilsin mi? Malzemeler depoya geri girer, mamul depodan çıkar.">Üretimi iptal et</Submit>
-          </form>
+          </KeepForm>
           <p className="small muted">İptal fişi silmez; stok hareketleri aynı maliyetle ters kayıtla geri alınır.</p>
         </Card>
       ) : null}

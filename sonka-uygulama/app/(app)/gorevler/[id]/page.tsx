@@ -9,6 +9,7 @@ import { Submit } from "@/components/client";
 import { addressLine } from "@/components/address";
 import { reopenTask, updateTask, deleteTask } from "@/app/actions/tasks";
 import { CallForm, TASK_RESULT, TASK_SOURCE } from "../task-card";
+import { KeepForm } from "@/components/keep-form";
 
 function local(dtv: Date) {
   const p = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Istanbul", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).format(dtv);
@@ -52,7 +53,7 @@ export default async function GorevDetay({ params }: { params: Promise<{ id: str
         </Card>
         <Card title="Görüşmeyi kaydet">
           {t.status === "OPEN" ? <CallForm id={t.id} /> : (
-            <form action={reopenTask}><input type="hidden" name="id" value={t.id} /><Submit>Yeniden aç</Submit></form>
+            <KeepForm action={reopenTask}><input type="hidden" name="id" value={t.id} /><Submit>Yeniden aç</Submit></KeepForm>
           )}
         </Card>
       </div>
@@ -66,7 +67,7 @@ export default async function GorevDetay({ params }: { params: Promise<{ id: str
 
       {t.status === "OPEN" ? (
         <Card title="Görevi düzenle">
-          <form action={updateTask} className="inline">
+          <KeepForm action={updateTask} className="inline">
             <input type="hidden" name="id" value={t.id} />
             <label className="f">Ne yapılacak<input name="title" required defaultValue={t.title} /></label>
             <label className="f">Ne zaman<input type="datetime-local" name="dueAt" required defaultValue={local(t.dueAt)} /></label>
@@ -77,8 +78,8 @@ export default async function GorevDetay({ params }: { params: Promise<{ id: str
             </label>
             <label className="f">Açıklama<input name="note" defaultValue={t.note ?? ""} /></label>
             <Submit className="primary">Kaydet</Submit>
-          </form>
-          <form action={deleteTask} style={{ marginTop: 10 }}><input type="hidden" name="id" value={t.id} /><Submit className="sm danger" confirm="Görev silinsin mi?">Sil</Submit></form>
+          </KeepForm>
+          <KeepForm action={deleteTask} style={{ marginTop: 10 }}><input type="hidden" name="id" value={t.id} /><Submit className="sm danger" confirm="Görev silinsin mi?">Sil</Submit></KeepForm>
         </Card>
       ) : null}
     </>

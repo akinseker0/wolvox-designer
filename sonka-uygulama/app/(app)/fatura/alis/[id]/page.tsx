@@ -15,6 +15,7 @@ import { PURCHASE_TYPES, PURCHASE_STATUS, PURCHASE_STOCK, isPurchaseType } from 
 import { postPurchase, cancelPurchase, deletePurchaseDraft } from "@/app/actions/purchases";
 import { makeKurFarki } from "@/app/actions/invoices";
 import { NumInput } from "@/components/num-input";
+import { KeepForm } from "@/components/keep-form";
 
 const day = (d: Date | null) => (d ? d.toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" }) : "—");
 
@@ -94,7 +95,7 @@ export default async function AlisDetay({ params }: { params: Promise<{ id: stri
         <div>
           {draft ? (
             <Card title="Belgeyi işle">
-              <form action={postPurchase} className="form-grid">
+              <KeepForm action={postPurchase} className="form-grid">
                 <input type="hidden" name="id" value={inv.id} />
                 <p className="small wide">
                   İşlenince belge no verilir, {t === "ALIS_IADE" ? "tutar carinin hesabına borç yazılır" : "tutar carinin hesabına alacak yazılır"}
@@ -103,30 +104,30 @@ export default async function AlisDetay({ params }: { params: Promise<{ id: stri
                 {t === "ALIS" && lines.some((l) => l.productId) ? <label className="f wide"><span><input type="checkbox" name="updatePrice" defaultChecked /> Ürün kartlarındaki alış fiyatını bu faturadaki fiyatla güncelle</span></label> : null}
                 <label className="f wide"><span><input type="checkbox" name="ack" required /> Tutarları ve depoyu kontrol ettim</span></label>
                 <div className="wide"><Submit className="primary">İşle</Submit></div>
-              </form>
-              <form action={deletePurchaseDraft} style={{ marginTop: 10 }}><input type="hidden" name="id" value={inv.id} /><Submit className="danger" confirm="Taslak silinsin mi?">Taslağı sil</Submit></form>
+              </KeepForm>
+              <KeepForm action={deletePurchaseDraft} style={{ marginTop: 10 }}><input type="hidden" name="id" value={inv.id} /><Submit className="danger" confirm="Taslak silinsin mi?">Taslağı sil</Submit></KeepForm>
             </Card>
           ) : null}
           {inv.status === "SENT" ? (
             <Card title="İptal">
-              <form action={cancelPurchase} className="form-grid">
+              <KeepForm action={cancelPurchase} className="form-grid">
                 {pay && pay.linked > 0.009 ? <div className="warnbox wide">Bu faturaya bağlı {m(pay.linked)} {"ödeme"} var. Fatura iptal edilince bu para carinin hesabında kalır.</div> : null}
                 <input type="hidden" name="id" value={inv.id} />
                 <p className="small wide">İptal edilince stok hareketleri ters kayıtla geri alınır ve carinin hesabındaki satır silinir. Belge no boşa düşer.</p>
                 <label className="f wide"><span><input type="checkbox" name="ack" required /> Bu belgeyi iptal etmek istiyorum</span></label>
                 <div className="wide"><Submit className="danger" confirm="Belge iptal edilsin mi?">İptal et</Submit></div>
-              </form>
+              </KeepForm>
             </Card>
           ) : null}
           {fx && inv.status === "SENT" ? (
             <Card title="Kur farkı">
               {kf ? <p className="small">Kur farkı faturası açıldı: <Link href={kf.docType ? `/fatura/alis/${kf.id}` : `/fatura/${kf.id}`}>{kf.invoiceNo ?? kf.docNo ?? "taslak"}</Link></p> : (
-                <form action={makeKurFarki} className="form-grid">
+                <KeepForm action={makeKurFarki} className="form-grid">
                   <input type="hidden" name="id" value={inv.id} />
                   <label className="f">Ödeme günü kuru (1 {inv.currency})<NumInput kind="rate" name="rate" defaultValue={nowRate ? String(nowRate) : ""} required /></label>
                   <p className="small muted wide">Fatura kuru {n(inv.fxRate)}. Kur yükseldiyse tedarikçinin keseceği fatura için masraf taslağı, düştüyse tedarikçiye satış faturası taslağı açılır (fark KDV dahil, %20).</p>
                   <div className="wide"><Submit>Kur farkı taslağı aç</Submit></div>
-                </form>
+                </KeepForm>
               )}
             </Card>
           ) : null}

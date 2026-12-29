@@ -6,13 +6,14 @@ import { Submit } from "@/components/client";
 import { deleteTask, logTaskCall, reopenTask } from "@/app/actions/tasks";
 
 import { TASK_RESULT } from "@/lib/taskQuery";
+import { KeepForm } from "@/components/keep-form";
 export { TASK_RESULT };
 export const TASK_SOURCE: Record<string, string> = { MANUAL: "Elle eklenen", MAINTENANCE: "Periyodik bakımdan", LEAD_APPOINTMENT: "Potansiyel müşteri randevusu" };
 
 /** "Görüşmeyi kaydet": sonuç + not, Kaydet ve bitir ya da ertele */
 export function CallForm({ id }: { id: string }) {
   return (
-    <form action={logTaskCall} className="inline" data-offline="taskCall">
+    <KeepForm action={logTaskCall} className="inline" data-offline="taskCall">
       <input type="hidden" name="id" value={id} />
       <select name="result" defaultValue="" aria-label="Görüşme nasıl geçti?">
         <option value="">Görüşme nasıl geçti?</option>
@@ -24,7 +25,7 @@ export function CallForm({ id }: { id: string }) {
       <Submit name="do" value="p1" className="sm">Yarın</Submit>
       <Submit name="do" value="p2" className="sm">2 gün sonra</Submit>
       <Submit name="do" value="p7" className="sm">1 hafta sonra</Submit>
-    </form>
+    </KeepForm>
   );
 }
 
@@ -53,11 +54,11 @@ export function TaskCard({ t, showAssignee, late }: { t: T; showAssignee?: boole
       {t.status === "OPEN" ? (
         <div className="actions" style={{ marginTop: 6 }}>
           <CallForm id={t.id} />
-          <form action={logTaskCall} data-offline="taskCall" data-offline-summary={t.title}><input type="hidden" name="id" value={t.id} /><Submit name="do" value="plus1" className="sm">+1 gün</Submit></form>
-          <form action={deleteTask}><input type="hidden" name="id" value={t.id} /><Submit className="sm" confirm="Görev silinsin mi?">Sil</Submit></form>
+          <KeepForm action={logTaskCall} data-offline="taskCall" data-offline-summary={t.title}><input type="hidden" name="id" value={t.id} /><Submit name="do" value="plus1" className="sm">+1 gün</Submit></KeepForm>
+          <KeepForm action={deleteTask}><input type="hidden" name="id" value={t.id} /><Submit className="sm" confirm="Görev silinsin mi?">Sil</Submit></KeepForm>
         </div>
       ) : (
-        <form action={reopenTask} style={{ marginTop: 6 }}><input type="hidden" name="id" value={t.id} /><Submit className="sm">Yeniden aç</Submit></form>
+        <KeepForm action={reopenTask} style={{ marginTop: 6 }}><input type="hidden" name="id" value={t.id} /><Submit className="sm">Yeniden aç</Submit></KeepForm>
       )}
     </div>
   );

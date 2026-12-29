@@ -8,6 +8,7 @@ import { FEATURES } from "@/lib/features";
 import { loadGroupOptions, specialCodeValues, deepestGroupId, SPECIAL_CODE_LABELS, MAX_CODE } from "@/lib/customerGroups";
 import type { Customer, CustomerAddress } from "@prisma/client";
 import { NumInput } from "@/components/num-input";
+import { KeepForm } from "@/components/keep-form";
 
 /** Yeni müşteri / düzenle formu (01-musteriler.md, canlı doğrulanan alanlar) */
 export async function CustomerForm({ action, c, back, phone, draft: d, offline }: { action: (fd: FormData) => Promise<void>; c?: (Customer & { addresses: CustomerAddress[] }) | null; back?: string; phone?: string; draft?: Record<string, string>; offline?: string }) {
@@ -26,7 +27,7 @@ export async function CustomerForm({ action, c, back, phone, draft: d, offline }
   const ck = (k: string, fb: boolean) => (d ? d[k] === "on" : fb);
   const addr = d ? { city: d.city, district: d.district, neighborhood: d.neighborhood, avenue: d.avenue, street: d.street, apartmentName: d.apartmentName, buildingNo: d.buildingNo, floor: d.floor, apartmentNo: d.apartmentNo, addressNote: d.addressNote } : prim;
   return (
-    <form action={action} data-offline={offline}>
+    <KeepForm action={action} data-offline={offline}>
       {c ? <input type="hidden" name="id" value={c.id} /> : null}
       {back ? <input type="hidden" name="back" value={back} /> : null}
       <fieldset>
@@ -124,6 +125,6 @@ export async function CustomerForm({ action, c, back, phone, draft: d, offline }
         <textarea name="notes" defaultValue={v("notes", c?.notesText ?? "")} />
       </fieldset>
       <Submit className="primary">{c ? "Kaydet" : "Müşteri kaydet"}</Submit>
-    </form>
+    </KeepForm>
   );
 }

@@ -16,6 +16,7 @@ import { appBaseUrl } from "@/lib/pay/core";
 import { cancelOrder, cancelOrderLineQty, reopenOrder, deleteOrder, logOrderWhatsApp } from "@/app/actions/orders";
 import { addCariMovement } from "@/app/actions/cari";
 import { NumInput } from "@/components/num-input";
+import { KeepForm } from "@/components/keep-form";
 
 export default async function Siparis({ params }: { params: Promise<{ id: string }> }) {
   const me = await requirePerm("orders.manage");
@@ -90,11 +91,11 @@ export default async function Siparis({ params }: { params: Promise<{ id: string
                   {left > 0 && !o.cancelledAt ? (
                     <div className="inline">
                       {l.productId && hasRecipe.has(l.productId) && can(me, "stock.manage") ? <Link className="btn sm" href={`/stok/uretim/yeni?siparis=${l.id}&miktar=${left}`}>Üret</Link> : null}
-                      <form action={cancelOrderLineQty} className="inline">
+                      <KeepForm action={cancelOrderLineQty} className="inline">
                         <input type="hidden" name="lineId" value={l.id} />
                         <NumInput kind="qty" name="qty" min="0" max={left} defaultValue={left} style={{ width: 80 }} />
                         <Submit className="sm" confirm="Bu miktar siparişten iptal edilsin mi?">İptal et</Submit>
-                      </form>
+                      </KeepForm>
                     </div>
                   ) : null}
                 </td>
@@ -108,7 +109,7 @@ export default async function Siparis({ params }: { params: Promise<{ id: string
         <div>
           {!o.cancelledAt && cariManage ? (
             <Card title="Avans al">
-              <form action={addCariMovement} className="form-grid">
+              <KeepForm action={addCariMovement} className="form-grid">
                 <input type="hidden" name="customerId" value={o.customerId} />
                 <input type="hidden" name="salesOrderId" value={o.id} />
                 <input type="hidden" name="kind" value="CARI_TAHSILAT" />
@@ -117,7 +118,7 @@ export default async function Siparis({ params }: { params: Promise<{ id: string
                 <label className="f">Tarih<input type="date" name="date" defaultValue={isoDate(new Date())} /></label>
                 <label className="f wide">Kasa / banka<select name="source" required defaultValue={sources[0]?.id ?? ""}>{sources.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}</select></label>
                 <div className="wide"><Submit>Avansı kaydet</Submit></div>
-              </form>
+              </KeepForm>
               {advances.length ? <p className="small">{advances.map((a) => `${a.date.toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" })} ${tl(n(a.credit))}`).join(" · ")}</p> : null}
               <p className="small muted">Avans müşterinin cari hesabına alacak yazılır; fatura kesilince bakiyeden düşer.</p>
             </Card>
@@ -137,20 +138,20 @@ export default async function Siparis({ params }: { params: Promise<{ id: string
         <div>
           {o.cancelledAt ? (
             <Card title="İptal edildi">
-              <form action={reopenOrder}><input type="hidden" name="id" value={o.id} /><Submit confirm="Sipariş yeniden açılsın mı?">Yeniden aç</Submit></form>
+              <KeepForm action={reopenOrder}><input type="hidden" name="id" value={o.id} /><Submit confirm="Sipariş yeniden açılsın mı?">Yeniden aç</Submit></KeepForm>
             </Card>
           ) : o.status !== "TAMAMLANDI" ? (
             <Card title={o.lines.some((l) => doneQty(l) > 0) ? "Kalanı iptal et" : "Siparişi iptal et"}>
-              <form action={cancelOrder} className="inline">
+              <KeepForm action={cancelOrder} className="inline">
                 <input type="hidden" name="id" value={o.id} />
                 <input name="reason" placeholder="İptal nedeni" required style={{ minWidth: 220 }} />
                 <Submit className="danger" confirm="Sipariş iptal edilsin mi?">İptal et</Submit>
-              </form>
+              </KeepForm>
             </Card>
           ) : null}
           {can(me, "orders.delete") ? (
             <Card title="Siparişi sil">
-              <form action={deleteOrder}><input type="hidden" name="id" value={o.id} /><Submit className="danger" confirm="Sipariş silinsin mi? Bu geri alınamaz.">Sil</Submit></form>
+              <KeepForm action={deleteOrder}><input type="hidden" name="id" value={o.id} /><Submit className="danger" confirm="Sipariş silinsin mi? Bu geri alınamaz.">Sil</Submit></KeepForm>
             </Card>
           ) : null}
         </div>

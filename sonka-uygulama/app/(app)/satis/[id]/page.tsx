@@ -16,6 +16,7 @@ import { saleInclude, salePaidSum, saleRest, lineName } from "@/lib/saleView";
 import { ClearCart } from "../pos";
 import { RefundForm, refundLeft } from "@/components/refund-form";
 import { NumInput } from "@/components/num-input";
+import { KeepForm } from "@/components/keep-form";
 
 export default async function Satis({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
   const me = await requirePerm("sales.pos");
@@ -63,14 +64,14 @@ export default async function Satis({ params, searchParams }: { params: Promise<
           </Card>
           {!s.cancelledAt && s.customer && !wo && can(me, "workorders.create") ? (
             <Card title="Montaj servis aç">
-              <form action={openInstallWorkOrder} className="form-grid">
+              <KeepForm action={openInstallWorkOrder} className="form-grid">
                 <input type="hidden" name="id" value={s.id} />
                 <label className="f">Hizmet<select name="serviceId" defaultValue={montaj?.id}>{services.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
                 <label className="f">Personel<select name="technicianId" defaultValue=""><option value="">Atanmamış</option>{techs.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
                 <label className="f">Planlanan tarih<input type="date" name="scheduledAt" required /></label>
                 <label className="f">Saat<input type="time" name="scheduledTime" required /></label>
                 <div className="wide"><Submit>Montaj servis aç</Submit></div>
-              </form>
+              </KeepForm>
             </Card>
           ) : null}
         </div>
@@ -86,7 +87,7 @@ export default async function Satis({ params, searchParams }: { params: Promise<
               <div><span>Kalan bakiye</span><b className={rest > 0.009 ? "neg" : ""}>{tl(rest)}</b></div>
             </div>
             {rest > 0.009 ? (
-              <form id="tahsil" action={collectSale} className="form-grid" style={{ marginTop: 10 }}>
+              <KeepForm id="tahsil" action={collectSale} className="form-grid" style={{ marginTop: 10 }}>
                 <input type="hidden" name="id" value={s.id} />
                 <p className="small wide"><b>Kalan bakiyeyi tahsil et</b></p>
                 <label className="f">Tutar<NumInput kind="money" name="amount" min="0.01" max={rest} defaultValue={rest} required /></label>
@@ -94,7 +95,7 @@ export default async function Satis({ params, searchParams }: { params: Promise<
                 <BankPick banks={banks} canAdd={can(me, "settings.bankPos")} />
                 {banks.length ? <InstallmentSelect /> : null}
                 <div className="wide"><Submit>Tahsil et</Submit></div>
-              </form>
+              </KeepForm>
             ) : null}
           </Card>
           {!s.cancelledAt && einv ? (
@@ -104,21 +105,21 @@ export default async function Satis({ params, searchParams }: { params: Promise<
               <div className="inline">
                 {/* [Müşteri isteği, 2026-12-17] "Fatura kesilecek" işaretleme adımı kalktı; doğrudan "Fatura kes" */}
                 {s.invoiceStatus !== "ISSUED" && can(me, "invoice.draft", "invoice.issue") ? <Link className="btn sm primary" href={`/fatura/yeni?satis=${s.id}`}>Fatura kes</Link> : null}
-                {s.invoiceStatus === "PENDING" && can(me, "invoice.mark", "invoice.manual", "invoice.issue") ? <form action={setSaleInvoiceFlag}><input type="hidden" name="id" value={s.id} /><input type="hidden" name="flag" value="NONE" /><Submit className="sm">Faturalanmayacak</Submit></form> : null}
-                {s.invoiceStatus !== "ISSUED" && can(me, "invoice.manual", "invoice.issue") ? <form action={setSaleInvoiceFlag} className="inline"><input type="hidden" name="id" value={s.id} /><input type="hidden" name="flag" value="ISSUED" /><input name="externalInvoiceNo" placeholder="Elle fatura no" /><Submit className="sm">Faturalandı</Submit></form> : null}
+                {s.invoiceStatus === "PENDING" && can(me, "invoice.mark", "invoice.manual", "invoice.issue") ? <KeepForm action={setSaleInvoiceFlag}><input type="hidden" name="id" value={s.id} /><input type="hidden" name="flag" value="NONE" /><Submit className="sm">Faturalanmayacak</Submit></KeepForm> : null}
+                {s.invoiceStatus !== "ISSUED" && can(me, "invoice.manual", "invoice.issue") ? <KeepForm action={setSaleInvoiceFlag} className="inline"><input type="hidden" name="id" value={s.id} /><input type="hidden" name="flag" value="ISSUED" /><input name="externalInvoiceNo" placeholder="Elle fatura no" /><Submit className="sm">Faturalandı</Submit></KeepForm> : null}
               </div>
             </Card>
           ) : null}
           {!s.cancelledAt && can(me, "sales.cancel") ? (
             <Card title="Satışı iptal et">
               {wo ? <p className="small">Bu satışın montaj servisi var; önce <Link href={`/is-emirleri/${wo.id}`}>#{wo.orderNo}</Link> iptal edilmeli.</p> : (
-                <form action={cancelSale} className="form-grid">
+                <KeepForm action={cancelSale} className="form-grid">
                   <input type="hidden" name="id" value={s.id} />
                   <label className="f wide">İptal nedeni<input name="reason" required /></label>
                   {inv || s.invoiceStatus === "ISSUED" || s.invoiceStatus === "SENT" ? <label className="f wide"><span><input type="checkbox" name="invoiceAck" required /> Bu satışın faturası var; faturayı ayrıca iptal / iade edeceğim</span></label> : null}
                   <p className="small muted wide">Ürünler depoya döner, alınan para iade olarak kasadan / bankadan düşülür, bekleyen primler silinir.</p>
                   <div className="wide"><Submit className="danger" confirm="Satış iptal edilsin mi?">İptal et</Submit></div>
-                </form>
+                </KeepForm>
               )}
             </Card>
           ) : null}

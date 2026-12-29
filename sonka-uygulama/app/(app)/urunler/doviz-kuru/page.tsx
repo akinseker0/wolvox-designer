@@ -8,6 +8,7 @@ import { fetchTcmbRate, saveManualRate, saveManualOtherRate } from "@/app/action
 import { CURRENCIES } from "@/lib/fx";
 import { getSetting } from "@/lib/settings";
 import { NumInput } from "@/components/num-input";
+import { KeepForm } from "@/components/keep-form";
 
 const istDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
 const fx4 = (v: Parameters<typeof n>[0]) => n(v).toLocaleString("tr-TR", { minimumFractionDigits: 4 });
@@ -29,7 +30,7 @@ export default async function DovizKuru() {
   return (
     <>
       <PageHead title="Dolar kuru" sub="Dolarla alınan ürünlerin TL alış fiyatı her yeni kurda kendiliğinden güncellenir.">
-        {can(u, "fx.manual") ? <form action={fetchTcmbRate}><Submit>TCMB&apos;den şimdi güncelle</Submit></form> : null}
+        {can(u, "fx.manual") ? <KeepForm action={fetchTcmbRate}><Submit>TCMB&apos;den şimdi güncelle</Submit></KeepForm> : null}
       </PageHead>
       <SubTabs items={CATALOG_TABS} active="/urunler/doviz-kuru" />
       <div className="grid g2">
@@ -47,11 +48,11 @@ export default async function DovizKuru() {
         </Card>
         {can(u, "fx.manual") ? (
           <Card title="Kuru elle gir">
-            <form action={saveManualRate} className="inline">
+            <KeepForm action={saveManualRate} className="inline">
               <label className="f">1 USD (TL)<NumInput kind="rate" name="rate" required placeholder="Örn. 49,7892" /></label>
               <label className="f">Not<input name="note" placeholder="Örn. Banka kuru" /></label>
               <Submit className="primary">Kuru kaydet</Submit>
-            </form>
+            </KeepForm>
             <p className="small muted">Elle kur, bir sonraki güncellemeye kadar kullanılır.</p>
           </Card>
         ) : null}
@@ -61,12 +62,12 @@ export default async function DovizKuru() {
           {others.map(([c, r]) => <tr key={c}><td>{c}</td><td className="r">{r?.buyRate != null ? fx4(r.buyRate) : "—"}</td><td className="r">{r ? fx4(r.rate) : "—"}</td><td>{r ? (r.source === "TCMB" ? r.note ?? "TCMB" : `Elle${r.note ? ` · ${r.note}` : ""}`) : "Kur yok"}</td><td>{r ? dt(r.createdAt) : ""}</td></tr>)}
         </Table>
         {can(u, "fx.manual") ? (
-          <form action={saveManualOtherRate} className="inline" style={{ marginTop: 8 }}>
+          <KeepForm action={saveManualOtherRate} className="inline" style={{ marginTop: 8 }}>
             <select name="currency">{CURRENCIES.filter((c) => c !== "TRY" && c !== "USD").map((c) => <option key={c} value={c}>{c}</option>)}</select>
             <label className="f">Kur (TL)<NumInput kind="rate" name="rate" required /></label>
             <label className="f">Not<input name="note" /></label>
             <Submit>Kuru kaydet</Submit>
-          </form>
+          </KeepForm>
         ) : null}
         <p className="small muted">EUR, GBP ve CHF kurları TCMB&apos;den dolarla birlikte alınır.</p>
       </Card>

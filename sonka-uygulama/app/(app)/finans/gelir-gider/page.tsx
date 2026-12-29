@@ -11,6 +11,7 @@ import { TagSelects } from "@/components/fis-form";
 import { copyRecurringItems, deleteLedgerItem, saveLedgerItem, toggleLedgerPaid } from "@/app/actions/finance";
 import { findDuplicates, ledgerCategories, ledgerEntries } from "@/lib/incomeExpense";
 import { NumInput } from "@/components/num-input";
+import { KeepForm } from "@/components/keep-form";
 
 const EXP_SUGGEST = ["İşyeri kirası", "Elektrik", "Su", "Doğalgaz", "İnternet", "Telefon", "Bağ-Kur", "SGK primi", "Muhasebe", "Yakıt", "Araç kirası", "Ek maaş", "Vergi"];
 const INC_SUGGEST = ["Kira geliri", "Teşvik", "Faiz geliri", "Diğer gelir"];
@@ -49,7 +50,7 @@ export default async function GelirGider({ searchParams }: { searchParams: Promi
   const today = dayStart(now);
 
   const ItemForm = ({ kind, item }: { kind: "EXPENSE" | "INCOME"; item?: Item }) => (
-    <form action={saveLedgerItem} className="form-grid" style={{ marginTop: 10 }}>
+    <KeepForm action={saveLedgerItem} className="form-grid" style={{ marginTop: 10 }}>
       {item ? <input type="hidden" name="id" value={item.id} /> : null}
       <input type="hidden" name="kind" value={kind} />
       <label className="f">Kalem<input name="title" list={`sug-${kind}`} required defaultValue={item?.title} placeholder={kind === "EXPENSE" ? "Örn. İşyeri kirası" : "Örn. Kira geliri"} /></label>
@@ -71,7 +72,7 @@ export default async function GelirGider({ searchParams }: { searchParams: Promi
       <label className="chk wide"><input type="checkbox" name="recurring" defaultChecked={item?.recurring} /> Her ay tekrarlanır (sonraki aya tek tıkla aktarılır)</label>
       {kind === "EXPENSE" ? <label className="chk wide"><input type="checkbox" name="notDuplicate" /> Ayrı bir gider, yine de kaydet <span className="small muted">(aynı tutarda masraf faturası, banka fişi ya da personel maaşı varsa önce uyarılır)</span></label> : null}
       <div className="wide"><Submit className="primary">Kaydet</Submit></div>
-    </form>
+    </KeepForm>
   );
 
   const ItemTable = ({ list, kind }: { list: Item[]; kind: "EXPENSE" | "INCOME" }) => list.length === 0 ? <Empty>Bu ay kalem yok.</Empty> : (
@@ -87,20 +88,20 @@ export default async function GelirGider({ searchParams }: { searchParams: Promi
               {x.source?.startsWith("card:") ? (
                 <span className="small"><Link href={`/finans/kredi-kartlari/${x.source.slice(5)}`}>Kredi kartından ödendi</Link>{x.settledAt ? <span className="muted"> · {d(x.settledAt)}</span> : null}</span>
               ) : x.paid ? (
-                <form action={toggleLedgerPaid} className="inline"><input type="hidden" name="id" value={x.id} /><Submit className="sm" confirm={x.source ? "Ödeme geri alınsın, tutar kasaya dönsün mü?" : "İşaret kaldırılsın mı?"}>{kind === "EXPENSE" ? "Ödendi" : "Tahsil edildi"} ✓</Submit>{x.settledAt ? <span className="small muted">{d(x.settledAt)}{x.source ? "" : " · yalnız işaret"}</span> : null}</form>
+                <KeepForm action={toggleLedgerPaid} className="inline"><input type="hidden" name="id" value={x.id} /><Submit className="sm" confirm={x.source ? "Ödeme geri alınsın, tutar kasaya dönsün mü?" : "İşaret kaldırılsın mı?"}>{kind === "EXPENSE" ? "Ödendi" : "Tahsil edildi"} ✓</Submit>{x.settledAt ? <span className="small muted">{d(x.settledAt)}{x.source ? "" : " · yalnız işaret"}</span> : null}</KeepForm>
               ) : (
                 <details><summary className={`small ${late ? "neg" : "warn"}`}>{kind === "EXPENSE" ? "Ödenmedi" : "Bekliyor"}</summary>
-                  <form action={toggleLedgerPaid} className="inline" style={{ marginTop: 6 }}>
+                  <KeepForm action={toggleLedgerPaid} className="inline" style={{ marginTop: 6 }}>
                     <input type="hidden" name="id" value={x.id} />
                     <select name="source" defaultValue="MARK"><option value="MARK">Kasaya / bankaya işleme, yalnızca işaretle</option>{sources.map((s) => <option key={s.id} value={s.id}>{s.label} ({tl(s.balance)})</option>)}</select>
                     <Submit className="sm">{kind === "EXPENSE" ? "Ödendi" : "Tahsil edildi"}</Submit>
-                  </form>
+                  </KeepForm>
                 </details>
               )}
             </td>
             <td><div className="actions">
               <details><summary className="small">Düzenle</summary><ItemForm kind={kind} item={x} /></details>
-              {x.source?.startsWith("card:") ? null : <form action={deleteLedgerItem}><input type="hidden" name="id" value={x.id} /><Submit className="sm danger" confirm={x.source ? "Kalem silinsin mi? Kasa hareketi geri alınır." : "Kalem silinsin mi?"}>Sil</Submit></form>}
+              {x.source?.startsWith("card:") ? null : <KeepForm action={deleteLedgerItem}><input type="hidden" name="id" value={x.id} /><Submit className="sm danger" confirm={x.source ? "Kalem silinsin mi? Kasa hareketi geri alınır." : "Kalem silinsin mi?"}>Sil</Submit></KeepForm>}
             </div></td>
           </tr>
         );
@@ -122,7 +123,7 @@ export default async function GelirGider({ searchParams }: { searchParams: Promi
       </div>
       {toCopy ? (
         <div className="warnbox inline">Önceki ayın {toCopy} tekrarlanan kalemi bu aya aktarılmadı.
-          <form action={copyRecurringItems}><input type="hidden" name="month" value={month} /><Submit className="sm primary">Bu aya aktar</Submit></form>
+          <KeepForm action={copyRecurringItems}><input type="hidden" name="month" value={month} /><Submit className="sm primary">Bu aya aktar</Submit></KeepForm>
         </div>
       ) : null}
       <div className="grid g3" style={{ marginBottom: 14 }}>

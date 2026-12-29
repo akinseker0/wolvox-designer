@@ -28,6 +28,7 @@ import {
   createProgressBill, setProgressBillStatus, deleteProgressBill, returnFromProject, consumeProjectStock, setTargetMargin, returnProjectItem,
 } from "@/app/actions/projects";
 import { NumInput } from "@/components/num-input";
+import { KeepForm } from "@/components/keep-form";
 
 // [Müşteri isteği, 2026-12-22] Kart düğmeleri aynı renk, adlar ne yaptığını söyler: Alış faturası ekle, Satın alma siparişi oluştur, Satış faturası kes.
 // [MÜŞTERİ proje sayfası sade, 2026-12-17] Sayfa 4 bölüm: üstte özet; Malzeme ve masraf; Satış (üretim ve Fatura kes dahil); Tahsilat.
@@ -140,23 +141,23 @@ export default async function Proje({ params, searchParams }: { params: Promise<
         <td className="small"><div>
           {inc ? (inv ? <Link href={`/fatura/${inv.id}`}>Faturalandı · {inv.docNo ?? inv.invoiceNo}</Link> : <span className="muted">Faturalanmadı</span>) : null}
           {!isExpense(i.kind) ? null : i.paid ? (
-            <>Ödendi ({srcName(i.paidFromCashboxId, i.paidFromBankId)}){manage ? <form action={setProjectItemPaid} className="inline"><input type="hidden" name="id" value={i.id} /><input type="hidden" name="paid" value="0" /><Submit className="sm" confirm="Ödeme geri alınsın mı? Para kasaya / bankaya geri girer.">Geri al</Submit></form> : null}</>
+            <>Ödendi ({srcName(i.paidFromCashboxId, i.paidFromBankId)}){manage ? <KeepForm action={setProjectItemPaid} className="inline"><input type="hidden" name="id" value={i.id} /><input type="hidden" name="paid" value="0" /><Submit className="sm" confirm="Ödeme geri alınsın mı? Para kasaya / bankaya geri girer.">Geri al</Submit></KeepForm> : null}</>
           ) : manage ? (
             <details><summary className="neg">Ödenmedi · öde</summary>
-              <form action={setProjectItemPaid} className="inline"><input type="hidden" name="id" value={i.id} /><input type="hidden" name="paid" value="1" /><Sources /><Submit className="sm">Ödendi</Submit></form>
+              <KeepForm action={setProjectItemPaid} className="inline"><input type="hidden" name="id" value={i.id} /><input type="hidden" name="paid" value="1" /><Sources /><Submit className="sm">Ödendi</Submit></KeepForm>
             </details>
           ) : <span className="neg">Ödenmedi</span>}
         </div></td>
         <td><div className="actions item-acts">{manage && i.kind === "PRODUCT_USE" && i.productId ? (
           <details><summary className="small">İade</summary>
-            <form action={returnProjectItem} className="inline">
+            <KeepForm action={returnProjectItem} className="inline">
               <input type="hidden" name="id" value={i.id} />
               <NumInput kind="qty" name="quantity" min="0.001" max={n(i.quantity)} defaultValue={n(i.quantity)} style={{ width: 80 }} required aria-label="İade miktarı" />
               <select name="toWarehouseId" required defaultValue={i.warehouseId && otherWhs.some((w) => w.id === i.warehouseId) ? i.warehouseId : otherWhs[0]?.id} aria-label="İadenin gireceği depo">{otherWhs.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
               <Submit className="sm">İade et</Submit>
-            </form>
+            </KeepForm>
           </details>
-        ) : null}{del && !inv ? <form action={deleteProjectItem}><input type="hidden" name="id" value={i.id} /><Submit className="sm danger" confirm="Kalem silinsin mi? Ürün depoya döner, ödendiyse para kasaya / bankaya geri girer.">Sil</Submit></form> : null}</div></td>
+        ) : null}{del && !inv ? <KeepForm action={deleteProjectItem}><input type="hidden" name="id" value={i.id} /><Submit className="sm danger" confirm="Kalem silinsin mi? Ürün depoya döner, ödendiyse para kasaya / bankaya geri girer.">Sil</Submit></KeepForm> : null}</div></td>
       </tr>
     );
   };
@@ -191,7 +192,7 @@ export default async function Proje({ params, searchParams }: { params: Promise<
         {manage && open ? (
           <div style={{ marginTop: 12 }} id="kalem-ekle">
             <div className="seg">{MAT_KINDS.map((k) => <Link key={k} className={k === matKind ? "on" : ""} href={`/projeler/${p.id}?ekle=${k}#kalem-ekle`}>{k === "PRODUCT_USE" ? "Malzeme çıkışı" : "Masraf"}</Link>)}</div>
-            <form key={`${matKind}-${matPre ?? ""}`} action={addProjectItem} className="form-grid" style={{ marginTop: 8 }}>
+            <KeepForm key={`${matKind}-${matPre ?? ""}`} action={addProjectItem} className="form-grid" style={{ marginTop: 8 }}>
               <input type="hidden" name="projectId" value={p.id} />
               <input type="hidden" name="kind" value={matKind} />
               {matKind === "PRODUCT_USE" ? (
@@ -218,7 +219,7 @@ export default async function Proje({ params, searchParams }: { params: Promise<
                 </>
               ) : null}
               <div className="wide"><Submit>{ITEM_KIND[matKind].add}</Submit></div>
-            </form>
+            </KeepForm>
           </div>
         ) : closedNote}
         {pStock.length ? (
@@ -234,24 +235,24 @@ export default async function Proje({ params, searchParams }: { params: Promise<
                   <td className="r">{tl(r.value)}</td>
                   <td>{manage && r.qty > 0 ? (
                     <details><summary className="small">Depoya iade</summary>
-                      <form action={returnFromProject} className="inline">
+                      <KeepForm action={returnFromProject} className="inline">
                         <input type="hidden" name="projectId" value={p.id} /><input type="hidden" name="productId" value={r.productId} />
                         <select name="toWarehouseId" required>{otherWhs.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
                         <NumInput kind="qty" name="quantity" min="0.001" max={r.qty} defaultValue={r.qty} style={{ width: 90 }} required />
                         {r.trackMode ? <span className="finder-row"><input name="serials" placeholder={r.trackMode === "SERI" ? "Seri no (virgülle)" : "Lot no"} /><SeriBulField productId={r.productId ?? undefined} warehouseId={projWh?.id} /></span> : null}
                         <Submit className="sm">İade et</Submit>
-                      </form>
+                      </KeepForm>
                     </details>
                   ) : null}</td>
                 </tr>
               ))}
             </Table>
             {manage && pStock.some((r) => r.qty > 0) && p.status !== "IPTAL" ? (
-              <form action={consumeProjectStock} style={{ marginTop: 10 }}>
+              <KeepForm action={consumeProjectStock} style={{ marginTop: 10 }}>
                 <input type="hidden" name="projectId" value={p.id} />
                 <Submit className="sm" confirm={`Projede bekleyen ${pStock.length} ürün kullanıldı sayılsın mı? Her biri ortalama maliyetle maliyete yazılır (toplam ${tl(stockValue)}).`}>Kalanın hepsini projede kullanıldı say</Submit>
                 {!open ? <span className="small muted"> Proje kapandı; bekleyeni kullanıldı sayın ya da depoya iade edin.</span> : null}
-              </form>
+              </KeepForm>
             ) : null}
           </div>
         ) : null}
@@ -265,19 +266,19 @@ export default async function Proje({ params, searchParams }: { params: Promise<
         ) : <p className="small muted">Henüz satılan ürün yok.</p>}
         {manage && open ? (
           <div style={{ marginTop: 12 }} id="satis-ekle">
-            <form action={setTargetMargin} className="inline" style={{ marginBottom: 8 }}>
+            <KeepForm action={setTargetMargin} className="inline" style={{ marginBottom: 8 }}>
               <input type="hidden" name="projectId" value={p.id} />
               <label className="f">Hedef kâr oranı (maliyetin üstüne %)<NumInput kind="pct" name="targetMargin" min="0" max="1000" defaultValue={margin ?? ""} /></label>
               <Submit className="sm">Kaydet</Submit>
-            </form>
-            <form key={`sale-${preProduct ?? ""}-${prePrice ?? ""}`} action={addProjectItem} className="form-grid">
+            </KeepForm>
+            <KeepForm key={`sale-${preProduct ?? ""}-${prePrice ?? ""}`} action={addProjectItem} className="form-grid">
               <input type="hidden" name="projectId" value={p.id} />
               <input type="hidden" name="kind" value="PRODUCT_SALE" />
               <ProjectSaleFields key={`${preProduct ?? ""}-${prePrice ?? ""}`} products={saleProducts} margin={margin} warehouses={otherWhs.map((w) => ({ id: w.id, name: w.name }))} projectWh={projWh?.id ?? null} preProduct={preProduct} prePrice={prePrice} />
               <label className="f">Tarih<input type="date" name="date" defaultValue={today} /></label>
               <label className="f">Not<input name="note" /></label>
               <div className="wide"><Submit>{ITEM_KIND.PRODUCT_SALE.add}</Submit></div>
-            </form>
+            </KeepForm>
           </div>
         ) : closedNote}
         <div id="uretim" style={{ marginTop: 16 }}>
@@ -316,13 +317,13 @@ export default async function Proje({ params, searchParams }: { params: Promise<
             {p.collections.map((c) => (
               <tr key={c.id}>
                 <td className="small">{fmtDate(c.date)}</td><td>{COLLECTION_TYPE[c.type] ?? c.type}{c.progressBill ? <div className="small muted">{c.progressBill.billNo}</div> : null}</td><td>{srcName(c.cashboxId, c.bankAccountId)}</td><td>{c.note ?? ""}</td><td className="r">{tl(c.amount)}</td>
-                <td>{del ? <form action={deleteProjectCollection}><input type="hidden" name="id" value={c.id} /><Submit className="sm danger" confirm="Tahsilat silinsin mi? Tutar kasadan / bankadan düşülür.">Sil</Submit></form> : null}</td>
+                <td>{del ? <KeepForm action={deleteProjectCollection}><input type="hidden" name="id" value={c.id} /><Submit className="sm danger" confirm="Tahsilat silinsin mi? Tutar kasadan / bankadan düşülür.">Sil</Submit></KeepForm> : null}</td>
               </tr>
             ))}
           </Table>
         ) : <p className="small muted">Tahsilat yok.</p>}
         {manage ? (
-          <form action={addProjectCollection} className="form-grid" style={{ marginTop: 10 }}>
+          <KeepForm action={addProjectCollection} className="form-grid" style={{ marginTop: 10 }}>
             <input type="hidden" name="projectId" value={p.id} />
             <label className="f">Tür<select name="type" defaultValue="DIGER">{Object.entries(COLLECTION_TYPE).filter(([k]) => k !== "HAKEDIS" || approved.length).map(([k, v]) => <option key={k} value={k}>{k === "DIGER" ? "Ödeme" : v}</option>)}</select></label>
             {approved.length ? <label className="f">Hakediş (hakediş tahsilatında)<select name="progressBillId" defaultValue=""><option value="">Seçilmedi</option>{approved.map((b) => <option key={b.id} value={b.id}>{b.billNo} · net {tl(billNet(b))}</option>)}</select></label> : null}
@@ -331,7 +332,7 @@ export default async function Proje({ params, searchParams }: { params: Promise<
             <label className="f">Nereye girdi?<Sources /></label>
             <label className="f">Not<input name="note" /></label>
             <div className="wide"><Submit>Tahsilat ekle</Submit></div>
-          </form>
+          </KeepForm>
         ) : null}
       </Card>
 
@@ -354,11 +355,11 @@ export default async function Proje({ params, searchParams }: { params: Promise<
                   <td className="r">{got ? tl(got) : "—"}</td>
                   <td><span className={`badge ${BILL_BADGE[b.status]}`}>{BILL_STATUS[b.status]}</span>{b.invoiceId ? <div className="small"><Link href={`/fatura/${b.invoiceId}`}>Faturası</Link></div> : null}</td>
                   <td className="small">
-                    {manage && b.status === "TASLAK" ? <form action={setProgressBillStatus} className="inline"><input type="hidden" name="id" value={b.id} /><input type="hidden" name="status" value="ONAYLI" /><Submit className="sm">Onayla</Submit></form> : null}
+                    {manage && b.status === "TASLAK" ? <KeepForm action={setProgressBillStatus} className="inline"><input type="hidden" name="id" value={b.id} /><input type="hidden" name="status" value="ONAYLI" /><Submit className="sm">Onayla</Submit></KeepForm> : null}
                     {manage && b.status === "ONAYLI" && !b.invoiceId && can(me, "invoice.draft", "invoice.issue") ? <Link className="btn sm" href={`/fatura/yeni?proje=${p.id}&hakedis=${b.id}`}>Fatura kes</Link> : null}
-                    {manage && b.status === "ONAYLI" && !got ? <form action={setProgressBillStatus} className="inline"><input type="hidden" name="id" value={b.id} /><input type="hidden" name="status" value="TASLAK" /><Submit className="sm" confirm="Hakediş taslağa alınsın mı?">Taslağa al</Submit></form> : null}
-                    {manage && b.status !== "IPTAL" && !got ? <form action={setProgressBillStatus} className="inline"><input type="hidden" name="id" value={b.id} /><input type="hidden" name="status" value="IPTAL" /><Submit className="sm danger" confirm="Hakediş iptal edilsin mi?">İptal</Submit></form> : null}
-                    {del && b.status !== "ONAYLI" && !got ? <form action={deleteProgressBill} className="inline"><input type="hidden" name="id" value={b.id} /><Submit className="sm danger" confirm="Hakediş silinsin mi?">Sil</Submit></form> : null}
+                    {manage && b.status === "ONAYLI" && !got ? <KeepForm action={setProgressBillStatus} className="inline"><input type="hidden" name="id" value={b.id} /><input type="hidden" name="status" value="TASLAK" /><Submit className="sm" confirm="Hakediş taslağa alınsın mı?">Taslağa al</Submit></KeepForm> : null}
+                    {manage && b.status !== "IPTAL" && !got ? <KeepForm action={setProgressBillStatus} className="inline"><input type="hidden" name="id" value={b.id} /><input type="hidden" name="status" value="IPTAL" /><Submit className="sm danger" confirm="Hakediş iptal edilsin mi?">İptal</Submit></KeepForm> : null}
+                    {del && b.status !== "ONAYLI" && !got ? <KeepForm action={deleteProgressBill} className="inline"><input type="hidden" name="id" value={b.id} /><Submit className="sm danger" confirm="Hakediş silinsin mi?">Sil</Submit></KeepForm> : null}
                   </td>
                 </tr>
               );
@@ -366,7 +367,7 @@ export default async function Proje({ params, searchParams }: { params: Promise<
           </Table>
         ) : <p className="small muted">Hakediş yok.</p>}
         {manage && p.status !== "IPTAL" ? (
-          <form action={createProgressBill} className="form-grid" style={{ marginTop: 10 }}>
+          <KeepForm action={createProgressBill} className="form-grid" style={{ marginTop: 10 }}>
             <input type="hidden" name="projectId" value={p.id} />
             <label className="f">Hakediş tarihi<input type="date" name="date" defaultValue={today} /></label>
             <label className="f">Dönem başı<input type="date" name="periodStart" /></label>
@@ -378,13 +379,13 @@ export default async function Proje({ params, searchParams }: { params: Promise<
             <label className="f">Diğer kesinti (₺)<NumInput kind="money" name="otherDeduction" min="0" /></label>
             <label className="f wide">Not<input name="note" placeholder="1. hakediş" /></label>
             <div className="wide"><Submit>Hakediş yaz</Submit></div>
-          </form>
+          </KeepForm>
         ) : null}
       </details>
 
       <details className="card" id="bilgiler">
         <summary><b>Proje bilgileri</b> <span className="small muted">ad, kod, sorumlu, tarih, durum, detaylar</span></summary>
-        <form action={updateProject} className="form-grid" style={{ marginTop: 10 }}>
+        <KeepForm action={updateProject} className="form-grid" style={{ marginTop: 10 }}>
           <input type="hidden" name="id" value={p.id} />
           <label className="f wide">Proje adı<input name="name" defaultValue={p.name} required disabled={!manage} /></label>
           <label className="f">Proje kodu<input name="code" defaultValue={p.code ?? ""} maxLength={30} disabled={!manage} /></label>
@@ -395,9 +396,9 @@ export default async function Proje({ params, searchParams }: { params: Promise<
           <label className="f">Durum<select name="status" defaultValue={p.status} disabled={!manage}>{Object.entries(PROJECT_STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
           <label className="f wide">Proje detayları<textarea name="description" rows={4} defaultValue={p.description ?? ""} disabled={!manage} /></label>
           {manage ? <div className="wide"><Submit>Kaydet</Submit></div> : null}
-        </form>
+        </KeepForm>
         {del && !p.items.length && !p.collections.length && !p.progressBills.length ? (
-          <form action={deleteProject} style={{ marginTop: 10 }}><input type="hidden" name="id" value={p.id} /><Submit className="danger" confirm="Proje silinsin mi?">Projeyi sil</Submit></form>
+          <KeepForm action={deleteProject} style={{ marginTop: 10 }}><input type="hidden" name="id" value={p.id} /><Submit className="danger" confirm="Proje silinsin mi?">Projeyi sil</Submit></KeepForm>
         ) : null}
       </details>
 

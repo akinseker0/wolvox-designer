@@ -10,6 +10,7 @@ import { pickItems, quoteDefaults, docFormRefs, quoteInclude, quoteToInit } from
 import type { QLine } from "@/lib/quoteCalc";
 import { QuoteForm, type DocInit } from "../quote-form";
 import { projectChoices } from "@/lib/project";
+import { KeepForm } from "@/components/keep-form";
 
 export default async function YeniTeklif({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   await requirePerm("quotes.manage");
@@ -44,7 +45,7 @@ export default async function YeniTeklif({ searchParams }: { searchParams: Promi
             {templates.map((t) => (
               <span key={t.id} className="inline">
                 <Link className={`btn sm${tpl?.id === t.id ? " primary" : ""}`} href={`/teklifler/yeni?sablon=${t.id}${c ? `&customerId=${c.id}` : ""}`}>{t.name}</Link>
-                <form action={deleteQuoteTemplate}><input type="hidden" name="id" value={t.id} /><Submit className="sm" confirm={`"${t.name}" şablonu silinsin mi?`}>×</Submit></form>
+                <KeepForm action={deleteQuoteTemplate}><input type="hidden" name="id" value={t.id} /><Submit className="sm" confirm={`"${t.name}" şablonu silinsin mi?`}>×</Submit></KeepForm>
               </span>
             ))}
           </div>

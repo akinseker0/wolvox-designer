@@ -10,6 +10,7 @@ import { Submit } from "@/components/client";
 import { CariBulSelect } from "@/components/finder";
 import { saveServiceIntake, deliverWorkOrder, saveExternal, deleteExternal } from "@/app/actions/service";
 import { NumInput } from "@/components/num-input";
+import { KeepForm } from "@/components/keep-form";
 
 type Wo = {
   id: string; status: string; customerId: string;
@@ -55,7 +56,7 @@ export async function ServiceSection({ wo, u }: { wo: Wo; u: CurrentUser }) {
           {edit ? (
             <details style={{ marginTop: 8 }}><summary className="small">{wo.receivedAt ? "Kabul bilgilerini düzelt" : "Cihazın gelişini kaydet"}</summary>
               {/* Kayıt değişince form yeniden kurulur: alanlar her zaman kayıttaki değerle dolu açılır (eski değer kalmaz). */}
-              <form key={[wo.receivedAt?.getTime() ?? "", wo.receivedFrom ?? "", wo.faultText ?? "", wo.accessories ?? "", wo.underWarranty].join("|")} action={saveServiceIntake} className="form-grid" style={{ marginTop: 8 }}>
+              <KeepForm key={[wo.receivedAt?.getTime() ?? "", wo.receivedFrom ?? "", wo.faultText ?? "", wo.accessories ?? "", wo.underWarranty].join("|")} action={saveServiceIntake} className="form-grid" style={{ marginTop: 8 }}>
                 <input type="hidden" name="workOrderId" value={wo.id} />
                 <label className="f">Geliş tarihi ve saati<input type="datetime-local" name="receivedAt" defaultValue={local(wo.receivedAt) || now} /></label>
                 <label className="f">Getiren kişi<input name="receivedFrom" defaultValue={wo.receivedFrom ?? ""} placeholder="Müşterinin kendisi ya da getiren" /></label>
@@ -63,7 +64,7 @@ export async function ServiceSection({ wo, u }: { wo: Wo; u: CurrentUser }) {
                 <label className="f wide">Ek parçalar (cihazla gelenler)<input name="accessories" defaultValue={wo.accessories ?? ""} placeholder="Örn. adaptör, hortum, kutu" /></label>
                 {FEATURES.cihazGaranti ? <label className="f wide"><span><input type="checkbox" name="underWarranty" defaultChecked={wo.underWarranty} /> Garanti kapsamında</span></label> : null}
                 <div className="wide"><Submit className="primary">Kaydet</Submit></div>
-              </form>
+              </KeepForm>
             </details>
           ) : null}
         </Card>
@@ -75,17 +76,17 @@ export async function ServiceSection({ wo, u }: { wo: Wo; u: CurrentUser }) {
                 <div>Teslim</div><div>{dt(wo.deliveredAt)}{wo.deliveredBy ? ` · teslim eden ${wo.deliveredBy.name}` : ""}</div>
                 <div>Teslim alan</div><div>{wo.deliveredTo ?? "—"}</div>
               </div>
-              {edit ? <form action={deliverWorkOrder} style={{ marginTop: 8 }}><input type="hidden" name="workOrderId" value={wo.id} /><input type="hidden" name="undo" value="1" /><Submit className="sm" confirm="Teslim geri alınsın mı?">Teslimi geri al</Submit></form> : null}
+              {edit ? <KeepForm action={deliverWorkOrder} style={{ marginTop: 8 }}><input type="hidden" name="workOrderId" value={wo.id} /><input type="hidden" name="undo" value="1" /><Submit className="sm" confirm="Teslim geri alınsın mı?">Teslimi geri al</Submit></KeepForm> : null}
             </>
           ) : away.length ? (
             <p className="small muted">Cihaz dış serviste ({away.map((x) => x.supplier.name).join(", ")}). Dönüşü kaydedince teslim edebilirsiniz.</p>
           ) : edit && wo.status !== "CANCELLED" ? (
-            <form action={deliverWorkOrder} className="form-grid">
+            <KeepForm action={deliverWorkOrder} className="form-grid">
               <input type="hidden" name="workOrderId" value={wo.id} />
               <label className="f">Teslim tarihi ve saati<input type="datetime-local" name="deliveredAt" defaultValue={now} /></label>
               <label className="f">Teslim alan kişi<input name="deliveredTo" placeholder="Müşterinin kendisi ya da teslim alan" /></label>
               <div className="wide"><Submit className="primary" confirm="Cihaz müşteriye teslim edildi olarak kaydedilsin mi?">Teslim edildi</Submit></div>
-            </form>
+            </KeepForm>
           ) : <p className="small muted">Teslim edilmedi.</p>}
         </Card>
       </div>
@@ -106,7 +107,7 @@ export async function ServiceSection({ wo, u }: { wo: Wo; u: CurrentUser }) {
                   <td>
                     {edit ? (
                       <details><summary className="small">{x.returnedAt ? "Düzelt" : "Dönüşü kaydet"}</summary>
-                        <form action={saveExternal} className="form-grid" style={{ marginTop: 6, minWidth: 420 }}>
+                        <KeepForm action={saveExternal} className="form-grid" style={{ marginTop: 6, minWidth: 420 }}>
                           <input type="hidden" name="id" value={x.id} /><input type="hidden" name="workOrderId" value={wo.id} />
                           <SupplierSelect value={x.supplier.id} />
                           <label className="f">Gidiş tarihi<input type="datetime-local" name="sentAt" defaultValue={local(x.sentAt)} required /></label>
@@ -117,8 +118,8 @@ export async function ServiceSection({ wo, u }: { wo: Wo; u: CurrentUser }) {
                           <label className="f">Müşteriye yansıtılacak<NumInput kind="money" name="charge" defaultValue={n(x.charge) || ""} /></label>
                           <label className="f wide">Açıklama<input name="note" defaultValue={x.note ?? ""} /></label>
                           <div className="wide"><Submit className="primary">Kaydet</Submit></div>
-                        </form>
-                        <form action={deleteExternal} style={{ marginTop: 6 }}><input type="hidden" name="id" value={x.id} /><Submit className="sm danger" confirm="Dış servis kaydı silinsin mi? Firmanın hesabındaki satır ve servise yansıtılan kalem de silinir.">Sil</Submit></form>
+                        </KeepForm>
+                        <KeepForm action={deleteExternal} style={{ marginTop: 6 }}><input type="hidden" name="id" value={x.id} /><Submit className="sm danger" confirm="Dış servis kaydı silinsin mi? Firmanın hesabındaki satır ve servise yansıtılan kalem de silinir.">Sil</Submit></KeepForm>
                       </details>
                     ) : null}
                   </td>
@@ -130,7 +131,7 @@ export async function ServiceSection({ wo, u }: { wo: Wo; u: CurrentUser }) {
         {edit && !wo.deliveredAt && wo.status !== "CANCELLED" ? (
           <details style={{ marginTop: 8 }}><summary><b>Dış servise gönder</b></summary>
             {suppliers.length ? (
-              <form action={saveExternal} className="form-grid" style={{ marginTop: 8 }}>
+              <KeepForm action={saveExternal} className="form-grid" style={{ marginTop: 8 }}>
                 <input type="hidden" name="workOrderId" value={wo.id} />
                 <SupplierSelect />
                 <label className="f">Gidiş tarihi<input type="datetime-local" name="sentAt" defaultValue={now} required /></label>
@@ -139,7 +140,7 @@ export async function ServiceSection({ wo, u }: { wo: Wo; u: CurrentUser }) {
                 <label className="f">Müşteriye yansıtılacak<NumInput kind="money" name="charge" /></label>
                 <label className="f wide">Açıklama<input name="note" placeholder="Örn. pompa motoru sargı" /></label>
                 <div className="wide"><Submit className="primary">Dış servise gönder</Submit></div>
-              </form>
+              </KeepForm>
             ) : <p className="small muted">Önce dış servis firmasını cari olarak ekleyin ve &quot;Tedarikçi&quot; işaretleyin.</p>}
           </details>
         ) : null}

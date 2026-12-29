@@ -36,6 +36,7 @@ function say(form: HTMLFormElement, text: string, kind: "err" | "ok" = "err") {
   el.className = `flash ${kind} wide`;
   el.style.margin = "0 0 8px";
   el.textContent = text;
+  el.scrollIntoView({ block: "nearest", behavior: "smooth" }); // [2026-12-29] telefonda ekran dışında kalmasın
 }
 
 async function shellReady() {

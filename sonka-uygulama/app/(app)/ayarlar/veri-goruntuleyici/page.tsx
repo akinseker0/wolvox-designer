@@ -7,6 +7,7 @@ import { tableLabel } from "@/lib/tableLabels";
 import { getSetting } from "@/lib/settings";
 import { saveDbPanel } from "@/app/actions/dbPanel";
 import { Submit } from "@/components/client";
+import { KeepForm } from "@/components/keep-form";
 
 export const dynamic = "force-dynamic";
 
@@ -38,11 +39,11 @@ export default async function VeriGoruntuleyici({ searchParams }: { searchParams
       </Card>
       <Card title="phpMyAdmin bağlantısı" id="panel">
         <p className="small muted">Hosting panelindeki phpMyAdmin'in adresini yazın (gcPanel / cPanel'de phpMyAdmin'i açınca tarayıcının adres çubuğundaki adres); Veritabanı ve yedek sayfasında yalnız süper yöneticiye bir düğme olarak görünür. Boş bırakılırsa düğme görünmez. phpMyAdmin'e giriş hosting panelinin kendi şifresiyle yapılır.</p>
-        <form action={saveDbPanel} className="form-grid">
+        <KeepForm action={saveDbPanel} className="form-grid">
           <label className="f wide">Panel adresi<input name="url" type="url" placeholder="https://..." defaultValue={panel?.url ?? ""} /></label>
           <label className="f">Görünen ad (isteğe bağlı)<input name="label" placeholder="phpMyAdmin" defaultValue={panel?.label ?? ""} maxLength={60} /></label>
           <div className="wide"><Submit className="primary">Kaydet</Submit></div>
-        </form>
+        </KeepForm>
       </Card>
     </>
   );

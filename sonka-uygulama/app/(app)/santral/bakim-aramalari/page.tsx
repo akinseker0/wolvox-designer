@@ -9,6 +9,7 @@ import { Submit } from "@/components/client";
 import { addressLine } from "@/components/address";
 import { clickToCall, maintenanceCallResult } from "@/app/actions/pbx";
 import { PbxNav } from "../nav";
+import { KeepForm } from "@/components/keep-form";
 
 type SP = { sekme?: string; ac?: string };
 
@@ -54,8 +55,8 @@ export default async function BakimAramalari({ searchParams }: { searchParams: P
       {current ? (
         <Card title={current.customer.name} right={<Link href={`/musteriler/${current.customer.id}`}>Müşteri kartı</Link>}>
           <p className="small">{showPhone(current.customer.phone)} · {addressLine(current.customer.addresses[0]) || "Adres yok"} · Bakım tarihi {d(current.dueDate)}{current.customer.workOrders[0] ? ` · Son servis: ${current.customer.workOrders[0].service.name} (${d(current.customer.workOrders[0].doneAt)})` : ""}{current.callNotes[0] ? ` · Son not: ${MAINT_CALL[current.callNotes[0].result]}${current.callNotes[0].note ? " – " + current.callNotes[0].note : ""}` : ""}</p>
-          {current.customer.phone ? (active ? <form action={clickToCall} className="inline"><input type="hidden" name="number" value={current.customer.phone} /><input type="hidden" name="customerId" value={current.customer.id} /><Submit>Santralden ara</Submit></form> : <a className="btn" href={`tel:0${current.customer.phone}`}>Telefondan ara</a>) : <p className="small muted">Müşterinin telefonu yok.</p>}
-          <form action={maintenanceCallResult} className="form-grid" style={{ marginTop: 10 }}>
+          {current.customer.phone ? (active ? <KeepForm action={clickToCall} className="inline"><input type="hidden" name="number" value={current.customer.phone} /><input type="hidden" name="customerId" value={current.customer.id} /><Submit>Santralden ara</Submit></KeepForm> : <a className="btn" href={`tel:0${current.customer.phone}`}>Telefondan ara</a>) : <p className="small muted">Müşterinin telefonu yok.</p>}
+          <KeepForm action={maintenanceCallResult} className="form-grid" style={{ marginTop: 10 }}>
             <input type="hidden" name="id" value={current.id} /><input type="hidden" name="next" value="1" />
             <F label="Görüşme sonucu">
               <select name="result" required defaultValue="">
@@ -68,7 +69,7 @@ export default async function BakimAramalari({ searchParams }: { searchParams: P
             <F label="Ne zaman tekrar aransın? (Tekrar ara)"><input type="datetime-local" name="callbackAt" /></F>
             <F label="Not (İstemiyor'da neden zorunlu)" wide><textarea name="note" rows={2} /></F>
             <div className="wide inline"><Submit className="primary">Kaydet</Submit>{nextId ? <Link className="btn" href={`?ac=${nextId}`}>Atla, sıradaki</Link> : null}</div>
-          </form>
+          </KeepForm>
           <p className="small muted">Randevu verildi: servis otomatik açılır ve merkeze düşer. Ulaşılamadı: ertesi gün tekrar listeye gelir. İstemiyor: hatırlatma kapanır.</p>
         </Card>
       ) : null}

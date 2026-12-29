@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { finishReminder, snoozeReminder } from "@/app/actions/reminders";
 import { nbsp } from "@/lib/format";
+import { KeepForm } from "@/components/keep-form";
 
 type Item = { id: string; title: string; note: string | null; remindAt: string; customerId: string | null };
 
@@ -49,10 +50,10 @@ export function ReminderPopup() {
           {i.note ? <div className="small">{i.note}</div> : null}
           {i.customerId ? <a className="small" href={`/musteriler/${i.customerId}`}>Müşteri kartı</a> : null}
           <div className="inline" style={{ marginTop: 6, flexWrap: "wrap" }}>
-            <form action={finishReminder}><input type="hidden" name="id" value={i.id} /><button className="sm primary">Tamam</button></form>
-            <form action={snoozeReminder}><input type="hidden" name="id" value={i.id} /><input type="hidden" name="min" value="10" /><button className="sm">10 dk</button></form>
-            <form action={snoozeReminder}><input type="hidden" name="id" value={i.id} /><input type="hidden" name="min" value="60" /><button className="sm">1 saat</button></form>
-            <form action={snoozeReminder}><input type="hidden" name="id" value={i.id} /><input type="hidden" name="min" value="1440" /><button className="sm">Yarın</button></form>
+            <KeepForm action={finishReminder}><input type="hidden" name="id" value={i.id} /><button className="sm primary">Tamam</button></KeepForm>
+            <KeepForm action={snoozeReminder}><input type="hidden" name="id" value={i.id} /><input type="hidden" name="min" value="10" /><button className="sm">10 dk</button></KeepForm>
+            <KeepForm action={snoozeReminder}><input type="hidden" name="id" value={i.id} /><input type="hidden" name="min" value="60" /><button className="sm">1 saat</button></KeepForm>
+            <KeepForm action={snoozeReminder}><input type="hidden" name="id" value={i.id} /><input type="hidden" name="min" value="1440" /><button className="sm">Yarın</button></KeepForm>
           </div>
         </div>
       ))}

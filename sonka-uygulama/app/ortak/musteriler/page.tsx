@@ -6,6 +6,7 @@ import { AddressFields, addressLine } from "@/components/address";
 import { PageHead, Card, F, Table, Empty } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { partnerCreateCustomer } from "@/app/actions/partnerPortal";
+import { KeepForm } from "@/components/keep-form";
 
 export default async function OrtakMusteriler({ searchParams }: { searchParams: Promise<{ q?: string; yeni?: string; back?: string }> }) {
   const { partner } = await requirePartner();
@@ -23,7 +24,7 @@ export default async function OrtakMusteriler({ searchParams }: { searchParams: 
       <PageHead title="Müşteriler" sub="Yalnız sizin firmanızın müşterileri">{showForm ? null : <Link className="btn primary" href="/ortak/musteriler?yeni=1">Yeni müşteri</Link>}</PageHead>
       {showForm ? (
         <Card title="Yeni müşteri">
-          <form action={partnerCreateCustomer}>
+          <KeepForm action={partnerCreateCustomer}>
             {sp.back === "wo" || draft?.back === "wo" ? <input type="hidden" name="back" value="wo" /> : null}
             <div className="form-grid">
               <F label="Ad soyad / unvan"><input name="name" required defaultValue={draft?.name ?? ""} /></F>
@@ -32,7 +33,7 @@ export default async function OrtakMusteriler({ searchParams }: { searchParams: 
             </div>
             <AddressFields required a={draft ? { city: draft.city, district: draft.district, neighborhood: draft.neighborhood, avenue: draft.avenue, street: draft.street, apartmentName: draft.apartmentName, buildingNo: draft.buildingNo, floor: draft.floor, apartmentNo: draft.apartmentNo, addressNote: draft.addressNote } : null} />
             <div className="actions"><Link className="btn" href="/ortak/musteriler">Vazgeç</Link><Submit className="primary">Müşteriyi kaydet</Submit></div>
-          </form>
+          </KeepForm>
         </Card>
       ) : null}
       <Card title={`${rows.length}${rows.length === 300 ? "+" : ""} müşteri`} right={<form className="inline" action="/ortak/musteriler"><input name="q" defaultValue={q} placeholder="Ad ya da telefon" /><button>Ara</button></form>}>

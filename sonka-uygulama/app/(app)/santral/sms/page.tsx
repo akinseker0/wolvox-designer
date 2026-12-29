@@ -13,6 +13,7 @@ import { bulkSmsTargets, BULK_SMS_MAX } from "@/lib/smsTargets";
 import { sendSms } from "@/app/actions/pbx";
 import { FEATURES } from "@/lib/features";
 import { SmsNav, SmsOff } from "../nav";
+import { KeepForm } from "@/components/keep-form";
 
 type SP = { mod?: string; mq?: string; customerId?: string; sablon?: string; grup?: string; il?: string; ilce?: string; liste?: string; mgrup?: string; ok1?: string; ok2?: string; ok3?: string };
 
@@ -67,12 +68,12 @@ export default async function SmsGonder({ searchParams }: { searchParams: Promis
               <button className="btn sm">Hazır metni getir</button>
             </form>
             {mode === "MANUAL" ? (
-              <form action={sendSms} className="form-grid">
+              <KeepForm action={sendSms} className="form-grid">
                 <input type="hidden" name="mode" value={mode} />
                 <input type="hidden" name="customerId" value={picked?.id ?? ""} /><F label={picked ? "Farklı numara (boşsa müşterinin cebi)" : "Cep telefonu"}><input name="phone" placeholder="05xxxxxxxxx" /></F>
                 <F label="Mesaj" wide><SmsText name="message" key={tpl?.id ?? "bos"} defaultValue={tpl?.body ?? ""} vars={BASIC_VARS} required /></F>
                 <div className="wide"><Submit className="primary">SMS gönder</Submit></div>
-              </form>
+              </KeepForm>
             ) : listed?.tooMany ? <p className="small warn">Liste {BULK_SMS_MAX} kişiyi aşıyor; süzgeci daraltın.</p> : listed ? (
               <SmsRecipients filterFormId="sms-filter" action={sendSms} keep={{ mode, ...filt }} staleText="Süzgeç değişti. Alıcılar için önce Alıcıları listele'ye basın."
                 columns={["Ad Soyad", "Telefon"]} targets={listed.targets.map((r) => ({ id: r.id, cells: [r.name, showPhone(r.phone)] }))}

@@ -69,6 +69,7 @@ export function NumInput({ kind = "money", value, defaultValue, onValue, min, ma
         type="text"
         inputMode="decimal"
         autoComplete="off"
+        data-kind={kind}
         form={form}
         disabled={disabled}
         required={required}

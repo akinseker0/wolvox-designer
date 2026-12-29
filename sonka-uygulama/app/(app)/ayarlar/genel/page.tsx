@@ -13,6 +13,7 @@ import { removeLogo, resetUserTotp, saveCompany, saveLoginSecurity, saveLogo, sa
 import { negBlocked } from "@/lib/negStock";
 import { RepeatRows } from "./rows";
 import { SMS_KEYS } from "@/lib/integrations";
+import { KeepForm } from "@/components/keep-form";
 
 type Phone = { type: string; number: string; note: string };
 type Mail = { email: string; note: string };
@@ -45,12 +46,12 @@ export default async function GenelAyarlar() {
           <Card title="Firma logosu">
             <div className="inline">
               {logo ? <img src={logo.value as string} alt="Firma logosu" style={{ maxHeight: 64, maxWidth: 220, background: "#fff", border: "1px solid var(--line)", padding: 4 }} /> : <span className="muted">Logo yok</span>}
-              <form action={saveLogo} className="inline"><input type="file" name="logo" accept="image/png,image/jpeg,image/webp" required /><Submit className="sm">Logo ekle</Submit></form>
-              {logo ? <form action={removeLogo}><Submit className="sm danger" confirm="Logo kaldırılsın mı?">Kaldır</Submit></form> : null}
+              <KeepForm action={saveLogo} className="inline"><input type="file" name="logo" accept="image/png,image/jpeg,image/webp" required /><Submit className="sm">Logo ekle</Submit></KeepForm>
+              {logo ? <KeepForm action={removeLogo}><Submit className="sm danger" confirm="Logo kaldırılsın mı?">Kaldır</Submit></KeepForm> : null}
             </div>
             <p className="small muted">Teklif PDF'inin üstünde görünür; şeffaf PNG önerilir.</p>
           </Card>
-          <form action={saveCompany}>
+          <KeepForm action={saveCompany}>
             <Card title="Firma bilgileri">
               <div className="form-grid">
                 <F label="Firma adı" wide><input name="companyName" defaultValue={v("companyName")} required /></F>
@@ -87,17 +88,17 @@ export default async function GenelAyarlar() {
               </div>
               <div style={{ marginTop: 10 }}><Submit className="primary">Kaydet</Submit></div>
             </Card>
-          </form>
+          </KeepForm>
         </>
       ) : null}
 
       {general ? (
         <Card title="Eksi stok">
-          <form action={saveNegStock}>
+          <KeepForm action={saveNegStock}>
             <p className="small muted" style={{ marginTop: 0 }}>Bir satış, fatura ya da stok çıkışı depodaki miktarı eksiye düşürürse her zaman uyarı çıkar. Kutu işaretliyse işlem hiç yapılmaz. Teknisyenin işte kullandığı malzeme işi durdurmaz, yalnız uyarı verir.</p>
             <label className="f"><span><input type="checkbox" name="block" defaultChecked={negBlock} /> Stok eksiye düşecekse işlemi durdur</span></label>
             <Submit className="primary">Kaydet</Submit>
-          </form>
+          </KeepForm>
         </Card>
       ) : null}
 
@@ -105,7 +106,7 @@ export default async function GenelAyarlar() {
         <Card title="Giriş güvenliği">
           <p className="small">SMS kodu: {users.filter((x) => x.smsOtpEnabled).length} kullanıcı · 2FA: {users.filter((x) => x.totpEnabled).length} kullanıcı</p>
           {!smsReady ? <p className="small warn">Aktif SMS sağlayıcısı yok; SMS kodu açılamaz.</p> : null}
-          <form action={saveLoginSecurity}>
+          <KeepForm action={saveLoginSecurity}>
             <Table head={["Kullanıcı", "SMS kodu", "Doğrulama uygulaması"]}>
               {users.map((x) => {
                 const locked = x.role.code === "SUPERADMIN" && !u.isSuper;
@@ -120,7 +121,7 @@ export default async function GenelAyarlar() {
             </Table>
             <p className="small muted">Değişiklik kullanıcının bir sonraki girişinde geçerli olur. Doğrulama uygulaması açılan kullanıcı ilk girişte QR kodu okutur; telefonunu kaybeden kullanıcı için "Sıfırla"ya basın.</p>
             <Submit className="primary">Kaydet</Submit>
-          </form>
+          </KeepForm>
         </Card>
       ) : null}
 

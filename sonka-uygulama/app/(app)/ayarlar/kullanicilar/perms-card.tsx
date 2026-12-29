@@ -5,6 +5,7 @@ import { Card } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { saveUserPerms } from "@/app/actions/settings";
 import { PermBoxes } from "./perm-boxes";
+import { KeepForm } from "@/components/keep-form";
 
 /**
  * [MÜŞTERİ 2026-12-28] Kişinin yetkileri onay kutusu: üstte rol (hazır yetkiler), altında tüm yetkiler. Rolden farklı
@@ -22,13 +23,13 @@ export async function UserPermsCard({ userId, me }: { userId: string; me: Curren
   const eff = effectivePerms(u.role.permissions.map((p) => p.permission), u.permOverrides);
   const lockedKeys = me.isSuper ? [] : [...visible].filter((k) => !me.perms.has(k));
   return (
-    <form action={saveUserPerms}>
+    <KeepForm action={saveUserPerms}>
       <input type="hidden" name="id" value={u.id} />
       <Card title="Yetkiler" id="yetkiler">
         {self ? <p className="small muted">Kendi yetkilerinizi buradan değiştiremezsiniz; başka bir yönetici değiştirebilir.</p> : null}
         <PermBoxes groups={groups} presets={roles.map((r) => ({ id: r.id, name: r.name, perms: r.permissions.map((p) => p.permission).filter((k) => visible.has(k)) }))} roleId={u.roleId} checked={[...eff].filter((k) => visible.has(k))} locked={self} lockedKeys={lockedKeys} />
         {self ? null : <div className="actions" style={{ marginTop: 10 }}><Submit className="primary" confirm="Bu kişinin yetkileri değişsin mi?">Yetkileri kaydet</Submit></div>}
       </Card>
-    </form>
+    </KeepForm>
   );
 }

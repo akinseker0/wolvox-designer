@@ -14,6 +14,7 @@ import { PeriodNav } from "../../period-nav";
 import { MovementTable } from "../../movements";
 import { FisForm } from "@/components/fis-form";
 import { NumInput } from "@/components/num-input";
+import { KeepForm } from "@/components/keep-form";
 
 type SP = Record<string, string | undefined>;
 const METHODS: [string, string][] = [["", "Tümü"], ["CASH", "Nakit"], ["CARD", "Kart"], ["TRANSFER", "Havale"]];
@@ -70,12 +71,12 @@ export default async function KasaDetay({ params, searchParams }: { params: Prom
         <Card title="Nakit">
           <div className="grid g2">
             <div className="stat"><div className="v">{tl(bal("CASH"))}</div><div className="l">Kasadaki nakit</div></div>
-            <form action={handoverCash} className="inline">
+            <KeepForm action={handoverCash} className="inline">
               <input type="hidden" name="cashboxId" value={id} />
               <label className="f">Merkeze teslim · Tutar<NumInput kind="money" name="amount" min="0.01" max={Math.max(0, bal("CASH"))} defaultValue={Math.max(0, bal("CASH")).toFixed(2)} required /></label>
               <label className="f">Açıklama<input name="note" placeholder="İsteğe bağlı" /></label>
               <Submit className="primary" confirm="Nakit merkez kasaya geçsin mi?">Teslim et</Submit>
-            </form>
+            </KeepForm>
           </div>
           <p className="small muted">Personel kasasında yalnızca sahada alınan nakit durur. Teslim edilen tutar merkez nakit kasasına geçer.</p>
         </Card>
@@ -120,14 +121,14 @@ export default async function KasaDetay({ params, searchParams }: { params: Prom
       {box.type !== "TECHNICIAN" && can(u, "finance.allCash") && p.kind !== "tumu" && p.from && p.to ? (
         <Card title="Kasa kapat">
           <p className="small muted">{p.label} dönemi kayda alınır. Bakiye sıfırlanmaz; nakit teslimi ayrıdır.</p>
-          <form action={closeCashPeriod} className="inline">
+          <KeepForm action={closeCashPeriod} className="inline">
             <input type="hidden" name="cashboxId" value={id} />
             <input type="hidden" name="from" value={isoDate(p.from)} />
             <input type="hidden" name="to" value={isoDate(new Date(p.to.getTime() - 86400000))} />
             <label className="f">Sayılan nakit (beklenen {tl(expected)}) · isteğe bağlı<NumInput kind="money" name="counted" /></label>
             <label className="f">Not<input name="note" placeholder="Örn. akşam sayımı" /></label>
             <Submit className="primary">Dönemi kapat</Submit>
-          </form>
+          </KeepForm>
         </Card>
       ) : null}
 
@@ -144,7 +145,7 @@ export default async function KasaDetay({ params, searchParams }: { params: Prom
                     <td className="r">{c.counted == null ? "—" : tl(c.counted)}</td>
                     <td className={`r ${diff == null ? "" : diff < 0 ? "neg" : diff > 0 ? "pos" : ""}`}>{diff == null ? "—" : tl(diff)}</td>
                     <td>{c.note ?? ""}</td>
-                    <td>{!c.undoneAt && can(u, "finance.allCash") ? <form action={undoCashPeriod}><input type="hidden" name="id" value={c.id} /><Submit className="sm danger" confirm="Kapatılan dönem geri alınsın mı?">Geri al</Submit></form> : null}</td>
+                    <td>{!c.undoneAt && can(u, "finance.allCash") ? <KeepForm action={undoCashPeriod}><input type="hidden" name="id" value={c.id} /><Submit className="sm danger" confirm="Kapatılan dönem geri alınsın mı?">Geri al</Submit></KeepForm> : null}</td>
                   </tr>
                 );
               })}

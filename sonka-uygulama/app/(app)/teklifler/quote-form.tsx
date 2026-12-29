@@ -4,6 +4,7 @@ import { UrunBul } from "@/components/finder";
 import { money } from "@/lib/format";
 import { quoteCalc, lineCalc, convertPrice, parsePct, pctAmount, QUOTE_STATUS, DOC_CURRENCIES, type QLine } from "@/lib/quoteCalc";
 import { NumInput } from "@/components/num-input";
+import { KeepForm } from "@/components/keep-form";
 
 /** Kayıtlı ürün / hizmet: fiyat müşterinin fiyat listesinden (lib/pricing.ts) kendi para biriminde gelir. */
 export type PickItem = { id: string; kind: "P" | "S"; name: string; code: string | null; unit: string | null; price: number; currency: string; vatRate: number; incl: boolean; discountPct: number; source: string; description?: string | null };
@@ -103,7 +104,7 @@ export function QuoteForm({ action, items, init, customer, picker, vatRates, rat
         {customer && items.some((i) => i.source !== "Ürün kartı" && i.source !== "Hizmet") ? <p className="small muted" style={{ marginTop: 6 }}>Ürün fiyatları bu müşterinin fiyat listesinden gelir.</p> : null}
       </div>
 
-      <form id="qf" action={action}>
+      <KeepForm id="qf" action={action}>
       {init.id ? <input type="hidden" name="id" value={init.id} /> : null}
       {init.quoteId ? <input type="hidden" name="quoteId" value={init.quoteId} /> : null}
       <input type="hidden" name="lines" value={payload} />
@@ -219,7 +220,7 @@ export function QuoteForm({ action, items, init, customer, picker, vatRates, rat
         <span>{rows.length} satır · {fmt(calc.total)}</span>
         <button className="primary" disabled={!rows.length || (order && !customer)}>{order ? (init.id ? "Siparişi kaydet" : "Siparişi oluştur") : init.id ? "Kaydet ve PDF'e git" : "Teklifi oluştur"}</button>
       </div>
-      </form>
+      </KeepForm>
     </div>
   );
 }

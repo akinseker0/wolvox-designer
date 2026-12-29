@@ -8,6 +8,7 @@ import { getSetting } from "@/lib/settings";
 import { PageHead, Card, Table, Empty, Badge } from "@/components/ui";
 import { CopyButton, Submit, TrackedLink } from "@/components/client";
 import { cancelPaymentLink, checkPaymentLink, markPaymentLinkShared, sendPaymentLinkSms } from "@/app/actions/pay";
+import { KeepForm } from "@/components/keep-form";
 
 const dt = (x: Date | null) => (x ? nbsp(x.toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", dateStyle: "short", timeStyle: "short" })) : "—");
 const waPhone = (p: string) => { const x = p.replace(/\D/g, "").replace(/^0+/, ""); return x.length === 10 ? `90${x}` : x; };
@@ -46,20 +47,20 @@ export default async function PayLinkPage({ params }: { params: Promise<{ id: st
               <div className="inline" style={{ margin: "8px 0" }}><input readOnly value={url} style={{ flex: 1, minWidth: 0 }} /><CopyButton text={url} /></div>
               <div className="inline">
                 {phone ? <TrackedLink className="btn sm" href={`https://wa.me/${waPhone(phone)}?text=${encodeURIComponent(text)}`} action={markPaymentLinkShared} fields={{ id: l.id, via: "WHATSAPP" }}>WhatsApp ile gönder</TrackedLink> : null}
-                {mayAct ? <form action={checkPaymentLink}><input type="hidden" name="id" value={l.id} /><Submit className="sm">Ödeme durumunu sorgula</Submit></form> : null}
-                {mayAct ? <form action={cancelPaymentLink}><input type="hidden" name="id" value={l.id} /><Submit className="sm danger" confirm="Link iptal edilsin mi? Müşteri bu linkle artık ödeme yapamaz.">Linki iptal et</Submit></form> : null}
+                {mayAct ? <KeepForm action={checkPaymentLink}><input type="hidden" name="id" value={l.id} /><Submit className="sm">Ödeme durumunu sorgula</Submit></KeepForm> : null}
+                {mayAct ? <KeepForm action={cancelPaymentLink}><input type="hidden" name="id" value={l.id} /><Submit className="sm danger" confirm="Link iptal edilsin mi? Müşteri bu linkle artık ödeme yapamaz.">Linki iptal et</Submit></KeepForm> : null}
               </div>
             </>
           ) : null}
         </Card>
         {l.status === "PENDING" && mayAct ? (
           <Card title="SMS ile gönder">
-            <form action={sendPaymentLinkSms} className="form-grid">
+            <KeepForm action={sendPaymentLinkSms} className="form-grid">
               <input type="hidden" name="id" value={l.id} />
               <label className="f wide">Cep telefonu<input name="phone" defaultValue={phone} inputMode="tel" required /></label>
               <label className="f wide">Mesaj (ödeme linki mesajda kalmalı)<textarea name="message" rows={4} defaultValue={text} maxLength={600} /></label>
               <div className="wide"><Submit className="primary">SMS gönder</Submit></div>
-            </form>
+            </KeepForm>
           </Card>
         ) : null}
       </div>

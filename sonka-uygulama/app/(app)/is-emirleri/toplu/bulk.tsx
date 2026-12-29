@@ -4,6 +4,7 @@ import { createBulkWorkOrders, previewBulkWorkOrders } from "@/app/actions/worko
 import { Submit } from "@/components/client";
 import { readTableFile } from "@/lib/sheetRead";
 import { FEATURES } from "@/lib/features";
+import { KeepForm } from "@/components/keep-form";
 
 type Row = { ad: string; tel: string; il: string; ilce: string; adres: string; hizmet: string; tarih: string; aciklama: string; firma: string };
 type Preview = Awaited<ReturnType<typeof previewBulkWorkOrders>>;
@@ -47,7 +48,7 @@ export function BulkWo({ techs, users, meId, companyName }: { techs: { id: strin
   const firms = prev ? [...new Set([...prev.unmatchedFirms, ...rows.map((r) => r.firma.trim()).filter((f) => f && firmMap[key(f)])])] : [];
 
   return (
-    <form action={createBulkWorkOrders}>
+    <KeepForm action={createBulkWorkOrders}>
       <input type="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={onFile} />
       {err ? <p className="flash err">{err}</p> : null}
       {pending ? <p className="small muted">Satırlar kontrol ediliyor…</p> : null}
@@ -97,6 +98,6 @@ export function BulkWo({ techs, users, meId, companyName }: { techs: { id: strin
           </div>
         </>
       ) : null}
-    </form>
+    </KeepForm>
   );
 }

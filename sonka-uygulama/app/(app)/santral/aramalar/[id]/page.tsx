@@ -9,6 +9,7 @@ import { Submit } from "@/components/client";
 import { saveCallNote } from "@/app/actions/pbx";
 import { PbxNav } from "../../nav";
 import { jl } from "@/lib/jsonList";
+import { KeepForm } from "@/components/keep-form";
 
 export default async function Arama({ params }: { params: Promise<{ id: string }> }) {
   await requirePerm("pbx.recordings");
@@ -39,13 +40,13 @@ export default async function Arama({ params }: { params: Promise<{ id: string }
         <p className="small"><b>Ses kaydını dinleyenler:</b> {listens.length ? listens.map((l) => `${name(l.userId)} (${dt(l.at)})`).join(", ") : "—"}</p>
       </Card>
       <Card title="Görüşme notu">
-        <form action={saveCallNote} className="form-grid">
+        <KeepForm action={saveCallNote} className="form-grid">
           <input type="hidden" name="id" value={c.id} />
           <F label="Konu"><select name="topic" defaultValue={c.topic ?? ""}><option value="">—</option>{Object.entries(TOPIC).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></F>
           <F label="Not" wide><textarea name="note" rows={3} defaultValue={c.note ?? ""} /></F>
           {c.customer ? <label className="small wide"><input type="checkbox" name="toCustomer" defaultChecked /> Notu müşteri kartına da ekle</label> : null}
           <div className="wide"><Submit className="primary">Notu kaydet</Submit></div>
-        </form>
+        </KeepForm>
       </Card>
     </>
   );

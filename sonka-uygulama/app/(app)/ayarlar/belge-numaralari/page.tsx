@@ -6,6 +6,7 @@ import { DOC_TYPES, ensureCounters, previewDocNo } from "@/lib/doc-counter";
 import { PageHead, Card, Table, Badge, F } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { saveDocCounter } from "@/app/actions/settings";
+import { KeepForm } from "@/components/keep-form";
 
 /** Belge numaraları (Wolvox: Fiş / fatura sayaçları, FATURAFISSAYAC). */
 export default async function BelgeNumaralari({ searchParams }: { searchParams: Promise<{ duzenle?: string; yeni?: string }> }) {
@@ -45,7 +46,7 @@ export default async function BelgeNumaralari({ searchParams }: { searchParams: 
 
 function CounterForm({ c }: { c: DocCounter | null }) {
   return (
-    <form action={saveDocCounter}>
+    <KeepForm action={saveDocCounter}>
       {c ? <input type="hidden" name="id" value={c.id} /> : null}
       <Card title={c ? `${c.code} sayacını düzenle` : "Yeni sayaç"}>
         <div className="form-grid">
@@ -70,6 +71,6 @@ function CounterForm({ c }: { c: DocCounter | null }) {
           <Submit className="primary">Sayacı kaydet</Submit>
         </div>
       </Card>
-    </form>
+    </KeepForm>
   );
 }

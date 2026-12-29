@@ -9,6 +9,7 @@ import { PageHead, Card, SubTabs, Stat, Table } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { copyBudgetFromPrev, saveBudgets } from "@/app/actions/incomeExpense";
 import { NumInput } from "@/components/num-input";
+import { KeepForm } from "@/components/keep-form";
 
 /** [MÜŞTERİ 12a.5, 12c.6] Aylık gider bütçesi: kategori başına tutar, gerçekleşen ve fark. */
 export default async function GiderButcesi({ searchParams }: { searchParams: Promise<{ ay?: string }> }) {
@@ -35,7 +36,7 @@ export default async function GiderButcesi({ searchParams }: { searchParams: Pro
         <Link className="btn sm" href={`/finans/gelir-gider/butce?ay=${shiftMonth(month, -1)}`}>‹</Link><b>{monthLabel(month)}</b><Link className="btn sm" href={`/finans/gelir-gider/butce?ay=${shiftMonth(month, 1)}`}>›</Link>
         <Link className="btn sm" href={`/finans/gelir-gider?ay=${month}`}>Gelir / gider</Link>
         <Link className="btn sm" href={`/finans/gelir-gider/rapor?donem=ay&yil=${month.slice(0, 4)}`}>Rapor</Link>
-        {prevCount ? <form action={copyBudgetFromPrev}><input type="hidden" name="month" value={month} /><Submit className="sm" confirm="Önceki ayın bütçesi bu aya kopyalansın mı? Bu ayın aynı kategorideki tutarları değişir.">Önceki aydan kopyala</Submit></form> : null}
+        {prevCount ? <KeepForm action={copyBudgetFromPrev}><input type="hidden" name="month" value={month} /><Submit className="sm" confirm="Önceki ayın bütçesi bu aya kopyalansın mı? Bu ayın aynı kategorideki tutarları değişir.">Önceki aydan kopyala</Submit></KeepForm> : null}
       </div>
       <div className="grid g3" style={{ marginBottom: 14 }}>
         <Stat color="blue" label="Bütçe" value={tl(tb)} />
@@ -43,7 +44,7 @@ export default async function GiderButcesi({ searchParams }: { searchParams: Pro
         <Stat color={tb - ta < 0 ? "orange" : "green"} label="Bütçeli kategorilerde kalan" value={tl([...bud].reduce((s, [k, v]) => s + v - (act.get(k) ?? 0), 0))} />
       </div>
       <Card title="Kategori bütçeleri">
-        <form action={saveBudgets}>
+        <KeepForm action={saveBudgets}>
           <input type="hidden" name="month" value={month} />
           <Table head={["Kategori", "Bütçe (₺)", <span key="a" className="r">Gerçekleşen</span>, <span key="f" className="r">Kalan</span>, <span key="p" className="r">Kullanım</span>]}>
             {shown.map((c) => {
@@ -65,7 +66,7 @@ export default async function GiderButcesi({ searchParams }: { searchParams: Pro
             <Submit className="primary">Bütçeyi kaydet</Submit>
           </div>
           <p className="small muted">Boş bırakılan ya da 0 yazılan kategorinin bütçesi silinir.</p>
-        </form>
+        </KeepForm>
       </Card>
     </>
   );

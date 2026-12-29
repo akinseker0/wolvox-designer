@@ -12,6 +12,7 @@ import { despatchState, despatchCheck, DESPATCH_STATUS } from "@/lib/einvoice/de
 import { PROVIDER_LABEL } from "@/lib/einvoice/manager";
 import { companyInfo } from "@/lib/quoteData";
 import { ShippingFields } from "../shipping-fields";
+import { KeepForm } from "@/components/keep-form";
 
 export default async function Irsaliye({ params }: { params: Promise<{ id: string }> }) {
   const me = await requirePerm("waybills.manage");
@@ -84,16 +85,16 @@ export default async function Irsaliye({ params }: { params: Promise<{ id: strin
           {live ? (
             <Card title={w.status === "TESLIM" ? "Teslim kaydı" : "Teslim edildi olarak işaretle"}>
               {w.status === "TESLIM" ? (
-                <form action={deliverWaybill}><input type="hidden" name="id" value={w.id} /><input type="hidden" name="undo" value="1" /><Submit confirm="Teslim kaydı geri alınsın mı?">Teslim kaydını geri al</Submit></form>
+                <KeepForm action={deliverWaybill}><input type="hidden" name="id" value={w.id} /><input type="hidden" name="undo" value="1" /><Submit confirm="Teslim kaydı geri alınsın mı?">Teslim kaydını geri al</Submit></KeepForm>
               ) : (
-                <form action={deliverWaybill} className="form-grid">
+                <KeepForm action={deliverWaybill} className="form-grid">
                   <input type="hidden" name="id" value={w.id} />
                   <F label="Teslim tarihi"><input type="date" name="deliveredAt" required defaultValue={isoDate(new Date())} /></F>
                   <F label="Teslim alan"><input name="receivedBy" required maxLength={120} /></F>
                   <F label="Not" wide><input name="receivedNote" maxLength={500} /></F>
                   <F label="İmzalı irsaliye fotoğrafı (isteğe bağlı)" wide><input type="file" name="photo" accept="image/*,application/pdf" capture="environment" /></F>
                   <div className="wide"><Submit>Teslimi kaydet</Submit></div>
-                </form>
+                </KeepForm>
               )}
             </Card>
           ) : null}
@@ -104,17 +105,17 @@ export default async function Irsaliye({ params }: { params: Promise<{ id: strin
                   <div key={p.id} className="small">
                     {p.url.toLowerCase().endsWith(".pdf") ? <a href={p.url} target="_blank" rel="noreferrer">PDF</a> : <a href={p.url} target="_blank" rel="noreferrer"><img src={p.url} alt={p.note ?? "Belge"} style={{ width: 110, height: 110, objectFit: "cover", borderRadius: 6 }} /></a>}
                     <div>{p.note ?? ""}</div>
-                    <form action={deleteWaybillPhoto}><input type="hidden" name="id" value={p.id} /><Submit className="sm" confirm="Belge silinsin mi?">Sil</Submit></form>
+                    <KeepForm action={deleteWaybillPhoto}><input type="hidden" name="id" value={p.id} /><Submit className="sm" confirm="Belge silinsin mi?">Sil</Submit></KeepForm>
                   </div>
                 ))}
               </div>
             ) : <p className="muted small">Henüz belge yok.</p>}
-            <form action={addWaybillPhoto} className="inline" style={{ marginTop: 8 }}>
+            <KeepForm action={addWaybillPhoto} className="inline" style={{ marginTop: 8 }}>
               <input type="hidden" name="id" value={w.id} />
               <input type="file" name="photo" accept="image/*,application/pdf" required />
               <input name="note" placeholder="Açıklama" maxLength={200} />
               <Submit>Ekle</Submit>
-            </form>
+            </KeepForm>
           </Card>
           {live && w.customer && t === "SATIS" ? (
             <Card title="WhatsApp ile bildir">
@@ -126,11 +127,11 @@ export default async function Irsaliye({ params }: { params: Promise<{ id: strin
           {live && w.einvStatus === "GONDERILDI" ? <Card title="Sevk bilgisi"><p className="small muted">e-İrsaliye olarak gönderildi; sevk bilgisi resmi belgede değişmez.</p></Card> : null}
           {live && w.einvStatus !== "GONDERILDI" ? (
             <Card title="Sevk bilgisi">
-              <form action={updateWaybillShipping}>
+              <KeepForm action={updateWaybillShipping}>
                 <input type="hidden" name="id" value={w.id} />
                 <ShippingFields vehicles={vehicles} w={w} supplierDoc={t === "ALIS" || t === "ALIS_IADE"} />
                 <div className="row-actions"><Submit>Kaydet</Submit></div>
-              </form>
+              </KeepForm>
             </Card>
           ) : null}
           {eAllowed && dst && (dst.enabled || w.einvStatus) ? (
@@ -154,27 +155,27 @@ export default async function Irsaliye({ params }: { params: Promise<{ id: strin
                 {w.einvStatus === "GONDERILDI" ? <><a className="btn sm" href={`/irsaliye-pdf/${w.id}/e-irsaliye?tur=pdf`}>Resmi PDF</a><a className="btn sm" href={`/irsaliye-pdf/${w.id}/e-irsaliye?tur=xml`}>Resmi XML</a></> : null}
               </div>
               {live && dst.enabled && !eProblems.length && (!w.einvStatus || w.einvStatus === "RED" || (w.einvStatus === "DENEME" && dst.mode === "AKTIF")) ? (
-                <form action={sendEDespatch} className="inline" style={{ marginTop: 8, flexWrap: "wrap" }}>
+                <KeepForm action={sendEDespatch} className="inline" style={{ marginTop: 8, flexWrap: "wrap" }}>
                   <input type="hidden" name="id" value={w.id} />
                   {dst.mode === "AKTIF" ? <input name="alias" placeholder="Alıcı posta kutusu (boşsa sorulur)" maxLength={200} style={{ minWidth: 240 }} /> : null}
                   <Submit className="primary" confirm={dst.mode === "AKTIF" ? `e-İrsaliye ${PROVIDER_LABEL[dst.provider]}${dst.env === "TEST" ? " test ortamına" : " üzerinden GİB'e"} gönderilsin mi? Gönderilen e-İrsaliye geri alınamaz.` : "e-İrsaliye deneme kaydı oluşturulsun mu?"}>{dst.mode === "AKTIF" ? "e-İrsaliye gönder" : "e-İrsaliye (deneme)"}</Submit>
-                </form>
+                </KeepForm>
               ) : null}
               {live && w.einvStatus === "HATA" ? (
-                <form action={resendEDespatch} style={{ marginTop: 8 }}><input type="hidden" name="id" value={w.id} /><Submit className="primary" confirm="Aynı ETTN ile yeniden gönderilsin mi?">Yeniden gönder</Submit></form>
+                <KeepForm action={resendEDespatch} style={{ marginTop: 8 }}><input type="hidden" name="id" value={w.id} /><Submit className="primary" confirm="Aynı ETTN ile yeniden gönderilsin mi?">Yeniden gönder</Submit></KeepForm>
               ) : null}
               {live && w.einvProvider && w.einvProvider !== "SIMULASYON" && w.einvStatus !== "RED" ? (
-                <form action={refreshDespatchStatus} style={{ marginTop: 8 }}><input type="hidden" name="id" value={w.id} /><Submit>Durum sor</Submit></form>
+                <KeepForm action={refreshDespatchStatus} style={{ marginTop: 8 }}><input type="hidden" name="id" value={w.id} /><Submit>Durum sor</Submit></KeepForm>
               ) : null}
             </Card>
           ) : null}
           {live && can(me, "waybills.cancel") ? (
             <Card title="İrsaliyeyi iptal et">
-              <form action={cancelWaybill} className="inline">
+              <KeepForm action={cancelWaybill} className="inline">
                 <input type="hidden" name="id" value={w.id} />
                 <input name="reason" placeholder="İptal nedeni" required maxLength={300} style={{ minWidth: 220 }} />
                 <Submit className="danger" confirm="İrsaliye iptal edilsin mi? Stok hareketi geri alınır.">İptal et</Submit>
-              </form>
+              </KeepForm>
             </Card>
           ) : null}
         </div>

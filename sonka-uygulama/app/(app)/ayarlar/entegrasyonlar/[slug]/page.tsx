@@ -16,6 +16,7 @@ import { yzDeneAction } from "@/app/actions/sor";
 import { PAY_STATUS } from "@/lib/pay/core";
 import { tl } from "@/lib/format";
 import type { PaymentProvider } from "@prisma/client";
+import { KeepForm } from "@/components/keep-form";
 
 const GEO_LABEL = { EXACT: "Kapı düzeyinde (kesin)", STREET: "Sokak düzeyinde", NEIGHBORHOOD: "Mahalle düzeyinde", DISTRICT: "İlçe düzeyinde (yaklaşık)", NONE: "Konumu yok" } as const;
 const PAY_OF: Record<string, PaymentProvider> = { ODEAL_PAY: "ODEAL", PAYTR: "PAYTR", IYZICO: "IYZICO" };
@@ -56,7 +57,7 @@ export default async function EntegrasyonDuzenle({ params }: { params: Promise<{
   return (
     <>
       <PageHead title={def.label} sub={def.desc}><Link className="btn" href="/ayarlar/entegrasyonlar">Entegrasyonlara dön</Link></PageHead>
-      <form action={saveIntegration}>
+      <KeepForm action={saveIntegration}>
         <input type="hidden" name="key" value={def.key} />
         <Card>
           {def.note ? <p className="small muted">{def.note}</p> : null}
@@ -68,12 +69,12 @@ export default async function EntegrasyonDuzenle({ params }: { params: Promise<{
           {def.group === "SMS" ? <p className="small muted">Aynı anda tek SMS sağlayıcısı aktif olur; bunu açınca diğeri kapanır.</p> : null}
           <div className="actions" style={{ marginTop: 10 }}><Submit className="primary">Kaydet</Submit></div>
         </Card>
-      </form>
+      </KeepForm>
       {def.group === "SMS" ? (
         <>
         <Card title="Bağlantıyı test et">
           <p className="small muted">{def.key === "ILETIMERKEZI" ? "Kayıtlı bilgilerle hesaba bağlanır; bakiyeyi ve onaylı SMS başlıklarını gösterir. SMS gitmez, kontör düşmez." : "Bu sağlayıcıda SMS göndermeden bağlantı testi yok; aşağıdaki deneme SMS'ini kullanın."}</p>
-          {def.key === "ILETIMERKEZI" ? <form action={checkSmsProvider}><input type="hidden" name="key" value={def.key} /><Submit className="btn">Bağlantıyı test et</Submit></form> : null}
+          {def.key === "ILETIMERKEZI" ? <KeepForm action={checkSmsProvider}><input type="hidden" name="key" value={def.key} /><Submit className="btn">Bağlantıyı test et</Submit></KeepForm> : null}
         </Card>
         <Card title="Son gönderimler">
           {smsLogs.length === 0 ? <p className="small muted">Bu sağlayıcıdan gönderim yok.</p> : (
@@ -85,11 +86,11 @@ export default async function EntegrasyonDuzenle({ params }: { params: Promise<{
         </Card>
         <Card title="Deneme SMS'i">
           <p className="small muted">Kaydedilmiş bilgilerle yazdığınız numaraya tek bir deneme mesajı gönderir (kontör düşer). Sağlayıcı aktif olmasa da denenebilir.</p>
-          <form action={testSms} className="inline">
+          <KeepForm action={testSms} className="inline">
             <input type="hidden" name="key" value={def.key} />
             <input name="phone" placeholder="05xxxxxxxxx" inputMode="tel" />
             <Submit className="btn" confirm="Bu numaraya gerçek bir deneme SMS'i gönderilecek. Devam edilsin mi?">Deneme SMS'i gönder</Submit>
-          </form>
+          </KeepForm>
           {def.fields.some((f) => f.k === "sendUrl") ? <p className="small muted" style={{ marginTop: 8 }}>Bu sağlayıcının API belgesine kopyadan ulaşılamadı; gönderim adresini sağlayıcının verdiği HTTP API belgesinden şablon olarak girin.</p> : null}
         </Card>
         </>
@@ -98,7 +99,7 @@ export default async function EntegrasyonDuzenle({ params }: { params: Promise<{
           <Card title="Bağlantıyı dene">
             <p className="small muted">Kayıtlı bilgilerle {def.label.replace(" online tahsilat", "")} hesabına bağlanmayı dener; ödeme ya da para hareketi oluşturmaz.
               Yeni kurulumda önce test kutusu işaretliyken deneyin, sağlayıcının test kartıyla bir ödeme yapın, sonra canlıya alın.</p>
-            <form action={testPaymentProvider} className="inline"><input type="hidden" name="provider" value={provider} /><Submit className="btn">Bağlantıyı dene</Submit></form>
+            <KeepForm action={testPaymentProvider} className="inline"><input type="hidden" name="provider" value={provider} /><Submit className="btn">Bağlantıyı dene</Submit></KeepForm>
           </Card>
           <Card title="Son ödeme denemeleri">
             {recent.length === 0 ? <p className="small muted">Henüz yok.</p> : (
@@ -117,13 +118,13 @@ export default async function EntegrasyonDuzenle({ params }: { params: Promise<{
       ) : def.key === "YAPAY_ZEKA" ? (
         <Card title="Servisleri dene">
           <p className="small muted">Kayıtlı anahtarlarla her servise örnek bir soru sorar ve cevap süresini gösterir. Firmanın hiçbir verisi gönderilmez. Anahtarı yanlış ya da kotası dolmuş servis burada görünür.</p>
-          <form action={yzDeneAction}><Submit className="btn">Servisleri dene</Submit></form>
+          <KeepForm action={yzDeneAction}><Submit className="btn">Servisleri dene</Submit></KeepForm>
         </Card>
       ) : def.key === "GOOGLE_MAPS" ? (
         <>
           <Card title="Sunucu anahtarını test et">
             <p className="small muted">Kayıtlı sunucu anahtarıyla sabit bir deneme adresini Google'da arar; müşteri bilgisi gönderilmez.</p>
-            <form action={testMapsKey} className="inline"><Submit className="btn">Sunucu anahtarını test et</Submit></form>
+            <KeepForm action={testMapsKey} className="inline"><Submit className="btn">Sunucu anahtarını test et</Submit></KeepForm>
           </Card>
           <Card title="Müşteri konumlarının doğruluğu">
             <div className="tscroll"><table className="table"><thead><tr><th>Doğruluk</th><th className="r">Adres</th></tr></thead><tbody>
@@ -151,7 +152,7 @@ function EfaturaForm({ def, s, cfg, field }: { def: NonNullable<ReturnType<typeo
   return (
     <>
       <PageHead title={def.label} sub={def.desc}><Link className="btn" href="/ayarlar/entegrasyonlar">Entegrasyonlara dön</Link></PageHead>
-      <form action={saveIntegration}>
+      <KeepForm action={saveIntegration}>
         <input type="hidden" name="key" value={def.key} />
         <ShowByProvider />
         <Card title="Genel ayarlar">
@@ -173,11 +174,11 @@ function EfaturaForm({ def, s, cfg, field }: { def: NonNullable<ReturnType<typeo
           <div data-prov="EDM" hidden={prov !== "EDM"}><div className="form-grid" style={{ marginTop: 8 }}>{of("irs-EDM").map(field)}</div>{adv("irs-EDM")}</div>
           <div className="actions" style={{ marginTop: 10 }}><Submit className="primary">Kaydet</Submit></div>
         </Card>
-      </form>
+      </KeepForm>
       <Card title="Bağlantıyı test et">
         <p className="small muted">Kayıtlı bilgilerle seçili entegratöre bağlanır ve kalan kontörü gösterir; fatura göndermez, kontör harcamaz.
           Önce &quot;Entegratörün test ortamı&quot; işaretliyken deneyin. Kaydetmeden önce yapılan değişiklikler denenmez.</p>
-        <form action={testEinvoice} className="inline"><Submit className="btn">Bağlantıyı test et</Submit></form>
+        <KeepForm action={testEinvoice} className="inline"><Submit className="btn">Bağlantıyı test et</Submit></KeepForm>
         <p className="small muted" style={{ marginTop: 8 }}>EDM ile canlıda fatura numarasını Sonka verir: Ayarlar &gt; <Link href="/ayarlar/belge-numaralari">Belge numaraları</Link>&apos;ndaki e-Fatura ve e-Arşiv sayaçlarının 3 harflik serisi EDM&apos;de tanımlı seriyle aynı olmalı. BirFatura numarayı kendisi verir.</p>
       </Card>
     </>

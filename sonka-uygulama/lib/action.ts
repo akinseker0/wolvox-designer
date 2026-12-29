@@ -33,7 +33,29 @@ function withParam(path: string, k: string, v: string) {
 /** Hata mesajıyla geldiği sayfaya döner. */
 export async function fail(msg: string, path?: string): Promise<never> {
   await takeNegative(); // işlem geri alındı; eksi stok uyarısı geçersiz
-  redirect(withParam(path ?? (await backPath()), "hata", msg));
+  const back = await backPath();
+  const target = path ?? back;
+  // [2026-12-29] KeepForm'dan gelen gönderim: adres değişirse sayfa baştan kurulur ve yazılanlar silinir.
+  // Aynı sayfaya dönülüyorsa hata çerezle verilir, adres aynı kalır; form hatayı kendisi gösterir.
+  const jar = await cookies();
+  // yalnız KeepForm'un o anda gönderdiği sunucu işleminde (çerezdeki kimlik = çağrılan işlem); başka form ya da API çağrısı eskisi gibi yönlenir
+  const act = (await headers()).get("next-action");
+  if (act && jar.get(KEEP)?.value === act && samePath(target, back)) {
+    // yönlendirme (aynı adrese bile) sayfayı baştan kurar; bu yüzden yönlendirmeden biter, mesaj çerezle gider
+    jar.delete(KEEP);
+    jar.set(KEEP_ERR, msg.slice(0, 500), { sameSite: "lax", path: "/", maxAge: 30 });
+    const e = new Error("Sonka: formda gösterilen kullanıcı hatası") as Error & { digest: string };
+    e.digest = "NEXT_SONKA_KEEP"; // attempt() ve benzeri yakalayıcılar yönlendirme gibi olduğu gibi geçirir
+    throw e;
+  }
+  redirect(withParam(target, "hata", msg));
+}
+
+/** KeepForm gönderirken koyduğu işaret ve sunucunun döndürdüğü hata (components/keep-form.tsx). */
+const KEEP = "sonka_keep", KEEP_ERR = "sonka_keep_hata";
+function samePath(a: string, b: string) {
+  const strip = (x: string) => { const [p, q = ""] = x.split("#")[0].split("?"); const sp = new URLSearchParams(q); sp.delete("hata"); sp.delete("ok"); sp.delete("uyari"); sp.sort(); return `${p}?${sp}`; };
+  return strip(a) === strip(b);
 }
 
 const DRAFT = "sonka_taslak";

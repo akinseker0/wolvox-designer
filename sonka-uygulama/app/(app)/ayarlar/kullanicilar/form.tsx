@@ -6,6 +6,7 @@ import { Card, F } from "@/components/ui";
 import { Submit, PasswordInput } from "@/components/client";
 import { saveUser } from "@/app/actions/settings";
 import { FEATURES } from "@/lib/features";
+import { KeepForm } from "@/components/keep-form";
 
 export async function UserForm({ u, me }: { u?: User | null; me: CurrentUser }) {
   const [roles, partners, branches] = await Promise.all([
@@ -17,7 +18,7 @@ export async function UserForm({ u, me }: { u?: User | null; me: CurrentUser }) 
   const partnerRole = roles.find((r) => r.code === "PARTNER");
   const main = branches.find((b) => b.isMain);
   return (
-    <form action={saveUser}>
+    <KeepForm action={saveUser}>
       {u ? <input type="hidden" name="id" value={u.id} /> : null}
       <Card>
         <div className="form-grid">
@@ -53,6 +54,6 @@ export async function UserForm({ u, me }: { u?: User | null; me: CurrentUser }) 
         <p className="small muted">{FEATURES.partner ? "Partner rolündeki kullanıcı yalnız kendi firmasının ekranını görür. " : ""}Saha personeli yetkili rolde kasa kendiliğinden açılır.</p>
         <div className="actions"><Link className="btn" href="/ayarlar/kullanicilar">Vazgeç</Link><Submit className="primary">Kullanıcıyı kaydet</Submit></div>
       </Card>
-    </form>
+    </KeepForm>
   );
 }

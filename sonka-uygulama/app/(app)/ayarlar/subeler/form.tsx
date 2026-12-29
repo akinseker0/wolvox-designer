@@ -5,12 +5,13 @@ import { Card, F } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { AddressFields } from "@/components/address";
 import { saveBranch } from "@/app/actions/settings";
+import { KeepForm } from "@/components/keep-form";
 
 export async function BranchForm({ b }: { b?: Branch | null }) {
   const users = await db.user.findMany({ where: { isActive: true }, select: { id: true, name: true }, orderBy: { name: "asc" } });
   const a = b ? { city: b.province, district: b.district, neighborhood: b.neighborhood, avenue: b.street, street: b.alley, apartmentName: b.buildingName, buildingNo: b.buildingNo, floor: b.floor, apartmentNo: b.apartmentNo, addressNote: b.directions } : null;
   return (
-    <form action={saveBranch}>
+    <KeepForm action={saveBranch}>
       {b ? <input type="hidden" name="id" value={b.id} /> : null}
       <Card>
         <div className="form-grid">
@@ -27,6 +28,6 @@ export async function BranchForm({ b }: { b?: Branch | null }) {
         <div className="form-grid"><F label="Not" wide><textarea name="note" defaultValue={b?.note ?? ""} /></F></div>
         <div className="actions" style={{ marginTop: 10 }}><Link className="btn" href="/ayarlar/subeler">Vazgeç</Link><Submit className="primary">Şubeyi kaydet</Submit></div>
       </Card>
-    </form>
+    </KeepForm>
   );
 }

@@ -7,6 +7,7 @@ import { companyInfo } from "@/lib/quoteData";
 import { getSetting } from "@/lib/settings";
 import { d } from "@/lib/format";
 import { submitRating } from "@/app/actions/rating";
+import { KeepForm } from "@/components/keep-form";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Servis değerlendirmesi", robots: { index: false, follow: false }, referrer: "no-referrer" };
@@ -50,7 +51,7 @@ export default async function RatingPage({ params, searchParams }: { params: Pro
       <section className="card">
         <h3 style={{ marginTop: 0 }}>Servisimizi değerlendirir misiniz?</h3>
         <p style={MUTED}>{r.workOrder.service.name}{when ? ` · ${d(when)}` : ""}</p>
-        <form action={submitRating}>
+        <KeepForm action={submitRating}>
           <input type="hidden" name="token" value={token} />
           <fieldset className="rating-stars" aria-label="Yıldız">
             <legend style={{ fontSize: 14, marginBottom: 6 }}>Memnuniyetiniz (1 kötü, 5 çok iyi)</legend>
@@ -60,7 +61,7 @@ export default async function RatingPage({ params, searchParams }: { params: Pro
           </fieldset>
           <label className="f" style={{ marginTop: 12 }}>Yorumunuz (isteğe bağlı)<textarea name="comment" rows={4} maxLength={1000} /></label>
           <button className="primary" style={{ width: "100%", padding: "11px 0", fontSize: 16, marginTop: 12 }}>Gönder</button>
-        </form>
+        </KeepForm>
       </section>
     </main>
   );

@@ -11,6 +11,7 @@ import { PageHead, Card, SubTabs, Table, Empty, F, Badge } from "@/components/ui
 import { Submit } from "@/components/client";
 import { addCardTransaction, deleteCardTransaction, importCardStatement, linkCardInvoice, payCard } from "@/app/actions/cards";
 import { NumInput } from "@/components/num-input";
+import { KeepForm } from "@/components/keep-form";
 
 type SP = Record<string, string | undefined>;
 
@@ -67,21 +68,21 @@ export default async function KrediKarti({ params, searchParams }: { params: Pro
                   {r.kind === "HARCAMA" || r.kind === "IADE" ? (() => {
                     const inv = r.invoiceId ? invs.get(r.invoiceId) : undefined;
                     return (
-                      <form action={linkCardInvoice} className="inline">
+                      <KeepForm action={linkCardInvoice} className="inline">
                         <input type="hidden" name="id" value={r.id} /><input type="hidden" name="back" value={back} />
                         {inv ? (
                           <><Link href={`/fatura/alis/${inv.id}`}>{inv.docNo ?? inv.supplierInvoiceNo ?? "Fatura"}</Link>{inv.status === "CANCELLED" ? <span className="small neg"> (iptal)</span> : null} <input type="hidden" name="ref" value="" /><Submit className="sm">Kaldır</Submit></>
                         ) : (
                           <><input name="ref" placeholder="Fatura no" style={{ width: 110 }} /> <Submit className="sm">Bağla</Submit></>
                         )}
-                      </form>
+                      </KeepForm>
                     );
                   })() : "—"}
                 </td>
                 <td>
-                  <form action={deleteCardTransaction} className="inline"><input type="hidden" name="id" value={r.id} /><input type="hidden" name="back" value={back} />
+                  <KeepForm action={deleteCardTransaction} className="inline"><input type="hidden" name="id" value={r.id} /><input type="hidden" name="back" value={back} />
                     <Submit className="sm danger" confirm={r.kind === "ODEME" ? "Ödeme geri alınsın mı? Tutar kasaya / bankaya geri yazılır." : r.installmentCount > 1 ? `Bu harcamanın ${r.installmentCount} taksidi${r.ledgerItemId ? " ve gider kaydı" : ""} silinsin mi?` : `Hareket silinsin mi?${r.ledgerItemId ? " Bağlı gider kaydı da silinir." : ""}`}>Geri al</Submit>
-                  </form>
+                  </KeepForm>
                 </td>
               </tr>
             ))}
@@ -91,7 +92,7 @@ export default async function KrediKarti({ params, searchParams }: { params: Pro
       {card.closedAt ? <Card><p className="small">Bu kart kapatılmış; yalnız borç ödemesi girilebilir.</p></Card> : (
         <details className="card" open={!rows.length}>
           <summary><b>Harcama, iade ya da faiz / masraf gir</b></summary>
-          <form action={addCardTransaction} className="form-grid" style={{ marginTop: 10 }}>
+          <KeepForm action={addCardTransaction} className="form-grid" style={{ marginTop: 10 }}>
             <input type="hidden" name="cardId" value={id} /><input type="hidden" name="back" value={back} />
             <F label="İşlem *"><select name="kind" defaultValue="HARCAMA"><option value="HARCAMA">Harcama</option><option value="IADE">İade</option><option value="FAIZ_MASRAF">Faiz / masraf</option></select></F>
             <F label="Tutar *"><NumInput kind="money" name="amount" min="0.01" required /></F>
@@ -105,29 +106,29 @@ export default async function KrediKarti({ params, searchParams }: { params: Pro
             <label className="wide"><input type="checkbox" name="asExpense" defaultChecked /> Harcamayı gelir-gider listesine ödenmiş gider olarak da işle</label>
             <div className="wide"><Submit className="primary">Kart hareketini kaydet</Submit></div>
             <p className="small muted wide">Taksitli harcama eşit bölünür, her taksit sıradaki ayın ekstresine düşer; kuruş farkı son taksitte.</p>
-          </form>
+          </KeepForm>
         </details>
       )}
       <details className="card">
         <summary><b>Borç öde</b></summary>
-        <form action={payCard} className="form-grid" style={{ marginTop: 10 }}>
+        <KeepForm action={payCard} className="form-grid" style={{ marginTop: 10 }}>
           <input type="hidden" name="cardId" value={id} /><input type="hidden" name="back" value={back} />
           <F label="Tutar *"><NumInput kind="money" name="amount" min="0.01" required defaultValue={s.lastLeft > 0 ? s.lastLeft.toFixed(2) : ""} /></F>
           <F label="Ödeme tarihi *"><input name="date" type="date" required defaultValue={isoDate(new Date())} /></F>
           <F label="Nereden ödendi *"><select name="source" required defaultValue=""><option value="" disabled>Seçin</option>{sources.map((x) => <option key={x.id} value={x.id}>{x.label} ({tl(x.balance)})</option>)}</select></F>
           <F label="Not"><input name="note" /></F>
           <div className="wide"><Submit className="primary">Ödemeyi kaydet</Submit></div>
-        </form>
+        </KeepForm>
       </details>
       <details className="card">
         <summary><b>Ekstre aktar (CSV / Excel'den kopyala)</b></summary>
-        <form action={importCardStatement} className="form-grid" style={{ marginTop: 10 }}>
+        <KeepForm action={importCardStatement} className="form-grid" style={{ marginTop: 10 }}>
           <input type="hidden" name="cardId" value={id} /><input type="hidden" name="back" value={back} />
           <F label="CSV dosyası"><input type="file" name="file" accept=".csv,.txt" /></F>
           <F label="ya da satırları yapıştırın" wide><textarea name="rows" rows={5} placeholder={"tarih; açıklama; tutar\n03.12.2026; Akaryakıt; 1.250,00\n05.12.2026; İade; -200,00"} /></F>
           <div className="wide"><Submit className="primary">Aktar</Submit></div>
           <p className="small muted wide">Pozitif tutar harcama, negatif tutar iade olarak yazılır. Bankanın kartla doğrudan bağlantısı yoktur; aynı satır ikinci kez yazılmaz. Borç ödemesi satırları atlanır, ödemeyi para çıkışıyla birlikte “Borç öde” formundan girin.</p>
-        </form>
+        </KeepForm>
       </details>
     </>
   );

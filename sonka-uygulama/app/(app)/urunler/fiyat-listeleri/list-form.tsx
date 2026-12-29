@@ -5,6 +5,7 @@ import { isoDate } from "@/lib/format";
 import { DOC_CURRENCIES } from "@/lib/quoteCalc";
 import { savePriceList } from "@/app/actions/pricelists";
 import { FEATURES } from "@/lib/features";
+import { KeepForm } from "@/components/keep-form";
 
 /** Liste başlığı: kapsam (genel / grup / müşteri), para birimi, KDV, tarih aralığı. */
 export async function PriceListForm({ l, customerId, supplier }: { l?: PriceList | null; customerId?: string; supplier?: boolean }) {
@@ -16,7 +17,7 @@ export async function PriceListForm({ l, customerId, supplier }: { l?: PriceList
   ]);
   const scope = l?.customerId || (!l && cust) ? "musteri" : FEATURES.partner && l?.partnerId ? "grup" : l?.isGeneral ? "genel" : "bagli";
   if (buy) return (
-    <form action={savePriceList} className="form-grid">
+    <KeepForm action={savePriceList} className="form-grid">
       {l ? <input type="hidden" name="id" value={l.id} /> : null}
       <input type="hidden" name="scope" value="tedarikci" />
       <label className="f wide">Liste adı<input name="name" required maxLength={120} defaultValue={l?.name ?? ""} placeholder="Örn. ABC Filtre 2027 fiyat listesi" /></label>
@@ -31,10 +32,10 @@ export async function PriceListForm({ l, customerId, supplier }: { l?: PriceList
       <label className="f">Durum<select name="isActive" defaultValue={l && !l.isActive ? "off" : "on"}><option value="on">Geçerli</option><option value="off">Eski / geçersiz</option></select></label>
       <label className="f wide">Not<input name="note" defaultValue={l?.note ?? ""} /></label>
       <div className="wide"><button className="primary">{l ? "Kaydet" : "Liste oluştur"}</button></div>
-    </form>
+    </KeepForm>
   );
   return (
-    <form action={savePriceList} className="form-grid">
+    <KeepForm action={savePriceList} className="form-grid">
       {l ? <input type="hidden" name="id" value={l.id} /> : null}
       <label className="f wide">Liste adı<input name="name" required maxLength={120} defaultValue={l?.name ?? ""} placeholder="Örn. Bayi fiyatları 2027" /></label>
       <label className="f">Kimler için
@@ -56,6 +57,6 @@ export async function PriceListForm({ l, customerId, supplier }: { l?: PriceList
       <label className="f">Durum<select name="isActive" defaultValue={l && !l.isActive ? "off" : "on"}><option value="on">Kullanımda</option><option value="off">Kapalı</option></select></label>
       <label className="f wide">Not<input name="note" defaultValue={l?.note ?? ""} /></label>
       <div className="wide"><button className="primary">{l ? "Kaydet" : "Liste oluştur"}</button></div>
-    </form>
+    </KeepForm>
   );
 }

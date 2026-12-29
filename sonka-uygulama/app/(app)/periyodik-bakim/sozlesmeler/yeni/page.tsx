@@ -8,6 +8,7 @@ import { Submit } from "@/components/client";
 import { CustomerPick } from "@/components/customer-pick";
 import { createContract } from "@/app/actions/contracts";
 import { ContractFields } from "../form";
+import { KeepForm } from "@/components/keep-form";
 
 export default async function YeniSozlesme({ searchParams }: { searchParams: Promise<{ customerId?: string; mq?: string; cihaz?: string }> }) {
   await requirePerm("maintenance.manage");
@@ -27,11 +28,11 @@ export default async function YeniSozlesme({ searchParams }: { searchParams: Pro
           : <CustomerPick path="/periyodik-bakim/sozlesmeler/yeni" q={sp.mq} />}
       </Card>
       {c ? (
-        <form action={createContract} className="card">
+        <KeepForm action={createContract} className="card">
           <input type="hidden" name="customerId" value={c.id} />
           <ContractFields k={null} addresses={c.addresses} devices={c.devices} picked={sp.cihaz ? [sp.cihaz] : c.devices.length === 1 ? [c.devices[0].id] : []} services={services} staff={staff} techs={techs} defService={defService?.id} />
           <div style={{ marginTop: 12 }}><Submit className="primary">Sözleşmeyi oluştur</Submit></div>
-        </form>
+        </KeepForm>
       ) : null}
     </>
   );

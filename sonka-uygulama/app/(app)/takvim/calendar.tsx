@@ -6,6 +6,7 @@ import { Submit } from "@/components/client";
 import { createReminder, finishReminder, moveReminder } from "@/app/actions/reminders";
 import { createTask } from "@/app/actions/tasks";
 import type { Katman, Olay } from "@/lib/takvim";
+import { KeepForm } from "@/components/keep-form";
 
 export type View = "ay" | "hafta" | "gun";
 type Layer = { key: Katman; label: string; color: string };
@@ -96,12 +97,12 @@ export function Calendar({ view, anchor, today, days, prev, next, events, layers
                 <div className="small muted">{[layers.find((l) => l.key === e.layer)?.label, e.detail, e.done ? "tamamlandı" : ""].filter(Boolean).join(" · ")}</div>
                 {e.reminderId ? (
                   <div className="cal-actions">
-                    <form action={finishReminder}><input type="hidden" name="id" value={e.reminderId} /><Submit className="sm primary">Tamamlandı</Submit></form>
-                    <form action={moveReminder} className="cal-move">
+                    <KeepForm action={finishReminder}><input type="hidden" name="id" value={e.reminderId} /><Submit className="sm primary">Tamamlandı</Submit></KeepForm>
+                    <KeepForm action={moveReminder} className="cal-move">
                       <input type="hidden" name="id" value={e.reminderId} />
                       <input type="date" name="day" defaultValue={e.day} aria-label="Yeni gün" required />
                       <Submit className="sm">Taşı</Submit>
-                    </form>
+                    </KeepForm>
                   </div>
                 ) : null}
               </div>
@@ -190,7 +191,7 @@ function AddForm({ day, people, meId }: { day: string; people: { id: string; nam
         <button type="button" role="radio" aria-checked={!gorev} className={!gorev ? "on" : ""} onClick={() => setKind("hatirlatma")}>Hatırlatma</button>
         <button type="button" role="radio" aria-checked={gorev} className={gorev ? "on" : ""} onClick={() => setKind("gorev")}>Görev</button>
       </div>
-      <form key={kind} action={gorev ? createTask : createReminder} className="inline" style={{ flexWrap: "wrap" }}>
+      <KeepForm key={kind} action={gorev ? createTask : createReminder} className="inline" style={{ flexWrap: "wrap" }}>
         <input type="hidden" name={gorev ? "dueAt" : "remindAt"} value={`${day}T${time}`} />
         <label className="f">{gorev ? "Ne yapılacak" : "Neyi hatırlatalım"}<input name="title" required maxLength={200} placeholder={gorev ? "Müşteriyi tekrar ara" : "Tahsilat için ara"} /></label>
         <label className="f">Saat<input type="time" value={time} required onChange={(e) => setTime(e.target.value || "09:00")} /></label>
@@ -201,7 +202,7 @@ function AddForm({ day, people, meId }: { day: string; people: { id: string; nam
         ) : null}
         <label className="f">Not<input name="note" maxLength={500} /></label>
         <Submit className="primary">{gorev ? "Görevi ekle" : "Hatırlatmayı ekle"}</Submit>
-      </form>
+      </KeepForm>
     </details>
   );
 }

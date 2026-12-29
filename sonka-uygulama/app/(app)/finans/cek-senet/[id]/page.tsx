@@ -13,6 +13,7 @@ import { deleteChequeAction, editChequeAction, moveChequeAction, undoChequeMove 
 import { Attachments } from "@/components/attachments";
 import { CekSenetNav, statusBadge } from "../nav";
 import { NumInput } from "@/components/num-input";
+import { KeepForm } from "@/components/keep-form";
 
 const HINT: Partial<Record<MoveKind, string>> = {
   TAHSIL_KASA: "Kalan tutar kasaya giriş olarak yazılır.",
@@ -139,9 +140,9 @@ export default async function CekSenetKart({ params }: { params: Promise<{ id: s
         {manage ? (
           <div className="actions">
             {c.movements.length > 1 ? (
-              <form action={undoChequeMove}><input type="hidden" name="id" value={c.id} /><Submit confirm="Son yapılan işlem silinsin mi? Kasa / banka hareketi varsa ters kayıtla geri alınır.">Son işlemi geri al</Submit></form>
+              <KeepForm action={undoChequeMove}><input type="hidden" name="id" value={c.id} /><Submit confirm="Son yapılan işlem silinsin mi? Kasa / banka hareketi varsa ters kayıtla geri alınır.">Son işlemi geri al</Submit></KeepForm>
             ) : (
-              <form action={deleteChequeAction}><input type="hidden" name="id" value={c.id} /><Submit className="danger" confirm="Evrak silinsin mi? Carideki giriş satırı da silinir.">Evrakı sil</Submit></form>
+              <KeepForm action={deleteChequeAction}><input type="hidden" name="id" value={c.id} /><Submit className="danger" confirm="Evrak silinsin mi? Carideki giriş satırı da silinir.">Evrakı sil</Submit></KeepForm>
             )}
           </div>
         ) : null}
@@ -152,7 +153,7 @@ export default async function CekSenetKart({ params }: { params: Promise<{ id: s
             {acts.map((k) => {
               const need = NEEDS[k];
               return (
-                <form key={k} action={moveChequeAction} className="form-grid" style={{ border: "1px solid var(--line, #e3e7ee)", borderRadius: 8, padding: 10 }}>
+                <KeepForm key={k} action={moveChequeAction} className="form-grid" style={{ border: "1px solid var(--line, #e3e7ee)", borderRadius: 8, padding: 10 }}>
                   <input type="hidden" name="id" value={c.id} />
                   <input type="hidden" name="kind" value={k} />
                   <div className="f wide"><b>{MOVE_KIND[k]}</b>{HINT[k] ? <div className="small muted">{HINT[k]}</div> : null}</div>
@@ -165,7 +166,7 @@ export default async function CekSenetKart({ params }: { params: Promise<{ id: s
                   {need.cost ? <label className="f">Protesto masrafı<NumInput kind="money" name="cost" placeholder="0" /></label> : null}
                   <label className="f wide">Açıklama<input name="note" maxLength={200} /></label>
                   <div className="f wide"><Submit className={k === "PROTESTO" || k === "MUSTERIYE_IADE" ? "danger" : undefined} confirm={`${MOVE_KIND[k]}: kaydedilsin mi?`}>{MOVE_KIND[k]}</Submit></div>
-                </form>
+                </KeepForm>
               );
             })}
           </div>
@@ -173,7 +174,7 @@ export default async function CekSenetKart({ params }: { params: Promise<{ id: s
       ) : null}
       {manage && editable ? (
         <Card title="Evrak bilgilerini düzelt">
-          <form action={editChequeAction} className="form-grid">
+          <KeepForm action={editChequeAction} className="form-grid">
             <input type="hidden" name="id" value={c.id} />
             <label className="f">Evrak no<input name="serialNo" defaultValue={c.serialNo} /></label>
             <label className="f">Tarih<input type="date" name="issueDate" defaultValue={isoDate(c.issueDate)} /></label>
@@ -194,7 +195,7 @@ export default async function CekSenetKart({ params }: { params: Promise<{ id: s
             <label className="f wide"><span><input type="checkbox" name="collateral" defaultChecked={c.isCollateral} /> Teminat evrakı (cari bakiyesine yazılmaz)</span></label>
             <label className="f wide"><span><input type="checkbox" name="opening" defaultChecked={c.isOpening} /> Açılış evrakı (önceki programdan devreden; cariye tekrar yazılmaz)</span></label>
             <div className="f wide"><Submit>Kaydet</Submit></div>
-          </form>
+          </KeepForm>
           <p className="small muted">Wolvox'taki gibi yalnız işlem görmemiş, {own ? "ödenmemiş" : "portföydeki"} evrak düzeltilir.</p>
         </Card>
       ) : null}

@@ -12,6 +12,7 @@ import { enterChequeBordro } from "@/app/actions/cheque";
 import { CekSenetNav } from "../nav";
 import { readNumText } from "@/lib/numparse";
 import { NumInput } from "@/components/num-input";
+import { KeepForm } from "@/components/keep-form";
 
 type SP = { tur?: string; yon?: string; customerId?: string; mq?: string; adet?: string; ilk?: string; artis?: string; tutar?: string; banka?: string; defter?: string; no?: string };
 type Row = { serialNo: string; dueDate: string; amount: string };
@@ -83,7 +84,7 @@ export default async function YeniBordro({ searchParams }: { searchParams: Promi
       {cust ? (
         <Card title={`${DOC_TYPE[tur]} · ${cust.name}`}>
           <form id="toplu" action={path} />
-          <form action={enterChequeBordro} className="cek-giris">
+          <KeepForm action={enterChequeBordro} className="cek-giris">
             <input type="hidden" name="docType" value={tur} />
             <input type="hidden" name="customerId" value={cust.id} />
             <input type="hidden" form="toplu" name="tur" value={tur} /><input type="hidden" form="toplu" name="customerId" value={cust.id} />
@@ -153,7 +154,7 @@ export default async function YeniBordro({ searchParams }: { searchParams: Promi
                 <div className="f wide"><button form="toplu">Satırları oluştur</button></div>
               </div>
             </details>
-          </form>
+          </KeepForm>
         </Card>
       ) : null}
     </>

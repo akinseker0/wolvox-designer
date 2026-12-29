@@ -10,6 +10,7 @@ import { createProduction } from "@/app/actions/production";
 import { UretimNav } from "../nav";
 import { readNumText } from "@/lib/numparse";
 import { NumInput } from "@/components/num-input";
+import { KeepForm } from "@/components/keep-form";
 
 type SP = { recete?: string; miktar?: string; fire?: string; depo?: string; tarih?: string; urun?: string; siparis?: string; proje?: string };
 const dec = (s?: string) => { const t = (s ?? "").trim(); if (!t) return null; const r = readNumText(t, "qty"); return r.ok ? r.value : NaN; };
@@ -91,7 +92,7 @@ export default async function YeniUretim({ searchParams }: { searchParams: Promi
             <span>Net üretilen</span><b>{qty(plan.netQty)} ({plan.projectId ? "projede bekler" : `${whName(plan.warehouseId)} deposuna girer`})</b>
             <span>Birim maliyet</span><b>{tl(plan.unitCost)}</b>
           </div>
-          <form action={createProduction} className="form-grid" style={{ marginTop: 12 }}>
+          <KeepForm action={createProduction} className="form-grid" style={{ marginTop: 12 }}>
             <input type="hidden" name="recipeId" value={plan.recipe.id} />
             <input type="hidden" name="quantity" value={String(plan.quantity)} />
             <input type="hidden" name="scrapQty" value={String(plan.scrapQty)} />
@@ -102,7 +103,7 @@ export default async function YeniUretim({ searchParams }: { searchParams: Promi
             <label className="f wide">Açıklama<input name="note" maxLength={100} /></label>
             {plan.shortCount ? <label className="f wide"><span><input type="checkbox" name="allowNegative" /> Yetersiz malzemeye rağmen üret (stok eksiye düşebilir)</span></label> : null}
             <div className="f wide"><Submit confirm="Üretim kaydedilsin mi? Malzemeler depodan çıkacak, mamul depoya girecek.">Üretimi oluştur</Submit></div>
-          </form>
+          </KeepForm>
         </Card>
       ) : null}
     </>

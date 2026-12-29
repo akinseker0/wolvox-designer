@@ -7,6 +7,7 @@ import { CustomerPick } from "@/components/customer-pick";
 import { showPhone, isoDate } from "@/lib/format";
 import { createRental } from "@/app/actions/rentals";
 import { RentalItems, RentalTerms } from "../items";
+import { KeepForm } from "@/components/keep-form";
 
 export default async function YeniKiralama({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   await requirePerm("rentals.manage");
@@ -28,7 +29,7 @@ export default async function YeniKiralama({ searchParams }: { searchParams: Pro
         ) : <CustomerPick path="/kiralama/yeni" q={sp.mq} />}
       </Card>
       {c ? (
-        <form action={createRental}>
+        <KeepForm action={createRental}>
           <input type="hidden" name="customerId" value={c.id} />
           <Card title="Kiralanan ürünler"><div className="form-grid"><RentalItems products={products} /></div></Card>
           <Card title="Ödeme planı">
@@ -38,7 +39,7 @@ export default async function YeniKiralama({ searchParams }: { searchParams: Pro
               <div className="wide"><Submit>Sözleşmeyi oluştur</Submit></div>
             </div>
           </Card>
-        </form>
+        </KeepForm>
       ) : <p className="muted small">Önce müşteriyi seçin.</p>}
     </>
   );

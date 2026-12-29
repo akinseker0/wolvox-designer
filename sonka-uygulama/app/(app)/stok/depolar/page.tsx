@@ -8,6 +8,7 @@ import { PageHead, Card, Table, SubTabs, STOCK_TABS } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { deleteWarehouse, saveWarehouse } from "@/app/actions/stock";
 import { FEATURES } from "@/lib/features";
+import { KeepForm } from "@/components/keep-form";
 
 export default async function Depolar() {
   await requirePerm("stock.manage");
@@ -21,11 +22,11 @@ export default async function Depolar() {
       <PageHead title="Depolar" sub={"Depolar burada açılır ve adlandırılır; kişiye ait depo yoktur. Amaç (hammadde, mamul, yedek parça, hurda) seçilirse o türdeki ürünün işlemlerinde bu depo seçili gelir. Serviste kullanılan malzeme personelin şubesinin deposundan, yoksa merkez depodan düşer. Proje depoları proje açılınca oluşur." + (FEATURES.partner ? " Partner depoları partner açılınca otomatik oluşur." : "")} />
       <SubTabs items={STOCK_TABS} active="/stok/depolar" />
       <Card>
-        <form action={saveWarehouse} className="inline" style={{ marginBottom: 10 }}>
+        <KeepForm action={saveWarehouse} className="inline" style={{ marginBottom: 10 }}>
           <input name="name" required placeholder="Yeni depo adı (Örn. Avrupa Yakası Depo)" style={{ minWidth: 280 }} />
           <select name="purpose" defaultValue="GENEL">{Object.entries(WH_PURPOSE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
           <Submit className="primary">Depo ekle</Submit>
-        </form>
+        </KeepForm>
         <Table head={["Depo", "Tür", "Amaç", "Bağlı", "Çeşit ürün", ...(FEATURES.partner ? ["Firma malı", "Partner malı"] : ["Miktar"]), ""]}>
           {whs.map((w) => (
             <tr key={w.id}>
@@ -38,11 +39,11 @@ export default async function Depolar() {
               {FEATURES.partner ? <td className="r">{qty(s(w.id, "PARTNER").reduce((a, x) => a + n(x._sum.quantity), 0))}</td> : null}
               <td><div className="actions">
                 {w.type === "PROJE" ? null : <details><summary className="small">Düzenle</summary>
-                  <form action={saveWarehouse} className="inline"><input type="hidden" name="id" value={w.id} /><input name="name" defaultValue={w.name} required />
+                  <KeepForm action={saveWarehouse} className="inline"><input type="hidden" name="id" value={w.id} /><input name="name" defaultValue={w.name} required />
                     <select name="purpose" defaultValue={w.purpose ?? "GENEL"}>{Object.entries(WH_PURPOSE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
-                    <Submit className="sm">Kaydet</Submit></form>
+                    <Submit className="sm">Kaydet</Submit></KeepForm>
                 </details>}
-                {w.type === "MERKEZ" || w.type === "SUBE" ? <form action={deleteWarehouse}><input type="hidden" name="id" value={w.id} /><Submit className="sm danger" confirm="Depo silinsin mi?">Sil</Submit></form> : null}
+                {w.type === "MERKEZ" || w.type === "SUBE" ? <KeepForm action={deleteWarehouse}><input type="hidden" name="id" value={w.id} /><Submit className="sm danger" confirm="Depo silinsin mi?">Sil</Submit></KeepForm> : null}
               </div></td>
             </tr>
           ))}

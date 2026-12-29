@@ -7,10 +7,11 @@ import { PageHead, Card, Table, Empty, SubTabs, CATALOG_TABS } from "@/component
 import { Submit } from "@/components/client";
 import { deleteService, saveService } from "@/app/actions/catalog";
 import { NumInput } from "@/components/num-input";
+import { KeepForm } from "@/components/keep-form";
 
 function ServiceForm({ s }: { s?: Service | null }) {
   return (
-    <form action={saveService} className="inline">
+    <KeepForm action={saveService} className="inline">
       {s ? <input type="hidden" name="id" value={s.id} /> : null}
       <label className="f">Hizmet kodu<input name="code" maxLength={30} defaultValue={s?.code ?? ""} style={{ width: 100 }} /></label>
       <label className="f">Hizmet adı<input name="name" required defaultValue={s?.name} /></label>
@@ -22,7 +23,7 @@ function ServiceForm({ s }: { s?: Service | null }) {
       <label className="small"><input type="checkbox" name="needsTargetAddress" defaultChecked={s?.needsTargetAddress} /> Yeni adres istesin (nakil / devir)</label>
       {s ? <Link className="btn" href="/urunler/hizmetler">Vazgeç</Link> : null}
       <Submit className="primary">Hizmeti kaydet</Submit>
-    </form>
+    </KeepForm>
   );
 }
 
@@ -44,7 +45,7 @@ export default async function Hizmetler({ searchParams }: { searchParams: Promis
                 <td>{s.code ? <span className="muted small">{s.code} · </span> : null}{s.name}{s.unitName ? <span className="muted small"> / {s.unitName}</span> : null}{s.kind !== "DIGER" ? <span className="muted small"> · {s.kind === "ISCILIK" ? "işçilik" : "ulaşım"}</span> : null}</td><td className="r">{tl(s.defaultPrice)}</td><td>{s.maintenanceMonths ? `${s.maintenanceMonths} ay` : "—"}</td><td>%{s.vatRate}</td><td>{s.needsTargetAddress ? "✓" : "—"}</td>
                 <td><div className="actions">
                   <Link className="btn sm" href={`/urunler/hizmetler?id=${s.id}`}>Düzenle</Link>
-                  {can(u, "catalog.delete") ? <form action={deleteService}><input type="hidden" name="id" value={s.id} /><Submit className="sm danger" confirm="Hizmet silinsin mi?">Sil</Submit></form> : null}
+                  {can(u, "catalog.delete") ? <KeepForm action={deleteService}><input type="hidden" name="id" value={s.id} /><Submit className="sm danger" confirm="Hizmet silinsin mi?">Sil</Submit></KeepForm> : null}
                 </div></td>
               </tr>
             ))}

@@ -8,6 +8,7 @@ import { PageHead, Card, Table, Badge } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { deleteChequeBordro } from "@/app/actions/cheque";
 import { BORDRO_KIND, CekSenetNav, statusBadge } from "../../nav";
+import { KeepForm } from "@/components/keep-form";
 
 /** [WOLVOX] Çek / senet bordrosu: giriş bordrosunun evrakları ya da toplu durum değişikliğinin hareketleri. */
 export default async function Bordro({ params }: { params: Promise<{ id: string }> }) {
@@ -70,7 +71,7 @@ export default async function Bordro({ params }: { params: Promise<{ id: string 
       )}
       {can(u, "ceksenet.manage") && deletable ? (
         <Card title="Bordroyu sil">
-          <form action={deleteChequeBordro}><input type="hidden" name="id" value={b.id} /><Submit className="danger" confirm="Bordro ve evrakları silinsin mi? Carideki giriş satırları da silinir.">Bordroyu evraklarıyla sil</Submit></form>
+          <KeepForm action={deleteChequeBordro}><input type="hidden" name="id" value={b.id} /><Submit className="danger" confirm="Bordro ve evrakları silinsin mi? Carideki giriş satırları da silinir.">Bordroyu evraklarıyla sil</Submit></KeepForm>
           <p className="small muted">Evraklardan biri işlem görmüşse bordro silinmez; önce o evrakın son işlemlerini geri alın.</p>
         </Card>
       ) : null}

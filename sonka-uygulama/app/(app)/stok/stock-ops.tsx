@@ -5,6 +5,7 @@ import { KIND_PURPOSE, SCRAP_REASON } from "@/lib/stockExtra";
 import { Submit } from "@/components/client";
 import { stockOperation } from "@/app/actions/stock";
 import { NumInput } from "@/components/num-input";
+import { KeepForm } from "@/components/keep-form";
 
 type P = { id: string; kind: string; trackMode: string | null; unitName: string | null; unit2Name: string | null; unit2Factor: number | null };
 
@@ -37,22 +38,22 @@ export async function StockOps({ refs, product, open }: { refs: StockRefs; produ
   return (
     <div>
       <details open={open === "IN"}><summary><b>Stok girişi</b></summary>
-        <form action={stockOperation} className="inline" data-offline="stock"><input type="hidden" name="op" value="IN" /><ProductField />
+        <KeepForm action={stockOperation} className="inline" data-offline="stock"><input type="hidden" name="op" value="IN" /><ProductField />
           <label className="f">Depo<select name="warehouseId" defaultValue={defWh}><WarehouseOptions refs={refs} /></select></label><Common inbound />
           <label className="f">Birim maliyet (KDV hariç, isteğe bağlı)<NumInput kind="price" name="unitCost" placeholder="Ortalama maliyete girer" style={{ width: 150 }} /></label>
-          <Submit className="primary">Stok girişi kaydet</Submit></form>
+          <Submit className="primary">Stok girişi kaydet</Submit></KeepForm>
       </details>
       <details open={open === "OUT"}><summary><b>Stok çıkışı</b> (fire / hurda dahil)</summary>
-        <form action={stockOperation} className="inline" data-offline="stock"><input type="hidden" name="op" value="OUT" /><ProductField />
+        <KeepForm action={stockOperation} className="inline" data-offline="stock"><input type="hidden" name="op" value="OUT" /><ProductField />
           <label className="f">Depo<select name="warehouseId" defaultValue={defWh}><WarehouseOptions refs={refs} /></select></label><Common />
           <label className="f">Çıkış nedeni<select name="reason" defaultValue=""><option value="">Normal çıkış</option>{Object.entries(SCRAP_REASON).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
-          <Submit>Stok çıkışı kaydet</Submit></form>
+          <Submit>Stok çıkışı kaydet</Submit></KeepForm>
       </details>
       <details open={open === "TRANSFER"}><summary><b>Transfer</b> (depolar arası)</summary>
-        <form action={stockOperation} className="inline" data-offline="stock"><input type="hidden" name="op" value="TRANSFER" /><ProductField />
+        <KeepForm action={stockOperation} className="inline" data-offline="stock"><input type="hidden" name="op" value="TRANSFER" /><ProductField />
           <label className="f">Kaynak depo<select name="warehouseId" defaultValue={defWh}><WarehouseOptions refs={refs} /></select></label>
           <label className="f">Hedef depo<select name="toWarehouseId" required defaultValue=""><option value="" disabled>Seçin</option><WarehouseOptions refs={refs} /></select></label><Common />
-          <Submit>Transfere gönder</Submit></form>
+          <Submit>Transfere gönder</Submit></KeepForm>
       </details>
     </div>
   );
