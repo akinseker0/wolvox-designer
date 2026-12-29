@@ -2,7 +2,7 @@ import Link from "next/link";
 import { requirePerm, can } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { isoDate, normPhone, showPhone } from "@/lib/format";
-import { technicians, sellers } from "@/lib/wo";
+import { technicians } from "@/lib/wo";
 import { PageHead, Card, F, Empty } from "@/components/ui";
 import { QuickDate, Submit } from "@/components/client";
 import { AddressFields, addressLine } from "@/components/address";
@@ -35,9 +35,9 @@ export default async function YeniIsEmri({ searchParams }: { searchParams: Promi
     where: { id: sp.customerId },
     include: { partner: true, addresses: { where: { deletedAt: null }, orderBy: { isPrimary: "desc" } }, devices: true, workOrders: { where: { status: { in: ["CENTER", "ASSIGNED", "POSTPONED"] } }, select: { id: true } } },
   }) : null;
-  const [services, techs, sel, reminder, contracts] = await Promise.all([
+  const [services, techs, reminder, contracts] = await Promise.all([
     db.service.findMany({ where: { active: true }, orderBy: { name: "asc" } }),
-    technicians(), sellers(),
+    technicians(),
     sp.reminderId ? db.maintenanceReminder.findUnique({ where: { id: sp.reminderId } }) : null,
     c ? db.maintenanceContract.findMany({ where: { customerId: c.id, status: "AKTIF" }, orderBy: { contractNo: "asc" }, select: { id: true, contractNo: true, title: true } }) : [],
   ]);
@@ -130,15 +130,7 @@ export default async function YeniIsEmri({ searchParams }: { searchParams: Promi
             <F label="Açıklama" wide><textarea name="description" placeholder="Arıza, istek, randevu notu" defaultValue={reminder?.note ?? ""} /></F>
           </div>
           <details style={{ marginTop: 8 }} open={moreOpen}>
-            <summary className="small">Diğer bilgiler (talep türü, bitiş saati{FEATURES.cihazGaranti ? ", garanti" : ""}, satıcı)</summary>
-            <div className="form-grid">
-              <F label="Satıcı (servis başına prim alacak kişi)">
-                <select name="sellerId" defaultValue={sel.some((s) => s.id === u.id) ? u.id : "NONE"}>
-                  <option value="NONE">Yok</option>
-                  {sel.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                </select>
-              </F>
-            </div>
+            <summary className="small">Diğer bilgiler (talep türü, bitiş saati{FEATURES.cihazGaranti ? ", garanti" : ""})</summary>
             <ServiceFields contracts={contracts} defType={sp.tur ?? (reminder ? "BAKIM" : undefined)} defContract={sp.sozlesme ?? reminder?.contractId ?? null} warrantyHint={warrantyDevs.length ? `garantisi süren cihaz: ${warrantyDevs.join(", ")}` : null} />
             <label className="chk"><input type="checkbox" name="addServiceItem" defaultChecked /> Hizmetin tanımlı fiyatı varsa ilk kalem olarak ekle</label>
           </details>
