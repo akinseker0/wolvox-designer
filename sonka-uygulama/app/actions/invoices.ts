@@ -24,6 +24,7 @@ import { rateOf } from "@/lib/fx";
 import { einvState, einvProvider, companyParty, resolveKind, deliver, PROVIDER_LABEL, PROVIDER_TO } from "@/lib/einvoice/manager";
 import { writeInvoiceLines } from "@/lib/invoice-lines";
 import { takeDocNo, thisYear } from "@/lib/doc-counter";
+import { uniqueTestNo } from "@/lib/einvoice/testNo";
 import { syncCari } from "@/lib/cari-core";
 import { assertOrderLines, applyOrderInvoice, assertOrderReturn, applyOrderReturn } from "@/lib/order";
 import { assertWaybillSales, applyWaybillInvoice, isWaybillSource } from "@/lib/waybill";
@@ -351,7 +352,7 @@ async function issueOne(me: Me, id: string): Promise<{ msg: string; ok: boolean 
       if (inv.type === "IHRACAT") { kind = "EFATURA"; alias = GTB_ALIAS; }
       else { const k = await resolveKind(p, inv.buyerTaxNo).catch((e) => { throw new UserError(e.message); }); kind = k.kind; alias = k.alias; cached = k.cached; }
       if (kind === "EFATURA" && st.edmSenderAliasMissing) throw new UserError("Alıcı e-Fatura mükellefi; EDM gönderici etiketi (GB) girilmemiş. Fatura kesilmedi (Ayarlar > Entegrasyonlar > e-Fatura / e-Arşiv > EDM: gönderici etiketi)");
-      if (st.provider === "EDM" && st.env === "TEST") invoiceNo = await testNo(kind === "EFATURA" ? "EFT" : "ARS");
+      if (st.provider === "EDM" && st.env === "TEST") invoiceNo = await uniqueTestNo(kind === "EFATURA" ? "EFT" : "ARS", thisYear(), async (no) => !!(await db.invoice.findFirst({ where: { invoiceNo: no, direction: "GIDEN" }, select: { id: true } })));
     } else {
       const gib = inv.buyerTaxNo ? await db.gibTaxpayer.findUnique({ where: { vkn: inv.buyerTaxNo } }) : null;
       kind = inv.type === "IHRACAT" || gib?.isTaxpayer ? "EFATURA" : "EARSIV";

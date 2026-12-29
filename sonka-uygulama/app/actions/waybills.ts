@@ -18,6 +18,7 @@ import { despatchState, despatchProvider, resolveDespatchAlias, despatchCheck, d
 import { tcknValid } from "@/lib/einvoice/despatch";
 import { EInvoiceError, safeMsg } from "@/lib/einvoice/types";
 import { thisYear } from "@/lib/doc-counter";
+import { uniqueTestNo } from "@/lib/einvoice/testNo";
 import { CURRENCIES } from "@/lib/fx";
 import { logSend } from "@/lib/docSend";
 import { WAYBILL_COUNTER, WAYBILL_STOCK, WAYBILL_TYPE, DELIVERY_METHOD, isWaybillType, orderToWaybillLines, projectToWaybillLines, type WaybillType } from "@/lib/waybill";
@@ -308,10 +309,8 @@ async function despatchTestNo(tx: Tx, prefix: string) {
   const lk = "lock.eirsaliye-test-no";
   await tx.setting.upsert({ where: { key: lk }, update: {}, create: { key: lk, value: 0 } });
   await tx.$queryRaw`SELECT \`key\` FROM \`Setting\` WHERE \`key\` = ${lk} FOR UPDATE`;
-  const year = thisYear();
-  const last = await tx.waybill.findFirst({ where: { einvNo: { startsWith: `${prefix}${year}` } }, orderBy: { einvNo: "desc" }, select: { einvNo: true } });
-  const next = (Number(last?.einvNo?.slice(prefix.length + 4)) || 0) + 1;
-  return `${prefix}${year}${String(next).padStart(9, "0")}`;
+  // [2026-12-29] entegratörün ortak test hesabında 1'den başlayan numaralar dolu: yılın saniyesinden (lib/einvoice/testNo.ts)
+  return uniqueTestNo(prefix, thisYear(), async (x) => !!(await tx.waybill.findFirst({ where: { einvNo: x }, select: { id: true } })));
 }
 
 export async function sendEDespatch(fd: FormData) {

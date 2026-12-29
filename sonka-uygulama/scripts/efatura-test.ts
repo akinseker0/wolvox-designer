@@ -6,6 +6,7 @@ import { buildUbl } from "../lib/einvoice/ubl";
 import { zipOne, unzipFirst, isZip } from "../lib/einvoice/zip";
 import { BirFaturaProvider } from "../lib/einvoice/birfatura";
 import { EdmProvider } from "../lib/einvoice/edm";
+import { uniqueTestNo, isDuplicateNo } from "../lib/einvoice/testNo";
 import { EInvoiceError, type Http } from "../lib/einvoice/types";
 import { blocks, text } from "../lib/einvoice/xml";
 import { parseIncomingUbl } from "../lib/einvoice/parseIncoming";
@@ -219,6 +220,26 @@ async function main() {
   await t("EDM: hatalı şifre okunur mesaj, şifre mesajda yok", async () => {
     const bad = new EdmProvider({ ...edmCfg, username: "baska", password: "yanlis" }, edmHttp);
     await assert.rejects(() => bad.testConnection(), (e) => e instanceof EInvoiceError && e.message === "EDM: Kullanıcı adı veya şifre hatalı" && !e.message.includes("yanlis"));
+  });
+  await t("EDM: \"The caller was not authenticated\" düşen oturum sayılır, bir kez yeniden girer", async () => {
+    let n = 0, dropped = false;
+    const h: Http = async (_u, init) => {
+      const a = String(init.headers?.SOAPAction ?? "").replace(/"/g, "");
+      const r = (x: string, status = 200) => ({ status, text: x, bytes: Buffer.from(x) });
+      if (a === "LoginRequest") { n++; return r(env(`<LoginResponse xmlns="http://tempuri.org/"><SESSION_ID xmlns="">o${n}</SESSION_ID></LoginResponse>`)); }
+      if (!dropped) { dropped = true; return r(env(`<s:Fault><faultcode>s:Client</faultcode><faultstring xml:lang="en-US">The caller was not authenticated by the service.</faultstring></s:Fault>`), 500); }
+      return r(env(`<CheckCounterResponse xmlns="http://tempuri.org/"><COUNTER_LEFT xmlns="">5</COUNTER_LEFT></CheckCounterResponse>`));
+    };
+    const e2 = new EdmProvider({ ...edmCfg, username: "oturum" }, h);
+    assert.equal(await e2.creditsLeft(), 5); assert.equal(n, 2);
+  });
+  await t("test numarası GİB biçiminde, 5 ile başlar, dolu numarayı atlar", async () => {
+    const seen = new Set<string>();
+    const a = await uniqueTestNo("ARS", 2026, async (x) => seen.has(x), Date.UTC(2026, 0, 1));
+    assert.match(a, /^ARS20265\d{8}$/); seen.add(a);
+    const b = await uniqueTestNo("ARS", 2026, async (x) => seen.has(x), Date.UTC(2026, 0, 1));
+    assert.notEqual(a, b); assert.match(await uniqueTestNo("EFT", 2026, async () => false, Date.UTC(2026, 11, 31, 20)), /^EFT20268\d{8}$/);
+    assert.ok(isDuplicateNo("UUID=x ID=ARS2026000000001 için Daha önce gönderdiğiniz bir faturayı tekrar göndermeye çalıştınız"));
   });
   await t("XML yardımcıları: önekli ve öneksiz öğeler", () => {
     assert.equal(text(`<a:X y="1">v&amp;w</a:X>`, "X"), "v&w");

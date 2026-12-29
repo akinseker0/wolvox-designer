@@ -10,6 +10,8 @@ import { base, sendBytes, NetError } from "@/lib/net";
 import { n } from "@/lib/format";
 import { BirFaturaProvider } from "./birfatura";
 import { EdmProvider, EDM_DESPATCH_LIVE, EDM_DESPATCH_TEST } from "./edm";
+import { uniqueTestNo, isDuplicateNo } from "./testNo";
+import { thisYear } from "@/lib/doc-counter";
 import { splitAddress } from "./build";
 import { companyParty, einvState, EINV_KEY, EINV_ARCHIVE } from "./manager";
 import { GIB_DESPATCH_PK, despatchProblems, type OutDespatch } from "./despatch";
@@ -133,8 +135,20 @@ export async function deliverDespatch(waybillId: string, opts: { retry?: boolean
     const out = await despatchOutFor(w, { id: w.einvNo, uuid: w.einvUuid, alias: w.einvAlias, issueDate: w.einvSentAt ?? new Date() });
     const probs = despatchProblems(out);
     if (probs.length) throw new EInvoiceError(`Eksik bilgi: ${probs.join("; ")}`);
-    const r = await p.sendDespatch(out);
-    return await sent(w.id, w.einvNo ?? r.invoiceNo ?? null, r.status ?? null);
+    try {
+      const r = await p.sendDespatch(out);
+      return await sent(w.id, w.einvNo ?? r.invoiceNo ?? null, r.status ?? null);
+    } catch (e) {
+      // [2026-12-29] faturadaki gibi: aynı ETTN entegratörde varsa kaydedilir; yoksa yalnız EDM testte yeni test numarasıyla bir kez
+      if (!(e instanceof EInvoiceError) || !isDuplicateNo(e.message)) throw e;
+      const q = await p.despatchStatus(w.einvUuid).catch(() => null);
+      if (q && q.state !== "UNKNOWN" && q.state !== "FAIL") return await sent(w.id, w.einvNo ?? q.invoiceNo ?? null, q.text);
+      if (q?.state !== "UNKNOWN" || w.einvEnv === "LIVE" || w.einvProvider !== "EDM") throw e;
+      const no = await uniqueTestNo("IRT", thisYear(), async (x) => !!(await db.waybill.findFirst({ where: { einvNo: x }, select: { id: true } })));
+      await db.waybill.update({ where: { id: w.id }, data: { einvNo: no } });
+      const r = await p.sendDespatch({ ...out, id: no });
+      return await sent(w.id, no, r.status ?? null);
+    }
   } catch (e) {
     const msg = e instanceof EInvoiceError ? e.message : "Entegratöre gönderilirken beklenmeyen bir hata oldu";
     if (!(e instanceof EInvoiceError)) console.error("[e-irsaliye] gönderim hatası", waybillId, e instanceof Error ? e.name : "");

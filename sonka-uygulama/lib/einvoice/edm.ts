@@ -61,7 +61,8 @@ export class EdmProvider implements EInvoiceProvider, DespatchProvider {
       const short = text(xml, "ERROR_SHORT_DES"), long = text(xml, "ERROR_LONG_DES"), fs = text(xml, "faultstring");
       const msg = safeMsg(short || long || fs || `HTTP ${res.status}`);
       const err = new EInvoiceError(`EDM: ${msg}`, res.status >= 500 && !short);
-      (err as EInvoiceError & { session?: boolean }).session = /10011|oturum|session/i.test(`${short} ${long} ${fs}`);
+      // [2026-12-29] EDM düşen oturum için "The caller was not authenticated by the service" diyor (aynı hesapla başka giriş önceki oturumu düşürür)
+      (err as EInvoiceError & { session?: boolean }).session = /10011|oturum|session|not authenticated|authenticat/i.test(`${short} ${long} ${fs}`);
       throw err;
     }
     if (!xml.includes("Envelope")) throw new EInvoiceError(`EDM beklenmeyen yanıt verdi (HTTP ${res.status})`, true);

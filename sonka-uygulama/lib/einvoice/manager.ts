@@ -17,6 +17,8 @@ import { designXslt } from "./xsltData";
 import { invoiceLookFull } from "@/lib/bank";
 import { EInvoiceError, safeMsg, type EInvoiceProvider, type EinvKind, type Http, type OutInvoice, type Party, type ProviderKey } from "./types";
 import { jl } from "@/lib/jsonList";
+import { uniqueTestNo, isDuplicateNo } from "./testNo";
+import { thisYear } from "@/lib/doc-counter";
 
 export type EinvMode = "KAPALI" | "PASIF" | "AKTIF";
 export const EINV_KEY = "EFATURA";
@@ -184,14 +186,40 @@ export async function deliver(invoiceId: string, opts: { retry?: boolean } = {})
       if (q && q.state !== "UNKNOWN" && q.state !== "FAIL") return await sent(inv, inv.invoiceNo ?? q.invoiceNo ?? null, q.text);
     }
     const out = await outFor(inv, st);
-    const r = await p.send(out);
-    return await sent(inv, inv.invoiceNo ?? r.invoiceNo ?? null, r.status ?? null);
+    try {
+      const r = await p.send(out);
+      return await sent(inv, inv.invoiceNo ?? r.invoiceNo ?? null, r.status ?? null);
+    } catch (e) {
+      // [2026-12-29] "Bu fatura daha önce gönderildi": önce bu ETTN entegratörde var mı bakılır (cevabı gelmemiş eski gönderim
+      // ise kaydedilir, çift fatura olmaz). Yoksa numara başkasınındır: yalnız EDM test ortamında yeni test numarasıyla bir kez gönderilir.
+      if (!(e instanceof EInvoiceError) || !isDuplicateNo(e.message)) throw e;
+      const kind = (inv.kind ?? "EARSIV") as EinvKind;
+      const q = await p.status(inv.uuid, kind).catch(() => null);
+      if (q && q.state !== "UNKNOWN" && q.state !== "FAIL") return await sent(inv, inv.invoiceNo ?? q.invoiceNo ?? null, q.text);
+      if (q?.state !== "UNKNOWN" || inv.environment === "LIVE" || inv.einvProvider !== "EDM") throw e;
+      const no = await uniqueTestNo(kind === "EFATURA" ? "EFT" : "ARS", thisYear(), async (x) => !!(await db.invoice.findFirst({ where: { invoiceNo: x, direction: "GIDEN" }, select: { id: true } })));
+      await renumberTest(inv, no);
+      const r = await p.send({ ...out, id: no });
+      return await sent({ ...inv, invoiceNo: no }, no, r.status ?? null);
+    }
   } catch (e) {
     const msg = e instanceof EInvoiceError ? e.message : "Entegratöre gönderilirken beklenmeyen bir hata oldu";
     if (!(e instanceof EInvoiceError)) console.error("[e-fatura] gönderim hatası", invoiceId, e instanceof Error ? e.name : "");
     await db.invoice.update({ where: { id: inv.id }, data: { einvStatus: "HATA", errorMessage: safeMsg(msg, 500) } });
     return { ok: false, message: msg, invoiceNo: inv.invoiceNo };
   }
+}
+
+/** EDM test ortamında başkasının kullandığı numara yerine yeni test numarası; bağlı servis ve satışlardaki fatura no da değişir. */
+async function renumberTest(inv: Invoice, no: string) {
+  await db.$transaction(async (tx) => {
+    await tx.invoice.update({ where: { id: inv.id }, data: { invoiceNo: no } });
+    const was = inv.invoiceNo ?? inv.docNo;
+    if (inv.type === "IADE" || !was) return;
+    if (jl(inv.workOrderIds).length) await tx.workOrder.updateMany({ where: { id: { in: jl(inv.workOrderIds) }, externalInvoiceNo: was }, data: { externalInvoiceNo: no } });
+    const saleIds = [...new Set(asLines(inv.lines).map((l) => l.source).filter((x): x is string => !!x && x.startsWith("SALE:")).map((x) => x.slice(5)))];
+    if (saleIds.length) await tx.sale.updateMany({ where: { id: { in: saleIds }, externalInvoiceNo: was }, data: { externalInvoiceNo: no } });
+  });
 }
 
 async function sent(inv: Invoice, invoiceNo: string | null, gibStatus: string | null) {
