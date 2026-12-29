@@ -268,7 +268,7 @@ Her sayfada sağ altta "Bir şey sor" sohbet baloncuğu (önce ana sayfada kutuy
 
 Uzun, sohbet diliyle yazılan soruda anlamı değiştirmeyen sözcükler atılıp yeniden denenir. Kodu görmeden yazılmış 130 soruluk listenin ilk koşusu: 78 doğru, 23 bir dokunuşta öneri, 25 cevapsız, 4 yanlış (yanlışlar sonra düzeltildi). Müşteri imzası ekranı olmadığı için imza sorusu cevaplanmaz.
 
-Karşılaştırma, tahmin ve geçmiş bir günün kasa / stok bakiyesi cevaplanmaz, öneri gösterilir. Baloncuğun yeni görünümü (adımlar, seçim listesi) telefonda ve masaüstünde gözle bakılmadı: **doğrulanmadı**.
+Karşılaştırma, tahmin ve geçmiş bir günün kasa / stok bakiyesi cevaplanmaz, öneri gösterilir. Baloncuğa (seçim listesi, borç cevabı, adımlar, teknisyen) bulut demoda telefon ve masaüstü genişliğinde bakıldı. Orada çıkan iki hata düzeltildi: "bulamadım" cümlesi adı kesmeli ekiyle yazıyordu; bize borcu olmayan (A) caride "Vadesi geçmiş" satırı çıkıyordu.
 
 ## Görevlerim (18)
 
