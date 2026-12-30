@@ -87,7 +87,7 @@ export type OutInvoice = {
 };
 
 export type SendResult = { uuid: string; invoiceNo: string | null; status?: string | null };
-export type StatusResult = { state: "OK" | "WAIT" | "FAIL" | "UNKNOWN"; text: string; invoiceNo?: string | null };
+export type StatusResult = { state: "OK" | "WAIT" | "FAIL" | "UNKNOWN"; text: string; invoiceNo?: string | null; /** kesin olumsuz sonuç (alıcı reddetti / iptal): yeniden gönderilmez */ final?: boolean };
 export type FileResult = { bytes: Buffer; contentType: string; fileName: string };
 export type IncomingDoc = {
   uuid: string;

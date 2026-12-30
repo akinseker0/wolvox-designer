@@ -35,7 +35,8 @@ async function main() {
     assert.ok(liste("DespatchAdviceTypeCodeList").has("SEVK"));
     const tip = liste("InvoiceTypeCodeList");
     for (const v of Object.values(TYPE_CODE)) assert.ok(tip.has(v), `InvoiceTypeCode ${v}`);
-    for (const v of ["PLAKA", "DORSEPLAKA"]) assert.ok(liste("LicensePlateIDSchemeIDType").has(v));
+    assert.ok(liste("LicensePlateIDSchemeIDType").has("PLAKA"));
+    assert.ok(liste("TransportEquipmentIDSchemeIDType").has("DORSEPLAKA")); // 21.12.2026'dan beri dorse ayrı listede
   });
   await t("kod listesi: Sonka'nın başlangıç tevkifat ve istisna kodları (oranıyla)", () => {
     const src = readFileSync(path.join(KOK, "lib/taxCodes.ts"), "utf8");
@@ -56,8 +57,18 @@ async function main() {
     assert.deepEqual(gibCodeProblems(ok), []);
     const bad = buildOut({ ...b, lines: [{ name: "X", quantity: 1, unitPrice: 100, vatRate: 20, discountPct: 0, withholdingCode: "616", withholdingRate: 0.9 }] });
     assert.match(gibCodeProblems(bad).join(), /1\. satır: tevkifat kodu 616 için %90 oranı GİB listesinde yok \(geçerli: %50\)/);
-    const ex = buildOut({ ...b, type: "IHRAC_KAYITLI", lines: [{ name: "X", quantity: 1, unitPrice: 100, vatRate: 0, discountPct: 0, exemptionCode: "350" }] });
-    assert.match(gibCodeProblems(ex).join(), /istisna kodu 350/);
+    // GİB TaxExemptionReasonCodeCheck: istisna kodu fatura tipine uymalı
+    const L0 = (c: string) => [{ name: "X", quantity: 1, unitPrice: 100, vatRate: 0, discountPct: 0, exemptionCode: c }];
+    assert.match(gibCodeProblems(buildOut({ ...b, type: "SATIS", lines: L0("301") })).join(), /istisna kodu 301 yalnız İstisna/);
+    assert.match(gibCodeProblems(buildOut({ ...b, type: "SATIS", lines: L0("701") })).join(), /istisna kodu 701 yalnız İhraç kayıtlı/);
+    assert.match(gibCodeProblems(buildOut({ ...b, type: "IHRAC_KAYITLI", lines: L0("702") })).join(), /702 kodu için GTİP/);
+    assert.deepEqual(gibCodeProblems(buildOut({ ...b, type: "SATIS", lines: L0("351") })), []);
+    assert.deepEqual(gibCodeProblems(buildOut({ ...b, type: "ISTISNA", lines: L0("350") })), []);
+    // tevkifatlı satır Satış faturasında olamaz; iade faturasının numarası GİB biçiminde olmalı
+    assert.match(gibCodeProblems(buildOut({ ...b, type: "SATIS", lines: [{ name: "X", quantity: 1, unitPrice: 100, vatRate: 20, discountPct: 0, withholdingCode: "616", withholdingRate: 0.5 }] })).join(), /fatura tipini Tevkifat/);
+    const iade = (id: string) => gibCodeProblems(buildOut({ ...b, type: "IADE", ref: { id, date: new Date() }, lines: L0("351") }));
+    assert.deepEqual(iade("eft 2026-000000009"), []); // boşluk, tire, küçük harf gönderirken düzelir
+    assert.match(iade("A-000123").join(), /GİB numarası değil/);
   });
 
   const py = spawnSync("python3", ["-I", "-c", "import lxml, saxonche"], { encoding: "utf8" });

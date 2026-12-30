@@ -6,7 +6,7 @@ import { buildOut, splitAddress } from "../lib/einvoice/build";
 import { buildUbl } from "../lib/einvoice/ubl";
 import { zipOne, unzipFirst, isZip } from "../lib/einvoice/zip";
 import { BirFaturaProvider } from "../lib/einvoice/birfatura";
-import { EdmProvider } from "../lib/einvoice/edm";
+import { EdmProvider, edmState, aliasOf } from "../lib/einvoice/edm";
 import { uniqueTestNo, isDuplicateNo } from "../lib/einvoice/testNo";
 import { einvStatusTr } from "../lib/einvoice/statusText";
 import { EInvoiceError, type Http } from "../lib/einvoice/types";
@@ -208,7 +208,7 @@ async function main() {
     assert.match(b, /<EARCHIVE>true<\/EARCHIVE>/); assert.ok(!b.includes("<TO>")); assert.ok(!b.includes('<RECEIVER xmlns=""'));
   });
   await t("EDM: durum, PDF, yanıt, gelen faturalar", async () => {
-    assert.deepEqual(await edm.status(base.uuid), { state: "OK", text: "Başarıyla gönderildi", invoiceNo: "EFT2026000000001" });
+    assert.deepEqual(await edm.status(base.uuid), { state: "OK", text: "Gönderim: başarılı", invoiceNo: "EFT2026000000001" });
     const f = await edm.download(base.uuid, "EFATURA", "pdf", "OUT");
     assert.equal(f.bytes.toString(), "%PDF-1.7 sahte"); assert.equal(f.fileName, "EFT2026000000001.pdf");
     await edm.answer("in-9", true, null, "ABC2026000000007");
@@ -272,6 +272,43 @@ async function main() {
     mode = "var"; assert.deepEqual(await e3.status("u1"), { state: "WAIT", text: "Paketleme: işleniyor", invoiceNo: "ARS2026500000001" });
     assert.equal(einvStatusTr("SEND - SUCCEED"), "Gönderim: başarılı"); assert.equal(einvStatusTr("Başarıyla gönderildi"), "Başarıyla gönderildi");
   });
+  await t("EDM durum tablosu (docs.edmbilisim.com.tr): başarılı, işleniyor, düzeltilip gönderilir, kesin ret", () => {
+    const s = (st: string, d = "-") => { const r = edmState(st, d); return `${r.state}${r.final ? "!" : ""} ${r.text}`; };
+    assert.equal(s("PACKAGE - PROCESSING"), "WAIT Paketleme: işleniyor");
+    assert.equal(s("SEND - WAIT_GIB_RESPONSE"), "WAIT Gönderim: GİB yanıtı bekleniyor");
+    assert.equal(s("UNKNOWN - UNKNOWN"), "WAIT Bilinmiyor");
+    assert.equal(s("SEND - SUCCEED", "SUCCEED"), "OK Gönderim: başarılı");
+    assert.equal(s("SEND - WAIT_APPLICATION_RESPONSE"), "OK Gönderim: alıcının yanıtı bekleniyor");
+    assert.equal(s("ACCEPTED - SUCCEED", "SUCCEED"), "OK Alıcı kabul etti");
+    assert.equal(s("PARTIALACCEPTED - SUCCEED"), "OK Alıcı kısmen kabul etti");
+    assert.equal(s("SEND - FAILED", "Alıcı posta kutusu hatalı"), "FAIL Gönderim: hatalı · Alıcı posta kutusu hatalı");
+    assert.equal(s("PACKAGE - FAIL"), "FAIL Paketleme: hatalı");
+    assert.equal(s("REJECTED - SUCCEED", "SUCCEED"), "FAIL! Alıcı reddetti"); // eskiden "Başarılı" görünüyordu
+    assert.equal(s("CANCELLED - SUCCEED"), "FAIL! İptal edildi");
+  });
+  await t("EDM hata kodları: oturum hatası ile veri hatası ayrılır (11019-11027 yeniden gönderilmez)", async () => {
+    const giris: string[] = [];
+    const mk = (short: string): Http => async (_u, init) => {
+      const a = String(init.headers?.SOAPAction ?? "").replace(/"/g, "");
+      const r = (x: string, status = 200) => ({ status, text: x, bytes: Buffer.from(x) });
+      if (a === "LoginRequest") { giris.push(short); return r(env(`<LoginResponse xmlns="http://tempuri.org/"><SESSION_ID xmlns="">x</SESSION_ID></LoginResponse>`)); }
+      return r(fault(short), 500);
+    };
+    for (const [short, oturum] of [["Aktif Session bulunamadi", true], ["GİB etiketiniz değişti, lütfen oturumu kapatıp tekrar giriş yapın", true], ["Gönderici VKN, oturum açtığınız firmanın VKN'si ile aynı olmalı", false], ["Gönderici etiketi oturum açtığınız firmanın GİB etiketi ile aynı olmalı", false]] as const) {
+      giris.length = 0;
+      const e = new EdmProvider({ ...edmCfg, username: `hk-${short.slice(0, 12)}` }, mk(short));
+      await assert.rejects(() => e.creditsLeft());
+      assert.equal(giris.length, oturum ? 2 : 1, short);
+    }
+    // "firma bulunamadı" hesap hatasıdır, "belge yok" sayılmaz (fırlatılır)
+    const e2 = new EdmProvider({ ...edmCfg, username: "hk-firma" }, mk("Firma bulunamadi"));
+    await assert.rejects(() => e2.status("u1"));
+  });
+  await t("EDM etiketleri urn:mail: önekiyle gider", () => {
+    assert.equal(aliasOf(" defaultgb@edmbilisim.com.tr "), "urn:mail:defaultgb@edmbilisim.com.tr");
+    assert.equal(aliasOf("URN:MAIL:pk@a.test"), "urn:mail:pk@a.test");
+  });
+
   await t("XML yardımcıları: önekli ve öneksiz öğeler", () => {
     assert.equal(text(`<a:X y="1">v&amp;w</a:X>`, "X"), "v&w");
     assert.equal(blocks(`<INVOICE_STATUS/><INVOICE UUID="u"/>`, "INVOICE")[0].attrs.UUID, "u");

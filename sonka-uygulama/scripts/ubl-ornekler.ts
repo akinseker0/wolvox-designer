@@ -60,6 +60,20 @@ const inv: Record<string, Parameters<typeof buildOut>[0]> = {
   "earchive__internet-satis": { ...ars, customer: kisi, saleInfo: { send: "ELEKTRONIK", internet: { web: "https://www.ornek.test", payMethod: "KREDIKARTI", payOther: null, payAgent: "Banka", payDate: "2026-12-29", shipDate: "2026-12-29", carrierName: "Kargo A.Ş.", carrierTaxNo: "1111111111" } } },
   "earchive__kagit": { ...ars, customer: kisi, saleInfo: { send: "KAGIT", internet: null } },
 };
+// [2026-12-30] kullanıcının kötü yazdığı değerler: Sonka gönderirken düzeltmeli ya da GİB yine kabul etmeli
+const kotuAd = "Ayşe\u0008 Şükrü <Öztürk> & \"Ortakları\" 'Ltd'";
+Object.assign(inv, {
+  "efatura__kotu-yazilmis": { ...base, scenario: "TICARI", type: "IADE", ref: { id: "eft 2026-000000009", date: ref.date },
+    customer: { ...kurum, name: kotuAd, email: " muhasebe @alici.test ", phone: "+90 532 000 00 00" },
+    notes: ["Not\u000Bsatırı & <özel> karakterler: çğıöşü ÇĞİÖŞÜ " + "uzun ".repeat(150)],
+    payment: { iban: "tr33 0006 1005 1978 6457 8413 26", currency: "TRY" },
+    lines: [
+      { name: "Ürün\u0001 adı & <ölçü> " + "çok uzun ".repeat(40), quantity: 1.123456, unitPrice: 0, vatRate: 20, discountPct: 0 },
+      { name: "Tam indirimli", quantity: 2, unitPrice: 50, vatRate: 20, discountPct: 100 },
+      { name: "Normal", quantity: 3, unitPrice: 33.333333, vatRate: 10, discountPct: 0 },
+    ] },
+  "earchive__kotu-yazilmis": { ...ars, customer: { ...kisi, vknTckn: "100 000 001 46", name: "Cem", email: "a b@c.test" }, notes: ["\u0002" + kotuAd] },
+});
 for (const [name, p] of Object.entries(inv)) {
   const o = buildOut(p as never);
   writeFileSync(path.join(dir, `${name}.xml`), buildUbl(name.endsWith("gomulu-tasarim") ? { ...o, xslt: name.startsWith("earchive") ? { ...xslt, name: "sonka-earsiv.xslt" } : xslt } : o));
