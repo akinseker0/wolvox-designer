@@ -4,6 +4,7 @@ Taban = calisan HSD teklif; band yapisi KORUNUR. Susleme = vektor (label cerceve
 diyagonal yok -> raster gerekmez. Logolar (DELTA AGRO ust, CHCNAV alt) BOS.
 rbPageHeader (her sayfa) + rbDetail + rbSummary (toplam+not+sart+banka+footer) + rbPageFooter.
 Tek cikti: Masaustu\\deltaagro.arp"""
+import os, json
 import sys
 sys.stdout.reconfigure(encoding="utf-8")
 AP = r"C:\Users\Akın\Documents\WolvoxDesigner\plugin\.claude\skills\wolvox-ic-yapi\scripts\arpview"
@@ -88,8 +89,10 @@ def build():
     # --- Merkez Ofis blogu (sag ust) ---
     rx=470; rw=299
     lab(ph,"QRMrk","Merkez Ofis:",rx,4,rw,15,"taRightJustify",True,-11)
-    for i,t in enumerate(["Batıkent Mah. Yeşilçay Sok. No:8","Tepebaşı/Eskişehir",
-                          "Tel: 0850 242 26 26","e-mail: info@delta-agro.com","Web Sitesi: www.delta-agro.com"]):
+    # [2026-12-30] firma adresi ve iletişim depoya yazılmaz: aynı klasördeki firma-bilgileri.json "merkez_satirlari" (depoya girmez)
+    _f = os.path.join(os.path.dirname(os.path.abspath(__file__)), "firma-bilgileri.json")
+    _satir = (json.load(open(_f, encoding="utf-8")).get("merkez_satirlari") if os.path.exists(_f) else None) or ["<ADRES SATIRI 1>", "<İLÇE / İL>", "Tel: <TELEFON>", "e-mail: <E-POSTA>", "Web Sitesi: <WEB SİTESİ>"]
+    for i,t in enumerate(_satir):
         lab(ph,"QRMrk%d"%i,t,rx,22+i*16,rw,15,"taRightJustify",False,-11)
     # --- baslik ---
     lab(ph,"QRTitle","ÜRÜN TEKLİFİ",200,120,370,20,"taLeftJustify",True,-13)

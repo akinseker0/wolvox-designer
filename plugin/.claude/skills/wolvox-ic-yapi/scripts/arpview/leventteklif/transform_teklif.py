@@ -13,13 +13,16 @@ SRC = r"C:\Users\Akın\Desktop\teklif dahil.arp"
 OUT = r"C:\Users\Akın\Desktop\leventteklif.arp"
 
 # tam-esitlik Caption degisimleri (dump'tan birebir)
+# [2026-12-30] Firma unvanı, adres, telefon ve vergi no depoya yazılmaz (depo herkese açık): aynı klasörde depoya girmeyen
+# firma-bilgileri.json dosyasından okunur. Dosya yoksa yer tutucular kullanılır. Alanlar: kaynak_unvan, kaynak_adres, kaynak_iletisim
+# (taban .arp'deki metinler, birebir) ve unvan, adres, iletisim (yerine yazılacaklar).
+import json, os
+_F = os.path.join(os.path.dirname(os.path.abspath(__file__)), "firma-bilgileri.json")
+FIRMA = json.load(open(_F, encoding="utf-8")) if os.path.exists(_F) else {}
 REPL = {
- 'HSD Elektrik Mühendislik Otomasyon Güç Sistemleri Proje Taahhüt İthalat İhracat San.Ve Tic.Ltd.Şti.':
-    'LEVENT AYD.ELEKTRİK TİC. LTD ŞTİ',
- '\tGöksu Mah. Suphi Türel Cad. C Blok C Blok No: 27 B Kepez/Antalya':
-    'Adres: MURATPAŞA MAH. 605 SK. NO:7   MURATPAŞA / ANTALYA',
- 'Tel: 0 532 438 15 28Antalya Kurumlar VD. 4640995663':
-    'İletişim: +90 242 344 20 41-51          www.leventelektrik.biz',
+ FIRMA.get("kaynak_unvan", "<TABAN FİRMA UNVANI>"): FIRMA.get("unvan", "<FİRMA UNVANI>"),
+ FIRMA.get("kaynak_adres", "<TABAN FİRMA ADRESİ>"): FIRMA.get("adres", "Adres: <FİRMA ADRESİ>"),
+ FIRMA.get("kaynak_iletisim", "<TABAN FİRMA İLETİŞİM>"): FIRMA.get("iletisim", "İletişim: <TELEFON>   <WEB SİTESİ>"),
  'FİYAT TEKLİFİ': 'TEKLİF FORMU',
  'Talebiniz doğrultusunda hazırladığımız teklifimiz aşağıda bilginize sunulmaktadır. Teklifimizin firmanız açısından uygun olduğunu ümit eder sizlere çalışmalarınızda başarılar dileriz.':
     'Firmamıza gösterdiğiniz ilgi için teşekkür ederiz. Talebiniz doğrultusunda hazırladığımız fiyat teklifimizi bilgilerinize sunar, iyi çalışmalar dileriz.',
