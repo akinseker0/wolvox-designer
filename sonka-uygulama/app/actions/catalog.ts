@@ -1,16 +1,19 @@
 "use server";
 // Ürünler, kategoriler, markalar, birimler, hizmetler, dolar kuru (10-urunler-hizmetler-kur.md)
-import { applyRate, updateFromTcmb, saveManualCurrencyRate, CURRENCIES } from "@/lib/fx";
+import { applyRate, updateFromTcmb, saveManualCurrencyRate, CURRENCIES, tcmbUsdDetail, saveTcmb } from "@/lib/fx";
+import { canReprice, repricePlan, applyRepricePlan } from "@/lib/fxPrices";
+import { redirect } from "next/navigation";
 import { randomInt } from "node:crypto";
 import { db } from "@/lib/db";
 import { setSetting } from "@/lib/settings";
-import { requirePerm } from "@/lib/auth";
+import { requirePerm, requireUser } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { attempt, done, fail, UserError } from "@/lib/action";
 import { bool, n, num, optNum, optStr, str } from "@/lib/format";
 import { removeUpload, saveUpload } from "@/lib/upload";
 import { taxDefs } from "@/lib/taxCodes";
 import { PRODUCT_KIND, TRACK_MODE } from "@/lib/stockExtra";
+import { UNIT_NAME } from "@/lib/einvoice/unitCodes";
 
 async function latestRate() {
   const r = await db.exchangeRate.findFirst({ orderBy: { createdAt: "desc" } });
@@ -245,8 +248,13 @@ export async function saveUnit(fd: FormData) {
   const id = optStr(fd, "id");
   const same = await db.unit.findFirst({ where: { name: { equals: name }, ...(id ? { NOT: { id } } : {}) } });
   if (same) return fail("Bu birim zaten var");
-  if (id) await db.unit.update({ where: { id }, data: { name, decimals, isActive: bool(fd, "isActive") } });
-  else await db.unit.create({ data: { name, decimals } });
+  // [MÜŞTERİ 2026-12-30] e-Fatura karşılığı: listeden seçilir; listede olmayan eski kod kaydedilince kaybolmaz. Boşsa belgeye Adet (C62) gider.
+  const old = id ? await db.unit.findUnique({ where: { id }, select: { code: true } }) : null;
+  const raw = fd.has("code") ? (optStr(fd, "code") ?? null) : old?.code ?? null;
+  if (raw && !UNIT_NAME[raw] && raw !== old?.code) return fail("e-Fatura karşılığını listeden seçin");
+  const code = raw;
+  if (id) await db.unit.update({ where: { id }, data: { name, decimals, code, isActive: bool(fd, "isActive") } });
+  else await db.unit.create({ data: { name, decimals, code } });
   await audit(me, id ? "UPDATE" : "CREATE", "Unit", { entityId: id ?? undefined, label: name });
   return done("Birim kaydedildi");
 }
@@ -323,4 +331,36 @@ export async function fetchTcmbRate() {
   const r = await updateFromTcmb(me.id);
   if ("error" in r) return fail(`TCMB kuru alınamadı: ${r.error}. Kuru elle girebilirsiniz.`);
   return done(`Kur güncellendi: ${r.rate}`);
+}
+
+// ───────── Kura göre fiyat güncelle (Stok maliyeti) [MÜŞTERİ 2026-12-30] ─────────
+const MALIYET = "/stok/maliyet";
+const kurYaz = (v: number) => v.toLocaleString("tr-TR", { minimumFractionDigits: 4, maximumFractionDigits: 4 });
+async function repriceUser() {
+  const me = await requireUser();
+  if (!canReprice(me)) redirect("/yetkisiz");
+  return me;
+}
+
+/** 1. adım: TCMB'den güncel kuru alır (kaydetmez), onay kutusunu açar. */
+export async function repricePreview() {
+  await repriceUser();
+  const r = await tcmbUsdDetail();
+  if ("error" in r) return fail(`TCMB kuru alınamadı: ${r.error}. Fiyatlara dokunulmadı.`, MALIYET);
+  return done(undefined, `${MALIYET}?kurOnay=${r.rate}`);
+}
+
+/** 2. adım: kur onaydakiyle aynıysa kaydeder; dolarlı kartların TL alışı ve satış fiyatı yeni kurla yenilenir. */
+export async function repriceByRate(fd: FormData) {
+  const me = await repriceUser();
+  const shown = num(fd, "rate");
+  const r = await tcmbUsdDetail();
+  if ("error" in r) return fail(`TCMB kuru alınamadı: ${r.error}. Fiyatlara dokunulmadı.`, MALIYET);
+  if (!(Math.abs(r.rate - shown) < 0.00001)) return fail(`Kur bu arada ${kurYaz(r.rate)} oldu; fiyatlara dokunulmadı. Yeni değerlere bakıp yeniden onaylayın.`, `${MALIYET}?kurOnay=${r.rate}`);
+  const plan = await repricePlan(r.rate); // satış fiyatlarının dayandığı eski kurlar, yeni kur kaydedilmeden okunur
+  await setSetting("fx.usd.checkedAt", new Date().toISOString());
+  await saveTcmb(r, me.id); // kur kaydı + dolarlı kartların TL alışı (applyRate)
+  await applyRepricePlan(plan, me.id);
+  await audit(me, "UPDATE", "Product", { label: `Kura göre fiyat güncelleme: kur ${r.rate}, ${plan.buyCount} ürünün TL alışı, ${plan.rows.length} ürünün satış fiyatı` });
+  return done(`Kur ${kurYaz(r.rate)}: ${plan.buyCount} ürünün TL alış fiyatı${plan.rows.length ? `, ${plan.rows.length} ürünün satış fiyatı` : ""} güncellendi`, MALIYET);
 }

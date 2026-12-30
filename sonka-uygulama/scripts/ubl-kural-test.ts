@@ -11,11 +11,12 @@ import path from "node:path";
 import { PROFILE_ID } from "../lib/einvoice/ubl";
 import { TYPE_CODE, buildOut } from "../lib/einvoice/build";
 import { gibCodeProblems } from "../lib/einvoice/gibCodes";
+import { UNIT_CODES } from "../lib/einvoice/unitCodes";
 
 const KOK = path.join(__dirname, "..");
 const codelist = readFileSync(path.join(KOK, "kurallar/gib/schematron/UBL-TR_Codelist.xml"), "utf8");
 const liste = (ad: string) => {
-  const m = new RegExp(`name="${ad}"\\s+value="'([^"]*)'"`).exec(codelist);
+  const m = new RegExp(`name="${ad}"\\s+value\\s*="'([^"]*)'"`).exec(codelist);
   assert.ok(m, `GİB kod listesinde ${ad} yok`);
   return new Set(m[1].split(",").map((x) => x.trim()).filter(Boolean));
 };
@@ -36,6 +37,8 @@ async function main() {
     const tip = liste("InvoiceTypeCodeList");
     for (const v of Object.values(TYPE_CODE)) assert.ok(tip.has(v), `InvoiceTypeCode ${v}`);
     assert.ok(liste("LicensePlateIDSchemeIDType").has("PLAKA"));
+    // Birimler ekranındaki e-Fatura karşılıklarının hepsi GİB'in birim kodu listesinde
+    for (const [k] of UNIT_CODES) assert.ok(liste("UnitCodeList").has(k), `birim kodu ${k}`);
     assert.ok(liste("TransportEquipmentIDSchemeIDType").has("DORSEPLAKA")); // 21.12.2026'dan beri dorse ayrı listede
   });
   await t("kod listesi: Sonka'nın başlangıç tevkifat ve istisna kodları (oranıyla)", () => {

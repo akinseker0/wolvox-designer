@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { Prisma } from "@prisma/client";
 import { requirePerm, can } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { dt, monthsText, n, parseDate, qty, tl, parseDateEnd } from "@/lib/format";
+import { d, dt, monthsText, n, parseDate, qty, tl, parseDateEnd } from "@/lib/format";
 import { moveKindLabel, moveSources, stockRefs } from "@/lib/stockView";
 import { PageHead, Card, Table, Empty, SubTabs } from "@/components/ui";
 import { sideTabs } from "@/lib/menu-tabs";
@@ -15,6 +15,11 @@ import { ProductForm } from "./product-form";
 import { FEATURES } from "@/lib/features";
 import { NumInput } from "@/components/num-input";
 import { KeepForm } from "@/components/keep-form";
+import { priceHistory, priceText, type PriceRow } from "@/lib/priceHistory";
+
+const lastLine = (label: string, r: PriceRow | undefined) => (
+  <div>{label}: {r ? <><b>{priceText(r.price, r.cur)}</b> · {d(r.date)} · {r.href ? <Link href={r.href}>{r.doc}</Link> : r.doc} · {r.who}</> : "yok"}</div>
+);
 
 type SP = { q?: string; grup?: string; tur?: string; id?: string; bas?: string; bit?: string; sayfa?: string };
 const PAGE = 500;
@@ -47,6 +52,9 @@ export default async function Urunler({ searchParams }: { searchParams: Promise<
   const serialsIn = sel?.trackMode ? (await serialBalances(db, sel.id)).filter((b) => b.qty > 0) : [];
   const serialRows = serialsIn.length ? await db.stockSerial.findMany({ where: { id: { in: [...new Set(serialsIn.map((b) => b.serialId))] } }, orderBy: { code: "asc" } }) : [];
   const refs = sel ? await stockRefs() : null;
+  // [MÜŞTERİ 2026-12-30] Son alış / son satış: gerçekleşen son belgeden, fiyat geçmişi sayfasıyla aynı hesap
+  const showLast = !!sel && can(u, "prices.view") && (u.isSuper || !can(u, "staff.technician"));
+  const lastPrices = showLast ? await priceHistory(sel!.id, sel!.vatRate) : null;
   const bas = parseDate(sp.bas ?? "");
   const bit = parseDateEnd(sp.bit ?? "");
   
@@ -114,6 +122,12 @@ export default async function Urunler({ searchParams }: { searchParams: Promise<
                   {" · "}<Link href={`/stok/fiyat-gecmisi?u=${sel.id}`}>Fiyat geçmişi</Link>
                   {sel.trackMode ? <> · <Link href={`/stok/seri?urun=${sel.id}`}>Seri / lot</Link></> : null}
                 </div>
+                {lastPrices ? (
+                  <div className="small" style={{ marginBottom: 6 }}>
+                    {lastLine("Son alış (KDV hariç)", lastPrices.buys[0])}
+                    {lastLine("Son satış (KDV hariç)", lastPrices.sells[0])}
+                  </div>
+                ) : null}
                 {/* [MÜŞTERİ 2026-12-22] Garantili ürün ve garanti süresi kartın üstünde, kendi Kaydet düğmesiyle */}
                 {can(u, "catalog.manage") ? (
                   <KeepForm action={saveProductWarranty} className="warranty-card" key={`${sel.id}-${sel.warranty}-${sel.warrantyMonths}`}>

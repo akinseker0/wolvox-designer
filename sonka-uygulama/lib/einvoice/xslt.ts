@@ -7,6 +7,7 @@
 // Karekod (509 sıra no VUK Genel Tebliği; GİB Karekod Standardı Kılavuzu v1.0 §2.1-2.2) faturadan okunan alanlarla tarayıcıda çizilir
 // (gömülü qrcode betiği). Doğrulanmadı: entegratör görüntüleyicisi betik çalıştırmıyorsa karekod çıkmaz; entegratör testinde bakılmalı.
 import { esc } from "./xml";
+import { unitXslTemplate } from "./unitCodes";
 import type { InvoiceLookFull } from "../invoiceDesign";
 import { EARSIV_ELEKTRONIK, INTERNET_IBARE, RETURN_SECTION } from "../saleInfo";
 
@@ -79,7 +80,7 @@ export function buildXslt(look: InvoiceLookFull, opts: { logo: string | null; ba
 <xsl:decimal-format name="tr" decimal-separator="," grouping-separator="."/>
 <!-- Sonka fatura tasarımı: ${esc(look.template)} -->
 <xsl:template name="para"><xsl:param name="v"/><xsl:value-of select="format-number($v, '#.##0,00', 'tr')"/>&#160;<xsl:choose><xsl:when test="$v/@currencyID='TRY' or not($v/@currencyID)">TL</xsl:when><xsl:otherwise><xsl:value-of select="$v/@currencyID"/></xsl:otherwise></xsl:choose></xsl:template>
-<xsl:template name="birim"><xsl:param name="k"/><xsl:choose><xsl:when test="$k='C62' or $k='NIU'">Adet</xsl:when><xsl:when test="$k='KGM'">Kg</xsl:when><xsl:when test="$k='LTR'">Lt</xsl:when><xsl:when test="$k='MTR'">m</xsl:when><xsl:when test="$k='MTK'">m²</xsl:when><xsl:when test="$k='HUR'">Saat</xsl:when><xsl:when test="$k='DAY'">Gün</xsl:when><xsl:when test="$k='SET'">Set</xsl:when><xsl:when test="$k='BX'">Kutu</xsl:when><xsl:when test="$k='PA'">Paket</xsl:when><xsl:otherwise><xsl:value-of select="$k"/></xsl:otherwise></xsl:choose></xsl:template>
+${unitXslTemplate()}
 <xsl:template name="taraf"><xsl:param name="p"/>
  <b><xsl:choose><xsl:when test="$p/cac:PartyName/cbc:Name"><xsl:value-of select="$p/cac:PartyName/cbc:Name"/></xsl:when><xsl:otherwise><xsl:value-of select="concat($p/cac:Person/cbc:FirstName,' ',$p/cac:Person/cbc:FamilyName)"/></xsl:otherwise></xsl:choose></b>
  <div><xsl:value-of select="$p/cac:PostalAddress/cbc:StreetName"/>&#160;<xsl:value-of select="$p/cac:PostalAddress/cbc:BuildingNumber"/>&#160;<xsl:value-of select="$p/cac:PostalAddress/cbc:CitySubdivisionName"/> / <xsl:value-of select="$p/cac:PostalAddress/cbc:CityName"/></div>

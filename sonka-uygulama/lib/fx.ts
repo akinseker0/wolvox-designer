@@ -108,10 +108,15 @@ export async function updateFromTcmb(userId: string | null): Promise<{ rate: num
     console.warn(`[kur] TCMB kuru alınamadı: ${r.error}`);
     return r;
   }
+  await saveTcmb(r, userId);
+  return { rate: r.rate };
+}
+
+/** TCMB'den alınmış kuru kaydeder (diğer dövizler dahil). Zamanlayıcıda aynı bülten ikinci kez yazılmaz. */
+export async function saveTcmb(r: TcmbResult, userId: string | null) {
   const note = r.bulletin ? `TCMB ${r.bulletin} bülteni` : "TCMB";
   if (r.xml) await saveOtherCurrencies(r.xml, r.bulletinDate, r.bulletin, userId).catch((e) => console.warn("[kur] diğer dövizler yazılamadı", e));
   const last = await db.exchangeRate.findFirst({ orderBy: { date: "desc" }, select: { usdTry: true, source: true, note: true } });
-  if (!userId && last && last.source === "TCMB" && last.note === note && Math.abs(n(last.usdTry) - r.rate) < 0.00001) return { rate: r.rate };
+  if (!userId && last && last.source === "TCMB" && last.note === note && Math.abs(n(last.usdTry) - r.rate) < 0.00001) return;
   await applyRate(r.rate, "TCMB", userId, note, { buyRate: r.buy, bulletinDate: r.bulletinDate });
-  return { rate: r.rate };
 }

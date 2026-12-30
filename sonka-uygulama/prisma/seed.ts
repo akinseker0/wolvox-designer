@@ -32,6 +32,9 @@ async function main() {
   const units: [string, string, number][] = [
     ["C62", "Adet", 0], ["HUR", "Saat", 2], ["DAY", "Gün", 0], ["MON", "Ay", 0], ["MTR", "Metre", 2], ["MTK", "m²", 2],
     ["KGM", "Kilogram", 3], ["GRM", "Gram", 0], ["LTR", "Litre", 2], ["SET", "Set", 0], ["PA", "Paket", 0], ["BX", "Kutu", 0],
+    // [MÜŞTERİ 2026-12-30] sık kullanılanlar; kayıtlı veritabanına prisma/sql/0011_sik-birimler.sql ekler
+    ["BG", "Torba", 0], ["RO", "Rulo", 0], ["CT", "Koli", 0], ["PF", "Palet", 0], ["PR", "Çift", 0], ["MTQ", "Metreküp", 3],
+    ["TNE", "Ton", 3], ["JR", "Bidon", 0], ["BO", "Şişe", 0],
   ];
   if ((await db.unit.count()) === 0) await db.unit.createMany({ data: units.map(([code, name, decimals]) => ({ code, name, decimals })) });
 

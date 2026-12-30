@@ -263,10 +263,14 @@ export async function importStock(fd: FormData) {
         p = await tx.product.create({ data: { name: name || key, code: await free("code", r.code?.trim()), barcode: await free("barcode", r.barcode?.trim()), unitId: await unitOf(r.unit), salePrice: r.price ?? null,
           purchasePrice: costOk(r.cost), ...(vatOk(r.vat) != null ? { vatRate: vatOk(r.vat)! } : {}) } });
         created++;
+        if (r.price != null) await tx.productPriceLog.create({ data: { productId: p.id, field: "SALE", oldValue: null, newValue: r.price, currency: "TRY", userId: me.id } }); // kura göre fiyat güncellemesi bu anın kuruna oranlar
       }
       if (!p) { skipped++; continue; }
       if (p.trackMode) throw new UserError(`${p.name} seri / lot ile izleniyor; Excel'den girilemez, numarasıyla stok giriş fişinden girin`);
-      if (r.price != null && p.salePrice == null) await tx.product.update({ where: { id: p.id }, data: { salePrice: r.price } });
+      if (r.price != null && p.salePrice == null) {
+        await tx.product.update({ where: { id: p.id }, data: { salePrice: r.price } });
+        await tx.productPriceLog.create({ data: { productId: p.id, field: "SALE", oldValue: null, newValue: r.price, currency: "TRY", userId: me.id } });
+      }
       if (costOk(r.cost) != null && p.purchasePrice == null) await tx.product.update({ where: { id: p.id }, data: { purchasePrice: costOk(r.cost) } });
       const w = r.warehouse ? whs.find((x) => x.name.toLocaleLowerCase("tr") === r.warehouse!.toLocaleLowerCase("tr")) ?? defaultWh : defaultWh;
       const q = Number(r.quantity);
