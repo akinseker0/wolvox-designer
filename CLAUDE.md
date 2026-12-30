@@ -16,10 +16,9 @@ Hedef: Wolvox'taki bazı özellikleri (cari, stok, fatura, servis fişi, teklif 
 Bu yüzden iki tarafın da veri modelini bilmek gerekir (bkz. bölüm 5).
 
 ```
-.claude-plugin/marketplace.json   Claude Code eklenti pazarı tanımı (3 eklenti)
+.claude-plugin/marketplace.json   Claude Code eklenti pazarı tanımı (2 eklenti)
 plugin/.claude/                   wolvox-ic-yapi eklentisi: Wolvox iç yapısı, şema, üreteçler, 5 uzman agent
 wolvox-uzmani/                    wolvox-uzmani eklentisi: AKINSOFT/Wolvox kullanıcı bilgi tabanı + agent
-sonka-teknik-servis/              sonka-teknik-servis eklentisi: Sonka'nın ekran ekran belgesi + sonka-gelistirici agent
 sonka-uygulama/                   Sonka'nın çalışan kopyası (Next.js uygulaması)
 WolvoxGridEditor/                 Eski masaüstü grid düzenleyici (gui.py) ve eski üreteç kopyaları; günlük işte kullanılmıyor
 README.md                         Eklenti kurulumu (not: README "private" diyor, depo artık PUBLIC)
@@ -190,12 +189,10 @@ Wolvox'tan veri aktarımı gerekirse doğrudan bağlanan salt-okunur bir okuyucu
 
 ## 6. Belgeler: nerede ne var
 
-- Sonka gereksinimleri: `sonka-teknik-servis/.claude/skills/sonka/references/` (00-genel-iskelet ... 23-arayuz-kodu-bulgulari,
-  19-yetki-matrisi, 21-dogrulama-durumu, schema.prisma çıkarım modeli). Sonka işinden önce `SKILL.md`'yi oku.
 - Sonka kopyasının durumu: `sonka-uygulama/DURUM.md`. Kurulum: `sonka-uygulama/README.md`.
 - Wolvox iç yapı: `plugin/.claude/skills/wolvox-ic-yapi/SKILL.md` ve `references/veritabani.md`.
 - Wolvox kullanıcı bilgisi: `wolvox-uzmani/.claude/skills/wolvox/SKILL.md`.
-- Alt klasörlerin kendi `CLAUDE.md`'leri (`sonka-teknik-servis/`, `wolvox-uzmani/`) o klasöre özgü kuralları taşır.
+- `wolvox-uzmani/CLAUDE.md` o klasöre özgü kuralları taşır.
 
 ## 7. Git ve çalışma düzeni
 
