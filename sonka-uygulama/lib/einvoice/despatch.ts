@@ -82,6 +82,21 @@ function carrierParty(c: { taxNo: string; name: string }) {
     + `</cac:CarrierParty>`;
 }
 
+/** [2026-12-30] GİB plaka kuralı (UBL-TR Schematron): il kodu (01-81) + büyük harf + rakam, boşluksuz (34ABC123).
+ *  Kullanıcının yazdığı boşluk, tire, nokta ve küçük harf gönderirken düzeltilir; kayıtta yazıldığı gibi kalır. */
+export const PLATE = /^(0[1-9]|[1-7][0-9]|8[01])[A-Z]+[0-9]+$/;
+export function plateOf(v: string | null | undefined): string {
+  return String(v ?? "").toUpperCase().replace(/[\s.\-_/]+/g, "");
+}
+/** Vergi no / TC kimlik no gibi yalnız rakam olan alanlar: boşluk ve ayraçlar atılır. */
+export const digitsOf = (v: string | null | undefined) => String(v ?? "").replace(/\D/g, "");
+const TR_HARF = /[ÇĞİÖŞÜ]/;
+function plateProblem(label: string, v: string | null | undefined): string | null {
+  const x = plateOf(v);
+  if (PLATE.test(x)) return null;
+  return `${label} "${String(v ?? "").trim()}" GİB'in kabul ettiği biçimde değil: il kodu, harf ve rakam olmalı (örn. 34 ABC 123)${TR_HARF.test(x) ? "; Ç, Ğ, İ, Ö, Ş, Ü harfleri plakada olmaz" : ""} (Sevk bilgisi)`;
+}
+
 /** Gönderimden önce eksikleri söyler (kullanıcıya gösterilir). Boş liste: gönderilebilir. */
 /** GİB'in posta kodu kuralı: il kodu (01-81) + 3 hane. */
 export const POSTAL = /^((0[1-9])|([1-7][0-9])|(8[0-1]))[0-9]{3}$/;
@@ -104,8 +119,10 @@ export function despatchProblems(d: OutDespatch): string[] {
   const da = deliveryOf(d);
   if (!POSTAL.test(da.postalZone ?? "")) p.push("teslim adresinin posta kodu (5 hane, örn. 34330): Sevk adresine yazın ya da müşterinin adres tarifine ekleyin");
   if (!(d.plate ?? "").trim()) p.push("araç plakası (Sevk bilgisi; kargoyla gönderimde kargo aracının plakası)");
-  const hasDriver = !!(d.driver && d.driver.name.trim() && tcknValid(d.driver.tckn));
-  const hasCarrier = !!(d.carrier && /^\d{10,11}$/.test(d.carrier.taxNo) && d.carrier.name.trim());
+  else { const e = plateProblem("araç plakası", d.plate); if (e) p.push(e); }
+  if ((d.trailerPlate ?? "").trim()) { const e = plateProblem("dorse plakası", d.trailerPlate); if (e) p.push(e); }
+  const hasDriver = !!(d.driver && d.driver.name.trim() && tcknValid(digitsOf(d.driver.tckn)));
+  const hasCarrier = !!(d.carrier && /^\d{10,11}$/.test(digitsOf(d.carrier.taxNo)) && d.carrier.name.trim());
   if (!hasDriver && !hasCarrier) p.push("taşıma bilgisi: sürücü adı ve TC kimlik no ya da taşıyıcı firmanın vergi no ve unvanı (Sevk bilgisi)");
   return p;
 }
@@ -132,15 +149,15 @@ export function buildDespatchUbl(d: OutDespatch): string {
   out.push(`<cac:DeliveryCustomerParty>${party(d.customer)}</cac:DeliveryCustomerParty>`);
   // Taşıma: sürücü + plaka (ShipmentStage), taşıyıcı firma (Delivery/CarrierParty), dorse (TransportHandlingUnit)
   // plaka her durumda (GİB kuralı); sürücü varsa yanında
-  const stage = d.plate
-    ? `<cac:ShipmentStage><cac:TransportMeans><cac:RoadTransport><cbc:LicensePlateID schemeID="PLAKA">${esc(d.plate)}</cbc:LicensePlateID></cac:RoadTransport></cac:TransportMeans>`
-      + (d.driver ? `<cac:DriverPerson><cbc:FirstName>${esc(splitName(d.driver.name).first)}</cbc:FirstName><cbc:FamilyName>${esc(splitName(d.driver.name).family)}</cbc:FamilyName><cbc:Title>Şoför</cbc:Title><cbc:NationalityID>${esc(d.driver.tckn)}</cbc:NationalityID></cac:DriverPerson>` : "") + `</cac:ShipmentStage>`
+  const stage = plateOf(d.plate)
+    ? `<cac:ShipmentStage><cac:TransportMeans><cac:RoadTransport><cbc:LicensePlateID schemeID="PLAKA">${esc(plateOf(d.plate))}</cbc:LicensePlateID></cac:RoadTransport></cac:TransportMeans>`
+      + (d.driver ? `<cac:DriverPerson><cbc:FirstName>${esc(splitName(d.driver.name).first)}</cbc:FirstName><cbc:FamilyName>${esc(splitName(d.driver.name).family)}</cbc:FamilyName><cbc:Title>Şoför</cbc:Title><cbc:NationalityID>${esc(digitsOf(d.driver.tckn))}</cbc:NationalityID></cac:DriverPerson>` : "") + `</cac:ShipmentStage>`
     : "";
   const da = deliveryOf(d);
   const delivery = `<cac:Delivery>${opt("TrackingID", d.trackingNo)}<cac:DeliveryAddress>${address({ street: da.street, district: da.district, city: da.city, postalZone: da.postalZone })}</cac:DeliveryAddress>`
-    + (d.carrier ? carrierParty(d.carrier) : "")
+    + (d.carrier ? carrierParty({ ...d.carrier, taxNo: digitsOf(d.carrier.taxNo) }) : "")
     + `<cac:Despatch><cbc:ActualDespatchDate>${ship.date}</cbc:ActualDespatchDate><cbc:ActualDespatchTime>${ship.time}</cbc:ActualDespatchTime></cac:Despatch></cac:Delivery>`;
-  const trailer = d.trailerPlate ? `<cac:TransportHandlingUnit><cac:TransportEquipment><cbc:ID schemeID="DORSEPLAKA">${esc(d.trailerPlate)}</cbc:ID></cac:TransportEquipment></cac:TransportHandlingUnit>` : "";
+  const trailer = plateOf(d.trailerPlate) ? `<cac:TransportHandlingUnit><cac:TransportEquipment><cbc:ID schemeID="DORSEPLAKA">${esc(plateOf(d.trailerPlate))}</cbc:ID></cac:TransportEquipment></cac:TransportHandlingUnit>` : "";
   out.push(`<cac:Shipment><cbc:ID>1</cbc:ID>${stage}${delivery}${trailer}</cac:Shipment>`);
   d.lines.forEach((l, i) => {
     out.push(`<cac:DespatchLine><cbc:ID>${i + 1}</cbc:ID>${l.serials ? `<cbc:Note>${esc(`Seri / lot: ${l.serials}`.slice(0, 500))}</cbc:Note>` : ""}`

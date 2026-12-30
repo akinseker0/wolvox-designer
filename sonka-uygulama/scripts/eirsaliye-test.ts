@@ -2,7 +2,7 @@
 // Çalıştırma: npx tsx scripts/eirsaliye-test.ts
 import assert from "node:assert/strict";
 import { edmIstekHatalari } from "./edmKural";
-import { buildDespatchUbl, despatchProblems, postalIn, tcknValid, GIB_DESPATCH_PK, type OutDespatch } from "../lib/einvoice/despatch";
+import { buildDespatchUbl, despatchProblems, postalIn, plateOf, tcknValid, GIB_DESPATCH_PK, type OutDespatch } from "../lib/einvoice/despatch";
 import { BirFaturaProvider } from "../lib/einvoice/birfatura";
 import { EdmProvider } from "../lib/einvoice/edm";
 import { unzipFirst } from "../lib/einvoice/zip";
@@ -82,6 +82,20 @@ async function main() {
     assert.match(sh, /<cbc:TrackingID>KRG-77<\/cbc:TrackingID>/);
     assert.match(sh, /<cac:CarrierParty><cac:PartyIdentification><cbc:ID schemeID="VKN">1111111111<\/cbc:ID><\/cac:PartyIdentification><cac:PartyName><cbc:Name>Hızlı Kargo A\.Ş\.<\/cbc:Name>/);
     assert.equal(textAt(sh, "DeliveryAddress/CitySubdivisionName"), "Beşiktaş"); // sevk adresi yoksa alıcı adresi
+  });
+
+  await t("plaka, dorse, sürücü TC ve taşıyıcı vergi no kullanıcı yazdığı gibi gelse de GİB biçiminde gider (EDM 30.12.2026 reddi)", () => {
+    const w = { ...doc, plate: "34 dnm 001", trailerPlate: "34-drs.01", driver: { name: "Ali Veli", tckn: "100 000 001 46" }, carrier: { taxNo: "111 111 1111", name: "Kargo & Ortak" } };
+    assert.deepEqual(despatchProblems(w), []);
+    const x = buildDespatchUbl(w);
+    assert.match(x, /<cbc:LicensePlateID schemeID="PLAKA">34DNM001<\/cbc:LicensePlateID>/);
+    assert.match(x, /<cbc:ID schemeID="DORSEPLAKA">34DRS01<\/cbc:ID>/);
+    assert.match(x, /<cbc:NationalityID>10000000146<\/cbc:NationalityID>/);
+    assert.match(x, /<cbc:ID schemeID="VKN">1111111111<\/cbc:ID>/);
+    assert.equal(plateOf("06 abc 12"), "06ABC12");
+    assert.match(despatchProblems({ ...doc, plate: "34 ÇAB 1" }).join(" "), /araç plakası "34 ÇAB 1" GİB'in kabul ettiği biçimde değil.*Ç, Ğ, İ, Ö, Ş, Ü/);
+    assert.match(despatchProblems({ ...doc, plate: "99ABC1" }).join(" "), /araç plakası "99ABC1"/);
+    assert.match(despatchProblems({ ...doc, trailerPlate: "DORSE" }).join(" "), /dorse plakası/);
   });
 
   await t("Eksik bilgi denetimi", () => {
