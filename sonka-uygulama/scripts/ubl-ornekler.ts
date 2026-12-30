@@ -75,4 +75,6 @@ const desp: OutDespatch = {
 };
 writeFileSync(path.join(dir, "efatura__irsaliye-surucu.xml"), buildDespatchUbl(desp));
 writeFileSync(path.join(dir, "efatura__irsaliye-tasiyici.xml"), buildDespatchUbl({ ...desp, driver: null, plate: "34KRG34", trailerPlate: null, deliveryAddress: null, carrier: { taxNo: "1111111111", name: "Nakliyat A.Ş." }, trackingNo: "KRG123", order: null, customer: { ...kisi, postalZone: "34710" } }));
-console.log(Object.keys(inv).length + 2, "örnek yazıldı:", dir);
+// [2026-12-30] kullanıcının elle yazdığı biçimler (boşluk, küçük harf, ayraç): Sonka gönderirken düzeltir
+writeFileSync(path.join(dir, "efatura__irsaliye-kotu-yazilmis.xml"), buildDespatchUbl({ ...desp, plate: "34 dnm 001", trailerPlate: "34-drs.01", driver: { name: "Ali  Veli", tckn: "100 000 001 46" }, carrier: { taxNo: "111 111 1111", name: "Kargo & <Ortak>" } }));
+console.log(Object.keys(inv).length + 3, "örnek yazıldı:", dir);

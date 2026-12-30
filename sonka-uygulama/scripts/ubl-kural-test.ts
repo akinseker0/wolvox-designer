@@ -79,6 +79,12 @@ async function main() {
       writeFileSync(bad, ok.replace("<cbc:ProfileID>TEMELFATURA</cbc:ProfileID>", "<cbc:ProfileID>TEMEL</cbc:ProfileID>"));
       const r = spawnSync("python3", ["-I", path.join(KOK, "kurallar/denetle.py"), "efatura", bad], { encoding: "utf8" });
       assert.equal(r.status, 1); assert.match(r.stdout, /Geçersiz cbc:ProfileID elemanı değeri : 'TEMEL'/);
+      // EDM'nin 30.12.2026 reddi: boşluklu plaka GİB kuralına uymaz (Sonka artık boşluksuz yazar)
+      const irs = readFileSync(path.join(dir, "efatura__irsaliye-kotu-yazilmis.xml"), "utf8");
+      assert.match(irs, />34DNM001</);
+      writeFileSync(bad, irs.replace(">34DNM001<", ">34 DNM 001<"));
+      const r2 = spawnSync("python3", ["-I", path.join(KOK, "kurallar/denetle.py"), "efatura", bad], { encoding: "utf8" });
+      assert.equal(r2.status, 1); assert.match(r2.stdout, /Geçersiz plaka değeri : '34 DNM 001'/);
     });
   } finally { rmSync(dir, { recursive: true, force: true }); }
   console.log(`\n${passed} test geçti`);
