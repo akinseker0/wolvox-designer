@@ -227,6 +227,8 @@ td.r { font-family: var(--font-mono); font-size: 13px; font-variant-numeric: tab
 /* Tablo satırında düzenleme: açılır liste içeriğine göre değil sütuna göre genişler, satır formu hücreyi doldurur;
    böylece her satırda kutular aynı yerde başlar ve aynı boyda olur (genişliği elle verilmiş kutulara dokunulmaz). */
 .main td:not(:is(.qpdf, .sf, .fis) *) > form.inline:has(> :is(input:not([type=hidden]):not([type=checkbox]):not([type=radio]), select)) { display: flex; width: 100%; flex-wrap: nowrap; }
+/* [2026-12-30] genişliği verilmiş kutular (ör. depo min / max) sütunun soluna yaslanmasın, başlığın altında ortalı dursun */
+.main td:not(:is(.qpdf, .sf, .fis) *) > form.inline { justify-content: center; }
 .main td:not(:is(.qpdf, .sf, .fis) *) > form.inline > select:not([style*="width"]) { flex: 1 1 0; min-width: 140px; }
 .main td:not(:is(.qpdf, .sf, .fis) *) > form.inline > input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([style*="width"]) { flex: 1 1 0; min-width: 120px; }
 .main td:not(:is(.qpdf, .sf, .fis) *) > select:not([style*="width"]) { width: 100%; min-width: 120px; }
@@ -613,6 +615,8 @@ table[data-sort] > thead th[aria-sort="descending"]::after { content: " ▼"; fo
   table.stack td:empty, table:is(:has(td form.inline :is(input:not([type=hidden]), select)), :has(td input[form]:not([type=hidden]))) td:empty { display: none; }
   table.stack td input:not([type=checkbox]), table.stack td select, table:is(:has(td form.inline :is(input:not([type=hidden]), select)), :has(td input[form]:not([type=hidden]))) td input:not([type=checkbox]), table:is(:has(td form.inline :is(input:not([type=hidden]), select)), :has(td input[form]:not([type=hidden]))) td select { width: 100% !important; }
   table.stack td .qty { width: 100%; } table.stack td .qty input { flex: 1; width: auto !important; }
+  /* [2026-12-30] kart görünümünde tek başına duran onay kutusu değerin başında dursun (öteki değerler gibi) */
+  table.stack td[data-label] > input[type=checkbox], table:is(:has(td form.inline :is(input:not([type=hidden]), select)), :has(td input[form]:not([type=hidden]))) td[data-label] > input[type=checkbox] { justify-self: start; }
   table:is(:has(td form.inline :is(input:not([type=hidden]), select)), :has(td input[form]:not([type=hidden]))) td form.inline { flex-wrap: wrap !important; }
   table:is(:has(td form.inline :is(input:not([type=hidden]), select)), :has(td input[form]:not([type=hidden]))) td form.inline > :is(input:not([type=hidden]):not([type=checkbox]):not([type=radio]), select) { flex: 1 1 100% !important; min-width: 0 !important; }
   table.stack tbody tr:hover td, table:is(:has(td form.inline :is(input:not([type=hidden]), select)), :has(td input[form]:not([type=hidden]))) tbody tr:hover td { background: transparent; }
