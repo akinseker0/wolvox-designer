@@ -3,6 +3,7 @@
 // fiyat yazılmaz. İki kullanım (faturadaki gibi): entegratör portalına "irsaliye şablonu" olarak yüklenir ya da "e-İrsaliyeye göm"
 // açıksa UBL'de AdditionalDocumentReference (DocumentType XSLT) olarak gider. Doğrulanmadı: GİB / entegratör doğrulayıcısında denenmedi.
 import { esc } from "./xml";
+import { unitXslTemplate } from "./unitCodes";
 import type { InvoiceLookFull } from "../invoiceDesign";
 
 const FONT_PX: Record<InvoiceLookFull["size"], number> = { kucuk: 11.5, normal: 12.5, buyuk: 14 };
@@ -27,7 +28,7 @@ export function buildDespatchXslt(look: InvoiceLookFull, opts: { logo: string | 
 <xsl:output method="html" encoding="UTF-8" indent="no"/>
 <xsl:decimal-format name="tr" decimal-separator="," grouping-separator="."/>
 <!-- Sonka e-İrsaliye tasarımı: ${esc(look.template)} -->
-<xsl:template name="birim"><xsl:param name="k"/><xsl:choose><xsl:when test="$k='C62' or $k='NIU'">Adet</xsl:when><xsl:when test="$k='KGM'">Kg</xsl:when><xsl:when test="$k='LTR'">Lt</xsl:when><xsl:when test="$k='MTR'">m</xsl:when><xsl:when test="$k='MTK'">m²</xsl:when><xsl:when test="$k='HUR'">Saat</xsl:when><xsl:when test="$k='DAY'">Gün</xsl:when><xsl:when test="$k='SET'">Set</xsl:when><xsl:when test="$k='BX'">Kutu</xsl:when><xsl:when test="$k='PA'">Paket</xsl:when><xsl:otherwise><xsl:value-of select="$k"/></xsl:otherwise></xsl:choose></xsl:template>
+${unitXslTemplate()}
 <xsl:template name="ad"><xsl:param name="p"/><xsl:choose><xsl:when test="$p/cac:PartyName/cbc:Name"><xsl:value-of select="$p/cac:PartyName/cbc:Name"/></xsl:when><xsl:otherwise><xsl:value-of select="concat($p/cac:Person/cbc:FirstName,' ',$p/cac:Person/cbc:FamilyName)"/></xsl:otherwise></xsl:choose></xsl:template>
 <xsl:template name="adres"><xsl:param name="a"/><xsl:value-of select="$a/cbc:StreetName"/>&#160;<xsl:value-of select="$a/cbc:BuildingNumber"/>&#160;<xsl:value-of select="$a/cbc:CitySubdivisionName"/> / <xsl:value-of select="$a/cbc:CityName"/></xsl:template>
 <xsl:template name="taraf"><xsl:param name="p"/>

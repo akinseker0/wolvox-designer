@@ -4,9 +4,10 @@ import { db } from "@/lib/db";
 import { d, n, qty } from "@/lib/format";
 import { PageHead, Card, Table, Empty, SubTabs } from "@/components/ui";
 import { sideTabs } from "@/lib/menu-tabs";
+import { priceHistory, priceText, type PriceRow } from "@/lib/priceHistory";
 
 type SP = { u?: string; q?: string };
-const money = (v: number, cur = "TRY") => `${v.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 4 })} ${cur === "TRY" ? "TL" : cur}`;
+const money = priceText;
 
 /** Ürünün alış ve satış fiyat geçmişi: alış faturaları, maliyetli girişler, satış faturaları, mağaza satışları ve kart fiyatı değişiklikleri */
 export default async function FiyatGecmisi({ searchParams }: { searchParams: Promise<SP> }) {
@@ -14,28 +15,15 @@ export default async function FiyatGecmisi({ searchParams }: { searchParams: Pro
   const sp = await searchParams;
   const q = sp.q?.trim();
   const found = !sp.u && q ? await db.product.findMany({ where: { deletedAt: null, OR: [{ name: { contains: q } }, { code: { contains: q } }, { barcode: { contains: q } }] }, select: { id: true, name: true, code: true }, take: 20, orderBy: { name: "asc" } }) : [];
-  const p = sp.u ? await db.product.findFirst({ where: { id: sp.u }, select: { id: true, name: true, code: true, purchasePrice: true, purchaseCurrency: true, salePrice: true, unit: { select: { name: true } } } }) : null;
+  const p = sp.u ? await db.product.findFirst({ where: { id: sp.u }, select: { id: true, name: true, code: true, purchasePrice: true, purchaseCurrency: true, salePrice: true, vatRate: true, unit: { select: { name: true } } } }) : null;
 
-  let buys: { key: string; date: Date; doc: string; href?: string; who: string; q: number; price: number; cur: string }[] = [];
-  let sells: typeof buys = [];
+  let buys: PriceRow[] = [];
+  let sells: PriceRow[] = [];
   let logs: { id: string; createdAt: Date; field: string; oldValue: unknown; newValue: unknown; currency: string; userId: string | null }[] = [];
   let users = new Map<string, string>();
   if (p) {
-    const [inLines, manual, outLines, saleLines, lg] = await Promise.all([
-      db.invoiceLine.findMany({ where: { productId: p.id, invoice: { direction: "GELEN", status: { not: "CANCELLED" }, OR: [{ docType: "ALIS" }, { docType: null }] } }, include: { invoice: { select: { id: true, docType: true, docNo: true, invoiceNo: true, supplierInvoiceNo: true, issuedAt: true, createdAt: true, currency: true, customer: { select: { name: true } } } } }, orderBy: { invoice: { createdAt: "desc" } }, take: 200 }),
-      db.stockMovement.findMany({ where: { productId: p.id, kind: "IN", unitCost: { not: null }, refType: null }, orderBy: { createdAt: "desc" }, take: 100, select: { id: true, createdAt: true, date: true, quantity: true, unitCost: true, note: true } }),
-      db.invoiceLine.findMany({ where: { productId: p.id, invoice: { direction: "GIDEN", status: { in: ["SENT", "ERROR"] }, type: { not: "IADE" } } }, include: { invoice: { select: { id: true, docNo: true, invoiceNo: true, issuedAt: true, createdAt: true, currency: true, customer: { select: { name: true } } } } }, orderBy: { invoice: { createdAt: "desc" } }, take: 200 }),
-      db.saleLine.findMany({ where: { productId: p.id, sale: { cancelledAt: null } }, include: { sale: { select: { id: true, saleNo: true, createdAt: true, customer: { select: { name: true } } } } }, orderBy: { sale: { createdAt: "desc" } }, take: 200 }),
-      db.productPriceLog.findMany({ where: { productId: p.id }, orderBy: { createdAt: "desc" }, take: 200 }),
-    ]);
-    buys = [
-      ...inLines.map((l) => ({ key: l.id, date: l.invoice.issuedAt ?? l.invoice.createdAt, doc: `Alış ${l.invoice.supplierInvoiceNo ?? l.invoice.docNo ?? l.invoice.invoiceNo ?? ""}`, href: l.invoice.docType ? `/fatura/alis/${l.invoice.id}` : `/fatura/${l.invoice.id}`, who: l.invoice.customer?.name ?? "—", q: n(l.quantity), price: n(l.unitPrice) * (1 - n(l.discountPct) / 100), cur: l.invoice.currency })),
-      ...manual.map((m) => ({ key: m.id, date: m.date ?? m.createdAt, doc: "Elle stok girişi", who: m.note ?? "—", q: n(m.quantity), price: n(m.unitCost), cur: "TRY" })),
-    ].sort((a, b) => b.date.getTime() - a.date.getTime());
-    sells = [
-      ...outLines.map((l) => ({ key: l.id, date: l.invoice.issuedAt ?? l.invoice.createdAt, doc: `Fatura ${l.invoice.invoiceNo ?? l.invoice.docNo ?? ""}`, href: `/fatura/${l.invoice.id}`, who: l.invoice.customer?.name ?? "—", q: n(l.quantity), price: n(l.unitPrice) * (1 - n(l.discountPct) / 100), cur: l.invoice.currency })),
-      ...saleLines.map((l) => ({ key: l.id, date: l.sale.createdAt, doc: `Satış #${l.sale.saleNo}`, href: `/satis/${l.sale.id}`, who: l.sale.customer?.name ?? "Müşteri seçilmedi", q: n(l.quantity), price: n(l.quantity) ? (n(l.unitPrice) * n(l.quantity) - n(l.discount)) / n(l.quantity) : n(l.unitPrice), cur: "TRY" })),
-    ].sort((a, b) => b.date.getTime() - a.date.getTime());
+    const [h, lg] = await Promise.all([priceHistory(p.id, p.vatRate), db.productPriceLog.findMany({ where: { productId: p.id }, orderBy: { createdAt: "desc" }, take: 200 })]);
+    ({ buys, sells } = h);
     logs = lg;
     const uids = [...new Set(lg.flatMap((x) => (x.userId ? [x.userId] : [])))];
     users = new Map((uids.length ? await db.user.findMany({ where: { id: { in: uids } }, select: { id: true, name: true } }) : []).map((x) => [x.id, x.name]));

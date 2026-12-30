@@ -2,8 +2,10 @@
 // Okunanlar: para birimi ve kur, her satırın adı, miktarı, birim fiyatı, satır iskontosu, KDV oranı, istisna kodu, tevkifat kodu.
 import { blocks, text, textAt } from "./xml";
 import type { InvLine } from "../invoiceCalc";
+import { UNIT_NAME } from "./unitCodes";
 
-const UNIT: Record<string, string> = { C62: "Adet", NIU: "Adet", KGM: "kg", GRM: "g", LTR: "lt", MTR: "m", MTK: "m²", MTQ: "m³", HUR: "Saat", DAY: "Gün", MON: "Ay", SET: "Set", PA: "Paket", BX: "Kutu" };
+// eski kısa adlar kalır; listedeki diğer kodlar (Koli, Torba, Rulo...) Türkçe adıyla
+const UNIT: Record<string, string> = { ...UNIT_NAME, C62: "Adet", NIU: "Adet", KGM: "kg", GRM: "g", LTR: "lt", MTR: "m", MTK: "m²", MTQ: "m³", HUR: "Saat", DAY: "Gün", MON: "Ay", SET: "Set", PA: "Paket", BX: "Kutu" };
 const num = (s: string | null | undefined) => { const v = Number(String(s ?? "").trim()); return Number.isFinite(v) ? v : 0; };
 
 export type ParsedIncoming = { currency: string; fxRate: number | null; lines: InvLine[]; payable: number | null };

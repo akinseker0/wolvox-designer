@@ -965,6 +965,7 @@ export const GUIDE: GuideTopic[] = [
         "Yeni fiyat bundan sonraki işlemlerde gelir; eski belgeler değişmez.",
         "Müşteriye özel fiyat ya da toplu zam için Stok > Fiyat listeleri kullanılır.",
         "Kartta depolardaki miktar, stok hareketleri ve \"Fiyat geçmişi\" bağlantısı da vardır; fiyat geçmişi ürünün alış, satış ve kart fiyatlarının zaman içindeki değişimini gösterir.",
+        "Kartın üstünde son alış ve son satış görünür: gerçekleşen son belgedeki KDV hariç birim fiyat, tarihi, belgesi ve kimden alındığı ya da kime satıldığı. Kayıt yoksa \"yok\" yazar. Ücret görme yetkisi olmayan kullanıcı ve teknisyen görmez.",
       ] },
       { id: "resim", title: "Ürün resmi ekleme", perms: ["catalog.manage"], text: [
         "1. Stok > Ürün listesi sayfasında ürünün adına basın.",
@@ -1005,6 +1006,7 @@ export const GUIDE: GuideTopic[] = [
         "3. Adını yazıp kaydedin; kategoride isterseniz üst grubunu, birimde ondalık sayısını seçin.",
         "Kayıtlı olanlar aynı sayfada satır içinde düzenlenir. Üründe kullanılan kategori ve marka silinmez; kullanılan birim pasif yapılır.",
         "Birimde ondalık seçilirse 1,5 gibi kesirli miktar yazılabilir.",
+        "Birimde \"e-Fatura karşılığı\" faturada ve irsaliyede GİB'e giden birim kodudur (ör. Koli, Torba, Rulo). Hazır birimlerde doludur; yeni birimde seçilmezse belgeye Adet olarak gider.",
       ] },
       { id: "hizmet", title: "Hizmet ekleme", perms: ["catalog.manage"], text: [
         "1. Stok > Hizmetler sayfasını açın.",
@@ -1020,7 +1022,7 @@ export const GUIDE: GuideTopic[] = [
         "3. Kendi kurunuzu yazacaksanız \"Kuru elle gir\" bölümüne yazıp \"Kuru kaydet\"e basın.",
         "Güncelleme ve elle giriş için \"Dolar kurunu elle gir\" yetkisi gerekir.",
         "Kur her gün 10:00 ve 16:00'da TCMB'den kendiliğinden alınır; elle yazılan kur bir sonraki güncellemeye kadar kullanılır.",
-        "Yeni kurla dolarla alınan ürünlerin TL alış fiyatı güncellenir. EUR, GBP ve CHF kurları aynı sayfadadır.",
+        "Yeni kurla dolarla alınan ürünlerin TL alış fiyatı güncellenir; satış fiyatı ve ortalama maliyet değişmez. Satış fiyatlarını da kura göre güncellemek için Stok > Stok maliyeti sayfasındaki \"Kura göre fiyat güncelle\" düğmesi kullanılır. EUR, GBP ve CHF kurları aynı sayfadadır.",
       ] },
     ],
   },
@@ -1122,6 +1124,16 @@ export const GUIDE: GuideTopic[] = [
         "2. Geçmiş bir günün durumu için \"Tarihe kadar\" alanını doldurup \"Filtrele\"ye basın.",
         "3. Ürünün miktarına, son alış fiyatına, ortalama maliyetine ve stok değerine bakın; toplam en alttadır.",
         "Ortalama maliyet alış faturalarından, alış iadelerinden ve maliyet yazılan elle girişlerden hesaplanır (KDV hariç). Satış ve servis çıkışları ortalamayı değiştirmez.",
+        "Dolarla alınan üründe son alış fiyatı dolar olarak yazılır, altında son kurla TL karşılığı görünür.",
+      ] },
+      { id: "kura-gore-fiyat", title: "Kura göre fiyat güncelleme", perms: ["catalog.manage"], text: [
+        "1. Stok > Stok durumu sayfasında \"Stok maliyeti\" sekmesini açın.",
+        "2. \"Kura göre fiyat güncelle\"ye basın. Sonka TCMB'den güncel dolar kurunu alır.",
+        "3. Açılan kutuda kaç ürünün hangi kurdan hangi kura geçeceğine bakın.",
+        "4. \"Fiyatları güncelle\"ye basın.",
+        "Dolarla alınan ürünlerin TL alış fiyatı yeni kurla hesaplanır; dolar fiyatı aynı kalır. Satış fiyatı, en son girildiği ya da güncellendiği günün kuruna göre oranlanır: fiyat 50 kurla yazıldıysa ve kur 52 olduysa fiyat 52/50 katına çıkar.",
+        "Düğmeye iki kez basmak fiyatı ikinci kez değiştirmez. Boş satış fiyatı boş kalır; TL ile alınan ürünlere, fiyat listelerine, ortalama maliyete ve geçmiş hareketlere dokunulmaz. Değişiklikler ürünün fiyat geçmişine yazılır.",
+        "Düğmeyi ürün kataloğu ve ücret görme yetkisi olan kullanıcı görür; teknisyen görmez.",
       ] },
       { id: "rapor", title: "Stok raporları", perms: ["stock.viewAll", "stock.manage"], text: [
         "1. Stok > Stok raporları sayfasını açın.",
