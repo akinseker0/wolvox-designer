@@ -24,22 +24,22 @@ export default async function GelirGiderKategoriler() {
   const icnt = new Map(invCounts.map((c) => [c.ledgerCategoryId, c._count._all]));
 
   const List = ({ kind }: { kind: "EXPENSE" | "INCOME" }) => (
-    <Table head={["Sıra", "Ad", "Durum", <span key="k" className="r">Kayıt</span>, ""]}>
+    <Table head={["Sıra", "Ad", "Durum", "Kayıt", "İşlemler"]}>
       {cats.filter((c) => c.kind === kind).map((c) => {
         const used = (cnt.get(c.id) ?? 0) + (icnt.get(c.id) ?? 0);
+        const f = `gk-${c.id}`;
         return (
           <tr key={c.id}>
-            <td colSpan={3}>
-              <KeepForm action={saveLedgerCategory} className="inline">
-                <input type="hidden" name="id" value={c.id} /><input type="hidden" name="kind" value={kind} />
-                <input name="sort" type="number" min="0" max="999" defaultValue={c.sort} style={{ width: 70 }} aria-label="Sıra" />
-                <input name="name" defaultValue={c.name} required maxLength={60} aria-label="Ad" />
-                <label className="chk"><input type="checkbox" name="active" defaultChecked={c.active} /> Etkin</label>
-                <Submit className="sm">Kaydet</Submit>
-              </KeepForm>
+            <td><input form={f} name="sort" type="number" min="0" max="999" defaultValue={c.sort} style={{ width: 70 }} aria-label="Sıra" /></td>
+            <td><input form={f} name="name" defaultValue={c.name} required maxLength={60} aria-label="Ad" style={{ width: "100%" }} /></td>
+            <td><label className="chk"><input form={f} type="checkbox" name="active" defaultChecked={c.active} /> Etkin</label></td>
+            <td>{used}</td>
+            <td>
+              <div className="actions">
+                <KeepForm id={f} action={saveLedgerCategory}><input type="hidden" name="id" value={c.id} /><input type="hidden" name="kind" value={kind} /><Submit className="sm">Kaydet</Submit></KeepForm>
+                {used ? null : <KeepForm action={deleteLedgerCategory}><input type="hidden" name="id" value={c.id} /><Submit className="sm danger" confirm={`"${c.name}" silinsin mi?`}>Sil</Submit></KeepForm>}
+              </div>
             </td>
-            <td className="r">{used}</td>
-            <td>{used ? null : <KeepForm action={deleteLedgerCategory}><input type="hidden" name="id" value={c.id} /><Submit className="sm danger" confirm={`"${c.name}" silinsin mi?`}>Sil</Submit></KeepForm>}</td>
           </tr>
         );
       })}

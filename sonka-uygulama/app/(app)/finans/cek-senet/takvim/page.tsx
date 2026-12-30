@@ -60,7 +60,7 @@ export default async function VadeTakvimi({ searchParams }: { searchParams: Prom
       </div>
       <Card title={`${MONTHS[m - 1]} ${y}`}>
         <div style={{ overflowX: "auto" }}>
-          <table style={{ width: "100%", borderCollapse: "separate", borderSpacing: 4, tableLayout: "fixed", minWidth: 640 }}>
+          <table style={{ width: "100%", borderCollapse: "separate", borderSpacing: 4, tableLayout: "fixed", minWidth: 780 }}>
             <thead><tr>{DAYS.map((x) => <th key={x} className="small muted">{x}</th>)}<th className="small muted">Hafta</th></tr></thead>
             <tbody>
               {weeks.map((w, i) => {
