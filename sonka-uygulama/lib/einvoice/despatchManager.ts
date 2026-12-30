@@ -18,6 +18,7 @@ import { GIB_DESPATCH_PK, despatchProblems, postalIn, type OutDespatch } from ".
 import { designXslt, despatchEmbed } from "./xsltData";
 import { EInvoiceError, safeMsg, type DespatchProvider, type Http, type Party, type ProviderKey } from "./types";
 import { pickMailbox, MailboxChoiceError } from "./mailbox";
+import { unitCodeOf } from "./unitCodes";
 
 const s = (v: unknown) => (typeof v === "string" ? v.trim() : v == null ? "" : String(v));
 
@@ -110,7 +111,7 @@ export async function despatchOutFor(w: WaybillFull, opts: { id: string | null; 
     xslt: !opts.noXslt && (await despatchEmbed()) ? { name: "sonka-irsaliye.xslt", content: await designXslt(undefined, { doc: "irsaliye" }).catch(() => { throw new EInvoiceError("e-İrsaliyeye gömülecek tasarım (XSLT) hazırlanamadı; Ayarlar > Fatura tasarımı > e-İrsaliye'yi kontrol edin ya da gömmeyi kapatın"); }) } : null,
     lines: w.lines.map((l) => {
       const p = l.productId ? prods.get(l.productId) : undefined;
-      return { name: l.name, code: p?.code ?? null, quantity: n(l.quantity), unitCode: p?.unit?.code || "C62", serials: l.serials };
+      return { name: l.name, code: p?.code ?? null, quantity: n(l.quantity), unitCode: unitCodeOf(p?.unit), serials: l.serials };
     }),
   };
 }

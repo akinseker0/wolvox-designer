@@ -13,7 +13,7 @@ import { bool, n, num, optNum, optStr, str } from "@/lib/format";
 import { removeUpload, saveUpload } from "@/lib/upload";
 import { taxDefs } from "@/lib/taxCodes";
 import { PRODUCT_KIND, TRACK_MODE } from "@/lib/stockExtra";
-import { UNIT_NAME } from "@/lib/einvoice/unitCodes";
+import { UNIT_NAME, guessUnitCode, unitCodeFixed } from "@/lib/einvoice/unitCodes";
 
 async function latestRate() {
   const r = await db.exchangeRate.findFirst({ orderBy: { createdAt: "desc" } });
@@ -248,11 +248,12 @@ export async function saveUnit(fd: FormData) {
   const id = optStr(fd, "id");
   const same = await db.unit.findFirst({ where: { name: { equals: name }, ...(id ? { NOT: { id } } : {}) } });
   if (same) return fail("Bu birim zaten var");
-  // [MÜŞTERİ 2026-12-30] e-Fatura karşılığı: listeden seçilir; listede olmayan eski kod kaydedilince kaybolmaz. Boşsa belgeye Adet (C62) gider.
+  // [MÜŞTERİ 2026-12-30] e-Fatura karşılığı addan gelir (Koli → CT, kg → KGM); tanınan adda seçilen değer dikkate alınmaz,
+  // kayıtlı dolu kod değişmez. Tanınmayan adda listeden seçilir, seçilmezse Adet. Listede olmayan eski kod kaybolmaz.
   const old = id ? await db.unit.findUnique({ where: { id }, select: { code: true } }) : null;
-  const raw = fd.has("code") ? (optStr(fd, "code") ?? null) : old?.code ?? null;
-  if (raw && !UNIT_NAME[raw] && raw !== old?.code) return fail("e-Fatura karşılığını listeden seçin");
-  const code = raw;
+  const posted = optStr(fd, "code");
+  const ok = (c: string | null | undefined) => !!c && (!!UNIT_NAME[c] || c === old?.code);
+  const code = unitCodeFixed({ name, code: old?.code ?? null }) ? (old?.code || guessUnitCode(name)!) : ok(posted) ? posted! : old?.code || "C62";
   if (id) await db.unit.update({ where: { id }, data: { name, decimals, code, isActive: bool(fd, "isActive") } });
   else await db.unit.create({ data: { name, decimals, code } });
   await audit(me, id ? "UPDATE" : "CREATE", "Unit", { entityId: id ?? undefined, label: name });

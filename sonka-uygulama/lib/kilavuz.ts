@@ -1006,7 +1006,7 @@ export const GUIDE: GuideTopic[] = [
         "3. Adını yazıp kaydedin; kategoride isterseniz üst grubunu, birimde ondalık sayısını seçin.",
         "Kayıtlı olanlar aynı sayfada satır içinde düzenlenir. Üründe kullanılan kategori ve marka silinmez; kullanılan birim pasif yapılır.",
         "Birimde ondalık seçilirse 1,5 gibi kesirli miktar yazılabilir.",
-        "Birimde \"e-Fatura karşılığı\" faturada ve irsaliyede GİB'e giden birim kodudur (ör. Koli, Torba, Rulo). Hazır birimlerde doludur; yeni birimde seçilmezse belgeye Adet olarak gider.",
+        "Birimde \"e-Fatura karşılığı\" faturada ve irsaliyede GİB'e giden birim kodudur (ör. Koli, Torba, Rulo). Karşılık birim adından kendiliğinden gelir (Koli, kg, mt gibi kısaltmalar da tanınır) ve değiştirilmez. Ad tanınmazsa Adet seçili gelir, listeden değiştirilebilir.",
       ] },
       { id: "hizmet", title: "Hizmet ekleme", perms: ["catalog.manage"], text: [
         "1. Stok > Hizmetler sayfasını açın.",

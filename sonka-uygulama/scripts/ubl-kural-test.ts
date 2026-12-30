@@ -11,7 +11,7 @@ import path from "node:path";
 import { PROFILE_ID } from "../lib/einvoice/ubl";
 import { TYPE_CODE, buildOut } from "../lib/einvoice/build";
 import { gibCodeProblems } from "../lib/einvoice/gibCodes";
-import { UNIT_CODES } from "../lib/einvoice/unitCodes";
+import { UNIT_CODES, guessUnitCode, unitCodeOf, unitCodeFixed } from "../lib/einvoice/unitCodes";
 
 const KOK = path.join(__dirname, "..");
 const codelist = readFileSync(path.join(KOK, "kurallar/gib/schematron/UBL-TR_Codelist.xml"), "utf8");
@@ -39,6 +39,14 @@ async function main() {
     assert.ok(liste("LicensePlateIDSchemeIDType").has("PLAKA"));
     // Birimler ekranındaki e-Fatura karşılıklarının hepsi GİB'in birim kodu listesinde
     for (const [k] of UNIT_CODES) assert.ok(liste("UnitCodeList").has(k), `birim kodu ${k}`);
+    // karşılık addan gelir: listedeki her ad kendi koduna döner; kısaltma, ek ve harf farkı tanınır
+    for (const [k, ad] of UNIT_CODES) assert.equal(guessUnitCode(ad), k, ad);
+    for (const [ad, k] of [["KOLİ (12li)", "CT"], ["kg.", "KGM"], ["Mt", "MTR"], ["m²", "MTK"], ["m3", "MTQ"], ["şişe", "BO"], ["LT", "LTR"], ["Paket (10 adet)", "PA"], ["Takım", "SET"]] as const) assert.equal(guessUnitCode(ad), k, ad);
+    assert.equal(guessUnitCode("Hortum"), null);
+    // belgeye giden kod ekrandakiyle aynı: kayıtlı kod, yoksa addan, o da yoksa Adet
+    assert.equal(unitCodeOf({ name: "Koli", code: null }), "CT"); assert.equal(unitCodeOf({ name: "Hortum", code: null }), "C62");
+    assert.equal(unitCodeOf({ name: "Koli", code: "BX" }), "BX"); // dolu kayıtlı koda dokunulmaz
+    assert.ok(unitCodeFixed({ name: "Koli (24)", code: "CT" })); assert.ok(!unitCodeFixed({ name: "Hortum", code: "MTR" })); assert.ok(!unitCodeFixed({ name: "Koli", code: "BX" }));
     assert.ok(liste("TransportEquipmentIDSchemeIDType").has("DORSEPLAKA")); // 21.12.2026'dan beri dorse ayrı listede
   });
   await t("kod listesi: Sonka'nın başlangıç tevkifat ve istisna kodları (oranıyla)", () => {

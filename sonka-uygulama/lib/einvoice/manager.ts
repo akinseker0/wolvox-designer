@@ -20,6 +20,7 @@ import { pickMailbox, MailboxChoiceError } from "./mailbox";
 import { jl } from "@/lib/jsonList";
 import { uniqueTestNo, isDuplicateNo } from "./testNo";
 import { thisYear } from "@/lib/doc-counter";
+import { unitCodeOf } from "./unitCodes";
 
 export type EinvMode = "KAPALI" | "PASIF" | "AKTIF";
 export const EINV_KEY = "EFATURA";
@@ -157,7 +158,7 @@ export async function outFor(inv: Invoice, st: EinvState, supplier?: Party): Pro
       const p = l.productId ? units.get(l.productId) : undefined;
       const w = def("TEVKIFAT", l.withholdingCode), e = def("ISTISNA", l.exemptionCode);
       return {
-        name: l.name, code: p?.code ?? null, barcode: p?.barcode ?? null, quantity: Number(l.quantity), unitPrice: Number(l.unitPrice), vatRate: Number(l.vatRate), discountPct: Number(l.discountPct) || 0, unitCode: p?.unit?.code ?? null, unitName: p?.unit?.name ?? null,
+        name: l.name, code: p?.code ?? null, barcode: p?.barcode ?? null, quantity: Number(l.quantity), unitPrice: Number(l.unitPrice), vatRate: Number(l.vatRate), discountPct: Number(l.discountPct) || 0, unitCode: p?.unit ? unitCodeOf(p.unit) : null, unitName: p?.unit?.name ?? null,
         exemptionCode: l.exemptionCode ?? null, exemptionReason: e?.name ?? null,
         withholdingCode: l.withholdingCode ?? null, withholdingName: w?.name ?? null, withholdingRate: l.withholdingCode ? Number(l.withholdingRate ?? w?.rate ?? 0) : null, gtip: l.gtip ?? null,
       };
