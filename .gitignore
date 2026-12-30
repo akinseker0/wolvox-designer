@@ -27,3 +27,24 @@ sandbox*/
 Thumbs.db
 desktop.ini
 .DS_Store
+
+# [GÜVENLİK 2026-12-30] Depo herkese açık: veri, sır ve yedek dosyaları asla eklenmesin
+.env
+.env.*
+!.env.example
+*.sql
+*.sql.gz
+!sonka-uygulama/prisma/sql/*.sql
+*.dump
+*.sonkayedek
+*.rar
+*.7z
+/yedek/
+/sonka-uygulama/yedek/
+/sonka-uygulama/uploads/
+*.xlsx
+*.xls
+*.csv
+*.pem
+*.key
+plugin/.claude/skills/wolvox-ic-yapi/scripts/arpview/leventteklif/firma-bilgileri.json
