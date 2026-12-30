@@ -1,7 +1,10 @@
 // Küçük XML yardımcıları: UBL üretimi ve SOAP yanıtlarını okumak için. Tam bir XML ayrıştırıcı değildir;
 // sağlayıcı yanıtlarındaki düz, önekli/öneksiz öğeleri yerel adıyla bulur.
 
-export const esc = (v: unknown) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
+// [2026-12-30] Excel / Wolvox'tan yapıştırılan kontrol karakterleri XML'i bozar (GİB belgeyi okuyamaz): atılır.
+// eslint-disable-next-line no-control-regex
+const BAD_XML = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g;
+export const esc = (v: unknown) => String(v ?? "").replace(BAD_XML, "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
 
 export function unesc(s: string): string {
   return s

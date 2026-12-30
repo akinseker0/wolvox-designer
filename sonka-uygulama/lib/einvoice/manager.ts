@@ -165,7 +165,8 @@ export async function outFor(inv: Invoice, st: EinvState, supplier?: Party): Pro
     notes: [inv.note], docNo: inv.docNo, words: look.fields.yaziyla,
     ref: inv.type === "IADE" && inv.refInvoiceNo && inv.refInvoiceDate ? { id: inv.refInvoiceNo, date: inv.refInvoiceDate } : null,
     despatch: await despatchRefs(db, lines),
-    zeroVat: { code: st.zeroVatCode, reason: st.zeroVatCode === "351" ? "KDV - İstisna Olmayan Diğer" : "" },
+    // [2026-12-30] istisna sebebi boş giderse GİB reddeder: 351 dışındaki kodun adı Fatura tanımlarından
+    zeroVat: { code: st.zeroVatCode, reason: st.zeroVatCode === "351" ? "KDV - İstisna Olmayan Diğer" : (await db.taxCode.findFirst({ where: { kind: "ISTISNA", code: st.zeroVatCode }, select: { name: true } }))?.name || `İstisna kodu ${st.zeroVatCode}` },
     currency, fxRate: currency === "TRY" ? null : Number(inv.fxRate) || null,
     discountPct: inv.discountPct == null ? null : Number(inv.discountPct), discountAmount: inv.discountAmount == null ? null : Number(inv.discountAmount),
     payment: bank?.iban ? { iban: bank.iban, currency, dueDate: inv.dueDate } : null,
@@ -186,6 +187,7 @@ export async function deliver(invoiceId: string, opts: { retry?: boolean } = {})
     const p = await einvProvider({ provider: inv.einvProvider as ProviderKey, testMode: inv.environment !== "LIVE" });
     if (opts.retry) {
       const q = await p.status(inv.uuid, (inv.kind ?? "EARSIV") as EinvKind).catch(() => null);
+      if (q?.final) throw new EInvoiceError(`EDM: ${q.text}. Bu fatura kesin sonuçlandı; aynı ETTN ile yeniden gönderilmez`);
       if (q && q.state !== "UNKNOWN" && q.state !== "FAIL") return await sent(inv, inv.invoiceNo ?? q.invoiceNo ?? null, q.text);
     }
     const out = await outFor(inv, st);
@@ -198,6 +200,7 @@ export async function deliver(invoiceId: string, opts: { retry?: boolean } = {})
       if (!(e instanceof EInvoiceError) || !isDuplicateNo(e.message)) throw e;
       const kind = (inv.kind ?? "EARSIV") as EinvKind;
       const q = await p.status(inv.uuid, kind).catch(() => null);
+      if (q?.final) throw new EInvoiceError(`EDM: ${q.text}. Bu fatura kesin sonuçlandı; aynı ETTN ile yeniden gönderilmez`);
       if (q && q.state !== "UNKNOWN" && q.state !== "FAIL") return await sent(inv, inv.invoiceNo ?? q.invoiceNo ?? null, q.text);
       if (q?.state !== "UNKNOWN" || inv.environment === "LIVE" || inv.einvProvider !== "EDM") throw e;
       const no = await uniqueTestNo(kind === "EFATURA" ? "EFT" : "ARS", thisYear(), async (x) => !!(await db.invoice.findFirst({ where: { invoiceNo: x, direction: "GIDEN" }, select: { id: true } })));

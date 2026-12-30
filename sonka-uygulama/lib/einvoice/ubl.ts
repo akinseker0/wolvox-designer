@@ -53,7 +53,7 @@ function party(p: Party) {
     + (person ? "" : `<cac:PartyName><cbc:Name>${esc(p.name)}</cbc:Name></cac:PartyName>`)
     + address(p)
     + `<cac:PartyTaxScheme><cac:TaxScheme><cbc:Name>${esc(p.taxOffice || "")}</cbc:Name></cac:TaxScheme></cac:PartyTaxScheme>`
-    + (p.phone || p.email ? `<cac:Contact>${opt("Telephone", p.phone)}${opt("ElectronicMail", p.email)}</cac:Contact>` : "")
+    + (p.phone || p.email ? `<cac:Contact>${opt("Telephone", p.phone?.trim())}${opt("ElectronicMail", p.email?.replace(/\s+/g, ""))}</cac:Contact>` : "")
     + (person ? `<cac:Person><cbc:FirstName>${esc(nm.first)}</cbc:FirstName><cbc:FamilyName>${esc(nm.family)}</cbc:FamilyName></cac:Person>` : "")
     + `</cac:Party>`;
 }
@@ -104,6 +104,10 @@ function exportDelivery(l: OutLine, e: NonNullable<OutInvoice["export"]>) {
 /** [2026-12-29] GİB ProfileIDType listesi: TEMEL/TICARI içeride kısa ad, UBL'de TEMELFATURA/TICARIFATURA (EDM Schematron reddetti). */
 export const PROFILE_ID: Record<string, string> = { TEMEL: "TEMELFATURA", TICARI: "TICARIFATURA" };
 
+/** [2026-12-30] GİB belge numarası (3 harf/rakam + yıl + 9 hane, 16 karakter): boşluk, tire, nokta atılır, büyük harf. */
+export const GIB_DOC_NO = /^[A-Z0-9]{3}20[0-9]{2}[0-9]{9}$/;
+export const docNoOf = (v: string | null | undefined) => String(v ?? "").replace(/[\s.\-_/]+/g, "").toUpperCase();
+
 export function buildUbl(inv: OutInvoice): string {
   const cur = inv.currency;
   const { date, time } = trDateTime(inv.issueDate);
@@ -120,7 +124,7 @@ export function buildUbl(inv: OutInvoice): string {
   for (const n of inv.notes) if (n.trim()) out.push(`<cbc:Note>${esc(n.trim())}</cbc:Note>`);
   out.push(`<cbc:DocumentCurrencyCode>${cur}</cbc:DocumentCurrencyCode><cbc:LineCountNumeric>${inv.lines.length}</cbc:LineCountNumeric>`);
   if (inv.typeCode === "IADE" && inv.ref) {
-    out.push(`<cac:BillingReference><cac:InvoiceDocumentReference><cbc:ID>${esc(inv.ref.id)}</cbc:ID><cbc:IssueDate>${trDateTime(inv.ref.date).date}</cbc:IssueDate><cbc:DocumentTypeCode>IADE</cbc:DocumentTypeCode></cac:InvoiceDocumentReference></cac:BillingReference>`);
+    out.push(`<cac:BillingReference><cac:InvoiceDocumentReference><cbc:ID>${esc(docNoOf(inv.ref.id))}</cbc:ID><cbc:IssueDate>${trDateTime(inv.ref.date).date}</cbc:IssueDate><cbc:DocumentTypeCode>IADE</cbc:DocumentTypeCode></cac:InvoiceDocumentReference></cac:BillingReference>`);
   }
   // VUK md. 230/5: irsaliye no ve tarihi (UBL 2.1 sırası: BillingReference'tan sonra, AdditionalDocumentReference'tan önce)
   for (const d of inv.despatch ?? []) out.push(`<cac:DespatchDocumentReference><cbc:ID>${esc(d.id)}</cbc:ID><cbc:IssueDate>${trDateTime(d.date).date}</cbc:IssueDate></cac:DespatchDocumentReference>`);
@@ -134,7 +138,7 @@ export function buildUbl(inv: OutInvoice): string {
   if (inv.internet) out.push(internetPayment(inv.internet));
   if (inv.payment?.iban) {
     const due = inv.payment.dueDate ? `<cbc:PaymentDueDate>${trDateTime(inv.payment.dueDate).date}</cbc:PaymentDueDate>` : "";
-    out.push(`<cac:PaymentMeans><cbc:PaymentMeansCode>42</cbc:PaymentMeansCode>${due}<cac:PayeeFinancialAccount><cbc:ID>${esc(inv.payment.iban.replace(/\s+/g, ""))}</cbc:ID><cbc:CurrencyCode>${esc(inv.payment.currency)}</cbc:CurrencyCode></cac:PayeeFinancialAccount></cac:PaymentMeans>`);
+    out.push(`<cac:PaymentMeans><cbc:PaymentMeansCode>42</cbc:PaymentMeansCode>${due}<cac:PayeeFinancialAccount><cbc:ID>${esc(inv.payment.iban.replace(/[\s-]+/g, "").toUpperCase())}</cbc:ID><cbc:CurrencyCode>${esc(inv.payment.currency)}</cbc:CurrencyCode></cac:PayeeFinancialAccount></cac:PaymentMeans>`);
   }
   if (cur !== "TRY" && inv.fxRate) out.push(`<cac:PricingExchangeRate><cbc:SourceCurrencyCode>${esc(cur)}</cbc:SourceCurrencyCode><cbc:TargetCurrencyCode>TRY</cbc:TargetCurrencyCode><cbc:CalculationRate>${Math.round(inv.fxRate * 10000) / 10000}</cbc:CalculationRate></cac:PricingExchangeRate>`);
   out.push(`<cac:TaxTotal>${amt("TaxAmount", inv.totals.vat, cur)}`);

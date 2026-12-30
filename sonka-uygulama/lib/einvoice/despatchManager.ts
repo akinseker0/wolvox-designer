@@ -89,7 +89,7 @@ export async function despatchOutFor(w: WaybillFull, opts: { id: string | null; 
   const order = w.salesOrderId ? await db.salesOrder.findUnique({ where: { id: w.salesOrderId }, select: { docNo: true, createdAt: true } }) : null;
   // posta kodu adresten ayrılır (ilçe / il içinde kalmasın)
   const shipPk = postalIn(w.shipAddress);
-  const ship = splitAddress(shipPk ? (w.shipAddress ?? "").replace(shipPk, " ").replace(/\s{2,}/g, " ") : w.shipAddress);
+  const ship = splitAddress(shipPk ? (w.shipAddress ?? "").replace(new RegExp(`${shipPk.slice(0, 2)}\\s?${shipPk.slice(2)}`), " ").replace(/\s{2,}/g, " ").replace(/,\s*,/g, ",").replace(/[\s,]+$/, "") : w.shipAddress);
   // Fiili sevk: girilen sevk tarihi (yoksa irsaliye tarihi); düzenlemeden önceyse düzenleme anı (e-İrsaliye mal yola çıkmadan düzenlenir).
   const issue = opts.issueDate ?? new Date();
   const sd = w.shipDate ?? w.date;
@@ -135,6 +135,7 @@ export async function deliverDespatch(waybillId: string, opts: { retry?: boolean
     const p = await despatchProvider({ provider: w.einvProvider as ProviderKey, testMode: w.einvEnv !== "LIVE" });
     if (opts.retry) {
       const q = await p.despatchStatus(w.einvUuid).catch(() => null);
+      if (q?.final) throw new EInvoiceError(`EDM: ${q.text}. Bu irsaliye kesin sonuçlandı; aynı ETTN ile yeniden gönderilmez`);
       if (q && q.state !== "UNKNOWN" && q.state !== "FAIL") return await sent(w.id, w.einvNo ?? q.invoiceNo ?? null, q.text);
     }
     const out = await despatchOutFor(w, { id: w.einvNo, uuid: w.einvUuid, alias: w.einvAlias, issueDate: w.einvSentAt ?? new Date() });
@@ -147,6 +148,7 @@ export async function deliverDespatch(waybillId: string, opts: { retry?: boolean
       // [2026-12-29] faturadaki gibi: aynı ETTN entegratörde varsa kaydedilir; yoksa yalnız EDM testte yeni test numarasıyla bir kez
       if (!(e instanceof EInvoiceError) || !isDuplicateNo(e.message)) throw e;
       const q = await p.despatchStatus(w.einvUuid).catch(() => null);
+      if (q?.final) throw new EInvoiceError(`EDM: ${q.text}. Bu irsaliye kesin sonuçlandı; aynı ETTN ile yeniden gönderilmez`);
       if (q && q.state !== "UNKNOWN" && q.state !== "FAIL") return await sent(w.id, w.einvNo ?? q.invoiceNo ?? null, q.text);
       if (q?.state !== "UNKNOWN" || w.einvEnv === "LIVE" || w.einvProvider !== "EDM") throw e;
       const no = await uniqueTestNo("IRT", thisYear(), async (x) => !!(await db.waybill.findFirst({ where: { einvNo: x }, select: { id: true } })));

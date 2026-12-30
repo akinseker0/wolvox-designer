@@ -90,7 +90,8 @@ export function buildOut(p: BuildInput): OutInvoice {
   const internet = exp ? null : p.saleInfo?.internet ?? null;
   return {
     uuid: p.uuid, id: p.id, issueDate: p.issueDate, kind: p.kind,
-    profile: exp ? "IHRACAT" : p.kind === "EARSIV" ? "EARSIVFATURA" : p.scenario,
+    // [2026-12-30] GİB: IADE faturası TICARIFATURA olamaz, TEMELFATURA gider (Ayarlar'da senaryo Ticari olsa da)
+    profile: exp ? "IHRACAT" : p.kind === "EARSIV" ? "EARSIVFATURA" : p.type === "IADE" ? "TEMEL" : p.scenario,
     typeCode: TYPE_CODE[p.type] ?? "SATIS", currency, fxRate: currency === "TRY" ? null : p.fxRate ?? null,
     notes: [...(p.notes ?? []), p.docNo ? `Belge no: ${p.docNo}` : null, ...(exp ? [] : saleNotes(p.saleInfo, p.kind)), p.words ? tutarYaziyla(r2(lineExtension + vat - withholding), currency) : null].filter((x): x is string => !!x && !!x.trim()),
     supplier: internet ? { ...p.supplier, website: internet.web } : p.supplier, customer, senderAlias: p.senderAlias ?? null, receiverAlias: p.kind === "EFATURA" ? p.receiverAlias ?? null : null,

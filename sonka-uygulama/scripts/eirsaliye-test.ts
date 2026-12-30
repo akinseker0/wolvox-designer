@@ -93,7 +93,10 @@ async function main() {
     assert.match(x, /<cbc:NationalityID>10000000146<\/cbc:NationalityID>/);
     assert.match(x, /<cbc:ID schemeID="VKN">1111111111<\/cbc:ID>/);
     assert.equal(plateOf("06 abc 12"), "06ABC12");
-    assert.match(despatchProblems({ ...doc, plate: "34 ÇAB 1" }).join(" "), /araç plakası "34 ÇAB 1" GİB'in kabul ettiği biçimde değil.*Ç, Ğ, İ, Ö, Ş, Ü/);
+    assert.match(despatchProblems({ ...doc, plate: "34 ÇAB 1" }).join(" "), /araç plakası "34 ÇAB 1" GİB'in kabul ettiği biçimde değil.*Ç, Ğ, Ö, Ş, Ü/);
+    // tr-TR büyük harf "34 abi 01" → "34 ABİ 01" kaydedilir; GİB'e 34ABI01 gider
+    assert.equal(plateOf("34 ABİ 01"), "34ABI01"); assert.equal(plateOf("34 abı 01"), "34ABI01");
+    assert.deepEqual(despatchProblems({ ...doc, plate: "34 ABİ 01" }), []);
     assert.match(despatchProblems({ ...doc, plate: "99ABC1" }).join(" "), /araç plakası "99ABC1"/);
     assert.match(despatchProblems({ ...doc, trailerPlate: "DORSE" }).join(" "), /dorse plakası/);
   });
@@ -106,7 +109,9 @@ async function main() {
     assert.match(p.join(" "), /taşıma bilgisi/);
     // GİB kuralı: kargoda da plaka gerekir; teslim adresinde posta kodu gerekir
     assert.deepEqual(despatchProblems({ ...doc, driver: null, plate: "34KRG34", carrier: { taxNo: "1111111111", name: "Kargo" } }), []);
-    assert.match(despatchProblems({ ...doc, driver: null, plate: null, carrier: { taxNo: "1111111111", name: "Kargo" } }).join(" "), /plaka/);
+    // GİB Schematron 21.12.2026: plaka yalnız sürücü yazılıysa zorunlu; taşıyıcı firmayla gönderimde gerekmez
+    assert.deepEqual(despatchProblems({ ...doc, driver: null, plate: null, trailerPlate: null, carrier: { taxNo: "1111111111", name: "Kargo" } }), []);
+    assert.equal(postalIn("Şantiye, 34 940 Tuzla / İstanbul"), "34940");
     assert.equal(despatchProblems({ ...doc, plate: null }).length, 1); // sürücü var ama plaka yok
     assert.match(despatchProblems({ ...doc, deliveryAddress: { ...doc.deliveryAddress!, postalZone: null } }).join(" "), /posta kodu/);
     assert.equal(postalIn("Levent Mah. No 3, 34330 Beşiktaş / İstanbul"), "34330");
@@ -205,10 +210,11 @@ async function main() {
     await assert.rejects(() => e2.sendDespatch(doc), /gönderici birim etiketi/);
   });
 
-  await t("EDM: durum (bekliyor) ve PDF indirme", async () => {
+  await t("EDM: durum (alıcıya ulaştı, yanıt bekleniyor = gönderildi) ve PDF indirme", async () => {
+    // EDM Eİrsaliye Durumları: SEND - SUCCEED yok; alıcıya ulaşan irsaliye WAIT_APPLICATION_RESPONSE'ta bekler
     const s = await edm.despatchStatus(doc.uuid);
-    assert.equal(s.state, "WAIT");
-    assert.match(s.text, /Alıcıya iletildi/);
+    assert.equal(s.state, "OK");
+    assert.match(s.text, /alıcının yanıtı bekleniyor/);
     const f = await edm.downloadDespatch(doc.uuid, "pdf");
     assert.equal(f.bytes.subarray(0, 4).toString(), "%PDF");
     assert.match(edmCalls.at(-1)!.body, /<DESPATCH_CONTENT_TYPE xmlns="">PDF<\/DESPATCH_CONTENT_TYPE>/);

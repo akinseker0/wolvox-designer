@@ -28,10 +28,33 @@ const sessions = new Map<string, { id: string; until: number }>();
 
 const nowTr = () => { const t = trDateTime(new Date()); return `${t.date}T${t.time}+03:00`; };
 
+/** [2026-12-30] Etiket "urn:mail:..." olmalı (EDM belgesi: FROM / TO "urn:mail: ile başlamalı"). Boşluk atılır, önek yoksa eklenir. */
+export function aliasOf(v: string | null | undefined): string {
+  const x = String(v ?? "").replace(/\s+/g, "");
+  if (!x) return "";
+  return /^urn:mail:/i.test(x) ? `urn:mail:${x.slice(9)}` : x.includes("@") ? `urn:mail:${x}` : x;
+}
+
+/** [2026-12-30] EDM durum tablosu (docs.edmbilisim.com.tr: EFatura / Eİrsaliye Durumları).
+ *  OK: GİB'e / alıcıya ulaştı (SEND - SUCCEED, ACCEPTED, PARTIALACCEPTED, SEND - WAIT_APPLICATION_RESPONSE: alıcı yanıtı bekleniyor).
+ *  FAIL: düzeltip yeniden gönderilebilir (PACKAGE - FAIL, SEND - FAILED). Kesin olumsuz sonuç (REJECTED / CANCELLED - SUCCEED)
+ *  FAIL ve final: aynı belge yeniden gönderilmez. Diğerleri (PROCESSING, WAIT_GIB_RESPONSE, UNKNOWN - UNKNOWN) WAIT.
+ *  Ekran metni STATUS'tan (Türkçe); açıklama yalnız hatada eklenir (başarılı görünmesin). */
+export function edmState(status: string | null | undefined, desc: string | null | undefined): { state: "OK" | "WAIT" | "FAIL"; text: string; final?: boolean } {
+  const st = (status ?? "").replace(/\s+/g, "").toUpperCase();
+  const tr = einvStatusTr((status ?? "").trim() || st);
+  const d = safeMsg(desc ?? "", 200);
+  const withDesc = (t: string) => (d && d !== "-" && !/^(SUCCEED|SUCCESS|PROCESSING|FAIL(ED)?)$/i.test(d) ? `${t} · ${einvStatusTr(d)}` : t);
+  if (/^(REJECTED|CANCELL?ED)-/.test(st)) return { state: "FAIL", text: withDesc(tr), final: true };
+  if (/FAIL|ERROR/.test(st)) return { state: "FAIL", text: withDesc(tr) };
+  if (/SUCCEED|SUCCESS|WAIT_APPLICATION_RESPONSE/.test(st)) return { state: "OK", text: tr };
+  return { state: "WAIT", text: tr || "Bilinmiyor" };
+}
+
 export class EdmProvider implements EInvoiceProvider, DespatchProvider {
   readonly key = "EDM" as const;
   readonly label = "EDM Bilişim";
-  constructor(private cfg: EdmConfig, private http: Http) {}
+  constructor(private cfg: EdmConfig, private http: Http) { this.cfg = { ...cfg, senderAlias: aliasOf(cfg.senderAlias) }; }
 
   private get sessKey() { return `${this.cfg.url}|${this.cfg.username}`; }
 
@@ -66,7 +89,10 @@ export class EdmProvider implements EInvoiceProvider, DespatchProvider {
       // [2026-12-29] Yalnız kısa hata metni ve SOAP hata metnine bakılır: EDM ayrıntıya her hatada "Session ID" yazıyor,
       // "Fatura bulunamadı" düşen oturum sanılıp yeniden giriş ve ikinci gönderim yapılıyordu.
       const head = `${short} ${fs}`;
-      (err as EInvoiceError & { session?: boolean }).session = !/(fatura|irsaliye|belge|kayıt|kayit)\S*\s+bulunamad|bulunmamaktad/i.test(head) && /10011|oturum|session (id )?(geçersiz|invalid|expired|not found|bulunamad)|invalid session|not authenticated/i.test(head);
+      // [2026-12-30] EDM hata kodları (docs.edmbilisim.com.tr ws-error-codes): oturum düştü 10011 "Aktif Session bulunamadi",
+      // etiket değişti 11006 / 11075 "oturumu kapatıp tekrar giriş yapın". "oturum açtığınız firma…" (11019-11027) veri hatasıdır:
+      // yeniden giriş yapılıp aynı belge bir daha gönderilmez.
+      (err as EInvoiceError & { session?: boolean }).session = /10011|aktif session|session bulunamad|oturumu kapat|tekrar giriş|oturum sağlanamad|oturum (süresi|sona|geçersiz)|invalid session|not authenticated/i.test(head) && !/oturum açtığınız/i.test(head);
       throw err;
     }
     if (!xml.includes("Envelope")) throw new EInvoiceError(`EDM beklenmeyen yanıt verdi (HTTP ${res.status})`, true);
@@ -124,9 +150,9 @@ export class EdmProvider implements EInvoiceProvider, DespatchProvider {
     const content = Buffer.from(buildUbl(inv), "utf8").toString("base64");
     const head = `<HEADER><SENDER>${esc(this.cfg.companyVkn)}</SENDER><RECEIVER>${esc(inv.customer.vknTckn)}</RECEIVER>`
       + (this.cfg.senderAlias ? `<FROM>${esc(this.cfg.senderAlias)}</FROM>` : "")
-      + (!earsiv ? `<TO>${esc(inv.receiverAlias!)}</TO>` : "")
+      + (!earsiv ? `<TO>${esc(aliasOf(inv.receiverAlias))}</TO>` : "")
       + `<INTERNETSALES>${!!inv.internet}</INTERNETSALES><EARCHIVE>${earsiv}</EARCHIVE><EARCHIVE_REPORT_SENDDATE>0001-01-01</EARCHIVE_REPORT_SENDDATE><CANCEL_EARCHIVE_REPORT_SENDDATE>0001-01-01</CANCEL_EARCHIVE_REPORT_SENDDATE></HEADER>`;
-    const receiver = earsiv ? "" : `<RECEIVER xmlns="" vkn="${esc(inv.customer.vknTckn)}" alias="${esc(inv.receiverAlias!)}"/>`;
+    const receiver = earsiv ? "" : `<RECEIVER xmlns="" vkn="${esc(inv.customer.vknTckn)}" alias="${esc(aliasOf(inv.receiverAlias))}"/>`;
     const xml = await this.call("SendInvoice", `${receiver}<INVOICE xmlns="" TRXID="0" UUID="${esc(inv.uuid)}"${inv.id ? ` ID="${esc(inv.id)}"` : ""}>${head}<CONTENT>${content}</CONTENT></INVOICE>`, 60_000);
     const b = blocks(xml, "INVOICE")[0];
     return { uuid: b?.attrs.UUID || inv.uuid, invoiceNo: b?.attrs.ID || inv.id, status: b ? einvStatusTr(text(b.inner, "STATUS")) : null };
@@ -137,7 +163,8 @@ export class EdmProvider implements EInvoiceProvider, DespatchProvider {
   private async statusCall(op: string, body: string): Promise<string | null> {
     try { return await this.call(op, body); } catch (e) {
       const s = e as EInvoiceError & { session?: boolean };
-      if (s instanceof EInvoiceError && !s.session && /bulunamad|bulunmamaktad|kayıt yok|not found|no record/i.test(s.message)) return null;
+      // yalnız belge yok hataları (11017 "{Fatura, İrsaliye} bulunamadı", 11037, 11053); "firma / kullanıcı bulunamadı" hesap hatasıdır
+      if (s instanceof EInvoiceError && !s.session && /(fatura|irsaliye|belge|kayıt|kayit)\S*\s+(kaydı\s+)?bulunamad|irsaliyeler bulunamad|bulunmamaktad|no record/i.test(s.message) && !/firma|kullanıcı|kullanici|hesap/i.test(s.message)) return null;
       throw e;
     }
   }
@@ -147,10 +174,7 @@ export class EdmProvider implements EInvoiceProvider, DespatchProvider {
     if (xml == null) return { state: "UNKNOWN" as const, text: "EDM bu ETTN'yi bulamadı" };
     const b = blocks(xml, "INVOICE_STATUS")[0];
     if (!b) return { state: "UNKNOWN" as const, text: "EDM bu ETTN'yi bulamadı" };
-    const st = (text(b.inner, "STATUS") ?? "").replace(/\s+/g, "").toUpperCase();
-    const desc = einvStatusTr(safeMsg([text(b.inner, "STATUS_DESCRIPTION"), text(b.inner, "RESPONSE_DESCRIPTION")].filter(Boolean).join(" · ")) || text(b.inner, "STATUS") || st);
-    const state = /REJECTED|FAIL|CANCELLED/.test(st) ? "FAIL" : /SUCCEED/.test(st) ? "OK" : "WAIT";
-    return { state: state as "OK" | "WAIT" | "FAIL", text: desc, invoiceNo: b.attrs.ID || null };
+    return { ...edmState(text(b.inner, "STATUS"), text(b.inner, "STATUS_DESCRIPTION")), invoiceNo: b.attrs.ID || null };
   }
 
   async download(uuid: string, _kind: EinvKind, format: "pdf" | "xml", direction: "OUT" | "IN") {
@@ -202,8 +226,8 @@ export class EdmProvider implements EInvoiceProvider, DespatchProvider {
   async sendDespatch(d: OutDespatch) {
     if (!this.cfg.senderAlias) throw new EInvoiceError("e-İrsaliye için gönderici birim etiketi (GB) girilmemiş");
     const content = Buffer.from(buildDespatchUbl(d), "utf8").toString("base64");
-    const head = `<HEADER><SENDER>${esc(this.cfg.companyVkn)}</SENDER><RECEIVER>${esc(d.customer.vknTckn)}</RECEIVER><FROM>${esc(this.cfg.senderAlias)}</FROM><TO>${esc(d.receiverAlias)}</TO></HEADER>`;
-    const xml = await this.call("SendDespatch", `<RECEIVER xmlns="" vkn="${esc(d.customer.vknTckn)}" alias="${esc(d.receiverAlias)}"/><DESPATCH xmlns="" TRXID="0" UUID="${esc(d.uuid)}"${d.id ? ` ID="${esc(d.id)}"` : ""}>${head}<CONTENT>${content}</CONTENT></DESPATCH>`, 60_000);
+    const head = `<HEADER><SENDER>${esc(this.cfg.companyVkn)}</SENDER><RECEIVER>${esc(d.customer.vknTckn)}</RECEIVER><FROM>${esc(this.cfg.senderAlias)}</FROM><TO>${esc(aliasOf(d.receiverAlias))}</TO></HEADER>`;
+    const xml = await this.call("SendDespatch", `<RECEIVER xmlns="" vkn="${esc(d.customer.vknTckn)}" alias="${esc(aliasOf(d.receiverAlias))}"/><DESPATCH xmlns="" TRXID="0" UUID="${esc(d.uuid)}"${d.id ? ` ID="${esc(d.id)}"` : ""}>${head}<CONTENT>${content}</CONTENT></DESPATCH>`, 60_000);
     const b = blocks(xml, "DESPATCH")[0];
     return { uuid: b?.attrs.UUID || d.uuid, invoiceNo: b?.attrs.ID || d.id, status: b ? einvStatusTr(text(b.inner, "STATUS")) : null };
   }
@@ -213,10 +237,7 @@ export class EdmProvider implements EInvoiceProvider, DespatchProvider {
     if (xml == null) return { state: "UNKNOWN" as const, text: "EDM bu ETTN'yi bulamadı" };
     const b = blocks(xml, "DESPATCH_STATUS")[0];
     if (!b) return { state: "UNKNOWN" as const, text: "EDM bu ETTN'yi bulamadı" };
-    const st = (text(b.inner, "STATUS") ?? "").replace(/\s+/g, "").toUpperCase();
-    const desc = einvStatusTr(safeMsg([text(b.inner, "STATUS_DESCRIPTION"), text(b.inner, "RESPONSE_DESCRIPTION")].filter(Boolean).join(" · ")) || text(b.inner, "STATUS") || st);
-    const state = /REJECT|FAIL|CANCEL|ERROR/.test(st) ? "FAIL" : /SUCCEED|ACCEPTED/.test(st) ? "OK" : "WAIT";
-    return { state: state as "OK" | "WAIT" | "FAIL", text: desc, invoiceNo: b.attrs.ID || null };
+    return { ...edmState(text(b.inner, "STATUS"), text(b.inner, "STATUS_DESCRIPTION")), invoiceNo: b.attrs.ID || null };
   }
 
   async downloadDespatch(uuid: string, format: "pdf" | "xml") {

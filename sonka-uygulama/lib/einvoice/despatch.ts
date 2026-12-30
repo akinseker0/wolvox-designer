@@ -86,15 +86,16 @@ function carrierParty(c: { taxNo: string; name: string }) {
  *  Kullanıcının yazdığı boşluk, tire, nokta ve küçük harf gönderirken düzeltilir; kayıtta yazıldığı gibi kalır. */
 export const PLATE = /^(0[1-9]|[1-7][0-9]|8[01])[A-Z]+[0-9]+$/;
 export function plateOf(v: string | null | undefined): string {
-  return String(v ?? "").toUpperCase().replace(/[\s.\-_/]+/g, "");
+  // i / ı / İ hepsi I (Türkçe büyük harf İ plakada geçmez); boşluk ve ayraçlar atılır
+  return String(v ?? "").replace(/[iıİ]/g, "I").toUpperCase().replace(/[\s.\-_/]+/g, "");
 }
 /** Vergi no / TC kimlik no gibi yalnız rakam olan alanlar: boşluk ve ayraçlar atılır. */
 export const digitsOf = (v: string | null | undefined) => String(v ?? "").replace(/\D/g, "");
-const TR_HARF = /[ÇĞİÖŞÜ]/;
+const TR_HARF = /[ÇĞÖŞÜ]/;
 function plateProblem(label: string, v: string | null | undefined): string | null {
   const x = plateOf(v);
   if (PLATE.test(x)) return null;
-  return `${label} "${String(v ?? "").trim()}" GİB'in kabul ettiği biçimde değil: il kodu, harf ve rakam olmalı (örn. 34 ABC 123)${TR_HARF.test(x) ? "; Ç, Ğ, İ, Ö, Ş, Ü harfleri plakada olmaz" : ""} (Sevk bilgisi)`;
+  return `${label} "${String(v ?? "").trim()}" GİB'in kabul ettiği biçimde değil: il kodu, harf ve rakam olmalı (örn. 34 ABC 123)${TR_HARF.test(x) ? "; Ç, Ğ, Ö, Ş, Ü harfleri plakada olmaz" : ""} (Sevk bilgisi)`;
 }
 
 /** Gönderimden önce eksikleri söyler (kullanıcıya gösterilir). Boş liste: gönderilebilir. */
@@ -102,7 +103,8 @@ function plateProblem(label: string, v: string | null | undefined): string | nul
 export const POSTAL = /^((0[1-9])|([1-7][0-9])|(8[0-1]))[0-9]{3}$/;
 /** Serbest yazılmış adresteki posta kodu (yalnız tek başına duran 5 hane). */
 export function postalIn(...texts: (string | null | undefined)[]): string | null {
-  for (const t of texts) for (const m of String(t ?? "").matchAll(/(?<![\d])(\d{5})(?![\d])/g)) if (POSTAL.test(m[1])) return m[1];
+  // "34330" ya da "34 330" (boşluklu yazılan da alınır)
+  for (const t of texts) for (const m of String(t ?? "").matchAll(/(?<![\d])(\d{2})\s?(\d{3})(?![\d])/g)) if (POSTAL.test(m[1] + m[2])) return m[1] + m[2];
   return null;
 }
 function deliveryOf(d: OutDespatch) {
@@ -118,7 +120,8 @@ export function despatchProblems(d: OutDespatch): string[] {
   // [2026-12-29] GİB Schematron (UBL-TR, 27.07.2026): teslim adresinde geçerli posta kodu ve her durumda araç plakası zorunlu
   const da = deliveryOf(d);
   if (!POSTAL.test(da.postalZone ?? "")) p.push("teslim adresinin posta kodu (5 hane, örn. 34330): Sevk adresine yazın ya da müşterinin adres tarifine ekleyin");
-  if (!(d.plate ?? "").trim()) p.push("araç plakası (Sevk bilgisi; kargoyla gönderimde kargo aracının plakası)");
+  // GİB (Schematron 21.12.2026): araç plakası sürücü yazılıysa zorunlu; taşıyıcı firmayla gönderimde istenmez
+  if (!(d.plate ?? "").trim()) { if (d.driver) p.push("araç plakası (Sevk bilgisi; sürücü yazılıysa plaka gerekir)"); }
   else { const e = plateProblem("araç plakası", d.plate); if (e) p.push(e); }
   if ((d.trailerPlate ?? "").trim()) { const e = plateProblem("dorse plakası", d.trailerPlate); if (e) p.push(e); }
   const hasDriver = !!(d.driver && d.driver.name.trim() && tcknValid(digitsOf(d.driver.tckn)));

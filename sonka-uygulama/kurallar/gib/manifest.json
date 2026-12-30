@@ -1,9 +1,9 @@
 {
   "name": "GİB UBL-TR",
   "publisher": "Gelir İdaresi Başkanlığı (Turkish Revenue Administration)",
-  "version": "2026.07.27",
-  "versionNote": "Date of the Schematron files in the e-Fatura package; the UBL-TR 1.2.1 schemas are GİB's restriction of the OASIS UBL 2.1 schemas, not the OASIS files.",
-  "retrieved": "2026-12-14",
+  "version": "2026.12.25",
+  "versionNote": "GİB e-Fatura paketi (sunucu tarihi 25.12.2026; Schematron dosyaları 21-24.12.2026 değişikliklerini içerir, bkz. schematron/History.txt). UBL-TR 1.2.1 XSD'leri GİB'in 23.12.2026 tarihli paketiyle birebir aynı.",
+  "retrieved": "2026-12-30",
   "sources": [
     {
       "url": "https://ebelge.gib.gov.tr/dosyalar/kilavuzlar/e-FaturaPaketi.zip",
@@ -11,19 +11,21 @@
         {
           "path": "schematron/UBL-TR_Codelist.xml",
           "entry": "e-FaturaPaketi/schematron/UBL-TR_Codelist.xml",
-          "sha256": "60aa2e531c21f99b522a2b72872f07bedebc57e00b0a1a6816a74dcd50100292"
+          "sha256": "ad8e78a052f6f1ddfcc9d0ab289a8a797e0f10232a898c81e8c56bf29ad647b5"
         },
         {
           "path": "schematron/UBL-TR_Common_Schematron.xml",
           "entry": "e-FaturaPaketi/schematron/UBL-TR_Common_Schematron.xml",
-          "sha256": "44daa43d9c13bbf02c55db104c7199138779d329ab74d2c4b2ed751742dea8a4"
+          "sha256": "a666ba7fff4bf052b80903293efccfa88b8523b382984e81e603a984d87abf12"
         },
         {
           "path": "schematron/UBL-TR_Main_Schematron.xml",
           "entry": "e-FaturaPaketi/schematron/UBL-TR_Main_Schematron.xml",
-          "sha256": "a0a2794374108a3ebd4e472c748629d5e398ea9f63e67d3330fc1673999a4dab"
+          "sha256": "2ab07127673fd2d6534cf883f784b4e01b51fd9fee99a45e9be5722d2056e835"
         }
-      ]
+      ],
+      "packageSha256": "0de6cdc5565fb06a6051d34dd6875c485dc138207842f5cbfb8179a3240124f1",
+      "serverDate": "Fri, 25 Dec 2026 12:28:12 GMT"
     },
     {
       "url": "https://ebelge.gib.gov.tr/dosyalar/kilavuzlar/UBL-TR1.2.1_Paketi.zip",
@@ -123,7 +125,10 @@
           "entry": "UBLTR_1.2.1_Paketi/xsdrt/maindoc/UBL-ReceiptAdvice-2.1.xsd",
           "sha256": "9f4637fa5d439ba550807ad5a9afd59f98d215c580583d2fc72eda9a815bb1ca"
         }
-      ]
+      ],
+      "packageSha256": "8d770f47d21601df6275277793518a98eff8e3423623eae44120d7dd304858a4",
+      "serverDate": "Wed, 23 Dec 2026 13:21:59 GMT"
     }
-  ]
+  ],
+  "retrievedBy": "Kullanıcının bilgisayarından ebelge.gib.gov.tr'den indirildi (30.12.2026). Önceki kopya: 2026.07.27, açık kaynak UblValidator.Net'ten, 14.12.2026."
 }
